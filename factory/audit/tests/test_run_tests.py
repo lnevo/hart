@@ -59,7 +59,7 @@ class Route(unittest.TestCase):
         self.assertEqual(self.remote, [])
 
     def test_no_mac_room_and_a_free_windows_slot_runs_them_on_the_box(self) -> None:
-        self.assertEqual(self.route(7.5, box()), 4)
+        self.assertEqual(self.route(9.5, box()), 4)
         self.assertEqual(self.remote, [capacity.make_remote_argv(run_tests.slot_command(PATHS))])
         self.assertEqual(self.remote[0][-1], "python3 factory/agent/run_tests.py --here " + " ".join(PATHS))
         self.assertEqual(self.local, [])
@@ -67,21 +67,21 @@ class Route(unittest.TestCase):
     def test_no_mac_room_and_no_windows_slot_waits_on_the_mac(self) -> None:
         for remote in (box(busy=2), box("unreachable"), box("operating"), box("unset")):
             self.local.clear()
-            self.assertEqual(self.route(7.5, remote), 0)
+            self.assertEqual(self.route(9.5, remote), 0)
             self.assertEqual(self.local, [run_tests.slot_command(PATHS)])
         self.assertEqual(self.remote, [])
 
     def test_uncommitted_work_runs_on_the_mac(self) -> None:
-        self.assertEqual(self.route(7.5, box(), pushed="uncommitted or untracked changes here would not be sent"), 0)
+        self.assertEqual(self.route(9.5, box(), pushed="uncommitted or untracked changes here would not be sent"), 0)
         self.assertEqual((len(self.local), self.remote), (1, []))
         self.assertIn("running on the Mac", self.lines[-1])
 
-    def test_a_busy_mac_with_heavy_room_sends_them_to_a_free_windows_slot(self) -> None:
-        self.assertEqual(self.route(3.5, box()), 4)
-        self.assertEqual((self.local, len(self.remote)), ([], 1))
+    def test_a_load_under_the_cores_keeps_them_on_the_mac(self) -> None:
+        self.assertEqual(self.route(7.0, box()), 0)
+        self.assertEqual((len(self.local), self.remote), (1, []))
 
     def test_local_never_asks_the_box(self) -> None:
-        self.assertEqual(self.route(7.5, box(), local=True), 0)
+        self.assertEqual(self.route(9.5, box(), local=True), 0)
         self.assertEqual((len(self.local), self.remote, self.box_asked), (1, [], 0))
 
 

@@ -15,13 +15,9 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from types import ModuleType
-from typing import TYPE_CHECKING
 
 from ready_overlap import PR_LIST
 from ready_text import SESSION_ID, SESSION_LIST_HEAD, SESSION_LIST_TAIL, ReadyError
-
-if TYPE_CHECKING:
-    from capacity import HeavyProbes
 
 # why: make ready runs this under $(PY), the repo's venv; a bare python3 lacks the pinned mypy and ruff
 PY = sys.executable
@@ -130,8 +126,11 @@ def default_trim(repo: Path, base: str, say: Callable[[str], None]) -> TrimPlan:
     return TrimPlan(True, table.returncode == 0, base)
 
 
-# why: G0 (D1213-8624); a heavy slot, as make snapshot; the base comes last (default_golden adds it)
-GOLDEN_GATE = (PY, "factory/agent/capacity.py", "heavy", "--", PY, "factory/pipeline/snapshot_golden.py", "--base")
+# why: G0 (D1213-8624); a golden-pool slot (D1220-2b96 A: 1 core, 2 slots, no load wait); the base comes last
+GOLDEN_GATE = (
+    *(PY, "factory/agent/capacity.py", "heavy", "--pool", "golden", "--"),
+    *(PY, "factory/pipeline/snapshot_golden.py", "--base"),
+)
 GOLDEN_SCRIPT = "factory/pipeline/snapshot_golden.py"
 
 
@@ -150,17 +149,31 @@ def golden_skip(gold: ModuleType, repo: Path, base: str) -> str:
 
 
 def note_golden(out: str) -> None:
-    # why: lane H2; the gate step's row says whether a golden snapshot was built or came whole from the cache, and
-    # why: for a build the seconds snapshot_golden printed (their sum, without any heavy-slot wait); none for a hit
+    # why: lane H2; the tests step's row (the golden gate runs inside it) and the golden sub-step row say whether a
+    # why: golden snapshot was built or came whole from the cache, and for a build the seconds snapshot_golden printed
     try:
         import run_progress
 
         built = re.findall(r"^(?:base|head) \w+: built in (\d+) s", out, re.M)
-        run_progress.note(
-            "gate", mode="built" if built else "hit", detail=f"secs={sum(map(int, built))}" if built else ""
-        )
+        mode, detail = ("built", f"secs={sum(map(int, built))}") if built else ("hit", "")
+        run_progress.note("tests", mode=mode, detail=detail)
+        run_progress.note("golden", mode=mode, detail=detail, runner=run_progress.SUB_RUNNER)
     except ImportError:
         return
+
+
+def timed_parts(tools: Tools, golden: Callable[..., None], repeat_red: Callable[..., None]) -> None:
+    # why: D1220-2b96 A log gaps; golden, repeat-red and the plan checks each get a sub-step row (tools.substep)
+    def within(name: str, part: Callable[..., None]) -> Callable[..., None]:
+        def run(*args: object) -> None:
+            with tools.substep(name):
+                part(*args)
+
+        return run
+
+    tools.golden = within("golden", golden)
+    tools.repeat_red = within("repeat-red", repeat_red)
+    tools.plan_checks = within("plan-checks", tools.plan_checks)
 
 
 def default_golden(repo: Path, base: str, say: Callable[[str], None]) -> None:
@@ -446,18 +459,14 @@ class Tools:
         Step("github parity", (PY, "factory/ci/github_parity.py", "--git")),
     )
     log_dir: Path = LOG_DIR
-    # why: None (the tests' default) runs the checks on the Mac; ship() sets the real ones
-    probes: HeavyProbes | None = None
     # why: D1214-b34d; None (the tests' default) runs no portal build check; ship() sets default_portal
     portal: Callable[[Path], str] | None = None
-    remote_checks: Callable[[Path, Sequence[str], Path], int] = default_remote_checks
     # why: lane F17; None (the tests' default) has no Mac heavy slot to fall back on; ship() sets default_mac_slot
     mac_slot: Callable[[], str] | None = None
     mac_run: Callable[[Path, Sequence[str], Path], int] = default_mac_run
     # why: lane F42; None (the tests' default) runs no trim gate and keeps habits; ship() sets default_trim
     trim: Callable[[Path, str, Callable[[str], None]], TrimPlan] | None = None
     trim_plan: TrimPlan = TrimPlan()  # why: F42; run_checks leaves habits to CI by it
-    keep_going: bool = False  # why: lane FC; run_checks' Windows script runs every step (fast_checks sets it)
     # why: G0; None (the tests' default) runs no golden contract; ship() sets default_golden
     golden: Callable[[Path, str, str, Callable[[str], None]], None] | None = None
     heavy_cmd: tuple[str, ...] = (HEAVY_CMD,)  # why: F42; ready() sets heavy_cmd(True) for remote_run on fell=true
@@ -466,6 +475,10 @@ class Tools:
     say: Callable[[str], None] = field(default=say_line)
     # why: lane P1; a no-op in the tests, ship() sets run_progress.Steps.step over READY_STEPS
     progress: Callable[[str], None] = field(default=lambda _name: None)
+    # why: D1220-2b96 A log gaps; a no-op in the tests, ship() sets run_progress.Steps.sub (a row per part of a step)
+    substep: Callable[[str], contextlib.AbstractContextManager[None]] = field(
+        default=lambda _name: contextlib.nullcontext()
+    )
     detail: Callable[[str], None] | None = None  # why: None sends the step lines to `say` (make ready VERBOSE=1)
     clock: Callable[[], str] = field(default=lambda: time.strftime("%Y-%m-%d %H:%M"))
     eta_gate: Callable[..., None] = field(default=lambda *a: load("eta.py").ready_gate(*a, error=ReadyError))

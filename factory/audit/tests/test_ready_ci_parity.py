@@ -281,14 +281,8 @@ class NoWindowsRerun(ReadyCase):
     def setUp(self) -> None:
         super().setUp()
         self.gate = "github: nothing private"
-        self.sent: list[list[str]] = []
         self.said: list[str] = []
         self.portals: list[Path] = []
-
-    def remote_checks(self, repo: Path, argv: list[str], log: Path) -> int:
-        self.sent.append(list(argv))
-        log.write_text("ALL PASSED\n")
-        return 0
 
     def portal(self, repo: Path) -> str:
         self.portals.append(repo)
@@ -296,11 +290,11 @@ class NoWindowsRerun(ReadyCase):
 
     def run_ship(self, remote: bool = False) -> Any:
         self.change()
-        return self.ship(say=self.said.append, remote_checks=self.remote_checks, portal=self.portal, remote=remote)
+        return self.ship(say=self.said.append, portal=self.portal, remote=remote)
 
     def test_a_full_change_on_the_github_gate_runs_no_check_sh(self) -> None:
         shipped = self.run_ship()
-        self.assertEqual(([], []), (self.sent, self.remote_cmds))
+        self.assertEqual([], self.remote_cmds)
         self.assertIsNone(shipped.log)
         self.assertIn(R.ci_skip_line(False), self.said)
         self.assertFalse(any("not run on Windows" in s for s in self.said), self.said)
@@ -314,12 +308,12 @@ class NoWindowsRerun(ReadyCase):
     def test_a_docs_change_runs_neither(self) -> None:
         self.kind = "docs: markdown only"
         self.run_ship()
-        self.assertEqual(([], [], []), (self.sent, self.remote_cmds, self.portals))
+        self.assertEqual(([], []), (self.remote_cmds, self.portals))
 
     def test_the_private_gate_runs_the_plan_checks_the_portal_and_no_check_sh(self) -> None:
         self.gate = "remote: a.txt feeds tools/plan.py, which reads ext:plan (check plan)"
         shipped = self.run_ship()
-        self.assertEqual(([], [], [self.wt]), (self.sent, self.remote_cmds, self.plan_calls))
+        self.assertEqual(([], [self.wt]), (self.remote_cmds, self.plan_calls))
         self.assertEqual((None, True), (shipped.log, shipped.draft))
         self.assertEqual(1, len(self.portals))  # why: no remote check.sh ran its portal job, as on the GitHub gate
         self.assertIn(R.ci_skip_line(False, plan_ran=True), self.said)

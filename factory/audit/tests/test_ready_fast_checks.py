@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-import subprocess
+import contextlib
+import dataclasses
 import sys
-import tempfile
 import unittest
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from pathlib import Path
+from unittest import mock
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -121,64 +122,56 @@ class Message(unittest.TestCase):
         self.assertIn("habits ratchet: not run on the Mac", text)
 
 
-class KeepGoingScript(unittest.TestCase):
-    def run_script(self, steps: Sequence[R.Step]) -> subprocess.CompletedProcess[str]:
-        script = ready_github.remote_script(steps, keep_going=True)
-        self.assertNotIn("$", script)  # why: make remote's CMD would expand it
-        return subprocess.run(["bash", "-c", script], capture_output=True, text=True)
+class NeverWindows(unittest.TestCase):
+    # why: D1220-2b96 A; the fast checks and the changed tests run on the Mac at any load; only check.sh goes to Windows
+    def setUp(self) -> None:
+        def no_route(*_args: object, **_kw: object) -> int:
+            raise AssertionError("a fast check or a test was routed to Windows")
 
-    def test_two_failures_both_named_exit_one_and_no_pass_line(self) -> None:
-        done = self.run_script([R.Step("a", ("false",)), R.Step("b", ("true",)), R.Step("c", ("false",))])
-        self.assertEqual(1, done.returncode)
-        self.assertEqual(["--- a", "--- a FAILED", "--- b", "--- c", "--- c FAILED"], done.stdout.splitlines())
+        overloaded = capacity.Snapshot(cores=8, load1=30.0, load5=30.0, claude=0, max_agents=8, heavy_slots=1,
+                                       heavy_busy=1)  # fmt: skip
+        for patch in (
+            mock.patch.object(capacity, "run_heavy_or_remote", no_route),
+            mock.patch.object(capacity, "remote_snapshot", no_route),
+            mock.patch.object(capacity, "snapshot", lambda *a, **k: overloaded),
+        ):
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.parts: list[str] = []
 
-    def test_all_passing_prints_the_pass_line(self) -> None:
-        done = self.run_script([R.Step("a", ("true",)), R.Step("b", ("true",))])
-        self.assertEqual(0, done.returncode)
-        self.assertEqual(["--- a", "--- b", ready_github.CHECKS_PASSED], done.stdout.splitlines())
+        @contextlib.contextmanager
+        def substep(name: str) -> Iterator[None]:
+            self.parts.append(name)
+            yield
 
+        self.tools = ready_tools.Tools(say=lambda _: None, light=(), ux_changed=None, substep=substep)
 
-class OnWindows(unittest.TestCase):
-    def test_windows_failures_and_a_mac_step_failure_show_together(self) -> None:
-        tmp = Path(tempfile.mkdtemp())
-        scripts: list[str] = []
-
-        def remote(_repo: Path, argv: Sequence[str], log: Path) -> int:
-            scripts.append(argv[-1])
-            log.write_text("--- ruff ratchet\n--- ruff ratchet FAILED\n--- make static\n--- make static FAILED\n")
-            return 1
-
-        busy = capacity.Snapshot(
-            cores=8, load1=11.0, load5=11.0, claude=0, max_agents=8, heavy_slots=1, heavy_busy=0, busy_load=None
-        )
-        probes = capacity.HeavyProbes(
-            mac=lambda: busy, box=lambda: capacity.Remote("up", 2, 0, 8, "box"), sendable=lambda: ""
-        )
+    def test_every_check_runs_here_with_a_sub_step_each_and_all_failures_show(self) -> None:
         local: list[list[str]] = []
 
-        def on_mac(steps: Sequence[R.Step]) -> None:
+        def every(steps: Sequence[R.Step]) -> None:
             local.append([s.name for s in steps])
-            raise ready_tools.Failures(["ux changed pages failed (1):\nstatus/work fell"])
+            if steps[:1] == [RUFF]:
+                raise ready_tools.Failures(["ruff ratchet failed (1):\nE501"])
 
-        tools = ready_tools.Tools(
-            log_dir=tmp,
-            probes=probes,
-            remote_checks=remote,
-            say=lambda _: None,
-            checks=(RUFF, CEILING),
-            light=(),
-            ux_changed=R.Step("ux changed pages", ("false",)),
-        )
+        tools = dataclasses.replace(self.tools, checks=(RUFF, PASSES, CEILING))
         with self.assertRaises(R.ReadyError) as caught:
-            ready_github.fast_checks(tmp, tools, set(), on_mac)
-        text = str(caught.exception)
-        self.assertIn("3 fast check(s) failed (ruff ratchet failed on Windows (exit 1); log: ", text)
-        log = tmp / f"checks-{tmp.name}.log"
-        for name in ("ruff ratchet", "make static"):  # why: one entry per FAILED line, each with the log path
-            self.assertIn(f"\n\n{name} failed on Windows (exit 1); log: {log}", text)
-        self.assertIn("status/work fell", text)
-        self.assertIn("ok() { true; }", scripts[0])  # why: the Windows script keeps going past a failed step
-        self.assertEqual([["ux changed pages"]], local)
+            ready_github.fast_checks(Path("."), tools, set(), every)
+        self.assertIn("1 fast check(s) failed (ruff ratchet failed (1):)", str(caught.exception))
+        self.assertEqual([["ruff ratchet"], ["py sizes"], ["make static"], []], local)
+        self.assertEqual(["ruff ratchet", "py sizes", "make static"], self.parts)
+
+    def test_the_changed_tests_run_here_and_stop_at_the_first_failure(self) -> None:
+        local: list[str] = []
+
+        def on_mac(steps: Sequence[R.Step]) -> None:
+            local.extend(s.name for s in steps)
+            raise R.ReadyError(f"{steps[0].name} failed (1):")
+
+        steps = (R.Step("changed tests", ("false",)), R.Step("github parity", ("true",)))
+        with self.assertRaises(R.ReadyError):
+            ready_github.run_checks(Path("."), self.tools, steps, set(), on_mac)
+        self.assertEqual((["changed tests"], ["changed tests"]), (local, self.parts))
 
 
 if __name__ == "__main__":

@@ -279,5 +279,53 @@ class BuildTimesFeed(unittest.TestCase):
             feed.gh = real
 
 
+def detailed(stamp: str, runner: str, step: str, secs: int, words: str, via: str = "wt", mode: str = "") -> list[str]:
+    return [stamp, runner, step, str(secs), "ok", mode, via, "", "", "", words]
+
+
+class ReadyWaits(unittest.TestCase):
+    # why: D1220-2b96 A; ready-total and ready-tests leave the waits out, ready-wait shows them
+    STEPS = ("start", "commit", "merge", "checks", "tests", "push", "gate", "pr")
+
+    def test_an_older_run_has_the_waits_of_its_worktree_and_window_taken_off(self) -> None:
+        rows = [row(f"2026-12-19T01:0{i}:00Z", s, 100, via="wt") for i, s in enumerate(self.STEPS)]
+        rows += [
+            row("2026-12-19T01:03:30Z", "heavy-slot", 0, runner="wait", via="wt"),
+            row("2026-12-19T01:03:40Z", "heavy-load", 60, runner="wait", via="wt"),
+            row("2026-12-19T01:05:30Z", "win-slot", 20, runner="wait", via="wt"),
+            row("2026-12-19T01:03:40Z", "heavy-load", 99, runner="wait", via="other"),
+            row("2026-12-19T03:00:00Z", "heavy-load", 99, runner="wait", via="wt"),
+            row("2026-12-19T01:03:50Z", "land-ci", 99, runner="wait", via="wt"),
+        ]
+        # why: another run's wait row in the same worktree and window
+        rows.append(detailed("2026-12-19T01:03:45Z", "wait", "heavy-slot", 99, "run=r9"))
+        got = feed.ready_series(sorted(rows))
+        self.assertEqual(got["ready-total"], [["2026-12-19T01:07:00Z", 720]])
+        self.assertEqual(got["ready-wait"], [["2026-12-19T01:07:00Z", 80]])
+        self.assertEqual(got["ready-tests"], [["2026-12-19T01:04:00Z", 40, None, None]])
+
+    def test_a_run_with_a_run_id_is_net_already_and_its_waits_match_by_id(self) -> None:
+        rows = [detailed(f"2026-12-19T01:0{i}:00Z", "ready", s, 50, "run=r1") for i, s in enumerate(self.STEPS)]
+        rows += [
+            detailed("2026-12-19T01:03:30Z", "wait", "golden-slot", 25, "run=r1"),
+            detailed("2026-12-19T01:03:40Z", "wait", "golden-slot", 99, "run=r2"),
+        ]
+        got = feed.ready_series(sorted(rows))
+        self.assertEqual(got["ready-total"], [["2026-12-19T01:07:00Z", 400]])
+        self.assertEqual(got["ready-wait"], [["2026-12-19T01:07:00Z", 25]])
+        self.assertEqual(got["ready-tests"][0][1], 50)
+
+    def test_the_golden_note_on_the_tests_row_is_a_golden_build_point(self) -> None:
+        rows = [detailed("2026-12-19T01:04:00Z", "ready", "tests", 150, "secs=95 run=r1", mode="built")]
+        self.assertEqual(feed.attempt_series(rows)["ready-golden-build"], [["2026-12-19T01:04:00Z", 95, "built"]])
+
+    def test_a_rebuilt_net_point_replaces_the_old_one_at_its_time(self) -> None:
+        old, new = [["2026-12-19T01:07:00Z", 800]], [["2026-12-19T01:07:00Z", 720]]
+        self.assertEqual(feed.merge(old, new, keep_old=True, width=1), new)
+        self.assertEqual(len(feed.merge(old, new, keep_old=True)), 2)
+        self.assertEqual(feed.describe("ready-wait")[1], "local log")
+        self.assertIn("ready-wait", feed.SERIES_IDS)
+
+
 if __name__ == "__main__":
     unittest.main()

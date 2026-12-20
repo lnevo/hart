@@ -26,13 +26,20 @@ WAIT_POLL = 30.0
 WAIT_TIMEOUT = 1800.0
 WAIT_SAY = 300.0
 USAGE = (
-    "Weights in cores: read-only agent 0.5, editing agent 1, heavy job half the cores. Headroom is cores minus the 1-minute load; "
-    "the slots are a guide that follows it, not a hard cap (R23). "
+    "Agent weights in cores: read-only agent 0.5, editing agent 1; agent headroom is cores minus the 1-minute load, "
+    "a guide that follows it, not a hard cap (R23). Heavy jobs are counted by their own slot locks, each weighted by "
+    "the cores it declares: the heavy pool (full check.sh, make panels, make test) 4 cores in HART_HEAVY_SLOTS locks "
+    "(default 1), the golden pool (`--pool golden`, the golden contract build) 1 core in 2 locks. For `--can heavy` "
+    "and the Windows choice a heavy job fits while the held weights plus its own stay within the cores; `heavy -- CMD` "
+    "itself takes any free lock of its pool. The load is only an overload guard: over "
+    "HART_BUSY_LOAD (default the core count) no heavy job starts. "
     "`--can KIND --wait [--timeout 20m]` checks again every 30 s until KIND fits (exit 0 on go) or the "
     "timeout passes (default 30m; exit 1 with the last hold line). "
-    "`capacity.py heavy [--remote-ok] -- CMD` runs CMD holding one of HART_HEAVY_SLOTS "
-    "locks (default 1); with --remote-ok, when the Mac is busy (1-minute load over 3/8 of the cores or no heavy room; with HART_BUSY_LOAD "
-    "set, only a load over it, so a high one keeps the run on the Mac waiting for a heavy slot) and a Windows slot is free, it runs "
+    "`capacity.py heavy [--remote-ok] [--pool golden] -- CMD` runs CMD holding one lock of its pool; a heavy-pool job "
+    "first waits for the load to drop under the guard (at most HART_HEAVY_MAX_LOAD_WAIT, default 600 s), before it "
+    "takes a lock, never while holding one; a golden job does not wait for the load. With --remote-ok, when the Mac "
+    "is busy (the load over the guard, or no heavy-pool room; with HART_BUSY_LOAD set, only the load, so a taken lock "
+    "waits on the Mac) and a Windows slot is free, it runs "
     "`tools/hosts/win_run.sh -- bash -c CMD` (what make remote runs) on this checkout's commit instead, sent as a git bundle when origin lacks it; a checkout with "
     "uncommitted or untracked files waits on the Mac. `--can heavy` says go, naming Windows, when the Mac is busy "
     "and a Windows slot is free. Overrides: HART_CORES, HART_MAX_AGENTS, HART_HEAVY_SLOTS, HART_BUSY_LOAD, "
@@ -46,8 +53,11 @@ REMOTE_SLOTS = 2
 REMOTE_CORES = 8
 REMOTE_STALE = 2700
 PROBE_TTL = 30.0
-# why: over 3 of 8 cores (agents' resting p25 load), a heavy job pushes the Mac past its cores; the box sits idle
-BUSY_SHARE = 0.375
+# why: D1220-2b96 A; a golden build is about one core at any load (CPU 99 s in ~100 s wall), check.sh about four
+HEAVY_CORES = 4
+GOLDEN_CORES = 1
+GOLDEN_SLOTS = 2
+GOLDEN_DIR = "golden"
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
@@ -72,6 +82,8 @@ class Snapshot:
     busy_load: float | None = None
     claude_running: int | None = None
     claude_read: bool = True
+    golden_busy: int = 0
+    golden_slots: int = GOLDEN_SLOTS
 
     @property
     def headroom(self) -> float:
@@ -79,15 +91,28 @@ class Snapshot:
 
     @property
     def busy_at(self) -> float:
-        return self.cores * BUSY_SHARE if self.busy_load is None else self.busy_load
+        return float(self.cores) if self.busy_load is None else self.busy_load
+
+    @property
+    def overloaded(self) -> bool:
+        return self.load1 > self.busy_at
+
+    @property
+    def own_cores(self) -> int:
+        return self.heavy_busy * HEAVY_CORES + self.golden_busy * GOLDEN_CORES
+
+    def fits(self, weight: int) -> bool:
+        # why: an idle Mac with fewer cores than a job declares still runs one at a time
+        return self.own_cores + weight <= max(self.cores, weight)
 
     @property
     def busy(self) -> bool:
-        return self.load1 > self.busy_at or (self.busy_load is None and self.free_heavy == 0)
+        return self.overloaded or (self.busy_load is None and self.free_heavy == 0)
 
     @property
-    def heavy_weight(self) -> float:
-        return self.cores / 2
+    def free_golden(self) -> int:
+        free_locks = max(0, self.golden_slots - self.golden_busy)
+        return 0 if self.overloaded or not self.fits(GOLDEN_CORES) else free_locks
 
     def free(self, weight: float) -> int:
         by_load = int(max(self.headroom, 0.0) // weight)
@@ -104,7 +129,7 @@ class Snapshot:
     @property
     def free_heavy(self) -> int:
         free_locks = max(0, self.heavy_slots - self.heavy_busy)
-        return min(free_locks, int(max(self.headroom, 0.0) // self.heavy_weight))
+        return 0 if self.overloaded or not self.fits(HEAVY_CORES) else free_locks
 
     def can(self, kind: Kind) -> tuple[bool, str]:
         free = {"light": self.free_light, "edit": self.free_edit, "heavy": self.free_heavy}[kind]
@@ -112,6 +137,10 @@ class Snapshot:
             return True, f"go: {free} {kind} slot(s) free; {self.describe()}"
         if kind == "heavy" and self.heavy_busy >= self.heavy_slots:
             why = f"all {self.heavy_slots} heavy slot(s) taken"
+        elif kind == "heavy" and self.overloaded:
+            why = f"load {self.load1:.1f} is over the overload guard of {self.busy_at:g}"
+        elif kind == "heavy":
+            why = f"heavy jobs here hold {self.own_cores} of {self.cores} cores; one more needs {HEAVY_CORES}"
         elif not self.claude_read:
             why = f"Claude processes not read; held at the ceiling of {self.max_agents}"
         elif self.claude >= self.max_agents:
@@ -128,13 +157,15 @@ class Snapshot:
 
     def describe(self) -> str:
         return (
-            f"load {self.load1:.1f}/{self.load5:.1f} on {self.cores} cores (busy over {self.busy_at:g}), "
-            f"{self.claude_line()}, heavy {self.heavy_busy}/{self.heavy_slots} busy"
+            f"load {self.load1:.1f}/{self.load5:.1f} on {self.cores} cores (overload over {self.busy_at:g}), "
+            f"{self.claude_line()}, heavy {self.heavy_busy}/{self.heavy_slots} busy, "
+            f"golden {self.golden_busy}/{self.golden_slots} busy ({self.own_cores} cores held)"
         )
 
     def line(self) -> str:
         return (
-            f"agents: {self.free_light} light or {self.free_edit} editing free; heavy: {self.free_heavy} free; "
+            f"agents: {self.free_light} light or {self.free_edit} editing free; heavy: {self.free_heavy} free, "
+            f"golden: {self.free_golden} free; "
             f"{self.describe()}"
         )
 
@@ -250,6 +281,7 @@ def snapshot(
         heavy_slots=slots,
         heavy_busy=heavy_busy(heavy_dir(), slots),
         busy_load=busy_load(),
+        golden_busy=heavy_busy(heavy_dir() / GOLDEN_DIR, GOLDEN_SLOTS),
     )
 
 
@@ -376,29 +408,39 @@ def heavy_slot(
         waited += POLL
 
 
+Pool = Literal["heavy", "golden"]
+
+
+def wait_for_load(say: Callable[[str], None], sleep: Callable[[float], None], snap: Callable[[], Snapshot]) -> None:
+    # why: D1220-2b96 A; before a lock is taken, so a load wait never holds a slot another job could use
+    max_wait, waited, began = env_int("HART_HEAVY_MAX_LOAD_WAIT", 600), 0, time.monotonic()
+    while (current := snap()).overloaded:
+        if waited >= max_wait:
+            say(f"capacity: load still high after {waited} s; running anyway ({current.describe()})")
+            break
+        if waited % 60 == 0:
+            say(f"capacity: waiting for the load to drop under the overload guard ({current.describe()})")
+        sleep(POLL)
+        waited += int(POLL)
+    if waited:
+        run_progress.record("wait", "heavy-load", time.monotonic() - began, "ok")
+
+
 def run_heavy(
     cmd: list[str],
     say: Callable[[str], None],
     sleep: Callable[[float], None] = time.sleep,
     snap: Callable[[], Snapshot] = snapshot,
+    pool: Pool = "heavy",
 ) -> int:
-    max_wait = env_int("HART_HEAVY_MAX_LOAD_WAIT", 600)
-    waited = 0
+    if pool == "heavy":
+        wait_for_load(say, sleep, snap)
+    folder, slots = (
+        (heavy_dir(), env_int("HART_HEAVY_SLOTS", 1)) if pool == "heavy" else (heavy_dir() / GOLDEN_DIR, GOLDEN_SLOTS)
+    )
     queued = time.monotonic()
-    with heavy_slot(heavy_dir(), env_int("HART_HEAVY_SLOTS", 1), say, sleep) as lock:
-        run_progress.record("wait", "heavy-slot", time.monotonic() - queued, "ok")
-        began = time.monotonic()
-        while True:
-            current = snap()
-            if current.headroom >= current.heavy_weight or waited >= max_wait:
-                if waited >= max_wait:
-                    say(f"capacity: load still high after {waited} s; running anyway ({current.describe()})")
-                break
-            if waited % 60 == 0:
-                say(f"capacity: waiting for load headroom ({current.describe()})")
-            sleep(POLL)
-            waited += int(POLL)
-        run_progress.record("wait", "heavy-load", time.monotonic() - began, "ok")
+    with heavy_slot(folder, slots, say, sleep) as lock:
+        run_progress.record("wait", f"{pool}-slot", time.monotonic() - queued, "ok")
         return subprocess.run(cmd, pass_fds=(lock.fileno(),)).returncode
 
 
@@ -513,17 +555,19 @@ def wait_for(
 
 
 def main_heavy(args: list[str]) -> int:
-    remote_ok = args[:1] == ["--remote-ok"]
-    rest = args[1:] if remote_ok else args
+    flag = next((f for f in (["--remote-ok"], ["--pool", "golden"]) if args[: len(f)] == f), [])
+    rest = args[len(flag) :]
     cmd = rest[1:] if rest[:1] == ["--"] else rest
-    if not cmd:
-        print("usage: capacity.py heavy [--remote-ok] -- CMD [ARG ...]", file=sys.stderr)
+    if not cmd or cmd[0].startswith("--"):
+        print("usage: capacity.py heavy [--remote-ok | --pool golden] -- CMD [ARG ...]", file=sys.stderr)
         return EXIT_USAGE
 
     def say(line: str) -> None:
         print(line, file=sys.stderr, flush=True)
 
-    return run_heavy_or_remote(cmd, say) if remote_ok else run_heavy(cmd, say)
+    if flag == ["--remote-ok"]:
+        return run_heavy_or_remote(cmd, say)
+    return run_heavy(cmd, say, pool="golden" if flag else "heavy")
 
 
 def main_can(opts: argparse.Namespace, out: TextIO) -> int:
