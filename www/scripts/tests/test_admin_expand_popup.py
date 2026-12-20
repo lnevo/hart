@@ -1,5 +1,4 @@
-"""Expand popup and section views (lane T12 of wiki/projects/headquarters.md): each expand button opens a ?view= URL
-that names a data-view section on the page it points at."""
+"""Expand popup and section views: lane T12 of wiki/projects/headquarters.md."""
 
 import re
 import sys
