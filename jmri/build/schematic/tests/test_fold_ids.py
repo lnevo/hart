@@ -46,8 +46,12 @@ class Pinned(unittest.TestCase):
         self.assertEqual(id_pieces.pinned(parts, {"5C-7B": 1, "37C-39C": 2}, {"37C-39C": 2}, "b"), parts)
 
     def test_a_split_run_drawn_in_another_count_stops(self):
-        with self.assertRaisesRegex(MapError, "run 227C-241B is drawn in 1 pieces"):
+        with self.assertRaisesRegex(MapError, r"run 227C-241B is drawn in 1 piece\(s\)"):
             id_pieces.pinned(["227C-241B:1/2"], {"227C-241B": 1}, {"227C-241B": 2}, "b")
+
+    def test_a_pinned_run_drawn_in_more_pieces_than_its_pin_stops(self):
+        with self.assertRaisesRegex(MapError, r"run 201A-219B is drawn in 3 piece\(s\)"):
+            id_pieces.pinned(["201A-219B#1", "201A-219B#2", "201A-219B#3"], {"201A-219B": 3}, {"201A-219B": 2}, "b")
 
     def test_drawn_counts_each_piece_once(self):
         self.assertEqual(id_pieces.drawn(["1C-5A #1", "1C-5A #2", "1C-5A #1", "7B-33C"]), {"1C-5A": 2, "7B-33C": 1})

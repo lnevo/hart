@@ -6,7 +6,6 @@ import re
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 
-import publish_draft as pd
 from map_error import MapError
 from hartlib.layout import layer_files
 
@@ -14,7 +13,7 @@ KEY = "id_pieces"
 _PART = re.compile(r"(?P<run>[^#:+]+)(?:#(?P<piece>\d+))?(?::(?P<k>\d+)/(?P<n>\d+))?")
 
 
-def read(sheet: str, data: Path = pd.DATA) -> dict[str, int]:
+def read(sheet: str, data: Path = layer_files.SCHEMATIC) -> dict[str, int]:
     got = layer_files.read("plan_overrides", sheet, data).get(KEY, {})
     if not isinstance(got, dict) or not all(
         isinstance(r, str) and "-" in r and type(n) is int and n >= 2 for r, n in got.items()
@@ -53,11 +52,12 @@ def pinned(parts: list[str], counts: Mapping[str, int], pins: Mapping[str, int],
         if run in done:
             continue
         mine = [p for p in parts if run_of(p) == run]
-        if len(mine) != counts[run] or any(":" in p for p in mine):
+        have = counts.get(run, 1)
+        if min(have, want) > 1 or len(mine) != have or any(":" in p for p in mine):
             raise MapError(
-                f"{where}: run {run} is drawn in {counts[run]} pieces and plan_overrides.json {KEY} gives its ID "
-                f"{want}, but its pieces are not one block ({', '.join(mine)}); fold it where its blocks part, or "
-                f"give {KEY} its count"
+                f"{where}: run {run} is drawn in {have} piece(s) and plan_overrides.json {KEY} gives its ID "
+                f"{want}, but its pieces are not one whole block of 1 or {want} ({', '.join(mine)}); fold it where "
+                f"its blocks part, or give {KEY} its count"
             )
         out += [run] if want == 1 else [f"{run}#{i}" for i in range(1, want + 1)]
         done.add(run)

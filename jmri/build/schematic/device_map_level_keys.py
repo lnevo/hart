@@ -80,10 +80,11 @@ def staging_keys(
     counts = id_pieces.drawn(piece for piece, _rev in refs.values())
     for row, keys in piece_keys({bi: lay.rows[bi]}, {bi: refs}, {bi: set()}).items():
         got[row] += [ph for ph, _k in keys]
-        parts = id_pieces.pinned(
-            [k for _ph, k in keys], counts, counts if pins is None else pins, f"staging block {row}"
-        )
-        ids.setdefault(row, device_ids.block_id(parts))
+        if row not in ids:
+            parts = id_pieces.pinned(
+                [k for _ph, k in keys], counts, counts if pins is None else pins, f"staging block {row}"
+            )
+            ids[row] = device_ids.block_id(parts)
     if bad:
         raise MapError("staging OS blocks: " + "; ".join(bad))
     return {row: ", ".join(phs) for row, phs in got.items()}, ids

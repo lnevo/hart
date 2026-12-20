@@ -320,7 +320,7 @@ HELIX_END = "-helix"
 
 def _one_name(by: Mapping[int, str]) -> str | None:
     # why: a run drawn whole whose ID names pieces (id_pieces.py) takes their name when they share one
-    return next(iter(by.values())) if len(set(by.values())) == 1 else None
+    return next(iter(by.values())) if len(by) > 1 and len(set(by.values())) == 1 else None
 
 
 def _helix_names(section: Mapping[str, Any], any_level: Mapping[str, str], bad: list[str]) -> dict[str, str]:
