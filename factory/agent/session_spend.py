@@ -51,7 +51,13 @@ def upsert(path: Path, session: str, billed: str, cost: float, now: datetime) ->
     rows = load(path)
     old = rows.get(session)
     started = old[3] if old else now.isoformat()
-    rows[session] = [session, billed, f"{max(cost, float(old[2]) if old and old[1] == billed else 0.0):.4f}", started, now.isoformat()]
+    rows[session] = [
+        session,
+        billed,
+        f"{max(cost, float(old[2]) if old and old[1] == billed else 0.0):.4f}",
+        started,
+        now.isoformat(),
+    ]
     path.parent.mkdir(parents=True, exist_ok=True)
     with NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, prefix=".sessions-", delete=False) as tmp:
         tmp.write(HEADER + "\n" + "".join("\t".join(r) + "\n" for r in rows.values()))
@@ -68,8 +74,7 @@ def record(data: Any, now: datetime, env: dict[str, str] | os._Environ[str] | No
 
 
 def summarize(path: Path, opened: datetime, local: datetime) -> dict[str, Any] | None:
-    # why: a cost is the session's running total; only sessions started inside the window count whole, so a session
-    # that began before the reading is left out (an undercount, never a double count)
+    # why: a cost is a running total; a session that began before the window is left out whole (an undercount, never a double count)
     if not path.is_file():
         return None
     out = {"api": 0.0, "plan": 0.0, "sessions": 0}

@@ -23,6 +23,10 @@ T0 = datetime.fromisoformat("2026-12-19T22:00:00-05:00")
 SID = "11111111-aaaa-4bbb-8ccc-222222222222"
 
 
+def iso(hour: str) -> str:
+    return f"2026-12-19T{hour}-05:00"
+
+
 class SessionSpend(unittest.TestCase):
     def test_billed_to(self) -> None:
         self.assertEqual(ss.billed_to({}), "plan")
@@ -56,9 +60,15 @@ class SessionSpend(unittest.TestCase):
 
     def test_record_rejects_bad_input(self) -> None:
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"HART_API_SESSIONS": f"{tmp}/s.tsv"}):
-            for data in ({}, {"session_id": "../x", "cost": {"total_cost_usd": 1}}, {"session_id": SID},
-                         {"session_id": SID, "cost": {"total_cost_usd": float("nan")}},
-                         {"session_id": SID, "cost": {"total_cost_usd": -1}}, [], None):
+            for data in (
+                {},
+                {"session_id": "../x", "cost": {"total_cost_usd": 1}},
+                {"session_id": SID},
+                {"session_id": SID, "cost": {"total_cost_usd": float("nan")}},
+                {"session_id": SID, "cost": {"total_cost_usd": -1}},
+                [],
+                None,
+            ):
                 self.assertFalse(ss.record(data, T0, {}), data)
 
     def test_statusline_never_fails_on_recorder(self) -> None:
@@ -66,9 +76,10 @@ class SessionSpend(unittest.TestCase):
 
         out = io.StringIO()
         payload = json.dumps({"session_id": SID, "cost": {"total_cost_usd": 1}, "model": {"display_name": "M"}})
-        with tempfile.TemporaryDirectory() as tmp, patch.dict(
-            os.environ, {"HART_EVENTS_DIR": "off"}
-        ), patch.object(ss, "record", side_effect=RuntimeError("boom")):
+        with (
+            patch.dict(os.environ, {"HART_EVENTS_DIR": "off"}),
+            patch.object(ss, "record", side_effect=RuntimeError("boom")),
+        ):
             self.assertEqual(sl.main(io.StringIO(payload), out), 0)
         self.assertIn("M", out.getvalue())
 
@@ -78,8 +89,12 @@ class SessionSpend(unittest.TestCase):
         payload = json.dumps({"session_id": SID, "cost": {"total_cost_usd": 0.42}})
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "s.tsv"
-            env = {"HART_API_SESSIONS": str(path), "HART_STATUSLINE_DIR": tmp, "HART_EVENTS_DIR": tmp + "/ev",
-                   "ANTHROPIC_API_KEY": "k"}
+            env = {
+                "HART_API_SESSIONS": str(path),
+                "HART_STATUSLINE_DIR": tmp,
+                "HART_EVENTS_DIR": tmp + "/ev",
+                "ANTHROPIC_API_KEY": "k",
+            }
             with patch.dict(os.environ, env):
                 sl.main(io.StringIO(payload), io.StringIO())
             self.assertEqual(ss.load(path)[SID][1:3], ["api", "0.4200"])
@@ -91,7 +106,6 @@ class SessionSpend(unittest.TestCase):
             (root / "ledger.tsv").write_text("id\tagent\tstatus\tcost_usd\tturns\tseconds\n", encoding="utf-8")
             (root / "bal.toml").write_text('balance = 60.29\nat = "2026-12-19T21:41:00-05:00"\n', encoding="utf-8")
             sess = root / "sessions.tsv"
-            iso = lambda h: f"2026-12-19T{h}-05:00"  # noqa: E731
             sess.write_text(
                 ss.HEADER + "\n"
                 f"a\tapi\t3.0000\t{iso('21:50:00')}\t{iso('22:50:00')}\n"
@@ -104,7 +118,7 @@ class SessionSpend(unittest.TestCase):
             self.assertEqual(spend["left"], 57.29)
             self.assertEqual(spend["reading"], 60.29)
             self.assertEqual(spend["sessions"]["plan"], 40.0)
-            self.assertEqual(spend["sessions"]["sessions"], 3)  # week view counts all
+            self.assertEqual(spend["sessions"]["sessions"], 3)
 
 
 if __name__ == "__main__":
