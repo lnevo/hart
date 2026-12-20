@@ -710,6 +710,8 @@ const links={status:'Status now',mesh:'Mesh',latency:'Latency & usage',days:'Day
 el('nav').innerHTML=Object.entries(links).map(([id,t])=>'<a href="#'+id+'">'+t+'</a>').join('')
 function activate(){
 let id=location.hash.slice(1)||'status'
+// ?view=mesh is the expand popup of the GM network timetable: the board's Mesh panel (the map and its signal detail), nothing else
+if(new URLSearchParams(location.search).get('view')==='mesh')id='status'
 if(id==='milestones')id='alerts'
 if(id==='network')id='status'
 const jump=id

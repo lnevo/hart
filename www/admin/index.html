@@ -110,8 +110,8 @@ header>div:last-child .cap{color:var(--rust)}
 /* the send box sits at the bottom of the tray, under the ticket list, like a chat box */
 /* the decision frame scrolls on its own at a fixed height; cards start folded; the X hides a card on this browser only */
 #decision-items{max-height:26rem;margin-bottom:.6em;overflow-y:auto;padding-right:.3em;overscroll-behavior:contain}@media(max-width:650px){#decision-items{max-height:60vh}}
-/* the history panel shows only inside the Signature tray's expand popup (the frame sets data-hq-ready on its root) */
-#tray-history{display:none;margin:.6em 0}#tray-history h3{font-size:1rem;margin:0 0 .3em}#tray-history-list{height:12rem;overflow-y:auto;overscroll-behavior:contain;border:1px solid var(--line);padding:.2em .6em;font-size:.88rem}#tray-history-list .rec{padding:.4em 0;border-top:1px solid var(--line)}#tray-history-list .rec:first-child{border-top:0}#tray-history-list .letter{border:1px solid currentColor;display:inline-block;min-width:1.6em;margin-right:.5em;text-align:center;border-radius:2px}#tray-history-list small,#tray-history-list time{display:block;color:var(--mute)}#tray-history-list .none{margin:.4em 0;color:var(--mute)}html[data-hq-ready] #tray-history{display:block}html[data-hq-ready] #decision-items{max-height:none;overflow:visible}
+/* the history panel shows only inside the Signature tray's expand popup (the frame sets data-hq-ready on its root); there it is the same 12rem scrolling box as in the tray, pinned at the foot of the frame; spare height goes above it, around the questions */
+#tray-history{display:none;margin:.6em 0}#tray-history h3{font-size:1rem;margin:0 0 .3em}#tray-history-list{height:12rem;overflow-y:auto;overscroll-behavior:contain;border:1px solid var(--line);padding:.2em .6em;font-size:.88rem}#tray-history-list .rec{padding:.4em 0;border-top:1px solid var(--line)}#tray-history-list .rec:first-child{border-top:0}#tray-history-list .letter{border:1px solid currentColor;display:inline-block;min-width:1.6em;margin-right:.5em;text-align:center;border-radius:2px}#tray-history-list small,#tray-history-list time{display:block;color:var(--mute)}#tray-history-list .none{margin:.4em 0;color:var(--mute)}html[data-hq-ready] #tray-history{display:block;flex:none;margin:auto 0 0;padding-top:.6em}html[data-hq-ready] #decision-items{max-height:none;flex:0 1 auto;min-height:7rem;overflow-y:auto}html[data-hq-ready] #ticket-box{flex:none}
 .tray details[data-id]{position:relative}.tray details[data-id]>summary{padding-right:2em}.tray .dx{position:absolute;top:.3em;right:.3em;margin:0;padding:0 .4em;line-height:1.3;font-size:1rem}
 .tray .dwhen{display:block;text-align:right;font-size:.78rem;opacity:.85;margin-top:.3em}.tray .dshow{margin:.5em 0 0;font-size:.78rem}
 #decisions{display:flex;flex-direction:column}#decisions #ticket-box{margin-top:auto}#ticket-out{min-height:0}
@@ -726,7 +726,7 @@ const $=id=>document.getElementById(id);
 })();
 </script>
 
-<section id="decisions" class="box tray" data-expand="/admin/?view=decisions" data-expand-title="Signature tray" data-view="decisions" data-view-title="Signature tray"><div class=cap>On your desk · Signature tray</div><h2 id="decision-count">…</h2>
+<section id="decisions" class="box tray" data-expand="/admin/?view=decisions" data-expand-title="Signature tray" data-view="decisions" data-view-fill data-view-title="Signature tray"><div class=cap>On your desk · Signature tray</div><h2 id="decision-count">…</h2>
 <small id="decision-age">…</small>
 <div id="decision-items">
 <p>…</p>
@@ -2634,12 +2634,8 @@ function hartPaintTimetable(got) {
     rs.forEach(r => {
       const p = r.parent;
       if (!p) return;
-      route += "M" + p.x + " " + p.y;
-      if (r.x !== p.x) {
-        const h = Math.sign(r.y - p.y) * Math.min(Math.abs(r.y - p.y) - 4, lanes > 2 ? 24 : 24 + (r.x - p.x) * .48);
-        route += " l" + (r.x - p.x) + " " + h;
-      }
-      route += " V" + r.y;
+      // a branch is one straight line from its parent's dot to its own dot; a stop on its parent's lane is a straight drop
+      route += "M" + p.x + " " + p.y + (r.x !== p.x ? " L" + r.x + " " + r.y : " V" + r.y);
     });
     // The left rail runs on to the last row when the last stop is on a side lane.
     if (rs[rs.length - 1].lane !== 0) {

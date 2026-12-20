@@ -3,7 +3,7 @@
    live data and controls: /admin/?view=decisions (the Signature tray), /admin/?view=lanes (the Gantt),
    /admin/signals/?view=mesh (the mesh). A slim bar with a link back to Headquarters sits above it. Nothing is copied:
    the page marks the section's ancestors and the CSS below hides every other child of an ancestor, so rows the page adds
-   later stay hidden too. It is a normal navigation, so it is bookmarkable and the back button works.
+   later stay hidden too. A section that also carries data-view-fill fills the frame's height (see FILL_STYLE). It is a normal navigation, so it is bookmarkable and the back button works.
    One modal shared by every expand button: a host carrying data-expand="<url with ?view=>" (and data-expand-title) gets an
    Expand button that opens that same URL in a same-origin iframe in a near full-screen dialog (no bar inside the frame).
    The dialog has Close (button, Escape, a click on the backdrop) and "Open in new tab" (the same URL), traps focus, is
@@ -38,6 +38,16 @@
     ".hq-expand{display:none!important}",
     "html{scroll-padding-top:0!important}"
   ].join("\n");
+  // why: a view marked data-view-fill takes the whole frame height: every ancestor is a column, the section grows to the
+  // foot of the frame, and the section decides how its parts share the height (the Signature tray pins its history there).
+  var FILL_STYLE = [
+    "html[data-hq-fill]{height:100%!important}",
+    "html[data-hq-fill] body{height:100%!important;box-sizing:border-box}",
+    "html[data-hq-fill] [data-hq-anc]:not(html),html[data-hq-fill] [data-hq-self]{display:flex!important;flex-direction:column}",
+    "html[data-hq-fill] [data-hq-anc]:not(html):not(body),html[data-hq-fill] [data-hq-self]{flex:1 1 auto;min-height:0!important}",
+    "html[data-hq-fill] [data-hq-self]{overflow-y:auto}",
+    "html[data-hq-fill] .hq-view-bar{flex:none}"
+  ].join("\n");
   var ICON = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg>';
   var seq = 0;
 
@@ -68,6 +78,7 @@
     addStyle(document, FRAME_STYLE);
     for (var n = target.parentElement; n; n = n.parentElement) n.setAttribute("data-hq-anc", "");
     target.setAttribute("data-hq-self", "");
+    if (target.hasAttribute("data-view-fill")) { addStyle(document, FILL_STYLE); root.setAttribute("data-hq-fill", ""); }
     root.setAttribute("data-hq-view", name);
     root.setAttribute("data-hq-ready", "");
     if (window.parent === window) {
