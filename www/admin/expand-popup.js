@@ -12,7 +12,7 @@
   "use strict";
   var STYLE = [
     ".hq-expand{position:absolute;top:.5rem;right:.5rem;z-index:2;display:inline-flex;align-items:center;gap:.35em;margin:0;padding:.3em .6em;font-size:.82rem}",
-    ".hq-expand svg{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}",
+    "[data-expand] .hq-expand svg{display:inline-block!important;width:1em!important;height:1em!important;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}",
     "[data-expand]>h2{padding-right:6.5rem}",
     ".hq-expand.inline{position:static;margin-left:auto}",
     "dialog.hq-pop{inset:0;margin:auto;width:min(96vw,1500px);height:min(92vh,1000px);max-width:none;max-height:none;padding:0;overflow:hidden;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-top:4px solid var(--brand);border-radius:7px}",

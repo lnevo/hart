@@ -11,7 +11,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 ADMIN = hartlib.root.REPO_ROOT / "www" / "admin"
-PAGES = {"index.html": "/admin/", "signals/index.html": "/admin/signals/"}
+PAGES = {"index.html": "/admin/"}
 
 
 class ExpandPopup(unittest.TestCase):
@@ -30,8 +30,9 @@ class ExpandPopup(unittest.TestCase):
     def test_three_buttons_and_the_gantt_heading_link(self):
         home = (ADMIN / "index.html").read_text(encoding="utf-8")
         signals = (ADMIN / "signals/index.html").read_text(encoding="utf-8")
-        self.assertEqual(home.count("data-expand="), 2)
-        self.assertEqual(signals.count("data-expand="), 1)
+        self.assertEqual(home.count("data-expand="), 3)
+        self.assertIn('id="sig-sup" aria-label="Signal supervisor timetable" data-expand="/admin/#sig-sup"', home)
+        self.assertNotIn("data-expand", signals)
         self.assertIn('<h2><a href="/status/work/#lanes">Lanes by project</a></h2>', home)
 
     def test_script_keeps_the_dialog_rules(self):

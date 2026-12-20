@@ -109,6 +109,7 @@ header>div:last-child .cap{color:var(--rust)}
 /* the send box sits at the bottom of the tray, under the ticket list, like a chat box */
 /* the decision frame scrolls on its own at a fixed height; cards start folded; the X hides a card on this browser only */
 #decision-items{max-height:26rem;margin-bottom:.6em;overflow-y:auto;padding-right:.3em;overscroll-behavior:contain}@media(max-width:650px){#decision-items{max-height:60vh}}
+#tray-history{margin:0 0 .6em}#tray-history h3{font-size:1rem;margin:0 0 .3em}#tray-history-list{height:8rem;overflow-y:auto;overscroll-behavior:contain;border:1px solid var(--line);padding:.2em .6em;font-size:.88rem}#tray-history-list .rec{padding:.4em 0;border-top:1px solid var(--line)}#tray-history-list .rec:first-child{border-top:0}#tray-history-list .letter{border:1px solid currentColor;display:inline-block;min-width:1.6em;margin-right:.5em;text-align:center;border-radius:2px}#tray-history-list small,#tray-history-list time{display:block;color:var(--mute)}#tray-history-list .none{margin:.4em 0;color:var(--mute)}
 .tray details[data-id]{position:relative}.tray details[data-id]>summary{padding-right:2em}.tray .dx{position:absolute;top:.3em;right:.3em;margin:0;padding:0 .4em;line-height:1.3;font-size:1rem}
 .tray .dwhen{display:block;text-align:right;font-size:.78rem;opacity:.85;margin-top:.3em}.tray .dshow{margin:.5em 0 0;font-size:.78rem}
 #decisions{display:flex;flex-direction:column}#decisions #ticket-box{margin-top:auto}#ticket-out{min-height:0}
@@ -746,6 +747,7 @@ const $=id=>document.getElementById(id);
 <div id="decision-items">
 <p>…</p>
 </div>
+<div id="tray-history"><h3>Recently answered</h3><div id="tray-history-list" tabindex="0" role="region" aria-label="Recently answered, last 3 days"><p class="none">…</p></div></div>
 <div id="ticket-box" class="sub"><h3>Send a ticket</h3>
 <div id="ticket-list"></div>
 <div class="ticket-row"><input type="text" id="ticket-text" maxlength="1000" autocomplete="off" placeholder="A message to the crew, not tied to a decision" aria-label="Ticket text">
@@ -791,6 +793,7 @@ const $=id=>document.getElementById(id);
 <script src="/admin/board-window.js"></script>
 <script src="/admin/alert-bell.js"></script>
 <script src="/admin/timetable-layout.js"></script>
+<script src="/admin/tray-history.js"></script>
 <script src="/admin/expand-popup.js"></script>
 <script>
 (() => {
@@ -1387,7 +1390,7 @@ const $=id=>document.getElementById(id);
 #sig-sup circle{fill:var(--ok);stroke:var(--sheet);stroke-width:2}
 #sig-sup circle.bad{fill:var(--hq-b3261e)}#sig-sup circle.warn{fill:var(--gold)}#sig-sup circle.idle{fill:var(--mute)}
 </style>
-<div id="sig-pair"><section class="box" id="sig-sup" aria-label="Signal supervisor timetable"><div class=cap>Signal supervisor</div><h2><a href="/admin/signals/#mesh">Network timetable</a></h2><div id="sig-sup-body"><p>…</p></div></section>
+<div id="sig-pair"><section class="box" id="sig-sup" aria-label="Signal supervisor timetable" data-expand="/admin/#sig-sup" data-expand-title="Network timetable"><div class=cap>Signal supervisor</div><h2><a href="/admin/signals/#mesh">Network timetable</a></h2><div id="sig-sup-body"><p>…</p></div></section>
 <section class="box" id="gm-gantt" aria-label="Lanes by project" data-expand="/admin/#gm-gantt" data-expand-title="Lanes by project"><div class=cap>Superintendent</div><h2><a href="/status/work/#lanes">Lanes by project</a></h2><div id="gm-gantt-filters"></div><div class="tl" id="gm-gantt-chart"><p>…</p></div><div class="key" id="gm-gantt-key"></div><p class="sub"><a href="/status/work/">Full chart on the status page ↗</a></p></section></div>
 <script src="/status/shared/portal.js"></script>
 <script src="/status/work/gantt.js"></script>
