@@ -89,10 +89,11 @@ class Rendered(unittest.TestCase):
                 try:
                     tab.goto(f"http://127.0.0.1:{port}{path}?theme={theme}")
                     time.sleep(0.6)
-                    palettes = tab.eval(sweep.LIST_PALETTES)["all"]
+                    palettes = tab.eval(sweep.LIST_PALETTES)["all"] or [""]  # why: pages have no picker; paint the one palette
                     colours: dict[str, set[str]] = {s: set() for s in STATES}
                     for pid in palettes:
-                        tab.eval(sweep.SET_PALETTE % repr(pid).replace("'", '"'))
+                        if pid:
+                            tab.eval(sweep.SET_PALETTE % repr(pid).replace("'", '"'))
                         time.sleep(0.15)
                         tab.eval(f"(() => {{ {sweep.PAINT_LAMPS[path]}; }})()")
                         got = tab.eval(
