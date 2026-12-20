@@ -1,3 +1,4 @@
+# why: ci cache-miss test, not for landing
 """Approval fingerprints for the built panels the owner approved (shared by jmri/build/schematic/check_approved.py).
 
 A fingerprint is one line per element: its sha256 (attributes sorted, layout whitespace dropped) and what it is. The
