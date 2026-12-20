@@ -81,7 +81,7 @@ class LocalData(unittest.TestCase):
     def test_only_completed_pi_stores_supply_an_age(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            self.assertIsNone(headquarters.pi_tables(root, NOW))
+            self.assertEqual(headquarters.pi_tables(root, NOW), {"none": True})
             for prefix, sidecar, minutes in (("pi", True, 20), ("pi", False, 10), ("mac", True, 5)):
                 path = root / f"{prefix}-20261216-20{30 - minutes:02}00.xml"
                 path.write_text("<layout/>")
@@ -133,7 +133,7 @@ class LocalData(unittest.TestCase):
         self.assertEqual(data["backup_ages"]["roster"]["age_seconds"], 1)
         self.assertIsNone(data["backup_ages"]["operations"])
         self.assertIsNone(data["backup_ages"]["sts"])
-        self.assertIsNone(data["backup_ages"]["pi_tables"])
+        self.assertEqual(data["backup_ages"]["pi_tables"], {"none": True})
         self.assertEqual(data["operating_flag"], "set")
         self.assertEqual(data["model_pools"], {"claude": None, "grok": None, "codex": None})
         self.assertIsNone(data["api_spend"])
@@ -152,6 +152,35 @@ class LocalData(unittest.TestCase):
         self.assertIsNone(data["backup_ages"]["sts"])
         self.assertEqual(data["backup_ages"]["roster"]["age_seconds"], 5)
         self.assertFalse(any(headquarters.BACKUPS["sts"] in a for a in asked))
+
+    def test_a_missing_pulled_folder_is_a_failed_read_not_none_pulled(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"HART_PULLED_DIR": f"{tmp}/gone"}):
+            data, warns = headquarters.build(
+                NOW,
+                "HEAD",
+                lambda *a: str(int(NOW.timestamp()) - 5),
+                lambda p: {headquarters.RULINGS: RULINGS, headquarters.CHECKS: MANIFEST, **SOURCES}[p],
+                lambda p: True,
+            )
+        self.assertIsNone(data["backup_ages"]["pi_tables"])
+        self.assertIn("headquarters.json: Pi tables backup age unavailable", warns)
+
+    def test_a_failed_pulled_folder_read_keeps_the_warning_not_the_none_pulled_state(self):
+        def git(*args):
+            if args[0] == "rev-parse":
+                raise subprocess.CalledProcessError(1, "git")
+            return str(int(NOW.timestamp()) - 5)
+
+        with patch.dict(os.environ, {"HART_PULLED_DIR": ""}):
+            data, warns = headquarters.build(
+                NOW,
+                "HEAD",
+                git,
+                lambda p: {headquarters.RULINGS: RULINGS, headquarters.CHECKS: MANIFEST, **SOURCES}[p],
+                lambda p: True,
+            )
+        self.assertIsNone(data["backup_ages"]["pi_tables"])
+        self.assertIn("headquarters.json: Pi tables backup age unavailable", warns)
 
     def test_the_portal_build_calls_the_headquarters_writer(self):
         with tempfile.TemporaryDirectory() as tmp:
