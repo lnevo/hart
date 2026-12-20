@@ -209,9 +209,7 @@
       ]
     }
   ],
-  "unscored": [
-    {"date": "2026-11-25", "title": "Data review", "text": "Seven priorities for a long-term data plan; ADR-039 took them on. No score."}
-  ],
+  "unscored": [],
   "dashboards": [
     {"id": "jfn-plugin", "kind": "build", "title": "JF&N plugin build", "start": "2026-11-02T13:50", "end": "2026-11-02T14:12",
      "link": "https://claude.ai/artifact/AwdUmPyEWz2tDxtaYA7fQS", "wiki": "wiki/report-cards.md",
