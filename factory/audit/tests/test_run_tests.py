@@ -97,7 +97,9 @@ class Paths(unittest.TestCase):
         self.unit_log = self.root / "unit.tsv"  # why: the child's per-test recorder inherits this; never the real log
         self.outer_log = Path(os.environ[unit_timings.LOG_ENV]) if os.environ.get(unit_timings.LOG_ENV) else None
         self.outer_size = self.outer_log.stat().st_size if self.outer_log and self.outer_log.exists() else 0
-        env = mock.patch.dict(os.environ, {run_progress.LOG_ENV: str(self.log), unit_timings.LOG_ENV: str(self.unit_log)})
+        env = mock.patch.dict(
+            os.environ, {run_progress.LOG_ENV: str(self.log), unit_timings.LOG_ENV: str(self.unit_log)}
+        )
         env.start()
         self.addCleanup(env.stop)
 
