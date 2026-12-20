@@ -483,6 +483,7 @@ path = "tools/hosts/sync_hart_package.sh"
 desc = "Deploy entry point; runs tools/hosts/deploy/ in order: gate.sh (every check; a changed Pi Store or Operations session is auto-pulled and the deploy stops), stage.sh (one package per host), ship_mac.sh, ship_pi.sh (rsync), ship_win.sh (tar). Ships tables.xml, CATS desks, jython, host scripts."
 links = [
   { to = "host:mac", label = "installs ~/JMRI_UserFiles" },
+  { to = "tools/hosts/pi_quit_panelpro.sh", label = "pi_quit_for_deploy: quits JMRI on the Pi before the Mac install" },
   { to = "host:pi", label = "rsync + apply; ssh ship; deploy" },
   { to = "host:windows", label = "tar + apply; ssh ship; deploy" },
   { to = "jmri/layouts/hart/scripts/sts_car_sync.py", label = "installs" },
@@ -598,7 +599,7 @@ links = [
   { to = "tools/hosts/deploy/ship_pi.sh", label = "sourced" },
   { to = "tools/hosts/deploy/ship_win.sh", label = "sourced" },
   { to = "tools/hosts/sync_hart_package.sh", label = "sourced" },
-  { to = "tools/hosts/pi_quit_panelpro.sh", label = "runs before the ops auto-pull" },
+  { to = "tools/hosts/pi_quit_panelpro.sh", label = "pi_quit_for_deploy and the quit before the ops auto-pull" },
   { to = "tools/hosts/pi_start_panelpro.sh", label = "runs when a restart is due" },
   { to = "tools/hosts/deploy/pi_unpulled.sh", label = "sourced (pi_unpulled_words)" },
   { to = "ops/hart-ops/bin/pull_roster.sh", label = "sourced (autopull_target)" },
@@ -651,10 +652,10 @@ label = "ship_pi.sh"
 kind = "generator"
 status = "live"
 path = "tools/hosts/deploy/ship_pi.sh"
-desc = "Deploy step 4: rsyncs the staged Pi package to the Pi's drop folder and quits JMRI on the Pi, checks and pulls the Pi's files once, runs apply_hart_package_local.sh there, then starts PanelPro again if it was quit for the deploy."
+desc = "Deploy step 4: quits JMRI on the Pi first (pi_quit_for_deploy; after the entry point's own call it finds JMRI gone), rsyncs the staged Pi package to the Pi's drop folder, checks and pulls the Pi's files once right before the apply, runs apply_hart_package_local.sh there, then starts PanelPro again if it was quit for the deploy."
 links = [
   { to = "tools/hosts/pi/apply_hart_package_local.sh", label = "runs on the Pi" },
-  { to = "tools/hosts/pi_quit_panelpro.sh", label = "quits JMRI right before the apply" },
+  { to = "tools/hosts/pi_quit_panelpro.sh", label = "quits JMRI before the rsync" },
   { to = "host:pi", label = "rsync to the drop folder" },
 ]
 

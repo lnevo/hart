@@ -340,7 +340,7 @@ class DocsChecksShTest(unittest.TestCase):
                 'if [[ "$1" == factory/ci/unit_env.py ]]; then\n'
                 '  [[ -z "${STUB_UNIT_ENV_FAIL:-}" ]] || { echo "unit_env.py: stub error" >&2; exit 1; }\n'
                 '  [[ "${2:-}" != --defaults ]] || { echo HART_EVENTS_DIR=off; exit 0; }\n'
-                '  [[ "${2:-}" != --forced ]] || { echo HART_WIN_SSH=unit@x.invalid; exit 0; }\n'
+                '  [[ "${2:-}" != --forced ]] || { echo "${STUB_FORCED-HART_WIN_SSH=unit@x.invalid}"; exit 0; }\n'
                 "  echo GITHUB_EVENT_NAME; exit 0\n"
                 "fi\n"
                 '[[ "$1" != tools/eat.py ]] || cat >/dev/null\n'  # a check that reads its stdin to the end
@@ -378,6 +378,8 @@ class DocsChecksShTest(unittest.TestCase):
             ({"STUB_DOCS": "a python3 tools/a.py\n", "STUB_UNITS": " \n"}, "listed no unit test"),
             ({"STUB_DOCS": "a python3 tools/a.py\n", "STUB_UNITS_FAIL": "1"}, "docs_unit_tests.py failed"),
             ({"STUB_DOCS": "a python3 tools/a.py\n", "STUB_UNIT_ENV_FAIL": "1"}, "unit_env.py listed no variable"),
+            ({"STUB_DOCS": "a python3 tools/a.py\n", "STUB_FORCED": "no equals"}, "--forced listed no NAME=value"),
+            ({"STUB_DOCS": "a python3 tools/a.py\n", "STUB_FORCED": "A B=1"}, "--forced printed 'A B=1', not NAME=value"),
         ):
             with self.subTest(env=env):
                 done = self.run_docs(**env)

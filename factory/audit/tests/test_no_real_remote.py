@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import ast
 import re
+import shlex
 import sys
 import tempfile
 import unittest
@@ -14,14 +15,19 @@ import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 SPAWN = {"run", "Popen", "call", "check_call", "check_output", "system"}
-# why: a file that sets HART_WIN_SSH to an .invalid name for its make remote call cannot reach a host
+# why: a call whose env= sets HART_WIN_SSH to an .invalid name for its make remote cannot reach a host
 DEAD_HOST = re.compile(r"HART_WIN_SSH\W{1,6}[\w.@-]*\.invalid")
 # why: make wt with an unknown PROJECT refuses before it makes a worktree (and the test skips in a subagent's own worktree)
 WT_REFUSED = {"factory/audit/tests/test_lanes.py"}
 STAND_IN_SSH = re.compile(r"/\s*[\"']ssh[\"']")
+SEPARATORS = (";", "&&", "||", "|")
 
 
 def words(node: ast.AST) -> list[str] | None:
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return [node.value]
+    if isinstance(node, ast.JoinedStr):
+        return ["".join(v.value if isinstance(v, ast.Constant) else "?" for v in node.values)]
     if not isinstance(node, ast.List | ast.Tuple):
         return None
     out: list[str] = []
@@ -40,13 +46,36 @@ def words(node: ast.AST) -> list[str] | None:
     return out
 
 
+def commands(argv: list[str]) -> list[list[str]]:
+    flat: list[str] = []
+    for word in argv:
+        if " " not in word.strip():
+            flat.append(word)
+            continue
+        try:
+            flat.extend(shlex.split(word))
+        except ValueError:
+            flat.extend(word.split())
+    out: list[list[str]] = [[]]
+    for word in flat:
+        for part in re.split(r"(;|&&|\|\||\|)", word):
+            if part in SEPARATORS:
+                out.append([])
+            elif part:
+                out[-1].append(part)
+    return [c for c in out if c]
+
+
 def real_call(argv: list[str], mocked_ssh: bool, dead_host: bool = False, wt_ok: bool = False) -> str:
-    head = argv[0] if argv else ""
-    named = [a for a in argv[1:] if a in ("wt", "remote") and not (a == "wt" and wt_ok or a == "remote" and dead_host)]
-    if head == "make" and named and not {"-n", "--dry-run"} & set(argv):
-        return "make " + " ".join(named)
-    if head in ("ssh", "scp") and not mocked_ssh:
-        return head
+    for cmd in commands(argv):
+        head = Path(cmd[0]).name
+        named = [
+            a for a in cmd[1:] if a in ("wt", "remote") and not (a == "wt" and wt_ok or a == "remote" and dead_host)
+        ]
+        if head == "make" and named and not {"-n", "--dry-run"} & set(cmd):
+            return "make " + " ".join(named)
+        if head in ("ssh", "scp") and not mocked_ssh:
+            return head
     runs_win_run = any("win_run" in a.lower() for a in argv)
     if runs_win_run and not {"--print-script", "--help", "-h"} & set(argv) and not mocked_ssh:
         return "win_run.sh"
@@ -61,6 +90,25 @@ def ancestors(node: ast.AST, parents: dict[ast.AST, ast.AST]) -> list[ast.AST]:
     return out
 
 
+def has_dead_host(call: ast.Call, top: ast.AST | None, source: str) -> bool:
+    if top is None:
+        return False
+    env = next((k.value for k in call.keywords if k.arg == "env"), None)
+    if env is None:
+        return bool(DEAD_HOST.search(ast.get_source_segment(source, top) or ""))
+    if DEAD_HOST.search(ast.get_source_segment(source, env) or ""):
+        return True
+    if not isinstance(env, ast.Name):
+        return False
+    for stmt in ast.walk(top):
+        if isinstance(stmt, ast.Assign | ast.AugAssign):
+            targets = stmt.targets if isinstance(stmt, ast.Assign) else [stmt.target]
+            roots = {n.id for t in targets for n in ast.walk(t) if isinstance(n, ast.Name)}
+            if env.id in roots and DEAD_HOST.search(ast.get_source_segment(source, stmt) or ""):
+                return True
+    return False
+
+
 def offenders(root: Path = ROOT, folders: tuple[str, ...] = ("factory", "tools")) -> list[str]:
     found: list[str] = []
     for folder in folders:
@@ -71,17 +119,18 @@ def offenders(root: Path = ROOT, folders: tuple[str, ...] = ("factory", "tools")
             tree = ast.parse(source)
             parents = {child: parent for parent in ast.walk(tree) for child in ast.iter_child_nodes(parent)}
             for node in ast.walk(tree):
-                if not isinstance(node, ast.Call) or not node.args:
+                if not isinstance(node, ast.Call):
                     continue
-                # why: the stand-in ssh is written in the class (setUp); the dead host must be in the call's own function
+                # why: the stand-in ssh is written in the class (setUp); the dead host must be in the call's own env=
                 scope = [n for n in ancestors(node, parents) if isinstance(n, ast.FunctionDef | ast.ClassDef)]
-                func = next((n for n in scope if isinstance(n, ast.FunctionDef)), None)
+                funcs = [n for n in scope if isinstance(n, ast.FunctionDef)]
                 klass = next((n for n in scope if isinstance(n, ast.ClassDef)), None)
                 mocked = klass is not None and bool(STAND_IN_SSH.search(ast.get_source_segment(source, klass) or ""))
-                dead = func is not None and bool(DEAD_HOST.search(ast.get_source_segment(source, func) or ""))
+                dead = has_dead_host(node, funcs[-1] if funcs else None, source)
                 fn = node.func
                 name = fn.attr if isinstance(fn, ast.Attribute) else getattr(fn, "id", "")
-                argv = words(node.args[0]) if name in SPAWN else None
+                arg = node.args[0] if node.args else next((k.value for k in node.keywords if k.arg == "args"), None)
+                argv = words(arg) if name in SPAWN and arg is not None else None
                 wt_ok = str(path.relative_to(root)) in WT_REFUSED and "PROJECT=nope" in (argv or [])
                 if argv and (what := real_call(argv, mocked, dead, wt_ok)):
                     found.append(f"{path.relative_to(root)}:{node.lineno}: {what} ({' '.join(argv)[:80]})")
@@ -100,9 +149,9 @@ class NoRealRemote(unittest.TestCase):
 class Scope(unittest.TestCase):
     def scan(self, source: str, name: str = "test_x.py") -> list[str]:
         with tempfile.TemporaryDirectory() as tmp:
-            folder = Path(tmp) / "factory"
-            folder.mkdir()
-            (folder / name).write_text(source, encoding="utf-8")
+            target = Path(tmp) / "factory" / name
+            target.parent.mkdir(parents=True)
+            target.write_text(source, encoding="utf-8")
             return offenders(Path(tmp), ("factory",))
 
     def test_a_dead_host_in_another_function_does_not_cover_a_new_call(self) -> None:
@@ -115,9 +164,33 @@ class Scope(unittest.TestCase):
         self.assertEqual(len(found), 1, found)
         self.assertIn("test_x.py:6", found[0])
 
+    def test_the_dead_host_must_be_in_the_calls_own_env(self) -> None:
+        dead = "{'HART_WIN_SSH': 'a@b.invalid'}"
+        named = f"import subprocess\ndef t():\n    env = {dead}\n    subprocess.run(['make', 'remote'], env=env)\n"
+        self.assertEqual(self.scan(named), [])
+        inline = f"import subprocess\ndef t():\n    subprocess.run(['make', 'remote'], env={dead})\n"
+        self.assertEqual(self.scan(inline), [])
+        other = f"import subprocess\ndef t():\n    env = {dead}\n    subprocess.run(['make', 'remote'], env={{}})\n"
+        self.assertEqual(len(self.scan(other)), 1)
+
     def test_wt_is_allowed_only_for_the_unknown_project_call(self) -> None:
-        source = "import subprocess\nsubprocess.run(['make', 'wt', 'TOPIC=a'])\n"
-        self.assertEqual(len(self.scan(source, "test_lanes.py")), 1)
+        name = "audit/tests/test_lanes.py"
+        self.assertEqual(len(self.scan("import subprocess\nsubprocess.run(['make', 'wt', 'TOPIC=a'])\n", name)), 1)
+        self.assertEqual(self.scan("import subprocess\nsubprocess.run(['make', 'wt', 'PROJECT=nope'])\n", name), [])
+        self.assertEqual(len(self.scan("import subprocess\nsubprocess.run(['make', 'wt', 'PROJECT=nope'])\n")), 1)
+
+    def test_string_commands_and_the_args_keyword_are_scanned(self) -> None:
+        for call in (
+            "os.system('make remote')",
+            "subprocess.run('cd x && make wt TOPIC=a', shell=True)",
+            "subprocess.run(['bash', '-c', 'echo hi; ssh host true'])",
+            "subprocess.run(['/usr/bin/make', 'remote'])",
+            "subprocess.run(args=['make', 'remote'])",
+            "subprocess.run(f'scp {a} host:/x', shell=True)",
+        ):
+            with self.subTest(call=call):
+                self.assertEqual(len(self.scan(f"import os, subprocess\n{call}\n")), 1)
+        self.assertEqual(self.scan("import os\nos.system('echo make remote')\n"), [])
 
     def test_a_stand_in_ssh_in_another_class_does_not_cover_a_call(self) -> None:
         source = (
