@@ -87,7 +87,7 @@ BT.ready.then(() => {
   t.ci.split.full.cells.forEach(c => assert.match(c[1], /not recorded yet/));
   assert.strictEqual(t.ci.split.docs.value, "GitHub 100 s (n 3)");
   assert.strictEqual(t.ci.split.docs.mac, "Mac not recorded by path");
-  assert.ok(t.ci.lines.includes("GitHub, PR full path, cache not split: 350 s (n 6)"));
+  assert.deepStrictEqual(t.ci.lines, []);
   assert.strictEqual(t.checks.main, "PR full 350 s");
   assert.ok(t.checks.lines.includes("main push (always full path): 280 s (n 3)"));
   assert.ok(t.checks.lines.includes("PR docs/light: 100 s (n 3)"));

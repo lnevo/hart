@@ -267,10 +267,7 @@
           full: { head: "full path", cells: [["cold", cell], ["warm", cell]] },
           docs: { head: "docs/light", value: m.ghDocs ? "GitHub " + sec(m.ghDocs.median) + " (n " + m.ghDocs.n + ")" : "GitHub not recorded yet", mac: "Mac not recorded by path" }
         },
-        lines: [
-          "Each full cell will read Mac x s · GitHub y s. Cache state is not recorded for CI runs yet.",
-          fig("GitHub, PR full path, cache not split:", m.ghFull)
-        ]
+        lines: []
       };
     }
     if (m.id === "checks") {

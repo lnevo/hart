@@ -1760,10 +1760,10 @@ fetch("/admin/data/sw1-flip.json", { cache: "no-cache", credentials: "same-origi
   .then(d => { sw1 = d && Array.isArray(d.runs) ? d : null; if (sw1) renderInstruments(); });
 function addSw1(card) {
   if (!card || !sw1) return;
-  const run = r => `GitHub ${esc(r.cache)} ${esc(r.seconds)} s, ${esc(r.result)}${r.note ? " (" + esc(r.note) + ")" : ""}`;
+  const run = r => `${esc(r.cache)} ${esc(r.seconds)} s ${esc(r.result)}`;
   const p = document.createElement("p");
   p.className = "inst-sub";
-  p.innerHTML = `<strong>SW1 flip, ${esc(sw1.date)}, one run each, not a median:</strong> ${sw1.runs.map(run).join(" · ")}. Branch <code>${esc(sw1.branch)}</code>, PR #${esc(sw1.pr)} (${esc(sw1.pr_state)}). ${esc(sw1.source)}`;
+  p.innerHTML = `<strong>SW1 flip, ${esc(sw1.date)}, one run each (n 1), GitHub:</strong> ${sw1.runs.map(run).join(" · ")} (PR #${esc(sw1.pr)})`;
   card.appendChild(p);
 }
 
@@ -1852,10 +1852,10 @@ function latest() {
   for (const T of totals) {
     const end = Date.parse(T[0]), begin = end - T[1] * 1000;
     const find = id => pts(id).filter(p => { const t = Date.parse(p[0]); return t >= begin && t <= end + 5000; }).pop();
-    const c = find("ready-checks"), u = find("ready-tests");
+    const c = find("ready-checks"), u = find("ready-tests"), gt = find("ready-golden");
     if (!c || !u) continue;
     const seg = (p, station) => ({ station, from: (Date.parse(p[0]) - p[1] * 1000 - begin) / 1000, to: (Date.parse(p[0]) - begin) / 1000 });
-    out.ready = { total: T[1], when: whenOf(T[0]), segs: [seg(c, "checks"), seg(u, "unit")], steps: { checks: c[1], unit: u[1] } };
+    out.ready = { total: T[1], when: whenOf(T[0]), segs: [seg(c, "checks"), seg(u, "unit")], gate: gt && gt[1] >= 30 ? seg(gt, "unit") : null, steps: { checks: c[1], unit: u[1] } };
     break;
   }
   return out;
@@ -1867,8 +1867,10 @@ function trains() {
   if (L.ready) {
     const g = L.ready, pts = [[0, "checks", "Start"]];
     g.segs.forEach(sg => { pts.push([sg.from, sg.station, "Enters " + sg.station]); pts.push([sg.to, sg.station, sg.station + " done"]); });
+    /* The gate step of this run (the remote check.sh run on the Windows box, with its lock wait), when it took long enough to see. */
+    if (g.gate) { pts.push([g.gate.from, "unit", "Gate starts"]); pts.push([g.gate.to, "unit", "Gate done"]); }
     pts.push([g.total, "unit", "Make ready done, total " + secs(g.total)]);
-    list.push({ cache: "single", name: "Make ready", when: g.when, pts, total: g.total });
+    list.push({ cache: "single", name: "Make ready", when: g.when, pts, total: g.total, note: g.gate ? { from: g.gate.from, to: g.gate.to, station: "unit", text: "Windows gate (full check.sh + lock wait) " + secs(g.gate.to - g.gate.from) } : null });
   }
   [["static-warm", "static", "warm", "Make static, warm"], ["static-cold", "static", "cold", "Make static, cold"],
    ["panels-warm", "panels", "warm", "Make panels, warm"], ["panels-cold", "panels", "cold", "Make panels, cold"]].forEach(([id, station, cache, name]) => {
@@ -1926,6 +1928,10 @@ function renderStringline() {
       out += `<circle class="st-node" cx="${p.x.toFixed(1)}" cy="${p.y}" r="${lastP ? 6.5 : 4}" fill="var(--surface-card)" stroke="${RUN_COLOR[t.cache]}" stroke-width="2.6" data-stage="${p.id}" data-tip="${esc(t.name)} · ${esc(t.when)}|${esc(p.lbl)} (${fmt(p.sec)} into the run)"/>`;
     });
     const e = P[P.length - 1];
+    if (t.note) {
+      const a = xOf(t.note.from), b = xOf(t.note.to);
+      out += `<text x="${((a + b) / 2).toFixed(1)}" y="${stY(t.note.station) + 24}" text-anchor="middle" fill="var(--text-soft)" font-family="var(--font-mono)" font-size="11.5">${esc(t.note.text)}</text>`;
+    }
     const right = e.x < (L + R) / 2;
     out += `<text x="${(e.x + (right ? 12 : -10)).toFixed(1)}" y="${e.y + (t.cache === "cold" ? 22 : -12)}" text-anchor="${right ? "start" : "end"}" fill="${RUN_INK[t.cache]}" font-family="var(--font-mono)" font-weight="700" font-size="11.5">${esc(t.name)} · ${secs(t.total)} · ${esc(t.when)}</text>`;
   });
