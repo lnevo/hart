@@ -42,10 +42,11 @@ def _plugin(name: str) -> Any:
 
 @functools.cache
 def prepared(data: Path = pd.DATA) -> dict[str, tuple[Graph, dict]]:
-    # why: the same steps as the plugin's sheet.solve before any layout, so node ids are the bands' ids
+    # why: sheet.solve's steps before any layout (node ids are the bands'); layer 1 only, as preferences only draw
     sheet = _plugin("sheet")
     inputs = [(str(pd.GRAPHS / g), n) for g, n in pd.INPUTS]
-    optlist = sheet.page_options(inputs, str(layer_files.view(data)))
+    plan = layer_files.merged(data)
+    optlist = [dict(sheet.DEFAULTS, **{k: v for k, v in plan[n].items() if not k.startswith("_")}) for _g, n in inputs]
     declared = [v for o in optlist for v in o.get("helix", {}).values()]
     tracks = sheet.helix_order(declared, optlist[-1])
     return {
