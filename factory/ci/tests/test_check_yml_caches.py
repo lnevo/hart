@@ -233,10 +233,6 @@ class SchematicCacheWarm(unittest.TestCase):
         self.assertLess(text.index(WARM_NAME), text.index("random_order.py"))
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class DocsLightJob(unittest.TestCase):
     # why: the docs and light checks run beside guards and report-cards, not after them (lane JOB16-2 of wiki/projects/test-cleanup.md)
     def setUp(self) -> None:
@@ -260,3 +256,7 @@ class DocsLightJob(unittest.TestCase):
         self.assertIn("docs:success:skipped:success|light:success:skipped:success)", check)
         self.assertNotIn("docs_checks.sh", check)
         self.assertNotIn("light_checks.sh", check)
+
+
+if __name__ == "__main__":
+    unittest.main()

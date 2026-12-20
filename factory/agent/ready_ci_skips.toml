@@ -1,6 +1,6 @@
 # The CI checks make ready does not run itself (lane F16 of wiki/projects/process-followups.md).
 #
-# CI's checks are the scripts the guards, report-cards, shard and check jobs of .github/workflows/check.yml run, with
+# CI's checks are the scripts the guards, report-cards, shard, docs-light and check jobs of .github/workflows/check.yml run, with
 # factory/ci/guards.sh read as its guards and factory/check.sh as its jobs (the steps of factory/pipeline/checks.toml
 # and the unit job kinds of factory/ci/unit_folders.csv). make ready covers a check when one of its steps
 # (factory/agent/ready_tools.py) runs the same script, or `make static` queues the step.
