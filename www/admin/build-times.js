@@ -189,6 +189,51 @@
     };
   }
 
+  /* Seconds as a short wall time for a tile: "45 s", "12 min", "1.5 h". */
+  function wall(seconds) {
+    if (seconds >= 7200) return (Math.round(seconds / 360) / 10) + " h";
+    if (seconds >= 120) return Math.round(seconds / 60) + " min";
+    return Math.round(seconds) + " s";
+  }
+
+  /* What a top-row tile says for one measure (the headquarters Build times card and the top of Engineering both draw it):
+     {label, main, lines, trend}. Under MIN_N samples the headline is "not enough". */
+  function tile(m) {
+    const pct = x => Math.round(x * 100) + " %";
+    const arrow = { up: "▲ up", down: "▼ down", same: "▶ flat" }[m.trend] || "";
+    if (!m.enough) {
+      return { label: m.label, main: "not enough", lines: ["n=" + (m.now ? m.now.n : 0) + " in 7 days; needs " + MIN_N], trend: "" };
+    }
+    const x = m.now, was = m.before;
+    let lines, main, wasText = "";
+    if (m.id === "first") {
+      main = pct(x.rate);
+      lines = ["attempts per change: median " + x.median + ", p90 " + x.p90, "n=" + x.n + " changes", "counts only changes that reached pr ok; abandoned ones are not recorded yet"];
+      if (was) wasText = pct(was.rate);
+    } else if (m.id === "golden") {
+      main = pct(x.rate) + " built";
+      lines = x.secs ? ["when built: median " + wall(x.secs.median) + ", p90 " + wall(x.secs.p90)] : ["no build seconds recorded"];
+      lines.push("n=" + x.n + " gates");
+      if (was) wasText = pct(was.rate);
+    } else {
+      main = wall(x.median);
+      lines = ["median, p90 " + wall(x.p90) + " · n=" + x.n];
+      if (m.id === "checks") {
+        const part = (name, st) => name + (st ? " median " + wall(st.median) + ", p90 " + wall(st.p90) : " not recorded");
+        lines.push(part("slowest shard", m.shard), part("queue wait", m.queue));
+      }
+      if (was) wasText = "median " + wall(was.median);
+    }
+    return { label: m.label, main, lines, trend: arrow ? arrow + " vs 7 days before (was " + wasText + ")" : "" };
+  }
+
+  /* Splits series ids into those with at least one point in the range and those with none. */
+  function recorded(ids, rangeId, now) {
+    const have = [], missing = [];
+    ids.forEach(id => { (stat(id, rangeId, now) ? have : missing).push(id); });
+    return { have, missing };
+  }
+
   function dateLabel(iso) {
     const d = new Date(Date.parse(iso));
     return Number.isNaN(d.getTime()) ? "" : d.getDate() + " " + MONTHS[d.getMonth()];
@@ -248,7 +293,7 @@
   }
 
   window.HartBuildTimes = {
-    RANGES, ROWS, MIN_N, load, series, stat, measures, outcomes, rows, compare, event, fmt, dateLabel,
+    RANGES, ROWS, MIN_N, load, series, stat, measures, tile, wall, recorded, outcomes, rows, compare, event, fmt, dateLabel,
     feed: () => state.feed,
     onLoad: fn => { state.listeners.push(fn); },
     ready: load()

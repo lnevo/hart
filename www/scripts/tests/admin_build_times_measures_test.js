@@ -75,5 +75,24 @@ BT.ready.then(() => {
   assert.strictEqual(o.stopped, 1);
   assert.deepStrictEqual(o.causes, { conflict: 1 });
   assert.strictEqual(o.lands, 4);
+  // tile(): the text both pages draw. Not enough says so; an enough measure carries the headline, the caveat and the arrow.
+  const t = {};
+  BT.measures(NOW).forEach(x => { t[x.id] = BT.tile(x); });
+  assert.strictEqual(t.land.main, "not enough");
+  assert.deepStrictEqual(t.land.lines, ["n=3 in 7 days; needs 5"]);
+  assert.strictEqual(t.land.trend, "");
+  assert.strictEqual(t.first.main, "60 %");
+  assert.ok(t.first.lines.some(l => l.indexOf("abandoned ones are not recorded yet") >= 0));
+  assert.strictEqual(t.first.trend, "▲ up vs 7 days before (was 0 %)");
+  assert.strictEqual(t.checks.main, "6 min");
+  assert.ok(t.checks.lines.some(l => l.indexOf("queue wait not recorded") >= 0 || l.indexOf("queue wait median") >= 0));
+  assert.strictEqual(t.golden.main, "40 % built");
+  assert.strictEqual(BT.wall(45), "45 s");
+  assert.strictEqual(BT.wall(300), "5 min");
+
+  // recorded(): series with a point in the range against those with none (the one "Not recorded yet" line).
+  const r = BT.recorded(["ci-pr-wall", "panels-cold", "static-warm"], "30d", NOW);
+  assert.deepStrictEqual(r.have, ["ci-pr-wall"]);
+  assert.deepStrictEqual(r.missing, ["panels-cold", "static-warm"]);
   console.log("ok");
 });
