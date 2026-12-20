@@ -20,16 +20,16 @@ const ctx = {
 vm.createContext(ctx);
 vm.runInContext(["hartClock", "hartSameDay", "hartBoardItem", "hartSpanLabel", "hartDueLabel", "hartLaneInstant", "hartBoardRows"].map(grab).join("\n"), ctx);
 
-const built = "2026-12-19T19:00:00-05:00";
+const built = "2026-12-19T19:00:00";
 const work = {
   ok: true,
   data: {
     built,
-    projects: [{ id: "headquarters", title: "Headquarters", status: "running", lanes: [{ id: "T1", status: "running", eta: "19:45", started: "2026-12-19T17:00:00-05:00" }] }],
+    projects: [{ id: "headquarters", title: "Headquarters", status: "running", lanes: [{ id: "T1", status: "running", eta: "19:45", started: "2026-12-19T17:00:00" }] }],
     merged: [
-      { number: 2820, title: "T1 merged", at: "2026-12-19T18:00:00-05:00", project: "headquarters" },
-      { number: 2821, title: "One-off merge", at: "2026-12-19T18:10:00-05:00", project: "one-off-hq-t17" },
-      { number: 2822, title: "No lane line", at: "2026-12-19T18:20:00-05:00" }
+      { number: 2820, title: "T1 merged", at: "2026-12-19T18:00:00", project: "headquarters" },
+      { number: 2821, title: "One-off merge", at: "2026-12-19T18:10:00", project: "one-off-hq-t17" },
+      { number: 2822, title: "No lane line", at: "2026-12-19T18:20:00" }
     ]
   }
 };
