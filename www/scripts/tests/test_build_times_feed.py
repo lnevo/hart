@@ -1,7 +1,10 @@
 """The build-times feed builder: wiki/projects/gm-pages.md, lane L5."""
 
+import json
 import sys
+import tempfile
 import unittest
+from datetime import UTC, datetime
 from pathlib import Path
 
 sys.path[:0] = [
@@ -193,6 +196,76 @@ class BuildTimesFeed(unittest.TestCase):
         )
         self.assertTrue({"land-time", "ready-attempts", "ci-pr-wall"} <= set(feed.SERIES_IDS))
         self.assertEqual(feed.describe("land-time")[1], "local log")
+
+    def cpu_rows(self) -> list[list[str]]:
+        def r(stamp: str, step: str, cpu: str, result: str = "ok", runner: str = "ready", mode: str = "") -> list[str]:
+            return [stamp, runner, step, "10", result, mode, "wt", "", "", "", "", cpu][: 12 if cpu != "-" else 7]
+
+        steps = ("start", "commit", "merge", "checks", "tests", "push", "gate", "pr")
+        rows = [r(f"2026-12-20T01:0{i}:00Z", name, "2.0") for i, name in enumerate(steps)]
+        rows += [r("2026-12-20T02:00:00Z", "run", "30.5", runner="static", mode="warm")]
+        rows += [r("2026-12-20T03:00:00Z", "run", "-", runner="static", mode="cold")]
+        return rows
+
+    def test_cpu_seconds_come_from_column_12_and_rows_without_it_add_none(self) -> None:
+        got = feed.cpu_series(self.cpu_rows())
+        self.assertEqual(got["ready-total"], [["2026-12-20T01:07:00Z", 16.0]])
+        self.assertEqual(got["ready-checks"], [["2026-12-20T01:03:00Z", 2.0]])
+        self.assertEqual(got["static-warm"], [["2026-12-20T02:00:00Z", 30.5]])
+        self.assertNotIn("static-cold", got)
+        old = [row("2026-12-19T01:0%d:00Z" % i, n, 5) for i, n in enumerate(("start", "tests", "pr"))]
+        self.assertEqual(feed.cpu_series(old), {})
+
+    def test_a_ready_run_missing_one_steps_cpu_is_left_out_of_the_total_not_summed_short(self) -> None:
+        rows = self.cpu_rows()
+        rows[1] = rows[1][:7]
+        self.assertNotIn("ready-total", feed.cpu_series(rows))
+
+    def test_old_cpu_points_are_kept_and_a_new_point_wins_a_tie(self) -> None:
+        old = [["2026-12-20T01:00:00Z", 1.0], ["2026-12-20T02:00:00Z", 2.0]]
+        new = [["2026-12-20T02:00:00Z", 9.0], ["2026-12-20T03:00:00Z", 3.0]]
+        self.assertEqual(
+            feed.merge_cpu(old, new),
+            [["2026-12-20T01:00:00Z", 1.0], ["2026-12-20T02:00:00Z", 9.0], ["2026-12-20T03:00:00Z", 3.0]],
+        )
+
+    def test_the_feed_carries_a_cpu_list_per_series_and_keeps_it_on_the_next_build(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            log, out = Path(tmp) / "log.tsv", Path(tmp) / "feed.json"
+            log.write_text("\n".join("\t".join(r) for r in self.cpu_rows()) + "\n", encoding="utf-8")
+            first = feed.build(out, 30, False, log)
+            out.write_text(json.dumps(first), encoding="utf-8")
+            log.write_text("", encoding="utf-8")
+            second = feed.build(out, 30, False, log)
+        by = {s["id"]: s for s in first["series"]}
+        self.assertEqual(by["ready-total"]["cpu"], [["2026-12-20T01:07:00Z", 16.0]])
+        self.assertEqual(by["static-warm"]["cpu"], [["2026-12-20T02:00:00Z", 30.5]])
+        # why: the first build's points stay on the page when the log has been cleared, cpu with them
+        self.assertEqual({s["id"]: s.get("cpu") for s in second["series"]}.get("ready-total"), by["ready-total"]["cpu"])
+
+    def test_the_test_summary_is_per_test_medians_slowest_first_and_capped(self) -> None:
+        now = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
+
+        def t(stamp: str, name: str, wall: str, cpu: str, outcome: str = "pass") -> list[str]:
+            return [stamp, "ready", name, wall, cpu, outcome, "wt"]
+
+        rows = [
+            t("2026-12-20T01:00:00Z", "a.py::A.slow", "4.000", "1.000"),
+            t("2026-12-20T02:00:00Z", "a.py::A.slow", "6.000", "3.000", "fail"),
+            t("2026-12-20T02:00:00Z", "a.py::A.fast", "0.100", ""),
+            t("2026-10-01T02:00:00Z", "a.py::A.old", "99.000", "99.000"),
+        ]
+        got = feed.tests_summary(rows, now)
+        self.assertEqual(
+            got["tests"],
+            [
+                ["a.py::A.slow", 2, 5.0, 2.0, 1, "2026-12-20T02:00:00Z"],
+                ["a.py::A.fast", 1, 0.1, None, 0, "2026-12-20T02:00:00Z"],
+            ],
+        )
+        self.assertEqual((got["tests_seen"], got["rows_read"], got["wall_s_total"]), (2, 3, 10.1))
+        self.assertEqual([x[0] for x in feed.tests_summary(rows, now, cap=1)["tests"]], ["a.py::A.slow"])
+        self.assertEqual(feed.tests_summary([], now)["tests"], [])
 
     def test_a_github_failure_leaves_the_ci_series_empty(self) -> None:
         def broken(args: list[str]) -> object:

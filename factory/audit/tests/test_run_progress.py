@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import io
 import os
+import subprocess
 from contextlib import redirect_stderr, redirect_stdout
 import sys
 import tempfile
+import time
 import unittest
 from datetime import datetime
 from pathlib import Path
@@ -120,6 +122,43 @@ class Store(unittest.TestCase):
         self.assertNotEqual(tests[9], "")
         runs, bad = timings.parse_log(self.log.read_text(encoding="utf-8"))
         self.assertEqual((bad, len(runs)), (0, 2))
+
+    def test_a_cpu_figure_is_the_last_column_of_a_ready_or_other_row_and_still_parses(self) -> None:
+        P.record("ready", "checks", 12, "ok", self.log, cpu=3.26)
+        P.record("unit", "factory/ci/tests", 20, "ok", self.log, cpu=7.0)
+        P.record("unit", "factory/audit/tests", 21, "ok", self.log)
+        ready, unit, plain = (line.split("\t") for line in self.log.read_text(encoding="utf-8").splitlines())
+        # why: ready rows end detail then CPU (column 11 is empty without a detail); other rows have 4 empty columns first
+        self.assertEqual((len(ready), ready[10], ready[11]), (12, "", "3.3"))
+        self.assertEqual((len(unit), unit[7:11], unit[11]), (12, ["", "", "", ""], "7.0"))
+        self.assertEqual(len(plain), 7)
+        runs, bad = timings.parse_log(self.log.read_text(encoding="utf-8"))
+        self.assertEqual((bad, len(runs)), (0, 3))
+
+    def test_cpu_since_counts_the_children_and_is_none_without_resource(self) -> None:
+        before = P.children_cpu()
+        self.assertIsNotNone(before)
+        subprocess.run([sys.executable, "-c", "sum(range(2_000_000))"], check=True)
+        spent = P.cpu_since(before)
+        self.assertGreater(spent or 0.0, 0.0)
+        self.assertIsNone(P.cpu_since(None))
+        with mock.patch.object(P, "resource", None):
+            self.assertEqual((P.children_cpu(), P.cpu_since(1.0)), (None, None))
+            P.record("unit", "x", 1, "ok", self.log)
+        self.assertEqual(len(self.log.read_text(encoding="utf-8").split("\t")), 7)
+
+    def test_a_timed_phase_and_a_default_steps_run_write_their_cpu(self) -> None:
+        with P.timed("wait", "build", self.log):
+            subprocess.run([sys.executable, "-c", "sum(range(1_000_000))"], check=True)
+        steps = P.Steps("make ready", "ready", ("start",), lambda _text: None, {}, time.monotonic, lambda: NOW)
+        steps.log = P.record
+        with mock.patch.object(P, "store", return_value=self.log):
+            steps.step("start")
+            subprocess.run([sys.executable, "-c", "pass"], check=True)
+            steps.finish(True)
+        rows = [line.split("\t") for line in self.log.read_text(encoding="utf-8").splitlines()]
+        self.assertEqual([r[1] for r in rows], ["wait", "ready"])
+        self.assertTrue(all(len(r) == 12 and float(r[11]) >= 0.0 for r in rows))
 
     def test_no_log_gives_no_history_and_an_empty_setting_writes_nothing(self) -> None:
         self.assertEqual(P.past("ready", self.log), {})

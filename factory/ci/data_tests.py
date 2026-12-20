@@ -111,13 +111,21 @@ def python_for(rel: str, root: Path, main: Path | None) -> tuple[str, str]:
     return venv, ""
 
 
+def unittest_command(python: str, root: Path) -> list[str]:
+    # why: unit_timings.py is `python -m unittest` that also writes one row per test (HART_TEST_TIMINGS_LOG); -c keeps the working folder first on sys.path as -m does; a checkout without it runs plain
+    timed = root / "factory/agent/unit_timings.py"
+    if not timed.is_file():
+        return [python, "-m", "unittest"]
+    return [python, "-c", f"import runpy; runpy.run_path({str(timed)!r}, run_name='__main__')"]
+
+
 def run_test(rel: str, root: Path = ROOT, timeout: float = TIMEOUT, main: Path | None = None) -> tuple[bool, str]:
     """(passed, its output); a run past `timeout` seconds fails. `main` is the main checkout, for python_for."""
     path = Path(rel)
     python, note = python_for(rel, root, main)
     try:
         done = subprocess.run(
-            [python, "-m", "unittest", "discover", "-b", "-q", "-s", str(path.parent), "-p", path.name],
+            [*unittest_command(python, root), "discover", "-b", "-q", "-s", str(path.parent), "-p", path.name],
             cwd=root,
             capture_output=True,
             text=True,

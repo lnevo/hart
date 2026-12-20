@@ -18,7 +18,7 @@ from hartlib.core import paths  # noqa: E402
 import run_progress  # noqa: E402
 
 # why: the row is the one make ready and make panels write (run_progress.record): wall seconds, ok or failed, mode
-# why: (step_timings.sh's rule); the command's exit code is passed on
+# why: (step_timings.sh's rule), then the CPU seconds of the command and what it ran; the command's exit code is passed on
 USAGE = "usage: timed_run.py RUNNER STEP -- COMMAND [ARGS...]"
 
 
@@ -37,7 +37,7 @@ def schematic_mode(env: Mapping[str, str] | None = None) -> str:
         return "cold"
 
 
-def add_row(runner: str, step: str, seconds: float, result: str, mode: str) -> None:
+def add_row(runner: str, step: str, seconds: float, result: str, mode: str, cpu: float | None = None) -> None:
     # why: the line run_progress.record writes, with the mode column filled; a log that is off or unwritable is left alone
     log = run_progress.store()
     if log is None:
@@ -47,7 +47,8 @@ def add_row(runner: str, step: str, seconds: float, result: str, mode: str) -> N
         log.parent.mkdir(parents=True, exist_ok=True)
         with log.open("a", encoding="utf-8") as out:
             out.write(
-                f"{stamp}\t{runner}\t{run_progress.slug(step)}\t{seconds:.0f}\t{result}\t{mode}\t{Path.cwd().name}\n"
+                f"{stamp}\t{runner}\t{run_progress.slug(step)}\t{seconds:.0f}\t{result}\t{mode}\t{Path.cwd().name}"
+                f"{run_progress.extras(runner, step, cpu=cpu) if cpu is not None else ''}\n"
             )
     except OSError:
         return
@@ -58,9 +59,9 @@ def main(argv: list[str]) -> int:
         print(USAGE, file=sys.stderr)
         return 2
     runner, step, command = argv[0], argv[1], argv[3:]
-    mode, began = schematic_mode(), time.monotonic()
+    mode, began, cpu0 = schematic_mode(), time.monotonic(), run_progress.children_cpu()
     code = subprocess.run(command, check=False).returncode
-    add_row(runner, step, time.monotonic() - began, "failed" if code else "ok", mode)
+    add_row(runner, step, time.monotonic() - began, "failed" if code else "ok", mode, run_progress.cpu_since(cpu0))
     return code
 
 
