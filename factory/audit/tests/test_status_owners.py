@@ -110,6 +110,53 @@ def owner_of(projects: list[Any]) -> dict[str, list[str]]:
     return out
 
 
+class MergedProject(unittest.TestCase):
+    def test_the_lane_line_on_any_line_gives_the_project_an_open_lane_has(self) -> None:
+        r = resolver()
+        body = "Intro line\n\nLane B1 of report-card-ratchet\nBrief: x"
+        self.assertEqual(owners.merged_project(pr("zzz", "agent/claude/x", body), r), "report-card-ratchet")
+
+    def test_an_unowned_lane_line_gives_the_one_off_id_and_no_lane_line_gives_none(self) -> None:
+        r = owners.Resolver(
+            PAGES, lambda p: ("unowned", "U-1") if "Lane U-1 of unowned" in str(p.get("body")) else None
+        )
+        got = owners.merged_project(pr("Fix the thing", "agent/claude/fix-it", "x\ny\nLane U-1 of unowned"), r)
+        self.assertEqual(got, "one-off-fix-the-thing")
+        self.assertEqual(owners.merged_project(pr("Fix the thing", "agent/claude/fix-it", "no lane"), r), "")
+
+
+class WithProjects(unittest.TestCase):
+    def merges(self) -> list[dict[str, Any]]:
+        return [
+            {"number": 1, "at": "2026-12-11T10:00:00"},
+            {"number": 2, "at": "2026-12-11T11:00:00"},
+            {"number": 3, "at": "2026-12-01T11:00:00"},
+            {"title": "no number", "at": "2026-12-11T12:00:00"},
+        ]
+
+    def test_a_merge_gets_its_project_from_the_read_then_the_late_search_and_a_gap_stays_plain(self) -> None:
+        body = "x\ny\nLane B1 of report-card-ratchet"
+        prs = [{**pr("a", "b", body, 1), "state": "MERGED"}]
+        asked: list[Any] = []
+
+        def late(since: Any) -> list[dict[str, Any]]:
+            asked.append(since)
+            return [{**pr("c", "d", body, 2), "state": "MERGED"}]
+
+        got = work.with_projects(self.merges(), prs, resolver(), NOW, late)
+        self.assertEqual([m.get("project") for m in got], ["report-card-ratchet", "report-card-ratchet", None, None])
+        self.assertEqual(len(asked), 1, "one search, not one per PR")
+
+    def test_no_search_when_the_read_has_every_recent_merge(self) -> None:
+        prs = [{**pr("a", "b", "Lane B1 of report-card-ratchet", n), "state": "MERGED"} for n in (1, 2)]
+        got = work.with_projects(self.merges()[:2], prs, resolver(), NOW, lambda since: self.fail("searched"))
+        self.assertEqual(got[1]["project"], "report-card-ratchet")
+
+    def test_an_empty_one_off_topic_gives_no_project(self) -> None:
+        r = owners.Resolver(PAGES, lambda p: ("unowned", "U-1"))
+        self.assertEqual(owners.merged_project(pr("", "", "Lane U-1 of unowned"), r), "")
+
+
 class Build(unittest.TestCase):
     def built(
         self, prs: list[dict[str, Any]], files: dict[int, list[str]] | None = None, evs: list[dict[str, Any]] | None = None,
