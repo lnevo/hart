@@ -80,6 +80,15 @@ class ItemOneDone(unittest.TestCase):
         self.assertEqual((p.coordinator, p.eta, p.eta_at), ("", "", ""))
         self.assertEqual({ln.id: ln.status for ln in p.lanes}, {"L1": "closed", "L2": "review"})
 
+    def test_a_done_page_shows_no_timeline_row_as_queued_and_an_open_page_keeps_it(self) -> None:
+        evs = [lane_ev("08:00", "L1", "queued"), lane_ev("08:01", "L2", "running")]
+        (p,) = work.build_projects(evs, [], {"p": page("done (2026-12-07)")})
+        self.assertEqual([e["status"] for e in p.timeline], ["closed", "running"])
+        (p,) = work.build_projects(evs, [], {"p": page("running")})
+        self.assertEqual([e["status"] for e in p.timeline], ["queued", "running"])
+        (p,) = work.build_projects(evs, [], {"p": page("paused (2026-12-07)")})
+        self.assertEqual([e["status"] for e in p.timeline], ["queued", "running"])
+
     def test_a_blocked_lane_with_an_open_pr_keeps_its_state_on_a_done_or_paused_page(self) -> None:
         evs = [
             lane_ev("08:00", "L1", "running", branch="b1"),

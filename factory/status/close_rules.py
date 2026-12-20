@@ -47,6 +47,7 @@ class ProjectLike(Protocol):
     eta: str
     eta_at: str
     lanes: Any
+    timeline: Any
 
 
 def close(p: ProjectLike, open_pr: Collection[str] = ()) -> None:
@@ -60,6 +61,8 @@ def close(p: ProjectLike, open_pr: Collection[str] = ()) -> None:
             ln.status, ln.eta, ln.eta_at = to, "", ""
             if to == "closed":
                 ln.blocker = ""
+    if to == "closed":  # why: a lane row logged queued never ran; its lane shows closed, so its row says closed too
+        p.timeline = [e | {"status": "closed"} if e.get("status") == "queued" else e for e in p.timeline]
 
 
 def event_lane(lid: str) -> bool:
