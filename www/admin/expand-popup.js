@@ -110,6 +110,8 @@
     dlg.addEventListener("close", function () {
       document.documentElement.classList.remove("hq-pop-open");
       dlg.remove();
+      // why: a pick or note sent inside the frame is kept in localStorage; the page repaints from it
+      document.dispatchEvent(new CustomEvent("hq-expand-close", { detail: { url: plain.href } }));
       if (opener && opener.focus && document.contains(opener)) opener.focus();
     });
     dlg.addEventListener("click", function (e) { if (e.target === dlg) shut(); });
