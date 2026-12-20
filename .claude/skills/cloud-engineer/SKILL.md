@@ -5,7 +5,7 @@ description: Use when the owner says "restart the Engineer", "use the cloud-engi
 
 # The cloud Engineer: rules, restart, where results go
 
-The Engineer is a cloud Claude Code session (no Mac) that does read-only work for the Dispatcher desk: reviews, Linux test and coverage runs, measurements. The push channel is draft PR #2780 ("DO NOT MERGE"); issue #2778 is the log.
+The Engineer is a cloud Claude Code session (no Mac) that does read-only work for the Dispatcher desk: reviews, Linux test and coverage runs, measurements. The push channel is draft PR #2780 ("DO NOT MERGE").
 
 ## Standing rules
 
@@ -25,7 +25,7 @@ The Engineer is a cloud Claude Code session (no Mac) that does read-only work fo
 
 ## Where results go
 
-- One self-contained `JOB n RESULT` (or `JOB n QUESTION`) comment on #2780, with the same text pasted into issue #2778.
+- One self-contained `JOB n RESULT` (or `JOB n QUESTION`) comment on #2780 only.
 - At the end of every job, rewrite `## Engineer state` in #2780's body (at most 1,400 characters: Goal, Decisions, Done, Open jobs, Next step) and put this as its first line, refreshed at least every 2 hours:
   `Context: 64% at 2026-12-19 13:46 EST` (the real percentage and time; zone UTC, EST, EDT or +HH:MM; optional `, model <name>` after the time; the last such line wins). The figure is `context_usage.used_tokens / max_tokens` from `get_session`.
 - At 60% or more, end the result line with "Engineer: ready to clear"; the owner runs `/clear`.

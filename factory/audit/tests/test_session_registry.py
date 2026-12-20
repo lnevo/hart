@@ -127,7 +127,7 @@ class SessionIds(unittest.TestCase):
                 self.assertEqual(lanes.main(["takeover", "process-reset"]), 0)
                 self.assertEqual(lanes.main(["takeover", "process-reset", "--name", "passkey lead"]), 0)
         self.assertEqual([c.args[0].session for c in took.call_args_list], ["sid-live", "sid-live"])
-        self.assertEqual([c.args for c in titled.call_args_list], [("process-reset lead",)] * 2)
+        self.assertEqual([c.args for c in titled.call_args_list], [("passkey lead",)] * 2)
         self.assertEqual(took.call_args_list[0].args[0].name, "passkey lead")
 
     def test_make_takeover_with_another_sessions_name_stops_and_names_both(self) -> None:
