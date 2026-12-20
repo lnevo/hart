@@ -7,6 +7,7 @@ import importlib.util
 import os
 import re
 import statistics
+import subprocess
 import sys
 import tempfile
 import time
@@ -101,11 +102,31 @@ def marks(runner: str, step: str, result: str) -> tuple[str, str]:
     return mode, detail
 
 
+KIND: dict[str, str] = {}  # why: the CI path of this checkout's change, asked of changed_kind.py once a run
+
+
+def ready_path() -> str:
+    # why: JOB 23: full, docs or light, the path check.yml would take for this change ("full: no changed paths" is full); empty when it cannot be read
+    if "path" not in KIND:
+        script = paths.REPO_ROOT / "factory/ci/changed_kind.py"
+        try:
+            done = subprocess.run(
+                [sys.executable, str(script), "--git"], capture_output=True, text=True, timeout=30, check=False
+            )
+            word = done.stdout.split(":", 1)[0].strip() if done.returncode == 0 else ""
+        except (OSError, subprocess.SubprocessError):
+            word = ""
+        KIND["path"] = word if word in ("full", "docs", "light") else ""
+    return KIND["path"]
+
+
 def extras(runner: str, step: str, detail: str = "", cpu: float | None = None) -> str:
     # why: columns 8 to 12 of a row: via (empty), tests run (make ready's tests step only), 1-minute load, detail (k=v words), CPU seconds; timings.parse_line drops them
     tail = "" if cpu is None else f"\t{cpu:.1f}"
     if runner != "ready":
         return (f"\t\t\t\t{detail}" if detail or tail else "") + tail
+    if path := ready_path():
+        detail = f"{detail} path={path}".strip()
     ran, file = "", os.environ.pop(TESTS_ENV, "")
     if file and slug(step) == "tests":
         try:
