@@ -1,0 +1,12 @@
+{
+  "note": "Kept by hand. Two single GitHub runs of the SW1 flip, shown on Engineering as one run each, never as a median.",
+  "date": "2026-12-20",
+  "branch": "agent/claude/sw1-flip-test",
+  "pr": 2920,
+  "pr_state": "closed",
+  "source": "Reported by the Chief Engineer.",
+  "runs": [
+    { "cache": "cold", "seconds": 550, "result": "pass" },
+    { "cache": "warm", "seconds": 325, "result": "fail", "note": "one flaky-looking test" }
+  ]
+}

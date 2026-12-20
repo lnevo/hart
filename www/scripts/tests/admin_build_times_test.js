@@ -17,6 +17,9 @@ const feed = {
         .concat([[day(19), 300, 10, 1.5], [day(19), 330, 11, 2.5], [day(19), 360, 12, 3.5], [day(19), 390, 13, 4.5], [day(19), 420, 14, 5.5]]) },
     { id: "ci-pr", label: "PR checks", source: "CI",
       points: [10, 11, 12, 13, 14, 15].map(d => [day(d), 366]).concat([16, 19, 19, 19, 19, 19].map(d => [day(d), 240])) },
+    // The shard points mark the full path; ci-pr itself is never read, only ci-pr-full made from it.
+    { id: "ci-pr-slowest-shard", label: "shard", source: "CI",
+      points: [10, 11, 12, 13, 14, 15].map(d => [day(d), 200]).concat([16, 19, 19, 19, 19, 19].map(d => [day(d), 150])) },
     { id: "ready-checks", label: "Local checks", source: "local log", points: [[day(10), 5], [day(19), 6]] }
   ]
 };
@@ -36,7 +39,8 @@ BT.ready.then(() => {
   assert.match(r.reason, /CI change/);
 
   // The CI series it can affect is compared in seconds, as a change.
-  r = row("ci-pr", "before:2782", "after:2782");
+  assert.strictEqual(BT.series("ci-pr"), null);
+  r = row("ci-pr-full", "before:2782", "after:2782");
   assert.strictEqual(r.reason, "");
   assert.strictEqual(r.delta, 240 - 366);
   assert.ok(r.pct < 0);
