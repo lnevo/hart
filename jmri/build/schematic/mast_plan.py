@@ -39,6 +39,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Literal, NamedTuple, NotRequired, TypedDict
 
+import direction_breaks
 import le_names as ln
 import mast_routes
 import mast_rule as mr
@@ -230,9 +231,9 @@ def assign_numbers(pending: Sequence[Pending]) -> list[Intermediate]:
     return [{"name": names[i], **p.mast} for i, p in enumerate(pending)]
 
 
-def letter_at(band: Band, node: str, leg: str) -> str:
+def letter_at(rail: Mapping[str, int], node: str, leg: str) -> str:
     """The direction letter of a mast at switch `node`'s `leg` facing into the switch, as mast_rule.masts names it."""
-    return "L" if mr.TAU[leg] * band["rail"][node] == 1 else "R"
+    return "L" if mr.TAU[leg] * rail[node] == 1 else "R"
 
 
 def _label(band: Band, node: str) -> str:
@@ -253,6 +254,11 @@ class Drawn(NamedTuple):
     joined: plan_tracks.Joined
     found: list[plan_tracks.Track]
     levels: Mapping[str, int]
+    rails: Mapping[int, Mapping[str, int]] | None = None  # why: None reads the plan's (direction_breaks.band_rails)
+
+
+def rails_of(drawn: Drawn) -> Mapping[int, Mapping[str, int]]:
+    return direction_breaks.band_rails(drawn.bands, drawn.levels) if drawn.rails is None else drawn.rails
 
 
 class HomeRules(NamedTuple):
@@ -279,10 +285,10 @@ class _Numbering(NamedTuple):
 def home_masts(drawn: Drawn, rules: HomeRules, running: set[str]) -> list[mr.HomeMast]:
     """Step 1 (module text): the home masts of `drawn.levels`, each with its heads and kind; `running`: the running
     tracks by rule (mast_rule.running_tracks)."""
-    bands, joined, found, levels = drawn
+    bands, joined, found, levels = drawn.bands, drawn.joined, drawn.found, drawn.levels
     cp_of, corner_blocks, split, no_train = rules
     spurs = mr.signalled_spurs(found, cp_of)
-    rule = mr.MastInputs(cp_of, corner_blocks or {}, running, spurs, split, no_train)
+    rule = mr.MastInputs(cp_of, corner_blocks or {}, running, spurs, split, no_train, rails_of(drawn))
     home = mr.masts(bands, found, rule, joined=joined, levels=levels)
     for m in home:
         if m["heads"] == 1 and mast_routes.facing_on_route(bands[m["band"]][1], m["node"], m["leg"], cp_of):
@@ -437,7 +443,7 @@ def virtual_masts(
     the switch to the buffer stop, total their cm and needed_by the visible masts whose routes end there; name is
     Bumper <track> (level_masts.bumper_name). MapError on a buffer stop no track from a switch reaches, a facing block
     that is not a Track, or two masts named from one track."""
-    bands, joined, levels = drawn.bands, drawn.joined, drawn.levels
+    bands, joined, levels, rails = drawn.bands, drawn.joined, drawn.levels, rails_of(drawn)
     need = _buffer_stop_needs(bands, joined, home)
     reach = _buffer_stop_tracks(bands, runs_by_band)
     placed: list[tuple[tuple, VirtualMast]] = []
@@ -450,11 +456,11 @@ def virtual_masts(
             )
         bi, ((n, p), seq) = e[0], reach[e]
         band = bands[bi][1]
-        letter = "R" if letter_at(band, n, p) == "L" else "L"  # the letter a train heading for the stop reads
-        sw = _label(band, n)
         level = plan_bands.band_level(bands[bi][0], levels)
-        if level is None:
+        if level is None or bi not in rails:
             raise MapError(f"band {bands[bi][0]!r} has a buffer stop mast but no level")
+        letter = "R" if letter_at(rails[bi], n, p) == "L" else "L"  # the letter a train heading for the stop reads
+        sw = _label(band, n)
         _needs_lengths(seq, cm)
         try:
             name = level_masts.bumper_name(seq[-1])

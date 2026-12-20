@@ -32,7 +32,7 @@ class MastsLeaveOutDarkMasts(unittest.TestCase):
             nodes[a]["outs"][pa] = sid
             nodes[b]["ins"][pb] = sid
         strands = {sid: dict(src=a, dst=b, cm=cm, main=False) for sid, a, b, cm in tracks}
-        band = dict(nodes=nodes, strands=strands, rail={n: 1 for n in nodes if n.startswith("S")}, R=dict(srow={}))
+        band = dict(nodes=nodes, strands=strands, R=dict(srow={}))
         found = []
         for sid, (a, pa), (b, pb), cm in tracks:
             ref = lambda n: ("sw", n[1:]) if n.startswith("S") else ("bumper", None)  # noqa: E731
@@ -57,7 +57,9 @@ class MastsLeaveOutDarkMasts(unittest.TestCase):
     def masts(self, tracks, cp_of, ends=None):
         import mast_rule as mr
 
-        (bands, found), rule = self.build(tracks, ends), mr.MastInputs(cp_of, {}, set(), set(), set())
+        bands, found = self.build(tracks, ends)
+        rails = {0: {n: 1 for n in bands[0][1]["nodes"] if n.startswith("S")}}
+        rule = mr.MastInputs(cp_of, {}, set(), set(), set(), rails=rails)
         return sorted((m["node"], m["leg"]) for m in mr.masts(bands, found, rule, joined={}, levels={"Main level": 2}))
 
     def test_two_masts_in_a_row_into_dark_track_both_go(self):

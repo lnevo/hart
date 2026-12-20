@@ -328,6 +328,19 @@ class PreferencesGenerated(unittest.TestCase):
             (self.data / "preferences_generated.json").unlink()  # nothing generated: the folder itself
             self.assertEqual(L.view(self.data), self.data.resolve())
 
+    def test_the_plugin_folder_never_holds_harts_own_keys_even_with_nothing_generated(self) -> None:
+        whole = {"_sections": True, "staging": {"a": 1, "direction_breaks": ["1C-5A"]}}
+        with (
+            tempfile.TemporaryDirectory() as data,
+            tempfile.TemporaryDirectory() as cache,
+            unittest.mock.patch.dict("os.environ", {"HART_CACHE_DIR": cache}),
+        ):
+            (Path(data) / "plan_overrides.json").write_text(json.dumps(whole), encoding="utf-8")
+            folder = L.view(Path(data))
+            self.assertNotEqual(folder, Path(data).resolve())
+            got = json.loads((folder / "plan_overrides.json").read_text(encoding="utf-8"))
+            self.assertEqual(got, {"_sections": True, "staging": {"a": 1}})
+
     def test_an_older_view_with_a_linked_preferences_file_gets_the_merged_one(self) -> None:
         with tempfile.TemporaryDirectory() as cache, unittest.mock.patch.dict("os.environ", {"HART_CACHE_DIR": cache}):
             folder = L.view(self.data)
