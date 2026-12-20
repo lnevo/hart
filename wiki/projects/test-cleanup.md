@@ -1,7 +1,6 @@
 # Test cleanup
 
-Status: active
-Lead: Signals light-mock4 dark background, since 2026-12-20 00:48
+Status: done (2026-12-20)
 Goal: Cut the time and waste of the test suite and CI without losing coverage. Paid with the promotional API credits, which run out 2027-01-08; interactive work stays on the plan.
 
 Owner: plan of 2026-12-19 at 12:11, through the Superintendent.
