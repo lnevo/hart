@@ -1,5 +1,5 @@
 """The archive, gallery and wiring viewers (js/archive.js, js/gallery.js, js/wiring.js) and the parts the photo
-viewers share (js/photo-viewer.js) in a stub page: runs each *_view_test.js photo_viewer_test.js and filters_test.js (the admin filters) with node;
+viewers share (js/photo-viewer.js) in a stub page: runs each *_view_test.js photo_viewer_test.js filters_test.js (the admin filters) and one_theme_pref_test.js (one light/dark pref site-wide) with node;
 skipped when node is missing."""
 
 import shutil
@@ -27,6 +27,9 @@ class ViewerPages(unittest.TestCase):
 
     def test_wiring(self) -> None:
         self.run_js("wiring_view_test.js")
+
+    def test_one_theme_pref(self) -> None:
+        self.run_js("one_theme_pref_test.js")
 
     def test_admin_filters(self) -> None:
         self.run_js("filters_test.js")

@@ -1,0 +1,5 @@
+{
+  "_comment": "Pages reviewed by the owner to keep their own look. Empty means every page follows the one site-wide pref. Entries below are pending owner review (one-theme-pref PR): each declares data-theme-default=\"dark\", which only changes the default when no pref is stored.",
+  "www/library/lcos-sheets.html": "pending owner review: approved LCOS mast sheet, dark by default",
+  "www/library/lcos-differences.html": "pending owner review: approved LCOS comparison sheet, dark by default"
+}

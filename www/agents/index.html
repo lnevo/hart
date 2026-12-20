@@ -111,7 +111,8 @@ details{margin:3em auto 0;max-width:38em;font-size:.86em}
 summary{cursor:pointer;color:var(--accent);padding:.65em}
 details p{text-align:left;max-width:unset}
 </style>
-<script>document.documentElement.classList.toggle('dark',matchMedia('(prefers-color-scheme:dark)').matches)</script>
+<script src="../js/theme.js"></script>
+<script>document.documentElement.classList.toggle('dark',HARTTheme.effective()==='dark')</script>
 </head>
 <body>
 <header>
@@ -306,7 +307,9 @@ details p{text-align:left;max-width:unset}
 const el=id=>document.getElementById(id), root=document.documentElement
 function syncTheme(){el('theme').setAttribute('aria-pressed',root.classList.contains('dark'))}
 syncTheme()
-el('theme').onclick=()=>{root.classList.toggle('dark');syncTheme()}
+// the one site-wide pref (js/theme.js); this page draws it with the .dark class
+HARTTheme.onChange((c,e)=>{root.classList.toggle('dark',e==='dark');syncTheme()})
+el('theme').onclick=()=>HARTTheme.set(HARTTheme.effective()==='dark'?'light':'dark')
 let seed=42
 function random(){seed=seed*16807%2147483647;return seed/2147483647}
 function tree(group,x,y,h){
