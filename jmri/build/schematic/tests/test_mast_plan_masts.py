@@ -38,7 +38,7 @@ class HomeMasts(unittest.TestCase):
             patch(mast_routes, "facing_on_route", lambda band, n, p, cps: ["9"] if (n, p) in facing else []),
         ):
             got = mp.home_masts(
-                mp.Drawn([("Staging level", {}, {})], {}, [], {"Staging level": 1}), mp.HomeRules({}), set()
+                mp.Drawn([("Staging level", {}, {})], {}, [], {"Staging level": 1}, {0: {}}), mp.HomeRules({}), set()
             )
         return [(m["name"], m["kind"], m["heads"]) for m in got]
 
@@ -220,8 +220,11 @@ class Virtual(unittest.TestCase):
             "b1": link(("N1", "B"), ("E1", "E")),
             "b2": link(("N1", "C"), ("E2", "E")),
         }
-        band = {"nodes": n, "strands": st, "rail": dict.fromkeys(n, 1), "R": {"srow": {"b1": 1, "b2": 2, "sp": 3}}}
+        band = {"nodes": n, "strands": st, "R": {"srow": {"b1": 1, "b2": 2, "sp": 3}}}
         return [("Main level", band, {})]
+
+    def drawn(self, way=1):
+        return mp.Drawn(self.bands(), {}, [], {"Main level": 2}, {0: {"N5": way, "N1": way}})
 
     RUNS = {
         0: [
@@ -234,9 +237,11 @@ class Virtual(unittest.TestCase):
     CM = {"Track 101 Spur 1": 80.0, "Track 101 Spur 2": 90.0, "Track 119 Spur": 70.0, "Track 101-119": 50.0}
     HOME = [dict(name="120RA", band=0, node="N5", leg="A")]
 
-    def virtual(self, runs=None, home=None):
-        drawn = mp.Drawn(self.bands(), {}, [], {"Main level": 2})
-        return mp.virtual_masts(drawn, self.HOME if home is None else home, runs or self.RUNS, self.CM)
+    def virtual(self, runs=None, home=None, way=1):
+        return mp.virtual_masts(self.drawn(way), self.HOME if home is None else home, runs or self.RUNS, self.CM)
+
+    def test_a_bumper_masts_direction_comes_from_the_given_switch_directions(self):
+        self.assertEqual({m["dir"] for m in self.virtual(way=-1)}, {"west"})
 
     def test_a_bumper_mast_where_a_route_reaches_a_buffer_stop_first(self):
         got = {m["name"]: (m["facing"], m["switch"], m["dir"], m["total"], m["needed_by"]) for m in self.virtual()}
@@ -257,9 +262,7 @@ class Virtual(unittest.TestCase):
     def test_a_facing_block_that_is_not_a_track_stops(self):
         runs = {0: [(("N5", "C"), ["Spur X"], ("E3", "E"))] + self.RUNS[0][:2]}
         with self.assertRaisesRegex(MapError, "buffer stop E3 on 'Main level': .*'Spur X' is not one"):
-            mp.virtual_masts(
-                mp.Drawn(self.bands(), {}, [], {"Main level": 2}), self.HOME, runs, {**self.CM, "Spur X": 1.0}
-            )
+            mp.virtual_masts(self.drawn(), self.HOME, runs, {**self.CM, "Spur X": 1.0})
 
     def test_two_buffer_stops_named_from_one_track_stop(self):
         runs = {0: [(("N5", "C"), ["Track 101 Spur 1"], ("E3", "E"))] + self.RUNS[0][:2]}

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
+from types import MappingProxyType
 from typing import Any, NamedTuple, NotRequired, TypedDict
 
 from hartlib.layout import railroad
@@ -153,10 +154,10 @@ class LegSpot(NamedTuple):
 
 
 class MastInputs(NamedTuple):
-    """What masts() places by besides the drawing: `cp_of` {switch: control point}, `corner_blocks` {double crossover
-    switch: {leg: corner block}}, `running_extra` the passing sidings, `spurs` the spurs with an exit dwarf and
-    `split` the tracks parted into two blocks at their turnback; `no_train` the tracks inside an interlocking, by
-    their pair of switch numbers, that the owner says hold no train however long (hartlib.layout.railroad.no_train_pairs)."""
+    """What masts() places by besides the drawing: `cp_of` {switch: control point}, `corner_blocks` {dx switch: {leg:
+    corner block}}, `running_extra` the passing sidings, `spurs` the spurs with an exit dwarf, `split` the tracks parted
+    in two blocks; `no_train` the owner's no-train tracks inside an interlocking (railroad.no_train_pairs); `rails` {band:
+    {switch node: +1 or -1}}, which way each switch faces (direction_breaks.band_rails)."""
 
     cp_of: Mapping[str, str]
     corner_blocks: Mapping[str, Mapping[str, str]]
@@ -164,6 +165,7 @@ class MastInputs(NamedTuple):
     spurs: frozenset[str] | set[str]
     split: frozenset[str] | set[str]
     no_train: frozenset[frozenset[str]] = frozenset()
+    rails: Mapping[int, Mapping[str, int]] = MappingProxyType({})
 
 
 def masts(bands: Bands, found: Sequence[Track], rule: MastInputs, *, joined: Joined, levels: Levels) -> list[HomeMast]:
@@ -178,8 +180,8 @@ def masts(bands: Bands, found: Sequence[Track], rule: MastInputs, *, joined: Joi
     interlocking), one-low (a dwarf) on a trailing leg off it (the stock basic system shows Diverging aspects only
     on two heads). A mast none of whose routes reaches another signal is left out (reaches_signal; `joined`, the
     plugin's partners, says which connector ends run on to another band). `levels`: {band title: level}
-    (band_levels). Each leg's mast is leg_mast's, the dark ones left out by signalled, the A and B letters given by
-    letter_masts."""
+    (band_levels); `rule.rails` each mast's dir and L or R letter. Each leg's mast is leg_mast's, the dark ones left out
+    by signalled, the A and B letters given by letter_masts."""
     ends = leg_ends(found)
     out: list[HomeMast] = []
     order: dict[LegKey, LetterOrder] = {}  # (band, node, leg) of a mast: letter_order of its track
@@ -187,7 +189,9 @@ def masts(bands: Bands, found: Sequence[Track], rule: MastInputs, *, joined: Joi
         lv = band_level(title, levels)
         if not lv:
             continue
-        rail, srow = band["rail"], band["R"]["srow"]
+        if bi not in rule.rails:
+            raise MapError(f"{title}: no switch directions (direction_breaks.band_rails) for this band")
+        rail, srow = rule.rails[bi], band["R"]["srow"]
         for n, d in band["nodes"].items():
             if d["kind"] not in ("switch", "dx") or n not in rail:
                 continue

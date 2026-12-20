@@ -55,6 +55,13 @@ PREFS_GENERATED = "preferences_generated"  # the generated half of preferences: 
 GENERATED_OF = {"plan_overrides": GENERATED, "preferences": PREFS_GENERATED}  # hand kind -> its generated kind
 NAME_MAIN = track_names.NAME_MAIN  # staging's generated key: the runs of its main lines (build_main_route.py)
 SECTIONS = "_sections"  # the key a combined file holds, true (the plugin's layers.SECTIONS)
+# why: hart's own layer-1 keys (direction_breaks.py), out of the plugin's view so a change never re-solves the sheet
+HART_ONLY = {"plan_overrides": ("direction_breaks", "_direction_breaks")}
+
+
+def plugin_view(kind: str, whole: dict) -> dict:
+    drop = HART_ONLY.get(kind, ())
+    return {k: {x: v for x, v in s.items() if x not in drop} if isinstance(s, dict) else s for k, s in whole.items()}
 
 
 class LayerFileError(HartlibError, ValueError):
@@ -318,7 +325,7 @@ def view(data: Path = SCHEMATIC) -> Path:
     # plan_overrides.json is merged whenever the name store adds to it (its track names), generated file or not, and
     # preferences.json whenever it names a track by ID (_names_tracks)
     whole_texts = {
-        f"{kind}.json": dumps(merged(data, kind))
+        f"{kind}.json": dumps(plugin_view(kind, merged(data, kind)))
         for kind, gen in GENERATED_OF.items()
         if path(gen, data).exists() or _names_tracks(kind, data)
     }
