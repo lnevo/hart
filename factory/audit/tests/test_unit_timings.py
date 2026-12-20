@@ -9,6 +9,7 @@ import tempfile
 import textwrap
 import unittest
 from pathlib import Path
+from typing import Any
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -20,6 +21,9 @@ import data_tests  # noqa: E402
 import unit_timings as U  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
+# why: the file a run with HART_TEST_TIMINGS_LOG unset writes: the owner's log
+REAL_LOG = U.paths.cache_dir("test-timings.tsv")
+_MODULE: dict[str, Any] = {"tmp": None, "saved": None}
 SCRIPT = ROOT / "factory/agent/unit_timings.py"
 SAMPLE = """
 import unittest
@@ -38,6 +42,21 @@ class Sample(unittest.TestCase):
     def test_d_skips(self):
         pass
 """
+
+
+def setUpModule() -> None:
+    # why: a run that forgets its own log still lands in a temp file, not the real one; tearDownModule puts the variable back
+    _MODULE["saved"] = os.environ.get(U.LOG_ENV)
+    _MODULE["tmp"] = tempfile.TemporaryDirectory()
+    os.environ[U.LOG_ENV] = str(Path(_MODULE["tmp"].name) / "module-log.tsv")
+
+
+def tearDownModule() -> None:
+    _MODULE["tmp"].cleanup()
+    if _MODULE["saved"] is None:
+        os.environ.pop(U.LOG_ENV, None)
+    else:
+        os.environ[U.LOG_ENV] = _MODULE["saved"]
 
 
 class Recording(unittest.TestCase):
@@ -175,6 +194,34 @@ class Recording(unittest.TestCase):
 
     def test_without_the_resource_module_the_row_has_no_cpu(self) -> None:
         self.assertEqual(U.row("t", "test", "w", ("a::b", 1.0, None, "pass")), "t\ttest\ta::b\t1.000\t\tpass\tw\n")
+
+
+class RealLogIsLeftAlone(unittest.TestCase):
+    def test_the_module_sets_a_log_that_is_not_the_real_one(self) -> None:
+        self.assertIn(U.LOG_ENV, os.environ)
+        self.assertEqual(U.store(), Path(os.environ[U.LOG_ENV]))
+        self.assertNotEqual(U.store().resolve(), REAL_LOG.resolve())
+
+    def test_a_run_with_no_log_set_writes_under_the_cache_folder_it_is_given_and_not_to_the_real_log(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "test_sample.py").write_text(textwrap.dedent(SAMPLE), encoding="utf-8")
+            cache = Path(tmp) / "cache"
+            env = {k: v for k, v in os.environ.items() if k not in ("HART_TESTS_RAN_FILE", U.LOG_ENV)}
+            env["HART_CACHE_DIR"] = str(cache)
+            command = [
+                *data_tests.unittest_command(sys.executable, ROOT),
+                "discover",
+                "-b",
+                "-q",
+                "-s",
+                ".",
+                "-p",
+                "test_sample.py",
+            ]
+            done = subprocess.run(command, cwd=tmp, capture_output=True, text=True, env=env, check=False)
+            self.assertEqual(done.returncode, 1)
+            rows = (cache / "test-timings.tsv").read_text(encoding="utf-8").splitlines()
+        self.assertEqual(len(rows), 4)
 
 
 class Swap(unittest.TestCase):
