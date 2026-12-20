@@ -113,17 +113,14 @@ class CheckShTables(unittest.TestCase):
             "            schematic-py${{ steps.python.outputs.python-version }}-${{ steps.pin.outputs.pin }}-\n            schematic-py${{ steps.python.outputs.python-version }}-\n",
             text,
         )
-        warm = text.index("name: Warm the schematic cache when its exact key missed")
-        self.assertIn("bash jmri/build/schematic/build_panels.sh --check", text[warm:])
         # only on the full path and when the exact cache missed: no time added to a run whose key hit, nor to a
-        # docs-only or light run
-        # (the shards run only on the full path; shard 1 saves the cache, the others restore it)
-        self.assertIn(
-            "if: (matrix.shard == 1 && steps.schematic-cache.outputs.cache-hit != 'true') || "
-            "(matrix.shard != 1 && steps.schematic-cache-ro.outputs.cache-hit != 'true')\n",
-            text[warm:],
-        )
-        self.assertLess(warm, text.index("run: ./factory/check.sh"))
+        # docs-only or light run (schematic-warm saves the cache once; each shard restores it and warms on a miss)
+        shard = text[text.index("\n  shard:\n") :]
+        warm = shard.index("name: Warm the schematic cache when its exact key missed")
+        self.assertIn("bash jmri/build/schematic/build_panels.sh --check", shard[warm:])
+        self.assertIn("if: steps.schematic-cache.outputs.cache-hit != 'true'\n", shard[warm:])
+        self.assertLess(warm, shard.index("run: ./factory/check.sh"))
+        self.assertLess(text.index("\n  schematic-warm:\n"), text.index("\n  shard:\n"))
 
     def test_check_sh_turns_on_the_builds_schematic_cache(self) -> None:
         """The folder the builds use (publish_draft.CACHE, loaded under the same HART_CACHE_DIR), made private."""
