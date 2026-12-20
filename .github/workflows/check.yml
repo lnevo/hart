@@ -24,6 +24,8 @@ concurrency:
 # required status check, passes only when the guards, every shard and (on a pull request) report-cards passed. A
 # docs-only or light change starts no shard: `check` runs its quick checks itself. One check.sh run took 306 s of
 # wall time for 1,136 s of job time on one 4-CPU runner (PR #1448's run): CPU-bound, so three runners share it.
+# `schematic-warm` (full path, when plan found no schematic cache under the exact key) solves the schematic once
+# before the shards and saves the cache they restore; it gives no verdict.
 # `trim`, `trim-measure` and `habits` judge a fall in the test count. `report-cards-warm` (a push to main only)
 # fills the caches pull requests restore; it is outside `check`'s needs and gives no verdict.
 # The random-order run and its changed-line coverage are in nightly.yml, once a night on main.
@@ -40,6 +42,7 @@ jobs:
       shards: ${{ steps.labels.outputs.shards }}
       gate_skip: ${{ steps.gate.outputs.skip }}
       gate_keep: ${{ steps.gate.outputs.keep }}
+      schematic_hit: ${{ steps.schematic.outputs.cache-hit }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -81,6 +84,134 @@ jobs:
           shards="$(python3 factory/ci/shards.py labels 3)"
           echo "shards=$shards" >> "$GITHUB_OUTPUT"
           echo "shard labels: $shards"
+      # Whether the schematic cache's exact key exists, looked up without a download: schematic-warm runs on the full
+      # path only when it does not, whatever made it miss (the plugin, the builders or their data changed, the
+      # runner's Python moved, or GitHub evicted the cache). The setup comes after the steps above, so they keep the
+      # runner's own Python. A failed setup or lookup leaves schematic_hit empty, and the warm job runs.
+      - id: python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: steps.kind.outputs.kind == 'full'
+        continue-on-error: true
+        with:
+          python-version-file: .python-version
+      - name: hart-python on PATH (the shebangs' Python)
+        if: steps.kind.outputs.kind == 'full' && steps.python.outcome == 'success'
+        run: echo "$GITHUB_WORKSPACE/factory/bin" >> "$GITHUB_PATH"
+      - name: Plugin pin
+        id: pin
+        if: steps.kind.outputs.kind == 'full' && steps.python.outcome == 'success'
+        continue-on-error: true
+        run: echo "pin=$(git rev-parse HEAD:external/model-railroad-skills)" >> "$GITHUB_OUTPUT"
+      - id: schematic
+        if: steps.kind.outputs.kind == 'full' && steps.pin.outcome == 'success'
+        continue-on-error: true
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/hart/schematic
+          key: schematic-py${{ steps.python.outputs.python-version }}-${{ steps.pin.outputs.pin }}-${{ hashFiles('external/model-railroad-skills/plugins/schematic-maps/schematic/**', 'jmri/build/schematic/**', 'jmri/layouts/hart/data/**', 'jmri/layouts/hart/output/tables.xml') }}
+          lookup-only: true
+  # One cold solve per run, not one per shard (lane JOB14 of wiki/projects/test-cleanup.md): when plan found no cache
+  # under the exact key, this job restores the nearest one, adds a merged pull request's entries on a push, solves the
+  # sheet once with the panels pipeline in --check mode and saves the cache under the exact key; the shards then
+  # restore it whole. test_panel_steps' stamp test took 171 s on a cold cache against 1.7 s warm, and every shard
+  # that reached it before shard 1 saved solved it again. The shards run when this job is skipped or fails
+  # (!cancelled()) and warm their own copy on a miss; continue-on-error keeps a failure out of the run's conclusion,
+  # which tools/hosts/deploy/ci_pass.py reads.
+  schematic-warm:
+    needs: plan
+    if: needs.plan.outputs.kind == 'full' && needs.plan.outputs.schematic_hit != 'true'
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+      - run: 'git -c url.https://github.com/.insteadOf=git@github.com: submodule update --init external/model-railroad-skills'
+      - id: python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: .python-version
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            ops/hart-ops/requirements-test.txt
+      - name: hart-python on PATH (the shebangs' Python)
+        run: echo "$GITHUB_WORKSPACE/factory/bin" >> "$GITHUB_PATH"
+      # the packages before the warm step below, which runs the panels pipeline
+      - run: pip install -r ops/hart-ops/requirements-test.txt
+      - name: Plugin pin
+        id: pin
+        run: echo "pin=$(git rev-parse HEAD:external/model-railroad-skills)" >> "$GITHUB_OUTPUT"
+      # The schematic plugin's cache. Each entry in it is keyed on everything its solve reads, so an old one is never
+      # used for changed inputs; this key only decides when a run saves a new copy (the plugin, the builders or their
+      # data changed). The key starts with the plugin pin, so a run restores a cache solved with its own plugin first,
+      # and main's latest (another pin) only when none is. This job is the one that saves it (one save per key).
+      # why: the key holds the exact Python version. Each entry is keyed on sys.version too, so a runner's Python
+      # patch bump (3.15.2 to 3.15.3, the floating .python-version) made every entry of an old cache a miss while the
+      # key still hit and was never saved again: seven jobs then solved the same sheet cold at once (215-480 s each,
+      # in pairs that finish together) in every pull request run for days.
+      - id: schematic-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/hart/schematic
+          key: schematic-py${{ steps.python.outputs.python-version }}-${{ steps.pin.outputs.pin }}-${{ hashFiles('external/model-railroad-skills/plugins/schematic-maps/schematic/**', 'jmri/build/schematic/**', 'jmri/layouts/hart/data/**', 'jmri/layouts/hart/output/tables.xml') }}
+          restore-keys: |
+            schematic-py${{ steps.python.outputs.python-version }}-${{ steps.pin.outputs.pin }}-
+            schematic-py${{ steps.python.outputs.python-version }}-
+      # A push run cannot restore a pull request run's cache (GitHub keeps each cache to its own ref), so the push
+      # of a merge solved again what the pull request's run had just solved (408 s, then 406 s). The pull request
+      # run hands its cache folders on as artifacts (schematic-cache-<shard>, each shard's last step), and the push
+      # run adds the entries of the run for the merged pull request's last commit to the ones restored above. Each
+      # entry is keyed on its inputs, so one solved from other inputs is never read. The entries are pickles, read
+      # back as code: only a pull request from this repository counts, never a fork's. Without one (a direct push, an
+      # expired artifact) the run solves as before.
+      - name: Schematic cache from the merged pull request
+        if: github.event_name == 'push' && steps.schematic-cache.outputs.cache-hit != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo="$GITHUB_REPOSITORY"
+          # A failed lookup is a warning on the run, not a failure: it only costs the solve the artifact would save.
+          skip() { echo "::warning::schematic cache from the pull request not used: $1; solving from the restored cache"; exit 0; }
+          pr="$(gh api "repos/$repo/commits/$GITHUB_SHA/pulls" --jq "[.[] | select(.merge_commit_sha == \"$GITHUB_SHA\"
+            and .head.repo.full_name == \"$repo\")][0] | if . then \"\(.number) \(.head.sha)\" else empty end")" ||
+            skip "the pull request lookup for $GITHUB_SHA failed"
+          if [ -z "$pr" ]; then
+            echo "no pull request from $repo was merged as $GITHUB_SHA: only the cache restored above"
+            exit 0
+          fi
+          read -r number head <<<"$pr"
+          run="$(gh run list -R "$repo" --workflow check.yml --event pull_request --commit "$head" --status success \
+            -L 1 --json databaseId --jq '.[0].databaseId // empty')" || skip "the run lookup for pull request #$number failed"
+          if [ -z "$run" ]; then
+            echo "pull request #$number: no passing check run for its last commit $head: only the cache restored above"
+            exit 0
+          fi
+          got="$(mktemp -d)"
+          if ! gh run download "$run" -R "$repo" -p 'schematic-cache*' -D "$got"; then
+            echo "pull request #$number, run $run: no schematic-cache artifact to download: only the cache restored above"
+            exit 0
+          fi
+          dir="$GITHUB_WORKSPACE/.cache/hart/schematic"
+          mkdir -p "$dir"
+          chmod 700 "$dir"
+          # one folder per artifact; an entry's name is its key, so two shards' copies of one entry are the same
+          find "$got" -maxdepth 2 -type f -name '*.pickle' -exec cp -f {} "$dir"/ \;
+          echo "added $(find "$dir" -maxdepth 1 -type f -name '*.pickle' | wc -l) entries in all after pull request #$number, run $run"
+      # The panels pipeline in --check mode solves the sheet once, one step after another (the first step solves, the
+      # rest read the cache). Its verdict is not this job's: the shards' check.sh runs the same checks.
+      - name: Warm the schematic cache when its exact key missed
+        if: steps.schematic-cache.outputs.cache-hit != 'true'
+        env:
+          SCHEMATIC_REQUIRED: "1"
+          SCHEMATIC_CACHE: ${{ github.workspace }}/.cache/hart/schematic
+        run: |
+          start=$SECONDS
+          bash jmri/build/schematic/build_panels.sh --check > /tmp/warm.log 2>&1 || echo "panels --check reported stale or failed steps; check.sh reports them"
+          grep -E '^== |: (ok|FAILED)' /tmp/warm.log || true
+          echo "cache warmed in $((SECONDS - start)) s: $(find .cache/hart/schematic -name '*.pickle' | wc -l) entries"
   # The guards: 8 of 11 sampled failed runs failed on one of them, in 1-5 s, yet the run turned red only after the
   # shards (3-4 min). A guard that fails here cancels a pull request's run, and `check` (always()) reports red at
   # once. Push and scheduled runs are not cancelled: they save main's schematic cache. The shards and the light path
@@ -376,8 +507,10 @@ jobs:
   shard:
     # "check shard <i>/3", then ": <label>" when plan gave one; tools/hosts/deploy/ci_pass.py matches the prefix
     name: "${{ matrix.label && format('check shard {0}/3: {1}', matrix.shard, matrix.label) || format('check shard {0}/3', matrix.shard) }}"
-    needs: plan
-    if: needs.plan.outputs.kind == 'full'
+    # after schematic-warm, and also when it was skipped or failed (!cancelled()); a cancelled run (a failed guard)
+    # starts no shard
+    needs: [plan, schematic-warm]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.kind == 'full' }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false        # each shard reports all its jobs; `check` fails unless all three passed
@@ -461,26 +594,9 @@ jobs:
           base="$(git rev-parse HEAD^1:external/model-railroad-skills 2>/dev/null || echo none)"
           echo "pin=$pin" >> "$GITHUB_OUTPUT"
           echo "plugin pinned at $pin (base $base)"
-      # The schematic plugin's cache (factory/check.sh sets SCHEMATIC_CACHE to this folder). Each entry in it is keyed
-      # on everything its solve reads, so an old one is never used for changed inputs; this key only decides when a
-      # run saves a new copy (the plugin, the builders or their data changed). The key starts with the plugin pin, so
-      # a run restores a cache solved with its own plugin first, and main's latest (another pin) only when none is.
-      # Every shard restores it; shard 1, which runs the panels jobs, is the one that saves it (one save per key).
-      # why: the key holds the exact Python version. Each entry is keyed on sys.version too, so a runner's Python
-      # patch bump (3.15.2 to 3.15.3, the floating .python-version) made every entry of an old cache a miss while the
-      # key still hit and was never saved again: seven jobs then solved the same sheet cold at once (215-480 s each,
-      # in pairs that finish together) in every pull request run for days.
-      - if: matrix.shard == 1
-        id: schematic-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .cache/hart/schematic
-          key: schematic-py${{ steps.python.outputs.python-version }}-${{ steps.pin.outputs.pin }}-${{ hashFiles('external/model-railroad-skills/plugins/schematic-maps/schematic/**', 'jmri/build/schematic/**', 'jmri/layouts/hart/data/**', 'jmri/layouts/hart/output/tables.xml') }}
-          restore-keys: |
-            schematic-py${{ steps.python.outputs.python-version }}-${{ steps.pin.outputs.pin }}-
-            schematic-py${{ steps.python.outputs.python-version }}-
-      - if: matrix.shard != 1
-        id: schematic-cache-ro
+      # The schematic plugin's cache (factory/check.sh sets SCHEMATIC_CACHE to this folder), restored only: the
+      # schematic-warm job saves it under the exact key (its comments say why the key holds the Python version).
+      - id: schematic-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .cache/hart/schematic
@@ -488,56 +604,15 @@ jobs:
           restore-keys: |
             schematic-py${{ steps.python.outputs.python-version }}-${{ steps.pin.outputs.pin }}-
             schematic-py${{ steps.python.outputs.python-version }}-
-      # A push run cannot restore a pull request run's cache (GitHub keeps each cache to its own ref), so the push
-      # of a merge solved again what the pull request's run had just solved (408 s, then 406 s). The pull request
-      # run hands its cache folders on as artifacts (schematic-cache-<shard>, the last step), and the push run adds
-      # the entries of the run for the merged pull request's last commit to the ones restored above. Each entry is
-      # keyed on its inputs, so one solved from other inputs is never read. The entries are pickles, read back as
-      # code: only a pull request from this repository counts, never a fork's. Without one (a direct push, an expired
-      # artifact) the run solves as before.
-      - name: Schematic cache from the merged pull request
-        if: github.event_name == 'push'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          repo="$GITHUB_REPOSITORY"
-          # A failed lookup is a warning on the run, not a failure: it only costs the solve the artifact would save.
-          skip() { echo "::warning::schematic cache from the pull request not used: $1; solving from the restored cache"; exit 0; }
-          pr="$(gh api "repos/$repo/commits/$GITHUB_SHA/pulls" --jq "[.[] | select(.merge_commit_sha == \"$GITHUB_SHA\"
-            and .head.repo.full_name == \"$repo\")][0] | if . then \"\(.number) \(.head.sha)\" else empty end")" ||
-            skip "the pull request lookup for $GITHUB_SHA failed"
-          if [ -z "$pr" ]; then
-            echo "no pull request from $repo was merged as $GITHUB_SHA: only the cache restored above"
-            exit 0
-          fi
-          read -r number head <<<"$pr"
-          run="$(gh run list -R "$repo" --workflow check.yml --event pull_request --commit "$head" --status success \
-            -L 1 --json databaseId --jq '.[0].databaseId // empty')" || skip "the run lookup for pull request #$number failed"
-          if [ -z "$run" ]; then
-            echo "pull request #$number: no passing check run for its last commit $head: only the cache restored above"
-            exit 0
-          fi
-          got="$(mktemp -d)"
-          if ! gh run download "$run" -R "$repo" -p 'schematic-cache*' -D "$got"; then
-            echo "pull request #$number, run $run: no schematic-cache artifact to download: only the cache restored above"
-            exit 0
-          fi
-          dir="$GITHUB_WORKSPACE/.cache/hart/schematic"
-          mkdir -p "$dir"
-          chmod 700 "$dir"
-          # one folder per artifact; an entry's name is its key, so two shards' copies of one entry are the same
-          find "$got" -maxdepth 2 -type f -name '*.pickle' -exec cp -f {} "$dir"/ \;
-          echo "added $(find "$dir" -maxdepth 1 -type f -name '*.pickle' | wc -l) entries in all after pull request #$number, run $run"
-      # A run whose exact cache key missed (the plugin pin, the builders or their data changed) restores a cache
-      # solved from other inputs: it misses the entries for the new ones, and check.sh's parallel jobs (one per panels
-      # step since ADR-037 stage 6, beside the Layout Editor job) would each solve the sheet cold at once (12-34 min
-      # runs with a new pin). A run whose key hit skips this step (no added time). Each shard warms its own copy: the
-      # Layout Editor and schematic unit jobs on the other shards read the cache too.
+      # The fallback when schematic-warm saved nothing under the exact key (it failed, or its save did not land): the
+      # restored cache was solved from other inputs, and check.sh's parallel jobs (one per panels step since ADR-037
+      # stage 6, beside the Layout Editor job) would each solve the sheet cold at once (12-34 min runs with a new pin).
+      # A run whose key hit skips this step (no added time). Each shard warms its own copy: the Layout Editor and
+      # schematic unit jobs on the other shards read the cache too.
       # The panels pipeline in --check mode solves it once, one step after another (the first step solves, the rest
       # read the cache), so the jobs after it start warm. Its verdict is not this step's: check.sh runs the same checks.
       - name: Warm the schematic cache when its exact key missed
-        if: (matrix.shard == 1 && steps.schematic-cache.outputs.cache-hit != 'true') || (matrix.shard != 1 && steps.schematic-cache-ro.outputs.cache-hit != 'true')
+        if: steps.schematic-cache.outputs.cache-hit != 'true'
         env:
           SCHEMATIC_REQUIRED: "1"
         run: |
@@ -610,7 +685,8 @@ jobs:
       - name: Quick docs checks
         if: env.KIND == 'docs'
         run: bash factory/ci/docs_checks.sh     # the one list, shared with factory/check.sh's docs-only path
-      # The light path: the schematic cache restored (and saved for its key), not warmed, as on the full path's shard 1.
+      # The light path: the schematic cache restored (and saved for its key), not warmed (the full path's
+      # schematic-warm job does not run for it).
       - name: Plugin pin
         id: pin
         if: env.KIND == 'light'
