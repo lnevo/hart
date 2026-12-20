@@ -28,7 +28,7 @@ class ExpandPopup(unittest.TestCase):
 
     def test_the_gantt_heading_link(self):
         home = (ADMIN / "index.html").read_text(encoding="utf-8")
-        self.assertIn('<h2><a href="/status/work/#lanes">Lanes by project</a></h2>', home)
+        self.assertIn('<h2><a href="/admin/super/#lanes">Lanes by project</a></h2>', home)
 
     def test_script_keeps_the_dialog_rules(self):
         js = (ADMIN / "expand-popup.js").read_text(encoding="utf-8")

@@ -2627,15 +2627,15 @@ function hartPaintTimetable(got) {
   const rs = rows.rows;
   function draw() {
     const top = box.getBoundingClientRect().top;
-    rs.forEach(r => {
-      r.x = 6 + r.lane * pitch;
-      r.y = r.label.getBoundingClientRect().top - top + parseFloat(getComputedStyle(r.label).lineHeight) / 2;
-    });
+    rs.forEach(r => { r.y = r.label.getBoundingClientRect().top - top + parseFloat(getComputedStyle(r.label).lineHeight) / 2; });
+    // a satellite behind a satellite continues its parent's line, so the gutter grows to the widest dot
+    const wide = HartTimetable.columns(rs, pitch);
+    box.style.setProperty("--gutter", Math.max(parseFloat(box.style.getPropertyValue("--gutter")) || 0, wide + 14) + "px");
     let route = "";
     rs.forEach(r => {
       const p = r.parent;
       if (!p) return;
-      // a branch is one straight line from its parent's dot to its own dot; a stop on its parent's lane is a straight drop
+      // a branch is one straight line from its parent's dot to its own dot (no bends); a stop on its parent's lane is a straight drop
       route += "M" + p.x + " " + p.y + (r.x !== p.x ? " L" + r.x + " " + r.y : " V" + r.y);
     });
     // The left rail runs on to the last row when the last stop is on a side lane.

@@ -3,7 +3,7 @@
    live data and controls: /admin/?view=decisions (the Signature tray), /admin/?view=lanes (the Gantt),
    /admin/signals/?view=mesh (the mesh). A slim bar with a link back to Headquarters sits above it. Nothing is copied:
    the page marks the section's ancestors and the CSS below hides every other child of an ancestor, so rows the page adds
-   later stay hidden too. A section that also carries data-view-fill fills the frame's height (see FILL_STYLE). It is a normal navigation, so it is bookmarkable and the back button works.
+   later stay hidden too. A section that also carries data-view-fill fills the frame's height (see FILL_STYLE); any other view makes the popup as tall as its content, up to the viewport maximum (fit). It is a normal navigation, so it is bookmarkable and the back button works.
    One modal shared by every expand button: a host carrying data-expand="<url with ?view=>" (and data-expand-title) gets an
    Expand button that opens that same URL in a same-origin iframe in a near full-screen dialog (no bar inside the frame).
    The dialog has Close (button, Escape, a click on the backdrop) and "Open in new tab" (the same URL), traps focus, is
@@ -14,7 +14,7 @@
     ".hq-expand{position:absolute;top:.5rem;right:.5rem;z-index:2;display:inline-flex;align-items:center;gap:.35em;margin:0;padding:.3em .6em;font-size:.82rem}",
     "[data-expand] .hq-expand svg{display:inline-block!important;width:1em!important;height:1em!important;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}",
     "[data-expand]>h2{padding-right:6.5rem}",
-    "dialog.hq-pop{inset:0;margin:auto;width:min(96vw,1500px);height:min(92vh,1000px);max-width:none;max-height:none;padding:0;overflow:hidden;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-top:4px solid var(--brand);border-radius:7px}",
+    "dialog.hq-pop{inset:0;margin:auto;width:min(96vw,1500px);height:var(--hq-fit,min(92vh,1000px));max-width:none;max-height:min(92vh,1000px);padding:0;overflow:hidden;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-top:4px solid var(--brand);border-radius:7px}",
     "dialog.hq-pop[open]{display:flex;flex-direction:column}",
     "dialog.hq-pop::backdrop{background:var(--hq-061b21a8)}",
     ".hq-pop-head{display:flex;align-items:center;gap:.7em;flex-wrap:wrap;padding:.55rem .8rem;border-bottom:1px solid var(--line);background:var(--sheet)}",
@@ -141,6 +141,18 @@
     dlg.addEventListener("click", function (e) { if (e.target === dlg) shut(); });
     close.addEventListener("click", shut);
 
+    // why: the frame is as tall as its content, up to the viewport maximum (the CSS max-height). A fill view keeps the full height.
+    function fit(doc) {
+      if (doc.documentElement.hasAttribute("data-hq-fill")) return;
+      var set = function () {
+        var r = doc.body.getBoundingClientRect(), cs = frame.contentWindow.getComputedStyle(doc.body);
+        var h = Math.ceil(r.height + parseFloat(cs.marginTop) + parseFloat(cs.marginBottom));
+        if (h > 0) dlg.style.setProperty("--hq-fit", (head.offsetHeight + h + 6) + "px");
+      };
+      set();
+      if (window.ResizeObserver) new ResizeObserver(set).observe(doc.body);
+    }
+
     frame.addEventListener("load", function () {
       var doc;
       try { doc = frame.contentWindow.document; } catch (err) { wait.textContent = "This page did not open here."; return; }
@@ -149,6 +161,7 @@
       if (doc.documentElement.hasAttribute("data-hq-view")) {
         wait.remove();
         frame.focus();
+        fit(doc);
         return;
       }
       wait.textContent = "Section not found. ";

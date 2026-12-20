@@ -54,11 +54,29 @@ for (const c of Object.keys(cases)) {
   });
 }
 
-// The current mesh keeps the approved order and a left rail from Internet to RPi-JMRI.
+// The current mesh lists satellites in mesh order (Satellite-3 right after its parent Satellite-1) and a left rail from Internet to RPi-JMRI.
 const cur = plan("current");
-assert.deepStrictEqual(names(cur), ["Internet", "Orbi Router", "Orbi Satellite-1", "Orbi Satellite-2", "Orbi Satellite-3", "MINIPC", "Mac mini", "MT3000", "RPi-JMRI"]);
+assert.deepStrictEqual(names(cur), ["Internet", "Used today", "Orbi Router", "Orbi Satellite-1", "Orbi Satellite-3", "Orbi Satellite-2", "MINIPC", "Mac mini", "MT3000", "RPi-JMRI"]);
 assert.strictEqual(cur.rows[0].lane, 0);
 assert.strictEqual(cur.rows.at(-1).lane, 0);
+
+// A branch is one straight line from its parent's dot: Satellite-3 continues the Router to Satellite-1 line at the same angle.
+const ys = cur.rows.map((r, i) => 20 + i * 34);
+cur.rows.forEach((r, i) => { r.y = ys[i]; });
+T.columns(cur.rows, 11);
+const [, , router, s1, s3] = cur.rows;
+const slope = (a, b) => (b.x - a.x) / (b.y - a.y);
+assert.ok(Math.abs(slope(router, s1) - slope(s1, s3)) < 1e-9, "Router, Satellite-1 and Satellite-3 are on one line");
+assert.ok(s3.x > s1.x, "Satellite-3 is right of Satellite-1");
+
+// Bandwidth used today sits right below Internet: MB under 1 GB, GB (two decimals) from 1 GB, "not recorded" when a reading is missing.
+const used = (mut) => plan("current", mut).rows[1];
+assert.strictEqual(used(d => { d.now.today_down_mb = 9380; d.now.today_up_mb = 620; }).mid, "9.16 GB down \u00b7 620 MB up");
+assert.strictEqual(used(d => { d.now.today_down_mb = 1023.6; d.now.today_up_mb = 1024; }).mid, "1024 MB down \u00b7 1.00 GB up");
+assert.strictEqual(used(d => { delete d.now.today_up_mb; }).mid, "not recorded");
+assert.strictEqual(used(d => { delete d.now.today_down_mb; delete d.now.today_up_mb; }).mid, "not recorded");
+assert.strictEqual(used(d => {}).lane, 0, "on the left rail, so its drop is straight");
+assert.ok(used(d => { d.now.today_down_mb = 5; d.now.today_up_mb = 5; }).sub, "a child row, like MINIPC and Mac mini");
 
 // A rebuilt mesh lists the added or moved stops once each, and a stop with no train network drops MT3000 and RPi-JMRI.
 assert.ok(names(plan("d")).includes(sat(4)));
