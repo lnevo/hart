@@ -133,6 +133,18 @@ class Resolver:
         return Owner("", topic_of(title) or topic_of(tail(str(pr.get("headRefName", "")))), "one-off")
 
 
+def merged_project(pr: Mapping[str, Any], resolver: Resolver) -> str:
+    # why: a merged PR's project id as its open lane had it (a built page, else "one-off-<slug>"), for the duty board's stripe; the Lane line may be on any body line, none gives ""
+    for line in str(pr.get("body") or "").splitlines():
+        if resolver.lane_of({**pr, "body": line, "state": "MERGED"}):
+            who = resolver.pr({**pr, "body": line, "state": "MERGED"})
+            if who.project:
+                return who.project
+            topic = who.topic or topic_of(str(pr.get("title", ""))) or topic_of(tail(str(pr.get("headRefName", ""))))
+            return "one-off-" + topic_slug(topic) if topic else ""
+    return ""
+
+
 def pr_of(ln: Any, by_number: Mapping[int, Mapping[str, Any]]) -> Mapping[str, Any] | None:
     # why: only a lane with a PR gets an owner; a worktree-only lane or a note-only lane has none
     found = [by_number[n] for n in ln.prs if n in by_number]
