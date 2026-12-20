@@ -153,9 +153,23 @@
       if (window.ResizeObserver) new ResizeObserver(set).observe(doc.body);
     }
 
+    // why: the frame sits over the message (it comes later in the body), so a frame that cannot show the view is hidden;
+    // otherwise a blocked or signed-out frame (a sign-in redirect, a refused frame) is an empty box with no message.
+    function fail(text) {
+      wait.textContent = text + " ";
+      var more = document.createElement("a");
+      more.href = plain.href;
+      more.target = "_blank";
+      more.rel = "noopener";
+      more.textContent = "Open in new tab \u2197";
+      wait.append(more);
+      wait.hidden = false;
+      frame.hidden = true;
+    }
+
     frame.addEventListener("load", function () {
       var doc;
-      try { doc = frame.contentWindow.document; } catch (err) { wait.textContent = "This page did not open here."; return; }
+      try { doc = frame.contentWindow.document; } catch (err) { fail("This page did not open here (sign in again, or the page refused to be framed)."); return; }
       // a key pressed inside the frame never reaches this page, so Escape is handled there too
       doc.addEventListener("keydown", function (e) { if (e.key === "Escape") shut(); });
       if (doc.documentElement.hasAttribute("data-hq-view")) {
@@ -164,14 +178,7 @@
         fit(doc);
         return;
       }
-      wait.textContent = "Section not found. ";
-      var more = document.createElement("a");
-      more.href = plain.href;
-      more.target = "_blank";
-      more.rel = "noopener";
-      more.textContent = "Open in new tab \u2197";
-      wait.append(more);
-      frame.hidden = true;
+      fail("Section not found.");
     });
     document.documentElement.classList.add("hq-pop-open");
     dlg.showModal();

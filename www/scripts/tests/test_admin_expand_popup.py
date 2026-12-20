@@ -40,8 +40,17 @@ class ExpandPopup(unittest.TestCase):
             '"Escape"',
             "e.target === dlg",
             "opener.focus",
+            "frame.hidden = true",
         ):
             self.assertIn(needle, js)
+
+    def test_a_frame_that_cannot_show_the_view_is_hidden_with_a_message(self):
+        # the frame follows the "Loading" message in the dialog body and covers it, so both failure paths (a cross-origin
+        # sign-in page or a refused frame, and a page without the section) must go through fail(), which hides the frame
+        js = (ADMIN / "expand-popup.js").read_text(encoding="utf-8")
+        self.assertEqual(js.count("fail("), 3)  # the definition and the two calls
+        self.assertRegex(js, r"function fail\(text\) \{[^}]*?frame\.hidden = true;")
+        self.assertNotRegex(js, r"catch \(err\) \{ wait\.textContent")
 
 
 if __name__ == "__main__":
