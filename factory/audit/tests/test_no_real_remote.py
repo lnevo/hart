@@ -102,7 +102,7 @@ def has_dead_host(call: ast.Call, top: ast.AST | None, source: str) -> bool:
         return False
     for stmt in ast.walk(top):
         if isinstance(stmt, ast.Assign | ast.AugAssign):
-            targets = stmt.targets if isinstance(stmt, ast.Assign) else [stmt.target]
+            targets: list[ast.expr] = list(stmt.targets) if isinstance(stmt, ast.Assign) else [stmt.target]
             roots = {n.id for t in targets for n in ast.walk(t) if isinstance(n, ast.Name)}
             if env.id in roots and DEAD_HOST.search(ast.get_source_segment(source, stmt) or ""):
                 return True

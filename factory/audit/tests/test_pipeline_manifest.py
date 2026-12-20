@@ -379,7 +379,10 @@ class DocsChecksShTest(unittest.TestCase):
             ({"STUB_DOCS": "a python3 tools/a.py\n", "STUB_UNITS_FAIL": "1"}, "docs_unit_tests.py failed"),
             ({"STUB_DOCS": "a python3 tools/a.py\n", "STUB_UNIT_ENV_FAIL": "1"}, "unit_env.py listed no variable"),
             ({"STUB_DOCS": "a python3 tools/a.py\n", "STUB_FORCED": "no equals"}, "--forced listed no NAME=value"),
-            ({"STUB_DOCS": "a python3 tools/a.py\n", "STUB_FORCED": "A B=1"}, "--forced printed 'A B=1', not NAME=value"),
+            (
+                {"STUB_DOCS": "a python3 tools/a.py\n", "STUB_FORCED": "A B=1"},
+                "--forced printed 'A B=1', not NAME=value",
+            ),
         ):
             with self.subTest(env=env):
                 done = self.run_docs(**env)
