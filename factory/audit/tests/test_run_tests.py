@@ -95,8 +95,7 @@ class Paths(unittest.TestCase):
         (self.root / "t/notes.md").write_text("")
         self.log = self.root / "timings.tsv"  # why: run_here records each path's seconds; never the shared log
         self.unit_log = self.root / "unit.tsv"  # why: the child's per-test recorder inherits this; never the real log
-        self.outer_log = Path(os.environ[unit_timings.LOG_ENV]) if os.environ.get(unit_timings.LOG_ENV) else None
-        self.outer_size = self.outer_log.stat().st_size if self.outer_log and self.outer_log.exists() else 0
+        self.outer_log = unit_timings.store()  # why: the log this run would write, resolved before the override
         env = mock.patch.dict(
             os.environ, {run_progress.LOG_ENV: str(self.log), unit_timings.LOG_ENV: str(self.unit_log)}
         )
@@ -138,14 +137,15 @@ class Paths(unittest.TestCase):
         self.assertFalse(self.log.exists())  # why: a tree outside this checkout records no seconds
 
     def test_fixture_runs_write_per_test_rows_to_the_test_log_not_the_outer_one(self) -> None:
+        probe = "test_leak_probe_9f3c1d"  # why: a name no other run writes, so another process cannot make this fail
         (self.root / "t/tests/test_a.py").write_text(
-            "import unittest\n\n\nclass A(unittest.TestCase):\n    def test_x(self):\n        pass\n"
+            f"import unittest\n\n\nclass A(unittest.TestCase):\n    def {probe}(self):\n        pass\n"
         )
         self.assertEqual(run_tests.run_here(["t/tests"], root=self.root), 0)
-        self.assertIn("t/tests/test_a.py::A.test_x", self.unit_log.read_text())
-        if self.outer_log is not None:
-            now = self.outer_log.stat().st_size if self.outer_log.exists() else 0
-            self.assertEqual(now, self.outer_size)  # why: the inherited log must not gain the fixture rows
+        self.assertTrue(self.unit_log.exists(), "the child's recorder wrote nothing to the test's own log")
+        self.assertIn(probe, self.unit_log.read_text())
+        if self.outer_log is not None and self.outer_log.exists():
+            self.assertNotIn(probe, self.outer_log.read_text())  # why: the inherited log must not gain fixture rows
 
     def test_a_run_here_records_its_seconds_for_the_next_eta(self) -> None:
         self.assertEqual(run_tests.run_here(["factory/audit/tests/test_run_tests.py"], lambda argv: 0), 0)
