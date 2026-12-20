@@ -7,6 +7,7 @@ import tempfile
 import unittest
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 from unittest.mock import patch
 
 sys.path[:0] = [
@@ -60,7 +61,7 @@ class SessionSpend(unittest.TestCase):
 
     def test_record_rejects_bad_input(self) -> None:
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"HART_API_SESSIONS": f"{tmp}/s.tsv"}):
-            for data in (
+            bad: list[Any] = [
                 {},
                 {"session_id": "../x", "cost": {"total_cost_usd": 1}},
                 {"session_id": SID},
@@ -68,7 +69,8 @@ class SessionSpend(unittest.TestCase):
                 {"session_id": SID, "cost": {"total_cost_usd": -1}},
                 [],
                 None,
-            ):
+            ]
+            for data in bad:
                 self.assertFalse(ss.record(data, T0, {}), data)
 
     def test_statusline_never_fails_on_recorder(self) -> None:
