@@ -1,10 +1,10 @@
 # Device IDs stay put when the drawn fold moves
 
 Status: active (2026-12-20)
-Lead: Chief Engineer
+Lead: Chief Engineer, since 2026-12-20 02:18
 Goal: Moving a fold in the schematic must not rename a block ID or a bumper mast. IDs come only from the plan graph and layer-1 data, never from the solved band.
 
-Owner, 02:18 on 2026-12-20: smallest change, a pin or a rename map from the original names, no new naming scheme. Nothing stops for the owner tonight; discrepancies go in `jobs/fold-ids/RESULTS.md` and the owner reviews them in the morning. Rule: an ID comes only from the plan graph and layer-1 data, never from the solved band. Acceptance for every lane: outputs byte-identical; `approved_*.sha256` is never edited.
+Owner, 02:18 on 2026-12-20: smallest change, a pin or a rename map from the original names, no new naming scheme. No lane waits for the owner tonight; discrepancies go in `jobs/fold-ids/RESULTS.md` and the owner reviews them in the morning. Rule: an ID comes only from the plan graph and layer-1 data, never from the solved band. Acceptance: outputs byte-identical; `approved_*.sha256` is never edited.
 
 ## Lanes
 
