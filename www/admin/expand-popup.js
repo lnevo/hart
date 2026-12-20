@@ -155,8 +155,10 @@
 
     // why: the frame sits over the message (it comes later in the body), so a frame that cannot show the view is hidden;
     // otherwise a blocked or signed-out frame (a sign-in redirect, a refused frame) is an empty box with no message.
-    function fail(text) {
-      wait.textContent = text + " ";
+    function fail(text, probe) {
+      wait.textContent = "";
+      var note = document.createElement("span");
+      wait.append(text + " ", note);
       var more = document.createElement("a");
       more.href = plain.href;
       more.target = "_blank";
@@ -165,17 +167,18 @@
       wait.append(more);
       wait.hidden = false;
       frame.hidden = true;
+      if (!probe) return;
       // why: say what the server answered, so a sign-in redirect and a frame block are told apart without a debugger
       fetch(plain.href, { credentials: "same-origin", redirect: "manual", cache: "no-store" }).then(function (r) {
-        var h = ["status " + (r.type === "opaqueredirect" ? "redirect (sign-in)" : r.status)];
+        var h = ["status " + (r.type === "opaqueredirect" ? "redirect" : r.status)];
         ["x-frame-options", "content-security-policy"].forEach(function (k) { if (r.headers.get(k)) h.push(k + ": " + r.headers.get(k)); });
-        wait.insertBefore(document.createTextNode("(" + h.join("; ") + ") "), more);
+        note.textContent = "(" + h.join("; ") + ") ";
       }, function () {});
     }
 
     frame.addEventListener("load", function () {
       var doc;
-      try { doc = frame.contentWindow.document; } catch (err) { fail("This page did not open here (sign in again, or the page refused to be framed)."); return; }
+      try { doc = frame.contentWindow.document; } catch (err) { fail("This page did not open here (sign in again, or the page refused to be framed).", true); return; }
       // a key pressed inside the frame never reaches this page, so Escape is handled there too
       doc.addEventListener("keydown", function (e) { if (e.key === "Escape") shut(); });
       if (doc.documentElement.hasAttribute("data-hq-view")) {
