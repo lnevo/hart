@@ -85,14 +85,14 @@ class LockLane(unittest.TestCase):
 
     def test_a_failed_lock_only_warns_and_puts_claude_codes_lock_back(self) -> None:
         path = self.tree("agent-a0123456789abcdef", CLAUDE)
-        real = R.git
+        real = R.ready_git.git
 
         def git(repo: Path, *args: str) -> str:
             if args[:2] == ("worktree", "lock") and args[3].startswith("hart:"):
                 raise R.ReadyError("git worktree lock failed (128):\nfatal: refused for the test")
             return real(repo, *args)
 
-        with mock.patch.object(R, "git", git):
+        with mock.patch.object(R.ready_git, "git", git):
             self.lock(path)
         self.assertEqual(CLAUDE, self.lock_text(path))
         self.assertEqual(

@@ -1804,6 +1804,17 @@ path = "factory/agent/ready_text.py"
 desc = "make ready's request and attribution types and its texts: BODY_FILE reading, the session in the attribution lines, trailers dropped from MSG, and the PR body with its footer and the kept description of an open PR. After the PR step it removes BODY_FILE when it is untracked and inside the worktree."
 
 [[node]]
+id = "factory/agent/ready_git.py"
+label = "ready_git.py"
+kind = "generator"
+status = "live"
+path = "factory/agent/ready_git.py"
+desc = "make ready's git helpers: the FILES checks and the staging and commit (a private file, a directory or a path outside the worktree is refused), the files the branch changed since its merge base, the added files, the private-name check loaded from the repo, merging the branch's own origin copy before the main merge (a conflict aborts the merge and writes a friction event), and the lane lock on the worktree. ready.py imports and re-exports them."
+links = [
+  { to = "factory/agent/ready.py", label = "imported by" },
+]
+
+[[node]]
 id = "factory/agent/ready_lane.py"
 label = "ready_lane.py"
 kind = "generator"
