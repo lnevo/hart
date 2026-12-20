@@ -24,7 +24,7 @@ REPO = "lnevo/hart"
 OUT = hartlib.root.REPO_ROOT / "www" / "admin" / "data" / "build-times.json"
 TESTS_OUT = OUT.with_name("test-timings.json")
 CACHE = Path.home() / ".cache" / "hart" / "build-times"
-MAX_RUN_PAGES = 30  # why: 100 runs a page; the 12 Dec start of the path tags is about 2,000 runs back
+MAX_RUN_PAGES = 120  # why: 100 runs a page, a day's query: a day is up to 10 pages; about 30 days of pages
 JOB_CAP = 250  # why: one jobs call per run; keeps one invocation cheap, the cache carries over
 JOB_DAYS = 14
 # why: the CI changes the owner asked to see on the timeline; each affects only the series of the source named (lane L11)
@@ -144,13 +144,22 @@ def job_points(jobs: list[list], ended: str) -> dict[str, list[list]]:
 
 
 def fetch_runs(since: datetime, pages: int = MAX_RUN_PAGES) -> list[dict]:
+    # why: the runs list serves at most 1,000 results a query, so each UTC day is its own query (created=DAY); newest first, so ci_series can stop at its age cap
     runs: list[dict] = []
-    for page in range(1, pages + 1):
-        got = gh([f"repos/{REPO}/actions/workflows/check.yml/runs?per_page=100&page={page}&status=completed"])
-        batch = got.get("workflow_runs", []) if isinstance(got, dict) else []
-        runs += batch
-        if len(batch) < 100 or parse(batch[-1]["created_at"]) < since:
-            break
+    day, left = datetime.now(UTC).date(), pages
+    while day >= since.date() and left > 0:
+        for page in range(1, 11):
+            got = gh(
+                [
+                    f"repos/{REPO}/actions/workflows/check.yml/runs?per_page=100&page={page}&status=completed&created={day}"
+                ]
+            )
+            batch = got.get("workflow_runs", []) if isinstance(got, dict) else []
+            runs += batch
+            left -= 1
+            if len(batch) < 100 or left <= 0:
+                break
+        day -= timedelta(days=1)
     return [r for r in runs if parse(r["created_at"]) >= since]
 
 

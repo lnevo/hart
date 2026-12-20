@@ -344,6 +344,30 @@ class BuildTimesFeed(unittest.TestCase):
         self.assertEqual([x[0] for x in feed.tests_summary(rows, now, cap=1)["tests"]], ["a.py::A.slow"])
         self.assertEqual(feed.tests_summary([], now)["tests"], [])
 
+    def test_the_runs_are_asked_for_one_day_at_a_time_newest_first_and_stop_at_the_start(self) -> None:
+        asked: list[str] = []
+
+        def fake(args: list[str]) -> dict:
+            asked.append(args[0].split("created=")[1] + " p" + args[0].split("&page=")[1].split("&")[0])
+            full = [{"created_at": "2026-12-19T00:00:00Z"}] * 100 if asked[-1] == "2026-12-19 p1" else []
+            return {"workflow_runs": full}
+
+        real, real_now = feed.gh, feed.datetime
+        feed.gh = fake  # type: ignore[assignment]
+
+        class Now(datetime):
+            @classmethod
+            def now(cls, tz: object = None) -> "Now":
+                return cls(2026, 12, 19, 12, 0, tzinfo=UTC)
+
+        feed.datetime = Now  # type: ignore[misc]
+        try:
+            got = feed.fetch_runs(datetime(2026, 12, 18, 0, 0, tzinfo=UTC))
+        finally:
+            feed.gh, feed.datetime = real, real_now  # type: ignore[assignment]
+        self.assertEqual(asked, ["2026-12-19 p1", "2026-12-19 p2", "2026-12-18 p1"])
+        self.assertEqual(len(got), 100)
+
     def test_a_github_failure_leaves_the_ci_series_empty(self) -> None:
         def broken(args: list[str]) -> object:
             raise RuntimeError("no network")
