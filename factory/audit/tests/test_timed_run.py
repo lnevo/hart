@@ -16,6 +16,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent")
+import run_progress  # noqa: E402
 import timed_run  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -48,12 +49,21 @@ class TimedRun(unittest.TestCase):
         self.assertEqual(self.run_script(sys.executable, "-c", "raise SystemExit(3)", cache="").returncode, 3)
         rows = [line.split("\t") for line in self.log.read_text(encoding="utf-8").splitlines()]
         self.assertEqual(
-            [(r[1], r[2], r[4], r[5], len(r)) for r in rows],
+            [(r[1], r[2], r[4], r[5]) for r in rows],
             [
-                ("static", "run", "ok", "warm", 7),
-                ("static", "run", "failed", "cold", 7),
+                ("static", "run", "ok", "warm"),
+                ("static", "run", "failed", "cold"),
             ],
         )
+
+    def test_a_row_ends_with_the_cpu_seconds_when_the_platform_can_count_them(self) -> None:
+        self.assertEqual(self.run_script(sys.executable, "-c", "pass", cache="").returncode, 0)
+        row = self.log.read_text(encoding="utf-8").splitlines()[0].split("\t")
+        # why: Linux has resource; the CPU is column 11 and older readers stop at 8 columns, so the row still parses
+        expected = 12 if run_progress.resource is not None else 7
+        self.assertEqual(len(row), expected)
+        if expected == 12:
+            self.assertGreaterEqual(float(row[11]), 0.0)
 
     def test_a_missing_command_or_bad_usage_is_a_clear_exit(self) -> None:
         self.assertEqual(self.run_script("no-such-command-here").returncode, 127)

@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import importlib.util
 import os
 import re
 import statistics
@@ -14,12 +15,18 @@ from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
+from typing import Any
 from pathlib import Path
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib.core import paths  # noqa: E402
+
+try:
+    import resource
+except ImportError:  # why: Windows has no resource module; a row then has no CPU column
+    resource = None  # type: ignore[assignment]
 
 PREFIX = "progress:"
 NO_HISTORY = "ETA unknown (no past runs)"
@@ -30,6 +37,19 @@ TESTS_ENV = "HART_TESTS_RAN_FILE"  # why: changed_tests.py writes how many tests
 USAGE = "usage: run_progress.py unit FOLDER PATTERN [PAST_SECONDS]"
 # why: -c keeps the working folder first on sys.path, where a script run would put factory/agent
 UNIT_CODE = f"import runpy; runpy.run_path({str(Path(__file__).resolve())!r}, run_name='__main__')"
+
+
+def children_cpu() -> float | None:
+    # why: user plus system seconds of the commands this process has run and waited for; a step's CPU is the difference
+    if resource is None:
+        return None
+    kids = resource.getrusage(resource.RUSAGE_CHILDREN)
+    return kids.ru_utime + kids.ru_stime
+
+
+def cpu_since(before: float | None) -> float | None:
+    after = children_cpu()
+    return None if before is None or after is None else max(0.0, after - before)
 
 
 def slug(name: str) -> str:
@@ -81,10 +101,11 @@ def marks(runner: str, step: str, result: str) -> tuple[str, str]:
     return mode, detail
 
 
-def extras(runner: str, step: str, detail: str = "") -> str:
-    # why: columns 8 to 11 of a make ready row: via (empty), tests run (tests step only), 1-minute load, detail (k=v words); timings.parse_line drops them
+def extras(runner: str, step: str, detail: str = "", cpu: float | None = None) -> str:
+    # why: columns 8 to 12 of a row: via (empty), tests run (make ready's tests step only), 1-minute load, detail (k=v words), CPU seconds; timings.parse_line drops them
+    tail = "" if cpu is None else f"\t{cpu:.1f}"
     if runner != "ready":
-        return f"\t\t\t\t{detail}" if detail else ""
+        return (f"\t\t\t\t{detail}" if detail or tail else "") + tail
     ran, file = "", os.environ.pop(TESTS_ENV, "")
     if file and slug(step) == "tests":
         try:
@@ -97,10 +118,22 @@ def extras(runner: str, step: str, detail: str = "") -> str:
         load = f"{os.getloadavg()[0]:.2f}"
     except OSError:
         load = ""
-    return f"\t\t{ran}\t{load}" + (f"\t{detail}" if detail else "")
+    return f"\t\t{ran}\t{load}" + (f"\t{detail}" if detail or tail else "") + tail
+
+
+@dataclass(frozen=True)
+class Took:
+    seconds: float
+    cpu: float | None = (
+        None  # why: the children's CPU seconds (cpu_since); None where the platform has no resource module
+    )
 
 
 def record(runner: str, step: str, seconds: float, result: str, log: Path | None = None) -> None:
+    write_row(runner, step, Took(seconds), result, log)
+
+
+def write_row(runner: str, step: str, took: Took, result: str, log: Path | None = None) -> None:
     # why: a record, never a reason a run fails: a log that is off or cannot be written is left alone
     path = log if log is not None else store()
     if path is None:
@@ -111,7 +144,7 @@ def record(runner: str, step: str, seconds: float, result: str, log: Path | None
         path.parent.mkdir(parents=True, exist_ok=True)
         with path.open("a", encoding="utf-8") as out:
             out.write(
-                f"{stamp}\t{runner}\t{slug(step)}\t{seconds:.0f}\t{result}\t{mode}\t{Path.cwd().name}{extras(runner, step, detail)}\n"
+                f"{stamp}\t{runner}\t{slug(step)}\t{took.seconds:.0f}\t{result}\t{mode}\t{Path.cwd().name}{extras(runner, step, detail, took.cpu)}\n"
             )
     except OSError:
         return
@@ -120,7 +153,7 @@ def record(runner: str, step: str, seconds: float, result: str, log: Path | None
 @contextmanager
 def timed(runner: str, step: str, log: Path | None = None) -> Iterator[None]:
     # why: a wait or phase that costs minutes gets its own row (runner wait or land) beside the steps, so make cost can rank it
-    began = time.monotonic()
+    began, cpu0 = time.monotonic(), children_cpu()
     result = "ok"
     try:
         yield
@@ -128,7 +161,7 @@ def timed(runner: str, step: str, log: Path | None = None) -> Iterator[None]:
         result = "failed"
         raise
     finally:
-        record(runner, step, time.monotonic() - began, result, log)
+        write_row(runner, step, Took(time.monotonic() - began, cpu_since(cpu0)), result, log)
 
 
 def left_text(seconds: float) -> str:
@@ -161,6 +194,7 @@ class Steps:
     now: Callable[[], datetime] = datetime.now
     log: Callable[[str, str, float, str], None] = record
     current: tuple[str, float] | None = None
+    cpu_began: float | None = None  # why: the children's CPU when the current step began (children_cpu)
     started: float = field(default=0.0)
     stopped: str = ""  # why: make ready's run event names the step a failed run stopped in, after finish cleared it
 
@@ -171,7 +205,10 @@ class Steps:
         if self.current is not None:
             name, began = self.current
             self.stopped = name if result != "ok" else ""
-            self.log(self.runner, name, self.clock() - began, result)
+            if self.log is record:
+                write_row(self.runner, name, Took(self.clock() - began, cpu_since(self.cpu_began)), result)
+            else:
+                self.log(self.runner, name, self.clock() - began, result)
             self.current = None
 
     def step(self, name: str) -> None:
@@ -189,6 +226,7 @@ class Steps:
         left = sum(self.history[k] for k in ahead) if all(k in self.history for k in ahead) else None
         self.say(f"{PREFIX} {self.what} step {index + 1} of {len(keys)} ({share}%): {name}; {eta(left, self.now())}")
         self.current = (name, self.clock())
+        self.cpu_began = children_cpu()
 
     def finish(self, ok: bool) -> None:
         self._close("ok" if ok else "failed")
@@ -251,15 +289,29 @@ def unit_main(folder: str, pattern: str, past_seconds: float | None) -> None:
     def say(text: str) -> None:
         print(f"\n{text}", file=sys.stderr, flush=True)  # why: after the dots of the tests run so far
 
+    # why: unit_timings sits beside this file, which -c (UNIT_CODE) does not put on sys.path, and the working folder stays first
+    spec = importlib.util.spec_from_file_location("unit_timings", Path(__file__).resolve().with_name("unit_timings.py"))
+    assert spec is not None and spec.loader is not None
+    unit_timings: Any = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(unit_timings)
+
+    class TimedTenths(unit_timings.TimedMixin, TenthsResult):
+        pass
+
     class Runner(unittest.TextTestRunner):
         def _makeResult(self) -> unittest.TextTestResult:
-            return TenthsResult(self.stream, self.descriptions, self.verbosity)
+            return TimedTenths(self.stream, self.descriptions, self.verbosity)
 
         def run(self, test: unittest.TestSuite | unittest.TestCase) -> unittest.TextTestResult:
             what = folder if pattern == "test_*.py" else f"{folder}/{pattern}"
             TenthsResult.tenths = Tenths(f"make test {what}", test.countTestCases(), past_seconds, say)
             TenthsResult.tenths.ran(0)
-            return super().run(test)
+            TimedTenths.recorder = unit_timings.Recorder()
+            try:
+                return super().run(test)
+            finally:
+                TimedTenths.recorder.flush()
+                TimedTenths.recorder = None
 
     unittest.main(module=None, argv=["python -m unittest", "discover", "-s", folder, "-p", pattern], testRunner=Runner)
 

@@ -136,13 +136,7 @@ class KindsTest(unittest.TestCase):
     def source(self, a: dict[str, bytes], b: dict[str, bytes], changed: tuple[str, ...]) -> tuple[list[str], list[str]]:
         # why: the source kind as golden.toml has it; changed is the PR's diff, passed as snapshot_golden.golden does
         self.contract = S.Contract(kinds=(S.Kind("source", ("site/admin/**",), source=("www/admin/**",)),))
-        for side in (self.a, self.b):
-            shutil.rmtree(side, ignore_errors=True)
-            side.mkdir()
-        write(self.a, a)
-        write(self.b, b)
-        notes: list[str] = []
-        return S.compare(self.a, self.b, notes, self.contract, GC.Explain(None, GC.Counts(()), changed)), notes
+        return self.diffed(a, b, changed)
 
     def test_source_lets_an_admin_only_pr_add_or_modify_admin_pages(self) -> None:
         old = {"site/admin/index.html": b"old", "site/admin/gone.html": b"x"}
@@ -152,15 +146,53 @@ class KindsTest(unittest.TestCase):
         self.assertIn("the PR changes www/admin/index.html: site/admin/index.html (source)", notes)
         self.assertIn("the PR changes www/admin/index.html: added site/admin/jobs/new.html (source)", notes)
 
-    def test_source_does_not_cover_a_public_page(self) -> None:
-        lines, _ = self.source({"site/index.html": b"a"}, {"site/index.html": b"b"}, ("www/index.html",))
+    def test_a_site_page_may_differ_when_the_diff_touches_its_www_page(self) -> None:
+        lines, notes = self.source({"site/index.html": b"a"}, {"site/index.html": b"b"}, ("www/index.html",))
+        self.assertEqual([], lines)
+        self.assertIn("the PR changes www/index.html: site/index.html (bytes)", notes)
+        lines, notes = self.source({}, {"site/new.html": b"b"}, ("www/new.html",))
+        self.assertEqual([], lines)
+        self.assertIn("the PR changes www/new.html: added site/new.html (source)", notes)
+
+    def test_a_site_page_without_its_www_page_in_the_diff_is_compared_as_bytes(self) -> None:
+        lines, _ = self.source({"site/index.html": b"a"}, {"site/index.html": b"b"}, ("www/scripts/prepare_site.py",))
         self.assertEqual(["changed site/index.html (bytes)"], lines)
+        lines, _ = self.source({"site/index.html": b"a"}, {"site/index.html": b"b"}, ("www/other/index.html",))
+        self.assertEqual(["changed site/index.html (bytes)"], lines)
+        lines, notes = self.source({"site/a*b.html": b"a"}, {"site/a*b.html": b"b"}, ("www/aXb.html",))
+        self.assertEqual((["changed site/a*b.html (bytes)"], []), (lines, notes))
 
     def test_source_with_admin_and_public_changes_fails_on_the_public_page(self) -> None:
         old = {"site/admin/a.html": b"1", "site/index.html": b"1"}
         new = {"site/admin/a.html": b"2", "site/index.html": b"2"}
-        lines, _ = self.source(old, new, ("www/admin/a.html", "www/index.html"))
+        lines, _ = self.source(old, new, ("www/admin/a.html",))
         self.assertEqual(["changed site/index.html (bytes)"], lines)
+
+    def test_the_hart_contract_lets_layout_outputs_differ_only_with_the_tables_file(self) -> None:
+        self.contract = S.read_contract(ROOT / S.GOLDEN_TOML)
+        old = {"site/crew/maps/barn/index.html": b"1", "outputs/docs/ops/stations/barn.svg": b"1"}
+        new = {"site/crew/maps/barn/index.html": b"2", "outputs/docs/ops/stations/barn.svg": b"2"}
+        tables = "jmri/layouts/hart/output/tables.xml"
+        lines, _ = self.diffed(old, new, (tables,))
+        self.assertEqual([], lines)
+        lines, _ = self.diffed(old, new, ("jmri/layouts/hart/data/other.json",))
+        expected = [
+            "changed outputs/docs/ops/stations/barn.svg (source)",
+            "changed site/crew/maps/barn/index.html (source)",
+        ]
+        self.assertEqual(expected, lines)
+        self.assertEqual("names", self.contract.kind_of("site/crew/maps/barn/photo.png").name)
+        self.assertIn(tables, self.contract.kind_of("site/search-index.json").source)
+
+    def diffed(self, a: dict[str, bytes], b: dict[str, bytes], changed: tuple[str, ...]) -> tuple[list[str], list[str]]:
+        # why: compares with self.contract and the PR's diff, as snapshot_golden.golden does
+        for side in (self.a, self.b):
+            shutil.rmtree(side, ignore_errors=True)
+            side.mkdir()
+        write(self.a, a)
+        write(self.b, b)
+        notes: list[str] = []
+        return S.compare(self.a, self.b, notes, self.contract, GC.Explain(None, GC.Counts(()), changed)), notes
 
     def test_source_fails_an_admin_change_from_a_file_outside_www_admin(self) -> None:
         old, new = {"site/admin/a.html": b"<head>1"}, {"site/admin/a.html": b"<head>2"}
@@ -325,7 +357,7 @@ class ReuseTest(unittest.TestCase):
             S.BuildStep("down", ("sh", "-c", "cp out/a.txt out/b.txt"), inputs=("out/a.txt",)),
             S.BuildStep(
                 "site",
-                ("sh", "-c", "mkdir -p {snapshot}/site && cp www/p.html {snapshot}/site/"),
+                ("sh", "-c", "mkdir -p {snapshot}/site && cp www/p.html {snapshot}/site/q.html"),
                 keep="site",
                 inputs=("www/**",),
             ),
@@ -349,7 +381,7 @@ class ReuseTest(unittest.TestCase):
         lines, heads = self.golden()
         self.assertEqual((G.REUSED, G.REUSED), (heads["gen"], heads["down"]))
         self.assertRegex(heads["site"], r"^built \d+ s$")
-        self.assertEqual(["changed site/p.html (bytes)"], lines)
+        self.assertEqual(["changed site/q.html (bytes)"], lines)  # why: not site/p.html, which www/p.html covers
         head = next(p for p in self.cache.iterdir() if p.name.startswith(git(self.repo, "rev-parse", "HEAD")))
         shot = S.read_manifest(head / S.MANIFEST_NAME)
         self.assertIn("outputs/out/a.txt", shot.files)
