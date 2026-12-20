@@ -136,7 +136,9 @@ class ApiLeft(unittest.TestCase):
                 self.assertEqual(got["left"], 58.79)
                 self.assertEqual(got["reading"], 60.29)
                 self.assertTrue(got["estimate"])
-                self.assertEqual(got["read_at"], int(datetime(2026, 12, 17, 10, 30, tzinfo=headquarters.NY).timestamp()))
+                self.assertEqual(
+                    got["read_at"], int(datetime(2026, 12, 17, 10, 30, tzinfo=headquarters.NY).timestamp())
+                )
                 bal.write_text('balance = 60.29\nat = "2026-12-18T10:30"\n', encoding="utf-8")
                 self.assertNotIn("left", headquarters.api_spend(ledger, NOW))
                 bal.write_text('balance = "x"\nat = "2026-12-17T10:30"\n', encoding="utf-8")

@@ -236,7 +236,9 @@ def api_spend(path: Path, now: datetime) -> dict[str, Any] | None:
 def api_left(ledger: Path, now: datetime) -> dict[str, Any] | None:
     named = os.environ.get("HART_API_BALANCE")
     try:
-        saved = tomllib.loads((Path(named) if named else Path.home() / ".config/hart/api-balance.toml").read_text("utf-8"))
+        saved = tomllib.loads(
+            (Path(named) if named else Path.home() / ".config/hart/api-balance.toml").read_text("utf-8")
+        )
         balance, at = saved["balance"], datetime.fromisoformat(str(saved["at"]))
     except (OSError, ValueError, KeyError):
         return None
