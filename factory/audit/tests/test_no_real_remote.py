@@ -27,7 +27,7 @@ def words(node: ast.AST) -> list[str] | None:
     if isinstance(node, ast.Constant) and isinstance(node.value, str):
         return [node.value]
     if isinstance(node, ast.JoinedStr):
-        return ["".join(v.value if isinstance(v, ast.Constant) else "?" for v in node.values)]
+        return ["".join(str(v.value) if isinstance(v, ast.Constant) else "?" for v in node.values)]
     if not isinstance(node, ast.List | ast.Tuple):
         return None
     out: list[str] = []
