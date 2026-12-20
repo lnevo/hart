@@ -1,20 +1,19 @@
-/* Expand popup for the admin pages (lane T12 of wiki/projects/headquarters.md).
-   One modal shared by every expand button. A section carrying data-expand="<url>#<id>" (and data-expand-title) gets an
-   Expand button; the button opens the page itself in a same-origin iframe, cut down to that one element, in a near
-   full-screen dialog. The dialog has Close (button, Escape, a click on the backdrop) and "Open in new tab", traps focus,
-   is labelled, and hands focus back to the button on close.
-   HARTExpand.open({url, title, onFrame}) opens one from code: the Decisions-in-popup preview uses it, and a decision card on
-   the GM tray or duty board can do the same. data-expand-into="<selector>" puts the button in a heading row of the host. onFrame(win, look) runs once the frame has loaded, so a caller can paint
-   its own data first, then call show().
-   Only that element stays visible: its ancestors are marked, and the CSS inside the frame hides every other child of
-   an ancestor, so rows the page adds later stay hidden too. The expand buttons and the page's own menu are not shown. */
+/* Expand popup and section views for the admin pages (lane T12 of wiki/projects/headquarters.md).
+   A page marks a section data-view="<name>". Opening the page with ?view=<name> shows only that section, full window, with
+   live data and controls: /admin/?view=decisions (the Signature tray), /admin/?view=lanes (the Gantt),
+   /admin/signals/?view=mesh (the mesh). A slim bar with a link back to Headquarters sits above it. Nothing is copied:
+   the page marks the section's ancestors and the CSS below hides every other child of an ancestor, so rows the page adds
+   later stay hidden too. It is a normal navigation, so it is bookmarkable and the back button works.
+   One modal shared by every expand button: a host carrying data-expand="<url with ?view=>" (and data-expand-title) gets an
+   Expand button that opens that same URL in a same-origin iframe in a near full-screen dialog (no bar inside the frame).
+   The dialog has Close (button, Escape, a click on the backdrop) and "Open in new tab" (the same URL), traps focus, is
+   labelled, hands focus back to the button on close, and fires hq-expand-close on the document so the page can repaint. */
 (function () {
   "use strict";
   var STYLE = [
     ".hq-expand{position:absolute;top:.5rem;right:.5rem;z-index:2;display:inline-flex;align-items:center;gap:.35em;margin:0;padding:.3em .6em;font-size:.82rem}",
     "[data-expand] .hq-expand svg{display:inline-block!important;width:1em!important;height:1em!important;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}",
     "[data-expand]>h2{padding-right:6.5rem}",
-    ".hq-expand.inline{position:static;margin-left:auto}",
     "dialog.hq-pop{inset:0;margin:auto;width:min(96vw,1500px);height:min(92vh,1000px);max-width:none;max-height:none;padding:0;overflow:hidden;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-top:4px solid var(--brand);border-radius:7px}",
     "dialog.hq-pop[open]{display:flex;flex-direction:column}",
     "dialog.hq-pop::backdrop{background:var(--hq-061b21a8)}",
@@ -30,16 +29,16 @@
   // why: the style the frame gets. Hidden until the target is found, so the full page never flashes.
   var FRAME_STYLE = [
     "html:not([data-hq-ready]) body{visibility:hidden}",
-    "[data-hq-anc]>:not([data-hq-anc]):not([data-hq-self]):not(script):not(style):not(link){display:none!important}",
+    "[data-hq-anc]>:not([data-hq-anc]):not([data-hq-self]):not(.hq-view-bar):not(script):not(style):not(link){display:none!important}",
+    ".hq-view-bar{display:flex;gap:1em;align-items:baseline;padding:.4rem .2rem .6rem;color:var(--ink)}.hq-view-bar strong{font:normal 1.2rem Georgia,serif}",
     "[data-hq-self]{margin:0!important;width:auto!important;max-width:none!important;height:auto!important;max-height:none!important}",
-    "[data-hq-anc]{display:block!important;width:auto!important;max-width:none!important;height:auto!important;margin:0!important;padding:0!important;border:0!important;background:none!important;box-shadow:none!important;min-height:0!important}",
+    "[data-hq-anc]{display:block!important;width:auto!important;max-width:none!important;height:auto!important;margin:0!important;padding:0!important;border:0!important;box-shadow:none!important;min-height:0!important}",
+    "[data-hq-anc]:not(html):not(body){background:none!important}",
     "body[data-hq-anc]{padding:.6rem!important}",
     ".hq-expand{display:none!important}",
     "html{scroll-padding-top:0!important}"
   ].join("\n");
   var ICON = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg>';
-  var WAIT_MS = 8000;
-  var last = null;
   var seq = 0;
 
   function addStyle(doc, text) {
@@ -58,16 +57,30 @@
     return u;
   }
 
-  // Mark the ancestors of the target and the target, so the frame CSS can hide the rest.
-  function isolate(win) {
-    var doc = win.document;
-    var id = (win.location.hash || "").slice(1);
-    try { id = decodeURIComponent(id); } catch (err) { /* a malformed escape: use the raw hash */ }
-    var target = id ? doc.getElementById(id) : null;
-    if (!target) return false;
+  // ?view=<name>: keep only the section marked data-view="<name>". True when the page has it.
+  function applyView() {
+    var name = new URLSearchParams(location.search).get("view");
+    if (!name) return;
+    var target = null;
+    document.querySelectorAll("[data-view]").forEach(function (n) { if (n.getAttribute("data-view") === name) target = n; });
+    if (!target) return;
+    var root = document.documentElement;
+    addStyle(document, FRAME_STYLE);
     for (var n = target.parentElement; n; n = n.parentElement) n.setAttribute("data-hq-anc", "");
     target.setAttribute("data-hq-self", "");
-    return true;
+    root.setAttribute("data-hq-view", name);
+    root.setAttribute("data-hq-ready", "");
+    if (window.parent === window) {
+      var bar = document.createElement("div");
+      bar.className = "hq-view-bar";
+      var back = document.createElement("a");
+      back.href = "/admin/";
+      back.textContent = "\u2190 Headquarters";
+      var t = document.createElement("strong");
+      t.textContent = target.getAttribute("data-view-title") || name;
+      bar.append(back, t);
+      document.body.prepend(bar);
+    }
   }
 
   function open(opts) {
@@ -118,38 +131,23 @@
     close.addEventListener("click", shut);
 
     frame.addEventListener("load", function () {
-      var win = frame.contentWindow;
       var doc;
-      try { doc = win.document; } catch (err) { wait.textContent = "This page did not open here."; return; }
-      addStyle(doc, FRAME_STYLE);
+      try { doc = frame.contentWindow.document; } catch (err) { wait.textContent = "This page did not open here."; return; }
       // a key pressed inside the frame never reaches this page, so Escape is handled there too
       doc.addEventListener("keydown", function (e) { if (e.key === "Escape") shut(); });
-      var started = Date.now();
-      var shown = false;
-      function show() {
-        if (shown) return;
-        shown = true;
-        doc.documentElement.setAttribute("data-hq-ready", "");
+      if (doc.documentElement.hasAttribute("data-hq-view")) {
         wait.remove();
         frame.focus();
+        return;
       }
-      function missing() {
-        shown = true;
-        wait.textContent = "Section not found. ";
-        var more = document.createElement("a");
-        more.href = plain.href;
-        more.target = "_blank";
-        more.rel = "noopener";
-        more.textContent = "Open in new tab \u2197";
-        wait.append(more);
-      }
-      function look() {
-        if (shown) return;
-        if (isolate(win)) show();
-        else if (Date.now() - started > WAIT_MS) missing();
-        else setTimeout(look, 120);
-      }
-      if (opts.onFrame) opts.onFrame(win, look); else look();
+      wait.textContent = "Section not found. ";
+      var more = document.createElement("a");
+      more.href = plain.href;
+      more.target = "_blank";
+      more.rel = "noopener";
+      more.textContent = "Open in new tab \u2197";
+      wait.append(more);
+      frame.hidden = true;
     });
     document.documentElement.classList.add("hq-pop-open");
     dlg.showModal();
@@ -168,20 +166,14 @@
     b.innerHTML = ICON + "<span>Expand</span>";
     b.setAttribute("aria-label", "Expand " + title);
     b.setAttribute("aria-haspopup", "dialog");
-    // data-expand-into names a heading row inside the host that takes the button in its flow
-    var row = host.getAttribute("data-expand-into") && host.querySelector(host.getAttribute("data-expand-into"));
-    if (row) {
-      b.classList.add("inline");
-      row.append(b);
-    } else {
-      if (getComputedStyle(host).position === "static") host.style.position = "relative";
-      host.append(b);
-    }
+    if (getComputedStyle(host).position === "static") host.style.position = "relative";
+    host.append(b);
     b.addEventListener("click", function () { open({ url: host.getAttribute("data-expand"), title: title }); });
   }
 
   function init() {
     addStyle(document, STYLE);
+    applyView();
     document.querySelectorAll("[data-expand]").forEach(attach);
   }
 

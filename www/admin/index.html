@@ -726,16 +726,16 @@ const $=id=>document.getElementById(id);
 })();
 </script>
 
-<section id="decisions" class="box tray" data-expand="/admin/#decisions" data-expand-title="Signature tray"><div class=cap>On your desk · Signature tray</div><h2 id="decision-count">…</h2>
+<section id="decisions" class="box tray" data-expand="/admin/?view=decisions" data-expand-title="Signature tray" data-view="decisions" data-view-title="Signature tray"><div class=cap>On your desk · Signature tray</div><h2 id="decision-count">…</h2>
 <small id="decision-age">…</small>
 <div id="decision-items">
 <p>…</p>
 </div>
-<div id="tray-history"><h3>Recently answered</h3><div id="tray-history-list" tabindex="0" role="region" aria-label="Recently answered, last 3 days"><p class="none">…</p></div></div>
 <div id="ticket-box" class="sub"><h3>Send a ticket</h3>
 <div id="ticket-list"></div>
 <div class="ticket-row"><input type="text" id="ticket-text" maxlength="1000" autocomplete="off" placeholder="A message to the crew, not tied to a decision" aria-label="Ticket text">
 <button type="button" id="ticket-save">Send</button></div><output id="ticket-out"></output></div>
+<div id="tray-history"><h3>Recently answered</h3><div id="tray-history-list" tabindex="0" role="region" aria-label="Recently answered, last 3 days"><p class="none">…</p></div></div>
 </section>
 <section class="box running"><div class=cap id="lane-total">Superintendent · …</div><h2><a href="/admin/super/#projects">Running today</a></h2>
 <div id="running-rows">
@@ -1427,8 +1427,8 @@ const $=id=>document.getElementById(id);
 #sig-sup circle{fill:var(--ok);stroke:var(--sheet);stroke-width:2}
 #sig-sup circle.bad{fill:var(--hq-b3261e)}#sig-sup circle.warn{fill:var(--gold)}#sig-sup circle.idle{fill:var(--mute)}
 </style>
-<div id="sig-pair"><section class="box" id="sig-sup" aria-label="Signal supervisor timetable" data-expand="/admin/#sig-sup" data-expand-title="Network timetable"><div class=cap>Signal supervisor</div><h2><a href="/admin/signals/#mesh">Network timetable</a></h2><div id="sig-sup-body"><p>…</p></div></section>
-<section class="box" id="gm-gantt" aria-label="Lanes by project" data-expand="/admin/#gm-gantt" data-expand-title="Lanes by project"><div class=cap>Superintendent</div><h2><a href="/status/work/#lanes">Lanes by project</a></h2><div id="gm-gantt-filters"></div><div class="tl" id="gm-gantt-chart"><p>…</p></div><div class="key" id="gm-gantt-key"></div><p class="sub"><a href="/status/work/">Full chart on the status page ↗</a></p></section></div>
+<div id="sig-pair"><section class="box" id="sig-sup" aria-label="Signal supervisor timetable" data-expand="/admin/signals/?view=mesh" data-expand-title="Mesh"><div class=cap>Signal supervisor</div><h2><a href="/admin/signals/#mesh">Network timetable</a></h2><div id="sig-sup-body"><p>…</p></div></section>
+<section class="box" id="gm-gantt" aria-label="Lanes by project" data-expand="/admin/?view=lanes" data-expand-title="Lanes by project" data-view="lanes" data-view-title="Lanes by project"><div class=cap>Superintendent</div><h2><a href="/status/work/#lanes">Lanes by project</a></h2><div id="gm-gantt-filters"></div><div class="tl" id="gm-gantt-chart"><p>…</p></div><div class="key" id="gm-gantt-key"></div><p class="sub"><a href="/status/work/">Full chart on the status page ↗</a></p></section></div>
 <script src="/status/shared/portal.js"></script>
 <script src="/status/work/gantt.js"></script>
 <div class="flex tools"><h2>Department directory</h2></div>

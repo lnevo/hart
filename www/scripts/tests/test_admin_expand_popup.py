@@ -1,4 +1,5 @@
-"""Expand popup (lane T12 of wiki/projects/headquarters.md): each expand button names an element that is on its page."""
+"""Expand popup and section views (lane T12 of wiki/projects/headquarters.md): each expand button opens a ?view= URL
+that names a data-view section on the page it points at."""
 
 import re
 import sys
@@ -11,28 +12,23 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 ADMIN = hartlib.root.REPO_ROOT / "www" / "admin"
-PAGES = {"index.html": "/admin/"}
+PAGES = {"/admin/": "index.html", "/admin/signals/": "signals/index.html"}
 
 
 class ExpandPopup(unittest.TestCase):
-    def test_each_button_targets_an_element_on_its_page(self):
-        for page, url in PAGES.items():
-            html = (ADMIN / page).read_text(encoding="utf-8")
-            self.assertIn('src="/admin/expand-popup.js"', html, page)
-            hosts = re.findall(r'data-expand="([^"]+)"', html)
-            self.assertTrue(hosts, page)
-            for host in hosts:
-                path, _, target = host.partition("#")
-                self.assertEqual(path, url, host)
-                self.assertTrue(target, host)
-                self.assertEqual(len(re.findall(rf'\bid="{re.escape(target)}"', html)), 1, host)
-
-    def test_three_buttons_and_the_gantt_heading_link(self):
+    def test_each_button_opens_a_view_the_target_page_defines(self):
         home = (ADMIN / "index.html").read_text(encoding="utf-8")
-        signals = (ADMIN / "signals/index.html").read_text(encoding="utf-8")
-        self.assertEqual(home.count("data-expand="), 3)
-        self.assertIn('id="sig-sup" aria-label="Signal supervisor timetable" data-expand="/admin/#sig-sup"', home)
-        self.assertNotIn("data-expand", signals)
+        urls = re.findall(r'data-expand="([^"]+)"', home)
+        self.assertEqual(len(urls), 3)
+        for url in urls:
+            path, _, query = url.partition("?view=")
+            self.assertIn(path, PAGES, url)
+            page = (ADMIN / PAGES[path]).read_text(encoding="utf-8")
+            self.assertEqual(len(re.findall(rf'data-view="{re.escape(query)}"', page)), 1, url)
+            self.assertIn('src="/admin/expand-popup.js"', page, url)
+
+    def test_the_gantt_heading_link(self):
+        home = (ADMIN / "index.html").read_text(encoding="utf-8")
         self.assertIn('<h2><a href="/status/work/#lanes">Lanes by project</a></h2>', home)
 
     def test_script_keeps_the_dialog_rules(self):
