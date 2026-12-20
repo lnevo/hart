@@ -143,13 +143,32 @@ class SchematicWarmJob(unittest.TestCase):
         self.assertRegex(warm, r"\n    continue-on-error: true\n")
 
     def test_the_warm_job_alone_saves_the_cache_on_the_full_path(self) -> None:
-        (warm,) = SCHEMATIC_STEP.findall(self.jobs["schematic-warm"])
-        self.assertIn("actions/cache@", warm)
-        self.assertIn("restore-keys:", warm)
+        restore, save = SCHEMATIC_STEP.findall(self.jobs["schematic-warm"])
+        self.assertIn("actions/cache/restore@", restore)
+        self.assertIn("restore-keys:", restore)
+        self.assertIn("actions/cache/save@", save)
+        self.assertIn("key: ${{ steps.schematic-cache.outputs.cache-primary-key }}", save)
+        for name in self.jobs:
+            if name not in ("schematic-warm", "check"):  # why: check saves on the light path only
+                with self.subTest(job=name):
+                    for step in SCHEMATIC_STEP.findall(self.jobs[name]):
+                        self.assertNotRegex(step, r"actions/cache(/save)?@")
         (shard,) = SCHEMATIC_STEP.findall(self.jobs["shard"])
         self.assertIn("actions/cache/restore@", shard)
         self.assertNotIn("if:", shard)
         self.assertIn("restore-keys:", shard)
+
+    def test_the_warm_job_saves_only_after_a_passing_warm_up(self) -> None:
+        warm = self.jobs["schematic-warm"]
+        step = warm_step(warm)
+        self.assertIn("        id: warm\n", step)
+        self.assertIn("|| { ok=false;", step)
+        self.assertIn('echo "ok=$ok" >> "$GITHUB_OUTPUT"', step)
+        (save,) = re.findall(
+            r"      - name: Save the schematic cache under its exact key\n(?:(?!\n      - ).)*", warm, re.S
+        )
+        self.assertIn("if: steps.warm.outputs.ok == 'true'", save)
+        self.assertLess(warm.index(WARM_NAME), warm.index("actions/cache/save@"))
 
     def test_the_warm_job_adds_the_merged_pull_requests_entries_before_it_warms(self) -> None:
         warm, shard = self.jobs["schematic-warm"], self.jobs["shard"]
