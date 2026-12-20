@@ -110,6 +110,8 @@ header>div:last-child .cap{color:var(--rust)}
 /* the send box sits at the bottom of the tray, under the ticket list, like a chat box */
 /* the decision frame scrolls on its own at a fixed height; cards start folded; the X hides a card on this browser only */
 #decision-items{max-height:26rem;margin-bottom:.6em;overflow-y:auto;padding-right:.3em;overscroll-behavior:contain}@media(max-width:650px){#decision-items{max-height:60vh}}
+/* the history panel shows only inside the Signature tray's expand popup (the frame sets data-hq-ready on its root); there it is the same 12rem scrolling box as in the tray, pinned at the foot of the frame; spare height goes above it, around the questions */
+#tray-history{display:none;margin:.6em 0}#tray-history h3{font-size:1rem;margin:0 0 .3em}#tray-history-list{height:12rem;overflow-y:auto;overscroll-behavior:contain;border:1px solid var(--line);padding:.2em .6em;font-size:.88rem}#tray-history-list .rec{padding:.4em 0;border-top:1px solid var(--line)}#tray-history-list .rec:first-child{border-top:0}#tray-history-list .letter{border:1px solid currentColor;display:inline-block;min-width:1.6em;margin-right:.5em;text-align:center;border-radius:2px}#tray-history-list small,#tray-history-list time{display:block;color:var(--mute)}#tray-history-list .none{margin:.4em 0;color:var(--mute)}html[data-hq-ready] #tray-history{display:block;flex:none;margin:auto 0 0;padding-top:.6em}html[data-hq-ready] #decision-items{max-height:none;flex:0 1 auto;min-height:7rem;overflow-y:auto}html[data-hq-ready] #decisions #ticket-box{flex:none;margin-top:.6em}
 .tray details[data-id]{position:relative}.tray details[data-id]>summary{padding-right:2em}.tray .dx{position:absolute;top:.3em;right:.3em;margin:0;padding:0 .4em;line-height:1.3;font-size:1rem}
 .tray .dwhen{display:block;text-align:right;font-size:.78rem;opacity:.85;margin-top:.3em}.tray .dshow{margin:.5em 0 0;font-size:.78rem}
 #decisions{display:flex;flex-direction:column}#decisions #ticket-box{margin-top:auto}#ticket-out{min-height:0}
@@ -724,11 +726,12 @@ const $=id=>document.getElementById(id);
 })();
 </script>
 
-<section id="decisions" class="box tray"><div class=cap>On your desk · Signature tray</div><h2 id="decision-count">…</h2>
+<section id="decisions" class="box tray" data-expand="/admin/?view=decisions" data-expand-title="Signature tray" data-view="decisions" data-view-fill data-view-title="Signature tray"><div class=cap>On your desk · Signature tray</div><h2 id="decision-count">…</h2>
 <small id="decision-age">…</small>
 <div id="decision-items">
 <p>…</p>
 </div>
+<div id="tray-history"><h3>Recently answered</h3><div id="tray-history-list" tabindex="0" role="region" aria-label="Recently answered, last 3 days"><p class="none">…</p></div></div>
 <div id="ticket-box" class="sub"><h3>Send a ticket</h3>
 <div id="ticket-list"></div>
 <div class="ticket-row"><input type="text" id="ticket-text" maxlength="1000" autocomplete="off" placeholder="A message to the crew, not tied to a decision" aria-label="Ticket text">
@@ -775,6 +778,9 @@ const $=id=>document.getElementById(id);
 <script src="/admin/board-window.js"></script>
 <script src="/admin/alert-bell.js"></script>
 <script src="/admin/timetable-layout.js"></script>
+<script src="/admin/tray-history.js"></script>
+<script src="/admin/expand-popup.js"></script>
+<script>document.addEventListener("hq-expand-close",function(){if(typeof hartRefresh==="function")hartRefresh()})</script>
 <script>
 (() => {
   const board = document.getElementById("duty-board");
@@ -1411,18 +1417,21 @@ const $=id=>document.getElementById(id);
 #sig-sup .t,#sig-sup .sub{color:var(--mute)}
 #sig-sup .t{font-size:.875rem;text-align:right;font-variant-numeric:tabular-nums}
 #sig-sup .sub{font-size:.88em;border:0;padding-left:1.1rem;grid-template-columns:minmax(0,1fr) auto auto}
-#sig-sup .sub .t:nth-child(2){margin-right:1em}
-#sig-sup li:not(.radio) .t:last-child{max-width:8.6em}
+#sig-sup .sub .t:nth-child(2):has(+ .t:not(:empty)){margin-right:1em}
+#sig-sup .sub .t:last-child:empty{display:none}
+#sig-sup .sub:has(.t:last-child:empty){grid-template-columns:minmax(0,1fr) auto}
+#sig-sup li:not(.radio):not(.sub) .t:last-child{max-width:8.6em}
 #sig-sup .radio .t:last-child{grid-column:1/-1}
+#sig-sup .radio .t:nth-child(2){grid-column:2/-1}
 /* with more than three lanes the gutter eats width: keep each name and value on one line */
 #sig-sup-body.wide li:not(.sub){grid-template-columns:minmax(max-content,1fr) auto minmax(0,max-content)}
 #sig-sup p{margin:.4em 0 0;color:var(--mute)}
-#sig-sup path{stroke:var(--line);stroke-width:3;fill:none}
+#sig-sup path{stroke:var(--mute);stroke-width:3;fill:none}
 #sig-sup circle{fill:var(--ok);stroke:var(--sheet);stroke-width:2}
 #sig-sup circle.bad{fill:var(--hq-b3261e)}#sig-sup circle.warn{fill:var(--gold)}#sig-sup circle.idle{fill:var(--mute)}
 </style>
-<div id="sig-pair"><section class="box" id="sig-sup" aria-label="Signal supervisor timetable"><div class=cap>Signal supervisor</div><h2><a href="/admin/signals/#mesh">Network timetable</a></h2><div id="sig-sup-body"><p>…</p></div></section>
-<section class="box" id="gm-gantt" aria-label="Lanes by project"><div class=cap>Superintendent</div><h2><a href="/admin/super/#lanes">Lanes by project</a></h2><div id="gm-gantt-filters"></div><div class="tl" id="gm-gantt-chart"><p>…</p></div><div class="key" id="gm-gantt-key"></div><p class="sub"><a href="/admin/super/#lanes">Full chart on the Superintendent page</a></p></section></div>
+<div id="sig-pair"><section class="box" id="sig-sup" aria-label="Signal supervisor timetable" data-expand="/admin/signals/?view=mesh" data-expand-title="Mesh"><div class=cap>Signal supervisor</div><h2><a href="/admin/signals/#mesh">Network timetable</a></h2><div id="sig-sup-body"><p>…</p></div></section>
+<section class="box" id="gm-gantt" aria-label="Lanes by project" data-expand="/admin/?view=lanes" data-expand-title="Lanes by project" data-view="lanes" data-view-title="Lanes by project"><div class=cap>Superintendent</div><h2><a href="/admin/super/#lanes">Lanes by project</a></h2><div id="gm-gantt-filters"></div><div class="tl" id="gm-gantt-chart"><p>…</p></div><div class="key" id="gm-gantt-key"></div><p class="sub"><a href="/admin/super/#lanes">Full chart on the Superintendent page</a></p></section></div>
 <script src="/status/shared/portal.js"></script>
 <script src="/status/work/gantt.js"></script>
 <div class="flex tools"><h2>Department directory</h2></div>
@@ -2571,7 +2580,7 @@ function hqPaintHome(hq) {
   const api = hqApiInfo(hq);
   const apiLabel = document.getElementById("pl-api-l");
   if (apiLabel) apiLabel.textContent = (api && api.left !== null ? "API credit (estimate)" : "API spend") + (api && api.reset ? " · resets " + api.reset : "");
-  hqSet("pl-api", !api ? HQ_NR : api.left !== null ? "$" + api.left.toFixed(2) + " left of $" + api.cap + " · read " + api.read : "$" + Math.round(api.spent * 100) / 100 + " of $" + api.cap);
+  hqSet("pl-api", !api ? HQ_NR : api.left !== null ? "$" + api.left.toFixed(2) + " left of $" + api.cap + " · read " + api.read + " · sessions open at the reading not counted" : "$" + Math.round(api.spent * 100) / 100 + " of $" + api.cap);
   hqSet("tm-flag", hqFlag(hq));
   const d = hqHeadquarters(hq), piNone = d && d.backup_ages && d.backup_ages.pi_tables && d.backup_ages.pi_tables.none === true;
   [["pi_tables", "ba-pi"], ["roster", "ba-roster"], ["operations", "ba-ops"], ["sts", "ba-sts"]].forEach(([key, id]) => {
@@ -2617,24 +2626,20 @@ function hartPaintTimetable(got) {
   const un = typeof d.mesh.unplaced === "number" ? d.mesh.unplaced : 0;
   const cl = x => (x && typeof x.clients === "number" ? x.clients : 0);
   const all = d.mesh.nodes.filter(n => n && typeof n === "object" && typeof n.name === "string");
-  box.append(hartEl("p", (all.reduce((a, x) => a + cl(x), 0) + un) + " clients on the house network" + (un > 0 ? " (" + un + " unplaced)" : "") + (built.old ? " · readings are stale" : "")));
+  box.append(hartEl("p", (all.reduce((a, x) => a + cl(x), 0) + un) + ((all.reduce((a, x) => a + cl(x), 0) + un) === 1 ? " client" : " clients") + " on the house network" + (un > 0 ? " (" + un + " unplaced)" : "") + (built.old ? " · readings are stale" : "")));
   const rs = rows.rows;
   function draw() {
     const top = box.getBoundingClientRect().top;
-    rs.forEach(r => {
-      r.x = 6 + r.lane * pitch;
-      r.y = r.label.getBoundingClientRect().top - top + parseFloat(getComputedStyle(r.label).lineHeight) / 2;
-    });
+    rs.forEach(r => { r.y = r.label.getBoundingClientRect().top - top + parseFloat(getComputedStyle(r.label).lineHeight) / 2; });
+    // a satellite behind a satellite continues its parent's line, so the gutter grows to the widest dot
+    const wide = HartTimetable.columns(rs, pitch);
+    box.style.setProperty("--gutter", Math.max(parseFloat(box.style.getPropertyValue("--gutter")) || 0, wide + 14) + "px");
     let route = "";
     rs.forEach(r => {
       const p = r.parent;
       if (!p) return;
-      route += "M" + p.x + " " + p.y;
-      if (r.x !== p.x) {
-        const h = Math.sign(r.y - p.y) * Math.min(Math.abs(r.y - p.y) - 4, lanes > 2 ? 24 : 24 + (r.x - p.x) * .48);
-        route += " l" + (r.x - p.x) + " " + h;
-      }
-      route += " V" + r.y;
+      // a branch is one straight line from its parent's dot to its own dot (no bends); a stop on its parent's lane is a straight drop
+      route += "M" + p.x + " " + p.y + (r.x !== p.x ? " L" + r.x + " " + r.y : " V" + r.y);
     });
     // The left rail runs on to the last row when the last stop is on a side lane.
     if (rs[rs.length - 1].lane !== 0) {
@@ -2648,7 +2653,8 @@ function hartPaintTimetable(got) {
       const dot = document.createElementNS(ns, "circle");
       dot.setAttribute("cx", r.x);
       dot.setAttribute("cy", r.y);
-      dot.setAttribute("r", r.sub ? 2.5 : 4.5);
+      // 11 px (stop) and 7 px (device) of fill inside the 2 px ring, the dot size the timetable had before it was drawn as a schematic
+      dot.setAttribute("r", r.sub ? 4.5 : 6.5);
       dot.setAttribute("class", r.status);
       svg.append(dot);
     });

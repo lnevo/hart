@@ -104,6 +104,26 @@ class WhatShipsWhere(GateHarness):
         self.assertEqual(["quit --for-deploy"], self.autopull_log())
         self.assert_nothing_shipped(done)
 
+    def test_a_layout_in_use_quit_stops_the_entry_point_before_the_mac_with_exit_3(self) -> None:
+        (self.tmp / "fail_quit").write_text("3", encoding="utf-8")
+        done = self.deploy("--pi", "--win")
+        self.assertEqual(3, done.returncode, done.stderr[-2000:])
+        self.assertEqual(["quit --for-deploy"], self.autopull_log())
+        self.assertEqual([], self.shipped(), self.calls())
+        self.assertFalse(self.mac_installed(), "the Mac install ran")
+
+    def test_discarding_pi_changes_makes_the_entry_point_ask_for_no_quit(self) -> None:
+        self.hosts_ok()
+        self.env["HART_DISCARD_PI_CHANGES"] = "1"
+        done = self.deploy("--pi", "--win")
+        self.assertEqual(0, done.returncode, done.stderr[-2000:])
+        self.assertEqual([], self.autopull_log())
+
+    def test_a_dry_run_makes_no_quit_call(self) -> None:
+        done = self.deploy("--pi", "--win", "--dry-run")
+        self.assertEqual(0, done.returncode, done.stderr[-2000:])
+        self.assertEqual([], self.autopull_log())
+
     def test_a_quit_jmri_goes_on_quit_by_the_entry_point_before_the_mac_and_again_by_ship_pi(self) -> None:
         stub = self.tmp / "quit_order.sh"
         stamp = self.tmp / "home/JMRI_UserFiles/cats/deploy_stamp.txt"

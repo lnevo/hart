@@ -289,6 +289,8 @@ class NoHardCodedHosts(unittest.TestCase):
 
     @staticmethod
     def private_literals() -> list[str]:
+        # why: the Windows host name and home come only from tools/env/hart.env (unit runs force HART_WIN_SSH to an
+        # why: .invalid name), so without that file only the broker from the environment is checked
         found = load_hartlib_hosts().read_env_file()
         values = {n: os.environ.get(n) or found.get(n, "") for n in ("HART_MQTT_BROKER", *NO_DEFAULT)}
         values["HART_WIN_SSH"] = found.get(
