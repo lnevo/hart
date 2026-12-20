@@ -20,6 +20,8 @@
      gates after it are the first right ones. Change it here only. */
   const CLEAN_START = "2026-12-19T21:52:00Z";
   const CLEAN_MS = Date.parse(CLEAN_START);
+  /* "19 Dec": the clean start as the pages print it (UTC date, so it reads the same everywhere). */
+  const CLEAN_LABEL = new Date(CLEAN_MS).getUTCDate() + " " + ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][new Date(CLEAN_MS).getUTCMonth()];
   /* How many of the latest samples a top-row value averages, and the arrow compares. */
   const SAMPLE = 5;
   const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -126,7 +128,7 @@
      until both sides hold MIN_N samples. kind "time" shows seconds, kind "rate" a share of runs. */
   function measures(now) {
     const at = now == null ? Date.now() : now;
-    const cut = Math.min(CLEAN_MS, at);
+    const cut = CLEAN_MS;
     const t = p => Date.parse(p[0]);
     /* The points of a series since the clean start, oldest first. */
     const take = (id, fn) => {
@@ -145,11 +147,12 @@
 
     /* 2. First-try pass rate: of the changes that reached pr ok, the share whose first ready run did.
        A failed run carries no PR, so a change that never passed is not counted. attempts is per change; the latest
-       SAMPLE changes (by the time of their last row) are the sample. */
+       SAMPLE changes (by the time of their first ok row) are the sample. */
     const byPr = new Map();
     take("ready-attempts", p => p[2] === "ok" && p[3] != null && typeof p[4] === "number").forEach(p => {
-      const c = byPr.get(p[3]) || { at: 0, tries: Infinity };
-      byPr.set(p[3], { at: t(p), tries: Math.min(c.tries, p[4]) });
+      /* at is the time of the row with the fewest tries (the first ok one), so the place in the sample is stable. */
+      const c = byPr.get(p[3]);
+      if (!c || p[4] < c.tries) byPr.set(p[3], { at: t(p), tries: p[4] });
     });
     const changes = Array.from(byPr.values()).sort((x, y) => x.at - y.at);
     const firsts = split(changes).map(list => {
@@ -175,7 +178,7 @@
       return pts.length ? { n: pts.length, rate: built.length / pts.length, secs: timed(built) } : null;
     });
     out.push({ id: "golden", label: "Golden build rate", kind: "rate", now: gates[0], before: gates[1], trend: arrow(gates[0], gates[1], "rate"), watch: "rate" });
-    out.forEach(m => { m.enough = !!m.now; m.since = CLEAN_START; });
+    out.forEach(m => { m.enough = !!m.now; m.thin = !!m.now && m.now.n < 3; m.since = CLEAN_START; });
     return out;
   }
 
@@ -314,7 +317,7 @@
   }
 
   window.HartBuildTimes = {
-    RANGES, ROWS, MIN_N, CLEAN_START, load, series, stat, measures, tile, line, wall, recorded, outcomes, rows, compare, event, fmt, dateLabel,
+    RANGES, ROWS, MIN_N, SAMPLE, CLEAN_START, CLEAN_LABEL, load, series, stat, measures, tile, line, wall, recorded, outcomes, rows, compare, event, fmt, dateLabel,
     feed: () => state.feed,
     onLoad: fn => { state.listeners.push(fn); },
     ready: load()
