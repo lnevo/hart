@@ -1523,7 +1523,7 @@ host.addEventListener("focusout",e=>{if(!panel.hidden&&e.relatedTarget&&!host.co
   </div>
 
   <!-- Band 1: Executive Instrument Strip -->
-  <p class="measures-note" id="measures-note">Always the last 7 days; the range selector does not change these four. The arrow compares with the 7 days before.</p>
+  <p class="measures-note" id="measures-note"></p>
   <section class="instruments measures" id="instruments" aria-label="Headline measures"></section>
 
   <p class="insp-note" style="margin:0">The golden check still compares site, wiring, the signal plan, and the card template when those inputs change, and it does not rebuild panels.</p>
@@ -1607,8 +1607,8 @@ host.addEventListener("focusout",e=>{if(!panel.hidden&&e.relatedTarget&&!host.co
   <section class="pane" id="outcomes-pane" aria-label="Run outcomes">
     <div class="pane-bar">
       <div>
-        <h2 class="pane-title">Run Outcomes · 7 Days (Fixed)</h2>
-        <p class="pane-sub">Always the last 7 days; the range selector does not change it. Moved from the headquarters Build times card. The CI failure rate counts pull request runs that ended in failure; cancelled and timed-out runs are not recorded, so they are not in it.</p>
+        <h2 class="pane-title"><span id="outcomes-title">Run Outcomes</span></h2>
+        <p class="pane-sub"><span id="outcomes-window"></span> The range selector does not change it. Moved from the headquarters Build times card. The CI failure rate counts pull request runs that ended in failure; cancelled and timed-out runs are not recorded, so they are not in it.</p>
       </div>
     </div>
     <div class="inspector-body" id="outcomes-body"></div>
@@ -1751,11 +1751,12 @@ function tag(k) { return `<span class="tag ${k}">${TAG_LABEL[k]}</span>`; }
 function renderInstruments() {
   const feed = BT.feed();
   const el = document.getElementById("instruments");
+  document.getElementById("measures-note").textContent = `Average of the latest ${BT.SAMPLE} samples since ${BT.CLEAN_LABEL}, with n on each tile; the range selector does not change these four. The arrow compares with the ${BT.SAMPLE} before, once both sides have ${BT.MIN_N}. A tile with fewer than 3 samples is dimmed.`;
   if (!feed) { el.innerHTML = '<article class="inst-card"><div class="inst-head"><span class="inst-label">Build times</span></div><p class="inst-sub">The build-times feed could not be read.</p></article>'; }
   else {
     el.innerHTML = BT.measures().map(m => {
       const t = BT.tile(m);
-      return `<article class="inst-card ${m.enough ? "" : "is-cpu"}">
+      return `<article class="inst-card ${m.enough && !m.thin ? "" : "is-cpu"}">
         <div class="inst-head"><span class="inst-label">${esc(t.label)}</span>${m.enough ? tag("m") : ""}</div>
         <div class="inst-readout"><span class="inst-val">${esc(t.main)}</span></div>
         ${t.lines.map(l => `<p class="inst-sub">${esc(l)}</p>`).join("")}
@@ -2258,12 +2259,17 @@ function renderCompare() {
   document.getElementById("compare-body").innerHTML = `<div class="tbl-scroll"><table class="ledger"><thead><tr><th>Series</th><th>Median, first range</th><th>Median, second range</th><th class="num">Change</th><th class="num">Change, %</th></tr></thead><tbody>${rows}</tbody></table></div><p class="range-note">Tests that run only the affected tests are compared per test, and only with ${BT.MIN_N} or more samples with test counts. A change to one source does not count for the series of another.</p>`;
 }
 
-/* Pull request CI runs that failed, and lands make land stopped, over the last 7 days. */
+/* The window outcomes() counts: the last 7 days, but not before the clean start. */
+function outcomeWindow() { return `Last 7 days, since ${BT.CLEAN_LABEL} at the earliest`; }
+
+/* Pull request CI runs that failed, and lands make land stopped, over that window. */
 function renderOutcomes() {
+  document.getElementById("outcomes-title").textContent = "Run Outcomes · " + outcomeWindow() + " (fixed)";
+  document.getElementById("outcomes-window").textContent = outcomeWindow() + ".";
   const o = BT.outcomes();
   const share = (n, of) => of ? `${n} of ${of} (${Math.round((n / of) * 100)}%)` : "not recorded";
   const causes = Object.keys(o.causes).sort().map(c => `${esc(c)} ${o.causes[c]}`).join(", ") || "none";
-  document.getElementById("outcomes-body").innerHTML = `<div class="tbl-scroll"><table class="ledger"><thead><tr><th>Measure</th><th class="num">Last 7 days</th></tr></thead><tbody>
+  document.getElementById("outcomes-body").innerHTML = `<div class="tbl-scroll"><table class="ledger"><thead><tr><th>Measure</th><th class="num">${esc(outcomeWindow())}</th></tr></thead><tbody>
     <tr><td><span class="step-title">CI failure rate</span><span class="step-desc">pull request runs that ended in failure</span></td><td class="num"><strong>${share(o.ciFailed, o.ciRuns)}</strong></td></tr>
     <tr><td><span class="step-title">Stopped lands</span><span class="step-desc">by cause</span></td><td class="num"><strong>${share(o.stopped, o.lands)}</strong> <span class="cmp-n">${causes}</span></td></tr>
   </tbody></table></div>`;
