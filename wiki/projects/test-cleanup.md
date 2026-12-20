@@ -41,7 +41,7 @@ JOB 8 RESULT and JOB 6 RESULT, comments on PR #2780. The job files are kept in t
 | JOB13 | Guards: no test reaches a real remote, forced `HART_WIN_SSH`, a Pi deploy stops when JMRI there cannot be quit, the cloud-engineer skill drops the #2778 copy | plan | #2867, #2870, #2873, #2880, #2881 | Merged |
 | JOB14 | `test_repo_python` PATH without a real python3; a schematic-warm job in check.yml; ruff found for the daily report card | plan | #2886, #2887, #2885 | Merged |
 | JOB15 | Two Linux-only audit test fixes | plan | #2888 | Merged |
-| JOB16 | `shard_weights.tsv` regenerated; docs and light checks in a job beside guards | plan | #2892, #2896 | Merged; items 3 to 5 under Not started |
+| JOB16 | `shard_weights.tsv` regenerated; docs and light checks in a job beside guards | plan | #2892, #2896 | Merged; items 3 to 5 under Close-out |
 | JOB17 | Test file splits; worktrees.py removal helpers moved to `worktree_remove.py`, re-exported through wrappers | plan | #2891, #2893, #2894, #2895, #2897, #2904 | Merged |
 | JOB19 | `test_no_real_remote` scan 25 s to 2.5 s (19-4); setup-python skipped on the full path (19-5) | plan | #2901, #2902 | Merged |
 | QM | `job_queue.py` merged into `api_pace.py` | plan | #2905 | Merged |
@@ -58,7 +58,7 @@ Moving the LE tests to `jmri/build/schematic/tests` is its own lane. It needs ch
 
 ## Close-out
 
-Not started, candidates only, no promise:
+Not started (candidates only, no promise):
 
 - `ready.py` split: the Mac lanes own `ready.py`; cloud S1 (#2903) closed unmerged.
 - `snapshot_outputs.py` split (S3): stopped, moving it creates an import cycle, a design call.
