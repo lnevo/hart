@@ -444,6 +444,10 @@ class Sweep(unittest.TestCase):
         # why: the scan is given; ps and the kill are real, on this test's own server only
         lines = self.sweep(WB.Busy([(pid, path + "/www")]))
         self.assertFalse(os.path.exists(path), lines)
+        # why: pid 1 reaps the killed orphan a moment later (a cloud box's init takes 1-2 s); ps lists it until then
+        deadline = time.monotonic() + 5
+        while pid in (WB.list_processes() or {}) and time.monotonic() < deadline:
+            time.sleep(0.1)
         self.assertNotIn(pid, WB.list_processes() or {})
 
 
