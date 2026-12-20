@@ -579,7 +579,7 @@ label = "unit_env.py"
 kind = "generator"
 status = "live"
 path = "factory/ci/unit_env.py"
-desc = "The variables a unit test never inherits: GitHub's event variables (GITHUB_ACTIONS, GITHUB_EVENT_NAME, GITHUB_EVENT_PATH, GITHUB_REF, GITHUB_HEAD_REF, GITHUB_BASE_REF), HART_PR_BODY and HART_TABLES. CHECK_BASE stays: CI's depth-limited checkout has no merge base, so the whole-repo ratchet tests need the one check.yml sets, on every event alike. Every unit-test launcher clears them (check.sh's unit jobs, docs_checks.sh, make test, random_order.py, data_tests.py, github_parity.py), so a test reads the same values on the Mac, on a pull request's run and on main's push run; a test that depends on one sets it itself. The checks and guards that read them in CI are not unit tests and keep them. With no argument it prints the names, one per line, for the shell launchers. ``unit_env()` and `--forced` (NAME=value lines, set by check.sh and docs_checks.sh whatever the shell exported) give HART_WIN_SSH unit@x.invalid, so no unit run started by them reaches the Windows box; a test that needs a value puts it in its own subprocess env. factory/audit/tests/test_no_real_remote.py fails when a test file runs make wt, make remote, ssh, scp or win_run.sh with no stand-in."
+desc = "The variables a unit test never inherits: GitHub's event variables (GITHUB_ACTIONS, GITHUB_EVENT_NAME, GITHUB_EVENT_PATH, GITHUB_REF, GITHUB_HEAD_REF, GITHUB_BASE_REF), HART_PR_BODY and HART_TABLES. CHECK_BASE stays: CI's depth-limited checkout has no merge base, so the whole-repo ratchet tests need the one check.yml sets, on every event alike. Every unit-test launcher clears them (check.sh's unit jobs, docs_checks.sh, make test, random_order.py, data_tests.py, github_parity.py), so a test reads the same values on the Mac, on a pull request's run and on main's push run; a test that depends on one sets it itself. The checks and guards that read them in CI are not unit tests and keep them. With no argument it prints the names, one per line, for the shell launchers. `unit_env()` and `--forced` (NAME=value lines, set by check.sh and docs_checks.sh whatever the shell exported) give HART_WIN_SSH unit@x.invalid, so no unit run started by them reaches the Windows box; a test that needs a value puts it in its own subprocess env. factory/audit/tests/test_no_real_remote.py fails when a test file runs make wt, make remote, ssh, scp or win_run.sh with no stand-in."
 links = [
   { to = "factory/check.sh", label = "unit jobs' env" },
 ]
@@ -1447,6 +1447,18 @@ path = "factory/agent/plan_usage.py"
 desc = "Lane L3 of wiki/projects/budget-controls.md. statusline_context.py calls save() on every statusline refresh: the five_hour and seven_day rate_limits of the statusline JSON (percent, resets_at, observed_at) and the session id go to ~/.cache/hart/statusline/plan-usage.json (HART_STATUSLINE_DIR moves the folder; private, never published; written atomically; an error never fails the statusline; nothing is written when HART_EVENTS_DIR is off). make usage prints them: 5h and week percent with their resets, how long ago they were seen, the pace line (12% a day from the week start, which is the weekly reset minus 7 days, capped at 80% so 20% is kept) and 'STALE' when the reading is older than 30 minutes or no session has reported. Reads no screen, calls no API; plan pool only."
 links = [
   { to = "factory/agent/statusline_context.py", label = "written from the statusline input" },
+]
+
+[[node]]
+id = "factory/agent/session_spend.py"
+label = "session_spend.py"
+kind = "generator"
+status = "live"
+path = "factory/agent/session_spend.py"
+desc = "Lane session-spend of wiki/projects/headquarters.md. statusline_context.py calls record() on every statusline refresh: one row per Claude session in ~/.cache/hart/api-jobs/sessions.tsv (HART_API_SESSIONS moves it) with session id, billed (api when ANTHROPIC_API_KEY or ANTHROPIC_AUTH_TOKEN is set in the session environment, else plan; values never read), the latest cost.total_cost_usd, first and last time. A make api child (HART_API_JOB set) is skipped because the ledger already has its row. The Comptroller panel (headquarters.py api_left) subtracts api rows that started after the owner's console reading; plan rows are shown, not subtracted. A session that began before the reading is not counted. Headless claude -p runs print no statusline, so they are not recorded here. An error never fails the statusline."
+links = [
+  { to = "factory/agent/statusline_context.py", label = "called from the statusline input" },
+  { to = "factory/status/headquarters.py", label = "read by the Comptroller panel" },
 ]
 
 [[node]]

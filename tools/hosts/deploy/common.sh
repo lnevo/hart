@@ -341,7 +341,8 @@ pi_stop() {
 
 # pi_quit_for_deploy: quit JMRI on the Pi (pi_quit_panelpro.sh --for-deploy) before the Mac install and before
 # anything is sent, so nothing is saved there after the deploy checks the Pi's files (R1). Exit 2 means JMRI is left
-# running (CATS, no command watcher, or a command already waiting) and could still save, so the run stops, as on any
+# running (CATS or PanelPro without a fresh watcher ready file, or a stale command file left in /tmp on the Pi) and
+# could still save, so the run stops, as on any
 # other failure; 3 (the owner holds the layout) keeps its exit. HART_DISCARD_PI_CHANGES=1 (the owner's say) and a dry
 # run skip it. The entry point and ship_pi.sh both call it; the second call finds PanelPro gone and passes.
 pi_quit_for_deploy() {
@@ -350,7 +351,7 @@ pi_quit_for_deploy() {
   bash "${HART_AUTOPULL_QUIT:-$ROOT/tools/hosts/pi_quit_panelpro.sh}" --for-deploy || rc=$?
   case "$rc" in
     0) ;;
-    2) pi_stop "STOP: JMRI on the Pi is still running and tools/hosts/pi_quit_panelpro.sh --for-deploy could not quit it (CATS, no command watcher, or a command already waiting; see above). A save it made after the deploy's check of the Pi's files would be replaced or lost (R1), so the deploy stopped before sending anything to the Pi or Windows. Quit CATS or PanelPro on the Pi (tools/hosts/pi_quit_panelpro.sh, the panelpro skill), then deploy again. To replace what the Pi holds on purpose, the owner sets HART_DISCARD_PI_CHANGES=1." ;;
+    2) pi_stop "STOP: JMRI on the Pi is still running and tools/hosts/pi_quit_panelpro.sh --for-deploy could not quit it (CATS is running there, or PanelPro has no fresh command-watcher ready file, or a stale command file is waiting in /tmp; see above). A save it made after the deploy's check of the Pi's files would be replaced or lost (R1), so the deploy stopped before sending anything to the Pi or Windows. Quit CATS or PanelPro on the Pi by hand, or remove the stale command file in /tmp there (tools/hosts/pi_quit_panelpro.sh, the panelpro skill), then deploy again. To replace what the Pi holds on purpose, the owner sets HART_DISCARD_PI_CHANGES=1." ;;
     3) exit 3 ;;   # why: the owner holds the layout; the quit script said so, as the operating guard does
     *) pi_stop "STOP: could not quit JMRI on the Pi (tools/hosts/pi_quit_panelpro.sh --for-deploy exited $rc), so nothing was applied." ;;
   esac

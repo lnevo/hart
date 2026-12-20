@@ -16,6 +16,7 @@ from zoneinfo import ZoneInfo
 import api_spend as api_spend_rows
 import launch_log
 import model_pools
+import session_spend
 
 BACKUPS = {
     "roster": "jmri/layouts/hart/roster",
@@ -217,15 +218,18 @@ def codex_pool(folder: Path, now: datetime) -> dict[str, Any] | None:
 
 # why: a missing ledger is not recorded; a present one sums cost since Thursday 19:00 ET against the locked cap
 def api_spend(path: Path, now: datetime) -> dict[str, Any] | None:
-    if not path.is_file():
+    sessions = session_spend.sessions_path(path)
+    if not path.is_file() and not sessions.is_file():
         return None
     opened = week_open(now)
     local = as_ny(now)
     summary = api_spend_rows.summarize(
         path, Path(os.environ.get("HART_API_JOBS_DIR") or Path.home() / ".cache/hart/api-jobs"), opened, local
     )
-    if summary is None:
-        return None
+    summary = summary or {"spent": 0.0, "by_department": [], "by_model": []}
+    rec = session_spend.summarize(sessions, opened, local)
+    if rec:
+        summary = {**summary, "spent": round(float(summary["spent"]) + rec["api"], 2), "sessions": rec}
     reset = opened + timedelta(days=7)
     out = {**summary, "cap": API_CAP, "resets_at": int(reset.timestamp())}
     out.update(api_left(path, now) or {})
@@ -250,10 +254,13 @@ def api_left(ledger: Path, now: datetime) -> dict[str, Any] | None:
         return None
     jobs = Path(os.environ.get("HART_API_JOBS_DIR") or Path.home() / ".cache/hart/api-jobs")
     since = api_spend_rows.summarize(ledger, jobs, at, local)
-    if since is None:
+    rec = session_spend.summarize(session_spend.sessions_path(ledger), at, local)
+    if since is None and rec is None:
         return None
+    spent = float(since["spent"]) if since else 0.0
+    spent += rec["api"] if rec else 0.0  # why: plan-billed sessions are recorded for visibility, never subtracted
     return {
-        "left": round(max(balance - float(since["spent"]), 0.0), 2),
+        "left": round(max(balance - spent, 0.0), 2),
         "read_at": int(at.timestamp()),
         "reading": round(float(balance), 2),
         "estimate": True,

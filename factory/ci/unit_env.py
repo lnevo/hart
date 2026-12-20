@@ -25,7 +25,7 @@ DEFAULTS = (("HART_EVENTS_DIR", "off"),)
 # why: a unit run always gets a Windows box name that cannot resolve, even when the shell exported a real one: unit_env()
 # why: and the --forced lines that check.sh and docs_checks.sh set. A test that needs a value passes it in its own env dict
 FORCED = (("HART_WIN_SSH", "unit@x.invalid"),)
-USAGE = "unit_env.py [--defaults]: the names a unit test never inherits, or the NAME=value lines it gets unless set"
+USAGE = "unit_env.py [--defaults|--forced]: the names a unit test never inherits, or the NAME=value lines it gets unless set"
 
 
 def unit_env(environ: Mapping[str, str]) -> dict[str, str]:
