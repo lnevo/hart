@@ -31,7 +31,7 @@ class ApiSpendLists(unittest.TestCase):
     def run_it(self, root: Path, rows: str) -> dict:
         ledger = root / "ledger.tsv"
         ledger.write_text("id\tagent\tstatus\tcost_usd\tturns\tseconds\n" + rows, encoding="utf-8")
-        with patch.dict(os.environ, {"HART_API_JOBS_DIR": str(root)}):
+        with patch.dict(os.environ, {"HART_API_JOBS_DIR": str(root), "HART_API_BALANCE": str(root / "none.toml")}):
             return headquarters.api_spend(ledger, NOW)
 
     def test_an_id_that_climbs_out_of_the_folder_and_a_nested_log_are_safe(self):
@@ -111,10 +111,6 @@ class ApiSpendLists(unittest.TestCase):
             self.assertEqual(api_spend.model_of(root / "none"), "unknown")
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class ApiLeft(unittest.TestCase):
     def test_reading_minus_ledger_spend_since_it(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -141,5 +137,11 @@ class ApiLeft(unittest.TestCase):
                 )
                 bal.write_text('balance = 60.29\nat = "2026-12-18T10:30"\n', encoding="utf-8")
                 self.assertNotIn("left", headquarters.api_spend(ledger, NOW))
+                bal.write_text('balance = 60.29\nat = "2026-12-09T10:30"\n', encoding="utf-8")
+                self.assertNotIn("left", headquarters.api_spend(ledger, NOW))
                 bal.write_text('balance = "x"\nat = "2026-12-17T10:30"\n', encoding="utf-8")
                 self.assertNotIn("left", headquarters.api_spend(ledger, NOW))
+
+
+if __name__ == "__main__":
+    unittest.main()

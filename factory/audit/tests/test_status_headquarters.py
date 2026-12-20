@@ -263,7 +263,8 @@ class LocalData(unittest.TestCase):
                 "20261209-190000-before\ta\tok\t50\t1\t1\n",
                 encoding="utf-8",
             )
-            spend = headquarters.api_spend(ledger, now)
+            with patch.dict(os.environ, {"HART_API_BALANCE": str(root / "none.toml")}):
+                spend = headquarters.api_spend(ledger, now)
             self.assertEqual(spend["spent"], 3.75)
             self.assertEqual(spend["cap"], 200)
             self.assertEqual(spend["resets_at"], int(thursday.timestamp()))

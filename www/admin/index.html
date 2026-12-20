@@ -2570,8 +2570,8 @@ function hqPaintHome(hq) {
   hqPoolRow(hq, "codex", "pl-codex");
   const api = hqApiInfo(hq);
   const apiLabel = document.getElementById("pl-api-l");
-  if (apiLabel) apiLabel.textContent = "API credit" + (api && api.left !== null ? " (estimate)" : "");
-  hqSet("pl-api", api && api.left !== null ? "$" + api.left.toFixed(2) + " left of $" + api.cap + " · read " + api.read : HQ_NR);
+  if (apiLabel) apiLabel.textContent = (api && api.left !== null ? "API credit (estimate)" : "API spend") + (api && api.reset ? " · resets " + api.reset : "");
+  hqSet("pl-api", !api ? HQ_NR : api.left !== null ? "$" + api.left.toFixed(2) + " left of $" + api.cap + " · read " + api.read : "$" + Math.round(api.spent * 100) / 100 + " of $" + api.cap);
   hqSet("tm-flag", hqFlag(hq));
   const d = hqHeadquarters(hq), piNone = d && d.backup_ages && d.backup_ages.pi_tables && d.backup_ages.pi_tables.none === true;
   [["pi_tables", "ba-pi"], ["roster", "ba-roster"], ["operations", "ba-ops"], ["sts", "ba-sts"]].forEach(([key, id]) => {

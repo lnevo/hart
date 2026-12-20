@@ -246,7 +246,7 @@ def api_left(ledger: Path, now: datetime) -> dict[str, Any] | None:
         return None
     local = as_ny(now)
     at = as_ny(at)
-    if at > local:
+    if at > local or at < week_open(now):
         return None
     jobs = Path(os.environ.get("HART_API_JOBS_DIR") or Path.home() / ".cache/hart/api-jobs")
     since = api_spend_rows.summarize(ledger, jobs, at, local)
