@@ -1,7 +1,7 @@
 # Headquarters
 
 Status: active
-Lead: Dispatcher, since 2026-12-20 00:11
+Lead: Dispatcher, since 2026-12-19 23:47
 Goal: Put the approved Headquarters pages in the repo so a normal site deploy ships them, and fill the figures that already have a reader. The pages landed on 2026-12-17 (lead: HQ lead). The site deploy waits for the owner's go.
 
 Done when: the six addressed pages are in `www/` at the URL-plan paths, the cosmetic queue is in that same batch, live figures that already have JSON stay wired, sample figures stay marked, and `/status/data/` is untouched. New readers and the figures that need a host or an owner decision are listed, not guessed.

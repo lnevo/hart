@@ -1,7 +1,7 @@
-# check.sh job seconds on 4-CPU GitHub runners: each job's median over 5 passed `check` runs (50442008050, 50444701910, 50445879937, 50445963796, 50446234167; 1,326 s over 554 jobs), written by `shards.py weights`.
-# generated: 2026-12-19
+# check.sh job seconds on 4-CPU GitHub runners: each job's median over 5 passed `check` runs (50584234936, 50584971738, 50585584911, 50585787202, 50586177907; 1,201 s over 580 jobs), written by `shards.py weights`.
+# generated: 2026-12-20
 # factory/ci/shards.py balances CHECK_SHARD's shards by them; a job not listed counts DEFAULT_SECONDS. Each line: <job name><TAB><seconds>.
-ai-speak	0
+ai-speak	1
 archive-catalogue	0
 binary-sizes	1
 card-plugin-sync	1
@@ -14,81 +14,84 @@ fleet-gallery	0
 hart-trains	0
 hartlib-not-installed	0
 home-projects	0
-jmri-additions	1
+jmri-additions	0
 job-timings	0
-layout-docs	1
+layout-docs	0
 layout-index	0
-layout-index-cats	0
-layout-runner	1
-levels-page	0
+layout-index-cats	1
+layout-runner	2
+levels-page	1
 loco-refs	0
-mypy	23
+mypy	21
 occupancy-lamps	0
 operations-settings	0
-panels-approved-desks	0
+panels-approved-desks	1
 panels-approved-live	0
-panels-cats	6
+panels-cats	5
 panels-device-map	2
 panels-device-master	1
-panels-hands	1
+panels-hands	0
 panels-head-plan	0
 panels-main-route	1
 panels-masts	1
 panels-panel-items	0
 panels-plan-lengths	1
-panels-schematic	1
+panels-schematic	0
 panels-signals	1
 panels-signals-sync	0
-panels-sml-current	3
-panels-staging-sets	1
+panels-sml-current	2
+panels-staging-sets	0
 panels-tables	2
-pipeline-map	8
+pipeline-map	6
 portal skipped in CI	0
-public-text	21
+public-text	13
 repo-guide	0
 report-card-points	1
 roster-locos	0
 speedmatch-routes	0
-tables-browser	1
+tables-browser	0
 track-lengths	0
 train-symbols	0
 unit-anyrail	1
-unit-cats	16
-unit-guards layout-editor (test_build_layout_le test_le_cutover test_le_mast_parity)	7
+unit-cats	9
+unit-guards layout-editor (test_build_layout_le test_le_cutover test_le_mast_parity)	6
 unit-guards test_agent_docs_cells	0
 unit-guards test_agent_docs_descriptions	0
 unit-guards test_agent_docs_growth	0
-unit-guards test_agent_docs_land	1
-unit-guards test_agent_docs_map	14
+unit-guards test_agent_docs_land	0
+unit-guards test_agent_docs_map	12
 unit-guards test_agent_docs_roster	0
-unit-guards test_agent_docs_skill_words	1
+unit-guards test_agent_docs_skill_words	0
 unit-guards test_agent_launch_count	0
 unit-guards test_agent_outcomes	0
 unit-guards test_ai_css_print	0
 unit-guards test_ai_speak	0
-unit-guards test_api_spend	1
+unit-guards test_api_job_launcher	1
+unit-guards test_api_pace	1
+unit-guards test_api_spend	0
 unit-guards test_bgjob	1
 unit-guards test_block_split	0
 unit-guards test_boundary_writes	0
+unit-guards test_budget_forecast	0
 unit-guards test_build_device_map	1
-unit-guards test_build_device_map_masts	0
-unit-guards test_build_layout_le_names	3
+unit-guards test_build_device_map_masts	1
+unit-guards test_build_layout_le_names	2
 unit-guards test_build_layout_le_tracks	1
-unit-guards test_build_lcos_node_pages	0
-unit-guards test_capacity	2
+unit-guards test_build_lcos_node_pages	1
+unit-guards test_capacity	3
 unit-guards test_capacity_busy	0
 unit-guards test_changed_coverage	0
 unit-guards test_changed_tests	0
 unit-guards test_check_action_pins	0
-unit-guards test_check_binary_sizes	2
-unit-guards test_check_boundaries	16
+unit-guards test_check_binary_sizes	1
+unit-guards test_check_boundaries	14
 unit-guards test_check_card_plugin_sync	0
 unit-guards test_check_colour_literals	0
-unit-guards test_check_coordinator_lines	1
-unit-guards test_check_data	0
-unit-guards test_check_data_readers	5
+unit-guards test_check_coordinator_lines	0
+unit-guards test_check_data	1
+unit-guards test_check_data_readers	4
 unit-guards test_check_devices_one_path	0
-unit-guards test_check_docs_only	16
+unit-guards test_check_docs_only	15
 unit-guards test_check_factory_ceiling	1
 unit-guards test_check_fleet_gallery	0
 unit-guards test_check_goal_lines	0
@@ -104,30 +107,34 @@ unit-guards test_check_retired_paths	0
 unit-guards test_check_roster	1
 unit-guards test_check_ruff	2
 unit-guards test_check_rulings	1
-unit-guards test_check_rulings_scope	2
+unit-guards test_check_rulings_scope	3
 unit-guards test_check_sh_early_failure	2
 unit-guards test_check_sh_guards	12
 unit-guards test_check_sh_job_status	1
-unit-guards test_check_sh_paths	1
+unit-guards test_check_sh_paths	2
 unit-guards test_check_sh_tables	6
 unit-guards test_check_skill_triggers	0
 unit-guards test_check_token_contrast	0
-unit-guards test_ci_shards	5
+unit-guards test_ci_shards	4
 unit-guards test_claude_busy	0
 unit-guards test_clear_mqtt_retain	0
 unit-guards test_clear_session	0
+unit-guards test_context_monitor	1
 unit-guards test_cost_report	0
-unit-guards test_csv_rows_merge	0
+unit-guards test_csv_rows_merge	1
 unit-guards test_ctx_measure	0
 unit-guards test_cursor_mirror	2
 unit-guards test_decisions	1
+unit-guards test_decisions_card	0
 unit-guards test_dependabot_batch	0
 unit-guards test_dependabot_config	0
-unit-guards test_device_layout_callers	1
+unit-guards test_desk_state	0
+unit-guards test_device_layout_callers	0
 unit-guards test_docs_index	0
 unit-guards test_domains	1
+unit-guards test_edit_fastcheck	1
 unit-guards test_eta	1
-unit-guards test_eta_ship	2
+unit-guards test_eta_ship	1
 unit-guards test_events_project	0
 unit-guards test_factory_paths	0
 unit-guards test_film_common	0
@@ -137,38 +144,39 @@ unit-guards test_friction	0
 unit-guards test_generated_tables_writers	0
 unit-guards test_git_cmd	0
 unit-guards test_gm_answers	1
-unit-guards test_golden_main_reuse	2
+unit-guards test_golden_main_reuse	1
 unit-guards test_golden_renames	3
 unit-guards test_guards	5
-unit-guards test_guards_after_edit	1
+unit-guards test_guards_after_edit	2
 unit-guards test_guards_background	2
-unit-guards test_guards_block_log	10
+unit-guards test_guards_block_log	7
 unit-guards test_guards_brief_check	0
 unit-guards test_guards_edit_progress	2
 unit-guards test_guards_false_blocks	0
 unit-guards test_guards_hardening	0
 unit-guards test_guards_hook_git	0
-unit-guards test_guards_inflight	3
+unit-guards test_guards_inflight	2
 unit-guards test_guards_loops	0
 unit-guards test_guards_main_checkout	8
 unit-guards test_guards_names	1
 unit-guards test_guards_operating_env	0
-unit-guards test_guards_private	5
-unit-guards test_guards_progress_stop	1
+unit-guards test_guards_private	8
+unit-guards test_guards_progress_stop	2
 unit-guards test_guards_project_page	3
 unit-guards test_guards_push_gate	2
 unit-guards test_guards_ready_eta	1
-unit-guards test_guards_ready_oneoff	2
+unit-guards test_guards_ready_oneoff	1
 unit-guards test_guards_rules	4
-unit-guards test_guards_run_hook	1
-unit-guards test_guards_shell_parse	2
+unit-guards test_guards_run_hook	0
+unit-guards test_guards_shell_parse	1
 unit-guards test_guards_shell_scan	0
 unit-guards test_guards_subagent	3
 unit-guards test_guards_subagent_allow	2
 unit-guards test_guards_subagent_interp	0
 unit-guards test_guards_sync_pr	1
-unit-guards test_guards_takeover	1
-unit-guards test_guards_yardmaster	15
+unit-guards test_guards_takeover	2
+unit-guards test_guards_yardmaster	1
+unit-guards test_handoff	1
 unit-guards test_hart_hosts	0
 unit-guards test_hart_tables_writers	2
 unit-guards test_helix_stl_index	0
@@ -176,52 +184,58 @@ unit-guards test_holds	1
 unit-guards test_home_projects	0
 unit-guards test_hook_parts	0
 unit-guards test_host_case	0
-unit-guards test_housekeeping	10
+unit-guards test_housekeeping	9
+unit-guards test_housekeeping_feed	1
 unit-guards test_housekeeping_launchd	0
 unit-guards test_inflight	1
 unit-guards test_jmri_process_patterns	0
-unit-guards test_job_summary	8
+unit-guards test_job_queue	0
+unit-guards test_job_summary	7
 unit-guards test_land	0
 unit-guards test_land_conflict	2
 unit-guards test_land_main_red	1
 unit-guards test_land_merge_event	0
-unit-guards test_land_merged_tree	3
-unit-guards test_land_queue	1
-unit-guards test_land_resync	3
-unit-guards test_land_retry	0
-unit-guards test_land_review	0
-unit-guards test_land_up_to_date	0
+unit-guards test_land_merged_tree	2
+unit-guards test_land_queue	0
+unit-guards test_land_resync	2
+unit-guards test_land_retry	1
+unit-guards test_land_review	1
+unit-guards test_land_stuck	0
+unit-guards test_land_up_to_date	1
 unit-guards test_land_wait	0
 unit-guards test_lane_end	0
 unit-guards test_lane_truth_readers	0
 unit-guards test_lanes	1
 unit-guards test_lanes_eta_word	0
+unit-guards test_launch_log	0
 unit-guards test_layout_callers_static	0
 unit-guards test_lcos_head_rules	0
 unit-guards test_lcos_head_rules_repo	1
-unit-guards test_lcos_route_rules	1
-unit-guards test_lcos_sheets_data	1
+unit-guards test_lcos_route_rules	0
+unit-guards test_lcos_sheets_data	0
 unit-guards test_lcos_signal_manager_plan	1
 unit-guards test_lcos_standard	1
-unit-guards test_le_build_steps	0
+unit-guards test_le_build_steps	1
 unit-guards test_lint_ratchet	0
-unit-guards test_makefile_domains	0
+unit-guards test_makefile_domains	1
 unit-guards test_makefile_quoting	3
 unit-guards test_manifest_scans	1
 unit-guards test_manifest_writers	0
-unit-guards test_map_imports_stale	9
-unit-guards test_map_lane	16
+unit-guards test_map_imports_stale	7
+unit-guards test_map_lane	10
 unit-guards test_map_sources	0
 unit-guards test_mosquitto_cli	0
-unit-guards test_move_path	2
-unit-guards test_name_copies	2
-unit-guards test_nightly_due	0
+unit-guards test_move_path	1
+unit-guards test_name_copies	1
+unit-guards test_nightly_due	1
+unit-guards test_no_real_remote	37
 unit-guards test_orient	1
 unit-guards test_orient_claims	0
 unit-guards test_orient_deploy	0
 unit-guards test_orient_grabs	1
-unit-guards test_orient_overlap	2
-unit-guards test_orient_report	3
+unit-guards test_orient_overlap	3
+unit-guards test_orient_report	2
+unit-guards test_owed	0
 unit-guards test_owner_notify	0
 unit-guards test_owner_questions_hook	1
 unit-guards test_panels_jobs	0
@@ -229,124 +243,135 @@ unit-guards test_passkey_sign_out	0
 unit-guards test_pipeline_manifest	3
 unit-guards test_pipeline_manifest_check_sh	8
 unit-guards test_pipeline_manifest_refusals	0
-unit-guards test_pipeline_map	9
+unit-guards test_pipeline_map	7
 unit-guards test_pipeline_map_draw skipped: 1 changed paths, none the map page's code (MAP_DRAW=1 runs it)	0
-unit-guards test_pipeline_map_draw skipped: 2 changed paths, none the map page's code (MAP_DRAW=1 runs it)	0
+unit-guards test_pipeline_map_draw skipped: 19 changed paths, none the map page's code (MAP_DRAW=1 runs it)	0
 unit-guards test_pipeline_map_draw skipped: 3 changed paths, none the map page's code (MAP_DRAW=1 runs it)	0
 unit-guards test_pipeline_map_draw skipped: 4 changed paths, none the map page's code (MAP_DRAW=1 runs it)	0
-unit-guards test_pipeline_map_eff	7
-unit-guards test_pipeline_map_facets	7
-unit-guards test_pipeline_map_layout	2
-unit-guards test_pipeline_map_line	6
-unit-guards test_pipeline_map_parts	12
-unit-guards test_pipeline_map_presets	6
+unit-guards test_pipeline_map_draw skipped: 5 changed paths, none the map page's code (MAP_DRAW=1 runs it)	0
+unit-guards test_pipeline_map_eff	6
+unit-guards test_pipeline_map_facets	6
+unit-guards test_pipeline_map_layout	1
+unit-guards test_pipeline_map_line	5
+unit-guards test_pipeline_map_parts	6
+unit-guards test_pipeline_map_presets	4
 unit-guards test_pipeline_map_view	2
 unit-guards test_pipeline_query	0
+unit-guards test_plan_usage	0
 unit-guards test_portal_inputs	1
 unit-guards test_pr_mix	0
 unit-guards test_pr_owner	1
-unit-guards test_private_hosts	4
+unit-guards test_private_hosts	3
 unit-guards test_private_reads	0
 unit-guards test_progress_keep	1
 unit-guards test_progress_prune	2
 unit-guards test_progress_stop	0
-unit-guards test_project_close	1
-unit-guards test_public_text	1
-unit-guards test_publish_draft	3
-unit-guards test_publish_draft_stamp	0
+unit-guards test_project_close	0
+unit-guards test_public_text	0
+unit-guards test_publish_draft	2
+unit-guards test_publish_draft_stamp	1
 unit-guards test_quiet_log	0
-unit-guards test_random_order	4
+unit-guards test_random_order	5
 unit-guards test_random_order_contexts	0
 unit-guards test_ratchet_base	0
-unit-guards test_ready	13
+unit-guards test_ready	12
 unit-guards test_ready_ci_parity	4
 unit-guards test_ready_continue_pr	2
-unit-guards test_ready_failures	1
+unit-guards test_ready_failures	0
 unit-guards test_ready_fast_checks	1
 unit-guards test_ready_finished_pr	1
 unit-guards test_ready_lane_lock	1
-unit-guards test_ready_new_pr	5
+unit-guards test_ready_new_pr	4
 unit-guards test_ready_own_remote	2
 unit-guards test_ready_p0_lane	0
 unit-guards test_ready_project_lane	1
 unit-guards test_ready_proposed	0
 unit-guards test_ready_remote_default	3
 unit-guards test_ready_repeat	1
-unit-guards test_ready_rules	6
-unit-guards test_ready_run_event	1
+unit-guards test_ready_rules	4
+unit-guards test_ready_run_event	0
 unit-guards test_ready_scope	0
-unit-guards test_ready_text	1
+unit-guards test_ready_text	0
 unit-guards test_ready_tools	0
 unit-guards test_ready_trim	1
-unit-guards test_ready_win_fallback	3
-unit-guards test_ready_workflow_branch	1
+unit-guards test_ready_win_fallback	2
+unit-guards test_ready_workflow_branch	0
 unit-guards test_reconcile	0
 unit-guards test_remote_portal	0
-unit-guards test_repo_python	2
+unit-guards test_repo_python	1
 unit-guards test_report_card_measures	0
-unit-guards test_report_cards_adjust	0
+unit-guards test_report_cards_adjust	1
 unit-guards test_report_cards_cadence	1
 unit-guards test_report_cards_code	1
 unit-guards test_report_cards_faults	1
 unit-guards test_report_cards_gate	3
 unit-guards test_report_cards_page	1
 unit-guards test_report_cards_ratchet	1
-unit-guards test_report_cards_recent	1
+unit-guards test_report_cards_recent	0
 unit-guards test_report_cards_v2	1
-unit-guards test_report_cards_v2_housekeeping	0
+unit-guards test_report_cards_v2_housekeeping	1
 unit-guards test_report_cards_v2_orient	3
 unit-guards test_report_cards_v2_passkey	0
 unit-guards test_report_cards_v2_ux_file	0
-unit-guards test_retired_keys	1
+unit-guards test_retired_keys	0
 unit-guards test_run_progress	0
-unit-guards test_run_tests	1
+unit-guards test_run_tests	0
 unit-guards test_schematic_required_default	0
 unit-guards test_session_end	0
 unit-guards test_session_lineage	0
 unit-guards test_session_registry	0
+unit-guards test_session_spend	1
 unit-guards test_session_watch	0
-unit-guards test_site_device_names	0
-unit-guards test_site_wait_builders	4
-unit-guards test_skill_usage	0
-unit-guards test_snapshot_golden	3
+unit-guards test_site_device_names	1
+unit-guards test_site_wait_builders	3
+unit-guards test_skill_usage	1
+unit-guards test_snapshot_golden	2
 unit-guards test_snapshot_outputs	5
-unit-guards test_status_cards	0
+unit-guards test_static_page_share_image	0
+unit-guards test_status_cards	1
+unit-guards test_status_cards_detail	1
 unit-guards test_status_close_rules	0
 unit-guards test_status_closed_lanes	0
 unit-guards test_status_cron_speed	0
 unit-guards test_status_cs_cache	0
 unit-guards test_status_ctx_trial	0
-unit-guards test_status_github_prs	0
+unit-guards test_status_engineer	0
+unit-guards test_status_eta_grace	0
+unit-guards test_status_github_prs	1
 unit-guards test_status_headquarters	0
 unit-guards test_status_lane_flow	0
 unit-guards test_status_lane_gantt	1
 unit-guards test_status_lane_table	0
-unit-guards test_status_lead_context	0
+unit-guards test_status_lead_context	1
 unit-guards test_status_load_chart	1
 unit-guards test_status_merge_flow	0
-unit-guards test_status_net_tiles	1
+unit-guards test_status_net_tiles	0
 unit-guards test_status_news	0
-unit-guards test_status_open_now	1
-unit-guards test_status_owner_ask_lanes	1
+unit-guards test_status_open_now	0
+unit-guards test_status_owner_ask_lanes	0
+unit-guards test_status_owners	0
 unit-guards test_status_portal	2
-unit-guards test_status_pr_pages	1
+unit-guards test_status_pr_pages	0
 unit-guards test_status_preview	1
 unit-guards test_status_project_status	0
 unit-guards test_status_samples	0
 unit-guards test_status_sessions	0
-unit-guards test_status_speed_c	0
+unit-guards test_status_speed_c	1
 unit-guards test_status_summary	0
+unit-guards test_status_up_next	0
 unit-guards test_status_waves	1
 unit-guards test_status_work_exports	0
 unit-guards test_statusline_context	0
 unit-guards test_step_timings	1
 unit-guards test_style_merge	2
-unit-guards test_sync_main	7
+unit-guards test_sync_main	4
 unit-guards test_tab_names	0
 unit-guards test_tab_title	0
-unit-guards test_takeover_ship	3
+unit-guards test_takeover_ship	2
 unit-guards test_test_classes	1
 unit-guards test_tests_held	0
+unit-guards test_time_to_land	0
+unit-guards test_timed_run	0
 unit-guards test_toml_entry_merge	1
 unit-guards test_tracked_policy	0
 unit-guards test_triage	5
@@ -355,24 +380,24 @@ unit-guards test_trim_catches	0
 unit-guards test_trim_factory	0
 unit-guards test_trim_score	1
 unit-guards test_unit_declarations	6
-unit-guards test_unit_imports	19
-unit-guards test_ux_changed	1
-unit-guards test_ux_facts	0
-unit-guards test_ux_remote	1
+unit-guards test_unit_imports	14
+unit-guards test_ux_changed	0
+unit-guards test_ux_facts	1
+unit-guards test_ux_remote	0
 unit-guards test_ux_slices_sitemap	0
 unit-guards test_watch_discard	0
-unit-guards test_whois	11
+unit-guards test_whois	4
 unit-guards test_wiring_csv_readers	1
-unit-guards test_wiring_layout_callers	1
+unit-guards test_wiring_layout_callers	0
 unit-guards test_wiring_schematic_ppt	2
 unit-guards test_work_check	0
 unit-guards test_work_load	0
 unit-guards test_work_state	0
 unit-guards test_workflows	2
-unit-guards test_workflows_lane_apply	1
+unit-guards test_workflows_lane_apply	0
 unit-guards test_workflows_lane_depth	1
-unit-guards test_workflows_lane_findings	2
-unit-guards test_workflows_lane_rounds	0
+unit-guards test_workflows_lane_findings	1
+unit-guards test_workflows_lane_rounds	1
 unit-guards test_workflows_lane_rules	0
 unit-guards test_workflows_lane_title	1
 unit-guards test_workflows_rescore	1
@@ -380,72 +405,73 @@ unit-guards test_workflows_rescore_ux	1
 unit-guards test_worktree_batch	1
 unit-guards test_worktree_busy	3
 unit-guards test_worktree_closed	2
-unit-guards test_worktree_extras	5
-unit-guards test_worktree_mirrors	0
-unit-guards test_worktree_remove	3
-unit-guards test_worktree_rules	2
+unit-guards test_worktree_extras	3
+unit-guards test_worktree_mirrors	1
+unit-guards test_worktree_remove	2
+unit-guards test_worktree_rules	1
 unit-guards test_worktree_submodule_https	0
-unit-guards test_worktree_sweep_hook	4
+unit-guards test_worktree_sweep_hook	5
 unit-guards test_worktree_sweep_types	0
 unit-guards test_worktrees.Detached	1
 unit-guards test_worktrees.GitErrors	0
-unit-guards test_worktrees.MainCheckoutRules	4
+unit-guards test_worktrees.MainCheckoutRules	3
 unit-guards test_worktrees.MergedAt	0
 unit-guards test_worktrees.New	2
-unit-guards test_worktrees.Plan	1
-unit-guards test_worktrees.Sweep	7
+unit-guards test_worktrees.Plan	0
+unit-guards test_worktrees.Sweep	5
 unit-guards test_worktrees.SweepGoesOn	0
-unit-guards test_worktrees_rescue	4
-unit-guards test_worktrees_submodule	4
+unit-guards test_worktrees_rescue	3
+unit-guards test_worktrees_submodule	3
 unit-guards test_write_inventory	2
 unit-guards test_wt_place	1
-unit-hart-ops	16
-unit-hartlib	0
-unit-hartlib layout	23
+unit-hart-ops	9
+unit-hartlib	1
+unit-hartlib layout	17
 unit-hartlib ops	0
 unit-hosts test_apply_no_retired_names	1
 unit-hosts test_backups	5
 unit-hosts test_build_remote_profile	0
-unit-hosts test_ci_log	1
+unit-hosts test_ci_log	0
 unit-hosts test_ci_pass	3
 unit-hosts test_ci_pass_main_red	1
 unit-hosts test_ci_pass_shard_names	0
-unit-hosts test_ci_wait	1
-unit-hosts test_coordinator_shipping	8
+unit-hosts test_ci_wait	0
+unit-hosts test_coordinator_shipping	7
 unit-hosts test_crew_call_backup	2
 unit-hosts test_cs105_cli	2
-unit-hosts test_deploy_gates.EveryGateStopsBeforeAnythingShips	9
+unit-hosts test_deploy_gates.EveryGateStopsBeforeAnythingShips	8
 unit-hosts test_deploy_gates.G4TrustsCiPass	4
-unit-hosts test_deploy_gates.OnlyMergedCommitsShip	5
-unit-hosts test_deploy_gates.PiChangedSinceLastDeploy	9
-unit-hosts test_deploy_gates.PiChangesAreSavedByTheGate	21
+unit-hosts test_deploy_gates.OnlyMergedCommitsShip	4
+unit-hosts test_deploy_gates.PiChangedSinceLastDeploy	8
+unit-hosts test_deploy_gates.PiChangesAreSavedByTheGate	15
 unit-hosts test_deploy_gates.ReusableOpsPullWorktree	1
-unit-hosts test_deploy_gates_ship.EveryCheckRunsBeforeAnythingShips	8
-unit-hosts test_deploy_gates_ship.LiveCheckoutRuns	11
-unit-hosts test_deploy_gates_ship.OperatingFlagRefusal	15
+unit-hosts test_deploy_gates_ship.EveryCheckRunsBeforeAnythingShips	9
+unit-hosts test_deploy_gates_ship.LiveCheckoutRuns	10
+unit-hosts test_deploy_gates_ship.OperatingFlagRefusal	11
 unit-hosts test_deploy_gates_ship.RealMacInstall	4
-unit-hosts test_deploy_gates_ship.StepsRunAlone	3
-unit-hosts test_deploy_gates_ship.WhatShipsWhere	8
-unit-hosts test_deploy_lock	3
-unit-hosts test_deploy_main_red	15
+unit-hosts test_deploy_gates_ship.StepsRunAlone	4
+unit-hosts test_deploy_gates_ship.WhatShipsWhere	9
+unit-hosts test_deploy_lock	4
+unit-hosts test_deploy_main_red	9
 unit-hosts test_deploy_preflight.CheckoutGuardTest	0
-unit-hosts test_deploy_preflight.PreflightTest	13
-unit-hosts test_deploy_preflight.SshReuseTest	17
-unit-hosts test_deploy_stage	16
-unit-hosts test_deploy_status	1
+unit-hosts test_deploy_preflight.PreflightTest	10
+unit-hosts test_deploy_preflight.SshReuseTest	12
+unit-hosts test_deploy_stage	21
+unit-hosts test_deploy_status	0
 unit-hosts test_dispatcher	0
 unit-hosts test_drop_job_flag	1
 unit-hosts test_gitignored_data_status	0
 unit-hosts test_hart_tables_refused	0
-unit-hosts test_host_copies	1
+unit-hosts test_host_copies	0
 unit-hosts test_hosts	0
-unit-hosts test_ingest_status	2
-unit-hosts test_install_ops_files	0
-unit-hosts test_jmri_cmd_writers	0
+unit-hosts test_ingest_status	1
+unit-hosts test_install_ops_files	1
+unit-hosts test_jmri_cmd_stamp	0
+unit-hosts test_jmri_cmd_writers	1
 unit-hosts test_jmri_profile	1
 unit-hosts test_jmri_profile_match	0
-unit-hosts test_jython_list	14
-unit-hosts test_live_paths	3
+unit-hosts test_jython_list	13
+unit-hosts test_live_paths	4
 unit-hosts test_load_env	1
 unit-hosts test_mumble_desk_bridge_protobuf	0
 unit-hosts test_mumble_desk_logic	0
@@ -455,70 +481,70 @@ unit-hosts test_panel_snapshot	0
 unit-hosts test_panel_window_sizes	0
 unit-hosts test_panelpro_profile	0
 unit-hosts test_panelpro_roundtrip	1
-unit-hosts test_panelpro_wrappers	9
+unit-hosts test_panelpro_wrappers	7
 unit-hosts test_panelpro_wrappers_cleanup	19
 unit-hosts test_patch_windows_mqtt	6
-unit-hosts test_paths	0
-unit-hosts test_pi_apply	9
+unit-hosts test_paths	1
+unit-hosts test_pi_apply	10
 unit-hosts test_pi_quit_panelpro	3
 unit-hosts test_pi_restart_after_deploy	0
 unit-hosts test_pi_ssh_scripts	1
 unit-hosts test_pi_sts_pull_backups	1
-unit-hosts test_pi_unpulled_changes	16
-unit-hosts test_profile_tables_guard	1
-unit-hosts test_pull_tables	4
-unit-hosts test_redeploy_commit	13
+unit-hosts test_pi_unpulled_changes	12
+unit-hosts test_profile_tables_guard	0
+unit-hosts test_pull_tables	3
+unit-hosts test_redeploy_commit	8
 unit-hosts test_repo_python	0
-unit-hosts test_roster_master	31
+unit-hosts test_roster_master	21
 unit-hosts test_setup_wsl_python	0
 unit-hosts test_sml_qa	0
 unit-hosts test_sts_jmri_ops_settings	0
-unit-hosts test_win_run	26
+unit-hosts test_win_run	21
 unit-hosts test_win_run_bundle	1
-unit-jmri	31
-unit-jmri-scripts	5
+unit-jmri	33
+unit-jmri-scripts	3
 unit-mimic	5
 unit-mimic signal_twin	3
-unit-portal	114
+unit-portal	132
 unit-schematic test_approval	0
 unit-schematic test_audit_reads	0
 unit-schematic test_band_find	0
 unit-schematic test_band_levels	0
 unit-schematic test_band_panels	3
 unit-schematic test_bean_goldens	1
-unit-schematic test_block_layer	1
+unit-schematic test_block_layer	2
 unit-schematic test_block_layer_staging	3
 unit-schematic test_block_pieces	0
 unit-schematic test_blocks_every_level	1
 unit-schematic test_build_cats_panel	0
 unit-schematic test_build_hands	0
-unit-schematic test_build_main_route	1
+unit-schematic test_build_main_route	0
 unit-schematic test_build_masts	1
-unit-schematic test_build_panels	9
+unit-schematic test_build_panels	10
 unit-schematic test_build_panels_usage	0
 unit-schematic test_build_signals	0
-unit-schematic test_build_staging_sets	1
-unit-schematic test_build_tables	15
+unit-schematic test_build_staging_sets	0
+unit-schematic test_build_tables	10
 unit-schematic test_builders_read_field	1
-unit-schematic test_cats_panel	6
-unit-schematic test_check_device_master	3
-unit-schematic test_check_layout_runner	3
+unit-schematic test_cats_panel	3
+unit-schematic test_check_device_master	2
+unit-schematic test_check_layout_runner	2
 unit-schematic test_check_occupancy_lamps	0
-unit-schematic test_check_sml_invariants	0
+unit-schematic test_check_sml_invariants	1
 unit-schematic test_device_map_helpers	2
 unit-schematic test_device_map_level_masts	0
-unit-schematic test_device_map_master	1
+unit-schematic test_device_map_master	0
 unit-schematic test_device_map_masts	1
 unit-schematic test_device_map_plant	0
 unit-schematic test_device_map_rows	0
 unit-schematic test_device_map_slots	1
 unit-schematic test_device_map_staging	0
-unit-schematic test_evolution	1
+unit-schematic test_evolution	0
 unit-schematic test_helix_blocks	1
 unit-schematic test_host_screen	0
-unit-schematic test_layout_facts	12
+unit-schematic test_layout_facts	13
 unit-schematic test_layout_facts_base	0
-unit-schematic test_layout_facts_errors	1
+unit-schematic test_layout_facts_errors	0
 unit-schematic test_layout_facts_xml	0
 unit-schematic test_le_names	0
 unit-schematic test_le_structure	1
@@ -527,9 +553,9 @@ unit-schematic test_level_signal_comments	0
 unit-schematic test_mast_plan	0
 unit-schematic test_mast_plan_masts	1
 unit-schematic test_mast_rule	0
-unit-schematic test_masts_every_level	1
+unit-schematic test_masts_every_level	2
 unit-schematic test_masts_file	0
-unit-schematic test_one_row_path	6
+unit-schematic test_one_row_path	4
 unit-schematic test_override_refs	0
 unit-schematic test_panel_items	0
 unit-schematic test_panel_steps	5
@@ -537,21 +563,21 @@ unit-schematic test_pi_dialog	0
 unit-schematic test_plan_lengths	0
 unit-schematic test_plugin_needed	0
 unit-schematic test_repo_read_only	0
-unit-schematic test_reworded_comment_rebuild	2
+unit-schematic test_reworded_comment_rebuild	1
 unit-schematic test_split_store	1
 unit-schematic test_staging_device_map	3
 unit-schematic test_staging_device_map_rules	0
 unit-schematic test_staging_keys	0
 unit-schematic test_staging_wired_heads	1
 unit-schematic test_swap_by_row	5
-unit-schematic test_swap_head_by_row	8
+unit-schematic test_swap_head_by_row	5
 unit-schematic test_sync_signals	0
 unit-schematic test_template_edit	1
 unit-schematic test_turnout_startup	1
 unit-schematic test_view_prune_read_only	0
-unit-schematic test_wiring_crosswalk	0
+unit-schematic test_wiring_crosswalk	1
 unit-schematic test_wiring_freeze	2
-unit-wiring	0
-wiring-frozen	1
+unit-wiring	1
+wiring-frozen	0
 wiring-json	1
 wiring-v86	1

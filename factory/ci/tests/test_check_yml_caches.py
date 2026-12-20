@@ -109,7 +109,89 @@ class SchematicCacheKeys(unittest.TestCase):
             for fallback in re.findall(r"^\s+(schematic-[^\n]*-)$", text, re.M):
                 with self.subTest(job=name, restore=fallback):
                     self.assertTrue(fallback.startswith("schematic-py${{ steps.python.outputs.python-version }}-"))
-        self.assertEqual(5, seen)
+        self.assertEqual(6, seen)
+
+    def test_every_schematic_cache_key_in_check_yml_is_the_same(self) -> None:
+        found = set(re.findall(r"key: (schematic-[^\n]+)", WORKFLOW.read_text(encoding="utf-8")))
+        self.assertEqual(1, len(found), found)
+
+
+# why: one cold solve per run, not one per shard (lane JOB14 of wiki/projects/test-cleanup.md)
+SCHEMATIC_STEP = re.compile(r"      - (?:(?!\n      - ).)*?path: \.cache/hart/schematic\n(?:(?!\n      - ).)*", re.S)
+
+
+class SchematicWarmJob(unittest.TestCase):
+    def setUp(self) -> None:
+        self.jobs = jobs()
+
+    def test_plan_looks_the_exact_key_up_without_a_download(self) -> None:
+        plan = self.jobs["plan"]
+        (step,) = SCHEMATIC_STEP.findall(plan)
+        self.assertIn("- id: schematic\n", step)
+        self.assertIn("actions/cache/restore@", step)
+        self.assertIn("lookup-only: true", step)
+        self.assertNotIn("restore-keys", step)
+        self.assertIn("continue-on-error: true", step)
+        self.assertIn("schematic_hit: ${{ steps.schematic.outputs.cache-hit }}", plan)
+        # why: the steps before it keep the runner's own Python
+        self.assertLess(plan.index("python3 factory/ci/shards.py labels"), plan.index("uses: actions/setup-python@"))
+
+    def test_the_warm_job_runs_on_the_full_path_when_the_exact_key_missed(self) -> None:
+        warm = self.jobs["schematic-warm"]
+        self.assertIn("    needs: plan\n", warm)
+        self.assertIn("    if: needs.plan.outputs.kind == 'full' && needs.plan.outputs.schematic_hit != 'true'\n", warm)
+        self.assertRegex(warm, r"\n    continue-on-error: true\n")
+
+    def test_the_warm_job_alone_saves_the_cache_on_the_full_path(self) -> None:
+        restore, save = SCHEMATIC_STEP.findall(self.jobs["schematic-warm"])
+        self.assertIn("actions/cache/restore@", restore)
+        self.assertIn("restore-keys:", restore)
+        self.assertIn("actions/cache/save@", save)
+        self.assertIn("key: ${{ steps.schematic-cache.outputs.cache-primary-key }}", save)
+        for name in self.jobs:
+            if name not in ("schematic-warm", "check"):  # why: check saves on the light path only
+                with self.subTest(job=name):
+                    for step in SCHEMATIC_STEP.findall(self.jobs[name]):
+                        self.assertNotRegex(step, r"actions/cache(/save)?@")
+        (shard,) = SCHEMATIC_STEP.findall(self.jobs["shard"])
+        self.assertIn("actions/cache/restore@", shard)
+        self.assertNotIn("if:", shard)
+        self.assertIn("restore-keys:", shard)
+
+    def test_the_warm_job_saves_only_after_a_passing_warm_up(self) -> None:
+        warm = self.jobs["schematic-warm"]
+        step = warm_step(warm)
+        self.assertIn("        id: warm\n", step)
+        self.assertIn("|| { ok=false;", step)
+        self.assertIn('echo "ok=$ok" >> "$GITHUB_OUTPUT"', step)
+        (save,) = re.findall(
+            r"      - name: Save the schematic cache under its exact key\n(?:(?!\n      - ).)*", warm, re.S
+        )
+        self.assertIn("if: steps.warm.outputs.ok == 'true'", save)
+        self.assertLess(warm.index(WARM_NAME), warm.index("actions/cache/save@"))
+
+    def test_the_warm_job_adds_the_merged_pull_requests_entries_before_it_warms(self) -> None:
+        warm, shard = self.jobs["schematic-warm"], self.jobs["shard"]
+        name = "- name: Schematic cache from the merged pull request"
+        self.assertNotIn(name, shard)
+        self.assertLess(warm.index("key: schematic-"), warm.index(name))
+        self.assertLess(warm.index(name), warm.index(WARM_NAME))
+        self.assertIn("SCHEMATIC_CACHE: ${{ github.workspace }}/.cache/hart/schematic", warm_step(warm))
+        self.assertLess(warm.index("pip install -r ops/hart-ops/requirements-test.txt"), warm.index(WARM_NAME))
+
+    def test_the_shards_wait_for_it_and_run_when_it_is_skipped_or_failed(self) -> None:
+        shard = self.jobs["shard"]
+        self.assertIn("    needs: [plan, schematic-warm]\n", shard)
+        self.assertIn(
+            "    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.kind == 'full' }}\n",
+            shard,
+        )
+        self.assertNotIn("always()", shard.split("    steps:")[0])
+
+    def test_the_warm_job_gives_no_verdict(self) -> None:
+        needs = re.search(r"needs: \[([^\]]*)\]", self.jobs["check"])
+        assert needs is not None
+        self.assertNotIn("schematic-warm", needs.group(1))
 
 
 # why: a missed exact key left test_panel_steps solving cold, 171 s against 1.7 s (wiki/projects/test-cleanup.md lane E)
@@ -126,7 +208,8 @@ def warm_step(text: str) -> str:
 
 class SchematicCacheWarm(unittest.TestCase):
     def test_every_job_that_runs_suites_on_the_cache_warms_it(self) -> None:
-        for workflow, name in ((WORKFLOW, "shard"), (WORKFLOW, "trim-measure"), (NIGHTLY, "order")):
+        jobs_ = ((WORKFLOW, "schematic-warm"), (WORKFLOW, "shard"), (WORKFLOW, "trim-measure"), (NIGHTLY, "order"))
+        for workflow, name in jobs_:
             text = jobs(workflow)[name]
             with self.subTest(job=name):
                 step = warm_step(text)

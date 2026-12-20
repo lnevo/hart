@@ -29,6 +29,10 @@ class RepoPython(unittest.TestCase):
         self.bin.mkdir()
         self.home = self.tmp / "home"
         self.home.mkdir()
+        # why: PATH holds only `dirname`, so a python3.13 under /usr/bin on Linux is not found.
+        self.sys = self.tmp / "sys"
+        self.sys.mkdir()
+        (self.sys / "dirname").symlink_to(shutil.which("dirname") or "/usr/bin/dirname")
 
     def tool(self, path: Path) -> Path:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -37,7 +41,7 @@ class RepoPython(unittest.TestCase):
         return path
 
     def py(self, **env: str) -> str:
-        base = {"PATH": f"{self.bin}:/usr/bin:/bin", "HOME": str(self.home)}
+        base = {"PATH": f"{self.bin}:{self.sys}", "HOME": str(self.home)}
         done = subprocess.run(
             [
                 "/bin/bash",
