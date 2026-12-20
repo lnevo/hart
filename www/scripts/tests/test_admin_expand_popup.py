@@ -66,7 +66,15 @@ class ExpandPopup(unittest.TestCase):
     def test_the_pop_view_sizes_its_own_window_from_its_content(self):
         home = (ADMIN / "index.html").read_text(encoding="utf-8")
         body = home.split("function fitPopWindow()")[1][:900]
-        for needle in ("board.scrollWidth", "board.scrollHeight", "outerWidth - window.innerWidth", "outerHeight - window.innerHeight", "window.resizeTo(", "screen.availWidth", "screen.availHeight"):
+        for needle in (
+            "board.scrollWidth",
+            "board.scrollHeight",
+            "outerWidth - window.innerWidth",
+            "outerHeight - window.innerHeight",
+            "window.resizeTo(",
+            "screen.availWidth",
+            "screen.availHeight",
+        ):
             self.assertIn(needle, body)
         self.assertIn("if (popped) fitPopWindow();", home)
 
