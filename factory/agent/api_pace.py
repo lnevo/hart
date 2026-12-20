@@ -430,7 +430,7 @@ def import_queue(old: Path, base: Path) -> list[str]:
         raise ValueError(f"{old}: job must be a list of [[job]] rows")
     queue = base / "queue"
     done = _old_launched(old.with_suffix(".log"))
-    done |= {n for f in [*queue.glob("*.json"), *queue.glob("launched/*.json")] if (n := _queued_name(f))}
+    done |= {q for f in [*queue.glob("*.json"), *queue.glob("launched/*.json")] if (q := _queued_name(f))}
     out, new, errors = [], [], []
     for i, row in enumerate(rows, 1):
         label = f"{old.name} row {i}"
