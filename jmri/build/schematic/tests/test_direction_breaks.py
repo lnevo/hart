@@ -5,6 +5,7 @@ import os
 import sys
 import unittest
 from pathlib import Path
+from typing import Any
 from unittest import mock
 
 sys.path[:0] = [
@@ -20,7 +21,7 @@ from map_error import MapError  # noqa: E402
 from hartlib.layout import layer_files  # noqa: E402
 
 PLUGIN = pd.REPO / "external/model-railroad-skills/plugins/schematic-maps"
-SOLVED = {}
+SOLVED: dict[str, Any] = {}
 
 
 def solved():
