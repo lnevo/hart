@@ -59,3 +59,50 @@ assert.strictEqual(W.projectSlot(null), "");
 // Pop-out address: same page, query and hash replaced by board=pop.
 assert.strictEqual(W.popoutUrl("https://x.test/admin/?a=1#top"), "https://x.test/admin/?board=pop");
 assert.strictEqual(W.popoutUrl("/admin/"), "/admin/?board=pop");
+
+// Row text: item, dept and status, empty parts left out.
+assert.strictEqual(W.rowText({ item: "Train 4 late", dept: "DISPATCH", status: "12:40" }), "Train 4 late, DISPATCH, 12:40");
+assert.strictEqual(W.rowText({ item: "Clear", dept: "", status: "OK" }), "Clear, OK");
+
+// Tooltip timing with fake timers: shows after the delay, hides at once, focus shows at once.
+{
+  let now = 0, id = 0, pending = {};
+  const log = [];
+  const tip = W.tipTimer({
+    delay: 300,
+    set: (fn, ms) => { pending[++id] = { fn, at: now + ms }; return id; },
+    clear: t => { delete pending[t]; },
+    show: k => log.push("show " + k),
+    hide: () => log.push("hide")
+  });
+  const advance = ms => {
+    now += ms;
+    Object.keys(pending).filter(t => pending[t].at <= now).sort((a, b) => pending[a].at - pending[b].at).forEach(t => { const p = pending[t]; delete pending[t]; p.fn(); });
+  };
+  tip.hover("a"); advance(299);
+  assert.deepStrictEqual(log, []);
+  advance(1);
+  assert.deepStrictEqual(log, ["show a"]);
+  tip.hover(null);
+  assert.deepStrictEqual(log, ["show a", "hide"]);
+  tip.hover("a"); advance(100); tip.hover(null); advance(1000);
+  assert.deepStrictEqual(log, ["show a", "hide"], "leaving before the delay shows nothing");
+  tip.hover("a"); advance(200); tip.hover("b"); advance(200);
+  assert.deepStrictEqual(log, ["show a", "hide"], "a new row restarts the wait");
+  advance(100);
+  assert.deepStrictEqual(log.slice(2), ["show b"]);
+  tip.hide(); tip.hide();
+  assert.deepStrictEqual(log.slice(3), ["hide"], "hide is idempotent");
+  tip.focus("c");
+  assert.deepStrictEqual(log.slice(4), ["show c"], "focus shows with no wait");
+  tip.blur();
+  assert.strictEqual(tip.shown(), null);
+  tip.hover("d"); advance(100); tip.hide(); advance(1000);
+  assert.strictEqual(tip.shown(), null, "a swap hides a waiting tip");
+}
+
+// Tooltip placement: below the row, above when there is no room, inside the view.
+const view = { w: 1000, h: 600 };
+assert.deepStrictEqual(W.tipPlace({ left: 100, top: 100, bottom: 130 }, { w: 200, h: 40 }, view), { left: 100, top: 134 });
+assert.deepStrictEqual(W.tipPlace({ left: 100, top: 560, bottom: 590 }, { w: 200, h: 40 }, view), { left: 100, top: 516 });
+assert.deepStrictEqual(W.tipPlace({ left: 900, top: 100, bottom: 130 }, { w: 300, h: 40 }, view), { left: 692, top: 134 });

@@ -85,7 +85,54 @@
     return u + "?board=pop";
   }
 
-  var api = { windows: windows, pick: pick, visible: visible, deptKey: deptKey, projectSlot: projectSlot, popoutUrl: popoutUrl };
+  // rowText(row): a row's full text, "item, dept, status": the tooltip shows it and the row's aria-label starts with it
+  function rowText(row) {
+    return [row.item, row.dept, row.status].filter(Boolean).join(", ");
+  }
+
+  // tipTimer(o): when the board's one tooltip shows. o.show(key) and o.hide() draw it; o.delay is the hover wait in ms;
+  // o.set and o.clear stand in for setTimeout and clearTimeout (the test passes fake ones).
+  //   hover(key): shows after the delay; moving to another row restarts the wait; hover(null) is leave
+  //   focus(key): shows at once, no wait (keyboard focus); blur() and hide() hide at once
+  function tipTimer(o) {
+    var set = o.set || setTimeout, clear = o.clear || clearTimeout;
+    var timer = null, shown = null;
+    function stop() { if (timer !== null) { clear(timer); timer = null; } }
+    function hide() {
+      stop();
+      if (shown !== null) { shown = null; o.hide(); }
+    }
+    return {
+      hover: function (key) {
+        if (key == null) return hide();
+        if (key === shown) return;
+        hide();
+        timer = set(function () { timer = null; shown = key; o.show(key); }, o.delay);
+      },
+      focus: function (key) {
+        hide();
+        shown = key;
+        o.show(key);
+      },
+      blur: hide,
+      hide: hide,
+      shown: function () { return shown; }
+    };
+  }
+
+  // tipPlace(row, tip, view): top-left for a tooltip of size tip under the row rect, or above it when the view's bottom
+  // is too close; left aligned with the row and pulled in so it stays inside the view (8 px margin, 4 px gap)
+  function tipPlace(row, tip, view) {
+    var m = 8, gap = 4;
+    var top = row.bottom + gap;
+    if (top + tip.h > view.h - m && row.top - gap - tip.h >= m) top = row.top - gap - tip.h;
+    top = Math.max(m, Math.min(top, view.h - m - tip.h));
+    var left = Math.max(m, Math.min(row.left, view.w - m - tip.w));
+    return { left: left, top: top };
+  }
+
+  var api = { windows: windows, pick: pick, visible: visible, deptKey: deptKey, projectSlot: projectSlot, popoutUrl: popoutUrl,
+    rowText: rowText, tipTimer: tipTimer, tipPlace: tipPlace };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.HARTBoardWindow = api;
 })(this);

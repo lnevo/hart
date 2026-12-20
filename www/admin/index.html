@@ -400,6 +400,10 @@ html.night #duty-board,html[data-theme=dark] #duty-board{background:var(--btn-bg
 #duty-board a.led-row[data-dept=transportation] .led-c-dept::before{clip-path:polygon(0 0,100% 50%,0 100%)}
 #duty-board a.led-row[data-dept=hq] .led-c-dept::before{clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%)}
 #duty-board a.led-row[data-dept=""] .led-c-dept::before{display:none}
+/* Row tooltip: one element for the board, fixed so it shifts nothing, amber on black like the rows (about 12:1 in both themes) */
+#duty-board .led-tip{position:fixed;left:0;top:0;z-index:50;max-width:min(36em,calc(100vw - 16px));padding:.4rem .6rem;border:1px solid var(--hq-d8922c);border-radius:2px;background:var(--hq-07090b)!important;color:var(--hq-ffc145)!important;box-shadow:0 4px 14px var(--hq-rgba-0-0-0-p42);font:700 .78rem/1.3 ui-monospace,"SF Mono",Menlo,Consolas,monospace;letter-spacing:.04em;text-transform:uppercase;overflow-wrap:anywhere;pointer-events:none}
+#duty-board .led-tip[hidden]{display:none}
+html.board-pop #duty-board .led-tip{font-size:clamp(.9rem,1.05vw,1.5rem)}
 /* Pop-out: /admin/?board=pop shows only the board, every row at once, in large type, for a second screen */
 html.board-pop body>*:not(main):not(script):not(style),html.board-pop nav,html.board-pop footer,html.board-pop main>*:not(#duty-board),html.board-pop #led-all,html.board-pop #led-pop{display:none!important}
 html.board-pop,html.board-pop body{background:var(--hq-0a3d4a)}
@@ -787,6 +791,7 @@ const $=id=>document.getElementById(id);
       <div class="led-rows" id="led-rows"></div>
     </div>
   </div>
+  <div class="led-tip" id="led-tip" aria-hidden="true" hidden></div>
 </section>
 <script src="/admin/board-window.js"></script>
 <script src="/admin/alert-bell.js"></script>
@@ -952,7 +957,52 @@ const $=id=>document.getElementById(id);
     layer.cGo.textContent = "→";
   }
 
+  // Row tooltip: the row's full text after 300 ms of mouse hover, at once on keyboard focus; never on touch, so a tap
+  // only follows the link. Hidden when the row's layer swaps, the board rebuilds, or the page scrolls.
+  const tipEl = document.getElementById("led-tip");
+  let tipSlot = null;
+  function slotOf(target) {
+    const a = target && target.closest ? target.closest("a.led-row") : null;
+    return a ? slots.find(s => s.el === a && s.row) || null : null;
+  }
+  const tip = window.HARTBoardWindow.tipTimer({
+    delay: 300,
+    show: slot => {
+      if (!slot.row) return;
+      tipSlot = slot;
+      tipEl.textContent = window.HARTBoardWindow.rowText(slot.row);
+      tipEl.hidden = false;
+      const r = slot.el.getBoundingClientRect();
+      const t = tipEl.getBoundingClientRect();
+      const at = window.HARTBoardWindow.tipPlace(r, { w: t.width, h: t.height }, { w: document.documentElement.clientWidth, h: window.innerHeight });
+      tipEl.style.left = at.left + "px";
+      tipEl.style.top = at.top + "px";
+    },
+    hide: () => { tipSlot = null; tipEl.hidden = true; }
+  });
+  rowsHost.addEventListener("pointerover", e => {
+    if (e.pointerType === "touch") return;
+    const s = slotOf(e.target);
+    if (s) tip.hover(s);
+  });
+  rowsHost.addEventListener("pointerout", e => {
+    if (e.pointerType === "touch") return;
+    const to = slotOf(e.relatedTarget);
+    if (!to) tip.hover(null);
+    else if (to !== tipSlot) tip.hover(to);
+  });
+  rowsHost.addEventListener("focusin", e => {
+    const s = slotOf(e.target);
+    if (s && e.target.matches(":focus-visible")) tip.focus(s);
+  });
+  rowsHost.addEventListener("focusout", () => tip.blur());
+  rowsHost.addEventListener("pointerdown", () => tip.hide());
+  document.addEventListener("keydown", e => { if (e.key === "Escape") tip.hide(); });
+  window.addEventListener("scroll", () => tip.hide(), { passive: true });
+  window.addEventListener("resize", () => tip.hide());
+
   function buildSlots(layout) {
+    tip.hide();
     buildCols(layout);
     rowsHost.replaceChildren();
     slots = [];
@@ -984,6 +1034,7 @@ const $=id=>document.getElementById(id);
     const prevRow = slot.row;
     slot.row = row;
     slot.sig = sig;
+    if (tipSlot === slot) tip.hide();
 
     slot.el.classList.remove("is-wiping", "is-empty", "sev-alert", "sev-alert-ack", "is-pinned");
     if (!row) {
@@ -1006,7 +1057,7 @@ const $=id=>document.getElementById(id);
       const prefix = row.severity === "alert"
         ? (row.acknowledged ? "Alert, acknowledged: " : (row.pinned ? "Alert, pinned: " : "Alert: "))
         : "";
-      slot.el.setAttribute("aria-label", prefix + [row.item, row.dept, row.status].filter(Boolean).join(", "));
+      slot.el.setAttribute("aria-label", prefix + window.HARTBoardWindow.rowText(row));
     }
 
     const doAnim = animate && !mqReduce.matches && prevRow !== null;
