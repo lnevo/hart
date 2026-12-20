@@ -46,24 +46,38 @@ def words(node: ast.AST) -> list[str] | None:
     return out
 
 
+# why: words that start a command but are not the program: env, sudo, timeout and the like
+WRAPPERS = {"env", "sudo", "nohup", "time", "exec", "command", "xargs", "timeout", "nice"}
+
+
 def commands(argv: list[str]) -> list[list[str]]:
-    flat: list[str] = []
-    for word in argv:
-        if " " not in word.strip():
-            flat.append(word)
+    # why: only a string command or the payload after -c is shell text; a list element is one argument, so a commit
+    # why: message holding "; make remote" is not a command
+    flat: list[tuple[str, bool]] = []
+    for i, word in enumerate(argv):
+        shell_text = len(argv) == 1 or (i > 0 and argv[i - 1].startswith("-") and argv[i - 1].endswith("c"))
+        if not shell_text:
+            flat.append((word, False))
             continue
         try:
-            flat.extend(shlex.split(word))
+            parts = shlex.split(word)
         except ValueError:
-            flat.extend(word.split())
+            parts = word.split()
+        flat.extend((part, True) for part in parts)
     out: list[list[str]] = [[]]
-    for word in flat:
-        for part in re.split(r"(;|&&|\|\||\|)", word):
-            if part in SEPARATORS:
+    for word, shell in flat:
+        for part in re.split(r"(;|&&|\|\||\|)", word) if shell else [word]:
+            if shell and part in SEPARATORS:
                 out.append([])
             elif part:
                 out[-1].append(part)
-    return [c for c in out if c]
+    result = []
+    for cmd in out:
+        while cmd and (re.match(r"[A-Za-z_]\w*=", cmd[0]) or Path(cmd[0]).name in WRAPPERS or cmd[0].isdigit()):
+            cmd = cmd[1:]
+        if cmd:
+            result.append(cmd)
+    return result
 
 
 def real_call(argv: list[str], mocked_ssh: bool, dead_host: bool = False, wt_ok: bool = False) -> str:
@@ -91,22 +105,31 @@ def ancestors(node: ast.AST, parents: dict[ast.AST, ast.AST]) -> list[ast.AST]:
 
 
 def has_dead_host(call: ast.Call, top: ast.AST | None, source: str) -> bool:
-    if top is None:
-        return False
+    # why: only the call's own env= counts; a call with none inherits the real HART_WIN_SSH
     env = next((k.value for k in call.keywords if k.arg == "env"), None)
-    if env is None:
-        return bool(DEAD_HOST.search(ast.get_source_segment(source, top) or ""))
-    if DEAD_HOST.search(ast.get_source_segment(source, env) or ""):
-        return True
-    if not isinstance(env, ast.Name):
+    if top is None or env is None:
         return False
-    for stmt in ast.walk(top):
-        if isinstance(stmt, ast.Assign | ast.AugAssign):
-            targets: list[ast.expr] = list(stmt.targets) if isinstance(stmt, ast.Assign) else [stmt.target]
-            roots = {n.id for t in targets for n in ast.walk(t) if isinstance(n, ast.Name)}
-            if env.id in roots and DEAD_HOST.search(ast.get_source_segment(source, stmt) or ""):
-                return True
-    return False
+    if not isinstance(env, ast.Name):
+        return bool(DEAD_HOST.search(ast.get_source_segment(source, env) or ""))
+    # why: the last statement before the call that sets HART_WIN_SSH in that variable decides; a plain re-assignment resets
+    dead = False
+    simple = [
+        n for n in ast.walk(top) if isinstance(n, ast.Assign | ast.AugAssign | ast.Expr) and n.lineno < call.lineno
+    ]
+    for stmt in sorted(simple, key=lambda n: (n.lineno, n.col_offset)):
+        text = ast.get_source_segment(source, stmt) or ""
+        if isinstance(stmt, ast.Expr):
+            if re.match(rf"{env.id}\.update\(", text) and "HART_WIN_SSH" in text:
+                dead = bool(DEAD_HOST.search(text))
+            continue
+        targets: list[ast.expr] = list(stmt.targets) if isinstance(stmt, ast.Assign) else [stmt.target]
+        if env.id not in {n.id for t in targets for n in ast.walk(t) if isinstance(n, ast.Name)}:
+            continue
+        if "HART_WIN_SSH" in text:
+            dead = bool(DEAD_HOST.search(text))
+        elif any(isinstance(t, ast.Name) for t in targets):
+            dead = False
+    return dead
 
 
 def offenders(root: Path = ROOT, folders: tuple[str, ...] = ("factory", "tools")) -> list[str]:
@@ -131,6 +154,12 @@ def offenders(root: Path = ROOT, folders: tuple[str, ...] = ("factory", "tools")
                 name = fn.attr if isinstance(fn, ast.Attribute) else getattr(fn, "id", "")
                 arg = node.args[0] if node.args else next((k.value for k in node.keywords if k.arg == "args"), None)
                 argv = words(arg) if name in SPAWN and arg is not None else None
+                # why: self.run("...") or parser.call("...") is not a process; a string command is subprocess's or os.system's
+                is_text = isinstance(arg, ast.Constant | ast.JoinedStr)
+                if is_text and not (
+                    isinstance(fn, ast.Attribute) and getattr(fn.value, "id", "") in ("subprocess", "os")
+                ):
+                    argv = None
                 wt_ok = str(path.relative_to(root)) in WT_REFUSED and "PROJECT=nope" in (argv or [])
                 if argv and (what := real_call(argv, mocked, dead, wt_ok)):
                     found.append(f"{path.relative_to(root)}:{node.lineno}: {what} ({' '.join(argv)[:80]})")
@@ -172,6 +201,43 @@ class Scope(unittest.TestCase):
         self.assertEqual(self.scan(inline), [])
         other = f"import subprocess\ndef t():\n    env = {dead}\n    subprocess.run(['make', 'remote'], env={{}})\n"
         self.assertEqual(len(self.scan(other)), 1)
+
+    def test_a_bare_call_is_not_covered_by_another_calls_dead_host(self) -> None:
+        source = (
+            "import subprocess\ndef t():\n"
+            "    subprocess.run(['make', 'remote'], env={'HART_WIN_SSH': 'u@x.invalid'})\n"
+            "    subprocess.run(['make', 'remote'])\n"
+        )
+        found = self.scan(source)
+        self.assertEqual(len(found), 1, found)
+        self.assertIn("test_x.py:4", found[0])
+
+    def test_a_later_assignment_or_update_ends_the_dead_host(self) -> None:
+        head = "import subprocess\ndef t():\n    env = {'HART_WIN_SSH': 'a@b.invalid'}\n"
+        run = "    subprocess.run(['make', 'remote'], env=env)\n"
+        self.assertEqual(self.scan(head + run), [])
+        self.assertEqual(len(self.scan(head + "    env['HART_WIN_SSH'] = 'me@real.host'\n" + run)), 1)
+        self.assertEqual(len(self.scan(head + "    env.update(HART_WIN_SSH='me@real.host')\n" + run)), 1)
+        self.assertEqual(len(self.scan(head + "    env = {}\n" + run)), 1)
+        bare = "import subprocess\ndef t():\n    env = {}\n    env.update(HART_WIN_SSH='a@b.invalid')\n"
+        self.assertEqual(self.scan(bare + run), [])
+
+    def test_prefixes_and_non_processes(self) -> None:
+        for call in (
+            "subprocess.run('HART_X=1 make remote', shell=True)",
+            "os.system('env make wt TOPIC=a')",
+            "subprocess.run(['sudo', 'ssh', 'h'])",
+            "subprocess.run(['timeout', '5', 'ssh', 'h'])",
+        ):
+            with self.subTest(call=call):
+                self.assertEqual(len(self.scan(f"import os, subprocess\n{call}\n")), 1)
+        for call in (
+            "subprocess.run(['git', 'commit', '-m', 'fix; make remote'])",
+            "self.run('make remote output is checked')",
+            "parser.call('x | ssh')",
+        ):
+            with self.subTest(call=call):
+                self.assertEqual(self.scan(f"import subprocess\n{call}\n"), [])
 
     def test_wt_is_allowed_only_for_the_unknown_project_call(self) -> None:
         name = "audit/tests/test_lanes.py"
