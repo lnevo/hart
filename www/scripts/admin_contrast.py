@@ -1,5 +1,5 @@
 #!/usr/bin/env hart-python
-"""Headquarters contrast sweep, every palette in light and dark: wiki/projects/headquarters.md, lane T6."""
+"""Headquarters contrast sweep, each page in light and dark (a page with no palette picker is swept once, as "default"): wiki/projects/headquarters.md, lane T6."""
 
 from __future__ import annotations
 
@@ -138,7 +138,7 @@ def sweep_page(
             tab.eval(SET_PALETTE % json.dumps(pid))
             time.sleep(SETTLE_S)
         result = tab.eval(PROBE)
-        results.append((pid or default, result))
+        results.append((pid or default or "default", result))
         if shot:
             shots, name = shot
             shots.mkdir(parents=True, exist_ok=True)

@@ -120,14 +120,14 @@ html.night main :is(button,input,select,textarea){border-color:var(--hq-6d8294)}
 .hart-site .nav-icon{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:square}
 .hart-site .nav-icon-close,.hart-site .nav-toggle[aria-expanded="true"] .nav-icon-bars{display:none}
 .hart-site .nav-toggle[aria-expanded="true"] .nav-icon-close{display:inline}
-.hart-site .nav-panel{position:absolute;z-index:5;top:calc(100% + .4rem);right:0;width:min(18rem,calc(100vw - 1.5rem));max-height:min(70vh,28rem);overflow:auto;display:flex;flex-direction:column;padding:.35rem;background:var(--hq-faf7f0);color:var(--hq-211b15);border:1px solid var(--hq-827460);box-shadow:0 10px 28px var(--hq-rgba-33-27-21-p18)}
+.hart-site .nav-panel{position:absolute;z-index:5;top:calc(100% + .4rem);right:0;width:min(18rem,calc(100vw - 1.5rem));display:flex;flex-direction:column;padding:.35rem;background:var(--hq-faf7f0);color:var(--hq-211b15);border:1px solid var(--hq-827460);box-shadow:0 10px 28px var(--hq-rgba-33-27-21-p18)}
 html.night .hart-site .nav-panel,html[data-theme=dark] .hart-site .nav-panel{background:var(--hq-24313b);color:var(--hq-e3eaef);border-color:var(--hq-4a5f6e);box-shadow:0 10px 28px var(--hq-rgba-0-0-0-p45)}
 .hart-site .nav-panel a{display:block;padding:.7rem .8rem;border-left:3px solid transparent;border-bottom:0;color:inherit;font:600 1rem/1.3 system-ui,sans-serif;text-decoration:none}
 .hart-site .nav-panel a.nav-sub{padding:.55rem .8rem .55rem 1.8rem;font-size:.95rem}
 .hart-site .nav-panel a:hover,.hart-site .nav-panel a:focus-visible{background:var(--hq-rgba-20-99-119-p1);color:inherit}
 html.night .hart-site .nav-panel a:hover,html[data-theme=dark] .hart-site .nav-panel a:hover,html.night .hart-site .nav-panel a:focus-visible,html[data-theme=dark] .hart-site .nav-panel a:focus-visible{background:var(--hq-rgba-99-182-202-p14)}
 .hart-site .nav-rule{margin:.3rem .4rem;border:0;border-top:1px solid currentColor;opacity:.4}.hart-site .nav-panel a[aria-current]{color:inherit;border-left-color:var(--hq-c99212)}.hart-site .nav-panel a[aria-current=page]{background:var(--hq-rgba-20-99-119-p08)}html.night .hart-site .nav-panel a[aria-current=page],html[data-theme=dark] .hart-site .nav-panel a[aria-current=page]{background:var(--hq-rgba-99-182-202-p12)}.hart-site .theme-choice{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem;margin:.35rem .15rem .15rem;padding:.6rem .45rem .35rem;border-top:1px solid currentColor}.hart-site .theme-choice-label{flex:1 0 100%;font:700 .8rem/1.2 system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--hq-544a3d)}html.night .hart-site .theme-choice-label,html[data-theme=dark] .hart-site .theme-choice-label{color:var(--hq-d5dee6)}body .mast .hart-site .theme-choice button{flex:1;min-height:2.5rem;margin:0;padding:.3rem .4rem;font:600 .9rem/1.2 system-ui,sans-serif;color:var(--hq-1c1610);background:transparent;border:1px solid var(--hq-5c5346);border-radius:0;cursor:pointer}html.night body .mast .hart-site .theme-choice button,html[data-theme=dark] body .mast .hart-site .theme-choice button{color:var(--hq-f4f8fb);border-color:var(--hq-8ea0ae)}body .mast .hart-site .theme-choice button:hover{background:var(--hq-rgba-20-99-119-p1);color:var(--hq-1c1610);border-color:var(--hq-5c5346)}html.night body .mast .hart-site .theme-choice button:hover,html[data-theme=dark] body .mast .hart-site .theme-choice button:hover{background:var(--hq-rgba-99-182-202-p14);color:var(--hq-f4f8fb);border-color:var(--hq-8ea0ae)}body .mast .hart-site .theme-choice button[aria-pressed=true]{background:var(--hq-0a3d4a);border-color:var(--hq-0a3d4a);color:var(--hq-ffffff)}html.night body .mast .hart-site .theme-choice button[aria-pressed=true],html[data-theme=dark] body .mast .hart-site .theme-choice button[aria-pressed=true]{background:var(--hq-0f4a5a);border-color:var(--hq-0f4a5a);color:var(--hq-ffffff)}
-@media(max-width:780px){.hart-site .nav-panel{max-height:60vh}}
+@media(max-height:500px){.hart-site .nav-panel{max-height:calc(100vh - 5rem);overflow:auto}}
 /* Masthead alert bell & popover */
 .alert-bell-wrap{position:relative;flex:none}
 body .mast .alert-bell-btn{display:inline-flex;align-items:center;gap:.36rem;height:2.25rem;padding:0 .58rem;border:1px solid var(--edge);border-radius:4px;background:transparent;color:var(--nav-ink);cursor:pointer;font:600 13px/1 system-ui,sans-serif;vertical-align:middle}
@@ -262,8 +262,6 @@ const $=id=>document.getElementById(id);
    for(let i=0;i<choices.length;i++){
      choices[i].setAttribute("aria-pressed", choices[i].getAttribute("data-theme-choice")===choice?"true":"false")
    }
-   const pal=document.getElementById("palette")
-   if(pal) pal.dispatchEvent(new Event("change"))
  }
  function choose(c){
    if(window.HARTHqTheme) window.HARTHqTheme.asked=""
