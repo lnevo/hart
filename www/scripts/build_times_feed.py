@@ -22,6 +22,7 @@ from hartlib.core import paths  # noqa: E402
 
 REPO = "lnevo/hart"
 OUT = hartlib.root.REPO_ROOT / "www" / "admin" / "data" / "build-times.json"
+TESTS_OUT = OUT.with_name("test-timings.json")
 CACHE = Path.home() / ".cache" / "hart" / "build-times"
 MAX_RUN_PAGES = 12  # why: 100 runs a page; a month of successful runs is about this many
 JOB_CAP = 120  # why: one jobs call per run; keeps one invocation cheap, the cache carries over
@@ -43,6 +44,11 @@ TESTS_COL, LOAD_COL = (
     9,
 )  # why: make ready rows from 2026-12-19: tests run and the 1-minute load average (run_progress.extras)
 DETAIL_COL = 10  # why: lane H2; the k=v detail of a make ready pr row and a land landed row (time_to_land.py)
+CPU_COL = (
+    11  # why: the CPU seconds of the commands a step ran (run_progress.extras); rows from before 2026-12-20 have none
+)
+TEST_CAP = 2000  # why: the slowest tests by median wall seconds; the rest are in the log, 13,000 rows a full run
+TEST_DAYS = 30
 PANELS_FIRST = "hands"
 PANELS_MIN_STEPS = 15
 
@@ -259,6 +265,71 @@ def ready_series(rows: list[list[str]]) -> dict[str, list[list]]:
     return found
 
 
+def cpu_series(rows: list[list[str]]) -> dict[str, list[list]]:
+    # why: a series' CPU seconds, one [time, seconds] per point the series has a row for; a run counts only when every step has the column
+    found: dict[str, list[list]] = {}
+    for group in ready_runs(rows):
+        steps = {c[2]: c for c in group if c[4] == "ok"}
+        if "pr" not in steps or "tests" not in steps:
+            continue
+        spent = [number(c, CPU_COL) for c in group if c[2] in READY_TOTAL_STEPS]
+        if spent and all(v is not None for v in spent):
+            found.setdefault("ready-total", []).append([group[-1][0], round(sum(v for v in spent if v is not None), 1)])
+        for sid, _label, step in LOCAL_STEPS:
+            if step in steps and (v := number(steps[step], CPU_COL)) is not None:
+                found.setdefault(sid, []).append([steps[step][0], v])
+    for cols in rows:
+        if len(cols) > 5 and cols[1] == "static" and cols[2] == "run" and cols[4] == "ok":
+            if (v := number(cols, CPU_COL)) is not None:
+                found.setdefault("static-" + (cols[5] if cols[5] in ("warm", "cold") else "warm"), []).append(
+                    [cols[0], v]
+                )
+    return found
+
+
+def merge_cpu(old: list[list], new: list[list]) -> list[list]:
+    seen = {p[0] for p in new}
+    return sorted([list(p) for p in new] + [list(p) for p in old if p[0] not in seen])
+
+
+def tests_summary(rows: list[list[str]], now: datetime, days: int = TEST_DAYS, cap: int = TEST_CAP) -> dict:
+    # why: the per-test log (factory/agent/unit_timings.py): iso, where, test, wall s, CPU s, outcome, worktree; one entry per test
+    since = iso(now - timedelta(days=days))
+    found: dict[str, list[list[str]]] = {}
+    for cols in rows:
+        if len(cols) >= 6 and cols[0] >= since:
+            found.setdefault(cols[2], []).append(cols)
+    tests: list[list[Any]] = []
+    for name, got in found.items():
+        walls = [w for c in got if (w := number(c, 3)) is not None]
+        cpus = [v for c in got if (v := number(c, 4)) is not None]
+        if not walls:
+            continue
+        failed = sum(1 for c in got if c[5] in ("fail", "error"))
+        tests.append(
+            [
+                name,
+                len(got),
+                round(statistics.median(walls), 3),
+                round(statistics.median(cpus), 3) if cpus else None,
+                failed,
+                max(c[0] for c in got),
+            ]
+        )
+    tests.sort(key=lambda t: (-t[2], t[0]))
+    return {
+        "version": 1,
+        "built": iso(now),
+        "days": days,
+        "columns": ["test", "runs", "median_wall_s", "median_cpu_s", "failed", "last"],
+        "tests_seen": len(tests),
+        "rows_read": sum(len(g) for g in found.values()),
+        "wall_s_total": round(sum(t[2] * t[1] for t in tests), 1),
+        "cpu_s_total": round(sum((t[3] or 0) * t[1] for t in tests), 1),
+        "tests": tests[:cap],
+    }
+
+
 def detail(cols: list[str]) -> dict[str, str]:
     text = cols[DETAIL_COL] if len(cols) > DETAIL_COL else ""
     return dict(p.split("=", 1) for p in text.split() if "=" in p)
@@ -426,16 +497,23 @@ SERIES_IDS = (
 )
 
 
-def build(out: Path, days: int, github: bool, log: Path | None) -> dict:
-    previous = {}
+def earlier_points(out: Path) -> tuple[dict[str, list], dict[str, list]]:
+    # why: the points and the CPU points each series had in the last feed, kept when the local log is not here
     if out.is_file():
         try:
-            previous = {s["id"]: s["points"] for s in json.loads(out.read_text(encoding="utf-8")).get("series", [])}
+            old = json.loads(out.read_text(encoding="utf-8")).get("series", [])
+            return {s["id"]: s["points"] for s in old}, {s["id"]: s.get("cpu", []) for s in old}
         except (ValueError, KeyError):
-            previous = {}
+            pass
+    return {}, {}
+
+
+def build(out: Path, days: int, github: bool, log: Path | None) -> dict:
+    previous, previous_cpu = earlier_points(out)
     rows = log_rows(log)
     ci = safe_ci_series(days, github)
     fresh = {**ci, **local_series(rows)}
+    cpu = cpu_series(rows)
     series = []
     for sid in SERIES_IDS:
         label, source = describe(sid)
@@ -445,6 +523,8 @@ def build(out: Path, days: int, github: bool, log: Path | None) -> dict:
             entry: dict[str, Any] = {"id": sid, "label": label, "source": source, "points": points}
             if scope_of(sid):
                 entry["scope"] = scope_of(sid)
+            if seconds := merge_cpu(previous_cpu.get(sid, []), cpu.get(sid, [])):
+                entry["cpu"] = seconds
             series.append(entry)
     steps = panel_steps(rows) if rows else None
     if steps is None:
@@ -470,6 +550,7 @@ def build(out: Path, days: int, github: bool, log: Path | None) -> dict:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--out", type=Path, default=OUT)
+    parser.add_argument("--tests-out", type=Path, default=TESTS_OUT)
     parser.add_argument("--days", type=int, default=30)
     parser.add_argument("--no-github", action="store_true")
     args = parser.parse_args()
@@ -477,6 +558,11 @@ def main() -> int:
     feed = build(args.out, args.days, not args.no_github, log)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(feed, separators=(",", ":")) + "\n", encoding="utf-8")
+    summary = tests_summary(log_rows(paths.cache_dir("test-timings.tsv")), datetime.now(UTC))
+    if summary["tests"]:
+        args.tests_out.parent.mkdir(parents=True, exist_ok=True)
+        args.tests_out.write_text(json.dumps(summary, separators=(",", ":")) + "\n", encoding="utf-8")
+        print(f"test timings: {summary['tests_seen']} tests, {summary['rows_read']} rows ({args.tests_out.name})")
     for s in feed["series"]:
         print(f"{s['id']}: {len(s['points'])} points, {s['points'][0][0]} to {s['points'][-1][0]} ({s['source']})")
     return 0
