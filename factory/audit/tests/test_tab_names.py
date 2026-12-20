@@ -127,10 +127,17 @@ class LeadLine(Base):
         self.assertEqual(("hart-12",), self.titled.call_args.args)
         self.assertEqual("hart-12", lanes.lead_title("naming", "hart-12"))
 
+    def test_make_takeover_numbers_a_name_another_running_session_holds_as_its_title(self) -> None:
+        self.claim("hart-12", self.other, "0badf00d-other")
+        self.assertEqual("hart-12 2", lanes.lead_title("naming", "hart-12"))
+        took = self.takeover_main()
+        self.assertEqual("hart-12 2", took.call_args.args[0].title)
+        self.assertEqual(("hart-12 2",), self.titled.call_args.args)
+
     def test_make_takeover_gives_a_session_with_no_name_the_numbered_slug_lead_title(self) -> None:
         self.claim("naming lead", self.other, "0badf00d-other")
         (self.registry / f"{self.me}.json").write_text(json.dumps({"pid": self.me, "sessionId": "cc55ab76-me"}))
-        self.assertEqual("naming lead 2", lanes.lead_title("naming"))
+        self.assertEqual("naming lead 2", lanes.lead_title("naming", ""))
         with mock.patch.object(lanes, "lead_name", return_value=""):
             took = self.takeover_main()
         self.assertEqual("naming lead 2", took.call_args.args[0].title)

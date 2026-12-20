@@ -105,16 +105,11 @@ def lead_name(given: str, slug: str, folder: Path | None = None) -> str:
     return own
 
 
-def lead_title(slug: str, name: str = "") -> str:
-    # why: the Lead line holds the tab title the owner reads (D1214-7363); a named session keeps its name
+def lead_title(slug: str, name: str) -> str:
+    # why: the Lead line holds the tab title the owner reads (D1214-7363); a named session keeps its name,
+    # numbered when another running session holds it, so the Lead line and the tab agree
     pid = os.environ.get("CLAUDE_PID", "")
-    if pid.isdigit() and not name.strip():
-        name = tab_title.registry_name(int(pid)) or next(
-            (r.name for r in tab_title.live_records() if r.pid == int(pid)), ""
-        )
-    if name.strip():
-        return tab_title.clean(name)
-    title = f"{slug} lead"  # why: only a session with no name; numbered when another session holds it
+    title = tab_title.clean(name) or f"{slug} lead"  # why: "<slug> lead" only for a session with no name
     return tab_title.free_title(title, int(pid), tab_title.live_records()) if pid.isdigit() else title
 
 
