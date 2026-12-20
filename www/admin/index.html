@@ -741,7 +741,7 @@ const $=id=>document.getElementById(id);
 })();
 </script>
 
-<section id="decisions" class="box tray"><div class=cap>On your desk · Signature tray</div><h2 id="decision-count">…</h2>
+<section id="decisions" class="box tray" data-expand="/admin/#decisions" data-expand-title="Signature tray"><div class=cap>On your desk · Signature tray</div><h2 id="decision-count">…</h2>
 <small id="decision-age">…</small>
 <div id="decision-items">
 <p>…</p>
@@ -791,6 +791,7 @@ const $=id=>document.getElementById(id);
 <script src="/admin/board-window.js"></script>
 <script src="/admin/alert-bell.js"></script>
 <script src="/admin/timetable-layout.js"></script>
+<script src="/admin/expand-popup.js"></script>
 <script>
 (() => {
   const board = document.getElementById("duty-board");
@@ -1387,7 +1388,7 @@ const $=id=>document.getElementById(id);
 #sig-sup circle.bad{fill:var(--hq-b3261e)}#sig-sup circle.warn{fill:var(--gold)}#sig-sup circle.idle{fill:var(--mute)}
 </style>
 <div id="sig-pair"><section class="box" id="sig-sup" aria-label="Signal supervisor timetable"><div class=cap>Signal supervisor</div><h2><a href="/admin/signals/#mesh">Network timetable</a></h2><div id="sig-sup-body"><p>…</p></div></section>
-<section class="box" id="gm-gantt" aria-label="Lanes by project"><div class=cap>Superintendent</div><h2><a href="/status/work/">Lanes by project</a></h2><div id="gm-gantt-filters"></div><div class="tl" id="gm-gantt-chart"><p>…</p></div><div class="key" id="gm-gantt-key"></div><p class="sub"><a href="/status/work/">Full chart on the status page ↗</a></p></section></div>
+<section class="box" id="gm-gantt" aria-label="Lanes by project" data-expand="/admin/#gm-gantt" data-expand-title="Lanes by project"><div class=cap>Superintendent</div><h2><a href="/status/work/#lanes">Lanes by project</a></h2><div id="gm-gantt-filters"></div><div class="tl" id="gm-gantt-chart"><p>…</p></div><div class="key" id="gm-gantt-key"></div><p class="sub"><a href="/status/work/">Full chart on the status page ↗</a></p></section></div>
 <script src="/status/shared/portal.js"></script>
 <script src="/status/work/gantt.js"></script>
 <div class="flex tools"><h2>Department directory</h2></div>

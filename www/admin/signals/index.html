@@ -694,7 +694,7 @@ dialog.clients td,dialog.clients th{color:var(--fg);padding:.3em .5em;text-align
 <dialog class="clients" id="clientpop" aria-labelledby="poptitle"><div class="dh"><div><h3 id="poptitle"></h3><span class="note" id="popsub"></span></div><button type="button" id="popclose">Close</button></div><div class="db" id="popbody"></div></dialog>
 </section>
 <section class="panel pad" id="channels"><h2>Wi-Fi channels</h2><p>Blue · Orbi &nbsp; <span class="gold">Gold · MT3000</span> &nbsp; Dashed · inferred backhaul &nbsp; Shaded · radar check (DFS)</p><div id="bands" class="charts"></div><details><summary>Radio table</summary><div class="scroll" id="radios"></div></details></section><div class="layout" id="mesh">
-<div class="panel">
+<div class="panel" id="mesh-timetable" data-expand="/admin/signals/#mesh-timetable" data-expand-into=".head" data-expand-title="Network timetable">
 <div class="head"><h2>Mesh</h2><div class="key push"><span><i></i>Healthy</span><span><i class="stop"></i>Fault</span></div><button class="red" onclick="selectNode(13,true)">Sample · 1 fault · Backups ↗</button></div>
 <div class="map" id="map"></div>
 <div class="foot"><span>Select a signal for details</span><span>Sample · 2 / 2 satellites good &nbsp; · &nbsp; 24 mesh clients &nbsp; · &nbsp; 4 train clients</span></div>
@@ -726,6 +726,7 @@ dialog.clients td,dialog.clients th{color:var(--fg);padding:.3em .5em;text-align
 <footer>HART Railroad · <span class="push">Sample · 3,912 checks since Dec 3 at 00:05 ET · Built Dec 16 at 14:01 ET</span><a href="#status">JMRI status</a><a href="#status">Back to top ↑</a></footer>
 <script src="/status/shared/portal.js"></script>
 <script src="/status/shared/mesh.js"></script>
+<script src="/admin/expand-popup.js"></script>
 <script>
 const el=id=>document.getElementById(id)
 const table=(heads,rows)=>'<table><thead><tr>'+heads.split('|').map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table>'
