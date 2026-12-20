@@ -9,6 +9,7 @@ import tempfile
 import textwrap
 import unittest
 from pathlib import Path
+from typing import Any
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -20,6 +21,9 @@ import data_tests  # noqa: E402
 import unit_timings as U  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
+# why: the file a run with HART_TEST_TIMINGS_LOG unset writes: the owner's log
+REAL_LOG = U.paths.cache_dir("test-timings.tsv")
+_MODULE: dict[str, Any] = {"tmp": None, "saved": None}
 SCRIPT = ROOT / "factory/agent/unit_timings.py"
 SAMPLE = """
 import unittest
@@ -38,6 +42,25 @@ class Sample(unittest.TestCase):
     def test_d_skips(self):
         pass
 """
+
+
+def setUpModule() -> None:
+    # why: a run that forgets its own log still lands in a temp file, not the real one; tearDownModule puts the variable back
+    _MODULE["saved"] = os.environ.get(U.LOG_ENV)
+    _MODULE["tmp"] = tempfile.TemporaryDirectory()
+    os.environ[U.LOG_ENV] = str(Path(_MODULE["tmp"].name) / "module-log.tsv")
+
+
+def tearDownModule() -> None:
+    _MODULE["tmp"].cleanup()
+    if _MODULE["saved"] is None:
+        os.environ.pop(U.LOG_ENV, None)
+    else:
+        os.environ[U.LOG_ENV] = _MODULE["saved"]
+
+
+def stamp(path: Path) -> tuple[int, int] | None:
+    return (path.stat().st_size, path.stat().st_mtime_ns) if path.exists() else None
 
 
 class Recording(unittest.TestCase):
@@ -175,6 +198,40 @@ class Recording(unittest.TestCase):
 
     def test_without_the_resource_module_the_row_has_no_cpu(self) -> None:
         self.assertEqual(U.row("t", "test", "w", ("a::b", 1.0, None, "pass")), "t\ttest\ta::b\t1.000\t\tpass\tw\n")
+
+
+class RealLogIsLeftAlone(unittest.TestCase):
+    def test_a_run_that_sets_no_log_of_its_own_writes_to_the_module_log_and_never_to_the_real_one(self) -> None:
+        self.assertIn(U.LOG_ENV, os.environ)
+        module_log = Path(os.environ[U.LOG_ENV])
+        self.assertNotEqual(module_log.resolve(), REAL_LOG.resolve())
+        before = stamp(REAL_LOG)
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "test_sample.py").write_text(textwrap.dedent(SAMPLE), encoding="utf-8")
+            env = {k: v for k, v in os.environ.items() if k != "HART_TESTS_RAN_FILE"}
+            command = [
+                *data_tests.unittest_command(sys.executable, ROOT),
+                "discover",
+                "-b",
+                "-q",
+                "-s",
+                ".",
+                "-p",
+                "test_sample.py",
+            ]
+            subprocess.run(command, cwd=tmp, capture_output=True, text=True, env=env, check=False)
+        self.assertEqual(stamp(REAL_LOG), before)
+        self.assertEqual(len(module_log.read_text(encoding="utf-8").splitlines()), 4)
+
+    def test_the_stamp_sees_a_log_that_is_made_or_grown(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "real.tsv"
+            self.assertIsNone(stamp(log))
+            log.write_text("a\n", encoding="utf-8")
+            first = stamp(log)
+            self.assertIsNotNone(first)
+            log.write_text("a\nb\n", encoding="utf-8")
+            self.assertNotEqual(stamp(log), first)
 
 
 class Swap(unittest.TestCase):
