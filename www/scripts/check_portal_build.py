@@ -360,7 +360,7 @@ def drops(new: dict[str, int], old: dict[str, int]) -> list[str]:
 THEME_SCRIPT = re.compile(
     r"<script\b(?![^>]*\b(?:defer|async)\b)[^>]*\bsrc=[\"'][^\"']*js/theme\.js(?:\?[^\"']*)?[\"']", re.I
 )
-# why: agents/ and option/ are temporary hand-made pages, owner will remove them
+# why: agents/ and option/ are temporary hand-made private mockups, owner will remove them
 THEME_EXEMPT = {"google542f49f1175c633f.html", "agents/index.html", "option/index.html"}
 
 

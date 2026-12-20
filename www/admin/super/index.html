@@ -518,10 +518,6 @@ const $=id=>document.getElementById(id);
  function choose(c){
    if(window.HARTHqTheme) window.HARTHqTheme.asked=""
    if(window.HARTTheme) window.HARTTheme.set(c)
-   else{
-     try{localStorage.setItem("hart-theme", c)}catch(e){}
-     if(window.HARTHqTheme) window.HARTHqTheme.sync()
-   }
    if(location.protocol==="file:"&&location.search)try{history.replaceState(null,"","?theme="+c+location.hash)}catch(e){}
    if(!window.HARTTheme) syncUi()
  }

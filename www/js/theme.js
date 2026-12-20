@@ -8,17 +8,13 @@
 // LIVE is the one switch for visitors. While it is false any stored choice is ignored and the header button and the
 // Colors row are not drawn. ?theme=dark, ?theme=light or ?theme=device (kept for the browser tab only) still turns it
 // on for testing.
-//
-// A page can default to dark with <html data-theme-default="dark"> (the approved LCOS mast sheets). It is dark unless the
-// visitor chose otherwise, keeps the choice in localStorage and draws the header button even while LIVE is false.
 (function () {
   var LIVE = true;
   var KEY = "hart-theme";
   var CHOICES = { light: 1, dark: 1, device: 1 };
   var root = document.documentElement;
   var listeners = [];
-  var DARK_PAGE = root.getAttribute("data-theme-default") === "dark";
-  var KEEP = LIVE || DARK_PAGE;
+  var KEEP = LIVE;
   var store = function () {
     return KEEP ? localStorage : sessionStorage;
   };
@@ -32,9 +28,9 @@
     }
   }
 
-  // The visitor's choice, else the page's default.
+  // The visitor's choice, else light.
   function choice() {
-    return stored() || (DARK_PAGE ? "dark" : "light");
+    return stored() || "light";
   }
 
   function apply() {
