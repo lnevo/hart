@@ -4,7 +4,7 @@
    full-screen dialog. The dialog has Close (button, Escape, a click on the backdrop) and "Open in new tab", traps focus,
    is labelled, and hands focus back to the button on close.
    HARTExpand.open({url, title, onFrame}) opens one from code: the Decisions-in-popup preview uses it, and a decision card on
-   the GM tray or duty board can do the same. data-expand-into="<selector>" puts the button in a heading row of the host. onFrame(win, show) runs once the frame has loaded, so a caller can paint
+   the GM tray or duty board can do the same. data-expand-into="<selector>" puts the button in a heading row of the host. onFrame(win, look) runs once the frame has loaded, so a caller can paint
    its own data first, then call show().
    Only that element stays visible: its ancestors are marked, and the CSS inside the frame hides every other child of
    an ancestor, so rows the page adds later stay hidden too. The expand buttons and the page's own menu are not shown. */
@@ -61,7 +61,8 @@
   // Mark the ancestors of the target and the target, so the frame CSS can hide the rest.
   function isolate(win) {
     var doc = win.document;
-    var id = decodeURIComponent((win.location.hash || "").slice(1));
+    var id = (win.location.hash || "").slice(1);
+    try { id = decodeURIComponent(id); } catch (err) { /* a malformed escape: use the raw hash */ }
     var target = id ? doc.getElementById(id) : null;
     if (!target) return false;
     for (var n = target.parentElement; n; n = n.parentElement) n.setAttribute("data-hq-anc", "");
@@ -130,10 +131,20 @@
         wait.remove();
         frame.focus();
       }
+      function missing() {
+        shown = true;
+        wait.textContent = "Section not found. ";
+        var more = document.createElement("a");
+        more.href = plain.href;
+        more.target = "_blank";
+        more.rel = "noopener";
+        more.textContent = "Open in new tab \u2197";
+        wait.append(more);
+      }
       function look() {
         if (shown) return;
         if (isolate(win)) show();
-        else if (Date.now() - started > WAIT_MS) show();
+        else if (Date.now() - started > WAIT_MS) missing();
         else setTimeout(look, 120);
       }
       if (opts.onFrame) opts.onFrame(win, look); else look();
@@ -146,6 +157,7 @@
   }
 
   function attach(host) {
+    if (window.parent !== window) return; // inside a popup frame: no button
     if (host.querySelector(".hq-expand")) return;
     var title = host.getAttribute("data-expand-title") || "Expanded view";
     var b = document.createElement("button");
