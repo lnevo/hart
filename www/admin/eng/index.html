@@ -1930,7 +1930,8 @@ function renderStringline() {
     const e = P[P.length - 1];
     if (t.note) {
       const a = xOf(t.note.from), b = xOf(t.note.to);
-      out += `<text x="${((a + b) / 2).toFixed(1)}" y="${stY(t.note.station) + 24}" text-anchor="middle" fill="var(--text-soft)" font-family="var(--font-mono)" font-size="11.5">${esc(t.note.text)}</text>`;
+      /* Plain text above the line, left at the gate's start, in the same type as the train labels. */
+      out += `<text x="${(a + 4).toFixed(1)}" y="${stY(t.note.station) - 12}" fill="${RUN_INK[t.cache]}" font-family="var(--font-mono)" font-weight="700" font-size="11.5">${esc(t.note.text)}</text>`;
     }
     const right = e.x < (L + R) / 2;
     out += `<text x="${(e.x + (right ? 12 : -10)).toFixed(1)}" y="${e.y + (t.cache === "cold" ? 22 : -12)}" text-anchor="${right ? "start" : "end"}" fill="${RUN_INK[t.cache]}" font-family="var(--font-mono)" font-weight="700" font-size="11.5">${esc(t.name)} · ${secs(t.total)} · ${esc(t.when)}</text>`;
