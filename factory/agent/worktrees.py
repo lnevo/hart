@@ -610,7 +610,11 @@ def save_changes(tree: Worktree, main: str) -> tuple[worktree_rules.Rescue | Non
 def remove_one(
     tree: Worktree, main: str, busy: Busy, clock: Clock, saved: worktree_rules.Rescue | None = None
 ) -> tuple[str | None, list[str]]:
-    return worktree_remove.remove_one(sys.modules[__name__], tree, main, busy, clock, saved)
+    began = time.monotonic()
+    try:
+        return worktree_remove.remove_one(sys.modules[__name__], tree, main, busy, saved)
+    finally:
+        clock.removing += time.monotonic() - began
 
 
 def after_removal(tree: Worktree, main: str) -> list[str]:

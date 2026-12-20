@@ -5,7 +5,6 @@ from __future__ import annotations
 import functools
 import os
 import sys
-import time
 from types import ModuleType
 
 import worktree_rescue_head
@@ -101,32 +100,28 @@ def cli(wt: ModuleType, target: str, force_lock: bool) -> int:
 
 
 def remove_one(
-    wt: ModuleType, tree, main: str, busy: Busy, clock: Clock, saved: worktree_rules.Rescue | None = None
+    wt: ModuleType, tree, main: str, busy: Busy, saved: worktree_rules.Rescue | None = None
 ) -> tuple[str | None, list[str]]:
-    """Remove one planned worktree, its time added to clock.removing: (None, notes) once gone, else (why kept, [])."""
-    began = time.monotonic()
+    """Remove one planned worktree: (None, notes) once gone, else (why kept, [])."""
+    if tree.locked:  # planned only once its lock no longer binds (lock_held), make ready's own included
+        unlocked = wt.git_run("worktree", "unlock", tree.path, cwd=main)
+        if unlocked.returncode != 0:
+            return f"git worktree unlock refused: {unlocked.stderr.strip()}", []
+    refused: str | None
     try:
-        if tree.locked:  # planned only once its lock no longer binds (lock_held), make ready's own included
-            unlocked = wt.git_run("worktree", "unlock", tree.path, cwd=main)
-            if unlocked.returncode != 0:
-                return f"git worktree unlock refused: {unlocked.stderr.strip()}", []
-        refused: str | None
-        try:
-            kept_progress = wt.progress_keep.save(tree.path, main)
-        except OSError as err:
-            refused = f"copying its progress files failed: {err}"
-        else:
-            remover = functools.partial(wt.remove_saved, saved=saved) if saved else wt.remove_worktree
-            refused = ignored_why(tree.path) or busy.end(tree.path)  # why: ignored files may appear after the plan
-            refused = refused or (remover(tree.path, main) if os.path.isdir(tree.path) else None)
-        if refused:
-            if tree.locked:  # put the lock back as it was, so the refusal changes nothing
-                wt.git_run("worktree", "lock", "--reason", tree.lock_reason, tree.path, cwd=main)
-            return refused + "".join(f"; {note}" for note in busy.ended.get(tree.path, [])), []
-        cleanup = busy.ended.get(tree.path, []) + wt.after_removal(tree, main)
-        wt.record_removed(tree)
-    finally:
-        clock.removing += time.monotonic() - began
+        kept_progress = wt.progress_keep.save(tree.path, main)
+    except OSError as err:
+        refused = f"copying its progress files failed: {err}"
+    else:
+        remover = functools.partial(wt.remove_saved, saved=saved) if saved else wt.remove_worktree
+        refused = ignored_why(tree.path) or busy.end(tree.path)  # why: ignored files may appear after the plan
+        refused = refused or (remover(tree.path, main) if os.path.isdir(tree.path) else None)
+    if refused:
+        if tree.locked:  # put the lock back as it was, so the refusal changes nothing
+            wt.git_run("worktree", "lock", "--reason", tree.lock_reason, tree.path, cwd=main)
+        return refused + "".join(f"; {note}" for note in busy.ended.get(tree.path, [])), []
+    cleanup = busy.ended.get(tree.path, []) + wt.after_removal(tree, main)
+    wt.record_removed(tree)
     return None, cleanup + [f"progress file {p.name} kept in the main checkout" for p in kept_progress]
 
 
