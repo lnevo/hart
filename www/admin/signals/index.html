@@ -1,6 +1,8 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8">
 <meta name="robots" content="noindex, nofollow">
+<meta name="description" content="Signals and Communications: the HART Railroad’s layout network and panel links at a glance.">
+<link rel="canonical" href="https://www.hartrailroad.com/admin/signals/">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Source+Sans+3:wght@400;600&display=swap">
 <link rel="stylesheet" href="/admin/admin-tokens.css">
 <script src="/js/theme.js"></script>
@@ -455,16 +457,7 @@ window.HARTHqPaint=()=>paint(PALETTE);
 (()=>{
 const host=document.currentScript.previousElementSibling;
 const btn=host.querySelector(".nav-toggle"), panel=host.querySelector(".nav-panel");
-const items=[
-{label:"Home",href:"/index.html"},
-{label:"Prototype",href:"/prototype/index.html"},
-{label:"Operations",href:"/operators/index.html"},
-{label:"Backshop",href:"/backshop/index.html"},
-{label:"Rerouted",href:"/rerouted/index.html"},
-{label:"About",href:"/about.html",rule:true},
-{label:"Rulebook",href:"/admin/rules/",admin:true},
-{label:"Org chart",href:"/admin/orgchart.html",admin:true}
-];
+const items=window.HARTHqNav;
 const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
 const path=location.pathname||"";
 function here(href){

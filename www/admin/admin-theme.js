@@ -1,3 +1,11 @@
+// The site menu's links, the one list every admin page's nav reads (www/admin/*.html set items from it)
+window.HARTHqNav=[
+{label:"Home",href:"/index.html"},
+{label:"Operations",href:"/operators/index.html"},
+{label:"About",href:"/about/",rule:true},
+{label:"Rulebook",href:"/admin/rules/",admin:true},
+{label:"Org chart",href:"/admin/orgchart.html",admin:true}
+];
 (function(){
   var root=document.documentElement;
   // ?theme=light|dark|device is a temporary override for this page load: it is never stored. The one site-wide pref is
