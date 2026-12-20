@@ -228,13 +228,13 @@ function layout(input,budget=BUDGET){
   return best;
 }
   // x of each row's dot (rows carry lane, y and parent). A branch is one straight line from its parent's dot, so a satellite on its
-  // parent's lane (a satellite behind a satellite) continues the parent's own line at the same angle. Returns the widest x.
+  // parent's lane (a satellite behind a satellite, or a device on a satellite) continues the parent's own line at the same angle. Returns the widest x.
   function columns(rows, pitch) {
     var wide = 0;
     rows.forEach(function (r) {
       var p = r.parent, pp = p && p.parent;
       r.x = 6 + r.lane * pitch;
-      if (pp && !r.sub && !p.radio && !r.radio && r.lane === p.lane && p.lane !== pp.lane) r.x = p.x + (p.x - pp.x) * (r.y - p.y) / (p.y - pp.y);
+      if (pp && !p.radio && !r.radio && r.lane === p.lane && p.lane !== pp.lane) r.x = p.x + (p.x - pp.x) * (r.y - p.y) / (p.y - pp.y);
       wide = Math.max(wide, r.x);
     });
     return wide;

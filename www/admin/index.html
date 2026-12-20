@@ -1417,8 +1417,10 @@ const $=id=>document.getElementById(id);
 #sig-sup .t,#sig-sup .sub{color:var(--mute)}
 #sig-sup .t{font-size:.875rem;text-align:right;font-variant-numeric:tabular-nums}
 #sig-sup .sub{font-size:.88em;border:0;padding-left:1.1rem;grid-template-columns:minmax(0,1fr) auto auto}
-#sig-sup .sub .t:nth-child(2){margin-right:1em}
-#sig-sup li:not(.radio) .t:last-child{max-width:8.6em}
+#sig-sup .sub .t:nth-child(2):has(+ .t:not(:empty)){margin-right:1em}
+#sig-sup .sub .t:last-child:empty{display:none}
+#sig-sup .sub:has(.t:last-child:empty){grid-template-columns:minmax(0,1fr) auto}
+#sig-sup li:not(.radio):not(.sub) .t:last-child{max-width:8.6em}
 #sig-sup .radio .t:last-child{grid-column:1/-1}
 /* with more than three lanes the gutter eats width: keep each name and value on one line */
 #sig-sup-body.wide li:not(.sub){grid-template-columns:minmax(max-content,1fr) auto minmax(0,max-content)}

@@ -68,6 +68,11 @@ const [, , router, s1, s3] = cur.rows;
 const slope = (a, b) => (b.x - a.x) / (b.y - a.y);
 assert.ok(Math.abs(slope(router, s1) - slope(s1, s3)) < 1e-9, "Router, Satellite-1 and Satellite-3 are on one line");
 assert.ok(s3.x > s1.x, "Satellite-3 is right of Satellite-1");
+// A device on an off-trunk satellite continues that satellite's line too (Router, Satellite-2, Mac mini).
+const s2 = cur.rows.find(r => r.name === "Orbi Satellite-2"), mac = cur.rows.find(r => r.name === "Mac mini");
+assert.ok(Math.abs(slope(router, s2) - slope(s2, mac)) < 1e-9, "Router, Satellite-2 and Mac mini are on one line");
+// Devices on the Router stay on the trunk's rail.
+assert.strictEqual(cur.rows.find(r => r.name === "MINIPC").x, router.x);
 
 // Bandwidth used today sits right below Internet: MB under 1 GB, GB (two decimals) from 1 GB, "not recorded" when a reading is missing.
 const used = (mut) => plan("current", mut).rows[1];
