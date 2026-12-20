@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="work/work.css">
 <style>
 /* Home (owner, 2026-11-30): an instrument panel. Railroad: running projects as progress rings with a timeline strip, merges and
-   host load as big numbers over small charts, deploy lights, the five report-card chips. Network: internet, usage and Train Pi
+   host load as big numbers over small charts, deploy lights, the five report-card chips. Network: internet, usage and RPi-JMRI.local
    tiles, the alerts bell with its drop-down, and the whole network as a simple map. Then Latest and the archive. */
 header.top{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap;padding-block:22px 12px;border-bottom:1px solid var(--line)}
 .fresh{font-size:.8rem;color:var(--mute);text-align:right}
@@ -188,7 +188,7 @@ function net(){ if(!N) return; const n=N.now, st=k=>Portal.live(n.status[k],n.ts
   const ubars=`<svg viewBox="0 0 200 34" preserveAspectRatio="none" aria-hidden="true">${U.map((u,i)=>{const bw=200/24, x=i*bw+1, hd=(u.down||0)/uMax*32, hu=(u.up||0)/uMax*32;return `<rect class="ub" x="${x}" y="${34-hd-hu}" width="${bw-2}" height="${hd}"/><rect class="ub up" x="${x}" y="${34-hu}" width="${bw-2}" height="${hu}"/>`}).join('')}</svg>`;
   $('#netg').innerHTML=g(st('inet'),'Internet',f1(n.inet_ms),'ms',n.wan_ok?'WAN up':'WAN down',spark(H.map(h=>h.inet),H.map(h=>h.inet_loss>0)),'net/#latency')
     +g('run','Usage today',Portal.mb(n.today_down_mb).replace(' ','<small>')+'</small>','',`${Portal.mb(n.today_down_mb)} down · ${Portal.mb(n.today_up_mb)} up`,ubars,'net/#latency')
-    +g(piWorst>=50?'warn':st('pi'),'Train Pi',f1(n.pi_ms),'ms',`worst hour ${piWorst}% loss`,spark(H.map(h=>h.pi),H.map(h=>h.pi_loss>0)),'net/#status')
+    +g(piWorst>=50?'warn':st('pi'),'RPi-JMRI.local',f1(n.pi_ms),'ms',`worst hour ${piWorst}% loss`,spark(H.map(h=>h.pi),H.map(h=>h.pi_loss>0)),'net/#status')
     +g(n.jmri_up?'good':'bad','JMRI',n.jmri_up?'up':'down','',lampRow(),'',JMRI_URL).replace('<span class="s">','<span class="s" style="flex:1"></span><span class="s">')
     .replace('</a>',`<span class="s">${tc.label==='live'?`${tc.clients.length} on RPi-JMRI`:'RPi-JMRI not read'}</span></a>`);
   // the bell: a badge with the alerts of the last 24 hours not yet seen, amber or red; opening the list marks them seen
@@ -230,7 +230,7 @@ function miniMesh(N){
     L+=`<line x1="${mx}" y1="${my+rad(mtNode)}" x2="${mx}" y2="${ay}" stroke="${C[st('mt300n')]}" stroke-width="3"/>`;
     G+=`<g><title>${esc(N.train_ap.ssid)} (${esc(N.train_ap.radio)}): ${cnt} clients</title><rect x="${mx-9}" y="${ay-9}" width="18" height="18" rx="4" fill="var(--accent)" stroke="var(--panel2)" stroke-width="2"/><text class="cnt" x="${mx}" y="${ay+4}" text-anchor="middle">${cnt}</text><text x="${mx+14}" y="${ay-8}">${esc(N.train_ap.ssid)}</text></g>`;
     if(piIn){const px=mx+90;L+=`<line x1="${mx+9}" y1="${ay}" x2="${px}" y2="${ay}" stroke="${C[st('pi')]}" stroke-width="3" stroke-dasharray="4 3"/>`;
-      G+=`<g><title>Train Pi: ${f1(n.pi_ms)} ms${n.jmri_up?', JMRI running':''}</title><circle cx="${px}" cy="${ay}" r="7" fill="var(--panel)" stroke="${C[st('pi')]}" stroke-width="2.5"/><text x="${px+12}" y="${ay+4}">Pi</text></g>`;}}
+      G+=`<g><title>RPi-JMRI.local: ${f1(n.pi_ms)} ms${n.jmri_up?', JMRI running':''}</title><circle cx="${px}" cy="${ay}" r="7" fill="var(--panel)" stroke="${C[st('pi')]}" stroke-width="2.5"/><text x="${px+12}" y="${ay+4}">Pi</text></g>`;}}
   const total=nodes.reduce((a,x)=>a+(x.clients||0),0)+(N.mesh.unplaced||0), bad=nodes.some(x=>x!==root&&linkCls(x)==='bad');
   $('#mesh').className='g mesh wide '+(bad?'bad':'good');
   $('#mesh').innerHTML=`<span class="k">Network · ${total} clients</span><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="The house network: internet, router, ${nodes.length-1} satellites, the train network">${L}${G}</svg>`;
