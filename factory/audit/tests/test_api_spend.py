@@ -31,7 +31,7 @@ class ApiSpendLists(unittest.TestCase):
     def run_it(self, root: Path, rows: str) -> dict:
         ledger = root / "ledger.tsv"
         ledger.write_text("id\tagent\tstatus\tcost_usd\tturns\tseconds\n" + rows, encoding="utf-8")
-        with patch.dict(os.environ, {"HART_API_JOBS_DIR": str(root)}):
+        with patch.dict(os.environ, {"HART_API_JOBS_DIR": str(root), "HART_API_BALANCE": str(root / "none.toml")}):
             return headquarters.api_spend(ledger, NOW)
 
     def test_an_id_that_climbs_out_of_the_folder_and_a_nested_log_are_safe(self):
@@ -109,6 +109,38 @@ class ApiSpendLists(unittest.TestCase):
             self.assertEqual(api_spend.model_of(root / "early"), "sonnet")
             self.assertEqual(api_spend.model_of(root / "late"), "unknown")
             self.assertEqual(api_spend.model_of(root / "none"), "unknown")
+
+
+class ApiLeft(unittest.TestCase):
+    def test_reading_minus_ledger_spend_since_it(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            ledger = root / "ledger.tsv"
+            ledger.write_text(
+                "id\tagent\tstatus\tcost_usd\tturns\tseconds\n"
+                "20261217-100000-before\ta\tok\t5\t1\t1\n"
+                "20261217-110000-after\ta\tok\t1.5\t1\t1\n"
+                "20261217-120500-future\ta\tok\t9\t1\t1\n",
+                encoding="utf-8",
+            )
+            bal = root / "api-balance.toml"
+            env = {"HART_API_JOBS_DIR": str(root), "HART_API_BALANCE": str(bal)}
+            with patch.dict(os.environ, env):
+                self.assertNotIn("left", headquarters.api_spend(ledger, NOW))
+                bal.write_text('balance = 60.29\nat = "2026-12-17T10:30"\n', encoding="utf-8")
+                got = headquarters.api_spend(ledger, NOW)
+                self.assertEqual(got["left"], 58.79)
+                self.assertEqual(got["reading"], 60.29)
+                self.assertTrue(got["estimate"])
+                self.assertEqual(
+                    got["read_at"], int(datetime(2026, 12, 17, 10, 30, tzinfo=headquarters.NY).timestamp())
+                )
+                bal.write_text('balance = 60.29\nat = "2026-12-18T10:30"\n', encoding="utf-8")
+                self.assertNotIn("left", headquarters.api_spend(ledger, NOW))
+                bal.write_text('balance = 60.29\nat = "2026-12-09T10:30"\n', encoding="utf-8")
+                self.assertNotIn("left", headquarters.api_spend(ledger, NOW))
+                bal.write_text('balance = "x"\nat = "2026-12-17T10:30"\n', encoding="utf-8")
+                self.assertNotIn("left", headquarters.api_spend(ledger, NOW))
 
 
 if __name__ == "__main__":
