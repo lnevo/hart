@@ -1,5 +1,7 @@
 <!doctype html><html lang=en><meta charset=utf-8>
 <meta name="robots" content="noindex, nofollow">
+<meta name="description" content="General Office: the general manager’s desk for the HART Railroad, with decisions, lanes, deploys and alerts in one view.">
+<link rel="canonical" href="https://www.hartrailroad.com/admin/">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Source+Sans+3:wght@400;600&display=swap">
 <link rel="stylesheet" href="/admin/admin-tokens.css">
 <script src="/js/theme.js"></script>
@@ -22,7 +24,7 @@ a{color:var(--brand);font-weight:650;text-decoration:none}a:hover{text-decoratio
 button,input,select,textarea{font:inherit;color:inherit;border:1px solid var(--line);background:var(--sheet);border-radius:5px;padding:.53em .8em;max-width:100%}button,summary,select{cursor:pointer}button{font-size:.9rem;font-weight:600;color:var(--brand)}button:hover,summary:hover{background:var(--wash);color:var(--rust)}:focus-visible{outline:3px solid var(--hq-cf922f);outline-offset:2px}
 .primary,button[aria-pressed=true]{background:var(--hq-0a4951);color:var(--hq-fff6df);border-color:var(--hq-0a4951)}
 .grid{display:grid;gap:var(--gap)}.grid>*{min-width:0}.box,dialog{background:var(--sheet);border:1px solid var(--line);border-radius:7px;padding:var(--gap);box-shadow:0 4px 12px var(--hq-4e341109),0 1px 2px var(--hq-4e34110c);color:inherit}
-.row,summary{padding:.68em 0;border-bottom:1px solid var(--line)}.row:last-child{border:0}.row b{color:var(--brand)}.row{flex-wrap:nowrap}.row>:last-child{text-align:right}summary{font-weight:650;color:var(--brand)}p{max-width:70ch;margin:.75em 0}footer{padding-block:1.3rem;border-top:1px solid var(--line);font-size:.9rem}dialog{width:min(40rem,94vw);padding:1.6rem}dialog::backdrop{background:var(--hq-061b21a8)}textarea{display:block;width:100%;margin:.6em 0 1em;min-height:7em} [hidden]{display:none!important}
+.row,summary{padding:.68em 0;border-bottom:1px solid var(--line)}.row:last-child{border:0}.row b{color:var(--brand)}.row{flex-wrap:nowrap}.row>:last-child{text-align:right}#wall-rows .row b{white-space:nowrap}#wall-rows .row b small{display:inline}summary{font-weight:650;color:var(--brand)}p{max-width:70ch;margin:.75em 0}footer{padding-block:1.3rem;border-top:1px solid var(--line);font-size:.9rem}dialog{width:min(40rem,94vw);padding:1.6rem}dialog::backdrop{background:var(--hq-061b21a8)}textarea{display:block;width:100%;margin:.6em 0 1em;min-height:7em} [hidden]{display:none!important}
 
 @media(max-width:760px){nav{gap:0;justify-content:space-between;font-size:.85rem}.logo{font-size:1rem;margin:0}.logo svg,.scene{display:none}nav button{margin:0;padding:.45em}header{padding-block:1em}h1{font-size:2.15rem}.grid{grid-template-columns:100%!important}header .sub{font-size:.8rem}footer{justify-content:start}}
 
@@ -549,16 +551,7 @@ window.HARTHqPaint=()=>paint(PALETTE);
 (()=>{
 const host=document.currentScript.previousElementSibling;
 const btn=host.querySelector(".nav-toggle"), panel=host.querySelector(".nav-panel");
-const items=[
-{label:"Home",href:"/index.html"},
-{label:"Prototype",href:"/prototype/index.html"},
-{label:"Operations",href:"/operators/index.html"},
-{label:"Backshop",href:"/backshop/index.html"},
-{label:"Rerouted",href:"/rerouted/index.html"},
-{label:"About",href:"/about.html",rule:true},
-{label:"Rulebook",href:"/admin/rules/",admin:true},
-{label:"Org chart",href:"/admin/orgchart.html",admin:true}
-];
+const items=window.HARTHqNav;
 const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
 const path=location.pathname||"";
 function here(href){
@@ -692,7 +685,7 @@ const $=id=>document.getElementById(id);
   <path id="clock-second" stroke="#ae3020" stroke-width="1.4" d="M0 9V-37"/>
   <circle r="2.6" fill="#cd9441" stroke="#422915"/>
 </svg>
-<div class="sample-record"><strong class=cap>Data taken</strong><small id="data-taken">…</small></div></header><main>
+<div class="sample-record"><strong class=cap>Data taken</strong><small id="data-taken">…</small></div></header><main><noscript><p class="noscript-lede">This is the general manager’s desk. It needs JavaScript to load the live board of decisions, lanes, deploys and alerts from the status data; with scripts off you get this page’s frame only.</p></noscript>
 <section class="box strip" aria-label="News"><b>News</b><span id="news-preview">…</span><a href="/admin/super/#news">see all →</a></section>
 <div class="grid desk">
 <script>
@@ -2298,9 +2291,9 @@ function hartPaintNews(got) {
   node.textContent = hartNewsLine(first);
 }
 
-// The Build times card: one row per measure: the average of the latest up to 5 samples since the clean start (admin/build-times.js, measures()
-// and line()). The arrow is on the average against the samples before, shown once both sides have MIN_N samples; a
-// measure with none since the clean start says "no data yet". The tiles are on Engineering.
+// The Build times card: one row per measure (admin/build-times.js, measures() and line()): CI time, GitHub checks and Make ready
+// are medians since the clean start with n; First-try pass is the latest 5 changes, with an arrow against the 5 before once
+// both sides have MIN_N. A measure with none since the clean start says "not recorded yet". The tiles are on Engineering.
 function hartRow(m) {
   const t = HartBuildTimes.line(m);
   const names = { up: "up", down: "down", same: "flat" };
@@ -2313,7 +2306,7 @@ function hartPaintWall() {
   if (!HartBuildTimes.feed()) { node.innerHTML = '<p class="sub">not recorded</p>'; return; }
   node.innerHTML = HartBuildTimes.measures().map(hartRow).join("");
   const B = HartBuildTimes;
-  document.getElementById("wall-note").textContent = "Average of the latest " + B.SAMPLE + " since " + B.CLEAN_LABEL + "; arrow against the " + B.SAMPLE + " before, once both have " + B.MIN_N;
+  document.getElementById("wall-note").textContent = "Medians since " + B.CLEAN_LABEL + ", with the number of runs (n). First-try pass is the latest " + B.SAMPLE + " changes; its arrow is against the " + B.SAMPLE + " before, once both have " + B.MIN_N;
 }
 HartBuildTimes.onLoad(hartPaintWall);
 hartPaintWall();

@@ -44,6 +44,17 @@ PASS_LINE = "ALL PASSED"
 CHECK_NAME = "check"
 CHECK_FAILED = ("FAILURE", "TIMED_OUT", "STARTUP_FAILURE")
 PROCESS_DIRS = ("factory/repo/", "factory/agent/", "factory/audit/", ".claude/hooks/")
+# why: D1220-9fd5 A; a "remote:" verdict runs the jobs that read private files on the Mac (ready_private.py), not
+# why: the full check.sh on Windows; GitHub's `check` runs the rest on the draft
+PLAN_GATE = "plan checks:"
+PLAN_NOTE = (
+    "the jobs that read private files run here, GitHub's `check` the rest; a draft make land readies once it passed"
+)
+
+
+def gate_run(repo: Path, tools: Tools, branch: str, head: str, gate: str) -> Path | None:
+    # why: the remote log, or None: no make remote ran (choose_gate ran the plan checks before the push)
+    return remote_run(repo, tools, branch, head) if gate.startswith("remote") else None
 
 
 def remote_run(repo: Path, tools: Tools, branch: str, head: str) -> Path:
@@ -229,7 +240,7 @@ def check_text_first(repo: Path, tools: Tools, branch: str, text: PrText) -> str
 
 
 def choose_gate(repo: Path, tools: Tools, req: Request, kind: str, touched: set[str]) -> tuple[str, bool]:
-    """(the gate's one line, whether the PR opens as a draft). The line starts "remote" when make remote runs."""
+    """(the gate's one line, whether the PR opens as a draft). "remote" runs make remote, PLAN_GATE the plan checks."""
     if req.remote:
         return "remote: REMOTE=1 asks for it", False
     process = sorted(p for p in touched if p.startswith(PROCESS_DIRS) and not p.endswith((".md", ".txt")))
@@ -241,7 +252,9 @@ def choose_gate(repo: Path, tools: Tools, req: Request, kind: str, touched: set[
         return f"GitHub gate: {why}; no make remote, a draft make land readies once `check` passed", True
     if not line.startswith("remote:"):
         line = f"remote: the private-reads check printed no verdict ({line!r})"
-    return line, False
+    # why: before the body edit and the push (ready.py), so a machine without the plan file changes nothing on GitHub
+    tools.plan_checks(repo, tools.say)
+    return f"{PLAN_GATE} {line.removeprefix('remote:').strip()}; {PLAN_NOTE}", True
 
 
 CHECKS_PASSED = "READY CHECKS PASSED"

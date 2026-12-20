@@ -7,7 +7,7 @@
   const ROWS = [
     ["build-ready", "MAKE READY", "ready-total"],
     ["build-golden", "GOLDEN GATE", "ready-golden"],
-    ["build-ci", "PR CHECKS", "ci-pr"],
+    ["build-ci", "PR CHECKS · FULL PATH", "ci-pr-full"],
     ["build-unit", "AFFECTED TESTS", "ready-tests"],
     ["build-checks", "LOCAL CHECKS", "ready-checks"],
     ["build-panels", "MAKE PANELS · WARM", "panels-warm"],
@@ -24,12 +24,17 @@
   /* How many of the latest samples a top-row value averages, and the arrow compares. */
   const SAMPLE = 5;
   const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  const state = { feed: null, listeners: [] };
+  /* "Before" days for the CI figures (owner, 2026-12-20): PR runs are split by path from 14 Dec, when the slowest-shard
+     points start; main pushes are all full path and go back to 12 Dec. Each baseline is that one UTC day; "now" is
+     CLEAN_START onward. */
+  const BASE_PR = Date.parse("2026-12-14T00:00:00Z");
+  const BASE_MAIN = Date.parse("2026-12-12T00:00:00Z");
+  const state = { feed: null, listeners: [], split: null };
 
   function load() {
     return fetch("/admin/data/build-times.json", { cache: "no-cache", credentials: "same-origin" })
       .then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
-      .then(feed => { state.feed = feed && Array.isArray(feed.series) ? feed : null; })
+      .then(feed => { state.feed = feed && Array.isArray(feed.series) ? feed : null; state.split = null; })
       .catch(() => { state.feed = null; })
       .then(() => { state.listeners.forEach(fn => fn()); return state.feed; });
   }
@@ -56,9 +61,39 @@
     return found[2] == null ? [-Infinity, cap] : [now - found[2] * 1000, cap];
   }
 
-  function series(id) {
+  function rawSeries(id) {
     const list = state.feed ? state.feed.series : [];
     return list.find(s => s.id === id) || null;
+  }
+
+  /* PR runs by path. Until the CI jobs tag each run (JOB 23), a successful PR run is full path when it has a
+     ci-pr-slowest-shard point at the same time (the shard jobs ran). After the first such point, one without it is docs or
+     light. Before it the path is not recorded: those runs join no figure. ci-pr is never read as one series. */
+  function prSplit() {
+    if (state.split) return state.split;
+    const pr = rawSeries("ci-pr"), shard = rawSeries("ci-pr-slowest-shard");
+    const marked = new Set(shard ? shard.points.map(p => p[0]) : []);
+    const first = shard && shard.points.length ? Math.min(...shard.points.map(p => Date.parse(p[0]))) : Infinity;
+    const out = { full: [], docs: [], unsplit: [] };
+    (pr ? pr.points : []).forEach(p => {
+      (marked.has(p[0]) ? out.full : Date.parse(p[0]) >= first ? out.docs : out.unsplit).push(p);
+    });
+    state.split = out;
+    return out;
+  }
+
+  /* A series id, or one of the two path series made from ci-pr: ci-pr-full and ci-pr-docs (docs and light). */
+  function series(id) {
+    if (id === "ci-pr-full" || id === "ci-pr-docs") {
+      if (!rawSeries("ci-pr")) return null;
+      const full = id === "ci-pr-full";
+      return {
+        id, source: "CI", points: prSplit()[full ? "full" : "docs"],
+        label: full ? "PR checks, full path (GitHub)" : "PR checks, docs and light path (GitHub)"
+      };
+    }
+    /* No reader gets the unsplit PR series. */
+    return id === "ci-pr" ? null : rawSeries(id);
   }
 
   function median(v) {
@@ -122,9 +157,9 @@
     return Math.abs(change) < 0.05 ? "same" : change > 0 ? "up" : "down";
   }
 
-  /* The four top-row measures, each the average of the most recent samples (up to SAMPLE) since CLEAN_START, so a
-     value shows from the first sample with its n. The arrow compares them with the SAMPLE before them and stays empty
-     until both sides hold MIN_N samples. kind "time" shows seconds, kind "rate" a share of runs. */
+  /* The four top-row measures. Each figure is one population: one path, one place, one cache state, a median with its n,
+     over the points since CLEAN_START. Nothing is blended: two populations in a tile are two labelled figures. The first-try
+     rate keeps the latest SAMPLE changes and the SAMPLE before for its arrow. */
   function measures(now) {
     const at = now == null ? Date.now() : now;
     const cut = CLEAN_MS;
@@ -134,19 +169,25 @@
       const s = series(id);
       return (s ? s.points : []).filter(p => t(p) >= cut && t(p) <= at && (!fn || fn(p))).sort((x, y) => t(x) - t(y));
     };
-    /* [latest SAMPLE items, the SAMPLE before them] of a chronological list. */
-    const split = list => [list.slice(-SAMPLE), list.slice(-2 * SAMPLE, -SAMPLE)];
     const timed = pts => summary(pts.filter(p => typeof p[1] === "number"));
-    const arrow = (a, b, key) => (a && b ? trend(a[key], b[key], a.n, b.n) : "");
+    /* Summary of a series between two times, or null. */
+    const between = (id, from, to) => {
+      const s = series(id);
+      return timed(s ? s.points.filter(p => t(p) >= from && t(p) <= to) : []);
+    };
+    const now_ = id => timed(take(id));
     const out = [];
 
-    /* 1. Time to land: first real make ready start to main green; a stopped land has no seconds. */
-    const land = split(take("land-time", p => p[2] === "ok" && typeof p[1] === "number")).map(timed);
-    out.push({ id: "land", label: "Time to land", kind: "time", now: land[0], before: land[1], trend: arrow(land[0], land[1], "mean"), watch: "mean" });
+    /* 1. CI time: full and docs/light, cold and warm, Mac and GitHub. GitHub has no cold/warm tag and the Mac log no path
+       tag yet (JOB 23), so only the GitHub figure by path exists; the 2x2 cells say "not recorded yet". */
+    const ghFull = now_("ci-pr-full"), ghDocs = now_("ci-pr-docs");
+    out.push({ id: "ci", label: "CI time · Mac and GitHub · median seconds", short: "CI time", kind: "grid", ghFull, ghDocs, enough: !!(ghFull || ghDocs) });
 
     /* 2. First-try pass rate: of the changes that reached pr ok, the share whose first ready run did.
        A failed run carries no PR, so a change that never passed is not counted. attempts is per change; the latest
        SAMPLE changes (by the time of their first ok row) are the sample. */
+    const split = list => [list.slice(-SAMPLE), list.slice(-2 * SAMPLE, -SAMPLE)];
+    const arrow = (a, b, key) => (a && b ? trend(a[key], b[key], a.n, b.n) : "");
     const byPr = new Map();
     take("ready-attempts", p => p[2] === "ok" && p[3] != null && typeof p[4] === "number").forEach(p => {
       /* at is the time of the row with the fewest tries (the first ok one), so the place in the sample is stable. */
@@ -161,41 +202,42 @@
         median: median(tries), p90: p90Of(tries)
       } : null;
     });
-    out.push({ id: "first", label: "First-try pass rate", kind: "rate", now: firsts[0], before: firsts[1], trend: arrow(firsts[0], firsts[1], "rate"), watch: "rate" });
+    out.push({ id: "first", label: "Make ready on the Mac · passed first try", short: "First-try pass", kind: "rate", enough: !!firsts[0], now: firsts[0], before: firsts[1], trend: arrow(firsts[0], firsts[1], "rate"), watch: "rate" });
 
-    /* 3. PR checks: CI wall from run created, with the slowest shard and the queue wait beside it. */
-    const part = id => split(take(id)).map(timed);
-    const wall = part("ci-pr-wall"), shard = part("ci-pr-slowest-shard"), queue = part("ci-pr-queue-wait");
+    /* 3. GitHub checks: PR full path and main pushes side by side, docs/light beside them, never a difference. The
+       before figures are the same populations from BASE_PR (PR) and BASE_MAIN (main) to the clean start. */
+    const was = (id, base) => between(id, base, base + 86400000 - 1);
     out.push({
-      id: "checks", label: "PR checks", kind: "time", now: wall[0], before: wall[1],
-      trend: arrow(wall[0], wall[1], "mean"), watch: "mean", shard: shard[0], queue: queue[0]
+      id: "checks", label: "GitHub checks · PR full path and main · median seconds", short: "GitHub checks", kind: "time",
+      full: ghFull, main: now_("ci-main"), docs: ghDocs,
+      fullWas: was("ci-pr-full", BASE_PR), mainWas: was("ci-main", BASE_MAIN), docsWas: was("ci-pr-docs", BASE_PR),
+      unsplit: prSplit().unsplit.length, shard: now_("ci-pr-slowest-shard"), queue: now_("ci-pr-queue-wait"),
+      enough: !!(ghFull || ghDocs || now_("ci-main"))
     });
 
-    /* 4. Golden build rate: the share of gates that built, and the seconds of those that did. */
-    const gates = split(take("ready-golden-build")).map(pts => {
-      const built = pts.filter(p => p[2] === "built");
-      return pts.length ? { n: pts.length, rate: built.length / pts.length, secs: timed(built) } : null;
+    /* 4. Where the time goes in make ready on the Mac: each part with its own n; parts are not added. No path tag in the
+       local log yet, so none is split by path. The golden gate is built in k of n runs. */
+    const gates = take("ready-golden-build");
+    const built = gates.filter(p => p[2] === "built");
+    const total = now_("ready-total");
+    out.push({
+      id: "where", label: "Make ready on the Mac · where the time goes · median seconds", short: "Make ready", kind: "time",
+      total, tests: now_("ready-tests"), checks: now_("ready-checks"),
+      gate: gates.length ? { n: gates.length, built: built.length, secs: timed(built) } : null,
+      enough: !!total
     });
-    out.push({ id: "golden", label: "Golden build rate", kind: "rate", now: gates[0], before: gates[1], trend: arrow(gates[0], gates[1], "rate"), watch: "rate" });
-    out.forEach(m => { m.enough = !!m.now; m.thin = !!m.now && m.now.n < 3; m.since = CLEAN_START; });
+    out.forEach(m => { m.thin = !!m.enough && !m.grid && ((m.now && m.now.n < 3) || (m.total && m.total.n < 3) || (m.full && m.full.n < 3)); m.since = CLEAN_START; });
     return out;
   }
 
-  /* The outcomes the card no longer shows, over the last 7 days and since CLEAN_START: the CI failure rate of pull request runs and
-     the stopped lands by cause. */
+  /* The CI failure count of pull request runs, over the last 7 days and since CLEAN_START. A failed run has no path
+     tag yet, so the count is of all PR runs. */
   function outcomes(now) {
     const at = now == null ? Date.now() : now;
     const b = [Math.max(at - 604800000, CLEAN_MS), at];
-    const runs = series("ci-pr-runs"), lands = series("land-time");
+    const runs = series("ci-pr-runs");
     const r = runs ? inside(runs, b) : [];
-    const stopped = (lands ? inside(lands, b) : []).filter(p => p[2] === "failed");
-    const causes = {};
-    stopped.forEach(p => { const c = p[4] || "other"; causes[c] = (causes[c] || 0) + 1; });
-    const all = lands ? inside(lands, b).length : 0;
-    return {
-      ciRuns: r.length, ciFailed: r.filter(p => p[2] === "failure").length,
-      lands: all, stopped: stopped.length, causes
-    };
+    return { ciRuns: r.length, ciFailed: r.filter(p => p[2] === "failure").length };
   }
 
   /* Seconds as a short wall time for a tile: "45 s", "12 min", "1.5 h". */
@@ -205,49 +247,69 @@
     return Math.round(seconds) + " s";
   }
 
+  /* "330 s": seconds, rounded, the unit the page headers name. */
+  function sec(x) { return Math.round(x) + " s"; }
+
   /* What a top-row tile says for one measure (the headquarters Build times card and the top of Engineering both draw it):
-     {label, main, lines, trend}. The headline is the average of the latest up to 5 samples, its n on a line; a measure
-     with no sample since CLEAN_START says "no data yet". */
+     {label, main, lines, trend, grid}. Every figure is a median with its n; a figure with no data says "not recorded yet". */
   function tile(m) {
     const pct = x => Math.round(x * 100) + " %";
+    const fig = (name, st) => name + " " + (st ? sec(st.median) + " (n " + st.n + ")" : "not recorded yet");
+    const was = (name, st) => (st ? name + " " + sec(st.median) + " (n " + st.n + ")" : "");
     const arrow = { up: "▲ up", down: "▼ down", same: "▶ flat" }[m.trend] || "";
-    if (!m.enough) {
-      return { label: m.label, main: "no data yet", lines: ["none since " + CLEAN_START.slice(0, 10)], trend: "" };
+    if (m.id === "ci") {
+      /* Split tile: full path takes two thirds with cold and warm; docs/light one third as one number (no cold or warm
+         for docs runs). No tag yet, so the full cells are not recorded yet. Mac and GitHub side by side, never a total. */
+      const cell = "Mac not recorded yet · GitHub not recorded yet";
+      return {
+        label: m.label, main: "", trend: "",
+        split: {
+          full: { head: "full path", cells: [["cold", cell], ["warm", cell]] },
+          docs: { head: "docs/light", value: m.ghDocs ? "GitHub " + sec(m.ghDocs.median) + " (n " + m.ghDocs.n + ")" : "GitHub not recorded yet", mac: "Mac not recorded by path" }
+        },
+        lines: []
+      };
     }
-    const x = m.now, was = m.before;
-    let lines, main, wasText = "";
-    if (m.id === "first") {
-      main = pct(x.rate);
-      lines = ["attempts per change: median " + x.median + ", p90 " + x.p90, "avg of " + x.n + " changes", "counts only changes that reached pr ok; abandoned ones are not recorded yet"];
-      if (was) wasText = pct(was.rate);
-    } else if (m.id === "golden") {
-      main = pct(x.rate) + " built";
-      lines = x.secs ? ["when built: median " + wall(x.secs.median) + ", p90 " + wall(x.secs.p90)] : ["no build seconds recorded"];
-      lines.push("avg of " + x.n + " gates");
-      if (was) wasText = pct(was.rate);
-    } else {
-      main = wall(x.mean);
-      lines = ["avg of " + x.n + " · median " + wall(x.median) + ", p90 " + wall(x.p90)];
-      if (m.id === "checks") {
-        const part = (name, st) => name + (st ? " avg " + wall(st.mean) + " of " + st.n : " not recorded");
-        lines.push(part("slowest shard", m.shard), part("queue wait", m.queue));
-      }
-      if (was) wasText = "avg " + wall(was.mean);
+    if (m.id === "checks") {
+      const lines = [fig("main push (always full path):", m.main), fig("PR docs/light:", m.docs)];
+      const before = [was("PR full", m.fullWas), was("main", m.mainWas), was("PR docs/light", m.docsWas)].filter(Boolean);
+      lines.push("slowest shard " + (m.shard ? sec(m.shard.median) + " (n " + m.shard.n + ")" : "not recorded yet") +
+        " · queue wait, all paths, " + (m.queue ? sec(m.queue.median) + " (n " + m.queue.n + ")" : "not recorded yet"));
+      lines.push(before.length ? "before (PR 14 Dec, main 12 Dec): " + before.join(" · ") : "before: not recorded yet");
+      if (m.unsplit) lines.push("not split: " + m.unsplit + " PR runs before 14 Dec, path not recorded");
+      return { label: m.label, main: m.full ? "PR full " + sec(m.full.median) : "PR full not recorded yet", lines: [m.full ? "n " + m.full.n + ", since " + CLEAN_LABEL : "none since " + CLEAN_LABEL].concat(lines), trend: "" };
     }
-    return { label: m.label, main, lines, trend: arrow ? arrow + " vs " + was.n + " before (was " + wasText + ")" : "" };
+    if (m.id === "where") {
+      const part = (name, st) => name + " " + (st ? sec(st.median) + " (n " + st.n + ")" : "not recorded yet");
+      const g = m.gate;
+      return {
+        label: m.label, main: m.total ? "whole run " + sec(m.total.median) : "not recorded yet", trend: "",
+        lines: [
+          m.total ? "n " + m.total.n + ", since " + CLEAN_LABEL : "none since " + CLEAN_LABEL,
+          part("affected tests only:", m.tests), part("checks:", m.checks),
+          g ? "golden gate built in " + g.built + " of " + g.n + " runs" + (g.secs ? "; when built, median " + sec(g.secs.median) : "") : "golden gate: not recorded yet",
+          "parts are not added; not split by path"
+        ]
+      };
+    }
+    if (!m.now) return { label: m.label, main: "not recorded yet", lines: ["none since " + CLEAN_START.slice(0, 10)], trend: "" };
+    const x = m.now, prev = m.before;
+    return {
+      label: m.label, main: pct(x.rate),
+      lines: ["attempts per change: median " + x.median + ", p90 " + x.p90, "latest " + x.n + " changes", "all changes, path not recorded; docs/light: not recorded yet", "counts only changes that reached pr ok; abandoned ones are not recorded yet"],
+      trend: arrow ? arrow + " vs " + prev.n + " before (was " + pct(prev.rate) + ")" : ""
+    };
   }
 
-  /* One line per measure for the headquarters card: {label, value, arrow}. The value is the average of the latest up to
-     5 samples with its n ("6 min · avg of 3"); with none since CLEAN_START it is "no data yet". */
+  /* One line per measure for the headquarters card: {label, value, arrow}. */
   function line(m) {
     const arrow = { up: "▲", down: "▼", same: "▶" }[m.trend] || "";
-    if (!m.enough) return { label: m.label, value: "no data yet", arrow: "" };
-    const x = m.now;
-    const pct = r => Math.round(r * 100) + " %";
-    const value = (m.id === "first" ? pct(x.rate)
-      : m.id === "golden" ? pct(x.rate) + " built"
-      : wall(x.mean)) + " · avg of " + x.n;
-    return { label: m.id === "checks" ? "PR checks" : m.label, value, arrow };
+    const none = { label: m.short, value: "not recorded yet", arrow: "" };
+    const pick = { ci: m.ghFull, checks: m.full, where: m.total, first: m.now }[m.id];
+    if (!pick) return none;
+    const value = m.id === "first" ? Math.round(pick.rate * 100) + " % · latest " + pick.n
+      : (m.id === "where" ? "whole run " : "full path ") + sec(pick.median) + " · n " + pick.n;
+    return { label: m.short, value, arrow };
   }
 
   /* Splits series ids into those with at least one point in the range and those with none. */
@@ -316,7 +378,7 @@
   }
 
   window.HartBuildTimes = {
-    RANGES, ROWS, MIN_N, SAMPLE, CLEAN_START, CLEAN_LABEL, load, series, stat, measures, tile, line, wall, recorded, outcomes, rows, compare, event, fmt, dateLabel,
+    RANGES, ROWS, MIN_N, SAMPLE, CLEAN_START, CLEAN_LABEL, load, series, stat, measures, tile, line, wall, sec, prSplit, recorded, outcomes, rows, compare, event, fmt, dateLabel,
     feed: () => state.feed,
     onLoad: fn => { state.listeners.push(fn); },
     ready: load()

@@ -264,7 +264,7 @@ class ReadyPrintsTheLine(ReadyCase):
     def test_a_remote_gate_prints_only_what_make_remote_did_not_run(self) -> None:
         said: list[str] = []
         self.change()
-        self.ship(say=said.append)
+        self.ship(say=said.append, remote=True)
         self.assertIn(R.ci_skip_line(True), said)
         self.assertNotIn(R.ci_skip_line(False), said)
 
@@ -277,7 +277,7 @@ class ReadyPrintsTheLine(ReadyCase):
 
 
 class NoWindowsRerun(ReadyCase):
-    # why: D1214-b34d A; GitHub's check runs the suites, check.sh runs here only on the private gate or REMOTE=1
+    # why: D1214-b34d A, D1220-9fd5 A; GitHub's check runs the suites, check.sh runs here only with REMOTE=1
     def setUp(self) -> None:
         super().setUp()
         self.gate = "github: nothing private"
@@ -316,13 +316,18 @@ class NoWindowsRerun(ReadyCase):
         self.run_ship()
         self.assertEqual(([], [], []), (self.sent, self.remote_cmds, self.portals))
 
-    def test_the_private_gate_still_runs_the_full_remote(self) -> None:
+    def test_the_private_gate_runs_the_plan_checks_the_portal_and_no_check_sh(self) -> None:
         self.gate = "remote: a.txt feeds tools/plan.py, which reads ext:plan (check plan)"
         shipped = self.run_ship()
-        self.assertEqual([(ready_tools.HEAVY_CMD,)], self.remote_cmds)
-        self.assertIsNotNone(shipped.log)
-        self.assertEqual([], self.portals)  # why: the remote check.sh runs the portal job itself
-        self.assertIn(R.ci_skip_line(True), self.said)
+        self.assertEqual(([], [], [self.wt]), (self.sent, self.remote_cmds, self.plan_calls))
+        self.assertEqual((None, True), (shipped.log, shipped.draft))
+        self.assertEqual(1, len(self.portals))  # why: no remote check.sh ran its portal job, as on the GitHub gate
+        self.assertIn(R.ci_skip_line(False, plan_ran=True), self.said)
+
+    def test_remote_1_runs_the_remote_and_not_the_plan_checks(self) -> None:
+        self.gate = "remote: a.txt feeds tools/plan.py, which reads ext:plan (check plan)"
+        self.run_ship(remote=True)
+        self.assertEqual(([(ready_tools.HEAVY_CMD,)], [], []), (self.remote_cmds, self.plan_calls, self.portals))
 
     def test_remote_1_still_runs_the_full_remote(self) -> None:
         shipped = self.run_ship(remote=True)
