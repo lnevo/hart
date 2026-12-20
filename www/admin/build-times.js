@@ -227,6 +227,19 @@
     return { label: m.label, main, lines, trend: arrow ? arrow + " vs 7 days before (was " + wasText + ")" : "" };
   }
 
+  /* One line per measure for the headquarters card: {label, value, arrow}. Under MIN_N the value is "not enough".
+     Time measures read "median · p90"; the arrow is on the median (or the rate). */
+  function line(m) {
+    const arrow = { up: "▲", down: "▼", same: "▶" }[m.trend] || "";
+    if (!m.enough) return { label: m.label, value: "not enough", arrow: "" };
+    const x = m.now;
+    const pct = r => Math.round(r * 100) + " %";
+    const value = m.id === "first" ? pct(x.rate)
+      : m.id === "golden" ? pct(x.rate) + " built"
+      : wall(x.median) + " · p90 " + wall(x.p90);
+    return { label: m.id === "checks" ? "PR checks" : m.label, value, arrow };
+  }
+
   /* Splits series ids into those with at least one point in the range and those with none. */
   function recorded(ids, rangeId, now) {
     const have = [], missing = [];
@@ -293,7 +306,7 @@
   }
 
   window.HartBuildTimes = {
-    RANGES, ROWS, MIN_N, load, series, stat, measures, tile, wall, recorded, outcomes, rows, compare, event, fmt, dateLabel,
+    RANGES, ROWS, MIN_N, load, series, stat, measures, tile, line, wall, recorded, outcomes, rows, compare, event, fmt, dateLabel,
     feed: () => state.feed,
     onLoad: fn => { state.listeners.push(fn); },
     ready: load()
