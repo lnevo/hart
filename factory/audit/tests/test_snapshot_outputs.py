@@ -476,15 +476,14 @@ class GitAdapter(unittest.TestCase):
 
 class PublicPageSources(unittest.TestCase):
     def test_each_generated_behind_page_may_differ_only_with_its_own_source(self) -> None:
+        # why: site/behind/jmri-additions.html needs no row: site/X may differ when the diff touches www/X
         contract = S.default_contract()
-        agents, additions = (
-            contract.kind_of("site/behind/agents.html"),
-            contract.kind_of("site/behind/jmri-additions.html"),
-        )
+        agents = contract.kind_of("site/behind/agents.html")
         self.assertEqual((agents.name, agents.source), ("source", ("www/behind/agents.html", "wiki/rulings.toml")))
-        self.assertEqual((additions.name, additions.source), ("source", ("www/behind/jmri-additions.html",)))
+        self.assertEqual(contract.kind_of("site/behind/jmri-additions.html").name, "bytes")
         index = contract.kind_of("site/search-index.json")
-        self.assertEqual(set(index.source), set(agents.source) | set(additions.source))
+        others = {"www/behind/jmri-additions.html", "jmri/layouts/hart/output/tables.xml"}
+        self.assertEqual(set(index.source), set(agents.source) | others)
         self.assertEqual(contract.kind_of("site/behind/other.html").name, "bytes")
 
 
