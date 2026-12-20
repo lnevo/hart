@@ -305,9 +305,9 @@ class Shell(unittest.TestCase):
             for i in (0, 1):
                 (jobs / f"{i}.rc").write_text("0\n", encoding="utf-8")
                 (jobs / f"{i}.time").write_text("5\n", encoding="utf-8")
+            # why: a folder under a plain file cannot be made by anyone; chmod 0o500 does not stop root (a cloud box)
             locked = Path(tmp) / "locked"
-            locked.mkdir()
-            locked.chmod(0o500)
+            locked.write_text("not a folder\n", encoding="utf-8")
             folder_log = Path(tmp) / "a-folder"
             folder_log.mkdir()
             try:
@@ -331,7 +331,7 @@ class Shell(unittest.TestCase):
                         self.assertEqual(runner, "check")
                         self.assertIn(said, what)
             finally:
-                locked.chmod(0o700)
+                locked.unlink()
 
     def test_a_helper_that_does_not_source_leaves_an_err_line_and_make_panels_unchanged(self):
         guard = (ROOT / "tools/hosts/profile_tables_guard.sh").read_text(encoding="utf-8")
