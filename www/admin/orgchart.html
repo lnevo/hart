@@ -734,7 +734,9 @@ fetch("/status/data/headquarters.json", { cache: "no-store", credentials: "same-
   put("grok", "oc-grok"); put("codex", "oc-codex"); put("claude", "oc-claude");
   const api = d && d.api_spend;
   const spent = document.getElementById("oc-api"), when = document.getElementById("oc-api-r");
-  if (spent) spent.textContent = api && typeof api.spent === "number" && typeof api.cap === "number" ? "$" + Math.round(api.spent * 100) / 100 + " of $" + api.cap : "not recorded";
+  const left = api && typeof api.left === "number" && typeof api.cap === "number";
+  const plain = api && typeof api.spent === "number" && typeof api.cap === "number";
+  if (spent) spent.textContent = left ? "$" + api.left.toFixed(2) + " left of $" + api.cap + " (estimate) · read " + day(api.read_at) : plain ? "$" + Math.round(api.spent * 100) / 100 + " of $" + api.cap : "not recorded";
   if (when) when.textContent = api ? day(api.resets_at) : "not recorded";
 }).catch(() => {});
 </script>
