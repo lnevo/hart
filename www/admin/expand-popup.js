@@ -165,6 +165,12 @@
       wait.append(more);
       wait.hidden = false;
       frame.hidden = true;
+      // why: say what the server answered, so a sign-in redirect and a frame block are told apart without a debugger
+      fetch(plain.href, { credentials: "same-origin", redirect: "manual", cache: "no-store" }).then(function (r) {
+        var h = ["status " + (r.type === "opaqueredirect" ? "redirect (sign-in)" : r.status)];
+        ["x-frame-options", "content-security-policy"].forEach(function (k) { if (r.headers.get(k)) h.push(k + ": " + r.headers.get(k)); });
+        wait.insertBefore(document.createTextNode("(" + h.join("; ") + ") "), more);
+      }, function () {});
     }
 
     frame.addEventListener("load", function () {

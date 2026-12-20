@@ -1336,7 +1336,11 @@ const $=id=>document.getElementById(id);
   ageSel.addEventListener("change", () => { ageFilter = ageSel.value; savePref("age", ageFilter); pageIndex = 0; if (currentFeed) partitionRows(true); });
   // Pop out: the same page with ?board=pop, in its own window; a button, so Enter and Space open it
   document.getElementById("led-pop").addEventListener("click", () => {
-    const w = window.open(window.HARTBoardWindow.popoutUrl(location.href), "hart-duty-board", "popup,width=1400,height=800");
+    // the window is the card's own size, kept inside the screen (a phone screen is the limit at 390 px)
+    const card = document.getElementById("duty-board").getBoundingClientRect();
+    const width = Math.max(320, Math.min(Math.ceil(card.width) + 32, screen.availWidth));
+    const height = Math.max(240, Math.min(Math.ceil(card.height) + 32, screen.availHeight));
+    const w = window.open(window.HARTBoardWindow.popoutUrl(location.href), "hart-duty-board", "popup,width=" + width + ",height=" + height);
     if (w) w.focus();
   });
   allBtn.addEventListener("click", () => { showAll = !showAll; savePref("all", showAll ? "1" : ""); pageIndex = 0; if (currentFeed) { partitionRows(false); scheduleRotate(); } });

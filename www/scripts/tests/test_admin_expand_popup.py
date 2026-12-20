@@ -51,6 +51,16 @@ class ExpandPopup(unittest.TestCase):
         self.assertRegex(js, r"function fail\(text\) \{[^}]*?frame\.hidden = true;")
         self.assertNotRegex(js, r"catch \(err\) \{ wait\.textContent")
 
+    def test_a_failed_frame_reports_the_server_answer(self):
+        js = (ADMIN / "expand-popup.js").read_text(encoding="utf-8")
+        for needle in ('redirect: "manual"', "x-frame-options", "content-security-policy"):
+            self.assertIn(needle, js)
+
+    def test_the_duty_board_window_takes_the_card_size(self):
+        home = (ADMIN / "index.html").read_text(encoding="utf-8")
+        self.assertNotIn("width=1400,height=800", home)
+        self.assertIn('getElementById("duty-board").getBoundingClientRect()', home)
+
 
 if __name__ == "__main__":
     unittest.main()
