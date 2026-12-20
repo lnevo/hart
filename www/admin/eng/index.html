@@ -1867,10 +1867,10 @@ function trains() {
   if (L.ready) {
     const g = L.ready, pts = [[0, "checks", "Start"]];
     g.segs.forEach(sg => { pts.push([sg.from, sg.station, "Enters " + sg.station]); pts.push([sg.to, sg.station, sg.station + " done"]); });
-    /* The gate step of this run (the remote check.sh run on the Windows box, with its lock wait), when it took long enough to see. */
+    /* The gate step of this run (the remote check.sh run on the Windows box), when it took long enough to see. */
     if (g.gate) { pts.push([g.gate.from, "unit", "Gate starts"]); pts.push([g.gate.to, "unit", "Gate done"]); }
     pts.push([g.total, "unit", "Make ready done, total " + secs(g.total)]);
-    list.push({ cache: "single", name: "Make ready", when: g.when, pts, total: g.total, note: g.gate ? { from: g.gate.from, to: g.gate.to, station: "unit", text: "Windows gate (full check.sh + lock wait) " + secs(g.gate.to - g.gate.from) } : null });
+    list.push({ cache: "single", name: "Make ready", when: g.when, pts, total: g.total, note: g.gate ? { from: g.gate.from, to: g.gate.to, station: "unit", text: "Windows gate · full check.sh · " + secs(g.gate.to - g.gate.from) } : null });
   }
   [["static-warm", "static", "warm", "Make static, warm"], ["static-cold", "static", "cold", "Make static, cold"],
    ["panels-warm", "panels", "warm", "Make panels, warm"], ["panels-cold", "panels", "cold", "Make panels, cold"]].forEach(([id, station, cache, name]) => {
