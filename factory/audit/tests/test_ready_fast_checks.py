@@ -74,7 +74,7 @@ class Ship(ReadyCase):
         self.assertEqual(["public-text"], self.ran_steps())  # why: the light step ran after both failures
 
     def test_all_passing_runs_the_tests_golden_and_remote_as_before(self) -> None:
-        shipped = self.ship_with((PASSES, marker(self.ran, "make static")))
+        shipped = self.ship_with((PASSES, marker(self.ran, "make static")), remote=True)
         self.assertEqual(["make static", "changed tests"], self.ran_steps())
         self.assertEqual(1, len(self.golden))
         self.assertEqual([shipped.log], self.remote_calls)  # type: ignore[attr-defined]

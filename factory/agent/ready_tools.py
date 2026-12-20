@@ -244,7 +244,7 @@ def ci_skip_line(remote_ran: bool, path: Path = CI_SKIPS, left_to_ci: Sequence[C
     return "CI checks make ready skipped (GitHub runs them): " + "; ".join(f"{s.check}: {s.why}" for s in left)
 
 
-# why: D1214-b34d; the full check.sh, run by make ready only on the private-file gate or REMOTE=1, and its portal job
+# why: D1214-b34d, D1220-9fd5 A; the full check.sh, run by make ready only with REMOTE=1, and its portal job
 HEAVY_CMD = "./factory/check.sh"  # why: CHECK_ONLY would reach the unit jobs; test_check_sh_guards fails under it
 EXIT_BOX_DOWN = 3  # why: capacity.EXIT_BOX_DOWN, win_run.sh's exit when the box does not answer
 FAILED_JOB = re.compile(r"^--- (.+?) FAILED", re.M)
@@ -425,6 +425,10 @@ class Tools:
     """The parts the tests replace: GitHub, the remote run, the check commands and where logs go."""
 
     remote: Callable[[Path, Path, Sequence[str]], int] = default_remote  # why: F42; the third is tools.heavy_cmd
+    # why: D1220-9fd5 A; on a "remote:" verdict, the jobs and tests that read the plan, run here (ready_private.py)
+    plan_checks: Callable[[Path, Callable[[str], None]], None] = field(
+        default=lambda *a: load("ready_private.py").plan_checks(*a)
+    )
     gh_run: GhRun = default_gh
     pr_kind: Callable[[Path], str] = default_pr_kind
     private_gate: Callable[[Path], str] = default_private_gate

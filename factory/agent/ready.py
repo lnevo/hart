@@ -19,10 +19,10 @@ Run at the top of an agent worktree (under .claude/worktrees/); each step stops 
 5. ux changed pages and public text (CI alone runs the report cards gate); failures print together, then
    changed_tests.py and github_parity.py. CHECKS and the tests go to Windows when the Mac is busy (capacity.py).
 6. Commit changed regenerated outputs by name; push to the branch's own name (`-u`, never forced) unless origin moved.
-7. The gate, in one line. Process code (PROCESS_DIRS) is a draft gated on GitHub's `check`. Full runs `make remote
-   CMD="./factory/check.sh"` only when a changed path feeds a step that reads a private file (`changed_kind.py --git
-   --private`) or with REMOTE=1, logged to LOG_DIR; it must end ALL PASSED, else no PR opens. Else GitHub's `check` runs
-   the suites (D1214-b34d), a full change runs the portal check here (CI skips it), the PR is a draft, a line names skips.
+7. The gate, in one line. REMOTE=1 runs `make remote CMD="./factory/check.sh"`, logged to LOG_DIR; it must end ALL
+   PASSED, else no PR opens. When a changed path feeds a step that reads a private file (`changed_kind.py --git
+   --private`), the plan checks run here (ready_private.py, D1220-9fd5 A). GitHub's `check` runs the suites (D1214-b34d),
+   a full change runs the portal check here (CI skips it), the PR is a draft, a line names skips.
 8. Open the PR with TITLE (default: MSG's first line), BODY or BODY_FILE, the Overlap lines (ready_overlap.py) and the
    footer. With the PR open, the body goes under `## Update <date time>` at the end of its description (or replaces it,
    REPLACE_BODY=1); the title stays. An untracked BODY_FILE in the worktree is then removed. Print number, head, log.
@@ -148,7 +148,7 @@ from ready_github import (  # noqa: E402,F401
     refuse_finished,
     check_probes,
     fast_checks,
-    remote_run,
+    gate_run,
     run_checks,
 )
 
@@ -665,7 +665,7 @@ def ready(repo: Path, req: Request, tools: Tools | None = None) -> Shipped:
     # why: F42; on fell=true check.sh skips the guards CHECKS ran, so its habits (no coverage record there) waits for CI
     placed = replace(tools, heavy_cmd=heavy_cmd(trim.fell))
     tools.progress("gate")
-    log = remote_run(repo, placed, branch, head) if gate.startswith("remote") else None
+    log = gate_run(repo, placed, branch, head, gate)  # why: make remote, the plan checks or neither
     if log is None and kind.startswith("full") and tools.portal:  # why: D1214-b34d; no Windows rerun of check.sh
         tools.say(tools.portal(repo))
     # why: a remote check.sh of a docs or light change runs no unit suite (check.sh's changed_kind.py paths)

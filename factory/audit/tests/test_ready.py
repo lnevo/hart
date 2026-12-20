@@ -24,13 +24,15 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/audit/tests")
 from ready_case import R, ReadyCase, sh  # noqa: E402
+import ready_github as G  # noqa: E402
+import ready_tools as T  # noqa: E402
 
 
 class Ships(ReadyCase):
     def test_a_full_change_commits_by_name_pushes_runs_remote_and_opens_the_pr(self) -> None:
         self.change()
         (self.wt / "b.txt").write_text("left alone\n")
-        shipped = self.ship()
+        shipped = self.ship(remote=True)
         self.assertEqual(7, shipped.pr)
         self.assertEqual(sh("git", "rev-parse", "HEAD", cwd=self.wt), shipped.head)
         self.assertEqual(shipped.head, sh("git", "rev-parse", "origin/agent/claude/topic", cwd=self.wt))
@@ -359,7 +361,9 @@ class MsgFile(ReadyCase):
         os.chdir(self.wt)
         self.addCleanup(os.chdir, cwd)
         tools = self.tools()
-        with mock.patch.object(R, "Tools", lambda: tools):
+        # why: ship() sets the real portal check; a full change that ran no make remote runs it
+        portal = mock.patch.object(R, "default_portal", lambda _repo: "portal build: stand-in")
+        with mock.patch.object(R, "Tools", lambda: tools), portal:
             with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
                 return R.main(list(argv))
 
@@ -382,7 +386,7 @@ class MsgFile(ReadyCase):
         self.remote_text = "--- unit FAILED\nFAILED\n"
         self.change()
         with self.assertRaisesRegex(R.ReadyError, "ALL PASSED"):
-            self.ship()
+            self.ship(remote=True)
         self.assertFalse(any(c[:2] == ["pr", "create"] for c in self.gh.calls))
 
     def test_a_failed_remote_run_names_its_failed_jobs_and_both_logs(self) -> None:
@@ -392,7 +396,7 @@ class MsgFile(ReadyCase):
         )
         self.change()
         with self.assertRaises(R.ReadyError) as caught:
-            self.ship()
+            self.ship(remote=True)
         text = str(caught.exception)
         self.assertIn("failed jobs: unit-a, panels-x;", text)
         self.assertIn("remote log: /cache/remote-logs/b-1.log (failed: unit-a, panels-x)", text)
@@ -423,20 +427,37 @@ class MsgFile(ReadyCase):
 
 
 class Gates(ReadyCase):
-    """Which gate a change gets: make remote when a changed path feeds a check that reads private files, else
-    GitHub's check on a draft PR; docs and light changes as before; REMOTE=1 forces the remote run."""
+    """Which gate a change gets: the plan checks on the Mac and GitHub's check on a draft when a changed path feeds a
+    check that reads private files, else GitHub's check on a draft; docs and light as before; REMOTE=1: make remote."""
 
     def creates(self) -> list[list[str]]:
         return [c for c in self.gh.calls if c[:2] == ["pr", "create"]]
 
-    def test_a_private_read_runs_the_remote_and_opens_a_ready_pr(self) -> None:
+    def test_a_private_read_runs_the_plan_checks_not_the_remote_and_opens_a_draft(self) -> None:
         said: list[str] = []
         self.change()
         shipped = self.ship(say=said.append)
-        self.assertEqual(1, len(self.remote_calls))
-        self.assertEqual((self.gate, False), (shipped.gate, shipped.draft))
-        self.assertIn(self.gate, said)
-        self.assertNotIn("--draft", self.creates()[0])
+        self.assertEqual(([], [self.wt]), (self.remote_calls, self.plan_calls))
+        want = f"plan checks: a.txt feeds tools/plan.py, which reads ext:plan (check plan); {G.PLAN_NOTE}"
+        self.assertEqual((want, True, None), (shipped.gate, shipped.draft, shipped.log))
+        self.assertIn(want, said)
+        self.assertIn("plan checks: stand-in passed", said)
+        self.assertIn("--draft", self.creates()[0])
+        self.assertIn(R.DRAFT_NOTE, self.gh.bodies[0])
+
+    def test_failed_plan_checks_stop_before_the_pr(self) -> None:
+        self.plan_error = "plan checks: 1 of 5 failed; no PR opens"
+        self.change()
+        with self.assertRaisesRegex(R.ReadyError, "1 of 5 failed"):
+            self.ship()
+        self.assertEqual([], self.creates())
+        self.assertEqual([], self.remote_calls)
+
+    def test_a_full_change_after_the_plan_checks_runs_the_portal_check_here(self) -> None:
+        said: list[str] = []
+        self.change()
+        self.ship(say=said.append, portal=lambda _repo: "portal build: stand-in")
+        self.assertIn("portal build: stand-in", said)
 
     def test_the_signal_twin_note_joins_the_gate_line_and_never_gates(self) -> None:
         """TWIN_NOTE gets the branch's paths on stdin; its line is added to the gate, and a failure adds nothing."""
@@ -451,9 +472,9 @@ class Gates(ReadyCase):
                 said: list[str] = []
                 self.change(text=f"changed {len(want)}\n")
                 shipped = self.ship(say=said.append)
-                self.assertEqual(self.gate + want, shipped.gate)
-                self.assertIn(self.gate + want, said)
-                self.assertEqual(i + 1, len(self.remote_calls))  # the note never changes the gate
+                self.assertTrue(shipped.gate.startswith(G.PLAN_GATE) and shipped.gate.endswith(G.PLAN_NOTE + want))
+                self.assertIn(shipped.gate, said)
+                self.assertEqual(i + 1, len(self.plan_calls))  # the note never changes the gate
 
     def test_no_private_read_skips_the_remote_and_opens_a_draft(self) -> None:
         said: list[str] = []
@@ -476,6 +497,12 @@ class Gates(ReadyCase):
         self.assertEqual(1, len(self.remote_calls))
         self.assertEqual(("remote: REMOTE=1 asks for it", False), (shipped.gate, shipped.draft))
         self.assertNotIn("--draft", self.creates()[0])
+
+    def test_remote_1_on_a_private_read_runs_the_full_remote_and_no_plan_checks(self) -> None:
+        self.change()
+        shipped = self.ship(remote=True)
+        self.assertEqual((1, [], (T.HEAVY_CMD,)), (len(self.remote_calls), self.plan_calls, self.remote_cmds[0]))
+        self.assertEqual(self.remote_calls, [shipped.log])
 
     def test_remote_1_forces_it_on_a_light_change_too(self) -> None:
         self.kind = "light: map presets"
@@ -535,12 +562,12 @@ class Gates(ReadyCase):
                 self.assertEqual([], self.remote_calls)
                 self.assertEqual(kind.startswith("full"), shipped.draft)
 
-    def test_a_gate_line_with_no_verdict_runs_the_remote(self) -> None:
+    def test_a_gate_line_with_no_verdict_runs_the_plan_checks(self) -> None:
         self.gate = "Traceback (most recent call last):"
         self.change()
         shipped = self.ship()
-        self.assertEqual(1, len(self.remote_calls))
-        self.assertTrue(shipped.gate.startswith("remote: the private-reads check printed no verdict"))
+        self.assertEqual(([], 1), (self.remote_calls, len(self.plan_calls)))
+        self.assertTrue(shipped.gate.startswith("plan checks: the private-reads check printed no verdict"))
 
     def test_a_private_gate_that_cannot_run_says_remote(self) -> None:
         # the scratch worktree has no factory/ci/changed_kind.py: python3 fails, and the gate fails toward the remote

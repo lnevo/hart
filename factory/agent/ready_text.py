@@ -28,8 +28,8 @@ TAKEOVER_BRANCH = re.compile(r"agent/claude/takeover-(?P<slug>[a-z0-9][\w-]*?)-\
 # why: read as eta.LANE_START reads a first line; "Lane-based" or "Lane briefs" is prose
 LANE_FIRST = re.compile(r"\s*Lane(?::|[ \t]+" + work_state.ID + r"\b)")
 DRAFT_NOTE = (
-    "GitHub's check is the gate: no changed path feeds a check step that reads private files, so `make "
-    "ready` ran no `make remote` and opened this PR as a draft; `make land` marks it ready once `check` "
+    "GitHub's check is the gate: `make ready` ran no `make remote` (any check step that reads private files "
+    "ran on the Mac first) and opened this PR as a draft; `make land` marks it ready once `check` "
     "passed."
 )
 
@@ -139,13 +139,18 @@ def with_session(attribution: Attribution, path: Path, env_session: str) -> Attr
 
 
 LIGHT_NOTE = "`make pr-kind` printed `light`."
+# why: the draft note before D1220-9fd5 A, still in the PRs opened before it; a rerun drops it as footer
+OLD_DRAFT_NOTE = (
+    "GitHub's check is the gate: no changed path feeds a check step that reads private files, so `make "
+    "ready` ran no `make remote` and opened this PR as a draft; `make land` marks it ready once `check` passed."
+)
 FOOTER_MARKER = "<!-- ready-footer -->"
 FOOTER_LINE = re.compile(
     r"Generated with|^Co-Authored-By:|claude\.ai/code/session_|^"
     + re.escape(LIGHT_NOTE)
-    + "$|^"
-    + re.escape(DRAFT_NOTE)
-    + "$"
+    + "$|^("
+    + "|".join(map(re.escape, (DRAFT_NOTE, OLD_DRAFT_NOTE)))
+    + ")$"
 )
 
 

@@ -132,6 +132,8 @@ class ReadyCase(unittest.TestCase):
         self.remote_text = "--- unit ok\nALL PASSED\n"
         self.kind = "full: code changed"
         self.gate = "remote: a.txt feeds tools/plan.py, which reads ext:plan (check plan)"
+        self.plan_calls: list[Path] = []
+        self.plan_error = ""  # why: a ReadyError's text from the plan checks stand-in; "" passes
 
     @staticmethod
     def configure(repo: Path) -> None:
@@ -144,9 +146,16 @@ class ReadyCase(unittest.TestCase):
         log.write_text(self.remote_text)
         return 0
 
+    def plan_checks(self, repo: Path, say: Any) -> None:
+        self.plan_calls.append(repo)
+        if self.plan_error:
+            raise R.ReadyError(self.plan_error)
+        say("plan checks: stand-in passed")
+
     def tools(self, **over: Any) -> Any:
         made = dict(
             remote=self.remote,
+            plan_checks=self.plan_checks,
             gh_run=self.gh,
             pr_kind=lambda repo: self.kind,
             private_gate=lambda repo: self.gate,
