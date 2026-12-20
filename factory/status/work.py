@@ -227,7 +227,9 @@ def open_pr_rows(prs: list[dict[str, Any]]) -> list[dict[str, Any]]:
     ]
 
 
-def with_projects(merged: list[dict[str, Any]], prs: list[dict[str, Any]], resolver: owners.Resolver) -> list[dict[str, Any]]:
+def with_projects(
+    merged: list[dict[str, Any]], prs: list[dict[str, Any]], resolver: owners.Resolver
+) -> list[dict[str, Any]]:
     # why: the duty board stripes an ARRIVED row by project; each merge names it by the PR's Lane line, on any line
     bodies = {p["number"]: p for p in prs if p.get("state") == "MERGED"}
     return [
