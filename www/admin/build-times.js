@@ -15,9 +15,8 @@
   ];
   /* Fewer samples than this in a range are not enough to compare two ranges. */
   const MIN_N = 5;
-  /* Clean start (owner, 2026-12-19): the top-row measures ignore every point before this. It is just after the last
-     recorder fix of lane H2 (the golden-build seconds, PR 2852) merged at 16:51 EST; the golden-build seconds of the
-     gates after it are the first right ones. Change it here only. */
+  /* Clean start (owner, moved 2026-12-20): the top-row measures ignore every point before this. It is the merge of
+     JOB19-5 (PR 2902), the later of JOB19-4 (PR 2901) and JOB19-5. Change it here only. */
   const CLEAN_START = "2026-12-20T07:13:16Z";
   const CLEAN_MS = Date.parse(CLEAN_START);
   /* "20 Dec": the clean start as the pages print it (UTC date, so it reads the same everywhere). */
