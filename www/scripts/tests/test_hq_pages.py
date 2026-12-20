@@ -109,7 +109,9 @@ class HeadquartersPages(unittest.TestCase):
 
     def test_superintendent_lanes_keep_their_bars_when_the_live_table_replaces_the_sample(self) -> None:
         text = (WWW / "admin/super/index.html").read_text(encoding="utf-8")
-        self.assertIn('hqTable(["Project", "Lane", hqLaneScale(now)', text, "the live table keeps the time scale column")
+        self.assertIn(
+            'hqTable(["Project", "Lane", hqLaneScale(now)', text, "the live table keeps the time scale column"
+        )
         self.assertIn('mount(hqLanesHost, "super-lanes"', text, "the lanes bar has its own saved choice")
         filters = (WWW / "admin/filters.js").read_text(encoding="utf-8")
         self.assertIn('key === "super-lanes" ? "project"', filters, "lanes default to grouped by project")
