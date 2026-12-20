@@ -263,7 +263,8 @@ def waits_of(group: list[list[str]], waits: list[list[str]]) -> tuple[int, int, 
     if run:
         return sum(secs(c) for c in waits if detail(c).get("run") == run), 0, 0
     first, last, place = group[0][0], group[-1][0], group[0][6]
-    mine = [c for c in waits if len(c) > 6 and c[6] == place and first < c[0] <= last]
+    # why: a wait row with its own run= word belongs to a newer run, never to this one
+    mine = [c for c in waits if len(c) > 6 and c[6] == place and first < c[0] <= last and not detail(c).get("run")]
     tests = next((c for c in group if c[2] == "tests"), None)
     if tests is None:
         return sum(map(secs, mine)), sum(map(secs, mine)), 0

@@ -297,6 +297,8 @@ class ReadyWaits(unittest.TestCase):
             row("2026-12-19T03:00:00Z", "heavy-load", 99, runner="wait", via="wt"),
             row("2026-12-19T01:03:50Z", "land-ci", 99, runner="wait", via="wt"),
         ]
+        # why: another run's wait row in the same worktree and window
+        rows.append(detailed("2026-12-19T01:03:45Z", "wait", "heavy-slot", 99, "run=r9"))
         got = feed.ready_series(sorted(rows))
         self.assertEqual(got["ready-total"], [["2026-12-19T01:07:00Z", 720]])
         self.assertEqual(got["ready-wait"], [["2026-12-19T01:07:00Z", 80]])
