@@ -140,9 +140,8 @@ def merged_project(pr: Mapping[str, Any], resolver: Resolver) -> str:
             who = resolver.pr({**pr, "body": line, "state": "MERGED"})
             if who.project:
                 return who.project
-            return "one-off-" + topic_slug(
-                who.topic or topic_of(str(pr.get("title", ""))) or topic_of(tail(str(pr.get("headRefName", ""))))
-            )
+            topic = who.topic or topic_of(str(pr.get("title", ""))) or topic_of(tail(str(pr.get("headRefName", ""))))
+            return "one-off-" + topic_slug(topic) if topic else ""
     return ""
 
 
