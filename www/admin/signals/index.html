@@ -666,12 +666,12 @@ dialog.clients td,dialog.clients th{color:var(--fg);padding:.3em .5em;text-align
 <div id="status" hidden></div>
 <div class="stats" id="stats"></div>
 <div id="lamps"><span id="jmri-line">…</span> <span id="lamp-mqtt">● MQTT</span><span id="lamp-bridge">● Bridge</span><span id="lamp-lcos">● LCOS</span><span id="lamp-cs">● CS</span><a href="https://auth.hartrailroad.com/">Pocket ID ↗</a></div><nav id="nav"></nav>
-<div class="console"><section class="panel" id="meshnet" hidden>
+<div class="console"><div id="meshtab" data-view="mesh" data-view-title="Mesh"><section class="panel" id="meshnet" hidden>
 <div class="head"><h2>Mesh</h2><span class="note" id="meshwhen">…</span></div>
 <figure><div class="meshwrap" id="meshsvg"></div><div class="tree" id="meshlist"></div><figcaption class="chankey" id="meshcap"></figcaption></figure>
 <dialog class="clients" id="clientpop" aria-labelledby="poptitle"><div class="dh"><div><h3 id="poptitle"></h3><span class="note" id="popsub"></span></div><button type="button" id="popclose">Close</button></div><div class="db" id="popbody"></div></dialog>
 </section>
-<section class="panel pad" id="channels"><h2>Wi-Fi channels</h2><p>Blue · Orbi &nbsp; <span class="gold">Gold · MT3000</span> &nbsp; Dashed · inferred backhaul &nbsp; Shaded · radar check (DFS)</p><div id="bands" class="charts"></div><details><summary>Radio table</summary><div class="scroll" id="radios"></div></details></section><div class="layout" id="mesh">
+<section class="panel pad" id="channels"><h2>Wi-Fi channels</h2><p>Blue · Orbi &nbsp; <span class="gold">Gold · MT3000</span> &nbsp; Dashed · inferred backhaul &nbsp; Shaded · radar check (DFS)</p><div id="bands" class="charts"></div><details><summary>Radio table</summary><div class="scroll" id="radios"></div></details></section></div><div class="layout" id="mesh">
 <div class="panel">
 <div class="head"><h2>Mesh</h2><div class="key push"><span><i></i>Healthy</span><span><i class="stop"></i>Fault</span></div><button class="red" onclick="selectNode(13,true)">Sample · 1 fault · Backups ↗</button></div>
 <div class="map" id="map"></div>
@@ -704,6 +704,7 @@ dialog.clients td,dialog.clients th{color:var(--fg);padding:.3em .5em;text-align
 <footer>HART Railroad · <span class="push">Sample · 3,912 checks since Dec 3 at 00:05 ET · Built Dec 16 at 14:01 ET</span><a href="#status">JMRI status</a><a href="#status">Back to top ↑</a></footer>
 <script src="/status/shared/portal.js"></script>
 <script src="/status/shared/mesh.js"></script>
+<script src="/admin/expand-popup.js"></script>
 <script>
 const el=id=>document.getElementById(id)
 const table=(heads,rows)=>'<table><thead><tr>'+heads.split('|').map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table>'
@@ -711,6 +712,8 @@ const links={status:'Status now',mesh:'Mesh',latency:'Latency & usage',days:'Day
 el('nav').innerHTML=Object.entries(links).map(([id,t])=>'<a href="#'+id+'">'+t+'</a>').join('')
 function activate(){
 let id=location.hash.slice(1)||'status'
+// ?view=mesh is the expand popup of the GM network timetable: the Mesh tab, forced active and shown whole (the page then hides all else)
+if(new URLSearchParams(location.search).get('view')==='mesh')id='mesh'
 if(id==='milestones')id='alerts'
 if(id==='network')id='status'
 const jump=id
