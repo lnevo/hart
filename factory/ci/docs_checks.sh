@@ -53,6 +53,12 @@ if ! unit_forced="$("$PY" factory/ci/unit_env.py --forced)" || [[ "$unit_forced"
 fi
 while IFS= read -r v; do
   if [[ "$v" != *=* || ! "${v%%=*}" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]; then
+    echo "STOP: factory/ci/unit_env.py --forced printed '$v', not NAME=value; no docs check ran"
+    exit 2
+  fi
+done <<<"$unit_forced"
+while IFS= read -r v; do
+  if [[ "$v" != *=* || ! "${v%%=*}" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]; then
     echo "STOP: factory/ci/unit_env.py --defaults printed '$v', not NAME=value; no docs check ran"
     exit 2
   fi

@@ -254,6 +254,8 @@ class EventLogOff(unittest.TestCase):
             "import sys; sys.exit(1)",
             "print('GITHUB_REF')",
             "print('A B=1') if '--defaults' in sys.argv else print('X')",
+            "print('HART_EVENTS_DIR=off') if '--defaults' in sys.argv else print('HART_WIN_SSH=unit@x.invalid\\nbad line') if '--forced' in sys.argv else print('X')",
+            "print('HART_EVENTS_DIR=off') if '--defaults' in sys.argv else print('A B=1') if '--forced' in sys.argv else print('X')",
         ):
             with self.subTest(body=body):
                 (self.root / "factory/ci/unit_env.py").write_text(f"import sys\n{body}\n")

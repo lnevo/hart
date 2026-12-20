@@ -291,8 +291,7 @@ collect() {
 UNIT_UNSET=()
 if ! unit_cleared="$("$PY" factory/ci/unit_env.py)" || [[ -z "$unit_cleared" ]]; then echo "STOP: factory/ci/unit_env.py listed no variable (its error is above); no check ran"; exit 2; fi
 while IFS= read -r v; do UNIT_UNSET+=(-u "$v"); done <<<"$unit_cleared"
-# It gets the NAME=value lines of `unit_env.py --defaults` (HART_EVENTS_DIR=off: no test writes the real event log)
-# unless this run set that name to a value of its own.
+# It gets the `unit_env.py --defaults` NAME=value lines (HART_EVENTS_DIR=off: no test writes the real event log) unless set.
 UNIT_SET=()
 if ! unit_defaults="$("$PY" factory/ci/unit_env.py --defaults)" || [[ -z "$unit_defaults" ]]; then
   echo "STOP: factory/ci/unit_env.py --defaults listed no variable (its error is above); no check ran"
@@ -306,9 +305,9 @@ while IFS= read -r v; do
   fi
   [[ -n "${!n:-}" ]] || UNIT_SET+=("$v")
 done <<<"$unit_defaults"
-# The NAME=value lines of `unit_env.py --forced` (HART_WIN_SSH) replace whatever this run exported.
+# `unit_env.py --forced` lines (HART_WIN_SSH) replace what this run exported.
 if ! unit_forced="$("$PY" factory/ci/unit_env.py --forced)" || [[ "$unit_forced" != *=* ]]; then echo "STOP: unit_env.py --forced listed no NAME=value; no check ran"; exit 2; fi
-while IFS= read -r v; do UNIT_SET+=("$v"); done <<<"$unit_forced"
+while IFS= read -r v; do [[ "$v" =~ ^[A-Za-z_][A-Za-z0-9_]*= ]] || { echo "STOP: unit_env.py --forced printed '$v', not NAME=value; no check ran"; exit 2; }; UNIT_SET+=("$v"); done <<<"$unit_forced"
 unit() {
   local name="$1"
   shift
