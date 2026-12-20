@@ -31,7 +31,16 @@
       "Bash(/Users/lnevo/.cache/hart/venv-3.15/bin/python jmri/build/schematic/check_approved.py)",
       "Bash(/Users/lnevo/.cache/hart/venv-3.15/bin/python jmri/build/schematic/check_approved.py --check)",
       "Bash(/Users/lnevo/.cache/hart/venv-3.15/bin/python factory/repo/pipeline_query.py *)",
-      "Bash(make orient)"
+      "Bash(make orient)",
+      "Bash(git fetch *)",
+      "Bash(git worktree list)",
+      "Bash(gh api repos/lnevo/hart/actions/runs)",
+      "Bash(gh api repos/lnevo/hart/actions/runs/*/jobs)",
+      "Bash(gh api repos/lnevo/hart/actions/runs/*/logs)",
+      "Bash(gh api repos/lnevo/hart/actions/jobs/*)",
+      "Bash(gh api repos/lnevo/hart/pulls/2780)",
+      "Bash(gh api repos/lnevo/hart/issues/2780/comments*)",
+      "mcp__claude-code-remote__subscribe_pr_activity"
     ],
     "deny": [
       "Skill(anthropic-skills:deep-research)"
