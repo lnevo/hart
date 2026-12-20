@@ -208,6 +208,7 @@ class Logs:
     flow: Flow | None = None
     trees: list[unowned.Tree] | None = None  # why: live worktrees, for the Unowned project's worktree-only lanes
     files: Callable[[int], list[str]] | None = None  # why: a merged PR's files, for owners.by_files
+    late_bodies: Callable[[date], list[dict[str, Any]]] | None = None  # why: bodies of merges the PR read missed
 
 
 def open_pr_rows(prs: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -224,6 +225,39 @@ def open_pr_rows(prs: list[dict[str, Any]]) -> list[dict[str, Any]]:
         }
         for p in prs
         if p["state"] == "OPEN"
+    ]
+
+
+BOARD_DAYS = 2  # why: the duty board shows today's merges; two days back leaves room across midnight and a late build
+
+
+def late_bodies(since: date) -> list[dict[str, Any]]:
+    # why: one search for the merges the 200-PR read missed, with their bodies; [] when GitHub cannot answer
+    out = merge_flow._gh(
+        gh_gate.run,
+        [
+            *("pr", "list", "--repo", merge_flow.REPO_SLUG, "--state", "merged", "--search", f"merged:>={since}"),
+            *("--limit", "500", "--json", "number,title,headRefName,body,mergedAt"),
+        ],
+    )
+    return [{**p, "state": "MERGED"} for p in out or []]
+
+
+def with_projects(
+    merged: list[dict[str, Any]],
+    prs: list[dict[str, Any]],
+    resolver: owners.Resolver,
+    now: datetime,
+    late: Callable[[date], list[dict[str, Any]]] | None = None,
+) -> list[dict[str, Any]]:
+    # why: the duty board stripes an ARRIVED row by project; each merge names it by the PR's Lane line, on any line
+    bodies = {p["number"]: p for p in prs if p.get("state") == "MERGED"}
+    since = (now - timedelta(days=BOARD_DAYS)).date()
+    if late is not None and any(m.get("number") not in bodies and m["at"][:10] >= since.isoformat() for m in merged):
+        bodies = {p["number"]: p for p in late(since)} | bodies  # why: the PR read's own copy wins
+    return [
+        {**m, "project": owners.merged_project(bodies[m["number"]], resolver)} if m.get("number") in bodies else m
+        for m in merged
     ]
 
 
@@ -270,6 +304,8 @@ def build(logs: Logs, now: datetime, name_check: decisions.NameCheck | None = No
     else:  # why: GitHub's merge search failed; the PRs read by date still give the window's merges
         merged = [merge_flow.merge_record(p) for p in prs if p["state"] == "MERGED"]
     merged = [m for m in merged if m["at"][:10] >= since.isoformat()]
+    resolver = owners.Resolver(logs.pages, pr_lane, logs.files, logs.archived)
+    merged = with_projects(merged, prs, resolver, now, logs.late_bodies)
     projects_json = lane_waits.annotate([asdict(p) for p in projects], prs, starts, now)
     return {
         "schema": SCHEMA,
@@ -370,7 +406,7 @@ def main(argv: list[str] | None = None) -> int:
     logs = Logs(
         evs, prs, pages, hook_blocks(since=now - timedelta(days=1)), main, archived,
         asked=asked, coordinators=coordinators, flow=flow, trees=trees,
-        files=owners.merged_files(REPO),
+        files=owners.merged_files(REPO), late_bodies=late_bodies,
     )  # fmt: skip
     with steps.step("work.build"):
         data = build(logs, now)
