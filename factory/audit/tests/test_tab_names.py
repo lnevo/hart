@@ -110,9 +110,7 @@ class LeadLine(Base):
     def test_a_title_with_a_comma_falls_back_to_the_name(self) -> None:
         self.assertIn("\nLead: hart-12, since ", self.run_takeover("naming, lead"))
 
-    def test_make_takeover_numbers_the_title_another_running_session_holds(self) -> None:
-        self.claim("naming lead", self.other, "0badf00d-other")
-        self.assertEqual("naming lead 2", lanes.lead_title("naming"))
+    def takeover_main(self) -> mock.Mock:
         with (
             mock.patch.object(lanes, "takeover", return_value=[]) as took,
             mock.patch.object(lanes, "require_project", side_effect=str),
@@ -120,8 +118,23 @@ class LeadLine(Base):
             mock.patch.object(sys, "stdout", io.StringIO()),
         ):
             self.assertEqual(lanes.main(["takeover", "naming"]), 0)
+        self.titled = titled
+        return took
+
+    def test_make_takeover_keeps_the_name_a_named_session_has_as_its_title(self) -> None:
+        took = self.takeover_main()
+        self.assertEqual("hart-12", took.call_args.args[0].title)
+        self.assertEqual(("hart-12",), self.titled.call_args.args)
+        self.assertEqual("hart-12", lanes.lead_title("naming", "hart-12"))
+
+    def test_make_takeover_gives_a_session_with_no_name_the_numbered_slug_lead_title(self) -> None:
+        self.claim("naming lead", self.other, "0badf00d-other")
+        (self.registry / f"{self.me}.json").write_text(json.dumps({"pid": self.me, "sessionId": "cc55ab76-me"}))
+        self.assertEqual("naming lead 2", lanes.lead_title("naming"))
+        with mock.patch.object(lanes, "lead_name", return_value=""):
+            took = self.takeover_main()
         self.assertEqual("naming lead 2", took.call_args.args[0].title)
-        self.assertEqual(("naming lead 2",), titled.call_args.args)
+        self.assertEqual(("naming lead 2",), self.titled.call_args.args)
         self.assertEqual("naming lead 2", session_line.own_title(None, self.titles))
 
 
