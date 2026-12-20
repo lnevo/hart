@@ -698,7 +698,7 @@ def compare(
         kind = contract.kind_of(q)
         pair = Pair(q, sa, sb, da, db, p)
         same, note = COMPARATORS[kind.name](pair, kind)
-        if not same and (why := _sourced(kind, renames)):
+        if not same and (why := _sourced(kind, renames, q)):
             same, note = True, why  # why: not behind `if renames`: an admin-only PR has no moves or counts
         if renames:
             same, note = renames.recheck(pair, kind.name, same, note)
@@ -724,7 +724,7 @@ def _only_on_one_side(
 ) -> list[str]:
     lines = []
     for p in sorted(paths):
-        if why := _sourced(contract.kind_of(p), renames):
+        if why := _sourced(contract.kind_of(p), renames, p):
             if notes is not None:
                 notes.append(f"{why} {how} {p} (source)")
         else:
@@ -732,11 +732,11 @@ def _only_on_one_side(
     return lines
 
 
-def _sourced(kind: Kind, renames: Any) -> str:
-    # why: a source kind differs only when the PR's diff (golden_counts.Explain.changed) touches its source globs;
-    # why: a compare without the diff (the CLI, a bare Renames) keeps it byte for byte
-    sourced = getattr(renames, "sourced", None)
-    hit = sourced(kind.source) if kind.name == "source" and sourced is not None else ""
+def _sourced(kind: Kind, renames: Any, path: str) -> str:
+    # why: a source kind differs only when the PR's diff (golden_counts.Explain.changed) touches its source globs, any
+    # why: site/X when it touches www/X (not with * or ?: glob_regex wildcards); no diff (CLI, bare Renames): bytes
+    www = ("www/" + path.removeprefix("site/"),) if path.startswith("site/") and not {"*", "?"} & set(path) else ()
+    hit = renames.sourced((kind.source if kind.name == "source" else ()) + www) if hasattr(renames, "sourced") else ""
     return f"the PR changes {hit}:" if hit else ""
 
 
