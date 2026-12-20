@@ -1883,7 +1883,7 @@ label = "ready_private.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/ready_private.py"
-desc = "make ready's plan checks (D1220-9fd5 A), run on the Mac on a `remote:` verdict of changed_kind.py --private in place of the full check.sh on Windows: each check.sh job whose script reads a private box of the map (changed_kind.private_sources; today levels-page and panels-plan-lengths) with its own command from manifest.py jobs check and SCHEMATIC_REQUIRED=1, then every test file found by its skipUnless(<plan>.exists(), \"the owner's plan ...\") skip, under unittest -v. It stops before the PR when the plan file (plan_lengths.PLAN, through plan_routes.plan_path) is absent, a step fails, a job prints SKIPPED or no plan file (both scripts exit 0 without the plan), or a plan test is reported skipped. GitHub's check runs the rest on the draft."
+desc = "make ready's plan checks (D1220-9fd5 A), run on the Mac on a `remote:` verdict of changed_kind.py --private in place of the full check.sh on Windows: each check.sh job whose script reads a private box of the map (changed_kind.private_sources; today levels-page and panels-plan-lengths) with its own command from manifest.py jobs check and SCHEMATIC_REQUIRED=1, then every test file found by its skipUnless(<plan>.exists(), \"the owner's plan ...\") skip, under unittest -v. It stops before the PR when a step fails, a job prints SKIPPED or no plan file (both scripts exit 0 without the plan), or a plan test is reported skipped. GitHub's check runs the rest on the draft."
 links = [
   { to = "factory/agent/ready_tools.py", label = "plan_checks (Tools.plan_checks)" },
 ]

@@ -20,12 +20,11 @@ PRIVATE_JOBS = (
     "print(*sorted(j for j, x in d.jobs.items() if x.script in s), sep='\\n')",
 )
 JOB_LINES = (PY, "factory/pipeline/manifest.py", "jobs", "check")  # why: check.sh's own "<job> <command>" lines
-# why: plan_lengths.PLAN (ANYRAIL_PLAN, else the owner's copy), the path the plan-reading scripts and tests use
-PLAN_PATH = (PY, "-c", "import plan_routes; print(plan_routes.plan_path())")
-SEARCH_PATH = {PRIVATE_JOBS: "factory/ci", PLAN_PATH: "jmri/layouts/hart/scripts"}
+SEARCH_PATH = {PRIVATE_JOBS: "factory/ci"}
 # why: the test files that skip where the plan is absent (GitHub), found by that skip, not by name
 PLAN_SKIP = re.compile(r"""@unittest\.skipUnless\(\s*\w+\.exists\(\),\s*"the owner's plan""")
-# why: plan_lengths.py and levels_svg.py exit 0 without the plan; their words are the only sign (F17: no silent pass)
+# why: plan_lengths.py and levels_svg.py exit 0 without the plan file; their words are the only sign of it (F17: no
+# why: silent pass), with the plan tests' skip; factory names no layout path to look for the file itself (boundaries)
 SKIPPED_JOB = re.compile(r"\bSKIPPED\b|no plan file")
 SKIPPED_TEST = re.compile(r"\.\.\. skipped ['\"].*\bplan\b")  # why: unittest -v prints the reason's repr
 STEP_TIMEOUT = 900  # why: the five steps took 1 to 4 s each on the Mac; a hung one must not hold make ready
@@ -87,14 +86,11 @@ def run_step(repo: Path, name: str, argv: Sequence[str], skipped: re.Pattern[str
     if done.returncode != 0:
         return f"{name} failed ({done.returncode}):\n{out[-3000:]}"
     if hit := skipped.search(out):
-        return f"{name} skipped a check ({hit.group(0)!r}), so it proved nothing:\n{out[-3000:]}"
+        return f"{name} skipped a check ({hit.group(0)!r}): is the plan file on this Mac? {AGAIN}:\n{out[-3000:]}"
     return ""
 
 
 def plan_checks(repo: Path, say: Callable[[str], None]) -> None:
-    plan = out_of(repo, PLAN_PATH, "the plan file's path").strip()
-    if not plan or not Path(plan).is_file():
-        raise ReadyError(f"plan checks: the plan file {plan or '(none named)'} is not on this Mac; {AGAIN}")
     steps = [(n, a, SKIPPED_JOB) for n, a in job_steps(repo)] + [(n, a, SKIPPED_TEST) for n, a in test_steps(repo)]
     say(f"plan checks on the Mac: {', '.join(n for n, _, _ in steps)}")
     if failed := [why for n, a, skip in steps if (why := run_step(repo, n, a, skip))]:

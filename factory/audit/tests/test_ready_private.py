@@ -42,7 +42,6 @@ class PlanChecks(unittest.TestCase):
         self.plan.write_text("plan\n")
         self.jobs = "job-a\njob-b\n"
         self.lines = "job-a python3 -c print(1)\njob-b env X=1 python3 -c print(2)\nother python3 elsewhere.py\n"
-        self.plan_named = str(self.plan)
         self.said: list[str] = []
         self.write_test(self.plan)
 
@@ -53,7 +52,7 @@ class PlanChecks(unittest.TestCase):
         subprocess.run(["git", "add", "tests/test_plan.py"], cwd=self.repo, check=True)
 
     def out_of(self, _repo: Path, argv: tuple[str, ...], _what: str) -> str:
-        return {P.PLAN_PATH: self.plan_named + "\n", P.PRIVATE_JOBS: self.jobs, P.JOB_LINES: self.lines}[argv]
+        return {P.PRIVATE_JOBS: self.jobs, P.JOB_LINES: self.lines}[argv]
 
     def check(self) -> None:
         with mock.patch.object(P, "out_of", self.out_of), mock.patch.object(P, "PY", PY):
@@ -64,13 +63,14 @@ class PlanChecks(unittest.TestCase):
         self.assertEqual("plan checks on the Mac: job-a, job-b, plan test tests/test_plan.py", self.said[0])
         self.assertEqual("plan checks: 3 passed with the plan file", self.said[-1])
 
-    def test_the_plan_file_missing_fails_before_any_step(self) -> None:
-        for named in (str(self.repo / "gone.any"), ""):
-            with self.subTest(named=named):
-                self.plan_named, self.said = named, []
-                with self.assertRaisesRegex(ReadyError, "is not on this Mac; REMOTE=1"):
-                    self.check()
-                self.assertEqual([], self.said)
+    def test_the_plan_file_missing_fails_every_step_that_reads_it(self) -> None:
+        self.lines = "job-a python3 -c \"print('plan lengths: no plan file x.any')\"\njob-b python3 -c print(2)\n"
+        self.write_test(self.repo / "gone.any")
+        with self.assertRaises(ReadyError) as caught:
+            self.check()
+        text = str(caught.exception)
+        self.assertIn("2 of 3 failed; no PR opens", text)
+        self.assertEqual(2, text.count("is the plan file on this Mac? REMOTE=1"))
 
     def test_a_job_that_says_skipped_or_no_plan_file_fails_though_it_exits_0(self) -> None:
         for said in ("'levels_svg: SKIPPED, not checked'", "'plan lengths: no plan file x.any'"):
@@ -142,9 +142,6 @@ class ThisRepo(unittest.TestCase):
         self.assertTrue(found)
         for rel in found:
             self.assertRegex((ROOT / rel).read_text(encoding="utf-8"), P.PLAN_SKIP)
-
-    def test_the_plan_path_is_plan_lengths_plan(self) -> None:
-        self.assertTrue(P.out_of(ROOT, P.PLAN_PATH, "plan").strip().endswith(".any"))
 
 
 if __name__ == "__main__":
