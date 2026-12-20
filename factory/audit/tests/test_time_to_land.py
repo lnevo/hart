@@ -33,6 +33,9 @@ class Recorders(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.log = Path(tmp.name) / "step-timings.tsv"
         P.PENDING.clear()
+        patch = mock.patch.object(P, "ready_path", return_value="")  # why: ready rows are checked without a path word
+        patch.start()
+        self.addCleanup(patch.stop)
 
     def test_a_start_that_went_on_is_ran_and_one_that_stopped_is_refused(self) -> None:
         P.record("ready", "start", 3, "ok", self.log)

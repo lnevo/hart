@@ -121,6 +121,7 @@ class Store(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.log = Path(tmp.name) / "step-timings.tsv"
+        P.PENDING.clear()  # why: another test file may leave a pending pr detail (pr=7 attempt=1) behind
         patch = mock.patch.object(
             P, "ready_path", return_value=""
         )  # why: these rows are checked without a path word; Paths below sets one
