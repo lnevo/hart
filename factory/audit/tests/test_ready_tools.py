@@ -36,8 +36,12 @@ class ToolsGh(unittest.TestCase):
 
 
 class ChooseGate(unittest.TestCase):
+    def setUp(self) -> None:
+        self.plan_runs: list[str] = []
+
     def gate(self, kind: str, touched: set[str], verdict: str, remote: bool = False) -> tuple[str, bool]:
         tools = ready_tools.Tools(gh_run=no_gh, private_gate=lambda _repo: verdict)
+        tools.plan_checks = lambda _repo, _say: self.plan_runs.append(verdict)
         return ready_github.choose_gate(HERE, tools, Request((), "", remote=remote), kind, touched)
 
     def test_remote_asked(self) -> None:
@@ -66,6 +70,17 @@ class ChooseGate(unittest.TestCase):
         for touched in ({"jmri/build/schematic/plan_lengths.py"}, {"factory/agent/ready.py"}):
             with self.subTest(touched=touched):
                 self.assertEqual((want, True), self.gate("full", touched, verdict))
+        self.assertEqual([verdict, verdict], self.plan_runs)  # why: choose_gate runs them, before any push
+
+    def test_no_other_gate_runs_the_plan_checks(self) -> None:
+        self.gate("full", {"www/a.html"}, "github: x", remote=True)
+        self.gate("docs: only docs", {"wiki/a.md"}, "remote: never read")
+        self.gate("full", {"www/a.html"}, "github: nothing private")
+        self.assertEqual([], self.plan_runs)
+
+    def test_the_skip_line_names_the_plan_checks_only_when_they_ran(self) -> None:
+        self.assertIn(ready_tools.PLAN_RAN, ready_tools.ci_skip_line(False, plan_ran=True))
+        self.assertNotIn(ready_tools.PLAN_RAN, ready_tools.ci_skip_line(False))
 
 
 class GateRun(unittest.TestCase):
@@ -88,7 +103,7 @@ class GateRun(unittest.TestCase):
     def test_each_gate_line_runs_its_one_check(self) -> None:
         for gate, want, logged in (
             ("remote: REMOTE=1 asks for it", ["remote"], True),
-            (f"{ready_github.PLAN_GATE} a reads ext:plan; note", ["plan"], False),
+            (f"{ready_github.PLAN_GATE} a reads ext:plan; note", [], False),  # why: choose_gate ran them
             ("GitHub gate: process code changed", [], False),
             ("no remote run: a docs change", [], False),
         ):

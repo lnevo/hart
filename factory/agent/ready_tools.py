@@ -209,6 +209,8 @@ UX_CHANGED = Step("ux changed pages", (PY, "factory/agent/ux_changed.py"), only_
 
 
 # why: lane F16; the CI checks make ready does not run, each with why (test_ready_ci_parity.py keeps it whole)
+# why: D1220-9fd5 A; after the plan checks, the skip line says which panels and check.sh jobs did run here
+PLAN_RAN = "but the plan checks ran here the check.sh jobs that read private files"
 CI_SKIPS = Path(__file__).with_name("ready_ci_skips.toml")
 
 
@@ -233,7 +235,9 @@ def ci_skips(path: Path = CI_SKIPS) -> list[CiSkip]:
     return out
 
 
-def ci_skip_line(remote_ran: bool, path: Path = CI_SKIPS, left_to_ci: Sequence[CiSkip] = ()) -> str:
+def ci_skip_line(
+    remote_ran: bool, path: Path = CI_SKIPS, left_to_ci: Sequence[CiSkip] = (), plan_ran: bool = False
+) -> str:
     try:
         skips = ci_skips(path)
     except (OSError, ValueError) as exc:
@@ -241,7 +245,8 @@ def ci_skip_line(remote_ran: bool, path: Path = CI_SKIPS, left_to_ci: Sequence[C
     left = [*left_to_ci, *(s for s in skips if not (remote_ran and s.remote))]
     if not left:
         return "CI checks make ready skipped: none (make remote ran the rest)"
-    return "CI checks make ready skipped (GitHub runs them): " + "; ".join(f"{s.check}: {s.why}" for s in left)
+    here = f" ({PLAN_RAN})" if plan_ran else ""
+    return f"CI checks make ready skipped (GitHub runs them{here}): " + "; ".join(f"{s.check}: {s.why}" for s in left)
 
 
 # why: D1214-b34d, D1220-9fd5 A; the full check.sh, run by make ready only with REMOTE=1, and its portal job

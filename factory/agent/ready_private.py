@@ -22,7 +22,7 @@ PRIVATE_JOBS = (
 JOB_LINES = (PY, "factory/pipeline/manifest.py", "jobs", "check")  # why: check.sh's own "<job> <command>" lines
 SEARCH_PATH = {PRIVATE_JOBS: "factory/ci"}
 # why: the test files that skip where the plan is absent (GitHub), found by that skip, not by name
-PLAN_SKIP = re.compile(r"""@unittest\.skipUnless\(\s*\w+\.exists\(\),\s*"the owner's plan""")
+PLAN_SKIP = re.compile(r"""@unittest\.skipUnless\(\s*[\w.]+\.exists\(\),\s*"the owner's plan""")
 # why: plan_lengths.py and levels_svg.py exit 0 without the plan file; their words are the only sign of it (F17: no
 # why: silent pass), with the plan tests' skip; factory names no layout path to look for the file itself (boundaries)
 SKIPPED_JOB = re.compile(r"\bSKIPPED\b|no plan file")
@@ -33,7 +33,10 @@ AGAIN = "REMOTE=1 runs the full check.sh on Windows instead"
 
 def out_of(repo: Path, argv: tuple[str, ...], what: str) -> str:
     env = {**os.environ, "PYTHONPATH": str(repo / SEARCH_PATH[argv])} if argv in SEARCH_PATH else None
-    done = subprocess.run(argv, cwd=repo, capture_output=True, text=True, env=env, timeout=STEP_TIMEOUT)
+    try:
+        done = subprocess.run(argv, cwd=repo, capture_output=True, text=True, env=env, timeout=STEP_TIMEOUT)
+    except (subprocess.TimeoutExpired, OSError) as exc:
+        raise ReadyError(f"plan checks: {what} could not be read: {exc}; {AGAIN}") from exc
     if done.returncode != 0:
         tail = (done.stdout + done.stderr).strip()[-2000:]
         raise ReadyError(f"plan checks: {what} could not be read ({done.returncode}); {AGAIN}:\n{tail}")

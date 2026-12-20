@@ -322,7 +322,7 @@ class NoWindowsRerun(ReadyCase):
         self.assertEqual(([], [], [self.wt]), (self.sent, self.remote_cmds, self.plan_calls))
         self.assertEqual((None, True), (shipped.log, shipped.draft))
         self.assertEqual(1, len(self.portals))  # why: no remote check.sh ran its portal job, as on the GitHub gate
-        self.assertIn(R.ci_skip_line(False), self.said)
+        self.assertIn(R.ci_skip_line(False, plan_ran=True), self.said)
 
     def test_remote_1_runs_the_remote_and_not_the_plan_checks(self) -> None:
         self.gate = "remote: a.txt feeds tools/plan.py, which reads ext:plan (check plan)"

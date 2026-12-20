@@ -53,12 +53,8 @@ PLAN_NOTE = (
 
 
 def gate_run(repo: Path, tools: Tools, branch: str, head: str, gate: str) -> Path | None:
-    # why: the remote log, or None: no make remote ran (the plan checks keep no log of their own)
-    if gate.startswith("remote"):
-        return remote_run(repo, tools, branch, head)
-    if gate.startswith(PLAN_GATE):
-        tools.plan_checks(repo, tools.say)
-    return None
+    # why: the remote log, or None: no make remote ran (choose_gate ran the plan checks before the push)
+    return remote_run(repo, tools, branch, head) if gate.startswith("remote") else None
 
 
 def remote_run(repo: Path, tools: Tools, branch: str, head: str) -> Path:
@@ -256,6 +252,8 @@ def choose_gate(repo: Path, tools: Tools, req: Request, kind: str, touched: set[
         return f"GitHub gate: {why}; no make remote, a draft make land readies once `check` passed", True
     if not line.startswith("remote:"):
         line = f"remote: the private-reads check printed no verdict ({line!r})"
+    # why: before the body edit and the push (ready.py), so a machine without the plan file changes nothing on GitHub
+    tools.plan_checks(repo, tools.say)
     return f"{PLAN_GATE} {line.removeprefix('remote:').strip()}; {PLAN_NOTE}", True
 
 

@@ -665,12 +665,12 @@ def ready(repo: Path, req: Request, tools: Tools | None = None) -> Shipped:
     # why: F42; on fell=true check.sh skips the guards CHECKS ran, so its habits (no coverage record there) waits for CI
     placed = replace(tools, heavy_cmd=heavy_cmd(trim.fell))
     tools.progress("gate")
-    log = gate_run(repo, placed, branch, head, gate)  # why: make remote, the plan checks or neither
-    if log is None and kind.startswith("full") and tools.portal:  # why: D1214-b34d; no Windows rerun of check.sh
+    log, full = gate_run(repo, placed, branch, head, gate), kind.startswith("full")  # why: make remote or neither
+    if log is None and full and tools.portal:  # why: D1214-b34d; no Windows rerun of check.sh
         tools.say(tools.portal(repo))
     # why: a remote check.sh of a docs or light change runs no unit suite (check.sh's changed_kind.py paths)
     to_ci = [CiSkip(HABITS_JOB, habits.partition("; ")[2], False)] if habits else []
-    tools.say(ci_skip_line(log is not None and kind.startswith("full"), left_to_ci=to_ci))
+    tools.say(ci_skip_line(log is not None and full, left_to_ci=to_ci, plan_ran=gate.startswith("plan checks")))
     tools.progress("pr")
     number, url, _ = open_pr(repo, tools, text, branch, draft)
     if not edited and (unowned := unowned_note(req.body, req.lane_line)):

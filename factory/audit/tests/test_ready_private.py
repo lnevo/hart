@@ -26,7 +26,7 @@ from pathlib import Path
 PLAN = Path({plan!r})
 
 
-@unittest.skipUnless(PLAN.exists(), "the owner's plan 5.3c is not on this machine")
+@unittest.skipUnless(PLAN.exists(), "the owner{apos}s plan 5.3c is not on this machine")
 class Plan(unittest.TestCase):
     def test_reads_it(self) -> None:
         self.assertTrue(PLAN.exists())
@@ -47,7 +47,7 @@ class PlanChecks(unittest.TestCase):
 
     def write_test(self, plan: Path) -> None:
         (self.repo / "tests").mkdir(exist_ok=True)
-        (self.repo / "tests/test_plan.py").write_text(PLAN_TEST.format(plan=str(plan)))
+        (self.repo / "tests/test_plan.py").write_text(PLAN_TEST.format(plan=str(plan), apos="'"))
         subprocess.run(["git", "init", "-q"], cwd=self.repo, check=True)
         subprocess.run(["git", "add", "tests/test_plan.py"], cwd=self.repo, check=True)
 

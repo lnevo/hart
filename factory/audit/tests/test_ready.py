@@ -451,6 +451,9 @@ class Gates(ReadyCase):
         with self.assertRaisesRegex(R.ReadyError, "1 of 5 failed"):
             self.ship()
         self.assertEqual([], self.creates())
+        self.assertEqual(
+            "", sh("git", "ls-remote", "origin", "agent/claude/topic", cwd=self.wt)
+        )  # why: before the push
         self.assertEqual([], self.remote_calls)
 
     def test_a_full_change_after_the_plan_checks_runs_the_portal_check_here(self) -> None:
