@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import functools
 import os
 import sys
+import time
 from types import ModuleType
 
 import worktree_rescue_head
@@ -96,3 +98,69 @@ def cli(wt: ModuleType, target: str, force_lock: bool) -> int:
     removed, line = remove_named(wt, target, force_lock)
     print(line, file=None if removed else sys.stderr)
     return 0 if removed else 1
+
+
+def remove_one(
+    wt: ModuleType, tree, main: str, busy: Busy, clock: Clock, saved: worktree_rules.Rescue | None = None
+) -> tuple[str | None, list[str]]:
+    """Remove one planned worktree, its time added to clock.removing: (None, notes) once gone, else (why kept, [])."""
+    began = time.monotonic()
+    try:
+        if tree.locked:  # planned only once its lock no longer binds (lock_held), make ready's own included
+            unlocked = wt.git_run("worktree", "unlock", tree.path, cwd=main)
+            if unlocked.returncode != 0:
+                return f"git worktree unlock refused: {unlocked.stderr.strip()}", []
+        refused: str | None
+        try:
+            kept_progress = wt.progress_keep.save(tree.path, main)
+        except OSError as err:
+            refused = f"copying its progress files failed: {err}"
+        else:
+            remover = functools.partial(wt.remove_saved, saved=saved) if saved else wt.remove_worktree
+            refused = ignored_why(tree.path) or busy.end(tree.path)  # why: ignored files may appear after the plan
+            refused = refused or (remover(tree.path, main) if os.path.isdir(tree.path) else None)
+        if refused:
+            if tree.locked:  # put the lock back as it was, so the refusal changes nothing
+                wt.git_run("worktree", "lock", "--reason", tree.lock_reason, tree.path, cwd=main)
+            return refused + "".join(f"; {note}" for note in busy.ended.get(tree.path, [])), []
+        cleanup = busy.ended.get(tree.path, []) + wt.after_removal(tree, main)
+        wt.record_removed(tree)
+    finally:
+        clock.removing += time.monotonic() - began
+    return None, cleanup + [f"progress file {p.name} kept in the main checkout" for p in kept_progress]
+
+
+def remove_saved(wt: ModuleType, path: str, main: str, saved: worktree_rules.Rescue) -> str | None:
+    try:
+        same = worktree_rules.working_tree(path) == saved.tree
+    except worktree_rules.RescueError as err:
+        return f"its changes could not be read again: {err}"
+    if not same:
+        return "changes appeared since they were saved"
+    if why := wt.submodule_risk(path, main):
+        return f"not removed ({why})"
+    forced = wt.git_run("worktree", "remove", "--force", path, cwd=main)
+    return None if forced.returncode == 0 else f"forced remove failed: {forced.stderr.strip()}"
+
+
+def remove_worktree(wt: ModuleType, path: str, main: str) -> str | None:
+    """Remove one planned worktree; None when it is gone, else why it was kept.
+
+    git refuses any worktree with a submodule checked out, and check.sh needs one in every
+    worktree. Only that refusal is forced, and only when the worktree is still clean and no
+    submodule holds work that exists nowhere else.
+    """
+    wt.drop_leftovers(path)  # why: git worktree remove refuses any untracked file
+    done = wt.git_run("worktree", "remove", path, cwd=main)
+    if done.returncode == 0:
+        return None
+    refusal = done.stderr.strip()
+    if "submodule" not in refusal:
+        return f"git worktree remove refused: {refusal}"
+    if wt.is_dirty(path):
+        return "git worktree remove refused: changes appeared since the plan"
+    why = wt.submodule_risk(path, main)
+    if why:
+        return f"git worktree remove refused ({why})"
+    forced = wt.git_run("worktree", "remove", "--force", path, cwd=main)
+    return None if forced.returncode == 0 else f"forced remove failed: {forced.stderr.strip()}"
