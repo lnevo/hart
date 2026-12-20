@@ -115,6 +115,7 @@ class SessionSpend(unittest.TestCase):
             )
             with patch.dict(os.environ, {"HART_API_BALANCE": str(root / "bal.toml")}, clear=False):
                 spend = headquarters.api_spend(root / "ledger.tsv", now)
+            assert spend is not None
             self.assertEqual(spend["left"], 57.29)
             self.assertEqual(spend["reading"], 60.29)
             self.assertEqual(spend["sessions"]["plan"], 40.0)
