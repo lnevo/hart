@@ -1,7 +1,10 @@
 // The site menu's links, the one list every admin page's nav reads (www/admin/*.html set items from it)
 window.HARTHqNav=[
 {label:"Home",href:"/index.html"},
+{label:"Prototype",href:"/history/index.html"},
 {label:"Operations",href:"/operators/index.html"},
+{label:"Backshop",href:"/behind/index.html"},
+{label:"Rerouted",href:"/ai/index.html"},
 {label:"About",href:"/about/",rule:true},
 {label:"Rulebook",href:"/admin/rules/",admin:true},
 {label:"Org chart",href:"/admin/orgchart.html",admin:true}
