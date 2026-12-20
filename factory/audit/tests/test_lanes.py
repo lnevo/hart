@@ -96,7 +96,7 @@ class KnownProject(Repo):
     def test_make_wt_refuses_before_making_a_worktree(self) -> None:
         if wt_place.problem(ROOT):  # why: in a subagent's own worktree make wt stops at wt_place.py, before PROJECT
             self.skipTest("make wt is refused in a subagent's own worktree")
-        env = {**os.environ, "HART_EVENTS_DIR": str(self.events)}
+        env = {**os.environ, "HART_EVENTS_DIR": str(self.events), "HART_WIN_SSH": "unit@x.invalid"}
         done = subprocess.run(
             ["make", "-s", "wt", "TOPIC=zz-lanes-test", "PROJECT=nope"],
             cwd=ROOT,
