@@ -1,10 +1,16 @@
 """Expand popup (lane T12 of wiki/projects/headquarters.md): each expand button names an element that is on its page."""
 
 import re
+import sys
 import unittest
 from pathlib import Path
 
-ADMIN = Path(__file__).resolve().parents[2] / "admin"
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+ADMIN = hartlib.root.REPO_ROOT / "www" / "admin"
 PAGES = {"index.html": "/admin/", "signals/index.html": "/admin/signals/"}
 
 
@@ -30,7 +36,15 @@ class ExpandPopup(unittest.TestCase):
 
     def test_script_keeps_the_dialog_rules(self):
         js = (ADMIN / "expand-popup.js").read_text(encoding="utf-8")
-        for needle in ("showModal", "aria-modal", "aria-labelledby", "Open in new tab", '"Escape"', "e.target === dlg", "opener.focus"):
+        for needle in (
+            "showModal",
+            "aria-modal",
+            "aria-labelledby",
+            "Open in new tab",
+            '"Escape"',
+            "e.target === dlg",
+            "opener.focus",
+        ):
             self.assertIn(needle, js)
 
 
