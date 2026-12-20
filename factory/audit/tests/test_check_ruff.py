@@ -81,6 +81,24 @@ class CandidateTests(unittest.TestCase):
         self.assertEqual(found[1], Path(sys.executable).parent / "ruff")
         self.assertEqual(found[0].parts[-3:], (".venv", "bin", "ruff"))
 
+    def test_the_repo_venv_from_make_venv_is_searched_before_path(self) -> None:
+        with (
+            mock.patch.dict(os.environ, {"HART_VENV": "/x/venv-9"}),
+            mock.patch.object(cr.shutil, "which", return_value="/p/ruff"),
+        ):
+            found = cr.candidates(ROOT)
+        self.assertEqual(found[2:], [Path("/x/venv-9/bin/ruff"), Path("/p/ruff")])
+
+    def test_the_default_repo_venv_follows_the_python_version_file(self) -> None:
+        with mock.patch.dict(os.environ, {}, clear=False) as env:
+            env.pop("HART_VENV", None)
+            tmp = Path(tempfile.mkdtemp())
+            (tmp / ".python-version").write_text("3.15\n", encoding="utf-8")
+            self.assertEqual(cr.hart_venv(tmp), Path.home() / ".cache" / "hart" / "venv-3.15")
+            (tmp / ".python-version").write_text("../x", encoding="utf-8")
+            self.assertIsNone(cr.hart_venv(tmp))
+            self.assertIsNone(cr.hart_venv(tmp / "none"))
+
 
 class FindTests(Scratch):
     def test_the_first_place_with_the_pinned_version_wins(self) -> None:

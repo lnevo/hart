@@ -70,12 +70,28 @@ def pinned_version(root: Path) -> str:
 
 
 def candidates(root: Path) -> list[Path]:
-    """Where ruff is looked for, in order: the main checkout's .venv (a worktree has none of its own), then PATH."""
+    """Where ruff is looked for, in order: the main checkout's .venv (a worktree has none of its own), the running
+    python's folder, the repo venv make venv builds (HART_VENV, default ~/.cache/hart/venv-<.python-version>), then PATH."""
     found = [paths.main_checkout(root) / ".venv" / "bin" / "ruff", Path(sys.executable).parent / "ruff"]
+    venv = hart_venv(root)
+    if venv:
+        found.append(venv / "bin" / "ruff")
     on_path = shutil.which("ruff")
     if on_path:
         found.append(Path(on_path))
     return found
+
+
+def hart_venv(root: Path) -> Path | None:
+    """The repo venv: HART_VENV, else ~/.cache/hart/venv-<root's .python-version> (the twin of tools/env/repo_python.sh)."""
+    env = os.environ.get("HART_VENV")
+    if env:
+        return Path(env).expanduser()
+    try:
+        version = (root / ".python-version").read_text(encoding="utf-8").strip()
+    except OSError:
+        return None
+    return Path.home() / ".cache" / "hart" / f"venv-{version}" if re.fullmatch(r"[0-9.]+", version) else None
 
 
 def version_of(binary: Path) -> str:
