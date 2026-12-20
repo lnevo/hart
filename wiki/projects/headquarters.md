@@ -1,8 +1,7 @@
 # Headquarters
 
-Status: active
-Lead: Dispatcher, since 2026-12-19 23:47
-Goal: Put the approved Headquarters pages in the repo so a normal site deploy ships them, and fill the figures that already have a reader. The pages landed on 2026-12-17 (lead: HQ lead). The site deploy waits for the owner's go.
+Status: done (2026-12-20)
+Goal: Put the approved Headquarters pages in the repo so a normal site deploy ships them, and fill the figures that already have a reader. Done on 2026-12-20: the pages, the Decisions page, T12 and the late fixes are live, and the owner called them good.
 
 Done when: the six addressed pages are in `www/` at the URL-plan paths, the cosmetic queue is in that same batch, live figures that already have JSON stay wired, sample figures stay marked, and `/status/data/` is untouched. New readers and the figures that need a host or an owner decision are listed, not guessed.
 
@@ -56,11 +55,32 @@ Done. The owner looked signed in at `/admin/decisions/` after site deploy 11 (18
 - T11a data and make targets #2833; T11b page and tray link #2844.
 - T13 #2849: tray picks only. `make answer` no longer posts chat picks; the history is tray picks, a 3-day window, no backfill.
 
-Open:
-- T12: expand popups and the Gantt heading link. Needs the owner's look on the real page, after H3.
-- H3: the build-times card top row. The owner approves the look before it lands.
+Closed 2026-12-20:
+- T12: expand popups and the Gantt heading link, #2868, live in the 23:51 deploy.
+- H3: the build-times card top row, live; the clean start and average of 5 came in #2884.
 
-## Hand-off (2026-12-18 02:45, HQ lead)
+## Hand-off (2026-12-20 02:00, Dispatcher)
+
+Done and live (site deploy from main `4a4ca441c`, 01:30; the owner on 01:32: "hq site updates are all good"): T12 expand popups (#2868); Signals light veil (#2879); one light/dark pref for the whole site, the two LCOS sheets following it, `/status/` pages dark only (#2883, owner ruling 22:57 and 23:11); build stats with a clean start at 2026-12-19 21:52 UTC and the average of the latest 5 (#2884); Expand fallback message and the Duty board pop-out sizing itself (#2889); the Super context date column, the shorter API credit row and the hidden empty ribbon chip (#2890); the session-spend recorder (#2882). The Expand frames were empty because the server sent `frame-ancestors 'none'` on `/admin/`; the network manager changed that location to `'self'`.
+
+Held with the owner, not scheduled: the pre-score of the admin pages against the UX scoring. `/option/` and `/agents/` are private mockups with no site links, so they stay out of UX scoring (they are not on the sitemap).
+
+Not done on purpose: PR #2899 (queued timeline rows of done projects) was closed unmerged; the remaining rows are true history. The stale queued lanes were ended with `make lane-end`; end a lane the moment its PR merges.
+
+## Retro
+
+What worked:
+
+- Verifying each review finding before fixing it caught real bugs on the first pass (#2882 baseline cost and lock, #2889 pop-out size).
+- Reading the live pages signed in found the cause of the empty frames in minutes (`frame-ancestors 'none'`) after a builder could not see it from outside.
+
+What to fix, each a lane, a PR or none:
+
+- `make ready` stopped on a merge conflict in this page's Lead line and was not noticed for 25 minutes; two takeovers wrote the line differently. Check the log of a background `make ready` when its ETA passes: none.
+- Builders in a subagent worktree cannot run `make wt`, `make takeover` or a `PROJECT=` ready, so every lane needed the lead's hands; a one-off `ONEOFF=1` PR is then not linked to its lane: none.
+- The ETA notes left stale queued lanes after their PRs merged, which the owner read as "a lot of queued lanes": none.
+
+## Older hand-off (2026-12-18 02:45, HQ lead)
 
 Landed: the seven pages (#2725, golden skipped by owner decision 02:14); the `www/admin/` exemption from `check_colour_literals` and the ux-6 page rules (#2721, Superintendent's ruling, the owner can reverse it). `/remote/admin/` stays where it is: moving it changes login rules on the web server, so it goes to the owner as a host change. The site deploy waits for the owner's go; never run `deploy_hartrailroad.sh` unasked.
 
