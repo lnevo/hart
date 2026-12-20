@@ -2,6 +2,8 @@
 <html lang="en" data-theme="light"><head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex, nofollow">
+<meta name="description" content="Rule Manager: the HART Railroad’s standing rules, by category and topic, with the record behind each.">
+<link rel="canonical" href="https://www.hartrailroad.com/admin/rules/">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Source+Sans+3:wght@400;600&display=swap">
 <link rel="stylesheet" href="/admin/admin-tokens.css">
 <script src="/js/theme.js"></script>
@@ -1334,16 +1336,7 @@ window.HARTHqPaint=()=>paint(PALETTE);
 (()=>{
 const host=document.currentScript.previousElementSibling;
 const btn=host.querySelector(".nav-toggle"), panel=host.querySelector(".nav-panel");
-const items=[
-{label:"Home",href:"/index.html"},
-{label:"Prototype",href:"/prototype/index.html"},
-{label:"Operations",href:"/operators/index.html"},
-{label:"Backshop",href:"/backshop/index.html"},
-{label:"Rerouted",href:"/rerouted/index.html"},
-{label:"About",href:"/about.html",rule:true},
-{label:"Rulebook",href:"/admin/rules/",admin:true},
-{label:"Org chart",href:"/admin/orgchart.html",admin:true}
-];
+const items=window.HARTHqNav;
 const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
 const path=location.pathname||"";
 function here(href){
@@ -1509,7 +1502,7 @@ host.addEventListener("focusout",e=>{if(!panel.hidden&&e.relatedTarget&&!host.co
   <aside class="dir-rail" aria-label="Rule categories and topics">
     <div class="dir-card">
       <p class="dir-kicker">rulings.toml · Complete Book</p>
-      <h1 class="dir-title">Rule Manager</h1>
+      <h2 class="dir-title">Rule Manager</h2>
       <p class="dir-note">Organized in plain words by category and topic. Rule numbers stay tucked inside each rule’s record.</p>
       <div class="dir-stats" id="dirStats"></div>
     </div>
@@ -1523,7 +1516,7 @@ host.addEventListener("focusout",e=>{if(!panel.hidden&&e.relatedTarget&&!host.co
   <section class="dir-card" id="bookBreakdown" aria-label="Book breakdown"></section>
 
   <!-- CENTER: Search, Orientation Breadcrumb & Reading Ledger -->
-  <main class="reading-col" id="reading" tabindex="-1">
+  <main class="reading-col" id="reading" tabindex="-1"><noscript><p class="noscript-lede">This is the Rule Manager, the HART Railroad’s book of standing rules. It needs JavaScript to read the rulings file and show the rules by category and topic, with the record behind each one. With scripts off you get the page’s frame and menu only. The rules themselves live in the repository file wiki/rulings.toml, which the page reads each time it opens, and the numbers stay inside each rule’s record.</p></noscript>
     <section id="enforcement" class="toolbar-card" aria-label="Search and filter rules"><details><summary id="coverage">Rules without an enforcer</summary><p>Blank entries in the supplied rule book. Human judgment counts as an enforcer. Check files are outside this snapshot.</p><p id="missing"></p></details>
       <div class="search-row">
         <div class="search-box-wrap">

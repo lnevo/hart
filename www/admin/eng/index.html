@@ -2,6 +2,8 @@
 <html lang="en" data-theme="light"><head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex, nofollow">
+<meta name="description" content="Engineering and Backshop: build times and measurements for the HART Railroad’s software checks.">
+<link rel="canonical" href="https://www.hartrailroad.com/admin/eng/">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Source+Sans+3:wght@400;600&display=swap">
 <link rel="stylesheet" href="/admin/admin-tokens.css">
 <script src="/js/theme.js"></script>
@@ -1343,16 +1345,7 @@ window.HARTHqPaint=()=>paint(PALETTE);
 (()=>{
 const host=document.currentScript.previousElementSibling;
 const btn=host.querySelector(".nav-toggle"), panel=host.querySelector(".nav-panel");
-const items=[
-{label:"Home",href:"/index.html"},
-{label:"Prototype",href:"/prototype/index.html"},
-{label:"Operations",href:"/operators/index.html"},
-{label:"Backshop",href:"/backshop/index.html"},
-{label:"Rerouted",href:"/rerouted/index.html"},
-{label:"About",href:"/about.html",rule:true},
-{label:"Rulebook",href:"/admin/rules/",admin:true},
-{label:"Org chart",href:"/admin/orgchart.html",admin:true}
-];
+const items=window.HARTHqNav;
 const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
 const path=location.pathname||"";
 function here(href){
@@ -1561,7 +1554,7 @@ host.addEventListener("focusout",e=>{if(!panel.hidden&&e.relatedTarget&&!host.co
         </button>
       </div>
 
-      <div class="string-wrap" id="string-wrap">
+      <div class="string-wrap" id="string-wrap" tabindex="0" role="region" aria-label="String line">
         <svg class="string-svg" id="string-svg" viewBox="0 0 980 410" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Stringline of single logged runs on the Mac: make ready through the local checks and the affected tests, and make static and make panels, warm and cold, each ending at its own total"></svg>
         <div class="svg-tooltip" id="svg-tip" aria-hidden="true"></div>
       </div>
@@ -1597,7 +1590,7 @@ host.addEventListener("focusout",e=>{if(!panel.hidden&&e.relatedTarget&&!host.co
       </div>
       <span class="tag m">CI</span>
     </div>
-    <div class="string-wrap" id="timeline-wrap"><svg class="string-svg" id="timeline-svg" role="img" aria-label="GitHub check time in seconds of each check run over the chosen range, with the merged CI changes marked"></svg></div>
+    <div class="string-wrap" id="timeline-wrap" tabindex="0" role="region" aria-label="CI wall time timeline"><svg class="string-svg" id="timeline-svg" role="img" aria-label="GitHub check time in seconds of each check run over the chosen range, with the merged CI changes marked"></svg></div>
   </section>
 
   <section class="pane" id="compare-pane" aria-label="Compare ranges">
@@ -2006,7 +1999,7 @@ function whiskerBar(med, lo, hi, max, kind) {
 /* Row: [name, description, seconds, low, high, n, basis, range note] */
 function buildStepTable(rows, maxOverride) {
   const max = maxOverride || Math.max(...rows.map(r => Math.max(r[2] || 0, r[4] || 0, r[3] || 0)), 1);
-  let h = '<div class="tbl-scroll"><table class="ledger steps"><thead><tr><th>Run</th><th class="num">Time</th><th>Range · n</th><th>Spread</th><th>Basis</th></tr></thead><tbody>';
+  let h = '<div class="tbl-scroll" tabindex="0" role="region" aria-label="Runs"><table class="ledger steps"><thead><tr><th>Run</th><th class="num">Time</th><th>Range · n</th><th>Spread</th><th>Basis</th></tr></thead><tbody>';
   for (const r of rows) {
     const rngStr = r[3] == null ? (r[7] ? esc(r[7]) : "–") : `${secs(r[3])} – ${secs(r[4])}${r[5] != null ? " · n=" + r[5] : ""}`;
     h += `<tr>
@@ -2074,7 +2067,7 @@ function renderInspector() {
       </div>`;
     }).join("");
 
-    let tbl = '<div class="tbl-scroll"><table class="ledger"><thead><tr><th>#</th><th>Step</th><th class="num">Warm</th><th>Warm range · n</th></tr></thead><tbody>';
+    let tbl = '<div class="tbl-scroll" tabindex="0" role="region" aria-label="Steps"><table class="ledger"><thead><tr><th>#</th><th>Step</th><th class="num">Warm</th><th>Warm range · n</th></tr></thead><tbody>';
     ordered.forEach(({ s, idx }) => {
       const w = s[3];
       tbl += `<tr>
@@ -2245,7 +2238,7 @@ function renderCompare() {
       : `<td class="num"><strong>${delta}</strong></td><td class="num">${pct}</td>`;
     return `<tr><td><span class="step-title">${esc(label)}</span><span class="step-desc">${esc(r.source || "no source")}</span></td><td>${cell(r.a, r.perTest)}</td><td>${cell(r.b, r.perTest)}</td>${change}</tr>`;
   }).join("");
-  document.getElementById("compare-body").innerHTML = `<div class="tbl-scroll"><table class="ledger"><thead><tr><th>Series</th><th>Median, first range</th><th>Median, second range</th><th class="num">Change</th><th class="num">Change, %</th></tr></thead><tbody>${rows}</tbody></table></div><p class="range-note">Tests that run only the affected tests are compared per test, and only with ${BT.MIN_N} or more samples with test counts. A change to one source does not count for the series of another.</p>`;
+  document.getElementById("compare-body").innerHTML = `<div class="tbl-scroll" tabindex="0" role="region" aria-label="Comparison"><table class="ledger"><thead><tr><th>Series</th><th>Median, first range</th><th>Median, second range</th><th class="num">Change</th><th class="num">Change, %</th></tr></thead><tbody>${rows}</tbody></table></div><p class="range-note">Tests that run only the affected tests are compared per test, and only with ${BT.MIN_N} or more samples with test counts. A change to one source does not count for the series of another.</p>`;
 }
 
 /* The window outcomes() counts: the last 7 days, but not before the clean start. */
@@ -2257,7 +2250,7 @@ function renderOutcomes() {
   document.getElementById("outcomes-window").textContent = outcomeWindow() + ".";
   const o = BT.outcomes();
   const share = (n, of) => of ? `${n} of ${of} (${Math.round((n / of) * 100)}%)` : "not recorded yet";
-  document.getElementById("outcomes-body").innerHTML = `<div class="tbl-scroll"><table class="ledger"><thead><tr><th>Measure</th><th class="num">${esc(outcomeWindow())}</th></tr></thead><tbody>
+  document.getElementById("outcomes-body").innerHTML = `<div class="tbl-scroll" tabindex="0" role="region" aria-label="Outcomes"><table class="ledger"><thead><tr><th>Measure</th><th class="num">${esc(outcomeWindow())}</th></tr></thead><tbody>
     <tr><td><span class="step-title">PR runs that failed, all paths</span><span class="step-desc">of the PR runs that ended in success or failure</span></td><td class="num"><strong>${share(o.ciFailed, o.ciRuns)}</strong></td></tr>
     <tr><td><span class="step-title">Failed, full path</span><span class="step-desc">path is not recorded for failed runs</span></td><td class="num"><strong>not split: ${o.ciFailed} runs</strong></td></tr>
     <tr><td><span class="step-title">Failed, docs/light</span><span class="step-desc">path is not recorded for failed runs</span></td><td class="num"><strong>not split: ${o.ciFailed} runs</strong></td></tr>

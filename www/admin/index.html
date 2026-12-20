@@ -1,5 +1,7 @@
 <!doctype html><html lang=en><meta charset=utf-8>
 <meta name="robots" content="noindex, nofollow">
+<meta name="description" content="General Office: the general manager’s desk for the HART Railroad, with decisions, lanes, deploys and alerts in one view.">
+<link rel="canonical" href="https://www.hartrailroad.com/admin/">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Source+Sans+3:wght@400;600&display=swap">
 <link rel="stylesheet" href="/admin/admin-tokens.css">
 <script src="/js/theme.js"></script>
@@ -549,16 +551,7 @@ window.HARTHqPaint=()=>paint(PALETTE);
 (()=>{
 const host=document.currentScript.previousElementSibling;
 const btn=host.querySelector(".nav-toggle"), panel=host.querySelector(".nav-panel");
-const items=[
-{label:"Home",href:"/index.html"},
-{label:"Prototype",href:"/prototype/index.html"},
-{label:"Operations",href:"/operators/index.html"},
-{label:"Backshop",href:"/backshop/index.html"},
-{label:"Rerouted",href:"/rerouted/index.html"},
-{label:"About",href:"/about.html",rule:true},
-{label:"Rulebook",href:"/admin/rules/",admin:true},
-{label:"Org chart",href:"/admin/orgchart.html",admin:true}
-];
+const items=window.HARTHqNav;
 const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
 const path=location.pathname||"";
 function here(href){
@@ -692,7 +685,7 @@ const $=id=>document.getElementById(id);
   <path id="clock-second" stroke="#ae3020" stroke-width="1.4" d="M0 9V-37"/>
   <circle r="2.6" fill="#cd9441" stroke="#422915"/>
 </svg>
-<div class="sample-record"><strong class=cap>Data taken</strong><small id="data-taken">…</small></div></header><main>
+<div class="sample-record"><strong class=cap>Data taken</strong><small id="data-taken">…</small></div></header><main><noscript><p class="noscript-lede">This is the general manager’s desk. It needs JavaScript to load the live board of decisions, lanes, deploys and alerts from the status data; with scripts off you get this page’s frame only.</p></noscript>
 <section class="box strip" aria-label="News"><b>News</b><span id="news-preview">…</span><a href="/admin/super/#news">see all →</a></section>
 <div class="grid desk">
 <script>

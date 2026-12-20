@@ -1,5 +1,7 @@
 <!doctype html><html lang=en><meta charset=utf-8>
 <meta name="robots" content="noindex, nofollow">
+<meta name="description" content="Organization chart: who does what on the HART Railroad, from the owner to each crew role.">
+<link rel="canonical" href="https://www.hartrailroad.com/admin/orgchart.html">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Source+Sans+3:wght@400;600&display=swap">
 <link rel="stylesheet" href="/admin/admin-tokens.css">
 <script src="/js/theme.js"></script>
@@ -399,16 +401,7 @@ window.HARTHqPaint=()=>paint(PALETTE);
 (()=>{
 const host=document.currentScript.previousElementSibling;
 const btn=host.querySelector(".nav-toggle"), panel=host.querySelector(".nav-panel");
-const items=[
-{label:"Home",href:"/index.html"},
-{label:"Prototype",href:"/prototype/index.html"},
-{label:"Operations",href:"/operators/index.html"},
-{label:"Backshop",href:"/backshop/index.html"},
-{label:"Rerouted",href:"/rerouted/index.html"},
-{label:"About",href:"/about.html",rule:true},
-{label:"Rulebook",href:"/admin/rules/",admin:true},
-{label:"Org chart",href:"/admin/orgchart.html",admin:true}
-];
+const items=window.HARTHqNav;
 const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
 const path=location.pathname||"";
 function here(href){
@@ -569,7 +562,7 @@ const $=id=>document.getElementById(id);
   tick();
 })();
 </script>
-<main>
+<main><noscript><p class="noscript-lede">This is the organization chart of the HART Railroad crew. It needs JavaScript to draw the chart and the clock; with scripts off you get this page’s frame only.</p></noscript>
 <div class="spread directory">
 <section class="box tree" aria-label="Reporting structure"><h2>Reporting structure</h2>
 <div class=branch><span class="seat"><a class="chief" href="#gm" aria-describedby="duty-gm">General Manager</a><span class="role-card" id="duty-gm" role="tooltip"><strong>General Manager</strong><p>Direction and priorities; opens and closes big efforts. Rules and bulletins. Safety, live writes, new looks, and deletions stay yours.</p><p class="skill-line">Skills: none.</p></span></span></div><small>Reports to the General Manager</small>
