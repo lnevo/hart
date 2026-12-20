@@ -482,8 +482,8 @@ class PublicPageSources(unittest.TestCase):
         self.assertEqual((agents.name, agents.source), ("source", ("www/behind/agents.html", "wiki/rulings.toml")))
         self.assertEqual(contract.kind_of("site/behind/jmri-additions.html").name, "bytes")
         index = contract.kind_of("site/search-index.json")
-        others = {"www/behind/jmri-additions.html", "jmri/layouts/hart/output/tables.xml"}
-        self.assertEqual(set(index.source), set(agents.source) | others)
+        index_source = {"www/**/*.html", "wiki/rulings.toml", "jmri/layouts/hart/output/tables.xml"}
+        self.assertEqual(set(index.source), index_source)
         self.assertEqual(contract.kind_of("site/behind/other.html").name, "bytes")
 
 

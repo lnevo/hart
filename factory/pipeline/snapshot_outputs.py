@@ -733,8 +733,8 @@ def _only_on_one_side(
 
 
 def _sourced(kind: Kind, renames: Any, path: str) -> str:
-    # why: a source kind differs only when the PR's diff (golden_counts.Explain.changed) touches its source globs, and
-    # why: any site/X when it touches www/X; a compare without the diff (the CLI, a bare Renames) keeps bytes
+    # why: a source kind differs only when the PR's diff (golden_counts.Explain.changed) touches its source globs, any
+    # why: site/X when it touches www/X (not with * or ?: glob_regex wildcards); no diff (CLI, bare Renames): bytes
     www = ("www/" + path.removeprefix("site/"),) if path.startswith("site/") and not {"*", "?"} & set(path) else ()
     hit = renames.sourced((kind.source if kind.name == "source" else ()) + www) if hasattr(renames, "sourced") else ""
     return f"the PR changes {hit}:" if hit else ""

@@ -159,6 +159,8 @@ class KindsTest(unittest.TestCase):
         self.assertEqual(["changed site/index.html (bytes)"], lines)
         lines, _ = self.source({"site/index.html": b"a"}, {"site/index.html": b"b"}, ("www/other/index.html",))
         self.assertEqual(["changed site/index.html (bytes)"], lines)
+        lines, notes = self.source({"site/a*b.html": b"a"}, {"site/a*b.html": b"b"}, ("www/aXb.html",))
+        self.assertEqual((["changed site/a*b.html (bytes)"], []), (lines, notes))
 
     def test_source_with_admin_and_public_changes_fails_on_the_public_page(self) -> None:
         old = {"site/admin/a.html": b"1", "site/index.html": b"1"}
