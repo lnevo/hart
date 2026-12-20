@@ -313,7 +313,7 @@ def _names_tracks(kind: str, data: Path) -> bool:
             return False
         if not isinstance(whole, dict) or whole.get(SECTIONS) is not True:
             return False
-    return merged(data, kind) != read_file(kind, data)
+    return plugin_view(kind, merged(data, kind)) != read_file(kind, data)
 
 
 def view(data: Path = SCHEMATIC) -> Path:

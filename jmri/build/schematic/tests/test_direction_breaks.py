@@ -83,6 +83,16 @@ class Rules(unittest.TestCase):
         node, leg = db._west_leg(g, opts)
         self.assertEqual(rail[node] * db._plugin("core").TAU[leg], -1)
 
+    def test_breaks_that_disagree_with_the_main_route_stop(self):
+        g, opts = db.prepared()["main_upper"]
+        east = db._east(g, opts)
+        one = sorted(east)[0]
+        with (
+            mock.patch.object(db, "_east", lambda g, o: {**east, one: -east[one]}),
+            self.assertRaisesRegex(MapError, rf"and the main route disagree on the direction at \['{one}'\]"),
+        ):
+            db.solve("main_upper", g, opts, db.read("main_upper"))
+
     def test_a_group_with_no_anchor_stops(self):
         g, opts = db.prepared()["staging"]
         with (

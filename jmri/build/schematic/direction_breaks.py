@@ -120,10 +120,16 @@ def _west_leg(g: Graph, opts: Mapping[str, Any]) -> tuple[str, str] | None:
 
 
 def _sign(sheet: str, group: Sequence[str], sig: Rail, east: Rail, west: tuple[str, str] | None) -> int:
-    # why: a group takes the main route's way where it reaches it (most switches agreeing), else left_end leaves west
-    votes = [sig[n] == east[n] for n in group if n in east]
-    if sum(votes) * 2 != len(votes):
-        return 1 if sum(votes) * 2 > len(votes) else -1
+    # why: a group takes the main route's way where it reaches it, else left_end leaves west
+    votes = {n: sig[n] == east[n] for n in group if n in east}
+    if votes and len(set(votes.values())) > 1:
+        odd = sorted(n for n, v in votes.items() if v != (sum(votes.values()) * 2 > len(votes)))
+        raise MapError(
+            f"plan_overrides.json[{sheet}] {KEY} and the main route disagree on the direction at {odd[:8]}: move "
+            "a break so every switch the main route reaches faces its way"
+        )
+    if votes:
+        return 1 if all(votes.values()) else -1
     if west is not None and west[0] in group:
         return 1 if sig[west[0]] * _plugin("core").TAU[west[1]] == -1 else -1
     raise MapError(

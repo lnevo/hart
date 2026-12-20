@@ -456,11 +456,11 @@ def virtual_masts(
             )
         bi, ((n, p), seq) = e[0], reach[e]
         band = bands[bi][1]
+        level = plan_bands.band_level(bands[bi][0], levels)
+        if level is None or bi not in rails:
+            raise MapError(f"band {bands[bi][0]!r} has a buffer stop mast but no level")
         letter = "R" if letter_at(rails[bi], n, p) == "L" else "L"  # the letter a train heading for the stop reads
         sw = _label(band, n)
-        level = plan_bands.band_level(bands[bi][0], levels)
-        if level is None:
-            raise MapError(f"band {bands[bi][0]!r} has a buffer stop mast but no level")
         _needs_lengths(seq, cm)
         try:
             name = level_masts.bumper_name(seq[-1])
