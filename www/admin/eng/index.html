@@ -246,6 +246,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .inst-card.is-heavy { border-top-color: var(--danger); }
 /* The four headline measures (build-times.js measures()); the four run cards below the bars use the same card. */
 .instruments.measures { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.scroll-hint { display: none; }
+@media (max-width: 760px) { .scroll-hint { display: inline; } }
 .ci-split { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; }
 .ci-full, .ci-docs { border: 1px solid var(--border); padding: 6px 8px; font-size: 12.5px; color: var(--text-soft); min-width: 0; }
 .ci-full { border-top: 3px solid var(--brand); }
@@ -1543,7 +1545,7 @@ host.addEventListener("focusout",e=>{if(!panel.hidden&&e.relatedTarget&&!host.co
       <div class="pane-bar">
         <div>
           <h2 class="pane-title">Local build steps · one logged run · seconds</h2>
-          <p class="pane-sub">Each line is one real run on the Mac, step after step; its end is that run's own total, with its date and time. No median is drawn or added.</p>
+          <p class="pane-sub">Three separate commands, each its latest single run; only make ready's end is a whole-run total. Times are UTC.<span class="scroll-hint"> Scroll the chart sideways to see all of it.</span></p>
         </div>
         <span class="tag m" id="scale-tag">scale</span>
       </div>
@@ -1828,8 +1830,8 @@ function stations() {
   const L = latest();
   const last = id => (L[id] ? `${secs(L[id].secs)} · ${L[id].when}` : "not recorded yet");
   return [
-    { id: "static", mp: "MP 0", name: "Static",       sub: "warm " + last("static-warm") + " · cold " + last("static-cold"), y: 74,  stage: "static" },
-    { id: "panels", mp: "MP 1", name: "Panels",       sub: "warm " + last("panels-warm") + " · cold " + last("panels-cold"), y: 166, stage: "panels", heavy: true },
+    { id: "static", mp: "MP 0", name: "Static",       sub: "warm " + last("static-warm") + " · cold " + last("static-cold"), subs: ["warm " + last("static-warm"), "cold " + last("static-cold")], y: 74,  stage: "static" },
+    { id: "panels", mp: "MP 1", name: "Panels",       sub: "warm " + last("panels-warm") + " · cold " + last("panels-cold"), subs: ["warm " + last("panels-warm"), "cold " + last("panels-cold")], y: 166, stage: "panels", heavy: true },
     { id: "checks", mp: "MP 2", name: "Local checks", sub: L.ready ? secs(L.ready.steps.checks) + " · " + L.ready.when : "not recorded yet", y: 258, stage: "checks" },
     { id: "unit",   mp: "MP 3", name: "Affected tests",   sub: L.ready ? secs(L.ready.steps.unit) + " · " + L.ready.when : "not recorded yet", y: 350, stage: "unit" }
   ];
@@ -1908,7 +1910,7 @@ function renderStringline() {
     const isAct = activeStage === st.stage;
     out += `<g class="st-band" data-stage="${st.stage}" style="cursor:pointer">
       <text x="16" y="${st.y - 4}" fill="${isAct ? "var(--brand)" : "var(--text)"}" font-family="var(--font-display)" font-weight="700" font-size="16" letter-spacing="0.04em">${st.mp} · ${esc(st.name).toUpperCase()}</text>
-      <text x="16" y="${st.y + 14}" fill="${st.heavy ? "var(--danger-text)" : "var(--text-muted)"}" font-family="var(--font-body)" font-size="12">${esc(st.sub)}</text>
+      ${(st.subs || [st.sub]).map((l, k) => `<text x="16" y="${st.y + 14 + k * 14}" fill="${st.heavy ? "var(--danger-text)" : "var(--text-muted)"}" font-family="var(--font-body)" font-size="11.5">${esc(l)}</text>`).join("")}
     </g>`;
   });
 
