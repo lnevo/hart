@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import os
 import sys
 import tempfile
 import unittest
@@ -33,6 +34,12 @@ class Recorders(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.log = Path(tmp.name) / "step-timings.tsv"
         P.PENDING.clear()
+        # why: a make ready run that runs this suite sets its own run id, which would join these rows
+        env = mock.patch.dict(os.environ)
+        env.start()
+        self.addCleanup(env.stop)
+        for name in (P.RUN_ENV, P.WAITS_ENV):
+            os.environ.pop(name, None)
 
     def test_a_start_that_went_on_is_ran_and_one_that_stopped_is_refused(self) -> None:
         P.record("ready", "start", 3, "ok", self.log)
