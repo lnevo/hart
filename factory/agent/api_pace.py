@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import functools
 import json
 import math
 import os
@@ -42,6 +43,7 @@ CAPACITY = ROOT / "factory/agent/capacity.py"
 OLD_QUEUE = Path.home() / ".cache/hart/job-queue.toml"  # why: job_queue.py's file; --import-queue reads it once
 OLD_KEYS = {"name", "agent", "brief", "cap", "after", "hold"}
 OLD_CAP = 2.5  # why: job_queue.py's default cap for a row with none
+SHOWN_SKIPS = 3  # why: a pace line's reason field is cut at launch_log.MAX_FIELD; more skips show as "+N more"
 Rows = list[launch_log.Launch | launch_log.End]
 Gate = Callable[[], tuple[bool, str]]
 MergedCheck = Callable[[int], bool]
@@ -108,13 +110,15 @@ class Deps:
     launcher: tuple[str, ...] = (str(ROOT / LAUNCHER),)
 
 
+Picked = tuple[Job | str | None, tuple[Skip, ...]]
+
+
 @dataclass(frozen=True)
 class QueueState:
-    # why: head is the first eligible queued job, an error text for an unreadable one, or None; gate is asked last
-    head: Job | str | None
+    # why: decide calls pick (first eligible job, error text or None; skips) and the gate only when the rest would launch
     running: list[str]
     gate: Gate
-    skipped: tuple[Skip, ...] = ()
+    pick: Callable[[], Picked]
 
 
 @dataclass(frozen=True)
@@ -182,16 +186,21 @@ def decide(now: datetime, reading: Reading | str, launches: Rows, q: QueueState)
         return Decision(HOLD, None, None, "-", why)
     assert isinstance(reading, Reading)  # why: unusable() returned the text for a str reading
     balance, line = budget_forecast.daily(launches, now, reading).left, round(target(now, reading), 2)
-    head, passed = q.head, "".join(f"; {s.text()}" for s in q.skipped)
     if now >= _time("USE_ALL_BY", now):
         return Decision(HOLD, balance, line, "-", "past the use-all deadline")
     if q.running:
         return Decision(HOLD, balance, line, "-", f"one job at a time; running: {', '.join(q.running)}")
     if balance < line:
         return Decision(HOLD, balance, line, "-", f"under the target line by ${line - balance:.2f}")
+    # why: the queue is read (gh pr view per after PR) only once the cheap holds above have passed
+    head, skipped = q.pick()
+    shown = [s.text() for s in skipped[:SHOWN_SKIPS]] + [f"+{len(skipped) - SHOWN_SKIPS} more"] * (
+        len(skipped) > SHOWN_SKIPS
+    )
+    passed = "".join(f"; {t}" for t in shown)
     if head is None:
         # why: a job waiting for a PR will start once it merges, so the pace holds; jobs held by hand leave it idle
-        waiting = any(s.waits_for for s in q.skipped)
+        waiting = any(s.waits_for for s in skipped)
         return Decision(HOLD if waiting else IDLE, balance, line, "-", f"over the target line; nothing ready{passed}")
     if isinstance(head, str):
         return Decision(HOLD, balance, line, "-", f"queue item unreadable: {head}")
@@ -300,10 +309,16 @@ def job_from(data: object, label: str, source: Path) -> Job:
     return Job(name, float(budget), tuple(args), source, tuple(after), hold)
 
 
+def _order(item: Path) -> tuple[int, int, str]:
+    # why: a numeric prefix sorts as a number (100-x after 11-y), and numbered files before the rest, as name order had them
+    m = re.match(r"\d+", item.name)
+    return (0, int(m.group()), item.name) if m else (1, 0, item.name)
+
+
 def next_job(base: Path, merged: MergedCheck) -> tuple[Job | str | None, tuple[Skip, ...]]:
-    # why: the first file by name that is not held and has every prerequisite PR merged; an unreadable file on the way holds
+    # why: the first file in order that is not held and has every prerequisite PR merged; an unreadable file on the way holds
     skipped: list[Skip] = []
-    for item in sorted((base / "queue").glob("*.json")):
+    for item in sorted((base / "queue").glob("*.json"), key=_order):
         try:
             job = parse_job(item)
         except (OSError, ValueError) as exc:
@@ -381,17 +396,17 @@ def start(job: Job, base: Path, launcher: list[str]) -> Path:
 
 
 def queue_state(base: Path, now: datetime, deps: Deps) -> QueueState:
-    head, skipped = next_job(base, deps.merged)
-    return QueueState(head, running_jobs(base, now), deps.gate, skipped)
+    # why: cached, so tick starts the same job decide picked without a second round of gh calls
+    return QueueState(running_jobs(base, now), deps.gate, functools.cache(lambda: next_job(base, deps.merged)))
 
 
 def tick(now: datetime, log: Path, base: Path, reading: Reading | str, deps: Deps) -> Decision:
     launches, _ = launch_log.read(log)
     q = queue_state(base, now, deps)
-    head = q.head
     d = decide(now, reading, launches, q)
     launch_log.append_text(log, pace_line(now, d))
-    if d.action == LAUNCH and isinstance(head, Job):
+    head = q.pick()[0] if d.action == LAUNCH else None
+    if isinstance(head, Job):
         try:
             start(head, base, list(deps.launcher))
         except (OSError, QueueError) as exc:
@@ -412,11 +427,23 @@ def _old_launched(log: Path) -> set[str]:
     return names
 
 
-def _old_row(row: object, label: str) -> dict[str, object]:
-    # why: a job-queue.toml row as a queue file: cap is the budget, brief the prompt file (relative to the repo root)
+def main_checkout() -> Path:
+    # why: a queue file outlives the worktree it was imported from, so a relative brief resolves in the main checkout
+    try:
+        r = subprocess.run(
+            ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
+            cwd=ROOT, capture_output=True, text=True, check=True, timeout=30,
+        )  # fmt: skip
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise ValueError(f"cannot find the main checkout: {exc}") from exc
+    return Path(r.stdout.strip()).parent
+
+
+def _old_row(row: object, label: str, main: Path) -> dict[str, object]:
+    # why: a job-queue.toml row as a queue file: cap is the budget, brief the prompt file (relative to the main checkout)
     if not isinstance(row, dict) or set(row) - OLD_KEYS or not isinstance(row.get("brief"), str):
         raise ValueError(f"{label}: keys must be among {', '.join(sorted(OLD_KEYS))}, with brief a path")
-    prompt = ROOT / Path(row["brief"]).expanduser()
+    prompt = main / Path(row["brief"]).expanduser()
     data = {"name": row.get("name"), "budget": row.get("cap", OLD_CAP), "prompt_file": str(prompt)}
     return data | {k: row[k] for k in ("agent", "after", "hold") if k in row}
 
@@ -431,11 +458,11 @@ def import_queue(old: Path, base: Path) -> list[str]:
     queue = base / "queue"
     done = _old_launched(old.with_suffix(".log"))
     done |= {q for f in [*queue.glob("*.json"), *queue.glob("launched/*.json")] if (q := _queued_name(f))}
-    out, new, errors = [], [], []
+    out, new, errors, main = [], [], [], main_checkout()
     for i, row in enumerate(rows, 1):
         label = f"{old.name} row {i}"
         try:
-            data = _old_row(row, label)
+            data = _old_row(row, label, main)
             job_from(data, label, old)
         except ValueError as exc:
             errors.append(str(exc))
@@ -470,6 +497,8 @@ def main(argv: list[str] | None = None) -> int:
         help=f"move the rows of job_queue.py's file (default {OLD_QUEUE}) into the queue folder, once",
     )  # fmt: skip
     args = ap.parse_args(argv)
+    if args.import_queue and (args.tick or args.usage or args.balance is not None or args.at):
+        ap.error("--import-queue goes alone")
     now = datetime.now().astimezone()
     log = launch_log.log_path()
     deps = Deps()

@@ -48,7 +48,11 @@ def no() -> tuple[bool, str]:
 
 
 def decide(now, reading, rows, head, running, gate=go, skipped=()) -> api_pace.Decision:
-    return api_pace.decide(now, reading, rows, api_pace.QueueState(head, running, gate, skipped))
+    return api_pace.decide(now, reading, rows, api_pace.QueueState(running, gate, lambda: (head, skipped)))
+
+
+def unread() -> api_pace.Picked:
+    raise AssertionError("the queue is read only once the cheap holds have passed")
 
 
 def deps(launcher: list[str], gate=go, merged=frozenset()) -> api_pace.Deps:
@@ -415,6 +419,24 @@ class CapacityGate(unittest.TestCase):
         with patch.object(api_pace.subprocess, "run", side_effect=api_pace.subprocess.TimeoutExpired("gh", 60)):
             self.assertFalse(api_pace.pr_merged(12))
 
+    def test_the_queue_and_gh_are_not_read_while_a_cheap_hold_applies(self):
+        for name, now, reading, rows, running in (
+            ("stale", START + timedelta(hours=25), READING, [], []),
+            ("running", DAY1, READING, [], ["audit1"]),
+            ("under the line", DAY1, READING, [end(START + timedelta(hours=2), 10.0)], []),
+            ("deadline", END_THU + timedelta(hours=1), api_pace.Reading(10.0, END_THU), [], []),
+        ):
+            with self.subTest(name):
+                d = api_pace.decide(now, reading, rows, api_pace.QueueState(running, never, unread))
+                self.assertEqual(d.action, api_pace.HOLD)
+
+    def test_a_long_skip_list_is_cut_to_three_and_a_count(self):
+        skips = tuple(api_pace.Skip(f"job{i}", (i,)) for i in range(1, 6))
+        d = decide(DAY1, READING, [], job(), [], skipped=skips)
+        self.assertEqual(d.action, api_pace.LAUNCH)
+        self.assertIn("job3: waits for PR #3; +2 more", d.reason)
+        self.assertNotIn("job4", d.reason)
+
     def test_nothing_ready_holds_for_a_pr_and_is_idle_when_only_held_by_hand(self):
         waits = decide(DAY1, READING, [], None, [], skipped=(api_pace.Skip("a", (101,)), api_pace.Skip("b")))
         self.assertEqual(waits.action, api_pace.HOLD)
@@ -482,6 +504,13 @@ class AfterAndHold(unittest.TestCase):
         self.assertEqual(self.queued(), ["01-a.json"])
         self.assertFalse(self.marker.exists())
         self.assertEqual([ln.split("\t")[1:3] for ln in self.log.read_text().splitlines()], [["pace", "hold"]])
+
+    def test_a_numeric_prefix_sorts_as_a_number(self):
+        self.put("100-late", hold=True)
+        self.put("11-early", hold=True)
+        self.put("a-plain", hold=True)
+        _, skipped = api_pace.next_job(self.base, lambda n: True)
+        self.assertEqual([s.name for s in skipped], ["early", "late", "plain"])
 
     def test_an_unreadable_file_before_a_ready_one_holds(self):
         self.put("01-a", hold=True)
@@ -586,7 +615,9 @@ class ImportQueue(unittest.TestCase):
         self.assertEqual(files["08-first.json"]["budget"], 2.5)
         self.assertEqual(files["08-first.json"]["after"], [101])
         self.assertEqual((files["09-second.json"]["budget"], files["09-second.json"]["hold"]), (1.5, True))
-        self.assertEqual(files["10-third.json"]["prompt_file"], str(hartlib.root.REPO_ROOT / "AGENTS.md"))
+        third = files["10-third.json"]["prompt_file"]
+        self.assertEqual(third, str(api_pace.main_checkout() / "AGENTS.md"))
+        self.assertNotIn("/.claude/worktrees/", third)  # why: the queue file outlives the worktree it came from
         second = api_pace.parse_job(self.base / "queue" / "09-second.json")
         self.assertEqual((second.hold, second.args[-2:]), (True, ("--agent", "tool-fixer")))
         self.assertFalse(self.old.exists())
@@ -600,6 +631,14 @@ class ImportQueue(unittest.TestCase):
         self.assertEqual(list(self.files()), ["01-second.json", "02-third.json"])
         self.assertEqual(api_pace.import_queue(self.old, self.base), [f"{self.old}: nothing to import"])
         self.assertEqual(list(self.files()), ["01-second.json", "02-third.json"])
+
+    def test_import_queue_goes_alone(self):
+        for other in (["--tick"], ["--usage"], ["--balance", "30"]):
+            with self.subTest(other=other), contextlib.redirect_stderr(io.StringIO()):
+                with self.assertRaises(SystemExit) as stop:
+                    api_pace.main(["--import-queue", str(self.old), *other])
+                self.assertEqual(stop.exception.code, 2)
+        self.assertTrue(self.old.exists())
 
     def test_a_bad_row_is_named_and_nothing_is_written(self):
         good = {"name": '"fourth"', "agent": '"a"', "brief": '"AGENTS.md"'}
