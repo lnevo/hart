@@ -92,10 +92,12 @@ class CandidateTests(unittest.TestCase):
     def test_the_default_repo_venv_follows_the_python_version_file(self) -> None:
         with mock.patch.dict(os.environ, {}, clear=False) as env:
             env.pop("HART_VENV", None)
-            tmp = Path(tempfile.mkdtemp())
+            scratch = tempfile.TemporaryDirectory()
+            self.addCleanup(scratch.cleanup)
+            tmp = Path(scratch.name)
             (tmp / ".python-version").write_text("3.15\n", encoding="utf-8")
             self.assertEqual(cr.hart_venv(tmp), Path.home() / ".cache" / "hart" / "venv-3.15")
-            (tmp / ".python-version").write_text("../x", encoding="utf-8")
+            (tmp / ".python-version").write_text("3", encoding="utf-8")
             self.assertIsNone(cr.hart_venv(tmp))
             self.assertIsNone(cr.hart_venv(tmp / "none"))
 

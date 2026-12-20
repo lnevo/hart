@@ -90,7 +90,7 @@ def hart_venv(root: Path) -> Path | None:
         version = (root / ".python-version").read_text(encoding="utf-8").strip()
     except OSError:
         return None
-    return Path.home() / ".cache" / "hart" / f"venv-{version}" if re.fullmatch(r"[0-9.]+", version) else None
+    return Path.home() / ".cache" / "hart" / f"venv-{version}" if re.fullmatch(r"3\.[0-9][0-9.]*", version) else None
 
 
 def version_of(binary: Path) -> str:
