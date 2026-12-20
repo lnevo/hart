@@ -152,6 +152,7 @@ import publish_draft as pd  # noqa: E402  DATA, GRAPHS, INPUTS and the pinned pl
 import block_layer  # noqa: E402  the one block process for every level
 import block_override_rows  # noqa: E402  OVERRIDES_NAME
 import device_map_masts  # noqa: E402  staging's mast and head rows
+import id_pieces  # noqa: E402
 import mast_plan  # noqa: E402  the one mast process for every level
 import plan_bands  # noqa: E402  band_level
 from map_error import MapError  # noqa: E402
@@ -441,7 +442,7 @@ def _start(drawing: Drawing, inputs: MapInputs, given: Supplied) -> Started:
             f"{block_override_rows.OVERRIDES_NAME} keeps {', '.join(sorted(planned.lay.inside))} inside an OS block on "
             "main or upper, whose drawing gives each strand one block; leave inside empty (a part)"
         )
-    trials, track_ids = level_keys(bands, joined, planned.lay)
+    trials, track_ids = level_keys(bands, joined, planned.lay, id_pieces.read(SHEET, OVERRIDES.parent))
     held = _held(inputs.node_rows, given, found, planned.split_names, track_ids)
     held.nodes.use_snapshot(head_lamps.read() if given.snapshot is None else given.snapshot)
     held.nodes.use_masts(read_mast_nodes() if given.masts is None else given.masts)

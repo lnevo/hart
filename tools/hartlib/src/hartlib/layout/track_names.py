@@ -318,6 +318,11 @@ def _pieces_of_runs(owner: Mapping[tuple[str, str], str], levels: set[str]) -> d
 HELIX_END = "-helix"
 
 
+def _one_name(by: Mapping[int, str]) -> str | None:
+    # why: a run drawn whole whose ID names pieces (id_pieces.py) takes their name when they share one
+    return next(iter(by.values())) if len(by) > 1 and len(set(by.values())) == 1 else None
+
+
 def _helix_names(section: Mapping[str, Any], any_level: Mapping[str, str], bad: list[str]) -> dict[str, str]:
     relabel = relabel_map(section)
     helix = {}
@@ -355,7 +360,7 @@ def piece_names(
         run, _sep, i = piece.partition(" #")
         by = named.get(run)
         if by:
-            got = by[0] if 0 in by else by.get(int(i)) if i else None
+            got = by[0] if 0 in by else by.get(int(i)) if i else _one_name(by)
             if got is None:
                 given = ", ".join(f"#{p} {n}" for p, n in sorted(by.items()))
                 bad.append(f"piece {piece}: its run is named by piece ({given}), and this piece has no name of its own")
