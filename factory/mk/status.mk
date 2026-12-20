@@ -41,7 +41,7 @@ launch-log:  ## The launch log (wiki/projects/budget-controls.md, L1; ~/.cache/h
 budget-forecast:  ## API spend rate against the $8 a day target, the projected end balance and the day it runs out, plan-pool launches and caps (wiki/projects/budget-controls.md, L5); reads the launch log and the balance in ~/.config/hart/api-balance.toml; BALANCE=<dollars> AT=<ISO local time> try another reading without saving it
 	@$(PY) factory/agent/budget_forecast.py $(if $(value BALANCE),--balance $(call sh_arg,BALANCE)) $(if $(value AT),--at $(call sh_arg,AT))
 
-api-pace:  ## API pace guard (wiki/projects/budget-controls.md, L4): the API balance against the target line (to the $15 reserve at Thu 12:00, then 0 by 19:00); under it hold, over it launch the next job in ~/.cache/hart/api-jobs/queue/; TICK=1 (the desk's 30-minute brief) logs one pace line in the launch log and acts; it also holds when today's spend plus the job's cap would pass today's budget; BALANCE=<dollars> [AT=<ISO local time>] sets the reading in ~/.config/hart/api-balance.toml; plan pool untouched
+api-pace:  ## API pace guard (wiki/projects/budget-controls.md, L4): the API balance against the target line (to the $15 reserve at Thu 12:00, then 0 by 19:00); under it hold, over it launch the first job in ~/.cache/hart/api-jobs/queue/ that is not held, has its after PRs merged and make capacity CAN=edit says go for; TICK=1 (the desk's 30-minute brief) logs one pace line in the launch log and acts; it also holds when today's spend plus the job's cap would pass today's budget; BALANCE=<dollars> [AT=<ISO local time>] sets the reading in ~/.config/hart/api-balance.toml; plan pool untouched
 	@$(PY) factory/agent/api_pace.py $(if $(filter 1 yes true,$(value TICK)),--tick) $(if $(value BALANCE),--balance $(call sh_arg,BALANCE)) $(if $(value AT),--at $(call sh_arg,AT))
 
 usage:  ## The plan's 5-hour and weekly use as the last statusline refresh saw it, with the 12%-a-day pace line (wiki/projects/budget-controls.md, L3; ~/.cache/hart/statusline/plan-usage.json, private); says stale when older than 30 minutes or no session has reported; then the API line: today's spend of today's budget and what is left (L4)
@@ -64,8 +64,8 @@ status-preview:  ## The status portal as it will look once branches merge: make 
 	@$(PY) factory/status/preview.py $(call sh_args,BRANCHES) $(if $(value OUT),--out $(call sh_arg,OUT))
 
 .PHONY: job-queue
-job-queue:  ## Next queued job (~/.cache/hart/job-queue.toml): printed as a claude-api-job command when make capacity CAN=edit says go and its prerequisite PRs are merged; LAUNCH=1 starts it; held items are skipped. The desk tick calls it
-	@$(PY) factory/agent/job_queue.py $(if $(filter 1 yes true,$(value LAUNCH)),--launch)
+job-queue:  ## The old name of make api-pace (one queue since lane QM of wiki/projects/test-cleanup.md): prints the decision for the next job in ~/.cache/hart/api-jobs/queue/; LAUNCH=1 is TICK=1. api_pace.py --import-queue moves the rows of ~/.cache/hart/job-queue.toml into that folder once
+	@$(PY) factory/agent/api_pace.py $(if $(filter 1 yes true,$(value LAUNCH)),--tick)
 
 capacity:  ## Free agent and heavy-job slots now, from cores and load (CAN=light|edit|heavy exits 1 on hold; HOST=mac with CAN=heavy counts the Mac slot only; WAIT=1 [TIMEOUT=20m] checks every 30 s until go, default 30m); CAN=heavy says which host a job that may run remotely goes to: Windows when the Mac is busy and a Windows slot is free
 	@$(PY) factory/agent/capacity.py $(if $(value CAN),--can $(call sh_arg,CAN)) $(if $(filter 1 yes true,$(value WAIT)),--wait $(if $(value TIMEOUT),--timeout $(call sh_arg,TIMEOUT))) $(if $(value HOST),--host $(call sh_arg,HOST))
