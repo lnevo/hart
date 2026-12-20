@@ -227,7 +227,7 @@ function board(D){
     {k:'Internet',cls:ST('inet'),state:!n.wan_ok?'Down':n.inet_loss?n.inet_loss+'% loss':'Up',v:f1(n.inet_ms),u:'ms to '+esc(D.hosts.inet),sub:`WAN ${esc(n.orbi_wan_link)} · Orbi says ${esc(n.orbi_inet)}`},
     {k:'Orbi router',cls:ST('orbi'),state:n.orbi_loss?n.orbi_loss+'% loss':'OK',v:f1(n.orbi_ms),u:'ms',sub:`${placed} clients on the mesh · ${n.orbi_table??'—'} entries in the Orbi table, satellites included`},
     {k:'Satellites',cls:Portal.live(bad.length?'warn':'good',n.ts),state:bad.length?bad.length+' degraded':'OK',v:`${sats.length-bad.length}/${sats.length}`,u:'backhaul Good',sub:sats.map(s=>`${esc(s.name.replace('Orbi Satellite-','Sat-'))} ${f1(s.ms)} ms`).join(' · ')},
-    {k:'Train Pi',cls:ST('pi'),state:n.pi_loss>=100?'Down':n.pi_loss?n.pi_loss+'% loss':'OK',v:f1(n.pi_ms),u:'ms',sub:`On ${esc(n.pi_ap)} · mDNS ${n.mdns_ok?'resolves':esc(n.pi_mdns||'none')} · JMRI ${n.jmri_up?'running':'not running'}`},
+    {k:'RPi-JMRI',cls:ST('pi'),state:n.pi_loss>=100?'Down':n.pi_loss?n.pi_loss+'% loss':'OK',v:f1(n.pi_ms),u:'ms',sub:`On ${esc(n.pi_ap)} · mDNS ${n.mdns_ok?'resolves':esc(n.pi_mdns||'none')} · JMRI ${n.jmri_up?'running':'not running'}`},
     {k:'Alerts, 7 days',cls:'idle',state:'',v:D.alerts_week,u:'raised',sub:last?`Last: ${esc(last.text)}, ${short(last.t)} ${hm(last.t)}`:'None'}
   ];
   $('#board').innerHTML=T.map(t=>`<div class="st ${t.cls}"><div class="top"><span class="eyebrow">${t.k}</span>${t.state?`<span class="pill ${t.cls}">${t.state}</span>`:''}</div><div class="v mono">${t.v}<small>${t.u}</small></div><span class="sub">${t.sub}</span></div>`).join('');
@@ -301,7 +301,7 @@ function openItems(D){
 function charts(D){
   const H=D.hourly, x1=ms(H[H.length-1].t)+3600e3, x0=x1-14*864e5;
   const pct=(xs,p)=>{const s=xs.slice().sort((a,b)=>a-b);return s[Math.min(s.length-1,Math.floor(s.length*p))]};
-  const lines=[['inet',`Internet (${D.hosts.inet})`,'inet_loss'],['orbi','Orbi router',null],['pi','Train Pi','pi_loss']];
+  const lines=[['inet',`Internet (${D.hosts.inet})`,'inet_loss'],['orbi','Orbi router',null],['pi','RPi-JMRI','pi_loss']];
   const U=D.usage||[], uStart=U.length?ms(U[0].t):x1, young=x1-uStart<2*864e5, ux0=young?x1-2*864e5:x0;
   $('#chartnote').textContent=`Latency: hourly median of 5-ping samples from the Mac mini, last 14 days; red ticks mark hours with packet loss, ▲ marks an hour above the scale. Usage: MB per hour through the WAN port, from the Orbi Traffic Meter (on since ${when(D.traffic_meter_since)}).`;
   $('#charts').innerHTML=lines.map(([k,name])=>`<div><div class="chart-head"><h3>${esc(name)}</h3><span class="note mono" id="c-${k}-sum"></span></div><div class="chart" id="c-${k}"></div></div>`).join('')+

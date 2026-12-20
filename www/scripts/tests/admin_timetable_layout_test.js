@@ -54,15 +54,15 @@ for (const c of Object.keys(cases)) {
   });
 }
 
-// The current mesh keeps the approved order and a left rail from Internet to Train Pi.
+// The current mesh keeps the approved order and a left rail from Internet to RPi-JMRI.
 const cur = plan("current");
-assert.deepStrictEqual(names(cur), ["Internet", "Orbi Router", "Orbi Satellite-1", "Orbi Satellite-2", "Orbi Satellite-3", "MINIPC", "Mac mini", "MT3000", "Train Pi"]);
+assert.deepStrictEqual(names(cur), ["Internet", "Orbi Router", "Orbi Satellite-1", "Orbi Satellite-2", "Orbi Satellite-3", "MINIPC", "Mac mini", "MT3000", "RPi-JMRI"]);
 assert.strictEqual(cur.rows[0].lane, 0);
 assert.strictEqual(cur.rows.at(-1).lane, 0);
 
-// A rebuilt mesh lists the added or moved stops once each, and a stop with no train network drops MT3000 and Train Pi.
+// A rebuilt mesh lists the added or moved stops once each, and a stop with no train network drops MT3000 and RPi-JMRI.
 assert.ok(names(plan("d")).includes(sat(4)));
-assert.ok(!names(plan("g")).includes("MT3000") && !names(plan("g")).includes("Train Pi"));
+assert.ok(!names(plan("g")).includes("MT3000") && !names(plan("g")).includes("RPi-JMRI"));
 
 // The same input gives the same layout, whatever the order of the nodes and the keys, and whatever the readings.
 for (const c of Object.keys(cases)) {

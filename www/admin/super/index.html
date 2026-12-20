@@ -1141,8 +1141,8 @@ function hartNextRow(project, now, built) {
 
 // Next up (a box of projects) and Up next (every open lane, work.up_next): one filter bar each, from /admin/filters.js, sharing the page's saved choices.
 let hartNextState = null;
-const hartNextFilter = window.HartFilters.mount(document.getElementById("next-filters"), "super", () => { hartPaintNext(); hartPaintUpNext(); });
-const hartUpFilter = window.HartFilters.mount(document.getElementById("upnext-filters"), "super", () => { hartPaintNext(); hartPaintUpNext(); });
+const hartNextFilter = window.HartFilters.mount(document.getElementById("next-filters"), "super", () => { hartPaintNext(); hartPaintUpNext(); hqPaintLanes(); });
+const hartUpFilter = window.HartFilters.mount(document.getElementById("upnext-filters"), "super", () => { hartPaintNext(); hartPaintUpNext(); hqPaintLanes(); });
 
 function hartPaintNext() {
   const st = hartNextState;
@@ -1851,6 +1851,36 @@ function hqPaintCards(got, detail) {
       ...hqCardAreas(c, D[c.id], G), hqH("section", { class: "box" }, ...notes, links));
   });
 }
+// Lanes by project: the shared Project / State / Sort bar (/admin/filters.js, the page's "super" choices) above the table.
+let hqLanes = null;
+const hqLanesHost = hqH("div", { id: "lanes-filters" });
+const hqLanesTable = hqH("div");
+hqLanesHost.append(hqLanesTable);
+const hqLanesFilter = window.HartFilters.mount(hqLanesHost, "super-lanes", () => { hartPaintNext(); hartPaintUpNext(); hqPaintLanes(); });
+function hqPaintLanes() {
+  if (!hqLanes) return;
+  const { projects, now } = hqLanes;
+  hqLanesFilter.projects(projects.map(p => ({ id: p.id, title: p.title })));
+  const c = hqLanesFilter.choice();
+  const all = [];
+  projects.forEach(p => (p.lanes || []).forEach(l => all.push({ p, l, project: p.title || p.id || "", prio: l.prio, eta_at: l.eta_at, lane: l.id })));
+  const keep = all.filter(r => (c.project === "all" || r.p.id === c.project) && (c.state === "all" || window.HartFilters.stateOf(r.l.status) === c.state))
+    .sort(window.HartFilters.compare(c.sort));
+  hqLanesFilter.count(keep.length, all.length, "lanes");
+  const rows = keep.map(({ p, l }) => {
+    const words = hqLaneWords(l);
+    return [
+      p.title || p.id || HQ_NR,
+      (l.id || HQ_NR) + (words ? " · " + words : ""),
+      hqLaneBar(l, now),
+      hqCap(l.status),
+      (l.prs || []).length ? (l.prs || []).map(n => "#" + n).join(" ") : "—",
+      l.blocker || l.waits || "—",
+      l.eta || "—"
+    ];
+  });
+  hqLanesTable.replaceChildren(rows.length || !all.length ? hqTable(["Project", "Lane", hqLaneScale(now), "State", "PR", "Waits on", "ETA / end"], rows) : hqNote("No lane matches these filters."));
+}
 function hqPaintOffice(work, news) {
   hqClearSampleHeadings();
   const claude = document.getElementById("hl-claude");
@@ -1895,20 +1925,9 @@ function hqPaintOffice(work, news) {
     hqWhen(s.at, now)
   ]);
   hqFill("ss", "Sample · Sessions", "Sessions · lead context", [hqH("p", null, "Read within two hours. Hand off at 70%."), hqTable(["Session", "Project", "Context", "Read ET"], sessionRows)]);
-  const laneRows = [];
-  projects.filter(p => p.status === "running").forEach(p => (p.lanes || []).forEach(l => {
-    const words = hqLaneWords(l);
-    laneRows.push([
-      p.title || p.id || HQ_NR,
-      (l.id || HQ_NR) + (words ? " · " + words : ""),
-      hqLaneBar(l, now),
-      hqCap(l.status),
-      (l.prs || []).length ? (l.prs || []).map(n => "#" + n).join(" ") : "—",
-      l.blocker || l.waits || "—",
-      l.eta || "—"
-    ]);
-  }));
-  hqFill("lanes", "Sample · Lanes", "Lanes by project", [hqH("p", null, "Running projects · start to ETA or merge · dashed line is now · amber indicates a block."), hqTable(["Project", "Lane", hqLaneScale(now), "State", "PR", "Waits on", "ETA / end"], laneRows)]);
+  hqLanes = { projects: projects.filter(p => p.status === "running"), now };
+  hqFill("lanes", "Sample · Lanes", "Lanes by project", [hqH("p", null, "Running projects · start to ETA or merge · dashed line is now · amber indicates a block."), hqLanesHost]);
+  hqPaintLanes();
   hqFill("events", "Sample · Events", "Events", [hqTable(["Time ET", "Source", "Event"], hqEventRows(events, now, 60, false, byId))]);
   const med = v => typeof v === "number" ? v + " min" : HQ_NR;
   const rate = v => typeof v === "number" ? v + "%" : "no merges";
