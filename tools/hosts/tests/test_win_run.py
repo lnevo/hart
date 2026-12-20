@@ -64,7 +64,7 @@ class WinRunRefuses(unittest.TestCase):
             capture_output=True,
             text=True,
             timeout=60,
-            env=dict(os.environ, PATH=f"{self.bin}:{os.environ['PATH']}"),
+            env=dict(os.environ, PATH=f"{self.bin}:{os.environ['PATH']}", HART_WIN_SSH="nobody@example.invalid"),
         )
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("set CMD", r.stderr)

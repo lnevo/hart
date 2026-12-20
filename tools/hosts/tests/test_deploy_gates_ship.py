@@ -97,6 +97,24 @@ class WhatShipsWhere(GateHarness):
         self.assertEqual([], self.pi_applies() + self.win_applies())
         self.assertEqual([], [c for c in self.calls() if c.startswith("ssh ")])
 
+    def test_a_jmri_the_quit_cannot_reach_stops_before_the_mac_and_every_host(self) -> None:
+        (self.tmp / "fail_quit").write_text("2", encoding="utf-8")
+        done = self.deploy("--pi", "--win")
+        self.assertIn("STOP: JMRI on the Pi is still running", done.stderr)
+        self.assertEqual(["quit --for-deploy"], self.autopull_log())
+        self.assert_nothing_shipped(done)
+
+    def test_a_quit_jmri_goes_on_quit_by_the_entry_point_before_the_mac_and_again_by_ship_pi(self) -> None:
+        stub = self.tmp / "quit_order.sh"
+        stamp = self.tmp / "home/JMRI_UserFiles/cats/deploy_stamp.txt"
+        stub.write_text(f'[ -e "{stamp}" ] && m=after || m=before; echo "quit mac-$m $*" >>"{self.tmp}/quit.log"\n')
+        self.env["HART_AUTOPULL_QUIT"] = str(stub)
+        done = self.deploy("--pi", "--win")
+        self.assertEqual(0, done.returncode, done.stderr[-2000:])
+        self.assertIn("Windows deploy done.", done.stdout)
+        quits = (self.tmp / "quit.log").read_text().splitlines()
+        self.assertEqual(["quit mac-before --for-deploy", "quit mac-after --for-deploy"], quits)
+
     def test_a_pi_failure_stops_before_windows(self) -> None:
         (self.tmp / "pi_ok").unlink()
         done = self.deploy("--pi", "--win")
@@ -353,30 +371,31 @@ class StepsRunAlone(GateHarness):
         self.assertLess(next(i for i, c in enumerate(calls) if c.startswith("rsync ")), asks[0])
         self.assertLess(asks[0], next(i for i, c in enumerate(calls) if "apply_hart_package_local.sh" in c))
 
-    def test_ship_pi_applies_nothing_when_jmri_will_not_quit(self) -> None:
+    def test_ship_pi_sends_nothing_when_jmri_will_not_quit(self) -> None:
         self.hosts_ok()
         (self.tmp / "fail_quit").touch()
         done = self.step("ship_pi.sh", self.staged("pi"), HART_GATED="1")
         self.assertEqual(1, done.returncode, done.stderr[-1500:])
         self.assertIn("STOP: could not quit JMRI on the Pi", done.stderr)
-        self.assertEqual([], [c for c in self.calls() if "apply_hart_package_local.sh" in c], self.calls())
-        self.assertTrue(any("rm -rf '/tmp/hart-deploy" in c for c in self.calls()), "the unapplied drop was left")
+        self.assertEqual([], self.shipped(), self.calls())
 
-    def test_ship_pi_goes_on_when_the_quit_cannot_reach_jmri_and_the_pi_is_clean(self) -> None:
+    def test_ship_pi_stops_when_the_quit_cannot_reach_jmri(self) -> None:
+        # why: exit 2 leaves JMRI running, and a save after the Pi's check would be replaced or lost (R1)
         self.hosts_ok()
         (self.tmp / "fail_quit").write_text("2", encoding="utf-8")
         done = self.step("ship_pi.sh", self.staged("pi"), HART_GATED="1")
-        self.assertEqual(0, done.returncode, done.stderr[-1500:])
-        self.assertIn("could not be quit by the script", done.stderr)
-        self.assertTrue(any("apply_hart_package_local.sh" in c for c in self.calls()), self.calls())
+        self.assertEqual(1, done.returncode, done.stderr[-1500:])
+        self.assertIn("STOP: JMRI on the Pi is still running", done.stderr)
+        self.assertIn("HART_DISCARD_PI_CHANGES=1", done.stderr)
+        self.assertNotIn("Deploy →", done.stdout)
+        self.assertEqual([], self.shipped(), self.calls())
 
     def test_ship_pi_keeps_the_layout_in_use_exit_when_the_quit_refuses_for_it(self) -> None:
         self.hosts_ok()
         (self.tmp / "fail_quit").write_text("3", encoding="utf-8")
         done = self.step("ship_pi.sh", self.staged("pi"), HART_GATED="1")
         self.assertEqual(3, done.returncode, done.stderr[-1500:])
-        self.assertEqual([], [c for c in self.calls() if "apply_hart_package_local.sh" in c], self.calls())
-        self.assertTrue(any("rm -rf '/tmp/hart-deploy" in c for c in self.calls()), "the unapplied drop was left")
+        self.assertEqual([], self.shipped(), self.calls())
 
     def test_ship_pi_discarding_changes_does_not_quit_or_pull(self) -> None:
         self.hosts_ok()

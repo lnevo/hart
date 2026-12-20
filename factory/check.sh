@@ -289,10 +289,7 @@ collect() {
 # A unit test never inherits the variables factory/ci/unit_env.py lists (GitHub's event variables,
 # HART_PR_BODY, HART_TABLES): it runs with the same values on the Mac, a pull request's run and main's push run.
 UNIT_UNSET=()
-if ! unit_cleared="$("$PY" factory/ci/unit_env.py)" || [[ -z "$unit_cleared" ]]; then
-  echo "STOP: factory/ci/unit_env.py listed no variable (its error is above); no check ran"
-  exit 2
-fi
+if ! unit_cleared="$("$PY" factory/ci/unit_env.py)" || [[ -z "$unit_cleared" ]]; then echo "STOP: factory/ci/unit_env.py listed no variable (its error is above); no check ran"; exit 2; fi
 while IFS= read -r v; do UNIT_UNSET+=(-u "$v"); done <<<"$unit_cleared"
 # It gets the NAME=value lines of `unit_env.py --defaults` (HART_EVENTS_DIR=off: no test writes the real event log)
 # unless this run set that name to a value of its own.
@@ -309,6 +306,9 @@ while IFS= read -r v; do
   fi
   [[ -n "${!n:-}" ]] || UNIT_SET+=("$v")
 done <<<"$unit_defaults"
+# The NAME=value lines of `unit_env.py --forced` (HART_WIN_SSH) replace whatever this run exported.
+if ! unit_forced="$("$PY" factory/ci/unit_env.py --forced)" || [[ "$unit_forced" != *=* ]]; then echo "STOP: unit_env.py --forced listed no NAME=value; no check ran"; exit 2; fi
+while IFS= read -r v; do UNIT_SET+=("$v"); done <<<"$unit_forced"
 unit() {
   local name="$1"
   shift

@@ -47,6 +47,10 @@ if ! unit_defaults="$("$PY" factory/ci/unit_env.py --defaults)" || [[ -z "${unit
   echo "STOP: factory/ci/unit_env.py --defaults listed no variable (its error is above); no docs check ran"
   exit 2
 fi
+if ! unit_forced="$("$PY" factory/ci/unit_env.py --forced)" || [[ "$unit_forced" != *=* ]]; then
+  echo "STOP: factory/ci/unit_env.py --forced listed no NAME=value; no docs check ran"
+  exit 2
+fi
 while IFS= read -r v; do
   if [[ "$v" != *=* || ! "${v%%=*}" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]; then
     echo "STOP: factory/ci/unit_env.py --defaults printed '$v', not NAME=value; no docs check ran"
@@ -84,6 +88,8 @@ while IFS= read -r v; do
   n="${v%%=*}"
   [[ -n "${!n:-}" ]] || export "$v"
 done <<<"$unit_defaults"
+# and the NAME=value lines of `unit_env.py --forced` (HART_WIN_SSH), replacing what this run exported.
+while IFS= read -r v; do export "$v"; done <<<"$unit_forced"
 run_lines "$units"
 if (( ${#failed[@]} > 0 )); then
   echo "quick docs checks FAILED: ${failed[*]}"

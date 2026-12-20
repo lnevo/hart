@@ -28,7 +28,7 @@ function load(key) {
   return {
     project: typeof got.project === "string" && got.project ? got.project : "all",
     state: STATES.includes(got.state) ? got.state : "all",
-    sort: SORTS.includes(got.sort) ? got.sort : "priority",
+    sort: SORTS.includes(got.sort) ? got.sort : (key === "super-lanes" ? "project" : "priority"),
   };
 }
 function save(key, choice) {

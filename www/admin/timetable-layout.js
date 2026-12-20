@@ -44,7 +44,7 @@
       var train = stop("MT3000", state("mt300n"), count + " clients", txt(ap.radio));
       train.radio = true;
       (gateway || map.get(rootNode.name)).children.push(train);
-      if (String(now.pi_ap || "").includes("RPi-JMRI")) train.children.push(stop("Train Pi", state("pi"), ms(now.pi_ms),
+      if (String(now.pi_ap || "").includes("RPi-JMRI")) train.children.push(stop("RPi-JMRI", state("pi"), ms(now.pi_ms),
         now.jmri_up === true ? "JMRI running" : now.jmri_up === false ? "JMRI down" : ""));
     }
     return { tree: inet, old: old };
