@@ -247,38 +247,6 @@
     return Math.round(seconds) + " s";
   }
 
-  /* What a top-row tile says for one measure (the headquarters Build times card and the top of Engineering both draw it):
-     {label, main, lines, trend}. The headline is the average of the latest up to 5 samples, its n on a line; a measure
-     with no sample since CLEAN_START says "no data yet". */
-  function tile(m) {
-    const pct = x => Math.round(x * 100) + " %";
-    const arrow = { up: "▲ up", down: "▼ down", same: "▶ flat" }[m.trend] || "";
-    if (!m.enough) {
-      return { label: m.label, main: "no data yet", lines: ["none since " + CLEAN_START.slice(0, 10)], trend: "" };
-    }
-    const x = m.now, was = m.before;
-    let lines, main, wasText = "";
-    if (m.id === "first") {
-      main = pct(x.rate);
-      lines = ["attempts per change: median " + x.median + ", p90 " + x.p90, "avg of " + x.n + " changes", "counts only changes that reached pr ok; abandoned ones are not recorded yet"];
-      if (was) wasText = pct(was.rate);
-    } else if (m.id === "golden") {
-      main = pct(x.rate) + " built";
-      lines = x.secs ? ["when built: median " + wall(x.secs.median) + ", p90 " + wall(x.secs.p90)] : ["no build seconds recorded"];
-      lines.push("avg of " + x.n + " gates");
-      if (was) wasText = pct(was.rate);
-    } else {
-      main = wall(x.mean);
-      lines = ["avg of " + x.n + " · median " + wall(x.median) + ", p90 " + wall(x.p90)];
-      if (m.id === "checks") {
-        const part = (name, st) => name + (st ? " avg " + wall(st.mean) + " of " + st.n : " not recorded");
-        lines.push(part("slowest shard", m.shard), part("queue wait", m.queue));
-      }
-      if (was) wasText = "avg " + wall(was.mean);
-    }
-    return { label: m.label, main, lines, trend: arrow ? arrow + " vs " + was.n + " before (was " + wasText + ")" : "" };
-  }
-
   /* "330 s": seconds, rounded, the unit the page headers name. */
   function sec(x) { return Math.round(x) + " s"; }
 
@@ -290,16 +258,18 @@
     const was = (name, st) => (st ? name + " " + sec(st.median) + " (n " + st.n + ")" : "");
     const arrow = { up: "▲ up", down: "▼ down", same: "▶ flat" }[m.trend] || "";
     if (m.id === "ci") {
-      /* The 2x2: rows full and docs/light, columns cold and warm. No tag yet, so each cell is not recorded yet. */
-      const cell = "not recorded yet";
+      /* Split tile: full path takes two thirds with cold and warm; docs/light one third as one number (no cold or warm
+         for docs runs). No tag yet, so the full cells are not recorded yet. Mac and GitHub side by side, never a total. */
+      const cell = "Mac not recorded yet · GitHub not recorded yet";
       return {
         label: m.label, main: "", trend: "",
-        grid: { cols: ["cold", "warm"], rows: [["full", [cell, cell]], ["docs/light", [cell, cell]]] },
+        split: {
+          full: { head: "full path", cells: [["cold", cell], ["warm", cell]] },
+          docs: { head: "docs/light", value: m.ghDocs ? "GitHub " + sec(m.ghDocs.median) + " (n " + m.ghDocs.n + ")" : "GitHub not recorded yet", mac: "Mac not recorded by path" }
+        },
         lines: [
-          "Each cell will read Mac x s · GitHub y s. Cache state is not recorded for CI runs yet.",
-          fig("GitHub, PR full path, cache not split:", m.ghFull),
-          fig("GitHub, PR docs/light, cache not split:", m.ghDocs),
-          "Mac make ready: not recorded by path"
+          "Each full cell will read Mac x s · GitHub y s. Cache state is not recorded for CI runs yet.",
+          fig("GitHub, PR full path, cache not split:", m.ghFull)
         ]
       };
     }

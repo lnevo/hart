@@ -246,10 +246,16 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .inst-card.is-heavy { border-top-color: var(--danger); }
 /* The four headline measures (build-times.js measures()); the four run cards below the bars use the same card. */
 .instruments.measures { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.ci-grid { width: 100%; border-collapse: collapse; font-size: 12.5px; }
-.ci-grid th, .ci-grid td { border: 1px solid var(--border); padding: 4px 6px; text-align: left; vertical-align: top; color: var(--text-soft); font-weight: 400; }
-.ci-grid thead th { font-family: var(--font-mono); font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--text-muted); }
-.ci-grid tbody th { font-family: var(--font-mono); font-size: 11px; font-weight: 700; color: var(--text); white-space: nowrap; }
+.ci-split { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; }
+.ci-full, .ci-docs { border: 1px solid var(--border); padding: 6px 8px; font-size: 12.5px; color: var(--text-soft); min-width: 0; }
+.ci-full { border-top: 3px solid var(--brand); }
+.ci-docs { border-top: 3px solid var(--brass); background: var(--brass-bg); }
+.ci-split b, .ci-split i { display: block; font-family: var(--font-mono); font-size: 11px; font-style: normal; font-weight: 700; text-transform: uppercase; color: var(--text-muted); }
+.ci-full b { color: var(--brand); }
+.ci-docs b { color: var(--brass-text); }
+.ci-full .ci-cells { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 4px; }
+.ci-docs .ci-cells { margin-top: 4px; }
+@media (max-width: 560px) { .ci-split { grid-template-columns: 1fr; } }
 .measures-note { margin: 0; font-size: 13px; color: var(--text-soft); }
 .runs-band { display: flex; flex-direction: column; gap: 14px; }
 .runs-band .instruments:empty { display: none; }
@@ -1536,8 +1542,8 @@ host.addEventListener("focusout",e=>{if(!panel.hidden&&e.relatedTarget&&!host.co
     <div class="pane string-pane">
       <div class="pane-bar">
         <div>
-          <h2 class="pane-title">Local build steps · warm and cold · seconds</h2>
-          <p class="pane-sub">Median seconds of each run on the Mac, each bar from zero with its n. No end-to-end time is drawn because the bars are not added.</p>
+          <h2 class="pane-title">Local build steps · one logged run · seconds</h2>
+          <p class="pane-sub">Each line is one real run on the Mac, step after step; its end is that run's own total, with its date and time. No median is drawn or added.</p>
         </div>
         <span class="tag m" id="scale-tag">scale</span>
       </div>
@@ -1554,7 +1560,7 @@ host.addEventListener("focusout",e=>{if(!panel.hidden&&e.relatedTarget&&!host.co
       </div>
 
       <div class="string-wrap" id="string-wrap">
-        <svg class="string-svg" id="string-svg" viewBox="0 0 980 410" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Bars of the median seconds of make static, make panels, the local checks and the affected tests, warm and cold, each from zero"></svg>
+        <svg class="string-svg" id="string-svg" viewBox="0 0 980 410" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Stringline of single logged runs on the Mac: make ready through the local checks and the affected tests, and make static and make panels, warm and cold, each ending at its own total"></svg>
         <div class="svg-tooltip" id="svg-tip" aria-hidden="true"></div>
       </div>
 
@@ -1767,11 +1773,11 @@ function renderInstruments() {
   else {
     el.innerHTML = BT.measures().map(m => {
       const t = BT.tile(m);
-      const grid = t.grid ? `<table class="ci-grid"><thead><tr><th></th>${t.grid.cols.map(c => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${t.grid.rows.map(r => `<tr><th>${esc(r[0])}</th>${r[1].map(c => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>` : "";
+      const split = t.split ? `<div class="ci-split"><div class="ci-full"><b>${esc(t.split.full.head)}</b><div class="ci-cells">${t.split.full.cells.map(c => `<div><i>${esc(c[0])}</i>${esc(c[1])}</div>`).join("")}</div></div><div class="ci-docs"><b>${esc(t.split.docs.head)}</b><div class="ci-cells"><div><i>one number</i>${esc(t.split.docs.value)}<br>${esc(t.split.docs.mac)}</div></div></div></div>` : "";
       return `<article class="inst-card ${m.enough && !m.thin ? "" : "is-cpu"}">
         <div class="inst-head"><span class="inst-label">${esc(t.label)}</span>${m.enough ? tag("m") : ""}</div>
         ${t.main ? `<div class="inst-readout"><span class="inst-val">${esc(t.main)}</span></div>` : ""}
-        ${grid}
+        ${split}
         ${t.lines.map(l => `<p class="inst-sub">${esc(l)}</p>`).join("")}
         ${t.trend ? `<p class="inst-sub inst-trend">${esc(t.trend)}</p>` : ""}
       </article>`;
@@ -1819,27 +1825,56 @@ function missingRuns() {
    ========================================================================== */
 /* The stringline stations and the two trains are built from the runs in the chosen range. A train is the measured runs placed end to end: [seconds, station, label]. */
 function stations() {
-  const r = id => runById(id);
-  /* Only the runs that have a time; none leaves the line empty (the line under the stringline lists them). */
-  const warmCold = (a, b) => [[a, "warm"], [b, "cold"]].filter(x => r(x[0]).secs != null).map(x => `${secs(r(x[0]).secs)} ${x[1]}`).join(" · ");
+  const L = latest();
+  const last = id => (L[id] ? `${secs(L[id].secs)} · ${L[id].when}` : "not recorded yet");
   return [
-    { id: "static", mp: "MP 0", name: "Static",       sub: warmCold("static-warm", "static-cold"), y: 74,  stage: "static" },
-    { id: "panels", mp: "MP 1", name: "Panels",       sub: warmCold("panels-warm", "panels-cold"), y: 166, stage: "panels", heavy: true },
-    { id: "checks", mp: "MP 2", name: "Local checks", sub: secs(r("checks").secs),                 y: 258, stage: "checks" },
-    { id: "unit",   mp: "MP 3", name: "Affected tests",   sub: secs(r("unit").secs),                   y: 350, stage: "unit" }
+    { id: "static", mp: "MP 0", name: "Static",       sub: "warm " + last("static-warm") + " · cold " + last("static-cold"), y: 74,  stage: "static" },
+    { id: "panels", mp: "MP 1", name: "Panels",       sub: "warm " + last("panels-warm") + " · cold " + last("panels-cold"), y: 166, stage: "panels", heavy: true },
+    { id: "checks", mp: "MP 2", name: "Local checks", sub: L.ready ? secs(L.ready.steps.checks) + " · " + L.ready.when : "not recorded yet", y: 258, stage: "checks" },
+    { id: "unit",   mp: "MP 3", name: "Affected tests",   sub: L.ready ? secs(L.ready.steps.unit) + " · " + L.ready.when : "not recorded yet", y: 350, stage: "unit" }
   ];
 }
-/* One bar per run, from zero: no run is placed after another, so no total is drawn. {sec, n, label} or null per cache state. */
+/* "20 Dec 14:54 UTC" */
+const whenOf = iso => { const d = new Date(Date.parse(iso)); return d.getUTCDate() + " " + ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][d.getUTCMonth()] + " " + String(d.getUTCHours()).padStart(2, "0") + ":" + String(d.getUTCMinutes()).padStart(2, "0") + " UTC"; };
+/* The latest single logged run of each series, not a median: {secs, when}. For make ready, the latest run that has both its
+   checks and tests steps: its total and each step's seconds and place in it (steps are matched to a run by their end time). */
+function latest() {
+  const out = {};
+  ["static-warm", "static-cold", "panels-warm", "panels-cold"].forEach(id => {
+    const sr = BT.series(id);
+    const pts = sr ? sr.points.slice().sort((a, b) => Date.parse(a[0]) - Date.parse(b[0])) : [];
+    if (pts.length) out[id] = { secs: pts[pts.length - 1][1], when: whenOf(pts[pts.length - 1][0]), at: pts[pts.length - 1][0] };
+  });
+  const pts = id => { const sr = BT.series(id); return sr ? sr.points : []; };
+  const totals = pts("ready-total").slice().sort((a, b) => Date.parse(b[0]) - Date.parse(a[0]));
+  for (const T of totals) {
+    const end = Date.parse(T[0]), begin = end - T[1] * 1000;
+    const find = id => pts(id).filter(p => { const t = Date.parse(p[0]); return t >= begin && t <= end + 5000; }).pop();
+    const c = find("ready-checks"), u = find("ready-tests");
+    if (!c || !u) continue;
+    const seg = (p, station) => ({ station, from: (Date.parse(p[0]) - p[1] * 1000 - begin) / 1000, to: (Date.parse(p[0]) - begin) / 1000 });
+    out.ready = { total: T[1], when: whenOf(T[0]), segs: [seg(c, "checks"), seg(u, "unit")], steps: { checks: c[1], unit: u[1] } };
+    break;
+  }
+  return out;
+}
+/* Trains of single logged runs, never medians: [seconds in the run, station, label] points, and the run's real total as its end. */
 function trains() {
-  const r = id => runById(id);
-  const one = id => (r(id).secs == null ? null : { sec: r(id).secs, n: r(id).st.n, label: r(id).label });
-  const rows = { static: ["static-warm", "static-cold"], panels: ["panels-warm", "panels-cold"], checks: ["checks"], unit: ["unit"] };
-  const bars = {};
-  Object.keys(rows).forEach(k => { bars[k] = rows[k].map(one); });
-  const all = [].concat(...Object.values(bars)).filter(Boolean).map(b => b.sec);
-  const end = Math.max(0, ...all);
+  const L = latest();
+  const list = [];
+  if (L.ready) {
+    const g = L.ready, pts = [[0, "checks", "Start"]];
+    g.segs.forEach(sg => { pts.push([sg.from, sg.station, "Enters " + sg.station]); pts.push([sg.to, sg.station, sg.station + " done"]); });
+    pts.push([g.total, "unit", "Make ready done, total " + secs(g.total)]);
+    list.push({ cache: "single", name: "Make ready", when: g.when, pts, total: g.total });
+  }
+  [["static-warm", "static", "warm", "Make static, warm"], ["static-cold", "static", "cold", "Make static, cold"],
+   ["panels-warm", "panels", "warm", "Make panels, warm"], ["panels-cold", "panels", "cold", "Make panels, cold"]].forEach(([id, station, cache, name]) => {
+    if (L[id]) list.push({ cache, name, when: L[id].when, pts: [[0, station, "Start"], [L[id].secs, station, name + " done, total " + secs(L[id].secs)]], total: L[id].secs });
+  });
+  const end = Math.max(0, ...list.map(t => t.total));
   const scale = Math.max(120, Math.ceil(end / 60) * 60);
-  return { bars, scale, step: scale / 60 > 24 ? 4 : 2 };
+  return { list, scale, step: scale / 60 > 24 ? 4 : 2 };
 }
 
 function renderStringline() {
@@ -1877,21 +1912,22 @@ function renderStringline() {
     </g>`;
   });
 
-  /* Warm bar above, cold below; checks and tests have one bar. A hidden cache state leaves its row empty. */
-  STATIONS.forEach(st => {
-    const bars = TR.bars[st.id];
-    bars.forEach((b, i) => {
-      if (!b) return;
-      const cache = bars.length === 1 ? "single" : i === 0 ? "warm" : "cold";
-      if ((cache === "warm" && !state.showWarm) || (cache === "cold" && !state.showCold)) return;
-      const y = bars.length === 1 ? st.y - 8 : st.y - 17 + i * 16;
-      const w = Math.max(2, xOf(b.sec) - L);
-      out += `<rect class="st-node" data-stage="${st.id}" x="${L}" y="${y}" width="${w.toFixed(1)}" height="14" fill="${RUN_COLOR[cache]}" data-tip="${esc(b.label)} · ${fmt(b.sec)}|Median of ${b.n} ${b.n === 1 ? "run" : "runs"} in this range."/>`;
-      out += `<text x="${(L + w + 8).toFixed(1)}" y="${y + 11}" fill="${RUN_INK[cache]}" font-family="var(--font-mono)" font-weight="700" font-size="11.5">${cache === "single" ? "" : cache + " "}${secs(b.sec)} · n ${b.n}</text>`;
+  const stY = id => STATIONS.find(s => s.id === id).y;
+  /* Each train is one logged run, end to end; its last point is the run's real total. Warm and cold are separate runs. */
+  TR.list.forEach(t => {
+    if ((t.cache === "warm" && !state.showWarm) || (t.cache === "cold" && !state.showCold)) return;
+    const P = t.pts.map(([sec, id, lbl]) => ({ sec, id, lbl, x: xOf(sec), y: stY(id) + (t.cache === "cold" ? 10 : t.cache === "warm" ? -10 : 0) }));
+    out += `<polyline points="${P.map(p => p.x.toFixed(1) + "," + p.y).join(" ")}" fill="none" stroke="${RUN_COLOR[t.cache]}" stroke-width="3.2" stroke-linejoin="round"/>`;
+    P.forEach((p, i) => {
+      if (!i) return;
+      const lastP = i === P.length - 1;
+      out += `<circle class="st-node" cx="${p.x.toFixed(1)}" cy="${p.y}" r="${lastP ? 6.5 : 4}" fill="var(--surface-card)" stroke="${RUN_COLOR[t.cache]}" stroke-width="2.6" data-stage="${p.id}" data-tip="${esc(t.name)} · ${esc(t.when)}|${esc(p.lbl)} (${fmt(p.sec)} into the run)"/>`;
     });
+    const e = P[P.length - 1];
+    const right = e.x < (L + R) / 2;
+    out += `<text x="${(e.x + (right ? 12 : -10)).toFixed(1)}" y="${e.y + (t.cache === "cold" ? 22 : -12)}" text-anchor="${right ? "start" : "end"}" fill="${RUN_INK[t.cache]}" font-family="var(--font-mono)" font-weight="700" font-size="11.5">${esc(t.name)} · ${secs(t.total)} · ${esc(t.when)}</text>`;
   });
-  /* A run with no data has no bar: the line under the plot lists what is not recorded. */
-  [["tog-warm", ["static", "panels"].map(k => TR.bars[k][0])], ["tog-cold", ["static", "panels"].map(k => TR.bars[k][1])]].forEach(([id, t]) => { document.getElementById(id).hidden = !t.some(Boolean); });
+  [["tog-warm", "warm"], ["tog-cold", "cold"]].forEach(([id, c]) => { document.getElementById(id).hidden = !TR.list.some(t => t.cache === c); });
 
   svg.innerHTML = out;
 
