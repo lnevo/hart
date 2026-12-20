@@ -113,13 +113,14 @@ summary{cursor:pointer;color:var(--accent);padding:.65em}
 details p{text-align:left;max-width:unset}
 .jump{position:absolute;left:0;top:0;width:2px;height:2px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .jump:focus-within{position:fixed;width:auto;height:auto;overflow:visible;clip-path:none;z-index:10;background:var(--paper);padding:8px 12px;font:600 14px/1.4 system-ui,sans-serif}
-.jump a{display:inline-block;padding:12px 8px;color:var(--accent)}
+.jump a{display:inline-block;padding:12px 8px;color:var(--accent);opacity:0}
+.jump:focus-within a{opacity:1}
 </style>
 <script src="../js/theme.js"></script>
 <script>document.documentElement.classList.toggle('dark',HARTTheme.effective()==='dark')</script>
 </head>
 <body>
-<nav class="jump" aria-label="On this page"><a href="#org-title">The crew</a><a href="#request">The request</a><a href="#drafting">Drafting</a><a href="#build">Build</a><a href="#review">Review</a><a href="#done">Done</a><a href="#safety">Safety</a><a href="#ask">Ask</a></nav>
+<nav class="jump" aria-label="On this page"><a href="#org-title">The crew</a><a href="#request">The request</a><a href="#drafting">Drafting</a><a href="#build">Build</a><a href="#review">Review</a><a href="#done">Done</a><a href="#safety">Safety</a><a href="#one-place">Ask</a></nav>
 <header>
 <svg width="44" height="32" viewBox="0 0 44 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3"><path d="M15 2 4 30M25 2l11 28M10 7h20M7 13h26M5 20h30M1 28h38"/></svg>
 <b>HART</b><span>Behind the layout</span>
@@ -297,7 +298,7 @@ details p{text-align:left;max-width:unset}
 
 </div></section>
 <section><div class="rise">
-<h2 id="ask">One place to ask.</h2>
+<h2 id="one-place">One place to ask.</h2>
 <p>Tell the Superintendent. The Dispatcher routes it. The Chief Engineer looks after the agents’ tools.</p>
 <svg class="crew" viewBox="0 0 620 180" role="img" aria-label="A request goes to the Superintendent, then the Dispatcher, then out to the Chief Engineer, Drafting or Signals." style="height:auto">
 <path d="M70 100H590M330 100l50-60h210M330 100l50 60h210" fill="none" stroke="var(--accent)" stroke-width="4"/>
