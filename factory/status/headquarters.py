@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import stat
@@ -226,7 +227,35 @@ def api_spend(path: Path, now: datetime) -> dict[str, Any] | None:
     if summary is None:
         return None
     reset = opened + timedelta(days=7)
-    return {**summary, "cap": API_CAP, "resets_at": int(reset.timestamp())}
+    out = {**summary, "cap": API_CAP, "resets_at": int(reset.timestamp())}
+    out.update(api_left(path, now) or {})
+    return out
+
+
+# why: the owner's console reading (balance, at) is the anchor; ledger spend since it is subtracted, so the figure is an estimate
+def api_left(ledger: Path, now: datetime) -> dict[str, Any] | None:
+    named = os.environ.get("HART_API_BALANCE")
+    try:
+        saved = tomllib.loads((Path(named) if named else Path.home() / ".config/hart/api-balance.toml").read_text("utf-8"))
+        balance, at = saved["balance"], datetime.fromisoformat(str(saved["at"]))
+    except (OSError, ValueError, KeyError):
+        return None
+    if isinstance(balance, bool) or not isinstance(balance, (int, float)) or not math.isfinite(balance) or balance < 0:
+        return None
+    local = as_ny(now)
+    at = as_ny(at)
+    if at > local:
+        return None
+    jobs = Path(os.environ.get("HART_API_JOBS_DIR") or Path.home() / ".cache/hart/api-jobs")
+    since = api_spend_rows.summarize(ledger, jobs, at, local)
+    if since is None:
+        return None
+    return {
+        "left": round(max(balance - float(since["spent"]), 0.0), 2),
+        "read_at": int(at.timestamp()),
+        "reading": round(float(balance), 2),
+        "estimate": True,
+    }
 
 
 # why: the portal is public, so only counts, cap sums and spent dollars by pool go out; names and brief ids stay in the log

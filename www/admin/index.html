@@ -2526,7 +2526,8 @@ function hqPoolInfo(hq, key) {
 function hqApiInfo(hq) {
   const d = hqHeadquarters(hq), a = d ? d.api_spend : null;
   if (!a || typeof a.spent !== "number" || typeof a.cap !== "number") return null;
-  return { spent: a.spent, cap: a.cap, reset: hqResetDay(a.resets_at) };
+  const read = typeof a.read_at === "number" ? new Date(a.read_at * 1000).toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + " ET" : null;
+  return { spent: a.spent, cap: a.cap, reset: hqResetDay(a.resets_at), left: typeof a.left === "number" ? a.left : null, read };
 }
 function hqBackupAge(hq, key) {
   const d = hqHeadquarters(hq), b = d && d.backup_ages ? d.backup_ages[key] : null;
@@ -2569,8 +2570,8 @@ function hqPaintHome(hq) {
   hqPoolRow(hq, "codex", "pl-codex");
   const api = hqApiInfo(hq);
   const apiLabel = document.getElementById("pl-api-l");
-  if (apiLabel) apiLabel.textContent = "API spend" + (api && api.reset ? " · resets " + api.reset : "");
-  hqSet("pl-api", api ? "$" + Math.round(api.spent * 100) / 100 + " of $" + api.cap : HQ_NR);
+  if (apiLabel) apiLabel.textContent = "API credit" + (api && api.left !== null ? " (estimate)" : "");
+  hqSet("pl-api", api && api.left !== null ? "$" + api.left.toFixed(2) + " left of $" + api.cap + " · read " + api.read : HQ_NR);
   hqSet("tm-flag", hqFlag(hq));
   const d = hqHeadquarters(hq), piNone = d && d.backup_ages && d.backup_ages.pi_tables && d.backup_ages.pi_tables.none === true;
   [["pi_tables", "ba-pi"], ["roster", "ba-roster"], ["operations", "ba-ops"], ["sts", "ba-sts"]].forEach(([key, id]) => {
