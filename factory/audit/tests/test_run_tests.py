@@ -17,6 +17,7 @@ hartlib.root.use("factory/agent")
 import capacity  # noqa: E402
 import run_progress  # noqa: E402
 import run_tests  # noqa: E402
+import unit_timings  # noqa: E402
 
 PATHS = ["tools/hosts/tests", "factory/audit/tests/test_capacity.py"]
 
@@ -93,7 +94,10 @@ class Paths(unittest.TestCase):
         (self.root / "t/tests/test_a.py").write_text("")
         (self.root / "t/notes.md").write_text("")
         self.log = self.root / "timings.tsv"  # why: run_here records each path's seconds; never the shared log
-        env = mock.patch.dict(os.environ, {run_progress.LOG_ENV: str(self.log)})
+        self.unit_log = self.root / "unit.tsv"  # why: the child's per-test recorder inherits this; never the real log
+        self.outer_log = Path(os.environ[unit_timings.LOG_ENV]) if os.environ.get(unit_timings.LOG_ENV) else None
+        self.outer_size = self.outer_log.stat().st_size if self.outer_log and self.outer_log.exists() else 0
+        env = mock.patch.dict(os.environ, {run_progress.LOG_ENV: str(self.log), unit_timings.LOG_ENV: str(self.unit_log)})
         env.start()
         self.addCleanup(env.stop)
 
@@ -130,6 +134,16 @@ class Paths(unittest.TestCase):
         quiet = lambda argv: subprocess.run(argv, cwd=self.root, capture_output=True).returncode  # noqa: E731
         self.assertEqual(run_tests.run_here(["t/tests"], quiet, self.root), 0)
         self.assertFalse(self.log.exists())  # why: a tree outside this checkout records no seconds
+
+    def test_fixture_runs_write_per_test_rows_to_the_test_log_not_the_outer_one(self) -> None:
+        (self.root / "t/tests/test_a.py").write_text(
+            "import unittest\n\n\nclass A(unittest.TestCase):\n    def test_x(self):\n        pass\n"
+        )
+        self.assertEqual(run_tests.run_here(["t/tests"], root=self.root), 0)
+        self.assertIn("t/tests/test_a.py::A.test_x", self.unit_log.read_text())
+        if self.outer_log is not None:
+            now = self.outer_log.stat().st_size if self.outer_log.exists() else 0
+            self.assertEqual(now, self.outer_size)  # why: the inherited log must not gain the fixture rows
 
     def test_a_run_here_records_its_seconds_for_the_next_eta(self) -> None:
         self.assertEqual(run_tests.run_here(["factory/audit/tests/test_run_tests.py"], lambda argv: 0), 0)
