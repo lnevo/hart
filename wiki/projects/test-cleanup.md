@@ -43,7 +43,7 @@ JOB 8 RESULT and JOB 6 RESULT, comments on PR #2780. The job files are kept in t
 | JOB15 | Two Linux-only audit test fixes | plan | #2888 | Merged |
 | JOB16 | `shard_weights.tsv` regenerated; docs and light checks in a job beside guards | plan | #2892, #2896 | Merged; items 3 to 5 under Close-out |
 | JOB17 | Test file splits; worktrees.py removal helpers moved to `worktree_remove.py`, re-exported through wrappers | plan | #2891, #2893, #2894, #2895, #2897, #2904 | Merged |
-| JOB19 | `test_no_real_remote` scan 25 s to 2.5 s (19-4); setup-python skipped on the full path (19-5) | plan | #2901, #2902 | Merged |
+| JOB19 | `test_no_real_remote` scan 25 s to 2.5 s (19-4); setup-python skipped on the full path (19-5); `check_json.py` leaf rules moved to `check_json_rules.py` (19-S4) | plan | #2901, #2902, #2907 | Merged |
 | QM | `job_queue.py` merged into `api_pace.py` | plan | #2905 | Merged |
 | CLEAN-START | Build-times CLEAN_START now 2026-12-20T07:13Z, one-off | plan | #2906 | Merged |
 
@@ -63,7 +63,6 @@ Not started (candidates only, no promise):
 - `ready.py` split: the Mac lanes own `ready.py`; cloud S1 (#2903) closed unmerged.
 - `snapshot_outputs.py` split (S3): stopped, moving it creates an import cycle, a design call.
 - `worktrees.py` model-module split (`Worktree` and the `LOCK_*` helpers into their own module): about 70 `patch.object` test sites to retarget (option d).
-- `check_json_rules.py` split (S4, #2907): open, waits on a factory-ceiling row.
 - `main_guard.py` and `crew.js`: held, at 800 lines.
 - JOB 16 items 3 to 5: cache trim-measure's base record; `test_no_real_remote` profile beyond #2901, which is done, so check what is left; `check.sh` left alone, 499 lines.
 
