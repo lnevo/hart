@@ -340,6 +340,7 @@ class DocsChecksShTest(unittest.TestCase):
                 'if [[ "$1" == factory/ci/unit_env.py ]]; then\n'
                 '  [[ -z "${STUB_UNIT_ENV_FAIL:-}" ]] || { echo "unit_env.py: stub error" >&2; exit 1; }\n'
                 '  [[ "${2:-}" != --defaults ]] || { echo HART_EVENTS_DIR=off; exit 0; }\n'
+                '  [[ "${2:-}" != --forced ]] || { echo HART_WIN_SSH=unit@x.invalid; exit 0; }\n'
                 "  echo GITHUB_EVENT_NAME; exit 0\n"
                 "fi\n"
                 '[[ "$1" != tools/eat.py ]] || cat >/dev/null\n'  # a check that reads its stdin to the end
