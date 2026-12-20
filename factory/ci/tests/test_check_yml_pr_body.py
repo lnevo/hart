@@ -91,8 +91,8 @@ class PrBody(unittest.TestCase):
     def test_every_job_that_runs_agent_docs_has_the_pr_body(self) -> None:
         self.assertEqual([], missing_body(WORKFLOW.read_text(encoding="utf-8")))
 
-    def test_the_check_job_has_it_for_its_docs_and_light_paths(self) -> None:
-        head, steps = split(jobs(WORKFLOW.read_text(encoding="utf-8"))["check"])
+    def test_the_docs_light_job_has_it_for_its_docs_and_light_paths(self) -> None:
+        head, steps = split(jobs(WORKFLOW.read_text(encoding="utf-8"))["docs-light"])
         self.assertIn(BODY, [line.strip() for line in head])
         self.assertTrue([s for s in steps if runs_agent_docs(s) and "docs_checks.sh" in "\n".join(s)])
         self.assertTrue([s for s in steps if runs_agent_docs(s) and "light_checks.sh" in "\n".join(s)])
