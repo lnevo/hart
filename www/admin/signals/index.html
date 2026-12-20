@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" class="night" data-theme="dark" data-theme-default="dark"><meta charset="utf-8">
+<html lang="en"><meta charset="utf-8">
 <meta name="robots" content="noindex, nofollow">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Source+Sans+3:wght@400;600&display=swap">
 <link rel="stylesheet" href="/admin/admin-tokens.css">
@@ -216,6 +216,8 @@ main :focus-visible{outline-color:var(--gold)}
 
 [hidden]{display:none!important}
 html:not(.night) body{color-scheme:light;--brand:var(--hq-0a3d4a);--dim:var(--hq-544a3d);--line:var(--hq-827460);--gold:var(--hq-755000);--red:var(--hq-962923);--green:var(--hq-21593f);--blue:var(--hq-146377);color:var(--hq-211b15);background:var(--hq-ede7db)}
+/* Light mode: the schematic under a light veil, so text stays AA over the drawing */
+html:not(.night) body{background:linear-gradient(var(--hq-rgba-250-247-240-p88),var(--hq-rgba-250-247-240-p94)),url("/status/shared/schematic-bg.jpg") center top/cover fixed,var(--hq-ede7db)}
 html:not(.night) :is(.stats,.panel,.head,footer){background:var(--hq-faf7f0)}
 html:not(.night) :is(h1,.row b){color:var(--brand)}
 html:not(.night) :is(aside a,tr:hover,.track){background:var(--hq-ebdfca)}
