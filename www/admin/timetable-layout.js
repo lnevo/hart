@@ -24,6 +24,7 @@
     var state = function (k) { return old || !now.status || !now.status[k] ? "idle" : now.status[k]; };
     var link = function (x) { return old ? "idle" : (x.loss >= 100 || (x.backhaul && x.backhaul !== "Good" && x.backhaul !== "—")) ? "bad" : x.loss > 0 ? "warn" : "good"; };
     var cl = function (x) { return typeof x.clients === "number" ? x.clients : 0; };
+    var clients = function (n) { return n + (n === 1 ? " client" : " clients"); };
     var ms = function (v) { return typeof v === "number" && Number.isFinite(v) ? Math.round(v * 10) / 10 + " ms" : ""; };
     // IP addresses never reach the page.
     var txt = function (v) { return typeof v === "string" || typeof v === "number" ? String(v).replace(/\b\d{1,3}(?:\.\d{1,3}){3}\b/g, "[hidden]") : ""; };
@@ -32,7 +33,7 @@
     var rootNode = nodes.find(function (x) { return x.parent == null; }) || nodes[0];
     var map = new Map(), gateway = null;
     nodes.forEach(function (x) {
-      var n = stop(txt(x.name), x === rootNode ? "good" : link(x), cl(x) + " clients",
+      var n = stop(txt(x.name), x === rootNode ? "good" : link(x), clients(cl(x)),
         x === rootNode ? "router" : [txt(x.backhaul), ms(x.ms)].filter(Boolean).join(" · "));
       map.set(x.name, n);
       (Array.isArray(x.keys) ? x.keys : []).forEach(function (k) {
@@ -49,7 +50,7 @@
     if (ap) {
       var tc = d.train_clients || {};
       var count = tc.label === "live" && Array.isArray(tc.clients) ? tc.clients.length : "?";
-      var train = stop("MT3000", state("mt300n"), count + " clients", txt(ap.radio));
+      var train = stop("MT3000", state("mt300n"), clients(count), txt(ap.radio));
       train.radio = true;
       (gateway || map.get(rootNode.name)).children.push(train);
       if (String(now.pi_ap || "").includes("RPi-JMRI")) train.children.push(stop("RPi-JMRI", state("pi"), ms(now.pi_ms),
@@ -230,10 +231,16 @@ function layout(input,budget=BUDGET){
   // x of each row's dot (rows carry lane, y and parent). A branch is one straight line from its parent's dot, so a satellite on its
   // parent's lane (a satellite behind a satellite, or a device on a satellite) continues the parent's own line at the same angle. Returns the widest x.
   function columns(rows, pitch) {
-    var wide = 0;
+    var wide = 0, column = new Map();
+    rows.forEach(function (r) { r.x = 6 + r.lane * pitch; });
+    // satellites that hang off the same stop, each on a lane of its own, share the widest of those columns
+    rows.forEach(function (r) {
+      var p = r.parent;
+      if (p && !r.sub && !r.radio && !p.radio && r.lane !== p.lane) column.set(p, Math.max(column.get(p) || 0, r.x));
+    });
     rows.forEach(function (r) {
       var p = r.parent, pp = p && p.parent;
-      r.x = 6 + r.lane * pitch;
+      if (p && column.has(p) && !r.sub && !r.radio && !p.radio && r.lane !== p.lane) r.x = column.get(p);
       if (pp && !p.radio && !r.radio && r.lane === p.lane && p.lane !== pp.lane) r.x = p.x + (p.x - pp.x) * (r.y - p.y) / (p.y - pp.y);
       wide = Math.max(wide, r.x);
     });

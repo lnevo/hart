@@ -1422,10 +1422,11 @@ const $=id=>document.getElementById(id);
 #sig-sup .sub:has(.t:last-child:empty){grid-template-columns:minmax(0,1fr) auto}
 #sig-sup li:not(.radio):not(.sub) .t:last-child{max-width:8.6em}
 #sig-sup .radio .t:last-child{grid-column:1/-1}
+#sig-sup .radio .t:nth-child(2){grid-column:2/-1}
 /* with more than three lanes the gutter eats width: keep each name and value on one line */
 #sig-sup-body.wide li:not(.sub){grid-template-columns:minmax(max-content,1fr) auto minmax(0,max-content)}
 #sig-sup p{margin:.4em 0 0;color:var(--mute)}
-#sig-sup path{stroke:var(--line);stroke-width:3;fill:none}
+#sig-sup path{stroke:var(--mute);stroke-width:3;fill:none}
 #sig-sup circle{fill:var(--ok);stroke:var(--sheet);stroke-width:2}
 #sig-sup circle.bad{fill:var(--hq-b3261e)}#sig-sup circle.warn{fill:var(--gold)}#sig-sup circle.idle{fill:var(--mute)}
 </style>
@@ -2625,7 +2626,7 @@ function hartPaintTimetable(got) {
   const un = typeof d.mesh.unplaced === "number" ? d.mesh.unplaced : 0;
   const cl = x => (x && typeof x.clients === "number" ? x.clients : 0);
   const all = d.mesh.nodes.filter(n => n && typeof n === "object" && typeof n.name === "string");
-  box.append(hartEl("p", (all.reduce((a, x) => a + cl(x), 0) + un) + " clients on the house network" + (un > 0 ? " (" + un + " unplaced)" : "") + (built.old ? " · readings are stale" : "")));
+  box.append(hartEl("p", (all.reduce((a, x) => a + cl(x), 0) + un) + ((all.reduce((a, x) => a + cl(x), 0) + un) === 1 ? " client" : " clients") + " on the house network" + (un > 0 ? " (" + un + " unplaced)" : "") + (built.old ? " · readings are stale" : "")));
   const rs = rows.rows;
   function draw() {
     const top = box.getBoundingClientRect().top;
@@ -2652,7 +2653,8 @@ function hartPaintTimetable(got) {
       const dot = document.createElementNS(ns, "circle");
       dot.setAttribute("cx", r.x);
       dot.setAttribute("cy", r.y);
-      dot.setAttribute("r", r.sub ? 2.5 : 4.5);
+      // 11 px (stop) and 7 px (device) of fill inside the 2 px ring, the dot size the timetable had before it was drawn as a schematic
+      dot.setAttribute("r", r.sub ? 4.5 : 6.5);
       dot.setAttribute("class", r.status);
       svg.append(dot);
     });

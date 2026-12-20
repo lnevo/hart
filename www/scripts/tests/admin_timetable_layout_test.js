@@ -68,6 +68,10 @@ const [, , router, s1, s3] = cur.rows;
 const slope = (a, b) => (b.x - a.x) / (b.y - a.y);
 assert.ok(Math.abs(slope(router, s1) - slope(s1, s3)) < 1e-9, "Router, Satellite-1 and Satellite-3 are on one line");
 assert.ok(s3.x > s1.x, "Satellite-3 is right of Satellite-1");
+// Satellites off the Router share one column; their lines fan out from the Router at different angles without a joint.
+const s2c = cur.rows.find(r => r.name === "Orbi Satellite-2");
+assert.strictEqual(s1.x, s2c.x, "Satellite-1 and Satellite-2 are in the same column");
+assert.ok(s1.y - router.y < s2c.y - router.y, "Satellite-1 is the shallower line");
 // A device on an off-trunk satellite continues that satellite's line too (Router, Satellite-2, Mac mini).
 const s2 = cur.rows.find(r => r.name === "Orbi Satellite-2"), mac = cur.rows.find(r => r.name === "Mac mini");
 assert.ok(Math.abs(slope(router, s2) - slope(s2, mac)) < 1e-9, "Router, Satellite-2 and Mac mini are on one line");
@@ -82,6 +86,11 @@ assert.strictEqual(used(d => { delete d.now.today_up_mb; }).mid, "not recorded")
 assert.strictEqual(used(d => { delete d.now.today_down_mb; delete d.now.today_up_mb; }).mid, "not recorded");
 assert.strictEqual(used(d => {}).lane, 0, "on the left rail, so its drop is straight");
 assert.ok(used(d => { d.now.today_down_mb = 5; d.now.today_up_mb = 5; }).sub, "a child row, like MINIPC and Mac mini");
+
+// A count of one is singular everywhere.
+const one = plan("current", d => { d.mesh.nodes.forEach(n => { n.clients = 1; }); d.train_clients.clients = [1]; });
+assert.deepStrictEqual(one.rows.filter(r => /client/.test(r.mid)).map(r => r.mid), ["1 client", "1 client", "1 client", "1 client", "1 client"]);
+assert.strictEqual(plan("current").rows.find(r => r.name === "MT3000").mid, "3 clients");
 
 // A rebuilt mesh lists the added or moved stops once each, and a stop with no train network drops MT3000 and RPi-JMRI.
 assert.ok(names(plan("d")).includes(sat(4)));
