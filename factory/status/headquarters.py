@@ -46,7 +46,7 @@ def pi_tables(folder: Path, now: datetime) -> dict[str, Any] | None:
             continue
         if stat.S_ISREG(info.st_mode) and info.st_size and path.with_suffix(".xml.base").is_file():
             times.append(info.st_mtime)
-    return age(max(times), now) if times else None
+    return age(max(times), now) if times else {"none": True}  # why: none pulled is not a failed read
 
 
 def operating_flag(path: Path) -> str | None:

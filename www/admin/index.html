@@ -2530,8 +2530,9 @@ function hqPaintHome(hq) {
   hqSet("pl-api", api ? "$" + Math.round(api.spent * 100) / 100 + " of $" + api.cap : HQ_NR);
   hqSet("tm-flag", hqFlag(hq));
   [["pi_tables", "ba-pi"], ["roster", "ba-roster"], ["operations", "ba-ops"], ["sts", "ba-sts"]].forEach(([key, id]) => {
-    const s = hqBackupAge(hq, key);
-    hqSet(id, s == null ? HQ_NR : hqAge(s));
+    const s = hqBackupAge(hq, key), d = hqHeadquarters(hq);
+    const none = key === "pi_tables" && d && d.backup_ages && d.backup_ages.pi_tables && d.backup_ages.pi_tables.none === true;
+    hqSet(id, none ? "No Pi Store pulled" : s == null ? HQ_NR : hqAge(s));
   });
   const d = hqHeadquarters(hq), r = d ? d.rules_without_enforcer : null;
   hqSet("idx-rules", r && typeof r.count === "number" ? "Rules without an enforcer · " + r.count : "Rules without an enforcer · " + HQ_NR);
