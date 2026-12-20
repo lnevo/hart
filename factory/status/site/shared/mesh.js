@@ -70,9 +70,9 @@ function draw(D,o){
           <rect class="box" x="${tx}" y="${ty}" width="${NW}" height="66" rx="6"/><text class="nm" x="${tx+14}" y="${ty+24}">${esc(A.ssid)}</text><text class="sm" x="${tx+NW-14}" y="${ty+24}" text-anchor="end">${tcount} client${tcount===1?'':'s'}</text>
           <text class="sm" x="${tx+14}" y="${ty+42}">${esc(radioTxt)}</text><text class="sm" x="${tx+14}" y="${ty+58}">${esc(A.serves)}</text></g>`;
         if(piIn){
-          const py=ty+66+10, pw=Math.max(NW-18,('RPi-JMRI.local '+piBand+' · '+pn).length*6.8+26);
+          const py=ty+66+10, pw=Math.max(NW-18,('RPi-JMRI '+piBand+' · '+pn).length*6.8+26);
           boxes+=`<line x1="${tx+8}" y1="${ty+66}" x2="${tx+8}" y2="${py+CH/2}" stroke="var(--line)" stroke-width="1.5" stroke-dasharray="3 3"/><line x1="${tx+8}" y1="${py+CH/2}" x2="${tx+18}" y2="${py+CH/2}" stroke="var(--line)" stroke-width="1.5"/>
-            <rect class="chipbg" x="${tx+18}" y="${py}" width="${pw}" height="${CH}" rx="12" stroke="${color(ST('pi'))}"/><text class="chipt" x="${tx+30}" y="${py+16}">RPi-JMRI.local <tspan style="fill:var(--mute)">${piBand} · ${esc(pn)}</tspan></text>`;
+            <rect class="chipbg" x="${tx+18}" y="${py}" width="${pw}" height="${CH}" rx="12" stroke="${color(ST('pi'))}"/><text class="chipt" x="${tx+30}" y="${py+16}">RPi-JMRI <tspan style="fill:var(--mute)">${piBand} · ${esc(pn)}</tspan></text>`;
         }
       }
     });
