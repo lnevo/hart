@@ -1856,7 +1856,7 @@ let hqLanes = null;
 const hqLanesHost = hqH("div", { id: "lanes-filters" });
 const hqLanesTable = hqH("div");
 hqLanesHost.append(hqLanesTable);
-const hqLanesFilter = window.HartFilters.mount(hqLanesHost, "super", () => { hartPaintNext(); hartPaintUpNext(); hqPaintLanes(); });
+const hqLanesFilter = window.HartFilters.mount(hqLanesHost, "super-lanes", () => { hartPaintNext(); hartPaintUpNext(); hqPaintLanes(); });
 function hqPaintLanes() {
   if (!hqLanes) return;
   const { projects, now } = hqLanes;
