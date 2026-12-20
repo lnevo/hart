@@ -30,9 +30,6 @@ class ReadyRunEvent(ReadyCase):
         self.addCleanup(os.chdir, here)
         self.said: list[str] = []
         self.tee = SimpleNamespace(say=self.said.append, detail=self.said.append, write=self.said.append, path=None)
-        probes = mock.patch.object(R, "check_probes", lambda repo: ())
-        probes.start()
-        self.addCleanup(probes.stop)
 
     def ship(self, ready: Any, *argv: str) -> int:
         with mock.patch.object(R, "ready", ready), redirect_stderr(io.StringIO()):

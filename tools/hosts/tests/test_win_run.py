@@ -12,6 +12,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -136,6 +137,48 @@ class WinRunSlots(unittest.TestCase):
         done = self.run_block(3)
         self.assertEqual(-1, done.returncode)
         self.assertIn("waiting for a free slot", done.stderr)
+
+    def test_a_run_that_waited_says_how_long_for_the_macs_wait_row(self) -> None:
+        for slot in (0, 1):
+            p = subprocess.Popen([str(FLOCK), str(self.tmp / f"main/.git/win_run.slot{slot}"), "sleep", "2"])
+            self.addCleanup(p.kill)
+        time.sleep(0.5)
+        done = self.run_block(30)
+        self.assertEqual(0, done.returncode, done.stderr)
+        self.assertIn("win_run.sh: waited 10 s for a Windows slot", done.stderr)
+        self.assertNotIn("waited", self.run_block(10).stderr, "a run that did not wait says nothing")
+
+
+class WinRunWaitRow(unittest.TestCase):
+    # why: D1220-2b96 A; one "wait win-slot" row per run, the Mac-side and the Windows-side waits together
+    def setUp(self) -> None:
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.tsv, self.waits, self.log = self.tmp / "timings.tsv", self.tmp / "waits", self.tmp / "run.log"
+        self.script = self.tmp / "row.sh"
+        self.script.write_text(
+            f'set -euo pipefail\nROOT="{ROOT}"\nsource "$ROOT/tools/hosts/profile_tables_guard.sh"\n'
+            f'source "$ROOT/factory/pipeline/step_timings.sh"\n{block_of(WIN_RUN.read_text(), "wait row")}\n'
+            'wait_row "$1" "$2"\n'
+        )
+
+    def row(self, log: Path, mac: str, **env: str) -> list[str]:
+        full = {**os.environ, "HART_STEP_TIMINGS_LOG": str(self.tsv), **env}
+        subprocess.run(["/bin/bash", str(self.script), str(log), mac], check=True, env=full, timeout=30)
+        return self.tsv.read_text(encoding="utf-8").splitlines()[-1].split("\t")
+
+    def test_the_row_adds_both_waits_names_the_run_and_feeds_the_waits_file(self) -> None:
+        self.log.write_text("--- x\nwin_run.sh: waited 20 s for a Windows slot\nALL PASSED\n", encoding="utf-8")
+        cols = self.row(self.log, "5", HART_RUN_ID="r1", HART_RUN_WAITS=str(self.waits))
+        self.assertEqual((cols[1], cols[2], cols[3], cols[4], cols[10]), ("wait", "win-slot", "25", "ok", "run=r1"))
+        self.assertEqual(self.waits.read_text(encoding="utf-8").split(), ["25"])
+
+    def test_no_log_and_no_run_still_writes_a_row_without_a_run_word(self) -> None:
+        env = {k: v for k, v in os.environ.items() if k not in ("HART_RUN_ID", "HART_RUN_WAITS")}
+        with mock.patch.dict(os.environ, env, clear=True):
+            cols = self.row(Path("/dev/null"), "0")
+        self.assertEqual((cols[2], cols[3], cols[10]), ("win-slot", "0", ""))
+        self.assertFalse(self.waits.exists())
 
 
 class WinRunRuff(unittest.TestCase):

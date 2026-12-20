@@ -17,7 +17,7 @@ Run at the top of an agent worktree (under .claude/worktrees/); each step stops 
    shared file (merging.md). A conflict aborts, stops and writes a friction event (events.py).
 4. After the merge, fast_checks runs CHECKS (manifest, pipeline map, mypy, habits, py sizes, ruff, make static), then
 5. ux changed pages and public text (CI alone runs the report cards gate); failures print together, then
-   changed_tests.py and github_parity.py. CHECKS and the tests go to Windows when the Mac is busy (capacity.py).
+   changed_tests.py and github_parity.py. CHECKS and the tests always run on the Mac (D1220-2b96 A).
 6. Commit changed regenerated outputs by name; push to the branch's own name (`-u`, never forced) unless origin moved.
 7. The gate, in one line. REMOTE=1 runs `make remote CMD="./factory/check.sh"`, logged to LOG_DIR; it must end ALL
    PASSED, else no PR opens. When a changed path feeds a step that reads a private file (`changed_kind.py --git
@@ -131,6 +131,7 @@ from ready_tools import (  # noqa: E402,F401
     run,
     runnable,
     say_line,
+    timed_parts,
 )
 from ready_github import (  # noqa: E402,F401
     PASS_LINE,
@@ -146,7 +147,6 @@ from ready_github import (  # noqa: E402,F401
     pr_base,
     pr_view,
     refuse_finished,
-    check_probes,
     fast_checks,
     gate_run,
     run_checks,
@@ -563,7 +563,7 @@ def commit_and_check(
         raise ReadyError("the branch has no change against origin/main; nothing to ship")
     tools.progress("checks")
     outputs = run_steps(repo, tools.regenerate, touched, tools.say, tools.note)
-    # why: committed before the checks, so a clean tree can send them to Windows (run_checks)
+    # why: committed before the checks, so they check the tree that is pushed (run_checks)
     changed = [p for p in dict.fromkeys(outputs) if lines(git(repo, "status", "--porcelain", "--", p))]
     if changed:
         commit(repo, changed, "chore: regenerate " + ", ".join(changed), attribution)
@@ -733,6 +733,8 @@ def ship(args: argparse.Namespace, tee: Tee) -> int:
     steps = run_progress.Steps("make ready", "ready", READY_STEPS, tee.say, run_progress.past("ready"))
     if Path.cwd().resolve() != hartlib.root.REPO_ROOT.resolve():
         steps.log = lambda *_: None  # why: a test's temporary repo; its seconds would skew the real ETAs
+    else:
+        run_progress.begin_run()  # why: D1220-2b96 A; run=<id> on every row of this run, step rows net of waits
     steps.step("start")
     code, error, began = 1, "", time.monotonic()
     try:
@@ -745,6 +747,7 @@ def ship(args: argparse.Namespace, tee: Tee) -> int:
         print(f"make ready: {exc}\n{where}", file=sys.stderr)
         return 1
     finally:  # why: a crash too; a run's event is how the context trial counts make ready runs
+        run_progress.end_run()
         kept = keep_log(tee.path, time.strftime("%Y%m%d-%H%M%S")) if code else None
         run = Run(round(time.monotonic() - began), kept)
         log_run(Path.cwd(), code, steps.stopped or (steps.current[0] if steps.current else ""), error, run)
@@ -775,13 +778,11 @@ def ship_run(args: argparse.Namespace, tee: Tee, steps: run_progress.Steps) -> S
     req = Request(tuple(args.files.split()), msg, body=body, notes=notes, pr=args.pr or 0, **same)
     tools = Tools()
     tools.say, tools.detail = tee.say, tee.detail
-    tools.probes = check_probes(Path.cwd())
     tools.portal = default_portal
     tools.mac_slot = default_mac_slot
     tools.trim = default_trim
-    tools.golden = default_golden
-    tools.repeat_red = load("ready_repeat.py").gate
-    tools.progress = steps.step
+    tools.progress, tools.substep = steps.step, steps.sub
+    timed_parts(tools, default_golden, load("ready_repeat.py").gate)  # why: a sub-step row each (D1220-2b96 A)
     return ready(Path.cwd(), req, tools)
 
 

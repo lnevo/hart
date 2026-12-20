@@ -108,9 +108,6 @@ class Recorded(ReadyCase):
             path=Path(self.logdir) / "ready-t.log",
         )
         self.tee.path.write_text("the failed run's lines")
-        for patch in (mock.patch.object(R, "check_probes", lambda repo: ()),):
-            patch.start()
-            self.addCleanup(patch.stop)
 
     def events(self) -> list[dict[str, Any]]:
         folder = Path(os.environ["HART_EVENTS_DIR"])
