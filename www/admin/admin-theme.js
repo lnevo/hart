@@ -70,7 +70,11 @@
   window.HARTHqTheme={asked:asked, sync:sync, effective:effective, choice:activeChoice, edge:edge, edgeCss:edgeCss, onPaint:null};
   sync();
   // a change through HARTTheme.set, from any control, ends the ?theme= override
-  if(window.HARTTheme) window.HARTTheme.onChange(function(){window.HARTHqTheme.asked=""; sync();});
+  if(window.HARTTheme){
+    var setPref=window.HARTTheme.set;
+    window.HARTTheme.set=function(c){window.HARTHqTheme.asked=""; setPref(c);};
+    window.HARTTheme.onChange(sync);
+  }
   if(window.matchMedia){
     var mq=window.matchMedia("(prefers-color-scheme: dark)");
     var onDevice=function(){

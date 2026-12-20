@@ -18,7 +18,7 @@ import ux_page
 import ux_timing
 
 PREFIX = "uxdark"  # why: report_cards_v2 reads the card rubric's file (ux4-*.json) by prefix, so this file is never a card input
-# why: theme.js's storage key and value; a page that sets data-theme-default still honours a stored choice
+# why: theme.js's storage key and value
 INIT = "try { localStorage.setItem('hart-theme', 'dark'); } catch (e) {}"
 THEME = "document.documentElement.getAttribute('data-theme')"
 

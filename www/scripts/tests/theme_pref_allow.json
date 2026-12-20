@@ -1,5 +1,9 @@
 {
-  "_comment": "Pages reviewed by the owner to keep their own look. Empty means every page follows the one site-wide pref. Entries below are pending owner review (one-theme-pref PR): each declares data-theme-default=\"dark\", which only changes the default when no pref is stored.",
-  "www/library/lcos-sheets.html": "pending owner review: approved LCOS mast sheet, dark by default",
-  "www/library/lcos-differences.html": "pending owner review: approved LCOS comparison sheet, dark by default"
+  "_comment": "Pages that keep their own look. Every other page follows the one site-wide light/dark pref (js/theme.js). Permanent entries are owner rulings; entries marked pending owner review are not decided yet.",
+  "factory/status/site/index.html": "permanent exception (owner ruling 2026-12-19): the /status pages are dark only, own palette (shared/portal.css)",
+  "www/option/index.html": "pending owner review: no theme support, not yet decided",
+  "factory/status/site/work/index.html": "permanent exception (owner ruling 2026-12-19): the /status pages are dark only",
+  "factory/status/site/work/project.html": "permanent exception (owner ruling 2026-12-19): the /status pages are dark only",
+  "factory/status/site/net/index.html": "permanent exception (owner ruling 2026-12-19): the /status pages are dark only",
+  "factory/status/site/shared/portal.css": "permanent exception (owner ruling 2026-12-19): the /status pages are dark only"
 }

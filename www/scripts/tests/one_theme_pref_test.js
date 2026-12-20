@@ -1,5 +1,5 @@
 // Light or dark is one site-wide preference (js/theme.js, localStorage "hart-theme"). This test fails when
-//  - a page declares data-theme-default, or a theme class on <html>, and is not named in theme_pref_allow.json;
+//  - a page declares data-theme-default (either quote style for class), or a theme class on <html>, and is not named in theme_pref_allow.json;
 //  - a page writes "hart-theme" itself instead of calling HARTTheme.set;
 //  - a pref set once is not followed by two pages, or a toggle on one is not followed by the other after a reload.
 const fs = require("fs");
@@ -28,9 +28,24 @@ for (const f of htmlFiles(WWW, [])) {
   const tag = (/<html\b[^>]*>/i.exec(src) || [""])[0];
   const why = [];
   if (/data-theme-default/.test(tag)) why.push("data-theme-default");
-  if (/\bclass="[^"]*\b(night|dark)\b/.test(tag)) why.push("theme class on <html>");
+  if (/\bclass\s*=\s*["'][^"']*\b(night|dark)\b/.test(tag)) why.push("theme class on <html>");
   if (why.length && !(rel in allow)) bad.push(rel + ": " + why.join(", "));
   if (/localStorage\.(set|remove)Item\(\s*["']hart-(admin-)?theme/.test(src) && rel !== "www/admin/admin-theme.js")
+    bad.push(rel + ": writes the theme key itself");
+}
+// no script writes the theme key but js/theme.js
+function jsFiles(dir, out) {
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) {
+      if (e.name !== "node_modules" && e.name !== "scripts") jsFiles(p, out);
+    } else if (e.name.endsWith(".js")) out.push(p);
+  }
+  return out;
+}
+for (const f of jsFiles(WWW, [])) {
+  const rel = "www/" + path.relative(WWW, f);
+  if (rel !== "www/js/theme.js" && /(set|remove)Item\(\s*["']hart-(admin-)?theme/.test(fs.readFileSync(f, "utf8")))
     bad.push(rel + ": writes the theme key itself");
 }
 for (const rel of Object.keys(allow)) {
