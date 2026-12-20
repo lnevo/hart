@@ -497,16 +497,19 @@ SERIES_IDS = (
 )
 
 
-def build(out: Path, days: int, github: bool, log: Path | None) -> dict:
-    previous: dict[str, list] = {}
-    previous_cpu: dict[str, list] = {}
+def earlier_points(out: Path) -> tuple[dict[str, list], dict[str, list]]:
+    # why: the points and the CPU points each series had in the last feed, kept when the local log is not here
     if out.is_file():
         try:
             old = json.loads(out.read_text(encoding="utf-8")).get("series", [])
-            previous = {s["id"]: s["points"] for s in old}
-            previous_cpu = {s["id"]: s.get("cpu", []) for s in old}
+            return {s["id"]: s["points"] for s in old}, {s["id"]: s.get("cpu", []) for s in old}
         except (ValueError, KeyError):
-            previous = previous_cpu = {}
+            pass
+    return {}, {}
+
+
+def build(out: Path, days: int, github: bool, log: Path | None) -> dict:
+    previous, previous_cpu = earlier_points(out)
     rows = log_rows(log)
     ci = safe_ci_series(days, github)
     fresh = {**ci, **local_series(rows)}

@@ -58,8 +58,9 @@ def source() -> str:
     return "ready" if TESTS_ENV in os.environ else "test"
 
 
-def row(stamp: str, origin: str, test_id: str, wall: float, cpu: float | None, outcome: str, tree: str) -> str:
-    # why: tab-separated like step-timings.tsv: iso time, where it ran (ready or test), test id, wall s, CPU s, outcome, worktree
+def row(stamp: str, origin: str, tree: str, result: tuple[str, float, float | None, str]) -> str:
+    # why: tab-separated like step-timings.tsv: iso time, where it ran (ready or test), test id, wall s, CPU s, outcome, worktree; result is (test id, wall, CPU, outcome)
+    test_id, wall, cpu, outcome = result
     took = "" if cpu is None else f"{cpu:.3f}"
     return f"{stamp}\t{origin}\t{test_id}\t{wall:.3f}\t{took}\t{outcome}\t{tree}\n"
 
@@ -95,7 +96,7 @@ class Recorder:
         if self.log is None or not self.rows:
             return
         stamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-        text = "".join(row(stamp, source(), *r[:3], r[3], Path.cwd().name) for r in self.rows)
+        text = "".join(row(stamp, source(), Path.cwd().name, r) for r in self.rows)
         try:
             self.log.parent.mkdir(parents=True, exist_ok=True)
             with self.log.open("a", encoding="utf-8") as out:

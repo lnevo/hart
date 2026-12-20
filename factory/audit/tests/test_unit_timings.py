@@ -174,7 +174,7 @@ class Recording(unittest.TestCase):
         self.assertGreater(after - before, 0.0)
 
     def test_without_the_resource_module_the_row_has_no_cpu(self) -> None:
-        self.assertEqual(U.row("t", "test", "a::b", 1.0, None, "pass", "w"), "t\ttest\ta::b\t1.000\t\tpass\tw\n")
+        self.assertEqual(U.row("t", "test", "w", ("a::b", 1.0, None, "pass")), "t\ttest\ta::b\t1.000\t\tpass\tw\n")
 
 
 class Swap(unittest.TestCase):

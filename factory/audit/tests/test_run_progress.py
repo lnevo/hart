@@ -124,8 +124,8 @@ class Store(unittest.TestCase):
         self.assertEqual((bad, len(runs)), (0, 2))
 
     def test_a_cpu_figure_is_the_last_column_of_a_ready_or_other_row_and_still_parses(self) -> None:
-        P.record("ready", "checks", 12, "ok", self.log, cpu=3.26)
-        P.record("unit", "factory/ci/tests", 20, "ok", self.log, cpu=7.0)
+        P.write_row("ready", "checks", P.Took(12, 3.26), "ok", self.log)
+        P.write_row("unit", "factory/ci/tests", P.Took(20, 7.0), "ok", self.log)
         P.record("unit", "factory/audit/tests", 21, "ok", self.log)
         ready, unit, plain = (line.split("\t") for line in self.log.read_text(encoding="utf-8").splitlines())
         # why: ready rows end detail then CPU (column 11 is empty without a detail); other rows have 4 empty columns first

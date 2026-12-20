@@ -37,7 +37,7 @@ def schematic_mode(env: Mapping[str, str] | None = None) -> str:
         return "cold"
 
 
-def add_row(runner: str, step: str, seconds: float, result: str, mode: str, cpu: float | None = None) -> None:
+def add_row(runner: str, step: str, took: run_progress.Took, result: str, mode: str) -> None:
     # why: the line run_progress.record writes, with the mode column filled; a log that is off or unwritable is left alone
     log = run_progress.store()
     if log is None:
@@ -47,8 +47,8 @@ def add_row(runner: str, step: str, seconds: float, result: str, mode: str, cpu:
         log.parent.mkdir(parents=True, exist_ok=True)
         with log.open("a", encoding="utf-8") as out:
             out.write(
-                f"{stamp}\t{runner}\t{run_progress.slug(step)}\t{seconds:.0f}\t{result}\t{mode}\t{Path.cwd().name}"
-                f"{run_progress.extras(runner, step, cpu=cpu) if cpu is not None else ''}\n"
+                f"{stamp}\t{runner}\t{run_progress.slug(step)}\t{took.seconds:.0f}\t{result}\t{mode}\t{Path.cwd().name}"
+                f"{run_progress.extras(runner, step, cpu=took.cpu) if took.cpu is not None else ''}\n"
             )
     except OSError:
         return
@@ -61,7 +61,13 @@ def main(argv: list[str]) -> int:
     runner, step, command = argv[0], argv[1], argv[3:]
     mode, began, cpu0 = schematic_mode(), time.monotonic(), run_progress.children_cpu()
     code = subprocess.run(command, check=False).returncode
-    add_row(runner, step, time.monotonic() - began, "failed" if code else "ok", mode, run_progress.cpu_since(cpu0))
+    add_row(
+        runner,
+        step,
+        run_progress.Took(time.monotonic() - began, run_progress.cpu_since(cpu0)),
+        "failed" if code else "ok",
+        mode,
+    )
     return code
 
 
