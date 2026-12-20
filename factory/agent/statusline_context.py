@@ -23,8 +23,8 @@ hartlib.root.use("factory/agent", "factory/status", root=hartlib.root.find_root(
 import events  # noqa: E402
 import model_pools  # noqa: E402
 import plan_usage  # noqa: E402
-import session_spend  # noqa: E402
 import session_registry  # noqa: E402
+import session_spend  # noqa: E402
 
 UNREADABLE = "statusline: no data"
 STEP = 5  # why: the owner's throttle: a new reading only when it moved this many points

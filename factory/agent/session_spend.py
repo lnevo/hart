@@ -2,6 +2,7 @@
 # why: lane session-spend of wiki/projects/headquarters.md; one row per Claude session, billed to the API key or the plan
 from __future__ import annotations
 
+import fcntl
 import math
 import os
 import re
@@ -48,20 +49,28 @@ def load(path: Path) -> dict[str, list[str]]:
 
 
 def upsert(path: Path, session: str, billed: str, cost: float, now: datetime) -> None:
-    rows = load(path)
-    old = rows.get(session)
-    started = old[3] if old else now.isoformat()
-    rows[session] = [
-        session,
-        billed,
-        f"{max(cost, float(old[2]) if old and old[1] == billed else 0.0):.4f}",
-        started,
-        now.isoformat(),
-    ]
     path.parent.mkdir(parents=True, exist_ok=True)
-    with NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, prefix=".sessions-", delete=False) as tmp:
-        tmp.write(HEADER + "\n" + "".join("\t".join(r) + "\n" for r in rows.values()))
-    os.replace(tmp.name, path)
+    # why: two statuslines can write at once; the lock keeps one from replacing the file with a copy that lacks the other's row
+    with open(path.with_name(path.name + ".lock"), "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        rows = load(path)
+        old = rows.get(session)
+        started = old[3] if old else now.isoformat()
+        rows[session] = [
+            session,
+            billed,
+            f"{max(cost, float(old[2]) if old and old[1] == billed else 0.0):.4f}",
+            started,
+            now.isoformat(),
+        ]
+        with NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, prefix=".sessions-", delete=False) as tmp:
+            try:
+                tmp.write(HEADER + "\n" + "".join("\t".join(r) + "\n" for r in rows.values()))
+                tmp.flush()
+                os.replace(tmp.name, path)
+            except BaseException:
+                Path(tmp.name).unlink(missing_ok=True)
+                raise
 
 
 def record(data: Any, now: datetime, env: dict[str, str] | os._Environ[str] | None = None) -> bool:

@@ -28,6 +28,11 @@ def iso(hour: str) -> str:
     return f"2026-12-19T{hour}-05:00"
 
 
+def _upsert_many(path: Path, name: str) -> None:
+    for i in range(5):
+        ss.upsert(path, name, "api", float(i), T0)
+
+
 class SessionSpend(unittest.TestCase):
     def test_billed_to(self) -> None:
         self.assertEqual(ss.billed_to({}), "plan")
@@ -79,7 +84,14 @@ class SessionSpend(unittest.TestCase):
         out = io.StringIO()
         payload = json.dumps({"session_id": SID, "cost": {"total_cost_usd": 1}, "model": {"display_name": "M"}})
         with (
-            patch.dict(os.environ, {"HART_EVENTS_DIR": "off"}),
+            patch.dict(
+                os.environ,
+                {
+                    "HART_EVENTS_DIR": "off",
+                    "HART_API_SESSIONS": "/nonexistent/s.tsv",
+                    "HART_STATUSLINE_DIR": "/nonexistent/sl",
+                },
+            ),
             patch.object(ss, "record", side_effect=RuntimeError("boom")),
         ):
             self.assertEqual(sl.main(io.StringIO(payload), out), 0)
@@ -115,13 +127,42 @@ class SessionSpend(unittest.TestCase):
                 f"c\tapi\t7.0000\t{iso('21:00:00')}\t{iso('22:50:00')}\n",
                 encoding="utf-8",
             )
-            with patch.dict(os.environ, {"HART_API_BALANCE": str(root / "bal.toml")}, clear=False):
+            with patch.dict(
+                os.environ,
+                {
+                    "HART_API_BALANCE": str(root / "bal.toml"),
+                    "HART_API_SESSIONS": str(sess),
+                    "HART_API_JOBS_DIR": str(root),
+                },
+            ):
                 spend = headquarters.api_spend(root / "ledger.tsv", now)
             assert spend is not None
             self.assertEqual(spend["left"], 57.29)
             self.assertEqual(spend["reading"], 60.29)
             self.assertEqual(spend["sessions"]["plan"], 40.0)
             self.assertEqual(spend["sessions"]["sessions"], 3)
+
+    def test_parallel_upserts_keep_every_session(self) -> None:
+        import multiprocessing
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "s.tsv"
+            names = [f"s{i}" for i in range(8)]
+            procs = [multiprocessing.Process(target=_upsert_many, args=(path, n)) for n in names]
+            for p in procs:
+                p.start()
+            for p in procs:
+                p.join(60)
+                self.assertEqual(p.exitcode, 0)
+            self.assertEqual(sorted(ss.load(path)), sorted(names))
+            self.assertEqual([f.name for f in Path(tmp).iterdir() if f.name.startswith(".sessions-")], [])
+
+    def test_failed_replace_leaves_no_temp_file(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "s.tsv"
+            with patch.object(ss.os, "replace", side_effect=OSError("x")), self.assertRaises(OSError):
+                ss.upsert(path, SID, "api", 1.0, T0)
+            self.assertEqual([f.name for f in Path(tmp).iterdir() if f.name.startswith(".sessions-")], [])
 
 
 if __name__ == "__main__":
