@@ -309,6 +309,12 @@ while IFS= read -r v; do
   fi
   [[ -n "${!n:-}" ]] || UNIT_SET+=("$v")
 done <<<"$unit_defaults"
+# The NAME=value lines of `unit_env.py --forced` (HART_WIN_SSH) replace whatever this run exported.
+if ! unit_forced="$("$PY" factory/ci/unit_env.py --forced)" || [[ "$unit_forced" != *=* ]]; then
+  echo "STOP: factory/ci/unit_env.py --forced listed no NAME=value; no check ran"
+  exit 2
+fi
+while IFS= read -r v; do UNIT_SET+=("$v"); done <<<"$unit_forced"
 unit() {
   local name="$1"
   shift

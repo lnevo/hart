@@ -204,6 +204,11 @@ class EventLogOff(unittest.TestCase):
         self.assertEqual(UE.unit_env({})["HART_WIN_SSH"], "unit@x.invalid")
         self.assertEqual(UE.unit_env({"HART_WIN_SSH": "me@real.host"})["HART_WIN_SSH"], "unit@x.invalid")
 
+    def test_forced_prints_name_value_lines(self) -> None:
+        script = str(ROOT / "factory/ci/unit_env.py")
+        done = subprocess.run([sys.executable, script, "--forced"], capture_output=True, text=True, check=True)
+        self.assertEqual(done.stdout.split(), ["HART_WIN_SSH=unit@x.invalid"])
+
     def test_defaults_prints_name_value_lines(self) -> None:
         script = str(ROOT / "factory/ci/unit_env.py")
         done = subprocess.run([sys.executable, script, "--defaults"], capture_output=True, text=True, check=True)
@@ -268,7 +273,7 @@ class EventLogOff(unittest.TestCase):
         start = text.index("# and with the NAME=value lines")
         block = text[start : text.index('run_lines "$units"', start)]
         self.assertLess(text.index('unit_defaults="$("$PY" factory/ci/unit_env.py --defaults)"'), start)
-        script = f'unit_defaults=HART_EVENTS_DIR=off\n{block}"{sys.executable}" -m unittest discover -s tests -p test_logger.py\n'
+        script = f'unit_defaults=HART_EVENTS_DIR=off\nunit_forced=HART_WIN_SSH=unit@x.invalid\n{block}"{sys.executable}" -m unittest discover -s tests -p test_logger.py\n'
 
         def run() -> None:
             done = subprocess.run(["bash", "-c", script], cwd=self.root, capture_output=True, text=True, check=False)
