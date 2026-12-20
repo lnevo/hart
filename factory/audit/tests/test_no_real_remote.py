@@ -139,17 +139,13 @@ def offenders(root: Path = ROOT, folders: tuple[str, ...] = ("factory", "tools")
             if path == Path(__file__).resolve():
                 continue
             source = path.read_text(encoding="utf-8")
+            rel = str(path.relative_to(root))
             tree = ast.parse(source)
             parents = {child: parent for parent in ast.walk(tree) for child in ast.iter_child_nodes(parent)}
+            stand_in: dict[ast.ClassDef, bool] = {}  # why: get_source_segment re-splits the file, so once per class
             for node in ast.walk(tree):
                 if not isinstance(node, ast.Call):
                     continue
-                # why: the stand-in ssh is written in the class (setUp); the dead host must be in the call's own env=
-                scope = [n for n in ancestors(node, parents) if isinstance(n, ast.FunctionDef | ast.ClassDef)]
-                funcs = [n for n in scope if isinstance(n, ast.FunctionDef)]
-                klass = next((n for n in scope if isinstance(n, ast.ClassDef)), None)
-                mocked = klass is not None and bool(STAND_IN_SSH.search(ast.get_source_segment(source, klass) or ""))
-                dead = has_dead_host(node, funcs[-1] if funcs else None, source)
                 fn = node.func
                 name = fn.attr if isinstance(fn, ast.Attribute) else getattr(fn, "id", "")
                 arg = node.args[0] if node.args else next((k.value for k in node.keywords if k.arg == "args"), None)
@@ -160,9 +156,19 @@ def offenders(root: Path = ROOT, folders: tuple[str, ...] = ("factory", "tools")
                     isinstance(fn, ast.Attribute) and getattr(fn.value, "id", "") in ("subprocess", "os")
                 ):
                     argv = None
-                wt_ok = str(path.relative_to(root)) in WT_REFUSED and "PROJECT=nope" in (argv or [])
-                if argv and (what := real_call(argv, mocked, dead, wt_ok)):
-                    found.append(f"{path.relative_to(root)}:{node.lineno}: {what} ({' '.join(argv)[:80]})")
+                if not argv:
+                    continue
+                # why: the stand-in ssh is written in the class (setUp); the dead host must be in the call's own env=
+                scope = [n for n in ancestors(node, parents) if isinstance(n, ast.FunctionDef | ast.ClassDef)]
+                funcs = [n for n in scope if isinstance(n, ast.FunctionDef)]
+                klass = next((n for n in scope if isinstance(n, ast.ClassDef)), None)
+                if klass is not None and klass not in stand_in:
+                    stand_in[klass] = bool(STAND_IN_SSH.search(ast.get_source_segment(source, klass) or ""))
+                mocked = klass is not None and stand_in[klass]
+                dead = has_dead_host(node, funcs[-1] if funcs else None, source)
+                wt_ok = rel in WT_REFUSED and "PROJECT=nope" in argv
+                if what := real_call(argv, mocked, dead, wt_ok):
+                    found.append(f"{rel}:{node.lineno}: {what} ({' '.join(argv)[:80]})")
     return found
 
 
@@ -265,6 +271,23 @@ class Scope(unittest.TestCase):
             "class B:\n    def t(self):\n        subprocess.run(['ssh', 'h'])\n"
         )
         self.assertEqual(len(self.scan(source)), 1)
+
+    def test_a_planted_real_remote_is_caught_among_many_clean_calls(self) -> None:
+        filler = "".join(f"        subprocess.run(['git', 'status', '{n}'])\n" for n in range(300))
+        source = (
+            "import subprocess\n"
+            "class Mocked:\n    def setUp(self):\n        p = bin / 'ssh'\n    def t(self):\n"
+            "        subprocess.run(['ssh', 'h'])\n"
+            f"class Clean:\n    def t(self):\n{filler}"
+            "class Planted:\n    def t(self):\n        subprocess.run(['ssh', 'h'])\n"
+            "        subprocess.run(['make', 'remote'])\n"
+        )
+        found = self.scan(source)
+        self.assertEqual(
+            [f.split(":", 2)[1] for f in found], [str(len(source.splitlines()) - 1), str(len(source.splitlines()))]
+        )
+        self.assertIn("ssh", found[0])
+        self.assertIn("make remote", found[1])
 
 
 class RealCall(unittest.TestCase):
