@@ -41,7 +41,14 @@
       "Bash(gh api repos/lnevo/hart/actions/jobs/*/logs)",
       "Bash(gh api repos/lnevo/hart/pulls/2780)",
       "Bash(gh api repos/lnevo/hart/issues/2780/comments)",
-      "mcp__claude-code-remote__subscribe_pr_activity"
+      "mcp__claude-code-remote__subscribe_pr_activity",
+      "mcp__claude-code-remote__get_session",
+      "mcp__claude-code-remote__list_events",
+      "mcp__claude-code-remote__list_sessions",
+      "mcp__claude-code-remote__get_environment",
+      "mcp__claude-code-remote__list_environments",
+      "mcp__claude-code-remote__set_session_title",
+      "mcp__claude-code-remote__register_repo_root"
     ],
     "deny": [
       "Skill(anthropic-skills:deep-research)"
