@@ -2,7 +2,7 @@
    A row with `pastAt` (epoch ms) is past-dated: arrived, merged, a deploy, a started lane. The window hides the ones older
    than it. A row without `pastAt` (due, late, decisions, alerts, build times) is never hidden by age.
    windows(rows, now) builds the options from the rows on the board: only windows that change what is shown, each with the
-   number of rows it shows, and All last. pick(saved, options) maps a remembered id to an offered one (the nearest larger).
+   number of rows it shows, and the 24 h window (id all) last, the most the board reaches back. pick(saved, options) maps a remembered id to an offered one (the nearest larger).
    deptKey and popoutUrl serve the department colours and the pop-out button.
    Tested by www/scripts/tests/admin_board_window_test.js. */
 (function (root) {
@@ -15,7 +15,7 @@
     { id: "2h", label: "Last 2 h", ms: 120 * MIN },
     { id: "4h", label: "Last 4 h", ms: 240 * MIN },
     { id: "today", label: "Today", ms: null },
-    { id: "all", label: "All", ms: Infinity }
+    { id: "all", label: "Last 24 h", ms: 24 * 60 * MIN }
   ];
 
   function shown(rows, ms, now) {
@@ -46,6 +46,13 @@
       out.push({ id: c.id, label: c.label + " (" + c.count + ")", ms: c.ms, count: c.count });
     });
     return out;
+  }
+
+  // startAge(saved, version): the board's first age window: the saved one, else Last 4 h. Before age version 2 a saved
+  // "all" reached back without limit, so that one choice counts as unset; the page then saves the result and the version.
+  function startAge(saved, version) {
+    if (!saved || (version !== "2" && saved === "all")) return "4h";
+    return saved;
   }
 
   function rank(id) {
@@ -85,7 +92,62 @@
     return u + "?board=pop";
   }
 
-  var api = { windows: windows, pick: pick, visible: visible, deptKey: deptKey, projectSlot: projectSlot, popoutUrl: popoutUrl };
+  // rowText(row): a row's full text, "item, dept, status": the tooltip shows it and the row's aria-label starts with it
+  function rowText(row) {
+    return [row.item, row.dept, row.status].filter(Boolean).join(", ");
+  }
+
+  // tipTimer(o): when the board's one tooltip shows. o.show(key) and o.hide() draw it (show returns false when it drew nothing); o.delay is the hover wait in ms;
+  // o.set and o.clear stand in for setTimeout and clearTimeout (the test passes fake ones).
+  //   hover(key): shows after the delay; moving to another row restarts the wait; hover(null) is leave
+  //   focus(key): shows at once, no wait (keyboard focus); blur() and hide() hide at once
+  function tipTimer(o) {
+    var set = o.set || setTimeout, clear = o.clear || clearTimeout;
+    var timer = null, pending = null, shown = null;
+    function stop() { if (timer !== null) { clear(timer); timer = null; pending = null; } }
+    function hide() {
+      stop();
+      if (shown !== null) { shown = null; o.hide(); }
+    }
+    return {
+      hover: function (key) {
+        if (key == null) return hide();
+        if (key === shown || key === pending) return;
+        hide();
+        pending = key;
+        timer = set(function () {
+          timer = null; pending = null; shown = key;
+          if (o.show(key) === false) shown = null;
+        }, o.delay);
+      },
+      focus: function (key) {
+        hide();
+        shown = key;
+        if (o.show(key) === false) shown = null;
+      },
+      // refresh(): the shown row's content changed under the pointer; draw it again in place, no wait
+      refresh: function () {
+        if (shown !== null && o.show(shown) === false) hide();
+      },
+      blur: hide,
+      hide: hide,
+      shown: function () { return shown; }
+    };
+  }
+
+  // tipPlace(row, tip, view): top-left for a tooltip of size tip under the row rect, or above it when the view's bottom
+  // is too close; left aligned with the row and pulled in so it stays inside the view (8 px margin, 4 px gap)
+  function tipPlace(row, tip, view) {
+    var m = 8, gap = 4;
+    var top = row.bottom + gap;
+    if (top + tip.h > view.h - m && row.top - gap - tip.h >= m) top = row.top - gap - tip.h;
+    top = Math.max(m, Math.min(top, view.h - m - tip.h));
+    var left = Math.max(m, Math.min(row.left, view.w - m - tip.w));
+    return { left: left, top: top };
+  }
+
+  var api = { startAge: startAge, windows: windows, pick: pick, visible: visible, deptKey: deptKey, projectSlot: projectSlot, popoutUrl: popoutUrl,
+    rowText: rowText, tipTimer: tipTimer, tipPlace: tipPlace };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.HARTBoardWindow = api;
 })(this);
