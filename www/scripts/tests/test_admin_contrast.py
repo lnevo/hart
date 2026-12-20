@@ -26,8 +26,8 @@ def chrome_found() -> bool:
     return True
 
 
-# why: the department palettes and the two light-on-dark extremes are the quick set; HART_CONTRAST_FULL=1 runs every palette on every page
-QUICK = ["default", "blueprint", "dispatch", "night-slate", "vellum", "timetable", "pine"]
+# why: no page has a palette picker now, so the quick set is each page's own palette; HART_CONTRAST_FULL=1 leaves the list empty (same sweep)
+QUICK = ["default"]
 STATES = {"on", "off", "unknown"}
 
 
@@ -80,7 +80,8 @@ class Rendered(unittest.TestCase):
         }
         self.assertEqual(bad, {})
 
-    def test_a_status_lamp_takes_its_colour_from_its_state_not_the_palette(self) -> None:
+    def test_a_status_lamp_takes_its_colour_from_its_state(self) -> None:
+        # why: the lamp colours come from data-lamp alone; each state needs one colour, and no two states may share one
         port, browser = self.port, self.browser
         seen: dict[tuple[str, str], dict[str, set[str]]] = {}
         for path in sweep.PAINT_LAMPS:
@@ -89,25 +90,20 @@ class Rendered(unittest.TestCase):
                 try:
                     tab.goto(f"http://127.0.0.1:{port}{path}?theme={theme}")
                     time.sleep(0.6)
-                    palettes = tab.eval(sweep.LIST_PALETTES)["all"]
+                    tab.eval(f"(() => {{ {sweep.PAINT_LAMPS[path]}; }})()")
+                    got = tab.eval(
+                        "[...document.querySelectorAll('[data-lamp]')].map(e => [e.dataset.lamp, getComputedStyle(e).color])"
+                    )
                     colours: dict[str, set[str]] = {s: set() for s in STATES}
-                    for pid in palettes:
-                        tab.eval(sweep.SET_PALETTE % repr(pid).replace("'", '"'))
-                        time.sleep(0.15)
-                        tab.eval(f"(() => {{ {sweep.PAINT_LAMPS[path]}; }})()")
-                        got = tab.eval(
-                            "[...document.querySelectorAll('[data-lamp]')]"
-                            ".map(e => [e.dataset.lamp, getComputedStyle(e).color])"
-                        )
-                        for state, colour in got:
-                            colours[state].add(colour)
+                    for state, colour in got:
+                        colours[state].add(colour)
                     seen[(path, theme)] = colours
                 finally:
                     tab.close()
         for (path, theme), colours in seen.items():
             where = f"{path} {theme}"
             for state, found in colours.items():
-                self.assertEqual(len(found), 1, f"{where}: a {state} lamp shows {sorted(found)} across palettes")
+                self.assertEqual(len(found), 1, f"{where}: a {state} lamp shows {sorted(found)}")
             picked = [next(iter(c)) for c in colours.values()]
             self.assertEqual(len(set(picked)), len(picked), f"{where}: two states share a colour {picked}")
 

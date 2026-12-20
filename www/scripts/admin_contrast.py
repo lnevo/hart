@@ -128,6 +128,11 @@ def sweep_page(
         tab.eval(f"(() => {{ try {{ {paint}; }} catch (e) {{}} }})()")
     listed = tab.eval(LIST_PALETTES)
     default = listed["chosen"]
+    if only and only != ["default"] and not listed["all"]:
+        print(
+            f"admin_contrast: {path} has no palette picker; palette(s) {', '.join(only)} not applied, swept as is",
+            file=sys.stderr,
+        )
     if only == ["default"]:
         ids = [default]
     else:
@@ -138,7 +143,7 @@ def sweep_page(
             tab.eval(SET_PALETTE % json.dumps(pid))
             time.sleep(SETTLE_S)
         result = tab.eval(PROBE)
-        results.append((pid or default, result))
+        results.append((pid or default or "default", result))
         if shot:
             shots, name = shot
             shots.mkdir(parents=True, exist_ok=True)
@@ -209,7 +214,11 @@ def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(description=HELP, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--page", action="append", choices=sorted(PAGES), help="a page (repeatable); default all")
     ap.add_argument("--theme", action="append", choices=THEMES, help="light or dark (repeatable); default both")
-    ap.add_argument("--palette", action="append", help="a palette id (repeatable); default every one in the list")
+    ap.add_argument(
+        "--palette",
+        action="append",
+        help="a palette id (repeatable); a page without a picker is swept as is, with a warning",
+    )
     ap.add_argument("--defaults", action="store_true", help="each page's own palette only")
     ap.add_argument("--site", type=Path, default=WWW, help="the www folder to serve (default: this checkout's)")
     ap.add_argument("--shots", type=Path, help="folder for a screenshot of each view")
