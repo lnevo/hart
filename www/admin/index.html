@@ -842,7 +842,7 @@ const $=id=>document.getElementById(id);
   let slots = [];
   let sortMode = "priority";
   let typeFilter = "all";
-  let ageFilter = "all";
+  let ageFilter = "4h";
   let showAll = false;
 
   function readPref(key, fallback) {
@@ -853,7 +853,8 @@ const $=id=>document.getElementById(id);
   }
   sortMode = readPref("sort", "priority") === "time" ? "time" : "priority";
   typeFilter = readPref("type", "all");
-  ageFilter = readPref("age", "all");
+  ageFilter = window.HARTBoardWindow.startAge(readPref("age", ""), readPref("ageV", ""));
+  savePref("ageV", "2");
   const popped = document.documentElement.classList.contains("board-pop");
   showAll = popped || readPref("all", "") === "1";
 

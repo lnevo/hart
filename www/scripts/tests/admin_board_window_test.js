@@ -9,21 +9,21 @@ const past = mins => ({ pastAt: now - mins * MIN });
 const labels = o => o.map(x => x.label);
 
 // No past-dated rows: only All, counting every row.
-assert.deepStrictEqual(labels(W.windows([{}, {}], now)), ["All (2)"]);
+assert.deepStrictEqual(labels(W.windows([{}, {}], now)), ["Last 24 h (2)"]);
 
 // A due row and past rows 5, 10 and 50 minutes old: 15 min and 30 min show the same three rows, so the smaller is dropped;
 // 1 h, 2 h, 4 h and Today all show the same four as All, so only All is left of them.
 let o = W.windows([{}, past(5), past(10), past(50)], now);
-assert.deepStrictEqual(labels(o), ["Last 30 min (3)", "All (4)"]);
+assert.deepStrictEqual(labels(o), ["Last 30 min (3)", "Last 24 h (4)"]);
 
 // Every window that changes the set is offered, with the number of rows it shows.
 o = W.windows([past(10), past(20), past(45), past(100), past(200), past(300)], now);
-assert.deepStrictEqual(labels(o), ["Last 15 min (1)", "Last 30 min (2)", "Last 1 h (3)", "Last 2 h (4)", "Last 4 h (5)", "All (6)"]);
+assert.deepStrictEqual(labels(o), ["Last 15 min (1)", "Last 30 min (2)", "Last 1 h (3)", "Last 2 h (4)", "Last 4 h (5)", "Last 24 h (6)"]);
 
 // Today is offered when it reaches back past 4 h and shows rows 4 h does not (it is 15:00, so Today is 15 h).
 o = W.windows([past(10), past(300), past(1000)], now);
 assert.deepStrictEqual(o.map(x => x.id), ["4h", "today", "all"]);
-assert.deepStrictEqual(labels(o), ["Last 4 h (1)", "Today (2)", "All (3)"]);
+assert.deepStrictEqual(labels(o), ["Last 4 h (1)", "Today (2)", "Last 24 h (3)"]);
 
 // Early in the day Today is shorter than 4 h and is left out.
 o = W.windows([past(10), past(90)], new Date(2026, 11, 18, 2, 0, 0).getTime() + 0 * MIN);
@@ -120,4 +120,25 @@ assert.deepStrictEqual(W.tipPlace({ left: 900, top: 100, bottom: 130 }, { w: 300
   assert.strictEqual(t.shown(), null);
   t.focus("x");
   assert.strictEqual(t.shown(), null);
+}
+
+// Default window: Last 4 h, unless a choice was saved under age version 2; an older saved "all" counts once as the default.
+assert.strictEqual(W.startAge("", ""), "4h");
+assert.strictEqual(W.startAge("all", ""), "4h");
+assert.strictEqual(W.startAge("all", "2"), "all");
+assert.strictEqual(W.startAge("1h", "2"), "1h");
+assert.strictEqual(W.startAge("", "2"), "4h");
+{
+  // The 4 h default picks the nearest offered window at or above it
+  assert.strictEqual(W.pick("4h", W.windows([past(10), past(300)], now)), "4h");
+  assert.strictEqual(W.pick("4h", W.windows([past(10), past(20)], now)), "all");
+}
+
+// The All window stops at 24 h: a row 30 h old is hidden, a row with no pastAt stays, one 23 h old stays.
+{
+  const rows = [past(30 * 60), past(23 * 60), {}, past(10)];
+  const o = W.windows(rows, now);
+  assert.strictEqual(o[o.length - 1].id, "all");
+  assert.strictEqual(o[o.length - 1].count, 3);
+  assert.strictEqual(W.visible(rows, "all", o, now).length, 3);
 }
