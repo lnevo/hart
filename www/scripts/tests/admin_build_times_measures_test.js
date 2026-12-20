@@ -26,7 +26,7 @@ const feed = {
       ["2026-12-19T10:00:00Z", 100, "failure"], ["2026-12-20T10:00:00Z", 100, "success"], ["2026-12-21T10:00:00Z", 100, "failure"]
     ] },
     { id: "land-time", source: "local log", points: [
-      // Before CLEAN_START (2026-12-19T21:52Z): must not count anywhere.
+      // Before CLEAN_START (2026-12-20T07:13:16Z): must not count anywhere.
       ["2026-12-19T10:00:00Z", 9000, "ok", 1, ""], ["2026-12-19T11:00:00Z", 100, "failed", 2, "conflict"],
       ["2026-12-20T10:00:00Z", 300, "ok", 3, ""], ["2026-12-21T10:00:00Z", 500, "failed", 4, "ci-red"],
       [ago(1), 600, "ok", 11, ""], [ago(2), 1200, "ok", 12, ""], [ago(3), null, "failed", 13, "conflict"], [ago(4), 1800, "ok", 14, ""]
@@ -111,14 +111,14 @@ BT.ready.then(() => {
   assert.strictEqual(ln.golden.value, "40 % built · avg of 5");
 
   // Clean start: points before BT.CLEAN_START are ignored, and a measure with none left says so.
-  assert.strictEqual(BT.CLEAN_START, "2026-12-19T21:52:00Z");
-  const early = Date.parse("2026-12-20T00:00:00Z");
-  const pre = BT.measures(Date.parse("2026-12-19T21:00:00Z"));
+  assert.strictEqual(BT.CLEAN_START, "2026-12-20T07:13:16Z");
+  const early = Date.parse("2026-12-20T08:00:00Z");
+  const pre = BT.measures(Date.parse("2026-12-20T07:00:00Z"));
   pre.forEach(x => assert.strictEqual(x.now, null));
   assert.strictEqual(BT.tile(pre[0]).main, "no data yet");
   assert.deepStrictEqual(BT.line(pre[0]), { label: "Time to land", value: "no data yet", arrow: "" });
   assert.ok(early > Date.parse(BT.CLEAN_START));
-  assert.strictEqual(BT.CLEAN_LABEL, "19 Dec");
+  assert.strictEqual(BT.CLEAN_LABEL, "20 Dec");
   assert.strictEqual(BT.SAMPLE, 5);
 
   // Points on both sides of the clean start: only the later ones count, in measures() and outcomes(), and a thin tile is flagged.

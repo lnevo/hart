@@ -18,9 +18,9 @@
   /* Clean start (owner, 2026-12-19): the top-row measures ignore every point before this. It is just after the last
      recorder fix of lane H2 (the golden-build seconds, PR 2852) merged at 16:51 EST; the golden-build seconds of the
      gates after it are the first right ones. Change it here only. */
-  const CLEAN_START = "2026-12-19T21:52:00Z";
+  const CLEAN_START = "2026-12-20T07:13:16Z";
   const CLEAN_MS = Date.parse(CLEAN_START);
-  /* "19 Dec": the clean start as the pages print it (UTC date, so it reads the same everywhere). */
+  /* "20 Dec": the clean start as the pages print it (UTC date, so it reads the same everywhere). */
   const CLEAN_LABEL = new Date(CLEAN_MS).getUTCDate() + " " + ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][new Date(CLEAN_MS).getUTCMonth()];
   /* How many of the latest samples a top-row value averages, and the arrow compares. */
   const SAMPLE = 5;
