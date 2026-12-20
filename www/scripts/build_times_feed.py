@@ -81,13 +81,14 @@ def seconds_between(start: str | None, end: str | None) -> int | None:
 
 def run_points(runs: list[dict], tags: dict[int, tuple[str | None, str | None]] | None = None) -> dict[str, list[list]]:
     # why: lane H2; a failed or cancelled run is kept for the attempts (ci-pr-runs: time, seconds, conclusion), never in a median
-    # why: JOB 23 tags: a ci-pr point is [time, s, path, cache, PR, sha], a ci-pr-runs point [time, s, conclusion, path, cache, PR]; None is untagged
+    # why: JOB 23 tags: a ci-pr point is [time, s, path, cache, PR, sha, branch] (GitHub empties a run's PR number once the PR merges, so the branch and sha are what join it to a landed PR), a ci-pr-runs point [time, s, conclusion, path, cache, PR]; None is untagged
     found: dict[str, list[list]] = {"ci-pr": [], "ci-main": [], "ci-pr-runs": []}
     for run in runs:
         path, cache = (tags or {}).get(run.get("id", 0), (None, None))
         prs = run.get("pull_requests") or [{}]
         number = prs[0].get("number") or None
         sha = (run.get("head_sha") or "")[:9] or None
+        branch = run.get("head_branch") or None
         secs = seconds_between(run.get("run_started_at"), run.get("updated_at"))
         if secs is None:
             continue
@@ -103,7 +104,7 @@ def run_points(runs: list[dict], tags: dict[int, tuple[str | None, str | None]] 
         else:
             continue
         found[key].append(
-            [run["updated_at"], secs, path, cache, number, sha] if key == "ci-pr" else [run["updated_at"], secs]
+            [run["updated_at"], secs, path, cache, number, sha, branch] if key == "ci-pr" else [run["updated_at"], secs]
         )
     return found
 
@@ -320,29 +321,71 @@ def ready_tags(group: list[list[str]]) -> tuple[str | None, str | None]:
     return path, gate
 
 
-def ci_time_series(rows: list[list[str]], ci: dict[str, list[list]]) -> list[list]:
-    # why: JOB 23: per landed PR, its final make ready run plus its last green pull_request run, never the wait to the merge: [time, ci s, path, cache, local s, github s, PR, golden, local path]
-    landed = {
+def pr_heads(numbers: set[int], github: bool) -> dict[int, tuple[str | None, str | None]]:
+    # why: JOB 23 fix 3: a landed PR's head branch and sha, from GitHub (the make ready log has neither); a merged PR's head never changes, so it is cached
+    found: dict[int, tuple[str | None, str | None]] = {}
+    for num in sorted(numbers):
+        path = CACHE / f"pr-head-{num}.json"
+        info: dict | None = None
+        if path.is_file():
+            info = json.loads(path.read_text(encoding="utf-8"))
+        elif github:
+            try:
+                head = gh([f"repos/{REPO}/pulls/{num}"]).get("head") or {}
+            except (RuntimeError, subprocess.TimeoutExpired):
+                continue
+            info = {"branch": head.get("ref"), "sha": (head.get("sha") or "")[:9] or None}
+            CACHE.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(info), encoding="utf-8")
+        if info:
+            found[num] = (info.get("branch"), info.get("sha"))
+    return found
+
+
+def landed_prs(rows: list[list[str]]) -> set[int]:
+    return {
         int(detail(c)["pr"])
         for c in rows
         if c[1] == "land" and c[2] == "landed" and c[4] == "ok" and detail(c).get("pr", "").isdigit()
     }
-    mine: dict[int, tuple[str, int, tuple[str | None, str | None]]] = {}
+
+
+def ci_time_series(
+    rows: list[list[str]],
+    ci: dict[str, list[list]],
+    heads: dict[int, tuple[str | None, str | None]] | None = None,
+) -> list[list]:
+    # why: JOB 23: per landed PR, its final make ready run plus its last green pull_request run, never the wait to the merge: [time, ci s, path, cache, local s, github s, PR, golden, local path]
+    # why: JOB 23 fix 3: GitHub empties a run's pull_requests once its PR merges, so the run is matched by its head branch or sha (heads: PR -> (branch, sha), or the pr row's own branch= / head= words), and by PR number only as a fallback
+    landed = landed_prs(rows)
+    mine: dict[int, tuple[str, int, tuple[str | None, str | None], tuple[str | None, str | None]]] = {}
     for group in ready_runs(rows):
         steps = {c[2]: c for c in group if c[4] == "ok"}
         pr = detail(steps["pr"]).get("pr", "") if "pr" in steps else ""
         if pr.isdigit() and "tests" in steps:
             total = sum(int(float(c[3])) for c in group if c[2] in READY_TOTAL_STEPS)
-            mine[int(pr)] = (group[-1][0], total, ready_tags(group))
-    theirs: dict[int, list] = {}
-    for point in ci.get("ci-pr", []):
-        if len(point) > 4 and point[4] and (int(point[4]) not in theirs or point[0] > theirs[int(point[4])][0]):
-            theirs[int(point[4])] = point
+            words = detail(steps["pr"])
+            own = (words.get("branch") or None, (words.get("head") or "")[:9] or None)
+            mine[int(pr)] = (group[-1][0], total, ready_tags(group), own)
     out = []
-    for num in sorted(landed & mine.keys() & theirs.keys()):
+    for num in sorted(landed & mine.keys()):
+        branch, sha = (heads or {}).get(num, (None, None))
+        branch, sha = branch or mine[num][3][0], sha or mine[num][3][1]
+        best: list | None = None
+        for point in ci.get("ci-pr", []):
+            # why: a run still carrying another PR's number is never this PR's, whatever its branch
+            listed = int(point[4]) if len(point) > 4 and point[4] else None
+            same = (
+                (branch is not None and len(point) > 6 and point[6] == branch)
+                or (sha is not None and len(point) > 5 and point[5] == sha)
+                or listed == num
+            )
+            if same and (listed in (None, num)) and (best is None or point[0] > best[0]):
+                best = point
+        if best is None:
+            continue
         local, (path, golden) = mine[num][1], mine[num][2]
-        point = theirs[num]
-        out.append([point[0], local + point[1], point[2], point[3], local, point[1], num, golden, path])
+        out.append([best[0], local + best[1], best[2], best[3], local, best[1], num, golden, path])
     return out
 
 
@@ -636,7 +679,8 @@ def build(out: Path, days: int, github: bool, log: Path | None) -> dict:
     previous, previous_cpu = earlier_points(out)
     rows = log_rows(log)
     ci = safe_ci_series(days, github)
-    fresh = {**ci, **local_series(rows), "ci-time": ci_time_series(rows, ci)}
+    heads = pr_heads(landed_prs(rows), github)
+    fresh = {**ci, **local_series(rows), "ci-time": ci_time_series(rows, ci, heads)}
     cpu = cpu_series(rows)
     series = []
     for sid in SERIES_IDS:

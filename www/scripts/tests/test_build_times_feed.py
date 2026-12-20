@@ -43,7 +43,7 @@ class BuildTimesFeed(unittest.TestCase):
             },
         ]
         got = feed.run_points(runs)
-        self.assertEqual(got["ci-pr"], [["2026-12-19T01:04:00Z", 240, None, None, None, None]])
+        self.assertEqual(got["ci-pr"], [["2026-12-19T01:04:00Z", 240, None, None, None, None, "x"]])
         self.assertEqual(got["ci-main"], [["2026-12-19T02:05:00Z", 300]])
 
     def test_job_durations_use_the_shard_name_without_its_label(self) -> None:
@@ -202,13 +202,16 @@ class BuildTimesFeed(unittest.TestCase):
                 "event": "pull_request",
                 "conclusion": conclusion,
                 "head_sha": "abcdef0123456789",
+                "head_branch": "agent/x/topic",
                 "pull_requests": [{"number": 12}],
                 "run_started_at": "2026-12-19T01:00:00Z",
                 "updated_at": "2026-12-19T01:05:00Z",
             }
 
         got = feed.run_points([run(1, "success"), run(2, "failure")], {1: ("full", "warm"), 2: ("docs", None)})
-        self.assertEqual(got["ci-pr"], [["2026-12-19T01:05:00Z", 300, "full", "warm", 12, "abcdef012"]])
+        self.assertEqual(
+            got["ci-pr"], [["2026-12-19T01:05:00Z", 300, "full", "warm", 12, "abcdef012", "agent/x/topic"]]
+        )
         self.assertEqual(
             got["ci-pr-runs"],
             [
@@ -243,6 +246,25 @@ class BuildTimesFeed(unittest.TestCase):
             feed.ci_time_series(rows, ci), [["2026-12-19T02:30:00Z", 410, "full", "warm", 80, 330, 12, "hit", "full"]]
         )
         self.assertEqual(feed.ci_time_series(rows, {"ci-pr": [["2026-12-19T02:30:00Z", 330]]}), [])
+
+    def test_ci_time_joins_a_merged_pr_run_whose_pull_requests_is_empty_by_branch_or_sha(self) -> None:
+        rows = [
+            row("2026-12-19T01:00:00Z", s, 10, via="t")
+            for s in ("start", "commit", "merge", "checks", "tests", "push", "gate", "pr")
+        ]
+        rows[7] += ["", "", "", "pr=12 path=full"]
+        rows.append(["2026-12-19T04:00:00Z", "land", "landed", "5", "ok", "", "wt", "", "", "", "pr=12"])
+        # why: GitHub empties pull_requests once the PR merges, so the point has no PR number, only the branch and sha
+        ci = {"ci-pr": [["2026-12-19T02:30:00Z", 330, "full", "warm", None, "bbb", "agent/x/topic"]]}
+        self.assertEqual(feed.ci_time_series(rows, ci), [])
+        by_branch = feed.ci_time_series(rows, ci, {12: ("agent/x/topic", "zzz")})
+        by_sha = feed.ci_time_series(rows, ci, {12: ("other", "bbb")})
+        self.assertEqual(by_branch, by_sha)
+        self.assertEqual(len(by_branch), 1)
+        self.assertEqual(by_branch[0][5], 330)
+        # why: a run still naming a different PR is not this PR's even on the same branch
+        other = {"ci-pr": [["2026-12-19T02:30:00Z", 330, "full", "warm", 99, "bbb", "agent/x/topic"]]}
+        self.assertEqual(feed.ci_time_series(rows, other, {12: ("agent/x/topic", "bbb")}), [])
 
     def test_tag_counts_say_tagged_against_untagged_per_tag(self) -> None:
         series = [
