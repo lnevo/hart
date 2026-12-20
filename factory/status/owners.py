@@ -134,8 +134,7 @@ class Resolver:
 
 
 def merged_project(pr: Mapping[str, Any], resolver: Resolver) -> str:
-    # why: a merged PR's project id as its open lane had it (a built page, else "one-off-<slug>"), for the duty board's stripe;
-    # the Lane line may sit on any line of the body, and a PR with none gets "" (no stripe)
+    # why: a merged PR's project id as its open lane had it (a built page, else "one-off-<slug>"), for the duty board's stripe; the Lane line may be on any body line, none gives ""
     for line in str(pr.get("body") or "").splitlines():
         if resolver.lane_of({**pr, "body": line, "state": "MERGED"}):
             who = resolver.pr({**pr, "body": line, "state": "MERGED"})
