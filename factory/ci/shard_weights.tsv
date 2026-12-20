@@ -189,7 +189,6 @@ unit-guards test_housekeeping_feed	1
 unit-guards test_housekeeping_launchd	0
 unit-guards test_inflight	1
 unit-guards test_jmri_process_patterns	0
-unit-guards test_job_queue	0
 unit-guards test_job_summary	7
 unit-guards test_land	0
 unit-guards test_land_conflict	2

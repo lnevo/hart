@@ -1491,11 +1491,11 @@ label = "api_pace.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/api_pace.py"
-desc = "Lane L4 of wiki/projects/budget-controls.md. make api-pace: the API balance (the reading in ~/.config/hart/api-balance.toml minus api spend in the launch log since) against the target line (straight to the $15 reserve at Thursday 12:00, then to $0 at 19:00). Under the line, with a stale (over 24 h) reading, an ended job with no spend figure, a running job, a cap that would break the reserve, or today's spend plus the cap over today's budget ((balance left - $15 until Thursday 12:00) / days to Thursday 19:00): hold. check_launch gives the launcher the same daily check; --usage is the API line of make usage. Over it: launch the first ~/.cache/hart/api-jobs/queue/*.json through tools/api-jobs/claude-api-job, detached, moving it to queue/launched/. TICK=1 (the Dispatcher's 30-minute brief) writes one pace line to the launch log; BALANCE= AT= set the reading. API pool only; no MQTT, no hosts."
+desc = "Lane L4 of wiki/projects/budget-controls.md. make api-pace: the API balance (the reading in ~/.config/hart/api-balance.toml minus api spend in the launch log since) against the target line (straight to the $15 reserve at Thursday 12:00, then to $0 at 19:00). Under the line, with a stale (over 24 h) reading, an ended job with no spend figure, a running job, a cap that would break the reserve, or today's spend plus the cap over today's budget ((balance left - $15 until Thursday 12:00) / days to Thursday 19:00): hold. check_launch gives the launcher the same daily check; --usage is the API line of make usage. Over it: the first ~/.cache/hart/api-jobs/queue/*.json that is not held (hold) and has its after PRs merged (gh pr view), when capacity.py --can edit says go (asked last), starts through tools/api-jobs/claude-api-job, detached, moving it to queue/launched/; a launcher that exits non-zero within 3 s puts it back. An unreadable queue file holds. TICK=1 (the Dispatcher's 30-minute brief) writes one pace line to the launch log; BALANCE= AT= set the reading; --import-queue moves the rows of the old ~/.cache/hart/job-queue.toml into the folder once (make job-queue is the old name; lane QM of test-cleanup merged job_queue.py here). API pool only; no MQTT, no hosts."
 links = [
   { to = "factory/agent/launch_log.py", label = "reads spend, writes pace and launch lines" },
   { to = "factory/agent/budget_forecast.py", label = "spend and target constants" },
-  { to = "factory/agent/job_queue.py", label = "start_detached: waits for the launcher before a launch counts" },
+  { to = "factory/agent/capacity.py", label = "gate: --can edit" },
   { to = "tools/api-jobs/claude_api_job.py", label = "starts the queue head" },
 ]
 
@@ -1616,7 +1616,7 @@ label = "worktree_remove.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/worktree_remove.py"
-desc = "make wt-rm WT=<path or folder under .claude/worktrees>: removes one named worktree through the sweep's remove_one (lock lifted and put back on a refusal, progress files kept, remove_worktree forcing a submodule's refusal only when submodule_risk finds no changes, stash or commit held by no remote branch of its clone and no branch, remote branch or tag of the main checkout's copy, then after_removal prunes and deletes the branch). Refuses the main checkout, a path git does not list, the worktree holding the current folder, changes (make ready's pr-body*.md aside), gitignored files removal would delete (worktree_git.ignored_why), a stopped rebase or merge, a process in it, and a lock that still binds (lock_held) unless --force-lock. Commits on no remote branch and not on origin/main are first pinned at refs/rescue/<branch> (<folder name> when detached; -<stamp> added when taken) by worktree_rescue_head.py, and the removal is refused when the ref cannot be written; the line prints the ref. The branch goes with -D only when its commit is on a remote branch, else -d. Prints one line; exit 1 when kept. The subagent guard blocks it."
+desc = "make wt-rm WT=<path or folder under .claude/worktrees>: removes one named worktree through remove_one, which lives in this file with remove_saved and remove_worktree (worktrees.py keeps wrappers; lock lifted and put back on a refusal, progress files kept, remove_worktree forcing a submodule's refusal only when submodule_risk finds no changes, stash or commit held by no remote branch of its clone and no branch, remote branch or tag of the main checkout's copy, then after_removal prunes and deletes the branch). Refuses the main checkout, a path git does not list, the worktree holding the current folder, changes (make ready's pr-body*.md aside), gitignored files removal would delete (worktree_git.ignored_why), a stopped rebase or merge, a process in it, and a lock that still binds (lock_held) unless --force-lock. Commits on no remote branch and not on origin/main are first pinned at refs/rescue/<branch> (<folder name> when detached; -<stamp> added when taken) by worktree_rescue_head.py, and the removal is refused when the ref cannot be written; the line prints the ref. The branch goes with -D only when its commit is on a remote branch, else -d. Prints one line; exit 1 when kept. The subagent guard blocks it."
 
 [[node]]
 id = "factory/agent/worktree_rescue_head.py"
@@ -2976,18 +2976,6 @@ path = ".claude/hooks/handoff_start.py"
 desc = "SessionStart hook: runs handoff.py take and gives the session the hand-off filed for its name as start-up context, marking it read. Never blocks a start."
 links = [
   { to = "factory/agent/handoff.py", label = "runs" },
-]
-
-[[node]]
-id = "factory/agent/job_queue.py"
-label = "job_queue.py"
-kind = "generator"
-status = "live"
-path = "factory/agent/job_queue.py"
-desc = "make job-queue (lane L6 of factory-features): reads ~/.cache/hart/job-queue.toml, rows `[[job]]` with name, agent, brief (a prompt file), cap (default 2.5, claude-api-job --budget), after (PR numbers that must be merged, checked with gh pr view) and hold. Takes the first row that is not held, not in ~/.cache/hart/job-queue.log and has every prerequisite merged; when capacity.py --can edit says go it prints the tools/api-jobs/claude-api-job command, with LAUNCH=1 starts it detached and logs it. A bad queue file exits 2 and starts nothing. Nothing runs by itself: the desk tick calls it."
-links = [
-  { to = "factory/agent/capacity.py", label = "gate: --can edit" },
-  { to = "tools/api-jobs/claude_api_job.py", label = "starts" },
 ]
 
 [[node]]

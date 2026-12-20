@@ -1613,6 +1613,17 @@ links = [
 ]
 
 [[node]]
+id = "jmri/build/schematic/direction_breaks.py"
+label = "direction_breaks.py"
+kind = "generator"
+status = "live"
+path = "jmri/build/schematic/direction_breaks.py"
+desc = "Module: which way each switch faces, from the plan graph, plan_overrides.json's direction_breaks and the main route or left_end (the plugin's orient.colour), never from the drawn folds; gives the masts their dir and L or R letter."
+links = [
+  { to = "jmri/build/schematic/mast_plan.py", label = "imports" },
+]
+
+[[node]]
 id = "jmri/build/schematic/map_error.py"
 label = "map_error.py"
 kind = "generator"

@@ -76,7 +76,7 @@ from worktree_git import (
     branch_head,
     commit_time,
     default_branch,
-    drop_leftovers,
+    drop_leftovers,  # noqa: F401 (worktree_remove reads it through this module)
     extras_on_base,
     git_ok,
     git_run,
@@ -84,15 +84,15 @@ from worktree_git import (
     inside,
     is_dirty,
     owned,
-    submodule_risk,
+    submodule_risk,  # noqa: F401
     under,
 )
 from worktree_busy import HART_LOCK, RELEASED, Busy, Waiting, agent_lock_released, claude_text
 import worktree_closed
 from worktree_batch import PrSearch, git_dir, in_progress, warm
-import progress_keep
+import progress_keep  # noqa: F401
 import events
-from worktree_events import record_new, record_removed
+from worktree_events import record_new, record_removed  # noqa: F401
 from worktree_sweep_types import Clock, Rules, Scope, SweepRun, spent
 from worktree_submodule import init_submodule
 from worktree_mirrors import link_mirrors
@@ -610,31 +610,11 @@ def save_changes(tree: Worktree, main: str) -> tuple[worktree_rules.Rescue | Non
 def remove_one(
     tree: Worktree, main: str, busy: Busy, clock: Clock, saved: worktree_rules.Rescue | None = None
 ) -> tuple[str | None, list[str]]:
-    """Remove one planned worktree, its time added to clock.removing: (None, notes) once gone, else (why kept, [])."""
     began = time.monotonic()
     try:
-        if tree.locked:  # planned only once its lock no longer binds (lock_held), make ready's own included
-            unlocked = git_run("worktree", "unlock", tree.path, cwd=main)
-            if unlocked.returncode != 0:
-                return f"git worktree unlock refused: {unlocked.stderr.strip()}", []
-        refused: str | None
-        try:
-            kept_progress = progress_keep.save(tree.path, main)
-        except OSError as err:
-            refused = f"copying its progress files failed: {err}"
-        else:
-            remover = functools.partial(remove_saved, saved=saved) if saved else remove_worktree
-            refused = ignored_why(tree.path) or busy.end(tree.path)  # why: ignored files may appear after the plan
-            refused = refused or (remover(tree.path, main) if os.path.isdir(tree.path) else None)
-        if refused:
-            if tree.locked:  # put the lock back as it was, so the refusal changes nothing
-                git_run("worktree", "lock", "--reason", tree.lock_reason, tree.path, cwd=main)
-            return refused + "".join(f"; {note}" for note in busy.ended.get(tree.path, [])), []
-        cleanup = busy.ended.get(tree.path, []) + after_removal(tree, main)
-        record_removed(tree)
+        return worktree_remove.remove_one(sys.modules[__name__], tree, main, busy, saved)
     finally:
         clock.removing += time.monotonic() - began
-    return None, cleanup + [f"progress file {p.name} kept in the main checkout" for p in kept_progress]
 
 
 def after_removal(tree: Worktree, main: str) -> list[str]:
@@ -660,39 +640,11 @@ def branch_delete_flag(tree: Worktree, main: str) -> str:
 
 
 def remove_saved(path: str, main: str, saved: worktree_rules.Rescue) -> str | None:
-    try:
-        same = worktree_rules.working_tree(path) == saved.tree
-    except worktree_rules.RescueError as err:
-        return f"its changes could not be read again: {err}"
-    if not same:
-        return "changes appeared since they were saved"
-    if why := submodule_risk(path, main):
-        return f"not removed ({why})"
-    forced = git_run("worktree", "remove", "--force", path, cwd=main)
-    return None if forced.returncode == 0 else f"forced remove failed: {forced.stderr.strip()}"
+    return worktree_remove.remove_saved(sys.modules[__name__], path, main, saved)
 
 
 def remove_worktree(path: str, main: str) -> str | None:
-    """Remove one planned worktree; None when it is gone, else why it was kept.
-
-    git refuses any worktree with a submodule checked out, and check.sh needs one in every
-    worktree. Only that refusal is forced, and only when the worktree is still clean and no
-    submodule holds work that exists nowhere else.
-    """
-    drop_leftovers(path)  # why: git worktree remove refuses any untracked file
-    done = git_run("worktree", "remove", path, cwd=main)
-    if done.returncode == 0:
-        return None
-    refusal = done.stderr.strip()
-    if "submodule" not in refusal:
-        return f"git worktree remove refused: {refusal}"
-    if is_dirty(path):
-        return "git worktree remove refused: changes appeared since the plan"
-    why = submodule_risk(path, main)
-    if why:
-        return f"git worktree remove refused ({why})"
-    forced = git_run("worktree", "remove", "--force", path, cwd=main)
-    return None if forced.returncode == 0 else f"forced remove failed: {forced.stderr.strip()}"
+    return worktree_remove.remove_worktree(sys.modules[__name__], path, main)
 
 
 def new(topic: str, agent: str) -> Path:
