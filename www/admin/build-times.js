@@ -15,6 +15,13 @@
   ];
   /* Fewer samples than this in a range are not enough to compare two ranges. */
   const MIN_N = 5;
+  /* Clean start (owner, 2026-12-19): the top-row measures ignore every point before this. It is just after the last
+     recorder fix of lane H2 (the golden-build seconds, PR 2852) merged at 16:51 EST; the golden-build seconds of the
+     gates after it are the first right ones. Change it here only. */
+  const CLEAN_START = "2026-12-19T21:52:00Z";
+  const CLEAN_MS = Date.parse(CLEAN_START);
+  /* How many of the latest samples a top-row value averages, and the arrow compares. */
+  const SAMPLE = 5;
   const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const state = { feed: null, listeners: [] };
 
@@ -64,10 +71,10 @@
     return sorted[Math.max(0, Math.ceil(sorted.length * 0.9) - 1)];
   }
 
-  /* Seconds, median and p90 of the points in a window. */
+  /* Seconds, mean, median and p90 of the points in a window. */
   function summary(pts) {
     const v = pts.map(p => p[1]).filter(x => typeof x === "number").sort((x, y) => x - y);
-    return v.length ? { n: v.length, median: median(v), p90: p90Of(v) } : null;
+    return v.length ? { n: v.length, mean: v.reduce((a, b) => a + b, 0) / v.length, median: median(v), p90: p90Of(v) } : null;
   }
 
   function inside(s, b) {
@@ -105,7 +112,7 @@
     };
   }
 
-  /* Direction of a change from the 7 days before: "up", "down" or "same" (within 5%), "" when either window has
+  /* Direction of a change from the samples before: "up", "down" or "same" (within 5%), "" when either side has
      fewer than MIN_N samples. */
   function trend(now, before, nNow, nBefore) {
     if (nNow < MIN_N || nBefore < MIN_N || now == null || before == null) return "";
@@ -114,69 +121,69 @@
     return Math.abs(change) < 0.05 ? "same" : change > 0 ? "up" : "down";
   }
 
-  /* The four top-row measures, each over the last 7 days against the 7 before. A measure with fewer than MIN_N
-     samples in the last 7 days is {enough: false}. kind "time" shows seconds, kind "rate" a share of runs. */
+  /* The four top-row measures, each the average of the most recent samples (up to SAMPLE) since CLEAN_START, so a
+     value shows from the first sample with its n. The arrow compares them with the SAMPLE before them and stays empty
+     until both sides hold MIN_N samples. kind "time" shows seconds, kind "rate" a share of runs. */
   function measures(now) {
     const at = now == null ? Date.now() : now;
-    const week = 604800000;
-    const win = [[at - week, at], [at - 2 * week, at - week - 1]];
+    const cut = Math.min(CLEAN_MS, at);
+    const t = p => Date.parse(p[0]);
+    /* The points of a series since the clean start, oldest first. */
     const take = (id, fn) => {
       const s = series(id);
-      return win.map(b => (s ? inside(s, b) : []).filter(fn || (() => true)));
+      return (s ? s.points : []).filter(p => t(p) >= cut && t(p) <= at && (!fn || fn(p))).sort((x, y) => t(x) - t(y));
     };
+    /* [latest SAMPLE items, the SAMPLE before them] of a chronological list. */
+    const split = list => [list.slice(-SAMPLE), list.slice(-2 * SAMPLE, -SAMPLE)];
     const timed = pts => summary(pts.filter(p => typeof p[1] === "number"));
+    const arrow = (a, b, key) => (a && b ? trend(a[key], b[key], a.n, b.n) : "");
     const out = [];
 
     /* 1. Time to land: first real make ready start to main green; a stopped land has no seconds. */
-    const land = take("land-time", p => p[2] === "ok").map(timed);
-    out.push({
-      id: "land", label: "Time to land", kind: "time", now: land[0], before: land[1],
-      trend: land[0] && land[1] ? trend(land[0].median, land[1].median, land[0].n, land[1].n) : "", watch: "median"
-    });
+    const land = split(take("land-time", p => p[2] === "ok" && typeof p[1] === "number")).map(timed);
+    out.push({ id: "land", label: "Time to land", kind: "time", now: land[0], before: land[1], trend: arrow(land[0], land[1], "mean"), watch: "mean" });
 
     /* 2. First-try pass rate: of the changes that reached pr ok, the share whose first ready run did.
-       A failed run carries no PR, so a change that never passed is not counted. attempts is per change. */
-    const firsts = take("ready-attempts", p => p[2] === "ok" && p[3] != null && typeof p[4] === "number").map(pts => {
-      const byPr = new Map();
-      pts.forEach(p => { if (!byPr.has(p[3]) || p[4] < byPr.get(p[3])) byPr.set(p[3], p[4]); });
-      const tries = Array.from(byPr.values()).sort((x, y) => x - y);
+       A failed run carries no PR, so a change that never passed is not counted. attempts is per change; the latest
+       SAMPLE changes (by the time of their last row) are the sample. */
+    const byPr = new Map();
+    take("ready-attempts", p => p[2] === "ok" && p[3] != null && typeof p[4] === "number").forEach(p => {
+      const c = byPr.get(p[3]) || { at: 0, tries: Infinity };
+      byPr.set(p[3], { at: t(p), tries: Math.min(c.tries, p[4]) });
+    });
+    const changes = Array.from(byPr.values()).sort((x, y) => x.at - y.at);
+    const firsts = split(changes).map(list => {
+      const tries = list.map(c => c.tries).sort((x, y) => x - y);
       return tries.length ? {
         n: tries.length, rate: tries.filter(x => x === 1).length / tries.length,
         median: median(tries), p90: p90Of(tries)
       } : null;
     });
-    out.push({
-      id: "first", label: "First-try pass rate", kind: "rate", now: firsts[0], before: firsts[1],
-      trend: firsts[0] && firsts[1] ? trend(firsts[0].rate, firsts[1].rate, firsts[0].n, firsts[1].n) : "", watch: "rate"
-    });
+    out.push({ id: "first", label: "First-try pass rate", kind: "rate", now: firsts[0], before: firsts[1], trend: arrow(firsts[0], firsts[1], "rate"), watch: "rate" });
 
     /* 3. PR checks: CI wall from run created, with the slowest shard and the queue wait beside it. */
-    const part = id => take(id).map(timed);
+    const part = id => split(take(id)).map(timed);
     const wall = part("ci-pr-wall"), shard = part("ci-pr-slowest-shard"), queue = part("ci-pr-queue-wait");
     out.push({
       id: "checks", label: "PR checks", kind: "time", now: wall[0], before: wall[1],
-      trend: wall[0] && wall[1] ? trend(wall[0].median, wall[1].median, wall[0].n, wall[1].n) : "", watch: "median",
-      shard: shard[0], queue: queue[0]
+      trend: arrow(wall[0], wall[1], "mean"), watch: "mean", shard: shard[0], queue: queue[0]
     });
 
     /* 4. Golden build rate: the share of gates that built, and the seconds of those that did. */
-    const gates = take("ready-golden-build").map(pts => {
+    const gates = split(take("ready-golden-build")).map(pts => {
       const built = pts.filter(p => p[2] === "built");
       return pts.length ? { n: pts.length, rate: built.length / pts.length, secs: timed(built) } : null;
     });
-    out.push({
-      id: "golden", label: "Golden build rate", kind: "rate", now: gates[0], before: gates[1],
-      trend: gates[0] && gates[1] ? trend(gates[0].rate, gates[1].rate, gates[0].n, gates[1].n) : "", watch: "rate"
-    });
-    out.forEach(m => { m.enough = !!m.now && m.now.n >= MIN_N; });
+    out.push({ id: "golden", label: "Golden build rate", kind: "rate", now: gates[0], before: gates[1], trend: arrow(gates[0], gates[1], "rate"), watch: "rate" });
+    out.forEach(m => { m.enough = !!m.now; m.since = CLEAN_START; });
     return out;
   }
 
-  /* The outcomes the card no longer shows, over the last 7 days: the CI failure rate of pull request runs and
+  /* The outcomes the card no longer shows, over the last 7 days and since CLEAN_START: the CI failure rate of pull request runs and
      the stopped lands by cause. */
   function outcomes(now) {
     const at = now == null ? Date.now() : now;
-    const b = [at - 604800000, at];
+    const b = [Math.max(at - 604800000, CLEAN_MS), at];
     const runs = series("ci-pr-runs"), lands = series("land-time");
     const r = runs ? inside(runs, b) : [];
     const stopped = (lands ? inside(lands, b) : []).filter(p => p[2] === "failed");
@@ -197,46 +204,47 @@
   }
 
   /* What a top-row tile says for one measure (the headquarters Build times card and the top of Engineering both draw it):
-     {label, main, lines, trend}. Under MIN_N samples the headline is "not enough". */
+     {label, main, lines, trend}. The headline is the average of the latest up to 5 samples, its n on a line; a measure
+     with no sample since CLEAN_START says "no data yet". */
   function tile(m) {
     const pct = x => Math.round(x * 100) + " %";
     const arrow = { up: "▲ up", down: "▼ down", same: "▶ flat" }[m.trend] || "";
     if (!m.enough) {
-      return { label: m.label, main: "not enough", lines: ["n=" + (m.now ? m.now.n : 0) + " in 7 days; needs " + MIN_N], trend: "" };
+      return { label: m.label, main: "no data yet", lines: ["none since " + CLEAN_START.slice(0, 10)], trend: "" };
     }
     const x = m.now, was = m.before;
     let lines, main, wasText = "";
     if (m.id === "first") {
       main = pct(x.rate);
-      lines = ["attempts per change: median " + x.median + ", p90 " + x.p90, "n=" + x.n + " changes", "counts only changes that reached pr ok; abandoned ones are not recorded yet"];
+      lines = ["attempts per change: median " + x.median + ", p90 " + x.p90, "avg of " + x.n + " changes", "counts only changes that reached pr ok; abandoned ones are not recorded yet"];
       if (was) wasText = pct(was.rate);
     } else if (m.id === "golden") {
       main = pct(x.rate) + " built";
       lines = x.secs ? ["when built: median " + wall(x.secs.median) + ", p90 " + wall(x.secs.p90)] : ["no build seconds recorded"];
-      lines.push("n=" + x.n + " gates");
+      lines.push("avg of " + x.n + " gates");
       if (was) wasText = pct(was.rate);
     } else {
-      main = wall(x.median);
-      lines = ["median, p90 " + wall(x.p90) + " · n=" + x.n];
+      main = wall(x.mean);
+      lines = ["avg of " + x.n + " · median " + wall(x.median) + ", p90 " + wall(x.p90)];
       if (m.id === "checks") {
-        const part = (name, st) => name + (st ? " median " + wall(st.median) + ", p90 " + wall(st.p90) : " not recorded");
+        const part = (name, st) => name + (st ? " avg " + wall(st.mean) + " of " + st.n : " not recorded");
         lines.push(part("slowest shard", m.shard), part("queue wait", m.queue));
       }
-      if (was) wasText = "median " + wall(was.median);
+      if (was) wasText = "avg " + wall(was.mean);
     }
-    return { label: m.label, main, lines, trend: arrow ? arrow + " vs 7 days before (was " + wasText + ")" : "" };
+    return { label: m.label, main, lines, trend: arrow ? arrow + " vs " + was.n + " before (was " + wasText + ")" : "" };
   }
 
-  /* One line per measure for the headquarters card: {label, value, arrow}. Under MIN_N the value is "not enough".
-     Time measures read "median · p90"; the arrow is on the median (or the rate). */
+  /* One line per measure for the headquarters card: {label, value, arrow}. The value is the average of the latest up to
+     5 samples with its n ("6 min · avg of 3"); with none since CLEAN_START it is "no data yet". */
   function line(m) {
     const arrow = { up: "▲", down: "▼", same: "▶" }[m.trend] || "";
-    if (!m.enough) return { label: m.label, value: "not enough", arrow: "" };
+    if (!m.enough) return { label: m.label, value: "no data yet", arrow: "" };
     const x = m.now;
     const pct = r => Math.round(r * 100) + " %";
-    const value = m.id === "first" ? pct(x.rate)
+    const value = (m.id === "first" ? pct(x.rate)
       : m.id === "golden" ? pct(x.rate) + " built"
-      : wall(x.median) + " · p90 " + wall(x.p90);
+      : wall(x.mean)) + " · avg of " + x.n;
     return { label: m.id === "checks" ? "PR checks" : m.label, value, arrow };
   }
 
@@ -306,7 +314,7 @@
   }
 
   window.HartBuildTimes = {
-    RANGES, ROWS, MIN_N, load, series, stat, measures, tile, line, wall, recorded, outcomes, rows, compare, event, fmt, dateLabel,
+    RANGES, ROWS, MIN_N, CLEAN_START, load, series, stat, measures, tile, line, wall, recorded, outcomes, rows, compare, event, fmt, dateLabel,
     feed: () => state.feed,
     onLoad: fn => { state.listeners.push(fn); },
     ready: load()
