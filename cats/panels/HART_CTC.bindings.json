@@ -14,6 +14,9 @@
  },
  "_note": "Written by jmri/build/schematic/build_cats_panel.py from the railroad's facts; do not edit. Main and upper switches command their internal turnouts, their masts are bound and their blocks report their virtual occupancy sensors (IS:HART:C3:B:); a block's planned detector, a draft, is kept as _planned_occupied / _planned_unoccupied.",
  "blocks": {
+  "1-3": {
+   "name": "Track 1-3 at 1"
+  },
   "101B-111": {
    "discipline": "CTC",
    "name": "Track 101-111",
@@ -909,6 +912,22 @@
    "unoccupied": {
     "DECADDR": ":HART:C3:B:229-241",
     "JMRIPREFIX": "IS",
+    "command": "throw"
+   }
+  },
+  "23-31": {
+   "discipline": "CTC",
+   "name": "Track 23-31",
+   "occupied": {
+    "DECADDR": "1206",
+    "JMRIPREFIX": "M2S",
+    "USER_NAME": "BS Switch 31",
+    "command": "close"
+   },
+   "station": "23-31",
+   "unoccupied": {
+    "DECADDR": "1206",
+    "JMRIPREFIX": "M2S",
     "command": "throw"
    }
   },

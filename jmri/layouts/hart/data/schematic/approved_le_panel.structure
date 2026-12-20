@@ -12,7 +12,7 @@ turnouts: M2T308 RH_TURNOUT: A OS Switch 15 > Track 13-15; B OS Switch 15 > Trac
 turnouts: M2T309 LH_TURNOUT: A OS Switch 17 > Track 15-17; B OS Switch 17 > Track 17-19; C OS Switch 17 > Track S-1
 turnouts: M2T310 LH_TURNOUT: A OS Switch 19 > Track 17-19; B OS Switch 19 > Track 19-21; C OS Switch 19 > Track S-2
 turnouts: M2T311 LH_TURNOUT: A OS Switch 21 > Track 19-21; B OS Switch 21 > Track S-4; C OS Switch 21 > Track S-3
-turnouts: M2T408 LH_TURNOUT: A OS Switch 1 > Track Main West; B OS Switch 1 > Track 1-3 at 1; C OS Switch 1 > Track Brick-Plane
+turnouts: M2T408 RH_TURNOUT: A OS Switch 1 > Track Main West; B OS Switch 1 > Track Brick-Plane; C OS Switch 1 > Track 1-3 at 1
 turnouts: M2T409 LH_TURNOUT: A OS Switch 3 > Track 1-3 at 3; B OS Switch 3 > Track W-1; C OS Switch 3 > Track W-2
 turnouts: M2T410 LH_TURNOUT: A OS Switch 5 > Track Brick-Plane; B OS Switch 5 > Track East Ext; C OS Switch 5 > Track Scale
 turnouts: Switch 101 RH_TURNOUT: A OS Switch 101 > Track 101 Spur 1; B OS Switch 101 > Track 101-103; C OS Switch 101 > OS Switch 101
@@ -66,8 +66,8 @@ turnouts: Switch 245 LH_XOVER: A OS Switch 245b > Track 237-245; B OS Switch 245
 turnouts: Switch 35 LH_XOVER: A OS Switch 35b > Track West Ext; B OS Switch 35b > OS Switch 35b; C OS Switch 35a > Track 35-37; D OS Switch 35a > Track East Lead
 turnouts: Switch 7 LH_XOVER: A OS Switch 7 > Track Scale; B OS Switch 7 > Track Barn; C OS Switch 7b > Track Main East; D OS Switch 7b > Track East Ext
 turnouts: Switch 9 LH_TURNOUT: A OS Switch 9 > Track 9-11; B OS Switch 9 > Track EH-2; C OS Switch 9 > Track EH-3
-block graph: OS Switch 1 | Track 1-3 at 1 via M2T408 B
-block graph: OS Switch 1 | Track Brick-Plane via M2T408 C
+block graph: OS Switch 1 | Track 1-3 at 1 via M2T408 C
+block graph: OS Switch 1 | Track Brick-Plane via M2T408 B
 block graph: OS Switch 1 | Track Main West via M2T408 A
 block graph: OS Switch 101 | Track 101 Spur 1 via Switch 101 A
 block graph: OS Switch 101 | Track 101 Spur 2 via Switch 101 B
@@ -289,8 +289,8 @@ masts: Bumper 245 Spur 2 at end bumper eastbound: faces Track 245 Spur 2, protec
 masts: Bumper EH-1 at end bumper westbound: faces Track EH-1, protects -; hidden icon
 masts: Bumper EH-2 at end bumper westbound: faces Track EH-2, protects -; hidden icon
 masts: Bumper EH-3 at end bumper westbound: faces Track EH-3, protects -; hidden icon
-masts: Bumper W-1 at end bumper westbound: faces Track W-1, protects -; hidden icon
-masts: Bumper W-2 at end bumper westbound: faces Track W-2, protects -; hidden icon
+masts: Bumper W-1 at end bumper eastbound: faces Track W-1, protects -; hidden icon
+masts: Bumper W-2 at end bumper eastbound: faces Track W-2, protects -; hidden icon
 masts: Mast 108LA at Switch 107 B: faces Track 107 Loop 1, protects OS Switch 107; icon
 masts: Mast 108LB at Switch 107 C: faces Track 107 Loop 2, protects OS Switch 107; icon
 masts: Mast 110L at Switch 109 C: faces Track 105-109, protects OS Switch 109; icon
@@ -335,7 +335,7 @@ masts: Mast 24L at Switch 23 B: faces Track West Ext, protects OS Switch 23a; ic
 masts: Mast 24RA at Switch 23 A: faces Track Main West, protects OS Switch 23a; icon
 masts: Mast 24RB at Switch 23 D: faces Track S-R, protects OS Switch 23b; icon
 masts: Mast 2L at M2T408 A: faces Track Main West, protects OS Switch 1; icon
-masts: Mast 2R at M2T408 C: faces Track Brick-Plane, protects OS Switch 1; icon
+masts: Mast 2R at M2T408 B: faces Track Brick-Plane, protects OS Switch 1; icon
 masts: Mast 32R at M2T1211 C: faces Track 29-31, protects OS Switch 31; icon
 masts: Mast 34L at M2T1213 A: faces Track East Lead, protects OS Switch 33; icon
 masts: Mast 34R at M2T1213 C: faces Track Main East, protects OS Switch 33; icon
@@ -386,7 +386,6 @@ labels: '123-125' by Track 123-125
 labels: '125-127' by Track 125-127
 labels: '125-129' by OS Switch 125
 labels: '127-131 1' by Track 127-131 1
-labels: '127-131 2' by OS Switch 127
 labels: '127-221' by Track 127-221
 labels: '129 Spur 1' by Track 129 Spur 1
 labels: '129 Spur 2' by Track 129 Spur 2
@@ -404,7 +403,7 @@ labels: '209 Spur 2' by Track 209 Spur 2
 labels: '211-217 1' by Track 211-217 1
 labels: '211-217 2' by Track 211-217 2
 labels: '213 Spur' by Track 213 Spur
-labels: '213-215' by Track 213-215
+labels: '213-215' by OS Switch 213
 labels: '215 Spur 1' by Track 215 Spur 1
 labels: '215 Spur 2' by Track 215 Spur 2
 labels: '217-219' by Track 217-219
@@ -413,20 +412,21 @@ labels: '219-221' by OS Switch 221a
 labels: '221-223' by Track 221-223
 labels: '223-225 1' by Track 223-225 1
 labels: '223-225 2' by Track 223-225 2
-labels: '225-229' by Track 225-229
+labels: '225-229' by OS Switch 225b
 labels: '227-241 1' by Track 227-241 1
 labels: '227-241 2' by Track 227-241 2
 labels: '229-241' by Track 229-241
 labels: '231-237' by Track 231-237
 labels: '233-243' by Track 233-243
+labels: '235 Spur' by Track 235 Spur
 labels: '235-243' by OS Switch 243a
 labels: '237-239' by OS Switch 237
 labels: '237-245' by Track 237-245
 labels: '239 Spur' by Track 239 Spur
 labels: '239-245' by Track 239-245
-labels: '241 Spur' by Track 227-241 2
+labels: '241 Spur' by Track 241 Spur
 labels: '243 Spur 1' by Track 243 Spur 1
-labels: '243 Spur 2' by Track 243 Spur 2
+labels: '243 Spur 2' by Track 227-241 2
 labels: '245 Spur 1' by Track 245 Spur 1
 labels: '245 Spur 2' by Track 245 Spur 2
 labels: 'A' by OS Switch 131
@@ -434,7 +434,7 @@ labels: 'A' by OS Switch 131
 labels: 'B' by OS Switch 127
 labels: 'B' by OS Switch 127
 labels: 'BARN' by Track Main East
-labels: 'BRICK PLANE' by Track Brick-Plane
+labels: 'BRICK PLANE' by Track W-1
 labels: 'Barn' by Track Barn
 labels: 'Brick-Plane' by Track Brick-Plane
 labels: 'CP 107' by Track 113 Spur 2
@@ -449,7 +449,7 @@ labels: 'EH-2' by Track EH-2
 labels: 'EH-3' by Track EH-3
 labels: 'East Ext' by Track East Ext
 labels: 'East Lead' by Track East Lead
-labels: 'Generated by jmri/build/schematic/build_layout_le.py: positions belong to the build' hidden by Track W-1
+labels: 'Generated by jmri/build/schematic/build_layout_le.py: positions belong to the build' hidden by Track Main West
 labels: 'HART RAILROAD' by Track Main West
 labels: 'HELIX TO MAIN LEVEL' by Track K-1
 labels: 'HELIX TO STAGING' by Track Helix Inner
@@ -459,7 +459,7 @@ labels: 'Industries' by OS Switch 23a
 labels: 'K-1' by Track K-1
 labels: 'K-2' by Track K-2
 labels: 'LCOS' by Track K-2
-labels: 'MAIN LEVEL' by Track Brick-Plane
+labels: 'MAIN LEVEL' by Track 101 Spur 1
 labels: 'Main East' by Track Main East
 labels: 'Main West' by Track Main West
 labels: 'McKees Rocks' by Track Helix Outer
@@ -468,68 +468,68 @@ labels: 'McKees Rocks, PA →' by Track K-1
 labels: 'McKeesport' by Track Helix Inner
 labels: 'McKeesport' by Track Helix Inner
 labels: 'McKeesport, PA →' by Track K-2
-labels: 'PRINCESS' by OS Switch 127
+labels: 'PRINCESS' by OS Switch 131
 labels: 'S-1' by Track S-1
 labels: 'S-2' by Track S-2
 labels: 'S-3' by Track S-3
 labels: 'S-4' by Track S-4
 labels: 'S-R' by Track S-R
 labels: 'SOUTH YARD' by Track Main East
-labels: 'STAGING LEVEL' by Track W-1
-labels: 'SW-1' by Track 1-3 at 1
+labels: 'STAGING LEVEL' by Track Main West
+labels: 'SW-1' by Track Brick-Plane
 labels: 'SW-101' by OS Switch 101
 labels: 'SW-103' by Track 103 Spur
 labels: 'SW-105' by Track 103-105 1
 labels: 'SW-107' by OS Switch 107
 labels: 'SW-109' by OS Switch 109
 labels: 'SW-11' by Track EH-1
-labels: 'SW-111' by Track 111-117
+labels: 'SW-111' by OS Switch 111
 labels: 'SW-113' by Track 113 Spur 1
 labels: 'SW-115' by Track 113-115
 labels: 'SW-117' by OS Switch 117
 labels: 'SW-119' by Track 119 Spur
 labels: 'SW-121' by Track 119-121
-labels: 'SW-123' by OS Switch 123
+labels: 'SW-123' by Track 119-123
 labels: 'SW-125' by Track 123-125
 labels: 'SW-127A' by Track 127-131 1
-labels: 'SW-127B' by OS Switch 127
+labels: 'SW-127B' by Track 127-221
 labels: 'SW-129' by OS Switch 129
-labels: 'SW-13' by Track 13-15
+labels: 'SW-13' by OS Switch 13
 labels: 'SW-131A' by Track 127-131 1
 labels: 'SW-131B' by Track 127-131 2
-labels: 'SW-15' by Track S-R
+labels: 'SW-15' by OS Switch 15
 labels: 'SW-17' by Track S-1
 labels: 'SW-19' by Track S-2
 labels: 'SW-201' by Track 201-219
 labels: 'SW-203' by OS Switch 203
-labels: 'SW-205' by OS Switch 205
-labels: 'SW-207' by Track 207-211
+labels: 'SW-205' by Track 201-205
+labels: 'SW-207' by OS Switch 207
 labels: 'SW-209' by OS Switch 209
 labels: 'SW-21' by Track S-3
 labels: 'SW-211' by Track 211-217 2
 labels: 'SW-213' by Track 213-215
-labels: 'SW-215' by OS Switch 215
+labels: 'SW-215' by Track 213-215
 labels: 'SW-217' by Track 211-217 1
 labels: 'SW-219' by OS Switch 219
 labels: 'SW-221' by Track 221-223
 labels: 'SW-223' by Track 221-223
 labels: 'SW-225' by OS Switch 225d
-labels: 'SW-227' by Track 227-241 1
+labels: 'SW-227' by Track Helix Inner
 labels: 'SW-229' by Track 225-229
-labels: 'SW-23' by Track Main West
-labels: 'SW-231' by Track 227-241 1
+labels: 'SW-23' by Track West Ext
+labels: 'SW-231' by OS Switch 231
 labels: 'SW-233' by Track 229-241
-labels: 'SW-235' by Track 235 Spur
+labels: 'SW-235' by Track 237-245
 labels: 'SW-237' by OS Switch 237
 labels: 'SW-239' by Track 239-245
 labels: 'SW-241' by Track 241 Spur
-labels: 'SW-243' by Track 243 Spur 1
+labels: 'SW-243' by Track 233-243
 labels: 'SW-245' by Track 237-245
 labels: 'SW-25' by Track S-3
-labels: 'SW-27' by Track S-1
-labels: 'SW-29' by Track Main East
+labels: 'SW-27' by Track S-2
+labels: 'SW-29' by Track 23-31
 labels: 'SW-3' by Track W-1
-labels: 'SW-31' by Track West Ext
+labels: 'SW-31' by Track 23-31
 labels: 'SW-33' by Track East Lead
 labels: 'SW-35' by OS Switch 35b
 labels: 'SW-37' by Track 35-37
@@ -548,9 +548,9 @@ labels: 'Turnouts' by Track Helix Outer
 labels: 'UPPER LEVEL' by Track 101 Spur 2
 labels: 'W-1' by Track W-1
 labels: 'W-2' by Track W-2
-labels: 'WEST YARD' by Track Main West
+labels: 'WEST YARD' by Track 1-3 at 1
 labels: 'West Ext' by Track West Ext
-labels: '← Neville Island West' by Track Brick-Plane
+labels: '← Neville Island West' by Track W-2
 block contents: OS Switch 1
 block contents: OS Switch 101
 block contents: OS Switch 103
@@ -635,7 +635,6 @@ block contents: Track 107 Loop 1
 block contents: Track 107 Loop 2
 block contents: Track 107-109
 block contents: Track 109-111
-block contents: Track 11-13
 block contents: Track 111-117
 block contents: Track 113 Spur 1
 block contents: Track 113 Spur 2
@@ -647,6 +646,7 @@ block contents: Track 119 Spur
 block contents: Track 119-121
 block contents: Track 119-123
 block contents: Track 121 Spur
+block contents: Track 121-123
 block contents: Track 121-125
 block contents: Track 123-125
 block contents: Track 125-127
@@ -656,7 +656,6 @@ block contents: Track 127-131 2
 block contents: Track 127-221
 block contents: Track 129 Spur 1
 block contents: Track 129 Spur 2
-block contents: Track 13-15
 block contents: Track 15-17
 block contents: Track 17-19
 block contents: Track 19-21
@@ -693,6 +692,7 @@ block contents: Track 231-237
 block contents: Track 233-235
 block contents: Track 233-243
 block contents: Track 235 Spur
+block contents: Track 235-243
 block contents: Track 237-245
 block contents: Track 239 Spur
 block contents: Track 239-245
@@ -703,6 +703,7 @@ block contents: Track 245 Spur 1
 block contents: Track 245 Spur 2
 block contents: Track 25-27
 block contents: Track 27-29
+block contents: Track 29-31
 block contents: Track 31-33
 block contents: Track 35-37
 block contents: Track 9-11
@@ -773,5 +774,5 @@ end bumpers: Track 245 Spur 2 east Bumper 245 Spur 2
 end bumpers: Track EH-1 west Bumper EH-1
 end bumpers: Track EH-2 west Bumper EH-2
 end bumpers: Track EH-3 west Bumper EH-3
-end bumpers: Track W-1 west Bumper W-1
-end bumpers: Track W-2 west Bumper W-2
+end bumpers: Track W-1 east Bumper W-1
+end bumpers: Track W-2 east Bumper W-2

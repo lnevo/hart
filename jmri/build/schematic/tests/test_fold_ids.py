@@ -32,6 +32,7 @@ MOVED = {
     ("1", "block:1C-5A#1+1C-5A#2"): ("Track 1C-5A #1, Track 1C-5A #2", "Track 1C-5A"),
     ("1", "block:1A-23A"): ("Track 1A-23A", "Track 1A-23A #1, Track 1A-23A #2"),
 }
+FLIP = {TURNBACK_WAS: (TURNBACK_NOW, "bottom", "1A-23A"), TURNBACK_NOW: (TURNBACK_WAS, "top", "1C-5A")}
 
 
 class Pinned(unittest.TestCase):
@@ -89,9 +90,12 @@ class FoldMoves(RepoReadOnly, unittest.TestCase):
         shutil.copytree(pd.DATA.parent, data, symlinks=True)
         folder = data / pd.DATA.name
         prefs = layer_files.read_file("preferences", folder)
-        assert prefs["staging"]["turnbacks"] == [TURNBACK_WAS], prefs["staging"]["turnbacks"]
-        prefs["staging"]["turnbacks"] = [TURNBACK_NOW]
-        prefs["staging"]["station_side"]["West Yard"] = "bottom"
+        start = prefs["staging"]["turnbacks"]
+        assert len(start) == 1 and start[0] in FLIP, start
+        turnback, side, cls.turned_run = FLIP[start[0]]
+        cls.moved = MOVED if start[0] == TURNBACK_WAS else {k: (b, a) for k, (a, b) in MOVED.items()}
+        prefs["staging"]["turnbacks"] = [turnback]
+        prefs["staging"]["station_side"]["West Yard"] = side
         layer_files.path("preferences", folder).write_text(layer_files.dumps(prefs), encoding="utf-8")
         with pd.cache_on():
             flipped = sheet.build([(str(pd.GRAPHS / g), n) for g, n in pd.INPUTS], str(layer_files.view(folder)))
@@ -112,7 +116,7 @@ class FoldMoves(RepoReadOnly, unittest.TestCase):
         g, _opts = direction_breaks.prepared()["staging"]
         runs = {e["id"]: track_names.edge_run(g["nodes"], e) for e in direction_breaks.switch_tracks(g)}
         turned = {runs[n[len("turn:") :]] for n in staging["nodes"] if n.startswith("turn:")}
-        self.assertEqual(turned, {"1A-23A", "37C-39C"})
+        self.assertEqual(turned, {self.turned_run, "37C-39C"})
 
     def test_every_device_keeps_its_id(self):
         self.assertEqual(sorted(rows_of(self.after[self.master])), sorted(rows_of(self.before[self.master])))
@@ -124,8 +128,8 @@ class FoldMoves(RepoReadOnly, unittest.TestCase):
             diff = sorted(c for c in devices.COLUMNS if row.get(c) != after[key].get(c))
             if diff:
                 changed[key] = diff
-        self.assertEqual(changed, {key: ["trial_name"] for key in MOVED})
-        for key, (was, now) in MOVED.items():
+        self.assertEqual(changed, {key: ["trial_name"] for key in self.moved})
+        for key, (was, now) in self.moved.items():
             self.assertEqual((before[key]["trial_name"], after[key]["trial_name"]), (was, now))
 
     def test_every_other_output_is_the_same(self):

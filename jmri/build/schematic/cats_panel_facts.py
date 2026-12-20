@@ -61,6 +61,8 @@ class StagingTracks:
                 "in the staging device map; cannot tell which block it is part of"
             )
         blocks = found[0]["blocks"]
+        if len(blocks) == 2 and len(set(blocks)) == 2:
+            return blocks[0]
         if len(set(blocks)) != 1:
             raise CatsPanelError(
                 f"{what}: the staging track from {a} to {b} holds blocks "

@@ -47,7 +47,7 @@
   ],
   "_min_cells_east_lead": "Owner, 2026-11-13: East Lead (33-35) longer so its name and Mast 34L fit; South Yard tracks shorter (6 to 4 cells) to give the length back. Owner, 2026-11-14: Switch 13 to 15 drawn short (one cell, as on the upper level); the cells go to East Lead (7 cells), which lengthens West Ext beside it. The plugin draws 13 to 15 at one cell by itself, so its `shorten` entry went (2026-11-21, row 10 of the source-data hand-off: no output changed without it).",
   "turnbacks": [
-   "block:1C-5A#1+1C-5A#2"
+   "block:1A-23A"
   ],
   "_turnbacks": "Brick-Plane turns back on the sheet, as the owner approved it (2026-11-17). With the plan 5.3c the cheapest drawing turned Main West back instead (2026-11-19), so it is pinned.",
   "facing_letters": false,
@@ -56,7 +56,7 @@
    "car_in": 7.4
   },
   "station_side": {
-   "West Yard": "top"
+   "West Yard": "bottom"
   },
   "le_shift": {
    "Staging": [
@@ -141,8 +141,8 @@
    "Staging, main and upper level",
    "Stage 0 proof, as built"
   ],
-  "date": "2026-12-01",
-  "revision": 21,
+  "date": "2026-12-20",
+  "revision": 22,
   "sheet": "1 of 1",
   "num_px": 6.5,
   "helix_style": "coil",
@@ -152,7 +152,7 @@
    "Upper"
   ],
   "rotate_bands": [],
-  "equal_width": true,
+  "equal_width": false,
   "band_width": {
    "Main": 0.95
   },
