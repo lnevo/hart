@@ -209,6 +209,8 @@ UX_CHANGED = Step("ux changed pages", (PY, "factory/agent/ux_changed.py"), only_
 
 
 # why: lane F16; the CI checks make ready does not run, each with why (test_ready_ci_parity.py keeps it whole)
+# why: D1220-9fd5 A; after the plan checks, the skip line says which panels and check.sh jobs did run here
+PLAN_RAN = "but the plan checks ran here the check.sh jobs that read private files"
 CI_SKIPS = Path(__file__).with_name("ready_ci_skips.toml")
 
 
@@ -233,7 +235,9 @@ def ci_skips(path: Path = CI_SKIPS) -> list[CiSkip]:
     return out
 
 
-def ci_skip_line(remote_ran: bool, path: Path = CI_SKIPS, left_to_ci: Sequence[CiSkip] = ()) -> str:
+def ci_skip_line(
+    remote_ran: bool, path: Path = CI_SKIPS, left_to_ci: Sequence[CiSkip] = (), plan_ran: bool = False
+) -> str:
     try:
         skips = ci_skips(path)
     except (OSError, ValueError) as exc:
@@ -241,10 +245,11 @@ def ci_skip_line(remote_ran: bool, path: Path = CI_SKIPS, left_to_ci: Sequence[C
     left = [*left_to_ci, *(s for s in skips if not (remote_ran and s.remote))]
     if not left:
         return "CI checks make ready skipped: none (make remote ran the rest)"
-    return "CI checks make ready skipped (GitHub runs them): " + "; ".join(f"{s.check}: {s.why}" for s in left)
+    here = f" ({PLAN_RAN})" if plan_ran else ""
+    return f"CI checks make ready skipped (GitHub runs them{here}): " + "; ".join(f"{s.check}: {s.why}" for s in left)
 
 
-# why: D1214-b34d; the full check.sh, run by make ready only on the private-file gate or REMOTE=1, and its portal job
+# why: D1214-b34d, D1220-9fd5 A; the full check.sh, run by make ready only with REMOTE=1, and its portal job
 HEAVY_CMD = "./factory/check.sh"  # why: CHECK_ONLY would reach the unit jobs; test_check_sh_guards fails under it
 EXIT_BOX_DOWN = 3  # why: capacity.EXIT_BOX_DOWN, win_run.sh's exit when the box does not answer
 FAILED_JOB = re.compile(r"^--- (.+?) FAILED", re.M)
@@ -425,6 +430,10 @@ class Tools:
     """The parts the tests replace: GitHub, the remote run, the check commands and where logs go."""
 
     remote: Callable[[Path, Path, Sequence[str]], int] = default_remote  # why: F42; the third is tools.heavy_cmd
+    # why: D1220-9fd5 A; on a "remote:" verdict, the jobs and tests that read the plan, run here (ready_private.py)
+    plan_checks: Callable[[Path, Callable[[str], None]], None] = field(
+        default=lambda *a: load("ready_private.py").plan_checks(*a)
+    )
     gh_run: GhRun = default_gh
     pr_kind: Callable[[Path], str] = default_pr_kind
     private_gate: Callable[[Path], str] = default_private_gate
