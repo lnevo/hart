@@ -110,6 +110,21 @@ def owner_of(projects: list[Any]) -> dict[str, list[str]]:
     return out
 
 
+class MergedProject(unittest.TestCase):
+    def test_the_lane_line_on_any_line_gives_the_project_an_open_lane_has(self) -> None:
+        r = resolver()
+        body = "Intro line\n\nLane B1 of report-card-ratchet\nBrief: x"
+        self.assertEqual(owners.merged_project(pr("zzz", "agent/claude/x", body), r), "report-card-ratchet")
+
+    def test_an_unowned_lane_line_gives_the_one_off_id_and_no_lane_line_gives_none(self) -> None:
+        r = owners.Resolver(
+            PAGES, lambda p: ("unowned", "U-1") if "Lane U-1 of unowned" in str(p.get("body")) else None
+        )
+        got = owners.merged_project(pr("Fix the thing", "agent/claude/fix-it", "x\ny\nLane U-1 of unowned"), r)
+        self.assertEqual(got, "one-off-fix-the-thing")
+        self.assertEqual(owners.merged_project(pr("Fix the thing", "agent/claude/fix-it", "no lane"), r), "")
+
+
 class Build(unittest.TestCase):
     def built(
         self, prs: list[dict[str, Any]], files: dict[int, list[str]] | None = None, evs: list[dict[str, Any]] | None = None,

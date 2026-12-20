@@ -227,6 +227,15 @@ def open_pr_rows(prs: list[dict[str, Any]]) -> list[dict[str, Any]]:
     ]
 
 
+def with_projects(merged: list[dict[str, Any]], prs: list[dict[str, Any]], resolver: owners.Resolver) -> list[dict[str, Any]]:
+    # why: the duty board stripes an ARRIVED row by project; each merge names it by the PR's Lane line, on any line
+    bodies = {p["number"]: p for p in prs if p.get("state") == "MERGED"}
+    return [
+        {**m, "project": owners.merged_project(bodies[m["number"]], resolver)} if m.get("number") in bodies else m
+        for m in merged
+    ]
+
+
 def build(logs: Logs, now: datetime, name_check: decisions.NameCheck | None = None) -> dict[str, Any]:
     # why: a context reading every few minutes per session would fill the events feed; the Sessions table takes them
     evs, prs = [e for e in logs.evs if e["kind"] != "context"], logs.prs
@@ -270,6 +279,7 @@ def build(logs: Logs, now: datetime, name_check: decisions.NameCheck | None = No
     else:  # why: GitHub's merge search failed; the PRs read by date still give the window's merges
         merged = [merge_flow.merge_record(p) for p in prs if p["state"] == "MERGED"]
     merged = [m for m in merged if m["at"][:10] >= since.isoformat()]
+    merged = with_projects(merged, prs, owners.Resolver(logs.pages, pr_lane, logs.files, logs.archived))
     projects_json = lane_waits.annotate([asdict(p) for p in projects], prs, starts, now)
     return {
         "schema": SCHEMA,
