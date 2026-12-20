@@ -1113,6 +1113,25 @@ const $=id=>document.getElementById(id);
 
     pageBtn.hidden = showAll || pages <= 1;
     pageBtn.textContent = (pageIndex + 1) + " / " + pages + " ▸";
+    if (popped) fitPopWindow();
+  }
+
+  // The pop-out window is the board's own size: measured here, in the pop view (which lays out differently from the card on
+  // the page), once its rows are drawn and again when the rows change. min-height is lifted while measuring, because the
+  // pop view stretches the board to the window.
+  let popSize = "";
+  function fitPopWindow() {
+    setTimeout(() => {
+      const prior = board.style.minHeight;
+      board.style.minHeight = "0";
+      const w = Math.ceil(board.scrollWidth) + (window.outerWidth - window.innerWidth);
+      const h = Math.ceil(board.scrollHeight) + (window.outerHeight - window.innerHeight);
+      board.style.minHeight = prior;
+      const key = w + "x" + h;
+      if (key === popSize) return;
+      popSize = key;
+      try { window.resizeTo(Math.min(w, screen.availWidth), Math.min(h, screen.availHeight)); } catch (e) { /* a tab, not a popup window */ }
+    }, 0);
   }
 
   function renderBell() {
@@ -1336,7 +1355,11 @@ const $=id=>document.getElementById(id);
   ageSel.addEventListener("change", () => { ageFilter = ageSel.value; savePref("age", ageFilter); pageIndex = 0; if (currentFeed) partitionRows(true); });
   // Pop out: the same page with ?board=pop, in its own window; a button, so Enter and Space open it
   document.getElementById("led-pop").addEventListener("click", () => {
-    const w = window.open(window.HARTBoardWindow.popoutUrl(location.href), "hart-duty-board", "popup,width=1400,height=800");
+    // opens near the card's size; the pop view then sizes its own window to its content (fitPopWindow), also when the named window is reused
+    const card = document.getElementById("duty-board").getBoundingClientRect();
+    const width = Math.max(320, Math.min(Math.ceil(card.width), screen.availWidth));
+    const height = Math.max(240, Math.min(Math.ceil(card.height), screen.availHeight));
+    const w = window.open(window.HARTBoardWindow.popoutUrl(location.href), "hart-duty-board", "popup,width=" + width + ",height=" + height);
     if (w) w.focus();
   });
   allBtn.addEventListener("click", () => { showAll = !showAll; savePref("all", showAll ? "1" : ""); pageIndex = 0; if (currentFeed) { partitionRows(false); scheduleRotate(); } });
