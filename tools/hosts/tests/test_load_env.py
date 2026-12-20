@@ -291,6 +291,9 @@ class NoHardCodedHosts(unittest.TestCase):
     def private_literals() -> list[str]:
         found = load_hartlib_hosts().read_env_file()
         values = {n: os.environ.get(n) or found.get(n, "") for n in ("HART_MQTT_BROKER", *NO_DEFAULT)}
+        values["HART_WIN_SSH"] = found.get(
+            "HART_WIN_SSH", ""
+        )  # why: unit runs force an .invalid value in the environment
         win_host = values["HART_WIN_SSH"].rpartition("@")[2].split(".")[0]
         win_home = values["HART_WIN_USERFILES"].rpartition("/")[0]
         return [v for v in (values["HART_MQTT_BROKER"], win_host, win_home) if len(v) > 4]
