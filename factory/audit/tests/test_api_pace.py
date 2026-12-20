@@ -4,6 +4,7 @@ import contextlib
 import io
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -19,7 +20,6 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("factory/agent")
 import api_pace  # noqa: E402
 import budget_forecast  # noqa: E402
-import job_queue  # noqa: E402
 import launch_log  # noqa: E402
 
 TZ = timezone(timedelta(hours=-5))
@@ -37,6 +37,23 @@ def end(at: datetime, cost: float | None, pool: str = "api") -> launch_log.End:
 
 def job(budget: float = 5.0) -> api_pace.Job:
     return api_pace.Job("next", budget, ("--name", "next"), Path("/q/01-next.json"))
+
+
+def go() -> tuple[bool, str]:
+    return True, "capacity stand-in: go"
+
+
+def no() -> tuple[bool, str]:
+    return False, "capacity stand-in: 0 edit slots"
+
+
+def decide(now, reading, rows, head, running, gate=go, skipped=()) -> api_pace.Decision:
+    return api_pace.decide(now, reading, rows, api_pace.QueueState(head, running, gate, skipped))
+
+
+def deps(launcher: list[str], gate=go, merged=frozenset()) -> api_pace.Deps:
+    # why: stand-ins only; no test runs gh, capacity.py or tools/api-jobs/claude-api-job
+    return api_pace.Deps(gate=gate, merged=lambda n: n in merged, launcher=tuple(launcher))
 
 
 class TargetLine(unittest.TestCase):
@@ -67,63 +84,63 @@ class TargetLine(unittest.TestCase):
 
 class Decide(unittest.TestCase):
     def test_under_the_line_holds(self):
-        d = api_pace.decide(DAY1, READING, [end(START + timedelta(hours=2), 10.0)], job(), [])
+        d = decide(DAY1, READING, [end(START + timedelta(hours=2), 10.0)], job(), [])
         self.assertEqual(d.action, api_pace.HOLD)
         self.assertIn("under the target line", d.reason)
         self.assertAlmostEqual(d.balance, 51.91)
 
     def test_over_the_line_launches_the_queue_head(self):
-        d = api_pace.decide(DAY1, READING, [end(START + timedelta(hours=2), 5.0)], job(), [])
+        d = decide(DAY1, READING, [end(START + timedelta(hours=2), 5.0)], job(), [])
         self.assertEqual((d.action, d.job), (api_pace.LAUNCH, "next"))
         self.assertIn("over the target line", d.reason)
 
     def test_over_the_line_with_an_empty_queue_is_idle(self):
-        self.assertEqual(api_pace.decide(DAY1, READING, [], None, []).action, api_pace.IDLE)
+        self.assertEqual(decide(DAY1, READING, [], None, []).action, api_pace.IDLE)
 
     def test_a_cap_that_would_break_the_reserve_holds_until_thursday_noon(self):
         reading = api_pace.Reading(20.0, NOON_THU - timedelta(hours=2))
-        before = api_pace.decide(NOON_THU - timedelta(hours=1), reading, [], job(8.0), [])
+        before = decide(NOON_THU - timedelta(hours=1), reading, [], job(8.0), [])
         self.assertEqual(before.action, api_pace.HOLD)
         self.assertIn("$15.00 floor", before.reason)
-        self.assertEqual(api_pace.decide(NOON_THU - timedelta(hours=1), reading, [], job(4.0), []).action, "launch")
-        after = api_pace.decide(NOON_THU + timedelta(hours=1), api_pace.Reading(20.0, NOON_THU), [], job(8.0), [])
+        self.assertEqual(decide(NOON_THU - timedelta(hours=1), reading, [], job(4.0), []).action, "launch")
+        after = decide(NOON_THU + timedelta(hours=1), api_pace.Reading(20.0, NOON_THU), [], job(8.0), [])
         self.assertEqual(after.action, api_pace.LAUNCH)
 
     def test_a_cap_over_the_whole_balance_holds_after_the_reserve_ends(self):
         reading = api_pace.Reading(5.0, NOON_THU)
-        d = api_pace.decide(NOON_THU + timedelta(hours=1), reading, [], job(8.0), [])
+        d = decide(NOON_THU + timedelta(hours=1), reading, [], job(8.0), [])
         self.assertEqual(d.action, api_pace.HOLD)
 
     def test_a_stale_balance_reading_holds(self):
-        d = api_pace.decide(START + timedelta(hours=25), READING, [], job(), [])
+        d = decide(START + timedelta(hours=25), READING, [], job(), [])
         self.assertEqual((d.action, d.balance), (api_pace.HOLD, None))
         self.assertIn("stale", d.reason)
 
     def test_a_reading_in_the_future_holds(self):
-        self.assertEqual(api_pace.decide(START - timedelta(hours=1), READING, [], job(), []).action, "hold")
+        self.assertEqual(decide(START - timedelta(hours=1), READING, [], job(), []).action, "hold")
 
     def test_an_ended_job_with_no_spend_figure_holds(self):
-        d = api_pace.decide(DAY1, READING, [end(START + timedelta(hours=1), None)], job(), [])
+        d = decide(DAY1, READING, [end(START + timedelta(hours=1), None)], job(), [])
         self.assertEqual(d.action, api_pace.HOLD)
         self.assertIn("no spend figure", d.reason)
 
     def test_a_running_job_holds_the_next(self):
-        d = api_pace.decide(DAY1, READING, [], job(), ["audit1"])
+        d = decide(DAY1, READING, [], job(), ["audit1"])
         self.assertEqual(d.action, api_pace.HOLD)
         self.assertIn("audit1", d.reason)
 
     def test_an_unreadable_queue_head_holds(self):
-        d = api_pace.decide(DAY1, READING, [], "01-x.json: name must be [a-z0-9-]", [])
+        d = decide(DAY1, READING, [], "01-x.json: name must be [a-z0-9-]", [])
         self.assertEqual(d.action, api_pace.HOLD)
         self.assertIn("unreadable", d.reason)
 
     def test_past_the_deadline_holds(self):
         reading = api_pace.Reading(10.0, END_THU)
-        self.assertEqual(api_pace.decide(END_THU + timedelta(hours=1), reading, [], job(1.0), []).action, "hold")
+        self.assertEqual(decide(END_THU + timedelta(hours=1), reading, [], job(1.0), []).action, "hold")
 
     def test_plan_pool_spend_does_not_move_the_api_decision(self):
         plan = [end(START + timedelta(hours=2), 40.0, "plan")]
-        self.assertEqual(api_pace.decide(DAY1, READING, plan, job(), []).action, api_pace.LAUNCH)
+        self.assertEqual(decide(DAY1, READING, plan, job(), []).action, api_pace.LAUNCH)
 
 
 class Records(unittest.TestCase):
@@ -157,7 +174,7 @@ class Records(unittest.TestCase):
                     budget_forecast.load_balance(path, DAY1)
 
     def test_a_missing_reading_holds_with_the_reason(self):
-        d = api_pace.decide(DAY1, "no API balance set in x", [], job(), [])
+        d = decide(DAY1, "no API balance set in x", [], job(), [])
         self.assertEqual((d.action, d.reason), (api_pace.HOLD, "no API balance set in x"))
 
 
@@ -206,7 +223,7 @@ class DailyBudget(unittest.TestCase):
 
     def test_the_desk_tick_holds_over_the_line_when_the_cap_passes_todays_budget(self):
         rows = [end(datetime(2026, 12, 19, 15, 0, tzinfo=TZ), 3.0)]
-        d = api_pace.decide(EVENING, OWNER, rows, job(6.0), [])
+        d = decide(EVENING, OWNER, rows, job(6.0), [])
         self.assertEqual(d.action, api_pace.HOLD)
         self.assertIn("today's", d.reason)
 
@@ -216,11 +233,11 @@ class DailyBudget(unittest.TestCase):
         morning = datetime(2026, 12, 20, 8, 0, tzinfo=TZ)
         for cap_env, budget in (("200", 2.5), ("3", 2.5), ("3", 1.5)):
             with self.subTest(cap=cap_env, budget=budget), patch.dict(os.environ, {"API_JOBS_TOTAL_CAP": cap_env}):
-                tick = api_pace.decide(morning, OWNER, rows, job(budget), [])
+                tick = decide(morning, OWNER, rows, job(budget), [])
                 hand = api_pace.admit(morning, OWNER, rows, budget, api_pace.default_total_cap())
                 self.assertEqual(tick.action == api_pace.LAUNCH, hand.action == api_pace.LAUNCH)
         with patch.dict(os.environ, {"API_JOBS_TOTAL_CAP": "3"}):
-            self.assertIn("$3.00 total cap", api_pace.decide(morning, OWNER, rows, job(2.5), []).reason)
+            self.assertIn("$3.00 total cap", decide(morning, OWNER, rows, job(2.5), []).reason)
 
     def test_usage_line_shows_today_budget_and_left(self):
         rows = [end(datetime(2026, 12, 19, 15, 0, tzinfo=TZ), 2.0)]
@@ -247,8 +264,8 @@ class Queue(unittest.TestCase):
     def test_the_first_file_by_name_is_the_head_with_launcher_options(self):
         self.put("02-b.json", {"name": "b", "budget": 3, "prompt_file": str(self.prompt)})
         self.put("01-a.json", {"name": "a", "budget": 4, "prompt_file": str(self.prompt), "agent": "repo-auditor"})
-        head = api_pace.queue_head(self.base)
-        self.assertEqual((head.name, head.budget), ("a", 4.0))
+        head, skipped = api_pace.next_job(self.base, lambda n: False)
+        self.assertEqual((head.name, head.budget, skipped), ("a", 4.0, ()))
         self.assertEqual(head.args[-2:], ("--agent", "repo-auditor"))
 
     def test_bad_queue_files_are_refused_with_a_reason(self):
@@ -266,7 +283,7 @@ class Queue(unittest.TestCase):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 api_pace.parse_job(path)
         path.write_text("{not json")
-        self.assertIsInstance(api_pace.queue_head(self.base), str)
+        self.assertIsInstance(api_pace.next_job(self.base, lambda n: True)[0], str)
 
     def test_running_jobs_come_from_live_result_files_and_fresh_launches(self):
         now = datetime.now().astimezone()
@@ -290,7 +307,7 @@ class Queue(unittest.TestCase):
     def test_a_tick_over_the_line_moves_the_head_starts_it_and_logs_both_lines(self):
         self.put("01-a.json", {"name": "a", "budget": 4, "prompt_file": str(self.prompt)})
         log = self.base / "log.tsv"
-        d = api_pace.tick(DAY1, log, self.base, READING, [sys.executable, "-c", "pass"])
+        d = api_pace.tick(DAY1, log, self.base, READING, deps([sys.executable, "-c", "pass"]))
         self.assertEqual(d.action, api_pace.LAUNCH)
         self.assertFalse((self.base / "queue" / "01-a.json").exists())
         self.assertTrue((self.base / "queue" / "launched" / "01-a.json").exists())
@@ -302,7 +319,7 @@ class Queue(unittest.TestCase):
         self.put("01-a.json", {"name": "a", "budget": 4, "prompt_file": str(self.prompt)})
         log = self.base / "log.tsv"
         launch_log.append(log, end(START + timedelta(hours=1), 20.0))
-        d = api_pace.tick(DAY1, log, self.base, READING, [sys.executable, "-c", "pass"])
+        d = api_pace.tick(DAY1, log, self.base, READING, deps([sys.executable, "-c", "pass"]))
         self.assertEqual(d.action, api_pace.HOLD)
         self.assertTrue((self.base / "queue" / "01-a.json").exists())
         self.assertEqual(log.read_text().splitlines()[-1].split("\t")[1:3], ["pace", "hold"])
@@ -310,7 +327,7 @@ class Queue(unittest.TestCase):
     def test_a_launcher_that_cannot_start_logs_a_hold(self):
         self.put("01-a.json", {"name": "a", "budget": 4, "prompt_file": str(self.prompt)})
         log = self.base / "log.tsv"
-        d = api_pace.tick(DAY1, log, self.base, READING, [str(self.base / "no-such-launcher")])
+        d = api_pace.tick(DAY1, log, self.base, READING, deps([str(self.base / "no-such-launcher")]))
         self.assertEqual(d.action, api_pace.HOLD)
         self.assertIn("launch failed", d.reason)
         self.assertEqual([ln.split("\t")[2] for ln in log.read_text().splitlines()], ["launch", "hold"])
@@ -321,8 +338,8 @@ class Queue(unittest.TestCase):
     def tick_with(self, code: str) -> tuple[api_pace.Decision, list[str]]:
         self.put("01-a.json", {"name": "a", "budget": 4, "prompt_file": str(self.prompt)})
         log = self.base / "log.tsv"
-        with patch.object(job_queue, "STARTUP_WAIT", 0.5):
-            d = api_pace.tick(DAY1, log, self.base, READING, [sys.executable, "-c", code])
+        with patch.object(api_pace, "STARTUP_WAIT", 0.5):
+            d = api_pace.tick(DAY1, log, self.base, READING, deps([sys.executable, "-c", code]))
         return d, log.read_text().splitlines()
 
     def test_a_launcher_that_exits_non_zero_at_once_puts_the_job_back_and_logs_no_launch(self):
@@ -363,6 +380,243 @@ class Queue(unittest.TestCase):
                 json.dumps({"name": "j1", "status": "success", "started": now.isoformat()})
             )
             self.assertEqual(api_pace.check_launch(1.0, 8.0, "mine", now, False).action, api_pace.LAUNCH)
+
+
+def never() -> tuple[bool, str]:
+    raise AssertionError("the capacity gate is asked only when the money rules would launch")
+
+
+class CapacityGate(unittest.TestCase):
+    def test_capacity_no_holds_with_its_reason_and_yes_launches(self):
+        rows = [end(START + timedelta(hours=2), 5.0)]
+        held = decide(DAY1, READING, rows, job(), [], gate=no)
+        self.assertEqual((held.action, held.job), (api_pace.HOLD, "next"))
+        self.assertIn("held by capacity: capacity stand-in: 0 edit slots", held.reason)
+        self.assertEqual(decide(DAY1, READING, rows, job(), [], gate=go).action, api_pace.LAUNCH)
+
+    def test_every_money_hold_comes_before_the_gate(self):
+        reserve = api_pace.Reading(20.0, NOON_THU - timedelta(hours=2))
+        for name, args in (
+            ("under the line", (DAY1, READING, [end(START + timedelta(hours=2), 10.0)], job(), [])),
+            ("stale", (START + timedelta(hours=25), READING, [], job(), [])),
+            ("running", (DAY1, READING, [], job(), ["audit1"])),
+            ("floor", (NOON_THU - timedelta(hours=1), reserve, [], job(8.0), [])),
+            ("unreadable", (DAY1, READING, [], "01-x.json: bad", [])),
+            ("empty", (DAY1, READING, [], None, [])),
+        ):
+            with self.subTest(name):
+                self.assertNotEqual(decide(*args, gate=never).action, api_pace.LAUNCH)
+
+    def test_a_capacity_check_that_cannot_run_is_a_no(self):
+        with patch.object(api_pace.subprocess, "run", side_effect=OSError("no python")):
+            ok, why = api_pace.capacity_gate()
+        self.assertFalse(ok)
+        self.assertIn("no python", why)
+        with patch.object(api_pace.subprocess, "run", side_effect=api_pace.subprocess.TimeoutExpired("gh", 60)):
+            self.assertFalse(api_pace.pr_merged(12))
+
+    def test_nothing_ready_holds_for_a_pr_and_is_idle_when_only_held_by_hand(self):
+        waits = decide(DAY1, READING, [], None, [], skipped=(api_pace.Skip("a", (101,)), api_pace.Skip("b")))
+        self.assertEqual(waits.action, api_pace.HOLD)
+        self.assertIn("a: waits for PR #101; b: held", waits.reason)
+        idle = decide(DAY1, READING, [], None, [], skipped=(api_pace.Skip("b"),))
+        self.assertEqual(idle.action, api_pace.IDLE)
+
+
+class AfterAndHold(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.base = Path(self.tmp.name)
+        (self.base / "queue").mkdir()
+        self.prompt = self.base / "brief.md"
+        self.prompt.write_text("do it")
+        self.log = self.base / "log.tsv"
+        self.marker = self.base / "started"
+        self.launcher = [sys.executable, "-c", f"open({str(self.marker)!r}, 'a').write('x')"]
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def put(self, name: str, **extra: object) -> Path:
+        path = self.base / "queue" / f"{name}.json"
+        stem = name.split("-", 1)[1]
+        path.write_text(json.dumps({"name": stem, "budget": 2, "prompt_file": str(self.prompt), **extra}))
+        return path
+
+    def tick(self, gate=go, merged=frozenset()) -> api_pace.Decision:
+        return api_pace.tick(DAY1, self.log, self.base, READING, deps(self.launcher, gate, merged))
+
+    def queued(self) -> list[str]:
+        return sorted(p.name for p in (self.base / "queue").glob("*.json"))
+
+    def test_a_later_ready_job_launches_while_an_earlier_waiting_and_a_held_one_stay(self):
+        self.put("01-a", after=[101])
+        self.put("02-b", hold=True)
+        self.put("03-c")
+        d = self.tick()
+        self.assertEqual((d.action, d.job), (api_pace.LAUNCH, "c"))
+        self.assertIn("a: waits for PR #101; b: held", d.reason)
+        self.assertEqual(self.queued(), ["01-a.json", "02-b.json"])
+        self.assertTrue(self.marker.exists())
+
+    def test_a_merged_prerequisite_launches_the_first_job(self):
+        self.put("01-a", after=[101])
+        self.put("02-c")
+        self.assertEqual(self.tick(merged={101}).job, "a")
+
+    def test_only_waiting_jobs_hold_and_only_held_jobs_are_idle(self):
+        self.put("01-a", after=[101, 102])
+        d = self.tick(merged={102})
+        self.assertEqual(d.action, api_pace.HOLD)
+        self.assertIn("a: waits for PR #101", d.reason)
+        (self.base / "queue" / "01-a.json").unlink()
+        self.put("01-b", hold=True)
+        self.assertEqual(self.tick().action, api_pace.IDLE)
+        self.assertEqual(self.queued(), ["01-b.json"])
+        self.assertFalse(self.marker.exists())
+
+    def test_capacity_no_starts_nothing_and_leaves_the_queue(self):
+        self.put("01-a")
+        d = self.tick(gate=no)
+        self.assertEqual(d.action, api_pace.HOLD)
+        self.assertEqual(self.queued(), ["01-a.json"])
+        self.assertFalse(self.marker.exists())
+        self.assertEqual([ln.split("\t")[1:3] for ln in self.log.read_text().splitlines()], [["pace", "hold"]])
+
+    def test_an_unreadable_file_before_a_ready_one_holds(self):
+        self.put("01-a", hold=True)
+        (self.base / "queue" / "02-bad.json").write_text("{not json")
+        self.put("03-c")
+        d = self.tick()
+        self.assertEqual(d.action, api_pace.HOLD)
+        self.assertIn("unreadable", d.reason)
+        self.assertFalse(self.marker.exists())
+
+    def test_after_and_hold_are_checked_and_never_reach_the_launcher(self):
+        for bad in ({"after": 101}, {"after": [True]}, {"after": ["101"]}, {"after": [0]}, {"hold": "yes"}):
+            path = self.put("01-a", **bad)
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                api_pace.parse_job(path)
+        job = api_pace.parse_job(self.put("01-a", after=[5], hold=False, agent="tool-fixer"))
+        self.assertEqual((job.after, job.hold), ((5,), False))
+        self.assertNotIn("--after", job.args)
+        self.assertNotIn("--hold", job.args)
+
+    def test_two_ticks_in_a_row_launch_one_job_whichever_spelling_ran_first(self):
+        self.put("01-a")
+        self.put("02-b")
+        env = {"HART_API_BALANCE": str(self.base / "bal.toml"), "HART_LAUNCH_LOG": str(self.log),
+               "HART_API_JOBS_DIR": str(self.base)}  # fmt: skip
+        now = datetime.now().astimezone()
+        stand_in = deps(self.launcher)
+        with patch.dict(os.environ, env), patch.object(api_pace, "Deps", lambda: stand_in):
+            budget_forecast.save_balance(budget_forecast.balance_path(), api_pace.Reading(61.91, now))
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(api_pace.main(["--tick"]), 0)
+            second = api_pace.tick(now, self.log, self.base, api_pace.reading_now(now), stand_in)
+        self.assertEqual(second.action, api_pace.HOLD)
+        self.assertIn("one job at a time", second.reason)
+        self.assertEqual(self.queued(), ["02-b.json"])
+
+
+class StartDetached(unittest.TestCase):
+    def test_an_early_exit_is_a_failed_start_and_the_output_is_closed(self):
+        with self.assertRaises(api_pace.QueueError):
+            api_pace.start_detached([sys.executable, "-c", "import sys; sys.exit(2)"])
+        child = "import time; print('x'); time.sleep(30)"
+        parent = (
+            "import api_pace; api_pace.STARTUP_WAIT = 0.3\n"
+            f"p = api_pace.start_detached([{sys.executable!r}, '-c', {child!r}])\n"
+            "p.kill()\n"
+        )
+        r = subprocess.run(
+            [sys.executable, "-c", parent],
+            capture_output=True,
+            text=True,
+            timeout=20,
+            cwd=str(Path(api_pace.__file__).parent),
+        )
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout + r.stderr, "")
+
+
+OLD_TOML = """
+[[job]]
+name = "first"
+agent = "process-engineer"
+brief = "{tmp}/first.txt"
+after = [101]
+
+[[job]]
+name = "second"
+agent = "tool-fixer"
+brief = "{tmp}/second.txt"
+cap = 1.5
+hold = true
+
+[[job]]
+name = "third"
+agent = "docs-keeper"
+brief = "AGENTS.md"
+"""
+
+
+class ImportQueue(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name)
+        self.base = self.dir / "api-jobs"
+        self.old = self.dir / "job-queue.toml"
+        for name in ("first", "second"):
+            (self.dir / f"{name}.txt").write_text("brief")
+        self.old.write_text(OLD_TOML.format(tmp=self.dir))
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def files(self) -> dict[str, dict]:
+        return {p.name: json.loads(p.read_text()) for p in sorted((self.base / "queue").glob("*.json"))}
+
+    def test_rows_become_queue_files_after_the_existing_ones_and_parse_as_jobs(self):
+        (self.base / "queue").mkdir(parents=True)
+        (self.base / "queue" / "07-x.json").write_text(json.dumps({"name": "x"}))
+        out = api_pace.import_queue(self.old, self.base)
+        files = self.files()
+        self.assertEqual(list(files), ["07-x.json", "08-first.json", "09-second.json", "10-third.json"])
+        self.assertEqual(files["08-first.json"]["budget"], 2.5)
+        self.assertEqual(files["08-first.json"]["after"], [101])
+        self.assertEqual((files["09-second.json"]["budget"], files["09-second.json"]["hold"]), (1.5, True))
+        self.assertEqual(files["10-third.json"]["prompt_file"], str(hartlib.root.REPO_ROOT / "AGENTS.md"))
+        second = api_pace.parse_job(self.base / "queue" / "09-second.json")
+        self.assertEqual((second.hold, second.args[-2:]), (True, ("--agent", "tool-fixer")))
+        self.assertFalse(self.old.exists())
+        self.assertTrue(self.dir.joinpath("job-queue.toml.migrated").exists())
+        self.assertIn("renamed job-queue.toml", out[-1])
+
+    def test_names_in_the_old_log_are_skipped_and_a_second_run_writes_nothing(self):
+        (self.dir / "job-queue.log").write_text(json.dumps({"name": "first", "mode": "launch"}) + "\n")
+        out = api_pace.import_queue(self.old, self.base)
+        self.assertIn("skipped first: already queued or launched", out)
+        self.assertEqual(list(self.files()), ["01-second.json", "02-third.json"])
+        self.assertEqual(api_pace.import_queue(self.old, self.base), [f"{self.old}: nothing to import"])
+        self.assertEqual(list(self.files()), ["01-second.json", "02-third.json"])
+
+    def test_a_bad_row_is_named_and_nothing_is_written(self):
+        good = {"name": '"fourth"', "agent": '"a"', "brief": '"AGENTS.md"'}
+        for key, value in (
+            ("cap", "99"),
+            ("brief", '"/nonexistent/b.txt"'),
+            ("name", '"Bad Name"'),
+            ("after", '"12"'),
+            ("hold", '"yes"'),
+            ("extra", "1"),
+        ):
+            row = "".join(f"{k} = {v}\n" for k, v in (good | {key: value}).items())
+            self.old.write_text(OLD_TOML.format(tmp=self.dir) + "\n[[job]]\n" + row)
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, "row 4.*nothing written"):
+                api_pace.import_queue(self.old, self.base)
+            self.assertFalse((self.base / "queue").exists())
+            self.assertTrue(self.old.exists())
 
 
 class Cli(unittest.TestCase):
