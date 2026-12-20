@@ -153,6 +153,10 @@ class DeployHarness(unittest.TestCase):
         self.env.update(HOME=str(self.tmp / "home"), TMPDIR=str(self.scratch), HART_EVENTS_DIR="off")
         (self.tmp / "bin/ssh").write_text(FAKE_SSH.replace("@TMP@", str(self.tmp)), encoding="utf-8")
         (self.tmp / "restart.txt").write_text("no\n", encoding="utf-8")
+        # why: a deploy to the Pi quits JMRI there before the Mac install; no Pi here, so the quit is a stand-in
+        quit_stub = self.tmp / "quit_ok.sh"
+        quit_stub.write_text("exit 0\n", encoding="utf-8")
+        self.env["HART_AUTOPULL_QUIT"] = str(quit_stub)
         self.down()
         if self.small:
             small_tree.check_unchanged(self, self.tree)

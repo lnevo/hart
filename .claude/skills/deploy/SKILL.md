@@ -19,7 +19,7 @@ Windows is kept matching the Pi, so both get every layout deploy (`make deploy-l
 
 Before you run it:
 
-- The Pi deploy quits JMRI on the Pi itself right before the apply (`tools/hosts/pi_quit_panelpro.sh --for-deploy`), then checks and pulls the Pi's files once; it starts PanelPro again, also if it fails. `HART_PI_RESTART=0` skips the restart.
+- The Pi deploy quits JMRI on the Pi first, stopping if it cannot (`tools/hosts/pi_quit_panelpro.sh --for-deploy`), then checks and pulls the Pi's files once; it starts PanelPro again, also if it fails. `HART_PI_RESTART=0` skips the restart.
 - Do not stop or restart the LCOS bridge (the `lcos-bridge` service on the Pi), and do not publish `track/cmd` from a deploy.
 - `--dry-run` shows what would be sent (it still connects). `--stage-only DIR` builds the packages into `DIR/pi` and `DIR/win` and stops, with no ssh: use it to look at a package.
 
