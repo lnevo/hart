@@ -91,10 +91,16 @@ assert.strictEqual(W.rowText({ item: "Clear", dept: "", status: "OK" }), "Clear,
   assert.deepStrictEqual(log, ["show a", "hide"], "a new row restarts the wait");
   advance(100);
   assert.deepStrictEqual(log.slice(2), ["show b"]);
-  tip.hide(); tip.hide();
-  assert.deepStrictEqual(log.slice(3), ["hide"], "hide is idempotent");
+  tip.hide();
+  log.length = 0;
+  tip.hover("e"); advance(100); tip.hover("e"); advance(100); tip.hover("e"); advance(99);
+  assert.deepStrictEqual(log, [], "repeat hovers do not restart the wait");
+  advance(1);
+  assert.deepStrictEqual(log, ["show e"], "shown 300 ms after the first hover");
+  tip.hide(); log.length = 0;
+  assert.deepStrictEqual(log, [], "hide is idempotent");
   tip.focus("c");
-  assert.deepStrictEqual(log.slice(4), ["show c"], "focus shows with no wait");
+  assert.deepStrictEqual(log, ["show c"], "focus shows with no wait");
   tip.blur();
   assert.strictEqual(tip.shown(), null);
   tip.hover("d"); advance(100); tip.hide(); advance(1000);
@@ -106,3 +112,12 @@ const view = { w: 1000, h: 600 };
 assert.deepStrictEqual(W.tipPlace({ left: 100, top: 100, bottom: 130 }, { w: 200, h: 40 }, view), { left: 100, top: 134 });
 assert.deepStrictEqual(W.tipPlace({ left: 100, top: 560, bottom: 590 }, { w: 200, h: 40 }, view), { left: 100, top: 516 });
 assert.deepStrictEqual(W.tipPlace({ left: 900, top: 100, bottom: 130 }, { w: 300, h: 40 }, view), { left: 692, top: 134 });
+
+// A show that draws nothing (empty row) leaves nothing shown.
+{
+  const t = W.tipTimer({ delay: 0, set: fn => { fn(); return 1; }, clear: () => {}, show: () => false, hide: () => {} });
+  t.hover("x");
+  assert.strictEqual(t.shown(), null);
+  t.focus("x");
+  assert.strictEqual(t.shown(), null);
+}

@@ -90,14 +90,14 @@
     return [row.item, row.dept, row.status].filter(Boolean).join(", ");
   }
 
-  // tipTimer(o): when the board's one tooltip shows. o.show(key) and o.hide() draw it; o.delay is the hover wait in ms;
+  // tipTimer(o): when the board's one tooltip shows. o.show(key) and o.hide() draw it (show returns false when it drew nothing); o.delay is the hover wait in ms;
   // o.set and o.clear stand in for setTimeout and clearTimeout (the test passes fake ones).
   //   hover(key): shows after the delay; moving to another row restarts the wait; hover(null) is leave
   //   focus(key): shows at once, no wait (keyboard focus); blur() and hide() hide at once
   function tipTimer(o) {
     var set = o.set || setTimeout, clear = o.clear || clearTimeout;
-    var timer = null, shown = null;
-    function stop() { if (timer !== null) { clear(timer); timer = null; } }
+    var timer = null, pending = null, shown = null;
+    function stop() { if (timer !== null) { clear(timer); timer = null; pending = null; } }
     function hide() {
       stop();
       if (shown !== null) { shown = null; o.hide(); }
@@ -105,14 +105,18 @@
     return {
       hover: function (key) {
         if (key == null) return hide();
-        if (key === shown) return;
+        if (key === shown || key === pending) return;
         hide();
-        timer = set(function () { timer = null; shown = key; o.show(key); }, o.delay);
+        pending = key;
+        timer = set(function () {
+          timer = null; pending = null; shown = key;
+          if (o.show(key) === false) shown = null;
+        }, o.delay);
       },
       focus: function (key) {
         hide();
         shown = key;
-        o.show(key);
+        if (o.show(key) === false) shown = null;
       },
       blur: hide,
       hide: hide,

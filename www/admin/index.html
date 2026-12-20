@@ -968,8 +968,9 @@ const $=id=>document.getElementById(id);
   const tip = window.HARTBoardWindow.tipTimer({
     delay: 300,
     show: slot => {
-      if (!slot.row) return;
+      if (!slot.row) return false;
       tipSlot = slot;
+      tipEl.style.left = "0px"; tipEl.style.top = "0px"; // measure at the corner, so an old left does not narrow it
       tipEl.textContent = window.HARTBoardWindow.rowText(slot.row);
       tipEl.hidden = false;
       const r = slot.el.getBoundingClientRect();
@@ -1034,7 +1035,13 @@ const $=id=>document.getElementById(id);
     const prevRow = slot.row;
     slot.row = row;
     slot.sig = sig;
-    if (tipSlot === slot) tip.hide();
+    if (tipSlot === slot) {
+      // the content changes under the pointer or focus: hide, then show again for the new row if it is still there
+      const focused = document.activeElement === slot.el && slot.el.matches(":focus-visible");
+      const hovered = slot.el.matches(":hover");
+      tip.hide();
+      queueMicrotask(() => { if (focused) tip.focus(slot); else if (hovered) tip.hover(slot); });
+    }
 
     slot.el.classList.remove("is-wiping", "is-empty", "sev-alert", "sev-alert-ack", "is-pinned");
     if (!row) {
