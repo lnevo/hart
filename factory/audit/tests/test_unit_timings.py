@@ -59,10 +59,6 @@ def tearDownModule() -> None:
         os.environ[U.LOG_ENV] = _MODULE["saved"]
 
 
-def stamp(path: Path) -> tuple[int, int] | None:
-    return (path.stat().st_size, path.stat().st_mtime_ns) if path.exists() else None
-
-
 class Recording(unittest.TestCase):
     def setUp(self) -> None:
         tmp = tempfile.TemporaryDirectory()
@@ -201,14 +197,17 @@ class Recording(unittest.TestCase):
 
 
 class RealLogIsLeftAlone(unittest.TestCase):
-    def test_a_run_that_sets_no_log_of_its_own_writes_to_the_module_log_and_never_to_the_real_one(self) -> None:
+    def test_the_module_sets_a_log_that_is_not_the_real_one(self) -> None:
         self.assertIn(U.LOG_ENV, os.environ)
-        module_log = Path(os.environ[U.LOG_ENV])
-        self.assertNotEqual(module_log.resolve(), REAL_LOG.resolve())
-        before = stamp(REAL_LOG)
+        self.assertEqual(U.store(), Path(os.environ[U.LOG_ENV]))
+        self.assertNotEqual(U.store().resolve(), REAL_LOG.resolve())
+
+    def test_a_run_with_no_log_set_writes_under_the_cache_folder_it_is_given_and_not_to_the_real_log(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             (Path(tmp) / "test_sample.py").write_text(textwrap.dedent(SAMPLE), encoding="utf-8")
-            env = {k: v for k, v in os.environ.items() if k != "HART_TESTS_RAN_FILE"}
+            cache = Path(tmp) / "cache"
+            env = {k: v for k, v in os.environ.items() if k not in ("HART_TESTS_RAN_FILE", U.LOG_ENV)}
+            env["HART_CACHE_DIR"] = str(cache)
             command = [
                 *data_tests.unittest_command(sys.executable, ROOT),
                 "discover",
@@ -219,19 +218,10 @@ class RealLogIsLeftAlone(unittest.TestCase):
                 "-p",
                 "test_sample.py",
             ]
-            subprocess.run(command, cwd=tmp, capture_output=True, text=True, env=env, check=False)
-        self.assertEqual(stamp(REAL_LOG), before)
-        self.assertEqual(len(module_log.read_text(encoding="utf-8").splitlines()), 4)
-
-    def test_the_stamp_sees_a_log_that_is_made_or_grown(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            log = Path(tmp) / "real.tsv"
-            self.assertIsNone(stamp(log))
-            log.write_text("a\n", encoding="utf-8")
-            first = stamp(log)
-            self.assertIsNotNone(first)
-            log.write_text("a\nb\n", encoding="utf-8")
-            self.assertNotEqual(stamp(log), first)
+            done = subprocess.run(command, cwd=tmp, capture_output=True, text=True, env=env, check=False)
+            self.assertEqual(done.returncode, 1)
+            rows = (cache / "test-timings.tsv").read_text(encoding="utf-8").splitlines()
+        self.assertEqual(len(rows), 4)
 
 
 class Swap(unittest.TestCase):
