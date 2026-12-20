@@ -87,6 +87,35 @@ class Recording(unittest.TestCase):
             },
         )
 
+    def test_a_test_that_fails_only_inside_a_subtest_is_a_fail_row_and_an_erroring_one_an_error(self) -> None:
+        (self.dir / "test_sample.py").write_text(
+            textwrap.dedent(
+                """
+                import unittest
+
+                class Subs(unittest.TestCase):
+                    def test_a_good(self):
+                        for n in (1, 2):
+                            with self.subTest(n):
+                                self.assertTrue(n)
+
+                    def test_b_one_bad(self):
+                        for n in (1, 0):
+                            with self.subTest(n):
+                                self.assertTrue(n)
+
+                    def test_c_one_raises(self):
+                        for n in (1, 0):
+                            with self.subTest(n):
+                                1 / n
+                """
+            ),
+            encoding="utf-8",
+        )
+        self.assertEqual(self.run_timed().returncode, 1)
+        got = {r[2].rsplit(".", 1)[1]: r[5] for r in self.rows()}
+        self.assertEqual(got, {"test_a_good": "pass", "test_b_one_bad": "fail", "test_c_one_raises": "error"})
+
     def test_a_row_names_the_file_from_the_working_folder_and_carries_wall_cpu_and_the_worktree(self) -> None:
         self.run_timed()
         first = self.rows()[0]

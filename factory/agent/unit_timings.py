@@ -121,6 +121,12 @@ class TimedMixin:
         self._mark("error")
         super().addError(test, err)  # type: ignore[misc]
 
+    def addSubTest(self, test: unittest.TestCase, subtest: unittest.TestCase, err: Any) -> None:
+        # why: a test that fails only inside self.subTest never reaches addFailure; the run fails, so its row must say so
+        if err is not None:
+            self._mark("fail" if issubclass(err[0], test.failureException) else "error")
+        super().addSubTest(test, subtest, err)  # type: ignore[misc]
+
     def addSkip(self, test: unittest.TestCase, reason: str) -> None:
         self._mark("skip")
         super().addSkip(test, reason)  # type: ignore[misc]
