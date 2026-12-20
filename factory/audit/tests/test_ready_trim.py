@@ -171,6 +171,7 @@ class ReadyLeavesHabitsToCi(ReadyCase):
         said: list[str] = []
         self.change()
         self.ship(
+            remote=True,
             say=said.append,
             checks=(R.Step(ready_tools.HABITS_STEP, ("false",)), R.Step("ok", ("true",))),
             trim=lambda repo, base, say: ready_tools.TrimPlan(True, False, base),
@@ -182,7 +183,7 @@ class ReadyLeavesHabitsToCi(ReadyCase):
 
     def test_the_remote_gate_keeps_the_guards_without_a_fall(self) -> None:
         self.change()
-        self.ship(trim=lambda repo, base, say: ready_tools.TrimPlan(base=base))
+        self.ship(remote=True, trim=lambda repo, base, say: ready_tools.TrimPlan(base=base))
         self.assertEqual([(ready_tools.HEAVY_CMD,)], self.remote_cmds)
 
     def test_default_remote_sends_the_command_it_is_given(self) -> None:
@@ -212,6 +213,7 @@ class ReadyLeavesHabitsToCi(ReadyCase):
         self.remote = box_down  # type: ignore[method-assign]
         self.change()
         self.ship(
+            remote=True,
             mac_slot=lambda: "",
             mac_run=mac_run,
             checks=(R.Step("ok", ("true",)),),

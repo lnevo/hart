@@ -101,11 +101,11 @@ class Ready(ready_case.ReadyCase):
         self.change()
         before = events.now()
         self.assertEqual(7, self.ship_with(LANE_BODY, "+35m").pr)
-        # why: lane F17; make ready also logs a remote event after the note, so the note is picked by kind
+        # why: lane F17, D1220-9fd5 A; only make remote (REMOTE=1) logs a remote event; the note is picked by kind
         posted = [e for e in logged(self.folder) if e["kind"] == "note"][-1]
         self.assertEqual("P-L1", posted["lane"])
         self.assertEqual("ETA", posted["text"].split()[0])
-        self.assertEqual(["note", "note", "remote"], [e["kind"] for e in logged(self.folder)])
+        self.assertEqual(["note", "note"], [e["kind"] for e in logged(self.folder)])
         due = datetime.fromisoformat(lanes.eta_at(posted["eta"], posted["at"]))
         self.assertLessEqual(before + timedelta(minutes=34), due)
         self.assertLessEqual(due, events.now() + timedelta(minutes=35))

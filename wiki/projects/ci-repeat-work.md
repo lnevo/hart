@@ -24,7 +24,7 @@ Goal: Take out work that `make ready` and GitHub's `check` do twice or from scra
 
 | Id | What | State |
 |----|------|-------|
-| A | `make ready` leaves the full suite to GitHub's `check`; the private-file gate and `REMOTE=1` still run it on Windows (D1214-b34d A) | landed, #2595 (12-14) |
+| A | `make ready` leaves the full suite to GitHub's `check`; the private-file gate and `REMOTE=1` still run it on Windows (D1214-b34d A); since D1220-9fd5 A the private-file gate runs only the plan checks, on the Mac (`ready_private.py`), and `REMOTE=1` alone runs Windows | landed, #2595 (12-14) |
 | G1 | Golden compare: main's build starts from the nearest cached main build and rebuilds only changed steps | closed (12-14): #2612 closed with no saving while the golden gates no project (see G3); the commits are kept on its remote branch and the worktree is removed; redo it with G3's warm-after-merge if a project joins [gate] |
 | G2 | Golden compare: the PR's build reused nothing. A likely cause, seen in one log: "panels: built, factory/agent/report_cards_gate.py is no step's input", so a changed file that no step reads makes the whole build run | landed, #2606 (12-14) |
 | G2b | Golden compare: `factory/pipeline/map/**` was a declared panels input, so most code PRs rebuilt panels; no panels step reads it, so map edits now go to G2's stamp rule | landed, #2615 (12-14); no saving until a golden base is built with G2's stamps |

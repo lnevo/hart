@@ -49,10 +49,10 @@ A branch becomes a PR only after these pass on it, in order. A lane runs steps 1
 2. The ratchets: `check_mypy.py`, `check_habits.py`, `check_py_sizes.py` and `check_ruff.py`. The lane fixes any rise.
 3. `git add` new files, then `build_pipeline_map.py`, `manifest.py check` and `build_pipeline_map.py --check`.
 4. `make static`.
-5. Push without a PR, then the gate `make ready` prints in one line. When a changed path feeds a check step that reads a private file (`factory/ci/changed_kind.py --private`; today the AnyRail plan), or with `REMOTE=1`: run `make remote CMD="./factory/check.sh"` with the log saved, and open the PR only on ALL PASSED. Otherwise GitHub's check is the gate: the PR opens as a draft and leaves draft only once that check passes.
+5. Push without a PR, then the gate `make ready` prints in one line. When a changed path feeds a check step that reads a private file (`factory/ci/changed_kind.py --private`; today the AnyRail plan), the plan checks run on dev (`factory/agent/ready_private.py`, D1220-9fd5 A) and the PR opens only when they pass. With `REMOTE=1`: run `make remote CMD="./factory/check.sh"` with the log saved, and open the PR only on ALL PASSED. Either way GitHub's check is the gate for a full change: the PR opens as a draft and leaves draft only once that check passes.
 6. `make land PR=N` arms auto-merge, as above. A draft is marked ready (`gh pr ready N`) first; GitHub merges it only once `check` passes on its head. Merge `origin/main` again only on a conflict, then rerun 2 to 4.
 
-The remote box holds private files GitHub CI lacks (the AnyRail plan), so a remote pass does not prove CI will pass: run plan-reading tests without the plan too.
+Dev and the remote box hold private files GitHub CI lacks (the AnyRail plan), so a pass there does not prove CI will pass: run plan-reading tests without the plan too.
 
 The owner's decisions on the gates (docs-only and light PRs, when the full remote run applies, batching lanes into fewer PRs) are in [`pr-gates.md`](pr-gates.md).
 
