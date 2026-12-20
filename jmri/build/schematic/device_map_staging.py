@@ -39,6 +39,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("jmri/build/schematic")
 import block_layer  # noqa: E402  the one block process for every level
 import block_override_rows  # noqa: E402
+import id_pieces  # noqa: E402
 import mast_plan  # noqa: E402
 from map_error import MapError  # noqa: E402
 from plan_bands import Bands, HelixEntry, band_levels  # noqa: E402
@@ -295,7 +296,7 @@ def _staging_blocks(
     """The staging band's block layer (staging_layer), its rows' trial names and device IDs, the helix blocks and the
     owner's staging field rows."""
     lay, bi, _found = staging_layer(bands, joined, runs, exceptions)
-    trials, ids = staging_keys(bands[bi][1], lay, bi)
+    trials, ids = staging_keys(bands[bi][1], lay, bi, id_pieces.read("staging", builder().OVERRIDES.parent))
     helix_rows = helix_tracks()
     return StagingBlocks(
         lay,

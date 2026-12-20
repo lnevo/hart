@@ -10,6 +10,11 @@
    "37C-39C"
   ],
   "_direction_breaks": "The runs where direction turns back (Brick-Plane, and K-1/K-2 between Switches 37 and 39): a mast's direction and its L or R letter come from these, never from where the drawing folds (jmri/build/schematic/direction_breaks.py).",
+  "id_pieces": {
+   "1C-5A": 2,
+   "37C-39C": 2
+  },
+  "_id_pieces": "The runs whose block IDs name more than one piece, and how many (Brick-Plane, K-1/K-2): a block's ID names these pieces wherever the drawing folds; every other run's ID names it whole (jmri/build/schematic/id_pieces.py).",
   "edits": [
    {
     "op": "relabel",
@@ -111,6 +116,12 @@
    "225A-227A"
   ],
   "_direction_breaks": "The runs where direction turns back (the 107 balloon loop, 217B-219, the 221 crossover link, 225-227), the main route's direction east of each kept as it was: a mast's direction and its L or R letter come from these, never from where the drawing folds (jmri/build/schematic/direction_breaks.py).",
+  "id_pieces": {
+   "107B-107C": 2,
+   "201A-219B": 2,
+   "227C-241B": 2
+  },
+  "_id_pieces": "The runs whose block IDs name more than one piece, and how many (the 107 balloon loop, 201-219, the 227-241 peninsula loop): a block's ID names these pieces wherever the drawing folds; every other run's ID names it whole (jmri/build/schematic/id_pieces.py).",
   "edits": [
    {
     "op": "relabel",

@@ -1624,6 +1624,19 @@ links = [
 ]
 
 [[node]]
+id = "jmri/build/schematic/id_pieces.py"
+label = "id_pieces.py"
+kind = "generator"
+status = "live"
+path = "jmri/build/schematic/id_pieces.py"
+desc = "Module: how many pieces a run's block ID names (block:1C-5A#1+1C-5A#2), from plan_overrides.json's id_pieces, never from the drawn folds, so a turnback moved in preferences.json renames no device."
+links = [
+  { to = "jmri/build/schematic/build_device_map.py", label = "imports" },
+  { to = "jmri/build/schematic/device_map_level_keys.py", label = "imports" },
+  { to = "jmri/build/schematic/device_map_staging.py", label = "imports" },
+]
+
+[[node]]
 id = "jmri/build/schematic/map_error.py"
 label = "map_error.py"
 kind = "generator"
