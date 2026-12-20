@@ -1255,12 +1255,13 @@ function hartPaintOwner(got) {
   band.replaceChildren();
   band.hidden = true;
   chip.classList.remove("busy");
+  chip.hidden = false;
   const list = got.ok ? got.data.decisions : null;
   if (!got.ok || !Array.isArray(list)) {
     chip.textContent = got.ok ? "Missing decisions" : got.error;
     return;
   }
-  if (!list.length) { chip.textContent = "Nothing waiting"; return; }
+  if (!list.length) { chip.hidden = true; return; }
   chip.textContent = list.length + " waiting";
   chip.classList.add("busy");
   band.hidden = false;
