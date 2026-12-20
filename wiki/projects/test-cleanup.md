@@ -27,7 +27,7 @@ JOB 8 RESULT and JOB 6 RESULT, comments on PR #2780. The job files are kept in t
 |---|---|---|---|---|
 | A | The LE build uses the schematic cache; BaseNames builds once | plan | #2813 | Merged |
 | B | Yardmaster guard test runs in-process; shared real-map layout; `random_order` skips `test_pipeline_map_draw` locally when no map code changed, CI still runs it | plan | #2814 | Merged |
-| C | The 15 safe duplicate-test cuts from JOB 6 rows 4 to 19; cut only one of rows 10 and 12; about 11 s, no coverage lost | API | | Queued |
+| C | The 15 safe duplicate-test cuts from JOB 6 rows 4 to 19; cut only one of rows 10 and 12; about 11 s, no coverage lost | API | | Closed, superseded: JOB 14 found no safe cuts left (result on #2780) |
 | D | More JOB 8 fixes, on the owner's pick ([detail](#d)) | plan | #2836 | Merged; proposal 7 cut none, the cut-ok rows were not provable |
 | E | CI jobs that do no work | plan | #2851 | Merged |
 | F | The cloud Engineer's Linux timings and coverage for #2813 and #2814, from JOB 9 | plan | | Closed with JOB 9 numbers: #2813 and #2814 take factory/audit/tests from 958 s to 757 s locally (-21%), about 20 s in CI |
@@ -38,6 +38,14 @@ JOB 8 RESULT and JOB 6 RESULT, comments on PR #2780. The job files are kept in t
 | H3 | Build-times, third part | plan | #2852 | Merged |
 | I | Fixture sharing, JOB 10 rows 1-3, 7-10, 12; finding on the cold cache in trim-measure and nightly | plan | #2843 | Merged |
 | J | api-jobs launcher path (test-cleanup lane J) | plan | #2855 | Merged |
+| JOB13 | Guards: no test reaches a real remote, forced `HART_WIN_SSH`, a Pi deploy stops when JMRI there cannot be quit, the cloud-engineer skill drops the #2778 copy | plan | #2867, #2870, #2873, #2880, #2881 | Merged |
+| JOB14 | `test_repo_python` PATH without a real python3; a schematic-warm job in check.yml; ruff found for the daily report card | plan | #2886, #2887, #2885 | Merged |
+| JOB15 | Two Linux-only audit test fixes | plan | #2888 | Merged |
+| JOB16 | `shard_weights.tsv` regenerated; docs and light checks in a job beside guards | plan | #2892, #2896 | Merged; items 3 to 5 under Not started |
+| JOB17 | Test file splits; worktrees.py removal helpers moved to `worktree_remove.py`, re-exported through wrappers | plan | #2891, #2893, #2894, #2895, #2897, #2904 | Merged |
+| JOB19 | `test_no_real_remote` scan 25 s to 2.5 s (19-4); setup-python skipped on the full path (19-5) | plan | #2901, #2902 | Merged |
+| QM | `job_queue.py` merged into `api_pace.py` | plan | #2905 | Merged |
+| CLEAN-START | Build-times CLEAN_START now 2026-12-20T07:13Z, one-off | plan | #2906 | Merged |
 
 ## D
 
@@ -47,3 +55,27 @@ JOB 8 RESULT and JOB 6 RESULT, comments on PR #2780. The job files are kept in t
 ## Left out
 
 Moving the LE tests to `jmri/build/schematic/tests` is its own lane. It needs changes to the `check.sh` layout-editor job, `github_parity.py` and `shard_weights.tsv`, and saves no time now.
+
+## Close-out
+
+Not started, candidates only, no promise:
+
+- `ready.py` split: the Mac lanes own `ready.py`; cloud S1 (#2903) closed unmerged.
+- `snapshot_outputs.py` split (S3): stopped, moving it creates an import cycle, a design call.
+- `worktrees.py` model-module split (`Worktree` and the `LOCK_*` helpers into their own module): about 70 `patch.object` test sites to retarget (option d).
+- `check_json_rules.py` split (S4, #2907): open, waits on a factory-ceiling row.
+- `main_guard.py` and `crew.js`: held, at 800 lines.
+- JOB 16 items 3 to 5: cache trim-measure's base record; `test_no_real_remote` profile beyond #2901, which is done, so check what is left; `check.sh` left alone, 499 lines.
+
+SW1 loop-back test: ran as SW1-A and stopped, because the flip does not build (device IDs depend on the drawn side). Findings are with the Chief Engineer's fold-ids work (FI-1 to FI-3, #2908).
+
+## Retro
+
+What worked:
+
+- Measuring first: JOB 9 timings showed #2813 and #2814 saved 21% locally, and showed lane G saved too little to keep.
+- Small splits by test class (JOB17) merged with no coverage lost.
+
+What to fix, at most 3, each a lane, a PR or none:
+
+- Lane C cut list not checked against the current tree before queuing (JOB 14 found no safe cuts): none
