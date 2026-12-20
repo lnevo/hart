@@ -1,7 +1,7 @@
 {
   "_comment": "Pages that keep their own look. Every other page follows the one site-wide light/dark pref (js/theme.js). Permanent entries are decided; entries marked pending review are not.",
   "factory/status/site/index.html": "permanent exception, decided 2026-12-19: the /status pages are dark only, own palette (shared/portal.css)",
-  "www/option/index.html": "pending review: no theme support, not yet decided",
+  "www/option/index.html": "excluded, private mockup: no theme support, dark styling not checked",
   "factory/status/site/work/index.html": "permanent exception, decided 2026-12-19: the /status pages are dark only",
   "factory/status/site/work/project.html": "permanent exception, decided 2026-12-19: the /status pages are dark only",
   "factory/status/site/net/index.html": "permanent exception, decided 2026-12-19: the /status pages are dark only",
