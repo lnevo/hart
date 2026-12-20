@@ -48,10 +48,11 @@
     return out;
   }
 
-  // startAge(saved, version): the board's first age window: Last 4 h, or the saved one if it was saved under age
-  // version 2 (an older saved choice, "All" then reached back without limit, counts once as the new default)
+  // startAge(saved, version): the board's first age window: the saved one, else Last 4 h. Before age version 2 a saved
+  // "all" reached back without limit, so that one choice counts as unset; the page then saves the result and the version.
   function startAge(saved, version) {
-    return version === "2" && saved ? saved : "4h";
+    if (!saved || (version !== "2" && saved === "all")) return "4h";
+    return saved;
   }
 
   function rank(id) {
@@ -123,6 +124,10 @@
         hide();
         shown = key;
         if (o.show(key) === false) shown = null;
+      },
+      // refresh(): the shown row's content changed under the pointer; draw it again in place, no wait
+      refresh: function () {
+        if (shown !== null && o.show(shown) === false) hide();
       },
       blur: hide,
       hide: hide,

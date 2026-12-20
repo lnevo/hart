@@ -854,7 +854,7 @@ const $=id=>document.getElementById(id);
   sortMode = readPref("sort", "priority") === "time" ? "time" : "priority";
   typeFilter = readPref("type", "all");
   ageFilter = window.HARTBoardWindow.startAge(readPref("age", ""), readPref("ageV", ""));
-  savePref("ageV", "2");
+  if (readPref("ageV", "") !== "2") { savePref("age", ageFilter); savePref("ageV", "2"); }
   const popped = document.documentElement.classList.contains("board-pop");
   showAll = popped || readPref("all", "") === "1";
 
@@ -1000,7 +1000,7 @@ const $=id=>document.getElementById(id);
   rowsHost.addEventListener("focusout", () => tip.blur());
   rowsHost.addEventListener("pointerdown", () => tip.hide());
   document.addEventListener("keydown", e => { if (e.key === "Escape") tip.hide(); });
-  window.addEventListener("scroll", () => tip.hide(), { passive: true });
+  document.addEventListener("scroll", () => tip.hide(), { passive: true, capture: true });
   window.addEventListener("resize", () => tip.hide());
 
   function buildSlots(layout) {
@@ -1037,11 +1037,8 @@ const $=id=>document.getElementById(id);
     slot.row = row;
     slot.sig = sig;
     if (tipSlot === slot) {
-      // the content changes under the pointer or focus: hide, then show again for the new row if it is still there
-      const focused = document.activeElement === slot.el && slot.el.matches(":focus-visible");
-      const hovered = slot.el.matches(":hover");
-      tip.hide();
-      queueMicrotask(() => { if (focused) tip.focus(slot); else if (hovered) tip.hover(slot); });
+      // the content changes under the pointer or focus: draw the new text in place, or hide when the row is gone
+      if (row) tip.refresh(); else tip.hide();
     }
 
     slot.el.classList.remove("is-wiping", "is-empty", "sev-alert", "sev-alert-ack", "is-pinned");

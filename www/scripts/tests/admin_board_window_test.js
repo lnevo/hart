@@ -98,7 +98,14 @@ assert.strictEqual(W.rowText({ item: "Clear", dept: "", status: "OK" }), "Clear,
   advance(1);
   assert.deepStrictEqual(log, ["show e"], "shown 300 ms after the first hover");
   tip.hide(); log.length = 0;
+  tip.hide();
   assert.deepStrictEqual(log, [], "hide is idempotent");
+  tip.focus("r"); log.length = 0;
+  tip.refresh();
+  assert.deepStrictEqual(log, ["show r"], "refresh draws the shown row again");
+  tip.hide(); log.length = 0;
+  tip.refresh();
+  assert.deepStrictEqual(log, [], "refresh with nothing shown does nothing");
   tip.focus("c");
   assert.deepStrictEqual(log, ["show c"], "focus shows with no wait");
   tip.blur();
@@ -125,6 +132,7 @@ assert.deepStrictEqual(W.tipPlace({ left: 900, top: 100, bottom: 130 }, { w: 300
 // Default window: Last 4 h, unless a choice was saved under age version 2; an older saved "all" counts once as the default.
 assert.strictEqual(W.startAge("", ""), "4h");
 assert.strictEqual(W.startAge("all", ""), "4h");
+assert.strictEqual(W.startAge("1h", ""), "1h", "only a saved all is reset");
 assert.strictEqual(W.startAge("all", "2"), "all");
 assert.strictEqual(W.startAge("1h", "2"), "1h");
 assert.strictEqual(W.startAge("", "2"), "4h");
@@ -141,4 +149,16 @@ assert.strictEqual(W.startAge("", "2"), "4h");
   assert.strictEqual(o[o.length - 1].id, "all");
   assert.strictEqual(o[o.length - 1].count, 3);
   assert.strictEqual(W.visible(rows, "all", o, now).length, 3);
+}
+
+// Two loads with a saved "all" and no version: 4h both times, because the first load writes the result back.
+{
+  const store = { age: "all" };
+  const load = () => {
+    const a = W.startAge(store.age || "", store.ageV || "");
+    if (store.ageV !== "2") { store.age = a; store.ageV = "2"; }
+    return a;
+  };
+  assert.strictEqual(load(), "4h");
+  assert.strictEqual(load(), "4h");
 }
