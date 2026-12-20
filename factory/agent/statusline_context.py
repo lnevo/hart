@@ -23,6 +23,7 @@ hartlib.root.use("factory/agent", "factory/status", root=hartlib.root.find_root(
 import events  # noqa: E402
 import model_pools  # noqa: E402
 import plan_usage  # noqa: E402
+import session_spend  # noqa: E402
 import session_registry  # noqa: E402
 
 UNREADABLE = "statusline: no data"
@@ -212,6 +213,8 @@ def main(stdin: TextIO = sys.stdin, stdout: TextIO = sys.stdout) -> int:
             Exception
         ):  # why: make usage reads this file; the statusline never fails on writing it
             plan_usage.save(plan_usage.usage_path(), data, data.get("session_id"), now)
+        with contextlib.suppress(Exception):  # why: the spend record is a side effect; the statusline never fails on it
+            session_spend.record(data, now)
     try:
         record(data, now)
     except Exception:  # noqa: BLE001  # why: the portal reading is a side effect; the statusline never fails on it

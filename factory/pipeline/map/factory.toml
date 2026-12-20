@@ -1450,6 +1450,18 @@ links = [
 ]
 
 [[node]]
+id = "factory/agent/session_spend.py"
+label = "session_spend.py"
+kind = "generator"
+status = "live"
+path = "factory/agent/session_spend.py"
+desc = "Lane session-spend of wiki/projects/headquarters.md. statusline_context.py calls record() on every statusline refresh: one row per Claude session in ~/.cache/hart/api-jobs/sessions.tsv (HART_API_SESSIONS moves it) with session id, billed (api when ANTHROPIC_API_KEY or ANTHROPIC_AUTH_TOKEN is set in the session environment, else plan; values never read), the latest cost.total_cost_usd, first and last time. A make api child (HART_API_JOB set) is skipped because the ledger already has its row. The Comptroller panel (headquarters.py api_left) subtracts api rows that started after the owner's console reading; plan rows are shown, not subtracted. A session that began before the reading is not counted. Headless claude -p runs print no statusline, so they are not recorded here. An error never fails the statusline."
+links = [
+  { to = "factory/agent/statusline_context.py", label = "called from the statusline input" },
+  { to = "factory/status/headquarters.py", label = "read by the Comptroller panel" },
+]
+
+[[node]]
 id = "factory/agent/launch_log.py"
 label = "launch_log.py"
 kind = "generator"
