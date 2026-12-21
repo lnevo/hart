@@ -300,8 +300,15 @@ class MainBase(unittest.TestCase):
     not compares with HEAD (where a committed drawing change equals itself and gets no new revision)."""
 
     def setUp(self) -> None:
-        PD.main_base.cache_clear()  # main_base answers once per run; each test is its own run
-        self.addCleanup(PD.main_base.cache_clear)
+        self.reset()
+        self.addCleanup(self.reset)
+
+    @staticmethod
+    def reset() -> None:
+        """main_base and the files read from main are kept for one run; each test is its own run."""
+        PD.main_base.cache_clear()
+        PD._MAIN_BLOBS.clear()
+        PD._MAIN_FOLDERS.clear()
 
     @staticmethod
     def git(
@@ -309,22 +316,50 @@ class MainBase(unittest.TestCase):
         calls,
         has_main=True,
         shallow=False,
-        listed=(0, "docs/ops/x.svg\n", ""),
+        listed=(0, "docs/ops/x.svg\0", ""),
+        blobs=None,
+        cat=None,
         show=(0, "text on main", ""),
     ):
-        """A git that answers merge-base, the two rev-parse questions asked after a failure, ls-tree and show."""
+        """A git that answers merge-base, the two rev-parse questions asked after a failure, ls-tree, cat-file --batch
+        (from blobs, path -> text; cat overrides the whole answer) and show. Bytes unless the caller asks for text."""
+        blobs = {"docs/ops/x.svg": "text on main"} if blobs is None else blobs
+
+        def quoted(name: str) -> str:
+            return "".join(c if c.isascii() else "".join(f"\\{b:03o}" for b in c.encode()) for c in name)
+
+        def batch(data: bytes) -> bytes:
+            out = b""
+            for line in data.decode().splitlines():
+                path = line.split(":", 1)[1]
+                if path in blobs:
+                    body = blobs[path].encode()
+                    out += f"{'0' * 40} blob {len(body)}\n".encode() + body + b"\n"
+                else:
+                    out += f"{line} missing\n".encode()
+            return out
 
         def run(cmd, **kwargs):
             calls.append(cmd[3:])  # past git -C <repo>
-            answer = {
-                "merge-base": merge_base,
-                "ls-tree": listed,
-                "show": show,
-                "rev-parse": (0, "true\n" if shallow else "false\n", "")
-                if "--is-shallow-repository" in cmd
-                else (0 if has_main else 1, "", ""),
-            }[cmd[3]]
-            return mock.Mock(returncode=answer[0], stdout=answer[1], stderr=answer[2])
+            if cmd[3] == "cat-file":
+                answer = cat or (0, batch(kwargs["input"]), "")
+            else:
+                answer = {
+                    "merge-base": merge_base,
+                    "ls-tree": listed,
+                    "show": show,
+                    "rev-parse": (0, "true\n" if shallow else "false\n", "")
+                    if "--is-shallow-repository" in cmd
+                    else (0 if has_main else 1, "", ""),
+                }[cmd[3]]
+            code, out, err = answer
+            if cmd[3] == "ls-tree" and "-z" not in cmd:  # git C-quotes a non-ASCII name and ends lines with \n
+                names = [n for n in out.split("\0") if n]
+                out = "".join((n if n.isascii() else f'"{quoted(n)}"') + "\n" for n in names)
+            if not kwargs.get("text"):
+                out = out if isinstance(out, bytes) else out.encode()
+                err = err.encode()
+            return mock.Mock(returncode=code, stdout=out, stderr=err)
 
         return run
 
@@ -336,48 +371,59 @@ class MainBase(unittest.TestCase):
             calls,
             [
                 ["merge-base", "HEAD", "origin/main"],
-                ["ls-tree", "--name-only", "abc123", "--", "docs/ops/x.svg"],
-                ["show", "abc123:docs/ops/x.svg"],
+                ["ls-tree", "-z", "--name-only", "abc123", "--", "docs/ops/"],
+                ["cat-file", "--batch"],
             ],
         )
 
-    def test_the_merge_base_is_asked_once(self) -> None:
+    def test_a_folder_is_read_once_per_suffix(self) -> None:
         calls = []
-        with mock.patch.object(PD.subprocess, "run", self.git((0, "abc123\n", ""), calls)):
+        listed = (0, "docs/ops/x.svg\0docs/ops/y.svg\0docs/ops/z.json\0", "")
+        blobs = {"docs/ops/x.svg": "x", "docs/ops/y.svg": "y", "docs/ops/z.json": "z"}
+        with mock.patch.object(PD.subprocess, "run", self.git((0, "abc123\n", ""), calls, listed=listed, blobs=blobs)):
             PD.main_base()
-            for name in ("x.svg", "y.svg", "z.json"):
-                PD.on_main(PD.REPO / "docs/ops" / name)
+            got = [PD.on_main(PD.REPO / "docs/ops" / name) for name in ("x.svg", "y.svg", "z.json")]
+        self.assertEqual(got, ["x", "y", "z"])
         self.assertEqual([c[0] for c in calls].count("merge-base"), 1)
-        self.assertEqual(
-            [c[1] for c in calls if c[0] == "show"],
-            ["abc123:docs/ops/x.svg", "abc123:docs/ops/y.svg", "abc123:docs/ops/z.json"],
-        )
+        self.assertEqual([c[0] for c in calls].count("ls-tree"), 2)  # one for .svg, one for .json
+        self.assertNotIn("show", [c[0] for c in calls])
+
+    def test_a_name_git_would_quote_is_read(self) -> None:
+        name = "docs/ops/caf\u00e9 sheet.svg"
+        listed = (0, f"{name}\0", "")
+        with mock.patch.object(
+            PD.subprocess, "run", self.git((0, "abc123\n", ""), [], listed=listed, blobs={name: "accented"})
+        ):
+            self.assertEqual(PD.on_main(PD.REPO / name), "accented")
 
     def test_a_file_not_on_main_is_none(self) -> None:
         calls = []
         with mock.patch.object(PD.subprocess, "run", self.git((0, "abc123\n", ""), calls, listed=(0, "", ""))):
             self.assertIsNone(PD.on_main(PD.REPO / "docs/ops/new.svg"))
         self.assertNotIn("show", [c[0] for c in calls])
+        self.assertNotIn("cat-file", [c[0] for c in calls])
 
     def test_a_git_failure_reading_the_file_stops(self) -> None:
-        # read as "not on main", a failed read would count the revision from nothing (or skip the change)
+        # read as "not on main", a failed read would count the revision from nothing (or skip the change);
+        # a failed cat-file falls back to reading the file alone, so show runs
+        cat_fails = (128, b"", "fatal: cat-file")
         failures = {
-            "ls-tree fails": {"listed": (128, "", "fatal: bad object abc123")},
-            "show fails": {"show": (128, "", "fatal: unable to read 0123abcd")},
-            "show fails silently": {"show": (1, "", "")},
+            "ls-tree fails": ({"listed": (128, "", "fatal: bad object abc123")}, "fatal: bad object abc123"),
+            "show fails": ({"cat": cat_fails, "show": (128, "", "fatal: unable to read 0123abcd")}, "0123abcd"),
+            "show fails silently": ({"cat": cat_fails, "show": (1, "", "")}, "exit 1"),
         }
-        for name, answers in failures.items():
-            PD.main_base.cache_clear()
-            with (
-                self.subTest(name),
-                mock.patch.object(PD.subprocess, "run", self.git((0, "abc123\n", ""), [], **answers)),
-                self.assertRaises(PD.PublishError) as stop,
-            ):
-                PD.on_main(PD.REPO / "docs/ops/x.svg")
-            message = str(stop.exception)
-            self.assertIn("git could not read docs/ops/x.svg at abc123", message)
-            self.assertIn(next(iter(answers.values()))[2] or "exit 1", message)
-            self.assertIn("`python3 jmri/build/schematic/publish_draft.py` again", message)
+        for name, (answers, reason) in failures.items():
+            self.reset()
+            with self.subTest(name):
+                with (
+                    mock.patch.object(PD.subprocess, "run", self.git((0, "abc123\n", ""), [], **answers)),
+                    self.assertRaises(PD.PublishError) as stop,
+                ):
+                    PD.on_main(PD.REPO / "docs/ops/x.svg")
+                message = str(stop.exception)
+                self.assertIn("git could not read docs/ops/x.svg at abc123", message)
+                self.assertIn(reason, message)
+                self.assertIn("`python3 jmri/build/schematic/publish_draft.py` again", message)
 
     def test_a_failed_merge_base_stops_and_names_the_fix(self) -> None:
         failures = {
@@ -392,21 +438,21 @@ class MainBase(unittest.TestCase):
         }
         for name, (result, state, fix) in failures.items():
             calls = []
-            PD.main_base.cache_clear()
-            with (
-                self.subTest(name),
-                mock.patch.object(PD.subprocess, "run", self.git(result, calls, **state)),
-                self.assertRaises(PD.PublishError) as stop,
-            ):
-                PD.on_main(PD.REPO / "docs/ops/x.svg")
-            message = str(stop.exception)
-            self.assertIn("`git merge-base HEAD origin/main` failed", message)
-            self.assertIn(fix, message)  # the step that fits this failure
-            self.assertEqual(message.count("run `git fetch"), 1 if "fetch" in fix else 0)
-            self.assertIn("then run `python3 jmri/build/schematic/publish_draft.py` again", message)
-            self.assertIn("nothing written", message)
-            self.assertEqual({c[0] for c in calls}, {"merge-base", "rev-parse"})  # never falls back to HEAD
-            self.assertIn(result[2] or f"exit {result[0]}", message)  # git's own reason, when it gave one
+            self.reset()
+            with self.subTest(name):
+                with (
+                    mock.patch.object(PD.subprocess, "run", self.git(result, calls, **state)),
+                    self.assertRaises(PD.PublishError) as stop,
+                ):
+                    PD.on_main(PD.REPO / "docs/ops/x.svg")
+                message = str(stop.exception)
+                self.assertIn("`git merge-base HEAD origin/main` failed", message)
+                self.assertIn(fix, message)  # the step that fits this failure
+                self.assertEqual(message.count("run `git fetch"), 1 if "fetch" in fix else 0)
+                self.assertIn("then run `python3 jmri/build/schematic/publish_draft.py` again", message)
+                self.assertIn("nothing written", message)
+                self.assertEqual({c[0] for c in calls}, {"merge-base", "rev-parse"})  # never falls back to HEAD
+                self.assertIn(result[2] or f"exit {result[0]}", message)  # git's own reason, when it gave one
 
     def test_publishing_stops_before_any_write(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

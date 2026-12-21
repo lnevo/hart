@@ -150,12 +150,14 @@ def _read_folder_on_main(base: str, rel: str) -> None:
     on_main then reads the file alone and names the failure."""
     folder, suffix = rel.rpartition("/")[0], Path(rel).suffix
     r = subprocess.run(
-        ["git", "-C", str(REPO), "ls-tree", "--name-only", base, "--", f"{folder}/" if folder else "."],
+        ["git", "-C", str(REPO), "ls-tree", "-z", "--name-only", base, "--", f"{folder}/" if folder else "."],
         capture_output=True,
     )
     if r.returncode != 0:
         return
-    names = [n for n in r.stdout.decode().splitlines() if n.endswith(suffix) and "/" not in n[len(folder) + 1 :]]
+    # why: -z lists names as they are; without it git C-quotes a name with a space or non-ASCII letter
+    listed = r.stdout.decode().split("\0")
+    names = [n for n in listed if n and n.endswith(suffix) and "/" not in n[len(folder) + 1 :]]
     got: dict[tuple[str, str], bytes] = {}
     if names:
         cat = subprocess.run(
@@ -190,8 +192,8 @@ def on_main(path: Path) -> str | None:
             return _MAIN_BLOBS[(base, rel)].decode().replace("\r\n", "\n").replace("\r", "\n")  # as text=True reads it
     elif folder in _MAIN_FOLDERS:
         return None  # git read the commit's folder; the path is not in it
-    r = _git("ls-tree", "--name-only", base, "--", rel)
-    if r.returncode == 0 and not r.stdout.strip():
+    r = _git("ls-tree", "-z", "--name-only", base, "--", rel)
+    if r.returncode == 0 and not r.stdout.strip("\0"):
         return None  # git read the commit; the path is not in it
     if r.returncode == 0:
         r = _git("show", f"{base}:{rel}")
