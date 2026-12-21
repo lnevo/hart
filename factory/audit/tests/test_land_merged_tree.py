@@ -35,7 +35,7 @@ setUpModule, tearDownModule = land_case.setUpModule, land_case.tearDownModule
 NUMBER = 12
 GUARDS_SH = """#!/usr/bin/env bash
 if [[ -e branch.txt ]]; then
-  echo "--- new-limit FAILED (0s)"; echo "FAIL branch.txt:1: over the new limit"; echo "--- other (0s)"
+  echo "--- other (0s)"; echo "--- new-limit FAILED (0s)"; echo "FAIL branch.txt:1: over the new limit"
   echo "guards FAILED: new-limit"; exit 1
 fi
 echo "--- new-limit (0s)"; echo "guards passed: new-limit"

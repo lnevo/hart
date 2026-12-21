@@ -131,7 +131,9 @@ class ContinuePr(ReadyCase):
         self.change()
         req = R.Request(("a.txt",), "", "", "Fixed the finding.", pr=7)
         with self.assertRaisesRegex(
-            R.ReadyError, r'MSG is needed to commit FILES \(a.txt\): run make ready PR=7 MSG="'
+            R.ReadyError,
+            r'MSG is needed to commit FILES \(a.txt\): run the same make ready \(PR=7\) again with MSG="<what changed>" '
+            r"added, keeping its FILES",
         ):
             R.ready(self.wt, req, self.tools())
 
