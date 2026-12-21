@@ -29,10 +29,20 @@ The launcher reads the key from `~/.config/hart/anthropic-api-key` when that fil
 
 When a job ends the launcher runs `factory/agent/launch_log.py end --result <id>/result.json --pool api --cap <budget> [--brief <id>]`, so the real spend lands in the launch log. A failure there is printed and does not change the job's exit status.
 
+## Which runner: `runner: cloud | mac | api`
+
+Every job carries one line, `runner: cloud`, `runner: mac` or `runner: api`, written by whoever posts the job (the Superintendent). Pick the first that fits, in this order:
+
+1. **cloud**: the job needs only the repo, Linux and the GitHub REST API (read-only work, measurements, proposals, draft PRs). It runs on the plan, not the credit. At most 3 cloud sessions at once (guidance only; no code checks it).
+2. **mac**: the job touches the owner's machines (JMRI, Pi and Windows hosts, landing and deploys, secrets, the Mac-only logs).
+3. **api**: neither fits (unattended or long, or both others are busy). Only this runner spends credit.
+
+If a cloud or mac job is not picked up in 4 hours, the poster relabels it one step down and says so in the brief. No code routes jobs.
+
 ## Queue
 
-There is one queue: `~/.cache/hart/api-jobs/queue/*.json`, one file per job, read in name order by `make api-pace` (`factory/agent/api_pace.py`). A file is a JSON object with `name`, `budget` (dollars, at most 50), `prompt_file` (an absolute path) and any of `agent`, `model`, `max_turns`, `project`, `lane`, `what`, `brief` (passed to this launcher), plus `after` (a list of PR numbers that must be merged, checked with `gh pr view`) and `hold` (true skips it); these two stay with the queue and are not passed to the launcher.
+The queue is for `runner: api` jobs only: `~/.cache/hart/api-jobs/queue/*.json`, one file per job, read in name order by `make api-pace` (`factory/agent/api_pace.py`). A file is a JSON object with `name`, `runner` (`"api"`), `budget` (dollars, at most 50), `prompt_file` (an absolute path) and any of `agent`, `model`, `max_turns`, `project`, `lane`, `what`, `brief` (passed to this launcher), plus `after` (a list of PR numbers that must be merged, checked with `gh pr view`) and `hold` (true skips it); `runner`, `after` and `hold` stay with the queue and are not passed to the launcher.
 
-Each tick takes the first file that is not held and has every `after` PR merged; a file it cannot read holds the queue. It holds on the money rules above, while another job runs, and when `make capacity CAN=edit` says no; the capacity check runs last, only when everything else would launch. A job that waits for a PR holds the pace; jobs held by hand leave it idle. `TICK=1` (the desk's 30-minute brief) moves the file to `queue/launched/` and starts this launcher detached with its output discarded; it counts as launched only if the job is still running (or exited 0) after 3 seconds, otherwise the file goes back and the tick logs a hold. `make job-queue` is the old name of the same command (`LAUNCH=1` is `TICK=1`).
+Each tick takes the first file that is ready. It skips, and names in the brief, a file that is held, waits for a PR, cannot be read, has no `runner` line, or has another runner; then it tries the next. `make api-pace HOLD=<name>` sets `hold` in the named file and `RELEASE=<name>` clears it.
 
-`factory/agent/api_pace.py --import-queue [TOML]` moves the rows of the old `~/.cache/hart/job-queue.toml` into the folder once: `cap` (default 2.5) becomes `budget`, `brief` becomes `prompt_file` (a relative one resolves in the main checkout, never a worktree), `agent`, `after` and `hold` carry over; names already in `~/.cache/hart/job-queue.log` or in the folder are skipped. Every row is checked as a queue file first, which is stricter than the old loader (`hold` must be true or false, `cap` at most 50), and a bad row writes nothing and is named. Afterwards the toml is renamed to `job-queue.toml.migrated`. The option goes alone, without `--tick`, `--usage` or `--balance`. Files sort by their number prefix, numbered files first.
+Whether the first ready file starts depends on the money rules above, on fewer than 2 jobs running (at most 2 at once; a hand launch is held to the same count), and on `make capacity CAN=edit` saying go; the capacity check runs last, only when everything else would launch. A stale or missing balance reading holds every job and is the one thing to fix; the hold line says so. `TICK=1` (the desk's 30-minute brief) moves the file to `queue/launched/` and starts this launcher detached with its output discarded; it counts as launched only if the job is still running (or exited 0) after 3 seconds, otherwise the file goes back and the tick logs a hold.
