@@ -470,5 +470,116 @@ class ReadyWaits(unittest.TestCase):
         self.assertIn("ready-wait", feed.SERIES_IDS)
 
 
+def api_run(run_id: int, created: str, status: str = "completed", conclusion: str | None = "success") -> dict:
+    return {
+        "id": run_id,
+        "created_at": created,
+        "run_started_at": created,
+        "updated_at": created,
+        "status": status,
+        "conclusion": conclusion,
+        "event": "push",
+        "head_branch": "main",
+        "head_sha": "a" * 40,
+        "run_attempt": 1,
+        "pull_requests": [{"number": 7, "head": {"ref": "x"}}],
+        "jobs_url": "dropped",
+    }
+
+
+class IncrementalRuns(unittest.TestCase):
+    """refresh_runs: GitHub is asked only for what is new; no network here, gh is a fake."""
+
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.real_cache, self.real_gh = feed.CACHE, feed.gh
+        feed.CACHE = Path(self.tmp.name)
+        self.addCleanup(lambda: (setattr(feed, "CACHE", self.real_cache), setattr(feed, "gh", self.real_gh)))
+        self.asked: list[str] = []
+        self.by_day: dict[str, list[dict]] = {}
+        self.by_id: dict[int, dict] = {}
+
+    def fake(self, args: list[str]) -> dict:
+        self.asked.append(args[0])
+        if "/actions/runs/" in args[0]:
+            got = self.by_id.get(int(args[0].rsplit("/", 1)[1]))
+            if got is None:
+                raise RuntimeError("gh: Not Found (HTTP 404)")
+            return got
+        day = args[0].split("created=")[1]
+        return {"workflow_runs": self.by_day.get(day, [])}
+
+    def refresh(self, today: str, since: str) -> list[dict]:
+        feed.gh = self.fake  # type: ignore[assignment]
+
+        class Now(datetime):
+            @classmethod
+            def now(cls, tz: object = None) -> "Now":
+                return cls.fromisoformat(today + "T12:00:00+00:00")
+
+        real_now, feed.datetime = feed.datetime, Now  # type: ignore[misc]
+        try:
+            return feed.refresh_runs(feed.parse(since))
+        finally:
+            feed.datetime = real_now  # type: ignore[misc]
+
+    def test_a_cold_cache_reads_every_day_and_a_warm_one_only_the_newest_day_on(self) -> None:
+        self.by_day = {"2026-12-18": [api_run(1, "2026-12-18T01:00:00Z")], "2026-12-19": [api_run(2, "2026-12-19T01:00:00Z")]}
+        cold = self.refresh("2026-12-19", "2026-12-17T00:00:00Z")
+        self.assertEqual([r["id"] for r in cold], [2, 1])
+        self.assertEqual(len(self.asked), 3)
+        self.asked.clear()
+        self.by_day["2026-12-19"].insert(0, api_run(3, "2026-12-19T05:00:00Z"))
+        warm = self.refresh("2026-12-19", "2026-12-17T00:00:00Z")
+        self.assertEqual([r["id"] for r in warm], [3, 2, 1])
+        self.assertEqual(len(self.asked), 1)
+        self.assertIn("created=2026-12-19", self.asked[0])
+
+    def test_the_cache_keeps_only_the_fields_the_feed_reads(self) -> None:
+        self.by_day = {"2026-12-19": [api_run(2, "2026-12-19T01:00:00Z")]}
+        self.refresh("2026-12-19", "2026-12-19T00:00:00Z")
+        kept = feed.load_runs()[2]
+        self.assertNotIn("jobs_url", kept)
+        self.assertEqual(kept["pull_requests"], [{"number": 7}])
+
+    def test_a_run_in_progress_is_read_by_id_until_it_completes_and_then_never_again(self) -> None:
+        self.by_day = {"2026-12-19": [api_run(5, "2026-12-19T01:00:00Z", "in_progress", None)]}
+        self.assertEqual(self.refresh("2026-12-19", "2026-12-19T00:00:00Z"), [])
+        self.asked.clear()
+        self.by_day = {"2026-12-19": []}
+        self.by_id = {5: api_run(5, "2026-12-19T01:00:00Z")}
+        self.assertEqual([r["id"] for r in self.refresh("2026-12-19", "2026-12-19T00:00:00Z")], [5])
+        self.assertTrue(any(a.endswith("/runs/5") for a in self.asked))
+        self.asked.clear()
+        self.refresh("2026-12-19", "2026-12-19T00:00:00Z")
+        self.assertFalse(any("/runs/5" in a for a in self.asked))
+
+    def test_a_run_github_no_longer_has_is_dropped(self) -> None:
+        self.by_day = {"2026-12-19": [api_run(5, "2026-12-19T01:00:00Z", "queued", None)]}
+        self.refresh("2026-12-19", "2026-12-19T00:00:00Z")
+        self.by_day = {"2026-12-19": []}
+        self.assertEqual(self.refresh("2026-12-19", "2026-12-19T00:00:00Z"), [])
+        self.assertNotIn(5, feed.load_runs())
+
+    def test_a_failed_read_keeps_the_old_cache(self) -> None:
+        self.by_day = {"2026-12-19": [api_run(2, "2026-12-19T01:00:00Z")]}
+        self.refresh("2026-12-19", "2026-12-19T00:00:00Z")
+
+        def broken(args: list[str]) -> dict:
+            raise RuntimeError("no network")
+
+        feed.gh = broken  # type: ignore[assignment]
+        with self.assertRaises(RuntimeError):
+            feed.refresh_runs(feed.parse("2026-12-19T00:00:00Z"))
+        self.assertIn(2, feed.load_runs())
+
+    def test_runs_older_than_the_window_leave_the_cache(self) -> None:
+        self.by_day = {"2026-12-10": [api_run(1, "2026-12-10T01:00:00Z")], "2026-12-19": [api_run(2, "2026-12-19T01:00:00Z")]}
+        self.refresh("2026-12-19", "2026-12-09T00:00:00Z")
+        self.refresh("2026-12-19", "2026-12-15T00:00:00Z")
+        self.assertEqual(list(feed.load_runs()), [2])
+
+
 if __name__ == "__main__":
     unittest.main()

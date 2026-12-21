@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import statistics
 import subprocess
@@ -23,7 +24,20 @@ from hartlib.core import paths  # noqa: E402
 REPO = "lnevo/hart"
 OUT = hartlib.root.REPO_ROOT / "www" / "admin" / "data" / "build-times.json"
 TESTS_OUT = OUT.with_name("test-timings.json")
-CACHE = Path.home() / ".cache" / "hart" / "build-times"
+CACHE = Path(os.environ.get("HART_BUILD_TIMES_CACHE") or Path.home() / ".cache" / "hart" / "build-times")
+RUNS_CACHE = "runs3.json"  # why: every run the feed has read, by id, with only the fields the feed uses; a warm build asks GitHub for newer runs only
+RUN_FIELDS = (
+    "id",
+    "created_at",
+    "run_started_at",
+    "updated_at",
+    "status",
+    "conclusion",
+    "event",
+    "head_branch",
+    "head_sha",
+    "run_attempt",
+)
 MAX_RUN_PAGES = 120  # why: 100 runs a page, a day's query: a day is up to 10 pages; about 30 days of pages
 JOB_CAP = 250  # why: one jobs call per run; keeps one invocation cheap, the cache carries over
 JOB_DAYS = 14
@@ -153,15 +167,12 @@ def job_points(jobs: list[list], ended: str) -> dict[str, list[list]]:
 
 def fetch_runs(since: datetime, pages: int = MAX_RUN_PAGES) -> list[dict]:
     # why: the runs list serves at most 1,000 results a query, so each UTC day is its own query (created=DAY); newest first, so ci_series can stop at its age cap
+    # why: every status is listed, so a run still queued or running is cached as such and read again by id until it completes
     runs: list[dict] = []
     day, left = datetime.now(UTC).date(), pages
     while day >= since.date() and left > 0:
         for page in range(1, 11):
-            got = gh(
-                [
-                    f"repos/{REPO}/actions/workflows/check.yml/runs?per_page=100&page={page}&status=completed&created={day}"
-                ]
-            )
+            got = gh([f"repos/{REPO}/actions/workflows/check.yml/runs?per_page=100&page={page}&created={day}"])
             batch = got.get("workflow_runs", []) if isinstance(got, dict) else []
             runs += batch
             left -= 1
@@ -169,6 +180,49 @@ def fetch_runs(since: datetime, pages: int = MAX_RUN_PAGES) -> list[dict]:
                 break
         day -= timedelta(days=1)
     return [r for r in runs if parse(r["created_at"]) >= since]
+
+
+def slim_run(run: dict) -> dict:
+    kept = {k: run.get(k) for k in RUN_FIELDS if k in run}
+    kept["pull_requests"] = [{"number": p.get("number")} for p in (run.get("pull_requests") or [])[:1]]
+    return kept
+
+
+def load_runs() -> dict[int, dict]:
+    try:
+        got = json.loads((CACHE / RUNS_CACHE).read_text(encoding="utf-8"))
+        return {int(k): v for k, v in got.items()}
+    except (OSError, ValueError, AttributeError):
+        return {}
+
+
+def save_runs(runs: dict[int, dict]) -> None:
+    CACHE.mkdir(parents=True, exist_ok=True)
+    tmp = CACHE / (RUNS_CACHE + ".tmp")
+    tmp.write_text(json.dumps({str(k): v for k, v in runs.items()}, separators=(",", ":")), encoding="utf-8")
+    os.replace(tmp, CACHE / RUNS_CACHE)
+
+
+def refresh_runs(since: datetime) -> list[dict]:
+    # why: GitHub is asked only for runs created from the day of the newest cached run on (a cold cache reads all the days),
+    # why: plus each cached run that was not completed, by id; the cache is saved only when every read worked
+    cached = {k: v for k, v in load_runs().items() if parse(v["created_at"]) >= since}
+    newest = max((parse(v["created_at"]) for v in cached.values()), default=None)
+    got = {r["id"]: slim_run(r) for r in fetch_runs(max(since, newest) if newest else since)}
+    for run_id, old in cached.items():
+        if run_id in got or old.get("status") == "completed":
+            continue
+        try:
+            fresh = gh([f"repos/{REPO}/actions/runs/{run_id}"])
+        except RuntimeError as err:
+            if "404" not in str(err):
+                raise
+            continue  # why: a run GitHub no longer has is dropped
+        got[run_id] = slim_run(fresh)
+    kept = {**{k: v for k, v in cached.items() if k in got or v.get("status") == "completed"}, **got}
+    save_runs(kept)
+    done = [v for v in kept.values() if v.get("status") == "completed" and parse(v["created_at"]) >= since]
+    return sorted(done, key=lambda r: r["created_at"], reverse=True)
 
 
 def cached_jobs(run_id: int, attempt: int, fetch: bool) -> list[list] | None:
@@ -209,7 +263,7 @@ def ci_series(days: int, github: bool) -> dict[str, list[list]]:
     if not github:
         return {}
     now = datetime.now(UTC)
-    runs = fetch_runs(now - timedelta(days=days))
+    runs = refresh_runs(now - timedelta(days=days))
     found: dict[str, list[list]] = {}
     tags: dict[int, tuple[str | None, str | None]] = {}
     budget = JOB_CAP
