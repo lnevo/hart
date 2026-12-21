@@ -294,6 +294,22 @@ jobs:
             fi
           fi
           bash factory/ci/guards.sh
+      # make land runs the guards on the PR merged with main only when no run passed them on that same merged tree
+      # (owner 12-20 Q4; factory/agent/land_conflict.py guards_passed reads this artifact). A fork's run uploads none.
+      - name: The tree the guards passed
+        id: guarded
+        if: success() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        run: |
+          set -euo pipefail
+          git rev-parse 'HEAD^{tree}' > "$RUNNER_TEMP/guards-tree"
+          echo "tree=$(cat "$RUNNER_TEMP/guards-tree")" >> "$GITHUB_OUTPUT"
+      - if: steps.guarded.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: guards-tree-${{ steps.guarded.outputs.tree }}
+          path: ${{ runner.temp }}/guards-tree
+          retention-days: 7
+          overwrite: true
       - name: Cancel the run (a guard failed)
         if: failure() && steps.guards.conclusion == 'failure' && github.event_name == 'pull_request'
         env:

@@ -116,27 +116,14 @@ def ci_checks() -> set[str]:
 
 def ready_scripts() -> set[str]:
     tools = ready_tools.Tools()
-    steps = [
-        *tools.checks,
-        *tools.light,
-        tools.ux_changed,
-        ready_tools.TRIM_GATE,
-    ]
+    steps = [*tools.checks, *tools.light, tools.ux_changed]
     pythons = (ready_tools.PY, ready_tools.HOPS_PY)
     return {s.argv[1] for s in steps if s and len(s.argv) > 1 and s.argv[0] in pythons}
 
 
 def ready_covers() -> set[str]:
     scripts = ready_scripts()
-    names = {PurePosixPath(s).name for s in scripts}
-    covered = set(names)
-    if static := next((s for s in ready_tools.CHECKS if s.name == "make static"), None):
-        left_out = set(static.argv[len(ready_tools.STATIC_WITHOUT) :]) if static.argv != ready_tools.STATIC else set()
-        covered |= (
-            {line.split()[0] for line in manifest_lines("--group", "static")}
-            - left_out
-            - {n for n in check_sh_jobs() if n.startswith("panels-")}
-        )
+    covered = {PurePosixPath(s).name for s in scripts}
     for line in manifest_lines("--group", "static") + manifest_lines("--ungrouped"):
         if step_script(line) in scripts:
             covered.add(line.split()[0])
@@ -145,6 +132,16 @@ def ready_covers() -> set[str]:
 
 def matches(check: str, skip: ready_tools.CiSkip) -> bool:
     return fnmatch.fnmatchcase(check, skip.check)
+
+
+def first_skip(check: str, skips: list[ready_tools.CiSkip]) -> ready_tools.CiSkip | None:
+    # why: the entries are read in order and the first that matches a check is its entry; the last is a catch-all
+    return next((s for s in skips if matches(check, s)), None)
+
+
+# why: owner 12-20 Q4 and Q2; the one CI check make ready also runs is the R26 check (public-text), kept in CI for a
+# why: push that did not go through make ready
+BOTH = {"public-text"}
 
 
 class Parity(unittest.TestCase):
@@ -159,7 +156,7 @@ class Parity(unittest.TestCase):
         cls.skips = ready_tools.ci_skips()
 
     def test_every_ci_check_is_run_by_make_ready_or_skipped_with_why(self) -> None:
-        bare = sorted(c for c in self.checks - self.covered if not any(matches(c, s) for s in self.skips))
+        bare = sorted(c for c in self.checks - self.covered if first_skip(c, self.skips) is None)
         self.assertEqual(
             [],
             bare,
@@ -167,46 +164,27 @@ class Parity(unittest.TestCase):
             "(factory/agent/ready_tools.py) or a [[skip]] entry with why",
         )
 
-    def test_every_skip_entry_matches_a_check_make_ready_skips(self) -> None:
+    def test_every_skip_entry_is_the_first_match_of_a_check_make_ready_skips(self) -> None:
         for skip in self.skips:
             with self.subTest(check=skip.check):
-                hit = {c for c in self.checks if matches(c, skip)}
-                self.assertTrue(hit - self.covered, f"{skip.check} matches no CI check make ready skips: drop it")
-                self.assertEqual(set(), hit & self.covered, f"{skip.check} matches checks make ready runs")
+                hit = {c for c in self.checks - self.covered if first_skip(c, self.skips) == skip}
+                self.assertTrue(hit, f"{skip.check} is the first match of no CI check make ready skips: drop it")
+
+    def test_make_ready_runs_no_ci_check_but_the_r26_one(self) -> None:
+        # why: owner 12-20 Q4, each check in one place; boundaries is make ready's alone (runs_in = "ready")
+        self.assertEqual(BOTH, self.checks & self.covered)
+        self.assertIn("check_boundaries.py", self.covered)
+        self.assertNotIn("boundaries", self.checks)
 
     def test_remote_entries_are_check_sh_jobs(self) -> None:
         jobs = check_sh_jobs()
         for skip in self.skips:
             with self.subTest(check=skip.check):
-                hit = {c for c in self.checks - self.covered if matches(c, skip)}
+                hit = {c for c in self.checks - self.covered if first_skip(c, self.skips) == skip}
                 if skip.remote:
                     self.assertEqual(set(), hit - jobs, "remote = true, but make remote's check.sh does not run these")
                 else:
                     self.assertEqual(set(), hit & jobs, "remote = false, but make remote's check.sh runs these")
-
-    def test_make_static_leaves_out_only_jobs_checks_ran_by_the_same_script(self) -> None:
-        # why: lane D (D1214-636a); a job left out of make ready's make static must have run once already
-        static = {line.split()[0]: step_script(line) for line in manifest_lines("--group", "static")}
-        ran = {
-            s.argv[1]
-            for s in (*ready_tools.CHECKS, *ready_tools.LIGHT)
-            if len(s.argv) == 2 and s.argv[0] == ready_tools.PY
-        }  # why: boundaries runs in LIGHT, which stops make ready (guard cut, owner Q2)
-        self.assertEqual(("habits", "py-sizes", "boundaries"), ready_tools.STATIC_REPEATS)
-        for job in ready_tools.STATIC_REPEATS:
-            with self.subTest(job=job):
-                self.assertIn(static.get(job), ran, "no CHECKS step runs this job's script with no arguments")
-        made = next(s.argv for s in ready_tools.CHECKS if s.name == "make static")
-        self.assertEqual((*ready_tools.STATIC_WITHOUT, *ready_tools.STATIC_REPEATS), made)
-
-    def test_the_pipeline_map_check_runs_once_in_make_static(self) -> None:
-        # why: D1220-2b96 A item 6; CHECKS ran build_pipeline_map.py --check and make static ran it again
-        static = {line.split()[0]: step_script(line) for line in manifest_lines("--group", "static")}
-        script = static.get("pipeline-map")
-        self.assertEqual("factory/repo/build_pipeline_map.py", script)
-        self.assertNotIn("pipeline-map", ready_tools.STATIC_REPEATS)
-        self.assertEqual([], [s.name for s in ready_tools.CHECKS if script in s.argv])
-        self.assertIn("pipeline-map", self.covered)
 
     def test_the_known_ci_scripts_are_there(self) -> None:
         scripts = ci_scripts()
@@ -407,10 +385,9 @@ class DefaultPortal(unittest.TestCase):
 
 
 class LightSteps(ReadyCase):
-    def test_public_text_and_the_trim_gate_are_make_ready_steps(self) -> None:
+    def test_public_text_is_a_make_ready_step(self) -> None:
         light = {s.argv[:2] for s in ready_tools.Tools().light}
         self.assertIn((ready_tools.HOPS_PY, "factory/audit/check_public_text.py"), light)
-        self.assertEqual((ready_tools.PY, "factory/ci/trim_coverage.py", "--fewer"), ready_tools.TRIM_GATE.argv[:3])
 
     def test_a_light_step_runs_and_a_missing_program_is_said_and_left_out(self) -> None:
         said: list[str] = []
