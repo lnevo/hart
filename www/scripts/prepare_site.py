@@ -372,11 +372,65 @@ def main() -> int:
     parser.add_argument(
         "--full", action="store_true", help="run every photo stage even when the saved run of them still fits"
     )
+    parser.add_argument(
+        "--pages",
+        nargs="+",
+        metavar="FILE",
+        help="build only these published files (paths from the repo root or under www/) into dest, with the page "
+        "stages and checks of a full build: one-page edits for the golden gate; no photo, view or site-wide stage",
+    )
     args = parser.parse_args()
     try:
-        return _prepare(args)
+        return _prepare_pages(args) if args.pages else _prepare(args)
     except PortalBuildError as exc:
         raise SystemExit(str(exc)) from exc
+
+
+def _page_rels(names: list[str]) -> list[Path] | None:
+    """The published files, under www/, that --pages names; None (said on stderr) for a name that is not one."""
+    published = set(_published_files())
+    rels = []
+    for name in names:
+        path = Path(name)
+        rel = path.relative_to("www") if path.parts[:1] == ("www",) else path
+        if rel in published or (rel.as_posix() in _manifest() and rel not in SKIP_FILES):
+            rels.append(rel)
+        elif rel not in SKIP_FILES and not any(d in rel.parents for d in SKIP_DIRS):
+            print(f"--pages: {name} is not a published file", file=sys.stderr)
+            return None
+    return rels
+
+
+def _prepare_pages(args: argparse.Namespace) -> int:
+    """Build only the named files into args.dest: the copy, the page stages (no-JS chrome, head tags, provenance rules,
+    the leak check and the search index's own check) on those pages alone. Each stage works on one page at a time, so
+    the pages come out as in a full build, and the build's failures for them are the same. The exit code main() returns."""
+    dest = Path(args.dest).resolve()
+    if _unsafe_dest(dest):
+        print(f"Refusing to replace {dest}: it is the repo, the portal, or a parent of one.", file=sys.stderr)
+        return 2
+    if (rels := _page_rels(args.pages)) is None:
+        return 2
+    if dest.exists():
+        shutil.rmtree(dest)
+    for rel in [*rels, Path("data/site.json")]:  # why: the no-JS header and footer are drawn from the scrubbed site.json
+        out = dest / rel
+        out.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(PORTAL / rel, out)
+    _scrub_site_json(dest)
+    _strip_external_data(dest)
+    if grid := [r.as_posix() for r in rels if "data-card-thumbs" in (dest / r).read_text(encoding="utf-8", errors="replace")]:
+        # why: card thumbnails write picture files outside the page; only a full build says what they change
+        print(f"--pages: {', '.join(grid)} has a data-card-thumbs grid; build the whole site", file=sys.stderr)
+        return 3
+    _strip_local_only_pages(dest)
+    portal_nojs.nojs_stage(dest)
+    _add_head_tags(dest)
+    if not _provenance_stage(dest) or not _leak_stage(dest):
+        return 1
+    build_search_index(dest)
+    print(f"Prepared {len(rels)} page(s) → {dest}", flush=True)
+    return 0
 
 
 def _prepare(args: argparse.Namespace) -> int:

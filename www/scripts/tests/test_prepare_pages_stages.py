@@ -458,6 +458,52 @@ class FullBuild(_Repo):
         self.assertEqual(code, 0, err)
         self.assertEqual(self.tree(), self.EXPECTED)
 
+    def run_pages(self, dest, *names):
+        err, out = io.StringIO(), io.StringIO()
+        with (
+            mock.patch.object(sys, "argv", ["prepare", str(dest), "--pages", *names]),
+            contextlib.redirect_stdout(out),
+            contextlib.redirect_stderr(err),
+        ):
+            code = build.main()
+        return code, out.getvalue(), err.getvalue()
+
+    def test_pages_gives_each_page_as_the_full_build_does_and_builds_nothing_else(self):
+        code, _, err = self.run_main()
+        self.assertEqual(code, 0, err)
+        few = Path(self._tmp.name) / "few"
+        code, _, err = self.run_pages(few, "www/index.html", "www/docs/page.html")
+        self.assertEqual(code, 0, err)
+        for rel in ("index.html", "docs/page.html"):
+            self.assertEqual((few / rel).read_bytes(), (self.out / rel).read_bytes(), rel)
+        self.assertNotIn("Engineering desk", (few / "index.html").read_text())
+        built = sorted(p.relative_to(few).as_posix() for p in few.rglob("*") if p.is_file())
+        self.assertFalse([b for b in built if b.startswith(("assets/", "library/", "remote/"))], built)
+
+    def test_pages_fails_on_a_leak_as_the_full_build_does(self):
+        self.track("docs/page.html", _page("Doc — HART", "<h1>Doc</h1><p>see http://localhost:9999/x</p>"))
+        self.assertEqual(self.run_main()[0], 1)
+        code, _, err = self.run_pages(Path(self._tmp.name) / "few", "docs/page.html")
+        self.assertEqual(code, 1)
+        self.assertIn("docs/page.html:", err)
+
+    def test_pages_fails_on_a_page_provenance_does_not_classify(self):
+        self.track("unruled/page.html", _page("Unruled — HART", "<h1>Unruled</h1><p>No rule covers this folder.</p>"))
+        self.assertEqual(self.run_main()[0], 1)
+        code, _, err = self.run_pages(Path(self._tmp.name) / "few", "unruled/page.html")
+        self.assertEqual(code, 1)
+        self.assertIn("unruled/page.html", err)
+
+    def test_pages_sends_a_card_grid_and_an_unpublished_file_to_the_full_build(self):
+        self.track("about/index.html", _page("About — HART", '<div data-card-thumbs><a class="card" href="/">x</a></div>'))
+        code, _, err = self.run_pages(Path(self._tmp.name) / "few", "about/index.html")
+        self.assertEqual((code, "data-card-thumbs" in err), (3, True))
+        self.track("review/a.html", "x")
+        code, _, err = self.run_pages(Path(self._tmp.name) / "few2", "review/a.html")
+        self.assertEqual(code, 0, err)  # why: a skipped file is not published, so there is nothing to build
+        code, _, err = self.run_pages(Path(self._tmp.name) / "few3", "nowhere.html")
+        self.assertEqual((code, "not a published file" in err), (2, True))
+
     def test_a_built_page_that_fails_stops_the_build(self):
         def broken():
             raise build.pipeline_map.GraphError("the graph has problems")

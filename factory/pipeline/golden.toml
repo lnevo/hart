@@ -19,6 +19,14 @@ inputs = [
   "ops/**", "factory/repo/build_pipeline_map.py", "tools/hartlib/**", "tools/env/**", "external/crew-call",
   "external/sts-docker-data", ".deploy-manifest.json",
 ]
+# isolated: files whose edit changes only their own copy in the site (measured: build the site with one of them changed,
+# and no other output differs, the search index included). One of them changed in place, and nothing else this step
+# reads, is not a rebuild: the head takes the base's site, and prepare_site.py --pages builds just those files with the
+# page stages and the checks of a full build (no-JS chrome, head tags, provenance rule, leak check, search index check),
+# so a leak or a private name in them still fails the gate. An added, deleted or moved file, or any other input, builds
+# the whole step. A head built this way is kept as <tree>.iso and never serves as a base.
+isolated = ["www/admin/**", "www/admin-feed/**"]
+isolated_argv = ["{python}", "www/scripts/prepare_site.py", "{snapshot}/pages", "--pages"]
 
 [[step]]
 name = "wiring-deck"
