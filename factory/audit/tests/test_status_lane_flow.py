@@ -142,7 +142,7 @@ class LaneRun(unittest.TestCase):
         ship = FIX_SHIP.search(calls["fix S9"])
         if ship is None:
             raise AssertionError("the fix prompt ships with no make ready PR=N ETA=+Nm")
-        posted = eta.gate((PROJECT, "S9"), ship.group(1), "")
+        posted = eta.gate((PROJECT, "S9"), ship.group(1))
         self.assertEqual(1, len(posted))
         self.assertRegex(posted[0], r"\Aflow-test S9: ETA (?:\d{4}-\d\d-\d\d )?\d\d:\d\d posted\Z")
         self.prs[0]["isDraft"] = False

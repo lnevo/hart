@@ -1,4 +1,4 @@
-"""ETAs that keep themselves current (wiki/projects/process-reset.md, P-L42): reading, refusal, orient line, reminder."""
+"""ETAs that keep themselves current (wiki/projects/process-reset.md, P-L42): reading, moving a passed one, orient line, reminder."""
 
 from __future__ import annotations
 
@@ -193,7 +193,7 @@ class Posting(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.folder = Path(tmp.name)
-        env = mock.patch.dict(os.environ, {"HART_EVENTS_DIR": str(self.folder)})
+        env = mock.patch.dict(os.environ, {"HART_EVENTS_DIR": str(self.folder), "HART_STEP_TIMINGS_LOG": ""})
         env.start()
         self.addCleanup(env.stop)
 
@@ -247,7 +247,6 @@ class Posting(unittest.TestCase):
 
 class Gate(Posting):
     LANE = ("process-reset", "P-L1")
-    RERUN = "make land PR=12"
 
     def write(self, *evs: dict[str, Any]) -> None:
         for e in evs:
@@ -256,68 +255,105 @@ class Gate(Posting):
                 e["kind"], e.get("text", ""), at=datetime.fromisoformat(e["at"]), folder=self.folder, **fields
             )
 
-    def test_a_passed_lane_eta_refuses_with_the_command_to_run_again(self) -> None:
+    def test_a_passed_lane_eta_moves_forward_and_the_portal_shows_the_new_one(self) -> None:
         self.write(note("11:00", "P-L1"))
-        with self.assertRaises(eta.EtaError) as caught:
-            eta.gate(self.LANE, "", self.RERUN, NOW)
-        self.assertIn("process-reset P-L1 ETA 11:00 has passed", str(caught.exception))
-        self.assertIn("\n  make land PR=12 ETA=+30m", str(caught.exception))
-        self.assertEqual(1, len(self.logged()))
+        self.assertEqual(["process-reset P-L1: ETA moved 11:00 -> 12:30"], eta.gate(self.LANE, "", NOW, self.folder))
+        moved = self.logged()[-1]
+        self.assertEqual(("P-L1", "12:30", eta.SOURCE), (moved["lane"], moved["eta"], moved["source"]))
+        (p,) = work.build_projects(self.logged(), [], {})
+        self.assertEqual("12:30", p.lanes[0].eta)
+        self.assertEqual([], eta.gate(self.LANE, "", NOW + timedelta(minutes=1), self.folder))
 
-    def test_a_passed_project_eta_refuses_every_lane_of_it(self) -> None:
+    def test_a_passed_project_eta_moves_by_the_typical_time_left(self) -> None:
         self.write(note("11:00"))
-        with self.assertRaises(eta.EtaError) as caught:
-            eta.gate(("process-reset", "P-L7"), "", self.RERUN, NOW)
-        self.assertIn("process-reset's ETA 11:00 has passed", str(caught.exception))
+        line = eta.gate(("process-reset", "P-L7"), "", NOW, self.folder, left=timedelta(minutes=81))
+        self.assertEqual(["process-reset: ETA moved 11:00 -> 13:21"], line)
+        self.assertEqual(("", "13:21"), (self.logged()[-1].get("lane", ""), self.logged()[-1]["eta"]))
+
+    def test_a_project_showing_this_lanes_eta_moves_only_the_lane(self) -> None:
+        self.write(note("10:30"), note("11:00", "P-L1"))
+        self.assertEqual(["process-reset P-L1: ETA moved 11:00 -> 12:30"], eta.gate(self.LANE, "", NOW, self.folder))
+        self.assertEqual([], eta.gate(self.LANE, "", NOW, self.folder))
+
+    def test_a_project_showing_another_lanes_passed_eta_gets_its_own_and_one_line(self) -> None:
+        self.write(note("10:30"), note("11:30", "P-L2"), note("11:00", "P-L1"))
+        line = eta.gate(self.LANE, "", NOW, self.folder)
+        self.assertEqual(["process-reset: ETA moved 11:30 -> 12:30; process-reset P-L1: ETA moved 11:00 -> 12:30"], line)
+        self.assertEqual(["", "P-L1"], [e.get("lane", "") for e in self.logged()[-2:]])
+
+    def test_a_log_it_cannot_write_says_so_and_goes_on(self) -> None:
+        self.write(note("11:00", "P-L1"))
+        with mock.patch.object(events, "append", side_effect=OSError("disk full")):
+            line = eta.gate(self.LANE, "", NOW, self.folder)
+        self.assertEqual(["process-reset P-L1: ETA 11:00 has passed and was not moved (disk full); the command goes on"], line)
 
     def test_another_lanes_passed_eta_or_no_eta_at_all_is_not_refused(self) -> None:
         self.write(note("11:00", "P-L2"), note("13:00", "P-L3"))
-        self.assertEqual([], eta.gate(self.LANE, "", self.RERUN, NOW))
-        self.assertEqual([], eta.gate(("other", "O-L1"), "", self.RERUN, NOW))
-        self.assertEqual([], eta.gate(None, "", self.RERUN, NOW))
+        self.assertEqual([], eta.gate(self.LANE, "", NOW))
+        self.assertEqual([], eta.gate(("other", "O-L1"), "", NOW))
+        self.assertEqual([], eta.gate(None, "", NOW))
 
-    def test_eta_on_the_same_command_posts_it_and_clears_the_refusal(self) -> None:
+    def test_eta_on_the_same_command_posts_it_and_nothing_moves(self) -> None:
         self.write(note("11:00"), note("11:00", "P-L1"))
-        self.assertEqual(["process-reset P-L1: ETA 12:35 posted"], eta.gate(self.LANE, "+35m", self.RERUN, NOW))
-        self.assertEqual([], eta.gate(self.LANE, "", self.RERUN, NOW + timedelta(minutes=1)))
+        self.assertEqual(["process-reset P-L1: ETA 12:35 posted"], eta.gate(self.LANE, "+35m", NOW))
+        self.assertEqual([], eta.gate(self.LANE, "", NOW + timedelta(minutes=1)))
         self.assertEqual(("P-L1", "12:35"), (self.logged()[-1]["lane"], self.logged()[-1]["eta"]))
 
     def test_an_eta_not_ahead_refuses_and_writes_nothing(self) -> None:
         self.write(note("11:00", "P-L1"))
         for given in ("+0m", "11:30", "09:17", "2026-12-06 11:59"):
             with self.subTest(eta=given), self.assertRaisesRegex(eta.EtaError, "nothing was done"):
-                eta.gate(self.LANE, given, self.RERUN, NOW)
+                eta.gate(self.LANE, given, NOW)
         self.assertEqual(1, len(self.logged()))
         for given in ("+1m", "23:59", "Thu 09:00", "2026-12-08 09:00"):
             with self.subTest(eta=given):
-                self.assertEqual(1, len(eta.gate(self.LANE, given, self.RERUN, NOW)))
+                self.assertEqual(1, len(eta.gate(self.LANE, given, NOW)))
         self.assertEqual("2026-12-06 12:20", eta.resolve("+20m", NOW, dated=True))
 
     def test_the_gates_eta_note_keeps_a_lanes_blocker_on_the_portal(self) -> None:
         self.write({**ev("note", 30, project="process-reset", lane="P-L1", text="blocked", blocker="owner")})
-        eta.gate(self.LANE, "+30m", self.RERUN, NOW)
+        eta.gate(self.LANE, "+30m", NOW)
         (p,) = work.build_projects(self.logged(), [], {})
         self.assertEqual(("blocked", "owner", "12:30"), (p.lanes[0].status, p.lanes[0].blocker, p.lanes[0].eta))
 
     def test_a_bad_eta_stops_and_writes_nothing(self) -> None:
         with self.assertRaises(eta.EtaError):
-            eta.gate(self.LANE, "soon", self.RERUN, NOW)
+            eta.gate(self.LANE, "soon", NOW)
         self.assertEqual([], self.logged())
-        self.assertEqual(["ETA 12:30 not posted: the PR body has no Lane line"], eta.gate(None, "12:30", "", NOW))
+        self.assertEqual(["ETA 12:30 not posted: the PR body has no Lane line"], eta.gate(None, "12:30", NOW))
 
-    def test_the_ready_command_is_rebuilt_from_its_request(self) -> None:
+    def test_make_ready_moves_a_passed_lane_eta_and_goes_on(self) -> None:
         req = mock.Mock(
             files=(), msg="t", title="t", body="Lane P-L1 of wiki/projects/process-reset.md\n", branch="",
             topic="p-l1", remote=False, notes=("/tmp/b.md", ""), replace_body=False, new_pr=False, pr=0, eta="",
         )  # fmt: skip
-        self.assertEqual("make ready TITLE=t BODY_FILE=/tmp/b.md TOPIC=p-l1", eta.ready_rerun(req))
         self.write(note("11:00", "P-L1"))
         said: list[str] = []
         with mock.patch.object(events, "now", return_value=NOW):
             eta.ready_gate(req, None, said.append)
-        self.assertIn("P-L1 ETA 11:00 has passed", said[0])
-        self.assertIn("make ready goes on: run it again with the new ETA", said[0])
-        self.assertIn("make ready TITLE=t BODY_FILE=/tmp/b.md TOPIC=p-l1 ETA=+30m", said[0])
+        self.assertEqual(["process-reset P-L1: ETA moved 11:00 -> 12:30"], said)
+        self.assertEqual("12:30", self.logged()[-1]["eta"])
+
+    def test_make_ready_warns_about_a_bad_eta_and_goes_on(self) -> None:
+        req = mock.Mock(body="Lane P-L1 of wiki/projects/process-reset.md\n", eta="soon", replace_body=False)
+        said: list[str] = []
+        eta.ready_gate(req, None, said.append)
+        self.assertEqual(1, len(said))
+        self.assertIn("make ready warning: ETA 'soon' is not HH:MM", said[0])
+        self.assertIn("make ready goes on", said[0])
+
+    def test_the_typical_time_left_comes_from_past_land_and_ready_runs(self) -> None:
+        log = self.folder / "timings.tsv"
+        self.assertEqual(eta.MOVE_BY, eta.typical_left("land", log))
+        rows = [
+            "t\twait\tland-queue\t600\tok", "t\twait\tland-ci\t1200\tok", "t\twait\tland-ci\t1800\tok",
+            "t\twait\tland-ci\t9999\tfail", "t\tready\tchecks\t1230\tok", "t\tready\tpr\t60\tok",
+        ]  # fmt: skip
+        log.write_text("\n".join(rows) + "\n", encoding="utf-8")
+        self.assertEqual(timedelta(minutes=35), eta.typical_left("land", log))
+        self.assertEqual(timedelta(minutes=57), eta.typical_left("ready", log))
+        log.write_text("t\twait\tland-ci\t20\tok\n", encoding="utf-8")
+        self.assertEqual(eta.MOVE_MIN, eta.typical_left("land", log))
 
     def test_ready_warns_about_a_lane_line_with_no_project_and_goes_on(self) -> None:
         for body in ("Lane: P-L44\n\n## Why\n", "Lane P-L1 of the process reset\n"):
@@ -446,17 +482,18 @@ class MergedLanes(unittest.TestCase):
                 lanes.report()
         self.assertEqual(len(self.prs), len(lanes.cached_prs()))
 
-    def test_the_land_gate_no_longer_refuses_for_a_merged_lane(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            folder = Path(tmp)
-            for e in self.evs:
-                fields = {k: v for k, v in e.items() if k not in ("at", "kind", "text")}
-                events.append("note", e["text"], at=datetime.fromisoformat(e["at"]), folder=folder, **fields)
-            lane = ("process-reset", "P-L41")
-            with self.assertRaisesRegex(eta.EtaError, "process-reset's ETA 11:00 has passed"):
-                eta.gate(lane, "", "make land PR=1", NOW, folder)
-            prs = lanes.lane_prs([*self.prs[:-1], lane_pr(1767, "P-L40", merged_ago=5)])
-            self.assertEqual([], eta.gate(lane, "", "make land PR=1", NOW, folder, prs))
+    def test_the_land_gate_moves_nothing_for_a_merged_lane(self) -> None:
+        lane = ("process-reset", "P-L41")
+        for prs, said in (
+            (lanes.lane_prs([*self.prs[:-1], lane_pr(1767, "P-L40", merged_ago=5)]), []),
+            (None, ["process-reset: ETA moved 11:00 -> 12:30"]),
+        ):
+            with tempfile.TemporaryDirectory() as tmp, self.subTest(merged=prs is not None):
+                folder = Path(tmp)
+                for e in self.evs:
+                    fields = {k: v for k, v in e.items() if k not in ("at", "kind", "text")}
+                    events.append("note", e["text"], at=datetime.fromisoformat(e["at"]), folder=folder, **fields)
+                self.assertEqual(said, eta.gate(lane, "", NOW, folder, prs))
 
 
 class Nudge(unittest.TestCase):
