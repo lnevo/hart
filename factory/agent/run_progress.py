@@ -73,8 +73,9 @@ def store() -> Path | None:
     return paths.cache_dir("step-timings.tsv")
 
 
-def past(runner: str, log: Path | None = None) -> dict[str, float]:
+def past(runner: str, log: Path | None = None, common: float = 0.0) -> dict[str, float]:
     # why: the median of each step's ok runs; {} when the log is off, missing or unreadable
+    # why: common=0.5 keeps only steps with at least half the ok rows of the runner's most logged step (skips rare steps)
     path = log if log is not None else store()
     try:
         text = path.read_text(encoding="utf-8", errors="replace") if path else ""
@@ -88,7 +89,8 @@ def past(runner: str, log: Path | None = None) -> dict[str, float]:
                 found.setdefault(cols[2], []).append(float(cols[3]))
             except ValueError:
                 continue
-    return {step: statistics.median(secs) for step, secs in found.items()}
+    most = max((len(secs) for secs in found.values()), default=0)
+    return {step: statistics.median(secs) for step, secs in found.items() if len(secs) >= common * most}
 
 
 PENDING: dict[

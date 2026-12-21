@@ -332,9 +332,8 @@ class Lander(Waits):
         if problem := tool.lane_line_problem(str(pr.get("body") or "")):
             raise Refused(f"PR #{number}: {problem}")
         self.lane = tool.lane_of(str(pr.get("body") or ""))
-        rerun = tool.make_command("land", {"PR": number, "SQUASH": self.method == "--squash"})
-        try:
-            lines = tool.gate(self.lane, self.eta, rerun, folder=self.events_folder)
+        try:  # why: a passed ETA moves forward and the land goes on (R56); only a bad ETA= stops
+            lines = tool.gate(self.lane, self.eta, folder=self.events_folder, left=tool.typical_left("land"))
         except tool.EtaError as e:
             raise Refused(str(e)) from e
         for line in lines:

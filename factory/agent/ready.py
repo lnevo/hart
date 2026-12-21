@@ -8,7 +8,7 @@ Run at the top of an agent worktree (under .claude/worktrees/); each step stops 
 1. Refuse the main checkout, a subfolder, `main` and branches not `agent/claude/*`; a `worktree-agent-*` branch is
    renamed to BRANCH=, else agent/claude/<TOPIC or folder name>. Title and body are checked here; BODY_FILE and
    MSG_FILE are .md or .txt files inside the worktree or the temp folders, never private. ETA=HH:MM or +Nm is
-   posted for the PR's lane; with none, a passed lane or project ETA prints a warning (eta.py, R56).
+   posted for the PR's lane; with none, a passed lane or project ETA moves forward (eta.py, R56).
 2. Stage FILES by name, or with none every changed file by name (CREDENTIAL_LIKE names stop it); never `git add
    -A`, a directory, .env.local, credentials or tools/cats/src-repo/. Commit with MSG (default TITLE) and the
    attribution lines, MSG trailers with their keys dropped. A named file the branch already commits is skipped,

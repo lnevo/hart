@@ -1352,7 +1352,7 @@ label = "eta.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/eta.py"
-desc = "Rule R56, the dashboard's ETAs are always current (lane P-L42). make ready and make land post ETA=HH:MM or ETA=+Nm for the PR's lane (its body's Lane line) and, without ETA=, refuse while that lane's or its project's shown ETA has passed, printing the command again with ETA=; a lane or project with no ETA is not refused. Reads the event log and the lane PR list lanes.py last saved (~/.cache/hart/lanes/prs.json), on disk only, so a merged lane's ETA neither warns nor refuses. Also orient's one warning line per late project and the UserPromptSubmit reminder to the session on a project's Lead line, at most every 30 minutes per project (~/.cache/hart/eta-nudge)."
+desc = "Rule R56, the dashboard's ETAs are always current (lane P-L42). make ready and make land post ETA=HH:MM or ETA=+Nm for the PR's lane (its body's Lane line) and, without ETA=, move that lane's or its project's passed shown ETA forward (now plus the typical land or ready time from the step-timings log, else 30 minutes), print one line and go on; only a bad ETA= stops the command. Reads the event log and the lane PR list lanes.py last saved (~/.cache/hart/lanes/prs.json), on disk only, so a merged lane's ETA is not moved. Also orient's one warning line per late project and the UserPromptSubmit reminder to the session on a project's Lead line, at most every 30 minutes per project (~/.cache/hart/eta-nudge)."
 links = [
   { to = "factory/agent/events.py", label = "ETA notes" },
   { to = "factory/agent/ready.py", label = "refusal" },

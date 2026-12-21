@@ -4,9 +4,9 @@
 from __future__ import annotations
 
 import argparse
+import math
 import os
 import re
-import shlex
 import sys
 from collections.abc import Callable, Iterable, Mapping
 from datetime import datetime, timedelta
@@ -22,7 +22,8 @@ hartlib.root.use("factory/agent", root=hartlib.root.find_root(__file__))
 import events  # noqa: E402
 import lanes  # noqa: E402
 
-SUGGEST = "+30m"
+MOVE_BY = timedelta(minutes=30)  # why: the step to move a passed ETA by when no past run says how long one takes
+MOVE_MIN = timedelta(minutes=5)
 NUDGE_EVERY = timedelta(minutes=30)  # why: the owner's limit for the lead's reminder, per project
 RULE = "the dashboard's ETAs are always current (R56)"
 SAME_DAY = timedelta(hours=12)  # why: a bare HH:MM further off than this is a passed time read as tomorrow
@@ -59,40 +60,12 @@ def lane_line_problem(body: str) -> str:
     )
 
 
-def make_command(target: str, values: Mapping[str, Any]) -> str:
-    words = [
-        f"{k}={'1' if v is True else shlex.quote(str(v))}" for k, v in values.items() if v not in ("", None, False, 0)
-    ]
-    return " ".join(["make", target, *words])
-
-
-def ready_rerun(req: Any) -> str:
-    body_file, msg_file = (*req.notes, "", "")[:2]
-    return make_command(
-        "ready",
-        {
-            "TITLE": req.title,
-            "BODY_FILE": body_file,
-            "BODY": "" if body_file else req.body,
-            "FILES": " ".join(req.files),
-            "MSG_FILE": msg_file,
-            "MSG": "" if msg_file or req.msg == req.title else req.msg,
-            "BRANCH": req.branch,
-            "TOPIC": req.topic,
-            "REMOTE": req.remote,
-            "REPLACE_BODY": req.replace_body,
-            "NEW_PR": req.new_pr,
-            "PR": req.pr,
-        },
-    )
-
-
 def ready_gate(req: Any, view: Any, say: Callable[[str], None]) -> None:
     open_body = str(view.body) if view is not None and view.state == "OPEN" else ""
-    # why: the guard cut (owner): make ready warns about the Lane line and the ETA and goes on
+    # why: the guard cut (owner): make ready warns about the Lane line and goes on; a passed ETA moves (gate)
     problems = [lane_line_problem(req.body if not open_body or req.replace_body else open_body)]
     try:
-        lines = gate(lane_of(req.body, open_body), req.eta, ready_rerun(req))
+        lines = gate(lane_of(req.body, open_body), req.eta, left=typical_left("ready"))
     except EtaError as err:
         lines, problems = [], [*problems, str(err)]
     for problem in filter(None, problems):
@@ -119,13 +92,49 @@ def resolve(eta: str, now: datetime, dated: bool = False) -> str:
     return f"{at:%Y-%m-%d %H:%M}" if dated else when
 
 
+def typical_left(command: str, log: Path | None = None) -> timedelta:
+    # why: what is left once make land (or make ready, then make land) runs: the median land and ready runs in the step-timings log
+    import run_progress  # why: here, not at the top: the prompt hook imports this module and never moves an ETA
+
+    secs = sum(run_progress.past("wait", log).get(step, 0.0) for step in ("land-queue", "land-ci"))
+    if command == "ready":
+        secs += sum(run_progress.past("ready", log, common=0.5).values())  # why: a step most runs take
+    if secs <= 0:
+        return MOVE_BY
+    return max(MOVE_MIN, timedelta(minutes=math.ceil(secs / 60)))
+
+
+def move(found: lanes.ProjectEtas, lid: str, now: datetime, folder: Path | None, left: timedelta) -> list[str]:
+    # why: a passed ETA never stops work; it moves forward and the dashboard shows the new one (R56)
+    slug, shown = found.project, found.shown(now)
+    late = [e for e in found.late(now) if not e.lane or e.lane.casefold() == lid.casefold()]
+    # why: the project's head is this lane's ETA when the project shows it; else the project's own ETA moves
+    mine = shown is not None and shown.lane.casefold() == lid.casefold()
+    moved: dict[str, str] = {}
+    for e in late:
+        moved.setdefault(e.lane or (shown.lane if mine and shown else ""), e.eta)
+    if not moved:
+        return []
+    new = lanes.resolve_eta(f"+{math.ceil(left.total_seconds() / 60)}m", now)
+    out = []
+    for lane, old in moved.items():
+        who = f"{slug} {lane}" if lane else slug
+        try:
+            events.append("note", f"ETA {new}", at=now, folder=folder, project=slug, lane=lane, eta=new, source=SOURCE)
+        except OSError as err:
+            out.append(f"{who}: ETA {old} has passed and was not moved ({err}); the command goes on")
+            continue
+        out.append(f"{who}: ETA moved {old} -> {new}")
+    return ["; ".join(out)]
+
+
 def gate(
     lane: tuple[str, str] | None,
     eta: str,
-    rerun: str,
     now: datetime | None = None,
     folder: Path | None = None,
     prs: list[dict[str, Any]] | None = None,
+    left: timedelta = MOVE_BY,
 ) -> list[str]:
     now = now or events.now()
     if eta.strip():
@@ -144,14 +153,7 @@ def gate(
     slug, lid = lane
     evs = recent_events(now, folder)
     found = lanes.open_etas(evs, now, merged(evs, prs)).get(events.project_slug(slug))
-    late = [e for e in (found.late(now) if found else []) if not e.lane or e.lane.casefold() == lid.casefold()]
-    if not late:
-        return []
-    what = "; ".join(f"{slug} {e.lane} ETA {e.eta}" if e.lane else f"{slug}'s ETA {e.eta}" for e in late)
-    raise EtaError(
-        f"{what} has passed, and {RULE}. Nothing was done: run it again with the new ETA (HH:MM or +Nm):\n"
-        f"  {rerun} ETA={SUGGEST}"
-    )
+    return move(found, lid, now, folder, left) if found else []
 
 
 def merged(evs: list[dict[str, Any]], prs: list[dict[str, Any]] | None = None) -> dict[tuple[str, str], datetime]:
