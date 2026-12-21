@@ -196,6 +196,15 @@ class Parity(unittest.TestCase):
         made = next(s.argv for s in ready_tools.CHECKS if s.name == "make static")
         self.assertEqual((*ready_tools.STATIC_WITHOUT, *ready_tools.STATIC_REPEATS), made)
 
+    def test_the_pipeline_map_check_runs_once_in_make_static(self) -> None:
+        # why: D1220-2b96 A item 6; CHECKS ran build_pipeline_map.py --check and make static ran it again
+        static = {line.split()[0]: step_script(line) for line in manifest_lines("--group", "static")}
+        script = static.get("pipeline-map")
+        self.assertEqual("factory/repo/build_pipeline_map.py", script)
+        self.assertNotIn("pipeline-map", ready_tools.STATIC_REPEATS)
+        self.assertEqual([], [s.name for s in ready_tools.CHECKS if script in s.argv])
+        self.assertIn("pipeline-map", self.covered)
+
     def test_the_known_ci_scripts_are_there(self) -> None:
         scripts = ci_scripts()
         for script in (CHECK_SH, GUARDS_SH, "factory/agent/report_cards_gate.py", *NOT_CHECKS):
@@ -281,14 +290,8 @@ class NoWindowsRerun(ReadyCase):
     def setUp(self) -> None:
         super().setUp()
         self.gate = "github: nothing private"
-        self.sent: list[list[str]] = []
         self.said: list[str] = []
         self.portals: list[Path] = []
-
-    def remote_checks(self, repo: Path, argv: list[str], log: Path) -> int:
-        self.sent.append(list(argv))
-        log.write_text("ALL PASSED\n")
-        return 0
 
     def portal(self, repo: Path) -> str:
         self.portals.append(repo)
@@ -296,11 +299,11 @@ class NoWindowsRerun(ReadyCase):
 
     def run_ship(self, remote: bool = False) -> Any:
         self.change()
-        return self.ship(say=self.said.append, remote_checks=self.remote_checks, portal=self.portal, remote=remote)
+        return self.ship(say=self.said.append, portal=self.portal, remote=remote)
 
     def test_a_full_change_on_the_github_gate_runs_no_check_sh(self) -> None:
         shipped = self.run_ship()
-        self.assertEqual(([], []), (self.sent, self.remote_cmds))
+        self.assertEqual([], self.remote_cmds)
         self.assertIsNone(shipped.log)
         self.assertIn(R.ci_skip_line(False), self.said)
         self.assertFalse(any("not run on Windows" in s for s in self.said), self.said)
@@ -314,12 +317,12 @@ class NoWindowsRerun(ReadyCase):
     def test_a_docs_change_runs_neither(self) -> None:
         self.kind = "docs: markdown only"
         self.run_ship()
-        self.assertEqual(([], [], []), (self.sent, self.remote_cmds, self.portals))
+        self.assertEqual(([], []), (self.remote_cmds, self.portals))
 
     def test_the_private_gate_runs_the_plan_checks_the_portal_and_no_check_sh(self) -> None:
         self.gate = "remote: a.txt feeds tools/plan.py, which reads ext:plan (check plan)"
         shipped = self.run_ship()
-        self.assertEqual(([], [], [self.wt]), (self.sent, self.remote_cmds, self.plan_calls))
+        self.assertEqual(([], [self.wt]), (self.remote_cmds, self.plan_calls))
         self.assertEqual((None, True), (shipped.log, shipped.draft))
         self.assertEqual(1, len(self.portals))  # why: no remote check.sh ran its portal job, as on the GitHub gate
         self.assertIn(R.ci_skip_line(False, plan_ran=True), self.said)
@@ -346,6 +349,12 @@ class NoWindowsRerun(ReadyCase):
 
 
 class DefaultPortal(unittest.TestCase):
+    def setUp(self) -> None:
+        # why: no golden site build here, so check.sh's portal job runs (test_ready_golden_portal covers the other way)
+        patch = mock.patch.object(ready_tools, "golden_site", lambda _repo: None)
+        patch.start()
+        self.addCleanup(patch.stop)
+
     def runs(self, code: int, out: str) -> tuple[list[tuple[str, ...]], Any]:
         ran: list[tuple[str, ...]] = []
 

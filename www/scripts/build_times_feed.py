@@ -31,6 +31,13 @@ JOB_DAYS = 14
 EVENT_PRS = {2773: "CI", 2782: "CI"}
 JOB_NAME = re.compile(r"check shard (\d)/3|guards$")
 READY_TOTAL_STEPS = ("start", "commit", "merge", "checks", "tests", "push", "gate", "pr")
+# why: D1220-2b96 A; the waits a make ready run spends (capacity.py's slot and load waits, win_run.sh's Windows slot),
+# why: left out of ready-total and ready-tests and shown as ready-wait. Rows with a run= word are already net of them
+READY_WAITS = ("heavy-slot", "heavy-load", "golden-slot", "win-slot")
+NET_SERIES = (
+    "ready-total",
+    "ready-tests",
+)  # why: their old points held waits; a rebuilt point replaces the one at its time
 LOCAL_STEPS = (
     ("ready-tests", "make ready tests (affected tests only, Mac)", "tests"),
     ("ready-checks", "Local checks (make ready, checks step)", "checks"),
@@ -294,18 +301,44 @@ def ready_runs(rows: list[list[str]]) -> list[list[list[str]]]:
     return runs
 
 
+def waits_of(group: list[list[str]], waits: list[list[str]]) -> tuple[int, int, int]:
+    # why: (seconds the run waited, of them to take off the run's step sum, of them to take off its tests row); a run
+    # why: with a run= word matches its wait rows by it, and its step rows are net already; an older run matches the
+    # why: wait rows of its worktree between its first and last row, the tests row's share up to that row
+    def secs(cols: list[str]) -> int:
+        return int(float(cols[3])) if cols[3] else 0
+
+    run = next((detail(c)["run"] for c in group if detail(c).get("run")), "")
+    if run:
+        return sum(secs(c) for c in waits if detail(c).get("run") == run), 0, 0
+    first, last, place = group[0][0], group[-1][0], group[0][6]
+    # why: a wait row with its own run= word belongs to a newer run, never to this one
+    mine = [c for c in waits if len(c) > 6 and c[6] == place and first < c[0] <= last and not detail(c).get("run")]
+    tests = next((c for c in group if c[2] == "tests"), None)
+    if tests is None:
+        return sum(map(secs, mine)), sum(map(secs, mine)), 0
+    since = max((c[0] for c in group if c[0] < tests[0]), default=first)
+    in_tests = sum(secs(c) for c in mine if since < c[0] <= tests[0])
+    return sum(map(secs, mine)), sum(map(secs, mine)), in_tests
+
+
 def ready_series(rows: list[list[str]]) -> dict[str, list[list]]:
     found: dict[str, list[list]] = {sid: [] for sid, _l, _s in LOCAL_STEPS}
-    found["ready-total"] = []
+    found["ready-total"], found["ready-wait"] = [], []
+    waits = [c for c in rows if c[1] == "wait" and c[2] in READY_WAITS]
     for group in ready_runs(rows):
         steps = {c[2]: c for c in group if c[4] == "ok"}
         if "pr" not in steps or "tests" not in steps:
             continue  # why: a run that stopped early is not a make ready time
-        found["ready-total"].append([group[-1][0], sum(int(float(c[3])) for c in group if c[2] in READY_TOTAL_STEPS)])
+        waited, off, tests_off = waits_of(group, waits)
+        spent = sum(int(float(c[3])) for c in group if c[2] in READY_TOTAL_STEPS)
+        found["ready-total"].append([group[-1][0], max(0, spent - off)])
+        found["ready-wait"].append([group[-1][0], waited])
         for sid, _label, step in LOCAL_STEPS:
             if step not in steps:
                 continue
-            point: list[Any] = [steps[step][0], int(float(steps[step][3]))]
+            took = int(float(steps[step][3])) - (tests_off if step == "tests" else 0)
+            point: list[Any] = [steps[step][0], max(0, took)]
             if step == "tests":
                 # why: what the step ran and how busy the Mac was; rows from before the columns have neither
                 ran, load = number(steps[step], TESTS_COL), number(steps[step], LOAD_COL)
@@ -515,11 +548,12 @@ def attempt_series(rows: list[list[str]]) -> dict[str, list[list]]:
         if (
             len(cols) > 5
             and cols[1] == "ready"
-            and cols[2] == "gate"
+            and cols[2] in ("tests", "gate")
             and cols[4] == "ok"
             and cols[5] in ("hit", "built")
         ):
-            # why: the golden build's own seconds from the detail; the gate row's seconds time the remote run
+            # why: the golden build's own seconds from the detail; the note is on the tests row since D1220-2b96 A
+            # why: (the gate runs inside that step), on the gate row before
             took = detail(cols).get("secs", "")
             found["ready-golden-build"].append([cols[0], int(took) if took.isdigit() else None, cols[5]])
     return found
@@ -598,11 +632,12 @@ def panel_steps(rows: list[list[str]]) -> dict:
     return {"source": "local log", "measured": last or None, "steps": steps}
 
 
-def merge(old: list[list], new: list[list], keep_old: bool) -> list[list]:
-    seen = {tuple(p[:2]) for p in new}
+def merge(old: list[list], new: list[list], keep_old: bool, width: int = 2) -> list[list]:
+    # why: width 1 matches a local point by its time alone, so a figure computed anew (net of waits) replaces the old one
+    seen = {tuple(p[:width]) for p in new}
     out = [list(p) for p in new]
     if keep_old:
-        out += [p for p in old if tuple(p[:2]) not in seen]
+        out += [p for p in old if tuple(p[:width]) not in seen]
     return sorted(out, key=lambda p: (p[0], p[1] or 0))
 
 
@@ -640,7 +675,9 @@ def describe(sid: str) -> tuple[str, str]:
     if sid.startswith("ci-"):
         return ("PR checks (CI wall, pull request runs)" if sid == "ci-pr" else "CI wall, main pushes"), "CI"
     if sid == "ready-total":
-        return "Make ready (whole run)", "local log"
+        return "Make ready (whole run, without waits)", "local log"
+    if sid == "ready-wait":
+        return "Make ready waits (heavy and golden slots, load, Windows slot)", "local log"
     return f"Make {sid.split('-')[0]}, " + sid.split("-")[1], "local log"
 
 
@@ -653,6 +690,7 @@ SERIES_IDS = (
     "ci-shard-3",
     "ci-guards",
     "ready-total",
+    "ready-wait",
     "ready-tests",
     "ready-checks",
     "ready-golden",
@@ -686,7 +724,7 @@ def build(out: Path, days: int, github: bool, log: Path | None) -> dict:
     for sid in SERIES_IDS:
         label, source = describe(sid)
         # why: CI points are re-read from GitHub, local ones are kept from earlier builds when the log is not here
-        points = merge(previous.get(sid, []), fresh.get(sid, []), keep_old=True)
+        points = merge(previous.get(sid, []), fresh.get(sid, []), keep_old=True, width=1 if sid in NET_SERIES else 2)
         if points:
             entry: dict[str, Any] = {"id": sid, "label": label, "source": source, "points": points}
             if scope_of(sid):

@@ -17,7 +17,6 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent", "factory/audit/tests")
-import capacity  # noqa: E402
 import ready_github  # noqa: E402
 import ready_tools  # noqa: E402
 from ready_case import R, ReadyCase  # noqa: E402
@@ -31,60 +30,32 @@ FELL = ready_tools.TrimPlan(True, False, "b" * 40)
 FELL_WITH_RECORDS = ready_tools.TrimPlan(True, True, "b" * 40)
 
 
-def mac(load1: float) -> capacity.Snapshot:
-    return capacity.Snapshot(
-        cores=8, load1=load1, load5=load1, claude=0, max_agents=8, heavy_slots=1, heavy_busy=0, busy_load=None
-    )
-
-
 class RunChecks(unittest.TestCase):
+    # why: D1220-2b96 A; the checks run on the Mac only, one step at a time (a sub-step row each)
     def setUp(self) -> None:
         self.tmp = Path(tempfile.mkdtemp())
-        self.local: list[list[str]] = []
-        self.sent: list[str] = []
+        self.local: list[str] = []
 
-    def remote(self, _repo: Path, argv: Sequence[str], log: Path) -> int:
-        self.sent.append(argv[-1])
-        log.write_text(ready_github.CHECKS_PASSED + "\n", encoding="utf-8")
-        return 0
-
-    def run_checks(self, trim: ready_tools.TrimPlan, busy: bool) -> str:
-        probes = capacity.HeavyProbes(
-            mac=lambda: mac(11.0 if busy else 1.0),
-            box=lambda: capacity.Remote("up", 2, 0, 8, "box"),  # type: ignore[arg-type]
-            sendable=lambda: "",
-        )
-        tools = ready_tools.Tools(
-            log_dir=self.tmp, probes=probes, remote_checks=self.remote, say=lambda _l: None, trim_plan=trim
-        )
-        local = lambda steps: self.local.append([" ".join(s.argv[1:]) for s in steps])  # noqa: E731
+    def run_checks(self, trim: ready_tools.TrimPlan) -> str:
+        tools = ready_tools.Tools(log_dir=self.tmp, say=lambda _l: None, trim_plan=trim)
+        local = lambda steps: self.local.extend(" ".join(s.argv[1:]) for s in steps)  # noqa: E731
         return ready_github.run_checks(self.tmp, tools, STEPS, set(), local)
 
-    def test_fell_with_the_checks_sent_to_windows_drops_habits_and_names_ci(self) -> None:
-        line = self.run_checks(FELL_WITH_RECORDS, busy=True)
-        self.assertEqual([], self.local)
-        self.assertNotIn("check_habits.py", self.sent[0])
-        self.assertNotIn("make static", self.sent[0].replace("--- make static", ""))
-        self.assertIn("factory/agent/ready_tools.py static-without habits", self.sent[0])
-        self.assertIn("check_mypy.py", self.sent[0])
-        self.assertIn("not run on Windows", line)
-        self.assertIn("left to CI's trim-measure and habits jobs", line)
-
     def test_fell_false_keeps_habits(self) -> None:
-        self.assertEqual("", self.run_checks(ready_tools.TrimPlan(base="b" * 40), busy=True))
-        self.assertIn("factory/audit/check_habits.py", self.sent[0])
-        self.assertNotIn("static-without", self.sent[0])
+        self.assertEqual("", self.run_checks(ready_tools.TrimPlan(base="b" * 40)))
+        self.assertIn("factory/audit/check_habits.py", self.local)
 
     def test_fell_with_both_records_here_keeps_habits_on_the_mac(self) -> None:
-        self.assertEqual("", self.run_checks(FELL_WITH_RECORDS, busy=False))
-        self.assertEqual([["factory/audit/check_mypy.py", "factory/audit/check_habits.py", "static"]], self.local)
+        self.assertEqual("", self.run_checks(FELL_WITH_RECORDS))
+        self.assertEqual(["factory/audit/check_mypy.py", "factory/audit/check_habits.py", "static"], self.local)
 
     def test_fell_without_records_drops_habits_on_the_mac(self) -> None:
-        line = self.run_checks(FELL, busy=False)
+        line = self.run_checks(FELL)
         self.assertEqual(
-            [["factory/audit/check_mypy.py", "factory/agent/ready_tools.py static-without habits"]], self.local
+            ["factory/audit/check_mypy.py", "factory/agent/ready_tools.py static-without habits"], self.local
         )
         self.assertIn("not run on the Mac", line)
+        self.assertIn("left to CI's trim-measure and habits jobs", line)
 
     def test_steps_without_habits_leave_nothing_to_ci(self) -> None:
         kept, left = ready_tools.without_habits(STEPS[:1])
@@ -147,25 +118,17 @@ class StaticWithout(unittest.TestCase):
 class ReadyLeavesHabitsToCi(ReadyCase):
     def test_the_skip_line_names_habits_and_no_check_sh_runs_on_the_github_gate(self) -> None:
         said: list[str] = []
-        sent: list[list[str]] = []
         self.gate = "github: nothing private"
-
-        def remote_checks(_repo: Path, argv: Sequence[str], log: Path) -> int:
-            sent.append(list(argv))
-            log.write_text("ALL PASSED\n")
-            return 0
-
         self.change()
         self.ship(
             say=said.append,
             checks=(R.Step(ready_tools.HABITS_STEP, ("false",)), R.Step("ok", ("true",))),
             trim=lambda repo, base, say: ready_tools.TrimPlan(True, False, base),
-            remote_checks=remote_checks,
         )
         self.assertTrue(any(s.startswith("habits ratchet: not run on the Mac") for s in said), said)
         line = next(s for s in said if s.startswith("CI checks make ready skipped"))
         self.assertIn("habits: the test count fell against", line)
-        self.assertEqual(([], []), (sent, self.remote_cmds))  # why: D1214-b34d; CI's habits job gives the verdict
+        self.assertEqual([], self.remote_cmds)  # why: D1214-b34d; CI's habits job gives the verdict
 
     def test_the_remote_gate_skips_the_guards_on_a_fall(self) -> None:
         said: list[str] = []

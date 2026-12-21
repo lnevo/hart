@@ -15,13 +15,10 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from types import ModuleType
-from typing import TYPE_CHECKING
+from typing import Any
 
 from ready_overlap import PR_LIST
 from ready_text import SESSION_ID, SESSION_LIST_HEAD, SESSION_LIST_TAIL, ReadyError
-
-if TYPE_CHECKING:
-    from capacity import HeavyProbes
 
 # why: make ready runs this under $(PY), the repo's venv; a bare python3 lacks the pinned mypy and ruff
 PY = sys.executable
@@ -68,9 +65,9 @@ STATIC = ("make", "static")
 STATIC_WITHOUT = (PY, "factory/agent/ready_tools.py", "static-without")
 # why: lane D (D1214-636a); the static jobs CHECKS ran just before on the same tree, left out of its make static
 STATIC_REPEATS = ("habits", "py-sizes")
+# why: D1220-2b96 A item 6; make static runs the pipeline-map job, so CHECKS has no step of its own for it
 CHECKS = (
     Step("manifest", (PY, "factory/pipeline/manifest.py", "check")),
-    Step("pipeline map check", (PY, "factory/repo/build_pipeline_map.py", "--check")),
     Step("mypy ratchet", (PY, "factory/audit/check_mypy.py")),
     Step("habits ratchet", (PY, "factory/audit/check_habits.py")),
     Step("py sizes", (PY, "factory/audit/check_py_sizes.py")),
@@ -130,8 +127,11 @@ def default_trim(repo: Path, base: str, say: Callable[[str], None]) -> TrimPlan:
     return TrimPlan(True, table.returncode == 0, base)
 
 
-# why: G0 (D1213-8624); a heavy slot, as make snapshot; the base comes last (default_golden adds it)
-GOLDEN_GATE = (PY, "factory/agent/capacity.py", "heavy", "--", PY, "factory/pipeline/snapshot_golden.py", "--base")
+# why: G0 (D1213-8624); a golden-pool slot (D1220-2b96 A: 1 core, 2 slots, no load wait); the base comes last
+GOLDEN_GATE = (
+    *(PY, "factory/agent/capacity.py", "heavy", "--pool", "golden", "--"),
+    *(PY, "factory/pipeline/snapshot_golden.py", "--base"),
+)
 GOLDEN_SCRIPT = "factory/pipeline/snapshot_golden.py"
 
 
@@ -150,17 +150,31 @@ def golden_skip(gold: ModuleType, repo: Path, base: str) -> str:
 
 
 def note_golden(out: str) -> None:
-    # why: lane H2; the gate step's row says whether a golden snapshot was built or came whole from the cache, and
-    # why: for a build the seconds snapshot_golden printed (their sum, without any heavy-slot wait); none for a hit
+    # why: lane H2; the tests step's row (the golden gate runs inside it) and the golden sub-step row say whether a
+    # why: golden snapshot was built or came whole from the cache, and for a build the seconds snapshot_golden printed
     try:
         import run_progress
 
         built = re.findall(r"^(?:base|head) \w+: built in (\d+) s", out, re.M)
-        run_progress.note(
-            "gate", mode="built" if built else "hit", detail=f"secs={sum(map(int, built))}" if built else ""
-        )
+        mode, detail = ("built", f"secs={sum(map(int, built))}") if built else ("hit", "")
+        run_progress.note("tests", mode=mode, detail=detail)
+        run_progress.note("golden", mode=mode, detail=detail, runner=run_progress.SUB_RUNNER)
     except ImportError:
         return
+
+
+def timed_parts(tools: Tools, golden: Callable[..., None], repeat_red: Callable[..., None]) -> None:
+    # why: D1220-2b96 A log gaps; golden, repeat-red and the plan checks each get a sub-step row (tools.substep)
+    def within(name: str, part: Callable[..., None]) -> Callable[..., None]:
+        def run(*args: object) -> None:
+            with tools.substep(name):
+                part(*args)
+
+        return run
+
+    tools.golden = within("golden", golden)
+    tools.repeat_red = within("repeat-red", repeat_red)
+    tools.plan_checks = within("plan-checks", tools.plan_checks)
 
 
 def default_golden(repo: Path, base: str, say: Callable[[str], None]) -> None:
@@ -446,18 +460,14 @@ class Tools:
         Step("github parity", (PY, "factory/ci/github_parity.py", "--git")),
     )
     log_dir: Path = LOG_DIR
-    # why: None (the tests' default) runs the checks on the Mac; ship() sets the real ones
-    probes: HeavyProbes | None = None
     # why: D1214-b34d; None (the tests' default) runs no portal build check; ship() sets default_portal
     portal: Callable[[Path], str] | None = None
-    remote_checks: Callable[[Path, Sequence[str], Path], int] = default_remote_checks
     # why: lane F17; None (the tests' default) has no Mac heavy slot to fall back on; ship() sets default_mac_slot
     mac_slot: Callable[[], str] | None = None
     mac_run: Callable[[Path, Sequence[str], Path], int] = default_mac_run
     # why: lane F42; None (the tests' default) runs no trim gate and keeps habits; ship() sets default_trim
     trim: Callable[[Path, str, Callable[[str], None]], TrimPlan] | None = None
     trim_plan: TrimPlan = TrimPlan()  # why: F42; run_checks leaves habits to CI by it
-    keep_going: bool = False  # why: lane FC; run_checks' Windows script runs every step (fast_checks sets it)
     # why: G0; None (the tests' default) runs no golden contract; ship() sets default_golden
     golden: Callable[[Path, str, str, Callable[[str], None]], None] | None = None
     heavy_cmd: tuple[str, ...] = (HEAVY_CMD,)  # why: F42; ready() sets heavy_cmd(True) for remote_run on fell=true
@@ -466,6 +476,10 @@ class Tools:
     say: Callable[[str], None] = field(default=say_line)
     # why: lane P1; a no-op in the tests, ship() sets run_progress.Steps.step over READY_STEPS
     progress: Callable[[str], None] = field(default=lambda _name: None)
+    # why: D1220-2b96 A log gaps; a no-op in the tests, ship() sets run_progress.Steps.sub (a row per part of a step)
+    substep: Callable[[str], contextlib.AbstractContextManager[None]] = field(
+        default=lambda _name: contextlib.nullcontext()
+    )
     detail: Callable[[str], None] | None = None  # why: None sends the step lines to `say` (make ready VERBOSE=1)
     clock: Callable[[], str] = field(default=lambda: time.strftime("%Y-%m-%d %H:%M"))
     eta_gate: Callable[..., None] = field(default=lambda *a: load("eta.py").ready_gate(*a, error=ReadyError))
@@ -538,8 +552,74 @@ PORTAL = Step("portal build", ("env", *GUARDS_RAN[1:], "CHECK_ONLY=^portal( |$)"
 PORTAL_TIMEOUT = 900  # why: the job took 14 to 64 s in the timings log; a hung build must not stall make ready
 
 
-def default_portal(repo: Path) -> str:
-    # why: check.sh's portal job keeps its skip rule (portal_inputs.py exit 3), named "portal skipped: <why>" then
+# why: D1220-2b96 A item 3; golden.toml's site step and the folder it keeps, and check.sh's skip rule for the portal job
+GOLDEN_SITE = "site"
+PORTAL_INPUTS = (PY, "factory/audit/portal_inputs.py")
+NO_SITE_INPUT = 3
+PORTAL_JOB = (PY, "factory/pipeline/manifest.py", "jobs", "check")
+
+
+def portal_dist(repo: Path, site: Path) -> tuple[str, ...]:
+    # why: check.sh's own portal line from the manifest (so the script is the one checks.toml names), on the built site
+    found = next((shlex.split(x)[1:] for x in lines(run(repo, *PORTAL_JOB)) if x.split()[0] == "portal"), [])
+    if not found:
+        raise ReadyError(f"{shlex.join(PORTAL_JOB)} lists no portal job")
+    head = PY if found[0] in ("python3", "{python}") else found[0]
+    return (head, *found[1:], "--dist", str(site))
+
+
+def golden_site(repo: Path, gold: ModuleType | None = None, gate: Any = None) -> Path | None:
+    # why: the site the golden gate built at HEAD (a clean copy of the commit, --require-mirrors); None when it built
+    # why: none here: the gate skipped, a step failed, or the site step came from the base (its inputs unchanged)
+    if gold is None:
+        if not (repo / GOLDEN_SCRIPT).is_file():
+            return None
+        try:
+            gold = load(repo / GOLDEN_SCRIPT)
+        except (OSError, ImportError, SystemExit):  # why: its import-time sys.exit (no hartlib) falls back to a build
+            return None
+    gate = gate or gold.Gate()
+    try:
+        folder = gate.cache / gold.cache_key(git(repo, "rev-parse", "HEAD"), gate.engine)
+        steps = gold.so.read_manifest(folder / gold.so.MANIFEST_NAME).steps
+    except (OSError, ReadyError, gold.so.SnapshotError):
+        return None
+    site = next((s for s in steps if s.name == GOLDEN_SITE), None)
+    built = site is not None and site.why != gold.REUSED and all(s.status == "ok" for s in steps)
+    return folder / GOLDEN_SITE if built and (folder / GOLDEN_SITE / "index.html").is_file() else None
+
+
+def portal_on(repo: Path, site: Path, find_site: Callable[[Path], Path | None]) -> str:
+    # why: "" sends default_portal to check.sh's own build: the cache entry went (pruned) while the check read it
+    try:
+        if os.environ.get("PORTAL_CHECK") != "1":  # why: check.sh's override of the skip rule, honoured the same way
+            gate = subprocess.run(PORTAL_INPUTS, cwd=repo, capture_output=True, text=True, timeout=PORTAL_TIMEOUT)
+            if gate.returncode == NO_SITE_INPUT:
+                return f"{PORTAL.name}: portal skipped: {gate.stdout.strip()} (PORTAL_CHECK=1 runs it)"
+        try:
+            argv = portal_dist(repo, site)
+        except ReadyError:
+            return ""  # why: the manifest did not name the job; check.sh's own portal job then decides
+        done = subprocess.run(argv, cwd=repo, capture_output=True, text=True, timeout=PORTAL_TIMEOUT)
+    except subprocess.TimeoutExpired as exc:
+        raise ReadyError(f"{PORTAL.name} stopped after {PORTAL_TIMEOUT} s; GitHub's check does not run it") from exc
+    if done.returncode != 0:
+        if find_site(repo) != site:
+            return ""
+        out = (done.stdout + done.stderr).strip()
+        raise ReadyError(
+            f"{PORTAL.name} failed ({done.returncode}) on the golden site {site}; GitHub's check does not run it:\n"
+            f"{out[-4000:]}"
+        )
+    return f"{PORTAL.name}: passed on the golden gate's site build ({site.parent.name[:12]})"
+
+
+def default_portal(repo: Path, find_site: Callable[[Path], Path | None] | None = None) -> str:
+    # why: the golden gate's site when it built one at HEAD, else check.sh's portal job, which keeps its skip rule
+    # why: (portal_inputs.py exit 3), named "portal skipped: <why>" then
+    find_site = find_site or golden_site
+    if (site := find_site(repo)) is not None and (on_golden := portal_on(repo, site, find_site)):
+        return on_golden
     try:
         done = subprocess.run(PORTAL.argv, cwd=repo, capture_output=True, text=True, timeout=PORTAL_TIMEOUT)
     except subprocess.TimeoutExpired as exc:

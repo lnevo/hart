@@ -82,6 +82,7 @@ GIT_TIMEOUT = 120
 FEED_TIMEOUT = 240  # why: the feed's GitHub reads are capped (build_times_feed.JOB_CAP), one run is a few calls
 FEED = "www/admin/data/build-times.json"  # why: refreshed in the main checkout after each fast-forward, never committed here
 BASE = "main"
+WARM = "factory/agent/golden_warm.py"  # why: started after each fast-forward (warm_golden)
 SWEEP_REPORT = "sweep.json"  # why: beside the log, where owner_notify.SWEEP_REPORT reads it
 
 Run = Callable[..., "subprocess.CompletedProcess[str]"]
@@ -196,7 +197,7 @@ def after_land(
 ) -> list[str]:
     """The land job's housekeeping after a merge: the sweep and the progress prune, as lines; never raises.
     `landed` is the merged branch once main's push run is green: its worktree goes without the grace wait."""
-    ff = fast_forward_main(root, run=run)[1] + refresh_feed(root, run)
+    ff = fast_forward_main(root, run=run)[1] + refresh_feed(root, run) + warm_golden(root, run)
     try:
         with held(lock) as got:
             if not got:
@@ -368,6 +369,25 @@ def refresh_feed(root: Path, run: Run = run_cmd) -> list[str]:
         return [f"build-times feed: not refreshed ({type(err).__name__}: {err})"]
 
 
+def warm_golden(root: Path, run: Run = run_cmd) -> list[str]:
+    # why: D1220-2b96 A item 4; main's golden snapshot is built in the background once the main checkout holds main's
+    # why: tip, so a PR's make ready finds its base cached; one line, never raises, only from a clean main checkout
+    try:
+        main = MainCheckout.of(root, run)
+    except GIT_FAILED:
+        return []  # why: no main checkout found; the fast-forward's line already says why
+    try:
+        script = main.path / WARM
+        if not script.is_file():
+            return []  # why: a checkout from before golden_warm.py (and a test repo) has nothing to start
+        if why := main.blocker():
+            return [f"golden warm: not started: {why}"]
+        done = run([sys.executable, str(script), "start"], cwd=main.path, timeout=GIT_TIMEOUT)
+        return [(done.stdout + done.stderr).strip() or f"golden warm: start exit {done.returncode}"]
+    except GIT_FAILED as err:  # why: the flow it rides on must not fail for a warm build
+        return [f"golden warm: not started ({type(err).__name__}: {err})"]
+
+
 def main_state(root: Path, run: Run = run_cmd) -> str:
     try:
         main = MainCheckout.of(root, run)
@@ -439,7 +459,7 @@ def run_all(
         ok, lines = tidy(root, dry_run, run, entries=entries)
         lines += [] if dry_run else save_report(entries, log.with_name(SWEEP_REPORT))
         ok_f, ff_lines = fast_forward_main(root, dry_run, run)
-        ff_lines += [] if dry_run else refresh_feed(root, run)
+        ff_lines += [] if dry_run else refresh_feed(root, run) + warm_golden(root, run)
         ok_b, branch_lines = prune_branches(main_checkout(root), dry_run, run)
         ok_d, batch_lines = step("dependabot batch", batch_command(root, dry_run), root, BATCH_TIMEOUT, run)
         ok_n, notice_lines = step("owner notices", notify_command(root, dry_run), root, NOTIFY_TIMEOUT, run)

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import os
 import sys
 import tempfile
 import unittest
@@ -36,6 +37,12 @@ class Recorders(unittest.TestCase):
         patch = mock.patch.object(P, "ready_path", return_value="")  # why: ready rows are checked without a path word
         patch.start()
         self.addCleanup(patch.stop)
+        # why: a make ready run that runs this suite sets its own run id, which would join these rows
+        env = mock.patch.dict(os.environ)
+        env.start()
+        self.addCleanup(env.stop)
+        for name in (P.RUN_ENV, P.WAITS_ENV):
+            os.environ.pop(name, None)
 
     def test_a_start_that_went_on_is_ran_and_one_that_stopped_is_refused(self) -> None:
         P.record("ready", "start", 3, "ok", self.log)
@@ -100,17 +107,24 @@ class Recorders(unittest.TestCase):
             T.landed(3, True, "", bad / "log.tsv")
         self.assertLessEqual(len(err.getvalue().splitlines()), 2)
 
-    def test_the_golden_gate_writes_hit_or_built_in_the_gate_row(self) -> None:
+    def test_the_golden_gate_writes_hit_or_built_in_the_tests_row_and_its_own_part_row(self) -> None:
+        # why: D1220-2b96 A; the golden gate runs inside the tests step, so its note is on that row, not the gate's
         ready_tools.note_golden("base abc123: reused\nhead def456: reused")
-        P.record("ready", "gate", 5, "ok", self.log)
+        P.record("ready", "tests", 5, "ok", self.log)
+        P.record(P.SUB_RUNNER, "golden", 4, "ok", self.log)
         ready_tools.note_golden("base abc123: reused\nhead def456: built in 40 s\nbase abc123: built in 2 s")
+        P.record("ready", "tests", 5, "ok", self.log)
+        P.record(P.SUB_RUNNER, "golden", 4, "ok", self.log)
+        P.record("ready", "tests", 5, "ok", self.log)
         P.record("ready", "gate", 5, "ok", self.log)
-        P.record("ready", "gate", 5, "ok", self.log)
-        self.assertEqual([c[5] for c in cols(self.log)], ["hit", "built", ""])
+        self.assertEqual([(c[2], c[5]) for c in cols(self.log)],
+                         [("tests", "hit"), ("golden", "hit"), ("tests", "built"), ("golden", "built"),
+                          ("tests", ""), ("gate", "")])  # fmt: skip
         self.assertEqual(T.detail_of(cols(self.log)[0]), {})
-        self.assertEqual(T.detail_of(cols(self.log)[1]), {"secs": "42"})
+        self.assertEqual(T.detail_of(cols(self.log)[2]), {"secs": "42"})
+        self.assertEqual(T.detail_of(cols(self.log)[3]), {"secs": "42"})
         with mock.patch.object(P, "PENDING", {}):
-            self.assertEqual(P.marks("ready", "gate", "ok"), ("", ""))
+            self.assertEqual(P.marks("ready", "tests", "ok"), ("", ""))
 
 
 if __name__ == "__main__":

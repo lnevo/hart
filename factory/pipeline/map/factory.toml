@@ -2206,6 +2206,29 @@ links = [
   { to = "factory/agent/worktrees.py", label = "runs sweep" },
   { to = "factory/agent/progress_prune.py", label = "runs prune" },
   { to = "factory/agent/owner_notify.py", label = "runs check (hourly)" },
+  { to = "factory/agent/golden_warm.py", label = "starts after the fast-forward" },
+]
+
+[[node]]
+id = "factory/agent/golden_warm.py"
+label = "golden_warm.py"
+kind = "generator"
+status = "live"
+path = "factory/agent/golden_warm.py"
+desc = "Builds main's golden snapshot when main moves (D1220-2b96 A): housekeeping.py runs `golden_warm.py start` after make land and the hourly run fast-forward the main checkout, which starts snapshot_golden.py's base build of origin/main in the background in a golden-pool slot (capacity.py heavy --pool golden, log ~/.cache/hart/golden-warm.log), so a PR's make ready finds its base cached. It builds only when the checkout's engine files equal the commit's (they are in the cache key), one build at a time (a lock), and records its seconds (runner golden-warm)."
+links = [
+  { to = "factory/pipeline/snapshot_golden.py", label = "base build" },
+]
+
+[[node]]
+id = "factory/agent/portal_skip.py"
+label = "portal_skip.py"
+kind = "generator"
+status = "live"
+path = "factory/agent/portal_skip.py"
+desc = "The status portal's minute build is skipped while its watched inputs are unchanged (D1220-2b96 A): deploy_hartrailroad.sh --portal runs `portal_skip.py check`, which hashes git's branch and remote tips, the worktree list, the events folder, the step-timings log, the progress notes, the network data, the API jobs folder and ledger, the hook blocks, the report cards' daily folder and the rc dumps (each by the env name the status build reads it by), and exits 3 (skip) when they equal the last uploaded build's and that build is under 3 minutes old (HART_PORTAL_MAX_AGE); `done` records them after a good upload. GitHub's PR states, the host load and the layout lamps are read live, so they show at most 3 minutes late."
+links = [
+  { to = "www/scripts/deploy_hartrailroad.sh", label = "build skip (exit 3)" },
 ]
 
 [[node]]
@@ -2265,7 +2288,7 @@ label = "capacity.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/capacity.py"
-desc = "make capacity: free agent and heavy-job slots from cores, 1-minute load and busy Claude processes (claude_busy.py; idle ones do not count against HART_MAX_AGENTS, and an unread process list holds at it), and free Windows slots (win_run.sh's slot folders in /tmp, a 3 s probe of the box); `capacity.py heavy -- CMD` runs CMD holding a heavy-job lock (make panels, make panelpro-test), and with --remote-ok (make test, make panels CHECK=1) sends the checkout's commit, pushed or not, with nothing uncommitted or untracked, to make remote when the Mac is busy (1-minute load over 3/8 of the cores or no heavy room; with HART_BUSY_LOAD set, only a load over it) and a Windows slot is free; otherwise it runs on the Mac. --can heavy names the host a remote-ok job would get. Replaces the fixed session cap."
+desc = "make capacity: free agent and heavy-job slots from cores, 1-minute load and busy Claude processes (claude_busy.py; idle ones do not count against HART_MAX_AGENTS, and an unread process list holds at it), and free Windows slots (win_run.sh's slot folders in /tmp, a 3 s probe of the box); `capacity.py heavy -- CMD` runs CMD holding a heavy-job lock (make panels, make panelpro-test; 4 cores), `--pool golden` one of 2 golden locks (make ready's golden gate; 1 core, no load wait); heavy jobs are counted by those locks weighted by their cores, the 1-minute load only an overload guard (over HART_BUSY_LOAD, default the core count), waited for before a lock is taken; with --remote-ok (make test, make panels CHECK=1) it sends the checkout's commit, pushed or not, with nothing uncommitted or untracked, to make remote when the Mac is busy (the load over the guard or no heavy room; with HART_BUSY_LOAD set, only the load) and a Windows slot is free; otherwise it runs on the Mac. --can heavy names the host a remote-ok job would get. Replaces the fixed session cap."
 
 [[node]]
 id = "factory/agent/claude_busy.py"
@@ -2284,7 +2307,7 @@ label = "run_tests.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/run_tests.py"
-desc = "make test TESTS=\"<folder or file> ...\" [LOCAL=1]: unit test folders (unittest discover) or files through `capacity.py heavy --remote-ok`, so they run on the Mac when it is not busy and on the Windows box (win_run.sh) when it is busy (capacity.py: load, or no heavy room with HART_BUSY_LOAD unset) and the checkout has no uncommitted or untracked files; --here runs them in place, which is what the slot or the box runs."
+desc = "make test TESTS=\"<folder or file> ...\" [LOCAL=1]: unit test folders (unittest discover) or files through `capacity.py heavy --remote-ok`, so they run on the Mac when it is not busy and on the Windows box (win_run.sh) when it is busy (capacity.py: the load over its overload guard, or no heavy room with HART_BUSY_LOAD unset) and the checkout has no uncommitted or untracked files; --here runs them in place, which is what the slot or the box runs."
 links = [
   { to = "factory/agent/capacity.py", label = "heavy slot or Windows" },
   { to = "factory/agent/run_progress.py", label = "progress lines" },

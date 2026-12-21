@@ -16,12 +16,14 @@ from hartlib import root  # noqa: E402
 
 with unittest.mock.patch.object(sys, "path", list(sys.path)):
     root.use("tools/hosts/tests")
-    from test_deploy_preflight import PI, REDEPLOY, ROOT, DeployHarness
+    from test_deploy_preflight import PI, DeployHarness
 
 HELD = "Refusing to deploy: the deploy lock is held: site deploy by hart-99"
 
 
 class LayoutDeployLockTest(DeployHarness):
+    real_holds = True
+
     def setUp(self) -> None:
         super().setUp()
         self.holds = self.tmp / "holds"
@@ -59,8 +61,8 @@ class LayoutDeployLockTest(DeployHarness):
     def test_a_redeploy_refused_by_the_lock_leaves_no_temp_folder(self) -> None:
         self.hold()
         done = subprocess.run(
-            ["bash", str(REDEPLOY), "HEAD", "--allow-unmerged", "--pi"],
-            cwd=ROOT,
+            ["bash", str(self.tree / "tools/hosts/redeploy_commit.sh"), "HEAD", "--allow-unmerged", "--pi"],
+            cwd=self.tree,
             env=self.env,
             capture_output=True,
             text=True,

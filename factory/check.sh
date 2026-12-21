@@ -348,8 +348,8 @@ for pass in slow rest; do
     later "${line%% *}" run_line "$line"
   done
 done
-# The longest jobs start first, so none of them waits behind the quick ones: the Layout Editor job, unit-jmri, then
-# the per-file guard and host jobs, with the files in SLOW of each folder (each 10-20 s) ahead of the rest.
+# The longest jobs start first, none waiting behind the quick ones: the Layout Editor job, unit-portal (one process,
+# about 110 s), unit-jmri, then the per-file guard and host jobs, the files in SLOW of each folder (10-20 s each) first.
 SLOW=" test_worktrees.py test_panelpro_wrappers.py test_deploy_stage.py test_deploy_gates.py test_deploy_preflight.py "
 SLOW+="test_redeploy_commit.py test_deploy_gates_ship.py "
 SLOW+="test_main_panel_names_copies.py "
@@ -367,6 +367,7 @@ slow_first() {
 # PYTHONPATH is extended inside the job (bash execs python: one process)
 # shellcheck disable=SC2016  # expanded by the inner bash
 unit "unit-guards layout-editor ($LE_TESTS)" bash -c 'PYTHONPATH="factory/audit/tests${PYTHONPATH:+:$PYTHONPATH}" exec "$PY" -m unittest -b -q '"$LE_TESTS"
+unit unit-portal "$PY" -m unittest discover -b -q -s www/scripts/tests
 for line in "${STATIC_LINES[@]}"; do
   [[ "${line%% *}" == panels-* ]] && continue
   later "${line%% *}" run_line "$line"
@@ -436,7 +437,6 @@ unit unit-hartlib "$PY" -m unittest discover -b -q -s tools/hartlib/tests
 unit "unit-hartlib layout" "$PY" -m unittest discover -b -q -s tools/hartlib/src/hartlib/layout/tests
 unit "unit-hartlib ops" "$PY" -m unittest discover -b -q -s ops/lib/hartops/tests
 unit_folder unit-anyrail jmri/build/anyrail/tests
-unit unit-portal "$PY" -m unittest discover -b -q -s www/scripts/tests
 # Car cards, intake and publications. Uses ops/hart-ops/.venv when it exists; a checkout
 # without it (a worktree) skips, CI installs ops/hart-ops/requirements-test.txt.
 if [[ -n "${CI:-}" ]] || "$HOPS_PY" -c "import numpy, scipy, docx, pytesseract" 2>/dev/null; then

@@ -54,7 +54,6 @@ class Fallback(ReadyCase):
         self.change()
         made: dict[str, Any] = dict(
             say=self.said.append,
-            remote_checks=self.windows,
             mac_slot=lambda: self.mac_busy,
             mac_run=self.mac_run,
             remote=True,  # why: D1220-9fd5 A; only REMOTE=1 runs the full check.sh, with its box-down fallback

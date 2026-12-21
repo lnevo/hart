@@ -74,7 +74,10 @@ ROSTER = (
     '<locomotive id="a" fileName="a.xml" dccAddress="3"/>\n</roster></roster-config>\n'
 )
 
-_TREE: Path | None = None
+# why: the deploy lock tests need the real lock; this stand-in runs this checkout's holds.py, which finds its imports
+REAL_HOLDS_PY = f"import runpy\nrunpy.run_path({str(REPO / 'factory/agent/holds.py')!r}, run_name='__main__')\n"
+
+_TREES: dict[bool, Path] = {}
 
 
 def git(tree: Path, *args: str) -> str:
@@ -105,7 +108,7 @@ def write(tree: Path, rel: str, text: str, mode: int | None = None) -> None:
         path.chmod(mode)
 
 
-def build(tree: Path) -> Path:
+def build(tree: Path, holds: bool = False) -> Path:
     tree.mkdir(parents=True)
     shutil.copytree(
         REPO / "tools/hosts",
@@ -116,7 +119,7 @@ def build(tree: Path) -> Path:
     for name in ("load_env.sh", "defaults.env", "repo_python.sh"):
         shutil.copy2(REPO / "tools/env" / name, tree / "tools/env" / name)
     for rel in PLACEHOLDER_PY:
-        write(tree, rel, NOOP_PY)
+        write(tree, rel, REAL_HOLDS_PY if holds and rel == "factory/agent/holds.py" else NOOP_PY)
     write(tree, "tools/hosts/deploy/stage.sh", STAGE_RECORDER, 0o755)
     write(tree, "tools/hosts/deploy/ship_mac.sh", SHIP_MAC_RECORDER, 0o755)
     write(tree, "jmri/layouts/hart/output/tables.xml", "<x/>\n")
@@ -133,13 +136,12 @@ def build(tree: Path) -> Path:
     return tree
 
 
-def get() -> Path:
-    global _TREE
-    if _TREE is None:
+def get(holds: bool = False) -> Path:
+    if holds not in _TREES:
         base = Path(tempfile.mkdtemp(prefix="hart-small-tree-"))
         atexit.register(shutil.rmtree, base, True)
-        _TREE = build(base / "hart")
-    return _TREE
+        _TREES[holds] = build(base / "hart", holds)
+    return _TREES[holds]
 
 
 def status(tree: Path) -> str:

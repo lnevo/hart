@@ -15,7 +15,7 @@ static:  ## Quick local checks before a push or make remote: check.sh's static g
 	$(if $(filter changed,$(value TESTS)),$(PY) factory/ci/changed_tests.py)
 
 .PHONY: test
-test:  ## Unit test folders or files in a heavy slot: make test TESTS="tools/hosts/tests factory/audit/tests/test_x.py" [LOCAL=1]; when the Mac is busy (load over HART_BUSY_LOAD, default 3/8 of the cores) and a Windows slot is free, a checkout with no uncommitted or untracked files runs them on the Windows box, pushed or not (make remote's path), else they run on the Mac; LOCAL=1 keeps them on the Mac
+test:  ## Unit test folders or files in a heavy slot: make test TESTS="tools/hosts/tests factory/audit/tests/test_x.py" [LOCAL=1]; when the Mac is busy (its heavy slot is taken, or the load is over HART_BUSY_LOAD, default the core count) and a Windows slot is free, a checkout with no uncommitted or untracked files runs them on the Windows box, pushed or not (make remote's path), else they run on the Mac; LOCAL=1 keeps them on the Mac
 	@$(if $(strip $(value TESTS)),:,echo 'make test: set TESTS="<tests folder or file> ..."' >&2; exit 2)
 	@$(PY) factory/agent/run_tests.py $(if $(filter 1 yes true,$(value LOCAL)),--local) $(call sh_args,TESTS)
 
