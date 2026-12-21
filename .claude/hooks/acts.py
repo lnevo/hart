@@ -9,7 +9,7 @@ from subagent_interp import script_index
 
 HTTP_CLIENTS = {"curl", "wget", "http", "https", "xh"}
 INTERPRETER = re.compile(r"python[\d.]*|node|perl|ruby")
-REDIRECT_OUT = re.compile(r"\d*>>?\|?")
+REDIRECT_OUT = re.compile(r"(?:\d*|&)>>?\|?")
 QUIET_TARGETS = {"/dev/null", "/dev/stdout", "/dev/stderr"}
 
 
@@ -49,7 +49,8 @@ def part_text(found: Sequence[SimpleCommand], cmd: SimpleCommand, line: str) -> 
     # why: no parts, so the whole line counts
     if cmd.part < 0:
         return line
-    return "\n".join(" ".join(c.words) + "\n" + c.stdin for c in found if c.part == cmd.part)
+    fed = feeders(found, cmd)
+    return "\n".join(" ".join(c.words) + "\n" + c.stdin for c in found if c.part == cmd.part or c in fed)
 
 
 def feeders(found: Sequence[SimpleCommand], cmd: SimpleCommand) -> list[SimpleCommand]:
@@ -62,13 +63,26 @@ def feeders(found: Sequence[SimpleCommand], cmd: SimpleCommand) -> list[SimpleCo
         part -= 1
         before = [c for c in found if c.part == part]
         out += before
-        reads = any(c.input_unseen for c in before)
+        # why: a part with no command (the `}` closing a group) passes the pipe on to the part before it
+        reads = any(c.input_unseen for c in before) if before else True
     return out
 
 
+def with_input(found: Sequence[SimpleCommand], cmd: SimpleCommand, text: str) -> str:
+    # why: xargs or a pipe can hand a command its topic, URL or code; the feeding commands' text then counts
+    if not text and not INTERPRETER.fullmatch(program(cmd)):
+        return text
+    if not (cmd.input_unseen or cmd.from_input):
+        return text
+    fed = feeders(found, cmd)
+    return "\n".join([text, *(" ".join(c.words) + "\n" + c.stdin for c in fed)])
+
+
 def remote_operand(args: Sequence[str]) -> bool:
-    # why: scp and rsync read an operand as host:path when a colon stands before its first slash
-    return any(not a.startswith("-") and (a.startswith("rsync://") or ":" in a.split("/", 1)[0]) for a in args)
+    # why: scp and rsync read an operand as host:path when a colon stands before its first slash; a host part the
+    # why: text does not show ($VAR, $(...), backticks) may be a host
+    heads = [a.split("/", 1)[0] for a in args if not a.startswith("-")]
+    return any(a.startswith("rsync:") or ":" in a or "$" in a or "`" in a for a in heads)
 
 
 def written_files(words: Sequence[str]) -> list[str]:

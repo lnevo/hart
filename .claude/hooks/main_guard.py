@@ -57,8 +57,8 @@ UNSHOWN = re.compile(r"[$`{}*?\[]")
 FIELD_TOPIC = "track/cmd"
 FIELD_PUBLISHERS = {"mosquitto_pub"}
 # Commands that publish text: commits, tags, notes, PRs, issues, comments, reviews and releases.
-GH_PUBLISHING = {("pr", v) for v in ("create", "edit", "comment", "review")} | {
-    ("issue", v) for v in ("create", "edit", "comment")
+GH_PUBLISHING = {("pr", v) for v in ("create", "edit", "comment", "review", "close", "merge")} | {
+    ("issue", v) for v in ("create", "edit", "comment", "close")
 }
 GH_PUBLISHING |= {("release", "create"), ("release", "edit")}
 FILE_FLAGS = ("-F", "--file", "--body-file", "--notes-file")
@@ -586,9 +586,10 @@ def line_problem(command: str, cwd: str = "") -> Found | None:
 
 
 def field_publish(command: str) -> bool:
-    for cmd in acts.commands(command):
+    found = acts.commands(command)
+    for cmd in found:
         text = " ".join(cmd.words) if acts.program(cmd) in FIELD_PUBLISHERS else acts.inline_code(cmd)
-        if FIELD_TOPIC in text:
+        if FIELD_TOPIC in acts.with_input(found, cmd, text):
             return True
     return False
 

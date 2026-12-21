@@ -16,7 +16,7 @@ OWNER_RUNS = (
 FLAG_NAMES = re.compile(r"\.hart_operating|HART_OPERATING_FLAG")
 READERS = {"cat", "ls", "stat", "head", "tail", "grep", "rg", "test", "[", "wc", "file"}
 COPIERS = {"cp", "mv", "ln", "install", "rsync", "ditto", "tee", "dd", "scp"}
-WRITERS = COPIERS | {"rm", "unlink", "touch", "truncate", "chmod", "chflags"}
+SOURCES = {"source", "."}
 CONTENT = {"sed", "awk", "tr", "cut", "git", "base64", "xxd"}  # why: with a redirect to a file, a copy
 LAYOUT_PATH = re.compile(r"/json/(turnouts?|signal\w*|routes?|lights?)\b", re.I)
 # why: httpie and xh items (state:=4) make the request a POST
@@ -35,7 +35,8 @@ def jmri_write(command: str) -> bool:
 
 def layout_write(command: str) -> bool:
     # why: the act, not the text: an HTTP client's words or an interpreter's code; a heredoc for cat or a file is not
-    return any(jmri_write(acts.own_text(cmd)) for cmd in acts.commands(command))
+    found = acts.commands(command)
+    return any(jmri_write(acts.with_input(found, cmd, acts.own_text(cmd))) for cmd in found)
 
 
 def _git_common(path: str) -> str:
@@ -143,11 +144,11 @@ def mimic_start(command: str) -> bool:
 
 
 def _script_args(cmd: shell_parse.SimpleCommand) -> list[str] | None:
-    # why: operating.sh run as the program, or as a shell's script (bash tools/hosts/operating.sh on)
+    # why: operating.sh run as the program, a shell's script or sourced (bash or . tools/hosts/operating.sh on)
     words = list(cmd.words)
     if acts.program(cmd) == "operating.sh":
         return words[1:]
-    if acts.program(cmd) in shell_parse.SHELLS:
+    if acts.program(cmd) in shell_parse.SHELLS | SOURCES:
         ops = shell_parse.operands(words[1:])[0]
         if ops and base(ops[0]) == "operating.sh":
             return ops[1:]
@@ -159,7 +160,7 @@ def _grant_act(cmd: shell_parse.SimpleCommand, own: str) -> str | None:
     names = {base(w) for w in words[1:]}
     flag_named = any(FLAG_NAMES.search(w) for w in words[1:])
     written = acts.written_files(words)
-    if any(FLAG_NAMES.search(t) or base(t) == "operating.sh" for t in written) or (name in WRITERS and flag_named):
+    if any(FLAG_NAMES.search(t) or base(t) == "operating.sh" for t in written) or (name not in READERS and flag_named):
         return "this writes the Yardmaster flag file or operating.sh; " + OWNER_RUNS.format(args="...")
     copies = name in COPIERS or (name in READERS | CONTENT and written)
     if "operating.sh" in names and copies:

@@ -4,8 +4,9 @@ import re
 from typing import Literal
 
 # why: owner Q1 (jobs/guard-cut/DESIGN.md): merges, approvals, repo and release changes publish; other gh writes pass
-GH_PUBLISH = {("pr", "merge")} | {("repo", v) for v in ("edit", "delete", "archive", "rename", "transfer")}
-GH_PUBLISH |= {("release", v) for v in ("create", "edit", "delete", "upload")}
+GH_PUBLISH = {("pr", "merge")} | {("repo", v) for v in ("create", "edit", "delete", "archive", "rename", "transfer")}
+GH_PUBLISH |= {("release", v) for v in ("create", "edit", "delete", "delete-asset", "upload")}
+GH_PUBLISH |= {(kind, v) for kind in ("secret", "variable") for v in ("set", "delete")}
 GH_APPROVE = {"--approve", "-a"}
 GH_VALUE_OPTIONS = {"-R", "--repo"}
 GH_API_FILTERS = {"-q", "--jq", "-t", "--template"}
