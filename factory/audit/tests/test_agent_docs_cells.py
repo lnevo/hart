@@ -168,7 +168,8 @@ class ErrorTest(unittest.TestCase):
             mock.patch.object(DOCS, "cell_files", return_value=["wiki/gone.md"]),
             mock.patch("builtins.print") as out,
         ):
-            self.assertEqual(DOCS.main(), 1)
+            # why: exit 2, an error; exit 1 (a finding) is only a notice in check.sh and guards.sh (owner Q5)
+            self.assertEqual(DOCS.main(), 2)
         self.assertIn("FAIL wiki/gone.md: cannot read", out.call_args[0][0])
 
 

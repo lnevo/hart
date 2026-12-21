@@ -524,7 +524,7 @@ def main() -> int:
         problems += agents_growth()
     except AgentDocsError as err:
         print(f"FAIL {err}")
-        return 1
+        return 2  # why: an error, not a finding; check.sh and guards.sh take exit 1 as a notice (owner Q5)
     for line in problems:
         print(f"FAIL {line}")
     if not problems:

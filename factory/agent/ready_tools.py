@@ -68,7 +68,8 @@ HOPS_PY = "ops/hart-ops/.venv/bin/python"
 # why: the guard cut (owner Q2): the R26 check and boundaries (runs_in = "ready" in checks.toml) stop make ready
 LIGHT = (
     Step("public text", (HOPS_PY, "factory/audit/check_public_text.py")),
-    Step("boundaries", (PY, "factory/audit/check_boundaries.py")),
+    # why: its NOTICE lines (a row added to the baseline, owner Q5) reach the author, as CI no longer runs it
+    Step("boundaries", (PY, "factory/audit/check_boundaries.py"), show_output=True),
 )
 # why: lane P1; make ready's steps in order: a progress line each and a step-timings record (run_progress.py)
 READY_STEPS = ("start", "commit", "merge", "checks", "tests", "push", "gate", "pr")

@@ -28,6 +28,7 @@ G_PY = (
     "said = lambda key: sys.argv[1] in os.environ.get(key, '').split()\n"
     "print('NOTICE: rose in', sys.argv[1]) if said('NOTICE_LINES') else None\n"
     "if said('CRASH_GUARDS'):\n    raise RuntimeError('crash')\n"
+    "if said('NOHART_GUARDS'):\n    sys.exit('no tools/hartlib/src above tools/g.py')\n"
     "sys.exit(2 if said('EXIT2_GUARDS') else said('FAIL_GUARDS'))\n"
 )
 RATCHETS = ("py-sizes", "habits", "agent-docs", "factory-ceiling")
@@ -147,7 +148,7 @@ class CheckShGuardsTest(unittest.TestCase):
 
     def test_a_notice_guard_that_crashes_or_exits_2_still_fails(self) -> None:
         # why: a guard fails closed; only a ratchet's own exit 1 is a notice
-        for env in ({"CRASH_GUARDS": "habits"}, {"EXIT2_GUARDS": "habits"}):
+        for env in ({"CRASH_GUARDS": "habits"}, {"EXIT2_GUARDS": "habits"}, {"NOHART_GUARDS": "habits"}):
             with self.subTest(env=env):
                 done = self.run_check(STUB_NOTICES="habits", **env)
                 self.assertEqual(1, done.returncode, done.stdout + done.stderr)

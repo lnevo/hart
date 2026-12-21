@@ -562,7 +562,7 @@ def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
         return 2
     except HabitsError as err:
         print(f"FAIL {err}")
-        return 1
+        return 2  # why: an error, not a finding; check.sh and guards.sh take exit 1 as a notice (owner Q5)
     now = count_texts(texts)
     stems_now, stems_was = imported_stems(texts), imported_stems(was_texts)
     same = [

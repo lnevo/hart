@@ -129,6 +129,7 @@ class OnePlace(unittest.TestCase):
         scripts = [s.argv[1] for s in ready_tools.LIGHT]
         self.assertEqual(["factory/audit/check_public_text.py", "factory/audit/check_boundaries.py"], scripts)
         self.assertFalse(hasattr(ready_tools.Tools(), "trim"), "no trim gate: habits is CI's notice")
+        self.assertTrue(ready_tools.LIGHT[1].show_output, "boundaries' NOTICE lines reach the author")
 
 
 class NeverWindows(unittest.TestCase):
