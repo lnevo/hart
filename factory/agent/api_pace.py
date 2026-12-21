@@ -21,6 +21,7 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
+from hartlib.core.paths import main_checkout  # noqa: E402
 
 hartlib.root.use("factory/agent")
 import budget_forecast  # noqa: E402
@@ -427,18 +428,6 @@ def _old_launched(log: Path) -> set[str]:
     return names
 
 
-def main_checkout() -> Path:
-    # why: a queue file outlives the worktree it was imported from, so a relative brief resolves in the main checkout
-    try:
-        r = subprocess.run(
-            ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
-            cwd=ROOT, capture_output=True, text=True, check=True, timeout=30,
-        )  # fmt: skip
-    except (OSError, subprocess.SubprocessError) as exc:
-        raise ValueError(f"cannot find the main checkout: {exc}") from exc
-    return Path(r.stdout.strip()).parent
-
-
 def _old_row(row: object, label: str, main: Path) -> dict[str, object]:
     # why: a job-queue.toml row as a queue file: cap is the budget, brief the prompt file (relative to the main checkout)
     if not isinstance(row, dict) or set(row) - OLD_KEYS or not isinstance(row.get("brief"), str):
@@ -458,7 +447,7 @@ def import_queue(old: Path, base: Path) -> list[str]:
     queue = base / "queue"
     done = _old_launched(old.with_suffix(".log"))
     done |= {q for f in [*queue.glob("*.json"), *queue.glob("launched/*.json")] if (q := _queued_name(f))}
-    out, new, errors, main = [], [], [], main_checkout()
+    out, new, errors, main = [], [], [], main_checkout(ROOT)
     for i, row in enumerate(rows, 1):
         label = f"{old.name} row {i}"
         try:

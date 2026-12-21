@@ -8,6 +8,8 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import IO, Any
 
+import git_cmd
+
 CACHE_DIR = Path.home() / ".cache" / "hart" / "status" / "sha-cache"
 KEPT = 6  # why: main moves every few minutes; the older shas are not read again
 TIMEOUT = 20
@@ -36,17 +38,19 @@ def tree_names(raw: bytes) -> list[str]:
 class Reader:
     def __init__(self, repo: str | Path, ref: str, cache_dir: Path = CACHE_DIR, sha: str | None = None) -> None:
         self.repo, self.ref, self.cache_dir = Path(repo), ref, cache_dir
-        self.sha = sha or self.git("rev-parse", "--verify", ref).decode().strip()
+        self.sha = (
+            sha
+            or git_cmd.git(
+                "rev-parse", "--verify", ref, cwd=self.repo, say=git_cmd.raised, timeout=TIMEOUT, binary=True
+            )
+            .decode()
+            .strip()
+        )
         self.lock = threading.RLock()
         self.proc: subprocess.Popen[bytes] | None = None
         self.file = cache_dir / f"{self.sha}.json"
         self.data = self._load()
         self.dirty = False
-
-    def git(self, *args: str) -> bytes:
-        return subprocess.run(
-            ["git", "-C", str(self.repo), *args], capture_output=True, check=True, timeout=TIMEOUT
-        ).stdout
 
     def _load(self) -> dict[str, Any]:
         try:
