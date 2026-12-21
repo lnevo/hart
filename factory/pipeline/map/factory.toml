@@ -2198,7 +2198,7 @@ label = "portal_skip.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/portal_skip.py"
-desc = "The status portal's minute build is skipped while its watched inputs are unchanged (D1220-2b96 A): deploy_hartrailroad.sh --portal runs `portal_skip.py check`, which hashes git's branch and remote tips, the worktree list, the events folder, the step-timings log, the progress notes, the network data, the API jobs folder and ledger, the hook blocks, the report cards' daily folder and the rc dumps (each by the env name the status build reads it by), and exits 3 (skip) when they equal the last uploaded build's and that build is under 3 minutes old (HART_PORTAL_MAX_AGE); `done` records them after a good upload. GitHub's PR states, the host load and the layout lamps are read live, so they show at most 3 minutes late."
+desc = "The status portal's minute build is skipped while its watched inputs are unchanged (D1220-2b96 A): deploy_hartrailroad.sh --portal runs `portal_skip.py check`, which hashes git's branch and remote tips, the worktree list, the events folder, the progress notes (not the step-timings log: no page reads it), the network data, the API jobs folder and ledger, the hook blocks, the report cards' daily folder and the rc dumps (each by the env name the status build reads it by), and exits 3 (skip) when they equal the last uploaded build's and that build is under 3 minutes old (HART_PORTAL_MAX_AGE); `done` records them after a good upload. GitHub's PR states, the host load and the layout lamps are read live, so they show at most 3 minutes late."
 links = [
   { to = "www/scripts/deploy_hartrailroad.sh", label = "build skip (exit 3)" },
 ]

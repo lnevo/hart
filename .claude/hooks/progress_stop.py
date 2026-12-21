@@ -11,6 +11,7 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
+from hartlib.core.paths import main_checkout  # noqa: E402
 
 MIN_TURNS = 5
 PROGRESS = ".claude/progress"
@@ -27,10 +28,6 @@ def rev_parse(cwd: str, *args: str) -> Path:
             check=True,
         ).stdout.strip()
     )
-
-
-def main_checkout(cwd: str) -> Path:
-    return rev_parse(cwd, "--git-common-dir").parent
 
 
 def own_checkout(cwd: str) -> Path:
@@ -69,7 +66,7 @@ def reason(payload: dict[str, object]) -> str:
         if not agent or "/" in agent:
             return ""
         cwd = str(payload.get("cwd") or "")
-        root, own = main_checkout(cwd), own_checkout(cwd)
+        root, own = main_checkout(Path(cwd or os.getcwd())), own_checkout(cwd)
         # why: a read-only agent's report goes back to its caller, so its progress file is done when it stops
         if finished_run(agent, str(payload.get("agent_transcript_path") or ""), root, own) or payload.get(
             "stop_hook_active"

@@ -11,11 +11,13 @@ import subprocess
 from collections import Counter
 from collections.abc import Callable, Mapping
 import dataclasses
+import functools
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+import git_cmd
 import unowned
 import waves
 
@@ -243,10 +245,7 @@ def _merges(repo: Path, tip: str, since: str = "") -> dict[int, list[str]]:
 
 def _load_merges(repo: Path, ref: str) -> dict[int, list[str]]:
     # why: the kept map when the tip is unchanged, plus the merges since its sha when that is an ancestor, else every merge
-    def git(*args: str) -> str:
-        return subprocess.run(
-            ["git", "-C", str(repo), *args], capture_output=True, text=True, check=True
-        ).stdout.strip()
+    git = functools.partial(git_cmd.git, cwd=repo, say=git_cmd.raised, timeout=None)
 
     tip = git("rev-parse", ref)
     try:
