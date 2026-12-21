@@ -59,7 +59,7 @@ NET_SERIES = (
     "ready-tests",
 )  # why: their old points held waits; a rebuilt point replaces the one at its time
 LOCAL_STEPS = (
-    ("ready-tests", "make ready tests (affected tests only, Mac)", "tests"),
+    ("ready-tests", "make ready tests step (changed tests, repeat-red, golden gate; Mac)", "tests"),
     ("ready-checks", "Local checks (make ready, checks step)", "checks"),
     ("ready-golden", "Golden gate (make ready, gate step)", "gate"),
 )

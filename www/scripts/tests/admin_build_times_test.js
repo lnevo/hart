@@ -12,7 +12,7 @@ const feed = {
   ],
   series: [
     // Seven runs before the change with no test counts, eight after it with counts and a load.
-    { id: "ready-tests", label: "make ready tests (affected tests only, Mac)", source: "local log", scope: "affected",
+    { id: "ready-tests", label: "make ready tests step (changed tests, repeat-red, golden gate; Mac)", source: "local log", scope: "affected",
       points: [10, 11, 12, 13, 14, 15, 16].map(d => [day(d), 70 + d])
         .concat([[day(19), 300, 10, 1.5], [day(19), 330, 11, 2.5], [day(19), 360, 12, 3.5], [day(19), 390, 13, 4.5], [day(19), 420, 14, 5.5]]) },
     { id: "ci-pr", label: "PR checks", source: "CI",
