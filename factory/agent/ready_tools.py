@@ -15,6 +15,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from types import ModuleType
+from typing import Any
 
 from ready_overlap import PR_LIST
 from ready_text import SESSION_ID, SESSION_LIST_HEAD, SESSION_LIST_TAIL, ReadyError
@@ -64,9 +65,9 @@ STATIC = ("make", "static")
 STATIC_WITHOUT = (PY, "factory/agent/ready_tools.py", "static-without")
 # why: lane D (D1214-636a); the static jobs CHECKS ran just before on the same tree, left out of its make static
 STATIC_REPEATS = ("habits", "py-sizes")
+# why: D1220-2b96 A item 6; make static runs the pipeline-map job, so CHECKS has no step of its own for it
 CHECKS = (
     Step("manifest", (PY, "factory/pipeline/manifest.py", "check")),
-    Step("pipeline map check", (PY, "factory/repo/build_pipeline_map.py", "--check")),
     Step("mypy ratchet", (PY, "factory/audit/check_mypy.py")),
     Step("habits ratchet", (PY, "factory/audit/check_habits.py")),
     Step("py sizes", (PY, "factory/audit/check_py_sizes.py")),
@@ -551,8 +552,74 @@ PORTAL = Step("portal build", ("env", *GUARDS_RAN[1:], "CHECK_ONLY=^portal( |$)"
 PORTAL_TIMEOUT = 900  # why: the job took 14 to 64 s in the timings log; a hung build must not stall make ready
 
 
-def default_portal(repo: Path) -> str:
-    # why: check.sh's portal job keeps its skip rule (portal_inputs.py exit 3), named "portal skipped: <why>" then
+# why: D1220-2b96 A item 3; golden.toml's site step and the folder it keeps, and check.sh's skip rule for the portal job
+GOLDEN_SITE = "site"
+PORTAL_INPUTS = (PY, "factory/audit/portal_inputs.py")
+NO_SITE_INPUT = 3
+PORTAL_JOB = (PY, "factory/pipeline/manifest.py", "jobs", "check")
+
+
+def portal_dist(repo: Path, site: Path) -> tuple[str, ...]:
+    # why: check.sh's own portal line from the manifest (so the script is the one checks.toml names), on the built site
+    found = next((shlex.split(x)[1:] for x in lines(run(repo, *PORTAL_JOB)) if x.split()[0] == "portal"), [])
+    if not found:
+        raise ReadyError(f"{shlex.join(PORTAL_JOB)} lists no portal job")
+    head = PY if found[0] in ("python3", "{python}") else found[0]
+    return (head, *found[1:], "--dist", str(site))
+
+
+def golden_site(repo: Path, gold: ModuleType | None = None, gate: Any = None) -> Path | None:
+    # why: the site the golden gate built at HEAD (a clean copy of the commit, --require-mirrors); None when it built
+    # why: none here: the gate skipped, a step failed, or the site step came from the base (its inputs unchanged)
+    if gold is None:
+        if not (repo / GOLDEN_SCRIPT).is_file():
+            return None
+        try:
+            gold = load(repo / GOLDEN_SCRIPT)
+        except (OSError, ImportError, SystemExit):  # why: its import-time sys.exit (no hartlib) falls back to a build
+            return None
+    gate = gate or gold.Gate()
+    try:
+        folder = gate.cache / gold.cache_key(git(repo, "rev-parse", "HEAD"), gate.engine)
+        steps = gold.so.read_manifest(folder / gold.so.MANIFEST_NAME).steps
+    except (OSError, ReadyError, gold.so.SnapshotError):
+        return None
+    site = next((s for s in steps if s.name == GOLDEN_SITE), None)
+    built = site is not None and site.why != gold.REUSED and all(s.status == "ok" for s in steps)
+    return folder / GOLDEN_SITE if built and (folder / GOLDEN_SITE / "index.html").is_file() else None
+
+
+def portal_on(repo: Path, site: Path, find_site: Callable[[Path], Path | None]) -> str:
+    # why: "" sends default_portal to check.sh's own build: the cache entry went (pruned) while the check read it
+    try:
+        if os.environ.get("PORTAL_CHECK") != "1":  # why: check.sh's override of the skip rule, honoured the same way
+            gate = subprocess.run(PORTAL_INPUTS, cwd=repo, capture_output=True, text=True, timeout=PORTAL_TIMEOUT)
+            if gate.returncode == NO_SITE_INPUT:
+                return f"{PORTAL.name}: portal skipped: {gate.stdout.strip()} (PORTAL_CHECK=1 runs it)"
+        try:
+            argv = portal_dist(repo, site)
+        except ReadyError:
+            return ""  # why: the manifest did not name the job; check.sh's own portal job then decides
+        done = subprocess.run(argv, cwd=repo, capture_output=True, text=True, timeout=PORTAL_TIMEOUT)
+    except subprocess.TimeoutExpired as exc:
+        raise ReadyError(f"{PORTAL.name} stopped after {PORTAL_TIMEOUT} s; GitHub's check does not run it") from exc
+    if done.returncode != 0:
+        if find_site(repo) != site:
+            return ""
+        out = (done.stdout + done.stderr).strip()
+        raise ReadyError(
+            f"{PORTAL.name} failed ({done.returncode}) on the golden site {site}; GitHub's check does not run it:\n"
+            f"{out[-4000:]}"
+        )
+    return f"{PORTAL.name}: passed on the golden gate's site build ({site.parent.name[:12]})"
+
+
+def default_portal(repo: Path, find_site: Callable[[Path], Path | None] | None = None) -> str:
+    # why: the golden gate's site when it built one at HEAD, else check.sh's portal job, which keeps its skip rule
+    # why: (portal_inputs.py exit 3), named "portal skipped: <why>" then
+    find_site = find_site or golden_site
+    if (site := find_site(repo)) is not None and (on_golden := portal_on(repo, site, find_site)):
+        return on_golden
     try:
         done = subprocess.run(PORTAL.argv, cwd=repo, capture_output=True, text=True, timeout=PORTAL_TIMEOUT)
     except subprocess.TimeoutExpired as exc:

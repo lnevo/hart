@@ -23,6 +23,7 @@ import hartlib.root  # noqa: E402
 SCRIPT = hartlib.root.REPO_ROOT / "www/scripts/deploy_hartrailroad.sh"
 CI_PASS = hartlib.root.REPO_ROOT / "tools/hosts/deploy/ci_pass.py"
 HOLDS = hartlib.root.REPO_ROOT / "factory/agent/holds.py"
+SKIP = hartlib.root.REPO_ROOT / "factory/agent/portal_skip.py"
 URL = "https://github.com/owner/repo/actions/runs/999"
 hartlib.root.use("tools/hosts/deploy")
 from ci_pass import NOT_BLOCKING  # noqa: E402
@@ -279,6 +280,26 @@ exit 1
         self.assertFalse(self.lock.exists())
         # why: this stand-in repo has no report_cards_v2.py, so the daily run's skip is a line in the cron log
         self.assertIn("the report cards' daily run did not start", done.stderr)
+
+    def test_portal_cron_skips_the_build_while_its_inputs_are_unchanged(self):
+        # why: D1220-2b96 A; factory/agent/portal_skip.py exits 3 and the run ends before the build and the upload
+        self.portal_stubs()
+        link = self.repo / SKIP.relative_to(hartlib.root.REPO_ROOT)
+        link.parent.mkdir(parents=True, exist_ok=True)
+        link.symlink_to(SKIP)
+        os.environ["HART_RSYNC"] = str(self.bin / "rsync")
+        self.addCleanup(os.environ.pop, "HART_RSYNC", None)
+        os.environ["HART_PORTAL_NO_SAMPLE"] = "1"  # why: the skip's host-load sample would probe the real hosts
+        self.addCleanup(os.environ.pop, "HART_PORTAL_NO_SAMPLE", None)
+        first = self.deploy("--portal")
+        self.assertEqual(first.returncode, 0, first.stderr)
+        self.assertIn("portal: step build ", first.stdout)
+        sent = len(self.network())
+        second = self.deploy("--portal")
+        self.assertEqual(second.returncode, 0, second.stderr)
+        self.assertIn("build skipped this minute", second.stdout)
+        self.assertNotIn("portal: step build ", second.stdout)
+        self.assertEqual(sent, len(self.network()))
 
     def local_rsync(self) -> None:
         # why: the real rsync runs with the ssh option dropped and the server mapped to self.tmp/server

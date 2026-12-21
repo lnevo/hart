@@ -307,6 +307,7 @@ publishes = [
     "factory/agent/ux_rubric_4.toml",
     "factory/agent/ux_rubric_5.toml",
     "factory/agent/holds.py",  # the site deploy and its test take the deploy lock (ML-L2)
+    "factory/agent/portal_skip.py",  # why: the portal cron (deploy_hartrailroad.sh --portal) and its test ask it to skip
     "factory/data/entities.csv",  # hartlib.hand_tables (Core) reads the CSV masters it names
     "factory/status/layout.py",  # why: the status build writes a command to the watcher drop; test_jmri_cmd_writers.py names it
 ]

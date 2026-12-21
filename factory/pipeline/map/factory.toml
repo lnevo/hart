@@ -2206,6 +2206,29 @@ links = [
   { to = "factory/agent/worktrees.py", label = "runs sweep" },
   { to = "factory/agent/progress_prune.py", label = "runs prune" },
   { to = "factory/agent/owner_notify.py", label = "runs check (hourly)" },
+  { to = "factory/agent/golden_warm.py", label = "starts after the fast-forward" },
+]
+
+[[node]]
+id = "factory/agent/golden_warm.py"
+label = "golden_warm.py"
+kind = "generator"
+status = "live"
+path = "factory/agent/golden_warm.py"
+desc = "Builds main's golden snapshot when main moves (D1220-2b96 A): housekeeping.py runs `golden_warm.py start` after make land and the hourly run fast-forward the main checkout, which starts snapshot_golden.py's base build of origin/main in the background in a golden-pool slot (capacity.py heavy --pool golden, log ~/.cache/hart/golden-warm.log), so a PR's make ready finds its base cached. It builds only when the checkout's engine files equal the commit's (they are in the cache key), one build at a time (a lock), and records its seconds (runner golden-warm)."
+links = [
+  { to = "factory/pipeline/snapshot_golden.py", label = "base build" },
+]
+
+[[node]]
+id = "factory/agent/portal_skip.py"
+label = "portal_skip.py"
+kind = "generator"
+status = "live"
+path = "factory/agent/portal_skip.py"
+desc = "The status portal's minute build is skipped while its watched inputs are unchanged (D1220-2b96 A): deploy_hartrailroad.sh --portal runs `portal_skip.py check`, which hashes git's branch and remote tips, the worktree list, the events folder, the step-timings log, the progress notes, the network data, the API jobs folder and ledger, the hook blocks, the report cards' daily folder and the rc dumps (each by the env name the status build reads it by), and exits 3 (skip) when they equal the last uploaded build's and that build is under 3 minutes old (HART_PORTAL_MAX_AGE); `done` records them after a good upload. GitHub's PR states, the host load and the layout lamps are read live, so they show at most 3 minutes late."
+links = [
+  { to = "www/scripts/deploy_hartrailroad.sh", label = "build skip (exit 3)" },
 ]
 
 [[node]]
