@@ -695,6 +695,11 @@ def main(argv: list[str] | None = None) -> int:
     p_rm = sub.add_parser("remove", help="remove one worktree: a path or a folder under .claude/worktrees/")
     p_rm.add_argument("path")
     p_rm.add_argument("--force-lock", action="store_true", help="lift a lock whose session still runs")
+    p_rm.add_argument(
+        "--save-patch",
+        action="store_true",
+        help="remove a tree with changes after writing them to ~/.cache/hart/worktree-patches/",
+    )
     p_sweep = sub.add_parser("sweep", help="remove worktrees whose PR is merged")
     p_sweep.add_argument("--dry-run", action="store_true")
     p_sweep.add_argument("--budget", type=float, help="seconds after which no further removal starts")
@@ -733,7 +738,7 @@ def run(args: argparse.Namespace) -> int:
         link_mirrors(Path(top), Path(found[0].path), Path(common))
         return 0 if init_check_submodules(Path(top), Path(found[0].path)) else 1
     elif args.cmd == "remove":
-        return worktree_remove.cli(sys.modules[__name__], args.path, args.force_lock)
+        return worktree_remove.cli(sys.modules[__name__], args.path, args.force_lock, args.save_patch)
     else:
         report: list[dict] = []
         lines = sweep(args.dry_run, args.keep, args.budget, args.landed, report) or ["no merged worktrees"]
