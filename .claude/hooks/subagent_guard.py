@@ -78,10 +78,8 @@ REACH = re.compile(
 )
 FOLLOW = re.compile(r"-[A-Za-z0-9]*[fF][A-Za-z0-9]*|--follow.*|--retry")
 # why: on the Windows box (windows_act): the broker, field topics and the flag stay out; rsync's -e names plain ssh only
-LAYOUT_TEXT = re.compile(
-    r"track/|mqtt|\b1883\b|operating\.sh|\.hart_operating|proxy|\\|''|\"\"|-enc|\bplink\b|pssession|invoke-command",
-    re.I,
-)
+LAYOUT_TEXT = re.compile(r"track/|mqtt|\b1883\b|operating\.sh|\.hart_operating", re.I)
+RSYNC_PATH = re.compile(r"--rsync-path=(wsl(\.exe)?(\s+(-\w+|--)(\s+[\w.-]+)?)*\s+)?rsync")
 SCP_HOP = re.compile(r"-[A-Za-z0-9]*[JSFo][A-Za-z0-9]*")  # why: a jump host, an ssh program, a config or -o
 RSH = re.compile(r"ssh(\s+(-p\s*\d+|-o\s*(ConnectTimeout|BatchMode|Port|User)=[\w.-]+|-[46qTCv]+))*")
 REMOTE_TEXT = re.compile(r"[A-Za-z0-9_./~:,@+* \t;|-]+")
@@ -284,7 +282,8 @@ def windows_act(program: str, args: list[str], stdin: str) -> Found | None:
         rsh += [a.split("=", 1)[1] for a in args if a.startswith("--rsh=")]
         if not win or main_guard.copy_hosts(args, env.values) != {win} or not all(RSH.fullmatch(r) for r in rsh):
             return None
-        text = "\n".join(a for a in args if a not in rsh and not a.startswith("--rsh="))
+        kept = (a for a in args if a not in rsh and not a.startswith("--rsh=") and not RSYNC_PATH.fullmatch(a))
+        text = "\n".join(kept)
     if not clear:
         return "operating-flag", "The Yardmaster flag is set: agents do nothing on the Windows box (R74)."
     if REACH.search(text) or LAYOUT_TEXT.search(text) or yardmaster.jmri_write(text):

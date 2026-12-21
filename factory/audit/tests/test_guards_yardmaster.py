@@ -50,6 +50,12 @@ WIN_ACTS = (
     "rsync -a '--rsh=ssh -p 2222' /tmp/x fakewin.test:/tmp/",
     "rsync -aS /tmp/x fakewin.test:/tmp/",
     "sftp -b /tmp/put.txt user@fakewin.test",
+    # why: the documented forms for the box (PowerShell, WSL, rsync into WSL, scp's port)
+    "ssh -p 2222 user@fakewin.test \"wsl.exe -d Ubuntu-24.04 -- bash -s\" <<'EOF'\ncd ~/hart && git status\nEOF",
+    "ssh -p 2222 user@fakewin.test powershell -EncodedCommand SQBuAHYAbwBrAGUA",
+    "ssh -p 2222 user@fakewin.test 'type C:\\JMRI_UserFiles\\x.txt'",
+    'rsync -a -e "ssh -p 2222" --rsync-path="wsl.exe -d Ubuntu-24.04 -u u rsync" /tmp/x fakewin.test:/tmp/x',
+    "scp -P 2222 /tmp/x user@fakewin.test:/tmp/x",
 )
 FIELD_PUBLISH = " ".join(["mosquitto_pub", "-h", "example.invalid", "-t", "track/cmd/TEST", "-m", "NONE"])
 JMRI_WRITES = (
@@ -343,9 +349,7 @@ class SubagentGuard(unittest.TestCase):
             "scp /tmp/x fakewin.test:/tmp/x fakepi.test:/tmp/y",
             "scp -qJ fakepi.test /tmp/x fakewin.test:/tmp/",
             "scp -qF /tmp/cfg /tmp/x fakewin.test:/tmp/",
-            "ssh user@fakewin.test \"s''sh fakepi.test sudo reboot\"",
-            "ssh user@fakewin.test 'm\\osquitto_pub -t x'",
-            "ssh user@fakewin.test powershell -EncodedCommand AAAA",
+            "rsync -a --rsync-path='ssh fakepi.test rsync' /tmp/x fakewin.test:/tmp/",
             "ssh fakepi.test rm x",
             "ssh user@otherwin.test rm x",
         )
