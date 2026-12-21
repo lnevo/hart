@@ -55,6 +55,7 @@ BLOCKED_PROGRAMS = {
 }
 BLOCKED_PROGRAMS |= {"takeover_ship.py", "lanes.py takeover"}  # why: they run land.py; "name operand" (P-L46)
 BLOCKED_PROGRAMS |= {"takeover_resync.py"}  # why: it merges and pushes outside make ready (S-L2)
+BLOCKED_PROGRAMS |= {"clear_self.py", "clear_session.py"}  # why: run in a subagent, they clear its parent
 BLOCKED_PREFIXES = ("run_serial_mqtt", "pi_")  # pi_*.sh in tools/hosts act on the Pi
 COPIES_TO_HOST = {"scp", "rsync"}
 BLOCKED_MAKE = (
@@ -68,9 +69,10 @@ BLOCKED_MAKE = (
     "mqtt-clean",
     "land",
     "takeover",
+    "clear-",  # why: clear-self, clear-ready, clear-session; a subagent's shell has its parent's CLAUDE_PID
 )
 SHELLS = shell_parse.SHELLS
-INTERPRETER = re.compile(r"(ba|z|da|k)?sh|fish|python[\d.]*|node|perl|ruby")
+INTERPRETER = re.compile(r"(ba|z|da|k)?sh|fish|(hart-)?python[\d.]*|node|perl|ruby")
 HARMLESS_REDIRECT = re.compile(r"(?<=\s)\d?>&\d(?=\s|$|[;|&])|(?<=\s)\d?>\s*/dev/null(?=\s|$|[;|&])")
 REACH = re.compile(
     r"(?<![\w-])(ssh|scp|rsync|sftp|paho|mosquitto\w*|\w*serial_mqtt\w*|serial_to_mqtt\.py|pi_\w+\.sh|ship_\w+\.sh"
@@ -158,7 +160,7 @@ RULES = {
         "`! tools/hosts/operating.sh ...`.",
         TO_MAIN,
     ),
-    "host-program": Rule("This program deploys, publishes, reaches a host or merges.", TO_MAIN),
+    "host-program": Rule("This program deploys, publishes, reaches a host, merges or clears a session.", TO_MAIN),
     "operating-flag": Rule(
         "The Yardmaster flag is set: the layout has a holder, and agents do nothing on the Windows box.",
         "tools/hosts/operating.sh status, and wait for the flag to clear or run the work on the Mac",

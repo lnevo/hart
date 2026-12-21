@@ -54,11 +54,11 @@ def reading(session: str, now: datetime, base: Path | None = None) -> int | None
 
 def step(pct: int) -> str:
     if pct >= HANDOFF:
-        return f"{HANDOFF}% or more: launch nothing new, hand off now"
+        return f"{HANDOFF}% or more: launch nothing new, hand off now with make clear-self"
     if pct >= NAME_HANDOFF:
-        return f"{NAME_HANDOFF}% or more: name the hand-off point and work to it"
+        return f"{NAME_HANDOFF}% or more: name the hand-off point and work to it, then make clear-self"
     if pct >= MILESTONE:
-        return f"{MILESTONE}% or more: clear at the next milestone"
+        return f"{MILESTONE}% or more: clear at the next milestone with make clear-self"
     return "below the first step"
 
 

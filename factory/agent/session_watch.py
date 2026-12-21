@@ -49,6 +49,7 @@ DESK = "desk"
 SUPER = "superintendent"
 COVERS = {"lead": DESK, DESK: SUPER, "other": DESK}
 GH_TIMEOUT = 8.0
+CLEAR_SELF = "write the handover and run make clear-self HANDOVER=<file> TASKS=closed as the last action of the turn"
 
 
 @dataclass(frozen=True)
@@ -187,16 +188,18 @@ def context_checks(ctx: Ctx) -> list[Alert]:
         bands[s.sid] = band
         cover = COVERS.get(s.role, DESK)
         if s.pct >= FIRM_FROM:
-            text = f"Context {s.pct}%. Launch nothing new and hand off now: make clear-ready, then tell whoever covers your role."
+            text = f"Context {s.pct}%. Launch nothing new and hand off now: stop what runs, then {CLEAR_SELF}."
         else:
-            text = f"Context {s.pct}%. Name your hand-off point (the next milestone) and work to it; then make clear-ready."
+            text = (
+                f"Context {s.pct}%. Name your hand-off point (the next milestone) and work to it; there, {CLEAR_SELF}."
+            )
         out.append(Alert(f"ctx:{s.sid}:{band}", s.key, text))
         if s.key != cover:
             out.append(
                 Alert(
                     f"ctx-cover:{s.sid}:{band}",
                     cover,
-                    f"{s.name} ({s.role}) is at context {s.pct}% and was told to hand off.",
+                    f"{s.name} ({s.role}) is at context {s.pct}% and was told to clear itself (make clear-self).",
                 )
             )
     return out
@@ -322,6 +325,9 @@ def type_line(key: str, ctx: Ctx, w: clear_session.World) -> str:
     pid = next((s.pid for s in ctx.sessions if s.key == key and s.pid), 0)
     if not pid:
         return "no live session"
+    marker = clear_session.read_json(clear_session.marker_path(pid, w.env))
+    if marker is not None and not marker.get("used") and not marker.get("why"):
+        return "clearing itself"  # why: typing would make it busy, and its clear-self waiter would give up
     try:
         tty = clear_session.tty_of(pid, w)
         if not clear_session.screen_input_empty(tty, w):
