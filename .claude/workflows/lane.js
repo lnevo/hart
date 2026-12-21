@@ -126,8 +126,9 @@ const VERDICT = {
 const REVIEW_ROUND_MIN = 35
 const CHECK_MIN = 15
 
-// Model per task (lane P-L19): the low review of a low-risk PR runs on sonnet; the high review, the second review and
-// every build and fix inherit the session's model. finding-verifier is sonnet in its agent file; on a risky PR its
+// Model per task (lane P-L19): the low review of a low-risk PR runs on sonnet, because the explicit SMALL model wins
+// over the Opus default (CLAUDE_CODE_SUBAGENT_MODEL); the high review, the second review and every build and fix take
+// their agent file's model or that Opus default. finding-verifier is sonnet in its agent file; on a risky PR its
 // verdict decides whether a bug on a guard or layout path is fixed or dropped, so there it runs on opus.
 const SMALL = 'sonnet'
 const LARGE = 'opus'

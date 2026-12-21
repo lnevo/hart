@@ -23,6 +23,7 @@ CB = importlib.util.module_from_spec(_spec)
 sys.modules["check_boundaries"] = CB
 _spec.loader.exec_module(CB)
 D = CB.domains
+import scan_cache as SC  # noqa: E402
 
 TRACKED = (
     "a/x.py",
@@ -60,6 +61,34 @@ def found(text: str, rel: str = "a/x.py") -> list[tuple[str, str, str]]:
 
 def refused(text: str) -> list[str]:
     return CB.crossings(REPO, {"a/x.py": text})[1]
+
+
+class CachedFacts(unittest.TestCase):
+    TEXTS = {
+        "a/x.py": 'import hartlib.root\nhartlib.root.use("b")\nimport mod\nP = "b/data.csv"\n',
+        "a/y.py": 'print "b/sub/one.csv"\nimport mod\n',
+        "agents/act.py": "import y\n",
+    }
+
+    def run_once(self, texts: Mapping[str, str], folder: Path) -> tuple[Any, Any]:
+        cache = SC.ScanCache("boundaries", "rule", folder=folder)
+        out = CB.crossings(REPO, dict(texts), cache)
+        cache.save()
+        return out, cache
+
+    def test_a_warm_cache_gives_the_same_crossings_as_none(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            cold, c1 = self.run_once(self.TEXTS, Path(tmp))
+            warm, c2 = self.run_once(self.TEXTS, Path(tmp))
+            self.assertEqual((c1.loaded, c2.loaded), (0, len(self.TEXTS)))
+        self.assertEqual(cold, warm)
+        self.assertEqual(cold, CB.crossings(REPO, dict(self.TEXTS)))
+
+    def test_a_changed_file_is_scanned_again_on_a_warm_cache(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            self.run_once({"a/x.py": "import y\n"}, Path(tmp))
+            (crossings, _), _ = self.run_once({"a/x.py": 'P = "b/mod.py"\n'}, Path(tmp))
+        self.assertEqual([c.key for c in crossings], [("a/x.py", "b/mod.py", "path")])
 
 
 class Reaches(unittest.TestCase):
