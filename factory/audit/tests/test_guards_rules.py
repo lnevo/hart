@@ -540,7 +540,10 @@ class AfterABlock(unittest.TestCase):
         repo = git_repo(self)
         subprocess.run(["git", "-C", repo, "checkout", "-q", "-b", "agent/claude/x"], check=True)
         payload = json.dumps({"tool_input": {"command": "git push origin x"}, "cwd": repo, "session_id": "s1"})
-        with mock.patch.object(sys, "stdin", io.StringIO(payload)), mock_env(CLAUDE_PROJECT_DIR=repo, HART_BLOCK_LOG=str(log)):
+        with (
+            mock.patch.object(sys, "stdin", io.StringIO(payload)),
+            mock_env(CLAUDE_PROJECT_DIR=repo, HART_BLOCK_LOG=str(log)),
+        ):
             self.assertEqual(guard.main(), 0)
         self.assertEqual(sorted(p.name for p in Path(tmp.name).iterdir()), ["blocks.jsonl"])
 

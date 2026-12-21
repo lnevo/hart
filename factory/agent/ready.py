@@ -337,7 +337,7 @@ def stage_and_commit(repo: Path, req: Request, attribution: Attribution) -> None
     if not named:
         return
     if not req.msg.strip():
-        again = f"make ready{f' PR={req.pr}' if req.pr else ''} MSG=\"<what changed>\""
+        again = f'make ready{f" PR={req.pr}" if req.pr else ""} MSG="<what changed>"'
         raise ReadyError(f"MSG is needed to commit FILES ({' '.join(sorted(named))}): run {again}")
     commit(repo, sorted(named), req.msg, attribution)
 
