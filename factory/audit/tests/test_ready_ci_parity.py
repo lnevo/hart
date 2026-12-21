@@ -412,7 +412,6 @@ class LightSteps(ReadyCase):
         light = {s.argv[:2] for s in ready_tools.Tools().light}
         self.assertIn((ready_tools.HOPS_PY, "factory/audit/check_public_text.py"), light)
         self.assertEqual((ready_tools.PY, "factory/ci/trim_coverage.py", "--fewer"), ready_tools.TRIM_GATE.argv[:3])
-        self.assertIn("--over-limit-ok", ready_tools.DATA_TESTS.argv)
 
     def test_a_light_step_runs_and_a_missing_program_is_said_and_left_out(self) -> None:
         said: list[str] = []

@@ -17,7 +17,7 @@ Run at the top of an agent worktree (under .claude/worktrees/); each step stops 
    shared file (merging.md). A conflict aborts, stops and writes a friction event (events.py).
 4. After the merge, fast_checks runs CHECKS (manifest, mypy, habits, py sizes, ruff, make static with the map) and
 5. ux changed pages as warnings, then public text and boundaries, which stop the run (CI alone runs the report cards gate);
-   then changed_tests.py and github_parity.py. CHECKS and the tests always run on the Mac (D1220-2b96 A).
+   then github_parity.py. CHECKS run on the Mac (D1220-2b96 A); the unit tests run once, in GitHub's check.
 6. Commit changed regenerated outputs by name; push to the branch's own name (`-u`, never forced) unless origin moved.
 7. The gate, in one line. REMOTE=1 runs `make remote CMD="./factory/check.sh"`, logged to LOG_DIR; it must end ALL
    PASSED, else no PR opens. When a changed path feeds a step that reads a private file (`changed_kind.py --git
@@ -98,7 +98,6 @@ from ready_tools import (  # noqa: E402,F401
     BASE_KEY,
     BRANCH,
     CHECKS,
-    DATA_TESTS,
     GH_ALLOWED,
     LOG_DIR,
     PRIVATE_GATE,
@@ -573,7 +572,7 @@ def commit_and_check(
     if habits := fast_checks(repo, replace(tools, trim_plan=trim), touched, every):
         tools.say(habits)
     tools.progress("tests")
-    run_checks(repo, tools, tools.data_tests, touched, on_mac)  # why: the slow unit tests run after every gate
+    run_checks(repo, tools, tools.data_tests, touched, on_mac)  # why: github parity; CI runs the unit tests
     if tools.golden:  # why: G0; the outputs of HEAD against its merge base's cached snapshot (D1213-8624)
         tools.golden(repo, base, tools.say)
     dirty = lines(git(repo, "status", "--porcelain", "--untracked-files=no"))

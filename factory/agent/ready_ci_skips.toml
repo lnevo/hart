@@ -20,7 +20,7 @@
 # The unit tests caught every one of the 11 CI failures of 2026-12-11 (#2204, #2195, #2196, #2175).
 [[skip]]
 check = "unit-*"
-why = "only the tests changed_tests.py and github_parity.py pick run; the whole suites run on make remote and CI's shards"
+why = "make ready runs no unit tests; the whole suites run once, in CI's shards (and make remote)"
 remote = true
 
 [[skip]]
