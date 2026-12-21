@@ -151,7 +151,16 @@ def cursor_pool(path: Path, now: datetime) -> dict[str, Any] | None:
     return {"used_percentage": percent, "resets_at": int(reset.timestamp())}
 
 
-def _limits(path: Path) -> dict[str, Any] | None:
+def _stamp(value: object) -> float | None:
+    try:
+        at = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return at.timestamp() if at.tzinfo else None
+
+
+# why: returns the newest rate_limits and the time of its event, or None for the time when the line has no stamp
+def _limits(path: Path) -> tuple[dict[str, Any], float | None] | None:
     try:
         size = path.stat().st_size
         with path.open("rb") as handle:
@@ -169,13 +178,14 @@ def _limits(path: Path) -> dict[str, Any] | None:
             obj = json.loads(line)
         except ValueError:
             continue
+        at = _stamp(obj.get("timestamp")) if isinstance(obj, dict) and "timestamp" in obj else None
         stack: list[Any] = [obj]
         while stack:
             item = stack.pop()
             if isinstance(item, dict):
                 limits = item.get("rate_limits")
                 if isinstance(limits, dict):
-                    found = limits
+                    found = (limits, at)
                 stack.extend(item.values())
             elif isinstance(item, list):
                 stack.extend(item)
@@ -197,23 +207,52 @@ def _newest_sessions(folder: Path) -> list[Path]:
     return [path for _, path in found[:5]]
 
 
-# why: Plus weekly percent from the newest session reading; a passed reset is not recorded
-def codex_pool(folder: Path, now: datetime) -> dict[str, Any] | None:
+# why: the newest session log holding rate_limits, as (reading time, weekly limit); the time is the event's, else the file's
+def _session_reading(folder: Path) -> tuple[float, Any] | None:
     if not folder.is_dir():
         return None
     for path in _newest_sessions(folder):
-        limits = _limits(path)
-        if not limits:
+        got = _limits(path)
+        if not got:
             continue
-        weekly = limits.get("secondary")
-        if not isinstance(weekly, dict):
-            return None
-        percent = _percent(weekly.get("used_percent"))
-        reset = weekly.get("resets_at")
-        if percent is None or type(reset) is not int or reset <= now.timestamp():
-            return None
-        return {"used_percentage": percent, "resets_at": reset}
+        limits, at = got
+        if at is None:
+            try:
+                at = path.stat().st_mtime
+            except OSError:
+                continue
+        return at, limits.get("secondary")
     return None
+
+
+# why: the owner's reading from the Codex usage page covers use off this Mac (cloud, app); only the numbers are read
+def _owner_reading(path: Path | None, now: datetime) -> tuple[float, Any] | None:
+    if path is None:
+        return None
+    try:
+        saved = json.loads(path.read_text(encoding="utf-8"))
+        at = _stamp(saved["checked_at"])
+        weekly = {"used_percent": saved["weekly_used_percent"], "resets_at": saved["weekly_resets_at"]}
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    if at is None or at > now.timestamp():
+        return None
+    return at, weekly
+
+
+# why: Plus weekly percent from the newer of the last session log and the owner's reading; a passed reset is not recorded
+def codex_pool(folder: Path, now: datetime, reading: Path | None = None) -> dict[str, Any] | None:
+    found = [r for r in (_session_reading(folder), _owner_reading(reading, now)) if r]
+    if not found:
+        return None
+    weekly = max(found, key=lambda r: r[0])[1]
+    if not isinstance(weekly, dict):
+        return None
+    percent = _percent(weekly.get("used_percent"))
+    reset = weekly.get("resets_at")
+    if percent is None or type(reset) is not int or reset <= now.timestamp():
+        return None
+    return {"used_percentage": percent, "resets_at": reset}
 
 
 # why: a missing ledger is not recorded; a present one sums cost since Thursday 19:00 ET against the locked cap
@@ -290,7 +329,13 @@ def build(
             ),
             now,
         ),
-        "codex": codex_pool(Path(os.environ.get("HART_CODEX_DIR") or Path.home() / ".codex/sessions"), now),
+        "codex": codex_pool(
+            Path(os.environ.get("HART_CODEX_DIR") or Path.home() / ".codex/sessions"),
+            now,
+            Path(
+                os.environ.get("HART_CODEX_USAGE") or Path.home() / "Documents/Railroad org/jobs/codex-usage/usage.json"
+            ),
+        ),
     }
     data: dict[str, Any] = {
         "built": now.isoformat(timespec="seconds"),
