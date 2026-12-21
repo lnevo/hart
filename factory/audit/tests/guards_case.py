@@ -47,6 +47,8 @@ os.environ["HART_BLOCK_LOG"] = BLOCK_LOG
 def load(path: Path, name: str):
     spec = importlib.util.spec_from_file_location(name, path)
     module = importlib.util.module_from_spec(spec)
+    # why: @dataclass looks the module up in sys.modules when annotations are strings (from __future__ import annotations)
+    sys.modules[name] = module
     spec.loader.exec_module(module)
     return module
 
