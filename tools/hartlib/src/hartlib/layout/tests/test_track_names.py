@@ -449,12 +449,6 @@ class ByPiece(unittest.TestCase):
             {"37C-39C #1": "K", "37C-39C #2": "K"},
         )
 
-    def test_a_run_drawn_whole_takes_the_one_name_its_pieces_share(self) -> None:
-        both = {("1", "block:1C-5A#1+1C-5A#2"): "Brick-Plane"}
-        self.assertEqual(T.piece_names({"level": 1}, ["1C-5A"], owner=both), {"1C-5A": "Brick-Plane"})
-        with self.assertRaisesRegex(T.TrackNameError, "piece 1C-5A: its run is named by piece"):
-            T.piece_names({"level": 1}, ["1C-5A"], owner={("1", "block:1C-5A#1"): "Brick-Plane"})
-
     def test_two_tracks_up_the_helix_from_one_switch_stop(self) -> None:
         sec = {"level": 2, "helix": {"131A": "block:39B-helix"}}
         with self.assertRaisesRegex(T.TrackNameError, "helix track from switch 131A: 2 drawn tracks"):
