@@ -592,10 +592,15 @@ def golden_site(repo: Path, gold: ModuleType | None = None, gate: Any = None) ->
 def portal_on(repo: Path, site: Path, find_site: Callable[[Path], Path | None]) -> str:
     # why: "" sends default_portal to check.sh's own build: the cache entry went (pruned) while the check read it
     try:
-        gate = subprocess.run(PORTAL_INPUTS, cwd=repo, capture_output=True, text=True, timeout=PORTAL_TIMEOUT)
-        if gate.returncode == NO_SITE_INPUT:
-            return f"{PORTAL.name}: portal skipped: {gate.stdout.strip()} (PORTAL_CHECK=1 runs it)"
-        done = subprocess.run(portal_dist(repo, site), cwd=repo, capture_output=True, text=True, timeout=PORTAL_TIMEOUT)
+        if os.environ.get("PORTAL_CHECK") != "1":  # why: check.sh's override of the skip rule, honoured the same way
+            gate = subprocess.run(PORTAL_INPUTS, cwd=repo, capture_output=True, text=True, timeout=PORTAL_TIMEOUT)
+            if gate.returncode == NO_SITE_INPUT:
+                return f"{PORTAL.name}: portal skipped: {gate.stdout.strip()} (PORTAL_CHECK=1 runs it)"
+        try:
+            argv = portal_dist(repo, site)
+        except ReadyError:
+            return ""  # why: the manifest did not name the job; check.sh's own portal job then decides
+        done = subprocess.run(argv, cwd=repo, capture_output=True, text=True, timeout=PORTAL_TIMEOUT)
     except subprocess.TimeoutExpired as exc:
         raise ReadyError(f"{PORTAL.name} stopped after {PORTAL_TIMEOUT} s; GitHub's check does not run it") from exc
     if done.returncode != 0:

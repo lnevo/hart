@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import fcntl
 import os
-import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -88,26 +88,88 @@ class Warm(unittest.TestCase):
         git(self.repo, "commit", "-q", "-m", "no contract")
         self.assertIn(f"has no {S.GOLDEN_TOML}", W.warm(self.repo, "HEAD", self.gate))
 
+    def slot(self, script: str, timeout: float = 30.0) -> W.Slot:
+        # why: a stand-in for capacity.py heavy --pool golden -- golden_warm.py build: a python3 -c script
+        return W.Slot(lambda _src, commit: [sys.executable, "-c", script, commit], timeout, self.tmp / "warm.log")
+
     def test_the_queue_builds_in_a_golden_slot_only_when_needed(self) -> None:
-        calls: list[list[str]] = []
-
-        def run(argv: list[str], **_kw: object) -> subprocess.CompletedProcess[str]:
-            calls.append(argv)
-            return subprocess.CompletedProcess(argv, 0)
-
-        lock = self.tmp / "warm.lock"
-        self.assertEqual("golden warm: build exit 0", W.queue(self.repo, "HEAD", lock, self.gate, run))
-        self.assertEqual(["heavy", "--pool", "golden", "--"], calls[0][2:6])
-        self.assertEqual(["build", "--rev", "HEAD"], calls[0][-3:])
+        self.assertEqual(["heavy", "--pool", "golden", "--"], W.slot_argv(self.repo, "abc")[2:6])
+        self.assertEqual(["build", "--rev", "abc"], W.slot_argv(self.repo, "abc")[-3:])
+        seen = self.tmp / "seen"
+        slot = self.slot(f"import sys; open({str(seen)!r}, 'a').write(sys.argv[1] + '\\n')")
+        head = git(self.repo, "rev-parse", "HEAD")
+        code, said = W.queue(self.repo, "HEAD", self.tmp / "warm.lock", self.gate, slot)
+        # why: the stand-in exits 0 but caches nothing; the queue never builds the same commit twice in one run
+        self.assertEqual((1, f"golden warm: {head[:12]} built but not cached"), (code, said[-1]))
+        self.assertEqual([head], seen.read_text().split())
         W.warm(self.repo, "HEAD", self.gate)
-        self.assertTrue(W.queue(self.repo, "HEAD", lock, self.gate, run).endswith("already cached"))
-        self.assertEqual(1, len(calls))
+        code, said = W.queue(self.repo, "HEAD", self.tmp / "warm.lock", self.gate, slot)
+        self.assertEqual((0, [f"golden warm: {head[:12]} already cached"]), (code, said))
+        self.assertEqual(1, len(seen.read_text().split()))
+
+    def test_a_merge_during_the_build_is_warmed_by_the_same_queue(self) -> None:
+        first = git(self.repo, "rev-parse", "HEAD")
+        later = self.tmp / "later"
+        # why: the stand-in warms the commit it is given, then a merge lands (main moves) before the queue looks again
+        git(self.repo, "branch", "-q", "next")
+        write(self.repo, {"www/p.html": b"<p>next\n"})
+        git(self.repo, "add", ".")
+        git(self.repo, "commit", "-q", "-m", "next")
+        second = git(self.repo, "rev-parse", "HEAD")
+        git(self.repo, "reset", "-q", "--hard", first)
+        built: list[str] = []
+
+        def argv(_src: Path, commit: str) -> list[str]:
+            built.append(commit)
+            W.warm(self.repo, commit, self.gate)
+            if not later.exists():
+                later.touch()
+                git(self.repo, "reset", "-q", "--hard", second)
+            return [sys.executable, "-c", "pass"]
+
+        code, said = W.queue(self.repo, "HEAD", self.tmp / "warm.lock", self.gate, W.Slot(argv, 30, self.tmp / "l"))
+        self.assertEqual(0, code)
+        self.assertEqual([first, second], built)
+        self.assertEqual(f"golden warm: {second[:12]} already cached", said[-1])
+
+    def test_a_hung_build_is_killed_its_locks_go_free_and_a_row_is_logged(self) -> None:
+        golden_lock = self.tmp / "golden.lock"  # why: stands in for the golden-pool lock capacity.py holds
+        hang = (
+            f"import fcntl, os, time; f = open({str(golden_lock)!r}, 'a'); fcntl.flock(f, fcntl.LOCK_EX); "
+            "os.fork() or time.sleep(60); time.sleep(60)"
+        )
+        warm_lock = self.tmp / "warm.lock"
+        began = time.monotonic()
+        code, said = W.queue(self.repo, "HEAD", warm_lock, self.gate, self.slot(hang, timeout=1.0))
+        self.assertLess(time.monotonic() - began, 20)
+        self.assertEqual(1, code)
+        self.assertIn("killed after 1 s", said[-1])
+        for lock in (golden_lock, warm_lock):
+            with lock.open("a") as handle:
+                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)  # why: raises if a killed child still held it
+        row = (self.tmp / "warm.log").read_text(encoding="utf-8")
+        head = git(self.repo, "rev-parse", "HEAD")
+        self.assertRegex(
+            row, rf"^\d{{4}}-\d\d-\d\dT\S+ golden warm: timed out: rev {head} \(HEAD\), limit 1 s, build killed\n$"
+        )
+
+    def test_a_failed_or_killed_warm_leaves_make_ready_to_build_its_base_as_before(self) -> None:
+        base = git(self.repo, "rev-parse", "HEAD")
+        code, _ = W.queue(self.repo, "HEAD", self.tmp / "warm.lock", self.gate, self.slot("raise SystemExit(4)"))
+        self.assertEqual(1, code)
+        work = self.gate.cache / f".{G.cache_key(base, self.gate.engine)}.999999"  # why: a killed build's leftover
+        (work / "site").mkdir(parents=True)
+        git(self.repo, "checkout", "-q", "-b", "pr")
+        self.commit({"www/p.html": b"<p>two\n"})
+        lines, notes = G.golden(self.repo, base, self.gate)
+        self.assertEqual([], lines)
+        self.assertTrue(next(n for n in notes if n.startswith("base ")).startswith(f"base {base[:12]}: built in "))
 
     def test_a_held_lock_means_another_warm_build_waits_or_runs_and_nothing_is_done(self) -> None:
         lock = self.tmp / "warm.lock"
         with lock.open("a") as handle, mock.patch.object(W.subprocess, "Popen") as popen:
             fcntl.flock(handle, fcntl.LOCK_EX)
-            self.assertEqual(W.BUSY, W.queue(self.repo, "HEAD", lock, self.gate))
+            self.assertEqual((0, [W.BUSY]), W.queue(self.repo, "HEAD", lock, self.gate))
             self.capacity()
             self.assertEqual(W.BUSY, W.start(self.repo, "origin/main", self.tmp / "warm.log", lock))
         popen.assert_not_called()
@@ -120,13 +182,24 @@ class Warm(unittest.TestCase):
     def test_start_queues_detached_without_the_run_s_id(self) -> None:
         self.capacity()
         env = {run_progress.RUN_ENV: "r1", run_progress.WAITS_ENV: str(self.tmp / "waits")}
-        with mock.patch.dict(os.environ, env), mock.patch.object(W.subprocess, "Popen") as popen:
+        needed = mock.patch.object(W, "not_needed", lambda *_a: "")  # why: Popen is mocked, so no git runs here
+        resolved = mock.patch.object(W.G.so, "resolve", lambda _s, rev: rev)
+        with mock.patch.dict(os.environ, env), needed, resolved, mock.patch.object(W.subprocess, "Popen") as popen:
             line = W.start(self.repo, "origin/main", self.tmp / "warm.log", self.tmp / "warm.lock")
         argv, kw = popen.call_args.args[0], popen.call_args.kwargs
         self.assertEqual(["queue", "--rev", "origin/main"], argv[-3:])
         self.assertTrue(kw["start_new_session"])
         self.assertFalse(set(env) & set(kw["env"]))
         self.assertIn("started for origin/main in the background", line)
+
+    def test_start_for_a_commit_already_cached_starts_nothing(self) -> None:
+        self.capacity()
+        W.warm(self.repo, "HEAD", self.gate)
+        head = git(self.repo, "rev-parse", "HEAD")
+        with mock.patch.object(W.G, "Gate", lambda: self.gate):
+            line = W.start(self.repo, head, self.tmp / "warm.log", self.tmp / "warm.lock")
+        self.assertEqual(f"golden warm: {head[:12]} already cached", line)  # why: start returns before its Popen
+        self.assertFalse((self.tmp / "warm.log").exists())
 
     def test_start_without_capacity_py_starts_nothing(self) -> None:
         with mock.patch.object(W.subprocess, "Popen") as popen:

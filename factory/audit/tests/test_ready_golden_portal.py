@@ -112,6 +112,24 @@ class PortalOnGolden(unittest.TestCase):
         self.assertEqual([ready_tools.PORTAL_INPUTS], self.ran)
         self.assertEqual("portal build: portal skipped: 1 site input changed (PORTAL_CHECK=1 runs it)", line)
 
+    def test_portal_check_1_runs_the_check_whatever_the_inputs_say(self) -> None:
+        self.codes["inputs"] = ready_tools.NO_SITE_INPUT
+        with mock.patch.dict(os.environ, {"PORTAL_CHECK": "1"}):
+            line = self.portal(self.site)
+        self.assertNotIn(ready_tools.PORTAL_INPUTS, self.ran)
+        self.assertIn("passed on the golden gate's site build", line)
+
+    def test_a_manifest_without_the_portal_job_falls_back_to_check_sh(self) -> None:
+        def no_job(argv: Any, **kw: Any) -> subprocess.CompletedProcess[str]:
+            if tuple(argv) == ready_tools.PORTAL_JOB:
+                return subprocess.CompletedProcess(argv, 0, "ruff python3 r.py\n", "")
+            return self.fake(argv, **kw)
+
+        with mock.patch.object(ready_tools.subprocess, "run", no_job):
+            line = ready_tools.default_portal(Path("."), lambda _repo: self.site)
+        self.assertEqual(ready_tools.PORTAL.argv, self.ran[-1])
+        self.assertEqual("portal build: portal (60s)", line)
+
     def test_a_failed_check_on_a_site_still_cached_stops_make_ready(self) -> None:
         self.codes["dist"] = 1
         with self.assertRaisesRegex(ReadyError, "portal build failed \\(1\\) on the golden site"):

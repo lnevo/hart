@@ -4,14 +4,18 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import fcntl
 import os
+import signal
 import subprocess
 import sys
-from collections.abc import Callable, Iterable
+import time
+from collections.abc import Callable, Iterable, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 from types import ModuleType
-from typing import Any
+from typing import TypeVar
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -70,45 +74,111 @@ def warm(source: Path, rev: str, gate: G.Gate | None = None, gold: ModuleType = 
 
 
 BUSY = "golden warm: another warm build waits or runs; nothing done"
+# why: Superintendent 19:33 on #2928; the p90 build is about 195 s, so a run past 15 minutes (slot wait included) is hung
+WARM_TIMEOUT_S = 900.0
+KILL_GRACE_S = 10.0  # why: SIGTERM first, then SIGKILL for a process group that ignores it
+# why: a merge that lands while a build waits or runs finds the lock held; the holder builds the new tip after, bounded
+MAX_ROUNDS = 3
+
+T = TypeVar("T")
 
 
-def locked(lock: Path, work: Callable[[], str]) -> str:
+def locked(lock: Path, work: Callable[[], T]) -> T | None:
+    # why: None when another process holds the lock (BUSY)
     lock.parent.mkdir(parents=True, exist_ok=True)
     with lock.open("a") as handle:
         try:
             fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
-            return BUSY
+            return None
         return work()
 
 
-def slot_argv(source: Path, rev: str) -> list[str]:
+def slot_argv(source: Path, commit: str) -> list[str]:
     # why: the build itself (cmd build: no lock, its queue holds it) in one golden-pool lock
     return [
         *(sys.executable, str(source / CAPACITY), "heavy", "--pool", "golden", "--"),
-        *(sys.executable, str(Path(__file__).resolve()), "build", "--rev", rev),
+        *(sys.executable, str(Path(__file__).resolve()), "build", "--rev", commit),
     ]
 
 
-def queue(
-    source: Path, rev: str, lock: Path = LOCK, gate: G.Gate | None = None, run: Callable[..., Any] = subprocess.run
-) -> str:
-    # why: the warm lock is held from before the golden-slot wait to the build's end, so starts never pile up waiting
-    def work() -> str:
-        if why := not_needed(source, G.so.resolve(source, rev), gate or G.Gate()):
-            return why
-        done = run(slot_argv(source, rev), cwd=source)
-        return f"golden warm: build exit {done.returncode}"
+@dataclass(frozen=True)
+class Slot:
+    # why: what queue runs for one commit, its time limit and where a timed-out row goes; the tests replace them
 
-    return locked(lock, work)
+    argv: Callable[[Path, str], list[str]] = slot_argv
+    timeout: float = WARM_TIMEOUT_S
+    log: Path = LOG
+
+
+def run_slot(argv: Sequence[str], source: Path, timeout: float) -> int | None:
+    # why: None when it ran past `timeout` and its whole process group was killed (the golden-pool lock goes with it)
+    proc = subprocess.Popen(list(argv), cwd=source, stdin=subprocess.DEVNULL, start_new_session=True)
+    try:
+        return proc.wait(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        kill_group(proc)
+        return None
+    except BaseException:  # why: queue interrupted (a signal, Ctrl-C): its warm lock goes, so its build goes too
+        kill_group(proc)
+        raise
+
+
+def kill_group(proc: subprocess.Popen[bytes]) -> None:
+    for sig, grace in ((signal.SIGTERM, KILL_GRACE_S), (signal.SIGKILL, None)):
+        with contextlib.suppress(ProcessLookupError):
+            os.killpg(proc.pid, sig)
+        try:
+            proc.wait(timeout=grace)
+            return
+        except subprocess.TimeoutExpired:
+            continue
+
+
+def note(log: Path, text: str) -> None:
+    log.parent.mkdir(parents=True, exist_ok=True)
+    with log.open("a", encoding="utf-8") as out:
+        out.write(f"{time.strftime('%Y-%m-%dT%H:%M:%S%z')} {text}\n")
+
+
+def queue(
+    source: Path, rev: str, lock: Path = LOCK, gate: G.Gate | None = None, slot: Slot = Slot()
+) -> tuple[int, list[str]]:
+    # why: the warm lock is held from before the golden-slot wait to the build's end, so starts never pile up waiting;
+    # why: a build that fails or is killed leaves no cache entry, so the next make ready builds its base as before
+    def work() -> tuple[int, list[str]]:
+        said: list[str] = []
+        tried: set[str] = set()
+        for _ in range(MAX_ROUNDS):
+            commit = G.so.resolve(source, rev)
+            if why := not_needed(source, commit, gate or G.Gate()):
+                return 0, [*said, why]
+            if commit in tried:  # why: it exited 0 yet left no whole entry; never the same commit twice in one run
+                return 1, [*said, f"golden warm: {commit[:12]} built but not cached"]
+            tried.add(commit)
+            code = run_slot(slot.argv(source, commit), source, slot.timeout)
+            if code is None:
+                note(slot.log, f"golden warm: timed out: rev {commit} ({rev}), limit {slot.timeout:g} s, build killed")
+                return 1, [*said, f"golden warm: {commit[:12]} killed after {slot.timeout:g} s"]
+            said.append(f"golden warm: {commit[:12]} build exit {code}")
+            if code:
+                return 1, said
+        return 0, said
+
+    return locked(lock, work) or (0, [BUSY])
 
 
 def start(source: Path, rev: str, log: Path = LOG, lock: Path = LOCK) -> str:
     # why: detached, so make land and the hourly run never wait the minutes a cold build takes
     if not (source / CAPACITY).is_file():
         return f"golden warm: not started, {CAPACITY} is missing here"
-    if locked(lock, lambda: "") == BUSY:
+    if locked(lock, lambda: True) is None:
         return BUSY
+    try:  # why: a commit already cached starts no process and writes no log line (the hourly run, main unmoved)
+        if why := not_needed(source, G.so.resolve(source, rev), G.Gate()):
+            return why
+    except G.so.SnapshotError:
+        pass  # why: the queue resolves it again and reports the error in the log
     env = {k: v for k, v in os.environ.items() if k not in DROP_ENV}
     log.parent.mkdir(parents=True, exist_ok=True)
     with log.open("a", encoding="utf-8") as out:
@@ -139,12 +209,15 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "start":
         print(start(ROOT, args.rev))
         return 0
+    # why: SIGTERM (launchd, logout) as SystemExit, so run_slot kills the build's group before the warm lock goes
+    signal.signal(signal.SIGTERM, lambda *_a: sys.exit(143))
     try:
-        print(queue(ROOT, args.rev) if args.cmd == "queue" else warm(ROOT, args.rev), flush=True)
+        code, said = queue(ROOT, args.rev) if args.cmd == "queue" else (0, [warm(ROOT, args.rev)])
     except G.so.SnapshotError as err:
         print(f"golden warm: {err}", file=sys.stderr)
         return 2
-    return 0
+    print("\n".join(said), flush=True)
+    return code
 
 
 if __name__ == "__main__":

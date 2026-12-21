@@ -137,6 +137,7 @@ if [[ -n "$PORTAL" ]]; then
     skip_rc=0
     skip_line="$(python3 "$REPO/factory/agent/portal_skip.py" check --repo "$REPO")" || skip_rc=$?
     [[ -z "$skip_line" ]] || echo "$skip_line"
+    [[ "$skip_rc" -eq 0 || "$skip_rc" -eq 3 ]] || echo "portal: skip check exit $skip_rc, building"
     step_done inputs
     [[ "$skip_rc" -ne 3 ]] || exit 0
   fi
@@ -182,7 +183,7 @@ if [[ -n "$PORTAL" ]]; then
     step_done hash
     if [[ -n "$now" && -f "$last" && "$(cat "$last")" == "$now" && -n "$pages_now" && -f "$pages_last" && "$(cat "$pages_last")" == "$pages_now" ]]; then
       echo "portal: unchanged since the last upload, no upload"
-      python3 "$REPO/factory/agent/portal_skip.py" done || true
+      python3 "$REPO/factory/agent/portal_skip.py" done --repo "$REPO" || true
       exit 0
     fi
   fi
@@ -209,7 +210,7 @@ if [[ -n "$PORTAL" ]]; then
   "$RSYNC" -az --delete --include='*.json' --exclude='*' -e "ssh -o UserKnownHostsFile=$known -o StrictHostKeyChecking=yes" "$WORK/status/data/" "${DEST}status/data/"
   step_done upload
   mkdir -p "$cache" && echo "$now" >"$last.new" && mv "$last.new" "$last"
-  python3 "$REPO/factory/agent/portal_skip.py" done || true
+  python3 "$REPO/factory/agent/portal_skip.py" done --repo "$REPO" || true
   exit 0
 fi
 

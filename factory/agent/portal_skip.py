@@ -23,7 +23,7 @@ hartlib.root.use("factory/agent")
 import events  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
-STATE = Path.home() / ".cache/hart/portal-inputs.json"
+STATE = "portal-inputs.json"  # why: triage of #2928 finding 8; in the shared cache of --repo, as step timings
 SKIP = 3  # why: the exit that tells deploy_hartrailroad.sh --portal to skip the build this minute
 # why: under the portal's 5-minute stale mark (ADR-040 point 5); GitHub's PR states, host load and the layout lamps
 # why: are read live and seen by no input below, so a build runs at least this often
@@ -42,16 +42,20 @@ Run = Callable[..., "subprocess.CompletedProcess[str]"]
 
 def watched(repo: Path) -> dict[str, Path]:
     # why: the local files the work page reads that change with agent work: events, step timings, progress notes,
-    # why: the network data, the API ledger, the hook blocks and the report cards' daily run
+    # why: the network data, the API jobs and ledger, the hook blocks, the report cards' daily run and the rc dumps,
+    # why: each from the env name the status build reads it by (headquarters.py, history.py)
     home = Path.home() / ".cache/hart"
+    env = os.environ.get
     return {
         "events": events.events_dir(),
         "step-timings": paths.cache_dir("step-timings.tsv", repo),
         "progress": repo / ".claude/progress",
-        "netdata": Path(os.environ.get("HART_NETDATA") or Path.home() / "dev/net/out/netdata.json"),
-        "api-ledger": home / "api-jobs/ledger.tsv",
+        "netdata": Path(env("HART_NETDATA") or Path.home() / "dev/net/out/netdata.json"),
+        "api-jobs": Path(env("HART_API_JOBS_DIR") or home / "api-jobs"),
+        "api-ledger": Path(env("HART_API_LEDGER") or home / "api-jobs/ledger.tsv"),
         "hook-blocks": home / "hooks/blocks.jsonl",
-        "report-cards": home / "report-cards",
+        "report-cards": Path(env("HART_CARDS_DAILY") or home / "report-cards"),
+        "rc-dumps": Path(env("HART_RC_DUMPS") or home / "rc/dumps/data"),
     }
 
 
@@ -177,9 +181,10 @@ def done(state: Path) -> str:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     ap.add_argument("cmd", choices=("check", "done"))
-    ap.add_argument("--state", type=Path, default=STATE)
+    ap.add_argument("--state", type=Path, default=None, help="default: STATE in the shared cache of --repo")
     ap.add_argument("--repo", type=Path, default=ROOT, help="the checkout the cron builds from (default this one)")
     args = ap.parse_args(argv)
+    args.state = args.state or paths.cache_dir(STATE, args.repo)
     args.state.parent.mkdir(parents=True, exist_ok=True)
     if args.cmd == "done":
         line, code = done(args.state), 0

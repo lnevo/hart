@@ -97,6 +97,18 @@ class Skip(unittest.TestCase):
         subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "c"], check=True)
         self.assertEqual((0, ""), P.check(self.repo, self.state, NOW + 60))
 
+    def test_a_session_spend_row_in_the_api_jobs_folder_builds(self) -> None:
+        jobs = self.tmp / "jobs"
+        jobs.mkdir()
+        with mock.patch.dict(os.environ, {"HART_API_JOBS_DIR": str(jobs)}):
+            self.built()
+            (jobs / "sessions.tsv").write_text("s1\t0.10\n", encoding="utf-8")
+            self.assertEqual((0, ""), P.check(self.repo, self.state, NOW + 60))
+
+    def test_the_state_lives_in_the_shared_cache_of_the_repo(self) -> None:
+        self.assertEqual(0, P.main(["check", "--repo", str(self.repo)]))
+        self.assertTrue((self.tmp / "cache" / f"{P.STATE}.pending").is_file())
+
     def test_a_build_older_than_the_max_age_builds_again(self) -> None:
         self.built()
         self.assertEqual((0, ""), P.check(self.repo, self.state, NOW + P.MAX_AGE_S))
