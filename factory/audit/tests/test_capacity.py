@@ -54,10 +54,27 @@ class Slots(unittest.TestCase):
         busy = snap(load1=9.5)
         self.assertEqual((busy.free_light, busy.free_edit, busy.free_heavy), (0, 0, 0))
 
-    def test_a_heavy_job_needs_half_the_cores_and_a_free_lock(self) -> None:
-        self.assertEqual(snap(load1=3.0).free_heavy, 1)
-        self.assertEqual(snap(load1=5.0).free_heavy, 0)
+    def test_a_heavy_job_needs_a_free_lock_and_no_overload_and_the_load_is_not_a_share(self) -> None:
+        self.assertEqual(snap(load1=7.0).free_heavy, 1)
+        self.assertEqual(snap(load1=8.0).free_heavy, 1)
+        self.assertEqual(snap(load1=9.0).free_heavy, 0)
         self.assertEqual(snap(load1=0.0, busy=1).free_heavy, 0)
+
+    def test_own_heavy_jobs_count_by_their_declared_cores(self) -> None:
+        two_golden = dataclasses.replace(snap(load1=6.0), golden_busy=2)
+        self.assertEqual((two_golden.own_cores, two_golden.free_heavy, two_golden.busy), (2, 1, False))
+        self.assertEqual(dataclasses.replace(snap(load1=6.0, busy=1), golden_busy=1).own_cores, 5)
+        wide = dataclasses.replace(snap(slots=3, busy=2), golden_busy=1)
+        self.assertEqual(wide.free_heavy, 0, "4 + 4 + 1 cores held: one more heavy job would pass 8")
+        self.assertIn("hold 9 of 8 cores", wide.can("heavy")[1])
+        self.assertEqual(snap(cores=2).free_heavy, 1)  # why: a Mac smaller than the job still runs one
+
+    def test_golden_slots_follow_their_two_locks_and_the_overload_guard(self) -> None:
+        self.assertEqual(snap().free_golden, 2)
+        self.assertEqual(dataclasses.replace(snap(), golden_busy=1).free_golden, 1)
+        self.assertEqual(dataclasses.replace(snap(), golden_busy=2).free_golden, 0)
+        self.assertEqual(snap(load1=9.0).free_golden, 0)
+        self.assertIn("golden 0/2 busy (0 cores held)", snap().describe())
 
     def test_a_hold_names_its_reason(self) -> None:
         self.assertIn("heavy slot(s) taken", snap(busy=1).can("heavy")[1])
@@ -76,7 +93,13 @@ class HeavyLocks(unittest.TestCase):
     def setUp(self) -> None:
         self.dir = Path(tempfile.mkdtemp())
         self.env = mock.patch.dict(
-            os.environ, {"HART_HEAVY_DIR": str(self.dir), "HART_HEAVY_SLOTS": "1", "HART_STEP_TIMINGS_LOG": ""}
+            os.environ,
+            {
+                "HART_HEAVY_DIR": str(self.dir),
+                "HART_HEAVY_SLOTS": "1",
+                "HART_STEP_TIMINGS_LOG": "",
+                "HART_HEAVY_MAX_LOAD_WAIT": "600",
+            },
         )
         self.env.start()
         self.addCleanup(self.env.stop)
@@ -117,10 +140,62 @@ class HeavyLocks(unittest.TestCase):
         lines: list[str] = []
         with mock.patch.dict(os.environ, {"HART_HEAVY_MAX_LOAD_WAIT": "30"}):
             code = capacity.run_heavy(
-                [sys.executable, "-c", "pass"], say=lines.append, sleep=lambda _: None, snap=lambda: snap(load1=8.0)
+                [sys.executable, "-c", "pass"], say=lines.append, sleep=lambda _: None, snap=lambda: snap(load1=9.0)
             )
         self.assertEqual(code, 0)
         self.assertTrue(any("running anyway" in line for line in lines), lines)
+
+    def test_a_load_under_the_cores_runs_at_once(self) -> None:
+        slept: list[float] = []
+        with mock.patch.object(capacity.run_progress, "record") as record:
+            code = capacity.run_heavy(
+                [sys.executable, "-c", "pass"], say=lambda _: None, sleep=slept.append, snap=lambda: snap(load1=7.0)
+            )
+        self.assertEqual((code, slept), (0, []))
+        self.assertNotIn("heavy-load", [c.args[1] for c in record.call_args_list], "no load row for no wait")
+
+    def test_no_slot_is_held_while_the_load_wait_runs(self) -> None:
+        loads = iter([9.0, 9.0, 3.0])
+        held: list[int] = []
+
+        def sleep(_seconds: float) -> None:
+            held.append(capacity.heavy_busy(self.dir, 1))
+
+        code = capacity.run_heavy(
+            [sys.executable, "-c", "pass"], say=lambda _: None, sleep=sleep, snap=lambda: snap(load1=next(loads))
+        )
+        self.assertEqual((code, held), (0, [0, 0]))
+
+    def test_two_golden_builds_run_at_once_and_never_wait_for_the_load(self) -> None:
+        def no_snap() -> capacity.Snapshot:
+            raise AssertionError("a golden build read the load")
+
+        probe = (
+            "import fcntl,sys; f=open(sys.argv[1],'a+')\n"
+            "try: fcntl.flock(f, fcntl.LOCK_EX|fcntl.LOCK_NB)\n"
+            "except BlockingIOError: sys.exit(0)\n"
+            "sys.exit(9)"
+        )
+        golden = self.dir / capacity.GOLDEN_DIR
+        with capacity.heavy_slot(golden, capacity.GOLDEN_SLOTS, say=lambda _: None):
+            self.assertEqual(capacity.heavy_busy(golden, capacity.GOLDEN_SLOTS), 1)
+            code = capacity.run_heavy(
+                [sys.executable, "-c", probe, str(golden / "slot-1.lock")],
+                say=lambda _: None,
+                sleep=lambda _: self.fail("the second golden build waited"),
+                snap=no_snap,
+                pool="golden",
+            )
+        self.assertEqual(code, 0, "the second build ran holding the second golden lock")
+        self.assertEqual(capacity.heavy_busy(self.dir, 1), 0, "the heavy pool's lock was not taken")
+
+    def test_the_snapshot_counts_held_golden_locks(self) -> None:
+        with (
+            mock.patch.dict(os.environ, {"HART_CORES": "8"}),
+            capacity.heavy_slot(self.dir / capacity.GOLDEN_DIR, capacity.GOLDEN_SLOTS, say=lambda _: None),
+        ):
+            got = capacity.snapshot(load=lambda: (1.0, 1.0, 1.0), claude=lambda: capacity.claude_busy.ClaudeCount(0, 0))
+        self.assertEqual((got.golden_busy, got.heavy_busy, got.own_cores), (1, 0, 1))
 
 
 def box(state: str = "up", slots: int = 2, busy: int = 0, cores: int = 8) -> capacity.Remote:
@@ -304,11 +379,11 @@ class RemoteHeavy(unittest.TestCase):
             7,
         )
 
-    def test_a_busy_mac_with_heavy_room_still_sends_it_to_a_free_windows_slot(self) -> None:
-        self.assertEqual(snap(load1=3.5).free_heavy, 1)
-        self.assertEqual(self.route(snap(load1=3.5), box(), code=1), 1)
+    def test_load_7_with_no_heavy_job_runs_on_the_mac_and_load_9_goes_to_windows(self) -> None:
+        self.assertEqual(self.route(snap(load1=7.0), box(), code=1), 7)
+        self.assertEqual((self.ran, self.local), ([], [["./factory/check.sh"]]))
+        self.assertEqual(self.route(snap(load1=9.0), box(), code=1), 1)
         self.assertEqual(self.ran, [capacity.make_remote_argv(["./factory/check.sh"])])
-        self.assertEqual(self.local, [])
         self.assertIn("the Mac is busy", self.lines[-1])
 
     def test_a_set_busy_load_keeps_a_slot_shortage_on_the_mac_without_asking_the_box(self) -> None:
@@ -332,25 +407,25 @@ class RemoteHeavy(unittest.TestCase):
         self.assertEqual(self.ran, [capacity.make_remote_argv(["./factory/check.sh"])])
 
     def test_a_full_mac_sends_it_to_win_run(self) -> None:
-        self.assertEqual(self.route(snap(load1=7.0), box(), code=1), 1)
+        self.assertEqual(self.route(snap(load1=9.0), box(), code=1), 1)
         self.assertEqual(self.route(snap(load1=0.0, busy=1), box(), code=1), 1)
         self.assertEqual(len(self.ran), 2)
         self.assertEqual(self.local, [])
 
     def test_a_checkout_with_uncommitted_files_runs_on_the_mac_with_the_reason(self) -> None:
-        self.assertEqual(self.route(snap(load1=7.0), box(), unsendable="uncommitted changes"), 7)
+        self.assertEqual(self.route(snap(load1=9.0), box(), unsendable="uncommitted changes"), 7)
         self.assertEqual((self.ran, self.local), ([], [["./factory/check.sh"]]))
         self.assertIn("not sent to Windows: uncommitted changes; running on the Mac", self.lines[-1])
 
     def test_no_free_remote_slot_waits_on_the_mac(self) -> None:
         for remote in (box(busy=2), box("unreachable"), box("operating")):
             self.local.clear()
-            self.assertEqual(self.route(snap(load1=7.0), remote), 7)
+            self.assertEqual(self.route(snap(load1=9.0), remote), 7)
             self.assertEqual(self.local, [["./factory/check.sh"]])
         self.assertEqual(self.ran, [])
 
     def test_a_box_that_cannot_take_it_falls_back_to_the_mac(self) -> None:
-        self.assertEqual(self.route(snap(load1=7.0), box(), code=capacity.EXIT_BOX_DOWN), 7)
+        self.assertEqual(self.route(snap(load1=9.0), box(), code=capacity.EXIT_BOX_DOWN), 7)
         self.assertEqual(len(self.ran), 1)
 
     def test_the_command_goes_to_win_run_whole_so_its_exit_3_means_the_box(self) -> None:
@@ -381,6 +456,16 @@ class RemoteHeavy(unittest.TestCase):
             self.assertEqual(capacity.main(["heavy", "--remote-ok", "--", "./factory/check.sh"]), 5)
         self.assertEqual(routed.call_args.args[0], ["./factory/check.sh"])
         self.assertEqual(capacity.main(["heavy", "--remote-ok", "--"]), capacity.EXIT_USAGE)
+
+    def test_the_cli_takes_the_golden_pool_and_refuses_other_pools(self) -> None:
+        with mock.patch.object(capacity, "run_heavy", return_value=4) as ran:
+            self.assertEqual(capacity.main(["heavy", "--pool", "golden", "--", "make", "x"]), 4)
+            self.assertEqual((ran.call_args.args[0], ran.call_args.kwargs), (["make", "x"], {"pool": "golden"}))
+            self.assertEqual(capacity.main(["heavy", "--", "make", "x"]), 4)
+            self.assertEqual(ran.call_args.kwargs, {"pool": "heavy"})
+        with mock.patch("sys.stderr", io.StringIO()):
+            for bad in (["--pool", "other", "--", "x"], ["--remote-ok", "--pool", "golden", "--", "x"]):
+                self.assertEqual(capacity.main(["heavy", *bad]), capacity.EXIT_USAGE, bad)
 
 
 class Cli(unittest.TestCase):

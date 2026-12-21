@@ -17,6 +17,7 @@ hartlib.root.use("factory/agent")
 import capacity  # noqa: E402
 import run_progress  # noqa: E402
 import run_tests  # noqa: E402
+import unit_timings  # noqa: E402
 
 PATHS = ["tools/hosts/tests", "factory/audit/tests/test_capacity.py"]
 
@@ -58,7 +59,7 @@ class Route(unittest.TestCase):
         self.assertEqual(self.remote, [])
 
     def test_no_mac_room_and_a_free_windows_slot_runs_them_on_the_box(self) -> None:
-        self.assertEqual(self.route(7.5, box()), 4)
+        self.assertEqual(self.route(9.5, box()), 4)
         self.assertEqual(self.remote, [capacity.make_remote_argv(run_tests.slot_command(PATHS))])
         self.assertEqual(self.remote[0][-1], "python3 factory/agent/run_tests.py --here " + " ".join(PATHS))
         self.assertEqual(self.local, [])
@@ -66,21 +67,21 @@ class Route(unittest.TestCase):
     def test_no_mac_room_and_no_windows_slot_waits_on_the_mac(self) -> None:
         for remote in (box(busy=2), box("unreachable"), box("operating"), box("unset")):
             self.local.clear()
-            self.assertEqual(self.route(7.5, remote), 0)
+            self.assertEqual(self.route(9.5, remote), 0)
             self.assertEqual(self.local, [run_tests.slot_command(PATHS)])
         self.assertEqual(self.remote, [])
 
     def test_uncommitted_work_runs_on_the_mac(self) -> None:
-        self.assertEqual(self.route(7.5, box(), pushed="uncommitted or untracked changes here would not be sent"), 0)
+        self.assertEqual(self.route(9.5, box(), pushed="uncommitted or untracked changes here would not be sent"), 0)
         self.assertEqual((len(self.local), self.remote), (1, []))
         self.assertIn("running on the Mac", self.lines[-1])
 
-    def test_a_busy_mac_with_heavy_room_sends_them_to_a_free_windows_slot(self) -> None:
-        self.assertEqual(self.route(3.5, box()), 4)
-        self.assertEqual((self.local, len(self.remote)), ([], 1))
+    def test_a_load_under_the_cores_keeps_them_on_the_mac(self) -> None:
+        self.assertEqual(self.route(7.0, box()), 0)
+        self.assertEqual((len(self.local), self.remote), (1, []))
 
     def test_local_never_asks_the_box(self) -> None:
-        self.assertEqual(self.route(7.5, box(), local=True), 0)
+        self.assertEqual(self.route(9.5, box(), local=True), 0)
         self.assertEqual((len(self.local), self.remote, self.box_asked), (1, [], 0))
 
 
@@ -93,7 +94,11 @@ class Paths(unittest.TestCase):
         (self.root / "t/tests/test_a.py").write_text("")
         (self.root / "t/notes.md").write_text("")
         self.log = self.root / "timings.tsv"  # why: run_here records each path's seconds; never the shared log
-        env = mock.patch.dict(os.environ, {run_progress.LOG_ENV: str(self.log)})
+        self.unit_log = self.root / "unit.tsv"  # why: the child's per-test recorder inherits this; never the real log
+        self.outer_log = unit_timings.store()  # why: the log this run would write, resolved before the override
+        env = mock.patch.dict(
+            os.environ, {run_progress.LOG_ENV: str(self.log), unit_timings.LOG_ENV: str(self.unit_log)}
+        )
         env.start()
         self.addCleanup(env.stop)
 
@@ -130,6 +135,17 @@ class Paths(unittest.TestCase):
         quiet = lambda argv: subprocess.run(argv, cwd=self.root, capture_output=True).returncode  # noqa: E731
         self.assertEqual(run_tests.run_here(["t/tests"], quiet, self.root), 0)
         self.assertFalse(self.log.exists())  # why: a tree outside this checkout records no seconds
+
+    def test_fixture_runs_write_per_test_rows_to_the_test_log_not_the_outer_one(self) -> None:
+        probe = "test_leak_probe_9f3c1d"  # why: a name no other run writes, so another process cannot make this fail
+        (self.root / "t/tests/test_a.py").write_text(
+            f"import unittest\n\n\nclass A(unittest.TestCase):\n    def {probe}(self):\n        pass\n"
+        )
+        self.assertEqual(run_tests.run_here(["t/tests"], root=self.root), 0)
+        self.assertTrue(self.unit_log.exists(), "the child's recorder wrote nothing to the test's own log")
+        self.assertIn(probe, self.unit_log.read_text())
+        if self.outer_log is not None and self.outer_log.exists():
+            self.assertNotIn(probe, self.outer_log.read_text())  # why: the inherited log must not gain fixture rows
 
     def test_a_run_here_records_its_seconds_for_the_next_eta(self) -> None:
         self.assertEqual(run_tests.run_here(["factory/audit/tests/test_run_tests.py"], lambda argv: 0), 0)

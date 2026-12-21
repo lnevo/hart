@@ -84,7 +84,7 @@ class Route(unittest.TestCase):
 
     def test_no_mac_room_and_a_free_windows_slot_runs_it_on_the_box_and_copies_the_result_back(self) -> None:
         self.box_lines.append(self.result({"commit": "abc", "areas": []}))
-        self.assertEqual(self.route(7.5), 0)
+        self.assertEqual(self.route(9.5), 0)
         self.assertEqual(self.remote, [capacity.make_remote_argv(ux_remote.slot_command(ARGS))])
         self.assertEqual(self.remote[0][-1], "python3 factory/agent/ux_remote.py --here -- " + " ".join(ARGS))
         self.assertEqual(self.local, [])
@@ -94,32 +94,32 @@ class Route(unittest.TestCase):
     def test_base_set_runs_on_the_mac_and_never_asks_the_box(self) -> None:
         for args in ([*ARGS, "--base", "http://127.0.0.1:8000"], [*ARGS, "--base=http://127.0.0.1:8000"]):
             self.local.clear()
-            self.assertEqual(self.route(7.5, args), 0)
+            self.assertEqual(self.route(9.5, args), 0)
             self.assertEqual(self.local, [args])
         self.assertEqual((self.remote, self.box_asked), ([], 0))
 
     def test_local_runs_on_the_mac_and_never_asks_the_box(self) -> None:
-        self.assertEqual(self.route(7.5, local=True), 0)
+        self.assertEqual(self.route(9.5, local=True), 0)
         self.assertEqual((self.local, self.remote, self.box_asked), ([ARGS], [], 0))
 
     def test_no_windows_slot_runs_it_on_the_mac(self) -> None:
-        self.assertEqual(self.route(7.5, remote=box(busy=2)), 0)
+        self.assertEqual(self.route(9.5, remote=box(busy=2)), 0)
         self.assertEqual((self.local, self.remote), ([ARGS], []))
 
     def test_a_remote_failure_reports_the_failure_and_copies_nothing(self) -> None:
         self.box_code = 1
-        self.assertEqual(self.route(7.5), 1)
+        self.assertEqual(self.route(9.5), 1)
         self.assertFalse(self.cache.exists())
         self.assertIn("the Windows run failed (exit 1)", self.said[-1])
 
     def test_a_remote_exit_0_without_a_result_is_a_failure(self) -> None:
-        self.assertEqual(self.route(7.5), 1)
+        self.assertEqual(self.route(9.5), 1)
         self.assertFalse(self.cache.exists())
         self.assertIn("sent no result", self.said[-1])
 
     def test_a_remote_not_cached_run_exits_with_its_own_code_and_copies_nothing(self) -> None:
         self.box_lines = ["measuring 2 pages", "not cached: a page was not measured", ux_remote.NOT_CACHED]
-        self.assertEqual(self.route(7.5), 0)
+        self.assertEqual(self.route(9.5), 0)
         self.assertFalse(self.cache.exists())
         self.assertIn("cached no result", self.said[-1])
 
@@ -133,7 +133,7 @@ class Route(unittest.TestCase):
         for bad in (cut, corrupt):
             self.said.clear()
             self.box_lines = ["measuring 2 pages", bad]
-            self.assertEqual(self.route(7.5), 1)
+            self.assertEqual(self.route(9.5), 1)
             self.assertIn("could not be written", self.said[-1])
         self.assertFalse((self.cache / NAME).exists())
 
@@ -143,7 +143,7 @@ class Route(unittest.TestCase):
         self.box_lines.append(self.result({"commit": "abc", "areas": []}))
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            self.assertEqual(self.route(7.5), 1)
+            self.assertEqual(self.route(9.5), 1)
         self.assertIn("the Windows result could not be written", self.said[-1])
         self.assertNotIn(f"wrote {self.cache}", out.getvalue())
 
@@ -163,7 +163,7 @@ class Route(unittest.TestCase):
         self.box_lines.append(self.result(new))
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            self.assertEqual(self.route(7.5), 0)
+            self.assertEqual(self.route(9.5), 0)
         wrote = [ln for ln in out.getvalue().splitlines() if ln.startswith("wrote ")]
         self.assertEqual(wrote, [f"wrote {self.cache / NAME}"], "only the Mac copy's path is a wrote line")
         self.assertIn("ux_remote: on the box, wrote /home/u/", out.getvalue())
@@ -174,7 +174,7 @@ class Route(unittest.TestCase):
 
     def test_a_box_that_cannot_take_it_falls_back_to_the_mac(self) -> None:
         self.box_code = capacity.EXIT_BOX_DOWN
-        self.assertEqual(self.route(7.5), 0)
+        self.assertEqual(self.route(9.5), 0)
         self.assertEqual((len(self.remote), self.local), (1, [ARGS]))
 
 

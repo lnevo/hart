@@ -198,5 +198,81 @@ class Counts(unittest.TestCase):
         self.assertIsNone(P.tests_ran("could not start"))
 
 
+class RunLog(unittest.TestCase):
+    # why: D1220-2b96 A log gaps: a run id on every row, step rows net of waits, a row per part of a step
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.log = Path(tmp.name) / "step-timings.tsv"
+        env = mock.patch.dict(os.environ, {P.LOG_ENV: str(self.log)})
+        env.start()
+        self.addCleanup(env.stop)
+        for name in (P.RUN_ENV, P.WAITS_ENV):
+            os.environ.pop(name, None)
+        self.addCleanup(P.end_run)
+
+    def rows(self) -> list[list[str]]:
+        return [line.split("\t") for line in self.log.read_text(encoding="utf-8").splitlines()]
+
+    def test_waits_come_off_the_step_and_the_part_and_every_row_names_the_run(self) -> None:
+        run = P.begin_run()
+        waits = Path(os.environ[P.WAITS_ENV])
+        clock = Clock()
+        steps = P.Steps("make ready", "ready", ("tests", "push"), lambda _: None, {}, clock, lambda: NOW)
+        steps.step("tests")
+        clock.t += 100
+        P.record("wait", "golden-slot", 30, "ok")
+        with steps.sub("golden"):
+            clock.t += 50
+            P.record("wait", "heavy-load", 10, "ok")
+        steps.step("push")
+        steps.finish(True)
+        got = {(r[1], r[2]): r for r in self.rows()}
+        self.assertEqual(got[("ready", "tests")][3], "110")
+        self.assertEqual(got[("ready", "tests")][10], f"wait=40 run={run}")
+        self.assertEqual((got[("ready-step", "golden")][3], got[("ready-step", "golden")][10]), ("40", f"run={run}"))
+        self.assertEqual(got[("wait", "golden-slot")][10], f"run={run}")
+        self.assertEqual(got[("ready", "push")][10], f"run={run}")
+        self.assertFalse(waits.exists(), "finish removes the waits file")
+        self.assertNotIn(P.RUN_ENV, os.environ)
+        runs, bad = timings.parse_log(self.log.read_text(encoding="utf-8"))
+        self.assertEqual((len(runs), bad), (2, 3), "ready rows parse; wait and ready-step rows are not timings runs")
+
+    def test_a_failed_part_is_recorded_failed_and_a_tests_steps_part_has_no_row(self) -> None:
+        P.begin_run()
+        steps = P.Steps("make ready", "ready", ("tests",), lambda _: None, {}, Clock())
+        with self.assertRaises(RuntimeError), steps.sub("changed tests"):
+            raise RuntimeError("red")
+        self.assertEqual([(r[1], r[2], r[4]) for r in self.rows()], [("ready-step", "changed-tests", "failed")])
+        quiet = P.Steps("make ready", "ready", ("tests",), lambda _: None, {}, Clock())
+        quiet.log = lambda *row: None
+        with quiet.sub("golden"):
+            pass
+        self.assertEqual(len(self.rows()), 1, "a Steps whose log is replaced writes no part rows")
+
+    def test_a_replaced_log_leaves_no_wait_word_for_the_next_real_row(self) -> None:
+        P.begin_run()
+        clock = Clock()
+        quiet = P.Steps("make ready", "ready", ("tests",), lambda _: None, {}, clock)
+        quiet.log = lambda *row: None
+        quiet.step("tests")
+        P.record("wait", "heavy-slot", 30, "ok")
+        quiet.finish(True)
+        self.assertNotIn("ready:tests", P.PENDING)
+        P.record("ready", "tests", 5, "ok")
+        self.assertNotIn("wait=", "\t".join(self.rows()[-1]))
+
+    def test_end_run_twice_is_harmless(self) -> None:
+        P.begin_run()
+        P.end_run()
+        P.end_run()
+        self.assertNotIn(P.WAITS_ENV, os.environ)
+
+    def test_no_run_means_no_run_word_and_no_waits_taken_off(self) -> None:
+        P.record("wait", "heavy-slot", 12, "ok")
+        self.assertEqual((self.rows()[0][3], self.rows()[0][10:11]), ("12", []))
+        self.assertEqual(P.run_waits(), 0.0)
+
+
 if __name__ == "__main__":
     unittest.main()

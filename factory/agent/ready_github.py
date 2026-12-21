@@ -9,10 +9,8 @@ import sys
 import tempfile
 import time
 from collections.abc import Callable, Sequence
-from dataclasses import replace
 from pathlib import Path
 
-import capacity
 from ready_text import (
     PrText,
     PrView,
@@ -257,42 +255,6 @@ def choose_gate(repo: Path, tools: Tools, req: Request, kind: str, touched: set[
     return f"{PLAN_GATE} {line.removeprefix('remote:').strip()}; {PLAN_NOTE}", True
 
 
-CHECKS_PASSED = "READY CHECKS PASSED"
-# why: the Windows box's python3 is ~/.cache/hart/venv-<version>'s (win_run.sh puts it first on PATH); this Mac's path means nothing there
-WINDOWS_PY = "python3"
-
-
-def check_probes(repo: Path) -> capacity.HeavyProbes:
-    # why: make test's probes (capacity.py heavy --remote-ok), with the uncommitted-files test run in this worktree
-    def git_here(*args: str) -> tuple[int, str]:
-        try:
-            done = subprocess.run(["git", *args], cwd=repo, capture_output=True, text=True, timeout=30)
-        except (OSError, subprocess.SubprocessError) as err:
-            return 1, str(err)
-        return done.returncode, done.stdout.strip()
-
-    return capacity.HeavyProbes(sendable=lambda: capacity.not_sendable(git_here))
-
-
-def portable(argv: Sequence[str]) -> list[str]:
-    # why: a step may name this Mac's interpreter (sys.executable); on Windows python3 is ~/.cache/hart/venv-<version>'s (win_run.sh)
-    head = argv[0]
-    return [WINDOWS_PY, *argv[1:]] if head == sys.executable or Path(head).name.startswith("python") else list(argv)
-
-
-def remote_script(steps: Sequence[Step], keep_going: bool = False) -> str:
-    # why: lane FC; keep_going runs every step and ends 1 if any failed; a function, as make remote's CMD expands "$"
-    stop = "ok() { false; }" if keep_going else "exit 1"
-    parts = [
-        f"echo {shlex.quote('--- ' + s.name)}; {shlex.join(portable(s.argv))} "
-        f"|| {{ echo {shlex.quote('--- ' + s.name + ' FAILED')}; {stop}; }}"
-        for s in steps
-    ]
-    if keep_going:
-        return "; ".join(["ok() { true; }", *parts, f"ok && echo {shlex.quote(CHECKS_PASSED)}"])
-    return "; ".join([*parts, f"echo {shlex.quote(CHECKS_PASSED)}"])
-
-
 def run_checks(
     repo: Path,
     tools: Tools,
@@ -300,71 +262,26 @@ def run_checks(
     touched: set[str],
     local: Callable[[Sequence[Step]], object],
 ) -> str:
-    # why: F1 of process-followups.md, make test's choice (run_heavy_or_remote); a step's outputs must land here
-    # why: F42; the habits line when the host that ran them left habits to CI (TrimPlan.leaves_habits), else ""
+    # why: D1220-2b96 A; the fast checks and the changed tests always run on the Mac (61 s here against 120 s on
+    # why: Windows); only a full check.sh goes to Windows. F42; the habits line when the trim plan leaves habits to CI
     due = [s for s in steps if not s.only_if_changed or any(p.startswith(s.only_if_changed) for p in touched)]
     if not due:
         return ""
-    left, trim = [""], tools.trim_plan
-
-    def placed(on_box: bool) -> list[Step]:
-        kept, dropped = without_habits(due) if trim.leaves_habits(on_box) else (due, False)
-        left[0] = trim.line("on Windows" if on_box else "on the Mac") if dropped else ""
-        return kept
-
-    try:
-        return checks_placed(repo, tools, due, local, (placed, left))
-    except Failures as exc:
-        exc.note = left[0]  # why: lane FC; the habits line still prints when a check failed
-        raise
-
-
-def checks_placed(
-    repo: Path,
-    tools: Tools,
-    due: Sequence[Step],
-    local: Callable[[Sequence[Step]], object],
-    where: tuple[Callable[[bool], list[Step]], list[str]],
-) -> str:
-    placed, left = where
     trim = tools.trim_plan
-    if tools.probes is None or any(s.outputs for s in due):
-        local(placed(False))
-        return left[0]
-    log = tools.log_dir / f"checks-{repo.name}.log"
-    box_steps = without_habits(due)[0] if trim.leaves_habits(True) else due
-
-    def on_mac(_cmd: list[str]) -> int:
-        local(placed(False))
-        return 0
-
-    def on_box(argv: list[str]) -> int:
-        placed(True)
-        tools.log_dir.mkdir(parents=True, exist_ok=True)
-        tools.say(f"{time.strftime('%H:%M')} the checks run on Windows (log: {log})")
-        code = tools.remote_checks(repo, argv, log)
-        text = log.read_text(encoding="utf-8", errors="replace") if log.exists() else ""
-        if code == 0 and CHECKS_PASSED not in (line.strip() for line in text.splitlines()):
-            return 1  # why: fail closed; a run that exits 0 without the pass line did not run every step
-        return code
-
-    def say(line: str) -> None:
-        tools.say(line if len(line) <= 300 else line[:300] + " ...")  # why: the win_run.sh line holds every step
-
-    code = capacity.run_heavy_or_remote(
-        ["bash", "-c", remote_script(box_steps, tools.keep_going)], say, tools.probes, on_box, on_mac
-    )
-    if code != 0:
-        text = log.read_text(encoding="utf-8", errors="replace") if log.exists() else ""
-        failed = [m[1] for m in re.finditer(r"^--- (.+?) FAILED$", text, re.M)]
-        if tools.keep_going and failed:  # why: lane FC; one entry per failed step, each with the log path
-            parts = [f"{name} failed on Windows (exit {code}); log: {log}" for name in failed]
-            raise Failures([*parts[:-1], f"{parts[-1]}\n{text.strip()[-4000:]}"])
-        raise ReadyError(
-            f"the checks on Windows failed (exit {code}); failed: {', '.join(failed) or 'none named'}; log: {log}\n"
-            + text.strip()[-4000:]
-        )
-    return left[0]
+    kept, dropped = without_habits(due) if trim.leaves_habits(False) else (due, False)
+    left = trim.line("on the Mac") if dropped else ""
+    failed: list[str] = []
+    for step in kept:  # why: one sub-step row per check or test command (run_progress.Steps.sub)
+        try:
+            with tools.substep(step.name):
+                local([step])
+        except Failures as exc:
+            failed.extend(exc.parts)
+    if failed:
+        error = Failures(failed)
+        error.note = left  # why: lane FC; the habits line still prints when a check failed
+        raise error
+    return left
 
 
 # why: lane FC; CHECKS, ux pages and light steps all run; one ReadyError names every failure
@@ -382,7 +299,7 @@ def fast_checks(repo: Path, tools: Tools, touched: set[str], local: Callable[[Se
             failed.append(str(exc))
         return ""
 
-    habits = attempt(lambda: run_checks(repo, replace(tools, keep_going=True), tools.checks, touched, local))
+    habits = attempt(lambda: run_checks(repo, tools, tools.checks, touched, local))
     light, missing = runnable(repo, tools.light)
     for line in missing:
         tools.say(line)

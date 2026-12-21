@@ -25,6 +25,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 source "$ROOT/tools/env/load_env.sh"
 source "$ROOT/tools/hosts/profile_tables_guard.sh"     # hart_cache_dir: the Mac's folder of run logs
+source "$ROOT/factory/pipeline/step_timings.sh"        # step_timings_open: the log wait_row writes its row to
 WIN="${HART_WIN_SSH:?HART_WIN_SSH is not set}"
 PORT="${HART_WIN_SSH_PORT:-2222}"
 DISTRO="${HART_WIN_WSL_DISTRO:-Ubuntu-24.04}"
@@ -276,9 +277,11 @@ while [[ -z "\$got" ]]; do
   done
   if [[ -z "\$got" ]]; then
     if [[ \$waited -eq 0 ]]; then echo "win_run.sh: $slots runs already going on Windows; waiting for a free slot" >&2; fi
-    waited=1; sleep 10
+    waited=\$(( waited + 10 )); sleep 10
   fi
 done
+# the Mac's wait_row reads this line from the run's log
+if [[ \$waited -gt 0 ]]; then echo "win_run.sh: waited \$waited s for a Windows slot" >&2; fi
 export CHECK_MAX_JOBS=\$(( \$(nproc) / $slots > 1 ? \$(nproc) / $slots : 2 ))
 # --- end slots
 EOF
@@ -353,6 +356,7 @@ run_logged() {   # <log> <header> COMMAND...: remote_script into COMMAND, its st
 # removes only the slot this process holds.
 lock_base="${WIN_RUN_LOCK:-/tmp/hart-remote.lock}"
 lock_dir=""
+lock_waited=0   # the seconds take_lock waited, for wait_row
 claim_slot() {   # <folder> <ref>: 0 when mkdir made the slot for this process
   mkdir "$1" 2>/dev/null || return 1
   lock_dir="$1"
@@ -376,7 +380,7 @@ take_lock() {   # <ref>: returns once this process holds a slot, its folder in l
     holders=""
     for i in $(seq 1 "$slots"); do
       dir="$lock_base.$i"
-      if claim_slot "$dir" "$1"; then return 0; fi
+      if claim_slot "$dir" "$1"; then lock_waited=$waited; return 0; fi
       line="$(cat "$dir/owner" 2>/dev/null || true)"
       read -r pid since _ <<<"$line" || true
       # no owner file (a holder killed between mkdir and the write): the folder's own time stands in
@@ -389,7 +393,7 @@ take_lock() {   # <ref>: returns once this process holds a slot, its folder in l
           echo "win_run.sh: $dir is stale (holder ${pid:-none} gone, $(( age / 60 )) min old); cleared it" >&2
           rm -rf "$dir.stale.$$"
         fi
-        if claim_slot "$dir" "$1"; then return 0; fi
+        if claim_slot "$dir" "$1"; then lock_waited=$waited; return 0; fi
       fi
       holders="$holders ${pid:-?} ($(( age / 60 )) min)"
     done
@@ -404,15 +408,34 @@ release_lock() {
   if [[ -n "$lock_dir" ]]; then rm -f "$lock_dir/owner"; rmdir "$lock_dir" 2>/dev/null || true; lock_dir=""; fi
 }
 # --- end mac lock
+# --- wait row (tests run this block alone)
+# wait_row LOG MAC_SECONDS: one "wait win-slot" row in the step-timings log (factory/pipeline/step_timings.sh's
+# columns, the detail run=<HART_RUN_ID> when make ready set it): the seconds take_lock waited on the Mac plus those the
+# slots block reported in LOG. The seconds also go into HART_RUN_WAITS, so make ready's step row leaves them out
+# (factory/agent/run_progress.py). A record: nothing here fails the run.
+wait_row() {
+  local remote secs
+  remote="$(grep -o 'win_run.sh: waited [0-9]* s for a Windows slot' "$1" 2>/dev/null | tail -n 1 | tr -dc '0-9')" || remote=""
+  secs=$(( $2 + ${remote:-0} ))
+  if [[ -n "${HART_RUN_WAITS:-}" ]]; then echo "$secs" >>"$HART_RUN_WAITS" 2>/dev/null || true; fi
+  step_timings_open "$ROOT" wait 2>/dev/null || return 0
+  [[ -n "${STEP_TIMINGS_LOG:-}" ]] || return 0
+  printf '%s\twait\twin-slot\t%s\tok\t\t%s\t\t\t\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$secs" \
+    "${STEP_TIMINGS_WORKTREE:-}" "${HART_RUN_ID:+run=$HART_RUN_ID}" >>"$STEP_TIMINGS_LOG" 2>/dev/null || true
+  return 0
+}
+# --- end wait row
 trap 'release_lock' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 take_lock "$ref"
+# the wait row on every exit once a slot is held, so a stopped run's step row also leaves its slot wait out
+trap 'wait_row /dev/null "$lock_waited"; release_lock' EXIT
 logs="$(hart_cache_dir "$ROOT" remote-logs)"
 log="$(start_log "$logs" "$stamps-$run_id")" || log=""
 if [[ -n "$log" ]]; then
   # on every exit, a stopped or cut-off run too (Ctrl-C, a superseded run's TERM): the failed jobs, the path, the prune
-  trap 'rc=$?; release_lock; finish_log "$log" "$logs" "$keep_logs" "$rc"' EXIT
+  trap 'rc=$?; wait_row "$log" "$lock_waited"; release_lock; finish_log "$log" "$logs" "$keep_logs" "$rc"' EXIT
 else
   echo "win_run.sh: warning: could not write a log in $logs; this run's output is not saved" >&2
 fi
