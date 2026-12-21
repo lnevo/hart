@@ -7,14 +7,15 @@ in each command the line runs, as shell_parse.py finds them (behind `$(...)`, ba
 This is a guardrail against mistakes, not a security boundary.
 
 `ssh` is allowed when it only reads. The remote command may hold only plain characters (REMOTE_TEXT: no quotes, `=`,
-`$`, `&`, backslash, redirect or grouping), so it reads the same in a POSIX shell, cmd and PowerShell. Each part must
-be a bare program name from READ_ONLY, or one from READ_ONLY_SUB with its subcommand first. scp and rsync to a host
-are blocked, local copies pass. Git is not read here. Any error inside the guard blocks the command (exit 2).
+`$`, `&`, backslash, redirect or grouping), so it reads the same in a POSIX shell, cmd and PowerShell. Each part a bare
+program from READ_ONLY, or from READ_ONLY_SUB with its subcommand first. scp and rsync to a host are blocked, local
+copies pass; Windows: open with the flag clear, closed while set (R74). No git here. A guard error blocks (exit 2).
 """
 
 from __future__ import annotations
 
 import json
+import os
 import re
 import shlex
 import sys
@@ -76,6 +77,9 @@ REACH = re.compile(
     r"|sync_hart_package\.sh|deploy_hartrailroad\.sh|redeploy_commit\.sh|pull_ops\.sh|pull_roster\.sh)(?![\w-])"
 )
 FOLLOW = re.compile(r"-[A-Za-z0-9]*[fF][A-Za-z0-9]*|--follow.*|--retry")
+# why: on the Windows box (windows_act): the broker, field topics and the flag stay out; rsync's -e names plain ssh only
+LAYOUT_TEXT = re.compile(r"track/|mqtt|\b1883\b|operating\.sh|\.hart_operating|proxy|^-[JSF]", re.I | re.M)
+RSH = re.compile(r"ssh(\s+(-p\s*\d+|-o\s*(ConnectTimeout|BatchMode|Port|User)=[\w.-]+|-[46qTCv]+))*")
 REMOTE_TEXT = re.compile(r"[A-Za-z0-9_./~:,@+* \t;|-]+")
 # Programs a subagent may run on a layout host. None of them can write a file or run another program.
 READ_ONLY = {
@@ -153,6 +157,10 @@ RULES = {
         TO_MAIN,
     ),
     "host-program": Rule("This program deploys, publishes, reaches a host or merges.", TO_MAIN),
+    "operating-flag": Rule(
+        "The Yardmaster flag is set: the layout has a holder, and agents do nothing on the Windows box.",
+        "tools/hosts/operating.sh status, and wait for the flag to clear or run the work on the Mac",
+    ),
     "ssh-not-read-only": Rule(
         "ssh runs only plain read-only commands from the guard's READ_ONLY list.",
         "ssh <host> tail -n 50 <file> (one read-only command, no quotes or $)",
@@ -187,25 +195,25 @@ def runs_blocked_script(program: str, args: list[str]) -> bool:
     return script is not None and script >= 0 and blocked_name(ops[script], ops[script + 1 :])
 
 
-def remote_command(args: list[str]) -> tuple[str, str]:
-    """From ssh's arguments, return (remote command, problem)."""
+def remote_command(args: list[str]) -> tuple[str, str, str]:
+    """From ssh's arguments, return (target, remote command, problem)."""
     args = list(args)
     while args and args[0].startswith("-"):
         opt = args.pop(0)
         if opt in SSH_VALUE_OPTIONS or opt == "-o":
             if not args:
-                return "", f"{opt} needs a value"
+                return "", "", f"{opt} needs a value"
             value = args.pop(0)
             key = (value.split("=", 1)[0].split() or [""])[0].lower()
             if opt == "-o" and key not in SSH_O_KEYS:
-                return "", f"-o {value}"
+                return "", "", f"-o {value}"
         elif opt[:2] in SSH_VALUE_OPTIONS:
             continue
         elif not set(opt[1:]) <= SSH_FLAGS:
-            return "", f"option {opt}"
+            return "", "", f"option {opt}"
     if len(args) < 2:
-        return "", "no remote command"
-    return " ".join(args[1:]), ""
+        return args[0] if args else "", "", "no remote command"
+    return args[0], " ".join(args[1:]), ""
 
 
 def read_only_problem(remote: str) -> str:
@@ -235,12 +243,55 @@ def remote_part_problem(program: str, args: list[str]) -> str:
     return ""
 
 
-def check_command(words: tuple[str, ...]) -> Found | None:
+def operating() -> bool:
+    # why: as main_guard.operating(), read on each call: a flag file that exists or cannot be checked counts as set
+    forced = os.environ.get("HART_GUARD_OPERATING")
+    if forced in ("0", "1"):
+        return forced == "1"
+    try:
+        os.stat(os.environ.get("HART_OPERATING_FLAG") or os.path.expanduser("~/.hart_operating"))
+    except FileNotFoundError:
+        return False
+    except OSError:
+        return True
+    return True
+
+
+def windows_act(program: str, args: list[str], stdin: str) -> Found | None:
+    # why: R74 (owner, 16:16 2026-12-21): with the flag clear a subagent does on the Windows box what it does on the
+    # why: Mac; with any holder it does nothing there. None: the command is not aimed at the Windows box alone.
+    import main_guard  # why: it reads hart.env; loaded only for an ssh, scp or rsync line
+
+    env = main_guard.layout_env()
+    win, clear = env.win, not operating()
+    if program == "ssh":
+        target, remote, wrong = remote_command(args)
+        host = re.sub(r"^ssh://|:\d+$", "", main_guard.expand_vars(target, env.values)).split("@")[-1].lower()
+        if not win or host != win or (clear and wrong):
+            return None
+        text = f"{remote}\n{stdin}"
+    else:
+        rsh = [a for i, a in enumerate(args) if i and args[i - 1] in ("-e", "--rsh")]
+        rsh += [a.split("=", 1)[1] for a in args if a.startswith("--rsh=")]
+        if not win or main_guard.copy_hosts(args, env.values) != {win} or not all(RSH.fullmatch(r) for r in rsh):
+            return None
+        text = "\n".join(a for a in args if a not in rsh)
+    if not clear:
+        return "operating-flag", "The Yardmaster flag is set: agents do nothing on the Windows box (R74)."
+    if REACH.search(text) or LAYOUT_TEXT.search(text) or yardmaster.jmri_write(text):
+        return "host-program", "On the Windows box too, no broker, layout command, JMRI write or hop to another host."
+    return "", ""
+
+
+def check_command(cmd: shell_parse.SimpleCommand) -> Found | None:
+    words = cmd.words
     if not words:
         return None
     program, args = base(words[0]), list(words[1:])
+    if program in ("ssh", *COPIES_TO_HOST) and (box := windows_act(program, args, cmd.stdin)):
+        return box if box[0] else None
     if program == "ssh":
-        remote, wrong = remote_command(args)
+        _, remote, wrong = remote_command(args)
         wrong = wrong or read_only_problem(remote)
         return ("ssh-not-read-only", f"ssh is for read-only commands only ({wrong}).") if wrong else None
     rule = blocked_local(program, args)
@@ -282,7 +333,7 @@ def finds(command: str, cwd: str = "") -> Iterator[Found]:
     except shell_parse.TooDeep:
         yield "nested-shells", ""
         return
-    yield from (found for cmd in parsed if (found := check_command(cmd.words)))
+    yield from (found for cmd in parsed if (found := check_command(cmd)))
     if any(acts.program(c) in COPIES_TO_HOST and c.from_input for c in parsed):
         yield "host-program", "scp or rsync with operands from xargs' input, which may name a host."
     if any(REACH.search(acts.inline_code(cmd)) for cmd in parsed):
