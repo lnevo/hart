@@ -1,5 +1,3 @@
-"""Tests for the cached GitHub reads: work_state.pull_requests and agent_outcomes.main_seen."""
-
 from __future__ import annotations
 
 import datetime
@@ -82,7 +80,14 @@ class PullRequestsFromCache(unittest.TestCase):
 
 
 class AttemptCache(unittest.TestCase):
-    RUN = {"id": 7, "sha": "abc", "status": "completed", "conclusion": "failure", "attempt": 2, "at": "2026-12-20T10:00:00Z"}
+    RUN = {
+        "id": 7,
+        "sha": "abc",
+        "status": "completed",
+        "conclusion": "failure",
+        "attempt": 2,
+        "at": "2026-12-20T10:00:00Z",
+    }
 
     def chunks(self) -> list[list[dict[str, Any]]]:
         # why: the first chunk of the window holds the failed run; the others are empty
@@ -101,7 +106,7 @@ class AttemptCache(unittest.TestCase):
                 second = agent_outcomes.main_seen(Path(tmp), NOW.date(), kept)
             self.assertEqual(reads, 2)
             self.assertEqual(failed.call_count, 2)
-            self.assertEqual(lines.call_count, 4 + 1)  # the second scoring reads only the chunk that holds today
+            self.assertEqual(lines.call_count, 4 + 1)
             self.assertEqual(first, second)
             self.assertEqual(sorted(json.loads(kept.read_text())["attempts"]), ["7/1", "7/2"])
 

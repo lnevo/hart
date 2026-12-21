@@ -192,8 +192,7 @@ def newest(prs: Iterable[dict[str, Any]], state: str, limit: int) -> list[dict[s
 
 
 def cached_list(path: Path, run: Callable[..., Any], now: datetime) -> list[dict[str, Any]] | None:
-    # why: the status portal's PR cache as it stands when fresh, else moved on by github_prs.read (only the PRs
-    # updated since); None when GitHub cannot answer or the cache holds too few merged PRs, so the caller reads in full
+    # why: the portal's PR cache when fresh, else moved on by github_prs.read; None means the caller reads in full
     cache = github_prs.load_cache(path)
     try:
         fresh = timedelta(0) <= now - datetime.fromisoformat(str(cache.get("at"))) <= CACHE_MAX_AGE
@@ -213,9 +212,7 @@ def cached_list(path: Path, run: Callable[..., Any], now: datetime) -> list[dict
     return [{k: p[k] for k in fields if k in p} for p in open_prs + merged_prs]
 
 
-def pull_requests(
-    run: Callable[..., Any] = subprocess.run, cache: Path | None = None
-) -> list[dict[str, Any]] | str:
+def pull_requests(run: Callable[..., Any] = subprocess.run, cache: Path | None = None) -> list[dict[str, Any]] | str:
     # why: a fake `run` in a test reads gh directly unless it names a cache
     path = cache or (github_prs.CACHE if run is subprocess.run else None)
     cached = cached_list(path, run, events.now()) if path else None

@@ -503,7 +503,9 @@ def write_attempts(path: Path, data: Mapping[str, Any]) -> None:
         pass  # why: a lost cache only means the next scoring reads those attempts again
 
 
-def chunk_runs(root: Path, today: datetime.date, start: int, kept: dict[str, Any], fresh: dict[str, Any]) -> list[Any] | None:
+def chunk_runs(
+    root: Path, today: datetime.date, start: int, kept: dict[str, Any], fresh: dict[str, Any]
+) -> list[Any] | None:
     # why: a chunk wholly before today, read within CHUNK_TTL with every run completed, is reused; a re-run of an old run shows after the TTL
     repo = "repos/{owner}/{repo}/actions"
     a, b = (today - datetime.timedelta(days=n) for n in (start, max(start - FAULT_CHUNK_DAYS + 1, 0)))
