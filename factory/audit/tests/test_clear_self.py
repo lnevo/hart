@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import os
 import subprocess
 import sys
 from pathlib import Path
@@ -20,9 +19,6 @@ from test_clear_session import EMPTY_SCREEN, NEW, PID, SESSION, Base  # noqa: E4
 class SelfBase(Base):
     def setUp(self) -> None:
         super().setUp()
-        os.environ.pop(
-            "AI_AGENT", None
-        )  # why: a test run from a subagent's shell inherits it; Base's patch restores it
         self.statuses: list[str] = []  # why: the registry status after each sleep, in order; the last one stays
         self.world.sleep = self.step
         self.spawned: list[tuple[list[str], dict[str, Any]]] = []
@@ -63,12 +59,6 @@ class Start(SelfBase):
     def test_start_refuses_without_tasks_closed_and_spawns_nothing(self) -> None:
         self.assertIn("TASKS=closed", self.refused(clear_self.start, self.handover(), False, False, self.world))
         self.assertEqual(self.spawned, [])
-
-    def test_start_refuses_in_a_subagent(self) -> None:
-        self.world.env = {**self.world.env, "AI_AGENT": "claude-code_2-1-353_agent"}
-        self.assertIn("not a subagent", self.refused(clear_self.start, self.handover(), True, False, self.world))
-        self.assertEqual(self.spawned, [])
-        self.assertFalse((self.base / "clear" / f"{PID}.json").exists())
 
     def test_start_refuses_with_a_background_shell(self) -> None:
         self.fake.children.append((70002, "/bin/bash -c source /x/.claude/shell-snapshots/snapshot-1.sh && sleep 9"))

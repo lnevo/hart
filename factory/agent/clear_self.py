@@ -30,9 +30,6 @@ def log_path(pid: int, w: World) -> Path:
 
 def start(handover: Path, tasks_closed: bool, dry: bool, w: World, spawn: Spawn = subprocess.Popen) -> str:
     # why: the checks make clear-ready runs; then a waiter outside this session's process tree does the typing
-    if w.env.get("AI_AGENT", "").endswith("_agent"):
-        # why: a subagent's shell carries its parent's CLAUDE_PID; its waiter would clear the parent session
-        raise Refused("run it in the main session, not a subagent (AI_AGENT names a subagent)")
     clear_session.ready(handover, tasks_closed, w)
     pid, session = int(w.env["CLAUDE_PID"]), w.env["CLAUDE_CODE_SESSION_ID"].strip()
     if dry:

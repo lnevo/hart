@@ -54,6 +54,19 @@ class SubagentGuard(unittest.TestCase):
         self.assertEqual(problem("grep -n land Makefile"), "")
         self.assertEqual(start("grep -n land Makefile"), 0)
 
+    def test_clear_commands_are_blocked_since_a_subagent_shell_has_its_parent_pid(self) -> None:
+        for command in (
+            "make clear-self HANDOVER=h.md TASKS=closed",
+            "make clear-ready HANDOVER=h.md",
+            "make clear-session PID=1",
+            "python3 factory/agent/clear_self.py start h.md",
+            "hart-python factory/agent/clear_session.py ready h.md",
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(start(command), 2)
+        self.assertEqual(start("grep -n clear factory/agent/clear_self.py"), 0)
+        self.assertEqual(start("make check"), 0)
+
     def test_land_py_run_directly_is_blocked(self) -> None:  # make land's script, called without make
         self.assertEqual(start("grep -n merge factory/agent/land.py"), 0)
         self.assertEqual(start("python3 factory/agent/land.py 12"), 2)
