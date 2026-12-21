@@ -101,6 +101,31 @@ OWN_CLEARS = (
     'grep -n "operating.sh on" docs/x.md 2>&1',
     "cat ~/.hart_operating",
 )
+FLAG_TESTS = (
+    "[ -e ~/.hart_operating ] && echo set",
+    "[ ! -e ~/.hart_operating ] && echo clear",
+    "test -f ~/.hart_operating || echo clear",
+    "[[ -e ~/.hart_operating ]] && echo set",
+    "if [ -e ~/.hart_operating ]; then echo set; fi",
+    "for i in 1 2 3; do [ -e ~/.hart_operating ] && echo set; sleep 1; done",
+    "while [ -e ~/.hart_operating ]; do sleep 5; done; echo clear",
+    "until [ ! -e ~/.hart_operating ]; do sleep 5; done",
+    'for i in $(seq 1 3); do test -e "$HOME/.hart_operating" || break; done',
+    "ls -l ~/.hart_operating 2>/dev/null",
+    "stat -f %m ~/.hart_operating",
+    "[ -s ~/.hart_operating ] && cat ~/.hart_operating",
+)
+FLAG_WRITES = (
+    "touch ~/.hart_operating",
+    "rm -f ~/.hart_operating",
+    "[ -e ~/.hart_operating ] || printf 'by=agent\\n' > ~/.hart_operating",
+    "for i in 1; do echo x >> ~/.hart_operating; done",
+    "while [ -e ~/.hart_operating ]; do rm ~/.hart_operating; done",
+    "[ -e ~/.hart_operating ] && tools/hosts/operating.sh on --by agent fix-l5",
+    "if [ -e ~/.hart_operating ]; then tools/hosts/operating.sh off --owner; fi",
+    "for i in 1; do tools/hosts/operating.sh on; done",
+    "test -e ~/.hart_operating && mv ~/.hart_operating /tmp/f",
+)
 SPEEDMATCH_CLEARS = ("tools/hosts/operating.sh off --by speedmatch", "tools/hosts/operating.sh off")
 MIMIC_STARTS = (
     "python3 tools/mqtt-mimic/lcos_mqtt_mimic.py --host broker.invalid",
@@ -218,6 +243,17 @@ class MainGuard(unittest.TestCase):
                 self.assertEqual(self.code(cmd, HOLDERS["agent"], self.own), 0)
         self.assertEqual(self.code(OWN_CLEARS[2], HOLDERS["agent"], self.other), 2)
         self.assertEqual(self.code(OWN_CLEARS[2], HOLDERS["agent"], self.spoof), 2)
+
+    def test_a_read_only_test_of_the_flag_file_passes_alone_or_in_a_loop(self) -> None:
+        for cmd in FLAG_TESTS:
+            for name, flag in {"idle": None, **HOLDERS}.items():
+                with self.subTest(cmd=cmd, holder=name):
+                    self.assertEqual(self.code(cmd, flag, self.own), 0)
+
+    def test_a_write_to_the_flag_file_or_operating_sh_is_blocked_inside_a_test_or_loop(self) -> None:
+        for cmd in FLAG_WRITES:
+            with self.subTest(cmd=cmd):
+                self.assertEqual(self.code(cmd, HOLDERS["agent"], self.own), 2)
 
     def test_an_agent_never_clears_a_speedmatch_holder(self) -> None:
         for cmd in SPEEDMATCH_CLEARS:

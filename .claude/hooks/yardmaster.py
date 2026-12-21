@@ -14,7 +14,7 @@ OWNER_RUNS = (
     "themselves: `! tools/hosts/operating.sh {args}`"
 )
 FLAG_NAMES = re.compile(r"\.hart_operating|HART_OPERATING_FLAG")
-READERS = {"cat", "ls", "stat", "head", "tail", "grep", "rg", "test", "[", "wc", "file"}
+READERS = {"cat", "ls", "stat", "head", "tail", "grep", "rg", "test", "[", "[[", "wc", "file"}
 COPIERS = {"cp", "mv", "ln", "install", "rsync", "ditto", "tee", "dd", "scp"}
 SOURCES = {"source", "."}
 CONTENT = {"sed", "awk", "tr", "cut", "git", "base64", "xxd"}  # why: with a redirect to a file, a copy
