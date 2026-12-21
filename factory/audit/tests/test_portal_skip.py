@@ -75,12 +75,12 @@ class Skip(unittest.TestCase):
 
     def test_the_daily_log_does_not_count_and_a_file_in_a_nested_folder_does(self) -> None:
         cards = self.tmp / "home/.cache/hart/report-cards"
-        (cards / "files").mkdir(parents=True)
-        (cards / "files/a.json").write_text("1", encoding="utf-8")
+        (cards / "nested").mkdir(parents=True)
+        (cards / "nested/a.json").write_text("1", encoding="utf-8")
         self.built()
         (cards / "daily.log").write_text("daily: not due\n", encoding="utf-8")
         self.assertEqual(P.SKIP, P.check(self.repo, self.state, NOW + 60)[0])
-        (cards / "files/a.json").write_text("22", encoding="utf-8")
+        (cards / "nested/a.json").write_text("22", encoding="utf-8")
         self.assertEqual((0, ""), P.check(self.repo, self.state, NOW + 60))
 
     def test_a_run_whose_inputs_were_not_read_leaves_no_older_inputs_to_record(self) -> None:
