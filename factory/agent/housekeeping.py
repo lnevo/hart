@@ -324,11 +324,14 @@ class MainCheckout:
 
     def moved_pins(self) -> list[str]:
         # why: a merge leaves a checked-out submodule at its old commit (#2977 moved the plugin pin and every land
-        # why: after it stopped here); one with no edits whose commit a remote branch holds moves with nothing lost
+        # why: after it stopped here); one detached (a branch is checked out on purpose), with no edits, whose commit a
+        # why: remote branch holds, moves with nothing lost
         return [
             path
             for path, kind in self.changes()
-            if kind == "pin" and self.git("-C", path, "for-each-ref", "--contains", "HEAD", "--count=1", "refs/remotes")
+            if kind == "pin"
+            and self.git("-C", path, "rev-parse", "--abbrev-ref", "HEAD") == "HEAD"
+            and self.git("-C", path, "for-each-ref", "--contains", "HEAD", "--count=1", "refs/remotes")
         ]
 
     def blocker(self) -> str:
@@ -382,44 +385,47 @@ def https_url(url: str) -> str:
     return ""
 
 
+# why: a prompt would hold a land for GIT_TIMEOUT; batch mode fails at once and the https fetch is tried next
+BATCH = ("-c", "core.sshCommand=ssh -o BatchMode=yes -o ConnectTimeout=15")
+GH_LOGIN = (
+    "-c",
+    "credential.https://github.com.helper=",
+    "-c",
+    "credential.https://github.com.helper=!gh auth git-credential",
+)
+BRANCHES = "+refs/heads/*:refs/remotes/origin/*"  # why: moved_pins asks a remote branch for the commit at the next move
+
+
 def fetch_pin(main: MainCheckout, path: str) -> None:
-    # why: the pin's commit is fetched by its own URL, then over https with gh's login; raises when neither has it
+    # why: the branches and the pin by the submodule's own URL, then over https with gh's login (its ssh fetch was
+    # why: refused on 2026-12-21); raises when neither worked and the pin is not here
     pin = main.git("ls-tree", "HEAD", "--", path).split()[2]
-    if (
-        main.run(
-            ["git", "-C", str(main.path / path), "cat-file", "-e", f"{pin}^{{commit}}"],
-            cwd=main.path,
-            timeout=GIT_TIMEOUT,
-        ).returncode
-        == 0
-    ):
-        return
-    try:
-        main.git("-C", path, "fetch", "-q", "origin", pin)
-    except GitCommandError:
-        url = https_url(main.git("-C", path, "remote", "get-url", "origin"))
-        if not url:
-            raise
-        gh = (
-            "-c",
-            "credential.https://github.com.helper=",
-            "-c",
-            "credential.https://github.com.helper=!gh auth git-credential",
-        )
-        main.git("-C", path, *gh, "fetch", "-q", url, pin)
+    own = main.git("-C", path, "remote", "get-url", "origin")
+    tries = [(own, BATCH)] + ([(https_url(own), GH_LOGIN)] if https_url(own) else [])
+    failed: Exception | None = None
+    for url, login in tries:
+        try:
+            main.git("-C", path, *login, "fetch", "-q", url, BRANCHES, pin)
+            return
+        except GIT_FAILED as err:
+            failed = err
+    here = ["git", "-C", str(main.path / path), "cat-file", "-e", f"{pin}^{{commit}}"]
+    if failed and main.run(here, cwd=main.path, timeout=GIT_TIMEOUT).returncode:
+        raise failed
 
 
 def update_pins(main: MainCheckout) -> str:
-    # why: a golden build clones each submodule at the commit's pin from here, so the new pin must be fetched here
-    if not (pins := main.moved_pins()):
-        return ""
-    try:
-        for path in pins:
+    # why: a golden build clones each submodule at the commit's pin from here, so the new pin must be fetched here;
+    # why: each submodule on its own, so one that cannot be fetched leaves the others free to move
+    moved, failed = [], []
+    for path in main.moved_pins():
+        try:
             fetch_pin(main, path)
-        main.git("submodule", "update", "--no-fetch", "--", *pins)
-    except GIT_FAILED as err:
-        return f"; submodule(s) {', '.join(pins)} not moved to their pins ({type(err).__name__}: {err})"
-    return f"; submodule(s) {', '.join(pins)} moved to their pins"
+            main.git("submodule", "update", "--no-fetch", "--", path)
+            moved.append(path)
+        except GIT_FAILED as err:
+            failed.append(f"; {path} not moved to its pin ({type(err).__name__}: {err})")
+    return (f"; submodule(s) {', '.join(moved)} moved to their pins" if moved else "") + "".join(failed)
 
 
 def refresh_feed(root: Path, run: Run = run_cmd) -> list[str]:

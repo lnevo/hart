@@ -124,18 +124,40 @@ class SubmodulePin(unittest.TestCase):
         git("add", SUB, cwd=self.repo)
         self.assert_blocked()
 
-    def test_a_pin_no_remote_serves_is_one_line_and_the_warm_build_says_why_in_its_log(self) -> None:
+    def test_a_submodule_with_a_branch_checked_out_still_blocks(self) -> None:
+        git("-C", SUB, "checkout", "-q", "-b", "trial", cwd=self.repo)
+        self.assert_blocked()
+        self.assertEqual(self.old, self.sub_head())
+
+    def bump(self, name: str) -> str:
+        # why: a new submodule commit, pushed, and origin/main of the repo pinned to it
         sub_work, other = self.base / "sub", self.base / "other"
-        unseen = commit(sub_work, "c")
+        sha = commit(sub_work, name)
         git("push", "-q", "origin", "main", cwd=sub_work)
+        git("pull", "-q", "--ff-only", cwd=other)
         git("-C", SUB, "fetch", "-q", "origin", cwd=other)
-        git("-C", SUB, "checkout", "-q", "--detach", unseen, cwd=other)
-        git("commit", "-q", "-am", "pin unseen", cwd=other)
+        git("-C", SUB, "checkout", "-q", "--detach", sha, cwd=other)
+        git("commit", "-q", "-am", f"pin {name}", cwd=other)
         git("push", "-q", "origin", "main", cwd=other)
+        return sha
+
+    def test_a_second_pin_move_finds_the_first_one_on_a_remote_branch(self) -> None:
+        third = self.bump("c")  # why: the submodule's remote branches end before it; only the pin's fetch moves them
+        self.assertIn("moved to their pins", HK.fast_forward_main(self.tree)[1][0])
+        self.assertEqual(third, self.sub_head())
+        fourth = self.bump("d")
+        self.assertEqual(
+            [f"main checkout: fast-forwarded 1 commit(s) to origin/main; submodule(s) {SUB} moved to their pins"],
+            HK.fast_forward_main(self.tree)[1],
+        )
+        self.assertEqual(fourth, self.sub_head())
+
+    def test_a_pin_no_remote_serves_is_one_line_and_the_warm_build_says_why_in_its_log(self) -> None:
+        self.bump("c")
         git("-C", SUB, "remote", "set-url", "origin", str(self.base / "gone.git"), cwd=self.repo)
         line = HK.fast_forward_main(self.tree)[1][0]
-        self.assertTrue(line.startswith("main checkout: fast-forwarded 1 commit(s) to origin/main; submodule(s) "))
-        self.assertIn(f"{SUB} not moved to their pins (GitCommandError: git -C failed", line)
+        self.assertTrue(line.startswith(f"main checkout: fast-forwarded 1 commit(s) to origin/main; {SUB} not moved"))
+        self.assertIn(f"{SUB} not moved to its pin (GitCommandError: git -C failed", line)
         self.assertEqual(self.old, self.sub_head())
         (self.repo / HK.WARM).parent.mkdir(parents=True)
         (self.repo / HK.WARM).write_text("", encoding="utf-8")
@@ -143,6 +165,23 @@ class SubmodulePin(unittest.TestCase):
         said = f"golden warm: not started: submodule(s) {SUB} not at their pins (see the fast-forward)"
         self.assertEqual([said], HK.warm_golden(self.tree, HK.run_cmd, log))
         self.assertTrue(log.read_text(encoding="utf-8").rstrip().endswith(said))
+
+    def test_one_submodule_that_cannot_move_leaves_the_others_free_to(self) -> None:
+        class Main:
+            def moved_pins(self) -> list[str]:
+                return ["a", "b"]
+
+            def git(self, *args: str) -> str:
+                if args[-1] == "a" or "a" in args[:2]:
+                    raise HK.GitCommandError("git -C failed: refused")
+                return "160000 commit abc\tb" if args[0] == "ls-tree" else ""
+
+            path = Path("/nowhere")
+
+        self.assertEqual(
+            "; submodule(s) b moved to their pins; a not moved to its pin (GitCommandError: git -C failed: refused)",
+            HK.update_pins(Main()),  # type: ignore[arg-type]
+        )
 
     def test_only_a_github_ssh_url_has_an_https_fallback(self) -> None:
         for url, want in (
