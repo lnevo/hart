@@ -22,9 +22,7 @@ _WEBP_VARIANT_QUALITY = 72
 
 
 def save_webp(im, out: Path, **params) -> None:
-    """Write im as WebP to out. The encode (method 6 takes about 0.2 s a picture, most of a build) is kept in the
-    JPEG cache under a key of the pixels, mode, size, parameters and Pillow version, so an unchanged picture is copied
-    back, byte for byte, and not encoded again. The output file gets a fresh time stamp, as _web_jpeg's does."""
+    """Write im as WebP to out, from the JPEG cache when the same pixels and parameters were encoded before."""
     from portal_photos import _jpeg_cache
 
     cache = _jpeg_cache()
@@ -46,11 +44,11 @@ def save_webp(im, out: Path, **params) -> None:
         buf = io.BytesIO()
         im.save(buf, "WEBP", **params)
         data = buf.getvalue()
-        store.put(k, data)  # atomic: a parallel build never reads half a file
+        store.put(k, data)
     else:
-        try:
-            os.utime(store.path(k))  # last use, for pruning
-        except OSError:  # pruned by a concurrent build since the read: the bytes are in hand
+        try:  # why: the last-use stamp feeds pruning, and a concurrent build may have pruned the file since the read
+            os.utime(store.path(k))
+        except OSError:
             pass
     out.write_bytes(data)
 
