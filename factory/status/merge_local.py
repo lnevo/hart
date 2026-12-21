@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 import git_batch
+import git_cmd
 import github_prs
 
 SUBJECT = re.compile(r"Merge pull request #(\d+) from [^/\s]+/(\S+)")
@@ -47,10 +48,14 @@ def merged(repo: str | Path, ref: str, since: date) -> list[dict[str, Any]] | No
         # why: the log of one sha never changes, so the reader keeps it for the next run at the same sha
         log = reader.memo(
             f"merged:{since.isoformat()}",
-            lambda: reader.git(
+            lambda: git_cmd.git(
                 *("log", "--first-parent", "--merges", f"--since={(since - timedelta(days=1)).isoformat()}"),
                 f"--format=%H{SEP}%ct{SEP}%s{SEP}%b{END}",
                 reader.sha,
+                cwd=reader.repo,
+                say=git_cmd.raised,
+                timeout=git_batch.TIMEOUT,
+                binary=True,
             ).decode("utf-8", "replace"),
         )
     except (OSError, subprocess.SubprocessError):

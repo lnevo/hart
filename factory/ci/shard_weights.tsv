@@ -131,7 +131,7 @@ unit-guards test_decisions_card	0
 unit-guards test_dependabot_batch	0
 unit-guards test_dependabot_config	0
 unit-guards test_desk_state	0
-unit-guards test_device_layout_callers	1
+unit-hartlib layout test_device_layout_callers	1
 unit-guards test_docs_index	0
 unit-guards test_domains	0
 unit-guards test_edit_fastcheck	1
@@ -143,7 +143,7 @@ unit-guards test_film_common	0
 unit-guards test_film_compose	0
 unit-guards test_films_cli	0
 unit-guards test_friction	0
-unit-guards test_generated_tables_writers	0
+unit-hartlib layout test_generated_tables_writers	0
 unit-guards test_git_cmd	0
 unit-guards test_gm_answers	1
 unit-guards test_golden_main_reuse	2
@@ -201,8 +201,8 @@ unit-guards test_launch_log	0
 unit-guards test_layout_callers_static	0
 unit-guards test_lcos_head_rules	0
 unit-guards test_lcos_head_rules_repo	1
-unit-guards test_lcos_route_rules	1
-unit-guards test_lcos_sheets_data	1
+unit-wiring test_lcos_route_rules	1
+unit-wiring test_lcos_sheets_data	1
 unit-guards test_lcos_signal_manager_plan	1
 unit-guards test_lcos_standard	1
 unit-guards test_le_build_steps	1
@@ -376,12 +376,12 @@ unit-guards test_unit_timings	1
 unit-guards test_ux_changed	0
 unit-guards test_ux_facts	1
 unit-guards test_ux_remote	0
-unit-guards test_ux_slices_sitemap	0
+unit-portal test_ux_slices_sitemap	0
 unit-guards test_watch_discard	0
 unit-guards test_whois	4
-unit-guards test_wiring_csv_readers	0
-unit-guards test_wiring_layout_callers	1
-unit-guards test_wiring_schematic_ppt	1
+unit-hartlib layout test_wiring_csv_readers	0
+unit-hartlib layout test_wiring_layout_callers	1
+unit-wiring test_wiring_schematic_ppt	1
 unit-guards test_work_check	0
 unit-guards test_work_load	0
 unit-guards test_work_state	0
