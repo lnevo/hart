@@ -353,11 +353,11 @@ class Queue(unittest.TestCase):
         for running in ("j1", "j2"):
             (self.base / running).mkdir()
             (self.base / running / "result.json").write_text(
-                json.dumps({"name": running, "status": "running", "started": now.isoformat()})
+                json.dumps({"name": running, "status": "running", "started": now.isoformat(), "budget": 1.0})
             )
         launched = self.base / "queue" / "launched"
         launched.mkdir(parents=True)
-        (launched / "01-x.json").write_text(json.dumps({"name": "mine"}))
+        (launched / "01-x.json").write_text(json.dumps({"name": "mine", "budget": 1.0}))
         env = {"HART_API_BALANCE": str(self.base / "bal.toml"), "HART_LAUNCH_LOG": str(self.base / "log.tsv"),
                "HART_API_JOBS_DIR": str(self.base)}  # fmt: skip
         with patch.dict(os.environ, env):
@@ -370,6 +370,45 @@ class Queue(unittest.TestCase):
             )
             self.assertEqual(api_pace.check_launch(1.0, 8.0, "mine", now, False).action, api_pace.LAUNCH)
             self.assertEqual(api_pace.check_launch(1.0, 8.0, "hand", now, False).action, api_pace.REFUSE)  # j2 and 01-x still run
+
+
+    def test_a_running_job_counts_its_cap_against_the_day_in_the_tick_and_in_a_hand_launch(self) -> None:
+        # why: Relief review of #2978: with no End row yet, a running job spent $0 as far as the day's budget knew
+        a = api_pace.Job("b", 10.0, ("--name", "b"), Path("/q/02-b.json"))
+        free = api_pace.QueueState(["a"], go, lambda: (a, ()))
+        held = api_pace.QueueState(["a"], go, lambda: (a, ()), committed=20.0)
+        self.assertEqual(api_pace.decide(DAY1, READING, [], free).action, api_pace.LAUNCH)
+        d = api_pace.decide(DAY1, READING, [], held)
+        self.assertEqual((d.action, d.job), (api_pace.HOLD, "b"))
+        self.assertIn("$20.00 for the jobs running", d.reason)
+        self.assertIn("budget", d.reason)
+        now = datetime.now().astimezone()
+        (self.base / "a").mkdir()
+        (self.base / "a" / "result.json").write_text(
+            json.dumps({"name": "a", "status": "running", "started": now.isoformat(), "budget": 20.0})
+        )
+        env = {"HART_API_BALANCE": str(self.base / "bal.toml"), "HART_LAUNCH_LOG": str(self.base / "log.tsv"),
+               "HART_API_JOBS_DIR": str(self.base)}  # fmt: skip
+        with patch.dict(os.environ, env):
+            budget_forecast.save_balance(budget_forecast.balance_path(), api_pace.Reading(40.0, now))
+            refused = api_pace.check_launch(10.0, 200.0, "hand", now, False)
+            self.assertEqual(refused.action, api_pace.REFUSE)
+            self.assertIn("$20.00 for the jobs running", refused.reason)
+            self.assertEqual(api_pace.check_launch(2.0, 200.0, "hand", now, False).action, api_pace.LAUNCH)
+
+    def test_a_just_launched_queue_job_counts_once_not_twice(self) -> None:
+        now = datetime.now().astimezone()
+        (self.base / "a").mkdir()
+        (self.base / "a" / "result.json").write_text(
+            json.dumps({"name": "a", "status": "running", "started": now.isoformat(), "budget": 3.0})
+        )
+        launched = self.base / "queue" / "launched"
+        launched.mkdir(parents=True)
+        (launched / "01-a.json").write_text(json.dumps({"name": "a", "budget": 3.0}))
+        self.assertEqual(["a"], api_pace.running_jobs(self.base, now))
+        self.assertEqual({"a": 3.0}, api_pace._running(self.base, now))
+        (launched / "02-b.json").write_text(json.dumps({"name": "b", "budget": 4.0}))
+        self.assertEqual({"a": 3.0, "02-b": 4.0}, api_pace._running(self.base, now))
 
 
 def never() -> tuple[bool, str]:
