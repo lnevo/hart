@@ -387,7 +387,7 @@ def main() -> int:
 
 
 def _page_rels(names: list[str]) -> list[Path] | None:
-    """The published files, under www/, that --pages names; None (said on stderr) for a name that is not one."""
+    # why: the published files, under www/, that --pages names; None (said on stderr) for a name that is not one
     published = set(_published_files())
     rels = []
     for name in names:
@@ -402,9 +402,9 @@ def _page_rels(names: list[str]) -> list[Path] | None:
 
 
 def _prepare_pages(args: argparse.Namespace) -> int:
-    """Build only the named files into args.dest: the copy, the page stages (no-JS chrome, head tags, provenance rules,
-    the leak check and the search index's own check) on those pages alone. Each stage works on one page at a time, so
-    the pages come out as in a full build, and the build's failures for them are the same. The exit code main() returns."""
+    # why: build only the named files into args.dest: the copy, then the page stages (no-JS chrome, head tags, provenance,
+    # why: the leak check, the search index's own check) on those pages alone; each stage works on one page at a time, so
+    # why: the pages come out as in a full build and fail as it fails
     dest = Path(args.dest).resolve()
     if _unsafe_dest(dest):
         print(f"Refusing to replace {dest}: it is the repo, the portal, or a parent of one.", file=sys.stderr)
@@ -413,13 +413,19 @@ def _prepare_pages(args: argparse.Namespace) -> int:
         return 2
     if dest.exists():
         shutil.rmtree(dest)
-    for rel in [*rels, Path("data/site.json")]:  # why: the no-JS header and footer are drawn from the scrubbed site.json
+    manifest = _manifest()  # why: a manifest-only file has its source outside www/, as _copy_published reads it
+    for rel in [
+        *rels,
+        Path("data/site.json"),
+    ]:  # why: the no-JS header and footer are drawn from the scrubbed site.json
         out = dest / rel
         out.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(PORTAL / rel, out)
+        shutil.copy2(PORTAL.parent / manifest[rel.as_posix()] if rel.as_posix() in manifest else PORTAL / rel, out)
     _scrub_site_json(dest)
     _strip_external_data(dest)
-    if grid := [r.as_posix() for r in rels if "data-card-thumbs" in (dest / r).read_text(encoding="utf-8", errors="replace")]:
+    if grid := [
+        r.as_posix() for r in rels if "data-card-thumbs" in (dest / r).read_text(encoding="utf-8", errors="replace")
+    ]:
         # why: card thumbnails write picture files outside the page; only a full build says what they change
         print(f"--pages: {', '.join(grid)} has a data-card-thumbs grid; build the whole site", file=sys.stderr)
         return 3

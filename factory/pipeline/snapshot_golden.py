@@ -105,7 +105,7 @@ def modified_files(source: Path, base: str, head: str) -> frozenset[str]:
     # why: the paths the PR changed in place (git's M rows); an added, deleted, moved or retyped file is not one
     a, b = so.resolve(source, base), so.resolve(source, head)
     parts = so.git("diff", "--no-renames", "--name-status", "-z", a, b, cwd=source).split("\0")
-    return frozenset(name for status, name in zip(parts[0::2], parts[1::2]) if status == "M")
+    return frozenset(name for status, name in zip(parts[0::2], parts[1::2], strict=False) if status == "M")
 
 
 def renames(source: Path, base: str, head: str) -> gr.Renames:
@@ -213,7 +213,6 @@ class Reuse:
         print(f"== {step.name}: {REUSED}", flush=True)
         done = next(s for s in self.shot.steps if s.name == step.name)
         return so.StepResult(step.name, "ok", done.exit, 0.0, why=REUSED)
-
 
     @staticmethod
     def check_pages(step: so.BuildStep, copy: Path, dest: Path, pages: tuple[str, ...]) -> str:

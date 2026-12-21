@@ -479,7 +479,7 @@ class ReuseTest(unittest.TestCase):
 
 
 class IsolatedTest(unittest.TestCase):
-    """A modified isolated file is checked on its own and the step is reused; anything else builds the step."""
+    # why: a modified isolated file is checked on its own and the step is reused; anything else builds the step
 
     # why: the site stand-in copies www/ as is, writes site/gen.txt from www/data.txt, and fails on a LEAK line, as the
     # why: real site build does on a leak; the check (isolated_argv) fails on the same word, for the files it is given

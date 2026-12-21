@@ -480,6 +480,16 @@ class FullBuild(_Repo):
         built = sorted(p.relative_to(few).as_posix() for p in few.rglob("*") if p.is_file())
         self.assertFalse([b for b in built if b.startswith(("assets/", "library/", "remote/"))], built)
 
+    def test_pages_copies_a_manifest_only_file_from_its_source_as_the_full_build_does(self):
+        _write(self.repo, "docs/shared.json", '{"a": 1}')
+        (self.portal / "scripts/published-files.json").write_text(json.dumps({"data/shared.json": "docs/shared.json"}))
+        code, _, err = self.run_main()
+        self.assertEqual(code, 0, err)
+        few = Path(self._tmp.name) / "few"
+        code, _, err = self.run_pages(few, "data/shared.json")
+        self.assertEqual(code, 0, err)
+        self.assertEqual((few / "data/shared.json").read_bytes(), (self.out / "data/shared.json").read_bytes())
+
     def test_pages_fails_on_a_leak_as_the_full_build_does(self):
         self.track("docs/page.html", _page("Doc — HART", "<h1>Doc</h1><p>see http://localhost:9999/x</p>"))
         self.assertEqual(self.run_main()[0], 1)
@@ -495,7 +505,9 @@ class FullBuild(_Repo):
         self.assertIn("unruled/page.html", err)
 
     def test_pages_sends_a_card_grid_and_an_unpublished_file_to_the_full_build(self):
-        self.track("about/index.html", _page("About — HART", '<div data-card-thumbs><a class="card" href="/">x</a></div>'))
+        self.track(
+            "about/index.html", _page("About — HART", '<div data-card-thumbs><a class="card" href="/">x</a></div>')
+        )
         code, _, err = self.run_pages(Path(self._tmp.name) / "few", "about/index.html")
         self.assertEqual((code, "data-card-thumbs" in err), (3, True))
         self.track("review/a.html", "x")
