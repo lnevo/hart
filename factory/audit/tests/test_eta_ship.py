@@ -1,4 +1,4 @@
-"""make ready and make land refuse a passed ETA and take ETA= (wiki/projects/process-reset.md, P-L42; rule R56)."""
+"""make ready and make land move a passed ETA forward and take ETA= (wiki/projects/process-reset.md, P-L42; rule R56)."""
 
 from __future__ import annotations
 
@@ -114,12 +114,15 @@ class Land(unittest.TestCase):
             code = LAND.run_job(lnd, 12, watch_main=False, log_dir=self.folder / "land")
         return code, buf.getvalue(), lnd
 
-    def test_a_passed_lane_eta_refuses_the_land_and_prints_the_command_again(self) -> None:
+    def test_a_passed_lane_eta_moves_forward_and_the_land_goes_on(self) -> None:
+        old = logged(self.folder)[-1]["eta"]
         code, out, _ = self.land()
-        self.assertEqual(LAND.REFUSED_EXIT, code, out)
-        self.assertIn("make land PR=12 ETA=+30m", out)
-        self.assertIn("Nothing was merged", out)
-        self.assertIsNone(self.gh.merge_call())
+        self.assertEqual(0, code, out)
+        self.assertRegex(out, rf"process-reset P-L1: ETA moved {old} -> (\d{{4}}-\d\d-\d\d )?\d\d:\d\d\n")
+        moved = [e for e in logged(self.folder) if e.get("source") == "eta-gate"]
+        self.assertEqual([("process-reset", "P-L1")], [(e["project"], e["lane"]) for e in moved])
+        self.assertIsNotNone(self.gh.merge_call())
+        self.assertNotIn("process-reset", lanes.open_etas(logged(self.folder)))
 
     def test_eta_posts_it_lands_and_the_merge_ends_the_lane(self) -> None:
         when = f"{events.now() + timedelta(minutes=20):%H:%M}"
@@ -132,9 +135,12 @@ class Land(unittest.TestCase):
         self.assertNotIn("process-reset", lanes.open_etas(logged(self.folder)))
         self.assertIn("Lane P-L1 merged: update its row in wiki/projects/process-reset.md\n", out)
 
-    def test_a_refused_land_prints_no_lane_row_reminder(self) -> None:
-        _, out, _ = self.land()
+    def test_a_bad_eta_refuses_the_land_and_prints_no_lane_row_reminder(self) -> None:
+        code, out, _ = self.land(eta="soon")
+        self.assertEqual(LAND.REFUSED_EXIT, code, out)
+        self.assertIn("ETA 'soon' is not HH:MM", out)
         self.assertNotIn("update its row", out)
+        self.assertIsNone(self.gh.merge_call())
 
     def test_a_merge_with_no_lane_line_prints_no_lane_row_reminder(self) -> None:
         self.gh.pr["body"] = "no lane here\nReviewed: /code-review high, 0 findings\n"
