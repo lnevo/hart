@@ -5,10 +5,10 @@ const path = require("path");
 const NOW = Date.parse("2027-01-10T12:00:00Z");
 const ago = d => new Date(NOW - d * 86400000).toISOString().replace(".000", "");
 const T = h => "2026-12-" + h;  // a time in Dec 2026
-// PR runs: 14 Dec to the clean start (20 Dec 07:13Z) and after it. Full runs carry a slowest-shard point at the same time.
-const fullBefore = [1, 2, 3, 4, 5].map(h => [T("14T0" + h + ":00:00Z"), 400]);            // the 14 Dec baseline day
-const docsBefore = [6, 7].map(h => [T("14T0" + h + ":00:00Z"), 120]);
-const oldRuns = [[T("12T10:00:00Z"), 999], [T("13T10:00:00Z"), 999]];         // before the first shard point: not split
+// PR runs: 7 to 10 Dec (the baseline) to the clean start (20 Dec 07:13Z) and after it. Full runs carry a slowest-shard point at the same time.
+const fullBefore = [1, 2, 3, 4, 5].map(h => [T("08T0" + h + ":00:00Z"), 400]);            // inside the 7 to 10 Dec baseline
+const docsBefore = [6, 7].map(h => [T("08T0" + h + ":00:00Z"), 120]);
+const oldRuns = [[T("05T10:00:00Z"), 999], [T("06T10:00:00Z"), 999]];         // before the first shard point: not split
 const fullNow = [1, 2, 3, 4, 5, 6].map(d => [ago(d), 100 * d]);               // 100..600, median 350
 const hourAgo = d => new Date(NOW - d * 86400000 - 3600000).toISOString().replace(".000", "");
 const docsNow = [[hourAgo(1), 90], [hourAgo(2), 100], [hourAgo(3), 110]];
@@ -19,7 +19,8 @@ const feed = {
     { id: "ci-pr", source: "CI", points: oldRuns.concat(fullBefore, docsBefore, fullNow, docsNow).sort((a, b) => a[0] < b[0] ? -1 : 1) },
     { id: "ci-pr-slowest-shard", source: "CI", points: fullBefore.concat(fullNow).map(p => [p[0], 200]) },
     { id: "ci-pr-queue-wait", source: "CI", points: [1, 2].map(d => [ago(d), 20]) },
-    { id: "ci-main", source: "CI", points: [[T("12T10:00:00Z"), 380], [T("12T11:00:00Z"), 380], [ago(1), 280], [ago(2), 300], [ago(3), 260]] },
+    { id: "ci-main", source: "CI", // after #2935 a main point counts only when tagged "ran"
+      points: [[T("08T10:00:00Z"), 380], [T("08T11:00:00Z"), 380], [ago(1), 280, "ran"], [ago(2), 300, "ran"], [ago(3), 260, "ran"], [ago(4), 50, "reused"]] },
     { id: "ready-total", source: "local log", points: [[ago(1), 600], [ago(2), 700], [ago(3), 800]] },
     { id: "ready-tests", source: "local log", points: [[ago(1), 100], [ago(2), 200, 5, 1], [ago(3), 300]] },
     { id: "ready-checks", source: "local log", points: [[ago(1), 60]] },
@@ -63,7 +64,7 @@ BT.ready.then(() => {
   assert.strictEqual(m.checks.fullWas.n, 5);
   assert.strictEqual(m.checks.fullWas.median, 400);
   assert.strictEqual(m.checks.docsWas.n, 2);
-  assert.strictEqual(m.checks.mainWas.n, 2);      // main baseline is 12 Dec
+  assert.strictEqual(m.checks.mainWas.n, 2);      // main baseline is 7 to 10 Dec
   assert.strictEqual(m.checks.unsplit, 2);
   assert.strictEqual(m.checks.shard.median, 200);
   assert.strictEqual(m.checks.queue.n, 2);
@@ -92,10 +93,10 @@ BT.ready.then(() => {
   assert.strictEqual(docsHalf.rows[1].value, "not recorded yet");
   assert.deepStrictEqual(t.ci.lines, []);
   assert.strictEqual(t.checks.main, "PR full 350 s");
-  assert.ok(t.checks.lines.includes("main push (always full path): 280 s (n 3)"));
+  assert.ok(t.checks.lines.includes("main push (full path, to #2935): 280 s (n 3)"));
   assert.ok(t.checks.lines.includes("PR docs/light: 100 s (n 3)"));
-  assert.ok(t.checks.lines.some(l => l.indexOf("before (PR 14 Dec, main 12 Dec): PR full 400 s (n 5)") === 0));
-  assert.ok(t.checks.lines.includes("not split: 2 PR runs before 14 Dec, path not recorded"));
+  assert.ok(t.checks.lines.some(l => l.indexOf("before (7 to 10 Dec): PR full 400 s (n 5)") === 0));
+  assert.ok(t.checks.lines.includes("not split: 2 PR runs before 7 Dec, path not recorded"));
   assert.strictEqual(t.first.main, "60 %");
   assert.strictEqual(t.first.trend, "▲ up vs 5 before (was 0 %)");
   assert.strictEqual(t.where.main, "whole run 700 s");
