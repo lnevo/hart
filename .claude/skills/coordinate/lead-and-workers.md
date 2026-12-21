@@ -2,7 +2,10 @@
 
 One task per agent, with a short brief. The lead keeps the overall picture. Workers report numbers and conclusions, without file dumps. The lead hands off at the context ladder's limit ([`ladder.md`](../session-lifecycle/ladder.md), 70%) instead of carrying on.
 
-Every brief says: before adding a test or check, name what already covers the case, and reuse or extend it instead. Report what the change adds in seconds per run and in lines. Run each command once, with no polling and no repeated measurement unless asked.
+Brief practices, for every brief and every editing agent:
+- Before adding a test or check, name what already covers the case, and reuse or extend it instead.
+- Report what the change adds in seconds per run and in lines.
+- Run each command once, with no polling. A check may run again after a fix. A timing is read once, from the tool's own output.
 
 Stays with the lead: `make land`, `make triage`, `make sync-main KEEP=`, `make wt-rm`, deploys, anything that writes to the Pi or the Windows box, project-page edits, owner questions (`make ask`), and writing `.claude/ready-attribution.json` before the first worker ships. The lead files `make ask` and keeps launching unblocked lanes; it is never cleared while workers run, and hands them off by name first.
 

@@ -30,9 +30,7 @@ Rules for a tool or check fix:
 Always:
 - Never publish to MQTT, command field turnouts, run PanelPro, or touch a host. Not even a grep pattern holds an MQTT publish string. Test folders run with `make test TESTS="<folder or file> ..."` (the Windows box takes them when the Mac is busy and a Windows slot is free (committed work, pushed or not)). Heavy checks (the full `./factory/check.sh`, `make panels`, `make remote`) run only if the brief says so; otherwise name the command for the main session.
 - Write comments and docs as plain facts. Run `python3 factory/audit/check_ai_speak.py` on text you add.
-- Before adding a test or check, name what already covers the case, and reuse or extend it instead.
-- Report what the change adds in seconds per run and in lines.
-- Run each command once, with no polling and no repeated measurement unless asked.
+- Follow the brief practices in [`lead-and-workers.md`](../skills/coordinate/lead-and-workers.md).
 
 Report in under 250 words: what changed, which outputs changed (or that all are byte-identical), the check results, files touched, new files a deploy must ship, and anything left or uncertain.
 

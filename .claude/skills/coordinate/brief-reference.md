@@ -76,9 +76,7 @@ Worktree: your isolation worktree; its branch becomes agent/claude/<topic>
 Claim: <page in wiki/projects/, or none>. First, in your worktree:
   python3 factory/repo/orient.py claim <page>; in your last commit, orient.py unclaim <page>.
 Goal: <one or two sentences>. Already ruled out: <...>.
-Practices: before adding a test or check, name what already covers the case, and
-  reuse or extend it instead. Report what the change adds in seconds per run and in
-  lines. Run each command once, with no polling and no repeated measurement unless asked.
+Practices: follow the brief practices in .claude/skills/coordinate/lead-and-workers.md.
 Run budget: about <N> tool calls of this agent's <maxTurns>-turn limit (split the lane
   if N passes 70% of it). make ready after each stage; at about 90% of the limit, stop
   at a clean point and report what is left.
