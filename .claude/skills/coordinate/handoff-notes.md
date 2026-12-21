@@ -27,7 +27,7 @@ A lane edits its own steps in `factory/pipeline/checks.toml` (each step's label,
 
 Agents in `.claude/agents/` carry their own model. For others: `haiku` for read-only sweeps (every file that names X, is a page stale); `sonnet` for bounded edits, regenerations and site work; `opus` passed explicitly for logic, data-model, refactor and plugin or tool code (unnamed subagents default to Sonnet, `CLAUDE_CODE_SUBAGENT_MODEL` in `.claude/settings.json`). Effort per job: orchestration opus/medium; data-model refactors opus/high; bounded refactors sonnet/medium; small test or doc fixes sonnet/low; `finding-verifier` low.
 
-`tool-fixer` runs on Sonnet; pass `model: opus` when the job changes what a check or tool decides, not only where its code lives. A docs, wiki or site job goes to `docs-keeper` or `site-builder` (Sonnet), not to `general-purpose` on Opus. Use `fable` only for `advisor` or when the owner asks for it; it costs twice what Opus does. Keep `haiku` to short sweeps: past 100k prompt tokens its price rises fivefold.
+`tool-fixer` and `process-engineer` run on Opus. A docs, wiki or site job goes to `docs-keeper` or `site-builder` (Sonnet), not to `general-purpose` on Opus. Use `fable` only for `advisor` or when the owner asks for it; it costs twice what Opus does. Keep `haiku` to short sweeps: past 100k prompt tokens its price rises fivefold.
 
 ## Hand-over
 
