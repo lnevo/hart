@@ -15,6 +15,7 @@ from typing import Any, NamedTuple
 
 import work_state  # why: first, since it puts hartlib, factory/repo and factory/status on sys.path (a build copy too)
 import events
+import flow_rows
 from lane_eta import ETA, WEEKDAYS, eta_at, eta_ok  # noqa: F401
 import lane_truth
 from lead_takeover import Takeover, is_main_checkout, set_coordinator_line, takeover  # noqa: F401
@@ -338,6 +339,7 @@ def post_note(note: Note) -> list[str]:
         )
     except OSError as err:  # why: the log is a record, never a reason for the calling tool to fail
         return [f"note not written: {err}"]
+    flow_rows.review_mark(text, slug, lane)
     tail = ", ".join(
         x
         for x in (
