@@ -29,15 +29,16 @@ The launcher reads the key from `~/.config/hart/anthropic-api-key` when that fil
 
 When a job ends the launcher runs `factory/agent/launch_log.py end --result <id>/result.json --pool api --cap <budget> [--brief <id>]`, so the real spend lands in the launch log. A failure there is printed and does not change the job's exit status.
 
-## Which runner: `runner: cloud | mac | api`
+## Which runner: `runner: cloud | windows | mac | api`
 
-Every job carries one line, `runner: cloud`, `runner: mac` or `runner: api`, written by whoever posts the job (the Superintendent). Pick the first that fits, in this order:
+Every job carries one line, `runner: cloud`, `runner: windows`, `runner: mac` or `runner: api`, written by whoever posts the job (the Superintendent). Pick the first that fits, in this order:
 
 1. **cloud**: the job needs only the repo, Linux and the GitHub REST API (read-only work, measurements, proposals, draft PRs). It runs on the plan, not the credit. At most 3 cloud sessions at once (guidance only; no code checks it).
-2. **mac**: the job touches the owner's machines (JMRI, Pi and Windows hosts, landing and deploys, secrets, the Mac-only logs).
-3. **api**: neither fits (unattended or long, or both others are busy). Only this runner spends credit.
+2. **windows**: the Windows box's WSL, for anything the Mac can run except landing and deploys. It needs no reserved capacity. While the operating flag is set, a `windows` job waits; it does not move to the API.
+3. **mac**: the job touches the owner's machines (JMRI, Pi and Windows hosts, landing and deploys, secrets, the Mac-only logs).
+4. **api**: neither fits (unattended or long, or both others are busy). Only this runner spends credit.
 
-If a cloud or mac job is not picked up in 4 hours, the poster relabels it one step down and says so in the brief. No code routes jobs.
+If a cloud, windows or mac job is not picked up in 4 hours, the poster relabels it one step down and says so in the brief. No code routes jobs.
 
 ## Queue
 
