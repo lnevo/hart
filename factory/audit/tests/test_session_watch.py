@@ -294,6 +294,7 @@ class Delivery(Fixture):
         with (
             mock.patch.object(clear_session, "tty_of", return_value="/dev/ttys001"),
             mock.patch.object(clear_session, "iterm", return_value="❯ half typed"),
+            mock.patch.object(clear_session, "styled_screen", return_value=None),  # why: never read a real tab
         ):
             log = sw.deliver([sw.Alert("b", "desk", "y")], c, True, clear_session.World())
         self.assertIn("input line not empty", log[-1])
