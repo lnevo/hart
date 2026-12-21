@@ -6,6 +6,7 @@ import tempfile
 import unittest
 from datetime import UTC, datetime
 from pathlib import Path
+from unittest import mock
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -505,9 +506,9 @@ class IncrementalRuns(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.real_cache, self.real_gh = feed.CACHE, feed.gh
-        feed.CACHE = Path(self.tmp.name)
-        self.addCleanup(lambda: (setattr(feed, "CACHE", self.real_cache), setattr(feed, "gh", self.real_gh)))
+        mock.patch.object(feed, "CACHE", Path(self.tmp.name)).start()
+        mock.patch.object(feed, "gh", self.fake).start()
+        self.addCleanup(mock.patch.stopall)
         self.asked: list[str] = []
         self.by_day: dict[str, list[dict]] = {}
         self.by_id: dict[int, dict] = {}
@@ -523,18 +524,13 @@ class IncrementalRuns(unittest.TestCase):
         return {"workflow_runs": self.by_day.get(day, [])}
 
     def refresh(self, today: str, since: str) -> list[dict]:
-        feed.gh = self.fake  # type: ignore[assignment]
-
         class Now(datetime):
             @classmethod
             def now(cls, tz: object = None) -> "Now":
                 return cls.fromisoformat(today + "T12:00:00+00:00")
 
-        real_now, feed.datetime = feed.datetime, Now  # type: ignore[misc]
-        try:
+        with mock.patch.object(feed, "datetime", Now):
             return feed.refresh_runs(build_times_util.parse(since))
-        finally:
-            feed.datetime = real_now  # type: ignore[misc]
 
     def test_a_cold_cache_reads_every_day_and_a_warm_one_only_the_newest_day_on(self) -> None:
         self.by_day = {
@@ -584,8 +580,7 @@ class IncrementalRuns(unittest.TestCase):
         def broken(args: list[str]) -> dict:
             raise RuntimeError("no network")
 
-        feed.gh = broken  # type: ignore[assignment]
-        with self.assertRaises(RuntimeError):
+        with mock.patch.object(feed, "gh", broken), self.assertRaises(RuntimeError):
             feed.refresh_runs(build_times_util.parse("2026-12-19T00:00:00Z"))
         self.assertIn(2, feed.load_runs())
 
