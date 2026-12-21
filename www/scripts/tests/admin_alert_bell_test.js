@@ -34,8 +34,8 @@ assert.deepStrictEqual(A.alertRows(work(10, [{ id: "d", status: "merged", eta_at
 const sum = { ok: true, data: { decisions: [{ id: "D1", title: "Pick a color", at: iso(now - 30 * MIN) }, { title: "No id", at: iso(now - 5 * MIN) }, { id: "bad", title: "x", at: "nope" }] } };
 const dec = A.alertRows(work(10, []), sum, calm, now);
 assert.deepStrictEqual(dec.map(r => r.type), ["decision", "decision"]);
-assert.ok(dec.every(r => r.href.indexOf("/admin/decisions/#") === 0 && r.severity === "alert"));
-assert.strictEqual(dec[0].href, "/admin/decisions/#D1");
+assert.ok(dec.every(r => r.href.indexOf("/admin/#decisions") === 0 && r.severity === "alert"));
+assert.strictEqual(dec[0].href, "/admin/#decisions");
 
 // Network: internet or JMRI down, a bad link, CRIT/ERROR lines and WARN lines that say unreachable, from the newest batch only.
 const t0 = "2026-12-19T12:55";

@@ -108,7 +108,7 @@
         dept: "GENERAL OFFICE",
         project: String(d.project || ""),
         value: span("WAIT", Math.max(0, now - t)),
-        href: base + "/admin/decisions/#" + (d.id ? encodeURIComponent(String(d.id)) : "")
+        href: base + "/admin/#decisions"
       });
     });
     return rows;
