@@ -19,6 +19,8 @@ reads only) and adds at most one warning line (memory_line). Before the sweep it
 /clear of a session that ran make clear-ready, its recap (clear_recap). A failure is one line; it never exits 2.
 """
 
+from __future__ import annotations
+
 import importlib.util
 import json
 import os
@@ -348,6 +350,7 @@ def main_checkout_line(cwd: str) -> list[str]:
         if spec is None or spec.loader is None:
             return []
         guard = importlib.util.module_from_spec(spec)
+        sys.modules[spec.name] = guard  # why: its frozen dataclasses look up the module by name (PEP 563)
         spec.loader.exec_module(guard)
         return [MAIN_CHECKOUT] if guard.main_checkout(cwd) else []
     except Exception:  # noqa: BLE001 - the session start never fails on this line
