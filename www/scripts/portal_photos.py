@@ -393,7 +393,7 @@ def _logo_extras(rel: str, dest_root: Path) -> dict[str, object]:
     except (UnidentifiedImageError, OSError):  # not a readable image: the logo stays a plain PNG
         return {}
     webp = png.with_suffix(".webp")
-    small.save(webp, "WEBP", quality=85, method=6)
+    portal_webp.save_webp(small, webp, quality=85, method=6)
     extras: dict[str, object] = {"logo_w": size[0], "logo_h": size[1]}
     if webp.stat().st_size < png.stat().st_size * 0.85:
         extras["logo_webp"] = webp.relative_to(dest_root).as_posix()

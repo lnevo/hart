@@ -2,10 +2,15 @@
 
 from __future__ import annotations
 
+import hashlib
 import html
+import io
 import json
+import os
 import re
 from pathlib import Path
+
+from hartlib.core import fingerprint as fp
 
 _WEBP_MIN_BYTES = 20_000  # JPEGs and PNGs over this get a WebP companion (a PNG's is lossless)
 _IMG_TAG = re.compile(r"<img\b[^>]*>")
@@ -14,6 +19,36 @@ _IMG_SKIP = re.compile(r"""(?<![\w-])(?:srcset|sizes|data-src)=""", re.I)
 _IMG_WIDTHS = re.compile(r'\sdata-webp-widths="([\d, ]+)"')
 _IMG_DATA_SIZES = re.compile(r'\sdata-sizes="([^"]*)"')
 _WEBP_VARIANT_QUALITY = 72
+
+
+def save_webp(im, out: Path, **params) -> None:
+    """Write im as WebP to out. The encode (method 6 takes about 0.2 s a picture, most of a build) is kept in the
+    JPEG cache under a key of the pixels, mode, size, parameters and Pillow version, so an unchanged picture is copied
+    back, byte for byte, and not encoded again. The output file gets a fresh time stamp, as _web_jpeg's does."""
+    from portal_photos import _jpeg_cache
+
+    cache = _jpeg_cache()
+    if cache is None:
+        im.save(out, "WEBP", **params)
+        return
+    import PIL
+
+    h = hashlib.sha256(f"webp|{PIL.__version__}|{im.mode}|{im.size}|".encode())
+    for name, value in sorted(params.items()):
+        h.update(f"|{name}=".encode())
+        h.update(value if isinstance(value, bytes) else repr(value).encode())
+    h.update(im.tobytes())
+    k = h.hexdigest() + ".webp"
+    store = fp.Cache(cache)
+    data = store.get(k)
+    if data is None:
+        buf = io.BytesIO()
+        im.save(buf, "WEBP", **params)
+        data = buf.getvalue()
+        store.put(k, data)  # atomic: a parallel build never reads half a file
+    else:
+        os.utime(store.path(k))  # last use, for pruning
+    out.write_bytes(data)
 
 
 def _responsive_picture(tag: str, ref: str, jpg: Path, widths: re.Match, made: dict) -> str:
@@ -36,15 +71,15 @@ def _responsive_picture(tag: str, ref: str, jpg: Path, widths: re.Match, made: d
     if not wanted or (webp.exists() and jpg not in made):
         return ""
     if jpg not in made:
-        out.save(webp, "WEBP", method=6, **save, **extra)
+        save_webp(out, webp, method=6, **save, **extra)
     entries = []
     for w in wanted:
         small = out.resize((w, round(out.height * w / out.width)), Image.LANCZOS)
         name = jpg.with_name(f"{jpg.stem}-{w}.webp")
         if jpg not in made or not name.exists():  # why: another page may ask for a width this build has not made yet
-            small.save(
+            save_webp(
+                small,
                 name,
-                "WEBP",
                 method=6,
                 **({"lossless": True} if is_png else {"quality": _WEBP_VARIANT_QUALITY}),
                 **extra,
@@ -96,9 +131,9 @@ def _plain_webp(jpg: Path, made: dict[Path, int]) -> None:
         out = ImageOps.exif_transpose(im).convert(
             "RGBA" if is_png and ("A" in im.getbands() or "transparency" in im.info) else "RGB"
         )
-        out.save(
+        save_webp(
+            out,
             webp,
-            "WEBP",
             method=6,
             **({"lossless": True} if is_png else {"quality": 78}),
             **({"icc_profile": icc} if icc else {}),
