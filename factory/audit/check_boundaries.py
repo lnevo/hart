@@ -331,7 +331,10 @@ def file_facts(text: str) -> dict[str, list[typing.Any]]:
 def facts_of(text: str, cache: scan_cache.ScanCache | None) -> dict[str, list[typing.Any]]:
     if cache is None:
         return file_facts(text)
-    return cache.compute(fingerprint.key(text), lambda: file_facts(text), ("paths", "imports", "top"))
+    facts: dict[str, list[typing.Any]] = cache.compute(
+        fingerprint.key(text), lambda: file_facts(text), ("paths", "imports", "top")
+    )
+    return facts
 
 
 def resolve(rel: str, facts: Mapping[str, list[typing.Any]], repo: Repo) -> tuple[list[Reach], list[str]]:
