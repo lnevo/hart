@@ -8,7 +8,7 @@
     ["build-ready", "MAKE READY", "ready-total"],
     ["build-golden", "GOLDEN GATE", "ready-golden"],
     ["build-ci", "PR CHECKS · FULL PATH", "ci-pr-full"],
-    ["build-unit", "AFFECTED TESTS", "ready-tests"],
+    ["build-unit", "TESTS STEP", "ready-tests"],
     ["build-checks", "LOCAL CHECKS", "ready-checks"],
     ["build-panels", "MAKE PANELS · WARM", "panels-warm"],
     ["build-static", "MAKE STATIC · WARM", "static-warm"]
@@ -20,6 +20,9 @@
   const CLEAN_START = "2026-12-20T07:13:16Z";
   const CLEAN_MS = Date.parse(CLEAN_START);
   /* "20 Dec": the clean start as the pages print it (UTC date, so it reads the same everywhere). */
+  /* The change that split the local checks step: #2958 moved make static's checks and the ratchets to CI, so the step runs
+     13 to 17 s since, not about 50 s. The next such change is an edit here. */
+  const CHECKS_CHANGE = { series: "ready-checks", pr: 2958, ts: "2026-12-21T18:46:00Z" };
   const CLEAN_LABEL = new Date(CLEAN_MS).getUTCDate() + " " + ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][new Date(CLEAN_MS).getUTCMonth()];
   /* How many of the latest samples a top-row value averages, and the arrow compares. */
   const SAMPLE = 5;
@@ -136,10 +139,15 @@
      prior is {median, p90, n} over the window of equal length before a relative range, else null.
      A point may carry [time, seconds, tests run, load]: perTest is the median seconds per test and nPerTest its
      sample count, load the median 1-minute load average; points from before those were recorded add to neither. */
-  function stat(id, range, now) {
+  /* The bounds cut to a window [from, to] in ms (either may be null), for a figure taken on one side of a change. */
+  function clip(b, cut) {
+    return b && cut ? [Math.max(b[0], cut[0] == null ? -Infinity : cut[0]), Math.min(b[1], cut[1] == null ? Infinity : cut[1])] : b;
+  }
+
+  function stat(id, range, now, cut) {
     const s = series(id);
     const at = now == null ? Date.now() : now;
-    const b = bounds(range, at);
+    const b = clip(bounds(range, at), cut);
     if (!s || !b) return null;
     const pts = inside(s, b);
     if (!pts.length) return null;
@@ -269,6 +277,7 @@
     out.push({
       id: "where", label: "Make ready on the Mac · where the time goes · median seconds", short: "Make ready", kind: "time",
       total, tests: now_("ready-tests"), checks: now_("ready-checks"),
+      checksSince: timed(take(CHECKS_CHANGE.series, p => t(p) >= Date.parse(CHECKS_CHANGE.ts))),
       gate: gates.length ? { n: gates.length, built: built.length, secs: timed(built) } : null,
       enough: !!total
     });
@@ -342,7 +351,7 @@
         label: m.label, main: m.total ? "whole run " + sec(m.total.median) : "not recorded yet", trend: "",
         lines: [
           m.total ? "n " + m.total.n + ", since " + CLEAN_LABEL : "none since " + CLEAN_LABEL,
-          part("affected tests only:", m.tests), part("checks:", m.checks),
+          part("tests step, with the golden gate in it:", m.tests), part("checks step, since #" + CHECKS_CHANGE.pr + ":", m.checksSince),
           g ? "golden gate built in " + g.built + " of " + g.n + " runs" + (g.secs ? "; when built, median " + sec(g.secs.median) : "") : "golden gate: not recorded yet",
           "parts are not added; not split by path"
         ]
@@ -435,9 +444,9 @@
 
   /* The steps inside a station (static, checks, unit) over a range, from the feed's station_steps: [{id, median, low, high, n, last}],
      slowest median first; a step with no point in the range is left out. */
-  function steps(station, range, now) {
+  function steps(station, range, now, cut) {
     const all = state.feed && state.feed.station_steps ? state.feed.station_steps[station] : null;
-    const b = bounds(range, now == null ? Date.now() : now);
+    const b = clip(bounds(range, now == null ? Date.now() : now), cut);
     if (!all || !b) return [];
     return Object.keys(all).map(id => {
       const pts = inside({ points: all[id] }, b);
@@ -448,7 +457,7 @@
   }
 
   window.HartBuildTimes = {
-    RANGES, ROWS, MIN_N, SAMPLE, CLEAN_START, CLEAN_LABEL, load, series, stat, steps, cpuStat, measures, tile, line, wall, sec, prSplit, recorded, outcomes, rows, compare, event, fmt, dateLabel,
+    RANGES, ROWS, MIN_N, SAMPLE, CLEAN_START, CHECKS_CHANGE, CLEAN_LABEL, load, series, stat, steps, cpuStat, measures, tile, line, wall, sec, prSplit, recorded, outcomes, rows, compare, event, fmt, dateLabel,
     feed: () => state.feed,
     onLoad: fn => { state.listeners.push(fn); },
     ready: load()

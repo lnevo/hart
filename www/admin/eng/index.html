@@ -1114,10 +1114,9 @@ table.ledger td:first-child{min-width:11rem;max-width:18rem}
  table.ledger.steps td:first-child{display:block;min-width:0;max-width:none;font-weight:700;padding-bottom:.2em}
  table.ledger.steps td:nth-child(n+2)::before{font:600 .68rem ui-monospace,monospace;letter-spacing:.04em;text-transform:uppercase;color:var(--text-muted)}
  table.ledger.steps td:nth-child(2)::before{content:"Median"}
- table.ledger.steps td:nth-child(3)::before{content:"Expected"}
- table.ledger.steps td:nth-child(4)::before{content:"Range"}
- table.ledger.steps td:nth-child(5)::before{content:"Spread"}
- table.ledger.steps td:nth-child(6)::before{content:"Basis"}
+ table.ledger.steps td:nth-child(3)::before{content:"Fastest – slowest"}
+ table.ledger.steps td:nth-child(4)::before{content:"Spread"}
+ table.ledger.steps td:nth-child(5)::before{content:"Basis"}
 }
 
 @media(max-width:760px){.string-wrap{padding-inline:4px}.seg,.slot-rail{flex-wrap:wrap}.slot-block{min-width:112px}}
@@ -1652,10 +1651,13 @@ const RUN_DEFS = [
   { id: "panels-warm", station: "panels", cache: "warm",   label: "Panels, warm", series: "panels-warm" },
   { id: "static-warm", station: "static", cache: "warm",   label: "Static, warm", series: "static-warm" },
   { id: "static-cold", station: "static", cache: "cold",   label: "Static, cold", series: "static-cold" },
-  { id: "unit",        station: "unit",   cache: "single", label: "Affected tests",   series: "ready-tests" },
+  { id: "unit",        station: "unit",   cache: "single", label: "Tests step",   series: "ready-tests" },
   { id: "checks",      station: "checks", cache: "single", label: "Local checks", series: "ready-checks" }
 ];
 const RUN_COLOR = { warm: "var(--brand-2)", cold: "var(--danger)", single: "var(--brand)" };
+/* "3 s – 5 s · 4 runs", or "3 s every run · 4 runs" when both ends print the same. */
+const runsText = n => n == null ? "" : " · " + n + (n === 1 ? " run" : " runs");
+const rangeText = (lo, hi, n, f) => (f(lo) === f(hi) ? f(lo) + " every run" : f(lo) + " – " + f(hi)) + runsText(n);
 const secs = v => v == null ? "not recorded" : (Math.round(v * 10) / 10) + " s";
 
 /* The measured runs for the chosen range: median seconds (null when not recorded), n, source, latest date. */
@@ -1669,6 +1671,10 @@ function runs() {
     return Object.assign({}, d, { secs: st ? st.median : null, st, sub, source: s ? s.source : "" });
   });
 }
+/* #2958 split the checks step in two populations: before it a median of about 50 s, since it 13 to 17 s. The date is in
+   build-times.js (CHECKS_CHANGE), so the next such change is one edit. */
+const CC = BT.CHECKS_CHANGE, CC_MS = Date.parse(CC.ts);
+const CC_DAY = new Date(CC_MS).getUTCDate() + " " + ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][new Date(CC_MS).getUTCMonth()];
 const runById = id => runs().find(r => r.id === id);
 
 /* What each panels step does. The seconds come from the feed. */
@@ -1712,10 +1718,10 @@ function gaps() {
   out.push("Path is told by the CI shard jobs: a successful PR run with them is full path, one without is docs or light. A cold or warm tag on CI runs is not recorded yet, so CI is not split by cache state.");
   out.push("The Mac log has no path tag yet: make ready times are not split by path.");
   out.push("Failed runs carry no path, so the failed-run count is not split by path.");
-  out.push("Affected tests and local checks are the tests and checks steps of make ready, read from the local log on the owner's Mac. The tests step runs only the tests a change touches, so its time follows the change and the Mac's load; CI times the whole suite as three shards.");
+  out.push("The tests step and local checks are the tests and checks steps of make ready, read from the local log on the owner's Mac. The tests step runs the tests a change touches, repeat-red and the golden gate, so its time follows the change, the golden cache and the Mac's load; CI times the whole suite as three shards. Since #" + CC.pr + " (" + CC_DAY + ") the checks step holds the regenerated outputs and the light checks only: make static's checks and the ratchets run in CI.");
   if (steps) out.push(`The panel step chart reads the local log: warm runs only, latest ${BT.dateLabel(steps)}.`);
   out.push("Local log series hold only the runs made on that Mac. The feed adds to them on each build and never fills a past run in.");
-  out.push("The step tables for make static, local checks and affected tests read each step's own log rows: static steps from 15 Dec, checks steps from 15 Dec (the ratchets from 20 Dec), tests-step parts from 20 Dec. A cold make static has no run and no step on record; a make static run total is logged only from 20 Dec.");
+  out.push("The step tables for make static, local checks and the tests step read each step's own log rows: static steps from 15 Dec, checks steps from 15 Dec (the ratchets from 20 Dec), tests-step parts from 20 Dec. A cold make static has no run and no step on record; a make static run total is logged only from 20 Dec.");
   out.push("GitHub series are the successful check runs and jobs; failed and cancelled runs are left out, except in the failed-run count.");
   out.push("CPU time is read from the CPU column of the local step-timings log; runs from before that column have none, and CI runs have no CPU figure.");
   return out;
@@ -1837,7 +1843,7 @@ function stations() {
     { id: "static", mp: "MP 0", name: "Static",       sub: "warm " + last("static-warm") + " · cold " + last("static-cold"), subs: ["warm " + last("static-warm"), "cold " + last("static-cold")], y: 74,  stage: "static" },
     { id: "panels", mp: "MP 1", name: "Panels",       sub: "warm " + last("panels-warm") + " · cold " + last("panels-cold"), subs: ["warm " + last("panels-warm"), "cold " + last("panels-cold")], y: 166, stage: "panels", heavy: true },
     { id: "checks", mp: "MP 2", name: "Local checks", sub: L.ready ? secs(L.ready.steps.checks) + " · " + L.ready.when : "not recorded yet", y: 258, stage: "checks" },
-    { id: "unit",   mp: "MP 3", name: "Affected tests",   sub: L.ready ? secs(L.ready.steps.unit) + " · " + L.ready.when : "not recorded yet", y: 350, stage: "unit" }
+    { id: "unit",   mp: "MP 3", name: "Tests step",   sub: L.ready ? secs(L.ready.steps.unit) + " · " + L.ready.when : "not recorded yet", y: 350, stage: "unit" }
   ];
 }
 /* "20 Dec 14:54 UTC" */
@@ -1969,9 +1975,9 @@ function whiskerBar(med, lo, hi, max, kind) {
 /* Row: [name, description, seconds, low, high, n, basis, range note] */
 function buildStepTable(rows, maxOverride) {
   const max = maxOverride || Math.max(...rows.map(r => Math.max(r[2] || 0, r[4] || 0, r[3] || 0)), 1);
-  let h = '<div class="tbl-scroll" tabindex="0" role="region" aria-label="Runs"><table class="ledger steps"><thead><tr><th>Run</th><th class="num">Time</th><th>Range · n</th><th>Spread</th><th>Basis</th></tr></thead><tbody>';
+  let h = '<div class="tbl-scroll" tabindex="0" role="region" aria-label="Runs"><table class="ledger steps"><thead><tr><th>Run</th><th class="num">Time</th><th>Fastest – slowest (runs)</th><th>Spread</th><th>Basis</th></tr></thead><tbody>';
   for (const r of rows) {
-    const rngStr = r[3] == null ? (r[7] ? esc(r[7]) : "–") : `${secs(r[3])} – ${secs(r[4])}${r[5] != null ? " · n=" + r[5] : ""}`;
+    const rngStr = r[3] == null ? (r[7] ? esc(r[7]) : "–") : rangeText(r[3], r[4], r[5], secs);
     h += `<tr>
       <td><span class="step-title">${esc(r[0])}</span><span class="step-desc">${esc(r[1])}</span></td>
       <td class="num"><strong>${secs(r[2])}</strong></td>
@@ -1990,25 +1996,28 @@ function renderInspector() {
   const bodyEl = document.getElementById("insp-body");
   const id = state.selected;
 
-  const runRow = (title, desc, rid) => {
+  const runRow = (title, desc, rid, cut) => {
     const r = runById(rid);
-    const st = r.st;
+    const st = cut ? BT.stat(r.series, state.range, null, cut) : r.st;
+    if (cut) r.secs = st ? st.median : null;
     return [title, desc, r.secs, st && st.n > 1 ? st.low : null, st && st.n > 1 ? st.high : null, st ? st.n : null, "m", st ? "one run" : "not recorded"];
   };
   const stationRows = {
     static: ["MP 0 · Static", "make static", [
-      runRow("make static, warm", "Median of the runs in this range.", "static-warm"),
-      runRow("make static, cold", "Median of the runs in this range.", "static-cold")]],
-    unit: ["MP 3 · Affected tests", "The make ready tests step (affected tests only, Mac)", [
-      runRow("affected tests", "Median of the make ready tests steps in this range, from the local log.", "unit")]],
+      runRow("make static, warm", "Median of the whole runs in this range, start to finish.", "static-warm"),
+      runRow("make static, cold", "Median of the whole runs in this range, start to finish.", "static-cold")]],
+    unit: ["MP 3 · Tests step", "The make ready tests step: changed-tests, repeat-red and the golden gate", [
+      runRow("tests step, whole", "Median of the whole make ready tests step. It contains the golden gate and the parts below, which are not extra time.", "unit")]],
     checks: ["MP 2 · Local checks", "The make ready checks step", [
-      runRow("local checks", "Median of the make ready checks steps in this range, from the local log.", "checks")]]
+      runRow("local checks, before #" + CC.pr, "Median of the make ready checks steps before #" + CC.pr + " (" + CC_DAY + "), from the local log. They then held make static's checks and the ratchets.", "checks", [null, CC_MS - 1]),
+      runRow("local checks, since #" + CC.pr, "Median of the make ready checks steps from #" + CC.pr + " on, which moved those checks to CI.", "checks", [CC_MS, null])].filter(r => r[2] != null)]
   };
   /* The steps inside the station, slowest first, from the log rows each step wrote (the feed's station_steps). */
-  const STEP_NOTE = { static: "Each row under the run is a check make static ran.", checks: "Each row under the run is a check or ratchet inside the make ready checks step.", unit: "Each row under the run is a part of the make ready tests step: changed-tests, repeat-red or the golden gate." };
+  const STEP_NOTE = { static: "The run time is the whole run, start to finish. The checks below run in parallel, so their times overlap and do not add up to it.", checks: "Each row under the run is a check or ratchet inside the make ready checks step, over the runs since #" + CC.pr + " only.", unit: "The affected tests alone are the changed-tests row. The golden gate runs inside the tests step, so its row is part of the whole, not a second cost." };
   const insideRows = station => {
-    const all = BT.steps(station, state.range);
-    return { shown: all.slice(0, 15).map(x => [x.id, "Median of its runs in this range.", x.median, x.n > 1 ? x.low : null, x.n > 1 ? x.high : null, x.n, "m", "one run"]), total: all.length };
+    const all = BT.steps(station, state.range, null, station === "checks" ? [CC_MS, null] : null);
+    const part = { unit: { "changed-tests": "The affected tests alone.", "repeat-red": "Re-runs the tests that failed.", golden: "The golden gate, inside the tests step." } }[station] || {};
+    return { shown: all.slice(0, 15).map(x => [x.id, part[x.id] || "Median of its runs in this range.", x.median, x.n > 1 ? x.low : null, x.n > 1 ? x.high : null, x.n, "m", "one run"]), total: all.length };
   };
   if (stationRows[id]) {
     const inner = insideRows(id), runCount = stationRows[id][2].length;
@@ -2021,7 +2030,7 @@ function renderInspector() {
     bodyEl.innerHTML = `
       <p class="insp-blurb">${have.length ? "Wall clock from the feed for the range chosen above." : "Nothing in the feed for this range."}</p>
       ${buildStepTable(rows, Math.max(...rows.map(r => r[2] || 0), 1))}
-      <p class="range-note">${inner.shown.length ? `${STEP_NOTE[id]} The ${inner.shown.length} slowest of ${inner.total} steps with a time in this range. The step medians do not add up to the run.` : "No step has a time in this range."}${id === "static" ? " make static logs its own run total only from 20 Dec; its steps are logged from 15 Dec." : ""}</p>
+      <p class="range-note">${inner.shown.length ? `${STEP_NOTE[id]} The ${inner.shown.length} slowest of ${inner.total} steps with a time in this range. ${id === "static" ? "" : "The step medians do not add up to the run."}` : "No step has a time in this range."}${id === "static" ? " make static logs its own run total only from 20 Dec; its steps are logged from 15 Dec." : ""}</p>
     `;
   } else if (id === "panels") {
     titleEl.textContent = "Make panels · 17 steps, warm · seconds";
@@ -2029,9 +2038,6 @@ function renderInspector() {
     subEl.textContent = "make panels · warm step medians (local log" + (feedSteps && feedSteps.measured ? ", latest " + BT.dateLabel(feedSteps.measured) : "") + ")";
     badgeEl.innerHTML = tag("m");
     const PSTEPS = psteps();
-    const haveW = PSTEPS.some(s => s[3][0] != null);
-    const sumW = haveW ? PSTEPS.reduce((a, s) => a + (s[3][0] || 0), 0) : null;
-    const sumText = haveW ? fmt(sumW) : "not recorded";
         const maxVal = Math.max(1, ...PSTEPS.map(s => s[3][2] || 0)) * 1.1;
 
     const ordered = PSTEPS.map((s, i) => ({ s, idx: i + 1 }));
@@ -2046,17 +2052,17 @@ function renderInspector() {
       </div>`;
     }).join("");
 
-    let tbl = '<div class="tbl-scroll" tabindex="0" role="region" aria-label="Steps"><table class="ledger"><thead><tr><th>#</th><th>Step</th><th class="num">Warm</th><th>Warm range · n</th></tr></thead><tbody>';
+    let tbl = '<div class="tbl-scroll" tabindex="0" role="region" aria-label="Steps"><table class="ledger"><thead><tr><th>#</th><th>Step</th><th class="num">Warm</th><th>Fastest – slowest (runs)</th></tr></thead><tbody>';
     ordered.forEach(({ s, idx }) => {
       const w = s[3];
       tbl += `<tr>
         <td class="num">${idx}</td>
         <td><span class="step-title">${esc(s[0])}</span> ${s[2] === "guard" ? '<span class="tag d">guard</span>' : ""}<span class="step-desc">${esc(s[1])}</span></td>
         <td class="num"><strong>${w[0] == null ? "not recorded" : fmt(w[0])}</strong></td>
-        <td>${w[0] == null ? "–" : fmt(w[1]) + " – " + fmt(w[2]) + " · n=" + esc(w[3])}</td>
+        <td>${w[0] == null ? "–" : rangeText(w[1], w[2], w[3], fmt)}</td>
       </tr>`;
     });
-    tbl += `<tr class="sum-row"><td></td><td>Sum of the warm step medians</td><td class="num">${sumText}</td><td>${tag("d")}</td></tr></tbody></table></div>`;
+    tbl += "</tbody></table></div>";
 
     const top = PSTEPS.filter(s => s[3][0] != null).sort((a, b) => b[3][0] - a[3][0]).slice(0, 3);
     const slowest = top.length ? "The slowest warm steps are " + top.map(s => `<code>${esc(s[0])}</code> (${fmt(s[3][0])})`).join(", ") + "." : "No warm step runs are recorded.";
