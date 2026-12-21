@@ -33,7 +33,7 @@ def payload() -> dict:
                 "conclusion": "success",
                 "steps": [
                     step(f"Run actions/checkout@{PIN}", "2026-12-21T18:00:01Z", "2026-12-21T18:00:07Z"),
-                    step("Run ./factory/check.sh", "2026-12-21T18:00:10Z", "2026-12-21T18:02:48Z"),
+                    step("Run the checks step", "2026-12-21T18:00:10Z", "2026-12-21T18:02:48Z"),
                     step("Set up job", "2026-12-21T18:00:00Z", "2026-12-21T18:00:01Z"),
                     step("Warm the schematic cache", "2026-12-21T18:02:48Z", "2026-12-21T18:02:48Z", "skipped"),
                 ],
@@ -45,7 +45,7 @@ def payload() -> dict:
 class Steps(unittest.TestCase):
     def test_a_job_keeps_its_step_seconds_without_the_run_word_or_the_pin(self) -> None:
         job = payload()["jobs"][0]
-        self.assertEqual(steps.slim_steps(job), [["actions/checkout", 6], ["./factory/check.sh", 158]])
+        self.assertEqual(steps.slim_steps(job), [["actions/checkout", 6], ["the checks step", 158]])
 
     def test_the_jobs_call_stores_the_steps_beside_the_ones_tag_run_reads(self) -> None:
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(feed, "CACHE", Path(tmp)):
@@ -53,15 +53,15 @@ class Steps(unittest.TestCase):
                 jobs = feed.cached_jobs(7, 1, True)
                 feed.cached_jobs(7, 1, True)
             self.assertEqual(gh.call_count, 1)  # why: one jobs call per run, as before
-        self.assertEqual(jobs[0][5], [["actions/checkout", 6], ["./factory/check.sh", 158]])
+        self.assertEqual(jobs[0][5], [["actions/checkout", 6], ["the checks step", 158]])
         self.assertEqual(feed.tag_run(jobs), ("full", "warm"))
 
     def test_a_run_table_names_the_job_without_its_groups_and_skips_old_cache_files(self) -> None:
-        jobs = [["check shard 2/3: audit tests", "a", "b", "success", [], [["./factory/check.sh", 158]]]]
+        jobs = [["check shard 2/3: audit tests", "a", "b", "success", [], [["the checks step", 158]]]]
         run = {"id": 7, "updated_at": "2026-12-21T18:03:00Z"}
         self.assertEqual(
             steps.run_table(run, jobs),
-            {"id": 7, "t": run["updated_at"], "s": {"check shard 2/3 | ./factory/check.sh": 158}},
+            {"id": 7, "t": run["updated_at"], "s": {"check shard 2/3 | the checks step": 158}},
         )
         self.assertIsNone(steps.run_table(run, [["guards", "a", "b", "success", []]]))  # why: a jobs2 file from before
 
