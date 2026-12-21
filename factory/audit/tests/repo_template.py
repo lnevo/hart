@@ -6,6 +6,10 @@ from collections.abc import Callable
 from pathlib import Path
 
 
+# why: git's background maintenance takes and drops .git/objects/maintenance.lock while a fresh test repo is copied; a vanished lock made copytree raise (CI 2026-12-21, test_worktrees.Plan)
+SKIP = shutil.ignore_patterns("maintenance.lock")
+
+
 class RepoTemplate:
     # why: the copy goes back to the same path, so absolute paths inside .git (worktree links, origin URL) stay valid
     def __init__(self, build: Callable[[Path], None]) -> None:
@@ -13,11 +17,11 @@ class RepoTemplate:
         self.work = self.base / "work"
         self.work.mkdir()
         build(self.work)
-        shutil.copytree(self.work, self.base / "template", symlinks=True)
+        shutil.copytree(self.work, self.base / "template", symlinks=True, ignore=SKIP)
 
     def fresh(self) -> Path:
         shutil.rmtree(self.work, ignore_errors=True)
-        shutil.copytree(self.base / "template", self.work, symlinks=True)
+        shutil.copytree(self.base / "template", self.work, symlinks=True, ignore=SKIP)
         return self.work
 
     def close(self) -> None:
