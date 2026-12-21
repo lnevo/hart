@@ -246,6 +246,31 @@ class Clear(Base):
         self.set_marker(used="2026-12-14T09:30:00-05:00")
         self.assertIn("used", self.refused(clear_session.clear, "hart-7a", True, self.world))
 
+    def test_marker_used_by_the_recap_clear_is_success(self) -> None:
+        self.make_ready()
+        self.assertTrue(clear_session.recap({"source": "clear", "session_id": NEW}, self.world))
+        self.registry("idle", session=NEW)  # why: the owner's /clear used the marker just before this run
+        self.assertEqual(clear_session.clear("hart-7a", False, self.world), 0)
+        self.assertIn(f"already cleared with the recap (new session {NEW[:8]})", self.out[-1])
+        self.assertEqual(self.fake.typed, [])
+
+    def test_marker_used_by_the_recap_clear_before_the_registry_moves_is_success(self) -> None:
+        self.make_ready()
+        clear_session.recap({"source": "clear", "session_id": NEW}, self.world)
+        transcript = self.base / "projects" / "p" / f"{NEW}.jsonl"
+        transcript.parent.mkdir()
+        rec = {"type": "derived-from", "sessionId": NEW, "sessions": [{"id": SESSION, "via": "clear"}]}
+        transcript.write_text(json.dumps(rec) + "\n", encoding="utf-8")
+        self.assertEqual(clear_session.clear("hart-7a", True, self.world), 0)
+        self.assertIn("already cleared with the recap", self.out[-1])
+
+    def test_marker_used_by_another_session_refused(self) -> None:
+        self.make_ready()
+        self.set_marker(used="2026-12-14T09:30:00-05:00", by="77777777-6666-5555-4444-333333333333")
+        self.assertIn("used", self.refused(clear_session.clear, "hart-7a", True, self.world))
+        self.registry("idle", session=NEW)
+        self.assertIn("another session", self.refused(clear_session.clear, "hart-7a", True, self.world))
+
     def test_handover_changed_after_ready_refused(self) -> None:
         self.make_ready()
         (self.base / "clear" / f"{PID}-handover.md").write_text("edited", encoding="utf-8")

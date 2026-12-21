@@ -347,6 +347,17 @@ def input_empty(screen: str, hint: bool = True) -> bool:
     return False
 
 
+def recap_cleared(pid: int, w: World) -> str:
+    # why: the owner's own /clear can use the marker first; the hook wrote the new session as 'by'; the registry
+    # shows it, or still the old one while the new transcript derives from the old (registry lag)
+    marker = read_json(marker_path(pid, w.env)) or {}
+    new, old = str(marker.get("by") or ""), str(marker.get("session") or "")
+    if not marker.get("used") or not new or marker.get("pid") != pid:
+        return ""
+    shown = str(registry_entry(pid).get("sessionId") or "")
+    return new if shown == new or (shown == old and session_registry.cleared_from(new) == old) else ""
+
+
 def check_target(name: str, w: World) -> tuple[tab_title.Record, str, dict[str, Any], str]:
     rec = find_target(name, tab_title.live_records())
     entry = registry_entry(rec.pid)
@@ -421,7 +432,11 @@ def wait_for(done: Callable[[], Any], w: World, timeout: float) -> Any:
 
 def clear(name: str, dry: bool, w: World, timeout: float = SIGNAL_TIMEOUT) -> int:
     # why: the checks run under the lock, just before typing, so two runs never type into one session
-    with lock(find_target(name, tab_title.live_records()).pid, w.env):
+    target = find_target(name, tab_title.live_records())
+    with lock(target.pid, w.env):
+        if new := recap_cleared(target.pid, w):
+            w.out(f"{(target.title or target.name)!r} already cleared with the recap (new session {new[:8]})")
+            return 0
         rec, tty, marker, reg_name = check_target(name, w)
         what = f"{(rec.title or rec.name)!r} (process {rec.pid}, {tty}, ready since {marker['at']})"
         if dry:
