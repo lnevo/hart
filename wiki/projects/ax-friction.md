@@ -2,13 +2,13 @@
 
 Status: not started (waiting on the Superintendent's go and the guard cut, #2956 and #2958)
 
-Goal: Agents lose less time to process friction. Each lane ends with a test, and the friction is measured before and after where the code card allows.
+Goal: Agents lose less time to process friction: late guards, stale ETAs, one-off prompts, cloud branches and noisy tools. Each lane ends with a test, and the friction is measured before and after where the code card allows.
 
 Lead: Relief session 4b6839d1 hands this page to the next lead.
 
 ## Why
 
-The owner said the agent experience is a mess after the process, rules and guard cleanup, and asked how to help (answered yes, 2026-12-21). The Relief session saw these on 2026-12-20 and 21:
+The agent experience is a mess after the process, rules and guard cleanup; the question was how to help, and the answer on 2026-12-21 was yes. The Relief session saw these on 2026-12-20 and 21:
 
 1. Guards fire late. The rulings guard rejected a `drops.csv` row at `make land` (the word "owner" in a new row) after `make ready` had passed. CI guards also failed after a green `make ready`.
 2. A stale ETA of the "unowned" lane (19:57 the day before) stopped `make land` on every one-off (R56) until `ETA=+30m` was typed.
