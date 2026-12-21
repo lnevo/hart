@@ -266,6 +266,26 @@ class BuildTimesFeed(unittest.TestCase):
         other = {"ci-pr": [["2026-12-19T02:30:00Z", 330, "full", "warm", 99, "bbb", "agent/x/topic"]]}
         self.assertEqual(feed.ci_time_series(rows, other, {12: ("agent/x/topic", "bbb")}), [])
 
+    def test_ci_time_gives_each_landed_pr_on_a_reused_branch_its_own_run(self) -> None:
+        steps = ("start", "commit", "merge", "checks", "tests", "push", "gate", "pr")
+        rows = []
+        for when, pr in (("2026-12-10T01:00:00Z", 100), ("2026-12-15T01:00:00Z", 200)):
+            group = [row(when, s, 10, via="t") for s in steps]
+            group[7] += ["", "", "", f"pr={pr} path=full"]
+            rows += group + [[when, "land", "landed", "5", "ok", "", "wt", "", "", "", f"pr={pr}"]]
+        # why: both runs are emptied of their PR number after the merge and carry the same branch; only the sha tells them apart
+        ci = {
+            "ci-pr": [
+                ["2026-12-10T02:00:00Z", 300, "full", "warm", None, "aaa", "agent/x"],
+                ["2026-12-15T02:00:00Z", 400, "full", "warm", None, "bbb", "agent/x"],
+            ]
+        }
+        heads = {100: ("agent/x", "aaa"), 200: ("agent/x", "bbb")}
+        points = {p[6]: (p[0], p[5]) for p in feed.ci_time_series(rows, ci, heads)}
+        self.assertEqual(points, {100: ("2026-12-10T02:00:00Z", 300), 200: ("2026-12-15T02:00:00Z", 400)})
+        # why: with no sha match the branch is the fallback, newest run
+        self.assertEqual(feed.ci_time_series(rows[:9], ci, {100: ("agent/x", "zzz")})[0][5], 400)
+
     def test_tag_counts_say_tagged_against_untagged_per_tag(self) -> None:
         series = [
             {
