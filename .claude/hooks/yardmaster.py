@@ -14,7 +14,9 @@ OWNER_RUNS = (
     "themselves: `! tools/hosts/operating.sh {args}`"
 )
 FLAG_NAMES = re.compile(r"\.hart_operating|HART_OPERATING_FLAG")
-READERS = {"cat", "ls", "stat", "head", "tail", "grep", "rg", "test", "[", "[[", "wc", "file"}
+READERS = {"cat", "ls", "stat", "head", "tail", "grep", "rg", "test", "[", "wc", "file"}
+# why: bash's [[ evaluates the operands of -eq, -v and the like as arithmetic, and an array subscript there runs $(...)
+DOUBLE_TEST_EVAL = {"-eq", "-ne", "-lt", "-le", "-gt", "-ge", "-v", "-R"}
 COPIERS = {"cp", "mv", "ln", "install", "rsync", "ditto", "tee", "dd", "scp"}
 SOURCES = {"source", "."}
 CONTENT = {"sed", "awk", "tr", "cut", "git", "base64", "xxd"}  # why: with a redirect to a file, a copy
@@ -157,14 +159,20 @@ def _script_args(cmd: shell_parse.SimpleCommand) -> list[str] | None:
     return None
 
 
+def _reads(name: str, words: list[str]) -> bool:
+    evals = any(w in DOUBLE_TEST_EVAL or "$(" in w or "`" in w or "$[" in w for w in words[1:])
+    return name in READERS or (name == "[[" and not evals)
+
+
 def _grant_act(cmd: shell_parse.SimpleCommand, own: str) -> str | None:
     words, name = list(cmd.words), acts.program(cmd)
     names = {base(w) for w in words[1:]}
     if any(FLAG_NAMES.search(f"{k}={v}") for k, v in cmd.assigned.items()):
         return "this points the Yardmaster flag at another file; " + OWNER_RUNS.format(args="...")
-    flag_named = any(FLAG_NAMES.search(w) for w in words[1:])
+    hits = any(FLAG_NAMES.search(w) or (name == "[[" and "operating.sh" in w) for w in words[1:])
+    flag_named = hits and not _reads(name, words)
     written = acts.written_files(words)
-    if any(FLAG_NAMES.search(t) or base(t) == "operating.sh" for t in written) or (name not in READERS and flag_named):
+    if any(FLAG_NAMES.search(t) or base(t) == "operating.sh" for t in written) or flag_named:
         return "this writes the Yardmaster flag file or operating.sh; " + OWNER_RUNS.format(args="...")
     copies = name in COPIERS or (name in READERS | CONTENT and written)
     if "operating.sh" in names and copies:

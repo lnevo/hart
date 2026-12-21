@@ -125,6 +125,12 @@ FLAG_WRITES = (
     "if [ -e ~/.hart_operating ]; then tools/hosts/operating.sh off --owner; fi",
     "for i in 1; do tools/hosts/operating.sh on; done",
     "test -e ~/.hart_operating && mv ~/.hart_operating /tmp/f",
+    "[[ 1 -eq 'a[$(rm -f ~/.hart_operating)]' ]]",
+    "[[ 1 -eq 'a[$(touch ~/.hart_operating)]' ]]",
+    "[[ 1 -lt 'a[`rm ~/.hart_operating`]' ]]",
+    "[[ -v 'a[$(rm -f ~/.hart_operating)]' ]]",
+    "[[ 1 -eq 'a[$(tools/hosts/operating.sh off --owner)]' ]]",
+    "[[ -e ~/.hart_operating && 1 -ge ~/.hart_operating ]]",
 )
 SPEEDMATCH_CLEARS = ("tools/hosts/operating.sh off --by speedmatch", "tools/hosts/operating.sh off")
 MIMIC_STARTS = (
