@@ -38,7 +38,9 @@
     2782: "2026-12-19T06:20:39Z", 2887: "2026-12-20T05:29:35Z", 2935: "2026-12-21T14:26:18Z", 2941: "2026-12-21T16:39:48Z"
   };
   /* From #2935 on, main pushes mix runs that ran the checks with runs that reused an earlier pass (76 to 147 s), so a main
-     point after it joins a figure only when the feed tags it "ran" (third value). Until the tag exists the series stops at #2935. */
+     point after it joins a figure only when the feed tags it "ran" (third value). Until the tag exists the series stops at " + PRN(2935) + ". */
+  /* "#2935": a change number as the pages print it. */
+  const PRN = n => "#" + n;
   const MAIN_MIXED = Date.parse(MARKS[2935]);
   const state = { feed: null, listeners: [], split: null };
 
@@ -354,7 +356,7 @@
       };
     }
     if (m.id === "checks") {
-      const lines = [fig("main push (full path" + (mainStopped() ? ", to #2935" : "") + "):", m.main), fig("PR docs/light:", m.docs)];
+      const lines = [fig("main push (full path" + (mainStopped() ? ", to " + PRN(2935) + "" : "") + "):", m.main), fig("PR docs/light:", m.docs)];
       const before = [was("PR full", m.fullWas), was("main", m.mainWas), was("PR docs/light", m.docsWas)].filter(Boolean);
       lines.push("slowest shard " + (m.shard ? sec(m.shard.median) + " (n " + m.shard.n + ")" : "not recorded yet") +
         " · queue wait, all paths, " + (m.queue ? sec(m.queue.median) + " (n " + m.queue.n + ")" : "not recorded yet"));
@@ -470,15 +472,15 @@
     const win = (label, from, to) => ({ label, from, to });
     const W = {
       base: win(BASE_LABEL + ", before optimising", BASE_FROM, BASE_TO),
-      peak: win("11 Dec to #2607 (14 Dec), the peak", Date.parse("2026-12-11T00:00:00Z"), m(2607) - 1),
+      peak: win("11 Dec to " + PRN(2607) + " (14 Dec), the peak", Date.parse("2026-12-11T00:00:00Z"), m(2607) - 1),
       now: win("since " + CLEAN_LABEL, CLEAN_MS, at),
-      fixed: win("#2607 to #2726 (14 to 18 Dec)", m(2607), m(2726) - 1),
-      fault: win("#2726 to #2773 (18 to 19 Dec)", m(2726), m(2773) - 1),
-      fixed2: win("#2782 to #2887 (19 to 20 Dec)", m(2782), m(2887) - 1),
+      fixed: win("" + PRN(2607) + " to " + PRN(2726) + " (14 to 18 Dec)", m(2607), m(2726) - 1),
+      fault: win("" + PRN(2726) + " to " + PRN(2773) + " (18 to 19 Dec)", m(2726), m(2773) - 1),
+      fixed2: win("" + PRN(2782) + " to " + PRN(2887) + " (19 to 20 Dec)", m(2782), m(2887) - 1),
       macChecks: win(CLEAN_LABEL + " to #" + CHECKS_CHANGE.pr, CLEAN_MS, Date.parse(CHECKS_CHANGE.ts) - 1),
       macChecksNow: win("since #" + CHECKS_CHANGE.pr, Date.parse(CHECKS_CHANGE.ts), at),
-      macTotal: win(CLEAN_LABEL + " to #2941", CLEAN_MS, m(2941) - 1),
-      macTotalNow: win("#2941 to #" + CHECKS_CHANGE.pr, m(2941), Date.parse(CHECKS_CHANGE.ts) - 1)
+      macTotal: win(CLEAN_LABEL + " to " + PRN(2941) + "", CLEAN_MS, m(2941) - 1),
+      macTotalNow: win("" + PRN(2941) + " to #" + CHECKS_CHANGE.pr, m(2941), Date.parse(CHECKS_CHANGE.ts) - 1)
     };
     const gh = [
       { name: "PR checks, full path", id: "ci-pr-full" },
@@ -494,7 +496,7 @@
       rows: fill(rows).map(r => {
         r.a = span(r.id, a.from, a.to); r.b = span(r.id, b.from, b.to);
         /* Main stops at #2935 until the feed tags ran and reused passes (series("ci-main")). */
-        if (r.main && mainStopped() && b.to > MAIN_MIXED) r.note = "Main stops at #2935: later pushes mix ran and reused passes, and the feed has no tag for them yet.";
+        if (r.main && mainStopped() && b.to > MAIN_MIXED) r.note = "Main stops at " + PRN(2935) + ": later pushes mix ran and reused passes, and the feed has no tag for them yet.";
         return r;
       })
     });
@@ -502,11 +504,11 @@
     return [
       make("base-now", "Before optimising and now", GH, W.base, W.now, gh),
       make("peak-now", "The peak and now", GH, W.peak, W.now, gh),
-      make("2607", "#2607 and #2626, merged 14 Dec", GH, W.peak, W.fixed, gh),
-      make("2782", "#2782, merged 19 Dec", GH, W.fault, W.fixed2, gh),
-      make("2958", "#2958, local checks on the Mac", "Mac · the checks step of make ready · median seconds", W.macChecks, W.macChecksNow,
+      make("2607", "" + PRN(2607) + " and " + PRN(2626) + ", merged 14 Dec", GH, W.peak, W.fixed, gh),
+      make("2782", "" + PRN(2782) + ", merged 19 Dec", GH, W.fault, W.fixed2, gh),
+      make("2958", "" + PRN(2958) + ", local checks on the Mac", "Mac · the checks step of make ready · median seconds", W.macChecks, W.macChecksNow,
         [{ name: "Local checks step", id: "ready-checks", note: "Path not split: the local log has no path tag in the feed." }]),
-      make("2941", "#2941, whole make ready on the Mac", "Mac · make ready, net of waits · median seconds", W.macTotal, W.macTotalNow,
+      make("2941", "" + PRN(2941) + ", whole make ready on the Mac", "Mac · make ready, net of waits · median seconds", W.macTotal, W.macTotalNow,
         [{ name: "Whole make ready", id: "ready-total", note: "Path not split: the local log has no path tag in the feed." }])
     ];
   }

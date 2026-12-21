@@ -1756,14 +1756,21 @@ function tag(k) { return `<span class="tag ${k}">${TAG_LABEL[k]}</span>`; }
 let sw1 = null;
 fetch("/admin/data/sw1-flip.json", { cache: "no-cache", credentials: "same-origin" })
   .then(r => (r.ok ? r.json() : null)).catch(() => null)
-  .then(d => { sw1 = d && Array.isArray(d.runs) ? d : null; if (sw1) renderInstruments(); });
+  .then(d => { sw1 = d && Array.isArray(d.sets) ? d : null; if (sw1) renderInstruments(); });
+/* One line per set of SW1 runs: one run each (n 1), never a median, with its place. */
 function addSw1(card) {
   if (!card || !sw1) return;
-  const run = r => `${esc(r.cache)} ${esc(r.seconds)} s ${esc(r.result)}`;
-  const p = document.createElement("p");
-  p.className = "inst-sub";
-  p.innerHTML = `<strong>SW1 flip, ${esc(sw1.date)}, one run each (n 1), GitHub:</strong> ${sw1.runs.map(run).join(" · ")} (PR #${esc(sw1.pr)})`;
-  card.appendChild(p);
+  const day = iso => dayLabel(Date.parse(iso + "T00:00:00Z"));
+  sw1.sets.forEach(set => {
+    const run = r => `${esc(r.cache)} ${esc(r.seconds)} s${r.result ? " " + esc(r.result) : ""}${r.parts ? " (" + esc(r.parts) + ")" : ""}`;
+    const extra = [];
+    if (set.earlier) extra.push("earlier the same day: " + set.earlier.map(r => `${esc(r.cache)} ${esc(r.seconds)} s`).join(", "));
+    if (set.before_cuts) extra.push(`${esc(set.before_cuts.label)}: ${esc(set.before_cuts.seconds)} s`);
+    const p = document.createElement("p");
+    p.className = "inst-sub";
+    p.innerHTML = `<strong>SW1 flip, ${esc(day(set.date))}, one run each (n 1), ${esc(set.place)}:</strong> ${set.runs.map(run).join(" · ")}${set.pr ? ` (PR #${esc(set.pr)})` : ""}${extra.length ? " · " + extra.join(" · ") : ""}`;
+    card.appendChild(p);
+  });
 }
 
 /* A daily-median trend line: 160 x 50 box, its own scale, the last point marked. */
