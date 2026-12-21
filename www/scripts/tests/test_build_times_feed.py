@@ -488,7 +488,7 @@ def api_run(run_id: int, created: str, status: str = "completed", conclusion: st
 
 
 class IncrementalRuns(unittest.TestCase):
-    """refresh_runs: GitHub is asked only for what is new; no network here, gh is a fake."""
+    # why: refresh_runs asks GitHub only for what is new; no network here, gh is a fake
 
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()
@@ -525,7 +525,10 @@ class IncrementalRuns(unittest.TestCase):
             feed.datetime = real_now  # type: ignore[misc]
 
     def test_a_cold_cache_reads_every_day_and_a_warm_one_only_the_newest_day_on(self) -> None:
-        self.by_day = {"2026-12-18": [api_run(1, "2026-12-18T01:00:00Z")], "2026-12-19": [api_run(2, "2026-12-19T01:00:00Z")]}
+        self.by_day = {
+            "2026-12-18": [api_run(1, "2026-12-18T01:00:00Z")],
+            "2026-12-19": [api_run(2, "2026-12-19T01:00:00Z")],
+        }
         cold = self.refresh("2026-12-19", "2026-12-17T00:00:00Z")
         self.assertEqual([r["id"] for r in cold], [2, 1])
         self.assertEqual(len(self.asked), 3)
@@ -575,7 +578,10 @@ class IncrementalRuns(unittest.TestCase):
         self.assertIn(2, feed.load_runs())
 
     def test_runs_older_than_the_window_leave_the_cache(self) -> None:
-        self.by_day = {"2026-12-10": [api_run(1, "2026-12-10T01:00:00Z")], "2026-12-19": [api_run(2, "2026-12-19T01:00:00Z")]}
+        self.by_day = {
+            "2026-12-10": [api_run(1, "2026-12-10T01:00:00Z")],
+            "2026-12-19": [api_run(2, "2026-12-19T01:00:00Z")],
+        }
         self.refresh("2026-12-19", "2026-12-09T00:00:00Z")
         self.refresh("2026-12-19", "2026-12-15T00:00:00Z")
         self.assertEqual(list(feed.load_runs()), [2])

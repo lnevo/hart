@@ -19,6 +19,8 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 from hartlib.core import paths  # noqa: E402
+from build_times_tests import TEST_CAP, TEST_DAYS, tests_summary  # noqa: E402,F401
+from build_times_util import iso, number, parse, seconds_between  # noqa: E402
 
 
 REPO = "lnevo/hart"
@@ -69,18 +71,8 @@ CPU_COL = (
     11  # why: the CPU seconds of the commands a step ran (run_progress.extras); rows from before 2026-12-20 have none
 )
 PATHS = ("full", "docs", "light")
-TEST_CAP = 2000  # why: the slowest tests by median wall seconds; the rest are in the log, 13,000 rows a full run
-TEST_DAYS = 30
 PANELS_FIRST = "hands"
 PANELS_MIN_STEPS = 15
-
-
-def iso(dt: datetime) -> str:
-    return dt.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
-
-
-def parse(text: str) -> datetime:
-    return datetime.strptime(text, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
 
 
 def gh(args: list[str]) -> Any:
@@ -88,16 +80,6 @@ def gh(args: list[str]) -> Any:
     if done.returncode:
         raise RuntimeError(done.stderr.strip() or "gh api failed")
     return json.loads(done.stdout)
-
-
-def seconds_between(start: str | None, end: str | None) -> int | None:
-    if not start or not end:
-        return None
-    try:
-        gap = (parse(end) - parse(start)).total_seconds()
-    except ValueError:
-        return None
-    return int(gap) if gap > 0 else None
 
 
 def run_points(runs: list[dict], tags: dict[int, tuple[str | None, str | None]] | None = None) -> dict[str, list[list]]:
@@ -334,13 +316,6 @@ def log_rows(path: Path | None) -> list[list[str]]:
     return rows
 
 
-def number(cols: list[str], at: int) -> float | None:
-    try:
-        return float(cols[at]) if len(cols) > at and cols[at] != "" else None
-    except ValueError:
-        return None
-
-
 def ready_runs(rows: list[list[str]]) -> list[list[list[str]]]:
     # why: a run is the rows from one "start" on in one worktree; every worktree counts, not only workflow ones
     runs: list[list[list[str]]] = []
@@ -545,44 +520,6 @@ def panels_cpu(rows: list[list[str]]) -> dict[str, list[list]]:
 def merge_cpu(old: list[list], new: list[list]) -> list[list]:
     seen = {p[0] for p in new}
     return sorted([list(p) for p in new] + [list(p) for p in old if p[0] not in seen])
-
-
-def tests_summary(rows: list[list[str]], now: datetime, days: int = TEST_DAYS, cap: int = TEST_CAP) -> dict:
-    # why: the per-test log (factory/agent/unit_timings.py): iso, where, test, wall s, CPU s, outcome, worktree; one entry per test
-    since = iso(now - timedelta(days=days))
-    found: dict[str, list[list[str]]] = {}
-    for cols in rows:
-        if len(cols) >= 6 and cols[0] >= since:
-            found.setdefault(cols[2], []).append(cols)
-    tests: list[list[Any]] = []
-    for name, got in found.items():
-        walls = [w for c in got if (w := number(c, 3)) is not None]
-        cpus = [v for c in got if (v := number(c, 4)) is not None]
-        if not walls:
-            continue
-        failed = sum(1 for c in got if c[5] in ("fail", "error"))
-        tests.append(
-            [
-                name,
-                len(got),
-                round(statistics.median(walls), 3),
-                round(statistics.median(cpus), 3) if cpus else None,
-                failed,
-                max(c[0] for c in got),
-            ]
-        )
-    tests.sort(key=lambda t: (-t[2], t[0]))
-    return {
-        "version": 1,
-        "built": iso(now),
-        "days": days,
-        "columns": ["test", "runs", "median_wall_s", "median_cpu_s", "failed", "last"],
-        "tests_seen": len(tests),
-        "rows_read": sum(len(g) for g in found.values()),
-        "wall_s_total": round(sum(t[2] * t[1] for t in tests), 1),
-        "cpu_s_total": round(sum((t[3] or 0) * t[1] for t in tests), 1),
-        "tests": tests[:cap],
-    }
 
 
 def detail(cols: list[str]) -> dict[str, str]:
