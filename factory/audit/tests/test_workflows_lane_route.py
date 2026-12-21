@@ -142,6 +142,34 @@ class FixRoute(LaneRun):
         out = self.run_lane({**found(), "head PR": pr(OLD)}, lane)
         self.assertIn("branch could not be read", out["result"][0]["stop"])
 
+    def test_a_failed_branch_read_keeps_the_findings_and_names_the_branch(self) -> None:
+        for read in (None, pr("not-a-sha", MINE), {**pr(OLD, MINE), "pr": 8}):
+            with self.subTest(read=read):
+                out = self.run_lane({**found(), "head PR": read, "fix": pr(NEW)}, {**CHECK, "branch": None})
+                self.assertEqual(["review", "verify", "head"], self.labels(out))
+                got = out["result"][0]
+                self.assertEqual("PR #7's branch could not be read, so the fix route could not be checked", got["stop"])
+                self.assertEqual("bad", got["open"][0]["f"]["summary"])
+
+    def test_a_pr_found_on_github_after_a_silent_build_is_checked(self) -> None:
+        lane = {**LANE, "files": FILES}
+        for find, labels, words in (
+            (pr(OLD, CLOUD), ["build", "find", "review", "verify"], f"branch {CLOUD} is outside"),
+            (pr(OLD), ["build", "find", "review", "verify", "head"], f"branch {CLOUD} is outside"),
+            (pr(OLD, MINE), ["build", "find", "review", "verify", "fix"], ""),
+        ):
+            with self.subTest(find=find):
+                answers = {"build": None, "find PR": find, **found(), "head PR": pr(OLD, CLOUD), "fix": pr(NEW)}
+                out = self.run_lane(answers, lane)
+                self.assertEqual(labels, self.labels(out))
+                self.assertIn("branch (its headRefName)", out["calls"][1]["prompt"])
+                got = out["result"][0]
+                if words:
+                    self.assertIn(words, got["stop"])
+                    self.assertEqual("bad", got["open"][0]["f"]["summary"])
+                else:
+                    self.assertTrue(got["ready"])
+
     def test_the_review_is_asked_for_the_branch(self) -> None:
         out = self.run_lane({"review": EMPTY}, CHECK)
         self.assertIn("Return branch: the PR's headRefName", out["calls"][0]["prompt"])
