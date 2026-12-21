@@ -28,7 +28,6 @@ NOON_THU = datetime(2026, 12, 24, 12, 0, tzinfo=TZ)
 END_THU = datetime(2026, 12, 24, 19, 0, tzinfo=TZ)
 READING = api_pace.Reading(61.91, START)
 DAY1 = START + timedelta(days=1)
-LINE_DAY1 = 61.91 - (61.91 - 15) / ((NOON_THU - START).total_seconds() / 86400)
 
 
 def setUpModule() -> None:
@@ -68,45 +67,14 @@ def deps(launcher: list[str], gate=go, merged=frozenset()) -> api_pace.Deps:
     return api_pace.Deps(gate=gate, merged=lambda n: n in merged, launcher=tuple(launcher))
 
 
-class TargetLine(unittest.TestCase):
-    def test_line_runs_from_the_reading_to_the_reserve_at_thursday_noon_then_to_zero(self):
-        self.assertAlmostEqual(api_pace.target(START, READING), 61.91)
-        self.assertAlmostEqual(api_pace.target(DAY1, READING), LINE_DAY1)
-        self.assertAlmostEqual(api_pace.target(NOON_THU, READING), 15.0)
-        self.assertAlmostEqual(api_pace.target(NOON_THU + timedelta(hours=3.5), READING), 7.5)
-        self.assertEqual(api_pace.target(END_THU + timedelta(hours=1), READING), 0.0)
-
-    def test_the_line_is_about_eight_dollars_a_day(self):
-        per_day = api_pace.target(START, READING) - api_pace.target(DAY1, READING)
-        self.assertTrue(8.0 <= per_day <= 9.0, per_day)
-
-    def test_a_new_reading_rebases_the_line(self):
-        rebased = api_pace.Reading(40.0, DAY1)
-        self.assertAlmostEqual(api_pace.target(DAY1, rebased), 40.0)
-        self.assertAlmostEqual(api_pace.target(NOON_THU, rebased), 15.0)
-
-    def test_a_reading_after_thursday_noon_goes_straight_to_zero(self):
-        late = api_pace.Reading(14.0, NOON_THU + timedelta(hours=1))
-        self.assertAlmostEqual(api_pace.target(NOON_THU + timedelta(hours=4), late), 7.0)
-
-    def test_a_reading_under_the_reserve_stays_flat_to_thursday_noon(self):
-        low = api_pace.Reading(10.0, DAY1)
-        self.assertAlmostEqual(api_pace.target(DAY1 + timedelta(days=2), low), 10.0)
-
-
 class Decide(unittest.TestCase):
-    def test_under_the_line_holds(self):
+    def test_spend_ahead_of_an_even_spread_still_launches(self):
         d = decide(DAY1, READING, [end(START + timedelta(hours=2), 10.0)], job(), [])
-        self.assertEqual(d.action, api_pace.HOLD)
-        self.assertIn("under the target line", d.reason)
-        self.assertAlmostEqual(d.balance, 51.91)
-
-    def test_over_the_line_launches_the_queue_head(self):
-        d = decide(DAY1, READING, [end(START + timedelta(hours=2), 5.0)], job(), [])
         self.assertEqual((d.action, d.job), (api_pace.LAUNCH, "next"))
-        self.assertIn("over the target line", d.reason)
+        self.assertAlmostEqual(d.balance, 51.91)
+        self.assertEqual(d.line, budget_forecast.DAILY_CEILING)
 
-    def test_over_the_line_with_an_empty_queue_is_idle(self):
+    def test_an_empty_queue_is_idle(self):
         self.assertEqual(decide(DAY1, READING, [], None, []).action, api_pace.IDLE)
 
     def test_a_cap_that_would_break_the_reserve_holds_until_thursday_noon(self):
@@ -196,26 +164,32 @@ EVENING = datetime(2026, 12, 19, 20, 0, tzinfo=TZ)
 
 
 class DailyBudget(unittest.TestCase):
-    def test_todays_budget_is_the_balance_less_the_reserve_over_the_days_left(self):
+    def test_todays_budget_is_the_daily_ceiling_while_the_balance_allows(self):
         d = budget_forecast.daily([], EVENING, OWNER)
-        days = (END_THU - EVENING.replace(hour=0, minute=0)).total_seconds() / 86400
-        self.assertAlmostEqual(d.budget, round((61.48 - 15) / days, 2))
-        self.assertTrue(7.5 < d.budget < 8.5, d.budget)
+        self.assertEqual(d.budget, 25.0)
         self.assertEqual((d.spent, d.left), (0.0, 61.48))
+
+    def test_todays_budget_is_cut_to_the_balance_less_the_reserve_and_is_zero_past_the_deadline(self):
+        low = api_pace.Reading(30.0, OWNER.at)
+        self.assertEqual(budget_forecast.daily([], EVENING, low).budget, 15.0)
+        late = api_pace.Reading(30.0, NOON_THU)
+        self.assertEqual(budget_forecast.daily([], NOON_THU + timedelta(hours=1), late).budget, 25.0)
+        self.assertEqual(budget_forecast.daily([], END_THU, late).budget, 0.0)
 
     def test_spend_today_counts_toward_today_and_not_toward_the_budget(self):
         rows = [end(datetime(2026, 12, 19, 15, 0, tzinfo=TZ), 7.0)]
-        d = budget_forecast.daily(rows, EVENING, OWNER)
-        self.assertEqual((d.spent, d.left), (7.0, 54.48))
-        self.assertAlmostEqual(d.budget, budget_forecast.daily([], EVENING, OWNER).budget)
+        # why: under the ceiling, so a double-counted $7 shows as an $8 budget in place of $15
+        d = budget_forecast.daily(rows, EVENING, api_pace.Reading(30.0, OWNER.at))
+        self.assertEqual((d.spent, d.left, d.budget), (7.0, 23.0, 15.0))
 
     def test_over_todays_budget_refuses_and_a_new_day_admits(self):
         rows = [end(datetime(2026, 12, 19, 15, 0, tzinfo=TZ), 7.0)]
-        today = api_pace.admit(EVENING, OWNER, rows, 2.0, 200.0)
+        today = api_pace.admit(EVENING, OWNER, rows, 19.0, 200.0)
         self.assertEqual(today.action, api_pace.REFUSE)
-        self.assertIn("today's $8.03 budget", today.reason)
+        self.assertIn("today's $25.00 budget", today.reason)
+        self.assertEqual(api_pace.admit(EVENING, OWNER, rows, 18.0, 200.0).action, api_pace.LAUNCH)
         morning = datetime(2026, 12, 20, 8, 0, tzinfo=TZ)
-        self.assertEqual(api_pace.admit(morning, OWNER, rows, 2.0, 200.0).action, api_pace.LAUNCH)
+        self.assertEqual(api_pace.admit(morning, OWNER, rows, 19.0, 200.0).action, api_pace.LAUNCH)
 
     def test_a_total_cap_of_8_counts_todays_spend_only(self):
         # why: the 11:20 refusal compared --total-cap 8 with the $132.10 lifetime ledger; yesterday's spend is not today's
@@ -233,9 +207,9 @@ class DailyBudget(unittest.TestCase):
         stale = api_pace.admit(OWNER.at + timedelta(hours=25), OWNER, [], 1.0, 200.0)
         self.assertEqual((stale.action, stale.balance), (api_pace.REFUSE, None))
 
-    def test_the_desk_tick_holds_over_the_line_when_the_cap_passes_todays_budget(self):
+    def test_the_desk_tick_holds_when_the_cap_passes_todays_budget(self):
         rows = [end(datetime(2026, 12, 19, 15, 0, tzinfo=TZ), 3.0)]
-        d = decide(EVENING, OWNER, rows, job(6.0), [])
+        d = decide(EVENING, OWNER, rows, job(23.0), [])
         self.assertEqual(d.action, api_pace.HOLD)
         self.assertIn("today's", d.reason)
 
@@ -253,7 +227,7 @@ class DailyBudget(unittest.TestCase):
 
     def test_usage_line_shows_today_budget_and_left(self):
         rows = [end(datetime(2026, 12, 19, 15, 0, tzinfo=TZ), 2.0)]
-        self.assertEqual(api_pace.usage_line(EVENING, OWNER, rows), "API: $2.00 today of $8.03 · $59.48 left")
+        self.assertEqual(api_pace.usage_line(EVENING, OWNER, rows), "API: $2.00 today of $25.00 · $59.48 left")
         self.assertIn("unknown", api_pace.usage_line(EVENING, "no API balance set", rows))
 
 
@@ -316,7 +290,7 @@ class Queue(unittest.TestCase):
         os.utime(launched / "00-old.json", (old, old))
         self.assertEqual(api_pace.running_jobs(self.base, now), ["j1", "01-new"])
 
-    def test_a_tick_over_the_line_moves_the_head_starts_it_and_logs_both_lines(self):
+    def test_a_tick_moves_the_head_starts_it_and_logs_both_lines(self):
         self.put("01-a.json", {"name": "a", "budget": 4, "prompt_file": str(self.prompt)})
         log = self.base / "log.tsv"
         d = api_pace.tick(DAY1, log, self.base, READING, deps([sys.executable, "-c", "pass"]))
@@ -327,10 +301,10 @@ class Queue(unittest.TestCase):
         self.assertEqual(lines[0].split("\t")[1:3], ["pace", "launch"])
         self.assertEqual(launch_log.parse(lines[1]).pool, "api")
 
-    def test_a_tick_under_the_line_logs_the_hold_and_leaves_the_queue(self):
+    def test_a_tick_over_todays_budget_logs_the_hold_and_leaves_the_queue(self):
         self.put("01-a.json", {"name": "a", "budget": 4, "prompt_file": str(self.prompt)})
         log = self.base / "log.tsv"
-        launch_log.append(log, end(START + timedelta(hours=1), 20.0))
+        launch_log.append(log, end(DAY1 - timedelta(minutes=30), 22.0))
         d = api_pace.tick(DAY1, log, self.base, READING, deps([sys.executable, "-c", "pass"]))
         self.assertEqual(d.action, api_pace.HOLD)
         self.assertTrue((self.base / "queue" / "01-a.json").exists())
@@ -409,7 +383,10 @@ class CapacityGate(unittest.TestCase):
     def test_every_money_hold_comes_before_the_gate(self):
         reserve = api_pace.Reading(20.0, NOON_THU - timedelta(hours=2))
         for name, args in (
-            ("under the line", (DAY1, READING, [end(START + timedelta(hours=2), 10.0)], job(), [])),
+            (
+                "over today's budget",
+                (EVENING, OWNER, [end(datetime(2026, 12, 19, 15, 0, tzinfo=TZ), 3.0)], job(23.0), []),
+            ),
             ("stale", (START + timedelta(hours=25), READING, [], job(), [])),
             ("running", (DAY1, READING, [], job(), ["audit1"])),
             ("floor", (NOON_THU - timedelta(hours=1), reserve, [], job(8.0), [])),
@@ -431,7 +408,6 @@ class CapacityGate(unittest.TestCase):
         for name, now, reading, rows, running in (
             ("stale", START + timedelta(hours=25), READING, [], []),
             ("running", DAY1, READING, [], ["audit1"]),
-            ("under the line", DAY1, READING, [end(START + timedelta(hours=2), 10.0)], []),
             ("deadline", END_THU + timedelta(hours=1), api_pace.Reading(10.0, END_THU), [], []),
         ):
             with self.subTest(name):
