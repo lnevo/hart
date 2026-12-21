@@ -10,6 +10,7 @@ import tempfile
 import time
 from collections.abc import Callable, Sequence
 from pathlib import Path
+from typing import Any
 
 from ready_text import (
     PrText,
@@ -254,6 +255,19 @@ def choose_gate(repo: Path, tools: Tools, req: Request, kind: str, touched: set[
     return f"{PLAN_GATE} {line.removeprefix('remote:').strip()}; {PLAN_NOTE}", True
 
 
+def is_due(step: Step, touched: set[str]) -> bool:
+    return not step.only_if_changed or any(p.startswith(step.only_if_changed) for p in touched)
+
+
+def timed(tools: Tools, step: Step, touched: set[str], run: Callable[[Sequence[Step]], Any]) -> Any:
+    # why: JOB 30b; a step of the checks step that runs gets its own sub-step row (run_progress.Steps.sub); one that is
+    # why: not due writes none and returns what run_steps returns for it, no outputs
+    if not is_due(step, touched):
+        return []
+    with tools.substep(step.name):
+        return run([step])
+
+
 def run_checks(
     repo: Path,
     tools: Tools,
@@ -262,7 +276,7 @@ def run_checks(
     local: Callable[[Sequence[Step]], object],
 ) -> None:
     # why: D1220-2b96 A; the fast checks run on the Mac; no unit tests run here, CI's shards run them once
-    due = [s for s in steps if not s.only_if_changed or any(p.startswith(s.only_if_changed) for p in touched)]
+    due = [s for s in steps if is_due(s, touched)]
     failed: list[str] = []
     for step in due:  # why: one sub-step row per check or test command (run_progress.Steps.sub)
         try:
@@ -288,7 +302,7 @@ def fast_checks(repo: Path, tools: Tools, touched: set[str], local: Callable[[Se
 
     attempt(lambda: run_checks(repo, tools, tools.checks, touched, local))
     if tools.ux_changed:
-        attempt(lambda: local([tools.ux_changed]))
+        attempt(lambda: timed(tools, tools.ux_changed, touched, local))
     if failed:
         # why: the guard cut (owner): a check other than public text warns here; CI gives its verdict
         heads = "; ".join(next(iter(part.splitlines()), "(no message)") for part in failed)
@@ -298,6 +312,7 @@ def fast_checks(repo: Path, tools: Tools, touched: set[str], local: Callable[[Se
     light, missing = runnable(repo, tools.light)
     for line in missing:
         tools.say(line)
-    attempt(lambda: local(light))
+    for step in light:  # why: one sub-step row each, and every one runs, as local(light) did
+        attempt(lambda step=step: timed(tools, step, touched, local))
     if failed:
         raise ReadyError("public text failed; nothing was pushed:\n\n" + "\n\n".join(failed))

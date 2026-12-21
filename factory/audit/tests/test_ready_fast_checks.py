@@ -87,6 +87,54 @@ class Ship(ReadyCase):
         self.assertEqual([shipped.log], self.remote_calls)  # type: ignore[attr-defined]
 
 
+class SubStepRows(ReadyCase):
+    # why: every part of make ready's checks step that runs writes its own sub-step row (JOB 30b)
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.parts: list[str] = []
+
+        @contextlib.contextmanager
+        def substep(name: str) -> Iterator[None]:
+            self.parts.append(name)
+            yield
+
+        self.substep = substep
+
+    def ship_rows(self, **over: object) -> object:
+        self.change()
+        over = {"checks": (), "ux_changed": None, **over}
+        return self.ship(substep=self.substep, golden=lambda repo, base, say: None, **over)
+
+    def test_the_regenerate_step_its_commit_and_the_light_step_each_get_a_row(self) -> None:
+        light = R.Step("public text", ("true",))
+        self.ship_rows(regenerate=(R.Step("gen", ("python3", "-c", "open('gen.txt','w').write('x')"), ("gen.txt",)),),
+                       light=(light,))  # fmt: skip
+        self.assertEqual(["gen", "commit-regenerated", "public text"], self.parts)
+
+    GEN = R.Step("gen", ("true",), only_if_changed="factory/agent/report_cards_v2.toml")
+    UX = R.Step("ux changed pages", ("true",), only_if_changed="www/")
+
+    def test_a_step_that_is_not_due_writes_no_row(self) -> None:
+        self.ship_rows(regenerate=(self.GEN,), ux_changed=self.UX, light=())
+        self.assertEqual([], self.parts)  # why: only a.txt changed; no output changed, so no regenerate commit either
+
+    def test_a_due_step_writes_its_row(self) -> None:
+        (self.wt / "www").mkdir()
+        self.change("www/p.html", "x\n")
+        self.ship_rows(regenerate=(self.GEN,), ux_changed=self.UX, light=(), files=("a.txt", "www/p.html"))
+        self.assertEqual(["ux changed pages"], self.parts)
+
+    def test_every_light_step_runs_in_its_row_and_a_failure_still_stops_the_push(self) -> None:
+        bad = R.Step("public text", ("sh", "-c", "echo 'a name leaked'; exit 1"))
+        later = marker(self.tmp / "ran.txt", "second")
+        with self.assertRaises(R.ReadyError) as caught:
+            self.ship_rows(regenerate=(), light=(bad, later))
+        self.assertIn("a name leaked", str(caught.exception))
+        self.assertEqual(["public text", "second"], self.parts)
+        self.assertTrue((self.tmp / "ran.txt").exists())  # why: the step after the failing one still ran
+
+
 class RunEvery(unittest.TestCase):
     def test_every_step_runs_and_failures_name_each(self) -> None:
         seen: list[str] = []
@@ -168,7 +216,7 @@ class NeverWindows(unittest.TestCase):
         tools = dataclasses.replace(self.tools, checks=(RUFF, PASSES, CEILING), say=said.append)
         ready_github.fast_checks(Path("."), tools, set(), every)
         self.assertIn("1 fast check(s) failed (ruff ratchet failed (1):)", "\n".join(said))
-        self.assertEqual([["ruff ratchet"], ["py sizes"], ["make static"], []], local)
+        self.assertEqual([["ruff ratchet"], ["py sizes"], ["make static"]], local)
         self.assertEqual(["ruff ratchet", "py sizes", "make static"], self.parts)
 
     def test_the_changed_tests_run_here_and_stop_at_the_first_failure(self) -> None:
