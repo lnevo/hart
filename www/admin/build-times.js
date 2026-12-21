@@ -148,6 +148,20 @@
     };
   }
 
+  /* CPU seconds of a series over a range, from the cpu points the feed keeps beside its wall points (the step-timings log's
+     CPU column): {median, n, cores, nCores}, or null with none. cores is the median of CPU seconds over wall seconds,
+     taken where both were logged at the same time: how many cores were busy on average. */
+  function cpuStat(id, range, now) {
+    const s = series(id);
+    const b = bounds(range, now == null ? Date.now() : now);
+    if (!s || !b || !Array.isArray(s.cpu)) return null;
+    const pts = inside({ points: s.cpu }, b);
+    if (!pts.length) return null;
+    const wall = new Map(s.points.map(p => [p[0], p[1]]));
+    const cores = pts.filter(p => wall.get(p[0]) > 0).map(p => p[1] / wall.get(p[0]));
+    return { median: median(pts.map(p => p[1])), n: pts.length, cores: cores.length ? median(cores) : null, nCores: cores.length };
+  }
+
   /* Direction of a change from the samples before: "up", "down" or "same" (within 5%), "" when either side has
      fewer than MIN_N samples. */
   function trend(now, before, nNow, nBefore) {
@@ -156,6 +170,22 @@
     const change = (now - before) / base;
     return Math.abs(change) < 0.05 ? "same" : change > 0 ? "up" : "down";
   }
+
+  /* Median per UTC day of a series' points from one time to another, oldest first: [[ms of the day, median seconds, n]]. */
+  function daily(s, from, to) {
+    const days = new Map();
+    (s ? s.points : []).forEach(p => {
+      const t = Date.parse(p[0]);
+      if (typeof p[1] !== "number" || t < from || t > to) return;
+      const k = Math.floor(t / 86400000) * 86400000;
+      if (!days.has(k)) days.set(k, []);
+      days.get(k).push(p[1]);
+    });
+    return Array.from(days.keys()).sort((x, y) => x - y).map(k => [k, median(days.get(k)), days.get(k).length]);
+  }
+
+  /* "14 Dec": a time as the pages print a day (UTC). */
+  function utcDay(ms) { const d = new Date(ms); return d.getUTCDate() + " " + MONTHS[d.getUTCMonth()]; }
 
   /* The four top-row measures. Each figure is one population: one path, one place, one cache state, a median with its n,
      over the points since CLEAN_START. Nothing is blended: two populations in a tile are two labelled figures. The first-try
@@ -181,7 +211,15 @@
     /* 1. CI time: full and docs/light, cold and warm, Mac and GitHub. GitHub has no cold/warm tag and the Mac log no path
        tag yet (JOB 23), so only the GitHub figure by path exists; the 2x2 cells say "not recorded yet". */
     const ghFull = now_("ci-pr-full"), ghDocs = now_("ci-pr-docs");
-    out.push({ id: "ci", label: "CI time · Mac and GitHub · median seconds", short: "CI time", kind: "grid", ghFull, ghDocs, enough: !!(ghFull || ghDocs) });
+    /* One population per row: its median since the clean start, the median of its baseline day, and its daily medians
+       from the baseline day on (the trend line). Main has no docs series, so that row is not recorded. */
+    const was_ = (id, base) => between(id, base, base + 86400000 - 1);
+    const pop = (id, base) => ({ now: id ? now_(id) : null, was: id ? was_(id, base) : null, days: id ? daily(series(id), base, at) : [], base });
+    const ci = {
+      full: { pr: pop("ci-pr-full", BASE_PR), main: pop("ci-main", BASE_MAIN) },
+      docs: { pr: pop("ci-pr-docs", BASE_PR), main: pop(null, BASE_MAIN) }
+    };
+    out.push({ id: "ci", label: "CI time · GitHub · median seconds", short: "CI time", kind: "grid", ghFull, ghDocs, ci, enough: !!(ghFull || ghDocs) });
 
     /* 2. First-try pass rate: of the changes that reached pr ok, the share whose first ready run did.
        A failed run carries no PR, so a change that never passed is not counted. attempts is per change; the latest
@@ -258,16 +296,26 @@
     const was = (name, st) => (st ? name + " " + sec(st.median) + " (n " + st.n + ")" : "");
     const arrow = { up: "▲ up", down: "▼ down", same: "▶ flat" }[m.trend] || "";
     if (m.id === "ci") {
-      /* Split tile: full path takes two thirds with cold and warm; docs/light one third as one number (no cold or warm
-         for docs runs). No tag yet, so the full cells are not recorded yet. Mac and GitHub side by side, never a total. */
-      const cell = "Mac not recorded yet · GitHub not recorded yet";
+      /* Branch matrix: two halves, full run (code) above docs only; PR and main side by side in each. One population per
+         figure, never added. The PR docs figures are logged runs; main docs has no series. */
+      const row = (name, p) => {
+        const days = p.days.map(d => d[1]);
+        const change = p.now && p.was ? sec(p.was.median) + " → " + sec(p.now.median) : "";
+        return {
+          name, n: p.now ? "n=" + p.now.n + " runs" : "", value: p.now ? sec(p.now.median) : "not recorded yet",
+          days, compare: p.now && p.was ? utcDay(p.base) + " → " + CLEAN_LABEL : "", change
+        };
+      };
       return {
-        label: m.label, main: "", trend: "",
-        split: {
-          full: { head: "full path", cells: [["cold", cell], ["warm", cell]] },
-          docs: { head: "docs/light", value: m.ghDocs ? "GitHub " + sec(m.ghDocs.median) + " (n " + m.ghDocs.n + ")" : "GitHub not recorded yet", mac: "Mac not recorded by path" }
-        },
-        lines: []
+        label: "CI time", main: "", trend: "", lines: [],
+        matrix: {
+          since: "Median since " + CLEAN_LABEL + " · GitHub",
+          halves: [
+            { tag: "Full run · Code", sample: false, rows: [row("PR", m.ci.full.pr), row("Main", m.ci.full.main)] },
+            { tag: "Docs only", sample: false, rows: [row("PR", m.ci.docs.pr), row("Main", m.ci.docs.main)] }
+          ],
+          foot: "Daily medians · independent scales", note: "Main docs not recorded yet"
+        }
       };
     }
     if (m.id === "checks") {
@@ -378,7 +426,7 @@
   }
 
   window.HartBuildTimes = {
-    RANGES, ROWS, MIN_N, SAMPLE, CLEAN_START, CLEAN_LABEL, load, series, stat, measures, tile, line, wall, sec, prSplit, recorded, outcomes, rows, compare, event, fmt, dateLabel,
+    RANGES, ROWS, MIN_N, SAMPLE, CLEAN_START, CLEAN_LABEL, load, series, stat, cpuStat, measures, tile, line, wall, sec, prSplit, recorded, outcomes, rows, compare, event, fmt, dateLabel,
     feed: () => state.feed,
     onLoad: fn => { state.listeners.push(fn); },
     ready: load()

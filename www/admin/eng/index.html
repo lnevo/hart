@@ -1537,27 +1537,16 @@ host.addEventListener("focusout",e=>{if(!panel.hidden&&e.relatedTarget&&!host.co
     <div class="pane string-pane">
       <div class="pane-bar">
         <div>
-          <h2 class="pane-title">Local build steps · one logged run · seconds</h2>
-          <p class="pane-sub">Three separate commands, each its latest single run; only make ready's end is a whole-run total. Times are UTC.<span class="scroll-hint"> Scroll the chart sideways to see all of it.</span></p>
+          <h2 class="pane-title">Make ready · one logged run · seconds</h2>
+          <p class="pane-sub">One lane per step on the shared clock of the latest logged make ready run, so gaps and overlaps show. Times are UTC.</p>
         </div>
         <span class="tag m" id="scale-tag">scale</span>
       </div>
 
-      <div class="train-controls" role="group" aria-label="Plotted trains">
-        <button type="button" class="train-toggle" id="tog-warm" aria-pressed="true">
-          <span class="train-swatch" style="background:var(--brand-2)"></span>
-          Warm
-        </button>
-        <button type="button" class="train-toggle" id="tog-cold" aria-pressed="true">
-          <span class="train-swatch" style="background:var(--danger)"></span>
-          Cold
-        </button>
+      <div class="string-wrap" id="string-wrap" tabindex="0" role="region" aria-label="Make ready steps on one clock">
+        <svg class="pt-svg" id="string-svg" role="img" aria-label="Make ready steps on the clock of one logged run"></svg>
       </div>
-
-      <div class="string-wrap" id="string-wrap" tabindex="0" role="region" aria-label="String line">
-        <svg class="string-svg" id="string-svg" viewBox="0 0 980 410" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Stringline of single logged runs on the Mac: make ready through the local checks and the affected tests, and make static and make panels, warm and cold, each ending at its own total"></svg>
-        <div class="svg-tooltip" id="svg-tip" aria-hidden="true"></div>
-      </div>
+      <div class="pt-foot" id="pt-foot"></div>
 
     </div>
     <div class="station-strip" id="station-strip" role="group" aria-label="Select a station"></div>
@@ -1620,7 +1609,7 @@ host.addEventListener("focusout",e=>{if(!panel.hidden&&e.relatedTarget&&!host.co
   <!-- Band 3: Lower Backshop Deck -->
   <section class="deck" aria-label="Sources and what is not recorded">
     <div class="deck-tabs" role="tablist">
-      <button type="button" class="deck-tab" role="tab" id="tab-cpu" aria-selected="false" aria-controls="panel-cpu" hidden>
+      <button type="button" class="deck-tab" role="tab" id="tab-cpu" aria-selected="false" aria-controls="panel-cpu">
         CPU Telemetry Bay <span class="deck-count" id="count-cpu"></span>
       </button>
       <button type="button" class="deck-tab" role="tab" id="tab-gaps" aria-selected="true" aria-controls="panel-gaps">
@@ -1635,12 +1624,10 @@ host.addEventListener("focusout",e=>{if(!panel.hidden&&e.relatedTarget&&!host.co
   </section>
 
   <footer class="hq-footer">
-    <span>HART Railroad · Engineering &amp; Backshop · Wall-clock times from measured runs, in seconds. CPU time is not recorded yet.</span>
+    <span>HART Railroad · Engineering &amp; Backshop · Wall-clock times from measured runs, in seconds.</span>
     <a href="/admin/">← Back to Headquarters</a>
   </footer>
 </main>
-
-<script type="application/json" id="cpu-runs">[]</script>
 
 <script>
 "use strict";
@@ -1659,7 +1646,6 @@ const RUN_DEFS = [
   { id: "checks",      station: "checks", cache: "single", label: "Local checks", series: "ready-checks" }
 ];
 const RUN_COLOR = { warm: "var(--brand-2)", cold: "var(--danger)", single: "var(--brand)" };
-const RUN_INK = { warm: "var(--brand)", cold: "var(--danger-text)", single: "var(--brand)" };
 const secs = v => v == null ? "not recorded" : (Math.round(v * 10) / 10) + " s";
 
 /* The measured runs for the chosen range: median seconds (null when not recorded), n, source, latest date. */
@@ -1720,14 +1706,12 @@ function gaps() {
   if (steps) out.push(`The panel step chart reads the local log: warm runs only, latest ${BT.dateLabel(steps)}.`);
   out.push("Local log series hold only the runs made on that Mac. The feed adds to them on each build and never fills a past run in.");
   out.push("GitHub series are the successful check runs and jobs; failed and cancelled runs are left out, except in the failed-run count.");
-  out.push("CPU time is not measured for any run.");
+  out.push("CPU time is read from the CPU column of the local step-timings log; runs from before that column have none, and CI runs have no CPU figure.");
   return out;
 }
 
 const state = {
   selected: "panels",
-  showWarm: true,
-  showCold: true,
   panelMode: "both",
   panelSortCold: false,
   range: "24h",
@@ -1760,6 +1744,22 @@ function addSw1(card) {
   card.appendChild(p);
 }
 
+/* A daily-median trend line: 160 x 50 box, its own scale, the last point marked. */
+function sparkline(days) {
+  if (!days.length) return "";
+  const lo = Math.min(...days), hi = Math.max(...days), n = days.length;
+  const P = days.map((v, i) => [n > 1 ? 5 + (150 * i) / (n - 1) : 80, 8 + (1 - (v - lo) / ((hi - lo) || 1)) * 34]);
+  const line = n > 1 ? `<path d="M${P.map(q => q[0].toFixed(1) + "," + q[1].toFixed(1)).join(" L")}" fill="none" stroke="currentColor" stroke-width="2.4"/>` : "";
+  const dots = P.map((q, i) => `<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="${i === n - 1 ? 3 : 2}" fill="currentColor"/>`).join("");
+  return `<svg class="mx-trend" viewBox="0 0 160 50" preserveAspectRatio="none" role="img" aria-label="Daily medians in seconds: ${esc(days.map(v => Math.round(v)).join(", "))}"><path class="base" stroke-dasharray="3 4" d="M0 46H160"/>${line}${dots}</svg>`;
+}
+
+/* The CI time tile (build-times.js tile().matrix): two halves, PR and main side by side in each. */
+function matrixHtml(mx) {
+  const col = r => `<div class="mx-col"><div class="mx-row"><b>${esc(r.name)}</b><span>${esc(r.n)}</span></div><span class="mx-val ${r.change ? "" : "is-none"}">${esc(r.value)}</span>${sparkline(r.days)}${r.compare ? `<div class="mx-cmp">${esc(r.compare)}<br><b>${esc(r.change)}</b></div>` : ""}</div>`;
+  return `<p class="inst-sub">${esc(mx.since)}</p><div class="mx">${mx.halves.map(h => `<div class="mx-half"><div class="mx-tag">${esc(h.tag)}</div><div class="mx-cols">${h.rows.map(col).join("")}</div></div>`).join("")}</div><div class="mx-foot"><span>${esc(mx.foot)}</span><span>${esc(mx.note)}</span></div>`;
+}
+
 function renderInstruments() {
   const feed = BT.feed();
   const el = document.getElementById("instruments");
@@ -1768,7 +1768,7 @@ function renderInstruments() {
   else {
     el.innerHTML = BT.measures().map(m => {
       const t = BT.tile(m);
-      const split = t.split ? `<div class="ci-split"><div class="ci-full"><b>${esc(t.split.full.head)}</b><div class="ci-cells">${t.split.full.cells.map(c => `<div><i>${esc(c[0])}</i>${esc(c[1])}</div>`).join("")}</div></div><div class="ci-docs"><b>${esc(t.split.docs.head)}</b><div class="ci-cells"><div><i>one number</i>${esc(t.split.docs.value)}<br>${esc(t.split.docs.mac)}</div></div></div></div>` : "";
+      const split = t.matrix ? matrixHtml(t.matrix) : "";
       return `<article class="inst-card ${m.enough && !m.thin ? "" : "is-cpu"}">
         <div class="inst-head"><span class="inst-label">${esc(t.label)}</span>${m.enough ? tag("m") : ""}</div>
         ${t.main ? `<div class="inst-readout"><span class="inst-val">${esc(t.main)}</span></div>` : ""}
@@ -1848,113 +1848,72 @@ function latest() {
     const c = find("ready-checks"), u = find("ready-tests"), gt = find("ready-golden");
     if (!c || !u) continue;
     const seg = (p, station) => ({ station, from: (Date.parse(p[0]) - p[1] * 1000 - begin) / 1000, to: (Date.parse(p[0]) - begin) / 1000 });
-    out.ready = { total: T[1], when: whenOf(T[0]), segs: [seg(c, "checks"), seg(u, "unit")], gate: gt && gt[1] >= 30 ? seg(gt, "unit") : null, steps: { checks: c[1], unit: u[1] } };
+    /* Panels: a logged make panels run that ended inside this make ready run; with none, the median warm run placed
+       to end where the gate starts, marked as an estimate. Make ready logs no panels step of its own. */
+    const gate = gt ? seg(gt, "unit") : null;
+    let panels = null;
+    ["panels-warm", "panels-cold"].forEach(id => pts(id).forEach(p => {
+      const t = Date.parse(p[0]);
+      if (!panels && t >= begin && t <= end + 5000) panels = { from: Math.max(0, (t - p[1] * 1000 - begin) / 1000), to: (t - begin) / 1000, logged: true };
+    }));
+    if (!panels) {
+      const med = BT.stat("panels-warm", "all");
+      const stop = gate ? gate.from : T[1];
+      if (med) panels = { from: Math.max(0, stop - med.median), to: stop, logged: false };
+    }
+    out.ready = { total: T[1], when: whenOf(T[0]), segs: [seg(c, "checks"), seg(u, "unit")], gate, panels, steps: { checks: c[1], unit: u[1] } };
     break;
   }
   return out;
 }
-/* Trains of single logged runs, never medians: [seconds in the run, station, label] points, and the run's real total as its end. */
-function trains() {
-  const L = latest();
-  const list = [];
-  if (L.ready) {
-    const g = L.ready, pts = [[0, "checks", "Start"]];
-    g.segs.forEach(sg => { pts.push([sg.from, sg.station, "Enters " + sg.station]); pts.push([sg.to, sg.station, sg.station + " done"]); });
-    /* The gate step of this run (the remote check.sh run on the Windows box), when it took long enough to see. */
-    if (g.gate) { pts.push([g.gate.from, "unit", "Gate starts"]); pts.push([g.gate.to, "unit", "Gate done"]); }
-    pts.push([g.total, "unit", "Make ready done, total " + secs(g.total)]);
-    list.push({ cache: "single", name: "Make ready", when: g.when, pts, total: g.total, note: g.gate ? { from: g.gate.from, to: g.gate.to, station: "unit", text: "Windows gate · full check.sh · " + secs(g.gate.to - g.gate.from) } : null });
-  }
-  [["static-warm", "static", "warm", "Make static, warm"], ["static-cold", "static", "cold", "Make static, cold"],
-   ["panels-warm", "panels", "warm", "Make panels, warm"], ["panels-cold", "panels", "cold", "Make panels, cold"]].forEach(([id, station, cache, name]) => {
-    if (L[id]) list.push({ cache, name, when: L[id].when, pts: [[0, station, "Start"], [L[id].secs, station, name + " done, total " + secs(L[id].secs)]], total: L[id].secs });
-  });
-  const end = Math.max(0, ...list.map(t => t.total));
-  const scale = Math.max(120, Math.ceil(end / 60) * 60);
-  return { list, scale, step: scale / 60 > 24 ? 4 : 2 };
-}
-
+/* Make ready as parallel tracks: one lane per step on the clock of the one logged run (checks, tests, panels, golden gate). */
 function renderStringline() {
-  const svg = document.getElementById("string-svg");
-  /* The plot is as wide as its pane, like Neon's original: the viewBox follows the pane width so type stays at its drawn size. */
-  const W = Math.max(640, Math.round(svg.parentElement.clientWidth - 36)), H = 410;
-  const L = W < 800 ? 190 : 216, R = W - 30, T = 30, B = 388;
+  const svg = document.getElementById("string-svg"), foot = document.getElementById("pt-foot");
+  const g = latest().ready;
+  if (!g) {
+    svg.setAttribute("viewBox", "0 0 340 40");
+    svg.innerHTML = '<text x="0" y="24">Make ready: no logged run with its checks and tests steps</text>';
+    foot.innerHTML = "";
+    document.getElementById("scale-tag").textContent = "not recorded yet";
+    return;
+  }
+  const W = Math.max(340, Math.round(svg.parentElement.clientWidth - 36)), LW = W < 520 ? 86 : 104, R = W - 14, T = 30, LANE = 42;
+  const lanes = [
+    ["Checks", g.segs[0], false], ["Tests", g.segs[1], false],
+    [g.panels && !g.panels.logged ? "Panels*" : "Panels", g.panels, !!g.panels && !g.panels.logged],
+    ["Golden gate", g.gate, false]
+  ];
+  const H = T + lanes.length * LANE;
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
-  const TR = trains();
-  const STATIONS = stations();
-  const SL_SCALE = TR.scale;
-  document.getElementById("scale-tag").textContent = "0 – " + (SL_SCALE / 60) + " min";
-  const xOf = sec => L + (sec / SL_SCALE) * (R - L);
-  const activeStage = state.selected;
-
+  const xOf = t => LW + (t / g.total) * (R - LW);
+  document.getElementById("scale-tag").textContent = "0 – " + Math.round(g.total) + " s";
   let out = "";
-
-  STATIONS.forEach(st => {
-    const isAct = activeStage === st.stage;
-    out += `<rect class="st-band ${isAct ? "active" : ""}" data-stage="${st.stage}" x="0" y="${st.y - 34}" width="${W}" height="68" fill="${isAct ? "var(--chart-active-band)" : (st.heavy ? "var(--chart-siding-bg)" : "transparent")}"/>`;
+  const step = g.total > 400 ? 120 : g.total > 150 ? 60 : 30;
+  const ticks = [];
+  for (let t = 0; t < g.total; t += step) ticks.push(t);
+  if (!ticks.length || xOf(g.total) - xOf(ticks[ticks.length - 1]) < 30) ticks.pop();
+  ticks.push(g.total);
+  ticks.forEach(t => {
+    out += `<line x1="${xOf(t).toFixed(1)}" y1="${T - 6}" x2="${xOf(t).toFixed(1)}" y2="${H - 4}" stroke="var(--chart-grid)"/><text class="pt-tick" x="${xOf(t).toFixed(1)}" y="${T - 12}" text-anchor="${t === g.total ? "end" : t === 0 ? "start" : "middle"}">${Math.round(t)} s</text>`;
   });
-
-  for (let m = 0; m <= SL_SCALE / 60; m += TR.step) {
-    const x = xOf(m * 60);
-    const major = m % (TR.step * 2) === 0;
-    out += `<line x1="${x.toFixed(1)}" y1="${T}" x2="${x.toFixed(1)}" y2="${B}" stroke="${major ? "var(--chart-grid-major)" : "var(--chart-grid)"}" stroke-width="${major ? 1 : 0.75}"/>`;
-    out += `<text x="${x.toFixed(1)}" y="19" text-anchor="middle" fill="var(--text-muted)" font-family="var(--font-mono)" font-size="11.5">${m}m</text>`;
-  }
-
-  STATIONS.forEach(st => {
-    const isAct = activeStage === st.stage;
-    out += `<g class="st-band" data-stage="${st.stage}" style="cursor:pointer">
-      <text x="16" y="${st.y - 4}" fill="${isAct ? "var(--brand)" : "var(--text)"}" font-family="var(--font-display)" font-weight="700" font-size="16" letter-spacing="0.04em">${st.mp} · ${esc(st.name).toUpperCase()}</text>
-      ${(st.subs || [st.sub]).map((l, k) => `<text x="16" y="${st.y + 14 + k * 14}" fill="${st.heavy ? "var(--danger-text)" : "var(--text-muted)"}" font-family="var(--font-body)" font-size="11.5">${esc(l)}</text>`).join("")}
-    </g>`;
+  lanes.forEach(([name, seg, est], i) => {
+    const y = T + i * LANE + 22;
+    out += `<text class="${est ? "pt-est" : ""}" x="0" y="${y + 4}">${esc(name)}</text><line x1="${LW}" y1="${y}" x2="${R}" y2="${y}" stroke="var(--chart-line)" stroke-width="1.5"/>`;
+    if (!seg) { out += `<text class="pt-tick" x="${LW + 6}" y="${y - 6}">not recorded in this run</text>`; return; }
+    const x1 = xOf(seg.from), w = Math.max(3, xOf(seg.to) - x1), d = Math.round(seg.to - seg.from);
+    const room = w >= 46;
+    out += `<rect class="pt-bar ${est ? "is-est" : ""}" x="${x1.toFixed(1)}" y="${y - 12}" width="${w.toFixed(1)}" height="24" rx="4"><title>${esc(name)} ${Math.round(seg.from)} to ${Math.round(seg.to)} s</title></rect>`;
+    out += room ? `<text class="pt-in ${est ? "is-est" : ""}" x="${(x1 + w / 2).toFixed(1)}" y="${y + 4}" text-anchor="middle">${d} s</text>`
+      : `<text x="${(x1 + w + 6 + 34 > R ? x1 - 6 : x1 + w + 6).toFixed(1)}" y="${y + 4}" text-anchor="${x1 + w + 6 + 34 > R ? "end" : "start"}">${d} s</text>`;
   });
-
-  const stY = id => STATIONS.find(s => s.id === id).y;
-  /* Each train is one logged run, end to end; its last point is the run's real total. Warm and cold are separate runs. */
-  TR.list.forEach(t => {
-    if ((t.cache === "warm" && !state.showWarm) || (t.cache === "cold" && !state.showCold)) return;
-    const P = t.pts.map(([sec, id, lbl]) => ({ sec, id, lbl, x: xOf(sec), y: stY(id) + (t.cache === "cold" ? 10 : t.cache === "warm" ? -10 : 0) }));
-    out += `<polyline points="${P.map(p => p.x.toFixed(1) + "," + p.y).join(" ")}" fill="none" stroke="${RUN_COLOR[t.cache]}" stroke-width="3.2" stroke-linejoin="round"/>`;
-    P.forEach((p, i) => {
-      if (!i) return;
-      const lastP = i === P.length - 1;
-      out += `<circle class="st-node" cx="${p.x.toFixed(1)}" cy="${p.y}" r="${lastP ? 6.5 : 4}" fill="var(--surface-card)" stroke="${RUN_COLOR[t.cache]}" stroke-width="2.6" data-stage="${p.id}" data-tip="${esc(t.name)} · ${esc(t.when)}|${esc(p.lbl)} (${fmt(p.sec)} into the run)"/>`;
-    });
-    const e = P[P.length - 1];
-    if (t.note) {
-      const a = xOf(t.note.from), b = xOf(t.note.to);
-      /* Plain text above the line, left at the gate's start, in the same type as the train labels. */
-      out += `<text x="${(a + 4).toFixed(1)}" y="${stY(t.note.station) - 12}" fill="${RUN_INK[t.cache]}" font-family="var(--font-mono)" font-weight="700" font-size="11.5">${esc(t.note.text)}</text>`;
-    }
-    const right = e.x < (L + R) / 2;
-    out += `<text x="${(e.x + (right ? 12 : -10)).toFixed(1)}" y="${e.y + (t.cache === "cold" ? 22 : -12)}" text-anchor="${right ? "start" : "end"}" fill="${RUN_INK[t.cache]}" font-family="var(--font-mono)" font-weight="700" font-size="11.5">${esc(t.name)} · ${secs(t.total)} · ${esc(t.when)}</text>`;
-  });
-  [["tog-warm", "warm"], ["tog-cold", "cold"]].forEach(([id, c]) => { document.getElementById(id).hidden = !TR.list.some(t => t.cache === c); });
-
   svg.innerHTML = out;
-
-  const tip = document.getElementById("svg-tip");
-  const wrap = document.getElementById("string-wrap");
-  svg.querySelectorAll("[data-stage]").forEach(el => {
-    el.addEventListener("click", () => selectStage(el.dataset.stage));
-  });
-  svg.querySelectorAll("[data-tip]").forEach(el => {
-    el.addEventListener("mouseenter", e => {
-      const [head, body] = el.dataset.tip.split("|");
-      tip.innerHTML = `<strong>${esc(head)}</strong>${esc(body || "")}`;
-      tip.classList.add("show");
-      posTip(e);
-    });
-    el.addEventListener("mousemove", posTip);
-    el.addEventListener("mouseleave", () => tip.classList.remove("show"));
-  });
-  function posTip(e) {
-    const rect = wrap.getBoundingClientRect();
-    const x = Math.min(rect.width - 285, Math.max(10, e.clientX - rect.left + 14));
-    const y = Math.max(10, e.clientY - rect.top - 58);
-    tip.style.left = x + "px";
-    tip.style.top = y + "px";
-  }
+  const sum = lanes.map(l => `${l[0].replace("*", "")}${l[2] ? " (estimated)" : ""} ${l[1] ? Math.round(l[1].from) + " to " + Math.round(l[1].to) : "not recorded"} s`).join(", ");
+  svg.setAttribute("aria-label", "Make ready, " + Math.round(g.total) + " seconds on " + g.when + ". " + sum);
+  const [c, u] = g.segs, p = g.panels;
+  const overlap = p ? Math.round(Math.min(p.to, u.to) - Math.max(p.from, u.from)) : 0;
+  const gap = g.gate ? Math.round(g.gate.from - Math.max(c.to, u.to, p ? p.to : 0)) : 0;
+  const note = [overlap > 0 ? overlap + " s of panels overlaps the tests" : "", gap >= 1 ? gap + " s gap before the golden gate" : ""].filter(Boolean).join(" · ");
+  foot.innerHTML = `<span class="${p && !p.logged ? "is-est" : ""}">${!p ? "Panels: no make panels run logged" : p.logged ? "Panels: a logged make panels run inside this make ready" : "* Panels estimated: make ready logs no panels step; the median warm make panels run, ending where the gate starts"}</span><span>Make ready ${Math.round(g.total)} s · ${esc(g.when)}${note ? " · " + esc(note) : ""}</span>`;
 }
 
 /* ==========================================================================
@@ -2110,24 +2069,38 @@ function renderInspector() {
    ========================================================================== */
 function renderDeck() {
   document.getElementById("count-gaps").textContent = gaps().length;
-  document.getElementById("panel-cpu").innerHTML = `
-    <h2 class="deck-wide-head"><span>CPU time against wall time · seconds</span><span class="deck-count">0 / ${RUN_DEFS.length}</span></h2>
-    <p class="insp-note" style="margin-bottom:14px"><strong>CPU time is not measured yet.</strong> Wall clock is how long you wait (the times already on this page). CPU time is user plus system seconds.</p>
-    <div class="cpu-bay-grid">
-      ${runs().map(j => `
-        <article class="cpu-gauge-card">
-          <svg width="92" height="56" viewBox="0 0 96 60" role="img" aria-label="${esc(j.label)} CPU gauge: not measured yet">
+  /* CPU time against wall time from the step-timings log's CPU column (feed series "cpu" points), for the range chosen above. */
+  const cards = runs().map(j => ({ j, c: BT.cpuStat(j.series, state.range) }));
+  const have = cards.filter(x => x.c);
+  const top = Math.max(2, Math.ceil(Math.max(0, ...have.map(x => x.c.cores || 0))));
+  document.getElementById("count-cpu").textContent = have.length;
+  const gauge = (j, c) => {
+    if (!c || c.cores == null) return `<svg width="92" height="56" viewBox="0 0 96 60" role="img" aria-label="${esc(j.label)} CPU gauge: not recorded in this range">
             <path d="M 10 52 A 38 38 0 0 1 86 52" fill="none" stroke="var(--border-strong)" stroke-width="6" stroke-dasharray="5 4"/>
-            <line x1="48" y1="52" x2="18" y2="52" stroke="var(--text-muted)" stroke-width="2" stroke-dasharray="2 2"/>
             <circle cx="48" cy="52" r="4" fill="var(--text-muted)"/>
             <text x="48" y="39" text-anchor="middle" fill="var(--text-muted)" font-family="var(--font-mono)" font-size="9.5">NO DATA</text>
-          </svg>
+          </svg>`;
+    const a = Math.PI * (1 - Math.min(1, c.cores / top));
+    return `<svg width="92" height="56" viewBox="0 0 96 60" role="img" aria-label="${esc(j.label)}: ${c.cores.toFixed(1)} cores busy on average, of a ${top} core scale">
+            <path d="M 10 52 A 38 38 0 0 1 86 52" fill="none" stroke="var(--border-strong)" stroke-width="6"/>
+            <line x1="48" y1="52" x2="${(48 + 34 * Math.cos(a)).toFixed(1)}" y2="${(52 - 34 * Math.sin(a)).toFixed(1)}" stroke="var(--brand)" stroke-width="2.5"/>
+            <circle cx="48" cy="52" r="4" fill="var(--brand)"/>
+            <text x="48" y="39" text-anchor="middle" fill="var(--text)" font-family="var(--font-mono)" font-size="11" font-weight="700">${c.cores.toFixed(1)}</text>
+          </svg>`;
+  };
+  document.getElementById("panel-cpu").innerHTML = `
+    <h2 class="deck-wide-head"><span>CPU time against wall time · seconds</span><span class="deck-count">${have.length} / ${cards.length}</span></h2>
+    <p class="insp-note" style="margin-bottom:14px">Wall clock is how long you wait (the times already on this page). CPU time is user plus system seconds, from the CPU column of the local step-timings log; the dial is CPU seconds over wall seconds, the cores busy on average, on a 0 to ${top} scale. Medians over the runs in the range chosen above; a run logged before the CPU column has none.</p>
+    <div class="cpu-bay-grid">
+      ${cards.map(({ j, c }) => `
+        <article class="cpu-gauge-card">
+          ${gauge(j, c)}
           <div>
             <h3>${esc(j.label)}</h3>
             <p>${esc(j.sub)}</p>
             <div class="cpu-meta">
               <span>Wall: <strong>${secs(j.secs)}</strong> ${j.secs == null ? "" : tag("m")}</span>
-              <span>CPU: <em>not measured yet</em></span>
+              <span>CPU: ${c ? `<strong>${secs(c.median)}</strong> (n ${c.n}) ${tag("m")}` : "<em>not recorded in this range</em>"}</span>
             </div>
           </div>
         </article>
@@ -2283,14 +2256,6 @@ function renderAll() {
   renderDeck();
 }
 
-[["tog-warm", "showWarm"], ["tog-cold", "showCold"]].forEach(([btnId, key]) => {
-  document.getElementById(btnId).addEventListener("click", e => {
-    state[key] = !state[key];
-    e.currentTarget.setAttribute("aria-pressed", String(state[key]));
-    renderStringline();
-  });
-});
-
 document.querySelectorAll(".deck-tab").forEach(tab => {
   tab.addEventListener("click", () => {
     const target = tab.getAttribute("aria-controls");
@@ -2343,6 +2308,36 @@ html:root[data-theme=dark]{--chart-label-ink:var(--hq-06161a);--chart-line:var(-
 .range-bar select,.controls-row select{font:inherit;font-size:14px;min-height:36px;padding:4px 10px;border:1px solid var(--border-strong);border-radius:2px;background:var(--surface);color:var(--text)}
 .range-note,.cmp-n{font-weight:400;color:var(--text-muted);font-size:13px}
 #timeline-pane,#compare-pane{margin-top:var(--gap)}
+
+/* CI time tile, branch matrix: full run (code) above docs only (sample, amber); PR and main side by side in each half. */
+@media(min-width:1101px){.instruments.measures{grid-template-columns:minmax(0,2fr) repeat(3,minmax(0,1fr))}}
+.mx{display:flex;flex-direction:column;border:1px solid var(--border);margin-top:4px}
+.mx-half{padding:10px 12px;min-width:0;--ink:var(--brand)}
+.mx-half+.mx-half{border-top:1px solid var(--border)}
+.mx-tag{font:700 11px var(--font-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--ink);margin-bottom:6px}
+.mx-cols{display:grid;grid-template-columns:1fr 1fr;gap:6px 16px}
+.mx-col{min-width:0}
+.mx-row{display:flex;justify-content:space-between;align-items:baseline;gap:4px;flex-wrap:wrap;font-size:12.5px;color:var(--text-soft)}
+.mx-row b{color:var(--text)}
+.mx-val{display:block;font-family:var(--font-display);font-weight:700;font-size:26px;line-height:1.2;color:var(--ink)}
+.mx-val.is-none{font-size:15px;color:var(--text-muted);font-weight:600}
+.mx-trend{display:block;width:100%;height:36px;color:var(--ink);margin:4px 0}
+.mx-trend path.base{stroke:var(--border-strong)}
+.mx-cmp{font-size:12px;color:var(--text-soft)}
+.mx-cmp b{color:var(--ink);font-family:var(--font-mono)}
+.mx-foot{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--text-muted);margin-top:6px}
+/* Make ready, parallel tracks: one lane per step on the clock of one logged run. */
+.pt-wrap{padding:6px 18px 12px}
+.pt-svg{display:block;width:100%;height:auto}
+.pt-svg text{font:12px var(--font-body);fill:var(--text)}
+.pt-svg .pt-tick{font:11px var(--font-mono);fill:var(--text-muted)}
+.pt-svg .pt-est{fill:var(--brass-text)}
+.pt-svg .pt-bar{fill:var(--brand-2)}
+.pt-svg .pt-bar.is-est{fill:var(--brass)}
+.pt-svg text.pt-in{fill:var(--chart-label-ink);font-weight:700;stroke:none}
+.pt-svg text.pt-in.is-est{fill:var(--on-brass)}
+.pt-foot{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:0 18px 14px;font-size:12.5px;color:var(--text-soft)}
+.pt-foot .is-est{color:var(--brass-text);font-weight:700}
 </style>
 <script src="/admin/alert-bell.js"></script><script>HARTAlerts.mount();</script>
 </body>

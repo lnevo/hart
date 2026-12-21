@@ -82,11 +82,14 @@ BT.ready.then(() => {
 
   const t = {};
   BT.measures(NOW).forEach(x => { t[x.id] = BT.tile(x); });
-  // The CI time 2x2: full and docs/light by cold and warm; with no tag every cell says not recorded yet.
-  assert.deepStrictEqual(t.ci.split.full.cells.map(c => c[0]), ["cold", "warm"]);
-  t.ci.split.full.cells.forEach(c => assert.match(c[1], /not recorded yet/));
-  assert.strictEqual(t.ci.split.docs.value, "GitHub 100 s (n 3)");
-  assert.strictEqual(t.ci.split.docs.mac, "Mac not recorded by path");
+  // The CI time branch matrix: full run (code) above docs only, PR and main in each; a population with no points says not recorded yet.
+  const [fullHalf, docsHalf] = t.ci.matrix.halves;
+  assert.deepStrictEqual(fullHalf.rows.map(r => r.name), ["PR", "Main"]);
+  assert.strictEqual(docsHalf.tag, "Docs only");
+  assert.strictEqual(docsHalf.sample, false);
+  assert.strictEqual(docsHalf.rows[0].value, "100 s");
+  assert.strictEqual(docsHalf.rows[0].n, "n=3 runs");
+  assert.strictEqual(docsHalf.rows[1].value, "not recorded yet");
   assert.deepStrictEqual(t.ci.lines, []);
   assert.strictEqual(t.checks.main, "PR full 350 s");
   assert.ok(t.checks.lines.includes("main push (always full path): 280 s (n 3)"));
