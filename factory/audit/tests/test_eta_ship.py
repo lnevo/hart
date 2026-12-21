@@ -156,6 +156,22 @@ class Land(unittest.TestCase):
         self.assertEqual("#13", merge["lane_open"])
         self.assertEqual(["p-l1"], list(lanes.open_etas(logged(self.folder))["process-reset"].lanes))
 
+    def test_a_one_off_land_leaves_another_unowned_lanes_passed_eta_alone(self) -> None:
+        now = events.now()
+        events.append(
+            "note", "eta", at=now - timedelta(hours=20), folder=self.folder, project=events.UNOWNED, lane="U-2928b",
+            eta=f"{now - timedelta(hours=19):%Y-%m-%d %H:%M}",
+        )  # fmt: skip
+        self.gh.pr["body"] = "Lane: U-12 of unowned\n\nWhat changed.\nReviewed: /code-review high, 0 findings\n"
+        before = len(logged(self.folder))
+        code, out, _ = self.land()
+        self.assertEqual(0, code, out)
+        self.assertNotIn("ETA moved", out)
+        self.assertIsNotNone(self.gh.merge_call())
+        notes = [e for e in logged(self.folder)[before:] if e["kind"] == "note"]
+        self.assertEqual([], notes)
+        self.assertNotIn("update its row", out)
+
     def test_make_land_resolves_plus_minutes_before_the_job_and_refuses_a_bad_eta(self) -> None:
         with mock.patch.object(LAND, "detach", return_value=0) as detach:
             self.assertEqual(0, LAND.main(["12", "--eta", "+5m"]))
