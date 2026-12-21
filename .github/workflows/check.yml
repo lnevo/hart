@@ -850,9 +850,10 @@ jobs:
           esac
       # The green record: this tree passed. The push run of the merge reads it and skips the checks when its tree is
       # the same (main did not move after this run).
+      # why: a gated run (the path gate skipped unit jobs) checked less than a push runs, so it records no pass
       - name: Record this tree as passed
         id: green
-        if: success() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        if: success() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && needs.plan.outputs.gate_skip == ''
         run: |
           set -euo pipefail
           git rev-parse 'HEAD^{tree}' > "$RUNNER_TEMP/green-tree"
