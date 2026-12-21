@@ -121,6 +121,12 @@ class SmallHelpers(Tmp):
             rf.master_at(master, "No Such Row", "1", "turnout"), "devices_generated.csv: No Such Row (level 1, turnout)"
         )
 
+    def test_master_at_with_the_index_given_names_the_row_alike(self) -> None:
+        master = self.master()
+        index = devices.index(master)
+        for name in ("Switch 9", "No Such Row"):
+            self.assertEqual(rf.master_at(master, name, 1, "turnout", index), rf.master_at(master, name, 1, "turnout"))
+
 
 # ---------------------------------------------------------------- switches.csv
 

@@ -526,3 +526,88 @@ class StationMapWrite(unittest.TestCase):
 
     def test_the_site_views_it_loads_are_the_sites(self) -> None:
         self.assertTrue({"data/publications.json", "crew/maps", "data/crew.json"} <= set(PD._site_views().TRACKED))
+
+
+class PublishDrawsOnce(unittest.TestCase):
+    """A publish draws the station sheets once, and nothing while the fingerprint matches (the published sheets are
+    the drawing); a title block it moves redraws the station sheets, which carry it."""
+
+    def run_publish(self, same, publish=lambda *a: None):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            (out / "stations").mkdir()
+            (out / "stations/barn.svg").write_text("<barn/>")
+            target = out / "schematic-system-draft.svg"
+            target.write_text("<sheet/>")
+            (out / "schematic-system-draft.pdf").write_bytes(b"%PDF")
+            prefs = page_prefs(out, {"revision": 1})
+            calls = mock.Mock()
+            calls.draw_stations.return_value = {"barn.svg": "<drawn/>"}
+            calls.draw.return_value = "<drawn sheet/>"
+            fp = {"version": 1, "inputs": {}, "sheets": {}}
+            with (
+                mock.patch.object(PD, "REPO", out),
+                mock.patch.object(PD, "OUT", out),
+                mock.patch.object(PD, "STATIONS", out / "stations"),
+                mock.patch.object(PD, "page_prefs", return_value=prefs),
+                mock.patch.object(PD.map_revision, "planned"),
+                mock.patch.object(PD, "main_base"),
+                mock.patch.object(PD, "site_views_that_build"),
+                mock.patch.object(PD, "fingerprints", return_value=(fp, fp if same else None)),
+                mock.patch.object(PD, "draw", calls.draw),
+                mock.patch.object(PD, "draw_stations", calls.draw_stations),
+                mock.patch.object(PD, "publish", side_effect=lambda *a: publish(prefs, *a)) as pub,
+                mock.patch.object(PD, "stations_changed", return_value=[]),
+                mock.patch.object(PD, "write_stations") as write,
+                mock.patch.object(PD, "write_station_map_pages") as pages,
+                mock.patch.object(PD, "write_fingerprint"),
+                contextlib.redirect_stdout(io.StringIO()),
+            ):
+                self.assertEqual(PD.run_publish(target), 0)
+            pages.assert_called_once()
+            return calls, pub.call_args.args[0], write.call_args.args[0]
+
+    def test_a_matching_fingerprint_draws_nothing(self) -> None:
+        calls, sheet_, sheets = self.run_publish(same=True)
+        self.assertEqual((calls.draw.call_count, calls.draw_stations.call_count), (0, 0))
+        self.assertEqual((sheet_, sheets), ("<sheet/>", {"barn.svg": "<barn/>"}))
+
+    def test_the_station_sheets_draw_once(self) -> None:
+        calls, sheet_, sheets = self.run_publish(same=False)
+        self.assertEqual((calls.draw.call_count, calls.draw_stations.call_count), (1, 1))
+        self.assertEqual((sheet_, sheets), ("<drawn sheet/>", {"barn.svg": "<drawn/>"}))
+
+    def test_a_moved_title_block_draws_the_station_sheets_again(self) -> None:
+        def publish(prefs, *_a):
+            PD.set_fields(prefs, "2026-12-21", 2)
+
+        calls, _sheet, _sheets = self.run_publish(same=True, publish=publish)
+        self.assertEqual(calls.draw_stations.call_count, 1)
+
+
+class OnMainBatch(unittest.TestCase):
+    def test_a_folder_is_read_in_two_git_calls_with_the_text_git_show_gives(self) -> None:
+        import subprocess
+
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            git = lambda *a: subprocess.run(["git", "-C", tmp, *a], capture_output=True, text=True, check=True)
+            git("init", "-q")
+            (repo / "s").mkdir()
+            (repo / "s/a.svg").write_bytes(b"<a>\r\n</a>\n")
+            (repo / "s/b.svg").write_text("<b/>\n")
+            (repo / "s/c.txt").write_text("c\n")
+            git("add", ".")
+            git("-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "x")
+            base = git("rev-parse", "HEAD").stdout.strip()
+            run = mock.Mock(wraps=subprocess.run)
+            with (
+                mock.patch.object(PD, "REPO", repo),
+                mock.patch.object(PD, "main_base", return_value=base),
+                mock.patch.dict(PD._MAIN_BLOBS, clear=True),
+                mock.patch.object(PD, "_MAIN_FOLDERS", set()),
+                mock.patch.object(PD.subprocess, "run", run),
+            ):
+                got = [PD.on_main(repo / "s" / n) for n in ("a.svg", "b.svg", "none.svg")]
+            self.assertEqual(got, ["<a>\n</a>\n", "<b/>\n", None])
+            self.assertEqual(run.call_count, 2)

@@ -15,7 +15,9 @@ A publish writes schematic-system-draft.fingerprint.json beside the SVG (fingerp
 the graphs, the merged view's layer files the plugin reads, the published SVG and station sheets, one sha256 each).
 While the fingerprint taken now equals it, --check skips the drawing; otherwise it draws, compares, and on a
 difference names the inputs that changed, the first differing lines of each sheet, and the commands to republish
-or preview. The station sheets draw in parallel (station_jobs). The station map pages are checked every time.
+or preview. A publish while it equals it (and the PDF is there) takes the published sheets as the drawing and
+draws only if it moves the title block. The station sheets draw once, in parallel (station_jobs). The station map
+pages are checked every time.
 --preview DIR draws the SVG and its PDF into DIR for the owner to look at; docs/ops, the layer files and the
 title block's date and revision are left alone.
 When the drawing itself (everything but the title block), or a station sheet's, differs from main's, publishing sets `date` to today and
@@ -138,10 +140,56 @@ def main_base() -> str:
     return base
 
 
+_MAIN_BLOBS: dict[tuple[str, str], bytes] = {}  # (base, path) -> the file's bytes on main
+_MAIN_FOLDERS: set[tuple[str, str, str]] = set()  # (base, folder, suffix) read into _MAIN_BLOBS
+
+
+def _read_folder_on_main(base: str, rel: str) -> None:
+    """Keep in _MAIN_BLOBS every file on main in `rel`'s folder with its suffix: one ls-tree and one cat-file --batch
+    in place of two git calls per file (the station sheets are read one by one). Keeps nothing on a git failure;
+    on_main then reads the file alone and names the failure."""
+    folder, suffix = rel.rpartition("/")[0], Path(rel).suffix
+    r = subprocess.run(
+        ["git", "-C", str(REPO), "ls-tree", "--name-only", base, "--", f"{folder}/" if folder else "."],
+        capture_output=True,
+    )
+    if r.returncode != 0:
+        return
+    names = [n for n in r.stdout.decode().splitlines() if n.endswith(suffix) and "/" not in n[len(folder) + 1 :]]
+    got: dict[tuple[str, str], bytes] = {}
+    if names:
+        cat = subprocess.run(
+            ["git", "-C", str(REPO), "cat-file", "--batch"],
+            input="".join(f"{base}:{n}\n" for n in names).encode(),
+            capture_output=True,
+        )
+        if cat.returncode != 0:
+            return
+        out, at = cat.stdout, 0
+        for n in names:
+            end = out.find(b"\n", at)
+            head = out[at:end].split()
+            if len(head) != 3 or head[1] != b"blob":
+                return
+            size = int(head[2])
+            got[(base, n)] = out[end + 1 : end + 1 + size]
+            at = end + 1 + size + 1
+    _MAIN_BLOBS.update(got)
+    _MAIN_FOLDERS.add((base, folder, suffix))
+
+
 def on_main(path: Path) -> str | None:
     """The file's text where this branch left main (None if it was not there). A git failure raises PublishError:
     read as "not there", it would count the revision from nothing."""
     base, rel = main_base(), path.relative_to(REPO).as_posix()
+    folder = (base, rel.rpartition("/")[0], Path(rel).suffix)
+    if (base, rel) not in _MAIN_BLOBS and folder not in _MAIN_FOLDERS:
+        _read_folder_on_main(base, rel)
+    if (base, rel) in _MAIN_BLOBS:
+        with contextlib.suppress(UnicodeDecodeError):
+            return _MAIN_BLOBS[(base, rel)].decode().replace("\r\n", "\n").replace("\r", "\n")  # as text=True reads it
+    elif folder in _MAIN_FOLDERS:
+        return None  # git read the commit's folder; the path is not in it
     r = _git("ls-tree", "--name-only", base, "--", rel)
     if r.returncode == 0 and not r.stdout.strip():
         return None  # git read the commit; the path is not in it
@@ -170,9 +218,7 @@ def plugin() -> Path:
         raise PluginMissing(
             "schematic-maps plugin not found: run git submodule update --init external/model-railroad-skills"
         )
-    git = lambda *a: subprocess.run(["git", *a], capture_output=True, text=True).stdout.strip()
-    have = git("-C", str(sub), "rev-parse", "HEAD")
-    pinned = git("-C", str(REPO), "ls-files", "-s", "external/model-railroad-skills").split()[1]
+    have, pinned = _submodule_commits(REPO)
     if have != pinned:
         raise PluginMissing(
             f"submodule is at {have[:8]}, pinned {pinned[:8]}: run git submodule update, "
@@ -180,6 +226,14 @@ def plugin() -> Path:
         )
     print(f"plugin: submodule at {have[:8]}")
     return p
+
+
+@functools.cache
+def _submodule_commits(repo: Path) -> tuple[str, str]:
+    """(the submodule's HEAD, its pinned commit), asked of git once per run (plugin() is called by each step)."""
+    git = lambda *a: subprocess.run(["git", *a], capture_output=True, text=True).stdout.strip()
+    have = git("-C", str(repo / "external/model-railroad-skills"), "rev-parse", "HEAD")
+    return have, git("-C", str(repo), "ls-files", "-s", "external/model-railroad-skills").split()[1]
 
 
 def cache_env():
@@ -364,8 +418,7 @@ def compare_drawing():
     """(sheet current, [station sheets that differ]) for --check. When the fingerprint of the drawing's inputs and the
     published sheets equals the committed one, nothing is drawn; otherwise both are drawn and compared, and a
     difference is explained (report_failure)."""
-    committed = read_fingerprint()
-    fp = fingerprint(pinned_commit()) if plugin() else None
+    fp, committed = fingerprints()
     if _same(fp, committed):
         print(f"drawing inputs and sheets match {FINGERPRINT.name}: not drawn again")
         return True, []
@@ -380,6 +433,17 @@ def compare_drawing():
     else:
         report_failure(fp, committed, sheet, [(n, sheets.get(n)) for n in differ])
     return same, differ
+
+
+def fingerprints():
+    """(the drawing fingerprint taken now, the committed one); PluginMissing without the plugin."""
+    committed = read_fingerprint()
+    return (fingerprint(pinned_commit()) if plugin() else None), committed
+
+
+def published_stations() -> dict[str, str]:
+    """{file name: SVG} of the station sheets in docs/ops/stations, as draw_stations returns them."""
+    return {f.name: f.read_text() for f in sorted(STATIONS.glob("*.svg"))} if STATIONS.exists() else {}
 
 
 def draw() -> str:
@@ -605,8 +669,16 @@ def run_publish(target: Path) -> int:
     site_views = site_views_that_build()
     kept = {p: p.read_text() for p in (prefs.path,)}  # put back if anything below fails
     try:
-        publish(draw(), target, prefs, kept[prefs.path], stations_changed(draw_stations()))
-        write_stations(draw_stations(), STATIONS)
+        if _same(*fingerprints()) and (OUT / "schematic-system-draft.pdf").exists():
+            # why: the fingerprint covers the inputs, the plugin pin and the published sheets: a drawing equals them
+            print(f"drawing inputs and sheets match {FINGERPRINT.name}: the published sheets stand for the drawing")
+            sheet, sheets = target.read_text(), published_stations()
+        else:
+            sheet, sheets = draw(), draw_stations()
+        publish(sheet, target, prefs, kept[prefs.path], stations_changed(sheets))
+        if prefs.path.read_text() != kept[prefs.path]:
+            sheets = draw_stations()  # publish set the title block's date and revision: the station sheets carry it
+        write_stations(sheets, STATIONS)
         print(f"wrote the station sheets in {STATIONS.relative_to(REPO)}")
         write_station_map_pages(site_views)
         write_fingerprint()
