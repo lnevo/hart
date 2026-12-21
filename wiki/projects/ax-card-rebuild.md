@@ -1,6 +1,6 @@
 # AX card rebuild (2026-12-21)
 
-Status: planned (2026-12-21). No lane started. The build waits until after the audit fixes (owner code freeze) unless the owner says otherwise.
+Status: decided (2026-12-21); floor and lift for the new series open. No lane started. The build waits until after the audit fixes (owner code freeze) unless the owner says otherwise.
 
 Goal: The Agent experience (AX) card measures what a session lives through: context, waits, blocks, hand-offs and tool choice. Overall holds no agent measure; it is the other cards plus the factory areas no card covers.
 
@@ -43,20 +43,20 @@ All in `factory/agent/report_cards_v2.toml`.
 | Context | Share of turns above 200k context | `ctx_measure.py` | Exists. Main sessions only |
 | Context | Context percent at hand-off | note and coordinator events | Partly. No hook checks a brief carries it |
 | Context | Clears refused, with the reason | `clear_session.py` prints to stderr only | Missing: log one row per refusal |
-| Context | Start-up load in words | `measures.py` | Exists, retired as a word count (decision 3) |
+| Context | Start-up load in words | `measures.py` | Exists, retired as a word count (decision 4) |
 | Self-sufficient | `lane_first_time_share` | lane events | Exists |
 | Self-sufficient | `make ready` first-time share and attempts per PR | ready events | Exists, no reader. 111 passed, 26 failed today |
 | Self-sufficient | `stops_per_100_launches` (moved) | stop events | Exists. 9 in the window |
 | Self-sufficient | Stuck waits: slot wait seconds and holder | `capacity.py` prints only | Missing: one event per slot take |
 | Self-sufficient | Idle with work waiting | `pr_unlanded.py`, `project_idle.py`, session-watch | Partly. Computed live, no event |
-| Self-sufficient | Owner reminders | none | Missing. Scripted stand-in: minutes idle with work waiting (decision 5) |
+| Self-sufficient | Owner reminders | none | Missing. Scripted stand-in: minutes idle with work waiting (decision 4) |
 | Self-sufficient | Peer asked after a permission denial | transcripts | Missing. The denial marker is not identified |
 | Self-sufficient | Leftovers, stale rows, passed ETAs, unprompted questions | existing | Exist |
 | Claude features | `general_purpose_share` (moved) | launch events | Exists. 2.2% chosen; 23.7% with skill forks |
 | Claude features | Named agents without `maxTurns` | `measures.py` | Exists, unscored |
 | Claude features | Skills never invoked in 30 days, over 1,000 words | sizes in `measures.py` | Sizes exist; invocation count missing |
 | Claude features | Hooks: blocks per 100 launches, hook errors | `blocks.jsonl` | Blocks exist; hook errors missing (`context_gauge.py` prints to stderr) |
-| Claude features | Clears done by the session itself | `~/.cache/hart/clear/<pid>.json` | Data exists; no self-clear tool yet (decision 4) |
+| Claude features | Clears done by the session itself | `~/.cache/hart/clear/<pid>.json` | Data exists; no self-clear tool yet (decision 3) |
 | Claude features | Heavy jobs off the Mac, API job success | `launch-log.tsv`, `api-jobs/` | Exists, unscored. Cloud sessions have no local log |
 | Work done once | CI runs per PR branch | `gh run list` | Data exists; no script (1.97 at baseline, by hand) |
 | Work done once | Minutes from `make ready` start to merge, per lane | ready, land, merge events | Exists, no reader. Replaces the duplicate CI median |
@@ -92,7 +92,7 @@ Code impact: `score()` computes each card from flat measures in one pass. A comp
 
 ## Order of work
 
-1. Owner decisions below (R64 gates everything).
+1. Owner decisions (done 2026-12-21).
 2. Move the misplaced measures and drop the duplicate (no new data).
 3. Add readers for data that exists: compactions, late clears, big turns, ready first-time share, blocks per launch, self-clears, orient time.
 4. Add the missing logs: slot waits, clear refusals, idle with work waiting, hook errors, skill invocations.
@@ -102,24 +102,23 @@ Code impact: `score()` computes each card from flat measures in one pass. A comp
 
 ## Owner decisions
 
-All open. The recommended option is first.
+Decided by the owner on 2026-12-21 (18:42). Each took the recommended option.
 
-1. Baseline for the new AX card (R64): A shadow it 7 days, then start a new series at its measured value with a new floor and no lift (recommended). B land at the A+ floor with a lift, which hides the drop. C rescale the history.
-2. Shape of Overall: A a Factory card of its own, and Overall is the plain mean of five cards (recommended). B Overall is the four cards plus the Factory areas, each weight 1, so the cards are under half of it.
-3. Start-up words (the `AGENTS.md` chain and memory), retired 12-13 as word counts: A score one figure, the words a session loads at start, under Context (recommended). B keep them unscored.
-4. Self-clear: A allow it at a milestone and score the share of clears done without a peer, which removes the "never clears itself" prose (recommended). B keep peer-only clears and make that a ruling.
-5. Owner reminders: A score the scripted stand-in, minutes idle with work waiting (recommended). B add a one-word owner command that logs a reminder; exact, but it costs the owner a step.
+1. Baseline for the new AX card (R64): shadow the new card for 7 days first. Owner: "we can shadow it so we have time to lift it up first". The weak measures are fixed during the shadow week, before the new card replaces the old one. The new series starts after that. Its floor and lift are open and are set then.
+2. Shape of Overall: a Factory card of its own. Overall is the plain mean of five cards and has no measures.
+3. Self-clear: allowed at a milestone (lane U-self-clear). Score the share of clears done without a peer. The "never clears itself" prose is removed later in the build.
+4. Scripted stand-ins: minutes idle with work waiting stand in for owner reminders, and one start-up words figure is scored under Context.
 
 ## Lanes
 
 | Lane | Work | Agent | Starts after | PR | State |
 |---|---|---|---|---|---|
-| A1 | Move four measures, drop the duplicate, fix leftover counts for live locks | tool-fixer | Decision 1, audit fixes | | Not started |
+| A1 | Move four measures, drop the duplicate, fix leftover counts for live locks | tool-fixer | Audit fixes | | Not started |
 | A2 | Readers for data that exists | tool-fixer | A1 | | Not started |
 | A3 | Missing logs: slot waits, clear refusals, idle with work waiting, hook errors, skill invocations | tool-fixer | A1 | | Not started |
 | A4 | Shadow the new AX card for 7 days | process-engineer | A2, A3 | | Not started |
-| A5 | Overall composite and Factory areas | tool-fixer | Decision 2, A4 | | Not started |
-| A6 | Floors and publish | process-engineer | A4, A5, R59 ruling | | Not started |
+| A5 | Overall composite and Factory areas | tool-fixer | A4 | | Not started |
+| A6 | Floors and publish | process-engineer | A4, A5, owner ruling on floor and lift (R59, R64) | | Not started |
 
 ## Not checked
 
