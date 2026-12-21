@@ -5,6 +5,7 @@ from __future__ import annotations
 import functools
 import os
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 from types import ModuleType
 
@@ -86,13 +87,14 @@ def gone_words(tree, main: str) -> str:
     return f"branch {tree.branch} kept: it has commits on no remote branch and not on the main checkout's branch"
 
 
+@dataclass(frozen=True)
+class Lift:
+    force_lock: bool = False
+    save_patch: Path | bool = False  # why: a Path is where the patch goes (the tests'); True is the default folder
+
+
 def remove_named(
-    wt: ModuleType,
-    target: str,
-    force_lock: bool = False,
-    cwd: str | None = None,
-    busy: Busy | None = None,
-    save_patch: Path | bool = False,
+    wt: ModuleType, target: str, lift: Lift = Lift(), cwd: str | None = None, busy: Busy | None = None
 ) -> tuple[bool, str]:
     # why: `wt` is the worktrees module (it imports this file lazily); its rules and the tests' patches apply here
     cwd = os.path.realpath(cwd or os.getcwd())
@@ -102,8 +104,8 @@ def remove_named(
     if wt.inside(tree.path, [cwd]):
         return False, f"kept {tree.path}: it holds the current folder; run make wt-rm from another checkout"
     busy = busy or Busy.scan()
-    why = refusal(wt, tree, force_lock, busy, allow_dirty=bool(save_patch))
-    changes, saved, why = (None, None, why) if why else prepare(wt, tree, main, save_patch)
+    why = refusal(wt, tree, lift.force_lock, busy, allow_dirty=bool(lift.save_patch))
+    changes, saved, why = (None, None, why) if why else prepare(wt, tree, main, lift.save_patch)
     if why:
         return False, f"kept {tree.path}: {why}"
     tree.note = worktree_rules.Note(worktree_rules.NO_PR)  # why: branch_delete_flag then gives -D only once pushed
@@ -120,7 +122,7 @@ def remove_named(
 
 
 def cli(wt: ModuleType, target: str, force_lock: bool, save_patch: bool = False) -> int:
-    removed, line = remove_named(wt, target, force_lock, save_patch=save_patch)
+    removed, line = remove_named(wt, target, Lift(force_lock, save_patch))
     print(line, file=None if removed else sys.stderr)
     return 0 if removed else 1
 

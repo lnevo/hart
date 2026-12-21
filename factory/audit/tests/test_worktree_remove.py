@@ -51,7 +51,7 @@ class RemoveNamed(unittest.TestCase):
         )  # why: no process scan; a test's own processes never sit in the tmp folder
         self.patches = Path(self.base, "patches")
         return worktree_remove.remove_named(
-            WT, target, force_lock, cwd or self.base, idle, save_patch=self.patches if save_patch else False
+            WT, target, worktree_remove.Lift(force_lock, self.patches if save_patch else False), cwd or self.base, idle
         )
 
     def push_branch(self) -> None:
@@ -410,7 +410,7 @@ class RemoveNamed(unittest.TestCase):
 
     def test_a_process_in_the_worktree_keeps_it(self) -> None:
         held = WT.Busy([(1, self.wt)], me=os.getpid())
-        removed, line = worktree_remove.remove_named(WT, "x", False, self.base, held)
+        removed, line = worktree_remove.remove_named(WT, "x", worktree_remove.Lift(), self.base, held)
         self.assertFalse(removed)
         self.assertIn("process 1 runs in it", line)
 
