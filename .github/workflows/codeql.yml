@@ -1,0 +1,62 @@
+# CodeQL code scanning, as an advanced setup in place of the repository's default setup (which cannot filter by path:
+# it scanned on every pull request push, docs-only ones too, about 130 runs a day, and every push to main, about 64).
+# Same languages and the same default query suite as the default setup. It runs on a push to main and on a pull request
+# into main only when a file CodeQL reads changed (code, the inline scripts in HTML, the workflows themselves), and once
+# a week on main as the default setup did. A superseded pull request run is cancelled. Not a required check: main's
+# only required status is `check`, so a skipped run holds nothing up. To switch over, turn the default setup off first
+# (Settings > Code security > CodeQL analysis > Switch to advanced, or
+# `gh api -X PATCH repos/lnevo/hart/code-scanning/default-setup -f state=not-configured`): GitHub refuses a SARIF
+# upload from this workflow while the default setup is on.
+name: CodeQL
+on:
+  push:
+    branches: [main]
+    paths:
+      - "**/*.py"
+      - "**/*.js"
+      - "**/*.mjs"
+      - "**/*.cjs"
+      - "**/*.ts"
+      - "**/*.html"
+      - ".github/workflows/**"
+      - ".github/actions/**"
+  pull_request:
+    branches: [main]
+    paths:
+      - "**/*.py"
+      - "**/*.js"
+      - "**/*.mjs"
+      - "**/*.cjs"
+      - "**/*.ts"
+      - "**/*.html"
+      - ".github/workflows/**"
+      - ".github/actions/**"
+  schedule:
+    - cron: "41 5 * * 1"
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('codeql-pr-{0}', github.event.pull_request.number) || format('codeql-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  analyze:
+    name: analyze (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [actions, javascript-typescript, python]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          category: /language:${{ matrix.language }}
