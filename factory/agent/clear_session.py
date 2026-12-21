@@ -348,8 +348,7 @@ def input_empty(screen: str, hint: bool = True) -> bool:
 
 
 def recap_cleared(pid: int, w: World) -> str:
-    # why: the owner's own /clear can use the marker first; the hook wrote the new session as 'by'; the registry
-    # shows it, or still the old one while the new transcript derives from the old (registry lag)
+    # why: the owner's /clear can use the marker first; 'by' is the new session, shown now or derived (registry lag)
     marker = read_json(marker_path(pid, w.env)) or {}
     new, old = str(marker.get("by") or ""), str(marker.get("session") or "")
     if not marker.get("used") or not new or marker.get("pid") != pid:
