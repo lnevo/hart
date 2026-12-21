@@ -508,6 +508,26 @@ class ReviewRoundTwo(unittest.TestCase):
                 self.assertEqual((guard.repo_problem(command, self.repo, self.repo) or ("",))[0], "private-name")
 
 
+class ReviewRoundThree(unittest.TestCase):
+    # why: PR 2956 review round 3, the plain forms kept by the owner 13:31 (evasions are out of scope)
+    def test_cd_to_an_unshown_target_keeps_the_cwd_for_push_to_main(self) -> None:
+        repo = git_repo(self)
+        done = run(MAIN_GUARD, 'cd "$(git rev-parse --show-toplevel)" && git push', repo)
+        self.assertEqual(done.returncode, 2, done.stderr)
+        self.assertIn("[push-to-main]", done.stderr)
+
+    def test_gh_delete_and_remove_verbs_block_a_subagent(self) -> None:
+        sub = load(SUBAGENT_GUARD, "hart_subagent_guard_review_three")
+        for command in (
+            "gh repo deploy-key delete 12",
+            "gh repo autolink delete 3",
+            "gh secret remove X",
+            "gh variable remove X",
+        ):
+            with self.subTest(command=command):
+                self.assertTrue(sub.problem(command).startswith("[gh-write]"), command)
+
+
 class WentOn(unittest.TestCase):
     def setUp(self) -> None:
         tmp = tempfile.TemporaryDirectory()

@@ -565,7 +565,8 @@ def repo_problems(command: str, cwd: str, project: str) -> Iterator[Found]:
     commands = acts.commands(command)
     for cmd in commands:
         words = list(cmd.words)
-        if acts.program(cmd) == "cd" and len(words) == 2 and not cmd.scope:
+        # why: a cd target the text does not show ($(git rev-parse --show-toplevel)) keeps the cwd: it may be main
+        if acts.program(cmd) == "cd" and len(words) == 2 and not cmd.scope and not re.search(r"[$`]", words[1]):
             cwd = os.path.join(cwd, os.path.expanduser(words[1]))
             continue
         branched = branched or branches(words)
