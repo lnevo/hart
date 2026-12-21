@@ -595,7 +595,7 @@ class New(Repo):
             self.assertEqual(self.run_submodules(path, env)[0], 0)  # checked out already: left alone
 
     def test_make_wt_submodules_runs_the_submodules_command_on_the_current_folder(self) -> None:
-        dry = subprocess.run(["make", "-n", "wt-submodules"], cwd=ROOT, capture_output=True, text=True, timeout=60)
+        dry = subprocess.run(["make", "--no-print-directory", "-n", "wt-submodules"], cwd=ROOT, capture_output=True, text=True, timeout=60)
         self.assertEqual(dry.returncode, 0, dry.stderr)
         self.assertRegex(dry.stdout.strip(), r"factory/agent/worktrees\.py submodules$")
 

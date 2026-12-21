@@ -628,7 +628,7 @@ class Wait(unittest.TestCase):
     def test_the_make_target_quotes_timeout_and_reads_wait_as_a_flag(self) -> None:
         def dry(*assigns: str) -> str:
             out = subprocess.run(
-                ["make", "-n", "capacity", *assigns], cwd=hartlib.root.REPO_ROOT, capture_output=True, text=True
+                ["make", "--no-print-directory", "-n", "capacity", *assigns], cwd=hartlib.root.REPO_ROOT, capture_output=True, text=True
             )
             return out.stdout.strip()
 
