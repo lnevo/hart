@@ -15,7 +15,7 @@ Run at the top of an agent worktree (under .claude/worktrees/); each step stops 
    so the same command runs again after a fix.
 3. Merge the branch's own origin tip when HEAD lacks it (update-branch), then `origin/main` only when both changed a
    shared file (merging.md). A conflict aborts, stops and writes a friction event (events.py).
-4. After the merge, fast_checks runs CHECKS (manifest, pipeline map, mypy, habits, py sizes, ruff, make static), then
+4. After the merge, fast_checks runs CHECKS (manifest, mypy, habits, py sizes, ruff, make static with the map), then
 5. ux changed pages and public text (CI alone runs the report cards gate); failures print together, then
    changed_tests.py and github_parity.py. CHECKS and the tests always run on the Mac (D1220-2b96 A).
 6. Commit changed regenerated outputs by name; push to the branch's own name (`-u`, never forced) unless origin moved.

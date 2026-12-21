@@ -196,6 +196,15 @@ class Parity(unittest.TestCase):
         made = next(s.argv for s in ready_tools.CHECKS if s.name == "make static")
         self.assertEqual((*ready_tools.STATIC_WITHOUT, *ready_tools.STATIC_REPEATS), made)
 
+    def test_the_pipeline_map_check_runs_once_in_make_static(self) -> None:
+        # why: D1220-2b96 A item 6; CHECKS ran build_pipeline_map.py --check and make static ran it again
+        static = {line.split()[0]: step_script(line) for line in manifest_lines("--group", "static")}
+        script = static.get("pipeline-map")
+        self.assertEqual("factory/repo/build_pipeline_map.py", script)
+        self.assertNotIn("pipeline-map", ready_tools.STATIC_REPEATS)
+        self.assertEqual([], [s.name for s in ready_tools.CHECKS if script in s.argv])
+        self.assertIn("pipeline-map", self.covered)
+
     def test_the_known_ci_scripts_are_there(self) -> None:
         scripts = ci_scripts()
         for script in (CHECK_SH, GUARDS_SH, "factory/agent/report_cards_gate.py", *NOT_CHECKS):
@@ -340,6 +349,12 @@ class NoWindowsRerun(ReadyCase):
 
 
 class DefaultPortal(unittest.TestCase):
+    def setUp(self) -> None:
+        # why: no golden site build here, so check.sh's portal job runs (test_ready_golden_portal covers the other way)
+        patch = mock.patch.object(ready_tools, "golden_site", lambda _repo: None)
+        patch.start()
+        self.addCleanup(patch.stop)
+
     def runs(self, code: int, out: str) -> tuple[list[tuple[str, ...]], Any]:
         ran: list[tuple[str, ...]] = []
 

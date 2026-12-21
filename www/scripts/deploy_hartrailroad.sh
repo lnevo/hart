@@ -10,7 +10,8 @@
 # HEAD ended red, and waits for a run still going when the changes need it (tools/hosts/deploy/ci_wait.py --site).
 # robots.txt, llms.txt and sitemap.xml come from the build (they replace the panel's robots.txt).
 # --portal builds the status portal (factory/status/build.py, ADR-040 amendment of 2026-11-30) and copies only its data,
-# status/data/*.json, never the pages; cron runs it every minute, under its own lock (a run still going skips the minute).
+# status/data/*.json, never the pages; cron runs it every minute, under its own lock (a run still going skips the minute),
+# and it builds nothing while factory/agent/portal_skip.py finds its inputs unchanged within 3 minutes (D1220-2b96 A).
 # It copies nothing unless status/ asks for a login, nothing when the built data is unchanged since the last upload (D1215-b904),
 # and the site deploy never deletes status/.
 # Only top-level *.json files in data/ go up; any other file there needs the script changed.
@@ -130,6 +131,15 @@ if [[ -n "$PORTAL" ]]; then
   # why: the dispatch desk's optional snapshot (D1215-10cf) runs detached, so it never slows or fails this run; the helper exits quietly when the private tick.sh is absent
   [[ -n "$PAGES" || ! -f "$ROOT/scripts/desk_tick.sh" ]] || nohup /bin/bash "$ROOT/scripts/desk_tick.sh" >/dev/null 2>&1 </dev/null &
   step_done start
+  # why: D1220-2b96 A; the minute build is skipped while its watched inputs are unchanged and the last build is under
+  # 3 minutes old (factory/agent/portal_skip.py); only its exit 3 skips, a crash builds
+  if [[ -z "$PAGES" ]]; then
+    skip_rc=0
+    skip_line="$(python3 "$REPO/factory/agent/portal_skip.py" check --repo "$REPO")" || skip_rc=$?
+    [[ -z "$skip_line" ]] || echo "$skip_line"
+    step_done inputs
+    [[ "$skip_rc" -ne 3 ]] || exit 0
+  fi
   WORK="$(mktemp -d)"
   python3 "$REPO/factory/status/build.py" "$WORK/status"
   chmod -R u+rwX,go+rX,go-w "$WORK/status"
@@ -172,6 +182,7 @@ if [[ -n "$PORTAL" ]]; then
     step_done hash
     if [[ -n "$now" && -f "$last" && "$(cat "$last")" == "$now" && -n "$pages_now" && -f "$pages_last" && "$(cat "$pages_last")" == "$pages_now" ]]; then
       echo "portal: unchanged since the last upload, no upload"
+      python3 "$REPO/factory/agent/portal_skip.py" done || true
       exit 0
     fi
   fi
@@ -198,6 +209,7 @@ if [[ -n "$PORTAL" ]]; then
   "$RSYNC" -az --delete --include='*.json' --exclude='*' -e "ssh -o UserKnownHostsFile=$known -o StrictHostKeyChecking=yes" "$WORK/status/data/" "${DEST}status/data/"
   step_done upload
   mkdir -p "$cache" && echo "$now" >"$last.new" && mv "$last.new" "$last"
+  python3 "$REPO/factory/agent/portal_skip.py" done || true
   exit 0
 fi
 

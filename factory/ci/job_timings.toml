@@ -52,6 +52,11 @@ script = "factory/agent/housekeeping.py"
 when = "launchd, hourly; make housekeeping"
 
 [[job]]
+name = "golden-warm"
+script = "factory/agent/golden_warm.py"
+when = "after make land and the hourly housekeeping fast-forward the main checkout"
+
+[[job]]
 name = "session-watch"
 script = "factory/agent/session_watch.py"
 when = "launchd, every few minutes; make session-watch"
