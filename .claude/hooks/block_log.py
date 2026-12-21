@@ -8,14 +8,15 @@ line saying to stop. The log line goes to ~/.cache/hart/hooks/blocks.jsonl (HART
 holds the local time with its offset, the hook, the rule id, the session id and the command's first COMMAND_CHARS
 characters with secrets redacted.
 
-Only a call that Claude Code started is logged: its payload carries a session_id, and a test's payload does not, so
-the guard tests leave the log alone. Nothing that goes wrong here reaches the hook: a failure leaves the block
-standing. The file is appended to and never trimmed.
+Only a call Claude Code started (a session_id) is logged; the file is appended to, never trimmed. A rule blocks only
+when guards.json has a row for its id; an unlisted id prints one line and passes; an unreadable registry blocks.
+went_on: the next Bash call allowed within WENT_ON_WINDOW s of a block adds a row to went_on.jsonl.
 """
 
 from __future__ import annotations
 
 import datetime
+import functools
 import json
 import os
 import re
@@ -25,6 +26,10 @@ from typing import NamedTuple
 
 LOG_ENV = "HART_BLOCK_LOG"
 DEFAULT_LOG = os.path.join("~", ".cache", "hart", "hooks", "blocks.jsonl")
+REGISTRY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "guards.json")
+WENT_ON_NAME = "went_on.jsonl"
+WENT_ON_WINDOW = 300
+WENT_ON_TAIL = 65536
 COMMAND_CHARS = 1000
 SHOWN_CHARS = 120
 REPEAT_WINDOW = 600
@@ -62,21 +67,38 @@ def redact(text: str) -> str:
     return SECRET.sub("[redacted]", text)
 
 
-def last_block_age(session: str, hook: str, rule: str, now: datetime.datetime) -> int | None:
+def tail_rows(path: str, size: int) -> list[dict]:
     try:
-        with open(log_path(), "rb") as f:
+        with open(path, "rb") as f:
             f.seek(0, os.SEEK_END)
-            f.seek(max(0, f.tell() - TAIL_BYTES))
+            f.seek(max(0, f.tell() - size))
             lines = f.read().decode("utf-8", "replace").splitlines()
     except OSError:
-        return None
-    for line in reversed(lines):
+        return []
+    rows = []
+    for line in lines:
         try:
             row = json.loads(line)
-            if (row.get("session"), row.get("hook"), row.get("rule")) != (session, hook, rule):
-                continue
-            age = (now - datetime.datetime.fromisoformat(row["at"])).total_seconds()
-        except (ValueError, TypeError, KeyError, AttributeError):
+        except ValueError:
+            continue
+        if isinstance(row, dict):
+            rows.append(row)
+    return rows
+
+
+def age_of(row: Mapping[str, object], now: datetime.datetime) -> float | None:
+    try:
+        return (now - datetime.datetime.fromisoformat(str(row["at"]))).total_seconds()
+    except (ValueError, TypeError, KeyError):
+        return None
+
+
+def last_block_age(session: str, hook: str, rule: str, now: datetime.datetime) -> int | None:
+    for row in reversed(tail_rows(log_path(), TAIL_BYTES)):
+        if (row.get("session"), row.get("hook"), row.get("rule")) != (session, hook, rule):
+            continue
+        age = age_of(row, now)
+        if age is None:
             continue
         return int(age) if 0 <= age <= REPEAT_WINDOW else None
     return None
@@ -119,7 +141,70 @@ def log_block(payload: object, hook: str, rule: Callable[[], str], command: str 
     return True
 
 
+@functools.cache
+def registry(path: str = REGISTRY) -> Mapping[str, Mapping[str, object]]:
+    with open(path, "rb") as f:
+        rows = json.load(f).get("guard", [])
+    return {str(row["id"]): row for row in rows}
+
+
+def went_on_path() -> str:
+    return os.path.join(os.path.dirname(log_path()), WENT_ON_NAME)
+
+
+def act_keys(text: str) -> set[tuple[str, str]]:
+    # why: went on means the same act ran after all (program and first operand), not just any next call such as ls
+    import acts  # noqa: PLC0415 - why: only a session with a fresh block parses here
+
+    keys = set()
+    for cmd in acts.commands(text):
+        rest = [w for w in cmd.words[1:] if not w.startswith("-")]
+        if acts.program(cmd):
+            keys.add((acts.program(cmd), rest[0] if rest else ""))
+    return keys
+
+
+def went_on(payload: object, command: str) -> bool:
+    # why: the same command is skipped: a hook running beside main_guard may block the call main_guard allows
+    try:
+        session = session_of(payload)
+        if not session:
+            return False
+        now = datetime.datetime.now().astimezone()
+        last = next((r for r in reversed(tail_rows(log_path(), WENT_ON_TAIL)) if r.get("session") == session), None)
+        if not last or last.get("command") == redact(command)[:COMMAND_CHARS]:
+            return False
+        age = age_of(last, now)
+        if age is None or not 0 <= age <= WENT_ON_WINDOW:
+            return False
+        if not act_keys(str(last.get("command") or "")) & act_keys(command):
+            return False
+        path = went_on_path()
+        if any(r.get("session") == session and r.get("block_at") == last["at"] for r in tail_rows(path, WENT_ON_TAIL)):
+            return False
+        row = {"at": now.isoformat(timespec="seconds"), "session": session, "after": last.get("rule"),
+               "hook": last.get("hook"), "block_at": last["at"]}  # fmt: skip
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(json.dumps(row) + "\n")
+    except Exception:  # noqa: BLE001 - why: a report row never changes what the hook decided
+        return False
+    return True
+
+
+def listed(rule_id: str, hook: str) -> bool:
+    # why: an unreadable registry counts as listed, so refuse blocks (fails closed)
+    try:
+        if rule_id in registry():
+            return True
+    except Exception:  # noqa: BLE001
+        return True
+    print(f"{hook}: rule {rule_id} has no row in .claude/hooks/guards.json, so it does not block", file=sys.stderr)
+    return False
+
+
 def refuse(payload: object, guard: Guard, rule_id: str, command: str, why: str = "") -> int:
+    if not listed(rule_id, guard.hook):
+        return 0
     try:
         rule = guard.rules[rule_id]
         session = session_of(payload)

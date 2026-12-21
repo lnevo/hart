@@ -1117,9 +1117,33 @@ label = "block_log.py"
 kind = "generator"
 status = "live"
 path = ".claude/hooks/block_log.py"
-desc = "Shared by main_guard, edit_guard and subagent_guard: the refusal message (BLOCKED [rule id] command, why, Do instead, a variant note; a repeat of the rule in the session within 10 minutes leads with a line saying to stop) and one JSONL line per refused command (time, hook, rule id, session, the first 1000 characters of the command with secrets redacted) in ~/.cache/hart/hooks/blocks.jsonl."
+desc = "Shared by main_guard, edit_guard and subagent_guard: a rule blocks only when guards.json has a row for its id (an unlisted id prints one line and passes; an unreadable registry blocks); the refusal message (BLOCKED [rule id] command, why, Do instead, a variant note; a repeat of the rule in the session within 10 minutes leads with a line saying to stop) and one JSONL line per refused command (time, hook, rule id, session, the first 1000 characters of the command with secrets redacted) in ~/.cache/hart/hooks/blocks.jsonl. went_on: the next Bash call main_guard allows in the same session within 5 minutes of a block, other than the blocked command, adds {at, session, after, hook, block_at} to went_on.jsonl beside the log."
 links = [
   { to = "factory/agent/friction.py", label = "block log" },
+  { to = "factory/agent/agent_outcomes.py", label = "went_on.jsonl" },
+]
+
+[[node]]
+id = ".claude/hooks/guards.json"
+label = "guard registry"
+kind = "structured"
+status = "live"
+path = ".claude/hooks/guards.json"
+desc = "The guards that may block a call (guard cut, DESIGN.md section 1): one row per rule id with the act it stops, the rulings it enforces (or the owner's Q1 answer), where it runs and the programs it matches. block_log.refuse lets a rule block only with a row; test_guards_rules.py holds one real act per row."
+links = [
+  { to = ".claude/hooks/block_log.py" },
+]
+
+[[node]]
+id = ".claude/hooks/acts.py"
+label = "acts.py"
+kind = "generator"
+status = "live"
+path = ".claude/hooks/acts.py"
+desc = "What one command does, for the kept guards (main_guard, subagent_guard, yardmaster, private_paths): the commands a line runs with known values spelled in (rough split when it cannot parse), the program name (a word the text does not show is none, so it is allowed), an HTTP client's words or an interpreter's inline code (-c, -e or a heredoc on its stdin), the text of the command's own part, the commands piping into it, an scp or rsync host operand and the files its redirects write. A heredoc for cat, a string or a file being written is not an act. Tests: factory/audit/tests/test_guards_rules.py."
+links = [
+  { to = ".claude/hooks/main_guard.py" },
+  { to = ".claude/hooks/subagent_guard.py" },
 ]
 
 [[node]]
@@ -2139,20 +2163,9 @@ label = "block_split.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/block_split.py"
-desc = "Lane S-L4, read-only: sorts each line of the guard block log (~/.cache/hart/hooks/blocks.jsonl) real (the guard stopped what a ruling or the subagent rules forbid: a commit, stash, branch change, push, pkill -f, the main checkout) or false (a legitimate command, such as an edit script whose strings name git, a restore of the agent's own file, a value set in the same line) by the command's shape per rule (block_shapes.csv); a line with no command or an unlisted rule is not sorted, and one from a test session (no UUID) counts as a test. A shape is a regex on the logged command, so the split is an estimate; the sample behind it is in the S-L4 PR."
+desc = "Read-only: reads the guard block log (~/.cache/hart/hooks/blocks.jsonl) and its went_on.jsonl rows and counts lines per hook and rule; a line from a test session (no UUID) counts as a test, any other is unknown until the transcripts sort it (friction.py). The hand-kept command shapes (block_shapes.csv) were retired by the guard cut (DESIGN.md section 2): the went-on share per guard in agent_outcomes.py replaced them."
 links = [
-  { to = "factory/agent/agent_outcomes.py", label = "blocks.real and false" },
-]
-
-[[node]]
-id = "factory/agent/block_shapes.csv"
-label = "guard block shapes"
-kind = "structured"
-status = "live"
-path = "factory/agent/block_shapes.csv"
-desc = "Hand-kept shapes for block_split.py: per guard rule, in order, a kind (real or false) and a regex on the logged command; the first that matches decides."
-links = [
-  { to = "factory/agent/block_split.py" },
+  { to = "factory/agent/agent_outcomes.py", label = "block rows" },
 ]
 
 [[node]]

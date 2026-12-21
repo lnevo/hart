@@ -4,6 +4,8 @@ import re
 from collections.abc import Sequence
 from typing import Any
 
+import acts
+
 from block_log import Rule
 
 KEY_NAMES = ("id_rsa", "id_dsa", "id_ecdsa", "id_ed25519")
@@ -51,15 +53,17 @@ RULES = {
 }
 
 
-def sends_out(commands: Sequence[Any]) -> bool:
-    for cmd in commands:
-        words = list(getattr(cmd, "words", ()) or ())
-        head = re.split(r"[/\\]", words[0].removeprefix("="))[-1] if words else ""
-        if head in OUTWARD or (head == "git" and "push" in words[1:]):
-            return True
-    return False
+def sends_out(words: Sequence[str]) -> bool:
+    head = re.split(r"[/\\]", words[0].removeprefix("="))[-1] if words else ""
+    return head in OUTWARD or (head == "git" and "push" in words[1:])
 
 
 def problem(command: str, commands: Sequence[Any]) -> tuple[str, str] | None:
-    found = secret_in(command) if sends_out(commands) else None
-    return ("private-folder", "the command names a secret file and sends data out") if found else None
+    # why: R26 keeps the old reach: in a line that sends data out, a secret named by any command it runs (read into a
+    # why: variable or a temp file first) blocks; a heredoc body or note is text, unless the act cannot be read
+    if not any(sends_out(list(c.words)) for c in commands):
+        return None
+    named = any(secret_in(" ".join([*c.words, *c.assigned.values()])) for c in commands)
+    if named or (acts.unresolved(command) and secret_in(command)):
+        return "private-folder", "the command names a secret file and sends data out"
+    return None
