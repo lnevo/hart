@@ -69,4 +69,4 @@ def problem(
 ) -> tuple[str, str] | None:
     del cwd, main_of, git  # why: the rule reads the command's text and its programs only
     found = secret_in(command) if sends_out(commands) else None
-    return ("private-folder", f"the command names {found!r} and sends data out") if found else None
+    return ("private-folder", "the command names a secret file and sends data out") if found else None
