@@ -29,13 +29,16 @@ concurrency:
 # before the shards and saves the cache they restore; it gives no verdict.
 # `trim`, `trim-measure` and `habits` judge a fall in the test count. `report-cards-warm` (a push to main only)
 # fills the caches pull requests restore; it is outside `check`'s needs and gives no verdict.
+# A push to main whose tree a merged pull request's passing run already checked (`check` uploads green-tree-<tree>)
+# takes the `passed` path: no guards, no shard, only the cache jobs. A push whose tree no run checked (main moved
+# after the pull request's run, or a direct push) takes the path changed_kind.py gives, as a pull request does.
 # The random-order run and its changed-line coverage are in nightly.yml, once a night on main.
 jobs:
-  # Docs-only pull requests (factory/ci/changed_kind.py) run the quick docs checks and skip the full check.sh, the
-  # schematic cache and its hand-off. Light pull requests (docs, or data that only static checks read) run
+  # Docs-only changes (factory/ci/changed_kind.py) run the quick docs checks and skip the full check.sh, the
+  # schematic cache and its hand-off. Light changes (docs, or data that only static checks read) run
   # factory/ci/light_checks.sh instead of the full check.sh, with the schematic cache restored but not warmed. Every
-  # other pull request, and a push to main take the full path, which runs every check.sh job, less the
-  # deploy and layout unit jobs a pull request's path gate skips.
+  # other change takes the full path, which runs every check.sh job, less the deploy and layout unit jobs a pull
+  # request's path gate skips. A push to main is judged on its diff from HEAD^1 the same way, unless it is `passed`.
   plan:
     runs-on: ubuntu-latest
     outputs:
@@ -44,18 +47,47 @@ jobs:
       gate_skip: ${{ steps.gate.outputs.skip }}
       gate_keep: ${{ steps.gate.outputs.keep }}
       schematic_hit: ${{ steps.schematic.outputs.cache-hit }}
+      pr_run: ${{ steps.merged.outputs.run }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 2        # a pull request's merge commit and its first parent (the base): the changed paths
       # the plugin before the verdict: changed_kind.py reads the unit-job declarations, which load it
       - run: 'git -c url.https://github.com/.insteadOf=git@github.com: submodule update --init external/model-railroad-skills'
-      - name: What changed
-        id: kind
+      # A push of a merge: the passing pull_request run for the merged pull request's last commit, which the push run
+      # reads twice: its green-tree-<tree> artifact (the `passed` path below) and its cache artifacts (schematic-warm,
+      # report-cards-warm). Only a pull request from this repository counts, never a fork's (the schematic entries are
+      # pickles, read back as code). A failed lookup is a warning and leaves the run empty: the push takes its path.
+      - name: The merged pull request's run
+        id: merged
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          line="full: a push or scheduled run"
-          if [ "${{ github.event_name }}" = pull_request ]; then
+          repo="$GITHUB_REPOSITORY"
+          skip() { echo "::warning::the merged pull request's run not used: $1"; exit 0; }
+          pr="$(gh api "repos/$repo/commits/$GITHUB_SHA/pulls" --jq "[.[] | select(.merge_commit_sha == \"$GITHUB_SHA\"
+            and .head.repo.full_name == \"$repo\")][0] | if . then \"\(.number) \(.head.sha)\" else empty end")" ||
+            skip "the pull request lookup for $GITHUB_SHA failed"
+          [ -n "$pr" ] || { echo "no pull request from $repo was merged as $GITHUB_SHA"; exit 0; }
+          read -r number head <<<"$pr"
+          run="$(gh run list -R "$repo" --workflow check.yml --event pull_request --commit "$head" --status success \
+            -L 1 --json databaseId --jq '.[0].databaseId // empty')" || skip "the run lookup for pull request #$number failed"
+          [ -n "$run" ] || { echo "pull request #$number: no passing check run for its last commit $head"; exit 0; }
+          echo "pull request #$number: run $run"
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+      - name: What changed
+        id: kind
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_RUN: ${{ steps.merged.outputs.run }}
+        run: |
+          set -euo pipefail
+          tree="$(git rev-parse 'HEAD^{tree}')"
+          if [ -n "${PR_RUN:-}" ] && gh run download "$PR_RUN" -R "$GITHUB_REPOSITORY" -n "green-tree-$tree" -D "$RUNNER_TEMP/green" 2>/dev/null; then
+            line="passed: pull request run $PR_RUN passed tree $tree; only the caches are saved"
+          else
             line="$(git diff -z --no-renames --name-only HEAD^1 HEAD | python3 factory/ci/changed_kind.py -z --compare HEAD^1 --why)"
           fi
           kind="${line%%:*}"
@@ -91,20 +123,20 @@ jobs:
       # runner's own Python. A failed setup or lookup leaves schematic_hit empty, and the warm job runs.
       - id: python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        if: steps.kind.outputs.kind == 'full'
+        if: (steps.kind.outputs.kind == 'full' || steps.kind.outputs.kind == 'passed')
         continue-on-error: true
         with:
           python-version-file: .python-version
       - name: hart-python on PATH (the shebangs' Python)
-        if: steps.kind.outputs.kind == 'full' && steps.python.outcome == 'success'
+        if: (steps.kind.outputs.kind == 'full' || steps.kind.outputs.kind == 'passed') && steps.python.outcome == 'success'
         run: echo "$GITHUB_WORKSPACE/factory/bin" >> "$GITHUB_PATH"
       - name: Plugin pin
         id: pin
-        if: steps.kind.outputs.kind == 'full' && steps.python.outcome == 'success'
+        if: (steps.kind.outputs.kind == 'full' || steps.kind.outputs.kind == 'passed') && steps.python.outcome == 'success'
         continue-on-error: true
         run: echo "pin=$(git rev-parse HEAD:external/model-railroad-skills)" >> "$GITHUB_OUTPUT"
       - id: schematic
-        if: steps.kind.outputs.kind == 'full' && steps.pin.outcome == 'success'
+        if: (steps.kind.outputs.kind == 'full' || steps.kind.outputs.kind == 'passed') && steps.pin.outcome == 'success'
         continue-on-error: true
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -120,7 +152,7 @@ jobs:
   # which tools/hosts/deploy/ci_pass.py reads.
   schematic-warm:
     needs: plan
-    if: needs.plan.outputs.kind == 'full' && needs.plan.outputs.schematic_hit != 'true'
+    if: (needs.plan.outputs.kind == 'full' || needs.plan.outputs.kind == 'passed') && needs.plan.outputs.schematic_hit != 'true'
     runs-on: ubuntu-latest
     continue-on-error: true
     # why: the shards wait for this job; a cold solve took 171-480 s, so a stall costs at most 15 minutes
@@ -165,36 +197,19 @@ jobs:
       # A push run cannot restore a pull request run's cache (GitHub keeps each cache to its own ref), so the push
       # of a merge solved again what the pull request's run had just solved (408 s, then 406 s). The pull request
       # run hands its cache folders on as artifacts (schematic-cache-<shard>, each shard's last step), and the push
-      # run adds the entries of the run for the merged pull request's last commit to the ones restored above. Each
-      # entry is keyed on its inputs, so one solved from other inputs is never read. The entries are pickles, read
-      # back as code: only a pull request from this repository counts, never a fork's. Without one (a direct push, an
-      # expired artifact) the run solves as before.
+      # run adds the entries of the merged pull request's run (plan found it) to the ones restored above. Each entry
+      # is keyed on its inputs, so one solved from other inputs is never read. Without that run (a direct push, a
+      # fork, an expired artifact) the run solves as before.
       - name: Schematic cache from the merged pull request
-        if: github.event_name == 'push' && steps.schematic-cache.outputs.cache-hit != 'true'
+        if: github.event_name == 'push' && steps.schematic-cache.outputs.cache-hit != 'true' && needs.plan.outputs.pr_run != ''
         env:
           GH_TOKEN: ${{ github.token }}
+          RUN: ${{ needs.plan.outputs.pr_run }}
         run: |
           set -euo pipefail
-          repo="$GITHUB_REPOSITORY"
-          # A failed lookup is a warning on the run, not a failure: it only costs the solve the artifact would save.
-          skip() { echo "::warning::schematic cache from the pull request not used: $1; solving from the restored cache"; exit 0; }
-          pr="$(gh api "repos/$repo/commits/$GITHUB_SHA/pulls" --jq "[.[] | select(.merge_commit_sha == \"$GITHUB_SHA\"
-            and .head.repo.full_name == \"$repo\")][0] | if . then \"\(.number) \(.head.sha)\" else empty end")" ||
-            skip "the pull request lookup for $GITHUB_SHA failed"
-          if [ -z "$pr" ]; then
-            echo "no pull request from $repo was merged as $GITHUB_SHA: only the cache restored above"
-            exit 0
-          fi
-          read -r number head <<<"$pr"
-          run="$(gh run list -R "$repo" --workflow check.yml --event pull_request --commit "$head" --status success \
-            -L 1 --json databaseId --jq '.[0].databaseId // empty')" || skip "the run lookup for pull request #$number failed"
-          if [ -z "$run" ]; then
-            echo "pull request #$number: no passing check run for its last commit $head: only the cache restored above"
-            exit 0
-          fi
           got="$(mktemp -d)"
-          if ! gh run download "$run" -R "$repo" -p 'schematic-cache*' -D "$got"; then
-            echo "pull request #$number, run $run: no schematic-cache artifact to download: only the cache restored above"
+          if ! gh run download "$RUN" -R "$GITHUB_REPOSITORY" -p 'schematic-cache*' -D "$got"; then
+            echo "run $RUN: no schematic-cache artifact to download: only the cache restored above"
             exit 0
           fi
           dir="$GITHUB_WORKSPACE/.cache/hart/schematic"
@@ -202,7 +217,7 @@ jobs:
           chmod 700 "$dir"
           # one folder per artifact; an entry's name is its key, so two shards' copies of one entry are the same
           find "$got" -maxdepth 2 -type f -name '*.pickle' -exec cp -f {} "$dir"/ \;
-          echo "added $(find "$dir" -maxdepth 1 -type f -name '*.pickle' | wc -l) entries in all after pull request #$number, run $run"
+          echo "added $(find "$dir" -maxdepth 1 -type f -name '*.pickle' | wc -l) entries in all after run $RUN"
       # The panels pipeline in --check mode solves the sheet once, one step after another (the first step solves, the
       # rest read the cache). Its verdict is not this job's: the shards' check.sh runs the same checks.
       - name: Warm the schematic cache when its exact key missed
@@ -231,8 +246,10 @@ jobs:
   # shards (3-4 min). A guard that fails here cancels a pull request's run, and `check` (always()) reports red at
   # once. Push and scheduled runs are not cancelled: they save main's schematic cache. The shards and the light path
   # leave the guards out (CHECK_GUARDS=elsewhere). A fork's pull request has a read-only token: its cancel fails and
-  # the run goes on to the same red. All but ruff run on the runner's own Python.
+  # the run goes on to the same red. All but ruff run on the runner's own Python. A `passed` push skips them.
   guards:
+    needs: plan
+    if: needs.plan.outputs.kind != 'passed'
     runs-on: ubuntu-latest
     outputs:
       fell: ${{ steps.trim.outputs.fell }}    # the one trim gate run: trim-measure and habits read it (no second job)
@@ -336,12 +353,23 @@ jobs:
       - run: python3 factory/agent/report_cards_gate.py --ci
         env:
           HART_REPORT_CARDS_CACHE: ${{ runner.temp }}/report-cards
+      # report-cards-warm on the merge's push copies these entries, so it does not measure the merged tree again
+      - name: Hand the report cards cache to the push run of the merge
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: report-cards-cache
+          path: ${{ runner.temp }}/report-cards
+          retention-days: 7
+          overwrite: true
+          if-no-files-found: warn
   # A push to main fills the report cards' per-file cache for the next pull requests: it measures the floor (the
   # clean baseline tag) and main's tip with `--warm` (no verdict) and saves the cache under main's ref, the one
   # scope every pull request can read. It saves the installed packages for report-cards too. Not in `check`'s needs,
   # and continue-on-error: a failure here costs the next pull request a cold cache, never a red run on main.
   report-cards-warm:
-    if: github.event_name == 'push'
+    needs: plan
+    if: ${{ !cancelled() && github.event_name == 'push' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     continue-on-error: true
@@ -378,6 +406,14 @@ jobs:
           path: ${{ runner.temp }}/report-cards
           key: report-cards-${{ steps.ruff.outputs.pin }}-${{ github.sha }}
           restore-keys: report-cards-${{ steps.ruff.outputs.pin }}-
+      # The merged pull request's entries (its report-cards job measured this tree when main had not moved): the
+      # measure below then reads them instead of measuring each file again. Entries are keyed by blob and ruff pin.
+      - name: Report cards cache from the merged pull request
+        if: needs.plan.outputs.pr_run != ''
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "${{ needs.plan.outputs.pr_run }}" -R "$GITHUB_REPOSITORY" -n report-cards-cache -D "$RUNNER_TEMP/report-cards"
       # After both sides are measured, --warm deletes every entry neither side read or wrote (old code versions, files
       # gone from main), so the saved cache does not grow with each push. A measure that fails prunes nothing and
       # leaves the entries written so far, each one whole (report_cards_code.measure_tree).
@@ -782,6 +818,11 @@ jobs:
             echo "::error::the trim-measure job failed: a base or head coverage measure wrote no record (its summary names the suite; failed.log is in its trim-records-<side> artifact)"
             exit 1
           fi
+          if [ "$KIND" = passed ]; then
+            echo "the passed path: pull request run ${{ needs.plan.outputs.pr_run }} passed this tree; plan $PLAN"
+            [ "$PLAN" = success ] || exit 1
+            exit 0
+          fi
           if [ "$GUARDS" != success ]; then
             echo "::error::the guards job: $GUARDS (a failed guard cancels the run, its own job too; its log names the guard)"
             exit 1
@@ -807,6 +848,22 @@ jobs:
             docs:success:skipped:success|light:success:skipped:success) echo "the $KIND path: no shard needed, the docs-light job passed" ;;
             *) echo "::error::not a pass: path '$KIND', plan $PLAN, shards $SHARDS, docs-light $DOCS_LIGHT"; exit 1 ;;
           esac
+      # The green record: this tree passed. The push run of the merge reads it and skips the checks when its tree is
+      # the same (main did not move after this run).
+      - name: Record this tree as passed
+        id: green
+        if: success() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        run: |
+          set -euo pipefail
+          git rev-parse 'HEAD^{tree}' > "$RUNNER_TEMP/green-tree"
+          echo "tree=$(cat "$RUNNER_TEMP/green-tree")" >> "$GITHUB_OUTPUT"
+      - if: steps.green.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: green-tree-${{ steps.green.outputs.tree }}
+          path: ${{ runner.temp }}/green-tree
+          retention-days: 7
+          overwrite: true
       # Build-times recorder (lane H2 of wiki/projects/test-cleanup.md): the run's wall from its creation, the slowest
       # shard and the queue wait, one line in this step's summary. It never fails the job.
       - name: Build-times line

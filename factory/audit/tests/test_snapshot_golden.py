@@ -382,7 +382,7 @@ class ReuseTest(unittest.TestCase):
         self.assertEqual((G.REUSED, G.REUSED), (heads["gen"], heads["down"]))
         self.assertRegex(heads["site"], r"^built \d+ s$")
         self.assertEqual(["changed site/q.html (bytes)"], lines)  # why: not site/p.html, which www/p.html covers
-        head = next(p for p in self.cache.iterdir() if p.name.startswith(git(self.repo, "rev-parse", "HEAD")))
+        head = next(p for p in self.cache.iterdir() if p.name.startswith(git(self.repo, "rev-parse", "HEAD^{tree}")))
         shot = S.read_manifest(head / S.MANIFEST_NAME)
         self.assertIn("outputs/out/a.txt", shot.files)
         self.assertEqual("one\n", (head / "outputs/out/a.txt").read_text())

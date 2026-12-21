@@ -31,11 +31,16 @@ DESCRIPTION = (
 )
 
 
-def cache_key(commit: str, engine: Iterable[Path]) -> str:
+def cache_key(tree: str, engine: Iterable[Path]) -> str:
     h = hashlib.sha256()
     for path in engine:
         h.update(path.read_bytes())
-    return f"{commit}-{h.hexdigest()[:12]}"
+    return f"{tree}-{h.hexdigest()[:12]}"
+
+
+def entry(source: Path, rev: str, cache: Path, engine: Iterable[Path]) -> Path:
+    # why: keyed by the tree the builds read, so a merge commit with the PR head's tree reuses make ready's build
+    return cache / cache_key(so.git("rev-parse", "--verify", f"{rev}^{{tree}}", cwd=source).strip(), engine)
 
 
 def all_ok(folder: Path) -> bool:
@@ -196,7 +201,7 @@ def step_lines(side: str, folder: Path) -> list[str]:
 
 def cached(source: Path, rev: str, cache: Path, build: so.Build, engine: Iterable[Path]) -> tuple[Path, str]:
     commit = so.resolve(source, rev)
-    folder = cache / cache_key(commit, engine)
+    folder = entry(source, commit, cache, engine)
     if all_ok(folder):
         os.utime(folder)  # why: prune keeps the entries used last
         return folder, "reused"
@@ -217,34 +222,28 @@ def cached(source: Path, rev: str, cache: Path, build: so.Build, engine: Iterabl
     return folder, f"built in {round(time.monotonic() - start)} s"
 
 
-def newest_ancestor(source: Path, commit: str, cache: Path, engine: Iterable[Path]) -> Path | None:
+def newest_ancestor(source: Path, commit: str, cache: Path, engine: Iterable[Path]) -> tuple[Path, str] | None:
     suffix = cache_key("", engine)
     if not cache.is_dir():
         return None
     try:
-        revs = so.git("rev-list", "--max-count=500", "--skip=1", commit, cwd=source).split()
+        revs = so.git("log", "--max-count=500", "--skip=1", "--format=%H %T", commit, cwd=source).split("\n")
     except so.SnapshotError:
         return None
-    return next((cache / f"{r}{suffix}" for r in revs if all_ok(cache / f"{r}{suffix}")), None)
+    pairs = (line.split() for line in revs if line.strip())
+    return next(((cache / f"{t}{suffix}", h) for h, t in pairs if all_ok(cache / f"{t}{suffix}")), None)
 
 
 def from_ancestor(
     source: Path, commit: str, build: so.Build, gate: Gate, contract: so.Contract
 ) -> tuple[so.Build, str]:
-    ref = (
-        None
-        if all_ok(gate.cache / cache_key(commit, gate.engine))
-        else newest_ancestor(source, commit, gate.cache, gate.engine)
-    )
-    if ref is None:
+    if all_ok(entry(source, commit, gate.cache, gate.engine)) or not (
+        found := newest_ancestor(source, commit, gate.cache, gate.engine)
+    ):
         return build, ""
-    shot, old = so.read_manifest(ref / so.MANIFEST_NAME), ref.name.split("-")[0]
+    ref, old = found
     reuse = Reuse(
-        ref,
-        shot,
-        changed_files(source, old, commit),
-        tuple(build.steps),
-        contract,
+        ref, so.read_manifest(ref / so.MANIFEST_NAME), changed_files(source, old, commit), tuple(build.steps), contract
     )
     return dataclasses.replace(build, reuse=reuse), old
 
@@ -273,7 +272,8 @@ def golden(source: Path, base: str, gate: Gate | None = None, head: str = "HEAD"
     changed = changed_files(source, base, head)
     reuse = Reuse(a, shot, changed, tuple(build.steps), contract)
     b, how_b = cached(source, head, cache, dataclasses.replace(build, reuse=reuse), gate.engine)
-    notes = [f"base {a.name[:12]}: {how_a}", f"head {b.name[:12]}: {how_b}"]
+    ids = [so.resolve(source, rev)[:12] for rev in (base, head)]  # why: the notes name commits; entries are trees
+    notes = [f"base {ids[0]}: {how_a}", f"head {ids[1]}: {how_b}"]
     if old and how_a != "reused":
         used = [x.name for x in so.read_manifest(a / so.MANIFEST_NAME).steps if x.why == REUSED]
         notes.insert(1, f"base built from cached ancestor {old[:12]}, reused steps: {', '.join(used) or 'none'}")

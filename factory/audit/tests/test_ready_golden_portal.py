@@ -66,7 +66,7 @@ class GoldenSite(unittest.TestCase):
         head = self.commit({"www/index.html": b"<p>two\n"})
         G.golden(self.repo, base, self.gate)
         found = self.site()
-        self.assertEqual(self.gate.cache / G.cache_key(head, self.gate.engine) / "site", found)
+        self.assertEqual(G.entry(self.repo, head, self.gate.cache, self.gate.engine) / "site", found)
         assert found is not None
         self.assertEqual("<p>two\n", (found / "index.html").read_text(encoding="utf-8"))
 

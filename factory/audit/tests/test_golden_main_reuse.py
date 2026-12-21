@@ -56,7 +56,7 @@ class AncestorReuseTest(unittest.TestCase):
         return G.cached(self.repo, commit or self.ancestor, self.gate.cache, self.build, (self.engine,))[0]
 
     def base_steps(self, base: str) -> dict[str, str]:
-        folder = self.gate.cache / G.cache_key(base, (self.engine,))
+        folder = G.entry(self.repo, base, self.gate.cache, (self.engine,))
         return {s.name: s.why for s in S.read_manifest(folder / S.MANIFEST_NAME).steps}
 
     def run_golden(self, base: str) -> list[str]:
@@ -74,7 +74,7 @@ class AncestorReuseTest(unittest.TestCase):
         base = self.commit({"a/src.txt": b"two\n"})
         self.run_golden(base)
         self.assertEqual({"gen": "", "site": G.REUSED}, self.base_steps(base))
-        folder = self.gate.cache / G.cache_key(base, (self.engine,))
+        folder = G.entry(self.repo, base, self.gate.cache, (self.engine,))
         self.assertEqual("two\n", (folder / "outputs/out/a.txt").read_text())
 
     def test_an_entry_with_a_failed_step_is_never_the_ancestor(self) -> None:
@@ -105,7 +105,7 @@ class AncestorReuseTest(unittest.TestCase):
         self.cache_ancestor(mid)
         base = self.commit({"a/src.txt": b"two\n"})
         found = G.newest_ancestor(self.repo, base, self.gate.cache, (self.engine,))
-        self.assertTrue(found and found.name.startswith(mid))
+        self.assertTrue(found and found[1] == mid)
 
     def test_a_cached_base_is_not_rebuilt_from_an_ancestor(self) -> None:
         self.cache_ancestor()
