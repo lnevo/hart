@@ -32,6 +32,8 @@ from manifest_base import (
 
 RUNNERS = ("check",)  # panels and manual steps come with stage 5 (panels.toml)
 GROUPS = ("static",)  # the read-only checks check.sh queues ahead of the unit tests, each a job of its own
+# The one place a step runs (owner 12-20 Q4): check.sh and CI's guards take only "ci"; make ready runs "ready" itself
+RUNS_IN = ("hook", "ready", "ci", "land")
 MODULE_RE = re.compile(r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*")
 PLAIN_DIR_RE = re.compile(r"[\w./-]+")  # a PYTHONPATH folder written unquoted into the shell line
 PYTHON = "{python}"  # check.sh's $HOPS_PY
@@ -52,6 +54,8 @@ FIELDS: dict[str, tuple[type, bool]] = {
     "programs": (dict, False),
     "quiet_inputs": (list, False),
     "reads_all": (str, False),
+    "runs_in": (str, False),
+    "notice": (bool, False),
 }
 # The globs that name every file of the repo: a scan glob a step may hold only with reads_all (_scan_problems)
 WHOLE_REPO = ("**", "**/*")
@@ -74,6 +78,8 @@ class Step:
     programs: tuple[tuple[str, tuple[str, ...]], ...] = ()
     quiet_inputs: tuple[str, ...] = ()  # read, not drawn on the map
     reads_all: str = ""  # why its script reads every tracked file (quiet_inputs **/*)
+    runs_in: str = "ci"
+    notice: bool = False  # a ratchet (owner 12-20 Q5): its exit 1 is a notice, never a stop
 
 
 def load(path: Path = MANIFEST, where: Repo | None = None) -> tuple[Step, ...]:
@@ -121,6 +127,10 @@ def _step_problems(entry: dict, where: Repo) -> list[str]:
         out.append(f"runner: {entry['runner']!r} is not one of {', '.join(RUNNERS)}")
     if "group" in entry and entry["group"] not in GROUPS:
         out.append(f"group: {entry['group']!r} is not one of {', '.join(GROUPS)}")
+    if "runs_in" in entry and entry["runs_in"] not in RUNS_IN:
+        out.append(f"runs_in: {entry['runs_in']!r} is not one of {', '.join(RUNS_IN)}")
+    if entry.get("notice") is True and entry.get("runs_in", "ci") != "ci":
+        out.append("notice: only a step that runs in ci is a notice (make ready and the hooks print their own)")
     if entry["domain"] not in where.domains:
         out.append(f"domain: {entry['domain']!r} is not a map domain ({', '.join(sorted(where.domains))})")
     out += [
@@ -338,6 +348,8 @@ def _step(entry: dict) -> Step:
         programs=tuple((p, tuple(g)) for p, g in entry.get("programs", {}).items()),
         quiet_inputs=tuple(entry.get("quiet_inputs", ())),
         reads_all=entry.get("reads_all", ""),
+        runs_in=entry.get("runs_in", "ci"),
+        notice=entry.get("notice", False),
     )
 
 
@@ -353,8 +365,8 @@ def shell_line(step: Step) -> str:
 def select(
     steps: tuple[Step, ...], runner: str, group: str | None = None, ungrouped: bool = False, docs_only: bool = False
 ) -> tuple[Step, ...]:
-    """The steps of `runner`, in file order: those of `group`, those in no group, or those on the docs-only path.
-    ManifestError when none is left, so a runner reading the list cannot pass having run nothing."""
+    """The steps of `runner` that run in ci, in file order: those of `group`, those in no group, or those on the
+    docs-only path. ManifestError when none is left, so a runner reading the list cannot pass having run nothing."""
     if runner not in RUNNERS:
         raise ManifestError(f"runner {runner!r} is not one of {', '.join(RUNNERS)}")
     if group is not None and group not in GROUPS:
@@ -363,6 +375,7 @@ def select(
         s
         for s in steps
         if s.runner == runner
+        and s.runs_in == "ci"
         and (group is None or s.group == group)
         and (not ungrouped or not s.group)
         and (not docs_only or s.docs_only)

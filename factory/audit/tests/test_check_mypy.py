@@ -327,15 +327,21 @@ class Main(Scratch):
     def test_a_fall_passes(self) -> None:
         self.assertEqual(self.main({"a.py": 1}, base={"a.py": 2, "gone.py": 1})[0], 0)
 
-    def test_a_fall_beside_a_bigger_rise_fails(self) -> None:
+    def test_a_fall_beside_a_bigger_rise_is_a_notice_and_passes(self) -> None:
+        # why: owner 12-20 Q5, ratchets are notices; check.sh turns the NOTICE line into a CI warning
         rc, out = self.main({"a.py": 1, "b.py": 3}, base={"a.py": 2, "b.py": 1})
-        self.assertEqual(rc, 1)
-        self.assertIn("rose: b.py: 1 -> 3", out)
+        self.assertEqual(rc, 0)
+        self.assertIn("NOTICE: mypy rose: b.py: 1 -> 3", out)
 
-    def test_a_new_file_with_errors_fails(self) -> None:
+    def test_a_new_file_with_errors_is_a_notice_and_passes(self) -> None:
         rc, out = self.main({"a.py": 1, "new.py": 1}, base={"a.py": 1})
+        self.assertEqual(rc, 0)
+        self.assertIn("NOTICE: mypy rose: new.py: 0 -> 1", out)
+
+    def test_a_strict_error_beside_a_rise_still_fails(self) -> None:
+        rc, out = self.main({"src/pkg/x.py": 1, "b.py": 2}, base={"b.py": 1})
         self.assertEqual(rc, 1)
-        self.assertIn("rose: new.py: 0 -> 1", out)
+        self.assertIn("NOTICE: mypy rose: b.py: 1 -> 2", out)
 
     def test_strict_folder_error_fails(self) -> None:
         rc, out = self.main({"src/pkg/x.py": 1}, base={"src/pkg/x.py": 1})

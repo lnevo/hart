@@ -168,8 +168,31 @@ class ErrorTest(unittest.TestCase):
             mock.patch.object(DOCS, "cell_files", return_value=["wiki/gone.md"]),
             mock.patch("builtins.print") as out,
         ):
-            self.assertEqual(DOCS.main(), 1)
+            # why: exit 2, an error; exit 1 (a finding) is only a notice in check.sh and guards.sh (owner Q5)
+            self.assertEqual(DOCS.main(), 2)
         self.assertIn("FAIL wiki/gone.md: cannot read", out.call_args[0][0])
+
+    def test_growth_is_a_notice_and_a_broken_path_still_fails(self) -> None:
+        # why: owner Q5 and lead 12-21; long cells and AGENTS.md growth print NOTICE lines, other problems fail
+        for broken, code in (([], 0), (["AGENTS.md:3: names gone.py, which does not exist"], 1)):
+            with (
+                self.subTest(broken=broken),
+                mock.patch.object(DOCS, "agent_files", return_value=["AGENTS.md"]),
+                mock.patch.object(DOCS, "problems_in", return_value=broken),
+                mock.patch.object(DOCS, "cell_files", return_value=["wiki/a.md"]),
+                mock.patch.object(DOCS, "long_cells", return_value=["wiki/a.md:4: a cell of 90 words"]),
+                mock.patch.object(DOCS, "land_doc_files", return_value=[]),
+                mock.patch.object(DOCS, "described_files", return_value=[]),
+                mock.patch.object(DOCS, "roster_agents", return_value=[]),
+                mock.patch.object(DOCS, "roster_gaps", return_value=[]),
+                mock.patch.object(DOCS, "agents_growth", return_value=["AGENTS.md grows by 3 lines"]),
+                mock.patch("builtins.print") as out,
+            ):
+                self.assertEqual(code, DOCS.main())
+                said = [c.args[0] for c in out.call_args_list]
+                self.assertIn("NOTICE: agent-docs: wiki/a.md:4: a cell of 90 words", said)
+                self.assertIn("NOTICE: agent-docs: AGENTS.md grows by 3 lines", said)
+                self.assertEqual([f"FAIL {b}" for b in broken], [s for s in said if s.startswith("FAIL")])
 
 
 class ExemptTest(unittest.TestCase):

@@ -87,6 +87,7 @@ class Scratch:
                 "factory/audit/portal_inputs.py",
                 "factory/agent/git_cmd.py",
                 "factory/ci/unit_env.py",
+                "factory/ci/notices.sh",
                 "tools/hartlib/src/hartlib/__init__.py",
                 "tools/hartlib/src/hartlib/root.py",
             ):
@@ -300,6 +301,7 @@ class OneList(unittest.TestCase):
                 (repo / "factory/pipeline").mkdir(parents=True)
                 shutil.copy(ROOT / "factory/pipeline/step_timings.sh", repo / "factory/pipeline/step_timings.sh")
             shutil.copy(ROOT / "factory/ci/docs_checks.sh", repo / "factory/ci/docs_checks.sh")
+            shutil.copy(ROOT / "factory/ci/notices.sh", repo / "factory/ci/notices.sh")
             (repo / "tools/env").mkdir(parents=True)
             shutil.copy(ROOT / "tools/env/repo_python.sh", repo / "tools/env/repo_python.sh")
             (repo / "lines").write_text("".join(manifest.shell_line(s) + "\n" for s in docs))
@@ -313,6 +315,7 @@ class OneList(unittest.TestCase):
                 "#!/usr/bin/env bash\n"
                 f'if [[ "$*" == "factory/pipeline/manifest.py jobs check --docs-only" ]]; then cat "{repo}/lines"; exit 0; fi\n'
                 f'if [[ "$1" == factory/ci/docs_unit_tests.py ]]; then cat "{repo}/units"; exit 0; fi\n'
+                'if [[ "$*" == "factory/pipeline/manifest.py notices" ]]; then exit 0; fi\n'
                 'if [[ "$1" == factory/ci/unit_env.py ]]; then case "${2:-}" in --defaults) echo HART_EVENTS_DIR=off; exit 0;; --forced) echo HART_WIN_SSH=unit@x.invalid; exit 0;; esac; fi\n'
                 'if [[ "$1" == factory/ci/unit_env.py ]]; then echo GITHUB_REF; exit 0; fi\n'
                 'if [[ "$1" == factory/pipeline/manifest.py ]]; then echo "manifest.py: not the docs-only list: $*" >&2; exit 1; fi\n'
