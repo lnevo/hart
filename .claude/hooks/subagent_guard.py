@@ -8,8 +8,8 @@ This is a guardrail against mistakes, not a security boundary.
 
 `ssh` is allowed when it only reads. The remote command may hold only plain characters (REMOTE_TEXT: no quotes, `=`,
 `$`, `&`, backslash, redirect or grouping), so it reads the same in a POSIX shell, cmd and PowerShell. Each part must
-be a bare program name from READ_ONLY, or one from READ_ONLY_SUB with its subcommand first. scp and rsync stay blocked.
-Git is not read here. Any error inside the guard blocks the command (exit 2).
+be a bare program name from READ_ONLY, or one from READ_ONLY_SUB with its subcommand first. scp and rsync to a host
+are blocked, local copies pass. Git is not read here. Any error inside the guard blocks the command (exit 2).
 """
 
 import json
@@ -24,6 +24,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use(".claude/hooks")  # loaded by path from the tests
+import acts  # noqa: E402
 import shell_parse  # noqa: E402
 import yardmaster  # noqa: E402
 from subagent_git import gh_problem  # noqa: E402
@@ -43,8 +44,6 @@ BLOCKED_PROGRAMS = {
     "gate.sh",
     "serial_to_mqtt.py",
     "mosquitto_pub",
-    "scp",
-    "rsync",
     "pull_ops.sh",
     "pull_roster.sh",
     "land.py",  # factory/agent/land.py merges a PR: the lead's, never a subagent's
@@ -52,6 +51,7 @@ BLOCKED_PROGRAMS = {
 BLOCKED_PROGRAMS |= {"takeover_ship.py", "lanes.py takeover"}  # why: they run land.py; "name operand" (P-L46)
 BLOCKED_PROGRAMS |= {"takeover_resync.py"}  # why: it merges and pushes outside make ready (S-L2)
 BLOCKED_PREFIXES = ("run_serial_mqtt", "pi_")  # pi_*.sh in tools/hosts act on the Pi
+COPIES_TO_HOST = {"scp", "rsync"}
 BLOCKED_MAKE = (
     "deploy-layout",
     "deploy-all",
@@ -142,7 +142,6 @@ RULES = {
         "A subagent does not merge, approve, close, create or rerun on GitHub; that is the lead's or the owner's.",
         f"gh pr view N, gh pr diff N or gh run view ID to read; gh pr edit and gh pr comment pass; for the rest, {TO_MAIN}",
     ),
-    "make-target": Rule("This make target deploys, merges, pulls from a host or publishes to the broker.", TO_MAIN),
     "layout-command": Rule("A subagent never commands a turnout, signal or route (the Yardmaster).", TO_MAIN),
     "yardmaster-grant": Rule(
         "Only the owner grants, hands over or takes the Yardmaster flag (R74); the owner runs it with "
@@ -172,7 +171,9 @@ def blocked_local(program: str, args: list[str]) -> str:
     if blocked_name(program, args) or (INTERPRETER.fullmatch(program) and runs_blocked_script(program, args)):
         return "host-program"
     if program == "make" and any(a.startswith(BLOCKED_MAKE) for a in args):
-        return "make-target"
+        return "host-program"
+    if program in COPIES_TO_HOST and acts.remote_operand(args):
+        return "host-program"
     return gh_problem(args) if program == "gh" else ""
 
 
@@ -263,35 +264,18 @@ def strip_harmless_redirects(command: str) -> str:
 
 def find(command: str, cwd: str = "") -> Found | None:
     command = strip_harmless_redirects(command)
-    if yardmaster.jmri_write(command) or yardmaster.mimic_start(command):
+    if yardmaster.layout_write(command) or yardmaster.mimic_start(command):
         return "layout-command", ""
     if yardmaster.grant_problem(command, cwd):
         return "yardmaster-grant", ""
     try:
-        try:
-            parsed = shell_parse.simple_commands(command)
-        except shell_parse.TooDeep:
-            raise
-        except shell_parse.ParseError:
-            parsed = shell_parse.rough_commands(command)
+        parsed = acts.commands(command)
     except shell_parse.TooDeep:
         return "nested-shells", ""
     found = next((found for cmd in parsed if (found := check_command(cmd.words))), None)
-    if not found and any(indirect(cmd.words) for cmd in parsed) and REACH.search(command):
-        return "host-program", "Inline code or an expanded program name that names a host or broker tool."
+    if not found and any(REACH.search(acts.inline_code(cmd)) for cmd in parsed):
+        return "host-program", "Inline code that names a host or broker tool."
     return found
-
-
-def indirect(words: tuple[str, ...]) -> bool:
-    if not words:
-        return False
-    if "$" in words[0] or "`" in words[0]:
-        return True
-    program = base(words[0])
-    if program in SHELLS or not INTERPRETER.fullmatch(program):
-        return False
-    script = script_index(program, shell_parse.operands(list(words[1:]))[0])
-    return script is None or script < 0
 
 
 def problem(command: str, cwd: str = "") -> str:

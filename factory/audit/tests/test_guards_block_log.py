@@ -114,7 +114,7 @@ class Hooks(LogCase):
             [
                 ("subagent_guard", "host-program"),
                 ("subagent_guard", "gh-write"),
-                ("subagent_guard", "make-target"),
+                ("subagent_guard", "host-program"),
             ],
         )
         self.assertEqual(
@@ -134,12 +134,12 @@ class Hooks(LogCase):
         )
 
     def test_a_refusal_whose_message_breaks_still_closes_with_stop_and_no_script(self) -> None:
-        guard = BLOCK_LOG.Guard("subagent_guard", {})
+        guard = BLOCK_LOG.Guard("subagent_guard", {})  # why: guard-error has a registry row but no Rule here
         err = io.StringIO()
         with mock.patch.dict(os.environ, {"HART_BLOCK_LOG": str(self.log)}), contextlib.redirect_stderr(err):
-            self.assertEqual(BLOCK_LOG.refuse({}, guard, "no-such-rule", "scp a host:b", "why"), 2)
+            self.assertEqual(BLOCK_LOG.refuse({}, guard, "guard-error", "scp a host:b", "why"), 2)
         text = err.getvalue()
-        self.assertEqual(text.splitlines()[0], "BLOCKED [no-such-rule] scp a host:b")
+        self.assertEqual(text.splitlines()[0], "BLOCKED [guard-error] scp a host:b")
         self.assertTrue(text.rstrip("\n").endswith(BLOCK_LOG.NO_WORKAROUND))
         self.assertIn("never rebuild the command or wrap it in a script", BLOCK_LOG.NO_WORKAROUND)
 
@@ -267,8 +267,8 @@ class Rules(unittest.TestCase):
     def test_subagent_guard_rule_ids_are_in_its_table(self) -> None:
         for command, rule in (
             ("gh pr merge 5", "gh-write"),
-            ("make GOAL=1 deploy-layout", "make-target"),
-            ("rsync 'unclosed", "host-program"),
+            ("make GOAL=1 deploy-layout", "host-program"),
+            ("rsync 'unclosed host:b", "host-program"),
             ("ssh pi rm x", "ssh-not-read-only"),
         ):
             with self.subTest(command=command):

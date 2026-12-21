@@ -1,0 +1,83 @@
+from __future__ import annotations
+
+import re
+from collections.abc import Sequence
+
+import shell_parse
+from shell_parse import SimpleCommand, base
+from subagent_interp import script_index
+
+HTTP_CLIENTS = {"curl", "wget", "http", "https", "xh"}
+INTERPRETER = re.compile(r"python[\d.]*|node|perl|ruby")
+REDIRECT_OUT = re.compile(r"\d*>>?\|?")
+QUIET_TARGETS = {"/dev/null", "/dev/stdout", "/dev/stderr"}
+
+
+def commands(text: str) -> list[SimpleCommand]:
+    # why: shell_parse.TooDeep passes up; the guards block it as nested-shells
+    try:
+        return shell_parse.spelled_commands(text)
+    except shell_parse.TooDeep:
+        raise
+    except shell_parse.ParseError:
+        return shell_parse.rough_commands(text)
+
+
+def program(cmd: SimpleCommand) -> str:
+    # why: a program word the text does not show ($P, `...`) is "": an unresolvable program is allowed
+    if not cmd.words or re.search(r"[$`]", cmd.words[0]):
+        return ""
+    return base(cmd.words[0])
+
+
+def inline_code(cmd: SimpleCommand) -> str:
+    name = program(cmd)
+    if not INTERPRETER.fullmatch(name):
+        return ""
+    script = script_index(name, shell_parse.operands(list(cmd.words[1:]))[0])
+    if script is None:
+        return cmd.stdin
+    return " ".join(cmd.words[1:]) if script < 0 else ""
+
+
+def own_text(cmd: SimpleCommand) -> str:
+    return " ".join(cmd.words) if program(cmd) in HTTP_CLIENTS else inline_code(cmd)
+
+
+def part_text(found: Sequence[SimpleCommand], cmd: SimpleCommand, line: str) -> str:
+    # why: a commit message sits in the command's own part (its heredoc, a $(cat <<EOF) it holds); a rough split has
+    # why: no parts, so the whole line counts
+    if cmd.part < 0:
+        return line
+    return "\n".join(" ".join(c.words) + "\n" + c.stdin for c in found if c.part == cmd.part)
+
+
+def feeders(found: Sequence[SimpleCommand], cmd: SimpleCommand) -> list[SimpleCommand]:
+    # why: the commands piping into `cmd`, part by part back while each reads a pipe (cat x | base64 | curl -d @-);
+    # why: a shell's -c text shares the part of the shell that runs it, so earlier commands of that part count too
+    at = next(i for i, c in enumerate(found) if c is cmd)
+    out = [c for c in found[:at] if c.part == cmd.part] if cmd.input_unseen else []
+    part, reads = cmd.part, cmd.input_unseen
+    while reads and part > 0:
+        part -= 1
+        before = [c for c in found if c.part == part]
+        out += before
+        reads = any(c.input_unseen for c in before)
+    return out
+
+
+def remote_operand(args: Sequence[str]) -> bool:
+    # why: scp and rsync read an operand as host:path when a colon stands before its first slash
+    return any(not a.startswith("-") and (a.startswith("rsync://") or ":" in a.split("/", 1)[0]) for a in args)
+
+
+def written_files(words: Sequence[str]) -> list[str]:
+    out = []
+    for i, word in enumerate(words):
+        found = REDIRECT_OUT.match(word)
+        if not found:
+            continue
+        target = word[found.end() :] or (words[i + 1] if i + 1 < len(words) else "")
+        if target and not target.startswith("&") and target not in QUIET_TARGETS:
+            out.append(target)
+    return out

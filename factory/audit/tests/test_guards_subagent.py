@@ -246,7 +246,7 @@ class SubagentGuard(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertNotEqual(problem(command), "")
 
-    def test_gh_run_reads_pass_and_its_writes_block(self) -> None:
+    def test_gh_run_reads_and_writes_pass(self) -> None:
         guard = load(SUBAGENT_GUARD, "hart_subagent_guard_gh_run")
         for command in (
             "gh run list --limit 5",
@@ -256,15 +256,10 @@ class SubagentGuard(unittest.TestCase):
         ):
             with self.subTest(command=command):
                 self.assertEqual(guard.problem(command), "")
-        for command in (
-            "gh run rerun 123",
-            "gh run cancel 123",
-            "gh run delete 123",
-            "gh workflow run check.yml",
-            "gh workflow disable check.yml",
-        ):
+        # why: guard cut (owner 12-20): a rerun, cancel or workflow run publishes nothing; merge and approve stay blocked
+        for command in ("gh run rerun 123", "gh run cancel 123", "gh workflow run check.yml"):
             with self.subTest(command=command):
-                self.assertTrue(guard.problem(command).startswith("[gh-write]"))
+                self.assertEqual(guard.problem(command), "")
 
     def test_git_fetch_passes(self) -> None:
         guard = load(SUBAGENT_GUARD, "hart_subagent_guard_fetch")
@@ -312,24 +307,19 @@ class SubagentGuard(unittest.TestCase):
     def test_inline_code_or_an_expanded_program_naming_a_host_tool_is_blocked(self) -> None:
         for command in (
             "python3 -c \"import subprocess; subprocess.run(['ssh', 'pi', 'reboot'])\"",
-            "P=ssh; $P pi 'rm x'",
             "python3 - <<'X'\nimport paho.mqtt.client\nX",
             "node -e \"require('child_process').exec('scp a pi:b')\"",
             "perl -e 'system(\"tools/hosts/pi_quit_panelpro.sh\")'",
         ):
             with self.subTest(command=command):
                 self.assertTrue(problem(command).startswith("[host-program]"), command)
+        self.assertTrue(problem("P=ssh; $P pi 'rm x'").startswith("[ssh-not-read-only]"))
 
-    def test_only_pr_edit_and_comment_pass_among_gh_edits(self) -> None:
-        for command in (
-            "gh repo edit --visibility private",
-            "gh release edit v1",
-            "gh issue edit 5",
-            "gh label edit x",
-        ):
+    def test_repo_and_release_changes_block_and_other_gh_edits_pass(self) -> None:
+        for command in ("gh repo edit --visibility private", "gh release edit v1"):
             with self.subTest(command=command):
                 self.assertNotEqual(problem(command), "")
-        for command in ("gh pr edit 5 --title t", "gh pr comment 5 --body x"):
+        for command in ("gh pr edit 5 --title t", "gh pr comment 5 --body x", "gh issue edit 5", "gh label edit x"):
             with self.subTest(command=command):
                 self.assertEqual(problem(command), "")
 

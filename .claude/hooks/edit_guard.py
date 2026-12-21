@@ -28,10 +28,6 @@ RULES = {
         "report the change the vendor code needs; when the owner instructs a vendor edit they create "
         ".claude/allow-vendor-edit (gitignored) in the checkout, and the edit passes",
     ),
-    "edit-no-path": Rule(
-        "The edit names no file path, so the guard cannot tell whether it is vendor source.",
-        "retry the edit with its file path; report it to the main session if the tool sent none",
-    ),
     "guard-error": Rule("The edit guard failed on this edit.", "report the edit and this message to the main session"),
 }
 GUARD = Guard("edit_guard", RULES)
@@ -90,7 +86,8 @@ def decide(data: dict) -> int:
         return 0
     path = tool_input.get("file_path") or tool_input.get("notebook_path") or ""
     if not isinstance(path, str) or not path:
-        return refuse(data, GUARD, "edit-no-path", f"{data.get('tool_name', 'edit')} with no path")
+        why = "The edit names no file path, so the guard cannot tell whether it is vendor source; retry with its path."
+        return refuse(data, GUARD, "guard-error", f"{data.get('tool_name', 'edit')} with no path", why)
     path = os.path.normpath(os.path.join(data.get("cwd") or os.getcwd(), os.path.expanduser(path)))
     vendor = VENDOR.search(path.replace(os.sep, "/"))
     if vendor and not os.path.exists(os.path.join(path[: vendor.start()] or os.sep, ALLOW_VENDOR)):

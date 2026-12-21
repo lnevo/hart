@@ -4,6 +4,8 @@ import re
 from collections.abc import Sequence
 from typing import Any
 
+import acts
+
 from block_log import Rule
 
 KEY_NAMES = ("id_rsa", "id_dsa", "id_ecdsa", "id_ed25519")
@@ -51,15 +53,19 @@ RULES = {
 }
 
 
-def sends_out(commands: Sequence[Any]) -> bool:
-    for cmd in commands:
-        words = list(getattr(cmd, "words", ()) or ())
-        head = re.split(r"[/\\]", words[0].removeprefix("="))[-1] if words else ""
-        if head in OUTWARD or (head == "git" and "push" in words[1:]):
-            return True
-    return False
+def sends_out(words: Sequence[str]) -> bool:
+    head = re.split(r"[/\\]", words[0].removeprefix("="))[-1] if words else ""
+    return head in OUTWARD or (head == "git" and "push" in words[1:])
 
 
 def problem(command: str, commands: Sequence[Any]) -> tuple[str, str] | None:
-    found = secret_in(command) if sends_out(commands) else None
-    return ("private-folder", "the command names a secret file and sends data out") if found else None
+    # why: the act, not the text: the secret file stands among the outward command's own words or those of a command
+    # why: piping into it; a heredoc, a note or a local read that names one is not sent. A piped command with no
+    # why: part (inside bash -c, or a rough split) reads the whole line
+    for cmd in commands:
+        if not sends_out(list(cmd.words)):
+            continue
+        texts = [" ".join(c.words) for c in [*acts.feeders(commands, cmd), cmd]]
+        if any(secret_in(t) for t in texts) or (cmd.input_unseen and cmd.part < 0 and secret_in(command)):
+            return "private-folder", "the command names a secret file and sends data out"
+    return None

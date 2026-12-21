@@ -43,23 +43,24 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use(".claude/hooks")  # loaded by path from edit_guard.py, worktree_sweep.py and the tests
 HERE = os.path.dirname(os.path.abspath(__file__))
+import acts  # noqa: E402
+import block_log  # noqa: E402
 import hook_git  # noqa: E402
 import private_paths  # noqa: E402
 import shell_parse  # noqa: E402
 import yardmaster  # noqa: E402
 from block_log import Guard, Rule, refuse  # noqa: E402
 from shell_parse import SimpleCommand  # noqa: E402
+from subagent_git import gh_words  # noqa: E402
 
-SPLIT = shell_parse.ROUGH_SPLIT
 UNSHOWN = re.compile(r"[$`{}*?\[]")
-PUBLISH = re.compile(r"\bmosquitto_pub\b.*track/cmd|track/cmd.*\bmosquitto_pub\b", re.S)
-MERGE = re.compile(r"^\s*gh\s+pr\s+merge\b")
-BRANCHED = re.compile(r"^\s*git\s+(checkout\s+(-q\s+)?-[bB]|switch\s+(-q\s+)?-[cC])\s+\S+")
-# Commands that publish text: commits, tags, PRs, issues, comments, reviews and releases.
-PUBLISHING = re.compile(
-    r"^\s*(gh\s+(pr|issue)\s+(create|edit|comment|review)|gh\s+release\s+(create|edit)"
-    r"|git\s+(-\S+\s+)*(commit|tag)|git\s+(-\S+\s+)*notes\s+(add|append|edit))\b"
-)
+FIELD_TOPIC = "track/cmd"
+FIELD_PUBLISHERS = {"mosquitto_pub"}
+# Commands that publish text: commits, tags, notes, PRs, issues, comments, reviews and releases.
+GH_PUBLISHING = {("pr", v) for v in ("create", "edit", "comment", "review")} | {
+    ("issue", v) for v in ("create", "edit", "comment")
+}
+GH_PUBLISHING |= {("release", "create"), ("release", "edit")}
 FILE_FLAGS = ("-F", "--file", "--body-file", "--notes-file")
 # The operating flag file (tools/hosts/operating.sh) and what it rules out (host_control).
 OPERATING_FLAG = os.environ.get("HART_OPERATING_FLAG") or os.path.expanduser("~/.hart_operating")
@@ -122,7 +123,6 @@ RULES = {
         "A force-push rewrites history others may have fetched.",
         "git push -u origin HEAD (add a new commit instead of replacing one)",
     ),
-    "push-every-branch": Rule("A push of every branch also pushes main and stale branches.", "git push -u origin HEAD"),
     "push-to-main": Rule("A push to main skips the PR and its required check.", AGENT_PUSH),
     "admin-merge": Rule(
         "An admin merge skips the required check; that override is the owner's.",
@@ -442,17 +442,20 @@ def file_values(words: Sequence[str]) -> Iterator[str]:
                 yield word[2:]
 
 
-def private_name_problem(part: str, rest: str, cwd: str) -> str | None:
-    """The publishing text (this part to the end, for heredocs) or a body file holding the private name."""
-    call = git_call(part)
-    if not (PUBLISHING.search(part) or (call and call[1] in ("commit", "tag", "notes"))):
+def publishes(words: Sequence[str]) -> bool:
+    call = git_call(words)
+    if call:
+        return call[1] in ("commit", "tag", "notes")
+    return bool(words) and shell_parse.base(words[0]) == "gh" and tuple(gh_words(list(words[1:]))) in GH_PUBLISHING
+
+
+def private_name_problem(words: Sequence[str], text: str, cwd: str) -> str | None:
+    """A publishing command's message (the whole line: heredocs, substitutions) or body file holding the name."""
+    if not publishes(words):
         return None
     try:
-        if contains_private_name(rest):
+        if contains_private_name(text):
             return "the private name in a commit, tag, PR, issue or release text"
-        words = shlex.split(part)
-    except ValueError:
-        words = part.split()
     except Exception as err:  # noqa: BLE001 - any failure to load the check blocks publishing
         return f"the private-name check could not load ({err})"
     for value in file_values(words):
@@ -469,15 +472,9 @@ def private_name_problem(part: str, rest: str, cwd: str) -> str | None:
     return None
 
 
-def git_call(part: str) -> tuple[str | None, str, list[str]] | None:
+def git_call(words: Sequence[str]) -> tuple[str | None, str, list[str]] | None:
     """Return (extra -C dir, subcommand, args after it), or None for anything but git."""
-    try:
-        words = shlex.split(part)
-    except ValueError:
-        return None
-    while words and re.fullmatch(r"\w+=.*", words[0]):
-        words.pop(0)
-    if not words or words[0] != "git":
+    if not words or shell_parse.base(words[0]) != "git":
         return None
     i, where = 1, None
     while i < len(words) and words[i].startswith("-"):
@@ -532,7 +529,7 @@ def push_problem(target: str, args: Sequence[str], branched: bool) -> str | None
     if any(a.startswith("+") for a in refs):
         return "force-push"
     if any(a == "--all" or a == "--mirror" for a in args):
-        return "push-every-branch"
+        return "push-to-main"
     if any(r.split(":")[-1] in ("main", "refs/heads/main") for r in refs):
         return "push-to-main"
     if on_main(target, branched) and (not refs or any(r.split(":")[-1] == "HEAD" for r in refs)):
@@ -540,54 +537,60 @@ def push_problem(target: str, args: Sequence[str], branched: bool) -> str | None
     return None
 
 
-def git_problem(part: str, cwd: str, project: str, branched: bool) -> Found | None:
+def git_problem(words: Sequence[str], cwd: str, project: str, branched: bool) -> Found | None:
     """(rule id, why) for a force-push, a push of every branch or a push to main, or None."""
-    call = git_call(part)
+    call = git_call(words)
     if not call or call[1] != "push":
         return None
     target = os.path.join(cwd, call[0]) if call[0] else cwd
     found = push_problem(target, call[2], branched) if in_project(target, project) else None
-    return (found, "") if found else None
+    every = any(a in ("--all", "--mirror") for a in call[2])
+    return (found, "A push of every branch also pushes main and stale branches." if every else "") if found else None
+
+
+def branches(words: Sequence[str]) -> bool:
+    call = git_call(words)
+    flags = {"checkout": ("-b", "-B"), "switch": ("-c", "-C")}
+    return bool(call) and any(a in flags.get(call[1], ()) for a in call[2])
 
 
 def repo_problem(command: str, cwd: str, project: str) -> Found | None:
-    """(rule id, why) for the first part of `command` that breaks a repo rule (push, private name, admin merge)."""
+    """(rule id, why) for the first command the line runs that breaks a repo rule (push, private name, admin merge)."""
     branched = False
-    pos = 0
-    for part in SPLIT.split(command):
-        start = command.find(part, pos)
-        pos = start + len(part) if start >= 0 else pos
-        rest = command[start:] if start >= 0 else part
-        moved = re.match(r"\s*cd\s+(\S+)\s*$", part)
-        if moved:
-            cwd = os.path.join(cwd, os.path.expanduser(moved.group(1).strip("\"'")))
+    commands = acts.commands(command)
+    for cmd in commands:
+        words = list(cmd.words)
+        if acts.program(cmd) == "cd" and len(words) == 2 and not cmd.scope:
+            cwd = os.path.join(cwd, os.path.expanduser(words[1]))
             continue
-        if BRANCHED.search(part):
-            branched = True
-        found = git_problem(part, cwd, project, branched)
+        branched = branched or branches(words)
+        found = git_problem(words, cwd, project, branched)
         if found:
             return found
-        found_name = private_name_problem(part, rest, cwd)
+        found_name = private_name_problem(words, acts.part_text(commands, cmd, command), cwd)
         if found_name:
             return "private-name", f"{found_name[0].upper()}{found_name[1:]}: the repo is public."
-        if MERGE.search(part) and re.search(r"(^|\s)--admin\b", part):
+        if acts.program(cmd) == "gh" and gh_words(words[1:]) == ["pr", "merge"] and "--admin" in words:
             return "admin-merge", ""
     return None
 
 
 def line_problem(command: str, cwd: str = "") -> Found | None:
     try:
-        try:
-            commands = shell_parse.simple_commands(command)
-        except shell_parse.TooDeep:
-            raise
-        except shell_parse.ParseError:
-            commands = shell_parse.rough_commands(command)
+        commands = acts.commands(command)
     except shell_parse.TooDeep:
         return "nested-shells", ""
     top = git(cwd, "rev-parse", "--show-toplevel") if cwd and any(c.words[:1] == ("pkill",) for c in commands) else ""
     found = next((found for cmd in commands if (found := kill_problem(cmd, top))), None)
     return found or private_paths.problem(command, commands)
+
+
+def field_publish(command: str) -> bool:
+    for cmd in acts.commands(command):
+        text = " ".join(cmd.words) if acts.program(cmd) in FIELD_PUBLISHERS else acts.inline_code(cmd)
+        if FIELD_TOPIC in text:
+            return True
+    return False
 
 
 def operating_message(what: str, flag: OperatingFlag) -> str:
@@ -620,22 +623,23 @@ def decide(data: dict) -> int:
     if found:
         shown = "" if found[0] == "private-name" else command
         return refuse(data, GUARD, found[0], shown, found[1])
-    if PUBLISH.search(command):
+    if field_publish(command):
         return refuse(
-            data, GUARD, "field-command", command, "This publishes to track/cmd, which commands field turnouts."
+            data, GUARD, "field-command", command, f"This publishes to {FIELD_TOPIC}, which commands field turnouts."
         )
     if grant := yardmaster.grant_problem(command, cwd):
         return refuse(data, GUARD, "yardmaster-grant", command, grant)
     flag, session = operating(), str(data.get("session_id") or "")
-    acts = "sends a layout command through JMRI" if yardmaster.jmri_write(command) else ""
-    acts = acts or ("starts the sensor mimic" if yardmaster.mimic_start(command) else "")
-    if acts and not holds_layout(flag, cwd, session):
+    act = "sends a layout command through JMRI" if yardmaster.layout_write(command) else ""
+    act = act or ("starts the sensor mimic" if yardmaster.mimic_start(command) else "")
+    if act and not holds_layout(flag, cwd, session):
         holder = f"the flag is held by {flag.by}" if flag else "no one holds the flag"
-        return refuse(data, GUARD, "layout-command", command, f"This {acts}; {holder}.")
+        return refuse(data, GUARD, "layout-command", command, f"This {act}; {holder}.")
     if flag is not None and not holds_layout(flag, cwd, session):
         what = host_problem(command, flag, layout_env())
         if what:
             return refuse(data, GUARD, "operating-flag", command, operating_message(what, flag))
+    block_log.went_on(data, command)
     return 0
 
 
