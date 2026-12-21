@@ -2,9 +2,9 @@
 
 Status: not started (waiting on the Superintendent's go and the guard cut, #2956 and #2958)
 
-Goal: Agents lose less time to process friction: late guards, stale ETAs, one-off prompts, cloud branches and noisy tools. Each lane ends with a test, and the friction is measured before and after where the code card allows.
-
 Lead: Relief session 4b6839d1 hands this page to the next lead.
+
+Goal: Agents lose less time to process friction: late guards, stale ETAs, one-off prompts, cloud branches and noisy tools. Each lane ends with a test, and the friction is measured before and after where the code card allows.
 
 ## Why
 
@@ -16,7 +16,7 @@ The agent experience is a mess after the process, rules and guard cleanup; the q
 4. A cloud-branch PR (`agent/cloud/*`) cannot be synced or fixed from the Mac: `sync-main` and `make ready PR=` accept only `agent/claude/*`. A lane's apply step then merges by hand, cannot push, and reports "ready:false, stop" when the truth is "reviewed, no change needed".
 5. `worktrees.py remove` refuses dirty trees with no override, and says "in use" when the caller's own shell is inside the folder. A human had to decide about two stale workflow worktrees.
 6. `gh` prints a long "gh event listen" hint on every `gh pr` call. It breaks piping to `jq` (callers grep `^{`). `gh pr view` cannot combine `--comments` with `--json`.
-7. The report cards punish the cleanup itself. `lane_first_time_share`, `worktree_leftovers` and `stops_per_100_launches` fell from the process work. Each fall raised an "up for grabs" alarm and a `drops.csv` row.
+7. The report cards count the cleanup itself. `lane_first_time_share`, `worktree_leftovers` and `stops_per_100_launches` fell from the process work, and each fall raised an "up for grabs" alarm and a `drops.csv` row. Decided D1221-aae8 = A (2026-12-21): process cleanup churn counts against the cards, rolls out of the 24-hour window by itself, and gets no skip rule. No lane needed.
 8. The U-2948 lane spent about 160k tokens to say "0 findings, nothing to change".
 
 ## Lanes
@@ -27,7 +27,6 @@ The agent experience is a mess after the process, rules and guard cleanup; the q
 | X2 | Cloud-branch PRs and lane cost: a no-change review reports ready; a review-only lane skips the apply step when no finding is confirmed ([detail](#x2)) | process-engineer or tool-fixer | | | Not started |
 | X3 | `worktrees.py remove`: save a patch, then remove, for unlocked, no-PR, superseded trees; say "your shell is in it" ([detail](#x3)) | tool-fixer | | | Not started |
 | X4 | Silence the `gh` hint for repo scripts ([detail](#x4)) | tool-fixer | | | Not started |
-| X5 | Report cards and process churn: owner decision first, then a lane if the windows change ([detail](#x5)) | owner, then tool-fixer | owner answer | | Not started |
 
 ## Lane detail
 
@@ -46,7 +45,3 @@ Item 5. `worktrees.py remove` saves the diff to `~/.cache/hart/worktree-patches/
 ### X4
 
 Item 6. Set the environment variable or add a wrapper that silences the "gh event listen" hint for repo scripts. If a rule needs it, say how in `tools/AGENTS.md`. Test: `gh pr view --json` output pipes to `jq` with no extra text. Note the `--comments` with `--json` gap and name the second call to use.
-
-### X5
-
-Item 7, open owner decision: should process churn count against the cards, or should a day that carries a "fix" row in `drops.csv` be skipped by the window? Not decided here. If the answer is to change the windows, X5 becomes a tool-fixer lane with a test that a skipped day does not move the card.
