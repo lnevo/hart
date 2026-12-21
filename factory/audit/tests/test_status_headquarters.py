@@ -115,6 +115,7 @@ class LocalData(unittest.TestCase):
                 "HART_LAUNCH_LOG": str(root / "missing-launch-log.tsv"),
                 "HART_CURSOR_USAGE": str(root / "missing-usage.json"),
                 "HART_CODEX_DIR": str(root / "missing-codex"),
+                "HART_CODEX_USAGE": str(root / "missing-codex-usage.json"),
             }
             contents = {headquarters.RULINGS: RULINGS, headquarters.CHECKS: MANIFEST, **SOURCES}
             for path in (*headquarters.BACKUPS.values(), *SOURCES):
@@ -224,6 +225,7 @@ class LocalData(unittest.TestCase):
                 "HART_LAUNCH_LOG": str(root / "missing-launch-log.tsv"),
                 "HART_CURSOR_USAGE": str(root / "missing-usage.json"),
                 "HART_CODEX_DIR": str(root / "missing-codex"),
+                "HART_CODEX_USAGE": str(root / "missing-codex-usage.json"),
             }
             contents = {headquarters.RULINGS: RULINGS, headquarters.CHECKS: MANIFEST, **SOURCES}
             with (
@@ -313,6 +315,50 @@ class LocalData(unittest.TestCase):
             )
             self.assertIsNone(headquarters.codex_pool(sessions, now))
             self.assertIsNone(headquarters.codex_pool(root / "absent", now))
+
+    def test_codex_pool_takes_the_newer_of_the_session_log_and_the_owners_reading(self):
+        now = datetime(2026, 12, 21, 17, 50, tzinfo=UTC)
+        reset = int((now + timedelta(days=3)).timestamp())
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            sessions = root / "sessions"
+            sessions.mkdir()
+            event = {
+                "timestamp": "2026-12-20T15:04:00.000Z",
+                "rate_limits": {"secondary": {"used_percent": 20, "resets_at": reset}},
+            }
+            (sessions / "log.jsonl").write_text(json.dumps(event) + "\n", encoding="utf-8")
+            os.utime(
+                sessions / "log.jsonl", (now.timestamp(), now.timestamp())
+            )  # why: the event time counts, not the mtime
+            usage = root / "usage.json"
+
+            def owner(percent: int, resets_at: int, checked_at: str) -> None:
+                saved = {
+                    "weekly_used_percent": percent,
+                    "weekly_resets_at": resets_at,
+                    "five_hour_used_percent": 9,
+                    "five_hour_resets_at": resets_at,
+                    "checked_at": checked_at,
+                }
+                usage.write_text(json.dumps(saved), encoding="utf-8")
+
+            owner(31, reset, "2026-12-21T17:43:00Z")
+            self.assertEqual(headquarters.codex_pool(sessions, now, usage), {"used_percentage": 31, "resets_at": reset})
+            owner(31, reset, "2026-12-19T09:00:00Z")
+            self.assertEqual(headquarters.codex_pool(sessions, now, usage), {"used_percentage": 20, "resets_at": reset})
+            owner(31, int(now.timestamp()) - 5, "2026-12-21T17:43:00Z")
+            self.assertIsNone(headquarters.codex_pool(sessions, now, usage))
+            owner(31, reset, "2026-12-21T17:43:00Z")
+            self.assertEqual(
+                headquarters.codex_pool(root / "absent", now, usage), {"used_percentage": 31, "resets_at": reset}
+            )
+            owner(31, reset, "2026-12-22T00:00:00Z")
+            self.assertEqual(headquarters.codex_pool(sessions, now, usage), {"used_percentage": 20, "resets_at": reset})
+            self.assertEqual(
+                headquarters.codex_pool(sessions, now, root / "missing.json"),
+                {"used_percentage": 20, "resets_at": reset},
+            )
 
     def test_launch_pools_publish_counts_and_caps_but_no_names_or_brief_ids(self):
         with tempfile.TemporaryDirectory() as tmp:
