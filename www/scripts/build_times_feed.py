@@ -21,6 +21,7 @@ import hartlib.root  # noqa: E402
 from hartlib.core import paths  # noqa: E402
 from build_times_tests import TEST_CAP, TEST_DAYS, tests_summary  # noqa: E402,F401
 from build_times_util import iso, number, parse, seconds_between  # noqa: E402
+from build_times_waits import earlier, floor_day, land_dir, scrub, station_steps, wait_points  # noqa: E402
 
 
 REPO = "lnevo/hart"
@@ -40,7 +41,11 @@ RUN_FIELDS = (
     "head_sha",
     "run_attempt",
 )
-MAX_RUN_PAGES = 120  # why: 100 runs a page, a day's query: a day is up to 10 pages; about 30 days of pages
+MAX_RUN_PAGES = 600  # why: 100 runs a page, a day's query: a day is up to 10 pages; the 90 days of DAYS, check.yml has none before 2026-10-31
+DAYS = 90  # why: the timeline goes back as far as the data does (the first check.yml run is 2026-10-31); only a cold or newly widened cache reads the old days
+FLOOR = (
+    "runs3-floor.txt"  # why: the day the cache has read back to, so empty days before the first run are not asked again
+)
 JOB_CAP = 250  # why: one jobs call per run; keeps one invocation cheap, the cache carries over
 JOB_DAYS = 14
 # why: the CI changes the owner asked to see on the timeline; each affects only the series of the source named (lane L11)
@@ -147,11 +152,11 @@ def job_points(jobs: list[list], ended: str) -> dict[str, list[list]]:
     return found
 
 
-def fetch_runs(since: datetime, pages: int = MAX_RUN_PAGES) -> list[dict]:
+def fetch_runs(since: datetime, pages: int = MAX_RUN_PAGES, until: datetime | None = None) -> list[dict]:
     # why: the runs list serves at most 1,000 results a query, so each UTC day is its own query (created=DAY); newest first, so ci_series can stop at its age cap
     # why: every status is listed, so a run still queued or running is cached as such and read again by id until it completes
     runs: list[dict] = []
-    day, left = datetime.now(UTC).date(), pages
+    day, left = (until or datetime.now(UTC)).date(), pages
     while day >= since.date() and left > 0:
         for page in range(1, 11):
             got = gh([f"repos/{REPO}/actions/workflows/check.yml/runs?per_page=100&page={page}&created={day}"])
@@ -191,6 +196,12 @@ def refresh_runs(since: datetime) -> list[dict]:
     cached = {k: v for k, v in load_runs().items() if parse(v["created_at"]) >= since}
     newest = max((parse(v["created_at"]) for v in cached.values()), default=None)
     got = {r["id"]: slim_run(r) for r in fetch_runs(max(since, newest) if newest else since)}
+    # why: days older than the cache's floor are read once when the range is widened (until: the day before the oldest cached run)
+    floor = floor_day(CACHE / FLOOR)
+    if newest and (floor is None or since.date() < floor):
+        oldest = min((parse(v["created_at"]) for v in cached.values()), default=newest)
+        old = fetch_runs(since, until=oldest)
+        got.update({r["id"]: slim_run(r) for r in old})
     for run_id, old in cached.items():
         if run_id in got or old.get("status") == "completed":
             continue
@@ -203,6 +214,7 @@ def refresh_runs(since: datetime) -> list[dict]:
         got[run_id] = slim_run(fresh)
     kept = {**{k: v for k, v in cached.items() if k in got or v.get("status") == "completed"}, **got}
     save_runs(kept)
+    (CACHE / FLOOR).write_text(str(since.date()), encoding="utf-8")
     done = [v for v in kept.values() if v.get("status") == "completed" and parse(v["created_at"]) >= since]
     return sorted(done, key=lambda r: r["created_at"], reverse=True)
 
@@ -671,6 +683,8 @@ def describe(sid: str) -> tuple[str, str]:
         return "CI time (final make ready + GitHub checks, per landed PR)", "CI and local log"
     if sid.startswith("ci-"):
         return ("PR checks (CI wall, pull request runs)" if sid == "ci-pr" else "CI wall, main pushes"), "CI"
+    if sid == "waits":
+        return "Waiting: make land, capacity and load holds, GitHub queue (30 s or more)", "CI and local log"
     if sid == "ready-total":
         return "Make ready (whole run, without waits)", "local log"
     if sid == "ready-wait":
@@ -696,6 +710,7 @@ SERIES_IDS = (
     "static-warm",
     "static-cold",
     *ATTEMPT_SERIES,
+    "waits",
 )
 
 
@@ -710,18 +725,25 @@ def earlier_points(out: Path) -> tuple[dict[str, list], dict[str, list]]:
     return {}, {}
 
 
-def build(out: Path, days: int, github: bool, log: Path | None) -> dict:
+def build(out: Path, days: int, github: bool, log: Path | None, land: Path | None = None) -> dict:
     previous, previous_cpu = earlier_points(out)
     rows = log_rows(log)
     ci = safe_ci_series(days, github)
     heads = pr_heads(landed_prs(rows), github)
     fresh = {**ci, **local_series(rows), "ci-time": ci_time_series(rows, ci, heads)}
+    fresh["waits"] = wait_points(rows, ci.get("ci-pr-queue-wait", []), land)
     cpu = cpu_series(rows)
     series = []
     for sid in SERIES_IDS:
         label, source = describe(sid)
         # why: CI points are re-read from GitHub, local ones are kept from earlier builds when the log is not here
-        points = merge(previous.get(sid, []), fresh.get(sid, []), keep_old=True, width=1 if sid in NET_SERIES else 2)
+        points = merge(
+            previous.get(sid, []),
+            fresh.get(sid, []),
+            keep_old=True,
+            width=1 if sid in NET_SERIES else 3 if sid == "waits" else 2,
+        )
+        points = scrub(points)
         if points:
             entry: dict[str, Any] = {"id": sid, "label": label, "source": source, "points": points}
             if scope_of(sid):
@@ -747,6 +769,7 @@ def build(out: Path, days: int, github: bool, log: Path | None) -> dict:
         "series": series,
         "tags": tag_counts(series, rows),
         "panel_steps": steps,
+        "station_steps": station_steps(rows) if rows else earlier(out, "station_steps"),
         "events": with_affects(events),
     }
 
@@ -755,11 +778,11 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--out", type=Path, default=OUT)
     parser.add_argument("--tests-out", type=Path, default=TESTS_OUT)
-    parser.add_argument("--days", type=int, default=30)
+    parser.add_argument("--days", type=int, default=DAYS)
     parser.add_argument("--no-github", action="store_true")
     args = parser.parse_args()
     log = paths.cache_dir("step-timings.tsv")
-    feed = build(args.out, args.days, not args.no_github, log)
+    feed = build(args.out, args.days, not args.no_github, log, land_dir())
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(feed, separators=(",", ":")) + "\n", encoding="utf-8")
     summary = tests_summary(log_rows(paths.cache_dir("test-timings.tsv")), datetime.now(UTC))

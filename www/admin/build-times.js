@@ -433,8 +433,22 @@
     });
   }
 
+  /* The steps inside a station (static, checks, unit) over a range, from the feed's station_steps: [{id, median, low, high, n, last}],
+     slowest median first; a step with no point in the range is left out. */
+  function steps(station, range, now) {
+    const all = state.feed && state.feed.station_steps ? state.feed.station_steps[station] : null;
+    const b = bounds(range, now == null ? Date.now() : now);
+    if (!all || !b) return [];
+    return Object.keys(all).map(id => {
+      const pts = inside({ points: all[id] }, b);
+      if (!pts.length) return null;
+      const v = pts.map(p => p[1]).sort((x, y) => x - y);
+      return { id, median: median(v), low: v[0], high: v[v.length - 1], n: v.length, last: pts[pts.length - 1][0] };
+    }).filter(Boolean).sort((x, y) => y.median - x.median);
+  }
+
   window.HartBuildTimes = {
-    RANGES, ROWS, MIN_N, SAMPLE, CLEAN_START, CLEAN_LABEL, load, series, stat, cpuStat, measures, tile, line, wall, sec, prSplit, recorded, outcomes, rows, compare, event, fmt, dateLabel,
+    RANGES, ROWS, MIN_N, SAMPLE, CLEAN_START, CLEAN_LABEL, load, series, stat, steps, cpuStat, measures, tile, line, wall, sec, prSplit, recorded, outcomes, rows, compare, event, fmt, dateLabel,
     feed: () => state.feed,
     onLoad: fn => { state.listeners.push(fn); },
     ready: load()
