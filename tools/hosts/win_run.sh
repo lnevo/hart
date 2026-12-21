@@ -17,9 +17,9 @@
 # A long command is shown cut in the status lines; WIN_RUN_VERBOSE=1 shows it whole (WIN_RUN_SHOW_CHARS sets the cut, default 160).
 #
 # Not for: make panelpro-test, screenshots, deploys, or anything that reads the Mac's
-# JMRI_UserFiles. Refuses while the operating flag is set: CATS runs on that box during a session.
+# JMRI_UserFiles. Refuses while the operating flag is set: agents do nothing on that box then (R74).
 # Exit 3 means the box could not be used (flag set, unreachable, setup failed): run the command on the Mac.
-# WSL's CPU cap (8 of 16 threads) is processors=8 in %USERPROFILE%\.wslconfig on Windows.
+# No cores are held back for CATS (R74): WSL's CPUs are what processors= in %USERPROFILE%\.wslconfig gives it.
 # At most WIN_RUN_SLOTS runs at once from this Mac: a run waits for a free slot /tmp/hart-remote.lock.N (the mac lock block).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
