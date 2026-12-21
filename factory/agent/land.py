@@ -332,7 +332,7 @@ class Lander(Waits):
         if problem := tool.lane_line_problem(str(pr.get("body") or "")):
             raise Refused(f"PR #{number}: {problem}")
         self.lane = tool.lane_of(str(pr.get("body") or ""))
-        try:  # why: a passed ETA moves forward and the land goes on (owner 2026-12-21 09:26); only a bad ETA= stops
+        try:  # why: a passed ETA moves forward and the land goes on (R56); only a bad ETA= stops
             lines = tool.gate(self.lane, self.eta, folder=self.events_folder, left=tool.typical_left("land"))
         except tool.EtaError as e:
             raise Refused(str(e)) from e

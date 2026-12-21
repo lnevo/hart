@@ -677,13 +677,14 @@ scope = ["factory/agent/**"]
 state = "dormant"
 enforcer = [
   "tool:factory/agent/eta.py",
-  "test:factory/audit/tests/test_eta_ship.py::Land::test_a_passed_lane_eta_refuses_the_land_and_prints_the_command_again",
-  "test:factory/audit/tests/test_eta.py::Gate::test_eta_on_the_same_command_posts_it_and_clears_the_refusal",
+  "test:factory/audit/tests/test_eta_ship.py::Land::test_a_passed_lane_eta_moves_forward_and_the_land_goes_on",
+  "test:factory/audit/tests/test_eta.py::Gate::test_a_passed_lane_eta_moves_forward_and_the_portal_shows_the_new_one",
+  "test:factory/audit/tests/test_eta.py::Gate::test_eta_on_the_same_command_posts_it_and_nothing_moves",
 ]
 motive = "owner"
 reviewed = "to be recorded in the Reviewed: line of the guard-cut PR"
-accepted = "owner 22:28-22:35, 2026-12-20, via the Superintendent (jobs/guard-cut/BRIEF.md): make ready's ETA gate becomes a warning; make land still refuses"
-gap = "make ready only warns about a passed ETA (guard cut); a PR with no Lane line is not checked; a lane merged outside make land counts as open until a \"merged #N\" note; ETAs older than a day are not read"
+accepted = "owner 09:26, 2026-12-21: a passed ETA never stops work; make ready and make land move it forward (now plus the typical land or ready time from past runs, else 30 minutes), post it where the portal reads it, print one line and go on. Before that, owner 22:28-22:35, 2026-12-20 (guard cut): make ready's ETA gate became a warning"
+gap = "a passed ETA is moved forward and never stops a command (owner 09:26, 2026-12-21), so the moved time is a guess until the lead posts one with ETA=; a PR with no Lane line is not checked; a lane merged outside make land counts as open until a \"merged #N\" note; ETAs older than a day are not read"
 
 [[ruling]]
 id = "R58"
@@ -694,7 +695,7 @@ scope = "session"
 enforcer = ["judgment"]
 why = "the hand-off, or the owner's heads-up before it, is the go; waiting for a second go after make takeover only stalls the project. The session-lifecycle skill's take-the-hand-off step says so"
 motive = "owner"
-gap = "nothing checks that lanes start after a takeover"
+gap = "nothing checks that lanes start after a takeover; a started lane's passed ETA is moved forward and never stops a command (owner 09:26, 2026-12-21)"
 
 [[ruling]]
 id = "R59"

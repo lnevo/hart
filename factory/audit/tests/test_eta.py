@@ -278,14 +278,18 @@ class Gate(Posting):
     def test_a_project_showing_another_lanes_passed_eta_gets_its_own_and_one_line(self) -> None:
         self.write(note("10:30"), note("11:30", "P-L2"), note("11:00", "P-L1"))
         line = eta.gate(self.LANE, "", NOW, self.folder)
-        self.assertEqual(["process-reset: ETA moved 11:30 -> 12:30; process-reset P-L1: ETA moved 11:00 -> 12:30"], line)
+        self.assertEqual(
+            ["process-reset: ETA moved 11:30 -> 12:30; process-reset P-L1: ETA moved 11:00 -> 12:30"], line
+        )
         self.assertEqual(["", "P-L1"], [e.get("lane", "") for e in self.logged()[-2:]])
 
     def test_a_log_it_cannot_write_says_so_and_goes_on(self) -> None:
         self.write(note("11:00", "P-L1"))
         with mock.patch.object(events, "append", side_effect=OSError("disk full")):
             line = eta.gate(self.LANE, "", NOW, self.folder)
-        self.assertEqual(["process-reset P-L1: ETA 11:00 has passed and was not moved (disk full); the command goes on"], line)
+        self.assertEqual(
+            ["process-reset P-L1: ETA 11:00 has passed and was not moved (disk full); the command goes on"], line
+        )
 
     def test_another_lanes_passed_eta_or_no_eta_at_all_is_not_refused(self) -> None:
         self.write(note("11:00", "P-L2"), note("13:00", "P-L3"))

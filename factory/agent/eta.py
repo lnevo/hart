@@ -105,7 +105,7 @@ def typical_left(command: str, log: Path | None = None) -> timedelta:
 
 
 def move(found: lanes.ProjectEtas, lid: str, now: datetime, folder: Path | None, left: timedelta) -> list[str]:
-    # why: owner 2026-12-21 09:26: a passed ETA never stops work; it moves forward and the dashboard shows the new one (R56)
+    # why: a passed ETA never stops work; it moves forward and the dashboard shows the new one (R56)
     slug, shown = found.project, found.shown(now)
     late = [e for e in found.late(now) if not e.lane or e.lane.casefold() == lid.casefold()]
     # why: the project's head is this lane's ETA when the project shows it; else the project's own ETA moves
