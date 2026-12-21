@@ -391,6 +391,9 @@ class Lander(Waits):
             return
         head = str(pr["headRefOid"])
         got = self.merged_check(number, head, str(pr.get("body") or ""))
+        # why: its own row beside land-queue and land-ci; mode ran, or hit when a CI run passed the same merged tree
+        run_progress.note("merged-tree", "ran" if got.ran else "hit", f"pr={number}", runner="land")
+        run_progress.record("land", "merged-tree", got.seconds, "ok" if got.ok else "failed")
         if got.note:
             self.say(got.note)
         if not got.ok:

@@ -572,6 +572,24 @@ class IsolatedTest(unittest.TestCase):
         self.commit({}, remove=("www/admin/b.js",))
         self.assertTrue(any(n.startswith("head site: built") for n in self.golden()[1]))
 
+    # why: the check is given the base's copy of each page under {snapshot}/base; the real one compares noindex state
+    MOVED = (
+        'd=$1; shift; for f in "$@"; do [ "$(grep -c NOINDEX "$f")" = "$(grep -c NOINDEX "$d/$f" 2>/dev/null)" ] '
+        '|| { echo "moved $f" >&2; exit 1; }; done'
+    )
+
+    def moved_step(self) -> S.BuildStep:
+        return dataclasses.replace(self.step, isolated_argv=("sh", "-c", self.MOVED, "sh", "{snapshot}/base"))
+
+    def test_a_modified_admin_page_whose_noindex_state_moves_builds_the_step(self) -> None:
+        self.commit({"www/admin/a.html": b"<a>NOINDEX\n"})
+        lines, notes = self.golden(self.moved_step())
+        self.assertTrue(any(n.startswith("head site: built") for n in notes), notes)
+
+    def test_a_modified_admin_page_with_the_same_noindex_state_is_still_reused(self) -> None:
+        self.commit({"www/admin/a.html": b"<a>two\n"})
+        self.assertIn(f"head site: {G.REUSED}", self.golden(self.moved_step())[1])
+
     def test_a_failing_check_builds_the_step_instead_of_reusing_it(self) -> None:
         bad = dataclasses.replace(self.step, isolated_argv=("sh", "-c", "exit 1", "sh"))
         self.commit({"www/admin/a.html": b"<a>two\n"})

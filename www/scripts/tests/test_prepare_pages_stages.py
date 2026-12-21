@@ -458,10 +458,11 @@ class FullBuild(_Repo):
         self.assertEqual(code, 0, err)
         self.assertEqual(self.tree(), self.EXPECTED)
 
-    def run_pages(self, dest, *names):
+    def run_pages(self, dest, *names, against=None):
         err, out = io.StringIO(), io.StringIO()
+        extra = ["--against", str(against)] if against else []
         with (
-            mock.patch.object(sys, "argv", ["prepare", str(dest), "--pages", *names]),
+            mock.patch.object(sys, "argv", ["prepare", str(dest), *extra, "--pages", *names]),
             contextlib.redirect_stdout(out),
             contextlib.redirect_stderr(err),
         ):
@@ -489,6 +490,42 @@ class FullBuild(_Repo):
         code, _, err = self.run_pages(few, "data/shared.json")
         self.assertEqual(code, 0, err)
         self.assertEqual((few / "data/shared.json").read_bytes(), (self.out / "data/shared.json").read_bytes())
+
+    def run_against(self, base_html, *names):
+        base_dir = Path(self._tmp.name) / "base"
+        for name in names:
+            out = base_dir / name
+            out.parent.mkdir(parents=True, exist_ok=True)
+            if base_html is not None:
+                out.write_text(base_html, encoding="utf-8")
+        return self.run_pages(Path(self._tmp.name) / "few", *names, against=base_dir)
+
+    def test_a_page_that_goes_noindex_or_stops_being_noindex_goes_to_the_whole_site_build(self):
+        # why: provenance.skipped() puts a page in or out of the sitemap and llms.txt, which --pages does not write
+        noindex = (
+            '<html><head><title>T</title><meta name="robots" content="noindex, nofollow"></head><body>x</body></html>'
+        )
+        plain = "<html><head><title>T</title></head><body>x</body></html>"
+        self.track("docs/n.html", noindex)
+        self.assertEqual(self.run_against(plain, "www/docs/n.html")[0], 3)
+        self.track("docs/n.html", plain)
+        code, _, err = self.run_against(noindex, "www/docs/n.html")
+        self.assertEqual(code, 3)
+        self.assertIn("noindex or redirect state", err)
+
+    def test_a_page_with_the_same_noindex_state_or_no_base_check_is_built_on_its_own(self):
+        self.track("docs/n.html", "<html><head><title>T</title></head><body>x</body></html>")
+        self.assertEqual(
+            self.run_against("<html><head><title>T</title></head><body>old</body></html>", "www/docs/n.html")[0], 0
+        )
+        self.assertEqual(self.run_pages(Path(self._tmp.name) / "few2", "www/docs/n.html")[0], 0)
+
+    def test_a_page_with_no_base_copy_goes_to_the_whole_site_build(self):
+        self.track("docs/n.html", "<html><head><title>T</title></head><body>x</body></html>")
+        code, _, err = self.run_pages(
+            Path(self._tmp.name) / "few3", "www/docs/n.html", against=Path(self._tmp.name) / "nobase"
+        )
+        self.assertEqual(code, 3, err)
 
     def test_pages_fails_on_a_leak_as_the_full_build_does(self):
         self.track("docs/page.html", _page("Doc — HART", "<h1>Doc</h1><p>see http://localhost:9999/x</p>"))

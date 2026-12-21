@@ -26,7 +26,7 @@ inputs = [
 # so a leak or a private name in them still fails the gate. An added, deleted or moved file, or any other input, builds
 # the whole step. A head built this way is kept as <tree>.iso and never serves as a base.
 isolated = ["www/admin/**", "www/admin-feed/**"]
-isolated_argv = ["{python}", "www/scripts/prepare_site.py", "{snapshot}/pages", "--pages"]
+isolated_argv = ["{python}", "www/scripts/prepare_site.py", "{snapshot}/pages", "--against", "{snapshot}/base", "--pages"]
 
 [[step]]
 name = "wiring-deck"

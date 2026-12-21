@@ -151,6 +151,9 @@ class Reuse:
     # why: only a head does this, since its result is kept for the compare and not as the base's truth (partial)
     modified: frozenset[str] = frozenset()
     partial: list[str] = dataclasses.field(default_factory=list)
+    # why: the base's text of each modified isolated file, handed to the check as {snapshot}/base/<path> so it can
+    # why: tell a change that moves other outputs (a page that goes noindex leaves the sitemap) from one that does not
+    before: dict[str, str] = dataclasses.field(default_factory=dict)
 
     def isolated(self, step: so.BuildStep) -> tuple[str, ...]:
         return tuple(sorted(p for p in self.changed if p in self.modified and covers(step.isolated, p)))
@@ -188,7 +191,7 @@ class Reuse:
         ):
             why = f"{out} leaves the copy (a linked folder)"  # why: never write through a link into a checkout
         pages = self.isolated(step) if not why else ()
-        if pages and (failed := self.check_pages(step, copy, dest, pages)):
+        if pages and (failed := self.check_pages(step, copy, dest, pages, self.before)):
             why = f"its isolated pages failed their check ({failed})"
         if why:
             print(f"== {step.name}: built, {why}", flush=True)
@@ -215,11 +218,16 @@ class Reuse:
         return so.StepResult(step.name, "ok", done.exit, 0.0, why=REUSED)
 
     @staticmethod
-    def check_pages(step: so.BuildStep, copy: Path, dest: Path, pages: tuple[str, ...]) -> str:
+    def check_pages(
+        step: so.BuildStep, copy: Path, dest: Path, pages: tuple[str, ...], before: dict[str, str] | None = None
+    ) -> str:
         # why: the step's own page stages and checks on those pages alone (prepare_site.py --pages); "" when they pass
         (dest / so.LOGS).mkdir(parents=True, exist_ok=True)
         tmp = tempfile.mkdtemp(prefix="hart-isolated-")
         try:
+            for name, text in (before or {}).items():
+                (Path(tmp) / "base" / name).parent.mkdir(parents=True, exist_ok=True)
+                (Path(tmp) / "base" / name).write_text(text, encoding="utf-8", newline="")
             fill = {"{snapshot}": tmp, "{python}": sys.executable}
             argv = [functools.reduce(lambda a, kv: a.replace(*kv), fill.items(), arg) for arg in step.isolated_argv]
             with (dest / so.LOGS / f"{step.name}-isolated.log").open("w", encoding="utf-8") as log:
@@ -316,7 +324,13 @@ def golden(source: Path, base: str, gate: Gate | None = None, head: str = "HEAD"
     except so.SnapshotError:
         shot = so.Snapshot(commit="")  # why: a base without its manifest reuses nothing
     changed = changed_files(source, base, head)
-    reuse = Reuse(a, shot, changed, tuple(build.steps), contract, modified_files(source, base, head))
+    modified = modified_files(source, base, head)
+    before = {  # why: only files an isolated glob covers; a file the base cannot show is left out and the check refuses it
+        p: so.git("show", f"{so.resolve(source, base)}:{p}", cwd=source)
+        for p in sorted(modified)
+        if any(covers(step.isolated, p) for step in build.steps)
+    }
+    reuse = Reuse(a, shot, changed, tuple(build.steps), contract, modified, before=before)
     b, how_b = cached(source, head, cache, dataclasses.replace(build, reuse=reuse), gate.engine)
     ids = [so.resolve(source, rev)[:12] for rev in (base, head)]  # why: the notes name commits; entries are trees
     notes = [f"base {ids[0]}: {how_a}", f"head {ids[1]}: {how_b}"]

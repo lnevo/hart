@@ -23,6 +23,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent")
 import capacity  # noqa: E402
+import flow_rows  # noqa: E402
 from git_cmd import git_proc  # noqa: E402
 
 CLAIM_HOURS = 8.0  # why: a claim ends after a working day at most, so it cannot go stale (F8); a new claim renews it
@@ -214,6 +215,7 @@ def deploy_take(pid: int, what: str, where: str, wait: float, sleep: Callable[[f
         if got:
             for line in lines:
                 print(f"deploy lock: {line}", file=sys.stderr)
+            flow_rows.deploy_start(what, pid)
             return 0
         if time.monotonic() >= end:
             print(

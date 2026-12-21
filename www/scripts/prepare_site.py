@@ -45,7 +45,7 @@ import portal_common  # noqa: E402
 import portal_nojs  # noqa: E402
 import portal_nojs_pages  # noqa: E402
 import portal_sessions  # noqa: E402
-import provenance  # noqa: E402,F401  (re-exported, as below)
+import provenance  # noqa: E402  (re-exported, as below)
 import share_cards  # noqa: E402,F401
 import site_views  # noqa: E402
 
@@ -373,6 +373,12 @@ def main() -> int:
         "--full", action="store_true", help="run every photo stage even when the saved run of them still fits"
     )
     parser.add_argument(
+        "--against",
+        metavar="DIR",
+        help="with --pages: DIR holds the base's copy of each named file; a page whose noindex or redirect state "
+        "differs from its base copy moves the sitemap and llms.txt, so it is sent to the whole-site build (exit 3)",
+    )
+    parser.add_argument(
         "--pages",
         nargs="+",
         metavar="FILE",
@@ -401,6 +407,25 @@ def _page_rels(names: list[str]) -> list[Path] | None:
     return rels
 
 
+def _skip_state_moved(names: list[str], against: Path) -> list[str]:
+    # why: a named page whose base copy is missing cannot be compared, so it counts as moved
+    moved = []
+    for name in names:
+        if not name.endswith(".html"):
+            continue
+        path = Path(name)
+        base, head = against / name, PORTAL / (path.relative_to("www") if path.parts[:1] == ("www",) else path)
+        try:
+            before = base.read_text(encoding="utf-8")
+            now = head.read_text(encoding="utf-8")
+        except OSError:
+            moved.append(name)
+            continue
+        if provenance.skipped(before) != provenance.skipped(now):
+            moved.append(name)
+    return moved
+
+
 def _prepare_pages(args: argparse.Namespace) -> int:
     # why: build only the named files into args.dest: the copy, then the page stages (no-JS chrome, head tags, provenance,
     # why: the leak check, the search index's own check) on those pages alone; each stage works on one page at a time, so
@@ -411,6 +436,12 @@ def _prepare_pages(args: argparse.Namespace) -> int:
         return 2
     if (rels := _page_rels(args.pages)) is None:
         return 2
+    if args.against and (moved := _skip_state_moved(args.pages, Path(args.against))):
+        # why: provenance.skipped() decides whether a page is in the sitemap and llms.txt, which --pages does not write
+        print(
+            f"--pages: {', '.join(moved)} changed its noindex or redirect state; build the whole site", file=sys.stderr
+        )
+        return 3
     if dest.exists():
         shutil.rmtree(dest)
     manifest = _manifest()  # why: a manifest-only file has its source outside www/, as _copy_published reads it

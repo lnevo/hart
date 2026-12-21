@@ -143,6 +143,7 @@ from ready_github import (  # noqa: E402,F401
     pr_view,
     refuse_finished,
     fast_checks,
+    timed,
     gate_run,
 )
 
@@ -552,11 +553,16 @@ def commit_and_check(repo: Path, tools: Tools, req: Request, branch: str, attrib
     if not touched:
         raise ReadyError("the branch has no change against origin/main; nothing to ship")
     tools.progress("checks")
-    outputs = run_steps(repo, tools.regenerate, touched, tools.say, tools.note)
+
+    def regen(steps: Sequence[Step]) -> list[str]:
+        return run_steps(repo, steps, touched, tools.say, tools.note)
+
+    outputs = [o for step in tools.regenerate for o in timed(tools, step, touched, regen)]
     # why: committed before the checks, so they check the tree that is pushed (run_checks)
     changed = [p for p in dict.fromkeys(outputs) if lines(git(repo, "status", "--porcelain", "--", p))]
     if changed:
-        commit(repo, changed, "chore: regenerate " + ", ".join(changed), attribution)
+        with tools.substep("commit-regenerated"):
+            commit(repo, changed, "chore: regenerate " + ", ".join(changed), attribution)
     # why: lane FC; every fast check runs and all failures show at once, before the golden gate, push and remote run
     fast_checks(repo, tools, touched, lambda steps: run_every(repo, steps, touched, tools.say, tools.note))
     tools.progress("tests")
