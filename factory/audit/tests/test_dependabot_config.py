@@ -8,7 +8,9 @@ ROOT = next(p for p in Path(__file__).resolve().parents if (p / ".github").is_di
 CONFIG = (ROOT / ".github/dependabot.yml").read_text()
 CHECK = (ROOT / ".github/workflows/check.yml").read_text()
 # why: the auto-merge job is a job of check.yml (a workflow of its own made a skipped run for every pull request event)
-FLOW = re.search(r"(?ms)^  dependabot-automerge:\n.*?(?=^  \S|\Z)", CHECK).group(0)
+_FLOW = re.search(r"(?ms)^  dependabot-automerge:\n.*?(?=^  \S|\Z)", CHECK)
+assert _FLOW, "dependabot-automerge job missing from check.yml"
+FLOW = _FLOW.group(0)
 
 
 def blocks() -> list[str]:
