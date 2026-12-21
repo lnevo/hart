@@ -41,7 +41,6 @@ class Ship(ReadyCase):
         self.change()
         return self.ship(
             checks=tuple(checks),
-            data_tests=(marker(self.ran, "changed tests"),),
             golden=lambda repo, base, say: self.golden.append(base),
             **over,
         )
@@ -60,9 +59,8 @@ class Ship(ReadyCase):
         self.assertIn("factory-ceiling: 12 over 10", text)
         self.assertEqual(7, shipped.pr)  # type: ignore[attr-defined]
 
-    def test_the_tests_and_golden_still_run_after_a_fast_failure(self) -> None:
+    def test_golden_still_runs_after_a_fast_failure(self) -> None:
         self.ship_with((RUFF,))
-        self.assertEqual(["changed tests"], self.ran_steps())
         self.assertEqual(1, len(self.golden))
 
     def test_a_failed_public_text_or_boundaries_step_stops_before_the_push(self) -> None:
@@ -80,11 +78,11 @@ class Ship(ReadyCase):
         said: list[str] = []
         self.ship_with((PASSES,), ux_changed=refuse, light=(marker(self.ran, "public-text"),), say=said.append)
         self.assertIn("status/work fell 9.4 -> 9.3", "\n".join(said))
-        self.assertEqual(["public-text", "changed tests"], self.ran_steps())
+        self.assertEqual(["public-text"], self.ran_steps())
 
     def test_all_passing_runs_the_tests_golden_and_remote_as_before(self) -> None:
         shipped = self.ship_with((PASSES, marker(self.ran, "make static")), remote=True)
-        self.assertEqual(["make static", "changed tests"], self.ran_steps())
+        self.assertEqual(["make static"], self.ran_steps())
         self.assertEqual(1, len(self.golden))
         self.assertEqual([shipped.log], self.remote_calls)  # type: ignore[attr-defined]
 

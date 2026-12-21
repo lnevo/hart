@@ -30,7 +30,6 @@ def load(name: str, rel: str) -> Any:
 UE = load("hart_unit_env_test", "factory/ci/unit_env.py")
 RT = load("hart_run_tests_unit_env_test", "factory/agent/run_tests.py")
 DT = load("hart_data_tests_unit_env_test", "factory/ci/data_tests.py")
-GP = load("hart_github_parity_unit_env_test", "factory/ci/github_parity.py")
 
 # why: main's push run had GITHUB_EVENT_NAME=push when #2005's test failed there
 CI_VALUES = {name: "push" if name == "GITHUB_EVENT_NAME" else "x" for name in UE.CLEARED}
@@ -92,12 +91,6 @@ class Launchers(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {**CI_VALUES, "HART_KEPT": "kept"}):
             ok, out = DT.run_test("tests/test_probe.py", root=probe_root(tmp))
             self.assertTrue(ok, out)
-
-    def test_github_parity_env_drops_them(self) -> None:
-        env = GP.github_env({**CI_VALUES, "HART_KEPT": "kept"}, "UTC")
-        self.assertEqual(
-            env, {"HART_KEPT": "kept", "HART_EVENTS_DIR": "off", "HART_WIN_SSH": "unit@x.invalid", "TZ": "UTC"}
-        )
 
     def test_check_sh_unit_jobs_run_without_them(self) -> None:
         text = (ROOT / "factory/check.sh").read_text()

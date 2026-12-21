@@ -52,13 +52,13 @@ from ready_case import R, ReadyCase  # noqa: E402
 
 
 class Order(ReadyCase):
-    def test_a_failed_ux_page_check_warns_and_the_data_tests_run(self) -> None:
+    def test_a_failed_ux_page_check_warns_and_the_light_steps_run(self) -> None:
         self.change()
         marker = self.tmp / "data-tests-ran"
         data = R.Step("data tests", ("touch", str(marker)))
         refuse = R.Step("ux changed pages", ("false",))
         said: list[str] = []
-        self.ship(ux_changed=refuse, data_tests=(data,), say=said.append)
+        self.ship(ux_changed=refuse, light=(data,), say=said.append)
         self.assertIn("ux changed pages failed", "\n".join(said))
         self.assertTrue(marker.exists())
 

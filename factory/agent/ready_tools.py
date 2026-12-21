@@ -457,8 +457,6 @@ class Tools:
     checks: Sequence[Step] = CHECKS
     ux_changed: Step | None = UX_CHANGED
     light: Sequence[Step] = LIGHT  # why: on the Mac only, after the ux changed pages
-    # why: guard-cut PR 4 (owner 12-21): each test runs once, in CI's shards (UTC); make ready runs no unit tests
-    data_tests: Sequence[Step] = ()
     log_dir: Path = LOG_DIR
     # why: D1214-b34d; None (the tests' default) runs no portal build check; ship() sets default_portal
     portal: Callable[[Path], str] | None = None

@@ -262,8 +262,8 @@ def run_checks(
     touched: set[str],
     local: Callable[[Sequence[Step]], object],
 ) -> str:
-    # why: D1220-2b96 A; the fast checks always run on the Mac (61 s here against 120 s on
-    # why: Windows); only a full check.sh goes to Windows. F42; the habits line when the trim plan leaves habits to CI
+    # why: D1220-2b96 A; the fast checks always run on the Mac (61 s here against 120 s on Windows); no unit tests
+    # why: run here, CI's shards run them once. F42; the habits line when the trim plan leaves habits to CI
     due = [s for s in steps if not s.only_if_changed or any(p.startswith(s.only_if_changed) for p in touched)]
     if not due:
         return ""

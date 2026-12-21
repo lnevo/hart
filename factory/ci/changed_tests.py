@@ -35,7 +35,7 @@ RAN = re.compile(r"^Ran (\d+) tests?", re.M)
 
 
 def note_tests_ran(count: int) -> None:
-    # why: make ready's tests row says how many tests ran; run_progress.extras reads this file
+    # why: a tests row says how many tests ran; run_progress.extras reads this file
     if file := os.environ.get("HART_TESTS_RAN_FILE"):
         try:
             Path(file).write_text(str(count), encoding="utf-8")
@@ -120,7 +120,7 @@ def main(argv: list[str] | None = None, root: Path = ROOT, run=data_tests.run_te
     parser.add_argument(
         "--over-limit-ok",
         action="store_true",
-        help="more tests than --limit exit 0 with the line (make ready: its heavy run or CI runs the suites)",
+        help="more tests than --limit exit 0 with the line (CI runs the suites)",
     )
     parser.add_argument("--quiet", action="store_true", help="print the failures and the last line only")
     args = parser.parse_args(argv)

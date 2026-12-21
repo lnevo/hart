@@ -402,9 +402,6 @@ class MsgFile(ReadyCase):
         self.assertIn("remote log: /cache/remote-logs/b-1.log (failed: unit-a, panels-x)", text)
         self.assertIn(f"log: {self.tmp / 'logs'}", text)
 
-    def test_make_ready_runs_no_unit_tests(self) -> None:
-        self.assertEqual([s.name for s in R.Tools().data_tests], [])
-
     def test_a_failed_light_check_stops_before_the_push(self) -> None:
         self.change()
         with self.assertRaisesRegex(R.ReadyError, "broken failed"):
@@ -420,7 +417,7 @@ class MsgFile(ReadyCase):
     def test_the_report_cards_gate_is_left_to_ci(self) -> None:
         # why: lane D (D1214-636a); CI's report-cards job runs report_cards_gate.py on every PR with main's cache
         tools = R.Tools()
-        steps = [*tools.regenerate, *tools.checks, *tools.light, *tools.data_tests, tools.ux_changed]
+        steps = [*tools.regenerate, *tools.checks, *tools.light, tools.ux_changed]
         self.assertEqual([], [s.name for s in steps if s and "factory/agent/report_cards_gate.py" in s.argv])
         self.assertIn("report_cards_gate.py: the report cards gate (R59) runs in CI", R.ci_skip_line(False))
 

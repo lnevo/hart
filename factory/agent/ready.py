@@ -148,7 +148,6 @@ from ready_github import (  # noqa: E402,F401
     refuse_finished,
     fast_checks,
     gate_run,
-    run_checks,
 )
 
 ISOLATION_BRANCH = re.compile(r"worktree-(agent-[A-Za-z0-9]+|wf_[A-Za-z0-9_-]+)")  # Agent tool or workflow worktree
@@ -564,15 +563,13 @@ def commit_and_check(
     changed = [p for p in dict.fromkeys(outputs) if lines(git(repo, "status", "--porcelain", "--", p))]
     if changed:
         commit(repo, changed, "chore: regenerate " + ", ".join(changed), attribution)
-    on_mac = lambda steps: run_steps(repo, steps, touched, tools.say, tools.note)  # noqa: E731
     # why: F42; a fell=true leaves habits to CI on Windows, and here unless both coverage records load (TrimPlan)
     trim = tools.trim(repo, base, tools.say) if tools.trim else TrimPlan()
-    # why: lane FC; every fast check runs and all failures show at once, before the tests, push and remote run
+    # why: lane FC; every fast check runs and all failures show at once, before the golden gate, push and remote run
     every = lambda steps: run_every(repo, steps, touched, tools.say, tools.note)  # noqa: E731
     if habits := fast_checks(repo, replace(tools, trim_plan=trim), touched, every):
         tools.say(habits)
     tools.progress("tests")
-    run_checks(repo, tools, tools.data_tests, touched, on_mac)  # why: () in make ready; CI runs the unit tests
     if tools.golden:  # why: G0; the outputs of HEAD against its merge base's cached snapshot (D1213-8624)
         tools.golden(repo, base, tools.say)
     dirty = lines(git(repo, "status", "--porcelain", "--untracked-files=no"))

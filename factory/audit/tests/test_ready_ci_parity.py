@@ -118,7 +118,6 @@ def ready_scripts() -> set[str]:
     tools = ready_tools.Tools()
     steps = [
         *tools.checks,
-        *tools.data_tests,
         *tools.light,
         tools.ux_changed,
         ready_tools.TRIM_GATE,
