@@ -41,14 +41,14 @@ Run = Callable[..., "subprocess.CompletedProcess[str]"]
 
 
 def watched(repo: Path) -> dict[str, Path]:
-    # why: the local files the work page reads that change with agent work: events, step timings, progress notes,
+    # why: the local files the work page reads that change with agent work: events, progress notes,
     # why: the network data, the API jobs and ledger, the hook blocks, the report cards' daily run and the rc dumps,
     # why: each from the env name the status build reads it by (headquarters.py, history.py)
+    # why: step-timings.tsv is no input: the status build never reads it and make ready appends to it about every minute
     home = Path.home() / ".cache/hart"
     env = os.environ.get
     return {
         "events": events.events_dir(),
-        "step-timings": paths.cache_dir("step-timings.tsv", repo),
         "progress": repo / ".claude/progress",
         "netdata": Path(env("HART_NETDATA") or Path.home() / "dev/net/out/netdata.json"),
         "api-jobs": Path(env("HART_API_JOBS_DIR") or home / "api-jobs"),

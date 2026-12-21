@@ -2036,14 +2036,30 @@ function hartPaintDecisions(got, now) {
     const sub = hartEl("p", meta.join(" · "), { class: "sub" });
     details.append(summary, sub);
     if (details.dataset.id) {
-      // why: the card (/admin/decisions/) holds the context, links and the ask for more info; the tray keeps the pick buttons
+      // why: the card fields (why, context, blocks, links, mockup) show here, so the tray and its Expand hold the whole card
       const card = item.card && typeof item.card === "object" ? item.card : {};
-      const more = hartEl("p", null, { class: "sub" });
-      more.append(hartEl("a", "Context", { href: "/admin/decisions/#" + encodeURIComponent(details.dataset.id) }));
+      const lines = [["Why", card.why], ["Context", card.context], ["Blocks", card.blocks]].filter(row => typeof row[1] === "string" && row[1]);
+      lines.forEach(row => {
+        const line = hartEl("p", null, { class: "sub" });
+        line.append(hartEl("strong", row[0]), document.createTextNode(" · " + row[1]));
+        details.append(line);
+      });
+      const links = [];
+      (Array.isArray(card.links) ? card.links : []).forEach(raw => {
+        const pr = /^pr:(\d+)$/.exec(raw);
+        const project = /^project:([a-z0-9][a-z0-9-]*)$/.exec(raw);
+        if (pr) links.push(hartEl("a", "PR #" + pr[1], { href: "https://github.com/lnevo/hart/pull/" + pr[1], target: "_blank", rel: "noopener noreferrer" }));
+        else if (project) links.push(hartEl("a", project[1] + " project", { href: "/admin/super/#projects" }));
+        else if (typeof raw === "string" && /^https:\/\//.test(raw)) links.push(hartEl("a", raw.replace(/^https:\/\//, "").split(/[/?#]/)[0], { href: raw, target: "_blank", rel: "noopener noreferrer" }));
+      });
       if (typeof card.mockup === "string" && /^https:\/\/claude\.ai\//.test(card.mockup)) {
-        more.append(document.createTextNode(" · "), hartEl("a", "Mockup", { href: card.mockup, target: "_blank", rel: "noopener noreferrer" }));
+        links.push(hartEl("a", "Mockup", { href: card.mockup, target: "_blank", rel: "noopener noreferrer" }));
       }
-      details.append(more);
+      if (links.length) {
+        const more = hartEl("p", null, { class: "sub" });
+        links.forEach((link, i) => more.append(...(i ? [document.createTextNode(" · "), link] : [link])));
+        details.append(more);
+      }
     }
     const options = item && Array.isArray(item.options) ? item.options : null;
     if (!options) details.append(hartEl("p", "Missing options"));

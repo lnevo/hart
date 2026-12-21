@@ -1907,7 +1907,7 @@ function renderStringline() {
       : `<text x="${(x1 + w + 6 + 34 > R ? x1 - 6 : x1 + w + 6).toFixed(1)}" y="${y + 4}" text-anchor="${x1 + w + 6 + 34 > R ? "end" : "start"}">${d} s</text>`;
   });
   svg.innerHTML = out;
-  const sum = lanes.map(l => `${l[0].replace("*", "")}${l[2] ? " (estimated)" : ""} ${l[1] ? Math.round(l[1].from) + " to " + Math.round(l[1].to) : "not recorded"} s`).join(", ");
+  const sum = lanes.map(l => `${l[0].replace(/\*/g, "")}${l[2] ? " (estimated)" : ""} ${l[1] ? Math.round(l[1].from) + " to " + Math.round(l[1].to) : "not recorded"} s`).join(", ");
   svg.setAttribute("aria-label", "Make ready, " + Math.round(g.total) + " seconds on " + g.when + ". " + sum);
   const [c, u] = g.segs, p = g.panels;
   const overlap = p ? Math.round(Math.min(p.to, u.to) - Math.max(p.from, u.from)) : 0;

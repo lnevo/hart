@@ -579,7 +579,7 @@ label = "unit_env.py"
 kind = "generator"
 status = "live"
 path = "factory/ci/unit_env.py"
-desc = "The variables a unit test never inherits: GitHub's event variables (GITHUB_ACTIONS, GITHUB_EVENT_NAME, GITHUB_EVENT_PATH, GITHUB_REF, GITHUB_HEAD_REF, GITHUB_BASE_REF), HART_PR_BODY and HART_TABLES. CHECK_BASE stays: CI's depth-limited checkout has no merge base, so the whole-repo ratchet tests need the one check.yml sets, on every event alike. Every unit-test launcher clears them (check.sh's unit jobs, docs_checks.sh, make test, random_order.py, data_tests.py, github_parity.py), so a test reads the same values on the Mac, on a pull request's run and on main's push run; a test that depends on one sets it itself. The checks and guards that read them in CI are not unit tests and keep them. With no argument it prints the names, one per line, for the shell launchers. `unit_env()` and `--forced` (NAME=value lines, set by check.sh and docs_checks.sh whatever the shell exported) give HART_WIN_SSH unit@x.invalid, so no unit run started by them reaches the Windows box; a test that needs a value puts it in its own subprocess env. factory/audit/tests/test_no_real_remote.py fails when a test file runs make wt, make remote, ssh, scp or win_run.sh with no stand-in."
+desc = "The variables a unit test never inherits: GitHub's event variables (GITHUB_ACTIONS, GITHUB_EVENT_NAME, GITHUB_EVENT_PATH, GITHUB_REF, GITHUB_HEAD_REF, GITHUB_BASE_REF), HART_PR_BODY and HART_TABLES. CHECK_BASE stays: CI's depth-limited checkout has no merge base, so the whole-repo ratchet tests need the one check.yml sets, on every event alike. Every unit-test launcher clears them (check.sh's unit jobs, docs_checks.sh, make test, random_order.py, data_tests.py), so a test reads the same values on the Mac, on a pull request's run and on main's push run; a test that depends on one sets it itself. The checks and guards that read them in CI are not unit tests and keep them. With no argument it prints the names, one per line, for the shell launchers. `unit_env()` and `--forced` (NAME=value lines, set by check.sh and docs_checks.sh whatever the shell exported) give HART_WIN_SSH unit@x.invalid, so no unit run started by them reaches the Windows box; a test that needs a value puts it in its own subprocess env. factory/audit/tests/test_no_real_remote.py fails when a test file runs make wt, make remote, ssh, scp or win_run.sh with no stand-in."
 links = [
   { to = "factory/check.sh", label = "unit jobs' env" },
 ]
@@ -824,22 +824,9 @@ label = "data_tests.py"
 kind = "generator"
 status = "live"
 path = "factory/ci/data_tests.py"
-desc = "Runs the unit tests that read the structured data files a change touches (by this map's readers and the tests that name the file), so make ready stops on a pinned count before the push."
+desc = "Runs the unit tests that read the structured data files a change touches (by this map's readers and the tests that name the file), for make static TESTS=changed."
 links = [
-  { to = "factory/agent/ready.py", label = "data tests step" },
   { to = "factory/ci/changed_tests.py", label = "tests_for, run_test" },
-  { to = "factory/ci/github_parity.py", label = "python_for, LEFT_OUT" },
-]
-
-[[node]]
-id = "factory/ci/github_parity.py"
-label = "github_parity.py"
-kind = "generator"
-status = "live"
-path = "factory/ci/github_parity.py"
-desc = "make ready's step for what only GitHub caught (lane P-L43): each changed test module (a tests/test_*.py file the branch changes) runs under local time and again under TZ=UTC, GitHub's zone (#1737); when the change touches a .py file under the folders the hooks run or load from, or ruff.toml, test_check_ruff's 'what the hooks run or load targets Python 3.9' test runs (#1762, #1767). When the branch moves files (git diff -M --cached against the merge base: a pure git mv changes no data file, so data_tests.py runs nothing), the tracked test modules whose text names an old or new path, or a folder of two parts or more that the move emptied or made, run in local time, with test_check_sh_tables, test_report_cards_ratchet and test_report_cards_v2_housekeeping (MOVE_ALWAYS: each failed only on GitHub after a move, #2084, #2100, #2106). Nothing to run: one line, exit 0; a failure names each run, exit 1; git unable to say what changed: exit 2."
-links = [
-  { to = "factory/agent/ready.py", label = "github parity step" },
 ]
 
 [[node]]
@@ -2199,7 +2186,7 @@ label = "portal_skip.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/portal_skip.py"
-desc = "The status portal's minute build is skipped while its watched inputs are unchanged (D1220-2b96 A): deploy_hartrailroad.sh --portal runs `portal_skip.py check`, which hashes git's branch and remote tips, the worktree list, the events folder, the step-timings log, the progress notes, the network data, the API jobs folder and ledger, the hook blocks, the report cards' daily folder and the rc dumps (each by the env name the status build reads it by), and exits 3 (skip) when they equal the last uploaded build's and that build is under 3 minutes old (HART_PORTAL_MAX_AGE); `done` records them after a good upload. GitHub's PR states, the host load and the layout lamps are read live, so they show at most 3 minutes late."
+desc = "The status portal's minute build is skipped while its watched inputs are unchanged (D1220-2b96 A): deploy_hartrailroad.sh --portal runs `portal_skip.py check`, which hashes git's branch and remote tips, the worktree list, the events folder, the progress notes (not the step-timings log: no page reads it), the network data, the API jobs folder and ledger, the hook blocks, the report cards' daily folder and the rc dumps (each by the env name the status build reads it by), and exits 3 (skip) when they equal the last uploaded build's and that build is under 3 minutes old (HART_PORTAL_MAX_AGE); `done` records them after a good upload. GitHub's PR states, the host load and the layout lamps are read live, so they show at most 3 minutes late."
 links = [
   { to = "www/scripts/deploy_hartrailroad.sh", label = "build skip (exit 3)" },
 ]
@@ -2549,7 +2536,7 @@ label = "decisions_ask.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/decisions_ask.py"
-desc = "Decision cards (lane T11a of headquarters, D1219-e550 A): make ask takes WHY, CONTEXT or CONTEXT_FILE (1500 characters), BLOCKS, LINKS (pr:N, project:slug, https), CONFIDENCE and MOCKUP (a claude.ai link only) onto the ask event, each through a filter for the private name, email and IP addresses, local host names, local paths and keys (the status data is private, R26 and R4); an ask with no context is taken with a warning; it prints the card URL /admin/decisions/#<id>. The GM page's info request (feed type info) goes into info.jsonl and, as an owner ticket, into the asking session's inbox (no session: the Superintendent's); make ask-context ID= adds the context (context.jsonl). Cards merges both into each waiting item's card, which work.py carries into summary.json; orient lists the open requests. decisions_side.py holds the side files (tickets, comments, refused, info, context); a pick given in chat (make answer) stays in the local answers file and is not posted to the site: the GM page's answer history shows tray picks only (HQ-T13)."
+desc = "Decision cards (lane T11a of headquarters, D1219-e550 A): make ask takes WHY, CONTEXT or CONTEXT_FILE (1500 characters), BLOCKS, LINKS (pr:N, project:slug, https), CONFIDENCE and MOCKUP (a claude.ai link only) onto the ask event, each through a filter for the private name, email and IP addresses, local host names, local paths and keys (the status data is private, R26 and R4); an ask with no context is taken with a warning; it prints the card URL /admin/#decisions (the GM tray). The GM page's info request (feed type info) goes into info.jsonl and, as an owner ticket, into the asking session's inbox (no session: the Superintendent's); make ask-context ID= adds the context (context.jsonl). Cards merges both into each waiting item's card, which work.py carries into summary.json; orient lists the open requests. decisions_side.py holds the side files (tickets, comments, refused, info, context); a pick given in chat (make answer) stays in the local answers file and is not posted to the site: the GM page's answer history shows tray picks only (HQ-T13)."
 links = [
   { to = "factory/agent/decisions.py", label = "card fields on the ask event" },
 ]
