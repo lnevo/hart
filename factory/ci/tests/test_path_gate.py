@@ -52,7 +52,12 @@ class RealDeclarations(unittest.TestCase):
             self.assertIn(kind, g.run)
 
     def test_unit_hosts_reads_factory_agent_mk_and_bin_and_no_other_factory_code(self) -> None:
-        for path in ("factory/agent/capacity.py", "factory/mk/hosts.mk", "factory/bin/hart-python", "factory/pipeline/step_timings.sh"):
+        for path in (
+            "factory/agent/capacity.py",
+            "factory/mk/hosts.mk",
+            "factory/bin/hart-python",
+            "factory/pipeline/step_timings.sh",
+        ):
             with self.subTest(path=path):
                 self.assertIn("unit-hosts", self.gate([path]).run)
         dropped = ("factory/repo/check_data.py", "factory/audit/check_ruff.py", "factory/status/build.py")
