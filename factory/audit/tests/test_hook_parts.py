@@ -11,6 +11,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use(".claude/hooks")
 import subagent_git  # noqa: E402
+import subagent_interp  # noqa: E402
 
 
 class GhApiParts(unittest.TestCase):
@@ -29,6 +30,16 @@ class GhApiParts(unittest.TestCase):
     def test_a_value_option_skips_its_value_and_the_first_plain_word_is_the_endpoint(self) -> None:
         self.assertEqual(subagent_git.gh_api_parts(["--jq", ".x", "user", "more"]), ("user", []))
         self.assertEqual(subagent_git.gh_api_parts(["-", "user"]), ("user", []))
+
+
+class ScriptIndex(unittest.TestCase):
+    def test_the_script_word_comes_after_options_and_their_values(self) -> None:
+        self.assertEqual(1, subagent_interp.script_index("python3", ["-u", "x.py"]))
+        self.assertEqual(2, subagent_interp.script_index("python3.11", ["-W", "ignore", "x.py"]))
+        self.assertEqual(1, subagent_interp.script_index("bash", ["-x", "t.sh"]))
+
+    def test_inline_code_gives_minus_one(self) -> None:
+        self.assertEqual(-1, subagent_interp.script_index("python3", ["-c", "print(1)"]))
 
 
 if __name__ == "__main__":

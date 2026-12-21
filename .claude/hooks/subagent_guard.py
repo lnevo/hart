@@ -67,6 +67,10 @@ BLOCKED_MAKE = (
 SHELLS = shell_parse.SHELLS
 INTERPRETER = re.compile(r"(ba|z|da|k)?sh|fish|python[\d.]*|node|perl|ruby")
 HARMLESS_REDIRECT = re.compile(r"(?<=\s)\d?>&\d(?=\s|$|[;|&])|(?<=\s)\d?>\s*/dev/null(?=\s|$|[;|&])")
+REACH = re.compile(
+    r"(?<![\w-])(ssh|scp|rsync|sftp|paho|mosquitto\w*|\w*serial_mqtt\w*|serial_to_mqtt\.py|pi_\w+\.sh|ship_\w+\.sh"
+    r"|sync_hart_package\.sh|deploy_hartrailroad\.sh|redeploy_commit\.sh|pull_ops\.sh|pull_roster\.sh)(?![\w-])"
+)
 FOLLOW = re.compile(r"-[A-Za-z0-9]*[fF][A-Za-z0-9]*|--follow.*|--retry")
 REMOTE_TEXT = re.compile(r"[A-Za-z0-9_./~:,@+* \t;|-]+")
 # Programs a subagent may run on a layout host. None of them can write a file or run another program.
@@ -272,7 +276,22 @@ def find(command: str, cwd: str = "") -> Found | None:
             parsed = shell_parse.rough_commands(command)
     except shell_parse.TooDeep:
         return "nested-shells", ""
-    return next((found for cmd in parsed if (found := check_command(cmd.words))), None)
+    found = next((found for cmd in parsed if (found := check_command(cmd.words))), None)
+    if not found and any(indirect(cmd.words) for cmd in parsed) and REACH.search(command):
+        return "host-program", "Inline code or an expanded program name that names a host or broker tool."
+    return found
+
+
+def indirect(words: tuple[str, ...]) -> bool:
+    if not words:
+        return False
+    if "$" in words[0] or "`" in words[0]:
+        return True
+    program = base(words[0])
+    if program in SHELLS or not INTERPRETER.fullmatch(program):
+        return False
+    script = script_index(program, shell_parse.operands(list(words[1:]))[0])
+    return script is None or script < 0
 
 
 def problem(command: str, cwd: str = "") -> str:

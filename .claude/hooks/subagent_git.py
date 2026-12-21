@@ -20,8 +20,10 @@ GH_WRITING = {
     "archive",
     "fork",
     "sync",
+    "edit",
+    "comment",
 }
-# why: the guard cut (owner): an agent may edit or comment on a PR; main_guard still checks the text for the private name
+# why: the guard cut (owner): an agent may edit or comment on its PR (pr only); main_guard checks the text for the private name
 GH_PR_TEXT = {"edit", "comment"}
 GH_WORKFLOW_WRITING = {"run", "enable", "disable"}
 GH_VALUE_OPTIONS = {"-R", "--repo"}

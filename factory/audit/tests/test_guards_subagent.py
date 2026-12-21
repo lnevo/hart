@@ -303,8 +303,33 @@ class SubagentGuard(unittest.TestCase):
             "GIT_PAGER=cat git log",
             "gh pr edit 5 --body-file /tmp/b.md",
             "gh pr comment 5 --body x",
-            "python3 - <<'X'\nprint('ssh is only text here')\nX",
+            "python3 - <<'X'\nprint('git push is only text here')\nX",
+            "python3 -c 'import json; print(1)'",
         ):
+            with self.subTest(command=command):
+                self.assertEqual(problem(command), "")
+
+    def test_inline_code_or_an_expanded_program_naming_a_host_tool_is_blocked(self) -> None:
+        for command in (
+            "python3 -c \"import subprocess; subprocess.run(['ssh', 'pi', 'reboot'])\"",
+            "P=ssh; $P pi 'rm x'",
+            "python3 - <<'X'\nimport paho.mqtt.client\nX",
+            "node -e \"require('child_process').exec('scp a pi:b')\"",
+            "perl -e 'system(\"tools/hosts/pi_quit_panelpro.sh\")'",
+        ):
+            with self.subTest(command=command):
+                self.assertTrue(problem(command).startswith("[host-program]"), command)
+
+    def test_only_pr_edit_and_comment_pass_among_gh_edits(self) -> None:
+        for command in (
+            "gh repo edit --visibility private",
+            "gh release edit v1",
+            "gh issue edit 5",
+            "gh label edit x",
+        ):
+            with self.subTest(command=command):
+                self.assertNotEqual(problem(command), "")
+        for command in ("gh pr edit 5 --title t", "gh pr comment 5 --body x"):
             with self.subTest(command=command):
                 self.assertEqual(problem(command), "")
 
