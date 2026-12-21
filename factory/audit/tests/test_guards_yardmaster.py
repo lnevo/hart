@@ -47,6 +47,9 @@ WIN_ACTS = (
     'ssh "$HART_WIN_SSH" wsl.exe -d Ubuntu-24.04 -- nproc',
     "scp /tmp/x user@fakewin.test:/tmp/x",
     "rsync -a -e 'ssh -p 2222' /tmp/x fakewin.test:/tmp/",
+    "rsync -a '--rsh=ssh -p 2222' /tmp/x fakewin.test:/tmp/",
+    "rsync -aS /tmp/x fakewin.test:/tmp/",
+    "sftp -b /tmp/put.txt user@fakewin.test",
 )
 FIELD_PUBLISH = " ".join(["mosquitto_pub", "-h", "example.invalid", "-t", "track/cmd/TEST", "-m", "NONE"])
 JMRI_WRITES = (
@@ -338,6 +341,11 @@ class SubagentGuard(unittest.TestCase):
             "ssh -o ProxyCommand='ssh fakepi.test' user@fakewin.test rm x",
             "rsync -a -e 'ssh -J fakepi.test' /tmp/x fakewin.test:/tmp/",
             "scp /tmp/x fakewin.test:/tmp/x fakepi.test:/tmp/y",
+            "scp -qJ fakepi.test /tmp/x fakewin.test:/tmp/",
+            "scp -qF /tmp/cfg /tmp/x fakewin.test:/tmp/",
+            "ssh user@fakewin.test \"s''sh fakepi.test sudo reboot\"",
+            "ssh user@fakewin.test 'm\\osquitto_pub -t x'",
+            "ssh user@fakewin.test powershell -EncodedCommand AAAA",
             "ssh fakepi.test rm x",
             "ssh user@otherwin.test rm x",
         )

@@ -78,7 +78,11 @@ REACH = re.compile(
 )
 FOLLOW = re.compile(r"-[A-Za-z0-9]*[fF][A-Za-z0-9]*|--follow.*|--retry")
 # why: on the Windows box (windows_act): the broker, field topics and the flag stay out; rsync's -e names plain ssh only
-LAYOUT_TEXT = re.compile(r"track/|mqtt|\b1883\b|operating\.sh|\.hart_operating|proxy|^-[JSF]", re.I | re.M)
+LAYOUT_TEXT = re.compile(
+    r"track/|mqtt|\b1883\b|operating\.sh|\.hart_operating|proxy|\\|''|\"\"|-enc|\bplink\b|pssession|invoke-command",
+    re.I,
+)
+SCP_HOP = re.compile(r"-[A-Za-z0-9]*[JSFo][A-Za-z0-9]*")  # why: a jump host, an ssh program, a config or -o
 RSH = re.compile(r"ssh(\s+(-p\s*\d+|-o\s*(ConnectTimeout|BatchMode|Port|User)=[\w.-]+|-[46qTCv]+))*")
 REMOTE_TEXT = re.compile(r"[A-Za-z0-9_./~:,@+* \t;|-]+")
 # Programs a subagent may run on a layout host. None of them can write a file or run another program.
@@ -270,12 +274,17 @@ def windows_act(program: str, args: list[str], stdin: str) -> Found | None:
         if not win or host != win or (clear and wrong):
             return None
         text = f"{remote}\n{stdin}"
+    elif program == "sftp":
+        hosts = {main_guard.expand_vars(a, env.values).split("@")[-1].split(":")[0].lower() for a in args}
+        return ("operating-flag", "The Yardmaster flag is set (R74).") if win in hosts and not clear else None
+    elif program == "scp" and any(SCP_HOP.fullmatch(a) for a in args):
+        return None
     else:
         rsh = [a for i, a in enumerate(args) if i and args[i - 1] in ("-e", "--rsh")]
         rsh += [a.split("=", 1)[1] for a in args if a.startswith("--rsh=")]
         if not win or main_guard.copy_hosts(args, env.values) != {win} or not all(RSH.fullmatch(r) for r in rsh):
             return None
-        text = "\n".join(a for a in args if a not in rsh)
+        text = "\n".join(a for a in args if a not in rsh and not a.startswith("--rsh="))
     if not clear:
         return "operating-flag", "The Yardmaster flag is set: agents do nothing on the Windows box (R74)."
     if REACH.search(text) or LAYOUT_TEXT.search(text) or yardmaster.jmri_write(text):
@@ -288,7 +297,7 @@ def check_command(cmd: shell_parse.SimpleCommand) -> Found | None:
     if not words:
         return None
     program, args = base(words[0]), list(words[1:])
-    if program in ("ssh", *COPIES_TO_HOST) and (box := windows_act(program, args, cmd.stdin)):
+    if program in ("ssh", "sftp", *COPIES_TO_HOST) and (box := windows_act(program, args, cmd.stdin)):
         return box if box[0] else None
     if program == "ssh":
         _, remote, wrong = remote_command(args)

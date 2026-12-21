@@ -405,7 +405,10 @@ def host_control(
         return f"a speed-matching job while {flag.by} holds the layout"
     if head == "ssh":
         return ssh_problem(cmd, args, {**env.values, **assigned}, env, line)
-    if head in ("scp", "rsync") and env.win and env.win in copy_hosts(args, {**env.values, **assigned}):
+    hosts = copy_hosts(args, {**env.values, **assigned}) | (
+        copy_hosts([a + ":" for a in args], env.values) if head == "sftp" else set()
+    )
+    if head in ("scp", "rsync", "sftp") and env.win and env.win in hosts:
         return f"a {head} copy with the Windows box, where agents do nothing while the flag is set"
     if re.search(r"[$`]", cmd.words[0]):  # a program the text does not show may be ssh
         rest = " ".join(args)
