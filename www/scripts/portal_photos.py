@@ -654,8 +654,24 @@ def _photo_early(dest: Path, full: bool) -> tuple[str, set[str], bool]:
     return stamp, {rel for rel, st in after.items() if before.get(rel) != st}, False
 
 
+# why: the files card thumbs and WebP read in the finished tree: the pages they rewrite (an <img>, a <video> or a card grid),
+# why: the pictures a page can name or a WebP already stands beside, and the data file the crew pages draw pictures from.
+# why: every other file (a page with none of those, scripts, styles, other data) cannot change what the stage writes.
+_LATE_PAGE_MARKS = ("<img", "<video", "data-card-thumbs")
+_LATE_PICTURES = {".jpg", ".jpeg", ".png", ".webp"}
+_LATE_DATA = "data/crew.json"
+
+
+def _late_reads(p: Path, rel: str) -> bool:
+    suffix = p.suffix.lower()
+    if suffix == ".html":
+        text = p.read_text(encoding="utf-8", errors="replace")
+        return any(mark in text for mark in _LATE_PAGE_MARKS)
+    return suffix in _LATE_PICTURES or rel == _LATE_DATA
+
+
 def _late_stamp(dest: Path, early_stamp: str, early_files: set[str]) -> str:
-    """Card thumbs and WebP read the finished pages and the JPEGs: hash every file but the photos the early stamp covers."""
+    """Card thumbs and WebP read the finished pages that show pictures and the pictures: hash those and the code."""
     h = hashlib.sha256(_photo_code_key().encode())
     h.update(f"|{early_stamp}|{portal_common.SITE_URL}|".encode())
     if share_cards.CARDS.is_file():
@@ -664,7 +680,7 @@ def _late_stamp(dest: Path, early_stamp: str, early_files: set[str]) -> str:
         if not p.is_file():
             continue
         rel = p.relative_to(dest).as_posix()
-        if rel in early_files and p.suffix.lower() != ".json":
+        if (rel in early_files and p.suffix.lower() != ".json") or not _late_reads(p, rel):
             continue
         h.update(f"|{rel}|".encode())
         h.update(p.read_bytes())
