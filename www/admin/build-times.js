@@ -157,7 +157,7 @@
     const pb = priorBounds(range, b);
     return {
       median: median(v), p90: p90Of(v),
-      n: v.length, low: v[0], high: v[v.length - 1], last: pts[pts.length - 1][0],
+      n: v.length, low: v[0], high: v[v.length - 1], first: pts[0][0], last: pts[pts.length - 1][0],
       perTest: rates.length ? median(rates) : null, nPerTest: rates.length,
       load: loads.length ? median(loads) : null,
       prior: pb ? summary(inside(s, pb)) : null
@@ -399,9 +399,11 @@
   function rows(ids, range) {
     return ROWS.filter(r => !ids || ids.includes(r[0])).map(r => {
       const s = series(r[2]);
-      const st = stat(r[2], range || "24h");
+      /* The checks step is read since the change that split it, and says so. */
+      const split = r[2] === CHECKS_CHANGE.series;
+      const st = stat(r[2], range || "24h", null, split ? [Date.parse(CHECKS_CHANGE.ts), null] : null);
       return {
-        id: r[0], label: r[1], series: r[2], seconds: st ? st.median : null, n: st ? st.n : 0,
+        id: r[0], label: split ? r[1] + " · SINCE #" + CHECKS_CHANGE.pr : r[1], series: r[2], seconds: st ? st.median : null, n: st ? st.n : 0,
         source: s ? s.source : "", date: st ? dateLabel(st.last) : ""
       };
     });
