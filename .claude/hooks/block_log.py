@@ -9,7 +9,7 @@ holds the local time with its offset, the hook, the rule id, the session id and 
 characters with secrets redacted.
 
 Only a call Claude Code started (a session_id) is logged; the file is appended to, never trimmed. A rule blocks only
-when guards.toml has a row for its id; an unlisted id prints one line and passes; an unreadable registry blocks.
+when guards.json has a row for its id; an unlisted id prints one line and passes; an unreadable registry blocks.
 went_on: the next Bash call allowed within WENT_ON_WINDOW s of a block adds a row to went_on.jsonl.
 """
 
@@ -21,13 +21,12 @@ import json
 import os
 import re
 import sys
-import tomllib
 from collections.abc import Callable, Mapping
 from typing import NamedTuple
 
 LOG_ENV = "HART_BLOCK_LOG"
 DEFAULT_LOG = os.path.join("~", ".cache", "hart", "hooks", "blocks.jsonl")
-REGISTRY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "guards.toml")
+REGISTRY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "guards.json")
 WENT_ON_NAME = "went_on.jsonl"
 WENT_ON_WINDOW = 300
 WENT_ON_TAIL = 65536
@@ -145,7 +144,7 @@ def log_block(payload: object, hook: str, rule: Callable[[], str], command: str 
 @functools.cache
 def registry(path: str = REGISTRY) -> Mapping[str, Mapping[str, object]]:
     with open(path, "rb") as f:
-        rows = tomllib.load(f).get("guard", [])
+        rows = json.load(f).get("guard", [])
     return {str(row["id"]): row for row in rows}
 
 
@@ -199,7 +198,7 @@ def listed(rule_id: str, hook: str) -> bool:
             return True
     except Exception:  # noqa: BLE001
         return True
-    print(f"{hook}: rule {rule_id} has no row in .claude/hooks/guards.toml, so it does not block", file=sys.stderr)
+    print(f"{hook}: rule {rule_id} has no row in .claude/hooks/guards.json, so it does not block", file=sys.stderr)
     return False
 
 

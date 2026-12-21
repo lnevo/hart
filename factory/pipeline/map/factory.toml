@@ -1117,18 +1117,18 @@ label = "block_log.py"
 kind = "generator"
 status = "live"
 path = ".claude/hooks/block_log.py"
-desc = "Shared by main_guard, edit_guard and subagent_guard: a rule blocks only when guards.toml has a row for its id (an unlisted id prints one line and passes; an unreadable registry blocks); the refusal message (BLOCKED [rule id] command, why, Do instead, a variant note; a repeat of the rule in the session within 10 minutes leads with a line saying to stop) and one JSONL line per refused command (time, hook, rule id, session, the first 1000 characters of the command with secrets redacted) in ~/.cache/hart/hooks/blocks.jsonl. went_on: the next Bash call main_guard allows in the same session within 5 minutes of a block, other than the blocked command, adds {at, session, after, hook, block_at} to went_on.jsonl beside the log."
+desc = "Shared by main_guard, edit_guard and subagent_guard: a rule blocks only when guards.json has a row for its id (an unlisted id prints one line and passes; an unreadable registry blocks); the refusal message (BLOCKED [rule id] command, why, Do instead, a variant note; a repeat of the rule in the session within 10 minutes leads with a line saying to stop) and one JSONL line per refused command (time, hook, rule id, session, the first 1000 characters of the command with secrets redacted) in ~/.cache/hart/hooks/blocks.jsonl. went_on: the next Bash call main_guard allows in the same session within 5 minutes of a block, other than the blocked command, adds {at, session, after, hook, block_at} to went_on.jsonl beside the log."
 links = [
   { to = "factory/agent/friction.py", label = "block log" },
   { to = "factory/agent/agent_outcomes.py", label = "went_on.jsonl" },
 ]
 
 [[node]]
-id = ".claude/hooks/guards.toml"
+id = ".claude/hooks/guards.json"
 label = "guard registry"
 kind = "structured"
 status = "live"
-path = ".claude/hooks/guards.toml"
+path = ".claude/hooks/guards.json"
 desc = "The guards that may block a call (guard cut, DESIGN.md section 1): one row per rule id with the act it stops, the rulings it enforces (or the owner's Q1 answer), where it runs and the programs it matches. block_log.refuse lets a rule block only with a row; test_guards_rules.py holds one real act per row."
 links = [
   { to = ".claude/hooks/block_log.py" },

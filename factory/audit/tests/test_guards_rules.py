@@ -26,7 +26,7 @@ from test_guards_yardmaster import FIELD_PUBLISH  # noqa: E402
 MAIN_GUARD = ROOT / ".claude/hooks/main_guard.py"
 SUBAGENT_GUARD = ROOT / ".claude/hooks/subagent_guard.py"
 EDIT_GUARD = ROOT / ".claude/hooks/edit_guard.py"
-REGISTRY = ROOT / ".claude/hooks/guards.toml"
+REGISTRY = ROOT / ".claude/hooks/guards.json"
 OWNER_ANSWER = "owner-q1-2026-12-20"
 DEEP = "git add -A"
 for _ in range(12):
@@ -247,7 +247,7 @@ class KillCommitAndVendorForms(unittest.TestCase):
 
 
 def registry() -> dict[str, dict]:
-    return {row["id"]: row for row in tomllib.loads(REGISTRY.read_text(encoding="utf-8"))["guard"]}
+    return {row["id"]: row for row in json.loads(REGISTRY.read_text(encoding="utf-8"))["guard"]}
 
 
 class Registry(unittest.TestCase):
@@ -293,7 +293,7 @@ class Registry(unittest.TestCase):
                 code = block_log.refuse({"session_id": "s"}, guard, "habit", "git add -A")
             self.assertEqual(code, 0)
             self.assertEqual(len(err.getvalue().splitlines()), 1)
-            self.assertIn("no row in .claude/hooks/guards.toml", err.getvalue())
+            self.assertIn("no row in .claude/hooks/guards.json", err.getvalue())
             self.assertFalse(os.path.exists(log))
 
     def test_an_unreadable_registry_blocks(self) -> None:
