@@ -59,13 +59,11 @@ def sends_out(words: Sequence[str]) -> bool:
 
 
 def problem(command: str, commands: Sequence[Any]) -> tuple[str, str] | None:
-    # why: the act, not the text: the secret file stands among the outward command's own words or those of a command
-    # why: piping into it; a heredoc, a note or a local read that names one is not sent. A piped command with no
-    # why: part (inside bash -c, or a rough split) reads the whole line
-    for cmd in commands:
-        if not sends_out(list(cmd.words)):
-            continue
-        texts = [" ".join(c.words) for c in [*acts.feeders(commands, cmd), cmd]]
-        if any(secret_in(t) for t in texts) or (cmd.input_unseen and cmd.part < 0 and secret_in(command)):
-            return "private-folder", "the command names a secret file and sends data out"
+    # why: R26 keeps the old reach: in a line that sends data out, a secret named by any command it runs (read into a
+    # why: variable or a temp file first) blocks; a heredoc body or note is text, unless the act cannot be read
+    if not any(sends_out(list(c.words)) for c in commands):
+        return None
+    named = any(secret_in(" ".join([*c.words, *c.assigned.values()])) for c in commands)
+    if named or (acts.unresolved(command) and secret_in(command)):
+        return "private-folder", "the command names a secret file and sends data out"
     return None

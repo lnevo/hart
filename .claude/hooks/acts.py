@@ -13,18 +13,34 @@ REDIRECT_OUT = re.compile(r"(?:\d*|&)>>?\|?")
 QUIET_TARGETS = {"/dev/null", "/dev/stdout", "/dev/stderr"}
 
 
-def commands(text: str) -> list[SimpleCommand]:
-    # why: shell_parse.TooDeep passes up; the guards block it as nested-shells
+# why: these run a command line the parser does not open (ssh pi 'cmd', docker exec c cmd, eval "$x")
+REMOTE_RUNNERS = {"ssh", "docker", "kubectl", "podman", "eval", "source", "."}
+
+
+def parse(text: str) -> tuple[list[SimpleCommand], bool]:
+    # why: shell_parse.TooDeep passes up; the guards block it as nested-shells. True: split rough
     try:
-        return shell_parse.spelled_commands(text)
+        # why: spelled_commands keeps its mark on a $ it could not spell; the guards read the $ itself
+        return [shell_parse._unmarked(c) for c in shell_parse.spelled_commands(text)], False
     except shell_parse.TooDeep:
         raise
     except shell_parse.ParseError:
-        return shell_parse.rough_commands(text)
+        return shell_parse.rough_commands(text), True
+
+
+def commands(text: str) -> list[SimpleCommand]:
+    return parse(text)[0]
+
+
+def unresolved(text: str) -> bool:
+    # why: R74, R26: where the act cannot be read (a rough split, a program word the text does not show, a command
+    # why: run on another host or by eval) the layout, host and private-data guards match the whole line
+    found, rough = parse(text)
+    return rough or any(c.words and (not program(c) or program(c) in REMOTE_RUNNERS) for c in found)
 
 
 def program(cmd: SimpleCommand) -> str:
-    # why: a program word the text does not show ($P, `...`) is "": an unresolvable program is allowed
+    # why: a program word the text does not show ($P, `...`) is ""
     if not cmd.words or re.search(r"[$`]", cmd.words[0]):
         return ""
     return base(cmd.words[0])
@@ -49,8 +65,10 @@ def part_text(found: Sequence[SimpleCommand], cmd: SimpleCommand, line: str) -> 
     # why: no parts, so the whole line counts
     if cmd.part < 0:
         return line
-    fed = feeders(found, cmd)
-    return "\n".join(" ".join(c.words) + "\n" + c.stdin for c in found if c.part == cmd.part or c in fed)
+    # why: M=$(cat <<'X' ... X); gh pr create --body "$M": an assignment part can hold the message
+    fed, assigning = feeders(found, cmd), {c.part for c in found if not c.words and c.assigned}
+    held = [c for c in found if c.part == cmd.part or c in fed or c.part in assigning]
+    return "\n".join(" ".join(c.words) + "\n" + c.stdin + "\n" + " ".join(c.assigned.values()) for c in held)
 
 
 def feeders(found: Sequence[SimpleCommand], cmd: SimpleCommand) -> list[SimpleCommand]:

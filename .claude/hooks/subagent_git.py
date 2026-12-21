@@ -7,6 +7,7 @@ from typing import Literal
 GH_PUBLISH = {("pr", "merge")} | {("repo", v) for v in ("create", "edit", "delete", "archive", "rename", "transfer")}
 GH_PUBLISH |= {("release", v) for v in ("create", "edit", "delete", "delete-asset", "upload")}
 GH_PUBLISH |= {(kind, v) for kind in ("secret", "variable") for v in ("set", "delete")}
+GH_PUBLISH |= {("repo", "unarchive"), ("repo", "deploy-key", "add"), ("repo", "autolink", "create")}
 GH_APPROVE = {"--approve", "-a"}
 GH_VALUE_OPTIONS = {"-R", "--repo"}
 GH_API_FILTERS = {"-q", "--jq", "-t", "--template"}
@@ -83,6 +84,10 @@ def gh_problem(args: list[str]) -> Problem:
     words = gh_words(args, 1)
     if words == ["api"]:
         return "gh-write" if gh_api_writes(args[args.index("api") + 1 :]) else ""
-    verbs = tuple(gh_words(args))
-    approves = verbs == ("pr", "review") and any(a in GH_APPROVE for a in args)
-    return "gh-write" if verbs in GH_PUBLISH or approves else ""
+    verbs = tuple(gh_words(args, 3))
+    # why: a short-flag cluster with a (-ab) approves too
+    approve = any(a in GH_APPROVE or re.fullmatch(r"-[A-Za-z]*a[A-Za-z]*", a) for a in args)
+    forced = verbs[:2] == ("repo", "sync") and "--force" in args
+    public = verbs[:2] == ("gist", "create") and any(a in ("--public", "-p") for a in args)
+    publish = verbs[:2] in GH_PUBLISH or verbs in GH_PUBLISH or forced or public
+    return "gh-write" if publish or (verbs[:2] == ("pr", "review") and approve) else ""

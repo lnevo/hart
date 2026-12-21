@@ -36,7 +36,9 @@ def jmri_write(command: str) -> bool:
 def layout_write(command: str) -> bool:
     # why: the act, not the text: an HTTP client's words or an interpreter's code; a heredoc for cat or a file is not
     found = acts.commands(command)
-    return any(jmri_write(acts.with_input(found, cmd, acts.own_text(cmd))) for cmd in found)
+    if any(jmri_write(acts.with_input(found, cmd, acts.own_text(cmd))) for cmd in found):
+        return True
+    return jmri_write(command) and acts.unresolved(command)
 
 
 def _git_common(path: str) -> str:
@@ -158,6 +160,8 @@ def _script_args(cmd: shell_parse.SimpleCommand) -> list[str] | None:
 def _grant_act(cmd: shell_parse.SimpleCommand, own: str) -> str | None:
     words, name = list(cmd.words), acts.program(cmd)
     names = {base(w) for w in words[1:]}
+    if any(FLAG_NAMES.search(f"{k}={v}") for k, v in cmd.assigned.items()):
+        return "this points the Yardmaster flag at another file; " + OWNER_RUNS.format(args="...")
     flag_named = any(FLAG_NAMES.search(w) for w in words[1:])
     written = acts.written_files(words)
     if any(FLAG_NAMES.search(t) or base(t) == "operating.sh" for t in written) or (name not in READERS and flag_named):
@@ -184,4 +188,7 @@ def grant_problem(command: str, cwd: str) -> str | None:
     if "operating.sh" not in command and not FLAG_NAMES.search(command):
         return None
     own = session_task(cwd)
-    return next((found for cmd in acts.commands(command) if (found := _grant_act(cmd, own))), None)
+    found = next((found for cmd in acts.commands(command) if (found := _grant_act(cmd, own))), None)
+    if not found and acts.unresolved(command):
+        return "a command the guard cannot read names operating.sh or the flag file; " + OWNER_RUNS.format(args="...")
+    return found

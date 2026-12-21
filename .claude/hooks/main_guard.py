@@ -51,7 +51,7 @@ import shell_parse  # noqa: E402
 import yardmaster  # noqa: E402
 from block_log import Guard, Rule, refuse  # noqa: E402
 from shell_parse import SimpleCommand  # noqa: E402
-from subagent_git import gh_words  # noqa: E402
+from subagent_git import gh_api_writes, gh_words  # noqa: E402
 
 UNSHOWN = re.compile(r"[$`{}*?\[]")
 FIELD_TOPIC = "track/cmd"
@@ -446,7 +446,12 @@ def publishes(words: Sequence[str]) -> bool:
     call = git_call(words)
     if call:
         return call[1] in ("commit", "tag", "notes")
-    return bool(words) and shell_parse.base(words[0]) == "gh" and tuple(gh_words(list(words[1:]))) in GH_PUBLISHING
+    if not words or shell_parse.base(words[0]) != "gh":
+        return False
+    verbs = gh_words(list(words[1:]))
+    return tuple(verbs) in GH_PUBLISHING or (
+        verbs[:1] == ["api"] and gh_api_writes(list(words[words.index("api") + 1 :]))
+    )
 
 
 def private_name_problem(words: Sequence[str], text: str, cwd: str) -> str | None:
@@ -554,8 +559,8 @@ def branches(words: Sequence[str]) -> bool:
     return bool(call) and any(a in flags.get(call[1], ()) for a in call[2])
 
 
-def repo_problem(command: str, cwd: str, project: str) -> Found | None:
-    """(rule id, why) for the first command the line runs that breaks a repo rule (push, private name, admin merge)."""
+def repo_problems(command: str, cwd: str, project: str) -> Iterator[Found]:
+    # why: every finding, not the first: decide skips one whose id has no registry row and goes on
     branched = False
     commands = acts.commands(command)
     for cmd in commands:
@@ -564,25 +569,33 @@ def repo_problem(command: str, cwd: str, project: str) -> Found | None:
             cwd = os.path.join(cwd, os.path.expanduser(words[1]))
             continue
         branched = branched or branches(words)
-        found = git_problem(words, cwd, project, branched)
-        if found:
-            return found
-        found_name = private_name_problem(words, acts.part_text(commands, cmd, command), cwd)
-        if found_name:
-            return "private-name", f"{found_name[0].upper()}{found_name[1:]}: the repo is public."
-        if acts.program(cmd) == "gh" and gh_words(words[1:]) == ["pr", "merge"] and "--admin" in words:
-            return "admin-merge", ""
-    return None
+        if found := git_problem(words, cwd, project, branched):
+            yield found
+        if found_name := private_name_problem(words, acts.part_text(commands, cmd, command), cwd):
+            yield "private-name", f"{found_name[0].upper()}{found_name[1:]}: the repo is public."
+        admin = any(w == "--admin" or w.startswith("--admin=") for w in words)
+        if acts.program(cmd) == "gh" and gh_words(words[1:]) == ["pr", "merge"] and admin:
+            yield "admin-merge", ""
 
 
-def line_problem(command: str, cwd: str = "") -> Found | None:
+def repo_problem(command: str, cwd: str, project: str) -> Found | None:
+    return next(repo_problems(command, cwd, project), None)
+
+
+def line_problems(command: str, cwd: str = "") -> Iterator[Found]:
     try:
         commands = acts.commands(command)
     except shell_parse.TooDeep:
-        return "nested-shells", ""
+        yield "nested-shells", ""
+        return
     top = git(cwd, "rev-parse", "--show-toplevel") if cwd and any(c.words[:1] == ("pkill",) for c in commands) else ""
-    found = next((found for cmd in commands if (found := kill_problem(cmd, top))), None)
-    return found or private_paths.problem(command, commands)
+    yield from (found for cmd in commands if (found := kill_problem(cmd, top)))
+    if found := private_paths.problem(command, commands):
+        yield found
+
+
+def line_problem(command: str, cwd: str = "") -> Found | None:
+    return next(line_problems(command, cwd), None)
 
 
 def field_publish(command: str) -> bool:
@@ -591,7 +604,8 @@ def field_publish(command: str) -> bool:
         text = " ".join(cmd.words) if acts.program(cmd) in FIELD_PUBLISHERS else acts.inline_code(cmd)
         if FIELD_TOPIC in acts.with_input(found, cmd, text):
             return True
-    return False
+    publisher = any(p in command for p in FIELD_PUBLISHERS) or "publish" in command
+    return FIELD_TOPIC in command and publisher and acts.unresolved(command)
 
 
 def operating_message(what: str, flag: OperatingFlag) -> str:
@@ -620,28 +634,30 @@ def decide(data: dict) -> int:
     command = data.get("tool_input", {}).get("command", "")
     cwd = data.get("cwd") or os.getcwd()
     project = os.environ.get("CLAUDE_PROJECT_DIR", cwd)
-    found = line_problem(command, cwd) or repo_problem(command, cwd, project)
-    if found:
-        shown = "" if found[0] == "private-name" else command
-        return refuse(data, GUARD, found[0], shown, found[1])
+    for rule, why in findings(command, cwd, project, str(data.get("session_id") or "")):
+        # why: an id with no registry row is noted and skipped, so the checks after it still run
+        if block_log.listed(rule, GUARD.hook):
+            return refuse(data, GUARD, rule, "" if rule == "private-name" else command, why)
+    block_log.went_on(data, command)
+    return 0
+
+
+def findings(command: str, cwd: str, project: str, session: str) -> Iterator[Found]:
+    yield from line_problems(command, cwd)
+    yield from repo_problems(command, cwd, project)
     if field_publish(command):
-        return refuse(
-            data, GUARD, "field-command", command, f"This publishes to {FIELD_TOPIC}, which commands field turnouts."
-        )
+        yield "field-command", f"This publishes to {FIELD_TOPIC}, which commands field turnouts."
     if grant := yardmaster.grant_problem(command, cwd):
-        return refuse(data, GUARD, "yardmaster-grant", command, grant)
-    flag, session = operating(), str(data.get("session_id") or "")
+        yield "yardmaster-grant", grant
+    flag = operating()
     act = "sends a layout command through JMRI" if yardmaster.layout_write(command) else ""
     act = act or ("starts the sensor mimic" if yardmaster.mimic_start(command) else "")
     if act and not holds_layout(flag, cwd, session):
         holder = f"the flag is held by {flag.by}" if flag else "no one holds the flag"
-        return refuse(data, GUARD, "layout-command", command, f"This {act}; {holder}.")
+        yield "layout-command", f"This {act}; {holder}."
     if flag is not None and not holds_layout(flag, cwd, session):
-        what = host_problem(command, flag, layout_env())
-        if what:
-            return refuse(data, GUARD, "operating-flag", command, operating_message(what, flag))
-    block_log.went_on(data, command)
-    return 0
+        if what := host_problem(command, flag, layout_env()):
+            yield "operating-flag", operating_message(what, flag)
 
 
 if __name__ == "__main__":

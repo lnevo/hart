@@ -153,6 +153,18 @@ def went_on_path() -> str:
     return os.path.join(os.path.dirname(log_path()), WENT_ON_NAME)
 
 
+def act_keys(text: str) -> set[tuple[str, str]]:
+    # why: went on means the same act ran after all (program and first operand), not just any next call such as ls
+    import acts  # noqa: PLC0415 - why: only a session with a fresh block parses here
+
+    keys = set()
+    for cmd in acts.commands(text):
+        rest = [w for w in cmd.words[1:] if not w.startswith("-")]
+        if acts.program(cmd):
+            keys.add((acts.program(cmd), rest[0] if rest else ""))
+    return keys
+
+
 def went_on(payload: object, command: str) -> bool:
     # why: the same command is skipped: a hook running beside main_guard may block the call main_guard allows
     try:
@@ -166,6 +178,8 @@ def went_on(payload: object, command: str) -> bool:
         age = age_of(last, now)
         if age is None or not 0 <= age <= WENT_ON_WINDOW:
             return False
+        if not act_keys(str(last.get("command") or "")) & act_keys(command):
+            return False
         path = went_on_path()
         if any(r.get("session") == session and r.get("block_at") == last["at"] for r in tail_rows(path, WENT_ON_TAIL)):
             return False
@@ -178,17 +192,19 @@ def went_on(payload: object, command: str) -> bool:
     return True
 
 
-def refuse(payload: object, guard: Guard, rule_id: str, command: str, why: str = "") -> int:
+def listed(rule_id: str, hook: str) -> bool:
+    # why: an unreadable registry counts as listed, so refuse blocks (fails closed)
     try:
-        listed = rule_id in registry()
-    except Exception as err:  # noqa: BLE001 - why: an unreadable registry fails closed, as a crashing guard does
-        print(f"BLOCKED [{rule_id}] guards.toml cannot be read ({err!r})\n{NO_WORKAROUND}", file=sys.stderr)
-        return 2
-    if not listed:
-        print(
-            f"{guard.hook}: rule {rule_id} has no row in .claude/hooks/guards.toml, so it does not block",
-            file=sys.stderr,
-        )
+        if rule_id in registry():
+            return True
+    except Exception:  # noqa: BLE001
+        return True
+    print(f"{hook}: rule {rule_id} has no row in .claude/hooks/guards.toml, so it does not block", file=sys.stderr)
+    return False
+
+
+def refuse(payload: object, guard: Guard, rule_id: str, command: str, why: str = "") -> int:
+    if not listed(rule_id, guard.hook):
         return 0
     try:
         rule = guard.rules[rule_id]

@@ -16,6 +16,7 @@ import json
 import re
 import shlex
 import sys
+from collections.abc import Iterator
 from pathlib import Path
 
 sys.path[:0] = [
@@ -25,6 +26,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use(".claude/hooks")  # loaded by path from the tests
 import acts  # noqa: E402
+import block_log  # noqa: E402
 import shell_parse  # noqa: E402
 import yardmaster  # noqa: E402
 from subagent_git import gh_problem  # noqa: E402
@@ -263,19 +265,29 @@ def strip_harmless_redirects(command: str) -> str:
 
 
 def find(command: str, cwd: str = "") -> Found | None:
+    # why: an id with no registry row is noted and skipped, so the checks after it still run
+    return next((f for f in finds(command, cwd) if block_log.listed(f[0], GUARD.hook)), None)
+
+
+def finds(command: str, cwd: str = "") -> Iterator[Found]:
     command = strip_harmless_redirects(command)
     if yardmaster.layout_write(command) or yardmaster.mimic_start(command):
-        return "layout-command", ""
+        yield "layout-command", ""
     if yardmaster.grant_problem(command, cwd):
-        return "yardmaster-grant", ""
+        yield "yardmaster-grant", ""
     try:
         parsed = acts.commands(command)
     except shell_parse.TooDeep:
-        return "nested-shells", ""
-    found = next((found for cmd in parsed if (found := check_command(cmd.words))), None)
-    if not found and any(REACH.search(acts.inline_code(cmd)) for cmd in parsed):
-        return "host-program", "Inline code that names a host or broker tool."
-    return found
+        yield "nested-shells", ""
+        return
+    yield from (found for cmd in parsed if (found := check_command(cmd.words)))
+    if any(acts.program(c) in COPIES_TO_HOST and c.from_input for c in parsed):
+        yield "host-program", "scp or rsync with operands from xargs' input, which may name a host."
+    if any(REACH.search(acts.inline_code(cmd)) for cmd in parsed):
+        yield "host-program", "Inline code that names a host or broker tool."
+    # why: R74/R78: a program word the text does not show may be ssh, scp or a host script
+    if any(c.words and not acts.program(c) for c in parsed) and REACH.search(command):
+        yield "host-program", "An expanded program word in a line that names a host or broker tool."
 
 
 def problem(command: str, cwd: str = "") -> str:
