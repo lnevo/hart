@@ -32,8 +32,9 @@ def save_webp(im, out: Path, **params) -> None:
         im.save(out, "WEBP", **params)
         return
     import PIL
+    from PIL import features
 
-    h = hashlib.sha256(f"webp|{PIL.__version__}|{im.mode}|{im.size}|".encode())
+    h = hashlib.sha256(f"webp|{PIL.__version__}|{features.version('webp')}|{im.mode}|{im.size}|".encode())
     for name, value in sorted(params.items()):
         h.update(f"|{name}=".encode())
         h.update(value if isinstance(value, bytes) else repr(value).encode())
@@ -47,7 +48,10 @@ def save_webp(im, out: Path, **params) -> None:
         data = buf.getvalue()
         store.put(k, data)  # atomic: a parallel build never reads half a file
     else:
-        os.utime(store.path(k))  # last use, for pruning
+        try:
+            os.utime(store.path(k))  # last use, for pruning
+        except OSError:  # pruned by a concurrent build since the read: the bytes are in hand
+            pass
     out.write_bytes(data)
 
 
