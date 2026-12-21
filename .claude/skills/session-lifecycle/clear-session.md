@@ -1,6 +1,6 @@
 # /clear with a recap: each session clears itself
 
-A session clears itself; it needs neither the owner nor a peer. The owner's choice for the first test (D1214-a2b3, 12-14) was that the owner triggers the proof of concept. That was how the test started, not a rule that the owner clears. D1214-8f14 and D1214-7ad9 followed, both about automating the clear.
+A session clears itself; it needs neither the owner nor a peer.
 
 1. The session writes its handover (`## Goal`, `## Decisions` with ids, `## Open PRs` with `#N`, `## Next step`; an empty section says `none`; at most 1,400 characters, so the recap shows inline at session start) and stops everything it runs.
 2. As the **last action of the turn** it runs `make clear-self HANDOVER=<file> TASKS=closed`. TASKS=closed is its word for subagents and workflows, which nothing records. The command runs the `make clear-ready` checks, writes the ready marker and starts a detached waiter. Then the session ends its turn with no more tool calls.
