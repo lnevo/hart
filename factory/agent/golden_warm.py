@@ -46,11 +46,19 @@ def engine_drift(source: Path, commit: str, engine: Iterable[Path]) -> str:
     return ""
 
 
+def hit_row(commit: str) -> None:
+    # why: a warm that found main's tip cached gets a hit row once per commit, so the hourly run with main unmoved adds none
+    if not run_progress.last_row(RUNNER, "build", commit=commit[:12]):
+        run_progress.note("build", "hit", f"commit={commit[:12]}", runner=RUNNER)
+        run_progress.record(RUNNER, "build", 0, "ok")
+
+
 def not_needed(source: Path, commit: str, gate: G.Gate, gold: ModuleType = G) -> str:
     # why: why no build is needed, or ""; start() asks before it waits for a golden slot, warm() again once it holds one
     if not gold.has_contract(source, commit):
         return f"golden warm: skipped, {commit[:12]} has no {gold.so.GOLDEN_TOML}"
     if gold.all_ok(gold.entry(source, commit, gate.cache, gate.engine)):
+        hit_row(commit)
         return f"golden warm: {commit[:12]} already cached"
     if drift := engine_drift(source, commit, gate.engine):
         return f"golden warm: skipped, {drift} here differs from {commit[:12]}'s (the cache key would not match)"
@@ -65,8 +73,11 @@ def warm(source: Path, rev: str, gate: G.Gate | None = None, gold: ModuleType = 
     contract = gate.contract or gold.so.default_contract()
     build = gate.build or gold.so.contract_build(contract)
     with run_progress.timed(RUNNER, "build"):
+        run_progress.note("build", "built", f"commit={commit[:12]}", runner=RUNNER)
         base_build, old = gold.from_ancestor(source, commit, build, gate, contract)
         _, how = gold.cached(source, commit, gate.cache, base_build, gate.engine)
+        if how == "reused":
+            run_progress.note("build", "hit", f"commit={commit[:12]}", runner=RUNNER)
     # why: no prune here: a gate run prunes holding its own base and head, and this one could drop a base a run reads
     since = f" from cached ancestor {old[:12]}" if old else ""
     return f"golden warm: {commit[:12]} {how}{since}"
