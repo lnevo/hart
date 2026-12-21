@@ -180,12 +180,13 @@ def read_device_map(path: Path) -> DeviceMap:
     from . import devices
 
     master = devices.load(path)  # device_map_lines numbers its rows by their place here, from 2
+    master_index = devices.index(path)
     block_ids: dict[tuple[str, str], str] = {}
     for line, r in (
         (n, {c: v.strip() for c, v in row.items()}) for n, row in devices.device_map_lines(("2", "3"), path)
     ):
         r["id"], r["assignment"] = master[line - 2].id, master[line - 2].assignment
-        where = master_at(path, r["user_name"], r["level"], r["layer"])
+        where = master_at(path, r["user_name"], r["level"], r["layer"], master_index)
         if r["layer"] not in DEVICE_LAYERS or not r["user_name"]:
             raise FactsError(f"{where}: layer is one of {', '.join(DEVICE_LAYERS)} and user_name is given")
         bad = device_facts(r)

@@ -6,24 +6,29 @@ import csv
 import re
 from collections.abc import Iterable, Iterator
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from ..core.errors import FactsError
 from .levels import MAIN_UPPER, Level, parse_level
+
+if TYPE_CHECKING:
+    from .devices import Index  # why: master_at imports devices when it runs, as the module did; only mypy reads this
 
 
 def _where(path: Path, line: int) -> str:
     return f"{path.name} line {line}"
 
 
-def master_at(path: Path, user_name: str, level: int | str, layer: str) -> str:
+def master_at(path: Path, user_name: str, level: int | str, layer: str, index: Index | None = None) -> str:
     """A device master row as a message names it: the file that holds it and its key, "devices_field.csv: Switch 1
     (level 1, turnout)" for a row with the owner's cells, else the generated file (hartlib.layout.devices.Index.where; the
     master is two merged files, so a row has no line). A row the master at `path` does not hold (a caller's own) is
-    named with `path`'s file."""
+    named with `path`'s file. `index`: devices.index(path) when the caller already holds it (a reader that names
+    every row loads the master once)."""
     from . import devices
 
     row = {"level": str(level), "layer": layer, "user_name": user_name}
-    where = devices.index(path).where(row)
+    where = (index or devices.index(path)).where(row)
     return where if ": " in where else f"{where}: {devices.row_text(row)}"
 
 
