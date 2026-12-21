@@ -55,8 +55,8 @@ PREFS_GENERATED = "preferences_generated"  # the generated half of preferences: 
 GENERATED_OF = {"plan_overrides": GENERATED, "preferences": PREFS_GENERATED}  # hand kind -> its generated kind
 NAME_MAIN = track_names.NAME_MAIN  # staging's generated key: the runs of its main lines (build_main_route.py)
 SECTIONS = "_sections"  # the key a combined file holds, true (the plugin's layers.SECTIONS)
-# why: hart's own layer-1 keys (direction_breaks.py, id_pieces.py), kept from the plugin so none re-solves the sheet
-HART_ONLY = {"plan_overrides": ("direction_breaks", "_direction_breaks", "id_pieces", "_id_pieces")}
+# why: hart's own layer-1 keys (direction_breaks.py), out of the plugin's view so a change never re-solves the sheet
+HART_ONLY = {"plan_overrides": ("direction_breaks", "_direction_breaks")}
 
 
 def plugin_view(kind: str, whole: dict) -> dict:

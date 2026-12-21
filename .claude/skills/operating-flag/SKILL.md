@@ -11,10 +11,10 @@ The flag says who holds the layout. `tools/hosts/operating.sh` keeps it in `~/.h
 
 1. One Yardmaster at a time. The flag names the holder: owner (operating or working on the layout), speedmatch (set when a job starts), or agent (one agent, one named task the owner ordered). No holder = idle.
 2. The owner sets and clears owner and hands agent to one named task; the agent clears it when done; speed-match sets and clears its own. A flag left set stays set: only whoever set it, or the owner, clears it.
-3. Layout computers (Pi, Windows: deploys, PanelPro, STS, shell): agents act only when idle or holding it for that task; never under owner unless the owner says so.
+3. Layout computers (Pi, Windows: deploys, PanelPro, STS, shell): agents act only when idle or holding it for that task; never under owner unless the owner says so. Idle, the Windows box and its WSL are open to agents as the Mac is (sessions, ad-hoc shell, builds, tests); under any holder, agents do nothing there but an agent holder for its own task.
 4. Layout commands (turnouts, signals): only the current Yardmaster, only through JMRI, never by publishing to command topics directly, never onto an occupied block, every command logged.
 5. Sensor mimic: only an agent Yardmaster, after the owner confirms the layout is off (normally LCOS nodes and the command station powered down); clear its retained sensor messages before releasing.
-6. Tests, CI, checks, builds, deploy scripts and all no-holder host operations never publish to the layout broker or command the layout, directly or indirectly, whoever holds the flag; they use a fake broker. With no holder, agents use only the defined host scripts (deploy, STS update, PanelPro start and stop, ops-pull) with their documented operations, never ad-hoc shell, directly or through a script.
+6. Tests, CI, checks, builds, deploy scripts and all no-holder host operations never publish to the layout broker or command the layout, directly or indirectly, whoever holds the flag; they use a fake broker. With no holder, agents use only the defined host scripts (deploy, STS update, PanelPro start and stop, ops-pull) on the Pi with their documented operations, never ad-hoc shell, directly or through a script. On the Windows box, as everywhere, only the Yardmaster commands the layout, and no agent publishes to the broker or writes to JMRI.
 
 ## Commands
 
@@ -35,10 +35,11 @@ Only the owner runs the `on` lines, `--layout-off` and `off --owner`, typing the
 `.claude/hooks/main_guard.py`, while the flag is set, in every session but the agent holder's task:
 
 - host deploys (`sync_hart_package.sh`, `make redeploy`), `pi_quit_panelpro.sh`, `pi_start_panelpro.sh`, `pi_sts_update.sh`
-- ssh commands to the Pi or Windows that touch JMRI, CATS, java, docker, a shell or a reboot
+- ssh commands to the Pi that touch JMRI, CATS, java, docker, a shell or a reboot
+- any ssh, scp or rsync with the Windows box (`HART_WIN_SSH`); `win_run.sh` and `make remote` exit 3 on their own
 - new speed-matching jobs, unless speed matching holds the flag
 
-Whoever holds the flag: a publish to `track/cmd`. A curl write to JMRI's JSON turnout, signal or route API passes only for the agent holder's task. `subagent_guard.py` blocks all of these for subagents under every holder. `tools/mqtt-mimic` publishes only for an agent holder with `--layout-off` recorded, and clears its retained topics when it stops.
+Whoever holds the flag: a publish to `track/cmd`. A curl write to JMRI's JSON turnout, signal or route API passes only for the agent holder's task. `subagent_guard.py` blocks all of these for subagents under every holder. With the flag clear it lets a subagent's ssh, scp or rsync reach the Windows box, unless the remote command names the broker, a field topic, a JMRI JSON write or another host. `tools/mqtt-mimic` publishes only for an agent holder with `--layout-off` recorded, and clears its retained topics when it stops.
 
 Mac-only work stays open: tables pull, Mac install, the Mac's PanelPro, `make panelpro-test`.
 
