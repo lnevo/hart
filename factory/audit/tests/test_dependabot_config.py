@@ -6,7 +6,9 @@ from pathlib import Path
 
 ROOT = next(p for p in Path(__file__).resolve().parents if (p / ".github").is_dir())
 CONFIG = (ROOT / ".github/dependabot.yml").read_text()
-FLOW = (ROOT / ".github/workflows/dependabot-automerge.yml").read_text()
+CHECK = (ROOT / ".github/workflows/check.yml").read_text()
+# why: the auto-merge job is a job of check.yml (a workflow of its own made a skipped run for every pull request event)
+FLOW = re.search(r"(?ms)^  dependabot-automerge:\n.*?(?=^  \S|\Z)", CHECK).group(0)
 
 
 def blocks() -> list[str]:
@@ -45,7 +47,8 @@ class DependabotConfig(unittest.TestCase):
 
 class AutomergeWorkflow(unittest.TestCase):
     def test_only_minor_patch_and_dependabot(self):
-        self.assertRegex(FLOW, r"(?m)^on: pull_request$")
+        self.assertRegex(CHECK, r"(?m)^on:\n  pull_request:")
+        self.assertFalse((ROOT / ".github/workflows/dependabot-automerge.yml").exists())
         self.assertIn("github.event.pull_request.user.login == 'dependabot[bot]'", FLOW)
         condition = re.search(r"- if: (steps\.metadata.*)", FLOW).group(1)
         self.assertIn("semver-minor", condition)
@@ -56,7 +59,7 @@ class AutomergeWorkflow(unittest.TestCase):
     def test_pinned_minimal_no_checkout(self):
         self.assertRegex(FLOW, r"dependabot/fetch-metadata@[0-9a-f]{40}")
         self.assertNotIn("actions/checkout", FLOW)
-        self.assertRegex(FLOW, r"(?s)permissions:\s*\n\s*contents: write\s*\n\s*pull-requests: write\s*\n\n")
+        self.assertRegex(FLOW, r"(?s)permissions:\s*\n\s*contents: write\s*\n\s*pull-requests: write\s*\n\s*steps:")
 
 
 if __name__ == "__main__":
