@@ -138,12 +138,13 @@ def checkout_state(status: str | None = None, root: Path = ROOT) -> tuple[str, l
 
 
 class DeployHarness(unittest.TestCase):
-    small = False  # why: True runs the deploy from the small throwaway tree (small_tree.py); False from this checkout
+    small = True  # why: True runs the deploy from the small throwaway tree (small_tree.py); False from this checkout
+    real_holds = False  # why: True gives the small tree the real deploy lock (small_tree.REAL_HOLDS_PY)
 
     def setUp(self) -> None:
         self.tmp = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.tmp, True)
-        self.tree = small_tree.get() if self.small else ROOT
+        self.tree = small_tree.get(self.real_holds) if self.small else ROOT
         self.env = stage_env(self.tmp)
         keep_repo_tables(self.tmp)
         self.env["HART_STAGE_REUSE"] = stage_reuse_dir(self.env)
