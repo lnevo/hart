@@ -15,9 +15,9 @@ Run at the top of an agent worktree (under .claude/worktrees/); each step stops 
    so the same command runs again after a fix.
 3. Merge the branch's own origin tip when HEAD lacks it (update-branch), then `origin/main` only when both changed a
    shared file (merging.md). A conflict aborts, stops and writes a friction event (events.py).
-4. After the merge, fast_checks runs the ux changed pages as warnings, then public text (R26) and boundaries, which
-5. stop the run. Each check runs in one place (owner 12-20 Q4): CHECKS is empty, as CI's guards and check.sh hold
-   ruff, mypy, the ratchets and the static jobs, and the unit tests run once, in GitHub's check.
+4. After the merge, fast_checks runs the ux changed pages as warnings, then public text (R26), which stops the run.
+5. Each check runs in one place (owner 12-20 Q4): CHECKS is empty, as CI's guards and check.sh hold ruff, mypy,
+   boundaries, the ratchets and the static jobs, and the unit tests run once, in GitHub's check.
 6. Commit changed regenerated outputs by name; push to the branch's own name (`-u`, never forced) unless origin moved.
 7. The gate, in one line. REMOTE=1 runs `make remote CMD="./factory/check.sh"`, logged to LOG_DIR; it must end ALL
    PASSED, else no PR opens. When a changed path feeds a step that reads a private file (`changed_kind.py --git

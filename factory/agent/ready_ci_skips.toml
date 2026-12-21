@@ -4,7 +4,7 @@
 # factory/ci/guards.sh read as its guards and factory/check.sh as its jobs (the steps of factory/pipeline/checks.toml
 # and the unit job kinds of factory/ci/unit_folders.csv). make ready covers a check when one of its steps
 # (factory/agent/ready_tools.py) runs the same script. Each check runs in one place (owner 12-20 Q4): make ready runs
-# public-text (R26, also in CI) and boundaries (runs_in = "ready"), and no other CI check.
+# public-text (R26, also in CI) and no other CI check.
 # A check's entry is the first one here that matches it; the last is a catch-all.
 # factory/audit/tests/test_ready_ci_parity.py fails when a CI check is neither covered nor matched here, and when an
 # entry here is the first match of no CI check make ready skips.
@@ -13,7 +13,7 @@
 #
 # Fields:
 #   check   a CI check name, or a glob of names (fnmatch): a checks.toml step name, a unit job kind, or the file
-#           name of a script check.yml runs (trim_coverage.py)
+#           name of a script check.yml runs (ci_wall.py)
 #   why     why make ready does not run it, as the line prints it
 #   remote  true when make remote's factory/check.sh runs it (the test checks it is a check.sh job)
 
@@ -38,12 +38,6 @@ remote = false
 [[skip]]
 check = "ci_wall.py"
 why = "writes the run's wall, slowest shard and queue wait to the step summary from GitHub's API; nothing to check before the push"
-remote = false
-
-# The guard cut (owner 12-20 Q4/Q5): the trim gate decides whether CI's guards job leaves habits to the habits job.
-[[skip]]
-check = "trim_coverage.py"
-why = "CI's guards job runs the trim gate; habits is a notice there"
 remote = false
 
 # The guard cut (owner 12-20 Q4): ruff, mypy, the ratchets (notices) and the static jobs run once, in CI.

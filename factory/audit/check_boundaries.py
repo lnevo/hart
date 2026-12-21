@@ -442,8 +442,8 @@ def compare(
         for src, dst, kind in listed
         if (src, dst, kind) not in first
     ]
-    out += [  # why: owner 12-20 Q5; a row added against the base is a ratchet, so a notice that does not fail
-        f"{NOTICE}{BASELINE} lists {src} -> {dst} ({kind}), which its copy at the base commit does not, and no allowance "
+    out += [  # why: owner Q5 and lead 12-21; an import row added is a ratchet's notice, a path or write row still fails
+        f"{NOTICE if kind == 'import' else ''}{BASELINE} lists {src} -> {dst} ({kind}), which its copy at the base commit does not, and no allowance "
         f"applies: it is no renamed file's row (git diff -M against the base), and "
         f"{allowance.why.get((src, dst, kind), 'the domain rules were not compared')}. The list only shrinks: a new "
         "crossing goes through a published file"

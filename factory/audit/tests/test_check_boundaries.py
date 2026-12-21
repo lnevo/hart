@@ -235,8 +235,18 @@ class StartingList(unittest.TestCase):
         out = CB.compare([crossing("a/y.py", "b/data.csv")], [new], frozenset({old}))
         self.assertEqual(len(out), 1)
         self.assertIn("its copy at the base commit does not", out[0])
-        self.assertTrue(out[0].startswith(CB.NOTICE), "a row added against the base is a notice (owner Q5)")
+        self.assertFalse(out[0].startswith(CB.NOTICE), "a path row added still fails (lead 12-21)")
         self.assertEqual(CB.compare([crossing("a/y.py", "b/data.csv")], [new], frozenset({old, new})), [])
+
+    def test_only_an_added_import_row_is_a_notice(self) -> None:
+        # why: lead 12-21; an import row added is a ratchet's notice (owner Q5); a path or write row still fails
+        for kind, notice in (("import", True), ("path", False), ("write", False)):
+            with self.subTest(kind=kind):
+                row = ("a/y.py", "b/mod.py", kind)
+                found = [CB.Crossing(CB.Reach("a/y.py", 3, "b/mod.py", kind), "a", "b")]
+                out = CB.compare(found, [row], frozenset())
+                self.assertEqual(1, len(out), out)
+                self.assertEqual(notice, out[0].startswith(CB.NOTICE), out[0])
 
     def test_main_passes_on_notices_alone_and_fails_on_a_new_crossing(self) -> None:
         # why: owner 12-20 Q5; the list growing is a ratchet, so a notice, and an unlisted crossing still stops

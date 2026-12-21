@@ -290,7 +290,7 @@ def fast_checks(repo: Path, tools: Tools, touched: set[str], local: Callable[[Se
     if tools.ux_changed:
         attempt(lambda: local([tools.ux_changed]))
     if failed:
-        # why: the guard cut (owner): a check other than public text and boundaries warns here; CI gives its verdict
+        # why: the guard cut (owner): a check other than public text warns here; CI gives its verdict
         heads = "; ".join(next(iter(part.splitlines()), "(no message)") for part in failed)
         tools.say(f"make ready warning: {len(failed)} fast check(s) failed ({heads}); GitHub's check will fail too:")
         tools.say("\n\n".join(failed))
@@ -300,4 +300,4 @@ def fast_checks(repo: Path, tools: Tools, touched: set[str], local: Callable[[Se
         tools.say(line)
     attempt(lambda: local(light))
     if failed:
-        raise ReadyError("public text or boundaries failed; nothing was pushed:\n\n" + "\n\n".join(failed))
+        raise ReadyError("public text failed; nothing was pushed:\n\n" + "\n\n".join(failed))

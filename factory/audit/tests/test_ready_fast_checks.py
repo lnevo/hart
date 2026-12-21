@@ -123,13 +123,13 @@ class Message(unittest.TestCase):
 
 class OnePlace(unittest.TestCase):
     # why: owner 12-20 Q4, each check in one place; CI holds ruff, mypy, the ratchets and the static jobs
-    def test_make_ready_runs_no_check_ci_holds_and_keeps_r26_and_boundaries(self) -> None:
+    def test_make_ready_runs_no_check_ci_holds_and_keeps_r26(self) -> None:
+        # why: lead 12-21; boundaries runs in CI's guards and on make land's merged tree, not here
         self.assertEqual((), ready_tools.CHECKS)
         self.assertEqual((), ready_tools.Tools().checks)
         scripts = [s.argv[1] for s in ready_tools.LIGHT]
-        self.assertEqual(["factory/audit/check_public_text.py", "factory/audit/check_boundaries.py"], scripts)
+        self.assertEqual(["factory/audit/check_public_text.py"], scripts)
         self.assertFalse(hasattr(ready_tools.Tools(), "trim"), "no trim gate: habits is CI's notice")
-        self.assertTrue(ready_tools.LIGHT[1].show_output, "boundaries' NOTICE lines reach the author")
 
 
 class NeverWindows(unittest.TestCase):

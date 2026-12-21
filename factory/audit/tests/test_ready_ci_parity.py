@@ -25,7 +25,7 @@ import ready_tools  # noqa: E402
 from ready_case import R, ReadyCase  # noqa: E402
 
 WORKFLOW = ROOT / ".github/workflows/check.yml"
-CI_JOBS = ("guards", "report-cards", "trim-measure", "habits", "shard", "docs-light", "check")
+CI_JOBS = ("guards", "report-cards", "shard", "docs-light", "check")
 JOB = re.compile(r"^  ([\w-]+):\s*$")
 SCRIPT = re.compile(r"(?<![\w/.-])(?:\./)?((?:factory|tools|jmri|www|ops|cats)/[\w./-]+\.(?:py|sh))")
 COMMENT = re.compile(r"(^|\s)#\s.*$")
@@ -171,10 +171,10 @@ class Parity(unittest.TestCase):
                 self.assertTrue(hit, f"{skip.check} is the first match of no CI check make ready skips: drop it")
 
     def test_make_ready_runs_no_ci_check_but_the_r26_one(self) -> None:
-        # why: owner 12-20 Q4, each check in one place; boundaries is make ready's alone (runs_in = "ready")
+        # why: owner 12-20 Q4, each check in one place; boundaries is CI's (guards), not make ready's (lead 12-21)
         self.assertEqual(BOTH, self.checks & self.covered)
-        self.assertIn("check_boundaries.py", self.covered)
-        self.assertNotIn("boundaries", self.checks)
+        self.assertNotIn("check_boundaries.py", self.covered)
+        self.assertIn("boundaries", self.checks)
 
     def test_remote_entries_are_check_sh_jobs(self) -> None:
         jobs = check_sh_jobs()

@@ -20,9 +20,9 @@
 # one that is not stops the run with exit 2 before any guard runs. The exit is 1 when any guard failed.
 # A guard's heading is check.sh's: "--- <name> (Ns)" or "--- <name> FAILED (Ns)", or "--- <name> NOTICE (Ns)" for a
 # notice step (a ratchet, `manifest.py notices`) that exited 1: its findings print, in CI as warnings, and it does not
-# fail the run (owner 12-20 Q5; factory/ci/notices.sh). boundaries is make ready's (runs_in = "ready"), not a guard.
+# fail the run (owner 12-20 Q5; factory/ci/notices.sh).
 set -uo pipefail
-GUARDS=(ruff py-sizes habits name-copies data-readers agent-docs rulings tracked-policy retired-paths docs-index hand-tables colour-literals action-pins)
+GUARDS=(ruff py-sizes habits name-copies data-readers boundaries agent-docs rulings tracked-policy retired-paths docs-index hand-tables colour-literals action-pins)
 # CHECK_ONLY=<regex> (check.sh's, the light path's) keeps the guards whose name it matches, for both modes.
 if [[ -n "${CHECK_ONLY:-}" ]]; then
   only=()

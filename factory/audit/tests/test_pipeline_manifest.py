@@ -397,7 +397,7 @@ class DocsChecksShTest(unittest.TestCase):
                 self.assertNotIn("ran ", done.stdout)
 
     def test_a_notice_step_s_exit_1_is_a_notice_on_the_docs_path_too(self) -> None:
-        # why: owner 12-20 Q5; agent-docs is a notice on the full path, so the docs-only path may not fail on it
+        # why: owner 12-20 Q5; a notice step on the full path (a stub name here), so the docs-only path may not fail on it
         lines = "agent-docs python3 tools/fail.py\n"
         noticed = self.run_docs(STUB_DOCS=lines, STUB_NOTICES="agent-docs\n")
         self.assertEqual(0, noticed.returncode, noticed.stdout + noticed.stderr)

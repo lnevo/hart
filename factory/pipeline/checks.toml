@@ -415,18 +415,17 @@ desc = "Audit: no script outside hartlib names a layout data file (jmri/layouts/
 quiet_inputs = ["**/*.py"]
 
 # The domain boundaries of ADR-044: an import or repo path string that reaches into another domain's unpublished
-# files fails unless the starting list holds it; a listed one that no longer occurs fails; rows the list gains against
-# the base commit (factory/audit/ratchet_base.py) are a notice (owner Q5). It also runs domains.py's check. make ready
-# runs it and stops on a failure (runs_in = "ready", the DESIGN of the guard cut); check.sh and CI do not.
+# files fails unless the starting list holds it; a listed one that no longer occurs fails; an import row the list gains
+# against the base commit (factory/audit/ratchet_base.py) is a notice (owner Q5), a path or write row still fails. It
+# also runs domains.py's check. It runs in CI's guards and on make land's merged tree, not in make ready (lead 12-21).
 [[step]]
 name = "boundaries"
 runner = "check"
 group = "static"
 cmd = ["python3", "factory/audit/check_boundaries.py"]
-runs_in = "ready"
 domain = "factory"
 label = "check_boundaries"
-desc = "Audit (ADR-044): each tracked CPython or Jython .py file's imports of repo modules (resolved against its folder, hartlib.root.use folders and hartlib) and string literals naming a tracked path or a one-domain folder; a reach into another domain fails unless the target is Core or published in domains.toml, the reach is a path read from a file its domain's free_reads names (Factory's checks and tests), or it is a row of boundaries_baseline.csv. A row no longer seen fails; a row added against the base commit is a NOTICE line, except a renamed file's row or a row for a reach the base commit's copy of the file already made that is a crossing only under this PR's domains.toml, not the base commit's (each noticed row says why); a hartlib import in a script that imports jmri or java fails, and domains.problems() runs. --list prints today's crossings."
+desc = "Audit (ADR-044): each tracked CPython or Jython .py file's imports of repo modules (resolved against its folder, hartlib.root.use folders and hartlib) and string literals naming a tracked path or a one-domain folder; a reach into another domain fails unless the target is Core or published in domains.toml, the reach is a path read from a file its domain's free_reads names (Factory's checks and tests), or it is a row of boundaries_baseline.csv. A row no longer seen fails; an import row added against the base commit is a NOTICE line and a path or write row fails, except a renamed file's row or a row for a reach the base commit's copy of the file already made that is a crossing only under this PR's domains.toml, not the base commit's (each such row says why); a hartlib import in a script that imports jmri or java fails, and domains.problems() runs. --list prints today's crossings."
 inputs = [
   { path = "factory/pipeline/map", label = "domains.toml", side = "check" },
   { path = "factory/audit/boundaries_baseline.csv", label = "starting list", side = "check" },
@@ -921,7 +920,6 @@ name = "agent-docs"
 runner = "check"
 group = "static"
 cmd = ["python3", "factory/audit/check_agent_docs.py"]
-notice = true
 domain = "factory"
 label = "check_agent_docs"
 desc = "Audit that repo paths named in agent docs (AGENTS.md etc.) exist. Then, in the same step, check_skill_triggers.py fails when a skill or agent has no sample prompts in skill_triggers.toml, a pick prompt's key words are not in its prompt and its description, another description holds them all, or two entries list one pick prompt (no model; docs/pipeline-map/checks-and-remote.md, \"Skill trigger prompts\")."
