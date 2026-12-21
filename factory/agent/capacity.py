@@ -6,6 +6,7 @@ import fcntl
 import json
 import math
 import os
+import re
 import shlex
 import socket
 import subprocess
@@ -43,14 +44,16 @@ USAGE = (
     "`tools/hosts/win_run.sh -- bash -c CMD` (what make remote runs) on this checkout's commit instead, sent as a git bundle when origin lacks it; a checkout with "
     "uncommitted or untracked files waits on the Mac. `--can heavy` says go, naming Windows, when the Mac is busy "
     "and a Windows slot is free. Overrides: HART_CORES, HART_MAX_AGENTS, HART_HEAVY_SLOTS, HART_BUSY_LOAD, "
-    "HART_HEAVY_DIR, HART_HEAVY_MAX_LOAD_WAIT (default 600 s), HART_WIN_CORES (default 8), WIN_RUN_SLOTS, "
+    "HART_HEAVY_DIR, HART_HEAVY_MAX_LOAD_WAIT (default 600 s), HART_WIN_CORES (default the CPUs WSL showed in the "
+    "newest remote log, else 16), WIN_RUN_SLOTS, "
     "WIN_RUN_LOCK, WIN_RUN_LOCK_STALE (a slot with no pid, default 2700 s), HART_OPERATING_FLAG, HART_PROBE_CACHE (a probe holds 30 s)."
 )
 EXIT_GO, EXIT_HOLD, EXIT_USAGE = 0, 1, 2
 EXIT_BOX_DOWN = 3
 REMOTE_PROBE = 3.0
 REMOTE_SLOTS = 2
-REMOTE_CORES = 8
+# why: all of the box's 16 threads (Ryzen 7 5825U); no reserve for CATS (R74, owner 16:16 2026-12-21)
+REMOTE_CORES = 16
 REMOTE_STALE = 2700
 PROBE_TTL = 30.0
 # why: D1220-2b96 A; a golden build is about one core at any load (CPU 99 s in ~100 s wall), check.sh about four
@@ -196,7 +199,7 @@ class Remote:
             )
         why = {
             "unreachable": f"{self.host or 'the box'} did not answer in {REMOTE_PROBE:g} s",
-            "operating": "the operating flag is set (the box is left to CATS)",
+            "operating": "the operating flag is set (agents do nothing on the box, R74)",
             "unset": "HART_WIN_SSH or HART_WIN_SSH_PORT is not set",
         }[self.state]
         return f"windows: unusable: {why}; {held}"
@@ -364,10 +367,23 @@ def cached_probe(
     return ok
 
 
+def win_cores(logs: Path | None = None) -> int:
+    # why: win_run.sh's status line says "(WSL, N CPUs, ...)": nproc there, after any .wslconfig cap
+    from hartlib.core.paths import cache_dir
+
+    try:
+        found = sorted((logs or cache_dir("remote-logs")).glob("*.log"), key=os.path.getmtime, reverse=True)
+        heads = [log.read_bytes()[:200_000].decode("utf-8", "replace") for log in found[:3]]
+    except OSError:
+        return REMOTE_CORES
+    seen = [int(m.group(1)) for head in heads if (m := re.search(r"\(WSL, (\d+) CPUs", head))]
+    return seen[0] if seen else REMOTE_CORES
+
+
 def remote_snapshot(probe: Callable[[str, int], bool] = cached_probe) -> Remote:
     slots = max(1, env_int("WIN_RUN_SLOTS", REMOTE_SLOTS))
     busy = remote_busy(os.environ.get("WIN_RUN_LOCK") or "/tmp/hart-remote.lock", slots)
-    cores = env_int("HART_WIN_CORES", REMOTE_CORES)
+    cores = env_int("HART_WIN_CORES", 0) or win_cores()
     flag = Path(os.environ.get("HART_OPERATING_FLAG") or Path.home() / ".hart_operating")
     if flag.exists():
         return Remote("operating", slots, busy, cores)

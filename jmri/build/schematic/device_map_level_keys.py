@@ -7,7 +7,6 @@ from collections import defaultdict
 from collections.abc import Mapping
 
 import block_layer
-import id_pieces
 import staging_device_map as sdm
 from map_error import MapError
 from plan_bands import Band, Bands, HelixEntry
@@ -61,9 +60,7 @@ def staging_trials(band: Band, lay: block_layer.Layer, bi: int) -> dict[str, str
     return staging_keys(band, lay, bi)[0]
 
 
-def staging_keys(
-    band: Band, lay: block_layer.Layer, bi: int, pins: Mapping[str, int] | None = None
-) -> tuple[dict[str, str], dict[str, str]]:
+def staging_keys(band: Band, lay: block_layer.Layer, bi: int) -> tuple[dict[str, str], dict[str, str]]:
     """({row name: trial_name} (staging_trials), {row name: device ID}) of staging's block rows, both from the same
     plan ends (hartlib.layout.device_ids): an OS block's ID is its switch's (staging_device_map.os_keys: os:<n>, or
     os:<n>:A-<end> of a crossover half), even when a piece of track lies inside it; any other row's is block: and
@@ -77,14 +74,9 @@ def staging_keys(
         got[row].append(ph)
         if ids.setdefault(row, oid) != oid:
             bad.append(f"{row} is the OS block of {ids[row]} and {oid}")
-    counts = id_pieces.drawn(piece for piece, _rev in refs.values())
     for row, keys in piece_keys({bi: lay.rows[bi]}, {bi: refs}, {bi: set()}).items():
         got[row] += [ph for ph, _k in keys]
-        if row not in ids:
-            parts = id_pieces.pinned(
-                [k for _ph, k in keys], counts, counts if pins is None else pins, f"staging block {row}"
-            )
-            ids[row] = device_ids.block_id(parts)
+        ids.setdefault(row, device_ids.block_id(k for _ph, k in keys))
     if bad:
         raise MapError("staging OS blocks: " + "; ".join(bad))
     return {row: ", ".join(phs) for row, phs in got.items()}, ids
@@ -130,9 +122,7 @@ def level_trials(bands: Bands, joined: Joined, lay: block_layer.Layer) -> dict[s
     return level_keys(bands, joined, lay)[0]
 
 
-def level_keys(
-    bands: Bands, joined: Joined, lay: block_layer.Layer, pins: Mapping[str, int] | None = None
-) -> tuple[dict[str, str], dict[str, str]]:
+def level_keys(bands: Bands, joined: Joined, lay: block_layer.Layer) -> tuple[dict[str, str], dict[str, str]]:
     """({row name: trial_name} (level_trials), {row name: device ID}) of the main and upper track, half and part rows
     of `lay`, both from the same plan ends: the ID is block: and the row's pieces' keys (hartlib.layout.device_ids)."""
     try:
@@ -141,15 +131,9 @@ def level_keys(
         raise MapError(str(exc)) from exc
     inside = {bi: set(b["os"].values()) for bi, b in lay.bands.items()}
     keys = piece_keys(lay.rows, refs, inside)
-    counts = id_pieces.drawn(piece for r in refs.values() for piece, _rev in r.values())
     return (
         {row: ", ".join(ph for ph, _k in ks) for row, ks in keys.items()},
-        {
-            row: device_ids.block_id(
-                id_pieces.pinned([k for _ph, k in ks], counts, counts if pins is None else pins, f"block {row}")
-            )
-            for row, ks in keys.items()
-        },
+        {row: device_ids.block_id(k for _ph, k in ks) for row, ks in keys.items()},
     )
 
 

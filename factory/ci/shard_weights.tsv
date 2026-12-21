@@ -535,7 +535,6 @@ unit-schematic test_device_map_slots	1
 unit-schematic test_device_map_staging	1
 unit-schematic test_direction_breaks	0
 unit-schematic test_evolution	0
-unit-schematic test_fold_ids	2
 unit-schematic test_helix_blocks	1
 unit-schematic test_host_screen	0
 unit-schematic test_layout_facts	12
