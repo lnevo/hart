@@ -14,7 +14,7 @@ from pathlib import Path
 import launch_log
 
 # why: the $200 grant renews on the 21st with no rollover; $15 reserve until noon on the 20th, empty by 19:00 that day; fixed dates, moved by hand at each renewal; the balance reading is in the config file, not here
-DAILY_TARGET = 8.0
+DAILY_CEILING = 25.0  # why: unused credit is lost at renewal, so the spend may come early; at most this much a day
 RESERVE = 15.0
 RESERVE_UNTIL = "2027-01-20T12:00"
 USE_ALL_BY = "2027-01-20T19:00"
@@ -84,7 +84,7 @@ def save_balance(path: Path, reading: Reading) -> None:
 
 
 def daily(launches: list[launch_log.Launch | launch_log.End], now: datetime, reading: Reading) -> Daily:
-    # why: today's real spend (local calendar day) against today's share of what is left, the reserve held until Thursday noon
+    # why: today's real spend (local calendar day) against the daily ceiling, the reserve held until RESERVE_UNTIL
     day_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
     api = [e for e in launches if isinstance(e, launch_log.End) and e.pool == "api" and e.cost is not None]
     today = sum(e.cost for e in api if e.at >= day_start)
@@ -92,8 +92,7 @@ def daily(launches: list[launch_log.Launch | launch_log.End], now: datetime, rea
     # why: the reading already holds today's spend before it, so left + today is the balance at midnight
     at_midnight = left + today
     reserve = RESERVE if now < _at(RESERVE_UNTIL, now) else 0.0
-    days = (_at(USE_ALL_BY, now) - day_start).total_seconds() / DAY
-    budget = max(at_midnight - reserve, 0.0) / days if days > 0 else 0.0
+    budget = min(DAILY_CEILING, max(at_midnight - reserve, 0.0)) if now < _at(USE_ALL_BY, now) else 0.0
     return Daily(round(today, 2), round(budget, 2), round(left, 2))
 
 
@@ -130,7 +129,7 @@ def render_api(f: Forecast) -> str:
     current = f.balance - f.spent
     text = (
         f"API forecast: ${f.spent:.2f} spent since {f.start:%m-%d %H:%M} on the ${f.balance:.2f} balance, about ${current:.2f} left;"
-        f" ${f.rate:.2f} a day against the ${DAILY_TARGET:.2f} target; {verdict(f)}"
+        f" ${f.rate:.2f} a day against the ${DAILY_CEILING:.2f} daily ceiling; {verdict(f)}"
     )
     if f.unknown:
         text += f" ({f.unknown} ended jobs with no spend figure)"

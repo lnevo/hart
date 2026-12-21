@@ -31,7 +31,7 @@ from budget_forecast import Reading  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 HOLD, LAUNCH, IDLE, REFUSE = "hold", "launch", "idle", "refuse"
-STALE = timedelta(hours=24)  # why: a balance reading older than this no longer rebases the line; hold until a new one
+STALE = timedelta(hours=24)  # why: a balance reading older than this no longer counts; hold until a new one
 STARTING = timedelta(minutes=15)  # why: a queue item moved to launched/ this recently may not have its result.json yet
 RUNNING_MAX = timedelta(hours=12)  # why: a result.json still "running" after this is a crashed job, not a live one
 # why: seconds a started job must stay alive before it counts as launched; claude-api-job refuses or fails fast
@@ -135,21 +135,6 @@ def _time(name: str, now: datetime) -> datetime:
     return budget_forecast._at(getattr(budget_forecast, name), now)
 
 
-def target(now: datetime, reading: Reading) -> float:
-    # why: straight line from the reading to the reserve at Thursday noon, then to zero by Thursday 19:00
-    reserve_until, use_all_by = _time("RESERVE_UNTIL", now), _time("USE_ALL_BY", now)
-    points = [(reading.at, reading.balance)]
-    if reading.at < reserve_until:
-        points.append((reserve_until, min(budget_forecast.RESERVE, reading.balance)))
-    points.append((use_all_by, 0.0))
-    if now <= points[0][0]:
-        return points[0][1]
-    for (t0, b0), (t1, b1) in zip(points, points[1:]):
-        if now <= t1:
-            return b0 + (b1 - b0) * (now - t0) / (t1 - t0)
-    return 0.0
-
-
 def unusable(now: datetime, reading: Reading | str, launches: Rows) -> str | None:
     # why: no reading, a stale one, or an ended job with no spend figure leaves the balance unknown; every caller holds
     if isinstance(reading, str):
@@ -186,13 +171,13 @@ def decide(now: datetime, reading: Reading | str, launches: Rows, q: QueueState)
     if why := unusable(now, reading, launches):
         return Decision(HOLD, None, None, "-", why)
     assert isinstance(reading, Reading)  # why: unusable() returned the text for a str reading
-    balance, line = budget_forecast.daily(launches, now, reading).left, round(target(now, reading), 2)
+    # why: line is today's budget; over_cap() below holds a job that would pass it
+    d = budget_forecast.daily(launches, now, reading)
+    balance, line = d.left, d.budget
     if now >= _time("USE_ALL_BY", now):
         return Decision(HOLD, balance, line, "-", "past the use-all deadline")
     if q.running:
         return Decision(HOLD, balance, line, "-", f"one job at a time; running: {', '.join(q.running)}")
-    if balance < line:
-        return Decision(HOLD, balance, line, "-", f"under the target line by ${line - balance:.2f}")
     # why: the queue is read (gh pr view per after PR) only once the cheap holds above have passed
     head, skipped = q.pick()
     shown = [s.text() for s in skipped[:SHOWN_SKIPS]] + [f"+{len(skipped) - SHOWN_SKIPS} more"] * (
@@ -202,7 +187,7 @@ def decide(now: datetime, reading: Reading | str, launches: Rows, q: QueueState)
     if head is None:
         # why: a job waiting for a PR will start once it merges, so the pace holds; jobs held by hand leave it idle
         waiting = any(s.waits_for for s in skipped)
-        return Decision(HOLD if waiting else IDLE, balance, line, "-", f"over the target line; nothing ready{passed}")
+        return Decision(HOLD if waiting else IDLE, balance, line, "-", f"nothing ready{passed}")
     if isinstance(head, str):
         return Decision(HOLD, balance, line, "-", f"queue item unreadable: {head}")
     if why := over_cap(now, reading, launches, head.budget, default_total_cap()):
@@ -210,7 +195,8 @@ def decide(now: datetime, reading: Reading | str, launches: Rows, q: QueueState)
     go, why = q.gate()
     if not go:
         return Decision(HOLD, balance, line, head.name, f"held by capacity: {why}")
-    return Decision(LAUNCH, balance, line, head.name, f"over the target line by ${balance - line:.2f}{passed}")
+    today = d.spent + head.budget
+    return Decision(LAUNCH, balance, line, head.name, f"today ${today:.2f} with this cap, of ${line:.2f}{passed}")
 
 
 def admit(now: datetime, reading: Reading | str, launches: Rows, cap: float, total_cap: float) -> Decision:
@@ -250,7 +236,7 @@ def pace_line(now: datetime, d: Decision) -> str:
 
 
 def render(d: Decision) -> str:
-    where = "" if d.balance is None else f": ${d.balance:.2f} against the ${d.line:.2f} line"
+    where = "" if d.balance is None else f": ${d.balance:.2f} left, today's budget ${d.line:.2f}"
     job = "" if d.job == "-" else f" {d.job}"
     return f"API pace{where}; {d.action}{job} ({d.reason}); the plan pool is not affected"
 
@@ -476,10 +462,10 @@ def import_queue(old: Path, base: Path) -> list[str]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="API pace: hold or launch the next queued api-job against the target line")
+    ap = argparse.ArgumentParser(description="API pace: hold or launch the next queued api-job against today's budget")
     ap.add_argument("--tick", action="store_true", help="record the decision in the launch log and act on it")
     ap.add_argument("--usage", action="store_true", help="print one line: today's API spend, budget and what is left")
-    ap.add_argument("--balance", type=float, help="set the API balance reading in dollars (rebases the line)")
+    ap.add_argument("--balance", type=float, help="set the API balance reading in dollars (rebases today's budget)")
     ap.add_argument("--at", help="local ISO time of --balance (default now)")
     ap.add_argument(
         "--import-queue", nargs="?", const=OLD_QUEUE, type=Path, metavar="TOML",
