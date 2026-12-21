@@ -47,7 +47,7 @@ class ParserPathsTheKeptGuardsRead(unittest.TestCase):
         self.assertTrue(SUBAGENT_GUARD.problem('echo "`gh pr merge 5`"', str(ROOT)).startswith("[gh-write]"))
 
     def test_a_redirect_inside_quotes_stays(self) -> None:
-        self.assertIn("'2>&1'", SUBAGENT_GUARD.strip_harmless_redirects("echo '2>&1' x"))
+        self.assertIn("'a 2>&1 b'", SUBAGENT_GUARD.strip_harmless_redirects("echo 'a 2>&1 b' x"))
 
 
 class GhApiFields(unittest.TestCase):
