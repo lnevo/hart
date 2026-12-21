@@ -45,7 +45,7 @@ Internal docs name a machine by its role, not by make or model.
 ## Code under tools/
 
 - A change to a script of about 500 lines or more adds a test for what it changed; a feature adds tests for what it depends on. Name a bigger cleanup in the report instead of starting it.
-- Subagent edits use the Edit or Write tool, not a `python3 -` or `-c` script: the subagent guard reads the script's whole text, so `subprocess`, `exec(` or a git write named only in a string it writes refuses it.
+- Subagent edits use the Edit or Write tool, not a `python3 -` or `-c` script.
 - Git in your own worktree (what a subagent may run, `git restore`, the submodule): [`wiki/AGENTS_GIT.md`](../../wiki/AGENTS_GIT.md), "Claude subagents".
 - Heavy checks run off dev with `make remote CMD="./factory/check.sh"` (a commit origin lacks goes as a git bundle; never for `panelpro-test`, screenshots or deploys); a local full run takes a slot from `make capacity`. Test folders run with `make test TESTS="<folder or file> ..."`: a heavy slot on dev, or the uat box when dev is busy (its heavy slot is taken, or the load is over its core count) and a slot is free, pushed or not, with nothing uncommitted; one quick test file runs directly.
 - **The repo's Python.** `.python-version` names the version; `make venv` builds `~/.cache/hart/venv-<version>` (outside the repo, shared by every worktree; `HART_VENV` overrides) from `requirements.txt` (PyMuPDF is installed with --no-deps). Make recipes run `$(PY)`, which is that venv's python, and scripts start others with `sys.executable`, never a bare `python3`: Homebrew can relink `python3` to another version at any install. `make ready`, `land` and `check` stop with one line naming the fix when the Python or a pin is wrong.
