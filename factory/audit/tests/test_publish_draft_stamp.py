@@ -11,6 +11,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from typing import Any
 from unittest import mock
 
 sys.path[:0] = [
@@ -267,7 +268,7 @@ class StationJobs(unittest.TestCase):
         self.assertEqual(self.jobs({"s": {"detail_sheets": {"A": [1], "B": [2]}}}), [["A", "B"]])
 
     def test_the_runs_are_merged_and_a_failure_stops(self) -> None:
-        calls = []
+        calls: list[list[str]] = []
 
         def run(cmd, **kwargs):
             calls.append(cmd)
@@ -364,7 +365,7 @@ class MainBase(unittest.TestCase):
         return run
 
     def test_the_file_is_read_at_the_merge_base(self) -> None:
-        calls = []
+        calls: list[list[str]] = []
         with mock.patch.object(PD.subprocess, "run", self.git((0, "abc123\n", ""), calls)):
             self.assertEqual(PD.on_main(PD.REPO / "docs/ops/x.svg"), "text on main")
         self.assertEqual(
@@ -377,7 +378,7 @@ class MainBase(unittest.TestCase):
         )
 
     def test_the_merge_base_is_asked_once(self) -> None:
-        calls = []
+        calls: list[list[str]] = []
         listed = (0, "docs/ops/x.svg\0docs/ops/y.svg\0docs/ops/z.json\0", "")
         blobs = {"docs/ops/x.svg": "x", "docs/ops/y.svg": "y", "docs/ops/z.json": "z"}
         with mock.patch.object(PD.subprocess, "run", self.git((0, "abc123\n", ""), calls, listed=listed, blobs=blobs)):
@@ -397,7 +398,7 @@ class MainBase(unittest.TestCase):
             self.assertEqual(PD.on_main(PD.REPO / name), "accented")
 
     def test_a_file_not_on_main_is_none(self) -> None:
-        calls = []
+        calls: list[list[str]] = []
         with mock.patch.object(PD.subprocess, "run", self.git((0, "abc123\n", ""), calls, listed=(0, "", ""))):
             self.assertIsNone(PD.on_main(PD.REPO / "docs/ops/new.svg"))
         self.assertNotIn("show", [c[0] for c in calls])
@@ -407,7 +408,7 @@ class MainBase(unittest.TestCase):
         # read as "not on main", a failed read would count the revision from nothing (or skip the change);
         # a failed cat-file falls back to reading the file alone, so show runs
         cat_fails = (128, b"", "fatal: cat-file")
-        failures = {
+        failures: dict[str, tuple[dict[str, Any], str]] = {
             "ls-tree fails": ({"listed": (128, "", "fatal: bad object abc123")}, "fatal: bad object abc123"),
             "show fails": ({"cat": cat_fails, "show": (128, "", "fatal: unable to read 0123abcd")}, "0123abcd"),
             "show fails silently": ({"cat": cat_fails, "show": (1, "", "")}, "exit 1"),
@@ -437,7 +438,7 @@ class MainBase(unittest.TestCase):
             "empty answer": ((0, "\n", ""), {}, "`make wt TOPIC=<topic>`"),
         }
         for name, (result, state, fix) in failures.items():
-            calls = []
+            calls: list[list[str]] = []
             self.reset()
             with self.subTest(name):
                 with (
