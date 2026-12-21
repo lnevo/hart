@@ -34,6 +34,9 @@ class Recorders(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.log = Path(tmp.name) / "step-timings.tsv"
         P.PENDING.clear()
+        patch = mock.patch.object(P, "ready_path", return_value="")  # why: ready rows are checked without a path word
+        patch.start()
+        self.addCleanup(patch.stop)
         # why: a make ready run that runs this suite sets its own run id, which would join these rows
         env = mock.patch.dict(os.environ)
         env.start()

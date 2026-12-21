@@ -24,8 +24,8 @@ REPO = "lnevo/hart"
 OUT = hartlib.root.REPO_ROOT / "www" / "admin" / "data" / "build-times.json"
 TESTS_OUT = OUT.with_name("test-timings.json")
 CACHE = Path.home() / ".cache" / "hart" / "build-times"
-MAX_RUN_PAGES = 12  # why: 100 runs a page; a month of successful runs is about this many
-JOB_CAP = 120  # why: one jobs call per run; keeps one invocation cheap, the cache carries over
+MAX_RUN_PAGES = 120  # why: 100 runs a page, a day's query: a day is up to 10 pages; about 30 days of pages
+JOB_CAP = 250  # why: one jobs call per run; keeps one invocation cheap, the cache carries over
 JOB_DAYS = 14
 # why: the CI changes the owner asked to see on the timeline; each affects only the series of the source named (lane L11)
 EVENT_PRS = {2773: "CI", 2782: "CI"}
@@ -54,6 +54,7 @@ DETAIL_COL = 10  # why: lane H2; the k=v detail of a make ready pr row and a lan
 CPU_COL = (
     11  # why: the CPU seconds of the commands a step ran (run_progress.extras); rows from before 2026-12-20 have none
 )
+PATHS = ("full", "docs", "light")
 TEST_CAP = 2000  # why: the slowest tests by median wall seconds; the rest are in the log, 13,000 rows a full run
 TEST_DAYS = 30
 PANELS_FIRST = "hands"
@@ -85,16 +86,22 @@ def seconds_between(start: str | None, end: str | None) -> int | None:
     return int(gap) if gap > 0 else None
 
 
-def run_points(runs: list[dict]) -> dict[str, list[list]]:
+def run_points(runs: list[dict], tags: dict[int, tuple[str | None, str | None]] | None = None) -> dict[str, list[list]]:
     # why: lane H2; a failed or cancelled run is kept for the attempts (ci-pr-runs: time, seconds, conclusion), never in a median
+    # why: JOB 23 tags: a ci-pr point is [time, s, path, cache, PR, sha, branch] (GitHub empties a run's PR number once the PR merges, so the branch and sha are what join it to a landed PR), a ci-pr-runs point [time, s, conclusion, path, cache, PR]; None is untagged
     found: dict[str, list[list]] = {"ci-pr": [], "ci-main": [], "ci-pr-runs": []}
     for run in runs:
+        path, cache = (tags or {}).get(run.get("id", 0), (None, None))
+        prs = run.get("pull_requests") or [{}]
+        number = prs[0].get("number") or None
+        sha = (run.get("head_sha") or "")[:9] or None
+        branch = run.get("head_branch") or None
         secs = seconds_between(run.get("run_started_at"), run.get("updated_at"))
         if secs is None:
             continue
         conclusion = run.get("conclusion", "success")
         if run.get("event") == "pull_request" and conclusion in ("success", "failure"):
-            found["ci-pr-runs"].append([run["updated_at"], secs, conclusion])
+            found["ci-pr-runs"].append([run["updated_at"], secs, conclusion, path, cache, number])
         if conclusion != "success":
             continue
         if run.get("event") == "pull_request":
@@ -103,13 +110,35 @@ def run_points(runs: list[dict]) -> dict[str, list[list]]:
             key = "ci-main"
         else:
             continue
-        found[key].append([run["updated_at"], secs])
+        found[key].append(
+            [run["updated_at"], secs, path, cache, number, sha, branch] if key == "ci-pr" else [run["updated_at"], secs]
+        )
     return found
+
+
+def tag_run(jobs: list[list]) -> tuple[str | None, str | None]:
+    # why: JOB 23 path: a "check shard n/3" job ran = full; the docs-light job's step "Quick docs checks" = docs, "Light checks" = light
+    # why: cache, full path only, from the jobs' steps: a shard's "Warm the schematic cache when its exact key missed" or the schematic-warm job ran = cold, all skipped = warm
+    ran = ("success", "failure")
+    shards = [j for j in jobs if re.match(r"check shard \d/3", j[0]) and j[3] in ran]
+    if shards:
+        warm = [
+            step[1] for j in shards for step in (j[4] if len(j) > 4 else []) if step[0].startswith("Warm the schematic")
+        ]
+        cold = any(j[0] == "schematic-warm" and j[3] == "success" for j in jobs) or "success" in warm
+        return "full", "cold" if cold else ("warm" if warm else None)
+    for j in jobs:
+        if j[0] == "docs-light" and j[3] in ran:
+            done = {step[0]: step[1] for step in (j[4] if len(j) > 4 else [])}
+            return (
+                "docs" if done.get("Quick docs checks") in ran else "light" if done.get("Light checks") in ran else None
+            ), None
+    return None, None
 
 
 def job_points(jobs: list[list], ended: str) -> dict[str, list[list]]:
     found: dict[str, list[list]] = {}
-    for name, started, completed, conclusion in jobs:
+    for name, started, completed, conclusion, *_steps in jobs:
         if conclusion != "success":
             continue
         secs = seconds_between(started, completed)
@@ -123,24 +152,40 @@ def job_points(jobs: list[list], ended: str) -> dict[str, list[list]]:
 
 
 def fetch_runs(since: datetime, pages: int = MAX_RUN_PAGES) -> list[dict]:
+    # why: the runs list serves at most 1,000 results a query, so each UTC day is its own query (created=DAY); newest first, so ci_series can stop at its age cap
     runs: list[dict] = []
-    for page in range(1, pages + 1):
-        got = gh([f"repos/{REPO}/actions/workflows/check.yml/runs?per_page=100&page={page}&status=completed"])
-        batch = got.get("workflow_runs", []) if isinstance(got, dict) else []
-        runs += batch
-        if len(batch) < 100 or parse(batch[-1]["created_at"]) < since:
-            break
+    day, left = datetime.now(UTC).date(), pages
+    while day >= since.date() and left > 0:
+        for page in range(1, 11):
+            got = gh(
+                [
+                    f"repos/{REPO}/actions/workflows/check.yml/runs?per_page=100&page={page}&status=completed&created={day}"
+                ]
+            )
+            batch = got.get("workflow_runs", []) if isinstance(got, dict) else []
+            runs += batch
+            left -= 1
+            if len(batch) < 100 or left <= 0:
+                break
+        day -= timedelta(days=1)
     return [r for r in runs if parse(r["created_at"]) >= since]
 
 
 def cached_jobs(run_id: int, attempt: int, fetch: bool) -> list[list] | None:
-    path = CACHE / f"jobs-{run_id}-{attempt}.json"
+    path = (
+        CACHE / f"jobs2-{run_id}-{attempt}.json"
+    )  # why: jobs2 holds the steps tag_run reads; the older jobs-* files have none
     if path.is_file():
         return json.loads(path.read_text(encoding="utf-8"))
     if not fetch:
         return None
     got = gh([f"repos/{REPO}/actions/runs/{run_id}/jobs?per_page=100"])
-    jobs = [[j["name"], j.get("started_at"), j.get("completed_at"), j.get("conclusion")] for j in got.get("jobs", [])]
+    keep = ("Warm the schematic", "Quick docs", "Light checks")
+    jobs = [
+        [j["name"], j.get("started_at"), j.get("completed_at"), j.get("conclusion")]
+        + [[[x["name"], x.get("conclusion")] for x in j.get("steps", []) if x["name"].startswith(keep)]]
+        for j in got.get("jobs", [])
+    ]
     CACHE.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(jobs), encoding="utf-8")
     return jobs
@@ -165,24 +210,28 @@ def ci_series(days: int, github: bool) -> dict[str, list[list]]:
         return {}
     now = datetime.now(UTC)
     runs = fetch_runs(now - timedelta(days=days))
-    series = run_points(runs)
+    found: dict[str, list[list]] = {}
+    tags: dict[int, tuple[str | None, str | None]] = {}
     budget = JOB_CAP
     for run in runs:
         if parse(run["created_at"]) < now - timedelta(days=JOB_DAYS):
             break
-        if run.get("conclusion", "success") != "success":
-            continue  # why: lane H2; the feed reads failed runs for attempts only, not for job times
+        ok = run.get("conclusion", "success") == "success"
+        if not ok and not (run.get("event") == "pull_request" and run.get("conclusion") == "failure"):
+            continue  # why: lane H2; only a failed PR run is read for jobs (its path tag), the rest of the failed ones only for attempts
         attempt = run.get("run_attempt") or 1
-        known = (CACHE / f"jobs-{run['id']}-{attempt}.json").is_file()
+        known = (CACHE / f"jobs2-{run['id']}-{attempt}.json").is_file()
         if not known and budget <= 0:
             continue
         budget -= 0 if known else 1
-        jobs = cached_jobs(run["id"], attempt, True)
-        for sid, pts in job_points(jobs or [], run["updated_at"]).items():
-            series.setdefault(sid, []).extend(pts)
-        for sid, pts in pr_measures(run, jobs or []).items():
-            series.setdefault(sid, []).extend(pts)
-    return series
+        jobs = cached_jobs(run["id"], attempt, True) or []
+        if run.get("event") == "pull_request":
+            tags[run["id"]] = tag_run(jobs)
+        for sid, pts in (job_points(jobs, run["updated_at"]) if ok else {}).items():
+            found.setdefault(sid, []).extend(pts)
+        for sid, pts in (pr_measures(run, jobs) if ok else {}).items():
+            found.setdefault(sid, []).extend(pts)
+    return {**found, **run_points(runs, tags)}
 
 
 def safe_ci_series(days: int, github: bool) -> dict[str, list[list]]:
@@ -298,6 +347,108 @@ def ready_series(rows: list[list[str]]) -> dict[str, list[list]]:
     return found
 
 
+def ready_tags(group: list[list[str]]) -> tuple[str | None, str | None]:
+    # why: JOB 23: a make ready run's path (full, docs or light: the "path=" word run_progress.extras puts in a row's detail) and its golden gate (built or hit)
+    path = next((detail(c)["path"] for c in group if detail(c).get("path")), None)
+    gate = next((c[5] for c in group if c[2] == "gate" and len(c) > 5 and c[5] in ("built", "hit")), None)
+    return path, gate
+
+
+def pr_heads(numbers: set[int], github: bool) -> dict[int, tuple[str | None, str | None]]:
+    # why: JOB 23 fix 3: a landed PR's head branch and sha, from GitHub (the make ready log has neither); a merged PR's head never changes, so it is cached
+    found: dict[int, tuple[str | None, str | None]] = {}
+    for num in sorted(numbers):
+        path = CACHE / f"pr-head-{num}.json"
+        info: dict | None = None
+        if path.is_file():
+            info = json.loads(path.read_text(encoding="utf-8"))
+        elif github:
+            try:
+                head = gh([f"repos/{REPO}/pulls/{num}"]).get("head") or {}
+            except (RuntimeError, subprocess.TimeoutExpired):
+                continue
+            info = {"branch": head.get("ref"), "sha": (head.get("sha") or "")[:9] or None}
+            CACHE.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(info), encoding="utf-8")
+        if info:
+            found[num] = (info.get("branch"), info.get("sha"))
+    return found
+
+
+def landed_prs(rows: list[list[str]]) -> set[int]:
+    return {
+        int(detail(c)["pr"])
+        for c in rows
+        if c[1] == "land" and c[2] == "landed" and c[4] == "ok" and detail(c).get("pr", "").isdigit()
+    }
+
+
+def ci_time_series(
+    rows: list[list[str]],
+    ci: dict[str, list[list]],
+    heads: dict[int, tuple[str | None, str | None]] | None = None,
+) -> list[list]:
+    # why: JOB 23: per landed PR, its final make ready run plus its last green pull_request run, never the wait to the merge: [time, ci s, path, cache, local s, github s, PR, golden, local path]
+    # why: JOB 23 fix 3: GitHub empties a run's pull_requests once its PR merges, so the run is matched by its head branch or sha (heads: PR -> (branch, sha), or the pr row's own branch= / head= words), and by PR number only as a fallback
+    landed = landed_prs(rows)
+    mine: dict[int, tuple[str, int, tuple[str | None, str | None], tuple[str | None, str | None]]] = {}
+    for group in ready_runs(rows):
+        steps = {c[2]: c for c in group if c[4] == "ok"}
+        pr = detail(steps["pr"]).get("pr", "") if "pr" in steps else ""
+        if pr.isdigit() and "tests" in steps:
+            total = sum(int(float(c[3])) for c in group if c[2] in READY_TOTAL_STEPS)
+            words = detail(steps["pr"])
+            own = (words.get("branch") or None, (words.get("head") or "")[:9] or None)
+            mine[int(pr)] = (group[-1][0], total, ready_tags(group), own)
+    out = []
+    for num in sorted(landed & mine.keys()):
+        branch, sha = (heads or {}).get(num, (None, None))
+        branch, sha = branch or mine[num][3][0], sha or mine[num][3][1]
+        best: list | None = None
+        for point in ci.get("ci-pr", []):
+            # why: a run still carrying another PR's number is never this PR's, whatever its branch
+            listed = int(point[4]) if len(point) > 4 and point[4] else None
+            same = (
+                (branch is not None and len(point) > 6 and point[6] == branch)
+                or (sha is not None and len(point) > 5 and point[5] == sha)
+                or listed == num
+            )
+            if same and (listed in (None, num)) and (best is None or point[0] > best[0]):
+                best = point
+        if best is None:
+            continue
+        local, (path, golden) = mine[num][1], mine[num][2]
+        out.append([best[0], local + best[1], best[2], best[3], local, best[1], num, golden, path])
+    return out
+
+
+def tag_counts(series: list[dict], steps_rows: list[list[str]]) -> dict:
+    # why: JOB 23: tagged against untagged per tag, so no figure hides a run it could not split ("not split: n")
+    def count(values: list[str | None], names: tuple[str, ...]) -> dict[str, int]:
+        return {**{n: values.count(n) for n in names}, "untagged": sum(1 for v in values if v not in names)}
+
+    def col(sid: str, at: int) -> list[str | None]:
+        pts: list[list] = next((x["points"] for x in series if x["id"] == sid), [])
+        return [p[at] if len(p) > at else None for p in pts]
+
+    ready = [ready_tags(g) for g in ready_runs(steps_rows)]
+    return {
+        "ci_pr_path": count(col("ci-pr", 2), PATHS),
+        "ci_pr_runs_path": count(col("ci-pr-runs", 3), PATHS),
+        "ci_pr_cache_full": count(
+            [
+                p[3] if len(p) > 3 else None
+                for p in next((x["points"] for x in series if x["id"] == "ci-pr"), [])
+                if len(p) > 2 and p[2] == "full"
+            ],
+            ("cold", "warm"),
+        ),
+        "ready_path": count([r[0] for r in ready], PATHS),
+        "ready_golden": count([r[1] for r in ready], ("built", "hit")),
+        "ci_time": {"points": len(col("ci-time", 0))},
+    }
+
+
 def cpu_series(rows: list[list[str]]) -> dict[str, list[list]]:
     # why: a series' CPU seconds, one [time, seconds] per point the series has a row for; a run counts only when every step has the column
     found: dict[str, list[list]] = {}
@@ -311,12 +462,23 @@ def cpu_series(rows: list[list[str]]) -> dict[str, list[list]]:
         for sid, _label, step in LOCAL_STEPS:
             if step in steps and (v := number(steps[step], CPU_COL)) is not None:
                 found.setdefault(sid, []).append([steps[step][0], v])
+    found.update(panels_cpu(rows))
     for cols in rows:
         if len(cols) > 5 and cols[1] == "static" and cols[2] == "run" and cols[4] == "ok":
             if (v := number(cols, CPU_COL)) is not None:
                 found.setdefault("static-" + (cols[5] if cols[5] in ("warm", "cold") else "warm"), []).append(
                     [cols[0], v]
                 )
+    return found
+
+
+def panels_cpu(rows: list[list[str]]) -> dict[str, list[list]]:
+    # why: JOB 23: the CPU of a whole make panels run, as panels_series counts its seconds; a run counts only when every step has the column
+    found: dict[str, list[list]] = {}
+    for mode, stamp, run in panels_runs(rows):
+        spent = [number(c, CPU_COL) for c in run]
+        if all(v is not None for v in spent):
+            found.setdefault("panels-" + mode, []).append([stamp, round(sum(v for v in spent if v is not None), 1)])
     return found
 
 
@@ -397,31 +559,28 @@ def attempt_series(rows: list[list[str]]) -> dict[str, list[list]]:
     return found
 
 
-def land_series(rows: list[list[str]]) -> dict[str, list[list]]:
-    # why: lane H2; make land's one landed row per land: [time, seconds from the first real make ready start, ok|failed, PR, cause]
-    found: list[list] = []
-    for cols in rows:
-        if len(cols) > 4 and cols[1] == "land" and cols[2] == "landed":
-            info = detail(cols)
-            pr = int(info["pr"]) if info.get("pr", "").isdigit() else None
-            secs = int(float(cols[3])) if cols[3] and info.get("start") else None
-            found.append([cols[0], secs, cols[4], pr, info.get("cause", "")])
-    return {"land-time": found}
-
-
-def panels_series(rows: list[list[str]]) -> dict[str, list[list]]:
-    found: dict[str, list[list]] = {"panels-warm": [], "panels-cold": []}
+def panels_runs(rows: list[list[str]]) -> list[tuple[str, str, list[list[str]]]]:
+    # why: one make panels run is the rows from PANELS_FIRST on; only a whole run (all steps ok) is one: (mode, time of its last row, rows)
+    out: list[tuple[str, str, list[list[str]]]] = []
     run: list[list[str]] = []
     stream: list[list[str] | None] = [c for c in rows if c[1] == "panels"]
     stream.append(None)
     for cols in stream:
         if run and (cols is None or cols[2] == PANELS_FIRST):
             if len(run) >= PANELS_MIN_STEPS and all(c[4] == "ok" for c in run):
-                mode = run[0][5] if len(run[0]) > 5 and run[0][5] in ("warm", "cold") else "warm"
-                found["panels-" + mode].append([run[-1][0], sum(int(float(c[3])) for c in run)])
+                out.append(
+                    (run[0][5] if len(run[0]) > 5 and run[0][5] in ("warm", "cold") else "warm", run[-1][0], run)
+                )
             run = []
         if cols is not None:
             run.append(cols)
+    return out
+
+
+def panels_series(rows: list[list[str]]) -> dict[str, list[list]]:
+    found: dict[str, list[list]] = {"panels-warm": [], "panels-cold": []}
+    for mode, stamp, run in panels_runs(rows):
+        found["panels-" + mode].append([stamp, sum(int(float(c[3])) for c in run)])
     return found
 
 
@@ -439,7 +598,6 @@ def local_series(rows: list[list[str]]) -> dict[str, list[list]]:
     return {
         **ready_series(rows),
         **attempt_series(rows),
-        **land_series(rows),
         **panels_series(rows),
         **static_series(rows),
     }
@@ -447,6 +605,7 @@ def local_series(rows: list[list[str]]) -> dict[str, list[list]]:
 
 def panel_steps(rows: list[list[str]]) -> dict:
     warm: dict[str, list[float]] = {}
+    cpus: dict[str, list[float]] = {}
     last = ""
     order: list[str] = []
     for cols in rows:
@@ -456,6 +615,8 @@ def panel_steps(rows: list[list[str]]) -> dict:
             order.append(cols[2])
         if len(cols) > 5 and cols[5] == "warm":
             warm.setdefault(cols[2], []).append(float(cols[3]))
+            if (spent := number(cols, CPU_COL)) is not None:
+                cpus.setdefault(cols[2], []).append(spent)
             last = max(last, cols[0])
     steps = []
     for step in order:
@@ -463,6 +624,10 @@ def panel_steps(rows: list[list[str]]) -> dict:
         stat = (
             {"median": statistics.median(vals), "low": min(vals), "high": max(vals), "n": len(vals)} if vals else None
         )
+        if stat and cpus.get(
+            step
+        ):  # why: JOB 23: the CPU bay's figure, the warm side only (a cold side is not built here)
+            stat["cpu_median"], stat["cpu_n"] = round(statistics.median(cpus[step]), 1), len(cpus[step])
         steps.append({"id": step, "warm": stat})
     return {"source": "local log", "measured": last or None, "steps": steps}
 
@@ -492,7 +657,6 @@ ATTEMPT_SERIES = (
     "ci-pr-queue-wait",
     "ready-attempts",
     "ready-golden-build",
-    "land-time",
 )
 
 
@@ -506,6 +670,8 @@ def describe(sid: str) -> tuple[str, str]:
         return f"CI shard {sid[-1]}/3", "CI"
     if sid == "ci-guards":
         return "CI guards job", "CI"
+    if sid == "ci-time":
+        return "CI time (final make ready + GitHub checks, per landed PR)", "CI and local log"
     if sid.startswith("ci-"):
         return ("PR checks (CI wall, pull request runs)" if sid == "ci-pr" else "CI wall, main pushes"), "CI"
     if sid == "ready-total":
@@ -517,6 +683,7 @@ def describe(sid: str) -> tuple[str, str]:
 
 SERIES_IDS = (
     "ci-pr",
+    "ci-time",
     "ci-main",
     "ci-shard-1",
     "ci-shard-2",
@@ -550,7 +717,8 @@ def build(out: Path, days: int, github: bool, log: Path | None) -> dict:
     previous, previous_cpu = earlier_points(out)
     rows = log_rows(log)
     ci = safe_ci_series(days, github)
-    fresh = {**ci, **local_series(rows)}
+    heads = pr_heads(landed_prs(rows), github)
+    fresh = {**ci, **local_series(rows), "ci-time": ci_time_series(rows, ci, heads)}
     cpu = cpu_series(rows)
     series = []
     for sid in SERIES_IDS:
@@ -580,6 +748,7 @@ def build(out: Path, days: int, github: bool, log: Path | None) -> dict:
         "version": 1,
         "built": iso(datetime.now(UTC)),
         "series": series,
+        "tags": tag_counts(series, rows),
         "panel_steps": steps,
         "events": with_affects(events),
     }

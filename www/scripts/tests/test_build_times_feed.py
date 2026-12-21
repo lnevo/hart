@@ -43,7 +43,7 @@ class BuildTimesFeed(unittest.TestCase):
             },
         ]
         got = feed.run_points(runs)
-        self.assertEqual(got["ci-pr"], [["2026-12-19T01:04:00Z", 240]])
+        self.assertEqual(got["ci-pr"], [["2026-12-19T01:04:00Z", 240, None, None, None, None, "x"]])
         self.assertEqual(got["ci-main"], [["2026-12-19T02:05:00Z", 300]])
 
     def test_job_durations_use_the_shard_name_without_its_label(self) -> None:
@@ -173,29 +173,128 @@ class BuildTimesFeed(unittest.TestCase):
             [["2026-12-19T01:04:00Z", 95, "built"], ["2026-12-19T01:04:30Z", None, "hit"]],
         )
 
-    def test_a_landed_row_is_a_point_with_its_pr_seconds_and_cause(self) -> None:
-        rows = [
-            [
-                "2026-12-19T02:00:00Z",
-                "land",
-                "landed",
-                "900",
-                "ok",
-                "",
-                "wt",
-                "",
-                "",
-                "",
-                "pr=12 start=2026-12-19T01:45:00Z",
-            ],
-            ["2026-12-19T03:00:00Z", "land", "landed", "0", "failed", "", "wt", "", "", "", "pr=13 cause=conflict"],
-        ]
+    def test_land_time_is_gone_from_the_feed_and_ci_time_replaces_it(self) -> None:
+        self.assertFalse(hasattr(feed, "land_series"))
+        self.assertNotIn("land-time", feed.SERIES_IDS)
+        self.assertTrue({"ci-time", "ready-attempts", "ci-pr-wall"} <= set(feed.SERIES_IDS))
+        self.assertEqual(feed.describe("ci-time")[1], "CI and local log")
+
+    def test_a_run_is_tagged_full_docs_or_light_from_its_jobs_and_full_runs_cold_or_warm(self) -> None:
+        def shard(warm: str | None, state: str = "success") -> list:
+            steps = [] if warm is None else [["Warm the schematic cache when its exact key missed", warm]]
+            return ["check shard 1/3: a", "s", "e", state, steps]
+
+        self.assertEqual(feed.tag_run([shard("skipped"), shard("skipped")]), ("full", "warm"))
+        self.assertEqual(feed.tag_run([shard("skipped"), shard("success")]), ("full", "cold"))
+        self.assertEqual(feed.tag_run([["schematic-warm", "s", "e", "success"], shard("skipped")]), ("full", "cold"))
+        self.assertEqual(feed.tag_run([shard(None, "failure")]), ("full", None))
+        docs = ["docs-light", "s", "e", "success", [["Quick docs checks", "success"], ["Light checks", "skipped"]]]
+        light = ["docs-light", "s", "e", "success", [["Quick docs checks", "skipped"], ["Light checks", "success"]]]
+        self.assertEqual(feed.tag_run([docs]), ("docs", None))
+        self.assertEqual(feed.tag_run([light]), ("light", None))
+        self.assertEqual(feed.tag_run([["plan", "s", "e", "success"]]), (None, None))
+        self.assertEqual(feed.tag_run([["docs-light", "s", "e", "success"]]), (None, None))
+
+    def test_run_points_carry_the_tags_pr_and_sha_and_failed_runs_are_tagged_too(self) -> None:
+        def run(rid: int, conclusion: str) -> dict:
+            return {
+                "id": rid,
+                "event": "pull_request",
+                "conclusion": conclusion,
+                "head_sha": "abcdef0123456789",
+                "head_branch": "agent/x/topic",
+                "pull_requests": [{"number": 12}],
+                "run_started_at": "2026-12-19T01:00:00Z",
+                "updated_at": "2026-12-19T01:05:00Z",
+            }
+
+        got = feed.run_points([run(1, "success"), run(2, "failure")], {1: ("full", "warm"), 2: ("docs", None)})
         self.assertEqual(
-            feed.land_series(rows)["land-time"],
-            [["2026-12-19T02:00:00Z", 900, "ok", 12, ""], ["2026-12-19T03:00:00Z", None, "failed", 13, "conflict"]],
+            got["ci-pr"], [["2026-12-19T01:05:00Z", 300, "full", "warm", 12, "abcdef012", "agent/x/topic"]]
         )
-        self.assertTrue({"land-time", "ready-attempts", "ci-pr-wall"} <= set(feed.SERIES_IDS))
-        self.assertEqual(feed.describe("land-time")[1], "local log")
+        self.assertEqual(
+            got["ci-pr-runs"],
+            [
+                ["2026-12-19T01:05:00Z", 300, "success", "full", "warm", 12],
+                ["2026-12-19T01:05:00Z", 300, "failure", "docs", None, 12],
+            ],
+        )
+
+    def test_ci_time_is_the_final_ready_run_plus_the_last_green_github_run_of_a_landed_pr(self) -> None:
+        def ready(stamp: str, pr: int, path: str, gate: str) -> list[list[str]]:
+            out = [
+                row(stamp, s, 10, via="t")
+                for s in ("start", "commit", "merge", "checks", "tests", "push", "gate", "pr")
+            ]
+            out[6][5] = gate
+            out[7] += ["", "", "", f"pr={pr} path={path}"]
+            return out
+
+        rows = ready("2026-12-19T01:00:00Z", 12, "full", "built") + ready("2026-12-19T02:00:00Z", 12, "full", "hit")
+        rows += ready("2026-12-19T03:00:00Z", 13, "docs", "hit")
+        landed = ["2026-12-19T04:00:00Z", "land", "landed", "5", "ok", "", "wt", "", "", "", "pr=12"]
+        rows.append(landed)
+        ci = {
+            "ci-pr": [
+                ["2026-12-19T01:30:00Z", 500, "full", "cold", 12, "aaa"],
+                ["2026-12-19T02:30:00Z", 330, "full", "warm", 12, "bbb"],
+                ["2026-12-19T03:30:00Z", 95, "docs", None, 13, "ccc"],
+            ]
+        }
+        # why: PR 13 never landed (no land row) so it is not a point; PR 12 uses its last ready run (80 s) and last green run (330 s)
+        self.assertEqual(
+            feed.ci_time_series(rows, ci), [["2026-12-19T02:30:00Z", 410, "full", "warm", 80, 330, 12, "hit", "full"]]
+        )
+        self.assertEqual(feed.ci_time_series(rows, {"ci-pr": [["2026-12-19T02:30:00Z", 330]]}), [])
+
+    def test_ci_time_joins_a_merged_pr_run_whose_pull_requests_is_empty_by_branch_or_sha(self) -> None:
+        rows = [
+            row("2026-12-19T01:00:00Z", s, 10, via="t")
+            for s in ("start", "commit", "merge", "checks", "tests", "push", "gate", "pr")
+        ]
+        rows[7] += ["", "", "", "pr=12 path=full"]
+        rows.append(["2026-12-19T04:00:00Z", "land", "landed", "5", "ok", "", "wt", "", "", "", "pr=12"])
+        # why: GitHub empties pull_requests once the PR merges, so the point has no PR number, only the branch and sha
+        ci = {"ci-pr": [["2026-12-19T02:30:00Z", 330, "full", "warm", None, "bbb", "agent/x/topic"]]}
+        self.assertEqual(feed.ci_time_series(rows, ci), [])
+        by_branch = feed.ci_time_series(rows, ci, {12: ("agent/x/topic", "zzz")})
+        by_sha = feed.ci_time_series(rows, ci, {12: ("other", "bbb")})
+        self.assertEqual(by_branch, by_sha)
+        self.assertEqual(len(by_branch), 1)
+        self.assertEqual(by_branch[0][5], 330)
+        # why: a run still naming a different PR is not this PR's even on the same branch
+        other = {"ci-pr": [["2026-12-19T02:30:00Z", 330, "full", "warm", 99, "bbb", "agent/x/topic"]]}
+        self.assertEqual(feed.ci_time_series(rows, other, {12: ("agent/x/topic", "bbb")}), [])
+
+    def test_tag_counts_say_tagged_against_untagged_per_tag(self) -> None:
+        series = [
+            {
+                "id": "ci-pr",
+                "points": [
+                    ["t1", 1, "full", "cold", 1, "a"],
+                    ["t2", 1, "full", "warm", 1, "b"],
+                    ["t3", 1, "docs", None, 2, "c"],
+                    ["t4", 1],
+                ],
+            },
+            {"id": "ci-pr-runs", "points": [["t1", 1, "failure", None, None, None]]},
+        ]
+        got = feed.tag_counts(series, [])
+        self.assertEqual(got["ci_pr_path"], {"full": 2, "docs": 1, "light": 0, "untagged": 1})
+        self.assertEqual(got["ci_pr_cache_full"], {"cold": 1, "warm": 1, "untagged": 0})
+        self.assertEqual(got["ci_pr_runs_path"], {"full": 0, "docs": 0, "light": 0, "untagged": 1})
+
+    def test_panels_runs_and_steps_carry_cpu_and_the_cold_side_has_no_steps(self) -> None:
+        names = [f"s{n}" for n in range(15)]
+        names[0] = feed.PANELS_FIRST
+        rows = [
+            ["2026-12-20T01:%02d:00Z" % n, "panels", name, "4", "ok", "warm", "wt", "", "", "", "", "1.5"]
+            for n, name in enumerate(names)
+        ]
+        self.assertEqual(feed.cpu_series(rows)["panels-warm"], [["2026-12-20T01:14:00Z", 22.5]])
+        steps = feed.panel_steps(rows)["steps"]
+        self.assertEqual((steps[0]["warm"]["cpu_median"], steps[0]["warm"]["cpu_n"]), (1.5, 1))
+        self.assertNotIn("cold", steps[0])
 
     def cpu_rows(self) -> list[list[str]]:
         def r(stamp: str, step: str, cpu: str, result: str = "ok", runner: str = "ready", mode: str = "") -> list[str]:
@@ -266,6 +365,30 @@ class BuildTimesFeed(unittest.TestCase):
         self.assertEqual((got["tests_seen"], got["rows_read"], got["wall_s_total"]), (2, 3, 10.1))
         self.assertEqual([x[0] for x in feed.tests_summary(rows, now, cap=1)["tests"]], ["a.py::A.slow"])
         self.assertEqual(feed.tests_summary([], now)["tests"], [])
+
+    def test_the_runs_are_asked_for_one_day_at_a_time_newest_first_and_stop_at_the_start(self) -> None:
+        asked: list[str] = []
+
+        def fake(args: list[str]) -> dict:
+            asked.append(args[0].split("created=")[1] + " p" + args[0].split("&page=")[1].split("&")[0])
+            full = [{"created_at": "2026-12-19T00:00:00Z"}] * 100 if asked[-1] == "2026-12-19 p1" else []
+            return {"workflow_runs": full}
+
+        real, real_now = feed.gh, feed.datetime
+        feed.gh = fake  # type: ignore[assignment]
+
+        class Now(datetime):
+            @classmethod
+            def now(cls, tz: object = None) -> "Now":
+                return cls(2026, 12, 19, 12, 0, tzinfo=UTC)
+
+        feed.datetime = Now  # type: ignore[misc]
+        try:
+            got = feed.fetch_runs(datetime(2026, 12, 18, 0, 0, tzinfo=UTC))
+        finally:
+            feed.gh, feed.datetime = real, real_now  # type: ignore[assignment]
+        self.assertEqual(asked, ["2026-12-19 p1", "2026-12-19 p2", "2026-12-18 p1"])
+        self.assertEqual(len(got), 100)
 
     def test_a_github_failure_leaves_the_ci_series_empty(self) -> None:
         def broken(args: list[str]) -> object:

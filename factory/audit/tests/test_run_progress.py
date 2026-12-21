@@ -94,11 +94,47 @@ class Steps(unittest.TestCase):
         self.assertEqual(steps.stopped, "")
 
 
+class ReadyPath(unittest.TestCase):
+    def setUp(self) -> None:
+        P.KIND.clear()
+        self.addCleanup(P.KIND.clear)
+
+    def test_the_path_is_the_word_before_the_colon_of_changed_kinds_line_and_is_asked_once(self) -> None:
+        done = mock.Mock(returncode=0, stdout="light: data only\n")
+        with mock.patch.object(P.subprocess, "run", return_value=done) as run:
+            self.assertEqual((P.ready_path(), P.ready_path()), ("light", "light"))
+        run.assert_called_once()
+
+    def test_an_unreadable_or_unknown_answer_is_no_path(self) -> None:
+        with mock.patch.object(P.subprocess, "run", return_value=mock.Mock(returncode=1, stdout="full: x")):
+            self.assertEqual(P.ready_path(), "")
+        P.KIND.clear()
+        with mock.patch.object(P.subprocess, "run", side_effect=OSError("no python")):
+            self.assertEqual(P.ready_path(), "")
+        P.KIND.clear()
+        with mock.patch.object(P.subprocess, "run", return_value=mock.Mock(returncode=0, stdout="other: x")):
+            self.assertEqual(P.ready_path(), "")
+
+
 class Store(unittest.TestCase):
     def setUp(self) -> None:
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.log = Path(tmp.name) / "step-timings.tsv"
+        P.PENDING.clear()  # why: another test file may leave a pending pr detail (pr=7 attempt=1) behind
+        patch = mock.patch.object(
+            P, "ready_path", return_value=""
+        )  # why: these rows are checked without a path word; Paths below sets one
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def test_a_ready_row_carries_the_ci_path_as_a_detail_word_and_a_failed_read_leaves_it_off(self) -> None:
+        with mock.patch.object(P, "ready_path", return_value="docs"):
+            P.record("ready", "pr", 3, "ok", self.log)
+        row = self.log.read_text(encoding="utf-8").splitlines()[0].split("\t")
+        self.assertEqual(row[10], "path=docs")
+        runs, bad = timings.parse_log(self.log.read_text(encoding="utf-8"))
+        self.assertEqual((bad, len(runs)), (0, 1))
 
     def test_a_record_reads_back_as_a_timings_run_and_the_median_of_ok_runs(self) -> None:
         for secs, result in ((10, "ok"), (30, "ok"), (20, "ok"), (999, "failed")):
@@ -210,6 +246,9 @@ class RunLog(unittest.TestCase):
         for name in (P.RUN_ENV, P.WAITS_ENV):
             os.environ.pop(name, None)
         self.addCleanup(P.end_run)
+        patch = mock.patch.object(P, "ready_path", return_value="")  # why: these rows are checked without a path word
+        patch.start()
+        self.addCleanup(patch.stop)
 
     def rows(self) -> list[list[str]]:
         return [line.split("\t") for line in self.log.read_text(encoding="utf-8").splitlines()]
