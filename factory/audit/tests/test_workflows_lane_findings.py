@@ -14,7 +14,15 @@ import hartlib.root
 hartlib.root.use("factory/agent")
 import agent_outcomes  # noqa: E402
 
-LANE = {"id": "P-L98", "title": "t", "brief": "Do it.", "agentType": "tool-fixer", "pr": 5, "head": "a" * 40}
+LANE = {
+    "id": "P-L98",
+    "title": "t",
+    "brief": "Do it.",
+    "agentType": "tool-fixer",
+    "pr": 5,
+    "head": "a" * 40,
+    "branch": "agent/claude/p-l98",
+}
 RISKY = {**LANE, "files": ["factory/agent/x.py"]}
 FINDING = {
     "file": "factory/agent/x.py",

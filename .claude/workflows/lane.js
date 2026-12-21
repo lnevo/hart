@@ -1,7 +1,7 @@
 export const meta = {
   name: 'lane',
   description: 'Run lanes: build in a worktree, review by risk, verify each finding, fix on the same PR; returns the PRs to land. Also the way to review, verify and fix any open PR, project or not',
-  whenToUse: 'Lanes of a wiki/projects page, or any open PR to review, verify and fix (a one-off PR: no project, lanes [{id: U-<pr>, pr, head, files, brief, agentType}]). Each lane has a written brief; the lead runs make land on each PR returned ready. A lane with pr is reviewed as it stands; with apply: true its brief is work to do on that PR, applied with any verified findings, and the lane is ready only if the head moved',
+  whenToUse: 'Lanes of a wiki/projects page, or any open PR to review, verify and fix (a one-off PR: no project, lanes [{id: U-<pr>, pr, head, files, brief, agentType}]). Each lane has a written brief; the lead runs make land on each PR returned ready. A lane with pr is reviewed as it stands; with apply: true its brief is work to do on that PR, applied with any verified findings, and the lane is ready only if the head moved. With checkOnly: true the brief is a review or check: no apply round when no finding is verified, and the lane is ready as "reviewed, no change needed". A pr lane whose branch (headRefName, or the lane\'s branch field) is not agent/claude/* is review only: findings come back, nothing is applied',
   phases: [
     { title: 'Build', detail: 'the named agent ships a PR with make ready' },
     { title: 'Review', detail: 'correctness review; depth set by the paths the PR touches and the lane\'s review field' },
@@ -10,7 +10,7 @@ export const meta = {
   ],
 }
 
-// args: { project: 'wiki/projects/<page>.md', lanes: [{ id, title, brief, agentType, pr?, head?, files?, apply?, domain?, rules?, review?, risky?, rounds? }] }
+// args: { project: 'wiki/projects/<page>.md', lanes: [{ id, title, brief, agentType, pr?, head?, files?, apply?, checkOnly?, branch?, domain?, rules?, review?, risky?, rounds? }] }
 // A lane's review depth (lane F34): `review: 'high'` gives the high review whatever the paths; `review: 'low'` gives
 // the low review only when the PR touches no RISKY path (on a RISKY path it is high all the same). Any other value of
 // `review` is taken as high. `risky: true|false` sets the depth as before (so `risky: false` still lowers a RISKY path
@@ -27,6 +27,20 @@ export const meta = {
 // the lane returns ready: false with a `left` that says the brief's work was not applied; a moved head gets the
 // second review. Without `apply` a `pr` lane's brief is not work: the lane is a plain review, as before.
 // A `pr` lane that returns ready with the head it started from carries unchanged: true and says so in `left`.
+// `checkOnly: true` on a `pr` lane (lane X2 of wiki/projects/ax-friction.md): the brief asks for a review or a check,
+// not for something to build. U-2948 (#2948, 2026-12-20) ran with apply: true and a review-and-fix brief; the review
+// verified no finding, and an apply agent plus a read agent (about 160k tokens) still ran, pushed nothing, and the lane
+// stopped "head did not move". A checkOnly lane is a plain review whose fix round runs only on verified findings (and
+// must move the head, as any fix round); with none it is ready, unchanged, and says "Reviewed, no change needed".
+// checkOnly wins over apply: true. The field is explicit: a brief's prose never makes a lane checkOnly. Ready here is
+// the lane's verdict; GitHub's check on the head still gates make land.
+// The fix route (lane X2): make sync-main PR=N and make ready PR=N work only on agent/claude/* branches. On #2948
+// (branch agent/cloud/*) the apply agent merged by hand, could not push, and the lane ended not ready. Before a fix or
+// apply round on a `pr` lane the workflow takes the PR's branch from the lane's `branch` field, the review's result or
+// a read from GitHub; a branch that is not agent/claude/*, or one that cannot be read, gets no fix or apply agent: the
+// lane stops "review only" (or "branch could not be read") with its verified findings in `open`, for the PR's own
+// author. A lane the workflow built is on agent/claude/<id> already, unless its PR was found on GitHub by its body's
+// Lane line after the build agent returned nothing: that PR, and any lane with a branch from a source, is checked too.
 // A plain fix round (verified findings, no `apply`) must move the head too (lane F35: P-5C's fix commits stayed
 // unpushed and the lane read as fixed). A start head that is not a SHA is read from GitHub before the fix agent runs.
 // A lane given only `pr` has no title: prompts use laneTitle (title, what or the brief's first sentence), and the fix
@@ -72,6 +86,7 @@ const PR_SCHEMA = {
   properties: {
     pr: { type: 'integer' },
     head: { type: 'string', description: 'the full 40-character headRefOid (gh pr view N --json headRefOid)' },
+    branch: { type: 'string', description: 'the PR\'s headRefName (gh pr view N --json headRefName)' },
     files: { type: 'array', items: { type: 'string' }, description: 'every path the PR changes (gh pr diff N --name-only)' },
     summary: { type: 'string' },
     left: { type: 'string', description: 'what is left, skipped or not checked; guard blocks named here' },
@@ -97,6 +112,7 @@ const FINDINGS = {
       },
     },
     head: { type: 'string', pattern: '^([0-9a-f]{40})?$', description: 'the full 40-character headRefOid of the PR you read (gh pr view N --json headRefOid), or "" when you could not read it' },
+    branch: { type: 'string', description: 'the PR\'s headRefName (gh pr view N --json headRefName), or "" when you could not read it' },
   },
   required: ['findings', 'head'],
 }
@@ -147,7 +163,13 @@ const laneWhat = (l) => shellText(l.what || l.title || firstSentence(l.brief)).s
 // The PR title a build ships with and the name a review prompt gives (lane F35): never the literal "undefined".
 const laneTitle = (l) => shellText(l.title) || laneWhat(l) || `Lane ${l.id}`
 // A lane whose brief is work to apply on its existing PR (see the header): the field is explicit, never read from prose.
-const applies = (l) => !!(l && l.pr && l.apply === true)
+// checkOnly (see the header) is explicit too, and wins over apply: true.
+const checkOnly = (l) => !!(l && l.pr && l.checkOnly === true)
+const applies = (l) => !!(l && l.pr && l.apply === true && !checkOnly(l))
+// The branches make sync-main PR=N and make ready PR=N push to (see the header). A branch not given or not read is
+// off the route: the lane fails closed to review only.
+const FIX_ROUTE = 'agent/claude/'
+const onRoute = (b) => typeof b === 'string' && b.startsWith(FIX_ROUTE) && b.length > FIX_ROUTE.length
 // A PR whose paths are not known (a pre-built lane without files) gets the deep review.
 const under = (files, prefixes) => (files || []).some((f) => prefixes.some((p) => f === p || f.startsWith(p)))
 const risky = (files) => !(files && files.length) || under(files, RISKY)
@@ -239,7 +261,7 @@ Every finding must also pass these three, or it is left out:
 Return each finding with file, line (a line that exists in the file at the PR's head), quote (that line, copied), severity (important or nit), summary (the defect), scenario (the wrong result), input (the concrete input and the file:line of the caller, command or data row it comes from), checked (the guards, tests and comments you read and why they do not prevent it) and intent (where you looked for stated intent and a later lane, and that none covers it).`
 
 // The head a review read is its proof that it ran (lane LE-10): an empty findings list with no head is "none returned".
-const REVIEW_HEAD = 'Return head: the full 40-character headRefOid of the PR you read. With no finding, findings is an empty list and head is still required; when you could not read the PR, return head "" so the lane stops instead of reading 0 findings.'
+const REVIEW_HEAD = 'Return head: the full 40-character headRefOid of the PR you read. With no finding, findings is an empty list and head is still required; when you could not read the PR, return head "" so the lane stops instead of reading 0 findings. Return branch: the PR\'s headRefName (gh pr view N --json headRefName), "" when you could not read it.'
 
 // Each step moves the lane's ETA itself (lane U-L13): review start, each fix round, the CI wait and the land, so a
 // hand note is left for a real blocker.
@@ -271,7 +293,9 @@ ${WORKTREE(`${l.id.toLowerCase()}-fix`, r.pr)}
 ${RULES({ ...l, files: l.files || r.files })}
 In your worktree run make sync-main PR=${r.pr} first (it merges the PR's branch), then ${apply ? 'apply the brief below and fix the verified findings listed with it' : 'fix these verified findings, each with a test'}, and ship with make ready PR=${r.pr} MSG="${l.id} fix: <one line on what this round changed>" BODY_FILE=<file> ETA=+${fixEta}m (the PR keeps its title, so add no TITLE=; MSG= is the commit message, with no double quote, backtick, $ or backslash; the body goes under an Update heading; ETA= moves the lane's ETA on to the end of ${deep ? 'the second review and ' : ''}GitHub's check). Never merge.
 The round is done only when make ready PR=${r.pr} has pushed: gh pr view ${r.pr} --json headRefOid shows a head other than ${r.head || 'the one you started from'}. A commit left in your worktree is not a fix, and a head that did not move stops the lane. When make ready stops, fix what it names and run it again; when you cannot, say what stopped it in "left".
-${apply ? applyBody(l, real) : findingList(real)}
+${apply ? applyBody(l, real) : findingList(real)}${checkOnly(l) ? `
+The lane's brief, a review or check given for context (it adds no work beyond these findings):
+${l.brief}` : ''}
 Return pr, head (the full 40-character headRefOid), every changed path, a short summary and what is left.`
 
 // An editing agent can finish its work and still return no result (lane P-L36: P-L16, P-L28 and others). A short
@@ -281,11 +305,11 @@ const READ_ONLY = 'Read only: run gh pr list and gh pr view, change nothing.'
 const findPrPrompt = (l) => `Lane ${l.id}'s build agent ended without returning its result. Find the lane's open PR. ${READ_ONLY}
 Try gh pr list --state open --search '"Lane ${l.id} of" in:body' --json number,headRefName,headRefOid,body, then gh pr list --state open --head agent/claude/${l.id.toLowerCase()} --json number,headRefOid,body.
 Take a PR only if its body's first line starts "Lane ${l.id} of" (a longer id such as ${l.id}0 is another lane) or its branch is agent/claude/${l.id.toLowerCase()}.
-Return pr, head (the full headRefOid), every changed path (gh pr diff <pr> --name-only), the summary from its body and left. No such PR: return pr 0 and head "".`
+Return pr, head (the full headRefOid), branch (its headRefName), every changed path (gh pr diff <pr> --name-only), the summary from its body and left. No such PR: return pr 0 and head "".`
 const headPrompt = (l, pr) => `Lane ${l.id}'s fix agent on PR #${pr} ended without returning its result. ${READ_ONLY}
 Run gh pr view ${pr} --json number,headRefOid,state,body and gh pr diff ${pr} --name-only. Return pr ${pr}, head (the full headRefOid), every changed path, a short summary of the last Update in its body, and left.`
 const startHeadPrompt = (l, pr = l.pr) => `Lane ${l.id} ${applies(l) ? 'applies its brief' : 'fixes verified findings'} on PR #${pr}; the workflow needs the PR's head before any change. ${READ_ONLY}
-Run gh pr view ${pr} --json number,headRefOid,state and gh pr diff ${pr} --name-only. Return pr ${pr}, head (the full headRefOid), every changed path, a one-line summary and left.`
+Run gh pr view ${pr} --json number,headRefOid,headRefName,state and gh pr diff ${pr} --name-only. Return pr ${pr}, head (the full headRefOid), branch (the headRefName), every changed path, a one-line summary and left.`
 const readPr = (prompt, label) => agent(prompt, { label, phase: 'Build', schema: PR_SCHEMA })
 
 // The launch note comes first, ahead of the brief (lane HK-L5): it records the project and lane with the harness
@@ -298,7 +322,8 @@ const build = async (l) => {
   const r = await agent(launchNote(l) + l.brief + STANDING(l), { label: `build ${l.id}`, phase: 'Build', agentType: l.agentType, isolation: 'worktree', schema: BUILD_SCHEMA })
   if (shipped(r)) return r
   const found = await readPr(findPrPrompt(l), `find PR ${l.id}`)
-  return shipped(found) ? { ...found, left: `build agent returned no result; PR read from GitHub. ${found.left || ''}`.trim() } : null
+  // why: a PR found by its body's Lane line may be on any branch, so it gets the fix-route check (lane X2).
+  return shipped(found) ? { ...found, found: true, left: `build agent returned no result; PR read from GitHub. ${found.left || ''}`.trim() } : null
 }
 
 // Two heads are the same commit when one is a prefix of the other (an agent can return a short SHA), case ignored.
@@ -317,7 +342,7 @@ const prebuilt = async (l) => {
   const r = { pr: l.pr, head: l.head || '', files: l.files || [], summary: 'built before this run', left: l.left || '' }
   if (!applies(l) || isSha(r.head)) return r
   const got = await readPr(startHeadPrompt(l), `head PR ${l.id}`)
-  return shipped(got) && got.pr === l.pr && isSha(got.head) ? { ...r, head: got.head } : { ...r, nohead: true }
+  return shipped(got) && got.pr === l.pr && isSha(got.head) ? { ...r, head: got.head, branch: got.branch } : { ...r, nohead: true }
 }
 
 // A review counts only with a findings list (lane P-L52): a review agent that returned null, {} or findings that are
@@ -378,11 +403,14 @@ const laneResult = (s) => {
   }
   const unchanged = sameAsStart(s)
   const said = unchanged ? `Head ${s.r.head} is the head this run started from: nothing was pushed to PR #${s.r.pr} in this run.` : ''
+  // A checkOnly lane with nothing to fix is a finished review, not a stop (lane X2).
+  const noChange = checkOnly(s.l) && !(s.real || []).length
   return {
     lane: s.l.id, pr: s.r.pr, head: s.r.head, ready: true, unchanged, review: s.deep ? 'high' : 'low',
     findings: s.reported, fixed: (s.real || []).length, dropped: s.dropped || 0,
-    left: [said, s.r.left || ''].filter(Boolean).join(' '),
-    reviewed: `Reviewed: ${s.deep ? 'high' : 'low'} review in the lane workflow, ${s.reported} finding(s): ${verdictCounts(s.verdicts)}${nitsOut(s)}, ${(s.real || []).length} fixed after finding-verifier${s.applied ? ', brief applied' : ''}`,
+    ...(noChange ? { noChange: true } : {}),
+    left: [noChange ? 'Reviewed, no change needed.' : '', said, s.r.left || ''].filter(Boolean).join(' '),
+    reviewed: `Reviewed: ${s.deep ? 'high' : 'low'} review in the lane workflow, ${s.reported} finding(s): ${verdictCounts(s.verdicts)}${nitsOut(s)}, ${(s.real || []).length} fixed after finding-verifier${s.applied ? ', brief applied' : ''}${noChange ? ', no change needed' : ''}`,
   }
 }
 
@@ -405,7 +433,7 @@ const results = await pipeline(
     const own = { findings: r.review_findings === undefined ? [] : r.review_findings }
     if (!reviewed(own)) return { l, r, stop: 'review incomplete: the build agent\'s review_findings is not a list of findings' }
     const all = [...rev.findings, ...own.findings]
-    return { l, r, start: r.head, deep, reported: all.length, findings: all.filter((f) => deep || f.severity === 'important') }
+    return { l, r, start: r.head, deep, reported: all.length, findings: all.filter((f) => deep || f.severity === 'important'), branches: [l.branch, r.branch, rev.branch] }
   },
   async (s) => {
     if (s.stop) return s
@@ -426,10 +454,21 @@ const results = await pipeline(
     if (s.stop || (!s.real.length && !apply)) return s
     if (s.real.length && (s.l.rounds || 0) + 1 >= ROUND_LIMIT) return { ...s, stop: LIMIT_STOP, open: s.real }
     // The head the round starts from, so a move can be checked (lane F35); one that cannot be read stops the lane.
-    if (!isSha(s.r.head)) {
+    // A pr lane also needs its branch for the fix route (lane X2), read in the same call when no source gave one.
+    // A built lane is checked too when its PR was found on GitHub (any branch) or a source named a branch.
+    const known = (s.branches || []).filter((b) => typeof b === 'string' && b.trim()).map((b) => b.trim())
+    const route = !!(s.l.pr || s.r.found || known.length)
+    if (!isSha(s.r.head) || (route && !known.length)) {
       const got = await readPr(startHeadPrompt(s.l, s.r.pr), `head PR ${s.l.id}`)
-      if (!shipped(got) || got.pr !== s.r.pr || !isSha(got.head)) return { ...s, stop: `PR #${s.r.pr}'s head could not be read, so a move could not be checked` }
-      s = { ...s, r: { ...s.r, head: got.head } }
+      const what = isSha(s.r.head) ? 'branch could not be read, so the fix route could not be checked' : 'head could not be read, so a move could not be checked'
+      if (!shipped(got) || got.pr !== s.r.pr || !isSha(got.head)) return { ...s, stop: `PR #${s.r.pr}'s ${what}`, open: s.real }
+      if (!isSha(s.r.head)) s = { ...s, r: { ...s.r, head: got.head } }
+      if (typeof got.branch === 'string' && got.branch.trim()) known.push(got.branch.trim())
+    }
+    // Every branch a source gave must be on the route; none at all is off it (fails closed).
+    if (route && !(known.length && known.every(onRoute))) {
+      const where = known.length ? `branch ${[...new Set(known)].join(' / ')} is` : 'branch could not be read, so it is taken as'
+      return { ...s, stop: `review only: PR #${s.r.pr}'s ${where} outside the Mac's fix route (make sync-main and make ready PR= take only ${FIX_ROUTE}* branches); ${s.real.length} verified finding(s) in open for the PR's own author`, open: s.real }
     }
     const out = await fixed(s, await agent(fixPrompt(s.l, s.r, s.real, s.deep || apply, apply), {
       label: `${apply ? 'apply' : 'fix'} ${s.l.id}`, phase: 'Fix', agentType: s.l.agentType, isolation: 'worktree', schema: BUILD_SCHEMA,
