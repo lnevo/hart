@@ -217,12 +217,12 @@ def pull_requests(run: Callable[..., Any] = subprocess.run, cache: Path | None =
     path = cache or (github_prs.CACHE if run is subprocess.run else None)
     cached = cached_list(path, run, events.now()) if path else None
     if cached is not None:
-        notes = [
+        capped = [
             f"Lanes: only the newest {limit} {state} PRs were read; older {state} lanes are not shown"
             for state, limit in (("open", OPEN_LIMIT), ("merged", MERGED_LIMIT))
             if sum(p["state"] == state.upper() for p in cached) >= limit
         ]
-        return PRList(adopted(cached), notes)
+        return PRList(adopted(cached), capped)
     found: list[dict[str, Any]] = []
     notes: list[str] = []
     for state, limit in (("open", OPEN_LIMIT), ("merged", MERGED_LIMIT)):

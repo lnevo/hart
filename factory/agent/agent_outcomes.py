@@ -529,7 +529,9 @@ def chunk_runs(
 def main_seen(root: Path, today: datetime.date, kept: Path = ATTEMPT_FILE) -> list[Seen] | None:
     repo, runs = "repos/{owner}/{repo}/actions", []
     old = read_attempts(kept)
-    old_chunks, chunks, attempts = old.get("chunks") or {}, {}, {}
+    old_chunks = old.get("chunks") or {}
+    chunks: dict[str, Any] = {}
+    attempts: dict[str, Any] = {}
     for start in range(LOOP_DAYS - 1, -1, -FAULT_CHUNK_DAYS):
         if (got := chunk_runs(root, today, start, old_chunks, chunks)) is None:
             return None
