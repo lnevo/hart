@@ -60,6 +60,12 @@ class Start(SelfBase):
         self.assertIn("TASKS=closed", self.refused(clear_self.start, self.handover(), False, False, self.world))
         self.assertEqual(self.spawned, [])
 
+    def test_start_runs_in_a_main_session_whose_ai_agent_ends_in_agent(self) -> None:
+        # why: a main Claude Code session sets AI_AGENT=claude-code_<version>_agent too; subagent_guard stops subagents
+        self.world.env = {**self.world.env, "AI_AGENT": "claude-code_2-1-353_agent"}
+        self.assertIn("waiter started", clear_self.start(self.handover(), True, False, self.world, spawn=self.spawn))
+        self.assertEqual(len(self.spawned), 1)
+
     def test_start_refuses_with_a_background_shell(self) -> None:
         self.fake.children.append((70002, "/bin/bash -c source /x/.claude/shell-snapshots/snapshot-1.sh && sleep 9"))
         why = self.refused(clear_self.start, self.handover(), True, False, self.world)
@@ -84,6 +90,15 @@ class Wait(SelfBase):
         self.assertEqual(self.run_wait(timeout=30.0), 1)
         self.assertEqual(self.fake.typed, [])
         self.assertIn("gave up, nothing typed: the session never went idle", self.out[-1])
+
+    def test_busy_past_the_first_idle_limit_types_nothing(self) -> None:
+        # why: a Stop hook or a queued message kept the turn going after clear-self; the handover is out of date
+        self.make_ready()
+        self.registry("busy")
+        self.statuses = [*["busy"] * int(clear_self.WAIT.total_seconds() / clear_self.POLL + 1), "idle"]
+        self.assertEqual(clear_self.wait_and_clear(PID, SESSION, self.world), 1)
+        self.assertEqual(self.fake.typed, [])
+        self.assertIn("never went idle in 2 min", self.out[-1])
 
     def test_busy_again_after_idle_types_nothing(self) -> None:
         self.make_ready()

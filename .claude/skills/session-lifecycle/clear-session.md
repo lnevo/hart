@@ -7,7 +7,7 @@ A session clears itself; it needs neither the owner nor a peer.
 3. The waiter waits until the session's registry status has been idle for two polls in a row. It then reruns every check: the marker, no open shell or job, and an empty input line. It types `/clear`, then Return as a second write, into the session's own iTerm2 tab and waits for the cleared line in the session events log. The SessionStart hook `worktree_sweep.py` gives the new session the handover. The waiter then types `/rename <tab title>` and `Continue from your recap before /clear.`, so the cleared session goes on without a prompt.
 
 The waiter types nothing, logs why and leaves the session alone when:
-- the session does not go idle within 9 minutes;
+- the session does not go idle within 2 minutes (the turn went on after `make clear-self`, so the handover is out of date);
 - the session goes idle and then busy again (a new prompt or message came);
 - a check still fails 20 seconds after the session went idle (an open shell, Monitor or land job, a used or changed marker, or text on the input line);
 - another clear runs.

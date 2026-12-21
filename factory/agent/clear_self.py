@@ -15,7 +15,8 @@ import clear_session
 import tab_title
 from clear_session import Refused, World
 
-WAIT = clear_session.READY_TTL - timedelta(minutes=1)  # why: the waiter gives up while the ready marker is still valid
+WAIT = timedelta(minutes=2)  # why: the turn that ran clear-self ends within this (Stop hooks: 30 s at most);
+# why: a session still busy past it went on working after its handover, so the waiter types nothing
 POLL = 2.0
 SETTLE = 2  # why: idle on this many polls in a row, so the Stop hooks of the last turn are done
 GRACE = 20.0  # why: a check that fails after the session went idle gets this long to pass (a shell still exiting)
