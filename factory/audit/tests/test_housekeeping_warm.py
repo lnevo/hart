@@ -62,6 +62,9 @@ class WarmGolden(unittest.TestCase):
         self.assertEqual([], HK.warm_golden(self.tree, self.run_fake()))
         self.assertEqual([], self.calls)
 
+    def test_no_main_checkout_adds_no_line_to_the_fast_forward_s(self) -> None:
+        self.assertEqual([], HK.warm_golden(self.base / "not-a-repo", self.run_fake()))
+
     def test_a_main_checkout_off_main_starts_nothing_and_never_raises(self) -> None:
         self.script()
 

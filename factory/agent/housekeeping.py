@@ -374,6 +374,9 @@ def warm_golden(root: Path, run: Run = run_cmd) -> list[str]:
     # why: tip, so a PR's make ready finds its base cached; one line, never raises, only from a clean main checkout
     try:
         main = MainCheckout.of(root, run)
+    except GIT_FAILED:
+        return []  # why: no main checkout found; the fast-forward's line already says why
+    try:
         script = main.path / WARM
         if not script.is_file():
             return []  # why: a checkout from before golden_warm.py (and a test repo) has nothing to start
