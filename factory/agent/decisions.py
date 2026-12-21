@@ -49,7 +49,7 @@ BLOCK_LINE = re.compile(r"make answer ID=(D\d{4}-[0-9a-f]{4}) PICK=([A-Fa-f])\b"
 # why: a page bullet may end "Options: recommended | other"; without that the owner answers in words (NOTE)
 PAGE_OPTIONS = re.compile(r"\s*\bOptions?:\s*(?P<options>[^|]+(?:\|[^|]+)+)$", re.I)
 PAGE_DEFAULT = ["Answer it now (the owner's words go in NOTE)", "Not now: leave it on the page"]
-CARD_URL = "https://www.hartrailroad.com/admin/decisions/#{id}"
+CARD_URL = "https://www.hartrailroad.com/admin/#decisions"
 HELD_BACK = "A question held back from the public page ({flag}); the session the owner talks to asks it."
 ASK_HEAD = (
     "Owner questions waiting ({n}; decision 4 of wiki/projects/housekeeping-rest.md). Ask each now with "
@@ -99,7 +99,7 @@ class Waiting(TypedDict):
     text: str
     options: list[str]
     flag: str  # why: the public-text problem, if any; the portal then shows HELD_BACK, the session the real text
-    card: dict[str, Any]  # why: decisions_ask.card: why, context, links, mockup, info request, for /admin/decisions/
+    card: dict[str, Any]  # why: decisions_ask.card: why, context, links, mockup, info request, for the GM tray
 
 
 class Answer(TypedDict):

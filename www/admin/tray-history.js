@@ -1,5 +1,5 @@
 /* "Recently answered" frame of the GM Signature tray (www/admin/index.html), lane T12 of wiki/projects/headquarters.md.
-   Shown only in the Signature tray's section view, /admin/?view=decisions, which is also what its expand popup loads (the page itself hides it). The same 3-day list as the Decisions page (www/admin/decisions.js paintHistory), from GET /admin/api/decisions.php:
+   Shown only in the Signature tray's section view, /admin/?view=decisions, which is also what its expand popup loads (the page itself hides it). The last 3 days of answers, from GET /admin/api/decisions.php:
    one row per answer, newest as the endpoint sends them. The list scrolls inside a fixed-height frame so the tray does not
    grow. Text is set with textContent only. Reads #tray-history-list. */
 (function () {
