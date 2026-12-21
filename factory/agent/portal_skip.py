@@ -94,9 +94,7 @@ def stat_line(path: Path, skip_top: str = "") -> str:
     if not path.is_dir():
         return one_stat(path) if path.exists() or path.is_symlink() else "missing"
     try:
-        found = sorted(
-            p for p in _walk(path, skip_top) if p.suffix not in SKIPPED_SUFFIXES
-        )
+        found = sorted(p for p in _walk(path, skip_top) if p.suffix not in SKIPPED_SUFFIXES)
     except OSError as err:
         return f"unreadable {err}"
     return "\n".join(f"{p.relative_to(path)} {one_stat(p)}" for p in found)

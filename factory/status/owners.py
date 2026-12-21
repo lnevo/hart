@@ -4,6 +4,7 @@ from __future__ import annotations
 
 # why: rule order is Lane line, branch, files, title, else "one-off: <topic>"; the desk-state order is not in a tracked file
 
+import contextlib
 import json
 import os
 import re
@@ -220,11 +221,15 @@ def one_off(p: Any, name: tuple[str, str], lanes: list[Any], evs: list[dict[str,
     )  # fmt: skip
 
 
-MERGED_KEPT = Path.home() / ".cache" / "hart" / "merged-files.json"  # why: tip sha and {PR number: files} of the last run
+MERGED_KEPT = (
+    Path.home() / ".cache" / "hart" / "merged-files.json"
+)  # why: tip sha and {PR number: files} of the last run
 
 
 def _git(repo: Path, *args: str) -> str:
-    return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, timeout=120, check=True).stdout
+    return subprocess.run(
+        ["git", "-C", str(repo), *args], capture_output=True, text=True, timeout=120, check=True
+    ).stdout
 
 
 def _parse_merges(out: str, found: dict[int, list[str]]) -> None:
@@ -239,52 +244,65 @@ def _parse_merges(out: str, found: dict[int, list[str]]) -> None:
             found[n].append(line)
 
 
+def _read_kept(repo: Path, ref: str) -> tuple[str, dict[int, list[str]]] | None:
+    # why: the kept sha and map, or None when the file is missing, bad, or made for another repo or ref
+    try:
+        kept = json.loads(MERGED_KEPT.read_text(encoding="utf-8"))
+        if kept["repo"] != str(repo) or kept["ref"] != ref:
+            return None
+        return str(kept["sha"]), {int(k): v for k, v in kept["files"].items()}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None
+
+
+def _write_kept(repo: Path, ref: str, tip: str, files: dict[int, list[str]]) -> None:
+    try:
+        MERGED_KEPT.parent.mkdir(parents=True, exist_ok=True)
+        tmp = MERGED_KEPT.with_suffix(f".{os.getpid()}.tmp")
+        tmp.write_text(json.dumps({"repo": str(repo), "ref": ref, "sha": tip, "files": files}), encoding="utf-8")
+        tmp.replace(MERGED_KEPT)
+    except OSError:
+        pass
+
+
+def _merges(repo: Path, ref: str, since: str = "") -> dict[int, list[str]]:
+    log = ("log", "--first-parent", "--merges", "-m", "--name-only", "--format=@@%s")
+    found: dict[int, list[str]] = {}
+    _parse_merges(_git(repo, *log, f"{since}..{ref}" if since else ref), found)
+    return found
+
+
+def _load_merges(repo: Path, ref: str) -> dict[int, list[str]]:
+    # why: the kept map when the tip is unchanged; the kept map plus the merges since its sha when that sha is an
+    # why: ancestor of the tip; else every merge
+    tip = _git(repo, "rev-parse", ref).strip()
+    kept = _read_kept(repo, ref)
+    if kept is not None and kept[0] == tip:
+        return kept[1]
+    files: dict[int, list[str]] | None = None
+    if kept is not None:
+        try:
+            _git(repo, "merge-base", "--is-ancestor", kept[0], tip)
+            files = {**kept[1], **_merges(repo, tip, kept[0])}
+        except subprocess.CalledProcessError:
+            files = None
+    if files is None:
+        files = _merges(repo, tip)
+    _write_kept(repo, ref, tip, files)
+    return files
+
+
 def merged_files(repo: Path, ref: str = "origin/main") -> Callable[[int], list[str]]:
     # why: a PR landed as a merge commit "Merge pull request #N"; its files are that commit's diff against its first parent.
     # why: the result is kept with the tip's sha; a later run reads only the merges since that sha (all of them when it is gone)
     cache: dict[int, list[str]] = {}
     loaded: list[bool] = []
-    log = ("log", "--first-parent", "--merges", "-m", "--name-only", "--format=@@%s")
-
-    def load() -> None:
-        loaded.append(True)
-        try:
-            tip = _git(repo, "rev-parse", ref).strip()
-            old: dict[int, list[str]] | None = None
-            try:
-                kept = json.loads(MERGED_KEPT.read_text(encoding="utf-8"))
-                old = {int(k): v for k, v in kept["files"].items()}
-                since = kept["sha"]
-            except (OSError, ValueError, KeyError, AttributeError):
-                since = ""
-            if old is not None and since == tip:
-                cache.update(old)
-                return
-            fresh: dict[int, list[str]] = {}
-            try:
-                if old is None:
-                    raise subprocess.CalledProcessError(1, "git")
-                _git(repo, "merge-base", "--is-ancestor", since, tip)
-                _parse_merges(_git(repo, *log, f"{since}..{tip}"), fresh)
-                cache.update(old)
-                for n, fs in fresh.items():
-                    cache[n] = fs
-            except subprocess.CalledProcessError:
-                cache.clear()
-                _parse_merges(_git(repo, *log, tip), cache)
-            try:
-                MERGED_KEPT.parent.mkdir(parents=True, exist_ok=True)
-                tmp = MERGED_KEPT.with_suffix(f".{os.getpid()}.tmp")
-                tmp.write_text(json.dumps({"sha": tip, "files": cache}), encoding="utf-8")
-                tmp.replace(MERGED_KEPT)
-            except OSError:
-                pass
-        except (OSError, subprocess.SubprocessError):
-            return
 
     def files(number: int) -> list[str]:
         if not loaded:
-            load()
+            loaded.append(True)
+            with contextlib.suppress(OSError, subprocess.SubprocessError):
+                cache.update(_load_merges(repo, ref))
         return cache.get(number, [])
 
     return files
