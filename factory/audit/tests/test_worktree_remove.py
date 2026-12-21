@@ -51,7 +51,7 @@ class RemoveNamed(unittest.TestCase):
         )  # why: no process scan; a test's own processes never sit in the tmp folder
         self.patches = Path(self.base, "patches")
         return worktree_remove.remove_named(
-            WT, target, force_lock, cwd or self.base, idle, save_patch=save_patch, patch_home=self.patches
+            WT, target, force_lock, cwd or self.base, idle, save_patch=self.patches if save_patch else False
         )
 
     def push_branch(self) -> None:
