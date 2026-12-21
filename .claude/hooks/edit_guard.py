@@ -4,6 +4,8 @@
 An edit that names no path is blocked, as is one the guard fails on. Edits pass the in-flight warning (R54).
 """
 
+from __future__ import annotations
+
 import json
 import os
 import re

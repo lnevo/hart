@@ -19,6 +19,8 @@ reads only) and adds at most one warning line (memory_line). Before the sweep it
 /clear of a session that ran make clear-ready, its recap (clear_recap). A failure is one line; it never exits 2.
 """
 
+from __future__ import annotations
+
 import importlib.util
 import json
 import os

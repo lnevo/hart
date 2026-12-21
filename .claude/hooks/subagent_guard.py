@@ -12,6 +12,8 @@ be a bare program name from READ_ONLY, or one from READ_ONLY_SUB with its subcom
 are blocked, local copies pass. Git is not read here. Any error inside the guard blocks the command (exit 2).
 """
 
+from __future__ import annotations
+
 import json
 import re
 import shlex
