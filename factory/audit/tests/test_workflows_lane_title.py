@@ -37,6 +37,7 @@ class LaneTitle(unittest.TestCase):
         lane = {
             "id": "U-7",
             "pr": 7,
+            "branch": "agent/claude/u-7",
             "head": OLD,
             "files": FILES,
             "brief": "Review it.",
@@ -72,6 +73,7 @@ class LaneTitle(unittest.TestCase):
         lane = {
             "id": "U-7",
             "pr": 7,
+            "branch": "agent/claude/u-7",
             "head": OLD,
             "files": FILES,
             "brief": "Review it.",
@@ -86,7 +88,14 @@ class LaneTitle(unittest.TestCase):
                 self.assertNotIn("re-review", self.prompts(out))
 
     def test_a_fix_round_reads_an_unknown_start_head_first(self) -> None:
-        lane = {"id": "U-7", "pr": 7, "files": FILES, "brief": "Review it.", "agentType": "process-engineer"}
+        lane = {
+            "id": "U-7",
+            "pr": 7,
+            "branch": "agent/claude/u-7",
+            "files": FILES,
+            "brief": "Review it.",
+            "agentType": "process-engineer",
+        }
         out = self.run_lane({**FOUND, "head PR": pr(OLD), "fix": pr(OLD)}, lane)
         self.assertEqual(["review", "verify", "head", "fix"], list(self.prompts(out)))
         self.assertIn("fixes verified findings on PR #7", self.prompts(out)["head"])

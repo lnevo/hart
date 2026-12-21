@@ -38,7 +38,8 @@ class EditGuardFailsClosed(unittest.TestCase):
             with self.subTest(tool_input=tool_input):
                 done = self.guard(json.dumps({"tool_name": "Write", "tool_input": tool_input, "cwd": "/"}))
                 self.assertEqual(done.returncode, 2)
-                self.assertIn("edit-no-path", done.stderr)
+                self.assertIn("BLOCKED [guard-error]", done.stderr)
+                self.assertIn("names no file path", done.stderr)
 
     def test_a_crash_blocks(self) -> None:
         for payload in ("not json", json.dumps({"tool_input": {"file_path": "a.py"}, "cwd": 7})):

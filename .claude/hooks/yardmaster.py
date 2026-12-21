@@ -4,6 +4,7 @@ import os
 import re
 import subprocess
 
+import acts
 import shell_parse
 from shell_parse import base
 
@@ -14,8 +15,9 @@ OWNER_RUNS = (
 )
 FLAG_NAMES = re.compile(r"\.hart_operating|HART_OPERATING_FLAG")
 READERS = {"cat", "ls", "stat", "head", "tail", "grep", "rg", "test", "[", "wc", "file"}
-WRITES_FILE = re.compile(r"(?<![0-9&])>(?!&)|\d>(?!&)")
 COPIERS = {"cp", "mv", "ln", "install", "rsync", "ditto", "tee", "dd", "scp"}
+SOURCES = {"source", "."}
+CONTENT = {"sed", "awk", "tr", "cut", "git", "base64", "xxd"}  # why: with a redirect to a file, a copy
 LAYOUT_PATH = re.compile(r"/json/(turnouts?|signal\w*|routes?|lights?)\b", re.I)
 # why: httpie and xh items (state:=4) make the request a POST
 WRITE_MARK = re.compile(
@@ -29,6 +31,14 @@ WRITE_MARK = re.compile(
 
 def jmri_write(command: str) -> bool:
     return bool(LAYOUT_PATH.search(command) and WRITE_MARK.search(command))
+
+
+def layout_write(command: str) -> bool:
+    # why: the act, not the text: an HTTP client's words or an interpreter's code; a heredoc for cat or a file is not
+    found = acts.commands(command)
+    if any(jmri_write(acts.with_input(found, cmd, acts.own_text(cmd))) for cmd in found):
+        return True
+    return jmri_write(command) and acts.unresolved(command)
 
 
 def _git_common(path: str) -> str:
@@ -135,34 +145,50 @@ def mimic_start(command: str) -> bool:
     return False
 
 
+def _script_args(cmd: shell_parse.SimpleCommand) -> list[str] | None:
+    # why: operating.sh run as the program, a shell's script or sourced (bash or . tools/hosts/operating.sh on)
+    words = list(cmd.words)
+    if acts.program(cmd) == "operating.sh":
+        return words[1:]
+    if acts.program(cmd) in shell_parse.SHELLS | SOURCES:
+        ops = shell_parse.operands(words[1:])[0]
+        if ops and base(ops[0]) == "operating.sh":
+            return ops[1:]
+    return None
+
+
+def _grant_act(cmd: shell_parse.SimpleCommand, own: str) -> str | None:
+    words, name = list(cmd.words), acts.program(cmd)
+    names = {base(w) for w in words[1:]}
+    if any(FLAG_NAMES.search(f"{k}={v}") for k, v in cmd.assigned.items()):
+        return "this points the Yardmaster flag at another file; " + OWNER_RUNS.format(args="...")
+    flag_named = any(FLAG_NAMES.search(w) for w in words[1:])
+    written = acts.written_files(words)
+    if any(FLAG_NAMES.search(t) or base(t) == "operating.sh" for t in written) or (name not in READERS and flag_named):
+        return "this writes the Yardmaster flag file or operating.sh; " + OWNER_RUNS.format(args="...")
+    copies = name in COPIERS or (name in READERS | CONTENT and written)
+    if "operating.sh" in names and copies:
+        return "this copies or renames operating.sh; " + OWNER_RUNS.format(args="...")
+    code = acts.inline_code(cmd)
+    if code and ("operating.sh" in code or FLAG_NAMES.search(code)):
+        return "this code runs operating.sh or writes the flag file; " + OWNER_RUNS.format(args="...")
+    args = _script_args(cmd)
+    if args is None:
+        return None
+    if cmd.from_input:
+        return "this feeds operating.sh words the guard cannot see; " + OWNER_RUNS.format(args="...")
+    if not _allowed(args, own):
+        return f"`operating.sh {' '.join(args)}` is not this session's to run; " + OWNER_RUNS.format(
+            args=" ".join(args)
+        )
+    return None
+
+
 def grant_problem(command: str, cwd: str) -> str | None:
     if "operating.sh" not in command and not FLAG_NAMES.search(command):
         return None
-    try:
-        commands = shell_parse.spelled_commands(command)
-    except shell_parse.ParseError:
-        return "a command the guard cannot read names operating.sh or the flag file; " + OWNER_RUNS.format(args="...")
     own = session_task(cwd)
-    for cmd in commands:
-        words = list(cmd.words)
-        names = [base(w) for w in words]
-        if FLAG_NAMES.search(" ".join(words) + " " + " ".join(f"{k}={v}" for k, v in cmd.assigned.items())):
-            if not names or names[0] not in READERS or WRITES_FILE.search(command):
-                return "this writes the Yardmaster flag file; " + OWNER_RUNS.format(args="...")
-        if "operating.sh" not in names and not any("operating.sh" in w for w in words):
-            continue
-        if names[0] in READERS and not WRITES_FILE.search(command):
-            continue
-        if (
-            cmd.from_input
-            or (names and names[0] in COPIERS)
-            or any(n != "operating.sh" and "operating.sh" in w for n, w in zip(names, words))
-        ):
-            return "this copies, renames or feeds operating.sh; " + OWNER_RUNS.format(args="...")
-        at = names.index("operating.sh")
-        args = words[at + 1 :]
-        if not _allowed(args, own):
-            return f"`operating.sh {' '.join(args)}` is not this session's to run; " + OWNER_RUNS.format(
-                args=" ".join(args)
-            )
-    return None
+    found = next((found for cmd in acts.commands(command) if (found := _grant_act(cmd, own))), None)
+    if not found and acts.unresolved(command):
+        return "a command the guard cannot read names operating.sh or the flag file; " + OWNER_RUNS.format(args="...")
+    return found

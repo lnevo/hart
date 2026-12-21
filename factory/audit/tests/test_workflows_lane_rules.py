@@ -40,7 +40,7 @@ class LaneRules(unittest.TestCase):
         self.assertIn('make rules FILE="<each path you will change>"', self.prompts(LANE)[0])
 
     def test_a_fix_round_gets_the_rules_for_the_prs_files(self) -> None:
-        lane = {**LANE, "pr": 9, "head": "a" * 40, "files": ["www/a.html"]}
+        lane = {**LANE, "pr": 9, "head": "a" * 40, "files": ["www/a.html"], "branch": "agent/claude/r-l1"}
         answers = {
             "review": {"findings": [FINDING]},
             "verify": {"verdict": "CONFIRMED", "evidence": "a.html:2"},

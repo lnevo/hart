@@ -3,29 +3,13 @@ from __future__ import annotations
 import re
 from typing import Literal
 
-GH_WRITING = {
-    "merge",
-    "create",
-    "close",
-    "delete",
-    "review",
-    "reopen",
-    "ready",
-    "lock",
-    "unlock",
-    "rerun",
-    "cancel",
-    "upload",
-    "transfer",
-    "archive",
-    "fork",
-    "sync",
-    "edit",
-    "comment",
-}
-# why: the guard cut (owner): an agent may edit or comment on its PR (pr only); main_guard checks the text for the private name
-GH_PR_TEXT = {"edit", "comment"}
-GH_WORKFLOW_WRITING = {"run", "enable", "disable"}
+# why: owner Q1 (jobs/guard-cut/DESIGN.md): merges, approvals, repo and release changes publish; other gh writes pass
+GH_PUBLISH = {("pr", "merge")} | {("repo", v) for v in ("create", "edit", "delete", "archive", "rename", "transfer")}
+GH_PUBLISH |= {("release", v) for v in ("create", "edit", "delete", "delete-asset", "upload")}
+GH_PUBLISH |= {(kind, v) for kind in ("secret", "variable") for v in ("set", "delete", "remove")}
+GH_PUBLISH |= {("repo", "unarchive")} | {("repo", k, v) for k in ("deploy-key", "autolink") for v in ("add", "delete")}
+GH_PUBLISH |= {("repo", "autolink", "create")}
+GH_APPROVE = {"--approve", "-a"}
 GH_VALUE_OPTIONS = {"-R", "--repo"}
 GH_API_FILTERS = {"-q", "--jq", "-t", "--template"}
 GH_API_FIELDS = {"-f", "-F", "--field", "--raw-field"}
@@ -101,12 +85,10 @@ def gh_problem(args: list[str]) -> Problem:
     words = gh_words(args, 1)
     if words == ["api"]:
         return "gh-write" if gh_api_writes(args[args.index("api") + 1 :]) else ""
-    verbs = gh_words(args, 3)
-    if verbs[:1] == ["pr"] and verbs[1:2] and verbs[1] in GH_PR_TEXT:
-        return ""
-    return (
-        "gh-write"
-        if any(a in GH_WRITING for a in verbs)
-        or (verbs[:1] == ["workflow"] and verbs[1:2] and verbs[1] in GH_WORKFLOW_WRITING)
-        else ""
-    )
+    verbs = tuple(gh_words(args, 3))
+    # why: a short-flag cluster with a (-ab) approves too
+    approve = any(a in GH_APPROVE or re.fullmatch(r"-[A-Za-z]*a[A-Za-z]*", a) for a in args)
+    forced = verbs[:2] == ("repo", "sync") and "--force" in args
+    public = verbs[:2] == ("gist", "create") and any(a in ("--public", "-p") for a in args)
+    publish = verbs[:2] in GH_PUBLISH or verbs in GH_PUBLISH or forced or public
+    return "gh-write" if publish or (verbs[:2] == ("pr", "review") and approve) else ""
