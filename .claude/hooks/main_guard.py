@@ -514,12 +514,6 @@ def main_checkout(target: str) -> bool:
 Found = tuple[str, str]
 
 
-def main_of(cwd: str) -> str:
-    project = os.environ.get("CLAUDE_PROJECT_DIR", "")
-    common = common_dir(cwd) or (common_dir(project) if project else "")
-    return os.path.dirname(common) if common else ""
-
-
 def in_project(target: str, project: str) -> bool:
     """False when `target` is in another repo (a submodule or clone); a linked worktree shares its git common dir."""
     return not (project and (mine := common_dir(target)) and (theirs := common_dir(project)) and mine != theirs)
@@ -593,7 +587,7 @@ def line_problem(command: str, cwd: str = "") -> Found | None:
         return "nested-shells", ""
     top = git(cwd, "rev-parse", "--show-toplevel") if cwd and any(c.words[:1] == ("pkill",) for c in commands) else ""
     found = next((found for cmd in commands if (found := kill_problem(cmd, top))), None)
-    return found or private_paths.problem(command, commands, cwd, main_of, git)
+    return found or private_paths.problem(command, commands)
 
 
 def operating_message(what: str, flag: OperatingFlag) -> str:

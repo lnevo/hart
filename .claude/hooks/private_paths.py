@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from typing import Any
 
 from block_log import Rule
@@ -60,13 +60,6 @@ def sends_out(commands: Sequence[Any]) -> bool:
     return False
 
 
-def problem(
-    command: str,
-    commands: Sequence[Any],
-    cwd: str,
-    main_of: Callable[[str], str | None],
-    git: Callable[..., str],
-) -> tuple[str, str] | None:
-    del cwd, main_of, git  # why: the rule reads the command's text and its programs only
+def problem(command: str, commands: Sequence[Any]) -> tuple[str, str] | None:
     found = secret_in(command) if sends_out(commands) else None
     return ("private-folder", "the command names a secret file and sends data out") if found else None
