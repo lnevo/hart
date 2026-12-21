@@ -61,7 +61,7 @@ def refusal(wt: ModuleType, tree, force_lock: bool, busy: Busy, allow_dirty: boo
 def prepare(
     wt: ModuleType, tree, main: str, save_patch: Path | bool
 ) -> tuple[worktree_rules.Rescue | None, str | None, str | None]:
-    """(changes patch, pinned commits ref, why kept): the saves made before anything is removed."""
+    # why: returns (changes patch, pinned commits ref, why kept): the saves made before anything is removed
     changes = None
     if save_patch:  # why: opt-in; the same refusals stand, and changes are written out before anything is removed
         if why := worktree_patch.open_pr(tree, main):
