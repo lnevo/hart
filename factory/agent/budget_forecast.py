@@ -13,7 +13,7 @@ from pathlib import Path
 
 import launch_log
 
-# why: owner 2026-12-21: the $200 grant expires 2027-01-21 00:52 EST and renews on the 21st with no rollover; $15 reserve until noon on the 20th, empty by 19:00 that day; fixed dates, moved by hand at each renewal; the balance reading is in the owner's config file, not here
+# why: the $200 grant renews on the 21st with no rollover; $15 reserve until noon on the 20th, empty by 19:00 that day; fixed dates, moved by hand at each renewal; the balance reading is in the config file, not here
 DAILY_TARGET = 8.0
 RESERVE = 15.0
 RESERVE_UNTIL = "2027-01-20T12:00"
