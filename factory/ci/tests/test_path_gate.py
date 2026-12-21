@@ -51,8 +51,29 @@ class RealDeclarations(unittest.TestCase):
         for kind in ("unit-jmri", "unit-jmri-scripts", "unit-schematic", "unit-cats", "unit-anyrail", "unit-wiring"):
             self.assertIn(kind, g.run)
 
+    def test_unit_hosts_reads_factory_agent_and_no_other_factory_code(self) -> None:
+        # why: its tests run make (test_redeploy_commit, test_win_run), which reads factory/mk; the runner group and
+        # factory/check.sh are in test_the_runner_files_run_every_gated_job
+        for path in ("factory/agent/capacity.py", "factory/mk/hosts.mk", "factory/bin/hart-python"):
+            with self.subTest(path=path):
+                self.assertIn("unit-hosts", self.gate([path]).run)
+        dropped = ("factory/repo/check_data.py", "factory/audit/check_ruff.py", "factory/status/build.py")
+        for path in (*dropped, "factory/pipeline/manifest.py", "factory/data/entities.csv"):
+            with self.subTest(path=path):
+                self.assertIn("unit-hosts", self.gate([path]).skip)
+
+    def test_ruff_toml_is_declared_and_skips_the_gated_jobs(self) -> None:
+        g = self.gate(["ruff.toml"])
+        self.assertEqual(LAYOUT_AND_DEPLOY, set(g.skip))
+
     def test_the_runner_files_run_every_gated_job(self) -> None:
-        for path in ("factory/check.sh", "factory/ci/shards.py", ".github/workflows/check.yml", "requirements.txt"):
+        for path in (
+            "factory/check.sh",
+            "factory/ci/shards.py",
+            ".github/workflows/check.yml",
+            "requirements.txt",
+            ".gitignore",
+        ):
             with self.subTest(path=path):
                 self.assertEqual(LAYOUT_AND_DEPLOY, set(self.gate([path]).run))
 
