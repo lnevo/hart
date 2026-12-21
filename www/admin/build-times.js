@@ -76,7 +76,11 @@
     const first = shard && shard.points.length ? Math.min(...shard.points.map(p => Date.parse(p[0]))) : Infinity;
     const out = { full: [], docs: [], unsplit: [] };
     (pr ? pr.points : []).forEach(p => {
-      (marked.has(p[0]) ? out.full : Date.parse(p[0]) >= first ? out.docs : out.unsplit).push(p);
+      /* A run the CI tagged goes by its tag (docs and light share a series); an untagged run goes by the shard rule. */
+      const tag = typeof p[2] === "string" ? p[2] : null;
+      const to = tag === "full" ? out.full : tag === "docs" || tag === "light" ? out.docs
+        : marked.has(p[0]) ? out.full : Date.parse(p[0]) >= first ? out.docs : out.unsplit;
+      to.push(p);
     });
     state.split = out;
     return out;
@@ -92,7 +96,11 @@
         label: full ? "PR checks, full path (GitHub)" : "PR checks, docs and light path (GitHub)"
       };
     }
-    /* No reader gets the unsplit PR series. */
+    /* The timeline draws the runs with no recorded path as their own series; no figure reads them. */
+    if (id === "ci-pr-unsplit") {
+      return rawSeries("ci-pr") ? { id, source: "CI", points: prSplit().unsplit, label: "PR checks, path not recorded (GitHub)" } : null;
+    }
+    /* No other reader gets the unsplit PR series. */
     return id === "ci-pr" ? null : rawSeries(id);
   }
 
