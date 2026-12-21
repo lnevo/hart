@@ -166,12 +166,12 @@ def run_child(cmd: list[str], cwd: Path, prompt: str, jobdir: Path, result: dict
                 continue
             if ev.get("type") == "system" and ev.get("subtype") == "init":
                 src = ev.get("apiKeySource")
-                result["api_key_source"] = src
+                result["billing_source"] = src
                 result["model"] = ev.get("model")
                 if src != "ANTHROPIC_API_KEY":
                     # why: not billed to the API key; stop before it spends Max usage
                     os.killpg(proc.pid, signal.SIGTERM)
-                    result["status"] = f"aborted: apiKeySource={src}"
+                    result["status"] = "aborted: not billed to the API key"
             elif ev.get("type") == "result":
                 final = ev
     proc.wait()
