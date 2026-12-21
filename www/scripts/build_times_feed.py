@@ -21,6 +21,7 @@ import hartlib.root  # noqa: E402
 from hartlib.core import paths  # noqa: E402
 from build_times_tests import TEST_CAP, TEST_DAYS, tests_summary  # noqa: E402,F401
 from build_times_util import iso, number, parse, seconds_between  # noqa: E402
+import build_times_steps as steps_ci  # noqa: E402
 
 
 REPO = "lnevo/hart"
@@ -220,6 +221,7 @@ def cached_jobs(run_id: int, attempt: int, fetch: bool) -> list[list] | None:
     jobs = [
         [j["name"], j.get("started_at"), j.get("completed_at"), j.get("conclusion")]
         + [[[x["name"], x.get("conclusion")] for x in j.get("steps", []) if x["name"].startswith(keep)]]
+        + [steps_ci.slim_steps(j)]  # why: JOB 26: each step's seconds, from the payload this call already holds
         for j in got.get("jobs", [])
     ]
     CACHE.mkdir(parents=True, exist_ok=True)
@@ -263,6 +265,8 @@ def ci_series(days: int, github: bool) -> dict[str, list[list]]:
         jobs = cached_jobs(run["id"], attempt, True) or []
         if run.get("event") == "pull_request":
             tags[run["id"]] = tag_run(jobs)
+            if table := steps_ci.run_table(run, jobs):
+                found.setdefault("_steps", []).append(table)  # why: not a series; build() takes it out
         for sid, pts in (job_points(jobs, run["updated_at"]) if ok else {}).items():
             found.setdefault(sid, []).extend(pts)
         for sid, pts in (pr_measures(run, jobs) if ok else {}).items():
@@ -714,6 +718,7 @@ def build(out: Path, days: int, github: bool, log: Path | None) -> dict:
     previous, previous_cpu = earlier_points(out)
     rows = log_rows(log)
     ci = safe_ci_series(days, github)
+    step_runs = ci.pop("_steps", [])
     heads = pr_heads(landed_prs(rows), github)
     fresh = {**ci, **local_series(rows), "ci-time": ci_time_series(rows, ci, heads)}
     cpu = cpu_series(rows)
@@ -747,6 +752,7 @@ def build(out: Path, days: int, github: bool, log: Path | None) -> dict:
         "series": series,
         "tags": tag_counts(series, rows),
         "panel_steps": steps,
+        "ci_steps": steps_ci.summary(step_runs, steps_ci.earlier(out)),
         "events": with_affects(events),
     }
 
