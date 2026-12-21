@@ -43,33 +43,62 @@ def open_pr(tree, main: str) -> str | None:
     return None
 
 
+def nested_repos(path: str, names: list[str]) -> list[str]:
+    # why: git lists an untracked repo as one folder and its diff holds only a gitlink, so its files would be lost
+    return [n for n in names if os.path.isdir(os.path.join(path, n)) and os.path.exists(os.path.join(path, n, ".git"))]
+
+
+def staged_apart(path: str) -> bytes | None:
+    # why: a change staged and then edited again; the main patch holds only the working tree's version
+    done = git_run("diff", "--quiet", cwd=path)
+    if done.returncode not in (0, 1):
+        raise worktree_rules.RescueError(f"git diff --quiet: {done.stderr.strip() or f'exit {done.returncode}'}")
+    if done.returncode == 0:
+        return None
+    return worktree_rules._git_bytes("diff", "--cached", "--binary", cwd=path) or None
+
+
+def free_base(folder_out: Path, name: str) -> Path:
+    # why: Path(f"{base}.patch"), not with_suffix, which cuts a dotted folder name such as plan-5.3f
+    base, n = folder_out / name, 1
+    while any(Path(f"{base}{end}").exists() for end in (".patch", "-staged.patch", "-commits.txt")):
+        n += 1
+        base = folder_out / f"{name}-{n}"
+    return base
+
+
 def save(
     tree, main: str, now: datetime | None = None, home: Path | None = None
 ) -> tuple[worktree_rules.Rescue | None, str | None]:
     folder = os.path.basename(os.path.normpath(tree.path))
     try:
         names = untracked(tree.path)
+        if repos := nested_repos(tree.path, names):
+            raise worktree_rules.RescueError(
+                f"untracked folders that are git repositories are not saved: {', '.join(repos)}"
+            )
         if big := too_large(tree.path, names):
             shown = ", ".join(big[:3]) + (f" and {len(big) - 3} more" if len(big) > 3 else "")
             return None, f"untracked files over {MAX_UNTRACKED // (1024 * 1024)} MB are not saved: {shown}"
         state = worktree_rules.working_tree(tree.path)
         body = worktree_rules._git_bytes("diff", "--binary", "HEAD", state, cwd=tree.path)
+        staged = staged_apart(tree.path)
     except worktree_rules.RescueError as err:
         return None, f"saving its changes as a patch failed: {err}"
     stamp = (now or datetime.now()).strftime("%Y%m%d")
     folder_out = home or PATCH_DIR
-    base = folder_out / f"{folder}-{stamp}"
-    n = 1
-    while base.with_suffix(".patch").exists() or Path(f"{base}-commits.txt").exists():
-        n += 1
-        base = folder_out / f"{folder}-{stamp}-{n}"
+    base = free_base(folder_out, f"{folder}-{stamp}")
+    patch, staged_patch = Path(f"{base}.patch"), Path(f"{base}-staged.patch")
     commits = git_run("log", "--format=%H %s", "origin/main..HEAD", cwd=tree.path)
     lines = ["untracked files:", *(names or ["(none)"]), "", "commits not on origin/main:"]
     lines += commits.stdout.splitlines() if commits.returncode == 0 else [f"(git log failed: {commits.stderr.strip()})"]
     try:
         folder_out.mkdir(parents=True, exist_ok=True)
-        base.with_suffix(".patch").write_bytes(body)
+        patch.write_bytes(body)
+        if staged:
+            staged_patch.write_bytes(staged)
         Path(f"{base}-commits.txt").write_text("\n".join(lines) + "\n")
     except OSError as err:
         return None, f"writing its patch under {folder_out} failed: {err}"
-    return worktree_rules.Rescue(str(base.with_suffix(".patch")), base.with_suffix(".patch"), state), None
+    said = f"{patch} (the staged version, apart from the working tree's, at {staged_patch})" if staged else str(patch)
+    return worktree_rules.Rescue(said, patch, state), None
