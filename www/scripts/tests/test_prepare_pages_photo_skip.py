@@ -155,6 +155,66 @@ class PhotoSkip(base.FullBuild):
         self.assertIn("photo stages: reused", out)
         self.assertIn("<picture>", (self.out / "docs/photo.html").read_text(encoding="utf-8"))
 
+    def edit_page(self, rel, body):
+        self.track(rel, base._page("Page — HART", body))
+
+    def test_an_edit_to_a_page_with_no_picture_reuses_the_card_thumbs_and_webp_run(self):
+        self.build()
+        self.edit_page("docs/plain.html", "<h1>Plain</h1><p>No picture, no video, no card grid here.</p>")
+        with mock.patch.object(photos, "_webp_companions", side_effect=AssertionError("webp")):
+            self.assertIn("photo stages: reused", self.build())
+        self.edit_page("docs/plain.html", "<h1>Plain again</h1><p>Another edit of the same page.</p>")
+        self.assertNotIn("card thumbs and WebP: full run", self.build())
+
+    def test_the_narrow_stamp_gives_the_files_and_bytes_a_full_build_gives(self):
+        self.build()
+        self.edit_page("docs/plain.html", "<h1>Plain</h1><p>No picture here, only words.</p>")
+        self.assertNotIn("card thumbs and WebP: full run", self.build())
+        narrow = self.snapshot()
+        self.build("--full")
+        full = self.snapshot()
+        self.assertEqual(sorted(narrow), sorted(full))
+        skip = lambda n: n.startswith("assets/search/") or n == "search-index.json"  # noqa: E731
+        self.assertEqual([n for n in full if full[n] != narrow[n] and not skip(n)], [])
+
+    def test_an_edit_to_a_page_with_a_picture_reruns_the_late_stage(self):
+        self.build()
+        self.edit_page("docs/photo.html", '<h1>Photo</h1><img src="../assets/gallery/night/p1.jpg" alt="again">')
+        self.assertIn("card thumbs and WebP: full run (inputs changed)", self.build())
+
+    def test_an_edit_to_a_page_with_a_video_reruns_the_late_stage(self):
+        self.edit_page("docs/clip.html", '<h1>Clip</h1><video poster="../assets/gallery/night/p1.jpg"></video>')
+        self.build()
+        self.edit_page("docs/clip.html", '<h1>Clip 2</h1><video poster="../assets/gallery/night/p1.jpg"></video>')
+        self.assertIn("card thumbs and WebP: full run (inputs changed)", self.build())
+
+    def test_an_edit_to_a_card_grid_page_reruns_the_late_stage(self):
+        self.edit_page("docs/grid.html", '<h1>Grid</h1><div data-card-thumbs><a href="photo.html">Photo</a></div>')
+        self.build()
+        self.edit_page("docs/grid.html", '<h1>Grid</h1><div data-card-thumbs><a href="plain.html">Plain</a></div>')
+        self.assertIn("card thumbs and WebP: full run (inputs changed)", self.build())
+
+    def test_a_new_page_with_a_picture_reruns_the_late_stage(self):
+        self.build()
+        self.edit_page("docs/new.html", '<h1>New</h1><img src="../assets/gallery/night/p1.jpg" alt="n">')
+        self.assertIn("card thumbs and WebP: full run (inputs changed)", self.build())
+
+    def test_a_new_or_changed_picture_in_the_tree_reruns_the_late_stage(self):
+        self.track("assets/media/shot.png", "x")
+        base._png(self.portal / "assets/media/shot.png", size=(300, 200))
+        self.build()
+        self.assertNotIn("card thumbs and WebP: full run", self.build())
+        base._png(self.portal / "assets/media/shot.png", colour=(9, 9, 9), size=(310, 200))
+        self.assertIn("card thumbs and WebP: full run (inputs changed)", self.build())
+
+    def test_a_changed_crew_data_file_reruns_the_late_stage(self):
+        crew = self.portal / "data/crew.json"
+        self.track("data/crew.json", json.dumps({"crew": [{"name": "a", "img": "assets/gallery/night/p1.jpg"}]}))
+        self.build()
+        self.assertNotIn("card thumbs and WebP: full run", self.build())
+        crew.write_text(json.dumps({"crew": [{"name": "b", "img": "assets/gallery/night/p1.jpg"}]}), encoding="utf-8")
+        self.assertIn("card thumbs and WebP: full run (inputs changed)", self.build())
+
     def test_a_missing_stamp_runs_in_full(self):
         self.build()
         (self.store() / "early/stamp.json").unlink()

@@ -41,6 +41,22 @@ HOST_ACTIONS = (
     "ssh fakepi.test pkill java",
     "ssh user@fakewin.test taskkill /IM java.exe",
 )
+WIN_ACTS = (
+    "ssh user@fakewin.test uptime",
+    "ssh -p 2222 user@fakewin.test 'cd ~/hart && ./factory/check.sh'",
+    'ssh "$HART_WIN_SSH" wsl.exe -d Ubuntu-24.04 -- nproc',
+    "scp /tmp/x user@fakewin.test:/tmp/x",
+    "rsync -a -e 'ssh -p 2222' /tmp/x fakewin.test:/tmp/",
+    "rsync -a '--rsh=ssh -p 2222' /tmp/x fakewin.test:/tmp/",
+    "rsync -aS /tmp/x fakewin.test:/tmp/",
+    "sftp -b /tmp/put.txt user@fakewin.test",
+    # why: the documented forms for the box (PowerShell, WSL, rsync into WSL, scp's port)
+    "ssh -p 2222 user@fakewin.test \"wsl.exe -d Ubuntu-24.04 -- bash -s\" <<'EOF'\ncd ~/hart && git status\nEOF",
+    "ssh -p 2222 user@fakewin.test powershell -EncodedCommand SQBuAHYAbwBrAGUA",
+    "ssh -p 2222 user@fakewin.test 'type C:\\JMRI_UserFiles\\x.txt'",
+    'rsync -a -e "ssh -p 2222" --rsync-path="wsl.exe -d Ubuntu-24.04 -u u rsync" /tmp/x fakewin.test:/tmp/x',
+    "scp -P 2222 /tmp/x user@fakewin.test:/tmp/x",
+)
 FIELD_PUBLISH = " ".join(["mosquitto_pub", "-h", "example.invalid", "-t", "track/cmd/TEST", "-m", "NONE"])
 JMRI_WRITES = (
     'curl -X POST http://fakeweb.test:12080/json/turnout/IT1 -d \'{"data":{"state":4}}\'',
@@ -155,6 +171,17 @@ class MainGuard(unittest.TestCase):
                     self.assertEqual(self.code(cmd, flag, ROOT), 2, name)
                 for name in ("owner", "speedmatch", "agent, no task"):
                     self.assertEqual(self.code(cmd, HOLDERS[name], self.own), 2, name)
+
+    def test_the_windows_box_is_open_with_the_flag_clear_and_closed_to_every_act_while_set(self) -> None:
+        # why: R74 (owner, 16:16 2026-12-21): idle, agents do on Windows what they do on the Mac; set, nothing there
+        for cmd in WIN_ACTS:
+            with self.subTest(cmd=cmd):
+                self.assertEqual(self.code(cmd, None, self.other), 0)
+                self.assertEqual(self.code(cmd, HOLDERS["agent"], self.own), 0)
+                for name, flag in HOLDERS.items():
+                    self.assertEqual(self.code(cmd, flag, self.other), 2, name)
+        for cmd in ("ssh fakepi.test uptime", "scp fakepi.test:/tmp/x /tmp/y", "rsync -a /tmp/x other.test:/tmp/"):
+            self.assertEqual(self.code(cmd, HOLDERS["owner"], self.other), 0, cmd)
 
     def test_a_speed_matching_job_waits_unless_speed_matching_holds_the_flag(self) -> None:
         job = "jmri/layouts/hart/scripts/speedmatch/drop_job.sh /tmp/job.py"
@@ -303,8 +330,51 @@ class SubagentGuard(unittest.TestCase):
                 if text is not None:
                     flag.write_text(text, encoding="utf-8")
                 for cmd in (*HOST_ACTIONS, FIELD_PUBLISH, *JMRI_WRITES, *GRANTS, *MIMIC_STARTS):
+                    # why: the Windows box is open while the flag is clear (the next test)
+                    if name == "idle" and "fakewin" in cmd:
+                        continue
                     with self.subTest(holder=name, cmd=cmd):
                         self.assertEqual(self.exit_code(cmd, own, flag), 2)
+
+    def test_the_windows_box_is_open_with_the_flag_clear_and_closed_under_every_holder(self) -> None:
+        # why: R74 (owner, 16:16 2026-12-21); the broker, field topics, JMRI writes and hops stay closed there
+        closed = (
+            "ssh user@fakewin.test mosquitto_pub -h 192.0.2.1 -t x -m y",
+            "ssh user@fakewin.test 'python3 -c \"import paho\"'",
+            "ssh user@fakewin.test curl -X POST http://localhost:12080/json/turnout/IT1",
+            "ssh user@fakewin.test ssh fakepi.test reboot",
+            "ssh user@fakewin.test cat track/cmd",
+            "ssh -o ProxyCommand='ssh fakepi.test' user@fakewin.test rm x",
+            "rsync -a -e 'ssh -J fakepi.test' /tmp/x fakewin.test:/tmp/",
+            "scp /tmp/x fakewin.test:/tmp/x fakepi.test:/tmp/y",
+            "scp -qJ fakepi.test /tmp/x fakewin.test:/tmp/",
+            "scp -qF /tmp/cfg /tmp/x fakewin.test:/tmp/",
+            "rsync -a --rsync-path='ssh fakepi.test rsync' /tmp/x fakewin.test:/tmp/",
+            "ssh fakepi.test rm x",
+            "ssh user@otherwin.test rm x",
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            own = Path(os.path.realpath(tmp)) / ".claude/worktrees/fix-l5"
+            own.mkdir(parents=True)
+            flag = Path(tmp) / "operating"
+            for cmd in (*WIN_ACTS, "ssh user@fakewin.test taskkill /IM java.exe"):
+                with self.subTest(cmd=cmd):
+                    self.assertEqual(self.exit_code(cmd, own, flag), 0)
+            for cmd in closed:
+                with self.subTest(cmd=cmd):
+                    self.assertEqual(self.exit_code(cmd, own, flag), 2)
+            for name, text in HOLDERS.items():
+                flag.write_text(text, encoding="utf-8")
+                for cmd in (*WIN_ACTS, "ssh user@fakewin.test cat x"):
+                    with self.subTest(holder=name, cmd=cmd):
+                        self.assertEqual(self.exit_code(cmd, own, flag), 2)
+            # why: a flag file that cannot be checked counts as set (fail closed)
+            locked = Path(tmp) / "locked"
+            locked.mkdir(mode=0)
+            try:
+                self.assertEqual(self.exit_code(WIN_ACTS[0], own, locked / "operating"), 2)
+            finally:
+                locked.chmod(0o700)
 
     def test_the_started_hook_blocks_a_host_action_with_the_flag_set(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

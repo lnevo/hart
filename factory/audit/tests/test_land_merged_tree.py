@@ -263,6 +263,17 @@ class LanderGate(unittest.TestCase):
         self.assertNotIn("guards passed on the merge", out)
         self.assertIsNotNone(gh.merge_call())
 
+    def test_each_merged_tree_check_writes_a_land_row_ran_or_hit(self) -> None:
+        log = self.tmp / "timings.tsv"
+        with mock.patch.dict(os.environ, {"HART_STEP_TIMINGS_LOG": str(log)}):
+            self.run_land(FakeGitHub(), land_conflict.GuardRun(True, seconds=21))
+            self.run_land(FakeGitHub(), land_conflict.GuardRun(True, note="x", ran=False))
+            self.run_land(FakeGitHub(), land_conflict.GuardRun(False, "guard(s) failed", ("py-sizes",), seconds=9))
+        rows = [r.split("\t") for r in log.read_text(encoding="utf-8").splitlines() if "\tmerged-tree\t" in r]
+        got = [(r[1], r[3], r[4], r[5], r[10]) for r in rows]
+        want = [("land", "21", "ok", "ran", f"pr={NUMBER}"), ("land", "0", "ok", "hit", f"pr={NUMBER}")]
+        self.assertEqual(got, [*want, ("land", "9", "failed", "ran", f"pr={NUMBER}")])
+
     def test_ruff_left_to_ci_is_said_and_auto_merge_still_waits_on_check(self) -> None:
         gh = FakeGitHub()
         note = "ruff: not run on the merged tree; its errors fail in CI only"

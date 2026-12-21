@@ -92,6 +92,7 @@ import worktree_closed
 from worktree_batch import PrSearch, git_dir, in_progress, warm
 import progress_keep  # noqa: F401
 import events
+import flow_rows
 from worktree_events import record_new, record_removed  # noqa: F401
 from worktree_sweep_types import Clock, Rules, Scope, SweepRun, spent
 from worktree_submodule import init_submodule
@@ -722,7 +723,10 @@ def run(args: argparse.Namespace) -> int:
     if args.cmd == "new":
         if args.lane and not events.plain_lane(args.lane):  # why: checked before new(), so no worktree is left behind
             raise WorktreeError(f"lane must be a plain id such as P-L16 or S1b, not {args.lane!r}")
-        path = new(args.topic, args.agent)
+        # why: the first station of a change's path (eng-page-v3 5a); `wt created` rows its topic and the time to make it
+        lane = f" project={args.project} lane={args.lane}" if args.project and args.lane else ""
+        with flow_rows.timed("wt", "created", f"topic={args.topic}{lane}"):
+            path = new(args.topic, args.agent)
         record_new(args.topic, f"agent/{args.agent}/{args.topic}", args.project, args.lane, args.what)
         print(path)
     elif args.cmd == "submodules":

@@ -107,12 +107,15 @@ paths = [
   "site/library/pipeline-map.html", "outputs/www/library/pipeline-map.html",
 ]
 
-# source: the drawing fingerprint stores a hash of publish_draft.py (its script key), so it may differ when the PR's
-# diff touches that script or the tables file. Ahead of the drawings kind, since the first kind whose glob matches wins.
+# source: the drawing fingerprint stores a hash of publish_draft.py (its script key) and the schematic plugin's commit
+# (its plugin key), so it may differ when the PR's diff touches that script, the tables file or the plugin submodule.
+# Ahead of the drawings kind, since the first kind whose glob matches wins.
 [[kind]]
 name = "source"
 paths = ["outputs/docs/ops/schematic-system-draft.fingerprint.json"]
-source = ["jmri/build/schematic/publish_draft.py", "jmri/layouts/hart/output/tables.xml"]
+source = [
+  "jmri/build/schematic/publish_draft.py", "jmri/layouts/hart/output/tables.xml", "external/model-railroad-skills",
+]
 
 # source: the drawings, crew maps, layout indexes and pages built from the tables file may differ when the PR's diff
 # touches it. After names, so the photos under site/crew/maps/ are still compared by name.

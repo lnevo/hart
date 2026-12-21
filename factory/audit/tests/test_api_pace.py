@@ -416,6 +416,22 @@ class Queue(unittest.TestCase):
         (launched / "02-b.json").write_text(json.dumps({"name": "b", "budget": 4.0}))
         self.assertEqual({"a": 3.0, "02-b": 4.0}, api_pace._running(self.base, now))
 
+    def test_two_running_jobs_of_one_name_count_twice(self) -> None:
+        # why: Relief review: running jobs were keyed by name, so a second job with the same name hid behind the first
+        now = datetime.now().astimezone()
+        for jid in ("20261221-a", "20261221-b"):
+            (self.base / jid).mkdir()
+            (self.base / jid / "result.json").write_text(
+                json.dumps({"name": "dup", "status": "running", "started": now.isoformat(), "budget": 3.0})
+            )
+        self.assertEqual({"20261221-a": 3.0, "20261221-b": 3.0}, api_pace._running(self.base, now))
+        launched = self.base / "queue" / "launched"
+        launched.mkdir(parents=True)
+        (launched / "01-dup.json").write_text(json.dumps({"name": "dup", "budget": 3.0}))
+        self.assertEqual(
+            2, len(api_pace._running(self.base, now))
+        )  # why: the launched file is the same job, not a third
+
 
 def never() -> tuple[bool, str]:
     raise AssertionError("the capacity gate is asked only when the money rules would launch")

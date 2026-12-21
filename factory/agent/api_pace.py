@@ -355,9 +355,11 @@ def _budget(data: object) -> float:
 
 
 def _running(base: Path, now: datetime, skip: str | None = None) -> dict[str, float]:
-    # why: name -> the budget it was given; skip is the job asking, so a queued job the tick just moved to launched/
-    # why: does not refuse itself; a launched/ file counts once, not again beside its own result.json (stem or "name")
+    # why: job id -> the budget it was given (two running jobs of one name are two); skip is the job asking, so a queued
+    # why: job the tick just moved to launched/ does not refuse itself; a launched/ file counts once, not again beside
+    # why: its own result.json (its stem or its "name" is the name of a running job)
     found: dict[str, float] = {}
+    names: set[str] = set()
     for result in sorted(base.glob("*/result.json")):
         try:
             data = json.loads(result.read_text(encoding="utf-8"))
@@ -365,8 +367,8 @@ def _running(base: Path, now: datetime, skip: str | None = None) -> dict[str, fl
         except (OSError, ValueError, KeyError, TypeError):
             continue
         if data.get("status") == "running" and now - started < RUNNING_MAX:
-            found[str(data.get("name") or result.parent.name)] = _budget(data)
-    names = set(found)
+            found[result.parent.name] = _budget(data)
+            names |= {result.parent.name, str(data.get("name") or "")}
     for item in sorted((base / "queue" / "launched").glob("*.json")):
         if now.timestamp() - item.stat().st_mtime >= STARTING.total_seconds():
             continue

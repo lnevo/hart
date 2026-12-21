@@ -268,6 +268,7 @@ class OperatingFlag(unittest.TestCase):
             "ssh pi pkill java",
             "ssh -o BatchMode=yes pi 'sudo reboot'",
             "ssh -p 2222 owner@winbox.local taskkill /IM python.exe",
+            "ssh -p 2222 owner@winbox.local hostname",
             "bash -c 'tools/hosts/pi_quit_panelpro.sh --for-deploy'",
             'zsh -c "ssh pi pkill -f PanelPro"',
             "env HART_PI_RESTART=0 timeout 60 tools/hosts/pi_quit_panelpro.sh",
@@ -286,7 +287,7 @@ class OperatingFlag(unittest.TestCase):
         for cmd in blocked:
             self.assertEqual(self.op_code(cmd, owner), 2, cmd)
             self.assertEqual(self.op_code(cmd, None), 0, cmd)  # no flag: allowed
-        # the Mac's own work stays open; Windows stays guarded, as it runs the LCOS bridge
+        # the Mac's own work stays open; Windows is closed to agents while the flag is set (R74)
         for cmd in (
             "make tables-pull",
             "./tools/hosts/sync_hart_package.sh",
@@ -300,7 +301,6 @@ class OperatingFlag(unittest.TestCase):
             "./tools/hosts/sync_hart_package.sh --stage-only /tmp/x",
             "ssh pi uptime",
             "ssh other-host pkill java",
-            "ssh -p 2222 owner@winbox.local hostname",
             "cat tools/hosts/pi_quit_panelpro.sh",
             "tools/hosts/operating.sh status",
             "jmri/layouts/hart/scripts/speedmatch/drop_job.sh --fetch /tmp/x.log",
