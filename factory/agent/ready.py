@@ -553,6 +553,7 @@ def commit_and_check(repo: Path, tools: Tools, req: Request, branch: str, attrib
     if not touched:
         raise ReadyError("the branch has no change against origin/main; nothing to ship")
     tools.progress("checks")
+
     def regen(steps: Sequence[Step]) -> list[str]:
         return run_steps(repo, steps, touched, tools.say, tools.note)
 

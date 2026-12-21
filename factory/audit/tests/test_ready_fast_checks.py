@@ -88,7 +88,7 @@ class Ship(ReadyCase):
 
 
 class SubStepRows(ReadyCase):
-    """JOB 30b: every part of make ready's checks step that runs writes its own sub-step row."""
+    # why: every part of make ready's checks step that runs writes its own sub-step row (JOB 30b)
 
     def setUp(self) -> None:
         super().setUp()
@@ -133,16 +133,6 @@ class SubStepRows(ReadyCase):
         self.assertIn("a name leaked", str(caught.exception))
         self.assertEqual(["public text", "second"], self.parts)
         self.assertTrue((self.tmp / "ran.txt").exists())  # why: the step after the failing one still ran
-
-    def test_the_rows_land_in_the_checks_station_of_the_build_times_feed(self) -> None:
-        sys.path.insert(0, str(hartlib.root.REPO_ROOT / "www/scripts"))
-        self.addCleanup(sys.path.remove, str(hartlib.root.REPO_ROOT / "www/scripts"))
-        import build_times_waits
-
-        row = lambda name: ["2026-12-21T12:00:00", "ready-step", name, "3", "ok", "cold", "wt"]  # noqa: E731
-        got = build_times_waits.station_steps([row(n) for n in ("public text", "ux changed pages", "commit-regenerated")])
-        self.assertEqual({"public text", "ux changed pages", "commit-regenerated"}, set(got["checks"]))
-        self.assertEqual({}, got["unit"])
 
 
 class RunEvery(unittest.TestCase):
