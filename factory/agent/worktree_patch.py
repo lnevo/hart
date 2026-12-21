@@ -12,6 +12,8 @@ from worktree_git import git_run
 PATCH_DIR = Path.home() / ".cache" / "hart" / "worktree-patches"
 # why: bytes per untracked file; a larger one is not saved, so the removal is refused
 MAX_UNTRACKED = 5 * 1024 * 1024
+# why: a patch git apply reads, whatever the user's diff.external, color.ui, diff.noprefix or diff.mnemonicPrefix
+PLAIN = ("--binary", "--no-ext-diff", "--no-color", "--src-prefix=a/", "--dst-prefix=b/")
 
 
 def untracked(path: str) -> list[str]:
@@ -55,7 +57,7 @@ def staged_apart(path: str) -> bytes | None:
         raise worktree_rules.RescueError(f"git diff --quiet: {done.stderr.strip() or f'exit {done.returncode}'}")
     if done.returncode == 0:
         return None
-    return worktree_rules._git_bytes("diff", "--cached", "--binary", cwd=path) or None
+    return worktree_rules._git_bytes("diff", "--cached", *PLAIN, cwd=path) or None
 
 
 def free_base(folder_out: Path, name: str) -> Path:
@@ -81,7 +83,7 @@ def save(
             shown = ", ".join(big[:3]) + (f" and {len(big) - 3} more" if len(big) > 3 else "")
             return None, f"untracked files over {MAX_UNTRACKED // (1024 * 1024)} MB are not saved: {shown}"
         state = worktree_rules.working_tree(tree.path)
-        body = worktree_rules._git_bytes("diff", "--binary", "HEAD", state, cwd=tree.path)
+        body = worktree_rules._git_bytes("diff", *PLAIN, "HEAD", state, cwd=tree.path)
         staged = staged_apart(tree.path)
     except worktree_rules.RescueError as err:
         return None, f"saving its changes as a patch failed: {err}"

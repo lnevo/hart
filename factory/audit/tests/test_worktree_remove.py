@@ -155,6 +155,8 @@ class RemoveNamed(unittest.TestCase):
         self.assertEqual(names, [f"plan-5.3f-{stamp}.patch", f"plan-5.3f-{stamp}-2.patch"])
 
     def test_save_patch_writes_a_staged_version_edited_again(self) -> None:
+        for key, value in (("diff.noprefix", "true"), ("color.ui", "always"), ("diff.external", "false")):
+            sh("git", "config", key, value, cwd=self.main)  # why: the patches must still apply
         Path(self.wt, "f.txt").write_text("staged\n")
         sh("git", "add", "f.txt", cwd=self.wt)
         Path(self.wt, "f.txt").write_text("edited after\n")
@@ -166,6 +168,9 @@ class RemoveNamed(unittest.TestCase):
         self.assertIn("+edited after", patch.read_text())
         self.assertIn("+staged", staged.read_text())
         self.assertNotIn("edited after", staged.read_text())
+        for made in (patch, staged):
+            self.assertIn("--- a/f.txt\n+++ b/f.txt\n", made.read_text())
+            self.assertNotIn("\x1b[", made.read_text())
         self.assertIn(str(staged), line)
 
     def test_save_patch_writes_no_staged_file_when_the_index_matches(self) -> None:
