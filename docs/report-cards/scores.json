@@ -67,23 +67,24 @@
         {"date": "2026-12-11", "value": 9.54, "label": "daily run", "method": "v2", "provenance": {"commit": "c8a9a0a4de9d", "rubric": "82df8caaf25c", "measures": "e2cd5ac5711a"}},
         {"date": "2026-12-11", "value": 9.543, "label": "rescore: Facts sourced and Value to readers (UC-L5)", "method": "v2", "provenance": {"commit": "d3f676a7d004", "rubric": "9f70fd957570", "measures": "d33d25bf1181"}},
         {"date": "2026-12-12", "value": 9.702, "label": "after code-quality-a-plus Q1-Q6", "method": "v2", "provenance": {"commit": "104d139f97fa", "rubric": "ae51066fc0e7", "measures": "55bc4e2076ac"}},
-        {"date": "2026-12-20", "value": 9.768, "label": "daily run", "method": "v2", "provenance": {"commit": "6ebda58c010f", "rubric": "838782005c6a", "measures": "6d033b4f1520"}}
+        {"date": "2026-12-20", "value": 9.768, "label": "daily run", "method": "v2", "provenance": {"commit": "6ebda58c010f", "rubric": "838782005c6a", "measures": "6d033b4f1520"}},
+        {"date": "2026-12-21", "value": 9.77, "label": "daily run", "method": "v2", "provenance": {"commit": "8c740ffb5fa2", "rubric": "838782005c6a", "measures": "2a43193e443d"}}
       ],
       "table": {
-        "columns": ["Area", "11 Dec", "12 Dec", "20 Dec", "Measured at 6ebda58c0"],
+        "columns": ["Area", "12 Dec", "20 Dec", "21 Dec", "Measured at 8c740ffb5"],
         "rows": [
-          ["Line-weighted grade", 9.54, 9.7, 9.77, "code_grade_point 3.9 (9.8)"],
-          ["Size: files over their limit", 9.46, 9.52, 9.55, "code_cost_size 0.0558 (9.6)"],
-          ["Habits", 9.37, 9.56, 9.79, "code_cost_habits 0.0258 (9.8)"],
-          ["Untested modules", 9.94, 9.96, 9.97, "code_cost_untested 0.004 (10.0)"],
-          ["Long functions", 9.72, 9.79, 9.8, "code_cost_longest_def 0.025 (9.8)"],
-          ["Missing type hints", 9.65, 9.71, 9.73, "code_cost_untyped 0.0335 (9.7)"],
-          ["Complexity", 9.35, 9.63, 9.71, "code_cost_complex 0.0363 (9.7)"],
-          ["Too many arguments", 9.03, 9.57, 9.7, "code_cost_args 0.037 (9.7)"],
-          ["Swallowed exceptions", 9.82, 9.88, 9.89, "code_cost_swallowed 0.014 (9.9)"],
-          ["C and D files", 24, 12, 0, "code_c_and_d_files 0"],
-          ["A-range files", 688, 751, 833, "code_a_range_files 833"],
-          ["Files graded", 784, 817, 887, "code_files 887"]
+          ["Line-weighted grade", 9.7, 9.77, 9.77, "code_grade_point 3.9 (9.8)"],
+          ["Size: files over their limit", 9.52, 9.55, 9.55, "code_cost_size 0.0562 (9.6)"],
+          ["Habits", 9.56, 9.79, 9.8, "code_cost_habits 0.0255 (9.8)"],
+          ["Untested modules", 9.96, 9.97, 9.97, "code_cost_untested 0.004 (10.0)"],
+          ["Long functions", 9.79, 9.8, 9.8, "code_cost_longest_def 0.0248 (9.8)"],
+          ["Missing type hints", 9.71, 9.73, 9.73, "code_cost_untyped 0.0333 (9.7)"],
+          ["Complexity", 9.63, 9.71, 9.71, "code_cost_complex 0.036 (9.7)"],
+          ["Too many arguments", 9.57, 9.7, 9.71, "code_cost_args 0.0367 (9.7)"],
+          ["Swallowed exceptions", 9.88, 9.89, 9.89, "code_cost_swallowed 0.014 (9.9)"],
+          ["C and D files", 12, 0, 0, "code_c_and_d_files 0"],
+          ["A-range files", 751, 833, 840, "code_a_range_files 840"],
+          ["Files graded", 817, 887, 894, "code_files 894"]
         ]
       },
       "notes": [
