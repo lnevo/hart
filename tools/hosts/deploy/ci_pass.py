@@ -70,9 +70,9 @@ TABLES_JOB = "panels-tables"  # check.sh's job for panels.toml's tables step (ma
 TABLES_OK = "ok: jmri/layouts/hart/output/tables.xml current ("
 # check.sh's heading for a job that finished: "--- <name> (<s>s)", or "--- <name> FAILED (<s>s)"
 JOB_HEAD = re.compile(r"--- (?P<name>.+?)(?P<failed> FAILED)? \([^()]*s\)")
-# in CI check.sh folds each job's lines: "##[group]<name> (<s>s, passed|failed)", then "##[endgroup]" (factory/check.sh,
+# in CI check.sh folds each job's lines: "##[group]<name> (<s>s, passed|failed|notice)", then "##[endgroup]" (factory/check.sh,
 # ci_group); a fold is not the next step's group
-JOB_FOLD = re.compile(r"##\[group\].+ \([^()]*s, (?:passed|failed)\)")
+JOB_FOLD = re.compile(r"##\[group\].+ \([^()]*s, (?:passed|failed|notice)\)")
 FOLD_END = "##[endgroup]"
 # and wraps each job's log in "::stop-commands::<token>" ... "::<token>::" (job_log), if the log shows them
 STOP_COMMANDS = re.compile(r"::stop-commands::(?P<token>\S+)")

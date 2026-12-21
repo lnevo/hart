@@ -37,8 +37,8 @@ GUARDS_SH = """#!/usr/bin/env bash
 if [[ -e branch.txt ]]; then echo "--- new-limit FAILED (0s)"; echo "guards FAILED: new-limit"; exit 1; fi
 echo "--- new-limit (0s)"; echo "guards passed: new-limit"
 """
-# why: F44; guards.sh's CHECK_ONLY and --names, with a habits that fails as it does on main's fallen test count
-TRIM_GUARDS_SH = """#!/usr/bin/env bash
+# why: guards.sh's CHECK_ONLY and --names, with a ruff that fails
+RUFF_GUARDS_SH = """#!/usr/bin/env bash
 GUARDS=(ruff habits rulings)
 if [[ -n "${CHECK_ONLY:-}" ]]; then
   only=(); for n in "${GUARDS[@]}"; do [[ ! "$n" =~ $CHECK_ONLY ]] || only+=("$n"); done; GUARDS=("${only[@]}")
@@ -46,14 +46,9 @@ fi
 if [[ "${1:-}" == --names ]]; then printf '%s\\n' "${GUARDS[@]}"; exit 0; fi
 code=0
 for n in "${GUARDS[@]}"; do
-  if [[ $n == habits ]]; then echo "--- habits FAILED (0s)"; code=1; else echo "--- $n (0s)"; fi
+  if [[ $n == ruff ]]; then echo "--- ruff FAILED (0s)"; code=1; else echo "--- $n (0s)"; fi
 done
 exit $code
-"""
-TRIM_PY = """import os, sys
-open(os.environ["TRIM_ARGS"], "w").write(" ".join(sys.argv[1:]))
-print(os.environ["TRIM_OUT"])
-sys.exit(int(os.environ["TRIM_CODE"]))
 """
 
 
@@ -149,46 +144,70 @@ class MergedTree(unittest.TestCase):
         self.assertFalse(got.ok)
         self.assertIn("none named, guards.sh exit 2", got.why)
 
-    def trim_run(self, out: str, code: int = 0) -> tuple[Any, str]:
-        if not (head := getattr(self, "trim_head", "")):
-            self.main_moves("factory/ci/guards.sh", TRIM_GUARDS_SH)
-            self.main_moves("factory/ci/trim_coverage.py", TRIM_PY)
-            head = self.trim_head = self.branch("other.txt", "mine\n")
-        args = self.tmp / "trim-args.txt"
-        env = {"TRIM_ARGS": str(args), "TRIM_OUT": out, "TRIM_CODE": str(code)}
-        with mock.patch.dict(os.environ, env):
-            got = self.check()(NUMBER, head)
-        main = sh("git", "rev-parse", "origin/main", cwd=self.repo)
-        self.assertEqual(args.read_text(encoding="utf-8"), f"--fewer {main}", "the gate reads main's side")
-        return got, Path(got.log).read_text(encoding="utf-8")
+    def ruff_run(self, **over: Any) -> tuple[Any, str]:
+        self.main_moves("factory/ci/guards.sh", RUFF_GUARDS_SH)
+        head = self.branch("other.txt", "mine\n")
+        check = land_conflict.MergedCheck(land_conflict.git_in(self.repo), folder=self.tmp / "merged", **over)
+        got = check(NUMBER, head)
+        return got, Path(got.log).read_text(encoding="utf-8") if got.log and Path(got.log).exists() else ""
 
-    def test_a_fallen_test_count_leaves_habits_to_ci_and_logs_it(self) -> None:
-        got, log = self.trim_run("fell=true")
+    def test_ruff_is_left_to_ci_and_the_other_guards_run(self) -> None:
+        # why: owner 12-21; ruff errors fail in CI only, so a ruff finding never stops make land
+        got, log = self.ruff_run()
         self.assertTrue(got.ok, got.why)
-        self.assertNotIn("--- habits", log)
-        self.assertIn("--- ruff (0s)", log)
+        self.assertNotIn("--- ruff", log)
         self.assertIn("--- rulings (0s)", log)
-        self.assertTrue(got.note.startswith("habits: not run on the merged tree; the test count fell"), got.note)
-        self.assertIn(got.note, log)
-        self.assertIn("CI's habits job", got.note)
+        self.assertIn("ruff: not run on the merged tree; its errors fail in CI only", got.note)
 
-    def test_a_held_test_count_runs_every_guard(self) -> None:
-        got, log = self.trim_run("fell=false")
+    def test_a_guard_list_that_does_not_come_runs_every_guard(self) -> None:
+        got, log = self.ruff_run(only=lambda *_: "")
         self.assertFalse(got.ok)
-        self.assertEqual(got.failed, ("habits",))
-        self.assertEqual(got.note, "")
-        self.assertIn("--- ruff (0s)", log)
+        self.assertEqual(got.failed, ("ruff",))
 
-    def test_a_failing_gate_runs_every_guard(self) -> None:
-        got, _ = self.trim_run("fell=true", code=1)
+    def test_a_tree_a_ci_guards_run_passed_is_not_checked_again(self) -> None:
+        # why: owner 12-20 Q4; the guards rerun at make land only when main moved after the PR's CI run
+        seen: list[str] = []
+        got, log = self.ruff_run(passed=lambda tree: seen.append(tree) or "CI run 42", only=lambda *_: "")
+        self.assertTrue(got.ok, got.why)
+        self.assertFalse(got.ran)
+        self.assertEqual("", log, "no guard ran")
+        self.assertIn("CI run 42 passed them on this merged tree", got.note)
+        self.assertEqual(1, len(seen))
+        self.assertEqual(40, len(seen[0]), "the merged tree's hash")
+
+    def test_a_tree_no_ci_run_passed_runs_the_guards(self) -> None:
+        got, _ = self.ruff_run(passed=lambda tree: "", only=lambda *_: "")
         self.assertFalse(got.ok)
-        self.assertEqual((got.failed, got.note), (("habits",), ""))
+        self.assertTrue(got.ran)
+        self.assertEqual(got.failed, ("ruff",))
 
-    def test_an_unreadable_gate_runs_every_guard(self) -> None:
-        for out in ("", "fell=maybe", "x fell=true"):
-            with self.subTest(out=out):
-                got, _ = self.trim_run(out)
-                self.assertEqual((got.failed, got.note), (("habits",), ""))
+
+class GuardsPassed(unittest.TestCase):
+    def lookup(self, code: int, out: str) -> tuple[str, list[str]]:
+        argv: list[str] = []
+
+        def fake(cmd: Any, **_kw: Any) -> subprocess.CompletedProcess[str]:
+            argv.extend(cmd)
+            return subprocess.CompletedProcess(cmd, code, out, "")
+
+        with mock.patch.object(land_conflict.subprocess, "run", fake):
+            return land_conflict.guards_passed("a" * 40), argv
+
+    def test_a_run_from_this_repository_skips_the_guards(self) -> None:
+        said, argv = self.lookup(0, "123\n")
+        self.assertEqual("CI run 123", said)
+        self.assertIn("name=guards-tree-" + "a" * 40, " ".join(argv))
+        self.assertIn("head_repository_id == .workflow_run.repository_id", " ".join(argv), "never a fork's run")
+        self.assertIn("(.expired | not)", " ".join(argv))
+
+    def test_no_artifact_a_failed_lookup_or_an_odd_answer_runs_them(self) -> None:
+        for code, out in ((0, ""), (1, "123"), (0, "not-a-run")):
+            with self.subTest(code=code, out=out):
+                self.assertEqual("", self.lookup(code, out)[0])
+
+    def test_a_lookup_that_cannot_start_runs_them(self) -> None:
+        with mock.patch.object(land_conflict.subprocess, "run", side_effect=OSError("no gh")):
+            self.assertEqual("", land_conflict.guards_passed("a" * 40))
 
 
 class LanderGate(unittest.TestCase):
@@ -231,15 +250,24 @@ class LanderGate(unittest.TestCase):
         self.assertIsNotNone(gh.merge_call())
         self.assertEqual(friction(self.tmp / "events"), [])
 
-    def test_habits_left_to_ci_is_said_and_auto_merge_still_waits_on_check(self) -> None:
+    def test_a_tree_ci_passed_is_said_and_arms_with_no_guards_passed_line(self) -> None:
         gh = FakeGitHub()
-        note = "habits: not run on the merged tree; the test count fell against cccccccccccc"
+        note = "guards: not run again; CI run 42 passed them on this merged tree cccccccccccc (main has not moved)"
+        code, out = self.run_land(gh, land_conflict.GuardRun(True, note=note, ran=False))
+        self.assertEqual(code, 0, out)
+        self.assertIn(note, out)
+        self.assertNotIn("guards passed on the merge", out)
+        self.assertIsNotNone(gh.merge_call())
+
+    def test_ruff_left_to_ci_is_said_and_auto_merge_still_waits_on_check(self) -> None:
+        gh = FakeGitHub()
+        note = "ruff: not run on the merged tree; its errors fail in CI only"
         code, out = self.run_land(gh, land_conflict.GuardRun(True, note=note))
         self.assertEqual(code, 0, out)
         self.assertIn(note, out)
         call = gh.merge_call()
         self.assertIsNotNone(call)
-        self.assertIn("--auto", call, "GitHub merges only once check, which needs the habits job, passes")
+        self.assertIn("--auto", call, "GitHub merges only once check, which needs the guards job, passes")
 
     def test_main_red_writes_one_friction_event(self) -> None:
         gh = FakeGitHub(main_conclusion="failure")

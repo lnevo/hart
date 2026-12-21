@@ -514,20 +514,23 @@ def land_copies(rel: str, text: str | None = None) -> list[str]:
 def main() -> int:
     try:
         problems = [p for rel in agent_files() for p in problems_in(rel)]
-        problems += [p for rel in cell_files() for p in long_cells(rel)]
+        # why: owner Q5 and lead 12-21; the growth parts (cell length, AGENTS.md grows) are notices, the rest fails
+        grown = [p for rel in cell_files() for p in long_cells(rel)]
         problems += [p for rel in land_doc_files() for p in land_copies(rel)]
         described = described_files()
         problems += nested_skills(described)
         problems += long_descriptions(described)
         problems += long_skills(described)
         problems += roster_gaps(roster_agents())
-        problems += agents_growth()
+        grown += agents_growth()
     except AgentDocsError as err:
         print(f"FAIL {err}")
-        return 1
+        return 2  # why: an error, kept apart from exit 1, a finding
+    for line in grown:
+        print(f"NOTICE: agent-docs: {line}")
     for line in problems:
         print(f"FAIL {line}")
-    if not problems:
+    if not problems and not grown:
         print(
             "OK: agent instructions point at real paths; no wiki table cell over "
             f"{MAX_CELL_WORDS} words; the make land steps only in {LAND_HOME}; no changed skill or agent "

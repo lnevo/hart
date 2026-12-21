@@ -18,9 +18,6 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/agent")
-from ready_tools import TRIM_GATE, count_fell, lines  # noqa: E402
-
 ROOT = hartlib.root.REPO_ROOT
 UPSTREAM = "origin/main"
 TIMEOUT = 60
@@ -28,7 +25,9 @@ SHOWN = 6
 GUARDS_TIMEOUT = 300
 MERGED_DIR = Path(os.environ.get("HART_LAND_LOGS") or Path.home() / ".cache/hart/land") / "merged"
 FAILED_GUARD = re.compile(r"^--- (\S+) FAILED", re.M)
-HABITS = "habits"
+CI_ONLY = ("ruff",)  # why: owner 12-21; ruff errors fail in CI only, never at make land
+# why: the artifact CI's guards job uploads for the merge commit's tree it passed (.github/workflows/check.yml)
+GUARDS_TREE = "guards-tree-"
 
 
 class MergedTreeError(Exception):
@@ -109,27 +108,39 @@ class GuardRun:
     seconds: float = 0.0
     log: str = ""
     note: str = ""
+    ran: bool = True  # why: False when a CI guards run passed on the same merged tree
 
 
 RunGuards = Callable[[Path, dict[str, str], Path], int]
-TrimOnly = Callable[[Path, dict[str, str], str], str]
+LandOnly = Callable[[Path, dict[str, str]], str]
+Passed = Callable[[str], str]
 
 
-def trim_only(tree: Path, env: dict[str, str], base: str) -> str:
-    # why: F44, CI's guards step: fell=true leaves habits to CI's habits job; an error or no fell=true runs them all
-    def out(*argv: str) -> str:
-        done = subprocess.run(argv, cwd=tree, env=env, capture_output=True, text=True, stdin=subprocess.DEVNULL,
-                              timeout=GUARDS_TIMEOUT)  # fmt: skip
-        return done.stdout if done.returncode == 0 else ""
-
+def land_only(tree: Path, env: dict[str, str]) -> str:
+    # why: the guards less CI_ONLY as a CHECK_ONLY pattern; a list that does not come runs them all (fails closed)
     try:
-        if not count_fell(out(*TRIM_GATE.argv[:-1], base)):
-            return ""
-        names = lines(out("bash", "factory/ci/guards.sh", "--names"))
+        done = subprocess.run(["bash", "factory/ci/guards.sh", "--names"], cwd=tree, env=env, capture_output=True,
+                              text=True, stdin=subprocess.DEVNULL, timeout=GUARDS_TIMEOUT)  # fmt: skip
     except (OSError, subprocess.SubprocessError):
         return ""
-    kept = [n for n in names if n != HABITS]
+    names = done.stdout.split() if done.returncode == 0 else []
+    kept = [n for n in names if n not in CI_ONLY]
     return "^(" + "|".join(kept) + ")$" if kept and len(kept) < len(names) else ""
+
+
+def guards_passed(tree: str) -> str:
+    # why: "" (run the guards) unless an unexpired guards-tree-<tree> artifact of a run from this repository exists;
+    # why: a failed lookup runs them, so an error never skips a guard
+    query = f"repos/{{owner}}/{{repo}}/actions/artifacts?name={GUARDS_TREE}{tree}&per_page=10"
+    jq = (f'.artifacts[] | select(.name == "{GUARDS_TREE}{tree}" and (.expired | not) and '
+          ".workflow_run.head_repository_id == .workflow_run.repository_id) | .workflow_run.id")  # fmt: skip
+    try:
+        done = subprocess.run(["gh", "api", query, "--jq", jq], cwd=ROOT, capture_output=True, text=True,
+                              stdin=subprocess.DEVNULL, timeout=TIMEOUT)  # fmt: skip
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    runs = done.stdout.split() if done.returncode == 0 else []
+    return f"CI run {runs[0]}" if runs and runs[0].isdigit() else ""
 
 
 def run_guards(tree: Path, env: dict[str, str], log: Path) -> int:
@@ -150,7 +161,8 @@ def failed_guards(text: str) -> tuple[str, ...]:
     return tuple(dict.fromkeys(m.group(1) for m in FAILED_GUARD.finditer(text)))
 
 
-def merged_tree(git: Git, number: int, head: str) -> tuple[str, str]:
+def merged_tree(git: Git, number: int, head: str) -> tuple[str, str, str]:
+    # why: (origin/main, the merge commit, its tree)
     for ref in ("main", f"refs/pull/{number}/head"):
         if git(["fetch", "--quiet", "origin", ref]).returncode != 0:
             raise MergedTreeError(f"git fetch origin {ref} failed")
@@ -165,7 +177,7 @@ def merged_tree(git: Git, number: int, head: str) -> tuple[str, str]:
     made = git(["commit-tree", lines[0], "-p", main, "-p", head, "-m", f"make land: merged-tree guards of #{number}"])
     if made.returncode != 0 or not made.stdout.strip():
         raise MergedTreeError(f"git commit-tree failed: {made.stderr.strip()}")
-    return main, made.stdout.strip()
+    return main, made.stdout.strip(), lines[0]
 
 
 def drop_worktree(git: Git, place: Path) -> None:
@@ -178,7 +190,8 @@ def drop_worktree(git: Git, place: Path) -> None:
 class MergedCheck:
     git: Git
     guards: RunGuards = run_guards
-    trim: TrimOnly = trim_only
+    only: LandOnly = land_only
+    passed: Passed | None = None  # why: None (the tests' default) always runs them; land.py's main sets guards_passed
     folder: Path = MERGED_DIR
     clock: Callable[[], float] = time.monotonic
 
@@ -191,19 +204,19 @@ def merged_guards(check: MergedCheck, number: int, head: str, body: str = "") ->
     start, place, log, note = clock(), folder / f"pr-{number}", folder / f"pr-{number}.log", ""
     try:
         folder.mkdir(parents=True, exist_ok=True)
-        main, merge = merged_tree(git, number, head)
+        main, merge, tree = merged_tree(git, number, head)
+        if check.passed and (run := check.passed(tree)):
+            note = f"guards: not run again; {run} passed them on this merged tree {tree[:12]} (main has not moved)"
+            return GuardRun(True, seconds=clock() - start, note=note, ran=False)
         drop_worktree(git, place)
         added = git(["worktree", "add", "--detach", "--quiet", str(place), merge])
         if added.returncode != 0:
             raise MergedTreeError(f"git worktree add failed: {added.stderr.strip()}")
         env = {k: v for k, v in os.environ.items() if k not in ("CI", "GITHUB_ACTIONS", "CHECK_ONLY")}
         env.update(CHECK_BASE=main, HART_PR_BODY=body)
-        if only := check.trim(place, env, main):
+        if only := check.only(place, env):
             env["CHECK_ONLY"] = only
-            note = (
-                f"habits: not run on the merged tree; the test count fell against {main[:12]}, so habits is left to "
-                "CI's habits job, which the check job requires (as CI's guards step does)"
-            )
+            note = f"{', '.join(CI_ONLY)}: not run on the merged tree; its errors fail in CI only"
         code = guards(place, env, log)
         if note:
             with log.open("a", encoding="utf-8") as out:

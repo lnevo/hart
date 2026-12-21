@@ -109,7 +109,7 @@ class SchematicCacheKeys(unittest.TestCase):
             for fallback in re.findall(r"^\s+(schematic-[^\n]*-)$", text, re.M):
                 with self.subTest(job=name, restore=fallback):
                     self.assertTrue(fallback.startswith("schematic-py${{ steps.python.outputs.python-version }}-"))
-        self.assertEqual(6, seen)
+        self.assertEqual(5, seen)  # why: the trim-measure job and its key went with the trim gate (PR #2958)
 
     def test_every_schematic_cache_key_in_check_yml_is_the_same(self) -> None:
         found = set(re.findall(r"key: (schematic-[^\n]+)", WORKFLOW.read_text(encoding="utf-8")))
@@ -212,7 +212,7 @@ def warm_step(text: str) -> str:
 
 class SchematicCacheWarm(unittest.TestCase):
     def test_every_job_that_runs_suites_on_the_cache_warms_it(self) -> None:
-        jobs_ = ((WORKFLOW, "schematic-warm"), (WORKFLOW, "shard"), (WORKFLOW, "trim-measure"), (NIGHTLY, "order"))
+        jobs_ = ((WORKFLOW, "schematic-warm"), (WORKFLOW, "shard"), (NIGHTLY, "order"))
         for workflow, name in jobs_:
             text = jobs(workflow)[name]
             with self.subTest(job=name):
@@ -224,12 +224,6 @@ class SchematicCacheWarm(unittest.TestCase):
                 for step_id in ids:
                     self.assertRegex(text, rf"id: {re.escape(step_id)}\n\s+uses: actions/cache(/restore)?@")
                 self.assertLess(text.index("key: schematic-"), text.index(WARM_NAME))
-
-    def test_trim_measure_installs_the_packages_before_the_warm_step(self) -> None:
-        text = jobs()["trim-measure"]
-        install = text.index("pip install -r ops/hart-ops/requirements-test.txt")
-        self.assertLess(install, text.index(WARM_NAME))
-        self.assertLess(text.index(WARM_NAME), text.index("trim_coverage.py"))
 
     def test_nightly_installs_the_packages_before_the_warm_step(self) -> None:
         text = jobs(NIGHTLY)["order"]

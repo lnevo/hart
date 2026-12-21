@@ -29,6 +29,11 @@
 #               path is in inputs or here, not both. A glob must match a tracked file. A scanner's globs are its
 #               script's own scan list (its SCAN_GLOBS; factory/audit/tests/test_manifest_scans.py keeps the two equal)
 #   reads_all   why the script reads every tracked file: only then may quiet_inputs hold "**/*" (public-text)
+#   runs_in     the one place the step runs (owner 12-20 Q4): hook, ready, ci or land; default ci. check.sh, CI's
+#               guards and make land's merged-tree guards take ci steps only; "ready" is make ready's own
+#               (factory/agent/ready_tools.py LIGHT)
+#   notice      a ratchet (owner 12-20 Q5): exit 1 prints the findings as a notice (a ::warning in CI) and passes;
+#               exit 2 or a traceback still fails. ci steps only
 # Every path is from the repo root and names a tracked file or folder, or a map node marked "local". Inputs and
 # outputs were filled once from the map's edges (2026-11-25): code the script imports or is called by is left out,
 # and a map node with no repo path (ext:...) is named in a comment instead.
@@ -410,8 +415,9 @@ desc = "Audit: no script outside hartlib names a layout data file (jmri/layouts/
 quiet_inputs = ["**/*.py"]
 
 # The domain boundaries of ADR-044: an import or repo path string that reaches into another domain's unpublished
-# files fails unless the starting list holds it; a listed one that no longer occurs fails, and the list may not grow
-# against the base commit (factory/audit/ratchet_base.py). It also runs domains.py's check, so every PR kind runs both.
+# files fails unless the starting list holds it; a listed one that no longer occurs fails; an import row the list gains
+# against the base commit (factory/audit/ratchet_base.py) is a notice (owner Q5), a path or write row still fails. It
+# also runs domains.py's check. It runs in CI's guards and on make land's merged tree, not in make ready (lead 12-21).
 [[step]]
 name = "boundaries"
 runner = "check"
@@ -419,7 +425,7 @@ group = "static"
 cmd = ["python3", "factory/audit/check_boundaries.py"]
 domain = "factory"
 label = "check_boundaries"
-desc = "Audit (ADR-044): each tracked CPython or Jython .py file's imports of repo modules (resolved against its folder, hartlib.root.use folders and hartlib) and string literals naming a tracked path or a one-domain folder; a reach into another domain fails unless the target is Core or published in domains.toml, the reach is a path read from a file its domain's free_reads names (Factory's checks and tests), or it is a row of boundaries_baseline.csv. A row no longer seen fails; the list may not grow against the base commit except by a renamed file's row or a row for a reach the base commit's copy of the file already made that is a crossing only under this PR's domains.toml, not the base commit's (each refused row says why); a hartlib import in a script that imports jmri or java fails, and domains.problems() runs. --list prints today's crossings."
+desc = "Audit (ADR-044): each tracked CPython or Jython .py file's imports of repo modules (resolved against its folder, hartlib.root.use folders and hartlib) and string literals naming a tracked path or a one-domain folder; a reach into another domain fails unless the target is Core or published in domains.toml, the reach is a path read from a file its domain's free_reads names (Factory's checks and tests), or it is a row of boundaries_baseline.csv. A row no longer seen fails; an import row added against the base commit is a NOTICE line and a path or write row fails, except a renamed file's row or a row for a reach the base commit's copy of the file already made that is a crossing only under this PR's domains.toml, not the base commit's (each such row says why); a hartlib import in a script that imports jmri or java fails, and domains.problems() runs. --list prints today's crossings."
 inputs = [
   { path = "factory/pipeline/map", label = "domains.toml", side = "check" },
   { path = "factory/audit/boundaries_baseline.csv", label = "starting list", side = "check" },
@@ -786,6 +792,7 @@ name = "py-sizes"
 runner = "check"
 group = "static"
 cmd = ["python3", "factory/audit/check_py_sizes.py"]
+notice = true
 domain = "factory"
 label = "check_py_sizes"
 desc = "Fails when a .py or .js file over 800 lines, or a .sh file over 500, is longer than at the base commit (CHECK_BASE, else the merge base with origin/main; a rename is measured against its source; a CPython file's base as check_ruff --fix writes it); warns at 90 percent of the limit."
@@ -801,6 +808,7 @@ name = "factory-ceiling"
 runner = "check"
 group = "static"
 cmd = ["python3", "factory/audit/check_factory_ceiling.py"]
+notice = true
 domain = "factory"
 label = "check_factory_ceiling"
 desc = "Fails when Factory's non-test Python lines (trim_score.py's count by domains.toml, each side's own copy) are higher than at the base commit (CHECK_BASE, else the merge base with origin/main) and the rows the change adds to factory_ceiling.csv give fewer lines than the rise or no reason; a base row changed or removed stops it. Prints base, head, delta and the files that grew most."
@@ -849,6 +857,7 @@ name = "habits"
 runner = "check"
 group = "static"
 cmd = ["python3", "factory/audit/check_habits.py"]
+notice = true
 domain = "factory"
 label = "check_habits"
 desc = "Fails when a tracked .py file's count of a code habit (lost traceback, dated owner note, source-text test, exit on import, exec-loaded part, repo-root climb from __file__, sys.path edit) rose above its own count at the base commit (a renamed file's: its source's; a new file's: 0, so a split's new part with a habit fails), or when its comments rose while the comment total rose too."
@@ -1033,15 +1042,15 @@ quiet_inputs = ["mypy.ini"]
 # ruff is a program, not Python: what it reads
 programs = { ruff = ["**/*.py", "ruff.toml", "requirements.txt", ".gitignore", "**/.gitignore"] }
 
-# mypy (mypy.ini): the strict folders must have no errors, and no other file's count may rise against the base
-# commit while the total rises. It lists files with git ls-files and extracts the base with git archive.
+# mypy (mypy.ini): the strict folders must have no errors; another file's count that rose against the base commit
+# while the total rose is a NOTICE line (owner Q5). It lists files with git ls-files and extracts the base with git archive.
 [[step]]
 name = "mypy"
 runner = "check"
 cmd = ["python3", "factory/audit/check_mypy.py"]
 domain = "factory"
 label = "check_mypy"
-desc = "mypy (mypy.ini) over the CPython files: the strict folders with no errors; every other file fails when its error count rose against the base commit (checked with this checkout's mypy.ini) and the total rose too."
+desc = "mypy (mypy.ini) over the CPython files: the strict folders with no errors (exit 1); every other file whose error count rose against the base commit (checked with this checkout's mypy.ini) while the total rose too is a NOTICE line, exit 0."
 # the file list comes from ruff.toml's excludes and Jython ignores and mypy.ini's exclude; the pin from requirements.txt
 quiet_inputs = ["mypy.ini", "ruff.toml", "requirements.txt"]
 # mypy runs as `python -m mypy` from the main checkout's .venv: it reads every .py file it checks and mypy.ini

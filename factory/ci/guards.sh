@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# The guards: the cheap static checks of factory/pipeline/checks.toml that fail most pull requests (the ratchets, the
-# name and data-file rules, the agent docs, the rulings), each a few seconds on a bare Python. One list for both
-# places they run first: CI's `guards` job (.github/workflows/check.yml), which cancels the run when one fails, and
-# factory/check.sh, which runs them before its job pool and stops on a failure (CHECK_GUARDS, there). Seconds, habits
+# The guards: the cheap static checks of factory/pipeline/checks.toml (the ratchets, which only give notices, the
+# name and data-file rules, the agent docs, the rulings), each a few seconds on a bare Python. One list for the
+# places they run: CI's `guards` job (.github/workflows/check.yml), which cancels the run when one fails,
+# factory/check.sh, which runs them before its job pool and stops on a failure (CHECK_GUARDS, there), and make land
+# on the merged tree when no guards run passed on that tree (factory/agent/land_conflict.py). Seconds, habits
 # being the longest: the Mac (M-series, warm) habits 9, the rest 0-2, 11 wall side by side; the WSL box (make remote)
 # habits 23; one 4-CPU GitHub runner (factory/ci/shard_weights.tsv) habits 13, the rest 0-2. mypy (13 s on the runner,
 # 17 s cold on the Mac) and public-text (16 s) stay check.sh pool jobs.
@@ -17,7 +18,9 @@
 #                                     any other HOW exits 2
 # Each name must be a step of the manifest (factory/pipeline/manifest.py jobs check --group static or --ungrouped);
 # one that is not stops the run with exit 2 before any guard runs. The exit is 1 when any guard failed.
-# A guard's heading is check.sh's: "--- <name> (Ns)" or "--- <name> FAILED (Ns)".
+# A guard's heading is check.sh's: "--- <name> (Ns)" or "--- <name> FAILED (Ns)", or "--- <name> NOTICE (Ns)" for a
+# notice step (a ratchet, `manifest.py notices`) that exited 1: its findings print, in CI as warnings, and it does not
+# fail the run (owner 12-20 Q5; factory/ci/notices.sh).
 set -uo pipefail
 GUARDS=(ruff py-sizes habits name-copies data-readers boundaries agent-docs rulings tracked-policy retired-paths docs-index hand-tables colour-literals action-pins)
 # CHECK_ONLY=<regex> (check.sh's, the light path's) keeps the guards whose name it matches, for both modes.
@@ -39,6 +42,11 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT" || exit 2
 HOPS_PY="${HOPS_PY:-python3}"
 source "$ROOT/tools/env/repo_python.sh"   # why: sets PY, the Python repo scripts run on (python3 on PATH can be another)
+source "$ROOT/factory/ci/notices.sh" || { echo "STOP: factory/ci/notices.sh did not load; no guard ran"; exit 2; }
+if ! NOTICES=" $("$PY" factory/pipeline/manifest.py notices | paste -sd' ' -) "; then
+  echo "STOP: factory/pipeline/manifest.py notices failed (its error is above); no guard ran"
+  exit 2
+fi
 lines=""
 for which in "--group static" --ungrouped; do
   # shellcheck disable=SC2086  # two words on purpose
@@ -99,14 +107,19 @@ stop=""
 if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
   stop="$("$PY" -c 'import secrets; print(secrets.token_hex(16))' 2>/dev/null)" || stop="hart$RANDOM$RANDOM$$"
 fi
-failed=()
+failed=() noticed=()
 for i in "${!picked[@]}"; do
   name="${GUARDS[$i]}"
   t="$(cat "$OUT/$i.time" 2>/dev/null)" || t="?"
-  rc="$(cat "$OUT/$i.rc" 2>/dev/null)" || rc=1
+  rc="$(cat "$OUT/$i.rc" 2>/dev/null)" || rc=missing  # why: a killed guard wrote no rc; is_notice takes only 1, so it fails closed
+  whole=0
   if [[ "$rc" == 0 ]]; then
     echo "--- $name (${t}s)"
     [[ -z "$STAMPS" ]] || : >"$STAMPS/$(stamp "${picked[$i]}")"
+  elif is_notice "$NOTICES" "$name" "$rc" "$OUT/$i.log"; then
+    echo "--- $name NOTICE (${t}s)"   # no stamp: the notice shows again on the next run
+    noticed+=("$name")
+    whole=1 rc=0
   else
     echo "--- $name FAILED (${t}s)"
     failed+=("$name")
@@ -115,6 +128,7 @@ for i in "${!picked[@]}"; do
   cat "$OUT/$i.log" 2>/dev/null
   [[ -z "$(tail -c 1 "$OUT/$i.log" 2>/dev/null)" ]] || echo
   [[ -z "$stop" ]] || echo "::$stop::"
+  [[ -z "$stop" || "$rc" != 0 ]] || notice_warnings "$name" "$OUT/$i.log" "$whole"
   [[ -z "$stop" || "$rc" == 0 ]] || echo "::error title=guard $name failed::its log is under \"--- $name FAILED\""
 done
 # Off CI each guard's run goes to the local timings log (factory/pipeline/step_timings.sh), as check.sh's jobs do: ok,
@@ -124,7 +138,7 @@ if [[ -z "${CI:-}" ]] && source factory/pipeline/step_timings.sh 2>/dev/null; th
   mode="$(step_timings_mode "${SCHEMATIC_CACHE:-}")"
   for i in "${!picked[@]}"; do
     res=failed
-    [[ "$(cat "$OUT/$i.rc" 2>/dev/null)" == 0 ]] && res=ok
+    [[ "$(cat "$OUT/$i.rc" 2>/dev/null)" == 0 || " ${noticed[*]-} " == *" ${GUARDS[$i]} "* ]] && res=ok
     [[ "$res" == ok ]] && grep -q "^${GUARDS[$i]}: current, skipped" "$OUT/$i.log" 2>/dev/null && res=skipped
     step_timing check "${GUARDS[$i]}" "$(cat "$OUT/$i.time" 2>/dev/null)" "$res" "$mode"
   done
@@ -133,4 +147,4 @@ if (( ${#failed[@]} > 0 )); then
   echo "guards FAILED: ${failed[*]}"
   exit 1
 fi
-echo "guards passed: ${GUARDS[*]}${STAMPS:+ ($skipped current, skipped)}"
+echo "guards passed: ${GUARDS[*]}${STAMPS:+ ($skipped current, skipped)}${noticed[*]:+; notices (do not block): ${noticed[*]}}"
