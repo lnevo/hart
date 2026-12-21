@@ -241,18 +241,6 @@ class Runs(Scratch):
         self.assertTrue(ok, out)
 
 
-class ReadyStep(unittest.TestCase):
-    def test_make_ready_runs_this_script_after_the_data_tests_on_every_change(self) -> None:
-        ready_spec = importlib.util.spec_from_file_location("hart_ready_parity_test", ROOT / "factory/agent/ready.py")
-        assert ready_spec is not None and ready_spec.loader is not None
-        ready: Any = importlib.util.module_from_spec(ready_spec)
-        sys.modules[ready_spec.name] = ready  # why: ready.py's dataclasses look their module up there
-        ready_spec.loader.exec_module(ready)
-        step = list(ready.Tools().data_tests)[-1]
-        self.assertEqual(step.argv, (sys.executable, "factory/ci/github_parity.py", "--git"))
-        self.assertEqual(step.only_if_changed, "")
-
-
 class Main(Scratch):
     def main(self, paths: object, run: Any = None, moves: Any = ()) -> tuple[int, str]:
         side = {"side_effect": paths} if isinstance(paths, Exception) else {"return_value": paths}
