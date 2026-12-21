@@ -1577,7 +1577,7 @@ label = "worktrees.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/worktrees.py"
-desc = "make wt: makes an agent worktree per task and sweeps merged ones; remove <path or folder> [--force-lock] (make wt-rm) removes one named worktree (worktree_remove.py); no pipeline file. sweep --json prints {lines, entries}: one entry per worktree judged (action removed, would remove, kept or waiting; path, branch, reason code such as locked, grace, dirty, busy, ignored (gitignored files removal would delete: worktree_git.ignored_why, asked again just before removal), rescue, rescue-failed, refused, stray; since, when that reason began, the merge or the last use; text), submodule entries with their repo."
+desc = "make wt: makes an agent worktree per task and sweeps merged ones; remove <path or folder> [--force-lock] [--save-patch] (make wt-rm) removes one named worktree (worktree_remove.py); no pipeline file. sweep --json prints {lines, entries}: one entry per worktree judged (action removed, would remove, kept or waiting; path, branch, reason code such as locked, grace, dirty, busy, ignored (gitignored files removal would delete: worktree_git.ignored_why, asked again just before removal), rescue, rescue-failed, refused, stray; since, when that reason began, the merge or the last use; text), submodule entries with their repo."
 links = [
   { to = "factory/repo/orient.py", label = "worktrees in progress" },
 ]
@@ -1597,6 +1597,14 @@ kind = "generator"
 status = "live"
 path = "factory/agent/worktree_rescue_head.py"
 desc = "make wt-rm's head pin: needed() is true when no remote branch and not origin/main holds the worktree's head; save_head() writes refs/rescue/<branch> (<folder name> when detached) with update-ref and an empty old value, tries <name>-<stamp> when the ref is taken by another commit, and returns the failure when neither can be written, so worktree_remove.py keeps the worktree."
+
+[[node]]
+id = "factory/agent/worktree_patch.py"
+label = "worktree_patch.py"
+kind = "generator"
+status = "live"
+path = "factory/agent/worktree_patch.py"
+desc = "make wt-rm --save-patch (SAVE_PATCH=1): open_pr() refuses a branch with an open PR (or when GitHub cannot be asked); save() writes the tree's tracked and untracked changes (git diff --binary HEAD, read through a temporary index) to ~/.cache/hart/worktree-patches/<folder>-<date>.patch and the untracked list with the commits not on origin/main to <folder>-<date>-commits.txt, and refuses an untracked file over 5 MB. worktree_remove.py then removes the tree through remove_saved, which checks the tree is unchanged."
 
 [[node]]
 id = "factory/agent/worktree_mirrors.py"

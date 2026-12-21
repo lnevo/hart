@@ -42,9 +42,14 @@ class RemoveNamed(unittest.TestCase):
         self.enterContext(mock.patch.dict(os.environ, {"HART_EVENTS_DIR": "off"}))  # why: never the real event log
         self.enterContext(mock.patch.object(WT, "ROOT", Path(self.main)))
 
-    def remove(self, target: str, force_lock: bool = False, cwd: str | None = None) -> tuple[bool, str]:
-        idle = WT.Busy([], me=os.getpid())  # why: no process scan; a test's own processes never sit in the tmp folder
-        return worktree_remove.remove_named(WT, target, force_lock, cwd or self.base, idle)
+    def remove(
+        self, target: str, force_lock: bool = False, cwd: str | None = None, save_patch: bool = False, busy=None
+    ) -> tuple[bool, str]:
+        idle = busy or WT.Busy([], me=os.getpid())  # why: no process scan; a test's own processes never sit in the tmp folder
+        self.patches = Path(self.base, "patches")
+        return worktree_remove.remove_named(
+            WT, target, force_lock, cwd or self.base, idle, save_patch=save_patch, patch_home=self.patches
+        )
 
     def push_branch(self) -> None:
         head = sh("git", "rev-parse", "HEAD", cwd=self.wt)
@@ -93,6 +98,62 @@ class RemoveNamed(unittest.TestCase):
         self.assertFalse(removed)
         self.assertIn("uncommitted or untracked", line)
         self.assertTrue(Path(self.wt, "notes.md").exists())
+
+    def save_remove(self, open_branches=frozenset(), **kw) -> tuple[bool, str]:
+        with mock.patch.object(worktree_remove.worktree_patch.worktree_rules, "open_branches", return_value=open_branches):
+            return self.remove("x", save_patch=True, **kw)
+
+    def test_save_patch_writes_the_changes_then_removes(self) -> None:
+        Path(self.wt, "f.txt").write_text("changed\n")
+        Path(self.wt, "new.txt").write_text("fresh\n")
+        self.push_branch()
+        removed, line = self.save_remove()
+        self.assertTrue(removed, line)
+        self.assertFalse(os.path.exists(self.wt))
+        (patch,) = self.patches.glob("x-*.patch")
+        text = patch.read_text()
+        self.assertIn("+changed", text)
+        self.assertIn("+fresh", text)
+        (notes,) = self.patches.glob("x-*-commits.txt")
+        self.assertIn("new.txt", notes.read_text())
+        self.assertIn(str(patch), line)
+
+    def test_without_the_flag_changes_still_refuse(self) -> None:
+        Path(self.wt, "new.txt").write_text("fresh\n")
+        removed, line = self.remove("x")
+        self.assertFalse(removed)
+        self.assertFalse(self.patches.exists())
+
+    def test_save_patch_refuses_an_open_pr_and_a_lock(self) -> None:
+        Path(self.wt, "new.txt").write_text("fresh\n")
+        removed, line = self.save_remove(open_branches=frozenset({BRANCH}))
+        self.assertFalse(removed)
+        self.assertIn("open PR", line)
+        removed, line = self.save_remove(open_branches=None)
+        self.assertFalse(removed)
+        self.lock("claude agent x (pid 1)")
+        with mock.patch.object(WT, "lock_held", return_value=True):
+            removed, line = self.save_remove()
+        self.assertFalse(removed)
+        self.assertIn("locked", line)
+        self.assertTrue(Path(self.wt, "new.txt").exists())
+        self.assertFalse(self.patches.exists())
+
+    def test_save_patch_refuses_a_process_in_the_tree(self) -> None:
+        Path(self.wt, "new.txt").write_text("fresh\n")
+        busy = WT.Busy([(os.getpid() + 1, self.wt)], me=os.getpid(), procs=lambda: {})
+        removed, line = self.save_remove(busy=busy)
+        self.assertFalse(removed)
+        self.assertIn("in use", line)
+        self.assertTrue(Path(self.wt, "new.txt").exists())
+
+    def test_save_patch_refuses_a_large_untracked_file(self) -> None:
+        with mock.patch.object(worktree_remove.worktree_patch, "MAX_UNTRACKED", 10):
+            Path(self.wt, "big.bin").write_bytes(b"x" * 100)
+            removed, line = self.save_remove()
+        self.assertFalse(removed)
+        self.assertIn("big.bin", line)
+        self.assertTrue(Path(self.wt, "big.bin").exists())
 
     def ignore(self, *patterns: str) -> None:
         Path(self.main, ".git/info/exclude").write_text("".join(f"{p}\n" for p in patterns))

@@ -5,8 +5,10 @@ from __future__ import annotations
 import functools
 import os
 import sys
+from pathlib import Path
 from types import ModuleType
 
+import worktree_patch
 import worktree_rescue_head
 import worktree_rules
 from worktree_busy import Busy
@@ -42,13 +44,15 @@ def lock_words(wt: ModuleType, tree) -> str:
     return f"locked by session pid {pid}, which is still running"
 
 
-def refusal(wt: ModuleType, tree, main: str, force_lock: bool, busy: Busy) -> str | None:
+def refusal(wt: ModuleType, tree, main: str, force_lock: bool, busy: Busy, save_patch: bool = False) -> str | None:
     # why: the sweep's own keep rules (worktrees.plan, why_open, Busy); a named removal skips only the merge test
     if tree.locked and not force_lock and wt.lock_held(tree):
         return f"{lock_words(wt, tree)}; FORCE_LOCK=1 lifts the lock"
     if wt.in_progress(tree.path):
         return "a rebase, merge, bisect or cherry-pick is stopped part way in it"
-    if wt.is_dirty(tree.path):  # why: only make ready's pr-body*.md counts as clean; remove_worktree drops it
+    if not save_patch and wt.is_dirty(
+        tree.path
+    ):  # why: only make ready's pr-body*.md counts as clean; remove_worktree drops it
         return "it has uncommitted or untracked changes"
     if why := ignored_why(tree.path):
         return why
@@ -56,7 +60,13 @@ def refusal(wt: ModuleType, tree, main: str, force_lock: bool, busy: Busy) -> st
 
 
 def remove_named(
-    wt: ModuleType, target: str, force_lock: bool = False, cwd: str | None = None, busy: Busy | None = None
+    wt: ModuleType,
+    target: str,
+    force_lock: bool = False,
+    cwd: str | None = None,
+    busy: Busy | None = None,
+    save_patch: bool = False,
+    patch_home: Path | None = None,
 ) -> tuple[bool, str]:
     # why: `wt` is the worktrees module (it imports this file lazily); its rules and the tests' patches apply here
     cwd = os.path.realpath(cwd or os.getcwd())
@@ -66,9 +76,16 @@ def remove_named(
     if wt.inside(tree.path, [cwd]):
         return False, f"kept {tree.path}: it holds the current folder; run make wt-rm from another checkout"
     busy = busy or Busy.scan()
-    why = refusal(wt, tree, main, force_lock, busy)
+    why = refusal(wt, tree, main, force_lock, busy, save_patch)
     if why:
         return False, f"kept {tree.path}: {why}"
+    changes = None
+    if save_patch:  # why: opt-in; the same refusals stand, and changes are written out before anything is removed
+        if why := worktree_patch.open_pr(tree, main):
+            return False, f"kept {tree.path}: {why}"
+        changes, why = worktree_patch.save(tree, main, home=patch_home)
+        if changes is None:
+            return False, f"kept {tree.path}: {why}"
     saved = None
     if worktree_rescue_head.needed(
         wt, tree, main
@@ -77,7 +94,7 @@ def remove_named(
         if saved is None:
             return False, f"kept {tree.path}: commits on no remote branch, and writing their rescue ref failed: {why}"
     tree.note = worktree_rules.Note(worktree_rules.NO_PR)  # why: branch_delete_flag then gives -D only once pushed
-    why, notes = wt.remove_one(tree, main, busy, Clock())
+    why, notes = wt.remove_one(tree, main, busy, Clock(), changes)
     if why:
         return False, f"kept {tree.path}: {why}" + (f"; its commits are pinned at {saved}" if saved else "")
     if not tree.branch:
@@ -90,11 +107,12 @@ def remove_named(
     pinned = (
         f"; its unpushed commits are also pinned at {saved} (git branch <name> {saved} restores them)" if saved else ""
     )
-    return True, f"removed {tree.path}; {gone}{pinned}" + "".join(f"; {n}" for n in notes)
+    patched = f"; its changes are saved at {changes.patch}" if changes else ""
+    return True, f"removed {tree.path}; {gone}{pinned}{patched}" + "".join(f"; {n}" for n in notes)
 
 
-def cli(wt: ModuleType, target: str, force_lock: bool) -> int:
-    removed, line = remove_named(wt, target, force_lock)
+def cli(wt: ModuleType, target: str, force_lock: bool, save_patch: bool = False) -> int:
+    removed, line = remove_named(wt, target, force_lock, save_patch=save_patch)
     print(line, file=None if removed else sys.stderr)
     return 0 if removed else 1
 

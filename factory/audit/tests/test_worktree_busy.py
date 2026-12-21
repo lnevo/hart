@@ -78,12 +78,20 @@ class Parse(unittest.TestCase):
                 self.assertEqual(WB.process_cwds(proc=proc), [(12, "/w/x")])
                 self.assertIsNone(WB.process_cwds(proc=proc / "gone"))
 
+    def test_the_callers_own_shell_in_it_says_to_cd_out(self) -> None:
+        table = {5: (6, "python worktrees.py"), 6: (1, "-zsh")}
+        why = WB.Busy([(6, "/w/x")], me=5, procs=lambda: table).why("/w/x")
+        self.assertIn("your shell is in it: cd out, then run again", why)
+        self.assertNotIn("runs in it", why)
+        other = WB.Busy([(7, "/w/x")], me=5, procs=lambda: table).why("/w/x")
+        self.assertEqual(other, "in use: process 7 runs in it")
+
     def test_no_scan_counts_every_worktree_busy(self) -> None:
         self.assertIn("no process scan", WB.Busy(None).why("/any"))
 
     def test_the_sweeps_own_process_does_not_count(self) -> None:
         self.assertIsNone(WB.Busy([(5, "/w/x")], me=5).why("/w/x"))
-        self.assertIn("process 6", WB.Busy([(6, "/w/x/sub")], me=5).why("/w/x"))
+        self.assertIn("process 6", WB.Busy([(6, "/w/x/sub")], me=5, procs=dict).why("/w/x"))
         self.assertIsNone(WB.Busy([(6, "/w/xy")], me=5).why("/w/x"), "a sibling folder is not inside")
 
     def test_an_agent_lock_make_ready_kept_after_was_is_still_an_agent_lock(self) -> None:
