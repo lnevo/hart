@@ -328,16 +328,10 @@ def file_facts(text: str) -> dict[str, list[typing.Any]]:
     return tree_facts(tree)
 
 
-def cached_facts(text: str, cache: scan_cache.ScanCache | None) -> dict[str, list[typing.Any]]:
+def facts_of(text: str, cache: scan_cache.ScanCache | None) -> dict[str, list[typing.Any]]:
     if cache is None:
         return file_facts(text)
-    key = fingerprint.key(text)
-    hit = cache.get(key)
-    if isinstance(hit, dict):
-        return hit
-    facts = file_facts(text)
-    cache.put(key, facts)
-    return facts
+    return cache.compute(fingerprint.key(text), lambda: file_facts(text), ("paths", "imports", "top"))
 
 
 def resolve(rel: str, facts: Mapping[str, list[typing.Any]], repo: Repo) -> tuple[list[Reach], list[str]]:
@@ -362,7 +356,7 @@ def crossings(
     for rel in sorted(texts):
         if repo.owner.get(rel, domains.NO_DOMAIN) == domains.NO_DOMAIN:
             continue
-        reaches, bad = resolve(rel, cached_facts(texts[rel], cache), repo)
+        reaches, bad = resolve(rel, facts_of(texts[rel], cache), repo)
         refused += bad
         found += [c for r in reaches if (c := repo.judge(r))]
     return found, refused

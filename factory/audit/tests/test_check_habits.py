@@ -248,6 +248,7 @@ class Ratchet(unittest.TestCase):
     def setUp(self) -> None:
         self.root = Path(os.path.realpath(self.enterContext(tempfile.TemporaryDirectory())))
         env = {k: v for k, v in os.environ.items() if k != "CHECK_BASE"}
+        env["HART_CACHE_DIR"] = self.enterContext(tempfile.TemporaryDirectory())
         self.enterContext(mock.patch.dict(os.environ, env, clear=True))
         (self.root / "tools").mkdir()
         git(self.root, "init", "-q")

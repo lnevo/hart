@@ -511,16 +511,9 @@ def read_texts(root: Path, files: Iterable[str]) -> dict[str, str]:
     return dict(sorted(texts.items()))
 
 
-def cached_count(cache: scan_cache.ScanCache | None, rel: str, text: str, imported: bool) -> dict[str, int]:
-    if cache is None:
-        return count_file(rel, text, imported)
-    key = fingerprint.key(rel, str(imported), text)
-    hit = cache.get(key)
-    if isinstance(hit, dict):
-        return hit
-    counts = count_file(rel, text, imported)
-    cache.put(key, counts)
-    return counts
+def counted(cache: scan_cache.ScanCache | None, rel: str, text: str, imported: bool) -> dict[str, int]:
+    make = lambda: count_file(rel, text, imported)  # noqa: E731
+    return cache.compute(fingerprint.key(rel, str(imported), text), make) if cache else make()
 
 
 def count_texts(
@@ -532,7 +525,7 @@ def count_texts(
     stems = imported_stems(texts)
     reuse = set(same) if known is not None else set()
     out = {
-        rel: (known or {}).get(rel, {}) if rel in reuse else cached_count(cache, rel, text, Path(rel).stem in stems)
+        rel: (known or {}).get(rel, {}) if rel in reuse else counted(cache, rel, text, Path(rel).stem in stems)
         for rel, text in texts.items()
     }
     return {rel: c for rel, c in out.items() if c}
