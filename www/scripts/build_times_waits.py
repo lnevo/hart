@@ -13,12 +13,6 @@ from build_times_util import iso
 WAIT_MIN = (
     30  # why: a gap under this is queue noise, not a wait anyone sat through; the timeline draws only longer ones
 )
-WAIT_KINDS = (
-    ("land", "make land, start to merge and main's run"),
-    ("capacity", "make ready held for a heavy, golden or Windows slot"),
-    ("load", "make ready held for the Mac's load to drop"),
-    ("ci-queue", "a GitHub run queued before it started"),
-)
 LOCAL_WAITS = {"heavy-slot": "capacity", "golden-slot": "capacity", "win-slot": "capacity", "heavy-load": "load"}
 # why: which of the three stations a "check" row belongs to by its via word (check.sh's CHECK_VIA); "ready" rows are make ready's checks step
 VIA_STATION = {"static": "static", "ready": "checks"}
