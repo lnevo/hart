@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import argparse
-import contextlib
 import fcntl
 import os
 import signal
@@ -76,6 +75,7 @@ def warm(source: Path, rev: str, gate: G.Gate | None = None, gold: ModuleType = 
 BUSY = "golden warm: another warm build waits or runs; nothing done"
 # why: Superintendent 19:33 on #2928; the p90 build is about 195 s, so a run past 15 minutes (slot wait included) is hung
 WARM_TIMEOUT_S = 900.0
+GROUP_GONE_S = 5.0  # why: SIGKILL repeats to the group until no process is left or this long passes
 KILL_GRACE_S = 10.0  # why: SIGTERM first, then SIGKILL for a process group that ignores it
 # why: a merge that lands while a build waits or runs finds the lock held; the holder builds the new tip after, bounded
 MAX_ROUNDS = 3
@@ -125,14 +125,24 @@ def run_slot(argv: Sequence[str], source: Path, timeout: float) -> int | None:
 
 
 def kill_group(proc: subprocess.Popen[bytes]) -> None:
-    for sig, grace in ((signal.SIGTERM, KILL_GRACE_S), (signal.SIGKILL, None)):
-        with contextlib.suppress(ProcessLookupError):
-            os.killpg(proc.pid, sig)
-        try:
-            proc.wait(timeout=grace)
-            return
-        except subprocess.TimeoutExpired:
-            continue
+    # why: the leader's exit is not the group's: a forked child can outlive it and keep a flock, so each signal waits for the group
+    try:
+        signal_until_gone(proc, signal.SIGTERM, KILL_GRACE_S)
+    finally:
+        signal_until_gone(proc, signal.SIGKILL, GROUP_GONE_S)
+
+
+def signal_until_gone(proc: subprocess.Popen[bytes], sig: int, limit: float) -> None:
+    # why: EPERM is how macOS reports a group with only zombies left; both errors mean no process is left to hold a lock
+    try:
+        os.killpg(proc.pid, sig)
+        end = time.monotonic() + limit
+        while time.monotonic() < end:
+            proc.poll()
+            os.killpg(proc.pid, 0)
+            time.sleep(0.02)
+    except (ProcessLookupError, PermissionError):
+        pass
 
 
 def note(log: Path, text: str) -> None:
