@@ -51,9 +51,7 @@ class RealDeclarations(unittest.TestCase):
         for kind in ("unit-jmri", "unit-jmri-scripts", "unit-schematic", "unit-cats", "unit-anyrail", "unit-wiring"):
             self.assertIn(kind, g.run)
 
-    def test_unit_hosts_reads_factory_agent_and_no_other_factory_code(self) -> None:
-        # why: its tests run make (test_redeploy_commit, test_win_run), which reads factory/mk; the runner group and
-        # factory/check.sh are in test_the_runner_files_run_every_gated_job
+    def test_unit_hosts_reads_factory_agent_mk_and_bin_and_no_other_factory_code(self) -> None:
         for path in ("factory/agent/capacity.py", "factory/mk/hosts.mk", "factory/bin/hart-python"):
             with self.subTest(path=path):
                 self.assertIn("unit-hosts", self.gate([path]).run)
