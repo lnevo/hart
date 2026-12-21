@@ -356,6 +356,9 @@ class Gate(Posting):
         log.write_text("\n".join(rows) + "\n", encoding="utf-8")
         self.assertEqual(timedelta(minutes=35), eta.typical_left("land", log))
         self.assertEqual(timedelta(minutes=57), eta.typical_left("ready", log))
+        rare = [*rows, "t\tready\tchecks\t1230\tok", "t\tready\tpr\t60\tok", "t\tready\tchecks\t1230\tok"]
+        log.write_text("\n".join([*rare, "t\tready\tremote\t1800\tok"]) + "\n", encoding="utf-8")
+        self.assertEqual(timedelta(minutes=57), eta.typical_left("ready", log))  # why: remote ran in 1 of 3 runs
         log.write_text("t\twait\tland-ci\t20\tok\n", encoding="utf-8")
         self.assertEqual(eta.MOVE_MIN, eta.typical_left("land", log))
 

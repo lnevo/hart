@@ -98,7 +98,7 @@ def typical_left(command: str, log: Path | None = None) -> timedelta:
 
     secs = sum(run_progress.past("wait", log).get(step, 0.0) for step in ("land-queue", "land-ci"))
     if command == "ready":
-        secs += sum(run_progress.past("ready", log).values())
+        secs += sum(run_progress.past("ready", log, common=0.5).values())  # why: a step most runs take
     if secs <= 0:
         return MOVE_BY
     return max(MOVE_MIN, timedelta(minutes=math.ceil(secs / 60)))
