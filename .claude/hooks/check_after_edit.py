@@ -19,6 +19,8 @@ are reported like a failed check, and a CPython file is rewritten with ruff form
 ruff cannot run (not installed, another version than requirements.txt pins) the
 hook says so on one line and does not block."""
 
+from __future__ import annotations
+
 import importlib.util
 import json
 import os

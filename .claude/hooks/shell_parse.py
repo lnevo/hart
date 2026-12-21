@@ -18,6 +18,8 @@ expands, but its value is not split into words), and ANSI_C for the `$` of a `$'
 expansion whose value the shell splits. Without it the words hold plain `$` and backticks.
 """
 
+from __future__ import annotations
+
 import itertools
 import re
 from collections.abc import Mapping, Sequence
