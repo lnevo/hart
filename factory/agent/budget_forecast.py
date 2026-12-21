@@ -14,7 +14,7 @@ from pathlib import Path
 import launch_log
 
 # why: the $200 grant renews on the 21st with no rollover; $15 reserve until noon on the 20th, empty by 19:00 that day; fixed dates, moved by hand at each renewal; the balance reading is in the config file, not here
-DAILY_CEILING = 25.0  # why: owner 2026-12-21: front-load the spend, at most this much a day
+DAILY_CEILING = 25.0  # why: unused credit is lost at renewal, so the spend may come early; at most this much a day
 RESERVE = 15.0
 RESERVE_UNTIL = "2027-01-20T12:00"
 USE_ALL_BY = "2027-01-20T19:00"
