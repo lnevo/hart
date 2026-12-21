@@ -25,6 +25,8 @@ SHOWN = 6
 GUARDS_TIMEOUT = 300
 MERGED_DIR = Path(os.environ.get("HART_LAND_LOGS") or Path.home() / ".cache/hart/land") / "merged"
 FAILED_GUARD = re.compile(r"^--- (\S+) FAILED", re.M)
+FINDING_LINES = 3  # why: per failed guard, in the land stop
+SUMMARY = re.compile(r"^guards (?:FAILED|passed)\b", re.M)
 CI_ONLY = ("ruff",)  # why: owner 12-21; ruff errors fail in CI only, never at make land
 # why: the artifact CI's guards job uploads for the merge commit's tree it passed (.github/workflows/check.yml)
 GUARDS_TREE = "guards-tree-"
@@ -161,6 +163,15 @@ def failed_guards(text: str) -> tuple[str, ...]:
     return tuple(dict.fromkeys(m.group(1) for m in FAILED_GUARD.finditer(text)))
 
 
+def findings(text: str, limit: int = FINDING_LINES) -> list[str]:
+    # why: the stop names what to fix, not only the log, which the next land run overwrites (#2944: rulings)
+    out: list[str] = []
+    for part in FAILED_GUARD.split(text)[2::2]:
+        body = SUMMARY.split(part.split("\n--- ", 1)[0], 1)[0].splitlines()[1:]
+        out += [line.strip() for line in body if line.strip() and not line.startswith("::")][:limit]
+    return out
+
+
 def merged_tree(git: Git, number: int, head: str) -> tuple[str, str, str]:
     # why: (origin/main, the merge commit, its tree)
     for ref in ("main", f"refs/pull/{number}/head"):
@@ -239,10 +250,11 @@ def merged_guards(check: MergedCheck, number: int, head: str, body: str = "") ->
         return GuardRun(True, seconds=seconds, log=str(log), note=note)
     failed = failed_guards(text)
     names = ", ".join(failed) or f"none named, guards.sh exit {code}"
+    found = "".join(f"\n  {line}" for line in findings(text.replace(note, "") if note else text))
     return GuardRun(
         False,
-        f"guard(s) failed on the merge of {head[:12]} with {UPSTREAM} at {main[:12]}: {names} (log: {log}). "
-        "In the PR's worktree: make sync-main, fix what the guard names, make ready",
+        f"guard(s) failed on the merge of {head[:12]} with {UPSTREAM} at {main[:12]}: {names} (log: {log}).{found}"
+        f"{chr(10) if found else ' '}In the PR's worktree: make sync-main, fix what the guard names, make ready",
         failed,
         seconds,
         str(log),

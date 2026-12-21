@@ -639,7 +639,6 @@ def decide(data: dict) -> int:
         # why: an id with no registry row is noted and skipped, so the checks after it still run
         if block_log.listed(rule, GUARD.hook):
             return refuse(data, GUARD, rule, "" if rule == "private-name" else command, why)
-    block_log.went_on(data, command)
     return 0
 
 

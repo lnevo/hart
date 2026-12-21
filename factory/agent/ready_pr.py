@@ -96,8 +96,8 @@ def check_bound(repo: Path, number: int) -> None:
         asked = f"make ready PR={number}" if number else "a new PR"
         raise ValueError(
             f"this folder continues PR #{held} (make sync-main PR={held}) and its branch holds that PR's unmerged "
-            f"commits, so {asked} would carry them: ship PR #{held}'s fixes with make ready PR={held}; "
-            "other work goes in its own worktree (make wt TOPIC=<topic>)"
+            f"commits, so {asked} would carry them: ship PR #{held}'s fixes with "
+            f'make ready PR={held} MSG="<what changed>"; other work goes in its own worktree (make wt TOPIC=<topic>)'
         )
 
 
@@ -142,9 +142,21 @@ def check_own(repo: Path, number: int, head: str, ref: str) -> None:
     )
 
 
+def own_branch(repo: Path, gh: Gh, valid: Callable[[str], object]) -> bool:
+    # why: make sync-main PR=N run on N's own branch binds it too; a plain make ready there ships to N and carries
+    # why: nothing (#2944 was refused and told to rerun with PR=N)
+    try:
+        held = bound(repo)
+        branch = git("branch", "--show-current", cwd=repo, error=ValueError, timeout=None)
+        return bool(held) and open_head(repo, gh, held, valid) == branch
+    except ValueError:
+        return False  # why: check_bound then reads the binding again and refuses with its reason
+
+
 def continued(repo: Path, gh: Gh, number: int, valid: Callable[[str], object]) -> str:
     if not number:
-        check_bound(repo, 0)
+        if not own_branch(repo, gh, valid):
+            check_bound(repo, 0)
         return ""
     head = open_head(repo, gh, number, valid)
     ref = fetch(repo, head)

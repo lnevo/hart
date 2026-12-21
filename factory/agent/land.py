@@ -504,7 +504,8 @@ class Lander(Waits):
                     events.append("land", reason, pr=number, exit=code, head=self.stop_head, folder=self.events_folder)
             except (OSError, ValueError, ImportError) as e:
                 self.say(f"status event not written: {e}")
-        if self.merged_sha and self.lane:  # why: lane agents leave project pages to the lead (P-L43)
+        # why: lane agents leave project pages to the lead (P-L43); unowned (one-off work) has no page
+        if self.merged_sha and self.lane and self.lane[0] != "unowned":
             self.say(f"Lane {self.lane[1]} merged: update its row in wiki/projects/{self.lane[0]}.md")
         time_to_land.landed(number, code == 0 and bool(self.merged_sha), time_to_land.cause_of(reason))
         self.say(f"land of #{number} ended with exit {code}: {reason}")

@@ -528,54 +528,24 @@ class ReviewRoundThree(unittest.TestCase):
                 self.assertTrue(sub.problem(command).startswith("[gh-write]"), command)
 
 
-class WentOn(unittest.TestCase):
-    def setUp(self) -> None:
+class AfterABlock(unittest.TestCase):
+    def test_main_guard_allows_the_alternative_and_writes_nothing_beside_the_log(self) -> None:
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        self.log = Path(tmp.name, "blocks.jsonl")
-        self.enterContext(mock_env(HART_BLOCK_LOG=str(self.log)))
-        self.block_log = load(ROOT / ".claude/hooks/block_log.py", "hart_block_log_went_on")
-
-    def block(self, seconds_ago: int, session: str = "s1", command: str = "git push -f origin x") -> str:
-        at = (datetime.datetime.now().astimezone() - datetime.timedelta(seconds=seconds_ago)).isoformat()
-        row = {"at": at, "hook": "main_guard", "rule": "force-push", "session": session, "command": command}
-        with self.log.open("a", encoding="utf-8") as f:
-            f.write(json.dumps(row) + "\n")
-        return at
-
-    def rows(self) -> list[dict]:
-        path = Path(self.block_log.went_on_path())
-        return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()] if path.exists() else []
-
-    def test_the_same_act_allowed_next_writes_one_row_per_block(self) -> None:
-        at = self.block(30)
-        self.assertFalse(self.block_log.went_on({"session_id": "s1"}, "ls"))
-        self.assertTrue(self.block_log.went_on({"session_id": "s1"}, "git push origin x"))
-        self.assertFalse(self.block_log.went_on({"session_id": "s1"}, "git push origin y"))
-        row = self.rows()[0]
-        self.assertEqual(
-            (row["session"], row["after"], row["hook"], row["block_at"]), ("s1", "force-push", "main_guard", at)
-        )
-
-    def test_an_old_block_another_session_or_the_same_command_writes_none(self) -> None:
-        self.block(400)
-        self.assertFalse(self.block_log.went_on({"session_id": "s1"}, "git push origin x"))
-        self.block(10, session="s2")
-        self.assertFalse(self.block_log.went_on({"session_id": "s1"}, "git push origin x"))
-        self.block(5, command="git push -f")
-        self.assertFalse(self.block_log.went_on({"session_id": "s1"}, "git push -f"))
-        self.assertFalse(self.block_log.went_on({}, "git push"))
-        self.assertEqual(self.rows(), [])
-
-    def test_main_guard_writes_the_row_when_it_allows_the_call(self) -> None:
-        self.block(20)
-        guard = load(MAIN_GUARD, "hart_main_guard_went_on")
+        log = Path(tmp.name, "blocks.jsonl")
+        at = (datetime.datetime.now().astimezone() - datetime.timedelta(seconds=20)).isoformat()
+        row = {"at": at, "hook": "main_guard", "rule": "force-push", "session": "s1", "command": "git push -f origin x"}
+        log.write_text(json.dumps(row) + "\n", encoding="utf-8")
+        guard = load(MAIN_GUARD, "hart_main_guard_after_block")
         repo = git_repo(self)
         subprocess.run(["git", "-C", repo, "checkout", "-q", "-b", "agent/claude/x"], check=True)
         payload = json.dumps({"tool_input": {"command": "git push origin x"}, "cwd": repo, "session_id": "s1"})
-        with mock.patch.object(sys, "stdin", io.StringIO(payload)), mock_env(CLAUDE_PROJECT_DIR=repo):
+        with (
+            mock.patch.object(sys, "stdin", io.StringIO(payload)),
+            mock_env(CLAUDE_PROJECT_DIR=repo, HART_BLOCK_LOG=str(log)),
+        ):
             self.assertEqual(guard.main(), 0)
-        self.assertEqual([r["after"] for r in self.rows()], ["force-push"])
+        self.assertEqual(sorted(p.name for p in Path(tmp.name).iterdir()), ["blocks.jsonl"])
 
 
 if __name__ == "__main__":

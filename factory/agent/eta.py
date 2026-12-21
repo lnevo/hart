@@ -107,7 +107,10 @@ def typical_left(command: str, log: Path | None = None) -> timedelta:
 def move(found: lanes.ProjectEtas, lid: str, now: datetime, folder: Path | None, left: timedelta) -> list[str]:
     # why: a passed ETA never stops work; it moves forward and the dashboard shows the new one (R56)
     slug, shown = found.project, found.shown(now)
-    late = [e for e in found.late(now) if not e.lane or e.lane.casefold() == lid.casefold()]
+    # why: unowned is one-off work with no lead, so its head ETA belongs to no lane: a one-off moves only its own
+    # why: lane's ETA (each one-off land re-posted a lane-less unowned ETA that passed again minutes later)
+    head = slug != events.UNOWNED
+    late = [e for e in found.late(now) if (head and not e.lane) or e.lane.casefold() == lid.casefold()]
     # why: the project's head is this lane's ETA when the project shows it; else the project's own ETA moves
     mine = shown is not None and shown.lane.casefold() == lid.casefold()
     moved: dict[str, str] = {}

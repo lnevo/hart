@@ -116,6 +116,27 @@ class ContinuePr(ReadyCase):
         self.assertEqual(head, sh("git", "rev-parse", "HEAD", cwd=self.wt))
         self.assertFalse(any(c[:2] == ["pr", "create"] for c in self.gh.calls))
 
+    def test_a_plain_ready_on_the_bound_prs_own_branch_ships_to_it(self) -> None:
+        sh("git", "fetch", "-q", "origin", f"+refs/heads/{LANE}:refs/remotes/origin/{LANE}", cwd=self.wt)
+        sh("git", "checkout", "-q", "-B", LANE, f"origin/{LANE}", cwd=self.wt)
+        P.bind(self.wt, 7, f"origin/{LANE}")
+        self.change()
+        shipped = self.ship()
+        self.assertEqual(7, shipped.pr)
+        self.assertEqual(shipped.head, sh("git", "rev-parse", f"origin/{LANE}", cwd=self.wt))
+        self.assertFalse(any(c[:2] == ["pr", "create"] for c in self.gh.calls))
+
+    def test_a_fix_with_no_msg_names_the_whole_next_command(self) -> None:
+        self.merge_lane()
+        self.change()
+        req = R.Request(("a.txt",), "", "", "Fixed the finding.", pr=7)
+        with self.assertRaisesRegex(
+            R.ReadyError,
+            r'MSG is needed to commit FILES \(a.txt\): run the same make ready \(PR=7\) again with MSG="<what changed>" '
+            r"added, keeping its FILES",
+        ):
+            R.ready(self.wt, req, self.tools())
+
     def test_once_the_pr_is_on_main_the_folder_ships_new_work(self) -> None:
         self.bind_lane()
         sh("git", "push", "-q", "origin", f"origin/{LANE}:refs/heads/main", cwd=self.wt)

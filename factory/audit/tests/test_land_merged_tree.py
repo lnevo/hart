@@ -34,7 +34,10 @@ from ready_text import PrView  # noqa: E402
 setUpModule, tearDownModule = land_case.setUpModule, land_case.tearDownModule
 NUMBER = 12
 GUARDS_SH = """#!/usr/bin/env bash
-if [[ -e branch.txt ]]; then echo "--- new-limit FAILED (0s)"; echo "guards FAILED: new-limit"; exit 1; fi
+if [[ -e branch.txt ]]; then
+  echo "--- other (0s)"; echo "--- new-limit FAILED (0s)"; echo "FAIL branch.txt:1: over the new limit"
+  echo "guards FAILED: new-limit"; exit 1
+fi
 echo "--- new-limit (0s)"; echo "guards passed: new-limit"
 """
 # why: guards.sh's CHECK_ONLY and --names, with a ruff that fails
@@ -107,6 +110,7 @@ class MergedTree(unittest.TestCase):
         self.assertEqual(got.failed, ("new-limit",))
         self.assertIn(f"guard(s) failed on the merge of {head[:12]} with origin/main at", got.why)
         self.assertIn("new-limit (log: ", got.why)
+        self.assertIn(").\n  FAIL branch.txt:1: over the new limit\nIn the PR's worktree", got.why)
         self.assertNotIn("conflicts with main", got.why, "merge_flow would count it as a collision")
         sh("git", "fetch", "-q", "origin", cwd=self.repo)
         alone = self.tmp / "alone"

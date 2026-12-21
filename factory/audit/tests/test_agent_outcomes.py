@@ -252,8 +252,6 @@ class Collect(unittest.TestCase):
             {"at": "2026-11-20T11:00:00-05:00", "hook": "main_guard", "rule": "main-checkout"},
         ]
         self.blocks.write_text("".join(json.dumps(r) + "\n" for r in rows) + "not json\n", encoding="utf-8")
-        went = {"at": "2026-12-05T10:01:00-05:00", "session": UUID, "after": "git-write", "block_at": rows[0]["at"]}
-        (self.root / "went_on.jsonl").write_text(json.dumps(went) + "\n", encoding="utf-8")
         self.folder = self.root / "transcripts"
         self.folder.mkdir()
         line = turn_line("t1", "P-L18 build", "2026-12-05T15:00:00Z")
@@ -282,9 +280,9 @@ class Collect(unittest.TestCase):
         )
         self.assertEqual(
             blocks["by_guard"],
-            {"subagent_guard: git-write": {"blocks": 2, "sessions": 1, "went_on": 0.5, "verdict": ""}},
+            {"subagent_guard: git-write": {"blocks": 2, "sessions": 1, "repeated": 0.0, "verdict": ""}},
         )
-        self.assertIn("subagent_guard: git-write | 2 | 1 | 50% | -", ao.guard_lines(blocks["by_guard"]))
+        self.assertIn("subagent_guard: git-write | 2 | 1 | 0% | -", ao.guard_lines(blocks["by_guard"]))
         self.assertEqual(got["unreadable"], {"blocks": 1, "block_sorting": 0, "turn_limits": 0})
         self.assertEqual(got["turn_limits"], {"total": 1, "by_agent": {"P-L18 build (80 turns)": 1}})
         self.assertEqual(got["not_measured"], {})
@@ -311,17 +309,25 @@ class Collect(unittest.TestCase):
         self.assertEqual(got.by_rule, {"subagent_guard: git-write": {"unknown": 2}})
         self.assertEqual(got.false_by_day, {"2026-12-05": 0})
 
-    def test_ten_blocks_mostly_gone_on_say_fix_the_match(self) -> None:
+    def test_ten_blocks_mostly_repeated_say_fix_the_match(self) -> None:
         rows = [
             {"at": f"2026-12-05T10:{m:02d}:00-05:00", "hook": "main_guard", "rule": r, "session": UUID}
             for r in ("kill-shared-name", "layout-command")
             for m in range(10)
         ]
-        went = [{"session": UUID, "block_at": r["at"]} for r in rows]
-        got = ao.guard_outcomes(rows, went, SINCE)
+        got = ao.guard_outcomes(rows, SINCE)
         self.assertEqual(got["main_guard: kill-shared-name"]["verdict"], "fix the match or remove")
         self.assertEqual(got["main_guard: layout-command"]["verdict"], "fix the match")
-        self.assertEqual(ao.guard_outcomes(rows, [], SINCE)["main_guard: layout-command"]["verdict"], "")
+        spaced = [{**r, "at": f"2026-12-05T{10 + m % 10:02d}:00:00-05:00"} for m, r in enumerate(rows)]
+        self.assertEqual(ao.guard_outcomes(spaced, SINCE)["main_guard: layout-command"]["verdict"], "")
+
+    def test_running_the_alternative_is_not_a_repeat(self) -> None:
+        # why: the alternative (git push after a blocked git push -f) is allowed, so it writes no block row
+        block = {"at": "2026-12-05T10:00:00-05:00", "hook": "main_guard", "rule": "force-push", "session": UUID}
+        other = {**block, "at": "2026-12-05T10:01:00-05:00", "session": "1d1001cf-1c28-4e41-9492-576a7e2a6703"}
+        again = {**block, "at": "2026-12-05T10:05:00-05:00"}
+        self.assertEqual(ao.guard_outcomes([block, other], SINCE)["main_guard: force-push"]["repeated"], 0.0)
+        self.assertEqual(ao.guard_outcomes([block, again], SINCE)["main_guard: force-push"]["repeated"], 0.5)
 
     def test_a_source_that_fails_is_named_not_counted(self) -> None:
         def fetch(since: str) -> list[dict[str, Any]]:
