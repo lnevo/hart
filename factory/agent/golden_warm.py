@@ -133,7 +133,10 @@ def kill_group(proc: subprocess.Popen[bytes]) -> str:
         gone = signal_until_gone(proc.pid, signal.SIGTERM, KILL_GRACE_S)
     finally:
         gone = gone or signal_until_gone(proc.pid, signal.SIGKILL, GROUP_GONE_S)
-        proc.poll()
+        try:  # why: macOS answers EPERM while the leader is still exiting, so it may not be a zombie yet when the group counts as gone
+            proc.wait(timeout=1)
+        except subprocess.TimeoutExpired:
+            pass
     return "" if gone else f", but process group {proc.pid} still had live processes {GROUP_GONE_S:g} s after SIGKILL"
 
 
@@ -144,7 +147,9 @@ def signal_until_gone(pgid: int, sig: int, limit: float) -> bool:
         os.killpg(pgid, sig)
     except (ProcessLookupError, PermissionError):
         return True
-    while group_alive(pgid):
+    # why: ps -A is not one snapshot, so a fork during a listing can be missed; gone needs two listings in a row
+    misses = 0
+    while (misses := 0 if group_alive(pgid) else misses + 1) < 2:
         if time.monotonic() >= end:
             return False
         time.sleep(0.05)
@@ -158,8 +163,9 @@ def group_alive(pgid: int) -> bool:
     except (ProcessLookupError, PermissionError):
         return False
     try:
-        rows = subprocess.run(["ps", "-A", "-o", "pgid=,stat="], capture_output=True, text=True, check=True).stdout
-    except (OSError, subprocess.CalledProcessError):
+        ps = ["ps", "-A", "-o", "pgid=,stat="]
+        rows = subprocess.run(ps, capture_output=True, text=True, check=True, timeout=2).stdout
+    except (OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired):
         return True
     return any(f[0] == str(pgid) and f[1][0] not in "ZX" for f in (r.split() for r in rows.splitlines()) if len(f) == 2)
 

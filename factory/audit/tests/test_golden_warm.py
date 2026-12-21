@@ -279,6 +279,21 @@ class KillGroup(unittest.TestCase):
         with mock.patch.object(W.subprocess, "run", side_effect=OSError("no ps")):
             self.assertTrue(W.group_alive(proc.pid))
 
+    def test_a_ps_that_exits_non_zero_or_times_out_counts_as_alive(self) -> None:
+        proc = self.spawn("import time; time.sleep(60)")
+        for err in (subprocess.CalledProcessError(1, "ps"), subprocess.TimeoutExpired("ps", 2)):
+            with mock.patch.object(W.subprocess, "run", side_effect=err) as run:
+                self.assertTrue(W.group_alive(proc.pid))
+            self.assertEqual(2, run.call_args.kwargs["timeout"])
+
+    def test_gone_needs_two_listings_in_a_row(self) -> None:
+        # why: ps -A can miss a process forked during the listing, so one empty listing is not enough
+        proc = self.spawn("import time; time.sleep(60)")
+        answers = iter([False, True, False, False])
+        with mock.patch.object(W, "group_alive", lambda _pgid: next(answers)), mock.patch.object(W.time, "sleep"):
+            self.assertTrue(W.signal_until_gone(proc.pid, 0, 5.0))
+        self.assertEqual([], list(answers))
+
 
 if __name__ == "__main__":
     unittest.main()
