@@ -2,11 +2,11 @@
 
 Status: not started (waiting on the Superintendent's go and the guard cut, #2956 and #2958)
 
-Lead: Relief session 4b6839d1 hands this page to the next lead.
-
 Goal: Agents lose less time to process friction: late guards, stale ETAs, one-off prompts, cloud branches and noisy tools. Each lane ends with a test, and the friction is measured before and after where the code card allows.
 
 ## Why
+
+Relief session 4b6839d1 hands this page to the next lead.
 
 The agent experience is a mess after the process, rules and guard cleanup; the question was how to help, and the answer on 2026-12-21 was yes. The Relief session saw these on 2026-12-20 and 21:
 
