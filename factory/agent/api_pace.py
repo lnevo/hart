@@ -11,6 +11,7 @@ import os
 import re
 import subprocess
 import sys
+from typing import NamedTuple
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
@@ -37,7 +38,12 @@ STARTUP_WAIT = 3.0
 NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,40}")  # why: the launcher's own --name rule
 LAUNCHER_KEYS = ("agent", "model", "max_turns", "project", "lane", "what", "brief")
 QUEUE_KEYS = {"name", "budget", "prompt_file", "after", "hold", "runner", *LAUNCHER_KEYS}
-RUNNERS = ("cloud", "windows", "mac", "api")  # why: cloud > windows > mac > api, written on the job by whoever posts it; the queue takes only api
+RUNNERS = (
+    "cloud",
+    "windows",
+    "mac",
+    "api",
+)  # why: cloud > windows > mac > api, written on the job by whoever posts it; the queue takes only api
 MAX_RUNNING = 2  # why: replaces one at a time; the caps of the jobs running now count against the day (committed)
 UNKNOWN_CAP = 50.0  # why: a running job whose budget cannot be read counts at the most a job may be given
 LAUNCHER = "tools/api-jobs/claude-api-job"
@@ -157,12 +163,15 @@ def default_total_cap() -> float:
     return float(os.environ.get("API_JOBS_TOTAL_CAP", 200))
 
 
-def over_cap(
-    now: datetime, reading: Reading, launches: Rows, cap: float, total_cap: float, committed: float = 0.0
-) -> str | None:
+class Caps(NamedTuple):
+    job: float  # why: this job's budget
+    total: float  # why: the launcher's --total-cap
+
+
+def over_cap(now: datetime, d: budget_forecast.Daily, caps: Caps, committed: float = 0.0) -> str | None:
     # why: like with like: today's real spend plus the caps of the jobs running (no End row yet) plus this job's cap
-    # why: against today's budget, the --total-cap and the reserve floor
-    d = budget_forecast.daily(launches, now, reading)
+    # why: against today's budget, the --total-cap and the reserve floor; d is budget_forecast.daily() for today
+    cap, total_cap = caps
     floor = budget_forecast.RESERVE if now < _time("RESERVE_UNTIL", now) else 0.0
     held = f" + ${committed:.2f} for the jobs running" if committed else ""
     if d.left - committed - cap < floor:
@@ -184,7 +193,9 @@ def decide(now: datetime, reading: Reading | str, launches: Rows, q: QueueState)
     if now >= _time("USE_ALL_BY", now):
         return Decision(HOLD, balance, line, "-", "past the use-all deadline")
     if len(q.running) >= MAX_RUNNING:
-        return Decision(HOLD, balance, line, "-", f"at most {MAX_RUNNING} jobs at once; running: {', '.join(q.running)}")
+        return Decision(
+            HOLD, balance, line, "-", f"at most {MAX_RUNNING} jobs at once; running: {', '.join(q.running)}"
+        )
     # why: the queue is read (gh pr view per after PR) only once the cheap holds above have passed
     head, skipped = q.pick()
     shown = [s.text() for s in skipped[:SHOWN_SKIPS]] + [f"+{len(skipped) - SHOWN_SKIPS} more"] * (
@@ -195,7 +206,7 @@ def decide(now: datetime, reading: Reading | str, launches: Rows, q: QueueState)
         # why: a job waiting for a PR will start once it merges, so the pace holds; jobs held by hand, unreadable or of another runner leave it idle
         waiting = any(s.waits_for for s in skipped)
         return Decision(HOLD if waiting else IDLE, balance, line, "-", f"nothing ready{passed}")
-    if why := over_cap(now, reading, launches, head.budget, default_total_cap(), q.committed):
+    if why := over_cap(now, d, Caps(head.budget, default_total_cap()), q.committed):
         return Decision(HOLD, balance, line, head.name, why)
     go, why = q.gate()
     if not go:
@@ -204,17 +215,15 @@ def decide(now: datetime, reading: Reading | str, launches: Rows, q: QueueState)
     return Decision(LAUNCH, balance, line, head.name, f"today ${today:.2f} with this cap, of ${line:.2f}{passed}")
 
 
-def admit(
-    now: datetime, reading: Reading | str, launches: Rows, cap: float, total_cap: float, committed: float = 0.0
-) -> Decision:
+def admit(now: datetime, reading: Reading | str, launches: Rows, caps: Caps, committed: float = 0.0) -> Decision:
     # why: the launcher's own check for any launch, queued or by hand; balance is what is left, line is today's budget
     if why := unusable(now, reading, launches):
         return Decision(REFUSE, None, None, "-", why)
     assert isinstance(reading, Reading)  # why: unusable() returned the text for a str reading
     d = budget_forecast.daily(launches, now, reading)
-    if why := over_cap(now, reading, launches, cap, total_cap, committed):
+    if why := over_cap(now, d, caps, committed):
         return Decision(REFUSE, d.left, d.budget, "-", why)
-    today = d.spent + committed + cap
+    today = d.spent + committed + caps.job
     return Decision(LAUNCH, d.left, d.budget, "-", f"today ${today:.2f} with this cap, of ${d.budget:.2f}")
 
 
@@ -265,7 +274,9 @@ def check_launch(cap: float, total_cap: float, name: str, now: datetime, record:
     # why: called by tools/api-jobs/claude_api_job.py before any job folder; a refusal is a pace line in the launch log
     log = launch_log.log_path()
     running = _running(jobs_dir(), now, name)  # why: not the job asking, so a queued job does not count against itself
-    d = replace(admit(now, reading_now(now), launch_log.read(log)[0], cap, total_cap, sum(running.values())), job=name)
+    d = replace(
+        admit(now, reading_now(now), launch_log.read(log)[0], Caps(cap, total_cap), sum(running.values())), job=name
+    )
     if d.action == LAUNCH and len(running) >= MAX_RUNNING:
         d = replace(d, action=REFUSE, reason=f"at most {MAX_RUNNING} jobs at once; running: {', '.join(running)}")
     if record and d.action != LAUNCH:
@@ -275,6 +286,13 @@ def check_launch(cap: float, total_cap: float, name: str, now: datetime, record:
 
 def parse_job(source: Path) -> Job:
     return job_from(json.loads(source.read_text(encoding="utf-8")), source.name, source)
+
+
+def _check_flags(label: str, hold: object, runner: object) -> None:
+    if not isinstance(hold, bool):
+        raise ValueError(f"{label}: hold must be true or false")
+    if runner is not None and not isinstance(runner, str):
+        raise ValueError(f"{label}: runner must be one of {', '.join(RUNNERS)}")
 
 
 def job_from(data: object, label: str, source: Path) -> Job:
@@ -291,10 +309,7 @@ def job_from(data: object, label: str, source: Path) -> Job:
         raise ValueError(f"{label}: prompt_file must be an absolute path to a file")
     if not isinstance(after, list) or not all(type(n) is int and n > 0 for n in after):
         raise ValueError(f"{label}: after must be a list of PR numbers")
-    if not isinstance(hold, bool):
-        raise ValueError(f"{label}: hold must be true or false")
-    if runner is not None and not isinstance(runner, str):
-        raise ValueError(f"{label}: runner must be one of {', '.join(RUNNERS)}")
+    _check_flags(label, hold, runner)
     args = ["--name", name, "--budget", f"{budget:.2f}", "--prompt-file", prompt]
     for key in LAUNCHER_KEYS:
         value = data.get(key)
@@ -314,7 +329,7 @@ def _order(item: Path) -> tuple[int, int, str]:
 
 def next_job(base: Path, merged: MergedCheck) -> Picked:
     # why: the first file in order that is ready; a file that is held, waits for a PR, is unreadable or is not an api job is
-    # skipped and named, and the next one is tried
+    # why: skipped and named, and the next one is tried
     skipped: list[Skip] = []
     for item in sorted((base / "queue").glob("*.json"), key=_order):
         try:
@@ -419,7 +434,9 @@ def start(job: Job, base: Path, launcher: list[str]) -> Path:
 def queue_state(base: Path, now: datetime, deps: Deps) -> QueueState:
     # why: cached, so tick starts the same job decide picked without a second round of gh calls
     running = _running(base, now)
-    return QueueState(list(running), deps.gate, functools.cache(lambda: next_job(base, deps.merged)), sum(running.values()))
+    return QueueState(
+        list(running), deps.gate, functools.cache(lambda: next_job(base, deps.merged)), sum(running.values())
+    )
 
 
 def tick(now: datetime, log: Path, base: Path, reading: Reading | str, deps: Deps) -> Decision:

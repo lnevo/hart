@@ -155,7 +155,9 @@ class Records(unittest.TestCase):
 
     def test_a_missing_reading_holds_with_the_reason(self):
         d = decide(DAY1, "no API balance set in x", [], job(), [])
-        self.assertEqual((d.action, d.reason), (api_pace.HOLD, "fix this first, it holds every job: no API balance set in x"))
+        self.assertEqual(
+            (d.action, d.reason), (api_pace.HOLD, "fix this first, it holds every job: no API balance set in x")
+        )
 
 
 # why: the owner's reading at 11:32 on 2026-12-19
@@ -184,27 +186,27 @@ class DailyBudget(unittest.TestCase):
 
     def test_over_todays_budget_refuses_and_a_new_day_admits(self):
         rows = [end(datetime(2026, 12, 19, 15, 0, tzinfo=TZ), 7.0)]
-        today = api_pace.admit(EVENING, OWNER, rows, 19.0, 200.0)
+        today = api_pace.admit(EVENING, OWNER, rows, api_pace.Caps(19.0, 200.0))
         self.assertEqual(today.action, api_pace.REFUSE)
         self.assertIn("today's $25.00 budget", today.reason)
-        self.assertEqual(api_pace.admit(EVENING, OWNER, rows, 18.0, 200.0).action, api_pace.LAUNCH)
+        self.assertEqual(api_pace.admit(EVENING, OWNER, rows, api_pace.Caps(18.0, 200.0)).action, api_pace.LAUNCH)
         morning = datetime(2026, 12, 20, 8, 0, tzinfo=TZ)
-        self.assertEqual(api_pace.admit(morning, OWNER, rows, 19.0, 200.0).action, api_pace.LAUNCH)
+        self.assertEqual(api_pace.admit(morning, OWNER, rows, api_pace.Caps(19.0, 200.0)).action, api_pace.LAUNCH)
 
     def test_a_total_cap_of_8_counts_todays_spend_only(self):
         # why: the 11:20 refusal compared --total-cap 8 with the $132.10 lifetime ledger; yesterday's spend is not today's
         rows = [end(datetime(2026, 12, 19, 15, 0, tzinfo=TZ), 30.0)]
         morning = datetime(2026, 12, 20, 8, 0, tzinfo=TZ)
-        self.assertEqual(api_pace.admit(morning, OWNER, rows, 2.5, 8.0).action, api_pace.LAUNCH)
+        self.assertEqual(api_pace.admit(morning, OWNER, rows, api_pace.Caps(2.5, 8.0)).action, api_pace.LAUNCH)
         rows.append(end(datetime(2026, 12, 20, 7, 0, tzinfo=TZ), 6.0))
-        late = api_pace.admit(morning, OWNER, rows, 2.5, 8.0)
+        late = api_pace.admit(morning, OWNER, rows, api_pace.Caps(2.5, 8.0))
         self.assertEqual(late.action, api_pace.REFUSE)
         self.assertIn("$8.00 total cap", late.reason)
 
     def test_the_reserve_and_a_stale_reading_refuse_a_launch(self):
         low = api_pace.Reading(20.0, NOON_THU - timedelta(hours=2))
-        self.assertIn("floor", api_pace.admit(NOON_THU - timedelta(hours=1), low, [], 8.0, 200.0).reason)
-        stale = api_pace.admit(OWNER.at + timedelta(hours=25), OWNER, [], 1.0, 200.0)
+        self.assertIn("floor", api_pace.admit(NOON_THU - timedelta(hours=1), low, [], api_pace.Caps(8.0, 200.0)).reason)
+        stale = api_pace.admit(OWNER.at + timedelta(hours=25), OWNER, [], api_pace.Caps(1.0, 200.0))
         self.assertEqual((stale.action, stale.balance), (api_pace.REFUSE, None))
 
     def test_the_desk_tick_holds_when_the_cap_passes_todays_budget(self):
@@ -220,7 +222,7 @@ class DailyBudget(unittest.TestCase):
         for cap_env, budget in (("200", 2.5), ("3", 2.5), ("3", 1.5)):
             with self.subTest(cap=cap_env, budget=budget), patch.dict(os.environ, {"API_JOBS_TOTAL_CAP": cap_env}):
                 tick = decide(morning, OWNER, rows, job(budget), [])
-                hand = api_pace.admit(morning, OWNER, rows, budget, api_pace.default_total_cap())
+                hand = api_pace.admit(morning, OWNER, rows, api_pace.Caps(budget, api_pace.default_total_cap()))
                 self.assertEqual(tick.action == api_pace.LAUNCH, hand.action == api_pace.LAUNCH)
         with patch.dict(os.environ, {"API_JOBS_TOTAL_CAP": "3"}):
             self.assertIn("$3.00 total cap", decide(morning, OWNER, rows, job(2.5), []).reason)
@@ -249,7 +251,10 @@ class Queue(unittest.TestCase):
 
     def test_the_first_file_by_name_is_the_head_with_launcher_options(self):
         self.put("02-b.json", {"name": "b", "budget": 3, "prompt_file": str(self.prompt), "runner": "api"})
-        self.put("01-a.json", {"name": "a", "budget": 4, "prompt_file": str(self.prompt), "agent": "repo-auditor", "runner": "api"})
+        self.put(
+            "01-a.json",
+            {"name": "a", "budget": 4, "prompt_file": str(self.prompt), "agent": "repo-auditor", "runner": "api"},
+        )
         head, skipped = api_pace.next_job(self.base, lambda n: False)
         self.assertEqual((head.name, head.budget, skipped), ("a", 4.0, ()))
         self.assertEqual(head.args[-2:], ("--agent", "repo-auditor"))
@@ -369,8 +374,9 @@ class Queue(unittest.TestCase):
                 json.dumps({"name": "j1", "status": "success", "started": now.isoformat()})
             )
             self.assertEqual(api_pace.check_launch(1.0, 8.0, "mine", now, False).action, api_pace.LAUNCH)
-            self.assertEqual(api_pace.check_launch(1.0, 8.0, "hand", now, False).action, api_pace.REFUSE)  # j2 and 01-x still run
-
+            self.assertEqual(
+                api_pace.check_launch(1.0, 8.0, "hand", now, False).action, api_pace.REFUSE
+            )  # why: j2 and 01-x still run
 
     def test_a_running_job_counts_its_cap_against_the_day_in_the_tick_and_in_a_hand_launch(self) -> None:
         # why: Relief review of #2978: with no End row yet, a running job spent $0 as far as the day's budget knew
@@ -488,7 +494,9 @@ class AfterAndHold(unittest.TestCase):
     def put(self, name: str, **extra: object) -> Path:
         path = self.base / "queue" / f"{name}.json"
         stem = name.split("-", 1)[1]
-        path.write_text(json.dumps({"name": stem, "budget": 2, "prompt_file": str(self.prompt), "runner": "api", **extra}))
+        path.write_text(
+            json.dumps({"name": stem, "budget": 2, "prompt_file": str(self.prompt), "runner": "api", **extra})
+        )
         return path
 
     def tick(self, gate=go, merged=frozenset()) -> api_pace.Decision:
