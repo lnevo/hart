@@ -1,5 +1,3 @@
-"""The per-test timing summary of the build-times feed (www/scripts/build_times_feed.py)."""
-
 from __future__ import annotations
 
 import statistics

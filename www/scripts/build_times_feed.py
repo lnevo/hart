@@ -280,13 +280,13 @@ def safe_ci_series(days: int, github: bool) -> dict[str, list[list]]:
 
 def merged_events() -> list[dict]:
     found = []
-    for number, affects in EVENT_PRS.items():
-        path = CACHE / f"pr-{number}.json"
+    for pr_number, affects in EVENT_PRS.items():
+        path = CACHE / f"pr-{pr_number}.json"
         if path.is_file():
             info = json.loads(path.read_text(encoding="utf-8"))
         else:
             try:
-                info = gh([f"repos/{REPO}/pulls/{number}"])
+                info = gh([f"repos/{REPO}/pulls/{pr_number}"])
             except RuntimeError:
                 continue
             info = {"merged_at": info.get("merged_at"), "title": info.get("title")}
@@ -297,8 +297,8 @@ def merged_events() -> list[dict]:
             found.append(
                 {
                     "ts": info["merged_at"],
-                    "pr": number,
-                    "label": f"#{number} {info.get('title', '')}".strip(),
+                    "pr": pr_number,
+                    "label": f"#{pr_number} {info.get('title', '')}".strip(),
                     "affects": affects,
                 }
             )

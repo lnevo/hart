@@ -14,6 +14,8 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("www/scripts")
 import build_times_feed as feed  # noqa: E402
+import build_times_tests  # noqa: E402
+import build_times_util  # noqa: E402
 
 
 def row(stamp: str, step: str, secs: int, result: str = "ok", runner: str = "ready", via: str = "wf_a") -> list[str]:
@@ -374,7 +376,7 @@ class BuildTimesFeed(unittest.TestCase):
             t("2026-12-20T02:00:00Z", "a.py::A.fast", "0.100", ""),
             t("2026-10-01T02:00:00Z", "a.py::A.old", "99.000", "99.000"),
         ]
-        got = feed.tests_summary(rows, now)
+        got = build_times_tests.tests_summary(rows, now)
         self.assertEqual(
             got["tests"],
             [
@@ -383,8 +385,8 @@ class BuildTimesFeed(unittest.TestCase):
             ],
         )
         self.assertEqual((got["tests_seen"], got["rows_read"], got["wall_s_total"]), (2, 3, 10.1))
-        self.assertEqual([x[0] for x in feed.tests_summary(rows, now, cap=1)["tests"]], ["a.py::A.slow"])
-        self.assertEqual(feed.tests_summary([], now)["tests"], [])
+        self.assertEqual([x[0] for x in build_times_tests.tests_summary(rows, now, cap=1)["tests"]], ["a.py::A.slow"])
+        self.assertEqual(build_times_tests.tests_summary([], now)["tests"], [])
 
     def test_the_runs_are_asked_for_one_day_at_a_time_newest_first_and_stop_at_the_start(self) -> None:
         asked: list[str] = []
@@ -409,6 +411,16 @@ class BuildTimesFeed(unittest.TestCase):
             feed.gh, feed.datetime = real, real_now  # type: ignore[assignment]
         self.assertEqual(asked, ["2026-12-19 p1", "2026-12-19 p2", "2026-12-18 p1"])
         self.assertEqual(len(got), 100)
+
+    def test_the_time_and_number_helpers_read_what_the_log_holds(self) -> None:
+        self.assertEqual(build_times_util.seconds_between("2026-12-19T01:00:00Z", "2026-12-19T01:01:30Z"), 90)
+        self.assertIsNone(build_times_util.seconds_between("2026-12-19T01:01:30Z", "2026-12-19T01:00:00Z"))
+        self.assertIsNone(build_times_util.seconds_between(None, "2026-12-19T01:00:00Z"))
+        when = build_times_util.parse("2026-12-19T01:00:00Z")
+        self.assertEqual(build_times_util.iso(when), "2026-12-19T01:00:00Z")
+        self.assertEqual(build_times_util.number(["a", "2.5", ""], 1), 2.5)
+        self.assertIsNone(build_times_util.number(["a", "x", ""], 1))
+        self.assertIsNone(build_times_util.number(["a", "x", ""], 2))
 
     def test_a_github_failure_leaves_the_ci_series_empty(self) -> None:
         def broken(args: list[str]) -> object:
@@ -520,7 +532,7 @@ class IncrementalRuns(unittest.TestCase):
 
         real_now, feed.datetime = feed.datetime, Now  # type: ignore[misc]
         try:
-            return feed.refresh_runs(feed.parse(since))
+            return feed.refresh_runs(build_times_util.parse(since))
         finally:
             feed.datetime = real_now  # type: ignore[misc]
 
@@ -574,7 +586,7 @@ class IncrementalRuns(unittest.TestCase):
 
         feed.gh = broken  # type: ignore[assignment]
         with self.assertRaises(RuntimeError):
-            feed.refresh_runs(feed.parse("2026-12-19T00:00:00Z"))
+            feed.refresh_runs(build_times_util.parse("2026-12-19T00:00:00Z"))
         self.assertIn(2, feed.load_runs())
 
     def test_runs_older_than_the_window_leave_the_cache(self) -> None:

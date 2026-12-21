@@ -1,5 +1,3 @@
-"""Small pure helpers of the build-times feed (www/scripts/build_times_feed.py): times and numbers."""
-
 from __future__ import annotations
 
 from datetime import UTC, datetime
