@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import statistics
 import subprocess
@@ -18,12 +19,27 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 from hartlib.core import paths  # noqa: E402
+from build_times_tests import TEST_CAP, TEST_DAYS, tests_summary  # noqa: E402,F401
+from build_times_util import iso, number, parse, seconds_between  # noqa: E402
 
 
 REPO = "lnevo/hart"
 OUT = hartlib.root.REPO_ROOT / "www" / "admin" / "data" / "build-times.json"
 TESTS_OUT = OUT.with_name("test-timings.json")
-CACHE = Path.home() / ".cache" / "hart" / "build-times"
+CACHE = Path(os.environ.get("HART_BUILD_TIMES_CACHE") or Path.home() / ".cache" / "hart" / "build-times")
+RUNS_CACHE = "runs3.json"  # why: every run the feed has read, by id, with only the fields the feed uses; a warm build asks GitHub for newer runs only
+RUN_FIELDS = (
+    "id",
+    "created_at",
+    "run_started_at",
+    "updated_at",
+    "status",
+    "conclusion",
+    "event",
+    "head_branch",
+    "head_sha",
+    "run_attempt",
+)
 MAX_RUN_PAGES = 120  # why: 100 runs a page, a day's query: a day is up to 10 pages; about 30 days of pages
 JOB_CAP = 250  # why: one jobs call per run; keeps one invocation cheap, the cache carries over
 JOB_DAYS = 14
@@ -55,18 +71,8 @@ CPU_COL = (
     11  # why: the CPU seconds of the commands a step ran (run_progress.extras); rows from before 2026-12-20 have none
 )
 PATHS = ("full", "docs", "light")
-TEST_CAP = 2000  # why: the slowest tests by median wall seconds; the rest are in the log, 13,000 rows a full run
-TEST_DAYS = 30
 PANELS_FIRST = "hands"
 PANELS_MIN_STEPS = 15
-
-
-def iso(dt: datetime) -> str:
-    return dt.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
-
-
-def parse(text: str) -> datetime:
-    return datetime.strptime(text, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
 
 
 def gh(args: list[str]) -> Any:
@@ -74,16 +80,6 @@ def gh(args: list[str]) -> Any:
     if done.returncode:
         raise RuntimeError(done.stderr.strip() or "gh api failed")
     return json.loads(done.stdout)
-
-
-def seconds_between(start: str | None, end: str | None) -> int | None:
-    if not start or not end:
-        return None
-    try:
-        gap = (parse(end) - parse(start)).total_seconds()
-    except ValueError:
-        return None
-    return int(gap) if gap > 0 else None
 
 
 def run_points(runs: list[dict], tags: dict[int, tuple[str | None, str | None]] | None = None) -> dict[str, list[list]]:
@@ -153,15 +149,12 @@ def job_points(jobs: list[list], ended: str) -> dict[str, list[list]]:
 
 def fetch_runs(since: datetime, pages: int = MAX_RUN_PAGES) -> list[dict]:
     # why: the runs list serves at most 1,000 results a query, so each UTC day is its own query (created=DAY); newest first, so ci_series can stop at its age cap
+    # why: every status is listed, so a run still queued or running is cached as such and read again by id until it completes
     runs: list[dict] = []
     day, left = datetime.now(UTC).date(), pages
     while day >= since.date() and left > 0:
         for page in range(1, 11):
-            got = gh(
-                [
-                    f"repos/{REPO}/actions/workflows/check.yml/runs?per_page=100&page={page}&status=completed&created={day}"
-                ]
-            )
+            got = gh([f"repos/{REPO}/actions/workflows/check.yml/runs?per_page=100&page={page}&created={day}"])
             batch = got.get("workflow_runs", []) if isinstance(got, dict) else []
             runs += batch
             left -= 1
@@ -169,6 +162,49 @@ def fetch_runs(since: datetime, pages: int = MAX_RUN_PAGES) -> list[dict]:
                 break
         day -= timedelta(days=1)
     return [r for r in runs if parse(r["created_at"]) >= since]
+
+
+def slim_run(run: dict) -> dict:
+    kept = {k: run.get(k) for k in RUN_FIELDS if k in run}
+    kept["pull_requests"] = [{"number": p.get("number")} for p in (run.get("pull_requests") or [])[:1]]
+    return kept
+
+
+def load_runs() -> dict[int, dict]:
+    try:
+        got = json.loads((CACHE / RUNS_CACHE).read_text(encoding="utf-8"))
+        return {int(k): v for k, v in got.items()}
+    except (OSError, ValueError, AttributeError):
+        return {}
+
+
+def save_runs(runs: dict[int, dict]) -> None:
+    CACHE.mkdir(parents=True, exist_ok=True)
+    tmp = CACHE / (RUNS_CACHE + ".tmp")
+    tmp.write_text(json.dumps({str(k): v for k, v in runs.items()}, separators=(",", ":")), encoding="utf-8")
+    os.replace(tmp, CACHE / RUNS_CACHE)
+
+
+def refresh_runs(since: datetime) -> list[dict]:
+    # why: GitHub is asked only for runs created from the day of the newest cached run on (a cold cache reads all the days),
+    # why: plus each cached run that was not completed, by id; the cache is saved only when every read worked
+    cached = {k: v for k, v in load_runs().items() if parse(v["created_at"]) >= since}
+    newest = max((parse(v["created_at"]) for v in cached.values()), default=None)
+    got = {r["id"]: slim_run(r) for r in fetch_runs(max(since, newest) if newest else since)}
+    for run_id, old in cached.items():
+        if run_id in got or old.get("status") == "completed":
+            continue
+        try:
+            fresh = gh([f"repos/{REPO}/actions/runs/{run_id}"])
+        except RuntimeError as err:
+            if "404" not in str(err):
+                raise
+            continue  # why: a run GitHub no longer has is dropped
+        got[run_id] = slim_run(fresh)
+    kept = {**{k: v for k, v in cached.items() if k in got or v.get("status") == "completed"}, **got}
+    save_runs(kept)
+    done = [v for v in kept.values() if v.get("status") == "completed" and parse(v["created_at"]) >= since]
+    return sorted(done, key=lambda r: r["created_at"], reverse=True)
 
 
 def cached_jobs(run_id: int, attempt: int, fetch: bool) -> list[list] | None:
@@ -209,7 +245,7 @@ def ci_series(days: int, github: bool) -> dict[str, list[list]]:
     if not github:
         return {}
     now = datetime.now(UTC)
-    runs = fetch_runs(now - timedelta(days=days))
+    runs = refresh_runs(now - timedelta(days=days))
     found: dict[str, list[list]] = {}
     tags: dict[int, tuple[str | None, str | None]] = {}
     budget = JOB_CAP
@@ -244,13 +280,13 @@ def safe_ci_series(days: int, github: bool) -> dict[str, list[list]]:
 
 def merged_events() -> list[dict]:
     found = []
-    for number, affects in EVENT_PRS.items():
-        path = CACHE / f"pr-{number}.json"
+    for pr_number, affects in EVENT_PRS.items():
+        path = CACHE / f"pr-{pr_number}.json"
         if path.is_file():
             info = json.loads(path.read_text(encoding="utf-8"))
         else:
             try:
-                info = gh([f"repos/{REPO}/pulls/{number}"])
+                info = gh([f"repos/{REPO}/pulls/{pr_number}"])
             except RuntimeError:
                 continue
             info = {"merged_at": info.get("merged_at"), "title": info.get("title")}
@@ -261,8 +297,8 @@ def merged_events() -> list[dict]:
             found.append(
                 {
                     "ts": info["merged_at"],
-                    "pr": number,
-                    "label": f"#{number} {info.get('title', '')}".strip(),
+                    "pr": pr_number,
+                    "label": f"#{pr_number} {info.get('title', '')}".strip(),
                     "affects": affects,
                 }
             )
@@ -278,13 +314,6 @@ def log_rows(path: Path | None) -> list[list[str]]:
         if len(cols) >= 5 and re.match(r"\d{4}-\d\d-\d\dT", cols[0]):
             rows.append(cols)
     return rows
-
-
-def number(cols: list[str], at: int) -> float | None:
-    try:
-        return float(cols[at]) if len(cols) > at and cols[at] != "" else None
-    except ValueError:
-        return None
 
 
 def ready_runs(rows: list[list[str]]) -> list[list[list[str]]]:
@@ -491,44 +520,6 @@ def panels_cpu(rows: list[list[str]]) -> dict[str, list[list]]:
 def merge_cpu(old: list[list], new: list[list]) -> list[list]:
     seen = {p[0] for p in new}
     return sorted([list(p) for p in new] + [list(p) for p in old if p[0] not in seen])
-
-
-def tests_summary(rows: list[list[str]], now: datetime, days: int = TEST_DAYS, cap: int = TEST_CAP) -> dict:
-    # why: the per-test log (factory/agent/unit_timings.py): iso, where, test, wall s, CPU s, outcome, worktree; one entry per test
-    since = iso(now - timedelta(days=days))
-    found: dict[str, list[list[str]]] = {}
-    for cols in rows:
-        if len(cols) >= 6 and cols[0] >= since:
-            found.setdefault(cols[2], []).append(cols)
-    tests: list[list[Any]] = []
-    for name, got in found.items():
-        walls = [w for c in got if (w := number(c, 3)) is not None]
-        cpus = [v for c in got if (v := number(c, 4)) is not None]
-        if not walls:
-            continue
-        failed = sum(1 for c in got if c[5] in ("fail", "error"))
-        tests.append(
-            [
-                name,
-                len(got),
-                round(statistics.median(walls), 3),
-                round(statistics.median(cpus), 3) if cpus else None,
-                failed,
-                max(c[0] for c in got),
-            ]
-        )
-    tests.sort(key=lambda t: (-t[2], t[0]))
-    return {
-        "version": 1,
-        "built": iso(now),
-        "days": days,
-        "columns": ["test", "runs", "median_wall_s", "median_cpu_s", "failed", "last"],
-        "tests_seen": len(tests),
-        "rows_read": sum(len(g) for g in found.values()),
-        "wall_s_total": round(sum(t[2] * t[1] for t in tests), 1),
-        "cpu_s_total": round(sum((t[3] or 0) * t[1] for t in tests), 1),
-        "tests": tests[:cap],
-    }
 
 
 def detail(cols: list[str]) -> dict[str, str]:

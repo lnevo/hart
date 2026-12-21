@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 import subprocess
@@ -72,11 +73,39 @@ def local(ts: str | None) -> str:
 NO_VERDICT = frozenset({"cancelled", "skipped", "neutral"})
 
 
-def main_ci(run: Run = gh_gate.run, now: datetime | None = None) -> dict[str, Any] | None:
+MAIN_CI_CACHE = Path.home() / ".cache" / "hart" / "status" / "main-ci-cache.json"
+MAIN_CI_TTL = 180  # why: the portal builds every minute and main's runs change a few times an hour; 2 gh calls a minute became 2 every 3 minutes
+
+
+def cached_main_ci(path: Path, ttl: float, clock: float) -> dict[str, Any] | None:
+    try:
+        saved = json.loads(path.read_text(encoding="utf-8"))
+        if 0 <= clock - float(saved["at"]) < ttl and isinstance(saved["ci"], dict):
+            return saved["ci"]
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    return None
+
+
+def main_ci(
+    run: Run = gh_gate.run, now: datetime | None = None, cache: Path | None = None, clock: float | None = None
+) -> dict[str, Any] | None:
     # why: Main's last push runs of check.yml and today's commits on origin/main; None when GitHub cannot answer.
+    # why: the real reader keeps its answer MAIN_CI_TTL seconds in a file; a fake runner (a test) is never cached
+    path = cache if cache is not None else (MAIN_CI_CACHE if run is gh_gate.run else None)
+    stamp = time.time() if clock is None else clock
+    if path is not None and (hit := cached_main_ci(path, MAIN_CI_TTL, stamp)) is not None:
+        return hit
     with ThreadPoolExecutor(max_workers=1) as pool:
         nightly = pool.submit(nightly_ci, run)  # why: a second wait of its own, read beside the first
-        return main_ci_with(run, now, nightly.result)
+        got = main_ci_with(run, now, nightly.result)
+    if path is not None and got is not None:
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps({"at": stamp, "ci": got}), encoding="utf-8")
+        except OSError:
+            pass
+    return got
 
 
 def main_ci_with(run: Run, now: datetime | None, nightly: Callable[[], dict[str, Any] | None]) -> dict[str, Any] | None:

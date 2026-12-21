@@ -6,6 +6,7 @@ import tempfile
 import unittest
 from datetime import UTC, datetime
 from pathlib import Path
+from unittest import mock
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -14,6 +15,8 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("www/scripts")
 import build_times_feed as feed  # noqa: E402
+import build_times_tests  # noqa: E402
+import build_times_util  # noqa: E402
 
 
 def row(stamp: str, step: str, secs: int, result: str = "ok", runner: str = "ready", via: str = "wf_a") -> list[str]:
@@ -374,7 +377,7 @@ class BuildTimesFeed(unittest.TestCase):
             t("2026-12-20T02:00:00Z", "a.py::A.fast", "0.100", ""),
             t("2026-10-01T02:00:00Z", "a.py::A.old", "99.000", "99.000"),
         ]
-        got = feed.tests_summary(rows, now)
+        got = build_times_tests.tests_summary(rows, now)
         self.assertEqual(
             got["tests"],
             [
@@ -383,8 +386,8 @@ class BuildTimesFeed(unittest.TestCase):
             ],
         )
         self.assertEqual((got["tests_seen"], got["rows_read"], got["wall_s_total"]), (2, 3, 10.1))
-        self.assertEqual([x[0] for x in feed.tests_summary(rows, now, cap=1)["tests"]], ["a.py::A.slow"])
-        self.assertEqual(feed.tests_summary([], now)["tests"], [])
+        self.assertEqual([x[0] for x in build_times_tests.tests_summary(rows, now, cap=1)["tests"]], ["a.py::A.slow"])
+        self.assertEqual(build_times_tests.tests_summary([], now)["tests"], [])
 
     def test_the_runs_are_asked_for_one_day_at_a_time_newest_first_and_stop_at_the_start(self) -> None:
         asked: list[str] = []
@@ -409,6 +412,16 @@ class BuildTimesFeed(unittest.TestCase):
             feed.gh, feed.datetime = real, real_now  # type: ignore[assignment]
         self.assertEqual(asked, ["2026-12-19 p1", "2026-12-19 p2", "2026-12-18 p1"])
         self.assertEqual(len(got), 100)
+
+    def test_the_time_and_number_helpers_read_what_the_log_holds(self) -> None:
+        self.assertEqual(build_times_util.seconds_between("2026-12-19T01:00:00Z", "2026-12-19T01:01:30Z"), 90)
+        self.assertIsNone(build_times_util.seconds_between("2026-12-19T01:01:30Z", "2026-12-19T01:00:00Z"))
+        self.assertIsNone(build_times_util.seconds_between(None, "2026-12-19T01:00:00Z"))
+        when = build_times_util.parse("2026-12-19T01:00:00Z")
+        self.assertEqual(build_times_util.iso(when), "2026-12-19T01:00:00Z")
+        self.assertEqual(build_times_util.number(["a", "2.5", ""], 1), 2.5)
+        self.assertIsNone(build_times_util.number(["a", "x", ""], 1))
+        self.assertIsNone(build_times_util.number(["a", "x", ""], 2))
 
     def test_a_github_failure_leaves_the_ci_series_empty(self) -> None:
         def broken(args: list[str]) -> object:
@@ -468,6 +481,117 @@ class ReadyWaits(unittest.TestCase):
         self.assertEqual(len(feed.merge(old, new, keep_old=True)), 2)
         self.assertEqual(feed.describe("ready-wait")[1], "local log")
         self.assertIn("ready-wait", feed.SERIES_IDS)
+
+
+def api_run(run_id: int, created: str, status: str = "completed", conclusion: str | None = "success") -> dict:
+    return {
+        "id": run_id,
+        "created_at": created,
+        "run_started_at": created,
+        "updated_at": created,
+        "status": status,
+        "conclusion": conclusion,
+        "event": "push",
+        "head_branch": "main",
+        "head_sha": "a" * 40,
+        "run_attempt": 1,
+        "pull_requests": [{"number": 7, "head": {"ref": "x"}}],
+        "jobs_url": "dropped",
+    }
+
+
+class IncrementalRuns(unittest.TestCase):
+    # why: refresh_runs asks GitHub only for what is new; no network here, gh is a fake
+
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        mock.patch.object(feed, "CACHE", Path(self.tmp.name)).start()
+        mock.patch.object(feed, "gh", self.fake).start()
+        self.addCleanup(mock.patch.stopall)
+        self.asked: list[str] = []
+        self.by_day: dict[str, list[dict]] = {}
+        self.by_id: dict[int, dict] = {}
+
+    def fake(self, args: list[str]) -> dict:
+        self.asked.append(args[0])
+        if "/actions/runs/" in args[0]:
+            got = self.by_id.get(int(args[0].rsplit("/", 1)[1]))
+            if got is None:
+                raise RuntimeError("gh: Not Found (HTTP 404)")
+            return got
+        day = args[0].split("created=")[1]
+        return {"workflow_runs": self.by_day.get(day, [])}
+
+    def refresh(self, today: str, since: str) -> list[dict]:
+        class Now(datetime):
+            @classmethod
+            def now(cls, tz: object = None) -> "Now":
+                return cls.fromisoformat(today + "T12:00:00+00:00")
+
+        with mock.patch.object(feed, "datetime", Now):
+            return feed.refresh_runs(build_times_util.parse(since))
+
+    def test_a_cold_cache_reads_every_day_and_a_warm_one_only_the_newest_day_on(self) -> None:
+        self.by_day = {
+            "2026-12-18": [api_run(1, "2026-12-18T01:00:00Z")],
+            "2026-12-19": [api_run(2, "2026-12-19T01:00:00Z")],
+        }
+        cold = self.refresh("2026-12-19", "2026-12-17T00:00:00Z")
+        self.assertEqual([r["id"] for r in cold], [2, 1])
+        self.assertEqual(len(self.asked), 3)
+        self.asked.clear()
+        self.by_day["2026-12-19"].insert(0, api_run(3, "2026-12-19T05:00:00Z"))
+        warm = self.refresh("2026-12-19", "2026-12-17T00:00:00Z")
+        self.assertEqual([r["id"] for r in warm], [3, 2, 1])
+        self.assertEqual(len(self.asked), 1)
+        self.assertIn("created=2026-12-19", self.asked[0])
+
+    def test_the_cache_keeps_only_the_fields_the_feed_reads(self) -> None:
+        self.by_day = {"2026-12-19": [api_run(2, "2026-12-19T01:00:00Z")]}
+        self.refresh("2026-12-19", "2026-12-19T00:00:00Z")
+        kept = feed.load_runs()[2]
+        self.assertNotIn("jobs_url", kept)
+        self.assertEqual(kept["pull_requests"], [{"number": 7}])
+
+    def test_a_run_in_progress_is_read_by_id_until_it_completes_and_then_never_again(self) -> None:
+        self.by_day = {"2026-12-19": [api_run(5, "2026-12-19T01:00:00Z", "in_progress", None)]}
+        self.assertEqual(self.refresh("2026-12-19", "2026-12-19T00:00:00Z"), [])
+        self.asked.clear()
+        self.by_day = {"2026-12-19": []}
+        self.by_id = {5: api_run(5, "2026-12-19T01:00:00Z")}
+        self.assertEqual([r["id"] for r in self.refresh("2026-12-19", "2026-12-19T00:00:00Z")], [5])
+        self.assertTrue(any(a.endswith("/runs/5") for a in self.asked))
+        self.asked.clear()
+        self.refresh("2026-12-19", "2026-12-19T00:00:00Z")
+        self.assertFalse(any("/runs/5" in a for a in self.asked))
+
+    def test_a_run_github_no_longer_has_is_dropped(self) -> None:
+        self.by_day = {"2026-12-19": [api_run(5, "2026-12-19T01:00:00Z", "queued", None)]}
+        self.refresh("2026-12-19", "2026-12-19T00:00:00Z")
+        self.by_day = {"2026-12-19": []}
+        self.assertEqual(self.refresh("2026-12-19", "2026-12-19T00:00:00Z"), [])
+        self.assertNotIn(5, feed.load_runs())
+
+    def test_a_failed_read_keeps_the_old_cache(self) -> None:
+        self.by_day = {"2026-12-19": [api_run(2, "2026-12-19T01:00:00Z")]}
+        self.refresh("2026-12-19", "2026-12-19T00:00:00Z")
+
+        def broken(args: list[str]) -> dict:
+            raise RuntimeError("no network")
+
+        with mock.patch.object(feed, "gh", broken), self.assertRaises(RuntimeError):
+            feed.refresh_runs(build_times_util.parse("2026-12-19T00:00:00Z"))
+        self.assertIn(2, feed.load_runs())
+
+    def test_runs_older_than_the_window_leave_the_cache(self) -> None:
+        self.by_day = {
+            "2026-12-10": [api_run(1, "2026-12-10T01:00:00Z")],
+            "2026-12-19": [api_run(2, "2026-12-19T01:00:00Z")],
+        }
+        self.refresh("2026-12-19", "2026-12-09T00:00:00Z")
+        self.refresh("2026-12-19", "2026-12-15T00:00:00Z")
+        self.assertEqual(list(feed.load_runs()), [2])
 
 
 if __name__ == "__main__":
