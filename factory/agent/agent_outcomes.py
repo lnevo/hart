@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import datetime
 import json
+import os
 import re
 import subprocess
 import sys
@@ -308,6 +309,8 @@ GUARD_FAIL = re.compile(r"--- ([\w-]+) FAILED|^guard ([\w-]+) failed$", re.M)
 SHARD = re.compile(r"\s*\d+/\d+.*$")
 FAILED_IMPORT = "unittest.loader._FailedTest."  # why: how unittest names a test module it could not import
 OPEN_FILE = Path.home() / ".cache/hart/report-cards/faults-open.json"
+CHUNK_TTL = datetime.timedelta(hours=6)
+ATTEMPT_FILE = Path.home() / ".cache/hart/report-cards/attempts.json"
 ROLLUP = re.compile(r"passed$|^The shards' job results$")  # why: the check job's steps that only echo other jobs
 INFRA = re.compile(r"^(Set up job|Complete job|Post |Run actions/|Run git -c url|Run pip install|hart-python on PATH)")
 # why: a delta guard compares a commit with HEAD^1, so the next run passes on its own; its script, by guard name
@@ -482,22 +485,65 @@ def gh_lines(root: Path, url: str, jq: str) -> list[Any] | None:
     return [json.loads(line) for line in done.stdout.splitlines() if line.strip()]
 
 
-def main_seen(root: Path, today: datetime.date) -> list[Seen] | None:
+def read_attempts(path: Path) -> dict[str, Any]:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def write_attempts(path: Path, data: Mapping[str, Any]) -> None:
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_name(f".{path.name}.{os.getpid()}")
+        tmp.write_text(json.dumps(data), encoding="utf-8")
+        tmp.replace(path)
+    except OSError:
+        pass  # why: a lost cache only means the next scoring reads those attempts again
+
+
+def chunk_runs(root: Path, today: datetime.date, start: int, kept: dict[str, Any], fresh: dict[str, Any]) -> list[Any] | None:
+    # why: a chunk wholly before today, read within CHUNK_TTL with every run completed, is reused; a re-run of an old run shows after the TTL
+    repo = "repos/{owner}/{repo}/actions"
+    a, b = (today - datetime.timedelta(days=n) for n in (start, max(start - FAULT_CHUNK_DAYS + 1, 0)))
+    key, clock = f"{a}..{b}", datetime.datetime.now(datetime.UTC)
+    held = kept.get(key)
+    try:
+        if isinstance(held, dict) and b < today and clock - datetime.datetime.fromisoformat(held["at"]) < CHUNK_TTL:
+            fresh[key] = held
+            return list(held["runs"])
+    except (KeyError, TypeError, ValueError):
+        pass
+    url = f"{repo}/workflows/check.yml/runs?branch=main&event=push&per_page=100&created={key}"
+    jq = ".workflow_runs[] | {id, sha: .head_sha, status, conclusion, attempt: .run_attempt, at: .updated_at}"
+    if (got := gh_lines(root, url, jq)) is None:
+        return None
+    if b < today and all(r["status"] == "completed" for r in got):
+        fresh[key] = {"at": clock.isoformat(), "runs": got}
+    return got
+
+
+def main_seen(root: Path, today: datetime.date, kept: Path = ATTEMPT_FILE) -> list[Seen] | None:
     repo, runs = "repos/{owner}/{repo}/actions", []
+    old = read_attempts(kept)
+    old_chunks, chunks, attempts = old.get("chunks") or {}, {}, {}
     for start in range(LOOP_DAYS - 1, -1, -FAULT_CHUNK_DAYS):
-        a, b = (today - datetime.timedelta(days=n) for n in (start, max(start - FAULT_CHUNK_DAYS + 1, 0)))
-        url = f"{repo}/workflows/check.yml/runs?branch=main&event=push&per_page=100&created={a}..{b}"
-        jq = ".workflow_runs[] | {id, sha: .head_sha, status, conclusion, attempt: .run_attempt, at: .updated_at}"
-        if (got := gh_lines(root, url, jq)) is None:
+        if (got := chunk_runs(root, today, start, old_chunks, chunks)) is None:
             return None
         runs += got
     seen = [Seen(r["at"], r["sha"], None) for r in runs if r["status"] == "completed" and r["conclusion"] == "success"]
+    done = old.get("attempts") or {}
     for r in (r for r in runs if r["status"] == "completed" and (r["conclusion"] == "failure" or r["attempt"] > 1)):
         for n in range(1, r["attempt"] + 1):
-            ended = attempt_failed(root, f"{repo}/runs/{r['id']}/attempts/{n}/jobs?per_page=100")
+            key = f"{r['id']}/{n}"
+            ended = tuple(done[key]) if isinstance(done.get(key), list) and len(done[key]) == 2 else None
+            ended = ended or attempt_failed(root, f"{repo}/runs/{r['id']}/attempts/{n}/jobs?per_page=100")
             if ended is None:
                 return None
+            attempts[key] = list(ended)  # why: a finished attempt never changes, so it is read once
             seen += [Seen(ended[0], r["sha"], ended[1])] if ended[1] else []
+    write_attempts(kept, {"attempts": attempts, "chunks": chunks})
     return seen
 
 

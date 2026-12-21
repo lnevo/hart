@@ -23,6 +23,8 @@ hartlib.root.use(
 )  # why: build copy
 from decisions import PROJECT_FOLDERS  # noqa: E402
 import events  # noqa: E402
+import gh_gate  # noqa: E402
+import github_prs  # noqa: E402
 import lane_truth  # noqa: E402
 from lane_eta import eta_at  # noqa: E402,F401  # why: the one ETA reader, which the portal reads through this module
 import orient_pages  # noqa: E402
@@ -43,6 +45,8 @@ LANES_HEADING = re.compile(r"^## Lanes\b")
 # why: a row may put a title after the id, "| G1 Catalogue fix |"
 LANE_ROW = re.compile(r"^\|\s*(" + ID + r")(?![\w-])[^|]*\|", re.I)
 GH_TIMEOUT = 30
+CACHE_MAX_AGE = timedelta(minutes=5)  # why: the portal's cron refreshes its PR cache every minute
+PORTAL_DAYS = 14  # why: work_model.DAYS, how far back the portal cache reads; far more than MERGED_LIMIT merged PRs
 OPEN_LIMIT = 1000  # why: every open PR, so an old open lane does not drop out
 MERGED_LIMIT = 200
 PR_FIELDS = "number,title,state,isDraft,body,mergedAt,headRefName,createdAt,updatedAt"
@@ -182,7 +186,46 @@ class PRList(list):  # type: ignore[type-arg]
         self.notes = notes
 
 
-def pull_requests(run: Callable[..., Any] = subprocess.run) -> list[dict[str, Any]] | str:
+def newest(prs: Iterable[dict[str, Any]], state: str, limit: int) -> list[dict[str, Any]]:
+    keep = [p for p in prs if isinstance(p, dict) and p.get("state") == state and "number" in p]
+    return sorted(keep, key=lambda p: int(p["number"]), reverse=True)[:limit]
+
+
+def cached_list(path: Path, run: Callable[..., Any], now: datetime) -> list[dict[str, Any]] | None:
+    # why: the status portal's PR cache as it stands when fresh, else moved on by github_prs.read (only the PRs
+    # updated since); None when GitHub cannot answer or the cache holds too few merged PRs, so the caller reads in full
+    cache = github_prs.load_cache(path)
+    try:
+        fresh = timedelta(0) <= now - datetime.fromisoformat(str(cache.get("at"))) <= CACHE_MAX_AGE
+    except (TypeError, ValueError):
+        fresh = False
+    if fresh and isinstance(cache.get("open"), list) and isinstance(cache.get("prs"), list):
+        opened, merged = cache["open"], cache["prs"]
+    else:
+        found = github_prs.read(gh_gate.run if run is subprocess.run else run, now, PORTAL_DAYS, str(ROOT), path)
+        if found is None:
+            return None
+        opened, merged = found, found
+    open_prs, merged_prs = newest(opened, "OPEN", OPEN_LIMIT), newest(merged, "MERGED", MERGED_LIMIT)
+    if len(merged_prs) < MERGED_LIMIT:
+        return None
+    fields = PR_FIELDS.split(",")
+    return [{k: p[k] for k in fields if k in p} for p in open_prs + merged_prs]
+
+
+def pull_requests(
+    run: Callable[..., Any] = subprocess.run, cache: Path | None = None
+) -> list[dict[str, Any]] | str:
+    # why: a fake `run` in a test reads gh directly unless it names a cache
+    path = cache or (github_prs.CACHE if run is subprocess.run else None)
+    cached = cached_list(path, run, events.now()) if path else None
+    if cached is not None:
+        notes = [
+            f"Lanes: only the newest {limit} {state} PRs were read; older {state} lanes are not shown"
+            for state, limit in (("open", OPEN_LIMIT), ("merged", MERGED_LIMIT))
+            if sum(p["state"] == state.upper() for p in cached) >= limit
+        ]
+        return PRList(adopted(cached), notes)
     found: list[dict[str, Any]] = []
     notes: list[str] = []
     for state, limit in (("open", OPEN_LIMIT), ("merged", MERGED_LIMIT)):
