@@ -45,7 +45,7 @@ def _ids(text: str) -> set[str]:
 
 class HeadquartersPages(unittest.TestCase):
     def test_tray_shows_the_card_fields_and_keeps_its_answers_api(self) -> None:
-        # why: the Decisions page retired (owner 2026-12-21); the GM tray and its Expand hold the whole card
+        # why: the Decisions page is retired; the GM tray and its Expand hold the whole card
         index = (WWW / "admin/index.html").read_text(encoding="utf-8")
         self.assertFalse((WWW / "admin/decisions").exists())
         self.assertNotIn("/admin/decisions/", index)
