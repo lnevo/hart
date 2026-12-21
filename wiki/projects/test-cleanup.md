@@ -65,7 +65,7 @@ Not started (candidates only, no promise):
 - `main_guard.py` and `crew.js`: held, at 800 lines.
 - JOB 16 items 3 to 5: cache trim-measure's base record; `test_no_real_remote` profile beyond #2901, which is done, so check what is left; `check.sh` left alone, 499 lines.
 
-SW1 loop-back test: ran as SW1-A and stopped, because the flip does not build (device IDs depend on the drawn side). Findings are with the Chief Engineer's fold-ids work (FI-1 to FI-3, #2908).
+SW1 loop-back test: ran as SW1-A and stopped, because the flip does not build (device IDs depend on the drawn side). Findings are with the Chief Engineer's fold-ids work (FI-1 to FI-3, #2908); the FI-2 pin and its flip test were removed on 2026-12-21 ([archived page](../../archive/history/wiki/projects/fold-ids.md)).
 
 ## Retro
 
