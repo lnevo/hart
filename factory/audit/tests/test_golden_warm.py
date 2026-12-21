@@ -59,7 +59,7 @@ class Warm(unittest.TestCase):
         head = git(self.repo, "rev-parse", "HEAD")
         line = W.warm(self.repo, "HEAD", self.gate)
         self.assertTrue(line.startswith(f"golden warm: {head[:12]} built in "), line)
-        self.assertTrue(G.all_ok(self.gate.cache / G.cache_key(head, self.gate.engine)))
+        self.assertTrue(G.all_ok(G.entry(self.repo, head, self.gate.cache, self.gate.engine)))
         self.assertEqual(f"golden warm: {head[:12]} already cached", W.warm(self.repo, "HEAD", self.gate))
         rows = (self.tmp / "timings.tsv").read_text(encoding="utf-8").splitlines()
         self.assertEqual(1, len(rows))
@@ -157,7 +157,8 @@ class Warm(unittest.TestCase):
         base = git(self.repo, "rev-parse", "HEAD")
         code, _ = W.queue(self.repo, "HEAD", self.tmp / "warm.lock", self.gate, self.slot("raise SystemExit(4)"))
         self.assertEqual(1, code)
-        work = self.gate.cache / f".{G.cache_key(base, self.gate.engine)}.999999"  # why: a killed build's leftover
+        # why: a killed build's leftover
+        work = self.gate.cache / f".{G.entry(self.repo, base, self.gate.cache, self.gate.engine).name}.999999"
         (work / "site").mkdir(parents=True)
         git(self.repo, "checkout", "-q", "-b", "pr")
         self.commit({"www/p.html": b"<p>two\n"})

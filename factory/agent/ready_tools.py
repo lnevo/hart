@@ -584,7 +584,7 @@ def golden_site(repo: Path, gold: ModuleType | None = None, gate: Any = None) ->
             return None
     gate = gate or gold.Gate()
     try:
-        folder = gate.cache / gold.cache_key(git(repo, "rev-parse", "HEAD"), gate.engine)
+        folder = gold.entry(repo, "HEAD", gate.cache, gate.engine)
         steps = gold.so.read_manifest(folder / gold.so.MANIFEST_NAME).steps
     except (OSError, ReadyError, gold.so.SnapshotError):
         return None

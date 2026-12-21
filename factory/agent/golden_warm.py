@@ -50,7 +50,7 @@ def not_needed(source: Path, commit: str, gate: G.Gate, gold: ModuleType = G) ->
     # why: why no build is needed, or ""; start() asks before it waits for a golden slot, warm() again once it holds one
     if not gold.has_contract(source, commit):
         return f"golden warm: skipped, {commit[:12]} has no {gold.so.GOLDEN_TOML}"
-    if gold.all_ok(gate.cache / gold.cache_key(commit, gate.engine)):
+    if gold.all_ok(gold.entry(source, commit, gate.cache, gate.engine)):
         return f"golden warm: {commit[:12]} already cached"
     if drift := engine_drift(source, commit, gate.engine):
         return f"golden warm: skipped, {drift} here differs from {commit[:12]}'s (the cache key would not match)"

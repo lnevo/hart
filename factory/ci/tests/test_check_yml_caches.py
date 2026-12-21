@@ -81,7 +81,7 @@ class Caches(unittest.TestCase):
             self.assertIn(CARDS_KEY, text)
             self.assertIn(CARDS_RESTORE, text)
             self.assertIn("HART_REPORT_CARDS_CACHE: ${{ runner.temp }}/report-cards", text)
-        self.assertIn("if: github.event_name == 'push'", warm)
+        self.assertIn("if: ${{ !cancelled() && github.event_name == 'push' }}", warm)
         self.assertIn("report_cards_gate.py --warm", warm)
         self.assertIn("report_cards_gate.py --ci", cards)
 
@@ -139,7 +139,11 @@ class SchematicWarmJob(unittest.TestCase):
     def test_the_warm_job_runs_on_the_full_path_when_the_exact_key_missed(self) -> None:
         warm = self.jobs["schematic-warm"]
         self.assertIn("    needs: plan\n", warm)
-        self.assertIn("    if: needs.plan.outputs.kind == 'full' && needs.plan.outputs.schematic_hit != 'true'\n", warm)
+        self.assertIn(
+            "    if: (needs.plan.outputs.kind == 'full' || needs.plan.outputs.kind == 'passed')"
+            " && needs.plan.outputs.schematic_hit != 'true'\n",
+            warm,
+        )
         self.assertRegex(warm, r"\n    continue-on-error: true\n")
 
     def test_the_warm_job_alone_saves_the_cache_on_the_full_path(self) -> None:
