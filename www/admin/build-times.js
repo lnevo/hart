@@ -297,7 +297,7 @@
     const arrow = { up: "▲ up", down: "▼ down", same: "▶ flat" }[m.trend] || "";
     if (m.id === "ci") {
       /* Branch matrix: two halves, full run (code) above docs only; PR and main side by side in each. One population per
-         figure, never added. The docs half is a sample until docs-only runs are logged. */
+         figure, never added. The PR docs figures are logged runs; main docs has no series. */
       const row = (name, p) => {
         const days = p.days.map(d => d[1]);
         const change = p.now && p.was ? sec(p.was.median) + " → " + sec(p.now.median) : "";
@@ -312,9 +312,9 @@
           since: "Median since " + CLEAN_LABEL + " · GitHub",
           halves: [
             { tag: "Full run · Code", sample: false, rows: [row("PR", m.ci.full.pr), row("Main", m.ci.full.main)] },
-            { tag: "Docs only · Sample", sample: true, rows: [row("PR", m.ci.docs.pr), row("Main", m.ci.docs.main)] }
+            { tag: "Docs only", sample: false, rows: [row("PR", m.ci.docs.pr), row("Main", m.ci.docs.main)] }
           ],
-          foot: "Daily medians · independent scales", note: "Docs data pending"
+          foot: "Daily medians · independent scales", note: "Main docs not recorded yet"
         }
       };
     }

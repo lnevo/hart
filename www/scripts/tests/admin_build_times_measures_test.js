@@ -82,11 +82,11 @@ BT.ready.then(() => {
 
   const t = {};
   BT.measures(NOW).forEach(x => { t[x.id] = BT.tile(x); });
-  // The CI time branch matrix: full run (code) above docs only (a sample), PR and main in each; a population with no points says not recorded yet.
+  // The CI time branch matrix: full run (code) above docs only, PR and main in each; a population with no points says not recorded yet.
   const [fullHalf, docsHalf] = t.ci.matrix.halves;
   assert.deepStrictEqual(fullHalf.rows.map(r => r.name), ["PR", "Main"]);
-  assert.strictEqual(docsHalf.tag, "Docs only · Sample");
-  assert.strictEqual(docsHalf.sample, true);
+  assert.strictEqual(docsHalf.tag, "Docs only");
+  assert.strictEqual(docsHalf.sample, false);
   assert.strictEqual(docsHalf.rows[0].value, "100 s");
   assert.strictEqual(docsHalf.rows[0].n, "n=3 runs");
   assert.strictEqual(docsHalf.rows[1].value, "not recorded yet");
