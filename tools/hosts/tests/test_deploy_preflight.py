@@ -138,7 +138,7 @@ def checkout_state(status: str | None = None, root: Path = ROOT) -> tuple[str, l
 
 
 class DeployHarness(unittest.TestCase):
-    small = True  # why: True runs the deploy from the small throwaway tree (small_tree.py); False from this checkout
+    small = True  # why: the small tree's stand-in stage and ship; only False runs this checkout's real scripts
     real_holds = False  # why: True gives the small tree the real deploy lock (small_tree.REAL_HOLDS_PY)
 
     def setUp(self) -> None:
@@ -232,8 +232,6 @@ class CheckoutGuardTest(unittest.TestCase):
 
 
 class PreflightTest(DeployHarness):
-    small = True
-
     def test_windows_down_stops_pi_and_win_before_any_pi_step(self) -> None:
         self.down(WIN)
         done = self.deploy("--pi", "--win")
