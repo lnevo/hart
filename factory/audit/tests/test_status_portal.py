@@ -386,7 +386,7 @@ class WorkTest(unittest.TestCase):
     def test_the_extracted_code_paths_hold_everything_the_build_imports(self):
         with tempfile.TemporaryDirectory() as d:
             copy = Path(d).resolve()
-            copy_tracked(build.CODE_PATHS, copy)
+            copy_tracked(build.EXTRACTED, copy)
             env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"} | {"HART_REPO": str(ROOT)}
             done = subprocess.run(
                 [sys.executable, str(copy / "factory/status/build.py"), "--help"],
@@ -406,7 +406,7 @@ class WorkTest(unittest.TestCase):
             self.assertEqual(done.stdout.split(), [str(copy / f) for f in want], done.stderr)
 
     def test_the_extracted_code_paths_run_the_report_card_breakdown(self):
-        # why: cards-detail.json runs report_cards_v2.py breakdown from the copy; its folders must all be extracted
+        # why: cards-detail.json runs report_cards_v2.py breakdown from the copy; all it imports must be extracted
         job = [
             {
                 "card": "code",
@@ -416,7 +416,7 @@ class WorkTest(unittest.TestCase):
         ]
         with tempfile.TemporaryDirectory() as d:
             copy = Path(d).resolve()
-            copy_tracked(build.CODE_PATHS, copy)
+            copy_tracked(build.EXTRACTED, copy)
             env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"} | {"HART_REPO": str(ROOT)}
             done = subprocess.run(
                 [sys.executable, str(copy / "factory/agent/report_cards_v2.py"), "breakdown"],
@@ -443,7 +443,7 @@ class WorkTest(unittest.TestCase):
     def test_a_code_copy_takes_its_folders_from_the_copy_and_hartlib_from_hart_repo(self):
         with tempfile.TemporaryDirectory() as d:
             copy = Path(d).resolve()
-            copy_tracked(build.CODE_PATHS, copy)
+            copy_tracked(build.EXTRACTED, copy)
             env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"} | {"HART_REPO": str(ROOT)}
             probe = (
                 f"import sys; sys.path.insert(0, {str(copy / 'factory/status')!r}); import build, hartlib.root; "
@@ -459,6 +459,8 @@ class WorkTest(unittest.TestCase):
         with tarfile.open(fileobj=tar, mode="w") as tf:
             for rel in build.CODE_PATHS:
                 tf.addfile(tarfile.TarInfo(f"{rel}/marker"), io.BytesIO(b""))
+            for rel in build.SITE_CODE:
+                tf.addfile(tarfile.TarInfo(rel), io.BytesIO(b""))
         fake_git = lambda *args, binary=False: {"rev-parse": "abc123\n", "archive": tar.getvalue()}[args[0]]
         with (
             tempfile.TemporaryDirectory() as d,
@@ -473,6 +475,19 @@ class WorkTest(unittest.TestCase):
             build.main_code()
             self.assertEqual([c.args[0] for c in git.call_args_list].count("archive"), 1)
             self.assertEqual([p.name for p in Path(d).iterdir()], ["abc123"])
+
+    def test_a_tree_missing_a_site_file_is_not_complete(self):
+        # why: the site files are named one by one (only published ones); a tree from before them is extracted again
+        with tempfile.TemporaryDirectory() as d:
+            tree = Path(d)
+            for rel in build.CODE_PATHS:
+                (tree / rel).mkdir(parents=True)
+            self.assertFalse(build.complete(tree))
+            for rel in build.SITE_CODE:
+                (tree / rel).parent.mkdir(parents=True, exist_ok=True)
+                (tree / rel).write_text("")
+            self.assertTrue(build.complete(tree))
+            self.assertFalse(build.complete(tree / "none"))
 
     def test_the_build_runs_origin_mains_code_and_falls_back_to_its_own(self):
         tar = io.BytesIO()

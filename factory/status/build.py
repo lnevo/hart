@@ -69,16 +69,21 @@ SHELF = "factory/status/shelf.json"
 LESSONS = "wiki/lessons.md"
 SCORES = "docs/report-cards/scores.json"
 DAILY = Path(os.environ.get("HART_CARDS_DAILY") or Path.home() / ".cache" / "hart" / "report-cards")
-# why: lanes needs hartlib and orient_pages; report_cards_v2.py (cards_detail.py) needs audit, www/scripts and hooks
-CODE_PATHS = (
-    "factory/status",
-    "factory/agent",
-    "factory/repo",
-    "tools/hartlib/src",
-    "factory/audit",
-    "www/scripts",
-    ".claude/hooks",
+# why: lanes needs hartlib and orient_pages; report_cards_v2.py (cards_detail.py) needs factory/audit and the hooks
+CODE_PATHS = ("factory/status", "factory/agent", "factory/repo", "tools/hartlib/src", "factory/audit", ".claude/hooks")
+# why: the site files report_cards_v2.py imports: ux_measure.py and what it imports (published by site, domains.toml)
+SITE_CODE = (
+    "www/scripts/ux_measure.py",
+    "www/scripts/ux_page.py",
+    "www/scripts/ux_page_cache.py",
+    "www/scripts/ux_cdp.py",
+    "www/scripts/ux_pages.py",
+    "www/scripts/ux_strict.py",
+    "www/scripts/ux_timing.py",
+    "www/scripts/ux_contrast.py",
+    "www/scripts/ux_dark.py",
 )
+EXTRACTED = (*CODE_PATHS, *SITE_CODE)
 CODE_CACHE = Path.home() / ".cache" / "hart" / "status-code"
 CODE_KEPT = 3
 DETAIL_KEPT = Path.home() / ".cache" / "hart" / "cards-detail"
@@ -318,7 +323,7 @@ def network_and_layout(data: Path, built: str, src: Path) -> list[str]:
 
 
 def complete(tree: Path) -> bool:
-    return tree.is_dir() and all((tree / p).is_dir() for p in CODE_PATHS)
+    return all((tree / p).is_dir() for p in CODE_PATHS) and all((tree / p).is_file() for p in SITE_CODE)
 
 
 def main_code() -> Path | None:
@@ -331,7 +336,7 @@ def main_code() -> Path | None:
             os.rename(dest, stale)  # why: a build running from it keeps its open files; the next one extracts again
             shutil.rmtree(stale, ignore_errors=True)
         if not dest.is_dir():
-            tar = git("archive", "--format=tar", sha, *CODE_PATHS, binary=True)
+            tar = git("archive", "--format=tar", sha, *EXTRACTED, binary=True)
             tmp = CODE_CACHE / f".{sha}.{os.getpid()}"
             with tarfile.open(fileobj=io.BytesIO(tar)) as t:
                 t.extractall(tmp, filter="data")
