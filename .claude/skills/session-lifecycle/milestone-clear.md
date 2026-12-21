@@ -7,4 +7,4 @@ The context ladder (30%, 50%, 70%) is in [`ladder.md`](ladder.md), "Context". A 
 3. No owner question is open in this session, and every answer heard is recorded (`make answer`).
 4. Nothing lives only in context: work is pushed or its worktree is named in the handover, and findings are filed.
 
-Order at a milestone: delete this session's crons (CronDelete: a cron survives /clear and fires into the new context); write a handover that points to the state home (the skill to load, the page or worktree, the exact CronCreate line to restore); `make clear-ready HANDOVER=<file> TASKS=closed`; one SendMessage to whoever clears it, addressed by its name or `[ref]` from ListAgents (a tab title is not an address).
+Order at a milestone: delete this session's crons (CronDelete: a cron survives /clear and fires into the new context); write a handover that points to the state home (the skill to load, the page or worktree, the exact CronCreate line to restore); then `make clear-self HANDOVER=<file> TASKS=closed` as the last tool call of the turn, and end the turn. The session clears itself once it is idle ([`clear-session.md`](clear-session.md)); no message to anyone is needed.

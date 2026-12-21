@@ -145,6 +145,8 @@ class ContextAlerts(Fixture):
         first = sw.context_checks(c)
         self.assertEqual([a.to for a in first], ["hart-5e", "desk"])
         self.assertIn("Name your hand-off point", first[0].text)
+        self.assertIn("make clear-self", first[0].text)
+        self.assertIn("make clear-self", first[1].text)
         self.assertEqual(sw.context_checks(c), [])
 
     def test_ladder_numbers_are_the_skill_ladder(self) -> None:
@@ -160,6 +162,8 @@ class ContextAlerts(Fixture):
         c.sessions = self.sessions()
         (a, *_) = sw.context_checks(c)
         self.assertIn("Launch nothing new and hand off now", a.text)
+        self.assertIn("make clear-self HANDOVER=<file> TASKS=closed", a.text)
+        self.assertNotIn("clear-ready", a.text)
 
     def test_drop_below_band_resets_throttle(self) -> None:
         self.statusline(SID, 52)
