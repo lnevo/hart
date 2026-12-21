@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib.util
+import io
 import sys
 import tempfile
 import unittest
@@ -205,7 +206,23 @@ class StartingList(unittest.TestCase):
         out = CB.compare([crossing("a/y.py", "b/data.csv")], [new], frozenset({old}))
         self.assertEqual(len(out), 1)
         self.assertIn("its copy at the base commit does not", out[0])
+        self.assertTrue(out[0].startswith(CB.NOTICE), "a row added against the base is a notice (owner Q5)")
         self.assertEqual(CB.compare([crossing("a/y.py", "b/data.csv")], [new], frozenset({old, new})), [])
+
+    def test_main_passes_on_notices_alone_and_fails_on_a_new_crossing(self) -> None:
+        # why: owner 12-20 Q5; the list growing is a ratchet, so a notice, and an unlisted crossing still stops
+        notice, fail = f"{CB.NOTICE}grew", "a/x.py:3 reaches b"
+        for bad, code in (([notice], 0), ([notice, fail], 1)):
+            with (
+                self.subTest(bad=bad),
+                mock.patch.object(CB, "read_list", return_value=[]),
+                mock.patch.object(CB, "base_keys", return_value=frozenset()),
+                mock.patch.object(CB, "run", return_value=(bad, 0, frozenset())),
+                mock.patch("sys.stdout", new_callable=io.StringIO) as out,
+            ):
+                self.assertEqual(code, CB.main([]))
+                self.assertIn(notice, out.getvalue())
+                self.assertNotIn(f"FAIL {notice}", out.getvalue())
 
     def test_a_new_row_made_by_narrowing_free_reads_passes(self) -> None:
         for rules in (rules_text('free_reads = ["agents/**"]\n'), rules_text("")):

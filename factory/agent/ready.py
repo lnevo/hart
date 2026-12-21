@@ -15,9 +15,9 @@ Run at the top of an agent worktree (under .claude/worktrees/); each step stops 
    so the same command runs again after a fix.
 3. Merge the branch's own origin tip when HEAD lacks it (update-branch), then `origin/main` only when both changed a
    shared file (merging.md). A conflict aborts, stops and writes a friction event (events.py).
-4. After the merge, fast_checks runs CHECKS (manifest, mypy, habits, py sizes, ruff, make static with the map) and
-5. ux changed pages as warnings, then public text and boundaries, which stop the run (CI alone runs the report cards gate);
-   CHECKS run on the Mac (D1220-2b96 A); no unit tests: they run once, in GitHub's check.
+4. After the merge, fast_checks runs the ux changed pages as warnings, then public text (R26) and boundaries, which
+5. stop the run. Each check runs in one place (owner 12-20 Q4): CHECKS is empty, as CI's guards and check.sh hold
+   ruff, mypy, the ratchets and the static jobs, and the unit tests run once, in GitHub's check.
 6. Commit changed regenerated outputs by name; push to the branch's own name (`-u`, never forced) unless origin moved.
 7. The gate, in one line. REMOTE=1 runs `make remote CMD="./factory/check.sh"`, logged to LOG_DIR; it must end ALL
    PASSED, else no PR opens. When a changed path feeds a step that reads a private file (`changed_kind.py --git
@@ -104,13 +104,10 @@ from ready_tools import (  # noqa: E402,F401
     PRIVATE_GATE,
     READY_STEPS,
     REGENERATE,
-    HABITS_JOB,
-    TRIM_GATE,
     UX_CHANGED,
     CiSkip,
     Failures,
     GhRun,
-    TrimPlan,
     Step,
     Tools,
     ci_skip_line,
@@ -120,9 +117,7 @@ from ready_tools import (  # noqa: E402,F401
     default_portal,
     default_mac_slot,
     default_remote,
-    default_trim,
     default_golden,
-    heavy_cmd,
     git,
     git_paths,
     is_ancestor,
@@ -540,9 +535,7 @@ def start_branch(repo: Path, tools: Tools, req: Request) -> str:
     return continued or shipping_branch(repo, tools, req, branch)
 
 
-def commit_and_check(
-    repo: Path, tools: Tools, req: Request, branch: str, attribution: Attribution
-) -> tuple[set[str], TrimPlan, str]:
+def commit_and_check(repo: Path, tools: Tools, req: Request, branch: str, attribution: Attribution) -> set[str]:
     if not req.files:
         req = replace(req, files=tuple(changed_files(repo, req.notes)))
         tools.note("FILES (every changed file): " + (" ".join(req.files) or "none"))
@@ -560,19 +553,15 @@ def commit_and_check(
     changed = [p for p in dict.fromkeys(outputs) if lines(git(repo, "status", "--porcelain", "--", p))]
     if changed:
         commit(repo, changed, "chore: regenerate " + ", ".join(changed), attribution)
-    # why: F42; a fell=true leaves habits to CI on Windows, and here unless both coverage records load (TrimPlan)
-    trim = tools.trim(repo, base, tools.say) if tools.trim else TrimPlan()
     # why: lane FC; every fast check runs and all failures show at once, before the golden gate, push and remote run
-    every = lambda steps: run_every(repo, steps, touched, tools.say, tools.note)  # noqa: E731
-    if habits := fast_checks(repo, replace(tools, trim_plan=trim), touched, every):
-        tools.say(habits)
+    fast_checks(repo, tools, touched, lambda steps: run_every(repo, steps, touched, tools.say, tools.note))
     tools.progress("tests")
     if tools.golden:  # why: G0; the outputs of HEAD against its merge base's cached snapshot (D1213-8624)
         tools.golden(repo, base, tools.say)
     dirty = lines(git(repo, "status", "--porcelain", "--untracked-files=no"))
     if dirty:
         tools.say("left uncommitted (not in FILES): " + " ".join(d[3:] for d in dirty))
-    return touched, trim, habits
+    return touched
 
 
 def added_files(repo: Path, paths: set[str]) -> tuple[str, ...]:
@@ -629,7 +618,7 @@ def ready(repo: Path, req: Request, tools: Tools | None = None) -> Shipped:
     req, first = start_refusals(repo, tools, req, branch, attribution)
     with body_env(first):
         tools.progress("commit")
-        touched, trim, habits = commit_and_check(repo, tools, req, branch, attribution)
+        touched = commit_and_check(repo, tools, req, branch, attribution)
     tools.progress("push")
     if tools.repeat_red is not None:  # why: CM-2; before the push and the body edit, so a refusal changes nothing
         tools.repeat_red(repo, open_pr_of(repo, tools, branch), branch, tools.say)
@@ -653,15 +642,12 @@ def ready(repo: Path, req: Request, tools: Tools | None = None) -> Shipped:
     push(repo, branch)
     lock_lane(repo, branch, tools.say)  # why: WL-1; Claude Code's worktree cleanup never lifts a lock it did not write
     # why: lane F17; win_run.sh's exit 3 (Windows unreachable) sends the remote run to a free Mac heavy slot, one line
-    # why: F42; on fell=true check.sh skips the guards CHECKS ran, so its habits (no coverage record there) waits for CI
-    placed = replace(tools, heavy_cmd=heavy_cmd(trim.fell))
     tools.progress("gate")
-    log, full = gate_run(repo, placed, branch, head, gate), kind.startswith("full")  # why: make remote or neither
+    log, full = gate_run(repo, tools, branch, head, gate), kind.startswith("full")  # why: make remote or neither
     if log is None and full and tools.portal:  # why: D1214-b34d; no Windows rerun of check.sh
         tools.say(tools.portal(repo))
     # why: a remote check.sh of a docs or light change runs no unit suite (check.sh's changed_kind.py paths)
-    to_ci = [CiSkip(HABITS_JOB, habits.partition("; ")[2], False)] if habits else []
-    tools.say(ci_skip_line(log is not None and full, left_to_ci=to_ci, plan_ran=gate.startswith("plan checks")))
+    tools.say(ci_skip_line(log is not None and full, plan_ran=gate.startswith("plan checks")))
     tools.progress("pr")
     number, url, _ = open_pr(repo, tools, text, branch, draft)
     if not edited and (unowned := unowned_note(req.body, req.lane_line)):
@@ -771,7 +757,6 @@ def ship_run(args: argparse.Namespace, tee: Tee, steps: run_progress.Steps) -> S
     tools.say, tools.detail = tee.say, tee.detail
     tools.portal = default_portal
     tools.mac_slot = default_mac_slot
-    tools.trim = default_trim
     tools.progress, tools.substep = steps.step, steps.sub
     timed_parts(tools, default_golden, load("ready_repeat.py").gate)  # why: a sub-step row each (D1220-2b96 A)
     return ready(Path.cwd(), req, tools)

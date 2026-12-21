@@ -10,7 +10,8 @@ for it. `--watch` (`WATCH=1`) runs the steps in the foreground. A PR whose job s
 1. The PR is open, its base is main, its head has a full SHA, no commit is on another open PR (pr_mix.py); main is not red (G0c)
    unless the PR fixes forward, one per red run (land_main_red.py); a RISKY path with no Reviewed: line is a WARNING and a note event. `mergeable` is read until known.
 2. Main's strict setting is read (a WARNING when on, ADR-042). It waits its turn (land_queue.py). A draft is marked
-   ready. factory/ci/guards.sh runs on the head merged with origin/main (land_conflict.py; a failed guard STOPs), then
+   ready. factory/ci/guards.sh, less ruff, runs on the head merged with origin/main unless a CI guards run passed on
+   that same merged tree (land_conflict.py; a failed guard STOPs, a ratchet only gives a notice), then
    `gh pr merge N --auto --merge --match-head-commit <head>` arms it (`--squash` if asked; never --admin). Friction events: events.py.
 3. The job polls, a line every HEARTBEAT seconds. A PR GitHub reports BEHIND (only while strict is on) gets `gh pr update-branch N`. `check` ending in
    STOPPING, a conflict, a closed PR or auto-merge off on two reads stops it with exit 1 (auto-merge off first).
@@ -395,7 +396,8 @@ class Lander(Waits):
         if not got.ok:
             self.friction("merged_tree", got.why, pr=number, head=head, guards=" ".join(got.failed), once=False)
             raise self.refuse(number, got.why)
-        self.say(f"guards passed on the merge of {head[:12]} with origin/main ({got.seconds:.0f} s)")
+        if got.ran:
+            self.say(f"guards passed on the merge of {head[:12]} with origin/main ({got.seconds:.0f} s)")
 
     def friction(self, sub: str, text: str, *, pr: int, once: bool = True, **fields: Any) -> None:
         try:
@@ -669,7 +671,7 @@ def foreground(a: argparse.Namespace) -> int:
         eta=a.eta,
         queue=land_queue.Queue(LOG_DIR / "queue"),
         diagnose=land_conflict.diagnose(ROOT),
-        merged_check=land_conflict.MergedCheck(land_conflict.git_in(ROOT)),
+        merged_check=land_conflict.MergedCheck(land_conflict.git_in(ROOT), passed=land_conflict.guards_passed),
         resync=land_resync.Resync(land_conflict.git_in(ROOT)),
     )
     return run_job(lander, a.pr, squash=a.squash, watch_main=not a.no_watch_main)

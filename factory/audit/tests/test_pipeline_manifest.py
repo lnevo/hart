@@ -295,6 +295,9 @@ def scratch_check_sh(base: Path):
 STUB_MANIFEST = """import os, sys
 if os.environ.get("STUB_MANIFEST_FAIL"):
     sys.exit("manifest.py: stub manifest error")
+if sys.argv[1:] == ["notices"]:
+    print(os.environ.get("STUB_NOTICES", ""), end="")
+    sys.exit()
 var = {"--group": "STUB_STATIC", "--ungrouped": "STUB_OWN", "--docs-only": "STUB_DOCS"}[sys.argv[3]]
 print(os.environ.get(var, ""), end="")
 """

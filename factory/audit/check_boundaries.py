@@ -29,6 +29,7 @@ import boundary_writes  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 BASELINE = "factory/audit/boundaries_baseline.csv"
+NOTICE = "NOTICE: boundaries: "
 MANIFEST = "factory/pipeline/map/domains.toml"
 WRITES_MODULE = "factory/audit/boundary_writes.py"
 FIELDS = ["from", "to", "kind", "reason"]
@@ -411,8 +412,8 @@ def compare(
         for src, dst, kind in listed
         if (src, dst, kind) not in first
     ]
-    out += [
-        f"{BASELINE} lists {src} -> {dst} ({kind}), which its copy at the base commit does not, and no allowance "
+    out += [  # why: owner 12-20 Q5; a row added against the base is a ratchet, so a notice that does not fail
+        f"{NOTICE}{BASELINE} lists {src} -> {dst} ({kind}), which its copy at the base commit does not, and no allowance "
         f"applies: it is no renamed file's row (git diff -M against the base), and "
         f"{allowance.why.get((src, dst, kind), 'the domain rules were not compared')}. The list only shrinks: a new "
         "crossing goes through a published file"
@@ -582,8 +583,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"boundaries: {err}", file=sys.stderr)
         return 2
     for line in bad:
-        print(f"FAIL {line}")
-    if bad:
+        print(line if line.startswith(NOTICE) else f"FAIL {line}")
+    if any(not line.startswith(NOTICE) for line in bad):
         return 1
     print(f"OK: {count} crossing(s), each in {BASELINE} ({time.monotonic() - start:.1f} s)")
     if ruled:

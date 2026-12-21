@@ -35,7 +35,6 @@ from ready_tools import (
     read_log,
     remote_event,
     runnable,
-    without_habits,
 )
 
 PASS_LINE = "ALL PASSED"
@@ -261,52 +260,40 @@ def run_checks(
     steps: Sequence[Step],
     touched: set[str],
     local: Callable[[Sequence[Step]], object],
-) -> str:
-    # why: D1220-2b96 A; the fast checks always run on the Mac (61 s here against 120 s on Windows); no unit tests
-    # why: run here, CI's shards run them once. F42; the habits line when the trim plan leaves habits to CI
+) -> None:
+    # why: D1220-2b96 A; the fast checks run on the Mac; no unit tests run here, CI's shards run them once
     due = [s for s in steps if not s.only_if_changed or any(p.startswith(s.only_if_changed) for p in touched)]
-    if not due:
-        return ""
-    trim = tools.trim_plan
-    kept, dropped = without_habits(due) if trim.leaves_habits(False) else (due, False)
-    left = trim.line("on the Mac") if dropped else ""
     failed: list[str] = []
-    for step in kept:  # why: one sub-step row per check or test command (run_progress.Steps.sub)
+    for step in due:  # why: one sub-step row per check or test command (run_progress.Steps.sub)
         try:
             with tools.substep(step.name):
                 local([step])
         except Failures as exc:
             failed.extend(exc.parts)
     if failed:
-        error = Failures(failed)
-        error.note = left  # why: lane FC; the habits line still prints when a check failed
-        raise error
-    return left
+        raise Failures(failed)
 
 
 # why: lane FC; CHECKS, ux pages and light steps all run; one ReadyError names every failure
-def fast_checks(repo: Path, tools: Tools, touched: set[str], local: Callable[[Sequence[Step]], object]) -> str:
+def fast_checks(repo: Path, tools: Tools, touched: set[str], local: Callable[[Sequence[Step]], object]) -> None:
     failed: list[str] = []
-    note: list[str] = []
 
-    def attempt(go: Callable[[], object]) -> object:
+    def attempt(go: Callable[[], object]) -> None:
         try:
-            return go()
+            go()
         except Failures as exc:
             failed.extend(exc.parts)
-            note.append(exc.note)
         except ReadyError as exc:
             failed.append(str(exc))
-        return ""
 
-    habits = attempt(lambda: run_checks(repo, tools, tools.checks, touched, local))
+    attempt(lambda: run_checks(repo, tools, tools.checks, touched, local))
     if tools.ux_changed:
         attempt(lambda: local([tools.ux_changed]))
     if failed:
-        # why: the guard cut (owner): lint, sizes, habits and the static jobs warn here; GitHub's check still runs them
+        # why: the guard cut (owner): a check other than public text and boundaries warns here; CI gives its verdict
         heads = "; ".join(next(iter(part.splitlines()), "(no message)") for part in failed)
         tools.say(f"make ready warning: {len(failed)} fast check(s) failed ({heads}); GitHub's check will fail too:")
-        tools.say("\n\n".join([*failed, *filter(None, note)]))
+        tools.say("\n\n".join(failed))
         failed.clear()
     light, missing = runnable(repo, tools.light)
     for line in missing:
@@ -314,4 +301,3 @@ def fast_checks(repo: Path, tools: Tools, touched: set[str], local: Callable[[Se
     attempt(lambda: local(light))
     if failed:
         raise ReadyError("public text or boundaries failed; nothing was pushed:\n\n" + "\n\n".join(failed))
-    return str(habits or "")

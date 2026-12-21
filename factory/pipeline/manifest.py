@@ -8,6 +8,9 @@ print the lists its runners will read.
     python3 factory/pipeline/manifest.py list                        one line per step: name, group, script, edges
     python3 factory/pipeline/manifest.py jobs check [--group static | --ungrouped | --docs-only]
                                                                    one shell line per step: its name, then its command
+    python3 factory/pipeline/manifest.py notices                     the names of the notice steps, one per line
+
+`jobs` lists the runs_in = "ci" steps only; checks.toml's header says what runs_in and notice mean.
 
 factory/check.sh runs every step as a job of its own, named after the step (ADR-037 stage 4b): the static group's
 ahead of the unit tests, the steps in no group after them; factory/ci/docs_checks.sh runs the docs-only steps. The
@@ -146,6 +149,7 @@ def main(argv: list[str] | None = None) -> int:
     sub = ap.add_subparsers(dest="command", required=True)
     sub.add_parser("check", help="check both manifests; exit 1 naming each problem")
     sub.add_parser("list", help="one line per step: name, runner, group, docs-only, domain, script, edge counts")
+    sub.add_parser("notices", help="the names of the notice steps (a ratchet's exit 1 is a notice), one per line")
     jobs = sub.add_parser("jobs", help="one shell line per step of RUNNER: its name, then its command")
     jobs.add_argument("runner", choices=(*RUNNERS, "panels"))
     which = jobs.add_mutually_exclusive_group()
@@ -172,7 +176,9 @@ def main(argv: list[str] | None = None) -> int:
             )
             return 0
         steps = load(args.manifest)
-        if args.command == "jobs":  # the panels step is one job per panels step (stage 6), panels-<step>
+        if args.command == "notices":
+            lines = [s.name for s in steps if s.notice]
+        elif args.command == "jobs":  # the panels step is one job per panels step (stage 6), panels-<step>
             lines = []
             for s in select(steps, args.runner, args.group, args.ungrouped, args.docs_only):
                 if not runs_panels(s.cmd):
