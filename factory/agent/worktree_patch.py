@@ -1,9 +1,4 @@
-"""make wt-rm --save-patch: a tree's changes written to a patch file before its removal (wiki/AGENTS_GIT.md).
-
-The patch is the tree's tracked and untracked changes against HEAD (`git diff --binary`, read through a temporary
-index so the tree is not touched). The notes file lists the untracked files and the commits not on origin/main.
-Both go to ~/.cache/hart/worktree-patches/<folder>-<date>.patch and <folder>-<date>-commits.txt.
-"""
+"""A tree's changes saved to ~/.cache/hart/worktree-patches/ before its removal (wiki/AGENTS_GIT.md)."""
 
 from __future__ import annotations
 
@@ -15,7 +10,8 @@ import worktree_rules
 from worktree_git import git_run
 
 PATCH_DIR = Path.home() / ".cache" / "hart" / "worktree-patches"
-MAX_UNTRACKED = 5 * 1024 * 1024  # bytes per untracked file; a larger one is not saved, so the removal is refused
+# why: bytes per untracked file; a larger one is not saved, so the removal is refused
+MAX_UNTRACKED = 5 * 1024 * 1024
 
 
 def untracked(path: str) -> list[str]:
@@ -50,7 +46,6 @@ def open_pr(tree, main: str) -> str | None:
 def save(
     tree, main: str, now: datetime | None = None, home: Path | None = None
 ) -> tuple[worktree_rules.Rescue | None, str | None]:
-    """(Rescue naming the patch, None) once the files are written, else (None, why not)."""
     folder = os.path.basename(os.path.normpath(tree.path))
     try:
         names = untracked(tree.path)

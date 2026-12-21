@@ -18,6 +18,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/audit/tests", "factory/agent")
 from worktrees_case import WT, sh  # noqa: E402
+import worktree_patch  # noqa: E402
 import worktree_remove  # noqa: E402
 import worktree_git  # noqa: E402
 import worktree_rescue_head  # noqa: E402
@@ -45,7 +46,9 @@ class RemoveNamed(unittest.TestCase):
     def remove(
         self, target: str, force_lock: bool = False, cwd: str | None = None, save_patch: bool = False, busy=None
     ) -> tuple[bool, str]:
-        idle = busy or WT.Busy([], me=os.getpid())  # why: no process scan; a test's own processes never sit in the tmp folder
+        idle = busy or WT.Busy(
+            [], me=os.getpid()
+        )  # why: no process scan; a test's own processes never sit in the tmp folder
         self.patches = Path(self.base, "patches")
         return worktree_remove.remove_named(
             WT, target, force_lock, cwd or self.base, idle, save_patch=save_patch, patch_home=self.patches
@@ -100,7 +103,7 @@ class RemoveNamed(unittest.TestCase):
         self.assertTrue(Path(self.wt, "notes.md").exists())
 
     def save_remove(self, open_branches=frozenset(), **kw) -> tuple[bool, str]:
-        with mock.patch.object(worktree_remove.worktree_patch.worktree_rules, "open_branches", return_value=open_branches):
+        with mock.patch.object(worktree_patch.worktree_rules, "open_branches", return_value=open_branches):
             return self.remove("x", save_patch=True, **kw)
 
     def test_save_patch_writes_the_changes_then_removes(self) -> None:
@@ -148,7 +151,7 @@ class RemoveNamed(unittest.TestCase):
         self.assertTrue(Path(self.wt, "new.txt").exists())
 
     def test_save_patch_refuses_a_large_untracked_file(self) -> None:
-        with mock.patch.object(worktree_remove.worktree_patch, "MAX_UNTRACKED", 10):
+        with mock.patch.object(worktree_patch, "MAX_UNTRACKED", 10):
             Path(self.wt, "big.bin").write_bytes(b"x" * 100)
             removed, line = self.save_remove()
         self.assertFalse(removed)
