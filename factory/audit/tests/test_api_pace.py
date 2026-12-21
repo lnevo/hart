@@ -178,9 +178,9 @@ class DailyBudget(unittest.TestCase):
 
     def test_spend_today_counts_toward_today_and_not_toward_the_budget(self):
         rows = [end(datetime(2026, 12, 19, 15, 0, tzinfo=TZ), 7.0)]
-        d = budget_forecast.daily(rows, EVENING, OWNER)
-        self.assertEqual((d.spent, d.left), (7.0, 54.48))
-        self.assertAlmostEqual(d.budget, budget_forecast.daily([], EVENING, OWNER).budget)
+        # why: under the ceiling, so a double-counted $7 shows as an $8 budget in place of $15
+        d = budget_forecast.daily(rows, EVENING, api_pace.Reading(30.0, OWNER.at))
+        self.assertEqual((d.spent, d.left, d.budget), (7.0, 23.0, 15.0))
 
     def test_over_todays_budget_refuses_and_a_new_day_admits(self):
         rows = [end(datetime(2026, 12, 19, 15, 0, tzinfo=TZ), 7.0)]
