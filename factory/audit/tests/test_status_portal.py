@@ -405,6 +405,30 @@ class WorkTest(unittest.TestCase):
             want = ("factory/agent/lanes.py", "factory/repo/orient_pages.py", "factory/agent/events.py")
             self.assertEqual(done.stdout.split(), [str(copy / f) for f in want], done.stderr)
 
+    def test_the_extracted_code_paths_run_the_report_card_breakdown(self):
+        # why: cards-detail.json runs report_cards_v2.py breakdown from the copy; its folders must all be extracted
+        job = [
+            {
+                "card": "code",
+                "measures": {"measures": {"tree": {"files": 5}}},
+                "rubric": '[code."S"]\nfiles = [[0, 10], [10, 0]]\n',
+            }
+        ]
+        with tempfile.TemporaryDirectory() as d:
+            copy = Path(d).resolve()
+            copy_tracked(build.CODE_PATHS, copy)
+            env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"} | {"HART_REPO": str(ROOT)}
+            done = subprocess.run(
+                [sys.executable, str(copy / "factory/agent/report_cards_v2.py"), "breakdown"],
+                input=json.dumps(job),
+                capture_output=True,
+                text=True,
+                timeout=120,
+                env=env,
+            )
+            self.assertEqual(done.returncode, 0, done.stderr)
+            self.assertEqual(json.loads(done.stdout)[0]["value"], 5.0)
+
     def test_a_tree_extracted_without_hartlib_stops_work_with_the_reason(self):
         # why: work.py takes its root from hartlib; build.complete() extracts a tree again when hartlib is missing
         with tempfile.TemporaryDirectory() as d:

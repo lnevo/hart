@@ -69,8 +69,16 @@ SHELF = "factory/status/shelf.json"
 LESSONS = "wiki/lessons.md"
 SCORES = "docs/report-cards/scores.json"
 DAILY = Path(os.environ.get("HART_CARDS_DAILY") or Path.home() / ".cache" / "hart" / "report-cards")
-# why: work.py imports lanes, which needs hartlib and orient_pages
-CODE_PATHS = ("factory/status", "factory/agent", "factory/repo", "tools/hartlib/src")
+# why: lanes needs hartlib and orient_pages; report_cards_v2.py (cards_detail.py) needs audit, www/scripts and hooks
+CODE_PATHS = (
+    "factory/status",
+    "factory/agent",
+    "factory/repo",
+    "tools/hartlib/src",
+    "factory/audit",
+    "www/scripts",
+    ".claude/hooks",
+)
 CODE_CACHE = Path.home() / ".cache" / "hart" / "status-code"
 CODE_KEPT = 3
 DETAIL_KEPT = Path.home() / ".cache" / "hart" / "cards-detail"
