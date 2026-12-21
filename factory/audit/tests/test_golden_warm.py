@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import fcntl
 import os
+import signal
+import subprocess
 import sys
 import tempfile
 import time
@@ -207,6 +209,75 @@ class Warm(unittest.TestCase):
             line = W.start(self.repo, "origin/main", self.tmp / "warm.log", self.tmp / "warm.lock")
         popen.assert_not_called()
         self.assertEqual(f"golden warm: not started, {W.CAPACITY} is missing here", line)
+
+    def test_a_group_still_alive_after_sigkill_is_named_in_the_row_and_the_summary(self) -> None:
+        stuck = mock.patch.object(W, "group_alive", return_value=True)  # why: no real process outlives SIGKILL
+        # why: it ignores SIGTERM, so it is alive when SIGKILL is sent (a zombie-only group answers EPERM, counted as gone)
+        hang = "import signal, time; signal.signal(signal.SIGTERM, signal.SIG_IGN); time.sleep(60)"
+        with stuck, mock.patch.multiple(W, KILL_GRACE_S=0.1, GROUP_GONE_S=0.1):
+            code, said = W.queue(self.repo, "HEAD", self.tmp / "warm.lock", self.gate, self.slot(hang, 1.0))
+        self.assertEqual(1, code)
+        self.assertRegex(
+            said[-1], r"killed after 1 s, but process group \d+ still had live processes 0\.1 s after SIGKILL$"
+        )
+        row = (self.tmp / "warm.log").read_text(encoding="utf-8")
+        self.assertRegex(
+            row, r"limit 1 s, build killed, but process group \d+ still had live processes 0\.1 s after SIGKILL\n$"
+        )
+
+
+class KillGroup(unittest.TestCase):
+    def spawn(self, script: str) -> subprocess.Popen[bytes]:
+        proc = subprocess.Popen([sys.executable, "-c", script], start_new_session=True)
+        self.addCleanup(lambda: proc.poll() is None and (os.killpg(proc.pid, signal.SIGKILL), proc.wait()))
+        return proc
+
+    def test_the_leader_stays_unreaped_while_its_group_is_signalled_so_its_pgid_cannot_be_reused(self) -> None:
+        proc = self.spawn("import os, time; os.fork() or time.sleep(60); time.sleep(60)")
+        time.sleep(0.3)  # why: the fork has run
+        unreaped: list[bool] = []
+        real = W.group_alive
+
+        def check(pgid: int) -> bool:
+            # why: waitid with WNOWAIT raises ChildProcessError only once the leader has been reaped (its pid free for reuse)
+            try:
+                os.waitid(os.P_PID, pgid, os.WEXITED | os.WNOHANG | os.WNOWAIT)
+                unreaped.append(True)
+            except ChildProcessError:
+                unreaped.append(False)
+            return real(pgid)
+
+        with mock.patch.object(W, "group_alive", check):
+            self.assertEqual("", W.kill_group(proc))
+        self.assertTrue(unreaped)
+        self.assertTrue(all(unreaped))
+        self.assertIsNotNone(proc.returncode)  # why: reaped once the group is gone
+
+    def test_sigkill_is_not_sent_once_sigterm_emptied_the_group(self) -> None:
+        proc = self.spawn("import time; time.sleep(60)")
+        sent: list[int] = []
+        real = os.killpg
+
+        def killpg(pgid: int, sig: int) -> None:
+            sent.append(sig)
+            real(pgid, sig)
+
+        with mock.patch.object(W.os, "killpg", killpg):
+            self.assertEqual("", W.kill_group(proc))
+        self.assertIn(signal.SIGTERM, sent)
+        self.assertNotIn(signal.SIGKILL, sent)
+
+    def test_a_group_of_only_its_zombie_leader_is_gone(self) -> None:
+        proc = self.spawn("pass")
+        os.waitid(os.P_PID, proc.pid, os.WEXITED | os.WNOWAIT)  # why: waits for the exit without reaping it
+        self.assertFalse(W.group_alive(proc.pid))
+        self.assertIsNone(proc.returncode)
+
+    def test_a_live_group_is_alive_and_a_failing_ps_counts_as_alive(self) -> None:
+        proc = self.spawn("import time; time.sleep(60)")
+        self.assertTrue(W.group_alive(proc.pid))
+        with mock.patch.object(W.subprocess, "run", side_effect=OSError("no ps")):
+            self.assertTrue(W.group_alive(proc.pid))
 
 
 if __name__ == "__main__":
