@@ -1117,10 +1117,10 @@ label = "block_log.py"
 kind = "generator"
 status = "live"
 path = ".claude/hooks/block_log.py"
-desc = "Shared by main_guard, edit_guard and subagent_guard: a rule blocks only when guards.json has a row for its id (an unlisted id prints one line and passes; an unreadable registry blocks); the refusal message (BLOCKED [rule id] command, why, Do instead, a variant note; a repeat of the rule in the session within 10 minutes leads with a line saying to stop) and one JSONL line per refused command (time, hook, rule id, session, the first 1000 characters of the command with secrets redacted) in ~/.cache/hart/hooks/blocks.jsonl. went_on: the next Bash call main_guard allows in the same session within 5 minutes of a block, other than the blocked command, adds {at, session, after, hook, block_at} to went_on.jsonl beside the log."
+desc = "Shared by main_guard, edit_guard and subagent_guard: a rule blocks only when guards.json has a row for its id (an unlisted id prints one line and passes; an unreadable registry blocks); the refusal message (BLOCKED [rule id] command, why, Do instead, a variant note; a repeat of the rule in the session within 10 minutes leads with a line saying to stop) and one JSONL line per refused command (time, hook, rule id, session, the first 1000 characters of the command with secrets redacted) in ~/.cache/hart/hooks/blocks.jsonl."
 links = [
   { to = "factory/agent/friction.py", label = "block log" },
-  { to = "factory/agent/agent_outcomes.py", label = "went_on.jsonl" },
+  { to = "factory/agent/agent_outcomes.py", label = "block log" },
 ]
 
 [[node]]
@@ -2163,7 +2163,7 @@ label = "block_split.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/block_split.py"
-desc = "Read-only: reads the guard block log (~/.cache/hart/hooks/blocks.jsonl) and its went_on.jsonl rows and counts lines per hook and rule; a line from a test session (no UUID) counts as a test, any other is unknown until the transcripts sort it (friction.py). The hand-kept command shapes (block_shapes.csv) were retired by the guard cut (DESIGN.md section 2): the went-on share per guard in agent_outcomes.py replaced them."
+desc = "Read-only: reads the guard block log (~/.cache/hart/hooks/blocks.jsonl) and counts lines per hook and rule; a line from a test session (no UUID) counts as a test, any other is unknown until the transcripts sort it (friction.py). The hand-kept command shapes (block_shapes.csv) were retired by the guard cut (DESIGN.md section 2): the repeat share per guard in agent_outcomes.py (the same rule blocking the same session again within 10 minutes) replaced them."
 links = [
   { to = "factory/agent/agent_outcomes.py", label = "block rows" },
 ]

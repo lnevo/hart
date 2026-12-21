@@ -25,7 +25,7 @@ hartlib.root.use("factory/agent", "factory/status")
 import block_split  # noqa: E402
 from github_prs import PrListError, pr_list  # noqa: E402
 import friction  # noqa: E402
-from block_log import WENT_ON_NAME  # noqa: E402
+from block_log import REPEAT_WINDOW  # noqa: E402
 import lanes  # noqa: E402
 
 DAYS = 7
@@ -298,38 +298,41 @@ def block_outcomes(events: Iterable[friction.Event], since: str, split: Split | 
     }
 
 
-# why: DESIGN.md section 2: 10+ blocks with over half going on means fix the match or remove (layout and host
+# why: DESIGN.md section 2: 10+ blocks with over half repeated means fix the match or remove (layout and host
 # why: guards: always fix the match); it reports only
 FIX_BLOCKS, FIX_SHARE = 10, 0.5
 FIX_ONLY = {"layout-command", "field-command", "yardmaster-grant", "operating-flag", "ssh-not-read-only"}
 
 
-def guard_outcomes(
-    rows: Iterable[Mapping[str, object]], went: Iterable[Mapping[str, object]], since: str
-) -> dict[str, dict[str, Any]]:
-    gone_on = {(str(w.get("session")), str(w.get("block_at"))) for w in went}
-    blocks: dict[str, list[tuple[str, str]]] = {}
+def guard_outcomes(rows: Iterable[Mapping[str, object]], since: str) -> dict[str, dict[str, Any]]:
+    # why: a block is repeated when the same rule blocks the same session again within REPEAT_WINDOW s: the Do instead
+    # why: line did not get the agent past it. Running the alternative is not a repeat (the old went-on key, program
+    # why: and first operand, counted git push after a blocked git push -f as going on)
+    blocks: dict[str, list[tuple[str, datetime.datetime]]] = {}
     for row in rows:
         try:
+            at = datetime.datetime.fromisoformat(str(row["at"]))
             day = friction.local_day(str(row["at"]))
         except (KeyError, ValueError):
             continue
         if day >= since and block_split.classify(row) != "test":
-            key = (str(row.get("session")), str(row["at"]))
-            blocks.setdefault(f"{row.get('hook')}: {row.get('rule')}", []).append(key)
+            blocks.setdefault(f"{row.get('hook')}: {row.get('rule')}", []).append((str(row.get("session")), at))
     out = {}
     for guard, keys in sorted(blocks.items(), key=lambda kv: -len(kv[1])):
-        share = round(sum(k in gone_on for k in keys) / len(keys), 2)
+        repeated = sum(
+            any(s2 == s and 0 < (t2 - t).total_seconds() <= REPEAT_WINDOW for s2, t2 in keys) for s, t in keys
+        )
+        share = round(repeated / len(keys), 2)
         verdict = ""
         if len(keys) >= FIX_BLOCKS and share > FIX_SHARE:
             verdict = "fix the match" if guard.split(": ")[-1] in FIX_ONLY else "fix the match or remove"
-        out[guard] = {"blocks": len(keys), "sessions": len({s for s, _ in keys}), "went_on": share, "verdict": verdict}
+        out[guard] = {"blocks": len(keys), "sessions": len({s for s, _ in keys}), "repeated": share, "verdict": verdict}
     return out
 
 
 def guard_lines(by_guard: Mapping[str, Mapping[str, Any]]) -> list[str]:
-    return ["guard | blocks | sessions | went on | verdict"] + [
-        f"{g} | {r['blocks']} | {r['sessions']} | {r['went_on']:.0%} | {r['verdict'] or '-'}"
+    return ["guard | blocks | sessions | repeated | verdict"] + [
+        f"{g} | {r['blocks']} | {r['sessions']} | {r['repeated']:.0%} | {r['verdict'] or '-'}"
         for g, r in by_guard.items()
     ]
 
@@ -644,8 +647,7 @@ def collect(
         by_session, unsorted = friction.read_sorted(folders or friction.transcript_folders(), start)
         split = split_blocks(block_split.read_rows(path), since, by_session)
         out["blocks"], out["unreadable"]["blocks"] = block_outcomes(src.events, since, split), src.unreadable
-        went = block_split.read_rows(path.with_name(WENT_ON_NAME))
-        out["blocks"]["by_guard"] = guard_outcomes(block_split.read_rows(path), went, since)
+        out["blocks"]["by_guard"] = guard_outcomes(block_split.read_rows(path), since)
         out["unreadable"]["block_sorting"] = unsorted
     except friction.FrictionError as err:
         missing["blocks"] = str(err)

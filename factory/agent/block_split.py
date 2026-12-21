@@ -18,8 +18,8 @@ SESSION = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 
 
 def classify(row: Mapping[str, object]) -> Kind:
-    # why: the hand-kept command shapes are retired (guard cut, DESIGN.md section 2); the transcripts and the
-    # why: went-on rows sort a block now, so a row from Claude Code is unknown here and one from a test is test
+    # why: the hand-kept command shapes are retired (guard cut, DESIGN.md section 2); the transcripts sort a block
+    # why: now, so a row from Claude Code is unknown here and one from a test is test
     return "unknown" if SESSION.fullmatch(str(row.get("session") or "")) else "test"
 
 
