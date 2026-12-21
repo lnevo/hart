@@ -93,6 +93,31 @@ class Wait(SelfBase):
         self.assertEqual(self.fake.typed, [])
         self.assertIn("took new work", self.out[-1])
 
+    def test_giving_up_marks_the_marker_so_a_later_clear_gets_no_old_recap(self) -> None:
+        self.make_ready()
+        self.registry("idle")
+        self.statuses = ["busy"]
+        self.assertEqual(self.run_wait(), 1)
+        self.assertIn("clear-self gave up", self.marker()["why"])
+        self.assertEqual(clear_session.recap({"source": "clear", "session_id": NEW}, self.world), "")
+
+    def test_one_unreadable_registry_read_is_waited_out(self) -> None:
+        self.make_ready()
+        self.registry("busy")
+        path = self.base / "sessions" / f"{PID}.json"
+        good = path.read_text(encoding="utf-8")
+        reads = iter(["{half", good])
+
+        def step(seconds: float) -> None:
+            self.tick(seconds)
+            text = next(reads, None)
+            path.write_text(text if text is not None else good.replace('"busy"', '"idle"'), encoding="utf-8")
+
+        self.world.sleep = step
+        self.recap_on_clear()
+        self.assertEqual(self.run_wait(), 0)
+        self.assertEqual(self.fake.typed[0], "/clear")
+
     def test_text_on_the_input_line_types_nothing(self) -> None:
         self.make_ready()
         self.fake.screen = EMPTY_SCREEN.replace("│ >    │", "│ > half a question │")

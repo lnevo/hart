@@ -56,18 +56,39 @@ def title_of(pid: int) -> str:
     return next((r.title for r in tab_title.live_records() if r.pid == pid), "")
 
 
+def entry_or_none(pid: int) -> dict[str, Any] | None:
+    # why: Claude Code rewrites the registry file on each status change; one unreadable poll is "not known yet"
+    try:
+        return clear_session.registry_entry(pid)
+    except Refused:
+        return None
+
+
 def status(pid: int) -> str:
-    return str(clear_session.registry_entry(pid).get("status") or "")
+    entry = entry_or_none(pid)
+    return "idle" if entry is None else str(entry.get("status") or "")  # why: unreadable waits out GRACE
+
+
+def give_up(pid: int, why: str, w: World) -> int:
+    # why: a marker left valid after the waiter gives up would let a later /clear load a handover now out of date
+    path = clear_session.marker_path(pid, w.env)
+    marker = clear_session.read_json(path)
+    if marker is not None and not marker.get("used"):
+        clear_session.write_json(path, {**marker, "why": f"clear-self gave up: {why}"})
+    w.out(f"{w.now():%H:%M:%S} gave up, nothing typed: {why}")
+    return 1
 
 
 def wait_idle(pid: int, session: str, w: World, timeout: float = WAIT.total_seconds()) -> str:
     # why: "" when idle and settled, else why it gave up; busy after idle means the session took new work
     deadline, seen_idle, streak = w.monotonic() + timeout, False, 0
     while True:
-        entry = clear_session.registry_entry(pid)
-        if str(entry.get("sessionId") or "") != session:
+        entry = entry_or_none(pid)
+        if entry is not None and str(entry.get("sessionId") or "") != session:
             return "the session was cleared or replaced while the waiter waited"
-        if entry.get("status") == "idle":
+        if entry is None:
+            pass
+        elif entry.get("status") == "idle":
             seen_idle, streak = True, streak + 1
             if streak >= SETTLE:
                 return ""
@@ -96,8 +117,7 @@ def wait_and_clear(pid: int, session: str, w: World, timeout: float = WAIT.total
     w.out(f"{w.now():%H:%M:%S} waiting for process {pid} (session {session[:8]}) to go idle")
     try:
         if why := wait_idle(pid, session, w, timeout):
-            w.out(f"{w.now():%H:%M:%S} gave up, nothing typed: {why}")
-            return 1
+            return give_up(pid, why, w)
         title = title_of(pid)
         label = title or f"process {pid}"
         with clear_session.lock(pid, w.env):
@@ -109,8 +129,7 @@ def wait_and_clear(pid: int, session: str, w: World, timeout: float = WAIT.total
             typing = clear_session.Typing(pid, tty, reg_name, title, what)
             code = clear_session.type_clear(typing, w, clear_session.SIGNAL_TIMEOUT)
     except Refused as err:
-        w.out(f"{w.now():%H:%M:%S} gave up, nothing typed: {err}")
-        return 1
+        return give_up(pid, str(err), w)
     w.out(f"{w.now():%H:%M:%S} done (exit {code})")
     return code
 

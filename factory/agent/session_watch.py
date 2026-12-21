@@ -325,6 +325,9 @@ def type_line(key: str, ctx: Ctx, w: clear_session.World) -> str:
     pid = next((s.pid for s in ctx.sessions if s.key == key and s.pid), 0)
     if not pid:
         return "no live session"
+    marker = clear_session.read_json(clear_session.marker_path(pid, w.env))
+    if marker is not None and not marker.get("used") and not marker.get("why"):
+        return "clearing itself"  # why: typing would make it busy, and its clear-self waiter would give up
     try:
         tty = clear_session.tty_of(pid, w)
         if not clear_session.screen_input_empty(tty, w):
