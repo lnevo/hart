@@ -22,7 +22,6 @@ _WEBP_VARIANT_QUALITY = 72
 
 
 def save_webp(im, out: Path, **params) -> None:
-    """Write im as WebP to out, from the JPEG cache when the same pixels and parameters were encoded before."""
     from portal_photos import _jpeg_cache
 
     cache = _jpeg_cache()
