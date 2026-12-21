@@ -74,8 +74,6 @@ CHECKS = (
     Step("ruff ratchet", (PY, "factory/audit/check_ruff.py")),
     Step("make static", (*STATIC_WITHOUT, *STATIC_REPEATS)),
 )
-# why: lane F16; make static TESTS=changed's tests; past its limit GitHub's check runs the whole suites (D1214-b34d)
-DATA_TESTS = Step("changed tests", (PY, "factory/ci/changed_tests.py", "--quiet", "--over-limit-ok"), show_output=True)
 # why: check.sh's {python}; pypdf, which the public text check needs for the PDFs, is in this venv only
 HOPS_PY = "ops/hart-ops/.venv/bin/python"
 # why: lane F16; light CI checks run on the Mac only: public-text (the trim gate runs before CHECKS, TRIM_GATE)
@@ -459,10 +457,6 @@ class Tools:
     checks: Sequence[Step] = CHECKS
     ux_changed: Step | None = UX_CHANGED
     light: Sequence[Step] = LIGHT  # why: on the Mac only, after the ux changed pages
-    data_tests: Sequence[Step] = (
-        DATA_TESTS,
-        Step("github parity", (PY, "factory/ci/github_parity.py", "--git")),
-    )
     log_dir: Path = LOG_DIR
     # why: D1214-b34d; None (the tests' default) runs no portal build check; ship() sets default_portal
     portal: Callable[[Path], str] | None = None
