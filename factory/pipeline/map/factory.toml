@@ -73,6 +73,18 @@ links = [
 ]
 
 [[node]]
+id = "factory/audit/scan_cache.py"
+label = "scan_cache.py"
+kind = "generator"
+status = "live"
+path = "factory/audit/scan_cache.py"
+desc = "The per-file result cache of check_habits and check_boundaries: entries keyed by file content, in a file named by a hash of the check's source and the Python version, under the build cache dir (HART_CACHE_DIR honoured); a changed rule starts empty."
+links = [
+  { to = "factory/audit/check_habits.py", label = "imported" },
+  { to = "factory/audit/check_boundaries.py", label = "imported" },
+]
+
+[[node]]
 id = "factory/audit/binary_allow.toml"
 label = "binary_allow.toml"
 kind = "structured"
@@ -1463,7 +1475,7 @@ label = "budget_forecast.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/budget_forecast.py"
-desc = "Lane L5 of wiki/projects/budget-controls.md. make budget-forecast, and a line pair in make orient: the API spend since the balance reading (the owner's one config value, ~/.config/hart/api-balance.toml: balance and at; BALANCE= and AT= try another without saving), daily() for today's spend and budget (used by api_pace), the daily rate against the $8 target, the projected balance at Thursday 2026-12-24 19:00 or the day it runs out, a RESERVE line when the balance is under $15 before Thursday 12:00, and the plan pool by launch counts and caps only. Reads launch_log; no network."
+desc = "Lane L5 of wiki/projects/budget-controls.md. make budget-forecast, and a line pair in make orient: the API spend since the balance reading (the owner's one config value, ~/.config/hart/api-balance.toml: balance and at; BALANCE= and AT= try another without saving), daily() for today's spend and budget (used by api_pace), the daily rate against the $8 target, the projected balance at 2027-01-20 19:00 or the day it runs out, a RESERVE line when the balance is under $15 before 2027-01-20 12:00, and the plan pool by launch counts and caps only. Reads launch_log; no network."
 links = [
   { to = "factory/agent/launch_log.py", label = "reads the launch log" },
   { to = "factory/repo/orient.py", label = "make orient line" },

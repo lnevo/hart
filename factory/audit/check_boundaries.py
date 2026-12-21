@@ -11,6 +11,7 @@ import io
 import re
 import sys
 import time
+import typing
 from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, replace
 from dataclasses import field as dataclass_field
@@ -20,12 +21,14 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
+from hartlib.core import fingerprint  # noqa: E402
 
 hartlib.root.use("factory/pipeline", "factory/audit")
 import domains  # noqa: E402
 import manifest_base  # noqa: E402
 import ratchet_base  # noqa: E402
 import boundary_writes  # noqa: E402
+import scan_cache  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 BASELINE = "factory/audit/boundaries_baseline.csv"
@@ -230,15 +233,16 @@ def _up(folder: str, levels: int) -> str:
     return folder.rsplit("/", levels)[0] if levels and folder.count("/") >= levels else ("" if levels else folder)
 
 
-def _imported(node: ast.AST, here: str, bases: list[str], repo: Repo) -> list[str]:
-    if isinstance(node, ast.Import):
-        return [t for a in node.names if (t := repo.module(a.name, bases))]
-    if not isinstance(node, ast.ImportFrom):
-        return []
-    if node.level:
-        bases = [_up(here, node.level - 1)]
-    mod = node.module or ""
-    found = [repo.module(f"{mod}.{a.name}".strip("."), bases) or repo.module(mod, bases) for a in node.names]
+Fact = tuple[int, int, int, str, list[str]]
+
+
+def _imported(fact: Fact, here: str, bases: list[str], repo: Repo) -> list[str]:
+    _, is_from, level, mod, names = fact
+    if not is_from:
+        return [t for name in names if (t := repo.module(name, bases))]
+    if level:
+        bases = [_up(here, level - 1)]
+    found = [repo.module(f"{mod}.{name}".strip("."), bases) or repo.module(mod, bases) for name in names]
     return list(dict.fromkeys(t for t in found if t))
 
 
@@ -275,17 +279,24 @@ def _roots(node: ast.Import | ast.ImportFrom) -> list[str]:
     return [] if node.level else [(node.module or "").split(".")[0]]
 
 
-def scan_tree(rel: str, tree: ast.Module, repo: Repo) -> tuple[list[Reach], list[str]]:
+def tree_facts(tree: ast.Module) -> dict[str, list[typing.Any]]:
+    # why: only what the file says, not the repo, so the cache stays valid when other files are added
     nodes = walk(tree)
     paths, roots = strings(nodes)
-    here = rel.rpartition("/")[0]
-    bases = [s.strip().removeprefix("./").strip("/") for _, s in roots] + [here, HARTLIB_SRC]
-    reaches = [Reach(rel, line, p, "path") for line, s in paths if (p := repo.path(s))]
     imports = [n for n in nodes if isinstance(n, (ast.Import, ast.ImportFrom))]
-    for node in imports:
-        reaches += [Reach(rel, node.lineno, t, "import") for t in _imported(node, here, bases, repo)]
-    hartlib_lines = [n.lineno for n in imports if "hartlib" in _roots(n)]
-    return reaches, refusals(rel, {r for _, r in _module_level(tree)}, hartlib_lines)
+    return {
+        "paths": [list(p) for p in paths],
+        "roots": [s for _, s in roots],
+        "imports": [
+            [n.lineno, 1, n.level, n.module or "", [a.name for a in n.names]]
+            if isinstance(n, ast.ImportFrom)
+            else [n.lineno, 0, 0, "", [a.name for a in n.names]]
+            for n in imports
+        ],
+        "hartlib": [n.lineno for n in imports if "hartlib" in _roots(n)],
+        "top": sorted({r for _, r in _module_level(tree)}),
+        "loose": [],
+    }
 
 
 def code_lines(text: str) -> list[str]:
@@ -306,30 +317,49 @@ def py2_module(text: str) -> tuple[ast.Module, list[tuple[int, str]]]:
     return ast.Module(body=body, type_ignores=[]), loose
 
 
-def scan_py2(rel: str, text: str, repo: Repo) -> tuple[list[Reach], list[str]]:
-    tree, loose = py2_module(text)
-    reaches, refused = scan_tree(rel, tree, repo)
-    reaches += [
-        Reach(rel, n, p, "path") for n, line in loose for m in PY2_STRING.finditer(line) if (p := repo.path(m.group(1)))
-    ]
-    return reaches, refused
-
-
-def scan(rel: str, text: str, repo: Repo) -> tuple[list[Reach], list[str]]:
+def file_facts(text: str) -> dict[str, list[typing.Any]]:
     try:
         tree = ast.parse(text)
     except (SyntaxError, ValueError):
-        return scan_py2(rel, text, repo)
-    return scan_tree(rel, tree, repo)
+        tree, loose = py2_module(text)
+        facts = tree_facts(tree)
+        facts["loose"] = [[n, m.group(1)] for n, line in loose for m in PY2_STRING.finditer(line)]
+        return facts
+    return tree_facts(tree)
 
 
-def crossings(repo: Repo, texts: dict[str, str]) -> tuple[list[Crossing], list[str]]:
+def facts_of(text: str, cache: scan_cache.ScanCache | None) -> dict[str, list[typing.Any]]:
+    if cache is None:
+        return file_facts(text)
+    facts: dict[str, list[typing.Any]] = cache.compute(
+        fingerprint.key(text), lambda: file_facts(text), ("paths", "imports", "top")
+    )
+    return facts
+
+
+def resolve(rel: str, facts: Mapping[str, list[typing.Any]], repo: Repo) -> tuple[list[Reach], list[str]]:
+    here = rel.rpartition("/")[0]
+    bases = [s.strip().removeprefix("./").strip("/") for s in facts["roots"]] + [here, HARTLIB_SRC]
+    reaches = [Reach(rel, line, p, "path") for line, s in facts["paths"] if (p := repo.path(s))]
+    for fact in facts["imports"]:
+        reaches += [Reach(rel, fact[0], t, "import") for t in _imported(fact, here, bases, repo)]
+    reaches += [Reach(rel, n, p, "path") for n, s in facts["loose"] if (p := repo.path(s))]
+    return reaches, refusals(rel, set(facts["top"]), facts["hartlib"])
+
+
+def scan(rel: str, text: str, repo: Repo) -> tuple[list[Reach], list[str]]:
+    return resolve(rel, file_facts(text), repo)
+
+
+def crossings(
+    repo: Repo, texts: dict[str, str], cache: scan_cache.ScanCache | None = None
+) -> tuple[list[Crossing], list[str]]:
     found: list[Crossing] = []
     refused: list[str] = []
     for rel in sorted(texts):
         if repo.owner.get(rel, domains.NO_DOMAIN) == domains.NO_DOMAIN:
             continue
-        reaches, bad = scan(rel, texts[rel], repo)
+        reaches, bad = resolve(rel, facts_of(texts[rel], cache), repo)
         refused += bad
         found += [c for r in reaches if (c := repo.judge(r))]
     return found, refused
@@ -550,7 +580,9 @@ def run(listed: list[Key], base: frozenset[Key] | None) -> tuple[list[str], int,
     manifest = domains.load()
     tracked = manifest_base.tracked_files()
     head = build(tracked, manifest)
-    found, refused = crossings(head, sources(tracked))
+    cache = scan_cache.ScanCache("boundaries", Path(__file__))
+    found, refused = crossings(head, sources(tracked), cache)
+    cache.save()
     found += map_writes(tracked, manifest)
     new = [k for k in listed if base is not None and k not in base and k[2] != "write"]
     allowance = rule_changes(new, tracked, head, before(new)) if new else Allowance()
