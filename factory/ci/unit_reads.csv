@@ -21,6 +21,7 @@ LAYOUT_READS,archive/data/panels/**/*
 LAYOUT_READS,www/scripts/screenshot.py
 unit-hosts,tools/**/*
 unit-hosts,factory/agent/**/*
+unit-hosts,factory/pipeline/step_timings.sh
 unit-hosts,factory/mk/**/*
 unit-hosts,@LAYOUT
 unit-hosts,ops/lib/**/*
