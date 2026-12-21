@@ -321,6 +321,14 @@ class MainCheckoutLine(unittest.TestCase):
             self.assertEqual(HOOK.main_checkout_line(tree), [])
             self.assertEqual(HOOK.main_checkout_line(tmp), [])
 
+    def test_main_guard_loads_by_path_with_string_annotations(self) -> None:
+        sys.modules.pop("hart_main_guard_for_sweep", None)
+        with mock.patch.object(HOOK, "MAIN_CHECKOUT", "main"):
+            HOOK.main_checkout_line(str(ROOT))
+        guard = sys.modules.get("hart_main_guard_for_sweep")
+        self.assertIsNotNone(guard)
+        self.assertTrue(hasattr(guard, "main_checkout"))
+
 
 def alive(pid: int) -> bool:
     try:
