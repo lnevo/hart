@@ -111,7 +111,7 @@ failed=() noticed=()
 for i in "${!picked[@]}"; do
   name="${GUARDS[$i]}"
   t="$(cat "$OUT/$i.time" 2>/dev/null)" || t="?"
-  rc="$(cat "$OUT/$i.rc" 2>/dev/null)" || rc=1
+  rc="$(cat "$OUT/$i.rc" 2>/dev/null)" || rc=missing  # why: a killed guard wrote no rc; is_notice takes only 1, so it fails closed
   whole=0
   if [[ "$rc" == 0 ]]; then
     echo "--- $name (${t}s)"

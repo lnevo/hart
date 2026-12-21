@@ -184,6 +184,15 @@ class CiPassTest(GhRepoCase):
         self.gh.log = last.replace(ok, "SKIPPED tables check: x")
         self.assert_runs_g4("panels-tables job was skipped or failed: SKIPPED tables check: x")
 
+    def test_a_notice_job_fold_is_a_job_fold_and_the_shard_still_passes(self) -> None:
+        # why: owner 12-20 Q5; check.sh folds a ratchet's notice as "<name> (Ns, notice)" (#2958 round-2 review)
+        log = fixture("shard_pass.txt")
+        noticed = log.replace("##[group]mypy (35s, passed)", "##[group]mypy (35s, notice)").replace(
+            "--- mypy (35s)", "--- mypy NOTICE (35s)"
+        )
+        self.assertIn("##[group]mypy (35s, notice)\n", noticed)
+        check_one(noticed)
+
     def test_a_log_without_check_sh_job_folds_reads_as_the_folded_one(self) -> None:
         """In CI check.sh folds each job (factory/check.sh, ci_group): "##[group]<name> (Ns, passed)" before its
         heading, "##[endgroup]" after its log. A fold is not the next step, and its lines are not the job's; the same
@@ -209,6 +218,7 @@ class CiPassTest(GhRepoCase):
             "one (?s, failed)",
             "portal skipped: x (PORTAL_CHECK=1 runs it) (0s, passed)",
             "unit-x test_y (12s, passed)",
+            "habits (2s, notice)",
         ):
             self.assertTrue(ci_pass.JOB_FOLD.fullmatch(f"##[group]{title}"), title)
         self.assertFalse(ci_pass.JOB_FOLD.fullmatch("##[group]Run python3 factory/ci/shards.py merge-results x"))
