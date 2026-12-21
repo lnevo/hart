@@ -1,0 +1,62 @@
+{
+  "pr": 2983,
+  "title": "Engineering page: range wording, tests parts, checks before and since #2958",
+  "date": "2026-12-21",
+  "source": "Hand-kept from the local step-timings log, GitHub run history, the make land log and the website deploy manifest. Not in the feed: the feed has no per-change timeline yet.",
+  "start": "2026-12-21T21:43:29Z",
+  "end": "2026-12-21T22:36:03Z",
+  "lanes": [
+    {
+      "id": "ready", "mp": "MP 2 to 4", "name": "Make ready",
+      "segments": [
+        { "from": "2026-12-21T21:43:30Z", "to": "2026-12-21T22:03:09Z", "label": "run 1", "failed": true,
+          "detail": "checks 16 s, tests 98 s, push 3 s, Windows slot wait 995 s, gate failed after 62 s" },
+        { "from": "2026-12-21T22:03:55Z", "to": "2026-12-21T22:11:01Z", "label": "run 2",
+          "detail": "checks 15 s, tests 91 s, push 4 s, gate 310 s; PR opened 22:10:59" },
+        { "from": "2026-12-21T22:18:09Z", "to": "2026-12-21T22:25:46Z", "label": "run 3",
+          "detail": "gate 342 s" }
+      ]
+    },
+    {
+      "id": "github", "mp": "MP 5", "name": "PR checks",
+      "segments": [
+        { "from": "2026-12-21T22:11:02Z", "to": "2026-12-21T22:15:00Z", "label": "on 220be8e03",
+          "detail": "CodeQL ended 22:14:16" },
+        { "from": "2026-12-21T22:20:10Z", "to": "2026-12-21T22:23:52Z", "label": "on ad04c400d",
+          "detail": "guards 36 s, shards 115 s, 168 s and 97 s; overlaps make ready run 3" }
+      ]
+    },
+    {
+      "id": "land", "mp": "MP 7", "name": "Make land",
+      "segments": [
+        { "from": "2026-12-21T22:31:26Z", "to": "2026-12-21T22:35:35Z", "label": "land",
+          "detail": "merged 22:31:32" }
+      ]
+    },
+    {
+      "id": "main", "mp": "MP 8", "name": "Main checks",
+      "segments": [
+        { "from": "2026-12-21T22:31:35Z", "to": "2026-12-21T22:35:15Z", "label": "main",
+          "detail": "CodeQL ended 22:34:35" }
+      ]
+    },
+    {
+      "id": "golden", "mp": "MP 9", "name": "Golden warm",
+      "segments": [],
+      "none": "did not run: the main checkout was dirty"
+    },
+    {
+      "id": "deploy", "mp": "MP 10", "name": "Website deploy",
+      "segments": [
+        { "from": "2026-12-21T22:35:46Z", "to": "2026-12-21T22:36:03Z", "label": "site",
+          "detail": "17 s; the manifest keeps the latest deploy only. Pi and Windows: no deploy for this commit" }
+      ]
+    }
+  ],
+  "gaps": [
+    { "from": null, "to": "2026-12-21T21:43:29Z", "label": "editing, start not logged" },
+    { "from": "2026-12-21T22:03:09Z", "to": "2026-12-21T22:03:55Z", "label": "between runs" },
+    { "from": "2026-12-21T22:15:00Z", "to": "2026-12-21T22:18:09Z", "label": "rework" },
+    { "from": "2026-12-21T22:25:46Z", "to": "2026-12-21T22:31:26Z", "label": "review or lane, not timed" }
+  ]
+}
