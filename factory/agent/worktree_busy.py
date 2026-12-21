@@ -193,7 +193,7 @@ class Busy:
     @classmethod
     def scan(cls) -> Busy:
         """A Busy that scans the processes when first asked."""
-        return cls(None, load=lambda: process_cwds())
+        return cls(None, load=lambda: process_cwds(), procs=lambda: list_processes())
 
     def pids(self, path: str) -> list[int] | None:
         if self.load is not None:
@@ -209,9 +209,18 @@ class Busy:
         if pids is None:
             return "in use for all the sweep knows: no process scan could be made (lsof or /proc)"
         if pids:
+            if mine := self.own_shell(pids):
+                return f"your shell is in it: cd out, then run again (process {mine})"
             shown = ", ".join(str(p) for p in pids[:3]) + (f" and {len(pids) - 3} more" if len(pids) > 3 else "")
             return f"in use: process {shown} runs in it"
         return None
+
+    def own_shell(self, pids: list[int]) -> int | None:
+        # why: a caller's shell is the parent of the process asking, so the scan's `me` filter does not drop it
+        if not self.listed:
+            self.table, self.listed = self.procs(), True
+        mine = ancestors(self.me, self.table or {})
+        return next((p for p in pids if p in mine), None)
 
     def judge(self, path: str, merged_for: timedelta) -> str | None:
         pids = self.pids(path)
