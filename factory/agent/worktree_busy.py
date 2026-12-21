@@ -193,7 +193,7 @@ class Busy:
     @classmethod
     def scan(cls) -> Busy:
         """A Busy that scans the processes when first asked."""
-        return cls(None, load=lambda: process_cwds())
+        return cls(None, load=lambda: process_cwds(), procs=lambda: list_processes())
 
     def pids(self, path: str) -> list[int] | None:
         if self.load is not None:

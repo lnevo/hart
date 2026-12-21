@@ -84,6 +84,9 @@ def fake_scan(test: unittest.TestCase, cwds: Sequence[tuple[int, str]] = ()) -> 
     patcher = mock.patch.object(busy, "process_cwds", return_value=list(cwds))
     patcher.start()
     test.addCleanup(patcher.stop)
+    listing = mock.patch.object(busy, "list_processes", return_value={})  # why: the own-shell check lists processes too
+    listing.start()
+    test.addCleanup(listing.stop)
 
 
 def hermetic(test: unittest.TestCase, cwds: Sequence[tuple[int, str]] = (), worktree_list: bool = True) -> None:
