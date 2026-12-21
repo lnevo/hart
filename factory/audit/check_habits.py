@@ -35,9 +35,11 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
+from hartlib.core import fingerprint  # noqa: E402
 from hartlib.core.files import GitError, tracked_files  # noqa: E402
 
 import ratchet_base  # noqa: E402
+import scan_cache  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 # what it reads: every tracked .py file (the step's quiet_inputs in factory/pipeline/checks.toml are these)
@@ -509,11 +511,28 @@ def read_texts(root: Path, files: Iterable[str]) -> dict[str, str]:
     return dict(sorted(texts.items()))
 
 
-def count_texts(texts: Mapping[str, str], known: Counts | None = None, same: Iterable[str] = ()) -> Counts:
+def cached_count(cache: scan_cache.ScanCache | None, rel: str, text: str, imported: bool) -> dict[str, int]:
+    if cache is None:
+        return count_file(rel, text, imported)
+    key = fingerprint.key(rel, str(imported), text)
+    hit = cache.get(key)
+    if isinstance(hit, dict):
+        return hit
+    counts = count_file(rel, text, imported)
+    cache.put(key, counts)
+    return counts
+
+
+def count_texts(
+    texts: Mapping[str, str],
+    known: Counts | None = None,
+    same: Iterable[str] = (),
+    cache: scan_cache.ScanCache | None = None,
+) -> Counts:
     stems = imported_stems(texts)
     reuse = set(same) if known is not None else set()
     out = {
-        rel: (known or {}).get(rel, {}) if rel in reuse else count_file(rel, text, Path(rel).stem in stems)
+        rel: (known or {}).get(rel, {}) if rel in reuse else cached_count(cache, rel, text, Path(rel).stem in stems)
         for rel, text in texts.items()
     }
     return {rel: c for rel, c in out.items() if c}
@@ -563,14 +582,16 @@ def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
     except HabitsError as err:
         print(f"FAIL {err}")
         return 1
-    now = count_texts(texts)
+    cache = scan_cache.ScanCache("habits", Path(__file__))
+    now = count_texts(texts, cache=cache)
     stems_now, stems_was = imported_stems(texts), imported_stems(was_texts)
     same = [
         rel
         for rel in was_texts
         if rel not in set(changed) and (Path(rel).stem in stems_now) == (Path(rel).stem in stems_was)
     ]
-    was = count_texts(was_texts, now, same)
+    was = count_texts(was_texts, now, same, cache)
+    cache.save()
     rises = habit_rises(now, was, source)
     for line in rises:
         print(

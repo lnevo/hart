@@ -414,5 +414,30 @@ class Ratchet(unittest.TestCase):
         self.assertIsInstance(caught.exception.__cause__, H.GitError)
 
 
+class CachedCounts(unittest.TestCase):
+    TEXTS = {"tools/a.py": "import sys\nsys.path.insert(0, 'x')\n", "tools/b.py": "x = 1\n"}
+
+    def test_a_warm_cache_gives_the_same_counts_and_a_changed_file_is_counted_again(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            first = H.scan_cache.ScanCache("habits", "rule", folder=Path(tmp))
+            cold = H.count_texts(self.TEXTS, cache=first)
+            first.save()
+            second = H.scan_cache.ScanCache("habits", "rule", folder=Path(tmp))
+            warm = H.count_texts(self.TEXTS, cache=second)
+            self.assertEqual((first.loaded, second.loaded), (0, 2))
+            changed = dict(self.TEXTS, **{"tools/b.py": "import sys\nsys.path.append('y')\n"})
+            again = H.count_texts(changed, cache=second)
+        self.assertEqual((cold, warm), (H.count_texts(self.TEXTS),) * 2)
+        self.assertEqual(again, H.count_texts(changed))
+        self.assertIn("tools/b.py", again)
+
+    def test_a_changed_rule_starts_from_an_empty_cache(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            old = H.scan_cache.ScanCache("habits", "rule one", folder=Path(tmp))
+            H.count_texts(self.TEXTS, cache=old)
+            old.save()
+            self.assertEqual(H.scan_cache.ScanCache("habits", "rule two", folder=Path(tmp)).loaded, 0)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -73,6 +73,18 @@ links = [
 ]
 
 [[node]]
+id = "factory/audit/scan_cache.py"
+label = "scan_cache.py"
+kind = "generator"
+status = "live"
+path = "factory/audit/scan_cache.py"
+desc = "The per-file result cache of check_habits and check_boundaries: entries keyed by file content, in a file named by a hash of the check's source and the Python version, under the build cache dir (HART_CACHE_DIR honoured); a changed rule starts empty."
+links = [
+  { to = "factory/audit/check_habits.py", label = "imported" },
+  { to = "factory/audit/check_boundaries.py", label = "imported" },
+]
+
+[[node]]
 id = "factory/audit/binary_allow.toml"
 label = "binary_allow.toml"
 kind = "structured"
