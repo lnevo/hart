@@ -24,8 +24,15 @@ GUARD_LINES = "".join(f"{n} python3 tools/g.py {n}\n" for n in NAMES)
 POOL = "one python3 tools/a.py --check\npanels-tables python3 tools/a.py panels-tables\n"
 ONLY = "^(one|panels-tables|" + "|".join(NAMES) + ")$"
 G_PY = (
-    "import os, sys\nprint('guard', sys.argv[1])\nsys.exit(sys.argv[1] in os.environ.get('FAIL_GUARDS', '').split())\n"
+    "import os, sys\nprint('guard', sys.argv[1])\n"
+    "said = lambda key: sys.argv[1] in os.environ.get(key, '').split()\n"
+    "print('NOTICE: rose in', sys.argv[1]) if said('NOTICE_LINES') else None\n"
+    "if said('CRASH_GUARDS'):\n    raise RuntimeError('crash')\n"
+    "if said('NOHART_GUARDS'):\n    sys.exit('no tools/hartlib/src above tools/g.py')\n"
+    "if said('KILL_GUARDS'):\n    import signal; os.kill(os.getppid(), signal.SIGKILL); sys.exit(1)\n"
+    "sys.exit(2 if said('EXIT2_GUARDS') else said('FAIL_GUARDS'))\n"
 )
+RATCHETS = ("py-sizes", "habits", "factory-ceiling")
 
 
 class GuardsShTest(unittest.TestCase):
@@ -44,6 +51,14 @@ class GuardsShTest(unittest.TestCase):
         ):
             self.assertIn(name, NAMES)
         self.assertNotIn("mypy", NAMES)
+        self.assertIn("boundaries", NAMES, "boundaries runs in CI's guards and on make land's merged tree (lead 12-21)")
+
+    def test_the_ratchets_are_the_manifest_notices(self) -> None:
+        # why: owner 12-20 Q5; habits, py-sizes and factory-ceiling never stop a run
+        done = subprocess.run(
+            ["python3", "factory/pipeline/manifest.py", "notices"], cwd=ROOT, check=True, capture_output=True, text=True
+        )
+        self.assertEqual(sorted(RATCHETS), sorted(done.stdout.split()))
 
     def test_each_guard_is_a_step_of_this_repos_manifest(self) -> None:
         lines = ""
@@ -122,6 +137,56 @@ class CheckShGuardsTest(unittest.TestCase):
         self.assertNotIn("ran ", done.stdout)
         self.assertTrue(done.stdout.splitlines()[-1].startswith("FAILED"))
         self.assertEqual(len(NAMES), done.stdout.count("\nguard "))
+
+    def test_a_notice_guard_that_exits_1_is_a_notice_and_the_jobs_run(self) -> None:
+        # why: owner 12-20 Q5; the ratchets print their findings and never stop the run
+        done = self.run_check(FAIL_GUARDS="habits", STUB_NOTICES="habits\npy-sizes\n")
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertIn("--- habits NOTICE (", done.stdout)
+        self.assertIn("notices (do not block): habits", done.stdout)
+        self.assertIn("--- one (", done.stdout)
+        self.assertEqual("ALL PASSED", done.stdout.splitlines()[-1])
+
+    def test_a_notice_guard_that_crashes_or_exits_2_still_fails(self) -> None:
+        # why: a guard fails closed; only a ratchet's own exit 1 is a notice
+        # why: KILL_GUARDS kills run_guard's subshell, so no rc is written (#2958 round-2 review)
+        for env in (
+            {"CRASH_GUARDS": "habits"},
+            {"EXIT2_GUARDS": "habits"},
+            {"NOHART_GUARDS": "habits"},
+            {"KILL_GUARDS": "habits"},
+        ):
+            with self.subTest(env=env):
+                done = self.run_check(STUB_NOTICES="habits", **env)
+                self.assertEqual(1, done.returncode, done.stdout + done.stderr)
+                self.assertIn("--- habits FAILED (", done.stdout)
+                self.assertNotIn("--- one", done.stdout)
+
+    def test_a_guard_not_listed_as_a_notice_still_stops_the_run(self) -> None:
+        done = self.run_check(FAIL_GUARDS="ruff", STUB_NOTICES="habits")
+        self.assertEqual(1, done.returncode, done.stdout + done.stderr)
+        self.assertIn("--- ruff FAILED (", done.stdout)
+
+    def test_in_github_a_notice_is_a_warning_outside_the_stopped_log(self) -> None:
+        done = self.run_check(
+            FAIL_GUARDS="habits", NOTICE_LINES="ruff", STUB_NOTICES="habits", GITHUB_ACTIONS="true", CI="true"
+        )
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        lines = done.stdout.splitlines()
+        self.assertIn("::warning title=habits (notice, does not block)::guard habits", lines)
+        self.assertIn("::warning title=ruff (notice, does not block)::NOTICE: rose in ruff", lines)
+        self.assertNotIn("::warning title=ruff (notice, does not block)::guard ruff", lines)
+        resumed = [
+            i for i, line in enumerate(lines) if line.startswith("::") and line.endswith("::") and "stop" not in line
+        ]
+        first = lines.index("::warning title=habits (notice, does not block)::guard habits")
+        self.assertTrue(any(i < first for i in resumed), "the warning comes after the log's resume line")
+
+    def test_the_pool_takes_a_notice_job_as_passed(self) -> None:
+        done = self.run_check(CHECK_GUARDS="pool", FAIL_GUARDS="habits", STUB_NOTICES="habits")
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertIn("--- habits NOTICE (", done.stdout)
+        self.assertNotIn("EARLY FAILURE", done.stdout)
 
     def test_a_guard_line_naming_python3_runs_on_py(self) -> None:
         with tempfile.TemporaryDirectory() as d:

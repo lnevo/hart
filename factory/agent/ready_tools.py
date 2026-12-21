@@ -12,7 +12,7 @@ import threading
 import time
 import tomllib
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -48,7 +48,6 @@ class Step:
 class Failures(ReadyError):
     def __init__(self, parts: Sequence[str]) -> None:
         self.parts = list(parts)
-        self.note = ""  # why: run_checks' habits line, printed with the failures
         super().__init__("\n\n".join(self.parts))
 
 
@@ -61,72 +60,15 @@ REGENERATE: tuple[Step, ...] = (
         only_if_changed="factory/agent/report_cards_v2.toml",
     ),
 )
-STATIC = ("make", "static")
-STATIC_WITHOUT = (PY, "factory/agent/ready_tools.py", "static-without")
-# why: lane D (D1214-636a); the static jobs CHECKS ran just before on the same tree, left out of its make static
-STATIC_REPEATS = ("habits", "py-sizes", "boundaries")
-# why: D1220-2b96 A item 6; make static runs the pipeline-map job, so CHECKS has no step of its own for it
-CHECKS = (
-    Step("manifest", (PY, "factory/pipeline/manifest.py", "check")),
-    Step("mypy ratchet", (PY, "factory/audit/check_mypy.py")),
-    Step("habits ratchet", (PY, "factory/audit/check_habits.py")),
-    Step("py sizes", (PY, "factory/audit/check_py_sizes.py")),
-    Step("ruff ratchet", (PY, "factory/audit/check_ruff.py")),
-    Step("make static", (*STATIC_WITHOUT, *STATIC_REPEATS)),
-)
+# why: owner 12-20 Q4, each check in one place; CI's guards and check.sh hold manifest, mypy, habits, py-sizes, ruff
+# why: and the static jobs, so make ready runs none of them (tests pass their own checks)
+CHECKS: tuple[Step, ...] = ()
 # why: check.sh's {python}; pypdf, which the public text check needs for the PDFs, is in this venv only
 HOPS_PY = "ops/hart-ops/.venv/bin/python"
-# why: lane F16; light CI checks run on the Mac only: public-text (the trim gate runs before CHECKS, TRIM_GATE)
-# why: the guard cut (owner Q2): the R26 and domain checks still stop make ready; the other fast checks only warn
-LIGHT = (
-    Step("public text", (HOPS_PY, "factory/audit/check_public_text.py")),
-    Step("boundaries", (PY, "factory/audit/check_boundaries.py")),
-)
-# why: lane F42; CI skips habits in guards on fell=true and reruns it on trim-measure's records; a record is per host
-TRIM_GATE = Step("trim coverage gate", (PY, "factory/ci/trim_coverage.py", "--fewer", "origin/main"), show_output=True)
-HABITS_STEP = "habits ratchet"
-HABITS_JOB = "habits"
-# why: make ready's CHECKS ran every guard before the heavy check.sh; elsewhere makes check.sh skip them all
-GUARDS_RAN = ("env", "CHECK_GUARDS=elsewhere")
+# why: the guard cut (owner Q2): the R26 check stops make ready; boundaries runs in CI's guards only (lead 12-21)
+LIGHT = (Step("public text", (HOPS_PY, "factory/audit/check_public_text.py")),)
 # why: lane P1; make ready's steps in order: a progress line each and a step-timings record (run_progress.py)
 READY_STEPS = ("start", "commit", "merge", "checks", "tests", "push", "gate", "pr")
-
-
-@dataclass(frozen=True)
-class TrimPlan:
-    fell: bool = False
-    records_here: bool = False
-    base: str = ""
-
-    def leaves_habits(self, on_box: bool) -> bool:
-        return self.fell and (on_box or not self.records_here)
-
-    def line(self, where: str) -> str:
-        return (
-            f"habits ratchet: not run {where}; the test count fell against {self.base[:12]}, so its test-coverage "
-            "verdict is left to CI's trim-measure and habits jobs"
-        )
-
-
-def count_fell(out: str) -> bool:
-    # why: one reader of TRIM_GATE's verdict for make ready and make land (land_conflict.py); only fell=true is a fall
-    return "fell=true" in lines(out)
-
-
-def default_trim(repo: Path, base: str, say: Callable[[str], None]) -> TrimPlan:
-    # why: fails closed: a gate that fails stops make ready; a gate that prints no fell=true leaves habits running
-    if not (repo / TRIM_GATE.argv[1]).is_file():
-        say(f"{TRIM_GATE.name}: skipped, {TRIM_GATE.argv[1]} is missing here (GitHub runs it)")
-        return TrimPlan(base=base)
-    out = run(repo, *TRIM_GATE.argv[:-1], base)
-    if out.strip():
-        say(out.strip())
-    if not count_fell(out):
-        return TrimPlan(base=base)
-    table = subprocess.run(
-        [PY, "factory/ci/trim_coverage.py", "--table", base, "HEAD"], cwd=repo, capture_output=True, text=True
-    )
-    return TrimPlan(True, table.returncode == 0, base)
 
 
 # why: G0 (D1213-8624); a golden-pool slot (D1220-2b96 A: 1 core, 2 slots, no load wait); the base comes last
@@ -195,32 +137,6 @@ def default_golden(repo: Path, base: str, say: Callable[[str], None]) -> None:
     say(out if "golden contract: " in out else f"golden contract: {out}")  # why: main prints its notes before the line
 
 
-def without_habits(steps: Sequence[Step]) -> tuple[list[Step], bool]:
-    kept, left = [], False
-    for step in steps:
-        if step.name == HABITS_STEP:
-            left = True
-            continue
-        if step.argv == STATIC:
-            step, left = replace(step, argv=(*STATIC_WITHOUT, HABITS_JOB)), True
-        kept.append(step)
-    return kept, left
-
-
-def static_without(repo: Path, drop: Sequence[str]) -> int:
-    # why: the Makefile's static target (check.sh's static group less the panels-* jobs), less the jobs in `drop`
-    names = [
-        line.split()[0]
-        for line in lines(run(repo, PY, "factory/pipeline/manifest.py", "jobs", "check", "--group", "static"))
-    ]
-    if missing := sorted(set(drop) - set(names)):
-        print(f"ready_tools.py static-without: not static jobs: {', '.join(missing)}", file=sys.stderr)
-        return 2
-    keep = [n for n in names if not n.startswith("panels-") and n not in drop]
-    env = {**os.environ, "CHECK_VIA": "ready", "CHECK_ONLY": "^(" + "|".join(keep) + ")$"}
-    return subprocess.run(["./factory/check.sh"], cwd=repo, env=env).returncode
-
-
 UX_CHANGED = Step("ux changed pages", (PY, "factory/agent/ux_changed.py"), only_if_changed="www/", show_output=True)
 
 
@@ -271,15 +187,11 @@ EXIT_BOX_DOWN = 3  # why: capacity.EXIT_BOX_DOWN, win_run.sh's exit when the box
 FAILED_JOB = re.compile(r"^--- (.+?) FAILED", re.M)
 
 
-def heavy_cmd(guards_ran: bool = False) -> tuple[str, ...]:
-    return (*GUARDS_RAN, HEAVY_CMD) if guards_ran else (HEAVY_CMD,)
-
-
-def win_run_argv(guards_ran: bool = False) -> list[str]:
+def win_run_argv(cmd: Sequence[str] = (HEAVY_CMD,)) -> list[str]:
     # why: lane F17; win_run.sh itself, not make remote: make exits 2 for any failed recipe, which hides exit 3
     import capacity
 
-    return capacity.make_remote_argv(list(heavy_cmd(guards_ran)))
+    return capacity.make_remote_argv(list(cmd))
 
 
 def default_heavy_place(repo: Path) -> str:
@@ -357,8 +269,7 @@ def stream_logged(
 
 def default_remote(repo: Path, log: Path, cmd: Sequence[str] = (HEAVY_CMD,)) -> int:
     """win_run.sh -- bash -c ./factory/check.sh (what make remote runs), with win_run.sh's exit code (3: box not used)."""
-    # why: F42; cmd is heavy_cmd()'s tuple, and CHECK_GUARDS=elsewhere skips the guards make ready's CHECKS ran
-    return stream_logged(repo, win_run_argv(tuple(cmd) != (HEAVY_CMD,)), log, None)
+    return stream_logged(repo, win_run_argv(cmd), log, None)
 
 
 def cold_paths() -> tuple[str, ...]:
@@ -445,7 +356,7 @@ def load(path: str | Path) -> ModuleType:
 class Tools:
     """The parts the tests replace: GitHub, the remote run, the check commands and where logs go."""
 
-    remote: Callable[[Path, Path, Sequence[str]], int] = default_remote  # why: F42; the third is tools.heavy_cmd
+    remote: Callable[[Path, Path, Sequence[str]], int] = default_remote  # why: the third is tools.heavy_cmd
     # why: D1220-9fd5 A; on a "remote:" verdict, the jobs and tests that read the plan, run here (ready_private.py)
     plan_checks: Callable[[Path, Callable[[str], None]], None] = field(
         default=lambda *a: load("ready_private.py").plan_checks(*a)
@@ -463,12 +374,9 @@ class Tools:
     # why: lane F17; None (the tests' default) has no Mac heavy slot to fall back on; ship() sets default_mac_slot
     mac_slot: Callable[[], str] | None = None
     mac_run: Callable[[Path, Sequence[str], Path], int] = default_mac_run
-    # why: lane F42; None (the tests' default) runs no trim gate and keeps habits; ship() sets default_trim
-    trim: Callable[[Path, str, Callable[[str], None]], TrimPlan] | None = None
-    trim_plan: TrimPlan = TrimPlan()  # why: F42; run_checks leaves habits to CI by it
     # why: G0; None (the tests' default) runs no golden contract; ship() sets default_golden
     golden: Callable[[Path, str, str, Callable[[str], None]], None] | None = None
-    heavy_cmd: tuple[str, ...] = (HEAVY_CMD,)  # why: F42; ready() sets heavy_cmd(True) for remote_run on fell=true
+    heavy_cmd: tuple[str, ...] = (HEAVY_CMD,)
     # why: lane CM-2; None (the tests' default) skips the repeat-red gate; ship() sets ready_repeat.gate
     repeat_red: Callable[..., None] | None = None
     say: Callable[[str], None] = field(default=say_line)
@@ -546,7 +454,7 @@ def is_ancestor(repo: Path, older: str, newer: str) -> bool:
 
 
 # why: D1214-b34d A; CI skips check.sh's portal job (no media/) and a site change takes no make remote, so it runs here
-PORTAL = Step("portal build", ("env", *GUARDS_RAN[1:], "CHECK_ONLY=^portal( |$)", HEAVY_CMD))
+PORTAL = Step("portal build", ("env", "CHECK_GUARDS=elsewhere", "CHECK_ONLY=^portal( |$)", HEAVY_CMD))
 PORTAL_TIMEOUT = 900  # why: the job took 14 to 64 s in the timings log; a hung build must not stall make ready
 
 
@@ -665,9 +573,3 @@ def on_mac(repo: Path, tools: Tools, job: str, reason: str, log: Path) -> tuple[
         f"running {shlex.join(tools.heavy_cmd)} on the Mac in a heavy slot (log: {mac_log})"
     )
     return tools.mac_run(repo, list(tools.heavy_cmd), mac_log), "", mac_log
-
-
-if __name__ == "__main__":
-    if sys.argv[1:2] != ["static-without"] or len(sys.argv) < 3:
-        sys.exit("usage: ready_tools.py static-without JOB [JOB ...] (make static less those jobs)")
-    sys.exit(static_without(Path.cwd(), sys.argv[2:]))

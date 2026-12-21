@@ -120,12 +120,16 @@ class Message(unittest.TestCase):
         text = self.fast(ready_tools.Failures([""]), checks=(), ux_changed=PASSES)
         self.assertIn("1 fast check(s) failed ((no message))", text)
 
-    def test_the_habits_line_prints_with_the_failures(self) -> None:
-        fell = ready_tools.TrimPlan(fell=True, records_here=False, base="b" * 40)
-        habits = R.Step("habits ratchet", ("true",))
-        text = self.fast(ready_tools.Failures(["ruff ratchet failed (1):"]), checks=(habits, RUFF),
-                         trim_plan=fell)  # fmt: skip
-        self.assertIn("habits ratchet: not run on the Mac", text)
+
+class OnePlace(unittest.TestCase):
+    # why: owner 12-20 Q4, each check in one place; CI holds ruff, mypy, the ratchets and the static jobs
+    def test_make_ready_runs_no_check_ci_holds_and_keeps_r26(self) -> None:
+        # why: lead 12-21; boundaries runs in CI's guards and on make land's merged tree, not here
+        self.assertEqual((), ready_tools.CHECKS)
+        self.assertEqual((), ready_tools.Tools().checks)
+        scripts = [s.argv[1] for s in ready_tools.LIGHT]
+        self.assertEqual(["factory/audit/check_public_text.py"], scripts)
+        self.assertFalse(hasattr(ready_tools.Tools(), "trim"), "no trim gate: habits is CI's notice")
 
 
 class NeverWindows(unittest.TestCase):

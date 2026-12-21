@@ -1,11 +1,12 @@
 #!/usr/bin/env hart-python
 """mypy over the repo's CPython code: the strict folders with no errors, every other file held to the base commit.
 
-    python3 factory/audit/check_mypy.py            check; exit 1 when a strict folder has errors or a file's count rose
+    python3 factory/audit/check_mypy.py            check; exit 1 when a strict folder has errors
     python3 factory/audit/check_mypy.py --list     print the files the check runs mypy on
 
 The base is factory/audit/ratchet_base.py's, extracted to a temporary folder (git archive) and checked with this
-checkout's mypy.ini and ruff.toml. A file's count fails when it is above the base and the total is above it too.
+checkout's mypy.ini and ruff.toml. A file whose count is above the base while the total is above it too is a NOTICE
+line (owner 12-20 Q5: ratchets are notices); check.sh and guards.sh show it as a warning in CI.
 
 mypy.ini holds the settings: strict options for the packages its `[mypy-<package>.*]` sections give
 disallow_untyped_defs = True (hartlib, factory/audit and factory/repo), basic mode for the rest. A section that sets it to
@@ -294,7 +295,7 @@ def report(verdict: Verdict) -> list[str]:
         f"  strict: {p}: {n} error(s); mypy.ini holds its folder to strict options, so it must have none"
         for p, n in sorted(verdict.strict.items())
     ]
-    lines += [f"  rose: {p}: {b} -> {n}" for p, (b, n) in sorted(verdict.rose.items())]
+    lines += [f"NOTICE: mypy rose: {p}: {b} -> {n}" for p, (b, n) in sorted(verdict.rose.items())]
     return lines
 
 
@@ -318,9 +319,9 @@ def main(argv: list[str] | None = None) -> int:
         print("\n".join(report(verdict)))
         print(
             f"check_mypy: {len(verdict.strict)} strict file(s) with errors, {len(verdict.rose)} file(s) above "
-            f"the base {base[:12]} while the total rose; fix them (mypy.ini has the settings)"
+            f"the base {base[:12]} while the total rose (a notice); mypy.ini has the settings"
         )
-        return 1
+        return 1 if verdict.strict else 0
     print(f"check_mypy: strict folders clean, no file's count rose with the total since {base[:12]}")
     return 0
 
