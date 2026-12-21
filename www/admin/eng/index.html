@@ -1606,6 +1606,16 @@ host.addEventListener("focusout",e=>{if(!panel.hidden&&e.relatedTarget&&!host.co
     <div class="inspector-body" id="outcomes-body"></div>
   </section>
 
+  <section class="pane" id="ci-steps-pane" aria-label="CI steps">
+    <div class="pane-bar">
+      <div>
+        <h2 class="pane-title">CI steps · median seconds</h2>
+        <p class="pane-sub" id="ci-steps-window"></p>
+      </div>
+    </div>
+    <div class="inspector-body" id="ci-steps-body"></div>
+  </section>
+
   <!-- Band 3: Lower Backshop Deck -->
   <section class="deck" aria-label="Sources and what is not recorded">
     <div class="deck-tabs" role="tablist">
@@ -2230,6 +2240,21 @@ function renderOutcomes() {
   </tbody></table></div>`;
 }
 
+/* The feed's ci_steps (build_times_feed.py, build_times_steps.py): the median seconds of each step of each check.yml job over the newest 20 PR runs, slowest first. */
+function renderCiSteps() {
+  const feed = BT.feed();
+  const c = feed && feed.ci_steps;
+  const body = document.getElementById("ci-steps-body");
+  if (!c || !Array.isArray(c.rows) || !c.rows.length) {
+    document.getElementById("ci-steps-window").textContent = "";
+    body.innerHTML = `<p class="inst-sub">Not recorded yet: the feed has no per-step CI times. They come from the jobs of each PR run, from the first feed build after they were added.</p>`;
+    return;
+  }
+  const day = t => String(t).slice(0, 10);
+  document.getElementById("ci-steps-window").textContent = `Median over the ${c.runs} newest PR runs (${day(c.from)} to ${day(c.to)}), of the runs where the step ran; the 15 slowest; very short steps are left out. The range selector does not change it.`;
+  body.innerHTML = `<div class="tbl-scroll" tabindex="0" role="region" aria-label="CI step times"><table class="ledger"><thead><tr><th>Job</th><th>Step</th><th class="num">Median</th><th class="num">Runs</th></tr></thead><tbody>${c.rows.slice(0, 15).map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td class="num"><strong>${fmt(r[2])}</strong></td><td class="num">${esc(r[3])}</td></tr>`).join("")}</tbody></table></div>`;
+}
+
 function renderRange() {
   const feed = BT.feed();
   document.getElementById("range-select").value = state.range;
@@ -2238,6 +2263,7 @@ function renderRange() {
   renderTimeline();
   renderCompare();
   renderOutcomes();
+  renderCiSteps();
 }
 
 document.getElementById("range-select").addEventListener("change", e => {
