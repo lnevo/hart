@@ -111,38 +111,63 @@ class Slot:
     log: Path = LOG
 
 
-def run_slot(argv: Sequence[str], source: Path, timeout: float) -> int | None:
-    # why: None when it ran past `timeout` and its whole process group was killed (the golden-pool lock goes with it)
+def run_slot(argv: Sequence[str], source: Path, timeout: float) -> int | str:
+    # why: the exit code, or a str when it ran past `timeout` and its process group was killed (the golden-pool lock goes
+    # why: with it): "" when the whole group is gone, else what is still alive
     proc = subprocess.Popen(list(argv), cwd=source, stdin=subprocess.DEVNULL, start_new_session=True)
     try:
         return proc.wait(timeout=timeout)
     except subprocess.TimeoutExpired:
-        kill_group(proc)
-        return None
+        return kill_group(proc)
     except BaseException:  # why: queue interrupted (a signal, Ctrl-C): its warm lock goes, so its build goes too
-        kill_group(proc)
+        if left := kill_group(proc):
+            print(f"golden warm: build killed{left}", file=sys.stderr, flush=True)
         raise
 
 
-def kill_group(proc: subprocess.Popen[bytes]) -> None:
-    # why: the leader's exit is not the group's: a forked child can outlive it and keep a flock, so each signal waits for the group
+def kill_group(proc: subprocess.Popen[bytes]) -> str:
+    # why: the leader's exit is not the group's: a forked child can outlive it and keep a flock, so each signal waits for the group;
+    # why: the leader is reaped only at the end, so its zombie keeps the pgid in use and no new group can take that id meanwhile
+    gone = False
     try:
-        signal_until_gone(proc, signal.SIGTERM, KILL_GRACE_S)
+        gone = signal_until_gone(proc.pid, signal.SIGTERM, KILL_GRACE_S)
     finally:
-        signal_until_gone(proc, signal.SIGKILL, GROUP_GONE_S)
+        gone = gone or signal_until_gone(proc.pid, signal.SIGKILL, GROUP_GONE_S)
+        try:  # why: macOS answers EPERM while the leader is still exiting, so it may not be a zombie yet when the group counts as gone
+            proc.wait(timeout=1)
+        except subprocess.TimeoutExpired:
+            pass
+    return "" if gone else f", but process group {proc.pid} still had live processes {GROUP_GONE_S:g} s after SIGKILL"
 
 
-def signal_until_gone(proc: subprocess.Popen[bytes], sig: int, limit: float) -> None:
-    # why: EPERM is how macOS reports a group with only zombies left; both errors mean no process is left to hold a lock
+def signal_until_gone(pgid: int, sig: int, limit: float) -> bool:
+    # why: True when no live process is left in the group; EPERM is how macOS reports a group with only zombies left
+    end = time.monotonic() + limit
     try:
-        os.killpg(proc.pid, sig)
-        end = time.monotonic() + limit
-        while time.monotonic() < end:
-            proc.poll()
-            os.killpg(proc.pid, 0)
-            time.sleep(0.02)
+        os.killpg(pgid, sig)
     except (ProcessLookupError, PermissionError):
-        pass
+        return True
+    # why: ps -A is not one snapshot, so a fork during a listing can be missed; gone needs two listings in a row
+    misses = 0
+    while (misses := 0 if group_alive(pgid) else misses + 1) < 2:
+        if time.monotonic() >= end:
+            return False
+        time.sleep(0.05)
+    return True
+
+
+def group_alive(pgid: int) -> bool:
+    # why: Linux counts a zombie (the unreaped leader) as a member, so ps tells live from zombie; a ps that fails counts as alive
+    try:
+        os.killpg(pgid, 0)
+    except (ProcessLookupError, PermissionError):
+        return False
+    try:
+        ps = ["ps", "-A", "-o", "pgid=,stat="]
+        rows = subprocess.run(ps, capture_output=True, text=True, check=True, timeout=2).stdout
+    except (OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired):
+        return True
+    return any(f[0] == str(pgid) and f[1][0] not in "ZX" for f in (r.split() for r in rows.splitlines()) if len(f) == 2)
 
 
 def note(log: Path, text: str) -> None:
@@ -167,9 +192,12 @@ def queue(
                 return 1, [*said, f"golden warm: {commit[:12]} built but not cached"]
             tried.add(commit)
             code = run_slot(slot.argv(source, commit), source, slot.timeout)
-            if code is None:
-                note(slot.log, f"golden warm: timed out: rev {commit} ({rev}), limit {slot.timeout:g} s, build killed")
-                return 1, [*said, f"golden warm: {commit[:12]} killed after {slot.timeout:g} s"]
+            if isinstance(code, str):
+                note(
+                    slot.log,
+                    f"golden warm: timed out: rev {commit} ({rev}), limit {slot.timeout:g} s, build killed{code}",
+                )
+                return 1, [*said, f"golden warm: {commit[:12]} killed after {slot.timeout:g} s{code}"]
             said.append(f"golden warm: {commit[:12]} build exit {code}")
             if code:
                 return 1, said
