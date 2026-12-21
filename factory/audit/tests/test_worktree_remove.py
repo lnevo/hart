@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import types
 import unittest
 from unittest import mock
 from pathlib import Path
@@ -110,6 +111,9 @@ class RemoveNamed(unittest.TestCase):
         Path(self.wt, "f.txt").write_text("changed\n")
         Path(self.wt, "new.txt").write_text("fresh\n")
         self.push_branch()
+        base = sh("git", "rev-parse", "HEAD~1", cwd=self.wt)
+        sh("git", "update-ref", "refs/remotes/origin/main", base, cwd=self.main)
+        subject = sh("git", "log", "-1", "--format=%H %s", cwd=self.wt)
         removed, line = self.save_remove()
         self.assertTrue(removed, line)
         self.assertFalse(os.path.exists(self.wt))
@@ -119,7 +123,63 @@ class RemoveNamed(unittest.TestCase):
         self.assertIn("+fresh", text)
         (notes,) = self.patches.glob("x-*-commits.txt")
         self.assertIn("new.txt", notes.read_text())
+        self.assertTrue(notes.read_text().endswith(f"commits not on origin/main:\n{subject}\n"), notes.read_text())
         self.assertIn(str(patch), line)
+
+    def test_save_patch_refuses_an_untracked_git_repository(self) -> None:
+        nested = self.wt + "/nested"
+        sh("git", "init", "-q", "-b", "main", nested, cwd=self.base)
+        Path(nested, "only-here.txt").write_text("work\n")
+        sh("git", "add", "only-here.txt", cwd=nested)
+        sh("git", *IDENT, "commit", "-q", "-m", "nested", cwd=nested)
+        self.push_branch()
+        removed, line = self.save_remove()
+        self.assertFalse(removed)
+        self.assertIn("git repositories are not saved: nested", line)
+        self.assertTrue(Path(nested, "only-here.txt").exists())
+        self.assertFalse(self.patches.exists())
+
+    def test_save_patch_keeps_a_dotted_folder_name_and_numbers_a_second_save(self) -> None:
+        dotted = self.base + "/plan-5.3f"
+        os.rename(self.wt, dotted)  # why: git still works in a moved worktree; only the folder name matters here
+        self.addCleanup(os.rename, dotted, self.wt)
+        tree = types.SimpleNamespace(path=dotted, branch=BRANCH)
+        names = []
+        for n in range(2):
+            Path(dotted, "f.txt").write_text(f"changed {n}\n")
+            saved, why = worktree_patch.save(tree, self.main, home=Path(self.base, "patches"))
+            self.assertIsNone(why)
+            self.assertTrue(saved.patch.exists())
+            names.append(saved.patch.name)
+        stamp = names[0].removeprefix("plan-5.3f-").removesuffix(".patch")
+        self.assertEqual(names, [f"plan-5.3f-{stamp}.patch", f"plan-5.3f-{stamp}-2.patch"])
+
+    def test_save_patch_writes_a_staged_version_edited_again(self) -> None:
+        for key, value in (("diff.noprefix", "true"), ("color.ui", "always"), ("diff.external", "false")):
+            sh("git", "config", key, value, cwd=self.main)  # why: the patches must still apply
+        Path(self.wt, "f.txt").write_text("staged\n")
+        sh("git", "add", "f.txt", cwd=self.wt)
+        Path(self.wt, "f.txt").write_text("edited after\n")
+        self.push_branch()
+        removed, line = self.save_remove()
+        self.assertTrue(removed, line)
+        (patch,) = self.patches.glob("x-*[0-9].patch")
+        (staged,) = self.patches.glob("x-*-staged.patch")
+        self.assertIn("+edited after", patch.read_text())
+        self.assertIn("+staged", staged.read_text())
+        self.assertNotIn("edited after", staged.read_text())
+        for made in (patch, staged):
+            self.assertIn("--- a/f.txt\n+++ b/f.txt\n", made.read_text())
+            self.assertNotIn("\x1b[", made.read_text())
+        self.assertIn(str(staged), line)
+
+    def test_save_patch_writes_no_staged_file_when_the_index_matches(self) -> None:
+        Path(self.wt, "f.txt").write_text("staged\n")
+        sh("git", "add", "f.txt", cwd=self.wt)
+        self.push_branch()
+        removed, line = self.save_remove()
+        self.assertTrue(removed, line)
+        self.assertEqual(list(self.patches.glob("*-staged.patch")), [])
 
     def test_without_the_flag_changes_still_refuse(self) -> None:
         Path(self.wt, "new.txt").write_text("fresh\n")

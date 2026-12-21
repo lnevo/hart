@@ -117,7 +117,7 @@ def remove_named(
     pinned = (
         f"; its unpushed commits are also pinned at {saved} (git branch <name> {saved} restores them)" if saved else ""
     )
-    patched = f"; its changes are saved at {changes.patch}" if changes else ""
+    patched = f"; its changes are saved at {changes.ref}" if changes else ""  # why: ref names a staged patch too
     return True, f"removed {tree.path}; {gone}{pinned}{patched}" + "".join(f"; {n}" for n in notes)
 
 
