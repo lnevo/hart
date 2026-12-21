@@ -73,12 +73,30 @@ def one_stat(path: Path) -> str:
     return f"{s.st_size} {s.st_mtime_ns}"
 
 
-def stat_line(path: Path) -> str:
-    # why: a folder by every file under it (names, sizes and times), less SKIPPED_SUFFIXES; a missing path is a line
+# why: report-cards/files/ holds the per-file ruff measure cache (about 100000 files); no page reads it, and walking it cost 2.4 s a minute
+SKIPPED_TOP = {"report-cards": "files"}
+
+
+def _walk(path: Path, skip_top: str) -> list[Path]:
+    # why: every file under path, as rglob gave them, without the top folder skip_top
+    if not skip_top:
+        return [p for p in path.rglob("*") if not p.is_dir()]
+    found: list[Path] = []
+    for top, dirs, names in os.walk(path):
+        if top == str(path):
+            dirs[:] = [d for d in dirs if d != skip_top]
+        found += [Path(top, n) for n in names]
+    return found
+
+
+def stat_line(path: Path, skip_top: str = "") -> str:
+    # why: a folder by every file under it (names, sizes and times), less SKIPPED_SUFFIXES and its top folder skip_top; a missing path is a line
     if not path.is_dir():
         return one_stat(path) if path.exists() or path.is_symlink() else "missing"
     try:
-        found = sorted(p for p in path.rglob("*") if not p.is_dir() and p.suffix not in SKIPPED_SUFFIXES)
+        found = sorted(
+            p for p in _walk(path, skip_top) if p.suffix not in SKIPPED_SUFFIXES
+        )
     except OSError as err:
         return f"unreadable {err}"
     return "\n".join(f"{p.relative_to(path)} {one_stat(p)}" for p in found)
@@ -112,7 +130,7 @@ def fingerprint(repo: Path, files: dict[str, Path], git: Run = run_git) -> dict[
             raise OSError(f"git {args[0]} failed: {done.stderr.strip()[:200]}")
         found[name] = hashlib.sha256(done.stdout.encode()).hexdigest()
     for name, path in files.items():
-        line = events_line(path) if name == "events" else stat_line(path)
+        line = events_line(path) if name == "events" else stat_line(path, SKIPPED_TOP.get(name, ""))
         found[name] = hashlib.sha256(line.encode()).hexdigest()
     return found
 
