@@ -13,7 +13,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>CI time: the Mac and GitHub — HART Railroad Headquarters</title>
+<title>Build Times — HART Railroad Headquarters</title>
 <style>
 /* ==========================================================================
    HART RAILROAD · BUILD & CI TIMINGS (ROUNDHOUSE / BACKSHOP)
@@ -1422,7 +1422,7 @@ host.addEventListener("focusout",e=>{if(!panel.hidden&&e.relatedTarget&&!host.co
 </script>
 
 
-<header><div><div class=cap>Engineering &amp; Backshop</div><h1>CI time: the Mac and GitHub</h1></div>
+<header><div><div class=cap>Engineering &amp; Backshop</div><h1>Build Times</h1></div>
 <svg class="scene" viewBox="0 0 1000 200" role="img" aria-label="PC&amp;Y railroad bridge at Neville Island. A Pennsylvania-Petit camelback and Double Warren truss on stone piers lead to the island girders.">
 <defs>
 <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#f5deb3"/><stop offset=".72" stop-color="#ffedca"/><stop offset="1" stop-color="#dfa560"/></linearGradient>
@@ -1698,7 +1698,7 @@ function gaps() {
   const feed = BT.feed();
   const steps = feed && feed.panel_steps && feed.panel_steps.measured;
   const split = BT.prSplit();
-  if (split.unsplit.length) out.push(`Not split: ${split.unsplit.length} PR runs before 14 Dec have no path; they join no figure.`);
+  if (split.unsplit.length) out.push(`Not split: ${split.unsplit.length} PR runs have no recorded path; the timeline draws them apart and no figure uses them.`);
   out.push("Path is told by the CI shard jobs: a successful PR run with them is full path, one without is docs or light. A cold or warm tag on CI runs is not recorded yet, so CI is not split by cache state.");
   out.push("The Mac log has no path tag yet: make ready times are not split by path.");
   out.push("Failed runs carry no path, so the failed-run count is not split by path.");
@@ -1714,7 +1714,7 @@ const state = {
   selected: "panels",
   panelMode: "both",
   panelSortCold: false,
-  range: "24h",
+  range: "all",
   cmpA: "before:2782",
   cmpB: "after:2782"
 };
@@ -1907,7 +1907,7 @@ function renderStringline() {
       : `<text x="${(x1 + w + 6 + 34 > R ? x1 - 6 : x1 + w + 6).toFixed(1)}" y="${y + 4}" text-anchor="${x1 + w + 6 + 34 > R ? "end" : "start"}">${d} s</text>`;
   });
   svg.innerHTML = out;
-  const sum = lanes.map(l => `${l[0].replace("*", "")}${l[2] ? " (estimated)" : ""} ${l[1] ? Math.round(l[1].from) + " to " + Math.round(l[1].to) : "not recorded"} s`).join(", ");
+  const sum = lanes.map(l => `${l[0].replace(/\*/g, "")}${l[2] ? " (estimated)" : ""} ${l[1] ? Math.round(l[1].from) + " to " + Math.round(l[1].to) : "not recorded"} s`).join(", ");
   svg.setAttribute("aria-label", "Make ready, " + Math.round(g.total) + " seconds on " + g.when + ". " + sum);
   const [c, u] = g.segs, p = g.panels;
   const overlap = p ? Math.round(Math.min(p.to, u.to) - Math.max(p.from, u.from)) : 0;
@@ -2130,7 +2130,7 @@ function selectStage(id) {
 /* ==========================================================================
    TIMELINE AND RANGE COMPARE
    ========================================================================== */
-const TIMELINE_SERIES = [["ci-pr-full", "PR full path", "var(--brand)"], ["ci-main", "main push", "var(--brand-2)"], ["ci-pr-docs", "PR docs/light", "var(--text-muted)"]];
+const TIMELINE_SERIES = [["ci-pr-full", "PR full path", "var(--brand)"], ["ci-main", "main push", "var(--brand-2)"], ["ci-pr-docs", "PR docs/light", "var(--text-muted)"], ["ci-pr-unsplit", "PR, path not recorded", "var(--border-strong)"]];
 const EXTRA_LABEL = { "panels-cold": "Make panels, cold", "static-warm": "Make static, warm", "static-cold": "Make static, cold" };
 const COMPARE_IDS = ["ci-pr-full", "ci-pr-docs", "ci-main", "ci-shard-1", "ci-shard-2", "ci-shard-3", "ci-guards", "ready-total", "ready-golden", "ready-tests", "ready-checks", "panels-warm", "panels-cold", "static-warm", "static-cold"];
 
@@ -2143,7 +2143,7 @@ function rangeStart(now) {
 
 function renderTimeline() {
   const unsplit = BT.prSplit().unsplit.length;
-  document.getElementById("timeline-unsplit").textContent = unsplit ? `12-13 Dec PR runs: path not split (${unsplit} runs, not drawn).` : "";
+  document.getElementById("timeline-unsplit").textContent = unsplit ? `${unsplit} PR runs have no recorded path: drawn apart, in no figure.` : "";
   const svg = document.getElementById("timeline-svg");
   const W = Math.max(640, Math.round(svg.parentElement.clientWidth - 36)), H = 326;
   const L = 64, R = W - 20, T = 24, B = 262;
@@ -2182,7 +2182,7 @@ function renderTimeline() {
     p.rows.forEach(r => {
       out += `<circle cx="${xOf(Date.parse(r[0])).toFixed(1)}" cy="${yOf(r[1]).toFixed(1)}" r="3.2" fill="${p.col}" fill-opacity="0.75"><title>${esc(p.name)} · ${fmt(r[1])} · ${esc(r[0])}</title></circle>`;
     });
-    out += `<rect x="${L + 12 + i * 120}" y="${H - 22}" width="10" height="10" fill="${p.col}"/><text x="${L + 28 + i * 120}" y="${H - 13}" fill="var(--text-muted)" font-family="var(--font-mono)" font-size="11.5">${esc(p.name)}</text>`;
+    out += `<rect x="${L + 12 + i * 150}" y="${H - 22}" width="10" height="10" fill="${p.col}"/><text x="${L + 28 + i * 150}" y="${H - 13}" fill="var(--text-muted)" font-family="var(--font-mono)" font-size="11.5">${esc(p.name)}</text>`;
   });
   svg.innerHTML = out;
 }

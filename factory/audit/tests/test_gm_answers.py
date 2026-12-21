@@ -34,18 +34,18 @@ import decisions  # noqa: E402
 import decisions_feed  # noqa: E402
 
 WWW = ROOT / "www"
-SECRET = "ab" * 32
+FEED_SEED = "ab" * 32
 TZ = timezone(timedelta(hours=-5))
 WAITING = [{"id": "D1218-aaaa", "options": ["Yes", "No", "Later"]}, {"id": "D1218-bbbb", "options": ["One", "Two"]}]
 
 
-def sign(since: str, t: int, secret: str = SECRET) -> str:
-    return hmac.new(secret.encode(), f"feed\n{since}\n{t}".encode(), hashlib.sha256).hexdigest()
+def sign(since: str, t: int, seed: str = FEED_SEED) -> str:
+    return hmac.new(seed.encode(), f"feed\n{since}\n{t}".encode(), hashlib.sha256).hexdigest()
 
 
 class Signature(unittest.TestCase):
     def test_python_signs_the_text_the_feed_checks(self) -> None:
-        self.assertEqual(decisions_feed.feed_signature(SECRET, 7, 1_800_000_000), sign("7", 1_800_000_000))
+        self.assertEqual(decisions_feed.feed_signature(FEED_SEED, 7, 1_800_000_000), sign("7", 1_800_000_000))
 
     def test_php_checks_the_same_text_and_window(self) -> None:
         lib = (WWW / "admin/api/decisions_lib.php").read_text()
@@ -89,7 +89,7 @@ class Php(unittest.TestCase):
         (site / "status/data/summary.json").write_text(json.dumps({"decisions": WAITING}))
         cls.private = cls.tmp / "private" / "decisions"
         cls.private.mkdir(parents=True)
-        (cls.private / "config.php").write_text(f"<?php return ['feed_secret' => '{SECRET}'];\n")
+        (cls.private / "config.php").write_text(f"<?php return ['feed_secret' => '{FEED_SEED}'];\n")
         with socket.socket() as s:
             s.bind(("127.0.0.1", 0))
             port = s.getsockname()[1]
@@ -273,7 +273,7 @@ class Php(unittest.TestCase):
     def test_a_signed_post_to_the_feed_is_refused(self) -> None:
         t = int(time.time())
         raw = json.dumps({"id": "D1218-cccc", "pick": "B"}).encode()
-        sig = hmac.new(SECRET.encode(), b"post\n" + str(t).encode() + b"\n" + raw, hashlib.sha256).hexdigest()
+        sig = hmac.new(FEED_SEED.encode(), b"post\n" + str(t).encode() + b"\n" + raw, hashlib.sha256).hexdigest()
         headers = {"X-Hart-Time": str(t), "X-Hart-Sig": sig, "Content-Type": "application/json"}
         self.assertEqual(self.call("POST", "/admin-feed/decisions.php", raw, headers)[0], 405)
         self.assertEqual((self.private / "answers.jsonl").read_text().count("chat"), 0)
@@ -314,15 +314,15 @@ class Pull(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.dir = Path(tmp.name)
-        self.secret = self.dir / "secret"
-        self.secret.write_text(SECRET + "\n")
-        self.secret.chmod(0o600)
+        self.seedfile = self.dir / "secret"
+        self.seedfile.write_text(FEED_SEED + "\n")
+        self.seedfile.chmod(0o600)
         env = mock.patch.dict(
             os.environ,
             {
                 "HART_EVENTS_DIR": str(self.dir / "events"),
                 "HART_DECISIONS_FILE": str(self.dir / "answers.jsonl"),
-                "HART_DECISIONS_FEED_SECRET_FILE": str(self.secret),
+                "HART_DECISIONS_FEED_SECRET_FILE": str(self.seedfile),
                 "HART_DECISIONS_FEED_SEQ_FILE": str(self.dir / "seq"),
             },
         )
@@ -389,7 +389,7 @@ class Pull(unittest.TestCase):
             decisions_feed.pull_quietly()
         out = stderr.getvalue()
         self.assertEqual(len(out.strip().splitlines()), 1)
-        self.assertNotIn(SECRET, out)
+        self.assertNotIn(FEED_SEED, out)
         self.assertEqual(decisions_feed.read_seq(), 0)
 
     def test_pull_routes_tickets_and_comments_and_is_idempotent(self) -> None:
@@ -454,16 +454,16 @@ class Pull(unittest.TestCase):
             return Reply()
 
         with mock.patch("urllib.request.urlopen", opener):
-            decisions_feed.fetch_feed(3, SECRET, now=1_800_000_000)
+            decisions_feed.fetch_feed(3, FEED_SEED, now=1_800_000_000)
         self.assertRegex(
             seen[0], r"^https://www\.hartrailroad\.com/admin-feed/decisions\.php\?since=3&t=1800000000&sig="
         )
         self.assertIn(sign("3", 1_800_000_000), seen[0])
-        self.secret.chmod(0o644)
+        self.seedfile.chmod(0o644)
         with self.assertRaises(decisions.DecisionError):
             decisions_feed.read_secret()
-        self.secret.chmod(0o600)
-        self.assertEqual(decisions_feed.read_secret(), SECRET)
+        self.seedfile.chmod(0o600)
+        self.assertEqual(decisions_feed.read_secret(), FEED_SEED)
 
 
 @unittest.skipUnless(shutil.which("node"), "needs node")
