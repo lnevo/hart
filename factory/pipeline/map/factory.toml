@@ -3021,6 +3021,17 @@ links = [
 ]
 
 [[node]]
+id = "factory/agent/flow_rows.py"
+label = "flow_rows.py"
+kind = "generator"
+status = "live"
+path = "factory/agent/flow_rows.py"
+desc = "Step-timings rows for the change-path stretches that had none (Engineering page stations): `wt created` from make wt, `review start` and `review end` from the lane reviewer's make note TEXT=\"review started\" and \"review done, ...\", `deploy start` when holds.py takes the deploy lock and `deploy site|pi|win|pi-win` from the deploy event at a deploy's end, with seconds from its start. Mac side only; nothing reaches a host. A unit run (HART_EVENTS_DIR=off) writes none."
+links = [
+  { to = "factory/agent/run_progress.py", label = "log writer" },
+]
+
+[[node]]
 id = "factory/ci/ci_wall.py"
 label = "ci_wall.py"
 kind = "generator"

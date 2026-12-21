@@ -231,6 +231,12 @@ publishes = [
     "www/scripts/build_times_feed.py",  # housekeeping.refresh_feed runs it after the main checkout fast-forwards (lane H)
     "www/scripts/build_times_util.py",  # build_times_feed.py imports its time and number helpers
     "www/scripts/build_times_tests.py",  # build_times_feed.py imports its per-test timing summary
+    "www/scripts/ux_cdp.py",  # the status build's code copy (build.py SITE_CODE): ux_measure.py needs it
+    "www/scripts/ux_pages.py",  # the status build's code copy (build.py SITE_CODE): ux_measure.py needs it
+    "www/scripts/ux_strict.py",  # the status build's code copy (build.py SITE_CODE): ux_measure.py needs it
+    "www/scripts/ux_timing.py",  # the status build's code copy (build.py SITE_CODE): ux_measure.py needs it
+    "www/scripts/ux_contrast.py",  # the status build's code copy (build.py SITE_CODE): ux_measure.py needs it
+    "www/scripts/ux_dark.py",  # the status build's code copy (build.py SITE_CODE): ux_measure.py needs it
     "www/admin",  # the login-only dashboard pages: Factory's ux_changed names the folder to exempt it from the page rules
     "www/agents",  # temporary hand-made page, owner will remove it: Factory's ux_changed names the folder to exempt it
     "www/option",  # temporary hand-made tour, owner will remove it: same exemption
