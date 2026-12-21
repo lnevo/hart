@@ -376,7 +376,7 @@ class MainBase(unittest.TestCase):
             ],
         )
 
-    def test_a_folder_is_read_once_per_suffix(self) -> None:
+    def test_the_merge_base_is_asked_once(self) -> None:
         calls = []
         listed = (0, "docs/ops/x.svg\0docs/ops/y.svg\0docs/ops/z.json\0", "")
         blobs = {"docs/ops/x.svg": "x", "docs/ops/y.svg": "y", "docs/ops/z.json": "z"}
