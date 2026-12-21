@@ -44,7 +44,7 @@ After `make ready` opens the PR, run `/code-review medium` (high for the code `/
 
 **Editing agents** (process-engineer, tool-fixer, data-lane, schematic-builder, site-builder, docs-keeper):
 - Edit files with the Edit or Write tool, never a `python3 -` or `-c` script (`tools/AGENTS.md`).
-- Ship with `make ready TITLE="<title>" BODY_FILE=<PR body file>` in your worktree (no `NAME=value` in front, no `make -C`). It stages every changed file by name, names the branch `agent/claude/<worktree folder>` (FILES=, MSG= and TOPIC= override), commits, merges `origin/main` only when needed, checks, pushes, runs the plan checks on dev when a change feeds a check that reads private files and `make remote` only with REMOTE=1 (a full change opens as a draft and GitHub's check is the gate) and opens the PR. Report the PR number, the full head SHA and the remote log path. Never merge, deploy or act on a host: `subagent_guard.py` blocks those and every other git or gh write. Only the lead lands ([`merging.md`](merging.md)).
+- Ship with `make ready TITLE="<title>" BODY_FILE=<PR body file>` in your worktree (no `NAME=value` in front, no `make -C`). It stages every changed file by name, names the branch `agent/claude/<worktree folder>` (FILES=, MSG= and TOPIC= override), commits, merges `origin/main` only when needed, checks, pushes, runs the plan checks on dev when a change feeds a check that reads private files and `make remote` only with REMOTE=1 (a full change opens as a draft and GitHub's check is the gate) and opens the PR. Report the PR number, the full head SHA and the remote log path. Never merge, deploy or act on a host: `subagent_guard.py` blocks those and a gh write. Only the lead lands ([`merging.md`](merging.md)).
 - The close-out (`/done`) belongs to the main session.
 - When the brief asks for a review, follow "Review (code only)" below, then stop at `make ready` and report `ready #N <head>`.
 - Keep `.claude/progress/<agent>-<topic>.md` in your worktree: each stage with the time (`date +%H:%M`), what is left, and your report at the end, so a stop loses nothing (a stop hook asks for it). The sweep and make land keep it; before you remove your own worktree, copy it to the main checkout. If the job is bigger than the brief, stop at a clean point and say what is left.
@@ -59,7 +59,7 @@ After `make ready` opens the PR, run `/code-review medium` (high for the code `/
 - When code changes from SystemExit to a named error, update every test that asserts SystemExit (grep every test folder).
 - A `checks.toml` `quiet_inputs` list keeps the order `test_manifest_scans` expects.
 - The Windows box's venv does not follow `requirements.txt` by itself; a new package is installed there by hand.
-- A worktree-isolated subagent gets no submodules (the guard blocks init and copies), so a change that needs `external/model-railroad-skills` is made in the lead's own `make wt` worktree (run `make wt-submodules` there first), or the brief must not need the plugin.
+- A worktree-isolated subagent gets no submodules, so a change that needs `external/model-railroad-skills` is made in the lead's own `make wt` worktree (run `make wt-submodules` there first), or the brief must not need the plugin.
 - A cleanup or fix lane checks its changed files against the grade habits in `AGENTS.md` (Scripts) before `make ready`; a lane that lowers the report card is not done. Parked code is not graded (`wiki/report-cards.md`, Code quality).
 - Run a test that reads the private AnyRail plan once with `ANYRAIL_PLAN` set to a missing path before the push; it must skip, not fail.
 - Review agents report to the lead that launched them, not to `main`.
@@ -76,6 +76,7 @@ Worktree: your isolation worktree; its branch becomes agent/claude/<topic>
 Claim: <page in wiki/projects/, or none>. First, in your worktree:
   python3 factory/repo/orient.py claim <page>; in your last commit, orient.py unclaim <page>.
 Goal: <one or two sentences>. Already ruled out: <...>.
+Practices: follow the brief practices in .claude/skills/coordinate/lead-and-workers.md.
 Run budget: about <N> tool calls of this agent's <maxTurns>-turn limit (split the lane
   if N passes 70% of it). make ready after each stage; at about 90% of the limit, stop
   at a clean point and report what is left.

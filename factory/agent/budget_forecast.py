@@ -13,11 +13,11 @@ from pathlib import Path
 
 import launch_log
 
-# why: the owner's targets on the project page: $8 a day, a reserve until Thursday noon, empty by Thursday 19:00; the balance reading is in the owner's config file, not here
+# why: the $200 grant renews on the 21st with no rollover; $15 reserve until noon on the 20th, empty by 19:00 that day; fixed dates, moved by hand at each renewal; the balance reading is in the config file, not here
 DAILY_TARGET = 8.0
 RESERVE = 15.0
-RESERVE_UNTIL = "2026-12-24T12:00"
-USE_ALL_BY = "2026-12-24T19:00"
+RESERVE_UNTIL = "2027-01-20T12:00"
+USE_ALL_BY = "2027-01-20T19:00"
 DAY = 86400.0
 MIN_DAYS = 0.25  # why: a rate over under six hours is noise; the rate uses at least this much time
 

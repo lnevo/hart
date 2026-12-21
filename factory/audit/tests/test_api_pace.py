@@ -31,6 +31,14 @@ DAY1 = START + timedelta(days=1)
 LINE_DAY1 = 61.91 - (61.91 - 15) / ((NOON_THU - START).total_seconds() / 86400)
 
 
+def setUpModule() -> None:
+    # why: these tests pin the 2026-12-19 reading and the Thursday 12-24 deadline; the live deadline moves at each grant renewal
+    for name, value in (("RESERVE_UNTIL", "2026-12-24T12:00"), ("USE_ALL_BY", "2026-12-24T19:00")):
+        p = patch.object(budget_forecast, name, value)
+        p.start()
+        unittest.addModuleCleanup(p.stop)
+
+
 def end(at: datetime, cost: float | None, pool: str = "api") -> launch_log.End:
     return launch_log.End(at, pool, 5.0, "L2", "job", cost, 1, 1, "ok")
 
