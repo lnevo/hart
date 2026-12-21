@@ -64,7 +64,7 @@ REGENERATE: tuple[Step, ...] = (
 STATIC = ("make", "static")
 STATIC_WITHOUT = (PY, "factory/agent/ready_tools.py", "static-without")
 # why: lane D (D1214-636a); the static jobs CHECKS ran just before on the same tree, left out of its make static
-STATIC_REPEATS = ("habits", "py-sizes")
+STATIC_REPEATS = ("habits", "py-sizes", "boundaries")
 # why: D1220-2b96 A item 6; make static runs the pipeline-map job, so CHECKS has no step of its own for it
 CHECKS = (
     Step("manifest", (PY, "factory/pipeline/manifest.py", "check")),
@@ -79,7 +79,11 @@ DATA_TESTS = Step("changed tests", (PY, "factory/ci/changed_tests.py", "--quiet"
 # why: check.sh's {python}; pypdf, which the public text check needs for the PDFs, is in this venv only
 HOPS_PY = "ops/hart-ops/.venv/bin/python"
 # why: lane F16; light CI checks run on the Mac only: public-text (the trim gate runs before CHECKS, TRIM_GATE)
-LIGHT = (Step("public text", (HOPS_PY, "factory/audit/check_public_text.py")),)
+# why: the guard cut (owner Q2): the R26 and domain checks still stop make ready; the other fast checks only warn
+LIGHT = (
+    Step("public text", (HOPS_PY, "factory/audit/check_public_text.py")),
+    Step("boundaries", (PY, "factory/audit/check_boundaries.py")),
+)
 # why: lane F42; CI skips habits in guards on fell=true and reruns it on trim-measure's records; a record is per host
 TRIM_GATE = Step("trim coverage gate", (PY, "factory/ci/trim_coverage.py", "--fewer", "origin/main"), show_output=True)
 HABITS_STEP = "habits ratchet"
@@ -482,7 +486,7 @@ class Tools:
     )
     detail: Callable[[str], None] | None = None  # why: None sends the step lines to `say` (make ready VERBOSE=1)
     clock: Callable[[], str] = field(default=lambda: time.strftime("%Y-%m-%d %H:%M"))
-    eta_gate: Callable[..., None] = field(default=lambda *a: load("eta.py").ready_gate(*a, error=ReadyError))
+    eta_gate: Callable[..., None] = field(default=lambda *a: load("eta.py").ready_gate(*a))
     owner: Callable[[int, str, str, Path], str] = field(
         default=lambda *a: importlib.import_module("pr_owner").record(*a)
     )

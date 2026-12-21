@@ -82,29 +82,27 @@ class AddedProjectPage(unittest.TestCase):
 
 
 class AdrTrigger(unittest.TestCase):
-    def test_an_unowned_pr_that_adds_an_adr_is_refused(self) -> None:
+    def test_an_unowned_pr_that_adds_an_adr_warns_and_ships(self) -> None:
         gh = FakeGh()
-        with self.assertRaises(RT.ReadyError) as caught:
-            gate(gh, added=(ADR, "factory/x.py"))
-        self.assertIn("Are we working on passkey-x as a project?", str(caught.exception))
-        self.assertIn(ADR, str(caught.exception))
-        self.assertIn("ONEOFF=1", str(caught.exception))
+        got, said = gate(gh, added=(ADR, "factory/x.py"))
+        self.assertEqual(got, FILED)
+        self.assertIn("make ready warning: Are we working on passkey-x as a project?", said[0])
+        self.assertIn(ADR, said[0])
         self.assertEqual(gh.calls, [])
 
     def test_a_body_lane_u_line_is_still_unowned(self) -> None:
-        with self.assertRaises(RT.ReadyError):
-            gate(FakeGh(), body="Lane: U-12 of unowned\n\nx", added=(ADR,))
+        _, said = gate(FakeGh(), body="Lane: U-12 of unowned\n\nx", added=(ADR,))
+        self.assertIn("make ready warning", said[0])
 
     def test_the_decisions_readme_is_no_adr(self) -> None:
         self.assertEqual(gate(FakeGh(), added=("wiki/decisions/README.md",))[0], FILED)
 
 
 class SameSessionTrigger(unittest.TestCase):
-    def test_an_open_unowned_pr_of_this_session_refuses(self) -> None:
+    def test_an_open_unowned_pr_of_this_session_warns(self) -> None:
         gh = FakeGh([pr(2234), pr(2240, state="MERGED", mergedAt=at(2))])
-        with self.assertRaises(RT.ReadyError) as caught:
-            gate(gh)
-        self.assertIn("#2234, #2240", str(caught.exception))
+        _, said = gate(gh)
+        self.assertIn("#2234, #2240", said[0])
         self.assertEqual(gh.calls[0][:5], list(RT.SESSION_LIST_HEAD))
         self.assertEqual(gh.calls[0][5], f"{SESSION} in:body")
 
@@ -119,8 +117,8 @@ class SameSessionTrigger(unittest.TestCase):
         self.assertEqual(gate(FakeGh(prs)), (FILED, []))
 
     def test_lane_u_without_a_colon_counts(self) -> None:
-        with self.assertRaises(RT.ReadyError):
-            gate(FakeGh([pr(7, lane="Lane U-7 of unowned")]))
+        _, said = gate(FakeGh([pr(7, lane="Lane U-7 of unowned")]))
+        self.assertIn("#7", said[0])
 
 
 class OneOff(unittest.TestCase):

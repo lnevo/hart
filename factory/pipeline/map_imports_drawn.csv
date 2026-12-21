@@ -2,16 +2,11 @@ from,to
 .claude/hooks/block_log.py,.claude/hooks/edit_guard.py
 .claude/hooks/block_log.py,.claude/hooks/main_guard.py
 .claude/hooks/block_log.py,.claude/hooks/subagent_guard.py
-.claude/hooks/cd_places.py,.claude/hooks/main_guard.py
 .claude/hooks/inflight_warn.py,.claude/hooks/edit_guard.py
 .claude/hooks/progress_stop.py,.claude/hooks/subagent_guard.py
-.claude/hooks/push_gate.py,.claude/hooks/main_guard.py
 .claude/hooks/shell_loops.py,.claude/hooks/shell_parse.py
 .claude/hooks/shell_parse.py,.claude/hooks/main_guard.py
 .claude/hooks/shell_parse.py,.claude/hooks/subagent_guard.py
-.claude/hooks/subagent_allow.py,.claude/hooks/subagent_guard.py
-.claude/hooks/subagent_edit.py,.claude/hooks/edit_guard.py
-.claude/hooks/subagent_edit.py,.claude/hooks/subagent_guard.py
 .claude/hooks/subagent_git.py,.claude/hooks/subagent_guard.py
 cats/scripts/digicon_lib.py,cats/scripts/cats_turnout_io.py
 cats/scripts/digicon_lib.py,cats/scripts/digicon_trace.py

@@ -1,11 +1,9 @@
 #!/usr/bin/env hart-python
-"""Stop or question the shell commands AGENTS.md rules out, in every session.
+"""Stop the shell commands that act on the layout, its hosts, GitHub's main branch or private data, in every session.
 
-Blocks a commit on main, a push to main, any force-push from this repo, an admin merge, staging everything (`git add
--A`, `.`, `--all`, `git commit -a`), `pkill -f` on a pattern naming neither a worktree nor this checkout, and killall
-(RULES: an id and a Do instead line each), a track/cmd publish, a JMRI JSON layout command outside the agent
-Yardmaster's session (R74). A push or gh pr create runs the docs checks when its commit has no recorded pass
-(push_gate.py). Submodules keep their own rules.
+Blocks a push to main, any force-push from this repo, a push of every branch, an admin merge (RULES: an id and a Do
+instead line each), killall or `pkill -f` on a name shared with other worktrees (R14), a track/cmd publish,
+a JMRI JSON layout command outside the agent Yardmaster's session (R74) and a command that sends a secret file's name off the Mac (private_paths.py, R26). Submodules keep their own rules.
 It also blocks a commit, tag, PR, issue, comment, review or release whose text or body file holds the railroad's private
 name (checked by fingerprint, never spelled out); if that check cannot load, publishing is blocked. A running PanelPro
 or CATS on this machine blocks nothing: the Mac is expendable, and what matters lives on the Pi (AGENTS.md).
@@ -21,9 +19,7 @@ and wrappers such as env, timeout or sudo. An ssh target the text does not show 
 variable) counts as a layout host. A line shell_parse.py cannot split that names a layout host is
 blocked. HART_GUARD_OPERATING=1 or 0 overrides the flag file, for tests.
 
-In the main checkout of a repo that uses agent worktrees (it holds factory/agent/worktrees.py)
-it blocks any commit and any checkout, switch or gh pr checkout that moves HEAD off main (file
-restores pass): agents work in their own worktree, so no session moves HEAD under another.
+main_checkout() tells the main checkout for worktree_sweep.py's warning line; nothing here blocks there.
 
 This is a guardrail against mistakes, not a security boundary: it reads the command text,
 so a script that publishes is not seen.
@@ -49,14 +45,13 @@ hartlib.root.use(".claude/hooks")  # loaded by path from edit_guard.py, worktree
 HERE = os.path.dirname(os.path.abspath(__file__))
 import hook_git  # noqa: E402
 import private_paths  # noqa: E402
-import push_gate  # noqa: E402
 import shell_parse  # noqa: E402
 import yardmaster  # noqa: E402
 from block_log import Guard, Rule, refuse  # noqa: E402
-from cd_places import UNSHOWN, Place, cd_dest, places, uncommented, without_redirects  # noqa: E402
 from shell_parse import SimpleCommand  # noqa: E402
 
 SPLIT = shell_parse.ROUGH_SPLIT
+UNSHOWN = re.compile(r"[$`{}*?\[]")
 PUBLISH = re.compile(r"\bmosquitto_pub\b.*track/cmd|track/cmd.*\bmosquitto_pub\b", re.S)
 MERGE = re.compile(r"^\s*gh\s+pr\s+merge\b")
 BRANCHED = re.compile(r"^\s*git\s+(checkout\s+(-q\s+)?-[bB]|switch\s+(-q\s+)?-[cC])\s+\S+")
@@ -123,20 +118,12 @@ def main_checkout_env_file(checkout: str) -> str | None:
 NAME_CHECK = os.path.join(HERE, "..", "..", "ops", "hart-ops", "card_pipeline", "private_name.py")
 AGENT_PUSH = "git push -u origin HEAD:agent/claude/<topic>"
 RULES = {
-    "main-checkout": Rule(
-        "The main checkout stays on main; agents commit, switch branches and check out PRs in their own worktree.",
-        "review a PR with gh pr diff N, or make wt TOPIC=review-N and gh pr checkout N there; "
-        "other work: make wt TOPIC=<topic>, then work in .claude/worktrees/<topic>/",
-    ),
     "force-push": Rule(
         "A force-push rewrites history others may have fetched.",
         "git push -u origin HEAD (add a new commit instead of replacing one)",
     ),
     "push-every-branch": Rule("A push of every branch also pushes main and stale branches.", "git push -u origin HEAD"),
     "push-to-main": Rule("A push to main skips the PR and its required check.", AGENT_PUSH),
-    "commit-on-main": Rule(
-        "A commit on main skips the PR and its required check.", "git switch -c agent/claude/<topic>, then commit there"
-    ),
     "admin-merge": Rule(
         "An admin merge skips the required check; that override is the owner's.",
         "gh pr checks N --watch, then gh pr merge N --merge",
@@ -144,10 +131,6 @@ RULES = {
     "private-name": Rule(
         "The repo is public and the text holds the railroad's private name.",
         "the same command with the private name taken out of its text and body file",
-    ),
-    "docs-gate": Rule(
-        f"{push_gate.DOCS_CHECKS} failed on the commit being pushed.",
-        f"bash {push_gate.DOCS_CHECKS}, fix what it names, commit, then push again",
     ),
     "operating-flag": Rule(
         "The Yardmaster flag is set: the layout has a holder, and this session is not its task.",
@@ -164,23 +147,18 @@ RULES = {
         "Only the current Yardmaster commands turnouts, signals or routes, through JMRI (the Yardmaster).",
         "ask the owner to hand this task the flag: tools/hosts/operating.sh on --by agent <worktree folder>",
     ),
-    "stage-everything": Rule(
-        "Staging everything can take in another session's files, .env.local or credentials.",
-        'git add <file> <file>, or make ready FILES="<files>" MSG="<message>"',
-    ),
     "nested-shells": Rule(
         "The line nests shells or substitutions deeper than the guard reads.",
         "the same commands one level deep, one per line",
     ),
     "guard-error": Rule("The guard failed on this line.", "report the command and this message to the main session"),
+    # why: R14 keeps this hook as its enforcer; check_rulings refuses a move to judgment without a withdrawal
     "kill-shared-name": Rule(
         "A name pattern also stops the same script run by other sessions and worktrees.",
         "kill <PID> (pgrep -fl <your worktree path> lists yours)",
     ),
 }
 GUARD = Guard("main_guard", RULES | private_paths.RULES)
-STAGE_ALL = {"-A", "--all", ".", "./", ":/"}
-COMMIT_ALL = re.compile(r"-[avnsqe]*a[avnsqe]*m?")
 PKILL_FULL = re.compile(r"-[a-zA-Z0-9]*f[a-zA-Z0-9]*")
 PKILL_VALUE_OPTS = {
     "-P",
@@ -204,6 +182,22 @@ PKILL_VALUE_OPTS = {
     "--uid",
     "--pidfile",
 }
+
+
+def kill_problem(cmd: SimpleCommand, top: str = "") -> "Found | None":
+    if not cmd.words:
+        return None
+    head, args = shell_parse.base(cmd.words[0]), list(cmd.words[1:])
+    if head == "killall":
+        return "kill-shared-name", ""
+    if head == "pkill" and any(PKILL_FULL.fullmatch(a) or a == "--full" for a in args):
+        patterns = [
+            a for k, a in enumerate(args) if not a.startswith("-") and (k == 0 or args[k - 1] not in PKILL_VALUE_OPTS)
+        ]
+        tops = {t + "/" for t in (top, os.path.realpath(top)) if t}
+        if not patterns or not all(".claude/worktrees/" in p or p.startswith(tuple(tops)) for p in patterns):
+            return "kill-shared-name", ""
+    return None
 
 
 @dataclass(frozen=True)
@@ -501,11 +495,6 @@ def git_call(part: str) -> tuple[str | None, str, list[str]] | None:
 
 # why: W5 of ADR-044 moved tools/agent to factory/agent; a checkout from either side of the move holds one of them
 WORKTREE_TOOLS = (os.path.join("factory", "agent", "worktrees.py"), os.path.join("tools", "agent", "worktrees.py"))
-OWN_HOOK = os.path.join(".claude", "hooks", "main_guard.py")
-
-
-class WorktreeToolMissing(Exception):
-    pass
 
 
 def common_dir(path: str) -> str:
@@ -519,105 +508,10 @@ def main_checkout(target: str) -> bool:
     if not git_dir or os.path.realpath(git_dir) != common:
         return False
     top = git(target, "rev-parse", "--show-toplevel")
-    if not top:
-        return False
-    if any(os.path.exists(os.path.join(top, tool)) for tool in WORKTREE_TOOLS):
-        return True
-    if os.path.exists(os.path.join(top, OWN_HOOK)):
-        # why: a repo holding this guard uses worktrees; the error is a refusal, so a moved tool leaves nothing open
-        raise WorktreeToolMissing(
-            f"{top} holds {OWN_HOOK} but none of {', '.join(WORKTREE_TOOLS)}, so the guard cannot tell its main "
-            "checkout; commits, checkouts and edits there are refused until WORKTREE_TOOLS in "
-            ".claude/hooks/main_guard.py names where worktrees.py is"
-        )
-    return False
-
-
-def switch_problem(target: str, sub: str, args: Sequence[str]) -> str | None:
-    """A git switch/checkout that would move the main checkout off main, or None.
-
-    Allowed: main itself, and restoring files (paths after `--`, `<tree-ish> <path>...`, or one
-    name that is an existing path and no commit). Anything else is a branch, commit or revision.
-    """
-    kept = uncommented(args)
-    args, comment = kept, args[len(kept) :]
-    after: list[str] = []
-    if "--" in args:
-        # why: `<ref> --` with no path after it moves HEAD like `<ref>` alone; with paths it restores them.
-        if sub == "checkout" and args[args.index("--") + 1 :]:
-            return None
-        args, after = args[: args.index("--")], args[args.index("--") + 1 :]
-    clusters = "".join(a[1:] for a in args if re.fullmatch(r"-[A-Za-z]+", a))
-    if {"--create", "--force-create", "--orphan"} & set(args) or set(clusters) & set(
-        "bB" if sub == "checkout" else "cC"
-    ):
-        return "a new branch"
-    if "--detach" in args or (sub == "switch" and "d" in clusters):
-        return "a detached HEAD"
-    if sub == "checkout" and any(a.startswith("--pathspec-from-file") for a in args):
-        return None
-    # why: git switch has no paths; what follows its `--` is the branch.
-    names = [a for a in args if a == "-" or not a.startswith("-")] + after
-    # why: a quoted `#name` reads as a comment here, and git takes it as a name.
-    if not names and comment:
-        return f"a {sub} to {comment[0]}"
-    if not names or names == ["main"]:
-        return None
-    if sub == "checkout" and names[0] != "-" and restores_files(target, names):
-        return None
-    return f"a {sub} to {names[0]}"
-
-
-def restores_files(target: str, names: list[str]) -> bool:
-    if len(names) > 1:
-        return True
-    commit = git(target, "rev-parse", "--verify", "--quiet", names[0] + "^{commit}")
-    return os.path.exists(os.path.join(target, names[0])) and not commit
-
-
-def gh_pr_checkout(words: Sequence[str]) -> bool:
-    plain = [w for w in words[1:] if not w.startswith("-")]
-    return any(plain[i : i + 2] == ["pr", "checkout"] for i in range(len(plain)))
+    return bool(top) and any(os.path.exists(os.path.join(top, tool)) for tool in WORKTREE_TOOLS)
 
 
 Found = tuple[str, str]
-
-
-def main_of(cwd: str) -> str:
-    project = os.environ.get("CLAUDE_PROJECT_DIR", "")
-    common = common_dir(cwd) or (common_dir(project) if project else "")
-    return os.path.dirname(common) if common else ""
-
-
-def place_problem(where: str, head: str, words: Sequence[str]) -> str | None:
-    if head == "gh":
-        return "a gh pr checkout" if gh_pr_checkout(words) and main_checkout(where) else None
-    call = git_call(shlex.join(words))
-    if not call or call[1] not in ("switch", "checkout"):
-        return None
-    target = os.path.join(where, call[0]) if call[0] else where
-    if call[0] and UNSHOWN.search(call[0]):
-        target = main_of(where)
-    return switch_problem(target, call[1], call[2]) if target and main_checkout(target) else None
-
-
-# why: shell_parse's commands cover `&&`, `;`, pipes, subshells, `bash -c` and `$(...)`; a `cd` moves where later ones run.
-def checkout_problem(commands: Sequence[SimpleCommand], cwd: str) -> Found | None:
-    cds: list[tuple[tuple[str, ...], Place]] = []
-    for cmd in commands:
-        words = without_redirects(cmd.words)
-        head = shell_parse.base(words[0]) if words else ""
-        if head in ("cd", "pushd", "popd"):
-            cds.append((cmd.scope, cd_dest(words)))
-            continue
-        if head not in ("git", "gh"):
-            continue
-        for where in places(cwd, cds, cmd.scope):
-            # why: a directory the text does not show may be the main checkout.
-            what = place_problem(where if where is not None else main_of(cwd), head, words)
-            if what:
-                return "main-checkout", f"{what[0].upper()}{what[1:]} in the main checkout, which stays on main."
-    return None
 
 
 def in_project(target: str, project: str) -> bool:
@@ -647,64 +541,18 @@ def push_problem(target: str, args: Sequence[str], branched: bool) -> str | None
 
 
 def git_problem(part: str, cwd: str, project: str, branched: bool) -> Found | None:
-    """(rule id, why) for a commit in the main checkout, or a commit or push on main, or None."""
+    """(rule id, why) for a force-push, a push of every branch or a push to main, or None."""
     call = git_call(part)
-    if call and call[1] == "commit":
-        target = os.path.join(cwd, call[0]) if call[0] else cwd
-        if main_checkout(target):
-            return "main-checkout", "A commit in the main checkout, which stays on main."
-    if call and call[1] in ("push", "commit"):
-        target = os.path.join(cwd, call[0]) if call[0] else cwd
-        if in_project(target, project):
-            if call[1] == "push":
-                problem = push_problem(target, call[2], branched)
-                if problem:
-                    return problem, ""
-            elif on_main(target, branched):
-                return "commit-on-main", ""
-    return None
-
-
-def staging_problem(cmd: SimpleCommand, top: str = "") -> Found | None:
-    if not cmd.words:
+    if not call or call[1] != "push":
         return None
-    head, args = shell_parse.base(cmd.words[0]), list(cmd.words[1:])
-    if head == "git":
-        call = git_call(shlex.join(cmd.words))
-        if call and call[1] == "add" and STAGE_ALL & set(call[2]):
-            return "stage-everything", ""
-        if call and call[1] == "commit" and any(a == "--all" or COMMIT_ALL.fullmatch(a) for a in call[2]):
-            return "stage-everything", ""
-    if head == "killall":
-        return "kill-shared-name", ""
-    if head == "pkill" and any(PKILL_FULL.fullmatch(a) or a == "--full" for a in args):
-        patterns = [
-            a for k, a in enumerate(args) if not a.startswith("-") and (k == 0 or args[k - 1] not in PKILL_VALUE_OPTS)
-        ]
-        tops = {t + "/" for t in (top, os.path.realpath(top)) if t}
-        if not patterns or not all(".claude/worktrees/" in p or p.startswith(tuple(tops)) for p in patterns):
-            return "kill-shared-name", ""
-    return None
-
-
-def gate_problem(part: str, cwd: str, project: str, commits_first: bool = False) -> Found | None:
-    call = git_call(part)
-    if call and call[1] == "push":
-        target, revs = (os.path.join(cwd, call[0]) if call[0] else cwd), push_gate.pushed_revs(call[2])
-    elif push_gate.creates_pr(part):
-        target, revs = cwd, ["HEAD"]
-    else:
-        return None
-    if not revs or not in_project(target, project):
-        return None
-    found = push_gate.problem(target, revs, commits_first=commits_first)
-    return ("docs-gate", found) if found else None
+    target = os.path.join(cwd, call[0]) if call[0] else cwd
+    found = push_problem(target, call[2], branched) if in_project(target, project) else None
+    return (found, "") if found else None
 
 
 def repo_problem(command: str, cwd: str, project: str) -> Found | None:
-    """(rule id, why) for the first part of `command` that breaks a repo rule (git, private name, admin merge)."""
+    """(rule id, why) for the first part of `command` that breaks a repo rule (push, private name, admin merge)."""
     branched = False
-    committed = False
     pos = 0
     for part in SPLIT.split(command):
         start = command.find(part, pos)
@@ -724,10 +572,6 @@ def repo_problem(command: str, cwd: str, project: str) -> Found | None:
             return "private-name", f"{found_name[0].upper()}{found_name[1:]}: the repo is public."
         if MERGE.search(part) and re.search(r"(^|\s)--admin\b", part):
             return "admin-merge", ""
-        found = gate_problem(part, cwd, project, committed)
-        if found:
-            return found
-        committed = committed or (git_call(part) or ("", "", []))[1] == "commit"
     return None
 
 
@@ -742,9 +586,8 @@ def line_problem(command: str, cwd: str = "") -> Found | None:
     except shell_parse.TooDeep:
         return "nested-shells", ""
     top = git(cwd, "rev-parse", "--show-toplevel") if cwd and any(c.words[:1] == ("pkill",) for c in commands) else ""
-    found = next((found for cmd in commands if (found := staging_problem(cmd, top))), None)
-    found = found or private_paths.problem(command, commands, cwd, main_of, git)
-    return found or (checkout_problem(commands, cwd) if cwd else None)
+    found = next((found for cmd in commands if (found := kill_problem(cmd, top))), None)
+    return found or private_paths.problem(command, commands)
 
 
 def operating_message(what: str, flag: OperatingFlag) -> str:

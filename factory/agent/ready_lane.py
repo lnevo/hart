@@ -37,10 +37,10 @@ UNOWNED_NOTE = (
     "filed under Unowned; for project work, start the worktree with make wt PROJECT=<slug>, "
     "or begin the body with 'Lane <id> of wiki/projects/<slug>.md'"
 )
-SCOPE_REFUSAL = "this looks like a project: make takeover PROJECT=<slug> (or make wt PROJECT=<slug>), then rerun"
+SCOPE_HINT = "this looks like a project: make takeover PROJECT=<slug> (or make wt PROJECT=<slug>) files it there"
 PROJECT_QUESTION = (
-    "Are we working on {topic} as a project? Ask the owner. Yes: add the page wiki/projects/{topic}.md to this PR "
-    "(or make takeover PROJECT={topic} once the page exists), then rerun. No: ONEOFF=1 files it as a one-off"
+    "Are we working on {topic} as a project? Ask the owner; filed under Unowned for now, and "
+    "wiki/projects/{topic}.md in a later PR (or make takeover PROJECT={topic}) files it there"
 )
 ONEOFF_LINE = "One-off (ONEOFF=1): filed under Unowned although "
 ADR_DIR = "wiki/decisions/"
@@ -197,10 +197,10 @@ def scope_gate(scope: Scope, gh: GhCall, oneoff: bool, say: Callable[[str], None
     if not reasons:
         return body
     why = "; ".join(reasons)
-    if not oneoff and (topic := proposed.topic_of(scope.branch)):
-        raise ReadyError(f"{PROJECT_QUESTION.format(topic=topic)} ({why})")
     if not oneoff:
-        raise ReadyError(f"{SCOPE_REFUSAL} ({why}); ONEOFF=1 files it under Unowned anyway")
+        topic = proposed.topic_of(scope.branch)
+        say(f"make ready warning: {PROJECT_QUESTION.format(topic=topic) if topic else SCOPE_HINT} ({why})")
+        return body
     if not scope.body.strip():
         # why: the one-off line alone would pass pr_body's check that a new PR has a body
         raise ReadyError(BODY_NEEDED)

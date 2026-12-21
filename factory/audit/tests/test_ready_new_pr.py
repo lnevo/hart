@@ -145,7 +145,7 @@ class Stacks(NewPrCase):
 
     def test_a_rerun_after_a_failed_check_opens_the_pr_on_the_kept_base(self) -> None:
         with self.assertRaisesRegex(R.ReadyError, "no failed"):
-            self.second(checks=(R.Step("no", ("false",)),))
+            self.second(light=(R.Step("no", ("false",)),))
         self.assertEqual("agent/claude/second", self.branch())
         self.assertEqual(8, self.second().pr)
         self.assertEqual("agent/claude/topic", self.gh.prs["agent/claude/second"]["base"])
@@ -155,7 +155,7 @@ class Stacks(NewPrCase):
             with self.subTest(gone=gone):
                 self.setUp()
                 with self.assertRaisesRegex(R.ReadyError, "no failed"):
-                    self.second(checks=(R.Step("no", ("false",)),))
+                    self.second(light=(R.Step("no", ("false",)),))
                 if gone == "deleted":
                     sh("git", "push", "-q", "origin", "--delete", "agent/claude/topic", cwd=self.main)
                 else:

@@ -300,16 +300,18 @@ def fast_checks(repo: Path, tools: Tools, touched: set[str], local: Callable[[Se
         return ""
 
     habits = attempt(lambda: run_checks(repo, tools, tools.checks, touched, local))
+    if tools.ux_changed:
+        attempt(lambda: local([tools.ux_changed]))
+    if failed:
+        # why: the guard cut (owner): lint, sizes, habits and the static jobs warn here; GitHub's check still runs them
+        heads = "; ".join(next(iter(part.splitlines()), "(no message)") for part in failed)
+        tools.say(f"make ready warning: {len(failed)} fast check(s) failed ({heads}); GitHub's check will fail too:")
+        tools.say("\n\n".join([*failed, *filter(None, note)]))
+        failed.clear()
     light, missing = runnable(repo, tools.light)
     for line in missing:
         tools.say(line)
-    after = [tools.ux_changed] if tools.ux_changed else []
-    after += light
-    attempt(lambda: local(after))
+    attempt(lambda: local(light))
     if failed:
-        heads = "; ".join(next(iter(part.splitlines()), "(no message)") for part in failed)
-        raise ReadyError(
-            f"{len(failed)} fast check(s) failed ({heads}); nothing slow ran (the tests, golden contract, push, "
-            "remote run and PR wait for them):\n\n" + "\n\n".join([*failed, *filter(None, note)])
-        )
+        raise ReadyError("public text or boundaries failed; nothing was pushed:\n\n" + "\n\n".join(failed))
     return str(habits or "")

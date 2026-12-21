@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from typing import Any
 
 from block_log import Rule
@@ -40,29 +40,26 @@ def secret_in(text: str) -> str | None:
     return found.group(0) if found else None
 
 
-def tool_problem(tool: str, path: str, pattern: str = "") -> str | None:
-    found = secret_in(path) or secret_in(pattern)
-    return f"{tool} {path} names {found!r}" if found else None
-
-
+OUTWARD = {"gh", "curl", "wget", "scp", "sftp", "ftp", "rsync", "nc", "ncat", "ssh", "http", "https", "mosquitto_pub"}
 RULES = {
     "private-folder": Rule(
         "Secret files (private/web-server/, .secrets, config.php, secrets-*, key files) hold the owner's logins, "
-        "hosts and keys; agents do not read or write them. The rest of private/ is open, and the api-jobs launcher "
-        "is tools/api-jobs/.",
-        "ask the owner for the value you need; a program kept there, or a deploy script that reads its own config, "
-        "still runs",
+        "hosts and keys (R26); a command that sends data off the Mac (gh, curl, scp, ssh, git push) does not name "
+        "them. Local commands pass.",
+        "ask the owner for the value you need; a deploy script that reads its own config still runs",
     )
 }
 
 
-def problem(
-    command: str,
-    commands: Sequence[Any],
-    cwd: str,
-    main_of: Callable[[str], str | None],
-    git: Callable[..., str],
-) -> tuple[str, str] | None:
-    del commands, cwd, main_of, git  # why: the rule reads the command's text only
-    found = secret_in(command)
-    return ("private-folder", f"the command names {found!r}") if found else None
+def sends_out(commands: Sequence[Any]) -> bool:
+    for cmd in commands:
+        words = list(getattr(cmd, "words", ()) or ())
+        head = re.split(r"[/\\]", words[0].removeprefix("="))[-1] if words else ""
+        if head in OUTWARD or (head == "git" and "push" in words[1:]):
+            return True
+    return False
+
+
+def problem(command: str, commands: Sequence[Any]) -> tuple[str, str] | None:
+    found = secret_in(command) if sends_out(commands) else None
+    return ("private-folder", "the command names a secret file and sends data out") if found else None

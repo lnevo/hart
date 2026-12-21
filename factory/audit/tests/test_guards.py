@@ -90,10 +90,6 @@ class MainGuard(unittest.TestCase):
         self.assertEqual(self.code("git push -u origin HEAD"), 0)
         self.assertEqual(self.code("git push origin agent/claude/x"), 0)
 
-    def test_commit_on_main_is_blocked(self) -> None:
-        self.assertEqual(self.code("git commit -m x"), 2)
-        self.assertEqual(self.code("git add -A && git commit -q -m x"), 2)
-
     def test_commit_on_agent_branch_passes(self) -> None:
         self.branch("agent/claude/x")
         self.assertEqual(self.code("git commit -m x"), 0)
@@ -139,7 +135,6 @@ class MainGuard(unittest.TestCase):
         self.assertEqual(code(f"git -C {tree} push origin agent/claude/x", self.repo), 0)
         subprocess.run(["git", "-C", self.repo, "checkout", "-q", "-b", "agent/claude/y"], check=True)
         subprocess.run(["git", "-C", tree, "checkout", "-q", "main"], check=True)
-        self.assertEqual(code("git commit -m x", tree), 2)
         self.assertEqual(code("git push", tree), 2)
         with tempfile.TemporaryDirectory() as other:
             subprocess.run(["git", "init", "-q", "-b", "main", other], check=True)
@@ -181,7 +176,6 @@ class CursorGuard(unittest.TestCase):
         self.assertIn("python3 .claude/hooks/cursor_adapter.py main_guard.py", commands)
 
     def test_main_rules_deny(self) -> None:
-        self.assertEqual(self.permission("git commit -m x"), "deny")
         self.assertEqual(self.permission("git push origin main"), "deny")
         self.assertEqual(self.permission("gh pr merge 3 --admin"), "deny")
 
@@ -196,7 +190,7 @@ class CursorGuard(unittest.TestCase):
         """The hook as Cursor starts it: JSON in, one JSON reply out, exit 0."""
         payload = json.dumps(
             {
-                "command": "git commit -m x",
+                "command": "git push origin main",
                 "cwd": self.repo,
                 "workspace_roots": [self.repo],
                 "hook_event_name": "beforeShellExecution",

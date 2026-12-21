@@ -1,11 +1,10 @@
 #!/usr/bin/env hart-python
 """After an edit to the tables or the signal files, run the quick checks from factory/check.sh.
 
-PostToolUse hook for Edit, Write and MultiEdit. A failing check exits 2 with its output on
-stderr, which Claude sees. The table checks are the steps marked after_edit in the step
+PostToolUse hook for Edit, Write and MultiEdit. It only reports: every result, a failure included, goes to
+Claude's context and the hook exits 0, so no edit is ever refused. The table checks are the steps marked after_edit in the step
 manifest, factory/pipeline/checks.toml (ADR-037), read from the edited file's checkout without
-git or the map check; a manifest that does not load stops the hook with exit 2 and the reason,
-as it stops check.sh (a worktree from before the marks takes them from this hook's checkout). They take about a second together. The unit-jmri job
+git or the map check; a manifest that does not load is reported with the reason (a worktree from before the marks takes them from this hook's checkout). They take about a second together. The unit-jmri job
 (about 14 s) runs after an edit to a data file (tables.xml, the signal CSVs). After an edit
 to a script it is replaced by the test files that name that script (matching_tests), each
 well under a second; for a script no test file names the hook says so and leaves unit-jmri to
@@ -16,7 +15,7 @@ the 20 s budget; check.sh runs it)" on a line of its own, on stderr and in Claud
 through this hook and are not caught.
 
 Every edited .py file of the checkout also gets factory/audit/check_ruff.py, check.sh's ruff job: its lint findings
-block like a failed check, and a CPython file is rewritten with ruff format (Claude is told to read it again); when
+are reported like a failed check, and a CPython file is rewritten with ruff format (Claude is told to read it again); when
 ruff cannot run (not installed, another version than requirements.txt pins) the
 hook says so on one line and does not block."""
 
@@ -297,13 +296,9 @@ def main() -> int:
     try:
         checks, note = checks_for(root, path)
     except (MatchError, ManifestLoadError) as err:
-        print(
-            f"Quick checks not run after editing {os.path.basename(path)}: {err}. Run ./factory/check.sh.",
-            file=sys.stderr,
+        return tell(
+            [f"Quick checks not run after editing {os.path.basename(path)}: {err}. Run ./factory/check.sh.", *failed]
         )
-        if failed:
-            print("\n".join(failed), file=sys.stderr)
-        return 2
     if note:
         print(f"check_after_edit: {note}.", file=sys.stderr)
     ran_failed, not_run = run_checks(checks, root)
@@ -349,11 +344,8 @@ def run_checks(checks: list[Check], root: str) -> tuple[list[str], list[str]]:
 
 def finish(path: str, failed: list[str], notes: list[str]) -> int:
     if failed:
-        print(
-            f"Quick checks failed after editing {os.path.basename(path)}:\n" + "\n".join(failed + notes),
-            file=sys.stderr,
-        )
-        return 2
+        head = f"Quick checks failed after editing {os.path.basename(path)} (a report; nothing is blocked):"
+        return tell([head, *failed, *notes])
     return tell(notes)
 
 

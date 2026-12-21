@@ -186,11 +186,13 @@ class ReadyLeavesHabitsToCi(ReadyCase):
 
     def test_no_fall_keeps_the_habits_step(self) -> None:
         self.change()
-        with self.assertRaisesRegex(R.ReadyError, "habits ratchet failed"):
-            self.ship(
-                checks=(R.Step(ready_tools.HABITS_STEP, ("false",)),),
-                trim=lambda repo, base, say: ready_tools.TrimPlan(base=base),
-            )
+        said: list[str] = []
+        self.ship(
+            checks=(R.Step(ready_tools.HABITS_STEP, ("false",)),),
+            trim=lambda repo, base, say: ready_tools.TrimPlan(base=base),
+            say=said.append,
+        )
+        self.assertIn("habits ratchet failed", "\n".join(said))
 
 
 if __name__ == "__main__":

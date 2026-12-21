@@ -18,7 +18,6 @@ from guards_case import ROOT, load  # noqa: E402
 
 HG = load(ROOT / ".claude/hooks/hook_git.py", "hart_hook_git_test")
 MAIN_GUARD = load(ROOT / ".claude/hooks/main_guard.py", "hart_main_guard_hook_git_test")
-PUSH_GATE = load(ROOT / ".claude/hooks/push_gate.py", "hart_push_gate_hook_git_test")
 
 
 class HookGitAnswersEmptyWhenGitCannotAnswer(unittest.TestCase):
@@ -43,8 +42,7 @@ class HookGitAnswersEmptyWhenGitCannotAnswer(unittest.TestCase):
 
         with mock.patch.object(subprocess, "run", side_effect=fake):
             self.assertEqual(MAIN_GUARD.git("/r", "status"), "x")
-            self.assertEqual(PUSH_GATE.git("/r", "status"), "x")
-        self.assertEqual(seen, [5, 10])
+        self.assertEqual(seen, [5])
 
 
 if __name__ == "__main__":

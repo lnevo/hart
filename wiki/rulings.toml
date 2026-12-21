@@ -84,13 +84,11 @@ kind = "safety"
 text = "Nobody commits, edits or switches branches in the main checkout; work happens in a worktree under .claude/worktrees/."
 scope = "all"
 state = "dormant"
-enforcer = [
-  "hook:.claude/hooks/main_guard.py:main-checkout",
-  "hook:.claude/hooks/edit_guard.py:edit-main-checkout",
-  "test:factory/audit/tests/test_worktrees.py::MainCheckoutRules::test_main_checkout_blocks_commits_and_branch_moves",
-  "test:factory/audit/tests/test_worktrees.py::MainCheckoutRules::test_edits_blocked_in_main_checkout_only",
-]
+enforcer = ["tool:factory/agent/ready.py"]
 motive = "owner"
+gap = "make ready refuses to commit from the main checkout; a plain commit, edit or branch switch there is no longer blocked (guard cut)"
+reviewed = "to be recorded in the Reviewed: line of the guard-cut PR"
+accepted = "owner answers 22:4x, 2026-12-20, Q3 (jobs/guard-cut/DESIGN.md): keep the row, its enforcer becomes make ready or judgment"
 
 [[ruling]]
 id = "R6"
@@ -101,12 +99,12 @@ scope = "all"
 state = "dormant"
 enforcer = [
   "hook:.claude/hooks/main_guard.py:push-to-main",
-  "hook:.claude/hooks/main_guard.py:commit-on-main",
   "test:factory/audit/tests/test_guards.py::MainGuard::test_push_to_main_is_blocked",
-  "test:factory/audit/tests/test_guards.py::MainGuard::test_commit_on_main_is_blocked",
 ]
 motive = "owner"
-gap = "GitHub branch protection is the server-side lock"
+gap = "GitHub branch protection is the server-side lock; a local commit on main is no longer blocked (guard cut), a push of it is"
+reviewed = "to be recorded in the Reviewed: line of the guard-cut PR"
+accepted = "owner answers 22:4x, 2026-12-20, Q1 (jobs/guard-cut/DESIGN.md): the publish guards stay as blocks"
 
 [[ruling]]
 id = "R7"
@@ -239,8 +237,11 @@ kind = "safety"
 text = "Files are staged by name, never with git add -A."
 scope = "all"
 state = "dormant"
-enforcer = ["hook:.claude/hooks/main_guard.py:stage-everything"]
+enforcer = ["tool:factory/agent/ready.py"]
 motive = "owner"
+gap = "make ready stages each file by name and never runs git add -A; a plain git add -A is no longer blocked (guard cut)"
+reviewed = "to be recorded in the Reviewed: line of the guard-cut PR"
+accepted = "owner answers 22:4x, 2026-12-20, Q3 (jobs/guard-cut/DESIGN.md): keep the row, its enforcer becomes make ready or judgment"
 
 [[ruling]]
 id = "R21"
@@ -676,12 +677,13 @@ scope = ["factory/agent/**"]
 state = "dormant"
 enforcer = [
   "tool:factory/agent/eta.py",
-  "test:factory/audit/tests/test_eta_ship.py::Ready::test_a_passed_lane_eta_stops_before_anything_is_committed",
   "test:factory/audit/tests/test_eta_ship.py::Land::test_a_passed_lane_eta_refuses_the_land_and_prints_the_command_again",
   "test:factory/audit/tests/test_eta.py::Gate::test_eta_on_the_same_command_posts_it_and_clears_the_refusal",
 ]
 motive = "owner"
-gap = "a PR with no Lane line is not checked; a lane merged outside make land counts as open until a \"merged #N\" note; ETAs older than a day are not read"
+reviewed = "to be recorded in the Reviewed: line of the guard-cut PR"
+accepted = "owner 22:28-22:35, 2026-12-20, via the Superintendent (jobs/guard-cut/BRIEF.md): make ready's ETA gate becomes a warning; make land still refuses"
+gap = "make ready only warns about a passed ETA (guard cut); a PR with no Lane line is not checked; a lane merged outside make land counts as open until a \"merged #N\" note; ETAs older than a day are not read"
 
 [[ruling]]
 id = "R58"

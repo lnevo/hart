@@ -239,19 +239,19 @@ class SubagentGuardThroughTheParser(unittest.TestCase):
 
     def test_more_forms_are_blocked(self) -> None:
         for command in (
-            "echo $(echo $(git push))",
-            'echo "$(git push)"',
-            "bash <<EOF\ngit push\nEOF",
-            "time -p git push",
-            "nice -n 5 git push",
-            "echo x | xargs -n1 git push",
+            "echo $(echo $(gh pr merge 5))",
+            'echo "$(gh pr merge 5)"',
+            "bash <<EOF\ngh pr merge 5\nEOF",
+            "time -p gh pr merge 5",
+            "nice -n 5 gh pr merge 5",
+            "echo x | xargs -n1 gh pr merge 5",
             "echo $(make deploy-layout",
             "ssh fakepi.test 'cat x",
-            "2>&1 git push",
-            "2>/dev/null git push",
-            "setsid git push",
-            "flock /tmp/l git push",
-            "doas git push",
+            "2>&1 gh pr merge 5",
+            "2>/dev/null gh pr merge 5",
+            "setsid gh pr merge 5",
+            "flock /tmp/l gh pr merge 5",
+            "doas gh pr merge 5",
         ):
             with self.subTest(command=command):
                 self.assertEqual(run(SUBAGENT_GUARD, command, str(ROOT)).returncode, 2)

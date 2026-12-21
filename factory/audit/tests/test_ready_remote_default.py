@@ -19,7 +19,6 @@ hartlib.root.use("factory/agent")
 import capacity  # noqa: E402
 import ready_github  # noqa: E402
 import ready_tools  # noqa: E402
-from ready_text import ReadyError  # noqa: E402
 
 STEPS = (
     ready_tools.Step("make static", ("make", "static")),
@@ -53,14 +52,15 @@ from ready_case import R, ReadyCase  # noqa: E402
 
 
 class Order(ReadyCase):
-    def test_a_failed_ux_page_check_stops_before_the_data_tests(self) -> None:
+    def test_a_failed_ux_page_check_warns_and_the_data_tests_run(self) -> None:
         self.change()
         marker = self.tmp / "data-tests-ran"
         data = R.Step("data tests", ("touch", str(marker)))
         refuse = R.Step("ux changed pages", ("false",))
-        with self.assertRaisesRegex(ReadyError, "ux changed pages failed"):
-            self.ship(ux_changed=refuse, data_tests=(data,))
-        self.assertFalse(marker.exists())
+        said: list[str] = []
+        self.ship(ux_changed=refuse, data_tests=(data,), say=said.append)
+        self.assertIn("ux changed pages failed", "\n".join(said))
+        self.assertTrue(marker.exists())
 
     def test_regenerated_outputs_are_committed_before_the_checks(self) -> None:
         self.change()

@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import os
 import sys
 import unittest
 from pathlib import Path
@@ -11,8 +10,8 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use(".claude/hooks")
-import cd_places  # noqa: E402
 import subagent_git  # noqa: E402
+import subagent_interp  # noqa: E402
 
 
 class GhApiParts(unittest.TestCase):
@@ -33,23 +32,14 @@ class GhApiParts(unittest.TestCase):
         self.assertEqual(subagent_git.gh_api_parts(["-", "user"]), ("user", []))
 
 
-class CdPlaces(unittest.TestCase):
-    def test_redirections_and_a_trailing_comment_are_not_words(self) -> None:
-        self.assertEqual(cd_places.without_redirects(["git", "log", "2>&1", ">", "out", "-1"]), ["git", "log", "-1"])
-        self.assertEqual(cd_places.uncommented(["checkout", "main", "#", "note"]), ["checkout", "main"])
+class ScriptIndex(unittest.TestCase):
+    def test_the_script_word_comes_after_options_and_their_values(self) -> None:
+        self.assertEqual(1, subagent_interp.script_index("python3", ["-u", "x.py"]))
+        self.assertEqual(2, subagent_interp.script_index("python3.11", ["-W", "ignore", "x.py"]))
+        self.assertEqual(1, subagent_interp.script_index("bash", ["-x", "t.sh"]))
 
-    def test_cd_dest_is_none_where_the_text_does_not_show_the_folder(self) -> None:
-        self.assertEqual(cd_places.cd_dest(["cd", "-P", "--", "/w/a"]), "/w/a")
-        self.assertEqual(cd_places.cd_dest(["cd"]), os.path.expanduser("~"))
-        for words in (["cd", "-"], ["cd", "$D"], ["popd"], ["pushd"], ["pushd", "+1"], ["cd", "a", "b"]):
-            with self.subTest(words=words):
-                self.assertIsNone(cd_places.cd_dest(words))
-
-    def test_a_cd_in_an_ended_subshell_does_not_move_later_commands(self) -> None:
-        self.assertEqual(cd_places.places("/w", [(("(1",), "a")], ()), {"/w"})
-        self.assertEqual(cd_places.places("/w", [((), "a")], ()), {"/w/a"})
-        self.assertEqual(cd_places.places("/w", [(("-1",), "a")], ()), {"/w", "/w/a"})
-        self.assertEqual(cd_places.places("/w", [((), None)], ()), {None})
+    def test_inline_code_gives_minus_one(self) -> None:
+        self.assertEqual(-1, subagent_interp.script_index("python3", ["-c", "print(1)"]))
 
 
 if __name__ == "__main__":
