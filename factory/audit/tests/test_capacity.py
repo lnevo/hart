@@ -262,6 +262,18 @@ class RemoteBox(unittest.TestCase):
         self.assertIn("1 of 2 remote slot(s) free, 4 check jobs each", up.line())
         self.assertEqual(box(slots=8).jobs, 2)
 
+    def test_the_box_s_cores_are_all_wsl_shows_with_none_held_back(self) -> None:
+        logs = self.dir / "remote-logs"
+        self.assertEqual(capacity.win_cores(logs), 16)
+        logs.mkdir()
+        (logs / "old.log").write_text("win_run.sh: abc on box (WSL, 8 CPUs, slot 0 of 2, 4 jobs): x\n")
+        os.utime(logs / "old.log", (1000, 1000))
+        self.assertEqual(capacity.win_cores(logs), 8)
+        (logs / "new.log").write_text("win_run.sh: abc on box (WSL, 16 CPUs, slot 1 of 2, 8 jobs): x\n")
+        self.assertEqual(capacity.win_cores(logs), 16)
+        with mock.patch.dict(os.environ, {"HART_WIN_CORES": ""}), mock.patch.object(capacity, "win_cores", lambda: 12):
+            self.assertEqual(capacity.remote_snapshot(probe=lambda host, port: True).cores, 12)
+
     def test_a_box_that_does_not_answer_is_unreachable_with_no_free_slot(self) -> None:
         down = capacity.remote_snapshot(probe=lambda host, port: False)
         self.assertEqual((down.state, down.free), ("unreachable", 0))

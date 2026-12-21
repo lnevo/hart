@@ -9,11 +9,11 @@ name (checked by fingerprint, never spelled out); if that check cannot load, pub
 or CATS on this machine blocks nothing: the Mac is expendable, and what matters lives on the Pi (AGENTS.md).
 
 While the Yardmaster flag is set (tools/hosts/operating.sh, R74), outside the agent holder's session (cwd in
-.claude/worktrees/<task>), it blocks what reaches the layout hosts (host_control): a deploy
-to the Pi or Windows, quitting or starting PanelPro on the Pi, an STS update there, an ssh command to
-either host that touches JMRI, PanelPro, CATS, java, STS's docker, a shell, a kill or a reboot, an ssh
-shell on either host with no remote command, and, unless speed matching holds it, a new speed-matching job.
-Windows stays guarded because it takes the layout deploys and runs LCOS MASTER; the Mac stays open. Every command the line runs
+.claude/worktrees/<task>), it blocks what reaches the layout hosts (host_control): a deploy to the Pi or Windows,
+quitting or starting PanelPro on the Pi, an STS update there, an ssh command to the Pi that touches JMRI, PanelPro,
+CATS, java, STS's docker, a shell, a kill or a reboot or opens a shell there, any ssh, scp or rsync with the Windows
+box, and, unless speed matching holds it, a new speed-matching job. With the flag clear Windows is open as the Mac is
+(R74); the Mac stays open under every flag. Every command the line runs
 counts, as shell_parse.py finds them: behind `$(...)`, backticks, xargs, find -exec, a shell's -c text
 and wrappers such as env, timeout or sudo. An ssh target the text does not show (xargs' `{}`, a
 variable) counts as a layout host. A line shell_parse.py cannot split that names a layout host is
@@ -221,6 +221,10 @@ class LayoutEnv:
     values: Mapping[str, str]
     private: bool = True
 
+    @property
+    def win(self) -> str:
+        return self.values.get("HART_WIN_SSH", "").split("@")[-1].lower()
+
 
 # why: hook_git.git, with the 5 s limit this guard has always given git
 git = functools.partial(hook_git.git, timeout=5)
@@ -353,6 +357,8 @@ def ssh_problem(
             target = args[i]
             break
     host = re.sub(r"^ssh://|:\d+$", "", expand_vars(target, values)).split("@")[-1].lower()
+    if env.win and host == env.win:
+        return f"an ssh command to the Windows box ({target}), where agents do nothing while the flag is set"
     unshown = (cmd.from_input and (not target or "{}" in target)) or bool(UNSHOWN.search(host))
     if (guessed := not (unshown or host in env.hosts)) and env.private:
         return None
@@ -364,6 +370,13 @@ def ssh_problem(
     if REMOTE_TOUCH.search("\n".join((remote, cmd.stdin, line if cmd.from_input else ""))):
         return f"an ssh command to {where} that touches the layout software{why}"
     return None
+
+
+def copy_hosts(args: Sequence[str], values: Mapping[str, str]) -> set[str]:
+    # why: as acts.remote_operand reads an operand: a colon before the first slash, or a scp:// or rsync:// URL
+    words = [re.sub(r"^(scp|rsync)://([^/]+)", r"\2:", expand_vars(a, values)) for a in args if not a.startswith("-")]
+    heads = [w.split("/", 1)[0] for w in words]
+    return {h.split(":", 1)[0].split("@")[-1].lower() for h in heads if ":" in h}
 
 
 def host_control(
@@ -392,6 +405,11 @@ def host_control(
         return f"a speed-matching job while {flag.by} holds the layout"
     if head == "ssh":
         return ssh_problem(cmd, args, {**env.values, **assigned}, env, line)
+    hosts = copy_hosts(args, {**env.values, **assigned}) | (
+        copy_hosts([a + ":" for a in args], env.values) if head == "sftp" else set()
+    )
+    if head in ("scp", "rsync", "sftp") and env.win and env.win in hosts:
+        return f"a {head} copy with the Windows box, where agents do nothing while the flag is set"
     if re.search(r"[$`]", cmd.words[0]):  # a program the text does not show may be ssh
         rest = " ".join(args)
         if names_host(rest, env.hosts) and REMOTE_TOUCH.search(rest):

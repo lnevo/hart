@@ -32,10 +32,10 @@
     },
     {
       "id": "operating-flag",
-      "decision": "reaches the Pi or Windows (deploy, PanelPro, STS, a host shell, a speed-matching job) while another holder has the flag",
+      "decision": "reaches the Pi or Windows (deploy, PanelPro, STS, a host shell, a speed-matching job, any ssh, scp or rsync with Windows) while another holder has the flag",
       "ruling": ["R74", "R78"],
       "runs": "hook",
-      "programs": ["sync_hart_package.sh", "redeploy_commit.sh", "ship_pi.sh", "ship_win.sh", "gate.sh", "make", "pi_quit_panelpro.sh", "pi_start_panelpro.sh", "pi_sts_update.sh", "drop_job.sh", "speedmatch.py", "ssh"]
+      "programs": ["sync_hart_package.sh", "redeploy_commit.sh", "ship_pi.sh", "ship_win.sh", "gate.sh", "make", "pi_quit_panelpro.sh", "pi_start_panelpro.sh", "pi_sts_update.sh", "drop_job.sh", "speedmatch.py", "ssh", "scp", "rsync", "sftp"]
     },
     {
       "id": "ssh-not-read-only",
