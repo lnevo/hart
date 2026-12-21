@@ -1574,12 +1574,12 @@ host.addEventListener("focusout",e=>{if(!panel.hidden&&e.relatedTarget&&!host.co
   <section class="pane" id="timeline-pane" aria-label="Timeline">
     <div class="pane-bar">
       <div>
-        <h2 class="pane-title">GitHub check time since 12 Dec · seconds</h2>
-        <p class="pane-sub">Each dot is one successful GitHub check run, in seconds. Dashed lines mark merged changes to CI. <span id="timeline-unsplit"></span></p>
+        <h2 class="pane-title">Check time and waiting since 31 Oct · seconds</h2>
+        <p class="pane-sub">Each filled dot is one successful GitHub check run, in seconds. Each ring is a wait long enough to notice: a make land from start to merge (from 28 Nov), a make ready held for a heavy, golden or Windows slot or for the Mac's load (from 18 Dec), a GitHub run queued before its first job (from 7 Dec). A ring above the top of the chart is drawn at the top; its time is in its tooltip. Dashed lines mark merged changes to CI. <span id="timeline-unsplit"></span></p>
       </div>
       <span class="tag m">CI</span>
     </div>
-    <div class="string-wrap" id="timeline-wrap" tabindex="0" role="region" aria-label="CI wall time timeline"><svg class="string-svg" id="timeline-svg" role="img" aria-label="GitHub check time in seconds of each check run over the chosen range, with the merged CI changes marked"></svg></div>
+    <div class="string-wrap" id="timeline-wrap" tabindex="0" role="region" aria-label="CI wall time timeline"><svg class="string-svg" id="timeline-svg" role="img" aria-label="GitHub check time in seconds of each check run, and the waits, over the chosen range, with the merged CI changes marked"></svg></div>
   </section>
 
   <section class="pane" id="compare-pane" aria-label="Compare ranges">
@@ -1715,6 +1715,7 @@ function gaps() {
   out.push("Affected tests and local checks are the tests and checks steps of make ready, read from the local log on the owner's Mac. The tests step runs only the tests a change touches, so its time follows the change and the Mac's load; CI times the whole suite as three shards.");
   if (steps) out.push(`The panel step chart reads the local log: warm runs only, latest ${BT.dateLabel(steps)}.`);
   out.push("Local log series hold only the runs made on that Mac. The feed adds to them on each build and never fills a past run in.");
+  out.push("The step tables for make static, local checks and affected tests read each step's own log rows: static steps from 15 Dec, checks steps from 15 Dec (the ratchets from 20 Dec), tests-step parts from 20 Dec. A cold make static has no run and no step on record; a make static run total is logged only from 20 Dec.");
   out.push("GitHub series are the successful check runs and jobs; failed and cancelled runs are left out, except in the failed-run count.");
   out.push("CPU time is read from the CPU column of the local step-timings log; runs from before that column have none, and CI runs have no CPU figure.");
   return out;
@@ -2003,15 +2004,24 @@ function renderInspector() {
     checks: ["MP 2 · Local checks", "The make ready checks step", [
       runRow("local checks", "Median of the make ready checks steps in this range, from the local log.", "checks")]]
   };
+  /* The steps inside the station, slowest first, from the log rows each step wrote (the feed's station_steps). */
+  const STEP_NOTE = { static: "Each row under the run is a check make static ran.", checks: "Each row under the run is a check or ratchet inside the make ready checks step.", unit: "Each row under the run is a part of the make ready tests step: changed-tests, repeat-red or the golden gate." };
+  const insideRows = station => {
+    const all = BT.steps(station, state.range);
+    return { shown: all.slice(0, 15).map(x => [x.id, "Median of its runs in this range.", x.median, x.n > 1 ? x.low : null, x.n > 1 ? x.high : null, x.n, "m", "one run"]), total: all.length };
+  };
   if (stationRows[id]) {
+    const inner = insideRows(id), runCount = stationRows[id][2].length;
+    stationRows[id][2] = stationRows[id][2].concat(inner.shown);
     const [title, what, rows] = stationRows[id];
-    const have = rows.filter(r => r[2] != null);
+    const have = rows.slice(0, runCount).filter(r => r[2] != null);
     titleEl.textContent = title;
     subEl.textContent = what + " · " + (have.length ? have.map(r => secs(r[2])).join(" · ") : "not recorded");
     badgeEl.innerHTML = have.length ? tag("m") : "";
     bodyEl.innerHTML = `
       <p class="insp-blurb">${have.length ? "Wall clock from the feed for the range chosen above." : "Nothing in the feed for this range."}</p>
-      ${buildStepTable(rows)}
+      ${buildStepTable(rows, Math.max(...rows.map(r => r[2] || 0), 1))}
+      <p class="range-note">${inner.shown.length ? `${STEP_NOTE[id]} The ${inner.shown.length} slowest of ${inner.total} steps with a time in this range. The step medians do not add up to the run.` : "No step has a time in this range."}${id === "static" ? " make static logs its own run total only from 20 Dec; its steps are logged from 15 Dec." : ""}</p>
     `;
   } else if (id === "panels") {
     titleEl.textContent = "Make panels · 17 steps, warm · seconds";
@@ -2141,13 +2151,15 @@ function selectStage(id) {
    TIMELINE AND RANGE COMPARE
    ========================================================================== */
 const TIMELINE_SERIES = [["ci-pr-full", "PR full path", "var(--brand)"], ["ci-main", "main push", "var(--brand-2)"], ["ci-pr-docs", "PR docs/light", "var(--text-muted)"], ["ci-pr-unsplit", "PR, path not recorded", "var(--border-strong)"]];
+/* The wait kinds the feed's "waits" series holds: [kind, legend, ring colour]. */
+const WAIT_KINDS = [["land", "make land", "var(--warn)"], ["capacity", "held for a slot", "var(--danger)"], ["load", "held for load", "var(--text-soft)"], ["ci-queue", "GitHub queue", "var(--ok)"]];
 const EXTRA_LABEL = { "panels-cold": "Make panels, cold", "static-warm": "Make static, warm", "static-cold": "Make static, cold" };
 const COMPARE_IDS = ["ci-pr-full", "ci-pr-docs", "ci-main", "ci-shard-1", "ci-shard-2", "ci-shard-3", "ci-guards", "ready-total", "ready-golden", "ready-tests", "ready-checks", "panels-warm", "panels-cold", "static-warm", "static-cold"];
 
 function rangeStart(now) {
   const found = BT.RANGES.find(r => r[0] === state.range);
   if (found && found[2] != null) return now - found[2] * 1000;
-  const firsts = TIMELINE_SERIES.map(t => BT.series(t[0])).filter(Boolean).map(s => Date.parse(s.points[0][0]));
+  const firsts = TIMELINE_SERIES.concat([["waits"]]).map(t => BT.series(t[0])).filter(Boolean).map(s => Date.parse(s.points[0][0]));
   return firsts.length ? Math.min(...firsts) : now - 86400000;
 }
 
@@ -2155,7 +2167,7 @@ function renderTimeline() {
   const unsplit = BT.prSplit().unsplit.length;
   document.getElementById("timeline-unsplit").textContent = unsplit ? `${unsplit} PR runs have no recorded path: drawn apart, in no figure.` : "";
   const svg = document.getElementById("timeline-svg");
-  const W = Math.max(640, Math.round(svg.parentElement.clientWidth - 36)), H = 326;
+  const W = Math.max(640, Math.round(svg.parentElement.clientWidth - 36)), H = 350;
   const L = 64, R = W - 20, T = 24, B = 262;
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
   const built = BT.feed() ? Date.parse(BT.feed().built) : NaN;
@@ -2165,11 +2177,14 @@ function renderTimeline() {
     return { name, col, rows: s ? s.points.filter(p => Date.parse(p[0]) >= t0 && Date.parse(p[0]) <= now) : [] };
   });
   const all = pts.flatMap(p => p.rows);
-  if (!all.length) {
+  const wsr = BT.series("waits");
+  const waits = wsr ? wsr.points.filter(p => Date.parse(p[0]) >= t0 && Date.parse(p[0]) <= now) : [];
+  if (!all.length && !waits.length) {
     svg.innerHTML = `<text x="${L}" y="${T + 30}" fill="var(--text-muted)" font-family="var(--font-mono)" font-size="13">GitHub check time: not recorded yet in this range</text>`;
     return;
   }
-  const top = Math.ceil(Math.max(...all.map(p => p[1])) / 60) * 60;
+  /* The axis follows the check runs; a wait may be hours, so it is held to 30 minutes and a longer ring sits on the top line. */
+  const top = Math.ceil(Math.max(0, ...all.map(p => p[1]), ...waits.map(p => Math.min(p[1], 1800))) / 60) * 60 || 60;
   const xOf = t => L + ((t - t0) / (now - t0)) * (R - L);
   const yOf = v => B - (v / top) * (B - T);
   let out = "";
@@ -2188,11 +2203,19 @@ function renderTimeline() {
     out += `<line x1="${xOf(t).toFixed(1)}" y1="${T}" x2="${xOf(t).toFixed(1)}" y2="${B}" stroke="var(--danger)" stroke-width="1.5" stroke-dasharray="6 4"/>
       <text x="${(xOf(t) + 5).toFixed(1)}" y="${T + 10}" fill="var(--danger-text)" font-family="var(--font-mono)" font-weight="700" font-size="11.5"><title>${esc(e.label)} · affects ${esc(e.affects || "all")} series only</title>#${esc(e.pr)}</text>`;
   });
+  waits.forEach(r => {
+    const k = WAIT_KINDS.find(x => x[0] === r[2]) || WAIT_KINDS[0];
+    out += `<circle cx="${xOf(Date.parse(r[0])).toFixed(1)}" cy="${yOf(Math.min(r[1], top)).toFixed(1)}" r="3.6" fill="none" stroke="${k[2]}" stroke-width="1.6" stroke-opacity="0.9"><title>Waiting, ${esc(k[1])} · ${fmt(r[1])} · ${esc(r[0])}</title></circle>`;
+  });
+  WAIT_KINDS.forEach(([kind, name, col], i) => {
+    if (!waits.some(r => r[2] === kind)) return;
+    out += `<circle cx="${L + 17 + i * 190}" cy="${H - 8}" r="4" fill="none" stroke="${col}" stroke-width="1.6"/><text x="${L + 28 + i * 190}" y="${H - 4}" fill="var(--text-muted)" font-family="var(--font-mono)" font-size="11.5">waiting: ${esc(name)}</text>`;
+  });
   pts.forEach((p, i) => {
     p.rows.forEach(r => {
       out += `<circle cx="${xOf(Date.parse(r[0])).toFixed(1)}" cy="${yOf(r[1]).toFixed(1)}" r="3.2" fill="${p.col}" fill-opacity="0.75"><title>${esc(p.name)} · ${fmt(r[1])} · ${esc(r[0])}</title></circle>`;
     });
-    out += `<rect x="${L + 12 + i * 150}" y="${H - 22}" width="10" height="10" fill="${p.col}"/><text x="${L + 28 + i * 150}" y="${H - 13}" fill="var(--text-muted)" font-family="var(--font-mono)" font-size="11.5">${esc(p.name)}</text>`;
+    out += `<rect x="${L + 12 + i * 150}" y="${H - 34}" width="10" height="10" fill="${p.col}"/><text x="${L + 28 + i * 150}" y="${H - 25}" fill="var(--text-muted)" font-family="var(--font-mono)" font-size="11.5">${esc(p.name)}</text>`;
   });
   svg.innerHTML = out;
 }

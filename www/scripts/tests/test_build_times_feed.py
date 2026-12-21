@@ -596,3 +596,33 @@ class IncrementalRuns(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class WaitsAndStationSteps(unittest.TestCase):
+    def test_a_short_wait_is_left_out_and_a_slot_hold_is_a_capacity_wait(self) -> None:
+        import build_times_waits as w
+
+        rows = [
+            ["2026-12-20T10:00:00Z", "wait", "heavy-slot", "90", "ok", "", "wt"],
+            ["2026-12-20T10:01:00Z", "wait", "heavy-slot", "5", "ok", "", "wt"],
+            ["2026-12-20T10:02:00Z", "wait", "heavy-load", "40", "ok", "", "wt"],
+        ]
+        self.assertEqual(
+            w.local_wait_points(rows),
+            [["2026-12-20T10:00:00Z", 90, "capacity"], ["2026-12-20T10:02:00Z", 40, "load"]],
+        )
+
+    def test_check_rows_go_to_the_station_of_their_via_word(self) -> None:
+        import build_times_waits as w
+
+        rows = [
+            ["2026-12-20T10:00:00Z", "check", "ai-speak", "3", "ok", "warm", "wt", "static"],
+            ["2026-12-20T10:00:00Z", "check", "ai-speak", "4", "ok", "warm", "wt", "ready"],
+            ["2026-12-20T10:00:00Z", "ready-step", "golden", "9", "ok", "", "wt"],
+            ["2026-12-20T10:00:00Z", "check", "x", "4", "failed", "warm", "wt", "ready"],
+        ]
+        got = w.station_steps(rows)
+        self.assertEqual(got["static"]["ai-speak"], [["2026-12-20T10:00:00Z", 3]])
+        self.assertEqual(got["checks"]["ai-speak"], [["2026-12-20T10:00:00Z", 4]])
+        self.assertEqual(got["unit"]["golden"], [["2026-12-20T10:00:00Z", 9]])
+        self.assertNotIn("x", got["checks"])
