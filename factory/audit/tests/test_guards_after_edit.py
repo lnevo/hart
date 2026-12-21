@@ -134,7 +134,7 @@ class AfterEditMatchingTests(unittest.TestCase):
     def test_failing_matched_test_file_is_reported(self) -> None:
         self.fail_code = 1
         code, err = self.hook("jmri/scripts/one.py")
-        self.assertEqual(code, 2)
+        self.assertEqual(code, 0)
         self.assertIn(f"--- unit {self.TESTS}/test_one.py FAILED", err)
         self.assertIn("boom", err)
 
@@ -142,14 +142,14 @@ class AfterEditMatchingTests(unittest.TestCase):
         for rel in self.FILES:
             (self.root / rel).unlink()
         code, err = self.hook("jmri/scripts/one.py")
-        self.assertEqual(code, 2)
+        self.assertEqual(code, 0)
         self.assertIn("Quick checks not run after editing one.py: no test files under", err)
         self.assertEqual(self.ran, [])
 
     def test_unreadable_test_file_stops_the_hook_with_a_reason(self) -> None:
         (self.root / self.TESTS / "test_bad.py").write_bytes(b"\xff\xfe one")
         code, err = self.hook("jmri/scripts/one.py")
-        self.assertEqual(code, 2)
+        self.assertEqual(code, 0)
         self.assertIn(f"cannot read {self.TESTS}/test_bad.py", err)
         self.assertEqual(self.ran, [])
 
@@ -158,7 +158,7 @@ class AfterEditMatchingTests(unittest.TestCase):
         for rel in ("jmri/layouts/hart/output/tables.xml", "jmri/scripts/one.py"):
             code, err = self.hook(rel)
             self.assertEqual(
-                (code, "not run after editing" in err and "TOML. Run ./factory/check.sh." in err), (2, True)
+                (code, "not run after editing" in err and "TOML. Run ./factory/check.sh." in err), (0, True)
             )
         self.assertEqual(self.ran, [])
 
@@ -206,7 +206,8 @@ class AfterEditMatchingTests(unittest.TestCase):
     def test_a_failure_still_fails_beside_a_check_past_the_budget(self) -> None:
         self.slow("discover", fail=("t/one.py",))
         code, err, out = self.hook_out("jmri/layouts/hart/output/tables.xml")
-        self.assertEqual((code, out), (2, ""))
+        self.assertEqual(code, 0)
+        self.assertIn("--- one FAILED", json.loads(out)["hookSpecificOutput"]["additionalContext"])
         self.assertIn("--- one FAILED", err)
         self.assertIn("unit-jmri: not run in the edit hook (over the 20 s budget", err)
         self.assertNotIn("unit-jmri FAILED", err)
@@ -252,20 +253,20 @@ class AfterEditCommentTests(unittest.TestCase):
 
     def test_an_added_inline_comment_blocks_and_says_where_the_why_goes(self) -> None:
         code, err = self.hook(self.write("tools/a.py", "x = 1  # kept\n# gone\ny = 2  # why\n"))
-        self.assertEqual(code, 2)
+        self.assertEqual(code, 0)
         self.assertIn("comments 2 -> 3, new at line(s) 3", err)
         self.assertIn("a test named for the rule", err)
 
     def test_a_new_file_with_a_comment_blocks(self) -> None:
         code, err = self.hook(self.write("jmri/scripts/new.py", "print 'a'\n# why\n"))
-        self.assertEqual(code, 2)
+        self.assertEqual(code, 0)
         self.assertIn("comments 0 -> 1, new at line(s) 2", err)
 
     def test_a_module_pointer_is_checked_against_the_edited_checkout(self) -> None:
         self.write("docs/only-here.md", "page\n")
         self.assertEqual(self.hook(self.write("tools/b.py", '"""See docs/only-here.md."""\n')), (0, ""))
         code, err = self.hook(self.write("tools/c.py", '"""See docs/gone.md."""\n'))
-        self.assertEqual(code, 2)
+        self.assertEqual(code, 0)
         self.assertIn("docstring of <module> 0 -> 1 line(s): one line naming the ruling page", err)
 
     def test_a_file_outside_the_scope_is_not_checked(self) -> None:
@@ -333,7 +334,7 @@ class AfterEditRuffTests(unittest.TestCase):
 
     def test_a_finding_blocks_with_ruffs_output(self) -> None:
         code, err = self.hook(self.write("tools/x.py", "import os\n"))
-        self.assertEqual(code, 2, err)
+        self.assertEqual(code, 0, err)
         self.assertIn("--- ruff FAILED (1 pyflakes finding(s)", err)
         self.assertIn("tools/x.py:1:8: F401", err)
         self.assertEqual(self.ran, [])
@@ -350,7 +351,7 @@ class AfterEditRuffTests(unittest.TestCase):
             code, err = self.hook(Path("../tools/./x.py"))
         finally:
             os.chdir(cwd)
-        self.assertEqual(code, 2, err)
+        self.assertEqual(code, 0, err)
         self.assertIn("F401", err)
 
     def test_a_path_through_a_symlink_is_still_checked(self) -> None:
@@ -359,7 +360,7 @@ class AfterEditRuffTests(unittest.TestCase):
             link = Path(d) / "link"
             link.symlink_to(self.root)  # git gives the resolved root, the edit names the link
             code, err = self.hook(link / "tools/x.py")
-        self.assertEqual(code, 2, err)
+        self.assertEqual(code, 0, err)
         self.assertIn("F401", err)
 
     def test_ruff_json_that_cannot_be_read_does_not_block_and_the_comment_check_still_runs(self) -> None:
@@ -374,7 +375,7 @@ class AfterEditRuffTests(unittest.TestCase):
             self.write("tools/x.py", "x = 1\n")
             subprocess.run(["git", "-C", str(self.root), *args], check=True, capture_output=True)
         code, err = self.hook(self.write("tools/x.py", "x = 1\n# new\n"))
-        self.assertEqual(code, 2, err)
+        self.assertEqual(code, 0, err)
         self.assertIn("check_after_edit: ruff not run on x.py: lint ratchet: ruff's JSON could not be read", err)
         self.assertIn("--- comments FAILED", err)
         self.assertNotIn("--- ruff FAILED", err)
@@ -402,13 +403,13 @@ class AfterEditRuffTests(unittest.TestCase):
     def test_a_checkout_from_before_the_factory_move_still_gets_ruff(self) -> None:
         (self.root / "factory/audit").rename(self.root / "tools/audit")
         code, err = self.hook(self.write("tools/x.py", "import os\n"))
-        self.assertEqual(code, 2, err)
+        self.assertEqual(code, 0, err)
         self.assertIn("tools/x.py:1:8: F401", err)
 
     def test_a_broken_check_script_blocks(self) -> None:
         (self.root / "factory/audit/check_ruff.py").write_text("def broken(:\n", encoding="utf-8")
         code, err = self.hook(self.write("tools/x.py", "x = 1\n"))
-        self.assertEqual(code, 2)
+        self.assertEqual(code, 0)
         self.assertIn("factory/audit/check_ruff.py did not load", err)
 
     def test_a_cpython_file_is_formatted_and_claude_told_a_jython_one_is_not(self) -> None:
@@ -430,7 +431,7 @@ class AfterEditRuffTests(unittest.TestCase):
         path = self.write("tools/x.py", "X = [1,\n     2]\nprint(missing)\n")
         with contextlib.redirect_stdout(io.StringIO()):
             code, err = self.hook(path)
-        self.assertEqual(code, 2)
+        self.assertEqual(code, 0)
         self.assertEqual(path.read_text(encoding="utf-8"), "X = [1, 2]\nprint(missing)\n")
         self.assertIn("x.py:2:7: F821", err)
 
@@ -456,7 +457,7 @@ class AfterEditRuffTests(unittest.TestCase):
         self.assertEqual(code, 0, err)  # excluded by ruff.toml: Jython that Python 3 cannot parse
         self.assertEqual(self.ran, [[sys.executable, "phase02.py"]])
         code, err = self.hook(self.write("jmri/scripts/sml_beans.py", "import os\n"))
-        self.assertEqual(code, 2, err)
+        self.assertEqual(code, 0, err)
         self.assertIn("F401", err)
 
 

@@ -190,8 +190,8 @@ class NeverBlocks(Repo):
         self.assertIn("In-flight check not run on this edit", json.loads(out.getvalue())["systemMessage"])
 
     def test_a_blocked_edit_is_still_blocked(self) -> None:
-        self.write_list([{**self.OTHER_PR, "files": ["wiki/projects/x.md"]}])
-        done = self.edit("wiki/projects/x.md", agent_id="sub1")
+        self.write_list([{**self.OTHER_PR, "files": ["external/lcos-bridge/lcos/x.py"]}])
+        done = self.edit("external/lcos-bridge/lcos/x.py")
         self.assertEqual(2, done.returncode)
         self.assertEqual("", done.stdout)
 

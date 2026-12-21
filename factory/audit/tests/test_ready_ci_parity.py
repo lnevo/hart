@@ -188,8 +188,12 @@ class Parity(unittest.TestCase):
     def test_make_static_leaves_out_only_jobs_checks_ran_by_the_same_script(self) -> None:
         # why: lane D (D1214-636a); a job left out of make ready's make static must have run once already
         static = {line.split()[0]: step_script(line) for line in manifest_lines("--group", "static")}
-        ran = {s.argv[1] for s in ready_tools.CHECKS if len(s.argv) == 2 and s.argv[0] == ready_tools.PY}
-        self.assertEqual(("habits", "py-sizes"), ready_tools.STATIC_REPEATS)
+        ran = {
+            s.argv[1]
+            for s in (*ready_tools.CHECKS, *ready_tools.LIGHT)
+            if len(s.argv) == 2 and s.argv[0] == ready_tools.PY
+        }  # why: boundaries runs in LIGHT, which stops make ready (guard cut, owner Q2)
+        self.assertEqual(("habits", "py-sizes", "boundaries"), ready_tools.STATIC_REPEATS)
         for job in ready_tools.STATIC_REPEATS:
             with self.subTest(job=job):
                 self.assertIn(static.get(job), ran, "no CHECKS step runs this job's script with no arguments")

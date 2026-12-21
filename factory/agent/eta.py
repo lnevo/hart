@@ -87,15 +87,16 @@ def ready_rerun(req: Any) -> str:
     )
 
 
-def ready_gate(req: Any, view: Any, say: Callable[[str], None], error: type[Exception]) -> None:
+def ready_gate(req: Any, view: Any, say: Callable[[str], None]) -> None:
     open_body = str(view.body) if view is not None and view.state == "OPEN" else ""
-    # why: with the PR open, BODY goes under an Update heading and the open body keeps its first line (ready.py)
-    if problem := lane_line_problem(req.body if not open_body or req.replace_body else open_body):
-        raise error(problem)
+    # why: the guard cut (owner): make ready warns about the Lane line and the ETA and goes on
+    problems = [lane_line_problem(req.body if not open_body or req.replace_body else open_body)]
     try:
         lines = gate(lane_of(req.body, open_body), req.eta, ready_rerun(req))
     except EtaError as err:
-        raise error(str(err)) from err
+        lines, problems = [], [*problems, str(err)]
+    for problem in filter(None, problems):
+        say("make ready warning: " + re.sub(r"[Nn]othing was done", "make ready goes on", problem))
     for line in lines:
         say(line)
 

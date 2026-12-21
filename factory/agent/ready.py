@@ -8,16 +8,16 @@ Run at the top of an agent worktree (under .claude/worktrees/); each step stops 
 1. Refuse the main checkout, a subfolder, `main` and branches not `agent/claude/*`; a `worktree-agent-*` branch is
    renamed to BRANCH=, else agent/claude/<TOPIC or folder name>. Title and body are checked here; BODY_FILE and
    MSG_FILE are .md or .txt files inside the worktree or the temp folders, never private. ETA=HH:MM or +Nm is
-   posted for the PR's lane; with none, a passed lane or project ETA stops the run (eta.py, R56).
+   posted for the PR's lane; with none, a passed lane or project ETA prints a warning (eta.py, R56).
 2. Stage FILES by name, or with none every changed file by name (CREDENTIAL_LIKE names stop it); never `git add
    -A`, a directory, .env.local, credentials or tools/cats/src-repo/. Commit with MSG (default TITLE) and the
    attribution lines, MSG trailers with their keys dropped. A named file the branch already commits is skipped,
    so the same command runs again after a fix.
 3. Merge the branch's own origin tip when HEAD lacks it (update-branch), then `origin/main` only when both changed a
    shared file (merging.md). A conflict aborts, stops and writes a friction event (events.py).
-4. After the merge, fast_checks runs CHECKS (manifest, mypy, habits, py sizes, ruff, make static with the map), then
-5. ux changed pages and public text (CI alone runs the report cards gate); failures print together, then
-   changed_tests.py and github_parity.py. CHECKS and the tests always run on the Mac (D1220-2b96 A).
+4. After the merge, fast_checks runs CHECKS (manifest, mypy, habits, py sizes, ruff, make static with the map) and
+5. ux changed pages as warnings, then public text and boundaries, which stop the run (CI alone runs the report cards gate);
+   then changed_tests.py and github_parity.py. CHECKS and the tests always run on the Mac (D1220-2b96 A).
 6. Commit changed regenerated outputs by name; push to the branch's own name (`-u`, never forced) unless origin moved.
 7. The gate, in one line. REMOTE=1 runs `make remote CMD="./factory/check.sh"`, logged to LOG_DIR; it must end ALL
    PASSED, else no PR opens. When a changed path feeds a step that reads a private file (`changed_kind.py --git
@@ -536,9 +536,7 @@ def start_branch(repo: Path, tools: Tools, req: Request) -> str:
     if view is None:
         inferred = project_lane_line((), git(repo, "branch", "--show-current"), repo)
         gate_req = replace(req, body=with_lane_line(req.body, inferred))
-    tools.eta_gate(
-        gate_req, view, say
-    )  # why: its refusal says nothing was done, so no branch is renamed or switched yet
+    tools.eta_gate(gate_req, view, say)  # why: before any rename, so its warning shows first
     branch = check_place(repo, "" if own else req.branch, "" if own else req.topic, keep=bool(req.pr))
     try:
         continued = str(load("ready_pr.py").continued(repo, tools.gh, req.pr, BRANCH.fullmatch))

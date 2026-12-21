@@ -6,7 +6,6 @@ Temporary repos stand in for hart; GitHub is replaced by a dict of merged PR hea
 from __future__ import annotations
 
 import io
-import json
 import os
 import shutil
 import subprocess
@@ -626,69 +625,3 @@ class New(Repo):
         self.assertIn("warning: ext/sub is not checked out (fatal:", err)
         self.assertEqual(sh("git", "status", "--porcelain", cwd=str(path)), "")
         self.assertIsNone(WT.submodule_risk(str(path), self.main))
-
-
-class MainCheckoutRules(Repo):
-    def guard(self, hook: str, payload: dict, cwd: str) -> int:
-        payload = dict(payload, cwd=cwd)
-        env = dict(os.environ, CLAUDE_PROJECT_DIR=cwd, HART_GUARD_JMRI_RUNNING="0")
-        done = subprocess.run(
-            [sys.executable, str(ROOT / ".claude/hooks" / hook)],
-            input=json.dumps(payload),
-            capture_output=True,
-            text=True,
-            env=env,
-        )
-        return done.returncode
-
-    def bash(self, command: str, cwd: str) -> int:
-        return self.guard("main_guard.py", {"tool_input": {"command": command}}, cwd)
-
-    def edit(self, path: str, cwd: str) -> int:
-        return self.guard("edit_guard.py", {"tool_input": {"file_path": path}}, cwd)
-
-    def test_main_checkout_blocks_commits_and_branch_moves(self) -> None:
-        for cmd in (
-            "git commit -m x",
-            "git switch -c agent/claude/y",
-            "git checkout -b y",
-            "git switch agent/claude/x",
-            "git checkout agent/claude/x",
-            f"git checkout {self.head[:8]}",
-            "git checkout -",
-            "git switch -",
-            "git checkout HEAD~1",
-            "git checkout @{-1}",
-            "git checkout FETCH_HEAD",
-            "git checkout main~1",
-            f"git checkout {self.head[:8].upper()}",
-        ):
-            self.assertEqual(self.bash(cmd, self.main), 2, cmd)
-
-    def test_main_checkout_allows_staying_on_main(self) -> None:
-        for cmd in (
-            "git checkout main",
-            "git switch main",
-            "git checkout -- f.txt",
-            "git checkout .gitignore",
-            "git pull --ff-only",
-            "git status",
-            "git worktree add ../wt2 -b agent/claude/z",
-        ):
-            self.assertEqual(self.bash(cmd, self.main), 0, cmd)
-
-    def test_worktree_commits_and_branches_pass(self) -> None:
-        for cmd in ("git commit -m x", "git switch -c agent/claude/y"):
-            self.assertEqual(self.bash(cmd, self.wt), 0, cmd)
-
-    def test_edits_blocked_in_main_checkout_only(self) -> None:
-        self.assertEqual(self.edit(self.main + "/notes.md", self.main), 2)
-        self.assertEqual(self.edit(self.main + "/new/dir/file.py", self.main), 2)
-        self.assertEqual(self.edit(self.main + "/local.txt", self.main), 0)  # gitignored
-        self.assertEqual(self.edit(self.wt + "/notes.md", self.main), 0)
-        os.makedirs(self.main + "/mirror")
-        Path(self.main, ".gitignore").write_text("local.txt\n/mirror\n")
-        os.symlink(self.main + "/mirror", self.wt + "/mirror")  # a make wt mirror link
-        self.assertEqual(self.edit(self.wt + "/mirror/new.png", self.wt), 0)
-        with tempfile.TemporaryDirectory() as other:
-            self.assertEqual(self.edit(other + "/x.md", other), 0)

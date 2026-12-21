@@ -17,7 +17,6 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("factory/agent", "factory/status")
 import proposed  # noqa: E402
 import ready_lane as RL  # noqa: E402
-import ready_text as RT  # noqa: E402
 import unowned  # noqa: E402
 import work  # noqa: E402
 import work_state  # noqa: E402
@@ -171,23 +170,22 @@ class Stale(unittest.TestCase):
 
 
 class ProjectQuestion(unittest.TestCase):
-    def test_the_second_unowned_pr_asks_about_the_topic(self) -> None:
+    def test_the_second_unowned_pr_asks_about_the_topic_and_ships(self) -> None:
         other = {"number": 9, "state": "OPEN", "body": f"Lane: U-9 of unowned\n\n{SESSION}", "headRefName": "x"}
         scope = RL.Scope("Work.", "", (), SESSION, "agent/claude/tab-reset")
-        with self.assertRaises(RT.ReadyError) as caught:
-            RL.scope_gate(scope, FakeGh([other]), False, print, NOW)
-        text = str(caught.exception)
-        self.assertIn("Are we working on tab-reset as a project?", text)
-        self.assertIn("make takeover PROJECT=tab-reset", text)
-        self.assertIn("ONEOFF=1", text)
-        self.assertIn("#9", text)
+        said: list[str] = []
+        got = RL.scope_gate(scope, FakeGh([other]), False, said.append, NOW)
+        self.assertIn("Proposed: tab-reset", got)
+        self.assertIn("make ready warning: Are we working on tab-reset as a project?", said[0])
+        self.assertIn("make takeover PROJECT=tab-reset", said[0])
+        self.assertIn("#9", said[0])
 
-    def test_a_branch_with_no_topic_keeps_the_plain_refusal(self) -> None:
+    def test_a_branch_with_no_topic_gets_the_plain_hint(self) -> None:
         other = {"number": 9, "state": "OPEN", "body": f"Lane: U-9 of unowned\n\n{SESSION}", "headRefName": "x"}
         scope = RL.Scope("Work.", "", (), SESSION, "agent/claude/wf_5d0fe4d8-7a1-1")
-        with self.assertRaises(RT.ReadyError) as caught:
-            RL.scope_gate(scope, FakeGh([other]), False, print, NOW)
-        self.assertIn(RL.SCOPE_REFUSAL, str(caught.exception))
+        said: list[str] = []
+        RL.scope_gate(scope, FakeGh([other]), False, said.append, NOW)
+        self.assertIn(RL.SCOPE_HINT, said[0])
 
     def test_oneoff_still_ships_with_the_proposed_line(self) -> None:
         other = {"number": 9, "state": "OPEN", "body": f"Lane: U-9 of unowned\n\n{SESSION}", "headRefName": "x"}
@@ -196,11 +194,12 @@ class ProjectQuestion(unittest.TestCase):
         self.assertIn("Proposed: tab-reset", got)
         self.assertIn(RL.ONEOFF_LINE, got)
 
-    def test_a_proposed_pr_still_counts_toward_the_refusal(self) -> None:
+    def test_a_proposed_pr_still_counts_toward_the_warning(self) -> None:
         other = pr(9, headRefName="agent/claude/earlier")  # why: a Proposed line keeps it an Unowned PR
         scope = RL.Scope("Work.", "", (), SESSION, "agent/claude/tab-reset")
-        with self.assertRaises(RT.ReadyError):
-            RL.scope_gate(scope, FakeGh([other]), False, print, NOW)
+        said: list[str] = []
+        RL.scope_gate(scope, FakeGh([other]), False, said.append, NOW)
+        self.assertIn("#9", said[0])
 
 
 if __name__ == "__main__":

@@ -1052,22 +1052,6 @@ links = [
 ]
 
 [[node]]
-id = ".claude/hooks/subagent_allow.py"
-label = "subagent_allow.py"
-kind = "generator"
-status = "live"
-path = ".claude/hooks/subagent_allow.py"
-desc = "What subagent_guard.py lets through that its plain rules refuse. `git restore <paths>` and `git submodule update` (no --remote, --merge, --rebase, --force or --reference) pass in the subagent's own linked worktree when every path lies inside it and nothing in the line changes directory (cd, pushd, -C); in the main checkout both stay refused."
-
-[[node]]
-id = ".claude/hooks/subagent_edit.py"
-label = "subagent_edit.py"
-kind = "generator"
-status = "live"
-path = ".claude/hooks/subagent_edit.py"
-desc = "The subagent guard's edit rule (lane P-L43): a subagent's Edit or Write of wiki/projects/*.md is refused (rule project-page); the lane agent puts what it built in the PR body and the coordinator updates the lane's row on landing. edit_guard.py calls it when the payload carries agent_id, so the main session is not affected; subagent_guard.py calls it for an edit payload."
-
-[[node]]
 id = ".claude/hooks/inflight_warn.py"
 label = "inflight_warn.py"
 kind = "generator"
@@ -1137,17 +1121,6 @@ path = ".claude/hooks/block_log.py"
 desc = "Shared by main_guard, edit_guard and subagent_guard: the refusal message (BLOCKED [rule id] command, why, Do instead, a variant note; a repeat of the rule in the session within 10 minutes leads with a line saying to stop) and one JSONL line per refused command (time, hook, rule id, session, the first 1000 characters of the command with secrets redacted) in ~/.cache/hart/hooks/blocks.jsonl."
 links = [
   { to = "factory/agent/friction.py", label = "block log" },
-]
-
-[[node]]
-id = ".claude/hooks/push_gate.py"
-label = "push_gate.py"
-kind = "generator"
-status = "live"
-path = ".claude/hooks/push_gate.py"
-desc = "The push gate main_guard imports: a git push or gh pr create whose commit has no recorded pass runs factory/ci/docs_checks.sh itself (about 30 s) and blocks only when it fails; a commit earlier in the same line has the checks read the working tree. Passes on HEAD are recorded in ~/.cache/hart/docs-checks-passed; run as a script it records one by hand."
-links = [
-  { to = "factory/ci/docs_checks.sh", label = "runs" },
 ]
 
 [[node]]
@@ -2917,14 +2890,6 @@ links = [
   { to = "factory/status/work.py", label = "imports" },
   { to = "factory/status/waves.py", label = "imports" },
 ]
-
-[[node]]
-id = ".claude/hooks/cd_places.py"
-label = "cd_places.py"
-kind = "generator"
-status = "live"
-path = ".claude/hooks/cd_places.py"
-desc = "main_guard.py's word helpers for where a line's commands run: a command's words without redirections or a trailing comment, the directory a cd, pushd or popd moves to (None when the text does not show it), and the places a later command may run from, by the subshell and substitution scopes shell_parse.py gives each command."
 
 [[node]]
 id = "factory/agent/worktree_sweep_types.py"

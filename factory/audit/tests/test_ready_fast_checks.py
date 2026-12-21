@@ -49,30 +49,38 @@ class Ship(ReadyCase):
     def ran_steps(self) -> list[str]:
         return self.ran.read_text().splitlines() if self.ran.exists() else []
 
-    def test_two_failing_fast_checks_both_show_with_their_log_lines(self) -> None:
-        with self.assertRaises(R.ReadyError) as caught:
-            self.ship_with((RUFF, PASSES, CEILING))
-        text = str(caught.exception)
-        self.assertIn("2 fast check(s) failed (ruff ratchet failed (1):; make static failed (1):)", text)
+    def test_two_failing_fast_checks_warn_with_their_log_lines_and_ship(self) -> None:
+        said: list[str] = []
+        shipped = self.ship_with((RUFF, PASSES, CEILING), say=said.append)
+        text = "\n".join(said)
+        self.assertIn(
+            "make ready warning: 2 fast check(s) failed (ruff ratchet failed (1):; make static failed (1):)", text
+        )
         self.assertIn("E501 line too long", text)
         self.assertIn("factory-ceiling: 12 over 10", text)
+        self.assertEqual(7, shipped.pr)  # type: ignore[attr-defined]
 
-    def test_nothing_slow_runs_after_a_fast_failure(self) -> None:
-        with self.assertRaises(R.ReadyError):
-            self.ship_with((RUFF,))
+    def test_the_tests_and_golden_still_run_after_a_fast_failure(self) -> None:
+        self.ship_with((RUFF,))
+        self.assertEqual(["changed tests"], self.ran_steps())
+        self.assertEqual(1, len(self.golden))
+
+    def test_a_failed_public_text_or_boundaries_step_stops_before_the_push(self) -> None:
+        refuse = R.Step("boundaries", ("sh", "-c", "echo 'factory/x.py reaches jmri/'; exit 1"))
+        with self.assertRaises(R.ReadyError) as caught:
+            self.ship_with((CEILING,), light=(refuse,))
+        self.assertIn("factory/x.py reaches jmri/", str(caught.exception))
         self.assertEqual([], self.ran_steps())
         self.assertEqual([], self.golden)
         self.assertEqual([], self.remote_calls)
         self.assertEqual("", sh("git", "ls-remote", "origin", "agent/claude/topic", cwd=self.wt))
 
-    def test_a_check_failure_and_a_ux_page_failure_show_together(self) -> None:
+    def test_a_ux_page_failure_warns_and_the_light_step_runs(self) -> None:
         refuse = R.Step("ux changed pages", ("sh", "-c", "echo 'status/work fell 9.4 -> 9.3'; exit 1"))
-        with self.assertRaises(R.ReadyError) as caught:
-            self.ship_with((CEILING,), ux_changed=refuse, light=(marker(self.ran, "public-text"),))
-        text = str(caught.exception)
-        self.assertIn("factory-ceiling: 12 over 10", text)
-        self.assertIn("status/work fell 9.4 -> 9.3", text)
-        self.assertEqual(["public-text"], self.ran_steps())  # why: the light step ran after both failures
+        said: list[str] = []
+        self.ship_with((PASSES,), ux_changed=refuse, light=(marker(self.ran, "public-text"),), say=said.append)
+        self.assertIn("status/work fell 9.4 -> 9.3", "\n".join(said))
+        self.assertEqual(["public-text", "changed tests"], self.ran_steps())
 
     def test_all_passing_runs_the_tests_golden_and_remote_as_before(self) -> None:
         shipped = self.ship_with((PASSES, marker(self.ran, "make static")), remote=True)
@@ -105,10 +113,10 @@ class Message(unittest.TestCase):
             if steps:
                 raise raised
 
-        tools = ready_tools.Tools(**{"say": lambda _: None, "light": (), "ux_changed": None, **over})  # type: ignore[arg-type]
-        with self.assertRaises(R.ReadyError) as caught:
-            ready_github.fast_checks(Path("."), tools, set(), local)
-        return str(caught.exception)
+        said: list[str] = []
+        tools = ready_tools.Tools(**{"say": said.append, "light": (), "ux_changed": None, **over})  # type: ignore[arg-type]
+        ready_github.fast_checks(Path("."), tools, set(), local)
+        return "\n".join(said)
 
     def test_an_empty_failure_message_still_reads(self) -> None:
         text = self.fast(ready_tools.Failures([""]), checks=(), ux_changed=PASSES)
@@ -154,10 +162,10 @@ class NeverWindows(unittest.TestCase):
             if steps[:1] == [RUFF]:
                 raise ready_tools.Failures(["ruff ratchet failed (1):\nE501"])
 
-        tools = dataclasses.replace(self.tools, checks=(RUFF, PASSES, CEILING))
-        with self.assertRaises(R.ReadyError) as caught:
-            ready_github.fast_checks(Path("."), tools, set(), every)
-        self.assertIn("1 fast check(s) failed (ruff ratchet failed (1):)", str(caught.exception))
+        said: list[str] = []
+        tools = dataclasses.replace(self.tools, checks=(RUFF, PASSES, CEILING), say=said.append)
+        ready_github.fast_checks(Path("."), tools, set(), every)
+        self.assertIn("1 fast check(s) failed (ruff ratchet failed (1):)", "\n".join(said))
         self.assertEqual([["ruff ratchet"], ["py sizes"], ["make static"], []], local)
         self.assertEqual(["ruff ratchet", "py sizes", "make static"], self.parts)
 

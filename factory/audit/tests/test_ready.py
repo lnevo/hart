@@ -405,18 +405,17 @@ class MsgFile(ReadyCase):
     def test_data_tests_then_the_github_parity_runs_go_before_the_push(self) -> None:
         self.assertEqual([s.name for s in R.Tools().data_tests], ["changed tests", "github parity"])
 
-    def test_a_failed_check_stops_before_the_push(self) -> None:
+    def test_a_failed_light_check_stops_before_the_push(self) -> None:
         self.change()
         with self.assertRaisesRegex(R.ReadyError, "broken failed"):
-            self.ship(checks=(R.Step("broken", ("false",)),))
+            self.ship(light=(R.Step("broken", ("false",)),))
         self.assertEqual("", sh("git", "ls-remote", "origin", "agent/claude/topic", cwd=self.wt))
 
-    def test_a_failed_ux_page_check_stops_before_the_push(self) -> None:
+    def test_a_failed_ux_page_check_warns_and_the_branch_is_pushed(self) -> None:
         self.change()
-        refuse = R.Step("ux changed pages", ("sh", "-c", "echo 'status/work fell 9.4 -> 9.3'; exit 1"))
-        with self.assertRaisesRegex(R.ReadyError, "(?s)ux changed pages failed.*status/work fell 9.4 -> 9.3"):
-            self.ship(ux_changed=refuse)
-        self.assertEqual("", sh("git", "ls-remote", "origin", "agent/claude/topic", cwd=self.wt))
+        failing = R.Step("ux changed pages", ("sh", "-c", "echo 'status/work fell 9.4 -> 9.3'; exit 1"))
+        self.assertEqual(7, self.ship(ux_changed=failing).pr)
+        self.assertNotEqual("", sh("git", "ls-remote", "origin", "agent/claude/topic", cwd=self.wt))
 
     def test_the_report_cards_gate_is_left_to_ci(self) -> None:
         # why: lane D (D1214-636a); CI's report-cards job runs report_cards_gate.py on every PR with main's cache
@@ -598,7 +597,7 @@ class Reruns(ReadyCase):
     def test_the_same_command_runs_again_after_a_later_step_failed(self) -> None:
         self.change()
         with self.assertRaisesRegex(R.ReadyError, "broken failed"):
-            self.ship(checks=(R.Step("broken", ("false",)),))
+            self.ship(light=(R.Step("broken", ("false",)),))
         first = sh("git", "rev-parse", "HEAD", cwd=self.wt)
         shipped = self.ship()
         self.assertEqual(7, shipped.pr)

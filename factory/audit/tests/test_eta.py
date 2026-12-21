@@ -312,18 +312,24 @@ class Gate(Posting):
         )  # fmt: skip
         self.assertEqual("make ready TITLE=t BODY_FILE=/tmp/b.md TOPIC=p-l1", eta.ready_rerun(req))
         self.write(note("11:00", "P-L1"))
-        with mock.patch.object(events, "now", return_value=NOW), self.assertRaises(KeyError) as caught:
-            eta.ready_gate(req, None, print, KeyError)
-        self.assertIn("make ready TITLE=t BODY_FILE=/tmp/b.md TOPIC=p-l1 ETA=+30m", str(caught.exception))
+        said: list[str] = []
+        with mock.patch.object(events, "now", return_value=NOW):
+            eta.ready_gate(req, None, said.append)
+        self.assertIn("P-L1 ETA 11:00 has passed", said[0])
+        self.assertIn("make ready goes on: run it again with the new ETA", said[0])
+        self.assertIn("make ready TITLE=t BODY_FILE=/tmp/b.md TOPIC=p-l1 ETA=+30m", said[0])
 
-    def test_ready_refuses_a_lane_line_with_no_project_and_writes_nothing(self) -> None:
+    def test_ready_warns_about_a_lane_line_with_no_project_and_goes_on(self) -> None:
         for body in ("Lane: P-L44\n\n## Why\n", "Lane P-L1 of the process reset\n"):
             req = mock.Mock(
                 files=(), msg="t", title="t", body=body, branch="", topic="p-l1", remote=False,
-                notes=("/tmp/b.md", ""), replace_body=False, new_pr=False, pr=0, eta="+30m",
+                notes=("/tmp/b.md", ""), replace_body=False, new_pr=False, pr=0, eta="",
             )  # fmt: skip
-            with self.subTest(body=body), self.assertRaisesRegex(KeyError, "names no project page"):
-                eta.ready_gate(req, None, print, KeyError)
+            said: list[str] = []
+            with self.subTest(body=body):
+                eta.ready_gate(req, None, said.append)
+                self.assertIn("names no project page", said[0])
+                self.assertIn("make ready goes on", said[0])
         self.assertEqual([], self.logged())
 
     def test_a_lane_line_problem_is_only_an_unread_lane_line(self) -> None:
@@ -344,25 +350,6 @@ class Gate(Posting):
         self.assertEqual("", eta.lane_line_problem("Lane U-fix-forward of wiki/projects/unowned.md\n"))
         self.assertIn("'Lane: P-L44'", eta.lane_line_problem("  Lane: P-L44\n\nbody"))
         self.assertIn("names no project page", eta.lane_line_problem("Lane: see P-L1 for details\n"))
-
-    def test_ready_checks_the_first_line_the_pr_will_have(self) -> None:
-        good, bad = "Lane P-L44 of wiki/projects/process-reset.md\n\nWhy", "Lane: P-L44 tests fixed\n"
-        view = mock.Mock(state="OPEN", body=good)
-
-        def req(body: str, replace_body: bool) -> mock.Mock:
-            return mock.Mock(
-                files=(), msg="t", title="t", body=body, branch="", topic="p-l44", remote=False,
-                notes=("/tmp/b.md", ""), replace_body=replace_body, new_pr=False, pr=0, eta="",
-            )  # fmt: skip
-
-        with mock.patch.object(events, "now", return_value=NOW):
-            eta.ready_gate(req(bad, False), view, print, KeyError)  # why: BODY goes under an Update heading
-            with self.assertRaisesRegex(KeyError, "names no project page"):
-                eta.ready_gate(req(bad, True), view, print, KeyError)
-            with self.assertRaisesRegex(KeyError, "names no project page"):
-                eta.ready_gate(req(good, False), mock.Mock(state="OPEN", body=bad), print, KeyError)
-            eta.ready_gate(req(good, True), mock.Mock(state="OPEN", body=bad), print, KeyError)
-            eta.ready_gate(req(bad.replace("Lane: ", "Fixes "), False), None, print, KeyError)
 
     def test_orient_gets_one_line_per_late_project(self) -> None:
         evs = [

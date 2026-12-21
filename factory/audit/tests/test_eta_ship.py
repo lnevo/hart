@@ -71,32 +71,6 @@ class Ready(ready_case.ReadyCase):
         req = R.Request(("a.txt",), "fix: a", "fix: a", body, topic="topic", notes=("/tmp/b.md", ""), eta=eta)
         return R.ready(self.wt, req, self.tools())
 
-    def test_a_passed_lane_eta_stops_before_anything_is_committed(self) -> None:
-        self.change()
-        with self.assertRaises(R.ReadyError) as caught:
-            self.ship_with(LANE_BODY)
-        self.assertIn(
-            "make ready TITLE='fix: a' BODY_FILE=/tmp/b.md FILES=a.txt TOPIC=topic ETA=+30m", str(caught.exception)
-        )
-        self.assertEqual(
-            ready_case.sh("git", "rev-parse", "HEAD", cwd=self.wt),
-            ready_case.sh("git", "rev-parse", "origin/main", cwd=self.wt),
-        )
-        self.assertEqual([], self.gh.bodies)
-
-    def test_a_passed_eta_stops_before_the_branch_is_renamed_or_switched(self) -> None:
-        ready_case.sh("git", "branch", "-m", "worktree-agent-abc123", cwd=self.wt)
-        self.change()
-        with self.assertRaises(R.ReadyError):
-            self.ship_with(LANE_BODY)
-        self.assertEqual("worktree-agent-abc123", ready_case.sh("git", "branch", "--show-current", cwd=self.wt))
-        ready_case.sh("git", "branch", "-m", "agent/claude/topic", cwd=self.wt)
-        req = R.Request(("a.txt",), "fix: a", "fix: a", LANE_BODY, topic="next", notes=("/tmp/b.md", ""), new_pr=True)
-        with self.assertRaisesRegex(R.ReadyError, "Nothing was done"):
-            R.ready(self.wt, req, self.tools())
-        self.assertEqual("agent/claude/topic", ready_case.sh("git", "branch", "--show-current", cwd=self.wt))
-        self.assertEqual("", ready_case.sh("git", "branch", "--list", "agent/claude/next", cwd=self.wt))
-
     def test_eta_on_the_same_command_posts_it_and_ships(self) -> None:
         self.change()
         before = events.now()
@@ -110,12 +84,6 @@ class Ready(ready_case.ReadyCase):
         self.assertLessEqual(before + timedelta(minutes=34), due)
         self.assertLessEqual(due, events.now() + timedelta(minutes=35))
         self.assertEqual(1, len(self.gh.bodies))
-
-    def test_an_update_reads_the_lane_from_the_open_prs_description(self) -> None:
-        self.gh.made, self.gh.description = True, LANE_BODY
-        self.change()
-        with self.assertRaises(R.ReadyError):
-            self.ship_with("Fixed the review finding.")
 
     def test_a_pr_without_a_lane_line_is_not_refused(self) -> None:
         self.change()
