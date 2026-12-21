@@ -65,6 +65,11 @@ class RealDeclarations(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertIn("unit-hosts", self.gate([path]).skip)
 
+    def test_unit_hosts_keeps_every_code_pattern_but_factory(self) -> None:
+        hosts = unit_decls.BY_KIND["unit-hosts"]
+        dropped = [p for p in unit_decls.CODE if p not in hosts and not p.startswith("factory/")]
+        self.assertEqual([], dropped, "a unit_decls.CODE pattern is missing from unit-hosts in unit_reads.csv")
+
     def test_ruff_toml_is_declared_and_skips_the_gated_jobs(self) -> None:
         g = self.gate(["ruff.toml"])
         self.assertEqual(LAYOUT_AND_DEPLOY, set(g.skip))

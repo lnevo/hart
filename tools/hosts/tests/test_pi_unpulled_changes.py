@@ -25,12 +25,11 @@ from hartlib import root  # noqa: E402
 
 with unittest.mock.patch.object(sys, "path", list(sys.path)):
     root.use("tools/hosts/tests")
+    import small_tree
     from test_deploy_stage import keep_repo_tables, stage_env
 
 ROOT = root.REPO_ROOT
 CHECK = ROOT / "tools/hosts/pi/unpulled_changes.sh"
-SYNC = ROOT / "tools/hosts/sync_hart_package.sh"
-REDEPLOY = ROOT / "tools/hosts/redeploy_commit.sh"
 APPLY = ROOT / "tools/hosts/pi/apply_hart_package_local.sh"
 FILES = (
     "Operations.xml",
@@ -192,8 +191,10 @@ class PullOpsMarkTest(Fixture):
 class DeployStopsTest(Fixture):
     def setUp(self) -> None:
         super().setUp()
+        self.tree = small_tree.get()
+        small_tree.check_unchanged(self, self.tree)
         self.env = stage_env(self.tmp)
-        self.env.update(HOME=str(self.tmp / "home"), HART_PI_USERFILES=str(self.uf))
+        self.env.update(HOME=str(self.tmp / "home"), HART_PI_USERFILES=str(self.uf), HART_TEST_TMP=str(self.tmp))
         keep_repo_tables(self.tmp)  # test_discard_skips_the_check runs on past the tables.xml gates
         # ssh HOST "bash -s -- 'DIR' 'GENERATED_SHA'" runs here and the reachability no-op answers; any other ssh
         # or scp is logged and fails.
@@ -215,7 +216,12 @@ class DeployStopsTest(Fixture):
     def deploy(self, *extra: str, discard: bool = False) -> subprocess.CompletedProcess:
         env = dict(self.env, **({"HART_DISCARD_PI_CHANGES": "1"} if discard else {}))
         return subprocess.run(
-            ["bash", str(SYNC), "--pi", *extra], cwd=ROOT, env=env, capture_output=True, text=True, timeout=600
+            ["bash", str(self.tree / "tools/hosts/sync_hart_package.sh"), "--pi", *extra],
+            cwd=self.tree,
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=600,
         )
 
     def test_ops_session_stops_the_deploy_before_anything_is_sent(self) -> None:
@@ -242,6 +248,7 @@ class DeployStopsTest(Fixture):
         done = self.deploy(discard=True)
         self.assertNotIn("STOP: the Pi", done.stderr)
         self.assertFalse(any("bash -s -- " in c for c in self.calls()), self.calls())
+        self.assertIn("stage pi=1", (self.tmp / "builds.log").read_text(), done.stderr)
 
     def test_dry_run_and_stage_only_do_not_check(self) -> None:
         self.session()
@@ -261,8 +268,8 @@ class DeployStopsTest(Fixture):
     def test_redeploy_stops_too(self) -> None:
         self.store()
         done = subprocess.run(
-            ["bash", str(REDEPLOY), "HEAD", "--allow-unmerged", "--pi"],
-            cwd=ROOT,
+            ["bash", str(self.tree / "tools/hosts/redeploy_commit.sh"), "HEAD", "--allow-unmerged", "--pi"],
+            cwd=self.tree,
             env=self.env,
             capture_output=True,
             text=True,

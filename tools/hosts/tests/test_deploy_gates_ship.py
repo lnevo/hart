@@ -145,6 +145,7 @@ class WhatShipsWhere(GateHarness):
 
 class LiveCheckoutRuns(GateHarness):
     # why: the two end-to-end runs on the live checkout; every other deploy test runs in the small tree
+    small = False
 
     def setUp(self) -> None:
         super().setUp()
@@ -208,6 +209,8 @@ class LiveCheckoutRuns(GateHarness):
 class RealMacInstall(GateHarness):
     """The Mac install by the real ship_mac.sh (the live checkout, HOME and JMRI_HOME in the test's folder): the one
     place a replaced Store is shown to be kept first. It is the Mac-only run; the two host runs are LiveCheckoutRuns."""
+
+    small = False
 
     def setUp(self) -> None:
         super().setUp()

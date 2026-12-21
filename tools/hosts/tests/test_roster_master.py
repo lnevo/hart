@@ -317,9 +317,9 @@ class PiRosterIsSavedByTheGate(GateHarness):
     def test_the_roster_is_pulled_without_a_quit_then_the_deploy_stops(self) -> None:
         self.unpulled("roster")
         done = self.deploy("--pi")
-        self.assertEqual([f"roster in {ROOT}  from_main=0"], self.autopull_log())
+        self.assertEqual([f"roster in {self.tree}  from_main=0"], self.autopull_log())
         self.assertIn(
-            f"brought the Pi's DecoderPro roster into {ROOT}/jmri/layouts/hart/roster; review, commit and "
+            f"brought the Pi's DecoderPro roster into {self.tree}/jmri/layouts/hart/roster; review, commit and "
             "merge it, then deploy",
             done.stderr,
         )
@@ -372,9 +372,9 @@ class PiRosterIsSavedByTheGate(GateHarness):
         self.unpulled("roster")
         self.deploy("--pi")
         asks = [c for c in self.calls() if "bash -s -- '" in c]
-        sha = ROOT / "tools/hosts/pi/roster_sha.sh"
+        sha = self.tree / "tools/hosts/pi/roster_sha.sh"
         want = subprocess.run(
-            ["bash", str(sha), str(ROOT / "jmri/layouts/hart/roster")], capture_output=True, text=True, check=True
+            ["bash", str(sha), str(self.tree / "jmri/layouts/hart/roster")], capture_output=True, text=True, check=True
         ).stdout.strip()
         self.assertTrue(asks and f" roster:{want}" in asks[0], asks)
 
