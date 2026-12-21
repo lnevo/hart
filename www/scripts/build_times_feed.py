@@ -383,6 +383,22 @@ def landed_prs(rows: list[list[str]]) -> set[int]:
     }
 
 
+def ci_run_for(points: list[list], num: int, branch: str | None, sha: str | None) -> list | None:
+    # why: a reused branch name carries several PRs' runs; the exact head sha or the listed PR number wins, the branch is the fallback only when neither matches
+    exact: list | None = None
+    by_branch: list | None = None
+    for point in points:
+        # why: a run still carrying another PR's number is never this PR's, whatever its branch
+        listed = int(point[4]) if len(point) > 4 and point[4] else None
+        if listed not in (None, num):
+            continue
+        if listed == num or (sha is not None and len(point) > 5 and point[5] == sha):
+            exact = point if exact is None or point[0] > exact[0] else exact
+        elif branch is not None and len(point) > 6 and point[6] == branch:
+            by_branch = point if by_branch is None or point[0] > by_branch[0] else by_branch
+    return exact or by_branch
+
+
 def ci_time_series(
     rows: list[list[str]],
     ci: dict[str, list[list]],
@@ -404,21 +420,7 @@ def ci_time_series(
     for num in sorted(landed & mine.keys()):
         branch, sha = (heads or {}).get(num, (None, None))
         branch, sha = branch or mine[num][3][0], sha or mine[num][3][1]
-        # why: a reused branch name carries several PRs' runs; the exact head sha or the listed PR number wins, the branch is the fallback only when neither matches
-        exact: list | None = None
-        by_branch: list | None = None
-        for point in ci.get("ci-pr", []):
-            # why: a run still carrying another PR's number is never this PR's, whatever its branch
-            listed = int(point[4]) if len(point) > 4 and point[4] else None
-            if listed not in (None, num):
-                continue
-            if listed == num or (sha is not None and len(point) > 5 and point[5] == sha):
-                if exact is None or point[0] > exact[0]:
-                    exact = point
-            elif branch is not None and len(point) > 6 and point[6] == branch:
-                if by_branch is None or point[0] > by_branch[0]:
-                    by_branch = point
-        best = exact or by_branch
+        best = ci_run_for(ci.get("ci-pr", []), num, branch, sha)
         if best is None:
             continue
         local, (path, golden) = mine[num][1], mine[num][2]
