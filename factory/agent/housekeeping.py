@@ -45,6 +45,7 @@ import os
 import plistlib
 import subprocess
 import sys
+import time
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -83,6 +84,7 @@ FEED_TIMEOUT = 300  # why: a warm feed run asks GitHub for new runs only (about 
 FEED = "www/admin/data/build-times.json"  # why: refreshed in the main checkout after each fast-forward, never committed here
 BASE = "main"
 WARM = "factory/agent/golden_warm.py"  # why: started after each fast-forward (warm_golden)
+WARM_LOG = Path.home() / ".cache/hart/golden-warm.log"  # why: golden_warm.LOG, where a warm that did not start says why
 SWEEP_REPORT = "sweep.json"  # why: beside the log, where owner_notify.SWEEP_REPORT reads it
 
 Run = Callable[..., "subprocess.CompletedProcess[str]"]
@@ -309,12 +311,31 @@ class MainCheckout:
             raise GitCommandError(f"git {args[0]} failed: {done.stderr.strip() or f'exit {done.returncode}'}")
         return done.stdout.strip()
 
+    def changes(self) -> list[tuple[str, str]]:
+        # why: (path, kind) per changed tracked path; kind "pin" is a submodule whose only change is its commit
+        out = []
+        for line in self.git("status", "--porcelain=v2", "--untracked-files=no").splitlines():
+            parts = line.split(" ", 8)
+            if parts[0] == "1" and len(parts) == 9:
+                out.append((parts[8], "pin" if parts[1:3] == [".M", "SC.."] else "file"))
+            else:
+                out.append((parts[-1].split("\t")[0], "file"))  # why: a rename or an unmerged path blocks
+        return out
+
+    def moved_pins(self) -> list[str]:
+        # why: a merge leaves a checked-out submodule at its old commit (#2977 moved the plugin pin and every land
+        # why: after it stopped here); one with no edits whose commit a remote branch holds moves with nothing lost
+        return [
+            path
+            for path, kind in self.changes()
+            if kind == "pin" and self.git("-C", path, "for-each-ref", "--contains", "HEAD", "--count=1", "refs/remotes")
+        ]
+
     def blocker(self) -> str:
         if self.branch != BASE:
             return f"on {self.branch or 'a detached HEAD'}, not {BASE}"
-        if any(
-            line.split()[-1] != FEED for line in self.git("status", "--porcelain", "--untracked-files=no").splitlines()
-        ):
+        pins = set(self.moved_pins())
+        if any(path != FEED and path not in pins for path, _ in self.changes()):
             return "has changes to tracked files"
         for name in ("MERGE_HEAD", "rebase-merge", "rebase-apply", "CHERRY_PICK_HEAD", "REVERT_HEAD"):
             if (self.path / self.git("rev-parse", "--git-path", name)).exists():
@@ -337,18 +358,68 @@ def fast_forward_main(root: Path, dry_run: bool = False, run: Run = run_cmd) -> 
 def _fast_forward_main(main: MainCheckout, dry_run: bool) -> str:
     if why := main.blocker():
         return f"not fast-forwarded: {why}"
-    main.git("fetch", "-q", "origin", BASE)
+    main.git("fetch", "-q", "--no-recurse-submodules", "origin", BASE)  # why: fetch_pin fetches a moved pin
     ahead, behind = main.counts()
     if ahead:
         return f"not fast-forwarded: has {ahead} commit(s) not on origin/{BASE}"
-    if not behind:
-        return f"up to date with origin/{BASE}"
     if dry_run:
-        return f"would fast-forward {behind} commit(s) to origin/{BASE}"
-    if main.git("status", "--porcelain", "--untracked-files=no", "--", FEED):
-        main.git("checkout", "-q", "--", FEED)  # why: the feed is rebuilt after the merge; a changed one could block it
-    main.git("merge", "-q", "--ff-only", f"origin/{BASE}")
-    return f"fast-forwarded {behind} commit(s) to origin/{BASE}"
+        return f"would fast-forward {behind} commit(s) to origin/{BASE}" if behind else f"up to date with origin/{BASE}"
+    if behind:
+        if main.git("status", "--porcelain", "--untracked-files=no", "--", FEED):
+            main.git(
+                "checkout", "-q", "--", FEED
+            )  # why: the feed is rebuilt after the merge; a changed one could block it
+        main.git("merge", "-q", "--ff-only", f"origin/{BASE}")
+    done = f"fast-forwarded {behind} commit(s) to origin/{BASE}" if behind else f"up to date with origin/{BASE}"
+    return done + update_pins(main)
+
+
+def https_url(url: str) -> str:
+    # why: the main checkout's ssh fetch of a submodule was refused on 2026-12-21 while gh's https login worked
+    for prefix in ("git@github.com:", "ssh://git@github.com/"):
+        if url.startswith(prefix):
+            return "https://github.com/" + url[len(prefix) :]
+    return ""
+
+
+def fetch_pin(main: MainCheckout, path: str) -> None:
+    # why: the pin's commit is fetched by its own URL, then over https with gh's login; raises when neither has it
+    pin = main.git("ls-tree", "HEAD", "--", path).split()[2]
+    if (
+        main.run(
+            ["git", "-C", str(main.path / path), "cat-file", "-e", f"{pin}^{{commit}}"],
+            cwd=main.path,
+            timeout=GIT_TIMEOUT,
+        ).returncode
+        == 0
+    ):
+        return
+    try:
+        main.git("-C", path, "fetch", "-q", "origin", pin)
+    except GitCommandError:
+        url = https_url(main.git("-C", path, "remote", "get-url", "origin"))
+        if not url:
+            raise
+        gh = (
+            "-c",
+            "credential.https://github.com.helper=",
+            "-c",
+            "credential.https://github.com.helper=!gh auth git-credential",
+        )
+        main.git("-C", path, *gh, "fetch", "-q", url, pin)
+
+
+def update_pins(main: MainCheckout) -> str:
+    # why: a golden build clones each submodule at the commit's pin from here, so the new pin must be fetched here
+    if not (pins := main.moved_pins()):
+        return ""
+    try:
+        for path in pins:
+            fetch_pin(main, path)
+        main.git("submodule", "update", "--no-fetch", "--", *pins)
+    except GIT_FAILED as err:
+        return f"; submodule(s) {', '.join(pins)} not moved to their pins ({type(err).__name__}: {err})"
+    return f"; submodule(s) {', '.join(pins)} moved to their pins"
 
 
 def refresh_feed(root: Path, run: Run = run_cmd) -> list[str]:
@@ -369,7 +440,7 @@ def refresh_feed(root: Path, run: Run = run_cmd) -> list[str]:
         return [f"build-times feed: not refreshed ({type(err).__name__}: {err})"]
 
 
-def warm_golden(root: Path, run: Run = run_cmd) -> list[str]:
+def warm_golden(root: Path, run: Run = run_cmd, log: Path = WARM_LOG) -> list[str]:
     # why: D1220-2b96 A item 4; main's golden snapshot is built in the background once the main checkout holds main's
     # why: tip, so a PR's make ready finds its base cached; one line, never raises, only from a clean main checkout
     try:
@@ -382,6 +453,12 @@ def warm_golden(root: Path, run: Run = run_cmd) -> list[str]:
             return []  # why: a checkout from before golden_warm.py (and a test repo) has nothing to start
         if why := main.blocker():
             return [f"golden warm: not started: {why}"]
+        if pins := main.moved_pins():  # why: a build would clone the plugin at a pin this checkout cannot check out
+            line = f"golden warm: not started: submodule(s) {', '.join(pins)} not at their pins (see the fast-forward)"
+            log.parent.mkdir(parents=True, exist_ok=True)
+            with log.open("a", encoding="utf-8") as out:
+                out.write(f"{time.strftime('%Y-%m-%dT%H:%M:%S%z')} {line}\n")
+            return [line]
         done = run([sys.executable, str(script), "start"], cwd=main.path, timeout=GIT_TIMEOUT)
         return [(done.stdout + done.stderr).strip() or f"golden warm: start exit {done.returncode}"]
     except GIT_FAILED as err:  # why: the flow it rides on must not fail for a warm build
