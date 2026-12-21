@@ -57,6 +57,8 @@ The cards' window measures cover 2026-12-08 to 2026-12-14. Crossings here are th
 
 ## Project overall
 
+2026-12-21 (v2 at `c45ce2555cc3`, label "rescore", measures `437bb3e69024`, rubric `838782005c6a`): no point. Record measured A, 9.322, below its day value 9.461, so it was shown only (R62) and the score stays as it is. Areas: Workflow 9.02, Subagents 8.79, Privacy and security 9.56, Reusable seams 7.79, Lean factory 9.12. Slippage: no SLIP line.
+
 2026-12-14, rubric `838782005c6a` (one-off U-2579b; R64, owner D1214-05f7, D1214-1ee5, D1214-e747). It changes both process cards. The rows below for 12-13 tell how the areas came in.
 - Full weight: Reusable seams, Lean factory and CI feedback weigh 1, like the areas they joined (D1214-1ee5); `[options.weights]` is gone from the rubric.
 - Lean factory measures waste, not size (D1214-e747): `checks_earning_share` (kept), `factory_unreached_files` (Factory modules no non-test file imports by name, `check_habits.imported_stems`, and no tracked file names by path other than the module, its tests, the two Factory size ledgers and the pipeline map, `git grep`: the small function `report_cards_v2_measures.unreached`, allowed by the owner; the pipeline map, `traced.py` and P-11's list were not used), `factory_helper_copies` (`git()` and `main_checkout()` copies past one in `factory/` and one in `.claude/hooks`, trim_score criterion 13) and `factory_path_edits` (the habits ratchet's path-edit count in `factory/`, which leaves out the standard hartlib line). `factory_f0_scope_over_bar` is still recorded, unscored.
@@ -439,6 +441,8 @@ How to measure again:
 - Facts sourced and Value to readers: scored by `make ux-measure` under rubric ux-6 (`factory/agent/ux_rubric_6.toml`, owner D1213-d44c) from the facts register, with no agent pass. A fact counts when its text is on every page it names and it cites a source the register holds (`factory/data/site_facts.csv`, `factory/data/site_sources.csv`); it earns the weight of its best source's tier, read from the source's kind: primary 1 (ICC, STB, SEC, Federal Register, court, RRB, EPA, government, layout), secondary 0.85 (published, press, society), weak 0.5 (wikipedia, blog, company, ad) (owner ruling D1212-7d53). Facts sourced is the weighted share over the register's facts; Value to readers is the share of reader questions whose facts are all present.
 
 ## Agent experience
+
+2026-12-21 (v2 at `c45ce2555cc3`, label "rescore", measures `437bb3e69024`, rubric `838782005c6a`): no point. Record measured A+, 9.668, not higher than the last point 9.879, so the score stays as it is. Areas: Shipping and merging 9.89, Housekeeping 9.13 (worktree_leftovers 5.7), CI feedback 9.38. Record flagged a drop against `6ebda58c010f/6d033b4f1520/838782005c6a` (measures fell: lane_first_time_share, refused_per_100_lands, worktree_leftovers; row verdict fix), to be triaged into a lane or a `drops.csv` row (R62). Slippage: no SLIP line.
 
 2026-12-14, rubric `838782005c6a` (U-2579b, R64): CI feedback weighs 1 (D1214-1ee5). Built at `d3026bcb53ac`: Shipping and merging 9.90, Housekeeping 9.80 (1 worktree leftover), CI feedback 8.50 (median green run 6.65 minutes). The card measures 9.400 (A) and is recorded at its A+ floor, 9.6, with `[options.lift] ax = 0.2`; each earlier point is scaled by 0.986234 (9.6 over the series high 9.734).
 

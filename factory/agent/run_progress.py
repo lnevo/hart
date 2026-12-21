@@ -15,7 +15,7 @@ import unittest
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Any
 from pathlib import Path
 
@@ -187,6 +187,47 @@ class Took:
 
 def record(runner: str, step: str, seconds: float, result: str, log: Path | None = None) -> None:
     write_row(runner, step, Took(seconds), result, log)
+
+
+TAIL_BYTES = 1 << 20  # why: about two days of rows; a start row older than that counts as not found
+DETAIL_COL = 10  # why: the detail column of a row from extras(): stamp ... worktree, via, tests run, load, detail
+
+
+def detail_words(cols: Sequence[str]) -> dict[str, str]:
+    words = cols[DETAIL_COL].split() if len(cols) > DETAIL_COL else []
+    return dict(w.split("=", 1) for w in words if "=" in w)
+
+
+def last_row(runner: str, step: str = "", log: Path | None = None, **match: str) -> list[str]:
+    # why: the newest row of `runner` (of `step` when given, its detail holding every `match` word) in the log's tail;
+    # why: [] when there is none or the log is off or unreadable
+    path = log if log is not None else store()
+    if path is None:
+        return []
+    try:
+        with path.open("rb") as handle:
+            handle.seek(0, os.SEEK_END)
+            handle.seek(max(0, handle.tell() - TAIL_BYTES))
+            text = handle.read().decode("utf-8", errors="replace")
+    except OSError:
+        return []
+    for row in reversed(text.splitlines()):
+        cols = row.split("\t")
+        if len(cols) < 5 or cols[1] != runner or (step and cols[2] != step):
+            continue
+        words = detail_words(cols)
+        if all(words.get(k) == v for k, v in match.items()):
+            return cols
+    return []
+
+
+def seconds_since(stamp: str) -> float | None:
+    # why: a row's iso_time column to now; None when it does not read as one
+    try:
+        began = datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+    except ValueError:
+        return None
+    return max(0.0, (datetime.now(timezone.utc) - began).total_seconds())
 
 
 def write_row(runner: str, step: str, took: Took, result: str, log: Path | None = None) -> None:

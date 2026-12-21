@@ -216,6 +216,10 @@ def main(argv: list[str] | None = None) -> int:
         ap.error(str(e))
     except OSError as e:  # the log is a record, never a reason for the calling tool to fail
         print(f"events: not written: {e}", file=sys.stderr)
+    if args.kind == "deploy":  # why: the deploy scripts' end; its step-timings row (flow_rows.py) is Mac-side only
+        import flow_rows
+
+        flow_rows.deploy_end(fields)
     return 0
 
 

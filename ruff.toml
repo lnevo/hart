@@ -59,6 +59,7 @@ target-version = "py313"
 "factory/agent/holds.py" = "py39"
 "factory/agent/capacity.py" = "py39"
 "factory/agent/run_progress.py" = "py39"  # why: capacity.py (a hook runs it) imports it for the wait timings
+"factory/agent/flow_rows.py" = "py39"
 "factory/agent/claude_busy.py" = "py39"
 "factory/agent/land_main_red.py" = "py39"
 "factory/agent/land_queue.py" = "py39"
