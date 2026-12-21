@@ -4,6 +4,7 @@ import subprocess
 import sys
 from pathlib import Path
 from typing import Any
+from unittest import mock
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -13,7 +14,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("factory/agent", "factory/audit/tests")
 import clear_self  # noqa: E402
 import clear_session  # noqa: E402
-from test_clear_session import EMPTY_SCREEN, NEW, PID, SESSION, Base  # noqa: E402
+from test_clear_session import EMPTY_SCREEN, HANDOVER, NEW, PID, SESSION, Base  # noqa: E402
 
 
 class SelfBase(Base):
@@ -38,8 +39,13 @@ class SelfBase(Base):
 
         self.fake.on_type = typed
 
-    def run_wait(self, timeout: float = 60.0) -> int:
-        return clear_self.wait_and_clear(PID, SESSION, self.world, timeout)
+    def mine(self) -> clear_self.Mine:
+        path = self.base / "clear" / f"{PID}.json"
+        marker = self.marker() if path.exists() else {}
+        return clear_self.Mine(str(marker.get("at") or ""), str(marker.get("sha256") or ""))
+
+    def run_wait(self, timeout: float = 60.0, mine: clear_self.Mine | None = None) -> int:
+        return clear_self.wait_and_clear(PID, SESSION, self.world, mine or self.mine(), timeout)
 
 
 class Start(SelfBase):
@@ -47,7 +53,9 @@ class Start(SelfBase):
         text = clear_self.start(self.handover(), True, False, self.world, spawn=self.spawn)
         self.assertEqual(self.marker()["tasks"], "closed")
         args, kw = self.spawned[0]
-        self.assertEqual(args[-5:], ["wait", "--pid", str(PID), "--session", SESSION])
+        marker = self.marker()
+        self.assertEqual(args[-9:-4], ["wait", "--pid", str(PID), "--session", SESSION])
+        self.assertEqual(args[-4:], ["--at", marker["at"], "--sha256", marker["sha256"]])
         self.assertTrue(kw["start_new_session"])
         self.assertIs(kw["stdin"], subprocess.DEVNULL)
         self.assertIn("End the turn now", text)
@@ -65,6 +73,13 @@ class Start(SelfBase):
         self.world.env = {**self.world.env, "AI_AGENT": "claude-code_2-1-353_agent"}
         self.assertIn("waiter started", clear_self.start(self.handover(), True, False, self.world, spawn=self.spawn))
         self.assertEqual(len(self.spawned), 1)
+
+    def test_a_waiter_that_does_not_start_spends_the_marker(self) -> None:
+        def broken(args: list[str], **kw: Any) -> None:
+            raise OSError("fork failed")
+
+        self.assertIn("did not start", self.refused(clear_self.start, self.handover(), True, False, self.world, broken))
+        self.assertIn("clear-self gave up", self.marker()["why"])
 
     def test_start_refuses_with_a_background_shell(self) -> None:
         self.fake.children.append((70002, "/bin/bash -c source /x/.claude/shell-snapshots/snapshot-1.sh && sleep 9"))
@@ -96,7 +111,7 @@ class Wait(SelfBase):
         self.make_ready()
         self.registry("busy")
         self.statuses = [*["busy"] * int(clear_self.WAIT.total_seconds() / clear_self.POLL + 1), "idle"]
-        self.assertEqual(clear_self.wait_and_clear(PID, SESSION, self.world), 1)
+        self.assertEqual(clear_self.wait_and_clear(PID, SESSION, self.world, self.mine()), 1)
         self.assertEqual(self.fake.typed, [])
         self.assertIn("never went idle in 2 min", self.out[-1])
 
@@ -115,6 +130,25 @@ class Wait(SelfBase):
         self.assertEqual(self.run_wait(), 1)
         self.assertIn("clear-self gave up", self.marker()["why"])
         self.assertEqual(clear_session.recap({"source": "clear", "session_id": NEW}, self.world), "")
+
+    def test_an_older_waiter_giving_up_leaves_a_newer_marker_clean(self) -> None:
+        # why: a second make clear-self wrote a new marker and started its own waiter; the first one times out after it
+        self.make_ready()
+        older = self.mine()
+        clear_session.ready(self.handover(HANDOVER.replace("Ship the", "Ship now the")), True, self.world)
+        self.assertNotEqual(self.mine(), older)
+        self.registry("busy")
+        self.statuses = ["busy"]
+        self.assertEqual(self.run_wait(timeout=30.0, mine=older), 1)
+        self.assertNotIn("why", self.marker())
+        self.assertIn("never went idle", self.out[-1])
+
+    def test_an_error_in_the_waiter_spends_the_marker(self) -> None:
+        self.make_ready()
+        with mock.patch.object(clear_self, "title_of", side_effect=RuntimeError("records unreadable")):
+            self.assertEqual(self.run_wait(), 1)
+        self.assertIn("the waiter failed", self.marker()["why"])
+        self.assertEqual(self.fake.typed, [])
 
     def test_one_unreadable_registry_read_is_waited_out(self) -> None:
         self.make_ready()
@@ -180,6 +214,9 @@ class Wait(SelfBase):
         self.assertEqual(self.run_wait(), 1)
         self.assertEqual(self.fake.typed, [])
         self.assertIn("another clear-session runs", self.out[-1])
+        self.assertNotIn(
+            "why", self.marker()
+        )  # why: the peer may be mid-clear; a why would make the hook refuse its recap
 
 
 if __name__ == "__main__":
