@@ -1,5 +1,3 @@
-"""ETAs that keep themselves current (wiki/projects/process-reset.md, P-L42): reading, moving a passed one, orient line, reminder."""
-
 from __future__ import annotations
 
 import importlib.util
