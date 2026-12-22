@@ -5,5 +5,3 @@ factory/pipeline/map/*.toml merge=toml-entries
 # Merged by CSV row (both sides' rows, sorted, header first) where git config sets merge.csv-rows
 # (factory/agent/csv_rows_merge.py, set by the same hook).
 factory/audit/boundaries_baseline.csv merge=csv-rows
-# Both sides' lines, no conflict: make ready then writes the merged graph's fingerprint (factory/ci/map_draw_gate.py).
-factory/ci/map_graph.sha256 merge=union

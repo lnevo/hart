@@ -59,11 +59,6 @@ REGENERATE: tuple[Step, ...] = (
         ("docs/report-cards/rubrics",),
         only_if_changed="factory/agent/report_cards_v2.toml",
     ),
-    Step(
-        "map graph fingerprint",
-        (PY, "factory/ci/map_draw_gate.py", "--write-fingerprint"),
-        ("factory/ci/map_graph.sha256",),
-    ),
 )
 # why: check.sh's {python}; pypdf, which the public text check needs for the PDFs, is in this venv only
 HOPS_PY = "ops/hart-ops/.venv/bin/python"

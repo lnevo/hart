@@ -505,7 +505,7 @@ label = "map_draw_gate.py"
 kind = "generator"
 status = "live"
 path = "factory/ci/map_draw_gate.py"
-desc = "Says whether check.sh queues the pipeline map's drawing tests (test_pipeline_map_draw.py): they run on a schedule, FULL=1, CHECK_ONLY or MAP_DRAW=1, when git cannot say what changed, and when a changed path is the map page's code, the leak-pattern modules or map_graph.sha256, the derived graph's fingerprint (map_draw_code.csv); --write-fingerprint writes that file, on a pull request or a push; any other change skips them. The cheap graph checks (test_pipeline_map.py) run every time."
+desc = "Says whether check.sh queues the pipeline map's drawing tests (test_pipeline_map_draw.py): they run on a schedule, FULL=1, CHECK_ONLY or MAP_DRAW=1, when git cannot say what changed, and when a changed path is the map page's code or the leak-pattern modules (map_draw_code.csv), and when a changed path is an input of the graph (map_graph_inputs.csv) and the graph derived at the base differs from the one here, on a pull request or a push; any other change skips them. The cheap graph checks (test_pipeline_map.py) run every time."
 links = [
   { to = "factory/check.sh", label = "drawing tests skip" },
 ]

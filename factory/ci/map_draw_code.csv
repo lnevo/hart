@@ -7,4 +7,3 @@ factory/ci/map_draw_gate.py
 factory/ci/map_draw_code.csv
 www/scripts/prepare_site.py
 www/scripts/portal_common.py
-factory/ci/map_graph.sha256

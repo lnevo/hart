@@ -30,13 +30,20 @@ def load(name: str, rel: str) -> Any:
 GATE = load("map_draw_gate_under_test", "factory/ci/map_draw_gate.py")
 
 
-def decide(env: dict[str, str], paths: list[str] | Exception) -> tuple[bool, str]:
+def decide(
+    env: dict[str, str], paths: list[str] | Exception, differs: bool = False, asked: list[bool] | None = None
+) -> tuple[bool, str]:
     def listing(_root: Path) -> list[str]:
         if isinstance(paths, Exception):
             raise paths
         return paths
 
-    return GATE.decide(env, ROOT, local=listing, pr=listing)
+    def compare(_root: Path, ci: bool) -> tuple[bool, str]:
+        if asked is not None:
+            asked.append(ci)
+        return differs, "graph differs" if differs else "graph equal"
+
+    return GATE.decide(env, ROOT, local=listing, pr=listing, compare=compare)
 
 
 class GateTest(unittest.TestCase):
@@ -130,10 +137,44 @@ class GateTest(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertFalse(decide({}, [path])[0], path)
 
-    def test_a_new_graph_fingerprint_runs_them(self) -> None:
-        run, why = decide({"CI": "true", "GITHUB_EVENT_NAME": "pull_request"}, ["factory/ci/map_graph.sha256"])
+    def test_a_graph_input_runs_them_only_when_the_derived_graph_differs(self) -> None:
+        for differs in (False, True):
+            for env in ({}, {"CI": "true", "GITHUB_EVENT_NAME": "pull_request"}):
+                with self.subTest(differs=differs, env=env):
+                    asked: list[bool] = []
+                    run, why = decide(env, ["wiki/projects/ci-trim.md"], differs, asked)
+                    self.assertEqual(run, differs, why)
+                    self.assertEqual(asked, [bool(env)])
+
+    def test_a_path_the_graph_does_not_read_skips_without_deriving_it(self) -> None:
+        asked: list[bool] = []
+        run, _ = decide({}, ["README.md", "tools/hosts/x.sh", "wiki/rulings.toml"], True, asked)
+        self.assertFalse(run)
+        self.assertEqual(asked, [])
+
+    def test_a_submodule_move_runs_them(self) -> None:
+        run, why = decide({}, ["external/sts-helpers"])
         self.assertTrue(run)
-        self.assertIn("map_graph.sha256", why)
+        self.assertIn("external/sts-helpers", why)
+
+    def test_a_base_that_cannot_be_derived_runs_them(self) -> None:
+        with mock.patch.object(GATE, "base_rev", return_value="0" * 40):
+            run, why = GATE.graph_changed(ROOT, False)
+        self.assertTrue(run)
+        self.assertIn("cannot derive", why)
+
+    def test_the_base_and_head_graphs_hash_alike_on_one_commit(self) -> None:
+        with mock.patch.object(GATE, "base_rev", return_value="HEAD"):
+            run, why = GATE.graph_changed(ROOT, False)
+        dirty = subprocess.run(
+            ["git", "status", "--porcelain", "--untracked-files=no"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout
+        if not dirty:
+            self.assertFalse(run, why)
 
     def test_every_file_the_real_graph_reads_is_listed(self) -> None:
         script = r"""
@@ -160,33 +201,22 @@ print(json.dumps(sorted(out)))
         done = subprocess.run(
             [sys.executable, "-c", script, str(ROOT)], capture_output=True, text=True, timeout=300, check=True
         )
-        tracked = set(subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True).stdout.split())
+        listed = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+        tracked = set(listed.split())
         read = [f for f in json.loads(done.stdout.splitlines()[-1]) if f in tracked]
         self.assertGreater(len(read), 100)
+        self.assertEqual(sorted(set(read) - set(GATE.graph_inputs(read))), [], "add them to map_graph_inputs.csv")
         decls = load("unit_decls_for_trace", "factory/ci/unit_decls.py")
         globs = load("docs_unit_tests_for_trace", "factory/ci/docs_unit_tests.py")
-        pats = decls.declared("unit-guards test_pipeline_map")
+        pats = decls.declared("unit-guards test_pipeline_map_draw")
         missed = [f for f in read if not any(globs.glob_match(f, p) for p in pats)]
-        self.assertEqual(missed, [], "add these to the graph job's rows in factory/ci/unit_extra.csv")
-
-    def test_make_ready_writes_the_fingerprint_after_its_merge_and_commits_it(self) -> None:
-        root.use("factory/agent")
-        import ready_tools as tools
-
-        (step,) = [s for s in tools.REGENERATE if "factory/ci/map_draw_gate.py" in s.argv]
-        self.assertEqual(step.argv[1:], ("factory/ci/map_draw_gate.py", "--write-fingerprint"))
-        self.assertEqual(step.outputs, (GATE.FINGERPRINT.relative_to(ROOT).as_posix(),))
-        self.assertEqual(step.only_if_changed, "")
-
-    def test_a_merge_keeps_both_fingerprints_instead_of_a_conflict(self) -> None:
-        attrs = (ROOT / ".gitattributes").read_text(encoding="utf-8").splitlines()
-        self.assertIn("factory/ci/map_graph.sha256 merge=union", attrs)
+        self.assertEqual(missed, [], "add these to the drawing job's rows in factory/ci/unit_extra.csv")
 
     def test_main_exits_0_to_run_and_no_change_to_skip(self) -> None:
         for verdict, code in ((True, 0), (False, GATE.NO_CHANGE)):
             with self.subTest(verdict=verdict), mock.patch.object(GATE, "decide", return_value=(verdict, "why")):
                 with contextlib.redirect_stdout(io.StringIO()) as out:
-                    self.assertEqual(GATE.main([]), code)
+                    self.assertEqual(GATE.main(), code)
                 self.assertEqual(out.getvalue(), "why\n")
 
     def test_check_sh_queues_the_skipped_job_on_the_no_change_exit(self) -> None:
@@ -198,6 +228,17 @@ print(json.dumps(sorted(out)))
             "    continue\n"
         )
         self.assertIn(want, text)
+
+    def test_the_docs_path_runs_them_when_the_gate_says_so(self) -> None:
+        text = (ROOT / "factory/ci/docs_checks.sh").read_text(encoding="utf-8")
+        self.assertIn('draw_why="$("$PY" factory/ci/map_draw_gate.py)"\ndraw_rc=$?\n', text)
+        self.assertIn(f"if (( draw_rc == {GATE.NO_CHANGE} )); then", text)
+        self.assertIn('units="$(grep -v \'^unit-guards-test_pipeline_map_draw \' <<<"$units")"', text)
+        self.assertLess(text.index("draw_rc=$?"), text.rindex('run_lines "$units"'))
+        units = subprocess.run(
+            [sys.executable, "factory/ci/docs_unit_tests.py"], cwd=ROOT, capture_output=True, text=True, check=True
+        ).stdout
+        self.assertIn("unit-guards-test_pipeline_map_draw ", units)
 
     def test_git_that_cannot_say_runs_them(self) -> None:
         run, why = decide({}, GATE.ChangedFilesError("no merge base with origin/main"))
