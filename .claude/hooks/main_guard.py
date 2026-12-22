@@ -167,11 +167,17 @@ RULES = {
         "Staging everything can take in another session's files, .env.local or credentials (R19).",
         "stage files by name: git add <file> <file>, or make ready (it stages by name)",
     ),
+    "subagent-land": Rule(
+        "A subagent, named or not, never lands a PR: its lead is the one lander (R81).",
+        "report `ready #N <head>` to your lead, which runs make land",
+    ),
 }
 GUARD = Guard("main_guard", RULES | private_paths.RULES)
 OWNER_ONLY_MAKE = {"mac-launch"}
 OWNER_ONLY_SCRIPTS = {"mac_launch.sh"}
 OWNER_ONLY_TEXT = re.compile(r"mac[-_]launch")  # why: a line the guard cannot read that names it blocks (fail closed)
+LAND_SCRIPT = "land.py"
+LAND_TEXT = re.compile(r"\bland\b")  # why: in a line the guard cannot read, from a subagent, it blocks
 ADD_ALL_CLUSTER = re.compile(r"-[nvfipeNAu]*[Au][nvfipeNAu]*")
 # why: git takes a unique prefix of a long option; each pair is the name and its shortest unique prefix
 ADD_ALL_LONG = (("--all", 3), ("--update", 3), ("--no-ignore-removal", 13))
@@ -252,6 +258,26 @@ def owner_only_problem(cmd: SimpleCommand) -> "Found | None":
     if head in OWNER_ONLY_SCRIPTS or (head in ("make", "gmake") and OWNER_ONLY_MAKE & set(args)):
         return "owner-only", ""
     return None
+
+
+def lands(cmd: SimpleCommand) -> bool:
+    # why: make land and land-wait run factory/agent/land.py, which merges; a direct run of it counts the same
+    head, args = acts.program(cmd), list(cmd.words[1:])
+    if head in shell_parse.SHELLS or acts.INTERPRETER.fullmatch(head) or head == "hart-python":
+        head, args = (shell_parse.base(args[0]), args[1:]) if args else ("", [])
+    if head in ("make", "gmake"):
+        return any(a == "land" or a.startswith("land-") for a in args)
+    return head == LAND_SCRIPT
+
+
+def land_problems(command: str, agent: str) -> "Iterator[Found]":
+    # why: R81: the payload carries agent_id only inside a subagent; the agent frontmatter hook covers named agents
+    if not agent:
+        return
+    if any(lands(cmd) for cmd in acts.commands(command)):
+        yield "subagent-land", ""
+    elif LAND_TEXT.search(command) and acts.unresolved(command):
+        yield "subagent-land", "A line the guard cannot read names land, from a subagent."
 
 
 def kill_problem(cmd: SimpleCommand, top: str = "") -> "Found | None":
@@ -727,15 +753,17 @@ def decide(data: dict) -> int:
     command = data.get("tool_input", {}).get("command", "")
     cwd = data.get("cwd") or os.getcwd()
     project = os.environ.get("CLAUDE_PROJECT_DIR", cwd)
-    for rule, why in findings(command, cwd, project, str(data.get("session_id") or "")):
+    session, agent = str(data.get("session_id") or ""), str(data.get("agent_id") or "")
+    for rule, why in findings(command, cwd, project, session, agent):
         # why: an id with no registry row is noted and skipped, so the checks after it still run
         if block_log.listed(rule, GUARD.hook):
             return refuse(data, GUARD, rule, "" if rule == "private-name" else command, why)
     return 0
 
 
-def findings(command: str, cwd: str, project: str, session: str) -> Iterator[Found]:
+def findings(command: str, cwd: str, project: str, session: str, agent: str = "") -> Iterator[Found]:
     yield from line_problems(command, cwd)
+    yield from land_problems(command, agent)
     yield from repo_problems(command, cwd, project)
     if field_publish(command):
         yield "field-command", f"This publishes to {FIELD_TOPIC}, which commands field turnouts."
