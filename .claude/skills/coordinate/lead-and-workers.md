@@ -14,3 +14,5 @@ Workers ship only through `make ready`. On a refused command, a permission promp
 When a worker's PR lands or closes, the lead stops that worker (TaskStop). A lead or session is not done, and does not set 'done - clear me', while any task it started is still running: it stops the task or hands it off by name first. Before saying done, setting 'done - clear me' or handing over: list your background tasks and stop or hand off by name every one still running.
 
 Small mechanical jobs are done by scripts, not agents; a script may start an agent when the step needs judgment. An API worker never waits for a free session: it runs on its own call, and its lead reads the result when it ends.
+
+Sibling lanes get files that do not overlap, and a shared page (for example `wiki/projects/timings.md`) has one owner; the conflicts on #3048, #3050 and #3055 came from sibling lanes editing the same files.
