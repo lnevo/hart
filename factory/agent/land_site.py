@@ -67,7 +67,7 @@ class SiteDeploy:
             (self.state / "pending").unlink()
 
     def skip(self, merge: str, why: str) -> str:
-        return f"site deploy: skipped, {why}; the next green land job deploys it{self.keep(merge)}"
+        return f"site deploy: not deployed ({why}); the next green land job deploys it, or run make deploy-site{self.keep(merge)}"
 
     def __call__(self, number: int, merge: str, files: Iterable[str]) -> str:
         # why: the land job calls it only after main's own push run for `merge` passed (watch_main exit 0)
