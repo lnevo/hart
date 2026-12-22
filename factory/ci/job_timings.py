@@ -19,10 +19,14 @@ from ratchet_base import BaseError, resolve, texts
 
 ROOT = hartlib.root.REPO_ROOT
 JOBS = "factory/ci/job_timings.toml"
-# why: a code line calling step_timings.sh's functions, run_progress (the log's two writers) or deploy_phase (the deploy
-# why: scripts' wrapper of step_timings.sh, tools/hosts/deploy/timing.sh) times a job; a comment does not, nor does
-# why: sourcing timing.sh without a deploy_phase call, since that writes no row
-TIMED = re.compile(r"^(?!\s*#).*?(?:\bstep_timings_\w+|\brun_progress\.\w|\bdeploy_phase\b)", re.M)
+# why: a code line calling step_timings.sh's functions or run_progress (the log's two writers), calling deploy_phase or
+# why: sourcing tools/hosts/deploy/timing.sh (the deploy scripts' wrapper of step_timings.sh) times a job; a comment
+# why: line that names any of them does not, nor does a word that only contains one (deploy_phases)
+TIMED = re.compile(
+    r"^(?!\s*#).*?(?:\bstep_timings_\w+|\brun_progress\.\w|\bdeploy_phase\b"
+    r"|(?<![\w.])(?:source|\.)\s+[\"']?[^\s;#\"']*\btiming\.sh\b)",
+    re.M,
+)
 
 
 class JobsError(Exception):

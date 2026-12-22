@@ -2,7 +2,8 @@
 # reads (factory/pipeline/step_timings.sh for shell, factory/agent/run_progress.py for Python).
 # factory/ci/job_timings.py (check:job-timings) reads this file. A job is a name, the script that runs it and when it
 # runs. A job counts as timed when a code line of its script calls a step_timings_ function, uses run_progress
-# (run_progress.<name>) or calls deploy_phase (tools/hosts/deploy/timing.sh); a comment that names one does not count.
+# (run_progress.<name>), calls deploy_phase or sources tools/hosts/deploy/timing.sh; a comment that names one does not
+# count.
 # unprofiled lists the jobs that record no step timings yet. The list only shrinks: the check fails on a name the
 # base commit's list does not hold, and on a name whose job now records timings (take it off).
 # API worker jobs run outside this repo and are not listed here.
