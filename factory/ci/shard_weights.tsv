@@ -495,7 +495,6 @@ unit-mimic	6
 unit-mimic signal_twin	4
 unit-portal	111
 unit-schematic test_approval	1
-unit-schematic test_audit_reads	0
 unit-schematic test_band_find	0
 unit-schematic test_band_levels	1
 unit-schematic test_band_panels	3
