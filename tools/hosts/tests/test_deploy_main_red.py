@@ -194,12 +194,24 @@ exit 4
         )
         self.assertIn("ran G4: ", done.stdout)
 
-    def test_windows_alone_and_a_dry_run_do_not_wait(self) -> None:
+    def test_a_windows_deploy_waits_for_a_pending_run_as_the_pi_does(self) -> None:
+        # why: D1222-9584 A; make land returns at the merge, so a Windows-only deploy can meet main's run still going
+        self.hosts_ok()
+        self.main_run(status="in_progress", conclusion=None)
+        self.then(conclusion="failure")
+        done = self.deploy("--win")
+        self.assertIn(
+            f"main red check: waiting for main's push run for {self.sha[:12]}: it is in_progress", done.stderr
+        )
+        self.assert_red_stop(done, "failure")
+
+    def test_a_dry_run_does_not_wait(self) -> None:
         (self.tmp / "tables_stale").touch()
-        for status, flags in (("in_progress", ("--win",)), ("queued", ("--pi", "--win", "--dry-run"))):
-            with self.subTest(status=status, flags=flags):
-                self.main_run(status=status, conclusion=None)
+        for flags in (("--win", "--dry-run"), ("--pi", "--win", "--dry-run")):
+            with self.subTest(flags=flags):
+                self.main_run(status="queued", conclusion=None)
                 done = self.deploy(*flags)
+                self.assertNotIn("waiting for main's push run", done.stderr)
                 self.assertIn("ran G4: ", done.stdout)
                 self.assertIn("STOP: tables.xml is not what", done.stderr)
                 self.assertNotIn("main is red", done.stderr)
@@ -226,15 +238,20 @@ exec "{self.tmp / "bin2/python3"}" "$@"
         to G4, and the gate prints the not-blocking line the script could not."""
         (self.tmp / "tables_stale").touch()
         self.main_run(conclusion="failure")
-        # why: gate.sh reads the exit and the line in one place for both checks (ci_wait.py with --pi, ci_pass.py
-        # why: --main-red otherwise), so each crash shape runs once and each check runs at least once
-        cases = [(1, "", "--pi"), (1, "", "--win"), (0, "", "--pi"), (1, "half a line", "--win")]
+        # why: gate.sh reads the exit and the line in one place for both checks (ci_wait.py on a real deploy,
+        # why: ci_pass.py --main-red on a dry run), so each crash shape runs once and each check runs at least once
+        cases = [
+            (1, "", ("--pi",)),
+            (1, "", ("--win",)),
+            (0, "", ("--pi",)),
+            (1, "half a line", ("--win", "--dry-run")),
+        ]
         for rc, stdout, flags in cases:
             with self.subTest(rc=rc, stdout=stdout, flags=flags):
                 self.crash_check(rc, stdout)
-                done = self.deploy(flags)
+                done = self.deploy(*flags)
                 self.assertIn("Traceback (stand-in): ImportError", done.stderr)
-                check = "ci_wait.py" if flags == "--pi" else "ci_pass.py --main-red"
+                check = "ci_pass.py --main-red" if "--dry-run" in flags else "ci_wait.py"
                 self.assertIn(
                     f"main red check: {check} exited {rc} without its verdict (see any error above); {NOT_BLOCKING}",
                     done.stdout,

@@ -1,11 +1,10 @@
 #!/usr/bin/env hart-python
 """The lead's half of shipping a PR: `make land PR=N` (the lane's half is `make ready`). GitHub does the merge.
 
-    land.py N [--squash] [--poll S] [--no-watch-main] [--watch | --wait]
+    land.py N [--squash] [--poll S] [--no-watch-main] [--watch | --wait [--main]]
 
-`make land` starts the steps below as a background job writing to ~/.cache/hart/land/<N>.log and returns at once
-(exit 0 means started, not merged). The job writes its exit code to <N>.result; `make land-wait PR=N` (--wait) waits
-for it. `--watch` (`WATCH=1`) runs the steps in the foreground. A PR whose job still runs is not started again.
+`make land` starts the steps below as a background job (log ~/.cache/hart/land/<N>.log) and returns (0: started).
+`--wait` returns at <N>.merged or <N>.result (land_merged.py); `--watch` runs in the foreground. One job per PR.
 
 1. The PR is open, its base is main, its head has a full SHA, no commit is on another open PR (pr_mix.py); main is not red (G0c)
    unless the PR fixes forward, one per red run (land_main_red.py); a RISKY path with no Reviewed: line is a WARNING and a note event. `mergeable` is read until known.
@@ -17,13 +16,13 @@ for it. `--watch` (`WATCH=1`) runs the steps in the foreground. A PR whose job s
    STOPPING, a conflict, a closed PR or auto-merge off on two reads stops it with exit 1 (auto-merge off first).
    READ_FAILS failed gh calls in a row or STALL s with no change stop it with exit 5, auto-merge left as is. A PR clean
    with `check` passed for STUCK_GRACE seconds is merged directly, MERGE_TRIES times at most.
-4. Main's push run of check.yml for the merge commit, by its full SHA, is watched to the end; red prints MAIN_RED_RULE.
+   At the merge: <N>.merged, the merge event, the `land landed` row and main's golden warm (housekeeping.at_merge).
+4. Main's push run for the merge commit is watched to the end; red prints MAIN_RED_RULE and raises the owner notice.
 5. What the PR ships (hosts in tools/hosts/live_paths.txt, www/, or nothing), a status portal event (events.py), the
    end line, housekeeping.py's after_land, then the result file and the PID file's removal. Nothing deploys.
 
-Every end, an exception or a signal included, writes the result and a line "land of #N ended with exit C". Exit 0
-merged and main green, 1 stopped with nothing merged, 2 a bad call or no result for --wait, 4 (MAIN_RED_EXIT) merged
-and main red, 5 (UNWATCHED_EXIT) auto-merge armed or merged but not watched. Lander.gh runs every gh call.
+Every end writes the result and "land of #N ended with exit C": 0 merged and main green, 1 nothing merged, 2 a bad
+call or no result for --wait, 4 (MAIN_RED_EXIT) merged and main red, 5 (UNWATCHED_EXIT) armed or merged, unwatched.
 """
 
 from __future__ import annotations
@@ -54,7 +53,10 @@ hartlib.root.use("factory/agent")
 import land_conflict  # noqa: E402
 from land_job import job_pid  # noqa: E402,F401
 import land_main_red  # noqa: E402
+import land_merged  # noqa: E402
 import land_queue  # noqa: E402
+import land_site  # noqa: E402
+from hartlib.core.paths import main_checkout  # noqa: E402
 import land_resync  # noqa: E402
 import pr_mix  # noqa: E402
 import pr_watch  # noqa: E402
@@ -84,7 +86,7 @@ from land_wait import (  # noqa: E402,F401
 )
 
 ROOT = hartlib.root.REPO_ROOT
-LOG_DIR = Path(os.environ.get("HART_LAND_LOGS") or Path.home() / ".cache/hart/land")
+LOG_DIR = land_merged.log_dir()
 SITE = "www/"
 GH_TIMEOUT = 60
 POLL = 15  # seconds between polls
@@ -206,6 +208,13 @@ class Lander(Waits):
     clean_since: float | None = None
     warned: list[str] = field(default_factory=list)
     merged_at: float | None = None  # why: self.clock() when the merge was seen; the post-merge row counts from it
+    merged_file: Path | None = None  # why: <N>.merged, which run_job names; land-wait returns at it
+    warm: Callable[[], list[str]] | None = None  # why: housekeeping.at_merge in the job; None in tests
+    lander: str = ""  # why: the session that ran make land, named in the main-red notice
+    red_run: dict[str, Any] = field(default_factory=dict)  # why: watch_main's red run, for the notice
+    landed_row: bool = False
+    site: Callable[[int, str, list[str]], str] | None = None  # why: land_site.SiteDeploy in the job (D1222-2def)
+    files: list[str] = field(default_factory=list)
 
     def phase(self, number: int, step: str, began: float, result: str = "ok") -> None:
         # why: lane T6b; the stretches of make land around its two wait rows (wait land-queue, wait land-ci) as land rows
@@ -463,8 +472,8 @@ class Lander(Waits):
     def ships(self, files: list[str]) -> str:
         live = load_tool(self.root / "tools/hosts/live_paths.py", "live_paths")
         listed = list(live.shipped()) if live is not None else []
-        hosts = sorted(f for f in files if any(f == p or f.startswith(p + "/") for p in listed))
-        site = sorted(f for f in files if f.startswith(SITE))
+        hosts = sorted(f for f in files if live is not None and live.live(f, listed))
+        site = land_site.site_files(files)
         parts = ([f"layout hosts ({', '.join(hosts)})"] if hosts else []) + (
             [f"site ({', '.join(site)})"] if site else []
         )
@@ -513,9 +522,39 @@ class Lander(Waits):
         if self.fixes:  # why: one fix-forward PR per red run (merging.md, Main red)
             self.say(text := land_main_red.record(self.fixes, number))
             self.note(number, text)
+        self.at_merge(number)
         code = self.watch_main(self.merged_sha) if watch_main else 0
-        self.say(self.ships([str(f.get("path")) for f in pr.get("files") or [] if isinstance(f, dict)]))
+        if code == MAIN_RED_EXIT:
+            self.alert_red(number)
+        self.files = [str(f.get("path")) for f in pr.get("files") or [] if isinstance(f, dict)]
+        self.say(self.ships(self.files))
         return code
+
+    def at_merge(self, number: int) -> None:
+        # why: ADR-042 decision 5; land-wait returns at the mark, the landed row ends here and main's golden warm starts
+        if self.merged_file is not None and (line := land_merged.mark(self.merged_file, self.merged_sha)):
+            self.say(line)
+        time_to_land.landed(number, True, "")
+        self.landed_row = True
+        try:
+            lines = self.warm() if self.warm is not None else []
+        except Exception as e:  # noqa: BLE001  # why: the merge stands; main's watch runs after it
+            lines = [f"golden warm not started ({type(e).__name__}: {e})"]
+        for line in lines:
+            self.say(line)
+
+    def alert_red(self, number: int) -> None:
+        # why: owner_notify.main_red waits for two reds in a row; land-wait returned at the merge, so the job raises it
+        try:
+            if why := land_merged.red_notice(self.gh, self.red_run):
+                self.say(why)
+                return
+            events = load_tool(self.root / "factory/agent/events.py", "events") if self.events else None
+            if events is not None:
+                text = land_merged.alert_red(events, number, self.lander, self.red_run, self.events_folder)
+                self.say(f"owner notice raised: {text}")
+        except Exception as e:  # noqa: BLE001  # why: the merge stands; the result is still written
+            self.say(f"main-red notice not written: {e}")
 
     def finish(self, number: int, code: int) -> None:
         ends = {0: "main green", MAIN_RED_EXIT: "main red", UNWATCHED_EXIT: "main's run not watched to the end"}
@@ -532,7 +571,8 @@ class Lander(Waits):
         # why: lane agents leave project pages to the lead (P-L43); unowned (one-off work) has no page
         if self.merged_sha and self.lane and self.lane[0] != "unowned":
             self.say(f"Lane {self.lane[1]} merged: update its row in wiki/projects/{self.lane[0]}.md")
-        time_to_land.landed(number, code == 0 and bool(self.merged_sha), time_to_land.cause_of(reason))
+        if not self.landed_row:  # why: a merge wrote it at the merge (at_merge)
+            time_to_land.landed(number, False, time_to_land.cause_of(reason))
         self.say(f"land of #{number} ended with exit {code}: {reason}")
 
     def log_merge(self, number: int, text: str) -> None:
@@ -564,7 +604,10 @@ def run_job(
     lander: Lander, number: int, *, squash: bool = False, watch_main: bool = True, log_dir: Path = LOG_DIR
 ) -> int:
     code = REFUSED_EXIT
+    lander.merged_file = log_dir / f"{number}{land_merged.MERGED}"
     try:
+        lander.merged_file.unlink(missing_ok=True)  # why: a mark from an earlier land of the PR is not this merge
+        (log_dir / f"{number}{land_merged.RESULT}").unlink(missing_ok=True)  # why: nor is an old result (WATCH=1)
         try:
             code = lander.land(number, squash=squash, watch_main=watch_main)
         except BaseException as e:  # every end gets its result line
@@ -581,6 +624,13 @@ def run_job(
             except Exception as e:  # the merge stands
                 lines = [f"housekeeping not run ({type(e).__name__}: {e})"]
             for line in lines:
+                lander.say(line)
+        if code == 0 and watch_main and lander.site is not None:  # why: after the fast-forward; layout hosts never
+            try:
+                line = lander.site(number, lander.merged_sha, lander.files)
+            except Exception as e:  # noqa: BLE001  # why: the merge stands; the result is still written
+                line = f"site deploy not run ({type(e).__name__}: {e})"
+            if line:
                 lander.say(line)
         if lander.merged_sha and lander.merged_at is not None:  # why: main's watch, the end events and housekeeping
             lander.phase(number, "post-merge", lander.merged_at, "ok" if code == 0 else "failed")
@@ -603,6 +653,7 @@ def detach(a: argparse.Namespace, log_dir: Path = LOG_DIR, spawn: Callable[..., 
         return 0
     log_dir.mkdir(parents=True, exist_ok=True)
     result.unlink(missing_ok=True)
+    (log_dir / f"{a.pr}{land_merged.MERGED}").unlink(missing_ok=True)  # why: land-wait must not return at an old mark
     args = (
         (
             [str(a.pr), "--watch", "--poll", str(a.poll)]
@@ -631,20 +682,13 @@ def detach(a: argparse.Namespace, log_dir: Path = LOG_DIR, spawn: Callable[..., 
     return 0
 
 
-def wait(number: int, log_dir: Path = LOG_DIR, sleep: Callable[[float], None] = time.sleep) -> int:
-    result, log = log_dir / f"{number}.result", log_dir / f"{number}.log"
-    if not result.exists() and job_pid(number, log_dir) is None:
-        # why: no land job drives this PR (a draft, or one merged by hand): watch GitHub itself
-        return pr_watch.watch(number, run_gh, sleep)
-    while not result.exists() and job_pid(number, log_dir) is not None:
-        sleep(5)
-    try:
-        code = int(json.loads(result.read_text(encoding="utf-8"))["code"])
-    except (OSError, ValueError, KeyError, TypeError):
-        print(f"no result for a land of #{number} in {result}: see {log}")
-        return 2
-    print(f"the land of #{number} ended with exit {code}; log: {log}")
-    return code
+def wait(
+    number: int, log_dir: Path = LOG_DIR, sleep: Callable[[float], None] = time.sleep, *, main: bool = False
+) -> int:
+    job = land_merged.Job(
+        log_dir, lambda: job_pid(number, log_dir) is not None, lambda: pr_watch.watch(number, run_gh, sleep), sleep
+    )
+    return land_merged.wait(number, job, main=main)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -658,7 +702,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--poll", type=float, default=POLL, help=f"seconds between polls (default {POLL})")
     ap.add_argument("--no-watch-main", action="store_true", help="tests only: skip watching main's push run")
     ap.add_argument("--watch", action="store_true", help="run in the foreground to the end")
-    ap.add_argument("--wait", action="store_true", help="wait for the background job's exit code (make land-wait)")
+    ap.add_argument("--wait", action="store_true", help="wait for the merge or the job's exit code (make land-wait)")
+    ap.add_argument("--main", action="store_true", help="with --wait: wait for main's push run too (MAIN=1)")
     ap.add_argument("--eta", default="", help="HH:MM or +Nm: the lane's new ETA, posted before the land (ETA=)")
     ap.add_argument("--verbose", action="store_true", help="every sweep line in the land log (VERBOSE=1)")
     try:
@@ -666,7 +711,7 @@ def main(argv: list[str] | None = None) -> int:
     except SystemExit as e:
         return 0 if e.code == 0 else 2
     if a.wait:
-        return wait(a.pr)
+        return wait(a.pr, main=a.main)
     if a.eta.strip() and not resolve_eta(a):
         return 2
     return foreground(a) if a.watch else detach(a)
@@ -701,6 +746,9 @@ def foreground(a: argparse.Namespace) -> int:
         diagnose=land_conflict.diagnose(ROOT),
         merged_check=land_conflict.MergedCheck(land_conflict.git_in(ROOT), passed=land_conflict.guards_passed),
         resync=land_resync.Resync(land_conflict.git_in(ROOT)),
+        warm=functools.partial(housekeeping.at_merge, ROOT) if hasattr(housekeeping, "at_merge") else None,
+        lander=land_merged.lander_name(load_tool(ROOT / "factory/agent/holds.py", "holds")),
+        site=land_site.SiteDeploy(main_checkout(ROOT), load_tool(ROOT / "factory/agent/events.py", "events")),
     )
     return run_job(lander, a.pr, squash=a.squash, watch_main=not a.no_watch_main)
 

@@ -52,6 +52,7 @@ target-version = "py313"
 "factory/agent/session_registry.py" = "py39"
 "factory/agent/quiet_log.py" = "py39"
 "factory/agent/land_job.py" = "py39"
+"factory/agent/land_merged.py" = "py39"  # why: housekeeping.py imports it
 "factory/agent/pr_owner.py" = "py39"
 "factory/agent/pr_unlanded.py" = "py39"
 "factory/agent/owner_notify.py" = "py39"
