@@ -30,7 +30,6 @@ REPO_FILES = (
     ".github/**/*",
     ".githooks/**/*",
     *CLAUDE_CODE,
-    ".cursor/**/*",
     ".vscode/**/*",
 )
 CODE = (*TOOLS, *LAYOUT, "ops/lib/**/*", *REPO_FILES)  # what a unit job reads unless it says more

@@ -7,7 +7,6 @@ binary-sizes	1
 card-plugin-sync	1
 coordinator-lines	0
 crew-json	0
-cursor-mirror	0
 data-schemas	1
 factory-ceiling	1
 fleet-gallery	0
@@ -124,7 +123,6 @@ unit-guards test_context_monitor	1
 unit-guards test_cost_report	0
 unit-guards test_csv_rows_merge	0
 unit-guards test_ctx_measure	0
-unit-guards test_cursor_mirror	2
 unit-guards test_decisions	1
 unit-guards test_decisions_card	0
 unit-guards test_dependabot_batch	0

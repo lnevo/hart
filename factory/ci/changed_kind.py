@@ -72,7 +72,7 @@ CLAUDE_DOCS = (".claude/skills/", ".claude/agents/")
 # file is code or rules (the JMRI and CATS trees, CI, git hooks, the agent rules). check.sh and checks.toml are .sh
 # and .toml files.
 CODE_SUFFIXES = (".py", ".js", ".mjs", ".sh", ".ps1", ".php", ".toml", ".xml", ".mk")
-CODE_PREFIXES = ("jmri/", "cats/", ".github/", ".githooks/", ".claude/", ".cursor/")
+CODE_PREFIXES = ("jmri/", "cats/", ".github/", ".githooks/", ".claude/")
 CODE_FILES = {"Makefile"}
 # Data files a light change may hold; any other suffix (a page, an image, a binary) is full.
 DATA_SUFFIXES = (".json", ".csv", ".tsv", ".txt", ".md")
