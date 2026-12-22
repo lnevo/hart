@@ -161,10 +161,11 @@ def run_tag(run: dict, jobs: list[list]) -> tuple[str | None, str | None]:
 
 def main_tag(jobs: list[list]) -> str | None:
     # why: a main push takes the `passed` path (check.yml, plan job) when a pull request run already passed its tree: the shard jobs are skipped and the run only saves caches; "ran" = a shard job ran, "reused" = shards skipped
-    shards = [j for j in jobs if re.match(r"check shard \d/3", j[0])]
-    if any(j[3] in ("success", "failure") for j in shards):
+    # why: a skipped matrix job keeps its unexpanded name (`matrix.label && format('check shard...`), so shards are not matched by name when skipped: reused = the `guards` job skipped and no shard job ran
+    if any(re.match(r"check shard \d/3", j[0]) and j[3] in ("success", "failure") for j in jobs):
         return "ran"
-    return "reused" if shards and all(j[3] == "skipped" for j in shards) else None
+    guards = [j for j in jobs if j[0] == "guards"]
+    return "reused" if guards and all(j[3] == "skipped" for j in guards) else None
 
 
 def job_points(jobs: list[list], ended: str) -> dict[str, list[list]]:

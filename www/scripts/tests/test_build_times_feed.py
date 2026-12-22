@@ -655,8 +655,20 @@ class IncrementalRuns(unittest.TestCase):
     def test_main_push_is_ran_or_reused_by_its_shard_jobs(self) -> None:
         shard = lambda c: ["check shard 1/3", None, None, c, []]  # noqa: E731
         self.assertEqual(feed.main_tag([shard("success"), shard("success")]), "ran")
-        self.assertEqual(feed.main_tag([shard("skipped"), ["guards", None, None, "success"]]), "reused")
+        # real shape of a reused main run: guards skipped, the skipped matrix job keeps its unexpanded name
+        unexpanded = "matrix.label && format('check shard {0}/3: {1}', matrix.shard, matrix.label) || format('check shard {0}/3', matrix.shard)"
+        reused = [
+            ["plan", None, None, "success"],
+            ["guards", None, None, "skipped"],
+            ["docs-light", None, None, "skipped"],
+            ["schematic-warm", None, None, "skipped"],
+            ["check", None, None, "success"],
+            [unexpanded, None, None, "skipped"],
+        ]
+        self.assertEqual(feed.main_tag(reused), "reused")
+        self.assertEqual(feed.main_tag([["guards", None, None, "skipped"], shard("success")]), "ran")
         self.assertIsNone(feed.main_tag([["guards", None, None, "success"]]))
+        self.assertIsNone(feed.main_tag([["plan", None, None, "success"]]))
 
 
 if __name__ == "__main__":
