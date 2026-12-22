@@ -68,7 +68,8 @@ class LaneRun(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.dir = Path(tmp.name)
         for patch in (
-            unittest.mock.patch.dict(os.environ, {"HART_EVENTS_DIR": str(self.dir)}),
+            # why: its review events write review rows (flow_rows.py); a bare run wrote them into the real step-timings log
+            unittest.mock.patch.dict(os.environ, {"HART_EVENTS_DIR": str(self.dir), "HART_STEP_TIMINGS_LOG": ""}),
             unittest.mock.patch.object(lanes, "slugs", return_value=[PROJECT]),
             # why: make note runs in the lane agent's harness worktree; the test may run from the main checkout or CI
             unittest.mock.patch.object(events, "lane_worktree", return_value="wf_1-1"),

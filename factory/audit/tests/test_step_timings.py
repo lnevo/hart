@@ -236,6 +236,54 @@ class Shell(unittest.TestCase):
         )
         self.assertEqual([ROOT.name] * 2, [row.split("\t")[6] for row in text.splitlines()])
 
+    def test_a_line_names_its_host_in_the_detail_and_keeps_via_in_column_8(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "step-timings.tsv"
+            r = self.bash(
+                'step_timings_open "$PWD"; step_timing panels hands 3 ok warm; step_timing check ruff 2 ok warm static',
+                HART_STEP_TIMINGS_LOG=str(log),
+                HART_TIMINGS_HOST="windows",
+            )
+            self.assertEqual(r.returncode, 0, r.stderr)
+            text = log.read_text(encoding="utf-8")
+            runs, bad = T.parse_log(text)
+        rows = [row.split("\t") for row in text.splitlines()]
+        self.assertEqual(
+            [(len(c), c[7], c[10]) for c in rows], [(11, "", "host=windows"), (11, "static", "host=windows")]
+        )
+        self.assertEqual((len(runs), bad), (2, 0))
+
+    def test_an_unknown_host_ends_the_line_at_via_as_before(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "step-timings.tsv"
+            r = self.bash(
+                'step_timings_open "$PWD"; step_timing panels hands 3 ok warm; step_timing check ruff 2 ok warm static',
+                HART_STEP_TIMINGS_LOG=str(log),
+                HART_TIMINGS_HOST="linux",
+            )
+            self.assertEqual(r.returncode, 0, r.stderr)
+            rows = [row.split("\t") for row in log.read_text(encoding="utf-8").splitlines()]
+        self.assertEqual([len(c) for c in rows], [7, 8])
+
+    def test_the_host_rule_matches_run_progress(self):
+        env = {
+            k: v
+            for k, v in os.environ.items()
+            if k not in ("HART_TIMINGS_HOST", "CLAUDE_CODE_REMOTE", "WSL_DISTRO_NAME")
+        }
+        cases = [{}, {"CLAUDE_CODE_REMOTE": "true"}, {"CLAUDE_CODE_REMOTE": "0"}, {"WSL_DISTRO_NAME": "Ubuntu-24.04"}]
+        cases += [{"HART_TIMINGS_HOST": "mac"}, {"HART_TIMINGS_HOST": ""}, {"HART_TIMINGS_HOST": "x"}]
+        sys.path.insert(0, str(ROOT / "factory/agent"))
+        import run_progress
+
+        for extra in cases:
+            with self.subTest(extra=extra):
+                full = {**env, **extra}
+                r = subprocess.run(
+                    ["bash", "-c", f'source "{HELPER}"; step_timings_host'], env=full, capture_output=True, text=True
+                )
+                self.assertEqual(r.stdout.strip(), run_progress.host(full))
+
     def test_a_log_it_cannot_write_or_one_turned_off_fails_nothing(self):
         with tempfile.TemporaryDirectory() as tmp:
             blocked = Path(tmp) / "file"

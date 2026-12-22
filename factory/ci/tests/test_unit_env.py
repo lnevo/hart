@@ -65,7 +65,13 @@ class UnitEnv(unittest.TestCase):
     def test_drops_the_cleared_and_keeps_the_rest(self) -> None:
         self.assertEqual(
             UE.unit_env({**CI_VALUES, "PATH": "/bin", "HART_KEPT": "kept"}),
-            {"PATH": "/bin", "HART_KEPT": "kept", "HART_EVENTS_DIR": "off", "HART_WIN_SSH": "unit@x.invalid"},
+            {
+                "PATH": "/bin",
+                "HART_KEPT": "kept",
+                "HART_EVENTS_DIR": "off",
+                "HART_WIN_SSH": "unit@x.invalid",
+                "HART_STEP_TIMINGS_LOG": "",
+            },
         )
 
     def test_prints_the_names_one_per_line(self) -> None:
@@ -201,7 +207,7 @@ class EventLogOff(unittest.TestCase):
     def test_forced_prints_name_value_lines(self) -> None:
         script = str(ROOT / "factory/ci/unit_env.py")
         done = subprocess.run([sys.executable, script, "--forced"], capture_output=True, text=True, check=True)
-        self.assertEqual(done.stdout.split(), ["HART_WIN_SSH=unit@x.invalid"])
+        self.assertEqual(done.stdout.split(), ["HART_WIN_SSH=unit@x.invalid", "HART_STEP_TIMINGS_LOG="])
 
     def test_defaults_prints_name_value_lines(self) -> None:
         script = str(ROOT / "factory/ci/unit_env.py")
@@ -297,6 +303,104 @@ class EventLogOff(unittest.TestCase):
             ):
                 RO.run_suite("factory/ci/tests", 1, None)
             self.assertEqual(seen.get("HART_EVENTS_DIR"), want)
+
+
+# why: check.sh's unit tests wrote fake ready and review rows into the real step-timings log (2026-12-22, timings T1)
+STEP_LOGGER = f"""import os, subprocess, sys, unittest
+sys.path.insert(0, {str(ROOT / "factory/agent")!r})
+import run_progress
+class T(unittest.TestCase):
+    def test_logs(self):
+        run_progress.record("ready", "probe", 1, "ok")
+        run_progress.record("review", "start", 0, "ok")
+        sh = 'source {ROOT / "factory/pipeline/step_timings.sh"}; step_timings_open . check; step_timing check probe 1 ok warm'
+        subprocess.run(["bash", "-c", sh], check=True)
+        self.assertIsNone(run_progress.store())  # why: never the default, the real log in the shared cache
+"""
+
+
+# why: a unit test run through a real runner writes no step-timings row: not to the shared cache's log and not to a log
+# why: the calling shell named in HART_STEP_TIMINGS_LOG (standing in for the real one here)
+class StepTimingsOff(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        (self.root / "tests").mkdir()
+        (self.root / "tests/test_step_logger.py").write_text(STEP_LOGGER)
+        self.real_log = self.root / "real-step-timings.tsv"
+
+    def check(self, run: Any) -> None:
+        self.real_log.write_text("")
+        with mock.patch.dict(os.environ, {"HART_STEP_TIMINGS_LOG": str(self.real_log)}):
+            run()
+        self.assertEqual(self.real_log.read_text(), "")
+
+    def test_unit_env_empties_an_exported_log(self) -> None:
+        self.assertEqual(UE.unit_env({})["HART_STEP_TIMINGS_LOG"], "")
+        self.assertEqual(UE.unit_env({"HART_STEP_TIMINGS_LOG": "/x/step-timings.tsv"})["HART_STEP_TIMINGS_LOG"], "")
+
+    def test_the_probe_writes_the_log_without_unit_env(self) -> None:
+        # why: shows the probe catches a leak: run bare, its three rows land in the log the shell named and it fails
+        env = {**os.environ, "HART_STEP_TIMINGS_LOG": str(self.real_log)}
+        argv = [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-p", "test_step_logger.py"]
+        done = subprocess.run(argv, cwd=self.root, env=env, capture_output=True, text=True, check=False)
+        self.assertNotEqual(done.returncode, 0)
+        self.assertEqual(
+            [row.split("\t")[1] for row in self.real_log.read_text().splitlines()], ["ready", "review", "check"]
+        )
+
+    def test_make_test(self) -> None:
+        self.check(lambda: self.assertEqual(RT.run_here(["tests"], root=self.root), 0))
+
+    def test_check_sh_unit_jobs(self) -> None:
+        text = (ROOT / "factory/check.sh").read_text()
+        start = text.index("UNIT_UNSET=()")
+        block = text[start : text.index("\n}\n", text.index("\nunit() {", start)) + 3]
+        script = f'later() {{ shift; "$@"; }}\n{block}unit probe "{sys.executable}" -m unittest discover -s tests -p test_step_logger.py\n'
+        (self.root / "factory/ci").mkdir(parents=True)
+        for name in ("unit_env.py", "unit_env.sh"):
+            (self.root / "factory/ci" / name).write_text((ROOT / "factory/ci" / name).read_text())
+
+        def run() -> None:
+            env = {**os.environ, "PY": sys.executable}
+            done = subprocess.run(["bash", "-c", script], cwd=self.root, env=env, capture_output=True, text=True)
+            self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+
+        self.check(run)
+
+    def test_docs_checks_unit_tests(self) -> None:
+        text = (ROOT / "factory/ci/docs_checks.sh").read_text()
+        start = text.index("# and with the NAME=value lines")
+        block = text[start : text.index('run_lines "$units"', start)]
+        forced = subprocess.run(
+            [sys.executable, str(ROOT / "factory/ci/unit_env.py"), "--forced"],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout
+        script = f'unit_defaults=HART_EVENTS_DIR=off\nunit_forced="{forced.strip()}"\n{block}"{sys.executable}" -m unittest discover -s tests -p test_step_logger.py\n'
+
+        def run() -> None:
+            done = subprocess.run(["bash", "-c", script], cwd=self.root, capture_output=True, text=True, check=False)
+            self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+
+        self.check(run)
+
+    def test_random_order(self) -> None:
+        RO = load("hart_random_order_step_timings_test", "factory/ci/random_order.py")
+        seen: dict[str, Any] = {}
+
+        def fake_run(argv: list[str], **kw: Any) -> Any:
+            seen.update(kw["env"])
+            return subprocess.CompletedProcess(argv, 0, "", None)
+
+        with (
+            mock.patch.dict(os.environ, {"HART_STEP_TIMINGS_LOG": str(self.real_log)}),
+            mock.patch.object(RO.subprocess, "run", fake_run),
+        ):
+            RO.run_suite("factory/ci/tests", 1, None)
+        self.assertEqual(seen.get("HART_STEP_TIMINGS_LOG"), "")
 
 
 if __name__ == "__main__":

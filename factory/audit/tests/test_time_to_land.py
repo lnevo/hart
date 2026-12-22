@@ -28,6 +28,13 @@ def cols(log: Path) -> list[list[str]]:
     return [line.split("\t") for line in log.read_text(encoding="utf-8").splitlines()]
 
 
+def setUpModule() -> None:
+    # why: rows end with host=<this machine> otherwise (run_progress.host); these tests compare whole rows and details
+    pin = mock.patch.dict(os.environ, {"HART_TIMINGS_HOST": ""})
+    pin.start()
+    unittest.addModuleCleanup(pin.stop)
+
+
 class Recorders(unittest.TestCase):
     def setUp(self) -> None:
         tmp = tempfile.TemporaryDirectory()
