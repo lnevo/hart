@@ -27,13 +27,21 @@ The advisor's CI plan (2026-12-22 15:04) and the JOB 46 replay of test selection
 | Lane | Work | Agent | PR | State |
 |---|---|---|---|---|
 | L1 | Delete the 3 duplicate scan test methods; drop the Mac's guards run before `make ready` (D1222-00b7) | tool-fixer | #3082 | Merged |
-| L2 | One `needs(tree, base)` in `factory/ci/changed_tests.py`: no 40-file limit, a list of files that make everything run, a folder rule for bash and JS; replay on 359 PRs and the 7 CI-only reds misses none | process-engineer | | Running |
-| L3 | A passing run records its tree, also when the PR run was path-gated; a push of a recorded tree runs nothing; ADR-042 amended | process-engineer | | After L2 |
+| L2 | One `needs(tree, base)` in `factory/ci/changed_tests.py`: no 40-file limit, a list of files that make everything run, a folder rule for bash and JS; the replay of 421 merged PRs and 57 red runs misses none. Review fixes: a package `__init__.py` fans out only when its code changes (owner, 16:50); the callers chain stops at direct namers; `shard_weights.tsv` and the `.mk` files leave the run-everything list | process-engineer | #3088 | Fixing review findings |
+| L3 | A passing run records its tree, also when the PR run was path-gated; a push of a recorded tree runs nothing; ADR-042 amended. Lands trusting full-path records only; gated records count after L11 is clean | process-engineer | | After L2 |
 | L4 | No nightly: the list of what else `nightly.yml` does goes to the Superintendent first | lead | | Waiting |
 | L5 | Trim: `path_gate` runs the named tests only, unit-portal and unit-guards selected per file, the plan job folded in, a slimmer join job, no pip for docs-light | process-engineer | | After L3 |
 | L6 | Report: which modules select the most tests, and why | repo-auditor | | Done: the fan-out is real imports; the costly edge is deploy tests importing `test_deploy_stage.py`; its two selector fixes went to L2 |
-| L7 | Import cuts from L6: the coordinator tests out of `test_deploy_stage.py`, shared harnesses out of `test_*.py` files | tool-fixer | | Running |
-| L8 | Two required statuses with no join job: prepared here, then the owner changes branch protection | lead, then owner | | Last |
+| L7 | Import cuts from L6: the deploy stage helpers and `GateHarness` out of `test_*.py` files, so a coordinator change selects 79 test-seconds, not 393 | tool-fixer | #3086 | Merged |
+| L8 | Two required statuses with no join job | lead | | Dropped: with `check.yml` as it is, every split still needs a join, so it saved only the join's own setup; a slimmer join is in L5, and branch protection stays as it is (JOB 50) |
+| L9 | Deploy tests: tests that run the same script path are merged into one run; cases another test proves are deleted; rulings enforcers kept by name | tool-fixer | | Running |
+| L10 | The boundaries baseline lets a row move with its code, one for one and within its domain (ADR-044 amended); L7's step 2 redone: an edit to `test_deploy_preflight.py` selects 2 files, not 8 | process-engineer | #3089 | Merged |
+| L11 | Completeness check: a traced full run, then for each of the 421 PRs any test that loaded a changed file but was not selected, and any job `path_gate` skipped whose traced inputs changed; zero both before L3 trusts gated records | tool-fixer | | After L2 |
+| L12 | `check_habits` lets a comment or docstring move with its code; the two docstrings L10 left out go back | process-engineer | | Queued |
+| L13a | Ship-process tests cut to fit the process (D1222-81c2): `make ready` and `make land` | process-engineer | | Queued |
+| L13b | Ship-process tests cut to fit the process (D1222-81c2): worktrees and sessions | process-engineer | | Queued |
+| L14 | Drop the rule that a change to a script of about 500 lines adds a test, its repeats and anything that enforces it (D1222-f54d) | process-engineer | | Queued |
+| L15 | Delete the 6 test methods that repeat their guards (D1222-c83c) | tool-fixer | | Queued |
 
 L2, L3 and L5 all change `factory/ci/` and `check.yml`, so they run one after another.
 
@@ -52,4 +60,4 @@ Every test or job that stays gets a line here with its reason. The list goes to 
 
 ## Hand-off
 
-L1 merged, L6 done, L2 and L7 running (2026-12-22 15:55). Side lane, low priority: the report-card recorder accepts a UX run measured at an older commit while the live site is unchanged (owner, D1222-2fcd: code only, no ruling).
+Merged: L1, L7, L10. Running: L2 (review fixes), L9. Queued on Mac capacity: L15, L12, L14, L13a, L13b; L3 and L11 after L2. L8 dropped (2026-12-22 17:15). Side lane, low priority: the report-card recorder accepts a UX run measured at an older commit while the live site is unchanged (owner, D1222-2fcd: code only, no ruling).
