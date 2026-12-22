@@ -1054,6 +1054,17 @@ links = [
 ]
 
 [[node]]
+id = ".claude/hooks/subagent_land.py"
+label = "subagent_land.py"
+kind = "generator"
+status = "live"
+path = ".claude/hooks/subagent_land.py"
+desc = "main_guard.py's subagent-land rule (R81): for a payload with an agent_id it refuses a command whose raw text, heredoc and piped text included, names land.py, takeover_ship.py, lanes.py takeover, housekeeping.py run, dependabot_batch.py --la or a make word followed by a land, takeover or housekeeping word, and, from the parsed command, make land, land-wait, takeover or housekeeping and a direct run of those scripts. The text match needs no correct parse, so it also refuses commands that only name them (grep land.py, a make note that says land)."
+links = [
+  { to = ".claude/hooks/main_guard.py", label = "imports" },
+]
+
+[[node]]
 id = ".claude/hooks/inflight_warn.py"
 label = "inflight_warn.py"
 kind = "generator"

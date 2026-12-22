@@ -50,7 +50,7 @@ import block_log  # noqa: E402
 import hook_git  # noqa: E402
 import private_paths  # noqa: E402
 import shell_parse  # noqa: E402
-import subagent_interp  # noqa: E402
+import subagent_land  # noqa: E402
 import yardmaster  # noqa: E402
 from block_log import Guard, Rule, refuse  # noqa: E402
 from shell_parse import SimpleCommand  # noqa: E402
@@ -177,9 +177,6 @@ GUARD = Guard("main_guard", RULES | private_paths.RULES)
 OWNER_ONLY_MAKE = {"mac-launch"}
 OWNER_ONLY_SCRIPTS = {"mac_launch.sh"}
 OWNER_ONLY_TEXT = re.compile(r"mac[-_]launch")  # why: a line the guard cannot read that names it blocks (fail closed)
-LAND_SCRIPTS = {"land.py", "takeover_ship.py"}  # why: takeover_ship.py runs land.py
-LAND_MAKE = ("land", "takeover")  # why: make takeover runs lanes.py takeover, which lands from the main checkout
-LAND_TEXT = re.compile(r"\b(land|takeover)\b")  # why: in a line the guard cannot read, from a subagent, it blocks
 ADD_ALL_CLUSTER = re.compile(r"-[nvfipeNAu]*[Au][nvfipeNAu]*")
 # why: git takes a unique prefix of a long option; each pair is the name and its shortest unique prefix
 ADD_ALL_LONG = (("--all", 3), ("--update", 3), ("--no-ignore-removal", 13))
@@ -260,36 +257,6 @@ def owner_only_problem(cmd: SimpleCommand) -> "Found | None":
     if head in OWNER_ONLY_SCRIPTS or (head in ("make", "gmake") and OWNER_ONLY_MAKE & set(args)):
         return "owner-only", ""
     return None
-
-
-def lands(cmd: SimpleCommand, line: str) -> bool:
-    # why: make land, land-wait and takeover run factory/agent/land.py, which merges; a direct run counts the same
-    head, args = acts.program(cmd), list(cmd.words[1:])
-    if head in shell_parse.SHELLS or acts.INTERPRETER.fullmatch(head) or head == "hart-python":
-        at = subagent_interp.script_index("python" if head == "hart-python" else head, args)
-        if at == -1:  # why: -c code the guard does not parse: fail closed on a land word in it
-            return any(LAND_TEXT.search(a) for a in args)
-        if at is None:  # why: a program read from stdin (heredoc, pipe, -s, -) is not parsed: fail closed on the line
-            return bool(LAND_TEXT.search(line))
-        head, args = shell_parse.base(args[at]), args[at + 1 :]
-    if head in ("make", "gmake"):
-        targets = [a for a in args if not a.startswith("-")]
-        if any(a.split("-", 1)[0] in LAND_MAKE for a in targets):
-            return True
-        # why: a target from $(...), a backtick or xargs input is not read: fail closed on a land word in the line
-        hidden = cmd.from_input or cmd.input_unseen or any(re.search(r"[$`]", a) for a in targets)
-        return bool(hidden and LAND_TEXT.search(line))
-    return head in LAND_SCRIPTS or (head == "lanes.py" and "takeover" in args)
-
-
-def land_problems(command: str, agent: str) -> "Iterator[Found]":
-    # why: R81: the payload carries agent_id only inside a subagent; the agent frontmatter hook covers named agents
-    if not agent:
-        return
-    if any(lands(cmd, command) for cmd in acts.commands(command)):
-        yield "subagent-land", ""
-    elif LAND_TEXT.search(command) and acts.unresolved(command):
-        yield "subagent-land", "A line the guard cannot read names land, from a subagent."
 
 
 def kill_problem(cmd: SimpleCommand, top: str = "") -> "Found | None":
@@ -775,7 +742,7 @@ def decide(data: dict) -> int:
 
 def findings(command: str, cwd: str, project: str, session: str, agent: str = "") -> Iterator[Found]:
     yield from line_problems(command, cwd)
-    yield from land_problems(command, agent)
+    yield from subagent_land.land_problems(command, agent)
     yield from repo_problems(command, cwd, project)
     if field_publish(command):
         yield "field-command", f"This publishes to {FIELD_TOPIC}, which commands field turnouts."

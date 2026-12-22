@@ -17,6 +17,9 @@ hartlib.root.use("factory/audit/tests")
 from guards_case import ROOT, mock_env, run  # noqa: E402
 
 MAIN_GUARD = ROOT / ".claude/hooks/main_guard.py"
+sys.path.insert(0, str(ROOT / ".claude/hooks"))
+import subagent_land as LAND  # noqa: E402
+
 AGENT = "a3bfea03e62f4267f"
 LANDS = (
     "make land PR=2985",
@@ -43,16 +46,36 @@ LANDS = (
     "make -C /Users/x/hart takeover PROJECT=x",
     "python3 factory/agent/lanes.py takeover x",
     "python3 -u factory/agent/takeover_ship.py x",
+    "python3 2>&1 factory/agent/land.py 5",
+    "python3 -u 2>/dev/null factory/agent/land.py 5",
+    "python3 < factory/agent/land.py",
+    "python3 factory/agent/dependabot_batch.py --due --land",
+    "python3 factory/agent/dependabot_batch.py --la",
+    "make housekeeping",
+    "python3 factory/agent/housekeeping.py run",
+    "make \\\nland PR=5",
+    "make PR=5 'land'",
 )
 NOT_LANDS = (
     "make ready TITLE=x BODY_FILE=b.md",
+    "make ready TITLE=x BODY_FILE=$TMPDIR/land-notes.md",
     "make test TESTS=factory/audit/tests",
-    "make note TEXT='land after review'",
+    "make note TEXT='review done'",
     "grep -n land factory/mk/work.mk",
+    "grep -rn landscape docs",
+    "make check",
+    "git log --oneline -5",
     "make orient",
     "gh pr view 5",
     "python3 -u factory/agent/lanes.py status",
+    "python3 factory/agent/dependabot_batch.py --log",
+    "python3 factory/agent/housekeeping.py branches --dry-run",
+)
+TEXT_TRADEOFF = (
+    "make note TEXT='land after review'",
+    'make ready TITLE="fix land.py log" BODY_FILE=b.md',
     "python3 -X dev factory/repo/pipeline_query.py node factory/agent/land.py",
+    "grep -n land.py factory/mk/work.mk",
 )
 STDIN_LANDS = (
     "python3 - <<'EOF'\nimport runpy\nrunpy.run_path('factory/agent/land.py')\nEOF",
@@ -77,6 +100,21 @@ HARMLESS_STDIN = (
     "make $(echo test) TESTS=factory/audit/tests",
     "echo test | xargs make",
 )
+
+
+class ParsedCheck(unittest.TestCase):
+    def test_a_shell_variable_in_a_make_assignment_does_not_hide_the_target(self) -> None:
+        for command in (
+            'make ready TITLE="main_guard: refuse it" BODY_FILE=$TMPDIR/land.md',
+            "make test TESTS=\"$(git diff --name-only | grep land)\"",
+            'make note TEXT="land soon" WHEN=`date`',
+        ):
+            with self.subTest(command=command):
+                self.assertFalse(any(LAND.lands(c, command) for c in LAND.acts.commands(command)))
+
+    def test_a_shell_variable_as_a_make_target_still_hides_it(self) -> None:
+        command = "make $(echo PR=5 land)"
+        self.assertTrue(any(LAND.lands(c, command) for c in LAND.acts.commands(command)))
 
 
 class SubagentLand(unittest.TestCase):
@@ -126,8 +164,15 @@ class SubagentLand(unittest.TestCase):
                 self.assertEqual(done.returncode, 2, done.stderr)
                 self.assertIn("BLOCKED [subagent-land]", done.stderr)
 
-    def test_stdin_and_hidden_target_forms_without_an_agent_id_pass(self) -> None:
-        for command in STDIN_LANDS + HIDDEN_TARGET_LANDS:
+    def test_a_land_name_in_the_raw_text_is_refused_even_when_it_runs_nothing(self) -> None:
+        for command in TEXT_TRADEOFF:
+            with self.subTest(command=command):
+                done = self.guard(command, AGENT)
+                self.assertEqual(done.returncode, 2, done.stderr)
+                self.assertIn("BLOCKED [subagent-land]", done.stderr)
+
+    def test_stdin_hidden_target_and_text_forms_without_an_agent_id_pass(self) -> None:
+        for command in STDIN_LANDS + HIDDEN_TARGET_LANDS + TEXT_TRADEOFF:
             with self.subTest(command=command):
                 self.assertEqual(self.guard(command, "").returncode, 0)
 
