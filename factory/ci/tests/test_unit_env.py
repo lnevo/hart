@@ -122,7 +122,7 @@ class Launchers(unittest.TestCase):
     def test_docs_checks_clears_them_before_its_unit_tests(self) -> None:
         text = (ROOT / "factory/ci/docs_checks.sh").read_text()
         self.assertLess(text.index('unset "$v"'), text.index('run_lines "$units"'))
-        self.assertLess(text.index('run_lines "$lines"'), text.index('unset "$v"'))
+        self.assertLess(text.index('run_lines "$kept"'), text.index('unset "$v"'))
 
     def test_random_order_suites_run_without_them(self) -> None:
         RO = load("hart_random_order_unit_env_test", "factory/ci/random_order.py")
