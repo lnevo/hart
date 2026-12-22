@@ -96,9 +96,9 @@ class TimedRun(unittest.TestCase):
         with mock.patch.dict(os.environ, {"HART_CACHE_DIR": str(base)}):
             return timed_run.static_mode()
 
-    def test_a_static_run_is_warm_only_when_both_scan_caches_hold_their_current_file(self) -> None:
-        self.assertEqual(self.mode(self.fill(self.dir / "both", "habits", "boundaries")), "warm")
-        self.assertEqual(self.mode(self.fill(self.dir / "one", "habits")), "cold")
+    def test_a_static_run_is_warm_only_when_the_boundaries_scan_cache_holds_its_current_file(self) -> None:
+        self.assertEqual(self.mode(self.fill(self.dir / "both", "boundaries")), "warm")
+        self.assertEqual(self.mode(self.fill(self.dir / "other", "habits")), "cold")
         self.assertEqual(self.mode(self.dir / "none"), "cold")
 
     def test_a_full_schematic_cache_does_not_make_a_static_run_warm(self) -> None:
@@ -108,9 +108,9 @@ class TimedRun(unittest.TestCase):
         self.assertEqual(self.mode(base), "cold")
 
     def test_an_older_keys_file_is_cold_after_the_check_changed(self) -> None:
-        base = self.fill(self.dir / "a", "habits", "boundaries")
-        (base / "scan-habits" / ("0" * 64)).write_text("{}", encoding="utf-8")
-        for current in (base / "scan-habits").iterdir():
+        base = self.fill(self.dir / "a", "boundaries")
+        (base / "scan-boundaries" / ("0" * 64)).write_text("{}", encoding="utf-8")
+        for current in (base / "scan-boundaries").iterdir():
             if current.name != "0" * 64:
                 current.unlink()
         self.assertEqual(self.mode(base), "cold")

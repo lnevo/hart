@@ -352,13 +352,15 @@ scope = [
   "docs/wiring/scripts/tests/**/*.py",
   "docs/wiring/scripts/sml_snapshot.py",
 ]
-state = "dormant"
 enforcer = [
-  "check:habits",
+  "tool:factory/audit/check_habits.py",
   "hook:.claude/hooks/check_after_edit.py:comment_problem",
   "test:factory/audit/tests/test_check_habits.py::CommentGrowth::test_a_new_file_with_a_comment_fails",
 ]
 motive = "owner"
+gap = "nothing blocks a comment rise: check_habits is no CI or make ready step (D1222-21ac); only the edit hook reports a rise, after an Edit or Write and not for a Bash edit, and the code card counts it"
+reviewed = "to be recorded in the Reviewed: line of the ci-trim L12 PR"
+accepted = "owner decision D1222-21ac, pick A, 2026-12-22: habits and py-sizes leave CI and stay in the report cards"
 
 [[ruling]]
 id = "R28"

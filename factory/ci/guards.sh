@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
-# The guards: the cheap static checks of factory/pipeline/checks.toml (the ratchets, which only give notices, the
-# name and data-file rules, the agent docs, the rulings), each a few seconds on a bare Python. One list for the
+# The guards: the cheap static checks of factory/pipeline/checks.toml (the name and data-file rules, the agent docs,
+# the rulings, the boundaries), each a few seconds on a bare Python. One list for the
 # places they run: CI's `guards` job (.github/workflows/check.yml), which cancels the run when one fails,
 # factory/check.sh, which runs them before its job pool and stops on a failure (CHECK_GUARDS, there), and make land
-# on the merged tree when no guards run passed on that tree (factory/agent/land_conflict.py). Seconds, habits
-# being the longest: the Mac (M-series, warm) habits 9, the rest 0-2, 11 wall side by side; the WSL box (make remote)
-# habits 23; one 4-CPU GitHub runner (factory/ci/shard_weights.tsv) habits 13, the rest 0-2. mypy (13 s on the runner,
+# on the merged tree when no guards run passed on that tree (factory/agent/land_conflict.py). The habits and
+# py-sizes ratchets are no guards: the report cards measure them (D1222-21ac). mypy (13 s on the runner,
 # 17 s cold on the Mac) and public-text (16 s) stay check.sh pool jobs.
 # Off CI a guard that passed on this same tree is not run again ("<name>: current, skipped"). Its key: HEAD, the
 # ratchets' base (CHECK_BASE, else the merge base with origin/main), HART_PR_BODY (agent-docs reads it), the
@@ -22,7 +21,7 @@
 # notice step (a ratchet, `manifest.py notices`) that exited 1: its findings print, in CI as warnings, and it does not
 # fail the run (owner 12-20 Q5; factory/ci/notices.sh).
 set -uo pipefail
-GUARDS=(ruff py-sizes habits name-copies data-readers boundaries agent-docs rulings tracked-policy retired-paths docs-index hand-tables colour-literals action-pins)
+GUARDS=(ruff name-copies data-readers boundaries agent-docs rulings tracked-policy retired-paths docs-index hand-tables colour-literals action-pins)
 # CHECK_ONLY=<regex> (check.sh's, the light path's) keeps the guards whose name it matches, for both modes.
 if [[ -n "${CHECK_ONLY:-}" ]]; then
   only=()

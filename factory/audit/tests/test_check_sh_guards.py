@@ -32,15 +32,12 @@ G_PY = (
     "if said('KILL_GUARDS'):\n    import signal; os.kill(os.getppid(), signal.SIGKILL); sys.exit(1)\n"
     "sys.exit(2 if said('EXIT2_GUARDS') else said('FAIL_GUARDS'))\n"
 )
-RATCHETS = ("py-sizes", "habits")
 
 
 class GuardsShTest(unittest.TestCase):
     def test_the_list_holds_the_cheap_guards_and_not_mypy(self) -> None:
         for name in (
             "ruff",
-            "py-sizes",
-            "habits",
             "name-copies",
             "data-readers",
             "agent-docs",
@@ -53,12 +50,16 @@ class GuardsShTest(unittest.TestCase):
         self.assertNotIn("mypy", NAMES)
         self.assertIn("boundaries", NAMES, "boundaries runs in CI's guards and on make land's merged tree (lead 12-21)")
 
-    def test_the_ratchets_are_the_manifest_notices(self) -> None:
-        # why: owner 12-20 Q5; habits and py-sizes never stop a run
-        done = subprocess.run(
-            ["python3", "factory/pipeline/manifest.py", "notices"], cwd=ROOT, check=True, capture_output=True, text=True
+    def test_habits_and_py_sizes_are_no_guard_and_no_step(self) -> None:
+        # why: owner D1222-21ac; the two notice ratchets live only in the report cards
+        for name in ("habits", "py-sizes"):
+            self.assertNotIn(name, NAMES)
+        listed = subprocess.run(
+            ["python3", "factory/pipeline/manifest.py", "list"], cwd=ROOT, check=True, capture_output=True, text=True
         )
-        self.assertEqual(sorted(RATCHETS), sorted(done.stdout.split()))
+        steps = {line.split()[0] for line in listed.stdout.splitlines() if line.strip()}
+        self.assertTrue(steps)
+        self.assertEqual(set(), steps & {"habits", "py-sizes"})
 
     def test_each_guard_is_a_step_of_this_repos_manifest(self) -> None:
         lines = ""
@@ -82,7 +83,7 @@ class GuardsShTest(unittest.TestCase):
         for how in ("first", "go-on", "elsewhere"):
             self.assertEqual(NAMES, names(how).stdout.split())
         self.assertEqual("", names("pool").stdout)
-        self.assertEqual(["habits"], names("first", CHECK_ONLY="^(habits|one)$").stdout.split())
+        self.assertEqual(["boundaries"], names("first", CHECK_ONLY="^(boundaries|one)$").stdout.split())
         bad = names("sometimes")
         self.assertEqual(2, bad.returncode)
         self.assertIn("CHECK_GUARDS=sometimes", bad.stderr)
@@ -129,10 +130,10 @@ class CheckShGuardsTest(unittest.TestCase):
         self.assertEqual("ALL PASSED", done.stdout.splitlines()[-1])
 
     def test_a_failed_guard_stops_the_run_before_any_job_after_every_guard_ran(self) -> None:
-        done = self.run_check(FAIL_GUARDS="habits")
+        done = self.run_check(FAIL_GUARDS="boundaries")
         self.assertEqual(1, done.returncode, done.stdout + done.stderr)
-        self.assertIn("--- habits FAILED (", done.stdout)
-        self.assertIn("guards FAILED: habits", done.stdout)
+        self.assertIn("--- boundaries FAILED (", done.stdout)
+        self.assertIn("guards FAILED: boundaries", done.stdout)
         self.assertNotIn("--- one", done.stdout)
         self.assertNotIn("ran ", done.stdout)
         self.assertTrue(done.stdout.splitlines()[-1].startswith("FAILED"))
@@ -140,10 +141,10 @@ class CheckShGuardsTest(unittest.TestCase):
 
     def test_a_notice_guard_that_exits_1_is_a_notice_and_the_jobs_run(self) -> None:
         # why: owner 12-20 Q5; the ratchets print their findings and never stop the run
-        done = self.run_check(FAIL_GUARDS="habits", STUB_NOTICES="habits\npy-sizes\n")
+        done = self.run_check(FAIL_GUARDS="boundaries", STUB_NOTICES="boundaries\n")
         self.assertEqual(0, done.returncode, done.stdout + done.stderr)
-        self.assertIn("--- habits NOTICE (", done.stdout)
-        self.assertIn("notices (do not block): habits", done.stdout)
+        self.assertIn("--- boundaries NOTICE (", done.stdout)
+        self.assertIn("notices (do not block): boundaries", done.stdout)
         self.assertIn("--- one (", done.stdout)
         self.assertEqual("ALL PASSED", done.stdout.splitlines()[-1])
 
@@ -151,41 +152,41 @@ class CheckShGuardsTest(unittest.TestCase):
         # why: a guard fails closed; only a ratchet's own exit 1 is a notice
         # why: KILL_GUARDS kills run_guard's subshell, so no rc is written (#2958 round-2 review)
         for env in (
-            {"CRASH_GUARDS": "habits"},
-            {"EXIT2_GUARDS": "habits"},
-            {"NOHART_GUARDS": "habits"},
-            {"KILL_GUARDS": "habits"},
+            {"CRASH_GUARDS": "boundaries"},
+            {"EXIT2_GUARDS": "boundaries"},
+            {"NOHART_GUARDS": "boundaries"},
+            {"KILL_GUARDS": "boundaries"},
         ):
             with self.subTest(env=env):
-                done = self.run_check(STUB_NOTICES="habits", **env)
+                done = self.run_check(STUB_NOTICES="boundaries", **env)
                 self.assertEqual(1, done.returncode, done.stdout + done.stderr)
-                self.assertIn("--- habits FAILED (", done.stdout)
+                self.assertIn("--- boundaries FAILED (", done.stdout)
                 self.assertNotIn("--- one", done.stdout)
 
     def test_a_guard_not_listed_as_a_notice_still_stops_the_run(self) -> None:
-        done = self.run_check(FAIL_GUARDS="ruff", STUB_NOTICES="habits")
+        done = self.run_check(FAIL_GUARDS="ruff", STUB_NOTICES="boundaries")
         self.assertEqual(1, done.returncode, done.stdout + done.stderr)
         self.assertIn("--- ruff FAILED (", done.stdout)
 
     def test_in_github_a_notice_is_a_warning_outside_the_stopped_log(self) -> None:
         done = self.run_check(
-            FAIL_GUARDS="habits", NOTICE_LINES="ruff", STUB_NOTICES="habits", GITHUB_ACTIONS="true", CI="true"
+            FAIL_GUARDS="boundaries", NOTICE_LINES="ruff", STUB_NOTICES="boundaries", GITHUB_ACTIONS="true", CI="true"
         )
         self.assertEqual(0, done.returncode, done.stdout + done.stderr)
         lines = done.stdout.splitlines()
-        self.assertIn("::warning title=habits (notice, does not block)::guard habits", lines)
+        self.assertIn("::warning title=boundaries (notice, does not block)::guard boundaries", lines)
         self.assertIn("::warning title=ruff (notice, does not block)::NOTICE: rose in ruff", lines)
         self.assertNotIn("::warning title=ruff (notice, does not block)::guard ruff", lines)
         resumed = [
             i for i, line in enumerate(lines) if line.startswith("::") and line.endswith("::") and "stop" not in line
         ]
-        first = lines.index("::warning title=habits (notice, does not block)::guard habits")
+        first = lines.index("::warning title=boundaries (notice, does not block)::guard boundaries")
         self.assertTrue(any(i < first for i in resumed), "the warning comes after the log's resume line")
 
     def test_the_pool_takes_a_notice_job_as_passed(self) -> None:
-        done = self.run_check(CHECK_GUARDS="pool", FAIL_GUARDS="habits", STUB_NOTICES="habits")
+        done = self.run_check(CHECK_GUARDS="pool", FAIL_GUARDS="boundaries", STUB_NOTICES="boundaries")
         self.assertEqual(0, done.returncode, done.stdout + done.stderr)
-        self.assertIn("--- habits NOTICE (", done.stdout)
+        self.assertIn("--- boundaries NOTICE (", done.stdout)
         self.assertNotIn("EARLY FAILURE", done.stdout)
 
     def test_a_guard_line_naming_python3_runs_on_py(self) -> None:
@@ -194,11 +195,11 @@ class CheckShGuardsTest(unittest.TestCase):
             py = Path(d) / "py"
             py.write_text(f'#!/bin/sh\necho "$*" >>"{log}"\nexec "{sys.executable}" "$@"\n', encoding="utf-8")
             py.chmod(0o755)
-            done = self.run_check(PY=str(py), CHECK_ONLY="^(habits|ruff)$", FAIL_GUARDS="ruff")
+            done = self.run_check(PY=str(py), CHECK_ONLY="^(boundaries|ruff)$", FAIL_GUARDS="ruff")
             self.assertEqual(1, done.returncode, done.stdout + done.stderr)
             self.assertIn("--- ruff FAILED (", done.stdout)
             ran = log.read_text(encoding="utf-8").splitlines()
-            self.assertIn("tools/g.py habits", ran)
+            self.assertIn("tools/g.py boundaries", ran)
             self.assertIn("tools/g.py ruff", ran)
 
     def test_go_on_runs_the_jobs_after_a_failed_guard(self) -> None:
@@ -214,18 +215,18 @@ class CheckShGuardsTest(unittest.TestCase):
         self.assertEqual(["--- panels-tables", "--- one"], self.headings(done))
 
     def test_pool_queues_the_guards_as_jobs_behind_the_panels_jobs(self) -> None:
-        done = self.run_check(CHECK_GUARDS="pool", FAIL_GUARDS="habits")
+        done = self.run_check(CHECK_GUARDS="pool", FAIL_GUARDS="boundaries")
         self.assertEqual(1, done.returncode, done.stdout + done.stderr)
         heads = self.headings(done)
         self.assertEqual(["--- panels-tables"], heads[:1])
         self.assertIn("--- one", heads)
-        self.assertIn("--- habits FAILED", done.stdout)
+        self.assertIn("--- boundaries FAILED", done.stdout)
         self.assertNotIn("guards FAILED", done.stdout)
 
     def test_check_only_keeps_the_guards_it_matches(self) -> None:
-        done = self.run_check(CHECK_ONLY="^(habits|one)$")
+        done = self.run_check(CHECK_ONLY="^(boundaries|one)$")
         self.assertEqual(0, done.returncode, done.stdout + done.stderr)
-        self.assertEqual(["--- habits", "--- one"], self.headings(done))
+        self.assertEqual(["--- boundaries", "--- one"], self.headings(done))
 
     def test_an_unknown_mode_stops_the_run(self) -> None:
         done = self.run_check(CHECK_GUARDS="sometimes")
@@ -237,42 +238,42 @@ class CheckShGuardsTest(unittest.TestCase):
         for how in ("first", "go-on"):
             with self.subTest(how=how):
                 done = self.run_check(
-                    STUB_STATIC=GUARD_LINES.replace("habits python3", "habit python3") + POOL, CHECK_GUARDS=how
+                    STUB_STATIC=GUARD_LINES.replace("boundaries python3", "habit python3") + POOL, CHECK_GUARDS=how
                 )
                 self.assertEqual(2, done.returncode, done.stdout + done.stderr)
-                self.assertIn("STOP: guard habits is no step", done.stdout)
+                self.assertIn("STOP: guard boundaries is no step", done.stdout)
                 self.assertIn("guards.sh exit 2", done.stdout)
                 self.assertNotIn("guard ruff", done.stdout)
                 self.assertNotIn("--- one", done.stdout)
 
     def test_off_ci_a_guard_that_passed_on_the_same_tree_is_skipped_until_the_tree_changes(self) -> None:
         with tempfile.TemporaryDirectory() as cache:
-            env = {"GUARD_STAMPS": "1", "HART_CACHE_DIR": cache, "CHECK_ONLY": "^(habits|ruff|one)$"}
+            env = {"GUARD_STAMPS": "1", "HART_CACHE_DIR": cache, "CHECK_ONLY": "^(boundaries|ruff|one)$"}
             first = self.run_check(**env)
             self.assertEqual(2, first.stdout.count("\nguard "), first.stdout)
-            again = self.run_check(**env, FAIL_GUARDS="habits")
+            again = self.run_check(**env, FAIL_GUARDS="boundaries")
             self.assertEqual(0, again.returncode, again.stdout + again.stderr)
-            self.assertIn("habits: current, skipped", again.stdout)
+            self.assertIn("boundaries: current, skipped", again.stdout)
             self.assertEqual(0, again.stdout.count("\nguard "))
             self.s.write("tools/new.txt", "x\n")
             try:
-                changed = self.run_check(**env, FAIL_GUARDS="habits")
+                changed = self.run_check(**env, FAIL_GUARDS="boundaries")
             finally:
                 (self.s.repo / "tools/new.txt").unlink()
             self.assertEqual(1, changed.returncode, changed.stdout + changed.stderr)
-            self.assertIn("--- habits FAILED", changed.stdout)
-            other_body = self.run_check(**env, FAIL_GUARDS="habits", HART_PR_BODY="AGENTS.md grows: x")
-            self.assertIn("--- habits FAILED", other_body.stdout)
-            in_ci = self.run_check(**env, CI="true", FAIL_GUARDS="habits")
-            self.assertIn("--- habits FAILED", in_ci.stdout)
+            self.assertIn("--- boundaries FAILED", changed.stdout)
+            other_body = self.run_check(**env, FAIL_GUARDS="boundaries", HART_PR_BODY="AGENTS.md grows: x")
+            self.assertIn("--- boundaries FAILED", other_body.stdout)
+            in_ci = self.run_check(**env, CI="true", FAIL_GUARDS="boundaries")
+            self.assertIn("--- boundaries FAILED", in_ci.stdout)
 
     def guard_rows(self, log: Path, **env: str) -> list[list[str]]:
         env = {"HART_TIMINGS_HOST": "", **env}  # host column only when a test names one
-        done = self.run_check(HART_STEP_TIMINGS_LOG=str(log), CHECK_ONLY="^(habits|ruff|one)$", **env)
+        done = self.run_check(HART_STEP_TIMINGS_LOG=str(log), CHECK_ONLY="^(boundaries|ruff|one)$", **env)
         self.assertIn("--- ruff", done.stdout, done.stdout + done.stderr)
         rows = [line.split("\t") for line in log.read_text(encoding="utf-8").splitlines()] if log.exists() else []
         log.unlink(missing_ok=True)
-        return [r[1:3] + r[4:] for r in rows if r[2] in ("habits", "ruff")]
+        return [r[1:3] + r[4:] for r in rows if r[2] in ("boundaries", "ruff")]
 
     def test_off_ci_each_guard_writes_a_timing_row_with_its_result_and_worktree(self) -> None:
         self.s.write("factory/pipeline/step_timings.sh", (ROOT / "factory/pipeline/step_timings.sh").read_text())
@@ -281,21 +282,21 @@ class CheckShGuardsTest(unittest.TestCase):
                 log, folder = Path(cache) / "t.tsv", self.s.repo.name
                 stamps = {"GUARD_STAMPS": "1", "HART_CACHE_DIR": cache, "SCHEMATIC_CACHE": ""}
                 self.assertEqual(
-                    [["check", "ruff", "ok", "cold", folder], ["check", "habits", "failed", "cold", folder]],
-                    self.guard_rows(log, FAIL_GUARDS="habits", **stamps),
+                    [["check", "ruff", "ok", "cold", folder], ["check", "boundaries", "failed", "cold", folder]],
+                    self.guard_rows(log, FAIL_GUARDS="boundaries", **stamps),
                 )
                 self.assertEqual(
                     ["skipped", "cold", folder], self.guard_rows(log, **stamps)[0][2:], "ruff passed on this tree"
                 )
                 self.assertEqual([], self.guard_rows(log, CI="true"))
-                static = self.guard_rows(log, FAIL_GUARDS="habits", HART_RUN_MODE="warm", **stamps)
+                static = self.guard_rows(log, FAIL_GUARDS="boundaries", HART_RUN_MODE="warm", **stamps)
                 self.assertEqual(["warm", "warm"], [r[3] for r in static], "timed_run's mode, for make static's guards")
-                on_mac = self.guard_rows(log, FAIL_GUARDS="habits", HART_TIMINGS_HOST="mac", **stamps)
+                on_mac = self.guard_rows(log, FAIL_GUARDS="boundaries", HART_TIMINGS_HOST="mac", **stamps)
                 self.assertEqual(["host=mac", "host=mac"], [r[-1] for r in on_mac], on_mac)
                 full = Path(cache) / "schematic"
                 full.mkdir()
                 (full / "a.pickle").write_text("", encoding="utf-8")
-                warm = self.guard_rows(log, FAIL_GUARDS="habits", **{**stamps, "SCHEMATIC_CACHE": str(full)})
+                warm = self.guard_rows(log, FAIL_GUARDS="boundaries", **{**stamps, "SCHEMATIC_CACHE": str(full)})
                 self.assertEqual(["warm", "warm"], [r[3] for r in warm], "the cache held files as the run started")
         finally:
             (self.s.repo / "factory/pipeline/step_timings.sh").unlink()

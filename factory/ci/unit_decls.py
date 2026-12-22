@@ -290,7 +290,7 @@ EXTRA: dict[str, tuple[str, ...]] = {
     ),
     "unit-guards test_site_device_names": ("www/assets/layout/*.png", "www/scripts/**/*"),  # the PNG stamp, ADR-036
     "unit-guards test_write_inventory": ("docs/wiring/LCOS_Layout_Inventory_v*.xlsx",),  # write_inventory.OUT
-    # TheRepo checks every sidecar git lists (check_data.SCAN_GLOBS) against its master, and builds the map's step
+    # TheRepo lists the sidecars git finds (check_data.SCAN_GLOBS) and their masters against the map's step
     "unit-guards test_check_data": ("**/*.columns.csv", *SIDECAR_MASTERS, "factory/pipeline/map/**/*"),
     # Repo runs check_hand_tables.py on the checkout: entities.csv and the CSV masters it names
     "unit-guards test_check_hand_tables": ENTITY_MASTERS,
@@ -300,7 +300,7 @@ EXTRA: dict[str, tuple[str, ...]] = {
         "ops/hart-ops/data/image_metadata.csv",
         "www/data/fleet-gallery.json",
     ),
-    # check_locos.py on the checkout, and publish on copies of the master and the queue
+    # the master's rows against the committed import list, and publish on copies of the master and the queue
     "unit-guards test_check_locos": (
         "ops/hart-ops/data/locos.csv",
         "ops/hart-ops/data/locos.columns.csv",

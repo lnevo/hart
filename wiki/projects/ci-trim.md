@@ -39,7 +39,7 @@ The advisor's CI plan (2026-12-22 15:04) and the JOB 46 replay of test selection
 | L9 | Deploy tests: tests that run the same script path are merged into one run; cases another test proves are deleted; rulings enforcers kept by name | tool-fixer | | Running |
 | L10 | The boundaries baseline lets a row move with its code, one for one and within its domain (ADR-044 amended); L7's step 2 redone: an edit to `test_deploy_preflight.py` selects 2 files, not 8 | process-engineer | #3089 | Merged |
 | L11 | Completeness check: a traced full run, then for each of the 421 PRs any test that loaded a changed file but was not selected, and any job `path_gate` skipped whose traced inputs changed; zero both before L3 trusts gated records | tool-fixer | | After L2 |
-| L12 | `check_habits` lets a comment or docstring move with its code; the two docstrings L10 left out go back | process-engineer | | Queued |
+| L12 | The notice-only guards `habits` and `py-sizes` leave CI, `make ready` and `check.sh` (D1222-21ac, pick A); the scripts stay for the report cards; the two docstrings L10 left out go back | process-engineer | | Running |
 | L13a | Ship-process tests cut to fit the process (D1222-81c2): `make ready` and `make land` | process-engineer | | Running |
 | L13b | Ship-process tests cut to fit the process (D1222-81c2): worktrees and sessions | process-engineer | | Running |
 | L14 | Drop the rule that a change to a script of about 500 lines adds a test, its repeats and anything that enforces it (D1222-f54d) | process-engineer | | Running |
