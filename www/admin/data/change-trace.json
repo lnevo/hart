@@ -1,0 +1,152 @@
+{
+  "source": "Hand-kept from the local step-timings log, GitHub run history, the make land log and the website deploy manifest. Not in the feed: the feed has no per-change timeline yet.",
+  "changes": [
+    {
+      "pr": 2975,
+      "title": "CI step times in the build-times feed; fixture without a factory path",
+      "date": "2026-12-21",
+      "label": "One clean change (PR #2975, 21 Dec): every step ran once, no retries",
+      "start": "2026-12-21T20:37:55Z",
+      "end": "2026-12-21T20:49:48Z",
+      "lanes": [
+        {
+          "id": "static",
+          "mp": "MP 0",
+          "name": "Static",
+          "segments": [],
+          "none": "not timed for this change"
+        },
+        {
+          "id": "panels",
+          "mp": "MP 1",
+          "name": "Panels",
+          "segments": [],
+          "none": "not run: make ready runs no make panels"
+        },
+        {
+          "id": "checks",
+          "mp": "MP 2",
+          "name": "Local checks",
+          "segments": [
+            {
+              "from": "2026-12-21T20:37:58Z",
+              "to": "2026-12-21T20:38:15Z",
+              "label": "run 1",
+              "cmp": "ready-checks",
+              "detail": "checks 17 s. Start worked out from the run start and the logged step lengths"
+            }
+          ]
+        },
+        {
+          "id": "unit",
+          "mp": "MP 3",
+          "name": "Tests step",
+          "segments": [
+            {
+              "from": "2026-12-21T20:38:16Z",
+              "to": "2026-12-21T20:39:54Z",
+              "label": "run 1",
+              "cmp": "ready-tests",
+              "detail": "tests 98 s, the golden build 96 s inside it (built). Golden slot wait 0 s. Start worked out from the run start and the logged step lengths"
+            }
+          ]
+        },
+        {
+          "id": "push",
+          "mp": "MP 4",
+          "name": "Push, gate, PR",
+          "segments": [
+            {
+              "from": "2026-12-21T20:39:54Z",
+              "to": "2026-12-21T20:40:01Z",
+              "label": "push 1",
+              "detail": "push 7 s. No Windows slot wait logged. Start worked out from the run start and the logged step lengths"
+            },
+            {
+              "from": "2026-12-21T20:40:01Z",
+              "to": "2026-12-21T20:40:03Z",
+              "label": "gate 1",
+              "detail": "gate 2 s. Start worked out from the run start and the logged step lengths"
+            },
+            {
+              "from": "2026-12-21T20:40:03Z",
+              "to": "2026-12-21T20:40:08Z",
+              "label": "PR 1",
+              "detail": "PR opened 20:40:05. Start worked out from the run start and the logged step lengths"
+            }
+          ]
+        },
+        {
+          "id": "github",
+          "mp": "MP 5",
+          "name": "GitHub PR checks",
+          "segments": [
+            {
+              "from": "2026-12-21T20:40:08Z",
+              "to": "2026-12-21T20:44:38Z",
+              "label": "on f31d01c57",
+              "detail": "run 50894113150 passed; CodeQL ended 20:43:05 (failed, not part of check)",
+              "cmp": "ci-pr-full"
+            }
+          ]
+        },
+        {
+          "id": "review",
+          "mp": "MP 6",
+          "name": "Review or lane",
+          "segments": [],
+          "none": "not timed; land began 4 s after the checks passed"
+        },
+        {
+          "id": "land",
+          "mp": "MP 7",
+          "name": "Land",
+          "segments": [
+            {
+              "from": "2026-12-21T20:44:42Z",
+              "to": "2026-12-21T20:49:48Z",
+              "label": "land",
+              "detail": "merged 20:44:51"
+            }
+          ]
+        },
+        {
+          "id": "main",
+          "mp": "MP 8",
+          "name": "Main CI",
+          "segments": [
+            {
+              "from": "2026-12-21T20:44:53Z",
+              "to": "2026-12-21T20:49:25Z",
+              "label": "main",
+              "detail": "run 50895011657 passed; CodeQL ended 20:49:51 (failed, not part of check)",
+              "cmp": "ci-main"
+            }
+          ]
+        },
+        {
+          "id": "golden",
+          "mp": "MP 9",
+          "name": "Golden warm",
+          "segments": [],
+          "none": "did not run: the merged tree was already cached"
+        },
+        {
+          "id": "deploy",
+          "mp": "MP 10",
+          "name": "Deploy",
+          "segments": [],
+          "none": "not deployed on its own: no deploy log; the manifest holds a later deploy",
+          "missing": true
+        }
+      ],
+      "gaps": [
+        {
+          "from": null,
+          "to": "2026-12-21T20:37:55Z",
+          "label": "editing, start not logged"
+        }
+      ]
+    }
+  ]
+}

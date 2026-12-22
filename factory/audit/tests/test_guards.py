@@ -1,4 +1,4 @@
-"""The Claude Code hooks, and the Cursor hook that reuses them, allow and stop the commands they promise to.
+"""The Claude Code hooks allow and stop the commands they promise to.
 
 The guards only read command text; they never run it. These tests keep it that way:
 the publish cases are checked in this process with the command as plain data, and
@@ -25,10 +25,9 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/audit/tests")
 
-from guards_case import GIT_ONLY_PATH, HOOK_PATH, ROOT, load, mock_env, run  # noqa: E402
+from guards_case import GIT_ONLY_PATH, ROOT, load, mock_env, run  # noqa: E402
 
 MAIN_GUARD = ROOT / ".claude/hooks/main_guard.py"
-CURSOR_ADAPTER = ROOT / ".claude/hooks/cursor_adapter.py"
 
 
 # Command text for the publish rule. Never executed: a reserved .invalid host and a TEST topic.
@@ -151,60 +150,6 @@ class MainGuard(unittest.TestCase):
 
     def test_other_publish_passes_quietly(self) -> None:
         self.assertEqual(in_process(OTHER_PUBLISH_CMD, self.repo), (0, ""))
-
-
-class CursorGuard(unittest.TestCase):
-    """Cursor sends {command, cwd, workspace_roots}; the adapter runs main_guard.py and answers {permission, ...}."""
-
-    def setUp(self) -> None:
-        self.repo = git_repo(self)
-        self.hook = load(CURSOR_ADAPTER, "hart_cursor_adapter_test")
-
-    def permission(self, command: str) -> str:
-        data = {
-            "command": command,
-            "cwd": self.repo,
-            "workspace_roots": [self.repo],
-            "hook_event_name": "beforeShellExecution",
-        }
-        with mock_env(CURSOR_PROJECT_DIR=self.repo):
-            return self.hook.run("main_guard.py", data)["permission"]
-
-    def test_hooks_json_runs_the_guard(self) -> None:
-        hooks = json.loads((ROOT / ".cursor/hooks.json").read_text())
-        commands = [h["command"] for h in hooks["hooks"]["beforeShellExecution"]]
-        self.assertIn("python3 .claude/hooks/cursor_adapter.py main_guard.py", commands)
-
-    def test_main_rules_deny(self) -> None:
-        self.assertEqual(self.permission("git push origin main"), "deny")
-        self.assertEqual(self.permission("gh pr merge 3 --admin"), "deny")
-
-    def test_a_field_command_publish_is_denied(self) -> None:
-        self.assertEqual(self.permission(PUBLISH_CMD), "deny")
-
-    def test_ordinary_commands_allow(self) -> None:
-        self.assertEqual(self.permission("git status"), "allow")
-        self.assertEqual(self.permission("git checkout -b agent/cursor/x && git commit -m x"), "allow")
-
-    def test_reply_is_cursor_json(self) -> None:
-        """The hook as Cursor starts it: JSON in, one JSON reply out, exit 0."""
-        payload = json.dumps(
-            {
-                "command": "git push origin main",
-                "cwd": self.repo,
-                "workspace_roots": [self.repo],
-                "hook_event_name": "beforeShellExecution",
-            }
-        )
-        done = subprocess.run(
-            [sys.executable, str(CURSOR_ADAPTER), "main_guard.py"],
-            input=payload,
-            capture_output=True,
-            text=True,
-            env=dict(os.environ, CURSOR_PROJECT_DIR=self.repo, PATH=HOOK_PATH),
-        )
-        self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertEqual(json.loads(done.stdout)["permission"], "deny")
 
 
 class OperatingFlag(unittest.TestCase):

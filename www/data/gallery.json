@@ -15,7 +15,7 @@
     {
       "id": "plans",
       "label": "Track plan development",
-      "count": 6
+      "count": 7
     },
     {
       "id": "build",
@@ -236,6 +236,14 @@
       "title": "Track plan, July 2025",
       "caption": "The full plan as of July 2025: the coke retort on the peninsula, the double-track helix leads down to staging, the yards and industries along the walls, and the tracks continuing into the closet.",
       "credit": "HART layout photos"
+    },
+    {
+      "id": "plans-pov-property-plan-1961",
+      "album": "plans",
+      "src": "assets/gallery/plans/pov-property-plan-1961.jpg",
+      "title": "P&OV property plan, 1961",
+      "caption": "The loop around the coke works at the east end of Neville Island, from the Pittsburgh & Ohio Valley Railway property plan of May 1961, drawing NF 3737-H.",
+      "credit": "Via Steve Raques"
     },
     {
       "id": "build-coke-oven-kit-typical-arrangement",

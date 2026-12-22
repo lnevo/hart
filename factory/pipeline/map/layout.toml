@@ -2697,18 +2697,6 @@ links = [
 ]
 
 [[node]]
-id = "jmri/layouts/hart/scripts/roster_rename_road_ids.py"
-label = "roster_rename_road_ids.py"
-kind = "generator"
-status = "live"
-path = "jmri/layouts/hart/scripts/roster_rename_road_ids.py"
-desc = "Jython on the Pi: renames each roster ID to road name and number; dropped through jmri_cmd_watcher."
-links = [
-  { to = "ext:decoderpro-roster", label = "renames roster IDs" },
-  { to = "jmri/layouts/hart/scripts/jmri_cmd_watcher.py", label = "dropped through" },
-]
-
-[[node]]
 id = "jmri/layouts/hart/roster"
 label = "hart/roster (DecoderPro roster)"
 kind = "structured"

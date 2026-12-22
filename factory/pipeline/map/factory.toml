@@ -1523,31 +1523,6 @@ links = [
 ]
 
 [[node]]
-id = ".claude/hooks/cursor_adapter.py"
-label = "cursor_adapter.py"
-kind = "generator"
-status = "live"
-path = ".claude/hooks/cursor_adapter.py"
-desc = "Runs a Claude Code hook for Cursor (.cursor/hooks.json, ADR-043) through run_hook.sh: Cursor's hook JSON becomes the payload Claude Code sends, and the hook's exit code and output become Cursor's reply (exit 2 is deny, permissionDecision and additionalContext carry over). Always prints one JSON reply and exits 0; a failure of its own denies a guarded action."
-links = [
-  { to = ".claude/hooks/main_guard.py", label = "runs" },
-  { to = ".claude/hooks/edit_guard.py", label = "runs" },
-  { to = ".claude/hooks/check_after_edit.py", label = "runs" },
-  { to = ".claude/hooks/worktree_sweep.py", label = "runs" },
-]
-
-[[node]]
-id = ".claude/hooks/cursor_map.py"
-label = "cursor_map.py"
-kind = "generator"
-status = "live"
-path = ".claude/hooks/cursor_map.py"
-desc = "The one Claude to Cursor hook table (ADR-043): events, tools, the guard hooks that fail closed, and the mapping of .claude/settings.json that cursor_mirror.py writes into hooks.json and cursor_adapter.py takes as its allow-list and timeouts."
-links = [
-  { to = ".claude/hooks/cursor_adapter.py", label = "imports" },
-]
-
-[[node]]
 id = "factory/agent/progress_prune.py"
 label = "progress_prune.py"
 kind = "generator"
@@ -2467,11 +2442,6 @@ links = [
   { to = "factory/agent/report_card_measures.py", label = "the question ids the rescore checks" },
   { to = "factory/agent/report_cards_v2_measures.py", label = "the ids each content share is taken over" },
 ]
-
-[[link]]
-from = ".cursor"
-to = ".claude/hooks/cursor_adapter.py"
-label = "hooks.json"
 
 [[link]]
 from = ".claude/agents/panel-tracer.md"
