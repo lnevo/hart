@@ -14,7 +14,7 @@ Related pages: [`Neville_Island_Coke_Cement_Chemical_History.md`](Neville_Island
 | --- | --- | --- |
 | Purpose | Pittsburgh–Washington through the valley | McKees Rocks industrial line, Neville Island, and a link to the PRR at Mansfield/Woodville |
 | Formed | 7 February 1853 | 26 October 1881 |
-| Owners | PRR / Panhandle (PC&StL, then PCC&StL); Penn Central; Conrail | Half P&LE, half the PRR’s PCC&StL from 1892 (some sources 1893); ran under its own name into the Conrail era |
+| Owners | PRR / Panhandle (PC&StL, then PCC&StL); Penn Central; Conrail | Half P&LE, half the PRR’s PCC&StL from 1892; ran under its own name into the Conrail era |
 | Today | South end of POHC, through Arden | Neville Island branch and McKees Rocks connections on POHC |
 
 ---
@@ -106,7 +106,7 @@ The **Pittsburgh & West Virginia** began as the Wabash Pittsburgh Terminal, sold
 | 1867–18 May 1871 | Chartiers Railway completes Mansfield–Washington |
 | 8 Dec 1871 | Leased to PC&StL as Chartiers Branch |
 | 26 Oct 1881 | PC&Y incorporated |
-| 1892 (some sources 1893) | P&LE and PCC&StL each 50% of PC&Y |
+| 26 May 1892 | P&LE and PCC&StL each 50% of PC&Y |
 | 5 Dec 1899 | Pittsburgh & Ohio Valley Railway (Neville Island) |
 | 1907 | Chartiers Railway consolidated into PCC&StL |
 | 1934 | B&O trackage rights on P&LE McKeesport–New Castle |

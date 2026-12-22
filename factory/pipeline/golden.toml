@@ -104,7 +104,10 @@ source = ["www/behind/agents.html", "wiki/rulings.toml"]
 [[kind]]
 name = "source"
 paths = ["site/search-index.json"]
-source = ["www/**/*.html", "www/data/gallery.json", "wiki/rulings.toml", "jmri/layouts/hart/output/tables.xml"]
+source = [
+  "www/**/*.html", "www/data/gallery.json", "www/data/chartiers-lineage.json", "www/data/plants-lineage.json",
+  "wiki/rulings.toml", "jmri/layouts/hart/output/tables.xml",
+]
 
 # source: llms.txt lists each page's meta description, so it may differ when the PR's diff touches any www page.
 [[kind]]
@@ -117,6 +120,12 @@ source = ["www/**/*.html"]
 name = "source"
 paths = ["site/briefing/index.html"]
 source = ["www/data/briefing.json"]
+
+# source: the no-JS chart on /railroads/ is built from data/chartiers-lineage.json, so it may differ when the PR's diff touches it.
+[[kind]]
+name = "source"
+paths = ["site/railroads/index.html"]
+source = ["www/data/chartiers-lineage.json"]
 
 # source: the printed Operator Primer is built from operator_primer.json, so it may differ when the PR's diff touches
 # that file or the builder; otherwise its zip members must match (a source kind compares an Office file as the zip kind
