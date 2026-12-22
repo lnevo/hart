@@ -140,6 +140,15 @@ def tag_run(jobs: list[list]) -> tuple[str | None, str | None]:
     return None, None
 
 
+def run_tag(run: dict, jobs: list[list]) -> tuple[str | None, str | None]:
+    # why: a pull request run is tagged by path and cache; a main push's first value is its ran/reused tag
+    if run.get("event") == "pull_request":
+        return tag_run(jobs)
+    if run.get("event") == "push" and run.get("head_branch") == "main":
+        return (main_tag(jobs), None)
+    return (None, None)
+
+
 def main_tag(jobs: list[list]) -> str | None:
     # why: a main push takes the `passed` path (check.yml, plan job) when a pull request run already passed its tree: the shard jobs are skipped and the run only saves caches; "ran" = a shard job ran, "reused" = shards skipped
     shards = [j for j in jobs if re.match(r"check shard \d/3", j[0])]
@@ -284,10 +293,8 @@ def ci_series(days: int, github: bool) -> dict[str, list[list]]:
             continue
         budget -= 0 if known else 1
         jobs = cached_jobs(run["id"], attempt, True) or []
-        if run.get("event") == "push" and run.get("head_branch") == "main":
-            tags[run["id"]] = (main_tag(jobs), None)  # why: the pair's first value is the ran/reused tag of a main push
+        tags[run["id"]] = run_tag(run, jobs)
         if run.get("event") == "pull_request":
-            tags[run["id"]] = tag_run(jobs)
             if table := steps_ci.run_table(run, jobs):
                 found.setdefault("_steps", []).append(table)  # why: not a series; build() takes it out
         for sid, pts in (job_points(jobs, run["updated_at"]) if ok else {}).items():
@@ -724,7 +731,7 @@ FLOW_LABELS = {
 
 
 def describe(sid: str) -> tuple[str, str]:
-    steps = {sid_: label for sid_, label, _step in LOCAL_STEPS}
+    steps = {**{sid_: label for sid_, label, _step in LOCAL_STEPS}, **FLOW_LABELS}
     if sid in ATTEMPT_SERIES:
         return sid.replace("-", " ").capitalize(), "CI" if sid.startswith("ci-") else "local log"
     if sid in steps:
@@ -737,8 +744,6 @@ def describe(sid: str) -> tuple[str, str]:
         return "CI time (final make ready + GitHub checks, per landed PR)", "CI and local log"
     if sid.startswith("ci-"):
         return ("PR checks (CI wall, pull request runs)" if sid == "ci-pr" else "CI wall, main pushes"), "CI"
-    if sid in FLOW_LABELS:
-        return FLOW_LABELS[sid], "local log"
     if sid == "waits":
         return "Waiting: make land, capacity and load holds, GitHub queue (30 s or more)", "CI and local log"
     if sid == "ready-total":
@@ -791,7 +796,8 @@ def build(out: Path, days: int, github: bool, log: Path | None, land: Path | Non
     fresh["waits"] = wait_points(rows, ci.get("ci-pr-queue-wait", []), land)
     cpu = cpu_series(rows)
     series = []
-    for sid in (*SERIES_IDS, *(row[0] for row in FLOW_ROWS)):  # why: the flow series come from FLOW_ROWS, not a second list
+    # why: the flow series come from FLOW_ROWS, not a second list
+    for sid in (*SERIES_IDS, *(row[0] for row in FLOW_ROWS)):
         label, source = describe(sid)
         # why: CI points are re-read from GitHub, local ones are kept from earlier builds when the log is not here
         width = 1 if sid in NET_SERIES else 3 if sid == "waits" else 2
