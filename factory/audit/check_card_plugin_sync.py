@@ -325,6 +325,9 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     ledger = ROOT / LEDGER
     rows = read_ledger(ledger)
+    if not rows:
+        print(f"card plugin sync: {LEDGER} has no rows")
+        return 1
     sides = [Side("hart", ROOT / HART_DIR)]
     plugin = args.plugin or ROOT / PLUGIN_DIR
     if plugin.is_dir():
