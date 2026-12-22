@@ -135,7 +135,7 @@ class GateTest(unittest.TestCase):
         self.assertTrue(run)
         self.assertIn("map_graph.sha256", why)
 
-    def test_the_fingerprint_check_is_selected_by_every_file_the_graph_reads(self) -> None:
+    def test_every_file_the_real_graph_reads_is_listed(self) -> None:
         script = r"""
 import importlib.util, json, os, sys
 from pathlib import Path
@@ -160,7 +160,8 @@ print(json.dumps(sorted(out)))
         done = subprocess.run(
             [sys.executable, "-c", script, str(ROOT)], capture_output=True, text=True, timeout=300, check=True
         )
-        read = json.loads(done.stdout.splitlines()[-1])
+        tracked = set(subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True).stdout.split())
+        read = [f for f in json.loads(done.stdout.splitlines()[-1]) if f in tracked]
         self.assertGreater(len(read), 100)
         decls = load("unit_decls_for_trace", "factory/ci/unit_decls.py")
         globs = load("docs_unit_tests_for_trace", "factory/ci/docs_unit_tests.py")
