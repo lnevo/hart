@@ -2,7 +2,7 @@
 
 Measured DecoderPro speed profiles, written into each matched loco's roster entry so Dispatcher System station stops are realistic.
 
-**Status:** Live. The re-run on 2026-11-13 profiled both locos (2121 and 2738) in both directions and wrote their roster profiles; the record is in [`docs/jmri/speedmatching/profile-2026-11-13/`](../../docs/jmri/speedmatching/profile-2026-11-13/README.md). Every other live roster loco still has the synthetic 10-step / 400 mm/s profile (`ensure_dispatcher_roster_profiles.py`). Two things are left:
+**Status:** Live. The re-run on 2026-11-13 profiled both locos (2121 and 2738) in both directions and wrote their roster profiles; the record is in [`docs/jmri/speedmatching/profile-2026-11-13/`](../../docs/jmri/speedmatching/profile-2026-11-13/README.md). Every other live roster loco still has the synthetic 10-step / 400 mm/s profile (from `ensure_dispatcher_roster_profiles.py`, now parked in `archive/code/parked/`). Two things are left:
 
 1. Read both decoders back on the programming track and update the roster; until then the roster holds 2738's old CV66, CV69 and CV70.
 2. Track S-R, OS Switch 31, OS Switch 23b and OS Switch 7 on loop 2 are still timed from the plan, with no measured length.

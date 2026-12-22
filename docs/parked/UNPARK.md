@@ -45,6 +45,9 @@ is the last with them) and follow section 2. The data stayed: `hartlib.layout.pa
 at `jmri/layouts/hart/parked/`, where the tables build, the USS board checks and the tests read the snapshot, the GUI file and
 the icons. The `parked` step of `check_layout_runner.py` still runs `python3 -m hartlib.layout.parked check`.
 
+`ensure_dispatcher_roster_profiles.py` followed them later (audit Q14): the live loco flow no longer names it, and its test
+`test_ensure_dispatcher_roster_profiles.py` was cut.
+
 ### Parked site pages
 
 The three dispatcher guides came off the public site on 2026-12-12, at the owner's request, and are kept with the topic each one explains.
