@@ -305,7 +305,6 @@ class LayoutFactsTest(unittest.TestCase):
 
         data = self.data_copy()
         change(data / devices.MASTER_FILE, ("1", "block", "Track Main West"), cp="")
-        import gen_ctc_track_plan  # noqa: F401  it reads switches.csv once at import: before the patch moves Switch 1
 
         real = check.facts.load_switches
 

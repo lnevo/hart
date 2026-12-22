@@ -1,12 +1,11 @@
-"""The generated CATS desks and the USS CTC board build from committed data alone (CATS cut-over, 2026-11-15).
+"""The generated CATS desks build from committed data alone (CATS cut-over, 2026-11-15).
 
 Each build runs in a child process that may not open the hand-wired Designer panel (archive/data/panels/HART_Digicon.xml), the checkout's
 tables.xml or the desks themselves (cats/panels/HART_CTC.xml, HART_ABS.xml and the bindings, generated since the
 CATS cut-over): an audit hook stops any open of them. The desk build is let read its own outputs only once
 generate() has returned, for --check's comparison, so it never reads them as a source. The tables it reads are a
 temporary copy with every Layout Editor panel taken out (HART_TABLES points at it). Then
-  - build_cats_panel.py --check finds both desks and the bindings current (byte-identical to the committed files);
-  - gen_ctc_track_plan.py --xml-only, run on copies of GUIObjects.xml and tables.xml, leaves them byte-identical.
+  - build_cats_panel.py --check finds both desks and the bindings current (byte-identical to the committed files).
 """
 
 from __future__ import annotations
@@ -23,12 +22,10 @@ from pathlib import Path
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-from hartlib.layout import parked  # noqa: E402
 from hartlib import root  # noqa: E402
 
 ROOT = root.REPO_ROOT
 TABLES = ROOT / "jmri/layouts/hart/output/tables.xml"
-GUI = ROOT / "jmri/layouts/hart/parked/ctc/GUIObjects.xml"
 DESKS = [ROOT / "cats/panels" / n for n in ("HART_CTC.xml", "HART_ABS.xml", "HART_CTC.bindings.json")] + [
     ROOT / "archive/data/panels/HART_Digicon.xml"
 ]
@@ -109,34 +106,6 @@ class FromScratch(unittest.TestCase):
         self.assertEqual(out.returncode, 0, out.stdout[-3000:] + out.stderr[-3000:])
         for name in ("HART_CTC.xml", "HART_ABS.xml", "HART_CTC.bindings.json"):
             self.assertIn(f"cats/panels/{name} is current", out.stdout)
-
-    def test_the_uss_board_is_unchanged(self):
-        gui, tables = self.tmp / "GUIObjects.xml", self.tmp / "uss_tables.xml"
-        shutil.copyfile(GUI, gui)
-        # the USS CTC machine parked (hartlib.layout.parked): its panel is rebuilt in a copy of the tables with it put back
-        shutil.copyfile(parked.with_parked_file({"uss"}, TABLES), tables)
-        before = tables.read_bytes()
-        out = run(
-            "jmri/layouts/hart/scripts/gen_ctc_track_plan.py",
-            "--xml-only",
-            "--gui",
-            str(gui),
-            "--tables",
-            str(tables),
-            tables=self.tables,
-        )
-        self.assertEqual(out.returncode, 0, out.stdout[-3000:] + out.stderr[-3000:])
-        self.assertEqual(gui.read_bytes(), GUI.read_bytes())
-        if "uss" in parked.PARKED:
-            self.assertEqual(uss_panel(tables.read_bytes()), uss_panel(before))
-        else:
-            self.assertEqual(tables.read_bytes(), TABLES.read_bytes())
-
-
-def uss_panel(data: bytes) -> str:
-    """The USS CTC panel of a tables file, canonical (whitespace between elements dropped)."""
-    pe = next(p for p in ET.fromstring(data).iter("paneleditor") if p.get("name") == "USS CTC")
-    return ET.canonicalize(ET.tostring(pe, encoding="unicode"), strip_text=True)
 
 
 if __name__ == "__main__":
