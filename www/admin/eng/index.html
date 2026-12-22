@@ -1537,16 +1537,20 @@ host.addEventListener("focusout",e=>{if(!panel.hidden&&e.relatedTarget&&!host.co
       <div class="pane-bar">
         <div>
           <h2 class="pane-title" id="trace-title">One change, edit to live · seconds on one UTC clock</h2>
-          <p class="pane-sub" id="trace-sub">One lane per station on one clock, so gaps and overlaps show. A gap is drawn as a gap and named.</p>
+          <p class="pane-sub" id="trace-sub"></p>
         </div>
         <span class="tag m" id="trace-tag">hand-kept</span>
       </div>
-      <div class="trace-ctl" id="trace-ctl" role="group" aria-label="Earlier runs to draw on the stringline"></div>
-      <div class="string-wrap" id="trace-wrap" tabindex="0" role="region" aria-label="One change from first edit to live, on one clock">
-        <svg class="pt-svg" id="trace-svg" role="img" aria-label="One change from first edit to live"></svg>
+      <div class="trace-ctl">
+        <label for="trace-period">Compare with</label>
+        <select id="trace-period"></select>
+        <small id="trace-period-info"></small>
       </div>
-      <div class="inspector-body" id="trace-cmp"></div>
-      <div class="inspector-body" id="trace-list"></div>
+      <div class="inspector-body" id="trace-head" aria-live="polite"></div>
+      <div class="string-wrap" id="trace-wrap" tabindex="0" role="region" aria-label="One change from first check to live, on one clock">
+        <div class="ec" id="trace-chart" role="table"></div>
+      </div>
+      <div class="inspector-body" id="trace-note"></div>
     </div>
     <div class="station-strip" id="station-strip" role="group" aria-label="Select a station"></div>
     </div>
@@ -1880,8 +1884,9 @@ function stationDefs() {
 }
 
 
-/* One real change from the first make ready to live, on one UTC clock (data/change-trace.json, hand-kept for now). Gaps are drawn as
-   gaps and named; a station with no timing for the change says so. */
+/* One real change from the first check to live, on one clock (data/change-trace.json, hand-kept for now): one row per step or
+   attempt in start order. By default the current process only. A chosen period adds that period's median for each step that has
+   data, drawn on the same clock beside the change's own bar; nothing is made up for a step without data. */
 let trace = null;
 fetch("/admin/data/change-trace.json", { cache: "no-cache", credentials: "same-origin" })
   .then(r => (r.ok ? r.json() : null)).catch(() => null)
@@ -1889,156 +1894,149 @@ fetch("/admin/data/change-trace.json", { cache: "no-cache", credentials: "same-o
 /* "20 Dec": a time as the pages print a day (UTC). */
 const dayLabel = ms => { const d = new Date(ms); return d.getUTCDate() + " " + ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][d.getUTCMonth()]; };
 const hhmm = ms => { const d = new Date(ms); return String(d.getUTCHours()).padStart(2, "0") + ":" + String(d.getUTCMinutes()).padStart(2, "0"); };
-const hhmmss = ms => hhmm(ms) + ":" + String(new Date(ms).getUTCSeconds()).padStart(2, "0");
+const mss = s => { const r = Math.round(s); return Math.floor(r / 60) + ":" + String(r % 60).padStart(2, "0"); };
+const sgnMss = d => (d < 0 ? "−" : "+") + mss(Math.abs(d));
 
-/* Earlier runs on the stringline. Every run is one string through the stations: time on x (elapsed from the first leg's start),
-   stations MP 0 to MP 10 on y. The feed does not join one earlier run's stations, so each comparison is a median run: the same
-   legs and waits as this change, in the same order, each one the median of that window. Where the feed has no measure for a leg or
-   a gap, the comparison carries this change's length, dashed, so it shows no false difference. */
-const TRACE_WIN = { on: [false, false, true] };
-const TRACE_COL = ["var(--brass)", "var(--text-muted)", "var(--brand)"];
-const traceWindows = () => {
-  const c = BT.comparisons(), cap = Date.parse(trace.start) - 1;
-  return [c[0].a, c[1].a, { label: "since " + BT.CLEAN_LABEL + ", before this change", from: CLEAN_MS, to: cap }]
-    .map(w => ({ label: w.label, from: w.from, to: Math.min(w.to, cap) }));
-};
-const traceSpan = (id, w, kind) => { const x = BT.span(id, w.from, w.to, kind); return x && x.n >= BT.MIN_N ? x : null; };
-/* A leg of this change against the median of one window: {len, d, same, x}, or null with no earlier runs to match. */
-function traceDelta(sg, w) {
-  const x = sg.cmp && !sg.failed ? traceSpan(sg.cmp, w, sg.kind) : null;
-  if (!x) return null;
-  const len = (Date.parse(sg.to) - Date.parse(sg.from)) / 1000, d = len - x.median;
-  return { len, d, x, same: Math.abs(d) < Math.max(3, x.median * 0.05) };
+/* The periods of the process, newest first: the changes that cut the times, at the minute each merged (BT.MARKS). A period ends
+   just before this change started, so the change is never part of its own median. */
+const traceState = { period: -1 };
+function tracePeriods() {
+  const M = pr => Date.parse(BT.MARKS[pr]), cut = Date.parse(BT.CHECKS_CHANGE.ts), cap = Date.parse(trace.start) - 1;
+  const dates = (a, b) => { const x = dayLabel(a), y = dayLabel(b); return x === y ? x : x.split(" ")[1] === y.split(" ")[1] ? x.split(" ")[0] + " to " + y : x + " to " + y; };
+  const P = (name, from, to, prs, when) => ({ name, from, to: Math.min(to, cap), info: (when || dates(from, to)) + (prs ? " · " + prs : "") });
+  return [
+    P("Each check in one place (guard cut)", cut, Infinity, "#" + BT.CHECKS_CHANGE.pr, "since " + dayLabel(cut) + " " + hhmm(cut)),
+    P("Tests run once, in CI only", M(2941), cut - 1, "#2941 to #2958"),
+    P("Main reuses the PR's pass", M(2935), M(2941) - 1, "#2935 to #2941"),
+    P("Schematic solved once per run", M(2887), M(2935) - 1, "#2887 to #2935"),
+    P("Cache keyed by Python, one trim gate", M(2782), M(2887) - 1, "#2782 to #2887"),
+    P("Package cache, balanced shards", M(2626), M(2782) - 1, "#2607 and #2626 to #2782", "14 to 19 Dec"),
+    P("Peak load", Date.parse("2026-12-11T00:00:00Z"), M(2607) - 1, ""),
+    P("Before CI tuning", Date.parse("2026-12-07T00:00:00Z"), Date.parse("2026-12-10T23:59:59Z"), "")
+  ];
 }
-/* This change as a list of legs in time order: {i (station row), l, s, a, b (ms)}. */
-const traceDashed = (g, p, gaps) => { const fx = Math.min(p.b, g.a); return gaps.some(x => x.from < g.a && x.to > fx) || g.a - fx > 30000; };
-function traceLegs() {
-  const flat = [];
-  trace.lanes.forEach((l, i) => l.segments.forEach(s => flat.push({ i, l, s, a: Date.parse(s.from), b: Date.parse(s.to) })));
-  return flat.sort((p, q) => p.a - q.a);
-}
-/* The median run of one window, as elapsed seconds from the first leg's start: [{from, to, leg, measured, gapMeasured}]. */
-function traceComposite(legs, w) {
-  const out = [];
-  legs.forEach((g, n) => {
-    const prev = out[n - 1], gap = n ? (g.a - legs[n - 1].b) / 1000 : 0;
-    const q = n && g.s.cmp === "ci-pr-full" && gap >= 0 ? traceSpan("ci-pr-queue-wait", w) : null;
-    const x = g.s.cmp ? traceSpan(g.s.cmp, w, g.s.kind) : null;
-    const from = n ? Math.max(prev.from, prev.to + (q ? q.median : gap)) : 0;
-    out.push({ from, to: from + (x ? x.median : (g.b - g.a) / 1000), leg: g, measured: !!x, gapMeasured: !!q });
+
+/* The rows of the chart in start order: {kind, mp, name, a, b (ms), lane, cmp, k, s, note} plus a row for each station that did not
+   run. Gaps come from the file; an interval of 30 s or more that nothing covers is drawn as an untimed gap. */
+function traceRows() {
+  const rows = [], capital = t => t.charAt(0).toUpperCase() + t.slice(1);
+  trace.lanes.forEach((l, i) => l.segments.forEach((s, n) => {
+    const label = /^on /.test(s.label) ? String(n + 1) : s.label;
+    let name = l.id === "push" ? capital(s.label === "slot wait" ? "Windows slot wait" : s.label) : l.segments.length === 1 ? l.name : l.name + " · " + label;
+    if (s.failed) name += " · failed";
+    rows.push({ kind: s.failed ? "fail" : s.wait ? "wait" : "", mp: l.mp, name, a: Date.parse(s.from), b: Date.parse(s.to), lane: i, cmp: s.cmp, k: s.kind, s, note: s.failed ? "failed after " + mss((Date.parse(s.to) - Date.parse(s.from)) / 1000) : s.wait ? mss((Date.parse(s.to) - Date.parse(s.from)) / 1000) + " waiting for a slot" : "" });
+  }));
+  const claimed = new Set(), O = Math.min(...rows.map(r => r.a));
+  trace.gaps.filter(g => g.from).forEach(g => {
+    const owner = trace.lanes.findIndex(l => !l.segments.length && g.label.toLowerCase().startsWith(l.name.toLowerCase()));
+    if (owner >= 0) claimed.add(owner);
+    const l = trace.lanes[owner];
+    rows.push({ kind: "gap", mp: l ? l.mp : "·", name: l ? l.name : capital(g.label), a: Date.parse(g.from), b: Date.parse(g.to), lane: -1, note: l ? mss((Date.parse(g.to) - Date.parse(g.from)) / 1000) + " before landing, not timed" : mss((Date.parse(g.to) - Date.parse(g.from)) / 1000) + " gap" });
   });
-  return out;
+  rows.sort((p, q) => p.a - q.a);
+  let reach = O;
+  const extra = [], jg = trace.gaps.filter(g => g.from).map(g => [Date.parse(g.from), Date.parse(g.to)]);
+  /* The time reached moves over any logged gap that begins where it stands. */
+  const skip = () => { let moved = true; while (moved) { moved = false; jg.forEach(([x, y]) => { if (x <= reach + 30000 && y > reach) { reach = y; moved = true; } }); } };
+  rows.forEach(r => { if (r.kind !== "gap") { skip(); if (r.a - reach >= 30000) extra.push({ kind: "gap", mp: "·", name: "Not logged", a: reach, b: r.a, lane: -1, note: mss((r.a - reach) / 1000) + " gap, activity unknown" }); reach = Math.max(reach, r.b); } });
+  rows.push(...extra); rows.sort((p, q) => p.a - q.a);
+  /* Overlapping work is shaded; the first row of a pair carries a rule above it. */
+  const live = rows.filter(r => r.kind !== "gap");
+  live.forEach(r => { r.par = live.some(o => o !== r && o.a < r.b - 1000 && o.b > r.a + 1000); });
+  rows.forEach((r, i) => { r.first = r.par && !(rows[i - 1] && rows[i - 1].par); });
+  /* A station that did not run stays a row, before the first later row. */
+  trace.lanes.forEach((l, i) => {
+    if (l.segments.length || claimed.has(i)) return;
+    const at = rows.findIndex(r => r.lane > i);
+    rows.splice(at < 0 ? rows.length : at, 0, { kind: "none", mp: l.mp, name: l.name, lane: i, note: l.none || "not timed" });
+  });
+  /* Each step's attempts: the first completed one is compared with the period, a repeat is only in this change. */
+  const seen = new Set();
+  rows.forEach(r => {
+    if (!r.cmp || r.kind === "fail" || r.kind === "gap") return;
+    const key = r.cmp + "|" + (r.k || "");
+    r.repeat = seen.has(key); seen.add(key);
+  });
+  return { rows, O };
 }
 
 function renderTrace() {
-  const svg = document.getElementById("trace-svg"), list = document.getElementById("trace-list");
-  const sub = document.getElementById("trace-sub"), tag = document.getElementById("trace-tag"), cmpEl = document.getElementById("trace-cmp");
+  const chart = document.getElementById("trace-chart"), head = document.getElementById("trace-head");
+  const note = document.getElementById("trace-note"), tag = document.getElementById("trace-tag"), pick = document.getElementById("trace-period");
   if (!trace) {
-    svg.setAttribute("viewBox", "0 0 340 40");
-    svg.innerHTML = '<text x="0" y="24">No change with complete timing data is logged yet</text>';
-    list.innerHTML = ""; cmpEl.innerHTML = ""; tag.textContent = "not recorded yet";
+    chart.innerHTML = '<p class="trace-key">No change with complete timing data is logged yet</p>';
+    head.innerHTML = ""; note.innerHTML = ""; tag.textContent = "not recorded yet";
     return;
   }
-  const start = Date.parse(trace.start), end = Date.parse(trace.end), total = (end - start) / 1000;
-  const legs = traceLegs(), O = legs[0].a;
-  const wins = traceWindows(), ctl = document.getElementById("trace-ctl");
-  if (!ctl.children.length) {
-    ctl.innerHTML = `<span>Compare with</span>` + wins.map((w, i) => `<label class="trace-chk"><input type="checkbox" data-win="${i}"${TRACE_WIN.on[i] ? " checked" : ""}><svg class="trace-sw" viewBox="0 0 22 8" aria-hidden="true"><line x1="0" y1="4" x2="22" y2="4" stroke="${TRACE_COL[i]}" stroke-width="3"/></svg>${esc(w.label)}</label>`).join("");
-    ctl.addEventListener("change", e => { TRACE_WIN.on[Number(e.target.dataset.win)] = e.target.checked; renderTrace(); });
+  const periods = tracePeriods();
+  if (!pick.options.length) {
+    pick.innerHTML = `<option value="-1">Current process only</option>` + periods.map((p, i) => `<option value="${i}">${esc(p.name)}</option>`).join("");
+    pick.addEventListener("change", () => { traceState.period = Number(pick.value); renderTrace(); });
   }
-  const picked = wins.map((w, i) => i).filter(i => TRACE_WIN.on[i]), win = picked.length ? wins[picked[0]] : null;
-  const comps = picked.map(k => ({ k, run: traceComposite(legs, wins[k]) }));
-  document.getElementById("trace-title").textContent = `One change, edit to live · #${trace.pr} · ${dayLabel(Date.parse(trace.date + "T00:00:00Z"))} · seconds from the first leg`;
-  sub.textContent = `${trace.title}. First make ready to live ${dur(total)}. Every station, MP 0 to MP 10, on one clock; a gap is drawn as a gap and named. ${trace.source}`;
-  const W = Math.max(340, Math.round(svg.parentElement.clientWidth - 36)), small = W < 520, LW = small ? 104 : 128, R = W - 12, T = 56, LANE = 44;
-  const curEnd = (end - O) / 1000, maxS = Math.max(curEnd, ...comps.map(c => c.run[c.run.length - 1].to));
-  const xOf = s => Math.min(R, LW + (s / maxS) * (R - LW));
-  const yOf = i => T + i * LANE + 18;
-  const H = T + trace.lanes.length * LANE + 22;
-  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
-  /* Each leg against the first checked window; the two that changed most (10 s or more) are marked. */
-  const deltas = new Map();
-  if (win) legs.forEach(g => { const r = traceDelta(g.s, win); if (r) deltas.set(g.s, r); });
-  const top = new Set(Array.from(deltas.entries()).filter(([, r]) => !r.same && Math.abs(r.d) >= 10).sort((p, q) => Math.abs(q[1].d) - Math.abs(p[1].d)).slice(0, 2).map(p => p[0]));
-  const sgn = d => (d < 0 ? "−" : "+") + dur(Math.abs(d));
-  let out = "";
-  /* The clock: elapsed time from the first leg, a tick each 10 minutes. */
-  for (let t = 0; t <= maxS; t += 600) {
-    out += `<line x1="${xOf(t).toFixed(1)}" y1="${T - 4}" x2="${xOf(t).toFixed(1)}" y2="${H - 18}" stroke="var(--chart-grid)"/><text class="pt-tick" x="${xOf(t).toFixed(1)}" y="${H - 4}" text-anchor="${t ? "middle" : "start"}">${t / 60} min</text>`;
+  const per = traceState.period >= 0 ? periods[traceState.period] : null;
+  document.getElementById("trace-period-info").textContent = per ? per.info : "";
+  const { rows, O } = traceRows(), total = (Date.parse(trace.end) - O) / 1000, len = r => (r.b - r.a) / 1000;
+  document.getElementById("trace-title").textContent = `One change, edit to live · #${trace.pr} · ${dayLabel(Date.parse(trace.date + "T00:00:00Z"))}`;
+  document.getElementById("trace-sub").textContent = `${trace.title}. One clock from the first check; read down in start order.`;
+  /* The period's median for a row that has one: the first completed attempt of a step with at least BT.MIN_N points. */
+  rows.forEach(r => {
+    r.x = null;
+    if (!per || !r.cmp || r.kind === "fail" || r.repeat) return;
+    const x = BT.span(r.cmp, per.from, per.to, r.k);
+    r.x = x && x.n >= BT.MIN_N ? x : null;
+    r.xn = x ? x.n : 0;
+  });
+  const matched = rows.filter(r => r.x);
+  const limit = Math.ceil(Math.max(total, ...matched.map(r => (r.a - O) / 1000 + Math.round(r.x.median))) / 300) * 300;
+  const pct = s => (100 * s / limit).toFixed(2) + "%";
+  /* The headline: the total and where the time went; with a period, measured steps against measured steps only. */
+  const wait = rows.find(r => r.kind === "wait"), gates = rows.filter(r => r.cmp === "ready-golden-build" && r.kind !== "fail");
+  const failedGate = rows.find(r => r.kind === "fail");
+  let why = "";
+  const gateNo = gates.map(g => g.s.label.replace(/^gate /, ""));
+  if (wait && gates.length) why = `The Windows slot wait took <b>${mss(len(wait))}</b> (${Math.round(100 * len(wait) / total)}%). ${failedGate ? esc(failedGate.name.split(" · ")[0]) + " then failed. " : ""}${gates.length > 1 ? "Gates " + gateNo.join(" and ") : "The gate"} took <b>${mss(gates.reduce((t, g) => t + len(g), 0))}</b>${gates.length > 1 ? " together" : ""}.`;
+  let vs = "";
+  if (per) {
+    const sp = matched.reduce((t, r) => t + Math.round(r.x.median), 0), sc = matched.reduce((t, r) => t + Math.round(len(r)), 0), d = sc - sp;
+    const missing = Array.from(new Set(rows.filter(r => !r.x && !r.repeat && r.kind !== "gap" && r.kind !== "none" && r.kind !== "fail").map(r => r.name.replace(/\s+(·\s+)?(run\s+)?\d+$/, ""))));
+    vs = `<p class="trace-vs"><b>Measured steps:</b> ${esc(per.name)} <b>${mss(sp)}</b> against #${trace.pr} <b>${mss(sc)}</b>, difference <b class="${d < 0 ? "d-fast" : d > 0 ? "d-slow" : ""}">${sgnMss(d)}</b>${d ? `, #${trace.pr} ${d < 0 ? "shorter" : "longer"}` : ""}. Only the ${matched.length} steps both sides have are added; each retry and the failed gate are left out.</p>` +
+      (missing.length ? `<p class="trace-vs">Not in the period data: ${esc(missing.join(", "))}.</p>` : "");
   }
-  /* The gaps of this change: a shaded band down every lane, its name above, numbered on a narrow chart. */
-  const gaps = trace.gaps.map(g => ({ from: g.from ? Date.parse(g.from) : -Infinity, to: Date.parse(g.to), name: g.label })).filter(g => g.to > O);
-  gaps.forEach((g, i) => {
-    const x1 = xOf(Math.max(0, (g.from - O) / 1000)), w = Math.max(2, xOf((g.to - O) / 1000) - x1), row = i % 2;
-    out += `<rect class="pt-gap" x="${x1.toFixed(1)}" y="${T - 4}" width="${w.toFixed(1)}" height="${H - 18 - T + 4}"><title>${esc(g.name)}, ${dur((g.to - Math.max(g.from, O)) / 1000)}</title></rect>`;
-    const label = small ? String(i + 1) : g.name, tx = Math.min(R - 4, Math.max(LW + 2, x1 + w / 2));
-    out += `<text class="pt-gap-label" x="${tx.toFixed(1)}" y="${14 + row * 18}" text-anchor="middle">${esc(label)}</text><line x1="${(x1 + w / 2).toFixed(1)}" y1="${20 + row * 18}" x2="${(x1 + w / 2).toFixed(1)}" y2="${T - 4}" stroke="var(--chart-line)" stroke-dasharray="2 3"/>`;
-  });
-  trace.lanes.forEach((ln, i) => {
-    const y = yOf(i);
-    out += `<text class="pt-tick" x="0" y="${y - 3}">${esc(ln.mp)}</text><text x="0" y="${y + 11}">${esc(ln.name)}</text><line x1="${LW}" y1="${y}" x2="${R}" y2="${y}" stroke="var(--chart-line)" stroke-width="1.5"/>`;
-    if (!ln.segments.length) out += `<text class="pt-tick" x="${LW + 8}" y="${y - 7}">${esc(ln.none || "not timed")}</text>`;
-  });
-  /* One string: each leg runs along its station's row; a connector joins its end to the start of the next leg. Each element is
-     [from s, to s, row] with the connector dashed when the time between the legs is not measured. */
-  const string = (items, col, width, dy, name) => {
-    let s = "";
-    items.forEach((g, n) => {
-      const y = yOf(g.leg.i) + dy, x1 = xOf(g.from), x2 = Math.max(x1 + 1.5, xOf(g.to)), p = items[n - 1];
-      if (p) {
-        const fx = Math.min(p.to, g.from);
-        s += `<line x1="${xOf(fx).toFixed(1)}" y1="${yOf(p.leg.i) + dy}" x2="${x1.toFixed(1)}" y2="${y}" stroke="${col}" stroke-width="${width}"${g.dashGap ? ' stroke-dasharray="5 4"' : ""}><title>${esc(name)}: ${g.dashGap ? g.gapNote : "next leg"}, ${dur(Math.max(0, g.from - fx))}</title></line>`;
-      }
-      if (g.top) s += `<line x1="${x1.toFixed(1)}" y1="${y}" x2="${x2.toFixed(1)}" y2="${y}" stroke="${col}" stroke-opacity="0.28" stroke-width="${width + 9}" stroke-linecap="round"/>`;
-      s += `<line x1="${x1.toFixed(1)}" y1="${y}" x2="${x2.toFixed(1)}" y2="${y}" stroke="${g.failed ? "var(--danger)" : col}" stroke-width="${width + 1}" stroke-linecap="round"${g.dashLeg ? ' stroke-dasharray="4 3"' : ""}><title>${esc(name)}: ${esc(g.leg.l.name)} ${esc(g.leg.s.label)}, ${dur(g.to - g.from)}${g.dashLeg ? ", not measured, same length as this change" : ""}</title></line>`;
-    });
-    return s;
-  };
-  comps.forEach((c, n) => {
-    const items = c.run.map((g, m) => {
-      const gapNote = g.gapMeasured ? "" : "not measured, same length as this change";
-      return { from: g.from, to: g.to, leg: g.leg, dashLeg: !g.measured, dashGap: m > 0 && !g.gapMeasured && traceDashed(g.leg, legs[m - 1], gaps), gapNote };
-    });
-    out += string(items, TRACE_COL[c.k], 2, 4 + n * 3, wins[c.k].label);
-  });
-  /* This change: the strongest string. Dashed where the time between legs was not logged. */
-  const cur = legs.map((g, m) => ({ from: (g.a - O) / 1000, to: (g.b - O) / 1000, leg: g, failed: g.s.failed, top: top.has(g.s), dashGap: m > 0 && traceDashed(g, legs[m - 1], gaps), gapNote: "not timed" }));
-  out += string(cur, "var(--text)", 2.5, 0, "This change");
-  /* The change in seconds beside each compared leg, when there is room before the next thing in the row. */
-  const lastEnd = new Map();
-  cur.forEach(g => {
-    const r = deltas.get(g.leg.s), isTop = top.has(g.leg.s);
-    if (!r || (small && !isTop)) return;
-    const y = yOf(g.leg.i), label = r.same ? "±0" : sgn(r.d), tw = label.length * 8 + 8, x2 = xOf(g.to), tx = x2 + 5;
-    const cls = `pt-delta ${r.same ? "is-same" : r.d < 0 ? "is-fast" : "is-slow"}${isTop ? " is-top" : ""}`;
-    if (tx > (lastEnd.get(g.leg.i) || 0)) {
-      if (tx + tw <= R) { out += `<text class="${cls}" x="${tx.toFixed(1)}" y="${y - 8}">${label}</text>`; lastEnd.set(g.leg.i, tx + tw); }
-      else if (xOf(g.from) - 5 - tw > (lastEnd.get(g.leg.i) || 0)) { out += `<text class="${cls}" x="${(xOf(g.from) - 5).toFixed(1)}" y="${y - 8}" text-anchor="end">${label}</text>`; lastEnd.set(g.leg.i, xOf(g.from)); }
+  head.innerHTML = `<div class="trace-top"><div><p class="trace-why">${why}</p></div><div class="trace-total"><b>${mss(total)}</b><small>first check to live</small></div></div>${vs}`;
+  /* The chart. */
+  const ticks = Array.from({ length: limit / 300 + 1 }, (_, i) => i * 300);
+  const cols = per ? " has-med" : "";
+  const cell = (c, t) => `<span class="ec-c ${c}" role="cell">${t}</span>`;
+  const place = (r, endS) => endS > limit * 0.62 ? `right:calc(${pct(limit - (r.a - O) / 1000)} + 9px)` : `left:calc(${pct(endS)} + 9px)`;
+  let html = `<div class="ec-row ec-head${cols}" role="row"><span class="ec-c" role="columnheader">MP</span><span class="ec-c" role="columnheader">Station / attempt</span><span class="ec-c ec-num" role="columnheader">Start</span><span class="ec-c ec-num" role="columnheader">Length</span>${per ? '<span class="ec-c ec-num" role="columnheader">Median</span><span class="ec-c ec-num" role="columnheader">n</span>' : ""}<div class="ec-track" role="columnheader">${ticks.map(t => `<span class="ec-axis" style="left:${pct(t)}">${t / 60}${t ? "" : " min"}</span>`).join("")}</div></div>`;
+  rows.forEach(r => {
+    const s0 = r.a == null ? 0 : (r.a - O) / 1000, l = r.a == null ? 0 : len(r);
+    let med = "", n = "";
+    if (per) {
+      if (r.x) { med = mss(r.x.median); n = r.x.n; }
+      else if (r.kind === "none") med = "";
+      else if (r.kind === "gap" || r.kind === "fail" || r.repeat) med = '<span class="ec-only">only here</span>';
+      else { med = '<span class="ec-only">no data</span>'; n = r.xn ? r.xn : ""; }
     }
+    let bars = "";
+    if (r.kind === "none") bars = `<span class="ec-tag" style="left:9px">${esc(r.note)}</span>`;
+    else {
+      bars = `<i class="ec-bar ${r.kind}" style="left:${pct(s0)};width:${pct(l)}" title="${esc(r.name)}: ${mss(s0)} to ${mss(s0 + l)}${r.s && r.s.detail ? ". " + esc(r.s.detail) : ""}"></i>`;
+      if (r.x) bars += `<i class="ec-bar ec-med${r.x.median < 1 ? " zero" : ""}" style="left:${pct(s0)};width:${pct(Math.round(r.x.median))}" title="${esc(per.name)} median ${mss(r.x.median)}, n ${r.x.n}"></i>`;
+      const endS = Math.max(s0 + l, r.x ? s0 + r.x.median : 0);
+      if (r.note) bars += `<span class="ec-tag" style="${place(r, endS)}">${esc(r.note)}</span>`;
+    }
+    html += `<div class="ec-row ${r.kind}${r.par ? " parallel" : ""}${r.first ? " first" : ""}${cols}" role="row">${cell("ec-mp", esc(r.mp))}<b class="ec-c ec-name" role="cell">${esc(r.name)}</b>${cell("ec-num", r.a == null ? "" : mss(s0))}${cell("ec-num", r.a == null ? "" : mss(l))}${per ? cell("ec-num", med) + cell("ec-num", n) : ""}<div class="ec-track" role="cell">${bars}</div></div>`;
   });
-  svg.innerHTML = out;
-  svg.setAttribute("aria-label", `Change #${trace.pr} from first make ready to live, ${dur(total)}, one string through the stations. ` + trace.lanes.map(l => `${l.mp} ${l.name}: ${l.segments.length ? l.segments.map(s => { const r = deltas.get(s); return s.label + " " + dur((Date.parse(s.to) - Date.parse(s.from)) / 1000) + (r ? ", " + (r.same ? "about the same as" : sgn(r.d) + " against") + " the earlier median" : ""); }).join(", ") : l.none || "not timed"}`).join("; ") + ". Gaps: " + trace.gaps.map(g => g.label).join(", "));
-  /* The key, one entry per string; then what changed in words: one row per compared leg, then the legs with nothing to compare. */
-  const crossNote = sg => sg.cmp === "ready-checks" && win && win.from < Date.parse(BT.CHECKS_CHANGE.ts) && win.to > Date.parse(BT.CHECKS_CHANGE.ts) ? "This window spans #" + BT.CHECKS_CHANGE.pr + ", which cut the checks step from about 50 s to 14 s: the median is mostly the longer step." : "";
-  const swatch = (col, w) => `<svg class="trace-sw" viewBox="0 0 22 8" aria-hidden="true"><line x1="0" y1="4" x2="22" y2="4" stroke="${col}" stroke-width="${w}"/></svg>`;
-  const key = `<li>${swatch("var(--text)", 3)}<b>This change, #${trace.pr}</b>: ${dur((legs[legs.length - 1].b - O) / 1000)} from the first leg to live</li>` +
-    comps.map(c => `<li>${swatch(TRACE_COL[c.k], 3)}<b>${esc(wins[c.k].label)}</b>: median run, ${dur(c.run[c.run.length - 1].to)} end to end</li>`).join("");
-  const rows = [], skipped = [];
-  legs.forEach(g => { const r = deltas.get(g.s); if (r) rows.push(Object.assign({ g }, { r })); else if (win && (g.s.cmp || g.s.failed)) skipped.push(g.l.mp + " " + g.l.name + " " + g.s.label + (g.s.failed ? " (failed, not compared)" : "")); });
-  cmpEl.innerHTML = `<ul class="trace-keylist">${key}</ul>` + (win ? `<p class="trace-key">Each coloured string is a <b>median run made from per-leg medians</b>, not one real run: the same legs and waits as this change in the same order, each at its median for the window. Dashed: not measured, same length as this change, so it shows no difference. Review or lane, land, the website deploy, the gaps between runs and the rework are not measured in the feed. The number beside a leg is this change against the first ticked window: <span class="pt-delta is-fast">faster</span> or <span class="pt-delta is-slow">slower</span>. Mac steps are not split by path; GitHub legs are the full path; gate legs are compared with runs that built the gate.</p>` : `<p class="trace-key">Tick a window above to draw a median run over this change.</p>`) +
-    (win && rows.length ? `<div class="tbl-scroll" tabindex="0" role="region" aria-label="This change against earlier runs"><table class="ledger"><thead><tr><th>Leg</th><th class="num">This change</th><th class="num">${esc(win.label)}, median</th><th class="num">Difference</th></tr></thead><tbody>${rows.map(({ g, r }) => `<tr${top.has(g.s) ? ' class="is-top"' : ""}><td><span class="step-title">${esc(g.l.mp)} · ${esc(g.l.name)}</span><span class="step-desc">${esc(g.s.label)}${crossNote(g.s) ? " · " + esc(crossNote(g.s)) : ""}</span></td><td class="num">${dur(r.len)}</td><td class="num">${dur(r.x.median)}<span class="step-desc">n ${r.x.n}</span></td><td class="num ${r.same ? "" : r.d < 0 ? "d-fast" : "d-slow"}">${r.same ? "about the same" : sgn(r.d) + (r.d < 0 ? " faster" : " slower")}</td></tr>`).join("")}</tbody></table></div>` : win ? `<p class="trace-key">No leg of this change has enough runs in the first ticked window.</p>` : "") +
-    (skipped.length ? `<p class="trace-key">No runs to compare in the first ticked window: ${esc(Array.from(new Set(skipped)).join("; "))}.</p>` : "");
-  /* The same facts as a table: segments and gaps in time order. */
-  const events = [], allGaps = trace.gaps.map(g => ({ from: g.from ? Date.parse(g.from) : start, to: Date.parse(g.to), name: g.label, open: !g.from }));
-  trace.lanes.forEach(l => l.segments.forEach(s => events.push({ at: Date.parse(s.from), kind: l.mp + " · " + l.name, label: s.label + (s.failed ? " (failed)" : ""), from: s.from, to: s.to, detail: s.detail || "" })));
-  allGaps.forEach((g, i) => events.push({ at: g.open ? start - 1 : g.from, kind: "Gap " + (i + 1), label: g.name, from: g.open ? null : new Date(g.from).toISOString(), to: new Date(g.to).toISOString(), detail: g.open ? "the first edit is not logged" : "" }));
-  trace.lanes.filter(l => !l.segments.length).forEach(l => events.push({ at: end, kind: l.mp + " · " + l.name, label: "not timed", from: null, to: null, detail: l.none || "" }));
-  events.sort((x, y) => x.at - y.at);
-  list.innerHTML = `<div class="tbl-scroll" tabindex="0" role="region" aria-label="The change in time order"><table class="ledger"><thead><tr><th>Station</th><th>What</th><th>UTC</th><th class="num">Length</th></tr></thead><tbody>${events.map(e => {
-    const len = e.from && e.to ? dur((Date.parse(e.to) - Date.parse(e.from)) / 1000) : /^Gap/.test(e.kind) ? "–" : "not timed";
-    const when = e.from && e.to ? hhmmss(Date.parse(e.from)) + " to " + hhmmss(Date.parse(e.to)) : e.to ? "to " + hhmmss(Date.parse(e.to)) : "–";
-    return `<tr><td><span class="step-title">${esc(e.kind)}</span></td><td>${esc(e.label)}${e.detail ? `<span class="step-desc">${esc(e.detail)}</span>` : ""}</td><td>${when}</td><td class="num">${len}</td></tr>`;
-  }).join("")}</tbody></table></div>`;
+  chart.style.setProperty("--ec-step", pct(300));
+  chart.innerHTML = html;
+  chart.setAttribute("aria-label", `Change #${trace.pr} from the first check to live, ${mss(total)}, one row per step or attempt in start order` + (per ? `, with the median of ${per.name}` : ""));
+  /* The key and the notes under the chart. */
+  const first = trace.gaps.find(g => !g.from);
+  const rebuilt = rows.some(r => r.s && /Start worked out/.test(r.s.detail || ""));
+  note.innerHTML = `<ul class="ec-key"><li><i class="ec-bar"></i>Work</li><li><i class="ec-bar wait"></i>Measured wait</li><li><i class="ec-bar gap"></i>Untimed gap</li><li><i class="ec-bar fail"></i>Failed</li><li><i class="ec-bar ec-key-par"></i>Ran together</li>${per ? '<li><i class="ec-bar ec-med"></i>Period median</li>' : ""}<li>Times in min:sec</li></ul>` +
+    `<p class="trace-key">Shaded pairs ran together and count once in the total. Dashed bars show elapsed time with no logged activity. ${first ? "Editing began at an unknown time. " : ""}${rebuilt ? "Some starts were worked out from the run start and the logged step lengths. " : ""}${esc(trace.source)}</p>` +
+    (per ? `<p class="trace-key">The median is the middle value of ${esc(per.name)} (${esc(per.info)}), drawn from the start of the same row; n counts the runs. A step needs at least ${BT.MIN_N} runs to show a median. Mac steps are not split by path; GitHub steps are the full path; the gate is compared with runs that built it. The period ends before #${trace.pr} started.</p>` : "");
 }
 
 /* ==========================================================================
@@ -2462,7 +2460,7 @@ BT.onLoad(renderAll);
 let plotW = 0;
 function fitStringline() {
   const w = document.getElementById("trace-wrap").clientWidth;
-  if (w && w !== plotW) { plotW = w; renderTrace(); renderTimeline(); }
+  if (w && w !== plotW) { plotW = w; renderTimeline(); }
 }
 new ResizeObserver(fitStringline).observe(document.getElementById("trace-wrap"));
 fitStringline();
@@ -2499,7 +2497,6 @@ html:root[data-theme=dark]{--chart-label-ink:var(--hq-06161a);--chart-line:var(-
 .range-bar select,.controls-row select{font:inherit;font-size:14px;min-height:36px;padding:4px 10px;border:1px solid var(--border-strong);border-radius:2px;background:var(--surface);color:var(--text)}
 .range-note,.cmp-n{font-weight:400;color:var(--text-muted);font-size:13px}
 #timeline-pane,#compare-pane{margin-top:var(--gap)}
-#trace-list{padding-top:8px}
 
 /* CI time tile, branch matrix: full run (code) above docs only (sample, amber); PR and main side by side in each half. */
 @media(min-width:1101px){.instruments.measures{grid-template-columns:minmax(0,2fr) repeat(3,minmax(0,1fr))}}
@@ -2518,30 +2515,51 @@ html:root[data-theme=dark]{--chart-label-ink:var(--hq-06161a);--chart-line:var(-
 .mx-cmp{font-size:12px;color:var(--text-soft)}
 .mx-cmp b{color:var(--ink);font-family:var(--font-mono)}
 .mx-foot{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--text-muted);margin-top:6px}
-/* Make ready, parallel tracks: one lane per step on the clock of one logged run. */
-.pt-wrap{padding:6px 18px 12px}
-.pt-svg{display:block;width:100%;height:auto}
-.pt-svg text{font:12px var(--font-body);fill:var(--text)}
-.pt-svg .pt-tick{font:11px var(--font-mono);fill:var(--text-muted)}
-.trace-ctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:0 18px 8px;font-size:14px;font-weight:700;color:var(--text-soft)}
-.trace-chk{display:inline-flex;align-items:center;gap:8px;min-height:36px;cursor:pointer}
-.trace-chk input{width:18px;height:18px}
-.pt-svg text.pt-delta{font:700 12px var(--font-mono)}
-.pt-delta.is-fast{fill:var(--ok-text);color:var(--ok-text)}
-.pt-delta.is-slow{fill:var(--danger-text);color:var(--danger-text)}
-.pt-delta.is-same{fill:var(--text-muted)}
-.pt-svg text.pt-delta.is-top{font-size:13px;text-decoration:underline}
-.trace-key{margin:6px 18px;font-size:13px;color:var(--text-soft)}
-.trace-key .pt-delta{font-weight:700}
-.trace-sw{width:26px;height:8px;vertical-align:middle;margin-right:6px}
-.trace-keylist{list-style:none;margin:6px 18px;padding:0;font-size:13px;color:var(--text-soft)}
-.trace-keylist li{margin:2px 0}
-.ledger tr.is-top td{background:var(--chart-active-band)}
-.ledger td.d-fast{color:var(--ok-text);font-weight:700}
-.ledger td.d-slow{color:var(--danger-text);font-weight:700}
-/* One change end to end: gaps are shaded bands, a failed run has a red outline, a station with no timing is muted. */
-.pt-svg .pt-gap{fill:var(--chart-grid);fill-opacity:.22;stroke:var(--chart-line);stroke-dasharray:4 3}
-.pt-svg .pt-gap-label{font:11px var(--font-mono);fill:var(--text-soft)}
+/* One change, edit to live: a grid of rows, the clock in the last column. A grid line each 5 minutes comes from --ec-step. */
+.trace-ctl{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:0 18px 8px;font-size:14px;font-weight:700;color:var(--text-soft)}
+.trace-ctl select{font:inherit;font-size:14px;min-height:36px;max-width:100%;padding:4px 10px;border:1px solid var(--border-strong);border-radius:2px;background:var(--surface);color:var(--text)}
+.trace-ctl small{font:400 12px var(--font-mono);color:var(--text-muted)}
+.trace-ctl+.inspector-body,#trace-note{padding-top:6px;padding-bottom:6px}
+.trace-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 24px}
+.trace-why,.trace-vs{margin:0 0 4px;font-size:14px;color:var(--text-soft)}
+.trace-total{text-align:right;font:700 21px var(--font-mono);color:var(--brand)}
+.trace-total small{display:block;font:700 11px var(--font-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--text-muted)}
+.trace-vs b.d-fast{color:var(--ok-text)}
+.trace-vs b.d-slow{color:var(--danger-text)}
+.trace-key{margin:6px 0;font-size:13px;color:var(--text-soft)}
+.ec{min-width:640px;font-variant-numeric:tabular-nums}
+.ec-row{display:grid;grid-template-columns:50px 190px 60px 60px minmax(220px,1fr);align-items:center;min-height:29px;padding:0 10px;border-bottom:1px solid var(--border)}
+.ec-row.has-med{grid-template-columns:50px 180px 60px 60px 78px 34px minmax(220px,1fr);min-height:36px}
+.ec-row .ec-c{min-width:0}
+.ec-mp{font:12px var(--font-mono);color:var(--text-muted)}
+.ec-name{font-size:14px}
+.ec-num{text-align:right;font:13px var(--font-mono);padding-right:6px}
+.ec-head{min-height:34px;background:var(--thead-bg);color:var(--thead-ink);font:700 11px var(--font-mono);letter-spacing:.06em;text-transform:uppercase}
+.ec-head .ec-mp{color:inherit}
+.ec-track{position:relative;align-self:stretch;margin-left:14px;background-image:linear-gradient(to right,var(--chart-grid) 1px,transparent 1px);background-size:var(--ec-step) 100%;border-right:1px solid var(--chart-grid)}
+.ec-head .ec-track{background:none}
+.ec-axis{position:absolute;top:50%;transform:translate(-50%,-50%);font:11px var(--font-mono);letter-spacing:0;text-transform:none}
+.ec-axis:first-child{transform:translate(0,-50%)}
+.ec-bar{position:absolute;display:block;top:50%;height:12px;margin-top:-6px;min-width:2px;background:var(--brand)}
+.ec-row.has-med .ec-bar{height:10px;top:11px;margin-top:0}
+.ec-row.has-med .ec-bar.ec-med{top:23px;height:6px}
+.ec-bar.wait{background:repeating-linear-gradient(120deg,var(--brass-bg) 0 4px,var(--brass) 4px 6px);border:1px solid var(--brass)}
+.ec-bar.gap{background:transparent;border:1px dashed var(--text-muted)}
+.ec-bar.fail{background:var(--danger)}
+.ec-bar.ec-med{background:var(--text-muted)}
+.ec-bar.ec-med.zero{width:7px!important;height:7px;background:none;border:1px solid var(--text-muted);border-radius:50%}
+.ec-tag{position:absolute;top:50%;transform:translateY(-50%);white-space:nowrap;font-size:13px;color:var(--text-soft)}
+.ec-row.has-med .ec-tag{top:11px;transform:translateY(-50%)}
+.ec-row.fail .ec-name,.ec-row.fail .ec-tag{color:var(--danger-text);font-weight:700}
+.ec-row.gap,.ec-row.none{background:var(--surface);color:var(--text-muted)}
+.ec-row.none{min-height:26px}
+.ec-row.parallel{background:var(--info-bg)}
+.ec-row.first{border-top:1px solid var(--info)}
+.ec-only{white-space:nowrap;font:11px var(--font-mono);color:var(--text-muted)}
+.ec-key{display:flex;flex-wrap:wrap;gap:6px 18px;list-style:none;margin:0 0 6px;padding:0;font-size:13px;color:var(--text-soft)}
+.ec-key li{display:flex;align-items:center;gap:7px}
+.ec-key .ec-bar{position:static;width:26px;margin:0;height:10px}
+.ec-key .ec-key-par{background:var(--info-bg);border:1px solid var(--info)}
 .st-btn-time+.st-btn-time{margin-top:0}
 .st-btn-time.is-none{color:var(--text-muted);font-weight:400}
 .st-btn[aria-pressed="true"] .st-btn-time.is-none{color:var(--btn-ink)}
