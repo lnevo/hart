@@ -298,11 +298,6 @@ def index(files: Files | Path | str | None = None) -> Index:
     return out
 
 
-def at(row: MasterRow | Mapping[str, str], files: Files | Path | str | None = None) -> str:
-    """Where a master row is, for a message: "devices_field.csv: Track 12 (level 1, block)" (Index.where)."""
-    return index(files).where(row)
-
-
 def read_dictionary(path: Path) -> dict[str, str]:
     """{column: description} of devices.columns.csv; DevicesError unless the header is column,file,description (with or
     without check_data.py's rule columns), every master column once, each described, and its file column_file's."""

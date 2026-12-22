@@ -84,3 +84,7 @@ docs/data/site_sources.columns.csv,factory/data/site_sources.columns.csv,W2 2026
 docs/data/site_sources.csv,factory/data/site_sources.csv,W2 2026-12-13
 docs/data/prototype_tracks.columns.csv,jmri/layouts/hart/data/prototype_tracks.columns.csv,W2 2026-12-13
 docs/data/prototype_tracks.csv,jmri/layouts/hart/data/prototype_tracks.csv,W2 2026-12-13
+tools/ops/lib/hart_paths.py,tools/hartlib/src/hartlib/core/paths.py,hartlib move 2026-12-22
+tools/ops/lib/hart_hosts.py,tools/hartlib/src/hartlib/control/hosts.py,hartlib move 2026-12-22
+jmri/layout_paths.py,tools/hartlib/src/hartlib/layout/paths.py,hartlib move 2026-12-22
+tools/hartlib/src/hartlib/paths.py,tools/hartlib/src/hartlib/core/paths.py,flat paths module split 2026-12-22
