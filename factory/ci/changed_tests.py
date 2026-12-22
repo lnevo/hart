@@ -47,18 +47,23 @@ SCANS = (
     "factory/audit/tests/test_jmri_process_patterns.py",
     "www/scripts/tests/test_repo_guide_page.py",  # why: the repo guide counts each folder's scripts (#3025)
 )
-# why: every test run reads these (CI, runner, driver, pins, Python; tests run make, which includes factory/mk/*.mk)
-EVERYTHING_EXACT = frozenset({"factory/check.sh", ".python-version", "Makefile"})
+# why: every test run reads these (the CI workflow and runner, the checks' driver, the pins and the Python)
+EVERYTHING_EXACT = frozenset({"factory/check.sh", ".python-version"})
 EVERYTHING_UNDER = (".github/", "factory/ci/")
+# why: data under factory/ci/ that only spreads the jobs over the shards; the tests that name it cover it
+NOT_EVERYTHING = frozenset({"factory/ci/shard_weights.tsv"})
+# why: Python runs hartlib/__init__.py for every import of hartlib, which nearly every test makes
+HARTLIB_INIT = "tools/hartlib/src/hartlib/__init__.py"
+MAKE_FILES = re.compile(r"^(?:Makefile|factory/mk/[^/]+\.mk)$")
+# why: a test that runs make (["make", ...] or a "make -n" command line) reads the Makefile and each .mk it includes
+RUNS_MAKE = re.compile(r"""[\[(,]\s*["']make["']|["']make\s+-[nC-]|(?<![\w.-])factory/mk(?![\w-])""")
 
 
 def everything_reason(path: str) -> str:
     name = Path(path).name
     if path in EVERYTHING_EXACT or name == "conftest.py" or name.startswith("requirements"):
         return path
-    if path.startswith("factory/mk/") and path.endswith(".mk"):
-        return f"{path} (the Makefile includes it)"
-    if path.startswith(EVERYTHING_UNDER) and "/tests/" not in path:
+    if path.startswith(EVERYTHING_UNDER) and "/tests/" not in path and path not in NOT_EVERYTHING:
         return path
     return ""
 
@@ -203,17 +208,23 @@ def mentions(path: str, shared: Collection[str]) -> tuple[str, re.Pattern[str]]:
 
 
 def callers(path: str, scripts: dict[str, str], shared: Collection[str]) -> list[str]:
-    # why: tests run a script that runs or sources the changed file (sync_hart_package.sh runs deploy/gate.sh)
-    # why: the scripts naming it, then shell scripts naming those in turn; a .py caller's callers stay out (prose)
+    # why: a test runs a script that runs the changed file (deploy/gate.sh runs the flag script): scripts naming it
+    token, pattern = mentions(path, shared)
+    direct = {rel for rel, text in scripts.items() if rel != path and token in text and pattern.search(text)}
+    return sorted(direct | {s for rel in direct | {path} if rel.endswith(".sh") for s in sourcing(rel, scripts)})
+
+
+def sourcing(path: str, scripts: dict[str, str]) -> set[str]:
+    # why: a sourced file runs inside every script that sources it, and in theirs in turn
     seen, todo = {path}, [path]
     while todo:
-        token, pattern = mentions(todo.pop(), shared)
+        name = re.escape(Path(todo.pop()).name)
+        line = re.compile(rf"^\s*(?:source|\.)\s+[^\n;|&]*(?<![\w.-]){name}(?![\w-])", re.M)
         for rel, text in scripts.items():
-            if rel not in seen and token in text and pattern.search(text):
+            if rel.endswith(".sh") and rel not in seen and line.search(text):
                 seen.add(rel)
-                if rel.endswith(".sh"):
-                    todo.append(rel)
-    return sorted(seen - {path})
+                todo.append(rel)
+    return seen - {path}
 
 
 def fallback(path: str, tests: list[str]) -> list[str] | None:
@@ -314,7 +325,12 @@ def select(
         if hits is None:
             out.everything = f"{p} (no test names it and no folder above it holds tests)"
             return out
+        if MAKE_FILES.match(p):
+            hits += [t for t, text in texts.items() if RUNS_MAKE.search(text)]
         if Path(p).name == "__init__.py" and (hints.fan is None or p in hints.fan):
+            if p == HARTLIB_INIT:
+                out.everything = f"{p} (an executable statement changed; every hartlib import runs it)"
+                return out
             pkg = Path(p).parent.as_posix() + "/"
             hits += [t for t, (closure, _) in memo.items() if any(f.startswith(pkg) for f in closure)]
         found |= set(hits)

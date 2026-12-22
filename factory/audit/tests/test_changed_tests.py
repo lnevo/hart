@@ -153,10 +153,12 @@ class Everything(unittest.TestCase):
             "ops/hart-ops/requirements-dev.txt",
             ".python-version",
             "tools/hosts/tests/conftest.py",
-            "Makefile",
-            "factory/mk/checks.mk",
         ):
             self.assertTrue(CT.everything_reason(path), path)
+
+    def test_the_makefile_and_shard_weights_do_not(self) -> None:
+        for path in ("Makefile", "factory/mk/checks.mk", "factory/ci/shard_weights.tsv"):
+            self.assertEqual(CT.everything_reason(path), "", path)
 
     def test_tests_of_the_ci_folder_and_the_shared_library_do_not(self) -> None:
         # why: hartlib reaches tests by import, which import_closure follows (lead's order F); its root.py selects 816
@@ -226,17 +228,29 @@ class ShellAndJs(Repo):
 
 
 class Callers(Repo):
-    def test_a_script_run_by_a_script_a_test_runs_brings_that_test(self) -> None:
+    def test_the_scripts_that_name_a_changed_file_bring_their_tests_and_stop_there(self) -> None:
         self.write(
             {
                 "tools/h/flag.sh": "true\n",
                 "tools/h/deploy/gate.sh": '"$ROOT/tools/h/flag.sh" guard || exit 1\n',
                 "tools/h/sync.sh": "./tools/h/deploy/gate.sh\n",
+                "tools/h/tests/test_gate.py": "GATE = ROOT / 'tools/h/deploy/gate.sh'\n",
                 "tools/h/tests/test_sync.py": "SYNC = ROOT / 'tools/h/sync.sh'\n",
+            }
+        )
+        self.assertEqual(self.picked(["tools/h/flag.sh"]), ["tools/h/tests/test_gate.py"])
+
+    def test_a_sourced_file_passes_on_to_the_scripts_that_source_its_sourcers(self) -> None:
+        self.write(
+            {
+                "tools/h/lib.sh": "f() { :; }\n",
+                "tools/h/common.sh": '. "$DIR/lib.sh"\n',
+                "tools/h/deploy.sh": 'source "$DIR/common.sh"\n',
+                "tools/h/tests/test_deploy.py": "run(['bash', 'tools/h/deploy.sh'])\n",
                 "tools/h/tests/test_other.py": "x = 1\n",
             }
         )
-        self.assertEqual(self.picked(["tools/h/flag.sh"]), ["tools/h/tests/test_sync.py"])
+        self.assertEqual(self.picked(["tools/h/lib.sh"]), ["tools/h/tests/test_deploy.py"])
 
     def test_a_data_file_brings_the_tests_of_the_script_that_names_it(self) -> None:
         self.write(
@@ -307,33 +321,54 @@ class Packages(unittest.TestCase):
 
 
 class PackageEdits(Repo):
-    INIT = "tools/hartlib/src/hartlib/__init__.py"
+    INIT = "tools/hartlib/src/hartlib/core/__init__.py"
     FILES = {
-        INIT: '"""Doc."""\n__all__ = ["root"]\nX = 1\n',
-        "tools/hartlib/src/hartlib/core/__init__.py": "",
+        "tools/hartlib/src/hartlib/__init__.py": '"""Doc."""\nX = 1\n',
+        INIT: '"""Doc."""\n__all__ = ["paths"]\nX = 1\n',
         "tools/hartlib/src/hartlib/core/paths.py": "ROOT = 1\n",
         "factory/a/tests/test_mod.py": "import hartlib.core.paths\n",
         "factory/a/tests/test_from.py": "from hartlib.core.paths import ROOT\n",
-        "factory/a/tests/test_pkg.py": "from hartlib import X\n",
+        "factory/a/tests/test_pkg.py": "from hartlib.core import X\n",
         "factory/a/tests/test_other.py": "x = 1\n",
     }
 
-    def edit(self, text: str) -> list[str]:
+    def edit(self, rel: str, text: str) -> CT.Needs:
         self.write(self.FILES)
         base = self.commit()
-        self.write({self.INIT: text})
+        self.write({rel: text})
         tree = self.commit()
-        return CT.needs(tree, base, self.root, graph=lambda root: NO_MAP).tests
+        return CT.needs(tree, base, self.root, graph=lambda root: NO_MAP)
 
     def test_a_docstring_or_all_edit_brings_only_the_direct_importers(self) -> None:
-        for text in ('"""Docs."""\n__all__ = ["root"]\nX = 1\n', '"""Doc."""\n__all__ = ["root", "y"]\nX = 1\n'):
-            self.assertEqual(self.edit(text), ["factory/a/tests/test_pkg.py"], text)
+        for text in ('"""Docs."""\n__all__ = ["paths"]\nX = 1\n', '"""Doc."""\n__all__ = ["paths", "y"]\nX = 1\n'):
+            self.assertEqual(self.edit(self.INIT, text).tests, ["factory/a/tests/test_pkg.py"], text)
 
     def test_an_added_statement_brings_every_submodule_importer(self) -> None:
         self.assertEqual(
-            self.edit('"""Doc."""\n__all__ = ["root"]\nX = 1\nY = 2\n'),
+            self.edit(self.INIT, '"""Doc."""\n__all__ = ["paths"]\nX = 1\nY = 2\n').tests,
             ["factory/a/tests/test_from.py", "factory/a/tests/test_mod.py", "factory/a/tests/test_pkg.py"],
         )
+
+    def test_a_statement_in_hartlibs_own_init_runs_everything_and_its_docstring_does_not(self) -> None:
+        top = "tools/hartlib/src/hartlib/__init__.py"
+        self.assertIn(top, self.edit(top, '"""Doc."""\nX = 2\n').everything)
+        self.assertEqual(self.edit(top, '"""Docs."""\nX = 1\n').everything, "")
+
+
+class Make(Repo):
+    def test_a_makefile_change_brings_the_tests_that_run_make(self) -> None:
+        self.write(
+            {
+                "Makefile": "include factory/mk/a.mk\n",
+                "factory/mk/a.mk": "x:\n\ttrue\n",
+                "factory/a/tests/test_list.py": 'run(["make", "-n", "x"])\n',
+                "factory/a/tests/test_line.py": "sh('make -n x')\n",
+                "factory/a/tests/test_prose.py": "# make ready opens the PR\n",
+            }
+        )
+        want = ["factory/a/tests/test_line.py", "factory/a/tests/test_list.py"]
+        self.assertEqual(self.picked(["factory/mk/a.mk"]), want)
+        self.assertEqual(self.picked(["Makefile"]), want)
 
 
 class Untracked(Repo):
