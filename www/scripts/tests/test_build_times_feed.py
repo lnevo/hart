@@ -175,7 +175,14 @@ class BuildTimesFeed(unittest.TestCase):
             got["ready-attempts"],
             [
                 ["2026-12-19T01:02:00Z", 20, "failed", None, None, None],
-                ["2026-12-19T01:05:00Z", 40, "ok", 12, 2, "2026-12-19T01:00:50Z"],  # why: first= reaches back over the failed try
+                [
+                    "2026-12-19T01:05:00Z",
+                    40,
+                    "ok",
+                    12,
+                    2,
+                    "2026-12-19T01:00:50Z",
+                ],  # why: first= reaches back over the failed try
             ],
         )
         # why: the gate row's own seconds are 10; the golden build's 95 come from the detail, and none gives null
