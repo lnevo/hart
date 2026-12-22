@@ -346,8 +346,7 @@ def event_links(
     return out
 
 
-def merged_lanes(prs: Iterable[dict[str, Any]], evs: Iterable[dict[str, Any]]) -> dict[tuple[str, str], datetime]:
-    evs = list(evs)
+def merge_events(evs: Iterable[dict[str, Any]]) -> tuple[dict[int, datetime], dict[int, tuple[str, str]]]:
     landed: dict[int, datetime] = {}  # why: a PR the saved list holds as open may have merged since
     owners: dict[int, tuple[str, str]] = {}  # why: the lane each PR carries, from its Lane line or its merge
     for ev in evs:
@@ -358,6 +357,12 @@ def merged_lanes(prs: Iterable[dict[str, Any]], evs: Iterable[dict[str, Any]]) -
             owners[ev["pr"]] = lane_key(slug, lane)
         if (at := event_at(ev)) is not None:
             landed[ev["pr"]] = max(at, landed.get(ev["pr"], at))
+    return landed, owners
+
+
+def merged_lanes(prs: Iterable[dict[str, Any]], evs: Iterable[dict[str, Any]]) -> dict[tuple[str, str], datetime]:
+    evs = list(evs)
+    landed, owners = merge_events(evs)
     opened: set[tuple[str, str]] = set()
     out: dict[tuple[str, str], datetime] = {}
     when: dict[int, datetime | None] = {}  # why: each listed PR's merge time, None while open
