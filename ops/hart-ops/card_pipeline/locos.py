@@ -8,8 +8,8 @@
 ``data/locos.csv`` is the repository for locomotives, ``data/loco_queue.csv`` the open
 steps. ``publish`` writes only files in the hart repo. The DecoderPro roster entry is
 created on the Pi by ``jmri/layouts/hart/scripts/loco_roster_import.py`` from
-``jmri/layouts/hart/data/new_locos.json``; it then needs roster_rename_road_ids.py, the
-CS-105 sync. Dispatcher traininfo needs nothing per loco (wiki/pipelines/intake-stages.md, stage 4).
+``jmri/layouts/hart/data/new_locos.json``, with the road name and number as its roster ID
+(renaming a loco is not automated); it then needs the CS-105 sync. Dispatcher traininfo needs nothing per loco (wiki/pipelines/intake-stages.md, stage 4).
 """
 
 from __future__ import annotations
