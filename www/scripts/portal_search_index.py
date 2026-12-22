@@ -7,6 +7,7 @@ Part of the site build, prepare_site.py, which re-exports these names.
 
 from __future__ import annotations
 
+import copy
 import json
 import re
 import sys
@@ -15,6 +16,9 @@ from html.parser import HTMLParser
 from pathlib import Path
 from typing import NamedTuple
 
+import page_facts
+import photo_tabs
+import portal_common
 from photo_tabs import tab_subs
 from portal_common import LEAK_PATTERNS, SHARE_DESCRIPTION, PortalBuildError
 
@@ -569,8 +573,11 @@ def _search_thumbs(records: list[dict], dest_root: Path) -> None:
 def build_search_index(dest_root: Path) -> dict:
     """Write dest_root/search-index.json from the built pages; fail if it holds a leak or the private name."""
     records = []
+    store = page_facts.open_store("search-facts.json", [__file__, portal_common.__file__, photo_tabs.__file__])
     for page in sorted(dest_root.rglob("*.html")):
-        rec = _index_record(page.relative_to(dest_root), page.read_text(encoding="utf-8", errors="replace"))
+        rel, text = page.relative_to(dest_root), page.read_text(encoding="utf-8", errors="replace")
+        # why: a record is a function of the page's path and text and of this file; later stages edit it, so a copy
+        (rec,) = copy.deepcopy(store.get(text, lambda t, r=rel: [_index_record(r, t)], rel.as_posix()))
         if rec:
             records.append(rec)
     # Record kinds built from data or a few pages' markup, one call each (add new kinds here).
