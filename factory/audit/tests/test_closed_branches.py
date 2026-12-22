@@ -182,6 +182,19 @@ class Cached(unittest.TestCase):
             self.assertEqual(CB.cached("/x", self.path, self.NOW, read=lambda main: self.FOUND), [])
         self.assertEqual(CB.cached("/x", self.path, self.NOW + CB.MAX_AGE * 2, read=lambda main: []), [])
 
+    def test_a_cache_that_cannot_be_written_still_gives_the_line(self) -> None:
+        blocked = self.path.parent / "file"
+        blocked.write_text("", encoding="utf-8")
+        path = blocked / "closed-branches.json"
+        self.assertFalse(CB.save(path, self.FOUND, self.NOW))
+        out = CB.cached("/x", path, self.NOW, read=lambda main: self.FOUND)
+        self.assertIn("1 safe to delete, 1 kept", out[0])
+
+    def test_saves_leave_no_temporary_file(self) -> None:
+        for _ in range(2):
+            self.assertTrue(CB.save(self.path, self.FOUND, self.NOW))
+        self.assertEqual(sorted(p.name for p in self.path.parent.iterdir()), ["closed-branches.json"])
+
     def test_a_failed_read_is_one_line_and_saves_nothing(self) -> None:
         out = CB.cached("/x", self.path, self.NOW, read=lambda main: "origin could not be read")
         self.assertEqual(out, ["Closed-PR branches on origin: not read (origin could not be read)"])

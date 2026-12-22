@@ -15,6 +15,7 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
+from hartlib.core.files import write_atomic  # noqa: E402
 from hartlib.core.paths import cache_dir, main_checkout  # noqa: E402
 
 hartlib.root.use("factory/agent", "factory/status")
@@ -135,11 +136,14 @@ def summary_line(found: list[Found], held: set[str], when: datetime) -> str | No
     )
 
 
-def save(path: Path, found: list[Found], now: datetime) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps({"at": now.isoformat(), "found": [asdict(f) for f in found]}), encoding="utf-8")
-    tmp.replace(path)
+def save(path: Path, found: list[Found], now: datetime) -> bool:
+    # why: every worktree shares the cache; write_atomic gives each run its own temporary file
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        write_atomic(path, json.dumps({"at": now.isoformat(), "found": [asdict(f) for f in found]}))
+    except OSError:
+        return False
+    return True
 
 
 def load(path: Path) -> tuple[datetime, list[Found]] | None:
