@@ -93,6 +93,40 @@ class ProbeWithFakeBuilds(unittest.TestCase):
         self.assertEqual(self.src.read_text(encoding="utf-8"), "<body>hi</body>")
 
 
+class RestoresOnSigterm(unittest.TestCase):
+    def test_a_sigterm_to_the_probe_leaves_the_edited_source_as_it_was(self):
+        import os
+        import signal
+        import subprocess
+        import time
+
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "page.html"
+            src.write_text("<body>hi</body>", encoding="utf-8")
+            ready = Path(tmp) / "ready"
+            # why: a child that runs the real main() with a build that signals it is mid-edit and then waits
+            code = (
+                "import sys, time, pathlib\n"
+                f"sys.path[:0] = [{str(Path(site_probe.__file__).parent)!r}]\n"
+                "import site_probe\n"
+                "def slow(dest, full):\n"
+                f"    if full: pathlib.Path({str(ready)!r}).write_text('x'); time.sleep(60)\n"
+                f"    dest.mkdir(parents=True, exist_ok=True)\n"
+                f"site_probe.subprocess.run = lambda cmd, **kw: slow(__import__('pathlib').Path(cmd[2]), '--full' in cmd)\n"
+                f"sys.exit(site_probe.main([{str(src)!r}]))\n"
+            )
+            child = subprocess.Popen([sys.executable, "-c", code], env={**os.environ, "PYTHONPATH": ""})
+            for _ in range(200):
+                if ready.exists():
+                    break
+                time.sleep(0.05)
+            self.assertTrue(ready.exists(), "the probe never reached its full build")
+            self.assertIn("probe edit", src.read_text(encoding="utf-8"))  # why: it is mid-edit now
+            child.send_signal(signal.SIGTERM)
+            self.assertEqual(child.wait(timeout=20), 143)
+            self.assertEqual(src.read_text(encoding="utf-8"), "<body>hi</body>")
+
+
 class EditHelpers(unittest.TestCase):
     def test_append_line_goes_before_the_closing_body_tag(self):
         self.assertEqual(site_probe.append_line("<body>a</body>"), "<body>a<p>probe edit</p>\n</body>")

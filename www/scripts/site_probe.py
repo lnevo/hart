@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -95,6 +96,8 @@ def main(argv: list[str] | None = None) -> int:
         cmd = [sys.executable, str(root / "www/scripts/prepare_site.py"), str(dest), *(["--full"] if full else [])]
         subprocess.run(cmd, check=True, env=env, cwd=root, stdout=subprocess.DEVNULL)
 
+    # why: a SIGTERM (a timeout, a CI cancel) skips no `finally` once it raises SystemExit, so the sources are restored
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
     edits = [Edit(root / s, append_line if s.endswith(".html") else change_first_text) for s in args.sources]
     with tempfile.TemporaryDirectory() as tmp:
         result = probe(build, edits, Path(tmp), ignore=("assets/search/",))
