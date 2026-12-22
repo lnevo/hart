@@ -166,7 +166,8 @@ RULES = {
 }
 GUARD = Guard("main_guard", RULES | private_paths.RULES)
 ADD_ALL_CLUSTER = re.compile(r"-[nvfipeNAu]*[Au][nvfipeNAu]*")
-ADD_ALL_LONG = (("--all", 3), ("--update", 3), ("--no-ignore-removal", 13))  # why: git takes a unique prefix of a long option
+# why: git takes a unique prefix of a long option; each pair is the name and its shortest unique prefix
+ADD_ALL_LONG = (("--all", 3), ("--update", 3), ("--no-ignore-removal", 13))
 ADD_VALUE_OPTS = {"--chmod", "--pathspec-from-file"}
 PKILL_FULL = re.compile(r"-[a-zA-Z0-9]*f[a-zA-Z0-9]*")
 PKILL_VALUE_OPTS = {
