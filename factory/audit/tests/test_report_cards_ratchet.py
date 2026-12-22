@@ -92,7 +92,7 @@ class Record(unittest.TestCase):
 
     def test_the_shipped_last_points_are_raw_so_their_own_measures_record_no_drop(self) -> None:
         # why: owner D1221-c49b: a point stored with a lift above its measured value made every run look like a drop
-        root = Path(__file__).resolve().parents[3] / "docs/report-cards"
+        root = hartlib.root.REPO_ROOT / "docs/report-cards"
         shutil.copytree(root, self.dir / "shipped")
         with (
             mock.patch.object(v2, "SCORES", self.dir / "shipped/scores.json"),
