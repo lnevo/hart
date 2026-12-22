@@ -27,7 +27,7 @@ from hartlib import root  # noqa: E402
 with unittest.mock.patch.object(sys, "path", list(sys.path)):
     root.use("tools/hosts/tests")
     import small_tree
-    from deploy_harness import FAKE_RSYNC, PI, ROOT, WIN, DeployHarness, checkout_state, status_path
+    from deploy_harness import FAKE_RSYNC, PI, ROOT, WIN, DeployHarness, checkout_state, shared_run, status_path
 
 DEPLOY_STEPS = ROOT / "tools/hosts/deploy"
 REDEPLOY = ROOT / "tools/hosts/redeploy_commit.sh"
@@ -87,10 +87,23 @@ class CheckoutGuardTest(unittest.TestCase):
         self.assertEqual("cats/new.xml", status_path("R  cats/old.xml -> cats/new.xml"))
 
 
+def windows_down_pi_and_win(h: DeployHarness) -> subprocess.CompletedProcess:
+    h.down(WIN)
+    return h.deploy("--pi", "--win")
+
+
+def pi_down_windows_alone(h: DeployHarness) -> subprocess.CompletedProcess:
+    h.down(PI)
+    return h.deploy("--win")
+
+
+def pi_takes_it_windows_fails(h: DeployHarness) -> subprocess.CompletedProcess:
+    return h.deploy("--pi", "--win")
+
+
 class PreflightTest(DeployHarness):
     def test_windows_down_stops_pi_and_win_before_any_pi_step(self) -> None:
-        self.down(WIN)
-        done = self.deploy("--pi", "--win")
+        done = self.adopt(shared_run(windows_down_pi_and_win, DeployHarness))
         self.assertEqual(1, done.returncode, done.stderr)
         self.assertIn(WIN_DOWN, done.stderr)
         self.assertIn(NO_FILE, done.stderr)
@@ -198,8 +211,7 @@ class PreflightTest(DeployHarness):
         self.assertIn("build_tables.py --check", (self.tmp / "tables_check.log").read_text())
 
     def test_one_host_goes_on_while_the_other_is_down(self) -> None:
-        self.down(PI)
-        done = self.deploy("--win")
+        done = self.adopt(shared_run(pi_down_windows_alone, DeployHarness))
         self.assertNotIn(ANY_DOWN, done.stderr)
         self.assertIn("Deploy → Windows", done.stdout)
         self.assertFalse(any(PI in c for c in self.calls()), self.calls())
@@ -285,7 +297,7 @@ class SshReuseTest(DeployHarness):
         return found
 
     def test_each_host_shares_its_own_socket(self) -> None:
-        done = self.deploy("--pi", "--win")
+        done = self.adopt(shared_run(pi_takes_it_windows_fails, SshReuseTest))
         self.assertEqual(99, done.returncode, done.stderr[-2000:])
         self.assertIn("Pi deploy done.", done.stdout)
         pi = [c for c in self.calls() if PI in c]
@@ -317,8 +329,7 @@ class SshReuseTest(DeployHarness):
         self.assertFalse(sockets["pi"].parent.exists())
 
     def test_a_stopped_run_removes_the_folder_too(self) -> None:
-        self.down(WIN)
-        done = self.deploy("--pi", "--win")
+        done = self.adopt(shared_run(windows_down_pi_and_win, DeployHarness))
         self.assertIn(WIN_DOWN, done.stderr)
         sockets = self.sockets()
         self.assertEqual({"pi", "win"}, set(sockets), self.calls())
@@ -346,7 +357,7 @@ class SshReuseTest(DeployHarness):
         self.assertEqual(set(), self.control_paths())
 
     def test_windows_failing_after_the_pi_was_deployed_says_so(self) -> None:
-        done = self.deploy("--pi", "--win")
+        done = self.adopt(shared_run(pi_takes_it_windows_fails, SshReuseTest))
         self.assertEqual(99, done.returncode, done.stderr[-2000:])
         self.assertIn("Pi deploy done.", done.stdout)
         self.assertNotIn("Windows deploy done.", done.stdout)
@@ -396,7 +407,7 @@ class SshReuseTest(DeployHarness):
         self.assertTrue(str(sockets["pi"]).startswith("/tmp/hart-ssh."), self.calls())
 
     def test_windows_alone_failing_does_not_mention_the_pi(self) -> None:
-        done = self.deploy("--win")
+        done = self.adopt(shared_run(pi_down_windows_alone, DeployHarness))
         self.assertEqual(99, done.returncode, done.stderr[-2000:])
         self.assertNotIn("The Pi has this deploy", done.stderr)
         sockets = self.sockets()
