@@ -140,7 +140,7 @@ worktree never reads the main checkout's tables.xml.
 
 Functions: `lcos_bridge()` (the submodule, else a sibling clone), `car_images_final()`
 (`HART_CAR_IMAGES_FINAL`, else the repo copy), `rel(path)` (a repo-relative string for
-messages). `layout_paths()` replaced `jmri/layout_paths.py`; its one live
+messages). `layout_paths()` replaced the old jmri layout-paths module; its one live
 caller, `archive/code/parked/generate_nx_pairs.py` (parked with NX), and the AnyRail-era scripts that used the rest
 are archived (`archive/code/jmri-scripts/`).
 
@@ -346,7 +346,7 @@ the name map's copy (2026-11-21): their facts are in `cp`, `system_name`, `dcc`,
 - `load()` reads and checks once per file state; `check_rows` holds the invariants (a name and an id unique on their
   level, written_by and assignment in their sets, field rows `system_name == jmri_name`, order, one comment per row, a
   description on every row). Row order is level, layer, then each writer's; a Store's level-less rows come last.
-  Messages name a row by its name (`row_text`, `at(row)`: "devices_field.csv: Track 12 (level 1, block)"), never a
+  Messages name a row by its name (`row_text`, `Index.where(row)`: "devices_field.csv: Track 12 (level 1, block)"), never a
   line.
 - Writers call `outputs_after(writer, old_form_rows)` (or `outputs_after_rows` with master rows) and write the texts it
   gives: the generated file's text, the field file's cells left empty (`unmerge`; the id and user name stay, so the
@@ -677,7 +677,7 @@ filled in) and `sts_save(pasted, sts_tracked_url())` (the copy with `RPi-JMRI.lo
 
 ## Old paths
 
-`jmri/layout_paths.py`, `tools/ops/lib/hart_hosts.py` and `tools/ops/lib/hart_paths.py` are gone; import hartlib.
+The old path modules are gone and listed in `factory/audit/retired_paths.csv`; import hartlib.
 
 ## Moving a script onto hartlib
 

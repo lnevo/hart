@@ -5,6 +5,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
+from git_env import git_env
 from test_deploy_preflight import FAKE_RSYNC, PI, ROOT, WIN, DeployHarness
 
 REDEPLOY = ROOT / "tools/hosts/redeploy_commit.sh"
@@ -28,19 +29,6 @@ def is_read_only(call: str) -> bool:
             command = call.split(f" {host} ", 1)[1]
             return command in READ_ONLY_COMMANDS or command.startswith(UNPULLED_PREFIX) or WIN_PROBE in command
     raise AssertionError(f"an ssh call to no known host: {call}")
-
-
-def git_env() -> dict[str, str]:
-    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-    env.update(
-        GIT_CONFIG_GLOBAL=os.devnull,
-        GIT_CONFIG_SYSTEM=os.devnull,
-        GIT_AUTHOR_NAME="t",
-        GIT_AUTHOR_EMAIL="t@example.invalid",
-        GIT_COMMITTER_NAME="t",
-        GIT_COMMITTER_EMAIL="t@example.invalid",
-    )
-    return env
 
 
 def git_in(repo: Path, *args: str) -> str:
