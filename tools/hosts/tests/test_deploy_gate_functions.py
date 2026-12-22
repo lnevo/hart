@@ -212,6 +212,21 @@ class PiUnpulled(GateFunctionCase):
                     self.assertNotIn(text, done.stderr)
                 (self.tmp / "asked").unlink()
 
+    def test_a_pi_that_does_not_answer_stops_with_nothing_pulled(self) -> None:
+        # why: R1; the real pi_unpulled_words runs, only its ssh to the Pi fails as an unreachable Pi does (255)
+        snippet = (
+            'ssh_pi() { echo "ssh $*" >>"$HOME/asked"; cat >/dev/null; return 255; }\n'
+            'pi_stop() { printf "%s" "$1" >&2; exit 1; }\n'
+            'autopull_pi_changes() { echo "autopull $1"; exit 1; }\n'
+            "check_pi_unpulled; echo passed"
+        )
+        done = self.call(snippet, HART_NO_AUTOPULL="0", HART_AUTOPULL_DETACHED="0")
+        self.assertEqual(1, done.returncode, done.stderr)
+        self.assertEqual(self.FAILED, done.stderr.strip())
+        self.assertNotIn("autopull", done.stdout)
+        self.assertNotIn("passed", done.stdout)
+        self.assertIn("ssh bash -s -- '", (self.tmp / "asked").read_text(), "the real check did not ask the Pi")
+
     def test_discarding_skips_the_question(self) -> None:
         for words in ("ops\\ntables\\nroster", "fail"):
             with self.subTest(words=words):
