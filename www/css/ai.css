@@ -429,6 +429,8 @@
 .route-chart .ch-lead { stroke-dasharray: 3 3; }
 .route-chart .ch-board { fill: var(--ch-paper); stroke: var(--ch-ink); stroke-width: 1.6; }
 .route-chart .ch-board-in { fill: none; stroke: var(--ch-ink); stroke-width: 0.6; }
+/* Paper-coloured plates under the small labels, between the tie ends (y 200) and the inner frame (y 214). Invisible, but a contrast check reads a label's whole text box, and at phone size the box edges take in light tie and frame pixels. */
+.route-chart .ch-plate { fill: var(--ch-paper); }
 .route-chart .ch-stn { fill: var(--ch-paper); stroke: var(--ch-hot); stroke-width: 2; }
 .route-chart text { fill: var(--ch-ink); font-family: Georgia, "Times New Roman", serif; }
 .route-chart .ch-name { font-size: 17px; letter-spacing: 0.12em; font-weight: 700; }
