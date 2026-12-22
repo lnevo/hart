@@ -244,7 +244,7 @@ enforcer = [
   "test:factory/audit/tests/test_guards_rules.py::StagingKillingAndVendorEdits::test_staging_everything_is_blocked_and_staging_by_name_passes",
 ]
 motive = "owner"
-gap = "the hook reads the command text: git commit -a, a pathspec built by $(...), an alias or a script are not seen"
+gap = "the hook reads the command text: git commit -a, an absolute path to the repo top, a pathspec built by $(...), an alias or a script are not seen"
 reviewed = "recorded in the Reviewed: line of the PR that restored the stage-everything hook"
 accepted = "owner, 19:34, 2026-12-21: guards on agents are fine when they are not part of CI and do not hamper the work; the stage-everything hook comes back for main sessions and subagents"
 

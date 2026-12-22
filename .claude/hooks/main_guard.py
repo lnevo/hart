@@ -166,7 +166,7 @@ RULES = {
 }
 GUARD = Guard("main_guard", RULES | private_paths.RULES)
 ADD_ALL_CLUSTER = re.compile(r"-[nvfipeNAu]*[Au][nvfipeNAu]*")
-ADD_ALL_LONG = {"--all", "--update"}
+ADD_ALL_LONG = (("--all", 3), ("--update", 3), ("--no-ignore-removal", 13))  # why: git takes a unique prefix of a long option
 ADD_VALUE_OPTS = {"--chmod", "--pathspec-from-file"}
 PKILL_FULL = re.compile(r"-[a-zA-Z0-9]*f[a-zA-Z0-9]*")
 PKILL_VALUE_OPTS = {
@@ -196,8 +196,8 @@ PKILL_VALUE_OPTS = {
 def whole_tree(spec: str) -> bool:
     for magic in (":/", ":(top)"):
         if spec.startswith(magic):
-            spec = spec[len(magic) :] or "."
-    return os.path.normpath(spec) == "."
+            spec = spec[len(magic) :].lstrip("/") or "."
+    return spec == "*" or set(os.path.normpath(spec).split("/")) <= {".", ".."}
 
 
 def staging_problem(cmd: SimpleCommand) -> "Found | None":
@@ -217,7 +217,9 @@ def staging_problem(cmd: SimpleCommand) -> "Found | None":
         (flags if a.startswith("-") and a != "-" else specs).append(a)
         i += 1
     from_file = any(f.split("=", 1)[0] == "--pathspec-from-file" for f in flags)
-    every = any(f in ADD_ALL_LONG or ADD_ALL_CLUSTER.fullmatch(f) for f in flags)
+    every = any(
+        ADD_ALL_CLUSTER.fullmatch(f) or any(n.startswith(f) and len(f) >= k for n, k in ADD_ALL_LONG) for f in flags
+    )
     if any(whole_tree(s) for s in specs) or (every and not specs and not from_file):
         return "stage-everything", ""
     return None
