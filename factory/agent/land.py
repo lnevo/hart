@@ -55,6 +55,8 @@ from land_job import job_pid  # noqa: E402,F401
 import land_main_red  # noqa: E402
 import land_merged  # noqa: E402
 import land_queue  # noqa: E402
+import land_site  # noqa: E402
+from hartlib.core.paths import main_checkout  # noqa: E402
 import land_resync  # noqa: E402
 import pr_mix  # noqa: E402
 import pr_watch  # noqa: E402
@@ -211,6 +213,8 @@ class Lander(Waits):
     lander: str = ""  # why: the session that ran make land, named in the main-red notice
     red_run: dict[str, Any] = field(default_factory=dict)  # why: watch_main's red run, for the notice
     landed_row: bool = False
+    site: Callable[[int, str, list[str]], str] | None = None  # why: land_site.SiteDeploy in the job (D1222-2def)
+    files: list[str] = field(default_factory=list)
 
     def phase(self, number: int, step: str, began: float, result: str = "ok") -> None:
         # why: lane T6b; the stretches of make land around its two wait rows (wait land-queue, wait land-ci) as land rows
@@ -468,8 +472,8 @@ class Lander(Waits):
     def ships(self, files: list[str]) -> str:
         live = load_tool(self.root / "tools/hosts/live_paths.py", "live_paths")
         listed = list(live.shipped()) if live is not None else []
-        hosts = sorted(f for f in files if any(f == p or f.startswith(p + "/") for p in listed))
-        site = sorted(f for f in files if f.startswith(SITE))
+        hosts = sorted(f for f in files if live is not None and live.live(f, listed))
+        site = land_site.site_files(files)
         parts = ([f"layout hosts ({', '.join(hosts)})"] if hosts else []) + (
             [f"site ({', '.join(site)})"] if site else []
         )
@@ -522,7 +526,8 @@ class Lander(Waits):
         code = self.watch_main(self.merged_sha) if watch_main else 0
         if code == MAIN_RED_EXIT:
             self.alert_red(number)
-        self.say(self.ships([str(f.get("path")) for f in pr.get("files") or [] if isinstance(f, dict)]))
+        self.files = [str(f.get("path")) for f in pr.get("files") or [] if isinstance(f, dict)]
+        self.say(self.ships(self.files))
         return code
 
     def at_merge(self, number: int) -> None:
@@ -541,11 +546,14 @@ class Lander(Waits):
     def alert_red(self, number: int) -> None:
         # why: owner_notify.main_red waits for two reds in a row; land-wait returned at the merge, so the job raises it
         try:
+            if why := land_merged.red_notice(self.gh, self.red_run):
+                self.say(why)
+                return
             events = load_tool(self.root / "factory/agent/events.py", "events") if self.events else None
             if events is not None:
                 text = land_merged.alert_red(events, number, self.lander, self.red_run, self.events_folder)
                 self.say(f"owner notice raised: {text}")
-        except (OSError, ValueError, ImportError) as e:
+        except Exception as e:  # noqa: BLE001  # why: the merge stands; the result is still written
             self.say(f"main-red notice not written: {e}")
 
     def finish(self, number: int, code: int) -> None:
@@ -599,6 +607,7 @@ def run_job(
     lander.merged_file = log_dir / f"{number}{land_merged.MERGED}"
     try:
         lander.merged_file.unlink(missing_ok=True)  # why: a mark from an earlier land of the PR is not this merge
+        (log_dir / f"{number}{land_merged.RESULT}").unlink(missing_ok=True)  # why: nor is an old result (WATCH=1)
         try:
             code = lander.land(number, squash=squash, watch_main=watch_main)
         except BaseException as e:  # every end gets its result line
@@ -615,6 +624,13 @@ def run_job(
             except Exception as e:  # the merge stands
                 lines = [f"housekeeping not run ({type(e).__name__}: {e})"]
             for line in lines:
+                lander.say(line)
+        if code == 0 and watch_main and lander.site is not None:  # why: after the fast-forward; layout hosts never
+            try:
+                line = lander.site(number, lander.merged_sha, lander.files)
+            except Exception as e:  # noqa: BLE001  # why: the merge stands; the result is still written
+                line = f"site deploy not run ({type(e).__name__}: {e})"
+            if line:
                 lander.say(line)
         if lander.merged_sha and lander.merged_at is not None:  # why: main's watch, the end events and housekeeping
             lander.phase(number, "post-merge", lander.merged_at, "ok" if code == 0 else "failed")
@@ -732,6 +748,7 @@ def foreground(a: argparse.Namespace) -> int:
         resync=land_resync.Resync(land_conflict.git_in(ROOT)),
         warm=functools.partial(housekeeping.at_merge, ROOT) if hasattr(housekeeping, "at_merge") else None,
         lander=land_merged.lander_name(load_tool(ROOT / "factory/agent/holds.py", "holds")),
+        site=land_site.SiteDeploy(main_checkout(ROOT), load_tool(ROOT / "factory/agent/events.py", "events")),
     )
     return run_job(lander, a.pr, squash=a.squash, watch_main=not a.no_watch_main)
 

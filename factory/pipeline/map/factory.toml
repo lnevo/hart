@@ -985,6 +985,18 @@ links = [
 ]
 
 [[node]]
+id = "factory/agent/land_site.py"
+label = "land_site.py"
+kind = "generator"
+status = "live"
+path = "factory/agent/land_site.py"
+desc = "make land's website deploy (owner decision D1222-2def): once main's own push run for the merge passed and the merge changed www/ outside */tests/*, the land job runs www/scripts/deploy_hartrailroad.sh with no flags in the main checkout, only when that checkout is at the merge commit. A held deploy lock (exit 3) skips; a failure records the commit in ~/.cache/hart/auto-deploy/failed, raises one site-deploy-failed owner notice and is not retried on that commit. The Pi and Windows are never deployed by it."
+links = [
+  { to = "factory/agent/land.py", label = "site deploy on green" },
+  { to = "www/scripts/deploy_hartrailroad.sh", label = "runs" },
+]
+
+[[node]]
 id = ".claude/hooks/run_hook.sh"
 label = "run_hook.sh"
 kind = "generator"

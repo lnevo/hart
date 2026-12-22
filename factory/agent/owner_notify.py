@@ -30,7 +30,7 @@ SHOW_FOR = timedelta(days=1)  # why: a session started later is told of an alarm
 GH_TIMEOUT = 60
 FAILED = ("failure", "timed_out", "startup_failure")
 # why: the alarms left once the GitHub issue was retired (decision 5); old guard-repeat or lane-late events stay unshown
-ALARMS = ("main-red", "portal-stale", "worktree-kept", "pr-unlanded")
+ALARMS = ("main-red", "portal-stale", "worktree-kept", "pr-unlanded", "site-deploy-failed")  # why: land_site.TRIGGER
 PORTAL_STAMP = Path.home() / ".cache" / "hart" / "status" / "last-build.json"
 PORTAL_SEEN = PORTAL_STAMP.with_name("stale-seen.json")  # why: the stale stamp the last hourly check read
 PORTAL_STALE = timedelta(minutes=10)  # why: cron builds every minute; ten missed runs is a stopped build

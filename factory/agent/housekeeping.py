@@ -26,7 +26,7 @@ The log trim (below) runs under that lock.
 `after_land` is the land job's half (land.py runs it after a merge): steps 1 and 2 as land log lines, never an
 exception; the job writes its result after it (make land-wait waits up to SWEEP_TIMEOUT plus PRUNE_TIMEOUT). It keeps
 the job's own checkout, the landing session's worktree, so `landed N` (after_wait; make land-wait runs it once
-land.py --wait exits 0) sweeps from the main checkout with PR N's branch as `landed`, keeping the caller's cwd and $PWD.
+land.py --wait exits 0, and skips while a live job still watches main's run) sweeps from the main checkout.
 
 The owner's cron runs `make -C <main checkout> housekeeping` hourly, logging to LOG_DIR/housekeeping.log, which a run
 trims to its last half once it passes LOG_MAX bytes (a new file put in place with os.replace; the run's own output
@@ -207,7 +207,8 @@ def after_land(
 
 def at_merge(root: Path = ROOT, run: Run = run_cmd) -> list[str]:
     # why: ADR-042 decision 5; main's golden snapshot starts building at the merge, not after main's push run
-    return fast_forward_main(root, run=run)[1] + warm_golden(root, run)
+    # why: the fast-forward restores the committed build-times feed, so it is rebuilt here before a site deploy reads it
+    return fast_forward_main(root, run=run)[1] + refresh_feed(root, run) + warm_golden(root, run)
 
 
 def kept_for_the_shell(lines: Sequence[str], path: str) -> bool:

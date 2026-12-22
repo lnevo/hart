@@ -178,19 +178,27 @@ class JobDiesAfterTheMerge(Base):
         self.assertEqual(MERGE, LAND.land_merged.merged_sha(self.logs / "12.merged"))
         self.assertEqual(LAND.UNWATCHED_EXIT, self.wait()[0])
 
-    def test_a_killed_job_leaves_the_mark_the_gates_and_no_sweep(self) -> None:
+    def test_a_killed_job_leaves_the_mark_and_the_gates(self) -> None:
         self.run_job(self.dying())
         (self.logs / "12.result").unlink()  # why: SIGKILL writes no result
         self.assertEqual(0, self.wait(sleep=lambda s: self.fail("no job runs: nothing to wait for"))[0])
+        code, out = self.wait(main=True)
+        self.assertEqual(LAND.UNWATCHED_EXIT, code, "MAIN=1's 0 means main green, which nobody read")
+        self.assertIn("main's run not watched", out)
+        self.assertFalse(LAND.land_merged.mid_watch(12, self.logs), "no live job: the sweep is not held")
+        code, out = self.run_job(FakeGitHub(main_conclusion="failure"))
+        self.assertEqual(code, LAND.REFUSED_EXIT, out)
+        self.assertIn("main is red", out)
+
+    def test_the_landed_sweep_waits_while_a_live_job_watches_main(self) -> None:
+        (self.logs / "12.merged").write_text("{}", encoding="utf-8")
+        self.live_job()
         self.assertTrue(LAND.land_merged.mid_watch(12, self.logs))
         with mock.patch.object(HK.land_merged, "log_dir", lambda: self.logs):
             lines = HK.after_wait(12, [], run=lambda *a, **k: self.fail("the sweep ran before main passed"))
         self.assertEqual(
             ["landed sweep: main's push run for #12 is still going; the land job sweeps it once it passes"], lines
         )
-        code, out = self.run_job(FakeGitHub(main_conclusion="failure"))
-        self.assertEqual(code, LAND.REFUSED_EXIT, out)
-        self.assertIn("main is red", out)
 
 
 if __name__ == "__main__":
