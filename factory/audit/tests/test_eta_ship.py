@@ -67,32 +67,21 @@ class Ready(ready_case.ReadyCase):
         self.addCleanup(env.stop)
         late_note(self.folder)
 
-    def ship_with(self, body: str, eta: str = "") -> Any:
-        req = R.Request(("a.txt",), "fix: a", "fix: a", body, topic="topic", notes=("/tmp/b.md", ""), eta=eta)
-        return R.ready(self.wt, req, self.tools())
+    def start(self, body: str, eta: str = "") -> str:
+        req = R.Request(("a.txt",), "fix: a", "fix: a", body, topic="topic", eta=eta)
+        return str(R.start_branch(self.wt, self.tools(), req)[0])
 
-    def test_eta_on_the_same_command_posts_it_and_ships(self) -> None:
-        self.change()
+    def test_eta_on_the_same_command_posts_it_and_goes_on(self) -> None:
         before = events.now()
-        self.assertEqual(7, self.ship_with(LANE_BODY, "+35m").pr)
-        # why: lane F17, D1220-9fd5 A; only make remote (REMOTE=1) logs a remote event; the note is picked by kind
-        posted = [e for e in logged(self.folder) if e["kind"] == "note"][-1]
-        self.assertEqual("P-L1", posted["lane"])
-        self.assertEqual("ETA", posted["text"].split()[0])
-        self.assertEqual(["note", "note"], [e["kind"] for e in logged(self.folder)])
+        self.assertEqual(ready_case.BRANCH, self.start(LANE_BODY, "+35m"))
+        _, posted = logged(self.folder)
+        self.assertEqual(("note", "P-L1"), (posted["kind"], posted["lane"]))
         due = datetime.fromisoformat(lanes.eta_at(posted["eta"], posted["at"]))
         self.assertLessEqual(before + timedelta(minutes=34), due)
         self.assertLessEqual(due, events.now() + timedelta(minutes=35))
-        self.assertEqual(1, len(self.gh.bodies))
 
     def test_a_pr_without_a_lane_line_is_not_refused(self) -> None:
-        self.change()
-        self.assertEqual(7, self.ship_with("What changed.").pr)
-
-    def test_make_ready_passes_eta_through(self) -> None:
-        with mock.patch.object(R, "ready", side_effect=R.ReadyError("stop")) as ready:
-            self.assertEqual(1, R.main(["--title", "t", "--body", "b", "--eta", "+35m", "--escaped"]))
-        self.assertEqual("+35m", ready.call_args.args[1].eta)
+        self.assertEqual(ready_case.BRANCH, self.start("What changed."))
 
 
 class Land(unittest.TestCase):

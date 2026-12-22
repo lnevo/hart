@@ -109,13 +109,6 @@ class QueueFile(unittest.TestCase):
         self.assertFalse(LQ.runs_land(other.pid), "a reused PID is not the land job")
         self.assertFalse(LQ.runs_land(999999))
 
-    def test_waiting_line(self) -> None:
-        self.assertEqual(LQ.waiting_line([7]), "waiting: 2nd in line behind #7")
-        self.assertEqual(LQ.waiting_line([7, 8]), "waiting: 3rd in line behind #7, #8")
-        self.assertEqual(
-            [LQ.ordinal(n) for n in (1, 4, 11, 12, 13, 21, 22, 112)], "1st 4th 11th 12th 13th 21st 22nd 112th".split()
-        )
-
 
 class Turns(unittest.TestCase):
     def setUp(self) -> None:

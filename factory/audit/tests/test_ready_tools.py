@@ -27,7 +27,18 @@ def no_gh(_repo: Path, args: Sequence[str]) -> subprocess.CompletedProcess[str]:
 class ToolsGh(unittest.TestCase):
     def test_gh_runs_only_the_allowed_calls(self) -> None:
         tools = ready_tools.Tools(gh_run=no_gh)
-        for args in (["pr", "merge", "1"], ["pr", "edit", "1", "--title", "x"], ["pr", "list"]):
+        body = ["--body-file", "b.md"]
+        for args in (
+            ["pr", "merge", "1"],
+            ["pr", "close", "1"],
+            ["pr", "comment", "1"],
+            ["api", "-X", "PUT", "x"],
+            ["pr", "edit", "1", "--title", "x"],
+            ["pr", "edit", "1", *body, "--title", "x"],
+            ["pr", "edit", "agent/claude/other", *body],
+            ["pr", "list"],
+            ["pr", "list", "--state", "all"],
+        ):
             with self.subTest(args=args), self.assertRaises(ReadyError):
                 tools.gh(HERE, args)
 

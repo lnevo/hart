@@ -61,24 +61,19 @@ class GoldenSite(unittest.TestCase):
         site = next(s for s in S.default_contract().steps if s.name == ready_tools.GOLDEN_SITE)
         self.assertEqual(ready_tools.GOLDEN_SITE, site.keep)
 
-    def test_a_site_built_at_head_is_found(self) -> None:
+    def test_only_a_site_built_at_head_is_used(self) -> None:
         base = git(self.repo, "rev-parse", "HEAD")
-        head = self.commit({"www/index.html": b"<p>two\n"})
+        self.assertIsNone(self.site(), "no cache entry for HEAD")
+        reused = self.commit({"a/src.txt": b"two\n"})
         G.golden(self.repo, base, self.gate)
+        # why: the golden inputs said unchanged; the portal's wider inputs may not, so check.sh builds its own
+        self.assertIsNone(self.site(), "the base's site step was reused")
+        head = self.commit({"www/index.html": b"<p>two\n"})
+        G.golden(self.repo, reused, self.gate)
         found = self.site()
         self.assertEqual(G.entry(self.repo, head, self.gate.cache, self.gate.engine) / "site", found)
         assert found is not None
         self.assertEqual("<p>two\n", (found / "index.html").read_text(encoding="utf-8"))
-
-    def test_a_site_step_reused_from_the_base_is_not_used(self) -> None:
-        # why: the golden inputs said unchanged; the portal's wider inputs may not, so check.sh builds its own
-        base = git(self.repo, "rev-parse", "HEAD")
-        self.commit({"a/src.txt": b"two\n"})
-        G.golden(self.repo, base, self.gate)
-        self.assertIsNone(self.site())
-
-    def test_no_cache_entry_for_head_is_no_site(self) -> None:
-        self.assertIsNone(self.site())
 
 
 class PortalOnGolden(unittest.TestCase):

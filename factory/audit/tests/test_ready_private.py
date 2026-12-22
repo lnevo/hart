@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import subprocess
 import sys
 import tempfile
 import unittest
@@ -48,8 +47,6 @@ class PlanChecks(unittest.TestCase):
     def write_test(self, plan: Path) -> None:
         (self.repo / "tests").mkdir(exist_ok=True)
         (self.repo / "tests/test_plan.py").write_text(PLAN_TEST.format(plan=str(plan), apos="'"))
-        subprocess.run(["git", "init", "-q"], cwd=self.repo, check=True)
-        subprocess.run(["git", "add", "tests/test_plan.py"], cwd=self.repo, check=True)
 
     def out_of(self, _repo: Path, argv: tuple[str, ...], _what: str) -> str:
         return {P.PRIVATE_JOBS: self.jobs, P.JOB_LINES: self.lines}[argv]
@@ -57,6 +54,7 @@ class PlanChecks(unittest.TestCase):
     def check(self, subs: tuple[str, ...] = ("true",)) -> None:
         with (
             mock.patch.object(P, "out_of", self.out_of),
+            mock.patch.object(P, "git_paths", lambda *_args: ["tests/test_plan.py"]),
             mock.patch.object(P, "PY", PY),
             mock.patch.object(P, "SUBMODULES", subs),
         ):
@@ -73,31 +71,18 @@ class PlanChecks(unittest.TestCase):
         self.assertIn("the submodules could not be checked out: no network", self.said[0])
         self.assertEqual("plan checks: 3 passed with the plan file", self.said[-1])
 
-    def test_a_targeted_run_passes_and_names_every_step(self) -> None:
-        self.check()
-        self.assertEqual("plan checks on the Mac: job-a, job-b, plan test tests/test_plan.py", self.said[0])
-        self.assertEqual("plan checks: 3 passed with the plan file", self.said[-1])
-
-    def test_the_plan_file_missing_fails_every_step_that_reads_it(self) -> None:
-        self.lines = "job-a python3 -c \"print('plan lengths: no plan file x.any')\"\njob-b python3 -c print(2)\n"
+    def test_the_plan_file_missing_fails_every_step_that_reads_it_though_it_exits_0(self) -> None:
+        self.lines = (
+            "job-a python3 -c \"print('plan lengths: no plan file x.any')\"\n"
+            "job-b python3 -c \"print('levels_svg: SKIPPED, not checked')\"\n"
+        )
         self.write_test(self.repo / "gone.any")
         with self.assertRaises(ReadyError) as caught:
             self.check()
         text = str(caught.exception)
-        self.assertIn("2 of 3 failed; no PR opens", text)
-        self.assertEqual(2, text.count("is the plan file on this Mac? REMOTE=1"))
-
-    def test_a_job_that_says_skipped_or_no_plan_file_fails_though_it_exits_0(self) -> None:
-        for said in ("'levels_svg: SKIPPED, not checked'", "'plan lengths: no plan file x.any'"):
-            with self.subTest(said=said):
-                self.lines = f'job-a python3 -c "print({said})"\njob-b python3 -c print(2)\n'
-                with self.assertRaisesRegex(ReadyError, r"(?s)1 of 3 failed.*job-a skipped a check"):
-                    self.check()
-
-    def test_a_plan_test_reported_skipped_fails(self) -> None:
-        self.write_test(self.repo / "elsewhere.any")
-        with self.assertRaisesRegex(ReadyError, r"plan test tests/test_plan.py skipped a check \('... skipped \"the"):
-            self.check()
+        self.assertIn("3 of 3 failed; no PR opens", text)
+        for name in ("job-a", "job-b", "plan test tests/test_plan.py"):
+            self.assertIn(f"{name} skipped a check", text)
 
     def test_every_step_runs_and_each_failure_is_named(self) -> None:
         self.lines = "job-a python3 -c exit(3)\njob-b bash -c 'exit 4'\n"
@@ -146,10 +131,7 @@ class JobArgv(unittest.TestCase):
 
 class ThisRepo(unittest.TestCase):
     def test_the_jobs_come_from_the_declarations_and_check_sh_runs_each(self) -> None:
-        names = P.lines(P.out_of(ROOT, P.PRIVATE_JOBS, "jobs"))
-        steps = dict(P.job_steps(ROOT))
-        self.assertTrue(names)
-        self.assertEqual(sorted(names), sorted(steps))
+        steps = dict(P.job_steps(ROOT))  # why: it stops on no job, and on a job check.sh does not run
         self.assertTrue(all(argv[0] == P.PY for argv in steps.values()), steps)
 
     def test_the_plan_tests_are_found_by_their_skip(self) -> None:

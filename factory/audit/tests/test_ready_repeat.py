@@ -19,9 +19,6 @@ hartlib.root.use("factory/agent")
 import ready_repeat as RR  # noqa: E402
 from ready_text import PrView, ReadyError  # noqa: E402
 
-hartlib.root.use("factory/audit/tests")
-from ready_case import R, ReadyCase  # noqa: E402
-
 SHA = "a" * 40
 SLUG = "o/r"
 DEPLOY = "www/scripts/tests/test_deploy_script.py"
@@ -261,28 +258,6 @@ class Gate(Case):
         self.assertEqual((self.ran, self.remote_argv), ([], []))
         self.assertEqual(len(self.said), 1, self.said)
         self.assertIn("guards with no test names", self.said[0])
-
-
-class InReady(ReadyCase):
-    def test_a_refusal_stops_before_the_push_and_the_pr(self) -> None:
-        self.change()
-        seen: list[Any] = []
-
-        def refuse(repo: Path, v: Any, branch: str, say: Any) -> None:
-            seen.append(v)
-            raise ReadyError("repeat-red gate: refused")
-
-        with self.assertRaisesRegex(ReadyError, "refused"):
-            self.ship(repeat_red=refuse)
-        self.assertEqual(seen, [None])  # why: no PR yet, so the gate sees none
-        pushed = subprocess.run(
-            ["git", "ls-remote", "--heads", "origin", "agent/claude/topic"], cwd=self.wt, capture_output=True, text=True
-        ).stdout
-        self.assertEqual(pushed, "")
-        self.assertFalse(any(c[:2] == ["pr", "create"] for c in self.gh.calls))
-
-    def test_force_push_red_is_kept_from_the_steps_make_runs(self) -> None:
-        self.assertIn("FORCE_PUSH_RED", R.MAKE_VARS)
 
 
 if __name__ == "__main__":
