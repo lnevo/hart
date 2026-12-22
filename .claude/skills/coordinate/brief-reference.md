@@ -14,7 +14,7 @@ Test the error paths. Check your whole diff against these five before reporting.
 
 ## Checks
 
-Single tests while iterating; CI runs the static checks; `make static` (about 20 s) is an optional local run, and `make ready` runs only the public-text check ([`merging.md`](merging.md), "No failed PRs"). Never a local full `./factory/check.sh`. Take timings from logs, not re-runs. The static checks enforce: no script outside hartlib reads a layout data file (data-readers); every new script or file in an output folder gets a map box through `make site-data` (pipeline-map-coverage); Python files stay under their size limit (py-sizes); plain writing (ai-speak, public-text).
+Single tests while iterating, and the pre-ready checks below before `make ready`; CI runs the static checks; `make static` (about 20 s) is an optional local run, and `make ready` runs only the public-text check ([`merging.md`](merging.md), "No failed PRs"). Never a local full `./factory/check.sh`. Take timings from logs, not re-runs. The static checks enforce: no script outside hartlib reads a layout data file (data-readers); every new script or file in an output folder gets a map box through `make site-data` (pipeline-map-coverage); Python files stay under their size limit (py-sizes); plain writing (ai-speak, public-text).
 
 **Remote run budget.** One full `make remote CMD="./factory/check.sh"` per PR; a second only to confirm a fix or to prove a skip change (the same commit twice). No `FULL=1` unless no other run ran every job. Stop a superseded run instead of letting it finish. Put this budget in every brief that may run `make remote`.
 
@@ -113,7 +113,7 @@ Progress (required): append one line per milestone, blocker or failed check to
   (time from date +%H:%M). Interval: <start and end only | every 3 min | every 5 min>;
   with no milestone, write "still on step X, why, new ETA". Log before and after a
   long command (check.sh, make remote, a build) with its expected duration.
-Report: PR number, full head SHA, remote log path, files changed, checks and where
+Report: PR number, full head SHA, remote log path, files changed, pre-ready checks (yes/no, what they caught), checks and where
   they ran, what was skipped, failed, left or not checked. At most 12 lines; review
   findings as counts ("N findings, M confirmed, fixed: ..."), never their text; long
   output goes in a file named in the report.
