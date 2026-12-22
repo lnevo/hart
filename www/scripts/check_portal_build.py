@@ -182,10 +182,6 @@ def tab_slugs(root: Path, tab: str) -> set[str]:
     return set(tab_subs(root, tab))
 
 
-def fleet_album_slugs(root: Path) -> set[str]:
-    return tab_slugs(root, "rolling-stock")
-
-
 def _tab_items(root: Path, tab: str, subs: dict[str, str]) -> list:
     """The items a tab shows: Historical shows only the curated bucket, and Layout only the albums it
     has chips for (the albums the page mounts), so an item outside them has no working link."""
@@ -203,11 +199,6 @@ def tab_info(root: Path, tab: str) -> tuple[list[str], set[str]]:
     return [str(i.get("id") or "") for i in _tab_items(root, tab, subs)], set(subs)
 
 
-def tab_ids(root: Path, tab: str) -> set[str]:
-    """Item ids the tab's script opens as photos/#<tab>/<id>."""
-    return {i for i in tab_info(root, tab)[0] if i}
-
-
 def tab_id_problems(root: Path, tab: str, info: tuple[list[str], set[str]] | None = None) -> list[str]:
     """Every item a tab opens by id needs a unique id that is not a chip name, or it has no deep link
     and no search record (the chip would open instead)."""
@@ -217,10 +208,6 @@ def tab_id_problems(root: Path, tab: str, info: tuple[list[str], set[str]] | Non
     bad += [f"data/{name}: id {i} is used twice" for i in sorted({i for i in ids if i and ids.count(i) > 1})]
     bad += [f"data/{name}: id {i} is a chip name, so its link would open the chip" for i in ids if i in slugs]
     return bad
-
-
-def fleet_id_problems(root: Path) -> list[str]:
-    return tab_id_problems(root, "rolling-stock")
 
 
 def _load_index(root: Path) -> tuple[dict | None, list[str]]:

@@ -88,11 +88,6 @@
     }
     return collect(ancestors(e));
   }
-  // what is painted at a point beside an element: the stack there, from the top
-  function stackAt(x, y) {
-    if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) return null;
-    return collect(document.elementsFromPoint(x, y));
-  }
   function chainOpacity(e) {
     let o = 1;
     for (let n = e; n && n.nodeType === 1; n = n.parentElement) o *= parseFloat(getComputedStyle(n).opacity || "1");

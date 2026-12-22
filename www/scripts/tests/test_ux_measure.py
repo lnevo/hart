@@ -147,7 +147,7 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
 def chrome_found() -> bool:
     try:
         ux_cdp.find_chrome()
-    except ux_cdp.CdpError:
+    except (ux_cdp.CdpError, OSError):
         return False
     return True
 
