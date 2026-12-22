@@ -22,9 +22,10 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root
 
-hartlib.root.use("factory/pipeline")
+hartlib.root.use("factory/pipeline", "factory/agent")
 import golden_counts as gc
 import golden_renames as gr
+import run_progress
 import snapshot_outputs as so
 
 DESCRIPTION = (
@@ -87,6 +88,7 @@ def prune(cache: Path, keep: int, kept: Iterable[Path]) -> None:
 REUSED = "reused from base (inputs unchanged)"
 ISOLATED = ".iso"
 SKIPPED = "golden contract: no build step's inputs changed, skipped"
+RUNNER = "golden"  # why: lane T6a of wiki/projects/timings.md; the step-timings rows of each project step built
 
 
 def covers(globs: Iterable[str], path: str) -> bool:
@@ -247,6 +249,17 @@ def step_lines(side: str, folder: Path) -> list[str]:
     return [f"{side} {s.name}: {REUSED if s.why == REUSED else f'built {round(s.seconds)} s'}" for s in steps]
 
 
+def record_steps(shot: so.Snapshot, log: Path | None = None) -> None:
+    # why: one row per step this build ran (a reused, skipped or listing step has a why and no row): its seconds, ok or
+    # why: failed, mode built, commit=; run_progress adds host= and, inside make ready, run=. The rows are stamped when
+    # why: the snapshot ends: snapshot_outputs.py, which runs the steps, is at its line limit
+    for s in shot.steps:
+        if s.why:
+            continue
+        run_progress.note(s.name, "built", f"commit={shot.commit[:12]}", runner=RUNNER)
+        run_progress.record(RUNNER, s.name, s.seconds, s.status, log)
+
+
 def cached(source: Path, rev: str, cache: Path, build: so.Build, engine: Iterable[Path]) -> tuple[Path, str]:
     commit = so.resolve(source, rev)
     folder = entry(source, commit, cache, engine)
@@ -259,7 +272,7 @@ def cached(source: Path, rev: str, cache: Path, build: so.Build, engine: Iterabl
     shutil.rmtree(folder, ignore_errors=True)  # why: an entry with a failed step is built again, never reused
     cache.mkdir(parents=True, exist_ok=True)
     try:
-        so.snapshot(source, work, commit, build)
+        record_steps(so.snapshot(source, work, commit, build))
     except BaseException:  # why: an interrupted or failed build leaves no work folder behind
         shutil.rmtree(work, ignore_errors=True)
         raise

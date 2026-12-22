@@ -748,7 +748,7 @@ label = "snapshot_golden.py"
 kind = "generator"
 status = "live"
 path = "factory/pipeline/snapshot_golden.py"
-desc = "make ready's golden check (D1213-8624): it rebuilds the site, site data, publications, wiring deck, LCOS plan and card template and compares them, and parked/ctc, with main's. It does not build the panels: make panels CHECK=1 compares them with their committed copies. It runs only when a changed file matches an input of one of those builds or parked/ctc, and only for the build steps whose inputs changed: a change no build reads (docs, wiki, a web page no build reads) skips it, and a step whose inputs are unchanged takes main's output from the cache (~/.cache/hart/golden, by commit). Exit 1 names each file that differs and its kind."
+desc = "make ready's golden check (D1213-8624): it rebuilds the site, site data, publications, wiring deck, LCOS plan and card template and compares them, and parked/ctc, with main's. It does not build the panels: make panels CHECK=1 compares them with their committed copies. It runs only when a changed file matches an input of one of those builds or parked/ctc, and only for the build steps whose inputs changed: a change no build reads (docs, wiki, a web page no build reads) skips it, and a step whose inputs are unchanged takes main's output from the cache (~/.cache/hart/golden, by commit). Exit 1 names each file that differs and its kind. Each step it builds adds a row (runner golden, the step's name, its seconds) to the step-timings log (timings lane T6a)."
 links = [
   { to = "factory/agent/ready_tools.py", label = "gate verdict" },
 ]

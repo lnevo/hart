@@ -62,7 +62,7 @@ Host in the feed: a point carries `"mac"`, `"windows"` or `"cloud"` as a trailin
 | site check: photo early, photo late, `_build_pages`, search | stage timers in `www/scripts/prepare_site.py` (its numbered stages; `_build_pages` is stage 1b) writing `site-check` group rows through `run_progress.record`, one per stage, with the check's whole run as a `run` row |
 | Pi deploy, Windows deploy | `flow_rows.py` rows exist for `deploy pi` and `deploy win`; confirm the deploy scripts call them (no row yet) and add `via` |
 | deploy-site count | rows exist; thin only because few deploys ran |
-| sub-steps of the golden gate (per project build) | the golden build driver (not located in this pass): one row per project step |
+| sub-steps of the golden gate (per project build) | done in lane T6a: the driver is `factory/pipeline/snapshot_outputs.py` `snapshot()`/`run_step()`, called for base and head by `snapshot_golden.py` `cached()` (make ready runs it through `ready_tools.GOLDEN_GATE`; `golden_warm.py` after a landing). `snapshot_golden.record_steps` writes a `golden <step>` row per step built (mode `built`, `commit=`, `host=`, `run=` inside make ready), stamped when the snapshot ends; a step reused from the base writes none. Series `golden-step-<step>` (feed, `www/scripts/build_times_golden.py`), rows under MP 3 on the eng page |
 | make ready, the `merge-main` and `start` parts | `start` and `merge` rows exist; `merge-main` (3 rows) is not in a series |
 | make land parts (queue, CI wait, merge, post-merge) | `wait land-queue` and `wait land-ci` rows exist (in `waits`); a row per land phase would split `land-total` |
 | unit suites per run | rows are per suite with no run id; a run id in the detail would give a whole-run total |
