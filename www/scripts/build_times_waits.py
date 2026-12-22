@@ -27,7 +27,7 @@ def land_dir() -> Path:
 
 
 def land_runs(folder: Path) -> list[list]:
-    # why: every make land that merged: its log's first line is the local start time, its .result file the end (epoch); nothing else records the older lands
+    # why: every make land that merged: its log's last 'make land' line is the local start time (detach appends one per attempt), its .result file the end (epoch); nothing else records the older lands
     # why: [time of the end, seconds, PR number or None]
     found: list[list] = []
     try:
@@ -38,7 +38,8 @@ def land_runs(folder: Path) -> list[list]:
         try:
             done = json.loads(result.read_text(encoding="utf-8"))
             with result.with_suffix(".log").open(encoding="utf-8", errors="replace") as log:
-                head = log.readline()
+                heads = [ln for ln in log if "make land" in ln[19:40]]
+            head = heads[-1] if heads else ""
             begun = time.mktime(time.strptime(head[:19], "%Y-%m-%d %H:%M:%S"))
         except (OSError, ValueError):
             continue
