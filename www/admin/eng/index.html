@@ -1541,11 +1541,7 @@ host.addEventListener("focusout",e=>{if(!panel.hidden&&e.relatedTarget&&!host.co
         </div>
         <span class="tag m" id="trace-tag">hand-kept</span>
       </div>
-      <div class="trace-ctl" role="group" aria-label="Earlier runs on the stringline">
-        <label class="trace-chk"><input type="checkbox" id="trace-show" checked> Show earlier runs</label>
-        <label for="trace-win">Compared with</label>
-        <select id="trace-win"></select>
-      </div>
+      <div class="trace-ctl" id="trace-ctl" role="group" aria-label="Earlier runs to draw on the stringline"></div>
       <div class="string-wrap" id="trace-wrap" tabindex="0" role="region" aria-label="One change from first edit to live, on one clock">
         <svg class="pt-svg" id="trace-svg" role="img" aria-label="One change from first edit to live"></svg>
       </div>
@@ -1895,22 +1891,35 @@ const dayLabel = ms => { const d = new Date(ms); return d.getUTCDate() + " " + [
 const hhmm = ms => { const d = new Date(ms); return String(d.getUTCHours()).padStart(2, "0") + ":" + String(d.getUTCMinutes()).padStart(2, "0"); };
 const hhmmss = ms => hhmm(ms) + ":" + String(new Date(ms).getUTCSeconds()).padStart(2, "0");
 
-/* Earlier runs on the stringline: for each leg of this change that has a matching series in the feed, the same leg in the runs
-   of one earlier window, drawn faded under the current bar: a band for the middle half, a thin line from fastest to slowest and
-   a tick at the median. A leg with no matching earlier runs is skipped (a dashed stub), never filled in. */
-const TRACE_WIN = { show: true, win: 0 };
+/* Earlier runs on the stringline. The feed does not join one earlier run's stations, so each comparison is a median run built
+   from per-leg medians: from the first leg's start, each station's median leg for that window laid end to end, in station order.
+   A station with no matching runs in the window is skipped and the line jumps over it, dashed. Nothing is filled in. */
+const TRACE_WIN = { on: [false, false, true] };
+const TRACE_COL = ["var(--brass)", "var(--text-muted)", "var(--brand)"];
 const traceWindows = () => {
   const c = BT.comparisons(), cap = Date.parse(trace.start) - 1;
   return [c[0].a, c[1].a, { label: "since " + BT.CLEAN_LABEL + ", before this change", from: CLEAN_MS, to: cap }]
     .map(w => ({ label: w.label, from: w.from, to: Math.min(w.to, cap) }));
 };
-/* Seconds of a leg against the median of the earlier window: {d, same, x} or null when it has no earlier runs to match. */
+/* A leg of this change against the median of one window: {len, d, same, x}, or null with no earlier runs to match. */
 function traceDelta(sg, w) {
   if (!sg.cmp || sg.failed) return null;
   const x = BT.span(sg.cmp, w.from, w.to);
   if (!x || x.n < BT.MIN_N) return null;
   const len = (Date.parse(sg.to) - Date.parse(sg.from)) / 1000, d = len - x.median;
   return { len, d, x, same: Math.abs(d) < Math.max(3, x.median * 0.05) };
+}
+/* The median run of one window: [{i (lane), lane, x, from, to (ms)}] from the change's first leg, and the lanes it skips. */
+function traceComposite(w, t0) {
+  const legs = [], none = [];
+  let t = t0;
+  trace.lanes.forEach((l, i) => {
+    const sg = l.segments.find(s => s.cmp && !s.failed), x = sg ? BT.span(sg.cmp, w.from, w.to) : null;
+    if (!x || x.n < BT.MIN_N) { none.push(l.mp + " " + l.name); return; }
+    legs.push({ i, lane: l, x, from: t, to: t + x.median * 1000 });
+    t += x.median * 1000;
+  });
+  return { legs, none };
 }
 
 function renderTrace() {
@@ -1923,24 +1932,23 @@ function renderTrace() {
     return;
   }
   const start = Date.parse(trace.start), end = Date.parse(trace.end), total = (end - start) / 1000;
-  const wins = traceWindows(), sel = document.getElementById("trace-win"), chk = document.getElementById("trace-show");
-  if (!sel.options.length) {
-    sel.innerHTML = wins.map((w, i) => `<option value="${i}">${esc(w.label)}</option>`).join("");
-    sel.addEventListener("change", () => { TRACE_WIN.win = Number(sel.value); renderTrace(); });
-    chk.addEventListener("change", () => { TRACE_WIN.show = chk.checked; renderTrace(); });
+  const wins = traceWindows(), ctl = document.getElementById("trace-ctl");
+  if (!ctl.children.length) {
+    ctl.innerHTML = `<span>Compare with</span>` + wins.map((w, i) => `<label class="trace-chk"><input type="checkbox" data-win="${i}"${TRACE_WIN.on[i] ? " checked" : ""}><svg class="trace-sw" viewBox="0 0 22 8" aria-hidden="true"><line x1="0" y1="4" x2="22" y2="4" stroke="${TRACE_COL[i]}" stroke-width="3"/></svg>${esc(w.label)}</label>`).join("");
+    ctl.addEventListener("change", e => { TRACE_WIN.on[Number(e.target.dataset.win)] = e.target.checked; renderTrace(); });
   }
-  sel.disabled = !TRACE_WIN.show;
-  const win = wins[TRACE_WIN.win], over = TRACE_WIN.show;
+  const picked = wins.map((w, i) => i).filter(i => TRACE_WIN.on[i]), win = picked.length ? wins[picked[0]] : null;
   document.getElementById("trace-title").textContent = `One change, edit to live · #${trace.pr} · ${dayLabel(Date.parse(trace.date + "T00:00:00Z"))} · seconds on one UTC clock`;
   sub.textContent = `${trace.title}. First make ready to live ${dur(total)}. Every station, MP 0 to MP 10, on one clock; a gap is drawn as a gap and named. ${trace.source}`;
   const W = Math.max(340, Math.round(svg.parentElement.clientWidth - 36)), small = W < 520, LW = small ? 104 : 128, R = W - 12, T = 56, LANE = 44;
   const t0 = start - (end - start) * 0.07, span = end - t0;
-  const xOf = t => LW + ((t - t0) / span) * (R - LW);
+  const xOf = t => Math.min(R, LW + ((t - t0) / span) * (R - LW));
+  const yOf = i => T + i * LANE + 18;
   const H = T + trace.lanes.length * LANE + 22;
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
-  /* Each leg against the earlier window; the two that changed most (10 s or more) are marked. */
+  /* Each leg against the first checked window; the two that changed most (10 s or more) are marked. */
   const deltas = new Map();
-  if (over) trace.lanes.forEach(l => l.segments.forEach(s => { const r = traceDelta(s, win); if (r) deltas.set(s, r); }));
+  if (win) trace.lanes.forEach(l => l.segments.forEach(s => { const r = traceDelta(s, win); if (r) deltas.set(s, r); }));
   const top = new Set(Array.from(deltas.entries()).filter(([, r]) => !r.same && Math.abs(r.d) >= 10).sort((p, q) => Math.abs(q[1].d) - Math.abs(p[1].d)).slice(0, 2).map(p => p[0]));
   const sgn = d => (d < 0 ? "−" : "+") + dur(Math.abs(d));
   let out = "";
@@ -1958,17 +1966,31 @@ function renderTrace() {
     out += `<text class="pt-gap-label" x="${tx.toFixed(1)}" y="${14 + row * 18}" text-anchor="${g.open && !small ? "start" : "middle"}">${esc(label)}</text><line x1="${(x1 + w / 2).toFixed(1)}" y1="${20 + row * 18}" x2="${(x1 + w / 2).toFixed(1)}" y2="${T - 4}" stroke="var(--chart-line)" stroke-dasharray="2 3"/>`;
   });
   trace.lanes.forEach((ln, i) => {
-    const y = T + i * LANE + 18;
+    const y = yOf(i);
     out += `<text class="pt-tick" x="0" y="${y - 3}">${esc(ln.mp)}</text><text x="0" y="${y + 11}">${esc(ln.name)}</text><line x1="${LW}" y1="${y}" x2="${R}" y2="${y}" stroke="var(--chart-line)" stroke-width="1.5"/>`;
-    if (!ln.segments.length) { out += `<text class="pt-tick" x="${LW + 8}" y="${y - 7}">${esc(ln.none || "not timed")}</text>`; return; }
-    /* The earlier runs first, so the current bars sit on top of them. */
-    if (over) ln.segments.forEach(sg => {
-      if (!sg.cmp || sg.failed) return;
-      const a = Date.parse(sg.from), gy = y + 16, r = deltas.get(sg);
-      if (!r) { out += `<line class="pt-ghost-skip" x1="${xOf(a).toFixed(1)}" y1="${gy}" x2="${Math.min(R, xOf(a) + 26).toFixed(1)}" y2="${gy}"><title>${esc(ln.name)} ${esc(sg.label)}: no earlier runs timed for this leg in ${esc(win.label)}</title></line>`; return; }
-      const px = s => Math.min(R, xOf(a + s * 1000)), q = r.x;
-      out += `<rect class="pt-ghost-band" x="${px(q.q1).toFixed(1)}" y="${gy - 3}" width="${Math.max(2, px(q.q3) - px(q.q1)).toFixed(1)}" height="6"/><line class="pt-ghost-line" x1="${px(q.low).toFixed(1)}" y1="${gy}" x2="${px(q.high).toFixed(1)}" y2="${gy}"/><line class="pt-ghost-med" x1="${px(q.median).toFixed(1)}" y1="${gy - 6}" x2="${px(q.median).toFixed(1)}" y2="${gy + 6}"><title>Earlier runs of ${esc(ln.name)}, ${esc(win.label)}: median ${dur(q.median)}, middle half ${dur(q.q1)} to ${dur(q.q3)}, fastest ${dur(q.low)}, slowest ${dur(q.high)}, n ${q.n}</title></line>`;
+    if (!ln.segments.length) out += `<text class="pt-tick" x="${LW + 8}" y="${y - 7}">${esc(ln.none || "not timed")}</text>`;
+  });
+  /* The median run of each checked window: legs end to end, joined by solid lines; a jump over a station with no data is dashed. */
+  const comps = picked.map(k => Object.assign({ k }, traceComposite(wins[k], start)));
+  comps.forEach(c => {
+    const col = TRACE_COL[c.k], dy = 15 + picked.indexOf(c.k) * 4;
+    c.legs.forEach((g, n) => {
+      const y = yOf(g.i) + dy, prev = c.legs[n - 1];
+      if (prev) out += `<line x1="${xOf(prev.to).toFixed(1)}" y1="${yOf(prev.i) + dy}" x2="${xOf(g.from).toFixed(1)}" y2="${y}" stroke="${col}" stroke-width="1.5"${g.i - prev.i > 1 ? ' stroke-dasharray="4 3"' : ""}><title>${esc(wins[c.k].label)}: ${g.i - prev.i > 1 ? "jumps over a station with no runs in this window" : "next leg"}</title></line>`;
+      out += `<line x1="${xOf(g.from).toFixed(1)}" y1="${y}" x2="${Math.max(xOf(g.from) + 2, xOf(g.to)).toFixed(1)}" y2="${y}" stroke="${col}" stroke-width="3" stroke-linecap="round"><title>${esc(wins[c.k].label)}, median run: ${esc(g.lane.name)} median ${dur(g.x.median)}, n ${g.x.n}</title></line>`;
     });
+  });
+  /* This change: one line, each leg's end joined to the start of the next leg in time order. Solid when the legs touch, dashed
+     across a gap or time that was not logged. */
+  const flat = [];
+  trace.lanes.forEach((l, i) => l.segments.forEach(s => flat.push({ i, l, s, a: Date.parse(s.from), b: Date.parse(s.to) })));
+  flat.sort((p, q) => p.a - q.a);
+  for (let n = 1; n < flat.length; n++) {
+    const p = flat[n - 1], q = flat[n], fx = Math.min(p.b, q.a), cross = gaps.find(g => g.from < q.a && g.to > fx), dashed = !!cross || q.a - fx > 30000;
+    out += `<line class="pt-run" x1="${xOf(fx).toFixed(1)}" y1="${yOf(p.i)}" x2="${xOf(q.a).toFixed(1)}" y2="${yOf(q.i)}"${dashed ? ' stroke-dasharray="5 4"' : ""}><title>${dashed ? "Not timed: " + esc(cross ? cross.name : "no step logged") : "Next leg"}, ${dur(Math.max(0, q.a - fx) / 1000)}</title></line>`;
+  }
+  trace.lanes.forEach((ln, i) => {
+    const y = yOf(i);
     let lastEnd = LW;
     ln.segments.forEach(sg => {
       const a = Date.parse(sg.from), b = Date.parse(sg.to), x1 = xOf(a), w = Math.max(3, xOf(b) - x1), len = (b - a) / 1000;
@@ -1980,15 +2002,15 @@ function renderTrace() {
       if (r && (!small || isTop) && x1 + w + 4 > lastEnd) {
         const label = r.same ? "±0" : sgn(r.d), tw = label.length * 7 + 6, tx = x1 + w + 5;
         const cls = `pt-delta ${r.same ? "is-same" : r.d < 0 ? "is-fast" : "is-slow"}${isTop ? " is-top" : ""}`;
-        if (tx + tw <= R) { out += `<text class="${cls}" x="${tx.toFixed(1)}" y="${y + 4}">${label}</text>`; lastEnd = tx + tw; }
-        else if (x1 - 5 - tw > lastEnd) out += `<text class="${cls}" x="${(x1 - 5).toFixed(1)}" y="${y + 4}" text-anchor="end">${label}</text>`;
+        if (tx + tw <= R) { out += `<text class="${cls}" x="${tx.toFixed(1)}" y="${y - 15}">${label}</text>`; lastEnd = tx + tw; }
+        else if (x1 - 5 - tw > lastEnd) out += `<text class="${cls}" x="${(x1 - 5).toFixed(1)}" y="${y - 15}" text-anchor="end">${label}</text>`;
       }
     });
   });
   svg.innerHTML = out;
-  svg.setAttribute("aria-label", `Change #${trace.pr} from first make ready to live, ${dur(total)}. ` + trace.lanes.map(l => `${l.mp} ${l.name}: ${l.segments.length ? l.segments.map(s => { const r = deltas.get(s); return s.label + " " + dur((Date.parse(s.to) - Date.parse(s.from)) / 1000) + (r ? ", " + (r.same ? "about the same as" : sgn(r.d) + " against") + " earlier runs" : ""); }).join(", ") : l.none || "not timed"}`).join("; ") + ". Gaps: " + trace.gaps.map(g => g.label).join(", "));
-  /* What changed against the earlier runs, in words: one row per compared leg, then the legs with nothing to compare. */
-  if (!over) cmpEl.innerHTML = "";
+  svg.setAttribute("aria-label", `Change #${trace.pr} from first make ready to live, ${dur(total)}, one line through the stations. ` + trace.lanes.map(l => `${l.mp} ${l.name}: ${l.segments.length ? l.segments.map(s => { const r = deltas.get(s); return s.label + " " + dur((Date.parse(s.to) - Date.parse(s.from)) / 1000) + (r ? ", " + (r.same ? "about the same as" : sgn(r.d) + " against") + " the earlier median" : ""); }).join(", ") : l.none || "not timed"}`).join("; ") + ". Gaps: " + trace.gaps.map(g => g.label).join(", "));
+  /* The key, then what changed in words: one row per compared leg, then the legs with nothing to compare. */
+  if (!win) cmpEl.innerHTML = `<p class="trace-key">The dark line is this change. Tick a window above to draw a median run beside it.</p>`;
   else {
     const rows = [], skipped = [];
     trace.lanes.forEach(l => l.segments.forEach(s => {
@@ -1996,9 +2018,10 @@ function renderTrace() {
       if (r) rows.push({ l, s, r });
       else if (s.cmp || s.failed) skipped.push(l.mp + " " + l.name + (s.failed ? " " + s.label + " (failed, not compared)" : ""));
     }));
-    cmpEl.innerHTML = `<p class="trace-key"><span class="key-ghost"></span> Earlier runs of the same leg in <b>${esc(win.label)}</b>: the band is the middle half, the thin line runs fastest to slowest, the tick is the median. Each starts where this change's leg started. The number after a bar is this change against that median: <span class="pt-delta is-fast">faster</span> or <span class="pt-delta is-slow">slower</span>. Mac steps are not split by path; GitHub legs are the full path.</p>` +
-      (rows.length ? `<div class="tbl-scroll" tabindex="0" role="region" aria-label="This change against earlier runs"><table class="ledger"><thead><tr><th>Leg</th><th class="num">This change</th><th class="num">Earlier median</th><th class="num">Difference</th></tr></thead><tbody>${rows.map(({ l, s, r }) => `<tr${top.has(s) ? ' class="is-top"' : ""}><td><span class="step-title">${esc(l.mp)} · ${esc(l.name)}</span><span class="step-desc">${esc(s.label)}</span></td><td class="num">${dur(r.len)}</td><td class="num">${dur(r.x.median)}<span class="step-desc">n ${r.x.n}</span></td><td class="num ${r.same ? "" : r.d < 0 ? "d-fast" : "d-slow"}">${r.same ? "about the same" : sgn(r.d) + (r.d < 0 ? " faster" : " slower")}</td></tr>`).join("")}</tbody></table></div>` : `<p class="trace-key">No leg of this change has enough earlier runs in this window.</p>`) +
-      (skipped.length ? `<p class="trace-key">No earlier runs to compare in this window: ${esc(Array.from(new Set(skipped)).join("; "))}. The other legs have no matching series in the feed.</p>` : "");
+    const key = comps.map(c => `<li><svg class="trace-sw" viewBox="0 0 22 8" aria-hidden="true"><line x1="0" y1="4" x2="22" y2="4" stroke="${TRACE_COL[c.k]}" stroke-width="3"/></svg><b>${esc(wins[c.k].label)}</b>: ${c.legs.length ? c.legs.length + " legs, " + dur(c.legs.reduce((a, g) => a + (g.to - g.from) / 1000, 0)) + " end to end" : "no leg has runs in this window"}${c.legs.length && c.none.length ? "; skipped, no runs: " + esc(c.none.join(", ")) : ""}</li>`).join("");
+    cmpEl.innerHTML = `<p class="trace-key"><span class="key-run"></span> This change, one line from leg to leg; dashed where time was not logged. Each coloured line is a <b>median run made from per-leg medians</b>, not one real run: it starts with this change's first leg and lays each station's median leg end to end. A dashed coloured jump skips a station with no runs in that window. The number above a bar is this change against the first ticked window: <span class="pt-delta is-fast">faster</span> or <span class="pt-delta is-slow">slower</span>. Mac steps are not split by path; GitHub legs are the full path.</p><ul class="trace-keylist">${key}</ul>` +
+      (rows.length ? `<div class="tbl-scroll" tabindex="0" role="region" aria-label="This change against earlier runs"><table class="ledger"><thead><tr><th>Leg</th><th class="num">This change</th><th class="num">${esc(win.label)}, median</th><th class="num">Difference</th></tr></thead><tbody>${rows.map(({ l, s, r }) => `<tr${top.has(s) ? ' class="is-top"' : ""}><td><span class="step-title">${esc(l.mp)} · ${esc(l.name)}</span><span class="step-desc">${esc(s.label)}</span></td><td class="num">${dur(r.len)}</td><td class="num">${dur(r.x.median)}<span class="step-desc">n ${r.x.n}</span></td><td class="num ${r.same ? "" : r.d < 0 ? "d-fast" : "d-slow"}">${r.same ? "about the same" : sgn(r.d) + (r.d < 0 ? " faster" : " slower")}</td></tr>`).join("")}</tbody></table></div>` : `<p class="trace-key">No leg of this change has enough runs in the first ticked window.</p>`) +
+      (skipped.length ? `<p class="trace-key">No runs to compare in the first ticked window: ${esc(Array.from(new Set(skipped)).join("; "))}. The other legs have no matching series in the feed.</p>` : "");
   }
   /* The same facts as a table: segments and gaps in time order. */
   const events = [];
@@ -2498,13 +2521,8 @@ html:root[data-theme=dark]{--chart-label-ink:var(--hq-06161a);--chart-line:var(-
 .pt-svg .pt-bar{fill:var(--brand-2)}
 .pt-svg text.pt-in{fill:var(--chart-label-ink);font-weight:700;stroke:none}
 .trace-ctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:0 18px 8px;font-size:14px;font-weight:700;color:var(--text-soft)}
-.trace-ctl select{font:inherit;font-size:14px;min-height:36px;max-width:100%;padding:4px 10px;border:1px solid var(--border-strong);border-radius:2px;background:var(--surface);color:var(--text)}
 .trace-chk{display:inline-flex;align-items:center;gap:8px;min-height:36px;cursor:pointer}
 .trace-chk input{width:18px;height:18px}
-.pt-svg .pt-ghost-band{fill:var(--text-muted);fill-opacity:.3}
-.pt-svg .pt-ghost-line{stroke:var(--text-muted);stroke-opacity:.7;stroke-width:1.5}
-.pt-svg .pt-ghost-med{stroke:var(--text-soft);stroke-width:2.5}
-.pt-svg .pt-ghost-skip{stroke:var(--text-muted);stroke-width:1.5;stroke-dasharray:3 3}
 .pt-svg .pt-bar.is-wait{fill:none;stroke:var(--chart-line);stroke-dasharray:4 3}
 .pt-svg text.pt-in.is-wait{fill:var(--text-soft)}
 .pt-svg .pt-bar.is-top{stroke:var(--text);stroke-width:2.5}
@@ -2515,7 +2533,11 @@ html:root[data-theme=dark]{--chart-label-ink:var(--hq-06161a);--chart-line:var(-
 .pt-svg text.pt-delta.is-top{font-size:13px;text-decoration:underline}
 .trace-key{margin:6px 18px;font-size:13px;color:var(--text-soft)}
 .trace-key .pt-delta{font-weight:700}
-.key-ghost{display:inline-block;width:26px;height:6px;vertical-align:middle;background:var(--text-muted);opacity:.4}
+.pt-svg .pt-run{stroke:var(--text);stroke-width:2.5}
+.key-run{display:inline-block;width:26px;height:0;vertical-align:middle;border-top:3px solid var(--text)}
+.trace-sw{width:26px;height:8px;vertical-align:middle;margin-right:6px}
+.trace-keylist{list-style:none;margin:6px 18px;padding:0;font-size:13px;color:var(--text-soft)}
+.trace-keylist li{margin:2px 0}
 .ledger tr.is-top td{background:var(--chart-active-band)}
 .ledger td.d-fast{color:var(--ok-text);font-weight:700}
 .ledger td.d-slow{color:var(--danger-text);font-weight:700}
