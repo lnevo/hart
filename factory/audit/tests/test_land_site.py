@@ -41,12 +41,15 @@ class Events:
 class Host:
     # why: the main checkout's git and the deploy script, recorded; nothing deploys
 
-    def __init__(self, head: str = MERGE, deploy_code: int = 0) -> None:
+    def __init__(self, head: str = MERGE, deploy_code: int = 0, fetched: str = "") -> None:
         self.head, self.deploy_code, self.calls = head, deploy_code, list[list[str]]()
+        self.fetched = fetched  # why: origin/main after a fetch; empty keeps it at head
 
     def __call__(self, args: list[str], **_kw: Any) -> subprocess.CompletedProcess[str]:
         self.calls.append(list(args))
         if args[0] == "git":
+            if "fetch" in args and self.fetched:
+                self.head = self.fetched
             return subprocess.CompletedProcess(args, 0, self.head + "\n", "")
         return subprocess.CompletedProcess(args, self.deploy_code, "", "holder: hart-x" if self.deploy_code else "")
 
@@ -75,10 +78,21 @@ class SiteDeploy(unittest.TestCase):
         self.assertEqual("", self.deploy(host, ["www/scripts/tests/test_x.py"]))
         self.assertEqual([], host.calls)
 
-    def test_a_held_lock_skips(self) -> None:
+    def test_a_held_lock_skips_and_the_next_land_deploys_it(self) -> None:
         line = self.deploy(Host(deploy_code=SITE.LOCK_HELD), ["www/index.html"])
         self.assertIn("another deploy holds the lock", line)
         self.assertEqual([], self.events.notices)
+        host = Host()
+        self.assertIn("deployed", self.deploy(host, ["factory/x.py"]))
+        self.assertEqual(1, len(host.deploys()))
+        self.assertEqual("", self.deploy(Host(), ["factory/x.py"]))
+
+    def test_main_moving_during_the_deploy_is_a_skip_not_a_failure(self) -> None:
+        line = self.deploy(Host(deploy_code=1, fetched="f" * 40), ["www/index.html"])
+        self.assertIn("origin/main moved", line)
+        self.assertEqual([], self.events.notices)
+        self.assertFalse((self.tmp / "state" / "failed").exists())
+        self.assertIn("deployed", self.deploy(Host(), ["wiki/home.md"]))
 
     def test_a_failed_deploy_sends_one_notice_and_is_not_retried_on_that_head(self) -> None:
         host = Host(deploy_code=1)
@@ -88,11 +102,15 @@ class SiteDeploy(unittest.TestCase):
         self.assertEqual(
             [(SITE.TRIGGER, f"{SITE.TRIGGER}:{MERGE}")], [(n["trigger"], n["key"]) for n in self.events.notices]
         )
+        self.assertIn(["git", "-C", str(self.tmp / "main"), "fetch", "--quiet", "origin", "main"], host.calls)
 
     def test_a_main_checkout_past_the_merge_leaves_it_to_the_next_land(self) -> None:
         host = Host(head="e" * 40)
-        self.assertIn("next green merge deploys", self.deploy(host, ["www/index.html"]))
+        self.assertIn("next green land job deploys it", self.deploy(host, ["www/index.html"]))
         self.assertEqual([], host.deploys())
+        later = Host()
+        self.assertIn("deployed", self.deploy(later, ["factory/agent/land.py"]))
+        self.assertEqual(1, len(later.deploys()))
 
     def test_layout_hosts_are_never_started(self) -> None:
         host = Host()

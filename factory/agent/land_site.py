@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import subprocess
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
@@ -46,13 +47,36 @@ class SiteDeploy:
         except OSError:
             return ""
 
+    def pending(self) -> str:
+        # why: a skipped site change, kept so the next green land job deploys it even when its PR leaves www/ alone
+        try:
+            return (self.state / "pending").read_text(encoding="utf-8").strip()
+        except OSError:
+            return ""
+
+    def keep(self, merge: str) -> str:
+        try:
+            self.state.mkdir(parents=True, exist_ok=True)
+            (self.state / "pending").write_text(merge + "\n", encoding="utf-8")
+        except OSError as e:
+            return f"; pending mark not written ({e}): deploy www/ by hand"
+        return ""
+
+    def clear(self) -> None:
+        with contextlib.suppress(OSError):
+            (self.state / "pending").unlink()
+
+    def skip(self, merge: str, why: str) -> str:
+        return f"site deploy: skipped, {why}; the next green land job deploys it{self.keep(merge)}"
+
     def __call__(self, number: int, merge: str, files: Iterable[str]) -> str:
         # why: the land job calls it only after main's own push run for `merge` passed (watch_main exit 0)
-        if not site_files(files):
+        held = self.pending()
+        if not site_files(files) and not held:
             return ""
         head = self.git("rev-parse", "HEAD")
         if head != merge or self.git("rev-parse", "origin/main") != merge:
-            return f"site deploy: skipped, the main checkout is at {head[:12] or 'an unknown commit'}, not {merge[:12]}; the next green merge deploys"
+            return self.skip(merge, f"the main checkout is at {head[:12] or 'an unknown commit'}, not {merge[:12]}")
         if self.failed_head() == merge:
             return f"site deploy: skipped, it already failed on {merge[:12]} (owner notice sent); not retried"
         try:
@@ -61,9 +85,15 @@ class SiteDeploy:
         except (OSError, subprocess.SubprocessError) as e:
             code, tail = -1, f"{type(e).__name__}: {e}"
         if code == 0:
+            self.clear()
             return f"site deploy: deployed {merge[:12]} (owner decision D1222-2def)"
         if code == LOCK_HELD:
-            return f"site deploy: skipped, another deploy holds the lock ({tail}); the next green merge deploys"
+            return self.skip(merge, f"another deploy holds the lock ({tail})")
+        # why: the script refuses when origin/main moved past HEAD after the check above; that is a race, not a failure
+        self.git("fetch", "--quiet", "origin", "main")
+        if self.git("rev-parse", "origin/main") != merge:
+            return self.skip(merge, f"origin/main moved past {merge[:12]} during the deploy (exit {code}: {tail})")
+        self.clear()
         return self.failed(number, merge, code, tail)
 
     def failed(self, number: int, merge: str, code: int, tail: str) -> str:
