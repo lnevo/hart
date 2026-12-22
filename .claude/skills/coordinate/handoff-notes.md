@@ -48,10 +48,6 @@ The record (`make answer`) is the only channel for owner decisions (D1214-ebe7).
 - An answer that seems meant for other work, or contradicts the record: ask before switching tasks.
 - A lead never sits waiting on a prompt: it files `make ask` and goes on with its unblocked lanes.
 
-## Process freeze until the review on Thu 2026-12-24
-
-From the merge of the hold PR (#2582) and this wording until the review on Thursday 2026-12-24, which replaces the monthly lessons review (D1214-bb56): no change to skills, hooks, checks, gates, make targets, agent definitions, AGENTS.md files, `wiki/rulings.toml` or report-card rubrics. Allowed without asking: a fix to a process tool that is broken (main red, `make ready` or `make land` failing for everyone) that restores behaviour and adds none. An owner exception is a recorded decision (`make answer`) that names the incident and the one change; a word in a window is not one until recorded. Every other lesson is one line in `wiki/lessons.md` with date, project and what happened: no fix, no lane, no loose end. On 12-24: count, pick at most 3, drop or mark the rest watching.
-
 ## Ship
 
 Before any lane runs `make ready`, the lead writes the attribution lines to `.claude/ready-attribution.json` in the main checkout (gitignored; `{"commit": [lines], "pr": [lines]}`, from the session's attribution reminder), or for its own runs names a file in `HART_READY_ATTRIBUTION`; without it `make ready` stops. A brief never puts `HART_READY_ATTRIBUTION=` or any other assignment in front of a subagent's `make ready`: the subagent guard refuses it. The session id comes from `CLAUDE_CODE_BRIDGE_SESSION_ID` when Claude Code sets it, so a stale file still gives the right trailer; each run prints the session it used.

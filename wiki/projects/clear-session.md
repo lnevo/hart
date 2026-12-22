@@ -1,6 +1,6 @@
 # Clear session
 
-Status: parked (2026-12-14; every lane landed, waits for the 12-24 review of the D1214-7ad9 trial; an owner-asked freeze exception, D1214-a2b3)
+Status: parked (2026-12-14; every lane landed, waits for the 12-24 review of the D1214-7ad9 trial)
 Goal: Let the owner clear a session's context with one command and have it start again from its own recap. It runs only on an idle session that has confirmed it is ready and has every task closed.
 
 ## Done when
@@ -27,7 +27,7 @@ Goal: Let the owner clear a session's context with one command and have it start
 
 - Research and what to avoid: [CI repeat work](ci-repeat-work.md#for-the-12-24-review).
 - No settings line: the recap rides on worktree_sweep.py, already registered. `/clear` and Return go as two writes; one write is taken as a paste and never submits.
-- If the test goes well it may go live before the 12-24 review.
+- If the test goes well, the 12-24 review can make it permanent.
 - The continue prompt (#2608) worked live at 13:13: the desk cleared hart-10, which went on from its recap without a prompt.
 
 ## 12-24 review (D1214-7ad9 trial)
