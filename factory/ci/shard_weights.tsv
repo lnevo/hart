@@ -288,7 +288,7 @@ unit-guards test_report_cards_code	1
 unit-guards test_report_cards_faults	1
 unit-guards test_report_cards_gate	3
 unit-guards test_report_cards_page	0
-unit-guards test_report_cards_ratchet	1
+unit-guards test_report_cards_record	1
 unit-guards test_report_cards_recent	0
 unit-guards test_report_cards_v2	0
 unit-guards test_report_cards_v2_housekeeping	0

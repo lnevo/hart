@@ -57,7 +57,7 @@ The cards' window measures cover 2026-12-08 to 2026-12-14. Crossings here are th
 
 ## Project overall
 
-2026-12-21 (v2 at `c45ce2555cc3`, label "rescore", measures `437bb3e69024`, rubric `838782005c6a`): no point. Record measured A, 9.322, below its day value 9.461, so it was shown only (R62) and the score stays as it is. Areas: Workflow 9.02, Subagents 8.79, Privacy and security 9.56, Reusable seams 7.79, Lean factory 9.12. Slippage: no SLIP line.
+2026-12-21 (v2 at `c45ce2555cc3`, label "rescore", measures `437bb3e69024`, rubric `838782005c6a`): no point. Record measured A, 9.322, below its day value 9.461, so it was shown only (R62 before D1221-e3ce) and the score stayed as it was. Areas: Workflow 9.02, Subagents 8.79, Privacy and security 9.56, Reusable seams 7.79, Lean factory 9.12. Slippage: no SLIP line.
 
 2026-12-14, rubric `838782005c6a` (one-off U-2579b; R64, owner D1214-05f7, D1214-1ee5, D1214-e747). It changes both process cards. The rows below for 12-13 tell how the areas came in.
 - Full weight: Reusable seams, Lean factory and CI feedback weigh 1, like the areas they joined (D1214-1ee5); `[options.weights]` is gone from the rubric.

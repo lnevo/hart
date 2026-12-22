@@ -316,9 +316,7 @@ def ci(root: Path, days: int = 7) -> dict[str, float]:
     }
 
 
-REVOKES = (
-    "main_red_recurrences"  # why: its fall is a fix's credit taken back, which report_cards_ratchet never ages out
-)
+REVOKES = "main_red_recurrences"  # why: its fall is a fix's credit taken back, which the record step never ages out
 
 
 def _minutes(r: Mapping[str, str]) -> float:

@@ -1,4 +1,4 @@
-"""Report cards v2 recorded on improvement, a drop fixed or decided: wiki/projects/report-card-ratchet.md."""
+"""Report cards v2 recorded as measured, the daily run shipped (R62): wiki/projects/report-card-ratchet.md."""
 
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("factory/agent", "factory/audit")
 
 import report_cards_cadence as cadence  # noqa: E402
-import report_cards_ratchet as ratchet  # noqa: E402
+import report_cards_gate as gate  # noqa: E402
 import report_cards_v2 as v2  # noqa: E402
 
 TODAY = date(2026, 12, 9)
@@ -62,7 +62,7 @@ class Record(unittest.TestCase):
         ux_last = {**last, "value": 10.0}
         cats = category("data", last) + ",\n" + category("ux", ux_last)
         self.scores.write_text('{\n  "categories": [\n' + cats + "\n  ]\n}\n", encoding="utf-8")
-        self.base = ratchet.baseline(last)
+        self.base = gate.baseline(last)
         for name, value in (
             ("SCORES", self.scores),
             ("KEPT", self.kept),
@@ -110,72 +110,21 @@ class Record(unittest.TestCase):
                 }  # why: one card's measures score only that card
                 day = date.fromisoformat(last["date"]) + timedelta(days=1)
                 done = v2.record_points(measured, cards, v2.provenance(measured, digest), "again", day)
-                self.assertEqual([], [d for d in done.drops if d.card == cat["id"]], cat["id"])
+                self.assertEqual(([], []), (done.points, done.drops), cat["id"])
 
-    def test_a_lower_value_is_not_recorded_and_names_the_measures_that_fell(self) -> None:
+    def test_a_lower_value_is_recorded_as_measured_and_a_letter_down_is_a_drop_naming_the_measures_that_fell(
+        self,
+    ) -> None:
         done = self.record(got(0.7))
-        self.assertEqual([], done.points)
-        self.assertEqual([], self.points())
-        drop = done.drops[0]
-        want = ("data", 8.5, 9.0, ("drift_clean_share",), False)
-        self.assertEqual(want, (drop.card, drop.value, drop.last, drop.measures_fell, drop.code))
-        self.assertEqual("2026-12-09", drop.seen)
+        self.assertEqual(["data 8.5"], done.points)
+        self.assertEqual([8.5], [p["value"] for p in self.points()])
+        want = {"card": "data", "value": 8.5, "last": 9.0, "measures_fell": ["drift_clean_share"]}
+        self.assertEqual([want], done.drops)
 
-    def test_a_drop_on_the_day_of_the_last_point_is_not_recorded(self) -> None:
+    def test_a_dip_inside_its_letter_is_recorded_with_no_drop(self) -> None:
         self.record(got(0.9))
-        self.assertEqual([], self.record(got(0.899)).points)
-        self.assertEqual([9.5], [p["value"] for p in self.points()])
-
-    def test_an_accept_row_records_the_drop_with_its_reason_and_is_then_spent(self) -> None:
-        (self.kept / "drops.csv").write_text(
-            ",".join(ratchet.COLUMNS) + f"\n2026-12-09,data,drift_clean_share,{self.base},accept,data source retired\n"
-        )
-        self.assertEqual(["data 8.5"], self.record(got(0.7)).points)
-        self.assertEqual("data source retired", self.points()[-1]["label"])
-        done = self.record(got(0.6))  # why: the row's baseline is no longer the last point
-        self.assertEqual(([], 1), (done.points, len(done.drops)))
-
-    def test_a_fix_or_reject_row_records_nothing(self) -> None:
-        for verdict in ("fix", "reject"):
-            (self.kept / "drops.csv").write_text(
-                ",".join(ratchet.COLUMNS) + f"\n2026-12-09,data,drift_clean_share,{self.base},{verdict},why\n"
-            )
-            done = self.record(got(0.7))
-            self.assertEqual(([], verdict), (done.points, done.drops[0].verdict))
-
-    def test_a_drop_not_caused_by_code_is_recorded_7_days_after_it_was_first_seen(self) -> None:
-        self.record(got(0.7))
-        self.assertEqual([], self.record(got(0.7), TODAY + timedelta(days=6)).points)
-        self.assertEqual(["data 8.5"], self.record(got(0.7), TODAY + timedelta(days=7)).points)
-        self.assertIn("first seen on 2026-12-09", self.points()[-1]["label"])
-        rows = ratchet.read_rows(self.kept / "drops.csv")
-        self.assertEqual([("data", "drift_clean_share", self.base, "accept")],
-                         [(r.card, r.measures_fell, r.baseline, r.verdict) for r in rows])  # fmt: skip
-
-    def test_a_revoked_fix_is_a_drop_the_day_it_comes_back_and_the_7_day_rule_never_records_it(self) -> None:
-        last = {"date": "2026-12-08", "value": 9.0, "provenance": {}}
-        stale = {f"project {ratchet.baseline(last)}": "2026-12-01"}  # why: an older drop on this baseline
-        fell = ("main_red_recurrences",)
-        for revoked, want in ((True, ratchet.Drop), (False, ratchet.Point)):
-            ledger = ratchet.Ledger([], TODAY, dict(stale))
-            now = ratchet.Measured("project", 8.5, fell, False, revoked)
-            self.assertIsInstance(ratchet.decide(now, last, ledger, "daily"), want)
-        row = ratchet.Row("2026-12-09", "project", fell[0], ratchet.baseline(last), "accept", "owner accepted")
-        now = ratchet.Measured("project", 8.5, fell, False, True)
-        self.assertEqual("owner accepted", ratchet.decide(now, last, ratchet.Ledger([row], TODAY), "d").label)
-
-    def test_a_drop_caused_by_code_is_never_recorded_by_the_7_day_rule(self) -> None:
-        self.record(got(0.8, retired=1))
-        done = self.record(got(0.8, retired=1), TODAY + timedelta(days=30))
-        self.assertEqual(
-            ([], True, ("retired_key_problems",)), (done.points, done.drops[0].code, done.drops[0].measures_fell)
-        )
-
-    def test_a_ux_drop_counts_as_caused_by_code_and_is_never_recorded_by_the_7_day_rule(self) -> None:
-        self.record(got(0.8, ux=9))
-        done = self.record(got(0.8, ux=9), TODAY + timedelta(days=30))
-        self.assertEqual([], done.points)
-        self.assertEqual([("ux", True, ("ux_links",))], [(d.card, d.code, d.measures_fell) for d in done.drops])
+        done = self.record(got(0.88), TODAY + timedelta(days=1))
+        self.assertEqual((["data 9.4"], []), (done.points, done.drops))
 
     def test_an_incomplete_card_is_skipped(self) -> None:
         measured = got(0.9)
@@ -187,11 +136,6 @@ class Record(unittest.TestCase):
         self.assertEqual(["data 9.5"], self.record(got(0.9)).points)
         self.assertEqual([], self.record(got(0.9)).points)
         self.assertEqual(1, len(self.points()))
-
-    def test_a_row_with_an_unknown_verdict_stops_the_run(self) -> None:
-        (self.kept / "drops.csv").write_text(",".join(ratchet.COLUMNS) + f"\n2026-12-09,data,x,{self.base},open,why\n")
-        with self.assertRaises(ratchet.DropsError):
-            self.record(got(0.7))
 
     def test_record_writes_the_result_the_daily_run_reads_and_keeps_the_measures(self) -> None:
         measured = got(0.9)
@@ -237,17 +181,9 @@ class Record(unittest.TestCase):
             day.today.return_value = TODAY
             self.assertIn("already under rubric", v2.rescale(lower, "flaky run", ["data"])[0])
 
-    def test_each_tracked_drop_row_is_valid_and_complete(self) -> None:
-        for row in ratchet.read_rows(hartlib.root.REPO_ROOT / "docs/report-cards/drops.csv"):
-            with self.subTest(row=row.date + " " + row.card):
-                self.assertRegex(row.date, r"^\d{4}-\d{2}-\d{2}$")
-                self.assertTrue(row.card and row.measures_fell and row.baseline and row.reason)
-
 
 class Ship(unittest.TestCase):
     def setUp(self) -> None:
-        # why: drop_lines reads no later runs from the real origin/main here (test_report_cards_cadence.LaterRuns)
-        self.enterContext(mock.patch.object(cadence, "later_runs", return_value=cadence.Later((), ())))
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.main, self.out = Path(tmp.name) / "main", Path(tmp.name) / "out"
@@ -336,13 +272,12 @@ class Ship(unittest.TestCase):
         self.assertTrue(any(c[:3] == ["git", "worktree", "remove"] for c in self.calls))
 
     def test_the_daily_summary_carries_the_drops_for_make_orient(self) -> None:
-        drop = {"card": "code", "value": 9.495, "last": 9.5, "measures_fell": ["tested_share"], "code": True,
-                "baseline": "a/b/c", "seen": "2026-12-09", "verdict": ""}  # fmt: skip
+        drop = {"card": "code", "value": 9.2, "last": 9.5, "measures_fell": ["tested_share"]}
         rec = {"provenance": {"commit": "abc"}, "cards": {}, "points": [], "drops": [drop]}
         cadence.daily(self.out, lambda: rec, TODAY)
-        lines = cadence.drop_lines(self.out, self.scores_at(None))
+        lines = cadence.drop_lines(self.out)
         self.assertEqual(1, len(lines))
-        self.assertIn("code fell 9.5 -> 9.495 against a/b/c (measures fell: tested_share; code", lines[0])
+        self.assertIn("code fell 9.5 -> 9.2, a letter down (measures fell: tested_share)", lines[0])
 
     @staticmethod
     def scores_at(when: datetime | None, ax: float = 9.455):
@@ -357,8 +292,7 @@ class Ship(unittest.TestCase):
 
     def write_cache(self, last: float = 9.554) -> datetime:
         at = datetime(2026, 12, 11, 0, 10).astimezone()
-        drop = {"card": "ax", "value": 9.358, "last": last, "measures_fell": [], "code": False,
-                "baseline": "a/b/c", "seen": "2026-12-11", "verdict": ""}  # fmt: skip
+        drop = {"card": "ax", "value": 9.358, "last": last, "measures_fell": []}
         (self.out / "daily.json").write_text(json.dumps({"at": at.isoformat(), "cards": {}, "drops": [drop]}))
         return at
 
@@ -385,48 +319,6 @@ class Ship(unittest.TestCase):
             raise subprocess.CalledProcessError(128, ["git", "show"])
 
         self.assertNotIn("superseded", cadence.current_daily(self.out, broken))
-
-    def test_scores_unchanged_since_the_cache_keeps_the_warning_as_is(self) -> None:
-        self.write_cache()
-        lines = cadence.drop_lines(self.out, self.scores_at(None))
-        self.assertEqual(1, len(lines))
-        self.assertNotIn("scores changed since", lines[0])
-
-    def test_a_rebaseline_after_the_cache_drops_a_warning_when_the_stored_point_is_at_or_below_the_value(self) -> None:
-        at = self.write_cache()
-        later = at.replace(hour=12)
-        self.assertEqual([], cadence.drop_lines(self.out, self.scores_at(later, ax=9.358)))
-        self.assertEqual([], cadence.drop_lines(self.out, self.scores_at(later, ax=9.3)))
-
-    def test_a_rebaseline_after_the_cache_marks_a_warning_when_the_stored_point_is_unchanged(self) -> None:
-        at = self.write_cache(last=9.554)
-        lines = cadence.drop_lines(self.out, self.scores_at(at.replace(hour=12), ax=9.554))
-        self.assertEqual(1, len(lines))
-        self.assertIn("scores changed since", lines[0])
-
-    def test_a_rebaseline_after_the_cache_marks_a_warning_when_the_stored_point_rose_but_stays_above_the_value(
-        self,
-    ) -> None:
-        at = self.write_cache(last=9.4)
-        lines = cadence.drop_lines(self.out, self.scores_at(at.replace(hour=12), ax=9.455))
-        self.assertEqual(1, len(lines))
-
-    def test_a_rebaseline_after_the_cache_marks_a_warning_still_below(self) -> None:
-        at = self.write_cache(last=9.554)
-        lines = cadence.drop_lines(self.out, self.scores_at(at.replace(hour=12), ax=9.455))
-        self.assertEqual(1, len(lines))
-        self.assertTrue(lines[0].endswith("(cached 00:10, scores changed since)"))
-
-    def test_unreadable_scores_keep_the_warning_with_one_line(self) -> None:
-        self.write_cache()
-
-        def broken(_repo: Path) -> tuple[str, datetime]:
-            raise OSError("no origin/main")
-
-        lines = cadence.drop_lines(self.out, broken)
-        self.assertEqual(2, len(lines))
-        self.assertIn("ax fell 9.554 -> 9.358", lines[0])
-        self.assertIn("could not check the cached drops", lines[1])
 
 
 class OriginScores(unittest.TestCase):
@@ -457,7 +349,9 @@ class OriginScores(unittest.TestCase):
             ):
                 subprocess.run(["git", *cmd], cwd=root, env=env, check=True, capture_output=True)
             text, when = cadence.origin_scores(sub)
-        self.assertEqual(9.508, cadence.stored_point(text, "ax"))
+        self.assertEqual(
+            9.508, next(c for c in json.loads(text)["categories"] if c["id"] == "ax")["scores"][-1]["value"]
+        )
         self.assertEqual(datetime.fromisoformat("2026-12-11T12:18:57-05:00"), when)
 
     def test_no_commit_of_the_scores_file_is_a_named_error(self) -> None:
