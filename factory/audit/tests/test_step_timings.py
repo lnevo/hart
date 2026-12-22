@@ -457,9 +457,17 @@ class Shell(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             main, cache = Path(os.path.realpath(tmp)) / "repo", Path(tmp) / "cache"
             subprocess.run(["git", "init", "-q", str(main)], check=True)
-            subprocess.run(["git", "-C", str(main), "commit", "-q", "--allow-empty", "-m", "x"], check=True,
-                           env={**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@x.invalid",
-                                "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@x.invalid"})
+            subprocess.run(
+                ["git", "-C", str(main), "commit", "-q", "--allow-empty", "-m", "x"],
+                check=True,
+                env={
+                    **os.environ,
+                    "GIT_AUTHOR_NAME": "t",
+                    "GIT_AUTHOR_EMAIL": "t@x.invalid",
+                    "GIT_COMMITTER_NAME": "t",
+                    "GIT_COMMITTER_EMAIL": "t@x.invalid",
+                },
+            )
             wt = Path(os.path.realpath(tmp)) / "wt"
             subprocess.run(["git", "-C", str(main), "worktree", "add", "-q", str(wt)], check=True)
             r = self.bash(
@@ -477,11 +485,12 @@ class Shell(unittest.TestCase):
             sys.path.insert(0, str(ROOT / "factory/agent"))
             import run_progress
 
+            # the Python writer and readers name the same file
             with mock.patch.dict(os.environ, {"HART_CACHE_DIR": str(cache)}):
                 os.environ.pop("HART_STEP_TIMINGS_LOG", None)
-                self.assertEqual(
-                    run_progress.store(), run_progress.paths.main_checkout() / ".cache/hart/step-timings.tsv"
-                )
+                want = run_progress.paths.main_checkout() / ".cache/hart/step-timings.tsv"
+                self.assertEqual((run_progress.store(), T.default_log()), (want, want))
+                self.assertEqual(run_progress.paths.timings_log(wt), home / "step-timings.tsv")
 
     def test_the_mode_is_the_real_schematic_cache_of_the_checkout(self):
         with tempfile.TemporaryDirectory() as tmp:

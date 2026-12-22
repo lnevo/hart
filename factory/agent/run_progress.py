@@ -67,11 +67,10 @@ def slug(name: str) -> str:
 
 def store() -> Path | None:
     # why: the log check.sh already writes (factory/pipeline/step_timings.sh); no second store
-    # why: its home is the main checkout's .cache/hart whatever HART_CACHE_DIR says (step_timings_home)
     if LOG_ENV in os.environ:
         value = os.environ[LOG_ENV].strip()
         return Path(value).expanduser() if value else None
-    return paths.main_checkout() / ".cache" / "hart" / "step-timings.tsv"
+    return paths.timings_log()
 
 
 def past(runner: str, log: Path | None = None, common: float = 0.0) -> dict[str, float]:

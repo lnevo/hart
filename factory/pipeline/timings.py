@@ -8,7 +8,8 @@ page reads, and check that summary against the step manifests.
     python3 factory/pipeline/timings.py --check [--out FILE]                   exit 1 if it names a step no manifest has
 
 factory/check.sh and jmri/build/schematic/build_panels.sh append one line per step run to the log (factory/pipeline/
-step_timings.sh): step-timings.tsv in the shared cache (hartlib.core.paths.cache_dir, <main checkout>/.cache/hart), or the
+step_timings.sh): step-timings.tsv in <main checkout>/.cache/hart (hartlib.core.paths.timings_log; HART_CACHE_DIR does
+not move it), or the
 file HART_STEP_TIMINGS_LOG names (spaces trimmed, ~ expanded; set and empty or spaces: no log). Each line is
 tab-separated:
 
@@ -66,7 +67,6 @@ MODES: tuple[str, ...] = get_args(Mode)
 
 HERE = Path(__file__).resolve().parent
 OUT = paths.REPO_ROOT / "docs" / "pipeline-map" / "timings.json"
-LOG_NAME = "step-timings.tsv"
 SOURCE = "step-timings log"
 SEED_SOURCE = "efficiency-plan.md"
 # efficiency-plan.md's "Full rebuild timed" table: make panels FULL=1 with an empty plugin cache, so every figure is
@@ -256,7 +256,7 @@ def default_log() -> Path | None:
     if "HART_STEP_TIMINGS_LOG" in os.environ:
         value = os.environ["HART_STEP_TIMINGS_LOG"].strip()
         return Path(value).expanduser() if value else None
-    return paths.cache_dir(LOG_NAME)
+    return paths.timings_log()
 
 
 def cmd_summarize(log: Path | None, out: Path) -> int:

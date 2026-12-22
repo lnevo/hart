@@ -38,6 +38,12 @@ def cache_dir(name: str, root: Path | None = None) -> Path:
     return (Path(base).expanduser() if base else main_checkout(root) / ".cache" / "hart") / name
 
 
+def timings_log(root: Path | None = None) -> Path:
+    """The step-timings log: step-timings.tsv in the main checkout's .cache/hart. HART_CACHE_DIR does not move it, so
+    rows written during a run with a temporary cache folder are kept. The shell twin is step_timings_home."""
+    return main_checkout(root) / ".cache" / "hart" / "step-timings.tsv"
+
+
 def rel(path: Path | str, root: Path | None = None) -> str:
     """``path`` relative to the checkout (or ``root``) for messages; absolute when outside it."""
     p = Path(path)
