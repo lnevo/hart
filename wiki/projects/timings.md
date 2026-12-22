@@ -12,6 +12,7 @@ Owner order, 2026-12-22: "fill all the timings". Every gap in the build times on
 | T2 | This inventory; every gap whose raw data exists filled in the feed; plain labels for series 16-21; a per-point host from the detail column's `host=` word | site-builder | done, PR below |
 | T3 | Platform filter on the page (`hostOf()` in `www/admin/build-times.js`) | site-builder | #3040 |
 | T4 | Timing trees and new instrumentation: the items under "Needs a timer" | open, after T2 | open |
+| T5 | Cold runs of make static and make panels (3 each, host=mac); the site-check series in the feed; this page | site-builder | done, PR below |
 
 Host in the feed: a point carries `"mac"`, `"windows"` or `"cloud"` as a trailing string after its time, seconds and extras, added only when the row's detail column (index 10) has a `host=mac`, `host=windows` or `host=cloud` word. The `via` column keeps `ready`, `static` and `check.sh`. Rows without the word have no host. CI series are GitHub runs and carry none.
 
@@ -32,9 +33,9 @@ Host in the feed: a point carries `"mac"`, `"windows"` or `"cloud"` as a trailin
 | make wt | `wt-created` | 27 | yes, growing |
 | review rounds | `review-time` | 60 | yes, growing |
 | make static, warm | `static-warm` | 12 | yes, growing |
-| make static, cold | MISSING | 0 | none: no cold run is logged |
+| make static, cold | `static-cold` | 3 | yes (lane T5: 3 cold runs, host=mac) |
 | make panels, warm | `panels-warm`, `panel_steps` table | 35 | yes |
-| make panels, cold | `panels-cold` | 1 | none beyond the one run |
+| make panels, cold | `panels-cold` | 4 | yes (lane T5: 3 more cold runs, host=mac) |
 | unit test suites and each test | `test-timings.json` (tests page) | 10,465 tests | yes |
 | GitHub PR checks | `ci-pr`, `ci-pr-runs`, `ci-pr-wall`, `ci-pr-slowest-shard`, `ci-pr-queue-wait` | 5039 to 5370, 2105, 1646 | yes |
 | GitHub main pushes | `ci-main` | 2319 | yes |
@@ -43,7 +44,7 @@ Host in the feed: a point carries `"mac"`, `"windows"` or `"cloud"` as a trailin
 | CI time per landed PR | `ci-time` | 134 | yes |
 | Website deploy (deploy-site) | `deploy-site` | 3 | writer exists; few real deploys since 12-22 |
 | Pi deploy, Windows deploy, both | `deploy-pi`, `deploy-windows`, `deploy-pi-win` | 0 | none: the writers are in `flow_rows.py` but no deploy has run since |
-| site check parts (photo early, photo late, `_build_pages`, search) | MISSING | 0 | none |
+| site check parts | `site-photo-early`, `site-photo-late`, `site-build-pages`, `site-search` (lane T5) | 0 until a check runs after #3043 | yes, from the `site-check` rows |
 
 ## Filled in lane T2
 
@@ -53,16 +54,18 @@ Host in the feed: a point carries `"mac"`, `"windows"` or `"cloud"` as a trailin
 - Plain labels for `ci-pr-runs`, `ci-pr-wall`, `ci-pr-slowest-shard`, `ci-pr-queue-wait`, `ready-attempts` and `ready-golden-build`.
 - The per-point host (above).
 
+## Filled in lane T5
+
+- `static-cold`, `panels-cold`: three timed cold runs each on the Mac, `SCHEMATIC_CACHE=` set, through `make static` and `make panels`. Cold medians: static 11 s (runs of 17, 11 and 11), panels 653 s (629, 658 and 653).
+- The four site-check parts as series, with plain labels; a series with no rows is left out of the feed.
+
 ## Needs a timer (lane T4)
 
 | Gap | Where the timer goes |
 |-----|----------------------|
-| make static, cold | `make static` already writes a `static run` row through `factory/agent/timed_run.py`; a cold run needs the schematic cache off (`SCHEMATIC_CACHE=`), so a scheduled or one-off cold run is the work, not new code |
-| make panels, cold (n=1) | the same: runs with the cache off, on a schedule; the rows exist |
-| site check: photo early, photo late, `_build_pages`, search | stage timers in `www/scripts/prepare_site.py` (its numbered stages; `_build_pages` is stage 1b) writing `site-check` group rows through `run_progress.record`, one per stage, with the check's whole run as a `run` row |
-| Pi deploy, Windows deploy | `flow_rows.py` rows exist for `deploy pi` and `deploy win`; confirm the deploy scripts call them (no row yet) and add `via` |
+| Pi and Windows deploy rows | the deploy scripts write phase rows through `tools/hosts/deploy/timing.sh` (#3044, #3045); no deploy has run since, so `deploy-pi`, `deploy-windows` stay empty until one does |
 | deploy-site count | rows exist; thin only because few deploys ran |
-| sub-steps of the golden gate (per project build) | the golden build driver (not located in this pass): one row per project step |
+| sub-steps of the golden gate (per project build) | the golden build driver (not located in this pass; blocked on finding the driver): one row per project step |
 | make ready, the `merge-main` and `start` parts | `start` and `merge` rows exist; `merge-main` (3 rows) is not in a series |
 | make land parts (queue, CI wait, merge, post-merge) | `wait land-queue` and `wait land-ci` rows exist (in `waits`); a row per land phase would split `land-total` |
 | unit suites per run | rows are per suite with no run id; a run id in the detail would give a whole-run total |

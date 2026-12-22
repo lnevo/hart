@@ -635,6 +635,21 @@ class IncrementalRuns(unittest.TestCase):
         self.assertEqual(got["golden-warm"], [["2026-12-21T20:12:00Z", 90, "built"]])
         self.assertEqual(got["land-merged-tree"], [["2026-12-21T20:13:00Z", 40, "hit"]])
 
+    def test_site_check_parts_are_series_and_empty_without_rows(self) -> None:
+        rows = [
+            ["2026-12-22T10:00:00Z", "site-check", "photo-early", "4", "ok", "", "hart", "", "", "", "run=r1 host=mac"],
+            ["2026-12-22T10:00:09Z", "site-check", "build-pages", "30", "ok", "", "hart"],
+            ["2026-12-22T10:00:20Z", "site-check", "search", "9", "failed", "", "hart"],
+            ["2026-12-22T10:00:30Z", "site-check", "build-total", "60", "ok", "", "hart"],
+        ]
+        got = feed.flow_series(rows)
+        self.assertEqual(got["site-photo-early"], [["2026-12-22T10:00:00Z", 4]])
+        self.assertEqual(got["site-build-pages"], [["2026-12-22T10:00:09Z", 30]])
+        self.assertEqual(got["site-photo-late"], [])
+        self.assertEqual(got["site-search"], [])  # a failed part is not a time
+        self.assertEqual(feed.describe("site-search"), ("Site check, search index", "local log"))
+        self.assertEqual(feed.flow_series([])["site-photo-late"], [])
+
     def test_main_push_is_ran_or_reused_by_its_shard_jobs(self) -> None:
         shard = lambda c: ["check shard 1/3", None, None, c, []]  # noqa: E731
         self.assertEqual(feed.main_tag([shard("success"), shard("success")]), "ran")
