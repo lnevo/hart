@@ -364,7 +364,9 @@ class StepTimingsOff(unittest.TestCase):
 
         def run() -> None:
             env = {**os.environ, "PY": sys.executable}
-            done = subprocess.run(["bash", "-c", script], cwd=self.root, env=env, capture_output=True, text=True)
+            done = subprocess.run(
+                ["bash", "-c", script], cwd=self.root, env=env, capture_output=True, text=True, check=False
+            )
             self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
 
         self.check(run)
