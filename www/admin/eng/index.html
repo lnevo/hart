@@ -1523,6 +1523,8 @@ host.addEventListener("focusout",e=>{if(!panel.hidden&&e.relatedTarget&&!host.co
     <select id="range-select">
       <option value="24h">24 h</option><option value="7d">7 days</option><option value="30d">30 days</option><option value="all">all</option>
     </select>
+    <label for="platform-select">Platform</label>
+    <select id="platform-select"></select>
     <span class="range-note" id="range-note"></span>
   </div>
 
@@ -1660,7 +1662,7 @@ const RUN_COLOR = { warm: "var(--brand-2)", cold: "var(--danger)", single: "var(
 /* "3 s – 5 s · 4 runs", or "3 s every run · 4 runs" when both ends print the same. */
 const runsText = n => n == null ? "" : " · " + n + (n === 1 ? " run" : " runs");
 const rangeText = (lo, hi, n, f) => (f(lo) === f(hi) ? f(lo) + " every run" : f(lo) + " – " + f(hi)) + runsText(n);
-const secs = v => v == null ? "not recorded" : (Math.round(v * 10) / 10) + " s";
+const secs = v => v == null ? BT.noData() : (Math.round(v * 10) / 10) + " s";
 
 /* The measured runs for the chosen range: median seconds (null when not recorded), n, source, latest date. */
 function runs() {
@@ -1669,7 +1671,7 @@ function runs() {
     const s = BT.series(d.series);
     const sub = st
       ? `${st.n} ${st.n === 1 ? "run" : "runs"} · ${s.source} · latest ${BT.dateLabel(st.last)} · ${secs(st.low)} to ${secs(st.high)}`
-      : "not recorded in this range";
+      : BT.noData(true);
     return Object.assign({}, d, { secs: st ? st.median : null, st, sub, source: s ? s.source : "" });
   });
 }
@@ -2653,7 +2655,7 @@ function renderTimeline() {
 /* The fixed comparisons (build-times.js comparisons()): one table each, two windows of one population per row. */
 function renderCompare() {
   const MIN = BT.MIN_N;
-  const cell = x => x ? `<strong>${SEC(x.median)}</strong> <span class="cmp-n">n ${COMMA(x.n)} · middle half ${SEC(x.q1)} to ${SEC(x.q3)}</span>` : '<span class="cmp-n">not recorded</span>';
+  const cell = x => x ? `<strong>${SEC(x.median)}</strong> <span class="cmp-n">n ${COMMA(x.n)} · middle half ${SEC(x.q1)} to ${SEC(x.q3)}</span>` : `<span class="cmp-n">${BT.noData()}</span>`;
   document.getElementById("compare-body").innerHTML = BT.comparisons().map(c => {
     const rows = c.rows.map(r => {
       const ok = r.a && r.b && r.a.n >= MIN && r.b.n >= MIN;
@@ -2701,12 +2703,22 @@ function renderRange() {
   const feed = BT.feed();
   document.getElementById("range-select").value = state.range;
   document.getElementById("feed-built").textContent = feed && typeof feed.built === "string" ? feed.built.replace("T", " ").replace("Z", " UTC") : "not recorded";
-  document.getElementById("range-note").textContent = feed ? "Medians over the runs in the range." : "The build-times feed could not be read.";
+  const pf = document.getElementById("platform-select");
+  if (!pf.options.length) pf.innerHTML = BT.PLATFORMS.map(x => `<option value="${x[0]}">${x[1]}</option>`).join("");
+  pf.value = BT.platform();
+  document.getElementById("range-note").textContent = feed
+    ? "Medians over the runs in the range." + (BT.platform() === "all" ? "" : " Only " + BT.platformLabel() + " points; a figure with none says no data on " + BT.platformLabel() + ".")
+    : "The build-times feed could not be read.";
   renderTimeline();
   renderCompare();
   renderOutcomes();
   renderCiSteps();
 }
+
+document.getElementById("platform-select").addEventListener("change", e => {
+  BT.setPlatform(e.target.value);
+  renderAll();
+});
 
 document.getElementById("range-select").addEventListener("change", e => {
   state.range = e.target.value;

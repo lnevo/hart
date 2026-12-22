@@ -70,9 +70,15 @@ class PreviousManifestTest(unittest.TestCase):
                 '{"version": 1, "generated": "2026-01-01T00:00:00Z", "records": []}'
             )
             argv = ["check_portal_build.py", "--dist", str(dist), "--previous", str(Path(tmp) / "absent.json"), *extra]
-            with mock.patch.object(sys, "argv", argv), mock.patch.object(check.share_cards, "report", return_value=0):
-                with redirect_stdout(io.TextIOWrapper(io.BytesIO())), redirect_stderr(io.StringIO()):
-                    return check.main()
+            # why: main() writes a check-total row; keep it out of the real step-timings log
+            with (
+                mock.patch.object(sys, "argv", argv),
+                mock.patch.object(check.share_cards, "report", return_value=0),
+                mock.patch.dict("os.environ", {"HART_STEP_TIMINGS_LOG": ""}),
+                redirect_stdout(io.TextIOWrapper(io.BytesIO())),
+                redirect_stderr(io.StringIO()),
+            ):
+                return check.main()
 
     def test_missing_previous_manifest_stops(self):
         self.assertEqual(self._run(), 3)

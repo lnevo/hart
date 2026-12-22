@@ -42,17 +42,35 @@ def _writer():
     return run_progress
 
 
+class Part:
+    """What `part` yields: a stage that stops the build by returning, not raising, marks itself failed here."""
+
+    failed = False
+
+    def ok(self, passed: bool) -> bool:
+        """Mark the part failed when `passed` is false; return `passed`."""
+        self.failed = self.failed or not passed
+        return passed
+
+    def status(self, code: int) -> int:
+        """Mark the part failed when the exit code is not 0; return the code."""
+        self.failed = self.failed or code != 0
+        return code
+
+
 @contextmanager
-def part(name: str, always: bool = False) -> Iterator[None]:
-    """Time the block; write its row when it took MIN_SECONDS or more, or `always`."""
+def part(name: str, always: bool = False) -> Iterator[Part]:
+    """Time the block; write its row when it took MIN_SECONDS or more, or `always`. A raise or `failed` marks it failed."""
     began = time.monotonic()
+    state = Part()
     result = "ok"
     try:
-        yield
+        yield state
     except BaseException:
-        result = "failed"
+        state.failed = True
         raise
     finally:
+        result = "failed" if state.failed else "ok"
         seconds = time.monotonic() - began
         if always or seconds >= MIN_SECONDS or result == "failed":
             if (writer := _writer()) is not None:

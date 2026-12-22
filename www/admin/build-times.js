@@ -42,7 +42,31 @@
   /* "#2935": a change number as the pages print it. */
   const PRN = n => "#" + n;
   const MAIN_MIXED = Date.parse(MARKS[2935]);
-  const state = { feed: null, listeners: [], split: null };
+  /* Platform filter (owner, 2026-12-22): the page shows one platform's points, or all of them. No conversion between
+     platforms and no combined series. A point names its platform as a "mac", "windows" or "cloud" value after the
+     time and seconds (feed field "host", from build_times_feed.py); a point with none belongs to "All" only. */
+  const PLATFORMS = [["all", "All"], ["mac", "Mac"], ["windows", "Windows"], ["cloud", "Cloud"]];
+  const HOSTS = PLATFORMS.slice(1).map(x => x[0]);
+  const state = { feed: null, listeners: [], split: null, platform: "all" };
+
+  function hostOf(p) {
+    for (let i = 2; i < p.length; i++) if (HOSTS.includes(p[i])) return p[i];
+    return null;
+  }
+
+  function setPlatform(id) {
+    state.platform = PLATFORMS.some(x => x[0] === id) ? id : "all";
+    state.split = null;
+  }
+
+  function platformLabel() {
+    return PLATFORMS.find(x => x[0] === state.platform)[1];
+  }
+
+  /* What an empty figure says: on a chosen platform it names the platform; never a zero. */
+  function noData(range) {
+    return state.platform === "all" ? "not recorded" + (range ? " in this range" : "") : "no data on " + platformLabel();
+  }
 
   function load() {
     return fetch("/admin/data/build-times.json", { cache: "no-cache", credentials: "same-origin" })
@@ -76,7 +100,9 @@
 
   function rawSeries(id) {
     const list = state.feed ? state.feed.series : [];
-    return list.find(s => s.id === id) || null;
+    const raw = list.find(s => s.id === id) || null;
+    if (!raw || state.platform === "all") return raw;
+    return Object.assign({}, raw, { points: raw.points.filter(p => hostOf(p) === state.platform) });
   }
 
   /* PR runs by path. Until the CI jobs tag each run (JOB 23), a successful PR run is full path when it has a
@@ -533,7 +559,7 @@
   }
 
   window.HartBuildTimes = {
-    RANGES, ROWS, MIN_N, SAMPLE, CLEAN_START, CHECKS_CHANGE, CLEAN_LABEL, load, series, stat, steps, cpuStat, measures, tile, line, wall, sec, prSplit, recorded, outcomes, rows, event, fmt, dateLabel,
+    PLATFORMS, setPlatform, platformLabel, noData, hostOf, platform: () => state.platform, RANGES, ROWS, MIN_N, SAMPLE, CLEAN_START, CHECKS_CHANGE, CLEAN_LABEL, load, series, stat, steps, cpuStat, measures, tile, line, wall, sec, prSplit, recorded, outcomes, rows, event, fmt, dateLabel,
     MARKS, BASE_LABEL, MAIN_MIXED, mainStopped, span, spread, dailySpread, comparisons,
     feed: () => state.feed,
     onLoad: fn => { state.listeners.push(fn); },
