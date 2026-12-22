@@ -492,11 +492,12 @@ class PublicPageSources(unittest.TestCase):
         for path in (
             "site/photos/index.html",
             "site/assets/gallery/thumbs/plans/a.webp",
-            "site/assets/search/assets-gallery-thumbs-plans-a.jpg",
         ):
             kind = contract.kind_of(path)
             self.assertEqual((kind.name, kind.source), ("source", ("www/data/gallery.json",)), path)
         self.assertEqual(contract.kind_of("site/assets/fleet/thumbs/a.webp").name, "names")
+        # why: the search thumb carries the grid thumb's mtime as a JPEG comment, so its bytes differ on every build
+        self.assertEqual(contract.kind_of("site/assets/search/assets-gallery-thumbs-plans-a.jpg").name, "names")
         self.assertEqual(contract.kind_of("site/assets/gallery/plans/a.jpg").name, "names")
 
 
