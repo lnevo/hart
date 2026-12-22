@@ -38,7 +38,7 @@
     2782: "2026-12-19T06:20:39Z", 2887: "2026-12-20T05:29:35Z", 2935: "2026-12-21T14:26:18Z", 2941: "2026-12-21T16:39:48Z"
   };
   /* From #2935 on, main pushes mix runs that ran the checks with runs that reused an earlier pass (76 to 147 s), so a main
-     point after it joins a figure only when the feed tags it "ran" (third value). Until the tag exists the series stops at " + PRN(2935) + ". */
+     point after it joins a figure only when the feed tags it "ran" (third value). Until the tag exists the series stops at #2935. */
   /* "#2935": a change number as the pages print it. */
   const PRN = n => "#" + n;
   const MAIN_MIXED = Date.parse(MARKS[2935]);
@@ -113,6 +113,11 @@
     if (id === "ci-pr-unsplit") {
       return rawSeries("ci-pr") ? { id, source: "CI", points: prSplit().unsplit, label: "PR checks, path not recorded (GitHub)" } : null;
     }
+    /* The main pushes that reused an earlier pass (tagged "reused" from #2935 on): their own population, never in the main figure. */
+    if (id === "ci-main-reused") {
+      const raw = rawSeries("ci-main");
+      return raw ? Object.assign({}, raw, { id, points: raw.points.filter(p => p[2] === "reused") }) : null;
+    }
     if (id === "ci-main") {
       const raw = rawSeries(id);
       return raw ? Object.assign({}, raw, { points: raw.points.filter(p => Date.parse(p[0]) < MAIN_MIXED || p[2] === "ran") }) : null;
@@ -121,10 +126,10 @@
     return id === "ci-pr" ? null : rawSeries(id);
   }
 
-  /* True while main pushes after #2935 are left out of main figures for want of the ran/reused tag. */
+  /* True while some main pushes after #2935 carry no ran/reused tag, so the series stops short of them. */
   function mainStopped() {
     const raw = rawSeries("ci-main");
-    return !!raw && raw.points.some(p => Date.parse(p[0]) >= MAIN_MIXED && p[2] !== "ran");
+    return !!raw && raw.points.some(p => Date.parse(p[0]) >= MAIN_MIXED && p[2] !== "ran" && p[2] !== "reused");
   }
 
   function median(v) {
@@ -356,7 +361,7 @@
       };
     }
     if (m.id === "checks") {
-      const lines = [fig("main push (full path" + (mainStopped() ? ", to " + PRN(2935) + "" : "") + "):", m.main), fig("PR docs/light:", m.docs)];
+      const lines = [fig("main push (full path" + (mainStopped() ? ", to " + PRN(2935) : ", pushes that ran the checks") + "):", m.main), fig("PR docs/light:", m.docs)];
       const before = [was("PR full", m.fullWas), was("main", m.mainWas), was("PR docs/light", m.docsWas)].filter(Boolean);
       lines.push("slowest shard " + (m.shard ? sec(m.shard.median) + " (n " + m.shard.n + ")" : "not recorded yet") +
         " · queue wait, all paths, " + (m.queue ? sec(m.queue.median) + " (n " + m.queue.n + ")" : "not recorded yet"));

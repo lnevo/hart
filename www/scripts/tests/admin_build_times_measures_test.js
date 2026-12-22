@@ -93,7 +93,7 @@ BT.ready.then(() => {
   assert.strictEqual(docsHalf.rows[1].value, "not recorded yet");
   assert.deepStrictEqual(t.ci.lines, []);
   assert.strictEqual(t.checks.main, "PR full 350 s");
-  assert.ok(t.checks.lines.includes("main push (full path, to #2935): 280 s (n 3)"));
+  assert.ok(t.checks.lines.includes("main push (full path, pushes that ran the checks): 280 s (n 3)"));
   assert.ok(t.checks.lines.includes("PR docs/light: 100 s (n 3)"));
   assert.ok(t.checks.lines.some(l => l.indexOf("before (7 to 10 Dec): PR full 400 s (n 5)") === 0));
   assert.ok(t.checks.lines.includes("not split: 2 PR runs before 7 Dec, path not recorded"));
