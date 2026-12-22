@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import shlex
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -88,6 +89,28 @@ class Record(unittest.TestCase):
         done = self.record(got(0.8))
         self.assertEqual(([], []), (done.points, done.drops))
         self.assertEqual([], self.points())
+
+    def test_the_shipped_last_points_are_raw_so_their_own_measures_record_no_drop(self) -> None:
+        # why: owner D1221-c49b: a point stored with a lift above its measured value made every run look like a drop
+        root = Path(__file__).resolve().parents[3] / "docs/report-cards"
+        shutil.copytree(root, self.dir / "shipped")
+        with (
+            mock.patch.object(v2, "SCORES", self.dir / "shipped/scores.json"),
+            mock.patch.object(v2, "KEPT", self.dir / "shipped"),
+        ):
+            for cat in json.loads((self.dir / "shipped/scores.json").read_text(encoding="utf-8"))["categories"]:
+                last = cat["scores"][-1]
+                prov = last.get("provenance")
+                if last.get("method") != "v2" or not prov:
+                    continue
+                measured = json.loads((root / f"measures/{prov['commit']}-{prov['measures']}.json").read_text("utf-8"))
+                rubric, digest = v2.load(root / f"rubrics/{prov['rubric']}.toml")
+                cards = {
+                    cat["id"]: v2.score(v2.flat(measured), rubric)[cat["id"]]
+                }  # why: one card's measures score only that card
+                day = date.fromisoformat(last["date"]) + timedelta(days=1)
+                done = v2.record_points(measured, cards, v2.provenance(measured, digest), "again", day)
+                self.assertEqual([], [d for d in done.drops if d.card == cat["id"]], cat["id"])
 
     def test_a_lower_value_is_not_recorded_and_names_the_measures_that_fell(self) -> None:
         done = self.record(got(0.7))

@@ -118,18 +118,8 @@ def breakdown(card: str, got: Mapping[str, Any], rubric: Mapping[str, Any]) -> d
                 "measures": rows,
             }
         )
-    keys = ("raw", "letter", "incomplete")
-    # why: a kept rubric from before D1221-e3ce may carry [options.lift]; the stored point was scored with it added
-    up = lift(rubric, card)
-    value = None if done["value"] is None else min(done["value"] + up, 10.0)
-    letter = done["letter"] if value is None else report_cards_page.letter(value, 10)
-    return {**{k: done[k] for k in keys}, "value": value, "letter": letter, "lift": up, "areas": areas}
-
-
-def lift(rubric: Mapping[str, Any], card: str) -> float:
-    # why: R64 (owner D1214-05f7): a rubric change that measures a card under its earned floor records it at the
-    # why: floor; [options.lift.<card>] is that gap, added to the card only, so each area keeps its real value
-    return float(rubric.get("options", {}).get("lift", {}).get(card, 0.0))
+    keys = ("value", "raw", "letter", "incomplete")
+    return {**{k: done[k] for k in keys}, "areas": areas}
 
 
 @dataclass(frozen=True)
@@ -466,8 +456,7 @@ def verify(
             if card is None:
                 problems.append(f"{where}: {cat['id']} is not one of the v2 cards {CARDS}")
                 continue
-            # why: a point recorded under a rubric with [options.lift] (R64, before D1221-e3ce) was scored with it added
-            value = None if card["value"] is None else min(card["value"] + lift(rubric, cat["id"]), 10.0)
+            value = card["value"]
             if value is None or round(value, 3) != was:
                 problems.append(f"{where}: stored {was}, the kept measures and rubric give {value}")
             if "rebaseline" in s:
