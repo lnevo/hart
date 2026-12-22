@@ -2060,17 +2060,6 @@ links = [
 ]
 
 [[node]]
-id = "factory/agent/land_stuck.py"
-label = "land_stuck.py"
-kind = "generator"
-status = "live"
-path = "factory/agent/land_stuck.py"
-desc = "make land-stuck: lists the running land jobs (live PID in ~/.cache/hart/land/N.pid) with the phase read from the last phase line of N.log (queued, guards, armed, wait-check, update-branch, conflict, merged), the minutes in it (first HH:MM stamp of the trailing same-phase lines, else the log's last write), the PR's state from gh and the log path. A PR over 15 minutes in one phase is flagged STUCK and the exit is 1. --watch (WATCH=1) prints one line per newly stuck PR every 60 s, for the Monitor tool. It changes nothing."
-links = [
-  { to = "factory/agent/land.py", label = "reads its log" },
-]
-
-[[node]]
 id = "factory/agent/land_wait.py"
 label = "land_wait.py"
 kind = "generator"
@@ -2355,7 +2344,7 @@ label = "report_cards_gate.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/report_cards_gate.py"
-desc = "The report cards' PR gate (R59, wiki/projects/report-card-ratchet.md lane RC-L2). make ready runs it with no arguments (base: the merge base of HEAD and origin/main); check.yml's report-cards job with --ci (CI_ARGS: --base HEAD^1 --head HEAD). Each side is checked out in a temporary git worktree and its tree measures (report_cards_v2.tree_measures, live=False: no drift) are taken at once, with one clock, head's commit time, for stale_project_pages. Window, machine, UX and drift measures come on both sides from the last kept measures file, so they never decide. Both sides are scored by head's rubric. R59 floors (owner D1213-1e89): the floor side is FLOOR_TAG (the clean baseline tag; None until it is made) or --floor, else the base; a card or area under the cutoff of the letter it holds on the floor side (report_cards_page.cutoff) is refused, naming the areas under their floor and the measures that fell, and a dip inside its letter band passes; unless head's docs/report-cards/drops.csv has an accept row the PR adds (the card's last point as baseline, every fallen measure in measures_fell); a reject row refuses; a tree measure the floor side has and the head lacks is refused. Exit 0 pass, 1 refused, 2 could not run (CANNOT_RUN: a git error, a timed-out check, ruff missing; fails closed)."
+desc = "The report cards' PR gate (R59, wiki/projects/report-card-ratchet.md lane RC-L2). make ready runs it with no arguments (base: the merge base of HEAD and origin/main); check.yml's report-cards job with --ci (CI_ARGS: --base HEAD^1 --head HEAD). Each side is checked out in a temporary git worktree and its tree measures (report_cards_v2.tree_measures, live=False: no drift) are taken at once, with one clock, head's commit time, for stale_project_pages. Window, machine, UX and drift measures come on both sides from the last kept measures file, so they never decide. Both sides are scored by head's rubric. R59 (simplified by owner D1221-e3ce): the floor is the base; a card or area under the cutoff of the letter it holds on the base (report_cards_page.cutoff) is refused, naming the areas under their floor and the measures that fell, and a dip inside its letter band passes; unless head's docs/report-cards/drops.csv has an accept row the PR adds (the card's last point as baseline, every fallen measure in measures_fell); a reject row refuses; a tree measure the base has and the head lacks is refused. Exit 0 pass, 1 refused, 2 could not run (CANNOT_RUN: a git error, a timed-out check, ruff missing; fails closed)."
 links = [
   { to = "factory/agent/ready_tools.py", label = "make ready step" },
 ]

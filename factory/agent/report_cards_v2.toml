@@ -141,11 +141,3 @@ ux_rubric = "ux-6"
 # why: the ux areas the ux-measure run scores although wiki/report-cards.md lists how to judge them site-wide; the
 # rescore workflow sends no content reviewer for them (report_card_measures.py leaves them out of site_wide)
 ux_scripted = ["Facts sourced", "Value to readers"]
-
-[options.lift]
-# why: R64 (owner D1214-05f7): a rubric change never takes a card under the floor it earned; each lift is the gap
-# why: between the floor (A+, 9.6) and the card's mean under this rubric at d3026bcb53ac (measures c0abe53daed4):
-# why: Project overall 9.051 (Lean factory without checks_earning_share), Agent experience 9.400. rescale refuses any
-# why: other value.
-project = 0.55
-ax = 0.2

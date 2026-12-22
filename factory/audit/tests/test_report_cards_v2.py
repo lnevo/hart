@@ -66,6 +66,13 @@ class Score(unittest.TestCase):
         self.assertEqual(7.5, v2.score(measures, RUBRIC)["data"]["value"])
         self.assertEqual(9.0, v2.score(measures, weighted)["data"]["value"])  # why: (10 + 0.25 * 5) / 1.25
 
+    def test_a_card_is_the_mean_of_its_areas_and_an_old_lift_in_a_rubric_adds_nothing(self) -> None:
+        # why: owner D1221-e3ce: the cards show the current state as measured; [options.lift] is no longer read
+        old = {**RUBRIC, "options": {"lift": {"data": 1.3}}}
+        measures = {"drift_clean_share": 1.0, "kinds_with_key_share": 0.5, "retired_key_problems": 5}
+        self.assertEqual(v2.score(measures, RUBRIC)["data"]["value"], v2.score(measures, old)["data"]["value"])
+        self.assertNotIn("lift", v2.load()[0].get("options", {}))
+
     def test_the_new_areas_are_on_their_cards_at_full_weight(self) -> None:
         rubric, _ = v2.load()
         self.assertEqual({"boundary_baseline_rows", "foreign_test_lines"}, set(rubric["project"]["Reusable seams"]))
@@ -76,16 +83,6 @@ class Score(unittest.TestCase):
         self.assertEqual({"ci_median_green_minutes"}, set(rubric["ax"]["CI feedback"]))
         # why: owner D1214-1ee5: the new areas weigh 1, like the old ones
         self.assertEqual(({}, {}), (v2.weights(rubric, "project"), v2.weights(rubric, "ax")))
-
-    def test_a_floor_lift_raises_the_card_only_and_every_area_keeps_its_real_value(self) -> None:
-        # why: R64: a gap is room to improve, never hidden
-        measures = {"drift_clean_share": 0.75, "kinds_with_key_share": 1.0, "retired_key_problems": 5}
-        lifted = v2.score(measures, {**RUBRIC, "options": {"lift": {"data": 1.5}}})["data"]
-        plain = v2.score(measures, RUBRIC)["data"]
-        self.assertEqual((9.0, 7.5), (lifted["value"], lifted["raw"]))
-        self.assertEqual([a["score"] for a in plain["areas"]], [a["score"] for a in lifted["areas"]])
-        top = v2.score({**measures, "drift_clean_share": 1.0}, {**RUBRIC, "options": {"lift": {"data": 1.5}}})
-        self.assertEqual(10.0, top["data"]["value"])  # why: held at 10
 
     def test_the_same_measures_give_the_same_provenance(self) -> None:
         got = {"commit": "a" * 40, "measures": {"tree": {"x": 1.0}, "window": {}, "machine": {}}}
