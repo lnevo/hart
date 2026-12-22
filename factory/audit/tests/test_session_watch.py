@@ -303,6 +303,20 @@ class Delivery(Fixture):
             log = sw.deliver([sw.Alert("b", "desk", "y")], c, True, clear_session.World())
         self.assertIn("input line not empty", log[-1])
 
+    def test_only_a_fresh_unused_marker_counts_as_clearing_itself(self) -> None:
+        env = {"HART_CLEAR_DIR": str(self.base / "clear")}
+        w = clear_session.World(env=env, now=lambda: NOW)
+        path = clear_session.marker_path(PID, env)
+        for age, extra, clearing in (
+            (timedelta(minutes=3), {}, True),
+            (clear_session.READY_TTL + timedelta(minutes=1), {}, False),  # why: dry run, clear-ready, dead waiter
+            (timedelta(minutes=3), {"why": "clear-self gave up: x"}, False),
+            (timedelta(minutes=3), {"used": "x"}, False),
+        ):
+            with self.subTest(age=age, extra=extra):
+                write(path, json.dumps({"pid": PID, "at": (NOW - age).isoformat(), "tasks": "closed", **extra}))
+                self.assertEqual(sw.clearing_itself(PID, w), clearing)
+
 
 class Usage(Fixture):
     def test_record_and_summary(self) -> None:

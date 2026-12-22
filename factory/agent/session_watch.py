@@ -320,13 +320,21 @@ def desk_checks(ctx: Ctx) -> list[Alert]:
 CHECKS: list[Callable[[Ctx], list[Alert]]] = [context_checks, pr_checks, job_checks, budget_checks, desk_checks]
 
 
+def clearing_itself(pid: int, w: clear_session.World) -> bool:
+    # why: an unused marker past READY_TTL (dry run, plain clear-ready, dead waiter) clears nothing; alerts type
+    marker = clear_session.read_json(clear_session.marker_path(pid, w.env))
+    if marker is None or marker.get("used") or marker.get("why"):
+        return False
+    at = clear_session.parse_at(marker.get("at"))
+    return at is not None and at.tzinfo is not None and timedelta(0) <= w.now() - at <= clear_session.READY_TTL
+
+
 def type_line(key: str, ctx: Ctx, w: clear_session.World) -> str:
     # why: reuses clear_session's tty lookup, screen read and refusal on a non-empty input line; typed text is a pointer only
     pid = next((s.pid for s in ctx.sessions if s.key == key and s.pid), 0)
     if not pid:
         return "no live session"
-    marker = clear_session.read_json(clear_session.marker_path(pid, w.env))
-    if marker is not None and not marker.get("used") and not marker.get("why"):
+    if clearing_itself(pid, w):
         return "clearing itself"  # why: typing would make it busy, and its clear-self waiter would give up
     try:
         tty = clear_session.tty_of(pid, w)
