@@ -50,6 +50,7 @@ class FakeGitHub:
         self.draft = False
         self.description = ""
         self.prs: list[dict[str, Any]] | None = []
+        self.rollup: list[dict[str, str]] = []  # statusCheckRollup: the PR's checks, as gh pr view gives them
 
     def __call__(self, repo: Path, args: Sequence[str]) -> subprocess.CompletedProcess[str]:
         self.calls.append(list(args))
@@ -77,6 +78,7 @@ class FakeGitHub:
                         "headRefName": self.head,
                         "isDraft": self.draft,
                         "body": self.description,
+                        "statusCheckRollup": self.rollup,
                     }
                 ),
                 "",

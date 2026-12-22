@@ -80,6 +80,11 @@ class OnePathCheckTest(unittest.TestCase):
         code, out = self.run_check()
         self.assertEqual((code, out.splitlines()[0][:3]), (0, "OK:"))
 
+    def test_a_test_file_may_name_a_devices_file(self) -> None:
+        # why: PR 3053's test named the field file for a fixture and was refused at land; tests copy data into fixtures
+        self.tree({"www/scripts/tests/helper.py": BAD_NAME, "factory/test_x.py": BAD_OPEN, "tools/bad.py": BAD_NAME})
+        self.assertEqual([p.split(":")[0] for p in C.problems(self.repo)], ["tools/bad.py"])
+
 
 if __name__ == "__main__":
     unittest.main()

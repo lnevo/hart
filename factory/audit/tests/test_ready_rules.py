@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -31,6 +32,13 @@ class PrText(ReadyCase):
         self.assertEqual([], self.remote_calls)
         self.assertEqual("", sh("git", "log", "--format=%H", "origin/main..HEAD", cwd=self.wt))
 
+    def test_a_new_pr_with_no_title_or_msg_is_refused_before_any_commit(self) -> None:
+        # why: review of PR 3072: the BODY's first line is a commit message only on a push to an open PR
+        self.change()
+        with self.assertRaisesRegex(R.ReadyError, r'TITLE="..." \(or MSG\) is needed'):
+            self.ship(msg="", body="Brief: a line.")
+        self.assertEqual("", sh("git", "log", "--format=%H", "origin/main..HEAD", cwd=self.wt))
+
     def test_a_missing_body_is_fine_when_the_pr_is_open(self) -> None:
         self.gh.made = True
         self.change()
@@ -47,7 +55,7 @@ class PrText(ReadyCase):
         for path, why in (
             (self.wt / ".env.local", "never a private"),
             (self.wt / "key", "never a private"),
-            (Path.home() / ".ssh/id_rsa", "outside"),
+            (Path.home() / ".ssh/id_rsa", "never a private"),
             (self.wt / "missing.md", "cannot read"),
         ):
             with self.subTest(path=path):
@@ -55,6 +63,38 @@ class PrText(ReadyCase):
                     path.write_text("SECRET=1\n")
                 with self.assertRaisesRegex(R.ReadyError, why):
                     R.read_body_file(self.wt, str(path))
+
+    def test_a_relative_body_file_in_the_main_checkouts_claude_folder_is_read(self) -> None:
+        # why: 12-22: a body file written to the main checkout's .claude/progress/ refused the start from the worktree
+        note = self.main / ".claude/progress/body.md"
+        note.parent.mkdir(parents=True, exist_ok=True)
+        note.write_text("From the main checkout.\n")
+        self.assertEqual("From the main checkout.\n", R.read_body_file(self.wt, ".claude/progress/body.md"))
+        (self.wt / ".claude/progress").mkdir(parents=True, exist_ok=True)
+        (self.wt / ".claude/progress/body.md").write_text("Worktree first.\n")
+        self.assertEqual("Worktree first.\n", R.read_body_file(self.wt, ".claude/progress/body.md"))
+        with self.assertRaisesRegex(R.ReadyError, "no such file at " + re.escape(f"{self.wt.resolve()}/gone.md or ")):
+            R.read_body_file(self.wt, "gone.md")
+        outside = Path.home() / "outside-note.md"
+        with self.assertRaisesRegex(R.ReadyError, r"outside .* write the text afresh to /tmp/<name>.md"):
+            R.read_body_file(self.wt, str(outside))
+
+    def test_of_the_main_checkout_only_its_progress_notes_may_be_a_body_file(self) -> None:
+        # why: review of PR 3072: main/.claude also holds other worktrees, and main holds private/; neither is published
+        other = self.main / ".claude/worktrees/other/docs/ap/notes.md"
+        private = self.main / "private/notes.md"
+        for path in (other, private):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("SECRET\n")
+        text = sys.modules[R.read_body_file.__module__]
+        with (
+            mock.patch.object(tempfile, "gettempdir", return_value="/nonexistent"),
+            mock.patch.object(text, "TEMP_DIRS", ()),
+        ):
+            for path in (other, private):
+                with self.subTest(path=path), self.assertRaisesRegex(R.ReadyError, "outside") as caught:
+                    R.read_body_file(self.wt, str(path))
+                self.assertNotIn("cp ", str(caught.exception))
 
 
 class Branches(ReadyCase):
