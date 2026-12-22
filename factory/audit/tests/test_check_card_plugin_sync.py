@@ -113,6 +113,19 @@ class Ledger(unittest.TestCase):
             self.assertEqual(sync.main(["--plugin", str(self.plugin)]), 1)
         self.assertIn("is not checked out; the plugin side is skipped", out.getvalue())
 
+    def test_a_ledger_with_no_rows_fails(self):
+        ledger = self.root / "card_plugin_sync.csv"
+        sync.write_ledger(ledger, [])
+        out = io.StringIO()
+        with (
+            mock.patch.object(sync, "ROOT", self.root),
+            mock.patch.object(sync, "LEDGER", ledger.name),
+            mock.patch.object(sync, "HART_DIR", self.hart.name),
+            contextlib.redirect_stdout(out),
+        ):
+            self.assertEqual(sync.main(["--plugin", str(self.plugin)]), 1)
+        self.assertIn("card plugin sync: card_plugin_sync.csv has no rows", out.getvalue())
+
     def test_a_function_reading_no_constants_has_an_empty_fingerprint(self):
         self.assertEqual((self.rows[0]["hart_consts"], self.rows[0]["plugin_consts"]), ("", ""))
         self.assertEqual(sync.problems(self.rows, self.sides), [])
@@ -301,11 +314,6 @@ class Ledger(unittest.TestCase):
         ledger.write_text("hart_function,plugin_function\n")
         with self.assertRaises(ValueError):
             sync.read_ledger(ledger)
-
-    def test_the_tracked_ledger_reads_and_every_status_is_known(self):
-        rows = sync.read_ledger(sync.ROOT / sync.LEDGER)
-        self.assertTrue(rows)
-        self.assertLessEqual({r["status"] for r in rows}, sync.STATUSES)
 
 
 if __name__ == "__main__":

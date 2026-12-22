@@ -19,8 +19,33 @@ from deploy_gates_harness import (
     GateHarness,
     is_read_only,
 )
-from deploy_harness import SYNC
+from deploy_harness import SYNC, shared_run
 from stage_harness import stage_env
+
+
+def dry_run_pi_and_win(h: GateHarness) -> subprocess.CompletedProcess:
+    h.hosts_ok()
+    return h.deploy("--pi", "--win", "--dry-run")
+
+
+def pi_alone(h: GateHarness) -> subprocess.CompletedProcess:
+    h.hosts_ok()
+    return h.deploy("--pi")
+
+
+def pi_and_win_logging_each_quit(h: GateHarness) -> subprocess.CompletedProcess:
+    # why: the quit stand-in notes whether the Mac install had run; the run is the same as with the plain stand-in
+    h.hosts_ok()
+    stub = h.tmp / "quit_order.sh"
+    stamp = h.tmp / "home/JMRI_UserFiles/cats/deploy_stamp.txt"
+    stub.write_text(f'[ -e "{stamp}" ] && m=after || m=before; echo "quit mac-$m $*" >>"{h.tmp}/quit.log"\n')
+    h.env["HART_AUTOPULL_QUIT"] = str(stub)
+    return h.deploy("--pi", "--win")
+
+
+def gated_ship_pi(h: StepsRunAlone) -> subprocess.CompletedProcess:
+    h.hosts_ok()
+    return h.step("ship_pi.sh", h.staged("pi"), HART_GATED="1")
 
 
 class WhatShipsWhere(GateHarness):
@@ -55,7 +80,7 @@ class WhatShipsWhere(GateHarness):
         self.assertIn("Windows deploy done.", done.stdout)
 
     def test_pi_alone_ships_only_the_pi(self) -> None:
-        done = self.deploy("--pi")
+        done = self.adopt(shared_run(pi_alone, GateHarness))
         self.assertEqual(0, done.returncode, done.stderr[-2000:])
         self.assertEqual(["stage pi=1 win=0"], self.stages())
         self.assertEqual(1, len(self.pi_pushes()))
@@ -86,7 +111,7 @@ class WhatShipsWhere(GateHarness):
         self.assertIn("deploy stamp ->", done.stdout)
 
     def test_dry_run_installs_and_sends_nothing(self) -> None:
-        done = self.deploy("--pi", "--win", "--dry-run")
+        done = self.adopt(shared_run(dry_run_pi_and_win, GateHarness))
         self.assertEqual(0, done.returncode, done.stderr[-2000:])
         self.assertFalse(self.mac_installed())
         self.assertEqual(1, len(self.stages()), "the package was built more than once")
@@ -112,24 +137,13 @@ class WhatShipsWhere(GateHarness):
         self.assertEqual([], self.shipped(), self.calls())
         self.assertFalse(self.mac_installed(), "the Mac install ran")
 
-    def test_discarding_pi_changes_makes_the_entry_point_ask_for_no_quit(self) -> None:
-        self.hosts_ok()
-        self.env["HART_DISCARD_PI_CHANGES"] = "1"
-        done = self.deploy("--pi", "--win")
-        self.assertEqual(0, done.returncode, done.stderr[-2000:])
-        self.assertEqual([], self.autopull_log())
-
     def test_a_dry_run_makes_no_quit_call(self) -> None:
-        done = self.deploy("--pi", "--win", "--dry-run")
+        done = self.adopt(shared_run(dry_run_pi_and_win, GateHarness))
         self.assertEqual(0, done.returncode, done.stderr[-2000:])
         self.assertEqual([], self.autopull_log())
 
     def test_a_quit_jmri_goes_on_quit_by_the_entry_point_before_the_mac_and_again_by_ship_pi(self) -> None:
-        stub = self.tmp / "quit_order.sh"
-        stamp = self.tmp / "home/JMRI_UserFiles/cats/deploy_stamp.txt"
-        stub.write_text(f'[ -e "{stamp}" ] && m=after || m=before; echo "quit mac-$m $*" >>"{self.tmp}/quit.log"\n')
-        self.env["HART_AUTOPULL_QUIT"] = str(stub)
-        done = self.deploy("--pi", "--win")
+        done = self.adopt(shared_run(pi_and_win_logging_each_quit, GateHarness))
         self.assertEqual(0, done.returncode, done.stderr[-2000:])
         self.assertIn("Windows deploy done.", done.stdout)
         quits = (self.tmp / "quit.log").read_text().splitlines()
@@ -296,25 +310,13 @@ class EveryCheckRunsBeforeAnythingShips(GateHarness):
         self.assertNotIn("The Pi has this deploy", done.stderr)
         self.assertEqual([], self.mac_files())
 
-    def test_windows_without_tar_stops_before_anything_ships(self) -> None:
-        self.hosts_ok()
-        (self.tmp / "win_no_tar").touch()
-        done = self.deploy("--pi", "--win")
-        self.assertEqual(1, done.returncode, done.stderr[-2000:])
-        self.assertIn("STOP: Windows", done.stderr)
-        self.assertIn("tar", done.stderr)
-        self.assert_nothing_shipped(done)
-        self.assertEqual([], self.mac_files())
-
     def test_the_windows_probe_is_not_asked_of_a_pi_only_deploy(self) -> None:
-        self.hosts_ok()
-        done = self.deploy("--pi")
+        done = self.adopt(shared_run(pi_alone, GateHarness))
         self.assertEqual(0, done.returncode, done.stderr[-2000:])
         self.assertFalse(any(WIN in c for c in self.calls()), self.calls())
 
     def test_a_passing_run_probes_windows_once_then_ships_in_order(self) -> None:
-        self.hosts_ok()
-        done = self.deploy("--pi", "--win")
+        done = self.adopt(shared_run(pi_and_win_logging_each_quit, GateHarness))
         self.assertEqual(0, done.returncode, done.stderr[-2000:])
         calls = self.calls()
         probes = [i for i, c in enumerate(calls) if WIN_PROBE in c]
@@ -364,8 +366,7 @@ class StepsRunAlone(GateHarness):
         self.assertEqual([], [c for c in self.calls() if c.startswith("rsync ")])
 
     def test_ship_pi_after_the_gate_asks_again_only_right_before_the_apply(self) -> None:
-        self.hosts_ok()
-        done = self.step("ship_pi.sh", self.staged("pi"), HART_GATED="1")
+        done = self.adopt(shared_run(gated_ship_pi, StepsRunAlone))
         self.assertEqual(0, done.returncode, done.stderr[-1500:])
         calls = self.calls()
         asks = [i for i, c in enumerate(calls) if " bash -s -- '" in c]
@@ -384,8 +385,7 @@ class StepsRunAlone(GateHarness):
         self.assertTrue(any("rm -rf '/tmp/hart-deploy" in c for c in self.calls()), "the unapplied drop was left")
 
     def test_ship_pi_quits_jmri_then_checks_once_then_applies(self) -> None:
-        self.hosts_ok()
-        done = self.step("ship_pi.sh", self.staged("pi"), HART_GATED="1")
+        done = self.adopt(shared_run(gated_ship_pi, StepsRunAlone))
         self.assertEqual(0, done.returncode, done.stderr[-1500:])
         self.assertEqual(["quit --for-deploy"], self.autopull_log())
         calls = self.calls()

@@ -28,6 +28,7 @@ from hartlib import root  # noqa: E402
 with unittest.mock.patch.object(sys, "path", list(sys.path)):
     root.use("tools/hosts/tests")
     from deploy_gates_harness import GateHarness
+    from deploy_harness import shared_run
     from stage_harness import keep_repo_tables, stage_env
 
 ROOT = root.REPO_ROOT
@@ -285,6 +286,11 @@ class DeployStopsOnAnUnpulledRoster(Temp):
         self.assertFalse(any(c.startswith(("rsync", "scp")) for c in calls), calls)
 
 
+def pi_roster_changed(h: GateHarness) -> subprocess.CompletedProcess:
+    h.unpulled("roster")
+    return h.deploy("--pi")
+
+
 class PiRosterIsSavedByTheGate(GateHarness):
     """A DecoderPro roster changed on the Pi (lane N8): the plain stop names make roster-pull; the gate's own pull
     runs ops/hart-ops/bin/pull_roster.sh (no PanelPro quit: it only reads) into the same checkout or worktree as an
@@ -315,8 +321,7 @@ class PiRosterIsSavedByTheGate(GateHarness):
         self.assert_nothing_shipped(done)
 
     def test_the_roster_is_pulled_without_a_quit_then_the_deploy_stops(self) -> None:
-        self.unpulled("roster")
-        done = self.deploy("--pi")
+        done = self.adopt(shared_run(pi_roster_changed, PiRosterIsSavedByTheGate))
         self.assertEqual([f"roster in {self.tree}  from_main=0"], self.autopull_log())
         self.assertIn(
             f"brought the Pi's DecoderPro roster into {self.tree}/jmri/layouts/hart/roster; review, commit and "
@@ -369,8 +374,7 @@ class PiRosterIsSavedByTheGate(GateHarness):
         self.assert_nothing_shipped(done)
 
     def test_the_gate_asks_with_the_hash_of_the_roster_it_would_ship(self) -> None:
-        self.unpulled("roster")
-        self.deploy("--pi")
+        self.adopt(shared_run(pi_roster_changed, PiRosterIsSavedByTheGate))
         asks = [c for c in self.calls() if "bash -s -- '" in c]
         sha = self.tree / "tools/hosts/pi/roster_sha.sh"
         want = subprocess.run(

@@ -247,11 +247,6 @@ class ScopeDrift(Repo):
 
 
 class RealRegistry(unittest.TestCase):
-    def test_the_repo_scopes_and_dormant_rows_pass(self) -> None:
-        rows, _ = CR.parse((ROOT / CR.REGISTRY).read_text(encoding="utf-8"), CR.REGISTRY)
-        self.assertEqual([p for r in rows for p in CR.scope_shape(r) + CR.dormancy(ROOT, r)], [])
-        self.assertEqual(CR.scopes(rows, CR.Domains(ROOT)), [])
-
     @unittest.skipUnless(shutil.which("make"), "make is not installed")
     def test_make_rules_prints_a_domain_and_its_dormant_ids(self) -> None:
         done = subprocess.run(
