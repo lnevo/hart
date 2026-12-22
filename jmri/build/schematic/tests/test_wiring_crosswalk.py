@@ -268,7 +268,9 @@ class MastsFollowMastsCsv(unittest.TestCase):
         )
         self.assertEqual(
             check.mast_problems(MAST_ROWS, root),
-            ["Bumper W-1: system name IF$vsm:basic:one-low($1002) in tables.xml, IF$vsm:basic:one-low($1001) in masts.csv"],
+            [
+                "Bumper W-1: system name IF$vsm:basic:one-low($1002) in tables.xml, IF$vsm:basic:one-low($1001) in masts.csv"
+            ],
         )
 
     def test_another_user_name_is_a_mast_missing_and_one_extra(self):

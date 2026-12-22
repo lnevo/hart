@@ -237,13 +237,11 @@ def mast_class(system_name: str) -> str:
     return tables_build.MAST_CLASS
 
 
-def mast_problems(rows: list[dict], tables_root: ET.Element) -> list[str]:
-    """Every level's masts and heads in tables.xml against masts.csv's `rows` (level_masts.read): a mast-named mast
-    missing, extra, or with another system name or class; a masts.csv head missing or under another user name; a
-    head-named head on no masts.csv mast."""
-    out: list[str] = []
-    want = {r["mast"]: r for r in rows}
+def named_masts(tables_root: ET.Element) -> tuple[dict[str, ET.Element], list[str]]:
+    """({user name: mast} of the masts whose user name is a mast name of any level, problems): a user name two
+    masts share is a problem."""
     have: dict[str, ET.Element] = {}
+    out: list[str] = []
     for el in tables.masts(tables_root):
         user = tables.user_name(el)
         if not level_masts.MAST_USER.fullmatch(user or ""):
@@ -252,31 +250,52 @@ def mast_problems(rows: list[dict], tables_root: ET.Element) -> list[str]:
             out.append(f"{user}: two masts in tables.xml share this user name")
             continue
         have[user] = el
-    for user, el in have.items():
-        r = want.get(user)
-        if r is None:
-            out.append(f"{user}: in tables.xml, not in {MASTS.name}")
-            continue
-        sn = tables.system_name(el)
-        if sn != r["system_name"]:
-            out.append(f"{user}: system name {sn} in tables.xml, {r['system_name']} in {MASTS.name}")
-        if el.get("class") != mast_class(r["system_name"]):
-            out.append(f"{user}: class {el.get('class')}, {MASTS.name} gives {mast_class(r['system_name'])}")
-    for user in want.keys() - have.keys():
-        out.append(f"{user}: in {MASTS.name}, missing from tables.xml")
+    return have, out
+
+
+def mast_row_problems(user: str, el: ET.Element, r: dict | None) -> list[str]:
+    """One mast-named mast of tables.xml against its masts.csv row `r` (None: no row)."""
+    if r is None:
+        return [f"{user}: in tables.xml, not in {MASTS.name}"]
+    out = []
+    sn, cls = tables.system_name(el), mast_class(r["system_name"])
+    if sn != r["system_name"]:
+        out.append(f"{user}: system name {sn} in tables.xml, {r['system_name']} in {MASTS.name}")
+    if el.get("class") != cls:
+        out.append(f"{user}: class {el.get('class')}, {MASTS.name} gives {cls}")
+    return out
+
+
+def head_problems(rows: list[dict], tables_root: ET.Element) -> list[str]:
+    """masts.csv's heads in tables.xml: each defined under its user name; no head-named head on no masts.csv mast."""
     heads = {tables.system_name(h): tables.user_name(h) for h in tables.signal_heads(tables_root)}
-    used: set[str] = set()
-    for r in rows:
-        for h, user in r["heads"]:
-            used.add(h)
-            if h not in heads:
-                out.append(f"{r['mast']}: head {h} ({user}) missing from tables.xml")
-            elif heads[h] != user:
-                out.append(f"{r['mast']}: head {h} is {heads[h]!r} in tables.xml, {user!r} in {MASTS.name}")
-    for h, user in heads.items():
-        if h not in used and level_masts.HEAD_USER.fullmatch(user or ""):
-            out.append(f"{h} ({user}): head in tables.xml on no {MASTS.name} mast")
-    return sorted(out)
+    used = {h for r in rows for h, _u in r["heads"]}
+    out = [
+        f"{r['mast']}: head {h} ({user}) missing from tables.xml"
+        if h not in heads
+        else f"{r['mast']}: head {h} is {heads[h]!r} in tables.xml, {user!r} in {MASTS.name}"
+        for r in rows
+        for h, user in r["heads"]
+        if heads.get(h) != user
+    ]
+    out += [
+        f"{h} ({user}): head in tables.xml on no {MASTS.name} mast"
+        for h, user in heads.items()
+        if h not in used and level_masts.HEAD_USER.fullmatch(user or "")
+    ]
+    return out
+
+
+def mast_problems(rows: list[dict], tables_root: ET.Element) -> list[str]:
+    """Every level's masts and heads in tables.xml against masts.csv's `rows` (level_masts.read): a mast-named mast
+    missing, extra, or with another system name or class; a masts.csv head missing or under another user name; a
+    head-named head on no masts.csv mast."""
+    want = {r["mast"]: r for r in rows}
+    have, out = named_masts(tables_root)
+    for user, el in have.items():
+        out += mast_row_problems(user, el, want.get(user))
+    out += [f"{user}: in {MASTS.name}, missing from tables.xml" for user in want.keys() - have.keys()]
+    return sorted(out + head_problems(rows, tables_root))
 
 
 def main() -> int:
