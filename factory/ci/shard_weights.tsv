@@ -7,7 +7,6 @@ binary-sizes	1
 card-plugin-sync	1
 coordinator-lines	0
 crew-json	0
-cursor-mirror	0
 data-schemas	1
 factory-ceiling	1
 fleet-gallery	0
@@ -124,12 +123,10 @@ unit-guards test_context_monitor	1
 unit-guards test_cost_report	0
 unit-guards test_csv_rows_merge	0
 unit-guards test_ctx_measure	0
-unit-guards test_cursor_mirror	2
 unit-guards test_decisions	1
 unit-guards test_decisions_card	0
 unit-guards test_dependabot_batch	0
 unit-guards test_dependabot_config	0
-unit-guards test_desk_state	0
 unit-hartlib layout test_device_layout_callers	1
 unit-guards test_docs_index	0
 unit-guards test_domains	0
@@ -186,7 +183,6 @@ unit-guards test_land_queue	0
 unit-guards test_land_resync	2
 unit-guards test_land_retry	0
 unit-guards test_land_review	0
-unit-guards test_land_stuck	0
 unit-guards test_land_up_to_date	0
 unit-guards test_land_wait	0
 unit-guards test_lane_end	0
@@ -497,7 +493,6 @@ unit-mimic	6
 unit-mimic signal_twin	4
 unit-portal	111
 unit-schematic test_approval	1
-unit-schematic test_audit_reads	0
 unit-schematic test_band_find	0
 unit-schematic test_band_levels	1
 unit-schematic test_band_panels	3

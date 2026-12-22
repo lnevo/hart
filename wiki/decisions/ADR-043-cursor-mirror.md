@@ -1,6 +1,6 @@
 # ADR-043 — Cursor's files are generated from the Claude Code files
 
-- **Status:** Accepted 2026-12-05 (ruling R53); it confirms the 2026-11-10 decision to keep `.cursor/` and adapt it
+- **Status:** Retired 2026-12-22 (audit Q1, owner): the Cursor mirror, its check and ruling R53 are gone. It was accepted 2026-12-05 (ruling R53), confirming the 2026-11-10 decision to keep `.cursor/` and adapt it
 - **Date:** 2026-12-05
 - **Deciders:** lnevo
 - **Related:** lane P-L15 of [process-reset](../projects/process-reset.md); [ADR-037](ADR-037-one-step-manifest.md) (the check step)

@@ -1,62 +1,55 @@
-// The compare view of www/admin/build-times.js (run: node admin_build_times_test.js).
+// The fixed comparisons of www/admin/build-times.js (run: node admin_build_times_test.js).
 const assert = require("assert");
 const path = require("path");
 
-const MERGE = "2026-12-18T12:00:00Z";
-const day = d => "2026-12-" + String(d).padStart(2, "0") + "T10:00:00Z";
+const at = (d, h) => "2026-12-" + String(d).padStart(2, "0") + "T" + String(h).padStart(2, "0") + ":00:00Z";
+// PR runs: five on 8 Dec (366 s), five on 16 Dec (240 s). The shard points mark the full path.
+const before = [1, 2, 3, 4, 5].map(h => [at(8, h), 366]), after = [1, 2, 3, 4, 5].map(h => [at(16, h), 240]);
 const feed = {
-  built: "2026-12-19T12:00:00Z",
-  events: [
-    { ts: MERGE, pr: 2782, label: "#2782 CI cache fix", affects: "CI" },
-    { ts: "2026-12-19T00:00:00Z", pr: 9001, label: "#9001 test counts recorded", affects: "local log" }
-  ],
+  built: "2026-12-21T12:00:00Z",
+  events: [],
   series: [
-    // Seven runs before the change with no test counts, eight after it with counts and a load.
-    { id: "ready-tests", label: "make ready tests step (changed tests, repeat-red, golden gate; Mac)", source: "local log", scope: "affected",
-      points: [10, 11, 12, 13, 14, 15, 16].map(d => [day(d), 70 + d])
-        .concat([[day(19), 300, 10, 1.5], [day(19), 330, 11, 2.5], [day(19), 360, 12, 3.5], [day(19), 390, 13, 4.5], [day(19), 420, 14, 5.5]]) },
-    { id: "ci-pr", label: "PR checks", source: "CI",
-      points: [10, 11, 12, 13, 14, 15].map(d => [day(d), 366]).concat([16, 19, 19, 19, 19, 19].map(d => [day(d), 240])) },
-    // The shard points mark the full path; ci-pr itself is never read, only ci-pr-full made from it.
-    { id: "ci-pr-slowest-shard", label: "shard", source: "CI",
-      points: [10, 11, 12, 13, 14, 15].map(d => [day(d), 200]).concat([16, 19, 19, 19, 19, 19].map(d => [day(d), 150])) },
-    { id: "ready-checks", label: "Local checks", source: "local log", points: [[day(10), 5], [day(19), 6]] }
+    { id: "ci-pr", label: "PR checks", source: "CI", points: before.concat(after) },
+    { id: "ci-pr-slowest-shard", label: "shard", source: "CI", points: before.concat(after).map(p => [p[0], 200]) },
+    // main: one baseline push after #2935 is untagged and left out, one tagged "ran" is kept
+    { id: "ci-main", label: "main", source: "CI", points: before.concat([[at(21, 15), 50], [at(21, 16), 280, "ran"]]) },
+    { id: "ready-checks", label: "Local checks", source: "local log", points: [[at(20, 8), 60], [at(21, 8), 60], [at(21, 20), 14]] }
   ]
 };
 global.window = {};
 global.fetch = () => Promise.resolve({ ok: true, json: () => Promise.resolve(feed) });
 require(path.join(__dirname, "..", "..", "admin", "build-times.js"));
 const BT = global.window.HartBuildTimes;
-const row = (id, a, b) => BT.compare([id], a, b)[0];
 
 BT.ready.then(() => {
-  // A CI change cannot move a local series: before and after it are not comparable, with no change figures.
-  let r = row("ready-tests", "before:2782", "after:2782");
-  assert.strictEqual(r.delta, null);
-  assert.strictEqual(r.pct, null);
-  assert.match(r.reason, /#2782 is a CI change/);
-  r = row("ready-checks", "before:2782", "after:2782");
-  assert.match(r.reason, /CI change/);
-
-  // The CI series it can affect is compared in seconds, as a change.
+  // The unsplit PR series is never handed out; the path series is read.
   assert.strictEqual(BT.series("ci-pr"), null);
-  r = row("ci-pr-full", "before:2782", "after:2782");
-  assert.strictEqual(r.reason, "");
-  assert.strictEqual(r.delta, 240 - 366);
-  assert.ok(r.pct < 0);
+  assert.strictEqual(BT.series("ci-pr-full").points.length, 10);
 
-  // An affected-tests series is compared per test: ranges with no test counts, or fewer than MIN_N, are not comparable.
-  assert.match(row("ready-tests", "before:9001", "after:9001").reason, /no test counts recorded in the first range/);
-  r = row("ready-tests", "after:9001", "after:9001");
-  assert.strictEqual(r.perTest, true);
-  assert.strictEqual(r.b.nPerTest, 5);
-  assert.strictEqual(r.b.perTest, 30);
-  assert.strictEqual(r.b.load, 3.5);
-  assert.strictEqual(r.delta, 0);
+  // Main stops at #2935 unless a push is tagged "ran".
+  assert.strictEqual(BT.mainStopped(), true);
+  assert.strictEqual(BT.series("ci-main").points.length, 6);
 
-  // Fewer than MIN_N samples is not comparable even for an ordinary series.
-  r = row("ready-checks", "before:9001", "after:9001");
-  assert.match(r.reason, new RegExp("fewer than " + BT.MIN_N));
-  assert.strictEqual(r.pct, null);
+  const all = BT.comparisons(Date.parse("2026-12-22T00:00:00Z"));
+  assert.deepStrictEqual(all.map(c => c.id), ["base-now", "peak-now", "2607", "2782", "2958", "2941"]);
+
+  // Each side is one window of one population, a median with its n.
+  const row = all[0].rows[0];
+  assert.strictEqual(row.a.median, 366);
+  assert.strictEqual(row.a.n, 5);
+  assert.strictEqual(row.b, null);       // nothing since the clean start in this feed
+  assert.strictEqual(BT.span("ci-pr-full", Date.parse(at(16, 0)), Date.parse(at(17, 0))).median, 240);
+
+  // The main row carries the note that it stops at #2935.
+  assert.match(all[0].rows[1].note, /#2935/);
+  assert.strictEqual(all[0].rows[0].note, "");
+
+  // The #2958 comparison reads the checks step on each side of it.
+  const mac = all[4].rows[0];
+  assert.strictEqual(mac.a.median, 60);
+  assert.strictEqual(mac.b.median, 14);
+
+  // Quartiles and a wait kind.
+  assert.deepStrictEqual(BT.spread([1, 2, 3, 4]), { n: 4, median: 2.5, q1: 1, q3: 3, p90: 4, low: 1, high: 4 });
   console.log("ok");
 });

@@ -36,7 +36,6 @@ unit-hosts,.claude/commands/**/*
 unit-hosts,.claude/workflows/**/*
 unit-hosts,.claude/skills/**/*.sh
 unit-hosts,.claude/skills/**/*.html
-unit-hosts,.cursor/**/*
 unit-hosts,.vscode/**/*
 unit-hosts,@LAYOUT_READS
 unit-hosts,ops/hart-ops/bin/**/*

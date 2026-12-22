@@ -1957,14 +1957,6 @@ links = [
 ]
 
 [[node]]
-id = "jmri/build/schematic/audit_reads.py"
-label = "audit_reads.py"
-kind = "generator"
-status = "live"
-path = "jmri/build/schematic/audit_reads.py"
-desc = "Runs a script under a Python audit hook and prints the repo files it reads, writes or lists; for finding a step's inputs."
-
-[[node]]
 id = "cats/scripts/digicon_lib.py"
 label = "digicon_lib.py"
 kind = "generator"
@@ -2655,18 +2647,6 @@ path = "jmri/layouts/hart/scripts/cs105_reboot.py"
 desc = "Jython on the Pi: restarts the CS-105 over LCC and lists the nodes that come back; dropped by ops/hart-ops/bin/cs105.sh reboot."
 links = [
   { to = "ext:cs105", label = "LCC reboot" },
-]
-
-[[node]]
-id = "jmri/layouts/hart/scripts/roster_rename_road_ids.py"
-label = "roster_rename_road_ids.py"
-kind = "generator"
-status = "live"
-path = "jmri/layouts/hart/scripts/roster_rename_road_ids.py"
-desc = "Jython on the Pi: renames each roster ID to road name and number; dropped through jmri_cmd_watcher."
-links = [
-  { to = "ext:decoderpro-roster", label = "renames roster IDs" },
-  { to = "jmri/layouts/hart/scripts/jmri_cmd_watcher.py", label = "dropped through" },
 ]
 
 [[node]]

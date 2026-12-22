@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import shlex
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -88,6 +89,28 @@ class Record(unittest.TestCase):
         done = self.record(got(0.8))
         self.assertEqual(([], []), (done.points, done.drops))
         self.assertEqual([], self.points())
+
+    def test_the_shipped_last_points_are_raw_so_their_own_measures_record_no_drop(self) -> None:
+        # why: owner D1221-c49b: a point stored with a lift above its measured value made every run look like a drop
+        root = hartlib.root.REPO_ROOT / "docs/report-cards"
+        shutil.copytree(root, self.dir / "shipped")
+        with (
+            mock.patch.object(v2, "SCORES", self.dir / "shipped/scores.json"),
+            mock.patch.object(v2, "KEPT", self.dir / "shipped"),
+        ):
+            for cat in json.loads((self.dir / "shipped/scores.json").read_text(encoding="utf-8"))["categories"]:
+                last = cat["scores"][-1]
+                prov = last.get("provenance")
+                if last.get("method") != "v2" or not prov:
+                    continue
+                measured = json.loads((root / f"measures/{prov['commit']}-{prov['measures']}.json").read_text("utf-8"))
+                rubric, digest = v2.load(root / f"rubrics/{prov['rubric']}.toml")
+                cards = {
+                    cat["id"]: v2.score(v2.flat(measured), rubric)[cat["id"]]
+                }  # why: one card's measures score only that card
+                day = date.fromisoformat(last["date"]) + timedelta(days=1)
+                done = v2.record_points(measured, cards, v2.provenance(measured, digest), "again", day)
+                self.assertEqual([], [d for d in done.drops if d.card == cat["id"]], cat["id"])
 
     def test_a_lower_value_is_not_recorded_and_names_the_measures_that_fell(self) -> None:
         done = self.record(got(0.7))
@@ -200,34 +223,6 @@ class Record(unittest.TestCase):
         ):
             day.today.return_value = TODAY
             return rec, digest, v2.rescale(rec, "new areas", ["data"])
-
-    def test_a_rubric_change_measured_under_the_floor_lands_at_the_floor_with_history_scaled(self) -> None:
-        # why: R64 (owner D1214-05f7): the floor is the letter the last point earned (9.5 is A, 9.3); the new rubric
-        # why: measures 8.0, so the card is recorded at 9.3 and every earlier point is scaled by 9.3 / 9.5
-        self.record(got(0.9))
-        v2.keep(got(0.9), self.rubric_file, v2.provenance(got(0.9), v2.load(self.rubric_file)[1]), self.kept)
-        measured = got(0.9)
-        measured["measures"]["machine"]["seams"] = 5  # why: (9 + 10 + 5) / 3 = 8.0
-        before = self.scores.read_text()
-        _, _, said = self.rescale_under("", measured)
-        self.assertEqual(["data 8.0: its floor is 9.3; set [options.lift] data = 1.3"], said)
-        self.assertEqual(before, self.scores.read_text())
-        # why: review #2585: a mistyped lift would lift the card past its floor; it is refused the same way
-        _, _, said = self.rescale_under("[options.lift]\ndata = 1.6\n", measured)
-        self.assertEqual(["data 9.6: its floor is 9.3; set [options.lift] data = 1.3"], said)
-        self.assertEqual(before, self.scores.read_text())
-        rec, digest, said = self.rescale_under("[options.lift]\ndata = 1.3\n", measured)
-        self.assertEqual(["data 9.3: earlier points scaled by 0.978947"], said)
-        self.assertEqual({"Drift": 9.0, "Keys": 10.0, "Seams": 5.0},
-                         {a["area"]: a["score"] for a in rec["cards"]["data"]["areas"]})  # fmt: skip
-        series = json.loads(self.scores.read_text())["categories"][0]["scores"]
-        self.assertEqual([(8.811, digest), (9.3, digest), (9.3, None)],
-                         [(p["value"], p.get("scaled", {}).get("rubric")) for p in series])  # fmt: skip
-        self.assertEqual([], v2.verify(json.loads(self.scores.read_text()), self.kept))
-        # why: D1213-d0cd A: the ratchet sees no drop and needs no accept row
-        done = v2.record_points(rec, rec["cards"], rec["provenance"], "daily", TODAY + timedelta(days=1))
-        self.assertEqual(([], []), (done.points, done.drops))
-        self.assertEqual([], ratchet.read_rows(self.kept / "drops.csv"))
 
     def test_a_rubric_change_at_or_over_the_floor_scales_to_its_own_value_and_a_lower_rerun_is_a_drop(self) -> None:
         measured = got(0.8)
