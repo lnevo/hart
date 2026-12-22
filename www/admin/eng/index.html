@@ -2001,7 +2001,11 @@ function periodRows(per) {
   JOURNEY.forEach(s => { got[s.id] = med(s.series, s.kind); });
   const total = med("ready-total");
   /* Worked out: the make ready total's median less its checks and tests medians. */
-  if (total && got.checks && got.unit) got.push = { n: total.n, median: Math.max(0, total.median - got.checks.median - got.unit.median), worked: true };
+  /* The three medians must cover the same runs, so the current period takes all three from the latest of their cuts. */
+  const same = id => { const c = per.to === Infinity ? BT.cutFor(id) : null; return c ? Date.parse(c.ts) : -Infinity; };
+  const joint = Math.max(per.from, same("ready-total"), same("ready-checks"), same("ready-tests"));
+  const jt = total && BT.span("ready-total", joint, per.to), jc = got.checks && BT.span("ready-checks", joint, per.to), ju = got.unit && BT.span("ready-tests", joint, per.to);
+  if (jt && jc && ju) got.push = { n: jt.n, median: Math.max(0, jt.median - jc.median - ju.median), worked: true };
   const rows = [];
   let t = 0, together = 0;
   JOURNEY.forEach(s => {
