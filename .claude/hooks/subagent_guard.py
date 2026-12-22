@@ -81,7 +81,8 @@ REACH = re.compile(
 FOLLOW = re.compile(r"-[A-Za-z0-9]*[fF][A-Za-z0-9]*|--follow.*|--retry")
 # why: on the Windows box (windows_act): the broker, field topics and the flag stay out; rsync's -e names plain ssh only
 LAYOUT_TEXT = re.compile(r"track/|mqtt|\b1883\b|operating\.sh|\.hart_operating", re.I)
-RSYNC_PATH = re.compile(r"--rsync-path=(wsl(\.exe)?(\s+(-\w+|--)(\s+[\w.-]+)?)*\s+)?rsync")
+# why: an option's value never has the shape of an option, so " -- --" has one parse (CodeQL py/redos, alert 33)
+RSYNC_PATH = re.compile(r"--rsync-path=(wsl(\.exe)?(\s+(-\w+|--)(\s+(?!(-\w+|--)\s)[\w.-]+)?)*\s+)?rsync")
 SCP_HOP = re.compile(r"-[A-Za-z0-9]*[JSFo][A-Za-z0-9]*")  # why: a jump host, an ssh program, a config or -o
 RSH = re.compile(r"ssh(\s+(-p\s*\d+|-o\s*(ConnectTimeout|BatchMode|Port|User)=[\w.-]+|-[46qTCv]+))*")
 REMOTE_TEXT = re.compile(r"[A-Za-z0-9_./~:,@+* \t;|-]+")

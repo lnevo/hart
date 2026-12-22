@@ -6,6 +6,7 @@ import json
 import os
 import sys
 import tempfile
+import time
 import unittest
 import unittest.mock
 from typing import Any
@@ -319,6 +320,23 @@ class SubagentGuard(unittest.TestCase):
             contextlib.redirect_stderr(io.StringIO()),
         ):
             return int(self.guard.main())
+
+    def test_the_rsync_path_form_matches_in_linear_time(self) -> None:
+        # why: CodeQL py/redos (alert 33): " -- --" had two parses per pair before the value lookahead
+        rsync_path = self.guard.RSYNC_PATH
+        for text in (
+            "--rsync-path=rsync",
+            "--rsync-path=wsl.exe -d Ubuntu-24.04 -u u rsync",
+            "--rsync-path=wsl -- rsync",
+            "--rsync-path=wsl -d -- rsync",
+            "--rsync-path=wsl -d x -- --foo rsync",
+        ):
+            self.assertTrue(rsync_path.fullmatch(text), text)
+        for text in ("--rsync-path=ssh fakepi.test rsync", "--rsync-path=wsl x rsync", "--rsync-path=wsl -d x y rsync"):
+            self.assertFalse(rsync_path.fullmatch(text), text)
+        start = time.monotonic()
+        self.assertIsNone(rsync_path.fullmatch("--rsync-path=wsl --" + " -- --" * 40 + "!"))
+        self.assertLess(time.monotonic() - start, 1.0)
 
     def test_host_actions_and_layout_commands_are_blocked_under_every_holder(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
