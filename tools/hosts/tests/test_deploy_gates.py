@@ -61,8 +61,37 @@ from deploy_gates_harness import (
     git_in,
     throwaway_repo,
 )
+from deploy_harness import shared_run
 
 sys.path.insert(0, str(ROOT / "tools/hartlib/src"))
+
+
+def stale_tables(h: GateHarness) -> subprocess.CompletedProcess:
+    (h.tmp / "tables_stale").touch()
+    return h.deploy("--pi", "--win")
+
+
+def ci_pass_with_every_skipped_gate_failing(h: GateHarness) -> subprocess.CompletedProcess:
+    for marker in ("ci_pass_skip", "tables_stale", "fail_audit", "digicon_enabled"):
+        (h.tmp / marker).touch()
+    return h.deploy("--pi", "--win")
+
+
+def pi_store_and_stale_tables(h: GateHarness) -> subprocess.CompletedProcess:
+    (h.tmp / "tables_stale").touch()
+    h.unpulled("tables")
+    return h.deploy("--pi", "--win")
+
+
+def pi_store_pull_fails(h: GateHarness) -> subprocess.CompletedProcess:
+    (h.tmp / "fail_tables").touch()
+    h.unpulled("tables")
+    return h.deploy("--pi")
+
+
+def pi_operations_changed(h: GateHarness) -> subprocess.CompletedProcess:
+    h.unpulled("ops")
+    return h.deploy("--pi")
 
 
 class EveryGateStopsBeforeAnythingShips(GateHarness):
@@ -78,7 +107,9 @@ class EveryGateStopsBeforeAnythingShips(GateHarness):
         self.assert_nothing_shipped(done)
 
     def test_tables_not_what_the_generator_writes(self) -> None:
-        self.stops("tables_stale", "STOP: tables.xml is not what jmri/build/schematic/build_tables.py writes")
+        done = self.adopt(shared_run(stale_tables, GateHarness))
+        self.assertIn("STOP: tables.xml is not what jmri/build/schematic/build_tables.py writes", done.stderr)
+        self.assert_nothing_shipped(done)
 
     def test_tables_check_needs_the_plugin(self) -> None:
         self.stops("tables_no_plugin", "STOP: the tables check needs the schematic-maps plugin")
@@ -132,17 +163,15 @@ class EveryGateStopsBeforeAnythingShips(GateHarness):
         """Order: ssh no-ops, then the Pi's unpulled check, then the local gates. A stale tables.xml is not
         reported while the Pi has a Store, and an unreachable host hides every local gate."""
         (self.tmp / "tables_stale").touch()
-        self.unpulled("tables")
-        done = self.deploy("--pi", "--win")
-        self.assertIn("kept the Pi's Store as", done.stderr)
-        self.assertNotIn("is not what jmri/build/schematic/build_tables.py writes", done.stderr)
-        self.assertFalse((self.tmp / "tables_check.log").exists())
-        self.assert_nothing_shipped(done)
-        (self.tmp / "unpulled.txt").unlink()
         self.down(WIN)
         done = self.deploy("--pi", "--win")
         self.assertIn("STOP: cannot reach Windows", done.stderr)
         self.assertFalse((self.tmp / "tables_check.log").exists())
+        done = self.adopt(shared_run(pi_store_and_stale_tables, GateHarness))
+        self.assertIn("kept the Pi's Store as", done.stderr)
+        self.assertNotIn("is not what jmri/build/schematic/build_tables.py writes", done.stderr)
+        self.assertFalse((self.tmp / "tables_check.log").exists())
+        self.assert_nothing_shipped(done)
 
 
 class G4TrustsCiPass(GateHarness):
@@ -153,9 +182,7 @@ class G4TrustsCiPass(GateHarness):
     small = True
 
     def test_a_ci_pass_skips_the_regeneration_and_g5_still_runs(self) -> None:
-        for marker in ("ci_pass_skip", "tables_stale", "digicon_enabled"):
-            (self.tmp / marker).touch()
-        done = self.deploy("--pi", "--win")
+        done = self.adopt(shared_run(ci_pass_with_every_skipped_gate_failing, GateHarness))
         self.assertIn("skipped G4: CI full pass for", done.stdout)
         self.assertFalse((self.tmp / "tables_check.log").exists(), "G4 regenerated tables.xml after a CI pass")
         self.assertIn("STOP: a Digicon mast's Signal Mast Logic is stored enabled", done.stderr)
@@ -164,8 +191,7 @@ class G4TrustsCiPass(GateHarness):
 
     def test_no_ci_pass_runs_g4_and_says_why(self) -> None:
         """The real ci_pass.py against the gh stand-in, which fails: G4 runs and stops the stale file."""
-        (self.tmp / "tables_stale").touch()
-        done = self.deploy("--pi", "--win")
+        done = self.adopt(shared_run(stale_tables, GateHarness))
         self.assertRegex(
             done.stdout, r"ran G4: (CI record unreadable|no CI pass|the checkout cannot be read) for [0-9a-f]{12}: "
         )
@@ -190,9 +216,7 @@ class G4TrustsCiPass(GateHarness):
         self.assert_nothing_shipped(done)
 
     def test_a_ci_pass_skips_the_panel_audit_too_and_asks_once(self) -> None:
-        for marker in ("ci_pass_skip", "fail_audit", "digicon_enabled"):
-            (self.tmp / marker).touch()
-        done = self.deploy("--pi", "--win")
+        done = self.adopt(shared_run(ci_pass_with_every_skipped_gate_failing, GateHarness))
         self.assertIn("skipped G3: the same CI full pass covers the panel audit", done.stdout)
         self.assertNotIn("stand-in: panel audit failed", done.stderr)
         self.assertIn("STOP: a Digicon mast's Signal Mast Logic is stored enabled", done.stderr)
@@ -389,13 +413,9 @@ class PiChangesAreSavedByTheGate(GateHarness):
         self.assert_nothing_shipped(done)
 
     def test_the_marker_file_is_removed_whether_the_pull_kept_or_failed(self) -> None:
-        for fail in (False, True):
+        for fail, recipe in ((False, pi_store_and_stale_tables), (True, pi_store_pull_fails)):
             with self.subTest(fail=fail):
-                self.unpulled("tables")
-                (self.tmp / "fail_tables").unlink(missing_ok=True)
-                if fail:
-                    (self.tmp / "fail_tables").touch()
-                self.deploy("--pi", "--win")
+                self.adopt(shared_run(recipe, GateHarness))
                 marker = (self.tmp / "kept_file").read_text(encoding="utf-8").strip()
                 self.assertTrue(marker)
                 self.assertFalse(Path(marker).exists(), marker)
@@ -406,8 +426,7 @@ class PiChangesAreSavedByTheGate(GateHarness):
                 self.assertIn("HART_KEPT_FILE", (ROOT / rel).read_text(encoding="utf-8"))
 
     def test_the_store_is_kept_then_the_deploy_stops(self) -> None:
-        self.unpulled("tables")
-        done = self.deploy("--pi", "--win")
+        done = self.adopt(shared_run(pi_store_and_stale_tables, GateHarness))
         self.assertEqual(["tables"], self.autopull_log(), "a Store pull needs no PanelPro quit")
         self.assertIn(
             "kept the Pi's Store as /pulled/pi-20261121.xml; split it "
@@ -418,8 +437,7 @@ class PiChangesAreSavedByTheGate(GateHarness):
         self.assert_nothing_shipped(done)
 
     def test_operations_are_pulled_into_this_checkout_from_a_worktree(self) -> None:
-        self.unpulled("ops")
-        done = self.deploy("--pi")
+        done = self.adopt(shared_run(pi_operations_changed, GateHarness))
         self.assertEqual(["quit --for-deploy", f"ops in {self.tree} --no-mark"], self.autopull_log())
         self.assertIn(
             f"brought the Pi's Operations session into {self.tree}/jmri/layouts/hart/operations; "
@@ -448,9 +466,7 @@ class PiChangesAreSavedByTheGate(GateHarness):
         self.assert_nothing_shipped(done)
 
     def test_a_failed_store_pull_says_nothing_was_kept(self) -> None:
-        (self.tmp / "fail_tables").touch()
-        self.unpulled("tables")
-        done = self.deploy("--pi")
+        done = self.adopt(shared_run(pi_store_pull_fails, GateHarness))
         self.assertIn("STOP: the pull failed. the pull of the Pi's Store failed; nothing was kept for it", done.stderr)
         self.assertNotIn("kept the Pi's Store as", done.stderr)
         self.assert_nothing_shipped(done)
@@ -583,8 +599,7 @@ class PiChangesAreSavedByTheGate(GateHarness):
         self.assert_nothing_shipped(done)
 
     def test_the_gate_asks_with_the_hash_of_the_operations_files_it_would_ship(self) -> None:
-        self.unpulled("ops")
-        self.deploy("--pi")
+        self.adopt(shared_run(pi_operations_changed, GateHarness))
         asks = [c for c in self.calls() if "bash -s -- '" in c]
         self.assertTrue(asks and " ops:" in asks[0], asks)
 
