@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import time
 from datetime import UTC, datetime
 from pathlib import Path
@@ -25,8 +26,9 @@ def land_dir() -> Path:
     return Path(os.environ.get("HART_LAND_LOGS") or Path.home() / ".cache/hart/land")
 
 
-def land_points(folder: Path) -> list[list]:
-    # why: a make land that merged: its log's first line is the local start time, its .result file the end (epoch); nothing else records the older lands
+def land_runs(folder: Path) -> list[list]:
+    # why: every make land that merged: its log's first line is the local start time, its .result file the end (epoch); nothing else records the older lands
+    # why: [time of the end, seconds, PR number or None]
     found: list[list] = []
     try:
         results = sorted(folder.glob("*.result"))
@@ -42,10 +44,15 @@ def land_points(folder: Path) -> list[list]:
             continue
         if done.get("code") != 0 or "make land" not in head:
             continue
+        pr = re.search(r"PR=(\d+)", head)
         took = int(done["at"] - begun)
-        if took >= WAIT_MIN:
-            found.append([iso(datetime.fromtimestamp(done["at"], UTC)), took, "land"])
+        found.append([iso(datetime.fromtimestamp(done["at"], UTC)), took, int(pr.group(1)) if pr else None])
     return found
+
+
+def land_points(folder: Path) -> list[list]:
+    # why: the lands that took WAIT_MIN or more, as waits
+    return [[p[0], p[1], "land"] for p in land_runs(folder) if p[1] >= WAIT_MIN]
 
 
 def local_wait_points(rows: list[list[str]]) -> list[list]:

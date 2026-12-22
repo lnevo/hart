@@ -673,3 +673,36 @@ class WaitsAndStationSteps(unittest.TestCase):
         self.assertEqual(got["checks"]["ai-speak"], [["2026-12-20T10:00:00Z", 4]])
         self.assertEqual(got["unit"]["golden"], [["2026-12-20T10:00:00Z", 9]])
         self.assertNotIn("x", got["checks"])
+
+    def test_a_point_gets_its_host_as_a_trailing_string_only_when_the_via_column_names_one(self) -> None:
+        rows = [
+            ["2026-12-20T10:00:00Z", "static", "run", "9", "ok", "warm", "wt", "windows"],
+            ["2026-12-20T10:00:01Z", "static", "run", "9", "ok", "warm", "wt", "static"],  # why: an old via word, not a host
+            ["2026-12-20T10:00:02Z", "static", "run", "9", "ok", "warm", "wt", "mac"],
+            ["2026-12-20T10:00:02Z", "static", "run", "9", "ok", "warm", "wt", "cloud"],  # why: two hosts, one second: unknown
+        ]
+        index = feed.host_index(rows)
+        self.assertEqual(index, {"2026-12-20T10:00:00Z": "windows"})
+        pts = [["2026-12-20T10:00:00Z", 9], ["2026-12-20T10:00:01Z", 9], ["2026-12-20T10:00:00Z", 9, "mac"]]
+        got = feed.with_hosts(pts, index)
+        self.assertEqual(got, [["2026-12-20T10:00:00Z", 9, "windows"], pts[1], pts[2]])
+
+    def test_a_docs_run_is_its_wall_time_and_a_land_is_read_from_its_log(self) -> None:
+        def row(t: str, s: str, wt: str = "a") -> list[str]:
+            return [t, "docs", "x", s, "ok", "cold", wt]
+
+        rows = [row("2026-12-20T10:00:05Z", "5"), row("2026-12-20T10:00:15Z", "2"), row("2026-12-20T11:00:00Z", "1")]
+        self.assertEqual(
+            feed.docs_series(rows)["docs-checks"],
+            [["2026-12-20T10:00:15Z", 15, "cold"], ["2026-12-20T11:00:00Z", 1, "cold"]],
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "7.result").write_text('{"code": 0, "at": 1795856604}')
+            (Path(tmp) / "7.log").write_text("2026-11-28 03:50:44 make land PR=7: ticket 1\n")
+            got = feed.land_total_series(Path(tmp))["land-total"]
+        self.assertEqual(got[0][2], 7)
+        self.assertGreater(got[0][1], 0)
+
+    def test_every_series_has_a_plain_label(self) -> None:
+        for sid in feed.ATTEMPT_SERIES:
+            self.assertNotEqual(feed.describe(sid)[0], sid.replace("-", " ").capitalize())
