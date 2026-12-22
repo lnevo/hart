@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Whether CI's full check.sh pass covers the commit a deploy ships, so the gate may skip G4 (build_tables.py --check).
+"""Whether CI's full check.sh pass covers the commit a deploy ships, so the gate may skip G3 (the panel audit) and G4 (build_tables.py --check).
 
     ci_pass.py --commit SHA     exit 0 and print "skipped G4: CI full pass for <sha> ..." when every point below holds;
                                 exit 1 and print "ran G4: <why>" when one does not (the gate then runs G4);
