@@ -84,7 +84,7 @@ class ManifestFile(unittest.TestCase):
         m = self.saved()
         self.out.write_text("edited", encoding="utf-8")
         self.assertFalse(m.reusable("out.html", "k1", self.out))
-        self.out.write_text("builts", encoding="utf-8")  # the same size, other bytes
+        self.out.write_text("builts", encoding="utf-8")  # why: the same size, other bytes
         self.assertFalse(m.reusable("out.html", "k1", self.out))
 
     def test_an_output_that_is_gone_is_not_reusable(self):

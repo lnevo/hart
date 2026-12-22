@@ -1,10 +1,4 @@
-"""The audit for the incremental site build (JOB 32): an incremental build must equal a full build, byte for byte.
-
-probe() edits one source at a time, builds incrementally (the cache the earlier builds left) and builds in full into
-two folders, and names every file that differs. Any difference is a source a stage reads but does not declare, or a
-reuse that went stale. Run on the real repo (python3 www/scripts/site_probe.py www/about/index.html data/about.json)
-and, with a small fixture, by the www tests that CI runs on every change to the site build code.
-"""
+# why: the audit for the incremental site build (JOB 32): an incremental build must equal a full one, byte for byte
 
 from __future__ import annotations
 
@@ -17,18 +11,24 @@ import sys
 import tempfile
 from collections.abc import Callable, Iterable
 from pathlib import Path
-from typing import NamedTuple
+from typing import Any, NamedTuple
 
-Build = Callable[[Path, bool], None]  # (dest, full): build the site into dest, ignoring the cache when full
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+# why: (dest, full): build the site into dest, ignoring the cache when full
+Build = Callable[[Path, bool], None]
 
 
 class Edit(NamedTuple):
     path: Path
-    change: Callable[[str], str]  # the edited text of the source
+    change: Callable[[str], str]
 
 
 def tree_diff(a: Path, b: Path, ignore: Iterable[str] = ()) -> list[str]:
-    """Files that differ, or are in only one folder; paths are relative, `ignore` are path prefixes."""
+    # why: files that differ, or are in only one folder; paths are relative, `ignore` are path prefixes
     skip = tuple(ignore)
 
     def files(root: Path) -> dict[str, bytes]:
@@ -44,8 +44,9 @@ def tree_diff(a: Path, b: Path, ignore: Iterable[str] = ()) -> list[str]:
 
 
 def probe(build: Build, edits: Iterable[Edit], work: Path, ignore: Iterable[str] = ()) -> dict[str, list[str]]:
-    """{source path: differences} for each edit; an empty list means that edit gave the same tree both ways."""
-    build(work / "base", False)  # the cache an earlier build leaves
+    # why: {source path: differences} for each edit; an empty list means that edit gave the same tree both ways, and the
+    # why: first build leaves the cache an earlier build would
+    build(work / "base", False)
     found: dict[str, list[str]] = {}
     for edit in edits:
         original = edit.path.read_text(encoding="utf-8")
@@ -71,11 +72,11 @@ def change_first_text(text: str) -> str:
 
     data = json.loads(text)
 
-    def walk(node: object) -> bool:
+    def walk(node: Any) -> bool:
         items = node.items() if isinstance(node, dict) else enumerate(node) if isinstance(node, list) else ()
         for k, v in list(items):
             if isinstance(v, str) and len(v) > 3 and "/" not in v:
-                node[k] = v + " probe"  # type: ignore[index]
+                node[k] = v + " probe"
                 return True
             if walk(v):
                 return True
@@ -89,7 +90,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("sources", nargs="+", help="repo-relative page (.html) or data (.json) files to edit one at a time")
     args = ap.parse_args(argv)
-    root = Path(__file__).resolve().parents[2]
+    root = hartlib.root.REPO_ROOT
     env = {**os.environ, "SOURCE_DATE_EPOCH": "946684800"}  # why: the build time in the index must not differ
 
     def build(dest: Path, full: bool) -> None:

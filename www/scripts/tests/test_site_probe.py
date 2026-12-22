@@ -139,7 +139,7 @@ class EditHelpers(unittest.TestCase):
 
 
 class SiteBuildFixture(base.FullBuild):
-    """CI's check: on the FullBuild fixture, an incremental build and a full build of an edited source are equal."""
+    # why: CI's check: on the FullBuild fixture, an incremental build and a full build of an edited source are equal
 
     def build_into(self, dest: Path, full: bool) -> None:
         import contextlib

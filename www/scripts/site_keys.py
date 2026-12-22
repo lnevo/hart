@@ -1,10 +1,4 @@
-"""Cache keys and the manifest for the incremental site build (JOB 32).
-
-An output is reused only when its key is the one recorded for it AND the file on disk is the one recorded: the key
-hashes every input's bytes, the stage's code files and its settings, so a changed source or edited code misses; the
-recorded size and hash of the output catch a file changed or removed behind the cache. A manifest that is missing,
-unreadable or from another KEY_VERSION is empty, so the build falls back to making every output.
-"""
+# why: cache keys and the manifest for the incremental site build (JOB 32)
 
 from __future__ import annotations
 
@@ -23,7 +17,7 @@ def _bytes(value: bytes | Path) -> bytes:
 
 def output_key(inputs: Mapping[str, bytes | Path], code: Iterable[Path] = (), settings: str = "") -> str:
     # why: inputs are named, so the same bytes under another name is another key; a missing input file raises (a build
-    # that cannot read its input must not be given a key that looks like a reusable one)
+    # why: that cannot read its input must not be given a key that looks like a reusable one)
     h = hashlib.sha256(f"site-key|{KEY_VERSION}|{settings}|".encode())
     for name in sorted(inputs):
         data = _bytes(inputs[name])
@@ -41,7 +35,9 @@ def _file_hash(path: Path) -> tuple[int, str]:
 
 
 class Manifest:
-    """{output path: [key, size, sha256 of the output]}, kept in one JSON file."""
+    # why: {output path: [key, size, sha256 of the output]}, kept in one JSON file; an output is reused only when the
+    # why: key matches and the file on disk is what was recorded, so a file changed behind the cache is rebuilt; a
+    # why: manifest that is missing, unreadable or from another KEY_VERSION is empty (the build makes everything)
 
     def __init__(self, path: Path) -> None:
         self.path = path
@@ -54,7 +50,6 @@ class Manifest:
             self.rows = {}
 
     def reusable(self, output: str, key: str, file: Path) -> bool:
-        """True when the recorded key is this key and `file` is, byte for byte, what was recorded."""
         row = self.rows.get(output)
         if row is None or row[0] != key:
             return False
