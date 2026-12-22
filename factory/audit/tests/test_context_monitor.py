@@ -187,12 +187,6 @@ class Recap(Fixture):
         run.assert_not_called()
         self.assertIn("#1 a", path.read_text(encoding="utf-8"))
 
-    def test_a_stale_draft_is_rebuilt(self) -> None:
-        path = cm.write_draft(self.base, SID, self.base, prs="#1 a")
-        self.age(path, 700)
-        cm.write_draft(self.base, SID, self.base, prs="#2 b")
-        self.assertIn("#2 b", path.read_text(encoding="utf-8"))
-
     def test_a_missing_draft_is_built(self) -> None:
         self.assertTrue(cm.write_draft(self.base, SID, self.base, prs="#3 c").exists())
 

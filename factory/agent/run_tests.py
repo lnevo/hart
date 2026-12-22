@@ -67,10 +67,13 @@ def run_here(paths: Sequence[str], run: Callable[[list[str]], int] | None = None
     runner = run or default
     history = run_progress.past("unit")
     failed = []
+    # why: lane T6b; every suite row of one run carries unit-run=<id> and suites=<n>, so the feed sums a whole run
+    words = f"unit-run={time.strftime('%Y%m%dT%H%M%S')}-{os.getpid()} suites={len(paths)}"
     for path in paths:
         started = time.monotonic()
         code = runner(unittest_argv(path, root=root, past=history.get(run_progress.slug(path))))
         if root == ROOT:  # why: a test's temporary tree; its seconds would skew the real ETAs
+            run_progress.note(path, detail=words, runner="unit")
             run_progress.record("unit", path, time.monotonic() - started, "ok" if code == 0 else "failed")
         if code != 0:
             failed.append(path)

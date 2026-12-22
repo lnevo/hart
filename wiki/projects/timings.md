@@ -13,6 +13,7 @@ Owner order, 2026-12-22: "fill all the timings". Every gap in the build times on
 | T3 | Platform filter on the page (`hostOf()` in `www/admin/build-times.js`) | site-builder | #3040 |
 | T7 | Cut list: every figure on the Engineering page and the admin build-times card counts only the runs since the latest change that moved it (`CUTS` in `www/admin/build-times.js`); `www/scripts/tests/test_timing_cuts.py` fails when a PR named in this table has no row | site-builder | #3047 |
 | T4 | Timing trees and new instrumentation: the items under "Needs a timer" | open, after T2 | open |
+| T5 | Cache-off runs (not a baseline) of make static and make panels (3 each, host=mac); the site-check series in the feed; this page | site-builder | done, PR below |
 
 Host in the feed: a point carries `"mac"`, `"windows"` or `"cloud"` as a trailing string after its time, seconds and extras, added only when the row's detail column (index 10) has a `host=mac`, `host=windows` or `host=cloud` word. The `via` column keeps `ready`, `static` and `check.sh`. Rows without the word have no host. CI series are GitHub runs and carry none.
 
@@ -33,9 +34,9 @@ Host in the feed: a point carries `"mac"`, `"windows"` or `"cloud"` as a trailin
 | make wt | `wt-created` | 27 | yes, growing |
 | review rounds | `review-time` | 60 | yes, growing |
 | make static, warm | `static-warm` | 12 | yes, growing |
-| make static, cold | MISSING | 0 | none: no cold run is logged |
+| make static, cold | `static-cold` | 3 | the 3 lane T5 runs are cache off (`SCHEMATIC_CACHE=`), NOT a baseline; a real cold run is an empty `HART_CACHE_DIR` with the cache on |
 | make panels, warm | `panels-warm`, `panel_steps` table | 35 | yes |
-| make panels, cold | `panels-cold` | 1 | none beyond the one run |
+| make panels, cold | `panels-cold` | 4 | the 3 lane T5 runs are cache off (`SCHEMATIC_CACHE=`), NOT a baseline; a real cold run is an empty `HART_CACHE_DIR` with the cache on |
 | unit test suites and each test | `test-timings.json` (tests page) | 10,465 tests | yes |
 | GitHub PR checks | `ci-pr`, `ci-pr-runs`, `ci-pr-wall`, `ci-pr-slowest-shard`, `ci-pr-queue-wait` | 5039 to 5370, 2105, 1646 | yes |
 | GitHub main pushes | `ci-main` | 2319 | yes |
@@ -44,7 +45,7 @@ Host in the feed: a point carries `"mac"`, `"windows"` or `"cloud"` as a trailin
 | CI time per landed PR | `ci-time` | 134 | yes |
 | Website deploy (deploy-site) | `deploy-site` | 3 | writer exists; few real deploys since 12-22 |
 | Pi deploy, Windows deploy, both | `deploy-pi`, `deploy-windows`, `deploy-pi-win` | 0 | none: the writers are in `flow_rows.py` but no deploy has run since |
-| site check parts (photo early, photo late, `_build_pages`, search) | MISSING | 0 | none |
+| site check parts | `site-photo-early`, `site-photo-late`, `site-build-pages`, `site-search` (lane T5) | 0 until a check runs after #3043 | yes, from the `site-check` rows |
 
 ## Filled in lane T2
 
@@ -54,16 +55,18 @@ Host in the feed: a point carries `"mac"`, `"windows"` or `"cloud"` as a trailin
 - Plain labels for `ci-pr-runs`, `ci-pr-wall`, `ci-pr-slowest-shard`, `ci-pr-queue-wait`, `ready-attempts` and `ready-golden-build`.
 - The per-point host (above).
 
+## Filled in lane T5
+
+- `static-cold`, `panels-cold`: three timed runs each on the Mac (host=mac) with the schematic cache off (`SCHEMATIC_CACHE=`, NOT a baseline), through `make static` and `make panels`. They are logged as `cold` and sit in the cold series. Cache off repeats the sheet solve in every step. Medians, cache off: static 11 s (17, 11, 11), panels 653 s (629, 658, 653). A cold baseline is an empty `HART_CACHE_DIR` with the cache on (what the 12-20 and 12-21 profiles used); `SCHEMATIC_CACHE=` with an empty value is not that.
+- The four site-check parts as series, with plain labels; a series with no rows is left out of the feed.
+
 ## Needs a timer (lane T4)
 
 | Gap | Where the timer goes |
 |-----|----------------------|
-| make static, cold | `make static` already writes a `static run` row through `factory/agent/timed_run.py`; a cold run needs the schematic cache off (`SCHEMATIC_CACHE=`), so a scheduled or one-off cold run is the work, not new code |
-| make panels, cold (n=1) | the same: runs with the cache off, on a schedule; the rows exist |
-| site check: photo early, photo late, `_build_pages`, search | stage timers in `www/scripts/prepare_site.py` (its numbered stages; `_build_pages` is stage 1b) writing `site-check` group rows through `run_progress.record`, one per stage, with the check's whole run as a `run` row |
-| Pi deploy, Windows deploy | `flow_rows.py` rows exist for `deploy pi` and `deploy win`; confirm the deploy scripts call them (no row yet) and add `via` |
+| Pi and Windows deploy rows | the deploy scripts write phase rows through `tools/hosts/deploy/timing.sh` (#3044, #3045); no deploy has run since, so `deploy-pi`, `deploy-windows` stay empty until one does |
 | deploy-site count | rows exist; thin only because few deploys ran |
 | sub-steps of the golden gate (per project build) | done in lane T6a: the driver is `factory/pipeline/snapshot_outputs.py` `snapshot()`/`run_step()`, called for base and head by `snapshot_golden.py` `cached()` (make ready runs it through `ready_tools.GOLDEN_GATE`; `golden_warm.py` after a landing). `snapshot_golden.record_steps` writes a `golden <step>` row per step built (mode `built`, `commit=`, `host=`, `run=` inside make ready), stamped when the snapshot ends; a step reused from the base writes none. Series `golden-step-<step>` (feed, `www/scripts/build_times_golden.py`), rows under MP 3 on the eng page |
-| make ready, the `merge-main` and `start` parts | `start` and `merge` rows exist; `merge-main` (3 rows) is not in a series |
-| make land parts (queue, CI wait, merge, post-merge) | `wait land-queue` and `wait land-ci` rows exist (in `waits`); a row per land phase would split `land-total` |
-| unit suites per run | rows are per suite with no run id; a run id in the detail would give a whole-run total |
+| make ready, the `merge-main` and `start` parts | done in lane T6b: `merge-main` is a `ready-step` sub-step row (`factory/agent/ready.py`) and the series `ready-merge-main` (the 3 older `ready merge-main` rows count too); `start` and `merge` rows exist |
+| make land parts (queue, CI wait, merge, post-merge) | done in lane T6b: `factory/agent/land.py` writes `land gates`, `land merge` and `land post-merge` rows, and its `wait land-queue` and `wait land-ci` rows now carry `pr=`; series `land-gates`, `land-queue`, `land-merge`, `land-ci`, `land-post-merge`, which follow each other and split `land-total` |
+| unit suites per run | done in lane T6b: each suite row of one `make test` carries `unit-run=<id> suites=<n>` (`factory/agent/run_tests.py`); series `unit-run`, a whole run with every suite passed |
