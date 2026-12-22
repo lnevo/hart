@@ -352,8 +352,8 @@ for pass in slow rest; do
     later "${line%% *}" run_line "$line"
   done
 done
-# The longest jobs start first, none waiting behind the quick ones: the Layout Editor job, unit-portal (one process,
-# about 110 s), unit-jmri, then the per-file guard and host jobs, the files in SLOW of each folder (10-20 s each) first.
+# The longest jobs start first, none waiting behind the quick ones: the Layout Editor job, unit-jmri, then the per-file
+# portal, guard and host jobs, the files in SLOW of each folder (10-20 s each) first.
 SLOW=" test_worktrees.py test_panelpro_wrappers.py test_deploy_stage.py test_deploy_gates.py test_deploy_preflight.py "
 SLOW+="test_redeploy_commit.py test_deploy_gates_ship.py "
 SLOW+="test_main_panel_names_copies.py "
@@ -371,7 +371,12 @@ slow_first() {
 # PYTHONPATH is extended inside the job (bash execs python: one process)
 # shellcheck disable=SC2016  # expanded by the inner bash
 unit "unit-guards layout-editor ($LE_TESTS)" bash -c 'PYTHONPATH="factory/audit/tests${PYTHONPATH:+:$PYTHONPATH}" exec "$PY" -m unittest -b -q '"$LE_TESTS"
-unit unit-portal "$PY" -m unittest discover -b -q -s www/scripts/tests
+# unit-portal runs one job per file: as one process it took 142-169 s, the longest job of any shard, and set the
+# run's wall time; per file, shards.py spreads its files over the shards by their seconds.
+for t in $(slow_first www/scripts/tests/test*.py); do
+  f="$(basename "$t")"
+  unit "unit-portal ${f%.py}" "$PY" -m unittest discover -b -q -s www/scripts/tests -p "$f"
+done
 for line in "${STATIC_LINES[@]}"; do
   [[ "${line%% *}" == panels-* ]] && continue
   later "${line%% *}" run_line "$line"
@@ -390,7 +395,7 @@ else
 fi
 # The host, guard and schematic tests run one job per file, found as discover finds them, the files in SLOW first. A
 # file in BY_CLASS runs one job per test class instead (test_worktrees: about 40 tests of git calls; the deploy tests).
-for d in "$JMRI_TESTS" tools/hosts/tests factory/audit/tests jmri/build/schematic/tests; do
+for d in "$JMRI_TESTS" tools/hosts/tests factory/audit/tests jmri/build/schematic/tests www/scripts/tests; do
   if [[ -n "$(find "$d" -mindepth 2 -name 'test*.py' -print -quit)" ]]; then
     echo "--- $d: tests in a subfolder; give them their own job in check.sh"
     fail=1

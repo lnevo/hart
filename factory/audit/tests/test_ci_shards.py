@@ -344,6 +344,22 @@ class CheckShShardTest(unittest.TestCase):
         self.assertIn("::warning::shard 1/2 runs ", done.stderr)
         self.assertEqual("ALL PASSED", done.stdout.splitlines()[-1])
 
+    def test_unit_portal_is_one_job_per_file_spread_over_the_shards(self) -> None:
+        test = "import unittest\nclass T(unittest.TestCase):\n    def test_x(self):\n        pass\n"
+        for name in ("test_a", "test_b", "test_c"):
+            self.s.write(f"www/scripts/tests/{name}.py", test)
+        only = "^unit-portal "
+        whole = self.run_check(CHECK_ONLY=only)
+        self.assertEqual(0, whole.returncode, whole.stdout + whole.stderr)
+        ran = re.findall(r"(?m)^--- (unit-portal \S+) \(\d+s\)$", whole.stdout)
+        self.assertEqual(["unit-portal test_a", "unit-portal test_b", "unit-portal test_c"], sorted(ran))
+        every = []
+        for i in (1, 2):
+            done = self.run_check(CHECK_ONLY=only, CHECK_SHARD=f"{i}/2")
+            self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+            every += re.findall(r"(?m)^--- (unit-portal \S+) \(\d+s\)$", done.stdout)
+        self.assertEqual(sorted(ran), sorted(every))
+
     def test_a_bad_shard_stops_the_run_before_any_job(self) -> None:
         done = self.run_check(CHECK_SHARD="4/2")
         self.assertEqual(2, done.returncode, done.stdout + done.stderr)
