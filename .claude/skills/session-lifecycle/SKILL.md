@@ -24,7 +24,7 @@ A hand-off names its successor: run `ListAgents`, ask the idle sessions, hand to
 1. Put what only a person can write on the project page: decisions, owner allows, what was learned and the Next list (what is left, with the agent or owner part of each). Lane status needs nothing: `make orient` and the session-start hook compute it from the PRs whose body starts `Lane P-Lx of <slug>`. There is no separate hand-off file.
 2. A standing ruling the owner gave goes in `wiki/rulings.toml` with its enforcer first; corrections are already in the work.
 3. `SendMessage` the target: one line with the project slug, `make takeover PROJECT=<slug>`, and any running job with its log. Tell Dispatch the new lead's name when a Dispatch session runs. Wait for its reply before you stand down.
-4. Run `make tab TITLE="done - clear me"` so the owner's tab shows the session can be cleared.
+4. Clear yourself: `make clear-self HANDOVER=<file> TASKS=closed` as the last action of the turn ([`clear-session.md`](clear-session.md)).
 
 A session told "take the hand-off" (also after /clear) runs `make wt TOPIC=<slug>-page`, then `make takeover PROJECT=<slug>` inside that worktree: it sets the page's `Lead:` line there (no PR; from the main checkout only the portal event), logs the change, and prints the page's Next list and the lane PRs still open. That worktree is the tenure's one page PR (owner D1213-fd94): the Lead line, decisions, Next and hand-over notes collect in it and ship once, at hand-over, or earlier only when it records an owner decision another session must read from main. No PR edits only lane rows. Then it posts each running lane's ETA with `make note PROJECT=<slug> LANE="P-L1 P-L2" ETA=HH:MM`. Then start the lanes that are ready (their Starts after is met) without asking the owner for a go, unless the owner said to wait (R58); with a Dispatch session running, wait for its go first (R61). `make wt PROJECT=` and `make note PROJECT=` take only a slug that has a page in `wiki/projects/`.
 
@@ -42,9 +42,7 @@ Before saying "ready to /clear" (or `/exit`), each must hold:
 - Claims released (`python3 factory/repo/orient.py unclaim <page>`), lanes on the portal show their state.
 - Standing rulings from this session are rows in `wiki/rulings.toml`.
 
-Then answer in one line: "Ready to clear: nothing running, handed off to hart-xx" or what is left and why.
-
-The owner may clear a confirmed idle session from another tab with a recap: [`clear-session.md`](clear-session.md).
+Then clear yourself with a recap: `make clear-self HANDOVER=<file> TASKS=closed` as the last tool call of the turn ([`clear-session.md`](clear-session.md)), and answer in one line: "Clearing: nothing running, recap written" or what is left and why. No owner action is needed.
 
 ## Context, state homes and clearing
 
