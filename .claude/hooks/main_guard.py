@@ -50,6 +50,7 @@ import block_log  # noqa: E402
 import hook_git  # noqa: E402
 import private_paths  # noqa: E402
 import shell_parse  # noqa: E402
+import subagent_interp  # noqa: E402
 import yardmaster  # noqa: E402
 from block_log import Guard, Rule, refuse  # noqa: E402
 from shell_parse import SimpleCommand  # noqa: E402
@@ -176,8 +177,9 @@ GUARD = Guard("main_guard", RULES | private_paths.RULES)
 OWNER_ONLY_MAKE = {"mac-launch"}
 OWNER_ONLY_SCRIPTS = {"mac_launch.sh"}
 OWNER_ONLY_TEXT = re.compile(r"mac[-_]launch")  # why: a line the guard cannot read that names it blocks (fail closed)
-LAND_SCRIPT = "land.py"
-LAND_TEXT = re.compile(r"\bland\b")  # why: in a line the guard cannot read, from a subagent, it blocks
+LAND_SCRIPTS = {"land.py", "takeover_ship.py"}  # why: takeover_ship.py runs land.py
+LAND_MAKE = ("land", "takeover")  # why: make takeover runs lanes.py takeover, which lands from the main checkout
+LAND_TEXT = re.compile(r"\b(land|takeover)\b")  # why: in a line the guard cannot read, from a subagent, it blocks
 ADD_ALL_CLUSTER = re.compile(r"-[nvfipeNAu]*[Au][nvfipeNAu]*")
 # why: git takes a unique prefix of a long option; each pair is the name and its shortest unique prefix
 ADD_ALL_LONG = (("--all", 3), ("--update", 3), ("--no-ignore-removal", 13))
@@ -261,13 +263,16 @@ def owner_only_problem(cmd: SimpleCommand) -> "Found | None":
 
 
 def lands(cmd: SimpleCommand) -> bool:
-    # why: make land and land-wait run factory/agent/land.py, which merges; a direct run of it counts the same
+    # why: make land, land-wait and takeover run factory/agent/land.py, which merges; a direct run counts the same
     head, args = acts.program(cmd), list(cmd.words[1:])
     if head in shell_parse.SHELLS or acts.INTERPRETER.fullmatch(head) or head == "hart-python":
-        head, args = (shell_parse.base(args[0]), args[1:]) if args else ("", [])
+        at = subagent_interp.script_index("python" if head == "hart-python" else head, args)
+        if at == -1:  # why: -c code the guard does not parse: fail closed on a land word in it
+            return any(LAND_TEXT.search(a) for a in args)
+        head, args = (shell_parse.base(args[at]), args[at + 1 :]) if at is not None else ("", [])
     if head in ("make", "gmake"):
-        return any(a == "land" or a.startswith("land-") for a in args)
-    return head == LAND_SCRIPT
+        return any(a.split("-", 1)[0] in LAND_MAKE for a in args if not a.startswith("-"))
+    return head in LAND_SCRIPTS or (head == "lanes.py" and "takeover" in args)
 
 
 def land_problems(command: str, agent: str) -> "Iterator[Found]":

@@ -60,10 +60,10 @@
     },
     {
       "id": "subagent-land",
-      "decision": "a subagent, named or unnamed (the payload carries an agent_id), runs make land, make land-wait or land.py; the lead lands",
+      "decision": "a subagent, named or unnamed (the payload carries an agent_id), runs make land, make land-wait, make takeover, land.py, takeover_ship.py or lanes.py takeover; the lead lands",
       "ruling": ["R52", "R81"],
       "runs": "hook",
-      "programs": ["make", "land.py"]
+      "programs": ["make", "land.py", "takeover_ship.py", "lanes.py"]
     },
     {
       "id": "gh-write",

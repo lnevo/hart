@@ -34,6 +34,15 @@ LANDS = (
     "./factory/agent/land.py 5 --wait",
     "make ready TITLE=x && make land PR=5",
     "$MAKE land PR=5",
+    "python3 -u factory/agent/land.py 5",
+    "python3 -X dev factory/agent/land.py 5",
+    "python3 -W ignore -u factory/agent/land.py 5",
+    "hart-python -u factory/agent/land.py 5",
+    "python3 -c 'import runpy; runpy.run_path(\"factory/agent/land.py\")'",
+    "make takeover PROJECT=x",
+    "make -C /Users/x/hart takeover PROJECT=x",
+    "python3 factory/agent/lanes.py takeover x",
+    "python3 -u factory/agent/takeover_ship.py x",
 )
 NOT_LANDS = (
     "make ready TITLE=x BODY_FILE=b.md",
@@ -42,6 +51,8 @@ NOT_LANDS = (
     "grep -n land factory/mk/work.mk",
     "make orient",
     "gh pr view 5",
+    "python3 -u factory/agent/lanes.py status",
+    "python3 -X dev factory/repo/pipeline_query.py node factory/agent/land.py",
 )
 
 

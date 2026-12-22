@@ -1007,7 +1007,7 @@ scope = "session"
 enforcer = ["tool:.claude/skills/coordinate/merging.md", "tool:.claude/skills/dispatch-desk/SKILL.md", "judgment"]
 why = "which session leads a PR and whether a Reviewed: line came from the lane workflow are judgments; the land queue sees the calls, not who made them"
 motive = "owner (2026-12-22)"
-gap = "the main guard refuses make land to every subagent, named or unnamed (hook:.claude/hooks/main_guard.py:subagent-land), but not to a main session that is not the PR's lead. make ready does not refuse a Reviewed: line typed by hand, and make land only warns when a risky-path PR lacks one"
+gap = "the main guard refuses make land, make takeover and a direct run of land.py, takeover_ship.py or lanes.py takeover to every subagent, named or unnamed (hook:.claude/hooks/main_guard.py:subagent-land), but not to a main session that is not the PR's lead. make ready does not refuse a Reviewed: line typed by hand, and make land only warns when a risky-path PR lacks one"
 reviewed = "to be recorded in the Reviewed: line of the PR that records it (lane U-rulings-1222), written by the lane workflow"
 accepted = "owner, 2026-12-22: D1222-3ae5 (each project lead a separate session started by the desk; Relief the standing lead for unowned work); D1222-1ba0 (the lead launches the lanes, the desk launches sessions only; lane reports go to the session that lands the PR; one lander per open PR); D1222-0531 (git and merge questions go to the advisor, Fable, whose landing points are one make land per call and the Reviewed: line from the lane workflow only); recorded on the owner's go 09:27, 2026-12-22, wording polish waits for the owner's review of every ruling"
 
