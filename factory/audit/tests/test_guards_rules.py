@@ -125,6 +125,17 @@ class StagingKillingAndVendorEdits(unittest.TestCase):
             "git add --no-ignore-removal",
             "git add --al",
             "git add --upd",
+            "git add ./*",
+            "git add '**'",
+            "git add ':(glob)*'",
+            "git add ':(top,glob)'",
+            "git add ':(icase)'",
+            "git add ':(literal).'",
+            "git add ':!x'",
+            "git add ':^x'",
+            "git add -A ':!.env.local'",
+            "git add ':(exclude).env.local' ':/!y'",
+            "git add ':(top,exclude)x'",
             "git -C sub add -A",
             "cd x && git add . && git commit -m m",
         ):
@@ -144,6 +155,10 @@ class StagingKillingAndVendorEdits(unittest.TestCase):
             "git add -A path/",
             "git add --chmod=+x tools/x.sh",
             "git add --pathspec-from-file=list.txt",
+            "git add ':/tools/x.py'",
+            "git add ':(top)tools/x.py' ':!tools/y.py'",
+            "git add ':(literal)*'",
+            "git add ':(glob)tools/*.py'",
             "git status . && git diff -- .",
         ):
             with self.subTest(command=command):

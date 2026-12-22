@@ -169,6 +169,9 @@ ADD_ALL_CLUSTER = re.compile(r"-[nvfipeNAu]*[Au][nvfipeNAu]*")
 # why: git takes a unique prefix of a long option; each pair is the name and its shortest unique prefix
 ADD_ALL_LONG = (("--all", 3), ("--update", 3), ("--no-ignore-removal", 13))
 ADD_VALUE_OPTS = {"--chmod", "--pathspec-from-file"}
+# why: git pathspec magic comes long, :(top,glob), or short, :/ :! :^; exclude-only specs add the rest of the tree
+ADD_MAGIC = re.compile(r":(?:\(([^)]*)\)|([/!^]*):?)")
+ADD_SHORT = {"/": "top", "!": "exclude", "^": "exclude"}
 PKILL_FULL = re.compile(r"-[a-zA-Z0-9]*f[a-zA-Z0-9]*")
 PKILL_VALUE_OPTS = {
     "-P",
@@ -194,11 +197,19 @@ PKILL_VALUE_OPTS = {
 }
 
 
+def path_magic(spec: str) -> "tuple[set[str], str]":
+    if not (m := ADD_MAGIC.match(spec)):
+        return set(), spec
+    words = {w.strip() for w in m[1].split(",")} if m[1] is not None else {ADD_SHORT[c] for c in m[2]}
+    return words, spec[m.end() :]
+
+
 def whole_tree(spec: str) -> bool:
-    for magic in (":/", ":(top)"):
-        if spec.startswith(magic):
-            spec = spec[len(magic) :].lstrip("/") or "."
-    return spec == "*" or set(os.path.normpath(spec).split("/")) <= {".", ".."}
+    words, path = path_magic(spec)
+    if not words <= {"top", "glob", "icase", "literal"}:
+        return False
+    stars = set() if "literal" in words else {"*", "**"}
+    return set(os.path.normpath(path.lstrip("/") or ".").split("/")) <= {".", ".."} | stars
 
 
 def staging_problem(cmd: SimpleCommand) -> "Found | None":
@@ -221,7 +232,8 @@ def staging_problem(cmd: SimpleCommand) -> "Found | None":
     every = any(
         ADD_ALL_CLUSTER.fullmatch(f) or any(n.startswith(f) and len(f) >= k for n, k in ADD_ALL_LONG) for f in flags
     )
-    if any(whole_tree(s) for s in specs) or (every and not specs and not from_file):
+    only_excludes = specs and all("exclude" in path_magic(s)[0] for s in specs)
+    if any(whole_tree(s) for s in specs) or only_excludes or (every and not specs and not from_file):
         return "stage-everything", ""
     return None
 
