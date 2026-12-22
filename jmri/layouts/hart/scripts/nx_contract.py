@@ -40,11 +40,3 @@ NX_USER = {mast: f"NX {mast}" for mast in ISNX_SYSTEM}
 EXPECTED_NX_PAIRS = 36
 NXTYPE_SML = "signalmastlogic"
 LAYOUT_PANEL = "HART Railroad"
-
-
-def nx_user_name(mast: str) -> str:
-    return NX_USER[mast]
-
-
-def nx_system_name(mast: str) -> str:
-    return ISNX_SYSTEM[mast]

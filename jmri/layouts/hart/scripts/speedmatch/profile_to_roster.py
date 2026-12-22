@@ -89,11 +89,6 @@ def settled_steps(path, loco, direction, route=analyze.DEFAULT_ROUTE):
     return out
 
 
-def throttle_key(step):
-    """RosterSpeedProfile key: throttle setting (step / 126) times 1000, rounded."""
-    return int(round(step / 126.0 * 1000))
-
-
 def build_payload(path, loco, route=analyze.DEFAULT_ROUTE, merge=False):
     if merge:
         fwd, fsrc = merged_steps(path, loco, "forward", route)
