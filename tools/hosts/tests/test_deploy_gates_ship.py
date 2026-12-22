@@ -19,8 +19,8 @@ from deploy_gates_harness import (
     GateHarness,
     is_read_only,
 )
+from stage_harness import stage_env
 from test_deploy_preflight import SYNC
-from test_deploy_stage import stage_env
 
 
 class WhatShipsWhere(GateHarness):

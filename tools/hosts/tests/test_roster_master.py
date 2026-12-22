@@ -27,8 +27,8 @@ from hartlib import root  # noqa: E402
 
 with unittest.mock.patch.object(sys, "path", list(sys.path)):
     root.use("tools/hosts/tests")
+    from stage_harness import keep_repo_tables, stage_env
     from test_deploy_gates import GateHarness
-    from test_deploy_stage import keep_repo_tables, stage_env
 
 ROOT = root.REPO_ROOT
 SHA = ROOT / "tools/hosts/pi/roster_sha.sh"
