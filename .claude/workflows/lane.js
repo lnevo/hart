@@ -227,7 +227,6 @@ ${RULES(l)}
 - The note in this prompt's first line is your first command. Post no other note: the PR body's Lane line ties the PR to its lane. If make ready refuses because the lane's ETA passed, run the command it prints (ETA=+Nm added).
 - Keep .claude/progress/${l.agentType}-${l.id.toLowerCase()}.md in your worktree current after each step. It stays there: make orient lists it under your worktree, and the sweep copies it to the main checkout when it removes the worktree. Do not copy it yourself.
 - A guard that blocks legitimate work: name it in "left" and stop that step; never rebuild a command around a guard.
-- A change to an untested script adds a test for what it changed.
 - Return pr, head (the full 40-character headRefOid), every changed path (gh pr diff <pr> --name-only), a short summary, and what is left or not checked.`
 
 // Review and verify agents run without a worktree, in the main checkout, which stays on main (main_guard.py, rule
