@@ -729,7 +729,7 @@ enforcer = [
   "test:factory/audit/tests/test_orient_grabs.py::DeskTest",
 ]
 motive = "owner"
-gap = "no hook or check refuses a lane launched without a go from Dispatch; make orient's Desk: line shows the desk's queue, or Desk: none when its file is missing or 90 minutes old"
+gap = "no hook or check refuses a lane launched without a go from Dispatch; make orient's Desk: line shows the desk's queue, or Desk: none when its file is missing or 90 minutes old. No hook knows a session's role, so nothing refuses a build, review or make land in the desk's own session; that hook is its own lane after the freeze (D1222-3364)"
 reviewed = "to be recorded in the Reviewed: line of the PR that records it (lane U-rulings-1222), written by the lane workflow"
 accepted = "owner 08:56 and 09:12, 2026-12-22: the Superintendent gives its orders through the Dispatcher, which owns where, when, what and priority; recorded on the owner's go 09:27, 2026-12-22, wording polish waits for the owner's review of every ruling"
 
