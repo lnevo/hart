@@ -6,6 +6,7 @@ from pathlib import Path
 JS = Path(__file__).with_name("admin_build_times_test.js")
 MEASURES_JS = Path(__file__).with_name("admin_build_times_measures_test.js")
 PLATFORM_JS = Path(__file__).with_name("admin_build_times_platform_test.js")
+CUTS_JS = Path(__file__).with_name("admin_build_times_cuts_test.js")
 
 
 @unittest.skipUnless(shutil.which("node"), "node not installed")
@@ -20,6 +21,10 @@ class BuildTimesCompare(unittest.TestCase):
 
     def test_platform_filter(self):
         r = subprocess.run(["node", str(PLATFORM_JS)], capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_cuts(self):
+        r = subprocess.run(["node", str(CUTS_JS)], capture_output=True, text=True, timeout=60)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
 

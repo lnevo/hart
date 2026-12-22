@@ -9,8 +9,9 @@ Owner order, 2026-12-22: "fill all the timings". Every gap in the build times on
 | Id | What | Owner agent | State |
 |----|------|-------------|-------|
 | T1 | A `host=` word in the log's detail column; test isolation so tests never write the real log | process-engineer | open |
-| T2 | This inventory; every gap whose raw data exists filled in the feed; plain labels for series 16-21; a per-point host from the detail column's `host=` word | site-builder | done, PR below |
+| T2 | This inventory; every gap whose raw data exists filled in the feed; plain labels for series 16-21; a per-point host from the detail column's `host=` word | site-builder | done, #3041 |
 | T3 | Platform filter on the page (`hostOf()` in `www/admin/build-times.js`) | site-builder | #3040 |
+| T7 | Cut list: every figure on the Engineering page and the admin build-times card counts only the runs since the latest change that moved it (`CUTS` in `www/admin/build-times.js`); `www/scripts/tests/test_timing_cuts.py` fails when a PR named in this table has no row | site-builder | #3047 |
 | T4 | Timing trees and new instrumentation: the items under "Needs a timer" | open, after T2 | open |
 | T5 | Cache-off runs (not a baseline) of make static and make panels (3 each, host=mac); the site-check series in the feed; this page | site-builder | done, PR below |
 

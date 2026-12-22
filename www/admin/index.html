@@ -2322,7 +2322,7 @@ function hartPaintWall() {
   if (!HartBuildTimes.feed()) { node.innerHTML = '<p class="sub">not recorded</p>'; return; }
   node.innerHTML = HartBuildTimes.measures().map(hartRow).join("");
   const B = HartBuildTimes;
-  document.getElementById("wall-note").textContent = "Medians since " + B.CLEAN_LABEL + ", with the number of runs (n). First-try pass is the latest " + B.SAMPLE + " changes; its arrow is against the " + B.SAMPLE + " before, once both have " + B.MIN_N;
+  document.getElementById("wall-note").textContent = "Medians since " + B.CLEAN_LABEL + ", or since the change a row names, with the number of runs (n). First-try pass is the latest " + B.SAMPLE + " changes; its arrow is against the " + B.SAMPLE + " before, once both have " + B.MIN_N;
 }
 HartBuildTimes.onLoad(hartPaintWall);
 hartPaintWall();
