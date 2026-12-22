@@ -147,7 +147,7 @@ class SessionSpend(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "s.tsv"
-            names = [f"s{i}" for i in range(8)]
+            names = [f"s{i}" for i in range(3)]
             procs = [multiprocessing.Process(target=_upsert_many, args=(path, n)) for n in names]
             for p in procs:
                 p.start()

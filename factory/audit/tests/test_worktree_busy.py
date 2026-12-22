@@ -41,6 +41,7 @@ mock.patch.object(WT, "PrSearch", return_value=mock.Mock(result=lambda: None)).s
 WB = load(ROOT / "factory/agent/worktree_busy.py", "hart_worktree_busy_test")
 hartlib.root.use("factory/audit/tests")
 from host_case import no_host  # noqa: E402
+from repo_template import fresh_trees, plain_repo  # noqa: E402
 
 MERGED_AT = "2026-01-01T00:00:00Z"
 
@@ -259,17 +260,7 @@ class Sweep(unittest.TestCase):
     origin/main."""
 
     def setUp(self) -> None:
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.base = os.path.realpath(tmp.name)
-        self.main = self.base + "/repo"
-        os.makedirs(self.main)
-        sh("git", "init", "-q", "-b", "main", self.main, cwd=self.base)
-        sh("git", "config", "user.email", "t@example.invalid", cwd=self.main)
-        sh("git", "config", "user.name", "t", cwd=self.main)
-        Path(self.main, "a.txt").write_text("a\n")
-        sh("git", "add", ".", cwd=self.main)
-        sh("git", "commit", "-q", "-m", "init", cwd=self.main)
+        self.main = str(fresh_trees(plain_repo, WT) / "repo")
         Path(self.main, ".git/info/exclude").write_text("/.claude/progress/\n")
 
     def tree(self, name: str, lock_pid: int | None = os.getpid(), merged_ago: timedelta | None = None) -> str:

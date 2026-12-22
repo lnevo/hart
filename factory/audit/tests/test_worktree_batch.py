@@ -36,6 +36,7 @@ import worktree_batch as BATCH  # noqa: E402  (worktrees.py put its folder on sy
 
 hartlib.root.use("factory/audit/tests")
 from host_case import hermetic  # noqa: E402
+from repo_template import fresh_trees, plain_repo  # noqa: E402
 
 
 def sh(*args: str, cwd: str) -> str:
@@ -141,34 +142,30 @@ class Search(unittest.TestCase):
 
 
 class Repo(unittest.TestCase):
-    def setUp(self) -> None:
-        hermetic(self)
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.enterContext(mock.patch.dict(os.environ, {"HART_EVENTS_DIR": "off"}))
-        self.main = os.path.realpath(tmp.name) + "/repo"
-        os.makedirs(self.main)
-        sh("git", "init", "-q", "-b", "main", self.main, cwd=tmp.name)
-        sh("git", "config", "user.email", "t@example.invalid", cwd=self.main)
-        sh("git", "config", "user.name", "t", cwd=self.main)
-        Path(self.main, "a.txt").write_text("a\n")
-        sh("git", "add", ".", cwd=self.main)
-        sh("git", "commit", "-q", "-m", "init", cwd=self.main)
-        sh("git", "update-ref", "refs/remotes/origin/main", "main", cwd=self.main)
-        self.heads = {}
-        for name in ("same", "pushed", "local"):
-            path = f"{self.main}/.claude/worktrees/{name}"
-            sh("git", "worktree", "add", "-q", "-b", f"agent/claude/{name}", path, "origin/main", cwd=self.main)
+    NAMES = ("same", "pushed", "local")
+
+    @staticmethod
+    def build(base: Path) -> None:
+        plain_repo(base)
+        main = str(base / "repo")
+        for name in Repo.NAMES:
+            path = f"{main}/.claude/worktrees/{name}"
+            sh("git", "worktree", "add", "-q", "-b", f"agent/claude/{name}", path, "origin/main", cwd=main)
             if name != "same":
                 Path(path, f"{name}.txt").write_text("x\n")
                 sh("git", "add", ".", cwd=path)
                 sh("git", "commit", "-q", "-m", name, cwd=path)
-            self.heads[name] = sh("git", "rev-parse", "HEAD", cwd=path)
-        sh("git", "update-ref", "refs/remotes/origin/agent/claude/pushed", self.heads["pushed"], cwd=self.main)
+        sh("git", "update-ref", "refs/remotes/origin/agent/claude/pushed", "agent/claude/pushed", cwd=main)
         stamp = time.time() - 7 * 3600  # why: past IDLE_OTHER, so the idle rule can remove one
-        for name in self.heads:
-            index = sh("git", "rev-parse", "--path-format=absolute", "--git-path", "index", cwd=self.path(name))
-            os.utime(index, (stamp, stamp))
+        for name in Repo.NAMES:
+            os.utime(f"{main}/.git/worktrees/{name}/index", (stamp, stamp))
+
+    def setUp(self) -> None:
+        hermetic(self)
+        self.enterContext(mock.patch.dict(os.environ, {"HART_EVENTS_DIR": "off"}))
+        self.main = str(fresh_trees(self.build, WT) / "repo")
+        heads = sh("git", "rev-parse", *(f"agent/claude/{n}" for n in self.NAMES), cwd=self.main).split()
+        self.heads = dict(zip(self.NAMES, heads, strict=True))
 
     def path(self, name: str) -> str:
         return f"{self.main}/.claude/worktrees/{name}"

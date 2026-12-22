@@ -18,6 +18,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/audit/tests")
 from worktrees_case import WT, sh  # noqa: E402
+from repo_template import fresh_trees, plain_repo  # noqa: E402
 import worktree_git  # noqa: E402  (worktrees.py put its folder on sys.path)
 
 BRANCH = "agent/claude/hk-x"
@@ -40,25 +41,25 @@ class GitHelpers(unittest.TestCase):
 
 
 class Merged(unittest.TestCase):
+    @staticmethod
+    def build(base: Path) -> None:
+        plain_repo(base)
+        main = f"{base}/repo"
+        Path(main, ".gitignore").write_text("ignored.txt\n__pycache__/\n")
+        sh("git", "add", ".", cwd=main)
+        sh("git", "commit", "-q", "-m", "ignore", cwd=main)
+        wt = f"{main}/.claude/worktrees/hk-x"
+        sh("git", "worktree", "add", "-q", "-b", BRANCH, wt, cwd=main)
+        Path(wt, "f.txt").write_text("work\n")
+        sh("git", "add", "f.txt", cwd=wt)
+        sh("git", "commit", "-q", "-m", "work", cwd=wt)
+        sh("git", "merge", "-q", "--no-ff", "-m", "merge", BRANCH, cwd=main)
+        sh("git", "update-ref", "refs/remotes/origin/main", "HEAD", cwd=main)
+
     def setUp(self) -> None:
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.main = os.path.realpath(tmp.name) + "/repo"
-        os.makedirs(self.main)
-        sh("git", "init", "-q", "-b", "main", self.main, cwd=tmp.name)
-        sh("git", "config", "user.email", "t@example.invalid", cwd=self.main)
-        sh("git", "config", "user.name", "t", cwd=self.main)
-        Path(self.main, ".gitignore").write_text("ignored.txt\n__pycache__/\n")
-        sh("git", "add", ".", cwd=self.main)
-        sh("git", "commit", "-q", "-m", "init", cwd=self.main)
+        self.main = str(fresh_trees(self.build, WT) / "repo")
         self.wt = f"{self.main}/.claude/worktrees/hk-x"
-        sh("git", "worktree", "add", "-q", "-b", BRANCH, self.wt, cwd=self.main)
-        Path(self.wt, "f.txt").write_text("work\n")
-        sh("git", "add", "f.txt", cwd=self.wt)
-        sh("git", "commit", "-q", "-m", "work", cwd=self.wt)
         self.head = sh("git", "rev-parse", "HEAD", cwd=self.wt)
-        sh("git", "merge", "-q", "--no-ff", "-m", "merge", BRANCH, cwd=self.main)
-        sh("git", "update-ref", "refs/remotes/origin/main", "HEAD", cwd=self.main)
         self.enterContext(mock.patch.dict(os.environ, {"HART_EVENTS_DIR": "off"}))  # why: never the real event log
 
     def leave_changes(self, ago: timedelta = timedelta(hours=2)) -> None:

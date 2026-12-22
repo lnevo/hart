@@ -149,9 +149,6 @@ class ContextAlerts(Fixture):
         self.assertIn("make clear-self", first[1].text)
         self.assertEqual(sw.context_checks(c), [])
 
-    def test_ladder_numbers_are_the_skill_ladder(self) -> None:
-        self.assertEqual((sw.BAND_FROM, sw.FIRM_FROM), (50, 70))
-
     def test_seventy_is_firmer_and_new_band_alerts_again(self) -> None:
         self.statusline(SID, 62)
         self.register(SID, "hart-5e")

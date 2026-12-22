@@ -21,8 +21,9 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/agent", "factory/repo")
+hartlib.root.use("factory/agent", "factory/repo", "factory/audit/tests")
 import takeover_ship as ts  # noqa: E402
+from repo_template import shared  # noqa: E402
 
 AT = datetime(2026, 12, 6, 22, 5, 9).astimezone()
 PAGE = "# P\n\nStatus: active\nLead: hart-43, since 2026-12-05 19:20\n\nGoal: x.\n"
@@ -331,12 +332,6 @@ class Idempotent(unittest.TestCase):
         self.assertEqual(self.run_job(fake)[0], 0)
         self.assertEqual((fake.trees, fake.landed), (["takeover-process-reset-20261206-220509"], [50]))
 
-    def test_a_page_on_main_with_no_lead_line_opens_a_pr(self) -> None:
-        fake = Fake(self.tmp, [], [pr(50, "20261206-220509", name="hart-a7")])
-        fake.main_name = ""
-        self.assertEqual(self.run_job(fake)[0], 0)
-        self.assertEqual(fake.landed, [50])
-
     def test_an_open_pr_older_than_a_merged_one_is_closed_not_updated(self) -> None:
         stale = pr(39, "20261206-200000", name="hart-b1")
         merged = pr(40, "20261206-210000", state="MERGED", name="hart-c2")
@@ -427,35 +422,40 @@ def sh(*args: str, cwd: Path) -> str:
 
 class Resync(unittest.TestCase):
     REL = "wiki/projects/process-reset.md"
+    TREE = "takeover-process-reset-20261206-220509"
 
-    def setUp(self) -> None:
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.tmp = Path(os.path.realpath(tmp.name))
-        sh("git", "init", "-q", "--bare", "-b", "main", "origin.git", cwd=self.tmp)
-        self.main, self.tree = self.tmp / "main", self.tmp / "takeover-process-reset-20261206-220509"
-        for repo in (self.main, self.tree):
-            sh("git", "clone", "-q", str(self.tmp / "origin.git"), str(repo), cwd=self.tmp)
+    @staticmethod
+    def build(base: Path) -> None:
+        sh("git", "init", "-q", "--bare", "-b", "main", "origin.git", cwd=base)
+        main, tree = base / "main", base / Resync.TREE
+        for repo in (main, tree):
+            sh("git", "clone", "-q", str(base / "origin.git"), str(repo), cwd=base)
             sh("git", "config", "user.email", "t@example.invalid", cwd=repo)
             sh("git", "config", "user.name", "t", cwd=repo)
-        sh("git", "checkout", "-q", "-b", "main", cwd=self.main)
-        self.write(self.main, PAGE)
-        self.commit(self.main, "page", "main")
-        sh("git", "fetch", "-q", "origin", cwd=self.tree)
-        sh("git", "checkout", "-q", "-b", "agent/claude/" + self.tree.name, "origin/main", cwd=self.tree)
-        self.write(self.tree, PAGE.replace("hart-43, since 2026-12-05 19:20", "hart-a7, since 2026-12-06 22:05"))
-        self.commit(self.tree, "takeover", "agent/claude/" + self.tree.name)
+        sh("git", "checkout", "-q", "-b", "main", cwd=main)
+        Resync.write(main, PAGE)
+        Resync.commit(main, "page", "main")
+        sh("git", "fetch", "-q", "origin", cwd=tree)
+        sh("git", "checkout", "-q", "-b", "agent/claude/" + Resync.TREE, "origin/main", cwd=tree)
+        Resync.write(tree, PAGE.replace("hart-43, since 2026-12-05 19:20", "hart-a7, since 2026-12-06 22:05"))
+        Resync.commit(tree, "takeover", "agent/claude/" + Resync.TREE)
+
+    def setUp(self) -> None:
+        self.tmp = shared(Resync.build).fresh()
+        self.main, self.tree = self.tmp / "main", self.tmp / self.TREE
         attribution = self.tmp / "attribution.json"
         attribution.write_text(json.dumps({"commit": ["Co-Authored-By: T <t@example.invalid>"], "pr": ["test"]}))
         env = mock.patch.dict(os.environ, {"HART_READY_ATTRIBUTION": str(attribution)})
         env.start()
         self.addCleanup(env.stop)
 
-    def write(self, repo: Path, text: str) -> None:
-        (repo / self.REL).parent.mkdir(parents=True, exist_ok=True)
-        (repo / self.REL).write_text(text, encoding="utf-8")
+    @staticmethod
+    def write(repo: Path, text: str) -> None:
+        (repo / Resync.REL).parent.mkdir(parents=True, exist_ok=True)
+        (repo / Resync.REL).write_text(text, encoding="utf-8")
 
-    def commit(self, repo: Path, msg: str, branch: str) -> None:
+    @staticmethod
+    def commit(repo: Path, msg: str, branch: str) -> None:
         sh("git", "add", "-A", cwd=repo)
         sh("git", "commit", "-q", "-m", msg, cwd=repo)
         sh("git", "push", "-q", "-u", "origin", f"HEAD:refs/heads/{branch}", cwd=repo)

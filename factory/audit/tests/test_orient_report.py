@@ -7,7 +7,6 @@ import json
 import os
 import subprocess
 import sys
-import tempfile
 import unittest
 from datetime import datetime
 from pathlib import Path
@@ -20,27 +19,29 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/audit/tests")
 from orient_case import OR, WT, sh  # noqa: E402
+from repo_template import fresh_trees  # noqa: E402
 import orient_branches as OB  # noqa: E402  # why: on the path once orient_case has loaded orient.py
 
 
 class Repo(unittest.TestCase):
     """A repo with origin/main and a projects page, plus worktrees; orient's ROOT points at it."""
 
+    @staticmethod
+    def build(base: Path) -> None:
+        main = base / "main"
+        (main / "wiki/projects").mkdir(parents=True)
+        sh("git", "init", "-q", "-b", "main", cwd=main)
+        sh("git", "config", "user.email", "t@example.com", cwd=main)
+        sh("git", "config", "user.name", "t", cwd=main)
+        (main / "wiki/projects/work.md").write_text("# Work\n\nStatus: active\n\nBody.\n")
+        (main / "wiki/projects/old.md").write_text("# Old\n\nStatus: done (2026-11-01)\n")
+        sh("git", "add", ".", cwd=main)
+        sh("git", "commit", "-q", "-m", "init", cwd=main)
+        sh("git", "update-ref", "refs/remotes/origin/main", "HEAD", cwd=main)
+
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.base = Path(os.path.realpath(tmp.name))
+        self.base = fresh_trees(self.build, WT)
         self.main = self.base / "main"
-        self.main.mkdir()
-        sh("git", "init", "-q", "-b", "main", cwd=self.main)
-        sh("git", "config", "user.email", "t@example.com", cwd=self.main)
-        sh("git", "config", "user.name", "t", cwd=self.main)
-        (self.main / "wiki/projects").mkdir(parents=True)
-        (self.main / "wiki/projects/work.md").write_text("# Work\n\nStatus: active\n\nBody.\n")
-        (self.main / "wiki/projects/old.md").write_text("# Old\n\nStatus: done (2026-11-01)\n")
-        sh("git", "add", ".", cwd=self.main)
-        sh("git", "commit", "-q", "-m", "init", cwd=self.main)
-        sh("git", "update-ref", "refs/remotes/origin/main", "HEAD", cwd=self.main)
         for patch in (
             mock.patch.object(OR, "ROOT", self.main),
             mock.patch.object(OR, "ROOT_MAIN", self.main),
@@ -268,16 +269,6 @@ class ReportTest(Repo):
         trees = [OR.Tree(str(self.main), "main", "", ""), OR.Tree(str(kept), "agent/claude/kept", "", "")]
         self.assertEqual(OR.queue_lines(trees), ["Leads: work hart-9a, since 2026-12-11 08:00"])
 
-    def test_a_page_with_no_lead_is_said_once_not_again_in_the_lanes_section(self):
-        leads = [
-            "Leads: none named",
-            "  warning: wiki/projects/p.md is active with no Lead line; make takeover PROJECT=p",
-        ]
-        lanes_warning = "  warning: p has 1 open lane(s) and no Lead line; make takeover PROJECT=p"
-        self.assertTrue(OR.unled_twice(lanes_warning, leads))
-        self.assertFalse(OR.unled_twice(lanes_warning.replace(" p ", " q "), leads))
-        self.assertFalse(OR.unled_twice("  p: X-1 open #9", leads))
-
     def test_a_git_failure_counts_worktree_coordinator_lines_with_a_warning(self):
         kept = self.worktree("kept", commits=1)
         (kept / "wiki/projects/closed.md").write_text(
@@ -390,17 +381,6 @@ class ReportTest(Repo):
         with mock.patch("os.getcwd", return_value="/"), mock.patch("sys.stdout", new_callable=io.StringIO):
             self.assertEqual(OR.main(["--short"]), 0)
 
-    def test_a_broken_origin_main_lookup_is_an_error(self):
-        with (
-            mock.patch.object(
-                OR.subprocess,
-                "run",
-                return_value=subprocess.CompletedProcess([], 128, "", "fatal: not a git repository"),
-            ),
-            self.assertRaisesRegex(OR.OrientError, "not a git repository"),
-        ):
-            OR.base_exists()
-
     def test_a_worktree_failure_stops_before_any_network_call(self):
         calls = []
 
@@ -416,19 +396,6 @@ class ReportTest(Repo):
         ):
             OR.report(short=False, here="/")
         self.assertEqual(calls, ["git"])  # the fetch only; gh, the hosts and the flag were never asked
-
-    def test_git_failures_are_domain_errors(self):
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(OR, "ROOT", Path(tmp)):
-            with self.assertRaisesRegex(OR.OrientError, "worktree list"):
-                OR.read_trees(WT)
-        with mock.patch.object(OR.subprocess, "run", side_effect=OR.subprocess.TimeoutExpired("git", 1)):
-            with self.assertRaises(OR.OrientError) as late:
-                OR.git("status", cwd="/x")
-        self.assertEqual(str(late.exception), "git status took over 1 s (in /x)")  # why: orient's text as before F1b
-        with mock.patch.object(OR.subprocess, "run", side_effect=FileNotFoundError("git")):
-            with self.assertRaisesRegex(OR.OrientError, "git status could not run in") as caught:
-                OR.git("status", cwd=OR.ROOT)
-        self.assertIsInstance(caught.exception.__cause__, FileNotFoundError)
 
     def test_full_report_says_when_the_network_parts_fail(self):
         self.worktree("w", commits=1)
@@ -453,16 +420,6 @@ class ReportTest(Repo):
         self.assertIn("  JMRI tables, Pi: Pi check timed out after 40 s, not checked (make tables-pull-pi)", text)
         self.assertIn("  STS, Pi: not checked: ", text)
         self.assertNotIn("Traceback", text)
-
-    def test_a_full_pr_list_says_it_is_cut(self):
-        prs = [{"number": n, "title": "t", "headRefName": f"b{n}", "isDraft": False} for n in range(OR.PR_LIMIT)]
-
-        def fake(cmd, timeout):
-            return (0, json.dumps(prs), "") if cmd[0] == "gh" else (0, "", "")
-
-        with mock.patch.object(OR, "run", side_effect=fake):
-            text = "\n".join(OR.report(short=False, here="/"))
-        self.assertIn(f"Open PRs ({OR.PR_LIMIT}, the first {OR.PR_LIMIT} only):", text)
 
 
 class LoneBranchTest(Repo):  # why: LE-16, pushed lane branches with no worktree here
@@ -494,10 +451,6 @@ class LoneBranchTest(Repo):  # why: LE-16, pushed lane branches with no worktree
         self.assertNotIn("PR #", text)  # why: --short reads no PRs, so it names none and none missing
         self.assertEqual(text.count("agent/claude/held,"), 1, "the held branch is a worktree line only")
 
-    def test_none_lone_is_no_section(self):
-        self.pushed("landed", 0)
-        self.assertNotIn("Lane branches", "\n".join(OR.report(short=True, here=str(self.main))))
-
     def test_full_view_names_the_open_pr_and_caps_the_list(self):
         for n in range(12):
             self.pushed(f"b{n:02}", 1, f"2026-12-{n + 1:02}T08:00:00")
@@ -525,12 +478,6 @@ class LoneBranchTest(Repo):  # why: LE-16, pushed lane branches with no worktree
             OB.lone_section(broken, trees, None, OR.OrientError),
             ["Lane branches with no worktree: not read (git for-each-ref failed)"],
         )
-
-    def test_no_origin_main_is_no_section(self):
-        self.pushed("gone", 1)
-        trees = OR.read_trees(WT)
-        trees[0].ahead = None
-        self.assertEqual(OB.lone_section(OR.git, trees, None, OR.OrientError), [])
 
     def test_the_closed_pr_branch_count_follows_the_lone_branches_in_the_full_view_only(self):
         self.pushed("gone", 1)

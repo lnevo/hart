@@ -452,8 +452,6 @@ class SiteDeployTest(unittest.TestCase):
             ],
         )
 
-
-class SiteDeployUnknownCommitTest(SiteDeployTest):
     def test_unknown_commit_is_named(self):
         record = {"deploy": {"commit": "0123456789abcdef", "branch": "main", "worktree": "/w", "finished": "t"}}
         self.assertEqual(

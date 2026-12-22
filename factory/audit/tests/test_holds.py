@@ -206,6 +206,9 @@ class ClaimTest(HoldsCase):
         holds.claim("README.md", dead_pid(), str(self.tmp))
         self.assertIsNone(holds.holder("README.md"))
         self.assertEqual(holds.claim_lines(), [])
+        code, text = holds.claim("README.md", self.live_pid())
+        self.assertEqual(code, 0)
+        self.assertIn("took over", text)
 
     def test_an_expired_claim_is_dropped(self) -> None:
         pid = self.live_pid()
@@ -235,18 +238,6 @@ class ClaimTest(HoldsCase):
         self.assertEqual(code, holds.HELD)
         self.assertIn("claim refused, held: factory/check.sh by", text)
         self.assertIn(f"process {first}", text)
-
-    def test_the_same_session_may_claim_again(self) -> None:
-        pid = self.live_pid()
-        holds.claim("factory/check.sh", pid)
-        self.assertEqual(holds.claim("factory/check.sh", pid)[0], 0)
-
-    def test_a_dead_sessions_claim_is_free(self) -> None:
-        holds.claim("factory/check.sh", dead_pid())
-        self.assertIsNone(holds.holder("factory/check.sh"))
-        code, text = holds.claim("factory/check.sh", self.live_pid())
-        self.assertEqual(code, 0)
-        self.assertIn("took over", text)
 
     def test_unclaim_refuses_another_live_sessions_claim(self) -> None:
         holder = self.live_pid()

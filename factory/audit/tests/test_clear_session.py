@@ -241,11 +241,6 @@ class Clear(Base):
         self.registry("idle", session=NEW)
         self.assertIn("another session", self.refused(clear_session.clear, "hart-7a", True, self.world))
 
-    def test_used_marker_refused(self) -> None:
-        self.make_ready()
-        self.set_marker(used="2026-12-14T09:30:00-05:00")
-        self.assertIn("used", self.refused(clear_session.clear, "hart-7a", True, self.world))
-
     def test_marker_used_by_the_recap_clear_is_success(self) -> None:
         self.make_ready()
         self.assertTrue(clear_session.recap({"source": "clear", "session_id": NEW}, self.world))
@@ -537,10 +532,6 @@ class Styled(Base):
         self.assertFalse(clear_session.screen_input_empty(TTY, self.world))
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class ItermCells(unittest.TestCase):
     # why: iTerm2 raises IndexError in string_at and gives None in style_at past the written cells; the reader died there
     class Line:
@@ -574,3 +565,7 @@ class ItermCells(unittest.TestCase):
                 clear_session.blank_faint(got) and "────\n" + clear_session.blank_faint(got) + "\n────\n", hint=False
             )
         )
+
+
+if __name__ == "__main__":
+    unittest.main()

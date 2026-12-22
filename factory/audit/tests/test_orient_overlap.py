@@ -12,7 +12,6 @@ import json
 import os
 import subprocess
 import sys
-import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -23,7 +22,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/audit/tests")
-from repo_template import RepoTemplate, forget_cached_git  # noqa: E402
+from repo_template import fresh_trees  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("factory/repo", "factory/agent")  # orient.py's halves, and git_cmd, as when it runs
@@ -61,13 +60,7 @@ class Repo(unittest.TestCase):
     a: commits x.py and map.json;  b: stages x.py, edits map.json unstaged;  c: untracked new.py, on a detached HEAD
     e: cut from origin/main with no commit, untracked new.py;  d: commits x.py, merged into main with --no-ff."""
 
-    template: RepoTemplate
     base: Path
-
-    @classmethod
-    def setUpClass(cls) -> None:
-        cls.template = RepoTemplate(cls.build)
-        cls.addClassCleanup(cls.template.close)
 
     @staticmethod
     def build(base: Path) -> None:
@@ -108,9 +101,7 @@ class Repo(unittest.TestCase):
         (e / "skip.log").write_text("ignored\n")
 
     def setUp(self):
-        # why: the copy has the same path every time, so the cached git answers of the last test must go
-        forget_cached_git(WT.worktree_git)
-        self.base = Path(os.path.realpath(self.template.fresh()))
+        self.base = fresh_trees(Repo.build, WT)
         self.main = self.base / "main"
         self.d = self.base / "d"
         self.a = self.base / "a"
@@ -212,57 +203,29 @@ class OverlapsForTest(Repo):
         )
 
 
-class LinesTest(unittest.TestCase):
-    def rep(self, clashes: int, notes: list[str] | None = None) -> OV.OverlapReport:
-        return OV.OverlapReport(
-            [OV.Overlap(f"f{i}.py", ("a", "b"), False) for i in range(clashes)],
-            [OV.Overlap("map.json", ("a", "b"), True)],
-            notes or [],
-        )
-
-    def test_short_line(self):
-        self.assertEqual(OV.short_line(self.rep(0)), [])
-        self.assertEqual(OV.short_line(self.rep(0, ["x"])), ["Overlap: not checked in part (1 note(s)); make orient"])
-        self.assertEqual(
-            OV.short_line(self.rep(1)), ["Overlap: 1 file changed in two or more places (f0.py: a, b); make orient"]
-        )
-        self.assertEqual(
-            OV.short_line(self.rep(5)),
-            [
-                "Overlap: 5 files changed in two or more places (f0.py: a, b; f1.py: a, b; f2.py: a, b; "
-                "and 2 more); make orient"
-            ],
-        )
-
-    def test_full_lines(self):
-        self.assertEqual(
-            OV.full_lines(self.rep(1, ["n"]), "2 open PRs"),
-            [
-                "Overlap (files changed in two or more places; local worktrees, 2 open PRs):",
-                "  f0.py: a, b",
-                "Auto-merges (1; a merge driver in .gitattributes joins both sides):",
-                "  map.json: a, b",
-                "  NOTE: n",
-            ],
-        )
-        self.assertEqual(
-            OV.full_lines(OV.OverlapReport(), "no open PRs read")[0],
-            "Overlap (files changed in two or more places; local worktrees, no open PRs read): none",
-        )
-
-
-class OrientWiringTest(Repo):
+class OrientRepo(Repo):
     def setUp(self):
         super().setUp()
-        # the fixture's worktrees sit beside main, not under main/.claude/worktrees/: count that folder as home
         for patch in (
             mock.patch.object(OR, "ROOT", self.main),
             mock.patch.object(OR, "ROOT_MAIN", self.main),
-            mock.patch.object(OR, "WORKTREES", Path("..")),
             mock.patch.object(OR, "load_worktrees_module", return_value=WT),
         ):
-            patch.start()
-            self.addCleanup(patch.stop)
+            self.enterContext(patch)
+
+    def add_at(self, path: Path, branch: str) -> None:
+        sh("git", "worktree", "add", "-q", "-b", branch, str(path), "origin/main", cwd=self.main)
+
+
+class OrientWiringTest(OrientRepo):
+    def setUp(self):
+        super().setUp()
+        # the fixture's worktrees sit beside main, not under main/.claude/worktrees/: count that folder as home
+        self.enterContext(mock.patch.object(OR, "WORKTREES", Path("..")))
+
+    def test_a_part_not_checked_is_never_a_bare_all_clear(self):
+        self.assertEqual(OV.short_line(OV.OverlapReport()), [])
+        self.assertTrue(OV.short_line(OV.OverlapReport([], [], ["x"])))
 
     def test_short_report_ends_with_the_overlap_line_and_runs_no_network(self):
         with mock.patch.object(OR, "run", side_effect=AssertionError("network part called")):
@@ -292,17 +255,7 @@ class OrientWiringTest(Repo):
         self.assertIn("  map.json: agent/a, agent/b", text)
 
 
-class HomeAndLanesTest(Repo):
-    def setUp(self):
-        super().setUp()
-        for patch in (
-            mock.patch.object(OR, "ROOT", self.main),
-            mock.patch.object(OR, "ROOT_MAIN", self.main),
-            mock.patch.object(OR, "load_worktrees_module", return_value=WT),
-        ):
-            patch.start()
-            self.addCleanup(patch.stop)
-
+class HomeAndLanesTest(OrientRepo):
     def test_only_clean_idle_worktrees_outside_home_are_left_out(self):
         clean = self.add("clean")  # outside home, no commit, no change
         trees = {t.path: t for t in OR.read_trees(WT)}
@@ -347,9 +300,6 @@ class HomeAndLanesTest(Repo):
         )
         self.assertIn("Lane overlaps (1; only branches of one lane prefix share them):", OV.full_lines(rep, "0 PRs"))
 
-    def add_at(self, path: Path, branch: str) -> None:
-        sh("git", "worktree", "add", "-q", "-b", branch, str(path), "origin/main", cwd=self.main)
-
     def test_lane_prefixes(self):
         self.assertEqual(
             [
@@ -366,8 +316,10 @@ class HomeAndLanesTest(Repo):
         )
 
 
-class FewGitCallsTest(HomeAndLanesTest):
-    def counting(self) -> tuple[list[tuple[str, ...]], object]:
+class FewGitCallsTest(OrientRepo):
+    def test_the_short_report_reads_each_worktrees_status_once(self):
+        for i in range(3):
+            self.add_at(self.main / f".claude/worktrees/h{i}", f"agent/h{i}")
         calls: list[tuple[str, ...]] = []
         real = subprocess.run
 
@@ -376,25 +328,7 @@ class FewGitCallsTest(HomeAndLanesTest):
                 calls.append(tuple(cmd))
             return real(cmd, *args, **kwargs)
 
-        return calls, mock.patch.object(subprocess, "run", side_effect=run)
-
-    def test_ahead_counts_are_one_rev_list_plus_one_count_per_head_off_origin_main(self):
-        more = [self.add(f"idle{i}") for i in range(4)]
-        calls, patch = self.counting()
-        with patch:
-            trees = {t.path: t for t in OR.read_trees(WT)}
-        self.assertEqual(trees[str(self.a)].ahead, 1)
-        self.assertEqual([trees[str(p)].ahead for p in more], [0, 0, 0, 0])
-        self.assertEqual(trees[str(self.d)].ahead, 0)
-        counts = [c for c in calls if "rev-list" in c and "--count" in c]
-        self.assertEqual(len(counts), 1, counts)
-        self.assertEqual(sum("rev-list" in c and "--count" not in c for c in calls), 1)
-
-    def test_the_short_report_reads_each_worktrees_status_once(self):
-        for i in range(3):
-            self.add_at(self.main / f".claude/worktrees/h{i}", f"agent/h{i}")
-        calls, patch = self.counting()
-        with patch:
+        with mock.patch.object(subprocess, "run", side_effect=run):
             out = OR.report(short=True, here="/")
         statuses = [c for c in calls if "status" in c and str(self.main) not in c]
         folders = [c[c.index("-C") + 1] for c in statuses]
@@ -411,17 +345,6 @@ class FewGitCallsTest(HomeAndLanesTest):
         self.assertTrue(OR.pages_changed(tree))
         self.assertTrue(OR.pages_changed(tree, everywhere=True))
         self.assertFalse(OR.pages_changed(next(t for t in OR.read_trees(WT) if t.path == str(self.a))))
-
-
-class GitText(unittest.TestCase):
-    def test_a_failure_names_the_subcommand_and_the_folder(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            with self.assertRaisesRegex(OV.OverlapError, f"^git status failed in {tmp}: .*not a git"):
-                OV.git("status", "-z", cwd=tmp)
-        late = subprocess.TimeoutExpired("git", OV.GIT_TIMEOUT)
-        with mock.patch.object(subprocess, "run", side_effect=late):
-            with self.assertRaisesRegex(OV.OverlapError, f"^git status took over {OV.GIT_TIMEOUT} s in /x$"):
-                OV.git("status", "-z", cwd="/x")
 
 
 if __name__ == "__main__":

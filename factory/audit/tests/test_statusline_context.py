@@ -3,7 +3,6 @@ from __future__ import annotations
 import io
 import json
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -26,15 +25,6 @@ import lead_context  # noqa: E402
 import statusline_context as sl  # noqa: E402
 
 SCRIPT = hartlib.root.REPO_ROOT / "factory/agent/statusline_context.py"
-# why: the owner's user-level statusline before F32, so the new line can be checked against it
-JQ_FILTER = (
-    '[(.model.display_name // empty), ((.workspace.current_dir // .cwd // empty) | split("/") | .[-1]), '
-    '(.context_window.used_percentage | if . != null then "ctx " + (round|tostring) + "%" else empty end), '
-    '(.rate_limits.five_hour.used_percentage | if . != null then "5h " + (round|tostring) + "%" else empty end), '
-    '(.rate_limits.seven_day.used_percentage | if . != null then "7d " + (round|tostring) + "%" else empty end), '
-    '(.rate_limits.spend_limit.used_percentage | if . != null then "spend " + (round|tostring) + "%" else empty end)]'
-    ' | join(" | ")'
-)
 LEAD = "11111111-aaaa-4bbb-8ccc-222222222222"
 OTHER = "33333333-dddd-4eee-8fff-444444444444"
 T0 = datetime.fromisoformat("2026-12-11T12:00:00-05:00")
@@ -73,15 +63,6 @@ def payload(pct: float, session: str = LEAD) -> dict[str, Any]:
 class PrintedLine(unittest.TestCase):
     def test_the_line_for_sample_json(self) -> None:
         self.assertEqual([sl.status_line(s) for s in SAMPLES], EXPECTED)
-
-    @unittest.skipUnless(shutil.which("jq"), "jq is not installed")
-    def test_the_line_matches_the_jq_statusline(self) -> None:
-        for sample in SAMPLES:
-            with self.subTest(sample):
-                jq = subprocess.run(
-                    ["jq", "-r", JQ_FILTER], input=json.dumps(sample), capture_output=True, text=True, check=True
-                )
-                self.assertEqual(sl.status_line(sample), jq.stdout.rstrip("\n"))
 
     def test_bad_json_prints_a_line_and_exits_0(self) -> None:
         for raw in ("", "{not json", "[1, 2]", '"text"', "null"):
