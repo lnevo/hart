@@ -463,6 +463,20 @@ class Queue(unittest.TestCase):
         )
         self.assertEqual({"old-dup": 20.0, "new-dup": 20.0}, api_pace._running(self.base, now))  # why: now paired
 
+    def test_a_job_that_ended_inside_the_starting_window_is_not_counted_again_from_its_launched_file(self) -> None:
+        # why: Relief follow-up: its $3 is an End row; the launched/ file must not add its $20 cap or hold a slot
+        now = datetime.now().astimezone()
+        (self.base / "done").mkdir()
+        (self.base / "done" / "result.json").write_text(
+            json.dumps({"name": "big", "status": "success", "started": now.isoformat(), "budget": 20.0})
+        )
+        launched = self.base / "queue" / "launched"
+        launched.mkdir(parents=True)
+        (launched / "01-big.json").write_text(json.dumps({"name": "big", "budget": 20.0}))
+        self.assertEqual({}, api_pace._running(self.base, now))
+        (launched / "02-big.json").write_text(json.dumps({"name": "big", "budget": 20.0}))
+        self.assertEqual(["02-big"], list(api_pace._running(self.base, now)))  # why: one result pairs with one file
+
 
 def never() -> tuple[bool, str]:
     raise AssertionError("the capacity gate is asked only when the money rules would launch")

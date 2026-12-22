@@ -359,18 +359,24 @@ def _running(base: Path, now: datetime, skip: str | None = None) -> dict[str, fl
     # why: job id -> the budget it was given (two running jobs of one name are two). A launched/ file is a job the tick
     # why: just started; it is the same job as a running result.json of its name that began at or after it was moved,
     # why: each result.json pairing with one file. A file with no such result.json yet counts; an older job of the
-    # why: same name does not stand in for it. skip is the job asking, so a queued job does not refuse itself.
+    # why: same name does not stand in for it. A job that already ended pairs the same way and is then not counted (its
+    # why: spend is an End row), so it neither doubles its cap nor holds a MAX_RUNNING slot. skip is the job asking, so
+    # why: a queued job does not refuse itself.
     found: dict[str, float] = {}
     began: dict[str, list[tuple[float, str]]] = {}  # why: name -> (started, job id) of the running jobs
+    ended: dict[str, list[tuple[float, str]]] = {}  # why: the same for results that are not running, or stale
     for result in sorted(base.glob("*/result.json")):
         try:
             data = json.loads(result.read_text(encoding="utf-8"))
             started = datetime.fromisoformat(data["started"]).astimezone(now.tzinfo)
         except (OSError, ValueError, KeyError, TypeError):
             continue
+        name, row = str(data.get("name") or ""), (started.timestamp(), result.parent.name)
         if data.get("status") == "running" and now - started < RUNNING_MAX:
             found[result.parent.name] = _budget(data)
-            began.setdefault(str(data.get("name") or ""), []).append((started.timestamp(), result.parent.name))
+            began.setdefault(name, []).append(row)
+        else:
+            ended.setdefault(name, []).append(row)
     launched = [
         (item.stat().st_mtime, item)
         for item in (base / "queue" / "launched").glob("*.json")
@@ -380,10 +386,15 @@ def _running(base: Path, now: datetime, skip: str | None = None) -> dict[str, fl
         queued = _queued_name(item)
         if skip is not None and skip in (item.stem, queued):
             continue
-        key = queued if queued in began else item.stem
-        match = next((r for r in sorted(began.get(key, [])) if r[0] >= moved - LAUNCH_SLACK), None)
-        if match:
-            began[key].remove(match)
+        paired = False
+        for rows in (began, ended):
+            key = queued if queued in rows else item.stem
+            match = next((r for r in sorted(rows.get(key, [])) if r[0] >= moved - LAUNCH_SLACK), None)
+            if match:
+                rows[key].remove(match)
+                paired = True
+                break
+        if paired:
             continue
         try:
             data = json.loads(item.read_text(encoding="utf-8"))
