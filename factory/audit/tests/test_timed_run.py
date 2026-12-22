@@ -29,10 +29,17 @@ class TimedRun(unittest.TestCase):
         self.dir = Path(tmp.name)
         self.log = self.dir / "log.tsv"
 
+    def fill(self, base: Path, *names: str) -> Path:
+        for name in names:
+            (base / name).mkdir(parents=True, exist_ok=True)
+            (base / name / "x").write_text("1", encoding="utf-8")
+        return base
+
     def run_script(self, *cmd: str, cache: str | None = None, **extra: str) -> subprocess.CompletedProcess[str]:
+        # why: cache is HART_CACHE_DIR, the shared cache folder whose scan caches make static's mode reads
         env = {**os.environ, "HART_STEP_TIMINGS_LOG": str(self.log), **extra}
-        if cache is not None:
-            env["SCHEMATIC_CACHE"] = cache
+        env.pop("SCHEMATIC_CACHE", None)
+        env["HART_CACHE_DIR"] = cache if cache is not None else str(self.dir / "no-cache")
         return subprocess.run(
             [sys.executable, str(ROOT / "factory/agent/timed_run.py"), "static", "run", "--", *cmd],
             capture_output=True,
@@ -42,11 +49,9 @@ class TimedRun(unittest.TestCase):
         )
 
     def test_a_run_adds_one_row_with_its_mode_and_passes_the_exit_code(self) -> None:
-        full = self.dir / "cache"
-        full.mkdir()
-        (full / "x").write_text("1", encoding="utf-8")
+        full = self.fill(self.dir / "cache", "scan-habits", "scan-boundaries")
         self.assertEqual(self.run_script(sys.executable, "-c", "pass", cache=str(full)).returncode, 0)
-        self.assertEqual(self.run_script(sys.executable, "-c", "raise SystemExit(3)", cache="").returncode, 3)
+        self.assertEqual(self.run_script(sys.executable, "-c", "raise SystemExit(3)").returncode, 3)
         rows = [line.split("\t") for line in self.log.read_text(encoding="utf-8").splitlines()]
         self.assertEqual(
             [(r[1], r[2], r[4], r[5]) for r in rows],
@@ -83,17 +88,31 @@ class TimedRun(unittest.TestCase):
         (self.dir / "file").write_text("not a folder", encoding="utf-8")
         self.assertEqual(self.run_script(sys.executable, "-c", "pass").returncode, 0)
 
-    def test_mode_is_cold_for_an_off_missing_or_empty_cache_else_warm(self) -> None:
-        empty = self.dir / "empty"
-        empty.mkdir()
-        self.assertEqual(
-            [timed_run.schematic_mode({"SCHEMATIC_CACHE": v}) for v in ("", str(self.dir / "none"), str(empty))],
-            ["cold"] * 3,
-        )
-        (empty / "f").write_text("1", encoding="utf-8")
-        self.assertEqual(timed_run.schematic_mode({"SCHEMATIC_CACHE": str(empty)}), "warm")
-        with mock.patch.object(timed_run.paths, "cache_dir", return_value=empty):
-            self.assertEqual(timed_run.schematic_mode({}), "warm")
+    def test_a_static_run_is_cold_or_warm_from_its_scan_caches_not_the_schematic_cache(self) -> None:
+        # why: make static never fills the schematic cache; a full one with empty scan caches is a cold static run
+        cases = [
+            (self.fill(self.dir / "a", "schematic"), {}, "cold"),
+            (self.fill(self.dir / "b", "scan-habits"), {}, "cold"),  # boundaries' cache still missing
+            (self.fill(self.dir / "c", "scan-habits", "scan-boundaries"), {"SCHEMATIC_CACHE": ""}, "warm"),
+        ]
+        (self.dir / "b" / "scan-boundaries").mkdir()  # there but empty
+        for base, env, want in cases:
+            with self.subTest(base=base.name), mock.patch.dict(os.environ, {"HART_CACHE_DIR": str(base)}):
+                os.environ.pop("SCHEMATIC_CACHE", None)
+                os.environ.update(env)
+                self.assertEqual(timed_run.run_mode("static"), want)
+
+    def test_another_runner_keeps_the_schematic_cache_rule(self) -> None:
+        base = self.fill(self.dir / "a", "scan-habits", "scan-boundaries")
+        with mock.patch.dict(os.environ, {"HART_CACHE_DIR": str(base)}):
+            os.environ.pop("SCHEMATIC_CACHE", None)
+            self.assertEqual(timed_run.run_mode("panels"), "cold")
+            self.fill(base, "schematic")
+            self.assertEqual(timed_run.run_mode("panels"), "warm")
+
+    def test_a_helper_that_cannot_run_leaves_the_mode_empty(self) -> None:
+        with mock.patch.object(timed_run, "HELPER", self.dir / "missing.sh"):
+            self.assertEqual(timed_run.run_mode("static"), "")
 
     def test_make_static_runs_check_sh_through_it(self) -> None:
         out = subprocess.run(

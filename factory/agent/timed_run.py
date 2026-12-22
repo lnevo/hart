@@ -3,38 +3,39 @@
 
 from __future__ import annotations
 
-import os
 import subprocess
 import sys
 import time
-from collections.abc import Mapping
 from pathlib import Path
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-from hartlib.core import paths  # noqa: E402
-
 import run_progress  # noqa: E402
 
 # why: the row is the one make ready and make panels write (run_progress.record): wall seconds, ok or failed, mode
-# why: (step_timings.sh's rule), then the CPU seconds of the command and what it ran; the command's exit code is passed on
+# why: (step_timings_run_mode), then the CPU seconds of the command and what it ran; the command's exit code is passed on
 USAGE = "usage: timed_run.py RUNNER STEP -- COMMAND [ARGS...]"
 
 
-def schematic_mode(env: Mapping[str, str] | None = None) -> str:
-    # why: cold when the schematic cache folder (SCHEMATIC_CACHE, else the shared cache's) is off, missing or empty
-    env = os.environ if env is None else env
-    if "SCHEMATIC_CACHE" in env:
-        if not env["SCHEMATIC_CACHE"].strip():
-            return "cold"
-        folder = Path(env["SCHEMATIC_CACHE"]).expanduser()
-    else:
-        folder = paths.cache_dir("schematic")
+HELPER = Path(__file__).resolve().parents[2] / "factory/pipeline/step_timings.sh"
+
+
+def run_mode(via: str, root: Path = HELPER.parents[2]) -> str:
+    # why: step_timings_run_mode is the one rule (check.sh's rows of the same run use it); static reads its scan caches
+    # why: an empty mode when bash or the helper fails: the row is still written, as step_timings.sh leaves it empty
+    script = 'source "$1" 2>/dev/null && step_timings_run_mode "$2" "$3"'
     try:
-        return "warm" if folder.is_dir() and any(folder.iterdir()) else "cold"
-    except OSError:
-        return "cold"
+        out = subprocess.run(
+            ["bash", "-c", script, "timed_run", str(HELPER), str(root), via],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=30,
+        ).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return out if out in ("cold", "warm") else ""
 
 
 def add_row(runner: str, step: str, took: run_progress.Took, result: str, mode: str) -> None:
@@ -59,7 +60,7 @@ def main(argv: list[str]) -> int:
         print(USAGE, file=sys.stderr)
         return 2
     runner, step, command = argv[0], argv[1], argv[3:]
-    mode, began, cpu0 = schematic_mode(), time.monotonic(), run_progress.children_cpu()
+    mode, began, cpu0 = run_mode(runner), time.monotonic(), run_progress.children_cpu()
     code = subprocess.run(command, check=False).returncode
     add_row(
         runner,

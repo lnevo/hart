@@ -10,7 +10,7 @@
 # the machine that ran the step (step_timings_host); when it is none of those the line ends at via, as before.
 # runner is panels or check, step the manifest step's name (check.sh's job name: panels-<step> for the panels jobs),
 # result ok, failed or skipped (a step that printed SKIPPED), mode cold (the schematic cache off, missing or
-# empty when the run started; step_timings_cache_mode), warm or empty, worktree the checkout folder's name (hart for the main checkout, the topic for a worktree).
+# empty when the run started, step_timings_cache_mode; for make static its scan caches, step_timings_static_mode), warm or empty, worktree the checkout folder's name (hart for the main checkout, the topic for a worktree).
 # HART_STEP_TIMINGS_LOG names another log (spaces trimmed, a leading ~ expanded); set and
 # empty or spaces, nothing is written (tests that run a runner on stubs).
 # Nothing here can fail a run or change its output: a log that cannot be made or written is left alone, and the
@@ -127,6 +127,29 @@ step_timings_cache_mode() {
   fi
 }
 
+# step_timings_static_mode ROOT: "cold" when hart_cache_dir ROOT scan-habits or scan-boundaries is missing or empty,
+# else "warm". make static never writes the schematic cache, so step_timings_cache_mode would log every static run cold.
+# why: measured 2026-12-22 on the Mac, job by job with HART_CACHE_DIR empty and then filled: habits 17.0 s cold, 1.3 s
+# why: warm (scan-habits) and boundaries 7.5 s against 2.1 s (scan-boundaries), the gap between a 28 s and a 9 s run;
+# why: map-imports (pipeline-map, 4.9 against 2.5 s) and an empty __pycache__ (0.1 to 0.2 s a job) add little.
+step_timings_static_mode() {
+  local name
+  for name in scan-habits scan-boundaries; do
+    [[ "$(step_timings_mode "$(hart_cache_dir "$1" "$name" 2>/dev/null)")" == warm ]] || { echo cold; return 0; }
+  done
+  echo warm
+}
+
+# step_timings_run_mode ROOT VIA: the mode a run of checkout ROOT logs, read as it starts. VIA static (make static,
+# CHECK_VIA) is step_timings_static_mode; anything else is step_timings_cache_mode (make panels, check.sh, the guards).
+step_timings_run_mode() {
+  if [[ "${2:-}" == static ]]; then
+    step_timings_static_mode "$1"
+  else
+    step_timings_cache_mode "$1"
+  fi
+}
+
 # step_timing RUNNER STEP SECONDS RESULT MODE: append one line, stamped STEP_TIMINGS_NOW when set (one time for a
 # batch), else now. Any failure is ignored.
 step_timing() {
@@ -146,7 +169,7 @@ step_timing() {
 # jobs in order; job i left $JOBS/i.rc, $JOBS/i.time and $JOBS/i.log (a job that printed SKIPPED, as collect counts
 # it, is logged skipped). Only the jobs named in MANIFEST_JOBS (space-separated,
 # with a space at each end) are logged, all with the time the run ends. mode is STEP_TIMINGS_START_MODE, which
-# check.sh sets from step_timings_cache_mode as it starts; when that is empty, the cache's state now.
+# check.sh sets from step_timings_run_mode as it starts; when that is empty, the cache's state now.
 step_timings_jobs() {
   local root=$1 jobs=$2 manifest=$3 mode i=0 name res secs
   shift 3
