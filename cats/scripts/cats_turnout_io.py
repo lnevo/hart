@@ -23,6 +23,7 @@ from hartlib.layout import tables  # noqa: E402
 hartlib.root.use("jmri/layouts/hart/scripts", "cats/scripts")
 
 import digicon_lib as le  # noqa: E402
+from digicon_trace import edge_element  # noqa: E402
 import layout_facts as facts  # noqa: E402
 
 ROOT = paths.REPO_ROOT
@@ -36,13 +37,6 @@ def section_tracks(sec: ET.Element) -> list[str]:
 
 # Alias for archived West Yard sheet scripts.
 _tracks = section_tracks
-
-
-def _edge(sec: ET.Element, edge: str) -> ET.Element | None:
-    for e in sec.findall("SEC_EDGE"):
-        if e.get("EDGE") == edge:
-            return e
-    return None
 
 
 def load_turnouts(root: ET.Element | None = None, switches: dict | None = None) -> dict[str, tuple[str, str]]:
@@ -98,7 +92,7 @@ def wire_turnouts(
         if pts is None:
             continue
         legs = [e for e in le.cell_edges(tracks) if e != pts]
-        sp_edge = _edge(sec, pts)
+        sp_edge = edge_element(sec, pts)
         if sp_edge is None:
             continue
         sp = sp_edge.find("SWITCHPOINTS")

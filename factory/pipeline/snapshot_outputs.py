@@ -31,7 +31,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root
 from hartlib.core.files import BUILD_TIME_ENV
-from hartlib.core.paths import main_checkout
+from hartlib.core.paths import cache_dir, main_checkout
 
 hartlib.root.use("factory/pipeline", "factory/agent")
 import git_cmd
@@ -418,6 +418,8 @@ def step_env() -> dict[str, str]:
     env = {k: v for k, v in clean_env().items() if k not in ("HART_TABLES", "SCHEMATIC_PLUGIN")}
     env.update(DEPLOY_FACTS, HART_SML_AUTO_DISCOVER="0", SCHEMATIC_REQUIRED="1")
     env[BUILD_TIME_ENV] = FIXED_TIME  # why: every dated build writes the same stamp (hartlib.core.files.build_time)
+    # why: a copy is its own main checkout, so its cache would start empty; the main checkout's keeps photo runs warm
+    env["HART_CACHE_DIR"] = str(cache_dir(""))
     return env
 
 

@@ -16,6 +16,7 @@ from unittest import mock
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.core.paths  # noqa: E402
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -435,6 +436,14 @@ class SnapshotTest(unittest.TestCase):
             top = S.git("rev-parse", "--show-toplevel", cwd=self.repo).strip()
             self.assertFalse([k for k in S.step_env() if k.startswith("GIT_")])
         self.assertEqual(Path(top).resolve(), self.repo.resolve())
+
+    def test_step_env_points_the_cache_at_the_main_checkouts(self) -> None:
+        with mock.patch.dict(os.environ):
+            os.environ.pop("HART_CACHE_DIR", None)
+            want = hartlib.core.paths.main_checkout() / ".cache" / "hart"
+            self.assertEqual(Path(S.step_env()["HART_CACHE_DIR"]), want)
+            os.environ["HART_CACHE_DIR"] = str(self.tmp / "cache")
+            self.assertEqual(Path(S.step_env()["HART_CACHE_DIR"]), self.tmp / "cache")
 
     def test_keep_names_no_copy_when_the_copy_failed(self) -> None:
         out = io.StringIO()
