@@ -36,7 +36,6 @@ SYNC_MAIN = str(ROOT / "factory/agent/sync_main.py")
 BRANCH = "agent/claude/topic"
 THIRD = "e" * 40
 FOURTH = "f" * 40
-OK_STEPS: list[tuple[str, list[str]]] = [("fast check", ["true"])]
 
 
 def sh(*args: str, cwd: Path) -> str:
@@ -86,19 +85,19 @@ class Repo(unittest.TestCase):
         sh("git", "commit", "-q", "-m", rel, cwd=repo)
         return sh("git", "rev-parse", "HEAD", cwd=repo)
 
-    def resync(self, steps: list[tuple[str, list[str]]] = OK_STEPS) -> land_resync.Outcome:
+    def resync(self) -> land_resync.Outcome:
         # why: the test repo has no factory/agent/; the real sync_main.py runs in the worktree all the same
         def run(argv: Any, cwd: Path) -> subprocess.CompletedProcess[str]:
             return land_resync.run_in([SYNC_MAIN if a == land_resync.SYNC_MAIN else a for a in argv], cwd)
 
-        return land_resync.Resync(self.git, run=run, steps=lambda: steps)(BRANCH, self.head)
+        return land_resync.Resync(self.git, run=run)(BRANCH, self.head)
 
     def remote_tip(self) -> str:
         return sh("git", "rev-parse", f"refs/heads/{BRANCH}", cwd=self.origin)
 
 
 class Resync(Repo):
-    def test_behind_main_with_a_clean_merge_merges_checks_and_pushes(self) -> None:
+    def test_behind_main_with_a_clean_merge_merges_and_pushes(self) -> None:
         got = self.resync()
         self.assertEqual(got.why, "")
         main = sh("git", "rev-parse", "origin/main", cwd=self.main)
@@ -127,7 +126,7 @@ class Resync(Repo):
 
     def test_no_worktree_merges_without_one_and_pushes(self) -> None:
         sh("git", "worktree", "remove", "--force", str(self.wt), cwd=self.main)
-        self.assert_merged_here(self.resync([("fast check", ["false"])]), f"{BRANCH} has no worktree on this Mac")
+        self.assert_merged_here(self.resync(), f"{BRANCH} has no worktree on this Mac")
 
     def test_a_dirty_worktree_is_left_as_is_and_the_merge_is_pushed(self) -> None:
         (self.wt / "b.txt").write_text("half done\n", encoding="utf-8")
@@ -183,7 +182,7 @@ class Resync(Repo):
         self.assertEqual(self.remote_tip(), got.head)
 
     def test_never_on_main(self) -> None:
-        got = land_resync.Resync(self.git, steps=lambda: OK_STEPS)("main", self.head)
+        got = land_resync.Resync(self.git)("main", self.head)
         self.assertIn("land never resyncs main", got.why)
 
     def test_never_in_the_main_checkout(self) -> None:
@@ -191,12 +190,6 @@ class Resync(Repo):
         sh("git", "checkout", "-q", BRANCH, cwd=self.main)
         self.assert_merged_here(self.resync(), "main checkout, which land never merges in")
         self.assertEqual(sh("git", "rev-parse", "HEAD", cwd=self.main), self.head)
-
-    def test_a_failed_fast_check_stops_and_pushes_nothing(self) -> None:
-        got = self.resync([("make static", ["false"])])
-        self.assertIn("make static failed after the merge (exit 1)", got.why)
-        self.assertIn("not pushed", got.why)
-        self.assertEqual(self.remote_tip(), self.head)
 
     def test_the_dry_run_prints_the_decision_and_changes_nothing(self) -> None:
         got = land_resync.plan(self.git, BRANCH, self.head)

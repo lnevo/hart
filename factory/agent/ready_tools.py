@@ -60,9 +60,6 @@ REGENERATE: tuple[Step, ...] = (
         only_if_changed="factory/agent/report_cards_v2.toml",
     ),
 )
-# why: owner 12-20 Q4, each check in one place; CI's guards and check.sh hold manifest, mypy, habits, py-sizes, ruff
-# why: and the static jobs, so make ready runs none of them (tests pass their own checks)
-CHECKS: tuple[Step, ...] = ()
 # why: check.sh's {python}; pypdf, which the public text check needs for the PDFs, is in this venv only
 HOPS_PY = "ops/hart-ops/.venv/bin/python"
 # why: the guard cut (owner Q2): the R26 check stops make ready; boundaries runs in CI's guards only (lead 12-21)
@@ -365,7 +362,6 @@ class Tools:
     pr_kind: Callable[[Path], str] = default_pr_kind
     private_gate: Callable[[Path], str] = default_private_gate
     regenerate: Sequence[Step] = REGENERATE
-    checks: Sequence[Step] = CHECKS
     ux_changed: Step | None = UX_CHANGED
     light: Sequence[Step] = LIGHT  # why: on the Mac only, after the ux changed pages
     log_dir: Path = LOG_DIR

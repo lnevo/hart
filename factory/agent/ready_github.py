@@ -268,27 +268,7 @@ def timed(tools: Tools, step: Step, touched: set[str], run: Callable[[Sequence[S
         return run([step])
 
 
-def run_checks(
-    repo: Path,
-    tools: Tools,
-    steps: Sequence[Step],
-    touched: set[str],
-    local: Callable[[Sequence[Step]], object],
-) -> None:
-    # why: D1220-2b96 A; the fast checks run on the Mac; no unit tests run here, CI's shards run them once
-    due = [s for s in steps if is_due(s, touched)]
-    failed: list[str] = []
-    for step in due:  # why: one sub-step row per check or test command (run_progress.Steps.sub)
-        try:
-            with tools.substep(step.name):
-                local([step])
-        except Failures as exc:
-            failed.extend(exc.parts)
-    if failed:
-        raise Failures(failed)
-
-
-# why: lane FC; CHECKS, ux pages and light steps all run; one ReadyError names every failure
+# why: lane FC; ux pages and light steps all run; one ReadyError names every failure
 def fast_checks(repo: Path, tools: Tools, touched: set[str], local: Callable[[Sequence[Step]], object]) -> None:
     failed: list[str] = []
 
@@ -300,7 +280,6 @@ def fast_checks(repo: Path, tools: Tools, touched: set[str], local: Callable[[Se
         except ReadyError as exc:
             failed.append(str(exc))
 
-    attempt(lambda: run_checks(repo, tools, tools.checks, touched, local))
     if tools.ux_changed:
         attempt(lambda: timed(tools, tools.ux_changed, touched, local))
     if failed:

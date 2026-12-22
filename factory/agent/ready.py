@@ -16,7 +16,7 @@ Run at the top of an agent worktree (under .claude/worktrees/); each step stops 
 3. Merge the branch's own origin tip when HEAD lacks it (update-branch), then `origin/main` only when both changed a
    shared file (merging.md). A conflict aborts, stops and writes a friction event (events.py).
 4. After the merge, fast_checks runs the ux changed pages as warnings, then public text (R26), which stops the run.
-5. Each check runs in one place (owner 12-20 Q4): CHECKS is empty, as CI's guards and check.sh hold ruff, mypy,
+5. Each check runs in one place (owner 12-20 Q4): CI's guards and check.sh hold ruff, mypy,
    boundaries, the ratchets and the static jobs, and the unit tests run once, in GitHub's check.
 6. Commit changed regenerated outputs by name; push to the branch's own name (`-u`, never forced) unless origin moved.
 7. The gate, in one line. REMOTE=1 runs `make remote CMD="./factory/check.sh"`, logged to LOG_DIR; it must end ALL
@@ -98,7 +98,6 @@ from worktree_busy import AGENT_LOCK, HART_LOCK, WAS  # noqa: E402
 from ready_tools import (  # noqa: E402,F401
     BASE_KEY,
     BRANCH,
-    CHECKS,
     GH_ALLOWED,
     LOG_DIR,
     PRIVATE_GATE,
@@ -558,7 +557,7 @@ def commit_and_check(repo: Path, tools: Tools, req: Request, branch: str, attrib
         return run_steps(repo, steps, touched, tools.say, tools.note)
 
     outputs = [o for step in tools.regenerate for o in timed(tools, step, touched, regen)]
-    # why: committed before the checks, so they check the tree that is pushed (run_checks)
+    # why: committed before the checks, so they check the tree that is pushed
     changed = [p for p in dict.fromkeys(outputs) if lines(git(repo, "status", "--porcelain", "--", p))]
     if changed:
         with tools.substep("commit-regenerated"):

@@ -160,7 +160,6 @@ class ReadyCase(unittest.TestCase):
             pr_kind=lambda repo: self.kind,
             private_gate=lambda repo: self.gate,
             regenerate=(R.Step("gen", ("python3", "-c", "open('gen.txt','w').write('made\\n')"), ("gen.txt",)),),
-            checks=(R.Step("ok", ("true",)),),
             light=(),
             log_dir=self.tmp / "logs",
             say=lambda text: None,

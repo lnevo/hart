@@ -60,7 +60,7 @@ class Ships(ReadyCase):
             "body", ("python3", "-c", f"import os; open({str(seen)!r}, 'w').write(os.environ['{R.BODY_ENV}'])")
         )
         with mock.patch.dict(os.environ, {}):
-            self.ship(body="AGENTS.md grows: a new safety line", checks=(echo,))
+            self.ship(body="AGENTS.md grows: a new safety line", light=(echo,))
         # why: a new Unowned PR's body also gets its branch topic's Proposed line (D1214-d939)
         self.assertEqual("AGENTS.md grows: a new safety line\n\nProposed: topic", seen.read_text())
 
@@ -72,11 +72,11 @@ class Ships(ReadyCase):
             "body", ("python3", "-c", f"import os; open({str(seen)!r}, 'w').write(os.environ['{R.BODY_ENV}'])")
         )
         with mock.patch.dict(os.environ, {}):
-            self.ship(body="Second.", checks=(echo,))
+            self.ship(body="Second.", light=(echo,))
         self.assertEqual("First.\nAGENTS.md grows: R43\n\nSecond.", seen.read_text())
         with mock.patch.dict(os.environ, {}):
             self.change(text="again\n")
-            self.ship(body="", checks=(echo,))
+            self.ship(body="", light=(echo,))
         self.assertIn("AGENTS.md grows: R43", seen.read_text())
 
     def test_the_body_env_is_put_back_after_the_checks(self) -> None:
@@ -417,7 +417,7 @@ class MsgFile(ReadyCase):
     def test_the_report_cards_gate_is_left_to_ci(self) -> None:
         # why: lane D (D1214-636a); CI's report-cards job runs report_cards_gate.py on every PR with main's cache
         tools = R.Tools()
-        steps = [*tools.regenerate, *tools.checks, *tools.light, tools.ux_changed]
+        steps = [*tools.regenerate, *tools.light, tools.ux_changed]
         self.assertEqual([], [s.name for s in steps if s and "factory/agent/report_cards_gate.py" in s.argv])
         self.assertIn("report_cards_gate.py: the report cards gate (R59) runs in CI", R.ci_skip_line(False))
 
