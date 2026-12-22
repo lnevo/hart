@@ -265,7 +265,7 @@ class LanderGate(unittest.TestCase):
 
     def test_each_merged_tree_check_writes_a_land_row_ran_or_hit(self) -> None:
         log = self.tmp / "timings.tsv"
-        with mock.patch.dict(os.environ, {"HART_STEP_TIMINGS_LOG": str(log)}):
+        with mock.patch.dict(os.environ, {"HART_STEP_TIMINGS_LOG": str(log), "HART_TIMINGS_HOST": ""}):
             self.run_land(FakeGitHub(), land_conflict.GuardRun(True, seconds=21))
             self.run_land(FakeGitHub(), land_conflict.GuardRun(True, note="x", ran=False))
             self.run_land(FakeGitHub(), land_conflict.GuardRun(False, "guard(s) failed", ("py-sizes",), seconds=9))

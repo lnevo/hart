@@ -155,8 +155,37 @@ def end_run() -> None:
     os.environ.pop(RUN_ENV, None)
 
 
+OSRELEASE = Path("/proc/sys/kernel/osrelease")  # why: holds "microsoft" under WSL (the Windows box's runs)
+# why: Claude Code sets CLAUDE_CODE_REMOTE=true in a cloud session; the repo has no other cloud signal
+CLOUD_ENV = "CLAUDE_CODE_REMOTE"
+# why: set, HART_TIMINGS_HOST names the host (mac, windows or cloud; any other value is none); tests pin it
+HOST_ENV = "HART_TIMINGS_HOST"
+HOSTS = ("mac", "windows", "cloud")
+
+
+def host(env: Mapping[str, str] | None = None, platform: str | None = None, release: str | None = None) -> str:
+    # why: the machine a row's step ran on, the detail word host=; "" when it is none of the three (never guessed)
+    env = os.environ if env is None else env
+    if HOST_ENV in env:
+        return env[HOST_ENV].strip() if env[HOST_ENV].strip() in HOSTS else ""
+    if env.get(CLOUD_ENV, "").strip().lower() not in ("", "0", "false"):
+        return "cloud"
+    if release is None:
+        try:
+            release = OSRELEASE.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            release = ""
+    platform = sys.platform if platform is None else platform
+    if env.get("WSL_DISTRO_NAME") or "microsoft" in release.lower() or platform in ("win32", "cygwin", "msys"):
+        return "windows"
+    return "mac" if platform == "darwin" else ""
+
+
 def extras(runner: str, step: str, detail: str = "", cpu: float | None = None) -> str:
     # why: columns 8 to 12 of a row: via (empty), tests run (make ready's tests step only), 1-minute load, detail (k=v words), CPU seconds; timings.parse_line drops them
+    # why: the detail always ends with host=mac|windows|cloud when host() knows it (step_timings.sh's rows too)
+    if where := host():
+        detail = f"{detail} host={where}".strip()
     tail = "" if cpu is None else f"\t{cpu:.1f}"
     if runner != "ready":
         return (f"\t\t\t\t{detail}" if detail or tail else "") + tail

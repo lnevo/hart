@@ -163,7 +163,7 @@ class WinRunWaitRow(unittest.TestCase):
         )
 
     def row(self, log: Path, mac: str, **env: str) -> list[str]:
-        full = {**os.environ, "HART_STEP_TIMINGS_LOG": str(self.tsv), **env}
+        full = {**os.environ, "HART_STEP_TIMINGS_LOG": str(self.tsv), "HART_TIMINGS_HOST": "", **env}
         subprocess.run(["/bin/bash", str(self.script), str(log), mac], check=True, env=full, timeout=30)
         return self.tsv.read_text(encoding="utf-8").splitlines()[-1].split("\t")
 
@@ -179,6 +179,14 @@ class WinRunWaitRow(unittest.TestCase):
             cols = self.row(Path("/dev/null"), "0")
         self.assertEqual((cols[2], cols[3], cols[10]), ("win-slot", "0", ""))
         self.assertFalse(self.waits.exists())
+
+    def test_the_row_names_the_host_after_the_run_word(self) -> None:
+        self.assertEqual(
+            self.row(Path("/dev/null"), "0", HART_RUN_ID="r2", HART_TIMINGS_HOST="mac")[10], "run=r2 host=mac"
+        )
+        env = {k: v for k, v in os.environ.items() if k != "HART_RUN_ID"}
+        with mock.patch.dict(os.environ, env, clear=True):
+            self.assertEqual(self.row(Path("/dev/null"), "0", HART_TIMINGS_HOST="cloud")[10], "host=cloud")
 
 
 class WinRunRuff(unittest.TestCase):

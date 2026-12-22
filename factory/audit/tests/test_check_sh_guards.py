@@ -267,6 +267,7 @@ class CheckShGuardsTest(unittest.TestCase):
             self.assertIn("--- habits FAILED", in_ci.stdout)
 
     def guard_rows(self, log: Path, **env: str) -> list[list[str]]:
+        env = {"HART_TIMINGS_HOST": "", **env}  # host column only when a test names one
         done = self.run_check(HART_STEP_TIMINGS_LOG=str(log), CHECK_ONLY="^(habits|ruff|one)$", **env)
         self.assertIn("--- ruff", done.stdout, done.stdout + done.stderr)
         rows = [line.split("\t") for line in log.read_text(encoding="utf-8").splitlines()] if log.exists() else []
@@ -287,6 +288,8 @@ class CheckShGuardsTest(unittest.TestCase):
                     ["skipped", "cold", folder], self.guard_rows(log, **stamps)[0][2:], "ruff passed on this tree"
                 )
                 self.assertEqual([], self.guard_rows(log, CI="true"))
+                on_mac = self.guard_rows(log, FAIL_GUARDS="habits", HART_TIMINGS_HOST="mac", **stamps)
+                self.assertEqual(["host=mac", "host=mac"], [r[-1] for r in on_mac], on_mac)
         finally:
             (self.s.repo / "factory/pipeline/step_timings.sh").unlink()
 

@@ -29,8 +29,8 @@ class TimedRun(unittest.TestCase):
         self.dir = Path(tmp.name)
         self.log = self.dir / "log.tsv"
 
-    def run_script(self, *cmd: str, cache: str | None = None) -> subprocess.CompletedProcess[str]:
-        env = {**os.environ, "HART_STEP_TIMINGS_LOG": str(self.log)}
+    def run_script(self, *cmd: str, cache: str | None = None, **extra: str) -> subprocess.CompletedProcess[str]:
+        env = {**os.environ, "HART_STEP_TIMINGS_LOG": str(self.log), **extra}
         if cache is not None:
             env["SCHEMATIC_CACHE"] = cache
         return subprocess.run(
@@ -60,10 +60,19 @@ class TimedRun(unittest.TestCase):
         self.assertEqual(self.run_script(sys.executable, "-c", "pass", cache="").returncode, 0)
         row = self.log.read_text(encoding="utf-8").splitlines()[0].split("\t")
         # why: Linux has resource; the CPU is column 11 and older readers stop at 8 columns, so the row still parses
-        expected = 12 if run_progress.resource is not None else 7
+        expected = 12 if run_progress.resource is not None else 11 if run_progress.host() else 7
         self.assertEqual(len(row), expected)
         if expected == 12:
             self.assertGreaterEqual(float(row[11]), 0.0)
+
+    def test_a_row_names_the_host_in_its_detail_and_leaves_via_empty(self) -> None:
+        self.assertEqual(
+            self.run_script(sys.executable, "-c", "pass", cache="", HART_TIMINGS_HOST="windows").returncode, 0
+        )
+        self.assertEqual(self.run_script(sys.executable, "-c", "pass", cache="", HART_TIMINGS_HOST="").returncode, 0)
+        rows = [line.split("\t") for line in self.log.read_text(encoding="utf-8").splitlines()]
+        self.assertEqual((rows[0][7], rows[0][10]), ("", "host=windows"))
+        self.assertNotIn("host=", rows[1][10] if len(rows[1]) > 10 else "")
 
     def test_a_missing_command_or_bad_usage_is_a_clear_exit(self) -> None:
         self.assertEqual(self.run_script("no-such-command-here").returncode, 127)

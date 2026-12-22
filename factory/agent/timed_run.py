@@ -48,7 +48,7 @@ def add_row(runner: str, step: str, took: run_progress.Took, result: str, mode: 
         with log.open("a", encoding="utf-8") as out:
             out.write(
                 f"{stamp}\t{runner}\t{run_progress.slug(step)}\t{took.seconds:.0f}\t{result}\t{mode}\t{Path.cwd().name}"
-                f"{run_progress.extras(runner, step, cpu=took.cpu) if took.cpu is not None else ''}\n"
+                f"{run_progress.extras(runner, step, cpu=took.cpu)}\n"
             )
     except OSError:
         return

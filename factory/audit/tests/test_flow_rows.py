@@ -34,6 +34,13 @@ def stamp(ago: float) -> str:
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - ago))
 
 
+def setUpModule() -> None:
+    # why: rows end with host=<this machine> otherwise (run_progress.host); these tests compare whole rows and details
+    pin = mock.patch.dict(os.environ, {"HART_TIMINGS_HOST": ""})
+    pin.start()
+    unittest.addModuleCleanup(pin.stop)
+
+
 class Case(unittest.TestCase):
     def setUp(self) -> None:
         tmp = tempfile.TemporaryDirectory()
