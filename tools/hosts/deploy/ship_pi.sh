@@ -32,6 +32,7 @@ fi
 PI_STEP=0   # 1 until the Pi step is done: PanelPro quit for this deploy comes back on any way out
 DROP_PENDING=0   # 1 while the Pi holds an unapplied drop (PI_DROP): any way out before the apply removes it
 on_exit() {
+  deploy_phase_end "$?"
   if [[ "$PI_STEP" -eq 1 ]]; then
     PI_STEP=0
     pi_restart_if_due
@@ -64,6 +65,8 @@ push_rsync() {
 pi_quit_for_deploy
 
 echo "Deploy → Pi ($PI_HOST) via rsync..."
+# Each phase is a row in the step-timings log (deploy_phase, timing.sh) in a run that holds the deploy lock.
+deploy_phase pi-rsync
 PI_DROP="/tmp/hart-deploy.dry-run"
 if [[ "$DRY_RUN" -eq 0 ]]; then
   PI_DROP="$(ssh_pi "mktemp -d /tmp/hart-deploy.XXXXXX")"
@@ -71,14 +74,17 @@ if [[ "$DRY_RUN" -eq 0 ]]; then
 fi
 push_rsync "$STAGE" "${PI_HOST}:${PI_DROP}/"
 if [[ "$DRY_RUN" -eq 0 ]]; then
+  deploy_phase pi-recheck
   check_pi_unpulled
   # The owner may have taken the layout during the transfer: PanelPro's restart is refused then, so apply nothing.
   "$ROOT/tools/hosts/operating.sh" guard "applying the package on the Pi" || exit $?
+  deploy_phase pi-apply
   DROP_PENDING=0   # the apply removes the drop itself
   # JMRI_USERFILES: the apply installs where the panel paths and the stamp say (HART_PI_USERFILES).
   # HART_PI_PROFILE: the profile whose saved panel window sizes it sets (load_env.sh).
   ssh_pi "HART=${PI_DROP} JMRI_USERFILES='${PI_USERFILES}' HART_PI_PROFILE='${HART_PI_PROFILE}' HART_OVERWRITE_OPS=${HART_OVERWRITE_OPS} bash ${PI_DROP}/cats/scripts/pi/apply_hart_package_local.sh"
 fi
 echo "Pi deploy done."
+deploy_phase pi-restart
 PI_STEP=0
 pi_restart_if_due

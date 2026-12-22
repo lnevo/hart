@@ -53,7 +53,7 @@ class DeployScriptTest(unittest.TestCase):
             "import pathlib, sys\n(pathlib.Path(__file__).resolve().parents[3] / 'built').touch()\nsys.exit(7)\n"
         )
         (repo / "tools/hosts/deploy").mkdir(parents=True)
-        for name in ("ci_pass.py", "ci_wait.py", "site_wait.py", "site_wait.csv"):
+        for name in ("ci_pass.py", "ci_wait.py", "site_wait.py", "site_wait.csv", "timing.sh"):
             shutil.copy(CI_PASS.parent / name, repo / "tools/hosts/deploy" / name)
         link = repo / HOLDS.relative_to(hartlib.root.REPO_ROOT)
         link.parent.mkdir(parents=True)
@@ -683,6 +683,68 @@ exit 1
         first, second = self.rsyncs()
         self.assertIn("--exclude=/data/", first)
         self.assertIn("--include=*.json", second)
+
+    def timed(self) -> Path:
+        # why: step-timings rows (tools/hosts/deploy/timing.sh, wiki/projects/timings.md T4b): their writer and the
+        # why: end row's events.py in the repo; events and rows go to this test's folder, never the shared log
+        for rel in ("factory/pipeline/step_timings.sh", "factory/agent/events.py"):
+            dest = self.repo / rel
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.symlink_to(hartlib.root.REPO_ROOT / rel)
+        log = self.tmp / "timings.tsv"
+        env = {"HART_EVENTS_DIR": str(self.tmp / "events"), "HART_STEP_TIMINGS_LOG": str(log)}
+        patch = unittest.mock.patch.dict(os.environ, {**env, "HART_RSYNC": str(self.bin / "rsync")})
+        patch.start()
+        self.addCleanup(patch.stop)
+        return log
+
+    def rows(self, log: Path) -> list[tuple[str, str, str]]:
+        lines = log.read_text().splitlines() if log.exists() else []
+        return [(cols[1], cols[2], cols[4]) for cols in (line.split("\t") for line in lines)]
+
+    def test_a_deploy_stopped_at_the_build_writes_its_phases_and_the_whole_deploy(self):
+        log = self.timed()
+        done = self.deploy()
+        self.assertEqual(done.returncode, 7, done.stderr)
+        self.assertEqual(
+            [
+                ("deploy", "start", "ok"),
+                ("deploy-site", "gate-main", "ok"),
+                ("deploy-site", "gate-ci-wait", "ok"),
+                ("deploy-site", "build", "failed"),
+                ("deploy", "site", "failed"),
+            ],
+            self.rows(log),
+        )
+
+    def test_a_held_deploy_lock_writes_no_rows(self):
+        log = self.timed()
+        self.hold(self.other_deploy())
+        self.assertEqual(self.deploy().returncode, 3)
+        self.assertEqual([], self.rows(log))
+
+    def test_a_finished_deploy_writes_each_phase_ok_and_the_whole_deploy(self):
+        log = self.timed()
+        scripts = self.repo / "www" / "scripts"
+        (scripts / "prepare_site.py").write_text("import pathlib, sys\npathlib.Path(sys.argv[1]).mkdir()\n")
+        (scripts / "check_portal_build.py").write_text(
+            "import sys\nopen(sys.argv[sys.argv.index('--manifest') + 1], 'w').write('{}')\n"
+        )
+        rsync = self.bin / "rsync"
+        rsync.write_text(f'#!/bin/sh\necho "rsync $*" >>"{self.tmp}/network.log"\nexit 0\n')
+        done = self.deploy()
+        self.assertEqual(done.returncode, 0, done.stderr)
+        phases = ("gate-main", "gate-ci-wait", "build", "check", "rsync", "record")
+        self.assertEqual(
+            [("deploy", "start", "ok"), *[("deploy-site", p, "ok") for p in phases], ("deploy", "site", "ok")],
+            self.rows(log),
+        )
+
+    def test_the_portal_writes_no_rows(self):
+        log = self.timed()
+        self.portal_stubs()
+        self.assertEqual(self.portal_run().returncode, 0)
+        self.assertEqual([], self.rows(log))
 
 
 if __name__ == "__main__":

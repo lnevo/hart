@@ -46,6 +46,7 @@ TRIAL=""        # the trial staging folder, when it is not kept
 # RESTART (common.sh) is 1 once a host answered: a PanelPro quit for this deploy comes back if a later check stops the run
 on_exit() {
   local rc=$?
+  deploy_phase_end "$rc"
   [[ -z "$TRIAL" ]] || rm -rf "$TRIAL"
   [[ -z "${AUTOPULL_KEPT_FILE:-}" ]] || rm -f "$AUTOPULL_KEPT_FILE"
   if [[ "$RESTART" -eq 1 && "$rc" -ne 0 ]]; then
@@ -57,6 +58,8 @@ on_exit() {
 trap on_exit EXIT
 
 # ---- G0: before anything (no ssh) ----
+# Each group of gates is a row in the step-timings log (deploy_phase, timing.sh) in a run that holds the deploy lock.
+deploy_phase gate-g0-main
 refuse_before_changing
 # Settings defaults.env holds no real value for (hart_need in load_env.sh, ruling R26): both packages carry the broker.
 if [[ "$DO_PI" -eq 1 || "$DO_WIN" -eq 1 ]]; then
@@ -102,12 +105,14 @@ fi
 ssh_mux_open
 
 # ---- G1: one ssh no-op to each host named (preflight_hosts, common.sh); a dry run and --stage-only skip it ----
+deploy_phase gate-g1-ssh
 if [[ "$DRY_RUN" -eq 0 ]]; then
   preflight_hosts
   [[ "$DO_PI" -eq 0 ]] || RESTART=1
 fi
 
 # ---- G2: the Pi's unpulled files (check_pi_unpulled, common.sh) ----
+deploy_phase gate-g2-unpulled
 if [[ "$DO_PI" -eq 1 && "$DRY_RUN" -eq 0 ]]; then
   check_pi_unpulled
 fi
@@ -136,6 +141,7 @@ g4_covered_by_ci() {
   esac
 }
 
+deploy_phase gate-g3-g4-tables
 # Asked once, for G3 and G4. A redeploy does not ask: it runs G3, and G4's own branch below says why it does not.
 TABLES_BUILD="$ROOT/jmri/build/schematic/build_tables.py"
 ci_covered=0
@@ -192,6 +198,7 @@ elif [[ -n "$TABLES" && -f "$TABLES_BUILD" ]]; then
   fi
 fi
 # ---- G5 ----
+deploy_phase gate-g5-g6-checks
 if [[ -n "$TABLES" ]] && ! "$PY" "$ROOT/jmri/layouts/hart/scripts/disable_digicon_sml_in_tables.py" --check --panel "$TABLES"; then
   echo "STOP: a Digicon mast's Signal Mast Logic is stored enabled in tables.xml; run python3 jmri/build/schematic/build_tables.py and commit, then deploy. Nothing was sent to any host." >&2
   exit 1
@@ -206,6 +213,7 @@ fi
 
 # ---- G7: the package builds. stage.sh builds it into --stage-dir (kept: the run ships that same folder, so the
 # package is built once) or, run alone, into a folder that is thrown away. ----
+deploy_phase gate-g7-build
 if [[ ( "$DO_PI" -eq 1 || "$DO_WIN" -eq 1 ) && "$DRY_RUN" -eq 0 ]]; then
   if [[ -n "$KEEP_DIR" ]]; then
     stage_to="$KEEP_DIR"
@@ -224,6 +232,7 @@ if [[ ( "$DO_PI" -eq 1 || "$DO_WIN" -eq 1 ) && "$DRY_RUN" -eq 0 ]]; then
 fi
 
 # ---- G8: Windows can take the package (check_windows_can_take_package, common.sh; nothing in a dry run) ----
+deploy_phase gate-g8-win
 check_windows_can_take_package
 RESTART=0
 exit 0

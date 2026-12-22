@@ -101,12 +101,17 @@ PI_STEP=0      # 1 from the checks passing until ship_pi.sh takes over: PanelPro
 SHIPPING=0     # 1 once the Pi or Windows copy starts: only then is there a deploy event for the status portal
 on_exit() {
   local code=$?
+  deploy_phase_end "$code"
   [[ -z "$STAGE_DIR" ]] || rm -rf "$STAGE_DIR"
+  local hosts=""; [[ "$DO_PI" -eq 0 ]] || hosts="pi"; [[ "$DO_WIN" -eq 0 ]] || hosts="${hosts:+$hosts+}win"
   if [[ "$SHIPPING" -eq 1 ]]; then
     # The status portal's deploy event (ADR-040 amendment of 2026-11-30); a failure to write it never changes the deploy's exit.
-    local hosts=""; [[ "$DO_PI" -eq 0 ]] || hosts="pi"; [[ "$DO_WIN" -eq 0 ]] || hosts="${hosts:+$hosts+}win"
     "$PY" "$ROOT/factory/agent/events.py" deploy "layout deploy to $hosts exit $code" \
       "host=$hosts" "exit=$code" "commit=${DEPLOY_COMMIT:-}" "branch=${DEPLOY_BRANCH:-}" 2>/dev/null || true
+  elif [[ "$DEPLOY_LOCK" -eq 1 ]]; then
+    # No deploy event before a copy to a host starts, so the whole deploy's step-timings row is written here (timing.sh).
+    hosts="${hosts:-mac}"
+    deploy_whole "${hosts/+/-}" "$code"
   fi
   if [[ "$PI_STEP" -eq 1 ]]; then
     PI_STEP=0
@@ -118,11 +123,14 @@ on_exit() {
 # One deploy at a time, the website's included (ML-L2): the lock is first-come, and a held lock stops the run here,
 # naming its holder. Checks, staging and dry runs send nothing and take no lock.
 DEPLOY_LOCK=0
+export HART_DEPLOY_TIMED=0   # why: only a run that holds the lock writes step-timings rows (timing.sh), its steps too
 if [[ -z "$STAGE_ONLY" && "$CHECK_ONLY" -eq 0 && "$DRY_RUN" -eq 0 ]]; then
   "$PY" "$ROOT/factory/agent/holds.py" deploy-take --pid $$ --what "layout deploy" --where "$ROOT" || exit $?
   DEPLOY_LOCK=1
+  HART_DEPLOY_TIMED=1
 fi
 trap on_exit EXIT
+deploy_phase gate
 if [[ -z "$STAGE_ONLY" ]]; then
   ssh_mux_open
 fi
@@ -169,8 +177,9 @@ fi
 
 # 3. JMRI on the Pi quit, then the Mac, then the Pi, then Windows (Windows is kept matching the Pi, so the Pi step runs
 # first). A JMRI on the Pi that cannot be quit stops the run here, before anything is installed or sent (common.sh).
-[[ "$DO_PI" -eq 0 ]] || pi_quit_for_deploy
+[[ "$DO_PI" -eq 0 ]] || { deploy_phase pi-quit; pi_quit_for_deploy; }
 if [[ "$DO_MAC_WEB" -eq 1 && "$DRY_RUN" -eq 0 ]]; then
+  deploy_phase mac
   bash "$DEPLOY_STEPS/ship_mac.sh"
 fi
 ship_flags=()
@@ -178,11 +187,13 @@ ship_flags=()
 if [[ "$DO_PI" -eq 1 ]]; then
   PI_STEP=0   # ship_pi.sh brings PanelPro back itself, also when it fails
   [[ "$DRY_RUN" -eq 1 ]] || SHIPPING=1
+  deploy_phase pi
   bash "$DEPLOY_STEPS/ship_pi.sh" ${ship_flags[@]+"${ship_flags[@]}"} "$STAGE_DIR/pi"
   export HART_PI_DONE=1
 fi
 if [[ "$DO_WIN" -eq 1 ]]; then
   [[ "$DRY_RUN" -eq 1 ]] || SHIPPING=1
+  deploy_phase win
   bash "$DEPLOY_STEPS/ship_win.sh" ${ship_flags[@]+"${ship_flags[@]}"} "$STAGE_DIR/win"
 fi
 
