@@ -54,9 +54,24 @@ class PlanChecks(unittest.TestCase):
     def out_of(self, _repo: Path, argv: tuple[str, ...], _what: str) -> str:
         return {P.PRIVATE_JOBS: self.jobs, P.JOB_LINES: self.lines}[argv]
 
-    def check(self) -> None:
-        with mock.patch.object(P, "out_of", self.out_of), mock.patch.object(P, "PY", PY):
+    def check(self, subs: tuple[str, ...] = ("true",)) -> None:
+        with (
+            mock.patch.object(P, "out_of", self.out_of),
+            mock.patch.object(P, "PY", PY),
+            mock.patch.object(P, "SUBMODULES", subs),
+        ):
             P.plan_checks(self.repo, self.said.append)
+
+    def test_the_submodules_are_checked_out_in_this_checkout_first(self) -> None:
+        # why: an Agent-tool worktree has no schematic-maps submodule until something checks it out (#3057)
+        self.check((PY, "-c", "import sys, pathlib; pathlib.Path(sys.argv[1], 'subs-ran').write_text(sys.argv[1])"))
+        self.assertEqual(str(self.repo), (self.repo / "subs-ran").read_text())
+        self.assertEqual("plan checks: 3 passed with the plan file", self.said[-1])
+
+    def test_a_failed_submodule_checkout_is_said_and_the_checks_still_run(self) -> None:
+        self.check((PY, "-c", "import sys; sys.exit('no network')"))
+        self.assertIn("the submodules could not be checked out: no network", self.said[0])
+        self.assertEqual("plan checks: 3 passed with the plan file", self.said[-1])
 
     def test_a_targeted_run_passes_and_names_every_step(self) -> None:
         self.check()
