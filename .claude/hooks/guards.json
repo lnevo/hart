@@ -59,6 +59,13 @@
       "programs": ["make", "mac_launch.sh"]
     },
     {
+      "id": "subagent-land",
+      "decision": "a subagent, named or unnamed (the payload carries an agent_id), runs make land, make land-wait, make takeover, land.py, takeover_ship.py or lanes.py takeover; the lead lands",
+      "ruling": ["R52", "R81"],
+      "runs": "hook",
+      "programs": ["make", "land.py", "takeover_ship.py", "lanes.py"]
+    },
+    {
       "id": "gh-write",
       "decision": "a subagent merges or approves a pull request, changes the repo or a release, or writes through gh api",
       "ruling": ["R52", "owner-q1-2026-12-20"],
