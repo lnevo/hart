@@ -118,6 +118,12 @@ name = "source"
 paths = ["site/briefing/index.html"]
 source = ["www/data/briefing.json"]
 
+# source: the no-JS chart on /railroads/ is built from data/chartiers-lineage.json, so it may differ when the PR's diff touches it.
+[[kind]]
+name = "source"
+paths = ["site/railroads/index.html"]
+source = ["www/data/chartiers-lineage.json"]
+
 # source: the printed Operator Primer is built from operator_primer.json, so it may differ when the PR's diff touches
 # that file or the builder; otherwise its zip members must match (a source kind compares an Office file as the zip kind
 # does, since the builder stamps each member with the clock). Ahead of the zip kind, since the first kind whose glob
