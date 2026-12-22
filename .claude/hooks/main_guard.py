@@ -50,6 +50,7 @@ import block_log  # noqa: E402
 import hook_git  # noqa: E402
 import private_paths  # noqa: E402
 import shell_parse  # noqa: E402
+import wait_loop  # noqa: E402
 import yardmaster  # noqa: E402
 from block_log import Guard, Rule, refuse  # noqa: E402
 from shell_parse import SimpleCommand  # noqa: E402
@@ -160,7 +161,7 @@ RULES = {
         "kill <PID> (pgrep -fl <your worktree path> lists yours)",
     ),
 }
-GUARD = Guard("main_guard", RULES | private_paths.RULES)
+GUARD = Guard("main_guard", RULES | private_paths.RULES | wait_loop.RULES)
 PKILL_FULL = re.compile(r"-[a-zA-Z0-9]*f[a-zA-Z0-9]*")
 PKILL_VALUE_OPTS = {
     "-P",
@@ -606,6 +607,7 @@ def repo_problem(command: str, cwd: str, project: str) -> Found | None:
 def line_problems(command: str, cwd: str = "") -> Iterator[Found]:
     try:
         commands = acts.commands(command)
+        loop = wait_loop.problem(command)
     except shell_parse.TooDeep:
         yield "nested-shells", ""
         return
@@ -613,6 +615,8 @@ def line_problems(command: str, cwd: str = "") -> Iterator[Found]:
     yield from (found for cmd in commands if (found := kill_problem(cmd, top)))
     if found := private_paths.problem(command, commands):
         yield found
+    if loop:
+        yield loop
 
 
 def line_problem(command: str, cwd: str = "") -> Found | None:

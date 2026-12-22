@@ -1112,6 +1112,17 @@ path = ".claude/hooks/shell_loops.py"
 desc = "The values a `for NAME in a b c` loop gives NAME inside its own do ... done, for shell_parse.spelled_commands: subagent_guard then checks the body once per word, as if each command were typed out. It resolves only a list of plain words (no $, glob, brace or blank) and a NAME the line sets nowhere else (no assignment, read, unset, printf -v, ${NAME:=x}, same-name inner loop), in a line with no eval, source or `.`; a use before `for` or after `done` keeps $NAME, and a body with more than MAX_CHOICES (64) combinations stays unresolved. Tests: factory/audit/tests/test_guards_loops.py."
 
 [[node]]
+id = ".claude/hooks/wait_loop.py"
+label = "wait_loop.py"
+kind = "generator"
+status = "live"
+path = ".claude/hooks/wait_loop.py"
+desc = "main_guard.py's wait-loop-self-match rule: finds a while or until loop (condition or body) that runs pgrep -f or pkill -f, which match the loop's own shell (the Bash tool runs the line as bash -c '<line>'), so the loop never ends. Reads $(...), backticks, a shell's -c text and heredoc, and eval or watch text; a line the scanner cannot split is read by a rough pattern. A for loop and a name-only pgrep pass. Tests: factory/audit/tests/test_guards_wait_loop.py."
+links = [
+  { to = ".claude/hooks/main_guard.py", label = "imports" },
+]
+
+[[node]]
 id = ".claude/hooks/block_log.py"
 label = "block_log.py"
 kind = "generator"

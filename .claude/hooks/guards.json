@@ -108,6 +108,13 @@
       "programs": ["killall", "pkill"]
     },
     {
+      "id": "wait-loop-self-match",
+      "decision": "waits in a while or until loop on pgrep -f or pkill -f, which match the loop's own shell, so the loop never ends",
+      "ruling": ["R14"],
+      "runs": "hook",
+      "programs": ["pgrep", "pkill"]
+    },
+    {
       "id": "nested-shells",
       "decision": "fails closed: the line nests shells deeper than the guards above can read",
       "ruling": ["R74"],
