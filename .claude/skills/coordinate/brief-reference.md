@@ -14,7 +14,7 @@ Test the error paths. Check your whole diff against these five before reporting.
 
 ## Checks
 
-Single tests while iterating; CI runs the static checks; `make static` (about 20 s) is an optional local run, and `make ready` runs only the public-text check ([`merging.md`](merging.md), "No failed PRs"). Never a local full `./factory/check.sh`. Take timings from logs, not re-runs. The static checks enforce: no script outside hartlib reads a layout data file (data-readers); every new script or file in an output folder gets a map box through `make site-data` (pipeline-map-coverage); Python files stay under their size limit (py-sizes); plain writing (ai-speak, public-text).
+Single tests while iterating, and the pre-ready checks below before `make ready`; CI runs the static checks; `make static` (about 20 s) is an optional local run, and `make ready` runs only the public-text check ([`merging.md`](merging.md), "No failed PRs"). Never a local full `./factory/check.sh`. Take timings from logs, not re-runs. The static checks enforce: no script outside hartlib reads a layout data file (data-readers); every new script or file in an output folder gets a map box through `make site-data` (pipeline-map-coverage); Python files stay under their size limit (py-sizes); plain writing (ai-speak, public-text).
 
 **Remote run budget.** One full `make remote CMD="./factory/check.sh"` per PR; a second only to confirm a fix or to prove a skip change (the same commit twice). No `FULL=1` unless no other run ran every job. Stop a superseded run instead of letting it finish. Put this budget in every brief that may run `make remote`.
 
@@ -46,8 +46,8 @@ After `make ready` opens the PR, run `/code-review medium` (high for the code `/
 - Edit files with the Edit or Write tool, never a `python3 -` or `-c` script (`tools/AGENTS.md`).
 - Ship with `make ready TITLE="<title>" BODY_FILE=<PR body file>` in your worktree (no `NAME=value` in front, no `make -C`). It stages every changed file by name, names the branch `agent/claude/<worktree folder>` (FILES=, MSG= and TOPIC= override), commits, merges `origin/main` only when needed, checks, pushes, runs the plan checks on dev when a change feeds a check that reads private files and `make remote` only with REMOTE=1 (a full change opens as a draft and GitHub's check is the gate) and opens the PR. Report the PR number, the full head SHA and the remote log path. Never merge, deploy or act on a host: `subagent_guard.py` blocks those and a gh write. Only the lead lands ([`merging.md`](merging.md)).
 - The close-out (`/done`) belongs to the main session.
-- Before `make ready`, run the existing unit tests of every module you touched and `bash factory/ci/guards.sh` (about 10 s); CI and `make land` run them later and a red costs a re-push. Report "pre-ready checks run: yes/no and what they caught" in your hand-back, so the desk can count it.
-- Site code names no factory or wiki path and no data file, and no table grows in code (use a CSV); the boundaries, hand-tables and data-readers guards stop it.
+- Before `make ready`, run the existing unit tests of every module you touched and `bash factory/ci/guards.sh` (about 10 s); CI runs both later, and a red costs a re-push.
+- In `www/` code, do not reach into another domain's unpublished files (boundaries guard) or add or grow a table of railroad names (hand-tables guard; use a CSV).
 - When the brief asks for a review, follow "Review (code only)" below, then stop at `make ready` and report `ready #N <head>`.
 - Keep `.claude/progress/<agent>-<topic>.md` in your worktree: each stage with the time (`date +%H:%M`), what is left, and your report at the end, so a stop loses nothing (a stop hook asks for it). The sweep and make land keep it; before you remove your own worktree, copy it to the main checkout. If the job is bigger than the brief, stop at a clean point and say what is left.
 - When a guard refuses a command, stop and report the guard, the command and the reason; never wrap it or loosen the guard.
@@ -113,7 +113,7 @@ Progress (required): append one line per milestone, blocker or failed check to
   (time from date +%H:%M). Interval: <start and end only | every 3 min | every 5 min>;
   with no milestone, write "still on step X, why, new ETA". Log before and after a
   long command (check.sh, make remote, a build) with its expected duration.
-Report: PR number, full head SHA, remote log path, files changed, checks and where
+Report: PR number, full head SHA, remote log path, files changed, pre-ready checks (yes/no, what they caught), checks and where
   they ran, what was skipped, failed, left or not checked. At most 12 lines; review
   findings as counts ("N findings, M confirmed, fixed: ..."), never their text; long
   output goes in a file named in the report.
