@@ -27,6 +27,11 @@ SELF_MATCHING = (
     'while [ -n "$(pgrep -f ready.py)" ]; do sleep 5; done; echo done',
     'until [ -z "`pgrep -f ready.py`" ]; do sleep 5; done',
     "while true; do pgrep -f ready.py || break; sleep 5; done",
+    "while sleep 5; do pgrep -f ready.py >/dev/null || break; done",
+    "until false; do pgrep -f ready.py || break; done",
+    'while :; do bash -c "pgrep -f ready.py" || break; done',
+    "while pgrep -f '[r]eady.py'; do sleep 5; done; python3 ready.py",
+    "while pgrep -if READY.PY; do sleep 5; done",
     "if true; then while timeout 5 pgrep -f ready.py; do sleep 1; done; fi",
     "while pkill -0 -f .claude/worktrees/x/run.py; do sleep 5; done",
     'bash -c "until ! pgrep -f ready.py; do sleep 5; done"',
@@ -46,6 +51,17 @@ PASSING = (
     "echo 'while pgrep -f ready.py; do sleep 1; done' > notes.md",
     "cat > a.sh <<'EOF'\nwhile pgrep -f ready.py; do sleep 1; done\nEOF",
 )
+# why: a loop that ends on read, a counter or a file runs a body pgrep -f a bounded number of times
+BOUNDED_BODIES = (
+    'cat pids | while read p; do pgrep -f "$p"; done',
+    "n=0; while [ $n -lt 3 ]; do pgrep -f x || break; n=$((n+1)); done",
+    "until [ -f done ]; do pgrep -fl x; sleep 1; done",
+)
+# why: the bracket form's regex cannot match its own text, so no shell running the line matches it
+UNSELF_MATCHING = (
+    'while pgrep -f "[r]eady.py" >/dev/null; do sleep 5; done',
+    "until ! pkill -0 -f '[.]claude/worktrees/x/run.py'; do sleep 5; done",
+)
 
 
 class WaitLoopSelfMatch(unittest.TestCase):
@@ -59,12 +75,23 @@ class WaitLoopSelfMatch(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertIsNone(wait_loop.problem(command))
 
+    def test_a_body_pgrep_in_a_loop_that_ends_on_its_condition_passes(self) -> None:
+        for command in BOUNDED_BODIES:
+            with self.subTest(command=command):
+                self.assertIsNone(wait_loop.problem(command))
+
+    def test_a_pattern_that_cannot_match_its_own_text_passes(self) -> None:
+        for command in UNSELF_MATCHING:
+            with self.subTest(command=command):
+                self.assertIsNone(wait_loop.problem(command))
+
     def test_the_main_guard_blocks_with_the_pid_wait_to_use(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             done = run(MAIN_GUARD, SELF_MATCHING[0], tmp)
             self.assertEqual(done.returncode, 2, done.stderr)
             self.assertIn("BLOCKED [wait-loop-self-match]", done.stderr)
             self.assertIn("kill -0 $PID", done.stderr)
+            self.assertIn("PID=$!", done.stderr)
             self.assertEqual(run(MAIN_GUARD, PASSING[0], tmp).returncode, 0)
 
     def test_loops_nested_past_the_depth_limit_block(self) -> None:

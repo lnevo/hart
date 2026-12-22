@@ -109,7 +109,7 @@
     },
     {
       "id": "wait-loop-self-match",
-      "decision": "waits in a while or until loop on pgrep -f or pkill -f, which match the loop's own shell, so the loop never ends",
+      "decision": "waits in a while or until loop on pgrep -f or pkill -f, which match every shell whose command line holds the pattern, so the loop may never end",
       "ruling": ["R14"],
       "runs": "hook",
       "programs": ["pgrep", "pkill"]
