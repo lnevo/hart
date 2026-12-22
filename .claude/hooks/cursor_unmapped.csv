@@ -3,4 +3,5 @@ SessionStart,context_gauge.py,it reads the Claude Code status line's context rea
 PostToolUse,context_gauge.py,it reads the Claude Code status line's context reading; a Cursor chat has none
 PreCompact,context_gauge.py,PreCompact is a Claude Code event and the hook reads the status line's context reading
 Stop,context_gauge.py,it reads the Claude Code status line's context reading; a Cursor chat has none
+PreToolUse,context_gauge.py,it spends a make clear-self ready marker by CLAUDE_PID (a Cursor chat has none) and a slow advice hook must not deny every Cursor tool call
 PostToolUse,owner_picks.py,it records an answer of AskUserQuestion; a Claude Code tool with no Cursor counterpart
