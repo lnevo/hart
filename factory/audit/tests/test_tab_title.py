@@ -162,12 +162,6 @@ class TitleRecords(unittest.TestCase):
         titled.assert_not_called()
         self.assertIn('make tab TITLE="standby 2"', err.getvalue())
 
-    def test_main_help_says_an_old_session_needs_a_restart(self) -> None:
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out), self.assertRaises(SystemExit):
-            tab_title.main(["--help"])
-        self.assertIn("/exit and a restart", " ".join(out.getvalue().split()))
-
 
 if __name__ == "__main__":
     unittest.main()

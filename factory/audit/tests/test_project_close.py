@@ -191,11 +191,6 @@ class RetroRequired(unittest.TestCase):
         page = PAGE + "\n## Retro\n\nWhat worked:\n\n- lanes\n\n## Next\n\nWhat to fix:\n\n- P-L45\n"
         self.assertIn('"What to fix:" has no bullet', self.refused(page))
 
-    def test_a_complete_retro_closes(self) -> None:
-        (self.root / lanes.PROJECTS / "process-reset.md").write_text(PAGE + RETRO, encoding="utf-8")
-        out = project_close.close("process-reset", self.root, NOW, outcomes=no_outcomes)
-        self.assertIn("process-reset: done; its ETAs ended", out)
-
     def test_the_inline_form_of_the_examples_counts(self) -> None:
         retro = "## Retro\n\n- What worked: lanes went through the workflow.\n- What to fix: none.\n"
         self.assertEqual([], project_close.retro_problems(PAGE + retro))

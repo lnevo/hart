@@ -6,7 +6,6 @@ import os
 import shutil
 import subprocess
 import sys
-import tempfile
 import types
 import unittest
 from unittest import mock
@@ -19,6 +18,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/audit/tests", "factory/agent")
 from worktrees_case import WT, sh  # noqa: E402
+from repo_template import fresh_trees  # noqa: E402
 import worktree_patch  # noqa: E402
 import worktree_remove  # noqa: E402
 import worktree_git  # noqa: E402
@@ -29,18 +29,21 @@ BRANCH = "agent/claude/x"
 
 
 class RemoveNamed(unittest.TestCase):
+    @staticmethod
+    def build(base: Path) -> None:
+        main = f"{base}/repo"
+        sh("git", "init", "-q", "-b", "main", main, cwd=str(base))
+        sh("git", *IDENT, "commit", "-q", "--allow-empty", "-m", "init", cwd=main)
+        wt = main + "/.claude/worktrees/x"
+        sh("git", "worktree", "add", "-q", "-b", BRANCH, wt, cwd=main)
+        Path(wt, "f.txt").write_text("work\n")
+        sh("git", "add", "f.txt", cwd=wt)
+        sh("git", *IDENT, "commit", "-q", "-m", "work", cwd=wt)
+
     def setUp(self) -> None:
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.base = os.path.realpath(tmp.name)
+        self.base = str(fresh_trees(self.build, WT))
         self.main = self.base + "/repo"
-        sh("git", "init", "-q", "-b", "main", self.main, cwd=self.base)
-        sh("git", *IDENT, "commit", "-q", "--allow-empty", "-m", "init", cwd=self.main)
         self.wt = self.main + "/.claude/worktrees/x"
-        sh("git", "worktree", "add", "-q", "-b", BRANCH, self.wt, cwd=self.main)
-        Path(self.wt, "f.txt").write_text("work\n")
-        sh("git", "add", "f.txt", cwd=self.wt)
-        sh("git", *IDENT, "commit", "-q", "-m", "work", cwd=self.wt)
         self.enterContext(mock.patch.dict(os.environ, {"HART_EVENTS_DIR": "off"}))  # why: never the real event log
         self.enterContext(mock.patch.object(WT, "ROOT", Path(self.main)))
 
@@ -102,6 +105,8 @@ class RemoveNamed(unittest.TestCase):
         self.assertFalse(removed)
         self.assertIn("uncommitted or untracked", line)
         self.assertTrue(Path(self.wt, "notes.md").exists())
+        self.assertFalse(self.patches.exists())
+        self.assertEqual(self.rescue_refs(), [])
 
     def save_remove(self, open_branches=frozenset(), **kw) -> tuple[bool, str]:
         with mock.patch.object(worktree_patch.worktree_rules, "open_branches", return_value=open_branches):
@@ -180,12 +185,6 @@ class RemoveNamed(unittest.TestCase):
         removed, line = self.save_remove()
         self.assertTrue(removed, line)
         self.assertEqual(list(self.patches.glob("*-staged.patch")), [])
-
-    def test_without_the_flag_changes_still_refuse(self) -> None:
-        Path(self.wt, "new.txt").write_text("fresh\n")
-        removed, line = self.remove("x")
-        self.assertFalse(removed)
-        self.assertFalse(self.patches.exists())
 
     def test_save_patch_refuses_an_open_pr_and_a_lock(self) -> None:
         Path(self.wt, "new.txt").write_text("fresh\n")
@@ -390,15 +389,8 @@ class RemoveNamed(unittest.TestCase):
         self.assertTrue(removed, line)
         self.assertEqual(line, f"removed {self.wt}; branch {BRANCH} deleted")
         self.assertFalse(os.path.exists(self.wt))
-        self.assertEqual(self.branch(), "")
+        self.assertEqual((self.branch(), self.rescue_refs()), ("", []))
         self.assertNotIn(self.wt, [t.path for t in WT.worktrees(self.main)])
-
-    def test_an_unpushed_branch_outlives_its_removed_worktree(self) -> None:
-        removed, line = self.remove(self.wt)
-        self.assertTrue(removed, line)
-        self.assertFalse(os.path.exists(self.wt))
-        self.assertIn(f"branch {BRANCH} kept", line)
-        self.assertTrue(self.branch())
 
     def rescue_refs(self) -> list[str]:
         return sh(
@@ -412,13 +404,8 @@ class RemoveNamed(unittest.TestCase):
         self.assertFalse(os.path.exists(self.wt))
         self.assertEqual(self.rescue_refs(), [f"refs/rescue/{BRANCH} {head}"])
         self.assertIn(f"refs/rescue/{BRANCH}", line)
-
-    def test_a_pushed_branch_gets_no_rescue_ref(self) -> None:
-        self.push_branch()
-        removed, line = self.remove("x")
-        self.assertTrue(removed, line)
-        self.assertEqual(self.rescue_refs(), [])
-        self.assertNotIn("rescue", line)
+        self.assertIn(f"branch {BRANCH} kept", line)
+        self.assertTrue(self.branch())
 
     def test_a_branch_merged_into_origin_main_gets_no_rescue_ref(self) -> None:
         head = sh("git", "rev-parse", "HEAD", cwd=self.wt)
@@ -426,12 +413,6 @@ class RemoveNamed(unittest.TestCase):
         sh("git", "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main", cwd=self.main)
         removed, line = self.remove("x")
         self.assertTrue(removed, line)
-        self.assertEqual(self.rescue_refs(), [])
-
-    def test_a_dirty_tree_is_refused_and_writes_no_rescue_ref(self) -> None:
-        Path(self.wt, "notes.md").write_text("work\n")
-        removed, _ = self.remove("x")
-        self.assertFalse(removed)
         self.assertEqual(self.rescue_refs(), [])
 
     def test_a_rescue_ref_that_cannot_be_written_keeps_the_worktree(self) -> None:

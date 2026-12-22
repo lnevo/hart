@@ -3,13 +3,13 @@ from __future__ import annotations
 import contextlib
 import io
 import json
-import multiprocessing
 import os
 import sys
 import tempfile
+import time
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import Any
 from unittest import mock
 
 sys.path[:0] = [
@@ -26,11 +26,6 @@ import land_main_red  # noqa: E402
 
 setUpModule, tearDownModule = land_case.setUpModule, land_case.tearDownModule
 REVIEWED = "Reviewed: /code-review high, 1 finding, 1 fixed after finding-verifier"
-
-
-def record_together(start: Any, run: int, number: int, path: Path) -> None:
-    start.wait(30)
-    land_main_red.record(run, number, path)
 
 
 def red(body: str) -> FakeGitHub:
@@ -117,18 +112,16 @@ class RedMain(LogFolder):
         self.assertEqual(json.loads(self.uses.read_text(encoding="utf-8")), {"1": 12, "5": 11})
 
     def test_records_made_at_once_keep_every_entry(self) -> None:
-        ctx = multiprocessing.get_context("spawn")
-        start = ctx.Barrier(12)  # why: all twelve read the record together, so a missing lock loses entries every run
-        jobs = [ctx.Process(target=record_together, args=(start, r, 100 + r, self.uses)) for r in range(1, 13)]
-        for job in jobs:
-            job.start()
-        for job in jobs:
-            job.join(60)
-        for job in jobs:
-            if job.is_alive():
-                job.terminate()
-                job.join()
-        self.assertEqual([job.exitcode for job in jobs], [0] * 12)
+        read = land_main_red.read_uses
+
+        def slow_read(path: Path) -> dict[str, int]:
+            found: dict[str, int] = read(path)
+            time.sleep(0.01)  # why: without the lock every thread reads before the first one writes
+            return found
+
+        # why: record opens the lock file per call, and flock holds per open file, so threads exclude each other
+        with mock.patch.object(land_main_red, "read_uses", slow_read), ThreadPoolExecutor(12) as pool:
+            list(pool.map(lambda r: land_main_red.record(r, 100 + r, self.uses), range(1, 13)))
         self.assertEqual(json.loads(self.uses.read_text(encoding="utf-8")), {str(r): 100 + r for r in range(1, 13)})
         self.assertEqual(sorted(p.name for p in self.uses.parent.iterdir()), ["fix_forward.json", "fix_forward.lock"])
 
@@ -172,9 +165,6 @@ class NamedRun(unittest.TestCase):
         self.assertIsNone(land_main_red.named_run("https://github.com/x/y/actions/runs/123", SLUG))
         self.assertIsNone(land_main_red.named_run("#123", SLUG))
         self.assertIsNone(land_main_red.named_run("", SLUG))
-
-    def test_gate_is_a_named_tuple(self) -> None:
-        self.assertEqual(land_main_red.Gate._fields, ("slug", "line", "run"))
 
 
 if __name__ == "__main__":

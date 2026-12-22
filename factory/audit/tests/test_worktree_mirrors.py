@@ -7,7 +7,6 @@ import os
 import shutil
 import subprocess
 import sys
-import tempfile
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
@@ -18,6 +17,9 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
+
+hartlib.root.use("factory/audit/tests")
+from repo_template import plain_repo, shared  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 
@@ -42,26 +44,24 @@ def sh(*args: str, cwd: str | Path) -> str:
 
 
 class Checkout(unittest.TestCase):
+    PHOTO, CARD = "media/photos-layout/a.jpg", "ops/car-cards/car-images/1.jpg"
+
+    @staticmethod
+    def build(base: Path) -> None:
+        plain_repo(base)
+        main = base / "repo"
+        (main / ".gitignore").write_text("/media\n/ops/car-cards\n.claude/worktrees/\n")
+        sh("git", "add", ".", cwd=main)
+        sh("git", "commit", "-q", "-m", "ignore", cwd=main)
+        for rel in (Checkout.PHOTO, Checkout.CARD):
+            (main / rel).parent.mkdir(parents=True)
+            (main / rel).write_bytes(b"jpeg")
+        sh("git", "worktree", "add", "-q", "--detach", str(main / ".claude/worktrees/wf_run-1"), cwd=main)
+
     def setUp(self) -> None:
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.main = Path(os.path.realpath(tmp.name)) / "repo"
-        self.main.mkdir()
-        sh("git", "init", "-q", "-b", "main", ".", cwd=self.main)
-        sh("git", "config", "user.email", "t@example.invalid", cwd=self.main)
-        sh("git", "config", "user.name", "t", cwd=self.main)
-        Path(self.main, ".gitignore").write_text("/media\n/ops/car-cards\n.claude/worktrees/\n")
-        Path(self.main, "README").write_text("x\n")
-        sh("git", "add", ".", cwd=self.main)
-        sh("git", "commit", "-q", "-m", "init", cwd=self.main)
-        self.photo = self.main / "media/photos-layout/a.jpg"
-        self.photo.parent.mkdir(parents=True)
-        self.photo.write_bytes(b"jpeg")
-        self.card = self.main / "ops/car-cards/car-images/1.jpg"
-        self.card.parent.mkdir(parents=True)
-        self.card.write_bytes(b"jpeg")
+        self.main = shared(Checkout.build).fresh() / "repo"
+        self.photo, self.card = self.main / self.PHOTO, self.main / self.CARD
         self.tree = self.main / ".claude/worktrees/wf_run-1"
-        sh("git", "worktree", "add", "-q", "--detach", str(self.tree), cwd=self.main)
 
     def status(self) -> str:
         return sh("git", "status", "--porcelain", cwd=self.tree)

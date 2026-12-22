@@ -18,119 +18,61 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("factory/agent")
 import ready_tools  # noqa: E402
 
-hartlib.root.use("factory/audit/tests")
-from ready_case import R, ReadyCase  # noqa: E402
-
-
-class Order(ReadyCase):
-    def test_a_failed_ux_page_check_warns_and_the_light_steps_run(self) -> None:
-        self.change()
-        marker = self.tmp / "data-tests-ran"
-        data = R.Step("data tests", ("touch", str(marker)))
-        refuse = R.Step("ux changed pages", ("false",))
-        said: list[str] = []
-        self.ship(ux_changed=refuse, light=(data,), say=said.append)
-        self.assertIn("ux changed pages failed", "\n".join(said))
-        self.assertTrue(marker.exists())
-
-    def test_regenerated_outputs_are_committed_before_the_checks(self) -> None:
-        self.change()
-        check = R.Step("tree", ("sh", "-c", f"git status --porcelain > {self.tmp / 'status.txt'}"))
-        self.ship(light=(check,))
-        seen = (self.tmp / "status.txt").read_text().splitlines()
-        self.assertEqual(seen, [], "the checks saw uncommitted files")
-        self.assertIn("gen.txt", R.git(self.wt, "show", "--name-only", "HEAD"))
+COLD = "jmri/layouts/hart/data/schematic/preferences.json"
 
 
 class RemoteRunner(unittest.TestCase):
-    def test_output_goes_to_the_log_and_the_terminal(self) -> None:
-        log = Path(tempfile.mkdtemp()) / "checks.log"
-        code = ready_tools.default_remote_checks(Path("."), ["sh", "-c", "echo one; exit 5"], log)
-        self.assertEqual(code, 5)
-        self.assertEqual(log.read_text(encoding="utf-8"), "one\n")
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = Path(tmp.name)
 
-    def test_a_hung_run_is_stopped_after_the_timeout(self) -> None:
-        log = Path(tempfile.mkdtemp()) / "checks.log"
-        code = ready_tools.default_remote_checks(Path("."), ["sh", "-c", "sleep 30 & wait"], log, timeout=0.5)
-        self.assertEqual(code, ready_tools.TIMED_OUT)
-        self.assertIn("ran past 0.5 s", log.read_text(encoding="utf-8"))
+    def test_output_goes_to_the_log_with_the_commands_exit(self) -> None:
+        log = self.tmp / "checks.log"
+        code = ready_tools.stream_logged(Path("."), ["sh", "-c", "echo one; exit 5"], log, 60)
+        self.assertEqual((5, "one\n"), (code, log.read_text(encoding="utf-8")))
 
     def test_the_timeout_stop_runs_win_run_sh_s_exit_trap_and_frees_the_slot(self) -> None:
-        tmp = Path(tempfile.mkdtemp())
-        lock = tmp / "remote.lock"
+        lock = self.tmp / "remote.lock"
         text = (hartlib.root.REPO_ROOT / "tools/hosts/win_run.sh").read_text()
         block = text[text.index("# --- mac lock") : text.index("# --- end mac lock")]
-        script = tmp / "run.sh"
+        script = self.tmp / "run.sh"
         script.write_text(
             f"set -euo pipefail\nslots=1\nWIN_RUN_LOCK={lock}\n{block}\n"
             "trap release_lock EXIT\ntrap 'exit 143' TERM\ntake_lock some/branch\necho \"TAKEN $lock_dir\"\n"
             "sleep 30 | cat\n"
         )
-        code = ready_tools.stream_logged(tmp, ["/bin/bash", str(script)], tmp / "run.log", 1.5)
+        code = ready_tools.stream_logged(self.tmp, ["/bin/bash", str(script)], self.tmp / "run.log", 1.5)
         self.assertEqual(code, ready_tools.TIMED_OUT)
-        self.assertIn(f"TAKEN {lock}.1", (tmp / "run.log").read_text(encoding="utf-8"))
+        self.assertIn(f"TAKEN {lock}.1", (self.tmp / "run.log").read_text(encoding="utf-8"))
         self.assertFalse(Path(f"{lock}.1").exists(), "the EXIT trap did not release the slot")
 
 
 class RemoteTimeout(unittest.TestCase):
-    def setUp(self) -> None:
-        self.repo = Path(tempfile.mkdtemp())
-        for args in (["init", "-q", "-b", "main"], ["config", "user.email", "t@example.invalid"]):
-            subprocess.run(["git", *args], cwd=self.repo, check=True)
-        subprocess.run(["git", "config", "user.name", "t"], cwd=self.repo, check=True)
-        self.commit("README.md")
-        subprocess.run(["git", "branch", "base"], cwd=self.repo, check=True)
-
-    def commit(self, name: str) -> None:
-        path = self.repo / name
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(name, encoding="utf-8")
-        subprocess.run(["git", "add", name], cwd=self.repo, check=True)
-        subprocess.run(["git", "commit", "-qm", name], cwd=self.repo, check=True)
-
-    def test_a_change_outside_the_plugin_cache_inputs_gets_the_warm_limit(self) -> None:
-        self.commit("factory/agent/x.py")
-        self.assertEqual(ready_tools.remote_timeout(self.repo, "base"), ready_tools.REMOTE_CHECKS_TIMEOUT)
-
-    def test_a_schematic_preferences_change_gets_the_cold_limit(self) -> None:
-        self.commit("jmri/layouts/hart/data/schematic/preferences.json")
-        self.assertEqual(ready_tools.remote_timeout(self.repo, "base"), ready_tools.COLD_TIMEOUT)
-
-    def test_an_unread_diff_gets_the_cold_limit(self) -> None:
-        self.assertEqual(ready_tools.remote_timeout(self.repo, "no-such-base"), ready_tools.COLD_TIMEOUT)
-
-    def test_default_remote_checks_passes_the_chosen_limit_on(self) -> None:
-        self.commit("jmri/layouts/hart/data/schematic/plan_overrides.json")
+    def limit(self, code: int, changed: str) -> float | None:
         seen: list[float | None] = []
 
         def stream(_repo: Path, _argv: Sequence[str], _log: Path, timeout: float | None) -> int:
             seen.append(timeout)
             return 0
 
-        real = ready_tools.remote_timeout
+        diff = subprocess.CompletedProcess([], code, changed, "")
         with (
+            mock.patch.object(ready_tools.subprocess, "run", return_value=diff),
+            mock.patch.object(ready_tools, "cold_paths", return_value={COLD}),
             mock.patch.object(ready_tools, "stream_logged", stream),
-            mock.patch.object(ready_tools, "remote_timeout", lambda repo: real(repo, "base")),
+            contextlib.redirect_stdout(io.StringIO()),
         ):
-            ready_tools.default_remote_checks(self.repo, ["true"], self.repo / "log")
-        self.assertEqual(seen, [ready_tools.COLD_TIMEOUT])
+            ready_tools.default_remote_checks(Path("."), ["true"], Path("log"))
+        return seen[0]
 
-    def test_default_remote_checks_on_a_warm_cache_keeps_the_usual_limit_and_says_nothing(self) -> None:
-        seen: list[float | None] = []
+    def test_a_plugin_cache_input_or_an_unread_diff_gets_the_cold_limit(self) -> None:
+        self.assertEqual(ready_tools.REMOTE_CHECKS_TIMEOUT, self.limit(0, "factory/agent/x.py\n"))
+        self.assertEqual(ready_tools.COLD_TIMEOUT, self.limit(0, f"factory/agent/x.py\n{COLD}\n"))
+        self.assertEqual(ready_tools.COLD_TIMEOUT, self.limit(128, ""))
 
-        def stream(_repo: Path, _argv: Sequence[str], _log: Path, timeout: float | None) -> int:
-            seen.append(timeout)
-            return 0
-
-        out = io.StringIO()
-        with (
-            mock.patch.object(ready_tools, "stream_logged", stream),
-            mock.patch.object(ready_tools, "remote_timeout", lambda repo: ready_tools.REMOTE_CHECKS_TIMEOUT),
-            contextlib.redirect_stdout(out),
-        ):
-            ready_tools.default_remote_checks(self.repo, ["true"], self.repo / "log")
-        self.assertEqual(seen, [ready_tools.REMOTE_CHECKS_TIMEOUT])
-        self.assertNotIn("rebuild the plugin cache cold", out.getvalue())
+    def test_the_schematic_preferences_are_a_plugin_cache_input(self) -> None:
+        self.assertIn(COLD, ready_tools.cold_paths())
 
 
 if __name__ == "__main__":

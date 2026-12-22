@@ -23,7 +23,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/audit/tests")
-from repo_template import RepoTemplate  # noqa: E402
+from repo_template import shared  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 
@@ -45,13 +45,6 @@ def sh(*args: str, cwd: Path) -> str:
 
 
 class SyncCase(unittest.TestCase):
-    template: RepoTemplate
-
-    @classmethod
-    def setUpClass(cls) -> None:
-        cls.template = RepoTemplate(cls.build)
-        cls.addClassCleanup(cls.template.close)
-
     @classmethod
     def build(cls, tmp: Path) -> None:
         origin, main = tmp / "origin.git", tmp / "main"
@@ -69,7 +62,7 @@ class SyncCase(unittest.TestCase):
         cls.configure(wt)
 
     def setUp(self) -> None:
-        self.tmp = self.template.fresh()
+        self.tmp = shared(self.build).fresh()
         self.main = self.tmp / "main"
         self.wt = self.main / ".claude/worktrees/topic"
         self.out: list[str] = []
@@ -124,6 +117,7 @@ class SyncMain(SyncCase):
         self.assertIn(sh("git", "rev-parse", "origin/main", cwd=self.wt), parents)
         self.assertEqual(sh("git", "status", "--porcelain", cwd=self.wt), "")
         self.assertIn("merged origin/main", self.text())
+        self.assertEqual(self.friction(), [])
 
     def test_up_to_date_says_so(self) -> None:
         self.assertEqual(self.sync(), 0)
@@ -140,11 +134,6 @@ class SyncMain(SyncCase):
         got = self.friction()
         self.assertEqual([(e["kind"], e["sub"], e["tool"], e["ref"]) for e in got],
                          [("friction", "conflict", "sync-main", "origin/main")])  # fmt: skip
-
-    def test_a_clean_merge_is_no_friction(self) -> None:
-        self.main_commit("b.txt", "bee main\n")
-        self.assertEqual(self.sync(), 0, self.text())
-        self.assertEqual(self.friction(), [])
 
     def test_continue_refuses_markers_then_stages_by_name_and_commits(self) -> None:
         self.conflict()
@@ -174,7 +163,9 @@ class SyncMain(SyncCase):
         self.conflict()
         head = sh("git", "rev-parse", "HEAD", cwd=self.wt)
         self.assertEqual(self.sync(), 1)
+        self.assertTrue(S.record_path(self.wt).is_file())
         self.assertEqual(self.sync("--abort"), 0)
+        self.assertFalse(S.record_path(self.wt).exists())
         self.assertFalse(self.merging())
         self.assertEqual(sh("git", "rev-parse", "HEAD", cwd=self.wt), head)
         self.assertEqual((self.wt / "a.txt").read_text(), "one\ntwo lane\nthree\n")
@@ -213,10 +204,10 @@ class SyncMain(SyncCase):
         self.assertFalse(self.merging())
         self.assertEqual((self.wt / "b.txt").read_text(), "unfinished\n")
 
-    def test_a_resolved_file_may_hold_a_seven_equals_line(self) -> None:
+    def test_a_resolved_file_may_hold_a_bare_row_of_seven_equals_or_pipes(self) -> None:
         self.conflict()
         self.assertEqual(self.sync(), 1)
-        (self.wt / "a.txt").write_text("Title\n=======\none\ntwo both\nthree\n")
+        (self.wt / "a.txt").write_text("Title\n=======\none\n|||||||\ntwo both\nthree\n")
         self.assertEqual(self.sync("--continue"), 0, self.text())
         self.assertFalse(self.merging())
 
@@ -273,13 +264,6 @@ class SyncMain(SyncCase):
         self.assertIn("b.txt: deleted here, no record of how the merge left it", self.text())
         self.assertEqual(self.sync("--continue", "--keep", "b.txt"), 0, self.text())
 
-    def test_abort_drops_the_record(self) -> None:
-        self.conflict()
-        self.assertEqual(self.sync(), 1)
-        self.assertTrue(S.record_path(self.wt).is_file())
-        self.assertEqual(self.sync("--abort"), 0)
-        self.assertFalse(S.record_path(self.wt).exists())
-
     def test_a_file_deleted_on_both_sides_needs_no_keep(self) -> None:
         """A rename on each side leaves the old name DD (absent) and each new name present as its side left it."""
         sh("git", "mv", "b.txt", "main.txt", cwd=self.main)
@@ -295,21 +279,6 @@ class SyncMain(SyncCase):
         self.assertEqual(self.sync("--continue", "--keep", "main.txt", "--keep", "lane.txt"), 0, self.text())
         self.assertNotIn("b.txt", sh("git", "ls-files", cwd=self.wt).split())
 
-    def test_a_path_with_a_space_is_named_to_the_script(self) -> None:
-        (self.main / "b c.txt").write_text("x\n")
-        sh("git", "add", "b c.txt", cwd=self.main)
-        sh("git", "commit", "-q", "-m", "add b c", cwd=self.main)
-        sh("git", "push", "-q", "origin", "main", cwd=self.main)
-        sh("git", "fetch", "-q", "origin", cwd=self.wt)
-        sh("git", "reset", "-q", "--hard", "origin/main", cwd=self.wt)
-        self.main_commit("b c.txt", "x main\n")
-        sh("git", "rm", "-q", "b c.txt", cwd=self.wt)
-        sh("git", "commit", "-q", "-m", "drop b c", cwd=self.wt)
-        self.assertEqual(self.sync(), 1)
-        self.assertEqual(self.sync("--continue"), 1)
-        self.assertIn("pass python3 factory/agent/sync_main.py --continue --keep 'b c.txt' once", self.text())
-        self.assertEqual(self.sync("--continue", "--keep", "b c.txt"), 0, self.text())
-
     def test_a_failed_record_write_still_lists_the_conflicts(self) -> None:
         self.conflict()
         with unittest.mock.patch.object(S, "record", side_effect=S.SyncError("cannot use the record: disk full")):
@@ -317,21 +286,11 @@ class SyncMain(SyncCase):
         self.assertIn("a.txt: changed on both sides, 1 hunk(s) at lines 2-6", self.text())
         self.assertIn("cannot use the record: disk full", self.text())
 
-    def test_a_bare_seven_pipe_row_is_content(self) -> None:
-        self.conflict()
-        self.assertEqual(self.sync(), 1)
-        (self.wt / "a.txt").write_text("one\n|||||||\ntwo both\nthree\n")
-        self.assertEqual(self.sync("--continue"), 0, self.text())
-
     def test_a_new_run_drops_a_stale_record(self) -> None:
         S.record_path(self.wt).write_text('{"merge_head": "old", "files": {}}')
         self.main_commit("b.txt", "bee main\n")
         self.assertEqual(self.sync(), 0, self.text())
         self.assertFalse(S.record_path(self.wt).exists())
-
-    def test_keep_needs_continue(self) -> None:
-        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
-            S.main(["--keep", "a.txt"], repo=self.wt, say=self.out.append)
 
     def test_the_make_target_runs_the_script(self) -> None:
         out = subprocess.run(["make", "-n", "sync-main", "CONTINUE=1"], cwd=ROOT, capture_output=True, text=True)

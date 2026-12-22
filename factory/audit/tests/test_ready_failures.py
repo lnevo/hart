@@ -21,7 +21,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent", "factory/audit/tests")
 import ready_failures as RF  # noqa: E402
-from ready_case import R, ReadyCase  # noqa: E402
+from ready_case import BRANCH, R, ReadyCase, ToolsCase  # noqa: E402
 
 ERROR = (
     "3 fast check(s) failed (manifest failed (1):; ruff ratchet failed (1):; make static failed (2):); "
@@ -124,28 +124,44 @@ class Recorded(ReadyCase):
 
         self.assertEqual(self.ship(fails), 1)
         (ev,) = self.events()
+        self.assertEqual((ev["exit"], ev["step"]), (1, "checks"))
         self.assertEqual(ev["check"], "manifest; ruff ratchet; make static")
         self.assertEqual(ev["static_job"], "panels-golden")
         self.assertNotIn("reason", ev)
         self.assertTrue(ev["seconds"].isdigit())
         self.assertEqual(Path(ev["kept_log"]).read_text(), "the failed run's lines")
 
-    def test_a_start_refusal_records_its_reason(self) -> None:
+    def test_a_start_refusal_records_its_reason_and_a_crash_its_step(self) -> None:
         def refuses(repo: Path, req: Any, tools: Any) -> None:
             raise R.ReadyError('BODY="..." or BODY_FILE=path is needed to open the PR')
 
-        self.assertEqual(self.ship(refuses), 1)
-        (ev,) = self.events()
-        self.assertIn("BODY_FILE=path is needed", ev["reason"])
-        self.assertNotIn("check", ev)
+        def crashes(repo: Path, req: Any, tools: Any) -> None:
+            tools.progress("push")
+            raise KeyError("boom")
 
-    def test_a_passed_run_keeps_no_log(self) -> None:
+        self.assertEqual(self.ship(refuses), 1)
+        with self.assertRaises(KeyError):
+            self.ship(crashes)
+        refused, crashed = self.events()
+        self.assertIn("BODY_FILE=path is needed", refused["reason"])
+        self.assertEqual("start", refused["step"])
+        self.assertNotIn("check", refused)
+        self.assertEqual((crashed["exit"], crashed["step"]), (1, "push"))
+
+    def test_a_passed_run_logs_its_branch_and_keeps_no_log(self) -> None:
         shipped = R.Shipped(7, "https://example.invalid/pull/7", "a" * 40, None)
         self.assertEqual(self.ship(lambda repo, req, tools: shipped), 0)
+        (ev,) = self.events()
+        self.assertEqual((ev["kind"], ev["exit"], ev["branch"]), ("ready", 0, BRANCH))
         self.assertEqual(list(Path(self.logdir).glob("*-failed-*")), [])
 
+    def test_an_unwritable_event_log_never_fails_make_ready(self) -> None:
+        Path(os.environ["HART_EVENTS_DIR"]).write_text("a file where the folder should be")
+        shipped = R.Shipped(7, "https://example.invalid/pull/7", "a" * 40, None)
+        self.assertEqual(self.ship(lambda repo, req, tools: shipped), 0)
 
-class StartRefusals(ReadyCase):
+
+class StartRefusals(ToolsCase):
     def run_start(self, scope: Any, body: Any, pending: str = "") -> Any:
         tools = SimpleNamespace(repeat_red=object())
         repeat = SimpleNamespace(pending=lambda repo, view: pending)

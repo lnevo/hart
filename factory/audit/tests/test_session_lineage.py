@@ -172,11 +172,6 @@ class Statusline(Case):
     def record(self, session: str) -> list[str]:
         return sl.record({"session_id": session, "context_window": {"used_percentage": 40}}, NOW)
 
-    def test_a_cleared_lead_keeps_its_project(self) -> None:
-        transcript(self.projects, NEW, [(OLD, "clear")])
-        self.takeover("pf", OLD, 30)
-        self.assertEqual(self.record(NEW), ["pf"])
-
     def test_a_two_step_clear_chain(self) -> None:
         transcript(self.projects, NEW, [(MID, "clear")])
         transcript(self.projects, MID, [(OLD, "clear")])
@@ -184,22 +179,11 @@ class Statusline(Case):
         self.takeover("rt", MID, 20)
         self.assertEqual(self.record(NEW), ["pf", "rt"])
 
-    def test_a_chain_broken_by_a_missing_file(self) -> None:
-        transcript(self.projects, NEW, [(MID, "clear")])
-        self.takeover("pf", OLD, 30)
-        self.assertEqual(self.record(NEW), [])
-
     def test_a_later_takeover_by_another_session_wins(self) -> None:
         transcript(self.projects, NEW, [(OLD, "clear")])
         self.takeover("pf", OLD, 30)
         self.takeover("pf", OTHER, 10)
         self.assertEqual(self.record(NEW), [])
-
-    def test_no_derived_from_record_behaves_as_before(self) -> None:
-        transcript(self.projects, NEW, [])
-        self.takeover("pf", OLD, 30)
-        self.takeover("rt", NEW, 30)
-        self.assertEqual(self.record(NEW), ["rt"])
 
 
 if __name__ == "__main__":

@@ -50,13 +50,6 @@ class Warnings(unittest.TestCase):
         )
         self.assertEqual(lanes.coordinator("process-reset", PAGE, evs).session, "sid-a7")
 
-    def test_a_lead_with_no_session_id_still_matches_by_name(self) -> None:
-        prs = [pr(3, "Lane P-L3 of process-reset")]
-        old_event = [ev("coordinator", project="process-reset", name="hart-a7")]
-        self.assertFalse([l for l in self.lines(PAGE, prs, old_event, {"hart-a7": 1}) if "warning" in l])
-        self.assertEqual(lanes.coordinator("process-reset", PAGE, []).session, "")
-        self.assertFalse([l for l in self.lines(PAGE, prs, [], {"hart-43": 1}) if "warning" in l])
-
 
 class Sessions(unittest.TestCase):
     def test_own_name_and_running_sessions_read_the_registry(self) -> None:

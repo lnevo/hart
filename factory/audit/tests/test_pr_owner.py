@@ -27,7 +27,6 @@ import land_job  # noqa: E402
 import owner_notify  # noqa: E402
 import pr_owner as P  # noqa: E402
 import pr_unlanded as U  # noqa: E402
-from ready_case import ReadyCase  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 HOOK = ROOT / ".claude/hooks/pr_owner_stop.py"
@@ -318,29 +317,6 @@ class AlarmRecheck(Folders):
 
     def test_pr_unlanded_is_an_alarm_sessions_are_shown(self) -> None:
         self.assertIn("pr-unlanded", owner_notify.ALARMS)
-
-
-class ReadyRecordsOwner(ReadyCase):
-    def test_make_ready_records_the_owner_and_adds_a_lane_line(self) -> None:
-        self.change()
-        lines: list[str] = []
-        with mock.patch.dict(os.environ, ENV):
-            self.ship(say=lines.append)
-        owner = P.read(7)
-        assert owner is not None
-        self.assertEqual((SESSION, 4242), (owner.session, owner.pid))
-        self.assertTrue(any("PR #7 owner" in line for line in lines), lines)
-        self.assertTrue(self.gh.description.startswith("Lane: U-7 of unowned\n\nWhat changed."))
-
-    def test_a_body_with_its_own_lane_line_is_left_alone(self) -> None:
-        self.change()
-        self.ship(body="Lane: P-L1 of process-reset\n\nWhat changed.")
-        self.assertEqual([], self.gh.edits)
-
-    def test_a_body_opening_with_the_word_lanes_still_gets_a_lane_line(self) -> None:
-        self.change()
-        self.ship(body="Lanes now sort by ETA.")
-        self.assertTrue(self.gh.description.startswith("Lane: U-7 of unowned\n\nLanes now sort"))
 
 
 if __name__ == "__main__":

@@ -40,14 +40,14 @@ The advisor's CI plan (2026-12-22 15:04) and the JOB 46 replay of test selection
 | L10 | The boundaries baseline lets a row move with its code, one for one and within its domain (ADR-044 amended); L7's step 2 redone: an edit to `test_deploy_preflight.py` selects 2 files, not 8 | process-engineer | #3089 | Merged |
 | L11 | Completeness check: a traced full run, then for each of the 421 PRs any test that loaded a changed file but was not selected, and any job `path_gate` skipped whose traced inputs changed; zero both before L3 trusts gated records | tool-fixer | | After L2 |
 | L12 | The notice-only guards `habits` and `py-sizes` leave CI, `make ready` and `check.sh` (D1222-21ac, pick A); the scripts stay for the report cards; the two docstrings L10 left out go back | process-engineer | | Running |
-| L13a | Ship-process tests cut to fit the process (D1222-81c2): `make ready` and `make land` | process-engineer | | Running |
-| L13b | Ship-process tests cut to fit the process (D1222-81c2): worktrees and sessions | process-engineer | | Running |
-| L14 | Drop the rule that a change to a script of about 500 lines adds a test, its repeats and anything that enforces it (D1222-f54d) | process-engineer | | Running |
+| L13a | Ship-process tests cut to fit the process (D1222-81c2): `make ready` and `make land` | process-engineer | #3101 | Merged |
+| L13b | Ship-process tests cut to fit the process (D1222-81c2): worktrees and sessions | process-engineer | #3102 | Merged |
+| L14 | Drop the rule that a change to a script of about 500 lines adds a test, its repeats and anything that enforces it (D1222-f54d) | process-engineer | #3095 | Merged |
 | L15 | Delete the 6 test methods that repeat their guards (D1222-c83c) | tool-fixer | | Queued |
 
 L2, L3 and L5 all change `factory/ci/` and `check.yml`, so they run one after another.
 
-L13a, L13b and L14 are led by Test Lead, since 2026-12-22 17:40; Test Lead lands their PRs.
+L13a, L13b and L14 are led by Test Lead, since 2026-12-22 17:40; Test Lead lands their PRs. All three merged 2026-12-22.
 
 ## Measures
 
@@ -64,4 +64,4 @@ Every test or job that stays gets a line here with its reason. The list goes to 
 
 ## Hand-off
 
-Merged: L1, L7, L10. Running: L2 (review fixes), L9. Queued on Mac capacity: L15, L12, L14, L13a, L13b; L3 and L11 after L2. L8 dropped (2026-12-22 17:15). Side lane, low priority: the report-card recorder accepts a UX run measured at an older commit while the live site is unchanged (owner, D1222-2fcd: code only, no ruling).
+Merged: L1, L7, L10, L13a, L13b, L14. Running: L2 (review fixes), L9. Queued on Mac capacity: L15, L12; L3 and L11 after L2. L8 dropped (2026-12-22 17:15). Side lane, low priority: the report-card recorder accepts a UX run measured at an older commit while the live site is unchanged (owner, D1222-2fcd: code only, no ruling). Left by L13a: `factory/ci/shard_weights.tsv` still lists the test files it removed; two defects seen in `factory/agent/ready.py`, not yet verified (the "left uncommitted" line drops the first letters of the first path; a rerun naming the old side of a committed move may be refused as "no change").

@@ -11,7 +11,6 @@ import json
 import os
 import subprocess
 import sys
-import tempfile
 import time
 import unittest
 from datetime import timedelta
@@ -43,7 +42,7 @@ WT = _load("hart_worktrees_extras_test", ROOT / "factory/agent/worktrees.py")
 mock.patch.object(WT, "PrSearch", return_value=mock.Mock(result=lambda: None)).start()  # why: GitHub is mocked
 hartlib.root.use("factory/audit/tests")
 from host_case import hermetic  # noqa: E402
-from repo_template import RepoTemplate, forget_cached_git  # noqa: E402
+from repo_template import fresh_trees  # noqa: E402
 
 MERGED_AT = "2026-01-01T12:00:00Z"
 
@@ -65,16 +64,7 @@ def commit_file(cwd: str, name: str) -> str:
     return git("rev-parse", "HEAD", cwd=cwd)
 
 
-class Extras(unittest.TestCase):
-    """main has a worktree on agent/claude/x whose PR (one commit) was merged into main with a merge commit."""
-
-    template: RepoTemplate
-
-    @classmethod
-    def setUpClass(cls) -> None:
-        cls.template = RepoTemplate(cls.build)
-        cls.addClassCleanup(cls.template.close)
-
+class MergedRepo(unittest.TestCase):  # why: agent/claude/x's one-commit PR is merged into main; its worktree is left
     @staticmethod
     def build(base: Path) -> None:
         main, wt = f"{base}/repo", f"{base}/wt"
@@ -90,8 +80,7 @@ class Extras(unittest.TestCase):
 
     def setUp(self) -> None:
         hermetic(self)
-        base = str(self.template.fresh())
-        forget_cached_git(WT.worktree_git)
+        base = fresh_trees(self.build, WT)
         self.main, self.wt = f"{base}/repo", f"{base}/wt"
         self.pr_head = git("rev-parse", "agent/claude/x", cwd=self.main)
         self.events = Path(base, "events")
@@ -122,6 +111,8 @@ class Extras(unittest.TestCase):
         ):
             return WT.sweep(dry_run=dry_run)
 
+
+class Extras(MergedRepo):
     def test_a_later_commit_whose_patch_is_on_main_lets_it_go(self) -> None:
         extra = self.commit(self.wt, "b.txt")
         git("cherry-pick", extra, cwd=self.main)
@@ -135,21 +126,19 @@ class Extras(unittest.TestCase):
     def test_a_removal_logs_a_done_event_for_its_branch(self) -> None:
         lines = self.sweep_lines(dry_run=False)
         self.assertTrue(lines and lines[0].startswith("removed"), lines)
+        self.assertFalse(os.path.exists(self.wt))
         logged = [json.loads(line) for f in self.events.glob("*.jsonl") for line in f.read_text().splitlines()]
         self.assertEqual(
             [(e["kind"], e["branch"], e["status"], e["text"]) for e in logged],
             [("worktree", "agent/claude/x", "done", "removed wt")],
         )
 
-    def test_a_kept_worktree_logs_nothing(self) -> None:
-        self.commit(self.wt, "b.txt")
-        self.sweep_lines(dry_run=False)
-        self.assertFalse(self.events.exists())
-
-    def test_a_later_commit_not_on_main_keeps_it_and_says_how_many(self) -> None:
+    def test_a_later_commit_not_on_main_keeps_it_says_how_many_and_logs_nothing(self) -> None:
         self.commit(self.wt, "b.txt")
         self.assertIsNone(WT.merged_at(self.tree(), self.main, self.prs(), base="origin/main"))
-        lines = self.sweep_lines()
+        lines = self.sweep_lines(dry_run=False)
+        self.assertTrue(os.path.isdir(self.wt))
+        self.assertFalse(self.events.exists())
         self.assertEqual(
             lines,
             [
@@ -198,7 +187,7 @@ class Extras(unittest.TestCase):
         self.assertTrue(os.path.isdir(self.wt))
 
 
-class ReusedName(Extras):  # why: lane F38, a new worktree from main under a branch name whose old PR merged
+class ReusedName(MergedRepo):  # why: lane F38, a new worktree from main under a branch name whose old PR merged
     def reuse(self, commits: int) -> None:
         git("worktree", "remove", "-f", self.wt, cwd=self.main)
         git("branch", "-D", "agent/claude/x", cwd=self.main)
@@ -253,29 +242,26 @@ class ReusedName(Extras):  # why: lane F38, a new worktree from main under a bra
         self.assertFalse(any(line.startswith("removed") for line in lines), lines)
         self.assertTrue(os.path.isdir(self.wt))
 
-    def test_the_plain_merged_case_is_still_removed(self) -> None:
-        lines = self.sweep_lines(dry_run=False)
-        self.assertTrue(lines and lines[0].startswith("removed"), lines)
-        self.assertFalse(os.path.exists(self.wt))
-
 
 class FanOut(unittest.TestCase):  # why: lane LE-14, a fan-out's local merges are on no remote after its lane landed
+    @staticmethod
+    def build(base: Path) -> None:
+        main = f"{base}/repo"
+        os.makedirs(main)
+        git("init", "-q", "-b", "main", cwd=main)
+        git("config", "user.email", "t@example.invalid", cwd=main)
+        git("config", "user.name", "t", cwd=main)
+        commit_file(main, "shared.txt")
+        git("branch", "agent/claude/l", cwd=main)
+        git("worktree", "add", "-q", "-b", "worktree-wf_t-1", f"{base}/wf_t-1", cwd=main)
+        git("worktree", "add", "-q", f"{base}/lane", "agent/claude/l", cwd=main)
+        commit_file(f"{base}/lane", "lane.txt")
+
     def setUp(self) -> None:
         hermetic(self)
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        base = os.path.realpath(tmp.name)
+        base = fresh_trees(self.build, WT)
         self.main, self.wt, self.branch = f"{base}/repo", f"{base}/wf_t-1", "worktree-wf_t-1"
-        os.makedirs(self.main)
-        git("init", "-q", "-b", "main", cwd=self.main)
-        git("config", "user.email", "t@example.invalid", cwd=self.main)
-        git("config", "user.name", "t", cwd=self.main)
-        commit_file(self.main, "shared.txt")
-        git("branch", "agent/claude/l", cwd=self.main)
-        git("worktree", "add", "-q", "-b", self.branch, self.wt, cwd=self.main)
-        git("worktree", "add", "-q", f"{base}/lane", "agent/claude/l", cwd=self.main)
         self.lane = f"{base}/lane"
-        commit_file(self.lane, "lane.txt")
         self.enterContext(mock.patch.dict(os.environ, {"HART_EVENTS_DIR": f"{base}/events"}))
 
     def land_lane(self) -> None:
@@ -379,13 +365,6 @@ class FanOut(unittest.TestCase):  # why: lane LE-14, a fan-out's local merges ar
             self.assertEqual(WT.branch_delete_flag(tree, "/repo"), "-d")
             WT.worktree_git.ABSORBED.add(("/repo", "abc"))
             self.assertEqual(WT.branch_delete_flag(tree, "/repo"), "-D")
-
-
-class DetachedWait(unittest.TestCase):
-    def test_a_detached_worktree_waits_its_folders_idle_limit(self) -> None:
-        self.assertEqual(WT.idle_limit("/r/.claude/worktrees/review-1787"), timedelta(hours=1))
-        self.assertEqual(WT.idle_limit("/tmp/scratch/wt2"), timedelta(hours=6))
-        self.assertIsInstance(WT.Waiting("locked"), str)
 
 
 class NewChecksTheLane(unittest.TestCase):  # why: a lane events.append refuses would crash make wt after new()
