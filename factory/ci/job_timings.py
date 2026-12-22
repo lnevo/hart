@@ -21,10 +21,13 @@ ROOT = hartlib.root.REPO_ROOT
 JOBS = "factory/ci/job_timings.toml"
 # why: a code line calling step_timings.sh's functions or run_progress (the log's two writers) times a job; a comment does not
 TIMED = re.compile(r"^(?!\s*#).*?(?:\bstep_timings_\w+|\brun_progress\.\w)", re.M)
-# why: so does a deploy_phase call (the deploy scripts' wrapper of step_timings.sh, tools/hosts/deploy/timing.sh): the
-# why: word as a command, at the start of a line or after ; { ( & | then do else, with no # before it on the line. An
-# why: assignment, a definition, a quoted word, a comment or sourcing timing.sh alone writes no row.
-DEPLOY_CALL = re.compile(r"^[^#\n]*?(?:^|[;{(&|]|\bthen|\bdo|\belse)\s*deploy_phase(?=[ \t;]|$)", re.M)
+# why: so does a call of a row writer of tools/hosts/deploy/timing.sh (the deploy scripts' wrapper of step_timings.sh:
+# why: deploy_phase, deploy_phase_end, deploy_row, deploy_whole): the word as a command, at the start of a line or after
+# why: ; { ( & | then do else, with no # before it on the line. An assignment, a definition, a quoted word, a comment
+# why: or sourcing timing.sh alone writes no row.
+DEPLOY_CALL = re.compile(
+    r"^[^#\n]*?(?:^|[;{(&|]|\bthen|\bdo|\belse)\s*deploy_(?:phase|phase_end|row|whole)(?=[ \t;]|$)", re.M
+)
 
 
 class JobsError(Exception):

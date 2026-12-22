@@ -558,8 +558,21 @@
     }).filter(Boolean).sort((x, y) => y.median - x.median);
   }
 
+  /* The golden gate's build steps in build order, [step, words]: the feed's golden-step-<step> series (lane T6a of
+     wiki/projects/timings.md; www/scripts/build_times_golden.py GOLDEN_STEPS holds the same list). */
+  const GOLDEN_STEPS = [["publications", "publications"], ["site-data", "site data"], ["site", "the full site"],
+    ["wiring-deck", "wiring deck"], ["lcos-signal-plan", "LCOS signal plan"], ["card-template", "card template"]];
+  /* Each golden gate build step over a range: {id, step, label, median, low, high, n}; median, low and high are null and
+     n is 0 when the feed has no point of it in the range. */
+  function goldenSteps(range, now) {
+    return GOLDEN_STEPS.map(([step, words]) => {
+      const id = "golden-step-" + step, st = stat(id, range, now);
+      return { id, step, label: "Golden gate build, " + words, median: st ? st.median : null, low: st ? st.low : null, high: st ? st.high : null, n: st ? st.n : 0 };
+    });
+  }
+
   window.HartBuildTimes = {
-    PLATFORMS, setPlatform, platformLabel, noData, hostOf, platform: () => state.platform, RANGES, ROWS, MIN_N, SAMPLE, CLEAN_START, CHECKS_CHANGE, CLEAN_LABEL, load, series, stat, steps, cpuStat, measures, tile, line, wall, sec, prSplit, recorded, outcomes, rows, event, fmt, dateLabel,
+    GOLDEN_STEPS, goldenSteps, PLATFORMS, setPlatform, platformLabel, noData, hostOf, platform: () => state.platform, RANGES, ROWS, MIN_N, SAMPLE, CLEAN_START, CHECKS_CHANGE, CLEAN_LABEL, load, series, stat, steps, cpuStat, measures, tile, line, wall, sec, prSplit, recorded, outcomes, rows, event, fmt, dateLabel,
     MARKS, BASE_LABEL, MAIN_MIXED, mainStopped, span, spread, dailySpread, comparisons,
     feed: () => state.feed,
     onLoad: fn => { state.listeners.push(fn); },

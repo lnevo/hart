@@ -19,7 +19,9 @@ import job_timings as JT
 TIMED_SH = 'source factory/pipeline/step_timings.sh\nstep_timings_open "$ROOT" check\n'
 TIMED_PY = "import run_progress\nwith run_progress.timed('wait', 'x'):\n    pass\n"
 PLAIN = "echo hi\n"
-TIMED_DEPLOY = 'source "$REPO/tools/hosts/deploy/timing.sh"\ndeploy_timing_init "$REPO" deploy-site\ndeploy_phase build\n'
+TIMED_DEPLOY = (
+    'source "$REPO/tools/hosts/deploy/timing.sh"\ndeploy_timing_init "$REPO" deploy-site\ndeploy_phase build\n'
+)
 TIMED_DEPLOY_COMMON = 'source "$DEPLOY_STEPS/common.sh"\n[[ "$DO_PI" -eq 0 ]] || { deploy_phase pi-quit; pi_quit; }\n'
 
 
@@ -90,21 +92,38 @@ class Baseline(Repo):
                 self.assertEqual(self.problems(), [])
 
     def test_a_deploy_phase_call_times_a_job(self) -> None:
-        for text in (TIMED_DEPLOY, TIMED_DEPLOY_COMMON, "if x; then deploy_phase a\nfi\n", "  deploy_phase\n"):
+        for text in (TIMED_DEPLOY, TIMED_DEPLOY_COMMON, "if x; then deploy_phase a\nfi\n", "  deploy_phase\n",
+                     "deploy_phase_end 1\n", 'deploy_row "$s" ok\n', "{ deploy_whole pi; }\n"):
             with self.subTest(text=text):
                 self.write("c.sh", text)
                 self.assertEqual(self.problems(), ["c: records step timings now; take it off unprofiled"])
 
-    def test_sourcing_timing_sh_or_naming_deploy_phase_in_a_comment_is_untimed(self) -> None:
+    def test_sourcing_timing_sh_alone_is_untimed(self) -> None:
+        # why: sourcing defines the functions and writes no row; only a call of a row writer times a job
         for text in (
             'source "$REPO/tools/hosts/deploy/timing.sh"\n',
+            'source "$DEPLOY_STEPS_DIR/timing.sh"\n',
+            ". tools/hosts/deploy/timing.sh\n",
+            '[[ -f "$t" ]] && source "$HERE/deploy/timing.sh"\n',
+            'source "$REPO/tools/hosts/deploy/timing.sh"\ndeploy_timing_init "$REPO" deploy-site\n',
+        ):
+            with self.subTest(text=text):
+                self.write("c.sh", text)
+                self.assertEqual(self.problems(), [])
+
+    def test_naming_deploy_phase_or_timing_sh_without_a_call_is_untimed(self) -> None:
+        for text in (
             "# Each phase is a row (deploy_phase, timing.sh)\n",
+            "  # source tools/hosts/deploy/timing.sh\n",
             "deploy_phases=3\n",
             "deploy_phase=3\n",
             'deploy_phase() {\n  :\n}\n',
             'echo "deploy_phase"\n',
             "x=1  # timing via deploy_phase later\n",
-            "deploy_phase_end 0\n",
+            "deploy_whole_x 0\n",
+            'echo "see timing.sh"\n',
+            "cat tools/hosts/deploy/timing.sh\n",
+            "source tools/hosts/deploy/timing.shx\n",
         ):
             with self.subTest(text=text):
                 self.write("c.sh", text)
