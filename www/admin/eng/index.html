@@ -1907,6 +1907,7 @@ function tracePeriods() {
   const dates = (a, b) => { const x = dayLabel(a), y = dayLabel(b); return x === y ? x : x.split(" ")[1] === y.split(" ")[1] ? x.split(" ")[0] + " to " + y : x + " to " + y; };
   const P = (name, from, to, prs, when) => ({ name, from, to, info: (when || dates(from, to)) + (prs ? " · " + prs : "") });
   return [
+    P("Current", CLEAN_MS, Infinity, "", "the latest runs: since " + BT.CLEAN_LABEL + ", the window of the measures at the top"),
     P("Each check in one place (guard cut)", cut, Infinity, "#" + BT.CHECKS_CHANGE.pr, "since " + dayLabel(cut) + " " + hhmm(cut)),
     P("Tests run once, in CI only", M(2941), cut - 1, "#2941 to #2958"),
     P("Main reuses the PR's pass", M(2935), M(2941) - 1, "#2935 to #2941"),
@@ -2018,8 +2019,8 @@ function renderTrace() {
   }
   const changes = traceFile.changes, periods = tracePeriods();
   if (!pick.options.length) {
-    pick.innerHTML = `<optgroup label="Single runs">${changes.map((c, i) => `<option value="c${i}">${esc(c.label)}</option>`).join("")}</optgroup>` +
-      `<optgroup label="Periods, typical journey">${periods.map((p, i) => `<option value="p${i}">${esc(p.name)}</option>`).join("")}</optgroup>`;
+    pick.innerHTML = `<optgroup label="One change">${changes.map((c, i) => `<option value="c${i}">${esc(c.label)}</option>`).join("")}</optgroup>` +
+      `<optgroup label="Current and since each milestone, median of runs">${periods.map((p, i) => `<option value="p${i}">${esc(p.name)}</option>`).join("")}</optgroup>`;
     pick.addEventListener("change", () => { traceState.pick = pick.value; renderTrace(); });
   }
   const isPeriod = traceState.pick.charAt(0) === "p", index = Number(traceState.pick.slice(1));
@@ -2805,18 +2806,22 @@ html:root[data-theme=dark]{--chart-label-ink:var(--hq-06161a);--chart-line:var(-
 .ec-row.fail .ec-name,.ec-row.fail .ec-tag{color:var(--danger-text);font-weight:700}
 .ec-row.gap,.ec-row.none{background:var(--surface);color:var(--text-muted)}
 .ec-row.none{min-height:26px}
-.ec-row.parallel{background:var(--info-bg)}
-.ec-row.first{border-top:1px solid var(--info)}
+.ec-row.parallel{background:var(--info-bg);border-color:var(--chart-line)}
+.ec-row.parallel .ec-mp{color:var(--text)}
+html[data-theme=dark] .ec-row.parallel{background:transparent;box-shadow:inset 4px 0 var(--info)}
+.ec-row.first{border-top:1px solid var(--info-text)}
 .ec-only{white-space:nowrap;font:11px var(--font-mono);color:var(--text-muted)}
 .ec-key{display:flex;flex-wrap:wrap;gap:6px 18px;list-style:none;margin:0 0 6px;padding:0;font-size:13px;color:var(--text-soft)}
 .ec-key li{display:flex;align-items:center;gap:7px}
 .ec-key .ec-bar{position:static;width:26px;margin:0;height:10px}
 .ec-key .ec-key-par{background:var(--info-bg);border:1px solid var(--info)}
 /* Station tiles in one strip above the chart; a station zoomed in the chart shows pressed. */
-.string-pane .station-strip{grid-template-columns:repeat(11,minmax(86px,1fr))!important;overflow-x:auto;position:static;border-width:1px 0;box-shadow:none;margin:0 0 6px;padding:10px 10px;gap:6px}
+.string-pane .station-strip{grid-template-columns:repeat(11,minmax(0,1fr))!important;overflow-x:auto;position:static;border-width:1px 0;box-shadow:none;margin:0 0 6px;padding:10px 10px;gap:6px}
 .string-pane .st-btn{min-height:84px;padding:8px 7px}
 .string-pane .st-btn-name{font-size:14.5px}
-.string-pane .st-btn-time{font-size:11px;font-weight:700}
+.string-pane .st-btn-time{font-size:11px;font-weight:700;overflow-wrap:anywhere}
+.string-pane .st-btn{min-width:0}
+.string-pane .st-btn-name{overflow-wrap:anywhere}
 .string-pane .st-btn-time.is-hand{font-weight:400;color:var(--text-muted)}
 .string-pane .st-btn[aria-pressed="true"] .st-btn-time.is-hand{color:var(--btn-ink)}
 .trace-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:6px 18px;font-size:15px;font-weight:700;color:var(--text-soft)}
