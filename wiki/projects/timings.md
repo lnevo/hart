@@ -34,9 +34,9 @@ Host in the feed: a point carries `"mac"`, `"windows"` or `"cloud"` as a trailin
 | make wt | `wt-created` | 27 | yes, growing |
 | review rounds | `review-time` | 60 | yes, growing |
 | make static, warm | `static-warm` | 12 | yes, growing |
-| make static, cold | `static-cold` | 3 | the 3 lane T5 runs are cache off (`SCHEMATIC_CACHE=`), NOT a baseline; a real cold run is an empty `HART_CACHE_DIR` with the cache on |
+| make static, cold, cache off | `static-cold` | 3 | the 3 lane T5 runs are cache off (`SCHEMATIC_CACHE=`), NOT a baseline; a real cold run is an empty `HART_CACHE_DIR` with the cache on |
 | make panels, warm | `panels-warm`, `panel_steps` table | 35 | yes |
-| make panels, cold | `panels-cold` | 4 | the 3 lane T5 runs are cache off (`SCHEMATIC_CACHE=`), NOT a baseline; a real cold run is an empty `HART_CACHE_DIR` with the cache on |
+| make panels, cold, cache off | `panels-cold` | 4 | the 3 lane T5 runs are cache off (`SCHEMATIC_CACHE=`), NOT a baseline; a real cold run is an empty `HART_CACHE_DIR` with the cache on |
 | unit test suites and each test | `test-timings.json` (tests page) | 10,465 tests | yes |
 | GitHub PR checks | `ci-pr`, `ci-pr-runs`, `ci-pr-wall`, `ci-pr-slowest-shard`, `ci-pr-queue-wait` | 5039 to 5370, 2105, 1646 | yes |
 | GitHub main pushes | `ci-main` | 2319 | yes |
@@ -57,7 +57,7 @@ Host in the feed: a point carries `"mac"`, `"windows"` or `"cloud"` as a trailin
 
 ## Filled in lane T5
 
-- `static-cold`, `panels-cold`: three timed runs each on the Mac (host=mac) with the schematic cache off (`SCHEMATIC_CACHE=`, NOT a baseline), through `make static` and `make panels`. They are logged as `cold` and sit in the cold series. Cache off repeats the sheet solve in every step. Medians, cache off: static 11 s (17, 11, 11), panels 653 s (629, 658, 653). A cold baseline is an empty `HART_CACHE_DIR` with the cache on (what the 12-20 and 12-21 profiles used); `SCHEMATIC_CACHE=` with an empty value is not that.
+- `static-cold`, `panels-cold`: three timed runs each on the Mac (host=mac) with the schematic cache off (`SCHEMATIC_CACHE=`, NOT a baseline), through `make static` and `make panels`. They are logged as `cold` and sit in the cold series; the page labels the series "cold, cache off" (lane label-cold) until a true cold run (empty `HART_CACHE_DIR`, cache on) is logged, then the series needs a cut or a split. Cache off repeats the sheet solve in every step. Medians, cache off: static 11 s (17, 11, 11), panels 653 s (629, 658, 653). A cold baseline is an empty `HART_CACHE_DIR` with the cache on (what the 12-20 and 12-21 profiles used); `SCHEMATIC_CACHE=` with an empty value is not that.
 - The four site-check parts as series, with plain labels; a series with no rows is left out of the feed.
 
 ## Needs a timer (lane T4)

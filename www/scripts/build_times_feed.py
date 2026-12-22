@@ -821,7 +821,9 @@ def describe(sid: str) -> tuple[str, str]:
         return "Make ready (whole run, without waits)", "local log"
     if sid == "ready-wait":
         return "Make ready waits (heavy and golden slots, load, Windows slot)", "local log"
-    return f"Make {sid.split('-')[0]}, " + sid.split("-")[1], "local log"
+    # why: lane label-cold; the logged cold runs so far ran with SCHEMATIC_CACHE= (cache off), not an empty cache dir with the cache on
+    off = ", cache off" if sid in ("static-cold", "panels-cold") else ""
+    return f"Make {sid.split('-')[0]}, " + sid.split("-")[1] + off, "local log"
 
 
 def _series_table() -> tuple[str, ...]:
