@@ -620,6 +620,17 @@ links = [
 ]
 
 [[node]]
+id = "tools/hosts/deploy/gate_ci.sh"
+label = "gate_ci.sh"
+kind = "generator"
+status = "live"
+path = "tools/hosts/deploy/gate_ci.sh"
+desc = "Sourced by gate.sh: its two CI questions as functions, main_not_red (G0c: ci_wait.py on a real host deploy, ci_pass.py --main-red on a dry run; only exit 4 stops) and g4_covered_by_ci (whether ci_pass.py lets G3 and G4 be skipped)."
+links = [
+  { to = "tools/hosts/deploy/gate.sh", label = "sourced" },
+]
+
+[[node]]
 id = "tools/hosts/deploy/stage.sh"
 label = "stage.sh"
 kind = "generator"

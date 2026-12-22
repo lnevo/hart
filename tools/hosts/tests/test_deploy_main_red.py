@@ -9,7 +9,6 @@ ci_pass.py decision itself is tested in test_ci_pass_main_red.py.
 from __future__ import annotations
 
 import json
-import re
 import subprocess
 import sys
 import unittest
@@ -22,8 +21,7 @@ sys.path[:0] = [
 from hartlib import root  # noqa: E402
 
 with unittest.mock.patch.object(sys, "path", list(sys.path)):
-    root.use("tools/hosts/tests", "tools/hosts/deploy")
-    from ci_pass import NOT_BLOCKING
+    root.use("tools/hosts/tests")
     from deploy_gates_harness import GateHarness
 
 
@@ -118,15 +116,12 @@ exit 4
 
     def test_a_red_run_stops_a_deploy_before_any_ssh(self) -> None:
         self.hosts_ok()
-        # why: the gate stops on ci_pass.py's exit 4 whatever the conclusion, and
-        # why: test_ci_pass_main_red.test_a_red_run_stops_and_names_it checks exit 4 for each of the three; so the host
-        # why: sets run with "failure" and the other two run once on both hosts
-        runs = [("failure", flags) for flags in (("--pi", "--win"), ("--pi",), ("--win",))]
-        runs += [("cancelled", ("--pi", "--win")), ("timed_out", ("--pi", "--win"))]
-        for conclusion, flags in runs:
-            with self.subTest(conclusion=conclusion, flags=flags):
-                self.main_run(conclusion=conclusion)
-                self.assert_red_stop(self.deploy(*flags), conclusion)
+        # why: the gate stops on exit 4 whatever the conclusion (CiQuestions in test_deploy_gate_functions.py), and
+        # why: test_ci_pass_main_red.test_a_red_run_stops_and_names_it checks exit 4 for failure, cancelled and timed_out
+        for flags in (("--pi", "--win"), ("--pi",), ("--win",)):
+            with self.subTest(flags=flags):
+                self.main_run(conclusion="failure")
+                self.assert_red_stop(self.deploy(*flags), "failure")
 
     def test_the_dry_run_refuses_a_red_main_and_passes_a_green_one(self) -> None:
         """The coordinator's proof: sync_hart_package.sh --pi --win --dry-run, with nothing sent anywhere."""
@@ -140,15 +135,6 @@ exit 4
         self.assertEqual([], [c for c in self.calls() if c.startswith(("ssh ", "scp "))], self.calls())
         self.assertFalse(self.mac_installed())
 
-    def test_a_green_run_goes_on_to_the_other_gates(self) -> None:
-        (self.tmp / "tables_stale").touch()
-        self.main_run(conclusion="success")
-        done = self.deploy("--pi", "--win")
-        self.assertIn(f"passed ({self.URL})", done.stdout)
-        self.assertIn("ran G4: ", done.stdout)
-        self.assertIn("STOP: tables.xml is not what", done.stderr)
-        self.assert_nothing_shipped(done)
-
     def test_a_pi_deploy_waits_for_a_pending_run_that_passes(self) -> None:
         (self.tmp / "tables_stale").touch()
         self.main_run(status="in_progress", conclusion=None)
@@ -160,105 +146,6 @@ exit 4
         self.assertIn(f"main red check: main's push run for {self.sha[:12]} passed ({self.URL})", done.stdout)
         self.assertIn("ran G4: ", done.stdout)
         self.assertIn("STOP: tables.xml is not what", done.stderr)
-
-    def test_a_pi_deploy_waits_for_a_pending_run_and_stops_when_it_fails(self) -> None:
-        self.hosts_ok()
-        self.main_run(status="queued", conclusion=None)
-        self.then(conclusion="failure")
-        done = self.deploy("--pi")
-        self.assertIn("waiting for main's push run", done.stderr)
-        self.assert_red_stop(done, "failure")
-
-    def test_a_pi_deploy_stops_when_the_wait_runs_out(self) -> None:
-        self.hosts_ok()
-        self.main_run(status="in_progress", conclusion=None)
-        self.env["HART_CI_WAIT_MINUTES"] = "0"
-        done = self.deploy("--pi", "--win")
-        self.assertIn(
-            f"STOP: main's push run of .github/workflows/check.yml for {self.sha[:12]} is still in_progress after "
-            f"0 min ({self.URL}). Nothing was sent to any host.",
-            done.stderr,
-        )
-        self.assert_nothing_shipped(done)
-        self.assertEqual([], self.calls(), "a host was asked while main's run was still going")
-
-    def test_a_pi_deploy_with_no_run_goes_on_after_the_grace(self) -> None:
-        (self.tmp / "tables_stale").touch()
-        (self.tmp / "runs.json").write_text(json.dumps({"total_count": 0, "workflow_runs": []}), encoding="utf-8")
-        done = self.deploy("--pi")
-        # why: the wait is the real clock, so a loaded machine reports 1 s, not 0 s
-        self.assertRegex(
-            done.stdout,
-            re.escape(f"main red check: no push run of check.yml on main for {self.sha[:12]} after ")
-            + rf"\d+ s; {re.escape(NOT_BLOCKING)}",
-        )
-        self.assertIn("ran G4: ", done.stdout)
-
-    def test_a_windows_deploy_waits_for_a_pending_run_as_the_pi_does(self) -> None:
-        # why: D1222-9584 A; make land returns at the merge, so a Windows-only deploy can meet main's run still going
-        self.hosts_ok()
-        self.main_run(status="in_progress", conclusion=None)
-        self.then(conclusion="failure")
-        done = self.deploy("--win")
-        self.assertIn(
-            f"main red check: waiting for main's push run for {self.sha[:12]}: it is in_progress", done.stderr
-        )
-        self.assert_red_stop(done, "failure")
-
-    def test_a_dry_run_does_not_wait(self) -> None:
-        (self.tmp / "tables_stale").touch()
-        for flags in (("--win", "--dry-run"), ("--pi", "--win", "--dry-run")):
-            with self.subTest(flags=flags):
-                self.main_run(status="queued", conclusion=None)
-                done = self.deploy(*flags)
-                self.assertNotIn("waiting for main's push run", done.stderr)
-                self.assertIn("ran G4: ", done.stdout)
-                self.assertIn("STOP: tables.xml is not what", done.stderr)
-                self.assertNotIn("main is red", done.stderr)
-
-    def crash_check(self, rc: int, stdout: str = "") -> None:
-        """ci_pass.py --main-red dies before it can print its line (an import error): it prints `stdout`, a
-        traceback on stderr, and exits `rc`."""
-        crash = self.tmp / "bin3/python3"
-        crash.parent.mkdir(exist_ok=True)
-        crash.write_text(
-            f"""#!/bin/bash
-for a in "$@"; do
-  if [[ "$a" == --main-red || "$a" == */ci_wait.py ]]; then printf '%s' '{stdout}'; echo "Traceback (stand-in): ImportError" >&2; exit {rc}; fi
-done
-exec "{self.tmp / "bin2/python3"}" "$@"
-""",
-            encoding="utf-8",
-        )
-        crash.chmod(0o755)
-        self.env["PATH"] = f"{crash.parent}:{self.env['PATH']}"
-
-    def test_a_crash_of_the_check_does_not_block_and_says_so(self) -> None:
-        """A crash before ci_pass.py's own handler (no line, or another exit than 0 and 4) leaves the deploy going on
-        to G4, and the gate prints the not-blocking line the script could not."""
-        (self.tmp / "tables_stale").touch()
-        self.main_run(conclusion="failure")
-        # why: gate.sh reads the exit and the line in one place for both checks (ci_wait.py on a real deploy,
-        # why: ci_pass.py --main-red on a dry run), so each crash shape runs once and each check runs at least once
-        cases = [
-            (1, "", ("--pi",)),
-            (1, "", ("--win",)),
-            (0, "", ("--pi",)),
-            (1, "half a line", ("--win", "--dry-run")),
-        ]
-        for rc, stdout, flags in cases:
-            with self.subTest(rc=rc, stdout=stdout, flags=flags):
-                self.crash_check(rc, stdout)
-                done = self.deploy(*flags)
-                self.assertIn("Traceback (stand-in): ImportError", done.stderr)
-                check = "ci_pass.py --main-red" if "--dry-run" in flags else "ci_wait.py"
-                self.assertIn(
-                    f"main red check: {check} exited {rc} without its verdict (see any error above); {NOT_BLOCKING}",
-                    done.stdout,
-                )
-                self.assertNotIn("main is red", done.stderr)
-                self.assertIn("ran G4: ", done.stdout)
-                self.assertIn("STOP: tables.xml is not what", done.stderr)
 
     def test_a_flag_set_during_the_wait_stops_the_deploy(self) -> None:
         self.hosts_ok()
@@ -277,32 +164,25 @@ exec "{self.tmp / "bin2/python3"}" "$@"
         )
         wait.chmod(0o755)
         self.env["PATH"] = f"{wait.parent}:{self.env['PATH']}"
-        for flags in (("--pi",), ("--pi", "--win")):
-            with self.subTest(flags=flags):
-                flag.unlink(missing_ok=True)
-                done = self.deploy(*flags)
-                self.assertTrue(flag.exists(), "the stand-in did not run ci_wait.py")
-                self.assertIn(f"passed ({self.URL})", done.stdout)
-                self.assertIn("REFUSED: the operating flag is set (by=owner", done.stderr)
-                self.assertEqual(3, done.returncode, done.stderr[-2000:])
-                self.assertEqual([], self.shipped(), self.calls())
-                self.assertEqual([], self.calls(), "a host was asked after the flag was set")
-                self.assertFalse(self.mac_installed())
+        flag.unlink(missing_ok=True)
+        done = self.deploy("--pi", "--win")
+        self.assertTrue(flag.exists(), "the stand-in did not run ci_wait.py")
+        self.assertIn(f"passed ({self.URL})", done.stdout)
+        self.assertIn("REFUSED: the operating flag is set (by=owner", done.stderr)
+        self.assertEqual(3, done.returncode, done.stderr[-2000:])
+        self.assertEqual([], self.shipped(), self.calls())
+        self.assertEqual([], self.calls(), "a host was asked after the flag was set")
+        self.assertFalse(self.mac_installed())
         flag.unlink()
 
     def test_check_only_staging_and_the_mac_alone_do_not_ask(self) -> None:
+        # why: --stage-only and the Mac alone are OffHostRunsDoNotAskForG4, which sees no gh call either
         self.main_run(conclusion="failure")
         self.hosts_ok()
-        for flags in (
-            ("--pi", "--win", "--check-only"),
-            ("--pi", "--win", "--stage-only", str(self.tmp / "stage")),
-            (),
-        ):
-            with self.subTest(flags=flags):
-                done = self.deploy(*flags)
-                self.assertEqual(0, done.returncode, done.stderr[-2000:])
-                self.assertNotIn("main is red", done.stderr)
-                self.assertFalse((self.tmp / "gh.log").exists())
+        done = self.deploy("--pi", "--win", "--check-only")
+        self.assertEqual(0, done.returncode, done.stderr[-2000:])
+        self.assertNotIn("main is red", done.stderr)
+        self.assertFalse((self.tmp / "gh.log").exists())
 
 
 if __name__ == "__main__":

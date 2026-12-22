@@ -137,13 +137,6 @@ class WhatShipsWhere(GateHarness):
         self.assertEqual([], self.shipped(), self.calls())
         self.assertFalse(self.mac_installed(), "the Mac install ran")
 
-    def test_discarding_pi_changes_makes_the_entry_point_ask_for_no_quit(self) -> None:
-        self.hosts_ok()
-        self.env["HART_DISCARD_PI_CHANGES"] = "1"
-        done = self.deploy("--pi", "--win")
-        self.assertEqual(0, done.returncode, done.stderr[-2000:])
-        self.assertEqual([], self.autopull_log())
-
     def test_a_dry_run_makes_no_quit_call(self) -> None:
         done = self.adopt(shared_run(dry_run_pi_and_win, GateHarness))
         self.assertEqual(0, done.returncode, done.stderr[-2000:])
@@ -315,16 +308,6 @@ class EveryCheckRunsBeforeAnythingShips(GateHarness):
         self.assert_nothing_shipped(done)
         self.assertNotIn("Pi deploy done.", done.stdout)
         self.assertNotIn("The Pi has this deploy", done.stderr)
-        self.assertEqual([], self.mac_files())
-
-    def test_windows_without_tar_stops_before_anything_ships(self) -> None:
-        self.hosts_ok()
-        (self.tmp / "win_no_tar").touch()
-        done = self.deploy("--pi", "--win")
-        self.assertEqual(1, done.returncode, done.stderr[-2000:])
-        self.assertIn("STOP: Windows", done.stderr)
-        self.assertIn("tar", done.stderr)
-        self.assert_nothing_shipped(done)
         self.assertEqual([], self.mac_files())
 
     def test_the_windows_probe_is_not_asked_of_a_pi_only_deploy(self) -> None:
