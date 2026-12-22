@@ -29,6 +29,8 @@ DEPLOY_CALL = re.compile(
     r"^[^#\n]*?(?:^|[;{(&|]|\bthen|\bdo|\belse)\s*deploy_(?:phase|phase_end|row|whole)(?=[ \t;]|$)", re.M
 )
 
+FIELDS = {"name", "script", "when", "untimed"}
+
 
 class JobsError(Exception):
     pass
@@ -39,6 +41,7 @@ class Job:
     name: str
     script: str
     when: str
+    untimed: str = ""
 
 
 @dataclass(frozen=True)
@@ -60,11 +63,13 @@ def parse(text: str, where: str) -> Jobs:
         raise JobsError(f"{where}: job is a list of tables and unprofiled a list of names")
     jobs = []
     for entry in raw:
-        if not isinstance(entry, dict) or set(entry) != {"name", "script", "when"}:
-            raise JobsError(f"{where}: each [[job]] has name, script and when, and nothing else: {entry!r}")
+        if not isinstance(entry, dict) or not {"name", "script", "when"} <= set(entry) <= FIELDS:
+            raise JobsError(
+                f"{where}: each [[job]] has name, script, when and an optional untimed, nothing else: {entry!r}"
+            )
         if not all(isinstance(v, str) and v.strip() for v in entry.values()):
             raise JobsError(f"{where}: a [[job]] field is empty or not text: {entry!r}")
-        jobs.append(Job(entry["name"], entry["script"], entry["when"]))
+        jobs.append(Job(entry["name"], entry["script"], entry["when"], entry.get("untimed", "")))
     return Jobs(tuple(jobs), tuple(names))
 
 
@@ -76,7 +81,9 @@ def untimed(root: Path, jobs: Jobs) -> tuple[list[str], list[str]]:
         except OSError:
             problems.append(f"{job.name}: no file {job.script}")
             continue
-        if not TIMED.search(text) and not DEPLOY_CALL.search(text):
+        # why: a job whose run takes a path of its script that writes no row (the portal cron) is untimed whatever
+        # why: the script's text holds; marking it keeps it on unprofiled, which only shrinks
+        if job.untimed or not (TIMED.search(text) or DEPLOY_CALL.search(text)):
             out.append(job.name)
     return out, problems
 
