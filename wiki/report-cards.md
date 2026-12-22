@@ -57,6 +57,8 @@ The cards' window measures cover 2026-12-08 to 2026-12-14. Crossings here are th
 
 ## Project overall
 
+2026-12-22 slippage (run with the data rescore at `e2a86705e8c7`; this card was not rescored in that run): `SLIP Project overall: B+ (8.865) on 2026-12-22, A- (9.134) on 2026-12-14 (-0.269; rubric 838782005c6a to 70de4b6678cd; the 5 areas both score: -0.186)`. Reason: the two points use different rubrics, and with the rubric change set aside the five areas both points score still fall by 0.186. Areas at `e2a86705e8c7`: Workflow 9.18, Subagents 8.93, Privacy and security 10.00, Reusable seams 7.77, Lean factory 8.39, against 9.50, 9.93, 10, 7.49 and 8.75 at `d3026bcb53ac`; Subagents (stops_per_100_launches 7.9), Lean factory (factory_path_edits 7.7) and Workflow (ci_fail_share 8.5) are the drops.
+
 2026-12-21 (v2 at `c45ce2555cc3`, label "rescore", measures `437bb3e69024`, rubric `838782005c6a`): no point. Record measured A, 9.322, below its day value 9.461, so it was shown only (R62 before D1221-e3ce) and the score stayed as it was. Areas: Workflow 9.02, Subagents 8.79, Privacy and security 9.56, Reusable seams 7.79, Lean factory 9.12. Slippage: no SLIP line.
 
 2026-12-14, rubric `838782005c6a` (one-off U-2579b; R64, owner D1214-05f7, D1214-1ee5, D1214-e747). It changes both process cards. The rows below for 12-13 tell how the areas came in.
@@ -205,6 +207,8 @@ How to measure again:
 - The rows under "Line-weighted grade" on the card are not scored. Each penalty row (size, habits, untested modules, long functions, missing type hints, complexity, too many arguments, swallowed exceptions) scores 10 minus 8 times the line-weighted points that penalty costs on the 10-point scale, with the points beside it, so the eight rows average to the score unless a file's grade is held at 0; the count rows are the C and D files, the A-range files and the files graded. A point recorded before a row's measure existed leaves that cell blank.
 
 ## Data
+
+2026-12-22 (v2 at `e2a86705e8c7`, label "after the 12-22 timings and panels work (owner rescore 12:38)", measures `0f602923d8ee`, rubric `70de4b6678cd`): no point. Record measured A+, 9.728 with every measure complete, not higher than the last point 9.728 (12-09), so the score stays as it is. Areas: Catalogue 10.00, Sidecars and schemas 9.64, Stable keys 10.00, Drift 10.00, No spreadsheet as an input 9.00. Slippage: no SLIP line.
 
 2026-12-09 (v2 at `08f5693832e5`): A+, 9.728, up from 9.528: live drift is clean on every kind (the STS seed retired, #1986).
 
