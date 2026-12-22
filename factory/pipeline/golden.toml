@@ -104,7 +104,10 @@ source = ["www/behind/agents.html", "wiki/rulings.toml"]
 [[kind]]
 name = "source"
 paths = ["site/search-index.json"]
-source = ["www/**/*.html", "www/data/gallery.json", "wiki/rulings.toml", "jmri/layouts/hart/output/tables.xml"]
+source = [
+  "www/**/*.html", "www/data/gallery.json", "www/data/chartiers-lineage.json", "www/data/plants-lineage.json",
+  "wiki/rulings.toml", "jmri/layouts/hart/output/tables.xml",
+]
 
 # source: llms.txt lists each page's meta description, so it may differ when the PR's diff touches any www page.
 [[kind]]
