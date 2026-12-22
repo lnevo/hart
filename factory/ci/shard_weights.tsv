@@ -22,7 +22,6 @@ layout-runner	1
 levels-page	0
 loco-refs	0
 mypy	22
-occupancy-lamps	0
 operations-settings	0
 panels-approved-desks	0
 panels-approved-live	0
@@ -514,7 +513,6 @@ unit-schematic test_builders_read_field	0
 unit-schematic test_cats_panel	6
 unit-schematic test_check_device_master	2
 unit-schematic test_check_layout_runner	3
-unit-schematic test_check_occupancy_lamps	0
 unit-schematic test_check_sml_invariants	1
 unit-schematic test_device_map_helpers	2
 unit-schematic test_device_map_level_masts	0

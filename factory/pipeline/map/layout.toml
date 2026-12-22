@@ -3027,14 +3027,6 @@ links = [
 ]
 
 [[node]]
-id = "jmri/layouts/hart/parked/ctc"
-label = "USS CTC icons and GUIObjects.xml"
-kind = "unstructured"
-status = "parked"
-path = "jmri/layouts/hart/parked/ctc"
-desc = "USS CTC machine GUI objects and icons; the deploy does not install them while uss is parked."
-
-[[node]]
 id = "jmri/layouts/hart/parked/dispatcher"
 label = "dispatcher (options, traininfo, guide)"
 kind = "structured"

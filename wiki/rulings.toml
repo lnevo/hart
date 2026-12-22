@@ -506,22 +506,6 @@ enforcer = [
 motive = "owner"
 
 [[ruling]]
-id = "R48"
-date = "2026-11-15"
-kind = "owner"
-text = "Occupancy lamps on a generated panel are display only: a click never sets a block occupied."
-scope = ["jmri/layouts/hart/scripts/**", "jmri/build/schematic/**"]
-state = "dormant"
-enforcer = [
-  "check:occupancy-lamps",
-  "test:jmri/build/schematic/tests/test_check_occupancy_lamps.py::OccupancyLamps",
-]
-motive = "owner"
-gap = "the parked lamps (jmri/layouts/hart/parked/) are read by no live check until they are unparked"
-reviewed = "to be recorded in the Reviewed: line of the Q2 PR (Lane U-audit-Q2 of unowned)"
-accepted = "owner item Q2 A (USS CTC code archived), via the Superintendent 21:51, 2026-12-22"
-
-[[ruling]]
 id = "R66"
 date = "2026-12-15"
 kind = "owner"
@@ -1029,3 +1013,10 @@ date = "2026-11-18"
 withdrawn = "2026-12-15"
 text = "While the operating flag is set, nothing reaches the layout hosts: no deploy, PanelPro start or stop, STS update or host shell."
 why = "replaced by R74, the Yardmaster (owner, D1215-2925)"
+
+[[withdrawn]]
+id = "R48"
+date = "2026-11-15"
+withdrawn = "2026-12-22"
+text = "Occupancy lamps on a generated panel are display only: a click never sets a block occupied."
+why = "retired by the owner (D1221-1919): the lamp code is parked (Q2 A) and its check removed (Q13 A), so nothing is left to enforce"
