@@ -115,6 +115,32 @@ class TimedRun(unittest.TestCase):
                 current.unlink()
         self.assertEqual(self.mode(base), "cold")
 
+    def test_the_command_gets_the_rows_mode_for_its_step_rows(self) -> None:
+        full = self.fill(self.dir / "cache", "habits", "boundaries")
+        show = "import os; print(os.environ['HART_RUN_MODE'])"
+        self.assertEqual(self.run_script(sys.executable, "-c", show, cache=str(full)).stdout.strip(), "warm")
+        self.assertEqual(self.run_script(sys.executable, "-c", show).stdout.strip(), "cold")
+
+    def test_check_sh_step_rows_take_the_runs_mode_and_its_jobs_do_not_see_it(self) -> None:
+        from test_pipeline_manifest import OWN, scratch_check_sh  # noqa: PLC0415 - its folder is on sys.path under discover
+
+        s = scratch_check_sh(self.dir)
+        s.write("factory/pipeline/step_timings.sh", (ROOT / "factory/pipeline/step_timings.sh").read_text("utf-8"))
+        done = s.check_sh(
+            CI="",
+            CHECK_ONLY="^one$",
+            STUB_STATIC="one python3 -c \"import os; print(os.environ.get('HART_RUN_MODE', 'unset'))\"\n"
+            "panels-tables python3 tools/a.py panels-tables\n",
+            STUB_OWN=OWN,
+            HART_RUN_MODE="warm",
+            HART_STEP_TIMINGS_LOG=str(self.log),
+            STUB_PIN="",
+        )
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertIn("unset", done.stdout.split())
+        rows = [line.split("\t") for line in self.log.read_text(encoding="utf-8").splitlines()]
+        self.assertEqual([(r[1], r[2], r[5]) for r in rows], [("check", "one", "warm")])
+
     def test_make_static_runs_check_sh_through_it(self) -> None:
         out = subprocess.run(
             ["make", "--no-print-directory", "-n", "-C", str(ROOT), "PY=python3", "static"],

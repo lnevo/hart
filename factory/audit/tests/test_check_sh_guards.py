@@ -288,6 +288,8 @@ class CheckShGuardsTest(unittest.TestCase):
                     ["skipped", "cold", folder], self.guard_rows(log, **stamps)[0][2:], "ruff passed on this tree"
                 )
                 self.assertEqual([], self.guard_rows(log, CI="true"))
+                static = self.guard_rows(log, FAIL_GUARDS="habits", HART_RUN_MODE="warm", **stamps)
+                self.assertEqual(["warm", "warm"], [r[3] for r in static], "timed_run's mode, for make static's guards")
                 on_mac = self.guard_rows(log, FAIL_GUARDS="habits", HART_TIMINGS_HOST="mac", **stamps)
                 self.assertEqual(["host=mac", "host=mac"], [r[-1] for r in on_mac], on_mac)
                 full = Path(cache) / "schematic"
