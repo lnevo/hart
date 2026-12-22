@@ -57,6 +57,8 @@ The cards' window measures cover 2026-12-08 to 2026-12-14. Crossings here are th
 
 ## Project overall
 
+2026-12-22 slippage (run with the UX rescore at `a0b8559bfb61`; this card was not rescored in that run): the same SLIP line as below, `SLIP Project overall: B+ (8.865) on 2026-12-22, A- (9.134) on 2026-12-14 (-0.269; rubric 838782005c6a to 70de4b6678cd; the 5 areas both score: -0.186)`, with the same reason: a rubric change, and with it set aside the five areas still fall by 0.186.
+
 2026-12-22 slippage (run with the data rescore at `e2a86705e8c7`; this card was not rescored in that run): `SLIP Project overall: B+ (8.865) on 2026-12-22, A- (9.134) on 2026-12-14 (-0.269; rubric 838782005c6a to 70de4b6678cd; the 5 areas both score: -0.186)`. Reason: the two points use different rubrics, and with the rubric change set aside the five areas both points score still fall by 0.186. Areas at `e2a86705e8c7`: Workflow 9.18, Subagents 8.93, Privacy and security 10.00, Reusable seams 7.77, Lean factory 8.39, against 9.50, 9.93, 10, 7.49 and 8.75 at `d3026bcb53ac`; Subagents (stops_per_100_launches 7.9), Lean factory (factory_path_edits 7.7) and Workflow (ci_fail_share 8.5) are the drops.
 
 2026-12-21 (v2 at `c45ce2555cc3`, label "rescore", measures `437bb3e69024`, rubric `838782005c6a`): no point. Record measured A, 9.322, below its day value 9.461, so it was shown only (R62 before D1221-e3ce) and the score stayed as it was. Areas: Workflow 9.02, Subagents 8.79, Privacy and security 9.56, Reusable seams 7.79, Lean factory 9.12. Slippage: no SLIP line.
@@ -277,6 +279,23 @@ How to measure again:
 - `make drift` for what the drift reports cover.
 
 ## Website UX
+
+2026-12-22 (v2 at `a0b8559bfb61`, ux-6, label "after the /ai/ contrast, one-wording facts and speed page deploys (owner order 12:52)", measures `43966da54995`, rubric `70de4b6678cd`; `make ux-measure` of `a0b8559bfb61`, 94 pages): A+, 9.714, down from 9.85.
+
+| Area | 11 Dec | 12 Dec | 22 Dec | Measured at a0b8559bf |
+|------|--------|--------|--------|-----------------------|
+| Navigation and wayfinding | 10.0 | 10.0 | 10.0 | ux_navigation 10 (10.0) |
+| Layout and readability | 10.0 | 9.5 | 9.5 | ux_layout 9.5 (9.5) |
+| Mobile | 9.5 | 10.0 | 10.0 | ux_mobile 10 (10.0) |
+| Accessibility | 9.0 | 9.5 | 10.0 | ux_accessibility 10 (10.0) |
+| Clarity for a first-time reader | 9.5 | 10.0 | 10.0 | ux_clarity 10 (10.0) |
+| Consistency across pages | 10.0 | 10.0 | 10.0 | ux_consistency 10 (10.0) |
+| Weight and speed | 9.5 | 9.5 | 9.5 | ux_weight 9.5 (9.5) |
+| Links and errors | 9.5 | 10.0 | 10.0 | ux_links 10 (10.0) |
+| Facts sourced | 9.12 | 10.0 | 8.76 | content_answered_share 86.5% (8.8) |
+| Value to readers | 8.83 | 10.0 | 9.38 | audience_answered_share 93.8% (9.4) |
+
+From the measure file: Layout 9.5 (2 of 94 pages overflow at 375 px: /library/neville-island-coke-cement-chemical-history.html at 627 px, /library/pohc-line-industries.html at 518 px); Mobile 10 (0 of 2401 tap targets fail); Accessibility 10 (0 of 94 pages fail; the /ai/ contrast fault of 12-12 is gone); Weight and speed 9.5 (7 pages load more after scroll: /behind/, /behind/layout-docs.html, /briefing/, /build/, /library/schematic-maps-article.html, /operators/cards/, /photos/); Facts sourced 8.76 (126 of 127 facts on every page, 109.8 by source tier; visitor-ho-scale: text not on /); Value to readers 9.38 (15 of 16 questions; visitor-what lacks visitor-ho-scale). Held back: axe could not decide some contrast checks (bgGradient 10736, bgOverlap 1006, elmPartiallyObscured 69, elmPartiallyObscuring 8, imgNode 486, nonBmp 15, pseudoContent 335, shortTextContent 398); median reading ease 65.6; parked and external_refused both empty; no page was viewed by eye, so anything no rule measures went unchecked. Slippage: `SLIP Website UX: A+ (9.714) on 2026-12-22, A+ (9.85) on 2026-12-12 (-0.136; rubric 36df57e3d194 to 70de4b6678cd; the 10 areas both score: -0.136)`. Reason: Facts sourced fell 10 to 8.76 and Value to readers 10 to 9.38, both from the one missing visitor-ho-scale text on / and the source-tier weighting; Accessibility rose 9.5 to 10.
 
 2026-12-12 (v2 at `3491b32c0d4c`, ux-5, label "UF-R ux-5 rescore"; `make ux-measure` of `e22e5eaad452`, 94 pages): A+, 9.85, up from 9.645. Areas: Navigation 10, Layout 9.5 (2 of 94 pages overflow at 375 px: /library/neville-island-coke-cement-chemical-history.html at 627 px, /library/pohc-line-industries.html at 518 px), Mobile 10 (0 of 2400 tap targets fail), Accessibility 9.5 (1 of 94 pages: /ai/, contrast 3.87:1 under 4.5:1 at 375 px on text[x="90"]), Clarity 10, Consistency 10, Weight and speed 9.5 (7 pages load more after scroll: /behind/, /behind/layout-docs.html, /briefing/, /build/, /library/schematic-maps-article.html, /operators/cards/, /photos/), Links 10, Facts sourced 10 (125 of 125 facts sourced and on every page) and Value to readers 10 (16 of 16 questions with every fact present). `ux_content_answers.csv` is unchanged: no question was judged, the script scored both content areas. Held back: axe could not decide some contrast checks (bgGradient 10715, bgOverlap 1008, elmPartiallyObscured 69, elmPartiallyObscuring 8, imgNode 486, nonBmp 15, pseudoContent 332, shortTextContent 396; of 12962 decided, 3 failed; undecided: colour not rgb 16, covered 15, logotype 36); no page was viewed by eye, so anything no rule measures went unchecked. The run was on this Mac with LOCAL=1. Slippage: no SLIP line.
 

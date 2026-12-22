@@ -27,6 +27,10 @@ PLAN_SKIP = re.compile(r"""@unittest\.skipUnless\(\s*[\w.]+\.exists\(\),\s*"the 
 # why: silent pass), with the plan tests' skip; factory names no layout path to look for the file itself (boundaries)
 SKIPPED_JOB = re.compile(r"\bSKIPPED\b|no plan file")
 SKIPPED_TEST = re.compile(r"\.\.\. skipped ['\"].*\bplan\b")  # why: unittest -v prints the reason's repr
+# why: D1222 desk 14:51: an Agent-tool worktree is made without make wt, so the schematic-maps submodule is missing
+# why: and every plan check fails (#3057, 43 s); worktrees.py submodules checks out CHECK_SUBMODULES where missing
+SUBMODULES = (PY, "factory/agent/worktrees.py", "submodules")
+SUBMODULE_TIMEOUT = 200  # why: init_submodule allows 90 s a git call: one update and one repack
 STEP_TIMEOUT = 900  # why: the five steps took 1 to 4 s each on the Mac; a hung one must not hold make ready
 AGAIN = "REMOTE=1 runs the full check.sh on Windows instead"
 
@@ -93,7 +97,21 @@ def run_step(repo: Path, name: str, argv: Sequence[str], skipped: re.Pattern[str
     return ""
 
 
+# why: a failed checkout is said, and the plan checks then name what is missing
+def submodules(repo: Path, say: Callable[[str], None]) -> None:
+    try:
+        done = subprocess.run(
+            [*SUBMODULES, str(repo)], cwd=repo, capture_output=True, text=True, timeout=SUBMODULE_TIMEOUT
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        say(f"plan checks: the submodules could not be checked out: {exc}")
+        return
+    if done.returncode != 0:
+        say(f"plan checks: the submodules could not be checked out: {(done.stderr or done.stdout).strip()[-500:]}")
+
+
 def plan_checks(repo: Path, say: Callable[[str], None]) -> None:
+    submodules(repo, say)
     steps = [(n, a, SKIPPED_JOB) for n, a in job_steps(repo)] + [(n, a, SKIPPED_TEST) for n, a in test_steps(repo)]
     say(f"plan checks on the Mac: {', '.join(n for n, _, _ in steps)}")
     if failed := [why for n, a, skip in steps if (why := run_step(repo, n, a, skip))]:

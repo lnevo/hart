@@ -91,11 +91,11 @@ run_guard() {   # run_guard I NAME WORD...: guard I's command, its log, exit cod
   echo "$rc" >"$OUT/$i.rc"
 }
 # Off CI the guards' rows go to the local timings log (below); their mode is the schematic cache's state before any
-# guard runs (step_timings_cache_mode).
+# guard runs (step_timings_cache_mode), or the one check.sh passes in (make static's own mode).
 TIMED=0
 if [[ -z "${CI:-}" ]] && source factory/pipeline/step_timings.sh 2>/dev/null; then
   TIMED=1
-  mode="$(step_timings_cache_mode "$ROOT")"
+  mode="${STEP_TIMINGS_START_MODE:-$(step_timings_cache_mode "$ROOT")}"
 fi
 skipped=0
 for i in "${!picked[@]}"; do

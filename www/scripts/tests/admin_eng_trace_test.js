@@ -1,0 +1,26 @@
+// The Speed page trace, www/admin/eng/index.html (run: node admin_eng_trace_test.js).
+// mergedToLive stops at the period's end; the "Takes longest" list leaves out the rows that are not in the total.
+const assert = require("assert");
+const fs = require("fs");
+const path = require("path");
+const vm = require("vm");
+const html = fs.readFileSync(path.join(__dirname, "..", "..", "admin", "eng", "index.html"), "utf8");
+const grab = name => {
+  const start = html.indexOf("function " + name + "(");
+  assert.ok(start >= 0, name + " is in the page");
+  return html.slice(start, html.indexOf("\n}\n", start) + 3);
+};
+const day = 86400000, t0 = Date.parse("2026-12-01T00:00:00Z");
+const pts = [[new Date(t0).toISOString(), 100], [new Date(t0 + day).toISOString(), 100]];
+const ctx = {
+  Date, Math,
+  BT: { landMerges: () => [{ pr: 1, at: t0 - 600000 }, { pr: 2, at: t0 + day - 600000 }], series: id => id === "land-total" ? { points: [[new Date(t0 - 600000).toISOString(), 1], [new Date(t0 + day - 600000).toISOString(), 1]] } : id === "deploy-site" ? { points: pts } : null }
+};
+vm.createContext(ctx);
+vm.runInContext(grab("mergedToLive"), ctx);
+const site = (from, to) => ctx.mergedToLive(from, to)[0];
+assert.strictEqual(site(t0 - day, t0 + day / 2).n, 1, "a closed period leaves out the later deploy");
+assert.strictEqual(site(t0 - day, Infinity).n, 2, "the current period counts both");
+assert.ok(/const timed = rows\.filter\([^\n]*!r\.side && !r\.out\)/.test(html), "Takes longest skips side and out rows");
+assert.ok(/side: !!s\.side, out: !!s\.out/.test(html), "period rows carry out");
+console.log("ok");

@@ -1706,6 +1706,18 @@ path = "factory/agent/worktree_closed.py"
 desc = "The sweep's rule for a worktree whose PR closed unmerged (one gh call lists those PRs, git ls-remote reads origin): it goes when no merged or open PR has its branch, it is clean with nothing stopped part way, its branch is gone from origin and its commit is on a remote-tracking branch or at or behind refs/pull/<N>/head; otherwise it is kept and listed as needing a look, or waits when GitHub or origin cannot be read."
 
 [[node]]
+id = "factory/agent/closed_branches.py"
+label = "closed_branches.py"
+kind = "generator"
+status = "live"
+path = "factory/agent/closed_branches.py"
+desc = "Report only, it deletes nothing: origin branches under agent/ (git ls-remote) with a PR closed unmerged, no open PR and no worktree here. Each is 'safe to delete' when its head is a closed PR's refs/pull/<N>/head or behind one, since GitHub keeps that ref; otherwise it is kept ('commits on no PR ref', or 'not fetched here' when the commits cannot be compared). The worktree sweep judges branches a worktree holds. The run saves the list to closed-branches.json in the shared cache; --summary prints make orient's one count line from it and reads origin and GitHub again only when it is over 6 hours old."
+links = [
+  { to = "factory/agent/worktree_closed.py", label = "closed_by_branch" },
+  { to = "factory/repo/orient.py", label = "closed-PR branches line" },
+]
+
+[[node]]
 id = "factory/repo/orient.py"
 label = "orient.py"
 kind = "generator"
@@ -1974,7 +1986,7 @@ label = "land.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/land.py"
-desc = "make land PR=N: a background job arms GitHub's auto-merge on one PR, waits for the merge, watches main's push run and says what ships; make land-wait reads its result; never deploys."
+desc = "make land PR=N: a background job arms GitHub's auto-merge on one PR, waits for the merge, watches main's push run and says what ships; make land-wait returns at the merge; Deploys the website after main's run passes; never the Pi or Windows."
 links = [
   { to = "factory/agent/friction.py", label = "land results" },
   { to = "factory/agent/housekeeping.py", label = "after the merge" },
@@ -2152,7 +2164,7 @@ label = "housekeeping.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/housekeeping.py"
-desc = "make housekeeping (hourly, from the owner's cron), the land job after a merge, and make land-wait once it saw the merge (housekeeping.py landed: the sweep from the main checkout, keeping only the caller's folder, so the landing session's own worktree goes once it has left it): worktree sweep, progress prune, merged local branches deleted with git branch -d, and the main checkout (where hooks run from) fast-forwarded to origin/main when it is on main with no tracked changes and no commit of its own (anything else is one line; a failed fetch or fast-forward makes make housekeeping exit 1, never the land); make housekeeping then runs the weekly Dependabot batch when due (dependabot_batch.py --due --land --log; a dry run lists it only) and owner_notify.py check (--dry-run with DRY=1). The sweep runs with --json: its lines are printed as before and its entries saved to ~/.cache/hart/housekeeping/sweep.json (not on a dry run) for owner_notify.py check. main_state gives orient its line about the main checkout."
+desc = "make housekeeping (hourly, from the owner's cron), the land job after a merge, and make land-wait once main is green (housekeeping.py landed: the sweep from the main checkout, keeping only the caller's folder, so the landing session's own worktree goes once it has left it): worktree sweep, progress prune, merged local branches deleted with git branch -d, and the main checkout (where hooks run from) fast-forwarded to origin/main when it is on main with no tracked changes and no commit of its own (anything else is one line; a failed fetch or fast-forward makes make housekeeping exit 1, never the land); make housekeeping then runs the weekly Dependabot batch when due (dependabot_batch.py --due --land --log; a dry run lists it only) and owner_notify.py check (--dry-run with DRY=1). The sweep runs with --json: its lines are printed as before and its entries saved to ~/.cache/hart/housekeeping/sweep.json (not on a dry run) for owner_notify.py check. main_state gives orient its line about the main checkout."
 links = [
   { to = "factory/agent/dependabot_batch.py", label = "weekly batch" },
   { to = "factory/agent/worktrees.py", label = "runs sweep" },
@@ -2967,7 +2979,7 @@ label = "time_to_land.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/time_to_land.py"
-desc = "Build-times recorders (test-cleanup lane H2): make ready's pr row carries the PR number, attempt number and the first real start, and make land's one `land landed` row carries the PR, seconds from that start to main green, and a cause (conflict, ci-red, other) when the land stopped. They ride existing steps, write to the step-timings log and never fail the caller."
+desc = "Build-times recorders (test-cleanup lane H2): make ready's pr row carries the PR number, attempt number and the first real start, and make land's one `land landed` row carries the PR, seconds from that start to the merge, and a cause (conflict, ci-red, other) when the land stopped. They ride existing steps, write to the step-timings log and never fail the caller."
 links = [
   { to = "factory/agent/run_progress.py", label = "log writer" },
 ]

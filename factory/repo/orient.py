@@ -392,6 +392,12 @@ def lane_lines() -> list[str]:
     return out.splitlines() if code == 0 else [f"Lanes: not read ({first_line(err or out)}); run lanes.py status"]
 
 
+def closed_branch_lines() -> list[str]:
+    # why: --summary reads its cache and asks origin and GitHub only when the cache is over 6 hours old
+    code, out, err = run([sys.executable, str(ROOT / "factory/agent/closed_branches.py"), "--summary"], NET_TIMEOUT)
+    return out.splitlines() if code == 0 else [f"Closed-PR branches on origin: not read ({first_line(err or out)})"]
+
+
 def deploy_summary() -> list[str]:
     """One line per host from tools/hosts/deploy_status.sh --pi --win, plus its NOTE, WARNING and comparison lines."""
     code, out, err = run([str(ROOT / "tools/hosts/deploy_status.sh"), "--pi", "--win"], NET_TIMEOUT)
@@ -480,6 +486,7 @@ def report(short: bool, here: str) -> list[str]:
     out += claim_section(claims, problems, limit)
     out += busy_section(trees, busy, prs, here, limit)
     out += lone_section(functools.partial(git, cwd=ROOT), trees, None if short else prs, OrientError)
+    out += net.closed
     pr_files = parse_prs(prs)
     overlap = overlap_report(ROOT_MAIN, trees[:1] + [t for t in trees[1:] if at_home(t)], pr_files)
     if short:
@@ -502,21 +509,23 @@ class Network(NamedTuple):
     flag: str
     ingest: list[str]
     lanes: list[str]
+    closed: list[str]
 
 
-NO_NETWORK = Network([], [], "", [], [])
+NO_NETWORK = Network([], [], "", [], [], [])
 
 
 def ask_network() -> Network:
-    with ThreadPoolExecutor(max_workers=6) as pool:
+    with ThreadPoolExecutor(max_workers=7) as pool:
         prs_job, deploys_job, flag_job = pool.submit(open_prs), pool.submit(deploy_summary), pool.submit(operating)
         pi_job, mac_job, lanes_job = pool.submit(pi_unpulled), pool.submit(mac_tables), pool.submit(lane_lines)
+        closed_job = pool.submit(closed_branch_lines)
         prs, deploys, flag = prs_job.result(), deploys_job.result(), flag_job.result()
         pi, mac, lanes = pi_job.result(), mac_job.result(), lanes_job.result()
     ingest = ingest_lines(pi, mac)
     note = ingest_base_note()
     ingest += [note] if note else []
-    return Network(prs, deploys, flag, ingest, lanes)
+    return Network(prs, deploys, flag, ingest, lanes, closed_job.result())
 
 
 def claim_section(claims: list[tuple[Claim, str]], problems: list[str], limit: int | None) -> list[str]:

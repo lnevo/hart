@@ -94,7 +94,7 @@ def wait(number: int, job: Job, *, main: bool = False) -> int:
 def red_text(number: int, lander: str, run: dict[str, Any]) -> str:
     return (
         f"main's check failed on run {run.get('databaseId')} ({run.get('url')}) after PR #{number} merged, landed "
-        f"by {lander or 'an unknown session'}: main needs a fix before more lands (the PR fixes forward or one PR "
+        f"by {lander or 'an unknown session'}: main needs a fix before more lands (PR #{number} fixes forward or one PR "
         "reverts it)."
     )
 

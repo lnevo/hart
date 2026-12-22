@@ -19,7 +19,7 @@
    At the merge: <N>.merged, the merge event, the `land landed` row and main's golden warm (housekeeping.at_merge).
 4. Main's push run for the merge commit is watched to the end; red prints MAIN_RED_RULE and raises the owner notice.
 5. What the PR ships (hosts in tools/hosts/live_paths.txt, www/, or nothing), a status portal event (events.py), the
-   end line, housekeeping.py's after_land, then the result file and the PID file's removal. Nothing deploys.
+   end line, housekeeping.py's after_land, then the result file and the PID file's removal. Deploys the website after main's run passes; never the Pi or Windows.
 
 Every end writes the result and "land of #N ended with exit C": 0 merged and main green, 1 nothing merged, 2 a bad
 call or no result for --wait, 4 (MAIN_RED_EXIT) merged and main red, 5 (UNWATCHED_EXIT) armed or merged, unwatched.
@@ -677,7 +677,7 @@ def detach(a: argparse.Namespace, log_dir: Path = LOG_DIR, spawn: Callable[..., 
     (log_dir / f"{a.pr}.pid").write_text(str(job.pid), encoding="utf-8")
     print(
         f"landing #{a.pr} in the background (PID {job.pid}); log: {log}. Exit 0 means started, not merged: "
-        f"make land-wait PR={a.pr} waits for the result."
+        f"make land-wait PR={a.pr} waits for the merge."
     )
     return 0
 
@@ -695,7 +695,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
         prog="land.py",
         description="Merge one PR through GitHub's auto-merge and watch "
-        "main's push run. A background job unless --watch. Never deploys.",
+        "main's push run. A background job unless --watch. Deploys the website after main's run passes; never the Pi or Windows.",
     )
     ap.add_argument("pr", type=int, help="the PR number")
     ap.add_argument("--squash", action="store_true", help="squash-merge (the lead's choice only)")

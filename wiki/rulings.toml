@@ -882,21 +882,6 @@ why = "the repo-trim tools measure reach, but the decision to delete is a review
 motive = "owner"
 
 [[ruling]]
-id = "R70"
-date = "2026-12-15"
-kind = "owner"
-text = "After a merge the layout computer deploy waits for main's checks, the test computer never waits, and the website waits only for code or data changes."
-scope = ["tools/hosts/deploy/**"]
-enforcer = [
-  "tool:tools/hosts/deploy/ci_wait.py",
-  "tool:tools/hosts/deploy/site_wait.py",
-  "test:tools/hosts/tests/test_ci_wait.py::PiWaitTest::test_pending_then_failure_stops",
-  "test:tools/hosts/tests/test_ci_wait.py::PiWaitTest::test_pending_then_success_goes_on",
-]
-why = "the deploy gate runs ci_wait.py for a real deploy to the Pi (owner D1214-1fbf, docs/hosts/DEPLOY.md G0c)"
-motive = "owner"
-
-[[ruling]]
 id = "R71"
 date = "2026-12-15"
 kind = "owner"
@@ -1057,3 +1042,10 @@ date = "2026-11-15"
 withdrawn = "2026-12-22"
 text = "Occupancy lamps on a generated panel are display only: a click never sets a block occupied."
 why = "retired by the owner (D1221-1919): the lamp code is parked (Q2 A) and its check removed (Q13 A), so nothing is left to enforce"
+
+[[withdrawn]]
+id = "R70"
+date = "2026-12-15"
+withdrawn = "2026-12-22"
+text = "After a merge the layout computer deploy waits for main's checks, the test computer never waits, and the website waits only for code or data changes."
+why = "retired by the owner (D1222-1659): a Pi or Windows deploy waits for main's checks and the website deploys itself once main is green after a merge that changes it; the how-to text (deploy skill, docs/hosts/DEPLOY.md) holds both"

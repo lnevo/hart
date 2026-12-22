@@ -67,9 +67,10 @@ if [[ -z "${SCHEMATIC_CACHE+set}" ]]; then
     echo "schematic cache off: cannot make $cache"
   fi
 fi
-# The schematic cache's state as the run starts, for the timings log's mode column (step_timings_jobs, at the end).
+# The timings log's mode column (step_timings_jobs, at the end): timed_run's HART_RUN_MODE, else the schematic cache now.
 STEP_TIMINGS_START_MODE=""
-[[ -n "${CI:-}" ]] || STEP_TIMINGS_START_MODE="$( { source factory/pipeline/step_timings.sh && step_timings_cache_mode "$ROOT"; } 2>/dev/null)"
+[[ -n "${CI:-}" ]] || STEP_TIMINGS_START_MODE="${HART_RUN_MODE:-$( { source factory/pipeline/step_timings.sh && step_timings_cache_mode "$ROOT"; } 2>/dev/null)}"
+unset HART_RUN_MODE   # why: a job's test runs check.sh, which reads its own
 # A worktree not made by make wt (a subagent's isolation worktree, an older one) may lack the submodules the checks
 # import (CHECK_SUBMODULES in factory/agent/worktrees.py); check them out the way make wt does. Only in a worktree
 # (.git is a file there): the main checkout is not changed, and CI checks them out itself (.github/workflows/check.yml).
@@ -164,7 +165,7 @@ has_step panels-tables "${STATIC_LINES[@]}" || { echo "STOP: no panels-tables jo
 has_step portal "${OWN_LINES[@]}" || { echo "STOP: no portal step in factory/pipeline/checks.toml; check.sh decides when it runs" >&2; exit 2; }
 # The guards (factory/ci/guards.sh) run first and stop the run; CHECK_GUARDS: docs/pipeline-map/checks-and-remote.md.
 GUARD_NAMES=" $(bash factory/ci/guards.sh --names "$GUARDS_HOW" | paste -sd' ' -) " || exit 2
-grc=0; [[ "$GUARDS_HOW" != first && "$GUARDS_HOW" != go-on ]] || HOPS_PY="$HOPS_PY" bash factory/ci/guards.sh || grc=$?
+grc=0; [[ "$GUARDS_HOW" != first && "$GUARDS_HOW" != go-on ]] || HOPS_PY="$HOPS_PY" STEP_TIMINGS_START_MODE="$STEP_TIMINGS_START_MODE" bash factory/ci/guards.sh || grc=$?
 (( grc == 0 )) || { [[ "$GUARDS_HOW" == go-on && $grc == 1 ]] || { echo "FAILED (guards.sh exit $grc above; no job ran)"; exit $(( grc == 1 ? 1 : 2 )); }; fail=1; }
 # The jobs run side by side, at most one per core, each in its own temp folders. `later` queues a job; `start_jobs`
 # starts every queued job, output to files; `collect` prints each in queue order under its heading, and a failure
