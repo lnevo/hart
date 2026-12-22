@@ -60,7 +60,14 @@ from portal_common import (  # noqa: E402,F401
     _manifest,
     _source,
 )
-from portal_head import _add_head_tags, _add_provenance, _head_tags, _own_description  # noqa: E402,F401
+from portal_head import (  # noqa: E402,F401
+    _add_head_tags,
+    _add_provenance,
+    _head_tags,
+    _own_description,
+    reuse_facts,
+    save_facts,
+)
 from portal_photos import (  # noqa: E402,F401
     ARCHIVE_MAX_PX,
     JPEG_CACHE_ENV,
@@ -491,6 +498,7 @@ def _prepare(args: argparse.Namespace) -> int:
         )
         return 4
     portal_common.SITE_URL = args.site_url.rstrip("/") + "/"
+    reuse_facts(not args.full)
     dest = Path(args.dest).resolve()
     if _unsafe_dest(dest):
         print(f"Refusing to replace {dest}: it is the repo, the portal, or a parent of one.", file=sys.stderr)
@@ -519,6 +527,7 @@ def _prepare(args: argparse.Namespace) -> int:
     if not _leak_stage(dest):
         return 1
     _search_stage(dest)
+    save_facts()
     if not reused:  # a reused run touches no cache entry, so pruning by last use would empty the cache
         _prune_jpeg_cache()
     print(f"Prepared public portal tree → {dest}", flush=True)
