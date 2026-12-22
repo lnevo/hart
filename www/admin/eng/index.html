@@ -2051,7 +2051,7 @@ function cmpFigure(cmp, step) {
    pull requests (first make ready start to merge, BT.prJourneys: failed tries and waits are inside it) and the share that
    needed one try. Merged to live: per host, the deploy's end less the latest merge before it started. */
 function mergedToLive(from, to) {
-  const merges = (BT.series("land-total") || { points: [] }).points.map(p => Date.parse(p[0])).sort((a, b) => a - b);
+  const merges = BT.landMerges().map(m => m.at);
   const hosts = [["Website", ["deploy-site"]], ["Pi", ["deploy-pi", "deploy-pi-win"]], ["Windows", ["deploy-windows", "deploy-pi-win"]]];
   return hosts.map(([name, ids]) => {
     const secs = [];

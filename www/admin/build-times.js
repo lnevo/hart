@@ -568,19 +568,42 @@
     return x ? Object.assign(x, { since: c ? c.pr : null }) : null;
   }
 
-  /* One merged pull request each: seconds from the PR's first make ready start to its merge (land-total point), and its tries.
-     The first start is the "first" value of the PR's passed tries in ready-attempts, which the make ready log writes as first=
-     (failed tries and waits are inside it). A PR whose tries carry none (older rows) is left out and counted in skipped. */
-  function prJourneys(from, to) {
-    const land = series("land-total"), tries = series("ready-attempts");
-    const out = { rows: [], skipped: 0 };
+  /* One merge per pull request, as [{pr, at}] (at in ms), oldest first. A land-total point is stamped when the make land job
+     ended, after its post-merge phase (main's run watched, housekeeping, the site deploy), so the merge is that time less the
+     PR's land-post-merge seconds (none recorded: the end itself). A PR with several land-total points keeps the latest. */
+  function landMerges() {
+    const land = series("land-total"), post = series("land-post-merge");
+    const byPr = new Map();
     (land ? land.points : []).forEach(m => {
       const end = Date.parse(m[0]), pr = m[2];
-      if (typeof pr !== "number" || end < from || end > to) return;
+      if (typeof pr !== "number" || Number.isNaN(end)) return;
+      if (!byPr.has(pr) || end > byPr.get(pr)) byPr.set(pr, end);
+    });
+    const out = [];
+    byPr.forEach((end, pr) => {
+      const after = (post ? post.points : []).filter(p => p[2] === pr && typeof p[1] === "number" && Date.parse(p[0]) <= end + 60000);
+      const secs = after.length ? after[after.length - 1][1] : 0;
+      out.push({ pr, at: end - secs * 1000 });
+    });
+    return out.sort((x, y) => x.at - y.at);
+  }
+
+  /* make ready counted every push as a try before this minute; since then only failed tries (time_to_land.py). */
+  const ATTEMPT_CUT_MS = Date.parse("2026-12-22T18:36:59Z");
+
+  /* One merged pull request each: seconds from the PR's first make ready start to its merge (landMerges), and its tries.
+     The first start is the "first" value of the PR's passed tries in ready-attempts, which the make ready log writes as first=
+     (failed tries and waits are inside it). A PR whose tries carry none (older rows) is left out and counted in skipped.
+     Tries come only from rows since ATTEMPT_CUT_MS; a PR with none of those has tries null (its older counts were pushes). */
+  function prJourneys(from, to) {
+    const tries = series("ready-attempts");
+    const out = { rows: [], skipped: 0 };
+    landMerges().forEach(({ pr, at: end }) => {
+      if (end < from || end > to) return;
       const mine = (tries ? tries.points : []).filter(p => p[3] === pr && Date.parse(p[0]) <= end);
       const firsts = mine.map(p => Date.parse(p[5])).filter(t => !Number.isNaN(t));
       if (!firsts.length) { if (mine.length) out.skipped++; return; }
-      const n = Math.max(...mine.map(p => (p[4] == null ? 0 : p[4])));
+      const n = Math.max(0, ...mine.filter(p => Date.parse(p[0]) >= ATTEMPT_CUT_MS).map(p => (p[4] == null ? 0 : p[4])));
       out.rows.push({ pr, secs: (end - Math.min(...firsts)) / 1000, tries: n || null });
     });
     return out;
@@ -683,7 +706,7 @@
 
   window.HartBuildTimes = {
     GOLDEN_STEPS, goldenSteps, PLATFORMS, setPlatform, platformLabel, noData, hostOf, platform: () => state.platform, RANGES, ROWS, MIN_N, SAMPLE, CLEAN_START, CHECKS_CHANGE, CLEAN_LABEL, load, series, stat, steps, cpuStat, measures, tile, line, wall, sec, prSplit, recorded, outcomes, rows, event, fmt, dateLabel,
-    MARKS, CUTS, cutFor, figure, prJourneys, BASE_LABEL, MAIN_MIXED, mainStopped, span, spread, dailySpread, comparisons,
+    MARKS, CUTS, cutFor, figure, landMerges, prJourneys, BASE_LABEL, MAIN_MIXED, mainStopped, span, spread, dailySpread, comparisons,
     feed: () => state.feed,
     onLoad: fn => { state.listeners.push(fn); },
     ready: load()

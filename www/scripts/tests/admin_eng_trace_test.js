@@ -14,7 +14,7 @@ const day = 86400000, t0 = Date.parse("2026-12-01T00:00:00Z");
 const pts = [[new Date(t0).toISOString(), 100], [new Date(t0 + day).toISOString(), 100]];
 const ctx = {
   Date, Math,
-  BT: { series: id => id === "land-total" ? { points: [[new Date(t0 - 600000).toISOString(), 1], [new Date(t0 + day - 600000).toISOString(), 1]] } : id === "deploy-site" ? { points: pts } : null }
+  BT: { landMerges: () => [{ pr: 1, at: t0 - 600000 }, { pr: 2, at: t0 + day - 600000 }], series: id => id === "land-total" ? { points: [[new Date(t0 - 600000).toISOString(), 1], [new Date(t0 + day - 600000).toISOString(), 1]] } : id === "deploy-site" ? { points: pts } : null }
 };
 vm.createContext(ctx);
 vm.runInContext(grab("mergedToLive"), ctx);
