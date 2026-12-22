@@ -141,7 +141,7 @@ class CheckShGuardsTest(unittest.TestCase):
 
     def test_a_notice_guard_that_exits_1_is_a_notice_and_the_jobs_run(self) -> None:
         # why: owner 12-20 Q5; the ratchets print their findings and never stop the run
-        done = self.run_check(FAIL_GUARDS="boundaries", STUB_NOTICES="boundaries\npy-sizes\n")
+        done = self.run_check(FAIL_GUARDS="boundaries", STUB_NOTICES="boundaries\n")
         self.assertEqual(0, done.returncode, done.stdout + done.stderr)
         self.assertIn("--- boundaries NOTICE (", done.stdout)
         self.assertIn("notices (do not block): boundaries", done.stdout)

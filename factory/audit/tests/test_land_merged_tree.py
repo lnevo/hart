@@ -236,15 +236,15 @@ class LanderGate(unittest.TestCase):
 
     def test_a_failed_guard_refuses_to_arm_and_names_the_guard(self) -> None:
         gh = FakeGitHub()
-        why = "guard(s) failed on the merge of aaaaaaaaaaaa with origin/main at cccccccccccc: py-sizes (log: x)"
-        code, out = self.run_land(gh, land_conflict.GuardRun(False, why, ("py-sizes",)))
+        why = "guard(s) failed on the merge of aaaaaaaaaaaa with origin/main at cccccccccccc: boundaries (log: x)"
+        code, out = self.run_land(gh, land_conflict.GuardRun(False, why, ("boundaries",)))
         self.assertEqual(code, LAND.REFUSED_EXIT, out)
         self.assertIn(f"STOP: {why}. Nothing was merged.", out)
         self.assertIsNone(gh.merge_call(), "auto-merge is never armed")
         self.assertEqual(self.asked[0][:2], (NUMBER, HEAD))
         got = friction(self.tmp / "events")
         self.assertEqual([(e["kind"], e["sub"], e["pr"], e["guards"]) for e in got],
-                         [("friction", "merged_tree", NUMBER, "py-sizes")])  # fmt: skip
+                         [("friction", "merged_tree", NUMBER, "boundaries")])  # fmt: skip
 
     def test_a_clean_merged_tree_arms(self) -> None:
         gh = FakeGitHub()
@@ -268,7 +268,7 @@ class LanderGate(unittest.TestCase):
         with mock.patch.dict(os.environ, {"HART_STEP_TIMINGS_LOG": str(log), "HART_TIMINGS_HOST": ""}):
             self.run_land(FakeGitHub(), land_conflict.GuardRun(True, seconds=21))
             self.run_land(FakeGitHub(), land_conflict.GuardRun(True, note="x", ran=False))
-            self.run_land(FakeGitHub(), land_conflict.GuardRun(False, "guard(s) failed", ("py-sizes",), seconds=9))
+            self.run_land(FakeGitHub(), land_conflict.GuardRun(False, "guard(s) failed", ("boundaries",), seconds=9))
         rows = [r.split("\t") for r in log.read_text(encoding="utf-8").splitlines() if "\tmerged-tree\t" in r]
         got = [(r[1], r[3], r[4], r[5], r[10]) for r in rows]
         want = [("land", "21", "ok", "ran", f"pr={NUMBER}"), ("land", "0", "ok", "hit", f"pr={NUMBER}")]
