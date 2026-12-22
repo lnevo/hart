@@ -568,8 +568,10 @@ def read_manifest(path: Path) -> Snapshot:
         return Snapshot(
             commit=data["commit"],
             files={f["path"]: (f["size"], f["sha256"]) for f in data["files"]},
-            steps=[StepResult(s["name"], s["status"], s.get("exit"), s.get("seconds", 0.0), s.get("why", ""))
-                   for s in data["steps"]],  # fmt: skip
+            steps=[
+                StepResult(s["name"], s["status"], s.get("exit"), s.get("seconds", 0.0), s.get("why", ""))
+                for s in data["steps"]
+            ],
             deleted=list(data.get("deleted", [])),
             uncommitted=int(data.get("uncommitted", 0)),
             content={f["path"]: f["zip_content"] for f in data["files"] if "zip_content" in f},
@@ -751,9 +753,7 @@ def _sourced(kind: Kind, renames: Any, path: str) -> str:
 
 
 def _outcome(o: tuple[str, int | None] | None) -> str:
-    if o is None:
-        return "not run"
-    return o[0] if o[1] is None else f"{o[0]} (exit {o[1]})"
+    return "not run" if o is None else o[0] if o[1] is None else f"{o[0]} (exit {o[1]})"
 
 
 def main(argv: list[str] | None = None) -> int:
