@@ -546,8 +546,7 @@ def record(rec: Mapping[str, Any], label: str, result: Path | None, only: Sequen
     # why: a rescore records only the cards it measured; the others keep their points (lane F2 review)
     cards = {c: v for c, v in rec["cards"].items() if not only or c in only}
     # why: R62: the tree is checked before record_points writes scores.json into it, so its own point is not a change
-    commit = str(rec["provenance"].get("commit") or "")
-    off = cadence.off_main(ROOT, commit, inputs=cadence.card_inputs(cadence.full_cards(cards)))
+    off = cadence.off_main(ROOT, str(rec["provenance"].get("commit") or ""))
     done = record_points(got, cards, rec["provenance"], label)
     if done.points:
         keep(got, RUBRIC, rec["provenance"], KEPT)
