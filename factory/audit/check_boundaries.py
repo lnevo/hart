@@ -12,7 +12,7 @@ import re
 import sys
 import time
 import typing
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, replace
 from dataclasses import field as dataclass_field
 from pathlib import Path
@@ -520,13 +520,20 @@ def before(new: list[Key]) -> Before:
     return Before(got[MANIFEST], {p: got[o] for p, o in files.items()})
 
 
-def moves(new: Iterable[Key], gone: Iterable[Key], copies: Mapping[str, str | None], repo: Repo) -> dict[Key, Key]:
+def moves(
+    new: Iterable[Key],
+    gone: Iterable[Key],
+    copies: Mapping[str, str | None],
+    repo: Repo,
+    owner: Callable[[str], str | None],
+) -> dict[Key, Key]:
+    # why: a row moves only within its domain; a trade across domains would add a new domain pair
     left = sorted(gone)
     out: dict[Key, Key] = {}
     for k in sorted(new):
         for g in left:
             text = copies.get(g[0])
-            if g[1:] != k[1:] or text is None:
+            if g[1:] != k[1:] or text is None or owner(g[0]) is None or owner(g[0]) != owner(k[0]):
                 continue
             if any((r.target, r.kind) == g[1:] for r in resolve(g[0], file_facts(text), repo)[0]):
                 out[k] = g
@@ -619,7 +626,7 @@ def run(listed: list[Key], base: frozenset[Key] | None) -> tuple[list[str], int,
     new = [k for k in listed if base is not None and k not in base and k[2] != "write"]
     allowance = rule_changes(new, tracked, head, before(new)) if new else Allowance()
     left = [k for k in new if k not in allowance.passed]
-    pairs = moves(left, *removed(listed, base), head) if left and base is not None else {}
+    pairs = moves(left, *removed(listed, base), head, manifest.owner) if left and base is not None else {}
     both = replace(allowance, passed=allowance.passed | frozenset(pairs))
     owned = [f"domains: {p}" for p in domains.problems(tracked, manifest)]
     bad = owned + refused + moved(pairs) + compare(found, listed, base, both, seeding(base))

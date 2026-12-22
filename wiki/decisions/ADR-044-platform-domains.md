@@ -99,4 +99,4 @@ Decided in repo-trim Replan, Q3 and H0 (option A). The paper comes first; H1 and
 
 ## Amendment 2026-12-22: a row moves with its code
 
-Decided in ci-trim lane L10. A starting-list row may move with its code, one for one: a new row (B, target, kind) passes when the same PR removes a row (A, target, kind) with the same target and kind and the base commit's copy of A made that reach. The check prints a notice naming the move, so the list still never grows.
+Decided in ci-trim lane L10. A starting-list row may move with its code, one for one: a new row (B, target, kind) passes when the same PR removes a row (A, target, kind) with the same target and kind, A and B are in the same domain under this PR's `domains.toml`, and the base commit's copy of A made that reach. The check prints a notice naming the move, so the list still never grows.
