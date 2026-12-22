@@ -336,21 +336,6 @@ outputs = [
   { path = "jmri/layouts/hart/output/tables.xml", label = "step 12 tables" },
 ]
 
-# Every level's heads and masts in tables.xml follow masts.csv (sync_signals.py --check), in both modes; after tables,
-# which generates them from the device master.
-[[step]]
-name = "signals-sync"
-mode = "guard"
-cmd = ["python3", "jmri/build/schematic/sync_signals.py", "--check"]
-check_args = []
-domain = "layout"
-label = "sync_signals.py"
-desc = "Check only in make panels: every level's heads and masts in tables.xml follow masts.csv."
-inputs = [
-  { path = "jmri/layouts/hart/data/schematic/masts.csv", label = "check only", side = "check" },
-  { path = "jmri/layouts/hart/output/tables.xml", label = "check only", side = "check" },
-]
-
 # The device master is checked against tables.xml and the schematic (check_device_master.py --check), in both modes;
 # after tables, which it checks.
 [[step]]

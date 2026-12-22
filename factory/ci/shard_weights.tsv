@@ -38,7 +38,6 @@ panels-panel-items	0
 panels-plan-lengths	1
 panels-schematic	0
 panels-signals	1
-panels-signals-sync	0
 panels-sml-current	2
 panels-staging-sets	0
 panels-tables	2
@@ -564,7 +563,6 @@ unit-schematic test_staging_keys	0
 unit-schematic test_staging_wired_heads	1
 unit-schematic test_swap_by_row	4
 unit-schematic test_swap_head_by_row	6
-unit-schematic test_sync_signals	0
 unit-schematic test_template_edit	0
 unit-schematic test_turnout_startup	0
 unit-schematic test_view_prune_read_only	1

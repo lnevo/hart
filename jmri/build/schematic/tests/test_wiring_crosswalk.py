@@ -1,4 +1,5 @@
-"""check_wiring_crosswalk: heads in tables.xml must follow wiring.csv's wired heads."""
+"""check_wiring_crosswalk: heads in tables.xml must follow wiring.csv's wired heads, and every level's masts and
+heads must follow masts.csv."""
 
 import importlib.util
 import sys
@@ -9,6 +10,7 @@ from pathlib import Path
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from hartlib.layout import level_masts  # noqa: E402
 from hartlib.layout import paths  # noqa: E402
 from hartlib.layout import wiring  # noqa: E402
 
@@ -204,6 +206,124 @@ class WiringCrosswalkTest(unittest.TestCase):
             check.problems(rows, root),
             [f"{mast}: internal heads {heads[1]} {heads[0]}, masts.csv {heads[0]} {heads[1]}"],
         )
+
+
+SHSM = "jmri.implementation.configurexml.SignalHeadSignalMastXml"
+VSM = "jmri.implementation.configurexml.VirtualSignalMastXml"
+MAST_ROWS = [
+    {
+        "mast": "Mast 4RA",
+        "system_name": "IF$shsm:basic:one-searchlight(IH:HART:C1:4RA_Top)",
+        "heads": [("IH:HART:C1:4RA_Top", "Head 4RA")],
+    },
+    {"mast": "Bumper W-1", "system_name": "IF$vsm:basic:one-low($1001)", "heads": []},
+]
+
+
+def mast_tables(masts=None, heads=None):
+    """A tables root holding MAST_ROWS' masts and heads as build_tables writes them; masts and heads override
+    (user name, system name, class) and (system name, user name)."""
+    if masts is None:
+        masts = [
+            ("Mast 4RA", MAST_ROWS[0]["system_name"], SHSM),
+            ("Bumper W-1", MAST_ROWS[1]["system_name"], VSM),
+        ]
+    if heads is None:
+        heads = [("IH:HART:C1:4RA_Top", "Head 4RA")]
+    root = ET.Element("layout-config")
+    he = ET.SubElement(root, "signalheads")
+    for sn, user in heads:
+        h = ET.SubElement(he, "signalhead")
+        ET.SubElement(h, "systemName").text = sn
+        ET.SubElement(h, "userName").text = user
+    me = ET.SubElement(root, "signalmasts")
+    for user, sn, cls in masts:
+        m = ET.SubElement(me, "virtualsignalmast" if cls == VSM else "signalmast", {"class": cls})
+        ET.SubElement(m, "systemName").text = sn
+        ET.SubElement(m, "userName").text = user
+    return root
+
+
+class MastsFollowMastsCsv(unittest.TestCase):
+    """mast_problems: what sync_signals.py --check held until 2026-12-21."""
+
+    def test_matching_tables_pass(self):
+        self.assertEqual(check.mast_problems(MAST_ROWS, mast_tables()), [])
+
+    def test_a_head_mast_with_the_virtual_class_fails(self):
+        root = mast_tables(
+            masts=[("Mast 4RA", MAST_ROWS[0]["system_name"], VSM), ("Bumper W-1", MAST_ROWS[1]["system_name"], VSM)]
+        )
+        self.assertEqual(check.mast_problems(MAST_ROWS, root), [f"Mast 4RA: class {VSM}, masts.csv gives {SHSM}"])
+
+    def test_a_hidden_mast_with_the_head_mast_class_fails(self):
+        root = mast_tables(
+            masts=[("Mast 4RA", MAST_ROWS[0]["system_name"], SHSM), ("Bumper W-1", MAST_ROWS[1]["system_name"], SHSM)]
+        )
+        self.assertEqual(check.mast_problems(MAST_ROWS, root), [f"Bumper W-1: class {SHSM}, masts.csv gives {VSM}"])
+
+    def test_another_system_name_fails(self):
+        root = mast_tables(
+            masts=[("Mast 4RA", MAST_ROWS[0]["system_name"], SHSM), ("Bumper W-1", "IF$vsm:basic:one-low($1002)", VSM)]
+        )
+        self.assertEqual(
+            check.mast_problems(MAST_ROWS, root),
+            [
+                "Bumper W-1: system name IF$vsm:basic:one-low($1002) in tables.xml, IF$vsm:basic:one-low($1001) in masts.csv"
+            ],
+        )
+
+    def test_another_user_name_is_a_mast_missing_and_one_extra(self):
+        root = mast_tables(
+            masts=[("Mast 4RA", MAST_ROWS[0]["system_name"], SHSM), ("Bumper W-2", MAST_ROWS[1]["system_name"], VSM)]
+        )
+        self.assertEqual(
+            check.mast_problems(MAST_ROWS, root),
+            ["Bumper W-1: in masts.csv, missing from tables.xml", "Bumper W-2: in tables.xml, not in masts.csv"],
+        )
+
+    def test_a_mast_of_no_mast_name_is_not_held(self):
+        root = mast_tables(
+            masts=[
+                ("Mast 4RA", MAST_ROWS[0]["system_name"], SHSM),
+                ("Bumper W-1", MAST_ROWS[1]["system_name"], VSM),
+                ("Test Mast", "IF$vsm:basic:one-low($9999)", VSM),
+            ]
+        )
+        self.assertEqual(check.mast_problems(MAST_ROWS, root), [])
+
+    def test_two_masts_of_one_user_name_fail(self):
+        root = mast_tables(
+            masts=[
+                ("Mast 4RA", MAST_ROWS[0]["system_name"], SHSM),
+                ("Mast 4RA", MAST_ROWS[0]["system_name"], SHSM),
+                ("Bumper W-1", MAST_ROWS[1]["system_name"], VSM),
+            ]
+        )
+        self.assertEqual(
+            check.mast_problems(MAST_ROWS, root), ["Mast 4RA: two masts in tables.xml share this user name"]
+        )
+
+    def test_heads_missing_renamed_or_left_over_fail(self):
+        self.assertEqual(
+            check.mast_problems(MAST_ROWS, mast_tables(heads=[])),
+            ["Mast 4RA: head IH:HART:C1:4RA_Top (Head 4RA) missing from tables.xml"],
+        )
+        self.assertEqual(
+            check.mast_problems(MAST_ROWS, mast_tables(heads=[("IH:HART:C1:4RA_Top", "Head 4RB")])),
+            ["Mast 4RA: head IH:HART:C1:4RA_Top is 'Head 4RB' in tables.xml, 'Head 4RA' in masts.csv"],
+        )
+        extra = [("IH:HART:C1:4RA_Top", "Head 4RA"), ("IH:HART:C1:9L_Top", "Head 9L"), ("IH9", "Lamp")]
+        self.assertEqual(
+            check.mast_problems(MAST_ROWS, mast_tables(heads=extra)),
+            ["IH:HART:C1:9L_Top (Head 9L): head in tables.xml on no masts.csv mast"],
+        )
+
+    def test_repo_tables_follow_masts_csv(self):
+        root = ET.parse(paths.TABLES_XML).getroot()
+        rows = level_masts.read(level_masts.PATH)
+        self.assertTrue(any(r["system_name"].startswith("IF$vsm:") for r in rows))  # hidden masts are held too
+        self.assertEqual(check.mast_problems(rows, root), [])
 
 
 if __name__ == "__main__":
