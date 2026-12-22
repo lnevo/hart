@@ -513,6 +513,7 @@ def _prepare(args: argparse.Namespace) -> int:
         return 4
     portal_common.SITE_URL = args.site_url.rstrip("/") + "/"
     reuse_facts(not args.full)
+    site_views.pipeline_map.IMPORTS_LANE.reuse(not args.full)
     dest = Path(args.dest).resolve()
     if _unsafe_dest(dest):
         print(f"Refusing to replace {dest}: it is the repo, the portal, or a parent of one.", file=sys.stderr)
