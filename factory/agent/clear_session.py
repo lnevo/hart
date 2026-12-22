@@ -238,6 +238,16 @@ def ready(handover: Path, tasks_closed: bool, w: World) -> str:
     )
 
 
+def spend(tool: str, w: World) -> str:
+    # why: the PreToolUse hook (context_gauge.py) calls it; the clear-ready call's own runs before the marker exists
+    pid = w.env.get("CLAUDE_PID", "").strip()
+    marker = read_json(path := marker_path(int(pid), w.env)) if pid.isdigit() else None
+    if marker is None or marker.get("used") or marker.get("why"):
+        return ""
+    write_json(path, {**marker, "why": f"the session ran {tool} after make clear-ready; the handover misses it"})
+    return f"clear-self: ready marker spent ({tool} ran after it); run make clear-self again as the last call of a turn"
+
+
 def parse_at(text: Any) -> datetime | None:
     try:
         return datetime.fromisoformat(str(text))
@@ -254,8 +264,10 @@ def check_marker(pid: int, session: str, w: World, ttl: timedelta = READY_TTL) -
         raise Refused("the ready marker names another session; the session runs make clear-ready again")
     if at is None or at.tzinfo is None or not timedelta(0) <= w.now() - at <= ttl:
         raise Refused(f"the ready marker is older than {ttl} or undated; the session runs make clear-ready again")
-    if marker.get("tasks") != "closed" or marker.get("used") or marker.get("why"):
-        raise Refused("the ready marker is used, was refused by the hook, or does not say all tasks are closed")
+    if marker.get("why"):
+        raise Refused(f"the ready marker is spent: {marker['why']}")
+    if marker.get("tasks") != "closed" or marker.get("used"):
+        raise Refused("the ready marker is used or does not say all tasks are closed")
     try:
         text = handover_path(pid, w.env).read_text(encoding="utf-8")
     except OSError as err:

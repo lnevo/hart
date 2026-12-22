@@ -77,6 +77,15 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR/.claude/hooks/run_hook.sh\" context_gauge.py",
+            "timeout": 10
+          }
+        ]
       }
     ],
     "PostToolUse": [

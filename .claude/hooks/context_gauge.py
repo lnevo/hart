@@ -22,6 +22,8 @@ def load() -> Any:
 
 def respond(data: dict[str, Any], now: datetime, mod: Any) -> dict[str, Any] | None:
     event, session = data.get("hook_event_name"), str(data.get("session_id") or "")
+    if event == "PreToolUse":
+        return spend_ready(data)
     if event == "SessionStart":
         # why: after a /clear or compact the old reading is stale; the line says so when none is fresh
         line = mod.gauge_line(mod.reading(session, now))
@@ -34,6 +36,15 @@ def respond(data: dict[str, Any], now: datetime, mod: Any) -> dict[str, Any] | N
         if pct is not None and pct >= mod.NAME_HANDOFF:
             mod.write_draft(Path(str(data.get("cwd") or ".")), session, rebuild=event == "PreCompact")
     return None
+
+
+def spend_ready(data: dict[str, Any]) -> dict[str, Any] | None:
+    # why: a tool call after make clear-self spends its ready marker, so the waiter and the recap refuse it (D1214-a2b3)
+    sys.path.insert(0, str(LIB.parent))
+    import clear_session
+
+    text = clear_session.spend(str(data.get("tool_name") or "a tool"), clear_session.World())
+    return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": text}} if text else None
 
 
 def main() -> int:

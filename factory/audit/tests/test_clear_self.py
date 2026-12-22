@@ -115,6 +115,27 @@ class Wait(SelfBase):
         self.assertEqual(self.fake.typed, [])
         self.assertIn("never went idle in 2 min", self.out[-1])
 
+    def test_a_tool_call_after_clear_self_types_nothing_and_says_why(self) -> None:
+        # why: the turn went on (a Stop hook, a queued message) and went idle within WAIT; the handover misses that work
+        clear_self.start(self.handover(), True, False, self.world, spawn=self.spawn)
+        self.assertIn("ready marker spent (Bash ran after it)", clear_session.spend("Bash", self.world))
+        self.registry("busy")
+        self.statuses = ["busy", "idle"]
+        self.assertEqual(self.run_wait(), 1)
+        self.assertEqual(self.fake.typed, [])
+        self.assertIn("is spent: the session ran Bash after make clear-ready", self.out[-1])
+        self.assertEqual(clear_session.recap({"source": "clear", "session_id": NEW}, self.world), "")
+
+    def test_a_turn_that_ends_right_after_clear_self_is_cleared(self) -> None:
+        self.assertEqual(clear_session.spend("Bash", self.world), "")  # why: the clear-self call's own PreToolUse
+        clear_self.start(self.handover(), True, False, self.world, spawn=self.spawn)
+        self.registry("busy")
+        self.statuses = ["busy", "idle"]
+        self.recap_on_clear()
+        self.assertEqual(self.run_wait(), 0)
+        self.assertEqual(self.fake.typed[0], "/clear")
+        self.assertEqual(clear_session.spend("Read", self.world), "")  # why: a used marker stays used
+
     def test_busy_again_after_idle_types_nothing(self) -> None:
         self.make_ready()
         self.registry("idle")
