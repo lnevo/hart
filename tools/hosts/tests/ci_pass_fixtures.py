@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import io
 import json
-import os
 import re
 import shutil
 import subprocess
@@ -25,6 +24,7 @@ from typing import Any
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+from git_env import git_env  # noqa: E402
 from hartlib import root  # noqa: E402
 
 ROOT = root.REPO_ROOT
@@ -35,19 +35,6 @@ with unittest.mock.patch.object(sys, "path", list(sys.path)):
 SLUG = "owner/repo"
 RUN_ID = 111
 JOB_ID = 222
-
-
-def git_env() -> dict[str, str]:
-    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-    env.update(
-        GIT_CONFIG_GLOBAL=os.devnull,
-        GIT_CONFIG_SYSTEM=os.devnull,
-        GIT_AUTHOR_NAME="t",
-        GIT_AUTHOR_EMAIL="t@example.invalid",
-        GIT_COMMITTER_NAME="t",
-        GIT_COMMITTER_EMAIL="t@example.invalid",
-    )
-    return env
 
 
 def git(repo: Path, *args: str) -> str:

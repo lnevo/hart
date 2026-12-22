@@ -43,12 +43,12 @@ The mypy, habits and py-sizes ratchets measure against the base commit (`factory
 
 ## No failed PRs
 
-A branch becomes a PR only after these pass on it, in order. A lane runs steps 1 to 5 with one `make ready FILES=... MSG=... TITLE=... BODY_FILE=...` (`factory/agent/ready.py`), which stops at the first failure and reports the PR, the head and the remote log.
+A branch becomes a PR only after these pass on it, in order. A lane runs steps 1, 2 and 5 with one `make ready FILES=... MSG=... TITLE=... BODY_FILE=...` (`factory/agent/ready.py`), which stops at the first failure and reports the PR, the head and the remote log.
 
 1. `git fetch`, merge `origin/main` when the rule above says so, then regenerate what the branch owns.
-2. The ratchets: `check_mypy.py`, `check_habits.py`, `check_py_sizes.py` and `check_ruff.py`. The lane fixes any rise.
-3. `git add` new files, then `build_pipeline_map.py`, `manifest.py check` and `build_pipeline_map.py --check`.
-4. `make static`.
+2. The ratchets (`check_mypy.py`, `check_habits.py`, `check_py_sizes.py`, `check_ruff.py`), the map checks (`build_pipeline_map.py --check`, `manifest.py check`) and the static jobs run in CI's guards and `check.sh`, not in `make ready` (owner 12-20 Q4). `make ready` itself runs only the public-text check. The lane fixes any rise CI reports; `make static` (about 20 s) is an optional local run.
+3. `git add` new files; a changed map source needs `make site-data` first.
+4. No local step: CI's `check` is the gate.
 5. Push without a PR, then the gate `make ready` prints in one line. When a changed path feeds a check step that reads a private file (`factory/ci/changed_kind.py --private`; today the AnyRail plan), the plan checks run on dev (`factory/agent/ready_private.py`, D1220-9fd5 A) and the PR opens only when they pass. With `REMOTE=1`: run `make remote CMD="./factory/check.sh"` with the log saved, and open the PR only on ALL PASSED. Either way GitHub's check is the gate for a full change: the PR opens as a draft and leaves draft only once that check passes.
 6. `make land PR=N` arms auto-merge, as above. A draft is marked ready (`gh pr ready N`) first; GitHub merges it only once `check` passes on its head. Merge `origin/main` again only on a conflict, then rerun 2 to 4.
 

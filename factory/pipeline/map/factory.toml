@@ -627,17 +627,6 @@ path = "factory/ci/changed_coverage.py"
 desc = "In GitHub Actions (nightly.yml): main's CPython lines changed in the last 24 hours that the unit tests ran, from random_order.py's coverage data, as a table on the run page and a notice. Information, never a gate."
 
 [[node]]
-id = "factory/ci/trim_coverage.py"
-label = "trim_coverage.py"
-kind = "generator"
-status = "live"
-path = "factory/ci/trim_coverage.py"
-desc = "Run by hand for a test trim (wiki/projects/repo-trim.md, T1), and by check.yml's guards job on a pull request whose test count fell (T1b: `--fewer HEAD^1` prints fell=true exactly when check_habits.py would ask for coverage, in about 2 s; then it measures HEAD^1 and HEAD into the runner's HART_TRIM_DIR before guards.sh runs habits, and a failed measure leaves a warning and the count rule). Heavy: `trim_coverage.py BASE HEAD` copies each commit with git archive, runs its own random_order.py --coverage (--branch where it has it) over every unit suite and writes each non-test file's covered lines and branches to ~/.cache/hart/trim/<sha>/coverage.json (HART_TRIM_DIR moves it); a failed suite writes no record. `--table BASE HEAD` prints the per-domain coverage for the PR body. check_habits.py, through tests_held.py, reads the base and head records when a change lowers the test-function count: it passes when every line (and branch, when both records have them) a test ran at the base still runs at the head, in every domain, matching an edited file's lines across the diff, and holds the count rule when a record is missing."
-links = [
-  { to = "factory/ci/random_order.py", label = "runs, under coverage" },
-]
-
-[[node]]
 id = "factory/ci/shard_weights.tsv"
 label = "shard_weights.tsv"
 kind = "structured"
@@ -1288,7 +1277,7 @@ label = "clear_session.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/clear_session.py"
-desc = "/clear that brings a session back with its own recap; the checks and typing behind make clear-self (clear_self.py) and the fallback make clear-session. make clear-ready HANDOVER=<file> TASKS=closed is the session's confirmation: a handover with ## Goal, ## Decisions (each with an id), ## Open PRs (each with #N) and ## Next step written in the last 10 minutes, no child shell or process of the session and no make land or make ready BG=1 job of its (pr_owner, bgjob); it copies the handover and writes a 10-minute marker in ~/.cache/hart/clear (HART_CLEAR_DIR). make clear-session NAME=<tab title> [DRY=1], run from another session for a stuck one: under a lock it refuses an unknown or ambiguous name (tab_title records), a session with no registry name or not idle, a missing, stale, used or hook-refused marker, a changed handover, an open task, or an input line not empty on screen (typed text; a dim prompt suggestion counts as empty when iterm_cells.py gives the per-cell style, else only a Try hint does); then types /clear and, as a second write, Return (one write with its newline is taken as a paste and never submits) by AppleScript into the iTerm2 session on the target's tty, and waits 30 s for the cleared line session_line.started logs with the registry name, then 5 s for the marker to show the recap was given. DRY=1 runs every check and types nothing. recap() runs in worktree_sweep.py on each SessionStart: on a /clear of a session with a ready marker it checks the marker (12 minutes), marks it used (or records why not) and returns the handover as context."
+desc = "/clear that brings a session back with its own recap; the checks and typing behind make clear-self (clear_self.py) and the fallback make clear-session. make clear-ready HANDOVER=<file> TASKS=closed is the session's confirmation: a handover with ## Goal, ## Decisions (each with an id), ## Open PRs (each with #N) and ## Next step written in the last 10 minutes, no child shell or process of the session and no make land or make ready BG=1 job of its (pr_owner, bgjob); it copies the handover and writes a 10-minute marker in ~/.cache/hart/clear (HART_CLEAR_DIR). make clear-session NAME=<tab title> [DRY=1], run from another session for a stuck one: under a lock it refuses an unknown or ambiguous name (tab_title records), a session with no registry name or not idle, a missing, stale, used or hook-refused marker, a changed handover, an open task, or an input line not empty on screen (typed text; a dim prompt suggestion counts as empty when iterm_cells.py gives the per-cell style, else only a Try hint does); then types /clear and, as a second write, Return (one write with its newline is taken as a paste and never submits) by AppleScript into the iTerm2 session on the target's tty, and waits 30 s for the cleared line session_line.started logs with the registry name, then 5 s for the marker to show the recap was given. DRY=1 runs every check and types nothing. recap() runs in worktree_sweep.py on each SessionStart: on a /clear of a session with a ready marker it checks the marker (12 minutes), marks it used (or records why not) and returns the handover as context. spend() runs from the PreToolUse hook context_gauge.py: a tool call after make clear-ready records why on the unused marker, so the waiter and the recap refuse it; type_clear marks the marker typing just before it types /clear, and spend() leaves such a marker alone so the recap stays."
 links = [
   { to = ".claude/hooks/worktree_sweep.py", label = "recap() called at SessionStart (clear)" },
   { to = "factory/agent/session_line.py", label = "imports (session events log)" },
@@ -1513,9 +1502,10 @@ label = "context_gauge.py"
 kind = "generator"
 status = "live"
 path = ".claude/hooks/context_gauge.py"
-desc = "Hook, lane L1 of factory-features: SessionStart adds the context gauge line; PostToolUse adds a line telling the session to call PushNotification once when the context or its 30-minute forecast reaches 60%; PreCompact and Stop write a four-section recap draft to ~/.cache/hart/recap-drafts when the context is 50% or more. Errors print to stderr and let the call through."
+desc = "Hook, lane L1 of factory-features: SessionStart adds the context gauge line; PostToolUse adds a line telling the session to call PushNotification once when the context or its 30-minute forecast reaches 60%; PreCompact and Stop write a four-section recap draft to ~/.cache/hart/recap-drafts when the context is 50% or more; PreToolUse (every tool) spends a make clear-self ready marker of the session (clear_session.spend) and says so in one line. Errors print to stderr and let the call through."
 links = [
   { to = "factory/agent/context_monitor.py", label = "imports" },
+  { to = "factory/agent/clear_session.py", label = "imports on PreToolUse" },
 ]
 
 [[node]]
@@ -1963,18 +1953,7 @@ label = "trim_score.py"
 kind = "generator"
 status = "live"
 path = "factory/audit/trim_score.py"
-desc = "make trim-score: the 17 definition-of-done criteria of wiki/projects/repo-trim.md, each with today's value and its target. Reads the tracked Python's line counts by domains.toml domain, wiki/rulings.toml, checks.toml, boundaries_baseline.csv, the AGENTS.md files, the code report card, git log, factory_since_f0.csv with the F0 commit's line counts (criterion 12); and the T0 measurements in ~/.cache/hart/trim/t0/ (coverage.md, redundant.csv). A criterion with no data prints not measured; writes nothing."
-
-[[node]]
-id = "factory/audit/trim_factory.py"
-label = "trim_factory.py"
-kind = "generator"
-status = "live"
-path = "factory/audit/trim_factory.py"
-desc = "Criterion 14 of make trim-score (repo-trim F0): each checks.toml step with its catch count from ~/.cache/hart/trim/f0/catches.json and the rulings that name it (check:<step> or tool:<its script>), the retire candidates (no catch, no ruling, D9), each factory/ folder's change days in 28 (paths renamed since read under today's name) and the plugin candidates (at most 4 change days and no import of HART beyond hartlib.root)."
-links = [
-  { to = "factory/audit/trim_score.py", label = "imported" },
-]
+desc = "make trim-score: the 16 definition-of-done criteria (14, checks earn their place, retired with Q10 of the audit) of wiki/projects/repo-trim.md, each with today's value and its target. Reads the tracked Python's line counts by domains.toml domain, wiki/rulings.toml, checks.toml, boundaries_baseline.csv, the AGENTS.md files, the code report card, git log, factory_since_f0.csv with the F0 commit's line counts (criterion 12); and the T0 measurements in ~/.cache/hart/trim/t0/ (coverage.md, redundant.csv). A criterion with no data prints not measured; writes nothing."
 
 [[node]]
 id = "factory/audit/trim_since_f0.py"
@@ -1985,17 +1964,6 @@ path = "factory/audit/trim_since_f0.py"
 desc = "Criterion 12 of make trim-score (repo-trim E1): reads factory_since_f0.csv and the F0 commit's line counts, sums each row's growth capped at the file's real growth, and reports a row whose file is gone, is not Factory non-test code, has a bad number or claims more than the real growth."
 links = [
   { to = "factory/audit/trim_score.py", label = "imported" },
-]
-
-[[node]]
-id = "factory/audit/trim_catches.py"
-label = "trim_catches.py"
-kind = "generator"
-status = "live"
-path = "factory/audit/trim_catches.py"
-desc = "Run by hand for repo-trim F0: catches per check step over 60 days. There is no catch log, so it reads GitHub: every pull_request run and every push run on main (a week per query, the API's 1,000-run cap), the jobs of each failed `check` run and the logs of its failed check.sh jobs (the \"--- <job> FAILED\" lines), cached in ~/.cache/hart/trim/f0/. A catch is a step that failed on a branch whose next push changed a file the step reads (its script, inputs, outputs, quiet_inputs, programs in checks.toml; the branch's own commits, first parent, no merges). Writes catches.json; --offline recomputes it from the cache."
-links = [
-  { to = "factory/audit/trim_factory.py", label = "catches.json" },
 ]
 
 [[node]]
@@ -2205,7 +2173,7 @@ label = "housekeeping.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/housekeeping.py"
-desc = "make housekeeping (hourly launchd agent, make housekeeping-install), the land job after a merge, and make land-wait once it saw the merge (housekeeping.py landed: the sweep from the main checkout, keeping only the caller's folder, so the landing session's own worktree goes once it has left it): worktree sweep, progress prune, merged local branches deleted with git branch -d, and the main checkout (where hooks run from) fast-forwarded to origin/main when it is on main with no tracked changes and no commit of its own (anything else is one line; a failed fetch or fast-forward makes make housekeeping exit 1, never the land); make housekeeping then runs the weekly Dependabot batch when due (dependabot_batch.py --due --land --log; a dry run lists it only) and owner_notify.py check (--dry-run with DRY=1). The sweep runs with --json: its lines are printed as before and its entries saved to ~/.cache/hart/housekeeping/sweep.json (not on a dry run) for owner_notify.py check. main_state gives orient its line about the main checkout."
+desc = "make housekeeping (hourly, from the owner's cron), the land job after a merge, and make land-wait once it saw the merge (housekeeping.py landed: the sweep from the main checkout, keeping only the caller's folder, so the landing session's own worktree goes once it has left it): worktree sweep, progress prune, merged local branches deleted with git branch -d, and the main checkout (where hooks run from) fast-forwarded to origin/main when it is on main with no tracked changes and no commit of its own (anything else is one line; a failed fetch or fast-forward makes make housekeeping exit 1, never the land); make housekeeping then runs the weekly Dependabot batch when due (dependabot_batch.py --due --land --log; a dry run lists it only) and owner_notify.py check (--dry-run with DRY=1). The sweep runs with --json: its lines are printed as before and its entries saved to ~/.cache/hart/housekeeping/sweep.json (not on a dry run) for owner_notify.py check. main_state gives orient its line about the main checkout."
 links = [
   { to = "factory/agent/dependabot_batch.py", label = "weekly batch" },
   { to = "factory/agent/worktrees.py", label = "runs sweep" },
@@ -2584,6 +2552,28 @@ path = "factory/agent/decisions_ask.py"
 desc = "Decision cards (lane T11a of headquarters, D1219-e550 A): make ask takes WHY, CONTEXT or CONTEXT_FILE (1500 characters), BLOCKS, LINKS (pr:N, project:slug, https), CONFIDENCE and MOCKUP (a claude.ai link only) onto the ask event, each through a filter for the private name, email and IP addresses, local host names, local paths and keys (the status data is private, R26 and R4); an ask with no context is taken with a warning; it prints the card URL /admin/#decisions (the GM tray). The GM page's info request (feed type info) goes into info.jsonl and, as an owner ticket, into the asking session's inbox (no session: the Superintendent's); make ask-context ID= adds the context (context.jsonl). Cards merges both into each waiting item's card, which work.py carries into summary.json; orient lists the open requests. decisions_side.py holds the side files (tickets, comments, refused, info, context); a pick given in chat (make answer) stays in the local answers file and is not posted to the site: the GM page's answer history shows tray picks only (HQ-T13)."
 links = [
   { to = "factory/agent/decisions.py", label = "card fields on the ask event" },
+]
+
+[[node]]
+id = "factory/agent/decisions_pick.py"
+label = "decisions_pick.py"
+kind = "generator"
+status = "live"
+path = "factory/agent/decisions_pick.py"
+desc = "Owner picks in the AskUserQuestion dialog get a D-id (lane U-pick-did of unowned). A question that names a waiting decision by its D-id, or has the wording of a waiting make ask, records the pick on it through decisions.answer (matched by option text, else by position only when each dialog label shares a word with the ask option at its place); free words there leave it waiting and the session is told the make answer line; a D-id already answered records nothing. Any other question becomes a new decision of project unowned: picks.jsonl beside the answers file (never read by news.py, so it stays off the public News feed) gets the question, the letter(s), the option and the notes (the owner's own words go in the note as the Other option), and the event log gets an ask and an answer event with via=AskUserQuestion whose text and options are always held back (Option A, B ...). make answer, orient and answer-status read both files (decisions.all_recorded) and list the question. The hook prints the D-id back to the session as additionalContext."
+links = [
+  { to = "factory/agent/decisions.py", label = "ask and answer events, answers file" },
+]
+
+[[node]]
+id = ".claude/hooks/owner_picks.py"
+label = "owner_picks.py"
+kind = "generator"
+status = "live"
+path = ".claude/hooks/owner_picks.py"
+desc = "PostToolUse hook on AskUserQuestion: passes the payload to decisions_pick.py, which records each answered question with a D-id. A recorder, not a guard: an error prints to stderr and exits 0, since the answer has already reached the session."
+links = [
+  { to = "factory/agent/decisions_pick.py", label = "imports" },
 ]
 
 [[node]]

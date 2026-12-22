@@ -18,6 +18,8 @@ Follow [`AGENTS.md`](../../AGENTS.md), and read [`wiki/home.md`](../../wiki/home
   - `handoff_start.py` (SessionStart) on `sessionStart`
 - **Not run under Cursor:**
   - `brief_check.py` (PreToolUse): it reads a launch's `subagent_type` against the named agents of `.claude/agents/`; Cursor's subagents are not those agents.
+  - `context_gauge.py` (PreToolUse): it spends a make clear-self ready marker by CLAUDE_PID (a Cursor chat has none) and a slow advice hook must not deny every Cursor tool call.
+  - `owner_picks.py` (PostToolUse): it records an answer of AskUserQuestion; a Claude Code tool with no Cursor counterpart.
   - `context_gauge.py` (PostToolUse): it reads the Claude Code status line's context reading; a Cursor chat has none.
   - `context_gauge.py` (PreCompact): PreCompact is a Claude Code event and the hook reads the status line's context reading.
   - `subagent_guard.py` (SubagentStop): it asks a named agent of `.claude/agents/` for its progress file, by Claude Code's `agent_type` and transcript; Cursor's subagents are not those agents.

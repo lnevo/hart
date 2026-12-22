@@ -7,6 +7,6 @@ Rules for `jmri/`, on top of the root [`AGENTS.md`](../AGENTS.md). Detail: [`doc
 - CPython code under `jmri/` (the generators in `jmri/build/`, the checks in `jmri/layouts/hart/scripts/`) follows [`tools/AGENTS.md`](../tools/AGENTS.md).
 - Jython scripts never import `hartlib`.
 - Parked features (R13): data in `jmri/layouts/hart/parked/`, scripts in `archive/code/parked/`; see [`docs/parked/UNPARK.md`](../docs/parked/UNPARK.md).
-- Launch or "fix paint" scripts never command field turnouts or publish `track/cmd`.
+- Only the Yardmaster commands the layout, through JMRI, for its named task (R74), for example the AI dispatcher or a speed-matching job. Launch, paint and fix scripts, tests, CI, builds and deploys never command field turnouts or publish to `track/cmd`.
 - The LCOS bridge (`serial_to_mqtt`) runs on the Pi as the `lcos-bridge` systemd service (`./bridge start|stop|status|log`). One bridge only (R16); a lab test that stops it for the Nano's port starts it again before the turn ends.
 - Signal Mast Logic comes from stock JMRI discovery (R30). Build no SML prediction tool; raise a disagreement only when the owner finds one. Staging masts are virtual, so take their discovered pairs and ask nothing.

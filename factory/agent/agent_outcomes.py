@@ -356,7 +356,6 @@ INFRA = re.compile(r"^(Set up job|Complete job|Post |Run actions/|Run git -c url
 # why: a delta guard compares a commit with HEAD^1, so the next run passes on its own; its script, by guard name
 DELTA = {
     "habits": "factory/audit/check_habits.py",
-    "trim": "factory/ci/trim_coverage.py",
     "report-cards": "factory/agent/report_cards_gate.py",
 }
 
@@ -455,7 +454,6 @@ def fault_measures(state: Mapping[str, Fault], now: datetime.datetime, days: int
 def delta_of(key: str) -> str | None:
     kind, _, rest = key.partition(":")
     name = rest if kind == "guard" else rest.split("/")[0]
-    name = "trim" if name.startswith("trim") else name  # why: trim-measure is the trim guard's other job
     return name if kind in ("guard", "step") and name in DELTA else None
 
 

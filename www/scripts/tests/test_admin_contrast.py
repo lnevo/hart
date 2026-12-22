@@ -15,15 +15,8 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("www/scripts")
 import admin_contrast as sweep  # noqa: E402
+import test_ux_measure as base  # noqa: E402
 import ux_cdp  # noqa: E402
-
-
-def chrome_found() -> bool:
-    try:
-        ux_cdp.find_chrome()
-    except ux_cdp.CdpError:
-        return False
-    return True
 
 
 # why: no page has a palette picker now, so the quick set is each page's own palette; HART_CONTRAST_FULL=1 leaves the list empty (same sweep)
@@ -46,7 +39,7 @@ class Failures(unittest.TestCase):
         self.assertEqual(got["ui"], [])
 
 
-@unittest.skipUnless(chrome_found(), "no Chrome")
+@unittest.skipUnless(base.chrome_found(), "no Chrome")
 class Rendered(unittest.TestCase):
     # why: one site server and one Chrome serve both tests; starting each takes seconds and neither test changes them
     site: Any

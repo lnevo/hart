@@ -123,7 +123,7 @@ def coverage_rc(folder: Path, source: Path = ROOT, contexts: bool = False, branc
     rc = folder / "coveragerc"
     # why: per-test contexts let the redundant-test list name the tests behind a line
     per_test = "dynamic_context = test_function\n" if contexts else ""
-    # why: factory/ci/trim_coverage.py compares branch coverage too when both of its runs recorded it
+    # why: the contexts run records branch coverage too when asked
     per_test += "branch = true\n" if branch else ""
     rc.write_text(
         "[run]\n"
@@ -260,7 +260,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 class Tally:
     # why: lane P1 (wiki/projects/repo-trim.md); a progress line on stderr as each suite ends, so a run that captures
-    # why: stdout (trim_coverage.py's measure) still shows it, and an ETA from the suites' past times
+    # why: stdout still shows it, and an ETA from the suites' past times
     def __init__(self, suites: Sequence[str], jobs: int, mode: str, root: Path = ROOT) -> None:
         self.jobs, self.mode = jobs, mode
         self.guess = {s: run_progress.estimate_tests(root / s) for s in suites}

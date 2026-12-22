@@ -1,11 +1,8 @@
 #!/usr/bin/env hart-python
 """Housekeeping between session starts: worktree sweep, progress prune, branch prune, then owner_notify.py check.
 
-  housekeeping.py run [--dry-run]       the three below, then the notices (make housekeeping; the launchd agent runs it hourly)
+  housekeeping.py run [--dry-run]       the three below, then the notices (make housekeeping; the owner's cron runs it hourly)
   housekeeping.py branches [--dry-run]  delete local branches merged into origin/main that no worktree has checked out
-  housekeeping.py plist                 print the launchd agent's plist
-  housekeeping.py install | uninstall   write or remove ~/Library/LaunchAgents/LABEL.plist and load or unload it
-                                        (make housekeeping-install, UNINSTALL=1 to remove)
 
 `run` works on the repository of the folder it runs from, judged from its main checkout:
 1. `factory/agent/worktrees.py sweep` with `--keep` for the folder it runs from and for every worktree whose lock
@@ -31,9 +28,9 @@ exception; the job writes its result after it (make land-wait waits up to SWEEP_
 the job's own checkout, the landing session's worktree, so `landed N` (after_wait; make land-wait runs it once
 land.py --wait exits 0) sweeps from the main checkout with PR N's branch as `landed`, keeping the caller's cwd and $PWD.
 
-The launchd agent (LABEL) runs `make -C <main checkout> housekeeping` every INTERVAL seconds and at login, with the
-installer's PATH (for gh, git and python3), logging to LOG_DIR/housekeeping.log, which a run trims to its last half
-once it passes LOG_MAX bytes (a new file put in place with os.replace; the run's own output then goes to the new file).
+The owner's cron runs `make -C <main checkout> housekeeping` hourly, logging to LOG_DIR/housekeeping.log, which a run
+trims to its last half once it passes LOG_MAX bytes (a new file put in place with os.replace; the run's own output
+then goes to the new file).
 """
 
 from __future__ import annotations
@@ -42,7 +39,6 @@ import argparse
 import fcntl
 import json
 import os
-import plistlib
 import subprocess
 import sys
 import time
@@ -69,12 +65,9 @@ GIT_FAILED = (
     subprocess.SubprocessError,
     ValueError,
 )  # why: git failed, timed out or misprinted
-LABEL = "com.hartrailroad.housekeeping"
-INTERVAL = 3600
 LOG_DIR = Path.home() / ".cache/hart/housekeeping"
 LOG_MAX = 1_000_000
 LOCK = LOG_DIR / "housekeeping.lock"
-AGENTS = Path.home() / "Library/LaunchAgents"
 SWEEP_TIMEOUT = 600
 PRUNE_TIMEOUT = 120
 NOTIFY_TIMEOUT = 180
@@ -508,7 +501,7 @@ def held(lock: Path) -> Iterator[bool]:
 
 
 def trim(log: Path, limit: int = LOG_MAX) -> None:
-    """Keep the last half of `log` once it passes `limit` bytes (launchd appends to it and never trims): written to
+    """Keep the last half of `log` once it passes `limit` bytes (cron appends to it and never trims): written to
     a temporary file put in place with os.replace. Standard output and error that pointed at the old file are
     pointed at the new one, so the rest of the run is logged."""
     sys.stdout.flush()
@@ -560,61 +553,11 @@ def notify_command(root: Path, dry_run: bool) -> list[str]:
     return [sys.executable, str(root / "factory/agent/owner_notify.py"), "check", *(["--dry-run"] if dry_run else [])]
 
 
-def plist(main: Path, path_env: str, log_dir: Path = LOG_DIR) -> bytes:
-    """The launchd agent: `make -C <main> housekeeping` every INTERVAL seconds and at load."""
-    log = str(log_dir / "housekeeping.log")
-    return plistlib.dumps(
-        {
-            "Label": LABEL,
-            "ProgramArguments": ["/usr/bin/make", "-C", str(main), "housekeeping"],
-            "WorkingDirectory": str(main),
-            "StartInterval": INTERVAL,
-            "RunAtLoad": True,
-            "ProcessType": "Background",
-            "LowPriorityIO": True,
-            "EnvironmentVariables": {"PATH": path_env},
-            "StandardOutPath": log,
-            "StandardErrorPath": log,
-        }
-    )
-
-
-def install(root: Path, run: Run = run_cmd, agents: Path = AGENTS, log_dir: Path = LOG_DIR) -> int:
-    try:  # why: a plist naming a worktree breaks the hourly job once the worktree is swept
-        trees = worktrees(root)
-    except GIT_FAILED as err:
-        print(f"housekeeping install refused: cannot find the main checkout of {root}: {err}", file=sys.stderr)
-        return 1
-    main = Path(trees[0].path) if trees else root
-    target = agents / f"{LABEL}.plist"
-    domain = f"gui/{os.getuid()}"
-    log_dir.mkdir(parents=True, exist_ok=True)
-    agents.mkdir(parents=True, exist_ok=True)
-    run(["launchctl", "bootout", f"{domain}/{LABEL}"], cwd=root, timeout=GIT_TIMEOUT)  # an older copy, if loaded
-    target.write_bytes(plist(main, os.environ.get("PATH", "/usr/bin:/bin"), log_dir))
-    done = run(["launchctl", "bootstrap", domain, str(target)], cwd=root, timeout=GIT_TIMEOUT)
-    if done.returncode != 0:
-        print(f"wrote {target}; launchctl bootstrap failed: {done.stderr.strip()}", file=sys.stderr)
-        return 1
-    print(f"installed {target}: make housekeeping every {INTERVAL // 60} minutes; log {log_dir / 'housekeeping.log'}")
-    return 0
-
-
-def uninstall(root: Path, run: Run = run_cmd, agents: Path = AGENTS) -> int:
-    target = agents / f"{LABEL}.plist"
-    run(["launchctl", "bootout", f"gui/{os.getuid()}/{LABEL}"], cwd=root, timeout=GIT_TIMEOUT)
-    target.unlink(missing_ok=True)
-    print(f"removed {target}")
-    return 0
-
-
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
     for name in ("run", "branches"):
         sub.add_parser(name).add_argument("--dry-run", action="store_true", help="name what would go, change nothing")
-    for name in ("plist", "install", "uninstall"):
-        sub.add_parser(name)
     landed = sub.add_parser("landed", help="the sweep once make land-wait saw PR N merged")
     landed.add_argument("pr", type=int)
     landed.add_argument("--verbose", action="store_true", help="print every waiting and kept line (VERBOSE=1)")
@@ -627,14 +570,9 @@ def main(argv: list[str] | None = None) -> int:
         lines = after_wait(a.pr, here, root)
         print("\n".join(lines if a.verbose else quiet_sweep(lines, log_path("landed-sweep", str(a.pr)))))
         return 0
-    if a.cmd == "branches":
-        ok, lines = prune_branches(main_checkout(root), a.dry_run)
-        print("\n".join(lines))
-        return 0 if ok else 1
-    if a.cmd == "plist":
-        sys.stdout.write(plist(main_checkout(root), os.environ.get("PATH", "/usr/bin:/bin")).decode())
-        return 0
-    return install(root) if a.cmd == "install" else uninstall(root)
+    ok, lines = prune_branches(main_checkout(root), a.dry_run)  # why: "branches" is the one command left
+    print("\n".join(lines))
+    return 0 if ok else 1
 
 
 if __name__ == "__main__":

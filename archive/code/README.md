@@ -22,5 +22,6 @@ Scripts and tools that were taken out of use. Nothing here runs, and the paths i
 | `sts-seed/` | `apply_hart_seed.sh`, the hart-ops wrapper that ran the sts-helpers seed generator, and `sts_helpers_root.sh`, which found the sts-helpers checkout for it, from `ops/hart-ops/bin/`; retired with the STS seed on 2026-12-09 |
 | `status-split/` | The one-time STATUS.md to `wiki/status/` split (ADR-038) and its test, from `tools/ops/` |
 | `tables-scripts/` | Two old tables.xml scripts |
+| `trim-catches/` | The repo-trim catch count (`trim_catches.py`: catches per check step from GitHub runs; `trim_factory.py`: criterion 14, which steps to retire) and their tests, from `factory/audit/`; kept for a recount, retired 2026-12-22 (audit Q10) |
 | `waybill-wb001/` | The HART-WB-001 spot waybill deck: `generate_waybill_cards.py`, `waybill_data.py`, `waybill_deck.py`, `waybill_sheet.py`, the card template `card_template_waybill.py`, `hartlib.waybills` (as `hartlib_waybills.py`), their tests and goldens (kept for reference; not collected and cannot run from here), from `ops/hart-ops/card_pipeline/`, `ops/hart-ops/tests/` and `tools/hartlib/`; retired by data review ruling 4 (2026-11-28) |
 | `wiring-refresh/` | The wiring workbook refresh scripts, from `tools/wiring/` |
