@@ -2,13 +2,19 @@
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import tempfile
 import unittest
 import unittest.mock
 from pathlib import Path
 
-from pipeline_map_fixtures import DOMAINS, MAP, load, node, run_main
+from pipeline_map_fixtures import DOMAINS, MAP, ROOT, load, node, run_main
+
+_SPEC = importlib.util.spec_from_file_location("map_draw_gate_for_map", ROOT / "factory/ci/map_draw_gate.py")
+assert _SPEC is not None and _SPEC.loader is not None
+GATE = importlib.util.module_from_spec(_SPEC)
+_SPEC.loader.exec_module(GATE)
 
 
 class GraphChecksTest(unittest.TestCase):
@@ -61,6 +67,20 @@ class GraphChecksTest(unittest.TestCase):
         found = MAP.lane_problems(wrong)
         self.assertEqual(len(found), 1)
         self.assertIn("owned by core, not layout; move the box to core.toml", found[0])
+
+    def test_the_graph_fingerprint_is_current(self) -> None:
+        want = GATE.fingerprint(MAP.load(MAP.GRAPH))
+        got = GATE.FINGERPRINT.read_text(encoding="utf-8").strip()
+        self.assertEqual(got, want, "the graph changed: python3 factory/ci/map_draw_gate.py --write-fingerprint")
+
+    def test_the_fingerprint_leaves_out_the_updated_date(self) -> None:
+        g = {"updated": "2026-12-01", "nodes": [node("x")], "edges": []}
+        self.assertEqual(GATE.fingerprint(g), GATE.fingerprint(g | {"updated": "2026-12-22"}))
+        self.assertNotEqual(GATE.fingerprint(g), GATE.fingerprint(g | {"edges": [{"from": "x", "to": "x"}]}))
+
+    def test_the_real_map_has_two_runners(self) -> None:
+        runners = sorted(n["id"] for n in MAP.load(MAP.GRAPH)["nodes"] if n.get("runner"))
+        self.assertEqual(runners, ["factory/check.sh", "jmri/build/schematic/build_panels.sh"])
 
     def test_presets_name_a_node_and_steps(self) -> None:
         g = {"domains": DOMAINS, "nodes": [node("x"), node("y")], "edges": [{"from": "x", "to": "y"}]}

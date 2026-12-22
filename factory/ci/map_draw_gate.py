@@ -4,11 +4,15 @@
 from __future__ import annotations
 
 import csv
+import importlib.util
 import fnmatch
+import hashlib
+import json
 import os
 import subprocess
 import sys
 from collections.abc import Callable, Mapping
+from typing import Any
 from pathlib import Path
 
 sys.path[:0] = [
@@ -21,6 +25,7 @@ hartlib.root.use("factory/audit")
 from portal_inputs import ChangedFilesError, changed_files, git_paths
 
 NO_CHANGE = 3
+FINGERPRINT = Path(__file__).with_name("map_graph.sha256")
 CODE = tuple(
     r["pattern"] for r in csv.DictReader(Path(__file__).with_name("map_draw_code.csv").read_text("utf-8").splitlines())
 )
@@ -28,15 +33,11 @@ INPUTS = tuple(p for p in CODE if not p.startswith("!"))
 EXCLUDED = tuple(p[1:] for p in CODE if p.startswith("!"))
 
 
-EXACT = frozenset(p for p in INPUTS if not any(c in p for c in "*?["))
-
-
 def hits(paths: list[str]) -> list[str]:
     return [
         p
         for p in paths
-        if p in EXACT
-        or (not any(fnmatch.fnmatchcase(p, x) for x in EXCLUDED) and any(fnmatch.fnmatchcase(p, pat) for pat in INPUTS))
+        if not any(fnmatch.fnmatchcase(p, x) for x in EXCLUDED) and any(fnmatch.fnmatchcase(p, pat) for pat in INPUTS)
     ]
 
 
@@ -68,10 +69,32 @@ def decide(
     found = hits(paths)
     if found:
         return True, f"{found[0]} changed"
-    return False, f"{len(paths)} changed paths, none the map page's code or the graph's inputs"
+    return False, f"{len(paths)} changed paths, none the map page's code or the graph fingerprint"
 
 
-def main() -> int:
+def fingerprint(graph: Mapping[str, Any]) -> str:
+    drawn = {k: v for k, v in graph.items() if k != "updated"}
+    return hashlib.sha256(json.dumps(drawn, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
+
+
+def real_graph() -> Mapping[str, Any]:
+    spec = importlib.util.spec_from_file_location("build_pipeline_map", ROOT / "factory/repo/build_pipeline_map.py")
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    graph: Mapping[str, Any] = mod.graph()
+    return graph
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = sys.argv[1:] if argv is None else argv
+    if args == ["--write-fingerprint"]:
+        FINGERPRINT.write_text(fingerprint(real_graph()) + "\n", encoding="utf-8")
+        print(f"wrote {FINGERPRINT.relative_to(ROOT)}")
+        return 0
+    if args:
+        print("usage: map_draw_gate.py [--write-fingerprint]", file=sys.stderr)
+        return 2
     run, why = decide(os.environ)
     print(why)
     return 0 if run else NO_CHANGE

@@ -98,7 +98,7 @@ class GateTest(unittest.TestCase):
                 run, _ = decide(env, ["tools/hosts/x.sh"])
                 self.assertFalse(run)
 
-    def test_a_change_to_what_the_graph_reads_runs_them(self) -> None:
+    def test_the_wide_rows_no_longer_run_them(self) -> None:
         for path in (
             "factory/pipeline/map/core.toml",
             "factory/pipeline/map_imports.py",
@@ -106,38 +106,36 @@ class GateTest(unittest.TestCase):
             "factory/pipeline/checks.toml",
             "factory/pipeline/domains.py",
             "factory/repo/agent_docs_map.py",
+            "factory/audit/check_agent_docs.py",
+            "factory/ci/unit_extra.csv",
             ".gitmodules",
             "wiki/home.md",
-            "wiki/decisions/ADR-001-x.md",
-            "wiki/projects/ci-trim.md",
+            "wiki/rulings.toml",
+            "wiki/decisions/README.md",
+            "docs/INDEX.md",
             "docs/pipeline-map/timings.json",
             "ops/hart-ops/AGENTS.md",
             "ops/hart-ops/card_pipeline/x.py",
             ".claude/skills/deploy/SKILL.md",
             ".claude/agents/tool-fixer.md",
-            ".claude/commands/done.md",
+            "www/scripts/build_x.py",
             "www/scripts/timeline.py",
+            "www/scripts/tests/test_site_views.py",
             "AGENTS.md",
             "jmri/AGENTS.md",
-            "tools/hartlib/src/hartlib/root.py",
-        ):
-            with self.subTest(path=path):
-                self.assertTrue(decide({}, [path])[0], path)
-
-    def test_tests_and_files_the_graph_does_not_read_skip(self) -> None:
-        for path in (
-            "www/scripts/tests/test_site_views.py",
-            "factory/audit/tests/test_x.py",
-            "archive/history/x.py",
-            "wiki/rulings.toml",
-            "docs/INDEX.md",
+            ".claude/commands/done.md",
             ".claude/settings.json",
-            "factory/ci/unit_extra.csv",
+            "tools/hartlib/src/hartlib/root.py",
         ):
             with self.subTest(path=path):
                 self.assertFalse(decide({}, [path])[0], path)
 
-    def test_every_file_the_real_graph_reads_is_listed(self) -> None:
+    def test_a_new_graph_fingerprint_runs_them(self) -> None:
+        run, why = decide({"CI": "true", "GITHUB_EVENT_NAME": "pull_request"}, ["factory/ci/map_graph.sha256"])
+        self.assertTrue(run)
+        self.assertIn("map_graph.sha256", why)
+
+    def test_the_fingerprint_check_is_selected_by_every_file_the_graph_reads(self) -> None:
         script = r"""
 import importlib.util, json, os, sys
 from pathlib import Path
@@ -151,10 +149,7 @@ spec = importlib.util.spec_from_file_location("bpm", root / "factory/repo/build_
 m = importlib.util.module_from_spec(spec)
 sys.addaudithook(hook)
 spec.loader.exec_module(m)
-data = m.load(m.GRAPH)
-m.render(json.loads(m.graph_text(m.graph())))
-for public in (False, True):
-    m.build(data, public, m.SITE_BACK if public else "")
+m.graph()
 out = set()
 for p in seen:
     q = Path(p).resolve()
@@ -167,13 +162,17 @@ print(json.dumps(sorted(out)))
         )
         read = json.loads(done.stdout.splitlines()[-1])
         self.assertGreater(len(read), 100)
-        self.assertEqual(sorted(set(read) - set(GATE.hits(read))), [])
+        decls = load("unit_decls_for_trace", "factory/ci/unit_decls.py")
+        globs = load("docs_unit_tests_for_trace", "factory/ci/docs_unit_tests.py")
+        pats = decls.declared("unit-guards test_pipeline_map")
+        missed = [f for f in read if not any(globs.glob_match(f, p) for p in pats)]
+        self.assertEqual(missed, [], "add these to the graph job's rows in factory/ci/unit_extra.csv")
 
     def test_main_exits_0_to_run_and_no_change_to_skip(self) -> None:
         for verdict, code in ((True, 0), (False, GATE.NO_CHANGE)):
             with self.subTest(verdict=verdict), mock.patch.object(GATE, "decide", return_value=(verdict, "why")):
                 with contextlib.redirect_stdout(io.StringIO()) as out:
-                    self.assertEqual(GATE.main(), code)
+                    self.assertEqual(GATE.main([]), code)
                 self.assertEqual(out.getvalue(), "why\n")
 
     def test_check_sh_queues_the_skipped_job_on_the_no_change_exit(self) -> None:
