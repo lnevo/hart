@@ -112,7 +112,7 @@ class BuildTimesFeed(unittest.TestCase):
             {"static-warm": [["2026-12-19T01:00:00Z", 21]], "static-cold": [["2026-12-19T02:00:00Z", 300]]},
         )
         self.assertTrue({"static-warm", "static-cold"} <= set(feed.SERIES_IDS))
-        self.assertEqual(feed.describe("static-cold"), ("Make static, cold, cache off", "local log"))
+        self.assertEqual(feed.describe("static-cold"), ("Make static, cold", "local log"))
         self.assertEqual(feed.describe("panels-warm"), ("Make panels, warm", "local log"))
 
     def test_failed_runs_are_kept_for_attempts_and_out_of_the_medians(self) -> None:

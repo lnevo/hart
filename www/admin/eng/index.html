@@ -1651,13 +1651,15 @@ const BT = window.HartBuildTimes;
 
 /* The six runs: the feed series each one reads. */
 const RUN_DEFS = [
-  { id: "panels-cold", station: "panels", cache: "cold",   label: "Panels, cold, cache off", series: "panels-cold" },
+  { id: "panels-cold", station: "panels", cache: "cold",   label: "Panels, cold", series: "panels-cold" },
   { id: "panels-warm", station: "panels", cache: "warm",   label: "Panels, warm", series: "panels-warm" },
   { id: "static-warm", station: "static", cache: "warm",   label: "Static, warm", series: "static-warm" },
-  { id: "static-cold", station: "static", cache: "cold",   label: "Static, cold, cache off", series: "static-cold" },
+  { id: "static-cold", station: "static", cache: "cold",   label: "Static, cold", series: "static-cold" },
   { id: "unit",        station: "unit",   cache: "single", label: "Tests step",   series: "ready-tests" },
   { id: "checks",      station: "checks", cache: "single", label: "Local checks", series: "ready-checks" }
 ];
+/* Lane label-cold: the cold runs logged from 22 Dec (lane T5) ran with SCHEMATIC_CACHE= (cache off); the 20 Dec cold run had an empty cache dir with the cache on. Only a history row can tell them apart; the medians of a cold series mix the two until a cut or split follows a true cold run. */
+const COLD_CACHE_OFF_FROM = "2026-12-22T00:00:00Z";
 const RUN_COLOR = { warm: "var(--brand-2)", cold: "var(--danger)", single: "var(--brand)" };
 /* "3 s – 5 s · 4 runs", or "3 s every run · 4 runs" when both ends print the same. */
 const runsText = n => n == null ? "" : " · " + n + (n === 1 ? " run" : " runs");
@@ -1818,7 +1820,7 @@ function renderRunTiles() {
   document.getElementById("run-tiles").innerHTML = all.map(r => `
     <article class="inst-card ${r.cache === "cold" ? "is-heavy" : ""}">
       <div class="inst-head">
-        <span class="inst-label">Make ${esc(r.station)} on the Mac · ${esc(r.cache)}${r.cache === "cold" ? ", cache off" : ""} · median seconds</span>
+        <span class="inst-label">Make ${esc(r.station)} on the Mac · ${esc(r.cache)} · median seconds</span>
         ${tag("m")}
       </div>
       <div class="inst-readout">
@@ -2238,7 +2240,7 @@ function historyRuns(station) {
   const sets = feed && feed.station_steps ? feed.station_steps[station] : null;
   if (station === "panels") {
     const pts = ["panels-warm", "panels-cold"].flatMap(id => { const s = BT.series(id); return s ? s.points.map(p => [p[0], p[1], id.slice(7)]) : []; }).sort((a, b) => b[0].localeCompare(a[0])).slice(0, 14);
-    return { runs: pts.map(([t, n, c]) => ({ t, total: n, tag: c, lines: [{ name: "make panels, " + c + (c === "cold" ? ", cache off" : ""), v: n, color: c === "cold" ? 1 : 0 }] })), keys: ["make panels, warm", "make panels, cold, cache off"] };
+    return { runs: pts.map(([t, n, c]) => ({ t, total: n, tag: c, lines: [{ name: "make panels, " + c + (c === "cold" && t >= COLD_CACHE_OFF_FROM ? ", cache off" : ""), v: n, color: c === "cold" ? 1 : 0 }] })), keys: ["make panels, warm", "make panels, cold"] };
   }
   if (!sets) return { runs: [], keys: [] };
   const from = station === "checks" ? CC_MS : CLEAN_MS, pts = [];
@@ -2401,7 +2403,7 @@ function renderInspector() {
   const stationRows = {
     static: ["MP 0 · Static", "make static", [
       runRow("make static, warm", "Median of the whole runs in this range, start to finish.", "static-warm"),
-      runRow("make static, cold, cache off", "Median of the whole runs in this range, start to finish.", "static-cold")]],
+      runRow("make static, cold", "Median of the whole runs in this range, start to finish.", "static-cold")]],
     unit: ["MP 3 · Tests step", "The make ready tests step: changed-tests, repeat-red and the golden gate", [
       runRow("tests step, whole", "Median of the whole make ready tests step. It contains the golden gate and the parts below, which are not extra time.", "unit")]],
     checks: ["MP 2 · Local checks", "The make ready checks step", [
