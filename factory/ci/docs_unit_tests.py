@@ -50,8 +50,6 @@ LEFT_OUT = {
     "unit-jmri-scripts": "whole suite; reads docs/wiring/README.md only in part",
     "unit-guards test_pipeline_map": "its real-map tests read the graph and the pages, which only a full-path change "
     "(docs/pipeline-map/) alters; both pages are the pipeline-map check",
-    "unit-guards test_pipeline_map_draw": "its tests draw the real graph's pages, which only a full-path change "
-    "(docs/pipeline-map/) alters; both pages are the pipeline-map check",
     "unit-guards test_map_lane": "its tests on the real map (the committed graph is current, a hand edit fails) are "
     "what the pipeline-map check's build_pipeline_map.py --check also fails on",
     "unit-guards test_agent_docs_cells": "its runs of check_agent_docs.py on the real wiki and AGENTS.md are what "

@@ -1,0 +1,17 @@
+pattern
+*.py
+AGENTS.md
+*/AGENTS.md
+wiki/AGENTS_GIT.md
+wiki/home.md
+wiki/not-pending.md
+wiki/decisions/*
+wiki/projects/*
+wiki/pipelines/*
+.claude/agents/*
+.claude/skills/*
+.claude/commands/*
+factory/pipeline/*
+docs/pipeline-map/*
+www/scripts/repo_guide_submodules.csv
+.gitmodules

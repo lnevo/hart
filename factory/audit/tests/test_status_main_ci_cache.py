@@ -16,7 +16,7 @@ import work_github  # noqa: E402
 
 class MainCiCache(unittest.TestCase):
     def test_a_second_read_inside_the_ttl_makes_no_gh_call(self) -> None:
-        answer = {"status": "completed", "nightly": None}
+        answer = {"status": "completed"}
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "c.json"
             with mock.patch.object(work_github, "main_ci_with", return_value=answer) as read:

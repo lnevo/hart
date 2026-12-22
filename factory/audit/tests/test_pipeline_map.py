@@ -62,6 +62,10 @@ class GraphChecksTest(unittest.TestCase):
         self.assertEqual(len(found), 1)
         self.assertIn("owned by core, not layout; move the box to core.toml", found[0])
 
+    def test_the_real_map_has_two_runners(self) -> None:
+        runners = sorted(n["id"] for n in MAP.load(MAP.GRAPH)["nodes"] if n.get("runner"))
+        self.assertEqual(runners, ["factory/check.sh", "jmri/build/schematic/build_panels.sh"])
+
     def test_presets_name_a_node_and_steps(self) -> None:
         g = {"domains": DOMAINS, "nodes": [node("x"), node("y")], "edges": [{"from": "x", "to": "y"}]}
         with tempfile.TemporaryDirectory() as tmp:
