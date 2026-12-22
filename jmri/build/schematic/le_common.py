@@ -174,11 +174,6 @@ def _plan_places(folder: Path, _mtime_ns: int, _size: int) -> dict[str, BandPlac
     return out
 
 
-def plan_levels(data: Path | None = None) -> dict[str, int]:
-    """{band title: level} of every band of the schematic (plan_places without the section and height)."""
-    return {t: lv for t, (_s, lv, _h) in plan_places(data).items()}
-
-
 def band_places(bands: Sequence[Band], data: Path | None = None) -> list[tuple[int, Height]]:
     """The (level, height) of each of `bands` (the solved sheet's (title, band, options), titles unchanged), in order
     (plan_places of `data`, default publish_draft.DATA). BuildError names a band the plan overrides give no level,

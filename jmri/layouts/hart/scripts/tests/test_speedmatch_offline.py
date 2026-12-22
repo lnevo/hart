@@ -228,11 +228,6 @@ class ProfileToRoster(unittest.TestCase):
             p2r.main([str(d / "profile.csv"), "--loco", "B", "--out", str(d / "q.json")])
         self.assertIn("refused", str(cm.exception))
 
-    def test_key_is_the_throttle_setting_times_1000(self):
-        self.assertEqual(p2r.throttle_key(126), 1000)
-        self.assertEqual(p2r.throttle_key(63), 500)
-        self.assertEqual(p2r.throttle_key(2), 16)
-
 
 class ProfileJob(unittest.TestCase):
     def payload(self, **kw):

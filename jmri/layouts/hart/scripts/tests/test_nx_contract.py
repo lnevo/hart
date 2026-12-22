@@ -24,9 +24,9 @@ def load():
 class FrozenIsnx(unittest.TestCase):
     def test_contract_uses_ctc_numbers_not_mast_user_names(self) -> None:
         contract = load()
-        self.assertEqual(contract.nx_system_name("Mast 2L"), "ISNX:100L")
-        self.assertEqual(contract.nx_system_name("Mast 2035"), "ISNX:120L")
-        self.assertEqual(contract.nx_user_name("Mast 2L"), "NX Mast 2L")
+        self.assertEqual(contract.ISNX_SYSTEM["Mast 2L"], "ISNX:100L")
+        self.assertEqual(contract.ISNX_SYSTEM["Mast 2035"], "ISNX:120L")
+        self.assertEqual(contract.NX_USER["Mast 2L"], "NX Mast 2L")
         self.assertNotIn("ISNX:Mast 2L", contract.ISNX_SYSTEM.values())
         self.assertEqual(len(contract.ISNX_SYSTEM), 23)
 
