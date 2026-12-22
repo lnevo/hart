@@ -46,6 +46,7 @@ SCANS = (
     "factory/audit/tests/test_private_hosts.py",
     "factory/audit/tests/test_repo_python.py",
     "factory/audit/tests/test_jmri_process_patterns.py",
+    "www/scripts/tests/test_repo_guide_page.py",  # why: the repo guide counts each folder's scripts (#3025)
 )
 # why: every test run reads these (CI, runner, driver, pins, Python; tests run make, which includes factory/mk/*.mk)
 EVERYTHING_EXACT = frozenset({"factory/check.sh", ".python-version", "Makefile"})
