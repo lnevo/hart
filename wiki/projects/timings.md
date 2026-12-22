@@ -1,6 +1,8 @@
 # Timings (2026-12-22)
 
-Status: active
+Status: done (2026-12-22): every gap in the feed with raw data is filled; the Windows points and the Windows log are left open (see Left).
+
+Goal: Fill every gap in the build times on the admin build-times page and cut the slow steps behind them. Make panels cold went from 192 s to 54 s and the ready tests step from about 96 s to 18 s.
 
 Owner order, 2026-12-22: "fill all the timings". Every gap in the build times on the admin build-times page gets a series, a table or a named timer to add. The feed is `www/scripts/build_times_feed.py` (`www/admin/data/build-times.json`); raw data is the step-timings log (`.cache/hart/step-timings.tsv` in the main checkout, written by `factory/agent/`), `~/.cache/hart/build-times/` (GitHub runs and jobs), `~/.cache/hart/land/*.log` and the deploy logs.
 
@@ -8,13 +10,23 @@ Owner order, 2026-12-22: "fill all the timings". Every gap in the build times on
 
 | Id | What | Owner agent | State |
 |----|------|-------------|-------|
-| T1 | A `host=` word in the log's detail column; test isolation so tests never write the real log | process-engineer | open |
+| T1 | A `host=` word in the log's detail column; test isolation so tests never write the real log | process-engineer | done, #3044 |
 | T2 | This inventory; every gap whose raw data exists filled in the feed; plain labels for series 16-21; a per-point host from the detail column's `host=` word | site-builder | done, #3041 |
-| T3 | Platform filter on the page (`hostOf()` in `www/admin/build-times.js`) | site-builder | #3040 |
-| T7 | Cut list: every figure on the Engineering page and the admin build-times card counts only the runs since the latest change that moved it (`CUTS` in `www/admin/build-times.js`); `www/scripts/tests/test_timing_cuts.py` fails when a PR named in this table has no row | site-builder | #3047 |
-| T8 | Cold split: the cold series cut at the first true cold run (#3060), so the cold medians count only cache-on runs; Windows cache-on series (not in the feed, see below) | site-builder | #3060 |
-| T4 | Timing trees and new instrumentation: the items under "Needs a timer" | open, after T2 | open |
-| T5 | Cache-off runs (not a baseline) of make static and make panels (3 each, host=mac); the site-check series in the feed; this page | site-builder | done, PR below |
+| T3 | Platform filter on the page (`hostOf()` in `www/admin/build-times.js`) | site-builder | done, #3040 |
+| T6a | A step-timings row and feed series per golden gate build step | site-builder | done, #3046 |
+| T6b | Land phases, whole test runs and merge-main as series | site-builder | done, #3052 |
+| T6 | Golden gate builds use the main checkout's cache folder: the ready tests step about 96 s to 18 s | unowned | done, #3027 |
+| T7 | Cut list: every figure on the Engineering page and the admin build-times card counts only the runs since the latest change that moved it (`CUTS` in `www/admin/build-times.js`); `www/scripts/tests/test_timing_cuts.py` fails when a PR named in this table has no row | site-builder | done, #3047 |
+| T8 | Cold split: the cold series cut at the first true cold run (#3060), so the cold medians count only cache-on runs; Windows cache-on series (not in the feed, see below) | site-builder | done, #3060 |
+| T4 | Timing trees and new instrumentation: the items under "Needs a timer" | site-builder | done, #3043, #3045, #3046, #3052; deploy rows stay empty until a deploy runs |
+| T5 | Cache-off runs (not a baseline) of make static and make panels (3 each, host=mac); the site-check series in the feed; this page | site-builder | done, #3048 |
+| label-cold | The page marks the cache-off cold series "cold, cache off" | site-builder | done, #3055 |
+| golden-fix | Golden check follows the fingerprint's inputs and compares Office files by zip members | unowned | done, #3053 |
+| drawn-twice | Make panels draws the three-level panel once, at pinned gaps: cold 192 s to 54 s | unowned | done, #3054 |
+| job-timings | The job-timings check counts `deploy_phase`; deploy jobs off unprofiled | unowned | done, #3050 |
+| timing-log-fix | The timings log stays in the main checkout when `HART_CACHE_DIR` moves; cold or warm read from the real schematic cache | unowned | done, #3057 |
+| static-mode | make static logs cold or warm from its own scan caches | unowned | done, #3061 |
+| byte-identity | R82: the plugin is not held to byte-for-byte output | owner ruling | done, #3058 |
 
 Host in the feed: a point carries `"mac"`, `"windows"` or `"cloud"` as a trailing string after its time, seconds and extras, added only when the row's detail column (index 10) has a `host=mac`, `host=windows` or `host=cloud` word. The `via` column keeps `ready`, `static` and `check.sh`. Rows without the word have no host. CI series are GitHub runs and carry none.
 
@@ -77,3 +89,22 @@ Host in the feed: a point carries `"mac"`, `"windows"` or `"cloud"` as a trailin
 - True cold points (empty `HART_CACHE_DIR`, cache on, host=mac, worktree `timing-window`, 16:11 to 16:17 UTC): make panels cold 55, 54, 53 s, warm 13, 14, 14 s; make static cold 28, 27, 28, 26 s, warm 9, 9, 9 s. The three static warm rows were relabelled cold to warm by hand in the log. `CUTS` has a row for `static-cold` and `panels-cold` at that time; the cache-off runs stay in the history, labelled "cold, cache off" (`COLD_CACHE_OFF_FROM` and `_TO` in `www/admin/eng/index.html`).
 - Windows cache-on series (host=windows, 2026-12-22 11:59 EST, 16-core WSL box): make static cold 54.0 s, warm 15.4 s (medians of 3); make panels cold 107.1 s, warm 26.8 s. The 372 log rows are only in the comment on PR #2780 (comment 7959842332). The feed reads the Mac's log in the main checkout and no Windows rows are in it, so none of these points are on the page. Needed: the Windows log file (or its rows) copied into a place the feed reads, a rule for merging two logs, and run rows for make static (the comment's rows are step rows). No such path exists; none was made.
 - Windows warm `make static` rows are logged `cold`: make static does not write the schematic cache folder the label reads, so the folder is still empty on the second run. Read those rows by their time, not their label.
+
+## Results
+
+| What | Before | After | Source |
+|------|--------|-------|--------|
+| make panels, cold (Mac) | 192 s | 54 s (55, 54, 53; warm 13, 14, 14) | 2026-12-20 profile; 2026-12-22 window, empty `HART_CACHE_DIR`, cache on; fix #3054 |
+| ready tests step (Stop 3, `ready-tests`) | 96 s median, 159 runs of 12-21 to the cut | 18 s median, 24 runs after it | feed series, cut `ready-tests` at #3027 in `CUTS` |
+| make static (Mac) | | cold 28, 27, 28, 26 s; warm 9, 9, 9 s | 2026-12-22 window |
+| make static (Windows) | | cold 54.0 s, warm 15.4 s (medians of 3) | 11:59 EST window, main 1dd66099b787, host=windows, cache on; PR #2780 comment 7959842332 |
+| make panels (Windows) | | cold 107.1 s, warm 26.8 s | same window |
+
+Windows against Mac is now about 2.0x cold and 1.7 to 1.9x warm (panels 107.1/54 and 26.8/14; static 54.0/27 and 15.4/9). The 1.3x of 12-21 is out of date.
+
+## Left
+
+- The Windows points are not in the feed. It reads only the Mac log; it needs a copy of the Windows log, a rule for merging two logs and run rows for make static.
+- The cache-off T5 points stay in history as "cold, cache off".
+- The timing window ran twice. The first pass lost its rows because `HART_CACHE_DIR` moved the timings log (fixed in #3057). Three Mac static warm rows were relabelled by hand (fixed in #3061).
+- `deploy-pi` and `deploy-windows` fill when a deploy runs.
