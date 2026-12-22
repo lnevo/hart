@@ -4,16 +4,22 @@ import json
 import re
 import shutil
 import subprocess
+import sys
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
 JS = ROOT / "www/admin/build-times.js"
 PAGE = ROOT / "wiki/projects/timings.md"
 
 
 def load_cuts() -> dict:
-    """CUTS and MARKS as the page reads them, through node."""
+    # why: CUTS and MARKS as the page reads them, through node
     script = (
         "global.window={};global.fetch=()=>Promise.reject(1);require(process.argv[1]);"
         "const B=global.window.HartBuildTimes;console.log(JSON.stringify({cuts:B.CUTS,marks:B.MARKS}));"
@@ -39,13 +45,15 @@ class TimingCuts(unittest.TestCase):
         self.assertEqual(len(keys), len(set(keys)), "a series has two rows for one change")
 
     def test_every_timings_lane_change_has_a_row(self):
-        """A merged PR that the timings project page names in its Lanes table has a row (series null when it moved no time)."""
+        # why: a merged PR the timings page names in its Lanes table has a row (series null when it moved no time)
         lanes = PAGE.read_text(encoding="utf-8").split("## Lanes", 1)[1].split("\n## ", 1)[0]
         named = {int(n) for n in re.findall(r"#(\d{4,5})\b", lanes)}
-        self.assertFalse(named - self.prs, f"timings lanes name PRs with no row in CUTS (build-times.js): {sorted(named - self.prs)}")
+        self.assertFalse(
+            named - self.prs, f"timings lanes name PRs with no row in CUTS (build-times.js): {sorted(named - self.prs)}"
+        )
 
     def test_every_mark_has_a_row(self):
-        """MARKS holds the changes the fixed comparisons cut at; each is also a row, so the list is the one inventory."""
+        # why: MARKS holds the changes the fixed comparisons cut at; each is also a row, so the list is the one inventory
         missing = {int(pr) for pr in self.marks} - self.prs
         self.assertFalse(missing, f"MARKS changes with no row in CUTS: {sorted(missing)}")
 
