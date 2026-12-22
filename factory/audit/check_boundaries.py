@@ -12,7 +12,7 @@ import re
 import sys
 import time
 import typing
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, replace
 from dataclasses import field as dataclass_field
 from pathlib import Path
@@ -520,6 +520,44 @@ def before(new: list[Key]) -> Before:
     return Before(got[MANIFEST], {p: got[o] for p, o in files.items()})
 
 
+def moves(
+    new: Iterable[Key],
+    gone: Iterable[Key],
+    copies: Mapping[str, str | None],
+    repo: Repo,
+    owner: Callable[[str], str | None],
+) -> dict[Key, Key]:
+    # why: a row moves only within its domain; a trade across domains would add a new domain pair
+    left = sorted(gone)
+    out: dict[Key, Key] = {}
+    for k in sorted(new):
+        for g in left:
+            text = copies.get(g[0])
+            if g[1:] != k[1:] or text is None or owner(g[0]) is None or owner(g[0]) != owner(k[0]):
+                continue
+            if any((r.target, r.kind) == g[1:] for r in resolve(g[0], file_facts(text), repo)[0]):
+                out[k] = g
+                left.remove(g)
+                break
+    return out
+
+
+def removed(listed: list[Key], base: frozenset[Key]) -> tuple[list[Key], dict[str, str | None]]:
+    # why: base holds a renamed file's row under both names; its old name is kept, not removed
+    at = ratchet_base.resolve(ROOT)
+    old = ratchet_base.sources(ROOT, at)
+    kept = set(listed) | {(old.get(a, a), old.get(t, t), kind) for a, t, kind in listed}
+    gone = sorted(base - kept)
+    return gone, ratchet_base.texts(ROOT, at, sorted({g[0] for g in gone}))
+
+
+def moved(pairs: Mapping[Key, Key]) -> list[str]:
+    return [
+        f"{NOTICE}{BASELINE}: the row {a} -> {t} ({kind}) moved with its code to {b}; one row removed for one added"
+        for (b, _, _), (a, t, kind) in sorted(pairs.items())
+    ]
+
+
 def allowed(ruled: frozenset[Key]) -> str:
     files = sorted({k[0] for k in ruled})
     return (
@@ -587,8 +625,11 @@ def run(listed: list[Key], base: frozenset[Key] | None) -> tuple[list[str], int,
     found += map_writes(tracked, manifest)
     new = [k for k in listed if base is not None and k not in base and k[2] != "write"]
     allowance = rule_changes(new, tracked, head, before(new)) if new else Allowance()
+    left = [k for k in new if k not in allowance.passed]
+    pairs = moves(left, *removed(listed, base), head, manifest.owner) if left and base is not None else {}
+    both = replace(allowance, passed=allowance.passed | frozenset(pairs))
     owned = [f"domains: {p}" for p in domains.problems(tracked, manifest)]
-    bad = owned + refused + compare(found, listed, base, allowance, seeding(base))
+    bad = owned + refused + moved(pairs) + compare(found, listed, base, both, seeding(base))
     return bad, len({c.key for c in found}), allowance.passed
 
 

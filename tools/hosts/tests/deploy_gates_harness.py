@@ -5,8 +5,8 @@ import shutil
 import subprocess
 from pathlib import Path
 
+from deploy_harness import FAKE_RSYNC, PI, ROOT, WIN, DeployHarness
 from git_env import git_env
-from test_deploy_preflight import FAKE_RSYNC, PI, ROOT, WIN, DeployHarness
 
 REDEPLOY = ROOT / "tools/hosts/redeploy_commit.sh"
 
@@ -110,7 +110,7 @@ class GateHarness(DeployHarness):
         ssh = (bins / "ssh").read_text(encoding="utf-8")
         old = """"bash -s -- '"*) cat >/dev/null; exit 0 ;;"""
         if old not in ssh:
-            raise RuntimeError("the preflight ssh stand-in (test_deploy_preflight.FAKE_SSH) changed: update this test")
+            raise RuntimeError("the preflight ssh stand-in (deploy_harness.FAKE_SSH) changed: update this test")
         ssh = ssh.replace(
             old,
             f'''"bash -s -- '"*) cat >/dev/null; [[ ! -f "{self.tmp}/unpulled_fail" ]] || exit 5; '''

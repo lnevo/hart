@@ -357,5 +357,90 @@ class StartingList(unittest.TestCase):
         self.assertEqual(CB.write_list([row], kept).splitlines()[1], "a/x.py,b/data.csv,path,kept")
 
 
+OLD = ("a/x.py", "b/data.csv", "path")
+NEW = ("a/y.py", "b/data.csv", "path")
+HELD = {"a/x.py": 'P = "b/data.csv"\nimport mod\n'}
+
+
+def checked(new: list[tuple[str, str, str]], gone: list[tuple[str, str, str]]) -> tuple[Any, list[str]]:
+    pairs = CB.moves(new, gone, HELD, REPO, MANIFEST.owner)
+    found = [CB.Crossing(CB.Reach(k[0], 3, k[1], k[2]), "a", "b") for k in new]
+    return pairs, CB.compare(found, new, frozenset(gone), CB.Allowance(frozenset(pairs)))
+
+
+class MovedRows(unittest.TestCase):
+    # why: ADR-044 amendment 2026-12-22; a row moves with its code, one removed row for one added
+
+    def test_a_row_moved_with_its_code_passes_with_a_notice(self) -> None:
+        pairs, out = checked([NEW], [OLD])
+        self.assertEqual(pairs, {NEW: OLD})
+        self.assertEqual(out, [])
+        notice = CB.moved(pairs)
+        self.assertEqual(len(notice), 1)
+        self.assertTrue(notice[0].startswith(CB.NOTICE))
+        self.assertIn("a/x.py -> b/data.csv (path) moved with its code to a/y.py", notice[0])
+
+    def test_a_new_row_with_no_matching_removal_still_fails(self) -> None:
+        other = ("a/x.py", "b/sub/one.csv", "path")
+        for gone in ([], [other]):
+            with self.subTest(gone=gone):
+                pairs, out = checked([NEW], gone)
+                self.assertEqual(pairs, {})
+                self.assertEqual(len(out), 1)
+                self.assertIn("no allowance applies", out[0])
+                self.assertFalse(out[0].startswith(CB.NOTICE))
+
+    def test_a_removed_row_whose_base_copy_did_not_make_the_reach_moves_nothing(self) -> None:
+        for copy in (None, "P = 1\n"):
+            with self.subTest(copy=copy):
+                self.assertEqual(CB.moves([NEW], [OLD], {"a/x.py": copy}, REPO, MANIFEST.owner), {})
+
+    def test_two_new_rows_for_one_removal_fail(self) -> None:
+        third = ("s/t/one.py", "b/data.csv", "path")
+        pairs, out = checked([NEW, third], [OLD])
+        self.assertEqual(len(pairs), 1)
+        self.assertEqual(len(out), 1)
+        self.assertIn("no allowance applies", out[0])
+        self.assertFalse(out[0].startswith(CB.NOTICE))
+
+    def test_a_move_that_changes_kind_fails(self) -> None:
+        # why: an added import row is only a notice (owner Q5), so the failing direction is import -> path
+        held = {"a/x.py": 'P = "b/mod.py"\nimport mod\n'}
+        path_row, import_row = ("a/x.py", "b/mod.py", "path"), ("a/y.py", "b/mod.py", "import")
+        self.assertEqual(CB.moves([import_row], [path_row], held, REPO, MANIFEST.owner), {})
+        pairs, out = checked([("a/y.py", "b/mod.py", "path")], [("a/x.py", "b/mod.py", "import")])
+        self.assertEqual(pairs, {})
+        self.assertEqual(len(out), 1)
+        self.assertIn("no allowance applies", out[0])
+        self.assertFalse(out[0].startswith(CB.NOTICE))
+
+    def test_a_same_target_row_traded_across_domains_still_fails(self) -> None:
+        # why: agents/act.py is Factory and a/x.py is domain a; the trade would add the pair agents -> b
+        traded = ("agents/act.py", "b/data.csv", "path")
+        pairs, out = checked([traded], [OLD])
+        self.assertEqual(pairs, {})
+        self.assertEqual(len(out), 1)
+        self.assertIn("no allowance applies", out[0])
+        self.assertFalse(out[0].startswith(CB.NOTICE))
+        gone_file = {"a/gone.py": 'P = "b/data.csv"\n'}
+        self.assertEqual(
+            CB.moves([NEW], [("a/gone.py", "b/data.csv", "path")], gone_file, REPO, MANIFEST.owner),
+            {NEW: ("a/gone.py", "b/data.csv", "path")},
+        )
+        self.assertEqual(CB.moves([traded], [("a/gone.py", "b/data.csv", "path")], gone_file, REPO, MANIFEST.owner), {})
+
+    def test_a_renamed_files_old_row_is_not_a_removal(self) -> None:
+        listed = [("a/x.py", "b/data.csv", "path")]
+        base = frozenset({("a/old.py", "b/data.csv", "path"), ("a/z.py", "b/data.csv", "path")})
+        with (
+            mock.patch.object(CB.ratchet_base, "resolve", return_value="0123456789abcdef"),
+            mock.patch.object(CB.ratchet_base, "sources", return_value={"a/x.py": "a/old.py"}),
+            mock.patch.object(CB.ratchet_base, "texts", return_value={"a/z.py": "P = 1\n"}),
+        ):
+            gone, copies = CB.removed(listed, base)
+        self.assertEqual(gone, [("a/z.py", "b/data.csv", "path")])
+        self.assertEqual(copies, {"a/z.py": "P = 1\n"})
+
+
 if __name__ == "__main__":
     unittest.main()
