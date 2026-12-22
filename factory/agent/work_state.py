@@ -312,28 +312,40 @@ def cached_prs() -> list[dict[str, Any]]:
     return [p for p in prs if isinstance(p, dict)] if isinstance(prs, list) else []
 
 
-def event_links(evs: Iterable[dict[str, Any]]) -> list[tuple[tuple[str, str], int | None]]:
+def event_links(
+    evs: Iterable[dict[str, Any]], owners: dict[int, tuple[str, str]] | None = None
+) -> list[tuple[tuple[str, str], int | None]]:
     # why: a review lane's notes (T3, U-audit-S1-2) name no PR the list ties to them; a lane event with a pr, a
     # "merged #N" note or a merge's lane_open ties the lane to that PR; None marks a lane_open of "unknown"
     out: list[tuple[tuple[str, str], int | None]] = []
+    owners = owners or {}
     for ev in evs:
         slug, lane = events.eta_lane(ev)
         if not (slug and lane):
             continue
+        key = lane_key(slug, lane)
         numbers: set[int | None] = {ev["pr"]} if isinstance(ev.get("pr"), int) else set()
         if ev.get("kind") == "note":
-            numbers |= {int(n) for n in lane_truth.MERGED_NOTE.findall(str(ev.get("text") or ""))}
+            # why: "W3 merged #2098" on W4's note names another lane's PR, which ends W3, not W4 (HK-L7)
+            named = {int(n) for n in lane_truth.MERGED_NOTE.findall(str(ev.get("text") or ""))}
+            numbers |= {n for n in named if owners.get(n, key) == key}
         if ev.get("kind") == "merge" and (still := str(ev.get("lane_open") or "")):
             numbers |= {int(n) for n in re.findall(r"#(\d+)", still)} or {None}
-        out += [(lane_key(slug, lane), n) for n in numbers]
+        out += [(key, n) for n in numbers]
     return out
 
 
 def merged_lanes(prs: Iterable[dict[str, Any]], evs: Iterable[dict[str, Any]]) -> dict[tuple[str, str], datetime]:
     evs = list(evs)
     landed: dict[int, datetime] = {}  # why: a PR the saved list holds as open may have merged since
+    owners: dict[int, tuple[str, str]] = {}  # why: the lane each PR carries, from its Lane line or its merge
     for ev in evs:
-        if ev.get("kind") == "merge" and isinstance(ev.get("pr"), int) and (at := event_at(ev)) is not None:
+        if ev.get("kind") != "merge" or not isinstance(ev.get("pr"), int):
+            continue
+        slug, lane = events.eta_lane(ev)
+        if slug and lane and lane_key(slug, lane) != lane_key(events.UNOWNED, f"U-{ev['pr']}"):
+            owners[ev["pr"]] = lane_key(slug, lane)  # why: U-<pr> of unowned is a PR with no Lane line
+        if (at := event_at(ev)) is not None:
             landed[ev["pr"]] = max(at, landed.get(ev["pr"], at))
     opened: set[tuple[str, str]] = set()
     out: dict[tuple[str, str], datetime] = {}
@@ -348,11 +360,12 @@ def merged_lanes(prs: Iterable[dict[str, Any]], evs: Iterable[dict[str, Any]]) -
             at = merged.astimezone()
         if isinstance(number, int):
             when[number] = at
+            owners[number] = key
         if at is None:
             opened.add(key)
         else:
             out[key] = max(at, out.get(key, at))
-    for key, number in event_links(evs):
+    for key, number in event_links(evs, owners):
         # why: a PR neither merged today nor in the list counts as open, so an unknown PR keeps the ETA
         if (at := landed.get(number, when.get(number)) if number is not None else None) is None:
             opened.add(key)

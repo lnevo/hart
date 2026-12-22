@@ -127,6 +127,21 @@ class Reading(unittest.TestCase):
                 self.assertIn("unowned", lanes.open_etas(evs, NOW, eta.merged(evs, still)), "T3 holds open #41")
                 self.assertIn("unowned", lanes.open_etas(evs[::2], NOW, eta.merged(evs[::2], [])), "#40 unread")
 
+    def test_a_note_naming_another_lanes_merged_pr_keeps_the_eta(self) -> None:
+        # why: W4, still at work with no PR, noted "W3 merged #2098"; #2098 is W3's, so W4 keeps its ETA (HK-L7)
+        w4 = [
+            note("11:00", "W4", minutes_ago=40),
+            ev("note", 5, project="process-reset", lane="W4", text="W3 merged #2098"),
+        ]
+        listed = [{"number": 2098, "state": "MERGED", "merged_at": NOW.isoformat(), "lane": ["process-reset", "W3"]}]
+        logged = [ev("merge", 20, pr=2098, project="process-reset", lane="W3")]
+        for name, evs, prs in (("listed", w4, listed), ("merge event", [*w4, *logged], [])):
+            with self.subTest(name):
+                self.assertNotIn(("process-reset", "w4"), eta.merged(evs, prs))
+                self.assertEqual(["w4"], list(lanes.open_etas(evs, NOW, eta.merged(evs, prs))["process-reset"].lanes))
+        own = [{**listed[0], "lane": ["process-reset", "W4"]}]
+        self.assertIn(("process-reset", "w4"), eta.merged(w4, own), "a note naming the lane's own PR still ends it")
+
     def test_a_merge_with_an_unknown_lane_open_keeps_the_lane_out_of_merged(self) -> None:
         evs = [ev("merge", 5, pr=12, project="process-reset", lane="P-L1", lane_open="unknown")]
         self.assertEqual({}, eta.merged(evs, []))
