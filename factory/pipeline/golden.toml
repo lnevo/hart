@@ -105,6 +105,18 @@ name = "source"
 paths = ["site/search-index.json"]
 source = ["www/**/*.html", "www/data/gallery.json", "wiki/rulings.toml", "jmri/layouts/hart/output/tables.xml"]
 
+# source: llms.txt lists each page's meta description, so it may differ when the PR's diff touches any www page.
+[[kind]]
+name = "source"
+paths = ["site/llms.txt"]
+source = ["www/**/*.html"]
+
+# source: the no-JS copy of the Primer is built from data/briefing.json, so it may differ when the PR's diff touches it.
+[[kind]]
+name = "source"
+paths = ["site/briefing/index.html"]
+source = ["www/data/briefing.json"]
+
 # source: the no-JS copy of the Photos page is built from data/gallery.json, so it may differ when the PR's diff touches it.
 [[kind]]
 name = "source"
