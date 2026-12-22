@@ -482,9 +482,22 @@ class PublicPageSources(unittest.TestCase):
         self.assertEqual((agents.name, agents.source), ("source", ("www/behind/agents.html", "wiki/rulings.toml")))
         self.assertEqual(contract.kind_of("site/behind/jmri-additions.html").name, "bytes")
         index = contract.kind_of("site/search-index.json")
-        index_source = {"www/**/*.html", "wiki/rulings.toml", "jmri/layouts/hart/output/tables.xml"}
+        index_source = {"www/**/*.html", "www/data/gallery.json", "wiki/rulings.toml", "jmri/layouts/hart/output/tables.xml"}
         self.assertEqual(set(index.source), index_source)
         self.assertEqual(contract.kind_of("site/behind/other.html").name, "bytes")
+
+    def test_the_gallery_outputs_may_differ_only_with_gallery_json(self) -> None:
+        # why: an added gallery picture adds its thumbnails and changes the no-JS Photos page; the other thumbs stay by name
+        contract = S.default_contract()
+        for path in (
+            "site/photos/index.html",
+            "site/assets/gallery/thumbs/plans/a.webp",
+            "site/assets/search/assets-gallery-thumbs-plans-a.jpg",
+        ):
+            kind = contract.kind_of(path)
+            self.assertEqual((kind.name, kind.source), ("source", ("www/data/gallery.json",)), path)
+        self.assertEqual(contract.kind_of("site/assets/fleet/thumbs/a.webp").name, "names")
+        self.assertEqual(contract.kind_of("site/assets/gallery/plans/a.jpg").name, "names")
 
 
 if __name__ == "__main__":
