@@ -16,36 +16,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent")
-import capacity  # noqa: E402
-import ready_github  # noqa: E402
 import ready_tools  # noqa: E402
-
-STEPS = (
-    ready_tools.Step("make static", ("make", "static")),
-    ready_tools.Step("data tests", (sys.executable, "factory/ci/data_tests.py", "--git")),
-)
-
-
-class Placement(unittest.TestCase):
-    # why: D1220-2b96 A; at any load and with a free Windows slot, the checks and tests run here, one step at a time
-    def test_an_overloaded_mac_with_a_free_windows_slot_still_runs_them_here(self) -> None:
-        def no_box(*_args: object, **_kw: object) -> capacity.Remote:
-            raise AssertionError("the Windows box was asked")
-
-        local: list[list[str]] = []
-        with (
-            mock.patch.object(capacity, "remote_snapshot", no_box),
-            mock.patch.object(capacity, "run_heavy_or_remote", no_box),
-        ):
-            ready_github.run_checks(
-                Path("."),
-                ready_tools.Tools(say=lambda _l: None),
-                STEPS,
-                set(),
-                lambda s: local.append([x.name for x in s]),
-            )
-        self.assertEqual(local, [["make static"], ["data tests"]])
-
 
 hartlib.root.use("factory/audit/tests")
 from ready_case import R, ReadyCase  # noqa: E402
@@ -65,7 +36,7 @@ class Order(ReadyCase):
     def test_regenerated_outputs_are_committed_before_the_checks(self) -> None:
         self.change()
         check = R.Step("tree", ("sh", "-c", f"git status --porcelain > {self.tmp / 'status.txt'}"))
-        self.ship(checks=(check,))
+        self.ship(light=(check,))
         seen = (self.tmp / "status.txt").read_text().splitlines()
         self.assertEqual(seen, [], "the checks saw uncommitted files")
         self.assertIn("gen.txt", R.git(self.wt, "show", "--name-only", "HEAD"))

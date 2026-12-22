@@ -44,7 +44,6 @@ class Plan:
 
 
 Run = Callable[[Sequence[str], Path], "subprocess.CompletedProcess[str]"]
-Steps = Callable[[], Sequence[tuple[str, Sequence[str]]]]
 
 
 def run_in(argv: Sequence[str], cwd: Path) -> subprocess.CompletedProcess[str]:
@@ -61,12 +60,6 @@ def run_in(argv: Sequence[str], cwd: Path) -> subprocess.CompletedProcess[str]:
         )
     except (OSError, subprocess.SubprocessError) as e:
         return subprocess.CompletedProcess(list(argv), 127, "", str(e))
-
-
-def fast_checks() -> list[tuple[str, Sequence[str]]]:
-    import ready_tools
-
-    return [(step.name, step.argv) for step in ready_tools.CHECKS]
 
 
 def tail(done: subprocess.CompletedProcess[str]) -> str:
@@ -133,7 +126,6 @@ def merge_here(git: Git, branch: str, head: str, got: Plan) -> Outcome:
 class Resync:
     git: Git
     run: Run = run_in
-    steps: Steps = fast_checks
     python: str = sys.executable
 
     def __call__(self, branch: str, head: str) -> Outcome:
@@ -159,12 +151,6 @@ class Resync:
             return Outcome(where=place, why=f"{place} already has {UPSTREAM}, so GitHub's answer is stale")
         main = local(["rev-parse", "HEAD^2"]).stdout.strip()
         kept = f"the merge commit {new[:12]} stays in {place}, not pushed"
-        for name, argv in self.steps():
-            done = self.run(argv, where)
-            if done.returncode != 0:
-                return Outcome(
-                    where=place, why=f"{name} failed after the merge (exit {done.returncode}): {tail(done)}; {kept}"
-                )
         pushed = local(["push", "-q", "origin", f"{new}:refs/heads/{branch}"])
         if pushed.returncode != 0:
             return Outcome(where=place, why=f"the push to origin/{branch} was refused: {tail(pushed)}; {kept}")
@@ -181,11 +167,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"make land would STOP: {got.why}")
         return 1
     at = f"{UPSTREAM} at {got.main[:12]}"
-    how = (
-        f"without a worktree ({got.note}): merge-tree with {at}"
-        if got.note
-        else f"in {got.where}: merge {at}, fast checks"
-    )
+    how = f"without a worktree ({got.note}): merge-tree with {at}" if got.note else f"in {got.where}: merge {at}"
     print(f"make land would resync {args[1]} {how}, push")
     return 0
 

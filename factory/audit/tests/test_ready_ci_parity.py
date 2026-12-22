@@ -116,7 +116,7 @@ def ci_checks() -> set[str]:
 
 def ready_scripts() -> set[str]:
     tools = ready_tools.Tools()
-    steps = [*tools.checks, *tools.light, tools.ux_changed]
+    steps = [*tools.light, tools.ux_changed]
     pythons = (ready_tools.PY, ready_tools.HOPS_PY)
     return {s.argv[1] for s in steps if s and len(s.argv) > 1 and s.argv[0] in pythons}
 

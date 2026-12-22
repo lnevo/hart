@@ -95,7 +95,7 @@ FOLDERS = {
 
 # Folders under jmri/layouts/hart/, in page order. Keys are joined with ", " when they share a row.
 LAYOUT_TREE = {
-    ("output",): "<code>tables.xml</code>, the one tables file, with all three panels in it",
+    ("output",): "<code>tables.xml</code>, the one tables file, with its panels in it",
     ("data",): "The device master, switch files, block lengths, control points, the schematic's inputs, "
     "and HART's settings for the STS-to-JMRI refresh",
     ("operations",): "The {ops} Operations Pro files",

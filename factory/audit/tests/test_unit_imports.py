@@ -73,7 +73,7 @@ class UnitImportsTest(unittest.TestCase):
 
     def test_one_list_of_test_folders_feeds_the_runners_and_the_declarations(self) -> None:
         self.assertEqual(random_order.SUITES, tuple(unit_decls.TEST_FOLDERS))
-        self.assertEqual(sorted(set(unit_decls.TEST_FOLDERS) - set(FOLDERS)), ["factory/ci/tests"])
+        self.assertEqual(sorted(set(unit_decls.TEST_FOLDERS) - set(FOLDERS)), [])
 
     def test_every_job_in_the_folder_list_is_a_job_check_sh_runs(self) -> None:
         text = (ROOT / "factory/check.sh").read_text(encoding="utf-8")

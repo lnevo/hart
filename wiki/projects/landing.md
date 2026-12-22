@@ -27,5 +27,5 @@ Step 4 (Headquarters pages) belongs to the HQ lead. Then the safety-gap lane (3.
 
 - Patches come from the freeze worktrees (`git diff HEAD --binary` there, applied in a fresh `make wt`). Freeze worktrees: freeze-deploy, freeze-safety, freeze-hq-data; the guard and redesign patches are in `~/Documents/Railroad org/jobs/api-freeze/patches` and `unit-redesign/`.
 - A new worktree lacks the external/model-railroad-skills submodule; get it with `git -c protocol.file.allow=always -c submodule.external/model-railroad-skills.url=/Users/lnevo/hart/external/model-railroad-skills submodule update --init external/model-railroad-skills`.
-- `make ready` for a one-off needs `ONEOFF=1`. A change that grows Factory needs a row in factory/audit/factory_ceiling.csv. A test must not name a LAN address.
+- `make ready` for a one-off needs `ONEOFF=1`. A test must not name a LAN address.
 - Workers go through the API (`tools/api-jobs/claude-api-job`, Sonnet; Opus only for safety, guard and the final review); a job over $2 goes to hart-93.
