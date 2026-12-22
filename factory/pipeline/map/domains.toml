@@ -231,6 +231,7 @@ publishes = [
     "www/scripts/build_times_feed.py",  # housekeeping.refresh_feed runs it after the main checkout fast-forwards (lane H)
     "www/scripts/build_times_util.py",  # build_times_feed.py imports its time and number helpers
     "www/scripts/build_times_tests.py",  # build_times_feed.py imports its per-test timing summary
+    "www/scripts/build_times_phases.py",  # build_times_feed.py imports its land phase, test run and merge-main series
     "www/scripts/ux_cdp.py",  # the status build's code copy (build.py SITE_CODE): ux_measure.py needs it
     "www/scripts/ux_pages.py",  # the status build's code copy (build.py SITE_CODE): ux_measure.py needs it
     "www/scripts/ux_strict.py",  # the status build's code copy (build.py SITE_CODE): ux_measure.py needs it

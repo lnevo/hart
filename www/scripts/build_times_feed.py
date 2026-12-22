@@ -21,8 +21,9 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 from hartlib.core import paths  # noqa: E402
 from build_times_tests import TEST_CAP, TEST_DAYS, tests_summary  # noqa: E402,F401
-from build_times_util import iso, number, parse, seconds_between  # noqa: E402
-from build_times_waits import earlier, floor_day, land_dir, land_runs, scrub, station_steps, wait_points  # noqa: E402
+from build_times_util import detail, iso, number, parse, seconds_between  # noqa: E402
+from build_times_waits import earlier, floor_day, land_dir, scrub, station_steps, wait_points  # noqa: E402
+from build_times_phases import LABELS as PHASE_LABELS, land_total_series, phase_series  # noqa: E402
 import build_times_steps as steps_ci  # noqa: E402
 
 
@@ -82,7 +83,6 @@ TESTS_COL, LOAD_COL = (
     8,
     9,
 )  # why: make ready rows from 2026-12-19: tests run and the 1-minute load average (run_progress.extras)
-DETAIL_COL = 10  # why: lane H2; the k=v detail of a make ready pr row and a land landed row (time_to_land.py)
 CPU_COL = (
     11  # why: the CPU seconds of the commands a step ran (run_progress.extras); rows from before 2026-12-20 have none
 )
@@ -570,11 +570,6 @@ def merge_cpu(old: list[list], new: list[list]) -> list[list]:
     return sorted([list(p) for p in new] + [list(p) for p in old if p[0] not in seen])
 
 
-def detail(cols: list[str]) -> dict[str, str]:
-    text = cols[DETAIL_COL] if len(cols) > DETAIL_COL else ""
-    return dict(p.split("=", 1) for p in text.split() if "=" in p)
-
-
 def attempt_series(rows: list[list[str]]) -> dict[str, list[list]]:
     # why: lane H2; one point per real make ready run, passed or not: [time, seconds, ok|failed, PR, attempt]
     # why: a run whose start stopped (mode refused; before the mode column, a failed start) is not an attempt
@@ -689,11 +684,6 @@ def docs_series(rows: list[list[str]]) -> dict[str, list[list]]:
     return {"docs-checks": found}
 
 
-def land_total_series(land: Path | None) -> dict[str, list[list]]:
-    # why: make land from its start to the merge, every land that has a log (the older ones too); [time, seconds, PR]
-    return {"land-total": land_runs(land) if land else []}
-
-
 def host_index(rows: list[list[str]]) -> dict[str, str]:
     # why: lane T2; the host of a row by its time, from the host= word of its detail column (index 10, lane T1); a row with no such word, a word that is not a host, or a time two hosts wrote in the same second, is left out (never guessed)
     seen: dict[str, str | None] = {}
@@ -717,6 +707,7 @@ def local_series(rows: list[list[str]]) -> dict[str, list[list]]:
         **attempt_series(rows),
         **panels_series(rows),
         **static_series(rows),
+        **phase_series(rows),
     }
 
 
@@ -803,6 +794,7 @@ def describe(sid: str) -> tuple[str, str]:
     known = {
         **{sid_: label for sid_, label, _step in LOCAL_STEPS},
         **FLOW_LABELS,
+        **PHASE_LABELS,
         **ATTEMPT_LABELS,
         **dict(CI_JOBS.values()),
     }

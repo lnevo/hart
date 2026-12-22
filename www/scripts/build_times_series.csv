@@ -29,4 +29,11 @@ ci-docs-light,docs-light,CI docs-light job (docs and light PRs)
 ci-schematic-warm,schematic-warm,CI schematic-warm job (cold schematic cache)
 ci-trim,trim,CI trim job
 land-total,,
+land-gates,,
+land-queue,,
+land-merge,,
+land-ci,,
+land-post-merge,,
+unit-run,,
+ready-merge-main,,
 docs-checks,,

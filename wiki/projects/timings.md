@@ -63,6 +63,6 @@ Host in the feed: a point carries `"mac"`, `"windows"` or `"cloud"` as a trailin
 | Pi deploy, Windows deploy | `flow_rows.py` rows exist for `deploy pi` and `deploy win`; confirm the deploy scripts call them (no row yet) and add `via` |
 | deploy-site count | rows exist; thin only because few deploys ran |
 | sub-steps of the golden gate (per project build) | the golden build driver (not located in this pass): one row per project step |
-| make ready, the `merge-main` and `start` parts | `start` and `merge` rows exist; `merge-main` (3 rows) is not in a series |
-| make land parts (queue, CI wait, merge, post-merge) | `wait land-queue` and `wait land-ci` rows exist (in `waits`); a row per land phase would split `land-total` |
-| unit suites per run | rows are per suite with no run id; a run id in the detail would give a whole-run total |
+| make ready, the `merge-main` and `start` parts | done in lane T6b: `merge-main` is a `ready-step` sub-step row (`factory/agent/ready.py`) and the series `ready-merge-main` (the 3 older `ready merge-main` rows count too); `start` and `merge` rows exist |
+| make land parts (queue, CI wait, merge, post-merge) | done in lane T6b: `factory/agent/land.py` writes `land gates`, `land merge` and `land post-merge` rows, and its `wait land-queue` and `wait land-ci` rows now carry `pr=`; series `land-gates`, `land-queue`, `land-merge`, `land-ci`, `land-post-merge`, which follow each other and split `land-total` |
+| unit suites per run | done in lane T6b: each suite row of one `make test` carries `unit-run=<id> suites=<n>` (`factory/agent/run_tests.py`); series `unit-run`, a whole run with every suite passed |

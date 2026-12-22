@@ -78,10 +78,11 @@ class SubStepRows(ReadyCase):
     def setUp(self) -> None:
         super().setUp()
         self.parts: list[str] = []
+        self.merges: list[str] = []  # why: the merge step's merge-main row (lane T6b); parts holds the checks step's
 
         @contextlib.contextmanager
         def substep(name: str) -> Iterator[None]:
-            self.parts.append(name)
+            (self.merges if name == "merge-main" else self.parts).append(name)
             yield
 
         self.substep = substep
@@ -103,6 +104,11 @@ class SubStepRows(ReadyCase):
     def test_a_step_that_is_not_due_writes_no_row(self) -> None:
         self.ship_rows(regenerate=(self.GEN,), ux_changed=self.UX, light=())
         self.assertEqual([], self.parts)  # why: only a.txt changed; no output changed, so no regenerate commit either
+
+    def test_the_merge_main_part_gets_one_row_of_its_own(self) -> None:
+        self.ship_rows(regenerate=(), light=(R.Step("public text", ("true",)),))
+        self.assertEqual(["merge-main"], self.merges)
+        self.assertEqual(["public text"], self.parts)
 
     def test_a_due_step_writes_its_row(self) -> None:
         (self.wt / "www").mkdir()
