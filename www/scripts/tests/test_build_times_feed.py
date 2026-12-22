@@ -710,3 +710,11 @@ class WaitsAndStationSteps(unittest.TestCase):
     def test_every_series_has_a_plain_label(self) -> None:
         for sid in feed.ATTEMPT_SERIES:
             self.assertNotEqual(feed.describe(sid)[0], sid.replace("-", " ").capitalize())
+
+    def test_a_rebuilt_series_keeps_points_older_than_the_log_and_replaces_the_ones_inside_it(self) -> None:
+        old = [["2026-11-01T00:00:00Z", 30, "cold"], ["2026-12-15T00:00:00Z", 999, "cold"]]
+        new = [["2026-12-15T00:00:00Z", 20, "cold"]]
+        entry = feed.series_entry(
+            "docs-checks", ({"docs-checks": old}, {}), ({"docs-checks": new}, {}), {}, "2026-12-01T00:00:00Z"
+        )
+        self.assertEqual(entry["points"], [old[0], new[0]])

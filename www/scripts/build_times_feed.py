@@ -55,7 +55,7 @@ JOB_NAME = re.compile(r"check shard (\d)/3|guards$")
 CI_JOBS: dict[
     str, tuple[str, str]
 ] = {}  # why: check.yml job name -> (series id, label), from the ci_job rows of build_times_series.csv
-# why: series whose whole history is computed from the log on every build, so an earlier wrong point does not stay
+# why: series computed from the log on every build: a point of an earlier feed inside the log's window is replaced by the rebuilt one, a point older than the log's first row (the log keeps 30 days) stays
 REBUILT = ("docs-checks",)
 HOSTS = (
     "mac",
@@ -850,14 +850,17 @@ def earlier_points(out: Path) -> tuple[dict[str, list], dict[str, list]]:
 
 
 def series_entry(
-    sid: str, earlier: tuple[dict, dict], now: tuple[dict, dict], hosts: dict[str, str]
+    sid: str, earlier: tuple[dict, dict], now: tuple[dict, dict], hosts: dict[str, str], window: str | None = None
 ) -> dict[str, Any] | None:
     # why: one series of the feed from its earlier points and the ones just read ((points, cpu) each); None when it has no point
     label, source = describe(sid)
     # why: CI points are re-read from GitHub, local ones are kept from earlier builds when the log is not here
     width = 1 if sid in NET_SERIES else 3 if sid == "waits" else 2
     fresh = now[0].get(sid, [])
-    points = scrub(merge(earlier[0].get(sid, []), fresh, keep_old=sid not in REBUILT or not fresh, width=width))
+    old = earlier[0].get(sid, [])
+    if sid in REBUILT and fresh and window:
+        old = [p for p in old if p[0] < window]
+    points = scrub(merge(old, fresh, keep_old=True, width=width))
     if source == "local log":
         points = with_hosts(points, hosts)
     if not points:
@@ -883,7 +886,9 @@ def build(out: Path, days: int, github: bool, log: Path | None, land: Path | Non
     hosts = host_index(rows)
     # why: the flow series come from FLOW_ROWS, not a second list
     ids = (*SERIES_IDS, *(row[0] for row in FLOW_ROWS))
-    entries = (series_entry(sid, (previous, previous_cpu), (fresh, cpu), hosts) for sid in ids)
+    entries = (
+        series_entry(sid, (previous, previous_cpu), (fresh, cpu), hosts, rows[0][0] if rows else None) for sid in ids
+    )
     series = [entry for entry in entries if entry]
     steps = panel_steps(rows) if rows else None
     if steps is None:
