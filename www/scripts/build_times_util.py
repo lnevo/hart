@@ -2,6 +2,13 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
+DETAIL_COL = 10  # why: lane H2; the k=v detail of a make ready pr row and a land landed row (time_to_land.py)
+
+
+def detail(cols: list[str]) -> dict[str, str]:
+    text = cols[DETAIL_COL] if len(cols) > DETAIL_COL else ""
+    return dict(p.split("=", 1) for p in text.split() if "=" in p)
+
 
 def iso(dt: datetime) -> str:
     return dt.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")

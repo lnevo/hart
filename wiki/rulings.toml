@@ -720,7 +720,7 @@ gap = "only tracked packaging files are read: an install typed by hand, a script
 id = "R61"
 date = "2026-12-11"
 kind = "owner"
-text = "Dispatch desk: one foreground session named Dispatch, never a subagent, is the owner's front desk; it routes the owner's requests to project leads, answers the owner and pushes back, decides which projects run and their priority when capacity is short, and holds the launch queue (no lead launches a lane without its go, even when a slot is free; running lanes go on), runs no project work and approves no merges. Desk decides and holds the launch queue; owner may override or change priorities. Every lane launch needs the desk's go, which may be a standing go (launch when make capacity passes and make inflight shows no overlap); with no live desk (make orient shows Desk: none), leads go first-come on make capacity, shared files go by claim and deploys by lock. The owner still decides safety, live writes, new looks and deletions, as before."
+text = "Dispatch desk: one foreground session named Dispatch, never a subagent, takes the orders the Superintendent passes on from the owner and those the owner gives it directly, and at all times decides where, when and in what order work runs and its priority; it launches sessions (project leads) and holds the launch queue (no lead launches a lane without its go, even when a slot is free; running lanes go on); it builds, reviews and lands nothing in its own session and approves no merges. The owner may override or change priorities. Every lane launch needs the desk's go, which may be a standing go (launch when make capacity passes and make inflight shows no overlap); with no live desk (make orient shows Desk: none), leads go first-come on make capacity, shared files go by claim and deploys by lock. The owner still decides safety, live writes, new looks and deletions, as before."
 scope = "session"
 enforcer = [
   "tool:.claude/skills/dispatch-desk/SKILL.md",
@@ -729,7 +729,9 @@ enforcer = [
   "test:factory/audit/tests/test_orient_grabs.py::DeskTest",
 ]
 motive = "owner"
-gap = "no hook or check refuses a lane launched without a go from Dispatch; make orient's Desk: line shows the desk's queue, or Desk: none when its file is missing or 90 minutes old"
+gap = "no hook or check refuses a lane launched without a go from Dispatch; make orient's Desk: line shows the desk's queue, or Desk: none when its file is missing or 90 minutes old. No hook knows a session's role, so nothing refuses a build, review or make land in the desk's own session; that hook is its own lane after the freeze (D1222-3364)"
+reviewed = "to be recorded in the Reviewed: line of the PR that records it (lane U-rulings-1222), written by the lane workflow"
+accepted = "owner 08:56 and 09:12, 2026-12-22: the Superintendent gives its orders through the Dispatcher, which owns where, when, what and priority; recorded on the owner's go 09:27, 2026-12-22, wording polish waits for the owner's review of every ruling"
 
 [[ruling]]
 id = "R62"
@@ -997,6 +999,32 @@ motive = "owner"
 gap = "the L4 pace guard (factory/agent/api_pace.py) refuses by the daily and total caps and by one job at a time; it does not hold a single job over two dollars for an owner pick, so the desk asks"
 reviewed = "to be recorded in the Reviewed: line of PR 2847"
 accepted = "owner 16:30, 2026-12-19, via the Superintendent: bulletin 7's two-dollar rule becomes standing (jobs/lessons-1219/brief.md)"
+
+[[ruling]]
+id = "R80"
+date = "2026-12-22"
+kind = "owner"
+text = "The Superintendent is the owner's main assistant: it answers the owner, follows the topics, turns priorities and project tasks into orders, records the owner's decisions and passes the work and its scheduling to the Dispatcher desk (R61); it never runs or launches work and gives its orders through the Dispatcher, so it launches, builds, reviews, lands and deploys nothing in any pool (Mac, Windows, cloud, API, outside crew). Its only exceptions: it may run the advisor directly for planning and discussion; it may send a stop or hold straight to the session concerned, with a copy to the desk, and never acts on a host itself (R74); and on the owner's explicit word to do a thing itself now, it does that one act and notes it in the desk queue."
+scope = "session"
+enforcer = ["tool:.claude/skills/dispatch-desk/SKILL.md", "judgment"]
+why = "no hook knows a session's role, so whether a session acting is the Superintendent is a judgment"
+motive = "owner: The Superintendent never runs or launches work; it gives orders through the Dispatcher (2026-12-22)"
+gap = "nothing refuses a launch, build, review, land or deploy by the Superintendent's session; a hook that knows a session's role, with its test, is its own lane after the freeze (D1222-3364)"
+reviewed = "to be recorded in the Reviewed: line of the PR that records it (lane U-rulings-1222), written by the lane workflow"
+accepted = "owner 08:56 and 09:12, 2026-12-22 (The Superintendent never runs or launches work; it gives orders through the Dispatcher); D1222-9106 (planning and discussion, may run the advisor directly: its one exception to starting no work); D1222-ac4a (a stop or hold may go straight to the session, copy to the desk; R74 unchanged); D1222-07ed (the owner's explicit do it yourself, now allows one act, noted in the desk queue); recorded on the owner's go 09:27, 2026-12-22, wording polish waits for the owner's review of every ruling"
+
+[[ruling]]
+id = "R81"
+date = "2026-12-22"
+kind = "owner"
+text = "Each project lead is its own session, started by the desk, and Relief is the standing lead for unowned PRs, one-off lanes, cloud Engineer drafts and Dependabot; the lead launches its project's lanes and their reports go to it, and every open PR has exactly one lander, the lead on its project page's Lead: line (unowned: Relief), which runs one make land per call, never in a loop and never with its output discarded. A Reviewed: line comes only from the lane workflow and is never written by hand; a stuck lane is re-run on the PR as it stands (checkOnly) instead. Git and merge questions go to the advisor."
+scope = "session"
+enforcer = ["tool:.claude/skills/coordinate/merging.md", "tool:.claude/skills/dispatch-desk/SKILL.md", "judgment"]
+why = "which session leads a PR and whether a Reviewed: line came from the lane workflow are judgments; the land queue sees the calls, not who made them"
+motive = "owner (2026-12-22)"
+gap = "the subagent guard refuses make land to named agents and does not stop unnamed subagents; that hook is its own lane after the freeze (D1222-3364). make ready does not refuse a Reviewed: line typed by hand, and make land only warns when a risky-path PR lacks one"
+reviewed = "to be recorded in the Reviewed: line of the PR that records it (lane U-rulings-1222), written by the lane workflow"
+accepted = "owner, 2026-12-22: D1222-3ae5 (each project lead a separate session started by the desk; Relief the standing lead for unowned work); D1222-1ba0 (the lead launches the lanes, the desk launches sessions only; lane reports go to the session that lands the PR; one lander per open PR); D1222-0531 (git and merge questions go to the advisor, Fable, whose landing points are one make land per call and the Reviewed: line from the lane workflow only); recorded on the owner's go 09:27, 2026-12-22, wording polish waits for the owner's review of every ruling"
 
 [[withdrawn]]
 id = "R2"

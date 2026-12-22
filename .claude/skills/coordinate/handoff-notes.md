@@ -16,7 +16,7 @@ The project's lead session writes `Lead: <tab title>, since YYYY-MM-DD HH:MM` (`
 
 ## Lead and desk
 
-- A lead owns its project end to end: plan, lanes, reviews, landing and its own owner questions. The Dispatch desk owns only what projects share: slots, the order between projects, the order of PRs on the same files, and the owner's front door. Claims and the deploy lock are tools; the desk orders who waits, and never holds or grants one by hand.
+- A lead is its own session, started by the desk, and owns its project end to end: plan, lanes, reviews, landing and its own owner questions; Relief leads unowned PRs, one-off lanes, cloud Engineer drafts and Dependabot (R81). The Dispatch desk takes the Superintendent's and the owner's orders, decides where, when and in what order work runs, launches sessions, and owns what projects share: slots, the order between projects, the order of PRs on the same files and the launch queue (R61). Claims and the deploy lock are tools; the desk orders who waits, and never holds or grants one by hand.
 - With no live desk (`make orient` prints `Desk: none`), leads go first-come on `make capacity`, shared files go by `make claim` and deploys by the deploy lock.
 
 ## Shared files

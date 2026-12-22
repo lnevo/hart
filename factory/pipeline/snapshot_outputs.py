@@ -35,6 +35,7 @@ from hartlib.core.paths import cache_dir, main_checkout
 
 hartlib.root.use("factory/pipeline", "factory/agent")
 import git_cmd
+import golden_fingerprint as gf
 import manifest
 
 ROOT = hartlib.root.REPO_ROOT
@@ -94,9 +95,8 @@ class Kind:
     name: str
     paths: tuple[str, ...] = ()
     module: str = ""  # why: structure: the module whose main([old, new]) exits 0 when the structure is the same
-    source: tuple[
-        str, ...
-    ] = ()  # why: source: globs of the files it is built from; it may differ only when the diff has one
+    source: tuple[str, ...] = ()  # why: source kinds: the globs it is built from; it differs only when the diff has one
+    follow: gf.Rules = ()  # why: fingerprint: each entry name's globs (golden_fingerprint.py)
 
 
 @dataclass(frozen=True)
@@ -160,7 +160,7 @@ def read_contract(path: Path) -> Contract:
         source = _strings(k, "source", where)
         if k["name"] in SOURCE_KINDS and not source:
             raise SnapshotError(f"{where}: a source kind names its source globs")
-        kinds.append(Kind(k["name"], _strings(k, "paths", where), module, source))
+        kinds.append(Kind(k["name"], _strings(k, "paths", where), module, source, gf.rules(k, where, SnapshotError)))
     links = _strings(data.get("links", {}), "paths", f"{shown} links")
     submodules = _strings(data.get("submodules", {}), "paths", f"{shown} submodules")
     table = data.get("inputs", {})
@@ -604,6 +604,7 @@ class Pair:
     da: Path | None
     db: Path | None
     path_a: str = ""  # why: G0d; the base's path when the PR's renames moved the file, else path
+    explain: Any = None  # why: compare's renames (golden_counts.Explain), whose sourced() reads the PR's diff
 
     @property
     def pa(self) -> str:
@@ -680,7 +681,8 @@ COMPARATORS: dict[str, Comparator] = {
     "names": by_names,
     "zip": by_zip,
     "structure": by_structure,
-    "source": by_bytes,  # why: compare() lets it differ only when the PR's diff touches its source
+    "source": lambda p, k: (by_zip if p.path.endswith(OFFICE) else by_bytes)(p, k),  # why: differs only with its source
+    "fingerprint": gf.by_fingerprint,  # why: D1222-9106; follows its inputs, not its bytes
     "source-names": by_names,  # why: the same source rule for added and removed files, but the bytes are not compared
 }
 SOURCE_KINDS = ("source", "source-names")
@@ -706,7 +708,7 @@ def compare(
     for p in sorted(sa.files.keys() & sb.files.keys() | moved.keys()):
         q = moved.get(p, p)
         kind = contract.kind_of(q)
-        pair = Pair(q, sa, sb, da, db, p)
+        pair = Pair(q, sa, sb, da, db, p, renames)
         same, note = COMPARATORS[kind.name](pair, kind)
         if not same and (why := _sourced(kind, renames, q)):
             same, note = True, why  # why: not behind `if renames`: an admin-only PR has no moves or counts
@@ -734,7 +736,7 @@ def _only_on_one_side(
 ) -> list[str]:
     lines = []
     for p in sorted(paths):
-        if why := _sourced(contract.kind_of(p), renames, p):
+        if why := _sourced(contract.kind_of(p), renames, p, one_side=True):
             if notes is not None:
                 notes.append(f"{why} {how} {p} (source)")
         else:
@@ -742,18 +744,16 @@ def _only_on_one_side(
     return lines
 
 
-def _sourced(kind: Kind, renames: Any, path: str) -> str:
-    # why: a source kind differs only when the PR's diff (golden_counts.Explain.changed) touches its source globs, any
-    # why: site/X when it touches www/X (not with * or ?: glob_regex wildcards); no diff (CLI, bare Renames): bytes
+def _sourced(kind: Kind, renames: Any, path: str, one_side: bool = False) -> str:
+    # why: a source kind's globs (any kind's, for an added or removed file) or www/X for site/X in the diff; none: bytes
     www = ("www/" + path.removeprefix("site/"),) if path.startswith("site/") and not {"*", "?"} & set(path) else ()
-    hit = renames.sourced(kind.source * (kind.name in SOURCE_KINDS) + www) if hasattr(renames, "sourced") else ""
+    own = kind.source if one_side or kind.name in SOURCE_KINDS else ()
+    hit = renames.sourced(own + www) if hasattr(renames, "sourced") else ""
     return f"the PR changes {hit}:" if hit else ""
 
 
 def _outcome(o: tuple[str, int | None] | None) -> str:
-    if o is None:
-        return "not run"
-    return o[0] if o[1] is None else f"{o[0]} (exit {o[1]})"
+    return "not run" if o is None else o[0] if o[1] is None else f"{o[0]} (exit {o[1]})"
 
 
 def main(argv: list[str] | None = None) -> int:

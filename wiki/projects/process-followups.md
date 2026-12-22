@@ -169,7 +169,7 @@ Make the change:
    - the daily run still records a lower value as a drop.
 4. Today's case: ux-aa's 13:58 run on 9c13fc96 (ux 9.295) shows as a ux drop in daily.json and in make orient's "Up for grabs". After the change, say in the PR body how it clears: the next refresh or the daily run, or a one-off `report_cards_v2.py` command the lead runs after landing. Don't edit the cache by hand from the lane.
 
-Other work in flight: F46 (.github/workflows/check.yml) is this project's own lane; don't touch check.yml. Run make inflight and make sync-main first. Factory ceiling (F3): if Factory lines grow, add a reason row to factory/audit/factory_ceiling.csv. The heavy slot is reserved for ux-aa 15:15-16:15: no heavy run.
+Other work in flight: F46 (.github/workflows/check.yml) is this project's own lane; don't touch check.yml. Run make inflight and make sync-main first. Factory ceiling (F3, retired 2026-12-22): if Factory lines grow, add a reason row to factory/audit/factory_ceiling.csv. The heavy slot is reserved for ux-aa 15:15-16:15: no heavy run.
 
 Agent: process-engineer, in a worktree. High review. Ship with make ready. Do not land; return the PR.
 

@@ -20,9 +20,57 @@
   const CLEAN_START = "2026-12-20T07:13:16Z";
   const CLEAN_MS = Date.parse(CLEAN_START);
   /* "20 Dec": the clean start as the pages print it (UTC date, so it reads the same everywhere). */
-  /* The change that split the local checks step: #2958 moved make static's checks and the ratchets to CI, so the step runs
-     13 to 17 s since, not about 50 s. The next such change is an edit here. */
-  const CHECKS_CHANGE = { series: "ready-checks", pr: 2958, ts: "2026-12-21T18:46:00Z" };
+  /* THE CUT LIST (owner order 2026-12-22): every figure counts only the runs since the latest change that moved its time, so
+     a slowdown that was fixed is not reported again. One row per change and series: {series, pr, ts, why}. series is a feed
+     series id, "<id>:<kind>" for one kind of point (waits:land), or "station:<name>" for a step table; null means the change
+     moved no recorded time (kept so the guard test finds a row for every timings change). ts is the minute the change first
+     reached the runs (its merge, or the first run after it when that was later). The newest row of a series that is not in the
+     future is the cut. Earlier periods stay in the history, the stringline and the fixed comparisons. The next such change is
+     one row here; test_timing_cuts.py fails when a timings lane or MARKS change has none. */
+  const CUTS = [
+    { series: "ready-checks", pr: 2958, ts: "2026-12-21T18:46:00Z", why: "ratchets and make static's checks moved to CI: 50 s to 13-17 s" },
+    { series: "station:checks", pr: 2958, ts: "2026-12-21T18:46:00Z", why: "the steps of that checks step" },
+    { series: "station:static", pr: 2958, ts: "2026-12-21T18:46:00Z", why: "make static's checks run in CI, not here" },
+    { series: "static-warm", pr: 2958, ts: "2026-12-21T18:46:00Z", why: "make static's whole run, 25 s to 10 s" },
+    { series: "land-total", pr: 2958, ts: "2026-12-21T18:36:56Z", why: "make land reruns the merged-tree guards only if main moved" },
+    { series: "waits:land", pr: 2958, ts: "2026-12-21T18:36:56Z", why: "same change, the land wait" },
+    { series: "ci-main", pr: 2935, ts: "2026-12-21T14:26:19Z", why: "a main push reuses the PR's pass by tree" },
+    { series: "ci-pr-full", pr: 2927, ts: "2026-12-21T00:26:12Z", why: "unit-portal queued with the slow jobs: slowest shard 230 s to 193 s" },
+    { series: "ci-pr-wall", pr: 2927, ts: "2026-12-21T00:26:12Z", why: "same change" },
+    { series: "ci-pr-slowest-shard", pr: 2927, ts: "2026-12-21T00:26:12Z", why: "same change" },
+    { series: "ci-shard-2", pr: 2927, ts: "2026-12-21T00:26:12Z", why: "same change" },
+    { series: "ci-time", pr: 2927, ts: "2026-12-21T00:26:12Z", why: "same change, CI time per landed PR" },
+    { series: "panels-warm", pr: 2969, ts: "2026-12-21T19:44:32Z", why: "make panels draws once and skips an unchanged redraw: warm 55 s to 23 s" },
+    { series: "panels-cold", pr: 2977, ts: "2026-12-21T21:13:41Z", why: "schematic plugin 0.1.56: cold panels draw faster" },
+    { series: "ready-total", pr: 3027, ts: "2026-12-22T03:14:48Z", why: "golden gate builds use the main checkout's cache: about 100 s to 25 s" },
+    { series: "ready-tests", pr: 3027, ts: "2026-12-22T03:14:48Z", why: "same change; the gate runs inside the tests step" },
+    { series: "ready-golden-build", pr: 3027, ts: "2026-12-22T03:14:48Z", why: "same change; the build itself" },
+    { series: "golden-warm", pr: 3027, ts: "2026-12-22T03:14:48Z", why: "same change; the warm after a landing" },
+    { series: "station:unit", pr: 3027, ts: "2026-12-22T03:14:48Z", why: "same change; the parts of the tests step" },
+    /* The older changes the fixed comparisons cut at (MARKS); a newer row of the same series is the cut. */
+    { series: "ci-pr-full", pr: 2607, ts: "2026-12-14T18:41:24Z", why: "CI caches installed packages and warms the report cards cache" },
+    { series: "ci-pr-slowest-shard", pr: 2626, ts: "2026-12-14T19:50:19Z", why: "CI shard weights from measured times" },
+    { series: "ci-pr-full", pr: 2726, ts: "2026-12-18T08:30:29Z", why: "seven duplicate CI checks removed" },
+    { series: "ci-pr-full", pr: 2773, ts: "2026-12-19T04:54:56Z", why: "check.sh: smaller nested test pool" },
+    { series: "ci-pr-full", pr: 2782, ts: "2026-12-19T06:20:39Z", why: "CI cache key holds the Python version" },
+    { series: "ci-pr-full", pr: 2887, ts: "2026-12-20T05:29:35Z", why: "schematic-warm job solves the schematic once per run" },
+    { series: "ready-tests", pr: 2941, ts: "2026-12-21T16:39:48Z", why: "make ready runs no unit tests" },
+    { series: null, pr: 3040, ts: "2026-12-22T13:16:25Z", why: "platform filter on the page; no time moved" },
+    { series: null, pr: 3041, ts: "2026-12-22T13:51:44Z", why: "T2 filled gaps in the feed; no time moved" },
+    { series: null, pr: 3047, ts: "2026-12-22T14:00:00Z", why: "T7 added this list; no time moved" }
+  ];
+  /* The cut of a series (or "id:kind", or "station:name") at a time: its newest row not later than then, or null. */
+  function cutFor(id, kind, at) {
+    const now = at == null ? Date.now() : at;
+    const keys = kind ? [id + ":" + kind, id] : [id];
+    for (const key of keys) {
+      const hit = CUTS.filter(c => c.series === key && Date.parse(c.ts) <= now).sort((a, b) => Date.parse(b.ts) - Date.parse(a.ts))[0];
+      if (hit) return hit;
+    }
+    return null;
+  }
+  /* The checks step's row, for the page code that names it (#2958 split the step into two populations). */
+  const CHECKS_CHANGE = CUTS.find(c => c.series === "ready-checks");
   const CLEAN_LABEL = new Date(CLEAN_MS).getUTCDate() + " " + ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][new Date(CLEAN_MS).getUTCMonth()];
   /* How many of the latest samples a top-row value averages, and the arrow compares. */
   const SAMPLE = 5;
@@ -195,18 +243,22 @@
     return b && cut ? [Math.max(b[0], cut[0] == null ? -Infinity : cut[0]), Math.min(b[1], cut[1] == null ? Infinity : cut[1])] : b;
   }
 
+  /* cut: a [from, to] window in ms for a figure taken on one side of a change; false for none; otherwise the series' own cut
+     (CUTS), and the result's since is that change's number. */
   function stat(id, range, now, cut) {
     const s = series(id);
     const at = now == null ? Date.now() : now;
-    const b = clip(bounds(range, at), cut);
+    const own = Array.isArray(cut) || cut === false ? null : cutFor(id, null, at);
+    const b = clip(bounds(range, at), Array.isArray(cut) ? cut : own ? [Date.parse(own.ts), null] : null);
     if (!s || !b) return null;
     const pts = inside(s, b);
     if (!pts.length) return null;
     const v = pts.map(p => p[1]).sort((x, y) => x - y);
     const rates = pts.filter(p => p[2] > 0).map(p => p[1] / p[2]);
     const loads = pts.filter(p => typeof p[3] === "number").map(p => p[3]);
-    const pb = priorBounds(range, b);
+    const pb = own ? null : priorBounds(range, b);
     return {
+      since: own ? own.pr : null,
       median: median(v), p90: p90Of(v),
       n: v.length, low: v[0], high: v[v.length - 1], first: pts[0][0], last: pts[pts.length - 1][0],
       perTest: rates.length ? median(rates) : null, nPerTest: rates.length,
@@ -259,20 +311,23 @@
      rate keeps the latest SAMPLE changes and the SAMPLE before for its arrow. */
   function measures(now) {
     const at = now == null ? Date.now() : now;
-    const cut = CLEAN_MS;
     const t = p => Date.parse(p[0]);
-    /* The points of a series since the clean start, oldest first. */
+    /* A figure starts at the clean start or at its series' own cut, whichever is later. */
+    const startOf = id => { const c = cutFor(id, null, at); return Math.max(CLEAN_MS, c ? Date.parse(c.ts) : -Infinity); };
+    /* The points of a series since its start, oldest first. */
     const take = (id, fn) => {
       const s = series(id);
-      return (s ? s.points : []).filter(p => t(p) >= cut && t(p) <= at && (!fn || fn(p))).sort((x, y) => t(x) - t(y));
+      return (s ? s.points : []).filter(p => t(p) >= startOf(id) && t(p) <= at && (!fn || fn(p))).sort((x, y) => t(x) - t(y));
     };
+    /* Summary of points, with the change number the figure counts from (null when it has no cut). */
+    const timedFor = (id, pts) => { const x = summary(pts.filter(p => typeof p[1] === "number")); const c = cutFor(id, null, at); if (x && c) x.since = c.pr; return x; };
     const timed = pts => summary(pts.filter(p => typeof p[1] === "number"));
     /* Summary of a series between two times, or null. */
     const between = (id, from, to) => {
       const s = series(id);
       return timed(s ? s.points.filter(p => t(p) >= from && t(p) <= to) : []);
     };
-    const now_ = id => timed(take(id));
+    const now_ = id => timedFor(id, take(id));
     const out = [];
 
     /* 1. CI time: full and docs/light, cold and warm, Mac and GitHub. GitHub has no cold/warm tag and the Mac log no path
@@ -328,8 +383,8 @@
     out.push({
       id: "where", label: "Make ready on the Mac · where the time goes · median seconds", short: "Make ready", kind: "time",
       total, tests: now_("ready-tests"), checks: now_("ready-checks"),
-      checksSince: timed(take(CHECKS_CHANGE.series, p => t(p) >= Date.parse(CHECKS_CHANGE.ts))),
-      gate: gates.length ? { n: gates.length, built: built.length, secs: timed(built) } : null,
+      checksSince: now_("ready-checks"),
+      gate: gates.length ? { n: gates.length, built: built.length, secs: timedFor("ready-golden-build", built) } : null,
       enough: !!total
     });
     out.forEach(m => { m.thin = !!m.enough && !m.grid && ((m.now && m.now.n < 3) || (m.total && m.total.n < 3) || (m.full && m.full.n < 3)); m.since = CLEAN_START; });
@@ -360,7 +415,9 @@
      {label, main, lines, trend, grid}. Every figure is a median with its n; a figure with no data says "not recorded yet". */
   function tile(m) {
     const pct = x => Math.round(x * 100) + " %";
-    const fig = (name, st) => name + " " + (st ? sec(st.median) + " (n " + st.n + ")" : "not recorded yet");
+    /* A figure's n, with "few runs" under MIN_N and the change it counts from. */
+    const nOf = st => "n " + st.n + (st.n < MIN_N ? ", few runs" : "") + (st.since ? ", since #" + st.since : "");
+    const fig = (name, st) => name + " " + (st ? sec(st.median) + " (" + nOf(st) + ")" : "not recorded yet");
     const was = (name, st) => (st ? name + " " + sec(st.median) + " (n " + st.n + ")" : "");
     const arrow = { up: "▲ up", down: "▼ down", same: "▶ flat" }[m.trend] || "";
     if (m.id === "ci") {
@@ -370,7 +427,7 @@
         const days = p.days.map(d => d[1]);
         const change = p.now && p.was ? sec(p.was.median) + " → " + sec(p.now.median) : "";
         return {
-          name, n: p.now ? "n=" + p.now.n + " runs" : "", value: p.now ? sec(p.now.median) : "not recorded yet",
+          name, n: p.now ? "n=" + p.now.n + (p.now.n === 1 ? " run" : " runs") + (p.now.since ? " · since #" + p.now.since : "") : "", value: p.now ? sec(p.now.median) : "not recorded yet",
           days, compare: p.now && p.was ? BASE_LABEL + " → " + CLEAN_LABEL : "", change
         };
       };
@@ -393,17 +450,17 @@
         " · queue wait, all paths, " + (m.queue ? sec(m.queue.median) + " (n " + m.queue.n + ")" : "not recorded yet"));
       lines.push(before.length ? "before (" + BASE_LABEL + "): " + before.join(" · ") : "before: not recorded yet");
       if (m.unsplit) lines.push("not split: " + m.unsplit + " PR runs before 7 Dec, path not recorded");
-      return { label: m.label, main: m.full ? "PR full " + sec(m.full.median) : "PR full not recorded yet", lines: [m.full ? "n " + m.full.n + ", since " + CLEAN_LABEL : "none since " + CLEAN_LABEL].concat(lines), trend: "" };
+      return { label: m.label, main: m.full ? "PR full " + sec(m.full.median) : "PR full not recorded yet", lines: [m.full ? nOf(m.full) + (m.full.since ? "" : ", since " + CLEAN_LABEL) : "none since " + CLEAN_LABEL].concat(lines), trend: "" };
     }
     if (m.id === "where") {
-      const part = (name, st) => name + " " + (st ? sec(st.median) + " (n " + st.n + ")" : "not recorded yet");
+      const part = fig;
       const g = m.gate;
       return {
         label: m.label, main: m.total ? "whole run " + sec(m.total.median) : "not recorded yet", trend: "",
         lines: [
-          m.total ? "n " + m.total.n + ", since " + CLEAN_LABEL : "none since " + CLEAN_LABEL,
-          part("tests step, with the golden gate in it:", m.tests), part("checks step, since #" + CHECKS_CHANGE.pr + ":", m.checksSince),
-          g ? "golden gate built in " + g.built + " of " + g.n + " runs" + (g.secs ? "; when built, median " + sec(g.secs.median) : "") : "golden gate: not recorded yet",
+          m.total ? nOf(m.total) + (m.total.since ? "" : ", since " + CLEAN_LABEL) : "none since " + CLEAN_LABEL,
+          part("tests step, with the golden gate in it:", m.tests), part("checks step:", m.checksSince),
+          g ? "golden gate built in " + g.built + " of " + g.n + " runs" + (g.secs ? "; when built, median " + sec(g.secs.median) + " (" + nOf(g.secs) + ")" : "") : "golden gate: not recorded yet",
           "parts are not added; not split by path"
         ]
       };
@@ -424,7 +481,7 @@
     const pick = { ci: m.ghFull, checks: m.full, where: m.total, first: m.now }[m.id];
     if (!pick) return none;
     const value = m.id === "first" ? Math.round(pick.rate * 100) + " % · latest " + pick.n
-      : (m.id === "where" ? "whole run " : "full path ") + sec(pick.median) + " · n " + pick.n;
+      : (m.id === "where" ? "whole run " : "full path ") + sec(pick.median) + " · n " + pick.n + (pick.since ? " · since #" + pick.since : "");
     return { label: m.short, value, arrow };
   }
 
@@ -450,11 +507,11 @@
   function rows(ids, range) {
     return ROWS.filter(r => !ids || ids.includes(r[0])).map(r => {
       const s = series(r[2]);
-      /* The checks step is read since the change that split it, and says so. */
-      const split = r[2] === CHECKS_CHANGE.series;
-      const st = stat(r[2], range || "24h", null, split ? [Date.parse(CHECKS_CHANGE.ts), null] : null);
+      /* A series with a cut is read since that change, and says so. */
+      const st = stat(r[2], range || "24h");
+      const cut = cutFor(r[2]);
       return {
-        id: r[0], label: split ? r[1] + " · SINCE #" + CHECKS_CHANGE.pr : r[1], series: r[2], seconds: st ? st.median : null, n: st ? st.n : 0,
+        id: r[0], label: cut ? r[1] + " · SINCE #" + cut.pr : r[1], series: r[2], seconds: st ? st.median : null, n: st ? st.n : 0,
         source: s ? s.source : "", date: st ? dateLabel(st.last) : ""
       };
     });
@@ -476,6 +533,15 @@
   function span(id, from, to, kind) {
     const s = series(id);
     return spread((s ? s.points : []).filter(p => { const t = Date.parse(p[0]); return t >= from && t <= to && (!kind || p[2] === kind); }).map(p => p[1]));
+  }
+
+  /* One population as a figure counts it: since the clean start or the series' own cut (CUTS), whichever is later, to now.
+     Like span(), plus since: the change number the figure counts from, or null with no cut. */
+  function figure(id, kind, now) {
+    const at = now == null ? Date.now() : now;
+    const c = cutFor(id, kind, at);
+    const x = span(id, Math.max(CLEAN_MS, c ? Date.parse(c.ts) : -Infinity), Infinity, kind);
+    return x ? Object.assign(x, { since: c ? c.pr : null }) : null;
   }
 
   /* Per UTC day of one population: [{day (ms), n, median, q1, q3, p90}], oldest first, over the points from one time to another.
@@ -548,13 +614,15 @@
      slowest median first; a step with no point in the range is left out. */
   function steps(station, range, now, cut) {
     const all = state.feed && state.feed.station_steps ? state.feed.station_steps[station] : null;
-    const b = clip(bounds(range, now == null ? Date.now() : now), cut);
+    const at = now == null ? Date.now() : now;
+    const own = Array.isArray(cut) || cut === false ? null : cutFor("station:" + station, null, at);
+    const b = clip(bounds(range, at), Array.isArray(cut) ? cut : own ? [Date.parse(own.ts), null] : null);
     if (!all || !b) return [];
     return Object.keys(all).map(id => {
       const pts = inside({ points: all[id] }, b);
       if (!pts.length) return null;
       const v = pts.map(p => p[1]).sort((x, y) => x - y);
-      return { id, median: median(v), low: v[0], high: v[v.length - 1], n: v.length, last: pts[pts.length - 1][0] };
+      return { id, since: own ? own.pr : null, median: median(v), low: v[0], high: v[v.length - 1], n: v.length, last: pts[pts.length - 1][0] };
     }).filter(Boolean).sort((x, y) => y.median - x.median);
   }
 
@@ -573,7 +641,7 @@
 
   window.HartBuildTimes = {
     GOLDEN_STEPS, goldenSteps, PLATFORMS, setPlatform, platformLabel, noData, hostOf, platform: () => state.platform, RANGES, ROWS, MIN_N, SAMPLE, CLEAN_START, CHECKS_CHANGE, CLEAN_LABEL, load, series, stat, steps, cpuStat, measures, tile, line, wall, sec, prSplit, recorded, outcomes, rows, event, fmt, dateLabel,
-    MARKS, BASE_LABEL, MAIN_MIXED, mainStopped, span, spread, dailySpread, comparisons,
+    MARKS, CUTS, cutFor, figure, BASE_LABEL, MAIN_MIXED, mainStopped, span, spread, dailySpread, comparisons,
     feed: () => state.feed,
     onLoad: fn => { state.listeners.push(fn); },
     ready: load()

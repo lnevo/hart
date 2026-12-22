@@ -628,7 +628,7 @@ def unreached(
     return [p for p in left if not [x for x in named[p] if x != p and not is_test(x) and not x.startswith(LEDGERS)]]
 
 
-LEDGERS = ("factory/audit/factory_since_f0.csv", "factory/audit/factory_ceiling.csv", "factory/pipeline/map/")
+LEDGERS = ("factory/audit/factory_since_f0.csv", "factory/pipeline/map/")
 
 
 TRIM_ITEMS = {"rows": "baseline rows", "f0": "F0-scope lines"}
