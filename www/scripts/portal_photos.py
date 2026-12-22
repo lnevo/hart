@@ -539,7 +539,8 @@ def _named_sources(node: object) -> Iterator[str]:
 
 def _early_stamp(dest: Path) -> str:
     """Hash of what the logo and photo stages read: the data files as copied into dest, the manifest, the code, and
-    the path, size, mtime, inode and ctime of every file those data files name (missing ones too)."""
+    for every file those data files name (missing ones too): a tracked file's path in the repo and bytes, a mirror's
+    path, size, mtime, inode and ctime."""
     h = hashlib.sha256(_photo_code_key().encode())
     files = [dest / rel for rel in _PHOTO_JSON] + sorted((dest / "data").glob("*-lineage.json"))
     named: set[str] = set()
@@ -550,14 +551,23 @@ def _early_stamp(dest: Path) -> str:
             h.update(raw)
             named.update(_named_sources(json.loads(raw)))
     h.update(json.dumps(_manifest(), sort_keys=True).encode())
+    root = portal_common.PORTAL.parent.resolve()
     for rel in sorted(named):
         try:
-            src = _source(rel)
-            st = src.stat()
-            h.update(f"|{rel}:{src}:{st.st_size}:{st.st_mtime_ns}:{st.st_ino}:{st.st_ctime_ns}".encode())
+            h.update(_source_key(rel, root).encode())
         except OSError:
             h.update(f"|{rel}:missing".encode())
     return h.hexdigest()
+
+
+def _source_key(rel: str, root: Path) -> str:
+    src = _source(rel).resolve()
+    if src.is_relative_to(root):
+        # why: the golden gate builds in a new clone each run, where a tracked file has a new path, inode and mtime;
+        # keyed by those it never matched a saved run. Tracked sources are a few MB, so reading them costs little.
+        return f"|{rel}:{src.relative_to(root).as_posix()}:{hashlib.sha256(src.read_bytes()).hexdigest()}"
+    st = src.stat()
+    return f"|{rel}:{src}:{st.st_size}:{st.st_mtime_ns}:{st.st_ino}:{st.st_ctime_ns}"
 
 
 def _tree_state(dest: Path) -> dict[str, tuple[int, int]]:
