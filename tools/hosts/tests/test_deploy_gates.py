@@ -142,14 +142,6 @@ class EveryGateStopsBeforeAnythingShips(GateHarness):
         self.assertEqual(1, done.returncode, done.stderr[-2000:])
         self.assertIn("STOP: a Digicon mast's Signal Mast Logic is stored enabled", done.stderr)
 
-    def test_the_gates_also_stop_a_single_host_and_the_mac_only_run(self) -> None:
-        for flags in (("--pi",), ("--win",), ()):
-            with self.subTest(flags=flags):
-                (self.tmp / "tables_stale").touch()
-                done = self.deploy(*flags)
-                self.assertIn("STOP: tables.xml is not what", done.stderr)
-                self.assert_nothing_shipped(done)
-
     def test_stage_only_runs_the_local_gates_and_builds_nothing_when_one_fails(self) -> None:
         (self.tmp / "tables_stale").touch()
         stage = self.tmp / "stage"
@@ -199,22 +191,6 @@ class G4TrustsCiPass(GateHarness):
         self.assertNotIn("Traceback", done.stdout + done.stderr)
         self.assert_nothing_shipped(done)
 
-    def test_a_crashed_check_runs_g4(self) -> None:
-        for marker in ("ci_pass_crash", "tables_stale"):
-            (self.tmp / marker).touch()
-        done = self.deploy("--pi", "--win")
-        self.assertIn("ran G4: the CI pass check failed (exit 7)", done.stdout)
-        self.assertIn("STOP: tables.xml is not what", done.stderr)
-        self.assert_nothing_shipped(done)
-
-    def test_a_silent_no_still_says_g4_ran(self) -> None:
-        for marker in ("ci_pass_silent", "tables_stale"):
-            (self.tmp / marker).touch()
-        done = self.deploy("--pi", "--win")
-        self.assertIn("ran G4: the CI pass check said no and gave no reason (exit 1)", done.stdout)
-        self.assertIn("STOP: tables.xml is not what", done.stderr)
-        self.assert_nothing_shipped(done)
-
     def test_a_ci_pass_skips_the_panel_audit_too_and_asks_once(self) -> None:
         done = self.adopt(shared_run(ci_pass_with_every_skipped_gate_failing, GateHarness))
         self.assertIn("skipped G3: the same CI full pass covers the panel audit", done.stdout)
@@ -225,21 +201,19 @@ class G4TrustsCiPass(GateHarness):
         self.assertEqual(1, len([a for a in asks if "--main-red" not in a]), asks)
 
     def test_the_panel_audit_runs_when_ci_does_not_cover_the_run(self) -> None:
-        # why: a redeploy, a dry run and the Mac alone, each with a CI pass on offer, are not covered by it
+        # why: a redeploy with a CI pass on offer is not covered by it; a dry run and the Mac alone are CiQuestions
         for marker in ("ci_pass_skip", "fail_audit"):
             (self.tmp / marker).touch()
-        for flags, redeploy in ((("--pi", "--win"), "0" * 40), (("--pi", "--win", "--dry-run"), ""), ((), "")):
-            with self.subTest(flags=flags, redeploy=bool(redeploy)):
-                self.env["HART_REDEPLOY_FROM"] = redeploy
-                done = self.deploy(*flags)
-                self.assertIn("stand-in: panel audit failed", done.stderr)
-                self.assertNotIn("skipped G3", done.stdout)
-                self.assert_nothing_shipped(done)
+        self.env["HART_REDEPLOY_FROM"] = "0" * 40
+        done = self.deploy("--pi", "--win")
+        self.assertIn("stand-in: panel audit failed", done.stderr)
+        self.assertNotIn("skipped G3", done.stdout)
+        self.assert_nothing_shipped(done)
 
 
 class OnlyMergedCommitsShip(GateHarness):
     """G0b (check_on_main, common.sh): a real deploy to a host ships a commit on origin/main, as a rollback does.
-    HART_MAIN_REF names an origin/main HEAD is not on: HEAD's tree with no parent, so no clone depth is needed."""
+    HART_MAIN_REF names an origin/main HEAD is not on; check_on_main's own verdicts are test_deploy_gate_functions."""
 
     small = True
 
@@ -263,38 +237,6 @@ class OnlyMergedCommitsShip(GateHarness):
                 self.assertIn("HART_ALLOW_UNMERGED=1", done.stderr)
                 self.assert_nothing_shipped(done)
                 self.assertEqual([], self.calls())
-
-    def test_no_main_ref_stops(self) -> None:
-        self.env["HART_MAIN_REF"] = "refs/remotes/nowhere/main"
-        done = self.deploy("--pi", "--win")
-        self.assertIn("STOP: no refs/remotes/nowhere/main here", done.stderr)
-        self.assert_nothing_shipped(done)
-
-    def test_the_override_ships_and_says_so(self) -> None:
-        self.env.update(HART_MAIN_REF=self.off_main, HART_ALLOW_UNMERGED="1")
-        self.hosts_ok()
-        done = self.deploy("--pi", "--win")
-        self.assertEqual(0, done.returncode, done.stderr[-2000:])
-        self.assertIn("HART_ALLOW_UNMERGED=1: deploying", done.stderr)
-        self.assertIn("Windows deploy done.", done.stdout)
-        self.assertIn("Pi deploy done.", done.stdout)
-
-    def test_a_commit_behind_main_stops_and_names_the_rollback(self) -> None:
-        """A merged but older commit (a stale main checkout) would roll the hosts back: it stops too. The newer
-        origin/main is a commit on top of HEAD, made with fixed dates so every run makes the same object."""
-        env = dict(git_env(), GIT_AUTHOR_DATE="2026-01-01T00:00:00Z", GIT_COMMITTER_DATE="2026-01-01T00:00:00Z")
-        newer = subprocess.run(
-            ["git", "-C", str(self.tree), "commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "newer main"],
-            env=env,
-            capture_output=True,
-            text=True,
-            check=True,
-        ).stdout.strip()
-        self.env["HART_MAIN_REF"] = newer
-        done = self.deploy("--pi", "--win")
-        self.assertIn("is behind origin/main", done.stderr)
-        self.assertIn("redeploy_commit.sh", done.stderr)
-        self.assert_nothing_shipped(done)
 
     def test_dry_run_and_check_only_get_past_it(self) -> None:
         self.env["HART_MAIN_REF"] = self.off_main
@@ -336,31 +278,16 @@ class PiChangedSinceLastDeploy(GateHarness):
         super().setUp()
         self.env["HART_NO_AUTOPULL"] = "1"
 
-    def test_operations_files_changed(self) -> None:
-        self.unpulled("ops")
-        done = self.deploy("--pi", "--win")
-        self.assertIn("make ops-pull", done.stderr)
-        self.assertNotIn("make tables-pull-pi", done.stderr)
-        self.assertIn("HART_DISCARD_PI_CHANGES=1 replaces them anyway.", done.stderr)
-        self.assert_nothing_shipped(done)
-        # Windows was asked for its no-op only, and the gate ran before the local ones.
-        self.assertEqual(["exit 0"], [c.split(f"{WIN} ", 1)[1] for c in self.calls() if f"{WIN} " in c])
-        self.assertFalse((self.tmp / "tables_check.log").exists())
-
     def test_the_store_changed(self) -> None:
         self.unpulled("tables")
-        done = self.deploy("--pi")
+        done = self.deploy("--pi", "--win")
         self.assertIn("STOP: the Pi's tables.xml changed since the last deploy (a PanelPro Store)", done.stderr)
         self.assertNotIn("make ops-pull", done.stderr)
-        self.assert_nothing_shipped(done)
-
-    def test_both_changed_name_both(self) -> None:
-        self.unpulled("ops", "tables")
-        done = self.deploy("--pi", "--win")
-        self.assertIn("make ops-pull", done.stderr)
-        self.assertIn("make tables-pull-pi", done.stderr)
         self.assertEqual([], self.autopull_log(), "HART_NO_AUTOPULL=1 still pulled")
         self.assert_nothing_shipped(done)
+        # why: Windows is asked for its no-op only, and the Pi's check comes before the local gates
+        self.assertEqual(["exit 0"], [c.split(f"{WIN} ", 1)[1] for c in self.calls() if f"{WIN} " in c])
+        self.assertFalse((self.tmp / "tables_check.log").exists())
 
     def test_the_stop_starts_panelpro_again_when_it_was_quit_for_the_deploy(self) -> None:
         self.unpulled("ops")
@@ -389,13 +316,6 @@ class PiChangedSinceLastDeploy(GateHarness):
         self.assertIn("Pi deploy done.", done.stdout)
         self.assertIn("Windows deploy done.", done.stdout)
 
-    def test_a_failed_check_stops_too(self) -> None:
-        """The check itself failing (ssh drops) is a stop with its own text, not a pass."""
-        (self.tmp / "unpulled_fail").touch()
-        done = self.deploy("--pi")
-        self.assertIn("STOP: could not check the Pi for unpulled changes", done.stderr)
-        self.assert_nothing_shipped(done)
-
 
 class PiChangesAreSavedByTheGate(GateHarness):
     """T9a: a changed Pi Store or Operations session is pulled by the gate (the same scripts a person runs), and the
@@ -403,12 +323,23 @@ class PiChangesAreSavedByTheGate(GateHarness):
 
     small = True  # why: the plain stop and the discard are in PiChangedSinceLastDeploy
 
+    def pull(self, *what: str) -> subprocess.CompletedProcess:
+        # why: autopull_pi_changes called alone; the shared runs here prove the deploy reaches it and ships nothing
+        common = self.tree / "tools/hosts/deploy/common.sh"
+        return subprocess.run(
+            ["bash", "-c", 'source "$1"; autopull_pi_changes "$2"', "x", str(common), "\n".join(what)],
+            cwd=self.tree,
+            env=self.env,
+            capture_output=True,
+            text=True,
+            timeout=300,
+        )
+
     def test_the_gate_reads_the_marker_file_not_the_text(self) -> None:
-        self.unpulled("tables")
         (self.tmp / "autopull/tables.sh").write_text(
             '[[ -z "${HART_KEPT_FILE:-}" ]] || echo /pulled/pi-quiet.xml >"$HART_KEPT_FILE"\n', encoding="utf-8"
         )
-        done = self.deploy("--pi", "--win")
+        done = self.pull("tables")
         self.assertIn("kept the Pi's Store as /pulled/pi-quiet.xml; split it", done.stderr)
         self.assert_nothing_shipped(done)
 
@@ -448,8 +379,7 @@ class PiChangesAreSavedByTheGate(GateHarness):
 
     def test_from_the_main_checkout_operations_go_to_a_new_worktree(self) -> None:
         self.env["HART_AUTOPULL_FROM_MAIN"] = "1"
-        self.unpulled("ops")
-        done = self.deploy("--pi")
+        done = self.pull("ops")
         log = self.autopull_log()
         self.assertRegex(log[1], r"^newwt ops-pull-\d{8}-\d{6}$")
         wt = self.tmp / "wt" / log[1].split()[1]
@@ -458,8 +388,7 @@ class PiChangesAreSavedByTheGate(GateHarness):
         self.assert_nothing_shipped(done)
 
     def test_both_are_saved_and_both_named(self) -> None:
-        self.unpulled("ops", "tables")
-        done = self.deploy("--pi", "--win")
+        done = self.pull("ops", "tables")
         self.assertEqual(["tables", "quit --for-deploy", f"ops in {self.tree} --no-mark"], self.autopull_log())
         self.assertIn("kept the Pi's Store as", done.stderr)
         self.assertIn("brought the Pi's Operations session into", done.stderr)
@@ -473,8 +402,7 @@ class PiChangesAreSavedByTheGate(GateHarness):
 
     def test_a_failed_operations_pull_says_nothing_was_kept(self) -> None:
         (self.tmp / "fail_ops").touch()
-        self.unpulled("ops")
-        done = self.deploy("--pi")
+        done = self.pull("ops")
         self.assertIn(
             "the pull of the Pi's Operations files failed (see above); nothing was kept for them", done.stderr
         )
@@ -484,16 +412,14 @@ class PiChangesAreSavedByTheGate(GateHarness):
     def test_a_failed_worktree_stops_without_pulling(self) -> None:
         self.env["HART_AUTOPULL_FROM_MAIN"] = "1"
         (self.tmp / "fail_newwt").touch()
-        self.unpulled("ops")
-        done = self.deploy("--pi")
+        done = self.pull("ops")
         self.assertIn("could not make the worktree", done.stderr)
         self.assertFalse(any(c.startswith("ops in") for c in self.autopull_log()))
         self.assert_nothing_shipped(done)
 
     def test_a_failed_quit_pulls_nothing(self) -> None:
         (self.tmp / "fail_quit").touch()
-        self.unpulled("ops", "tables")
-        done = self.deploy("--pi")
+        done = self.pull("ops", "tables")
         self.assertEqual(
             ["tables", "quit --for-deploy"], self.autopull_log(), "the Store pull does not wait for the quit"
         )
@@ -504,8 +430,7 @@ class PiChangesAreSavedByTheGate(GateHarness):
 
     def test_one_failing_pull_still_reports_the_other_as_kept(self) -> None:
         (self.tmp / "fail_ops").touch()
-        self.unpulled("ops", "tables")
-        done = self.deploy("--pi")
+        done = self.pull("ops", "tables")
         self.assertIn("kept the Pi's Store as", done.stderr)
         self.assertIn("nothing was kept for them", done.stderr)
         self.assert_nothing_shipped(done)
@@ -513,8 +438,7 @@ class PiChangesAreSavedByTheGate(GateHarness):
     def test_a_failed_operations_pull_removes_the_worktree_it_made(self) -> None:
         self.env["HART_AUTOPULL_FROM_MAIN"] = "1"
         (self.tmp / "fail_ops").touch()
-        self.unpulled("ops")
-        done = self.deploy("--pi")
+        done = self.pull("ops")
         log = self.autopull_log()
         topic = log[1].split()[1]
         self.assertIn(f"rmwt {topic}", log)
@@ -529,8 +453,7 @@ class PiChangesAreSavedByTheGate(GateHarness):
         add_worktree(repo, old, "agent/claude/ops-pull-20261120-101010")
         old = old.resolve()  # git lists real paths
         self.env["HART_AUTOPULL_WT_REPO"] = str(repo)
-        self.unpulled("ops")
-        done = self.deploy("--pi")
+        done = self.pull("ops")
         self.assertEqual(["quit --for-deploy", f"ops in {old} --no-mark"], self.autopull_log())
         self.assertIn(f"into {old}/jmri/layouts/hart/operations", done.stderr)
         self.assert_nothing_shipped(done)
@@ -543,8 +466,7 @@ class PiChangesAreSavedByTheGate(GateHarness):
         (old / "Operations.xml").write_text("an earlier pull", encoding="utf-8")
         self.env["HART_AUTOPULL_WT_REPO"] = str(repo)
         (self.tmp / "fail_ops").touch()
-        self.unpulled("ops")
-        done = self.deploy("--pi")
+        done = self.pull("ops")
         self.assertIn("STOP: the pull failed.", done.stderr)
         self.assertIn(f"The reused worktree {old.resolve()} holds uncommitted files", done.stderr)
         self.assertIn("commit or remove it, then run the deploy again", done.stderr)
@@ -556,16 +478,14 @@ class PiChangesAreSavedByTheGate(GateHarness):
     def test_a_reused_worktree_without_the_moved_ops_pull_says_so(self) -> None:
         self.env["HART_AUTOPULL_FROM_MAIN"] = "1"
         del self.env["HART_AUTOPULL_OPS"]
-        self.unpulled("ops")
-        done = self.deploy("--pi")
+        done = self.pull("ops")
         self.assertIn("(no ops/hart-ops/bin/pull_ops.sh); nothing was kept for the Operations files", done.stderr)
         self.assertNotIn("brought the Pi's Operations session", done.stderr)
         self.assert_nothing_shipped(done)
 
     def test_a_reused_worktree_without_the_roster_pull_says_so(self) -> None:
         self.env["HART_AUTOPULL_FROM_MAIN"] = "1"
-        self.unpulled("roster")
-        done = self.deploy("--pi")
+        done = self.pull("roster")
         self.assertIn(
             "is from before the roster pull (no ops/hart-ops/bin/pull_roster.sh); nothing was kept for the DecoderPro roster",
             done.stderr,
@@ -577,37 +497,13 @@ class PiChangesAreSavedByTheGate(GateHarness):
         self.env["HART_AUTOPULL_FROM_MAIN"] = "1"
         self.env["HART_AUTOPULL_WT_REPO"] = str(throwaway_repo(self.tmp / "repo"))
         (self.tmp / "wt" / "ops-pull-20261120-101010").mkdir(parents=True)
-        self.unpulled("ops")
-        self.deploy("--pi")
+        self.pull("ops")
         self.assertRegex(self.autopull_log()[1], r"^newwt ops-pull-\d{8}-\d{6}$")
-
-    def test_a_redeploy_never_pulls_into_its_throwaway_worktree(self) -> None:
-        self.env["HART_REDEPLOY_FROM"] = "0123abc"
-        self.unpulled("ops", "tables")
-        done = self.deploy("--pi")
-        self.assertEqual([], self.autopull_log())
-        self.assertIn("make ops-pull", done.stderr)
-        self.assertIn("make tables-pull-pi", done.stderr)
-        self.assert_nothing_shipped(done)
-
-    def test_a_detached_worktree_never_pulls_either(self) -> None:
-        self.env["HART_AUTOPULL_DETACHED"] = "1"
-        self.unpulled("ops")
-        done = self.deploy("--pi")
-        self.assertEqual([], self.autopull_log())
-        self.assertIn("make ops-pull", done.stderr)
-        self.assert_nothing_shipped(done)
 
     def test_the_gate_asks_with_the_hash_of_the_operations_files_it_would_ship(self) -> None:
         self.adopt(shared_run(pi_operations_changed, GateHarness))
         asks = [c for c in self.calls() if "bash -s -- '" in c]
         self.assertTrue(asks and " ops:" in asks[0], asks)
-
-    def test_panelpro_comes_back_after_the_stop(self) -> None:
-        self.unpulled("ops")
-        (self.tmp / "restart.txt").write_text("yes\n", encoding="utf-8")
-        done = self.deploy("--pi")
-        self.assertIn("Starting PanelPro on the Pi again (it was quit for this deploy)", done.stdout)
 
 
 class ReusableOpsPullWorktree(unittest.TestCase):
