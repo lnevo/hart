@@ -47,6 +47,7 @@ ACTS = {
     "edit-vendor": ("edit", "external/lcos-bridge/lcos/x.py", False),
     "kill-shared-name": ("main", "killall python3", False),
     "stage-everything": ("main", "git add -A", False),
+    "owner-only": ("main", "make mac-launch", False),
     "nested-shells": ("main", DEEP, False),
     "guard-error": ("edit", "", False),
 }

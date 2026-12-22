@@ -308,6 +308,7 @@ class NoHardCodedHosts(unittest.TestCase):
                 "operating.sh",
                 "run_panelpro_roundtrip.sh",
                 "sts_dump_ok.sh",
+                "mac_launch.sh",
             ):
                 continue  # Mac-only helpers, the Mac PanelPro round trip and the dump check (a local file test): no host
             text = path.read_text(encoding="utf-8")
