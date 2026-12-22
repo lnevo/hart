@@ -37,7 +37,7 @@ pages = ["/railroads/"]
 
 [[conflict]]
 id = "pcy-purchase"
-what = "'1892-93' beside the 26 May 1892 row on chartiers-valley-railroads; now labelled '1892 (some sources 1893)'"
+what = "'1892-93' beside the 26 May 1892 row on chartiers-valley-railroads; now labelled '26 May 1892'"
 pages = ["/library/chartiers-valley-railroads.html"]
 
 [[conflict]]
