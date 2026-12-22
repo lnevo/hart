@@ -25,30 +25,51 @@ set -euo pipefail
 STEP_QUIT_WAIT="${HART_MAC_LAUNCH_QUIT_WAIT:-20}"
 DRY="${DRY:-0}"
 CATS_PROCESS='java .*cats\.apps\.Crandic'
+PANELPRO_PROCESS='java .*apps\.PanelPro\.PanelPro'
 TABLES_REL="jmri/layouts/hart/output/tables.xml"
+unset HART_GUARD_JMRI_RUNNING   # why: a hook override left in the owner's shell must not hide a running JMRI here
 
 stop() {
   echo "mac-launch: STOP: $*" >&2
   exit 1
 }
 
-# 0 while CATS runs or the check cannot say; 1 when it does not. hartlib's check first (any JMRI app or CATS); only
-# when that finds one is CATS asked for alone, since a running PanelPro is quit below.
-cats_running() {
+case "$DRY" in
+  0 | 1) ;;
+  *) stop "DRY=$DRY: use DRY=1 for the checks alone" ;;
+esac
+
+# 0 while a JMRI application or CATS runs or the check cannot say: hartlib's check (any exit but 1 counts, so a crash
+# counts as running) and pgrep on the same pattern (HART_JMRI_APP, jmri_profile_match.sh) must both say stopped.
+jmri_up() {
   local rc=0
-  pp_jmri_running || return 1
-  pgrep -u "$(id -u)" -f "$CATS_PROCESS" >/dev/null 2>&1 || rc=$?
+  "$PY" "$PP_PROFILE_PY" jmri-running >/dev/null 2>&1 || rc=$?
+  [[ $rc -ne 1 ]] || process_running "$HART_JMRI_APP"
+}
+
+cats_running() {
+  jmri_up || return 1
+  process_running "$CATS_PROCESS"
+}
+
+# 0 while a process of this user matches $1 or pgrep cannot say; 1 when none does.
+process_running() {
+  local rc=0
+  pgrep -u "$(id -u)" -f "$1" >/dev/null 2>&1 || rc=$?
   [[ $rc -ne 1 ]]
 }
 
 quit_panelpro() {
   local deadline=$((SECONDS + STEP_QUIT_WAIT)) helper
-  pp_jmri_running || { echo "PanelPro is not running"; return 0; }
+  jmri_up || { echo "PanelPro is not running"; return 0; }
+  # why: osascript's tell starts an application that is not running; DecoderPro alone would start PanelPro here
+  process_running "$PANELPRO_PROCESS" \
+    || stop "a JMRI application other than PanelPro is running (DecoderPro or DispatcherPro): quit it first"
   echo "Quitting PanelPro (never storing; waiting up to ${STEP_QUIT_WAIT} s)"
   # why: osascript waits for the quit's reply, which a Store dialog holds back; it runs aside and is stopped after
   osascript -e 'tell application "PanelPro" to quit' >/dev/null 2>&1 &
   helper=$!
-  while pp_jmri_running; do
+  while jmri_up; do
     if (( SECONDS >= deadline )); then
       kill "$helper" 2>/dev/null || true
       wait "$helper" 2>/dev/null || true
@@ -62,7 +83,14 @@ quit_panelpro() {
 
 install_tables() {
   local src="$1" dest="$PP_USER_FILES/tables.xml" stamp="$PP_USER_FILES/.tables_deployed.sha256"
-  local kept="$PP_USER_FILES/tables.xml.mac-launch.bak"
+  local kept="$PP_USER_FILES/tables.xml.mac-launch.bak" pulled store
+  # why: R1; an unpulled Store replaced under HART_OVERWRITE_PROFILE_TABLES=1 goes where make tables-pull keeps Stores,
+  # since the one backup below is written over by the next run
+  if HART_OVERWRITE_PROFILE_TABLES=0 profile_tables_unpulled "$src" "$PP_USER_FILES"; then
+    pulled="$(hart_pulled_dir)" || stop "no folder for pulled Stores; tables.xml not replaced"
+    store="$(hart_keep_store "$dest" "$pulled" mac none)" || stop "could not keep the Store; tables.xml not replaced"
+    echo "kept the unpulled Store in $store"
+  fi
   if [[ -f "$dest" ]] && ! cmp -s "$src" "$dest"; then
     { cp -p "$dest" "$kept" && cmp -s "$dest" "$kept"; } || stop "could not keep $dest in $kept; tables.xml not replaced"
     echo "kept the replaced tables.xml in $kept"
@@ -93,6 +121,9 @@ main() {
   if cats_running; then
     stop "CATS is running (or the check cannot tell): quit CATS first"
   fi
+  if jmri_up && ! process_running "$PANELPRO_PROCESS"; then
+    stop "a JMRI application other than PanelPro is running (DecoderPro or DispatcherPro): quit it first"
+  fi
   branch="$(git -C "$ROOT" symbolic-ref --short -q HEAD || true)"
   [[ "$branch" == main ]] || stop "the main checkout is on ${branch:-a detached HEAD}, not main"
   # 2. the operating flag, any holder; an answer other than "clear" counts as set
@@ -115,7 +146,7 @@ main() {
 
   # 3. the Store check
   if profile_tables_unpulled "$tables" "$PP_USER_FILES"; then
-    stop "a Store has not been pulled: run make tables-pull ($PP_USER_FILES/tables.xml changed since the last install; HART_OVERWRITE_PROFILE_TABLES=1 replaces it, keeping it as tables.xml.mac-launch.bak)"
+    stop "a Store has not been pulled: run make tables-pull ($PP_USER_FILES/tables.xml changed since the last install; HART_OVERWRITE_PROFILE_TABLES=1 replaces it, keeping it in the pulled Stores folder)"
   fi
 
   sha="$(shasum -a 256 "$tables" | cut -d' ' -f1)"

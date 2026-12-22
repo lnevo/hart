@@ -40,8 +40,10 @@ PROFILE_XML = """\
 FAKE_PGREP = """\
 #!/bin/bash
 pattern="${@: -1}"
-if [[ "$pattern" == *PanelPro* ]]; then
-  [[ -f "$FAKE_STATE/panelpro" || -f "$FAKE_STATE/cats" ]] && exit 0
+if [[ "$pattern" == *PanelPro* && "$pattern" == *Crandic* ]]; then
+  [[ -f "$FAKE_STATE/panelpro" || -f "$FAKE_STATE/cats" || -f "$FAKE_STATE/decoderpro" ]] && exit 0
+elif [[ "$pattern" == *PanelPro* ]]; then
+  [[ -f "$FAKE_STATE/panelpro" ]] && exit 0
 elif [[ "$pattern" == *Crandic* ]]; then
   [[ -f "$FAKE_STATE/cats" ]] && exit 0
 fi
@@ -146,6 +148,7 @@ class Sandbox:
             HART_OPERATING_FLAG=str(self.tmp / "flag"),
             HART_MAC_LAUNCH_QUIT_WAIT="4",
             HART_PANELPRO_POLL="0.1",
+            HART_PULLED_DIR=str(self.tmp / "pulled"),
             PY="python3",
         )
         env.update(extra)
@@ -213,6 +216,13 @@ class MacLaunchTest(unittest.TestCase):
         self.assert_untouched(done)
         self.assertNotEqual(self.box.git(self.box.main, "rev-parse", "HEAD"), self.box.new_head)
 
+    def test_decoderpro_alone_refuses_without_asking_osascript(self) -> None:
+        (self.box.state / "decoderpro").touch()
+        done = self.box.run()
+        self.assertIn("other than PanelPro", done.stderr)
+        self.assert_untouched(done)
+        self.assertFalse((self.box.state / "osascript.log").exists())
+
     def test_not_on_main_refuses(self) -> None:
         self.box.git(self.box.main, "checkout", "-qb", "side")
         done = self.box.run()
@@ -228,6 +238,20 @@ class MacLaunchTest(unittest.TestCase):
         done = self.box.run(HART_OVERWRITE_PROFILE_TABLES="1")
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertIn("new", self.box.installed())
+        kept = list((self.box.tmp / "pulled").glob("mac-*.xml"))
+        self.assertEqual(len(kept), 1)
+        self.assertIn("stored", kept[0].read_text(encoding="utf-8"))
+
+    def test_a_dry_value_other_than_0_or_1_refuses(self) -> None:
+        done = self.box.run(DRY="true")
+        self.assertIn("DRY=true", done.stderr)
+        self.assert_untouched(done)
+
+    def test_a_hook_override_does_not_hide_cats(self) -> None:
+        (self.box.state / "cats").touch()
+        done = self.box.run(HART_GUARD_JMRI_RUNNING="0")
+        self.assertIn("CATS is running", done.stderr)
+        self.assert_untouched(done)
 
     def test_a_store_dialog_still_open_stops_before_installing(self) -> None:
         (self.box.state / "panelpro").touch()
