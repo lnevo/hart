@@ -642,6 +642,11 @@ FLOW_ROWS = (
     ("land-merged-tree", "land", "merged-tree", "mode"),
     ("golden-warm", "golden-warm", "build", "mode"),
     ("wt-created", "wt", "created", ""),
+    # why: lane T5; four parts of the site check (www/scripts/site_timing.py, runner site-check; build-pages is stage 1b, _build_pages)
+    ("site-photo-early", "site-check", "photo-early", ""),
+    ("site-photo-late", "site-check", "photo-late", ""),
+    ("site-build-pages", "site-check", "build-pages", ""),
+    ("site-search", "site-check", "search", ""),
 ) + golden_steps.ROWS  # why: lane T6a; a series per golden gate build step
 
 
@@ -785,6 +790,10 @@ FLOW_LABELS = {
     "wt-created": "Worktree created",
     "docs-checks": "Docs-only make ready, the quick checks (whole set)",
     "land-total": "Make land, start to merged",
+    "site-photo-early": "Site check, early photo step",
+    "site-photo-late": "Site check, late photo step",
+    "site-build-pages": "Site check, building the pages",
+    "site-search": "Site check, search index",
 } | golden_steps.LABELS
 
 
