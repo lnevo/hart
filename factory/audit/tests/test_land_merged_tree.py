@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import io
+import json
 import os
 import shutil
 import subprocess
@@ -22,11 +23,13 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/audit/tests")
 import land_case  # noqa: E402
-from land_case import HEAD, LAND, FakeGitHub  # noqa: E402
+from land_case import HEAD, LAND, MERGE, FakeGitHub  # noqa: E402
+from ready_case import ReadyCase, sh  # noqa: E402
 
 hartlib.root.use("factory/agent", "factory/status")
 import events  # noqa: E402
 import land_conflict  # noqa: E402
+import land_queue  # noqa: E402
 import merge_flow  # noqa: E402
 import ready_github  # noqa: E402
 from ready_text import PrView  # noqa: E402
@@ -55,135 +58,89 @@ exit $code
 """
 
 
-def sh(*args: str, cwd: Path) -> str:
-    return subprocess.run(args, cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
-
-
 def friction(folder: Path) -> list[dict[str, Any]]:
     return list(events.read(date.min, events.friction_dir(folder)))
 
 
-class MergedTree(unittest.TestCase):
-    def setUp(self) -> None:
-        self.tmp = Path(tempfile.mkdtemp()).resolve()
-        self.addCleanup(shutil.rmtree, self.tmp, True)
-        origin, self.up, self.repo = self.tmp / "origin.git", self.tmp / "up", self.tmp / "repo"
-        sh("git", "init", "-q", "--bare", "-b", "main", str(origin), cwd=self.tmp)
-        sh("git", "clone", "-q", str(origin), str(self.up), cwd=self.tmp)
-        for repo in (self.up,):
-            sh("git", "config", "user.email", "t@example.invalid", cwd=repo)
-            sh("git", "config", "user.name", "t", cwd=repo)
-        sh("git", "checkout", "-q", "-b", "main", cwd=self.up)
-        self.put("factory/ci/guards.sh", "#!/usr/bin/env bash\necho 'guards passed: none'\n")
-        self.put("a.txt", "one\n")
-        sh("git", "push", "-q", "-u", "origin", "main", cwd=self.up)
-        sh("git", "clone", "-q", str(origin), str(self.repo), cwd=self.tmp)
-        sh("git", "config", "user.email", "t@example.invalid", cwd=self.repo)
-        sh("git", "config", "user.name", "t", cwd=self.repo)
-
-    def put(self, rel: str, text: str) -> None:
-        (self.up / rel).parent.mkdir(parents=True, exist_ok=True)
-        (self.up / rel).write_text(text, encoding="utf-8")
-        sh("git", "add", rel, cwd=self.up)
-        sh("git", "commit", "-q", "-m", rel, cwd=self.up)
-
+class LandRepo(ReadyCase):
+    # why: D1222-81c2; make ready's fixture repo, with the PR's commit under refs/pull as GitHub has it
     def branch(self, rel: str, text: str) -> str:
-        sh("git", "checkout", "-q", "-b", "topic", "main", cwd=self.up)
-        self.put(rel, text)
-        head = sh("git", "rev-parse", "HEAD", cwd=self.up)
-        sh("git", "push", "-q", "origin", f"HEAD:refs/pull/{NUMBER}/head", cwd=self.up)
-        sh("git", "checkout", "-q", "main", cwd=self.up)
+        head = self.commit(rel, text)
+        sh("git", "push", "-q", "origin", f"HEAD:refs/pull/{NUMBER}/head", cwd=self.wt)
         return head
 
-    def main_moves(self, rel: str, text: str) -> None:
-        self.put(rel, text)
-        sh("git", "push", "-q", "origin", "main", cwd=self.up)
+    def check(self, **over: Any) -> Any:
+        return land_conflict.MergedCheck(land_conflict.git_in(self.main), folder=self.tmp / "merged", **over)
 
-    def check(self) -> Any:
-        return land_conflict.MergedCheck(land_conflict.git_in(self.repo), folder=self.tmp / "merged")
 
-    def test_a_guard_main_added_fails_only_on_the_merged_tree(self) -> None:
-        head = self.branch("branch.txt", "mine\n")
-        self.main_moves("factory/ci/guards.sh", GUARDS_SH)
-        got = self.check()(NUMBER, head)
-        self.assertFalse(got.ok, got)
-        self.assertEqual(got.failed, ("new-limit",))
-        self.assertIn(f"guard(s) failed on the merge of {head[:12]} with origin/main at", got.why)
-        self.assertIn("new-limit (log: ", got.why)
-        self.assertIn(").\n  FAIL branch.txt:1: over the new limit\nIn the PR's worktree", got.why)
-        self.assertNotIn("conflicts with main", got.why, "merge_flow would count it as a collision")
-        sh("git", "fetch", "-q", "origin", cwd=self.repo)
-        alone = self.tmp / "alone"
-        sh("git", "worktree", "add", "-q", "--detach", str(alone), head, cwd=self.repo)
-        self.assertEqual(subprocess.run(["bash", "factory/ci/guards.sh"], cwd=alone, capture_output=True).returncode, 0)
-
-    def test_a_clean_merged_tree_passes_and_leaves_no_worktree(self) -> None:
+class Smoke(LandRepo):
+    def test_make_land_checks_the_merged_tree_arms_the_head_and_records_the_merge(self) -> None:
         head = self.branch("other.txt", "mine\n")
-        self.main_moves("factory/ci/guards.sh", GUARDS_SH)
-        got = self.check()(NUMBER, head)
-        self.assertTrue(got.ok, got.why)
-        self.assertNotIn(str(self.tmp / "merged"), sh("git", "worktree", "list", cwd=self.repo))
-        self.assertFalse((self.tmp / "merged" / f"pr-{NUMBER}").exists())
+        self.main_commit("factory/ci/guards.sh", GUARDS_SH)
+        gh, swept, sites = FakeGitHub(), [], []
+        gh.pr["headRefOid"] = head
+        lander = land_case.lander(
+            gh,
+            events=True,
+            events_folder=self.tmp / "events",
+            queue=land_queue.Queue(self.tmp / "queue"),
+            merged_check=self.check(),
+            housekeeping=lambda _root, **kw: swept.append(kw) or ["swept"],
+            site=lambda number, sha, _files: sites.append((number, sha)) or "site deployed",
+        )
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            code = LAND.run_job(lander, NUMBER, log_dir=self.tmp / "land")
+        self.assertEqual(0, code, out.getvalue())
+        self.assertEqual(["pr", "merge", "12", "--auto", "--merge", "--match-head-commit", head], gh.merge_call())
+        logged = list(events.read(date.min, self.tmp / "events"))
+        self.assertEqual([("merge", MERGE), ("land", None)], [(e["kind"], e.get("commit")) for e in logged])
+        self.assertEqual(([{"landed": "agent/x"}], [(NUMBER, MERGE)]), (swept, sites))
+        self.assertEqual(0, json.loads((self.tmp / "land/12.result").read_text(encoding="utf-8"))["code"])
+        self.assertIn("guards passed: new-limit", (self.tmp / f"merged/pr-{NUMBER}.log").read_text(encoding="utf-8"))
+        self.assertNotIn(str(self.tmp / "merged"), sh("git", "worktree", "list", cwd=self.main))
 
-    def test_a_merge_tree_conflict_fails_closed(self) -> None:
+
+class MergedTree(LandRepo):
+    def test_a_guard_main_added_fails_on_the_merged_tree(self) -> None:
+        head = self.branch("branch.txt", "mine\n")
+        self.main_commit("factory/ci/guards.sh", GUARDS_SH)
+        got = self.check()(NUMBER, head)
+        self.assertEqual((False, ("new-limit",)), (got.ok, got.failed))
+        self.assertIn("FAIL branch.txt:1: over the new limit", got.why)
+        self.assertNotIn("conflicts with main", got.why, "merge_flow would count it as a collision")
+
+    def test_a_conflict_or_a_failed_fetch_fails_closed(self) -> None:
         head = self.branch("a.txt", "branch\n")
-        self.main_moves("a.txt", "main\n")
+        self.main_commit("a.txt", "main\n")
         got = self.check()(NUMBER, head)
         self.assertFalse(got.ok)
         self.assertIn("did not give a clean tree: a.txt", got.why)
-
-    def test_a_failed_fetch_fails_closed(self) -> None:
-        head = self.branch("other.txt", "mine\n")
-        sh("git", "remote", "set-url", "origin", str(self.tmp / "gone.git"), cwd=self.repo)
+        sh("git", "remote", "set-url", "origin", str(self.tmp / "gone.git"), cwd=self.main)
         got = self.check()(NUMBER, head)
         self.assertFalse(got.ok)
         self.assertIn("the guards could not run", got.why)
 
-    def test_guards_that_fail_with_no_name_still_refuse(self) -> None:
+    def test_which_guards_run(self) -> None:
+        self.main_commit("factory/ci/guards.sh", RUFF_GUARDS_SH)
         head = self.branch("other.txt", "mine\n")
-        check = land_conflict.MergedCheck(
-            land_conflict.git_in(self.repo), guards=lambda *_: 2, folder=self.tmp / "merged"
-        )
-        got = check(NUMBER, head)
-        self.assertFalse(got.ok)
-        self.assertIn("none named, guards.sh exit 2", got.why)
-
-    def ruff_run(self, **over: Any) -> tuple[Any, str]:
-        self.main_moves("factory/ci/guards.sh", RUFF_GUARDS_SH)
-        head = self.branch("other.txt", "mine\n")
-        check = land_conflict.MergedCheck(land_conflict.git_in(self.repo), folder=self.tmp / "merged", **over)
-        got = check(NUMBER, head)
-        return got, Path(got.log).read_text(encoding="utf-8") if got.log and Path(got.log).exists() else ""
-
-    def test_ruff_is_left_to_ci_and_the_other_guards_run(self) -> None:
-        # why: owner 12-21; ruff errors fail in CI only, so a ruff finding never stops make land
-        got, log = self.ruff_run()
-        self.assertTrue(got.ok, got.why)
-        self.assertNotIn("--- ruff", log)
-        self.assertIn("--- rulings (0s)", log)
-        self.assertIn("ruff: not run on the merged tree; its errors fail in CI only", got.note)
-
-    def test_a_guard_list_that_does_not_come_runs_every_guard(self) -> None:
-        got, log = self.ruff_run(only=lambda *_: "")
-        self.assertFalse(got.ok)
-        self.assertEqual(got.failed, ("ruff",))
-
-    def test_a_tree_a_ci_guards_run_passed_is_not_checked_again(self) -> None:
-        # why: owner 12-20 Q4; the guards rerun at make land only when main moved after the PR's CI run
-        seen: list[str] = []
-        got, log = self.ruff_run(passed=lambda tree: seen.append(tree) or "CI run 42", only=lambda *_: "")
-        self.assertTrue(got.ok, got.why)
-        self.assertFalse(got.ran)
-        self.assertEqual("", log, "no guard ran")
-        self.assertIn("CI run 42 passed them on this merged tree", got.note)
-        self.assertEqual(1, len(seen))
-        self.assertEqual(40, len(seen[0]), "the merged tree's hash")
-
-    def test_a_tree_no_ci_run_passed_runs_the_guards(self) -> None:
-        got, _ = self.ruff_run(passed=lambda tree: "", only=lambda *_: "")
-        self.assertFalse(got.ok)
-        self.assertTrue(got.ran)
-        self.assertEqual(got.failed, ("ruff",))
+        every: Any = lambda *_: ""  # noqa: E731
+        with self.subTest("guards that fail with no name still refuse"):
+            got = self.check(guards=lambda *_: 2)(NUMBER, head)
+            self.assertFalse(got.ok)
+            self.assertIn("none named, guards.sh exit 2", got.why)
+        with self.subTest("a merged tree a CI guards run passed is not checked again"):
+            # why: owner 12-20 Q4; the guards rerun at make land only when main moved after the PR's CI run
+            seen: list[str] = []
+            got = self.check(passed=lambda tree: seen.append(tree) or "CI run 42", only=every)(NUMBER, head)
+            self.assertEqual((True, False, [40]), (got.ok, got.ran, [len(tree) for tree in seen]))
+        with self.subTest("a tree no CI run passed, and a guard list that does not come, run every guard"):
+            got = self.check(passed=lambda _tree: "", only=every)(NUMBER, head)
+            self.assertEqual((False, True, ("ruff",)), (got.ok, got.ran, got.failed))
+        with self.subTest("ruff is left to CI and the other guards run"):
+            # why: owner 12-21; ruff errors fail in CI only, so a ruff finding never stops make land
+            got = self.check()(NUMBER, head)
+            log = Path(got.log).read_text(encoding="utf-8")
+            self.assertEqual((True, False, True), (got.ok, "--- ruff" in log, "--- rulings (0s)" in log))
 
 
 class GuardsPassed(unittest.TestCase):

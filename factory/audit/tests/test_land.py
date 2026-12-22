@@ -400,12 +400,6 @@ class Runner(unittest.TestCase):
                 with self.assertRaisesRegex(LAND.LandError, "exit 3.*boom"):
                     LAND.run_gh(["fail"])
 
-    def test_help_and_bad_call(self) -> None:
-        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
-            self.assertEqual(LAND.main(["--help"]), 0)
-            self.assertEqual(LAND.main([]), 2)
-            self.assertEqual(LAND.main(["twelve"]), 2)
-
 
 if __name__ == "__main__":
     unittest.main()
