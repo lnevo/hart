@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import io
 import os
 import shutil
@@ -475,6 +476,143 @@ class ReuseTest(unittest.TestCase):
             os.utime(self.cache / f"e{i:02}", (1000 + i, 1000 + i))
         G.prune(self.cache, S.CACHE_KEEP, ())
         self.assertEqual([f"e{i:02}" for i in range(2, 12)], sorted(p.name for p in self.cache.iterdir()))
+
+
+class IsolatedTest(unittest.TestCase):
+    # why: a modified isolated file is checked on its own and the step is reused; anything else builds the step
+
+    # why: the site stand-in copies www/ as is, writes site/gen.txt from www/data.txt, and fails on a LEAK line, as the
+    # why: real site build does on a leak; the check (isolated_argv) fails on the same word, for the files it is given
+    BUILD = (
+        "if grep -rq LEAK www; then echo leak >&2; exit 1; fi; "
+        "mkdir -p {snapshot}/site && cp -r www/. {snapshot}/site/ && wc -c < www/data.txt > {snapshot}/site/gen.txt"
+    )
+    CHECK = 'for f in "$@"; do if grep -q LEAK "$f"; then echo "leak in $f" >&2; exit 1; fi; done'
+
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = Path(tmp.name)
+        self.repo = self.tmp / "repo"
+        self.repo.mkdir()
+        git(self.repo, "init", "-q", "-b", "main")
+        git(self.repo, "config", "user.email", "t@example.invalid")
+        git(self.repo, "config", "user.name", "t")
+        write(
+            self.repo,
+            {"www/p.html": b"<p>\n", "www/admin/a.html": b"<a>\n", "www/admin/b.js": b"b\n", "www/data.txt": b"12\n"},
+        )
+        git(self.repo, "add", ".")
+        git(self.repo, "commit", "-q", "-m", "base")
+        self.base = git(self.repo, "rev-parse", "HEAD")
+        self.engine = self.tmp / "engine.py"
+        self.engine.write_text("v1\n")
+        self.step = S.BuildStep(
+            "site",
+            ("sh", "-c", self.BUILD),
+            keep="site",
+            inputs=("www/**",),
+            isolated=("www/admin/**",),
+            isolated_argv=("sh", "-c", self.CHECK, "sh"),
+        )
+        self.cache = self.tmp / "cache"
+
+    def commit(self, files: dict[str, bytes], remove: tuple[str, ...] = ()) -> None:
+        write(self.repo, files)
+        for rel in remove:
+            (self.repo / rel).unlink()
+        git(self.repo, "add", "-A")
+        git(self.repo, "commit", "-q", "-m", "head")
+
+    def golden(self, step: S.BuildStep | None = None) -> tuple[list[str], list[str]]:
+        build = S.Build((step or self.step,), outputs=lambda copy: [])
+        gate = G.Gate(self.cache, S.Contract(), (self.engine,), build)
+        return G.golden(self.repo, self.base, gate)
+
+    def head_entry(self) -> Path | None:
+        tree = git(self.repo, "rev-parse", "HEAD^{tree}")
+        return next((p for p in sorted(self.cache.iterdir()) if p.name.startswith(tree)), None)
+
+    def test_a_modified_admin_file_reuses_the_site_and_names_the_check(self) -> None:
+        self.commit({"www/admin/a.html": b"<a>two\n"})
+        lines, notes = self.golden()
+        self.assertEqual([], lines)
+        self.assertIn(f"head site: {G.REUSED}", notes)
+        entry = self.head_entry()
+        self.assertTrue(entry is not None and entry.name.endswith(G.ISOLATED))  # why: kept apart, never a base
+        self.assertFalse(G.all_ok(G.entry(self.repo, "HEAD", self.cache, (self.engine,))))
+
+    def test_a_leak_in_a_modified_admin_file_is_caught_by_the_check_and_then_the_build(self) -> None:
+        self.commit({"www/admin/a.html": b"LEAK\n"})
+        lines, notes = self.golden()
+        self.assertTrue(any(n.startswith("head site: built") for n in notes), notes)
+        head = self.head_entry()
+        self.assertIsNotNone(head)
+        status = {s.name: s.status for s in S.read_manifest(head / S.MANIFEST_NAME).steps}
+        self.assertEqual("failed", status["site"])  # why: the full build's own failure, as without isolation
+        self.assertEqual(0, len(list(self.cache.glob(f"*{G.ISOLATED}"))))
+
+    def test_a_changed_generated_input_builds_and_the_compare_catches_the_output(self) -> None:
+        self.commit({"www/data.txt": b"1234567890\n"})
+        lines, notes = self.golden()
+        self.assertEqual(["changed site/gen.txt (bytes)"], lines)  # why: www/gen.txt is not in the diff
+        self.assertTrue(any(n.startswith("head site: built") for n in notes), notes)
+
+    def test_an_admin_edit_with_any_other_input_builds_the_whole_step(self) -> None:
+        self.commit({"www/admin/a.html": b"<a>two\n", "www/p.html": b"<p>two\n"})
+        lines, notes = self.golden()
+        self.assertEqual([], lines)  # why: the diff touches www/p.html and www/admin/a.html, so both copies may differ
+        self.assertTrue(any(n.startswith("head site: built") for n in notes), notes)
+
+    def test_an_added_or_deleted_admin_file_builds_the_step(self) -> None:
+        self.commit({"www/admin/new.html": b"<n>\n"})
+        self.assertTrue(any(n.startswith("head site: built") for n in self.golden()[1]))
+        shutil.rmtree(self.cache)
+        git(self.repo, "reset", "-q", "--hard", self.base)
+        self.commit({}, remove=("www/admin/b.js",))
+        self.assertTrue(any(n.startswith("head site: built") for n in self.golden()[1]))
+
+    # why: the check is given the base's copy of each page under {snapshot}/base; the real one compares noindex state
+    MOVED = (
+        'd=$1; shift; for f in "$@"; do [ "$(grep -c NOINDEX "$f")" = "$(grep -c NOINDEX "$d/$f" 2>/dev/null)" ] '
+        '|| { echo "moved $f" >&2; exit 1; }; done'
+    )
+
+    def moved_step(self) -> S.BuildStep:
+        return dataclasses.replace(self.step, isolated_argv=("sh", "-c", self.MOVED, "sh", "{snapshot}/base"))
+
+    def test_a_modified_admin_page_whose_noindex_state_moves_builds_the_step(self) -> None:
+        self.commit({"www/admin/a.html": b"<a>NOINDEX\n"})
+        lines, notes = self.golden(self.moved_step())
+        self.assertTrue(any(n.startswith("head site: built") for n in notes), notes)
+
+    def test_a_modified_admin_page_with_the_same_noindex_state_is_still_reused(self) -> None:
+        self.commit({"www/admin/a.html": b"<a>two\n"})
+        self.assertIn(f"head site: {G.REUSED}", self.golden(self.moved_step())[1])
+
+    def test_a_failing_check_builds_the_step_instead_of_reusing_it(self) -> None:
+        bad = dataclasses.replace(self.step, isolated_argv=("sh", "-c", "exit 1", "sh"))
+        self.commit({"www/admin/a.html": b"<a>two\n"})
+        self.assertTrue(any(n.startswith("head site: built") for n in self.golden(bad)[1]))
+
+    def test_a_base_built_from_an_ancestor_does_not_isolate_anything(self) -> None:
+        reuse = G.Reuse(self.tmp, S.Snapshot(commit=""), ("www/admin/a.html",), (self.step,), S.Contract())
+        self.assertEqual((), reuse.isolated(self.step))  # why: no modified paths given, as from_ancestor builds it
+        reuse = G.Reuse(
+            self.tmp, S.Snapshot(commit=""), ("www/admin/a.html", "www/p.html"), (self.step,), S.Contract(),
+            frozenset({"www/admin/a.html"}),
+        )  # fmt: skip
+        self.assertEqual(("www/admin/a.html",), reuse.isolated(self.step))
+
+    def test_isolated_and_its_check_go_together_and_the_hart_contract_declares_them(self) -> None:
+        bad = self.tmp / "g.toml"
+        bad.write_text('[[step]]\nname = "s"\nargv = ["x"]\ninputs = ["a"]\nisolated = ["a"]\n')
+        with self.assertRaises(S.SnapshotError):
+            S.read_contract(bad)
+        site = next(s for s in S.default_contract().steps if s.name == "site")
+        self.assertEqual(("www/admin/**", "www/admin-feed/**"), site.isolated)
+        self.assertEqual("--pages", site.isolated_argv[-1])
+        self.assertTrue(G.covers(site.inputs, "www/admin/x") and G.covers(site.inputs, "www/admin-feed/x"))
 
 
 class ReadyGateTest(unittest.TestCase):

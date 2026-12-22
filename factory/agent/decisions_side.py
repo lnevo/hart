@@ -27,6 +27,11 @@ def side_file(name: str) -> Path:
     return answers_file().parent / name
 
 
+def picks_file() -> Path:
+    # why: AskUserQuestion picks (decisions_pick.py); news.py reads only the answers file, so these stay off the site
+    return side_file("picks.jsonl")
+
+
 def read_jsonl(path: Path) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
     try:

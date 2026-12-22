@@ -23,6 +23,9 @@ FRESH = timedelta(minutes=30)
 KEEP = 12
 SESSION = re.compile(r"\A[A-Za-z0-9_-]{1,128}\Z")
 MAX_RECAP = 1400  # why: clear_session.MAX_HANDOVER; the recap shows inline at session start
+CLEAR_STEPS = (NAME_HANDOFF, HANDOFF)
+REARM = 10  # why: a step is said again only after the reading fell this far under it, so a 50-49-50 wobble stays quiet
+CLEAR_SELF = "write the handover and run make clear-self HANDOVER=<file> TASKS=closed as the last action of the turn"
 DRAFT_FRESH_SECONDS = 600  # why: a Stop within 10 minutes of an untouched draft skips the git and gh rebuild
 
 
@@ -54,11 +57,11 @@ def reading(session: str, now: datetime, base: Path | None = None) -> int | None
 
 def step(pct: int) -> str:
     if pct >= HANDOFF:
-        return f"{HANDOFF}% or more: launch nothing new, hand off now"
+        return f"{HANDOFF}% or more: launch nothing new, hand off now with make clear-self"
     if pct >= NAME_HANDOFF:
-        return f"{NAME_HANDOFF}% or more: name the hand-off point and work to it"
+        return f"{NAME_HANDOFF}% or more: name the hand-off point and work to it, then make clear-self"
     if pct >= MILESTONE:
-        return f"{MILESTONE}% or more: clear at the next milestone"
+        return f"{MILESTONE}% or more: clear at the next milestone with make clear-self"
     return "below the first step"
 
 
@@ -81,51 +84,73 @@ def trend_path(session: str, base: Path) -> Path:
     return base / "context-monitor" / f"{session}.json"
 
 
-def load_trend(path: Path) -> tuple[list[tuple[datetime, int]], bool]:
+def load_trend(path: Path) -> tuple[list[tuple[datetime, int]], bool, set[int]]:
     data = read_json(path)
+    data = data if isinstance(data, dict) else {}
     points: list[tuple[datetime, int]] = []
-    for row in data.get("points", []) if isinstance(data, dict) else []:
+    for row in data.get("points", []) if isinstance(data.get("points"), list) else []:
         try:
             points.append((datetime.fromisoformat(row[0]), int(row[1])))
         except (TypeError, IndexError, ValueError):
             continue
-    return points, bool(data.get("notified")) if isinstance(data, dict) else False
+    told = data.get("told")
+    steps = {t for t in told if t in CLEAR_STEPS} if isinstance(told, list) else set()
+    return points, bool(data.get("notified")), steps
 
 
-def save_trend(path: Path, points: list[tuple[datetime, int]], notified: bool) -> None:
+def save_trend(path: Path, points: list[tuple[datetime, int]], notified: bool, told: set[int] | None = None) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(f".{os.getpid()}.tmp")
     rows = [[at.isoformat(), p] for at, p in points[-KEEP:]]
-    tmp.write_text(json.dumps({"points": rows, "notified": notified}), encoding="utf-8")
+    body = {"points": rows, "notified": notified, "told": sorted(told or ())}
+    tmp.write_text(json.dumps(body), encoding="utf-8")
     os.replace(tmp, path)
 
 
+def clear_order(pct: int, told: set[int]) -> str:
+    # why: owner rule 2026-12-21: from 50% clear at the next milestone, from 70% clear at once; each said once per climb
+    due = [t for t in CLEAR_STEPS if pct >= t]
+    if not due or max(due) in told:
+        return ""
+    told.update(due)
+    if max(due) >= HANDOFF:
+        return (
+            f"Context is {pct}% ({HANDOFF}% or more): clear this session now. Launch nothing new, stop what runs, "
+            f"then {CLEAR_SELF}."
+        )
+    return (
+        f"Context is {pct}% ({NAME_HANDOFF}% or more): clear this session at the next milestone. Name that milestone, "
+        f"start nothing that outlasts it, and there {CLEAR_SELF}."
+    )
+
+
 def check_forecast(session: str, now: datetime, base: Path | None = None, cwd: Path | None = None) -> str:
-    # why: one push per climb; a clear (the reading falls under MILESTONE) arms it again
+    # why: one push and one clear order per step per climb; a clear (the reading falls by MILESTONE) arms them again
     base = base or base_dir()
     pct = reading(session, now, base)
     if pct is None:
         return ""
     path = trend_path(session, base)
-    points, notified = load_trend(path)
+    points, notified, told = load_trend(path)
     if points and pct < points[-1][1] - MILESTONE:
-        points, notified = [], False
+        points, notified, told = [], False, set()
+    told = {t for t in told if pct > t - REARM}  # why: a compact that lands at 30% or so arms the steps above it again
     if not points or points[-1][1] != pct:
         points.append((now, pct))
     ahead = forecast(points, now)
-    text = ""
+    parts = [clear_order(pct, told)]
     if not notified and (pct >= FORECAST_AT or (ahead is not None and ahead >= FORECAST_AT)):
         notified = True
         # why: the push names a draft, so the draft exists before the line is sent
         draft = write_draft(cwd or Path("."), session, base)
         where = f" and the recap draft path {draft}" if draft else ""
-        text = (
+        parts.append(
             f"Context is {pct}% and forecast to reach {max(pct, ahead or 0)}% within "
             f"{int(HORIZON.total_seconds() // 60)} minutes (push at {FORECAST_AT}%). "
-            f"Call PushNotification once with that line{where}; then go on. {step(pct)}."
+            f"Call PushNotification once with that line{where}. {step(pct)}."
         )
-    save_trend(path, points, notified)
-    return text
+    save_trend(path, points, notified, told)
+    return " ".join(p for p in parts if p)
 
 
 def draft_dir(base: Path | None = None) -> Path:

@@ -85,6 +85,8 @@ class BuildStep:
     keep: str = ""  # why: a folder under the snapshot the step writes into ({snapshot}/<keep>), kept file by file
     outputs: tuple[str, ...] = ()  # why: kept even when the build leaves them unchanged against the commit
     inputs: tuple[str, ...] = ()  # why: globs of the files it reads; none means it is never reused from a base
+    isolated: tuple[str, ...] = ()  # why: inputs whose edit changes only their own output; see golden.toml
+    isolated_argv: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -143,7 +145,11 @@ def read_contract(path: Path) -> Contract:
         if not isinstance(keep, str):
             raise SnapshotError(f"{where}: keep must be a folder name")
         outputs, reads = _strings(s, "outputs", where), _strings(s, "inputs", where)
-        steps.append(BuildStep(s["name"], _strings(s, "argv", where), keep=keep, outputs=outputs, inputs=reads))
+        iso, check = _strings(s, "isolated", where), _strings(s, "isolated_argv", where)
+        if bool(iso) != bool(check):
+            raise SnapshotError(f"{where}: isolated and isolated_argv go together")
+        steps.append(BuildStep(s["name"], _strings(s, "argv", where), keep=keep, outputs=outputs, inputs=reads,
+                               isolated=iso, isolated_argv=check))  # fmt: skip
     for i, k in enumerate(data.get("kind", [])):
         where = f"{shown} kind {i + 1}"
         if k.get("name") not in COMPARATORS:

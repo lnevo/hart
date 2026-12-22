@@ -134,7 +134,6 @@ unit-guards test_desk_state	0
 unit-hartlib layout test_device_layout_callers	1
 unit-guards test_docs_index	0
 unit-guards test_domains	0
-unit-guards test_edit_fastcheck	1
 unit-guards test_eta	1
 unit-guards test_eta_ship	1
 unit-guards test_events_project	0
@@ -176,7 +175,6 @@ unit-guards test_hook_parts	0
 unit-guards test_host_case	1
 unit-guards test_housekeeping	7
 unit-guards test_housekeeping_feed	0
-unit-guards test_housekeeping_launchd	0
 unit-guards test_inflight	1
 unit-guards test_jmri_process_patterns	1
 unit-guards test_job_summary	9

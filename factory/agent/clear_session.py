@@ -233,8 +233,24 @@ def ready(handover: Path, tasks_closed: bool, w: World) -> str:
     digest = hashlib.sha256(text.encode()).hexdigest()
     write_json(marker_path(pid, w.env), {"session": session, "pid": pid, "at": at, "sha256": digest, "tasks": "closed"})
     return (
-        f"ready to clear until {(w.now() + READY_TTL):%H:%M}: the owner runs make clear-session NAME=<this tab title>"
+        f"ready to clear until {(w.now() + READY_TTL):%H:%M}: make clear-self clears this session itself;"
+        " make clear-session NAME=<this tab title> from another session is the fallback"
     )
+
+
+def spend(tool: str, w: World) -> str:
+    # why: the PreToolUse hook (context_gauge.py) calls it; the clear-ready call's own runs before the marker exists
+    pid = w.env.get("CLAUDE_PID", "").strip()
+    marker = read_json(path := marker_path(int(pid), w.env)) if pid.isdigit() else None
+    if marker is None or marker.get("used") or marker.get("why"):
+        return ""
+    # why: recap() refuses a marker older than HOOK_TTL ('typing' is never older than 'at'): past it, no line, no write
+    if (at := parse_at(marker.get("at"))) is None or at.tzinfo is None or not timedelta(0) <= w.now() - at <= HOOK_TTL:
+        return ""
+    if marker.get("typing"):  # why: /clear is typed and runs after this turn; a why now would drop its recap
+        return f"clear-self: /clear was typed before {tool} ran; the recap will not hold this turn's work"
+    write_json(path, {**marker, "why": f"the session ran {tool} after make clear-ready; the handover misses it"})
+    return f"clear-self: ready marker spent ({tool} ran after it); run make clear-self again as the last call of a turn"
 
 
 def parse_at(text: Any) -> datetime | None:
@@ -253,8 +269,10 @@ def check_marker(pid: int, session: str, w: World, ttl: timedelta = READY_TTL) -
         raise Refused("the ready marker names another session; the session runs make clear-ready again")
     if at is None or at.tzinfo is None or not timedelta(0) <= w.now() - at <= ttl:
         raise Refused(f"the ready marker is older than {ttl} or undated; the session runs make clear-ready again")
-    if marker.get("tasks") != "closed" or marker.get("used") or marker.get("why"):
-        raise Refused("the ready marker is used, was refused by the hook, or does not say all tasks are closed")
+    if marker.get("why"):
+        raise Refused(f"the ready marker is spent: {marker['why']}")
+    if marker.get("tasks") != "closed" or marker.get("used"):
+        raise Refused("the ready marker is used or does not say all tasks are closed")
     try:
         text = handover_path(pid, w.env).read_text(encoding="utf-8")
     except OSError as err:
@@ -357,25 +375,27 @@ def recap_cleared(pid: int, w: World) -> str:
     return new if shown == new or (shown == old and session_registry.cleared_from(new) == old) else ""
 
 
-def check_target(name: str, w: World) -> tuple[tab_title.Record, str, dict[str, Any], str]:
-    rec = find_target(name, tab_title.live_records())
-    entry = registry_entry(rec.pid)
+def check_pid(pid: int, label: str, w: World) -> tuple[str, dict[str, Any], str]:
+    # why: every check before typing, by process; make clear-session and the make clear-self waiter share it
+    entry = registry_entry(pid)
     session = str(entry.get("sessionId") or "")
     if not str(entry.get("name") or "").strip():
-        raise Refused(
-            f"{(rec.title or rec.name)!r} has no name in Claude Code's session registry to match its cleared line"
-        )
+        raise Refused(f"{label!r} has no name in Claude Code's session registry to match its cleared line")
     if entry.get("status") != "idle":
-        raise Refused(f"{(rec.title or rec.name)!r} is not idle (registry status {entry.get('status')!r})")
-    marker = check_marker(rec.pid, session, w)
-    if tasks := open_tasks(rec.pid, session, w):
+        raise Refused(f"{label!r} is not idle (registry status {entry.get('status')!r})")
+    marker = check_marker(pid, session, w)
+    if tasks := open_tasks(pid, session, w):
         raise Refused("still open: " + "; ".join(tasks))
-    tty = tty_of(rec.pid, w)
+    tty = tty_of(pid, w)
     if not screen_input_empty(tty, w):
-        raise Refused(
-            f"the input line of {(rec.title or rec.name)!r} is not empty, or its prompt was not found on screen"
-        )
-    return rec, tty, marker, str(entry["name"]).strip()
+        raise Refused(f"the input line of {label!r} is not empty, or its prompt was not found on screen")
+    return tty, marker, str(entry["name"]).strip()
+
+
+def check_target(name: str, w: World) -> tuple[tab_title.Record, str, dict[str, Any], str]:
+    rec = find_target(name, tab_title.live_records())
+    tty, marker, reg_name = check_pid(rec.pid, rec.title or rec.name, w)
+    return rec, tty, marker, reg_name
 
 
 @contextlib.contextmanager
@@ -441,15 +461,38 @@ def clear(name: str, dry: bool, w: World, timeout: float = SIGNAL_TIMEOUT) -> in
         if dry:
             w.out(f"DRY: every check passed; would type '/clear' + Return into the iTerm2 session on {tty}: {what}")
             return 0
-        since = w.now().replace(microsecond=0)  # why: the log has whole seconds
+        return type_clear(Typing(rec.pid, tty, reg_name, rec.title, what), w, timeout)
+
+
+@dataclass(frozen=True)
+class Typing:
+    pid: int
+    tty: str
+    reg_name: str
+    title: str
+    what: str
+
+
+def type_clear(t: Typing, w: World, timeout: float) -> int:
+    # why: the caller holds the lock and ran check_pid just before
+    pid, tty, reg_name, title, what = t.pid, t.tty, t.reg_name, t.title, t.what
+    since = w.now().replace(microsecond=0)  # why: the log has whole seconds
+    if spent := (read_json(marker_path(pid, w.env)) or {}).get("why"):  # why: a tool call since check_pid
+        raise Refused(f"the ready marker is spent: {spent}")
+    write_json(marker_path(pid, w.env), {**(read_json(marker_path(pid, w.env)) or {}), "typing": since.isoformat()})
+    try:
         iterm(tty, "type", w, "/clear")
-        seen = wait_for(lambda: cleared_line(reg_name, since, w), w, timeout)
-        after = wait_for(lambda: settled(rec.pid, w), w, RECAP_WAIT) if seen else None
-        resumed = bool(after and after.get("used")) and resume(tty, w, rec.title)
+    except Refused:
+        untype(pid, since.isoformat(), w)
+        raise
+    seen = wait_for(lambda: cleared_line(reg_name, since, w), w, timeout)
+    after = wait_for(lambda: settled(pid, w), w, RECAP_WAIT) if seen else None
+    resumed = bool(after and after.get("used")) and resume(tty, w, title)
     if not seen:
         w.out(
             f"typed /clear into {what}; no 'cleared' line for {reg_name} in the session events log in {timeout:.0f} s:"
-            " '/clear' may be sitting unsent on its input line; look at the tab and press Return or clear the line"
+            " it may wait behind a running turn or sit unsent on its input line; look at the tab. Tool calls no longer"
+            " spend the marker, so after clearing the line run make clear-ready again"
         )
         return 1
     if not after or not after.get("used"):
@@ -462,9 +505,17 @@ def clear(name: str, dry: bool, w: World, timeout: float = SIGNAL_TIMEOUT) -> in
             f"cleared {what} with the recap (new session {new}); its input line was not empty, so {CONTINUE!r} was not typed"
         )
         return 1
-    renamed = f" renamed {rec.title.strip()!r} and" if rec.title.strip() else ""
+    renamed = f" renamed {title.strip()!r} and" if title.strip() else ""
     w.out(f"cleared {what} with the recap; new session {new}{renamed} told: {CONTINUE}")
     return 0
+
+
+def untype(pid: int, stamp: str, w: World) -> None:
+    # why: only a /clear that was never typed drops 'typing'; an unseen one may be queued behind a running turn,
+    # and a tool call in that turn must not spend the marker it needs; spend() ignores it past HOOK_TTL, as recap() does
+    marker = read_json(path := marker_path(pid, w.env))
+    if marker and marker.get("typing") == stamp and not marker.get("used"):
+        write_json(path, {k: v for k, v in marker.items() if k != "typing"})
 
 
 def resume(tty: str, w: World, title: str = "") -> bool:
@@ -506,12 +557,12 @@ def recap(payload: Mapping[str, Any], w: World) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="owner-triggered /clear with a recap (owner D1214-a2b3, proof of concept)")
+    ap = argparse.ArgumentParser(description="/clear with a recap (make clear-self runs it on the session itself)")
     sub = ap.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("ready", help="the session to be cleared confirms (make clear-ready)")
     r.add_argument("--handover", required=True, type=Path)
     r.add_argument("--tasks", default="", help="'closed': no subagent, shell, Monitor, workflow or job runs")
-    c = sub.add_parser("clear", help="the owner clears a confirmed idle session (make clear-session)")
+    c = sub.add_parser("clear", help="another session clears a stuck ready session (make clear-session)")
     c.add_argument("--name", required=True)
     c.add_argument("--dry", default="", help="any value but empty or 0 runs the checks and types nothing")
     args = ap.parse_args(argv)

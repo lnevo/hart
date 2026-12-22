@@ -43,14 +43,6 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
         pass
 
 
-def chrome_found() -> bool:
-    try:
-        ux_cdp.find_chrome()
-    except (ux_cdp.CdpError, OSError):
-        return False
-    return True
-
-
 class Untouched(unittest.TestCase):
     def test_the_dark_name_is_no_card_prefix_and_the_default_names_stay(self) -> None:
         self.assertEqual(
@@ -215,7 +207,7 @@ class Runs4(unittest.TestCase):
         )
 
 
-@unittest.skipUnless(chrome_found(), "no Chrome")
+@unittest.skipUnless(base.chrome_found(), "no Chrome")
 class Chrome(unittest.TestCase):
     def test_a_page_loads_dark_and_its_dim_text_is_judged(self) -> None:
         try:

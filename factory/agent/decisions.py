@@ -22,6 +22,7 @@ from decisions_side import (
     answers_file,
     comment_ids,
     comment_lines,
+    picks_file,
     ticket_ids,
     ticket_lines,
 )
@@ -53,8 +54,9 @@ CARD_URL = "https://www.hartrailroad.com/admin/#decisions"
 HELD_BACK = "A question held back from the public page ({flag}); the session the owner talks to asks it."
 ASK_HEAD = (
     "Owner questions waiting ({n}; decision 4 of wiki/projects/housekeeping-rest.md). Ask each now with "
-    "AskUserQuestion: multiple choice, the options in this order, the first marked recommended (AskUserQuestion takes "
-    "4 options; with more, ask that one in chat). Then record each reply: "
+    "AskUserQuestion: the question starting with its id (<id>: ...), multiple choice, the options in this order, the "
+    "first marked recommended (AskUserQuestion takes 4 options; with more, ask that one in chat). The AskUserQuestion "
+    "hook records a pick it can match and says so; only when it says the id stays waiting, record the reply: "
     'make answer ID=<id> PICK=<letter> [NOTE="the owner\'s words"]. This list shows once in this session. '
     "Before asking one again, or acting on a reply, once a few minutes have passed: make answer-status ID=<id>. "
     "Each one's card, with its context: " + CARD_URL.format(id="<id>")
@@ -261,7 +263,7 @@ def state_of(did: str, evs: list[dict[str, Any]], recs: list[Answer] | None = No
     )
     if not closer:
         return State(did, "waiting")
-    rec = next((r for r in (recorded() if recs is None else recs) if r["id"] == closer), None)
+    rec = next((r for r in (all_recorded() if recs is None else recs) if r["id"] == closer), None)
     pick = f"{rec['pick']}. {rec['option']}" if rec else "(the pick is not in this machine's answers file)"
     return State(did, "answered", pick, when[closer])
 
@@ -273,7 +275,7 @@ def twin_state(key: str, evs: list[dict[str, Any]], now: datetime) -> State | No
         for d, ev in found.items()
         if key in (ev.get("key"), ask_key(str(ev.get("project", "")), str(ev.get("text", ""))))
     ]
-    recs = recorded()
+    recs = all_recorded()
     states = [state_of(d, evs, recs) for d in twins]
     since = now - timedelta(days=ANSWER_DAYS)
     return next((s for s in states if s.state == "waiting"), None) or next(
@@ -530,6 +532,12 @@ def recorded(path: Path | None = None, since: datetime | None = None) -> list[An
     return sorted(out, key=lambda r: r["at"])
 
 
+def all_recorded(path: Path | None = None, since: datetime | None = None) -> list[Answer]:
+    # why: the AskUserQuestion picks (decisions_pick.py) sit in their own file, off the public News feed
+    extra = recorded(picks_file(), since) if path is None else []
+    return sorted(recorded(path, since) + extra, key=lambda r: r["at"])
+
+
 def tell_line(rec: Answer) -> str:
     who = rec["session"]
     if who:
@@ -539,7 +547,7 @@ def tell_line(rec: Answer) -> str:
 
 def answer_lines(path: Path | None = None, now: datetime | None = None, branch: str = "") -> list[str]:
     when = now or events.now()
-    recs = recorded(path, when - timedelta(days=ANSWER_DAYS))
+    recs = all_recorded(path, when - timedelta(days=ANSWER_DAYS))
     if not recs:
         return []
     out = [f"Owner answers, last {ANSWER_DAYS} days ({len(recs)}; make answer lists them):"]
@@ -548,6 +556,8 @@ def answer_lines(path: Path | None = None, now: datetime | None = None, branch: 
         mine = " (this branch)" if branch and r["branch"] == branch else ""
         out.append(f"  {r['id']} {r['project']} {r['lane']}".rstrip() + f": {r['pick']}. {r['option']}")
         out.append(f"    asked by {asker}{mine}" + (f"; note: {r['note']}" if r["note"] else ""))
+        if r["question"]:
+            out.append(f"    question: {r['question']}")
     return out
 
 
@@ -571,7 +581,7 @@ def orient_lines(
     path: Path | None = None, now: datetime | None = None, branch: str = "", short: bool = False
 ) -> list[str]:
     when = now or events.now()
-    n = len(recorded(path, when - timedelta(days=ANSWER_DAYS)))
+    n = len(all_recorded(path, when - timedelta(days=ANSWER_DAYS)))
     tail = [f"Owner answers: {n} in {ANSWER_DAYS} days; make answer lists them"] if short and n else []
     owner = ticket_lines(when) + comment_lines(when)
     if short and owner:
@@ -610,7 +620,7 @@ def nudge(
         seen = set()
     new = [q for q in items if q["id"] not in seen]
     # why: a question this session was shown and another session or the portal answered; told once, as closed:<id>
-    recs = recorded()
+    recs = all_recorded()
     told = [d for d in sorted(seen) if ID.fullmatch(d) and f"closed:{d}" not in seen]
     shut = [s for s in (state_of(d, evs, recs) for d in told) if s.state == "answered"]
     if new or shut:

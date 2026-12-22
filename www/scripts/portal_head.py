@@ -6,11 +6,13 @@ Part of the site build, prepare_site.py, which re-exports these names.
 
 from __future__ import annotations
 
+import functools
 import html
 import re
 from html.parser import HTMLParser
 from pathlib import Path
 
+import page_facts
 import portal_common
 import provenance
 import share_cards
@@ -74,9 +76,41 @@ class _HeadDescription(HTMLParser):
 
 
 def _own_description(text: str) -> str | None:
+    return _facts(text)[1]
+
+
+def _parse_facts(text: str) -> list:
     p = _HeadDescription()
     p.feed(text)
-    return p.description
+    return [provenance.skipped(text), p.description, provenance.sources(text)]
+
+
+_REUSE = [True]  # why: False for a --full build, which parses every page and saves what it found
+
+
+def reuse_facts(reuse: bool) -> None:
+    _REUSE[0] = reuse
+    page_facts.set_reuse(reuse)
+    _fact_store.cache_clear()
+
+
+@functools.cache
+def _fact_store() -> page_facts.FactStore:
+    from portal_photos import _jpeg_cache
+
+    cache = _jpeg_cache()
+    code = b"".join(Path(f).read_bytes() for f in (__file__, provenance.__file__))
+    return page_facts.FactStore(cache / "page-facts.json" if cache else None, code, _REUSE[0])
+
+
+def _facts(text: str) -> list:
+    # why: [skipped, description, sources] of a page; one parse per distinct text for the run and none for a text seen before
+    return _fact_store().get(text, _parse_facts)
+
+
+def save_facts() -> None:
+    _fact_store().save()
+    page_facts.save_all()
 
 
 def _add_head_tags(dest_root: Path) -> None:
@@ -88,7 +122,7 @@ def _add_head_tags(dest_root: Path) -> None:
         title = html.unescape(m.group(1).strip()) if m else "HART Railroad"
         desc = _own_description(text)
         rel = page.relative_to(dest_root)
-        canonical = rel.as_posix() not in INDEX_SKIP_PAGES and not provenance.skipped(text)
+        canonical = rel.as_posix() not in INDEX_SKIP_PAGES and not _facts(text)[0]
         page.write_text(
             text.replace("</title>", "</title>" + _head_tags(rel, title, desc, canonical), 1),
             encoding="utf-8",
@@ -106,12 +140,12 @@ def _add_provenance(dest_root: Path) -> list[str]:
         for rel in (page.relative_to(dest_root) for page in dest_root.rglob("*.html"))
         if rel.as_posix() not in INDEX_SKIP_PAGES
     }
-    missing = provenance.unclassified(pages, data)
+    missing = provenance.unclassified(pages, data, lambda text: _facts(text)[0])
     if missing:
         return missing
     listed: dict[Path, tuple[str, str]] = {}
     for rel, text in pages.items():
-        if provenance.skipped(text):
+        if _facts(text)[0]:
             continue
         # An implied <head> (no tag) still ends at the first body content, so after </title> is in it.
         anchor = "</head>" if "</head>" in text else "</title>" if "</title>" in text else None
@@ -119,7 +153,7 @@ def _add_provenance(dest_root: Path) -> list[str]:
             raise PortalBuildError(f"{rel}: no </head> or </title> for the provenance JSON-LD")
         title = provenance.page_title(text) or "HART Railroad"
         desc = _own_description(text) or SHARE_DESCRIPTION
-        tag = provenance.json_ld(rel, title, portal_common.SITE_URL, desc, data, provenance.sources(text))
+        tag = provenance.json_ld(rel, title, portal_common.SITE_URL, desc, data, _facts(text)[2])
         new = (
             text.replace("</head>", tag + "\n</head>", 1)
             if anchor == "</head>"

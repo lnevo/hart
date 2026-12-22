@@ -134,14 +134,14 @@ class FleetIdGuards(unittest.TestCase):
         (root / "data").mkdir()
         items = [{"id": "freight", "title": "Freight"}, {"id": "csx-2738", "title": "CSX 2738"}]
         (root / "data" / "fleet-gallery.json").write_text(json.dumps({"items": items}), encoding="utf-8")
-        self.assertEqual(len(check.fleet_id_problems(root)), 1)
+        self.assertEqual(len(check.tab_id_problems(root, "rolling-stock")), 1)
 
 
 # why: behaviour changed after the PR #392 review
 class ReviewFixesStage2(unittest.TestCase):
     def test_album_slugs_come_from_the_photos_page(self):
         root = _site({"photos/index.html": _page(body=PHOTOS_CATS)})
-        self.assertEqual(check.fleet_album_slugs(root), {"locomotives", "freight", "mow"})
+        self.assertEqual(check.tab_slugs(root, "rolling-stock"), {"locomotives", "freight", "mow"})
 
     def test_offline_sheet_with_only_about_gets_a_record(self):
         root = _site({"crew/industries/index.html": _page()})
@@ -410,7 +410,7 @@ class ReviewFixesStage3(unittest.TestCase):
         self.assertEqual(
             [r["url"] for r in build._photo_records(root)], ["photos/index.html#layout/layout-crew-lounge"]
         )
-        self.assertEqual(check.tab_ids(root, "layout"), {"layout-crew-lounge"})
+        self.assertEqual({i for i in check.tab_info(root, "layout")[0] if i}, {"layout-crew-lounge"})
 
     def test_search_thumb_is_a_small_square_copy(self):
         try:

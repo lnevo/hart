@@ -53,6 +53,7 @@ class Gauge(Fixture):
         self.assertIn("clear at the next milestone", cm.gauge_line(30))
         self.assertIn("name the hand-off point", cm.gauge_line(55))
         self.assertIn("hand off now", cm.gauge_line(70))
+        self.assertTrue(all("make clear-self" in cm.gauge_line(p) for p in (30, 55, 70)))
         self.assertIn("no reading", cm.gauge_line(None))
 
 
@@ -90,6 +91,62 @@ class Forecast(Fixture):
 
     def test_forecast_needs_a_span(self) -> None:
         self.assertIsNone(cm.forecast([(NOW, 40), (NOW + timedelta(minutes=2), 50)], NOW + timedelta(minutes=2)))
+
+
+class ClearOrder(Fixture):
+    def at(self, pct: int, minutes: int) -> str:
+        when = NOW + timedelta(minutes=minutes)
+        self.statusline(pct, when)
+        return cm.check_forecast(SID, when, self.base)
+
+    def test_fifty_orders_a_clear_at_the_next_milestone_once(self) -> None:
+        self.assertEqual(self.at(45, 0), "")
+        text = self.at(50, 60)
+        self.assertIn("clear this session at the next milestone", text)
+        self.assertIn("make clear-self", text)
+        self.assertNotIn("clear this session now", text)
+        self.assertNotIn("at the next milestone", self.at(55, 120))
+
+    def test_seventy_orders_a_clear_now_once(self) -> None:
+        self.at(52, 0)
+        text = self.at(70, 60)
+        self.assertIn("clear this session now", text)
+        self.assertIn("make clear-self", text)
+        self.assertNotIn("clear this session", self.at(75, 120))
+
+    def test_a_jump_past_seventy_gives_only_the_clear_now_order(self) -> None:
+        text = self.at(72, 0)
+        self.assertIn("clear this session now", text)
+        self.assertNotIn("at the next milestone", text)
+        self.assertNotIn("clear this session", self.at(73, 60))
+
+    def test_the_order_is_kept_per_session(self) -> None:
+        other = "bbbb1111-bbbb-2222-cccc-333333333333"
+        self.at(51, 0)
+        self.statusline(51, NOW, other)
+        self.assertIn("at the next milestone", cm.check_forecast(other, NOW, self.base))
+
+    def test_a_clear_arms_the_orders_again(self) -> None:
+        self.at(55, 0)
+        self.at(10, 5)
+        self.assertIn("at the next milestone", self.at(50, 120))
+
+    def test_a_small_compaction_arms_the_steps_above_the_reading_again(self) -> None:
+        self.at(65, 0)
+        self.at(38, 5)  # why: a drop of 27, under the MILESTONE reset of the whole trend
+        self.assertIn("at the next milestone", self.at(50, 60))
+        self.assertIn("clear this session now", self.at(70, 120))
+
+    def test_a_wobble_under_a_step_does_not_repeat_it(self) -> None:
+        self.at(50, 0)
+        self.at(49, 5)
+        self.assertNotIn("at the next milestone", self.at(51, 10))
+
+    def test_a_trend_file_from_before_the_orders_still_gets_them(self) -> None:
+        path = cm.trend_path(SID, self.base)
+        path.parent.mkdir(parents=True)
+        path.write_text(json.dumps({"points": [[NOW.isoformat(), 59]], "notified": True}), encoding="utf-8")
+        self.assertIn("at the next milestone", self.at(59, 1))
 
 
 class Recap(Fixture):
@@ -235,7 +292,9 @@ class Hook(Fixture):
             redirect_stdout(buf),
         ):
             self.assertEqual(hook.main(), 0)
-        self.assertIn("PushNotification", json.loads(buf.getvalue())["hookSpecificOutput"]["additionalContext"])
+        context = json.loads(buf.getvalue())["hookSpecificOutput"]["additionalContext"]
+        self.assertIn("PushNotification", context)
+        self.assertIn("clear this session at the next milestone", context)
 
 
 if __name__ == "__main__":

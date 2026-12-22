@@ -1,11 +1,8 @@
 #!/usr/bin/env hart-python
 """Housekeeping between session starts: worktree sweep, progress prune, branch prune, then owner_notify.py check.
 
-  housekeeping.py run [--dry-run]       the three below, then the notices (make housekeeping; the launchd agent runs it hourly)
+  housekeeping.py run [--dry-run]       the three below, then the notices (make housekeeping; the owner's cron runs it hourly)
   housekeeping.py branches [--dry-run]  delete local branches merged into origin/main that no worktree has checked out
-  housekeeping.py plist                 print the launchd agent's plist
-  housekeeping.py install | uninstall   write or remove ~/Library/LaunchAgents/LABEL.plist and load or unload it
-                                        (make housekeeping-install, UNINSTALL=1 to remove)
 
 `run` works on the repository of the folder it runs from, judged from its main checkout:
 1. `factory/agent/worktrees.py sweep` with `--keep` for the folder it runs from and for every worktree whose lock
@@ -31,9 +28,9 @@ exception; the job writes its result after it (make land-wait waits up to SWEEP_
 the job's own checkout, the landing session's worktree, so `landed N` (after_wait; make land-wait runs it once
 land.py --wait exits 0) sweeps from the main checkout with PR N's branch as `landed`, keeping the caller's cwd and $PWD.
 
-The launchd agent (LABEL) runs `make -C <main checkout> housekeeping` every INTERVAL seconds and at login, with the
-installer's PATH (for gh, git and python3), logging to LOG_DIR/housekeeping.log, which a run trims to its last half
-once it passes LOG_MAX bytes (a new file put in place with os.replace; the run's own output then goes to the new file).
+The owner's cron runs `make -C <main checkout> housekeeping` hourly, logging to LOG_DIR/housekeeping.log, which a run
+trims to its last half once it passes LOG_MAX bytes (a new file put in place with os.replace; the run's own output
+then goes to the new file).
 """
 
 from __future__ import annotations
@@ -42,9 +39,9 @@ import argparse
 import fcntl
 import json
 import os
-import plistlib
 import subprocess
 import sys
+import time
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -68,12 +65,9 @@ GIT_FAILED = (
     subprocess.SubprocessError,
     ValueError,
 )  # why: git failed, timed out or misprinted
-LABEL = "com.hartrailroad.housekeeping"
-INTERVAL = 3600
 LOG_DIR = Path.home() / ".cache/hart/housekeeping"
 LOG_MAX = 1_000_000
 LOCK = LOG_DIR / "housekeeping.lock"
-AGENTS = Path.home() / "Library/LaunchAgents"
 SWEEP_TIMEOUT = 600
 PRUNE_TIMEOUT = 120
 NOTIFY_TIMEOUT = 180
@@ -83,6 +77,7 @@ FEED_TIMEOUT = 300  # why: a warm feed run asks GitHub for new runs only (about 
 FEED = "www/admin/data/build-times.json"  # why: refreshed in the main checkout after each fast-forward, never committed here
 BASE = "main"
 WARM = "factory/agent/golden_warm.py"  # why: started after each fast-forward (warm_golden)
+WARM_LOG = Path.home() / ".cache/hart/golden-warm.log"  # why: golden_warm.LOG, where a warm that did not start says why
 SWEEP_REPORT = "sweep.json"  # why: beside the log, where owner_notify.SWEEP_REPORT reads it
 
 Run = Callable[..., "subprocess.CompletedProcess[str]"]
@@ -309,12 +304,34 @@ class MainCheckout:
             raise GitCommandError(f"git {args[0]} failed: {done.stderr.strip() or f'exit {done.returncode}'}")
         return done.stdout.strip()
 
+    def changes(self) -> list[tuple[str, str]]:
+        # why: (path, kind) per changed tracked path; kind "pin" is a submodule whose only change is its commit
+        out = []
+        for line in self.git("status", "--porcelain=v2", "--untracked-files=no").splitlines():
+            parts = line.split(" ", 8)
+            if parts[0] == "1" and len(parts) == 9:
+                out.append((parts[8], "pin" if parts[1:3] == [".M", "SC.."] else "file"))
+            else:
+                out.append((parts[-1].split("\t")[0], "file"))  # why: a rename or an unmerged path blocks
+        return out
+
+    def moved_pins(self) -> list[str]:
+        # why: a merge leaves a checked-out submodule at its old commit (#2977 moved the plugin pin and every land
+        # why: after it stopped here); one detached (a branch is checked out on purpose), with no edits, whose commit a
+        # why: remote branch holds, moves with nothing lost
+        return [
+            path
+            for path, kind in self.changes()
+            if kind == "pin"
+            and self.git("-C", path, "rev-parse", "--abbrev-ref", "HEAD") == "HEAD"
+            and self.git("-C", path, "for-each-ref", "--contains", "HEAD", "--count=1", "refs/remotes")
+        ]
+
     def blocker(self) -> str:
         if self.branch != BASE:
             return f"on {self.branch or 'a detached HEAD'}, not {BASE}"
-        if any(
-            line.split()[-1] != FEED for line in self.git("status", "--porcelain", "--untracked-files=no").splitlines()
-        ):
+        pins = set(self.moved_pins())
+        if any(path != FEED and path not in pins for path, _ in self.changes()):
             return "has changes to tracked files"
         for name in ("MERGE_HEAD", "rebase-merge", "rebase-apply", "CHERRY_PICK_HEAD", "REVERT_HEAD"):
             if (self.path / self.git("rev-parse", "--git-path", name)).exists():
@@ -337,18 +354,71 @@ def fast_forward_main(root: Path, dry_run: bool = False, run: Run = run_cmd) -> 
 def _fast_forward_main(main: MainCheckout, dry_run: bool) -> str:
     if why := main.blocker():
         return f"not fast-forwarded: {why}"
-    main.git("fetch", "-q", "origin", BASE)
+    main.git("fetch", "-q", "--no-recurse-submodules", "origin", BASE)  # why: fetch_pin fetches a moved pin
     ahead, behind = main.counts()
     if ahead:
         return f"not fast-forwarded: has {ahead} commit(s) not on origin/{BASE}"
-    if not behind:
-        return f"up to date with origin/{BASE}"
     if dry_run:
-        return f"would fast-forward {behind} commit(s) to origin/{BASE}"
-    if main.git("status", "--porcelain", "--untracked-files=no", "--", FEED):
-        main.git("checkout", "-q", "--", FEED)  # why: the feed is rebuilt after the merge; a changed one could block it
-    main.git("merge", "-q", "--ff-only", f"origin/{BASE}")
-    return f"fast-forwarded {behind} commit(s) to origin/{BASE}"
+        return f"would fast-forward {behind} commit(s) to origin/{BASE}" if behind else f"up to date with origin/{BASE}"
+    if behind:
+        if main.git("status", "--porcelain", "--untracked-files=no", "--", FEED):
+            main.git(
+                "checkout", "-q", "--", FEED
+            )  # why: the feed is rebuilt after the merge; a changed one could block it
+        main.git("merge", "-q", "--ff-only", f"origin/{BASE}")
+    done = f"fast-forwarded {behind} commit(s) to origin/{BASE}" if behind else f"up to date with origin/{BASE}"
+    return done + update_pins(main)
+
+
+def https_url(url: str) -> str:
+    # why: the main checkout's ssh fetch of a submodule was refused on 2026-12-21 while gh's https login worked
+    for prefix in ("git@github.com:", "ssh://git@github.com/"):
+        if url.startswith(prefix):
+            return "https://github.com/" + url[len(prefix) :]
+    return ""
+
+
+# why: a prompt would hold a land for GIT_TIMEOUT; batch mode fails at once and the https fetch is tried next
+BATCH = ("-c", "core.sshCommand=ssh -o BatchMode=yes -o ConnectTimeout=15")
+GH_LOGIN = (
+    "-c",
+    "credential.https://github.com.helper=",
+    "-c",
+    "credential.https://github.com.helper=!gh auth git-credential",
+)
+BRANCHES = "+refs/heads/*:refs/remotes/origin/*"  # why: moved_pins asks a remote branch for the commit at the next move
+
+
+def fetch_pin(main: MainCheckout, path: str) -> None:
+    # why: the branches and the pin by the submodule's own URL, then over https with gh's login (its ssh fetch was
+    # why: refused on 2026-12-21); raises when neither worked and the pin is not here
+    pin = main.git("ls-tree", "HEAD", "--", path).split()[2]
+    own = main.git("-C", path, "remote", "get-url", "origin")
+    tries = [(own, BATCH)] + ([(https_url(own), GH_LOGIN)] if https_url(own) else [])
+    failed: Exception | None = None
+    for url, login in tries:
+        try:
+            main.git("-C", path, *login, "fetch", "-q", url, BRANCHES, pin)
+            return
+        except GIT_FAILED as err:
+            failed = err
+    here = ["git", "-C", str(main.path / path), "cat-file", "-e", f"{pin}^{{commit}}"]
+    if failed and main.run(here, cwd=main.path, timeout=GIT_TIMEOUT).returncode:
+        raise failed
+
+
+def update_pins(main: MainCheckout) -> str:
+    # why: a golden build clones each submodule at the commit's pin from here, so the new pin must be fetched here;
+    # why: each submodule on its own, so one that cannot be fetched leaves the others free to move
+    moved, failed = [], []
+    for path in main.moved_pins():
+        try:
+            fetch_pin(main, path)
+            main.git("submodule", "update", "--no-fetch", "--", path)
+            moved.append(path)
+        except GIT_FAILED as err:
+            failed.append(f"; {path} not moved to its pin ({type(err).__name__}: {err})")
+    return (f"; submodule(s) {', '.join(moved)} moved to their pins" if moved else "") + "".join(failed)
 
 
 def refresh_feed(root: Path, run: Run = run_cmd) -> list[str]:
@@ -369,7 +439,7 @@ def refresh_feed(root: Path, run: Run = run_cmd) -> list[str]:
         return [f"build-times feed: not refreshed ({type(err).__name__}: {err})"]
 
 
-def warm_golden(root: Path, run: Run = run_cmd) -> list[str]:
+def warm_golden(root: Path, run: Run = run_cmd, log: Path = WARM_LOG) -> list[str]:
     # why: D1220-2b96 A item 4; main's golden snapshot is built in the background once the main checkout holds main's
     # why: tip, so a PR's make ready finds its base cached; one line, never raises, only from a clean main checkout
     try:
@@ -382,6 +452,12 @@ def warm_golden(root: Path, run: Run = run_cmd) -> list[str]:
             return []  # why: a checkout from before golden_warm.py (and a test repo) has nothing to start
         if why := main.blocker():
             return [f"golden warm: not started: {why}"]
+        if pins := main.moved_pins():  # why: a build would clone the plugin at a pin this checkout cannot check out
+            line = f"golden warm: not started: submodule(s) {', '.join(pins)} not at their pins (see the fast-forward)"
+            log.parent.mkdir(parents=True, exist_ok=True)
+            with log.open("a", encoding="utf-8") as out:
+                out.write(f"{time.strftime('%Y-%m-%dT%H:%M:%S%z')} {line}\n")
+            return [line]
         done = run([sys.executable, str(script), "start"], cwd=main.path, timeout=GIT_TIMEOUT)
         return [(done.stdout + done.stderr).strip() or f"golden warm: start exit {done.returncode}"]
     except GIT_FAILED as err:  # why: the flow it rides on must not fail for a warm build
@@ -425,7 +501,7 @@ def held(lock: Path) -> Iterator[bool]:
 
 
 def trim(log: Path, limit: int = LOG_MAX) -> None:
-    """Keep the last half of `log` once it passes `limit` bytes (launchd appends to it and never trims): written to
+    """Keep the last half of `log` once it passes `limit` bytes (cron appends to it and never trims): written to
     a temporary file put in place with os.replace. Standard output and error that pointed at the old file are
     pointed at the new one, so the rest of the run is logged."""
     sys.stdout.flush()
@@ -477,61 +553,11 @@ def notify_command(root: Path, dry_run: bool) -> list[str]:
     return [sys.executable, str(root / "factory/agent/owner_notify.py"), "check", *(["--dry-run"] if dry_run else [])]
 
 
-def plist(main: Path, path_env: str, log_dir: Path = LOG_DIR) -> bytes:
-    """The launchd agent: `make -C <main> housekeeping` every INTERVAL seconds and at load."""
-    log = str(log_dir / "housekeeping.log")
-    return plistlib.dumps(
-        {
-            "Label": LABEL,
-            "ProgramArguments": ["/usr/bin/make", "-C", str(main), "housekeeping"],
-            "WorkingDirectory": str(main),
-            "StartInterval": INTERVAL,
-            "RunAtLoad": True,
-            "ProcessType": "Background",
-            "LowPriorityIO": True,
-            "EnvironmentVariables": {"PATH": path_env},
-            "StandardOutPath": log,
-            "StandardErrorPath": log,
-        }
-    )
-
-
-def install(root: Path, run: Run = run_cmd, agents: Path = AGENTS, log_dir: Path = LOG_DIR) -> int:
-    try:  # why: a plist naming a worktree breaks the hourly job once the worktree is swept
-        trees = worktrees(root)
-    except GIT_FAILED as err:
-        print(f"housekeeping install refused: cannot find the main checkout of {root}: {err}", file=sys.stderr)
-        return 1
-    main = Path(trees[0].path) if trees else root
-    target = agents / f"{LABEL}.plist"
-    domain = f"gui/{os.getuid()}"
-    log_dir.mkdir(parents=True, exist_ok=True)
-    agents.mkdir(parents=True, exist_ok=True)
-    run(["launchctl", "bootout", f"{domain}/{LABEL}"], cwd=root, timeout=GIT_TIMEOUT)  # an older copy, if loaded
-    target.write_bytes(plist(main, os.environ.get("PATH", "/usr/bin:/bin"), log_dir))
-    done = run(["launchctl", "bootstrap", domain, str(target)], cwd=root, timeout=GIT_TIMEOUT)
-    if done.returncode != 0:
-        print(f"wrote {target}; launchctl bootstrap failed: {done.stderr.strip()}", file=sys.stderr)
-        return 1
-    print(f"installed {target}: make housekeeping every {INTERVAL // 60} minutes; log {log_dir / 'housekeeping.log'}")
-    return 0
-
-
-def uninstall(root: Path, run: Run = run_cmd, agents: Path = AGENTS) -> int:
-    target = agents / f"{LABEL}.plist"
-    run(["launchctl", "bootout", f"gui/{os.getuid()}/{LABEL}"], cwd=root, timeout=GIT_TIMEOUT)
-    target.unlink(missing_ok=True)
-    print(f"removed {target}")
-    return 0
-
-
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
     for name in ("run", "branches"):
         sub.add_parser(name).add_argument("--dry-run", action="store_true", help="name what would go, change nothing")
-    for name in ("plist", "install", "uninstall"):
-        sub.add_parser(name)
     landed = sub.add_parser("landed", help="the sweep once make land-wait saw PR N merged")
     landed.add_argument("pr", type=int)
     landed.add_argument("--verbose", action="store_true", help="print every waiting and kept line (VERBOSE=1)")
@@ -544,14 +570,9 @@ def main(argv: list[str] | None = None) -> int:
         lines = after_wait(a.pr, here, root)
         print("\n".join(lines if a.verbose else quiet_sweep(lines, log_path("landed-sweep", str(a.pr)))))
         return 0
-    if a.cmd == "branches":
-        ok, lines = prune_branches(main_checkout(root), a.dry_run)
-        print("\n".join(lines))
-        return 0 if ok else 1
-    if a.cmd == "plist":
-        sys.stdout.write(plist(main_checkout(root), os.environ.get("PATH", "/usr/bin:/bin")).decode())
-        return 0
-    return install(root) if a.cmd == "install" else uninstall(root)
+    ok, lines = prune_branches(main_checkout(root), a.dry_run)  # why: "branches" is the one command left
+    print("\n".join(lines))
+    return 0 if ok else 1
 
 
 if __name__ == "__main__":

@@ -22,7 +22,6 @@ Files = tuple[Set[str], Set[str]]
 
 
 class Probes(NamedTuple):
-    coverage: Callable[[], tuple[str, list[str]]] | None = None
     files: Callable[[], Files] | None = None
 
 
@@ -132,25 +131,16 @@ def fewer_tests(
     now: Mapping[str, str],
     was: Mapping[str, str],
     renamed: Iterable[str] = (),
-    coverage: Callable[[], tuple[str, list[str]]] | None = None,
     files: Callable[[], Files] | None = None,
 ) -> list[str]:
     excused = deleted_with_code(now, was, renamed, files)
     before, after = test_count(was, excused), test_count(now)
     if after >= before:
         return []
-    # why: wiki/projects/repo-trim.md (T1): a trim may drop tests when each touched domain's coverage holds
-    state, why = coverage() if coverage else ("unknown", ["no coverage comparison was given"])
-    if state == "held":
-        return []
-    fell = f"test functions fell from {before} at the base to {after} (the code card's test_functions)"
-    if state == "fell":
-        return [f"{fell}, and coverage fell: {line}; keep the tests that ran those lines" for line in why]
     return [
-        f"{fell}; keep or replace the tests, or delete a test file only with every script it imports"
-        " or every non-Python file it names by its repo path"
+        f"test functions fell from {before} at the base to {after} (the code card's test_functions); keep or replace the"
+        " tests, or delete a test file only with every script it imports or every non-Python file it names by its repo path"
         + (f" ({len(excused)} such file(s) left out of the base count)" if excused else "")
-        + f"; coverage not compared, so the count rule holds: {'; '.join(why)}"
     ]
 
 
@@ -188,5 +178,5 @@ def problems(
     moved_only |= {
         p for p in changed if p in now and p.endswith(".py") and same_code(now[p], was.get(source.get(p, p)))
     }
-    fewer = fewer_tests(now, was, source.values(), probes.coverage, probes.files)
+    fewer = fewer_tests(now, was, source.values(), probes.files)
     return untested(now, [p for p in changed if p not in moved_only]) + fewer
