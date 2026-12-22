@@ -612,7 +612,7 @@ class IsolatedTest(unittest.TestCase):
         site = next(s for s in S.default_contract().steps if s.name == "site")
         self.assertEqual(("www/admin/**", "www/admin-feed/**"), site.isolated[:2])
         pages = site.isolated[2:]  # why: JOB 32 step 6: single public pages, each proven to change only its own output
-        self.assertEqual(31, len(pages))
+        self.assertEqual(24, len(pages))
         for page in pages:
             with self.subTest(page=page):
                 self.assertTrue(ROOT.joinpath(page).is_file(), "an isolated page is a tracked file")

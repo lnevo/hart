@@ -25,15 +25,15 @@ inputs = [
 # page stages and the checks of a full build (no-JS chrome, head tags, provenance rule, leak check, search index check),
 # so a leak or a private name in them still fails the gate. An added, deleted or moved file, or any other input, builds
 # the whole step. A head built this way is kept as <tree>.iso and never serves as a base.
-# why: the 31 public pages below were each edited, built in full and diffed (only their own output changed, the search
-# why: index included) and built with --pages (byte-identical to the full build) at 5c8716dd; none shows a picture, a video
-# why: or a card grid, because --pages does not run the late photo stage and exits 3 for them (a full build follows)
+# why: the 24 public pages below were each edited, built in full and diffed (only their own output changed) and built with
+# why: --pages (byte-identical to the full build). None shows a picture, a video or a card grid (--pages exits 3 for them), and
+# why: none is in llms.txt or the search index, which a title or description edit would move while this path reuses the base's
+# why: copy; www/scripts/tests/test_isolated_pages.py fails when a page that is listed or indexed is added here
 isolated = [
-  "www/admin/**", "www/admin-feed/**",
+  "www/admin/**",
+  "www/admin-feed/**",
   "www/404.html",
   "www/agents/index.html",
-  "www/behind/agents.html",
-  "www/behind/tables-file.html",
   "www/docs/html/HART_Operator_Sheet.html",
   "www/docs/html/HART_Railroad_Scale_Operating_Instructions.html",
   "www/docs/html/Neville_Island_Crew_CK1.html",
@@ -49,17 +49,12 @@ isolated = [
   "www/docs/html/Neville_Island_Station_Map_West_Yard.html",
   "www/docs/html/Neville_Island_Yardmaster_Sequence.html",
   "www/docs/view.html",
-  "www/exam/answers.html",
   "www/fleet/index.html",
   "www/gallery/index.html",
   "www/google542f49f1175c633f.html",
   "www/industries/index.html",
   "www/library/index.html",
-  "www/library/neville-island-coke-cement-chemical-history.html",
-  "www/library/pittsburgh-ohio-valley-railway.html",
-  "www/library/repository-guide.html",
   "www/operators/room/index.html",
-  "www/play/answers.html",
   "www/remote/index.html",
 ]
 isolated_argv = ["{python}", "www/scripts/prepare_site.py", "{snapshot}/pages", "--against", "{snapshot}/base", "--pages"]
