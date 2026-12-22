@@ -25,6 +25,7 @@ from build_times_util import detail, iso, number, parse, seconds_between  # noqa
 from build_times_waits import earlier, floor_day, land_dir, scrub, station_steps, wait_points  # noqa: E402
 from build_times_phases import LABELS as PHASE_LABELS, land_total_series, phase_series  # noqa: E402
 import build_times_steps as steps_ci  # noqa: E402
+import build_times_golden as golden_steps  # noqa: E402
 
 
 REPO = "lnevo/hart"
@@ -58,11 +59,8 @@ CI_JOBS: dict[
 ] = {}  # why: check.yml job name -> (series id, label), from the ci_job rows of build_times_series.csv
 # why: series computed from the log on every build: a point of an earlier feed inside the log's window is replaced by the rebuilt one, a point older than the log's first row (the log keeps 30 days) stays
 REBUILT = ("docs-checks",)
-HOSTS = (
-    "mac",
-    "windows",
-    "cloud",
-)  # why: the values of the host= word in a row's detail column (lane T1); rows without it are unknown
+# why: the values of the host= word in a row's detail column (lane T1); rows without it are unknown
+HOSTS = ("mac", "windows", "cloud")
 READY_TOTAL_STEPS = ("start", "commit", "merge", "checks", "tests", "push", "gate", "pr")
 # why: D1220-2b96 A; the waits a make ready run spends (capacity.py's slot and load waits, win_run.sh's Windows slot),
 # why: left out of ready-total and ready-tests and shown as ready-wait. Rows with a run= word are already net of them
@@ -644,7 +642,7 @@ FLOW_ROWS = (
     ("land-merged-tree", "land", "merged-tree", "mode"),
     ("golden-warm", "golden-warm", "build", "mode"),
     ("wt-created", "wt", "created", ""),
-)
+) + golden_steps.ROWS  # why: lane T6a; a series per golden gate build step
 
 
 def flow_series(rows: list[list[str]]) -> dict[str, list[list]]:
@@ -787,7 +785,7 @@ FLOW_LABELS = {
     "wt-created": "Worktree created",
     "docs-checks": "Docs-only make ready, the quick checks (whole set)",
     "land-total": "Make land, start to merged",
-}
+} | golden_steps.LABELS
 
 
 def describe(sid: str) -> tuple[str, str]:

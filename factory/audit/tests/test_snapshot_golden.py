@@ -615,6 +615,31 @@ class IsolatedTest(unittest.TestCase):
         self.assertTrue(G.covers(site.inputs, "www/admin/x") and G.covers(site.inputs, "www/admin-feed/x"))
 
 
+class StepRowsTest(unittest.TestCase):
+    # why: lane T6a of wiki/projects/timings.md; a golden row per project step built, none for a reused or skipped one
+    def test_a_row_per_step_built_with_its_seconds_result_and_host(self) -> None:
+        shot = S.Snapshot(
+            "c" * 40,
+            steps=[
+                S.StepResult("outputs", "failed", why="no list"),
+                S.StepResult("site-data", "ok", 0, 41.6),
+                S.StepResult("site", "ok", 0, 0.0, why=G.REUSED),
+                S.StepResult("wiring-deck", "skipped", why="no plugin"),
+                S.StepResult("card-template", "failed", 1, 3.2),
+            ],
+        )
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"HART_TIMINGS_HOST": "mac"}):
+            os.environ.pop(G.run_progress.RUN_ENV, None)
+            log = Path(tmp) / "timings.tsv"
+            G.record_steps(shot, log)
+            rows = [r.split("\t") for r in log.read_text(encoding="utf-8").splitlines()]
+        self.assertEqual(
+            [["golden", "site-data", "42", "ok", "built"], ["golden", "card-template", "3", "failed", "built"]],
+            [r[1:6] for r in rows],
+        )
+        self.assertEqual(["commit=cccccccccccc", "host=mac"], rows[0][10].split())
+
+
 class ReadyGateTest(unittest.TestCase):
     def changed(self, *paths: str) -> Any:
         # why: default_golden reads the real HART contract; the diff and the base's golden.toml are planted
