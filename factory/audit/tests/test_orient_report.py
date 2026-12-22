@@ -531,3 +531,24 @@ class LoneBranchTest(Repo):  # why: LE-16, pushed lane branches with no worktree
         trees = OR.read_trees(WT)
         trees[0].ahead = None
         self.assertEqual(OB.lone_section(OR.git, trees, None, OR.OrientError), [])
+
+    def test_the_closed_pr_branch_count_follows_the_lone_branches_in_the_full_view_only(self):
+        self.pushed("gone", 1)
+        line = "Closed-PR branches on origin, no worktree: 2 safe to delete, 0 kept (as of 2026-12-22 14:00): x"
+        calls = []
+
+        def fake(cmd, timeout):
+            calls.append(cmd)
+            return (0, line + "\n", "") if cmd[-1] == "--summary" else (0, "", "")
+
+        with mock.patch.object(OR, "run", side_effect=fake):
+            out = OR.report(short=False, here="/")
+            short = OR.report(short=True, here="/")
+        at = out.index(line)
+        self.assertEqual(out[at - 1], "  agent/claude/gone, 1 ahead, last commit 2026-12-13 05:00, no open PR")
+        self.assertEqual(sum(c[-1] == "--summary" for c in calls), 1)
+        self.assertNotIn(line, short)
+        with mock.patch.object(OR, "run", return_value=(None, "", "timed out after 40 s")):
+            self.assertEqual(
+                OR.closed_branch_lines(), ["Closed-PR branches on origin: not read (timed out after 40 s)"]
+            )
