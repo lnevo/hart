@@ -604,10 +604,10 @@ def attempt_failed(root: Path, url: str) -> tuple[str, dict[str, bool]] | None:
 
 
 def fault_accepts(root: Path) -> list[Seen]:
-    import report_cards_ratchet as ratchet
+    import report_cards_gate as gate
 
     # why: an accept row with card "fault" and the fault key as its baseline closes that key from the end of its day
-    rows = ratchet.read_rows(root / "docs/report-cards/drops.csv")
+    rows = gate.read_rows(root / "docs/report-cards/drops.csv")
     return [
         Seen(f"{r.date}T23:59:59Z", "", None, r.baseline) for r in rows if r.card == "fault" and r.verdict == "accept"
     ]

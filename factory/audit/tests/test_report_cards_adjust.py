@@ -19,12 +19,11 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("factory/agent", "factory/audit", "factory/audit/tests")
 
 import report_cards_adjust as adjust  # noqa: E402
-import report_cards_cadence as cadence  # noqa: E402
 import report_cards_gate as gate  # noqa: E402
 import report_cards_v2 as v2  # noqa: E402
 
 # why: the module, not its classes, so unittest does not run the ratchet tests here too
-import test_report_cards_ratchet as rt  # noqa: E402
+import test_report_cards_record as rt  # noqa: E402
 
 DAY = date(2026, 12, 15)
 
@@ -141,10 +140,10 @@ class Points(unittest.TestCase):
 
     def test_a_drop_is_measured_against_the_last_scripted_point_not_a_lower_adjustment(self) -> None:
         v2.adjusted(self.ask(to=8.5))
-        # why: 8.75 is over the adjusted 8.5 but under the scripted 9.0, so it is a drop, not a new point
+        # why: 8.75 is over the adjusted 8.5 but under the scripted 9.0: recorded as measured, and a letter down
         done = self.record(rt.got(0.75))
-        self.assertEqual([], done.points)
-        self.assertEqual((8.75, 9.0), (done.drops[0].value, done.drops[0].last))
+        self.assertEqual(["data 8.75"], done.points)
+        self.assertEqual((8.75, 9.0), (done.drops[0]["value"], done.drops[0]["last"]))
 
     def test_last_scripted_skips_adjustments_and_needs_one_scripted_point(self) -> None:
         points = [self.base, {"method": "adjust", "value": 9.5}, {"method": "adjust", "value": 9.6}]
@@ -166,9 +165,8 @@ class Points(unittest.TestCase):
         table = json.loads(self.scores.read_text())["categories"][0].get("table") or {}
         self.assertNotIn("9.5", json.dumps(table))
 
-    def test_the_cadence_hold_and_the_gate_baseline_skip_the_adjustment(self) -> None:
+    def test_the_gate_baseline_skips_the_adjustment(self) -> None:
         v2.adjusted(self.ask(to=9.5))
-        self.assertEqual([], cadence.below_point(self.scores, {"data": {"value": 9.2, "incomplete": []}}))
         with mock.patch.object(gate, "show", return_value=self.scores.read_text()):
             self.assertEqual(
                 {"data": f"{self.prov['commit']}/{self.prov['measures']}/{self.digest}"},
@@ -243,13 +241,6 @@ class Points(unittest.TestCase):
         point = adjust.adjustment([self.base], self.ask(to=9.6))
         self.write([self.base, later, point])
         self.assertIn("is not the card's last scripted point before it", " ".join(self.verify()))
-
-    def test_the_drop_warning_compares_with_the_last_scripted_point(self) -> None:
-        # why: review of R65: an adjustment after the point never hides a cached drop
-        v2.adjusted(self.ask(to=9.8))
-        text = self.scores.read_text()
-        self.assertEqual(9.0, cadence.stored_point(text, "data"))
-        self.assertIsNone(cadence.stored_point('{"categories": [{"id": "data", "scores": []}]}', "data"))
 
     def test_adjust_refuses_to_run_in_the_main_checkout(self) -> None:
         with mock.patch.object(v2, "in_main_checkout", return_value=True), mock.patch("sys.stderr") as err:

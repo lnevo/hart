@@ -316,6 +316,16 @@ class Gate(unittest.TestCase):
         self.assertEqual(2, code, out.getvalue())
         prune.assert_not_called()  # why: a failed measure keeps the restored cache whole
 
+    def test_each_tracked_drop_row_is_valid_and_complete(self) -> None:
+        for row in gate.read_rows(hartlib.root.REPO_ROOT / "docs/report-cards/drops.csv"):
+            with self.subTest(row=row.date + " " + row.card):
+                self.assertRegex(row.date, r"^\d{4}-\d{2}-\d{2}$")
+                self.assertTrue(row.card and row.measures_fell and row.baseline and row.reason)
+
+    def test_a_row_with_an_unknown_verdict_is_refused(self) -> None:
+        with self.assertRaises(gate.DropsError):
+            gate.parse_rows(",".join(gate.COLUMNS) + "\n2026-12-09,data,x,b,open,why\n")
+
     def test_a_score_under_the_lowest_cutoff_has_a_floor_of_zero(self) -> None:
         self.assertEqual(0.0, gate.floor(5.9))
         self.assertEqual(9.6, gate.floor(9.6))
