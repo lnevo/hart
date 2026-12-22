@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import os
 import re
@@ -21,7 +22,7 @@ import hartlib.root  # noqa: E402
 from hartlib.core import paths  # noqa: E402
 from build_times_tests import TEST_CAP, TEST_DAYS, tests_summary  # noqa: E402,F401
 from build_times_util import iso, number, parse, seconds_between  # noqa: E402
-from build_times_waits import earlier, floor_day, land_dir, scrub, station_steps, wait_points  # noqa: E402
+from build_times_waits import earlier, floor_day, land_dir, land_runs, scrub, station_steps, wait_points  # noqa: E402
 import build_times_steps as steps_ci  # noqa: E402
 
 
@@ -50,6 +51,17 @@ JOB_DAYS = 14
 # why: the CI changes the owner asked to see on the timeline; each affects only the series of the source named (lane L11)
 EVENT_PRS = {2773: "CI", 2782: "CI"}
 JOB_NAME = re.compile(r"check shard (\d)/3|guards$")
+# why: the other jobs of check.yml, by exact name, each its own series (the shards and guards keep their own ids above)
+CI_JOBS: dict[
+    str, tuple[str, str]
+] = {}  # why: check.yml job name -> (series id, label), from the ci_job rows of build_times_series.csv
+# why: series computed from the log on every build: a point of an earlier feed inside the log's window is replaced by the rebuilt one, a point older than the log's first row (the log keeps 30 days) stays
+REBUILT = ("docs-checks",)
+HOSTS = (
+    "mac",
+    "windows",
+    "cloud",
+)  # why: the values of the host= word in a row's detail column (lane T1); rows without it are unknown
 READY_TOTAL_STEPS = ("start", "commit", "merge", "checks", "tests", "push", "gate", "pr")
 # why: D1220-2b96 A; the waits a make ready run spends (capacity.py's slot and load waits, win_run.sh's Windows slot),
 # why: left out of ready-total and ready-tests and shown as ready-wait. Rows with a run= word are already net of them
@@ -169,6 +181,8 @@ def job_points(jobs: list[list], ended: str) -> dict[str, list[list]]:
         if match:
             sid = f"ci-shard-{match.group(1)}" if match.group(1) else "ci-guards"
             found.setdefault(sid, []).append([completed or ended, secs])
+        elif name in CI_JOBS:
+            found.setdefault(CI_JOBS[name][0], []).append([completed or ended, secs])
     return found
 
 
@@ -651,8 +665,53 @@ def flow_series(rows: list[list[str]]) -> dict[str, list[list]]:
     return found
 
 
+DOCS_GAP = 120  # why: rows of one docs-only make ready sit seconds apart; a longer gap, another worktree, or a step seen twice, starts a new run
+
+
+def docs_series(rows: list[list[str]]) -> dict[str, list[list]]:
+    # why: the "docs" rows are the quick checks of a docs-only make ready, run side by side and stamped as each ends; one point per run with every step ok:
+    # why: [time of its last row, wall seconds (first row to last, plus the first step's own), mode]
+    found: list[list] = []
+    run: list[list[str]] = []
+
+    def close() -> None:
+        if run and all(c[4] == "ok" for c in run):
+            wall = (parse(run[-1][0]) - parse(run[0][0])).total_seconds() + float(run[0][3] or 0)
+            found.append([run[-1][0], int(wall)] + ([run[0][5]] if run[0][5] else []))
+
+    for cols in (c for c in rows if c[1] == "docs" and len(c) > 6):
+        gap = (parse(cols[0]) - parse(run[-1][0])).total_seconds() if run else 0
+        if run and (cols[6] != run[-1][6] or gap > DOCS_GAP or any(c[2] == cols[2] for c in run)):
+            close()
+            run = []
+        run.append(cols)
+    close()
+    return {"docs-checks": found}
+
+
+def land_total_series(land: Path | None) -> dict[str, list[list]]:
+    # why: make land from its start to the merge, every land that has a log (the older ones too); [time, seconds, PR]
+    return {"land-total": land_runs(land) if land else []}
+
+
+def host_index(rows: list[list[str]]) -> dict[str, str]:
+    # why: lane T2; the host of a row by its time, from the host= word of its detail column (index 10, lane T1); a row with no such word, a word that is not a host, or a time two hosts wrote in the same second, is left out (never guessed)
+    seen: dict[str, str | None] = {}
+    for cols in rows:
+        word = detail(cols).get("host", "")
+        if word in HOSTS:
+            seen[cols[0]] = word if seen.get(cols[0], word) == word else None
+    return {t: h for t, h in seen.items() if h}
+
+
+def with_hosts(points: list[list], index: dict[str, str]) -> list[list]:
+    # why: lane T2/T3; the host is a trailing string on the point ("mac", "windows" or "cloud"), after the time, the seconds and any extras (www/admin/build-times.js hostOf); added only when known, a point that has one keeps it
+    return [p if any(v in HOSTS for v in p[2:]) or p[0] not in index else [*p, index[p[0]]] for p in points]
+
+
 def local_series(rows: list[list[str]]) -> dict[str, list[list]]:
     return {
+        **docs_series(rows),
         **flow_series(rows),
         **ready_series(rows),
         **attempt_series(rows),
@@ -708,6 +767,14 @@ def with_affects(events: list[dict]) -> list[dict]:
 
 
 # why: lane H2; series the build-times page reads by id; their labels are the id in words
+ATTEMPT_LABELS = {
+    "ci-pr-runs": "PR check runs, passed and failed (every run, with its result)",
+    "ci-pr-wall": "PR checks, whole run (first queued to last job done)",
+    "ci-pr-slowest-shard": "PR checks, slowest of the three shards",
+    "ci-pr-queue-wait": "PR checks, wait for a runner before the first job",
+    "ready-attempts": "Make ready, every try (passed or stopped)",
+    "ready-golden-build": "Golden gate, the build itself (built or hit)",
+}
 ATTEMPT_SERIES = (
     "ci-pr-runs",
     "ci-pr-wall",
@@ -727,15 +794,20 @@ FLOW_LABELS = {
     "land-merged-tree": "Make land, the merged-tree guards (ran or hit)",
     "golden-warm": "Golden warm after a landing (built or hit)",
     "wt-created": "Worktree created",
+    "docs-checks": "Docs-only make ready, the quick checks (whole set)",
+    "land-total": "Make land, start to merged",
 }
 
 
 def describe(sid: str) -> tuple[str, str]:
-    steps = {**{sid_: label for sid_, label, _step in LOCAL_STEPS}, **FLOW_LABELS}
-    if sid in ATTEMPT_SERIES:
-        return sid.replace("-", " ").capitalize(), "CI" if sid.startswith("ci-") else "local log"
-    if sid in steps:
-        return steps[sid], "local log"
+    known = {
+        **{sid_: label for sid_, label, _step in LOCAL_STEPS},
+        **FLOW_LABELS,
+        **ATTEMPT_LABELS,
+        **dict(CI_JOBS.values()),
+    }
+    if sid in known:
+        return known[sid], "CI" if sid.startswith("ci-") else "local log"
     if sid.startswith("ci-shard-"):
         return f"CI shard {sid[-1]}/3", "CI"
     if sid == "ci-guards":
@@ -753,26 +825,15 @@ def describe(sid: str) -> tuple[str, str]:
     return f"Make {sid.split('-')[0]}, " + sid.split("-")[1], "local log"
 
 
-SERIES_IDS = (
-    "ci-pr",
-    "ci-time",
-    "ci-main",
-    "ci-shard-1",
-    "ci-shard-2",
-    "ci-shard-3",
-    "ci-guards",
-    "ready-total",
-    "ready-wait",
-    "ready-tests",
-    "ready-checks",
-    "ready-golden",
-    "panels-warm",
-    "panels-cold",
-    "static-warm",
-    "static-cold",
-    *ATTEMPT_SERIES,
-    "waits",
-)
+def _series_table() -> tuple[str, ...]:
+    # why: the feed's series ids in order (hand-kept, build_times_series.columns.csv describes it); a row with a ci_job is that job's series
+    with Path(__file__).with_name("build_times_series.csv").open(encoding="utf-8", newline="") as table:
+        rows = list(csv.DictReader(table))
+    CI_JOBS.update({r["ci_job"]: (r["id"], r["label"]) for r in rows if r["ci_job"]})
+    return tuple(r["id"] for r in rows)
+
+
+SERIES_IDS = _series_table()
 
 
 def earlier_points(out: Path) -> tuple[dict[str, list], dict[str, list]]:
@@ -786,6 +847,30 @@ def earlier_points(out: Path) -> tuple[dict[str, list], dict[str, list]]:
     return {}, {}
 
 
+def series_entry(
+    sid: str, earlier: tuple[dict, dict], now: tuple[dict, dict], hosts: dict[str, str], window: str | None = None
+) -> dict[str, Any] | None:
+    # why: one series of the feed from its earlier points and the ones just read ((points, cpu) each); None when it has no point
+    label, source = describe(sid)
+    # why: CI points are re-read from GitHub, local ones are kept from earlier builds when the log is not here
+    width = 1 if sid in NET_SERIES else 3 if sid == "waits" else 2
+    fresh = now[0].get(sid, [])
+    old = earlier[0].get(sid, [])
+    if sid in REBUILT and fresh and window:
+        old = [p for p in old if p[0] < window]
+    points = scrub(merge(old, fresh, keep_old=True, width=width))
+    if source == "local log":
+        points = with_hosts(points, hosts)
+    if not points:
+        return None
+    entry: dict[str, Any] = {"id": sid, "label": label, "source": source, "points": points}
+    if scope_of(sid):
+        entry["scope"] = scope_of(sid)
+    if seconds := merge_cpu(earlier[1].get(sid, []), now[1].get(sid, [])):
+        entry["cpu"] = seconds
+    return entry
+
+
 def build(out: Path, days: int, github: bool, log: Path | None, land: Path | None = None) -> dict:
     previous, previous_cpu = earlier_points(out)
     rows = log_rows(log)
@@ -794,21 +879,15 @@ def build(out: Path, days: int, github: bool, log: Path | None, land: Path | Non
     heads = pr_heads(landed_prs(rows), github)
     fresh = {**ci, **local_series(rows), "ci-time": ci_time_series(rows, ci, heads)}
     fresh["waits"] = wait_points(rows, ci.get("ci-pr-queue-wait", []), land)
+    fresh.update(land_total_series(land))
     cpu = cpu_series(rows)
-    series = []
+    hosts = host_index(rows)
     # why: the flow series come from FLOW_ROWS, not a second list
-    for sid in (*SERIES_IDS, *(row[0] for row in FLOW_ROWS)):
-        label, source = describe(sid)
-        # why: CI points are re-read from GitHub, local ones are kept from earlier builds when the log is not here
-        width = 1 if sid in NET_SERIES else 3 if sid == "waits" else 2
-        points = scrub(merge(previous.get(sid, []), fresh.get(sid, []), keep_old=True, width=width))
-        if points:
-            entry: dict[str, Any] = {"id": sid, "label": label, "source": source, "points": points}
-            if scope_of(sid):
-                entry["scope"] = scope_of(sid)
-            if seconds := merge_cpu(previous_cpu.get(sid, []), cpu.get(sid, [])):
-                entry["cpu"] = seconds
-            series.append(entry)
+    ids = (*SERIES_IDS, *(row[0] for row in FLOW_ROWS))
+    entries = (
+        series_entry(sid, (previous, previous_cpu), (fresh, cpu), hosts, rows[0][0] if rows else None) for sid in ids
+    )
+    series = [entry for entry in entries if entry]
     steps = panel_steps(rows) if rows else None
     if steps is None:
         try:

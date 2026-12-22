@@ -3,6 +3,7 @@
 import json
 import sys
 import tempfile
+import time
 import unittest
 from datetime import UTC, datetime
 from pathlib import Path
@@ -673,3 +674,65 @@ class WaitsAndStationSteps(unittest.TestCase):
         self.assertEqual(got["checks"]["ai-speak"], [["2026-12-20T10:00:00Z", 4]])
         self.assertEqual(got["unit"]["golden"], [["2026-12-20T10:00:00Z", 9]])
         self.assertNotIn("x", got["checks"])
+
+    def test_a_point_gets_its_host_as_a_trailing_string_only_when_the_detail_names_one(self) -> None:
+        def row(t: str, host: str) -> list[str]:
+            return [t, "static", "run", "9", "ok", "warm", "wt", "static", "", "", host, ""]
+
+        rows = [
+            row("2026-12-20T10:00:00Z", "run=1 host=windows"),
+            row("2026-12-20T10:00:01Z", "run=1"),  # why: no host= word: unknown
+            row("2026-12-20T10:00:02Z", "host=mac"),
+            row("2026-12-20T10:00:02Z", "host=cloud"),  # why: two hosts, one second: unknown
+            row("2026-12-20T10:00:03Z", "host=laptop"),  # why: not a host
+        ]
+        index = feed.host_index(rows)
+        self.assertEqual(index, {"2026-12-20T10:00:00Z": "windows"})
+        pts = [["2026-12-20T10:00:00Z", 9], ["2026-12-20T10:00:01Z", 9], ["2026-12-20T10:00:00Z", 9, "mac"]]
+        got = feed.with_hosts(pts, index)
+        self.assertEqual(got, [["2026-12-20T10:00:00Z", 9, "windows"], pts[1], pts[2]])
+
+    def test_a_docs_run_is_its_wall_time_and_a_land_is_read_from_its_log(self) -> None:
+        def row(t: str, s: str, wt: str = "a") -> list[str]:
+            return [t, "docs", "step" + s, s, "ok", "cold", wt]
+
+        rows = [row("2026-12-20T10:00:05Z", "5"), row("2026-12-20T10:00:15Z", "2"), row("2026-12-20T11:00:00Z", "1")]
+        self.assertEqual(
+            feed.docs_series(rows)["docs-checks"],
+            [["2026-12-20T10:00:15Z", 15, "cold"], ["2026-12-20T11:00:00Z", 1, "cold"]],
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "7.result").write_text('{"code": 0, "at": 1795856604}')
+            (Path(tmp) / "7.log").write_text("2026-11-28 03:50:44 make land PR=7: ticket 1\n")
+            got = feed.land_total_series(Path(tmp))["land-total"]
+        self.assertEqual(got[0][2], 7)
+        self.assertGreater(got[0][1], 0)
+
+    def test_back_to_back_docs_runs_and_a_retried_land_are_split_right(self) -> None:
+        def row(t: str, step: str) -> list[str]:
+            return [t, "docs", step, "1", "ok", "cold", "a"]
+
+        rows = [row("2026-12-20T10:00:00Z", "x"), row("2026-12-20T10:00:02Z", "y"), row("2026-12-20T10:00:20Z", "x")]
+        self.assertEqual(len(feed.docs_series(rows)["docs-checks"]), 2)
+        with tempfile.TemporaryDirectory() as tmp:
+            end = 1795856604
+            # why: the log's times are local (make land writes them with the shell's date), so they follow the epoch through the machine's zone
+            local = lambda at: time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(at))  # noqa: E731
+            (Path(tmp) / "9.result").write_text(f'{{"code": 0, "at": {end}}}')
+            (Path(tmp) / "9.log").write_text(
+                f"{local(end - 90000)} make land PR=9\nfailed\n{local(end - 3000)} make land PR=9\nok\n"
+            )
+            got = feed.land_total_series(Path(tmp))["land-total"]
+        self.assertLess(got[0][1], 3600)
+
+    def test_every_series_has_a_plain_label(self) -> None:
+        for sid in feed.ATTEMPT_SERIES:
+            self.assertNotEqual(feed.describe(sid)[0], sid.replace("-", " ").capitalize())
+
+    def test_a_rebuilt_series_keeps_points_older_than_the_log_and_replaces_the_ones_inside_it(self) -> None:
+        old = [["2026-11-01T00:00:00Z", 30, "cold"], ["2026-12-15T00:00:00Z", 999, "cold"]]
+        new = [["2026-12-15T00:00:00Z", 20, "cold"]]
+        entry = feed.series_entry(
+            "docs-checks", ({"docs-checks": old}, {}), ({"docs-checks": new}, {}), {}, "2026-12-01T00:00:00Z"
+        )
+        self.assertEqual(entry["points"], [old[0], new[0]])
