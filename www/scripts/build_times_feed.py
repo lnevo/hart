@@ -571,6 +571,8 @@ def merge_cpu(old: list[list], new: list[list]) -> list[list]:
 
 def attempt_series(rows: list[list[str]]) -> dict[str, list[list]]:
     # why: lane H2; one point per real make ready run, passed or not: [time, seconds, ok|failed, PR, attempt]
+    # why: attempt is the pr row's tries (time_to_land.note_pr: pushes after a failed run or a red check, since
+    # why: 12-22); rows before then counted every push, and the row's pushes= word holds that figure now
     # why: a run whose start stopped (mode refused; before the mode column, a failed start) is not an attempt
     found: dict[str, list[list]] = {"ready-attempts": [], "ready-golden-build": []}
     for group in ready_runs(rows):

@@ -67,9 +67,28 @@ class Recorders(unittest.TestCase):
         self.assertEqual(T.detail_of(cols(self.log)[-1]).get("attempt"), "1")
         self.assertIn("first", T.detail_of(cols(self.log)[-1]))
         T.note_pr(7, log=self.log)
-        self.assertIn("attempt=2", P.PENDING["ready:pr"][1])
+        self.assertIn("attempt=1 pushes=2", P.PENDING["ready:pr"][1])
         runs, bad = timings.parse_log(self.log.read_text(encoding="utf-8"))
         self.assertEqual((bad, len(runs)), (0, 3))
+
+    def test_a_review_fix_push_is_not_a_try_but_a_push_after_a_failed_run_or_a_red_check_is(self) -> None:
+        def push(after_red: bool = False) -> dict[str, str]:
+            T.note_pr(8, log=self.log, after_red=after_red)
+            P.record("ready", "pr", 1, "ok", self.log)
+            return T.detail_of(cols(self.log)[-1])
+
+        P.record("ready", "start", 3, "ok", self.log)
+        self.assertEqual((push()["attempt"], push().get("retry")), ("1", None))  # first push, then a review fix
+        P.record("ready", "start", 3, "ok", self.log)
+        P.record("ready", "commit", 9, "failed", self.log)  # a make ready that stopped
+        P.record("ready", "start", 3, "ok", self.log)
+        row = push()
+        self.assertEqual((row["attempt"], row["pushes"], row["retry"]), ("2", "3", "1"))
+        P.record("ready", "start", 3, "ok", self.log)
+        self.assertEqual(push(after_red=True)["attempt"], "3")  # the PR's check was red before this push
+        P.record("ready", "start", 3, "ok", self.log)
+        row = push()
+        self.assertEqual((row["attempt"], row["pushes"]), ("3", "5"))
 
     def test_the_first_start_is_kept_across_attempts_and_stops_at_another_pr(self) -> None:
         rows = [

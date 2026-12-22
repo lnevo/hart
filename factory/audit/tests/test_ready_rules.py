@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -47,7 +48,7 @@ class PrText(ReadyCase):
         for path, why in (
             (self.wt / ".env.local", "never a private"),
             (self.wt / "key", "never a private"),
-            (Path.home() / ".ssh/id_rsa", "outside"),
+            (Path.home() / ".ssh/id_rsa", "never a private"),
             (self.wt / "missing.md", "cannot read"),
         ):
             with self.subTest(path=path):
@@ -55,6 +56,21 @@ class PrText(ReadyCase):
                     path.write_text("SECRET=1\n")
                 with self.assertRaisesRegex(R.ReadyError, why):
                     R.read_body_file(self.wt, str(path))
+
+    def test_a_relative_body_file_in_the_main_checkouts_claude_folder_is_read(self) -> None:
+        # why: 12-22: a body file written to the main checkout's .claude/progress/ refused the start from the worktree
+        note = self.main / ".claude/progress/body.md"
+        note.parent.mkdir(parents=True, exist_ok=True)
+        note.write_text("From the main checkout.\n")
+        self.assertEqual("From the main checkout.\n", R.read_body_file(self.wt, ".claude/progress/body.md"))
+        (self.wt / ".claude/progress").mkdir(parents=True, exist_ok=True)
+        (self.wt / ".claude/progress/body.md").write_text("Worktree first.\n")
+        self.assertEqual("Worktree first.\n", R.read_body_file(self.wt, ".claude/progress/body.md"))
+        with self.assertRaisesRegex(R.ReadyError, "no such file at " + re.escape(f"{self.wt.resolve()}/gone.md or ")):
+            R.read_body_file(self.wt, "gone.md")
+        outside = Path.home() / "outside-note.md"
+        with self.assertRaisesRegex(R.ReadyError, r"outside .*cp .*outside-note.md /tmp/ and give BODY_FILE=/tmp/"):
+            R.read_body_file(self.wt, str(outside))
 
 
 class Branches(ReadyCase):
