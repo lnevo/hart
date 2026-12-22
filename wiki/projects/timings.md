@@ -8,12 +8,12 @@ Owner order, 2026-12-22: "fill all the timings". Every gap in the build times on
 
 | Id | What | Owner agent | State |
 |----|------|-------------|-------|
-| T1 | The log's `via` column (column 8) filled with `mac`, `windows` or `cloud`; test isolation so tests never write the real log | process-engineer | open |
-| T2 | This inventory; every gap whose raw data exists filled in the feed; plain labels for series 16-21; a per-point host from `via` | site-builder | done, PR below |
+| T1 | A `host=` word in the log's detail column; test isolation so tests never write the real log | process-engineer | open |
+| T2 | This inventory; every gap whose raw data exists filled in the feed; plain labels for series 16-21; a per-point host from the detail column's `host=` word | site-builder | done, PR below |
 | T3 | Platform filter on the page (`hostOf()` in `www/admin/build-times.js`) | site-builder | #3040 |
 | T4 | Timing trees and new instrumentation: the items under "Needs a timer" | open, after T2 | open |
 
-Host in the feed: a point carries `"mac"`, `"windows"` or `"cloud"` as a trailing string after its time, seconds and extras, added only when the row's `via` word names one. Rows before T1 hold other words (`ready`, `static`, `check.sh`) or nothing, so those points have no host. CI series are GitHub runs and carry none.
+Host in the feed: a point carries `"mac"`, `"windows"` or `"cloud"` as a trailing string after its time, seconds and extras, added only when the row's detail column (index 10) has a `host=mac`, `host=windows` or `host=cloud` word. The `via` column keeps `ready`, `static` and `check.sh`. Rows without the word have no host. CI series are GitHub runs and carry none.
 
 ## Inventory (feed of 2026-12-22)
 

@@ -674,12 +674,16 @@ class WaitsAndStationSteps(unittest.TestCase):
         self.assertEqual(got["unit"]["golden"], [["2026-12-20T10:00:00Z", 9]])
         self.assertNotIn("x", got["checks"])
 
-    def test_a_point_gets_its_host_as_a_trailing_string_only_when_the_via_column_names_one(self) -> None:
+    def test_a_point_gets_its_host_as_a_trailing_string_only_when_the_detail_names_one(self) -> None:
+        def row(t: str, host: str) -> list[str]:
+            return [t, "static", "run", "9", "ok", "warm", "wt", "static", "", "", host, ""]
+
         rows = [
-            ["2026-12-20T10:00:00Z", "static", "run", "9", "ok", "warm", "wt", "windows"],
-            ["2026-12-20T10:00:01Z", "static", "run", "9", "ok", "warm", "wt", "static"],  # why: an old via word, not a host
-            ["2026-12-20T10:00:02Z", "static", "run", "9", "ok", "warm", "wt", "mac"],
-            ["2026-12-20T10:00:02Z", "static", "run", "9", "ok", "warm", "wt", "cloud"],  # why: two hosts, one second: unknown
+            row("2026-12-20T10:00:00Z", "run=1 host=windows"),
+            row("2026-12-20T10:00:01Z", "run=1"),  # why: no host= word: unknown
+            row("2026-12-20T10:00:02Z", "host=mac"),
+            row("2026-12-20T10:00:02Z", "host=cloud"),  # why: two hosts, one second: unknown
+            row("2026-12-20T10:00:03Z", "host=laptop"),  # why: not a host
         ]
         index = feed.host_index(rows)
         self.assertEqual(index, {"2026-12-20T10:00:00Z": "windows"})
