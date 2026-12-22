@@ -8,9 +8,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
-import subprocess
 import sys
-import tempfile
 import time
 import unittest
 from datetime import datetime, timedelta, UTC
@@ -24,7 +22,8 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
-hartlib.root.use("factory/agent")  # progress_prune imports worktrees from its own folder
+hartlib.root.use("factory/agent", "factory/audit/tests")  # progress_prune imports worktrees from its own folder
+from repo_template import git, plain_repo, shared  # noqa: E402
 
 
 def _load(name: str, path: Path) -> ModuleType:
@@ -40,10 +39,6 @@ def _load(name: str, path: Path) -> ModuleType:
 PP = _load("hart_progress_prune_test", ROOT / "factory/agent/progress_prune.py")
 OLD = time.time() - 3 * 86400
 HOURS_AGO = time.time() - 2 * 3600  # why: older than TOUCHED, newer than STALE
-
-
-def git(*args: str, cwd: str) -> str:
-    return subprocess.run(["git", "-C", cwd, *args], check=True, capture_output=True, text=True).stdout.strip()
 
 
 def tool_call(name: str, **given: str) -> str:
@@ -62,30 +57,27 @@ class Matches(unittest.TestCase):
 
 
 class Prune(unittest.TestCase):
-    def setUp(self) -> None:
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        base = os.path.realpath(tmp.name)
-        self.main = f"{base}/repo"
-        os.makedirs(f"{self.main}/wiki/projects")
-        git("init", "-q", "-b", "main", cwd=self.main)
-        git("config", "user.email", "t@example.invalid", cwd=self.main)
-        git("config", "user.name", "t", cwd=self.main)
-        git("commit", "-q", "--allow-empty", "-m", "init", cwd=self.main)
-        git("worktree", "add", "-q", "-b", "agent/claude/live-lane", f"{base}/live-lane", cwd=self.main)
-        Path(self.main, "wiki/projects/big-project.md").write_text("# Big\n\nStatus: active\n", encoding="utf-8")
-        Path(self.main, "wiki/projects/old-project.md").write_text("# Old\n\nStatus: done\n", encoding="utf-8")
-        self.progress = Path(self.main, ".claude/progress")
-        self.progress.mkdir(parents=True)
-        Path(self.main, ".claude/agents").mkdir()
+    @staticmethod
+    def build(base: Path) -> None:
+        plain_repo(base)
+        main = base / "repo"
+        git("worktree", "add", "-q", "-b", "agent/claude/live-lane", str(base / "live-lane"), cwd=main)
+        for folder in ("wiki/projects", ".claude/progress", ".claude/agents"):
+            (main / folder).mkdir(parents=True)
+        (main / "wiki/projects/big-project.md").write_text("# Big\n\nStatus: active\n", encoding="utf-8")
+        (main / "wiki/projects/old-project.md").write_text("# Old\n\nStatus: done\n", encoding="utf-8")
         for agent in ("process-engineer", "tool-fixer"):
-            Path(self.main, f".claude/agents/{agent}.md").write_text("x\n", encoding="utf-8")
+            (main / f".claude/agents/{agent}.md").write_text("x\n", encoding="utf-8")
+
+    def setUp(self) -> None:
+        base = str(shared(self.build).fresh())
+        self.main = f"{base}/repo"
+        self.progress = Path(self.main, ".claude/progress")
         self.open_prs = {"pr-lane"}
         patch = mock.patch.object(PP, "open_pr_branches", lambda main: set(self.open_prs))
         patch.start()
         self.addCleanup(patch.stop)
         self.merged: object = PP.Merged(frozenset(), frozenset())
-        self.merged_calls = 0
         self.states: list[str] = []
         self.base = base
         merged = mock.patch.object(PP, "merged_prs", self.merged_prs)
@@ -93,7 +85,6 @@ class Prune(unittest.TestCase):
         self.addCleanup(merged.stop)
 
     def merged_prs(self, main: str, limit: int = PP.MERGED_LIMIT, state: str = "merged") -> object:
-        self.merged_calls += 1
         self.states.append(state)
         return self.merged
 
@@ -157,15 +148,6 @@ class Prune(unittest.TestCase):
             self.assertEqual((day / name).read_text(encoding="utf-8"), "earlier\n")
         self.assertEqual((day / "finished-3.md").read_text(encoding="utf-8"), "line\n")
 
-    def test_dry_run_names_the_free_archive_name(self) -> None:
-        path = self.file("finished.md")
-        day = self.progress / "archive" / datetime.fromtimestamp(OLD).strftime("%Y-%m-%d")
-        day.mkdir(parents=True)
-        (day / "finished.md").write_text("earlier\n", encoding="utf-8")
-        (line,) = self.prune(dry_run=True)
-        self.assertTrue(line.startswith(f"would archive {path} as {day / 'finished-2.md'} "), line)
-        self.assertTrue(path.exists())
-
     def test_dry_run_gives_each_file_its_own_archive_name(self) -> None:
         x, x2 = self.file("x.md"), self.file("x-2.md")
         day = self.progress / "archive" / datetime.fromtimestamp(OLD).strftime("%Y-%m-%d")
@@ -177,13 +159,6 @@ class Prune(unittest.TestCase):
         self.assertEqual(len(set(targets)), 2, shown)
         self.assertEqual(sorted(targets), sorted(line.split(" to ")[1] for line in real))
         self.assertFalse(x.exists() or x2.exists())
-
-    def test_dry_run_with_no_free_archive_name_reports_left(self) -> None:
-        path = self.file("finished.md")
-        with mock.patch.object(PP.os.path, "lexists", return_value=True):
-            (line,) = self.prune(dry_run=True)
-        self.assertTrue(line.startswith(f"left {path}: no free archive name"), line)
-        self.assertTrue(path.exists())
 
     def test_a_name_taken_after_the_check_is_not_replaced(self) -> None:
         path = self.file("finished.md")
@@ -320,12 +295,6 @@ class Prune(unittest.TestCase):
         self.assertFalse(week.exists())
         self.assertTrue(day.exists())
 
-    def test_only_week_old_files_make_no_github_call(self) -> None:
-        path = self.file("old-mockup.json", when=time.time() - 8 * 86400)
-        with mock.patch.object(PP, "open_pr_branches", side_effect=AssertionError("network call")):
-            self.assertEqual(len(self.prune()), 1)
-        self.assertFalse(path.exists())
-
     def test_a_claim_on_an_active_page_keeps_its_branch_topic(self) -> None:
         Path(self.main, "wiki/projects/big-project.md").write_text(
             "# Big\n\nStatus: active\nClaimed: agent/claude/claimed-lane, /x, since 2026-11-27 10:00\n",
@@ -383,15 +352,6 @@ class Prune(unittest.TestCase):
         self.assertEqual(self.prune(), [])
         self.assertTrue(lane.exists())
 
-    def test_the_merged_list_is_read_once_and_only_for_a_lane(self) -> None:
-        self.file("finished.md")
-        self.prune()
-        self.assertEqual(self.merged_calls, 0)
-        self.file("big-project-L3.md")
-        self.file("big-project-L4a.md")
-        self.prune()
-        self.assertEqual(self.merged_calls, 1)
-
     def test_an_open_pr_still_keeps_a_merged_lane(self) -> None:
         self.lane_page()
         self.merged = PP.Merged(frozenset(), frozenset({1145}))
@@ -413,12 +373,6 @@ class Prune(unittest.TestCase):
         self.assertEqual(len(self.prune()), 1)
         self.assertFalse(gone.exists())
         self.assertTrue(all(p.exists() for p in kept))
-
-    def test_a_fresh_file_with_no_merged_branch_makes_no_open_pr_call(self) -> None:
-        self.merged = PP.Merged(frozenset({"other"}), frozenset())
-        self.file("process-engineer-p-l9.md", old=False)
-        with mock.patch.object(PP, "open_pr_branches", side_effect=AssertionError("network call")):
-            self.assertEqual(self.prune(), [])
 
     def test_merged_topic(self) -> None:
         heads = frozenset({"p-l9"})

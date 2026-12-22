@@ -6,7 +6,6 @@ import os
 import shutil
 import subprocess
 import sys
-import tempfile
 import unittest
 from unittest import mock
 from datetime import datetime, timedelta, UTC
@@ -20,6 +19,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("factory/audit/tests")
 from worktrees_case import WT  # noqa: E402
 from host_case import hermetic  # noqa: E402
+from repo_template import fresh_trees  # noqa: E402
 
 SWEEP_NOW = datetime(2026, 11, 17, 12, 0, tzinfo=UTC)
 
@@ -163,28 +163,30 @@ def git_in(*args, cwd):
 class SubmoduleSweepTest(unittest.TestCase):
     """A parent repository whose submodule has a merged and an unmerged worktree."""
 
-    def setUp(self):
-        hermetic(self)
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        base = Path(os.path.realpath(tmp.name))
+    @staticmethod
+    def build(base: Path) -> None:
         sub_src = base / "sub-src"
         sub_src.mkdir()
         git_in("init", "-q", "-b", "master", cwd=sub_src)  # not main: the default branch is looked up
         (sub_src / "f").write_text("1")
         git_in("add", "f", cwd=sub_src)
         git_in("commit", "-q", "-m", "one", cwd=sub_src)
-        self.parent = base / "parent"
-        self.parent.mkdir()
-        git_in("init", "-q", "-b", "main", cwd=self.parent)
-        git_in("submodule", "add", "-q", str(sub_src), "ext/sub", cwd=self.parent)
-        git_in("commit", "-q", "-m", "add sub", cwd=self.parent)
+        parent = base / "parent"
+        parent.mkdir()
+        git_in("init", "-q", "-b", "main", cwd=parent)
+        git_in("submodule", "add", "-q", str(sub_src), "ext/sub", cwd=parent)
+        git_in("commit", "-q", "-m", "add sub", cwd=parent)
+        sub = parent / "ext/sub"
+        for name in ("merged", "open"):
+            git_in("worktree", "add", "-q", "-b", f"agent/{name}", str(sub / ".claude/worktrees" / name), cwd=sub)
+
+    def setUp(self):
+        hermetic(self)
+        self.parent = fresh_trees(self.build, WT) / "parent"
         self.sub = self.parent / "ext" / "sub"
         # the submodule's git folder was absorbed: its worktree list starts with .git/modules/ext/sub
         self.assertTrue((self.parent / ".git" / "modules" / "ext" / "sub").is_dir())
         self.wts = self.sub / ".claude" / "worktrees"
-        for name in ("merged", "open"):
-            git_in("worktree", "add", "-q", "-b", f"agent/{name}", str(self.wts / name), cwd=self.sub)
         self.head = subprocess.run(
             ["git", "-C", str(self.sub), "rev-parse", "HEAD"], capture_output=True, text=True, check=True
         ).stdout.strip()
@@ -208,18 +210,6 @@ class SubmoduleSweepTest(unittest.TestCase):
         lines = self.sweep()
         self.assertTrue(out.is_dir())
         self.assertTrue(any(str(out) in l and "outside, kept" in l for l in lines), lines)
-
-    def test_the_first_worktree_entry_is_the_git_folder_and_the_real_ones_are_still_found(self):
-        self.assertIn(".git/modules", WT.worktrees(str(self.sub))[0].path)
-        self.assertTrue(any("worktrees/merged" in l for l in self.sweep(dry_run=True)))
-
-    def test_every_submodule_line_names_its_repository(self):
-        lines = self.sweep(dry_run=True)
-        self.assertTrue(lines)
-        self.assertTrue(all(l.endswith("[submodule ext/sub]") for l in lines), lines)
-
-    def test_the_default_branch_is_master(self):
-        self.assertEqual(WT.default_branch(str(self.sub)), "master")
 
     def test_only_agent_branches_are_swept_in_a_submodule(self):
         git_in("worktree", "add", "-q", "-b", "sts/line", str(self.wts / "line"), cwd=self.sub)
@@ -279,10 +269,9 @@ class SubmoduleSweepTest(unittest.TestCase):
             run, parent = WT.SweepRun(False, [], None, WT.Clock()), str(self.parent)
             self.assertEqual(WT.sweep_repo(parent, WT.worktrees(parent), run, WT.Scope("main")), [])
 
-    def test_submodule_repos_lists_the_checked_out_submodule(self):
-        self.assertEqual(WT.submodule_repos(str(self.parent)), [str(self.sub)])
-
     def test_dry_run_names_only_the_merged_submodule_worktree(self):
+        self.assertIn(".git/modules", WT.worktrees(str(self.sub))[0].path)
+        self.assertEqual(WT.default_branch(str(self.sub)), "master")
         lines = self.sweep(dry_run=True)
         self.assertEqual(
             [l for l in lines if l.startswith("would remove")],

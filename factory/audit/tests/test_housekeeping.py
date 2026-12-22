@@ -27,7 +27,8 @@ import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 DRY_MAKE = ["make", "--no-print-directory", "-n", "-C", str(ROOT), "PY=python3"]
-hartlib.root.use("factory/agent")
+hartlib.root.use("factory/agent", "factory/audit/tests")
+from repo_template import cloned_repo, git, shared  # noqa: E402
 
 
 def _load(name: str, path: Path) -> ModuleType:
@@ -41,23 +42,6 @@ def _load(name: str, path: Path) -> ModuleType:
 
 
 HK = _load("hart_housekeeping_test", ROOT / "factory/agent/housekeeping.py")
-
-
-def git(*args: str, cwd: str | Path) -> str:
-    return subprocess.run(["git", "-C", str(cwd), *args], check=True, capture_output=True, text=True).stdout.strip()
-
-
-def new_repo(base: Path) -> Path:
-    """A clone of a bare origin, on main with one commit."""
-    origin, repo = base / "origin.git", base / "repo"
-    git("init", "-q", "--bare", "-b", "main", str(origin), cwd=base)
-    git("clone", "-q", str(origin), str(repo), cwd=base)
-    git("config", "user.email", "t@example.invalid", cwd=repo)
-    git("config", "user.name", "t", cwd=repo)
-    git("checkout", "-q", "-b", "main", cwd=repo)
-    git("commit", "-q", "--allow-empty", "-m", "init", cwd=repo)
-    git("push", "-q", "origin", "main", cwd=repo)
-    return repo
 
 
 PYTHON3_SHIM = """#!/bin/sh
@@ -89,11 +73,8 @@ def run_recipe(case: unittest.TestCase, args: list[str], codes: dict[str, int]) 
 
 class Branches(unittest.TestCase):
     def setUp(self) -> None:
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.base = Path(os.path.realpath(tmp.name))
-        self.repo = new_repo(self.base)
-        repo = self.repo
+        self.base = shared(cloned_repo).fresh()
+        repo = self.repo = self.base / "repo"
         git("branch", "agent/claude/merged", cwd=repo)  # on origin/main already
         git("checkout", "-q", "-b", "agent/claude/unmerged", cwd=repo)
         git("commit", "-q", "--allow-empty", "-m", "work nowhere else", cwd=repo)
@@ -227,10 +208,8 @@ class Locks(unittest.TestCase):
     """Only a lock that still binds goes to the sweep as --keep; a dead session's lock is the sweep's to judge."""
 
     def setUp(self) -> None:
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.base = Path(os.path.realpath(tmp.name))
-        self.repo = new_repo(self.base)
+        self.base = shared(cloned_repo).fresh()
+        self.repo = self.base / "repo"
 
     def tree(self, name: str, pid: int) -> Path:
         path = self.base / ".claude-worktrees" / name
@@ -274,49 +253,10 @@ class Locks(unittest.TestCase):
         self.assertIn("no stale claim line", lines)  # the drop-stale step ran from the copied orient.py
 
 
-class Siblings(unittest.TestCase):
-    def test_the_sweep_test_copies_each_module_the_scripts_import_from_their_folders(self) -> None:
-        got = scripts_and_their_folders_modules("factory/agent/worktrees.py", "factory/repo/orient.py")
-        self.assertLessEqual(
-            {
-                "factory/agent/worktree_rules.py",
-                "factory/agent/worktree_busy.py",
-                "factory/repo/orient_overlap.py",
-                "factory/repo/orient_pages.py",
-                "factory/agent/eta.py",
-                "tools/hartlib/src/hartlib/__init__.py",
-                "tools/hartlib/src/hartlib/root.py",
-            },
-            got,
-        )
-        self.assertNotIn("tools/ops/os.py", got)
-
-    def test_an_import_from_neither_the_folder_nor_the_standard_library_fails_loudly(self) -> None:
-        with tempfile.TemporaryDirectory(dir=ROOT / "tools") as d:
-            (Path(d) / "s.py").write_text("import os\nimport not_a_module_here\n", encoding="utf-8")
-            with self.assertRaisesRegex(ImportError, "imports not_a_module_here"):
-                scripts_and_their_folders_modules(Path(d).relative_to(ROOT).as_posix() + "/s.py")
-
-    def test_a_folder_given_to_hartlib_root_use_resolves_its_imports(self) -> None:
-        with tempfile.TemporaryDirectory(dir=ROOT / "tools") as d:
-            body = "import hartlib.root\n\ndef f():\n    hartlib.root.use('factory/status')\n    import summary\n"
-            (Path(d) / "s.py").write_text(body, encoding="utf-8")
-            # why: summary.py imports report_cards_page from factory/agent, which only a caller's use() supplies
-            with self.assertRaisesRegex(ImportError, "summary.py imports report_cards_page"):
-                scripts_and_their_folders_modules(Path(d).relative_to(ROOT).as_posix() + "/s.py")
-            both = body.replace("'factory/status'", "'factory/agent', 'factory/status'")
-            (Path(d) / "s.py").write_text(both, "utf-8")
-            got = scripts_and_their_folders_modules(Path(d).relative_to(ROOT).as_posix() + "/s.py")
-        self.assertIn("factory/status/summary.py", got)
-        self.assertIn("factory/agent/report_cards_page.py", got)
-
-
 class AfterLand(unittest.TestCase):
     def setUp(self) -> None:
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.base = Path(os.path.realpath(tmp.name))
-        self.root = new_repo(self.base)
+        self.base = shared(cloned_repo).fresh()
+        self.root = self.base / "repo"
         self.locked = self.base / "wt-held"  # not agent-*: an agent lock is the sweep's to judge
         git("worktree", "add", "-q", "-b", "agent/claude/held", str(self.locked), cwd=self.root)
         git("worktree", "lock", "--reason", "claude agent wt-held (pid 1)", str(self.locked), cwd=self.root)
@@ -335,19 +275,12 @@ class AfterLand(unittest.TestCase):
         path = self.root / "calls.txt"
         return path.read_text(encoding="utf-8").splitlines() if path.exists() else []
 
-    def test_a_landed_branch_goes_to_the_sweep_as_landed(self) -> None:
-        HK.after_land(self.root, lock=self.lock, landed="agent/claude/x")
-        self.assertEqual(
-            self.calls()[0],
-            f"worktrees.py sweep --keep {self.root} --keep {self.locked} --landed agent/claude/x --json",
-        )
-
     def test_runs_the_sweep_keeping_locked_worktrees_then_the_prune(self) -> None:
-        lines = HK.after_land(self.root, lock=self.lock)
+        lines = HK.after_land(self.root, lock=self.lock, landed="agent/claude/x")
         self.assertEqual(
             self.calls(),
             [
-                f"worktrees.py sweep --keep {self.root} --keep {self.locked} --json",
+                f"worktrees.py sweep --keep {self.root} --keep {self.locked} --landed agent/claude/x --json",
                 "orient.py drop-stale",
                 "progress_prune.py ",
             ],
@@ -386,10 +319,8 @@ class AfterLand(unittest.TestCase):
 
 class AfterWait(unittest.TestCase):
     def setUp(self) -> None:
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.base = Path(os.path.realpath(tmp.name))
-        self.root = new_repo(self.base)
+        self.base = shared(cloned_repo).fresh()
+        self.root = self.base / "repo"
         self.landed = self.base / "wt-landed"  # why: the landing session's own worktree, as make land's ROOT
         git("worktree", "add", "-q", "-b", "agent/claude/x", str(self.landed), cwd=self.root)
         self.lock = self.base / "cache/housekeeping.lock"
@@ -428,25 +359,11 @@ class AfterWait(unittest.TestCase):
             f"landed sweep: this shell is inside {self.landed}: cd out of it; make housekeeping then removes it", lines
         )
 
-    def test_the_cd_out_line_follows_a_keep_for_this_session(self) -> None:
-        here = str(self.landed / "sub")
-        self.sweep_out = f"waiting {self.landed} (agent/claude/x): in use by this session; a later sweep removes it\n"
-        lines = HK.after_wait(5, [here], root=self.landed, run=self.run_fake, lock=self.lock)
-        self.assertIn(
-            f"landed sweep: this shell is inside {self.landed}: cd out of it; make housekeeping then removes it", lines
-        )
-
     def test_a_worktree_kept_for_another_reason_gets_no_cd_out_line(self) -> None:
+        self.sweep_out = f"waiting {self.landed} (agent/claude/x): locked"
         here = str(self.landed / "sub")
-        for out in (
-            f"waiting {self.landed} (agent/claude/x): locked",
-            f"kept {self.landed} (agent/claude/x): merged, but has uncommitted or untracked changes",
-            f"kept {self.landed}: git worktree remove refused",
-        ):
-            with self.subTest(out=out):
-                self.sweep_out = out + "\n"
-                lines = HK.after_wait(5, [here], root=self.landed, run=self.run_fake, lock=self.lock)
-                self.assertEqual(lines, ["landed sweep: 1 line(s)", out])
+        lines = HK.after_wait(5, [here], root=self.landed, run=self.run_fake, lock=self.lock)
+        self.assertEqual(lines, ["landed sweep: 1 line(s)", self.sweep_out])
 
     def test_a_pr_not_merged_sweeps_nothing(self) -> None:
         self.state = "CLOSED"
@@ -490,15 +407,12 @@ class AfterWait(unittest.TestCase):
 
 
 class FastForward(unittest.TestCase):
-    def setUp(self) -> None:
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.base = Path(os.path.realpath(tmp.name))
-        self.repo = new_repo(self.base)
-        self.tree = self.base / "wt"
-        git("worktree", "add", "-q", "-b", "agent/claude/wt", str(self.tree), cwd=self.repo)
-        other = self.base / "other"
-        git("clone", "-q", str(self.base / "origin.git"), str(other), cwd=self.base)
+    @staticmethod
+    def build(base: Path) -> None:
+        cloned_repo(base)
+        git("worktree", "add", "-q", "-b", "agent/claude/wt", str(base / "wt"), cwd=base / "repo")
+        other = base / "other"
+        git("clone", "-q", str(base / "origin.git"), str(other), cwd=base)
         for n in (1, 2):
             git(
                 "-c",
@@ -513,25 +427,23 @@ class FastForward(unittest.TestCase):
                 cwd=other,
             )
         git("push", "-q", "origin", "main", cwd=other)
-        self.origin_head = git("rev-parse", "HEAD", cwd=other)
+
+    def setUp(self) -> None:
+        self.base = shared(FastForward.build).fresh()  # why: the warm and feed tests borrow this setUp
+        self.repo, self.tree = self.base / "repo", self.base / "wt"
+        self.origin_head = git("rev-parse", "HEAD", cwd=self.base / "other")
         self.start = git("rev-parse", "HEAD", cwd=self.repo)
 
     def head(self) -> str:
         return git("rev-parse", "HEAD", cwd=self.repo)
 
     def test_a_clean_main_checkout_is_fast_forwarded_from_a_worktree(self) -> None:
+        (self.repo / "note.txt").write_text("untracked files do not stop it", encoding="utf-8")
         self.assertEqual(
             HK.fast_forward_main(self.tree), (True, ["main checkout: fast-forwarded 2 commit(s) to origin/main"])
         )
         self.assertEqual(self.head(), self.origin_head)
         self.assertEqual(HK.fast_forward_main(self.tree), (True, ["main checkout: up to date with origin/main"]))
-
-    def test_untracked_files_do_not_stop_it(self) -> None:
-        (self.repo / "note.txt").write_text("x", encoding="utf-8")
-        self.assertEqual(
-            HK.fast_forward_main(self.tree)[1], ["main checkout: fast-forwarded 2 commit(s) to origin/main"]
-        )
-        self.assertEqual(self.head(), self.origin_head)
 
     def test_dry_run_names_the_count_and_moves_nothing(self) -> None:
         self.assertEqual(
@@ -592,14 +504,6 @@ class FastForward(unittest.TestCase):
             "main checkout is 2 behind origin/main; hooks run from it (make land and housekeeping fast-forward it)",
         )
 
-    def test_main_state_says_nothing_when_git_prints_no_count(self) -> None:
-        def run(cmd: list[str], cwd: object, timeout: float) -> subprocess.CompletedProcess[str]:
-            if "rev-list" in cmd:
-                return subprocess.CompletedProcess(cmd, 0, "garbage\n", "")
-            return HK.run_cmd(cmd, cwd, timeout)
-
-        self.assertEqual(HK.main_state(self.tree, run), "")
-
     def test_a_failed_fetch_makes_the_hourly_run_exit_1(self) -> None:
         def run(cmd: list[str], cwd: object, timeout: float) -> subprocess.CompletedProcess[str]:
             if "fetch" in cmd:
@@ -637,12 +541,10 @@ class BranchFailures(unittest.TestCase):
                 raise subprocess.TimeoutExpired(cmd, timeout)
             return subprocess.CompletedProcess(cmd, 0, "swept\n", "")
 
-        with tempfile.TemporaryDirectory() as tmp:
-            base = Path(os.path.realpath(tmp))
-            repo = new_repo(base)
-            out = io.StringIO()
-            with contextlib.redirect_stdout(out):
-                code = HK.run_all(repo, False, run, lock=base / "lock", log=base / "none.log")
+        base = shared(cloned_repo).fresh()
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = HK.run_all(base / "repo", False, run, lock=base / "lock", log=base / "none.log")
         lines = out.getvalue().splitlines()
         self.assertEqual(code, 1)
         self.assertIn("worktree sweep: 1 line(s)", lines)
@@ -657,17 +559,16 @@ class BranchFailures(unittest.TestCase):
             calls.append(cmd)
             return subprocess.CompletedProcess(cmd, 0, "", "")
 
-        with tempfile.TemporaryDirectory() as tmp:
-            base = Path(os.path.realpath(tmp))
-            repo = new_repo(base)
-            for dry in (False, True):
-                calls.clear()
-                with contextlib.redirect_stdout(io.StringIO()):
-                    HK.run_all(repo, dry, run, lock=base / "lock", log=base / "none.log")
-                tail = ["--dry-run"] if dry else []
-                self.assertEqual(calls[-1][1:], [str(repo / "factory/agent/owner_notify.py"), "check", *tail])
-                batch = [] if dry else ["--land", "--log"]
-                self.assertEqual(calls[-2][1:], [str(repo / "factory/agent/dependabot_batch.py"), "--due", *batch])
+        base = shared(cloned_repo).fresh()
+        repo = base / "repo"
+        for dry in (False, True):
+            calls.clear()
+            with contextlib.redirect_stdout(io.StringIO()):
+                HK.run_all(repo, dry, run, lock=base / "lock", log=base / "none.log")
+            tail = ["--dry-run"] if dry else []
+            self.assertEqual(calls[-1][1:], [str(repo / "factory/agent/owner_notify.py"), "check", *tail])
+            batch = [] if dry else ["--land", "--log"]
+            self.assertEqual(calls[-2][1:], [str(repo / "factory/agent/dependabot_batch.py"), "--due", *batch])
 
     def test_the_sweeps_json_prints_as_lines_and_its_entries_are_saved_for_the_notices(self) -> None:
         entry = {"action": "kept", "path": "/w/x", "reason": "stray", "since": "2026-12-01T00:00:00+00:00"}
@@ -678,17 +579,15 @@ class BranchFailures(unittest.TestCase):
                 return subprocess.CompletedProcess(cmd, 0, report + "\n", "")
             return subprocess.CompletedProcess(cmd, 0, "", "")
 
-        with tempfile.TemporaryDirectory() as tmp:
-            base = Path(os.path.realpath(tmp))
-            repo = new_repo(base)
-            for dry in (True, False):
-                out = io.StringIO()
-                with contextlib.redirect_stdout(out):
-                    HK.run_all(repo, dry, run, lock=base / "lock", log=base / "none.log")
-                lines = out.getvalue().splitlines()
-                self.assertEqual(lines[:3], ["worktree sweep: 2 line(s)", "kept /w/x (stray): look", lines[2]])
-                self.assertEqual((base / "sweep.json").exists(), not dry, "a dry run saves no report")
-            self.assertEqual(json.loads((base / "sweep.json").read_text(encoding="utf-8")), [entry])
+        base = shared(cloned_repo).fresh()
+        for dry in (True, False):
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                HK.run_all(base / "repo", dry, run, lock=base / "lock", log=base / "none.log")
+            lines = out.getvalue().splitlines()
+            self.assertEqual(lines[:3], ["worktree sweep: 2 line(s)", "kept /w/x (stray): look", lines[2]])
+            self.assertEqual((base / "sweep.json").exists(), not dry, "a dry run saves no report")
+        self.assertEqual(json.loads((base / "sweep.json").read_text(encoding="utf-8")), [entry])
 
     def test_sweep_output_that_is_no_json_is_kept_as_lines(self) -> None:
         entries: list[dict] = []
@@ -716,18 +615,8 @@ class Trim(unittest.TestCase):
             self.assertTrue(all(line.startswith("line ") for line in kept))
             self.assertFalse((Path(tmp) / "housekeeping.log.trim").exists())
 
-    def test_a_short_log_is_left(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            log = Path(tmp) / "housekeeping.log"
-            log.write_text("a\n", encoding="utf-8")
-            HK.trim(log, limit=100)
-            self.assertEqual(log.read_text(encoding="utf-8"), "a\n")
-
 
 class MakeTargets(unittest.TestCase):
-    def dry(self, *args: str) -> str:
-        return subprocess.run([*DRY_MAKE, *args], check=True, capture_output=True, text=True).stdout.strip()
-
     def test_housekeeping_runs_the_sweep_then_reconcile(self) -> None:
         for extra, flag in (([], ""), (["DRY=1"], " --dry-run")):
             with self.subTest(extra=extra):

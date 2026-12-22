@@ -6,7 +6,6 @@ import importlib.util
 import os
 import subprocess
 import sys
-import tempfile
 import unittest
 from pathlib import Path
 from types import ModuleType
@@ -36,6 +35,7 @@ WT = _load("hart_worktrees_closed_test", ROOT / "factory/agent/worktrees.py")
 mock.patch.object(WT, "PrSearch", return_value=mock.Mock(result=lambda: None)).start()  # why: GitHub is mocked
 hartlib.root.use("factory/audit/tests")
 from host_case import hermetic  # noqa: E402
+from repo_template import cloned_repo, fresh_trees  # noqa: E402
 
 HOOK = _load("hart_worktree_sweep_closed_test", ROOT / ".claude/hooks/worktree_sweep.py")
 
@@ -45,23 +45,22 @@ def git(*args: str, cwd: str) -> str:
 
 
 class ClosedUnmerged(unittest.TestCase):
+    @staticmethod
+    def build(base: Path) -> None:
+        cloned_repo(base)
+        wt = f"{base}/wt"
+        git("worktree", "add", "-q", "-b", BRANCH, wt, cwd=f"{base}/repo")
+        Path(wt, "f.txt").write_text("f.txt\n", encoding="utf-8")
+        git("add", "f.txt", cwd=wt)
+        git("commit", "-q", "-m", "f.txt", cwd=wt)
+        git("push", "-q", "origin", BRANCH, cwd=wt)
+        git("update-ref", "refs/pull/7/head", BRANCH, cwd=f"{base}/origin.git")  # why: GitHub keeps a closed PR's head
+
     def setUp(self) -> None:
         hermetic(self)
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        base = os.path.realpath(tmp.name)
+        base = fresh_trees(self.build, WT)
         self.origin, self.main, self.wt = f"{base}/origin.git", f"{base}/repo", f"{base}/wt"
-        git("init", "-q", "--bare", "-b", "main", self.origin, cwd=base)
-        git("clone", "-q", self.origin, self.main, cwd=base)
-        git("config", "user.email", "t@example.invalid", cwd=self.main)
-        git("config", "user.name", "t", cwd=self.main)
-        git("checkout", "-q", "-b", "main", cwd=self.main)
-        git("commit", "-q", "--allow-empty", "-m", "init", cwd=self.main)
-        git("push", "-q", "origin", "main", cwd=self.main)
-        git("worktree", "add", "-q", "-b", BRANCH, self.wt, cwd=self.main)
-        self.head = self.commit("f.txt")
-        git("push", "-q", "origin", BRANCH, cwd=self.wt)
-        git("update-ref", "refs/pull/7/head", self.head, cwd=self.origin)  # why: GitHub keeps a closed PR's head
+        self.head = git("rev-parse", BRANCH, cwd=self.main)
         self.open: frozenset[str] | None = frozenset()
         self.enterContext(mock.patch.dict(os.environ, {"HART_EVENTS_DIR": "off"}))
 

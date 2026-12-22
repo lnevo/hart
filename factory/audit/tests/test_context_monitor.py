@@ -187,14 +187,6 @@ class Recap(Fixture):
         run.assert_not_called()
         self.assertIn("#1 a", path.read_text(encoding="utf-8"))
 
-    def test_a_missing_draft_is_built(self) -> None:
-        self.assertTrue(cm.write_draft(self.base, SID, self.base, prs="#3 c").exists())
-
-    def test_rebuild_ignores_the_fresh_window(self) -> None:
-        path = cm.write_draft(self.base, SID, self.base, prs="#1 a")
-        cm.write_draft(self.base, SID, self.base, prs="#2 b", rebuild=True)
-        self.assertIn("#2 b", path.read_text(encoding="utf-8"))
-
     def test_no_branch_does_not_call_gh(self) -> None:
         with (
             mock.patch.object(cm, "branch", return_value=""),

@@ -3,9 +3,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
-import subprocess
 import sys
-import tempfile
 import time
 import unittest
 from pathlib import Path
@@ -15,6 +13,9 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
+hartlib.root.use("factory/audit/tests")
+from repo_template import git, plain_repo, shared  # noqa: E402
+
 ROOT = hartlib.root.REPO_ROOT
 spec = importlib.util.spec_from_file_location("hart_progress_stop_test", ROOT / ".claude/hooks/progress_stop.py")
 assert spec is not None and spec.loader is not None
@@ -23,34 +24,18 @@ sys.modules[spec.name] = STOP
 spec.loader.exec_module(STOP)
 
 
-def sh(*args: str, cwd: str | Path) -> None:
-    subprocess.run(args, cwd=cwd, check=True, capture_output=True, text=True)
-
-
 class Reason(unittest.TestCase):
+    @staticmethod
+    def build(base: Path) -> None:
+        plain_repo(base)
+        main = base / "repo"
+        git("worktree", "add", "-q", "--detach", str(main / ".claude/worktrees/agent-s1"), cwd=main)
+        (main / ".claude/agents").mkdir(parents=True)
+        (main / ".claude/agents/tool-fixer.md").write_text("x\n")
+
     def setUp(self) -> None:
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        base = Path(os.path.realpath(tmp.name))
+        base = shared(self.build).fresh()
         self.main, self.tree = base / "repo", base / "repo/.claude/worktrees/agent-s1"
-        self.main.mkdir()
-        sh("git", "init", "-q", "-b", "main", cwd=self.main)
-        sh(
-            "git",
-            "-c",
-            "user.email=t@example.invalid",
-            "-c",
-            "user.name=t",
-            "commit",
-            "-q",
-            "--allow-empty",
-            "-m",
-            "init",
-            cwd=self.main,
-        )
-        sh("git", "worktree", "add", "-q", "--detach", str(self.tree), cwd=self.main)
-        (self.main / ".claude/agents").mkdir(parents=True)
-        (self.main / ".claude/agents/tool-fixer.md").write_text("x\n")
         self.transcript = base / "t.jsonl"
         start = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 60))
         rows = [

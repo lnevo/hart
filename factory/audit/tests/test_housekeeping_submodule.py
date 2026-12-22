@@ -5,10 +5,10 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
-import tempfile
 import unittest
 from pathlib import Path
 from typing import Any
+from unittest import mock
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -17,6 +17,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/audit/tests")
 import test_housekeeping as T  # noqa: E402
+from repo_template import cloned_repo, shared  # noqa: E402
 
 HK = T.HK
 SUB = "external/plugin"
@@ -36,39 +37,38 @@ def commit(repo: Path, name: str) -> str:
 
 
 class SubmodulePin(unittest.TestCase):
-    def setUp(self) -> None:
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.base = base = Path(os.path.realpath(tmp.name))
-        os.environ["GIT_CONFIG_COUNT"] = "1"  # why: HK.run_cmd's git calls run git submodule update over file:// too
-        os.environ["GIT_CONFIG_KEY_0"], os.environ["GIT_CONFIG_VALUE_0"] = "protocol.file.allow", "always"
-        self.addCleanup(
-            lambda: [os.environ.pop(k, None) for k in ("GIT_CONFIG_COUNT", "GIT_CONFIG_KEY_0", "GIT_CONFIG_VALUE_0")]
-        )
+    @staticmethod
+    def build(base: Path) -> None:
         sub_origin, sub_work = base / "sub.git", base / "sub"
         git("init", "-q", "--bare", "-b", "main", str(sub_origin), cwd=base)
         git("clone", "-q", str(sub_origin), str(sub_work), cwd=base)
         git("checkout", "-q", "-b", "main", cwd=sub_work)
-        self.old = commit(sub_work, "a")
-        self.new = commit(sub_work, "b")
+        old, new = commit(sub_work, "a"), commit(sub_work, "b")
         git("push", "-q", "origin", "main", cwd=sub_work)
-        self.repo = T.new_repo(base)
-        git("submodule", "add", "-q", str(sub_origin), SUB, cwd=self.repo)
-        git("-C", SUB, "checkout", "-q", "--detach", self.old, cwd=self.repo)
-        git("add", SUB, cwd=self.repo)
-        git("commit", "-q", "-m", "pin old", cwd=self.repo)
-        git("push", "-q", "origin", "main", cwd=self.repo)
-        self.tree = base / "wt"
-        git("worktree", "add", "-q", "-b", "agent/claude/wt", str(self.tree), cwd=self.repo)
+        cloned_repo(base)
+        repo = base / "repo"
+        git("submodule", "add", "-q", str(sub_origin), SUB, cwd=repo)
+        git("-C", SUB, "checkout", "-q", "--detach", old, cwd=repo)
+        git("add", SUB, cwd=repo)
+        git("commit", "-q", "-m", "pin old", cwd=repo)
+        git("push", "-q", "origin", "main", cwd=repo)
+        git("worktree", "add", "-q", "-b", "agent/claude/wt", str(base / "wt"), cwd=repo)
         other = base / "other"
         git("clone", "-q", "--recurse-submodules", str(base / "origin.git"), str(other), cwd=base)
-        git("-C", SUB, "checkout", "-q", "--detach", self.new, cwd=other)
+        git("-C", SUB, "checkout", "-q", "--detach", new, cwd=other)
         git("add", SUB, cwd=other)
         git("commit", "-q", "-m", "pin new", cwd=other)
         git("push", "-q", "origin", "main", cwd=other)
-        self.tip = git("rev-parse", "HEAD", cwd=other)
-        git("fetch", "-q", "origin", cwd=self.repo)
-        git("merge", "-q", "--ff-only", "origin/main", cwd=self.repo)  # why: what make land did before this fix
+        git("fetch", "-q", "origin", cwd=repo)
+        git("merge", "-q", "--ff-only", "origin/main", cwd=repo)  # why: what make land did before this fix
+
+    def setUp(self) -> None:
+        file_ok = {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "protocol.file.allow", "GIT_CONFIG_VALUE_0": "always"}
+        self.enterContext(mock.patch.dict(os.environ, file_ok))  # why: HK.run_cmd's git calls fetch over file:// too
+        self.base = shared(self.build).fresh()
+        self.repo, self.tree = self.base / "repo", self.base / "wt"
+        self.old, self.new = git("rev-parse", "main~1", "main", cwd=self.base / "sub").split()
+        self.tip = git("rev-parse", "HEAD", cwd=self.base / "other")
 
     def sub_head(self) -> str:
         return git("-C", SUB, "rev-parse", "HEAD", cwd=self.repo)

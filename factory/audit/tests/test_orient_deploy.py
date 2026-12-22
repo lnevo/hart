@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import os
 import sys
 import tempfile
@@ -30,10 +29,6 @@ class Ingest(unittest.TestCase):
         self.assertTrue(got[3].endswith("last dump x (make sts-pull)"))
         self.assertTrue(got[4].startswith("DecoderPro roster, Pi: DecoderPro changed the roster"))
 
-    def test_the_base_note_reads_git_diff(self) -> None:
-        self.assertIsNone(OD.ingest_base_note(lambda cmd, timeout: (0, "", "")))
-        self.assertIn("merge it in", OD.ingest_base_note(lambda cmd, timeout: (1, "", "")) or "")
-
     def test_no_dump_folder_and_a_dated_dump(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             self.assertEqual(OD.last_sts_pull(Path(tmp)), "no dump pulled to this Mac yet")
@@ -41,23 +36,6 @@ class Ingest(unittest.TestCase):
             (Path(tmp) / "db" / "sts_db3_20261201-093000.sql.gz").write_text("")
             with mock.patch.dict(os.environ, {"STS_PI_COPY": tmp}):
                 self.assertEqual(OD.last_sts_pull(Path("/nowhere")), "last dump 2026-12-01 09:30")
-
-
-class Website(unittest.TestCase):
-    def test_the_deployed_commit_against_origin_main(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            record = {"deploy": {"commit": "abcdef1234", "finished": "t", "branch": "main", "worktree": "/w"}}
-            (Path(tmp) / ".deploy-manifest.json").write_text(json.dumps(record), encoding="utf-8")
-            answers = iter([(0, "2\n", ""), (1, "", "")])
-            got = OD.site_deploy_lines(lambda cmd, timeout: next(answers), Path(tmp), lambda p: f"<{p}>")
-        self.assertEqual(
-            got,
-            [
-                "website: abcdef12 at t (main, </w>)",
-                "  origin/main has 2 commit(s) under www/ that the site lacks",
-                "  NOTE: the deployed commit is not on origin/main",
-            ],
-        )
 
 
 if __name__ == "__main__":

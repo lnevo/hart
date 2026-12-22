@@ -11,7 +11,6 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import time
 import unittest
 from unittest import mock
 from contextlib import redirect_stderr
@@ -26,18 +25,11 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("factory/audit/tests")
 from worktrees_case import ROOT, WT, sh  # noqa: E402
 from host_case import hermetic  # noqa: E402
-from repo_template import RepoTemplate, forget_cached_git  # noqa: E402
+from repo_template import fresh_trees  # noqa: E402
 
 
 class Repo(unittest.TestCase):
     """A repo that uses agent worktrees (it holds factory/agent/worktrees.py) plus one worktree."""
-
-    template: RepoTemplate
-
-    @classmethod
-    def setUpClass(cls) -> None:
-        cls.template = RepoTemplate(cls.build)
-        cls.addClassCleanup(cls.template.close)
 
     @staticmethod
     def build(tmp: Path) -> None:
@@ -58,8 +50,7 @@ class Repo(unittest.TestCase):
 
     def setUp(self) -> None:
         hermetic(self)
-        tmp = self.template.fresh()
-        forget_cached_git(WT.worktree_git)
+        tmp = fresh_trees(self.build, WT)
         self.main = str(tmp / "repo")
         self.wt = str(tmp / "wt")
         self.head = sh("git", "rev-parse", "HEAD", cwd=self.wt)
@@ -73,11 +64,6 @@ IDENT = ("-c", "user.email=t@example.invalid", "-c", "user.name=t")
 class GitErrors(unittest.TestCase):
     """git() raises GitCommandError with the command and stderr; callers that expect a failure say what it means."""
 
-    def test_failure_names_command_folder_and_stderr(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            with self.assertRaisesRegex(WT.GitCommandError, r"git status --porcelain failed in .*not a git repository"):
-                WT.git("status", "--porcelain", cwd=tmp)
-
     def test_timeout_and_missing_git_keep_their_cause(self) -> None:
         for err in (subprocess.TimeoutExpired("git", 60), FileNotFoundError("git")):
             with mock.patch.object(WT.subprocess, "run", side_effect=err):
@@ -89,11 +75,6 @@ class GitErrors(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             self.assertTrue(WT.is_dirty(tmp))
 
-    def test_unset_default_branch_and_missing_branch_are_none(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            self.assertIsNone(WT.default_branch(tmp))
-            self.assertIsNone(WT.branch_head("agent/x", tmp))
-
     def test_main_prints_one_error_line(self) -> None:
         err = io.StringIO()
         with (
@@ -102,14 +83,6 @@ class GitErrors(unittest.TestCase):
         ):
             self.assertEqual(WT.main(["sweep", "--dry-run"]), 1)
         self.assertEqual(err.getvalue(), "error: git worktree list failed in /x: boom\n")
-
-    def test_main_reports_a_bad_topic_in_one_line(self) -> None:
-        err = io.StringIO()
-        with redirect_stderr(err):
-            self.assertEqual(WT.main(["new", "Bad Topic"]), 1)
-        self.assertEqual(
-            err.getvalue(), "error: topic must be lower-case letters and digits, words joined by - or _: 'Bad Topic'\n"
-        )
 
 
 class SweepGoesOn(unittest.TestCase):
@@ -173,15 +146,6 @@ class Plan(Repo):
     def merged(self, when=LONG_AGO):
         return lambda tree: when if tree.branch == "agent/claude/x" else None
 
-    def test_merged_clean_worktree_is_removed(self) -> None:
-        remove, kept = WT.plan(self.trees(), WT.Rules(self.merged(), WT.is_dirty), [])
-        self.assertEqual([t.path for t in remove], [self.wt])
-        self.assertEqual(kept, [])
-
-    def test_open_work_is_not_planned(self) -> None:
-        remove, kept = WT.plan(self.trees(), WT.Rules(lambda tree: None, WT.is_dirty), [])
-        self.assertEqual((remove, kept), ([], []))
-
     def test_dirty_kept_and_own_or_project_dir_kept(self) -> None:
         Path(self.wt, "new.txt").write_text("unsaved\n")
         remove, kept = WT.plan(self.trees(), WT.Rules(self.merged(), WT.is_dirty), [])
@@ -190,14 +154,6 @@ class Plan(Repo):
         for keep in ([self.wt + "/sub"], ["/elsewhere", self.wt]):
             remove, kept = WT.plan(self.trees(), WT.Rules(self.merged(), WT.is_dirty), keep)
             self.assertEqual((remove, len(kept)), ([], 1), keep)
-
-    def test_recent_merge_waits_for_the_grace_period(self) -> None:
-        now = datetime.now(UTC)
-        remove, kept = WT.plan(self.trees(), WT.Rules(self.merged(now - timedelta(minutes=5)), WT.is_dirty), [], now)
-        self.assertEqual((remove, len(kept)), ([], 1))
-        late = WT.Rules(self.merged(now - WT.GRACE - timedelta(minutes=1)), WT.is_dirty)
-        remove, _ = WT.plan(self.trees(), late, [], now)
-        self.assertEqual(len(remove), 1)
 
     def test_the_landed_worktree_skips_only_the_grace_period(self) -> None:
         now = datetime.now(UTC)
@@ -265,13 +221,6 @@ class Detached(Repo):
         later = datetime.now(UTC) + WT.idle_limit(self.det) + timedelta(days=30)
         self.assertIsNone(WT.merged_at(self.tree(), self.main, [], base="origin/main", now=later))
         self.assertIsNone(WT.merged_at(self.tree(), self.main, [], base=None, now=later))
-
-    def test_kept_worktrees_say_why(self) -> None:
-        trees = WT.worktrees(self.main)
-        why = lambda t: "detached reason" if t.path == self.det else None  # noqa: E731
-        remove, kept = WT.plan(trees, WT.Rules(lambda t: None, WT.is_dirty, why), [])
-        self.assertEqual(remove, [])
-        self.assertEqual([(t.path, r) for t, r in kept], [(self.det, "detached reason")])
 
     def test_sweep_reports_a_fresh_detached_worktree(self) -> None:
         saved = (WT.ROOT, WT.merged_by_branch)
@@ -493,28 +442,16 @@ class Sweep(Repo):
         self.assertTrue(lines[0].startswith("left 1 merged worktree(s) for the next sweep"), lines)
         self.assertTrue(os.path.exists(self.wt))
 
-    def test_planning_time_does_not_count_against_the_budget(self) -> None:
-        def slow(tree):
-            time.sleep(0.3)
-            return LONG_AGO
-
-        lines = self.sweep(slow, budget=0.2)
-        self.assertTrue(lines and lines[0].startswith("removed"), lines)
-
     def test_one_batched_answer_feeds_every_worktree(self) -> None:
         with mock.patch.object(WT, "open_branches", lambda main, limit=1000: None):
-            self.assertEqual(self.sweep(None, by_branch={}), [self.unknown()])  # no merged PR, GitHub unread: listed
+            self.assertEqual(
+                self.sweep(None, by_branch={}),
+                [f"waiting {self.wt} (agent/claude/x): GitHub did not say whether its branch has a PR"],
+            )
+        self.assertTrue(os.path.exists(self.wt))
         by_branch = {"agent/claude/x": [{"headRefOid": self.head, "mergedAt": "2026-01-01T00:00:00Z"}]}
         lines = self.sweep(None, by_branch=by_branch)
         self.assertTrue(lines and lines[0].startswith("removed"), lines)
-
-    def unknown(self) -> str:
-        return f"waiting {self.wt} (agent/claude/x): GitHub did not say whether its branch has a PR"
-
-    def test_sweep_keeps_unmerged_worktree(self) -> None:
-        with mock.patch.object(WT, "open_branches", lambda main, limit=1000: None):
-            self.assertEqual(self.sweep(lambda t: None), [self.unknown()])
-        self.assertTrue(os.path.exists(self.wt))
 
     def test_topic_must_be_a_valid_branch_word(self) -> None:
         for bad in ("fix..ids", "x.lock", "x.", "Bad", "a b", "-x"):

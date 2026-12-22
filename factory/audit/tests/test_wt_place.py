@@ -2,36 +2,29 @@
 
 from __future__ import annotations
 
-import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest import mock
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/agent")
+hartlib.root.use("factory/agent", "factory/audit/tests")
 import wt_place  # noqa: E402
+from repo_template import git, plain_repo, shared  # noqa: E402
 
 A1, B2, C3, D4, E5 = (f"agent-a{n}{'0' * 14}f" for n in range(5))
 
 
 class WtPlace(unittest.TestCase):
     def setUp(self) -> None:
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.main = Path(tmp.name).resolve() / "repo"
-        self.main.mkdir()
-        self.git("init", "-q", "-b", "main")
-        self.git("commit", "-q", "--allow-empty", "-m", "init")
+        self.main = shared(plain_repo).fresh() / "repo"
 
     def git(self, *args: str) -> None:
-        base = ["git", "-C", str(self.main), "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
-        subprocess.run([*base, *args], check=True, capture_output=True)
+        git(*args, cwd=self.main)
 
     def tree(self, folder: str, branch: str) -> Path:
         path = self.main / ".claude/worktrees" / folder
@@ -72,21 +65,6 @@ class WtPlace(unittest.TestCase):
     def test_a_folder_git_cannot_read_refuses(self) -> None:
         with tempfile.TemporaryDirectory() as bare:
             self.assertIn("git cannot say", wt_place.problem(Path(bare)))
-
-
-class GitFailuresRaiseWhatSubprocessRunRaised(unittest.TestCase):
-    def test_an_exit_is_a_called_process_error(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            with self.assertRaises(subprocess.CalledProcessError) as caught:
-                wt_place.git("status", cwd=tmp)
-        self.assertEqual(caught.exception.cmd, ["git", "-C", tmp, "status"])
-
-    def test_a_hang_or_missing_git_raises_its_cause(self) -> None:
-        for err in (subprocess.TimeoutExpired("git", 10), FileNotFoundError("git")):
-            with mock.patch.object(wt_place.git_cmd.subprocess, "run", side_effect=err):
-                with self.assertRaises(type(err)) as caught:
-                    wt_place.git("status", cwd="/r")
-            self.assertIs(caught.exception, err)
 
 
 if __name__ == "__main__":

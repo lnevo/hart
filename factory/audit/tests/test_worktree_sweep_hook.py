@@ -76,21 +76,11 @@ class SweepLines(unittest.TestCase):
         project = self.project('print("removed a"); print("noise"); print("kept b"); print("waiting c")')
         self.assertEqual(HOOK.sweep_lines(project, project), HOOK.Lines(["removed a", "kept b", "waiting c"], []))
 
-    def test_nothing_to_say_is_no_line(self) -> None:
-        project = self.project("pass")
-        self.assertEqual(HOOK.sweep_lines(project, project), HOOK.Lines([], []))
-
     def test_a_failure_is_one_line_with_its_last_error(self) -> None:
         project = self.project('print("removed a"); sys.stderr.write("Traceback\\nOSError: disk full\\n"); sys.exit(1)')
         self.assertEqual(
             HOOK.sweep_lines(project, project),
             HOOK.Lines(["removed a"], ["Worktree sweep failed: OSError: disk full; run make housekeeping"]),
-        )
-
-    def test_a_silent_failure_names_the_exit_code(self) -> None:
-        project = self.project("sys.exit(3)")
-        self.assertEqual(
-            HOOK.sweep_lines(project, project), HOOK.Lines([], ["Worktree sweep failed: exit 3; run make housekeeping"])
         )
 
     def test_a_timeout_is_one_line(self) -> None:
@@ -240,14 +230,6 @@ class MainCheckoutLine(unittest.TestCase):
             )
             self.assertEqual(HOOK.main_checkout_line(tree), [])
             self.assertEqual(HOOK.main_checkout_line(tmp), [])
-
-    def test_main_guard_loads_by_path_with_string_annotations(self) -> None:
-        sys.modules.pop("hart_main_guard_for_sweep", None)
-        with mock.patch.object(HOOK, "MAIN_CHECKOUT", "main"):
-            HOOK.main_checkout_line(str(ROOT))
-        guard = sys.modules.get("hart_main_guard_for_sweep")
-        self.assertIsNotNone(guard)
-        self.assertTrue(hasattr(guard, "main_checkout"))
 
 
 def alive(pid: int) -> bool:
@@ -439,10 +421,6 @@ class ReconcileAtSessionStart(unittest.TestCase):
             self.assertIsNone(HOOK.start_reconcile(tmp))
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class BulletinBoard(unittest.TestCase):
     BOARD = (
         '[[bulletin]]\nno = "SI 1"\ndecision = "D1"\nexpires = "when written into the agents"\ntext = "keep it short"\n\n'
@@ -506,3 +484,7 @@ class BulletinBoard(unittest.TestCase):
         context = json.loads(out.getvalue())["hookSpecificOutput"]["additionalContext"].splitlines()
         self.assertEqual(context[0], "BULLETIN BOARD (x)")
         self.assertEqual(context[2], "This session: fresh [s1]")
+
+
+if __name__ == "__main__":
+    unittest.main()

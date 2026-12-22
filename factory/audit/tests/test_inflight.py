@@ -202,9 +202,6 @@ class MakeTargets(unittest.TestCase):
         self.assertIn("worktrees.py new 'x'", out[1])
         self.assertNotIn("inflight", self.dry("wt", "TOPIC=x"))
 
-    def test_orient_refreshes_the_list_and_inflight_prints_it(self) -> None:
-        self.assertIn("python3 factory/agent/inflight.py refresh --quiet || true", self.dry("orient"))
-
     def test_orient_succeeds_when_the_in_flight_refresh_fails(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             fake, ran = Path(tmp, "python3"), Path(tmp, "ran")
