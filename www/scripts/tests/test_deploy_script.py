@@ -36,6 +36,7 @@ def _git(cwd: Path, *args: str) -> str:
 class DeployScriptTest(unittest.TestCase):
     # why: the repo, origin and pushed commit are built once per class; each test copies them
     _template: tuple[Path, str]
+    _plain: "tuple[DeployScriptTest, subprocess.CompletedProcess] | None" = None
 
     @classmethod
     def setUpClass(cls) -> None:
@@ -150,8 +151,25 @@ exit 1
         _git(other, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "two")
         _git(other, "push", "-q", "origin", "main")
 
+    def plain_run(self) -> subprocess.CompletedProcess:
+        # why: the tests of the plain run (nothing held, no runs.json) read one, made in a fresh case of its own
+        if DeployScriptTest._plain is None:
+            holder = DeployScriptTest()
+            holder.setUp()
+            DeployScriptTest._plain = (holder, holder.deploy())
+            unittest.addModuleCleanup(DeployScriptTest.drop_plain)
+        holder, done = DeployScriptTest._plain
+        self.tmp, self.repo, self.holds, self.lock = holder.tmp, holder.repo, holder.holds, holder.lock
+        return done
+
+    @staticmethod
+    def drop_plain() -> None:
+        holder, _ = DeployScriptTest._plain
+        DeployScriptTest._plain = None
+        holder.doCleanups()
+
     def test_a_current_checkout_reaches_the_build_and_frees_the_lock(self):
-        done = self.deploy()
+        done = self.plain_run()
         self.assertEqual(done.returncode, 7, done.stderr)
         self.assertFalse(self.lock.exists())
 
@@ -192,7 +210,7 @@ exit 1
         (self.holds / "deploy.json").write_text(json.dumps(dict(record, where="/elsewhere")))
 
     def test_the_deploy_lock_is_taken_and_given_back(self):
-        done = self.deploy()
+        done = self.plain_run()
         self.assertEqual(done.returncode, 7, done.stderr)
         self.assertTrue(self.holds.is_dir())
         self.assertFalse((self.holds / "deploy.json").exists())
@@ -544,7 +562,7 @@ exit 1
         self.assertIn(f"is in_progress ({URL}); not waiting for it, {NOT_BLOCKING}", done.stdout)
 
     def test_a_gh_error_does_not_block_and_is_named(self):
-        done = self.deploy()  # no runs.json: gh fails as a logged-out gh does
+        done = self.plain_run()  # no runs.json: gh fails as a logged-out gh does
         self.assertEqual(done.returncode, 7, done.stderr)
         self.assertIn(
             "main red check: could not ask GitHub (gh api -X failed (exit 1): HTTP 401: Bad credentials "

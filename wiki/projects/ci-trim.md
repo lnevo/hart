@@ -1,6 +1,7 @@
 # CI trim
 
 Status: active (started 2026-12-22)
+Lead: Chief Engineer, since 2026-12-22 17:36
 Goal: The lowest CI time that keeps only what is needed. No nightly runs, nothing run twice on the same tree, few dependencies.
 
 Owner: orders of 2026-12-22 at 15:24 and 15:40, through the Superintendent. Lead: Chief Engineer.
@@ -39,12 +40,14 @@ The advisor's CI plan (2026-12-22 15:04) and the JOB 46 replay of test selection
 | L10 | The boundaries baseline lets a row move with its code, one for one and within its domain (ADR-044 amended); L7's step 2 redone: an edit to `test_deploy_preflight.py` selects 2 files, not 8 | process-engineer | #3089 | Merged |
 | L11 | Completeness check: a traced full run, then for each of the 421 PRs any test that loaded a changed file but was not selected, and any job `path_gate` skipped whose traced inputs changed; zero both before L3 trusts gated records | tool-fixer | | After L2 |
 | L12 | `check_habits` lets a comment or docstring move with its code; the two docstrings L10 left out go back | process-engineer | | Queued |
-| L13a | Ship-process tests cut to fit the process (D1222-81c2): `make ready` and `make land` | process-engineer | | Queued |
-| L13b | Ship-process tests cut to fit the process (D1222-81c2): worktrees and sessions | process-engineer | | Queued |
-| L14 | Drop the rule that a change to a script of about 500 lines adds a test, its repeats and anything that enforces it (D1222-f54d) | process-engineer | | Queued |
+| L13a | Ship-process tests cut to fit the process (D1222-81c2): `make ready` and `make land` | process-engineer | | Running |
+| L13b | Ship-process tests cut to fit the process (D1222-81c2): worktrees and sessions | process-engineer | | Running |
+| L14 | Drop the rule that a change to a script of about 500 lines adds a test, its repeats and anything that enforces it (D1222-f54d) | process-engineer | | Running |
 | L15 | Delete the 6 test methods that repeat their guards (D1222-c83c) | tool-fixer | | Queued |
 
 L2, L3 and L5 all change `factory/ci/` and `check.yml`, so they run one after another.
+
+L13a, L13b and L14 are led by Test Lead, since 2026-12-22 17:40; Test Lead lands their PRs.
 
 ## Measures
 

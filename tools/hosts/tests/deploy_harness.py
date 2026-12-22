@@ -9,6 +9,7 @@ import sys
 import tempfile
 import unittest
 import unittest.mock
+from collections.abc import Callable
 from pathlib import Path
 
 sys.path[:0] = [
@@ -162,3 +163,34 @@ class DeployHarness(unittest.TestCase):
         return subprocess.run(
             ["bash", str(script), *flags], cwd=self.tree, env=self.env, capture_output=True, text=True, timeout=600
         )
+
+    def adopt(self, run: Run) -> subprocess.CompletedProcess:
+        holder, done = run
+        self.tmp, self.env, self.scratch, self.tree = holder.tmp, holder.env, holder.scratch, holder.tree
+        return done
+
+
+Recipe = Callable[[DeployHarness], subprocess.CompletedProcess]
+Run = tuple[DeployHarness, subprocess.CompletedProcess]
+_RUNS: dict[Recipe, Run] = {}
+
+
+def shared_run(recipe: Recipe, harness: type[DeployHarness]) -> Run:
+    # why: tests of one script path read one run, made in a fresh harness so it never depends on who asked first
+    if recipe not in _RUNS:
+        holder = harness()
+        holder.setUp()
+        try:
+            done = recipe(holder)
+        except BaseException:
+            holder.doCleanups()
+            raise
+        _RUNS[recipe] = (holder, done)
+        unittest.addModuleCleanup(_drop_run, recipe)
+    return _RUNS[recipe]
+
+
+def _drop_run(recipe: Recipe) -> None:
+    holder, _ = _RUNS.pop(recipe)
+    if not holder.doCleanups():
+        raise AssertionError(f"the shared run {recipe.__name__} failed its cleanup (the small tree changed?)")
