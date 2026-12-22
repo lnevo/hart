@@ -28,11 +28,15 @@ INPUTS = tuple(p for p in CODE if not p.startswith("!"))
 EXCLUDED = tuple(p[1:] for p in CODE if p.startswith("!"))
 
 
+EXACT = frozenset(p for p in INPUTS if not any(c in p for c in "*?["))
+
+
 def hits(paths: list[str]) -> list[str]:
     return [
         p
         for p in paths
-        if not any(fnmatch.fnmatchcase(p, x) for x in EXCLUDED) and any(fnmatch.fnmatchcase(p, pat) for pat in INPUTS)
+        if p in EXACT
+        or (not any(fnmatch.fnmatchcase(p, x) for x in EXCLUDED) and any(fnmatch.fnmatchcase(p, pat) for pat in INPUTS))
     ]
 
 
@@ -64,7 +68,7 @@ def decide(
     found = hits(paths)
     if found:
         return True, f"{found[0]} changed"
-    return False, f"{len(paths)} changed paths, none the map page's code"
+    return False, f"{len(paths)} changed paths, none the map page's code or the graph's inputs"
 
 
 def main() -> int:

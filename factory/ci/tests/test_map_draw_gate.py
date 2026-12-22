@@ -3,6 +3,8 @@ from __future__ import annotations
 import contextlib
 import importlib.util
 import io
+import json
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -80,7 +82,7 @@ class GateTest(unittest.TestCase):
 
     def test_a_push_uses_the_path_rule(self) -> None:
         env = {"CI": "true", "GITHUB_EVENT_NAME": "push"}
-        self.assertFalse(decide(env, ["wiki/home.md"])[0])
+        self.assertFalse(decide(env, ["README.md"])[0])
         self.assertTrue(decide(env, ["factory/repo/pipeline_map_layout.js"])[0])
 
     def test_a_run_that_asks_for_something_runs_them(self) -> None:
@@ -96,7 +98,7 @@ class GateTest(unittest.TestCase):
                 run, _ = decide(env, ["tools/hosts/x.sh"])
                 self.assertFalse(run)
 
-    def test_the_wide_rows_no_longer_run_them(self) -> None:
+    def test_a_change_to_what_the_graph_reads_runs_them(self) -> None:
         for path in (
             "factory/pipeline/map/core.toml",
             "factory/pipeline/map_imports.py",
@@ -104,29 +106,68 @@ class GateTest(unittest.TestCase):
             "factory/pipeline/checks.toml",
             "factory/pipeline/domains.py",
             "factory/repo/agent_docs_map.py",
-            "factory/audit/check_agent_docs.py",
-            "factory/ci/unit_extra.csv",
             ".gitmodules",
             "wiki/home.md",
-            "wiki/rulings.toml",
-            "wiki/decisions/README.md",
-            "docs/INDEX.md",
+            "wiki/decisions/ADR-001-x.md",
+            "wiki/projects/ci-trim.md",
             "docs/pipeline-map/timings.json",
             "ops/hart-ops/AGENTS.md",
             "ops/hart-ops/card_pipeline/x.py",
             ".claude/skills/deploy/SKILL.md",
             ".claude/agents/tool-fixer.md",
-            "www/scripts/build_x.py",
+            ".claude/commands/done.md",
             "www/scripts/timeline.py",
-            "www/scripts/tests/test_site_views.py",
             "AGENTS.md",
             "jmri/AGENTS.md",
-            ".claude/commands/done.md",
-            ".claude/settings.json",
             "tools/hartlib/src/hartlib/root.py",
         ):
             with self.subTest(path=path):
+                self.assertTrue(decide({}, [path])[0], path)
+
+    def test_tests_and_files_the_graph_does_not_read_skip(self) -> None:
+        for path in (
+            "www/scripts/tests/test_site_views.py",
+            "factory/audit/tests/test_x.py",
+            "archive/history/x.py",
+            "wiki/rulings.toml",
+            "docs/INDEX.md",
+            ".claude/settings.json",
+            "factory/ci/unit_extra.csv",
+        ):
+            with self.subTest(path=path):
                 self.assertFalse(decide({}, [path])[0], path)
+
+    def test_every_file_the_real_graph_reads_is_listed(self) -> None:
+        script = r"""
+import importlib.util, json, os, sys
+from pathlib import Path
+root = Path(sys.argv[1]).resolve()
+seen = set()
+def hook(ev, args):
+    if ev == "open" and isinstance(args[0], (str, bytes, os.PathLike)):
+        seen.add(os.fsdecode(args[0]))
+sys.path.insert(0, str(root / "tools/hartlib/src"))
+spec = importlib.util.spec_from_file_location("bpm", root / "factory/repo/build_pipeline_map.py")
+m = importlib.util.module_from_spec(spec)
+sys.addaudithook(hook)
+spec.loader.exec_module(m)
+data = m.load(m.GRAPH)
+m.render(json.loads(m.graph_text(m.graph())))
+for public in (False, True):
+    m.build(data, public, m.SITE_BACK if public else "")
+out = set()
+for p in seen:
+    q = Path(p).resolve()
+    if q.is_file() and q.is_relative_to(root) and "__pycache__" not in q.parts:
+        out.add(q.relative_to(root).as_posix())
+print(json.dumps(sorted(out)))
+"""
+        done = subprocess.run(
+            [sys.executable, "-c", script, str(ROOT)], capture_output=True, text=True, timeout=300, check=True
+        )
+        read = json.loads(done.stdout.splitlines()[-1])
+        self.assertGreater(len(read), 100)
+        self.assertEqual(sorted(set(read) - set(GATE.hits(read))), [])
 
     def test_main_exits_0_to_run_and_no_change_to_skip(self) -> None:
         for verdict, code in ((True, 0), (False, GATE.NO_CHANGE)):
