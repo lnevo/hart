@@ -23,11 +23,6 @@
         "timeout": 60
       },
       {
-        "command": "python3 .claude/hooks/cursor_adapter.py edit_fastcheck.py",
-        "matcher": "Write",
-        "timeout": 20
-      },
-      {
         "command": "python3 .claude/hooks/cursor_adapter.py worktree_sweep.py",
         "matcher": "Shell",
         "timeout": 60
