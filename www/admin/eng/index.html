@@ -2121,7 +2121,7 @@ fetch("/admin/data/step-descriptions.json", { cache: "no-cache", credentials: "s
 /* The tile's station as the trace rows name it. */
 const TILE_STEP = { static: "static", panels: "panels", checks: "checks", unit: "unit", push: "push", gh: "github", review: "review", land: "land", main: "main", golden: "golden", deploy: "deploy" };
 const STEP_COLORS = ["#146377", "#aa5628", "#59733a", "#75578d", "#287f80", "#a3314a", "#355593", "#957219", "#474449"];
-/* "2.4 s", "3:05": a length of time on a zoomed axis. */
+/* A length of time on a zoomed axis: seconds, or minutes and seconds from two minutes up. */
 const zs = v => (v == null ? "" : v >= 120 ? mss(v) : (Math.round(v * 10) / 10) + " s");
 const niceStep = span => [1, 2, 5, 10, 20, 30, 60, 120, 300, 600].find(x => span / x <= 6) || 600;
 const stampOf = t => t.slice(8, 10) + " " + ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][Number(t.slice(5, 7)) - 1] + " " + t.slice(11, 16);
