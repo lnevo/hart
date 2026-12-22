@@ -14,11 +14,6 @@
         "matcher": "Write",
         "timeout": 60,
         "failClosed": true
-      },
-      {
-        "command": "python3 .claude/hooks/cursor_adapter.py context_gauge.py",
-        "timeout": 10,
-        "failClosed": true
       }
     ],
     "postToolUse": [

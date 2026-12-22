@@ -10,6 +10,11 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
 LIB = Path(os.environ.get("CLAUDE_PROJECT_DIR") or Path.cwd()) / "factory/agent/context_monitor.py"
 
 
@@ -40,7 +45,7 @@ def respond(data: dict[str, Any], now: datetime, mod: Any) -> dict[str, Any] | N
 
 def spend_ready(data: dict[str, Any]) -> dict[str, Any] | None:
     # why: a tool call after make clear-self spends its ready marker, so the waiter and the recap refuse it (D1214-a2b3)
-    sys.path.insert(0, str(LIB.parent))
+    hartlib.root.use("factory/agent", root=LIB.parents[2])
     import clear_session
 
     text = clear_session.spend(str(data.get("tool_name") or "a tool"), clear_session.World())
