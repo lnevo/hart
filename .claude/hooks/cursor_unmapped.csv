@@ -1,5 +1,0 @@
-event,script,reason
-SessionStart,context_gauge.py,it reads the Claude Code status line's context reading; a Cursor chat has none
-PostToolUse,context_gauge.py,it reads the Claude Code status line's context reading; a Cursor chat has none
-PreCompact,context_gauge.py,PreCompact is a Claude Code event and the hook reads the status line's context reading
-Stop,context_gauge.py,it reads the Claude Code status line's context reading; a Cursor chat has none

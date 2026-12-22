@@ -7,7 +7,7 @@ from typing import Any
 
 import domains
 
-# why: a target in no domain's paths that holds no tracked file (media/, .cursor/) has no owner to name
+# why: a target in no domain's paths that holds no tracked file (media/) has no owner to name
 NONE = "none"
 # why: only these boxes hold files; hosts, people, outside systems and other scripts are exempt
 FILE_KINDS = frozenset({"output", "structured", "unstructured"})

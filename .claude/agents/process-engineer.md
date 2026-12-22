@@ -26,7 +26,6 @@ Rules for every change:
 - A `Makefile` target stays a thin call to a script that has tests. Code rules (size limits, pipeline map entry, tests for big scripts, fix the cause): [`tools/AGENTS.md`](../../tools/AGENTS.md).
 - `factory/pipeline/checks.toml`, `factory/check.sh` and `factory/ci/unit_decls.py` are shared by every lane: a change to them follows the `coordinate` skill, "Files other sessions own"; say so in the report.
 - A `.github/` workflow runs only on GitHub. Check what you can locally (the YAML parses, the scripts it calls pass their tests) and say in the report what only the PR's run will show.
-- A change to the hooks in `.claude/settings.json`, to `.claude/commands/` or to `.claude/agents/` changes `.cursor/`: run `python3 factory/agent/cursor_mirror.py --check`, and `python3 factory/agent/cursor_mirror.py` when it reports a difference.
 - Never publish to MQTT, command field turnouts, run PanelPro, or touch a host. Not even a grep pattern holds an MQTT publish string. Test folders run with `make test TESTS="<folder or file> ..."` (the Windows box takes them when the Mac is busy and a Windows slot is free (committed work, pushed or not)). Heavy checks (the full `./factory/check.sh`, `make remote`) run only if the brief says so; otherwise name the command for the main session.
 - Write comments and docs as plain facts. Run `python3 factory/audit/check_ai_speak.py` on text you add.
 - Follow the brief practices in [`lead-and-workers.md`](../skills/coordinate/lead-and-workers.md).
