@@ -285,6 +285,11 @@
   },
   "_le_longer_straights": "Layout Editor only (owner, 2026-11-16): Track 235-243 (switch 235's leg B up to 243's half A; 241 before the upper renumber) had one column (40.4 px) of straight at 243; the crossover needed about 7 px more for its 45 degrees. Only the bend moves: 235 and 243 stay, the climb from 235 is a little steeper.",
   "le_title_clear": 8,
+  "le_gaps": [
+   133,
+   67
+  ],
+  "_le_gaps": "Layout Editor three-level panel only (2026-12-22): the px between staging and main and between main and upper, which le_title_clear and le_title_room give. The panel is drawn once at them; the build stops when they no longer hold and names the gaps to set here (build_layout_le.settle). A new value changes the panel's look, so it goes to panel approval.",
   "le_title_room": {
    "Upper": 20
   },
