@@ -4683,6 +4683,11 @@ html.zoomer-open body {
   scroll-margin-top: 5rem;
 }
 
+/* Bare URLs used as link text in a Sources list have no break point; let them wrap. */
+.history-wrap .src a {
+  overflow-wrap: anywhere;
+}
+
 /* The phone header wraps its nav onto a second row. */
 @media (max-width: 640px) {
   .history-wrap h2[id],
