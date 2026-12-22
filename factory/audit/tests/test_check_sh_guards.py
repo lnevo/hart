@@ -32,7 +32,7 @@ G_PY = (
     "if said('KILL_GUARDS'):\n    import signal; os.kill(os.getppid(), signal.SIGKILL); sys.exit(1)\n"
     "sys.exit(2 if said('EXIT2_GUARDS') else said('FAIL_GUARDS'))\n"
 )
-RATCHETS = ("py-sizes", "habits", "factory-ceiling")
+RATCHETS = ("py-sizes", "habits")
 
 
 class GuardsShTest(unittest.TestCase):
@@ -54,7 +54,7 @@ class GuardsShTest(unittest.TestCase):
         self.assertIn("boundaries", NAMES, "boundaries runs in CI's guards and on make land's merged tree (lead 12-21)")
 
     def test_the_ratchets_are_the_manifest_notices(self) -> None:
-        # why: owner 12-20 Q5; habits, py-sizes and factory-ceiling never stop a run
+        # why: owner 12-20 Q5; habits and py-sizes never stop a run
         done = subprocess.run(
             ["python3", "factory/pipeline/manifest.py", "notices"], cwd=ROOT, check=True, capture_output=True, text=True
         )

@@ -20,7 +20,7 @@ echo "--- light: check.sh jobs $(paste -sd' ' - <<<"$jobs")"
 CHECK_ONLY="^($(paste -sd'|' - <<<"$jobs"))\$" CHECK_PASS_LINE="--- light: check.sh's jobs passed" \
   ./factory/check.sh || failed+=("check.sh jobs")
 echo "--- light: quick docs checks"
-bash factory/ci/docs_checks.sh || failed+=("quick docs checks")
+DOCS_SKIP="$(paste -sd' ' - <<<"$jobs")" bash factory/ci/docs_checks.sh || failed+=("quick docs checks")
 if (( ${#failed[@]} > 0 )); then
   echo "light checks FAILED: ${failed[*]}"
   echo "FAILED"

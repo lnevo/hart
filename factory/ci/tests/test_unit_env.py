@@ -101,6 +101,7 @@ class Launchers(unittest.TestCase):
             here = probe_root(tmp)
             (here / "factory/ci").mkdir(parents=True)
             (here / "factory/ci/unit_env.py").write_text((ROOT / "factory/ci/unit_env.py").read_text())
+            (here / "factory/ci/unit_env.sh").write_text((ROOT / "factory/ci/unit_env.sh").read_text())
             done = subprocess.run(
                 ["bash", "-c", script],
                 cwd=here,
@@ -121,7 +122,7 @@ class Launchers(unittest.TestCase):
     def test_docs_checks_clears_them_before_its_unit_tests(self) -> None:
         text = (ROOT / "factory/ci/docs_checks.sh").read_text()
         self.assertLess(text.index('unset "$v"'), text.index('run_lines "$units"'))
-        self.assertLess(text.index('run_lines "$lines"'), text.index('unset "$v"'))
+        self.assertLess(text.index('run_lines "$kept"'), text.index('unset "$v"'))
 
     def test_random_order_suites_run_without_them(self) -> None:
         RO = load("hart_random_order_unit_env_test", "factory/ci/random_order.py")
@@ -226,6 +227,7 @@ class EventLogOff(unittest.TestCase):
         script = f'later() {{ shift; "$@"; }}\n{block}unit probe "{sys.executable}" -m unittest discover -s tests -p test_logger.py\n'
         (self.root / "factory/ci").mkdir(parents=True)
         (self.root / "factory/ci/unit_env.py").write_text((ROOT / "factory/ci/unit_env.py").read_text())
+        (self.root / "factory/ci/unit_env.sh").write_text((ROOT / "factory/ci/unit_env.sh").read_text())
 
         def run() -> None:
             env = {**os.environ, "PY": sys.executable}
@@ -243,6 +245,7 @@ class EventLogOff(unittest.TestCase):
         start = text.index("UNIT_UNSET=()")
         block = text[start : text.index("\nunit() {", start)]
         (self.root / "factory/ci").mkdir(parents=True)
+        (self.root / "factory/ci/unit_env.sh").write_text((ROOT / "factory/ci/unit_env.sh").read_text())
         for body in (
             "import sys; sys.exit(1)",
             "print('GITHUB_REF')",
@@ -267,7 +270,7 @@ class EventLogOff(unittest.TestCase):
         text = (ROOT / "factory/ci/docs_checks.sh").read_text()
         start = text.index("# and with the NAME=value lines")
         block = text[start : text.index('run_lines "$units"', start)]
-        self.assertLess(text.index('unit_defaults="$("$PY" factory/ci/unit_env.py --defaults)"'), start)
+        self.assertLess(text.index('unit_env_load "docs check"'), start)
         script = f'unit_defaults=HART_EVENTS_DIR=off\nunit_forced=HART_WIN_SSH=unit@x.invalid\n{block}"{sys.executable}" -m unittest discover -s tests -p test_logger.py\n'
 
         def run() -> None:
