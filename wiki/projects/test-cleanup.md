@@ -17,6 +17,7 @@ JOB 8 RESULT and JOB 6 RESULT, comments on PR #2780. The job files are kept in t
 ## Rules for every lane
 
 - Solo repo-scan tests (`check_boundaries`, `check_data_readers`, `check_hand_tables`, `unit_imports`) stay. They are the only coverage of what they scan, and cutting them tripped habits as #2793 did.
+  - Amended 2026-12-22, owner D1222-00b7: the real-repo methods of `check_boundaries`, `check_data_readers` and `check_hand_tables` (`Checkout.test_the_checkout_passes_against_its_starting_list` and the two `Repo.test_the_repo_passes`) repeated the scan of their guard in `factory/ci/guards.sh`, which runs in CI's guards job and at `make land`; they are deleted, and their synthetic-fixture tests stay. `unit_imports` stays: no guard repeats it.
 - A change to a guard gets `/code-review high`.
 - A PR body starts with `Lane <id> of wiki/projects/test-cleanup.md`.
 
