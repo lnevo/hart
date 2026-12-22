@@ -362,6 +362,31 @@ class Clear(Base):
         self.assertEqual(clear_session.clear("hart-7a", False, self.world, timeout=2), 1)
         self.assertIn("no 'cleared' line for hart-7a", self.out[-1])
 
+    def test_unseen_clear_queued_behind_a_turn_keeps_the_recap(self) -> None:
+        # why: a /clear typed into a busy turn runs when that turn ends; a tool call before then must not spend it
+        self.make_ready()
+        self.assertEqual(clear_session.clear("hart-7a", False, self.world, timeout=2), 1)
+        self.assertIn("typing", self.marker())
+        self.assertIn("/clear was typed before Bash ran", clear_session.spend("Bash", self.world))
+        self.assertNotIn("why", self.marker())
+        self.log_cleared()  # why: the turn ends and the queued /clear runs
+        self.assertIn("Recap from before /clear", clear_session.recap({"source": "clear", "session_id": NEW}, self.world))
+        self.assertTrue(self.marker()["used"])
+
+    def test_failed_type_leaves_the_marker_spendable(self) -> None:
+        self.make_ready()
+        real = clear_session.iterm
+
+        def fail_type(tty: str, action: str, w: Any, words: str = "") -> str:
+            if action == "type":
+                raise clear_session.Refused("AppleScript to iTerm2 failed: lost")
+            return real(tty, action, w, words)
+
+        with mock.patch.object(clear_session, "iterm", side_effect=fail_type):
+            self.assertIn("lost", self.refused(clear_session.clear, "hart-7a", False, self.world))
+        self.assertNotIn("typing", self.marker())
+        self.assertIn("ready marker spent (Read ran after it)", clear_session.spend("Read", self.world))
+
     def test_cleared_without_recap_says_so(self) -> None:
         self.make_ready()
         self.fake.on_type = self.log_cleared
@@ -411,7 +436,9 @@ class Recap(Base):
         self.assertEqual(clear_session.recap({"source": "clear", "session_id": NEW}, self.world), "")
         self.assertIn("older than", self.marker()["why"])
         self.set_marker(at=datetime.now().astimezone().isoformat(timespec="seconds"))
-        self.assertIn("refused by the hook", self.refused(clear_session.clear, "hart-7a", True, self.world))
+        self.assertIn(
+            "is spent: the ready marker is older", self.refused(clear_session.clear, "hart-7a", True, self.world)
+        )
 
     def test_clear_without_marker_writes_nothing(self) -> None:
         self.assertEqual(clear_session.recap({"source": "clear", "session_id": NEW}, self.world), "")
