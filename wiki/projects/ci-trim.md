@@ -44,10 +44,11 @@ The advisor's CI plan (2026-12-22 15:04) and the JOB 46 replay of test selection
 | L13b | Ship-process tests cut to fit the process (D1222-81c2): worktrees and sessions | process-engineer | #3102 | Merged |
 | L14 | Drop the rule that a change to a script of about 500 lines adds a test, its repeats and anything that enforces it (D1222-f54d) | process-engineer | #3095 | Merged |
 | L15 | Delete the 6 test methods that repeat their guards (D1222-c83c) | tool-fixer | | Queued |
+| L18 | Cut to fit, the L13 method (D1222-11ba): the heavy test files no lane touched; rulings enforcers kept by name; the four files PR #3090 changes go last | process-engineer | | Waiting on Mac capacity |
 
 L2, L3 and L5 all change `factory/ci/` and `check.yml`, so they run one after another.
 
-L13a, L13b and L14 are led by Test Lead, since 2026-12-22 17:40; Test Lead lands their PRs. All three merged 2026-12-22.
+L13a, L13b, L14 and L18 are led by Test Lead, since 2026-12-22 17:40; Test Lead lands their PRs. L13a, L13b and L14 merged 2026-12-22.
 
 ## Measures
 
