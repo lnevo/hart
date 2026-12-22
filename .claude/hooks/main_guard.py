@@ -2,8 +2,8 @@
 """Stop the shell commands that act on the layout, its hosts, GitHub's main branch or private data, in every session.
 
 Blocks a push to main, any force-push from this repo, a push of every branch, an admin merge (RULES: an id and a Do
-instead line each), killall or `pkill -f` on a name shared with other worktrees (R14), a track/cmd publish,
-a JMRI JSON layout command outside the agent Yardmaster's session (R74) and a command that sends a secret file's name off the Mac (private_paths.py, R26). Submodules keep their own rules.
+instead line each), killall or `pkill -f` on a name shared with other worktrees (R14), `git add` of everything (R19),
+a track/cmd publish, a JMRI JSON layout command outside the agent Yardmaster's session (R74) and a command that sends a secret file's name off the Mac (private_paths.py, R26). Submodules keep their own rules.
 It also blocks a commit, tag, PR, issue, comment, review or release whose text or body file holds the railroad's private
 name (checked by fingerprint, never spelled out); if that check cannot load, publishing is blocked. A running PanelPro
 or CATS on this machine blocks nothing: the Mac is expendable, and what matters lives on the Pi (AGENTS.md).
@@ -159,8 +159,19 @@ RULES = {
         "A name pattern also stops the same script run by other sessions and worktrees.",
         "kill <PID> (pgrep -fl <your worktree path> lists yours)",
     ),
+    "stage-everything": Rule(
+        "Staging everything can take in another session's files, .env.local or credentials (R19).",
+        "stage files by name: git add <file> <file>, or make ready (it stages by name)",
+    ),
 }
 GUARD = Guard("main_guard", RULES | private_paths.RULES)
+ADD_ALL_CLUSTER = re.compile(r"-[nvfipeNAu]*[Au][nvfipeNAu]*")
+# why: git takes a unique prefix of a long option; each pair is the name and its shortest unique prefix
+ADD_ALL_LONG = (("--all", 3), ("--update", 3), ("--no-ignore-removal", 13))
+ADD_VALUE_OPTS = {"--chmod", "--pathspec-from-file"}
+# why: git pathspec magic comes long, :(top,glob), or short, :/ :! :^; exclude-only specs add the rest of the tree
+ADD_MAGIC = re.compile(r":(?:\(([^)]*)\)|([/!^]*):?)")
+ADD_SHORT = {"/": "top", "!": "exclude", "^": "exclude"}
 PKILL_FULL = re.compile(r"-[a-zA-Z0-9]*f[a-zA-Z0-9]*")
 PKILL_VALUE_OPTS = {
     "-P",
@@ -184,6 +195,47 @@ PKILL_VALUE_OPTS = {
     "--uid",
     "--pidfile",
 }
+
+
+def path_magic(spec: str) -> "tuple[set[str], str]":
+    if not (m := ADD_MAGIC.match(spec)):
+        return set(), spec
+    words = {w.strip() for w in m[1].split(",")} if m[1] is not None else {ADD_SHORT[c] for c in m[2]}
+    return words, spec[m.end() :]
+
+
+def whole_tree(spec: str) -> bool:
+    words, path = path_magic(spec)
+    if not words <= {"top", "glob", "icase", "literal"}:
+        return False
+    stars = set() if "literal" in words else {"*", "**"}
+    return set(os.path.normpath(path.lstrip("/") or ".").split("/")) <= {".", ".."} | stars
+
+
+def staging_problem(cmd: SimpleCommand) -> "Found | None":
+    call = git_call(cmd.words)
+    if not call or call[1] not in ("add", "stage"):  # why: git stage is a built-in alias of git add
+        return None
+    flags, specs, args, i = [], [], call[2], 0
+    while i < len(args):
+        a = args[i]
+        if a == "--":
+            specs += args[i + 1 :]
+            break
+        if a in ADD_VALUE_OPTS:
+            flags.append(a)
+            i += 2
+            continue
+        (flags if a.startswith("-") and a != "-" else specs).append(a)
+        i += 1
+    from_file = any(f.split("=", 1)[0] == "--pathspec-from-file" for f in flags)
+    every = any(
+        ADD_ALL_CLUSTER.fullmatch(f) or any(n.startswith(f) and len(f) >= k for n, k in ADD_ALL_LONG) for f in flags
+    )
+    only_excludes = specs and all("exclude" in path_magic(s)[0] for s in specs)
+    if any(whole_tree(s) for s in specs) or only_excludes or (every and not specs and not from_file):
+        return "stage-everything", ""
+    return None
 
 
 def kill_problem(cmd: SimpleCommand, top: str = "") -> "Found | None":
@@ -611,6 +663,7 @@ def line_problems(command: str, cwd: str = "") -> Iterator[Found]:
         return
     top = git(cwd, "rev-parse", "--show-toplevel") if cwd and any(c.words[:1] == ("pkill",) for c in commands) else ""
     yield from (found for cmd in commands if (found := kill_problem(cmd, top)))
+    yield from (found for cmd in commands if (found := staging_problem(cmd)))
     if found := private_paths.problem(command, commands):
         yield found
 
