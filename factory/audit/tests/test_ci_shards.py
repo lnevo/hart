@@ -360,6 +360,21 @@ class CheckShShardTest(unittest.TestCase):
             every += re.findall(r"(?m)^--- (unit-portal \S+) \(\d+s\)$", done.stdout)
         self.assertEqual(sorted(ran), sorted(every))
 
+    def test_the_per_file_portal_jobs_take_the_kinds_path_gate_verdict(self) -> None:
+        test = "import unittest\nclass T(unittest.TestCase):\n    def test_x(self):\n        pass\n"
+        for name in ("test_a", "test_b"):
+            self.s.write(f"www/scripts/tests/{name}.py", test)
+        portal = r"(?m)^--- (unit-portal \S+) \(\d+s\)$"
+        skipped = self.run_check(CHECK_ONLY="^unit-portal ", CHECK_GATE_SKIP="unit-portal")
+        self.assertEqual([], re.findall(portal, skipped.stdout))
+        self.assertIn("unit-portal test_a", skipped.stdout.split("path gate skipped", 1)[1])
+        kept = self.run_check(
+            CHECK_ONLY="^unit-portal ", CHECK_GATE_SKIP="unit-portal", CHECK_GATE_KEEP="www/scripts/tests/test_b.py"
+        )
+        self.assertEqual(["unit-portal test_b"], re.findall(portal, kept.stdout))
+        ran = self.run_check(CHECK_ONLY="^unit-portal ", CHECK_GATE_SKIP="unit-hosts")
+        self.assertEqual(["unit-portal test_a", "unit-portal test_b"], sorted(re.findall(portal, ran.stdout)))
+
     def test_the_plan_jobs_map_draw_verdict_replaces_the_gate(self) -> None:
         test = "import unittest\nclass T(unittest.TestCase):\n    def test_x(self):\n        pass\n"
         self.s.write("factory/audit/tests/test_pipeline_map_draw.py", test)

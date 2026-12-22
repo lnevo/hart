@@ -374,6 +374,7 @@ unit "unit-guards layout-editor ($LE_TESTS)" bash -c 'PYTHONPATH="factory/audit/
 # unit-portal runs one job per file: as one process it took 142-169 s, the longest job of any shard, and set the
 # run's wall time; per file, shards.py spreads its files over the shards by their seconds.
 for t in $(slow_first www/scripts/tests/test*.py); do
+  gate_out unit-portal "$t" && continue   # why: each file job takes the kind's path gate verdict, as unit_folder does
   f="$(basename "$t")"
   unit "unit-portal ${f%.py}" "$PY" -m unittest discover -b -q -s www/scripts/tests -p "$f"
 done
