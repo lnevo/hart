@@ -11,7 +11,7 @@ Rules for CPython code under `tools/`, on top of the root [`AGENTS.md`](../AGENT
 - `check_habits.py` ratchets comments; `# why:` marks one that gives a reason the code cannot show.
 - Avoid: copied helpers, `from None`, `sys.exit` in library code, dates in comments, tests that search source, bare dicts for records, `exec` or `globals()` parts. The background page lists the habits.
 - Fix the cause, not the symptom: a check that fails stays failing until the code or data it checks is right; never loosen a check or add an exclusion to make it pass unless the brief says so.
-- A file over its line limit may not grow against the base commit; new files go under it (`python3 factory/audit/check_py_sizes.py`). A new script gets a box in `factory/pipeline/map/<lane>.toml` (`make map`, then `python3 factory/repo/build_pipeline_map.py --check`).
+- A file over its line limit may not grow against the base commit; new files go under it (`python3 factory/audit/check_py_sizes.py`). A new script gets a box in `factory/pipeline/map/<lane>.toml` (`make site-data`, then `python3 factory/repo/build_pipeline_map.py --check`).
 
 ## Shared skills plugin
 
