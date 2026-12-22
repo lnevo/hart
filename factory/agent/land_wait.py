@@ -86,6 +86,7 @@ class Waits:
     moves: int
     fails: int
     clean_since: float | None
+    red_run: dict[str, Any]
 
     def say(self, line: str) -> None: ...
 
@@ -271,6 +272,7 @@ class Waits:
                 if run.get("conclusion") == "success":
                     self.say(f"main's push run {run['databaseId']} passed ({run.get('url')})")
                     return 0
+                self.red_run = run
                 self.say(
                     f"main's push run {run['databaseId']} ended {run.get('conclusion')} ({run.get('url')}). "
                     f"{MAIN_RED_RULE}"

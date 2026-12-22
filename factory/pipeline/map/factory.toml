@@ -973,6 +973,18 @@ links = [
 ]
 
 [[node]]
+id = "factory/agent/land_merged.py"
+label = "land_merged.py"
+kind = "generator"
+status = "live"
+path = "factory/agent/land_merged.py"
+desc = "make land's early return (ADR-042 decision 5, D1222-9584): the job writes ~/.cache/hart/land/<N>.merged at the merge; land.py --wait returns 0 at it, or the <N>.result code when that came first; --main (MAIN=1) waits for the result. mid_watch tells housekeeping's landed sweep to wait for a green main. alert_red raises the owner's main-red notice on the first red, naming the PR and its lander, keyed as owner_notify.main_red keys its own."
+links = [
+  { to = "factory/agent/land.py", label = "merge mark, wait, red notice" },
+  { to = "factory/agent/housekeeping.py", label = "mid_watch" },
+]
+
+[[node]]
 id = ".claude/hooks/run_hook.sh"
 label = "run_hook.sh"
 kind = "generator"

@@ -24,8 +24,8 @@ A deploy or `--dry-run` to the Pi or Windows stops before any ssh when the commi
 
 When to wait for a run still going (owner decision D1214-1fbf, `tools/hosts/deploy/ci_wait.py`):
 
-- A real deploy to the Pi waits for the commit's push run to finish, saying so every two minutes, then stops if it ended red. A run still going after `HART_CI_WAIT_MINUTES` (30) stops the deploy: `STOP: main's push run ... is still in_progress after 30 min`. No run after 90 seconds, or GitHub not answering, does not block. `python3 tools/hosts/deploy/ci_wait.py --commit $(git rev-parse HEAD)` waits the same way without deploying.
-- Windows alone and a dry run never wait.
+- A real deploy to the Pi or Windows waits for the commit's push run to finish, saying so every two minutes, then stops if it ended red. A run still going after `HART_CI_WAIT_MINUTES` (30) stops the deploy: `STOP: main's push run ... is still in_progress after 30 min`. No run after 90 seconds, or GitHub not answering, does not block. `python3 tools/hosts/deploy/ci_wait.py --commit $(git rev-parse HEAD)` waits the same way without deploying.
+- A dry run never waits. Windows waits too since D1222-9584: `make land` returns at the merge, before main's run ends.
 - The website deploy waits only when the commits since its last deploy (the manifest's commit) change one of the kinds in `tools/hosts/deploy/site_wait.py`: the deploy script or its gate, code that builds pages or data, server config (`.htaccess`, headers, redirects, robots, sitemap), or a new data feed. Wording, CSS, images, page HTML, docs, the wiki and media never wait. With no record of the last deploy it waits. It prints `site wait: waiting for` or `not waiting for`, with the paths.
 
 ## G2: the Pi's unpulled files
