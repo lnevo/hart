@@ -312,6 +312,16 @@ def cached_prs() -> list[dict[str, Any]]:
     return [p for p in prs if isinstance(p, dict)] if isinstance(prs, list) else []
 
 
+def foreign(owner: tuple[str, str] | None, key: tuple[str, str], number: int) -> bool:
+    # why: "W3 merged #2098" on W4's note names another lane's PR, which ends W3, not W4 (HK-L7). A PR counts as
+    # another lane's only when it carries a distinct lane: not U-<pr> of unowned (the per-PR row of a PR with no
+    # Lane line, which review lanes such as T3 review) and not a parent whose id prefixes the lane's
+    # (U-audit-S1 for its review lane U-audit-S1-2)
+    if owner is None or owner == key or owner == lane_key(events.UNOWNED, f"U-{number}"):
+        return False
+    return not (owner[0] == key[0] and key[1].startswith(f"{owner[1]}-"))
+
+
 def event_links(
     evs: Iterable[dict[str, Any]], owners: dict[int, tuple[str, str]] | None = None
 ) -> list[tuple[tuple[str, str], int | None]]:
@@ -326,9 +336,8 @@ def event_links(
         key = lane_key(slug, lane)
         numbers: set[int | None] = {ev["pr"]} if isinstance(ev.get("pr"), int) else set()
         if ev.get("kind") == "note":
-            # why: "W3 merged #2098" on W4's note names another lane's PR, which ends W3, not W4 (HK-L7)
             named = {int(n) for n in lane_truth.MERGED_NOTE.findall(str(ev.get("text") or ""))}
-            numbers |= {n for n in named if owners.get(n, key) == key}
+            numbers |= {n for n in named if not foreign(owners.get(n), key, n)}
         if ev.get("kind") == "merge" and (still := str(ev.get("lane_open") or "")):
             numbers |= {int(n) for n in re.findall(r"#(\d+)", still)} or {None}
         out += [(key, n) for n in numbers]
@@ -343,8 +352,8 @@ def merged_lanes(prs: Iterable[dict[str, Any]], evs: Iterable[dict[str, Any]]) -
         if ev.get("kind") != "merge" or not isinstance(ev.get("pr"), int):
             continue
         slug, lane = events.eta_lane(ev)
-        if slug and lane and lane_key(slug, lane) != lane_key(events.UNOWNED, f"U-{ev['pr']}"):
-            owners[ev["pr"]] = lane_key(slug, lane)  # why: U-<pr> of unowned is a PR with no Lane line
+        if slug and lane:
+            owners[ev["pr"]] = lane_key(slug, lane)
         if (at := event_at(ev)) is not None:
             landed[ev["pr"]] = max(at, landed.get(ev["pr"], at))
     opened: set[tuple[str, str]] = set()

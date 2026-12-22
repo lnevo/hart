@@ -142,6 +142,24 @@ class Reading(unittest.TestCase):
         own = [{**listed[0], "lane": ["process-reset", "W4"]}]
         self.assertIn(("process-reset", "w4"), eta.merged(w4, own), "a note naming the lane's own PR still ends it")
 
+    def test_a_review_lanes_note_ends_it_when_the_listed_pr_carries_its_per_pr_row_or_parent_lane(self) -> None:
+        # why: 2026-12-22, list: #3040 as U-3040, #3023 as U-audit-S1; T3 and U-audit-S1-2 noted "merged #N", still late
+        at = (NOW - timedelta(minutes=20)).isoformat()
+        listed = [
+            {"number": 3040, "state": "MERGED", "merged_at": at, "lane": ["unowned", "U-3040"]},
+            {"number": 3023, "state": "MERGED", "merged_at": at, "lane": ["unowned", "U-audit-S1"]},
+        ]
+        for lane, pr in (("T3", 3040), ("U-audit-S1-2", 3023)):
+            evs = [
+                note("11:00", lane, minutes_ago=40, project="unowned"),
+                ev("note", 5, project="unowned", lane=lane, text=f"merged #{pr}"),
+            ]
+            with self.subTest(lane):
+                self.assertEqual({}, lanes.open_etas(evs, NOW, eta.merged(evs, listed)))
+        sibling = [note("11:00", "U-audit-S2", minutes_ago=40, project="unowned")]
+        sibling.append(ev("note", 5, project="unowned", lane="U-audit-S2", text="S1 merged #3023"))
+        self.assertIn("unowned", lanes.open_etas(sibling, NOW, eta.merged(sibling, listed)), "S1 is no parent of S2")
+
     def test_a_merge_with_an_unknown_lane_open_keeps_the_lane_out_of_merged(self) -> None:
         evs = [ev("merge", 5, pr=12, project="process-reset", lane="P-L1", lane_open="unknown")]
         self.assertEqual({}, eta.merged(evs, []))
