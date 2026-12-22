@@ -3,6 +3,7 @@
 import json
 import sys
 import tempfile
+import time
 import unittest
 from datetime import UTC, datetime
 from pathlib import Path
@@ -714,9 +715,12 @@ class WaitsAndStationSteps(unittest.TestCase):
         rows = [row("2026-12-20T10:00:00Z", "x"), row("2026-12-20T10:00:02Z", "y"), row("2026-12-20T10:00:20Z", "x")]
         self.assertEqual(len(feed.docs_series(rows)["docs-checks"]), 2)
         with tempfile.TemporaryDirectory() as tmp:
-            (Path(tmp) / "9.result").write_text('{"code": 0, "at": 1795856604}')
+            end = 1795856604
+            # why: the log's times are local (make land writes them with the shell's date), so they follow the epoch through the machine's zone
+            local = lambda at: time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(at))  # noqa: E731
+            (Path(tmp) / "9.result").write_text(f'{{"code": 0, "at": {end}}}')
             (Path(tmp) / "9.log").write_text(
-                "2026-11-27 08:00:00 make land PR=9\nfailed\n2026-11-28 03:50:44 make land PR=9\nok\n"
+                f"{local(end - 90000)} make land PR=9\nfailed\n{local(end - 3000)} make land PR=9\nok\n"
             )
             got = feed.land_total_series(Path(tmp))["land-total"]
         self.assertLess(got[0][1], 3600)
