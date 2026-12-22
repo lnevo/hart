@@ -292,7 +292,8 @@ jobs:
         with:
           fetch-depth: 2
       - run: 'git -c url.https://github.com/.insteadOf=git@github.com: submodule update --init external/model-railroad-skills'
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      - id: python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version-file: .python-version
       - name: hart-python on PATH (the shebangs' Python)
@@ -300,11 +301,28 @@ jobs:
       - run: |
           set -euo pipefail
           pin="$(python3 factory/audit/check_ruff.py --pin)"
-          pip install "$pin"
-      # why: habits, its test-count rule included, is a notice (owner 12-20 Q5), so a fall in the test count needs no
-      # coverage measure and no job of its own; habits runs here on every event
+          pip install --disable-pip-version-check "$pin"
+      # The boundaries guard's per-file facts and the pipeline map's import lists (lane L19 of ci-trim): 9-10 s of
+      # its 11-17 s cold, 2.3 s warm. Each entry is keyed on a hash of the file's text, and each cache file on the
+      # Python version and the scanner's code, so an entry from another tree is read only for a file of the same text.
+      # A pull request's run restores its own last save, else main's; GitHub keeps each save to its own ref.
+      - id: scan-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .cache/hart/scan-boundaries
+            .cache/hart/map-imports
+          key: guards-scan-py${{ steps.python.outputs.python-version }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: guards-scan-py${{ steps.python.outputs.python-version }}-
       - id: guards
         run: bash factory/ci/guards.sh
+      - if: success()
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .cache/hart/scan-boundaries
+            .cache/hart/map-imports
+          key: ${{ steps.scan-cache.outputs.cache-primary-key }}
       # make land runs the guards on the PR merged with main only when no run passed them on that same merged tree
       # (owner 12-20 Q4; factory/agent/land_conflict.py guards_passed reads this artifact). A fork's run uploads none.
       - name: The tree the guards passed
