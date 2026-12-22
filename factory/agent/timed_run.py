@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 import time
@@ -63,7 +64,8 @@ def main(argv: list[str]) -> int:
         return 2
     runner, step, command = argv[0], argv[1], argv[3:]
     mode, began, cpu0 = static_mode(), time.monotonic(), run_progress.children_cpu()
-    code = subprocess.run(command, check=False).returncode
+    # why: check.sh labels its step rows with this run's mode; make static never writes the cache it would read
+    code = subprocess.run(command, check=False, env={**os.environ, "HART_RUN_MODE": mode}).returncode
     add_row(
         runner,
         step,
