@@ -37,7 +37,7 @@ def _writer():
         sys.path.append(str(found.parent))
     try:
         import run_progress
-    except ImportError:
+    except Exception:  # noqa: BLE001  # why: a failing import must never break the site build
         return None
     return run_progress
 
