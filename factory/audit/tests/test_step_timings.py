@@ -274,7 +274,7 @@ class Shell(unittest.TestCase):
         }
         cases = [{}, {"CLAUDE_CODE_REMOTE": "true"}, {"CLAUDE_CODE_REMOTE": "0"}, {"WSL_DISTRO_NAME": "Ubuntu-24.04"}]
         cases += [{"HART_TIMINGS_HOST": "mac"}, {"HART_TIMINGS_HOST": ""}, {"HART_TIMINGS_HOST": "x"}]
-        sys.path.insert(0, str(ROOT / "factory/agent"))
+        hartlib.root.use("factory/agent")
         import run_progress
 
         for extra in cases:
@@ -482,7 +482,7 @@ class Shell(unittest.TestCase):
             self.assertEqual(r.stdout.strip(), str(home / "step-timings.tsv"))
             self.assertEqual(sorted(p.name for p in home.iterdir()), ["step-timings.err", "step-timings.tsv"])
             self.assertFalse(cache.exists(), "nothing goes under HART_CACHE_DIR")
-            sys.path.insert(0, str(ROOT / "factory/agent"))
+            hartlib.root.use("factory/agent")
             import run_progress
 
             # the Python writer and readers name the same file

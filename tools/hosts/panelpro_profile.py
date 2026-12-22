@@ -27,6 +27,7 @@ import os
 import re
 import shutil
 import sys
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 sys.path[:0] = [
@@ -66,6 +67,23 @@ def live_profile_dir() -> Path:
 
 def live_user_files() -> Path:
     return Path.home() / "JMRI_UserFiles"
+
+
+def mqtt_brokers(profile: Path) -> list[str]:
+    # why: JMRI reads a node folder's profile.xml in place of the shared one on that computer, so both are listed
+    found = []
+    for path in [profile, *sorted(profile.parent.glob("*/profile.xml"))]:
+        try:
+            root = ET.parse(path).getroot()
+        except (OSError, ET.ParseError) as exc:
+            raise ProfileError(f"cannot read the MQTT connection in {path}: {exc}") from exc
+        for conn in root.iter():
+            if conn.tag.rsplit("}", 1)[-1] != "connection" or ".mqtt." not in conn.get("class", ""):
+                continue
+            if conn.get("disabled", "no") != "yes":
+                where = path.relative_to(profile.parent.parent)
+                found.append(f"{conn.get('address', '?')}:{conn.get('port', '?')} ({where})")
+    return found or ["no enabled MQTT connection"]
 
 
 def _attr(tag: str, name: str) -> str | None:
@@ -398,6 +416,8 @@ def _dispatch(ap: argparse.ArgumentParser, args: argparse.Namespace) -> None:
             raise ProfileError(f"{args.profile}: {exc}") from exc
     elif args.action == "backup":
         print(backup_profile(args.profile))
+    elif args.action == "mqtt-brokers":
+        print("\n".join(mqtt_brokers(args.profile)))
     elif args.action == "seal":
         print(seal_profile(args.profile))
     else:
@@ -406,7 +426,8 @@ def _dispatch(ap: argparse.ArgumentParser, args: argparse.Namespace) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("action", choices=("check-profile", "quiet-startup", "backup", "seal", "restore", "jmri-running"))
+    actions = ("check-profile", "quiet-startup", "backup", "seal", "restore", "jmri-running", "mqtt-brokers")
+    ap.add_argument("action", choices=actions)
     ap.add_argument("--profile", type=Path)
     ap.add_argument("--launch", help="check-profile: the JMRI -p value (profile id or folder)")
     ap.add_argument("--user-files", help="check-profile: the user files folder the run expects")

@@ -41,6 +41,7 @@ from hartlib.core.files import GitError  # noqa: E402
 
 hartlib.root.use("factory/audit")
 import check_devices_one_path  # noqa: E402
+from check_devices_one_path import is_test  # noqa: E402
 
 REPO = hartlib.root.REPO_ROOT
 DATA = "jmri/layouts/hart/data/"
@@ -168,10 +169,6 @@ def data_names() -> set[str]:
         if p.endswith(".csv") and not p.endswith(".columns.csv") and (REPO / (p[:-4] + ".columns.csv")).is_file()
     ]
     return {Path(p).name for p in (*tracked(DATA), *masters)} - TEXT_ONLY
-
-
-def is_test(path: str) -> bool:
-    return "/tests/" in f"/{path}" or Path(path).name.startswith("test_")
 
 
 def scripts() -> list[str]:

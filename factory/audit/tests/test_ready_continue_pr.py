@@ -126,16 +126,24 @@ class ContinuePr(ReadyCase):
         self.assertEqual(shipped.head, sh("git", "rev-parse", f"origin/{LANE}", cwd=self.wt))
         self.assertFalse(any(c[:2] == ["pr", "create"] for c in self.gh.calls))
 
-    def test_a_fix_with_no_msg_names_the_whole_next_command(self) -> None:
+    def test_a_fix_with_no_msg_or_title_commits_with_the_bodys_first_line(self) -> None:
+        # why: PR=3041 and PR=3043's review fixes on 12-22 gave no MSG and no TITLE, and make ready refused them
         self.merge_lane()
         self.change()
-        req = R.Request(("a.txt",), "", "", "Fixed the finding.", pr=7)
-        with self.assertRaisesRegex(
-            R.ReadyError,
-            r'MSG is needed to commit FILES \(a.txt\): run the same make ready \(PR=7\) again with MSG="<what changed>" '
-            r"added, keeping its FILES",
-        ):
-            R.ready(self.wt, req, self.tools())
+        req = R.Request(("a.txt",), "", "", "## Fixed the finding.\n\nMore.", pr=7)
+        self.assertEqual(7, R.ready(self.wt, req, self.tools()).pr)
+        self.assertEqual("Fixed the finding.", sh("git", "log", "-1", "--format=%s", "--", "a.txt", cwd=self.wt))
+        self.assertEqual("Update PR #7", R.default_msg(R.Request((), "", pr=7), "b"))
+        self.assertEqual("Update agent/claude/b", R.default_msg(R.Request((), ""), "agent/claude/b"))
+
+    def test_a_push_after_a_red_check_is_a_retry(self) -> None:
+        self.merge_lane()
+        self.change()
+        self.gh.rollup = [{"name": "check", "conclusion": "FAILURE"}]
+        self.assertTrue(self.continue_pr().after_red)
+        self.change(text="again\n")
+        self.gh.rollup = [{"name": "check", "conclusion": "SUCCESS"}]
+        self.assertFalse(self.continue_pr().after_red)
 
     def test_once_the_pr_is_on_main_the_folder_ships_new_work(self) -> None:
         self.bind_lane()
