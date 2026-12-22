@@ -37,6 +37,7 @@ NOT_CHECKS = {
     "factory/audit/check_ruff.py": "--pin prints the ruff version pip installs",
     "jmri/build/schematic/build_panels.sh": "warms the schematic cache; `|| echo` drops its verdict",
     "factory/ci/shards.py": "merges the shards' job results into one list",
+    "factory/ci/green_tree.py": "records a passing run's tree and looks a push's tree up; it gives no verdict",
 }
 # why: check.sh queues `later "portal skipped in CI" true` in place of the portal step when CI is set
 NOT_IN_CI = {"portal": 'later "portal skipped in CI" true'}

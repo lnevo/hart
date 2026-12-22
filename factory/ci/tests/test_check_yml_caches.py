@@ -8,7 +8,6 @@ from pathlib import Path
 
 ROOT = next(p for p in Path(__file__).resolve().parents if (p / ".github/workflows/check.yml").is_file())
 WORKFLOW = ROOT / ".github/workflows/check.yml"
-NIGHTLY = ROOT / ".github/workflows/nightly.yml"
 JOB = re.compile(r"^  ([\w-]+):\s*$")
 REQUIREMENTS = ("requirements.txt", "ops/hart-ops/requirements-test.txt")
 CARDS_KEY = "key: report-cards-${{ steps.ruff.outputs.pin }}-${{ github.sha }}"
@@ -77,11 +76,12 @@ class Caches(unittest.TestCase):
 
     def test_the_push_saves_the_per_file_cache_under_the_pull_requests_key_scheme(self) -> None:
         warm, cards = self.jobs["report-cards-warm"], self.jobs["report-cards"]
+        self.assertIn(CARDS_KEY, cards)
+        self.assertIn(CARDS_KEY.replace("github.sha", "needs.plan.outputs.tree || github.sha"), warm)
         for text in (warm, cards):
-            self.assertIn(CARDS_KEY, text)
             self.assertIn(CARDS_RESTORE, text)
             self.assertIn("HART_REPORT_CARDS_CACHE: ${{ runner.temp }}/report-cards", text)
-        self.assertIn("if: ${{ !cancelled() && github.event_name == 'push' }}", warm)
+        self.assertIn("if: ${{ !cancelled() && github.event_name == 'push' && needs.plan.outputs.cards_hit", warm)
         self.assertIn("report_cards_gate.py --warm", warm)
         self.assertIn("report_cards_gate.py --ci", cards)
 
@@ -98,8 +98,7 @@ class SchematicCacheKeys(unittest.TestCase):
 
     def test_every_schematic_cache_key_names_the_python_version_and_its_job_sets_the_id(self) -> None:
         seen = 0
-        every = {**jobs(), **{f"nightly {k}": v for k, v in jobs(NIGHTLY).items()}}
-        for name, text in every.items():
+        for name, text in jobs().items():
             keys = re.findall(r"key: (schematic-[^\n]+)", text)
             for key in keys:
                 seen += 1
@@ -109,7 +108,7 @@ class SchematicCacheKeys(unittest.TestCase):
             for fallback in re.findall(r"^\s+(schematic-[^\n]*-)$", text, re.M):
                 with self.subTest(job=name, restore=fallback):
                     self.assertTrue(fallback.startswith("schematic-py${{ steps.python.outputs.python-version }}-"))
-        self.assertEqual(5, seen)  # why: the trim-measure job and its key went with the trim gate (PR #2958)
+        self.assertEqual(4, seen)  # why: the trim-measure job and its key went with the trim gate (PR #2958)
 
     def test_every_schematic_cache_key_in_check_yml_is_the_same(self) -> None:
         found = set(re.findall(r"key: (schematic-[^\n]+)", WORKFLOW.read_text(encoding="utf-8")))
@@ -212,9 +211,8 @@ def warm_step(text: str) -> str:
 
 class SchematicCacheWarm(unittest.TestCase):
     def test_every_job_that_runs_suites_on_the_cache_warms_it(self) -> None:
-        jobs_ = ((WORKFLOW, "schematic-warm"), (WORKFLOW, "shard"), (NIGHTLY, "order"))
-        for workflow, name in jobs_:
-            text = jobs(workflow)[name]
+        for name in ("schematic-warm", "shard"):
+            text = jobs()[name]
             with self.subTest(job=name):
                 step = warm_step(text)
                 self.assertIn(WARM_RUN, step)
@@ -224,11 +222,6 @@ class SchematicCacheWarm(unittest.TestCase):
                 for step_id in ids:
                     self.assertRegex(text, rf"id: {re.escape(step_id)}\n\s+uses: actions/cache(/restore)?@")
                 self.assertLess(text.index("key: schematic-"), text.index(WARM_NAME))
-
-    def test_nightly_installs_the_packages_before_the_warm_step(self) -> None:
-        text = jobs(NIGHTLY)["order"]
-        self.assertLess(text.index("pip install -r ops/hart-ops/requirements-test.txt"), text.index(WARM_NAME))
-        self.assertLess(text.index(WARM_NAME), text.index("random_order.py"))
 
 
 class DocsLightJob(unittest.TestCase):

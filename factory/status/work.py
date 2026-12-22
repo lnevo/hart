@@ -70,11 +70,9 @@ from lane_table import (
     plain as plain,
 )
 from work_github import (
-    NIGHTLY_LIMIT as NIGHTLY_LIMIT,
     NO_VERDICT as NO_VERDICT,
     local,
     main_ci,
-    nightly_ci as nightly_ci,
     portal_prs as pull_requests,
     read_pages as read_pages,
     wiki_pages,

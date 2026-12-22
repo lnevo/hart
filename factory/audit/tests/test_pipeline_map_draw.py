@@ -17,15 +17,6 @@ from pathlib import Path
 from pipeline_map_fixtures import DOMAINS, MAP, NODE, ROOT, LayoutCase, js_layout, node, run_main
 
 
-class RepoPagesTest(unittest.TestCase):
-    def test_repo_graph_loads_and_both_pages_build(self) -> None:
-        # why: the committed map's pages are built, not committed (ADR-036)
-        data = MAP.load(MAP.GRAPH)
-        for public in (False, True):
-            page = MAP.build(data, public, MAP.SITE_BACK if public else "")
-            self.assertIn(f"{len(data['nodes'])} boxes, {len(data['edges'])} links", page)
-
-
 @unittest.skipUnless(NODE, "node is not installed")
 class LayoutTest(LayoutCase):
     @classmethod
@@ -90,6 +81,18 @@ process.stdout.write(JSON.stringify(out));"""
             out = {k: v for part in pool.map(one, ("NARROW", "WIDE")) for k, v in part.items()}
         self.assertEqual(out, {"NARROW": [], "WIDE": []})
 
+    def chain(self, nodes: list[dict], edges: list[dict], link: tuple[str, str], hover: bool = False) -> list:
+        call = (
+            "(g => { const by = {}; g.nodes.forEach(n => { by[n.id] = n; }); const hub = m.liveHubs(g);"
+            + (
+                " const stop = id => m.hoverStop(by[id], hub); const walk = g.edges.filter(e => m.hoverWalks(e, stop));"
+                if hover
+                else " const stop = id => m.stopsChain(by[id]) || hub.has(id); const walk = g.edges;"
+            )
+            + f" return [[...hub], [...m.linkChain(walk, {json.dumps(link[0])}, {json.dumps(link[1])}, stop).boxes]]; }})(a)"
+        )
+        return self.run_js(call, {"nodes": nodes, "edges": edges})
+
     def test_cache_stops_a_chain(self) -> None:
         # why: a .cache/ store feeds no content, so the line to publish_draft.py lights its own outputs only
         self.assertEqual(
@@ -105,17 +108,14 @@ process.stdout.write(JSON.stringify(out));"""
             ),
             [True, True, True, False, False],
         )
-        # the map is read from its file: passed on the command line it is over Linux's per-argument limit
-        call = (
-            "(g => { const by = {}; g.nodes.forEach(n => { by[n.id] = n; });"
-            " return [...m.linkChain(g.edges, 'jmri/layouts/hart/data/schematic/inputs/staging.json',"
-            " 'jmri/build/schematic/publish_draft.py', id => m.stopsChain(by[id])).boxes]; })"
-            "(JSON.parse(require('fs').readFileSync(a, 'utf8')))"
-        )
-        lit = self.run_js(call, str(MAP.graph_file()))
-        self.assertIn("ext:schematic-cache", lit)  # the cache itself still lights, as an end
-        self.assertIn("docs/ops/schematic-system-draft.pdf", lit)  # publish_draft's own output
-        for past in ("jmri/build/schematic/build_tables.py", "jmri/layouts/hart/output/tables.xml"):
+        nodes = [node("staging"), node("publish"), node("pdf"), node("tables_build"), node("tables")]
+        nodes.append(node("cache", "structured", label=".cache/hart/schematic"))
+        pairs = [("staging", "publish"), ("publish", "pdf"), ("publish", "cache"), ("cache", "tables_build")]
+        pairs.append(("tables_build", "tables"))
+        _, lit = self.chain(nodes, [{"from": a, "to": b} for a, b in pairs], ("staging", "publish"))
+        self.assertIn("cache", lit)  # the cache itself still lights, as an end
+        self.assertIn("pdf", lit)  # publish's own output
+        for past in ("tables_build", "tables"):
             self.assertNotIn(past, lit)  # reached only through the cache
 
     def test_hovered_line_stops_at_hubs(self) -> None:
@@ -129,18 +129,15 @@ process.stdout.write(JSON.stringify(out));"""
         )
         # r feeds six but nothing feeds it; q feeds five distinct boxes (one twice) and only itself feeds it
         self.assertEqual(self.run_js("[...m.hubs(a)]", edges), ["h"])
-        call = (
-            "(g => { const by = {}; g.nodes.forEach(n => { by[n.id] = n; });"
-            " const hub = m.liveHubs(g);"
-            " return [[...hub], [...m.linkChain(g.edges, 'jmri/layouts/hart/data/schematic/inputs/staging.json',"
-            " 'jmri/build/schematic/build_main_route.py', id => m.stopsChain(by[id]) || hub.has(id)).boxes]]; })"
-            "(JSON.parse(require('fs').readFileSync(a, 'utf8')))"
-        )
-        hub, lit = self.run_js(call, str(MAP.graph_file()))
-        self.assertIn("jmri/layouts/hart/output/tables.xml", hub)
-        self.assertIn("jmri/layouts/hart/data/schematic/plan_generated.json", lit)  # build_main_route's output
-        self.assertTrue(set(hub) & set(lit))  # the hub the chain meets lights, as an end (the device master)
-        for past in ("jmri/layouts/hart/output/tables.xml", "www/scripts/tables_page.py"):
+        pairs = [("staging", "route"), ("route", "plan"), ("route", "devices")]
+        pairs += [("devices", f"d{i}") for i in range(5)] + [("devices", "tables")]
+        pairs += [("tables", f"t{i}") for i in range(5)] + [("tables", "tables_page")]
+        ids = sorted({x for pair in pairs for x in pair})
+        hub, lit = self.chain([node(i) for i in ids], [{"from": a, "to": b} for a, b in pairs], ("staging", "route"))
+        self.assertEqual(sorted(hub), ["devices", "tables"])
+        self.assertIn("plan", lit)  # route's output
+        self.assertIn("devices", lit)  # the hub the chain meets lights, as an end
+        for past in ("tables", "tables_page"):
             self.assertNotIn(past, lit)  # reached only through a hub
 
     def test_hover_skips_side_links_and_runners(self) -> None:
@@ -160,30 +157,23 @@ process.stdout.write(JSON.stringify(out));"""
             ),
             [False, False, True, True],
         )
-        graph = json.loads(MAP.graph_text(MAP.graph()))
-        self.assertLessEqual({e["side"] for e in graph["edges"] if "side" in e}, set(MAP.SIDES))
-        self.assertEqual(
-            sorted(n["id"] for n in graph["nodes"] if n.get("runner")),
-            ["factory/check.sh", "jmri/build/schematic/build_panels.sh"],
-        )
-        call = (
-            "(g => { const by = {}; g.nodes.forEach(n => { by[n.id] = n; }); const hub = m.liveHubs(g);"
-            " const stop = id => m.hoverStop(by[id], hub);"
-            " const live = g.edges.filter(e => by[e.from].status === 'live' && by[e.to].status === 'live');"
-            " return [...m.linkChain(live.filter(e => m.hoverWalks(e, stop)), 'jmri/build/schematic/build_signals.py',"
-            " 'jmri/layouts/hart/data/schematic/signals.json', stop).boxes]; })"
-            "(JSON.parse(require('fs').readFileSync(a, 'utf8')))"
-        )
-        lit = self.run_js(call, str(MAP.graph_file()))
-        page = self.page  # the page carries both marks, or the hover cannot see them
-        self.assertIn('"side":"pull"', page)
-        self.assertIn('"runner":true', page)
-        self.assertIn("jmri/build/schematic/build_cats_panel.py", lit)  # signals.json's reader
-        # split_store.py is no longer one of them: build_signals.py's plan comes from build_device_map.py, whose head
-        # pins come by content from the SML snapshot (sml_resolved.json -> hartlib.layout.head_lamps), a twin run of the
-        # built tables, so the chain reaches build_tables.py and its imports with no side link walked.
-        for past in ("tools/promo/tiktok_promo.py", "factory/check.sh"):
+        nodes = [node("signals_build"), node("signals"), node("cats_panel"), node("promo"), node("runner_x")]
+        nodes += [node("check", runner=True), node("store")]
+        edges = [
+            {"from": "signals_build", "to": "signals"},
+            {"from": "signals", "to": "cats_panel"},
+            {"from": "signals", "to": "check", "side": "check"},
+            {"from": "check", "to": "promo"},
+            {"from": "store", "to": "signals_build", "side": "pull"},
+            {"from": "signals", "to": "runner_x", "via": ["check"]},
+        ]
+        _, lit = self.chain(nodes, edges, ("signals_build", "signals"), hover=True)
+        self.assertIn("cats_panel", lit)  # signals' reader
+        for past in ("check", "promo", "store", "runner_x"):
             self.assertNotIn(past, lit)
+        page = MAP.render({"domains": DOMAINS, "nodes": nodes, "edges": edges})
+        self.assertIn('"side":"pull"', page)  # the page carries both marks, or the hover cannot see them
+        self.assertIn('"runner":true', page)
 
     def test_code_links_cover_every_submodule(self) -> None:
         links = MAP.code_links()

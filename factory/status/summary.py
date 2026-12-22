@@ -132,14 +132,11 @@ def main_state(main: dict[str, Any] | None) -> dict[str, Any]:
     if not main:
         return {"state": "unknown", "at": "", "url": "", "running": False}
     conclusion = main.get("done_conclusion")
-    nightly = main.get("nightly") or {}
     return {
         "state": "unknown" if conclusion is None else "green" if conclusion == "success" else "red",
         "at": main.get("done_at", ""),
         "url": main.get("done_url", ""),
         "running": main.get("status") != "completed",
-        "nightly_red": bool(nightly) and nightly.get("conclusion") != "success",
-        "nightly_url": nightly.get("url", ""),
     }
 
 
@@ -258,8 +255,6 @@ def handling(work: dict[str, Any], main: dict[str, Any]) -> list[Handling]:
         out.append(Handling(kind="data", text=GITHUB_NOTICE_TEXT, url=""))
     if main["state"] == "red":
         out.append(Handling(kind="main", text="main's last check run failed", url=main["url"]))
-    if main.get("nightly_red"):
-        out.append(Handling(kind="main", text="main's nightly random-order run failed", url=main["nightly_url"]))
     out.extend(
         Handling(kind="checks", text=f"#{pr['number']} check failed: {pr['title']}", url=pr["url"])
         for pr in work.get("open_prs", [])
