@@ -137,6 +137,9 @@ class StagingKillingAndVendorEdits(unittest.TestCase):
             "git add ':(exclude).env.local' ':/!y'",
             "git add ':(top,exclude)x'",
             "git -C sub add -A",
+            "git stage -A",
+            "git stage .",
+            "git stage --all",
             "cd x && git add . && git commit -m m",
         ):
             with self.subTest(command=command):
@@ -159,6 +162,7 @@ class StagingKillingAndVendorEdits(unittest.TestCase):
             "git add ':(top)tools/x.py' ':!tools/y.py'",
             "git add ':(literal)*'",
             "git add ':(glob)tools/*.py'",
+            "git stage tools/x.py",
             "git status . && git diff -- .",
         ):
             with self.subTest(command=command):

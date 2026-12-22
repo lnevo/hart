@@ -214,7 +214,7 @@ def whole_tree(spec: str) -> bool:
 
 def staging_problem(cmd: SimpleCommand) -> "Found | None":
     call = git_call(cmd.words)
-    if not call or call[1] != "add":
+    if not call or call[1] not in ("add", "stage"):  # why: git stage is a built-in alias of git add
         return None
     flags, specs, args, i = [], [], call[2], 0
     while i < len(args):
