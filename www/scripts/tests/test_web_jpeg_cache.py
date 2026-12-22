@@ -99,6 +99,18 @@ class WebJpegCache(unittest.TestCase):
         build._prune_jpeg_cache()
         self.assertEqual(sorted(self.cache.glob("*.jpg")), sorted([used, mine]))
 
+    def test_pruning_drops_an_unused_picture_product_and_keeps_a_used_one(self):
+        # why: Relief on #3005: the per-picture products are .pic files in this folder and must age out like the rest
+        old, used, mine = (self.cache / n for n in (("a" * 64) + ".pic", ("b" * 64) + ".pic", "holiday.pic"))
+        self.cache.mkdir(parents=True, exist_ok=True)
+        for f in (old, used, mine):
+            f.write_bytes(b"x")
+        long_ago = time.time() - (build.JPEG_CACHE_KEEP_DAYS + 1) * 86400
+        for f in (old, mine):
+            os.utime(f, (long_ago, long_ago))
+        build._prune_jpeg_cache()
+        self.assertEqual(sorted(self.cache.glob("*.pic")), sorted([used, mine]))
+
     def test_the_cache_folder_is_private_and_a_bad_one_is_reported_once(self):
         self.renders(self.src, self.tmp / "o.jpg")
         self.assertEqual(self.cache.stat().st_mode & 0o777, 0o700)

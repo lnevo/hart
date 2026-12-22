@@ -131,7 +131,7 @@ def _vendor_fleet_images(path: Path, dest_root: Path, max_px: int = 1600, subdir
 # _render_jpeg, so a change to how photos are drawn never reuses copies drawn the old way.
 JPEG_CACHE_ENV = "HART_WEB_JPEG_CACHE"
 JPEG_CACHE_KEEP_DAYS = 60
-_CACHED_NAME = re.compile(r"^[0-9a-f]{64}(\.jpg|\.webp|\.\d+\.tmp)$")  # only these are the cache's own files
+_CACHED_NAME = re.compile(r"^[0-9a-f]{64}(\.jpg|\.webp|\.pic|\.\d+\.tmp)$")  # only these are the cache's own files
 
 
 def _jpeg_cache() -> Path | None:
