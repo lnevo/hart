@@ -31,7 +31,6 @@ from hartlib.core.paths import main_checkout
 from portal_inputs import ChangedFilesError, git_lines, git_paths
 
 CODE = (".py", ".sh", ".js")
-EXIT_EVERYTHING = 3
 REMOTE = 'make remote CMD="./factory/check.sh"'
 GENERIC = frozenset({"__init__", "main", "util", "utils", "common", "helpers"})
 # why: the only coverage of what they scan; they run on every change (test-cleanup ruling of 2026-12-20)
@@ -96,15 +95,9 @@ def names(path: str, shared: Collection[str] = ()) -> re.Pattern[str]:
     forms = [rf"(?<![\w.-]){re.escape(path)}(?![\w-])"]
     if path.endswith(".py"):
         mod = list(p.with_suffix("").parts)
-        if p.stem == "__init__" and len(mod) >= 3:
-            # why: a package is used by importing it; "hartlib.core.paths" in a docstring is no use of hartlib.core
-            parent, leaf = re.escape(mod[-3]), re.escape(mod[-2])
-            forms += [
-                rf"\bimport\s+[\w.]*\b{parent}\.{leaf}(?![\w.])",
-                rf"\bfrom\s+[\w.]*\b{parent}\.{leaf}\s+import\b",
-                rf"\bfrom\s+[\w.]*\b{parent}\s+import\s+[^\n]*\b{leaf}\b",
-            ]
-        elif p.stem != "__init__" and len(mod) >= 2:
+        if p.stem == "__init__":
+            forms += [form for dotted in packages(p.parent) for form in package_forms(dotted)]
+        elif len(mod) >= 2:
             parent, leaf = re.escape(mod[-2]), re.escape(mod[-1])
             forms += [rf"(?<!\w){parent}\.{leaf}\b", rf"\bfrom\s+[\w.]*\b{parent}\s+import\s+[^\n]*\b{leaf}\b"]
     if p.stem not in GENERIC and p.name not in shared:
@@ -114,7 +107,35 @@ def names(path: str, shared: Collection[str] = ()) -> re.Pattern[str]:
     return re.compile("|".join(forms))
 
 
-def inert_body(text: str | None) -> str | None:
+def packages(folder: Path) -> list[str]:
+    # why: a package's dotted name is its folder below an import root (hartlib under tools/hartlib/src, not src.hartlib)
+    found = []
+    for top in changed_kind.IMPORT_ROOTS:
+        rel = folder.as_posix() if top == "." else folder.as_posix().removeprefix(top + "/")
+        if (top == "." or folder.as_posix().startswith(top + "/")) and rel not in ("", "."):
+            found.append(rel.replace("/", "."))
+    return list(dict.fromkeys(found))
+
+
+def package_forms(dotted: str) -> list[str]:
+    # why: a package is used by importing it; "hartlib.core.paths" in a docstring is no use of hartlib.core
+    name = re.escape(dotted)
+    forms = [rf"\bimport\s+{name}(?![\w.])", rf"\bfrom\s+{name}\s+import\b"]
+    if "." in dotted:
+        parent, leaf = (re.escape(x) for x in dotted.rsplit(".", 1))
+        forms.append(rf"\bfrom\s+{parent}\s+import\s+[^\n]*\b{leaf}\b")
+    return forms
+
+
+def is_all(node: ast.stmt) -> bool:
+    targets = node.targets if isinstance(node, ast.Assign) else [getattr(node, "target", None)]
+    return isinstance(node, (ast.Assign, ast.AnnAssign, ast.AugAssign)) and all(
+        isinstance(t, ast.Name) and t.id == "__all__" for t in targets
+    )
+
+
+def executable(text: str | None, keep_all: bool = False) -> str | None:
+    # why: the statements Python runs, less the module docstring and __all__ (comments are not in the AST)
     if text is None:
         return None
     try:
@@ -123,21 +144,21 @@ def inert_body(text: str | None) -> str | None:
         return None
     if body and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant):
         body = body[1:]
-    for node in body:
-        targets = (
-            node.targets if isinstance(node, ast.Assign) else [node.target] if isinstance(node, ast.AnnAssign) else []
-        )
-        if not targets or any(not (isinstance(t, ast.Name) and t.id == "__all__") for t in targets):
-            return None
-    return ast.dump(ast.Module(body=body, type_ignores=[]))
+    return ast.dump(ast.Module(body=[n for n in body if keep_all or not is_all(n)], type_ignores=[]))
 
 
 def inert(path: str, before: str | None, after: str | None) -> bool:
     # why: an __init__.py whose two sides hold only a docstring and the same __all__ changes nothing a test sees
-    if Path(path).name != "__init__.py":
-        return False
-    a, b = inert_body(before), inert_body(after)
-    return a is not None and a == b
+    empty = executable(before) == executable(after) == executable("")
+    a = executable(before, keep_all=True)
+    return Path(path).name == "__init__.py" and empty and a is not None and a == executable(after, keep_all=True)
+
+
+def fans_out(path: str, before: str | None, after: str | None) -> bool:
+    # why: Python runs a package's __init__.py on every submodule import, so a changed statement reaches all their
+    # importers (owner ruling on #3088: a docstring or __all__ edit reaches only the package's direct importers)
+    a, b = executable(before), executable(after)
+    return Path(path).name == "__init__.py" and (a is None or b is None or a != b)
 
 
 def shared_names(root: Path, everything: bool = False) -> set[str]:
@@ -249,44 +270,77 @@ def whole_kinds_of(on: bool) -> list[str]:
     return sorted(unit_decls.LISTED_KINDS) if on else []
 
 
+@dataclass
+class Hints:
+    skip: Collection[str] = ()  # why: changed paths no test can tell apart (inert())
+    fan: Collection[str] | None = None  # why: the __init__.py files whose statements changed; None: every one
+    loose: Collection[str] = ()  # why: untracked files: what imports or names them, no run-everything, no fallback
+
+
+@dataclass
+class Index:
+    tests: list[str]
+    memo: dict[str, tuple[set[str], str]]
+    texts: dict[str, str]
+    shared: set[str]
+    every: set[str]
+    scripts: dict[str, str]
+    graph: dict
+
+
 def select(
     paths: Iterable[str],
     root: Path = ROOT,
     graph: Callable[[Path], dict] = data_tests.load_graph,
-    skip: Collection[str] = (),
+    hints: Hints | None = None,
 ) -> Needs:
+    hints = hints or Hints()
     paths = [p for p in paths if not p.startswith(data_tests.LEFT_OUT) and not (root / p).is_dir()]
     out = Needs(changed=paths)
-    if reasons := [r for r in map(everything_reason, paths) if r]:
+    if reasons := [r for r in (everything_reason(p) for p in paths if p not in hints.loose) if r]:
         out.everything = ", ".join(reasons)
         return out
     tests = test_files(root, paths)
     memo: dict[str, tuple[set[str], str]] = {}
     tests_for_code([], tests, root, memo=memo)
-    texts = {t: text for t, (_, text) in memo.items()}
-    shared, every = shared_names(root), shared_names(root, everything=True)
-    scripts = scripts_of(root, set(tests))
     g = graph(root) if any(not p.endswith(CODE) for p in paths) else {"nodes": [], "edges": []}
-    read = lambda p: texts.get(p.relative_to(ROOT).as_posix(), "")
+    texts = {t: text for t, (_, text) in memo.items()}
+    ix = Index(
+        tests, memo, texts, shared_names(root), shared_names(root, everything=True), scripts_of(root, set(tests)), g
+    )
     found: set[str] = {t for t in (*SOLO, *SCANS) if t in tests}
-    for p in (p for p in paths if p not in skip):
-        code = p.endswith(CODE)
-        # why: Markdown is named in messages and docstrings of hundreds of scripts; its readers are declared or name it
-        reach = [p] if p.endswith(".md") else [p, *callers(p, scripts, shared if code else every)]
-        hits = tests_for_code(reach, tests, root, shared=shared if code else every, memo=memo)
-        hits += declared_tests(p, tests, whole_kinds=False)
-        if not p.endswith(".py"):
-            hits += folder_tests(p, texts)
-        if not code:
-            hits += data_tests.tests_for(data_tests.data_files([p], g), g, tests, read=read)
-        if not hits and p.endswith((".sh", ".js")) and (hits := fallback(p, tests) or []) == []:
+    for p in (p for p in paths if p not in hints.skip):
+        hits = path_hits(p, root, ix, loose=p in hints.loose)
+        if hits is None:
             out.everything = f"{p} (no test names it and no folder above it holds tests)"
             return out
-        if not hits and not code and not changed_kind.is_docs(p):
-            hits = declared_tests(p, tests, whole_kinds=True)
+        if Path(p).name == "__init__.py" and (hints.fan is None or p in hints.fan):
+            pkg = Path(p).parent.as_posix() + "/"
+            hits += [t for t, (closure, _) in memo.items() if any(f.startswith(pkg) for f in closure)]
         found |= set(hits)
     out.tests = sorted(importers(found, memo))
     return out
+
+
+def path_hits(p: str, root: Path, ix: Index, loose: bool) -> list[str] | None:
+    code = p.endswith(CODE)
+    # why: Markdown is named in messages and docstrings of hundreds of scripts; its readers are declared or name it
+    names_in = ix.shared if code else ix.every
+    reach = [p] if p.endswith(".md") or loose else [p, *callers(p, ix.scripts, names_in)]
+    hits = tests_for_code(reach, ix.tests, root, shared=names_in, memo=ix.memo)
+    if loose:
+        return hits
+    hits += declared_tests(p, ix.tests, whole_kinds=False)
+    if not p.endswith(".py"):
+        hits += folder_tests(p, ix.texts)
+    if not code:
+        read = lambda f: ix.texts.get(f.relative_to(ROOT).as_posix(), "")
+        hits += data_tests.tests_for(data_tests.data_files([p], ix.graph), ix.graph, ix.tests, read=read)
+    if not hits and p.endswith((".sh", ".js")):
+        return fallback(p, ix.tests)
+    if not hits and not code and not changed_kind.is_docs(p):
+        hits = declared_tests(p, ix.tests, whole_kinds=True)
+    return hits
 
 
 def importers(found: set[str], memo: dict[str, tuple[set[str], str]]) -> set[str]:
@@ -301,16 +355,17 @@ def show(root: Path, rev: str, path: str) -> str | None:
     return run.stdout if run.returncode == 0 else None
 
 
-def diff(root: Path, base: str, tree: str | None) -> list[str]:
+def diff(root: Path, base: str, tree: str | None) -> tuple[list[str], list[str]]:
+    # why: (changed paths, the untracked among them); tree None is root's working tree
     try:
         if tree is None:
             found = git_paths(root, "diff", "--name-only", "--no-renames", "--ignore-submodules=dirty", base)
-            found += git_paths(root, "ls-files", "--others", "--exclude-standard")
-            return sorted(set(found))
+            loose = git_paths(root, "ls-files", "--others", "--exclude-standard")
+            return sorted(set(found) | set(loose)), sorted(set(loose) - set(found))
         head, want = (git_lines(root, "rev-parse", f"{r}^{{tree}}") for r in ("HEAD", tree))
         if head != want:
             raise NeedsError(f"{root} holds tree {head} at HEAD, not {tree}'s tree {want}: check out {tree} first")
-        return sorted(set(git_paths(root, "diff", "--name-only", "--no-renames", base, tree)))
+        return sorted(set(git_paths(root, "diff", "--name-only", "--no-renames", base, tree))), []
     except ChangedFilesError as e:
         raise NeedsError(f"git cannot diff {base}..{tree or 'the working tree'}: {e}") from e
 
@@ -318,7 +373,7 @@ def diff(root: Path, base: str, tree: str | None) -> list[str]:
 def needs(
     tree: str | None, base: str, root: Path = ROOT, graph: Callable[[Path], dict] = data_tests.load_graph
 ) -> Needs:
-    paths = diff(root, base, tree)
+    paths, loose = diff(root, base, tree)
 
     def after(p: str) -> str | None:
         try:
@@ -326,8 +381,10 @@ def needs(
         except (OSError, UnicodeDecodeError):
             return None
 
-    skip = [p for p in paths if Path(p).name == "__init__.py" and inert(p, show(root, base, p), after(p))]
-    return select(paths, root, graph, skip)
+    sides = {p: (show(root, base, p), after(p)) for p in paths if Path(p).name == "__init__.py"}
+    skip = [p for p, (a, b) in sides.items() if inert(p, a, b)]
+    fan = [p for p, (a, b) in sides.items() if fans_out(p, a, b)]
+    return select(paths, root, graph, Hints(skip, fan, loose))
 
 
 def merge_base(root: Path, ref: str = "origin/main") -> str:
@@ -359,8 +416,9 @@ def main(argv: list[str] | None = None, root: Path = ROOT, run=data_tests.run_te
         if args.list:
             print(f"EVERYTHING: {got.everything}")
             return 0
-        print(f"changed tests: every test must run ({got.everything}); not run here: {REMOTE}")
-        return EXIT_EVERYTHING
+        # why: the Mac runs no whole suite (make static passes); CI runs every test for this change
+        print(f"changed tests: every test must run ({got.everything}); CI runs them all, or here: {REMOTE}")
+        return 0
     tests = got.tests
     if not tests:
         print(f"changed tests: none ({len(got.changed)} changed file(s), no test file imports or names them)")

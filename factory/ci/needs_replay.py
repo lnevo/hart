@@ -83,10 +83,9 @@ def file_seconds(log: Path) -> dict[str, float]:
 def missed(case: Case, got: changed_tests.Needs, tracked: Iterable[str]) -> list[str]:
     if got.everything:
         return []
-    picked = {Path(t).stem for t in got.tests}
-    stems = {Path(t).stem for t in tracked}
+    picked, known = set(got.tests), set(tracked)
     tests = [f for f in case.failing if not f.startswith((STATIC, FLAKE))]
-    return [f if f in stems else f"{f} (no such test file at the tree)" for f in tests if f not in picked]
+    return [f if f in known else f"{f} (no such test file at the tree)" for f in tests if f not in picked]
 
 
 def replay(cases: list[Case], seconds: dict[str, float], root: Path = ROOT) -> list[dict]:
@@ -97,7 +96,13 @@ def replay(cases: list[Case], seconds: dict[str, float], root: Path = ROOT) -> l
         git(root, "worktree", "add", "-q", "--detach", str(wt), cases[0].head)
         try:
             for case in cases:
-                base, tree = tree_of(root, case)
+                try:
+                    base, tree = tree_of(root, case)
+                except subprocess.CalledProcessError as e:
+                    # why: a case git cannot rebuild (a merge conflict, a commit not fetched) is reported, not dropped
+                    rows.append({"label": case.label, "skipped": f"{e.cmd[3:5]}: {e.stderr.strip()[:200]}"})
+                    print(json.dumps(rows[-1]), file=sys.stderr, flush=True)
+                    continue
                 git(wt, "checkout", "-q", "--detach", "-f", tree)
                 got = changed_tests.needs(tree, base, wt, graph=lambda _root: graph)
                 tracked = changed_tests.test_files(wt)
@@ -109,7 +114,8 @@ def replay(cases: list[Case], seconds: dict[str, float], root: Path = ROOT) -> l
                         "everything": got.everything,
                         "tests": len(tracked) if got.everything else len(got.tests),
                         "seconds": round(full if got.everything else sum(seconds.get(t, 0.0) for t in got.tests), 1),
-                        "beyond_solo": bool(got.everything) or bool(set(got.tests) - set(changed_tests.SOLO)),
+                        "beyond_solo": bool(got.everything)
+                        or bool(set(got.tests) - {*changed_tests.SOLO, *changed_tests.SCANS}),
                         "missed": missed(case, got, tracked),
                     }
                 )
@@ -125,9 +131,12 @@ def pct(values: list[float], q: float) -> float:
 
 
 def summary(rows: list[dict]) -> dict:
+    skipped = [(r["label"], r["skipped"]) for r in rows if "skipped" in r]
+    rows = [r for r in rows if "skipped" not in r]
     secs = [r["seconds"] for r in rows]
     return {
         "cases": len(rows),
+        "skipped": skipped,
         "everything": sum(1 for r in rows if r["everything"]),
         "no_test_beyond_solo": sum(1 for r in rows if not r["beyond_solo"]),
         "median_s": pct(secs, 0.5),

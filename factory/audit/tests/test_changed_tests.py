@@ -94,7 +94,9 @@ class Selection(unittest.TestCase):
             self.assertTrue(pattern.search(f"from tools.lib import {stem}\n"), path)
             self.assertTrue(pattern.search(f"import tools.lib.{stem}\n"), path)
             self.assertTrue(pattern.search(f"ROOT / '{path}'\n"), path)
-        self.assertIsNone(CT.names("tools/lib/__init__.py").search("import lib\n"))
+        # why: tools/ is an import root (changed_kind.IMPORT_ROOTS), so "import lib" imports tools/lib
+        self.assertTrue(CT.names("tools/lib/__init__.py").search("import lib\n"))
+        self.assertIsNone(CT.names("tools/lib/__init__.py").search("lib = 1\nimport libx\n"))
         self.assertTrue(CT.names("tools/lib/__init__.py").search("import tools.lib\n"))
 
     def test_the_import_cache_sees_an_edited_file(self) -> None:
@@ -288,6 +290,62 @@ class Packages(unittest.TestCase):
         for text in ('"""See hartlib.core.paths.main_checkout."""\n', "import hartlib.core.paths\n"):
             self.assertIsNone(pattern.search(text), text)
 
+    def test_the_top_level_package_is_named_by_its_own_name(self) -> None:
+        pattern = CT.names("tools/hartlib/src/hartlib/__init__.py")
+        for text in ("from hartlib import root\n", "import hartlib\n"):
+            self.assertTrue(pattern.search(text), text)
+        self.assertIsNone(pattern.search("import src.hartlib\n"))
+        self.assertEqual(CT.packages(Path("tools/hartlib/src/hartlib"))[0], "hartlib")
+
+    def test_only_a_changed_statement_fans_out(self) -> None:
+        body = '"""Doc."""\n__all__ = ["root"]\nfrom . import root\n'
+        self.assertFalse(CT.fans_out("p/__init__.py", body, body.replace("Doc", "Docs")))
+        self.assertFalse(CT.fans_out("p/__init__.py", body, body + '__all__ += ["x"]\n'))
+        self.assertTrue(CT.fans_out("p/__init__.py", body, body + "X = 1\n"))
+        self.assertTrue(CT.fans_out("p/__init__.py", body, "def (:\n"))
+        self.assertTrue(CT.fans_out("p/__init__.py", None, body))
+
+
+class PackageEdits(Repo):
+    INIT = "tools/hartlib/src/hartlib/__init__.py"
+    FILES = {
+        INIT: '"""Doc."""\n__all__ = ["root"]\nX = 1\n',
+        "tools/hartlib/src/hartlib/core/__init__.py": "",
+        "tools/hartlib/src/hartlib/core/paths.py": "ROOT = 1\n",
+        "factory/a/tests/test_mod.py": "import hartlib.core.paths\n",
+        "factory/a/tests/test_from.py": "from hartlib.core.paths import ROOT\n",
+        "factory/a/tests/test_pkg.py": "from hartlib import X\n",
+        "factory/a/tests/test_other.py": "x = 1\n",
+    }
+
+    def edit(self, text: str) -> list[str]:
+        self.write(self.FILES)
+        base = self.commit()
+        self.write({self.INIT: text})
+        tree = self.commit()
+        return CT.needs(tree, base, self.root, graph=lambda root: NO_MAP).tests
+
+    def test_a_docstring_or_all_edit_brings_only_the_direct_importers(self) -> None:
+        for text in ('"""Docs."""\n__all__ = ["root"]\nX = 1\n', '"""Doc."""\n__all__ = ["root", "y"]\nX = 1\n'):
+            self.assertEqual(self.edit(text), ["factory/a/tests/test_pkg.py"], text)
+
+    def test_an_added_statement_brings_every_submodule_importer(self) -> None:
+        self.assertEqual(
+            self.edit('"""Doc."""\n__all__ = ["root"]\nX = 1\nY = 2\n'),
+            ["factory/a/tests/test_from.py", "factory/a/tests/test_mod.py", "factory/a/tests/test_pkg.py"],
+        )
+
+
+class Untracked(Repo):
+    def test_an_untracked_file_never_runs_everything_and_brings_what_names_it(self) -> None:
+        self.write({"a.py": "1\n", "factory/a/tests/test_t.py": "run('tool.sh')\n"})
+        base = self.commit()
+        for rel in ("tool.sh", "factory/ci/new.py", ".github/x.yml", "loose.js"):
+            (self.root / rel).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / rel).write_text("1\n")
+        got = CT.needs(None, base, self.root, graph=lambda root: NO_MAP)
+        self.assertEqual((got.everything, got.tests), ("", ["factory/a/tests/test_t.py"]))
+
 
 class NeedsDiff(Repo):
     def test_needs_diffs_base_to_tree_and_skips_an_inert_init(self) -> None:
@@ -315,6 +373,30 @@ class NeedsDiff(Repo):
         (self.root / "b.py").write_text("3\n")
         got = CT.needs(None, base, self.root, graph=lambda root: NO_MAP)
         self.assertEqual(got.changed, ["a.py", "b.py"])
+
+
+class Replay(unittest.TestCase):
+    def setUp(self) -> None:
+        spec = importlib.util.spec_from_file_location("hart_needs_replay_test", ROOT / "factory/ci/needs_replay.py")
+        assert spec is not None and spec.loader is not None
+        self.R: Any = importlib.util.module_from_spec(spec)
+        sys.modules[spec.name] = self.R
+        spec.loader.exec_module(self.R)
+
+    def test_a_miss_is_by_path_so_two_files_of_one_name_differ(self) -> None:
+        case = self.R.Case("#1", "b", "h", failing=["a/tests/test_x.py", "flake:c/tests/test_y.py", "static:mypy"])
+        got = CT.Needs(["a.py"], ["b/tests/test_x.py"])
+        self.assertEqual(self.R.missed(case, got, ["a/tests/test_x.py", "b/tests/test_x.py"]), ["a/tests/test_x.py"])
+
+    def test_the_summary_reports_skipped_cases_and_counts_only_replayed_ones(self) -> None:
+        rows = [
+            {"label": "#1", "skipped": "merge-tree: conflict"},
+            {"label": "#2", "everything": "", "seconds": 5.0, "beyond_solo": False, "missed": []},
+        ]
+        got = self.R.summary(rows)
+        self.assertEqual(
+            (got["cases"], got["skipped"], got["no_test_beyond_solo"]), (1, [("#1", "merge-tree: conflict")], 1)
+        )
 
 
 class Run(unittest.TestCase):
@@ -360,14 +442,15 @@ class Run(unittest.TestCase):
         self.assertEqual((code, sorted(ran)), (0, sorted(many)))
         self.assertIn("changed tests: 60 passed", out)
 
-    def test_everything_runs_none_here_and_points_to_make_remote(self) -> None:
+    def test_everything_runs_none_here_passes_and_says_ci_runs_them(self) -> None:
         out = io.StringIO()
         with (
             mock.patch.object(CT, "select", return_value=CT.Needs(["Makefile"], everything="Makefile")),
             redirect_stdout(out),
         ):
-            self.assertEqual(CT.main(["Makefile"], run=lambda *a, **k: self.fail("ran a test")), CT.EXIT_EVERYTHING)
+            self.assertEqual(CT.main(["Makefile"], run=lambda *a, **k: self.fail("ran a test")), 0)
             self.assertEqual(CT.main(["Makefile", "--list"]), 0)
+        self.assertIn("CI runs them all", out.getvalue())
         self.assertIn('make remote CMD="./factory/check.sh"', out.getvalue())
         self.assertIn("EVERYTHING: Makefile", out.getvalue())
 
