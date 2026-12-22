@@ -584,7 +584,9 @@ def attempt_series(rows: list[list[str]]) -> dict[str, list[list]]:
         info = detail(done) if done else {}
         pr = int(info["pr"]) if info.get("pr", "").isdigit() else None
         attempt = int(info["attempt"]) if info.get("attempt", "").isdigit() else None
-        found["ready-attempts"].append([group[-1][0], secs, "ok" if done else "failed", pr, attempt])
+        # why: the pr row's first= word is the PR's first make ready start (failed tries and waits included), for the page's request-to-merged median; failed tries carry no PR and no first
+        first_try = info.get("first") or None
+        found["ready-attempts"].append([group[-1][0], secs, "ok" if done else "failed", pr, attempt, first_try])
     for cols in rows:
         if (
             len(cols) > 5
@@ -769,7 +771,7 @@ ATTEMPT_LABELS = {
     "ci-pr-wall": "PR checks, whole run (first queued to last job done)",
     "ci-pr-slowest-shard": "PR checks, slowest of the three shards",
     "ci-pr-queue-wait": "PR checks, wait for a runner before the first job",
-    "ready-attempts": "Make ready, every try (passed or stopped)",
+    "ready-attempts": "Make ready, every try (passed or stopped; passed ones carry the PR's first try)",
     "ready-golden-build": "Golden gate, the build itself (built or hit)",
 }
 ATTEMPT_SERIES = (
