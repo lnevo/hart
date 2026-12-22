@@ -62,6 +62,8 @@ Every editing agent, named ones in `.claude/agents/` included, ships with `make 
 
 To start the next lane when a slot frees (and Dispatch has said go), `make capacity CAN=edit WAIT=1` checks every 30 s and exits 0 on go, or 1 with the last hold line after `TIMEOUT` (default 30m). The Bash tool stops a foreground command after 2 minutes (10 at most), so run the wait with `run_in_background`, or give `TIMEOUT=9m` and a 600 s tool timeout.
 
+To wait for a process, save its PID at launch (`job & PID=$!`) and wait on it (`while kill -0 $PID 2>/dev/null; do sleep 5; done`), or start it with `run_in_background` and act on the completion notice. A `while` or `until` loop on `pgrep -f` or `pkill -f`, or on a PID taken from `pgrep -f`, matches every shell whose command line holds the pattern (on Linux its own, on any host another session's same wait) and may never end.
+
 Heavy work goes to the Windows box when the Mac is busy: test folders with `make test TESTS="<folder or file> ..."`, a panel check with `make panels CHECK=1`, any other job with `python3 factory/agent/capacity.py heavy --remote-ok -- CMD`. Each runs on the box when the Mac is busy (its heavy slot is taken, or the load is over its core count), a Windows slot is free and nothing is uncommitted or untracked, pushed or not (a commit origin lacks goes as a git bundle); otherwise it runs on the Mac in a heavy slot. `make capacity CAN=heavy` says which host such a job gets; a `go: runs on Windows` is not room on the Mac. For a job that only runs on the Mac, add `HOST=mac`: the answer and `WAIT=1` count the Mac heavy slot only.
 
 ## While they run
