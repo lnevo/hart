@@ -25,7 +25,7 @@ from hartlib import root  # noqa: E402
 
 with unittest.mock.patch.object(sys, "path", list(sys.path)):
     root.use("tools/hosts/tests")
-    from test_deploy_stage import read_stamp, stage_env, tree
+    from stage_harness import read_stamp, stage_env, tree
 
 ROOT = root.REPO_ROOT
 REDEPLOY = ROOT / "tools/hosts/redeploy_commit.sh"

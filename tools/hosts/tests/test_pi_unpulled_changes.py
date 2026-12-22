@@ -26,7 +26,7 @@ from hartlib import root  # noqa: E402
 with unittest.mock.patch.object(sys, "path", list(sys.path)):
     root.use("tools/hosts/tests")
     import small_tree
-    from test_deploy_stage import keep_repo_tables, stage_env
+    from stage_harness import keep_repo_tables, stage_env
 
 ROOT = root.REPO_ROOT
 CHECK = ROOT / "tools/hosts/pi/unpulled_changes.sh"

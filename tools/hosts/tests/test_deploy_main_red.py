@@ -1,7 +1,7 @@
 """G0c of the deploy gate (tools/hosts/deploy/gate.sh, ci_pass.py --main-red): a deploy or dry run to a host stops
 before any ssh when main's push run of check.yml for the commit finished red; every other case does not block.
 
-The harness is test_deploy_gates.GateHarness: sync_hart_package.sh runs in the small tree (small_tree.py) with ssh, scp, rsync to a host
+The harness is deploy_gates_harness.GateHarness: sync_hart_package.sh runs in the small tree (small_tree.py) with ssh, scp, rsync to a host
 and tar as recorders, and gh is a stand-in, so nothing reaches a host or GitHub and nothing publishes MQTT. The
 ci_pass.py decision itself is tested in test_ci_pass_main_red.py.
 """
@@ -24,7 +24,7 @@ from hartlib import root  # noqa: E402
 with unittest.mock.patch.object(sys, "path", list(sys.path)):
     root.use("tools/hosts/tests", "tools/hosts/deploy")
     from ci_pass import NOT_BLOCKING
-    from test_deploy_gates import GateHarness
+    from deploy_gates_harness import GateHarness
 
 
 class OffHostRunsDoNotAskForG4(GateHarness):

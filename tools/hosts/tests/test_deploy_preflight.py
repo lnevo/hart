@@ -27,7 +27,7 @@ from hartlib import root  # noqa: E402
 with unittest.mock.patch.object(sys, "path", list(sys.path)):
     root.use("tools/hosts/tests")
     import small_tree
-    from test_deploy_stage import git, keep_repo_tables, stage_env, stage_reuse_dir
+    from stage_harness import git, keep_repo_tables, stage_env, stage_reuse_dir
 
 ROOT = root.REPO_ROOT
 SYNC = ROOT / "tools/hosts/sync_hart_package.sh"
