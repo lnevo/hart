@@ -477,6 +477,23 @@ class Queue(unittest.TestCase):
         (launched / "02-big.json").write_text(json.dumps({"name": "big", "budget": 20.0}))
         self.assertEqual(["02-big"], list(api_pace._running(self.base, now)))  # why: one result pairs with one file
 
+    def test_an_older_launched_file_whose_job_ended_does_not_take_a_later_jobs_running_result(self) -> None:
+        # why: Relief follow-up on #3000: 01-big (moved 10 min ago, ended) and 02-big (moved 5 min ago, running)
+        now = datetime.now().astimezone()
+        for name, status, ago in (("a", "success", 9), ("b", "running", 4)):
+            (self.base / name).mkdir()
+            started = (now - timedelta(minutes=ago)).isoformat()
+            (self.base / name / "result.json").write_text(
+                json.dumps({"name": "big", "status": status, "started": started, "budget": 20.0})
+            )
+        launched = self.base / "queue" / "launched"
+        launched.mkdir(parents=True)
+        for stem, ago in (("01-big", 10), ("02-big", 5)):
+            item = launched / f"{stem}.json"
+            item.write_text(json.dumps({"name": "big", "budget": 20.0}))
+            os.utime(item, ((now - timedelta(minutes=ago)).timestamp(),) * 2)
+        self.assertEqual({"b": 20.0}, api_pace._running(self.base, now))
+
 
 def never() -> tuple[bool, str]:
     raise AssertionError("the capacity gate is asked only when the money rules would launch")
