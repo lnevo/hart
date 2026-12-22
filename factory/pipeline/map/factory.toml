@@ -2577,6 +2577,28 @@ links = [
 ]
 
 [[node]]
+id = "factory/agent/decisions_pick.py"
+label = "decisions_pick.py"
+kind = "generator"
+status = "live"
+path = "factory/agent/decisions_pick.py"
+desc = "Owner picks in the AskUserQuestion dialog get a D-id (lane U-pick-did of unowned). A question that names a waiting decision by its D-id, or has the wording of a waiting make ask, records the pick on it through decisions.answer (matched by option text, else by position only when each dialog label shares a word with the ask option at its place); free words there leave it waiting and the session is told the make answer line; a D-id already answered records nothing. Any other question becomes a new decision of project unowned: picks.jsonl beside the answers file (never read by news.py, so it stays off the public News feed) gets the question, the letter(s), the option and the notes (the owner's own words go in the note as the Other option), and the event log gets an ask and an answer event with via=AskUserQuestion whose text and options are always held back (Option A, B ...). make answer, orient and answer-status read both files (decisions.all_recorded) and list the question. The hook prints the D-id back to the session as additionalContext."
+links = [
+  { to = "factory/agent/decisions.py", label = "ask and answer events, answers file" },
+]
+
+[[node]]
+id = ".claude/hooks/owner_picks.py"
+label = "owner_picks.py"
+kind = "generator"
+status = "live"
+path = ".claude/hooks/owner_picks.py"
+desc = "PostToolUse hook on AskUserQuestion: passes the payload to decisions_pick.py, which records each answered question with a D-id. A recorder, not a guard: an error prints to stderr and exits 0, since the answer has already reached the session."
+links = [
+  { to = "factory/agent/decisions_pick.py", label = "imports" },
+]
+
+[[node]]
 id = "factory/status/work.py"
 label = "status work.py"
 kind = "generator"
