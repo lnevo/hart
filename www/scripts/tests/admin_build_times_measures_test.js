@@ -93,24 +93,24 @@ BT.ready.then(() => {
   assert.strictEqual(docsHalf.rows[1].value, "not recorded yet");
   assert.deepStrictEqual(t.ci.lines, []);
   assert.strictEqual(t.checks.main, "PR full 350 s");
-  assert.ok(t.checks.lines.includes("main push (full path, pushes that ran the checks): 280 s (n 3)"));
-  assert.ok(t.checks.lines.includes("PR docs/light: 100 s (n 3)"));
+  assert.ok(t.checks.lines.includes("main push (full path, pushes that ran the checks): 280 s (n 3, few runs, since #2935)"));
+  assert.ok(t.checks.lines.includes("PR docs/light: 100 s (n 3, few runs)"));
   assert.ok(t.checks.lines.some(l => l.indexOf("before (7 to 10 Dec): PR full 400 s (n 5)") === 0));
   assert.ok(t.checks.lines.includes("not split: 2 PR runs before 7 Dec, path not recorded"));
   assert.strictEqual(t.first.main, "60 %");
   assert.strictEqual(t.first.trend, "▲ up vs 5 before (was 0 %)");
   assert.strictEqual(t.where.main, "whole run 700 s");
-  assert.ok(t.where.lines.includes("golden gate built in 2 of 5 runs; when built, median 100 s"));
+  assert.ok(t.where.lines.includes("golden gate built in 2 of 5 runs; when built, median 100 s (n 2, few runs, since #3027)"));
   assert.strictEqual(BT.wall(45), "45 s");
   assert.strictEqual(BT.wall(300), "5 min");
 
   // line(): the headquarters rows.
   const ln = {};
   BT.measures(NOW).forEach(x => { ln[x.id] = BT.line(x); });
-  assert.deepStrictEqual(ln.ci, { label: "CI time", value: "full path 350 s · n 6", arrow: "" });
+  assert.deepStrictEqual(ln.ci, { label: "CI time", value: "full path 350 s · n 6 · since #2927", arrow: "" });
   assert.deepStrictEqual(ln.first, { label: "First-try pass", value: "60 % · latest 5", arrow: "▲" });
-  assert.deepStrictEqual(ln.checks, { label: "GitHub checks", value: "full path 350 s · n 6", arrow: "" });
-  assert.deepStrictEqual(ln.where, { label: "Make ready", value: "whole run 700 s · n 3", arrow: "" });
+  assert.deepStrictEqual(ln.checks, { label: "GitHub checks", value: "full path 350 s · n 6 · since #2927", arrow: "" });
+  assert.deepStrictEqual(ln.where, { label: "Make ready", value: "whole run 700 s · n 3 · since #3027", arrow: "" });
 
   // Clean start: points before BT.CLEAN_START are ignored, and a measure with none left says so.
   assert.strictEqual(BT.CLEAN_START, "2026-12-20T07:13:16Z");
