@@ -47,6 +47,7 @@ import portal_nojs  # noqa: E402
 import portal_nojs_pages  # noqa: E402
 import portal_sessions  # noqa: E402
 import provenance  # noqa: E402  (re-exported, as below)
+import site_timing  # noqa: E402
 import share_cards  # noqa: E402,F401
 import site_views  # noqa: E402
 
@@ -520,31 +521,51 @@ def _prepare(args: argparse.Namespace) -> int:
         return 2
     if dest.exists():
         shutil.rmtree(dest)
-    _copy_published(dest)
-    if not _build_pages(dest):
-        return 1
-    if not _remote_profile_stage(dest):
-        return 1
-    portal_sessions.sessions_stage(dest, PORTAL.parent, strict=args.require_mirrors)
-    _refresh_tables_page(dest)
+    with site_timing.part("build-total", always=True):
+        return _prepare_stages(args, dest)
+
+
+def _prepare_stages(args: argparse.Namespace, dest: Path) -> int:
+    """The stages of _prepare, each a row in the step-timings log (site_timing: the four big ones always)."""
+    part = site_timing.part
+    with part("copy"):
+        _copy_published(dest)
+    with part("build-pages", always=True):
+        if not _build_pages(dest):
+            return 1
+    with part("remote-profile"):
+        if not _remote_profile_stage(dest):
+            return 1
+    with part("sessions"):
+        portal_sessions.sessions_stage(dest, PORTAL.parent, strict=args.require_mirrors)
+    with part("tables-page"):
+        _refresh_tables_page(dest)
     _scrub_site_json(dest)
-    early_stamp, early_files, reused = _photo_early(dest, args.full)
+    with part("photo-early", always=True):
+        early_stamp, early_files, reused = _photo_early(dest, args.full)
     _strip_external_data(dest)
 
     # 404.html is a tracked page (site-root links); the web server must point error_page 404 at it
     # (nginx; .htaccess is ignored).
     _strip_local_only_pages(dest)
-    portal_nojs.nojs_stage(dest)  # static header, footer and primer text for visitors without JavaScript
-    _add_head_tags(dest)
-    if not _provenance_stage(dest):
-        return 1
-    _photo_late(dest, early_stamp, early_files, args.full)
-    if not _leak_stage(dest):
-        return 1
-    _search_stage(dest)
+    with part("nojs"):
+        portal_nojs.nojs_stage(dest)  # static header, footer and primer text for visitors without JavaScript
+    with part("head-tags"):
+        _add_head_tags(dest)
+    with part("provenance"):
+        if not _provenance_stage(dest):
+            return 1
+    with part("photo-late", always=True):
+        _photo_late(dest, early_stamp, early_files, args.full)
+    with part("leak-check"):
+        if not _leak_stage(dest):
+            return 1
+    with part("search", always=True):
+        _search_stage(dest)
     save_facts()
     if not reused:  # a reused run touches no cache entry, so pruning by last use would empty the cache
-        _prune_jpeg_cache()
+        with part("cache-prune"):
+            _prune_jpeg_cache()
     print(f"Prepared public portal tree → {dest}", flush=True)
     return 0
 

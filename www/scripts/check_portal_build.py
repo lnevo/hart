@@ -37,6 +37,7 @@ import hartlib.root  # noqa: E402
 SCRIPTS = Path(__file__).resolve().parent
 hartlib.root.use("www/scripts")
 import share_cards  # noqa: E402
+import site_timing  # noqa: E402
 from photo_tabs import tab_subs  # noqa: E402
 
 # Data fields that pages turn into links or image sources (provenance fields such as
@@ -396,6 +397,11 @@ def _drop_status(args: argparse.Namespace, summary: dict[str, int]) -> int:
 
 
 def main() -> int:
+    with site_timing.part("check-total", always=True):
+        return _main()
+
+
+def _main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     parser.add_argument("--dist", help="check this built tree instead of building one")
     parser.add_argument("--manifest", help="write the build summary here (JSON)")
@@ -408,11 +414,13 @@ def main() -> int:
         root = Path(args.dist) if args.dist else Path(tmp) / "dist"
         if not args.dist:
             subprocess.run([sys.executable, str(SCRIPTS / "prepare_site.py"), str(root)], check=True)
-        bad = broken_links(root)
+        with site_timing.part("check-links"):
+            bad = broken_links(root)
         import prepare_site as build  # only here: it loads the whole build
 
         skipped = skipped_links(root, build.SKIP_FILES, build.SKIP_DIRS)
-        index_bad = index_problems(root)
+        with site_timing.part("check-index"):
+            index_bad = index_problems(root)
         theme_bad = theme_head_problems(root)
         summary = manifest(root)
 

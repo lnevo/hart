@@ -72,7 +72,13 @@ class _Repo(unittest.TestCase):
             mock.patch.object(build, "PORTAL", self.portal),
             mock.patch.object(portal_common, "PORTAL", self.portal),
             mock.patch.object(portal_common, "SITE_URL", "https://example.invalid/"),
-            mock.patch.dict(os.environ, {build.JPEG_CACHE_ENV: str(Path(self._tmp.name) / "cache")}),
+            mock.patch.dict(
+                os.environ,
+                {
+                    build.JPEG_CACHE_ENV: str(Path(self._tmp.name) / "cache"),
+                    "HART_STEP_TIMINGS_LOG": str(Path(self._tmp.name) / "step-timings.tsv"),  # never the real log
+                },
+            ),
         ):
             patch.start()
             self.addCleanup(patch.stop)
