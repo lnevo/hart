@@ -666,7 +666,7 @@ def flow_series(rows: list[list[str]]) -> dict[str, list[list]]:
 
 
 DOCS_GAP = (
-    120  # why: rows of one docs-only make ready sit seconds apart; a longer gap, or another worktree, starts a new run
+    120  # why: rows of one docs-only make ready sit seconds apart; a longer gap, another worktree, or a step seen twice, starts a new run
 )
 
 
@@ -683,7 +683,7 @@ def docs_series(rows: list[list[str]]) -> dict[str, list[list]]:
 
     for cols in (c for c in rows if c[1] == "docs" and len(c) > 6):
         gap = (parse(cols[0]) - parse(run[-1][0])).total_seconds() if run else 0
-        if run and (cols[6] != run[-1][6] or gap > DOCS_GAP):
+        if run and (cols[6] != run[-1][6] or gap > DOCS_GAP or any(c[2] == cols[2] for c in run)):
             close()
             run = []
         run.append(cols)

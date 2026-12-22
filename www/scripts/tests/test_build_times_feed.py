@@ -707,6 +707,20 @@ class WaitsAndStationSteps(unittest.TestCase):
         self.assertEqual(got[0][2], 7)
         self.assertGreater(got[0][1], 0)
 
+    def test_back_to_back_docs_runs_and_a_retried_land_are_split_right(self) -> None:
+        def row(t: str, step: str) -> list[str]:
+            return [t, "docs", step, "1", "ok", "cold", "a"]
+
+        rows = [row("2026-12-20T10:00:00Z", "x"), row("2026-12-20T10:00:02Z", "y"), row("2026-12-20T10:00:20Z", "x")]
+        self.assertEqual(len(feed.docs_series(rows)["docs-checks"]), 2)
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "9.result").write_text('{"code": 0, "at": 1795856604}')
+            (Path(tmp) / "9.log").write_text(
+                "2026-11-27 08:00:00 make land PR=9\nfailed\n2026-11-28 03:50:44 make land PR=9\nok\n"
+            )
+            got = feed.land_total_series(Path(tmp))["land-total"]
+        self.assertLess(got[0][1], 3600)
+
     def test_every_series_has_a_plain_label(self) -> None:
         for sid in feed.ATTEMPT_SERIES:
             self.assertNotEqual(feed.describe(sid)[0], sid.replace("-", " ").capitalize())
