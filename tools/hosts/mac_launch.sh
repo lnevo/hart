@@ -5,12 +5,13 @@
 # The agent guards (.claude/hooks/main_guard.py, subagent_guard.py) refuse this script and the make target.
 #
 # Run it in the main checkout. Every refusal comes before anything changes:
-#   1. CATS runs (hartlib's running check, then CATS alone); the main checkout is not on branch main
+#   1. CATS runs, or a JMRI app other than PanelPro (hartlib's running check and pgrep); the main checkout is not on
+#      branch main; DRY is not 0 or 1
 #   2. the operating flag is set, any holder (tools/hosts/operating.sh status)
 #   then: git fetch, git merge --ff-only origin/main in the main checkout only (git refuses by itself when the merge
 #   would touch a changed file; a dirty checkout is fine otherwise; worktrees are separate folders and stay as they are)
 #   3. a Store has not been pulled (profile_tables_unpulled with the .tables_deployed.sha256 stamp, ADR-029);
-#      HART_OVERWRITE_PROFILE_TABLES=1 overrides it once
+#      HART_OVERWRITE_PROFILE_TABLES=1 overrides it once, and the Store is kept with hart_keep_store (pulled Stores)
 #   4. PanelPro is quit with osascript, never storing; still running after HART_MAC_LAUNCH_QUIT_WAIT seconds
 #      (default 20; a Store dialog is up) stops the run: this script never answers a Store dialog
 #   5. jmri/layouts/hart/output/tables.xml goes into the profile's user files folder (pp_profile), with one backup of
