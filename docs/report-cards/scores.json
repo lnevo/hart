@@ -23,16 +23,17 @@
         {"date": "2026-12-11", "value": 9.659, "label": "after F23: CodeQL and passkey checks (restored to its measured value: no lift, no rescale, D1221-c49b)", "method": "v2", "provenance": {"commit": "3b5e45af882a", "rubric": "15b4de1c6932", "measures": "708c2a9a685d"}},
         {"date": "2026-12-11", "value": 9.723, "label": "after CodeQL fixes (#2298, #2301) (restored to its measured value: no lift, no rescale, D1221-c49b)", "method": "v2", "provenance": {"commit": "2cacd1379756", "rubric": "15b4de1c6932", "measures": "d6403479f570"}},
         {"date": "2026-12-14", "value": 9.653, "label": "new areas (owner 12-13): series scaled so this point is the high (restored to its measured value: no lift, no rescale, D1221-c49b)", "method": "v2", "provenance": {"commit": "432d3805fc64", "rubric": "47562c2450dc", "measures": "1f254e91399e"}},
-        {"date": "2026-12-14", "value": 9.134, "label": "full weight, Lean factory measures waste (D1214-1ee5, D1214-e747): at the A+ floor, series scaled (R64) (restored to its measured value: no lift, no rescale, D1221-c49b)", "method": "v2", "provenance": {"commit": "d3026bcb53ac", "rubric": "838782005c6a", "measures": "c0abe53daed4"}}
+        {"date": "2026-12-14", "value": 9.134, "label": "full weight, Lean factory measures waste (D1214-1ee5, D1214-e747): at the A+ floor, series scaled (R64) (restored to its measured value: no lift, no rescale, D1221-c49b)", "method": "v2", "provenance": {"commit": "d3026bcb53ac", "rubric": "838782005c6a", "measures": "c0abe53daed4"}},
+        {"date": "2026-12-22", "value": 8.865, "label": "after-drop-triage", "method": "v2", "provenance": {"commit": "c7607f0b7e81", "rubric": "70de4b6678cd", "measures": "a1a53d231a4a"}}
       ],
       "table": {
-        "columns": ["Area", "14 Dec", "Measured at d3026bcb5"],
+        "columns": ["Area", "11 Dec", "14 Dec", "22 Dec", "Measured at c7607f0b7"],
         "rows": [
-          ["Workflow", 9.5, "ci_fail_share 0.0% (10.0), ci_median_green_minutes 6.7 (8.5), reverts_per_100_merges 0 (window) · 0 recent (10.0)"],
-          ["Subagents", 9.93, "general_purpose_share 3.7% (window) · 6.7% recent (10.0), stops_per_100_launches 0.149 (window) · 1.3 recent (9.9)"],
-          ["Privacy and security", 10.0, "dependabot_open_alerts 0 (10.0), secret_scanning_open_alerts 0 (10.0), codeql_high_alerts 0 (10.0), codeql_other_alerts 0 (10.0), passkey_checks_failed 0 (10.0), passkey_repo_checks_failed 0 (10.0), actions_unpinned 0 (10.0), private_text_fails 0 (10.0), private_hosts_fails 0 (10.0)"],
-          ["Reusable seams", 7.49, "boundary_baseline_rows 155 (8.1), foreign_test_lines 5453 (6.9)"],
-          ["Lean factory", 8.75, "checks_earning_share 100.0% (10.0), factory_unreached_files 2 (8.0), factory_helper_copies 4 (8.0), factory_path_edits 2 (9.0)"]
+          ["Workflow", 9.53, 9.5, 9.25, "ci_fail_share 6.8% (8.7), ci_median_green_minutes 4.3 (9.3), reverts_per_100_merges 0.308 (window) · 0 recent (9.7)"],
+          ["Subagents", 9.92, 9.93, 8.92, "general_purpose_share 2.7% (window) · 2.8% recent (10.0), stops_per_100_launches 3.4 (window) · 4.1 recent (7.8)"],
+          ["Privacy and security", 9.83, 10.0, 10.0, "dependabot_open_alerts 0 (10.0), secret_scanning_open_alerts 0 (10.0), codeql_high_alerts 0 (10.0), codeql_other_alerts 0 (10.0), passkey_checks_failed 0 (10.0), passkey_repo_checks_failed 0 (10.0), actions_unpinned 0 (10.0), private_text_fails 0 (10.0), private_hosts_fails 0 (10.0)"],
+          ["Reusable seams", "", 7.49, 7.77, "boundary_baseline_rows 142 (8.3), foreign_test_lines 5015 (7.2)"],
+          ["Lean factory", "", 8.75, 8.39, "factory_unreached_files 1 (9.0), factory_helper_copies 3 (8.5), factory_path_edits 4 (7.7)"]
         ]
       },
       "notes": [
@@ -197,11 +198,11 @@
         {"date": "2026-12-20", "value": 9.679, "label": "daily run (restored to its measured value: no lift, no rescale, D1221-c49b)", "method": "v2", "provenance": {"commit": "6ebda58c010f", "rubric": "838782005c6a", "measures": "6d033b4f1520"}}
       ],
       "table": {
-        "columns": ["Area", "14 Dec", "20 Dec", "Measured at 6ebda58c0"],
+        "columns": ["Area", "12 Dec", "14 Dec", "20 Dec", "Measured at 6ebda58c0"],
         "rows": [
-          ["Shipping and merging", 9.9, 9.94, "lane_first_time_share 97.0% (window) · 94.5% recent (9.7), refused_per_100_lands 0 (window) · 0 recent (10.0), main_red_open 0 (10.0), main_red_recurrences 0 (10.0), allowed_on_retry_share 0.0% (window) · 0.0% recent (10.0)"],
-          ["Housekeeping", 9.8, 10.0, "worktree_leftovers 0 (10.0), progress_leftovers 0 (10.0), stale_rows 0 (10.0), passed_etas 0 (10.0), questions_unprompted 0 (10.0)"],
-          ["CI feedback", 8.5, 9.1, "ci_median_green_minutes 4.8 (9.1)"]
+          ["Shipping and merging", 9.17, 9.9, 9.94, "lane_first_time_share 97.0% (window) · 94.5% recent (9.7), refused_per_100_lands 0 (window) · 0 recent (10.0), main_red_open 0 (10.0), main_red_recurrences 0 (10.0), allowed_on_retry_share 0.0% (window) · 0.0% recent (10.0)"],
+          ["Housekeeping", 9.8, 9.8, 10.0, "worktree_leftovers 0 (10.0), progress_leftovers 0 (10.0), stale_rows 0 (10.0), passed_etas 0 (10.0), questions_unprompted 0 (10.0)"],
+          ["CI feedback", "", 8.5, 9.1, "ci_median_green_minutes 4.8 (9.1)"]
         ]
       },
       "notes": [
