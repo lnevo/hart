@@ -24,7 +24,6 @@ S = "jmri/layouts/hart/scripts/"
 WRITERS = (
     (S + "disable_digicon_sml_in_tables.py", []),
     (S + "check_bean_comments.py", []),
-    (S + "uss_switch_only_columns.py", ["--apply"]),
     (S + "export_track_lengths.py", []),
     (S + "speedmatch/build_routes.py", []),
     ("www/scripts/build_layout_index.py", []),

@@ -177,13 +177,13 @@ class CheckShQueue(unittest.TestCase):
 
     def test_a_gated_folder_queues_only_its_enforcer_files(self) -> None:
         jmri = "jmri/layouts/hart/scripts/tests"
-        keep = f"{jmri}/test_gen_ctc_track_plan.py"
+        keep = f"{jmri}/test_split_modules.py"
         queued, skipped = self.queue(
             "unit-jmri", keep, f"unit_folder unit-jmri {jmri}\nunit_folder unit-cats cats/scripts/tests"
         )
-        self.assertEqual(["unit-jmri test_gen_ctc_track_plan", "unit-cats"], queued)
+        self.assertEqual(["unit-jmri test_split_modules", "unit-cats"], queued)
         files = sorted(p.stem for p in (ROOT / jmri).glob("test*.py"))
-        self.assertEqual([f"unit-jmri {s}" for s in files if s != "test_gen_ctc_track_plan"], sorted(skipped))
+        self.assertEqual([f"unit-jmri {s}" for s in files if s != "test_split_modules"], sorted(skipped))
 
     def test_per_file_jobs_skip_unless_kept(self) -> None:
         calls = (

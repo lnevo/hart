@@ -50,9 +50,9 @@ def skill_words(path: Path) -> int:
 # The tracked files it reads, as git globs (** crosses folders, * does not): the agent docs (PATTERNS, less EXCLUDED)
 # and the Markdown files the cell rule covers (CELL_GLOBS, less the exempt history). The step's quiet_inputs in
 # factory/pipeline/checks.toml are these (factory/audit/tests/test_manifest_scans.py).
-PATTERNS = ("**/AGENTS.md", ".cursor/**", ".claude/**", "**/.claude/skills/**", "wiki/home.md", "wiki/AGENTS_GIT.md")
+PATTERNS = ("**/AGENTS.md", ".claude/**", "**/.claude/skills/**", "wiki/home.md", "wiki/AGENTS_GIT.md")
 EXCLUDED = ("external/",)
-ROOTS = ("jmri", "cats", "docs", "www", "ops", "tools", "factory", "wiki", "archive", ".cursor", ".claude")
+ROOTS = ("jmri", "cats", "docs", "www", "ops", "tools", "factory", "wiki", "archive", ".claude")
 # A Markdown link target: <in angle brackets> (may hold spaces) or a bare target up to a space, ")" or "#".
 LINK = re.compile(r"\]\(\s*(?:<(?P<angled>[^>#]*)[^>]*>|(?P<bare>[^)#\s]+))")
 CODE = re.compile(r"`([^`\s]+)`")

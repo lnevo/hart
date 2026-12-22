@@ -506,22 +506,6 @@ enforcer = [
 motive = "owner"
 
 [[ruling]]
-id = "R48"
-date = "2026-11-15"
-kind = "owner"
-text = "Occupancy lamps on a generated panel are display only: a click never sets a block occupied."
-scope = ["jmri/layouts/hart/scripts/**", "jmri/build/schematic/**"]
-state = "dormant"
-enforcer = [
-  "test:jmri/layouts/hart/scripts/tests/test_occupancy_lamp_generators.py::OccupancyLampGenerators",
-  "test:jmri/layouts/hart/scripts/tests/test_gen_ctc_track_plan.py::Golden::test_board_block_and_icons_match_the_golden_snapshot",
-]
-motive = "owner"
-gap = "only the USS CTC generator's tests hold the rule: no check reads the lamps in a committed panel file (output/tables.xml, panel_items.json, jmri/layouts/hart/parked/), so a lamp made clickable by a hand edit, a Store or another generator is not caught"
-reviewed = "Fable (advisor), 2026-12-22: the reworded gap and enforcers of audit Q13 A"
-accepted = "owner pick Q13 A (remove the R48 lamp check, restate the gap), as reported in the JOB 36 brief, #2780 comment 7935383070"
-
-[[ruling]]
 id = "R66"
 date = "2026-12-15"
 kind = "owner"
@@ -604,6 +588,13 @@ text = "Word and line caps on the root AGENTS.md and on every skill and agent fi
 why = "caps traded words instead of placing rules; R42 and the rulings check replace them"
 
 [[withdrawn]]
+id = "R53"
+date = "2026-12-05"
+withdrawn = "2026-12-22"
+text = ".cursor/ mirrors the Claude Code hooks and commands and is generated from them, so Cursor follows the same guards and close-out; there is no Cursor-only tooling (first ruled 2026-11-10)."
+why = "owner, audit Q1 (FIX-PLAN section 5): the Cursor mirror is retired; cursor_adapter.py, cursor_map.py, cursor_mirror.py, .cursor/ and the cursor-mirror check are deleted (ADR-043 is retired with it)"
+
+[[withdrawn]]
 id = "R43"
 date = "2026-11-29"
 withdrawn = "2026-12-06"
@@ -623,21 +614,6 @@ enforcer = [
 ]
 motive = "owner"
 gap = "a child node off its parent's area is only a warning, by the owner's choice of flexibility"
-
-[[ruling]]
-id = "R53"
-date = "2026-12-05"
-kind = "owner"
-text = ".cursor/ mirrors the Claude Code hooks and commands and is generated from them, so Cursor follows the same guards and close-out; there is no Cursor-only tooling (first ruled 2026-11-10)."
-scope = [".cursor/**"]
-state = "dormant"
-enforcer = [
-  "check:cursor-mirror",
-  "test:factory/audit/tests/test_cursor_mirror.py::Generator::test_check_fails_on_a_hand_edit_and_names_the_command",
-]
-motive = "owner"
-adr = "ADR-043"
-gap = "Cursor cannot run the SubagentStop progress check or the named agents' frontmatter hooks"
 
 [[ruling]]
 id = "R54"
@@ -1037,3 +1013,10 @@ date = "2026-11-18"
 withdrawn = "2026-12-15"
 text = "While the operating flag is set, nothing reaches the layout hosts: no deploy, PanelPro start or stop, STS update or host shell."
 why = "replaced by R74, the Yardmaster (owner, D1215-2925)"
+
+[[withdrawn]]
+id = "R48"
+date = "2026-11-15"
+withdrawn = "2026-12-22"
+text = "Occupancy lamps on a generated panel are display only: a click never sets a block occupied."
+why = "retired by the owner (D1221-1919): the lamp code is parked (Q2 A) and its check removed (Q13 A), so nothing is left to enforce"

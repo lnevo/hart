@@ -277,8 +277,6 @@ color = "#be185d"
 paths = [
     "factory/**",
     ".claude/**",
-    ".cursor/**",
-    ".cursorignore",
     ".github/**",
     ".githooks/**",
     ".vscode/**",

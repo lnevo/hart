@@ -18,7 +18,7 @@ HandListError naming the file and line (every read of layout data goes through h
   names (resolve_stop), so a rename in devices_field.csv changes no row. build_main_route.py reads it here.
 - mast_cells.csv, uss_board_cells.csv, uss_board_plants.csv: the parked USS CTC machine's board (its grid frozen
   from the hand-wired CATS desk) and the hand-wired desks' lamp placements. Read by
-  jmri/layouts/hart/scripts/layout_facts.py (for gen_ctc_track_plan.py) and jmri/build/schematic/check_layout_facts.py.
+  jmri/layouts/hart/scripts/layout_facts.py and jmri/build/schematic/check_layout_facts.py.
   mast_cells.csv keys masts by name: two of its masts no longer exist, and it is keyed by mast ID when the USS
   machine is unparked.
 - retired_virtual_masts.csv (schematic/): read_retired_masts, {mast: system name} with each row checked, so a dropped
@@ -727,7 +727,7 @@ def _noted_rows(path: Path, columns: list[str]) -> list[tuple[int, dict[str, str
 def read_uss_cells(data: Path = DATA) -> dict[tuple[int, int], dict]:
     """The USS CTC board's grid (uss_board_cells.csv in `data`), frozen from the hand-wired CATS desk,
     in file order: (x, y) -> {tracks: [CATS track kinds], name: the cell's label or None, blocks: [(edge, block or
-    None, occupancy sensor or None)]}, the shape gen_ctc_track_plan.build_block reads."""
+    None, occupancy sensor or None)]}, the shape the archived gen_ctc_track_plan.build_block read."""
     out: dict[tuple[int, int], dict] = {}
     for line, row in _noted_rows(data / USS_CELLS, ["x", "y", "tracks", "name", "blocks"]):
         where = f"{USS_CELLS} line {line}"

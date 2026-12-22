@@ -122,7 +122,7 @@ class GateTest(unittest.TestCase):
             "AGENTS.md",
             "jmri/AGENTS.md",
             ".claude/commands/done.md",
-            ".cursor/hooks.json",
+            ".claude/settings.json",
             "tools/hartlib/src/hartlib/root.py",
         ):
             with self.subTest(path=path):

@@ -37,7 +37,7 @@ factory/audit/layout_facts_base.py,jmri/build/schematic/layout_facts_base.py,S1-
 factory/audit/layout_facts_desks.py,jmri/build/schematic/layout_facts_desks.py,S1-Fa 2026-12-12
 factory/audit/layout_facts_levels.py,jmri/build/schematic/layout_facts_levels.py,S1-Fa 2026-12-12
 factory/audit/layout_facts_tables.py,jmri/build/schematic/layout_facts_tables.py,S1-Fa 2026-12-12
-factory/audit/layout_facts_uss.py,jmri/build/schematic/layout_facts_uss.py,S1-Fa 2026-12-12
+factory/audit/layout_facts_uss.py,archive/code/parked/layout_facts_uss.py,S1-Fa 2026-12-12
 factory/audit/layout_facts_xml.py,jmri/build/schematic/layout_facts_xml.py,S1-Fa 2026-12-12
 factory/audit/check_sml_invariants.py,jmri/build/schematic/check_sml_invariants.py,S1-Fa 2026-12-12
 factory/audit/check_wiring_crosswalk.py,jmri/build/schematic/check_wiring_crosswalk.py,S1-Fa 2026-12-12

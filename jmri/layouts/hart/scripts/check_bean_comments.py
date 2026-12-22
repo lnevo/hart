@@ -3,11 +3,11 @@
 
 main exits 1 naming each head whose device-master wiring (build_device_map.py writes it) is not wiring.csv's.
 tables.xml is generated (build_tables.py, ADR-029), so nothing here edits it. The rest of the module is the naming
-and comment rules the parked USS CTC scripts and audit_panel_contracts.py import:
+and comment rules audit_panel_contracts.py imports:
 
 - Track Main West Brick-Plane -> Track Brick-Plane
 - Track n (CP) -> Track n, CP goes in the comment
-- Blocks, occupancy/FB sensors, CTC internals, and plant turnouts get comments
+- Blocks, occupancy/FB sensors, and plant turnouts get comments
 """
 
 from __future__ import annotations
@@ -161,7 +161,7 @@ def stale_head_comments(files: devices.Files | None = None, path: Path | None = 
 
 
 def switch_protected_by_mast(user_name: str) -> str | None:
-    """USS even signal lever protects the odd switch in the same column."""
+    """An even mast number protects the odd switch in the same column."""
     match = _MAST_NUM_RE.match(user_name or "")
     if not match:
         return None
@@ -254,87 +254,9 @@ BEAN_RE = re.compile(
     re.S,
 )
 
-CTC_SWITCH = {
-    "1": "Switch 3",
-    "2": "Switch 3 signals",
-    "3": "Switch 1",
-    "4": "Switch 1 signals",
-    "5": "Switch 5",
-    "6": "Switch 5 signals",
-    "7": "Switch 7",
-    "8": "Switch 7 signals",
-    "9": "Switch 13",
-    "10": "Switch 13 lock",
-    "11": "Switch 15",
-    "12": "Switch 15 lock",
-    "13": "Switch 25",
-    "14": "Switch 25 lock",
-    "15": "Switch 27",
-    "16": "Switch 27 lock",
-    "17": "Switch 23",
-    "18": "Switch 23 signals",
-    "19": "Switch 29",
-    "20": "Switch 29 lock",
-    "21": "Switch 31",
-    "22": "Switch 31 lock",
-    "23": "Switch 33",
-    "24": "Switch 33 signals",
-    "25": "Switch 35",
-    "26": "Switch 35 signals",
-    "27": "Switch 37",
-    "28": "Switch 37 signals",
-    "29": "Switch 39",
-    "30": "Switch 39 signals",
-    "31": "Switch 9",
-    "32": "Switch 9 lock",
-    "33": "Switch 11",
-    "34": "Switch 11 lock",
-    "35": "Switch 17",
-    "36": "Switch 17 lock",
-    "37": "Switch 19",
-    "38": "Switch 19 lock",
-    "39": "Switch 21",
-    "40": "Switch 21 lock",
-}
-
-CTC_SUFFIX = {
-    "LEVER": "lever (ACTIVE=Normal)",
-    "LOCKTOGGLE": "lock (ACTIVE=Local)",
-    "CB": "code button",
-    "LDGK": "left lamp",
-    "NGK": "normal lamp",
-    "RDGK": "right lamp",
-    "LDGL": "left lever",
-    "NGL": "normal lever",
-    "RDGL": "right lever",
-    "SWNI": "switch normal indicator",
-    "SWRI": "switch reverse indicator",
-    "CALLON": "call-on toggle",
-    "UNLOCKEDINDICATOR": "unlocked indicator",
-}
-
-CTC_SUFFIX_SHORT = {
-    "LEVER": "lever",
-    "LOCKTOGGLE": "local",
-    "CB": "code",
-    "LDGK": "L lamp",
-    "NGK": "N lamp",
-    "RDGK": "R lamp",
-    "LDGL": "L lever",
-    "NGL": "N lever",
-    "RDGL": "R lever",
-    "SWNI": "N ind",
-    "SWRI": "R ind",
-    "CALLON": "call-on",
-    "UNLOCKEDINDICATOR": "unlocked",
-}
-
 SPECIAL_SENSOR_USERNAMES = {
     "M2S201": "unused Block 2-2",
     "M2S307": "unused Block 3-8",
-    "IS:DEBUGCTC": "CTC debug",
-    "IS:FLEETING": "CTC fleeting",
-    "IS:RELOADCTC": "CTC reload",
     "IS:PRECONDITIONING_ENABLED": "Dispatcher preconditioning",
     "ISCLOCKRUNNING": "Clock running",
     "MS01.01.02.00.00.FF.00.EA;01.01.02.00.00.FF.00.EB": "OLCB leftover 114",
@@ -358,7 +280,6 @@ MEMORY_USERNAMES = {
 LOGIXNG_USERNAMES = {
     "IQ:AUTO:0001": "Hide windows on start",
     "IQC:AUTO:0001": "Hide WiThrottle",
-    "IQC:AUTO:0002": "Hide USS CTC",
     "IQC:AUTO:0003": "Hide Dispatcher System",
     "IQC:AUTO:0004": "Hide HART Railroad under CATS",
     "IQDA:AUTO:0004": "Hide HART Railroad under CATS",
@@ -500,25 +421,6 @@ OCC_SENSOR = {
 }
 
 
-def ctc_user_name(system_name: str) -> str | None:
-    match = re.fullmatch(r"IS(\d+):([A-Z]+)", system_name)
-    if not match:
-        return None
-    number, suffix = match.group(1), match.group(2)
-    plant = CTC_SWITCH.get(number)
-    role = CTC_SUFFIX_SHORT.get(suffix, suffix.lower())
-    if not plant:
-        return f"CTC leftover {number} {role}"
-    if plant.endswith(" signals"):
-        num = plant.removeprefix("Switch ").removesuffix(" signals")
-        return f"CTC {num} sig {role}"
-    if plant.endswith(" lock"):
-        num = plant.removeprefix("Switch ").removesuffix(" lock")
-        return f"CTC {num} lock {role}"
-    num = plant.removeprefix("Switch ")
-    return f"CTC {num} {role}"
-
-
 def allocate_user_name(candidate: str, used: set[str], system_name: str) -> str:
     if candidate and candidate not in used:
         return candidate
@@ -535,7 +437,7 @@ def user_name_for(kind: str, system_name: str) -> str | None:
     if kind == "sensor":
         if system_name in SPECIAL_SENSOR_USERNAMES:
             return SPECIAL_SENSOR_USERNAMES[system_name]
-        return ctc_user_name(system_name) or system_name
+        return system_name
     if kind == "turnout":
         return MTT_USERNAMES.get(system_name)
     if kind == "memory":
@@ -552,16 +454,6 @@ def user_name_for(kind: str, system_name: str) -> str | None:
     }:
         return system_name
     return system_name
-
-
-def ctc_comment(system_name: str) -> str | None:
-    match = re.fullmatch(r"IS(\d+):([A-Z]+)", system_name)
-    if not match:
-        return None
-    number, suffix = match.group(1), match.group(2)
-    plant = CTC_SWITCH.get(number, f"CTC column {number}")
-    role = CTC_SUFFIX.get(suffix, suffix)
-    return f"USS CTC {plant}: {role}"
 
 
 def load_device_map_comments() -> tuple[dict[str, str], dict[tuple[str, str], str]]:
@@ -603,7 +495,7 @@ DEVICE_MAP_COMMENTS_BY_SYS, DEVICE_MAP_COMMENTS_BY_USER = load_device_map_commen
 @functools.cache
 def wiring_head_comments() -> dict[str, str]:
     """load_wiring_head_comments of the committed files, read the first time a head comment is asked for (not at
-    import: the parked USS CTC scripts import this module, and a fault in wiring.csv is main()'s to report)."""
+    import: audit_panel_contracts.py imports this module, and a fault in wiring.csv is main()'s to report)."""
     return load_wiring_head_comments()
 
 
@@ -644,28 +536,16 @@ def comment_for(kind: str, system_name: str, user_name: str, existing: str) -> s
             return OCC_SENSOR[user_name]
         if user_name.startswith("Switch ") and " FB " in user_name:
             return existing or f"Points feedback {user_name}"
-        ctc = ctc_comment(system_name)
-        if ctc:
-            extra = ""
-            if "rests Thrown" in existing:
-                extra = "; rests Thrown"
-            return ctc + extra
         if user_name.startswith("MoveTo") and user_name.endswith("_stored"):
             station = user_name[len("MoveTo") : -len("_stored")].replace("_", " ")
             return f"Dispatcher System MoveTo for {station}"
         if user_name.startswith("MoveInProgress"):
             station = user_name[len("MoveInProgress") :].replace("_", " ")
             return f"Dispatcher System move-in-progress for {station}"
-        if system_name == "IS:RELOADCTC":
-            return "Reload USS CTC configuration in place"
         if system_name == "ISCLOCKRUNNING":
             return "JMRI fast-clock running"
         if system_name == "IS:PRECONDITIONING_ENABLED":
             return "Dispatcher preconditioning enable"
-        if system_name == "IS:DEBUGCTC":
-            return existing or "USS CTC debug"
-        if system_name == "IS:FLEETING":
-            return existing or "USS CTC fleeting"
         if system_name.startswith("IS:IY:AUTO:"):
             return section_direction_comment(system_name)
         if system_name.startswith("ISNX:"):
@@ -723,14 +603,6 @@ def refresh_comments(text: str) -> tuple[str, int]:
                 user_name = allocate_user_name(candidate, used, system_name)
                 used.add(user_name)
                 body = set_user_name(body, user_name)
-                changed += 1
-        elif kind == "sensor":
-            ctc_name = ctc_user_name(system_name)
-            if ctc_name and ctc_name != user_name:
-                used.discard(user_name)
-                used.add(ctc_name)
-                body = set_user_name(body, ctc_name, replace=True)
-                user_name = ctc_name
                 changed += 1
         if kind == "block" and is_block_name_pass(body):
             # JMRI writes every block twice; the first pass holds names only
