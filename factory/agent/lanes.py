@@ -241,7 +241,6 @@ def open_etas(
     now = now or events.now()
     out: dict[str, ProjectEtas] = {}
     gone = merged or {}
-    noted_at: dict[tuple[str, str], datetime] = {}
     timed = [(at, ev) for ev in evs if (at := work_state.event_at(ev)) is not None and now - at <= RECENT]
     for at, ev in sorted(timed, key=lambda t: t[0]):
         slug, lane = events.eta_lane(ev)
@@ -257,14 +256,14 @@ def open_etas(
             noted = Eta(lane, str(ev["eta"]), datetime.fromisoformat(when))
             if lane:
                 p.lanes[key] = noted
-                noted_at[lane_key(slug, key)] = at
             else:
                 p.own = noted
         elif lane and (lane_truth.ends(ev) or lane_truth.clears_eta(ev)):
             p.lanes.pop(key, None)  # why: lane_truth.ends, the rule reconcile.py closes lanes by
     for slug, p in out.items():
-        # why: a note after the lane's last merge (a follow-up half) keeps its ETA
-        for key in [k for k in p.lanes if (lk := lane_key(slug, k)) in gone and noted_at[lk] <= gone[lk]]:
+        # why: merged holds lanes with a merged PR and none open (merged_lanes), so a note after the merge
+        # (the land workflow's, or a follow-up half's) keeps its ETA only while a PR of the lane is open
+        for key in [k for k in p.lanes if lane_key(slug, k) in gone]:
             del p.lanes[key]
     return {slug: p for slug, p in out.items() if p.own is not None or p.lanes}
 

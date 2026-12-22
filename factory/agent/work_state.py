@@ -312,13 +312,32 @@ def cached_prs() -> list[dict[str, Any]]:
     return [p for p in prs if isinstance(p, dict)] if isinstance(prs, list) else []
 
 
+def event_links(evs: Iterable[dict[str, Any]]) -> list[tuple[tuple[str, str], int | None]]:
+    # why: a review lane's notes (T3, U-audit-S1-2) name no PR the list ties to them; a lane event with a pr, a
+    # "merged #N" note or a merge's lane_open ties the lane to that PR; None marks a lane_open of "unknown"
+    out: list[tuple[tuple[str, str], int | None]] = []
+    for ev in evs:
+        slug, lane = events.eta_lane(ev)
+        if not (slug and lane):
+            continue
+        numbers: set[int | None] = {ev["pr"]} if isinstance(ev.get("pr"), int) else set()
+        if ev.get("kind") == "note":
+            numbers |= {int(n) for n in lane_truth.MERGED_NOTE.findall(str(ev.get("text") or ""))}
+        if ev.get("kind") == "merge" and (still := str(ev.get("lane_open") or "")):
+            numbers |= {int(n) for n in re.findall(r"#(\d+)", still)} or {None}
+        out += [(lane_key(slug, lane), n) for n in numbers]
+    return out
+
+
 def merged_lanes(prs: Iterable[dict[str, Any]], evs: Iterable[dict[str, Any]]) -> dict[tuple[str, str], datetime]:
+    evs = list(evs)
     landed: dict[int, datetime] = {}  # why: a PR the saved list holds as open may have merged since
     for ev in evs:
         if ev.get("kind") == "merge" and isinstance(ev.get("pr"), int) and (at := event_at(ev)) is not None:
             landed[ev["pr"]] = max(at, landed.get(ev["pr"], at))
     opened: set[tuple[str, str]] = set()
     out: dict[tuple[str, str], datetime] = {}
+    when: dict[int, datetime | None] = {}  # why: each listed PR's merge time, None while open
     for pr in prs:
         try:
             key, number, state = lane_key(*pr["lane"]), pr["number"], pr["state"]
@@ -327,7 +346,15 @@ def merged_lanes(prs: Iterable[dict[str, Any]], evs: Iterable[dict[str, Any]]) -
         at = landed.get(number) if isinstance(number, int) else None
         if at is None and state == "MERGED" and (merged := gh_time(str(pr.get("merged_at")))) is not None:
             at = merged.astimezone()
+        if isinstance(number, int):
+            when[number] = at
         if at is None:
+            opened.add(key)
+        else:
+            out[key] = max(at, out.get(key, at))
+    for key, number in event_links(evs):
+        # why: a PR neither merged today nor in the list counts as open, so an unknown PR keeps the ETA
+        if (at := landed.get(number, when.get(number)) if number is not None else None) is None:
             opened.add(key)
         else:
             out[key] = max(at, out.get(key, at))
