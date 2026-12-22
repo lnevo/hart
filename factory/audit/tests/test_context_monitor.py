@@ -53,6 +53,7 @@ class Gauge(Fixture):
         self.assertIn("clear at the next milestone", cm.gauge_line(30))
         self.assertIn("name the hand-off point", cm.gauge_line(55))
         self.assertIn("hand off now", cm.gauge_line(70))
+        self.assertTrue(all("make clear-self" in cm.gauge_line(p) for p in (30, 55, 70)))
         self.assertIn("no reading", cm.gauge_line(None))
 
 
