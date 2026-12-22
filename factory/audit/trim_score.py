@@ -347,7 +347,11 @@ def c10(f: Facts) -> Criterion:
 
 
 def c11(f: Facts) -> Criterion:
-    return Criterion(11, "Scoreboard", (Item("criteria printed", f"{len(CRITERIA)} of 17", "17 of 17"),))
+    return Criterion(
+        11,
+        "Scoreboard",
+        (Item("criteria printed", f"{len(CRITERIA)} of {len(CRITERIA)}", f"{len(CRITERIA)} of {len(CRITERIA)}"),),
+    )
 
 
 def since_f0(f: Facts, commit: str | None = None) -> SinceF0 | None:
