@@ -117,6 +117,13 @@ name = "source"
 paths = ["site/briefing/index.html"]
 source = ["www/data/briefing.json"]
 
+# source: the printed Operator Primer is built from operator_primer.json, so it may differ when the PR's diff touches
+# that file or the builder. Ahead of the zip kind, since the first kind whose glob matches wins.
+[[kind]]
+name = "source"
+paths = ["outputs/docs/ops/Neville_Island_New_Operator_Primer.docx"]
+source = ["ops/hart-ops/publications/data/operator_primer.json", "ops/hart-ops/publications/rebuild_operator_primer.py"]
+
 # source: the no-JS copy of the Photos page is built from data/gallery.json, so it may differ when the PR's diff touches it.
 [[kind]]
 name = "source"
