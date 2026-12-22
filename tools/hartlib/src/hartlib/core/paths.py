@@ -39,8 +39,7 @@ def cache_dir(name: str, root: Path | None = None) -> Path:
 
 
 def timings_log(root: Path | None = None) -> Path:
-    """The step-timings log: step-timings.tsv in the main checkout's .cache/hart. HART_CACHE_DIR does not move it, so
-    rows written during a run with a temporary cache folder are kept. The shell twin is step_timings_home."""
+    """The step-timings log, in the main checkout's shared cache; HART_CACHE_DIR does not move it. Shell twin: step_timings_home."""
     return main_checkout(root) / ".cache" / "hart" / "step-timings.tsv"
 
 
