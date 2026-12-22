@@ -1,6 +1,6 @@
 # ADR-044 — The platform is seven domains, each with its own home
 
-- **Status:** Accepted 2026-12-09, amended 2026-12-09 (Factory's free reads; the package's `hartlib` copy; packaging: no; four subpackages), amended 2026-12-12 (Layout and Operations libraries become own packages)
+- **Status:** Accepted 2026-12-09, amended 2026-12-09 (Factory's free reads; the package's `hartlib` copy; packaging: no; four subpackages), amended 2026-12-12 (Layout and Operations libraries become own packages), amended 2026-12-22 (a row moves with its code)
 - **Date:** 2026-12-09
 - **Deciders:** lnevo
 - **Related:** amends [ADR-007](ADR-007-repository-layout.md) (target root) and [ADR-021](ADR-021-shared-library-and-switch-facts.md) (shape of `hartlib`); project [platform-modularity](../projects/platform-modularity.md)
@@ -96,3 +96,7 @@ Decided in repo-trim Replan, Q3 and H0 (option A). The paper comes first; H1 and
 - **Imports.** Decision 3 holds: `hartlayout` and `hartops` import Core and no other domain's library.
 - **Not chosen.** B: keep the `hartlib.layout` and `hartlib.ops` names as a namespace package spread over three folders. It hides where a module lives and makes a stray copy in another checkout easy to load. C: leave the code in `tools/` and reword criterion 8, which keeps the cause of the problem.
 - **R60's scope.** The ruling's text now names the two packages. `check_rulings.py` accepts only scope globs that match a tracked file, so H1 adds `ops/lib/**` and H2 adds `jmri/lib/**` to R60's `scope` in the PR that creates the folder.
+
+## Amendment 2026-12-22: a row moves with its code
+
+Decided in ci-trim lane L10. A starting-list row may move with its code, one for one: a new row (B, target, kind) passes when the same PR removes a row (A, target, kind) with the same target and kind and the base commit's copy of A made that reach. The check prints a notice naming the move, so the list still never grows.
