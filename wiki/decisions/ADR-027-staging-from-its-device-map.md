@@ -31,7 +31,7 @@ Every level of the "HART Railroad" panel is built from its device map (owner, 20
 ## Consequences
 
 - A staging change is an edit to these files followed by `make panels`. A PanelPro Store still owns `tables.xml` (ADR-008).
-- A changed mast set also needs `sync_signals.py`, stock discovery in a sandbox and the owner's approval (ADR-024).
+- A changed mast set also needs `sync_signals.py`, stock discovery in a sandbox and the owner's approval (ADR-024). (2026-12-21: `sync_signals.py` is retired; `check_wiring_crosswalk.py` holds the masts to `masts.csv`.)
 - A wired staging head goes in as a head row whose `jmri_name` is the wired head, as main and upper swap a device in (ADR-028).
 
 
