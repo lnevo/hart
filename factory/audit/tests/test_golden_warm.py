@@ -63,9 +63,14 @@ class Warm(unittest.TestCase):
         self.assertTrue(line.startswith(f"golden warm: {head[:12]} built in "), line)
         self.assertTrue(G.all_ok(G.entry(self.repo, head, self.gate.cache, self.gate.engine)))
         self.assertEqual(f"golden warm: {head[:12]} already cached", W.warm(self.repo, "HEAD", self.gate))
-        rows = (self.tmp / "timings.tsv").read_text(encoding="utf-8").splitlines()
-        self.assertEqual(1, len(rows))
-        self.assertEqual(["golden-warm", "build"], rows[0].split("\t")[1:3])
+        rows = [r.split("\t") for r in (self.tmp / "timings.tsv").read_text(encoding="utf-8").splitlines()]
+        warm = [r for r in rows if r[1] == W.RUNNER]
+        self.assertEqual(1, len(warm))
+        self.assertEqual(["golden-warm", "build"], warm[0][1:3])
+        # why: lane T6a; the build's own step rows (snapshot_golden.record_steps), one per step it ran
+        self.assertEqual(
+            [["golden", "site", "ok", "built"]], [[r[1], r[2], r[4], r[5]] for r in rows if r[1] == G.RUNNER]
+        )
 
     def test_a_pr_based_on_the_warmed_commit_finds_its_base_cached(self) -> None:
         base = git(self.repo, "rev-parse", "HEAD")
