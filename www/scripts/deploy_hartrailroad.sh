@@ -70,10 +70,17 @@ LOCK="$COMMON/hart-site-deploy.lock"
 # The deploy lock every deploy shares, the layout's included (ML-L2), first-come; a held lock stops here and names
 # its holder. The portal's cron run copies only status/ and keeps its own lock alone.
 DEPLOY_LOCK=0
+# A run that holds the deploy lock writes step-timings rows: one per phase (runner deploy-site) and, when it stops
+# before the copy to the server starts, the whole deploy's (deploy site; events.py writes it once the copy started).
+source "$REPO/tools/hosts/deploy/timing.sh"
+deploy_timing_init "$REPO" deploy-site
+HART_DEPLOY_TIMED=0
 if [[ -z "$PORTAL" ]]; then
   python3 "$REPO/factory/agent/holds.py" deploy-take --pid $$ --what "site deploy" --where "$ROOT" || exit $?
   DEPLOY_LOCK=1
-  trap 'python3 "$REPO/factory/agent/holds.py" deploy-release --pid $$ || true' EXIT  # until cleanup's trap below
+  HART_DEPLOY_TIMED=1
+  # until cleanup's trap below
+  trap 'code=$?; deploy_whole site "$code"; python3 "$REPO/factory/agent/holds.py" deploy-release --pid $$ || true' EXIT
 fi
 rename() { python3 -c 'import os, sys; os.rename(sys.argv[1], sys.argv[2])' "$1" "$2" 2>/dev/null; }
 take_lock() {
@@ -107,6 +114,8 @@ T0="$(clock)"; TSTEP="$T0"
 step_done() { local t; t="$(clock)"; echo "portal: step $1 $(awk -v a="$TSTEP" -v b="$t" 'BEGIN{printf "%.2f", b-a}')s"; TSTEP="$t"; }
 cleanup() {
   local code=$?
+  deploy_phase_end "$code"
+  [[ "$SHIPPING" -eq 1 || "$DEPLOY_LOCK" -eq 0 ]] || deploy_whole site "$code"
   [[ -z "$PORTAL" ]] || echo "portal: total $(awk -v a="$T0" -v b="$(clock)" 'BEGIN{printf "%.2f", b-a}')s exit $code"
   [[ -n "$WORK" ]] && rm -rf "$WORK"; rm -rf "$LOCK"
   [[ "$DEPLOY_LOCK" -eq 0 ]] || python3 "$REPO/factory/agent/holds.py" deploy-release --pid $$ || true
@@ -215,6 +224,7 @@ if [[ -n "$PORTAL" ]]; then
 fi
 
 # Industry logos come from ops/hart-ops; without them rsync --delete removes them live.
+deploy_phase gate-main
 if [[ ! -d "$REPO/ops/hart-ops/operator_logos" ]]; then
   echo "Refusing to deploy: ops/hart-ops/operator_logos is missing." >&2
   exit 1
@@ -243,6 +253,7 @@ COMMIT="$(git -C "$ROOT" rev-parse HEAD)"
 # main finished red, or was still going when the wait ran out) stops here, before the build and the upload. It waits
 # for a run still going only when the commits since the last deploy change what site_wait.py lists (owner decision
 # D1214-1fbf). Any other exit, a crash included, goes on.
+deploy_phase gate-ci-wait
 main_red_rc=0
 main_red_line="$(python3 "$REPO/tools/hosts/deploy/ci_wait.py" --site "$MANIFEST" --commit "$COMMIT")" || main_red_rc=$?
 if [[ "$main_red_rc" -eq 4 ]]; then echo "$main_red_line" >&2; exit 1; fi
@@ -258,16 +269,20 @@ if [[ "$BRANCH" != main ]]; then
 fi
 STARTED="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
+deploy_phase build
 WORK="$(mktemp -d)"
 DIST="$WORK/hart-dist"
 python3 "$ROOT/scripts/prepare_site.py" "$DIST" --require-mirrors
+deploy_phase check
 python3 "$ROOT/scripts/check_portal_build.py" --dist "$DIST" \
   --manifest "$WORK/manifest.json" --previous "$MANIFEST" $FORCE
 chmod -R u+rwX,go+rX,go-w "$DIST"
 SHIPPING=1
+deploy_phase rsync
 # status/ is the status portal (ADR-040 amendment of 2026-11-30), deployed by --portal from its own build: the site's --delete leaves it alone.
 "$RSYNC" -az --delete --filter='P /status/' "$DIST/" "$DEST"
 # The counts plus what was deployed (ADR-040); make orient reads this record.
+deploy_phase record
 COMMIT="$COMMIT" BRANCH="$BRANCH" DIRTY="$DIRTY" WORKTREE="$REPO" STARTED="$STARTED" \
   python3 - "$WORK/manifest.json" "$MANIFEST.new" <<'PY' && mv "$MANIFEST.new" "$MANIFEST" || {
 import json, os, sys

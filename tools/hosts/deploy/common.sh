@@ -15,6 +15,9 @@ DEPLOY_STEPS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$DEPLOY_STEPS_DIR/../../.." && pwd)"
 source "$ROOT/tools/env/repo_python.sh"   # why: sets PY, the Python repo scripts run on (python3 on PATH can be another)
 source "$ROOT/tools/hosts/profile_tables_guard.sh"
+# The step-timings rows of each phase (deploy_phase; written only in a run that took the deploy lock).
+source "$DEPLOY_STEPS_DIR/timing.sh"
+deploy_timing_init "$ROOT" deploy-layout
 # Hosts: environment, then tools/env/hart.env, then defaults.env (load_env.sh; the order of hartlib/control/hosts.py).
 source "$ROOT/tools/env/load_env.sh"
 WIN_HOST="$HART_WIN_SSH"

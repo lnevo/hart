@@ -34,6 +34,7 @@ WIN_TGZ=""      # the Windows tarball
 WIN_STEP=1      # 1 until Windows' apply succeeds
 WIN_APPLY=0     # 1 once the Windows apply was started
 on_exit() {
+  deploy_phase_end "$?"
   [[ -z "$WIN_TGZ" ]] || rm -f "$WIN_TGZ"
   if [[ "$WIN_STEP" -eq 1 && "${HART_PI_DONE:-0}" -eq 1 && "$DRY_RUN" -eq 0 ]]; then
     if [[ "$WIN_APPLY" -eq 1 ]]; then
@@ -76,8 +77,11 @@ push_tar_scp() {
 }
 
 echo "Deploy → Windows ($WIN_HOST:$WIN_PORT) via tar..."
+# Each phase is a row in the step-timings log (deploy_phase, timing.sh) in a run that holds the deploy lock.
+deploy_phase win-copy
 push_tar_scp "$STAGE"
 if [[ "$DRY_RUN" -eq 0 ]]; then
+  deploy_phase win-apply
   rc=0
   WIN_APPLY=1
   ssh_win "powershell -NoProfile -ExecutionPolicy Bypass -File \"${WIN_DROP}\\cats\\scripts\\windows\\apply_hart_package_local.ps1\" -Hart \"${WIN_DROP}\" -OverwriteOps ${HART_OVERWRITE_OPS} -UserFiles \"${WIN_USERFILES}\"" || rc=$?

@@ -118,6 +118,8 @@ def build(tree: Path, holds: bool = False) -> Path:
     (tree / "tools/env").mkdir(parents=True)
     for name in ("load_env.sh", "defaults.env", "repo_python.sh"):
         shutil.copy2(REPO / "tools/env" / name, tree / "tools/env" / name)
+    # why: the deploy's phase rows (tools/hosts/deploy/timing.sh) are written by this file's step_timing
+    write(tree, "factory/pipeline/step_timings.sh", (REPO / "factory/pipeline/step_timings.sh").read_text("utf-8"))
     for rel in PLACEHOLDER_PY:
         write(tree, rel, REAL_HOLDS_PY if holds and rel == "factory/agent/holds.py" else NOOP_PY)
     write(tree, "tools/hosts/deploy/stage.sh", STAGE_RECORDER, 0o755)
