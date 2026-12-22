@@ -546,12 +546,22 @@ class FullBuild(_Repo):
             "about/index.html", _page("About — HART", '<div data-card-thumbs><a class="card" href="/">x</a></div>')
         )
         code, _, err = self.run_pages(Path(self._tmp.name) / "few", "about/index.html")
-        self.assertEqual((code, "data-card-thumbs" in err), (3, True))
+        self.assertEqual((code, "card grid" in err), (3, True))
         self.track("review/a.html", "x")
         code, _, err = self.run_pages(Path(self._tmp.name) / "few2", "review/a.html")
         self.assertEqual(code, 0, err)  # why: a skipped file is not published, so there is nothing to build
         code, _, err = self.run_pages(Path(self._tmp.name) / "few3", "nowhere.html")
         self.assertEqual((code, "not a published file" in err), (2, True))
+
+    def test_pages_sends_a_page_with_a_picture_or_a_video_to_the_full_build_but_not_a_script_that_names_one(self):
+        # why: Relief round 2: a page that adds an <img> of a large JPEG makes the full build write a .webp
+        for name, body in (("a", '<img src="a.jpg" alt="">'), ("b", '<video poster="a.jpg"></video>')):
+            self.track(f"docs/{name}.html", _page("T — HART", f"<h1>{name}</h1>{body}"))
+            code, _, err = self.run_pages(Path(self._tmp.name) / f"few-{name}", f"docs/{name}.html")
+            self.assertEqual((code, "picture, video or card grid" in err), (3, True), name)
+        self.track("assets/tpl.js", 'const t = "<img src=x>";')
+        code, _, err = self.run_pages(Path(self._tmp.name) / "few-js", "assets/tpl.js")
+        self.assertEqual(code, 0, err)
 
     def test_a_built_page_that_fails_stops_the_build(self):
         def broken():

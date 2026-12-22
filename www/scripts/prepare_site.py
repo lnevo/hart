@@ -73,6 +73,7 @@ from portal_photos import (  # noqa: E402,F401
     _filter_gallery,
     _gallery_thumbs,
     _jpeg_cache,
+    _LATE_PAGE_MARKS,
     _jpeg_cache_at,
     _missing_mirrors,
     _photo_code_key,
@@ -455,10 +456,14 @@ def _prepare_pages(args: argparse.Namespace) -> int:
     _scrub_site_json(dest)
     _strip_external_data(dest)
     if grid := [
-        r.as_posix() for r in rels if "data-card-thumbs" in (dest / r).read_text(encoding="utf-8", errors="replace")
+        r.as_posix()
+        for r in rels
+        if r.suffix == ".html"
+        and any(m in (dest / r).read_text(encoding="utf-8", errors="replace") for m in _LATE_PAGE_MARKS)
     ]:
-        # why: card thumbnails write picture files outside the page; only a full build says what they change
-        print(f"--pages: {', '.join(grid)} has a data-card-thumbs grid; build the whole site", file=sys.stderr)
+        # why: card thumbnails and WebP companions write picture files outside the page, and only a full build says
+        # why: what they change; the marks are the late photo stage's own tests for a page it rewrites
+        print(f"--pages: {', '.join(grid)} shows a picture, video or card grid; build the whole site", file=sys.stderr)
         return 3
     _strip_local_only_pages(dest)
     portal_nojs.nojs_stage(dest)
