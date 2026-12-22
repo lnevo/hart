@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import subprocess
 import sys
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 from unittest import mock
@@ -158,7 +159,33 @@ class Wait(SelfBase):
         self.assertEqual(self.fake.typed, ["/clear"])
         self.assertIn("/clear was typed before Bash ran", clear_session.spend("Bash", self.world))
         self.log_cleared()
-        self.assertIn("Recap from before /clear", clear_session.recap({"source": "clear", "session_id": NEW}, self.world))
+        self.assertIn(
+            "Recap from before /clear", clear_session.recap({"source": "clear", "session_id": NEW}, self.world)
+        )
+
+    def test_a_typed_clear_past_the_hook_ttl_injects_nothing_on_later_tool_calls(self) -> None:
+        # why: a /clear left on the input line never runs; hours on, no tool call may say /clear was typed
+        self.make_ready()
+        self.assertEqual(self.run_wait(), 1)
+        old = (datetime.now().astimezone() - timedelta(hours=3)).isoformat(timespec="seconds")
+        self.set_marker(at=old, typing=old)
+        before = self.marker()
+        self.assertEqual([clear_session.spend(t, self.world) for t in ("Bash", "Read", "Edit")], ["", "", ""])
+        self.assertEqual(self.marker(), before)
+        self.assertEqual(clear_session.recap({"source": "clear", "session_id": NEW}, self.world), "")
+
+    def test_a_typed_clear_inside_the_hook_ttl_keeps_the_marker_for_the_queued_clear(self) -> None:
+        self.make_ready()
+        self.assertEqual(self.run_wait(), 1)
+        at = (datetime.now().astimezone() - clear_session.READY_TTL - timedelta(minutes=1)).isoformat()
+        self.set_marker(at=at)
+        before = self.marker()
+        self.assertIn("/clear was typed before Bash ran", clear_session.spend("Bash", self.world))
+        self.assertEqual(self.marker(), before)
+        self.log_cleared()
+        self.assertIn(
+            "Recap from before /clear", clear_session.recap({"source": "clear", "session_id": NEW}, self.world)
+        )
 
     def test_a_turn_that_ends_right_after_clear_self_is_cleared(self) -> None:
         self.assertEqual(clear_session.spend("Bash", self.world), "")  # why: the clear-self call's own PreToolUse

@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from datetime import datetime, timedelta
 from pathlib import Path
 
 sys.path[:0] = [
@@ -73,13 +74,23 @@ class AToolCallAfterClearSelfSpendsTheMarker(unittest.TestCase):
     def test_the_hook_spends_a_ready_marker_once_and_says_why(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             marker = Path(tmp) / "4242.json"
-            marker.write_text(json.dumps({"pid": 4242, "session": "s1", "tasks": "closed"}), encoding="utf-8")
+            at = datetime.now().astimezone().isoformat(timespec="seconds")
+            marker.write_text(json.dumps({"pid": 4242, "session": "s1", "tasks": "closed", "at": at}), encoding="utf-8")
             done = self.hook(Path(tmp))
             self.assertEqual(done.returncode, 0, done.stderr)
             text = json.loads(done.stdout)["hookSpecificOutput"]["additionalContext"]
             self.assertIn("ready marker spent (Read ran after it)", text)
             self.assertIn("the session ran Read after make clear-ready", json.loads(marker.read_text())["why"])
             self.assertEqual(self.hook(Path(tmp), "Bash").stdout, "")  # why: the first why stays
+
+    def test_an_old_typed_marker_gives_no_line(self) -> None:
+        # why: a /clear left unsent hours ago must not put a line on every later tool call
+        with tempfile.TemporaryDirectory() as tmp:
+            old = (datetime.now().astimezone() - timedelta(hours=3)).isoformat(timespec="seconds")
+            data = {"pid": 4242, "session": "s1", "tasks": "closed", "at": old, "typing": old}
+            (Path(tmp) / "4242.json").write_text(json.dumps(data), encoding="utf-8")
+            done = self.hook(Path(tmp), "Bash")
+            self.assertEqual((done.returncode, done.stdout), (0, ""), done.stderr)
 
     def test_no_marker_no_output(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

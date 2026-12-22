@@ -370,7 +370,9 @@ class Clear(Base):
         self.assertIn("/clear was typed before Bash ran", clear_session.spend("Bash", self.world))
         self.assertNotIn("why", self.marker())
         self.log_cleared()  # why: the turn ends and the queued /clear runs
-        self.assertIn("Recap from before /clear", clear_session.recap({"source": "clear", "session_id": NEW}, self.world))
+        self.assertIn(
+            "Recap from before /clear", clear_session.recap({"source": "clear", "session_id": NEW}, self.world)
+        )
         self.assertTrue(self.marker()["used"])
 
     def test_failed_type_leaves_the_marker_spendable(self) -> None:

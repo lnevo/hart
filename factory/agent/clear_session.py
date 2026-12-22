@@ -244,6 +244,9 @@ def spend(tool: str, w: World) -> str:
     marker = read_json(path := marker_path(int(pid), w.env)) if pid.isdigit() else None
     if marker is None or marker.get("used") or marker.get("why"):
         return ""
+    # why: recap() refuses a marker older than HOOK_TTL ('typing' is never older than 'at'): past it, no line, no write
+    if (at := parse_at(marker.get("at"))) is None or at.tzinfo is None or not timedelta(0) <= w.now() - at <= HOOK_TTL:
+        return ""
     if marker.get("typing"):  # why: /clear is typed and runs after this turn; a why now would drop its recap
         return f"clear-self: /clear was typed before {tool} ran; the recap will not hold this turn's work"
     write_json(path, {**marker, "why": f"the session ran {tool} after make clear-ready; the handover misses it"})
@@ -509,7 +512,7 @@ def type_clear(t: Typing, w: World, timeout: float) -> int:
 
 def untype(pid: int, stamp: str, w: World) -> None:
     # why: only a /clear that was never typed drops 'typing'; an unseen one may be queued behind a running turn,
-    # and a tool call in that turn must not spend the marker it will need (the marker's TTL still bounds it)
+    # and a tool call in that turn must not spend the marker it needs; spend() ignores it past HOOK_TTL, as recap() does
     marker = read_json(path := marker_path(pid, w.env))
     if marker and marker.get("typing") == stamp and not marker.get("used"):
         write_json(path, {k: v for k, v in marker.items() if k != "typing"})
