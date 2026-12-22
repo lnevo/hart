@@ -47,6 +47,8 @@
     { series: "ready-golden-build", pr: 3027, ts: "2026-12-22T03:14:48Z", why: "same change; the build itself" },
     { series: "golden-warm", pr: 3027, ts: "2026-12-22T03:14:48Z", why: "same change; the warm after a landing" },
     { series: "station:unit", pr: 3027, ts: "2026-12-22T03:14:48Z", why: "same change; the parts of the tests step" },
+    { series: "static-cold", pr: 3060, ts: "2026-12-22T16:11:00Z", why: "true cold runs (empty cache dir, cache on); the 3 earlier cold points ran with the cache off" },
+    { series: "panels-cold", pr: 3060, ts: "2026-12-22T16:11:00Z", why: "same change: true cold panels runs, 53 to 55 s; the 3 earlier cold points ran with the cache off" },
     /* The older changes the fixed comparisons cut at (MARKS); a newer row of the same series is the cut. */
     { series: "ci-pr-full", pr: 2607, ts: "2026-12-14T18:41:24Z", why: "CI caches installed packages and warms the report cards cache" },
     { series: "ci-pr-slowest-shard", pr: 2626, ts: "2026-12-14T19:50:19Z", why: "CI shard weights from measured times" },
