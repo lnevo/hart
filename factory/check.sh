@@ -67,6 +67,9 @@ if [[ -z "${SCHEMATIC_CACHE+set}" ]]; then
     echo "schematic cache off: cannot make $cache"
   fi
 fi
+# The schematic cache's state as the run starts, for the timings log's mode column (step_timings_jobs, at the end).
+STEP_TIMINGS_START_MODE=""
+[[ -n "${CI:-}" ]] || STEP_TIMINGS_START_MODE="$( { source factory/pipeline/step_timings.sh && step_timings_cache_mode "$ROOT"; } 2>/dev/null)"
 # A worktree not made by make wt (a subagent's isolation worktree, an older one) may lack the submodules the checks
 # import (CHECK_SUBMODULES in factory/agent/worktrees.py); check them out the way make wt does. Only in a worktree
 # (.git is a file there): the main checkout is not changed, and CI checks them out itself (.github/workflows/check.yml).
@@ -487,6 +490,6 @@ collect
 # Each step-manifest job's run goes to the local timings log (factory/pipeline/step_timings.sh; make timings), not from CI;
 # a helper that fails leaves one line in step-timings.err beside the log, and the run is unchanged.
 [[ -n "${CI:-}" ]] || { if source factory/pipeline/step_timings.sh; then step_timings_jobs "$ROOT" "$JOBS" "$MANIFEST_JOBS" ${names[@]+"${names[@]}"}
-  else printf '%s\tcheck\tsource factory/pipeline/step_timings.sh failed\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >>"$(hart_cache_dir "$ROOT" step-timings.err)"; fi; } 2>/dev/null
+  else printf '%s\tcheck\tsource factory/pipeline/step_timings.sh failed\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >>"$(hart_main_checkout "$ROOT")/.cache/hart/step-timings.err"; fi; } 2>/dev/null
 if [[ "$fail" -eq 0 ]]; then echo "${CHECK_PASS_LINE:-ALL PASSED}"; else echo "FAILED"; fi
 exit "$fail"

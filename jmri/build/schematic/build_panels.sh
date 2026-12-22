@@ -45,11 +45,11 @@ timing_mode=""
 if [ ${#check[@]} -eq 0 ] && source tools/hosts/profile_tables_guard.sh 2>/dev/null &&
     ! source factory/pipeline/step_timings.sh 2>/dev/null; then
   step_timing() { :; }      # a helper that broke while it was read: its .err line, then nothing
-  { mkdir -p "$(hart_cache_dir "$PWD" "")" && printf '%s\tpanels\tsource factory/pipeline/step_timings.sh failed\n' \
-      "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >>"$(hart_cache_dir "$PWD" step-timings.err)"; } 2>/dev/null
+  { mkdir -p "$(hart_main_checkout "$PWD")/.cache/hart" && printf '%s\tpanels\tsource factory/pipeline/step_timings.sh failed\n' \
+      "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >>"$(hart_main_checkout "$PWD")/.cache/hart/step-timings.err"; } 2>/dev/null
 elif [ ${#check[@]} -eq 0 ] && type step_timings_open >/dev/null 2>&1; then
   step_timings_open "$PWD" panels
-  timing_mode=$(step_timings_mode "${SCHEMATIC_CACHE-$(hart_cache_dir "$PWD" schematic 2>/dev/null)}")
+  timing_mode=$(step_timings_cache_mode "$PWD")
 fi
 # The step lines (manifest.py panel_lines): mode, name, how many check_args, the check_args, then the command; plain
 # words, split on spaces. All are read and checked before the first step runs, so no step reads them on its stdin.

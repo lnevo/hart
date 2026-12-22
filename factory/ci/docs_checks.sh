@@ -26,7 +26,7 @@ failed=()
 TIMED=""
 if [[ -z "${CI:-}" ]] && source factory/pipeline/step_timings.sh 2>/dev/null; then
   step_timings_open "$ROOT" docs
-  TIMED="$(step_timings_mode "${SCHEMATIC_CACHE:-}")"
+  TIMED="$(step_timings_cache_mode "$ROOT")"
 fi
 LOG_STEPS=""
 check() {   # check NAME WORD...: a line's python3 runs on PY, as check.sh's run_check does
