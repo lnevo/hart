@@ -546,7 +546,8 @@ def commit_and_check(repo: Path, tools: Tools, req: Request, branch: str, attrib
     stage_and_commit(repo, req, attribution)
     tools.progress("merge")
     catch_up_own_branch(repo, branch, tools.say)
-    merge_main_if_needed(repo, tools.say)  # why: D1214-636a; make ready prints whether it merged main
+    with tools.substep("merge-main"):  # why: lane T6b; its own sub-step row, the ready-merge-main series
+        merge_main_if_needed(repo, tools.say)  # why: D1214-636a; make ready prints whether it merged main
     base = git(repo, "merge-base", "HEAD", "origin/main")
     touched = set(git_paths(repo, "diff", "--name-only", base, "HEAD"))
     if not touched:

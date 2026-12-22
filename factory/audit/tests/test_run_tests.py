@@ -151,6 +151,14 @@ class Paths(unittest.TestCase):
         self.assertEqual(run_tests.run_here(["factory/audit/tests/test_run_tests.py"], lambda argv: 0), 0)
         self.assertIn("factory-audit-tests-test-run-tests-py", run_progress.past("unit", self.log))
 
+    def test_every_suite_row_of_one_run_carries_the_same_run_id_and_the_suite_count(self) -> None:
+        suites = ["factory/audit/tests/test_run_tests.py", "factory/audit/tests/test_run_progress.py"]
+        self.assertEqual(run_tests.run_here(suites, lambda argv: 0), 0)
+        rows = [line.split("\t") for line in self.log.read_text().splitlines()]
+        words = [run_progress.detail_words(cols) for cols in rows]
+        self.assertEqual([w["suites"] for w in words], ["2", "2"])
+        self.assertEqual(len({w["unit-run"] for w in words}), 1)
+
     def test_a_file_that_imports_a_sibling_helper_passes(self) -> None:
         (self.root / "t/tests/helper_b.py").write_text("VALUE = 2\n")
         (self.root / "t/tests/test_b.py").write_text(

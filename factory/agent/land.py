@@ -205,6 +205,28 @@ class Lander(Waits):
     fixes: int = 0
     clean_since: float | None = None
     warned: list[str] = field(default_factory=list)
+    merged_at: float | None = None  # why: self.clock() when the merge was seen; the post-merge row counts from it
+
+    def phase(self, number: int, step: str, began: float, result: str = "ok") -> None:
+        # why: lane T6b; the stretches of make land around its two wait rows (wait land-queue, wait land-ci) as land rows
+        # why: (gates, merge, post-merge), so land-total splits by phase; pr= joins them to one land, run_progress adds host=
+        run_progress.note(step, detail=f"pr={number}", runner="land")
+        run_progress.record("land", step, self.clock() - began, result)
+
+    def queued(self, number: int, began: float) -> tuple[bool, float]:
+        # why: the gates row, then the queue wait (its wait row has carried pr= since lane T6b); (moved, when it ended)
+        self.phase(number, "gates", began)
+        run_progress.note("land-queue", detail=f"pr={number}", runner="wait")
+        with run_progress.timed("wait", "land-queue"):
+            moved = self.wait_turn(number)
+        return moved, self.clock()
+
+    def ci_merged(self, number: int, head: str, began: float) -> str:
+        # why: the merge row (after the queue to auto-merge armed), then the CI wait to the merge; the merge commit
+        self.phase(number, "merge", began)
+        run_progress.note("land-ci", detail=f"pr={number}", runner="wait")
+        with run_progress.timed("wait", "land-ci"):
+            return self.wait_merged(number, head)
 
     def conflict(self, number: int, pr: dict[str, Any]) -> str:
         self.branch, self.stop_head = str(pr.get("headRefName") or self.branch), str(pr.get("headRefOid") or "")
@@ -450,6 +472,7 @@ class Lander(Waits):
 
     def land(self, number: int, *, squash: bool = False, watch_main: bool = True) -> int:
         """Steps 1 to 4 and the ships line; the exit code. Raises only what it did not expect."""
+        began = self.clock()
         try:
             self.join(number)
             pr = self.open_pr(number, resync=False)  # why: the gates run before a resync pushes to the PR
@@ -459,8 +482,7 @@ class Lander(Waits):
             self.check_main(number, pr)
             pr = self.resynced_pr(number, pr)
             self.check_strict()
-            with run_progress.timed("wait", "land-queue"):
-                moved = self.wait_turn(number)
+            moved, began = self.queued(number, began)
             if moved:  # why: main and the PR moved while it waited
                 pr = self.open_pr(number, resync=False)
                 self.check_reviewed(number, pr)
@@ -472,8 +494,7 @@ class Lander(Waits):
                 self.check_reviewed(number, pr := self.open_pr(number))  # why: a push may land at `gh pr ready`
             self.check_merged(number, pr)
             self.arm(number, str(pr["headRefOid"]))
-            with run_progress.timed("wait", "land-ci"):
-                self.merged_sha = self.wait_merged(number, str(pr["headRefOid"]))
+            self.merged_sha = self.ci_merged(number, str(pr["headRefOid"]), began)
         except AlreadyMerged as e:
             self.merged_sha = str(e)
         except LandError as e:
@@ -485,6 +506,7 @@ class Lander(Waits):
             return UNWATCHED_EXIT if unsure else REFUSED_EXIT
         finally:
             self.leave(number)  # why: the next in line goes once this one merges or stops, before main's run
+        self.merged_at = self.clock()
         self.say(f"Merged #{number}: {self.merged_sha}")
         # why: the merge event ends the lane's ETA; after main's run it came minutes late (S-L17, #1838)
         self.log_merge(number, f"merged {self.merged_sha}, main's push run not yet read")
@@ -560,6 +582,8 @@ def run_job(
                 lines = [f"housekeeping not run ({type(e).__name__}: {e})"]
             for line in lines:
                 lander.say(line)
+        if lander.merged_sha and lander.merged_at is not None:  # why: main's watch, the end events and housekeeping
+            lander.phase(number, "post-merge", lander.merged_at, "ok" if code == 0 else "failed")
     finally:
         try:
             log_dir.mkdir(parents=True, exist_ok=True)

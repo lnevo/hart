@@ -18,7 +18,8 @@ LOCAL_WAITS = {"heavy-slot": "capacity", "golden-slot": "capacity", "win-slot": 
 # why: which of the three stations a "check" row belongs to by its via word (check.sh's CHECK_VIA); "ready" rows are make ready's checks step
 VIA_STATION = {"static": "static", "ready": "checks"}
 # why: ready-step rows are the parts of a make ready step; these three sit inside the tests step (the golden gate runs inside it since D1220-2b96 A), the rest inside checks
-READY_STEP_STATION = {"changed-tests": "unit", "repeat-red": "unit", "golden": "unit"}
+# why: merge-main sits in the merge step, in no station; its own series is ready-merge-main (build_times_phases.py)
+READY_STEP_STATION = {"changed-tests": "unit", "repeat-red": "unit", "golden": "unit", "merge-main": ""}
 VIA_COL = 7
 
 
