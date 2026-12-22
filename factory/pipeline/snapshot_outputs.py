@@ -35,6 +35,7 @@ from hartlib.core.paths import cache_dir, main_checkout
 
 hartlib.root.use("factory/pipeline", "factory/agent")
 import git_cmd
+import golden_fingerprint as gf
 import manifest
 
 ROOT = hartlib.root.REPO_ROOT
@@ -94,9 +95,8 @@ class Kind:
     name: str
     paths: tuple[str, ...] = ()
     module: str = ""  # why: structure: the module whose main([old, new]) exits 0 when the structure is the same
-    source: tuple[
-        str, ...
-    ] = ()  # why: source: globs of the files it is built from; it may differ only when the diff has one
+    source: tuple[str, ...] = ()  # why: source kinds: the globs it is built from; it differs only when the diff has one
+    follow: gf.Rules = ()  # why: fingerprint: each entry name's globs (golden_fingerprint.py)
 
 
 @dataclass(frozen=True)
@@ -160,7 +160,7 @@ def read_contract(path: Path) -> Contract:
         source = _strings(k, "source", where)
         if k["name"] in SOURCE_KINDS and not source:
             raise SnapshotError(f"{where}: a source kind names its source globs")
-        kinds.append(Kind(k["name"], _strings(k, "paths", where), module, source))
+        kinds.append(Kind(k["name"], _strings(k, "paths", where), module, source, gf.rules(k, where, SnapshotError)))
     links = _strings(data.get("links", {}), "paths", f"{shown} links")
     submodules = _strings(data.get("submodules", {}), "paths", f"{shown} submodules")
     table = data.get("inputs", {})
@@ -568,10 +568,8 @@ def read_manifest(path: Path) -> Snapshot:
         return Snapshot(
             commit=data["commit"],
             files={f["path"]: (f["size"], f["sha256"]) for f in data["files"]},
-            steps=[
-                StepResult(s["name"], s["status"], s.get("exit"), s.get("seconds", 0.0), s.get("why", ""))
-                for s in data["steps"]
-            ],
+            steps=[StepResult(s["name"], s["status"], s.get("exit"), s.get("seconds", 0.0), s.get("why", ""))
+                   for s in data["steps"]],  # fmt: skip
             deleted=list(data.get("deleted", [])),
             uncommitted=int(data.get("uncommitted", 0)),
             content={f["path"]: f["zip_content"] for f in data["files"] if "zip_content" in f},
@@ -604,6 +602,7 @@ class Pair:
     da: Path | None
     db: Path | None
     path_a: str = ""  # why: G0d; the base's path when the PR's renames moved the file, else path
+    explain: Any = None  # why: compare's renames (golden_counts.Explain), whose sourced() reads the PR's diff
 
     @property
     def pa(self) -> str:
@@ -680,7 +679,8 @@ COMPARATORS: dict[str, Comparator] = {
     "names": by_names,
     "zip": by_zip,
     "structure": by_structure,
-    "source": by_bytes,  # why: compare() lets it differ only when the PR's diff touches its source
+    "source": lambda p, k: (by_zip if p.path.endswith(OFFICE) else by_bytes)(p, k),  # why: differs only with its source
+    "fingerprint": gf.by_fingerprint,  # why: D1222-9106; follows its inputs, not its bytes
     "source-names": by_names,  # why: the same source rule for added and removed files, but the bytes are not compared
 }
 SOURCE_KINDS = ("source", "source-names")
@@ -706,7 +706,7 @@ def compare(
     for p in sorted(sa.files.keys() & sb.files.keys() | moved.keys()):
         q = moved.get(p, p)
         kind = contract.kind_of(q)
-        pair = Pair(q, sa, sb, da, db, p)
+        pair = Pair(q, sa, sb, da, db, p, renames)
         same, note = COMPARATORS[kind.name](pair, kind)
         if not same and (why := _sourced(kind, renames, q)):
             same, note = True, why  # why: not behind `if renames`: an admin-only PR has no moves or counts

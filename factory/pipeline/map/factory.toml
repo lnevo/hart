@@ -776,6 +776,17 @@ links = [
 ]
 
 [[node]]
+id = "factory/pipeline/golden_fingerprint.py"
+label = "golden_fingerprint.py"
+kind = "generator"
+status = "live"
+path = "factory/pipeline/golden_fingerprint.py"
+desc = "The golden check's fingerprint kind (timings lane golden-fix, D1222-9106). The drawing fingerprint publish_draft.py writes is compared entry by entry, not byte for byte: an inputs entry may differ only when the PR's diff touches a file its follow globs in golden.toml name, and a sheets entry only to the sha256 of that sheet in the head's snapshot. Every other key must be equal, and a file it cannot read fails."
+links = [
+  { to = "factory/pipeline/snapshot_outputs.py", label = "fingerprint kind" },
+]
+
+[[node]]
 id = "factory/ci/docs_unit_tests.py"
 label = "docs_unit_tests.py"
 kind = "generator"
