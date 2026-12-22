@@ -1901,13 +1901,13 @@ const mss = s => { const r = Math.round(s); return Math.floor(r / 60) + ":" + St
 const sgnMss = d => (d < 0 ? "−" : "+") + mss(Math.abs(d));
 
 /* The periods of the process, newest first: the changes that cut the times, at the minute each merged (BT.MARKS). */
-const traceState = { pick: "c0", station: null, hist: false };
+const traceState = { pick: "p0", station: null, hist: false };
 function tracePeriods() {
   const M = pr => Date.parse(BT.MARKS[pr]), cut = Date.parse(BT.CHECKS_CHANGE.ts);
   const dates = (a, b) => { const x = dayLabel(a), y = dayLabel(b); return x === y ? x : x.split(" ")[1] === y.split(" ")[1] ? x.split(" ")[0] + " to " + y : x + " to " + y; };
   const P = (name, from, to, prs, when) => ({ name, from, to, info: (when || dates(from, to)) + (prs ? " · " + prs : "") });
   return [
-    P("Current", CLEAN_MS, Infinity, "", "the latest runs: since " + BT.CLEAN_LABEL + ", the window of the measures at the top"),
+    P("Current", CLEAN_MS, Infinity, "", "the runs since " + BT.CLEAN_LABEL + ", the window of the measures at the top; local checks only since #" + BT.CHECKS_CHANGE.pr + ", which changed that step"),
     P("Each check in one place (guard cut)", cut, Infinity, "#" + BT.CHECKS_CHANGE.pr, "since " + dayLabel(cut) + " " + hhmm(cut)),
     P("Tests run once, in CI only", M(2941), cut - 1, "#2941 to #2958"),
     P("Main reuses the PR's pass", M(2935), M(2941) - 1, "#2935 to #2941"),
@@ -1988,7 +1988,7 @@ function traceRows(ch) {
 /* One period's typical journey: each step at the period's median, laid one after another. Land and main CI start together and
    count once. A step with fewer than BT.MIN_N points is a "no data" row that adds no time. */
 function periodRows(per) {
-  const med = (series, kind) => { const x = series ? BT.span(series, per.from, per.to, kind) : null; return x && x.n >= BT.MIN_N ? x : null; };
+  const med = (series, kind) => { const from = series === BT.CHECKS_CHANGE.series && per.to === Infinity ? Math.max(per.from, Date.parse(BT.CHECKS_CHANGE.ts)) : per.from; const x = series ? BT.span(series, from, per.to, kind) : null; return x && x.n >= BT.MIN_N ? x : null; };
   const got = {};
   JOURNEY.forEach(s => { got[s.id] = med(s.series, s.kind); });
   const total = med("ready-total");
@@ -2009,6 +2009,22 @@ function periodRows(per) {
   return { rows, total: t, missing: rows.filter(r => !r.x).map(r => r.name) };
 }
 
+/* What the chosen view is compared with: null for Current alone; else {label, short, info, view, kind}. Current is always the main view. */
+function comparator(periods) {
+  const pick = traceState.pick, i = Number(pick.slice(1));
+  if (!traceFile || pick === "p0") return null;
+  if (pick.charAt(0) === "c") { const c = traceFile.changes[i]; return { kind: "change", label: "#" + c.pr, short: "#" + c.pr, ch: c, view: traceRows(c) }; }
+  return { kind: "period", label: periods[i].name, short: "that period", per: periods[i], view: periodRows(periods[i]) };
+}
+/* One station's figure in a comparator: {secs, n} or null. A traced change counts each step's first completed attempt, added. */
+function cmpFigure(cmp, step) {
+  if (!cmp) return null;
+  if (cmp.kind === "period") { const r = cmp.view.rows.find(x => x.step === step); return r && r.x ? { secs: r.x.median, n: r.x.n } : null; }
+  const mine = cmp.view.rows.filter(r => r.step === step && r.l != null && r.kind !== "gap" && r.kind !== "none" && r.kind !== "fail" && !r.repeat);
+  return mine.length ? { secs: mine.reduce((t, r) => t + r.l, 0), n: 1 } : null;
+}
+const signed = d => (d < 0 ? "−" : "+") + zs(Math.abs(d));
+
 function renderTrace() {
   const chart = document.getElementById("trace-chart"), head = document.getElementById("trace-head");
   const note = document.getElementById("trace-note"), tag = document.getElementById("trace-tag"), pick = document.getElementById("trace-period");
@@ -2019,23 +2035,28 @@ function renderTrace() {
   }
   const changes = traceFile.changes, periods = tracePeriods();
   if (!pick.options.length) {
-    pick.innerHTML = `<optgroup label="One change">${changes.map((c, i) => `<option value="c${i}">${esc(c.label)}</option>`).join("")}</optgroup>` +
-      `<optgroup label="Current and since each milestone, median of runs">${periods.map((p, i) => `<option value="p${i}">${esc(p.name)}</option>`).join("")}</optgroup>`;
+    pick.innerHTML = `<option value="p0">Current: the latest runs</option>` +
+      `<optgroup label="Compare Current with one change">${changes.map((c, i) => `<option value="c${i}">${esc(c.label)}</option>`).join("")}</optgroup>` +
+      `<optgroup label="Compare Current with the runs since a milestone (median)">${periods.slice(1).map((p, i) => `<option value="p${i + 1}">${esc(p.name)} (${esc(p.info)})</option>`).join("")}</optgroup>`;
     pick.addEventListener("change", () => { traceState.pick = pick.value; renderTrace(); });
   }
-  const isPeriod = traceState.pick.charAt(0) === "p", index = Number(traceState.pick.slice(1));
-  const per = isPeriod ? periods[index] : null, ch = isPeriod ? null : changes[index];
-  const ov = per ? changes[0] : null;
-  const view = per ? periodRows(per) : traceRows(ch), rows = view.rows, total = view.total;
-  const ovView = ov ? traceRows(ov) : null;
+  pick.value = traceState.pick;
+  const per = periods[0], ch = null, cmp = comparator(periods);
+  const ov = cmp;
+  const view = periodRows(per), rows = view.rows, total = view.total;
+  const ovView = cmp ? cmp.view : null;
+  renderStationControls();
   /* The thin overlay: the first traced change's rows, by station, on the same clock. */
-  const ovOf = id => (ovView ? ovView.rows.filter(r => r.step === id && r.kind !== "gap" && r.kind !== "none") : []);
-  document.getElementById("trace-period-info").textContent = per ? per.info : dayLabel(Date.parse(ch.date + "T00:00:00Z"));
-  tag.textContent = per ? "feed medians" : "hand-kept";
-  document.getElementById("trace-title").textContent = per ? `Typical journey, edit to live · ${per.name}` : `One change, edit to live · #${ch.pr} · ${dayLabel(Date.parse(ch.date + "T00:00:00Z"))}`;
-  document.getElementById("trace-sub").textContent = per
-    ? "Each step at the period's median, one after another from the first check, MP 0 to MP 10. One clock; read down in station order."
-    : `${ch.title}. One clock from the first check; read down in start order.`;
+  const ovOf = id => (!cmp ? [] : cmp.kind === "period" ? ovView.rows.filter(r => r.step === id && r.x).map(r => ({ s0: r.s0, l: r.x.median, name: r.name, cmp: r.cmp, kind: "" })) : ovView.rows.filter(r => r.step === id && r.kind !== "gap" && r.kind !== "none"));
+  const when = c => dayLabel(Date.parse(c.start)) + " " + hhmm(Date.parse(c.start)) + " to " + hhmm(Date.parse(c.end)) + " UTC";
+  document.getElementById("trace-period-info").textContent = !cmp
+    ? `Current: the median of each step over ${per.info}. Nothing is compared.`
+    : cmp.kind === "change"
+      ? `Current (dark bars) with one clean change drawn in grey: PR #${cmp.ch.pr}, ${when(cmp.ch)}. Every step ran once, no retries or waits. It is one run, not a median; each tile and the total show the difference from Current.`
+      : `Current (dark bars) with the median of the runs in ${cmp.per.name} drawn in grey (${cmp.per.info}). Each tile and the total show the difference from Current.`;
+  tag.textContent = "feed medians";
+  document.getElementById("trace-title").textContent = cmp ? `Current against ${cmp.label} · edit to live` : "Current · edit to live";
+  document.getElementById("trace-sub").textContent = "Each step at the median of its runs, one after another from the first check, MP 0 to MP 10. One clock; read down in station order.";
   if (traceState.station) { renderZoom(per, ch, view); return; }
   document.getElementById("trace-crumb").innerHTML = '<button type="button" aria-pressed="true">All Steps</button><span class="push">Select a station above, or a row for its details</span>';
   const len = r => r.l;
@@ -2052,7 +2073,7 @@ function renderTrace() {
   }
   /* The measured steps both the period and the overlay have, added on each side. */
   let vs = "";
-  if (per) {
+  if (cmp) {
     let sp = 0, sc = 0, n = 0;
     rows.forEach(r => {
       if (!r.x || r.x.worked) return;
@@ -2061,10 +2082,10 @@ function renderTrace() {
       n++; sp += Math.round(r.x.median); sc += Math.round(len(mine[0]));
     });
     const d = sc - sp;
-    vs = `<p class="trace-vs"><b>Measured steps both have:</b> ${esc(per.name)} <b>${mss(sp)}</b> against #${ov.pr} <b>${mss(sc)}</b> (${n} steps), difference <b class="${d < 0 ? "d-fast" : d > 0 ? "d-slow" : ""}">${sgnMss(d)}</b>${d ? `, #${ov.pr} ${d < 0 ? "shorter" : "longer"}` : ""}.</p>`;
+    vs = `<p class="trace-vs"><b>Measured steps both have (${n}):</b> Current <b>${mss(sp)}</b> against ${esc(cmp.label)} <b>${mss(sc)}</b>, difference <b class="${d < 0 ? "d-fast" : d > 0 ? "d-slow" : ""}">${sgnMss(d)}</b>${d ? `, ${esc(cmp.label)} ${d < 0 ? "shorter" : "longer"}` : ""}.</p>`;
   }
   const partial = view.missing.length ? `partial: missing ${esc(view.missing.join(", "))}` : "";
-  head.innerHTML = `<div class="trace-top"><div><p class="trace-why">${why}</p></div><div class="trace-total"><b>${mss(total)}</b><small>first check to live</small>${partial ? `<small class="trace-partial">${partial}</small>` : ""}</div></div>${vs}`;
+  head.innerHTML = `<div class="trace-top"><div><p class="trace-why">${why}</p></div><div class="trace-total"><b>${mss(total)}</b><small>${cmp ? "Current, median, first check to live" : "median, first check to live"}</small>${cmp ? `<small class="trace-vsline">vs ${esc(cmp.short)} ${mss(cmp.view.total)} (${sgnMss(total - cmp.view.total)})</small>` : ""}${partial ? `<small class="trace-partial">${partial}</small>` : ""}</div></div>${vs}`;
   /* The chart. The axis reaches the longer of the journey and the overlay, in 5-minute steps. */
   const limit = Math.ceil(Math.max(total, ovView ? ovView.total : 0) / 300) * 300;
   const pct = s => (100 * s / limit).toFixed(2) + "%";
@@ -2072,18 +2093,18 @@ function renderTrace() {
   const cols = per ? " per" : "";
   const cell = (c, t) => `<span class="ec-c ${c}" role="cell">${t}</span>`;
   const place = (r, endS) => endS > limit * 0.62 ? `right:calc(${pct(limit - r.s0)} + 9px)` : `left:calc(${pct(endS)} + 9px)`;
-  let html = `<div class="ec-row ec-head${cols}" role="row"><span class="ec-c" role="columnheader">MP</span><span class="ec-c" role="columnheader">Station${per ? "" : " / attempt"}</span><span class="ec-c ec-num" role="columnheader">Start</span><span class="ec-c ec-num" role="columnheader">${per ? "Median" : "Length"}</span>${per ? `<span class="ec-c ec-num" role="columnheader">n</span><span class="ec-c ec-num" role="columnheader">#${ov.pr}</span>` : ""}<div class="ec-track" role="columnheader">${ticks.map(t => `<span class="ec-axis" style="left:${pct(t)}">${t / 60}${t ? "" : " min"}</span>`).join("")}</div></div>`;
+  let html = `<div class="ec-row ec-head${cols}" role="row"><span class="ec-c" role="columnheader">MP</span><span class="ec-c" role="columnheader">Station${per ? "" : " / attempt"}</span><span class="ec-c ec-num" role="columnheader">Start</span><span class="ec-c ec-num" role="columnheader">${per ? "Median" : "Length"}</span>${per ? `<span class="ec-c ec-num" role="columnheader">n</span><span class="ec-c ec-num" role="columnheader" title="${cmp ? esc(cmp.label) : ""}">${cmp ? "vs " + esc(cmp.short) : ""}</span>` : ""}<div class="ec-track" role="columnheader">${ticks.map(t => `<span class="ec-axis" style="left:${pct(t)}">${t / 60}${t ? "" : " min"}</span>`).join("")}</div></div>`;
   rows.forEach((r, ri) => {
     const mine = per ? ovOf(r.step) : [];
     let bars = "", num = "";
-    if (per) num = cell("ec-num", r.x ? r.x.n : "") + cell("ec-num", mine.length ? mss(mine.reduce((t, o) => t + len(o), 0)) : "");
+    if (per) { const cs = mine.reduce((t, o) => t + len(o), 0); num = cell("ec-num", r.x ? r.x.n : "") + cell("ec-num", mine.length ? mss(cs) + (r.x ? ` <small>${sgnMss(r.x.median - cs)}</small>` : "") : ""); }
     if (r.kind === "none") bars = per ? "" : `<span class="ec-tag" style="left:9px">${esc(r.note)}</span>`;
     else {
       bars = `<i class="ec-bar ${r.kind}" style="left:${pct(r.s0)};width:${pct(r.l)}" title="${esc(r.name)}: ${mss(r.s0)} to ${mss(r.s0 + r.l)}${r.s && r.s.detail ? ". " + esc(r.s.detail) : r.x ? ". Median of " + esc(per.name) + ", n " + r.x.n : ""}"></i>`;
       const endS = r.s0 + r.l;
       if (r.note) bars += `<span class="ec-tag" style="${place(r, endS)}">${esc(r.note)}</span>`;
     }
-    mine.forEach(o => { bars += `<i class="ec-bar ec-ov" style="left:${pct(o.s0)};width:${pct(o.l)}" title="#${ov.pr}, ${esc(o.name)}: ${mss(o.s0)} to ${mss(o.s0 + o.l)}${o.s && o.s.detail ? ". " + esc(o.s.detail) : ""}"></i>`; });
+    mine.forEach(o => { bars += `<i class="ec-bar ec-ov" style="left:${pct(o.s0)};width:${pct(o.l)}" title="${esc(cmp.label)}, ${esc(o.name)}: ${mss(o.s0)} to ${mss(o.s0 + o.l)}${o.s && o.s.detail ? ". " + esc(o.s.detail) : ""}"></i>`; });
     const none = r.kind === "none";
     html += `<div class="ec-row ${r.kind}${r.par ? " parallel" : ""}${r.first ? " first" : ""}${cols}" role="row" data-r="${ri}">${cell("ec-mp", esc(r.mp))}<b class="ec-c ec-name" role="cell">${esc(r.name)}</b>${cell("ec-num", r.s0 == null ? "" : mss(r.s0))}${cell("ec-num", r.l == null ? (per && none ? '<span class="ec-only">no data</span>' : "") : mss(r.l))}${num}<div class="ec-track" role="cell">${bars}</div></div>`;
   });
@@ -2091,13 +2112,13 @@ function renderTrace() {
   chart.innerHTML = html;
   document.getElementById("trace-detail").innerHTML = "";
   bindDetails(rows.map(r => rowInfo(r, per)));
-  chart.setAttribute("aria-label", per ? `Typical journey of ${per.name} from the first check to live, ${mss(total)}${partial ? ", " + partial : ""}, one row per station, with change #${ov.pr} on the same clock` : `Change #${ch.pr} from the first check to live, ${mss(total)}, one row per step or attempt in start order`);
+  chart.setAttribute("aria-label", per ? `Typical journey of ${per.name} from the first check to live, ${mss(total)}${partial ? ", " + partial : ""}, one row per station${cmp ? ", with " + cmp.label + " on the same clock" : ""}` : `Change #${ch.pr} from the first check to live, ${mss(total)}, one row per step or attempt in start order`);
   /* The key and the notes under the chart. */
   const first = ch && ch.gaps.find(g => !g.from);
   const rebuilt = ch && rows.some(r => r.s && /Start worked out/.test(r.s.detail || ""));
-  note.innerHTML = `<ul class="ec-key"><li><i class="ec-bar"></i>${per ? "Period median" : "Work"}</li>${per ? `<li><i class="ec-bar ec-ov"></i>#${ov.pr}</li>` : '<li><i class="ec-bar wait"></i>Measured wait</li><li><i class="ec-bar gap"></i>Untimed gap</li><li><i class="ec-bar fail"></i>Failed</li>'}<li><i class="ec-bar ec-key-par"></i>Ran together</li><li>Times in min:sec</li></ul>` +
+  note.innerHTML = `<ul class="ec-key"><li><i class="ec-bar"></i>${per ? "Current, median" : "Work"}</li>${per ? (cmp ? `<li><i class="ec-bar ec-ov"></i>${esc(cmp.label)}</li>` : "") : '<li><i class="ec-bar wait"></i>Measured wait</li><li><i class="ec-bar gap"></i>Untimed gap</li><li><i class="ec-bar fail"></i>Failed</li>'}<li><i class="ec-bar ec-key-par"></i>Ran together</li><li>Times in min:sec</li></ul>` +
     (per
-      ? `<p class="trace-key">Shaded steps start together and count once in the total. The median is the middle value of ${esc(per.name)} (${esc(per.info)}); n counts the runs, and a step needs at least ${BT.MIN_N} to show a time. Push, gate and PR is the make ready total less the checks and tests medians, worked out. Static and panels count when the period has runs of them, so a change that skips them is shorter. Land is the merged-tree check; in #${ov.pr} the land bar runs until main CI passed, so the two are not compared. Mac steps are not split by path; GitHub steps are the full path.${rows.some(r => r.step === "main" && !r.x) ? " Main CI has no figure while main pushes are not tagged ran or reused (since #2935)." : ""}</p>`
+      ? `<p class="trace-key">Shaded steps start together and count once in the total. The median is the middle value of the runs (${esc(per.info)}); n counts the runs, and a step needs at least ${BT.MIN_N} to show a time. Push, gate and PR is the make ready total less the checks and tests medians, worked out. Static and panels count when the period has runs of them, so a change that skips them is shorter. Land is the merged-tree check${cmp && cmp.kind === "change" ? `; in #${cmp.ch.pr} the land bar runs until main CI passed, so the two are not compared` : ""}. Mac steps are not split by path; GitHub steps are the full path.${rows.some(r => r.step === "main" && !r.x) ? " Main CI has no figure while main pushes are not tagged ran or reused (since #2935)." : ""}</p>`
       : `<p class="trace-key">Shaded pairs ran together and count once in the total. Dashed bars show elapsed time with no logged activity. ${first ? "Editing began at an unknown time. " : ""}${rebuilt ? "Some starts were worked out from the run start and the logged step lengths. " : ""}${esc(traceFile.source)}</p>`);
 }
 
@@ -2293,17 +2314,30 @@ function showDetail(d) {
    ========================================================================== */
 const stationButtons = () => stationDefs().map(st => ({ id: st.id, mp: st.mp, name: st.name, lines: st.lines, heavy: st.heavy }));
 
+/* A tile: the station's median (or its one run) large, what the number is, and the difference from Current when a comparison is chosen. */
+function tileFigure(tile) {
+  if (!traceFile) return { cur: null, cmp: null };
+  const periods = tracePeriods(), step = TILE_STEP[tile], cmp = comparator(periods);
+  const r = periodRows(periods[0]).rows.find(x => x.step === step);
+  return { cur: r && r.x ? { secs: r.x.median, n: r.x.n, worked: !!r.x.worked } : null, cmp: cmpFigure(cmp, step), cmpInfo: cmp };
+}
 function renderStationControls() {
-  const btnHtml = b => `
-    <button type="button" class="st-btn ${b.heavy ? "is-heavy" : ""}" data-id="${b.id}" aria-pressed="${traceState.station === b.id}">
+  const btnHtml = b => {
+    const f = tileFigure(b.id), c = f.cmpInfo;
+    const what = !f.cur ? `fewer than ${BT.MIN_N} recent runs` : (f.cur.worked ? "worked out from the medians" : `median of ${f.cur.n} runs`);
+    let vs = "";
+    if (c) vs = !f.cmp ? `<span class="st-vs is-none">vs ${esc(c.short)}: no data</span>` : !f.cur ? `<span class="st-vs">vs ${esc(c.short)} ${zs(f.cmp.secs)}</span>` : `<span class="st-vs">vs ${esc(c.short)} ${zs(f.cmp.secs)}<b>${signed(f.cur.secs - f.cmp.secs)}</b></span>`;
+    return `
+    <button type="button" class="st-btn ${b.heavy ? "is-heavy" : ""}" data-id="${b.id}" aria-pressed="${traceState.station === b.id}"${c ? ` title="Compared with ${esc(c.label)}"` : ""}>
       <span class="st-btn-mp">${esc(b.mp)}</span>
       <span class="st-btn-name">${esc(b.name)}</span>
-      ${b.lines.map(l => `<span class="st-btn-time${/not timed/.test(l) ? " is-none" : /run by hand/.test(l) ? " is-hand" : ""}">${esc(l)}</span>`).join("")}
-    </button>
-  `;
-
+      ${f.cur ? `<span class="st-big">${zs(f.cur.secs)}</span>` : '<span class="st-big is-none">no data</span>'}
+      <span class="st-what">${what}</span>
+      ${b.id === "static" ? '<span class="st-what">not part of make ready; run by hand</span>' : ""}
+      ${vs}
+    </button>`;
+  };
   document.getElementById("station-strip").innerHTML = stationButtons().map(btnHtml).join("");
-
   document.querySelectorAll(".st-btn[data-id]").forEach(btn => {
     btn.addEventListener("click", () => selectStage(btn.dataset.id));
   });
@@ -2783,7 +2817,7 @@ html:root[data-theme=dark]{--chart-label-ink:var(--hq-06161a);--chart-line:var(-
 .trace-key{margin:6px 0;font-size:13px;color:var(--text-soft)}
 .ec{min-width:640px;font-variant-numeric:tabular-nums}
 .ec-row{display:grid;grid-template-columns:50px 190px 60px 60px minmax(220px,1fr);align-items:center;min-height:29px;padding:0 10px;border-bottom:1px solid var(--border)}
-.ec-row.per{grid-template-columns:50px 180px 60px 66px 34px 60px minmax(220px,1fr);min-height:36px}
+.ec-row.per{grid-template-columns:50px 170px 56px 62px 34px 84px minmax(200px,1fr);min-height:40px}
 .ec-row .ec-c{min-width:0}
 .ec-mp{font:12px var(--font-mono);color:var(--text-muted)}
 .ec-name{font-size:14px}
@@ -2807,7 +2841,7 @@ html:root[data-theme=dark]{--chart-label-ink:var(--hq-06161a);--chart-line:var(-
 .ec-row.gap,.ec-row.none{background:var(--surface);color:var(--text-muted)}
 .ec-row.none{min-height:26px}
 .ec-row.parallel{background:var(--info-bg);border-color:var(--chart-line)}
-.ec-row.parallel .ec-mp{color:var(--text)}
+.ec-row.parallel :is(.ec-mp,.ec-name,.ec-only){color:var(--text)}
 html[data-theme=dark] .ec-row.parallel{background:transparent;box-shadow:inset 4px 0 var(--info)}
 .ec-row.first{border-top:1px solid var(--info-text)}
 .ec-only{white-space:nowrap;font:11px var(--font-mono);color:var(--text-muted)}
@@ -2819,7 +2853,16 @@ html[data-theme=dark] .ec-row.parallel{background:transparent;box-shadow:inset 4
 .string-pane .station-strip{grid-template-columns:repeat(11,minmax(0,1fr))!important;overflow-x:auto;position:static;border-width:1px 0;box-shadow:none;margin:0 0 6px;padding:10px 10px;gap:6px}
 .string-pane .st-btn{min-height:84px;padding:8px 7px}
 .string-pane .st-btn-name{font-size:14.5px}
-.string-pane .st-btn-time{font-size:11px;font-weight:700;overflow-wrap:anywhere}
+.string-pane .st-big{font:700 19px var(--font-mono);color:var(--brand);margin-top:auto}
+.string-pane .st-big.is-none{font-size:13px;color:var(--text-muted);font-weight:400}
+.string-pane .st-what{font:11px/1.3 var(--font-mono);color:var(--text-muted);overflow-wrap:anywhere}
+.string-pane .st-vs{font:11px/1.3 var(--font-mono);color:var(--text-soft);overflow-wrap:anywhere}
+.string-pane .st-vs b{display:block;color:var(--brand)}
+.string-pane .st-vs.is-none{color:var(--text-muted)}
+.string-pane .st-btn[aria-pressed="true"] :is(.st-big,.st-what,.st-vs,.st-vs b){color:var(--btn-ink)}
+.trace-vsline{margin-top:2px}
+.ec-num small{display:block;font-size:11px;color:var(--text-muted)}
+.trace-ctl small{flex-basis:100%}
 .string-pane .st-btn{min-width:0}
 .string-pane .st-btn-name{overflow-wrap:anywhere}
 .string-pane .st-btn-time.is-hand{font-weight:400;color:var(--text-muted)}
