@@ -693,7 +693,7 @@ class WaitsAndStationSteps(unittest.TestCase):
 
     def test_a_docs_run_is_its_wall_time_and_a_land_is_read_from_its_log(self) -> None:
         def row(t: str, s: str, wt: str = "a") -> list[str]:
-            return [t, "docs", "x", s, "ok", "cold", wt]
+            return [t, "docs", "step" + s, s, "ok", "cold", wt]
 
         rows = [row("2026-12-20T10:00:05Z", "5"), row("2026-12-20T10:00:15Z", "2"), row("2026-12-20T11:00:00Z", "1")]
         self.assertEqual(
