@@ -477,9 +477,12 @@ def type_clear(t: Typing, w: World, timeout: float) -> int:
     if spent := (read_json(marker_path(pid, w.env)) or {}).get("why"):  # why: a tool call since check_pid
         raise Refused(f"the ready marker is spent: {spent}")
     write_json(marker_path(pid, w.env), {**(read_json(marker_path(pid, w.env)) or {}), "typing": since.isoformat()})
-    iterm(tty, "type", w, "/clear")
-    seen = wait_for(lambda: cleared_line(reg_name, since, w), w, timeout)
-    after = wait_for(lambda: settled(pid, w), w, RECAP_WAIT) if seen else None
+    try:
+        iterm(tty, "type", w, "/clear")
+        seen = wait_for(lambda: cleared_line(reg_name, since, w), w, timeout)
+        after = wait_for(lambda: settled(pid, w), w, RECAP_WAIT) if seen else None
+    finally:
+        untype(pid, since.isoformat(), w)
     resumed = bool(after and after.get("used")) and resume(tty, w, title)
     if not seen:
         w.out(
@@ -500,6 +503,13 @@ def type_clear(t: Typing, w: World, timeout: float) -> int:
     renamed = f" renamed {title.strip()!r} and" if title.strip() else ""
     w.out(f"cleared {what} with the recap; new session {new}{renamed} told: {CONTINUE}")
     return 0
+
+
+def untype(pid: int, stamp: str, w: World) -> None:
+    # why: a failed type or an unseen or recap-less /clear must not leave 'typing', which stops spend() for the TTL
+    marker = read_json(path := marker_path(pid, w.env))
+    if marker and marker.get("typing") == stamp and not marker.get("used"):
+        write_json(path, {k: v for k, v in marker.items() if k != "typing"})
 
 
 def resume(tty: str, w: World, title: str = "") -> bool:

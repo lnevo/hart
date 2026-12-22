@@ -362,6 +362,28 @@ class Clear(Base):
         self.assertEqual(clear_session.clear("hart-7a", False, self.world, timeout=2), 1)
         self.assertIn("no 'cleared' line for hart-7a", self.out[-1])
 
+    def test_unseen_clear_leaves_the_marker_spendable(self) -> None:
+        # why: a 'typing' flag left behind would let every later tool call through without spending the marker
+        self.make_ready()
+        self.assertEqual(clear_session.clear("hart-7a", False, self.world, timeout=2), 1)
+        self.assertNotIn("typing", self.marker())
+        self.assertIn("ready marker spent (Bash ran after it)", clear_session.spend("Bash", self.world))
+        self.assertEqual(clear_session.recap({"source": "clear", "session_id": NEW}, self.world), "")
+
+    def test_failed_type_leaves_the_marker_spendable(self) -> None:
+        self.make_ready()
+        real = clear_session.iterm
+
+        def fail_type(tty: str, action: str, w: Any, words: str = "") -> str:
+            if action == "type":
+                raise clear_session.Refused("AppleScript to iTerm2 failed: lost")
+            return real(tty, action, w, words)
+
+        with mock.patch.object(clear_session, "iterm", side_effect=fail_type):
+            self.assertIn("lost", self.refused(clear_session.clear, "hart-7a", False, self.world))
+        self.assertNotIn("typing", self.marker())
+        self.assertIn("ready marker spent (Read ran after it)", clear_session.spend("Read", self.world))
+
     def test_cleared_without_recap_says_so(self) -> None:
         self.make_ready()
         self.fake.on_type = self.log_cleared

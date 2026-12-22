@@ -151,6 +151,13 @@ class Wait(SelfBase):
         self.assertEqual(self.run_wait(), 0)
         self.assertIn("/clear was typed before Bash ran", lines[0])
 
+    def test_an_unseen_clear_from_the_waiter_leaves_the_marker_spendable(self) -> None:
+        # why: type_clear returns 1 with no exception, so give_up never runs; 'typing' must still go
+        self.make_ready()
+        self.assertEqual(self.run_wait(), 1)
+        self.assertEqual(self.fake.typed, ["/clear"])
+        self.assertIn("ready marker spent (Bash ran after it)", clear_session.spend("Bash", self.world))
+
     def test_a_turn_that_ends_right_after_clear_self_is_cleared(self) -> None:
         self.assertEqual(clear_session.spend("Bash", self.world), "")  # why: the clear-self call's own PreToolUse
         clear_self.start(self.handover(), True, False, self.world, spawn=self.spawn)
