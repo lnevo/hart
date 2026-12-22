@@ -23,13 +23,18 @@ MIN_SECONDS = (
 
 def _writer():
     # why: a timing is a record, never a reason the build fails; no log writer (a copy of www/ alone) means no rows
-    agent = next(
-        (p / "factory/agent" for p in Path(__file__).resolve().parents if (p / "factory/agent").is_dir()), None
+    found = next(
+        (
+            p / "factory/agent/run_progress.py"
+            for p in Path(__file__).resolve().parents
+            if (p / "factory/agent/run_progress.py").is_file()
+        ),
+        None,
     )
-    if agent is None:
+    if found is None:
         return None
-    if str(agent) not in sys.path:
-        sys.path.append(str(agent))
+    if str(found.parent) not in sys.path:
+        sys.path.append(str(found.parent))
     try:
         import run_progress
     except ImportError:
