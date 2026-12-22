@@ -113,6 +113,8 @@ class BuildTimesFeed(unittest.TestCase):
         )
         self.assertTrue({"static-warm", "static-cold"} <= set(feed.SERIES_IDS))
         self.assertEqual(feed.describe("static-cold"), ("Make static, cold", "local log"))
+        # panels-cold holds a cache-on run (2026-12-20), so no label says cache off
+        self.assertEqual(feed.describe("panels-cold"), ("Make panels, cold", "local log"))
         self.assertEqual(feed.describe("panels-warm"), ("Make panels, warm", "local log"))
 
     def test_failed_runs_are_kept_for_attempts_and_out_of_the_medians(self) -> None:

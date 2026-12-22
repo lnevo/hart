@@ -57,7 +57,7 @@ Host in the feed: a point carries `"mac"`, `"windows"` or `"cloud"` as a trailin
 
 ## Filled in lane T5
 
-- `static-cold`, `panels-cold`: three timed runs each on the Mac (host=mac) with the schematic cache off (`SCHEMATIC_CACHE=`, NOT a baseline), through `make static` and `make panels`. They are logged as `cold` and sit in the cold series. Cache off repeats the sheet solve in every step. Medians, cache off: static 11 s (17, 11, 11), panels 653 s (629, 658, 653). A cold baseline is an empty `HART_CACHE_DIR` with the cache on (what the 12-20 and 12-21 profiles used); `SCHEMATIC_CACHE=` with an empty value is not that.
+- `static-cold`, `panels-cold`: three timed runs each on the Mac (host=mac) with the schematic cache off (`SCHEMATIC_CACHE=`, NOT a baseline), through `make static` and `make panels`. They are logged as `cold` and sit in the cold series; the page marks the panels history rows from 22 Dec "cache off" (lane label-cold; the 20 Dec point is a true cold). The cold medians mix the two until a cut or split follows the next true cold run (empty `HART_CACHE_DIR`, cache on). Cache off repeats the sheet solve in every step. Medians, cache off: static 11 s (17, 11, 11), panels 653 s (629, 658, 653). A cold baseline is an empty `HART_CACHE_DIR` with the cache on (what the 12-20 and 12-21 profiles used); `SCHEMATIC_CACHE=` with an empty value is not that.
 - The four site-check parts as series, with plain labels; a series with no rows is left out of the feed.
 
 ## Needs a timer (lane T4)

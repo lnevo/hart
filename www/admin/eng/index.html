@@ -1658,6 +1658,8 @@ const RUN_DEFS = [
   { id: "unit",        station: "unit",   cache: "single", label: "Tests step",   series: "ready-tests" },
   { id: "checks",      station: "checks", cache: "single", label: "Local checks", series: "ready-checks" }
 ];
+/* Lane label-cold: the cold runs logged from 22 Dec (lane T5) ran with SCHEMATIC_CACHE= (cache off); the 20 Dec cold run had an empty cache dir with the cache on. Only a history row can tell them apart; the medians of a cold series mix the two until a cut or split follows a true cold run. */
+const COLD_CACHE_OFF_FROM = "2026-12-22T00:00:00Z";
 const RUN_COLOR = { warm: "var(--brand-2)", cold: "var(--danger)", single: "var(--brand)" };
 /* "3 s – 5 s · 4 runs", or "3 s every run · 4 runs" when both ends print the same. */
 const runsText = n => n == null ? "" : " · " + n + (n === 1 ? " run" : " runs");
@@ -1839,7 +1841,7 @@ function renderRunTiles() {
 /* Labels of the runs with no point in the range, lower case ("panels cold"). */
 function missingRuns() {
   const none = BT.recorded(RUN_DEFS.map(d => d.series), state.range).missing;
-  return RUN_DEFS.filter(d => none.indexOf(d.series) >= 0).map(d => d.label.replace(/^(\w+), (\w+)$/, "$1 $2").toLowerCase());
+  return RUN_DEFS.filter(d => none.indexOf(d.series) >= 0).map(d => d.label.replace(", ", " ").toLowerCase());
 }
 
 /* ==========================================================================
@@ -2238,7 +2240,7 @@ function historyRuns(station) {
   const sets = feed && feed.station_steps ? feed.station_steps[station] : null;
   if (station === "panels") {
     const pts = ["panels-warm", "panels-cold"].flatMap(id => { const s = BT.series(id); return s ? s.points.map(p => [p[0], p[1], id.slice(7)]) : []; }).sort((a, b) => b[0].localeCompare(a[0])).slice(0, 14);
-    return { runs: pts.map(([t, n, c]) => ({ t, total: n, tag: c, lines: [{ name: "make panels, " + c, v: n, color: c === "cold" ? 1 : 0 }] })), keys: ["make panels, warm", "make panels, cold"] };
+    return { runs: pts.map(([t, n, c]) => ({ t, total: n, tag: c, lines: [{ name: "make panels, " + c + (c === "cold" && t >= COLD_CACHE_OFF_FROM ? ", cache off" : ""), v: n, color: c === "cold" ? 1 : 0 }] })), keys: ["make panels, warm", "make panels, cold"] };
   }
   if (!sets) return { runs: [], keys: [] };
   const from = station === "checks" ? CC_MS : CLEAN_MS, pts = [];
