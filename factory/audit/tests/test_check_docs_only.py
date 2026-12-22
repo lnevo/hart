@@ -87,6 +87,7 @@ class Scratch:
                 "factory/audit/portal_inputs.py",
                 "factory/agent/git_cmd.py",
                 "factory/ci/unit_env.py",
+                "factory/ci/unit_env.sh",
                 "factory/ci/notices.sh",
                 "tools/hartlib/src/hartlib/__init__.py",
                 "tools/hartlib/src/hartlib/root.py",
@@ -302,6 +303,7 @@ class OneList(unittest.TestCase):
                 shutil.copy(ROOT / "factory/pipeline/step_timings.sh", repo / "factory/pipeline/step_timings.sh")
             shutil.copy(ROOT / "factory/ci/docs_checks.sh", repo / "factory/ci/docs_checks.sh")
             shutil.copy(ROOT / "factory/ci/notices.sh", repo / "factory/ci/notices.sh")
+            shutil.copy(ROOT / "factory/ci/unit_env.sh", repo / "factory/ci/unit_env.sh")
             (repo / "tools/env").mkdir(parents=True)
             shutil.copy(ROOT / "tools/env/repo_python.sh", repo / "tools/env/repo_python.sh")
             (repo / "lines").write_text("".join(manifest.shell_line(s) + "\n" for s in docs))

@@ -326,6 +326,7 @@ class ScratchCheckSh(unittest.TestCase):
                     built='log("built")' if name == "test_build_layout_le" else "",
                 ),
             )
+        cls.s.write("factory/ci/tests/test_ci.py", "import unittest\n\nclass T(unittest.TestCase):\n    def test_it(self): pass\n")
         cls.s.commit("test stand-ins")
         subprocess.run(["git", "-C", str(cls.s.repo), "update-ref", "refs/remotes/origin/main", "HEAD"], check=True)
 
@@ -348,6 +349,7 @@ class ScratchCheckSh(unittest.TestCase):
             )
             self.assertEqual(
                 [
+                    "--- unit-guards ci",
                     "--- unit-guards layout-editor (test_build_layout_le test_le_cutover test_le_mast_parity)",
                     "--- unit-guards test_other",
                 ],

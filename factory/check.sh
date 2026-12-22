@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run before any commit that changes tables or signals. Deploy gates run separately. HART_TABLES=<tables file> runs the
+# CI runs it on every pull request; run it by hand to reproduce a failure. Deploy gates run separately. HART_TABLES=<tables file> runs the
 # table checks against that file instead of the checkout's own (the Layout Editor cut-over candidate, a sandbox copy;
 # hartlib.layout.paths). The unit tests always run against the checkout's own file.
 set -uo pipefail
@@ -300,26 +300,14 @@ collect() {
 }
 # A unit test never inherits the variables factory/ci/unit_env.py lists (GitHub's event variables,
 # HART_PR_BODY, HART_TABLES): it runs with the same values on the Mac, a pull request's run and main's push run.
-UNIT_UNSET=()
-if ! unit_cleared="$("$PY" factory/ci/unit_env.py)" || [[ -z "$unit_cleared" ]]; then echo "STOP: factory/ci/unit_env.py listed no variable (its error is above); no check ran"; exit 2; fi
+UNIT_UNSET=() UNIT_SET=()
+source factory/ci/unit_env.sh || { echo "STOP: factory/ci/unit_env.sh did not load; no check ran"; exit 2; }
+unit_env_load check || exit 2
 while IFS= read -r v; do UNIT_UNSET+=(-u "$v"); done <<<"$unit_cleared"
 # It gets the `unit_env.py --defaults` NAME=value lines (HART_EVENTS_DIR=off: no test writes the real event log) unless set.
-UNIT_SET=()
-if ! unit_defaults="$("$PY" factory/ci/unit_env.py --defaults)" || [[ -z "$unit_defaults" ]]; then
-  echo "STOP: factory/ci/unit_env.py --defaults listed no variable (its error is above); no check ran"
-  exit 2
-fi
-while IFS= read -r v; do
-  n="${v%%=*}"
-  if [[ "$v" != *=* || ! "$n" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]; then
-    echo "STOP: factory/ci/unit_env.py --defaults printed '$v', not NAME=value; no check ran"
-    exit 2
-  fi
-  [[ -n "${!n:-}" ]] || UNIT_SET+=("$v")
-done <<<"$unit_defaults"
+while IFS= read -r v; do n="${v%%=*}"; [[ -n "${!n:-}" ]] || UNIT_SET+=("$v"); done <<<"$unit_defaults"
 # `unit_env.py --forced` lines (HART_WIN_SSH) replace what this run exported.
-if ! unit_forced="$("$PY" factory/ci/unit_env.py --forced)" || [[ "$unit_forced" != *=* ]]; then echo "STOP: unit_env.py --forced listed no NAME=value; no check ran"; exit 2; fi
-while IFS= read -r v; do [[ "$v" =~ ^[A-Za-z_][A-Za-z0-9_]*= ]] || { echo "STOP: unit_env.py --forced printed '$v', not NAME=value; no check ran"; exit 2; }; UNIT_SET+=("$v"); done <<<"$unit_forced"
+while IFS= read -r v; do UNIT_SET+=("$v"); done <<<"$unit_forced"
 unit() {
   local name="$1"
   shift
@@ -408,8 +396,6 @@ BY_CLASS=" test_worktrees.py "
 # in tools/hosts/tests: the deploy scripts in scratch repos took 456 s and 274 s per file, 94 s at most per class side
 # by side. Unsharded CI keeps one job per file (its cores are full); CHECK_SHARD splits them, for shards.py to spread.
 [[ -n "${CI:-}" && -z "$SHARD" ]] || BY_CLASS+=" test_deploy_gates.py test_deploy_gates_ship.py test_deploy_preflight.py "
-# A class in BY_METHOD runs one job per test.
-BY_METHOD=" "
 # The map's drawing tests run only when factory/ci/map_draw_gate.py exits 0 (docs/pipeline-map/checks-and-remote.md).
 draw_why="$("$PY" factory/ci/map_draw_gate.py)"
 draw_rc=$?
@@ -428,13 +414,7 @@ for t in $(slow_first tools/hosts/tests/test*.py factory/audit/tests/test*.py jm
   if [[ "$BY_CLASS" == *" $f "* ]]; then
     classes="$("$PY" factory/audit/test_classes.py "$t")" || { echo "--- $kind ${f%.py}: cannot list its test classes"; fail=1; continue; }
     for c in $classes; do
-      if [[ "$BY_METHOD" == *" $c "* ]]; then
-        for m in $("$PY" factory/audit/test_classes.py "$t" --methods "$c"); do
-          unit "$kind $m" "$PY" -m unittest discover -b -q -s "$d" -p "$f" -k "$m"
-        done
-      else
-        unit "$kind $c" "$PY" -m unittest discover -b -q -s "$d" -p "$f" -k "$c."
-      fi
+      unit "$kind $c" "$PY" -m unittest discover -b -q -s "$d" -p "$f" -k "$c."
     done
   else
     unit "$kind ${f%.py}" "$PY" -m unittest discover -b -q -s "$d" -p "$f"
@@ -449,6 +429,7 @@ unit unit-hartlib "$PY" -m unittest discover -b -q -s tools/hartlib/tests
 unit "unit-hartlib layout" "$PY" -m unittest discover -b -q -s tools/hartlib/src/hartlib/layout/tests
 unit "unit-hartlib ops" "$PY" -m unittest discover -b -q -s ops/lib/hartops/tests
 unit_folder unit-anyrail jmri/build/anyrail/tests
+unit "unit-guards ci" "$PY" -m unittest discover -b -q -s factory/ci/tests
 # Car cards, intake and publications. Uses ops/hart-ops/.venv when it exists; a checkout
 # without it (a worktree) skips, CI installs ops/hart-ops/requirements-test.txt.
 if [[ -n "${CI:-}" ]] || "$HOPS_PY" -c "import numpy, scipy, docx, pytesseract" 2>/dev/null; then

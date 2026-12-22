@@ -329,6 +329,7 @@ class DocsChecksShTest(unittest.TestCase):
             (repo / "tools/env").mkdir(parents=True)
             (repo / "tools/env/repo_python.sh").write_text((ROOT / "tools/env/repo_python.sh").read_text())
             (repo / "factory/ci/notices.sh").write_text((ROOT / "factory/ci/notices.sh").read_text())
+            (repo / "factory/ci/unit_env.sh").write_text((ROOT / "factory/ci/unit_env.sh").read_text())
             bin_dir = repo / "bin"
             bin_dir.mkdir()
             (bin_dir / "python3").write_text(
@@ -373,6 +374,8 @@ class DocsChecksShTest(unittest.TestCase):
         self.assertEqual([r.split()[0] for r in ran[: len(scripts)]], scripts)
         self.assertTrue(all(r.startswith("-m unittest") for r in ran[len(scripts) :]), ran)
         self.assertGreater(len(ran), len(scripts))
+        skipped = self.run_docs(STUB_DOCS="a python3 tools/a.py\nb python3 tools/b.py\n", DOCS_SKIP="a")
+        self.assertEqual(["tools/b.py", "-m"], re.findall(r"^ran (\S+)", skipped.stdout, re.M), skipped.stdout)
 
     def test_a_manifest_that_fails_or_lists_nothing_runs_nothing(self) -> None:
         for env, said in (
@@ -438,6 +441,7 @@ CHECK_SH_MACHINERY = {
     "factory/ci/shards.py",
     "factory/ci/guards.sh",
     "factory/ci/unit_env.py",
+    "factory/ci/unit_env.sh",
     "factory/ci/notices.sh",  # why: which failed jobs are notices (owner 12-20 Q5); it runs no check
 }
 SCRIPT_RE = re.compile(r"[\w$\"{}./*-]*/[\w*.-]*\.(?:py|sh)\b")

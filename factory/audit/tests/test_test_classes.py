@@ -50,25 +50,6 @@ class TestClasses(unittest.TestCase):
         self.assertEqual(1, classes("import nowhere_such_module\n").returncode)
         self.assertEqual(1, classes("import unittest\nclass A(unittest.TestCase):\n    pass\n").returncode)
 
-    def test_methods_of_one_class_are_printed_as_test_ids(self) -> None:
-        done = classes(
-            "import unittest\n"
-            "class A(unittest.TestCase):\n    def test_two(self): pass\n    def test_three(self): pass\n"
-            "class B(unittest.TestCase):\n    def test_one(self): pass\n",
-            "--methods",
-            "test_sample.A",
-        )
-        self.assertEqual(0, done.returncode, done.stderr)
-        self.assertEqual(["test_sample.A.test_three", "test_sample.A.test_two"], sorted(done.stdout.split()))
-        self.assertEqual(
-            1,
-            classes(
-                "import unittest\nclass A(unittest.TestCase):\n    def test_x(self): pass\n",
-                "--methods",
-                "test_sample.Nope",
-            ).returncode,
-        )
-
     def test_check_sh_selects_each_class_by_its_printed_name(self) -> None:
         self.assertIn('-p "$f" -k "$c."', CHECK.read_text(encoding="utf-8"))
 

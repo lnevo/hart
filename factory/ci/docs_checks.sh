@@ -54,30 +54,8 @@ if ! units="$("$PY" factory/ci/docs_unit_tests.py)"; then
   echo "STOP: factory/ci/docs_unit_tests.py failed (its error is above); no docs check ran"
   exit 2
 fi
-if ! unit_cleared="$("$PY" factory/ci/unit_env.py)" || [[ -z "${unit_cleared//[[:space:]]/}" ]]; then
-  echo "STOP: factory/ci/unit_env.py listed no variable (its error is above); no docs check ran"
-  exit 2
-fi
-if ! unit_defaults="$("$PY" factory/ci/unit_env.py --defaults)" || [[ -z "${unit_defaults//[[:space:]]/}" ]]; then
-  echo "STOP: factory/ci/unit_env.py --defaults listed no variable (its error is above); no docs check ran"
-  exit 2
-fi
-if ! unit_forced="$("$PY" factory/ci/unit_env.py --forced)" || [[ "$unit_forced" != *=* ]]; then
-  echo "STOP: factory/ci/unit_env.py --forced listed no NAME=value; no docs check ran"
-  exit 2
-fi
-while IFS= read -r v; do
-  if [[ "$v" != *=* || ! "${v%%=*}" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]; then
-    echo "STOP: factory/ci/unit_env.py --forced printed '$v', not NAME=value; no docs check ran"
-    exit 2
-  fi
-done <<<"$unit_forced"
-while IFS= read -r v; do
-  if [[ "$v" != *=* || ! "${v%%=*}" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]; then
-    echo "STOP: factory/ci/unit_env.py --defaults printed '$v', not NAME=value; no docs check ran"
-    exit 2
-  fi
-done <<<"$unit_defaults"
+source "$ROOT/factory/ci/unit_env.sh" || { echo "STOP: factory/ci/unit_env.sh did not load; no docs check ran"; exit 2; }
+unit_env_load "docs check" || exit 2
 if [[ -z "${lines//[[:space:]]/}" ]]; then
   echo "STOP: factory/pipeline/manifest.py jobs check --docs-only listed no check; no docs check ran"
   exit 2
@@ -99,8 +77,12 @@ run_lines() {
     check_line "$line" </dev/null || failed+=("${line%% *} (its line would not parse)")
   done 3<<<"$1"
 }
+# DOCS_SKIP: the step names the light path's check.sh and guards already ran (factory/ci/light_checks.sh).
+skip=" ${DOCS_SKIP:-} " kept=""
+unset DOCS_SKIP
+while IFS= read -r line; do [[ "$skip" == *" ${line%% *} "* ]] || kept+="$line"$'\n'; done <<<"$lines"
 LOG_STEPS=1
-run_lines "$lines"
+run_lines "$kept"
 LOG_STEPS=""
 # The unit tests run last, without the variables factory/ci/unit_env.py lists, as check.sh's unit jobs do,
 while IFS= read -r v; do unset "$v"; done <<<"$unit_cleared"
