@@ -839,7 +839,18 @@ label = "changed_tests.py"
 kind = "generator"
 status = "live"
 path = "factory/ci/changed_tests.py"
-desc = "make static TESTS=changed: runs the unit test files that import or name a changed file, and those data_tests.py finds for changed data, up to 40 at once on the Mac; more go to make remote."
+desc = "needs(tree, base): the unit test files the diff base..tree needs, or every test when a run-everything path changed (docs/pipeline-map/checks-and-remote.md); make static TESTS=changed runs them on the Mac."
+
+[[node]]
+id = "factory/ci/needs_replay.py"
+label = "needs_replay.py"
+kind = "generator"
+status = "live"
+path = "factory/ci/needs_replay.py"
+desc = "Replays changed_tests.needs() in a temporary worktree on the PRs merged to origin/main since a date and on the CI reds of needs_replay_reds.tsv (rebuilt as GitHub's merge commits); prints the everything share, the selected test-seconds percentiles from the local test-timings log, and every failing test the selection missed (exit 1)."
+links = [
+  { to = "factory/ci/changed_tests.py", label = "needs" },
+]
 
 [[link]]
 from = "factory/audit/check_agent_docs.py"

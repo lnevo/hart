@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import io
+import json
 import os
 import subprocess
 import sys
@@ -23,6 +24,7 @@ ROOT = hartlib.root.REPO_ROOT
 spec = importlib.util.spec_from_file_location("hart_changed_tests_test", ROOT / "factory/ci/changed_tests.py")
 assert spec is not None and spec.loader is not None
 CT: Any = importlib.util.module_from_spec(spec)
+sys.modules[spec.name] = CT  # why: dataclasses look the module up by name
 spec.loader.exec_module(CT)
 
 FILES = {
@@ -69,18 +71,20 @@ class Selection(unittest.TestCase):
     def test_select_reads_the_tracked_tests_and_keeps_deleted_paths(self) -> None:
         subprocess.run(["git", "init", "-q", str(self.root)], check=True)
         subprocess.run(["git", "-C", str(self.root), "add", "."], check=True)
-        tests, read = CT.select(
+        got = CT.select(
             ["tools/lib/yard.py", "tools/lib/gone.py"], self.root, graph=lambda root: {"nodes": [], "edges": []}
         )
-        self.assertEqual((tests, read), (["tools/lib/tests/test_yard.py"], ["tools/lib/yard.py", "tools/lib/gone.py"]))
+        self.assertEqual(
+            (got.tests, got.changed), (["tools/lib/tests/test_yard.py"], ["tools/lib/yard.py", "tools/lib/gone.py"])
+        )
 
     def test_a_deleted_module_still_selects_the_tests_that_name_or_import_it(self) -> None:
         subprocess.run(["git", "init", "-q", str(self.root)], check=True)
         subprocess.run(["git", "-C", str(self.root), "add", "."], check=True)
         (self.root / "tools/lib/rails.py").unlink()
-        tests, read = CT.select(["tools/lib/rails.py"], self.root, graph=lambda root: {"nodes": [], "edges": []})
-        self.assertEqual(read, ["tools/lib/rails.py"])
-        self.assertEqual(tests, ["tools/lib/tests/test_loaded.py", "tools/lib/tests/test_rails.py"])
+        got = CT.select(["tools/lib/rails.py"], self.root, graph=lambda root: {"nodes": [], "edges": []})
+        self.assertEqual(got.changed, ["tools/lib/rails.py"])
+        self.assertEqual(got.tests, ["tools/lib/tests/test_loaded.py", "tools/lib/tests/test_rails.py"])
 
     def test_a_generic_or_shared_name_matches_only_its_module_path(self) -> None:
         for path, shared in (("tools/lib/utils.py", ()), ("tools/lib/rails.py", {"rails.py"})):
@@ -105,8 +109,212 @@ class Selection(unittest.TestCase):
     def test_a_new_untracked_test_file_runs_too(self) -> None:
         subprocess.run(["git", "init", "-q", str(self.root)], check=True)
         (self.root / "tools/lib/tests/test_new.py").write_text("x = 1\n")
-        tests, _ = CT.select(["tools/lib/tests/test_new.py"], self.root, graph=lambda root: {"nodes": [], "edges": []})
-        self.assertEqual(tests, ["tools/lib/tests/test_new.py"])
+        got = CT.select(["tools/lib/tests/test_new.py"], self.root, graph=lambda root: {"nodes": [], "edges": []})
+        self.assertEqual(got.tests, ["tools/lib/tests/test_new.py"])
+
+
+NO_MAP = {"nodes": [], "edges": []}
+
+
+def git(root: Path, *args: str) -> str:
+    return subprocess.run(["git", "-C", str(root), *args], check=True, capture_output=True, text=True).stdout.strip()
+
+
+class Repo(unittest.TestCase):
+    def setUp(self) -> None:
+        self.root = Path(tempfile.mkdtemp())
+        git(self.root, "init", "-q")
+        git(self.root, "config", "user.email", "t@example.invalid")
+        git(self.root, "config", "user.name", "t")
+
+    def write(self, files: dict[str, str]) -> None:
+        for rel, text in files.items():
+            (self.root / rel).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / rel).write_text(text)
+        git(self.root, "add", "-A")
+
+    def commit(self) -> str:
+        git(self.root, "commit", "-q", "-m", "c", "--allow-empty")
+        return git(self.root, "rev-parse", "HEAD")
+
+    def picked(self, paths: list[str]) -> list[str]:
+        return CT.select(paths, self.root, graph=lambda root: NO_MAP).tests
+
+
+class Everything(unittest.TestCase):
+    def test_the_paths_every_test_reads_run_everything(self) -> None:
+        for path in (
+            ".github/workflows/check.yml",
+            "factory/check.sh",
+            "factory/ci/shards.py",
+            "requirements.txt",
+            "ops/hart-ops/requirements-dev.txt",
+            ".python-version",
+            "tools/hosts/tests/conftest.py",
+            "Makefile",
+            "factory/mk/checks.mk",
+        ):
+            self.assertTrue(CT.everything_reason(path), path)
+
+    def test_tests_of_the_ci_folder_and_the_shared_library_do_not(self) -> None:
+        # why: hartlib reaches tests by import, which import_closure follows (lead's order F); its root.py selects 816
+        for path in ("factory/ci/tests/test_x.py", "tools/hartlib/src/hartlib/root.py", "factory/mk/README.md"):
+            self.assertEqual(CT.everything_reason(path), "", path)
+
+    def test_select_returns_everything_with_the_reason(self) -> None:
+        got = CT.select(["factory/check.sh", "wiki/a.md"], Path(tempfile.mkdtemp()), graph=lambda root: NO_MAP)
+        self.assertEqual((got.everything, got.tests), ("factory/check.sh", []))
+
+
+class Solo(Repo):
+    def test_the_repo_scan_tests_run_on_every_change(self) -> None:
+        self.write({t: "x = 1\n" for t in (*CT.SOLO, *CT.SCANS)} | {"wiki/a.md": "a\n"})
+        self.assertEqual(self.picked(["wiki/a.md"]), sorted((*CT.SOLO, *CT.SCANS)))
+
+
+class ShellAndJs(Repo):
+    def test_a_script_no_test_names_brings_the_nearest_folder_of_tests(self) -> None:
+        self.write(
+            {
+                "tools/hosts/pi/launch.sh": "true\n",
+                "tools/hosts/tests/test_a.py": "x = 1\n",
+                "tools/hosts/tests/test_b.py": "x = 2\n",
+                "tools/other/tests/test_c.py": "x = 3\n",
+            }
+        )
+        self.assertEqual(
+            self.picked(["tools/hosts/pi/launch.sh"]), ["tools/hosts/tests/test_a.py", "tools/hosts/tests/test_b.py"]
+        )
+
+    def test_a_named_script_brings_only_its_tests(self) -> None:
+        self.write(
+            {
+                "tools/hosts/pi/launch.sh": "true\n",
+                "tools/hosts/tests/test_a.py": "run(['bash', 'tools/hosts/pi/launch.sh'])\n",
+                "tools/hosts/tests/test_b.py": "x = 2\n",
+            }
+        )
+        self.assertEqual(self.picked(["tools/hosts/pi/launch.sh"]), ["tools/hosts/tests/test_a.py"])
+
+    def test_a_script_with_no_test_folder_above_it_runs_everything(self) -> None:
+        self.write({"tool.sh": "true\n", "tools/tests/test_a.py": "x = 1\n"})
+        got = CT.select(["tool.sh"], self.root, graph=lambda root: NO_MAP)
+        self.assertIn("tool.sh", got.everything)
+
+    def test_a_sourced_library_brings_the_tests_of_the_scripts_that_source_it(self) -> None:
+        self.write(
+            {
+                "tools/d/lib.sh": "f() { :; }\n",
+                "tools/d/deploy.sh": '. "$(dirname "$0")/lib.sh"\nf\n',
+                "tools/tests/test_deploy.py": "run(['bash', 'tools/d/deploy.sh'])\n",
+                "tools/tests/test_other.py": "x = 1\n",
+            }
+        )
+        self.assertEqual(self.picked(["tools/d/lib.sh"]), ["tools/tests/test_deploy.py"])
+
+    def test_a_test_that_globs_the_folder_counts_as_naming_the_file(self) -> None:
+        self.write(
+            {
+                "www/js/a.js": "1;\n",
+                "www/scripts/tests/test_syntax.py": "for f in (ROOT / 'www/js').glob('*.js'): check(f)\n",
+                "www/scripts/tests/test_page.py": "x = 1\n",
+            }
+        )
+        self.assertEqual(self.picked(["www/js/a.js"]), ["www/scripts/tests/test_syntax.py"])
+
+
+class Callers(Repo):
+    def test_a_script_run_by_a_script_a_test_runs_brings_that_test(self) -> None:
+        self.write(
+            {
+                "tools/h/flag.sh": "true\n",
+                "tools/h/deploy/gate.sh": '"$ROOT/tools/h/flag.sh" guard || exit 1\n',
+                "tools/h/sync.sh": "./tools/h/deploy/gate.sh\n",
+                "tools/h/tests/test_sync.py": "SYNC = ROOT / 'tools/h/sync.sh'\n",
+                "tools/h/tests/test_other.py": "x = 1\n",
+            }
+        )
+        self.assertEqual(self.picked(["tools/h/flag.sh"]), ["tools/h/tests/test_sync.py"])
+
+    def test_a_data_file_brings_the_tests_of_the_script_that_names_it(self) -> None:
+        self.write(
+            {
+                "wiki/rulings.toml": "x = 1\n",
+                "factory/a/rules_scope.py": "REG = 'wiki/rulings.toml'\n",
+                "factory/a/tests/test_rules_scope.py": "import rules_scope\n",
+                "factory/a/tests/test_other.py": "x = 1\n",
+            }
+        )
+        self.assertEqual(self.picked(["wiki/rulings.toml"]), ["factory/a/tests/test_rules_scope.py"])
+
+    def test_markdown_brings_no_callers(self) -> None:
+        self.write(
+            {
+                "tools/AGENTS.md": "rules\n",
+                "tools/a/size.py": "print('see tools/AGENTS.md')\n",
+                "tools/a/tests/test_size.py": "import size\n",
+            }
+        )
+        self.assertEqual(self.picked(["tools/AGENTS.md"]), [])
+
+    def test_a_test_that_imports_a_selected_test_runs_too(self) -> None:
+        self.write(
+            {
+                "tools/h/sync.sh": "true\n",
+                "tools/h/tests/test_pre.py": "SYNC = ROOT / 'tools/h/sync.sh'\n",
+                "tools/h/tests/test_ship.py": "from test_pre import SYNC\n",
+                "tools/h/tests/test_other.py": "x = 1\n",
+            }
+        )
+        self.assertEqual(self.picked(["tools/h/sync.sh"]), ["tools/h/tests/test_pre.py", "tools/h/tests/test_ship.py"])
+
+
+class Packages(unittest.TestCase):
+    def test_an_init_with_a_docstring_and_the_same_all_is_inert(self) -> None:
+        self.assertTrue(CT.inert("p/__init__.py", "", '"""Doc."""\n'))
+        self.assertTrue(CT.inert("p/__init__.py", '"""A."""\n__all__ = ["x"]\n', '"""B."""\n__all__ = ["x"]\n'))
+
+    def test_an_init_with_code_or_a_changed_all_or_no_base_is_not(self) -> None:
+        self.assertFalse(CT.inert("p/__init__.py", "", "from .a import x\n"))
+        self.assertFalse(CT.inert("p/__init__.py", "from .a import x\n", ""))
+        self.assertFalse(CT.inert("p/__init__.py", '__all__ = ["x"]\n', '__all__ = ["y"]\n'))
+        self.assertFalse(CT.inert("p/__init__.py", None, ""))
+        self.assertFalse(CT.inert("p/mod.py", "", ""))
+
+    def test_an_init_is_named_by_its_package_import_only(self) -> None:
+        pattern = CT.names("tools/hartlib/src/hartlib/core/__init__.py")
+        for text in ("import hartlib.core\n", "from hartlib.core import paths\n", "from hartlib import core\n"):
+            self.assertTrue(pattern.search(text), text)
+        for text in ('"""See hartlib.core.paths.main_checkout."""\n', "import hartlib.core.paths\n"):
+            self.assertIsNone(pattern.search(text), text)
+
+
+class NeedsDiff(Repo):
+    def test_needs_diffs_base_to_tree_and_skips_an_inert_init(self) -> None:
+        self.write({"pkg/__init__.py": "", "pkg/a.py": "X = 1\n", "pkg/tests/test_a.py": "from pkg import a\n"})
+        base = self.commit()
+        self.write({"pkg/__init__.py": '"""The package."""\n', "pkg/a.py": "X = 2\n"})
+        tree = self.commit()
+        got = CT.needs(tree, base, self.root, graph=lambda root: NO_MAP)
+        self.assertEqual((got.changed, got.tests), (["pkg/__init__.py", "pkg/a.py"], ["pkg/tests/test_a.py"]))
+        self.assertEqual(CT.needs(tree, tree, self.root, graph=lambda root: NO_MAP).changed, [])
+
+    def test_a_tree_this_folder_does_not_hold_is_refused(self) -> None:
+        self.write({"a.py": "1\n"})
+        base = self.commit()
+        self.write({"a.py": "2\n"})
+        self.commit()
+        git(self.root, "checkout", "-q", base)
+        with self.assertRaises(CT.NeedsError):
+            CT.needs("main" if "main" in git(self.root, "branch", "-a") else "master", base, self.root)
+
+    def test_the_working_tree_counts_uncommitted_and_untracked_files(self) -> None:
+        self.write({"a.py": "1\n"})
+        base = self.commit()
+        (self.root / "a.py").write_text("2\n")
+        (self.root / "b.py").write_text("3\n")
+        got = CT.needs(None, base, self.root, graph=lambda root: NO_MAP)
+        self.assertEqual(got.changed, ["a.py", "b.py"])
 
 
 class Run(unittest.TestCase):
@@ -118,7 +326,7 @@ class Run(unittest.TestCase):
             return ok, "boom"
 
         out = io.StringIO()
-        with mock.patch.object(CT, "select", return_value=(tests, ["a.py"])), redirect_stdout(out):
+        with mock.patch.object(CT, "select", return_value=CT.Needs(["a.py"], tests)), redirect_stdout(out):
             code = CT.main(["a.py", *argv], run=run)
         return code, out.getvalue(), ran
 
@@ -132,7 +340,9 @@ class Run(unittest.TestCase):
             file = Path(tmp) / "ran"
             with (
                 mock.patch.dict(os.environ, {"HART_TESTS_RAN_FILE": str(file)}),
-                mock.patch.object(CT, "select", return_value=(["t/tests/test_a.py", "t/tests/test_b.py"], ["a.py"])),
+                mock.patch.object(
+                    CT, "select", return_value=CT.Needs(["a.py"], ["t/tests/test_a.py", "t/tests/test_b.py"])
+                ),
             ):
                 run = lambda rel, root, main=None: (True, "..\nRan 7 tests in 0.1s\n\nOK")  # noqa: E731
                 with redirect_stdout(io.StringIO()):
@@ -144,15 +354,33 @@ class Run(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("FAILED t/tests/test_a.py", out)
 
-    def test_more_tests_than_the_limit_run_none_and_point_to_make_remote(self) -> None:
-        code, out, ran = self.main([f"t/tests/test_{i}.py" for i in range(5)], "--limit", "4")
-        self.assertEqual((code, ran), (CT.EXIT_TOO_MANY, []))
-        self.assertIn('make remote CMD="./factory/check.sh"', out)
+    def test_no_file_count_stops_the_run(self) -> None:
+        many = [f"t/tests/test_{i}.py" for i in range(60)]
+        code, out, ran = self.main(many)
+        self.assertEqual((code, sorted(ran)), (0, sorted(many)))
+        self.assertIn("changed tests: 60 passed", out)
 
-    def test_over_limit_ok_runs_none_and_passes_with_the_line(self) -> None:
-        code, out, ran = self.main([f"t/tests/test_{i}.py" for i in range(5)], "--limit", "4", "--over-limit-ok")
-        self.assertEqual((code, ran), (0, []))
-        self.assertIn("over the local limit of 4", out)
+    def test_everything_runs_none_here_and_points_to_make_remote(self) -> None:
+        out = io.StringIO()
+        with (
+            mock.patch.object(CT, "select", return_value=CT.Needs(["Makefile"], everything="Makefile")),
+            redirect_stdout(out),
+        ):
+            self.assertEqual(CT.main(["Makefile"], run=lambda *a, **k: self.fail("ran a test")), CT.EXIT_EVERYTHING)
+            self.assertEqual(CT.main(["Makefile", "--list"]), 0)
+        self.assertIn('make remote CMD="./factory/check.sh"', out.getvalue())
+        self.assertIn("EVERYTHING: Makefile", out.getvalue())
+
+    def test_json_prints_the_needs(self) -> None:
+        out = io.StringIO()
+        with (
+            mock.patch.object(CT, "select", return_value=CT.Needs(["a.py"], ["t/tests/test_a.py"])),
+            redirect_stdout(out),
+        ):
+            self.assertEqual(CT.main(["a.py", "--json"]), 0)
+        self.assertEqual(
+            json.loads(out.getvalue()), {"changed": ["a.py"], "tests": ["t/tests/test_a.py"], "everything": ""}
+        )
 
     def test_quiet_prints_the_failures_and_the_last_line_only(self) -> None:
         code, out, _ = self.main(["t/tests/test_a.py", "t/tests/test_b.py"], "--quiet")
