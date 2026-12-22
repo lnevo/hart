@@ -39,7 +39,8 @@
       "notes": [
         "Scored by script since 2026-12-08 (v2); the table shows its areas. Privacy and security is the seventh area from 2026-12-09. The 2026-12-08 v1 score (9.2, six judged areas) is in wiki/report-cards.md.",
         "The CI median rests on the 48 green runs of the last 100 (49 were skipped), from createdAt to updatedAt, so it is approximate. Why the 2 CI runs failed, why 2 lane PRs were re-landed and the 17 turn-limit stops were not looked into.",
-        "Slippage on 2026-12-08: no SLIP line; 9.2 on 12-08 against 9.2 on 12-07 (+0)."
+        "Slippage on 2026-12-08: no SLIP line; 9.2 on 12-08 against 9.2 on 12-07 (+0).",
+        "Slippage on 2026-12-22 (UX rescore at a0b8559bf; this card not rescored): SLIP Project overall: B+ (8.865) on 2026-12-22, A- (9.134) on 2026-12-14 (-0.269; rubric 838782005c6a to 70de4b6678cd; the 5 areas both score: -0.186). Reason: a rubric change, and with it set aside the five areas still fall by 0.186; Subagents (stops_per_100_launches), Lean factory (factory_path_edits) and Workflow (ci_fail_share) are the drops."
       ]
     },
     {
@@ -148,21 +149,22 @@
         {"date": "2026-12-11", "value": 9.495, "label": "rescore", "method": "v2", "provenance": {"commit": "d47e8aa2ce8a", "rubric": "ae51066fc0e7", "measures": "18e1803fbebc"}},
         {"date": "2026-12-12", "value": 9.595, "label": "rescore", "method": "v2", "provenance": {"commit": "1266af00f298", "rubric": "ae51066fc0e7", "measures": "5b6792d34a47"}},
         {"date": "2026-12-12", "value": 9.645, "label": "rescore", "method": "v2", "provenance": {"commit": "d43b04a62063", "rubric": "c1b35b0b9d0c", "measures": "969ad9288de3"}},
-        {"date": "2026-12-12", "value": 9.85, "label": "UF-R ux-5 rescore", "method": "v2", "provenance": {"commit": "3491b32c0d4c", "rubric": "36df57e3d194", "measures": "b28637124aae"}}
+        {"date": "2026-12-12", "value": 9.85, "label": "UF-R ux-5 rescore", "method": "v2", "provenance": {"commit": "3491b32c0d4c", "rubric": "36df57e3d194", "measures": "b28637124aae"}},
+        {"date": "2026-12-22", "value": 9.714, "label": "after the /ai/ contrast, one-wording facts and speed page deploys (owner order 12:52)", "method": "v2", "provenance": {"commit": "a0b8559bfb61", "rubric": "70de4b6678cd", "measures": "43966da54995"}}
       ],
       "table": {
-        "columns": ["Area", "9 Dec", "11 Dec", "12 Dec", "Measured at 3491b32c0"],
+        "columns": ["Area", "11 Dec", "12 Dec", "22 Dec", "Measured at a0b8559bf"],
         "rows": [
-          ["Navigation and wayfinding", 9.5, 10.0, 10.0, "ux_navigation 10 (10.0)"],
-          ["Layout and readability", 10.0, 10.0, 9.5, "ux_layout 9.5 (9.5)"],
-          ["Mobile", 8.0, 9.5, 10.0, "ux_mobile 10 (10.0)"],
-          ["Accessibility", 8.5, 9.0, 9.5, "ux_accessibility 9.5 (9.5)"],
-          ["Clarity for a first-time reader", 9.5, 9.5, 10.0, "ux_clarity 10 (10.0)"],
+          ["Navigation and wayfinding", 10.0, 10.0, 10.0, "ux_navigation 10 (10.0)"],
+          ["Layout and readability", 10.0, 9.5, 9.5, "ux_layout 9.5 (9.5)"],
+          ["Mobile", 9.5, 10.0, 10.0, "ux_mobile 10 (10.0)"],
+          ["Accessibility", 9.0, 9.5, 10.0, "ux_accessibility 10 (10.0)"],
+          ["Clarity for a first-time reader", 9.5, 10.0, 10.0, "ux_clarity 10 (10.0)"],
           ["Consistency across pages", 10.0, 10.0, 10.0, "ux_consistency 10 (10.0)"],
-          ["Weight and speed", 9.0, 9.5, 9.5, "ux_weight 9.5 (9.5)"],
-          ["Links and errors", 9.5, 9.5, 10.0, "ux_links 10 (10.0)"],
-          ["Facts sourced", "", 9.12, 10.0, "content_answered_share 100.0% (10.0)"],
-          ["Value to readers", "", 8.83, 10.0, "audience_answered_share 100.0% (10.0)"]
+          ["Weight and speed", 9.5, 9.5, 9.5, "ux_weight 9.5 (9.5)"],
+          ["Links and errors", 9.5, 10.0, 10.0, "ux_links 10 (10.0)"],
+          ["Facts sourced", 9.12, 10.0, 8.76, "content_answered_share 86.5% (8.8)"],
+          ["Value to readers", 8.83, 10.0, 9.38, "audience_answered_share 93.8% (9.4)"]
         ]
       },
       "notes": [
@@ -171,7 +173,8 @@
         "Content and value, not on the checklist: behind/signals.html says 69 source masts with 177 routes, while tables.xml holds 168 destinations and ai/control.html says 168 pairs (candidate checklist claim 'sml-pairs'); behind/jmri-additions says 68 sources and 167 destinations for the planned set, a different measure. The /railroads/ P&LE card is headed 1879-1992 and the library row says 1991-92, both the open csx-ple-date point. chartiers-valley-railroads.html shows '1892-93' for the PC&Y half purchase beside the 26 May 1892 row. ap/log's hosted total 18 is attendees, not hours.",
         "Content and value sources: Wikipedia raw text for P&LE, PIR and POHC only; the Shenango Coke Works and Neville Island Wikipedia pages returned an error or nothing; govinfo, STB, ICC, nycshs.org, the RailAmerica report, the DTE 8-K, the Beaver County Times, EPA and the Tumblr blog were not fetched. Only the checklist pages were read. The 'Pages that describe the repo' check, share_cards.py check, check_ai_speak.py and the full site-reviewer finding report were not run.",
         "report_cards_page.py slippage on 2026-12-07: no SLIP line; Website UX A 9.6 against A 9.4 (+0.2).",
-        "Rescore on 2026-12-12 at 1266af00f (ux measure of 926510a80b35): 9.595 (A), up from 9.495. report_cards_page.py slippage: no SLIP line for Website UX."
+        "Rescore on 2026-12-12 at 1266af00f (ux measure of 926510a80b35): 9.595 (A), up from 9.495. report_cards_page.py slippage: no SLIP line for Website UX.",
+        "Slippage on 2026-12-22 (rescore at a0b8559bf, ux-6): SLIP Website UX: A+ (9.714) on 2026-12-22, A+ (9.85) on 2026-12-12 (-0.136; rubric 36df57e3d194 to 70de4b6678cd; the 10 areas both score: -0.136). Reason: Facts sourced fell 10 to 8.76 (weighted by source tier, 109.8 of 127; 126 of 127 facts pass, visitor-ho-scale text not on /) and Value to readers 10 to 9.38 (15 of 16 questions; visitor-what lacks visitor-ho-scale); Accessibility rose 9.5 to 10."
       ]
     },
     {
