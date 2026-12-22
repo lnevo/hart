@@ -111,7 +111,11 @@ def run_points(runs: list[dict], tags: dict[int, tuple[str | None, str | None]] 
         else:
             continue
         found[key].append(
-            [run["updated_at"], secs, path, cache, number, sha, branch] if key == "ci-pr" else [run["updated_at"], secs]
+            [run["updated_at"], secs, path, cache, number, sha, branch]
+            if key == "ci-pr"
+            else [run["updated_at"], secs, path]
+            if path
+            else [run["updated_at"], secs]
         )
     return found
 
@@ -134,6 +138,23 @@ def tag_run(jobs: list[list]) -> tuple[str | None, str | None]:
                 "docs" if done.get("Quick docs checks") in ran else "light" if done.get("Light checks") in ran else None
             ), None
     return None, None
+
+
+def run_tag(run: dict, jobs: list[list]) -> tuple[str | None, str | None]:
+    # why: a pull request run is tagged by path and cache; a main push's first value is its ran/reused tag
+    if run.get("event") == "pull_request":
+        return tag_run(jobs)
+    if run.get("event") == "push" and run.get("head_branch") == "main":
+        return (main_tag(jobs), None)
+    return (None, None)
+
+
+def main_tag(jobs: list[list]) -> str | None:
+    # why: a main push takes the `passed` path (check.yml, plan job) when a pull request run already passed its tree: the shard jobs are skipped and the run only saves caches; "ran" = a shard job ran, "reused" = shards skipped
+    shards = [j for j in jobs if re.match(r"check shard \d/3", j[0])]
+    if any(j[3] in ("success", "failure") for j in shards):
+        return "ran"
+    return "reused" if shards and all(j[3] == "skipped" for j in shards) else None
 
 
 def job_points(jobs: list[list], ended: str) -> dict[str, list[list]]:
@@ -272,8 +293,8 @@ def ci_series(days: int, github: bool) -> dict[str, list[list]]:
             continue
         budget -= 0 if known else 1
         jobs = cached_jobs(run["id"], attempt, True) or []
+        tags[run["id"]] = run_tag(run, jobs)
         if run.get("event") == "pull_request":
-            tags[run["id"]] = tag_run(jobs)
             if table := steps_ci.run_table(run, jobs):
                 found.setdefault("_steps", []).append(table)  # why: not a series; build() takes it out
         for sid, pts in (job_points(jobs, run["updated_at"]) if ok else {}).items():
@@ -604,8 +625,35 @@ def static_series(rows: list[list[str]]) -> dict[str, list[list]]:
     return found
 
 
+# why: U-build-logging rows (factory/agent/flow_rows.py): (series id, group, step, status the row must have, the extra value)
+FLOW_ROWS = (
+    ("review-time", "review", "end", "next"),
+    ("deploy-site", "deploy", "site", "what"),
+    ("deploy-pi", "deploy", "pi", "what"),
+    ("deploy-windows", "deploy", "win", "what"),
+    ("deploy-pi-win", "deploy", "pi-win", "what"),
+    ("land-merged-tree", "land", "merged-tree", "mode"),
+    ("golden-warm", "golden-warm", "build", "mode"),
+    ("wt-created", "wt", "created", ""),
+)
+
+
+def flow_series(rows: list[list[str]]) -> dict[str, list[list]]:
+    # why: one point per ok row: [time, seconds, the row's own word (review: what came next; deploy: what; land and golden: the mode column ran, built or hit)]
+    found: dict[str, list[list]] = {sid: [] for sid, *_ in FLOW_ROWS}
+    for cols in rows:
+        if len(cols) < 5 or cols[4] != "ok":
+            continue
+        for sid, group, step, word in FLOW_ROWS:
+            if cols[1] == group and cols[2] == step:
+                extra = (cols[5] if len(cols) > 5 else "") if word == "mode" else detail(cols).get(word, "")
+                found[sid].append([cols[0], int(float(cols[3] or 0))] + ([extra] if extra else []))
+    return found
+
+
 def local_series(rows: list[list[str]]) -> dict[str, list[list]]:
     return {
+        **flow_series(rows),
         **ready_series(rows),
         **attempt_series(rows),
         **panels_series(rows),
@@ -670,8 +718,20 @@ ATTEMPT_SERIES = (
 )
 
 
+FLOW_LABELS = {
+    "review-time": "Review, start to end of a review round",
+    "deploy-site": "Website deploy, start to end",
+    "deploy-pi": "Pi deploy, start to end",
+    "deploy-windows": "Windows deploy, start to end",
+    "deploy-pi-win": "Pi and Windows deployed together, start to end",
+    "land-merged-tree": "Make land, the merged-tree guards (ran or hit)",
+    "golden-warm": "Golden warm after a landing (built or hit)",
+    "wt-created": "Worktree created",
+}
+
+
 def describe(sid: str) -> tuple[str, str]:
-    steps = {sid_: label for sid_, label, _step in LOCAL_STEPS}
+    steps = {**{sid_: label for sid_, label, _step in LOCAL_STEPS}, **FLOW_LABELS}
     if sid in ATTEMPT_SERIES:
         return sid.replace("-", " ").capitalize(), "CI" if sid.startswith("ci-") else "local log"
     if sid in steps:
@@ -736,7 +796,8 @@ def build(out: Path, days: int, github: bool, log: Path | None, land: Path | Non
     fresh["waits"] = wait_points(rows, ci.get("ci-pr-queue-wait", []), land)
     cpu = cpu_series(rows)
     series = []
-    for sid in SERIES_IDS:
+    # why: the flow series come from FLOW_ROWS, not a second list
+    for sid in (*SERIES_IDS, *(row[0] for row in FLOW_ROWS)):
         label, source = describe(sid)
         # why: CI points are re-read from GitHub, local ones are kept from earlier builds when the log is not here
         width = 1 if sid in NET_SERIES else 3 if sid == "waits" else 2
