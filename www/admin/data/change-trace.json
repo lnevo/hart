@@ -78,15 +78,17 @@
           "to": "2026-12-21T22:02:02Z",
           "label": "slot wait",
           "wait": true,
-          "detail": "Windows slot wait 995 s"
+          "detail": "Windows slot wait 995 s",
+          "cmp": "ready-wait"
         },
         {
           "from": "2026-12-21T22:02:02Z",
           "to": "2026-12-21T22:03:04Z",
           "label": "gate 1",
-          "cmp": "ready-golden",
+          "cmp": "ready-golden-build",
           "failed": true,
-          "detail": "gate failed after 62 s. Start worked out from the run start and the logged step lengths"
+          "detail": "gate failed after 62 s. Start worked out from the run start and the logged step lengths",
+          "kind": "built"
         },
         {
           "from": "2026-12-21T22:05:41Z",
@@ -98,15 +100,17 @@
           "from": "2026-12-21T22:05:45Z",
           "to": "2026-12-21T22:10:55Z",
           "label": "gate 2",
-          "cmp": "ready-golden",
-          "detail": "gate 310 s; PR opened 22:10:59. Start worked out from the run start and the logged step lengths"
+          "cmp": "ready-golden-build",
+          "detail": "gate 310 s; PR opened 22:10:59. Start worked out from the run start and the logged step lengths",
+          "kind": "built"
         },
         {
           "from": "2026-12-21T22:20:04Z",
           "to": "2026-12-21T22:25:46Z",
           "label": "gate 3",
-          "cmp": "ready-golden",
-          "detail": "gate 342 s, placed from the run end. Checks and tests of run 3 are not logged"
+          "cmp": "ready-golden-build",
+          "detail": "gate 342 s, placed from the run end. Checks and tests of run 3 are not logged",
+          "kind": "built"
         }
       ]
     },
