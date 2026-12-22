@@ -1,6 +1,7 @@
 # CI trim
 
 Status: active (started 2026-12-22)
+Lead: Chief Engineer, since 2026-12-22 17:36
 Goal: The lowest CI time that keeps only what is needed. No nightly runs, nothing run twice on the same tree, few dependencies.
 
 Owner: orders of 2026-12-22 at 15:24 and 15:40, through the Superintendent. Lead: Chief Engineer.
