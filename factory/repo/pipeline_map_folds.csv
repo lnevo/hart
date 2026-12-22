@@ -3,7 +3,6 @@ checks,Checks,factory/audit/
 checks,Checks,factory/check.sh
 agents,Agents and skills,factory/agent/
 agents,Agents and skills,.claude/
-agents,Agents and skills,.cursor
 agents,Agents and skills,AGENTS.md
 agents,Agents and skills,factory/AGENTS.md
 agents,Agents and skills,wiki/AGENTS_GIT.md

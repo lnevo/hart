@@ -105,8 +105,7 @@ def _jmri_run(entries, apply=False):
         roster.writeRoster()
     log("done: %d created, %d photos set" % (created, imaged))
     if apply and created:
-        log("next: roster_rename_road_ids.py is not needed (IDs are road + number already);")
-        log("      run ops/hart-ops/bin/cs105.sh roster-sync --apply")
+        log("next: run ops/hart-ops/bin/cs105.sh roster-sync --apply")
     return "\n".join(lines)
 
 

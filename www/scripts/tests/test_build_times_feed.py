@@ -595,6 +595,51 @@ class IncrementalRuns(unittest.TestCase):
         self.refresh("2026-12-19", "2026-12-15T00:00:00Z")
         self.assertEqual(list(feed.load_runs()), [2])
 
+    def test_flow_rows_make_review_deploy_land_and_golden_series(self) -> None:
+        rows = [
+            [
+                "2026-12-21T20:00:00Z",
+                "review",
+                "end",
+                "300",
+                "ok",
+                "",
+                "hart",
+                "",
+                "",
+                "",
+                "project=u lane=L next=fix start=x",
+            ],
+            [
+                "2026-12-21T20:10:00Z",
+                "deploy",
+                "site",
+                "17",
+                "ok",
+                "",
+                "hart",
+                "",
+                "",
+                "",
+                "host=website exit=0 what=site",
+            ],
+            ["2026-12-21T20:11:00Z", "deploy", "pi", "50", "failed", "", "hart", "", "", "", "host=pi exit=1"],
+            ["2026-12-21T20:12:00Z", "golden-warm", "build", "90", "ok", "built", "hart"],
+            ["2026-12-21T20:13:00Z", "land", "merged-tree", "40", "ok", "hit", "hart", "", "", "", "pr=1"],
+        ]
+        got = feed.flow_series(rows)
+        self.assertEqual(got["review-time"], [["2026-12-21T20:00:00Z", 300, "fix"]])
+        self.assertEqual(got["deploy-site"], [["2026-12-21T20:10:00Z", 17, "site"]])
+        self.assertEqual(got["deploy-pi"], [])  # a failed deploy is not a time
+        self.assertEqual(got["golden-warm"], [["2026-12-21T20:12:00Z", 90, "built"]])
+        self.assertEqual(got["land-merged-tree"], [["2026-12-21T20:13:00Z", 40, "hit"]])
+
+    def test_main_push_is_ran_or_reused_by_its_shard_jobs(self) -> None:
+        shard = lambda c: ["check shard 1/3", None, None, c, []]  # noqa: E731
+        self.assertEqual(feed.main_tag([shard("success"), shard("success")]), "ran")
+        self.assertEqual(feed.main_tag([shard("skipped"), ["guards", None, None, "success"]]), "reused")
+        self.assertIsNone(feed.main_tag([["guards", None, None, "success"]]))
+
 
 if __name__ == "__main__":
     unittest.main()

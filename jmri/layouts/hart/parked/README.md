@@ -61,8 +61,6 @@ runs them. Scripts shown as `parked/…` below are in that folder. Their dedicat
 Still used by active tools, so they must keep working while parked:
 
 - `nx_contract.py`: `audit_panel_contracts.py` (in `factory/check.sh`) and `hartlib.layout.parked` import it.
-- `gen_ctc_track_plan.py` and `uss_switch_only_columns.py`, which it imports: the layout facts and the CATS desk
-  tests read the USS board grid through them.
 
 The three scripts that edit the panel work on the generated panel only (`hartlib.layout.tables.require_generated_panel`: it
 holds the generated-panel marker, `hartlib.layout.tables.GENERATED_PANEL_MARKER`) and refuse any other: the hand-drawn

@@ -2,7 +2,7 @@
 """agent_docs_map.py
 
 The agent-doc lane of the pipeline map, read from the files at build time so it cannot drift: a box for each
-agent-facing doc (AGENTS.md, the wiki entry pages, every .claude skill, subagent and command, the Cursor mirrors) and
+agent-facing doc (AGENTS.md, the wiki entry pages, every .claude skill, subagent and command) and
 the links between them. factory/repo/build_pipeline_map.py calls regenerate() when it derives the map from its
 declarations (factory/pipeline/map/); nothing is written back.
 
@@ -71,11 +71,6 @@ FOLDERS = {
     "wiki/decisions": ("wiki/decisions/ (ADRs)", "The architecture decision records and their README index."),
     "wiki/pipelines": ("wiki/pipelines/", "One page per pipeline and their README index."),
     "wiki/projects": ("wiki/projects/", "Project pages and hand-offs."),
-    ".cursor": (
-        ".cursor/ (Cursor mirrors)",
-        "Generated from the Claude files by cursor_mirror.py: commands, the "
-        "close-out rule and hooks.json, which runs the Claude hooks.",
-    ),
 }
 # pattern (git glob: * stays inside one folder) -> label prefix
 GLOBS = {

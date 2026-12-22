@@ -12,7 +12,7 @@ USS board's grid): this module opens no data file itself (factory/audit/check_da
                      reads staging's (switches.columns.csv has every column)
     mast_cells.csv   one row per mast on the USS CTC board: its cell on the
                      board's grid (x, y) and how the board draws it (uss_*),
-                     read by gen_ctc_track_plan.py; and, for the hand-wired
+                     (the generator that read it is archived); and, for the hand-wired
                      CATS desks only, the SEC_EDGE of its lamp in that cell and
                      a lamp placement to set (edge, sig_location, sig_orient),
                      read by check_layout_facts.py. The
@@ -21,8 +21,8 @@ USS board's grid): this module opens no data file itself (factory/audit/check_da
     uss_board_cells.csv / uss_board_plants.csv  the USS CTC board's grid:
                      each cell's track, label and block edges, and the cell
                      of each switch plant, frozen from the hand-wired desk
-                     on 2026-11-15 (read by gen_ctc_track_plan.py and
-                     check_layout_facts.py)
+                     on 2026-11-15 (kept for a fresh USS board; the generator
+                     and the checks that read it are archived)
 
 Hardware (``system_name``), DCC address (its own ``dcc`` column) and control point come from
 staging's turnout row of the device master; the desk areas of schematic/stations.csv list which
@@ -94,7 +94,7 @@ def load_mast_cells(data: Path = DATA) -> list[MastCell]:
 
 def load_uss_cells(data: Path = DATA) -> dict[tuple[int, int], dict]:
     """The USS CTC board's grid (uss_board_cells.csv), frozen from the hand-wired CATS desk on 2026-11-15:
-    hartlib.layout.hand_lists.read_uss_cells, (x, y) -> {tracks, name, blocks}, the shape gen_ctc_track_plan.build_block
+    hartlib.layout.hand_lists.read_uss_cells, (x, y) -> {tracks, name, blocks}, the shape the archived gen_ctc_track_plan.build_block
     reads."""
     return hand_lists.read_uss_cells(data)
 

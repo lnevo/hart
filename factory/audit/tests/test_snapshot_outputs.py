@@ -9,12 +9,14 @@ import sys
 import tempfile
 import unittest
 import zipfile
+from collections.abc import Iterable
 from pathlib import Path
 from unittest import mock
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.core.paths  # noqa: E402
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -435,6 +437,14 @@ class SnapshotTest(unittest.TestCase):
             self.assertFalse([k for k in S.step_env() if k.startswith("GIT_")])
         self.assertEqual(Path(top).resolve(), self.repo.resolve())
 
+    def test_step_env_points_the_cache_at_the_main_checkouts(self) -> None:
+        with mock.patch.dict(os.environ):
+            os.environ.pop("HART_CACHE_DIR", None)
+            want = hartlib.core.paths.main_checkout() / ".cache" / "hart"
+            self.assertEqual(Path(S.step_env()["HART_CACHE_DIR"]), want)
+            os.environ["HART_CACHE_DIR"] = str(self.tmp / "cache")
+            self.assertEqual(Path(S.step_env()["HART_CACHE_DIR"]), self.tmp / "cache")
+
     def test_keep_names_no_copy_when_the_copy_failed(self) -> None:
         out = io.StringIO()
         with (
@@ -482,9 +492,66 @@ class PublicPageSources(unittest.TestCase):
         self.assertEqual((agents.name, agents.source), ("source", ("www/behind/agents.html", "wiki/rulings.toml")))
         self.assertEqual(contract.kind_of("site/behind/jmri-additions.html").name, "bytes")
         index = contract.kind_of("site/search-index.json")
-        index_source = {"www/**/*.html", "wiki/rulings.toml", "jmri/layouts/hart/output/tables.xml"}
+        index_source = {
+            "www/**/*.html",
+            "www/data/gallery.json",
+            "wiki/rulings.toml",
+            "jmri/layouts/hart/output/tables.xml",
+        }
         self.assertEqual(set(index.source), index_source)
         self.assertEqual(contract.kind_of("site/behind/other.html").name, "bytes")
+
+    def test_the_gallery_outputs_may_differ_only_with_gallery_json(self) -> None:
+        # why: an added gallery picture adds its thumbnails and changes the no-JS Photos page; the other thumbs stay by name
+        contract = S.default_contract()
+        page = contract.kind_of("site/photos/index.html")
+        self.assertEqual((page.name, page.source), ("source", ("www/data/gallery.json",)))
+        for path in ("site/assets/gallery/thumbs/plans/a.webp", "site/assets/search/assets-gallery-thumbs-plans-a.jpg"):
+            kind = contract.kind_of(path)
+            self.assertEqual((kind.name, kind.source), ("source-names", ("www/data/gallery.json",)), path)
+        self.assertEqual(contract.kind_of("site/assets/fleet/thumbs/a.webp").name, "names")
+        self.assertEqual(contract.kind_of("site/assets/gallery/plans/a.jpg").name, "names")
+
+    def compare_thumbs(
+        self, a_files: dict[str, bytes], b_files: dict[str, bytes], changed: tuple[str, ...]
+    ) -> list[str]:
+        class Diff:
+            # why: the parts of golden_counts.Explain that compare() calls, with the PR's changed files given
+            def __bool__(self) -> bool:
+                return False
+
+            def pairs(self, a: object, b: object) -> dict[str, str]:
+                return {}
+
+            def sourced(self, globs: Iterable[str]) -> str:
+                found = [g for g in globs if any(S.manifest.glob_regex(g).fullmatch(c) for c in changed)]
+                return changed[0] if found else ""
+
+            def recheck(self, pair: object, kind: str, same: bool, note: str) -> tuple[bool, str]:
+                return same, note
+
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        a, b = Path(tmp.name, "a"), Path(tmp.name, "b")
+        keep = {"outputs/keep.txt": b"k"}  # why: a snapshot folder needs a file
+        write(a, {**keep, **a_files})
+        write(b, {**keep, **b_files})
+        return S.compare(a, b, None, None, Diff())
+
+    def test_a_thumb_with_other_bytes_passes_without_a_gallery_json_change(self) -> None:
+        for thumb in (
+            "site/assets/gallery/thumbs/plans/a.webp",
+            "site/assets/search/assets-gallery-thumbs-plans-a.jpg",
+        ):
+            self.assertEqual(self.compare_thumbs({thumb: b"1"}, {thumb: b"2"}, ()), [], thumb)
+
+    def test_an_added_thumb_passes_only_when_gallery_json_changed(self) -> None:
+        for thumb in (
+            "site/assets/gallery/thumbs/plans/new.webp",
+            "site/assets/search/assets-gallery-thumbs-plans-new.jpg",
+        ):
+            self.assertEqual(self.compare_thumbs({}, {thumb: b"2"}, ("www/data/gallery.json",)), [], thumb)
+            self.assertEqual(self.compare_thumbs({}, {thumb: b"2"}, ()), [f"added {thumb}"], thumb)
 
 
 if __name__ == "__main__":

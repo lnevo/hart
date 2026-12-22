@@ -515,11 +515,11 @@ state = "dormant"
 enforcer = [
   "check:occupancy-lamps",
   "test:jmri/build/schematic/tests/test_check_occupancy_lamps.py::OccupancyLamps",
-  "test:jmri/layouts/hart/scripts/tests/test_occupancy_lamp_generators.py::OccupancyLampGenerators",
-  "test:jmri/layouts/hart/scripts/tests/test_gen_ctc_track_plan.py::Golden::test_board_block_and_icons_match_the_golden_snapshot",
 ]
 motive = "owner"
 gap = "the parked lamps (jmri/layouts/hart/parked/) are read by no live check until they are unparked"
+reviewed = "to be recorded in the Reviewed: line of the Q2 PR (Lane U-audit-Q2 of unowned)"
+accepted = "owner item Q2 A (USS CTC code archived), via the Superintendent 21:51, 2026-12-22"
 
 [[ruling]]
 id = "R66"
@@ -604,6 +604,13 @@ text = "Word and line caps on the root AGENTS.md and on every skill and agent fi
 why = "caps traded words instead of placing rules; R42 and the rulings check replace them"
 
 [[withdrawn]]
+id = "R53"
+date = "2026-12-05"
+withdrawn = "2026-12-22"
+text = ".cursor/ mirrors the Claude Code hooks and commands and is generated from them, so Cursor follows the same guards and close-out; there is no Cursor-only tooling (first ruled 2026-11-10)."
+why = "owner, audit Q1 (FIX-PLAN section 5): the Cursor mirror is retired; cursor_adapter.py, cursor_map.py, cursor_mirror.py, .cursor/ and the cursor-mirror check are deleted (ADR-043 is retired with it)"
+
+[[withdrawn]]
 id = "R43"
 date = "2026-11-29"
 withdrawn = "2026-12-06"
@@ -623,21 +630,6 @@ enforcer = [
 ]
 motive = "owner"
 gap = "a child node off its parent's area is only a warning, by the owner's choice of flexibility"
-
-[[ruling]]
-id = "R53"
-date = "2026-12-05"
-kind = "owner"
-text = ".cursor/ mirrors the Claude Code hooks and commands and is generated from them, so Cursor follows the same guards and close-out; there is no Cursor-only tooling (first ruled 2026-11-10)."
-scope = [".cursor/**"]
-state = "dormant"
-enforcer = [
-  "check:cursor-mirror",
-  "test:factory/audit/tests/test_cursor_mirror.py::Generator::test_check_fails_on_a_hand_edit_and_names_the_command",
-]
-motive = "owner"
-adr = "ADR-043"
-gap = "Cursor cannot run the SubagentStop progress check or the named agents' frontmatter hooks"
 
 [[ruling]]
 id = "R54"

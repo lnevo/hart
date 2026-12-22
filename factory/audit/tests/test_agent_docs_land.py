@@ -108,7 +108,6 @@ class LandDocFilesTest(unittest.TestCase):
             DOCS.LAND_HOME,
             ".claude/skills/coordinate/SKILL.md",
             ".claude/hooks/guard.py",
-            ".cursor/rules/close-out.mdc",
             "AGENTS.md",
             "jmri/AGENTS.md",
             "wiki/projects/p.md",
@@ -126,7 +125,6 @@ class LandDocFilesTest(unittest.TestCase):
             DOCS.land_doc_files(),
             [
                 ".claude/skills/coordinate/SKILL.md",
-                ".cursor/rules/close-out.mdc",
                 "AGENTS.md",
                 "jmri/AGENTS.md",
                 "wiki/projects/p.md",

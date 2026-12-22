@@ -12,7 +12,6 @@ sys.path[:0] = [
 from hartlib.root import REPO_ROOT  # noqa: E402
 
 CALLERS = (
-    "jmri/build/schematic/layout_facts_uss.py",
     "jmri/build/schematic/cats_panel_shapes.py",
     "docs/wiring/scripts/node_grid_svg.py",
     "www/scripts/build_opspro_guide.py",

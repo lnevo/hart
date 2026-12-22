@@ -43,7 +43,7 @@ def targets(rel: str, text: str) -> list[tuple[str, str | None]]:
 class ReferencesTest(unittest.TestCase):
     def test_link_is_read_from_the_linking_files_folder(self) -> None:
         self.assertEqual(
-            targets(".cursor/rules/x.mdc", "Follow [`AGENTS.md`](../../AGENTS.md)."),
+            targets(".claude/skills/x.md", "Follow [`AGENTS.md`](../../AGENTS.md)."),
             [("link", "AGENTS.md"), ("code", "AGENTS.md")],
         )
         self.assertEqual(targets("wiki/home.md", "[s](./STATUS.md#counts)"), [("link", "wiki/STATUS.md")])
@@ -162,7 +162,6 @@ FILES = {
     "wiki/decisions/README.md": "[h](../home.md)",
     "wiki/pipelines/README.md": "[h](../home.md)",
     "wiki/projects/a.md": "[d](../decisions/README.md) [pl](../pipelines/README.md)",
-    ".cursor/rules/r.mdc": "[a](../../AGENTS.md)",
     ".claude/skills/x/SKILL.md": "---\ndescription: Use for x.\n---\n",
     ".claude/agents/panel-tracer.md": "---\ndescription: Traces.\n---\n",
     ".claude/commands/done.md": "---\ndescription: Close out.\n---\n",
@@ -188,7 +187,7 @@ def regen(nodes=None, edges=None, domains=None, files=FILES):
         data,
         tracked=frozenset(files),
         read=files.__getitem__,
-        checked=["AGENTS.md", ".claude/skills/x/SKILL.md", ".cursor/rules/r.mdc", "cats/AGENTS.md"],
+        checked=["AGENTS.md", ".claude/skills/x/SKILL.md", "cats/AGENTS.md"],
     )
 
 
@@ -199,8 +198,8 @@ class RegenerateTest(unittest.TestCase):
         self.assertEqual(gen[".claude/skills/x/SKILL.md"]["label"], "skill: x")
         self.assertEqual(gen[".claude/skills/x/SKILL.md"]["desc"], "Use for x.")
         self.assertEqual(gen[".claude/commands/done.md"]["label"], "/done")
-        self.assertIn(".cursor", gen)
-        self.assertNotIn(".cursor/rules/r.mdc", gen)
+        self.assertIn("wiki/projects", gen)
+        self.assertNotIn("wiki/projects/a.md", gen)
         links = {(e["from"], e["to"], e["label"]) for e in out["edges"]}
         for want in (
             ("AGENTS.md", "wiki/home.md", "points to"),
@@ -209,12 +208,10 @@ class RegenerateTest(unittest.TestCase):
             ("wiki/home.md", "wiki/projects", "points to"),  # into a folder box
             ("wiki/home.md", "docs/INDEX.md", "points to"),  # a hand-kept box
             ("wiki/projects", "wiki/decisions", "points to"),
-            (".cursor", GEN.CHECKER, "check"),
             ("AGENTS.md", GEN.CHECKER, "check"),
         ):
             self.assertIn(want, links)
         self.assertNotIn(("wiki/home.md", "AGENTS.md", "points to"), links)  # back up the reading order
-        self.assertIn((".cursor", "AGENTS.md", "points to"), links)  # AGENTS.md does not reach .cursor here: kept
 
     def test_regenerate_replaces_only_generated_parts(self) -> None:
         hand_edge = {"from": "docs/INDEX.md", "to": GEN.CHECKER, "label": "hand"}
