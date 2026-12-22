@@ -430,20 +430,26 @@ def _page_rels(names: list[str]) -> list[Path] | None:
 
 
 def _skip_state_moved(names: list[str], against: Path) -> list[str]:
-    # why: a named page whose base copy is missing cannot be compared, so it counts as moved
+    # why: a named page whose base copy is missing cannot be compared, so it counts as moved; so does one whose state in
+    # why: llms.txt, the sitemap or the search index flips
     moved = []
     for name in names:
         if not name.endswith(".html"):
             continue
         path = Path(name)
-        base, head = against / name, PORTAL / (path.relative_to("www") if path.parts[:1] == ("www",) else path)
+        rel = path.relative_to("www") if path.parts[:1] == ("www",) else path
+        base, head = against / name, PORTAL / rel
         try:
             before = base.read_text(encoding="utf-8")
             now = head.read_text(encoding="utf-8")
         except OSError:
             moved.append(name)
             continue
-        if provenance.skipped(before) != provenance.skipped(now):
+        # why: a redirect stub grown past the search index's 200 characters gets a record (and the no-JS sitemap moves)
+        # why: while provenance.skipped() stays False, so the index state is compared too
+        if provenance.skipped(before) != provenance.skipped(now) or (
+            (_index_record(rel, before) is None) != (_index_record(rel, now) is None)
+        ):
             moved.append(name)
     return moved
 

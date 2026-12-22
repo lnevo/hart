@@ -20,7 +20,7 @@ inputs = [
   "external/sts-docker-data", ".deploy-manifest.json",
 ]
 # isolated: files whose edit changes only their own copy in the site (measured: build the site with one of them changed,
-# and no other output differs, the search index included). One of them changed in place, and nothing else this step
+# and no other output differs; none has a search record or an llms.txt line of its own, so the index does not move). One of them changed in place, and nothing else this step
 # reads, is not a rebuild: the head takes the base's site, and prepare_site.py --pages builds just those files with the
 # page stages and the checks of a full build (no-JS chrome, head tags, provenance rule, leak check, search index check),
 # so a leak or a private name in them still fails the gate. An added, deleted or moved file, or any other input, builds

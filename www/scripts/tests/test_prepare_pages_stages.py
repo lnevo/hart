@@ -513,6 +513,20 @@ class FullBuild(_Repo):
         self.assertEqual(code, 3)
         self.assertIn("noindex or redirect state", err)
 
+    def test_a_redirect_stub_grown_past_the_index_limit_goes_to_the_whole_site_build(self):
+        # why: a stub with under 200 characters of text has no search record; past that it gets one and the no-JS sitemap
+        # why: moves, though provenance.skipped() stays False, so the index state is compared too
+        head = '<html><head><title>Fleet</title><meta http-equiv="refresh" content="0; url=/new/"></head><body>'
+        stub = head + "<h1>Fleet</h1><p>This page has moved to the new place, please follow the link.</p></body></html>"
+        grown = (
+            head + "<h1>Fleet</h1>" + "".join(f"<p>{'Words that fill a paragraph line. ' * 3}{i}</p>" for i in range(3))
+        )
+        self.track("docs/n.html", grown + "</body></html>")
+        code, _, err = self.run_against(stub, "www/docs/n.html")
+        self.assertEqual(code, 3, err)
+        self.track("docs/n.html", stub)
+        self.assertEqual(self.run_against(stub, "www/docs/n.html")[0], 0)
+
     def test_a_page_with_the_same_noindex_state_or_no_base_check_is_built_on_its_own(self):
         self.track("docs/n.html", "<html><head><title>T</title></head><body>x</body></html>")
         self.assertEqual(
