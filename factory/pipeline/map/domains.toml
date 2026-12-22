@@ -222,6 +222,7 @@ outputs = [".deploy-manifest.json"]
 publishes = [
     "www/data/briefing.json",
     "www/assets/behind/lcos-node-grid.svg",
+    "www/scripts/deploy_hartrailroad.sh",  # why: the land job (land_site.py) runs it with no flags after a green main that shipped site files
     "www/scripts/ux_measure.py",  # Factory's UX glue (ux_changed, ux_remote, report_cards_v2) runs and imports it
     "www/scripts/ux_page.py",  # ux_facts.py imports UxError from it
     "www/scripts/ux_page_cache.py",  # ux_facts.py reads the measured pages through it

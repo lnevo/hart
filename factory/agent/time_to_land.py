@@ -97,7 +97,7 @@ def cause_of(stop: str) -> str:
 
 
 def landed(pr: int, ok: bool, cause: str, log: Path | None = None) -> None:
-    # why: one `land landed` row: seconds from the first real make ready start to now (main green when ok)
+    # why: one `land landed` row: seconds from the first real make ready start to now (the merge when ok, ADR-042 d5)
     try:
         path = log if log is not None else run_progress.store()
         if path is None:

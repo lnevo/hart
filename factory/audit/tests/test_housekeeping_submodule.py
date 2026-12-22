@@ -86,7 +86,7 @@ class SubmodulePin(unittest.TestCase):
 
         (self.repo / HK.WARM).parent.mkdir(parents=True)
         (self.repo / HK.WARM).write_text("", encoding="utf-8")
-        lines: list[str] = HK.after_land(self.tree, run, lock=self.base / "lock")
+        lines: list[str] = HK.at_merge(self.tree, run)
         self.assertIn(f"main checkout: up to date with origin/main; submodule(s) {SUB} moved to their pins", lines)
         self.assertIn("golden warm: started", lines)
         self.assertEqual(self.new, self.sub_head())
