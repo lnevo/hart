@@ -2,63 +2,63 @@
  "about": "What each step of the Engineering page does, written from the Makefile, factory/agent, factory/pipeline/checks.toml and .github/workflows/check.yml. Read by /admin/eng/.",
  "stations": {
   "static": [
-   "make static runs the repository's quick read-only checks side by side: the static group of factory/check.sh, less the panels jobs (about 20 s warm). Each run adds a row to the local timings log. Not part of make ready; run by hand.",
-   "No. It is run by hand, and CI runs the same checks in its guards job."
+   "Runs the repository's quick read-only checks at the same time, about 20 seconds when warm. Nobody has to run it to send a change: it is run by hand when wanted, and the online checks run the same ones.",
+   "No. It is run by hand."
   ],
   "panels": [
-   "make panels rebuilds every panel drawn from the schematic, in order, in a heavy slot. make ready does not run it; CI checks the panels on shard 1 of the full path.",
-   "Not in make ready. In CI a panel that no longer matches its approved drawing fails shard 1."
+   "Rebuilds every control panel from the track drawing, one step after another. Sending a change does not run it; the online checks check the panels instead.",
+   "Not when sending. Online, a panel that no longer matches its approved drawing fails the checks."
   ],
   "checks": [
-   "The checks step of make ready. Since #2958 it regenerates the kept report-card rubric when the report-card settings changed, runs the public-text check on the files in the change, and runs the changed-pages check when www/ changed. The other checks run once, in CI.",
-   "Yes. A failure stops make ready before the tests step."
+   "The quick checks before a change is sent. Since #2958 it only rebuilds the saved report-card rules when they changed, checks the files for words that must stay private, and checks the changed pages. The other checks run once, online.",
+   "Yes. A failure stops the send before the next step."
   ],
   "unit": [
-   "The tests step of make ready. It runs the golden check: the outputs of the change are built and compared with the ones cached for its merge base with main. When no build reads a changed file, it builds nothing.",
-   "Yes. Outputs that differ from main's stop make ready and name the files."
+   "Builds the website and other outputs from the change and compares them with the ones saved for main. If nothing the change touched feeds a build, nothing is built.",
+   "Yes. Outputs that differ from main stop the send and name the files."
   ],
   "push": [
-   "The push of make ready: git push of the branch to GitHub. Before it, the repeat-red gate runs again any test that failed in CI on the PR's earlier commit.",
-   "Yes, when the repeat-red gate finds the test still failing."
+   "Sends the change to GitHub. First it reruns any test that failed online on the earlier version of the same change.",
+   "Yes, if that test still fails."
   ],
   "wait": [
-   "Time make ready spends queued for a slot: a heavy or golden slot on the Mac, the load limit, or the Windows box's remote lock. The log subtracts it from the step it fell in.",
-   "No. It is waiting, not work."
+   "Time spent in a queue for a free computer, or for the Windows test machine. It is waiting, not work.",
+   "No."
   ],
   "gate": [
-   "The gate step of make ready; the Build times feed calls it the golden gate. For a full change it runs make remote (the whole factory/check.sh on the Windows box) or, when a check reads private files, the plan checks on the Mac, and the PR opens as a draft. A docs or light change has no remote run.",
-   "Yes. A failed check stops make ready before the PR opens."
+   "The last check before the request opens. A full change runs all the checks on the Windows test machine, or the private-file checks on the Mac, and the request opens as a draft. A docs-only or light change has no extra run. The Build times feed calls this the golden gate.",
+   "Yes. A failure stops the request from opening."
   ],
   "pr": [
-   "make ready opens the pull request. A full change opens as a draft that GitHub's check gates; the opening time is logged, not its length.",
+   "Opens the pull request, the request that asks for the change to be merged. Only the moment it opens is recorded.",
    "No."
   ],
   "github": [
-   "GitHub's check workflow (.github/workflows/check.yml) on the pull request. A plan job names the path. On the full path the guards job, three test shards and the report-cards job run side by side, and the required check job passes when they all pass. CodeQL runs beside them.",
-   "Yes. The required check fails when guards, a shard or report-cards fails."
+   "GitHub runs its own checks on the request. A first job says what kind of change it is. Then a guard job, three test jobs and a report-card job run at the same time, and one final job passes only when all of them pass.",
+   "Yes. The final job fails if any of them fails."
   ],
   "review": [
-   "The time from the last make ready to the order to land. The trace cannot tell review from waiting for a lane.",
-   "No. It is elapsed time with no step inside."
+   "The wait between the last check on the Mac and the order to merge. It cannot tell a review from a wait for a free lane.",
+   "No. It is waiting."
   ],
   "land": [
-   "make land turns on GitHub's auto-merge for the PR and waits its turn in the queue. GitHub does the merge. When no CI run has passed the merged tree, the guards run on it first.",
-   "Yes. A red main or a conflict stops it and nothing merges."
+   "The change is merged into main. GitHub turns on auto-merge and does the merge. If no online run has passed the merged files yet, the guards run on them first.",
+   "Yes. A red main or a clash stops it; nothing merges."
   ],
   "main": [
-   "The check workflow on the push to main. When a pull request run already passed the same tree, the run only saves caches; otherwise it takes the path its diff gives.",
-   "Already merged. A red run here is fixed in a later change."
+   "GitHub checks main again after the merge. If the same files already passed in the request's run, it only saves its caches.",
+   "The change is already merged, so a failure here is fixed in a later change."
   ],
   "golden": [
-   "golden_warm.py builds main's golden snapshot after main moves, so the next make ready finds it cached. It skips when the main checkout has local changes.",
-   "No. A failure only makes the next golden check build cold."
+   "Builds main's saved outputs after main changes, so the next comparison can reuse them. It skips when the main checkout has local edits.",
+   "No. A failure only makes the next comparison slower."
   ],
   "deploy": [
-   "www/scripts/deploy_hartrailroad.sh publishes the website from the merged commit. The layout hosts (Pi and Windows) have their own deploy and only run when the change touches them.",
+   "Puts the website live from the merged change. The Pi and Windows machines have their own deploy and run only when the change touches them.",
    "No. The change is already on main."
   ],
   "gap": [
-   "The time between two logged events. The log does not say what took place.",
+   "Time between two recorded events. The log does not say what happened.",
    "No."
   ]
  },
