@@ -56,7 +56,8 @@
     { series: "ci-pr-full", pr: 2887, ts: "2026-12-20T05:29:35Z", why: "schematic-warm job solves the schematic once per run" },
     { series: "ready-tests", pr: 2941, ts: "2026-12-21T16:39:48Z", why: "make ready runs no unit tests" },
     { series: null, pr: 3040, ts: "2026-12-22T13:16:25Z", why: "platform filter on the page; no time moved" },
-    { series: null, pr: 3041, ts: "2026-12-22T13:51:44Z", why: "T2 filled gaps in the feed; no time moved" }
+    { series: null, pr: 3041, ts: "2026-12-22T13:51:44Z", why: "T2 filled gaps in the feed; no time moved" },
+    { series: null, pr: 3047, ts: "2026-12-22T14:00:00Z", why: "T7 added this list; no time moved" }
   ];
   /* The cut of a series (or "id:kind", or "station:name") at a time: its newest row not later than then, or null. */
   function cutFor(id, kind, at) {
