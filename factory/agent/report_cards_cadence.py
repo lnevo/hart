@@ -12,7 +12,7 @@ import shutil
 import subprocess
 import sys
 import time
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any
@@ -25,6 +25,25 @@ PENDING = "daily-pr.json"  # why: the PR the daily run opened and has not yet ha
 RETRY_S = 3 * 3600  # why: a failed daily run is tried again after 3 hours, not every minute of the cron
 # why: R62: a run of a main commit counts when main moved past it at most this long ago (a run takes about 5 minutes)
 MAIN_MOVED_S = 30 * 60
+# why: desk 14:51: a measure at an older main commit still counts when no merge since touched what the card reads,
+# why: so a docs-only merge does not throw away a 20-minute UX run. UX reads the served site, which is the tracked
+# why: www/ (the site build writes every input's pages into it), its own ux_* scripts and rubrics and the facts
+# why: register. A card not listed reads the whole tree (wiki, docs, code), so it gets no such leeway.
+CARD_INPUTS: dict[str, tuple[str, ...]] = {
+    "ux": ("www/", ":(glob)factory/agent/ux_*", "factory/data/site_facts.csv", "factory/data/site_sources.csv"),
+}
+
+
+def card_inputs(cards: Iterable[str]) -> tuple[str, ...] | None:
+    # why: the paths all the recorded cards read; None when one of them reads the whole tree
+    got: list[str] = []
+    for card in cards:
+        if card not in CARD_INPUTS:
+            return None
+        got += [p for p in CARD_INPUTS[card] if p not in got]
+    return tuple(got) or None
+
+
 HAND_EVERY_DAYS = 31
 # why: the owner set the first hand check for the end of December; with none logged it is due from then
 HAND_FIRST_DUE = date(2026, 12, 31)
@@ -102,12 +121,16 @@ def daily_cards(out: Path) -> dict[str, Any] | None:
     return got if isinstance(got, dict) and isinstance(got.get("cards"), dict) else None
 
 
-def off_main(repo: Path, commit: str, run: Run = subprocess.run, now: float | None = None) -> str | None:
+def off_main(
+    repo: Path, commit: str, run: Run = subprocess.run, now: float | None = None, inputs: Sequence[str] | None = None
+) -> str | None:
     # why: R62 counts only a run of main: the origin/main tip, or a commit on origin/main's first-parent line that
     # why: main moved past less than MAIN_MOVED_S ago, so a run of about 5 minutes is not voided by a merge during it.
     # why: a worktree's own commits (also once merged: they are not on the first-parent line) and an older main
     # why: commit (a stale tree) do not count. The measures read the working tree, so uncommitted or untracked files
     # why: make it not a run of main either. Returns why the run is off main, or None; a git failure is a reason.
+    # why: with inputs (card_inputs), a main commit main moved past long ago still counts when no change since it
+    # why: touches them
     def git(*args: str) -> str | None:
         try:
             done = run(["git", *args], cwd=repo, capture_output=True, text=True, check=False, timeout=60)
@@ -133,7 +156,20 @@ def off_main(repo: Path, commit: str, run: Run = subprocess.run, now: float | No
     if git("merge-base", "--is-ancestor", full, tip) is None:
         return f"{commit} is not on origin/main"
     log = git("log", "--first-parent", "--format=%H %P %ct", f"{full}..{tip}")
-    return _moved_past(commit, full, (log or "").splitlines(), time.time() if now is None else now)
+    late = _moved_past(commit, full, (log or "").splitlines(), time.time() if now is None else now)
+    return _unless_untouched(late, inputs, lambda paths: git("diff", "--name-only", full, tip, "--", *paths))
+
+
+MOVED_PAST = ", and the merges since touch what the card reads"
+
+
+def _unless_untouched(
+    late: str | None, inputs: Sequence[str] | None, diff: Callable[[Sequence[str]], str | None]
+) -> str | None:
+    # why: an older main commit still counts when the diff since it names none of the inputs (a failed diff is None)
+    if late and inputs and late.endswith(MOVED_PAST) and diff(inputs) == "":
+        return None
+    return late
 
 
 def _moved_past(commit: str, full: str, after: Sequence[str], now: float) -> str | None:
@@ -143,7 +179,7 @@ def _moved_past(commit: str, full: str, after: Sequence[str], now: float) -> str
         return f"{commit} is not on origin/main's first-parent line (a branch commit merged into main)"
     ago = now - int(moved[-1])
     if ago > MAIN_MOVED_S:
-        return f"{commit} is {len(after)} main commit(s) behind origin/main, moved past {int(ago // 60)} min ago"
+        return f"{commit} is {len(after)} main commit(s) behind origin/main, moved past {int(ago // 60)} min ago{MOVED_PAST}"
     return None
 
 

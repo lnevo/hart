@@ -206,7 +206,7 @@ class SameDay(unittest.TestCase):
             order.append("write")
             return v2.Recorded([], [])
 
-        def check(*_a: object) -> None:
+        def check(*_a: object, **_kw: object) -> None:
             order.append("check")
 
         rec = {"provenance": {"commit": "fix1"}, "cards": {"code": {"value": 9.5, "letter": "A", "incomplete": []}}}
@@ -333,6 +333,19 @@ class OffMainRealTree(unittest.TestCase):
         later = time.time() + cadence.MAIN_MOVED_S + 60
         got = cadence.off_main(self.tree, self.head, now=later) or ""
         self.assertIn("1 main commit(s) behind origin/main", got)
+
+    def test_an_older_commit_counts_for_a_card_whose_inputs_no_later_merge_touched(self) -> None:
+        # why: a docs-only merge long after a UX run leaves it standing; a www/ merge or a whole-tree card does not
+        self.merge_on_main("notes.md")
+        later = time.time() + cadence.MAIN_MOVED_S + 60
+        ux = cadence.card_inputs(["ux"])
+        self.assertIsNone(cadence.off_main(self.tree, self.head, now=later, inputs=ux))
+        self.assertIsNone(cadence.card_inputs(["ux", "project"]))
+        self.assertIn("touch what the card reads", cadence.off_main(self.tree, self.head, now=later) or "")
+        (self.src / "www").mkdir()
+        self.merge_on_main("www/page.html")
+        got = cadence.off_main(self.tree, self.head, now=later, inputs=ux) or ""
+        self.assertIn("2 main commit(s) behind origin/main", got)
 
     def test_a_worktree_commit_does_not_count_even_once_merged_into_main(self) -> None:
         own = self.commit_on(self.tree, "own.txt")
