@@ -49,7 +49,7 @@ Left open:
 - `wiki/report-cards.md` still describes the old agent content pass for Facts sourced and Value to readers; a docs-keeper job.
 - An optional `unit_decls.py` line so `test_ux_facts` reruns when the register, `ux_content.toml` or `www/briefing/index.html` change.
 - Facts worded differently across pages: #3064 gave the mast pairs and the dates one wording each, so nothing is open here. The register lists only the pages that agree.
-- `visitor-ho-scale` quoted the home lede before its editorial rewording; its text now matches the lede, so the register scores facts 127 of 127 and value 16 of 16 (ux-faults-1222).
+- `visitor-ho-scale` quoted the home lede before its approved rewording; its text now matches the lede word for word, so the register scores facts 127 of 127 and value 16 of 16 (ux-faults-1222).
 - 21 facts' pages do not list their source (reported only under UF-1b).
 
 ## Retro
