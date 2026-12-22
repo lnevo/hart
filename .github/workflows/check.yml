@@ -81,18 +81,23 @@ jobs:
           [ -n "$run" ] || { echo "pull request #$number: no passing check run for its last commit $head"; exit 0; }
           echo "pull request #$number: run $run"
           echo "run=$run" >> "$GITHUB_OUTPUT"
-      # A push looks its tree up (factory/ci/green_tree.py lookup): only a `passed:` line takes the passed path;
-      # no record, a record it does not trust or a failed lookup prints none, and the push takes its path.
+          echo "head=$head" >> "$GITHUB_OUTPUT"
+      # A push looks its tree up (factory/ci/green_tree.py lookup): only a `passed:` line takes the passed path. It
+      # trusts a record from the merged pull request's run above or from a push run on main, no other run (a branch's
+      # run runs that branch's own check.yml); no record, an untrusted one or a failed lookup takes the push's path.
       - name: What changed
         id: kind
         env:
           GH_TOKEN: ${{ github.token }}
+          PR_RUN: ${{ steps.merged.outputs.run }}
+          PR_HEAD: ${{ steps.merged.outputs.head }}
         run: |
           set -euo pipefail
           echo "tree=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
           hit=""
           if [ "$GITHUB_EVENT_NAME" = push ]; then
-            hit="$(python3 factory/ci/green_tree.py lookup --repo "$GITHUB_REPOSITORY" --github-output "$GITHUB_OUTPUT")" || hit=""
+            hit="$(python3 factory/ci/green_tree.py lookup --repo "$GITHUB_REPOSITORY" --pr-run "${PR_RUN:-}" \
+              --pr-head "${PR_HEAD:-}" --github-output "$GITHUB_OUTPUT")" || hit=""
           fi
           case "$hit" in
             passed:*) line="$hit" ;;

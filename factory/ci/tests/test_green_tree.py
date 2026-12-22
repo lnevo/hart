@@ -25,6 +25,7 @@ TREE = "a" * 40
 OTHER = "a" * 39 + "b"
 BASE = "c" * 40
 RUN_ID = 42
+PR_HEAD = "f" * 40
 
 
 def record(kind: str = "full", **over: object) -> dict:
@@ -38,6 +39,9 @@ def record(kind: str = "full", **over: object) -> dict:
 def run(**over: object) -> dict:
     base = {
         "id": RUN_ID,
+        "event": "pull_request",
+        "head_branch": "agent/claude/x",
+        "head_sha": PR_HEAD,
         "path": ".github/workflows/check.yml",
         "status": "completed",
         "conclusion": "success",
@@ -51,8 +55,10 @@ def artifact(tree: str = TREE, **over: object) -> dict:
     return {"id": 7, "name": green_tree.artifact_name(tree), "expired": False, "workflow_run": {"id": RUN_ID}, **over}
 
 
-def push(tree: str = TREE, parent: str = BASE, trust_gated: bool = False) -> green_tree.Push:
-    return green_tree.Push(REPO, tree, parent, trust_gated)
+def push(
+    tree: str = TREE, parent: str = BASE, trust_gated: bool = False, pr_run: int | None = RUN_ID
+) -> green_tree.Push:
+    return green_tree.Push(REPO, tree, parent, trust_gated, pr_run, PR_HEAD)
 
 
 class RecordKind(unittest.TestCase):
@@ -103,6 +109,25 @@ class Judge(unittest.TestCase):
             with self.subTest(name):
                 self.assertIsNotNone(green_tree.judge(record(), r, artifact(), push()))
 
+    def test_an_unmerged_branchs_run_is_never_trusted(self) -> None:
+        other = run(id=RUN_ID + 5, head_sha="1" * 40)
+        rec = record(run_id=RUN_ID + 5)
+        self.assertIn("neither", green_tree.judge(rec, other, artifact(), push()) or "")
+        self.assertIn("neither", green_tree.judge(record(), run(), artifact(), push(pr_run=None)) or "")
+
+    def test_the_merged_run_must_have_run_the_merged_head(self) -> None:
+        why = green_tree.judge(record(), run(head_sha="1" * 40), artifact(), push())
+        self.assertIn("not the merged pull request's head", why or "")
+
+    def test_a_record_from_another_run_id_is_refused(self) -> None:
+        self.assertIsNotNone(green_tree.judge(record(run_id=RUN_ID + 1), run(), artifact(), push()))
+
+    def test_a_push_run_on_main_is_trusted_and_on_another_branch_is_not(self) -> None:
+        main = run(event="push", head_branch="main", head_sha="2" * 40)
+        self.assertIsNone(green_tree.judge(record(), main, artifact(), push(pr_run=None)))
+        other = run(event="push", head_branch="dev", head_sha="2" * 40)
+        self.assertIsNotNone(green_tree.judge(record(), other, artifact(), push(pr_run=None)))
+
     def test_a_bad_record_never_counts(self) -> None:
         bad = {
             "not json object": ["x"],
@@ -134,7 +159,8 @@ class Lookup(unittest.TestCase):
             return got
 
         out, err = io.StringIO(), io.StringIO()
-        argv = ["lookup", "--repo", REPO, "--tree", TREE, "--parent-tree", BASE] + ["--trust-gated"] * trust_gated
+        argv = ["lookup", "--repo", REPO, "--tree", TREE, "--parent-tree", BASE, "--pr-run", str(RUN_ID)]
+        argv += ["--pr-head", PR_HEAD] + ["--trust-gated"] * trust_gated
         with (
             mock.patch.object(green_tree, "gh_json", gh_json),
             mock.patch.object(green_tree, "download", download),
@@ -158,7 +184,7 @@ class Lookup(unittest.TestCase):
 
     def test_a_bad_newer_record_falls_back_to_a_good_older_one(self) -> None:
         newer = artifact(id=9, workflow_run={"id": 43})
-        runs = {43: run(id=43), RUN_ID: run()}
+        runs = {43: run(id=43, event="push", head_branch="main"), RUN_ID: run()}
         files = {43: green_tree.LookupFailed("no such artifact"), RUN_ID: record()}
         _, out, err = self.lookup([artifact(), newer], runs, files)
         self.assertTrue(out.startswith("passed: run 42 "), (out, err))

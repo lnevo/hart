@@ -36,6 +36,19 @@ class Push(NamedTuple):
     tree: str
     parent_tree: str
     trust_gated: bool
+    pr_run: int | None = None
+    pr_head: str = ""
+
+
+def trusted_writer(run: dict, push: Push) -> str | None:
+    # why: a pull_request run runs its branch's own check.yml, so only the merged PR's run or main's push run is trusted
+    if run.get("event") == "push" and run.get("head_branch") == "main":
+        return None
+    if push.pr_run is not None and run.get("id") == push.pr_run and run.get("event") == "pull_request":
+        if push.pr_head and run.get("head_sha") == push.pr_head:
+            return None
+        return f"run {run.get('id')} ran head {run.get('head_sha')}, not the merged pull request's head {push.pr_head}"
+    return f"run {run.get('id')} ({run.get('event')} on {run.get('head_branch')}) is neither the merged pull request's run {push.pr_run} nor a push to main"
 
 
 class LookupFailed(Exception):
@@ -83,7 +96,7 @@ def judge_run(run: dict, artifact: dict, push: Push) -> str | None:
         return f"run {run.get('id')} is not {WORKFLOW} of {push.repo} (head {head})"
     if run.get("status") != "completed" or run.get("conclusion") != "success":
         return f"run {run.get('id')} is {run.get('status')}/{run.get('conclusion')}, not a completed success"
-    return None
+    return trusted_writer(run, push)
 
 
 def judge(record: object, run: dict, artifact: dict, push: Push) -> str | None:
@@ -176,7 +189,8 @@ def cmd_lookup(a: argparse.Namespace) -> int:
     try:
         tree = a.tree or git("rev-parse", "HEAD^{tree}")
         parent = a.parent_tree or git("rev-parse", "HEAD^1^{tree}")
-        rec, why = lookup(Push(a.repo, tree, parent, TRUST_GATED or a.trust_gated))
+        pr_run = int(a.pr_run) if a.pr_run else None
+        rec, why = lookup(Push(a.repo, tree, parent, TRUST_GATED or a.trust_gated, pr_run, a.pr_head))
     except LookupFailed as e:
         print(f"::warning::the passed-tree lookup failed, the push takes its path: {e}", file=sys.stderr)
         return 0
@@ -208,6 +222,8 @@ def main(argv: list[str] | None = None) -> int:
     k.add_argument("--repo", required=True)
     k.add_argument("--tree", default="")
     k.add_argument("--parent-tree", default="")
+    k.add_argument("--pr-run", default="", help="the merged pull request's passing run (plan's merged step)")
+    k.add_argument("--pr-head", default="", help="the merged pull request's head SHA")
     k.add_argument("--trust-gated", action="store_true", help="count gated records (tests; TRUST_GATED in CI)")
     k.add_argument("--github-output", type=Path)
     a = ap.parse_args(argv)
