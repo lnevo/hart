@@ -119,7 +119,7 @@ def parse_line(line: str) -> Run | None:
         # why: make ready's tests run and load columns, then a detail of k=v words (lane H2); build_times_feed.py reads them
         del cols[8:]
     if len(cols) == 8:
-        cols.pop()  # why: the via column (2026-12-14), read by trim_catches.py
+        cols.pop()  # why: the via column (2026-12-14), once read by the retired trim_catches.py
     if len(cols) == 7:
         cols.pop()  # why: the worktree column (2026-12-11); a line from before it has six
     if len(cols) != 6:

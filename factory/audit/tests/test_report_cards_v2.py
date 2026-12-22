@@ -70,7 +70,7 @@ class Score(unittest.TestCase):
         rubric, _ = v2.load()
         self.assertEqual({"boundary_baseline_rows", "foreign_test_lines"}, set(rubric["project"]["Reusable seams"]))
         # why: owner D1214-e747: Lean factory measures waste, not size
-        waste = {"checks_earning_share", "factory_unreached_files", "factory_helper_copies", "factory_path_edits"}
+        waste = {"factory_unreached_files", "factory_helper_copies", "factory_path_edits"}
         self.assertEqual(waste, set(rubric["project"]["Lean factory"]))
         # why: owner 12-13: CI feedback is the run's time only; a failed check that caught a problem costs nothing
         self.assertEqual({"ci_median_green_minutes"}, set(rubric["ax"]["CI feedback"]))
@@ -193,7 +193,6 @@ class TrimFigures(unittest.TestCase):
     ITEMS = {
         "baseline rows": "159",
         "F0-scope lines (Factory less the lines above)": "47,695",
-        "check steps with a catch in 60 days, a ruling, or younger than 60 days (F0 cache)": "53 of 54",
         "git() wrappers (factory/, .claude/hooks)": "4, 1",
         "main_checkout() copies (factory/, .claude/hooks)": "1, 2",
     }
@@ -203,7 +202,7 @@ class TrimFigures(unittest.TestCase):
         # why: copies past one per side: git 3 + 0, main_checkout 0 + 1
         self.assertEqual(
             {"foreign_test_lines": 5453.0, "boundary_baseline_rows": 159.0, "factory_helper_copies": 4.0,
-             "factory_f0_scope_over_bar": 47_695 / 45_000, "checks_earning_share": 53 / 54}, got)  # fmt: skip
+             "factory_f0_scope_over_bar": 47_695 / 45_000}, got)  # fmt: skip
 
     def test_a_factory_module_nothing_imports_or_names_is_unreached(self) -> None:
         files = ["factory/a/used.py", "factory/a/named.py", "factory/a/lone.py", "factory/a/tests/test_lone.py",
@@ -217,7 +216,7 @@ class TrimFigures(unittest.TestCase):
         self.assertEqual(["factory/a/lone.py"], got)
 
     def test_an_item_printed_as_not_measured_is_left_out(self) -> None:
-        items = {k: "not measured" for k in self.ITEMS}
+        items = dict.fromkeys(self.ITEMS, "not measured")
         self.assertEqual({}, m2.trim_figures(items, None, 45_000))
 
 
