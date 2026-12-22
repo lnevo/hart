@@ -1,13 +1,12 @@
 #!/usr/bin/env hart-python
-"""Remove agent worktrees whose PR is merged, or that hold nothing beyond origin/main: at session start and after
-`gh pr merge` (gh as the command word; is_merge). Each call first links the mirrors into a worktree (mirror_lines).
+"""Remove agent worktrees whose PR is merged, or that hold nothing beyond origin/main, at session start. At session
+start and after every Bash call it links the mirrors into a worktree (mirror_lines).
 
 Calls factory/agent/worktrees.py sweep, keeping the session's working and project directories. A merge done
 on GitHub is caught at the next session start. The sweep also covers the worktrees of the checked-out submodules
 (agent/* branches only). The sweep runs under TIMEOUT (keep it below the hook's own 60 s in
 .claude/settings.json); no removal starts and no submodule is looked at after BUDGET, which leaves each removal TIMEOUT - BUDGET seconds, so a long
 backlog waits for the next sweep, or `make housekeeping`, instead of being cut off mid-delete. At session start it
-removes the git config sections of the repo's old merge drivers (OLD_DRIVERS; one line names what it removed), and
 starts factory/repo/orient.py --short (claims and worktrees in progress, no network) and factory/agent/lanes.py status
 --short (lanes from PR bodies, coordinator and ETA warnings) beside the sweep. Their lines come first in the
 session context; it reads the worktrees while the sweep runs, so it may list one the sweep then removes. At session
@@ -25,7 +24,6 @@ import importlib.util
 import json
 import os
 import re
-import shlex
 import signal
 import subprocess
 import sys
@@ -57,8 +55,6 @@ WORKTREES_SCRIPT = "factory/agent/worktrees.py"
 SESSION_SCRIPT = "factory/agent/session_line.py"
 OWED_SCRIPT = "factory/agent/owed.py"
 LOG = ".claude/logs/worktree-sweep.log"  # the last sweep's full lines (gitignored), overwritten each run
-# the merge drivers the repo once set in the shared git config (.gitattributes and tools/ops/merge_drivers.py are gone)
-OLD_DRIVERS = ("hand-tables", "pipeline-map", "pipeline-map-page")
 # why: merge by TOML entry for the files .gitattributes names; a branch without the script merges by line
 DRIVER_NAME = "toml-entries"
 DRIVER = (
@@ -76,9 +72,6 @@ DRIVERS = (
     (CSV_DRIVER_NAME, "merge by CSV row, sorted", CSV_DRIVER, "factory/agent/csv_rows_merge.py"),
 )
 CONFIG_TIMEOUT = 5  # seconds for each git config call
-SEPARATORS = ";&|()<>\n"  # shell punctuation that ends one command and starts the next
-MERGE = re.compile(r"(^|[;&|\n]\s*)gh\s+pr\s+merge\b")  # fallback for a command shlex cannot split
-ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
 MAIN_CHECKOUT = "The main checkout is read-only: start work with make wt TOPIC=<topic>"
 
 
@@ -87,45 +80,6 @@ def agent_script(project: str, rel: str) -> Path:
     new = Path(project) / rel
     old = Path(project) / rel.replace("factory/agent/", "tools/agent/", 1)
     return old if not new.exists() and old.exists() else new
-
-
-def is_merge(command: str) -> bool:
-    """True when a command in `command` (split by shlex at ;, &&, ||, |, parentheses, redirects and newlines) is
-    `gh pr merge ...`: gh as the command word (after any VAR=value, env and command words), pr and merge as its
-    first arguments (after any -R/--repo value). The words inside a quoted argument, such as grep "gh pr merge", do
-    not count, and # starts no comment (shlex would drop the rest of the input). A command with unbalanced quotes
-    falls back to MERGE. Known extra sweeps: a quoted separator such as echo "&&" gh pr merge, and a heredoc line
-    that reads gh pr merge."""
-    lexer = shlex.shlex(command, posix=True, punctuation_chars=SEPARATORS)
-    lexer.whitespace = lexer.whitespace.replace("\n", "")
-    lexer.whitespace_split = True
-    lexer.commenters = ""
-    try:
-        tokens = list(lexer)
-    except ValueError:
-        return bool(MERGE.search(command))
-    words: list[str] = []
-    for token in [*tokens, ";"]:
-        if token and all(c in SEPARATORS for c in token):
-            if gh_args(words)[:2] == ["pr", "merge"]:
-                return True
-            words = []
-        else:
-            words.append(token)
-    return False
-
-
-def gh_args(words: list[str]) -> list[str]:
-    """The arguments of one command when its command word is gh, past gh's -R/--repo flag; [] for any other."""
-    words = list(words)
-    while words and (ASSIGNMENT.match(words[0]) or words[0] in ("env", "command")):
-        words.pop(0)
-    if not words or os.path.basename(words[0]) != "gh":
-        return []
-    args = words[1:]
-    while args and (args[0] in ("-R", "--repo") or args[0].startswith("--repo=")):
-        args = args[1:] if "=" in args[0] else args[2:]
-    return args
 
 
 def main() -> int:
@@ -137,19 +91,19 @@ def main() -> int:
     cwd = data.get("cwd") or os.getcwd()
     project = os.environ.get("CLAUDE_PROJECT_DIR") or cwd
     linked = mirror_lines(project, cwd)
-    if event == "PostToolUse" and not is_merge(data.get("tool_input", {}).get("command", "")):
+    if event != "SessionStart":
         if linked:
             print(json.dumps({"hookSpecificOutput": {"hookEventName": event, "additionalContext": linked[0]}}))
         return 0
     # why: first, so make clear-session sees the cleared line and the recap before a slow sweep (its wait is 30 s)
-    named = session_line(project, data) if event == "SessionStart" else []
-    context = linked + (old_drivers_line(project) + driver_line(project) if event == "SessionStart" else [])
-    orient = start_orient(project, cwd) if event == "SessionStart" else None
-    prune = start_prune(project) if event == "SessionStart" else None
-    lanes = start_lanes(project) if event == "SessionStart" else None
-    reconciled = start_reconcile(project) if event == "SessionStart" else None
-    unlanded = start_unlanded(project) if event == "SessionStart" else None
-    context += start_inflight(project) if event == "SessionStart" else []
+    named = session_line(project, data)
+    context = linked + driver_line(project)
+    orient = start_orient(project, cwd)
+    prune = start_prune(project)
+    lanes = start_lanes(project)
+    reconciled = start_reconcile(project)
+    unlanded = start_unlanded(project)
+    context += start_inflight(project)
     swept = sweep_lines(project, cwd)
     pruned = prune_lines(*prune) if prune is not None else Lines([], [])
     if reconciled is not None:
@@ -161,10 +115,9 @@ def main() -> int:
     if orient is not None:
         context = orient_lines(*orient) + context
     context += report(swept, pruned, Path(project) / LOG)
-    if event == "SessionStart":
-        context = bulletin_lines() + owed_lines(project) + named + clock_line() + main_checkout_line(cwd) + context
-        context += memory_line(memory_folder(project))
-    if context and event in ("PostToolUse", "SessionStart"):
+    context = bulletin_lines() + owed_lines(project) + named + clock_line() + main_checkout_line(cwd) + context
+    context += memory_line(memory_folder(project))
+    if context:
         print(
             json.dumps(
                 {
@@ -247,25 +200,6 @@ def mirror_lines(project: str, cwd: str) -> list[str]:
         return mirrors.link_for(cwd)
     except Exception as err:  # why: this hook never blocks; a failed link is one line and the next call retries
         return [f"Mirror links (media/) not made in {cwd}: {err}"]
-
-
-def old_drivers_line(project: str) -> list[str]:
-    """Remove the merge.<driver> sections of OLD_DRIVERS from the git config at `project` (a section not there, or a
-    git that fails, is skipped). One line naming the sections removed, or none."""
-    removed = []
-    for name in OLD_DRIVERS:
-        try:
-            done = subprocess.run(
-                ["git", "-C", project, "config", "--remove-section", f"merge.{name}"],
-                capture_output=True,
-                text=True,
-                timeout=CONFIG_TIMEOUT,
-            )
-        except (OSError, subprocess.SubprocessError):
-            continue
-        if done.returncode == 0:
-            removed.append(f"merge.{name}")
-    return [f"Removed the old merge driver settings from git config: {', '.join(removed)}"] if removed else []
 
 
 def driver_line(project: str) -> list[str]:

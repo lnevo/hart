@@ -1147,24 +1147,12 @@ links = [
 ]
 
 [[node]]
-id = ".claude/hooks/edit_fastcheck.py"
-label = "edit_fastcheck.py"
-kind = "generator"
-status = "live"
-path = ".claude/hooks/edit_fastcheck.py"
-desc = "PostToolUse hook after Edit, Write and MultiEdit; warns and never blocks, exits 0 with nothing on stderr, adds nothing to CI. After a .py file or factory_ceiling.csv it runs check_factory_ceiling.py (about 1 s): a Factory file that grew with no row fails ready the same way. After a .md file or a skills or agents file it runs check_agent_docs.py (about 1.5 s). check_boundaries.py is not covered (about 11 s, reads every tracked file). A failing check is a warning in Claude's context; a check that cannot run is skipped. Each run is a line (time, check, status, seconds, file) in .claude/logs/edit_fastcheck.log; --report prints the checks and their time per save."
-links = [
-  { to = "factory/audit/check_factory_ceiling.py", label = "runs after a .py edit" },
-  { to = "factory/audit/check_agent_docs.py", label = "runs after a .md edit" },
-]
-
-[[node]]
 id = ".claude/hooks/worktree_sweep.py"
 label = "worktree_sweep.py"
 kind = "generator"
 status = "live"
 path = ".claude/hooks/worktree_sweep.py"
-desc = "Hook at session start (also after a compaction) and after gh pr merge: at session start the first line names the session (factory/agent/session_line.py), which a /clear leaves the model without, followed on a /clear of a session that ran make clear-ready by its handover (clear_session.recap), then the clock line of eta_nudge.py; worktree sweep and progress prune as one summary line; lane status with coordinator and ETA warnings; at session start reconcile.py beside the sweep (25 s, gh 8 s; one line counting the rows it closed and the ETAs it cleared, none when it wrote nothing); memory folder check; sets merge.toml-entries and merge.csv-rows in the shared git config (DRIVERS, the drivers .gitattributes names for the rulings and map TOML and for boundaries_baseline.csv; one line for each it set). After every Bash call and at session start it links the main checkout's mirrors (media/) into the worktree it runs in."
+desc = "Hook at session start (also after a compaction): the first line names the session (factory/agent/session_line.py), which a /clear leaves the model without, followed on a /clear of a session that ran make clear-ready by its handover (clear_session.recap), then the clock line of eta_nudge.py; worktree sweep and progress prune as one summary line; lane status with coordinator and ETA warnings; at session start reconcile.py beside the sweep (25 s, gh 8 s; one line counting the rows it closed and the ETAs it cleared, none when it wrote nothing); memory folder check; sets merge.toml-entries and merge.csv-rows in the shared git config (DRIVERS, the drivers .gitattributes names for the rulings and map TOML and for boundaries_baseline.csv; one line for each it set). After every Bash call and at session start it links the main checkout's mirrors (media/) into the worktree it runs in."
 links = [
   { to = "factory/agent/worktrees.py", label = "runs sweep" },
   { to = "factory/agent/toml_entry_merge.py", label = "sets it as the merge.toml-entries driver" },
