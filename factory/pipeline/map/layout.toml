@@ -1064,9 +1064,7 @@ kind = "generator"
 status = "live"
 path = "jmri/build/schematic/le_tables.py"
 desc = "Module of build_layout_le.py: puts the Layout Editor panel into the tables, retires the yard ladder, checks every bound name is a base bean and the block numbers match block_numbering.csv."
-links = [
-  { to = "jmri/build/schematic/sync_signals.py", label = "imports" },
-]
+links = []
 
 [[node]]
 id = "jmri/layouts/hart/data/speed_by_step_2026-11-08.csv"
@@ -3090,7 +3088,7 @@ label = "check_wiring_crosswalk"
 kind = "generator"
 status = "live"
 path = "jmri/build/schematic/check_wiring_crosswalk.py"
-desc = "Audit: each physical mast head matches wiring.csv; staging and main/upper heads match mast csvs and tables.xml."
+desc = "Audit: each physical mast head matches wiring.csv; every level's masts in tables.xml (hidden masts too) match masts.csv by system name, user name, class and heads."
 links = [
   { to = "jmri/build/schematic/check_layout_runner.py", label = "run by" },
 ]

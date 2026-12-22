@@ -14,7 +14,13 @@ head (hartlib.layout.wiring.digicon_rows gives its pins, IH number and mast). Th
 - a wired head's comment disagrees with its node, signal and port list;
 - a wiring row's system_name, packed (node x 100 + uid) and topic disagree.
 
-Hidden virtual masts (IF$vsm) carry no wiring and are not checked. The main and upper levels' masts stand on
+Every level's masts and heads in tables.xml must also be the ones masts.csv gives (mast_problems; this replaced
+sync_signals.py --check, 2026-12-21): each mast whose user name is a mast name of any level (level_masts.MAST_USER,
+hidden bumper masts included) is in masts.csv with the same system name and class (VirtualSignalMast for IF$vsm,
+SignalHeadSignalMast otherwise), each masts.csv mast is in tables.xml, each of its heads is defined under its user
+name, and no head named as a mast's head (level_masts.HEAD_USER) is left on no masts.csv mast.
+
+Hidden virtual masts (IF$vsm) carry no wiring and are not checked against wiring.csv. The main and upper levels' masts stand on
 virtual heads named from their user names (IH:HART:C3:108R_Top; hartlib.layout.level_masts) while their plant is a draft:
 they are not in the wiring plan yet, so each must carry exactly the heads masts.csv gives it, and no wired
 head is theirs.
@@ -36,6 +42,7 @@ sys.path[:0] = [
 from hartlib.layout import level_masts  # noqa: E402
 from hartlib.layout import paths  # noqa: E402
 from hartlib.layout import tables  # noqa: E402
+from hartlib.layout import tables_build  # noqa: E402
 from hartlib.layout import wiring  # noqa: E402
 from hartlib.layout.railroad_facts import FactsError  # noqa: E402
 
@@ -223,6 +230,74 @@ def problems(wiring_rows: list[dict[str, str]], tables_root: ET.Element) -> list
     return out
 
 
+def mast_class(system_name: str) -> str:
+    """The class a mast of this system name is written with (tables_build)."""
+    if system_name.startswith("IF$vsm:"):
+        return tables_build.VIRTUAL_MAST_CLASS
+    return tables_build.MAST_CLASS
+
+
+def named_masts(tables_root: ET.Element) -> tuple[dict[str, ET.Element], list[str]]:
+    """({user name: mast} of the masts whose user name is a mast name of any level, problems): a user name two
+    masts share is a problem."""
+    have: dict[str, ET.Element] = {}
+    out: list[str] = []
+    for el in tables.masts(tables_root):
+        user = tables.user_name(el)
+        if not level_masts.MAST_USER.fullmatch(user or ""):
+            continue
+        if user in have:
+            out.append(f"{user}: two masts in tables.xml share this user name")
+            continue
+        have[user] = el
+    return have, out
+
+
+def mast_row_problems(user: str, el: ET.Element, r: dict | None) -> list[str]:
+    """One mast-named mast of tables.xml against its masts.csv row `r` (None: no row)."""
+    if r is None:
+        return [f"{user}: in tables.xml, not in {MASTS.name}"]
+    out = []
+    sn, cls = tables.system_name(el), mast_class(r["system_name"])
+    if sn != r["system_name"]:
+        out.append(f"{user}: system name {sn} in tables.xml, {r['system_name']} in {MASTS.name}")
+    if el.get("class") != cls:
+        out.append(f"{user}: class {el.get('class')}, {MASTS.name} gives {cls}")
+    return out
+
+
+def head_problems(rows: list[dict], tables_root: ET.Element) -> list[str]:
+    """masts.csv's heads in tables.xml: each defined under its user name; no head-named head on no masts.csv mast."""
+    heads = {tables.system_name(h): tables.user_name(h) for h in tables.signal_heads(tables_root)}
+    used = {h for r in rows for h, _u in r["heads"]}
+    out = [
+        f"{r['mast']}: head {h} ({user}) missing from tables.xml"
+        if h not in heads
+        else f"{r['mast']}: head {h} is {heads[h]!r} in tables.xml, {user!r} in {MASTS.name}"
+        for r in rows
+        for h, user in r["heads"]
+        if heads.get(h) != user
+    ]
+    out += [
+        f"{h} ({user}): head in tables.xml on no {MASTS.name} mast"
+        for h, user in heads.items()
+        if h not in used and level_masts.HEAD_USER.fullmatch(user or "")
+    ]
+    return out
+
+
+def mast_problems(rows: list[dict], tables_root: ET.Element) -> list[str]:
+    """Every level's masts and heads in tables.xml against masts.csv's `rows` (level_masts.read): a mast-named mast
+    missing, extra, or with another system name or class; a masts.csv head missing or under another user name; a
+    head-named head on no masts.csv mast."""
+    want = {r["mast"]: r for r in rows}
+    have, out = named_masts(tables_root)
+    for user, el in have.items():
+        out += mast_row_problems(user, el, want.get(user))
+    out += [f"{user}: in {MASTS.name}, missing from tables.xml" for user in want.keys() - have.keys()]
+    return sorted(out + head_problems(rows, tables_root))
+
+
 def main() -> int:
     tables_xml = paths.TABLES_XML
     for p in (paths.WIRING, tables_xml):
@@ -231,17 +306,23 @@ def main() -> int:
             return 2
     try:
         rows = wiring.digicon_rows()
-        found = problems(rows, tables.read(tables_xml))
+        root = tables.read(tables_xml)
+        found = problems(rows, root)
+        mast_rows = level_masts.read(MASTS)
+        found += mast_problems(mast_rows, root)
     except (WiringError, FactsError) as e:
         print(f"FAIL: wiring.csv: {e}")
         return 1
     n_heads = len(load_wiring(rows))
     if found:
-        print(f"FAIL: {len(found)} signal head(s) disagree with wiring.csv")
+        print(f"FAIL: {len(found)} signal head or mast problem(s) against wiring.csv or masts.csv")
         for line in found:
             print(f"  - {line}")
         return 1
-    print(f"OK: {n_heads} wired heads match tables.xml (IH number, mast, comment)")
+    print(
+        f"OK: {n_heads} wired heads match tables.xml (IH number, mast, comment); "
+        f"{len(mast_rows)} masts follow {MASTS.name} (system name, user name, class, heads)"
+    )
     return 0
 
 
