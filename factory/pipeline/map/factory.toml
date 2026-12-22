@@ -1940,18 +1940,7 @@ label = "trim_score.py"
 kind = "generator"
 status = "live"
 path = "factory/audit/trim_score.py"
-desc = "make trim-score: the 17 definition-of-done criteria of wiki/projects/repo-trim.md, each with today's value and its target. Reads the tracked Python's line counts by domains.toml domain, wiki/rulings.toml, checks.toml, boundaries_baseline.csv, the AGENTS.md files, the code report card, git log, factory_since_f0.csv with the F0 commit's line counts (criterion 12); and the T0 measurements in ~/.cache/hart/trim/t0/ (coverage.md, redundant.csv). A criterion with no data prints not measured; writes nothing."
-
-[[node]]
-id = "factory/audit/trim_factory.py"
-label = "trim_factory.py"
-kind = "generator"
-status = "live"
-path = "factory/audit/trim_factory.py"
-desc = "Criterion 14 of make trim-score (repo-trim F0): each checks.toml step with its catch count from ~/.cache/hart/trim/f0/catches.json and the rulings that name it (check:<step> or tool:<its script>), the retire candidates (no catch, no ruling, D9), each factory/ folder's change days in 28 (paths renamed since read under today's name) and the plugin candidates (at most 4 change days and no import of HART beyond hartlib.root)."
-links = [
-  { to = "factory/audit/trim_score.py", label = "imported" },
-]
+desc = "make trim-score: the 16 definition-of-done criteria (14, checks earn their place, retired with Q10 of the audit) of wiki/projects/repo-trim.md, each with today's value and its target. Reads the tracked Python's line counts by domains.toml domain, wiki/rulings.toml, checks.toml, boundaries_baseline.csv, the AGENTS.md files, the code report card, git log, factory_since_f0.csv with the F0 commit's line counts (criterion 12); and the T0 measurements in ~/.cache/hart/trim/t0/ (coverage.md, redundant.csv). A criterion with no data prints not measured; writes nothing."
 
 [[node]]
 id = "factory/audit/trim_since_f0.py"
@@ -1962,17 +1951,6 @@ path = "factory/audit/trim_since_f0.py"
 desc = "Criterion 12 of make trim-score (repo-trim E1): reads factory_since_f0.csv and the F0 commit's line counts, sums each row's growth capped at the file's real growth, and reports a row whose file is gone, is not Factory non-test code, has a bad number or claims more than the real growth."
 links = [
   { to = "factory/audit/trim_score.py", label = "imported" },
-]
-
-[[node]]
-id = "factory/audit/trim_catches.py"
-label = "trim_catches.py"
-kind = "generator"
-status = "live"
-path = "factory/audit/trim_catches.py"
-desc = "Run by hand for repo-trim F0: catches per check step over 60 days. There is no catch log, so it reads GitHub: every pull_request run and every push run on main (a week per query, the API's 1,000-run cap), the jobs of each failed `check` run and the logs of its failed check.sh jobs (the \"--- <job> FAILED\" lines), cached in ~/.cache/hart/trim/f0/. A catch is a step that failed on a branch whose next push changed a file the step reads (its script, inputs, outputs, quiet_inputs, programs in checks.toml; the branch's own commits, first parent, no merges). Writes catches.json; --offline recomputes it from the cache."
-links = [
-  { to = "factory/audit/trim_factory.py", label = "catches.json" },
 ]
 
 [[node]]
@@ -2182,7 +2160,7 @@ label = "housekeeping.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/housekeeping.py"
-desc = "make housekeeping (hourly launchd agent, make housekeeping-install), the land job after a merge, and make land-wait once it saw the merge (housekeeping.py landed: the sweep from the main checkout, keeping only the caller's folder, so the landing session's own worktree goes once it has left it): worktree sweep, progress prune, merged local branches deleted with git branch -d, and the main checkout (where hooks run from) fast-forwarded to origin/main when it is on main with no tracked changes and no commit of its own (anything else is one line; a failed fetch or fast-forward makes make housekeeping exit 1, never the land); make housekeeping then runs the weekly Dependabot batch when due (dependabot_batch.py --due --land --log; a dry run lists it only) and owner_notify.py check (--dry-run with DRY=1). The sweep runs with --json: its lines are printed as before and its entries saved to ~/.cache/hart/housekeeping/sweep.json (not on a dry run) for owner_notify.py check. main_state gives orient its line about the main checkout."
+desc = "make housekeeping (hourly, from the owner's cron), the land job after a merge, and make land-wait once it saw the merge (housekeeping.py landed: the sweep from the main checkout, keeping only the caller's folder, so the landing session's own worktree goes once it has left it): worktree sweep, progress prune, merged local branches deleted with git branch -d, and the main checkout (where hooks run from) fast-forwarded to origin/main when it is on main with no tracked changes and no commit of its own (anything else is one line; a failed fetch or fast-forward makes make housekeeping exit 1, never the land); make housekeeping then runs the weekly Dependabot batch when due (dependabot_batch.py --due --land --log; a dry run lists it only) and owner_notify.py check (--dry-run with DRY=1). The sweep runs with --json: its lines are printed as before and its entries saved to ~/.cache/hart/housekeeping/sweep.json (not on a dry run) for owner_notify.py check. main_state gives orient its line about the main checkout."
 links = [
   { to = "factory/agent/dependabot_batch.py", label = "weekly batch" },
   { to = "factory/agent/worktrees.py", label = "runs sweep" },

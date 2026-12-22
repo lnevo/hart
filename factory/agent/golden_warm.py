@@ -258,7 +258,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "start":
         print(start(ROOT, args.rev))
         return 0
-    # why: SIGTERM (launchd, logout) as SystemExit, so run_slot kills the build's group before the warm lock goes
+    # why: SIGTERM (a stop, logout) as SystemExit, so run_slot kills the build's group before the warm lock goes
     signal.signal(signal.SIGTERM, lambda *_a: sys.exit(143))
     try:
         code, said = queue(ROOT, args.rev) if args.cmd == "queue" else (0, [warm(ROOT, args.rev)])
