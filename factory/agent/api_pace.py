@@ -386,15 +386,15 @@ def _running(base: Path, now: datetime, skip: str | None = None) -> dict[str, fl
         queued = _queued_name(item)
         if skip is not None and skip in (item.stem, queued):
             continue
-        paired = False
+        # why: the earliest result of the name that began at or after the move, running or finished, so an older file
+        # why: whose job ended does not take the running result of a later file
+        picks = []
         for rows in (began, ended):
             key = queued if queued in rows else item.stem
-            match = next((r for r in sorted(rows.get(key, [])) if r[0] >= moved - LAUNCH_SLACK), None)
-            if match:
-                rows[key].remove(match)
-                paired = True
-                break
-        if paired:
+            picks += [(r, rows[key]) for r in rows.get(key, []) if r[0] >= moved - LAUNCH_SLACK]
+        if picks:
+            match, rows = min(picks, key=lambda pick: pick[0])
+            rows.remove(match)
             continue
         try:
             data = json.loads(item.read_text(encoding="utf-8"))
