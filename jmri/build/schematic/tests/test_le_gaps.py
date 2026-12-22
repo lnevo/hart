@@ -69,6 +69,11 @@ class PinnedGaps(unittest.TestCase):
         with self.assertRaisesRegex(B.BuildError, "no le_title_clear"):
             B.pinned_gaps({}, 3, None)
 
+    def test_a_bad_le_title_clear_stops(self) -> None:
+        for bad in ("8", -10, True, float("nan")):
+            with self.subTest(bad=bad), self.assertRaisesRegex(B.BuildError, "le_title_clear must be a number"):
+                B.pinned_gaps({"le_gaps": [133, 67]}, 3, bad)
+
     def test_the_live_page_pins_two_gaps(self) -> None:
         import json
 

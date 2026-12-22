@@ -397,6 +397,8 @@ def pinned_gaps(page: Mapping[str, Any], n: int, clear: Any) -> list[float] | No
         if gaps is not None:
             raise BuildError(f"{GAPS_KEY} is set and le_title_clear is not: le_title_clear checks the gaps")
         raise BuildError(f"the page's preferences hold no le_title_clear, which sets the gaps ({GAPS_KEY})")
+    if isinstance(clear, bool) or not isinstance(clear, (int, float)) or not clear >= 0:
+        raise BuildError(f"le_title_clear must be a number of px, 0 or more, not {clear!r}")
     if gaps is None:
         return None
     if (
