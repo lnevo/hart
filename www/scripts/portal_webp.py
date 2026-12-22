@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import html
 import io
@@ -21,13 +22,14 @@ _IMG_DATA_SIZES = re.compile(r'\sdata-sizes="([^"]*)"')
 _WEBP_VARIANT_QUALITY = 72
 
 
-def save_webp(im, out: Path, **params) -> None:
+def webp_bytes(im, **params) -> bytes:
     from portal_photos import _jpeg_cache
 
     cache = _jpeg_cache()
     if cache is None:
-        im.save(out, "WEBP", **params)
-        return
+        buf = io.BytesIO()
+        im.save(buf, "WEBP", **params)
+        return buf.getvalue()
     import PIL
     from PIL import features
 
@@ -49,44 +51,111 @@ def save_webp(im, out: Path, **params) -> None:
             os.utime(store.path(k))
         except OSError:
             pass
-    out.write_bytes(data)
+    return data
+
+
+def save_webp(im, out: Path, **params) -> None:
+    out.write_bytes(webp_bytes(im, **params))
+
+
+# why: JOB 32 step 5. What a picture file yields (its size after the EXIF turn, its WebP, its WebP at a width) is a function of
+# why: its bytes, so each is kept by the file's hash and the code of this file; the file is decoded only when one is not
+# why: kept yet (decoding, turning and resizing every picture of every page was 2.3 of the 2.7 s a one-page edit cost).
+class _Picture:
+    def __init__(self, jpg: Path) -> None:
+        self.jpg = jpg
+        self.is_png = jpg.suffix.lower() == ".png"
+        self._base = f"{_code_key()}|{hashlib.sha256(jpg.read_bytes()).hexdigest()}|{int(self.is_png)}"
+        self._decoded = None
+
+    def _kept(self, kind: str, make) -> bytes:
+        from portal_photos import _jpeg_cache
+
+        cache = _jpeg_cache()
+        if cache is None:
+            return make()
+        store, k = fp.Cache(cache), hashlib.sha256(f"{self._base}|{kind}".encode()).hexdigest() + ".pic"
+        data = store.get(k)
+        if data is None:
+            data = make()
+            store.put(k, data)
+        else:
+            try:
+                os.utime(store.path(k))
+            except OSError:
+                pass
+        return data
+
+    def _decode(self):
+        from PIL import Image, ImageOps
+
+        if self._decoded is None:
+            with Image.open(self.jpg) as im:
+                if self.is_png and (getattr(im, "is_animated", False) or im.mode.startswith("I")):
+                    self._decoded = (None, {})
+                else:
+                    icc = im.info.get("icc_profile")
+                    out = ImageOps.exif_transpose(im).convert(
+                        "RGBA" if self.is_png and ("A" in im.getbands() or "transparency" in im.info) else "RGB"
+                    )
+                    self._decoded = (out, {"icc_profile": icc} if icc else {})
+        return self._decoded
+
+    def width(self) -> int:
+        # why: the width after the EXIF turn, 0 for a picture that gets no WebP
+        make = lambda: json.dumps(self._size()).encode()  # noqa: E731
+        return json.loads(self._kept("size", make))["width"]
+
+    def _size(self) -> dict:
+        out = self._decode()[0]
+        return {"width": out.width if out is not None else 0}
+
+    def full(self) -> bytes:
+        return self._kept("full", lambda: self._encode(None))
+
+    def at(self, width: int) -> bytes:
+        return self._kept(f"w{width}", lambda: self._encode(width))
+
+    def _encode(self, width: int | None) -> bytes:
+        from PIL import Image
+
+        out, extra = self._decode()
+        quality = {"lossless": True} if self.is_png else {"quality": _WEBP_VARIANT_QUALITY if width else 78}
+        if width:
+            out = out.resize((width, round(out.height * width / out.width)), Image.LANCZOS)
+        return webp_bytes(out, method=6, **quality, **extra)
+
+
+@functools.cache
+def _code_key() -> str:
+    import PIL
+    from PIL import features
+
+    h = hashlib.sha256(Path(__file__).read_bytes())
+    h.update(f"|{PIL.__version__}|{features.version('webp')}".encode())
+    return h.hexdigest()
 
 
 def _responsive_picture(tag: str, ref: str, jpg: Path, widths: re.Match, made: dict) -> str:
-    from PIL import Image, ImageOps
-
     sizes = _IMG_DATA_SIZES.search(tag)
     plain = _IMG_DATA_SIZES.sub("", _IMG_WIDTHS.sub("", tag))
     webp = jpg.with_suffix(".webp")
-    is_png = jpg.suffix.lower() == ".png"
-    with Image.open(jpg) as im:
-        if is_png and (getattr(im, "is_animated", False) or im.mode.startswith("I")):
-            return ""
-        icc = im.info.get("icc_profile")
-        out = ImageOps.exif_transpose(im).convert(
-            "RGBA" if is_png and ("A" in im.getbands() or "transparency" in im.info) else "RGB"
-        )
-    save = {"lossless": True} if is_png else {"quality": 78}
-    extra = {"icc_profile": icc} if icc else {}
-    wanted = [w for w in sorted({int(n) for n in re.findall(r"\d+", widths.group(1))}) if w < out.width * 0.9]
+    pic = _Picture(jpg)
+    width = pic.width()
+    if not width:  # why: an animated or 16-bit PNG gets no WebP
+        return ""
+    wanted = [w for w in sorted({int(n) for n in re.findall(r"\d+", widths.group(1))}) if w < width * 0.9]
     if not wanted or (webp.exists() and jpg not in made):
         return ""
     if jpg not in made:
-        save_webp(out, webp, method=6, **save, **extra)
+        webp.write_bytes(pic.full())
     entries = []
     for w in wanted:
-        small = out.resize((w, round(out.height * w / out.width)), Image.LANCZOS)
         name = jpg.with_name(f"{jpg.stem}-{w}.webp")
         if jpg not in made or not name.exists():  # why: another page may ask for a width this build has not made yet
-            save_webp(
-                small,
-                name,
-                method=6,
-                **({"lossless": True} if is_png else {"quality": _WEBP_VARIANT_QUALITY}),
-                **extra,
-            )
+            name.write_bytes(pic.at(w))
         entries.append(f"{html.escape(Path(ref).with_name(name.name).as_posix())} {w}w")
-    entries.append(f"{html.escape(Path(ref).with_suffix('.webp').as_posix())} {out.width}w")
+    entries.append(f"{html.escape(Path(ref).with_suffix('.webp').as_posix())} {width}w")
     made[jpg] = max(jpg.stat().st_size - webp.stat().st_size, 0)
     attr = f' sizes="{sizes.group(1)}"' if sizes else ""
     return f'<picture><source type="image/webp" srcset="{", ".join(entries)}"{attr}>{plain}</picture>'
@@ -117,28 +186,15 @@ def _plain_webp(jpg: Path, made: dict[Path, int]) -> None:
     # why: made[jpg] is the bytes saved, 0 when WebP did not pay or an author's WebP already stands there
     if jpg in made:
         return
-    from PIL import Image, ImageOps
-
     webp = jpg.with_suffix(".webp")
     if webp.exists():  # a WebP already in the tree is the author's: never overwrite or delete it
         made[jpg] = 0
         return
-    with Image.open(jpg) as im:
-        icc = im.info.get("icc_profile")
-        is_png = jpg.suffix.lower() == ".png"
-        if is_png and (getattr(im, "is_animated", False) or im.mode.startswith("I")):
-            made[jpg] = 0
-            return
-        out = ImageOps.exif_transpose(im).convert(
-            "RGBA" if is_png and ("A" in im.getbands() or "transparency" in im.info) else "RGB"
-        )
-        save_webp(
-            out,
-            webp,
-            method=6,
-            **({"lossless": True} if is_png else {"quality": 78}),
-            **({"icc_profile": icc} if icc else {}),
-        )
+    pic = _Picture(jpg)
+    if not pic.width():  # why: an animated or 16-bit PNG gets no WebP
+        made[jpg] = 0
+        return
+    webp.write_bytes(pic.full())
     gain = jpg.stat().st_size - webp.stat().st_size
     if gain < jpg.stat().st_size * 0.15:
         webp.unlink()
