@@ -15,8 +15,9 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/agent")
+hartlib.root.use("factory/agent", "factory/audit")
 import run_progress  # noqa: E402
+import scan_cache  # noqa: E402
 import timed_run  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -29,10 +30,20 @@ class TimedRun(unittest.TestCase):
         self.dir = Path(tmp.name)
         self.log = self.dir / "log.tsv"
 
+    def fill(self, base: Path, *checks: str) -> Path:
+        # why: each check's cache file as check_habits.py and check_boundaries.py save it, so a key that drifts from
+        # why: scan_cache.ScanCache fails here
+        for name in checks:
+            cache = scan_cache.ScanCache(name, ROOT / f"factory/audit/check_{name}.py", folder=base / f"scan-{name}")
+            cache.used = {"some/file.py": {"n": 1}}
+            cache.save()
+        return base
+
     def run_script(self, *cmd: str, cache: str | None = None, **extra: str) -> subprocess.CompletedProcess[str]:
+        # why: cache is HART_CACHE_DIR, the shared cache folder whose scan caches make static's mode reads
         env = {**os.environ, "HART_STEP_TIMINGS_LOG": str(self.log), **extra}
-        if cache is not None:
-            env["SCHEMATIC_CACHE"] = cache
+        env.pop("SCHEMATIC_CACHE", None)
+        env["HART_CACHE_DIR"] = cache if cache is not None else str(self.dir / "no-cache")
         return subprocess.run(
             [sys.executable, str(ROOT / "factory/agent/timed_run.py"), "static", "run", "--", *cmd],
             capture_output=True,
@@ -42,11 +53,9 @@ class TimedRun(unittest.TestCase):
         )
 
     def test_a_run_adds_one_row_with_its_mode_and_passes_the_exit_code(self) -> None:
-        full = self.dir / "cache"
-        full.mkdir()
-        (full / "x").write_text("1", encoding="utf-8")
+        full = self.fill(self.dir / "cache", "habits", "boundaries")
         self.assertEqual(self.run_script(sys.executable, "-c", "pass", cache=str(full)).returncode, 0)
-        self.assertEqual(self.run_script(sys.executable, "-c", "raise SystemExit(3)", cache="").returncode, 3)
+        self.assertEqual(self.run_script(sys.executable, "-c", "raise SystemExit(3)").returncode, 3)
         rows = [line.split("\t") for line in self.log.read_text(encoding="utf-8").splitlines()]
         self.assertEqual(
             [(r[1], r[2], r[4], r[5]) for r in rows],
@@ -83,17 +92,28 @@ class TimedRun(unittest.TestCase):
         (self.dir / "file").write_text("not a folder", encoding="utf-8")
         self.assertEqual(self.run_script(sys.executable, "-c", "pass").returncode, 0)
 
-    def test_mode_is_cold_for_an_off_missing_or_empty_cache_else_warm(self) -> None:
-        empty = self.dir / "empty"
-        empty.mkdir()
-        self.assertEqual(
-            [timed_run.schematic_mode({"SCHEMATIC_CACHE": v}) for v in ("", str(self.dir / "none"), str(empty))],
-            ["cold"] * 3,
-        )
-        (empty / "f").write_text("1", encoding="utf-8")
-        self.assertEqual(timed_run.schematic_mode({"SCHEMATIC_CACHE": str(empty)}), "warm")
-        with mock.patch.object(timed_run.paths, "cache_dir", return_value=empty):
-            self.assertEqual(timed_run.schematic_mode({}), "warm")
+    def mode(self, base: Path) -> str:
+        with mock.patch.dict(os.environ, {"HART_CACHE_DIR": str(base)}):
+            return timed_run.static_mode()
+
+    def test_a_static_run_is_warm_only_when_both_scan_caches_hold_their_current_file(self) -> None:
+        self.assertEqual(self.mode(self.fill(self.dir / "both", "habits", "boundaries")), "warm")
+        self.assertEqual(self.mode(self.fill(self.dir / "one", "habits")), "cold")
+        self.assertEqual(self.mode(self.dir / "none"), "cold")
+
+    def test_a_full_schematic_cache_does_not_make_a_static_run_warm(self) -> None:
+        base = self.dir / "a"
+        (base / "schematic").mkdir(parents=True)
+        (base / "schematic" / "a.pickle").write_text("1", encoding="utf-8")
+        self.assertEqual(self.mode(base), "cold")
+
+    def test_an_older_keys_file_is_cold_after_the_check_changed(self) -> None:
+        base = self.fill(self.dir / "a", "habits", "boundaries")
+        (base / "scan-habits" / ("0" * 64)).write_text("{}", encoding="utf-8")
+        for current in (base / "scan-habits").iterdir():
+            if current.name != "0" * 64:
+                current.unlink()
+        self.assertEqual(self.mode(base), "cold")
 
     def test_make_static_runs_check_sh_through_it(self) -> None:
         out = subprocess.run(
