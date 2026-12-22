@@ -11,6 +11,7 @@ from __future__ import annotations
 import html
 import json
 import re
+from collections.abc import Callable
 from html.parser import HTMLParser
 from pathlib import Path
 from xml.sax.saxutils import escape
@@ -81,9 +82,9 @@ def skipped(text: str) -> bool:
     return p.skip
 
 
-def unclassified(pages: dict[Path, str], data: dict) -> list[str]:
+def unclassified(pages: dict[Path, str], data: dict, is_skipped: Callable[[str], bool] = skipped) -> list[str]:
     """Pages with content of their own that no rule covers; pass only the pages to be published."""
-    return sorted(rel.as_posix() for rel, text in pages.items() if not skipped(text) and rule_for(rel, data) is None)
+    return sorted(rel.as_posix() for rel, text in pages.items() if not is_skipped(text) and rule_for(rel, data) is None)
 
 
 _BLOCKS = {"p", "div", "section", "article", "footer", "nav", "table", "figure", "aside", "header", "main"}

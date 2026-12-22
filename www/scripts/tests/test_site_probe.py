@@ -1,3 +1,4 @@
+import json
 import sys
 import tempfile
 import unittest
@@ -161,6 +162,20 @@ class SiteBuildFixture(base.FullBuild):
             self.build_into, edits, Path(self._tmp.name) / "work", ignore=("assets/search/", "search-index.json")
         )
         self.assertEqual(got, {e.path.as_posix(): [] for e in edits})
+
+    def test_a_stale_saved_fact_makes_the_incremental_tree_differ_and_the_probe_says_so(self):
+        # why: the probe is the audit of the fact store; a saved fact that no longer matches its page must show up
+        def break_facts(dest: Path, full: bool) -> None:
+            if dest.name == "incremental":
+                facts = Path(self._tmp.name) / "cache/page-facts.json"
+                data = json.loads(facts.read_text(encoding="utf-8"))
+                data["facts"] = {k: [True, None, []] for k in data["facts"]}  # why: every page now "skipped"
+                facts.write_text(json.dumps(data), encoding="utf-8")
+            self.build_into(dest, full)
+
+        edit = site_probe.Edit(self.portal / "about/index.html", site_probe.append_line)
+        got = site_probe.probe(break_facts, [edit], Path(self._tmp.name) / "work2", ignore=("assets/search/",))
+        self.assertTrue(got[edit.path.as_posix()], "a stale fact went unseen")
 
 
 for _name in [n for n in dir(base.FullBuild) if n.startswith("test_")]:
