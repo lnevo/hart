@@ -26,7 +26,7 @@ set -euo pipefail
 STEP_QUIT_WAIT="${HART_MAC_LAUNCH_QUIT_WAIT:-20}"
 DRY="${DRY:-0}"
 CATS_PROCESS='java .*cats\.apps\.Crandic'
-PANELPRO_PROCESS='java .*apps\.PanelPro\.PanelPro'
+OTHER_JMRI_PROCESS='java .*(apps\.gui3\.dp3\.DecoderPro3|apps\.DecoderPro|apps\.DispatcherPro)'
 TABLES_REL="jmri/layouts/hart/output/tables.xml"
 unset HART_GUARD_JMRI_RUNNING   # why: a hook override left in the owner's shell must not hide a running JMRI here
 
@@ -63,9 +63,12 @@ process_running() {
 quit_panelpro() {
   local deadline=$((SECONDS + STEP_QUIT_WAIT)) helper
   jmri_up || { echo "PanelPro is not running"; return 0; }
-  # why: osascript's tell starts an application that is not running; DecoderPro alone would start PanelPro here
-  process_running "$PANELPRO_PROCESS" \
-    || stop "a JMRI application other than PanelPro is running (DecoderPro or DispatcherPro): quit it first"
+  # why: osascript's tell starts an application that is not running, so it is sent only while the shared pattern
+  # (HART_JMRI_APP) matches and neither CATS nor another JMRI app does: then the match is PanelPro
+  if process_running "$OTHER_JMRI_PROCESS" || process_running "$CATS_PROCESS"; then
+    stop "CATS or a JMRI application other than PanelPro is running (DecoderPro or DispatcherPro): quit it first"
+  fi
+  process_running "$HART_JMRI_APP" || { echo "PanelPro is not running"; return 0; }
   echo "Quitting PanelPro (never storing; waiting up to ${STEP_QUIT_WAIT} s)"
   # why: osascript waits for the quit's reply, which a Store dialog holds back; it runs aside and is stopped after
   osascript -e 'tell application "PanelPro" to quit' >/dev/null 2>&1 &
@@ -122,7 +125,7 @@ main() {
   if cats_running; then
     stop "CATS is running (or the check cannot tell): quit CATS first"
   fi
-  if jmri_up && ! process_running "$PANELPRO_PROCESS"; then
+  if process_running "$OTHER_JMRI_PROCESS"; then
     stop "a JMRI application other than PanelPro is running (DecoderPro or DispatcherPro): quit it first"
   fi
   branch="$(git -C "$ROOT" symbolic-ref --short -q HEAD || true)"

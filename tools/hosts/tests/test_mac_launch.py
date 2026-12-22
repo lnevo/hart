@@ -42,8 +42,8 @@ FAKE_PGREP = """\
 pattern="${@: -1}"
 if [[ "$pattern" == *PanelPro* && "$pattern" == *Crandic* ]]; then
   [[ -f "$FAKE_STATE/panelpro" || -f "$FAKE_STATE/cats" || -f "$FAKE_STATE/decoderpro" ]] && exit 0
-elif [[ "$pattern" == *PanelPro* ]]; then
-  [[ -f "$FAKE_STATE/panelpro" ]] && exit 0
+elif [[ "$pattern" == *DecoderPro* ]]; then
+  [[ -f "$FAKE_STATE/decoderpro" ]] && exit 0
 elif [[ "$pattern" == *Crandic* ]]; then
   [[ -f "$FAKE_STATE/cats" ]] && exit 0
 fi
