@@ -25,8 +25,7 @@ A deploy or `--dry-run` to the Pi or Windows stops before any ssh when the commi
 When to wait for a run still going (owner decision D1214-1fbf, `tools/hosts/deploy/ci_wait.py`):
 
 - A real deploy to the Pi or Windows waits for the commit's push run to finish, saying so every two minutes, then stops if it ended red. A run still going after `HART_CI_WAIT_MINUTES` (30) stops the deploy: `STOP: main's push run ... is still in_progress after 30 min`. No run after 90 seconds, or GitHub not answering, does not block. `python3 tools/hosts/deploy/ci_wait.py --commit $(git rev-parse HEAD)` waits the same way without deploying.
-- The website deploys itself after a land: once main's own run passes and the merge changed `www/` outside `tests/`, the land job runs `deploy_hartrailroad.sh` (owner decision D1222-2def, `factory/agent/land_site.py`). The Pi and Windows are never deployed that way. A commit that only changes tests under a listed folder does not count as a live change (`live_paths.py`).
-- A dry run never waits. Windows waits too since D1222-9584: `make land` returns at the merge, before main's run ends.
+- A dry run never waits. Windows waits too, because `make land` returns at the merge, before main's run ends.
 - The website deploy waits only when the commits since its last deploy (the manifest's commit) change one of the kinds in `tools/hosts/deploy/site_wait.py`: the deploy script or its gate, code that builds pages or data, server config (`.htaccess`, headers, redirects, robots, sitemap), or a new data feed. Wording, CSS, images, page HTML, docs, the wiki and media never wait. With no record of the last deploy it waits. It prints `site wait: waiting for` or `not waiting for`, with the paths.
 
 ## G2: the Pi's unpulled files
@@ -70,6 +69,8 @@ The gate's `tables.xml` regeneration (`build_tables.py --check`, G4) is skipped 
 ## Website deploy details
 
 `www/scripts/deploy_hartrailroad.sh` builds with `prepare_site.py`, checks links with `check_portal_build.py`, then rsyncs with `--delete`. The build needs the gitignored originals in `media/` and `ops/car-cards/`; only the main checkout has them, and `make wt` links both into a new worktree. Without them photos are stripped and the run stops at the `--require-mirrors` check, which `--force` does not skip. It also needs `ops/hart-ops/operator_logos/`, a real rsync on the Mac (`brew install rsync`) or `HART_WEB_HOST` and `HART_WEB_DOCROOT` (values in the owner's private notes, `private/web-server/` in the main checkout only). It has the G0c main-red check before the build and the upload. It needs no owner go per deploy (R78), and the operating flag does not apply to it: the script reads no flag. Untracked files are not published; uncommitted changes only give a warning.
+
+The website deploys itself after a land: once main's push run passes and the merge changed `www/` outside `tests/`, the land job runs `deploy_hartrailroad.sh` (owner decision D1222-2def, `factory/agent/land_site.py`). The Pi and Windows are never deployed that way. Test files do not make a layout deploy due (`live_paths.py`).
 
 ## Sources
 
