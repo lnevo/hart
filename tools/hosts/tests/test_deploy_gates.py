@@ -18,7 +18,7 @@ MAP, in the order it runs (entry point = tools/hosts/sync_hart_package.sh):
     G1           preflight_hosts: one ssh no-op to each host named               needs: ssh (skipped by --dry-run, --stage-only)
     G2           the Pi's unpulled check (Operations Pro files, Store); pi_stop starts PanelPro again; only with
                  --pi; HART_DISCARD_PI_CHANGES=1 skips it. --check-only stops after it.
-    G3           audit_panel_contracts.py --strict                               needs: schematic-maps plugin
+    G3           audit_panel_contracts.py --strict (skipped like G4 on CI pass)  needs: schematic-maps plugin
     G4           build_tables.py --check (not on a redeploy, nor on a real host deploy that CI's full pass
                  covers: ci_pass.py); exit 3/2/other
     G5           disable_digicon_sml_in_tables.py --check
@@ -188,6 +188,29 @@ class G4TrustsCiPass(GateHarness):
         self.assertIn("ran G4: the CI pass check said no and gave no reason (exit 1)", done.stdout)
         self.assertIn("STOP: tables.xml is not what", done.stderr)
         self.assert_nothing_shipped(done)
+
+    def test_a_ci_pass_skips_the_panel_audit_too_and_asks_once(self) -> None:
+        for marker in ("ci_pass_skip", "fail_audit", "digicon_enabled"):
+            (self.tmp / marker).touch()
+        done = self.deploy("--pi", "--win")
+        self.assertIn("skipped G3: the same CI full pass covers the panel audit", done.stdout)
+        self.assertNotIn("stand-in: panel audit failed", done.stderr)
+        self.assertIn("STOP: a Digicon mast's Signal Mast Logic is stored enabled", done.stderr)
+        self.assert_nothing_shipped(done)
+        asks = (self.tmp / "ci_pass.log").read_text().splitlines()
+        self.assertEqual(1, len([a for a in asks if "--main-red" not in a]), asks)
+
+    def test_the_panel_audit_runs_when_ci_does_not_cover_the_run(self) -> None:
+        # why: a redeploy, a dry run and the Mac alone, each with a CI pass on offer, are not covered by it
+        for marker in ("ci_pass_skip", "fail_audit"):
+            (self.tmp / marker).touch()
+        for flags, redeploy in ((("--pi", "--win"), "0" * 40), (("--pi", "--win", "--dry-run"), ""), ((), "")):
+            with self.subTest(flags=flags, redeploy=bool(redeploy)):
+                self.env["HART_REDEPLOY_FROM"] = redeploy
+                done = self.deploy(*flags)
+                self.assertIn("stand-in: panel audit failed", done.stderr)
+                self.assertNotIn("skipped G3", done.stdout)
+                self.assert_nothing_shipped(done)
 
 
 class OnlyMergedCommitsShip(GateHarness):
