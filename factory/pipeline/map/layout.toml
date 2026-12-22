@@ -2004,14 +2004,6 @@ links = [
 ]
 
 [[node]]
-id = "jmri/build/schematic/audit_reads.py"
-label = "audit_reads.py"
-kind = "generator"
-status = "live"
-path = "jmri/build/schematic/audit_reads.py"
-desc = "Runs a script under a Python audit hook and prints the repo files it reads, writes or lists; for finding a step's inputs."
-
-[[node]]
 id = "cats/scripts/digicon_lib.py"
 label = "digicon_lib.py"
 kind = "generator"
