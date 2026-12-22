@@ -142,6 +142,19 @@ class Reading(unittest.TestCase):
         own = [{**listed[0], "lane": ["process-reset", "W4"]}]
         self.assertIn(("process-reset", "w4"), eta.merged(w4, own), "a note naming the lane's own PR still ends it")
 
+    def test_a_project_lanes_note_naming_a_one_off_pr_keeps_the_eta(self) -> None:
+        # why: a one-off PR carries U-<pr> of unowned; a project lane's "U-3080 merged #3080" names another lane's PR
+        w4 = [
+            note("11:00", "W4", minutes_ago=40),
+            ev("note", 5, project="process-reset", lane="W4", text="U-3080 merged #3080"),
+        ]
+        listed = [{"number": 3080, "state": "MERGED", "merged_at": NOW.isoformat(), "lane": ["unowned", "U-3080"]}]
+        unlined = [ev("merge", 20, pr=3080)]  # why: a make land merge with no Lane line maps to U-3080 of unowned
+        for name, evs, prs in (("listed", w4, listed), ("merge event", [*w4, *unlined], [])):
+            with self.subTest(name):
+                self.assertNotIn(("process-reset", "w4"), eta.merged(evs, prs))
+                self.assertEqual(["w4"], list(lanes.open_etas(evs, NOW, eta.merged(evs, prs))["process-reset"].lanes))
+
     def test_a_review_lanes_note_ends_it_when_the_listed_pr_carries_its_per_pr_row_or_parent_lane(self) -> None:
         # why: 2026-12-22, list: #3040 as U-3040, #3023 as U-audit-S1; T3 and U-audit-S1-2 noted "merged #N", still late
         at = (NOW - timedelta(minutes=20)).isoformat()

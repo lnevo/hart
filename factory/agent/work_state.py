@@ -314,11 +314,13 @@ def cached_prs() -> list[dict[str, Any]]:
 
 def foreign(owner: tuple[str, str] | None, key: tuple[str, str], number: int) -> bool:
     # why: "W3 merged #2098" on W4's note names another lane's PR, which ends W3, not W4 (HK-L7). A PR counts as
-    # another lane's only when it carries a distinct lane: not U-<pr> of unowned (the per-PR row of a PR with no
-    # Lane line, which review lanes such as T3 review) and not a parent whose id prefixes the lane's
+    # another lane's only when it carries a distinct lane: not U-<pr> of unowned for an unowned lane (the per-PR row
+    # of a PR with no Lane line, which review lanes such as T3 review) and not a parent whose id prefixes the lane's
     # (U-audit-S1 for its review lane U-audit-S1-2)
-    if owner is None or owner == key or owner == lane_key(events.UNOWNED, f"U-{number}"):
+    if owner is None or owner == key:
         return False
+    if owner == lane_key(events.UNOWNED, f"U-{number}"):
+        return key[0] != events.UNOWNED
     return not (owner[0] == key[0] and key[1].startswith(f"{owner[1]}-"))
 
 
