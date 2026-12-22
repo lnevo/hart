@@ -596,10 +596,7 @@ def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
         print(f"FAIL more comments than at the base: {line} ({WHY})")
     import tests_held
 
-    hartlib.root.use("factory/ci")
-    import trim_coverage
-
-    probes = tests_held.Probes(lambda: trim_coverage.held(root, base), lambda: tests_held.named_files(root, base))
+    probes = tests_held.Probes(lambda: tests_held.named_files(root, base))
     held = tests_held.problems(texts, was_texts, changed, source, probes)
     print("".join(f"FAIL {line}\n" for line in held), end="")
     if rises or grown or held:
