@@ -1,0 +1,218 @@
+#!/usr/bin/env hart-python
+"""The passed-tree record: ADR-042, amendment of 2026-12-22 (lane L3 of wiki/projects/ci-trim.md)."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+from typing import NamedTuple
+
+SCHEMA = 1
+PREFIX = f"green-tree-v{SCHEMA}-"
+FILE = "green-tree.json"
+WORKFLOW = ".github/workflows/check.yml"
+KINDS = ("full", "gated", "docs", "light")
+# why: gated records count only once lane L11 finds no miss by the selector or path_gate (ci-trim L3, pick A)
+TRUST_GATED = False
+LOOKED_AT = 5
+
+
+class Facts(NamedTuple):
+    path_kind: str
+    gate_skip: str
+    tree: str
+    base_tree: str
+    head_sha: str
+    run_id: str
+    event: str
+
+
+class Push(NamedTuple):
+    repo: str
+    tree: str
+    parent_tree: str
+    trust_gated: bool
+
+
+class LookupFailed(Exception):
+    pass
+
+
+def artifact_name(tree: str) -> str:
+    return PREFIX + tree
+
+
+def is_tree(value: object) -> bool:
+    return isinstance(value, str) and len(value) == 40 and all(c in "0123456789abcdef" for c in value)
+
+
+def record_kind(path_kind: str, gate_skip: str) -> str:
+    if path_kind == "full":
+        return "gated" if gate_skip.split() else "full"
+    if path_kind in ("docs", "light"):
+        return path_kind
+    raise ValueError(f"no record for the {path_kind!r} path")
+
+
+def make_record(f: Facts) -> dict:
+    if not (is_tree(f.tree) and is_tree(f.base_tree)):
+        raise ValueError(f"not a tree hash: {f.tree!r} or {f.base_tree!r}")
+    return {
+        "schema": SCHEMA,
+        "tree": f.tree,
+        "base_tree": f.base_tree,
+        "kind": record_kind(f.path_kind, f.gate_skip),
+        "skipped": sorted(f.gate_skip.split()),
+        "head_sha": f.head_sha,
+        "run_id": int(f.run_id),
+        "event": f.event,
+    }
+
+
+def judge_run(run: dict, artifact: dict, push: Push) -> str | None:
+    if artifact.get("expired"):
+        return "the artifact expired"
+    if artifact.get("name") != artifact_name(push.tree):
+        return f"the artifact is named {artifact.get('name')!r}"
+    head = (run.get("head_repository") or {}).get("full_name")
+    if run.get("path") != WORKFLOW or head != push.repo or (run.get("repository") or {}).get("full_name") != push.repo:
+        return f"run {run.get('id')} is not {WORKFLOW} of {push.repo} (head {head})"
+    if run.get("status") != "completed" or run.get("conclusion") != "success":
+        return f"run {run.get('id')} is {run.get('status')}/{run.get('conclusion')}, not a completed success"
+    return None
+
+
+def judge(record: object, run: dict, artifact: dict, push: Push) -> str | None:
+    if (why := judge_run(run, artifact, push)) is not None:
+        return why
+    if not isinstance(record, dict) or record.get("schema") != SCHEMA:
+        return f"the record is not a schema {SCHEMA} record"
+    if record.get("tree") != push.tree or record.get("run_id") != run.get("id"):
+        return f"the record names tree {record.get('tree')} of run {record.get('run_id')}"
+    kind = record.get("kind")
+    if kind not in KINDS:
+        return f"the record's kind is {kind!r}"
+    # why: path choice, path gate and ratchets all judge the diff from base_tree, so the push's parent must match
+    if record.get("base_tree") != push.parent_tree:
+        return f"the record's base {record.get('base_tree')} is not this push's parent tree {push.parent_tree}"
+    if kind == "gated" and not push.trust_gated:
+        return f"a gated record (skipped {' '.join(record.get('skipped') or [])}); gated records do not count yet"
+    return None
+
+
+def git(*args: str) -> str:
+    try:
+        return subprocess.run(["git", *args], check=True, capture_output=True, text=True).stdout.strip()
+    except (OSError, subprocess.CalledProcessError) as e:
+        raise LookupFailed(f"git {' '.join(args)}: {e}") from e
+
+
+def gh_json(path: str) -> dict:
+    try:
+        out = subprocess.run(["gh", "api", path], check=True, capture_output=True, text=True, timeout=60).stdout
+        return json.loads(out)
+    except (OSError, subprocess.SubprocessError, ValueError) as e:
+        raise LookupFailed(f"gh api {path}: {e}") from e
+
+
+def download(repo: str, run_id: int, name: str) -> object:
+    with tempfile.TemporaryDirectory() as d:
+        cmd = ["gh", "run", "download", str(run_id), "-R", repo, "-n", name, "-D", d]
+        try:
+            subprocess.run(cmd, check=True, capture_output=True, text=True, timeout=120)
+            return json.loads((Path(d) / FILE).read_text(encoding="utf-8"))
+        except (OSError, subprocess.SubprocessError, ValueError) as e:
+            raise LookupFailed(f"run {run_id}'s {name}: {e}") from e
+
+
+def lookup(push: Push) -> tuple[dict | None, list[str]]:
+    name = artifact_name(push.tree)
+    found = gh_json(f"repos/{push.repo}/actions/artifacts?name={name}&per_page=100").get("artifacts") or []
+    found = sorted(found, key=lambda a: a.get("id") or 0, reverse=True)[:LOOKED_AT]
+    why: list[str] = []
+    for artifact in found:
+        try:
+            run_id = int((artifact.get("workflow_run") or {}).get("id"))
+            run = gh_json(f"repos/{push.repo}/actions/runs/{run_id}")
+            reason = judge_run(run, artifact, push)
+            record = download(push.repo, run_id, name) if reason is None else None
+        except (LookupFailed, TypeError, ValueError) as e:
+            why.append(f"artifact {artifact.get('id')}: {e}")
+            continue
+        reason = reason or judge(record, run, artifact, push)
+        if reason is None and isinstance(record, dict):
+            return record, why
+        why.append(f"artifact {artifact.get('id')}: {reason}")
+    if not found:
+        why.append(f"no {name} artifact")
+    return None, why
+
+
+def cmd_record(a: argparse.Namespace) -> int:
+    rec = make_record(
+        Facts(
+            path_kind=a.kind,
+            gate_skip=a.skip,
+            tree=a.tree or git("rev-parse", "HEAD^{tree}"),
+            base_tree=a.base_tree or git("rev-parse", "HEAD^1^{tree}"),
+            head_sha=a.head_sha or git("rev-parse", "HEAD"),
+            run_id=a.run_id,
+            event=a.event,
+        )
+    )
+    a.out.write_text(json.dumps(rec, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    print(f"recorded tree {rec['tree']} ({rec['kind']}, base {rec['base_tree']}) as {artifact_name(rec['tree'])}")
+    if a.github_output:
+        with a.github_output.open("a", encoding="utf-8") as f:
+            f.write(f"name={artifact_name(rec['tree'])}\n")
+    return 0
+
+
+def cmd_lookup(a: argparse.Namespace) -> int:
+    try:
+        tree = a.tree or git("rev-parse", "HEAD^{tree}")
+        parent = a.parent_tree or git("rev-parse", "HEAD^1^{tree}")
+        rec, why = lookup(Push(a.repo, tree, parent, TRUST_GATED or a.trust_gated))
+    except LookupFailed as e:
+        print(f"::warning::the passed-tree lookup failed, the push takes its path: {e}", file=sys.stderr)
+        return 0
+    for line in why:
+        print(f"record not used: {line}", file=sys.stderr)
+    if rec is None:
+        return 0
+    if a.github_output:
+        with a.github_output.open("a", encoding="utf-8") as f:
+            f.write(f"green_run={rec['run_id']}\n")
+    print(f"passed: run {rec['run_id']} ({rec['event']}, {rec['kind']} path) passed tree {tree} on this base")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description="record a passing run's tree, or look a push's tree up")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    r = sub.add_parser("record", help="write this run's record")
+    r.add_argument("--kind", required=True, help="plan's path kind: full, docs or light")
+    r.add_argument("--skip", default="", help="the path gate's skipped job kinds (plan's gate_skip)")
+    r.add_argument("--run-id", required=True)
+    r.add_argument("--event", required=True)
+    r.add_argument("--out", type=Path, required=True)
+    r.add_argument("--tree", default="")
+    r.add_argument("--base-tree", default="")
+    r.add_argument("--head-sha", default="")
+    r.add_argument("--github-output", type=Path)
+    k = sub.add_parser("lookup", help="print `passed: ...` when a passing run recorded this tree on this base")
+    k.add_argument("--repo", required=True)
+    k.add_argument("--tree", default="")
+    k.add_argument("--parent-tree", default="")
+    k.add_argument("--trust-gated", action="store_true", help="count gated records (tests; TRUST_GATED in CI)")
+    k.add_argument("--github-output", type=Path)
+    a = ap.parse_args(argv)
+    return cmd_record(a) if a.cmd == "record" else cmd_lookup(a)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

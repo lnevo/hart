@@ -29,9 +29,11 @@ concurrency:
 # before the shards and saves the cache they restore; it gives no verdict.
 # A fall in the test count is a habits notice in the guards job (owner 12-20 Q5). `report-cards-warm` (a push to main only)
 # fills the caches pull requests restore; it is outside `check`'s needs and gives no verdict.
-# A push to main whose tree a merged pull request's passing run already checked (`check` uploads green-tree-<tree>)
-# takes the `passed` path: no guards, no shard, only the cache jobs. A push whose tree no run checked (main moved
-# after the pull request's run, or a direct push) takes the path changed_kind.py gives, as a pull request does.
+# A passing run records what it checked (`check` uploads green-tree-v1-<tree>, factory/ci/green_tree.py). A push to
+# main whose tree a passing run checked on the same base takes the `passed` path: no guards, no shard, only the cache
+# jobs whose keys are missing. A gated record counts only once green_tree.TRUST_GATED is on (ADR-042, 2026-12-22).
+# A push whose tree no run checked (main moved after the pull request's run, or a direct push) takes the path
+# changed_kind.py gives, as a pull request does.
 # The random-order run and its changed-line coverage are in nightly.yml, once a night on main.
 jobs:
   # Docs-only changes (factory/ci/changed_kind.py) run the quick docs checks and skip the full check.sh, the
@@ -48,15 +50,17 @@ jobs:
       gate_keep: ${{ steps.gate.outputs.keep }}
       schematic_hit: ${{ steps.schematic.outputs.cache-hit }}
       pr_run: ${{ steps.merged.outputs.run }}
+      green_run: ${{ steps.kind.outputs.green_run }}
+      tree: ${{ steps.kind.outputs.tree }}
+      cards_hit: ${{ steps.cards.outputs.cache-hit }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 2        # a pull request's merge commit and its first parent (the base): the changed paths
       # the plugin before the verdict: changed_kind.py reads the unit-job declarations, which load it
       - run: 'git -c url.https://github.com/.insteadOf=git@github.com: submodule update --init external/model-railroad-skills'
-      # A push of a merge: the passing pull_request run for the merged pull request's last commit, which the push run
-      # reads twice: its green-tree-<tree> artifact (the `passed` path below) and its cache artifacts (schematic-warm,
-      # report-cards-warm). Only a pull request from this repository counts, never a fork's (the schematic entries are
+      # A push of a merge: the passing pull_request run for the merged pull request's last commit, whose cache
+      # artifacts the push run reads (schematic-warm, report-cards-warm). Only a pull request from this repository counts, never a fork's (the schematic entries are
       # pickles, read back as code). A failed lookup is a warning and leaves the run empty: the push takes its path.
       - name: The merged pull request's run
         id: merged
@@ -77,19 +81,23 @@ jobs:
           [ -n "$run" ] || { echo "pull request #$number: no passing check run for its last commit $head"; exit 0; }
           echo "pull request #$number: run $run"
           echo "run=$run" >> "$GITHUB_OUTPUT"
+      # A push looks its tree up (factory/ci/green_tree.py lookup): only a `passed:` line takes the passed path;
+      # no record, a record it does not trust or a failed lookup prints none, and the push takes its path.
       - name: What changed
         id: kind
         env:
           GH_TOKEN: ${{ github.token }}
-          PR_RUN: ${{ steps.merged.outputs.run }}
         run: |
           set -euo pipefail
-          tree="$(git rev-parse 'HEAD^{tree}')"
-          if [ -n "${PR_RUN:-}" ] && gh run download "$PR_RUN" -R "$GITHUB_REPOSITORY" -n "green-tree-$tree" -D "$RUNNER_TEMP/green" 2>/dev/null; then
-            line="passed: pull request run $PR_RUN passed tree $tree; only the caches are saved"
-          else
-            line="$(git diff -z --no-renames --name-only HEAD^1 HEAD | python3 factory/ci/changed_kind.py -z --compare HEAD^1 --why)"
+          echo "tree=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
+          hit=""
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            hit="$(python3 factory/ci/green_tree.py lookup --repo "$GITHUB_REPOSITORY" --github-output "$GITHUB_OUTPUT")" || hit=""
           fi
+          case "$hit" in
+            passed:*) line="$hit" ;;
+            *) line="$(git diff -z --no-renames --name-only HEAD^1 HEAD | python3 factory/ci/changed_kind.py -z --compare HEAD^1 --why)" ;;
+          esac
           kind="${line%%:*}"
           echo "kind=$kind" >> "$GITHUB_OUTPUT"
           echo "changed paths take the $kind path (${line#*: })"
@@ -142,6 +150,24 @@ jobs:
         with:
           path: .cache/hart/schematic
           key: schematic-py${{ steps.python.outputs.python-version }}-${{ steps.pin.outputs.pin }}-${{ hashFiles('external/model-railroad-skills/plugins/schematic-maps/schematic/**', 'jmri/build/schematic/**', 'jmri/layouts/hart/data/**', 'jmri/layouts/hart/output/tables.xml') }}
+          lookup-only: true
+      # Whether report-cards-warm's key for this tree exists (a re-run, or a tree main already had): it then has
+      # nothing to add and skips. A failed lookup leaves cards_hit empty, and the job runs.
+      - name: Ruff pin
+        id: ruff
+        if: github.event_name == 'push' && steps.python.outcome == 'success'
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          pin="$(python3 factory/audit/check_ruff.py --pin)"
+          echo "pin=$pin" >> "$GITHUB_OUTPUT"
+      - id: cards
+        if: steps.ruff.outcome == 'success'
+        continue-on-error: true
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/report-cards
+          key: report-cards-${{ steps.ruff.outputs.pin }}-${{ steps.kind.outputs.tree }}
           lookup-only: true
   # One cold solve per run, not one per shard (lane JOB14 of wiki/projects/test-cleanup.md): when plan found no cache
   # under the exact key, this job restores the nearest one, adds a merged pull request's entries on a push, solves the
@@ -366,7 +392,7 @@ jobs:
   # and continue-on-error: a failure here costs the next pull request a cold cache, never a red run on main.
   report-cards-warm:
     needs: plan
-    if: ${{ !cancelled() && github.event_name == 'push' }}
+    if: ${{ !cancelled() && github.event_name == 'push' && needs.plan.outputs.cards_hit != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     continue-on-error: true
@@ -397,11 +423,11 @@ jobs:
           pin="$(python3 factory/audit/check_ruff.py --pin)"
           pip install "$pin"
           echo "pin=$pin" >> "$GITHUB_OUTPUT"
-      # the same key scheme as report-cards: a new ruff pin starts a new chain
+      # the same key scheme as report-cards (a new ruff pin starts a new chain), ending in the tree plan looked up
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/report-cards
-          key: report-cards-${{ steps.ruff.outputs.pin }}-${{ github.sha }}
+          key: report-cards-${{ steps.ruff.outputs.pin }}-${{ needs.plan.outputs.tree || github.sha }}
           restore-keys: report-cards-${{ steps.ruff.outputs.pin }}-
       # The merged pull request's entries (its report-cards job measured this tree when main had not moved): the
       # measure below then reads them instead of measuring each file again. Entries are keyed by blob and ruff pin.
@@ -675,7 +701,7 @@ jobs:
           CARDS: ${{ needs.report-cards.result }}
         run: |
           if [ "$KIND" = passed ]; then
-            echo "the passed path: pull request run ${{ needs.plan.outputs.pr_run }} passed this tree; plan $PLAN"
+            echo "the passed path: run ${{ needs.plan.outputs.green_run }} passed this tree on this base; plan $PLAN"
             [ "$PLAN" = success ] || exit 1
             exit 0
           fi
@@ -693,21 +719,23 @@ jobs:
             docs:success:skipped:success|light:success:skipped:success) echo "the $KIND path: no shard needed, the docs-light job passed" ;;
             *) echo "::error::not a pass: path '$KIND', plan $PLAN, shards $SHARDS, docs-light $DOCS_LIGHT"; exit 1 ;;
           esac
-      # The green record: this tree passed. The push run of the merge reads it and skips the checks when its tree is
-      # the same (main did not move after this run).
-      # why: a gated run (the path gate skipped unit jobs) checked less than a push runs, so it records no pass
+      # The green record (factory/ci/green_tree.py record): this tree passed on this base, on which path, and what the
+      # path gate skipped (a gated record). A push of the same tree on the same base reads it and runs no checks. After
+      # the verdict step, so a red or cancelled run never records; a run on the passed path and a fork's run record
+      # nothing.
       - name: Record this tree as passed
         id: green
-        if: success() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && needs.plan.outputs.gate_skip == ''
+        if: success() && env.KIND != 'passed' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
+        env:
+          GATE_SKIP: ${{ needs.plan.outputs.gate_skip }}
         run: |
-          set -euo pipefail
-          git rev-parse 'HEAD^{tree}' > "$RUNNER_TEMP/green-tree"
-          echo "tree=$(cat "$RUNNER_TEMP/green-tree")" >> "$GITHUB_OUTPUT"
+          python3 factory/ci/green_tree.py record --kind "$KIND" --skip "$GATE_SKIP" --run-id "$GITHUB_RUN_ID" \
+            --event "$GITHUB_EVENT_NAME" --out "$RUNNER_TEMP/green-tree.json" --github-output "$GITHUB_OUTPUT"
       - if: steps.green.outcome == 'success'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: green-tree-${{ steps.green.outputs.tree }}
-          path: ${{ runner.temp }}/green-tree
+          name: ${{ steps.green.outputs.name }}
+          path: ${{ runner.temp }}/green-tree.json
           retention-days: 7
           overwrite: true
       # Build-times recorder (lane H2 of wiki/projects/test-cleanup.md): the run's wall from its creation, the slowest
