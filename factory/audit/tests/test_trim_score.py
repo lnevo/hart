@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import csv
 import io
-import json
 import subprocess
 import sys
 import tempfile
@@ -110,7 +109,6 @@ FILES = {
     "archive/old.py": "o = 1\n" * 900,
 }
 RED = "proven-redundant tests left (T0 cache)"
-GRACE = "kept as younger than the 60-day window (no catch, no ruling)"
 
 
 class Fixture(unittest.TestCase):
@@ -325,73 +323,16 @@ class Cache(Fixture):
         got = self.values(ts.c7(self.f))
         self.assertEqual(got["line coverage per domain (T0 run)"], "layout 70.0%")
 
-    def test_the_f0_catches_name_the_retire_candidates(self) -> None:
-        name = "check steps with a catch in 60 days, a ruling, or younger than 60 days (F0 cache)"
-        self.assertEqual(self.values(ts.c14(self.f))[name], ts.NOT)
-        steps = (
-            '[[step]]\nname = "a"\ncmd = ["python3", "x.py"]\n[[step]]\nname = "b"\ncmd = []\n[[step]]\nname = "c"\n'
-        )
-        (self.root / "factory/pipeline/checks.toml").write_text(steps, encoding="utf-8")
-        (self.root / "wiki/rulings.toml").write_text(
-            '[[ruling]]\nid = "R1"\nenforcer = ["check:c"]\n', encoding="utf-8"
-        )
-        f0 = self.cache.parent / "f0"
-        f0.mkdir()
-        (f0 / "catches.json").write_text(json.dumps({"steps": {"a": {"catches": 2}, "b": {"catches": 0}}}), "utf-8")
-        got = self.values(ts.c14(self.f))
-        self.assertEqual(got[name], "2 of 3")
-        self.assertEqual(got["retire candidates (no catch, no ruling, older than 60 days)"], "b")
-        self.assertEqual(got[GRACE], ts.NOT)
-
-    def test_a_step_younger_than_the_window_is_kept_and_named(self) -> None:
-        self.commit_steps()
-        got = self.values(ts.c14(self.f))
-        self.assertEqual(
-            got["check steps with a catch in 60 days, a ruling, or younger than 60 days (F0 cache)"], "1 of 2"
-        )
-        self.assertEqual(got["retire candidates (no catch, no ruling, older than 60 days)"], "old")
-        self.assertEqual(got[GRACE], "young")
-        self.assertIn("re-measure 2027-01-25", ts.c14(self.f).items[2].target)
-
-    def test_a_shallow_clone_dates_no_step(self) -> None:
-        self.commit_steps()
-        clone = self.root.parent / "shallow"
-        subprocess.run(["git", "clone", "-q", "--depth", "1", self.root.as_uri(), str(clone)], check=True)
-        self.assertIsNone(ts.step_dates(clone))
-        self.assertEqual(ts.step_dates(self.root), {"old": "2026-09-01", "young": "2026-12-01"})
-
-    def commit_steps(self) -> None:
-        # why: the old step entered check.sh before the window and checks.toml after it; the young one only after
-        git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "x"]
-        steps = '[[step]]\nname = "old"\ncmd = ["python3", "jmri/a.py"]\n'
-        steps += '[[step]]\nname = "young"\ncmd = ["python3", "jmri/a.py"]\n'
-        for day, rel, text in (
-            ("2026-09-01", "earlier/check.sh", "run old python3 jmri/a.py\n" + "true\n" * 20),
-            ("2026-10-01", "factory/check.sh", None),
-            ("2026-12-01", "factory/pipeline/checks.toml", steps),
-        ):
-            subprocess.run(["git", "reset", "-q"], cwd=self.root, check=True)
-            (self.root / rel).parent.mkdir(parents=True, exist_ok=True)
-            if text is None:
-                subprocess.run(["git", "mv", "earlier/check.sh", rel], cwd=self.root, check=True)
-            else:
-                (self.root / rel).write_text(text, encoding="utf-8")
-                subprocess.run(["git", "add", rel], cwd=self.root, check=True)
-            subprocess.run([*git, f"--date={day}T12:00:00"], cwd=self.root, check=True)
-        self.f = ts.load(self.root, self.cache)
-        f0 = self.cache.parent / "f0"
-        f0.mkdir(exist_ok=True)
-        catches = {"generated": "2026-12-11T13:31:35+00:00", "days": 60, "steps": {}}
-        (f0 / "catches.json").write_text(json.dumps(catches), "utf-8")
-
 
 class Main(Fixture):
-    def test_it_prints_all_seventeen_criteria_each_with_a_target(self) -> None:
+    def test_it_prints_every_criterion_but_the_retired_14_each_with_a_target(self) -> None:
         with redirect_stdout(io.StringIO()) as out:
             self.assertEqual(ts.main(["--cache", str(self.cache)], root=self.root), 0)
         rows = out.getvalue().splitlines()
         heads = [row for row in rows if not row.startswith("    ")]
-        self.assertEqual([int(h.split(".")[0]) for h in heads], list(range(1, 18)))
+        self.assertEqual(
+            [int(h.split(".")[0]) for h in heads], [*range(1, 14), 15, 16, 17]
+        )  # why: 14, checks earn their place, left the scoreboard (owner Q10)
         self.assertTrue(all("(target: " in row for row in rows if row.startswith("    ")))
         self.assertIn("lines of test files importing only other domains (Core not counted): 2", out.getvalue())
 

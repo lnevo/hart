@@ -12,7 +12,6 @@ import sys
 import tomllib
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
-from datetime import date, timedelta
 from pathlib import Path
 
 sys.path[:0] = [
@@ -24,7 +23,6 @@ ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("factory/pipeline", "factory/audit")
 import domains
 import manifest_base
-import trim_factory
 import trim_since_f0
 from trim_since_f0 import SINCE_F0, SinceF0
 
@@ -65,11 +63,6 @@ CORE = "core"
 NOT_CORE = ("tools/hartlib/src/hartlib/film_pace.py", "tools/hartlib/src/hartlib/hand_tables.py")
 # why: the owner's answer Q2 (2026-12-11): imports of Core don't count, which left 6,652 lines to move
 FOREIGN_T0 = 6652
-# why: the owner's answer Q4 (2026-12-11): a step younger than F0's 60-day window is kept until that date
-REMEASURE = "2027-01-25"
-# why: a step dates from its first run line in check.sh or entry in checks.toml, under any earlier name of either
-STEP_FILES = ("factory/check.sh", "factory/pipeline/checks.toml")
-STEP_LINE = re.compile(r'^\+(?:name = "([\w-]+)"|run ([\w-]+) )')
 
 
 @dataclass(frozen=True)
@@ -407,68 +400,6 @@ def git_text(root: Path, *args: str) -> str | None:
     return run.stdout if run.returncode == 0 else None
 
 
-def step_dates(root: Path) -> dict[str, str] | None:
-    # why: a shallow clone lacks the commits that added the steps, so every step would look young
-    if (git_text(root, "rev-parse", "--is-shallow-repository") or "true").strip() != "false":
-        return None
-    names = [git_text(root, "log", "--follow", "--name-only", "--format=", "--", p) for p in STEP_FILES]
-    if any(n is None for n in names):
-        return None
-    paths = sorted({p for n in names for p in (n or "").split()} | set(STEP_FILES))
-    log = git_text(root, "log", "--reverse", "-p", "--format=D %ad", "--date=short", "--", *paths)
-    if log is None:
-        return None
-    first: dict[str, str] = {}
-    day = ""
-    for line in log.splitlines():
-        hit = STEP_LINE.match(line)
-        if line.startswith("D "):
-            day = line[2:]
-        elif hit:
-            first.setdefault(hit.group(1) or hit.group(2), day)
-    return first
-
-
-def window_start(f0: Path) -> date | None:
-    try:
-        data = json.loads((f0 / "catches.json").read_text(encoding="utf-8"))
-        return date.fromisoformat(str(data["generated"])[:10]) - timedelta(days=int(data["days"]))
-    except (OSError, ValueError, KeyError, TypeError):
-        return None
-
-
-def young_steps(f: Facts, steps: list[dict]) -> set[str] | None:
-    start = window_start(f.cache.parent / "f0")
-    added = None if start is None else step_dates(f.root)
-    if start is None or added is None:
-        return None
-    return {n for s in steps if (n := str(s.get("name"))) in added and added[n] > start.isoformat()}
-
-
-def c14(f: Facts) -> Criterion:
-    steps = toml(f, "factory/pipeline/checks.toml", "step")
-    table = trim_factory.catch_table(f.cache.parent / "f0", steps, toml(f, "wiki/rulings.toml", "ruling"))
-    aged = young_steps(f, steps) if table is not None else None
-    young = aged or set()
-    kept = NOT if table is None else f"{sum(n > 0 or bool(r) or s in young for s, n, r in table)} of {len(table)}"
-    left = [] if table is None else trim_factory.retire_candidates(table)
-    retire = NOT if table is None else ", ".join(s for s in left if s not in young) or "none"
-    # why: without F0's window or the git history no step's age is known, so none is kept for its age
-    grace = NOT if aged is None else ", ".join(s for s in left if s in young) or "none"
-    days = trim_factory.change_days(f.root)
-    plugin = trim_factory.plugin_candidates(f.tracked, f.text, days, is_test)
-    items = [
-        Item("check steps with a catch in 60 days, a ruling, or younger than 60 days (F0 cache)", kept,
-             "all; retired steps listed"),
-        Item("retire candidates (no catch, no ruling, older than 60 days)", retire, "none left after F2"),
-        Item("kept as younger than the 60-day window (no catch, no ruling)", grace, f"re-measure {REMEASURE}"),
-        Item("change days in 28, by Factory folder", ", ".join(f"{k} {v}" for k, v in days.items()) or NOT, "printed"),
-        Item(f"plugin candidates (<= {trim_factory.QUIET_DAYS} days, only hartlib.root)", ", ".join(plugin) or "none",
-             "printed"),
-    ]  # fmt: skip
-    return Criterion(14, "Checks earn their place", tuple(items))
-
-
 def c15(f: Facts) -> Criterion:
     over = [f"{Path(p).name} {f.lines.get(p, 0)}" for p in SEAM_FILES if f.lines.get(p, 0) > 600]
     item = Item("seam-table files over 600 lines", f"{len(over)}: {', '.join(over)}".rstrip(": "), "0 of 7")
@@ -510,7 +441,7 @@ def c17(f: Facts) -> Criterion:
 
 
 CRITERIA: tuple[Callable[[Facts], Criterion], ...] = (
-    c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12, c13, c14, c15, c16, c17,
+    c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12, c13, c15, c16, c17,
 )  # fmt: skip
 
 
