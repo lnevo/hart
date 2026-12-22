@@ -164,7 +164,7 @@ place = places.of  # a row's place by name: its cp, a turnout's from the switch 
 def device_map_lines(
     levels: tuple[str, ...], source: Files | Path | str | None = None
 ) -> list[tuple[int, dict[str, str]]]:
-    """(place in the merged view, device-map row; a message names it by at(), never the number) of each row of `levels` outside OUT_OF_MAPS, in master order: the rows the
+    """(place in the merged view, device-map row; a message names it by Index.where(), never the number) of each row of `levels` outside OUT_OF_MAPS, in master order: the rows the
     old device map of those levels held, in its form plus `role`, a turnout's cp its place. The one way a reader gets them."""
     lists = places.lists_beside(source)  # a copy's turnouts take the copy's switch lists
     return [

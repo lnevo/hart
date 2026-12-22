@@ -247,9 +247,11 @@ class KeyedMessages(unittest.TestCase):
 
     def test_a_staging_device_is_named_in_the_field_file_and_a_built_one_in_the_generated_file(self):
         rows = {D.name_key(r): r for r in D.load()}
-        self.assertEqual(D.at(rows["1", "turnout", "Switch 1"]), "devices_field.csv: Switch 1 (level 1, turnout)")
         self.assertEqual(
-            D.at(rows["2", "turnout", "Switch 101"]), "devices_generated.csv: Switch 101 (level 2, turnout)"
+            D.index().where(rows["1", "turnout", "Switch 1"]), "devices_field.csv: Switch 1 (level 1, turnout)"
+        )
+        self.assertEqual(
+            D.index().where(rows["2", "turnout", "Switch 101"]), "devices_generated.csv: Switch 101 (level 2, turnout)"
         )
         self.assertEqual(D.key_text(("", "turnout", "Test 999")), "Test 999 (no level, turnout)")
         self.assertEqual(D.key_text(D.key_of(rows["1", "turnout", "Switch 1"])), "id 'switch:1' (level 1)")
