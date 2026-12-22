@@ -131,6 +131,17 @@ class ClearOrder(Fixture):
         self.at(10, 5)
         self.assertIn("at the next milestone", self.at(50, 120))
 
+    def test_a_small_compaction_arms_the_steps_above_the_reading_again(self) -> None:
+        self.at(65, 0)
+        self.at(38, 5)  # why: a drop of 27, under the MILESTONE reset of the whole trend
+        self.assertIn("at the next milestone", self.at(50, 60))
+        self.assertIn("clear this session now", self.at(70, 120))
+
+    def test_a_wobble_under_a_step_does_not_repeat_it(self) -> None:
+        self.at(50, 0)
+        self.at(49, 5)
+        self.assertNotIn("at the next milestone", self.at(51, 10))
+
     def test_a_trend_file_from_before_the_orders_still_gets_them(self) -> None:
         path = cm.trend_path(SID, self.base)
         path.parent.mkdir(parents=True)

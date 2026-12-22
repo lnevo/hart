@@ -24,6 +24,7 @@ KEEP = 12
 SESSION = re.compile(r"\A[A-Za-z0-9_-]{1,128}\Z")
 MAX_RECAP = 1400  # why: clear_session.MAX_HANDOVER; the recap shows inline at session start
 CLEAR_STEPS = (NAME_HANDOFF, HANDOFF)
+REARM = 10  # why: a step is said again only after the reading fell this far under it, so a 50-49-50 wobble stays quiet
 CLEAR_SELF = "write the handover and run make clear-self HANDOVER=<file> TASKS=closed as the last action of the turn"
 DRAFT_FRESH_SECONDS = 600  # why: a Stop within 10 minutes of an untouched draft skips the git and gh rebuild
 
@@ -133,6 +134,7 @@ def check_forecast(session: str, now: datetime, base: Path | None = None, cwd: P
     points, notified, told = load_trend(path)
     if points and pct < points[-1][1] - MILESTONE:
         points, notified, told = [], False, set()
+    told = {t for t in told if pct > t - REARM}  # why: a compact that lands at 30% or so arms the steps above it again
     if not points or points[-1][1] != pct:
         points.append((now, pct))
     ahead = forecast(points, now)
