@@ -432,6 +432,37 @@ class Queue(unittest.TestCase):
             2, len(api_pace._running(self.base, now))
         )  # why: the launched file is the same job, not a third
 
+    def test_a_just_launched_job_of_a_running_jobs_name_counts_as_a_second_job(self) -> None:
+        # why: Relief round 2: the launched file has no result.json yet, and the older job of its name must not stand in
+        now = datetime.now().astimezone()
+        (self.base / "old-dup").mkdir()
+        (self.base / "old-dup" / "result.json").write_text(
+            json.dumps(
+                {
+                    "name": "dup",
+                    "status": "running",
+                    "started": (now - timedelta(minutes=5)).isoformat(),
+                    "budget": 20.0,
+                }
+            )
+        )
+        launched = self.base / "queue" / "launched"
+        launched.mkdir(parents=True)
+        (launched / "01-dup.json").write_text(json.dumps({"name": "dup", "budget": 20.0}))
+        self.assertEqual({"old-dup": 20.0, "01-dup": 20.0}, api_pace._running(self.base, now))
+        (self.base / "new-dup").mkdir()
+        (self.base / "new-dup" / "result.json").write_text(
+            json.dumps(
+                {
+                    "name": "dup",
+                    "status": "running",
+                    "started": (now + timedelta(seconds=3)).isoformat(),
+                    "budget": 20.0,
+                }
+            )
+        )
+        self.assertEqual({"old-dup": 20.0, "new-dup": 20.0}, api_pace._running(self.base, now))  # why: now paired
+
 
 def never() -> tuple[bool, str]:
     raise AssertionError("the capacity gate is asked only when the money rules would launch")

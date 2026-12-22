@@ -31,6 +31,7 @@ from budget_forecast import Reading  # noqa: E402
 ROOT = hartlib.root.REPO_ROOT
 HOLD, LAUNCH, IDLE, REFUSE = "hold", "launch", "idle", "refuse"
 STALE = timedelta(hours=24)  # why: a balance reading older than this no longer counts; hold until a new one
+LAUNCH_SLACK = 2.0  # why: seconds a result.json may be dated before the moment its queue file was moved
 STARTING = timedelta(minutes=15)  # why: a queue item moved to launched/ this recently may not have its result.json yet
 RUNNING_MAX = timedelta(hours=12)  # why: a result.json still "running" after this is a crashed job, not a live one
 # why: seconds a started job must stay alive before it counts as launched; claude-api-job refuses or fails fast
@@ -355,11 +356,12 @@ def _budget(data: object) -> float:
 
 
 def _running(base: Path, now: datetime, skip: str | None = None) -> dict[str, float]:
-    # why: job id -> the budget it was given (two running jobs of one name are two); skip is the job asking, so a queued
-    # why: job the tick just moved to launched/ does not refuse itself; a launched/ file counts once, not again beside
-    # why: its own result.json (its stem or its "name" is the name of a running job)
+    # why: job id -> the budget it was given (two running jobs of one name are two). A launched/ file is a job the tick
+    # why: just started; it is the same job as a running result.json of its name that began at or after it was moved,
+    # why: each result.json pairing with one file. A file with no such result.json yet counts; an older job of the
+    # why: same name does not stand in for it. skip is the job asking, so a queued job does not refuse itself.
     found: dict[str, float] = {}
-    names: set[str] = set()
+    began: dict[str, list[tuple[float, str]]] = {}  # why: name -> (started, job id) of the running jobs
     for result in sorted(base.glob("*/result.json")):
         try:
             data = json.loads(result.read_text(encoding="utf-8"))
@@ -368,14 +370,20 @@ def _running(base: Path, now: datetime, skip: str | None = None) -> dict[str, fl
             continue
         if data.get("status") == "running" and now - started < RUNNING_MAX:
             found[result.parent.name] = _budget(data)
-            names |= {result.parent.name, str(data.get("name") or "")}
-    for item in sorted((base / "queue" / "launched").glob("*.json")):
-        if now.timestamp() - item.stat().st_mtime >= STARTING.total_seconds():
-            continue
+            began.setdefault(str(data.get("name") or ""), []).append((started.timestamp(), result.parent.name))
+    launched = [
+        (item.stat().st_mtime, item)
+        for item in (base / "queue" / "launched").glob("*.json")
+        if now.timestamp() - item.stat().st_mtime < STARTING.total_seconds()
+    ]
+    for moved, item in sorted(launched):
         queued = _queued_name(item)
         if skip is not None and skip in (item.stem, queued):
             continue
-        if item.stem in names or queued in names:
+        key = queued if queued in began else item.stem
+        match = next((r for r in sorted(began.get(key, [])) if r[0] >= moved - LAUNCH_SLACK), None)
+        if match:
+            began[key].remove(match)
             continue
         try:
             data = json.loads(item.read_text(encoding="utf-8"))
