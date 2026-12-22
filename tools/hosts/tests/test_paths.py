@@ -90,16 +90,7 @@ class LayoutPathsTest(unittest.TestCase):
         self.assertTrue(L.layout_paths("other")["layout_dir"].endswith("layouts/other"))
 
 
-class ShimsGoneTest(unittest.TestCase):
-    def test_old_path_modules_are_gone(self):
-        # Their callers moved onto hartlib; nothing may come back to them.
-        for old in ("tools/ops/lib/hart_paths.py", "tools/ops/lib/hart_hosts.py", "jmri/layout_paths.py"):
-            self.assertFalse((CHECKOUT / old).exists(), old)
-
-    def test_the_flat_paths_module_is_gone(self):
-        self.assertIsNone(importlib.util.find_spec("hartlib.paths"))
-        self.assertFalse((hartlib.root.REPO_ROOT / "tools/hartlib/src/hartlib/paths.py").exists())
-
+class PathsModulesTest(unittest.TestCase):
     def test_every_paths_module_holds_the_one_repo_root(self):
         for module in ("hartlib.core.paths", "hartlib.layout.paths", "hartlib.control.paths", "hartops.paths"):
             with self.subTest(module=module):

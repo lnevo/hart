@@ -2,13 +2,10 @@
 # The top-level Makefile includes this file and holds the shared variables (PY, sh_arg, ready_arg).
 .PHONY: status-preview capacity orient inflight whois skill-usage launch-log budget-forecast usage api-pace
 
-.PHONY: housekeeping housekeeping-install session-watch inbox-wait handoff-send handoff-status
+.PHONY: housekeeping session-watch inbox-wait handoff-send handoff-status
 housekeeping:  ## Worktree sweep, progress prune and merged local branches deleted (git branch -d), then the lane-row reconcile (its failure does not change the exit code) and the owner alarms (main red twice, portal stale, a worktree kept over 24 h); DRY=1 names them only. The launchd agent runs it hourly
 	@rc=0; $(PY) factory/agent/housekeeping.py run $(if $(filter 1 yes true,$(value DRY)),--dry-run) || rc=$$?; \
 	$(PY) factory/agent/reconcile.py $(if $(filter 1 yes true,$(value DRY)),--dry-run) || echo 'make housekeeping: reconcile failed; run make housekeeping again' >&2; exit $$rc
-
-housekeeping-install:  ## Install the per-user launchd agent that runs make housekeeping in the main checkout every hour (log in ~/.cache/hart/housekeeping/); UNINSTALL=1 unloads and removes it instead
-	@$(PY) factory/agent/housekeeping.py $(if $(value UNINSTALL),uninstall,install)
 
 session-watch:  ## One pass of the session watch (launchd runs it every few minutes; plist: session_watch.py plist; not installed by a target): context alerts at 50% and 60%, PR, API job, budget and desk-state alerts into ~/.cache/hart/inbox, one usage line; DRY=1 prints the alerts and writes nothing; TYPE=1 types a pointer into the tab of a role with no inbox-wait; make session-watch USAGE=1 [SINCE=YYYY-MM-DD] prints the usage summary
 	@$(PY) factory/agent/session_watch.py $(if $(filter 1 yes true,$(value USAGE)),usage $(if $(value SINCE),--since "$$SINCE"),run $(if $(filter 1 yes true,$(value DRY)),--dry-run) $(if $(filter 1 yes true,$(value TYPE)),--type-into-tabs))
@@ -38,7 +35,7 @@ orient:  ## Who works on what: claims, worktrees in progress, lanes from the PR 
 launch-log:  ## The launch log (wiki/projects/budget-controls.md, L1; ~/.cache/hart/launch-log.tsv): make launch-log POOL=plan|api|cloud|codex|grok NAME=<agent or job> [CAP=<dollars, required for api>] [BRIEF=<brief id>] records one launch; with no POOL, launches and caps by pool for the last DAYS (7)
 	@$(PY) factory/agent/launch_log.py $(if $(value POOL),add --pool $(call sh_arg,POOL) --name $(call sh_arg,NAME) --cap $(call sh_arg,CAP) --brief $(call sh_arg,BRIEF),totals $(if $(value DAYS),--days $(call sh_arg,DAYS)))
 
-budget-forecast:  ## API spend rate against the $8 a day target, the projected end balance and the day it runs out, plan-pool launches and caps (wiki/projects/budget-controls.md, L5); reads the launch log and the balance in ~/.config/hart/api-balance.toml; BALANCE=<dollars> AT=<ISO local time> try another reading without saving it
+budget-forecast:  ## API spend rate against the $25 a day ceiling, the projected end balance and the day it runs out, plan-pool launches and caps (wiki/projects/budget-controls.md, L5); reads the launch log and the balance in ~/.config/hart/api-balance.toml; BALANCE=<dollars> AT=<ISO local time> try another reading without saving it
 	@$(PY) factory/agent/budget_forecast.py $(if $(value BALANCE),--balance $(call sh_arg,BALANCE)) $(if $(value AT),--at $(call sh_arg,AT))
 
 api-pace:  ## API pace guard (wiki/projects/budget-controls.md, L4): the API balance against the target line (to the $15 reserve at Thu 12:00, then 0 by 19:00); under it hold, over it launch the first job in ~/.cache/hart/api-jobs/queue/ that is not held, has its after PRs merged and make capacity CAN=edit says go for; TICK=1 (the desk's 30-minute brief) logs one pace line in the launch log and acts; it also holds when today's spend plus the job's cap would pass today's budget; BALANCE=<dollars> [AT=<ISO local time>] sets the reading in ~/.config/hart/api-balance.toml; HOLD=<name> and RELEASE=<name> hold or release a queued job; plan pool untouched

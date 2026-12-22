@@ -115,7 +115,7 @@ class Manifest(unittest.TestCase):
     def test_the_repo_manifest_loads_against_git_and_the_map_and_alone(self):
         full = M.load_panels()
         self.assertEqual(full, M.panel_steps())
-        self.assertEqual(len(full), 17)
+        self.assertEqual(len(full), 16)
         self.assertEqual(full[0].name, "hands")
         self.assertEqual(full[-1].name, "approved-live")
 
@@ -318,18 +318,17 @@ class DryRun(unittest.TestCase):
         self.assertIn("all current", out)
 
     def test_a_check_runs_every_step_with_check_and_names_each_stale_one(self):
-        code, out, ran = self.run_script("--check", fail="sync_signals.py")
+        code, out, ran = self.run_script("--check", fail="check_device_master.py")
         self.assertEqual(ran, [f"{cmd} {check}".strip() for _n, cmd, check, _o in STEPS])
         self.assertTrue(all("--check" in line for line in ran), ran)  # every step only checks
         self.assertEqual(code, 1)
-        self.assertIn("stale or failed: signals-sync\n", out)
+        self.assertIn("stale or failed: device-master\n", out)
         self.assertNotIn("stopped", out)
 
     def test_a_write_stops_at_a_failed_check_and_does_not_say_it_writes(self):
         # (plan-lengths runs plan_lengths.py, a guard: device-master stands in)
         for name, script in (
             ("device-master", "check_device_master.py"),
-            ("signals-sync", "sync_signals.py"),
             ("sml-current", "check_sml_current.py"),
         ):
             with self.subTest(name):
@@ -517,75 +516,6 @@ class SmlDiscovery(unittest.TestCase):
         self.assertEqual(code, 1, out)
         self.assertNotIn("discover", self.scripts(ran))
         self.assertIn("stale or failed: sml-current\n", out)
-
-
-# A python3 stand-in that runs the real sync_signals.py against a stale copy of masts.csv (a temp
-# file: the repo's data files are only read) and answers every other script with success.
-STALE_SYNC_PYTHON = """#!/bin/sh
-case "$1" in */manifest.py) exec "$REAL_PYTHON" "$@" ;; esac
-case "$1" in
-  */sync_signals.py) shift; exec "$REAL_PYTHON" "$STALE_RUNNER" "$SCHEMATIC_DIR" "$STALE_CSV" "$@" ;;
-esac
-echo "$*" >> "$PANELS_LOG"
-exit 0
-"""
-STALE_RUNNER = """import sys
-from pathlib import Path
-sys.path.insert(0, sys.argv[1])
-import sync_signals as sss
-_want = sss.want_masts
-sss.want_masts = lambda: _want(Path(sys.argv[2]))  # the default path is bound at import
-sys.exit(sss.main(sys.argv[3:]))
-"""
-
-
-class StaleMastsCsv(unittest.TestCase):
-    """build_panels.sh with the real sync_signals.py --check and a masts.csv missing its last mast,
-    so tables.xml holds a staging mast the file does not: the check fails, and the run says so in both modes."""
-
-    def run_script(self, *args: str, whole: bool = False) -> Ran:
-        import staging_device_map as sdm
-
-        with tempfile.TemporaryDirectory() as name:
-            tmp = Path(name)
-            current = sdm.MASTS
-            lines = current.read_text(encoding="utf-8").splitlines(keepends=True)
-            stale = tmp / "masts.csv"
-            stale.write_text("".join(lines[:-1]), encoding="utf-8")
-            (tmp / "runner.py").write_text(STALE_RUNNER, encoding="utf-8")
-            return run_panels(
-                tmp,
-                STALE_SYNC_PYTHON,
-                args,
-                {
-                    "STALE_RUNNER": str(tmp / "runner.py"),
-                    "SCHEMATIC_DIR": str(HERE),
-                    "STALE_CSV": str(current if whole else stale),
-                    "HART_STEP_TIMINGS_LOG": "",
-                },
-            )
-
-    def test_the_unmodified_file_passes_so_the_dropped_row_is_the_cause(self):
-        code, out, _ran = self.run_script("--check", whole=True)
-        self.assertEqual(code, 0, out)
-        self.assertIn("follow masts.csv", out)
-
-    def test_a_write_stops_at_the_stale_file_and_names_the_fix(self):
-        code, out, ran = self.run_script()
-        self.assertEqual(code, 1, out)
-        self.assertIn("differs from masts.csv", out)
-        self.assertIn("run jmri/build/schematic/build_masts.py, then jmri/build/schematic/build_tables.py", out)
-        self.assertIn("stopped: signals-sync only checks and it failed; later steps read the files it checks", out)
-        self.assertEqual(len(ran), NAMES.index("signals-sync"), ran)  # nothing after it ran
-
-    def test_a_check_names_the_stale_step_and_never_says_it_stopped(self):
-        code, out, ran = self.run_script("--check")
-        self.assertEqual(code, 1, out)
-        self.assertIn("differs from masts.csv", out)
-        self.assertIn("stale or failed: signals-sync\n", out)
-        self.assertNotIn("stopped", out)
-        self.assertNotIn("later steps read what", out)
-        self.assertEqual(len(ran), len(NAMES) - 1, ran)  # every other step still ran
 
 
 class MissingPlugin(unittest.TestCase):

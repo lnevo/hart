@@ -216,48 +216,33 @@ class DeletedWithTheFileItNames(unittest.TestCase):
             self.assertEqual(th.named_files(Path(tmp), "b" * 40), (frozenset(), frozenset()))
 
 
-class FewerTestsPassOnlyWhenCoverageHolds(unittest.TestCase):
+class FewerTestsFailTheCount(unittest.TestCase):
     WAS = {"tools/tests/test_a.py": TEST_A}
     NOW = {"tools/tests/test_a.py": TEST_ONE}
 
-    def test_a_trim_with_equal_coverage_passes(self) -> None:
-        self.assertEqual(th.fewer_tests(self.NOW, self.WAS, coverage=lambda: ("held", ["line coverage held"])), [])
-
-    def test_a_trim_that_loses_a_line_fails_naming_the_domain(self) -> None:
-        lost = "core: line coverage fell from 50.00% (2/4) to 25.00% (1/4)"
-        got = th.fewer_tests(self.NOW, self.WAS, coverage=lambda: ("fell", [lost]))
+    def test_a_fall_in_the_count_fails_and_says_how_to_clear_it(self) -> None:
+        got = th.fewer_tests(self.NOW, self.WAS)
         self.assertEqual(len(got), 1)
         self.assertIn("fell from 2 at the base to 1", got[0])
-        self.assertIn(lost, got[0])
+        self.assertIn("keep or replace the tests", got[0])
 
-    def test_no_coverage_holds_the_count_rule_and_says_why(self) -> None:
-        got = th.fewer_tests(self.NOW, self.WAS, coverage=lambda: ("unknown", ["no coverage record /x"]))
-        self.assertEqual(len(got), 1)
-        self.assertIn("fell from 2 at the base to 1", got[0])
-        self.assertIn("coverage not compared, so the count rule holds: no coverage record /x", got[0])
-        self.assertIn("count rule holds", th.fewer_tests(self.NOW, self.WAS)[0])
+    def test_the_same_count_passes(self) -> None:
+        self.assertEqual(th.fewer_tests(self.WAS, self.WAS), [])
+        self.assertEqual(th.problems(self.WAS, self.WAS, []), [])
 
-    def test_coverage_is_not_asked_when_the_count_does_not_fall(self) -> None:
-        def asked() -> tuple[str, list[str]]:
-            raise AssertionError("coverage computed for a change that keeps the count")
-
-        self.assertEqual(th.fewer_tests(self.WAS, self.WAS, coverage=asked), [])
-        self.assertEqual(th.problems(self.WAS, self.WAS, [], probes=th.Probes(coverage=asked)), [])
-
-    def test_check_habits_passes_the_records_verdict(self) -> None:
-        import trim_coverage
-
+    def test_check_habits_fails_on_a_fall_in_the_count(self) -> None:
         with (
             mock.patch.object(check_habits.ratchet_base, "resolve", return_value="b" * 40),
             mock.patch.object(check_habits.ratchet_base, "sources", return_value={}),
             mock.patch.object(check_habits, "head_texts", return_value=self.NOW),
             mock.patch.object(check_habits, "base_texts", return_value=(self.WAS, ["tools/tests/test_a.py"])),
             mock.patch.object(check_habits, "comment_rises", return_value=[]),
-            mock.patch.object(trim_coverage, "held", return_value=trim_coverage.Verdict("held", [])) as held,
+            mock.patch.object(th, "named_files", return_value=(frozenset(), frozenset())),
         ):
-            with contextlib.redirect_stdout(io.StringIO()):
-                self.assertEqual(check_habits.main([]), 0)
-        self.assertEqual(held.call_args.args[1:], ("b" * 40,))
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(check_habits.main([]), 1)
+        self.assertIn("test functions fell from 2 at the base to 1", out.getvalue())
 
 
 class HabitsMainTests(unittest.TestCase):

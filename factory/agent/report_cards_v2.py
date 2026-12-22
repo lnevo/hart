@@ -78,7 +78,7 @@ def score(measures: Mapping[str, float], rubric: Mapping[str, Any]) -> dict[str,
         # why: a measure that did not run must not lift the card by leaving its area out of the mean
         incomplete = sorted(k for a in areas for k in a["not_measured"])
         raw = weighted_mean(scored, weight) if scored and not incomplete else None
-        value = None if raw is None else min(raw + lift(rubric, card), 10.0)
+        value = None if raw is None else min(raw, 10.0)
         letter = report_cards_page.letter(value, 10) if value is not None else "incomplete"
         cards[card] = {"value": value, "raw": raw, "letter": letter, "areas": areas, "incomplete": incomplete}
     return cards
@@ -119,13 +119,7 @@ def breakdown(card: str, got: Mapping[str, Any], rubric: Mapping[str, Any]) -> d
             }
         )
     keys = ("value", "raw", "letter", "incomplete")
-    return {**{k: done[k] for k in keys}, "lift": lift(rubric, card), "areas": areas}
-
-
-def lift(rubric: Mapping[str, Any], card: str) -> float:
-    # why: R64 (owner D1214-05f7): a rubric change that measures a card under its earned floor records it at the
-    # why: floor; [options.lift.<card>] is that gap, added to the card only, so each area keeps its real value
-    return float(rubric.get("options", {}).get("lift", {}).get(card, 0.0))
+    return {**{k: done[k] for k in keys}, "areas": areas}
 
 
 @dataclass(frozen=True)

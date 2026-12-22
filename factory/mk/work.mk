@@ -1,6 +1,6 @@
 # Start, ship and land a lane: worktrees, notes, make ready, make land, triage and shared-file claims.
 # The top-level Makefile includes this file and holds the shared variables (PY, sh_arg, ready_arg).
-.PHONY: wt note tab takeover close-project home-projects ask ask-context answer answer-status wt-sweep wt-rm wt-submodules ready sync-main claim unclaim
+.PHONY: wt note tab takeover close-project home-projects ask ask-context answer answer-status wt-rm wt-submodules ready sync-main claim unclaim
 
 wt:  ## Start a task in its own worktree: make wt TOPIC=short-topic [PROJECT=<wiki/projects slug> LANE=<id> WHAT="<one line>"] [PATHS="a b"]; refuses inside a subagent's own worktree, a PROJECT with no page and a LANE with no Lanes table row and no WHAT=; PATHS= first prints the live work on those paths and who owns it
 	@$(if $(value PATHS),$(PY) factory/agent/inflight.py paths "$$PATHS";)
@@ -49,9 +49,6 @@ answer-status:  ## One line for an owner decision before re-asking it or acting 
 ticket-done:  ## Close an owner ticket once handled, so orient, the session-start bulletin and the status page stop listing it: make ticket-done ID=<T-id> [NOTE="..."]; an unknown id is an error
 	@$(PY) factory/agent/decisions_side.py --id "$$ID" --note "$$NOTE"
 
-wt-sweep:  ## Remove agent worktrees whose PR is merged
-	$(PY) factory/agent/worktrees.py sweep
-
 wt-submodules:  ## Check out the submodules the checks need (external/model-railroad-skills) in the current worktree, borrowing objects from the main checkout, and link the mirrors; for a worktree the Agent tool made, which starts with them empty
 	@$(PY) factory/agent/worktrees.py submodules
 
@@ -72,10 +69,6 @@ land:  ## The lead arms GitHub's auto-merge on one PR and returns (0 = started; 
 triage:  ## Verify /code-review findings (lane or lead): make triage PR=N FINDINGS=<json> [OUT=dir]; one headless finding-verifier each, fix-brief.md in ~/.cache/hart/triage/<N>/
 	@test -n $(call sh_arg,PR) -a -n $(call sh_arg,FINDINGS) || { echo 'make triage: set PR=N FINDINGS=<file>' >&2; exit 2; }
 	@$(PY) factory/agent/triage.py $(call sh_arg,PR) --findings $(call sh_arg,FINDINGS) $(if $(value OUT),--out $(call sh_arg,OUT))
-
-.PHONY: land-stuck
-land-stuck:  ## The running land jobs with phase, minutes in it and log path; exit 1 when one is stuck over 15 minutes (WATCH=1: one line per newly stuck PR every 60 s, for the Monitor tool)
-	@$(PY) factory/agent/land_stuck.py $(if $(filter 1 yes true,$(value WATCH)),--watch)
 
 .PHONY: land-wait
 land-wait:  ## Wait for make land PR=N's job to end; exits with its code (0 merged and main green, 1 refused, 4 main red, 5 unwatched). On 0 it sweeps the landed worktree unless this shell is inside it, then starts reconcile in the background (log in ~/.cache/hart/housekeeping/reconcile-land-N.log; it never changes the exit code). The sweep's waiting and kept lines of other worktrees go to ~/.cache/hart/logs/landed-sweep-N.log; VERBOSE=1 prints them

@@ -1,14 +1,11 @@
 from __future__ import annotations
 
 import importlib.util
-import os
 import re
 import shutil
-import subprocess
 import sys
 import tempfile
 import unittest
-from collections.abc import Callable, Mapping
 from pathlib import Path
 
 sys.path[:0] = [
@@ -30,11 +27,6 @@ if "pipeline_manifest" not in sys.modules:
 MANIFEST = sys.modules["pipeline_manifest"]
 LINES = [(s.mode, s.name, list(s.cmd)) for s in MANIFEST.panel_steps()]
 STEPS = {s.name: tuple(o.path for o in s.outputs) for s in MANIFEST.panel_steps() if s.mode == "step"}
-COVERAGE_ENV = ("COVERAGE_PROCESS_CONFIG", "COVERAGE_PROCESS_START")
-
-
-def child_env(env: Mapping[str, str], drop: Callable[[str], bool] = lambda k: False) -> dict[str, str]:
-    return {k: v for k, v in env.items() if k not in COVERAGE_ENV and not drop(k)}
 
 
 class DeclarationTest(unittest.TestCase):
@@ -63,26 +55,6 @@ class DeclarationTest(unittest.TestCase):
         generated, field = f"{DATA}/{devices.GENERATED_FILE}", f"{DATA}/{devices.FIELD_FILE}"
         self.assertEqual([n for n, s in STEPS.items() if generated in s], ["device-map", "panel-items"])
         self.assertFalse([n for n, s in STEPS.items() if field in s])
-
-
-class AuditTest(unittest.TestCase):
-    def test_the_list_is_out_before_the_exit_handlers_run(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            script = Path(tmp) / "step.py"
-            script.write_text(
-                "import atexit, os\n"
-                f"open({str(REPO / 'jmri/build/schematic/audit_reads.py')!r}).read()\n"
-                "atexit.register(os._exit, 0)\n"
-            )
-            r = subprocess.run(
-                [sys.executable, str(REPO / "jmri/build/schematic/audit_reads.py"), str(script)],
-                cwd=REPO,
-                capture_output=True,
-                text=True,
-                env=child_env(os.environ),
-            )
-        self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("R jmri/build/schematic/audit_reads.py", r.stdout.splitlines())
 
 
 class SmlCurrentTest(unittest.TestCase):

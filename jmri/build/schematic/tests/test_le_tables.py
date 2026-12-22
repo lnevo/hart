@@ -308,12 +308,17 @@ class IsLevelBean(unittest.TestCase):
         self.assertTrue(le_tables.is_level_bean(self.el("turnout", "M2T3408", "Switch 105"), names))
 
 
+def plan_levels() -> dict[str, int]:
+    """{band title: level} of every band (le_common.plan_places without the section and height)."""
+    return {t: place.level for t, place in le_common.plan_places().items()}
+
+
 class BandLevels(unittest.TestCase):
     """A band's level is its plan-overrides section's (every section read), and the staging level is the one whose
     band's names are the staging device map's (le_common.STAGING_LEVELS)."""
 
     def test_the_committed_bands(self):
-        levels = le_common.plan_levels()
+        levels = plan_levels()
         self.assertEqual(sorted(levels.values()), [1, 2, 3])
         bands = sorted(((t, {}, {}) for t in levels), key=lambda b: levels[b[0]])
         self.assertEqual(le_common.band_levels(bands), [1, 2, 3])
@@ -324,19 +329,19 @@ class BandLevels(unittest.TestCase):
         import json
         import tempfile
 
-        le_common.plan_levels()  # the committed folder, cached
+        plan_levels()  # the committed folder, cached
         with tempfile.TemporaryDirectory() as tmp:
             (Path(tmp) / "plan_overrides.json").write_text(
                 json.dumps({"_sections": True, "staging": {"level_title": "Attic level", "level": 1}}), encoding="utf-8"
             )
             with mock.patch.object(le_common.pd, "DATA", Path(tmp)):
-                self.assertEqual(le_common.plan_levels(), {"Attic level": 1})
+                self.assertEqual(plan_levels(), {"Attic level": 1})
                 (Path(tmp) / "plan_overrides.json").write_text(
                     json.dumps({"_sections": True, "staging": {"level_title": "Cellar level", "level": 1}}),
                     encoding="utf-8",
                 )
-                self.assertEqual(le_common.plan_levels(), {"Cellar level": 1})  # a changed file is read again
-        self.assertIn(1, le_common.plan_levels().values())
+                self.assertEqual(plan_levels(), {"Cellar level": 1})  # a changed file is read again
+        self.assertIn(1, plan_levels().values())
 
     def test_a_band_with_no_level_stops_naming_it(self):
         with self.assertRaisesRegex(BuildError, "gives no level to band 'Attic level'"):

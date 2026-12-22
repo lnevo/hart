@@ -297,8 +297,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh run cancel "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" || echo "::warning::the run could not be cancelled; it goes on, and check fails on the guards"
   # The report cards gate (R59, factory/agent/report_cards_gate.py, the same script make ready runs): a pull request
-  # that takes a card or area under the cutoff of its letter on the floor side fails, unless docs/report-cards/drops.csv
-  # gains an accept row for the drop. The floor side (main, HEAD^1, until the clean baseline tag) and head (the merge
+  # that takes a card or area under the cutoff of its letter on the base fails, unless docs/report-cards/drops.csv
+  # gains an accept row for the drop. The base (main, HEAD^1) and head (the merge
   # commit) are measured on their tree measures with one clock; window, machine, UX and drift measures come on both sides from the last kept measures file, so nothing UX runs here.
   # The whole history: stale_project_pages reads each project page's last commit. Pull requests only.
   report-cards:
@@ -360,8 +360,8 @@ jobs:
           retention-days: 7
           overwrite: true
           if-no-files-found: warn
-  # A push to main fills the report cards' per-file cache for the next pull requests: it measures the floor (the
-  # clean baseline tag) and main's tip with `--warm` (no verdict) and saves the cache under main's ref, the one
+  # A push to main fills the report cards' per-file cache for the next pull requests: it measures main's tip
+  # (and the base given) with `--warm` (no verdict) and saves the cache under main's ref, the one
   # scope every pull request can read. It saves the installed packages for report-cards too. Not in `check`'s needs,
   # and continue-on-error: a failure here costs the next pull request a cold cache, never a red run on main.
   report-cards-warm:

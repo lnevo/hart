@@ -37,7 +37,6 @@ panels-panel-items	0
 panels-plan-lengths	1
 panels-schematic	0
 panels-signals	1
-panels-signals-sync	0
 panels-sml-current	2
 panels-staging-sets	0
 panels-tables	2
@@ -128,11 +127,9 @@ unit-guards test_decisions	1
 unit-guards test_decisions_card	0
 unit-guards test_dependabot_batch	0
 unit-guards test_dependabot_config	0
-unit-guards test_desk_state	0
 unit-hartlib layout test_device_layout_callers	1
 unit-guards test_docs_index	0
 unit-guards test_domains	0
-unit-guards test_edit_fastcheck	1
 unit-guards test_eta	1
 unit-guards test_eta_ship	1
 unit-guards test_events_project	0
@@ -174,7 +171,6 @@ unit-guards test_hook_parts	0
 unit-guards test_host_case	1
 unit-guards test_housekeeping	7
 unit-guards test_housekeeping_feed	0
-unit-guards test_housekeeping_launchd	0
 unit-guards test_inflight	1
 unit-guards test_jmri_process_patterns	1
 unit-guards test_job_summary	9
@@ -187,7 +183,6 @@ unit-guards test_land_queue	0
 unit-guards test_land_resync	2
 unit-guards test_land_retry	0
 unit-guards test_land_review	0
-unit-guards test_land_stuck	0
 unit-guards test_land_up_to_date	0
 unit-guards test_land_wait	0
 unit-guards test_lane_end	0
@@ -498,7 +493,6 @@ unit-mimic	6
 unit-mimic signal_twin	4
 unit-portal	111
 unit-schematic test_approval	1
-unit-schematic test_audit_reads	0
 unit-schematic test_band_find	0
 unit-schematic test_band_levels	1
 unit-schematic test_band_panels	3
@@ -564,7 +558,6 @@ unit-schematic test_staging_keys	0
 unit-schematic test_staging_wired_heads	1
 unit-schematic test_swap_by_row	4
 unit-schematic test_swap_head_by_row	6
-unit-schematic test_sync_signals	0
 unit-schematic test_template_edit	0
 unit-schematic test_turnout_startup	0
 unit-schematic test_view_prune_read_only	1

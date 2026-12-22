@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import subprocess
 import sys
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 from unittest import mock
@@ -114,6 +115,87 @@ class Wait(SelfBase):
         self.assertEqual(clear_self.wait_and_clear(PID, SESSION, self.world, self.mine()), 1)
         self.assertEqual(self.fake.typed, [])
         self.assertIn("never went idle in 2 min", self.out[-1])
+
+    def test_a_tool_call_after_clear_self_types_nothing_and_says_why(self) -> None:
+        # why: the turn went on (a Stop hook, a queued message) and went idle within WAIT; the handover misses that work
+        clear_self.start(self.handover(), True, False, self.world, spawn=self.spawn)
+        self.assertIn("ready marker spent (Bash ran after it)", clear_session.spend("Bash", self.world))
+        self.registry("busy")
+        self.statuses = ["busy", "idle"]
+        self.assertEqual(self.run_wait(), 1)
+        self.assertEqual(self.fake.typed, [])
+        self.assertIn("is spent: the session ran Bash after make clear-ready", self.out[-1])
+        self.assertEqual(clear_session.recap({"source": "clear", "session_id": NEW}, self.world), "")
+
+    def test_a_tool_call_between_the_checks_and_typing_types_nothing(self) -> None:
+        self.make_ready()
+        real = clear_session.tty_of
+        late = mock.patch.object(
+            clear_session, "tty_of", side_effect=lambda p, w: clear_session.spend("Read", w) and real(p, w)
+        )
+        with late:
+            self.assertEqual(self.run_wait(), 1)
+        self.assertEqual(self.fake.typed, [])
+        self.assertIn("is spent: the session ran Read", self.out[-1])
+
+    def test_a_tool_call_after_clear_is_typed_keeps_the_recap(self) -> None:
+        # why: the typed /clear runs once that turn ends; spending the marker then would clear with no recap at all
+        self.make_ready()
+        lines: list[str] = []
+
+        def typed() -> None:
+            lines.append(clear_session.spend("Bash", self.world))
+            self.log_cleared()
+            self.assertTrue(clear_session.recap({"source": "clear", "session_id": NEW}, self.world))
+
+        self.fake.on_type = typed
+        self.assertEqual(self.run_wait(), 0)
+        self.assertIn("/clear was typed before Bash ran", lines[0])
+
+    def test_an_unseen_clear_from_the_waiter_keeps_the_recap_for_the_queued_clear(self) -> None:
+        # why: a turn started after the idle check holds the typed /clear past SIGNAL_TIMEOUT; it runs when the turn ends
+        self.make_ready()
+        self.assertEqual(self.run_wait(), 1)
+        self.assertEqual(self.fake.typed, ["/clear"])
+        self.assertIn("/clear was typed before Bash ran", clear_session.spend("Bash", self.world))
+        self.log_cleared()
+        self.assertIn(
+            "Recap from before /clear", clear_session.recap({"source": "clear", "session_id": NEW}, self.world)
+        )
+
+    def test_a_typed_clear_past_the_hook_ttl_injects_nothing_on_later_tool_calls(self) -> None:
+        # why: a /clear left on the input line never runs; hours on, no tool call may say /clear was typed
+        self.make_ready()
+        self.assertEqual(self.run_wait(), 1)
+        old = (datetime.now().astimezone() - timedelta(hours=3)).isoformat(timespec="seconds")
+        self.set_marker(at=old, typing=old)
+        before = self.marker()
+        self.assertEqual([clear_session.spend(t, self.world) for t in ("Bash", "Read", "Edit")], ["", "", ""])
+        self.assertEqual(self.marker(), before)
+        self.assertEqual(clear_session.recap({"source": "clear", "session_id": NEW}, self.world), "")
+
+    def test_a_typed_clear_inside_the_hook_ttl_keeps_the_marker_for_the_queued_clear(self) -> None:
+        self.make_ready()
+        self.assertEqual(self.run_wait(), 1)
+        at = (datetime.now().astimezone() - clear_session.READY_TTL - timedelta(minutes=1)).isoformat()
+        self.set_marker(at=at)
+        before = self.marker()
+        self.assertIn("/clear was typed before Bash ran", clear_session.spend("Bash", self.world))
+        self.assertEqual(self.marker(), before)
+        self.log_cleared()
+        self.assertIn(
+            "Recap from before /clear", clear_session.recap({"source": "clear", "session_id": NEW}, self.world)
+        )
+
+    def test_a_turn_that_ends_right_after_clear_self_is_cleared(self) -> None:
+        self.assertEqual(clear_session.spend("Bash", self.world), "")  # why: the clear-self call's own PreToolUse
+        clear_self.start(self.handover(), True, False, self.world, spawn=self.spawn)
+        self.registry("busy")
+        self.statuses = ["busy", "idle"]
+        self.recap_on_clear()
+        self.assertEqual(self.run_wait(), 0)
+        self.assertEqual(self.fake.typed[0], "/clear")
+        self.assertEqual(clear_session.spend("Read", self.world), "")  # why: a used marker stays used
 
     def test_busy_again_after_idle_types_nothing(self) -> None:
         self.make_ready()

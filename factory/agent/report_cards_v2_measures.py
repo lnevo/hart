@@ -593,7 +593,7 @@ def trim(root: Path) -> dict[str, float]:
 
     try:
         f = ts.load(root, ts.CACHE)
-        items = {i.name: i.value for c in (ts.c5(f), ts.c12(f), ts.c13(f), ts.c14(f)) for i in c.items}
+        items = {i.name: i.value for c in (ts.c5(f), ts.c12(f), ts.c13(f)) for i in c.items}
         foreign = ts.foreign_only_lines(f)
         # why: owner D1214-e747: Lean factory counts waste; the habits ratchet's path-edit count leaves out the
         # why: standard hartlib line, so what is left in Factory files is the non-standard sys.path edits
@@ -633,13 +633,13 @@ def unreached(
 LEDGERS = ("factory/audit/factory_since_f0.csv", "factory/audit/factory_ceiling.csv", "factory/pipeline/map/")
 
 
-TRIM_ITEMS = {"rows": "baseline rows", "f0": "F0-scope lines", "checks": "check steps with a catch in 60 days"}
+TRIM_ITEMS = {"rows": "baseline rows", "f0": "F0-scope lines"}
 
 
 def trim_figures(
     items: Mapping[str, str], foreign: int | None, bar: int, helpers: tuple[str, ...] = ()
 ) -> dict[str, float]:
-    # why: helpers are trim_score.HELPERS' git() and main_checkout() names, the items criterion 13 prints
+    # why: helpers are trim_score.HELPERS' git() and main_checkout() names, the items criterion 13 prints (criterion 14, checks earning their place, is out of the cards: owner Q10)
     labels = {**TRIM_ITEMS, **{h: h for h in helpers}}
     found = {k: next((v for n, v in items.items() if n.startswith(p)), "") for k, p in labels.items()}
     nums = {k: [int(x.replace(",", "")) for x in re.findall(r"\d[\d,]*", v)] for k, v in found.items()}
@@ -650,8 +650,6 @@ def trim_figures(
         out["boundary_baseline_rows"] = float(nums["rows"][0])
     if len(nums["f0"]) == 1:
         out["factory_f0_scope_over_bar"] = nums["f0"][0] / bar
-    if len(nums["checks"]) == 2 and nums["checks"][1]:
-        out["checks_earning_share"] = nums["checks"][0] / nums["checks"][1]
     # why: owner D1214-e747: trim_score's target is one git() and one main_checkout() in factory/ and one in the
     # why: hooks, so every copy past one on a side is a duplicate
     sides = [nums[h] for h in helpers]

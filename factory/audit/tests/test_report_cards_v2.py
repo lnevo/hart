@@ -66,26 +66,23 @@ class Score(unittest.TestCase):
         self.assertEqual(7.5, v2.score(measures, RUBRIC)["data"]["value"])
         self.assertEqual(9.0, v2.score(measures, weighted)["data"]["value"])  # why: (10 + 0.25 * 5) / 1.25
 
+    def test_a_card_is_the_mean_of_its_areas_and_an_old_lift_in_a_rubric_adds_nothing(self) -> None:
+        # why: owner D1221-e3ce: the cards show the current state as measured; [options.lift] is no longer read
+        old = {**RUBRIC, "options": {"lift": {"data": 1.3}}}
+        measures = {"drift_clean_share": 1.0, "kinds_with_key_share": 0.5, "retired_key_problems": 5}
+        self.assertEqual(v2.score(measures, RUBRIC)["data"]["value"], v2.score(measures, old)["data"]["value"])
+        self.assertNotIn("lift", v2.load()[0].get("options", {}))
+
     def test_the_new_areas_are_on_their_cards_at_full_weight(self) -> None:
         rubric, _ = v2.load()
         self.assertEqual({"boundary_baseline_rows", "foreign_test_lines"}, set(rubric["project"]["Reusable seams"]))
         # why: owner D1214-e747: Lean factory measures waste, not size
-        waste = {"checks_earning_share", "factory_unreached_files", "factory_helper_copies", "factory_path_edits"}
+        waste = {"factory_unreached_files", "factory_helper_copies", "factory_path_edits"}
         self.assertEqual(waste, set(rubric["project"]["Lean factory"]))
         # why: owner 12-13: CI feedback is the run's time only; a failed check that caught a problem costs nothing
         self.assertEqual({"ci_median_green_minutes"}, set(rubric["ax"]["CI feedback"]))
         # why: owner D1214-1ee5: the new areas weigh 1, like the old ones
         self.assertEqual(({}, {}), (v2.weights(rubric, "project"), v2.weights(rubric, "ax")))
-
-    def test_a_floor_lift_raises_the_card_only_and_every_area_keeps_its_real_value(self) -> None:
-        # why: R64: a gap is room to improve, never hidden
-        measures = {"drift_clean_share": 0.75, "kinds_with_key_share": 1.0, "retired_key_problems": 5}
-        lifted = v2.score(measures, {**RUBRIC, "options": {"lift": {"data": 1.5}}})["data"]
-        plain = v2.score(measures, RUBRIC)["data"]
-        self.assertEqual((9.0, 7.5), (lifted["value"], lifted["raw"]))
-        self.assertEqual([a["score"] for a in plain["areas"]], [a["score"] for a in lifted["areas"]])
-        top = v2.score({**measures, "drift_clean_share": 1.0}, {**RUBRIC, "options": {"lift": {"data": 1.5}}})
-        self.assertEqual(10.0, top["data"]["value"])  # why: held at 10
 
     def test_the_same_measures_give_the_same_provenance(self) -> None:
         got = {"commit": "a" * 40, "measures": {"tree": {"x": 1.0}, "window": {}, "machine": {}}}
@@ -193,7 +190,6 @@ class TrimFigures(unittest.TestCase):
     ITEMS = {
         "baseline rows": "159",
         "F0-scope lines (Factory less the lines above)": "47,695",
-        "check steps with a catch in 60 days, a ruling, or younger than 60 days (F0 cache)": "53 of 54",
         "git() wrappers (factory/, .claude/hooks)": "4, 1",
         "main_checkout() copies (factory/, .claude/hooks)": "1, 2",
     }
@@ -203,7 +199,7 @@ class TrimFigures(unittest.TestCase):
         # why: copies past one per side: git 3 + 0, main_checkout 0 + 1
         self.assertEqual(
             {"foreign_test_lines": 5453.0, "boundary_baseline_rows": 159.0, "factory_helper_copies": 4.0,
-             "factory_f0_scope_over_bar": 47_695 / 45_000, "checks_earning_share": 53 / 54}, got)  # fmt: skip
+             "factory_f0_scope_over_bar": 47_695 / 45_000}, got)  # fmt: skip
 
     def test_a_factory_module_nothing_imports_or_names_is_unreached(self) -> None:
         files = ["factory/a/used.py", "factory/a/named.py", "factory/a/lone.py", "factory/a/tests/test_lone.py",
@@ -217,7 +213,7 @@ class TrimFigures(unittest.TestCase):
         self.assertEqual(["factory/a/lone.py"], got)
 
     def test_an_item_printed_as_not_measured_is_left_out(self) -> None:
-        items = {k: "not measured" for k in self.ITEMS}
+        items = dict.fromkeys(self.ITEMS, "not measured")
         self.assertEqual({}, m2.trim_figures(items, None, 45_000))
 
 
