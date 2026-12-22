@@ -548,6 +548,8 @@ def answer_lines(path: Path | None = None, now: datetime | None = None, branch: 
         mine = " (this branch)" if branch and r["branch"] == branch else ""
         out.append(f"  {r['id']} {r['project']} {r['lane']}".rstrip() + f": {r['pick']}. {r['option']}")
         out.append(f"    asked by {asker}{mine}" + (f"; note: {r['note']}" if r["note"] else ""))
+        if r["question"]:
+            out.append(f"    question: {r['question']}")
     return out
 
 
