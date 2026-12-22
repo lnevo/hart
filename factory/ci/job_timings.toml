@@ -1,8 +1,11 @@
 # R75: every scheduled or repeated job records how long each of its steps took in the step-timings log that make cost
 # reads (factory/pipeline/step_timings.sh for shell, factory/agent/run_progress.py for Python).
 # factory/ci/job_timings.py (check:job-timings) reads this file. A job is a name, the script that runs it and when it
-# runs. A job counts as timed when a code line of its script calls a step_timings_ function or uses run_progress
-# (run_progress.<name>); a comment that names either does not count.
+# runs. A job counts as timed when a code line of its script calls a step_timings_ function, uses run_progress
+# (run_progress.<name>) or calls a row writer of tools/hosts/deploy/timing.sh (deploy_phase, deploy_phase_end,
+# deploy_row, deploy_whole); a comment that names one, or sourcing timing.sh alone, does not count.
+# untimed (optional, the reason) marks a job whose run takes a path of its script that writes no row: the job counts
+# as untimed whatever the script's text holds, so it stays on unprofiled until that path writes rows.
 # unprofiled lists the jobs that record no step timings yet. The list only shrinks: the check fails on a name the
 # base commit's list does not hold, and on a name whose job now records timings (take it off).
 # API worker jobs run outside this repo and are not listed here.
@@ -10,7 +13,6 @@
 unprofiled = [
   "backup-launchagents",
   "crew-call-backup",
-  "deploy-layout",
   "deploy-site",
   "housekeeping",
   "session-watch",
@@ -69,7 +71,13 @@ when = "make deploy-layout, after a merge"
 [[job]]
 name = "deploy-site"
 script = "www/scripts/deploy_hartrailroad.sh"
-when = "make deploy-site, the portal cron"
+when = "the portal cron, every minute (deploy_hartrailroad.sh --portal)"
+untimed = "the --portal path sets HART_DEPLOY_TIMED=0 and exits before its first deploy_phase, so it writes no row"
+
+[[job]]
+name = "deploy-site-manual"
+script = "www/scripts/deploy_hartrailroad.sh"
+when = "make deploy-site"
 
 [[job]]
 name = "backup-launchagents"

@@ -19,6 +19,10 @@ import job_timings as JT
 TIMED_SH = 'source factory/pipeline/step_timings.sh\nstep_timings_open "$ROOT" check\n'
 TIMED_PY = "import run_progress\nwith run_progress.timed('wait', 'x'):\n    pass\n"
 PLAIN = "echo hi\n"
+TIMED_DEPLOY = (
+    'source "$REPO/tools/hosts/deploy/timing.sh"\ndeploy_timing_init "$REPO" deploy-site\ndeploy_phase build\n'
+)
+TIMED_DEPLOY_COMMON = 'source "$DEPLOY_STEPS/common.sh"\n[[ "$DO_PI" -eq 0 ]] || { deploy_phase pi-quit; pi_quit; }\n'
 
 
 def jobs_file(unprofiled: list[str], *jobs: tuple[str, str]) -> str:
@@ -87,10 +91,67 @@ class Baseline(Repo):
                 self.write("c.sh", text)
                 self.assertEqual(self.problems(), [])
 
+    def test_a_deploy_phase_call_times_a_job(self) -> None:
+        for text in (
+            TIMED_DEPLOY,
+            TIMED_DEPLOY_COMMON,
+            "if x; then deploy_phase a\nfi\n",
+            "  deploy_phase\n",
+            "deploy_phase_end 1\n",
+            'deploy_row "$s" ok\n',
+            "{ deploy_whole pi; }\n",
+        ):
+            with self.subTest(text=text):
+                self.write("c.sh", text)
+                self.assertEqual(self.problems(), ["c: records step timings now; take it off unprofiled"])
+
+    def test_sourcing_timing_sh_alone_is_untimed(self) -> None:
+        # why: sourcing defines the functions and writes no row; only a call of a row writer times a job
+        for text in (
+            'source "$REPO/tools/hosts/deploy/timing.sh"\n',
+            'source "$DEPLOY_STEPS_DIR/timing.sh"\n',
+            ". tools/hosts/deploy/timing.sh\n",
+            '[[ -f "$t" ]] && source "$HERE/deploy/timing.sh"\n',
+            'source "$REPO/tools/hosts/deploy/timing.sh"\ndeploy_timing_init "$REPO" deploy-site\n',
+        ):
+            with self.subTest(text=text):
+                self.write("c.sh", text)
+                self.assertEqual(self.problems(), [])
+
+    def test_naming_deploy_phase_or_timing_sh_without_a_call_is_untimed(self) -> None:
+        for text in (
+            "# Each phase is a row (deploy_phase, timing.sh)\n",
+            "  # source tools/hosts/deploy/timing.sh\n",
+            "deploy_phases=3\n",
+            "deploy_phase=3\n",
+            "deploy_phase() {\n  :\n}\n",
+            'echo "deploy_phase"\n',
+            "x=1  # timing via deploy_phase later\n",
+            "deploy_whole_x 0\n",
+            'echo "see timing.sh"\n',
+            "cat tools/hosts/deploy/timing.sh\n",
+            "source tools/hosts/deploy/timing.shx\n",
+        ):
+            with self.subTest(text=text):
+                self.write("c.sh", text)
+                self.assertEqual(self.problems(), [])
+
     def test_a_job_that_loses_its_timings_fails(self) -> None:
         self.write("a.sh", PLAIN)
         found = self.problems()
         self.assertTrue(any(p.startswith("a: records no step timings") for p in found), found)
+
+    def test_a_job_marked_untimed_stays_on_the_list(self) -> None:
+        # why: the portal cron runs a path of a timed script that writes no row; the mark keeps it on unprofiled
+        self.write("c.sh", TIMED_DEPLOY)
+        marked = jobs_file(["c"], ("a", "a.sh"), ("b", "b.py"))
+        marked += '\n[[job]]\nname = "c"\nscript = "c.sh"\nwhen = "cron"\nuntimed = "no row"\n'
+        self.write(JT.JOBS, marked)
+        self.assertEqual(self.problems(), [])
+        self.write(JT.JOBS, marked.replace('unprofiled = ["c"]', "unprofiled = []"))
+        found = self.problems()
+        self.assertEqual(len(found), 1, found)
+        self.assertTrue(found[0].startswith("c: records no step timings (R75)"), found)
 
     def test_a_new_file_has_no_base_list_to_grow_from(self) -> None:
         git(self.root, "rm", "-q", JT.JOBS)
@@ -118,6 +179,8 @@ class FailsClosed(Repo):
             '[[job]]\nname = "a"\n',
             "unprofiled = [1]\n",
             '[[job]]\nname = "a"\nscript = ""\nwhen = "x"\n',
+            '[[job]]\nname = "a"\nscript = "a.sh"\nwhen = "x"\nuntimed = ""\n',
+            '[[job]]\nname = "a"\nscript = "a.sh"\nwhen = "x"\nother = "y"\n',
         ):
             with self.subTest(text=text):
                 self.write(JT.JOBS, text)
@@ -142,6 +205,22 @@ class RepoList(unittest.TestCase):
         missing, found = JT.untimed(ROOT, jobs)
         self.assertEqual(found, [])
         self.assertEqual(sorted(missing), sorted(jobs.unprofiled))
+
+    def test_the_deploy_jobs_are_timed(self) -> None:
+        jobs = JT.parse((ROOT / JT.JOBS).read_text(encoding="utf-8"), JT.JOBS)
+        missing, _ = JT.untimed(ROOT, jobs)
+        for name in ("deploy-layout", "deploy-site-manual"):
+            with self.subTest(name=name):
+                self.assertNotIn(name, jobs.unprofiled)
+                self.assertNotIn(name, missing)
+
+    def test_the_portal_cron_stays_on_the_list(self) -> None:
+        # why: deploy_hartrailroad.sh --portal (every minute) writes no step-timings row; R75 lists such jobs
+        jobs = JT.parse((ROOT / JT.JOBS).read_text(encoding="utf-8"), JT.JOBS)
+        cron = next(j for j in jobs.jobs if j.name == "deploy-site")
+        self.assertIn("portal cron", cron.when)
+        self.assertTrue(cron.untimed)
+        self.assertIn("deploy-site", jobs.unprofiled)
 
 
 if __name__ == "__main__":
