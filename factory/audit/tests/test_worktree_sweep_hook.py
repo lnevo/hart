@@ -225,8 +225,6 @@ class Memory(unittest.TestCase):
 
 class MainCheckoutLine(unittest.TestCase):
     def test_the_main_checkout_gets_one_line_and_a_worktree_none(self) -> None:
-        import subprocess
-
         with tempfile.TemporaryDirectory() as tmp:
             main = os.path.realpath(os.path.join(tmp, "main"))
             os.makedirs(os.path.join(main, "factory", "agent"))
