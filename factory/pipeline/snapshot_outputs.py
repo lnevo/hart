@@ -736,7 +736,7 @@ def _only_on_one_side(
 ) -> list[str]:
     lines = []
     for p in sorted(paths):
-        if why := _sourced(contract.kind_of(p), renames, p):
+        if why := _sourced(contract.kind_of(p), renames, p, one_side=True):
             if notes is not None:
                 notes.append(f"{why} {how} {p} (source)")
         else:
@@ -744,11 +744,11 @@ def _only_on_one_side(
     return lines
 
 
-def _sourced(kind: Kind, renames: Any, path: str) -> str:
-    # why: a source kind differs only when the PR's diff (golden_counts.Explain.changed) touches its source globs, any
-    # why: site/X when it touches www/X (not with * or ?: glob_regex wildcards); no diff (CLI, bare Renames): bytes
+def _sourced(kind: Kind, renames: Any, path: str, one_side: bool = False) -> str:
+    # why: a source kind's globs (any kind's, for an added or removed file) or www/X for site/X in the diff; none: bytes
     www = ("www/" + path.removeprefix("site/"),) if path.startswith("site/") and not {"*", "?"} & set(path) else ()
-    hit = renames.sourced(kind.source * (kind.name in SOURCE_KINDS) + www) if hasattr(renames, "sourced") else ""
+    own = kind.source if one_side or kind.name in SOURCE_KINDS else ()
+    hit = renames.sourced(own + www) if hasattr(renames, "sourced") else ""
     return f"the PR changes {hit}:" if hit else ""
 
 

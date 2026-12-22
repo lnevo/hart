@@ -75,9 +75,13 @@ def compare(old: Path, new: Path, folder: Path, follow: Rules, sourced: Sourced 
         a, b = _load(old), _load(new)
     except (OSError, ValueError) as err:
         return False, f"cannot read the fingerprint: {err}"
-    if other := sorted(k for k in a.keys() | b.keys() if k not in FOLLOWED and a.get(k) != b.get(k)):
-        return False, f"{', '.join(other)} differ"
-    found = [_input(k, follow, sourced) for k in _differ(a, b, "inputs")]
+    # why: version and _note are publish_draft.py's own text, so they follow the script entry's globs
+    other = sorted(k for k in a.keys() | b.keys() if k not in FOLLOWED and a.get(k) != b.get(k))
+    script = sourced(followed_by(follow, "script")) if other and sourced else ""
+    if other and not script:
+        return False, f"{', '.join(other)} differ and the PR changes no file the script entry follows"
+    found = [(f"{', '.join(other)} ({script})", "")] if other else []
+    found += [_input(k, follow, sourced) for k in _differ(a, b, "inputs")]
     found += [_sheet(k, b.get("sheets", {}).get(k), folder) for k in _differ(a, b, "sheets")]
     if fail := next((no for _, no in found if no), ""):
         return False, fail

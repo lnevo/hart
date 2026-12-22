@@ -157,16 +157,25 @@ paths = [
 # differ, be added or be removed only when the PR's diff touches a file its follow globs name: the first entry glob that
 # matches its name wins, {key} stands for the name, and a name no glob matches may not differ. A sheets entry may differ
 # only to the sha256 of that sheet in the head's own outputs (the sheet is compared by its own kind). Every other key
-# must be equal. Ahead of the drawings kind, since the first kind whose glob matches wins.
+# (version, _note) is publish_draft.py's own text: it may differ only when the diff touches a file the script entry
+# follows. The whole file may be added or removed only when the diff touches a file its source globs name. Ahead of the
+# drawings kind, since the first kind whose glob matches wins.
 [[kind]]
 name = "fingerprint"
 paths = ["outputs/docs/ops/schematic-system-draft.fingerprint.json"]
+source = [
+  "jmri/build/schematic/publish_draft.py", "jmri/layouts/hart/output/tables.xml", "external/model-railroad-skills",
+]
 [kind.follow]
 plugin = ["external/model-railroad-skills"]
 script = ["jmri/build/schematic/publish_draft.py"]
 "inputs/*" = ["jmri/layouts/hart/data/schematic/{key}"]
-# why: the merged view's layer files (preferences.json, main_upper.signals.json, ...) merge the files of that folder
-"*" = ["jmri/layouts/hart/data/schematic/**", "jmri/layouts/hart/output/tables.xml"]
+# why: the merged view's layer files (preferences.json, main_upper.signals.json, ...) merge the files of the schematic
+# why: folder, and layer_files.py and track_names.py name their tracks from tables.xml and the devices CSVs beside it
+"*" = [
+  "jmri/layouts/hart/data/schematic/**", "jmri/layouts/hart/data/devices_*.csv", "jmri/layouts/hart/output/tables.xml",
+  "tools/hartlib/src/hartlib/layout/layer_files.py", "tools/hartlib/src/hartlib/layout/track_names.py",
+]
 
 # source: the drawings, crew maps, layout indexes and pages built from the tables file may differ when the PR's diff
 # touches it. After names, so the photos under site/crew/maps/ are still compared by name.

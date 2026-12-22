@@ -63,6 +63,7 @@ class Case(unittest.TestCase):
         self.runs += 1
         sides = self.tmp / str(self.runs) / "a", self.tmp / str(self.runs) / "b"
         for side, files in zip(sides, (a, b), strict=True):
+            side.mkdir(parents=True)
             for rel, data in files.items():
                 (side / rel).parent.mkdir(parents=True, exist_ok=True)
                 (side / rel).write_bytes(data)
@@ -83,6 +84,26 @@ class FingerprintTest(Case):
         self.assertEqual((f"{DATA}/inputs/main.json",), GF.followed_by(kind.follow, "inputs/main.json"))
         self.assertIn(f"{DATA}/**", GF.followed_by(kind.follow, "preferences.json"))
         self.assertEqual((), GF.followed_by(kind.follow, "odd/name.json"))
+
+    def test_a_view_entry_follows_the_devices_csvs_and_the_naming_code(self) -> None:
+        new = fingerprint(**{"preferences.json": "f2"})
+        for path in ("jmri/layouts/hart/data/devices_field.csv", "tools/hartlib/src/hartlib/layout/track_names.py"):
+            lines, _ = self.pair(fingerprint(), new, (path,))
+            self.assertEqual([], lines, path)
+
+    def test_version_and_note_follow_the_script(self) -> None:
+        new = fingerprint() | {"version": 2, "_note": "reworded"}
+        lines, notes = self.pair(fingerprint(), new, ("jmri/build/schematic/publish_draft.py",))
+        self.assertEqual([], lines)
+        self.assertTrue(any("_note, version (jmri/build/schematic/publish_draft.py)" in n for n in notes), notes)
+
+    def test_an_added_or_removed_fingerprint_follows_its_source_globs(self) -> None:
+        enc = json.dumps(fingerprint()).encode()
+        lines, notes = self.diffed({}, {FP: enc}, ("jmri/build/schematic/publish_draft.py",))
+        self.assertEqual([], lines)
+        self.assertTrue(any(f"added {FP}" in n for n in notes), notes)
+        lines, _ = self.diffed({FP: enc}, {}, (f"{DATA}/preferences.json",))
+        self.assertEqual([f"removed {FP}"], lines)
 
     def test_an_input_entry_may_differ_when_the_diff_touches_its_file(self) -> None:
         lines, notes = self.pair(
@@ -134,7 +155,9 @@ class FingerprintTest(Case):
     def test_other_keys_and_unreadable_files_fail(self) -> None:
         new = fingerprint() | {"version": 2}
         lines, _ = self.pair(fingerprint(), new, (f"{DATA}/preferences.json",))
-        self.assertEqual([f"changed {FP} (fingerprint): version differ"], lines)
+        self.assertEqual(
+            [f"changed {FP} (fingerprint): version differ and the PR changes no file the script entry follows"], lines
+        )
         lines, _ = self.diffed({FP: b"{}"}, {FP: b"not json"}, (f"{DATA}/preferences.json",))
         self.assertTrue(lines and "cannot read the fingerprint" in lines[0], lines)
         lines, _ = self.diffed({FP: b"{}"}, {FP: b'{"inputs": []}'}, (f"{DATA}/preferences.json",))
