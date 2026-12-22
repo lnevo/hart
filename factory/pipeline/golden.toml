@@ -99,11 +99,19 @@ source = ["www/behind/agents.html", "wiki/rulings.toml"]
 
 # source: the search index holds the text of every built page, so it may differ when the diff touches any www page
 # (site/X follows www/X), wiki/rulings.toml (the agents page) or the tables file. One kind, since the first kind whose
-# glob matches a path wins.
+# glob matches a path wins. data/gallery.json is listed too: its titles and captions are in the index.
 [[kind]]
 name = "source"
 paths = ["site/search-index.json"]
-source = ["www/**/*.html", "wiki/rulings.toml", "jmri/layouts/hart/output/tables.xml"]
+source = ["www/**/*.html", "www/data/gallery.json", "wiki/rulings.toml", "jmri/layouts/hart/output/tables.xml"]
+
+# source: what data/gallery.json builds: the Layout album pictures' grid thumbnails and their search thumbnails (the
+# photos and the thumbs go with the item, so an added picture adds them), and the no-JS copy of the Photos page. They
+# may differ when the PR's diff touches the file. Ahead of names, which would compare the thumbnails by name and count.
+[[kind]]
+name = "source"
+paths = ["site/photos/index.html", "site/assets/gallery/thumbs/**", "site/assets/search/assets-gallery-thumbs-*"]
+source = ["www/data/gallery.json"]
 
 # names: photos and other pass-through files, by name and count only (D1213-3c44).
 [[kind]]
