@@ -458,6 +458,111 @@ class FullBuild(_Repo):
         self.assertEqual(code, 0, err)
         self.assertEqual(self.tree(), self.EXPECTED)
 
+    def run_pages(self, dest, *names, against=None):
+        err, out = io.StringIO(), io.StringIO()
+        extra = ["--against", str(against)] if against else []
+        with (
+            mock.patch.object(sys, "argv", ["prepare", str(dest), *extra, "--pages", *names]),
+            contextlib.redirect_stdout(out),
+            contextlib.redirect_stderr(err),
+        ):
+            code = build.main()
+        return code, out.getvalue(), err.getvalue()
+
+    def test_pages_gives_each_page_as_the_full_build_does_and_builds_nothing_else(self):
+        code, _, err = self.run_main()
+        self.assertEqual(code, 0, err)
+        few = Path(self._tmp.name) / "few"
+        code, _, err = self.run_pages(few, "www/index.html", "www/docs/page.html")
+        self.assertEqual(code, 0, err)
+        for rel in ("index.html", "docs/page.html"):
+            self.assertEqual((few / rel).read_bytes(), (self.out / rel).read_bytes(), rel)
+        self.assertNotIn("Engineering desk", (few / "index.html").read_text())
+        built = sorted(p.relative_to(few).as_posix() for p in few.rglob("*") if p.is_file())
+        self.assertFalse([b for b in built if b.startswith(("assets/", "library/", "remote/"))], built)
+
+    def test_pages_copies_a_manifest_only_file_from_its_source_as_the_full_build_does(self):
+        _write(self.repo, "docs/shared.json", '{"a": 1}')
+        (self.portal / "scripts/published-files.json").write_text(json.dumps({"data/shared.json": "docs/shared.json"}))
+        code, _, err = self.run_main()
+        self.assertEqual(code, 0, err)
+        few = Path(self._tmp.name) / "few"
+        code, _, err = self.run_pages(few, "data/shared.json")
+        self.assertEqual(code, 0, err)
+        self.assertEqual((few / "data/shared.json").read_bytes(), (self.out / "data/shared.json").read_bytes())
+
+    def run_against(self, base_html, *names):
+        base_dir = Path(self._tmp.name) / "base"
+        for name in names:
+            out = base_dir / name
+            out.parent.mkdir(parents=True, exist_ok=True)
+            if base_html is not None:
+                out.write_text(base_html, encoding="utf-8")
+        return self.run_pages(Path(self._tmp.name) / "few", *names, against=base_dir)
+
+    def test_a_page_that_goes_noindex_or_stops_being_noindex_goes_to_the_whole_site_build(self):
+        # why: provenance.skipped() puts a page in or out of the sitemap and llms.txt, which --pages does not write
+        noindex = (
+            '<html><head><title>T</title><meta name="robots" content="noindex, nofollow"></head><body>x</body></html>'
+        )
+        plain = "<html><head><title>T</title></head><body>x</body></html>"
+        self.track("docs/n.html", noindex)
+        self.assertEqual(self.run_against(plain, "www/docs/n.html")[0], 3)
+        self.track("docs/n.html", plain)
+        code, _, err = self.run_against(noindex, "www/docs/n.html")
+        self.assertEqual(code, 3)
+        self.assertIn("noindex or redirect state", err)
+
+    def test_a_page_with_the_same_noindex_state_or_no_base_check_is_built_on_its_own(self):
+        self.track("docs/n.html", "<html><head><title>T</title></head><body>x</body></html>")
+        self.assertEqual(
+            self.run_against("<html><head><title>T</title></head><body>old</body></html>", "www/docs/n.html")[0], 0
+        )
+        self.assertEqual(self.run_pages(Path(self._tmp.name) / "few2", "www/docs/n.html")[0], 0)
+
+    def test_a_page_with_no_base_copy_goes_to_the_whole_site_build(self):
+        self.track("docs/n.html", "<html><head><title>T</title></head><body>x</body></html>")
+        code, _, err = self.run_pages(
+            Path(self._tmp.name) / "few3", "www/docs/n.html", against=Path(self._tmp.name) / "nobase"
+        )
+        self.assertEqual(code, 3, err)
+
+    def test_pages_fails_on_a_leak_as_the_full_build_does(self):
+        self.track("docs/page.html", _page("Doc — HART", "<h1>Doc</h1><p>see http://localhost:9999/x</p>"))
+        self.assertEqual(self.run_main()[0], 1)
+        code, _, err = self.run_pages(Path(self._tmp.name) / "few", "docs/page.html")
+        self.assertEqual(code, 1)
+        self.assertIn("docs/page.html:", err)
+
+    def test_pages_fails_on_a_page_provenance_does_not_classify(self):
+        self.track("unruled/page.html", _page("Unruled — HART", "<h1>Unruled</h1><p>No rule covers this folder.</p>"))
+        self.assertEqual(self.run_main()[0], 1)
+        code, _, err = self.run_pages(Path(self._tmp.name) / "few", "unruled/page.html")
+        self.assertEqual(code, 1)
+        self.assertIn("unruled/page.html", err)
+
+    def test_pages_sends_a_card_grid_and_an_unpublished_file_to_the_full_build(self):
+        self.track(
+            "about/index.html", _page("About — HART", '<div data-card-thumbs><a class="card" href="/">x</a></div>')
+        )
+        code, _, err = self.run_pages(Path(self._tmp.name) / "few", "about/index.html")
+        self.assertEqual((code, "card grid" in err), (3, True))
+        self.track("review/a.html", "x")
+        code, _, err = self.run_pages(Path(self._tmp.name) / "few2", "review/a.html")
+        self.assertEqual(code, 0, err)  # why: a skipped file is not published, so there is nothing to build
+        code, _, err = self.run_pages(Path(self._tmp.name) / "few3", "nowhere.html")
+        self.assertEqual((code, "not a published file" in err), (2, True))
+
+    def test_pages_sends_a_page_with_a_picture_or_a_video_to_the_full_build_but_not_a_script_that_names_one(self):
+        # why: Relief round 2: a page that adds an <img> of a large JPEG makes the full build write a .webp
+        for name, body in (("a", '<img src="a.jpg" alt="">'), ("b", '<video poster="a.jpg"></video>')):
+            self.track(f"docs/{name}.html", _page("T — HART", f"<h1>{name}</h1>{body}"))
+            code, _, err = self.run_pages(Path(self._tmp.name) / f"few-{name}", f"docs/{name}.html")
+            self.assertEqual((code, "picture, video or card grid" in err), (3, True), name)
+        self.track("assets/tpl.js", 'const t = "<img src=x>";')
+        code, _, err = self.run_pages(Path(self._tmp.name) / "few-js", "assets/tpl.js")
+        self.assertEqual(code, 0, err)
+
     def test_a_built_page_that_fails_stops_the_build(self):
         def broken():
             raise build.pipeline_map.GraphError("the graph has problems")

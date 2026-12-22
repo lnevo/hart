@@ -7,8 +7,11 @@ import argparse
 import dataclasses
 import hashlib
 import os
+import functools
 import shutil
+import subprocess
 import sys
+import tempfile
 import time
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -82,6 +85,7 @@ def prune(cache: Path, keep: int, kept: Iterable[Path]) -> None:
 
 
 REUSED = "reused from base (inputs unchanged)"
+ISOLATED = ".iso"
 SKIPPED = "golden contract: no build step's inputs changed, skipped"
 
 
@@ -95,6 +99,13 @@ def changed_files(source: Path, base: str, head: str) -> tuple[str, ...]:
     a, b = so.resolve(source, base), so.resolve(source, head)
     text = so.git("diff", "--name-only", "--no-renames", "-z", a, b, cwd=source)
     return tuple(name for name in text.split("\0") if name)
+
+
+def modified_files(source: Path, base: str, head: str) -> frozenset[str]:
+    # why: the paths the PR changed in place (git's M rows); an added, deleted, moved or retyped file is not one
+    a, b = so.resolve(source, base), so.resolve(source, head)
+    parts = so.git("diff", "--no-renames", "--name-status", "-z", a, b, cwd=source).split("\0")
+    return frozenset(name for status, name in zip(parts[0::2], parts[1::2], strict=False) if status == "M")
 
 
 def renames(source: Path, base: str, head: str) -> gr.Renames:
@@ -136,6 +147,16 @@ class Reuse:
     changed: tuple[str, ...]
     steps: tuple[so.BuildStep, ...]
     contract: so.Contract
+    # why: isolated files of a step (golden.toml) that the diff only modified are checked on their own, not rebuilt;
+    # why: only a head does this, since its result is kept for the compare and not as the base's truth (partial)
+    modified: frozenset[str] = frozenset()
+    partial: list[str] = dataclasses.field(default_factory=list)
+    # why: the base's text of each modified isolated file, handed to the check as {snapshot}/base/<path> so it can
+    # why: tell a change that moves other outputs (a page that goes noindex leaves the sitemap) from one that does not
+    before: dict[str, str] = dataclasses.field(default_factory=dict)
+
+    def isolated(self, step: so.BuildStep) -> tuple[str, ...]:
+        return tuple(sorted(p for p in self.changed if p in self.modified and covers(step.isolated, p)))
 
     def why_build(self, step: so.BuildStep, owned: dict[str, dict[str, str]]) -> str:
         done = next((s for s in self.shot.steps if s.name == step.name), None)
@@ -143,7 +164,7 @@ class Reuse:
             return "it declares no inputs"
         if done is None or done.status != "ok" or step.name not in self.shot.owned:
             return "the base holds no output of it"
-        dirty = set(self.changed)
+        dirty = set(self.changed) - set(self.isolated(step))
         for name, files in owned.items():  # why: an earlier step built here wrote something the base's did not
             base = self.shot.owned.get(name, {})
             dirty |= {p for p in files.keys() | base.keys() if files.get(p) != base.get(p)}
@@ -169,9 +190,15 @@ class Reuse:
             out := next((p for p in self.shot.owned[step.name] if not self.inside(inside, copy / p)), None)
         ):
             why = f"{out} leaves the copy (a linked folder)"  # why: never write through a link into a checkout
+        pages = self.isolated(step) if not why else ()
+        if pages and (failed := self.check_pages(step, copy, dest, pages, self.before)):
+            why = f"its isolated pages failed their check ({failed})"
         if why:
             print(f"== {step.name}: built, {why}", flush=True)
             return None
+        if pages:
+            self.partial.append(step.name)
+            print(f"== {step.name}: {len(pages)} isolated page(s) checked on their own: {', '.join(pages)}", flush=True)
         for p, sha in self.shot.owned[step.name].items():
             target = copy / p
             if not sha:
@@ -189,6 +216,27 @@ class Reuse:
         print(f"== {step.name}: {REUSED}", flush=True)
         done = next(s for s in self.shot.steps if s.name == step.name)
         return so.StepResult(step.name, "ok", done.exit, 0.0, why=REUSED)
+
+    @staticmethod
+    def check_pages(
+        step: so.BuildStep, copy: Path, dest: Path, pages: tuple[str, ...], before: dict[str, str] | None = None
+    ) -> str:
+        # why: the step's own page stages and checks on those pages alone (prepare_site.py --pages); "" when they pass
+        (dest / so.LOGS).mkdir(parents=True, exist_ok=True)
+        tmp = tempfile.mkdtemp(prefix="hart-isolated-")
+        try:
+            for name, text in (before or {}).items():
+                (Path(tmp) / "base" / name).parent.mkdir(parents=True, exist_ok=True)
+                (Path(tmp) / "base" / name).write_text(text, encoding="utf-8", newline="")
+            fill = {"{snapshot}": tmp, "{python}": sys.executable}
+            argv = [functools.reduce(lambda a, kv: a.replace(*kv), fill.items(), arg) for arg in step.isolated_argv]
+            with (dest / so.LOGS / f"{step.name}-isolated.log").open("w", encoding="utf-8") as log:
+                done = subprocess.run(
+                    [*argv, *pages], cwd=copy, env=so.step_env(), stdout=log, stderr=subprocess.STDOUT, check=False
+                )
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+        return "" if done.returncode == 0 else f"exit {done.returncode}, log {so.LOGS}/{step.name}-isolated.log"
 
 
 def step_lines(side: str, folder: Path) -> list[str]:
@@ -215,11 +263,17 @@ def cached(source: Path, rev: str, cache: Path, build: so.Build, engine: Iterabl
     except BaseException:  # why: an interrupted or failed build leaves no work folder behind
         shutil.rmtree(work, ignore_errors=True)
         raise
+    if partial := getattr(build.reuse, "partial", []):
+        # why: a head with isolated pages holds the base's copy of them, so it is never a base itself: it is kept
+        # why: apart (.iso, which no lookup reads) and replaced by every run, since it also depends on its base
+        folder = folder.with_name(folder.name + ISOLATED)
+        shutil.rmtree(folder, ignore_errors=True)
     try:
         work.rename(folder)
     except OSError:  # why: another run filled the entry meanwhile; this run's copy goes
         shutil.rmtree(work, ignore_errors=True)
-    return folder, f"built in {round(time.monotonic() - start)} s"
+    how = f"built in {round(time.monotonic() - start)} s"
+    return folder, how + (f", isolated pages of {', '.join(partial)} checked on their own" if partial else "")
 
 
 def newest_ancestor(source: Path, commit: str, cache: Path, engine: Iterable[Path]) -> tuple[Path, str] | None:
@@ -270,7 +324,13 @@ def golden(source: Path, base: str, gate: Gate | None = None, head: str = "HEAD"
     except so.SnapshotError:
         shot = so.Snapshot(commit="")  # why: a base without its manifest reuses nothing
     changed = changed_files(source, base, head)
-    reuse = Reuse(a, shot, changed, tuple(build.steps), contract)
+    modified = modified_files(source, base, head)
+    before = {  # why: only files an isolated glob covers; a file the base cannot show is left out and the check refuses it
+        p: so.git("show", f"{so.resolve(source, base)}:{p}", cwd=source)
+        for p in sorted(modified)
+        if any(covers(step.isolated, p) for step in build.steps)
+    }
+    reuse = Reuse(a, shot, changed, tuple(build.steps), contract, modified, before=before)
     b, how_b = cached(source, head, cache, dataclasses.replace(build, reuse=reuse), gate.engine)
     ids = [so.resolve(source, rev)[:12] for rev in (base, head)]  # why: the notes name commits; entries are trees
     notes = [f"base {ids[0]}: {how_a}", f"head {ids[1]}: {how_b}"]

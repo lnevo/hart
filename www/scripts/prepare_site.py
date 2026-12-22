@@ -45,7 +45,7 @@ import portal_common  # noqa: E402
 import portal_nojs  # noqa: E402
 import portal_nojs_pages  # noqa: E402
 import portal_sessions  # noqa: E402
-import provenance  # noqa: E402,F401  (re-exported, as below)
+import provenance  # noqa: E402  (re-exported, as below)
 import share_cards  # noqa: E402,F401
 import site_views  # noqa: E402
 
@@ -73,6 +73,7 @@ from portal_photos import (  # noqa: E402,F401
     _filter_gallery,
     _gallery_thumbs,
     _jpeg_cache,
+    _LATE_PAGE_MARKS,
     _jpeg_cache_at,
     _missing_mirrors,
     _photo_code_key,
@@ -372,11 +373,106 @@ def main() -> int:
     parser.add_argument(
         "--full", action="store_true", help="run every photo stage even when the saved run of them still fits"
     )
+    parser.add_argument(
+        "--against",
+        metavar="DIR",
+        help="with --pages: DIR holds the base's copy of each named file; a page whose noindex or redirect state "
+        "differs from its base copy moves the sitemap and llms.txt, so it is sent to the whole-site build (exit 3)",
+    )
+    parser.add_argument(
+        "--pages",
+        nargs="+",
+        metavar="FILE",
+        help="build only these published files (paths from the repo root or under www/) into dest, with the page "
+        "stages and checks of a full build: one-page edits for the golden gate; no photo, view or site-wide stage",
+    )
     args = parser.parse_args()
     try:
-        return _prepare(args)
+        return _prepare_pages(args) if args.pages else _prepare(args)
     except PortalBuildError as exc:
         raise SystemExit(str(exc)) from exc
+
+
+def _page_rels(names: list[str]) -> list[Path] | None:
+    # why: the published files, under www/, that --pages names; None (said on stderr) for a name that is not one
+    published = set(_published_files())
+    rels = []
+    for name in names:
+        path = Path(name)
+        rel = path.relative_to("www") if path.parts[:1] == ("www",) else path
+        if rel in published or (rel.as_posix() in _manifest() and rel not in SKIP_FILES):
+            rels.append(rel)
+        elif rel not in SKIP_FILES and not any(d in rel.parents for d in SKIP_DIRS):
+            print(f"--pages: {name} is not a published file", file=sys.stderr)
+            return None
+    return rels
+
+
+def _skip_state_moved(names: list[str], against: Path) -> list[str]:
+    # why: a named page whose base copy is missing cannot be compared, so it counts as moved
+    moved = []
+    for name in names:
+        if not name.endswith(".html"):
+            continue
+        path = Path(name)
+        base, head = against / name, PORTAL / (path.relative_to("www") if path.parts[:1] == ("www",) else path)
+        try:
+            before = base.read_text(encoding="utf-8")
+            now = head.read_text(encoding="utf-8")
+        except OSError:
+            moved.append(name)
+            continue
+        if provenance.skipped(before) != provenance.skipped(now):
+            moved.append(name)
+    return moved
+
+
+def _prepare_pages(args: argparse.Namespace) -> int:
+    # why: build only the named files into args.dest: the copy, then the page stages (no-JS chrome, head tags, provenance,
+    # why: the leak check, the search index's own check) on those pages alone; each stage works on one page at a time, so
+    # why: the pages come out as in a full build and fail as it fails
+    dest = Path(args.dest).resolve()
+    if _unsafe_dest(dest):
+        print(f"Refusing to replace {dest}: it is the repo, the portal, or a parent of one.", file=sys.stderr)
+        return 2
+    if (rels := _page_rels(args.pages)) is None:
+        return 2
+    if args.against and (moved := _skip_state_moved(args.pages, Path(args.against))):
+        # why: provenance.skipped() decides whether a page is in the sitemap and llms.txt, which --pages does not write
+        print(
+            f"--pages: {', '.join(moved)} changed its noindex or redirect state; build the whole site", file=sys.stderr
+        )
+        return 3
+    if dest.exists():
+        shutil.rmtree(dest)
+    manifest = _manifest()  # why: a manifest-only file has its source outside www/, as _copy_published reads it
+    for rel in [
+        *rels,
+        Path("data/site.json"),
+    ]:  # why: the no-JS header and footer are drawn from the scrubbed site.json
+        out = dest / rel
+        out.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(PORTAL.parent / manifest[rel.as_posix()] if rel.as_posix() in manifest else PORTAL / rel, out)
+    _scrub_site_json(dest)
+    _strip_external_data(dest)
+    if grid := [
+        r.as_posix()
+        for r in rels
+        if r.suffix == ".html"
+        and any(m in (dest / r).read_text(encoding="utf-8", errors="replace") for m in _LATE_PAGE_MARKS)
+    ]:
+        # why: card thumbnails and WebP companions write picture files outside the page, and only a full build says
+        # why: what they change; the marks are the late photo stage's own tests for a page it rewrites
+        print(f"--pages: {', '.join(grid)} shows a picture, video or card grid; build the whole site", file=sys.stderr)
+        return 3
+    _strip_local_only_pages(dest)
+    portal_nojs.nojs_stage(dest)
+    _add_head_tags(dest)
+    if not _provenance_stage(dest) or not _leak_stage(dest):
+        return 1
+    build_search_index(dest)
+    print(f"Prepared {len(rels)} page(s) → {dest}", flush=True)
+    return 0
 
 
 def _prepare(args: argparse.Namespace) -> int:
