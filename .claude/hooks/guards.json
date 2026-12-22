@@ -108,6 +108,13 @@
       "programs": ["killall", "pkill"]
     },
     {
+      "id": "stage-everything",
+      "decision": "stages everything: git add -A, --all, -u or --update with no path, or a path of . or :/",
+      "ruling": ["R19"],
+      "runs": "hook",
+      "programs": ["git"]
+    },
+    {
       "id": "nested-shells",
       "decision": "fails closed: the line nests shells deeper than the guards above can read",
       "ruling": ["R74"],

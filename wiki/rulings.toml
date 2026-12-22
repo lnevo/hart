@@ -238,11 +238,15 @@ kind = "safety"
 text = "Files are staged by name, never with git add -A."
 scope = "all"
 state = "dormant"
-enforcer = ["tool:factory/agent/ready.py"]
+enforcer = [
+  "tool:factory/agent/ready.py",
+  "hook:.claude/hooks/main_guard.py:stage-everything",
+  "test:factory/audit/tests/test_guards_rules.py::StagingKillingAndVendorEdits::test_staging_everything_is_blocked_and_staging_by_name_passes",
+]
 motive = "owner"
-gap = "make ready stages each file by name and never runs git add -A; a plain git add -A is no longer blocked (guard cut)"
-reviewed = "to be recorded in the Reviewed: line of the guard-cut PR"
-accepted = "owner answers 22:4x, 2026-12-20, Q3 (jobs/guard-cut/DESIGN.md): keep the row, its enforcer becomes make ready or judgment"
+gap = "the hook reads the command text: git commit -a, a pathspec built by $(...), an alias or a script are not seen"
+reviewed = "recorded in the Reviewed: line of the PR that restored the stage-everything hook"
+accepted = "owner, 19:34, 2026-12-21: guards on agents are fine when they are not part of CI and do not hamper the work; the stage-everything hook comes back for main sessions and subagents"
 
 [[ruling]]
 id = "R21"
