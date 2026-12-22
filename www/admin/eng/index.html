@@ -2415,9 +2415,12 @@ function renderInspector() {
     const part = { unit: { "changed-tests": "The affected tests alone.", "repeat-red": "Re-runs the tests that failed.", golden: "The golden gate, inside the tests step." } }[station] || {};
     return { shown: all.slice(0, 15).map(x => [x.id, part[x.id] || "Median of its runs in this range.", x.median, x.n > 1 ? x.low : null, x.n > 1 ? x.high : null, x.n, "m", "one run"]), total: all.length, since: all.length ? all[0].since : null };
   };
+  /* Lane T6a: a row per golden gate build step in build order, from the feed's golden-step series; a step with no run in
+     the range reads as not recorded. */
+  const goldenRows = () => BT.goldenSteps(state.range).map(g => [g.label, "Median of the runs of this step in golden builds (base or head, and the warm build after a landing). A step taken from the base's cache is not a run.", g.median, g.n > 1 ? g.low : null, g.n > 1 ? g.high : null, g.n || null, "m", g.n ? "one run" : "not recorded"]);
   if (stationRows[id]) {
     const inner = insideRows(id), runCount = stationRows[id][2].length;
-    stationRows[id][2] = stationRows[id][2].concat(inner.shown);
+    stationRows[id][2] = stationRows[id][2].concat(inner.shown, id === "unit" ? goldenRows() : []);
     const [title, what, rows] = stationRows[id];
     const have = rows.slice(0, runCount).filter(r => r[2] != null);
     titleEl.textContent = title;
