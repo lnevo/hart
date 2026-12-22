@@ -43,5 +43,5 @@ remote = false
 # The guard cut (owner 12-20 Q4): ruff, mypy, the ratchets (notices) and the static jobs run once, in CI.
 [[skip]]
 check = "*"
-why = "every other check.sh job and guard runs once, in CI's guards job and shards (the ratchets as notices)"
+why = "every other check.sh job and guard runs once, in CI's guards job and shards"
 remote = true
