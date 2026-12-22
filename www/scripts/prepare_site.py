@@ -521,8 +521,8 @@ def _prepare(args: argparse.Namespace) -> int:
         return 2
     if dest.exists():
         shutil.rmtree(dest)
-    with site_timing.part("build-total", always=True):
-        return _prepare_stages(args, dest)
+    with site_timing.part("build-total", always=True) as total:
+        return total.status(_prepare_stages(args, dest))
 
 
 def _prepare_stages(args: argparse.Namespace, dest: Path) -> int:
@@ -530,11 +530,11 @@ def _prepare_stages(args: argparse.Namespace, dest: Path) -> int:
     part = site_timing.part
     with part("copy"):
         _copy_published(dest)
-    with part("build-pages", always=True):
-        if not _build_pages(dest):
+    with part("build-pages", always=True) as stage:
+        if not stage.ok(_build_pages(dest)):
             return 1
-    with part("remote-profile"):
-        if not _remote_profile_stage(dest):
+    with part("remote-profile") as stage:
+        if not stage.ok(_remote_profile_stage(dest)):
             return 1
     with part("sessions"):
         portal_sessions.sessions_stage(dest, PORTAL.parent, strict=args.require_mirrors)
@@ -552,13 +552,13 @@ def _prepare_stages(args: argparse.Namespace, dest: Path) -> int:
         portal_nojs.nojs_stage(dest)  # static header, footer and primer text for visitors without JavaScript
     with part("head-tags"):
         _add_head_tags(dest)
-    with part("provenance"):
-        if not _provenance_stage(dest):
+    with part("provenance") as stage:
+        if not stage.ok(_provenance_stage(dest)):
             return 1
     with part("photo-late", always=True):
         _photo_late(dest, early_stamp, early_files, args.full)
-    with part("leak-check"):
-        if not _leak_stage(dest):
+    with part("leak-check") as stage:
+        if not stage.ok(_leak_stage(dest)):
             return 1
     with part("search", always=True):
         _search_stage(dest)

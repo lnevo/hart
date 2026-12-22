@@ -51,6 +51,15 @@ class SiteTiming(unittest.TestCase):
                 raise ValueError
         self.assertEqual([(r[2], r[4]) for r in self.rows()], [("copy", "ok"), ("search", "failed")])
 
+    def test_a_stage_that_returns_a_failure_is_marked_failed(self):
+        with site_timing.part("leak-check", always=True) as stage:
+            stage.ok(False)
+        with site_timing.part("build-total", always=True) as total:
+            total.status(1)
+        with site_timing.part("check-total", always=True) as total:
+            total.status(0)
+        self.assertEqual([r[4] for r in self.rows()], ["failed", "failed", "ok"])
+
     def test_no_log_writes_nothing(self):
         with mock.patch.dict(os.environ, {"HART_STEP_TIMINGS_LOG": ""}), site_timing.part("x", always=True):
             pass

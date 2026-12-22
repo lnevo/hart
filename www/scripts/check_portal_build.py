@@ -397,8 +397,8 @@ def _drop_status(args: argparse.Namespace, summary: dict[str, int]) -> int:
 
 
 def main() -> int:
-    with site_timing.part("check-total", always=True):
-        return _main()
+    with site_timing.part("check-total", always=True) as total:
+        return total.status(_main())
 
 
 def _main() -> int:
