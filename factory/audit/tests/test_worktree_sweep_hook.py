@@ -1,7 +1,7 @@
 """.claude/hooks/worktree_sweep.py: the sweep's and the progress prune's lines become one summary line in the
 session context and go in full to a log; a sweep that fails, cannot start or runs out of time is one line too, and
 the memory folder check gives at most one warning line. Fake factory/agent/ scripts stand in for the sweep and the
-prune. is_merge decides whether a Bash call was a merge."""
+prune."""
 
 from __future__ import annotations
 
@@ -42,52 +42,8 @@ os.environ["HART_BULLETINS"] = "/nonexistent/bulletins.toml"  # why: the desk's 
 HOOK = _load("worktree_sweep_hook_test", ROOT / ".claude/hooks/worktree_sweep.py")
 
 
-class IsMerge(unittest.TestCase):
-    """Only gh as the command word with pr merge as its arguments counts, not the words inside an argument."""
-
-    def test_a_real_merge_matches(self) -> None:
-        for command in (
-            "gh pr merge 12",
-            "cd x && gh pr merge --squash 12",
-            "git fetch; gh pr merge 3",
-            "ls\ngh pr merge 4",
-            "GH_REPO=a/b gh pr merge 5 | tee log",
-            "(gh pr merge 6)",
-            "/opt/homebrew/bin/gh pr merge 7",
-            "echo a#b && gh pr merge 5",
-            "cd x # note\ngh pr merge 5",
-            "gh -R lnevo/hart pr merge 1404 --squash",
-            "gh --repo x pr merge 1",
-            "gh --repo=x pr merge 1",
-            "env gh pr merge 1",
-            "command gh pr merge 1",
-            "env A=1 gh pr merge 1",
-        ):
-            with self.subTest(command=command):
-                self.assertTrue(HOOK.is_merge(command))
-
-    def test_the_words_inside_an_argument_do_not_match(self) -> None:
-        for command in (
-            'grep "gh pr merge" log',
-            "echo 'gh pr merge'",
-            "cd x && grep -n 'a; gh pr merge' f",
-            "gh pr view 12",
-            "gh pr",
-            "gh -R x pr view 1",
-            "cd x # gh pr merge 5",
-            "python3 -c 'print(1)\ngh pr merge 1'",
-            "",
-        ):
-            with self.subTest(command=command):
-                self.assertFalse(HOOK.is_merge(command))
-
-    def test_unbalanced_quotes_fall_back_to_the_pattern(self) -> None:
-        self.assertTrue(HOOK.is_merge("gh pr merge 12 --body 'it's"))
-        self.assertFalse(HOOK.is_merge("echo 'gh pr merge"))
-
-
 class MainAfterABashCall(unittest.TestCase):
-    """After a Bash call the hook sweeps only when the command was a merge."""
+    """After a Bash call the hook never sweeps; the sweep runs at session start."""
 
     def run_main(self, command: str) -> tuple[mock.MagicMock, str]:
         event = {"hook_event_name": "PostToolUse", "tool_input": {"command": command}, "cwd": "/nowhere"}
@@ -100,12 +56,8 @@ class MainAfterABashCall(unittest.TestCase):
             self.assertEqual(HOOK.main(), 0)
         return sweep, out.getvalue()
 
-    def test_a_merge_sweeps(self) -> None:
-        sweep, _ = self.run_main("cd x && gh pr merge --squash 12")
-        sweep.assert_called_once()
-
-    def test_a_quoted_pattern_does_not_sweep_or_print(self) -> None:
-        sweep, out = self.run_main('grep "gh pr merge" log')
+    def test_a_merge_does_not_sweep_or_print(self) -> None:
+        sweep, out = self.run_main("cd x && gh pr merge --squash 12")
         sweep.assert_not_called()
         self.assertEqual(out, "")
 
@@ -271,36 +223,6 @@ class Memory(unittest.TestCase):
             self.assertEqual(HOOK.memory_folder(tmp), Path.home() / ".claude" / "projects" / slug / "memory")
 
 
-class OldDrivers(unittest.TestCase):
-    """The old merge drivers' git config sections go at session start; other merge settings stay."""
-
-    def test_old_sections_are_removed_once_and_others_kept(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            git = ["git", "-C", tmp]
-            subprocess.run([*git, "init", "-q"], check=True)
-            for key, value in (
-                ("merge.hand-tables.driver", "x"),
-                ("merge.hand-tables.name", "y"),
-                ("merge.pipeline-map.driver", "z"),
-                ("merge.other.driver", "keep"),
-                ("merge.conflictStyle", "diff3"),
-            ):
-                subprocess.run([*git, "config", key, value], check=True)
-            self.assertEqual(
-                HOOK.old_drivers_line(tmp),
-                ["Removed the old merge driver settings from git config: merge.hand-tables, merge.pipeline-map"],
-            )
-            left = subprocess.run(
-                [*git, "config", "--get-regexp", "^merge\\."], capture_output=True, text=True, check=True
-            ).stdout.split()
-            self.assertEqual(left[0::2], ["merge.other.driver", "merge.conflictstyle"])
-            self.assertEqual(HOOK.old_drivers_line(tmp), [])
-
-    def test_a_folder_that_is_not_a_repo_says_nothing(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            self.assertEqual(HOOK.old_drivers_line(tmp), [])
-
-
 class MainCheckoutLine(unittest.TestCase):
     def test_the_main_checkout_gets_one_line_and_a_worktree_none(self) -> None:
         import subprocess
@@ -412,7 +334,6 @@ class LanesAtSessionStart(unittest.TestCase):
         with (
             mock.patch.dict(os.environ, {"CLAUDE_PROJECT_DIR": project}),
             mock.patch.object(HOOK, "sweep_lines", return_value=HOOK.Lines([], [])),
-            mock.patch.object(HOOK, "old_drivers_line", return_value=[]),
             mock.patch.object(HOOK, "start_orient", return_value=None),
             mock.patch.object(HOOK, "start_prune", return_value=None),
             mock.patch.object(HOOK, "main_checkout_line", return_value=[]),
@@ -450,7 +371,6 @@ class SessionLineAtStart(unittest.TestCase):
         with (
             mock.patch.dict(os.environ, {"CLAUDE_PROJECT_DIR": "/nowhere"}),
             mock.patch.object(HOOK, "sweep_lines", return_value=HOOK.Lines([], [])),
-            mock.patch.object(HOOK, "old_drivers_line", return_value=[]),
             mock.patch.object(HOOK, "driver_line", return_value=[]),
             mock.patch.object(HOOK, "start_orient", return_value=None),
             mock.patch.object(HOOK, "start_prune", return_value=None),
@@ -569,7 +489,6 @@ class BulletinBoard(unittest.TestCase):
         with (
             mock.patch.dict(os.environ, {"CLAUDE_PROJECT_DIR": "/nowhere"}),
             mock.patch.object(HOOK, "sweep_lines", return_value=HOOK.Lines([], [])),
-            mock.patch.object(HOOK, "old_drivers_line", return_value=[]),
             mock.patch.object(HOOK, "driver_line", return_value=[]),
             mock.patch.object(HOOK, "start_orient", return_value=None),
             mock.patch.object(HOOK, "start_prune", return_value=None),

@@ -12,7 +12,6 @@ Follow [`AGENTS.md`](../../AGENTS.md), and read [`wiki/home.md`](../../wiki/home
   - `main_guard.py` (PreToolUse Bash) on `beforeShellExecution`
   - `edit_guard.py` (PreToolUse Edit|Write|MultiEdit|NotebookEdit|Read|Grep|Glob) on `preToolUse Write`
   - `check_after_edit.py` (PostToolUse Edit|Write|MultiEdit) on `postToolUse Write`
-  - `edit_fastcheck.py` (PostToolUse Edit|Write|MultiEdit) on `postToolUse Write`
   - `worktree_sweep.py` (PostToolUse Bash) on `postToolUse Shell`
   - `worktree_sweep.py` (SessionStart) on `sessionStart`
   - `handoff_start.py` (SessionStart) on `sessionStart`

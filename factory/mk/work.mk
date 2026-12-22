@@ -1,6 +1,6 @@
 # Start, ship and land a lane: worktrees, notes, make ready, make land, triage and shared-file claims.
 # The top-level Makefile includes this file and holds the shared variables (PY, sh_arg, ready_arg).
-.PHONY: wt note tab takeover close-project home-projects ask ask-context answer answer-status wt-sweep wt-rm wt-submodules ready sync-main claim unclaim
+.PHONY: wt note tab takeover close-project home-projects ask ask-context answer answer-status wt-rm wt-submodules ready sync-main claim unclaim
 
 wt:  ## Start a task in its own worktree: make wt TOPIC=short-topic [PROJECT=<wiki/projects slug> LANE=<id> WHAT="<one line>"] [PATHS="a b"]; refuses inside a subagent's own worktree, a PROJECT with no page and a LANE with no Lanes table row and no WHAT=; PATHS= first prints the live work on those paths and who owns it
 	@$(if $(value PATHS),$(PY) factory/agent/inflight.py paths "$$PATHS";)
@@ -48,9 +48,6 @@ answer-status:  ## One line for an owner decision before re-asking it or acting 
 
 ticket-done:  ## Close an owner ticket once handled, so orient, the session-start bulletin and the status page stop listing it: make ticket-done ID=<T-id> [NOTE="..."]; an unknown id is an error
 	@$(PY) factory/agent/decisions_side.py --id "$$ID" --note "$$NOTE"
-
-wt-sweep:  ## Remove agent worktrees whose PR is merged
-	$(PY) factory/agent/worktrees.py sweep
 
 wt-submodules:  ## Check out the submodules the checks need (external/model-railroad-skills) in the current worktree, borrowing objects from the main checkout, and link the mirrors; for a worktree the Agent tool made, which starts with them empty
 	@$(PY) factory/agent/worktrees.py submodules
