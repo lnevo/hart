@@ -10,6 +10,7 @@ import functools
 import importlib
 import importlib.util
 import io
+import json
 import re
 import sys
 import tempfile
@@ -128,7 +129,7 @@ def built():
         CACHE_FOLDERS.append(cache.folder())
         out = B.build(as_live=True, base_data=_stripped_bytes())
     STAGING_MAP_LOADS.append(load.call_count)
-    PANEL_DRAWS.append([dict(c.kwargs.get("band_bottoms") or {}) for c in panel.call_args_list])
+    PANEL_DRAWS.append([(c.kwargs.get("gap"), c.kwargs.get("band_bottoms")) for c in panel.call_args_list])
     PANEL_KEYS.extend(c.args for c in memo.call_args_list if c.args[0] == "le-panel")
     return out
 
@@ -169,12 +170,14 @@ class Built(unittest.TestCase):
         self.assertEqual(STAGING_MAP_LOADS, [1])
         self.assertFalse(hasattr(self.P, "staging_fit"))
 
-    def test_the_panel_is_drawn_twice_measured_from_the_first(self) -> None:
-        # why: staging's gap and main's depth both come from the drawing with no gaps; main's depth holds under them
+    def test_the_panel_is_drawn_once_at_the_pinned_gaps(self) -> None:
+        # why: preferences.json's le_gaps fix the gaps between the levels, so one drawing at them holds
         (draws,) = PANEL_DRAWS
-        self.assertEqual(len(draws), 2)
-        self.assertEqual(draws[0], {})
-        self.assertEqual(set(draws[1]), {"Staging", "Main"})
+        prefs = json.loads((paths.LAYOUT_DATA / "schematic/preferences.json").read_text(encoding="utf-8"))
+        self.assertEqual(len(draws), 1)
+        gap, band_bottoms = draws[0]
+        self.assertEqual(gap, prefs["main_upper"][B.GAPS_KEY])
+        self.assertIsNone(band_bottoms)
 
     # ---- staging is the live railroad
     def test_every_staging_switch_and_block_is_on_the_new_panel(self) -> None:
@@ -589,7 +592,7 @@ class KeyedPanels(unittest.TestCase):
     def test_every_panel_is_keyed_on_the_plugin_code_and_each_argument(self) -> None:
         cache = plugin_cache()
         built()
-        self.assertEqual(len(PANEL_KEYS), 2)
+        self.assertEqual(len(PANEL_KEYS), 1)
         self.assertIn(Path(B.plugin()[1].__file__).resolve(), cache.modules("le"))
         for _name, roots, args, _compute in PANEL_KEYS:
             self.assertEqual(roots, ("le",))

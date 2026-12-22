@@ -24,8 +24,13 @@ Three levels. All three bands are drawn at one grid from the page's preferences:
 le_stretch's factor; down, le_row (no fitting: the panel is larger than the window, the page's le_window, which
 stays as it is; zoom to fit). The plugin's check_stretch stops the build when the panel's shape drifts from the
 window's, naming the factor that would fit. Each band's labels are placed in rounds of their own (the plugin's
-labels_by_band), staging against the left edge (the plugin's band_align) and the main level below everything the
-staging drawing holds (the plugin's le_title_clear, with the panel items' bottom under staging as band_bottoms). The
+labels_by_band), staging against the left edge (the plugin's band_align). The gaps between the levels are an
+input, preferences.json[main_upper]'s le_gaps, so the panel is drawn once and its drawing never depends on what the
+plugin's cache holds. The build checks them: each level's title must stand le_title_clear px below everything the
+level above holds (for staging, the panel items too: its status cluster stands in the gap; le_title_room more for a
+band it names; the plugin's band_lows and title_gap). When they do not, the build draws again at the gaps the last
+drawing wants until they hold, then stops and names them: set le_gaps to them, and the new look goes to panel
+approval. The
 staging helix tracks run on to the main level, so their end bumpers become anchors, inside one block: each helix
 track is one block from staging up the helix, Track Helix Outer and Track Helix Inner, bound to
 the device map's sensor of that helix track (the base: hartlib.layout.tables_build.master_beans). Main
@@ -333,10 +338,8 @@ def _draw_three_levels(
 ) -> Any:
     """Every band at the three-level grid (grid()), no fitting. Each band against the edge its sheet's le_band_align
     gives (preferences.json[staging]: staging against the left edge); its labels placed in rounds of their own, top
-    band first (labels_by_band); and the gaps between the levels as small as is clean (the page's le_title_clear): for
-    staging, below everything its drawing holds (its status cluster stands in the gap: band_bottoms, read off a first
-    drawing by _items_below), and a band the page's le_title_room names that much lower again (title_room; the band
-    above's bottom read off the same first drawing and held lower). Every crossover at its level's le_crossover_angle."""
+    band first (labels_by_band); and the gaps between the levels the page's le_gaps (module text). Every crossover at
+    its level's le_crossover_angle."""
     le_mod, core, page, _fit, staging_row = d
     if page.get("band_align"):
         raise BuildError(
@@ -348,41 +351,83 @@ def _draw_three_levels(
         scale, stretch = grid(page, le_mod)
         drawn = named_bands(bands, names)
 
-        def draw(below: dict[str, float]) -> Any:
+        clear = page.get("le_title_clear")
+        pinned = pinned_gaps(page, len(drawn), clear)
+        # why: the plugin draws once at the given gaps; with le_title_clear in the page it would draw again to settle them
+        plain = {k: v for k, v in page.items() if k not in ("le_title_clear", GAPS_KEY)}
+
+        def draw(gaps: list[float]) -> Any:
             return le_mod.panel(
                 drawn,
                 names,
                 cell=le_mod.CELL * scale[0],
                 row=staging_row * scale[1],
-                page=dict(page, band_align=le_band_align(bands)),
+                page=dict(plain, band_align=le_band_align(bands)),
                 labels_by_band=True,
-                band_bottoms=below,
+                gap=list(gaps),
             )
 
         room = title_room(drawn, page)
 
-        def lows(P: Any) -> dict[int, float]:
-            return {bi: le_mod.extent(P, bi - 1)[3] - P.band_boxes[bi - 1][3] for bi in room}
-
-        def held(low: dict[int, float]) -> dict[str, float]:
-            out = {staging: staging_low}
+        def wanted(P: Any) -> list[float]:
+            # why: the gaps that put each title le_title_clear px under all the band above holds, staging's items included
+            low = le_mod.band_lows(P, len(drawn) - 1)
+            below = {staging: _items_below(P, items, d)}
             for bi, px in room.items():  # the band above bi ends px lower: bi's title moves down by px
                 above = band_key(drawn[bi - 1][0])
-                out[above] = max(low[bi], out.get(above, low[bi])) + px
-            return out
+                below[above] = max(low[bi - 1], below.get(above, low[bi - 1])) + px
+            return [le_mod.title_gap(lw, clear, below.get(band_key(drawn[bi][0]))) for bi, lw in enumerate(low)]
 
-        # why: labels go top-down, so band 0 is the same whatever gaps lie below it; one drawing gives every measure
-        first = draw({})
-        staging_low = _items_below(first, items, d)
-        low = lows(first)
-        P = draw(held(low))
-        # why: a band above that is not band 0 sits under a gap that changed, so its depth is checked and drawn again if it moved
-        if any(bi > 1 for bi in room) and lows(P) != low:
-            P = draw(held(lows(P)))
+        P = settle(draw, wanted, pinned, [le_mod.BAND_GAP] * (len(drawn) - 1))
     except core.SchematicError as exc:
         raise BuildError(f"schematic le: {exc}") from exc
+    P.gaps = list(pinned)
     P.scale, P.fit, P.stretch = scale, None, stretch
     return P
+
+
+GAPS_KEY = "le_gaps"
+GAP_ROUNDS = 6
+
+
+def pinned_gaps(page: Mapping[str, Any], n: int, clear: Any) -> list[float] | None:
+    """The page's le_gaps (whole px, top first), None when not set; BuildError on a bad value or no le_title_clear."""
+    gaps = page.get(GAPS_KEY)
+    if clear is None:
+        if gaps is not None:
+            raise BuildError(f"{GAPS_KEY} is set and le_title_clear is not: le_title_clear checks the gaps")
+        raise BuildError(f"the page's preferences hold no le_title_clear, which sets the gaps ({GAPS_KEY})")
+    if isinstance(clear, bool) or not isinstance(clear, (int, float)) or not clear >= 0:
+        raise BuildError(f"le_title_clear must be a number of px, 0 or more, not {clear!r}")
+    if gaps is None:
+        return None
+    if (
+        not isinstance(gaps, list)
+        or len(gaps) != n - 1
+        or not all(isinstance(g, int) and not isinstance(g, bool) and g >= 0 for g in gaps)
+    ):
+        raise BuildError(f"{GAPS_KEY} must be {n - 1} whole numbers of px, 0 or more (top first), not {gaps!r}")
+    return gaps
+
+
+def settle(draw: Any, wanted: Any, pinned: list[float] | None, start: list[float]) -> Any:
+    """draw(pinned) when wanted() of it is `pinned`; else BuildError naming the gaps that hold (module text)."""
+    gaps, tried = list(pinned if pinned is not None else start), []
+    for _ in range(GAP_ROUNDS):
+        P = draw(gaps)
+        want = wanted(P)
+        if want == gaps:
+            if gaps == pinned:
+                return P
+            was = f"is {pinned}" if pinned is not None else "is not set"
+            raise BuildError(
+                f"preferences.json[main_upper] {GAPS_KEY} {was}; the panel now settles at {want} (each level's title "
+                f"le_title_clear px below the level above, le_title_room more where it says). Set "
+                f'"{GAPS_KEY}": {want}: the panel\'s look changes, so it goes to the owner through panel approval'
+            )
+        tried.append(gaps)
+        gaps = want
+    raise BuildError(f"{GAPS_KEY}: the gaps between the levels do not settle in {GAP_ROUNDS} drawings (tried {tried})")
 
 
 def _items_below(P: Any, items: _Items, d: _Drawing) -> float:
