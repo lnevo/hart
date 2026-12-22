@@ -6,6 +6,7 @@ import json
 import os
 import sys
 import tempfile
+import time
 import unittest
 import unittest.mock
 from typing import Any
@@ -319,6 +320,35 @@ class SubagentGuard(unittest.TestCase):
             contextlib.redirect_stderr(io.StringIO()),
         ):
             return int(self.guard.main())
+
+    def test_the_rsync_path_form_names_only_wsl_distribution_and_user_in_linear_time(self) -> None:
+        # why: CodeQL py/redos (alert 33): " -- --" had two parses per pair; wsl -e hid a program from the layout scan
+        rsync_path = self.guard.RSYNC_PATH
+        for text in (
+            "--rsync-path=rsync",
+            "--rsync-path=wsl.exe -d Ubuntu-24.04 -u u rsync",
+            "--rsync-path=wsl --distribution Ubuntu --user u -- rsync",
+            "--rsync-path=wsl -- rsync",
+        ):
+            self.assertTrue(rsync_path.fullmatch(text), text)
+        for text in (
+            "--rsync-path=ssh fakepi.test rsync",
+            "--rsync-path=wsl x rsync",
+            "--rsync-path=wsl -d x y rsync",
+            "--rsync-path=wsl -e operating.sh rsync",
+            "--rsync-path=wsl --exec mqtt rsync",
+            "--rsync-path=wsl -d -- rsync",
+            "--rsync-path=wsl -- -- rsync",
+        ):
+            self.assertFalse(rsync_path.fullmatch(text), text)
+        with tempfile.TemporaryDirectory() as tmp:
+            own = Path(os.path.realpath(tmp)) / ".claude/worktrees/fix-l5"
+            own.mkdir(parents=True)
+            cmd = "rsync -a --rsync-path='wsl -e operating.sh rsync' /tmp/x fakewin.test:/tmp/x"
+            self.assertEqual(self.exit_code(cmd, own, Path(tmp) / "operating"), 2)
+        start = time.monotonic()
+        self.assertIsNone(rsync_path.fullmatch("--rsync-path=wsl --" + " -- --" * 40 + "!"))
+        self.assertLess(time.monotonic() - start, 1.0)
 
     def test_host_actions_and_layout_commands_are_blocked_under_every_holder(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
