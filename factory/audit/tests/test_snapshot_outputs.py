@@ -497,7 +497,10 @@ class PublicPageSources(unittest.TestCase):
             self.assertEqual((kind.name, kind.source), ("source", ("www/data/gallery.json",)), path)
         self.assertEqual(contract.kind_of("site/assets/fleet/thumbs/a.webp").name, "names")
         # why: the search thumb carries the grid thumb's mtime as a JPEG comment, so its bytes differ on every build
-        self.assertEqual(contract.kind_of("site/assets/search/assets-gallery-thumbs-plans-a.jpg").name, "names")
+        kind = contract.kind_of("site/assets/search/assets-gallery-thumbs-plans-a.jpg")
+        self.assertEqual((kind.name, kind.source), ("source-names", ("www/data/gallery.json",)))
+        pair = S.Pair("p", None, None, None, None)
+        self.assertEqual(S.COMPARATORS[kind.name](pair, kind), (True, ""))
         self.assertEqual(contract.kind_of("site/assets/gallery/plans/a.jpg").name, "names")
 
 

@@ -107,12 +107,17 @@ source = ["www/**/*.html", "www/data/gallery.json", "wiki/rulings.toml", "jmri/l
 
 # source: what data/gallery.json builds: the Layout album pictures' grid thumbnails (the photos and the thumbs go with
 # the item, so an added picture adds them) and the no-JS copy of the Photos page. They may differ when the PR's diff
-# touches the file. Ahead of names, which would compare the thumbnails by name and count. The search thumbnails
-# (site/assets/search/assets-gallery-thumbs-*) stay names: each holds the grid thumb's size:mtime_ns as a JPEG
-# comment, which changes on every build.
+# touches the file. Ahead of names, which would compare the thumbnails by name and count.
 [[kind]]
 name = "source"
 paths = ["site/photos/index.html", "site/assets/gallery/thumbs/**"]
+source = ["www/data/gallery.json"]
+
+# source-names: the gallery search thumbnails. An added or removed one follows data/gallery.json like the grid thumbs,
+# but the bytes are not compared: each holds the grid thumb's size:mtime_ns as a JPEG comment, which changes on every build.
+[[kind]]
+name = "source-names"
+paths = ["site/assets/search/assets-gallery-thumbs-*"]
 source = ["www/data/gallery.json"]
 
 # names: photos and other pass-through files, by name and count only (D1213-3c44).

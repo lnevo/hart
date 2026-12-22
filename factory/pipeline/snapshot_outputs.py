@@ -158,7 +158,7 @@ def read_contract(path: Path) -> Contract:
         if k["name"] == "structure" and not (isinstance(module, str) and module):
             raise SnapshotError(f"{where}: a structure kind names its module")
         source = _strings(k, "source", where)
-        if k["name"] == "source" and not source:
+        if k["name"] in SOURCE_KINDS and not source:
             raise SnapshotError(f"{where}: a source kind names its source globs")
         kinds.append(Kind(k["name"], _strings(k, "paths", where), module, source))
     links = _strings(data.get("links", {}), "paths", f"{shown} links")
@@ -679,7 +679,9 @@ COMPARATORS: dict[str, Comparator] = {
     "zip": by_zip,
     "structure": by_structure,
     "source": by_bytes,  # why: compare() lets it differ only when the PR's diff touches its source
+    "source-names": by_names,  # why: the same source rule for added and removed files, but the bytes are not compared
 }
+SOURCE_KINDS = ("source", "source-names")
 
 
 @functools.cache
@@ -742,7 +744,7 @@ def _sourced(kind: Kind, renames: Any, path: str) -> str:
     # why: a source kind differs only when the PR's diff (golden_counts.Explain.changed) touches its source globs, any
     # why: site/X when it touches www/X (not with * or ?: glob_regex wildcards); no diff (CLI, bare Renames): bytes
     www = ("www/" + path.removeprefix("site/"),) if path.startswith("site/") and not {"*", "?"} & set(path) else ()
-    hit = renames.sourced((kind.source if kind.name == "source" else ()) + www) if hasattr(renames, "sourced") else ""
+    hit = renames.sourced((kind.source if kind.name in SOURCE_KINDS else ()) + www) if hasattr(renames, "sourced") else ""
     return f"the PR changes {hit}:" if hit else ""
 
 
