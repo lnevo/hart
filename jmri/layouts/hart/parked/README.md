@@ -54,14 +54,13 @@ runs them. Scripts shown as `parked/…` below are in that folder. Their dedicat
 
 | Feature | Only for the parked feature |
 |---------|-----------------------------|
-| Dispatcher System | `parked/run_dispatcher_stage1.py`, `parked/run_panelpro_stage1.sh`, `parked/run_panelpro_traininfo_repair.sh`, `parked/repair_dispatcher_traininfo.py`, `parked/retarget_dispatcher_traininfo_transits.py`, `parked/fix_traininfo_detection.py`, `parked/polish_hart_layout_editor.py` (run by `run_panelpro_stage1.sh`; puts the lamps and block contents labels back after Stage 1), `parked/occupancy_lamps_display_only.py` (the lamps' display-only check, test in `parked/tests/`) |
+| Dispatcher System | `parked/run_dispatcher_stage1.py`, `parked/run_panelpro_stage1.sh`, `parked/run_panelpro_traininfo_repair.sh`, `parked/repair_dispatcher_traininfo.py`, `parked/retarget_dispatcher_traininfo_transits.py`, `parked/fix_traininfo_detection.py`, `parked/polish_hart_layout_editor.py` (run by `run_panelpro_stage1.sh`; puts the lamps and block contents labels back after Stage 1), `parked/occupancy_lamps_display_only.py` (the lamps' display-only check, test in `parked/tests/`), `parked/ensure_dispatcher_roster_profiles.py` (synthetic speed profiles for Dispatcher) |
 | NX | `parked/apply_nx_layer.py` (imports `nx_contract.py` from the scripts folder), `parked/discover_nx.py`, `parked/run_nx_discover.sh`, `parked/generate_nx_pairs.py` |
 | USS CTC | `parked/build_ctc_full_15col.py` (unsafe to re-run, ADR-005), `parked/ctc_default_reverse_levers.py`, `parked/ctc_logic_smoke.py`, `parked/run_ctc_logic_smoke.sh` |
 
 Still used by active tools, so they must keep working while parked:
 
 - `nx_contract.py`: `audit_panel_contracts.py` (in `factory/check.sh`) and `hartlib.layout.parked` import it.
-- `ensure_dispatcher_roster_profiles.py`: `loco_roster_import.py` tells the operator to run it.
 
 The three scripts that edit the panel work on the generated panel only (`hartlib.layout.tables.require_generated_panel`: it
 holds the generated-panel marker, `hartlib.layout.tables.GENERATED_PANEL_MARKER`) and refuse any other: the hand-drawn

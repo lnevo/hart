@@ -2577,17 +2577,6 @@ links = [
 ]
 
 [[node]]
-id = "jmri/layouts/hart/scripts/ensure_dispatcher_roster_profiles.py"
-label = "ensure_dispatcher_roster_profiles.py"
-kind = "generator"
-status = "live"
-path = "jmri/layouts/hart/scripts/ensure_dispatcher_roster_profiles.py"
-desc = "Adds speed profile to roster files so Dispatcher can use the loco (JMRI closed)."
-links = [
-  { to = "ext:decoderpro-roster", label = "speed profile" },
-]
-
-[[node]]
 id = "jmri/layouts/hart/scripts/loco_roster_import.py"
 label = "loco_roster_import.py"
 kind = "generator"

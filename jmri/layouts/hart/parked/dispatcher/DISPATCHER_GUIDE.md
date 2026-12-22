@@ -85,7 +85,7 @@ CATS.
 2. Choose **1 train** (or several if you are registering more than one).
 3. Pick the station block the engine is in, then the roster entry. Every
    DecoderPro loco with a speed profile is listed (the full HART roster).
-   Dispatcher System hides locos that have no profile; `ensure_dispatcher_roster_profiles.py`
+   Dispatcher System hides locos that have no profile; `archive/code/parked/ensure_dispatcher_roster_profiles.py`
    writes the same synthetic 10-step / 400 mm/s profile 2091 already had.
 4. A neighbor block highlights. Answer **which way the train is facing**:
    toward that highlight, or the other way.
