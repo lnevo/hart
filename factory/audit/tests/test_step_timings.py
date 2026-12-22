@@ -213,10 +213,11 @@ class Check(unittest.TestCase):
 class Shell(unittest.TestCase):
     """step_timings.sh as the runners source it."""
 
-    def bash(self, script, **env):
-        full = {**{k: v for k, v in os.environ.items() if k != "HART_STEP_TIMINGS_LOG"}, **env}
+    def bash(self, script, cwd=ROOT, **env):
+        drop = ("HART_STEP_TIMINGS_LOG", "SCHEMATIC_CACHE", "HART_CACHE_DIR")
+        full = {**{k: v for k, v in os.environ.items() if k not in drop}, **env}
         return subprocess.run(
-            ["bash", "-c", f'source "{HELPER}"; {script}'], env=full, capture_output=True, text=True, cwd=ROOT
+            ["bash", "-c", f'source "{HELPER}"; {script}'], env=full, capture_output=True, text=True, cwd=cwd
         )
 
     def test_lines_it_appends_read_back_as_runs(self):
@@ -288,12 +289,13 @@ class Shell(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             blocked = Path(tmp) / "file"
             blocked.write_text("", encoding="utf-8")
-            err = Path(tmp) / "cache" / "step-timings.err"
+            err = Path(tmp) / ".cache" / "hart" / "step-timings.err"  # tmp is no checkout: its own main checkout
             for value, errs in ((str(blocked / "sub" / "log.tsv"), 1), ("", 0), ("   ", 0)):
                 with self.subTest(value=value):
                     err.unlink(missing_ok=True)
                     r = self.bash(
                         'step_timings_open "$PWD" panels; step_timing panels hands 1 ok warm; echo done',
+                        cwd=tmp,
                         HART_STEP_TIMINGS_LOG=value,
                         HART_CACHE_DIR=f"{tmp}/cache",
                     )
@@ -364,10 +366,11 @@ class Shell(unittest.TestCase):
                     (folder_log, "cannot append to"),
                 ):
                     with self.subTest(said):
-                        err = cache / "step-timings.err"
+                        err = Path(tmp) / ".cache" / "hart" / "step-timings.err"
                         err.unlink(missing_ok=True)
                         r = self.bash(
                             f'step_timings_jobs "$PWD" "{jobs}" " ruff mypy " ruff mypy; echo rc=$?',
+                            cwd=tmp,
                             HART_STEP_TIMINGS_LOG=str(log),
                             HART_CACHE_DIR=str(cache),
                         )
@@ -418,7 +421,7 @@ class Shell(unittest.TestCase):
                 r = subprocess.run(
                     ["bash", "jmri/build/schematic/build_panels.sh"], cwd=root, env=env, capture_output=True, text=True
                 )
-                cache = Path(tmp) / "cache"
+                cache = root / ".cache" / "hart"  # the log's home, not HART_CACHE_DIR
                 runs[helper] = (
                     r.returncode,
                     re.sub(r"\d+ s\b", "N s", r.stdout),
@@ -449,6 +452,80 @@ class Shell(unittest.TestCase):
             before = log.read_text(encoding="utf-8")
             self.bash('step_timings_open "$PWD" check', HART_STEP_TIMINGS_LOG=str(log))
             self.assertEqual(log.read_text(encoding="utf-8"), before)
+
+    def test_the_log_and_its_err_stay_in_the_main_checkout_whatever_hart_cache_dir_says(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            main, cache = Path(os.path.realpath(tmp)) / "repo", Path(tmp) / "cache"
+            subprocess.run(["git", "init", "-q", str(main)], check=True)
+            subprocess.run(
+                ["git", "-C", str(main), "commit", "-q", "--allow-empty", "-m", "x"],
+                check=True,
+                env={
+                    **os.environ,
+                    "GIT_AUTHOR_NAME": "t",
+                    "GIT_AUTHOR_EMAIL": "t@x.invalid",
+                    "GIT_COMMITTER_NAME": "t",
+                    "GIT_COMMITTER_EMAIL": "t@x.invalid",
+                },
+            )
+            wt = Path(os.path.realpath(tmp)) / "wt"
+            subprocess.run(["git", "-C", str(main), "worktree", "add", "-q", str(wt)], check=True)
+            r = self.bash(
+                'step_timings_open "$PWD" panels; echo "$STEP_TIMINGS_LOG"; step_timing panels hands 1 ok warm; '
+                "step_timings_err boom",
+                cwd=wt,
+                HART_CACHE_DIR=str(cache),
+                HART_TIMINGS_HOST="",
+            )
+            self.assertEqual((r.returncode, r.stderr), (0, ""))
+            home = main / ".cache" / "hart"
+            self.assertEqual(r.stdout.strip(), str(home / "step-timings.tsv"))
+            self.assertEqual(sorted(p.name for p in home.iterdir()), ["step-timings.err", "step-timings.tsv"])
+            self.assertFalse(cache.exists(), "nothing goes under HART_CACHE_DIR")
+            sys.path.insert(0, str(ROOT / "factory/agent"))
+            import run_progress
+
+            # the Python writer and readers name the same file
+            with mock.patch.dict(os.environ, {"HART_CACHE_DIR": str(cache)}):
+                os.environ.pop("HART_STEP_TIMINGS_LOG", None)
+                want = run_progress.paths.main_checkout() / ".cache/hart/step-timings.tsv"
+                self.assertEqual((run_progress.store(), T.default_log()), (want, want))
+                self.assertEqual(run_progress.paths.timings_log(wt), home / "step-timings.tsv")
+
+    def test_the_mode_is_the_real_schematic_cache_of_the_checkout(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cache, full = Path(tmp) / "cache", Path(tmp) / "full"
+            full.mkdir()
+            (full / "x").write_text("", encoding="utf-8")
+            probe = 'step_timings_cache_mode "$PWD"'
+            cases = [
+                ({"HART_CACHE_DIR": str(cache)}, "cold"),  # no schematic folder yet
+                ({"HART_CACHE_DIR": str(cache), "SCHEMATIC_CACHE": ""}, "cold"),  # set and empty: off
+                ({"HART_CACHE_DIR": str(cache), "SCHEMATIC_CACHE": str(full)}, "warm"),
+            ]
+            for env, want in cases:
+                with self.subTest(env=env):
+                    self.assertEqual(self.bash(probe, cwd=tmp, **env).stdout.strip(), want)
+            (cache / "schematic").mkdir(parents=True)
+            self.assertEqual(self.bash(probe, cwd=tmp, HART_CACHE_DIR=str(cache)).stdout.strip(), "cold")  # empty
+            (cache / "schematic" / "a.pickle").write_text("", encoding="utf-8")
+            self.assertEqual(self.bash(probe, cwd=tmp, HART_CACHE_DIR=str(cache)).stdout.strip(), "warm")
+
+    def test_check_sh_jobs_take_the_mode_check_sh_read_as_it_started(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            jobs, log, full = Path(tmp) / "jobs", Path(tmp) / "log.tsv", Path(tmp) / "full"
+            jobs.mkdir()
+            full.mkdir()
+            (full / "x").write_text("", encoding="utf-8")
+            for name, text in (("0.rc", "0"), ("0.time", "4"), ("0.log", "fine")):
+                (jobs / name).write_text(text + "\n", encoding="utf-8")
+            run = f'step_timings_jobs "$PWD" "{jobs}" " ruff " ruff'
+            for script, want in ((run, "warm"), (f"STEP_TIMINGS_START_MODE=cold; {run}", "cold")):
+                with self.subTest(want=want):
+                    log.unlink(missing_ok=True)
+                    r = self.bash(script, cwd=tmp, HART_STEP_TIMINGS_LOG=str(log), SCHEMATIC_CACHE=str(full))
+                    self.assertEqual(r.returncode, 0, r.stderr)
+                    self.assertEqual(log.read_text(encoding="utf-8").split("\t")[5], want)
 
     def test_mode(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -135,7 +135,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--ci", type=int, default=0, help="also read this many passed check runs from GitHub")
     ap.add_argument("--log", type=Path, default=None)
     a = ap.parse_args(argv)
-    log = a.log or paths.cache_dir("step-timings.tsv")
+    log = a.log or paths.timings_log()
     try:
         text = log.read_text(encoding="utf-8", errors="replace")
     except OSError as e:

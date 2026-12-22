@@ -290,6 +290,11 @@ class CheckShGuardsTest(unittest.TestCase):
                 self.assertEqual([], self.guard_rows(log, CI="true"))
                 on_mac = self.guard_rows(log, FAIL_GUARDS="habits", HART_TIMINGS_HOST="mac", **stamps)
                 self.assertEqual(["host=mac", "host=mac"], [r[-1] for r in on_mac], on_mac)
+                full = Path(cache) / "schematic"
+                full.mkdir()
+                (full / "a.pickle").write_text("", encoding="utf-8")
+                warm = self.guard_rows(log, FAIL_GUARDS="habits", **{**stamps, "SCHEMATIC_CACHE": str(full)})
+                self.assertEqual(["warm", "warm"], [r[3] for r in warm], "the cache held files as the run started")
         finally:
             (self.s.repo / "factory/pipeline/step_timings.sh").unlink()
 

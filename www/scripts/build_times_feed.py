@@ -918,7 +918,7 @@ def main() -> int:
     parser.add_argument("--days", type=int, default=DAYS)
     parser.add_argument("--no-github", action="store_true")
     args = parser.parse_args()
-    log = paths.cache_dir("step-timings.tsv")
+    log = paths.timings_log()
     feed = build(args.out, args.days, not args.no_github, log, land_dir())
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(feed, separators=(",", ":")) + "\n", encoding="utf-8")

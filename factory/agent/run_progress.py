@@ -70,7 +70,7 @@ def store() -> Path | None:
     if LOG_ENV in os.environ:
         value = os.environ[LOG_ENV].strip()
         return Path(value).expanduser() if value else None
-    return paths.cache_dir("step-timings.tsv")
+    return paths.timings_log()
 
 
 def past(runner: str, log: Path | None = None, common: float = 0.0) -> dict[str, float]:

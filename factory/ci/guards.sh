@@ -90,6 +90,13 @@ run_guard() {   # run_guard I NAME WORD...: guard I's command, its log, exit cod
   echo "$((SECONDS - start))" >"$OUT/$i.time"
   echo "$rc" >"$OUT/$i.rc"
 }
+# Off CI the guards' rows go to the local timings log (below); their mode is the schematic cache's state before any
+# guard runs (step_timings_cache_mode).
+TIMED=0
+if [[ -z "${CI:-}" ]] && source factory/pipeline/step_timings.sh 2>/dev/null; then
+  TIMED=1
+  mode="$(step_timings_cache_mode "$ROOT")"
+fi
 skipped=0
 for i in "${!picked[@]}"; do
   if [[ -n "$STAMPS" && -e "$STAMPS/$(stamp "${picked[$i]}")" ]]; then
@@ -133,9 +140,8 @@ for i in "${!picked[@]}"; do
 done
 # Off CI each guard's run goes to the local timings log (factory/pipeline/step_timings.sh), as check.sh's jobs do: ok,
 # failed, or skipped when its stamp held. Nothing here changes the run.
-if [[ -z "${CI:-}" ]] && source factory/pipeline/step_timings.sh 2>/dev/null; then
+if (( TIMED )); then
   step_timings_open "$ROOT" check
-  mode="$(step_timings_mode "${SCHEMATIC_CACHE:-}")"
   for i in "${!picked[@]}"; do
     res=failed
     [[ "$(cat "$OUT/$i.rc" 2>/dev/null)" == 0 || " ${noticed[*]-} " == *" ${GUARDS[$i]} "* ]] && res=ok

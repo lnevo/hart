@@ -1,34 +1,42 @@
 # shellcheck shell=bash
 # Sourced by factory/check.sh, factory/ci/guards.sh, factory/ci/docs_checks.sh and jmri/build/schematic/build_panels.sh:
 # one line per step run into the local timings log,
-# step-timings.tsv in the shared cache (hart_cache_dir: <main checkout>/.cache/hart, gitignored, so every worktree
-# appends to one log). factory/pipeline/timings.py summarize (make timings) turns it into docs/pipeline-map/timings.json.
+# step-timings.tsv in <main checkout>/.cache/hart (gitignored, so every worktree appends to one log; step_timings_home).
+# HART_CACHE_DIR does not move the log: a run with a temporary cache folder still writes to the one log. factory/pipeline/timings.py summarize (make timings) turns it into docs/pipeline-map/timings.json.
 # Each line, tab-separated:
 #   iso_time  runner  step  seconds  result  mode  worktree  [via  tests  load  detail]
 # via (check lines only) is where the run came from: ready, static or check.sh (CHECK_VIA). tests and load are empty
 # here (make ready's rows fill them, factory/agent/run_progress.py), detail is host=mac, host=windows or host=cloud,
 # the machine that ran the step (step_timings_host); when it is none of those the line ends at via, as before.
 # runner is panels or check, step the manifest step's name (check.sh's job name: panels-<step> for the panels jobs),
-# result ok, failed or skipped (a step that printed SKIPPED), mode cold (the schematic cache off or
-# empty), warm or empty, worktree the checkout folder's name (hart for the main checkout, the topic for a worktree).
+# result ok, failed or skipped (a step that printed SKIPPED), mode cold (the schematic cache off, missing or
+# empty when the run started; step_timings_cache_mode), warm or empty, worktree the checkout folder's name (hart for the main checkout, the topic for a worktree).
 # HART_STEP_TIMINGS_LOG names another log (spaces trimmed, a leading ~ expanded); set and
 # empty or spaces, nothing is written (tests that run a runner on stubs).
 # Nothing here can fail a run or change its output: a log that cannot be made or written is left alone, and the
-# failure goes as one line (iso_time  runner  what failed) into step-timings.err beside the default log in the shared
-# cache, once per run; when even that cannot be written, nowhere. Each runner writes that line itself when this file
+# failure goes as one line (iso_time  runner  what failed) into step-timings.err beside the default log,
+# once per run; when even that cannot be written, nowhere. Each runner writes that line itself when this file
 # does not source.
 
 _STEP_TIMINGS_GUARD="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../tools/hosts" 2>/dev/null && pwd)/profile_tables_guard.sh"
 # shellcheck source=../../tools/hosts/profile_tables_guard.sh
 type hart_cache_dir >/dev/null 2>&1 || source "$_STEP_TIMINGS_GUARD" 2>/dev/null || true
 
-# step_timings_err WHAT: one line into step-timings.err in the shared cache of STEP_TIMINGS_ROOT, the first time in a
+# step_timings_home ROOT NAME: <main checkout of ROOT>/.cache/hart/NAME, the timings log's folder whatever HART_CACHE_DIR
+# says (hart_cache_dir follows HART_CACHE_DIR, and a temporary one is deleted with the rows in it).
+step_timings_home() {
+  local main
+  main="$(hart_main_checkout "$1" 2>/dev/null)" && [[ -n "$main" ]] || return 1
+  echo "$main/.cache/hart/$2"
+}
+
+# step_timings_err WHAT: one line into step-timings.err beside the default log of STEP_TIMINGS_ROOT, the first time in a
 # run; silent when it cannot be written.
 step_timings_err() {
   [[ -z "${STEP_TIMINGS_ERRED:-}" ]] || return 0
   STEP_TIMINGS_ERRED=1
   local err
-  err="$(hart_cache_dir "${STEP_TIMINGS_ROOT:-.}" step-timings.err 2>/dev/null)" || return 0
+  err="$(step_timings_home "${STEP_TIMINGS_ROOT:-.}" step-timings.err)" || return 0
   { mkdir -p "$(dirname "$err")" && printf '%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
       "${STEP_TIMINGS_RUNNER:-}" "$1" >>"$err"; } 2>/dev/null
   return 0
@@ -72,9 +80,9 @@ step_timings_open() {
       "~") STEP_TIMINGS_LOG="$HOME" ;;
       "~/"*) STEP_TIMINGS_LOG="$HOME/${STEP_TIMINGS_LOG#\~/}" ;;
     esac
-  elif ! STEP_TIMINGS_LOG="$(hart_cache_dir "$1" step-timings.tsv 2>/dev/null)"; then
+  elif ! STEP_TIMINGS_LOG="$(step_timings_home "$1" step-timings.tsv)"; then
     STEP_TIMINGS_LOG=""
-    step_timings_err "hart_cache_dir failed (tools/hosts/profile_tables_guard.sh not loaded?)"
+    step_timings_err "step_timings_home failed (tools/hosts/profile_tables_guard.sh not loaded?)"
   fi
   if [[ -n "$STEP_TIMINGS_LOG" ]] && ! mkdir -p "$(dirname "$STEP_TIMINGS_LOG")" 2>/dev/null; then
     step_timings_err "cannot make the log's folder $(dirname "$STEP_TIMINGS_LOG")"
@@ -108,6 +116,17 @@ step_timings_mode() {
   fi
 }
 
+# step_timings_cache_mode ROOT: step_timings_mode of the schematic cache folder the builds of checkout ROOT use:
+# SCHEMATIC_CACHE when set (set and empty is off, so cold), else hart_cache_dir ROOT schematic (build_panels.sh's
+# rule). A runner calls it as it starts, before its steps can fill the folder.
+step_timings_cache_mode() {
+  if [[ -n "${SCHEMATIC_CACHE+set}" ]]; then
+    step_timings_mode "$SCHEMATIC_CACHE"
+  else
+    step_timings_mode "$(hart_cache_dir "$1" schematic 2>/dev/null)"
+  fi
+}
+
 # step_timing RUNNER STEP SECONDS RESULT MODE: append one line, stamped STEP_TIMINGS_NOW when set (one time for a
 # batch), else now. Any failure is ignored.
 step_timing() {
@@ -126,14 +145,14 @@ step_timing() {
 # step_timings_jobs ROOT JOBS MANIFEST_JOBS NAME...: check.sh's lines, after its jobs are collected. NAME are its queued
 # jobs in order; job i left $JOBS/i.rc, $JOBS/i.time and $JOBS/i.log (a job that printed SKIPPED, as collect counts
 # it, is logged skipped). Only the jobs named in MANIFEST_JOBS (space-separated,
-# with a space at each end) are logged, all with the time the run ends. mode is read after the jobs ran, so it is cold
-# only when the schematic cache is off or still empty.
+# with a space at each end) are logged, all with the time the run ends. mode is STEP_TIMINGS_START_MODE, which
+# check.sh sets from step_timings_cache_mode as it starts; when that is empty, the cache's state now.
 step_timings_jobs() {
   local root=$1 jobs=$2 manifest=$3 mode i=0 name res secs
   shift 3
   step_timings_open "$root" check
   [[ -n "$STEP_TIMINGS_LOG" ]] || return 0
-  mode="$(step_timings_mode "${SCHEMATIC_CACHE:-}")"
+  mode="${STEP_TIMINGS_START_MODE:-$(step_timings_cache_mode "$root")}"
   STEP_TIMINGS_NOW="$(date -u +%Y-%m-%dT%H:%M:%SZ 2>/dev/null)" || return 0
   for name in "$@"; do
     if [[ "$manifest" == *" $name "* ]]; then
