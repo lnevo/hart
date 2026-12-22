@@ -3,18 +3,15 @@
 
 from __future__ import annotations
 
+import csv
+from pathlib import Path
+
 # why: factory/pipeline/snapshot_golden.py record_steps writes a `golden <step>` row for each project step a golden
 # why: build ran (make ready's gate, base and head, and the warm build after a landing); a reused step writes none.
-# why: The steps are snapshot_outputs.py's built-in ones and golden.toml's [[step]] names, in build order, with their
-# why: words for the label; test_build_times_golden.py checks the list against golden.toml
-GOLDEN_STEPS = (
-    ("publications", "publications"),
-    ("site-data", "site data"),
-    ("site", "the full site"),
-    ("wiring-deck", "wiring deck"),
-    ("lcos-signal-plan", "LCOS signal plan"),
-    ("card-template", "card template"),
-)
+# why: build_times_golden.csv lists snapshot_outputs.py's built-in steps and golden.toml's [[step]] names, in build
+# why: order, with their words for the label; test_build_times_golden.py checks it against golden.toml
+with Path(__file__).with_name("build_times_golden.csv").open(encoding="utf-8", newline="") as _table:
+    GOLDEN_STEPS = tuple((r["step"], r["words"]) for r in csv.DictReader(_table))
 RUNNER = "golden"
 
 
