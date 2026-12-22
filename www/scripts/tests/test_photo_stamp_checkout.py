@@ -1,6 +1,7 @@
 """portal_photos._early_stamp: one stamp for the same sources in two checkouts, another when a source changes."""
 
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -41,11 +42,17 @@ class StampAcrossCheckouts(unittest.TestCase):
         (root / "ops/logos").mkdir(parents=True)
         (root / "ops/logos/a.png").write_bytes(b"tracked logo")
         (root / "media").symlink_to(self.shared)
+        subprocess.run(["git", "init", "-q", str(root)], check=True)
+        subprocess.run(["git", "-C", str(root), "add", "ops/logos/a.png"], check=True)
         return root
 
     def stamp(self, root: Path) -> str:
         with mock.patch.object(portal_common, "PORTAL", root / "www"):
             return portal_photos._early_stamp(root / "www")
+
+    def key(self, root: Path, rel: str) -> str:
+        with mock.patch.object(portal_common, "PORTAL", root / "www"):
+            return portal_photos._source_key(rel, root.resolve())
 
     def test_two_checkouts_of_the_same_sources_give_one_stamp(self):
         self.assertEqual(self.stamp(self.a), self.stamp(self.b))
@@ -64,6 +71,29 @@ class StampAcrossCheckouts(unittest.TestCase):
         before = self.stamp(self.a)
         (self.b / "ops/logos/a.png").unlink()
         self.assertNotEqual(before, self.stamp(self.b))
+
+    def test_a_mirror_inside_the_checkout_is_keyed_by_stat_and_not_read(self):
+        # The main checkout holds media/ as a real gitignored folder inside root, not a link out of it.
+        (self.a / "media").unlink()
+        (self.a / "media").mkdir()
+        photo = self.a / "media/p1.png"
+        photo.write_bytes(b"mirror photo")
+        real_read = Path.read_bytes
+
+        def read_bytes(path):
+            if path.resolve() == photo.resolve():
+                raise AssertionError("a mirror original was read")
+            return real_read(path)
+
+        with mock.patch.object(Path, "read_bytes", read_bytes):
+            self.stamp(self.a)
+            key = self.key(self.a, "../media/p1.png")
+        self.assertIn(str(photo.stat().st_ino), key)
+
+    def test_a_tracked_source_is_keyed_by_bytes(self):
+        key = self.key(self.a, "../ops/logos/a.png")
+        self.assertIn(":ops/logos/a.png:", key)
+        self.assertNotIn(str(self.a.resolve()), key)
 
 
 if __name__ == "__main__":
