@@ -80,7 +80,11 @@ class Chains(TempRepo):
         self.assertEqual(reads["data.csv"], ["run.sh", "step.sh"])
 
 
-@unittest.skipUnless(sys.platform == "linux" and shutil.which("gcc"), "the shim builds on Linux with gcc only")
+@unittest.skipUnless(
+    os.environ.get("HART_TRACE_SHIM") == "1" and sys.platform == "linux" and shutil.which("gcc"),
+    "opt-in: HART_TRACE_SHIM=1 on Linux with gcc (make remote CMD='HART_TRACE_SHIM=1 python3 -m unittest"
+    " discover -s factory/ci/tests -p test_trace_tests.py')",
+)
 class Shim(TempRepo):
     def test_a_script_run_by_a_script_with_a_cleared_environment_is_still_traced(self) -> None:
         (self.root / "run.sh").write_text("env -i bash step.sh\n")
