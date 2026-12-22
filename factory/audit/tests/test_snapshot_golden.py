@@ -610,7 +610,13 @@ class IsolatedTest(unittest.TestCase):
         with self.assertRaises(S.SnapshotError):
             S.read_contract(bad)
         site = next(s for s in S.default_contract().steps if s.name == "site")
-        self.assertEqual(("www/admin/**", "www/admin-feed/**"), site.isolated)
+        self.assertEqual(("www/admin/**", "www/admin-feed/**"), site.isolated[:2])
+        pages = site.isolated[2:]  # why: JOB 32 step 6: single public pages, each proven to change only its own output
+        self.assertEqual(31, len(pages))
+        for page in pages:
+            with self.subTest(page=page):
+                self.assertTrue(ROOT.joinpath(page).is_file(), "an isolated page is a tracked file")
+                self.assertNotIn("*", page)
         self.assertEqual("--pages", site.isolated_argv[-1])
         self.assertTrue(G.covers(site.inputs, "www/admin/x") and G.covers(site.inputs, "www/admin-feed/x"))
 
