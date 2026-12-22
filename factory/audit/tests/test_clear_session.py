@@ -411,7 +411,9 @@ class Recap(Base):
         self.assertEqual(clear_session.recap({"source": "clear", "session_id": NEW}, self.world), "")
         self.assertIn("older than", self.marker()["why"])
         self.set_marker(at=datetime.now().astimezone().isoformat(timespec="seconds"))
-        self.assertIn("refused by the hook", self.refused(clear_session.clear, "hart-7a", True, self.world))
+        self.assertIn(
+            "is spent: the ready marker is older", self.refused(clear_session.clear, "hart-7a", True, self.world)
+        )
 
     def test_clear_without_marker_writes_nothing(self) -> None:
         self.assertEqual(clear_session.recap({"source": "clear", "session_id": NEW}, self.world), "")
