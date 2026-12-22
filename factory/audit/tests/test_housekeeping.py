@@ -1,7 +1,6 @@
-"""factory/agent/housekeeping.py: the branch prune, the land job's sweep call, the launchd agent and make housekeeping.
+"""factory/agent/housekeeping.py: the branch prune, the land job's sweep call and make housekeeping.
 
-Temporary repos stand in for hart; the sweep and prune scripts are stubs that write down how they were called, and
-launchctl is never run."""
+Temporary repos stand in for hart; the sweep and prune scripts are stubs that write down how they were called."""
 
 from __future__ import annotations
 
@@ -748,12 +747,6 @@ class MakeTargets(unittest.TestCase):
                 rc, calls = run_recipe(self, ["housekeeping"], codes)
                 self.assertEqual(rc, want)
                 self.assertEqual(calls, ["factory/agent/housekeeping.py run", "factory/agent/reconcile.py"])
-
-    def test_the_targets_call_housekeeping_py(self) -> None:
-        self.assertEqual(self.dry("housekeeping-install"), "python3 factory/agent/housekeeping.py install")
-        self.assertEqual(
-            self.dry("housekeeping-install", "UNINSTALL=1"), "python3 factory/agent/housekeeping.py uninstall"
-        )
 
 
 if __name__ == "__main__":
