@@ -690,7 +690,7 @@ status = "live"
 path = "tools/hosts/deploy/ci_wait.py"
 desc = "Owner decision D1214-1fbf: a Pi or Windows deploy waits for main's push run of check.yml for the commit to finish (up to HART_CI_WAIT_MINUTES, 30; a run still going then stops it, a red run stops it, no run after 90 s or GitHub not answering does not block). The website deploy (--site with its manifest) waits only when the commits since its last deploy change what site_wait.py lists; otherwise it asks ci_pass.py --main-red once. Exit 4 stops the deploy. Tested in tools/hosts/tests/test_ci_wait.py and test_deploy_main_red.py."
 links = [
-  { to = "tools/hosts/deploy/gate.sh", label = "G0c Pi wait" },
+  { to = "tools/hosts/deploy/gate.sh", label = "G0c Pi/Windows wait" },
   { to = "www/scripts/deploy_hartrailroad.sh", label = "site wait" },
 ]
 

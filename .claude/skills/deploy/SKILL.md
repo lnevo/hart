@@ -5,12 +5,12 @@ description: Use when live artifacts changed and need to reach the layout hosts 
 
 # Deploy
 
-Two separate deploys. Pick by what changed (`/done` step 5). How the scripts work inside, and the long forms of the stops below: [`docs/hosts/DEPLOY.md`](../../../docs/hosts/DEPLOY.md).
+Two separate deploys. Pick by what changed (`/done` step 5). How the scripts work inside: [`docs/hosts/DEPLOY.md`](../../../docs/hosts/DEPLOY.md).
 
 | Changed | Run |
 |---|---|
 | Panels, `tables.xml` bundle, Operations Pro files, signals, jython, web home, CATS resources | `./tools/hosts/sync_hart_package.sh --pi --win` |
-| Website (`www/`) | Nothing after `make land` (it deploys). By hand if its log has no `site deploy: deployed` line: `./www/scripts/deploy_hartrailroad.sh` |
+| Website (`www/`) | Nothing after `make land` (it deploys). By hand when the ended log shows `site deploy: skipped` or `FAILED`, or the job exited 4 or 5: `./www/scripts/deploy_hartrailroad.sh` |
 | Docs, AGENTS, wiki only | No deploy. Say so in the report. |
 
 A session starts the Pi and Windows deploys, never `make land`: it checks that one is needed (`live_paths`) and that no other layout work is landing in parallel, then waits and deploys once after the batch. Both hosts get every layout deploy (`make deploy-layout` runs `--pi --win`). Deploy one host alone only to test something there or while the other is down; say so and bring the other up to date next.
