@@ -1,5 +1,5 @@
-"""JOB 32 step 5: what a picture file yields (its width, its WebP, its WebP at a width) is kept by the file's bytes, and a
-build from kept products is the same tree as a build that decodes every picture."""
+# why: JOB 32 step 5: what a picture file yields (its width, its WebP, its WebP at a width) is kept by the file's bytes,
+# why: and a build from kept products is the same tree as a build that decodes every picture
 
 import os
 import sys
