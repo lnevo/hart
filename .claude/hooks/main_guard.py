@@ -262,16 +262,23 @@ def owner_only_problem(cmd: SimpleCommand) -> "Found | None":
     return None
 
 
-def lands(cmd: SimpleCommand) -> bool:
+def lands(cmd: SimpleCommand, line: str) -> bool:
     # why: make land, land-wait and takeover run factory/agent/land.py, which merges; a direct run counts the same
     head, args = acts.program(cmd), list(cmd.words[1:])
     if head in shell_parse.SHELLS or acts.INTERPRETER.fullmatch(head) or head == "hart-python":
         at = subagent_interp.script_index("python" if head == "hart-python" else head, args)
         if at == -1:  # why: -c code the guard does not parse: fail closed on a land word in it
             return any(LAND_TEXT.search(a) for a in args)
-        head, args = (shell_parse.base(args[at]), args[at + 1 :]) if at is not None else ("", [])
+        if at is None:  # why: a program read from stdin (heredoc, pipe, -s, -) is not parsed: fail closed on the line
+            return bool(LAND_TEXT.search(line))
+        head, args = shell_parse.base(args[at]), args[at + 1 :]
     if head in ("make", "gmake"):
-        return any(a.split("-", 1)[0] in LAND_MAKE for a in args if not a.startswith("-"))
+        targets = [a for a in args if not a.startswith("-")]
+        if any(a.split("-", 1)[0] in LAND_MAKE for a in targets):
+            return True
+        # why: a target from $(...), a backtick or xargs input is not read: fail closed on a land word in the line
+        hidden = cmd.from_input or cmd.input_unseen or any(re.search(r"[$`]", a) for a in targets)
+        return bool(hidden and LAND_TEXT.search(line))
     return head in LAND_SCRIPTS or (head == "lanes.py" and "takeover" in args)
 
 
@@ -279,7 +286,7 @@ def land_problems(command: str, agent: str) -> "Iterator[Found]":
     # why: R81: the payload carries agent_id only inside a subagent; the agent frontmatter hook covers named agents
     if not agent:
         return
-    if any(lands(cmd) for cmd in acts.commands(command)):
+    if any(lands(cmd, command) for cmd in acts.commands(command)):
         yield "subagent-land", ""
     elif LAND_TEXT.search(command) and acts.unresolved(command):
         yield "subagent-land", "A line the guard cannot read names land, from a subagent."

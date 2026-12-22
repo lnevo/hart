@@ -54,6 +54,29 @@ NOT_LANDS = (
     "python3 -u factory/agent/lanes.py status",
     "python3 -X dev factory/repo/pipeline_query.py node factory/agent/land.py",
 )
+STDIN_LANDS = (
+    "python3 - <<'EOF'\nimport runpy\nrunpy.run_path('factory/agent/land.py')\nEOF",
+    "python3 <<'EOF'\nimport subprocess\nsubprocess.run(['make', 'land', 'PR=5'])\nEOF",
+    "echo 'make land PR=5' | bash",
+    "echo 'make land PR=5' | sh",
+    "printf 'make land PR=5\\n' | bash -s",
+    "cat factory/agent/land.py | python3 -",
+)
+HIDDEN_TARGET_LANDS = (
+    "make $(echo land) PR=5",
+    "make `echo land` PR=5",
+    "echo land | xargs make",
+    "printf 'land\\n' | xargs -I{} make {} PR=5",
+)
+HARMLESS_STDIN = (
+    "python3 - <<'EOF'\nprint(1)\nEOF",
+    "python3 <<'EOF'\nimport json\nEOF",
+    "echo 'git status' | bash",
+    "printf 'ls\\n' | bash -s",
+    "cat factory/agent/lanes.py | python3 - status",
+    "make $(echo test) TESTS=factory/audit/tests",
+    "echo test | xargs make",
+)
 
 
 class SubagentLand(unittest.TestCase):
@@ -85,6 +108,31 @@ class SubagentLand(unittest.TestCase):
 
     def test_other_make_targets_from_a_subagent_pass(self) -> None:
         for command in NOT_LANDS:
+            with self.subTest(command=command):
+                done = self.guard(command, AGENT)
+                self.assertEqual(done.returncode, 0, done.stderr)
+
+    def test_a_program_read_from_stdin_that_names_land_is_refused(self) -> None:
+        for command in STDIN_LANDS:
+            with self.subTest(command=command):
+                done = self.guard(command, AGENT)
+                self.assertEqual(done.returncode, 2, done.stderr)
+                self.assertIn("BLOCKED [subagent-land]", done.stderr)
+
+    def test_a_make_target_the_guard_cannot_read_on_a_line_that_names_land_is_refused(self) -> None:
+        for command in HIDDEN_TARGET_LANDS:
+            with self.subTest(command=command):
+                done = self.guard(command, AGENT)
+                self.assertEqual(done.returncode, 2, done.stderr)
+                self.assertIn("BLOCKED [subagent-land]", done.stderr)
+
+    def test_stdin_and_hidden_target_forms_without_an_agent_id_pass(self) -> None:
+        for command in STDIN_LANDS + HIDDEN_TARGET_LANDS:
+            with self.subTest(command=command):
+                self.assertEqual(self.guard(command, "").returncode, 0)
+
+    def test_stdin_fed_programs_and_hidden_targets_that_do_not_name_land_pass(self) -> None:
+        for command in HARMLESS_STDIN:
             with self.subTest(command=command):
                 done = self.guard(command, AGENT)
                 self.assertEqual(done.returncode, 0, done.stderr)
