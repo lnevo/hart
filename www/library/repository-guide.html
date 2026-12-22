@@ -161,12 +161,12 @@
 
         <section id="layout" aria-labelledby="h-layout">
           <h2 id="h-layout"><span class="num">04</span>The layout tree</h2>
-          <p>Most of the railroad's control is under <code>jmri/layouts/hart/</code>, the one layout. When the upper levels are added, each is a value in the <code>level</code> column of the switch files.</p>
+          <p>Most of the railroad's control is under <code>jmri/layouts/hart/</code>, the one layout. Each level is a value in the <code>level</code> column of the switch files.</p>
           <div class="table-wrap">
             <table class="roster">
               <thead><tr><th>Folder</th><th>What it holds</th></tr></thead>
               <tbody><!--rg:layout-tree-->
-                <tr><td><code>output/</code></td><td><code>tables.xml</code>, the one tables file, with all three panels in it</td></tr>
+                <tr><td><code>output/</code></td><td><code>tables.xml</code>, the one tables file, with its panels in it</td></tr>
                 <tr><td><code>data/</code></td><td>The device master, switch files, block lengths, control points, the schematic's inputs, and HART's settings for the STS-to-JMRI refresh</td></tr>
                 <tr><td><code>operations/</code></td><td>The six Operations Pro files</td></tr>
                 <tr><td><code>roster/</code></td><td>The DecoderPro roster: roster.xml and one entry file per loco, which the deploy installs on every host</td></tr>
@@ -256,19 +256,19 @@
           <p>Most of the work is done by AI coding agents, and it is organised in projects. Each active project has a page in <code>wiki/projects/</code> that names its lead, a session that splits the work into lanes. A lane is one task for one agent in one worktree. Before it starts a lane, the lead runs <code>make capacity</code> to see whether the computer has room, and <code>make orient</code> shows who is working on what. The owner's requests and answers reach the leads through the Dispatch desk, one session that is the owner's single point of contact.</p>
           <ol class="step-list">
             <li><b>Edit</b> in the worktree.</li>
-            <li><b>Check</b> with <code>./factory/check.sh</code>. It runs about fifty checks and test suites, from the tables and signals to the website links.</li>
+            <li><b>Check.</b> GitHub runs <code>./factory/check.sh</code> on the pull request; run it here to reproduce a failure. It runs about fifty checks and test suites, from the tables and signals to the website links.</li>
             <li><b>Load it for real</b> with <code>make panelpro-test</code> when the tables or panels changed. It opens the tables in PanelPro on this computer and reports any error.</li>
-            <li><b>Open a pull request</b> with <code>make ready</code>. It commits the named files, runs the checks, pushes the branch and opens the pull request. GitHub runs the same checks on a clean copy. A change reaches <code>main</code> only through a pull request whose checks pass.</li>
+            <li><b>Open a pull request</b> with <code>make ready</code>. It commits the named files, checks the public text, pushes the branch and opens the pull request. GitHub then runs the checks on a clean copy. A change reaches <code>main</code> only through a pull request whose checks pass.</li>
             <li><b>Land it.</b> The project's lead runs <code>make land</code>, which turns on GitHub's auto-merge for the pull request. The worktree is removed by itself half an hour after the merge. A deploy is a separate step.</li>
           </ol>
           <p>For some projects, <code>make ready</code> also builds the outputs of the change and of the commit on <code>main</code> it started from, and compares the two. It stops on any difference.</p>
-          <p>Hook scripts in <code>.claude/hooks/</code> enforce these rules for the AI tools. They block a commit or push to <code>main</code> and an edit in the main checkout. Cursor uses its own hook file for the same checks.</p>
+          <p>Hook scripts in <code>.claude/hooks/</code> enforce these rules for the AI tools. They block a commit or push to <code>main</code> and an edit in the main checkout.</p>
         </section>
 
         <section id="records" aria-labelledby="h-records">
           <h2 id="h-records"><span class="num">10</span>Decisions and documents</h2>
           <p>Decisions are written down in <code>wiki/decisions/</code> as short records, ADR-001 onward. Each says what was decided, why, and what it replaced. A later change is added as a dated amendment. The folder layout above is <a href="https://github.com/lnevo/hart/blob/main/wiki/decisions/ADR-007-repository-layout.md">ADR-007</a>. The one tables file is <a href="https://github.com/lnevo/hart/blob/main/wiki/decisions/ADR-008-tables-ownership.md">ADR-008</a>. The shared library and switch files are <a href="https://github.com/lnevo/hart/blob/main/wiki/decisions/ADR-021-shared-library-and-switch-facts.md">ADR-021</a>. Placing the signals by rule is <a href="https://github.com/lnevo/hart/blob/main/wiki/decisions/ADR-024-signals-by-rule.md">ADR-024</a>.</p>
-          <p>The rest of <code>wiki/</code> is the railroad's current state. <code>wiki/projects/</code> has one page per active project, with its lead, its lanes and what is left. <code>wiki/pipelines/</code> shows how each thing is built. <code>wiki/report-cards.md</code> scores the process, the code, the data and the website. <code>wiki/rulings.toml</code> holds the owner's standing rulings, each with the check or hook that enforces it. Documents for the railroad go in <code>docs/</code>. The working rules for AI tools are in one file, <a href="https://github.com/lnevo/hart/blob/main/AGENTS.md"><code>AGENTS.md</code></a>. The Claude and Cursor settings point to it. A check fails if AGENTS.md names a path that no longer exists.</p>
+          <p>The rest of <code>wiki/</code> is the railroad's current state. <code>wiki/projects/</code> has one page per active project, with its lead, its lanes and what is left. <code>wiki/pipelines/</code> shows how each thing is built. <code>wiki/report-cards.md</code> scores the process, the code, the data and the website. <code>wiki/rulings.toml</code> holds the owner's standing rulings, each with the check or hook that enforces it. Documents for the railroad go in <code>docs/</code>. The working rules for AI tools are in one file, <a href="https://github.com/lnevo/hart/blob/main/AGENTS.md"><code>AGENTS.md</code></a>. The Claude settings point to it. A check fails if AGENTS.md names a path that no longer exists.</p>
           <p>The wiki home page, <a href="https://github.com/lnevo/hart/blob/main/wiki/home.md"><code>wiki/home.md</code></a>, links to the decision records, the live status, the pipelines and every document.</p>
         </section>
 
