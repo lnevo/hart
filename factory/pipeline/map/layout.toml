@@ -254,7 +254,6 @@ status = "live"
 path = "jmri/layouts/hart/data/mast_cells.csv"
 desc = "Per mast: cell on the USS CTC board grid and icon; kept for unparking."
 links = [
-  { to = "jmri/layouts/hart/scripts/gen_ctc_track_plan.py", label = "reads, via hartlib.layout.hand_lists" },
   { to = "tools/hartlib/src/hartlib/layout/hand_lists.py", label = "reads" },
 ]
 
@@ -525,7 +524,6 @@ status = "parked"
 path = "jmri/layouts/hart/data/uss_board_cells.csv"
 desc = "USS CTC board grid cells and switch plant cells frozen from the hand-wired desk."
 links = [
-  { to = "jmri/layouts/hart/scripts/gen_ctc_track_plan.py", label = "reads, via hartlib.layout.hand_lists" },
   { to = "tools/hartlib/src/hartlib/layout/hand_lists.py", label = "reads" },
 ]
 
@@ -602,40 +600,6 @@ links = [
   { to = "tools/hosts/sync_hart_package.sh", label = "jython" },
   { to = "tools/hosts/deploy/stage.sh", label = "jython" },
 ]
-
-[[node]]
-id = "jmri/layouts/hart/scripts/gen_ctc_track_plan.py"
-label = "gen_ctc_track_plan.py"
-kind = "generator"
-status = "parked"
-path = "jmri/layouts/hart/scripts/gen_ctc_track_plan.py"
-desc = "Generates the USS CTC track plan from mast_cells and uss_board data; USS CTC and parked/build_ctc_full_15col.py parked."
-links = [
-]
-
-[[node]]
-id = "jmri/layouts/hart/scripts/ctc_plan_xml.py"
-label = "ctc_plan_xml.py"
-kind = "generator"
-status = "parked"
-path = "jmri/layouts/hart/scripts/ctc_plan_xml.py"
-desc = "The panel XML templates (one str.format template per icon kind) and icon URL prefixes of gen_ctc_track_plan.py, which re-exports them; parked with the USS CTC machine."
-
-[[node]]
-id = "jmri/layouts/hart/scripts/ctc_plan_edit.py"
-label = "ctc_plan_edit.py"
-kind = "generator"
-status = "parked"
-path = "jmri/layouts/hart/scripts/ctc_plan_edit.py"
-desc = "The panel text edits of gen_ctc_track_plan.py: lever groups slid onto their slots, the Brick signal levers and SIDI lists, the Store form of the panel; gen_ctc_track_plan.py re-exports them. Parked with the USS CTC machine."
-
-[[node]]
-id = "jmri/layouts/hart/scripts/ctc_plan_icons.py"
-label = "ctc_plan_icons.py"
-kind = "generator"
-status = "parked"
-path = "jmri/layouts/hart/scripts/ctc_plan_icons.py"
-desc = "The cell and points GIFs, the PNG preview and the profile copy of gen_ctc_track_plan.py, which passes in its folders and sizes; parked with the USS CTC machine."
 
 [[node]]
 id = "jmri/layouts/hart/scripts/hide_cats_desk_windows.py"
@@ -1041,7 +1005,6 @@ desc = "The one reader of the owner's hand lists: block_overrides.csv, main_line
 links = [
   { to = "jmri/build/schematic/build_device_map.py", label = "imports (mast_rule, block_layer)" },
   { to = "jmri/build/schematic/build_main_route.py", label = "imports" },
-  { to = "jmri/layouts/hart/scripts/gen_ctc_track_plan.py", label = "imports (layout_facts)" },
   { to = "jmri/build/schematic/check_layout_facts.py", label = "imports (layout_facts)" },
 ]
 
@@ -1527,16 +1490,6 @@ kind = "generator"
 status = "parked"
 path = "jmri/layouts/hart/scripts/nx_contract.py"
 desc = "Frozen Entry/Exit (NX) identity: ISNX:* system names on the CTC numbers; parked with NX, still read by audit_panel_contracts.py."
-links = [
-]
-
-[[node]]
-id = "jmri/layouts/hart/scripts/uss_switch_only_columns.py"
-label = "uss_switch_only_columns.py"
-kind = "generator"
-status = "parked"
-path = "jmri/layouts/hart/scripts/uss_switch_only_columns.py"
-desc = "Adds switch-only CTC columns for USS plants with only a Local lock; parked with the USS CTC machine."
 links = [
 ]
 
@@ -3045,17 +2998,6 @@ kind = "generator"
 status = "live"
 path = "jmri/build/schematic/layout_facts_desks.py"
 desc = "check_layout_facts.py's CATS desk part: staging plants against switches.csv, main and upper plants, masts and block sensors against tables.xml and masts.csv."
-links = [
-  { to = "jmri/build/schematic/check_layout_facts.py", label = "imported" },
-]
-
-[[node]]
-id = "jmri/build/schematic/layout_facts_uss.py"
-label = "layout_facts_uss.py"
-kind = "generator"
-status = "live"
-path = "jmri/build/schematic/layout_facts_uss.py"
-desc = "check_layout_facts.py's USS CTC part: code buttons in tables.xml and the USS panel in GUIObjects.xml and tables.xml against switches.csv and the board's grid."
 links = [
   { to = "jmri/build/schematic/check_layout_facts.py", label = "imported" },
 ]

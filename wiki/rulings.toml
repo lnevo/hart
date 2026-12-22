@@ -515,11 +515,11 @@ state = "dormant"
 enforcer = [
   "check:occupancy-lamps",
   "test:jmri/build/schematic/tests/test_check_occupancy_lamps.py::OccupancyLamps",
-  "test:jmri/layouts/hart/scripts/tests/test_occupancy_lamp_generators.py::OccupancyLampGenerators",
-  "test:jmri/layouts/hart/scripts/tests/test_gen_ctc_track_plan.py::Golden::test_board_block_and_icons_match_the_golden_snapshot",
 ]
 motive = "owner"
 gap = "the parked lamps (jmri/layouts/hart/parked/) are read by no live check until they are unparked"
+reviewed = "to be recorded in the Reviewed: line of the Q2 PR (Lane U-audit-Q2 of unowned)"
+accepted = "owner item Q2 A (USS CTC code archived), via the Superintendent 21:51, 2026-12-22"
 
 [[ruling]]
 id = "R66"

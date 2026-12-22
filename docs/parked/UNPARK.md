@@ -158,13 +158,19 @@ checks taken out of `factory/check.sh` (`reconcile_dispatcher_stations.py --chec
 
 | Script | What it reads or does today | Rebuild against |
 |--------|-----------------------------|-----------------|
-| `jmri/layouts/hart/scripts/gen_ctc_track_plan.py` | draws the board from `uss_board_cells.csv` and `uss_board_plants.csv` (frozen from the hand-wired CATS desk on 2026-11-15), `mast_cells.csv` (masts before ADR-024) and `switches.csv`; refuses to write the checkout's `tables.xml` while parked | a board drawn from the schematic and `masts.csv`, as the CATS desks are; the frozen grid files retired |
-| `jmri/layouts/hart/scripts/uss_switch_only_columns.py` | `--apply` refuses to write `tables.xml` (ADR-029); it prints SKIPPED while parked | lever columns and CTC sensors written by the tables build from `switches.csv` and `masts.csv` |
+| `archive/code/parked/gen_ctc_track_plan.py` | draws the board from `uss_board_cells.csv` and `uss_board_plants.csv` (frozen from the hand-wired CATS desk on 2026-11-15), `mast_cells.csv` (masts before ADR-024) and `switches.csv`; refuses to write the checkout's `tables.xml` while parked | a board drawn from the schematic and `masts.csv`, as the CATS desks are; the frozen grid files retired |
+| `archive/code/parked/uss_switch_only_columns.py` | `--apply` refuses to write `tables.xml` (ADR-029); it prints SKIPPED while parked | lever columns and CTC sensors written by the tables build from `switches.csv` and `masts.csv` |
 | `archive/code/parked/build_ctc_full_15col.py` | built the machine that is parked; unsafe to re-run (ADR-005) | not rebuilt; the generator replaces it |
 | `archive/code/parked/ctc_logic_smoke.py` | names the masts of 2026-11-17 | the masts from `masts.csv` |
 
-`gen_ctc_track_plan.py` and `uss_switch_only_columns.py` must keep working while parked: `check_layout_facts.py` and
-the CATS desk tests read the USS board grid through them.
+Archived 2026-12-22 (owner, audit Q2 A: nothing USS in live code or CI; it may come back one day as a fresh panel):
+`gen_ctc_track_plan.py`, `ctc_plan_edit.py`, `ctc_plan_icons.py`, `ctc_plan_xml.py`, `uss_switch_only_columns.py` and
+`layout_facts_uss.py` (the USS part of `check_layout_facts.py`) moved to `archive/code/parked/` with their tests
+(`test_gen_ctc_track_plan.py`, `test_gen_ctc_track_plan_board.py`, `test_ctc_signal_heads.py`, `test_ctc_usernames.py`,
+`test_uss_board_cells.py`, `test_uss_switch_levers.py`, `test_occupancy_lamp_generators.py`, the golden
+`gen_ctc_track_plan.json`) and the USS test in `test_generated_desk_from_scratch.py`. The data (`uss_board_*.csv`,
+`mast_cells.csv`, the parked GUI file) stays. To revive, build the board fresh from the schematic and `masts.csv` rather than
+moving these back; the last tree with them in place is the commit before this archive (`git log -- jmri/build/schematic/layout_facts_uss.py`).
 
 ## 3. Warning log
 
@@ -174,11 +180,11 @@ second computer, which runs the longer checks). Normal runs print none of these 
 
 | # | Where | What it says | Feature | On wake-up |
 |---|-------|--------------|---------|------------|
-| 1 | `jmri/layouts/hart/scripts/tests/test_gen_ctc_track_plan.py` (`setUpModule`); the unclosed `Image.open` calls at `gen_ctc_track_plan.py:298`, `:302` and `:1217` | `ResourceWarning: unclosed file <...gif>`, eight per run in `factory/check.sh`; now hidden in that test module only | USS | close the PIL images in the generator (`with Image.open(...)`), fix its bare `assert`s in `main()` (project-health hand-off), and remove the filter |
-| 2 | `jmri/layouts/hart/scripts/tests/test_ctc_signal_heads.py:69`, `:92` | two tests skipped: the board's `SIGNALS` predate the ADR-024 staging masts (Mast 67/68, head counts, 8L/40L letters) | USS | redraw the board's signals from `masts.csv`, take the `skipTest` out |
+| 1 | `archive/code/parked/test_gen_ctc_track_plan.py` (`setUpModule`); the unclosed `Image.open` calls at `gen_ctc_track_plan.py:298`, `:302` and `:1217` | `ResourceWarning: unclosed file <...gif>`, eight per run in `factory/check.sh`; now hidden in that test module only | USS | close the PIL images in the generator (`with Image.open(...)`), fix its bare `assert`s in `main()` (project-health hand-off), and remove the filter |
+| 2 | `archive/code/parked/test_ctc_signal_heads.py:69`, `:92` | two tests skipped: the board's `SIGNALS` predate the ADR-024 staging masts (Mast 67/68, head counts, 8L/40L letters) | USS | redraw the board's signals from `masts.csv`, take the `skipTest` out |
 | 3 | `archive/code/parked/reconcile_dispatcher_stations.py:749`, run by `test_reconcile_dispatcher_stations.py` | `SKIPPED: the Dispatcher System is parked ...`; the test now captures it, so `factory/check.sh` no longer prints it | Dispatcher | the skip goes away with `PARKED` |
 | 4 | `reconcile_dispatcher_stations.py:783` | `SKIPPED deployment ...: the Dispatcher System is parked there` (only when run by hand with sync) | Dispatcher | as 3 |
-| 5 | `jmri/layouts/hart/scripts/uss_switch_only_columns.py:221` | `SKIPPED: the USS CTC machine is parked ...` (only when run by hand) | USS | as 3; its `--apply` also refuses `tables.xml` (ADR-029), so rebuild it as a build step |
+| 5 | `archive/code/parked/uss_switch_only_columns.py:221` | `SKIPPED: the USS CTC machine is parked ...` (only when run by hand) | USS | as 3; its `--apply` also refuses `tables.xml` (ADR-029), so rebuild it as a build step |
 | 6 | `gen_ctc_track_plan.py:1315` | `<path>: not changed, the USS CTC machine is parked` | USS | goes with `PARKED` |
 | 7 | `gen_ctc_track_plan.py:35`, `:1332` | guards `tables/tables.xml`, a repo-root path that no longer exists (before ADR-007) | USS | drop the guard; the generator never writes `tables.xml` |
 | 8 | `archive/code/parked/polish_hart_layout_editor.py` (tested by `scripts/tests/test_polish_hart_layout_editor.py:274`) | `SKIPPED: the Dispatcher System is parked` | Dispatcher | goes with `PARKED`; the script itself goes once the build draws the lamps |

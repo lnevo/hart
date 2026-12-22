@@ -1,5 +1,5 @@
 #!/usr/bin/env hart-python
-"""The Layout Editor, the CATS desks and the USS CTC must agree with the switch facts.
+"""The Layout Editor and the CATS desks must agree with the switch facts.
 
     python3 jmri/build/schematic/check_layout_facts.py
 
@@ -36,11 +36,7 @@ Levels (stations.csv desk areas, switches.csv, staging's rows of the device mast
   - each control point's switches are on its level, and every cp of a staging row has a desk area;
   - every mast and block has one level: its switch's, its control point's, or, for a
     main between control points, the one level of the blocks it joins (its stored paths, else the panel's track).
-USS CTC (CTC code buttons in tables.xml, parked/ctc/GUIObjects.xml and the copy in tables.xml)
-  - the code button's turnout, OS sensors, lever and signal levers;
-  - the lever, the points dot and its polarity in the switch's column;
-  - the track jewels and labels are the ones the board's grid gives (uss_board_cells.csv,
-    frozen from the hand-wired CATS desk; gen_ctc_track_plan.py reads it too).
+The USS CTC checks (code buttons, the board's panel and its grid) are archived in archive/code/parked/layout_facts_uss.py.
 
 Track names are the CATS occupancy names; a Layout Editor throat block such as
 Track S-R West (same occupancy sensor as Track S-R) counts as Track S-R.
@@ -49,7 +45,7 @@ KNOWN lists differences already reported to the owner, each by its exact message
 they print but do not fail, any other message fails, and a KNOWN message that no
 longer happens fails so the list stays honest.
 
-The checks live in layout_facts_tables (Layout Editor), layout_facts_desks (CATS desks), layout_facts_uss (USS CTC)
+The checks live in layout_facts_tables (Layout Editor), layout_facts_desks (CATS desks)
 and layout_facts_levels (data and levels), on the sources and report of layout_facts_base. A missing file, element
 or source row is a LayoutFactsError, which main prints and exits 1 on.
 """
@@ -58,7 +54,6 @@ from __future__ import annotations
 
 import argparse
 import sys
-import xml.etree.ElementTree as ET
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -67,7 +62,6 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 from hartlib.layout import devices, level_masts  # noqa: E402,F401  devices, level_masts: read by the tests
-from hartlib.layout import parked  # noqa: E402
 from hartlib.layout import paths  # noqa: E402
 from hartlib.core import paths as core_paths  # noqa: E402
 
@@ -107,7 +101,6 @@ from layout_facts_levels import (  # noqa: E402,F401
     staging_mast_rows,
 )
 from layout_facts_tables import Tables, check_tables, desk_leg, part_map  # noqa: E402,F401
-from layout_facts_uss import UssPanel, check_ctc_buttons, check_uss_panel, occupancy_sensors, uss_panel  # noqa: E402
 from layout_facts_xml import LayoutFactsError, parse  # noqa: E402,F401
 
 # Differences already reported to the owner and accepted, each by its exact message.
@@ -127,14 +120,11 @@ def run(
     data: Path = facts.DATA,
     tables: Path = TABLES,
     desks: Sequence[Path] = DESKS,
-    gui: Path = GUI,
     device_map: Path = DEVICE_MAP,
 ) -> Report:
     """Every check on these sources. `device_map`: the master that goes with `tables` (its parts, part_map).
     LayoutFactsError when an input is missing or lacks what a check reads."""
-    need_inputs(data, [("tables", tables), ("gui", gui), ("devices", device_map), *(("desk", d) for d in desks)])
-    import gen_ctc_track_plan as gen
-
+    need_inputs(data, [("tables", tables), ("devices", device_map), *(("desk", d) for d in desks)])
     r = Report()
     switches = facts.load_switches(data)
     r.switch_count = len(switches)
@@ -150,21 +140,6 @@ def run(
     for desk in desks:
         check_desk(Path(desk), switches, t, r)
         check_level_desk(Path(desk), t, r)
-    # the USS CTC machine parked (hartlib.layout.parked): its code buttons and panel are checked in the parked file, put
-    # back into a copy of the tables, against the same switches (the tables parsed once above; the copy stays in
-    # memory, with no temporary file to write and parse again)
-    uss_root = parked.with_parked({"uss"}, tables, root=t.root)
-    if uss_root is t.root:
-        uss, uss_text = t, Path(tables).read_text(encoding="utf-8")
-    else:
-        uss = Tables(tables, root=uss_root, parts=parts)
-        pe = next(iter(uss_root.iter("paneleditor")), None)  # only the USS panel is read from the text
-        uss_text = ET.tostring(pe, encoding="unicode") if pe is not None else ""
-    check_ctc_buttons(switches, uss, occupancy_sensors(device_map), r)
-    cells = facts.load_uss_cells(data)  # the board's grid, frozen from the hand-wired desk (uss_board_cells.csv)
-    gui_text = Path(gui).read_text(encoding="utf-8")
-    for label, text in (("GUIObjects.xml", gui_text), ("tables.xml USS panel", uss_text)):
-        check_uss_panel(UssPanel(label, uss_panel(text)), switches, gen, cells, r)
     return r
 
 
@@ -175,7 +150,6 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument(
         "--desk", type=Path, action="append", help="CATS desk (repeat); default the last hand-wired CTC and ABS (git)"
     )
-    ap.add_argument("--gui", type=Path, default=GUI)
     ap.add_argument(
         "--devices",
         type=Path,
@@ -184,7 +158,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = ap.parse_args(argv)
     try:
-        r = run(args.data, args.tables, tuple(args.desk) if args.desk else DESKS, args.gui, device_map=args.devices)
+        r = run(args.data, args.tables, tuple(args.desk) if args.desk else DESKS, device_map=args.devices)
     except LayoutFactsError as err:
         print(f"check_layout_facts: {err}", file=sys.stderr)
         return 1

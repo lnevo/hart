@@ -120,10 +120,6 @@ jmri/build/schematic/staging_records.py,jmri/build/schematic/staging_mast_rows.p
 jmri/layouts/hart/scripts/audit_panel_base.py,jmri/layouts/hart/scripts/audit_panel_graph.py
 jmri/layouts/hart/scripts/audit_panel_base.py,jmri/layouts/hart/scripts/audit_panel_tables.py
 jmri/layouts/hart/scripts/bean_comment_format.py,jmri/layouts/hart/scripts/check_bean_comments.py
-jmri/layouts/hart/scripts/ctc_plan_edit.py,jmri/layouts/hart/scripts/gen_ctc_track_plan.py
-jmri/layouts/hart/scripts/ctc_plan_icons.py,jmri/layouts/hart/scripts/gen_ctc_track_plan.py
-jmri/layouts/hart/scripts/ctc_plan_xml.py,jmri/layouts/hart/scripts/ctc_plan_edit.py
-jmri/layouts/hart/scripts/ctc_plan_xml.py,jmri/layouts/hart/scripts/gen_ctc_track_plan.py
 jmri/layouts/hart/scripts/lcc_turnout_contract.py,jmri/layouts/hart/scripts/audit_panel_tables.py
 jmri/layouts/hart/scripts/lcc_turnout_contract.py,jmri/layouts/hart/scripts/check_bean_comments.py
 jmri/layouts/hart/scripts/nx_contract.py,jmri/layouts/hart/scripts/audit_panel_graph.py
@@ -150,7 +146,6 @@ jmri/layouts/hart/scripts/speedmatch/liverule.py,jmri/layouts/hart/scripts/speed
 jmri/layouts/hart/scripts/speedmatch/pom_guard.py,jmri/layouts/hart/scripts/speedmatch/pom_guard_cli.py
 jmri/layouts/hart/scripts/speedmatch/pom_guard_cli.py,jmri/layouts/hart/scripts/speedmatch/pom_guard.py
 jmri/layouts/hart/scripts/speedmatch/pom_guard_roster.py,jmri/layouts/hart/scripts/speedmatch/pom_guard.py
-jmri/layouts/hart/scripts/uss_switch_only_columns.py,jmri/layouts/hart/scripts/gen_ctc_track_plan.py
 jmri/scripts/sml_lcos.py,jmri/scripts/sml_beans.py
 ops/hart-ops/card_pipeline/export_operations_roster.py,ops/hart-ops/card_pipeline/build_car_roster_sor.py
 tools/hartlib/src/hartlib/root.py,tools/hosts/live_paths.py
