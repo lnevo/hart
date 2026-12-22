@@ -16,7 +16,7 @@ from hartlib import root  # noqa: E402
 
 with unittest.mock.patch.object(sys, "path", list(sys.path)):
     root.use("tools/hosts/tests")
-    from test_deploy_preflight import PI, DeployHarness
+    from deploy_harness import PI, DeployHarness
 
 HELD = "Refusing to deploy: the deploy lock is held: site deploy by hart-99"
 
