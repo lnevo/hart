@@ -4,6 +4,8 @@
 from __future__ import annotations
 
 import argparse
+import csv
+import io
 import json
 import os
 import shutil
@@ -31,7 +33,6 @@ from git_cmd import git  # noqa: E402
 import report_cards_adjust as adjust  # noqa: E402
 import report_cards_code as cc  # noqa: E402
 import report_cards_page as page  # noqa: E402
-import report_cards_ratchet as ratchet  # noqa: E402
 import report_cards_v2 as v2  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -48,10 +49,70 @@ class GateError(RuntimeError):
     pass
 
 
+# why: drops.csv holds the owner's decisions on a drop: a PR that adds an accept row passes it, a reject row refuses it
+COLUMNS = ("date", "card", "measures_fell", "baseline", "verdict", "reason")
+VERDICTS = ("fix", "accept", "reject")
+
+
+class DropsError(ValueError):
+    pass
+
+
+@dataclass(frozen=True)
+class Row:
+    date: str
+    card: str
+    measures_fell: str
+    baseline: str
+    verdict: str
+    reason: str
+
+
+def baseline(point: Mapping[str, Any]) -> str:
+    # why: a row names the card's last point; a hand-scored point has no provenance, so date and value
+    prov = point.get("provenance") or {}
+    if all(k in prov for k in ("commit", "measures", "rubric")):
+        return f"{prov['commit']}/{prov['measures']}/{prov['rubric']}"
+    return f"{point.get('date')} {point.get('value')}"
+
+
+def parse_rows(text: str) -> list[Row]:
+    reader = csv.DictReader(io.StringIO(text))
+    if tuple(reader.fieldnames or ()) != COLUMNS:
+        raise DropsError(f"drops.csv: the header is {reader.fieldnames}, not {list(COLUMNS)}")
+    rows = []
+    for n, raw in enumerate(reader, start=2):
+        row = Row(**{k: (raw.get(k) or "").strip() for k in COLUMNS})
+        if row.verdict not in VERDICTS:
+            raise DropsError(f"drops.csv line {n}: verdict {row.verdict!r} is not one of {VERDICTS}")
+        try:
+            date.fromisoformat(row.date)
+        except ValueError as err:
+            raise DropsError(f"drops.csv line {n}: bad date {row.date!r}") from err
+        if not row.card or not row.baseline or not row.reason:
+            raise DropsError(f"drops.csv line {n}: card, baseline and reason are needed")
+        rows.append(row)
+    return rows
+
+
+def read_rows(path: Path) -> list[Row]:
+    try:
+        text = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return []
+    return parse_rows(text)
+
+
+def live_row(rows: Sequence[Row], card: str, base: str) -> Row | None:
+    # why: a row is spent once a newer point is recorded, because its baseline is then no longer the last point
+    found = [r for r in rows if r.card == card and r.baseline == base]
+    return found[-1] if found else None
+
+
 # why: every failure to read or measure a side (a git error, a timed-out check, ruff missing) exits 2, never 1
 CANNOT_RUN = (
     GateError,
-    ratchet.DropsError,
+    DropsError,
     cc.MeasureError,
     subprocess.SubprocessError,
     OSError,
@@ -188,9 +249,9 @@ def compare(
 
 
 def judge(
-    card: str, measures: tuple[str, ...], baseline: str, rows: Sequence[ratchet.Row], base_rows: Sequence[ratchet.Row]
+    card: str, measures: tuple[str, ...], baseline: str, rows: Sequence[Row], base_rows: Sequence[Row]
 ) -> tuple[str, str]:
-    row = ratchet.live_row(rows, card, baseline)
+    row = live_row(rows, card, baseline)
     if row is None:
         return "", ""
     if row.verdict == "reject":
@@ -210,18 +271,18 @@ def show(root: Path, commit: str, path: str) -> str:
     return git("show", f"{commit}:{path}", cwd=root, error=GateError, strip=False, timeout=None)
 
 
-def rows_at(root: Path, commit: str) -> list[ratchet.Row]:
+def rows_at(root: Path, commit: str) -> list[Row]:
     try:
         text = show(root, commit, DROPS)
     except GateError:
         return []  # why: a commit from before drops.csv existed has no rows
-    return ratchet.parse_rows(text)
+    return parse_rows(text)
 
 
 def baselines_at(root: Path, commit: str) -> dict[str, str]:
     # why: R65: the baseline is the last scripted point; a one-off adjustment after it is never one
     cats = json.loads(show(root, commit, SCORES))["categories"]
-    return {c["id"]: ratchet.baseline(adjust.last_scripted(c["scores"])) for c in cats}
+    return {c["id"]: baseline(adjust.last_scripted(c["scores"])) for c in cats}
 
 
 def gate(root: Path, base: str, head: str, measurer: Measurer = measure_side) -> Result:

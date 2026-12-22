@@ -10,7 +10,7 @@ import math
 import sys
 import tomllib
 from collections.abc import Mapping, Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
@@ -27,7 +27,6 @@ import report_cards_adjust as adjust  # noqa: E402
 import report_cards_cadence as cadence  # noqa: E402
 import report_cards_code as cc  # noqa: E402
 import report_cards_page  # noqa: E402
-import report_cards_ratchet as ratchet  # noqa: E402
 import report_cards_recent as recent  # noqa: E402
 import report_cards_v2_measures as m2  # noqa: E402
 import report_cards_v2_passkey as passkey  # noqa: E402
@@ -223,15 +222,9 @@ def provenance(got: Mapping[str, Any], rubric_hash: str) -> dict[str, str]:
     return {"commit": got["commit"][:12], "rubric": rubric_hash, "measures": hashlib.sha256(body).hexdigest()[:12]}
 
 
-def keep(
-    got: Mapping[str, Any], rubric_path: Path, prov: Mapping[str, str], kept: Path = KEPT, on_main: bool = False
-) -> None:
+def keep(got: Mapping[str, Any], rubric_path: Path, prov: Mapping[str, str], kept: Path = KEPT) -> None:
     (kept / "measures").mkdir(parents=True, exist_ok=True)
     body: dict[str, Any] = {k: got[k] for k in ("commit", "window", "measures", "recent") if k in got}
-    # why: R62: only a clean-tree run at the origin/main tip clears a cached drop (report_cards_cadence.beaten);
-    # why: provenance hashes the commit and measures alone, so the mark leaves the file name and verify as they were
-    if on_main:
-        body["on_main"] = True
     (kept / "measures" / f"{prov['commit']}-{prov['measures']}.json").write_text(
         json.dumps(body, indent=1, sort_keys=True) + "\n", encoding="utf-8"
     )
@@ -294,7 +287,6 @@ def rescaled(scores_text: str, card: str, now: float, rubric_hash: str) -> tuple
 def rescale(rec: Mapping[str, Any], label: str, only: Sequence[str]) -> list[str]:
     got = {k: rec[k] for k in ("commit", "window", "measures", "recent") if k in rec}
     text, done = SCORES.read_text(encoding="utf-8"), []
-    on_main = cadence.off_main(ROOT, str(rec["provenance"].get("commit") or "")) is None
     for card in only:
         value = rec["cards"][card]["value"]
         if value is None:
@@ -327,7 +319,7 @@ def rescale(rec: Mapping[str, Any], label: str, only: Sequence[str]) -> list[str
                                                      else f"earlier points scaled by {factor:.6f}"))  # fmt: skip
     if text != SCORES.read_text(encoding="utf-8"):
         SCORES.write_text(text, encoding="utf-8")
-        keep(got, RUBRIC, rec["provenance"], KEPT, on_main=on_main)
+        keep(got, RUBRIC, rec["provenance"], KEPT)
         tables.refresh(SCORES, scored_for, recent_for)
     return done
 
@@ -362,48 +354,35 @@ def fallen(
 @dataclass(frozen=True)
 class Recorded:
     points: list[str]
-    drops: list[ratchet.Drop]
+    drops: list[dict[str, Any]]  # why: a point a letter below the last one: the lead triages it (R62)
 
 
 def record_points(
     got: Mapping[str, Any], cards: Mapping[str, Any], prov: Mapping[str, str], label: str, today: date | None = None
 ) -> Recorded:
-    # why: owner ruling: a point only on improvement; a drop is recorded only once decided (report_cards_ratchet)
+    # why: R62 (owner D1221-e3ce): a point is the value as measured, higher or lower; an equal one is no new point
     today = today or date.today()
     text = SCORES.read_text(encoding="utf-8")
-    # why: R65: an adjustment is a one-off; the ratchet compares with the last scripted point, never with it
+    # why: R65: an adjustment is a one-off; a point is compared with the last scripted one, never with it
     last = {c["id"]: adjust.last_scripted(c["scores"]) for c in json.loads(text)["categories"]}
     rubric, _ = load(RUBRIC)
-    seen_path = OUT / "drops-seen.json"
-    seen = ratchet.read_seen(seen_path)
-    ledger = ratchet.Ledger(ratchet.read_rows(KEPT / "drops.csv"), today, dict(seen))
-    done, rows, drops = [], [], []
+    done, drops = [], []
     for card, c in cards.items():
         if c["value"] is None:
             continue
-        fell = fallen(card, last[card], got, rubric) if round(c["value"], 3) < last[card]["value"] else ()
-        # why: owner ruling: a UX drop counts as caused by code, so the 7-day rule never records one
-        code = (
-            card == "ux" or not fell or any(k in got["measures"].get("tree", {}) or k.startswith("ux_") for k in fell)
-        )
-        revoked = m2.REVOKES in (fell or ())
-        verdict = ratchet.decide(ratchet.Measured(card, c["value"], fell, code, revoked), last[card], ledger, label)
-        if isinstance(verdict, ratchet.Drop):
-            drops.append(verdict)
-        elif verdict is not None:
-            point = {"date": today.isoformat(), "value": verdict.value, "label": verdict.label, "method": "v2",
-                     "provenance": dict(prov)}  # fmt: skip
-            text = append(text, card, point)
-            rows += [verdict.row] if verdict.row else []
-            done.append(f"{card} {point['value']}")
+        value, was = round(c["value"], 3), last[card]["value"]
+        if value == was:
+            continue
+        point = {"date": today.isoformat(), "value": value, "label": label, "method": "v2", "provenance": dict(prov)}
+        text = append(text, card, point)
+        done.append(f"{card} {value}")
+        if value < report_cards_page.cutoff(was, 10):
+            fell = fallen(card, last[card], got, rubric)
+            drops.append(
+                {"card": card, "value": value, "last": was, "measures_fell": None if fell is None else list(fell)}
+            )
     if done:
         SCORES.write_text(text, encoding="utf-8")
-        ratchet.append_rows(KEPT / "drops.csv", rows)
-    # why: first-seen days are kept for the drops still open and for cards not scored this run
-    kept_seen = {
-        k: v for k, v in ledger.seen.items() if k.split(" ")[0] not in cards or cards[k.split(" ")[0]]["value"] is None
-    }
-    ratchet.write_seen(seen_path, kept_seen | {f"{d.card} {d.baseline}": d.seen for d in drops})
     return Recorded(done, drops)
 
 
@@ -582,12 +561,10 @@ def parser() -> argparse.ArgumentParser:
             "daily",
             "handcheck",
             "rubric",
-            "kept",
             "breakdown",
             "adjust",
         ),  # fmt: skip
-        help="kept: score the kept measures files given as JSON on stdin (report_cards_cadence.score_kept); "
-        "breakdown: each {card, measures, rubric} on stdin as its areas and measures (factory/status/cards_detail.py); "
+        help="breakdown: each {card, measures, rubric} on stdin as its areas and measures (factory/status/cards_detail.py); "
         "rescale: after a rubric change lowers a --card, scale its earlier points so the new point is the high; "
         "adjust: a one-off point set by hand for one --card, --to or --by, with --reason (R65); no later run reads it",
     )
@@ -595,9 +572,6 @@ def parser() -> argparse.ArgumentParser:
     ap.add_argument("--by", type=float, help="adjust: added to the card's last scripted value")
     ap.add_argument("--reason", help="adjust: why (a new rubric, a wrong finding), kept with the point")
     ap.add_argument("--label", help="record: what changed, for the score's label")
-    ap.add_argument(
-        "--daily", action="store_true", help="record: the scheduled daily run, the one run that records a drop (R62)"
-    )
     ap.add_argument("file", nargs="?")
     ap.add_argument("--skip-window", action="store_true")
     ap.add_argument("--skip-machine", action="store_true")
@@ -611,22 +585,6 @@ def parser() -> argparse.ArgumentParser:
         "--card", action="append", choices=CARDS, help="record: add points to this card only (repeat for more)"
     )
     return ap
-
-
-def score_kept(items: Sequence[Mapping[str, Any]]) -> dict[str, dict[str, Any]]:
-    # why: R62: each item is a kept measures file with the rubric text its point names; a card with a measure
-    # why: missing scores None (a partial run), so it never clears a drop (report_cards_cadence.beaten)
-    out = {}
-    for item in items:
-        scored = score(flat(item["measures"]), tomllib.loads(item["rubric"]))
-        cards = {c: (None if s["incomplete"] else s["value"]) for c, s in scored.items()}
-        kept = item["measures"]
-        out[item["path"]] = {
-            "commit": str(kept.get("commit") or ""),
-            "cards": cards,
-            "on_main": kept.get("on_main") is True,
-        }
-    return out
 
 
 def breakdown_kept(items: Sequence[Mapping[str, Any]]) -> list[dict[str, Any] | None]:
@@ -681,7 +639,6 @@ def main(argv: list[str] | None = None) -> int:
     plain = {
         "handcheck": handcheck,
         "breakdown": lambda: print(json.dumps(breakdown_kept(json.loads(sys.stdin.read())))),
-        "kept": lambda: print(json.dumps(score_kept(json.loads(sys.stdin.read())))),
     }
     if args.command in plain:
         plain[args.command]()
@@ -703,36 +660,31 @@ def main(argv: list[str] | None = None) -> int:
         print(f"report_cards_v2: --ux-file {err}", file=sys.stderr)
         return 2
     if args.command == "record":
-        record(rec, args.label, Path(args.result) if args.result else None, args.card or (), args.daily)
+        record(rec, args.label, Path(args.result) if args.result else None, args.card or ())
     if args.command == "rescale":
         print("\n".join(rescale(rec, args.label, args.card)))
     return 0
 
 
-def record(
-    rec: Mapping[str, Any], label: str, result: Path | None, only: Sequence[str] = (), daily: bool = False
-) -> None:
+def record(rec: Mapping[str, Any], label: str, result: Path | None, only: Sequence[str] = ()) -> None:
     got = {k: rec[k] for k in ("commit", "window", "measures", "recent") if k in rec}
     # why: a rescore records only the cards it measured; the others keep their points (lane F2 review)
     cards = {c: v for c, v in rec["cards"].items() if not only or c in only}
     # why: R62: the tree is checked before record_points writes scores.json into it, so its own point is not a change
     off = cadence.off_main(ROOT, str(rec["provenance"].get("commit") or ""))
-    # why: R62: a run during work below its day value (or, with none, its last point) records nothing (cadence.held)
-    held = {} if daily else cadence.held(OUT, cards, cadence.below_point(SCORES, cards))
-    done = record_points(got, {c: v for c, v in cards.items() if c not in held}, rec["provenance"], label)
+    done = record_points(got, cards, rec["provenance"], label)
     if done.points:
-        keep(got, RUBRIC, rec["provenance"], KEPT, on_main=off is None)
+        keep(got, RUBRIC, rec["provenance"], KEPT)
         tables.refresh(SCORES, scored_for, recent_for)
-    print("recorded in scores.json: " + (", ".join(done.points) or "no point (none complete, or none higher)"))
-    drops = [asdict(d) for d in done.drops]
-    for d in drops:
-        print(ratchet.drop_line(d))
+    print("recorded in scores.json: " + (", ".join(done.points) or "no point (none complete, or none changed)"))
+    for d in done.drops:
+        print(cadence.drop_line(d))
     short = {c: {k: v.get(k) for k in ("value", "letter", "incomplete")} for c, v in cards.items()}
-    body = {"provenance": rec["provenance"], "cards": short, "points": done.points, "drops": drops}
+    body = {"provenance": rec["provenance"], "cards": short, "points": done.points, "drops": done.drops}
     if result:
         result.write_text(json.dumps(body, indent=1, sort_keys=True), encoding="utf-8")
     # why: R62: a same-day re-measure on main updates orient's drop line and the portal headline before the 00:10 run
-    print(cadence.refresh(OUT, body, off, hold=held))
+    print(cadence.refresh(OUT, body, off))
 
 
 if __name__ == "__main__":

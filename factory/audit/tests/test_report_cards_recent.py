@@ -156,8 +156,8 @@ class Unscored(unittest.TestCase):
             body = json.loads((Path(d) / "measures" / "abc-m.json").read_text(encoding="utf-8"))
         self.assertNotIn("recent", body)
 
-    def test_the_gate_and_ratchet_never_name_recent(self) -> None:
-        for name in ("report_cards_gate.py", "report_cards_ratchet.py"):
+    def test_the_gate_never_names_recent(self) -> None:
+        for name in ("report_cards_gate.py",):
             self.assertNotIn("recent", (Path(v2.__file__).parent / name).read_text(encoding="utf-8"))
 
 
