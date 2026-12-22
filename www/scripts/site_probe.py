@@ -18,6 +18,8 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
+hartlib.root.use("www/scripts")
+
 # why: (dest, full): build the site into dest, ignoring the cache when full
 Build = Callable[[Path, bool], None]
 
@@ -87,7 +89,9 @@ def change_first_text(text: str) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap = argparse.ArgumentParser(
+        description="Edit each source, build incrementally and in full, and name every file that differs"
+    )
     ap.add_argument("sources", nargs="+", help="repo-relative page (.html) or data (.json) files to edit one at a time")
     args = ap.parse_args(argv)
     root = hartlib.root.REPO_ROOT
