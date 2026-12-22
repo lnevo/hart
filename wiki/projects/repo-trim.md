@@ -113,7 +113,7 @@ Dropped: T2 to T6, the mutant replay, coverage outside lanes 2 and 4, S1 and S1-
 Targets confirmed by the owner at the 12-11 replan (Q1 to Q5); `make trim-score` prints each with its value.
 
 1. **Rules.** At most 4 global rows print; no scope glob crosses domains; `make rules` feeds lane briefs.
-2. **R31, R48 and R49 dormant** behind their guards.
+2. **R31, R48 and R49 dormant** behind their guards. R48's tree check was removed later (audit Q13); its row states the gap.
 3. **Agent docs.** Every domain has an `AGENTS.md`; root plus one is under about 800 words.
 4. **Tests in place.** No test file imports only another domain's code (imports of Core do not count).
 5. **Crossings.** Boundary baseline at most 40 rows, none from a test, none from Control to Layout.

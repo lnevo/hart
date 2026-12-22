@@ -513,13 +513,13 @@ text = "Occupancy lamps on a generated panel are display only: a click never set
 scope = ["jmri/layouts/hart/scripts/**", "jmri/build/schematic/**"]
 state = "dormant"
 enforcer = [
-  "check:occupancy-lamps",
-  "test:jmri/build/schematic/tests/test_check_occupancy_lamps.py::OccupancyLamps",
   "test:jmri/layouts/hart/scripts/tests/test_occupancy_lamp_generators.py::OccupancyLampGenerators",
   "test:jmri/layouts/hart/scripts/tests/test_gen_ctc_track_plan.py::Golden::test_board_block_and_icons_match_the_golden_snapshot",
 ]
 motive = "owner"
-gap = "the parked lamps (jmri/layouts/hart/parked/) are read by no live check until they are unparked"
+gap = "only the USS CTC generator's tests hold the rule: no check reads the lamps in a committed panel file (output/tables.xml, panel_items.json, jmri/layouts/hart/parked/), so a lamp made clickable by a hand edit, a Store or another generator is not caught"
+reviewed = "Fable (advisor), 2026-12-22: the reworded gap and enforcers of audit Q13 A"
+accepted = "owner pick Q13 A (remove the R48 lamp check, restate the gap), as reported in the JOB 36 brief, #2780 comment 7935383070"
 
 [[ruling]]
 id = "R66"
