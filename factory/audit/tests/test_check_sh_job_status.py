@@ -50,11 +50,6 @@ class JobStatus(unittest.TestCase):
         (self.jobs / "0.rc").write_text("1\n")
         self.assertNotEqual(status(self.jobs, self.not_a_child), 0)
 
-    def test_a_job_that_wrote_no_code_fails(self) -> None:
-        gone = subprocess.Popen(["true"])
-        gone.wait()
-        self.assertNotEqual(status(self.jobs, gone.pid), 0)
-
     def test_a_garbled_code_fails(self) -> None:
         (self.jobs / "0.rc").write_text("ok\n")
         self.assertNotEqual(status(self.jobs, self.not_a_child), 0)

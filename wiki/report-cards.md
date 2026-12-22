@@ -40,7 +40,7 @@ Measured once at the tag `clean-baseline-20261214`, commit `a9b21cf83` (the merg
 | CI run, median minutes | 6.65 | `gh run list --workflow check.yml`, the 100 runs before the tag, cancelled runs left out (83 runs), start to last update |
 | CI run, mean minutes | 6.83 | the same runs |
 | CI runs per PR branch | 1.97 | the same runs: 57 pull request runs on 29 branches |
-| Factory non-test Python lines (the Factory ceiling) | 54,966 | `check_factory_ceiling.py`, the head count |
+| Factory non-test Python lines (the Factory ceiling) | 54,966 | `check_factory_ceiling.py` (retired 2026-12-22), the head count |
 | Railroad code lines (every other domain) | 113,506 | `trim_score.py` non-test Python lines (168,472) less Factory |
 | Factory / railroad code | 0.48 | the two lines above |
 | Boundary baseline rows | 155 | rows of `factory/audit/boundaries_baseline.csv` |
@@ -97,7 +97,7 @@ The scores are a reviewer's judgment, and each one rests on the measurements in 
 | Subagents | 6.5 | 7.5 | 8.5 | 9 | 9.1 | Judged. `general-purpose` was 181 of 1,184 chosen launches for 11-27 to 12-08 (15.3%, 16.6% on 12-07, target under 50%), and 469 of 1,472 with skill forks (31.9%). Leaders: `finding-verifier` 624, `general-purpose` 181, `tool-fixer` 132. 17 turn-limit stops in the last 7 days (18 before). Up 0.1 for the lower share and one fewer stop. |
 
 Held back on 2026-12-08:
-- Knowledge and decisions, AI instructions, Verification and Organization are scored from the computed proposal (`make report-cards COMMIT=0956d3fd9…`); Workflow and Subagents are judged fresh from that day's counts. The proposal's value with the last judgment was 9.23.
+- Knowledge and decisions, AI instructions, Verification and Organization are scored from the computed proposal (`make report-cards COMMIT=0956d3fd9…`, v1 command, removed); Workflow and Subagents are judged fresh from that day's counts. The proposal's value with the last judgment was 9.23.
 - The CI median rests on the 48 green runs of the last 100 (49 were skipped) and runs from createdAt to updatedAt, so it is approximate.
 - Why the 2 CI runs failed, why 2 lane PRs were re-landed and the 17 turn-limit stops: looked into after the rescore, in [code-sweep](projects/code-sweep.md), "Loose ends". Both failures were caught on their PRs; both re-lands are a lane's second PR; no stops since 12-06.
 - Workflow: 3 commit subjects match "revert" since 11-27: 1 real revert (`cc7887fd2`), 1 "revert the cancel probe" review commit and 1 TEMPORARY probe commit. The count is a grep of commit subjects. The lane PR counts come from the agent experience proposal.
@@ -118,7 +118,7 @@ Measured on 2026-12-07 at `05b351e0`:
 | Subagents | 6.5 | 7.5 | 8.5 | 9 | Judged. `general-purpose` was 180 of 1,087 chosen launches for 11-27 to 12-07 (16.6%, 27% before, target under 50%), and 433 of 1,340 with skill forks (32.3%). Leaders: `finding-verifier` 573, `general-purpose` 180, `tool-fixer` 126. 18 turn-limit stops last week held it at 9. |
 
 Held back on 2026-12-07:
-- Knowledge and decisions, AI instructions, Verification and Organization are scored from the computed proposal (`make report-cards`); Workflow and Subagents are judged from git, `gh` and `agent_launch_count.py`.
+- Knowledge and decisions, AI instructions, Verification and Organization are scored from the computed proposal (`make report-cards`, v1 command, removed); Workflow and Subagents are judged from git, `gh` and `agent_launch_count.py`.
 - The CI median rests on the 46 green runs of the last 100; 49 were skipped.
 - Session logs were read only for the launch count. Why 4 PRs were re-landed and the 18 turn-limit stops were not looked into.
 - The Python file count, the two largest-file claims and the 11-27 baselines were not re-checked against the old tables.
@@ -152,7 +152,7 @@ Line-weighted average over the graded source files, parked code left out. Owner,
 
 The final card covers 534 source files and 123,997 lines; the margin over B+ is 117 grade-point-lines. A cleanup must not lower the card: check fix PRs against the grade habits in `AGENTS.md` before merge (copied helpers, dates in comments, `from None`, `sys.exit` in library code), or have the files graded before merge. On 2026-11-27 the loose-ends round took the average from 3.301 to 3.298, and the fixes after it (#1361 pipefail, #1362 deploy gate) ended at 3.297, because each added copied shell blocks, dated text and long history comments and the regrade ran only after the merge. The owner stopped it: "we're backtracking now." The leftovers round regraded at 3.298, a B, 0.002 under B+ (the automatic grader gives 3.349, B+, at both commits). Do not open a fix-the-fix round just to recover grade points without asking the owner first.
 
-No adjustment, by the owner on 2026-12-08 (R57): the code score is the automatic grader's number as measured; the +0.051 bias correction used on 12-07 and 12-08 is removed, and nothing is added to or taken off a code score again. The same day the card moved to the 10-point scale: the score is the grade point times 2.5 (3.765 is 9.41, A), and the earlier points were converted the same way, so the climb reads C- (7.04) at the start, B (8.37) at the end of 11-27, B+ (8.73) on 12-07 and A (9.41) on 12-08. The grade points below stay as measured. The series in `scores.json` was moved onto the grader's scale the same day: each point from 11-26 to 11-27 is the grader at the commit graded by hand (`make report-cards CALIBRATE=1`; the hand grade stays in the label and in the row above), 12-07 is 3.493 (B+, was 3.44) and 12-08 is 3.765 (A-, was 3.714). On the grader the 11-27 card ends at B+, 3.349, not B.
+No adjustment, by the owner on 2026-12-08 (R57): the code score is the automatic grader's number as measured; the +0.051 bias correction used on 12-07 and 12-08 is removed, and nothing is added to or taken off a code score again. The same day the card moved to the 10-point scale: the score is the grade point times 2.5 (3.765 is 9.41, A), and the earlier points were converted the same way, so the climb reads C- (7.04) at the start, B (8.37) at the end of 11-27, B+ (8.73) on 12-07 and A (9.41) on 12-08. The grade points below stay as measured. The series in `scores.json` was moved onto the grader's scale the same day: each point from 11-26 to 11-27 is the grader at the commit graded by hand (`make report-cards CALIBRATE=1`, v1 command, removed; the hand grade stays in the label and in the row above), 12-07 is 3.493 (B+, was 3.44) and 12-08 is 3.765 (A-, was 3.714). On the grader the 11-27 card ends at B+, 3.349, not B.
 
 Rescored again on 2026-12-08: A, 9.5 (grade point 3.798, 9.495), after the code sweep (S1 to S4: files over 1,000 and 800 lines split, C and D files raised, test files split): the grader on the 534 files graded by hand on 11-27, at `0956d3fd9`, over 135,706 lines. Nothing added or taken off (R57). No file was graded by hand.
 
@@ -184,7 +184,7 @@ Held back on 2026-12-08:
 - The grader's number, not a hand grade.
 - The margin over A (9.3, grade point 3.72) is 0.11, a grade point of 0.045 or about 6,100 grade-point-lines: a cleanup that lowers the grade can take the card back to A-, so check fix PRs with `python3 factory/agent/report_cards_gate.py` (a `make ready` step) before merge.
 
-Rescored on 2026-12-07: B+, 3.493, on the 534 files graded by hand on 11-27 (the owner chose this series on 2026-12-07 over a new series or a regrade). No file was graded by hand. `make report-cards` grades with `factory/agent/report_cards_rubric.toml`. (First published as 3.44, with the +0.051 bias at `75d10992a` taken off.)
+Rescored on 2026-12-07: B+, 3.493, on the 534 files graded by hand on 11-27 (the owner chose this series on 2026-12-07 over a new series or a regrade). No file was graded by hand. `make report-cards` (v1 command, removed) graded with `factory/agent/report_cards_rubric.toml`. (First published as 3.44, with the +0.051 bias at `75d10992a` taken off.)
 
 | Area | 11-27 (hand) | 12-07 | Measured on 2026-12-07 |
 |---|---|---|---|
@@ -487,7 +487,7 @@ Reads on 2026-12-08:
 
 Held back on 2026-12-08 at `380f9857`:
 - The 11 turn-limit stops of 2026-12-04 are left out of Shipping and merging by owner decision: all 11 hit limits of 30 to 80 turns, the limits went to 150 and 300 (checked in `.claude/agents/*.md`), and 12-06 to 12-08 had 0 stops (checked in `friction.py`). The 6 other stops of the week still count, one of them on 12-05 at 300 turns.
-- The proposal (`make report-cards`, value_with_last_judgment 9.03) was read; the last scores were not copied, and the run left `git status` clean.
+- The proposal (`make report-cards`, v1 command, removed; value_with_last_judgment 9.03) was read; the last scores were not copied, and the run left `git status` clean.
 - The worktree, progress, memory and friction counts come from this machine, not `origin/main`; the main checkout HEAD equals `380f9857`. The 19 worktrees include live lanes of other sessions, so the count can change within minutes, and the `orient` output depends on the live lanes.
 - `friction.py` reads turn-limit stops from three transcript folders only; hand-resolved merge conflicts are not logged.
 - Outcomes: 2 Reviewed lines had no count, and PRs 1716 and 1755 were not parsed.

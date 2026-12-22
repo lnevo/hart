@@ -155,7 +155,7 @@ class Resync(Repo):
         self.assertEqual(self.remote_tip(), moved)
 
     def test_csv_rows_both_sides_appended_merge_by_the_driver_and_push(self) -> None:
-        # why: LE-24; GitHub merges factory_ceiling.csv by line and calls the PR conflicting; the csv-rows driver does not
+        # why: LE-24; GitHub merges a csv-rows file (boundaries_baseline.csv) by line and calls the PR conflicting; the csv-rows driver does not
         rel, header = "ceiling.csv", "date,pr_or_branch,lines_added,reason\n"
         driver = f"python3 {ROOT / 'factory/agent/csv_rows_merge.py'} %O %A %B %L %P"
         sh("git", "config", "merge.csv-rows.driver", driver, cwd=self.main)
