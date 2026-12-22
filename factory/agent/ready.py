@@ -7,13 +7,13 @@ Run at the top of an agent worktree (under .claude/worktrees/); each step stops 
 
 1. Refuse the main checkout, a subfolder, `main` and branches not `agent/claude/*`; a `worktree-agent-*` branch is
    renamed to BRANCH=, else agent/claude/<TOPIC or folder name>. Title and body are checked here; BODY_FILE and
-   MSG_FILE are .md or .txt files inside the worktree, the main checkout's .claude/ or the temp folders, never
-   private; a relative one is looked for in the worktree, then the main checkout. ETA=HH:MM or +Nm is
+   MSG_FILE are .md or .txt files inside the worktree, the main checkout's .claude/progress/ or the temp folders,
+   never private; a relative one is looked for in the worktree, then the main checkout. ETA=HH:MM or +Nm is
    posted for the PR's lane; with none, a passed lane or project ETA moves forward (eta.py, R56).
 2. Stage FILES by name, or with none every changed file by name (CREDENTIAL_LIKE names stop it); never `git add
-   -A`, a directory, .env.local, credentials or tools/cats/src-repo/. Commit with MSG (default TITLE, then BODY's
-   first line, ready_text.default_msg) and the attribution lines, MSG trailers with their keys dropped. A named
-   file the branch already commits is skipped, so the same command runs again after a fix.
+   -A`, a directory, .env.local, credentials or tools/cats/src-repo/. Commit with MSG (default TITLE; on a push to
+   an open PR, then BODY's first line, ready_text.default_msg) and the attribution lines, MSG trailers with their
+   keys dropped. A named file the branch already commits is skipped, so the same command runs again after a fix.
 3. Merge the branch's own origin tip when HEAD lacks it (update-branch), then `origin/main` only when both changed a
    shared file (merging.md). A conflict aborts, stops and writes a friction event (events.py).
 4. After the merge, fast_checks runs the ux changed pages as warnings, then public text (R26), which stops the run.
@@ -519,8 +519,8 @@ def shipping_branch(repo: Path, tools: Tools, req: Request, branch: str) -> str:
     return target
 
 
-def start_branch(repo: Path, tools: Tools, req: Request) -> tuple[str, bool]:
-    # why: the branch, and whether its open PR's check had failed (the push is then a retry)
+def start_branch(repo: Path, tools: Tools, req: Request) -> tuple[str, PrView | None]:
+    # why: the branch, and its PR as gh saw it at the start (open: a push to it; check red: the push is a retry)
     if req.pr and (req.new_pr or req.branch or req.topic):
         raise ReadyError("PR=N ships to that PR's branch; it takes no NEW_PR, BRANCH or TOPIC")
     if req.new_pr and not (req.branch or req.topic):
@@ -541,8 +541,7 @@ def start_branch(repo: Path, tools: Tools, req: Request) -> tuple[str, bool]:
         continued = str(load("ready_pr.py").continued(repo, tools.gh, req.pr, BRANCH.fullmatch))
     except ValueError as exc:
         raise ReadyError(str(exc)) from exc
-    red = bool(view and view.state == "OPEN" and view.check in CHECK_FAILED)
-    return continued or shipping_branch(repo, tools, req, branch), red
+    return continued or shipping_branch(repo, tools, req, branch), view
 
 
 def commit_and_check(repo: Path, tools: Tools, req: Request, branch: str, attribution: Attribution) -> set[str]:
@@ -623,9 +622,11 @@ def start_refusals(
 
 def ready(repo: Path, req: Request, tools: Tools | None = None) -> Shipped:
     tools = tools or Tools()
-    branch, after_red = start_branch(repo, tools, req)
-    if not req.msg.strip():
-        req = replace(req, msg=default_msg(req, branch))
+    branch, view = start_branch(repo, tools, req)
+    is_open = bool(view and view.state == "OPEN")
+    after_red = is_open and bool(view and view.check in CHECK_FAILED)
+    if not req.msg.strip():  # why: a new PR still needs TITLE or MSG; only a push to an open PR may take neither
+        req = replace(req, msg=default_msg(req, branch) if is_open else req.title)
     name_check = private_name_check(repo)
     if name_check(req.msg) or name_check(req.title):
         raise ReadyError("MSG or TITLE holds the private name")
