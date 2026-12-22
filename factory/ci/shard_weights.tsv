@@ -129,7 +129,6 @@ unit-guards test_decisions	1
 unit-guards test_decisions_card	0
 unit-guards test_dependabot_batch	0
 unit-guards test_dependabot_config	0
-unit-guards test_desk_state	0
 unit-hartlib layout test_device_layout_callers	1
 unit-guards test_docs_index	0
 unit-guards test_domains	0
