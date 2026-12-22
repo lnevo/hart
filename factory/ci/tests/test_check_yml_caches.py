@@ -76,11 +76,12 @@ class Caches(unittest.TestCase):
 
     def test_the_push_saves_the_per_file_cache_under_the_pull_requests_key_scheme(self) -> None:
         warm, cards = self.jobs["report-cards-warm"], self.jobs["report-cards"]
+        self.assertIn(CARDS_KEY, cards)
+        self.assertIn(CARDS_KEY.replace("github.sha", "needs.plan.outputs.tree || github.sha"), warm)
         for text in (warm, cards):
-            self.assertIn(CARDS_KEY, text)
             self.assertIn(CARDS_RESTORE, text)
             self.assertIn("HART_REPORT_CARDS_CACHE: ${{ runner.temp }}/report-cards", text)
-        self.assertIn("if: ${{ !cancelled() && github.event_name == 'push' }}", warm)
+        self.assertIn("if: ${{ !cancelled() && github.event_name == 'push' && needs.plan.outputs.cards_hit", warm)
         self.assertIn("report_cards_gate.py --warm", warm)
         self.assertIn("report_cards_gate.py --ci", cards)
 

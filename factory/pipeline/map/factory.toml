@@ -565,6 +565,17 @@ path = "factory/ci/job_summary.py"
 desc = "In GitHub Actions: writes check.sh's job table (failed first, totals, wall time) to the run's step summary and one error annotation per failed job."
 
 [[node]]
+id = "factory/ci/green_tree.py"
+label = "green_tree.py"
+kind = "generator"
+status = "live"
+path = "factory/ci/green_tree.py"
+desc = "The passed-tree record (ci-trim L3, ADR-042 amendment of 2026-12-22). `record`: check.yml's check job, after a passing verdict, writes green-tree-v1-<tree> (tree, base tree, path kind, the job kinds the path gate skipped). `lookup`: a push to main finds a record of its tree on its parent tree from the merged pull request's passing run (on its head) or a push run on main, no other run and prints `passed: ...`, so the push takes the passed path. A gated record counts only when TRUST_GATED is on. Any failure prints a warning and nothing else: the push takes the path changed_kind.py gives."
+links = [
+  { to = "ext:github-ci", label = "green-tree record; a push's passed path" },
+]
+
+[[node]]
 id = "factory/ci/shards.py"
 label = "shards.py"
 kind = "generator"
