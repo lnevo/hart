@@ -76,7 +76,6 @@ unit-guards test_build_layout_le_tracks	1
 unit-guards test_build_lcos_node_pages	0
 unit-guards test_capacity	3
 unit-guards test_capacity_busy	0
-unit-guards test_changed_coverage	0
 unit-guards test_changed_tests	0
 unit-guards test_check_action_pins	0
 unit-guards test_check_binary_sizes	1
@@ -207,7 +206,6 @@ unit-guards test_map_sources	0
 unit-guards test_mosquitto_cli	0
 unit-guards test_move_path	2
 unit-guards test_name_copies	1
-unit-guards test_nightly_due	0
 unit-guards test_no_real_remote	7
 unit-guards test_orient	1
 unit-guards test_orient_claims	0

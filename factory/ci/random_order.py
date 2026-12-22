@@ -91,7 +91,7 @@ def shuffled(suite: unittest.TestSuite, seed: int) -> unittest.TestSuite:
 def skipped_modules(
     env: Mapping[str, str], gate: Callable[[Mapping[str, str]], tuple[bool, str]] = map_draw_gate.decide
 ) -> dict[str, str]:
-    # why: CI runs every module, as the nightly job always has; check.sh's own gate decides for a pull request there
+    # why: CI runs every module; check.sh's own gate decides for a pull request there
     if env.get("CI"):
         return {}
     run, why = gate(env)

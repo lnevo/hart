@@ -2,8 +2,6 @@ from __future__ import annotations
 
 import json
 import time
-from collections.abc import Callable
-from concurrent.futures import ThreadPoolExecutor
 import subprocess
 from datetime import datetime
 from pathlib import Path
@@ -96,9 +94,7 @@ def main_ci(
     stamp = time.time() if clock is None else clock
     if path is not None and (hit := cached_main_ci(path, MAIN_CI_TTL, stamp)) is not None:
         return hit
-    with ThreadPoolExecutor(max_workers=1) as pool:
-        nightly = pool.submit(nightly_ci, run)  # why: a second wait of its own, read beside the first
-        got = main_ci_with(run, now, nightly.result)
+    got = main_ci_with(run, now)
     if path is not None and got is not None:
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -108,7 +104,7 @@ def main_ci(
     return got
 
 
-def main_ci_with(run: Run, now: datetime | None, nightly: Callable[[], dict[str, Any] | None]) -> dict[str, Any] | None:
+def main_ci_with(run: Run, now: datetime | None) -> dict[str, Any] | None:
     try:
         out = run(
             [
@@ -183,35 +179,4 @@ def main_ci_with(run: Run, now: datetime | None, nightly: Callable[[], dict[str,
         "done_url": last_done.get("url", ""),
         "median_min": round(mins[len(mins) // 2], 1) if mins else None,
         "commits_today": today,
-        "nightly": nightly(),
-    }
-
-
-# why: nightly.yml has 8 slots a day and cancels 7; 40 runs reach back about 5 days to a run with a verdict
-NIGHTLY_LIMIT = 40
-
-
-def nightly_ci(run: Run = gh_gate.run) -> dict[str, Any] | None:
-    try:
-        out = run(
-            [
-                *("gh", "run", "list", "--repo", "lnevo/hart", "--workflow", "nightly.yml", "--branch", "main"),
-                *("--status", "completed", "--limit", str(NIGHTLY_LIMIT), "--json", "conclusion,createdAt,url"),
-            ],
-            capture_output=True,
-            text=True,
-            check=True,
-            timeout=60,
-            cwd=str(work_model.REPO),
-        ).stdout
-        runs = json.loads(out)
-    except (OSError, subprocess.SubprocessError, ValueError):
-        return None
-    done = [r for r in runs if r.get("conclusion") not in NO_VERDICT] if isinstance(runs, list) else []
-    if not done:
-        return None
-    return {
-        "conclusion": done[0].get("conclusion"),
-        "at": local(done[0].get("createdAt")),
-        "url": done[0].get("url", ""),
     }

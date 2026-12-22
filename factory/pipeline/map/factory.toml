@@ -473,8 +473,6 @@ links = [
   { to = "factory/check.sh", label = "runs in CI" },
   { to = "factory/ci/light_checks.sh", label = "Light checks job" },
   { to = "factory/ci/docs_checks.sh", label = "Quick docs checks job" },
-  { to = "factory/ci/nightly_due.py", label = "nightly workflow's due job" },
-  { to = "factory/ci/random_order.py", label = "nightly workflow" },
   { to = "factory/agent/land.py", label = "the PR's check and main's push run" },
 ]
 
@@ -594,29 +592,7 @@ label = "random_order.py"
 kind = "generator"
 status = "live"
 path = "factory/ci/random_order.py"
-desc = "In GitHub Actions (nightly.yml's order job on main, once a day when nightly_due.py says the run is due; not part of check): runs each unit suite in one process, its tests in a seeded random order, to find tests that depend on order or leak state; --coverage runs them under coverage.py, and --contexts adds which test ran each line (repo-trim T0, run by hand)."
-links = [
-  { to = "factory/ci/changed_coverage.py", label = "coverage data" },
-]
-
-[[node]]
-id = "factory/ci/nightly_due.py"
-label = "nightly_due.py"
-kind = "generator"
-status = "live"
-path = "factory/ci/nightly_due.py"
-desc = "In GitHub Actions (nightly.yml's due job): keeps one random-order run a day out of a schedule slot every 3 hours, since GitHub starts this repo's scheduled runs hours late or drops them. Reads gh run list's JSON on stdin and prints due=true or due=false: a scheduled run is due unless another run of the workflow on main was created in the last 20 hours and is still going or ended with a verdict (cancelled and skipped runs do not count); a run by hand is always due. A run that is not due cancels itself, so the status portal skips it. Unreadable input: due=true, exit 0, so a GitHub API error never holds off the next 20 hours. nightly.yml's due job fails open too: a failed checkout or cancel step runs the order job instead of leaving a red run."
-links = [
-  { to = "factory/ci/random_order.py", label = "due: the order job runs" },
-]
-
-[[node]]
-id = "factory/ci/changed_coverage.py"
-label = "changed_coverage.py"
-kind = "generator"
-status = "live"
-path = "factory/ci/changed_coverage.py"
-desc = "In GitHub Actions (nightly.yml): main's CPython lines changed in the last 24 hours that the unit tests ran, from random_order.py's coverage data, as a table on the run page and a notice. Information, never a gate."
+desc = "Run by hand (not part of check or CI): runs each unit suite in one process, its tests in a seeded random order, to find tests that depend on order or leak state; --coverage runs them under coverage.py, and --contexts adds which test ran each line (repo-trim T0)."
 
 [[node]]
 id = "factory/ci/shard_weights.tsv"
@@ -2860,7 +2836,7 @@ label = "work_github.py"
 kind = "generator"
 status = "live"
 path = "factory/status/work_github.py"
-desc = "The work page's readers: wiki project pages from origin/main, open PRs, main's and nightly check runs (split from work.py)."
+desc = "The work page's readers: wiki project pages from origin/main, open PRs, main's check runs (split from work.py)."
 links = [
   { to = "factory/status/work.py", label = "imports" },
 ]

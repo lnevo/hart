@@ -220,7 +220,7 @@ class MapDrawGate(unittest.TestCase):
         self.assertEqual(random_order.skipped_modules({"MAP_DRAW": "1"}), {})
 
     def test_ci_never_leaves_a_module_out(self) -> None:
-        # why: the nightly and every pull request job keep running the drawing tests; the gate is a local saving only
+        # why: every pull request job keeps running the drawing tests; the gate is a local saving only
         called: list[object] = []
 
         def gate(env):

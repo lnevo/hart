@@ -32,7 +32,6 @@ concurrency:
 # A push to main whose tree a merged pull request's passing run already checked (`check` uploads green-tree-<tree>)
 # takes the `passed` path: no guards, no shard, only the cache jobs. A push whose tree no run checked (main moved
 # after the pull request's run, or a direct push) takes the path changed_kind.py gives, as a pull request does.
-# The random-order run and its changed-line coverage are in nightly.yml, once a night on main.
 jobs:
   # Docs-only changes (factory/ci/changed_kind.py) run the quick docs checks and skip the full check.sh, the
   # schematic cache and its hand-off. Light changes (docs, or data that only static checks read) run
