@@ -154,33 +154,6 @@ class Record(unittest.TestCase):
         self.assertEqual(9.5, body["cards"]["data"]["value"])
         self.assertEqual([], v2.verify(json.loads(self.scores.read_text()), self.kept))
 
-    def rescale_under(self, extra: str, measured: dict) -> tuple[dict, str, list[str]]:
-        path = self.dir / "r2.toml"
-        path.write_text(RUBRIC + "[data.Seams]\nseams = [[0, 10], [10, 0]]\n" + extra, encoding="utf-8")
-        rubric, digest = v2.load(path)
-        rec = {**measured, "provenance": v2.provenance(measured, digest), "cards": v2.score(v2.flat(measured), rubric)}
-        with (
-            mock.patch.object(v2, "RUBRIC", path),
-            mock.patch.object(v2.tables, "refresh", return_value=[]),
-            mock.patch.object(v2.cadence, "off_main", return_value="a test tree"),
-            mock.patch.object(v2, "date") as day,
-        ):
-            day.today.return_value = TODAY
-            return rec, digest, v2.rescale(rec, "new areas", ["data"])
-
-    def test_a_rubric_change_at_or_over_the_floor_scales_to_its_own_value_and_a_lower_rerun_is_a_drop(self) -> None:
-        measured = got(0.8)
-        measured["measures"]["machine"]["seams"] = 1  # why: (8 + 10 + 9) / 3 = 9.0, the floor of the last 9.0
-        rec, _, said = self.rescale_under("", measured)
-        self.assertEqual(["data 9.0: equal to its series high, no point"], said)
-        measured["measures"]["machine"]["seams"] = 0.5  # why: 9.167, above the high
-        rec, digest, said = self.rescale_under("", measured)
-        self.assertEqual(["data 9.167: above its series high, not scaled"], said)
-        lower = {**rec, "cards": {"data": {**rec["cards"]["data"], "value": 7.0}}}
-        with mock.patch.object(v2, "date") as day:
-            day.today.return_value = TODAY
-            self.assertIn("already under rubric", v2.rescale(lower, "flaky run", ["data"])[0])
-
 
 class Ship(unittest.TestCase):
     def setUp(self) -> None:

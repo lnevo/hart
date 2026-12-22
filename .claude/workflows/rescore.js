@@ -14,8 +14,7 @@ export const meta = {
 // measures and scores each card by factory/agent/report_cards_v2.toml with no agent. Agents here run measures and copy
 // what the scripts print; a finding of theirs goes in the notes, never into a value, an area or a table. A card that
 // is not measured in full (a measure that did not run, or a UX run with a page unmeasured) gets no point: its score stays
-// as it is, never guessed or carried forward (lane S-L6). A hand adjustment is report_cards_v2.py adjust, a one-off the
-// owner decides, never part of a rescore.
+// as it is, never guessed or carried forward (lane S-L6). There is no hand adjustment: a score is what the scripts measure.
 
 const CARD_IDS = ['project', 'code', 'data', 'ux', 'ax']
 // not_run is a fixed choice (lane S-L17): its one entry names the measure by its id, so a caveat goes in held_back
@@ -149,7 +148,7 @@ const noted = Object.keys(notes).length ? `
 Notes from the measure step, for the wiki sections only (never a value, an area or a table): ${JSON.stringify(notes)}` : ''
 const laneLine = lane ? ` The PR body's first line is exactly "${lane}".` : ''
 const writePrompt = `Write this rescore into the repo and open one PR. Date ${date}, label "${label}", cards ${toRecord.join(', ')}.
-Every score point comes from report_cards_v2.py record (R65, wiki/rulings.toml): never append, edit or type a value, area or table in docs/report-cards/scores.json yourself, never run report_cards_v2.py adjust (a hand adjustment is the owner's one-off, outside a rescore), and never turn a finding of yours into a score.
+Every score point comes from report_cards_v2.py record (R65, wiki/rulings.toml): never append, edit or type a value, area or table in docs/report-cards/scores.json yourself, never change a point by hand (a score is what the scripts measure), and never turn a finding of yours into a score.
 1. Run git fetch origin, then git rev-parse HEAD, and compare the full SHA of HEAD with each card's commit: ${wanted.join(', ')}. Never check out or reset to another commit. A card whose commit is not HEAD is not recorded: drop its --card ${toRecord.length > 1 ? '<id>' : toRecord[0]}${ux ? ' (and --ux-file for ux)' : ''} from the command, run nothing when no card is left, and name each card left out, with both commits, in left.
 2. With the operating flag clear (the data card's drift reads the hosts), run exactly this command from the worktree: ${RECORD}. It measures HEAD, scores each card by factory/agent/report_cards_v2.toml, appends a point only for a card measured in full and higher than its last scripted point, with its v2 provenance, and rebuilds that card's area table. Return its result file's "points" as points, copied exactly. If record exits non-zero, add nothing and say why in left; a card it gave no point (incomplete, or not higher) keeps its score.
 3. Run python3 factory/agent/report_cards_page.py check. It scores every v2 point again from its kept measures and rubric and fails on a point with no v2 provenance or recorded adjustment; if it fails, stop and say why in left.

@@ -771,22 +771,23 @@ gap = "check_approved.py checks the structure; the four checks are their own pip
 id = "R64"
 date = "2026-12-14"
 kind = "owner"
-text = "The nightly scorer records the report card scores. A PR may not drop a score below its floor (R59 says how a PR under the floor is decided); a small drop is allowed when something changes or the owner accepts it. A change of metric (a new or changed measure, area or weight) gets a case-by-case baseline plan, either a rebaseline or holding publishing, agreed with the owner before it lands."
+text = "The report cards show the current state as measured: no lift, floor or rescale. A change of metric is labelled on the card's history, and earlier points stay as recorded."
 scope = ["docs/report-cards/**"]
 enforcer = [
   "tool:factory/agent/report_cards_v2.py",
+  "test:factory/audit/tests/test_report_cards_v2.py::Verify::test_a_point_with_a_scaled_block_fails_on_any_card",
 ]
-why = "R59 is the floor itself, the letter cutoff each card and area holds at the clean baseline tag, and its PR gate; this row is the whole scoring rule: who records, what a small drop may do, and that a metric change needs the owner's baseline plan first"
+why = "Owner D1221-e3ce (report card simplification, option A) and D1221-c49b: a card is the weighted mean of its areas as measured, with nothing added. The lift, the rescale and the clean-baseline floor are gone from the scorer; a rubric change writes its own label on the card's history (wiki/report-cards.md) and the points before it stay as recorded. R59 is the PR gate: a card a letter below its base needs a drops.csv row."
 motive = "owner"
-gap = "the baseline plan for a metric change is judgment (no check reads it); the tests cover only the floor lift. The lift in [options.lift] is written by hand from the line report_cards_v2.py rescale prints, in the same PR as the rubric change; rescale refuses any lift other than the exact gap to the floor"
-reviewed = "to be recorded in the Reviewed: line of the cards step-1 PR (Lane U-cards-1 of unowned)"
+gap = "the label on a metric change is written by hand in the wiki history; no check reads that one was written"
+reviewed = "to be recorded in the Reviewed: line of the cards step-3 PR (Lane U-cards-3 of unowned)"
 accepted = "owner decision D1221-e3ce, report card simplification option A, via the Superintendent"
 
 [[ruling]]
 id = "R65"
 date = "2026-12-14"
 kind = "owner"
-text = "No agent judgement is ever a metric in the report card scores: every score point comes from a scripted measure. Adjusting a score for a new rubric, or to cancel a wrong finding, is a one-off: it is recorded with a reason and is never carried into a later run. The code card's score is the automatic grader's grade point as measured, on the 10-point scale, with no bias correction or other adjustment added or taken off."
+text = "No agent judgement is ever a metric in the report card scores: every score point comes from a scripted measure. The code card's score is the automatic grader's grade point as measured, on the 10-point scale, with no bias correction or other adjustment added or taken off."
 scope = ["docs/report-cards/**", "factory/agent/report_cards*", ".claude/workflows/rescore.js"]
 enforcer = [
   "check:report-card-points",
@@ -796,14 +797,15 @@ enforcer = [
   "test:factory/audit/tests/test_report_cards_adjust.py::Points::test_a_hand_written_point_without_provenance_fails",
   "test:factory/audit/tests/test_report_cards_adjust.py::Points::test_grandfathered_history_before_the_rule_passes",
   "test:factory/audit/tests/test_report_cards_adjust.py::Points::test_a_new_point_back_dated_before_the_rule_fails",
-  "test:factory/audit/tests/test_report_cards_adjust.py::Points::test_a_hand_written_adjustment_with_an_arbitrary_from_fails_verify",
-  "test:factory/audit/tests/test_report_cards_adjust.py::Points::test_a_later_record_never_reads_the_adjustment",
+  "test:factory/audit/tests/test_report_cards_adjust.py::Points::test_a_hand_written_adjust_point_fails_verify_on_any_card",
   "test:factory/audit/tests/test_report_cards_adjust.py::Points::test_measure_never_reads_agent_answers_under_any_ux_rubric",
   "test:factory/audit/tests/test_workflows_rescore.py::Rescore::test_no_agent_judges_a_card_and_record_writes_every_point",
 ]
 motive = "owner"
-why = "Owner decision D1214-b7ea (A), a standing rule with a one-off: no rebaseline, so the points already in scores.json stay as scored and the next manual rescore follows the split. report_cards_v2.py measure and record (and rescale after a rubric change) write every scripted point with its v2 provenance; report_cards_v2.py adjust is the one hand path, a point with method adjust that names its reason, the v2 point it adjusts and that point's rubric, refused on the code card. Record, rescale, the cadence hold and the PR gate compare with the last scripted point, so no later run reads an adjustment. The rescore workflow runs measures and copies what the scripts print; an agent's findings go in the notes only."
-gap = "no check compares a code score in scores.json with the grader at its commit; a hand-written point with method adjust and well-formed fields passes the check: the check proves the shape, the reason and the scripted point it adjusts, not who wrote it; the v1 points kept as history are pinned by card, date and value in report_cards_adjust.HISTORY"
+why = "Owner decision D1214-b7ea (A), kept by D1221-e3ce: the points already in scores.json stay as scored. report_cards_v2.py measure and record write every scripted point with its v2 provenance, and verify checks each point against its kept measures and rubric; there is no hand adjustment command. Record and the PR gate compare with the last scripted point. The rescore workflow runs measures and copies what the scripts print; an agent's findings go in the notes only."
+gap = "no check compares a code score in scores.json with the grader at its commit; a hand-written point with provenance that names kept measures passes the check: it proves the value against those files, not who wrote it; the v1 points kept as history are pinned by card, date and value in report_cards_adjust.HISTORY"
+reviewed = "to be recorded in the Reviewed: line of the cards step-3 PR (Lane U-cards-3 of unowned)"
+accepted = "owner decision D1221-e3ce, report card simplification option A, via the Superintendent"
 
 [[withdrawn]]
 id = "R11"

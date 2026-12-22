@@ -2,7 +2,7 @@
 # why: each report card's latest area breakdown and score history for the status portal (data/cards-detail.json)
 
 # why: shape: {"format": 1, "ref": <origin/main sha>, "cards": {<id>: {"latest": {date, value, label, provenance, wiki,
-# why: link}, "breakdown": {value, raw, lift, letter, incomplete, areas: [{area, weight, score, grade, measures: [{key,
+# why: link}, "breakdown": {value, raw, letter, incomplete, areas: [{area, weight, score, grade, measures: [{key,
 # why: name, value, shown, target, table, points}]}]} or null, "why": what is missing, "history": [{date, value, label}]}}}
 # why: the breakdown is report_cards_v2.py's own score() on the latest point's kept rubric and measures files (named by
 # why: its provenance); this module holds no formula. A card or measure may gain keys; `format` changes when one goes.

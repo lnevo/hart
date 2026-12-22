@@ -122,68 +122,18 @@ class Verify(unittest.TestCase):
         got["categories"][0]["scores"][-1]["scaled"] = {"factor": factor, "from": was}
         return got
 
-    def test_a_scaled_point_is_verified_from_its_kept_measures_times_its_factor(self) -> None:
-        self.assertEqual(v2.verify(self.scaled(8.53, 9.0), self.kept), [])
-
-    def test_a_scaled_point_whose_value_is_not_from_times_factor_fails(self) -> None:
-        self.assertIn("scaled from 9.0 by 0.9478 gives 8.53", v2.verify(self.scaled(8.6, 9.0), self.kept)[0])
-
-    def test_a_scaled_point_whose_from_the_kept_measures_do_not_give_fails(self) -> None:
-        self.assertIn("stored 9.1", v2.verify(self.scaled(8.625, 9.1), self.kept)[0])
-
-    def test_a_scaled_v1_point_is_checked_for_its_arithmetic_only(self) -> None:
-        good = {"date": "2026-12-07", "value": 7.582, "scaled": {"factor": 0.9478, "from": 8.0}}
-        bad = {**good, "value": 8.0}
-        no_factor = {"date": "2026-12-07", "value": 8.0, "scaled": {"from": 8.0}}
-        cats = [{"id": "ux", "scores": [good, bad, no_factor]}]
-        got = v2.verify({"categories": cats}, self.kept)
-        self.assertEqual(2, len(got))
-        self.assertIn("ux 2026-12-07: stored 8.0, scaled from 8.0", got[0])
-        self.assertIn("needs a factor", got[1])
-
-    def test_a_point_scaled_for_a_rubric_that_is_not_kept_fails(self) -> None:
-        got = self.scaled(8.53, 9.0)
-        got["categories"][0]["scores"][-1]["scaled"]["rubric"] = "0123456789ab"
-        self.assertIn("scaled for rubric 0123456789ab, which is not kept", v2.verify(got, self.kept)[0])
-        got["categories"][0]["scores"][-1]["scaled"]["rubric"] = self.prov["rubric"]
-        self.assertEqual([], v2.verify(got, self.kept))
+    def test_a_point_with_a_scaled_block_fails_on_any_card(self) -> None:
+        # why: R64 (D1221-e3ce): no rescale, so a factor, a from value or a rubric on a point never makes it pass
+        for card in ("data", "code"):
+            with self.subTest(card=card):
+                got = self.scaled(8.53, 9.0)
+                got["categories"][0]["id"] = card
+                self.assertIn("a scaled point", " ".join(v2.verify(got, self.kept)))
 
     def test_a_point_is_added_at_the_end_of_its_card(self) -> None:
         text = '{"categories": [\n    {\n      "id": "data",\n      "scores": [\n        {"value": 1}\n      ],\n'
         got = v2.append(text, "data", {"value": 2})
         self.assertIn('{"value": 1},\n        {"value": 2}\n      ],', got)
-
-
-SERIES = (
-    '{"categories": [\n    {\n      "id": "project",\n      "scores": [\n'
-    '        {"date": "2026-12-07", "value": 8.0, "label": "v1"},\n'
-    '        {"date": "2026-12-08", "value": 9.0, "label": "v2", "scaled": {"factor": 0.9, "from": 10.0}},\n'
-    '        {"date": "2026-12-09", "value": 9.5, "label": "high"}\n      ],\n      "x": 1\n    }\n  ]\n}\n'
-)
-
-
-class Rescale(unittest.TestCase):
-    def test_each_point_is_scaled_by_now_over_the_series_high_so_now_is_the_high(self) -> None:
-        text, factor = v2.rescaled(SERIES, "project", 9.0, "abcdefabcdef")
-        self.assertAlmostEqual(9.0 / 9.5, factor or 0)
-        points = json.loads(text)["categories"][0]["scores"]
-        self.assertEqual([7.579, 8.526, 9.0], [p["value"] for p in points])
-        self.assertEqual({"factor": 9.0 / 9.5, "from": 8.0, "rubric": "abcdefabcdef"}, points[0]["scaled"])
-        # why: a point scaled before keeps its first value; the factors multiply
-        self.assertEqual(10.0, points[1]["scaled"]["from"])
-        self.assertAlmostEqual(0.9 * 9.0 / 9.5, points[1]["scaled"]["factor"])
-        self.assertEqual(1, json.loads(text)["categories"][0]["x"])
-
-    def test_a_score_at_or_above_the_series_high_scales_nothing(self) -> None:
-        self.assertEqual((SERIES, None), v2.rescaled(SERIES, "project", 9.5, "abcdefabcdef"))
-
-    def test_the_scaled_points_pass_verify(self) -> None:
-        text, _ = v2.rescaled(SERIES, "project", 9.2, "abcdefabcdef")
-        with tempfile.TemporaryDirectory() as tmp:
-            (Path(tmp) / "rubrics").mkdir()
-            (Path(tmp) / "rubrics/abcdefabcdef.toml").write_text("", encoding="utf-8")
-            history = {"project": (("2026-12-07", 8.0), ("2026-12-08", 10.0), ("2026-12-09", 9.5))}
-            self.assertEqual([], v2.verify(json.loads(text), Path(tmp), history))
 
 
 class TrimFigures(unittest.TestCase):

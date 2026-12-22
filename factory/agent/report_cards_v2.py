@@ -6,7 +6,6 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import math
 import sys
 import tomllib
 from collections.abc import Mapping, Sequence
@@ -19,7 +18,6 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
-from hartlib.core.paths import main_checkout  # noqa: E402
 
 hartlib.root.use("factory/agent", "factory/audit", "www/scripts")
 
@@ -265,76 +263,6 @@ def points_of(scores_text: str, card: str) -> list[dict[str, Any]]:
     return json.loads("[" + scores_text[open_at:close_at] + "]")
 
 
-def rescaled(scores_text: str, card: str, now: float, rubric_hash: str) -> tuple[str, float | None]:
-    # why: owner 12-13: a rubric that lowers a card scales its earlier points by now over the series high, so the new
-    # why: point is the high and neither the ratchet nor the R59 gate sees a drop (D1213-d0cd A); from keeps the first
-    open_at, close_at = span(scores_text, card)
-    points = points_of(scores_text, card)
-    # why: R65: the high is the scripted series's; a one-off adjustment above it is scaled with it but never sets it
-    high, now = adjust.scripted_high(points), round(now, 3)
-    if now >= high:
-        return scores_text, None
-    factor = now / high
-    lines = []
-    for p in points:
-        was, prior = (p["scaled"]["from"], p["scaled"]["factor"]) if "scaled" in p else (p["value"], 1.0)
-        step = {"factor": prior * factor, "from": was, "rubric": rubric_hash}
-        lines.append("\n        " + json.dumps({**p, "value": round(was * step["factor"], 3), "scaled": step},
-                                              ensure_ascii=False))  # fmt: skip
-    return scores_text[:open_at] + ",".join(lines) + scores_text[close_at:], factor
-
-
-def rescale(rec: Mapping[str, Any], label: str, only: Sequence[str]) -> list[str]:
-    got = {k: rec[k] for k in ("commit", "window", "measures", "recent") if k in rec}
-    text, done = SCORES.read_text(encoding="utf-8"), []
-    for card in only:
-        value = rec["cards"][card]["value"]
-        if value is None:
-            done.append(f"{card}: incomplete ({', '.join(rec['cards'][card]['incomplete'])}), no point")
-            continue
-        before = text
-        # why: R65: the last scripted point, not a one-off adjustment after it, sets the rubric and the floor
-        last = adjust.last_scripted(points_of(text, card))
-        # why: a rescale follows a rubric change only; a lower run under the card's own rubric is a drop (review #2579)
-        if (last.get("provenance") or {}).get("rubric") == rec["provenance"]["rubric"]:
-            done.append(f"{card}: its last point is already under rubric {rec['provenance']['rubric']}, no rescale")
-            continue
-        # why: R64: the rubric never takes a card under the floor its last point earned; the gap goes in the rubric
-        # why: review #2585: a lift is exactly the gap to the floor, so a mistyped or stale one is refused too
-        floor = report_cards_page.cutoff(last["value"], 10)
-        raw = rec["cards"][card].get("raw", value)
-        need = max(math.ceil(round((floor - raw) * 1000, 6)) / 1000, 0.0)
-        if abs((value - raw) - need) > 1e-6:
-            done.append(f"{card} {round(value, 3)}: its floor is {floor}; set [options.lift] {card} = {need}")
-            continue
-        text, factor = rescaled(text, card, value, rec["provenance"]["rubric"])
-        # why: a card the new rubric leaves at or above its series high takes its point unscaled, as record would
-        if factor is None and round(value, 3) <= adjust.scripted_high(points_of(before, card)):
-            done.append(f"{card} {round(value, 3)}: equal to its series high, no point")
-            continue
-        point = {"date": date.today().isoformat(), "value": round(value, 3), "label": label, "method": "v2",
-                 "provenance": dict(rec["provenance"])}  # fmt: skip
-        text = append(text, card, point)
-        done.append(f"{card} {point['value']}: " + ("above its series high, not scaled" if factor is None
-                                                     else f"earlier points scaled by {factor:.6f}"))  # fmt: skip
-    if text != SCORES.read_text(encoding="utf-8"):
-        SCORES.write_text(text, encoding="utf-8")
-        keep(got, RUBRIC, rec["provenance"], KEPT)
-        tables.refresh(SCORES, scored_for, recent_for)
-    return done
-
-
-def adjusted(ask: adjust.Ask, scores: Path | None = None) -> str:
-    # why: R65: the one hand path into scores.json; record, rescale and the gate never take the point as a baseline
-    scores = scores or SCORES
-    text = scores.read_text(encoding="utf-8")
-    point = adjust.adjustment(points_of(text, ask.card), ask)
-    scores.write_text(append(text, ask.card, point), encoding="utf-8")
-    adj = point["adjusted"]
-    return (f"{ask.card} {point['value']}: adjusted from {adj['from']} by {adj['by']} under rubric {adj['rubric']} "
-            f"({adj['reason']}); a one-off, no later record or rescale reads it")  # fmt: skip
-
-
 def fallen(
     card: str, last: Mapping[str, Any], got: Mapping[str, Any], rubric: Mapping[str, Any]
 ) -> tuple[str, ...] | None:
@@ -386,22 +314,6 @@ def record_points(
     return Recorded(done, drops)
 
 
-def unscaled(s: Mapping[str, Any], where: str, kept: Path = KEPT) -> tuple[float | None, str | None]:
-    if "scaled" not in s:
-        return s["value"], None
-    try:
-        factor, was = float(s["scaled"]["factor"]), float(s["scaled"]["from"])
-    except (KeyError, TypeError, ValueError) as err:
-        return None, f"{where}: scaled needs a factor and a from value: {err}"
-    # why: a rescale names the rubric that caused it (D1213-d0cd A), and that rubric must be kept
-    by = s["scaled"].get("rubric")
-    if by and not (kept / "rubrics" / f"{by}.toml").is_file():
-        return None, f"{where}: scaled for rubric {by}, which is not kept under {kept / 'rubrics'}"
-    if round(was * factor, 3) != s["value"]:
-        return None, f"{where}: stored {s['value']}, scaled from {was} by {factor} gives {round(was * factor, 3)}"
-    return was, None
-
-
 def verify(
     scores: Mapping[str, Any],
     kept: Path = KEPT,
@@ -412,11 +324,11 @@ def verify(
     for cat in scores.get("categories", []):
         for i, s in enumerate(cat["scores"]):
             where = f"{cat['id']} {s.get('date')}"
-            # why: a point scored under an earlier rubric is rescaled to the new one (Website UX, ux-1 to ux-2)
-            was, problem = unscaled(s, where, kept)
-            if problem:
-                problems.append(problem)
+            # why: R64 (D1221-e3ce): no rescale; a point carrying a scaled block is not a measured one
+            if "scaled" in s:
+                problems.append(f"{where}: a scaled point; the cards show the value as measured, no rescale (R64)")
                 continue
+            was = s["value"]
             # why: R65: a point comes from a script, is a recorded one-off adjustment or is pinned history
             problems += adjust.untraced(adjust.Seen(cat["id"], s, float(was or 0.0), cat["scores"][:i]), kept, left)
             if s.get("method") != "v2":
@@ -533,7 +445,7 @@ def handcheck() -> None:
 
 def measured(args: argparse.Namespace) -> dict[str, Any]:
     rubric, rubric_hash = load()
-    if args.command == "score" or (args.command == "rescale" and args.file):
+    if args.command == "score":
         got = json.loads(Path(args.file).read_text(encoding="utf-8"))
     else:
         got = measure(args, rubric)
@@ -555,22 +467,15 @@ def parser() -> argparse.ArgumentParser:
             "measure",
             "score",
             "record",
-            "rescale",
             "verify",
             "tables",
             "daily",
             "handcheck",
             "rubric",
             "breakdown",
-            "adjust",
         ),  # fmt: skip
-        help="breakdown: each {card, measures, rubric} on stdin as its areas and measures (factory/status/cards_detail.py); "
-        "rescale: after a rubric change lowers a --card, scale its earlier points so the new point is the high; "
-        "adjust: a one-off point set by hand for one --card, --to or --by, with --reason (R65); no later run reads it",
+        help="breakdown: each {card, measures, rubric} on stdin as its areas and measures (factory/status/cards_detail.py)",
     )
-    ap.add_argument("--to", type=float, help="adjust: the card's value")
-    ap.add_argument("--by", type=float, help="adjust: added to the card's last scripted value")
-    ap.add_argument("--reason", help="adjust: why (a new rubric, a wrong finding), kept with the point")
     ap.add_argument("--label", help="record: what changed, for the score's label")
     ap.add_argument("file", nargs="?")
     ap.add_argument("--skip-window", action="store_true")
@@ -593,36 +498,10 @@ def breakdown_kept(items: Sequence[Mapping[str, Any]]) -> list[dict[str, Any] | 
 
 
 def check_args(ap: argparse.ArgumentParser, args: argparse.Namespace) -> None:
-    if args.command in ("record", "rescale") and not args.label:
-        ap.error(f"{args.command} needs --label")
-    if args.command == "rescale" and not args.card:
-        ap.error("rescale needs --card")
+    if args.command == "record" and not args.label:
+        ap.error("record needs --label")
     if args.ux_file and args.skip_machine:
         ap.error("--ux-file is a machine measure; drop --skip-machine")
-
-
-def in_main_checkout(root: Path = ROOT) -> bool:
-    # why: main_checkout answers root itself when git cannot say, so a tree it cannot place counts as main (fails closed)
-    return main_checkout(root).resolve() == root.resolve()
-
-
-def adjust_command(ap: argparse.ArgumentParser, args: argparse.Namespace) -> int:
-    if len(args.card or ()) != 1:
-        ap.error("adjust needs one --card")
-    # why: review of R65: an adjustment ships in a PR like any change; the main checkout is read-only
-    if in_main_checkout():
-        print(
-            "report_cards_v2: adjust: run it in a worktree (make wt TOPIC=...), not the main checkout", file=sys.stderr
-        )
-        return 2
-    ask = adjust.Ask(args.card[0], args.reason or "", args.label or f"adjusted: {args.reason}", date.today(),
-                     args.to, args.by)  # fmt: skip
-    try:
-        print(adjusted(ask))
-    except adjust.AdjustError as err:
-        print(f"report_cards_v2: adjust: {err}", file=sys.stderr)
-        return 2
-    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -651,8 +530,6 @@ def main(argv: list[str] | None = None) -> int:
         flags = [f for f, on in (("--skip-window", args.skip_window), ("--skip-machine", args.skip_machine)) if on]
         print(cadence.daily(OUT, lambda: cadence.measure_and_ship(ROOT, OUT, flags)))
         return 0
-    if args.command == "adjust":
-        return adjust_command(ap, args)
     check_args(ap, args)
     try:
         rec = measured(args)
@@ -661,8 +538,6 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     if args.command == "record":
         record(rec, args.label, Path(args.result) if args.result else None, args.card or ())
-    if args.command == "rescale":
-        print("\n".join(rescale(rec, args.label, args.card)))
     return 0
 
 
