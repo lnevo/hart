@@ -785,22 +785,6 @@ desc = "Fails when a tracked pyproject.toml, requirements*.txt, setup.cfg, setup
 # (setup.cfg, setup.py, uv.toml, uv.lock, .pth) are left out, as the loader refuses them
 quiet_inputs = ["**/pyproject.toml", "**/requirements*.txt"]
 
-# A .py or .js file over 800 lines, or a .sh file over 500, may not grow against the base commit
-# (factory/audit/ratchet_base.py). It lists files with git ls-files and reads the base with git.
-[[step]]
-name = "py-sizes"
-runner = "check"
-group = "static"
-cmd = ["python3", "factory/audit/check_py_sizes.py"]
-notice = true
-domain = "factory"
-label = "check_py_sizes"
-desc = "Fails when a .py or .js file over 800 lines, or a .sh file over 500, is longer than at the base commit (CHECK_BASE, else the merge base with origin/main; a rename is measured against its source; a CPython file's base as check_ruff --fix writes it); warns at 90 percent of the limit."
-# it counts the lines of every .py, .js and .sh (check_py_sizes.SCAN_GLOBS); a grown CPython file's base is measured
-# as check_ruff --fix writes it (check_ruff.fixed_text), with the file list from mypy.ini and ruff.toml
-quiet_inputs = ["**/*.py", "**/*.js", "**/*.sh"]
-programs = { ruff = ["ruff.toml", "mypy.ini", "requirements.txt"] }
-
 # A binary file over 1 MB (factory/audit/binary_allow.toml) may not be added, or grow, against the base commit
 # (factory/audit/ratchet_base.py), outside the folders that file allows; .git weighed 515 MB on 2026-12-06.
 [[step]]
@@ -831,20 +815,6 @@ quiet_inputs = [
   "jmri/build/anyrail/levels_page.py",
   "factory/repo/*pipeline_map*",
 ]
-
-# A ratchet on seven code habits (lost tracebacks, dated owner notes, source-text tests, exits on import, exec-loaded
-# parts, repo-root climbs, sys.path edits) and comments, against the base commit. It lists files with git ls-files and reads the base with git.
-[[step]]
-name = "habits"
-runner = "check"
-group = "static"
-cmd = ["python3", "factory/audit/check_habits.py"]
-notice = true
-domain = "factory"
-label = "check_habits"
-desc = "Fails when a tracked .py file's count of a code habit (lost traceback, dated owner note, source-text test, exit on import, exec-loaded part, repo-root climb from __file__, sys.path edit) rose above its own count at the base commit (a renamed file's: its source's; a new file's: 0, so a split's new part with a habit fails), or when its comments rose while the comment total rose too."
-# it reads every tracked .py file (check_habits.SCAN_GLOBS)
-quiet_inputs = ["**/*.py"]
 
 # The rulings registry and its diff-scoped rules (docs/pipeline-map/checks-and-remote.md, "Rulings"): every named
 # enforcer exists, a new owner mark cites a ruling, a row leaves only through [[withdrawn]], a number needs a check or

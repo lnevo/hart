@@ -84,6 +84,8 @@ DEPLOY_TREES = ("jmri/", "cats/", "tools/hosts/", "tools/env/", "tools/mqtt-mimi
 
 
 def deploy_could_write(line: str) -> bool:
+    """A `git status --porcelain` line the deploy could have caused: any tracked change, and an untracked
+    path at the top level or under DEPLOY_TREES."""
     if not line.startswith("?? "):
         return True
     path = line[3:].strip('"')
@@ -91,6 +93,7 @@ def deploy_could_write(line: str) -> bool:
 
 
 def status_path(line: str) -> str:
+    """The path a porcelain status line names (the new name for a rename)."""
     path = line[3:].split(" -> ")[-1]
     return path[1:-1] if path.startswith('"') and path.endswith('"') else path
 
