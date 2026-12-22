@@ -729,10 +729,23 @@ label = "panelpro_profile.py"
 kind = "generator"
 status = "live"
 path = "tools/hosts/panelpro_profile.py"
-desc = "The JMRI profile steps of a Mac PanelPro run: checks the profile, turns off Start Up items that run code, backs up, seals and restores profile.xml."
+desc = "The JMRI profile steps of a Mac PanelPro run: checks the profile, turns off Start Up items that run code, backs up, seals and restores profile.xml; mqtt-brokers prints the broker each enabled MQTT connection names."
 links = [
   { to = "tools/hosts/panelpro_session.sh", label = "profile steps" },
+  { to = "tools/hosts/mac_launch.sh", label = "mqtt-brokers" },
   { to = "host:mac", label = "patches and restores the Mac profile.xml" },
+]
+
+[[node]]
+id = "tools/hosts/mac_launch.sh"
+label = "mac_launch.sh"
+kind = "generator"
+status = "live"
+path = "tools/hosts/mac_launch.sh"
+desc = "make mac-launch, owner only: refuses while CATS runs, off main, under the operating flag or with an unpulled Store; fast-forwards the main checkout, quits the Mac's PanelPro without storing, installs tables.xml and the Mac files (ship_mac.sh), prints the MQTT broker and starts PanelPro."
+links = [
+  { to = "tools/hosts/deploy/ship_mac.sh", label = "runs" },
+  { to = "host:panelpro", label = "quits and starts the Mac PanelPro" },
 ]
 
 [[node]]

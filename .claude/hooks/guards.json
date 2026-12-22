@@ -49,7 +49,14 @@
       "decision": "a subagent deploys, pulls from a host, copies to a host, publishes to the broker, runs the serial bridge, lands a PR or clears the main session (make clear-self, clear-ready, clear-session: it carries its parent's CLAUDE_PID)",
       "ruling": ["R74", "R78", "owner-q1-2026-12-20"],
       "runs": "hook",
-      "programs": ["deploy_hartrailroad.sh", "sync_hart_package.sh", "redeploy_commit.sh", "ship_pi.sh", "ship_win.sh", "ship_mac.sh", "gate.sh", "pi_*.sh", "mosquitto_pub", "serial_to_mqtt.py", "flash_nano.py", "pull_ops.sh", "pull_roster.sh", "scp", "rsync", "land.py", "takeover_ship.py", "takeover_resync.py", "clear_self.py", "clear_session.py", "make"]
+      "programs": ["deploy_hartrailroad.sh", "sync_hart_package.sh", "redeploy_commit.sh", "ship_pi.sh", "ship_win.sh", "ship_mac.sh", "gate.sh", "pi_*.sh", "mosquitto_pub", "serial_to_mqtt.py", "flash_nano.py", "pull_ops.sh", "pull_roster.sh", "scp", "rsync", "land.py", "takeover_ship.py", "takeover_resync.py", "clear_self.py", "clear_session.py", "mac_launch.sh", "make"]
+    },
+    {
+      "id": "owner-only",
+      "decision": "an agent runs make mac-launch or tools/hosts/mac_launch.sh, which starts the Mac's PanelPro on the live Pi broker; only the owner runs it",
+      "ruling": ["R74"],
+      "runs": "hook",
+      "programs": ["make", "mac_launch.sh"]
     },
     {
       "id": "gh-write",

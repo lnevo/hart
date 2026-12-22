@@ -1,6 +1,6 @@
 # Deploy to the layout hosts and the website; deploy and backup status.
 # The top-level Makefile includes this file and holds the shared variables (PY, sh_arg, ready_arg).
-.PHONY: deploy-layout deploy-status data-backups redeploy deploy-site
+.PHONY: deploy-layout deploy-status data-backups redeploy deploy-site mac-launch
 
 deploy-layout:  ## Deploy to the Pi and Windows (kept on the same commit)
 	./tools/hosts/sync_hart_package.sh --pi --win
@@ -17,3 +17,6 @@ redeploy:  ## Redeploy an older commit (rollback): make redeploy COMMIT=<sha> HO
 
 deploy-site:  ## Deploy www.hartrailroad.com
 	./www/scripts/deploy_hartrailroad.sh
+
+mac-launch:  ## Owner only: quit the Mac's PanelPro, bring the main checkout to origin/main, install its Mac files, start PanelPro (DRY=1: checks only)
+	DRY=$(call sh_arg,DRY) ./tools/hosts/mac_launch.sh

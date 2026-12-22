@@ -159,12 +159,19 @@ RULES = {
         "A name pattern also stops the same script run by other sessions and worktrees.",
         "kill <PID> (pgrep -fl <your worktree path> lists yours)",
     ),
+    "owner-only": Rule(
+        "Only the owner runs make mac-launch: it starts the Mac's PanelPro, which connects to the live Pi broker.",
+        "ask the owner to run `! make mac-launch` (DRY=1 for the checks alone)",
+    ),
     "stage-everything": Rule(
         "Staging everything can take in another session's files, .env.local or credentials (R19).",
         "stage files by name: git add <file> <file>, or make ready (it stages by name)",
     ),
 }
 GUARD = Guard("main_guard", RULES | private_paths.RULES)
+OWNER_ONLY_MAKE = {"mac-launch"}
+OWNER_ONLY_SCRIPTS = {"mac_launch.sh"}
+OWNER_ONLY_TEXT = re.compile(r"mac[-_]launch")  # why: a line the guard cannot read that names it blocks (fail closed)
 ADD_ALL_CLUSTER = re.compile(r"-[nvfipeNAu]*[Au][nvfipeNAu]*")
 # why: git takes a unique prefix of a long option; each pair is the name and its shortest unique prefix
 ADD_ALL_LONG = (("--all", 3), ("--update", 3), ("--no-ignore-removal", 13))
@@ -235,6 +242,15 @@ def staging_problem(cmd: SimpleCommand) -> "Found | None":
     only_excludes = specs and all("exclude" in path_magic(s)[0] for s in specs)
     if any(whole_tree(s) for s in specs) or only_excludes or (every and not specs and not from_file):
         return "stage-everything", ""
+    return None
+
+
+def owner_only_problem(cmd: SimpleCommand) -> "Found | None":
+    head, args = acts.program(cmd), list(cmd.words[1:])
+    if head in shell_parse.SHELLS and args:
+        head, args = shell_parse.base(args[0]), args[1:]  # why: bash tools/hosts/mac_launch.sh
+    if head in OWNER_ONLY_SCRIPTS or (head in ("make", "gmake") and OWNER_ONLY_MAKE & set(args)):
+        return "owner-only", ""
     return None
 
 
@@ -664,6 +680,9 @@ def line_problems(command: str, cwd: str = "") -> Iterator[Found]:
     top = git(cwd, "rev-parse", "--show-toplevel") if cwd and any(c.words[:1] == ("pkill",) for c in commands) else ""
     yield from (found for cmd in commands if (found := kill_problem(cmd, top)))
     yield from (found for cmd in commands if (found := staging_problem(cmd)))
+    yield from (found for cmd in commands if (found := owner_only_problem(cmd)))
+    if OWNER_ONLY_TEXT.search(command) and acts.unresolved(command):
+        yield "owner-only", ""
     if found := private_paths.problem(command, commands):
         yield found
 
