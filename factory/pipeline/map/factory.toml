@@ -2322,7 +2322,7 @@ label = "report_cards_adjust.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/report_cards_adjust.py"
-desc = "R65 (owner D1214-b7ea): no agent judgement is a report card metric. The one-off hand adjustment report_cards_v2.py adjust appends (method adjust: its reason, the v2 point it adjusts and that point's rubric; never on the code card, R57), the last scripted point that record, rescale, the cadence hold and the PR gate compare with (so no later run reads an adjustment), and the trace report_cards_v2.verify runs on every point: a point is v2 with provenance, a well-formed adjustment of the last scripted point before it (from is that point's value), or one of the v1 points pinned as history (HISTORY, by card, date and value). adjust refuses to run in the main checkout."
+desc = "R65 (owner D1214-b7ea): no agent judgement is a report card metric. The last scripted point that record and the PR gate compare with, and the trace report_cards_v2.verify runs on every point: a point is v2 with provenance, or one of the v1 points pinned as history (HISTORY, by card, date and value). There is no hand adjustment command (D1221-e3ce)."
 links = [
   { to = "factory/agent/report_cards_gate.py", label = "last scripted point" },
 ]

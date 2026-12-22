@@ -77,7 +77,7 @@ class Rescore(unittest.TestCase):
         )
         self.assertEqual(1, w.count("python3 factory/agent/report_cards_v2.py record"))
         self.assertIn("never append, edit or type a value, area or table in docs/report-cards/scores.json yourself", w)
-        self.assertIn("never run report_cards_v2.py adjust", w)
+        self.assertIn("never change a point by hand", w)
         self.assertIn("never turn a finding of yours into a score", w)
         self.assertIn("python3 factory/agent/report_cards_page.py check", w)
         for gone in ("append {date, value, label}", "replace its table with these areas", "judge"):

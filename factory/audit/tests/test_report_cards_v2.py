@@ -154,38 +154,6 @@ class Verify(unittest.TestCase):
         self.assertIn('{"value": 1},\n        {"value": 2}\n      ],', got)
 
 
-SERIES = (
-    '{"categories": [\n    {\n      "id": "project",\n      "scores": [\n'
-    '        {"date": "2026-12-07", "value": 8.0, "label": "v1"},\n'
-    '        {"date": "2026-12-08", "value": 9.0, "label": "v2", "scaled": {"factor": 0.9, "from": 10.0}},\n'
-    '        {"date": "2026-12-09", "value": 9.5, "label": "high"}\n      ],\n      "x": 1\n    }\n  ]\n}\n'
-)
-
-
-class Rescale(unittest.TestCase):
-    def test_each_point_is_scaled_by_now_over_the_series_high_so_now_is_the_high(self) -> None:
-        text, factor = v2.rescaled(SERIES, "project", 9.0, "abcdefabcdef")
-        self.assertAlmostEqual(9.0 / 9.5, factor or 0)
-        points = json.loads(text)["categories"][0]["scores"]
-        self.assertEqual([7.579, 8.526, 9.0], [p["value"] for p in points])
-        self.assertEqual({"factor": 9.0 / 9.5, "from": 8.0, "rubric": "abcdefabcdef"}, points[0]["scaled"])
-        # why: a point scaled before keeps its first value; the factors multiply
-        self.assertEqual(10.0, points[1]["scaled"]["from"])
-        self.assertAlmostEqual(0.9 * 9.0 / 9.5, points[1]["scaled"]["factor"])
-        self.assertEqual(1, json.loads(text)["categories"][0]["x"])
-
-    def test_a_score_at_or_above_the_series_high_scales_nothing(self) -> None:
-        self.assertEqual((SERIES, None), v2.rescaled(SERIES, "project", 9.5, "abcdefabcdef"))
-
-    def test_the_scaled_points_pass_verify(self) -> None:
-        text, _ = v2.rescaled(SERIES, "project", 9.2, "abcdefabcdef")
-        with tempfile.TemporaryDirectory() as tmp:
-            (Path(tmp) / "rubrics").mkdir()
-            (Path(tmp) / "rubrics/abcdefabcdef.toml").write_text("", encoding="utf-8")
-            history = {"project": (("2026-12-07", 8.0), ("2026-12-08", 10.0), ("2026-12-09", 9.5))}
-            self.assertEqual([], v2.verify(json.loads(text), Path(tmp), history))
-
-
 class TrimFigures(unittest.TestCase):
     ITEMS = {
         "baseline rows": "159",
