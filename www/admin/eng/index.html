@@ -1546,13 +1546,15 @@ host.addEventListener("focusout",e=>{if(!panel.hidden&&e.relatedTarget&&!host.co
         <select id="trace-period"></select>
         <small id="trace-period-info"></small>
       </div>
+      <div class="station-strip" id="station-strip" role="group" aria-label="Select a station"></div>
+      <div class="trace-crumb" id="trace-crumb"></div>
       <div class="inspector-body" id="trace-head" aria-live="polite"></div>
       <div class="string-wrap" id="trace-wrap" tabindex="0" role="region" aria-label="From first check to live, on one clock">
         <div class="ec" id="trace-chart" role="table"></div>
       </div>
+      <section class="trace-detail" id="trace-detail" aria-live="polite" aria-label="Step details"></section>
       <div class="inspector-body" id="trace-note"></div>
     </div>
-    <div class="station-strip" id="station-strip" role="group" aria-label="Select a station"></div>
     </div>
 
       <section class="pane" id="inspector" aria-live="polite">
@@ -1861,7 +1863,7 @@ function stationDefs() {
   const site = since(STATION_SERIES.deploySite), pi = since(STATION_SERIES.deployPi), win = since(STATION_SERIES.deployWin), both = since(STATION_SERIES.deployBoth);
   const mainNote = BT.mainStopped() ? "Main stops at #2935: later pushes carry no ran or reused tag yet." : mainReused ? "From #2935 on, a main push counts in the main figure only when it ran the checks; pushes that reused an earlier pass are the row below." : "";
   return [
-    { id: "static", mp: "MP 0", name: "Static", lines: [timed("warm", static_)], title: "MP 0 · Static", what: "make static, warm, since " + BT.CLEAN_LABEL, rows: [] },
+    { id: "static", mp: "MP 0", name: "Static", lines: [timed("warm", static_), "not part of make ready; run by hand"], title: "MP 0 · Static", what: "make static, warm, since " + BT.CLEAN_LABEL, rows: [] },
     { id: "panels", mp: "MP 1", name: "Panels", heavy: true, lines: [timed("warm", panelsW), timed("cold", panelsC)], title: "MP 1 · Panels", what: "", rows: [] },
     { id: "checks", mp: "MP 2", name: "Local checks", lines: [timed("since #" + CC.pr, checks)], title: "MP 2 · Local checks", what: "", rows: [] },
     { id: "unit", mp: "MP 3", name: "Tests step", lines: [timed("step", tests)], title: "MP 3 · Tests step", what: "", rows: [] },
@@ -1899,7 +1901,7 @@ const mss = s => { const r = Math.round(s); return Math.floor(r / 60) + ":" + St
 const sgnMss = d => (d < 0 ? "−" : "+") + mss(Math.abs(d));
 
 /* The periods of the process, newest first: the changes that cut the times, at the minute each merged (BT.MARKS). */
-const traceState = { pick: "c0" };
+const traceState = { pick: "c0", station: null, hist: false };
 function tracePeriods() {
   const M = pr => Date.parse(BT.MARKS[pr]), cut = Date.parse(BT.CHECKS_CHANGE.ts);
   const dates = (a, b) => { const x = dayLabel(a), y = dayLabel(b); return x === y ? x : x.split(" ")[1] === y.split(" ")[1] ? x.split(" ")[0] + " to " + y : x + " to " + y; };
@@ -1967,7 +1969,7 @@ function traceRows(ch) {
   ch.lanes.forEach((l, i) => {
     if (l.segments.length || claimed.has(i)) return;
     const at = rows.findIndex(r => r.lane > i);
-    rows.splice(at < 0 ? rows.length : at, 0, { kind: "none", mp: l.mp, name: l.name, lane: i, note: l.none || "not timed" });
+    rows.splice(at < 0 ? rows.length : at, 0, { kind: "none", mp: l.mp, name: l.name, lane: i, note: l.id === "static" ? "not part of make ready; run by hand" : l.none || "not timed" });
   });
   /* Each step's attempts: the first completed one counts as the step's time, a repeat is only in this change. */
   const seen = new Set();
@@ -1997,7 +1999,7 @@ function periodRows(per) {
     const x = got[s.id], row = { kind: x ? "" : "none", mp: s.mp, name: s.name, step: s.id, cmp: s.series, x, par: !!s.together, first: s.id === "land" };
     if (x) {
       row.s0 = t; row.l = Math.round(x.median);
-      row.note = x.worked ? "worked out" : s.id === "land" ? "with main CI" : "";
+      row.note = x.worked ? "worked out" : s.id === "land" ? "with main CI" : s.id === "static" ? "not part of make ready; run by hand" : "";
       if (s.together) together = Math.max(together, t + row.l); else t += row.l;
     } else row.note = "no data";
     rows.push(row);
@@ -2033,6 +2035,8 @@ function renderTrace() {
   document.getElementById("trace-sub").textContent = per
     ? "Each step at the period's median, one after another from the first check, MP 0 to MP 10. One clock; read down in station order."
     : `${ch.title}. One clock from the first check; read down in start order.`;
+  if (traceState.station) { renderZoom(per, ch, view); return; }
+  document.getElementById("trace-crumb").innerHTML = '<button type="button" aria-pressed="true">All Steps</button><span class="push">Select a station above, or a row for its details</span>';
   const len = r => r.l;
   /* Where the time went: a change with a wait or a failed gate says so; otherwise the three longest steps. */
   const timed = rows.filter(r => r.l != null && r.kind !== "gap" && r.kind !== "none");
@@ -2068,7 +2072,7 @@ function renderTrace() {
   const cell = (c, t) => `<span class="ec-c ${c}" role="cell">${t}</span>`;
   const place = (r, endS) => endS > limit * 0.62 ? `right:calc(${pct(limit - r.s0)} + 9px)` : `left:calc(${pct(endS)} + 9px)`;
   let html = `<div class="ec-row ec-head${cols}" role="row"><span class="ec-c" role="columnheader">MP</span><span class="ec-c" role="columnheader">Station${per ? "" : " / attempt"}</span><span class="ec-c ec-num" role="columnheader">Start</span><span class="ec-c ec-num" role="columnheader">${per ? "Median" : "Length"}</span>${per ? `<span class="ec-c ec-num" role="columnheader">n</span><span class="ec-c ec-num" role="columnheader">#${ov.pr}</span>` : ""}<div class="ec-track" role="columnheader">${ticks.map(t => `<span class="ec-axis" style="left:${pct(t)}">${t / 60}${t ? "" : " min"}</span>`).join("")}</div></div>`;
-  rows.forEach(r => {
+  rows.forEach((r, ri) => {
     const mine = per ? ovOf(r.step) : [];
     let bars = "", num = "";
     if (per) num = cell("ec-num", r.x ? r.x.n : "") + cell("ec-num", mine.length ? mss(mine.reduce((t, o) => t + len(o), 0)) : "");
@@ -2080,10 +2084,12 @@ function renderTrace() {
     }
     mine.forEach(o => { bars += `<i class="ec-bar ec-ov" style="left:${pct(o.s0)};width:${pct(o.l)}" title="#${ov.pr}, ${esc(o.name)}: ${mss(o.s0)} to ${mss(o.s0 + o.l)}${o.s && o.s.detail ? ". " + esc(o.s.detail) : ""}"></i>`; });
     const none = r.kind === "none";
-    html += `<div class="ec-row ${r.kind}${r.par ? " parallel" : ""}${r.first ? " first" : ""}${cols}" role="row">${cell("ec-mp", esc(r.mp))}<b class="ec-c ec-name" role="cell">${esc(r.name)}</b>${cell("ec-num", r.s0 == null ? "" : mss(r.s0))}${cell("ec-num", r.l == null ? (per && none ? '<span class="ec-only">no data</span>' : "") : mss(r.l))}${num}<div class="ec-track" role="cell">${bars}</div></div>`;
+    html += `<div class="ec-row ${r.kind}${r.par ? " parallel" : ""}${r.first ? " first" : ""}${cols}" role="row" data-r="${ri}">${cell("ec-mp", esc(r.mp))}<b class="ec-c ec-name" role="cell">${esc(r.name)}</b>${cell("ec-num", r.s0 == null ? "" : mss(r.s0))}${cell("ec-num", r.l == null ? (per && none ? '<span class="ec-only">no data</span>' : "") : mss(r.l))}${num}<div class="ec-track" role="cell">${bars}</div></div>`;
   });
   chart.style.setProperty("--ec-step", pct(300));
   chart.innerHTML = html;
+  document.getElementById("trace-detail").innerHTML = "";
+  bindDetails(rows.map(r => rowInfo(r, per)));
   chart.setAttribute("aria-label", per ? `Typical journey of ${per.name} from the first check to live, ${mss(total)}${partial ? ", " + partial : ""}, one row per station, with change #${ov.pr} on the same clock` : `Change #${ch.pr} from the first check to live, ${mss(total)}, one row per step or attempt in start order`);
   /* The key and the notes under the chart. */
   const first = ch && ch.gaps.find(g => !g.from);
@@ -2095,16 +2101,203 @@ function renderTrace() {
 }
 
 /* ==========================================================================
+   STATION ZOOM, STEP DETAILS AND HISTORY
+   A tile zooms the trace chart into one station: the same chart, only the time axis changes. A station with steps inside it shows
+   them; one without shows its own bar from the traced change. A row opens its details under the chart. The descriptions are in
+   /admin/data/step-descriptions.json, written from the Makefile, factory/agent, checks.toml and check.yml.
+   ========================================================================== */
+let descFile = null;
+fetch("/admin/data/step-descriptions.json", { cache: "no-cache", credentials: "same-origin" })
+  .then(r => (r.ok ? r.json() : null)).catch(() => null)
+  .then(d => { descFile = d && d.stations ? d : null; if (traceFile) renderTrace(); });
+/* The tile's station as the trace rows name it. */
+const TILE_STEP = { static: "static", panels: "panels", checks: "checks", unit: "unit", push: "push", gh: "github", review: "review", land: "land", main: "main", golden: "golden", deploy: "deploy" };
+const STEP_COLORS = ["#146377", "#aa5628", "#59733a", "#75578d", "#287f80", "#a3314a", "#355593", "#957219", "#474449"];
+/* "2.4 s", "3:05": a length of time on a zoomed axis. */
+const zs = v => (v == null ? "" : v >= 120 ? mss(v) : (Math.round(v * 10) / 10) + " s");
+const niceStep = span => [1, 2, 5, 10, 20, 30, 60, 120, 300, 600].find(x => span / x <= 6) || 600;
+const stampOf = t => t.slice(8, 10) + " " + ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][Number(t.slice(5, 7)) - 1] + " " + t.slice(11, 16);
+
+/* [description, can it fail the change?] for a station, check, job or panel step. */
+function descOf(key) {
+  const f = descFile || {};
+  if (f.stations && f.stations[key]) return f.stations[key];
+  if (f.checks && f.checks[key]) return [f.checks[key], "Yes. A failing check fails its run."];
+  if (f.jobs && f.jobs[key]) return [f.jobs[key], /^(plan|guards|report-cards|check)/.test(key) ? "Yes. The required check needs it." : ""];
+  if (STEP_INFO[key]) return [STEP_INFO[key][0], STEP_INFO[key][1] === "guard" ? "Yes. A failing guard stops make panels." : "Yes. A failing step stops make panels."];
+  return ["", ""];
+}
+/* How many steps with a time are inside a station. */
+function subCount(key) {
+  if (key === "panels") return psteps().length;
+  if (key === "github") return ciJobs().length;
+  return { static: 1, checks: 1, unit: 1 }[key] ? BT.steps(key, state.range, null, key === "checks" ? [CC_MS, null] : null).length : 0;
+}
+/* The jobs of GitHub's check run in the feed's ci_steps: [{name, secs, kids: [[step, secs]]}], slowest first. */
+function ciJobs() {
+  const feed = BT.feed(), c = feed && feed.ci_steps, by = {};
+  if (!c || !Array.isArray(c.rows)) return [];
+  c.rows.forEach(([job, step, secs]) => { (by[job] = by[job] || { name: job, secs: 0, kids: [] }).secs += secs; by[job].kids.push([step, secs]); });
+  return Object.values(by).sort((a, b) => b.secs - a.secs);
+}
+
+/* A row of the whole-process chart as a details object. */
+function rowInfo(r, per) {
+  const key = r.kind === "gap" ? "gap" : r.kind === "wait" ? "wait" : r.cmp === "ready-golden-build" ? "gate" : r.step || "gap";
+  const st = r.x || (r.cmp ? since(r.cmp, r.k) : null);
+  return { name: r.name, mp: r.mp, key, s0: r.s0, l: r.l, st, note: r.note, stSrc: r.x ? (per ? per.name : "") : "since " + BT.CLEAN_LABEL, subs: r.l == null ? 0 : subCount(r.step || ""), kind: r.kind };
+}
+/* Rows of the zoomed chart. Steps inside a station start at zero when their starts are not logged. */
+function zoomRows(tile, id, view) {
+  const rows = [];
+  let note = "", sub = "", history = "", aligned = false;
+  const fromFeed = (station, cut) => {
+    const all = BT.steps(station, state.range, null, cut);
+    all.slice(0, 15).forEach((x, i) => rows.push({ name: x.id, key: x.id, mp: "", s0: 0, l: x.median, st: x, color: i, stSrc: "in range" }));
+    return all.length;
+  };
+  if (id === "static" || id === "checks" || id === "unit") {
+    const n = fromFeed(id, id === "checks" ? [CC_MS, null] : null);
+    history = id;
+    aligned = true;
+    note = n ? `Each bar is a step's median in the range chosen above. The steps' starts are not logged, so all start at zero${id === "static" ? ": the checks run side by side" : id === "unit" ? ": the golden check is inside the tests step and the parts do not add up" : ""}. ${rows.length < n ? `The ${rows.length} slowest of ${n} steps with a time. ` : ""}Select History for each run.` : "";
+    sub = id === "static" ? "make static, step by step" : id === "checks" ? `Local checks since #${CC.pr}, step by step` : "Tests step, part by part";
+  } else if (id === "panels") {
+    let t = 0;
+    psteps().forEach(([name, , kind, w], i) => { if (w[0] == null) return; rows.push({ name, key: name, mp: "", s0: t, l: w[0], st: { median: w[0], low: w[1], high: w[2], n: w[3] }, color: i, kind2: kind, stSrc: "warm" }); t += w[0]; });
+    history = "panels";
+    note = "Warm medians laid one after another in the order make panels runs them. The starts are not logged, so the offsets are worked out, not measured. (g) marks a guard. Cold steps are not recorded.";
+    sub = "make panels, step by step · warm";
+  } else if (id === "github") {
+    ciJobs().forEach((j, i) => rows.push({ name: j.name, key: j.name, mp: "", s0: 0, l: j.secs, st: null, kids: j.kids, color: i, stSrc: "one run" }));
+    aligned = true;
+    note = "One run's jobs, each the sum of its logged steps, all drawn from zero because job starts are not logged. Shards and guards run side by side. Select a job for its steps.";
+    sub = "GitHub's check run, job by job";
+  }
+  if (!rows.length) {
+    const mine = view.rows.filter(r => r.step === id || (id === "push" && r.step === "wait"));
+    const timed = mine.filter(r => r.l != null);
+    const base = timed.length ? Math.min(...timed.map(r => r.s0)) : 0;
+    mine.forEach(r => { const o = rowInfo(r, null); o.s0 = r.s0 == null ? null : r.s0 - base; rows.push(o); });
+    note = rows.length > 1 ? "This station has no steps with a time inside it. Each bar is one action of the traced change." : "This station has no steps inside it: one bar, its own time in the traced change.";
+    sub = "no steps inside; its own bars";
+    if (!rows.length) rows.push({ name: stationDefs().find(d => d.id === tile).name, key: id, mp: "", s0: null, l: null, note: "not timed", kind: "none", subs: 0 });
+  }
+  return { rows, note, sub, history, aligned };
+}
+function zoomHead(limit, step, label) {
+  const ticks = Array.from({ length: Math.round(limit / step) + 1 }, (_, i) => i * step);
+  return `<div class="ec-row ec-head" role="row"><span class="ec-c" role="columnheader">MP</span><span class="ec-c" role="columnheader">${label}</span><span class="ec-c ec-num" role="columnheader">Start</span><span class="ec-c ec-num" role="columnheader">Length</span><div class="ec-track" role="columnheader">${ticks.map(t => `<span class="ec-axis" style="left:${(100 * t / limit).toFixed(2)}%">${zs(t)}</span>`).join("")}</div></div>`;
+}
+function zoomChart(z, def) {
+  const span = Math.max(1, ...z.rows.map(r => (r.s0 || 0) + (r.l || 0))), step = niceStep(span), limit = Math.ceil(span / step) * step;
+  const pct = s => (100 * s / limit).toFixed(2) + "%";
+  const cell = (c, t) => `<span class="ec-c ${c}" role="cell">${t}</span>`;
+  let html = zoomHead(limit, step, "Step");
+  z.rows.forEach((r, i) => {
+    const none = r.kind === "none" || r.l == null;
+    let bars = "";
+    const fill = r.color == null ? "" : `background:${STEP_COLORS[r.color % 9]};`;
+    if (none) bars = `<span class="ec-tag" style="left:9px">${esc(r.note || "not timed")}</span>`;
+    else bars = `<i class="ec-bar ${r.kind || ""}${r.color == null ? "" : " sub"}" style="${fill}left:${pct(r.s0 || 0)};width:${pct(r.l)}" title="${esc(r.name)}: ${zs(r.s0 || 0)} to ${zs((r.s0 || 0) + r.l)}"></i>`;
+    html += `<div class="ec-row ${r.kind || ""}${r.par ? " parallel" : ""}" role="row" data-r="${i}">${cell("ec-mp", esc(r.mp || def.mp))}<b class="ec-c ec-name" role="cell">${esc(r.name)}${r.kind2 === "guard" ? " (g)" : ""}${r.kids ? " ›" : ""}</b>${cell("ec-num", r.s0 == null ? "" : zs(r.s0))}${cell("ec-num", r.l == null ? "" : zs(r.l))}<div class="ec-track" role="cell">${bars}</div></div>`;
+  });
+  return { html, step: pct(step), span };
+}
+/* A station's runs as strings: one row a run, one thin line a step from the run's start, a dot at its end. The steps share a clock
+   from zero, so overlapping steps sit in short lanes of their own. */
+function historyRuns(station) {
+  const feed = BT.feed();
+  const sets = feed && feed.station_steps ? feed.station_steps[station] : null;
+  if (station === "panels") {
+    const pts = ["panels-warm", "panels-cold"].flatMap(id => { const s = BT.series(id); return s ? s.points.map(p => [p[0], p[1], id.slice(7)]) : []; }).sort((a, b) => b[0].localeCompare(a[0])).slice(0, 14);
+    return { runs: pts.map(([t, n, c]) => ({ t, total: n, tag: c, lines: [{ name: "make panels, " + c, v: n, color: c === "cold" ? 1 : 0 }] })), keys: ["make panels, warm", "make panels, cold"] };
+  }
+  if (!sets) return { runs: [], keys: [] };
+  const from = station === "checks" ? CC_MS : CLEAN_MS, pts = [];
+  Object.keys(sets).forEach(k => sets[k].forEach(p => { if (Date.parse(p[0]) >= from) pts.push([p[0], k, p[1]]); }));
+  pts.sort((a, b) => a[0].localeCompare(b[0]));
+  const groups = [];
+  pts.forEach(p => { const g = groups[groups.length - 1]; if (g && Date.parse(p[0]) - Date.parse(g.t) <= 120000 && !g.has[p[1]]) { g.lines.push({ name: p[1], v: p[2] }); g.has[p[1]] = 1; g.t = p[0]; } else groups.push({ t: p[0], lines: [{ name: p[1], v: p[2] }], has: { [p[1]]: 1 } }); });
+  const top = Object.entries(pts.reduce((m, p) => (m[p[1]] = (m[p[1]] || 0) + p[2], m), {})).sort((a, b) => b[1] - a[1]).slice(0, 8).map(x => x[0]);
+  const runs = groups.slice(-14).reverse().map(g => ({ t: g.t, total: Math.max(0, ...g.lines.map(l => l.v)), lines: g.lines.filter(l => top.indexOf(l.name) >= 0).map(l => Object.assign(l, { color: top.indexOf(l.name) })) }));
+  return { runs, keys: top };
+}
+function historyChart(z, def) {
+  const h = historyRuns(z.history);
+  if (!h.runs.length) return { html: '<p class="trace-key" style="padding:10px 18px">No runs with a step time are recorded for this station.</p>', step: "20%", span: 1, h };
+  const span = Math.max(1, ...h.runs.map(r => r.total)), step = niceStep(span), limit = Math.ceil(span / step) * step;
+  const pct = s => (100 * s / limit).toFixed(2) + "%";
+  let html = zoomHead(limit, step, "Run · UTC").replace(">Length<", ">Total<").replace(">Start<", "><");
+  h.runs.forEach(r => {
+    const lanes = r.lines.length;
+    const H = Math.max(34, 14 + lanes * 9);
+    html += `<div class="ec-row hist" role="row" style="min-height:${H}px"><span class="ec-c ec-mp" role="cell">${esc(def.mp)}</span><b class="ec-c ec-name" role="cell">${stampOf(r.t)}${r.tag ? " · " + esc(r.tag) : ""}</b><span class="ec-c ec-num" role="cell"></span><span class="ec-c ec-num" role="cell">${zs(r.total)}</span><div class="ec-track" role="cell">${r.lines.map((l, j) => {
+      const top = `calc(50% + ${(j - (lanes - 1) / 2) * 9}px)`, col = STEP_COLORS[(l.color || 0) % 9];
+      return `<i class="ec-str" style="top:${top};left:0;width:${pct(l.v)};background:${col}" title="${esc(l.name)}: ${zs(l.v)}"></i><i class="ec-dot" style="top:${top};left:${pct(l.v)};background:${col}"></i>`;
+    }).join("")}</div></div>`;
+  });
+  return { html, step: pct(step), span, h };
+}
+function renderZoom(per, ch, view) {
+  const chart = document.getElementById("trace-chart"), head = document.getElementById("trace-head"), note = document.getElementById("trace-note");
+  const crumb = document.getElementById("trace-crumb"), tile = traceState.station, def = stationDefs().find(d => d.id === tile), id = TILE_STEP[tile];
+  const z = zoomRows(tile, id, view);
+  if (!z.history) traceState.hist = false;
+  const out = traceState.hist ? historyChart(z, def) : zoomChart(z, def);
+  document.getElementById("trace-title").textContent = `${def.mp} · ${def.name}, zoomed in`;
+  document.getElementById("trace-sub").textContent = z.sub + (traceState.hist ? " · recent runs" : "") + ". Only the time axis zooms.";
+  crumb.innerHTML = `<button type="button" id="crumb-all">All Steps</button><span aria-hidden="true">›</span><button type="button" aria-pressed="true">${esc(def.mp + " " + def.name)}</button>${z.history ? `<button type="button" class="push" id="crumb-hist" aria-pressed="${traceState.hist}">${traceState.hist ? "Steps" : "History"}</button>` : ""}`;
+  document.getElementById("crumb-all").addEventListener("click", () => selectStage(tile));
+  const hb = document.getElementById("crumb-hist");
+  if (hb) hb.addEventListener("click", () => { traceState.hist = !traceState.hist; renderTrace(); });
+  const tot = traceState.hist ? null : out.span;
+  head.innerHTML = `<div class="trace-top"><div><p class="trace-why">${esc(z.note || "")}${tile === "static" ? " Not part of make ready; run by hand." : ""}</p></div>${tot == null ? "" : `<div class="trace-total"><b>${zs(tot)}</b><small>${esc(def.name)}, first step to last</small></div>`}</div>`;
+  chart.style.setProperty("--ec-step", out.step);
+  chart.innerHTML = out.html;
+  chart.setAttribute("aria-label", `${def.name}, zoomed in: ${traceState.hist ? "one string a run" : "one row a step"}`);
+  document.getElementById("trace-detail").innerHTML = "";
+  if (!traceState.hist) bindDetails(z.rows.map(r => Object.assign({ subs: r.kids ? r.kids.length : 0 }, r, { mp: r.mp || def.mp })));
+  note.innerHTML = traceState.hist
+    ? `<ul class="ec-key">${out.h.keys.map((k, i) => `<li><i class="ec-bar" style="background:${STEP_COLORS[i % 9]}"></i>${esc(k)}</li>`).join("")}</ul><p class="trace-key">Each string starts at zero and ends in a dot at the step's length; newest run first. Steps whose starts are not logged all start together. The eight slowest steps are drawn.</p>`
+    : "";
+}
+/* The details of a row, under the chart. */
+function bindDetails(infos) {
+  document.querySelectorAll("#trace-chart .ec-row[data-r]").forEach(el => {
+    const info = infos[Number(el.dataset.r)];
+    if (!info) return;
+    el.tabIndex = 0; el.setAttribute("role", "button");
+    const open = () => {
+      document.querySelectorAll("#trace-chart .ec-row.on").forEach(x => x.classList.remove("on"));
+      el.classList.add("on");
+      showDetail(info);
+    };
+    el.addEventListener("click", open);
+    el.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } });
+  });
+}
+function showDetail(d) {
+  const [text, fails] = descOf(d.key);
+  const st = d.st;
+  const line = (k, v) => `<dt>${k}</dt><dd>${v}</dd>`;
+  const kids = d.kids && d.kids.length ? `<div class="dt-kids"><b>Steps of the job, logged seconds:</b> ${d.kids.map(([k, v]) => `${esc(k)} ${zs(v)}`).join(" · ")}</div>` : "";
+  document.getElementById("trace-detail").innerHTML = `<div><small>Step details · ${esc(d.mp || "")}</small><h3>${esc(d.name)}</h3>
+    <p>${esc(text || "No description written for this step.")}</p>${fails ? `<p><b>Can fail the change?</b> ${esc(fails)}</p>` : ""}</div>
+    <dl>${line("Start → end", d.l == null ? "not timed" : d.s0 == null ? "start not logged" : `${zs(d.s0)} → ${zs(d.s0 + d.l)}`)}${line("Length", d.l == null ? esc(d.note || "not timed") : zs(d.l))}${st ? line("Median", `${zs(st.median)} · n ${st.n}${st.n > 1 && st.low != null ? ` · ${zs(st.low)} to ${zs(st.high)}` : ""}${d.stSrc ? " · " + esc(d.stSrc) : ""}`) : ""}${line("Steps inside", d.subs ? d.subs + " with a time" : "none timed")}</dl>${kids}`;
+}
+
+/* ==========================================================================
    STATION SELECTORS (Strip)
    ========================================================================== */
 const stationButtons = () => stationDefs().map(st => ({ id: st.id, mp: st.mp, name: st.name, lines: st.lines, heavy: st.heavy }));
 
 function renderStationControls() {
   const btnHtml = b => `
-    <button type="button" class="st-btn ${b.heavy ? "is-heavy" : ""}" data-id="${b.id}" aria-pressed="${state.selected === b.id}">
+    <button type="button" class="st-btn ${b.heavy ? "is-heavy" : ""}" data-id="${b.id}" aria-pressed="${traceState.station === b.id}">
       <span class="st-btn-mp">${esc(b.mp)}</span>
       <span class="st-btn-name">${esc(b.name)}</span>
-      ${b.lines.map(l => `<span class="st-btn-time${/not timed/.test(l) ? " is-none" : ""}">${esc(l)}</span>`).join("")}
+      ${b.lines.map(l => `<span class="st-btn-time${/not timed/.test(l) ? " is-none" : /run by hand/.test(l) ? " is-hand" : ""}">${esc(l)}</span>`).join("")}
     </button>
   `;
 
@@ -2317,10 +2510,14 @@ function renderDeck() {
 /* ==========================================================================
    WIRING
    ========================================================================== */
+/* A tile zooms the trace chart into its station; the same tile again, or All Steps, returns to the whole process. */
 function selectStage(id) {
-  state.selected = id;
+  traceState.station = traceState.station === id ? null : id;
+  traceState.hist = false;
+  if (traceState.station) state.selected = id;
   document.querySelectorAll(".st-btn[data-id]").forEach(button =>
-    button.setAttribute("aria-pressed", String(button.dataset.id === id)));
+    button.setAttribute("aria-pressed", String(button.dataset.id === traceState.station)));
+  renderTrace();
   renderInspector();
 }
 
@@ -2615,6 +2812,36 @@ html:root[data-theme=dark]{--chart-label-ink:var(--hq-06161a);--chart-line:var(-
 .ec-key li{display:flex;align-items:center;gap:7px}
 .ec-key .ec-bar{position:static;width:26px;margin:0;height:10px}
 .ec-key .ec-key-par{background:var(--info-bg);border:1px solid var(--info)}
+/* Station tiles in one strip above the chart; a station zoomed in the chart shows pressed. */
+.string-pane .station-strip{grid-template-columns:repeat(11,minmax(86px,1fr))!important;overflow-x:auto;position:static;border-width:1px 0;box-shadow:none;margin:0 0 6px;padding:10px 10px;gap:6px}
+.string-pane .st-btn{min-height:84px;padding:8px 7px}
+.string-pane .st-btn-name{font-size:14.5px}
+.string-pane .st-btn-time{font-size:11px;font-weight:700}
+.string-pane .st-btn-time.is-hand{font-weight:400;color:var(--text-muted)}
+.string-pane .st-btn[aria-pressed="true"] .st-btn-time.is-hand{color:var(--btn-ink)}
+.trace-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:6px 18px;font-size:15px;font-weight:700;color:var(--text-soft)}
+.trace-crumb button{font:inherit;font-size:14px;min-height:34px;padding:3px 12px;border:1px solid var(--border-strong);border-radius:2px;background:var(--surface);color:var(--text);cursor:pointer}
+.trace-crumb button:hover{border-color:var(--brand)}
+.trace-crumb button[aria-pressed="true"]{background:var(--btn-bg);border-color:var(--btn-bg);color:var(--btn-ink)}
+.trace-crumb .push{margin-left:auto}
+.ec-row[data-r]{cursor:pointer}
+.ec-row[data-r]:hover{background:var(--surface-hover)}
+.ec-row.on{box-shadow:inset 5px 0 var(--brass-bright);background:var(--surface-hover)}
+.ec-row:focus-visible{outline:2px solid var(--brand);outline-offset:-2px}
+.ec-axis{white-space:nowrap}
+.ec-bar.sub{height:15px;margin-top:-7px;border-radius:2px}
+.ec-str{position:absolute;display:block;height:3px;border-radius:2px}
+.ec-dot{position:absolute;display:block;width:9px;height:9px;margin:-3px 0 0 -4px;border-radius:50%}
+.ec-row.hist{grid-template-columns:50px 190px 60px 60px minmax(220px,1fr)}
+.trace-detail{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:8px 28px;margin:10px 18px 0;padding:14px 18px;border-top:3px solid var(--brand);background:var(--surface-2)}
+.trace-detail:empty{display:none}
+.trace-detail h3{margin:2px 0 6px;font:700 19px var(--font-display);letter-spacing:.03em}
+.trace-detail p{margin:5px 0;font-size:14px;max-width:72ch}
+.trace-detail small{font:700 11px var(--font-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--text-muted)}
+.trace-detail dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:5px 18px;font-size:14px;align-content:start}
+.trace-detail dd{margin:0;text-align:right;font-weight:700;color:var(--brand)}
+.trace-detail .dt-kids{grid-column:1/-1;font-size:13px;color:var(--text-soft)}
+@media(max-width:900px){.trace-detail{grid-template-columns:1fr}}
 .st-btn-time+.st-btn-time{margin-top:0}
 .st-btn-time.is-none{color:var(--text-muted);font-weight:400}
 .st-btn[aria-pressed="true"] .st-btn-time.is-none{color:var(--btn-ink)}
