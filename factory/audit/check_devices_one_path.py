@@ -8,7 +8,8 @@ devices.csv before the split): no string constant (a name, a path, a glob, one p
 and ".csv" with no whitespace in it, and none calls open/read_text/write_text/read_bytes/write_bytes on an
 expression that mentions a master constant (devices.MASTER, DEVICE_MAP, DEVICES, .master, master_path). Code asks
 hartlib.layout.devices (MASTER_FILE, FIELD_FILE, master_path, field_path, load, index, field_index, write_generated,
-write_field). Tests count as code here: a test that needs a devices file builds its name from hartlib.layout.devices.
+write_field). Test files (a tests/ folder, test_*.py) are left out, as in check_data_readers.py: a test that names a
+devices file copies it into a fixture, and a rename of the file fails that test where it runs.
 
 Limits. A message sentence that names devices.csv holds whitespace, so it is allowed; a path built from pieces
 ("dev" + "ices.csv") or read from a config is not seen; a master path passed through a variable with another name
@@ -58,8 +59,12 @@ MASTER_REF = re.compile(
 HINT = "reach the master through hartlib.layout.devices (load, index, field_index, write_field)"
 
 
+def is_test(path: str) -> bool:
+    return "/tests/" in f"/{path}" or Path(path).name.startswith("test_")
+
+
 def in_scope(rel: str) -> bool:
-    return rel.endswith(".py") and not rel.startswith(SKIP) and rel not in CHECKS
+    return rel.endswith(".py") and not rel.startswith(SKIP) and rel not in CHECKS and not is_test(rel)
 
 
 def offences(rel: str, src: str) -> list[str]:

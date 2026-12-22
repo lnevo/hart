@@ -55,6 +55,22 @@ def shipped(list_file: Path = LIST) -> list[str]:
     return read_list(list_file)
 
 
+# why: a test runs nowhere on a host, so a commit that only changes tests leaves no layout deploy due (D1222-2def)
+NOT_LIVE = (":(glob,exclude)**/tests/**", ":(glob,exclude)**/test_*.py", ":(glob,exclude)**/conftest.py")
+
+
+def live(path: str, listed: list[str]) -> bool:
+    parts = path.split("/")
+    if (
+        "tests" in parts[:-1]
+        or parts[-1].startswith("test_")
+        and parts[-1].endswith(".py")
+        or parts[-1] == "conftest.py"
+    ):
+        return False
+    return any(path == p or path.startswith(p + "/") for p in listed)
+
+
 def check(root: Path = ROOT, list_file: Path = LIST) -> list[str]:
     """Every listed path must exist in the checkout, so a rename without a list edit stops here."""
     paths = read_list(list_file)
@@ -96,7 +112,7 @@ def changed(commit: str, rev: str = "HEAD", root: Path = ROOT, list_file: Path =
             != 0
         ):
             raise LivePathsError(f"{ref} is not a commit in this checkout (fetch, or it was never pushed)")
-    pathspec = ["--", *shipped(list_file)]
+    pathspec = ["--", *shipped(list_file), *NOT_LIVE]
     return {"ahead": _live_range(root, commit, rev, pathspec), "behind": _live_range(root, rev, commit, pathspec)}
 
 

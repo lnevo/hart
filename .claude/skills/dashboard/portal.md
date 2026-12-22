@@ -12,6 +12,8 @@ The minute portal build counts the lanes missing data (`factory/status/work_chec
 
 An `ETA` is placed from the note that gives it: `HH:MM` is the first such time from an hour before the note on, so `ETA=00:15` noted at 22:44 is tonight and `ETA=23:50` noted at 00:05 is 15 minutes late, not tomorrow; `ETA="Thu 14:00"` is the first such Thursday by the same rule; `ETA="2026-12-05 08:15"` is that day, for anything further off; `ETA=+35m` is 35 minutes from the note.
 
+A merge ends the lane's ETA when the lane has no other open PR, even an ETA noted after the merge; a lane with another open PR keeps it. A lane merged outside `make land`, or a review lane whose id differs from its PR's Lane line, takes `make note PROJECT=<page> LANE=<id> TEXT="merged #N"`; it ends the ETA once #N shows merged.
+
 ## Clean merges
 
 How easily the work merges, not how much. Home's first Railroad gauge and a Work tile show the clean-merge rate: the share of today's merged PRs that no process break touched, with the 7-day rate and the daily rates as a line; the Activity tab lists the breaks. `factory/status/merge_flow.py` builds it into work.json's `friction`.

@@ -9,10 +9,14 @@ from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import NamedTuple
+
+from hartlib.core.paths import main_checkout
 import work_state  # why: lanes.ID and eta.LANE_START are built from work_state.ID
 
 BODY_ENV = "HART_PR_BODY"
 BODY_SUFFIXES = (".md", ".txt")
+TEMP_DIRS = ("/tmp", "/private/tmp")  # with tempfile.gettempdir(): the temp folders BODY_FILE may sit in
+PROGRESS = ".claude/progress"  # the main checkout's notes folder, a place BODY_FILE and MSG_FILE may be read from
 FORBIDDEN_NAMES = {".env.local", "credentials.json", "settings.local.json"}
 TRAILER = re.compile(r"([A-Za-z][A-Za-z-]*):\s")
 UPDATE_HEAD = re.compile(r"^## Update [^\n]*\(([0-9a-f]{12})\)[ \t]*$", re.M)
@@ -91,20 +95,46 @@ def without_trailers(message: str, attribution: Sequence[str]) -> str:
     return "\n".join(kept).rstrip()
 
 
+def body_path(repo: Path, path: str) -> tuple[Path, list[Path]]:
+    # why: a relative BODY_FILE written in the main checkout's .claude/progress/ refused starts on 12-22
+    given = Path(path).expanduser()
+    if given.is_absolute():
+        return given.resolve(), [given]
+    places = list(dict.fromkeys(((repo / given).resolve(), (main_checkout(repo) / given).resolve())))
+    return next((p for p in places if p.is_file()), places[0]), places
+
+
 def read_body_file(repo: Path, path: str, what: str = "BODY_FILE") -> str:
-    """The text of BODY_FILE (the PR body) or MSG_FILE (the commit message): a .md or .txt file inside the worktree
-    or the temp folders, never a private file, since both are published."""
-    resolved = Path(path).expanduser().resolve()
-    roots = [repo.resolve(), *{Path(t).resolve() for t in (tempfile.gettempdir(), "/tmp", "/private/tmp")}]
-    if not any(resolved.is_relative_to(r) for r in roots):
-        raise ReadyError(f"{what} {path}: outside the worktree and the temp folders")
+    """The text of BODY_FILE (the PR body) or MSG_FILE (the commit message): a .md or .txt file inside the worktree,
+    the main checkout's .claude/progress/ or the temp folders, never a private file, since both are published."""
+    resolved, places = body_path(repo, path)
     name = resolved.name
     if resolved.suffix not in BODY_SUFFIXES or name in FORBIDDEN_NAMES or name.startswith(".env"):
         raise ReadyError(f"{what} {path}: it is a {' or '.join(BODY_SUFFIXES)} file, never a private one")
+    temps = {Path(t).resolve() for t in (tempfile.gettempdir(), *TEMP_DIRS)}
+    # why: of the main checkout only .claude/progress/ (notes), never private/, docs/ap/ or other worktrees
+    roots = [repo.resolve(), (main_checkout(repo) / PROGRESS).resolve(), *temps]
+    if not any(resolved.is_relative_to(r) for r in roots):
+        raise ReadyError(
+            f"{what} {path}: outside the worktree, the main checkout's {PROGRESS}/ and the temp folders; "
+            f"write the text afresh to /tmp/<name>.md and give {what}=/tmp/<name>.md (never copy a private file)"
+        )
+    if not resolved.is_file():
+        looked = " or ".join(str(p) for p in places)
+        raise ReadyError(f"{what} {path}: cannot read: no such file at {looked}; write it there first, or give BODY=")
     try:
         return resolved.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as exc:
         raise ReadyError(f"{what} {path}: cannot read: {exc}") from exc
+
+
+def default_msg(req: Request, branch: str) -> str:
+    # why: a push to an open PR takes no TITLE, and an empty MSG there refused the run (PR=3041, PR=3043 on 12-22)
+    for text in (req.title, req.body):
+        line = next((s.lstrip("#").strip() for s in text.splitlines() if s.lstrip("#").strip()), "")
+        if line:
+            return line
+    return f"Update PR #{req.pr}" if req.pr else f"Update {branch}"
 
 
 def drop_body_file(repo: Path, path: str, tracked: Callable[[Path], bool]) -> str:

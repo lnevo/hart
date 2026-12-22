@@ -94,7 +94,10 @@ class MergeEvent(unittest.TestCase):
         code, out = self.run_job(gh)
         got = self.events()
         self.assertEqual(code, LAND.MAIN_RED_EXIT, out)
-        self.assertEqual([(e["kind"], e.get("exit")) for e in got], [("merge", None), ("land", LAND.MAIN_RED_EXIT)])
+        self.assertEqual(
+            [(e["kind"], e.get("exit")) for e in got],
+            [("merge", None), ("notice", None), ("land", LAND.MAIN_RED_EXIT)],
+        )
 
     def test_another_open_pr_of_the_lane_keeps_its_eta(self) -> None:
         other = json.dumps([{"number": 13, "body": LANE + "second half"}])

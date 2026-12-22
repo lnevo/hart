@@ -11,7 +11,9 @@ from pathlib import Path
 
 import run_progress
 
-# why: make ready's `pr` row carries `pr=N attempt=K first=ISO` and make land's `landed` row `pr=N start=ISO cause=X`
+# why: make ready's `pr` row carries `pr=N attempt=K pushes=P [retry=1] first=ISO` and make land's `landed` row
+# why: `pr=N start=ISO cause=X`; attempt counts tries (1 + the pushes that followed a failed make ready or a red check),
+# why: pushes every push (the figure attempt held before 12-22: review fixes and main merges counted as tries)
 # why: in column 10, after worktree (6), via (7), tests run (8) and load (9); a recorder here never fails its caller
 DETAIL_COL = 10
 STAMP = "%Y-%m-%dT%H:%M:%SZ"
@@ -57,14 +59,32 @@ def first_start(found: list[list[str]], worktree: str, pr: int) -> str:
     return first
 
 
-def note_pr(pr: int, worktree: str | None = None, log: Path | None = None) -> None:
-    # why: queues the detail of the `pr` row make ready writes next: PR, attempt number, first real start
+def failed_before(found: list[list[str]], worktree: str) -> bool:
+    # why: a real make ready start (mode ran) in this worktree since its last passed push, other than this run's own
+    # why: start (the newest), is a run that failed: a passed run writes a pr row
+    starts = 0
+    for cols in reversed(found):
+        if len(cols) < 7 or cols[1] != "ready" or cols[6] != worktree:
+            continue
+        if cols[2] == "pr" and cols[4] == "ok":
+            break
+        starts += cols[2] == "start" and cols[5] == "ran"
+    return starts > 1
+
+
+def note_pr(pr: int, worktree: str | None = None, log: Path | None = None, after_red: bool = False) -> None:
+    # why: queues the detail of the `pr` row make ready writes next: PR, tries, pushes, first real start
     try:
         found = rows(log if log is not None else run_progress.store())
-        prior = [c for c in found if len(c) > 2 and c[1] == "ready" and c[2] == "pr"]
-        attempt = 1 + sum(1 for c in prior if detail_of(c).get("pr") == str(pr))
-        first = first_start(found, worktree or Path.cwd().name, pr)
-        run_progress.note("pr", detail=f"pr={pr} attempt={attempt}" + (f" first={first}" if first else ""))
+        place = worktree or Path.cwd().name
+        prior = [
+            c for c in found if len(c) > 2 and c[1] == "ready" and c[2] == "pr" and detail_of(c).get("pr") == str(pr)
+        ]
+        retry = after_red or failed_before(found, place)
+        attempt = 1 + sum(1 for c in prior if detail_of(c).get("retry") == "1") + retry
+        first = first_start(found, place, pr)
+        detail = f"pr={pr} attempt={attempt} pushes={1 + len(prior)}" + (" retry=1" if retry else "")
+        run_progress.note("pr", detail=detail + (f" first={first}" if first else ""))
     except (OSError, ValueError, IndexError) as err:
         print(f"time_to_land: pr row detail not written: {err}", file=sys.stderr)
 
@@ -77,7 +97,7 @@ def cause_of(stop: str) -> str:
 
 
 def landed(pr: int, ok: bool, cause: str, log: Path | None = None) -> None:
-    # why: one `land landed` row: seconds from the first real make ready start to now (main green when ok)
+    # why: one `land landed` row: seconds from the first real make ready start to now (the merge when ok, ADR-042 d5)
     try:
         path = log if log is not None else run_progress.store()
         if path is None:
