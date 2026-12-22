@@ -185,7 +185,6 @@ unit-guards test_land_queue	0
 unit-guards test_land_resync	2
 unit-guards test_land_retry	0
 unit-guards test_land_review	0
-unit-guards test_land_stuck	0
 unit-guards test_land_up_to_date	0
 unit-guards test_land_wait	0
 unit-guards test_lane_end	0
