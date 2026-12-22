@@ -702,7 +702,7 @@ gap = "nothing checks that lanes start after a takeover; a started lane's passed
 id = "R59"
 date = "2026-12-09"
 kind = "owner"
-text = "Each report card and each of its areas has a floor, the cutoff of the letter it holds at the clean baseline tag: a PR that takes a card or area below its floor is fixed, or accepted or rejected with the advisor, never left; a dip that stays in its letter band passes with no verdict. A card gets a new point only when it is higher than its last recorded point."
+text = "A PR is scored against its base with the head's rubric. One that takes a card or area below the letter it holds on the base is fixed, or accepted or rejected with the advisor, never left; a dip inside the letter passes with no verdict."
 scope = ["docs/report-cards/**"]
 state = "dormant"
 enforcer = [
@@ -710,13 +710,14 @@ enforcer = [
   "test:factory/audit/tests/test_report_cards_gate.py::Gate::test_a_fall_under_the_floor_is_refused_naming_card_area_measures_and_the_way_on",
   "test:factory/audit/tests/test_report_cards_gate.py::Gate::test_a_dip_inside_its_letter_band_passes_with_no_verdict",
   "test:factory/audit/tests/test_report_cards_gate.py::Gate::test_an_area_under_its_floor_is_refused_while_the_card_rises",
-  "test:factory/audit/tests/test_report_cards_gate.py::Gate::test_the_floor_commit_sets_the_letters_not_the_base",
   "test:factory/audit/tests/test_report_cards_gate.py::Gate::test_an_accept_row_the_pr_adds_lets_the_drop_pass",
   "test:factory/audit/tests/test_report_cards_gate.py::Gate::test_ci_and_make_ready_refuse_the_same_drop",
   "test:factory/audit/tests/test_report_cards_ratchet.py::Record::test_a_lower_value_is_not_recorded_and_names_the_measures_that_fell",
 ]
-why = "make ready (its report cards gate step) and check.yml's report-cards job run factory/agent/report_cards_gate.py, which refuses a PR that takes a card or area under the cutoff of the letter it holds on the floor side, unless the PR adds an accept row to docs/report-cards/drops.csv; the floor side is FLOOR_TAG, the clean baseline tag, and until that tag is made the PR's base (the current point stands as the floor); the daily run records only improvements (report_cards_ratchet.py) (wiki/projects/report-card-ratchet.md). Owner: \"If the score improves it should be recorded. If the score drops it should be corrected or the code rejected.\" Amended to floors by owner D1213-1e89 (the PR pre-approved by D1213-dec8): before, a drop at three decimals was refused."
+why = "make ready (its report cards gate step) and check.yml's report-cards job run factory/agent/report_cards_gate.py, which scores the base and the head with the head's rubric and refuses a PR that takes a card or area under the cutoff of the letter it holds on the base, unless the PR adds an accept row to docs/report-cards/drops.csv (wiki/projects/report-card-ratchet.md). Owner: \"If the score improves it should be recorded. If the score drops it should be corrected or the code rejected.\" Simplified by owner D1221-e3ce: the base is the floor, with no clean baseline tag, lift or main-side split."
 motive = "owner"
+reviewed = "to be recorded in the Reviewed: line of the cards step-1 PR (Lane U-cards-1 of unowned)"
+accepted = "owner decision D1221-e3ce, report card simplification option A, via the Superintendent"
 
 [[ruling]]
 id = "R60"
@@ -804,11 +805,12 @@ enforcer = [
   "tool:factory/agent/report_cards_v2.py",
   "test:factory/audit/tests/test_report_cards_ratchet.py::Record::test_a_rubric_change_measured_under_the_floor_lands_at_the_floor_with_history_scaled",
   "test:factory/audit/tests/test_report_cards_v2.py::Score::test_a_floor_lift_raises_the_card_only_and_every_area_keeps_its_real_value",
-  "test:factory/audit/tests/test_report_cards_gate.py::Gate::test_a_floor_lift_passes_the_rubric_change_and_a_later_product_drop_is_still_refused",
 ]
 why = "R59 is the floor itself, the letter cutoff each card and area holds at the clean baseline tag, and its PR gate; this row is the whole scoring rule: who records, what a small drop may do, and that a metric change needs the owner's baseline plan first"
 motive = "owner"
 gap = "the baseline plan for a metric change is judgment (no check reads it); the tests cover only the floor lift. The lift in [options.lift] is written by hand from the line report_cards_v2.py rescale prints, in the same PR as the rubric change; rescale refuses any lift other than the exact gap to the floor"
+reviewed = "to be recorded in the Reviewed: line of the cards step-1 PR (Lane U-cards-1 of unowned)"
+accepted = "owner decision D1221-e3ce, report card simplification option A, via the Superintendent"
 
 [[ruling]]
 id = "R65"

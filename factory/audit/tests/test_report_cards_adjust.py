@@ -204,9 +204,11 @@ class Points(unittest.TestCase):
     def test_the_cadence_hold_and_the_gate_baseline_skip_the_adjustment(self) -> None:
         v2.adjusted(self.ask(to=9.5))
         self.assertEqual([], cadence.below_point(self.scores, {"data": {"value": 9.2, "incomplete": []}}))
-        side = gate.Side(self.dir, "x")
-        with mock.patch.object(side, "read", return_value=self.scores.read_text()):
-            self.assertEqual({"data": f"{self.prov['commit']}/{self.prov['measures']}/{self.digest}"}, side.baselines())
+        with mock.patch.object(gate, "show", return_value=self.scores.read_text()):
+            self.assertEqual(
+                {"data": f"{self.prov['commit']}/{self.prov['measures']}/{self.digest}"},
+                gate.baselines_at(self.dir, "x"),
+            )
 
     def refused(self, ask: adjust.Ask, why: str) -> None:
         with self.assertRaisesRegex(adjust.AdjustError, why):
