@@ -410,8 +410,8 @@ release_lock() {
 # --- end mac lock
 # --- wait row (tests run this block alone)
 # wait_row LOG MAC_SECONDS: one "wait win-slot" row in the step-timings log (factory/pipeline/step_timings.sh's
-# columns, the detail run=<HART_RUN_ID> when make ready set it): the seconds take_lock waited on the Mac plus those the
-# slots block reported in LOG. The seconds also go into HART_RUN_WAITS, so make ready's step row leaves them out
+# columns, the detail run=<HART_RUN_ID> when make ready set it, then host=<step_timings_host>): the seconds take_lock
+# waited on the Mac plus those the slots block reported in LOG. The seconds also go into HART_RUN_WAITS, so make ready's step row leaves them out
 # (factory/agent/run_progress.py). A record: nothing here fails the run.
 wait_row() {
   local remote secs
@@ -420,8 +420,10 @@ wait_row() {
   if [[ -n "${HART_RUN_WAITS:-}" ]]; then echo "$secs" >>"$HART_RUN_WAITS" 2>/dev/null || true; fi
   step_timings_open "$ROOT" wait 2>/dev/null || return 0
   [[ -n "${STEP_TIMINGS_LOG:-}" ]] || return 0
+  local detail="${HART_RUN_ID:+run=$HART_RUN_ID}"
+  detail="${detail}${STEP_TIMINGS_HOST:+${detail:+ }host=$STEP_TIMINGS_HOST}"
   printf '%s\twait\twin-slot\t%s\tok\t\t%s\t\t\t\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$secs" \
-    "${STEP_TIMINGS_WORKTREE:-}" "${HART_RUN_ID:+run=$HART_RUN_ID}" >>"$STEP_TIMINGS_LOG" 2>/dev/null || true
+    "${STEP_TIMINGS_WORKTREE:-}" "$detail" >>"$STEP_TIMINGS_LOG" 2>/dev/null || true
   return 0
 }
 # --- end wait row

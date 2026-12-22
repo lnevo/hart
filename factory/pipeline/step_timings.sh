@@ -4,8 +4,10 @@
 # step-timings.tsv in the shared cache (hart_cache_dir: <main checkout>/.cache/hart, gitignored, so every worktree
 # appends to one log). factory/pipeline/timings.py summarize (make timings) turns it into docs/pipeline-map/timings.json.
 # Each line, tab-separated:
-#   iso_time  runner  step  seconds  result  mode  worktree  [via]
-# via (check lines only) is where the run came from: ready, static or check.sh (CHECK_VIA).
+#   iso_time  runner  step  seconds  result  mode  worktree  [via  tests  load  detail]
+# via (check lines only) is where the run came from: ready, static or check.sh (CHECK_VIA). tests and load are empty
+# here (make ready's rows fill them, factory/agent/run_progress.py), detail is host=mac, host=windows or host=cloud,
+# the machine that ran the step (step_timings_host); when it is none of those the line ends at via, as before.
 # runner is panels or check, step the manifest step's name (check.sh's job name: panels-<step> for the panels jobs),
 # result ok, failed or skipped (a step that printed SKIPPED), mode cold (the schematic cache off or
 # empty), warm or empty, worktree the checkout folder's name (hart for the main checkout, the topic for a worktree).
@@ -32,11 +34,37 @@ step_timings_err() {
   return 0
 }
 
+# step_timings_host: mac, windows (WSL on the Windows box, or Windows itself) or cloud (a Claude Code cloud session,
+# which sets CLAUDE_CODE_REMOTE=true); nothing when it is none of those. HART_TIMINGS_HOST, when set, names it instead
+# (mac, windows or cloud; any other value is none). run_progress.host() is the same rule.
+step_timings_host() {
+  if [[ -n "${HART_TIMINGS_HOST+set}" ]]; then
+    case "$(printf '%s' "$HART_TIMINGS_HOST" | tr -d '[:space:]')" in
+      mac | windows | cloud) printf '%s\n' "$HART_TIMINGS_HOST" | tr -d '[:space:]' ;;
+    esac
+    return 0
+  fi
+  case "$(printf '%s' "${CLAUDE_CODE_REMOTE:-}" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')" in
+    "" | 0 | false) ;;
+    *) echo cloud; return 0 ;;
+  esac
+  if [[ -n "${WSL_DISTRO_NAME:-}" ]] || grep -qi microsoft /proc/sys/kernel/osrelease 2>/dev/null; then
+    echo windows
+    return 0
+  fi
+  case "$(uname -s 2>/dev/null)" in
+    Darwin) echo mac ;;
+    MINGW* | MSYS* | CYGWIN*) echo windows ;;
+  esac
+  return 0
+}
+
 # step_timings_open ROOT RUNNER: set STEP_TIMINGS_LOG to the log for checkout ROOT, or to "" when it is off or its
 # folder cannot be made (an .err line says which).
 step_timings_open() {
   STEP_TIMINGS_ROOT=$1 STEP_TIMINGS_RUNNER=$2
   STEP_TIMINGS_WORKTREE="$(basename "$(cd "$1" 2>/dev/null && pwd)" 2>/dev/null)"
+  STEP_TIMINGS_HOST="$(step_timings_host 2>/dev/null)"
   if [[ -n "${HART_STEP_TIMINGS_LOG+set}" ]]; then
     STEP_TIMINGS_LOG="${HART_STEP_TIMINGS_LOG#"${HART_STEP_TIMINGS_LOG%%[![:space:]]*}"}"
     STEP_TIMINGS_LOG="${STEP_TIMINGS_LOG%"${STEP_TIMINGS_LOG##*[![:space:]]}"}"
@@ -87,6 +115,8 @@ step_timing() {
   local now="${STEP_TIMINGS_NOW:-}"
   [[ -n "$now" ]] || now="$(date -u +%Y-%m-%dT%H:%M:%SZ 2>/dev/null)" || return 0
   local via="${6:+$'\t'$6}"   # an eighth column, set by step_timings_jobs only
+  # columns 9 and 10 (tests, load) empty, then the detail host=...
+  [[ -z "${STEP_TIMINGS_HOST:-}" ]] || via=$'\t'"${6:-}"$'\t\t\thost='"$STEP_TIMINGS_HOST"
   { printf '%s\t%s\t%s\t%s\t%s\t%s\t%s%s\n' "$now" "$1" "$2" "$3" "$4" "$5" "${STEP_TIMINGS_WORKTREE:-}" "$via" \
       >>"$STEP_TIMINGS_LOG"; } 2>/dev/null ||
     step_timings_err "cannot append to $STEP_TIMINGS_LOG"

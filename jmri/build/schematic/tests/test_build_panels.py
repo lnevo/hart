@@ -284,6 +284,7 @@ class DryRun(unittest.TestCase):
                     "HART_PANELS_OS": "Linux",  # no SML discovery here: SmlDiscovery
                     "MANIFEST_STUB": manifest,
                     "HART_STEP_TIMINGS_LOG": str(timings),
+                    "HART_TIMINGS_HOST": "",  # the rows end at worktree, as the column checks below read them
                     **extra,
                 },
             )

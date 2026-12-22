@@ -24,7 +24,10 @@ CLEARED = (
 DEFAULTS = (("HART_EVENTS_DIR", "off"),)
 # why: a unit run always gets a Windows box name that cannot resolve, even when the shell exported a real one: unit_env()
 # why: and the --forced lines that check.sh and docs_checks.sh set. A test that needs a value passes it in its own env dict
-FORCED = (("HART_WIN_SSH", "unit@x.invalid"),)
+# why: and an empty HART_STEP_TIMINGS_LOG: the step-timings writers (step_timings.sh, run_progress.py) then write nothing,
+# why: so a test's fake ready or review rows never reach the real log (2026-12-22, timings lane T1). A test that reads
+# why: rows sets its own log in its env or with mock.patch.dict
+FORCED = (("HART_WIN_SSH", "unit@x.invalid"), ("HART_STEP_TIMINGS_LOG", ""))
 USAGE = "unit_env.py [--defaults|--forced]: the names a unit test never inherits, or the NAME=value lines it gets unless set"
 
 
