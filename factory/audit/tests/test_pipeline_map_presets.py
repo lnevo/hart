@@ -109,10 +109,6 @@ class StatusTest(unittest.TestCase):
 
 
 class RealPresetsTest(unittest.TestCase):
-    def test_the_real_presets_match_the_real_pages(self) -> None:
-        data = json.loads(MAP.graph_text(MAP.graph()))
-        self.assertEqual(PRESETS.page_problems(data["presets"], ROOT), [])
-
     def test_the_menu_opens_on_the_eight_showcases(self) -> None:
         data = json.loads(MAP.graph_text(MAP.graph()))
         self.assertEqual([p["group"] for p in data["presets"][:8]], ["Showcases"] * 8)

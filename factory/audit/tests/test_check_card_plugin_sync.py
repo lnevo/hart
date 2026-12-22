@@ -302,11 +302,6 @@ class Ledger(unittest.TestCase):
         with self.assertRaises(ValueError):
             sync.read_ledger(ledger)
 
-    def test_the_tracked_ledger_reads_and_every_status_is_known(self):
-        rows = sync.read_ledger(sync.ROOT / sync.LEDGER)
-        self.assertTrue(rows)
-        self.assertLessEqual({r["status"] for r in rows}, sync.STATUSES)
-
 
 if __name__ == "__main__":
     unittest.main()

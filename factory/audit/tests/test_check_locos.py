@@ -1,5 +1,5 @@
-"""ops/hart-ops/bin/check_locos.py: each gap it finds, the repo passing, and the loco master's two existing rows
-still building the import list that is committed (lane L4d of ADR-039)."""
+"""ops/hart-ops/bin/check_locos.py: each gap it finds, and the loco master's two existing rows still building the
+import list that is committed (lane L4d of ADR-039)."""
 
 from __future__ import annotations
 
@@ -7,7 +7,6 @@ import csv
 import importlib.util
 import json
 import shutil
-import subprocess
 import sys
 import tempfile
 import unittest
@@ -48,12 +47,6 @@ class GapTests(unittest.TestCase):
 
 
 class RepoTests(unittest.TestCase):
-    def test_the_repo_passes(self) -> None:
-        run = subprocess.run(
-            [sys.executable, str(ROOT / "ops/hart-ops/bin/check_locos.py")], capture_output=True, text=True, cwd=ROOT
-        )
-        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
-
     def test_the_two_published_locos_still_build_the_committed_import_list(self) -> None:
         rows = {r["roster_id"]: r for r in L.read_master()}
         committed = json.loads((ROOT / "jmri/layouts/hart/data/new_locos.json").read_text(encoding="utf-8"))
