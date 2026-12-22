@@ -15,6 +15,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 from collections.abc import Iterator
 from datetime import datetime
@@ -539,7 +540,8 @@ def _named_sources(node: object) -> Iterator[str]:
 
 def _early_stamp(dest: Path) -> str:
     """Hash of what the logo and photo stages read: the data files as copied into dest, the manifest, the code, and
-    the path, size, mtime, inode and ctime of every file those data files name (missing ones too)."""
+    for every file those data files name (missing ones too): a git-tracked file's path in the repo and bytes, any
+    other file's (the mirrors, even where they sit inside the checkout) path, size, mtime, inode and ctime."""
     h = hashlib.sha256(_photo_code_key().encode())
     files = [dest / rel for rel in _PHOTO_JSON] + sorted((dest / "data").glob("*-lineage.json"))
     named: set[str] = set()
@@ -550,14 +552,36 @@ def _early_stamp(dest: Path) -> str:
             h.update(raw)
             named.update(_named_sources(json.loads(raw)))
     h.update(json.dumps(_manifest(), sort_keys=True).encode())
+    root = portal_common.PORTAL.parent.resolve()
     for rel in sorted(named):
         try:
-            src = _source(rel)
-            st = src.stat()
-            h.update(f"|{rel}:{src}:{st.st_size}:{st.st_mtime_ns}:{st.st_ino}:{st.st_ctime_ns}".encode())
+            h.update(_source_key(rel, root).encode())
         except OSError:
             h.update(f"|{rel}:missing".encode())
     return h.hexdigest()
+
+
+@functools.cache
+def _tracked(root: Path) -> frozenset[str]:
+    try:  # why: no git here means an empty set, so every source is keyed by stat
+        out = subprocess.run(
+            ["git", "-C", str(root), "ls-files", "-z"], capture_output=True, check=True, timeout=60
+        ).stdout
+    except (OSError, subprocess.SubprocessError):
+        return frozenset()
+    return frozenset(p for p in out.decode("utf-8", "surrogateescape").split("\0") if p)
+
+
+def _source_key(rel: str, root: Path) -> str:
+    src = _source(rel).resolve()
+    repo_rel = src.relative_to(root).as_posix() if src.is_relative_to(root) else None
+    if repo_rel in _tracked(root):
+        # why: the golden gate builds in a new clone each run, where a tracked file has a new path, inode and mtime,
+        # why: so keyed by those it never matched a saved run. Tracked sources are a few MB, so reading them costs little; the gitignored mirrors inside the main
+        # why: checkout are not tracked, so they stay keyed by stat and a matching build reads no original.
+        return f"|{rel}:{repo_rel}:{hashlib.sha256(src.read_bytes()).hexdigest()}"
+    st = src.stat()
+    return f"|{rel}:{src}:{st.st_size}:{st.st_mtime_ns}:{st.st_ino}:{st.st_ctime_ns}"
 
 
 def _tree_state(dest: Path) -> dict[str, tuple[int, int]]:
