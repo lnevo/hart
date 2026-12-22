@@ -41,6 +41,7 @@ hartlib.root.use("www/scripts")
 import build_tables_browser  # noqa: E402
 import repo_guide_page  # noqa: E402
 import jmri_additions_page  # noqa: E402
+import page_facts  # noqa: E402
 import portal_common  # noqa: E402
 import portal_nojs  # noqa: E402
 import portal_nojs_pages  # noqa: E402
@@ -249,13 +250,26 @@ def _check_leaks(dest_root: Path) -> list[str]:
     hits = []
     for path in sorted(dest_root.rglob("*.zip")):
         hits += _zip_leaks(path, path.relative_to(dest_root))
+    store = page_facts.open_store("leak-facts.json", [__file__, portal_common.__file__])
     for path in sorted(dest_root.rglob("*")):
         if path.suffix not in LEAK_SUFFIXES or not path.is_file():
             continue
-        for n, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
-            if m := LEAK_PATTERNS.search(line) or (path.suffix == ".json" and DATA_LEAK.search(line)):
-                hits.append(f"{path.relative_to(dest_root)}:{n}: {m.group(0)}")
+        found = store.get(path.read_text(encoding="utf-8", errors="replace"), _leaks_in(path.suffix), path.suffix)
+        hits += [f"{path.relative_to(dest_root)}:{n}: {word}" for n, word in found]
     return hits
+
+
+def _leaks_in(suffix: str):
+    # why: what a text of this suffix leaks is a function of the text and the patterns in this file, so it is kept by
+    # why: the text's hash and an unchanged file is not scanned again; a hit is kept too, and still fails the build
+    def scan(text: str) -> list:
+        found = []
+        for n, line in enumerate(text.splitlines(), 1):
+            if m := LEAK_PATTERNS.search(line) or (suffix == ".json" and DATA_LEAK.search(line)):
+                found.append([n, m.group(0)])
+        return found
+
+    return scan
 
 
 def _refresh_tables_page(dest_root: Path) -> None:

@@ -90,6 +90,7 @@ _REUSE = [True]  # why: False for a --full build, which parses every page and sa
 
 def reuse_facts(reuse: bool) -> None:
     _REUSE[0] = reuse
+    page_facts.set_reuse(reuse)
     _fact_store.cache_clear()
 
 
@@ -109,6 +110,7 @@ def _facts(text: str) -> list:
 
 def save_facts() -> None:
     _fact_store().save()
+    page_facts.save_all()
 
 
 def _add_head_tags(dest_root: Path) -> None:

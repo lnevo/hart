@@ -26,8 +26,9 @@ class FactStore:
         except (OSError, ValueError, AttributeError):
             self.rows = {}
 
-    def get(self, text: str, compute: Callable[[str], list]) -> list:
-        digest = hashlib.sha256(text.encode("utf-8", errors="surrogatepass")).hexdigest()
+    def get(self, text: str, compute: Callable[[str], list], scope: str = "") -> list:
+        # why: scope (a path or suffix) is part of the key, for results that depend on more than the text
+        digest = hashlib.sha256(f"{scope}\0{text}".encode("utf-8", errors="surrogatepass")).hexdigest()
         if digest not in self.used:
             row = self.rows.get(digest)
             self.used[digest] = row if isinstance(row, list) else compute(text)
@@ -44,3 +45,29 @@ class FactStore:
             pass
         finally:
             tmp.unlink(missing_ok=True)
+
+
+_OPEN: dict[str, FactStore] = {}
+_REUSE = [True]  # why: False for a --full build, which computes every fact afresh and saves what it found
+
+
+def set_reuse(reuse: bool) -> None:
+    _REUSE[0] = reuse
+    _OPEN.clear()
+
+
+def open_store(name: str, code_files: list[str]) -> FactStore:
+    # why: one store per file name for the run, in the photo cache folder; its code key is the bytes of the files that
+    # why: compute its facts, so an edit to any of them drops every saved fact
+    if name not in _OPEN:
+        from portal_photos import _jpeg_cache
+
+        cache = _jpeg_cache()
+        code = b"".join(Path(f).read_bytes() for f in code_files)
+        _OPEN[name] = FactStore(cache / name if cache else None, code, _REUSE[0])
+    return _OPEN[name]
+
+
+def save_all() -> None:
+    for store in _OPEN.values():
+        store.save()
