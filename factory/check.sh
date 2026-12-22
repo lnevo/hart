@@ -406,8 +406,15 @@ BY_CLASS=" test_worktrees.py "
 # by side. Unsharded CI keeps one job per file (its cores are full); CHECK_SHARD splits them, for shards.py to spread.
 [[ -n "${CI:-}" && -z "$SHARD" ]] || BY_CLASS+=" test_deploy_gates.py test_deploy_gates_ship.py test_deploy_preflight.py "
 # The map's drawing tests run only when factory/ci/map_draw_gate.py exits 0 (docs/pipeline-map/checks-and-remote.md).
-draw_why="$("$PY" factory/ci/map_draw_gate.py)"
-draw_rc=$?
+# CHECK_MAP_DRAW="<0|3>:<why>" is the gate's verdict from check.yml's plan job, which derives the graphs once for the
+# three shards; any other value runs the gate here.
+if [[ "${CHECK_MAP_DRAW:-}" =~ ^([03]):(.*)$ ]]; then
+  draw_rc=${BASH_REMATCH[1]} draw_why="${BASH_REMATCH[2]} (the plan job's verdict)"
+else
+  draw_why="$("$PY" factory/ci/map_draw_gate.py)"
+  draw_rc=$?
+fi
+unset CHECK_MAP_DRAW
 for t in $(slow_first tools/hosts/tests/test*.py factory/audit/tests/test*.py jmri/build/schematic/tests/test*.py); do
   d="$(dirname "$t")"
   f="$(basename "$t")"

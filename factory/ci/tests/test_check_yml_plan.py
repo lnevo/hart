@@ -1,0 +1,39 @@
+"""Lane L5 of wiki/projects/ci-trim.md."""
+
+from __future__ import annotations
+
+import unittest
+
+from test_check_yml_caches import jobs
+
+
+def step(job: str, name: str) -> str:
+    # why: one step's text, from its `- ` line (holding `name: <name>` or `id: <name>`) to the next step
+    parts = job.split("\n      - ")
+    found = [p for p in parts if f"name: {name}\n" in p + "\n" or f"id: {name}\n" in p + "\n"]
+    if len(found) != 1:
+        raise AssertionError(f"{len(found)} steps named {name!r}, not one")
+    return found[0]
+
+
+class MapDrawOnce(unittest.TestCase):
+    def setUp(self) -> None:
+        self.jobs = jobs()
+
+    def test_plan_runs_the_gate_on_the_full_path_and_hands_its_verdict_on(self) -> None:
+        plan = self.jobs["plan"]
+        self.assertIn("map_draw: ${{ steps.draw.outputs.verdict }}", plan)
+        gate = step(plan, "Map draw gate")
+        self.assertIn("steps.kind.outputs.kind == 'full'", gate)
+        self.assertIn("continue-on-error: true", gate)
+        self.assertIn("python3 factory/ci/map_draw_gate.py", gate)
+        self.assertIn('0|3) echo "verdict=$rc:', gate)
+
+    def test_each_shard_reads_the_verdict_and_runs_no_gate_step(self) -> None:
+        shard = self.jobs["shard"]
+        self.assertIn("CHECK_MAP_DRAW: ${{ needs.plan.outputs.map_draw }}", shard)
+        self.assertNotIn("map_draw_gate.py", shard)
+
+
+if __name__ == "__main__":
+    unittest.main()

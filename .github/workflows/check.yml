@@ -52,6 +52,7 @@ jobs:
       green_run: ${{ steps.kind.outputs.green_run }}
       tree: ${{ steps.kind.outputs.tree }}
       cards_hit: ${{ steps.cards.outputs.cache-hit }}
+      map_draw: ${{ steps.draw.outputs.verdict }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -155,6 +156,23 @@ jobs:
           path: .cache/hart/schematic
           key: schematic-py${{ steps.python.outputs.python-version }}-${{ steps.pin.outputs.pin }}-${{ hashFiles('external/model-railroad-skills/plugins/schematic-maps/schematic/**', 'jmri/build/schematic/**', 'jmri/layouts/hart/data/**', 'jmri/layouts/hart/output/tables.xml') }}
           lookup-only: true
+      # The map's drawing tests gate (factory/ci/map_draw_gate.py), once per run: it may derive the pipeline graph at
+      # the base and here, which each of the three shards did before. The shards read the verdict as CHECK_MAP_DRAW;
+      # a failed step leaves it empty, and each shard runs the gate itself.
+      - name: Map draw gate
+        id: draw
+        if: steps.kind.outputs.kind == 'full' && steps.python.outcome == 'success'
+        continue-on-error: true
+        run: |
+          set +e
+          why="$(python3 factory/ci/map_draw_gate.py)"
+          rc=$?
+          set -e
+          echo "map draw gate: exit $rc, $why"
+          case "$rc" in
+            0|3) echo "verdict=$rc:${why//$'\n'/ }" >> "$GITHUB_OUTPUT" ;;
+            *) echo "::warning::map_draw_gate.py exited $rc: each shard runs the gate"; exit 1 ;;
+          esac
       # Whether report-cards-warm's key for this tree exists (a re-run, or a tree main already had): it then has
       # nothing to add and skips. A failed lookup leaves cards_hit empty, and the job runs.
       - name: Ruff pin
@@ -578,6 +596,7 @@ jobs:
           CHECK_SHARD_LABEL: ${{ matrix.label }}   # shards.py pick warns when the queue's split gives another label
           CHECK_GATE_SKIP: ${{ needs.plan.outputs.gate_skip }}   # empty but on a gated pull request: every job runs
           CHECK_GATE_KEEP: ${{ needs.plan.outputs.gate_keep }}
+          CHECK_MAP_DRAW: ${{ needs.plan.outputs.map_draw }}   # empty: check.sh runs the map draw gate itself
       # after a failed check.sh too, not when check.sh never ran
       - if: ${{ !cancelled() && (steps.checks.conclusion == 'success' || steps.checks.conclusion == 'failure') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
