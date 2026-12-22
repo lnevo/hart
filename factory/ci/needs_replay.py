@@ -11,7 +11,7 @@ import subprocess
 import sys
 import tempfile
 from collections import defaultdict
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -88,9 +88,19 @@ def missed(case: Case, got: changed_tests.Needs, tracked: Iterable[str]) -> list
     return [f if f in known else f"{f} (no such test file at the tree)" for f in tests if f not in picked]
 
 
-def replay(cases: list[Case], seconds: dict[str, float], root: Path = ROOT) -> list[dict]:
+@dataclass
+class Checkout:
+    case: Case
+    wt: Path
+    got: changed_tests.Needs | None = None
+    skipped: str = (
+        ""  # why: a case git cannot rebuild (a merge conflict, a commit not fetched) is reported, not dropped
+    )
+
+
+def checkouts(cases: list[Case], root: Path = ROOT) -> Iterator[Checkout]:
+    # why: each case's tree checked out in one temporary worktree, with needs() for it; trace_misses.py reuses it
     graph = data_tests.load_graph(root)
-    rows = []
     with tempfile.TemporaryDirectory() as tmp:
         wt = Path(tmp) / "replay"
         git(root, "worktree", "add", "-q", "--detach", str(wt), cases[0].head)
@@ -99,29 +109,37 @@ def replay(cases: list[Case], seconds: dict[str, float], root: Path = ROOT) -> l
                 try:
                     base, tree = tree_of(root, case)
                 except subprocess.CalledProcessError as e:
-                    # why: a case git cannot rebuild (a merge conflict, a commit not fetched) is reported, not dropped
-                    rows.append({"label": case.label, "skipped": f"{e.cmd[3:5]}: {e.stderr.strip()[:200]}"})
-                    print(json.dumps(rows[-1]), file=sys.stderr, flush=True)
+                    yield Checkout(case, wt, skipped=f"{e.cmd[3:5]}: {e.stderr.strip()[:200]}")
                     continue
                 git(wt, "checkout", "-q", "--detach", "-f", tree)
-                got = changed_tests.needs(tree, base, wt, graph=lambda _root: graph)
-                tracked = changed_tests.test_files(wt)
-                full = sum(seconds.get(t, 0.0) for t in tracked)
-                rows.append(
-                    {
-                        "label": case.label,
-                        "changed": len(got.changed),
-                        "everything": got.everything,
-                        "tests": len(tracked) if got.everything else len(got.tests),
-                        "seconds": round(full if got.everything else sum(seconds.get(t, 0.0) for t in got.tests), 1),
-                        "beyond_solo": bool(got.everything)
-                        or bool(set(got.tests) - {*changed_tests.SOLO, *changed_tests.SCANS}),
-                        "missed": missed(case, got, tracked),
-                    }
-                )
-                print(json.dumps(rows[-1]), file=sys.stderr, flush=True)
+                yield Checkout(case, wt, changed_tests.needs(tree, base, wt, graph=lambda _root: graph))
         finally:
             git(root, "worktree", "remove", "--force", str(wt))
+
+
+def replay(cases: list[Case], seconds: dict[str, float], root: Path = ROOT) -> list[dict]:
+    rows = []
+    for co in checkouts(cases, root):
+        case, got = co.case, co.got
+        if got is None:
+            rows.append({"label": case.label, "skipped": co.skipped})
+            print(json.dumps(rows[-1]), file=sys.stderr, flush=True)
+            continue
+        tracked = changed_tests.test_files(co.wt)
+        full = sum(seconds.get(t, 0.0) for t in tracked)
+        rows.append(
+            {
+                "label": case.label,
+                "changed": len(got.changed),
+                "everything": got.everything,
+                "tests": len(tracked) if got.everything else len(got.tests),
+                "seconds": round(full if got.everything else sum(seconds.get(t, 0.0) for t in got.tests), 1),
+                "beyond_solo": bool(got.everything)
+                or bool(set(got.tests) - {*changed_tests.SOLO, *changed_tests.SCANS}),
+                "missed": missed(case, got, tracked),
+            }
+        )
+        print(json.dumps(rows[-1]), file=sys.stderr, flush=True)
     return rows
 
 

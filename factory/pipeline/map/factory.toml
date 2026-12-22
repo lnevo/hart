@@ -852,6 +852,29 @@ links = [
   { to = "factory/ci/changed_tests.py", label = "needs" },
 ]
 
+[[node]]
+id = "factory/ci/trace_tests.py"
+label = "trace_tests.py"
+kind = "generator"
+status = "live"
+path = "factory/ci/trace_tests.py"
+desc = "Runs each unit test module alone under the trace_open.c LD_PRELOAD shim (Linux with gcc: make remote) and writes, per module, every tracked file it or a program it ran opened (a .pyc as its .py, a submodule file as the submodule), each with its shortest run chain of repo scripts, and the tracked folders it listed."
+links = [
+  { to = "factory/ci/trace_misses.py", label = "traces JSON" },
+]
+
+[[node]]
+id = "factory/ci/trace_misses.py"
+label = "trace_misses.py"
+kind = "generator"
+status = "live"
+path = "factory/ci/trace_misses.py"
+desc = "Replays the merged PRs of a date window (needs_replay.checkouts) against trace_tests.py's reads: each test that read a changed file but needs() left out (selector miss) or whose job path_gate.plan() skipped (path_gate miss), with its run chain; a Markdown table, exit 1 on any miss (ci-trim lane L11)."
+links = [
+  { to = "factory/ci/needs_replay.py", label = "checkouts" },
+  { to = "factory/ci/path_gate.py", label = "plan" },
+]
+
 [[link]]
 from = "factory/audit/check_agent_docs.py"
 to = "factory/repo/agent_docs_map.py"

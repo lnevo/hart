@@ -10,7 +10,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from typing import Any
 from unittest import mock
@@ -422,6 +422,32 @@ class Replay(unittest.TestCase):
         case = self.R.Case("#1", "b", "h", failing=["a/tests/test_x.py", "flake:c/tests/test_y.py", "static:mypy"])
         got = CT.Needs(["a.py"], ["b/tests/test_x.py"])
         self.assertEqual(self.R.missed(case, got, ["a/tests/test_x.py", "b/tests/test_x.py"]), ["a/tests/test_x.py"])
+
+    def test_replay_checks_out_each_case_and_reports_one_git_cannot_rebuild(self) -> None:
+        repo = Repo("setUp")
+        repo.setUp()
+        repo.write(FILES)
+        base = repo.commit()
+        repo.write({"tools/lib/rails.py": "X = 2\n"})
+        head = repo.commit()
+        cases = [self.R.Case("#1", base, head), self.R.Case("#2", "", "0" * 40)]
+        with mock.patch.object(self.R.data_tests, "load_graph", return_value=NO_MAP), redirect_stderr(io.StringIO()):
+            rows = self.R.replay(cases, {"tools/lib/tests/test_rails.py": 2.0}, repo.root)
+        want = CT.needs(head, base, repo.root, graph=lambda root: NO_MAP)
+        self.assertEqual(
+            rows[0],
+            {
+                "label": "#1",
+                "changed": 1,
+                "everything": "",
+                "tests": len(want.tests),
+                "seconds": 2.0,
+                "beyond_solo": True,
+                "missed": [],
+            },
+        )
+        self.assertEqual((rows[1]["label"], sorted(rows[1])), ("#2", ["label", "skipped"]))
+        self.assertNotIn("replay", git(repo.root, "worktree", "list"))
 
     def test_the_summary_reports_skipped_cases_and_counts_only_replayed_ones(self) -> None:
         rows = [
