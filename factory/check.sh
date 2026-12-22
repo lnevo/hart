@@ -67,10 +67,9 @@ if [[ -z "${SCHEMATIC_CACHE+set}" ]]; then
     echo "schematic cache off: cannot make $cache"
   fi
 fi
-# The run's mode as it starts, for the timings log's mode column (step_timings_jobs, at the end): the schematic cache's
-# state, or for make static (CHECK_VIA=static) its scan caches' (step_timings_run_mode).
+# The schematic cache's state as the run starts, for the timings log's mode column (step_timings_jobs, at the end).
 STEP_TIMINGS_START_MODE=""
-[[ -n "${CI:-}" ]] || STEP_TIMINGS_START_MODE="$( { source factory/pipeline/step_timings.sh && step_timings_run_mode "$ROOT" "${CHECK_VIA:-}"; } 2>/dev/null)"
+[[ -n "${CI:-}" ]] || STEP_TIMINGS_START_MODE="$( { source factory/pipeline/step_timings.sh && step_timings_cache_mode "$ROOT"; } 2>/dev/null)"
 # A worktree not made by make wt (a subagent's isolation worktree, an older one) may lack the submodules the checks
 # import (CHECK_SUBMODULES in factory/agent/worktrees.py); check them out the way make wt does. Only in a worktree
 # (.git is a file there): the main checkout is not changed, and CI checks them out itself (.github/workflows/check.yml).

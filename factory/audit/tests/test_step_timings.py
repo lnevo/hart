@@ -511,38 +511,6 @@ class Shell(unittest.TestCase):
             (cache / "schematic" / "a.pickle").write_text("", encoding="utf-8")
             self.assertEqual(self.bash(probe, cwd=tmp, HART_CACHE_DIR=str(cache)).stdout.strip(), "warm")
 
-    def test_a_static_run_is_cold_or_warm_from_its_scan_caches_and_panels_keep_the_schematic_rule(self):
-        # why: make static never writes the schematic cache: its mode is its own scan caches' state (step_timings_static_mode)
-        def fill(base, *names):
-            for name in names:
-                (base / name).mkdir(parents=True, exist_ok=True)
-                (base / name / "x").write_text("", encoding="utf-8")
-            return base
-
-        with tempfile.TemporaryDirectory() as tmp:
-            probe = (
-                'step_timings_run_mode "$PWD" static; step_timings_run_mode "$PWD" ""; step_timings_cache_mode "$PWD"'
-            )
-            cases = [
-                ("schematic full, scan caches missing", fill(Path(tmp) / "a", "schematic"), ["cold", "warm", "warm"]),
-                ("scan-boundaries missing", fill(Path(tmp) / "b", "scan-habits"), ["cold", "cold", "cold"]),
-                (
-                    "both scan caches full",
-                    fill(Path(tmp) / "c", "scan-habits", "scan-boundaries"),
-                    ["warm", "cold", "cold"],
-                ),
-            ]
-            for case, base, want in cases:
-                with self.subTest(case):
-                    r = self.bash(probe, cwd=tmp, HART_CACHE_DIR=str(base))
-                    self.assertEqual((r.returncode, r.stdout.split()), (0, want), r.stderr)
-            (Path(tmp) / "b" / "scan-boundaries").mkdir()
-            self.assertEqual(self.bash(probe, cwd=tmp, HART_CACHE_DIR=str(Path(tmp) / "b")).stdout.split()[0], "cold")
-
-    def test_check_sh_reads_the_static_mode_when_make_static_runs_it(self):
-        text = (ROOT / "factory/check.sh").read_text(encoding="utf-8")
-        self.assertIn('step_timings_run_mode "$ROOT" "${CHECK_VIA:-}"', text)
-
     def test_check_sh_jobs_take_the_mode_check_sh_read_as_it_started(self):
         with tempfile.TemporaryDirectory() as tmp:
             jobs, log, full = Path(tmp) / "jobs", Path(tmp) / "log.tsv", Path(tmp) / "full"
