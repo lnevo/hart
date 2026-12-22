@@ -90,7 +90,7 @@ class Baseline(Repo):
                 self.assertEqual(self.problems(), [])
 
     def test_a_deploy_phase_call_times_a_job(self) -> None:
-        for text in (TIMED_DEPLOY, TIMED_DEPLOY_COMMON):
+        for text in (TIMED_DEPLOY, TIMED_DEPLOY_COMMON, "if x; then deploy_phase a\nfi\n", "  deploy_phase\n"):
             with self.subTest(text=text):
                 self.write("c.sh", text)
                 self.assertEqual(self.problems(), ["c: records step timings now; take it off unprofiled"])
@@ -100,6 +100,11 @@ class Baseline(Repo):
             'source "$REPO/tools/hosts/deploy/timing.sh"\n',
             "# Each phase is a row (deploy_phase, timing.sh)\n",
             "deploy_phases=3\n",
+            "deploy_phase=3\n",
+            'deploy_phase() {\n  :\n}\n',
+            'echo "deploy_phase"\n',
+            "x=1  # timing via deploy_phase later\n",
+            "deploy_phase_end 0\n",
         ):
             with self.subTest(text=text):
                 self.write("c.sh", text)
