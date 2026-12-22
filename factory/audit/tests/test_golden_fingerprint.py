@@ -16,6 +16,7 @@ from typing import Any
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.layout.devices  # noqa: E402
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -87,7 +88,10 @@ class FingerprintTest(Case):
 
     def test_a_view_entry_follows_the_devices_csvs_and_the_naming_code(self) -> None:
         new = fingerprint(**{"preferences.json": "f2"})
-        for path in ("jmri/layouts/hart/data/devices_field.csv", "tools/hartlib/src/hartlib/layout/track_names.py"):
+        for path in (
+            hartlib.layout.devices.field_path().relative_to(ROOT).as_posix(),
+            "tools/hartlib/src/hartlib/layout/track_names.py",
+        ):
             lines, _ = self.pair(fingerprint(), new, (path,))
             self.assertEqual([], lines, path)
 
