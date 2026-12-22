@@ -61,6 +61,7 @@
     { series: null, pr: 3058, ts: "2026-12-22T16:40:08Z", why: "R82 ruling in the docs; no time moved" },
     { series: null, pr: 3057, ts: "2026-12-22T16:43:13Z", why: "timings log stays in the main checkout; cold or warm read from the real cache; no time moved" },
     { series: null, pr: 3061, ts: "2026-12-22T17:20:23Z", why: "make static logs cold or warm from its own scan caches; no time moved" },
+    { series: "pr-journey", pr: 3078, ts: "2026-12-22T19:23:15Z", why: "the journey page counts merged PRs from the first make ready to the merge; make land returns at the merge and a try counts only failed ones" },
     { series: "panels-cold", pr: 3054, ts: "2026-12-22T15:58:26Z", why: "make panels draws the three-level panel once: cold 192 s to 54 s" },
     /* The older changes the fixed comparisons cut at (MARKS); a newer row of the same series is the cut. */
     { series: "ci-pr-full", pr: 2607, ts: "2026-12-14T18:41:24Z", why: "CI caches installed packages and warms the report cards cache" },
@@ -77,7 +78,9 @@
   /* The cut of a series (or "id:kind", or "station:name") at a time: its newest row not later than then, or null. */
   function cutFor(id, kind, at) {
     const now = at == null ? Date.now() : at;
-    const keys = kind ? [id + ":" + kind, id] : [id];
+    /* A cold or warm split of ci-pr-full counts from the cuts of ci-pr-full. */
+    const base = id.replace(/^(ci-pr-full)-(warm|cold)$/, "$1");
+    const keys = kind ? [id + ":" + kind, id] : base === id ? [id] : [id, base];
     for (const key of keys) {
       const hit = CUTS.filter(c => c.series === key && Date.parse(c.ts) <= now).sort((a, b) => Date.parse(b.ts) - Date.parse(a.ts))[0];
       if (hit) return hit;
@@ -190,6 +193,12 @@
 
   /* A series id, or one of the two path series made from ci-pr: ci-pr-full and ci-pr-docs (docs and light). */
   function series(id) {
+    /* ci-pr-full by the cache state its run was tagged with (point value 4): "ci-pr-full-warm" and "ci-pr-full-cold". */
+    const mode = /^ci-pr-full-(warm|cold)$/.exec(id);
+    if (mode) {
+      const full = series("ci-pr-full");
+      return full ? Object.assign({}, full, { id, points: full.points.filter(p => p[3] === mode[1]) }) : null;
+    }
     if (id === "ci-pr-full" || id === "ci-pr-docs") {
       if (!rawSeries("ci-pr")) return null;
       const full = id === "ci-pr-full";
@@ -559,6 +568,24 @@
     return x ? Object.assign(x, { since: c ? c.pr : null }) : null;
   }
 
+  /* One merged pull request each: seconds from the PR's first make ready start to its merge (land-total point), and its tries.
+     The first start is the "first" value of the PR's passed tries in ready-attempts, which the make ready log writes as first=
+     (failed tries and waits are inside it). A PR whose tries carry none (older rows) is left out and counted in skipped. */
+  function prJourneys(from, to) {
+    const land = series("land-total"), tries = series("ready-attempts");
+    const out = { rows: [], skipped: 0 };
+    (land ? land.points : []).forEach(m => {
+      const end = Date.parse(m[0]), pr = m[2];
+      if (typeof pr !== "number" || end < from || end > to) return;
+      const mine = (tries ? tries.points : []).filter(p => p[3] === pr && Date.parse(p[0]) <= end);
+      const firsts = mine.map(p => Date.parse(p[5])).filter(t => !Number.isNaN(t));
+      if (!firsts.length) { if (mine.length) out.skipped++; return; }
+      const n = Math.max(...mine.map(p => (p[4] == null ? 0 : p[4])));
+      out.rows.push({ pr, secs: (end - Math.min(...firsts)) / 1000, tries: n || null });
+    });
+    return out;
+  }
+
   /* Per UTC day of one population: [{day (ms), n, median, q1, q3, p90}], oldest first, over the points from one time to another.
      A wait kind picks the points of the "waits" series by their third value. */
   function dailySpread(id, from, to, kind) {
@@ -656,7 +683,7 @@
 
   window.HartBuildTimes = {
     GOLDEN_STEPS, goldenSteps, PLATFORMS, setPlatform, platformLabel, noData, hostOf, platform: () => state.platform, RANGES, ROWS, MIN_N, SAMPLE, CLEAN_START, CHECKS_CHANGE, CLEAN_LABEL, load, series, stat, steps, cpuStat, measures, tile, line, wall, sec, prSplit, recorded, outcomes, rows, event, fmt, dateLabel,
-    MARKS, CUTS, cutFor, figure, BASE_LABEL, MAIN_MIXED, mainStopped, span, spread, dailySpread, comparisons,
+    MARKS, CUTS, cutFor, figure, prJourneys, BASE_LABEL, MAIN_MIXED, mainStopped, span, spread, dailySpread, comparisons,
     feed: () => state.feed,
     onLoad: fn => { state.listeners.push(fn); },
     ready: load()
