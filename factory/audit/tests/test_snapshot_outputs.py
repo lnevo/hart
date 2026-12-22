@@ -495,6 +495,8 @@ class PublicPageSources(unittest.TestCase):
         index_source = {
             "www/**/*.html",
             "www/data/gallery.json",
+            "www/data/chartiers-lineage.json",
+            "www/data/plants-lineage.json",
             "wiki/rulings.toml",
             "jmri/layouts/hart/output/tables.xml",
         }
