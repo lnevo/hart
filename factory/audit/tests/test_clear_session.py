@@ -362,13 +362,16 @@ class Clear(Base):
         self.assertEqual(clear_session.clear("hart-7a", False, self.world, timeout=2), 1)
         self.assertIn("no 'cleared' line for hart-7a", self.out[-1])
 
-    def test_unseen_clear_leaves_the_marker_spendable(self) -> None:
-        # why: a 'typing' flag left behind would let every later tool call through without spending the marker
+    def test_unseen_clear_queued_behind_a_turn_keeps_the_recap(self) -> None:
+        # why: a /clear typed into a busy turn runs when that turn ends; a tool call before then must not spend it
         self.make_ready()
         self.assertEqual(clear_session.clear("hart-7a", False, self.world, timeout=2), 1)
-        self.assertNotIn("typing", self.marker())
-        self.assertIn("ready marker spent (Bash ran after it)", clear_session.spend("Bash", self.world))
-        self.assertEqual(clear_session.recap({"source": "clear", "session_id": NEW}, self.world), "")
+        self.assertIn("typing", self.marker())
+        self.assertIn("/clear was typed before Bash ran", clear_session.spend("Bash", self.world))
+        self.assertNotIn("why", self.marker())
+        self.log_cleared()  # why: the turn ends and the queued /clear runs
+        self.assertIn("Recap from before /clear", clear_session.recap({"source": "clear", "session_id": NEW}, self.world))
+        self.assertTrue(self.marker()["used"])
 
     def test_failed_type_leaves_the_marker_spendable(self) -> None:
         self.make_ready()

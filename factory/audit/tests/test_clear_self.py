@@ -151,12 +151,14 @@ class Wait(SelfBase):
         self.assertEqual(self.run_wait(), 0)
         self.assertIn("/clear was typed before Bash ran", lines[0])
 
-    def test_an_unseen_clear_from_the_waiter_leaves_the_marker_spendable(self) -> None:
-        # why: type_clear returns 1 with no exception, so give_up never runs; 'typing' must still go
+    def test_an_unseen_clear_from_the_waiter_keeps_the_recap_for_the_queued_clear(self) -> None:
+        # why: a turn started after the idle check holds the typed /clear past SIGNAL_TIMEOUT; it runs when the turn ends
         self.make_ready()
         self.assertEqual(self.run_wait(), 1)
         self.assertEqual(self.fake.typed, ["/clear"])
-        self.assertIn("ready marker spent (Bash ran after it)", clear_session.spend("Bash", self.world))
+        self.assertIn("/clear was typed before Bash ran", clear_session.spend("Bash", self.world))
+        self.log_cleared()
+        self.assertIn("Recap from before /clear", clear_session.recap({"source": "clear", "session_id": NEW}, self.world))
 
     def test_a_turn_that_ends_right_after_clear_self_is_cleared(self) -> None:
         self.assertEqual(clear_session.spend("Bash", self.world), "")  # why: the clear-self call's own PreToolUse

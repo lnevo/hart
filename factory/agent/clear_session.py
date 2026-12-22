@@ -479,15 +479,17 @@ def type_clear(t: Typing, w: World, timeout: float) -> int:
     write_json(marker_path(pid, w.env), {**(read_json(marker_path(pid, w.env)) or {}), "typing": since.isoformat()})
     try:
         iterm(tty, "type", w, "/clear")
-        seen = wait_for(lambda: cleared_line(reg_name, since, w), w, timeout)
-        after = wait_for(lambda: settled(pid, w), w, RECAP_WAIT) if seen else None
-    finally:
+    except Refused:
         untype(pid, since.isoformat(), w)
+        raise
+    seen = wait_for(lambda: cleared_line(reg_name, since, w), w, timeout)
+    after = wait_for(lambda: settled(pid, w), w, RECAP_WAIT) if seen else None
     resumed = bool(after and after.get("used")) and resume(tty, w, title)
     if not seen:
         w.out(
             f"typed /clear into {what}; no 'cleared' line for {reg_name} in the session events log in {timeout:.0f} s:"
-            " '/clear' may be sitting unsent on its input line; look at the tab and press Return or clear the line"
+            " it may wait behind a running turn or sit unsent on its input line; look at the tab. Tool calls no longer"
+            " spend the marker, so after clearing the line run make clear-ready again"
         )
         return 1
     if not after or not after.get("used"):
@@ -506,7 +508,8 @@ def type_clear(t: Typing, w: World, timeout: float) -> int:
 
 
 def untype(pid: int, stamp: str, w: World) -> None:
-    # why: a failed type or an unseen or recap-less /clear must not leave 'typing', which stops spend() for the TTL
+    # why: only a /clear that was never typed drops 'typing'; an unseen one may be queued behind a running turn,
+    # and a tool call in that turn must not spend the marker it will need (the marker's TTL still bounds it)
     marker = read_json(path := marker_path(pid, w.env))
     if marker and marker.get("typing") == stamp and not marker.get("used"):
         write_json(path, {k: v for k, v in marker.items() if k != "typing"})
