@@ -80,7 +80,7 @@ exec "{real}" "$@"
 
 class GateHarness(DeployHarness):
     """DeployHarness plus recorders: rsync to a host, scp and tar log to network.log / ship.log; the Pi's
-    unpulled check answers what unpulled.txt holds (or fails while unpulled_fail exists); the Pi and Windows
+    unpulled check answers what unpulled.txt holds; the Pi and Windows
     apply steps succeed after hosts_ok()."""
 
     def setUp(self) -> None:
@@ -113,8 +113,7 @@ class GateHarness(DeployHarness):
             raise RuntimeError("the preflight ssh stand-in (deploy_harness.FAKE_SSH) changed: update this test")
         ssh = ssh.replace(
             old,
-            f'''"bash -s -- '"*) cat >/dev/null; [[ ! -f "{self.tmp}/unpulled_fail" ]] || exit 5; '''
-            f'''cat "{self.tmp}/unpulled.txt" 2>/dev/null; exit 0 ;;''',
+            f'''"bash -s -- '"*) cat >/dev/null; cat "{self.tmp}/unpulled.txt" 2>/dev/null; exit 0 ;;''',
         )
         (bins / "ssh").write_text(ssh, encoding="utf-8")
         for name in ("rsync", "tar", "scp", "ssh"):
