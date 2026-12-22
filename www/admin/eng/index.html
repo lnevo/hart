@@ -2012,7 +2012,7 @@ function periodRows(per) {
   const rows = [];
   let t = 0;
   JOURNEY.forEach(s => {
-    const x = got[s.id], row = { kind: x ? "" : "none", mp: s.mp, name: s.name, step: s.id, cmp: s.series, x, side: !!s.side, par: !!s.side, first: s.id === "main" };
+    const x = got[s.id], row = { kind: x ? "" : "none", mp: s.mp, name: s.name, step: s.id, cmp: s.series, x, side: !!s.side, out: !!s.out, par: !!s.side, first: s.id === "main" };
     if (x) {
       row.l = Math.round(x.median);
       row.note = x.worked ? "worked out" : s.out ? "not counted: run by hand" : s.side || "";
@@ -2054,14 +2054,14 @@ function prJourneys(from, to) {
   });
   return out;
 }
-function mergedToLive(from) {
+function mergedToLive(from, to) {
   const merges = (BT.series("land-total") || { points: [] }).points.map(p => Date.parse(p[0])).sort((a, b) => a - b);
   const hosts = [["Website", ["deploy-site"]], ["Pi", ["deploy-pi", "deploy-pi-win"]], ["Windows", ["deploy-windows", "deploy-pi-win"]]];
   return hosts.map(([name, ids]) => {
     const secs = [];
     ids.forEach(id => ((BT.series(id) || { points: [] }).points).forEach(p => {
       const end = Date.parse(p[0]), began = end - p[1] * 1000;
-      if (end < from) return;
+      if (end < from || end > to) return;
       const m = merges.filter(t => t <= began).pop();
       if (m != null && began - m < 3600000) secs.push((end - m) / 1000);
     }));
@@ -2076,7 +2076,7 @@ function headlineTimes(view, clean) {
   const one = known.filter(j => j.tries === 1).length;
   const actual = med && med.n ? `actual median ${mss(med.median)} · ${med.n} merged` : "actual median: no rows yet";
   const share = known.length ? `${one} of ${known.length} needed one try` : "one-try share: no rows yet";
-  const live = mergedToLive(from).map(h => `<small>${esc(h.name)}: ${h.n ? `median ${mss(h.median)}, best ${mss(h.best)} · n ${h.n}` : "no rows yet"}</small>`).join("");
+  const live = mergedToLive(from, view.to).map(h => `<small>${esc(h.name)}: ${h.n ? `median ${mss(h.median)}, best ${mss(h.best)} · n ${h.n}` : "no rows yet"}</small>`).join("");
   return `<small>Request to merged</small><b>${mss(clean)}</b><small>clean pass</small><small>${actual}</small><small>${share}</small>` +
     `<small class="trace-gap">Merged to live (since ${cut && view.to === Infinity ? "#" + cut.pr : esc(dayLabel(view.from))})</small>${live}`;
 }
@@ -2113,7 +2113,7 @@ function renderTrace() {
   document.getElementById("trace-crumb").innerHTML = '<button type="button" aria-pressed="true">All Steps</button><span class="push">Pick a stop above, or a row for its details</span>';
   const len = r => r.l;
   /* Where the time went: a change with a wait or a failed gate says so; otherwise the three longest steps. */
-  const timed = rows.filter(r => r.l != null && r.kind !== "gap" && r.kind !== "none");
+  const timed = rows.filter(r => r.l != null && r.kind !== "gap" && r.kind !== "none" && !r.side && !r.out);
   const wait = rows.find(r => r.kind === "wait"), gates = rows.filter(r => r.cmp === "ready-golden-build" && r.kind !== "fail"), failedGate = rows.find(r => r.kind === "fail");
   let why;
   if (!per && wait && gates.length) {
