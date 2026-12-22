@@ -1,0 +1,4 @@
+column,description,type,required,key,refs,values
+id,"A series id the build-times feed writes, once in the file; the row order is the feed order.",str,yes,yes,,
+ci_job,The name of the check.yml job whose duration is this series; empty for any other series.,str,,,,
+label,The series label of a ci_job row; other series get theirs in build_times_feed.py describe().,str,,,,

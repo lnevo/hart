@@ -1,0 +1,32 @@
+id,ci_job,label
+ci-pr,,
+ci-time,,
+ci-main,,
+ci-shard-1,,
+ci-shard-2,,
+ci-shard-3,,
+ci-guards,,
+ready-total,,
+ready-wait,,
+ready-tests,,
+ready-checks,,
+ready-golden,,
+panels-warm,,
+panels-cold,,
+static-warm,,
+static-cold,,
+ci-pr-runs,,
+ci-pr-wall,,
+ci-pr-slowest-shard,,
+ci-pr-queue-wait,,
+ready-attempts,,
+ready-golden-build,,
+waits,,
+ci-plan,plan,CI plan job (path gate)
+ci-report-cards,report-cards,CI report-cards job
+ci-habits,habits,CI habits job
+ci-docs-light,docs-light,CI docs-light job (docs and light PRs)
+ci-schematic-warm,schematic-warm,CI schematic-warm job (cold schematic cache)
+ci-trim,trim,CI trim job
+land-total,,
+docs-checks,,

@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import os
 import re
@@ -51,14 +52,7 @@ JOB_DAYS = 14
 EVENT_PRS = {2773: "CI", 2782: "CI"}
 JOB_NAME = re.compile(r"check shard (\d)/3|guards$")
 # why: the other jobs of check.yml, by exact name, each its own series (the shards and guards keep their own ids above)
-CI_JOBS = {
-    "plan": ("ci-plan", "CI plan job (path gate)"),
-    "report-cards": ("ci-report-cards", "CI report-cards job"),
-    "habits": ("ci-habits", "CI habits job"),
-    "docs-light": ("ci-docs-light", "CI docs-light job (docs and light PRs)"),
-    "schematic-warm": ("ci-schematic-warm", "CI schematic-warm job (cold schematic cache)"),
-    "trim": ("ci-trim", "CI trim job"),
-}
+CI_JOBS: dict[str, tuple[str, str]] = {}  # why: check.yml job name -> (series id, label), from the ci_job rows of build_times_series.csv
 # why: series whose whole history is computed from the log on every build, so an earlier wrong point does not stay
 REBUILT = ("docs-checks",)
 HOSTS = ("mac", "windows", "cloud")  # why: the step-timings log's via column once lane T1 fills it; rows written before it hold other words (ready, static, check.sh) or nothing
@@ -829,29 +823,15 @@ def describe(sid: str) -> tuple[str, str]:
     return f"Make {sid.split('-')[0]}, " + sid.split("-")[1], "local log"
 
 
-SERIES_IDS = (
-    "ci-pr",
-    "ci-time",
-    "ci-main",
-    "ci-shard-1",
-    "ci-shard-2",
-    "ci-shard-3",
-    "ci-guards",
-    "ready-total",
-    "ready-wait",
-    "ready-tests",
-    "ready-checks",
-    "ready-golden",
-    "panels-warm",
-    "panels-cold",
-    "static-warm",
-    "static-cold",
-    *ATTEMPT_SERIES,
-    "waits",
-    *(v[0] for v in CI_JOBS.values()),
-    "land-total",
-    "docs-checks",
-)
+def _series_table() -> tuple[str, ...]:
+    # why: the feed's series ids in order (hand-kept, build_times_series.columns.csv describes it); a row with a ci_job is that job's series
+    with Path(__file__).with_name("build_times_series.csv").open(encoding="utf-8", newline="") as table:
+        rows = list(csv.DictReader(table))
+    CI_JOBS.update({r["ci_job"]: (r["id"], r["label"]) for r in rows if r["ci_job"]})
+    return tuple(r["id"] for r in rows)
+
+
+SERIES_IDS = _series_table()
 
 
 def earlier_points(out: Path) -> tuple[dict[str, list], dict[str, list]]:
