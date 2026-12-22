@@ -775,6 +775,7 @@ text = "The report cards show the current state as measured: no lift, floor or r
 scope = ["docs/report-cards/**"]
 enforcer = [
   "tool:factory/agent/report_cards_v2.py",
+  "test:factory/audit/tests/test_report_cards_v2.py::Verify::test_a_point_with_a_scaled_block_fails_on_any_card",
 ]
 why = "Owner D1221-e3ce (report card simplification, option A) and D1221-c49b: a card is the weighted mean of its areas as measured, with nothing added. The lift, the rescale and the clean-baseline floor are gone from the scorer; a rubric change writes its own label on the card's history (wiki/report-cards.md) and the points before it stay as recorded. R59 is the PR gate: a card a letter below its base needs a drops.csv row."
 motive = "owner"
@@ -796,6 +797,7 @@ enforcer = [
   "test:factory/audit/tests/test_report_cards_adjust.py::Points::test_a_hand_written_point_without_provenance_fails",
   "test:factory/audit/tests/test_report_cards_adjust.py::Points::test_grandfathered_history_before_the_rule_passes",
   "test:factory/audit/tests/test_report_cards_adjust.py::Points::test_a_new_point_back_dated_before_the_rule_fails",
+  "test:factory/audit/tests/test_report_cards_adjust.py::Points::test_a_hand_written_adjust_point_fails_verify_on_any_card",
   "test:factory/audit/tests/test_report_cards_adjust.py::Points::test_measure_never_reads_agent_answers_under_any_ux_rubric",
   "test:factory/audit/tests/test_workflows_rescore.py::Rescore::test_no_agent_judges_a_card_and_record_writes_every_point",
 ]

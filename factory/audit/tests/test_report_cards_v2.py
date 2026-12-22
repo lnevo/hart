@@ -122,31 +122,13 @@ class Verify(unittest.TestCase):
         got["categories"][0]["scores"][-1]["scaled"] = {"factor": factor, "from": was}
         return got
 
-    def test_a_scaled_point_is_verified_from_its_kept_measures_times_its_factor(self) -> None:
-        self.assertEqual(v2.verify(self.scaled(8.53, 9.0), self.kept), [])
-
-    def test_a_scaled_point_whose_value_is_not_from_times_factor_fails(self) -> None:
-        self.assertIn("scaled from 9.0 by 0.9478 gives 8.53", v2.verify(self.scaled(8.6, 9.0), self.kept)[0])
-
-    def test_a_scaled_point_whose_from_the_kept_measures_do_not_give_fails(self) -> None:
-        self.assertIn("stored 9.1", v2.verify(self.scaled(8.625, 9.1), self.kept)[0])
-
-    def test_a_scaled_v1_point_is_checked_for_its_arithmetic_only(self) -> None:
-        good = {"date": "2026-12-07", "value": 7.582, "scaled": {"factor": 0.9478, "from": 8.0}}
-        bad = {**good, "value": 8.0}
-        no_factor = {"date": "2026-12-07", "value": 8.0, "scaled": {"from": 8.0}}
-        cats = [{"id": "ux", "scores": [good, bad, no_factor]}]
-        got = v2.verify({"categories": cats}, self.kept)
-        self.assertEqual(2, len(got))
-        self.assertIn("ux 2026-12-07: stored 8.0, scaled from 8.0", got[0])
-        self.assertIn("needs a factor", got[1])
-
-    def test_a_point_scaled_for_a_rubric_that_is_not_kept_fails(self) -> None:
-        got = self.scaled(8.53, 9.0)
-        got["categories"][0]["scores"][-1]["scaled"]["rubric"] = "0123456789ab"
-        self.assertIn("scaled for rubric 0123456789ab, which is not kept", v2.verify(got, self.kept)[0])
-        got["categories"][0]["scores"][-1]["scaled"]["rubric"] = self.prov["rubric"]
-        self.assertEqual([], v2.verify(got, self.kept))
+    def test_a_point_with_a_scaled_block_fails_on_any_card(self) -> None:
+        # why: R64 (D1221-e3ce): no rescale, so a factor, a from value or a rubric on a point never makes it pass
+        for card in ("data", "code"):
+            with self.subTest(card=card):
+                got = self.scaled(8.53, 9.0)
+                got["categories"][0]["id"] = card
+                self.assertIn("a scaled point", " ".join(v2.verify(got, self.kept)))
 
     def test_a_point_is_added_at_the_end_of_its_card(self) -> None:
         text = '{"categories": [\n    {\n      "id": "data",\n      "scores": [\n        {"value": 1}\n      ],\n'

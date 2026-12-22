@@ -111,9 +111,15 @@ class Points(unittest.TestCase):
         }
         self.assertEqual(dict(adjust.read_history().items()), got)
 
-    def test_a_point_marked_adjust_with_no_record_fails_verify(self) -> None:
-        self.write([self.base, {"date": "2026-12-15", "value": 9.5, "label": "x", "method": "adjust"}])
-        self.assertIn("method adjust with no adjusted record", " ".join(self.verify()))
+    def test_a_hand_written_adjust_point_fails_verify_on_any_card(self) -> None:
+        # why: R65 (D1221-e3ce): there is no hand adjustment, however well formed the point is
+        adj = {"from": 9.0, "by": 0.5, "reason": "r", "rubric": self.prov["rubric"],
+               "base": {"date": "2026-12-14", "provenance": {k: self.prov[k] for k in ("commit", "measures", "rubric")}}}  # fmt: skip
+        point = {"date": "2026-12-15", "value": 9.5, "label": "x", "method": "adjust", "adjusted": adj}
+        for card in ("data", "code"):
+            with self.subTest(card=card):
+                self.write([self.base, point], card=card)
+                self.assertIn("an adjustment; every point comes from", " ".join(self.verify()))
 
     def test_measure_never_reads_agent_answers_under_any_ux_rubric(self) -> None:
         rubric = v2.load(v2.ROOT / "factory/agent/report_cards_v2.toml")[0]

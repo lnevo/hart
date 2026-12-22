@@ -314,22 +314,6 @@ def record_points(
     return Recorded(done, drops)
 
 
-def unscaled(s: Mapping[str, Any], where: str, kept: Path = KEPT) -> tuple[float | None, str | None]:
-    if "scaled" not in s:
-        return s["value"], None
-    try:
-        factor, was = float(s["scaled"]["factor"]), float(s["scaled"]["from"])
-    except (KeyError, TypeError, ValueError) as err:
-        return None, f"{where}: scaled needs a factor and a from value: {err}"
-    # why: a rescale names the rubric that caused it (D1213-d0cd A), and that rubric must be kept
-    by = s["scaled"].get("rubric")
-    if by and not (kept / "rubrics" / f"{by}.toml").is_file():
-        return None, f"{where}: scaled for rubric {by}, which is not kept under {kept / 'rubrics'}"
-    if round(was * factor, 3) != s["value"]:
-        return None, f"{where}: stored {s['value']}, scaled from {was} by {factor} gives {round(was * factor, 3)}"
-    return was, None
-
-
 def verify(
     scores: Mapping[str, Any],
     kept: Path = KEPT,
@@ -340,11 +324,11 @@ def verify(
     for cat in scores.get("categories", []):
         for i, s in enumerate(cat["scores"]):
             where = f"{cat['id']} {s.get('date')}"
-            # why: a point scored under an earlier rubric is rescaled to the new one (Website UX, ux-1 to ux-2)
-            was, problem = unscaled(s, where, kept)
-            if problem:
-                problems.append(problem)
+            # why: R64 (D1221-e3ce): no rescale; a point carrying a scaled block is not a measured one
+            if "scaled" in s:
+                problems.append(f"{where}: a scaled point; the cards show the value as measured, no rescale (R64)")
                 continue
+            was = s["value"]
             # why: R65: a point comes from a script, is a recorded one-off adjustment or is pinned history
             problems += adjust.untraced(adjust.Seen(cat["id"], s, float(was or 0.0), cat["scores"][:i]), kept, left)
             if s.get("method") != "v2":

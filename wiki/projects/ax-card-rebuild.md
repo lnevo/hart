@@ -86,7 +86,7 @@ Code impact: `score()` computes each card from flat measures in one pass. A comp
 ## Constraints
 
 - R65: every point is scripted. This plan's opinions never enter a value.
-- R64: a metric change needs a baseline plan agreed with the owner before it lands. Rescale and the R64 test lift a card that falls under its floor, so a lift would hide the new AX value, which will be well under A+.
+- R64 (reworded 2026-12-22, D1221-e3ce): the cards show the state as measured, with no lift, floor or rescale; a change of metric is labelled on the card's history and earlier points stay as recorded. So the new AX value shows as measured, well under A+, and the label says why it moved.
 - R59: a floor is the letter held at the clean baseline tag. A rebuilt card has no value at that tag, so its floor needs an owner ruling.
 - Owner code freeze: the build waits until after the audit fixes unless the owner says otherwise. This plan is docs only and changes no code and no score.
 
