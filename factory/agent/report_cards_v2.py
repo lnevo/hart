@@ -78,7 +78,7 @@ def score(measures: Mapping[str, float], rubric: Mapping[str, Any]) -> dict[str,
         # why: a measure that did not run must not lift the card by leaving its area out of the mean
         incomplete = sorted(k for a in areas for k in a["not_measured"])
         raw = weighted_mean(scored, weight) if scored and not incomplete else None
-        value = None if raw is None else min(raw + lift(rubric, card), 10.0)
+        value = None if raw is None else min(raw, 10.0)
         letter = report_cards_page.letter(value, 10) if value is not None else "incomplete"
         cards[card] = {"value": value, "raw": raw, "letter": letter, "areas": areas, "incomplete": incomplete}
     return cards
@@ -118,8 +118,12 @@ def breakdown(card: str, got: Mapping[str, Any], rubric: Mapping[str, Any]) -> d
                 "measures": rows,
             }
         )
-    keys = ("value", "raw", "letter", "incomplete")
-    return {**{k: done[k] for k in keys}, "lift": lift(rubric, card), "areas": areas}
+    keys = ("raw", "letter", "incomplete")
+    # why: a kept rubric from before D1221-e3ce may carry [options.lift]; the stored point was scored with it added
+    up = lift(rubric, card)
+    value = None if done["value"] is None else min(done["value"] + up, 10.0)
+    letter = done["letter"] if value is None else report_cards_page.letter(value, 10)
+    return {**{k: done[k] for k in keys}, "value": value, "letter": letter, "lift": up, "areas": areas}
 
 
 def lift(rubric: Mapping[str, Any], card: str) -> float:
@@ -462,7 +466,8 @@ def verify(
             if card is None:
                 problems.append(f"{where}: {cat['id']} is not one of the v2 cards {CARDS}")
                 continue
-            value = card["value"]
+            # why: a point recorded under a rubric with [options.lift] (R64, before D1221-e3ce) was scored with it added
+            value = None if card["value"] is None else min(card["value"] + lift(rubric, cat["id"]), 10.0)
             if value is None or round(value, 3) != was:
                 problems.append(f"{where}: stored {was}, the kept measures and rubric give {value}")
             if "rebaseline" in s:

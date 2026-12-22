@@ -239,6 +239,15 @@ class Gate(unittest.TestCase):
         self.assertIn("project 9.250 -> 9.200", out)
         self.assertNotIn("fell", out)
 
+    def test_a_card_that_falls_from_a_plus_to_a_is_refused_under_a_rubric_with_no_lift(self) -> None:
+        # why: the card and the area are the real mean, nothing added: Pages 9.7 to 9.45 takes the card 9.7 to 9.575
+        self.assertNotIn("lift", gate.v2.load()[0].get("options", {}))
+        self.floors({"broken_md_links": 0.3, "stale_project_pages": 0.3})
+        self.head({"broken_md_links": 0.3, "stale_project_pages": 0.55})
+        code, out = self.run_gate()
+        self.assertEqual(1, code, out)
+        self.assertIn("project fell 9.700 -> 9.575 (floor 9.6)", out)
+
     def test_an_area_under_its_floor_is_refused_while_the_card_rises(self) -> None:
         self.floors({"broken_md_links": 0.5, "stale_project_pages": 1})
         self.head({"broken_md_links": 0.8, "stale_project_pages": 0.5})

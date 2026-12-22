@@ -146,41 +146,6 @@ class Points(unittest.TestCase):
         self.assertEqual([], done.points)
         self.assertEqual((8.75, 9.0), (done.drops[0].value, done.drops[0].last))
 
-    def rescale_under(self, lift: str, seams: float) -> list[str]:
-        path = self.dir / "r2.toml"
-        path.write_text(rt.RUBRIC + "[data.Seams]\nseams = [[0, 10], [10, 0]]\n" + lift, encoding="utf-8")
-        rubric, digest = v2.load(path)
-        measured = rt.got(0.8)
-        measured["measures"]["machine"]["seams"] = seams
-        cards = {"data": v2.score(v2.flat(measured), rubric)["data"]}
-        rec = {**measured, "provenance": v2.provenance(measured, digest), "cards": cards}
-        with (
-            mock.patch.object(v2, "RUBRIC", path),
-            mock.patch.object(v2.tables, "refresh", return_value=[]),
-            mock.patch.object(v2.cadence, "off_main", return_value="a test tree"),
-            mock.patch.object(v2, "date") as day,
-        ):
-            day.today.return_value = date(2026, 12, 17)
-            return v2.rescale(rec, "new areas", ["data"])
-
-    def test_a_rescale_takes_its_floor_and_high_from_the_scripted_points(self) -> None:
-        v2.adjusted(self.ask(to=9.8))
-        # why: seams 4 scores 6, so the new rubric measures (8 + 10 + 6) / 3 = 8.0; the floor is 9.0's (A-), not 9.8's
-        self.assertEqual(["data 8.0: its floor is 9.0; set [options.lift] data = 1.0"], self.rescale_under("", 4))
-        # why: lifted to 9.0, the card equals its scripted high, so nothing is scaled toward the adjusted 9.8
-        said = self.rescale_under("[options.lift]\ndata = 1.0\n", 4)
-        self.assertEqual(["data 9.0: equal to its series high, no point"], said)
-        self.assertEqual([9.0, 9.8], [p["value"] for p in self.series()])
-
-    def test_an_adjustment_scaled_by_a_rescale_still_verifies(self) -> None:
-        self.record(rt.got(0.9))  # why: Drift 9.0 and Keys 10.0 give 9.5, floor 9.3
-        v2.adjusted(self.ask(to=9.8))
-        said = self.rescale_under("[options.lift]\ndata = 1.3\n", 4)
-        self.assertEqual(["data 9.3: earlier points scaled by 0.978947"], said)
-        adjusted = [p for p in self.series() if p["method"] == "adjust"][0]
-        self.assertEqual((9.594, 9.8), (adjusted["value"], adjusted["scaled"]["from"]))
-        self.assertEqual([], self.verify())
-
     def test_last_scripted_skips_adjustments_and_needs_one_scripted_point(self) -> None:
         points = [self.base, {"method": "adjust", "value": 9.5}, {"method": "adjust", "value": 9.6}]
         self.assertIs(self.base, adjust.last_scripted(points))

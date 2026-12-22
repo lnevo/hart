@@ -803,8 +803,6 @@ text = "The nightly scorer records the report card scores. A PR may not drop a s
 scope = ["docs/report-cards/**"]
 enforcer = [
   "tool:factory/agent/report_cards_v2.py",
-  "test:factory/audit/tests/test_report_cards_ratchet.py::Record::test_a_rubric_change_measured_under_the_floor_lands_at_the_floor_with_history_scaled",
-  "test:factory/audit/tests/test_report_cards_v2.py::Score::test_a_floor_lift_raises_the_card_only_and_every_area_keeps_its_real_value",
 ]
 why = "R59 is the floor itself, the letter cutoff each card and area holds at the clean baseline tag, and its PR gate; this row is the whole scoring rule: who records, what a small drop may do, and that a metric change needs the owner's baseline plan first"
 motive = "owner"
