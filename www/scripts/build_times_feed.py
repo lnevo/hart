@@ -665,9 +665,7 @@ def flow_series(rows: list[list[str]]) -> dict[str, list[list]]:
     return found
 
 
-DOCS_GAP = (
-    120  # why: rows of one docs-only make ready sit seconds apart; a longer gap, another worktree, or a step seen twice, starts a new run
-)
+DOCS_GAP = 120  # why: rows of one docs-only make ready sit seconds apart; a longer gap, another worktree, or a step seen twice, starts a new run
 
 
 def docs_series(rows: list[list[str]]) -> dict[str, list[list]]:
