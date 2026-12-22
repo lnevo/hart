@@ -169,6 +169,19 @@ print(json.dumps(sorted(out)))
         missed = [f for f in read if not any(globs.glob_match(f, p) for p in pats)]
         self.assertEqual(missed, [], "add these to the graph job's rows in factory/ci/unit_extra.csv")
 
+    def test_make_ready_writes_the_fingerprint_after_its_merge_and_commits_it(self) -> None:
+        root.use("factory/agent")
+        import ready_tools as tools
+
+        (step,) = [s for s in tools.REGENERATE if "factory/ci/map_draw_gate.py" in s.argv]
+        self.assertEqual(step.argv[1:], ("factory/ci/map_draw_gate.py", "--write-fingerprint"))
+        self.assertEqual(step.outputs, (GATE.FINGERPRINT.relative_to(ROOT).as_posix(),))
+        self.assertEqual(step.only_if_changed, "")
+
+    def test_a_merge_keeps_both_fingerprints_instead_of_a_conflict(self) -> None:
+        attrs = (ROOT / ".gitattributes").read_text(encoding="utf-8").splitlines()
+        self.assertIn("factory/ci/map_graph.sha256 merge=union", attrs)
+
     def test_main_exits_0_to_run_and_no_change_to_skip(self) -> None:
         for verdict, code in ((True, 0), (False, GATE.NO_CHANGE)):
             with self.subTest(verdict=verdict), mock.patch.object(GATE, "decide", return_value=(verdict, "why")):
