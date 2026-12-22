@@ -766,7 +766,6 @@ SERIES_IDS = (
     "static-warm",
     "static-cold",
     *ATTEMPT_SERIES,
-    *(row[0] for row in FLOW_ROWS),
     "waits",
 )
 
@@ -792,7 +791,7 @@ def build(out: Path, days: int, github: bool, log: Path | None, land: Path | Non
     fresh["waits"] = wait_points(rows, ci.get("ci-pr-queue-wait", []), land)
     cpu = cpu_series(rows)
     series = []
-    for sid in SERIES_IDS:
+    for sid in (*SERIES_IDS, *(row[0] for row in FLOW_ROWS)):  # why: the flow series come from FLOW_ROWS, not a second list
         label, source = describe(sid)
         # why: CI points are re-read from GitHub, local ones are kept from earlier builds when the log is not here
         width = 1 if sid in NET_SERIES else 3 if sid == "waits" else 2
