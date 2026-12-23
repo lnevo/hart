@@ -47,8 +47,10 @@ The advisor's CI plan (2026-12-22 15:04) and the JOB 46 replay of test selection
 | L18 | Cut to fit, the L13 method (D1222-11ba): the heavy test files no lane touched; rulings enforcers kept by name; the four files PR #3090 changes go last | process-engineer | #3110 | Merged; four files wait on #3090 |
 | L2b, L3b | Picker follow-ups and trusting gated records | | | Cancelled D1222-f722 |
 | L20 | Delete the test picker (D1222-f722, pick A): `changed_tests.py`, `make static TESTS=changed`, `needs_replay.py` and its reds list, with their tests; `green_tree.py` refuses gated records outright (no `TRUST_GATED`); main's push run stays the net after a gated PR | process-engineer | #3108 | Done |
-| L17 | The report-cards job runs only when its inputs change (D1222-11ba); R59 wording to match; high review | process-engineer | | Waiting on Mac capacity |
-| L20b | Delete `factory/ci/data_tests.py` and its tests (D1222-8b75); `unittest_command` moves into `unit_timings.py` | tool-fixer | | Waiting on Mac capacity |
+| L17 | The report-cards job runs only when its inputs change (D1222-11ba); R59 wording to match; high review | process-engineer | | Running |
+| L20b | Delete `factory/ci/data_tests.py` and its tests (D1222-8b75); `unittest_command` moves into `unit_timings.py` | tool-fixer | | Running |
+| L5a | `direction_breaks` reads the data folder when called (Chief Engineer's lane) | process-engineer | #3111 | Done |
+| L19 | `guards.sh` time broken down and cut (D1222-11ba) | process-engineer | #3107 | Done |
 
 L2, L3 and L5 all change `factory/ci/` and `check.yml`, so they run one after another.
 
