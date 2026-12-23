@@ -2168,7 +2168,7 @@ function renderTrace() {
     }
     mine.forEach(o => { bars += `<i class="ec-bar ec-ov" style="left:${pct(o.s0)};width:${pct(o.l)}" title="Current, ${esc(o.name)}: ${mss(o.s0)} to ${mss(o.s0 + o.l)}${o.s && o.s.detail ? ". " + esc(o.s.detail) : ""}"></i>`; });
     const none = r.kind === "none";
-    html += `<div class="ec-row ${r.kind}${r.par ? " parallel" : ""}${r.first ? " first" : ""}${cols}" role="row" data-r="${ri}">${cell("ec-mp", esc(r.mp))}<b class="ec-c ec-name" role="cell">${esc(r.name)}</b>${cell("ec-num", r.s0 == null ? "" : mss(r.s0))}${cell("ec-num", r.l == null ? (per && none ? `<span class="ec-only">${r.few ? "too few runs" : "no runs yet"}</span>` : "") : mss(r.l))}${num}<div class="ec-track" role="cell">${bars}</div></div>`;
+    html += `<div class="ec-row ${r.kind}${r.par ? " parallel" : ""}${r.first ? " first" : ""}${cols}" role="row" data-r="${ri}">${cell("ec-mp", esc(r.mp))}<b class="ec-c ec-name" role="cell">${esc(r.name)}</b>${cell("ec-num", r.s0 == null ? "" : mss(r.s0))}${cell("ec-num", r.l == null ? (per && none ? `<span class="ec-only">${r.few ? "too few runs" : (r.step === "github" && coldGap(per.to)) || "no runs yet"}</span>` : "") : mss(r.l))}${num}<div class="ec-track" role="cell">${bars}</div></div>`;
   });
   chart.style.setProperty("--ec-step", pct(300));
   chart.innerHTML = html;
@@ -2689,8 +2689,8 @@ function renderTimeline() {
   ((BT.feed() && BT.feed().events) || []).forEach(e => {
     const t = Date.parse(e.ts);
     if (t < d0 || t > now) return;
-    const x = L + ((t - d0) / DAY_MS) * step;
-    out += `<line x1="${x.toFixed(1)}" y1="${TOP}" x2="${x.toFixed(1)}" y2="${TOP + PLOT}" stroke="var(--danger)" stroke-width="1.5" stroke-dasharray="6 4"/><text x="${(x + 4).toFixed(1)}" y="${TOP + 11}" fill="var(--danger-text)" font-family="var(--font-mono)" font-weight="700" font-size="11.5"><title>${esc(e.label)} · affects ${esc(e.affects || "all")} series only</title>#${esc(e.pr)}</text>`;
+    const x = L + ((t - d0) / DAY_MS) * step, named = !String(e.label).startsWith("#");
+    out += `<line x1="${x.toFixed(1)}" y1="${TOP}" x2="${x.toFixed(1)}" y2="${TOP + PLOT}" stroke="var(--danger)" stroke-width="1.5" stroke-dasharray="6 4"/><text x="${(x + (named && x > R - 90 ? -4 : 4)).toFixed(1)}" y="${TOP + (named ? 26 : 11)}"${named && x > R - 90 ? ' text-anchor="end"' : ""} fill="var(--danger-text)" font-family="var(--font-mono)" font-weight="700" font-size="11.5"><title>${esc(e.label)} · affects ${esc(e.affects || "all")} series only</title>${named ? esc(e.label) : "#" + esc(e.pr)}</text>`;
   });
   /* The legend and the n per day. */
   lines.forEach((l, i) => {
@@ -2923,7 +2923,7 @@ html:root[data-theme=dark]{--chart-label-ink:var(--hq-06161a);--chart-line:var(-
 .ec-row.parallel :is(.ec-mp,.ec-name,.ec-only){color:var(--text)}
 html[data-theme=dark] .ec-row.parallel{background:transparent;box-shadow:inset 4px 0 var(--info)}
 .ec-row.first{border-top:1px solid var(--info-text)}
-.ec-only{white-space:nowrap;font:11px var(--font-mono);color:var(--text-muted)}
+.ec-only{white-space:normal;font:11px var(--font-mono);color:var(--text-muted)}
 .ec-key{display:flex;flex-wrap:wrap;gap:6px 18px;list-style:none;margin:0 0 6px;padding:0;font-size:13px;color:var(--text-soft)}
 .ec-key li{display:flex;align-items:center;gap:7px}
 .ec-key .ec-bar{position:static;width:26px;margin:0;height:10px}
