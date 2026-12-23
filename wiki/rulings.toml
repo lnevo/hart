@@ -104,8 +104,14 @@ id = "R10"
 date = "2026-11-18"
 kind = "safety"
 text = "As shipped: JMRI, CATS and vendor source stay as shipped. Fix our data or templates, never patch or wrap them; signal logic comes from stock JMRI discovery."
-scope = ["jmri/build/**", "jmri/scripts/**", "jmri/layouts/hart/scripts/**", "cats/**", "external/lcos-bridge/lcos/**", "external/lcos-bridge/reference/**"]
-enforcer = ["hook:.claude/hooks/edit_guard.py:edit-vendor", "judgment"]
+scope = ["jmri/build/**", "jmri/scripts/**", "jmri/layouts/hart/scripts/**", "cats/**", "external/lcos-bridge", "external/lcos-bridge/lcos/**", "external/lcos-bridge/reference/**", "jmri/layouts/hart/data/schematic/**", "jmri/layouts/hart/data/*.csv", "jmri/layouts/hart/data/tables_template.xml", "jmri/layouts/hart/data/new_locos.json", "jmri/layouts/hart/data/sts_jmri_ops_settings.json"]
+enforcer = [
+  "hook:.claude/hooks/edit_guard.py:edit-vendor",
+  "test:factory/audit/tests/test_lcos_standard.py::OverflowRuleTest::test_required_within_eight_is_ruling_16",
+  "test:jmri/build/schematic/tests/test_wiring_freeze.py::TheNodes::test_a_zone_is_an_area_on_any_level",
+  "test:tools/hartlib/src/hartlib/layout/tests/test_lcos_routes.py::Routes::test_a_node_is_a_radio_route",
+  "judgment",
+]
 why = "the hook stops edits to vendor source only; a patch to JMRI or CATS can take many forms, so reviews and the ADR hold the line"
 motive = "owner"
 adr = "ADR-034"
@@ -131,6 +137,7 @@ enforcer = [
   "tool:factory/agent/inflight.py",
   "test:factory/audit/tests/test_inflight.py::MakeTargets::test_wt_with_paths_prints_the_live_work_first_and_without_none",
   "test:factory/audit/tests/test_inflight.py::Briefs::test_build_and_fix_briefs_carry_the_in_flight_line",
+  "test:factory/audit/tests/test_guards_rules.py::StagingKillingAndVendorEdits::test_staging_everything_is_blocked_and_staging_by_name_passes",
 ]
 motive = "owner"
 gap = "GitHub branch protection is the server-side lock; a local commit on main is no longer blocked (guard cut), a push of it is; the in-flight list only warns"
@@ -147,6 +154,8 @@ enforcer = [
   "test:jmri/build/schematic/tests/test_approval.py::CliTest::test_a_bare_approve_is_refused_and_so_is_approve_with_check",
   "test:jmri/build/schematic/tests/test_approval.py::StructureTest::test_a_move_that_keeps_the_structure_passes_with_a_note",
   "test:jmri/build/schematic/tests/test_approval.py::StructureTest::test_a_change_of_structure_fails_and_goes_to_the_owner",
+  "test:tools/hartlib/src/hartlib/layout/tests/test_devices_pair.py::TheMerge::test_a_field_cell_overrides_the_generated_one",
+  "test:tools/hartlib/tests/test_fingerprint.py::KeyTest::test_path_is_its_contents_and_crlf_only_on_request",
   "judgment",
 ]
 why = "the approval check and the deploy gate stop an unapproved panel from shipping; what counts as a new look, a live write or a deletion is a judgment"
@@ -167,7 +176,7 @@ id = "R64"
 date = "2026-12-14"
 kind = "owner"
 text = "Measured only: report cards and the status page show what a script measured, with no agent judgment, lift, floor or hand-written status."
-scope = ["docs/report-cards/**", "factory/agent/report_cards*", ".claude/workflows/rescore.js"]
+scope = ["docs/report-cards/**", "factory/agent/report_cards*", ".claude/workflows/rescore.js", "factory/status/**"]
 enforcer = [
   "tool:factory/agent/report_cards_v2.py",
   "tool:factory/agent/report_cards_adjust.py",
