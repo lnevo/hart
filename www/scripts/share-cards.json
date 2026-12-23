@@ -68,6 +68,11 @@
       "alt": "A 3D render of a printed router template with a lattice base and raised blocks.",
       "from": "render of docs/benchwork/helix/stl/bracket_pocket_template_A.stl"
     },
+    "grades/index.html": {
+      "image": "assets/share/grades.jpg",
+      "alt": "HART Summit Planner, model railroad grades: a yellow and green diesel with coal hoppers on a wooden trestle before a steel mill.",
+      "from": "the owner's picture, made by Astra, cropped by share_cards.py make"
+    },
     "behind/agents.html": {
       "image": "assets/share/behind-agents.jpg",
       "alt": "Track diagram of the change route: three lanes leave the orient station, run through worktree, build, ready and review, and join on main for land and deploy.",
