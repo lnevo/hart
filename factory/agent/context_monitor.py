@@ -141,7 +141,7 @@ def check_forecast(session: str, now: datetime, base: Path | None = None, cwd: P
     parts = [clear_order(pct, told)]
     if not notified and (pct >= FORECAST_AT or (ahead is not None and ahead >= FORECAST_AT)):
         notified = True
-        # why: the line names a draft, so the draft exists before the line is sent; no PushNotification (owner, 2026-12-23)
+        # why: the line names a draft, so the draft exists before the line is sent
         draft = write_draft(cwd or Path("."), session, base)
         where = f" and the recap draft path {draft}" if draft else ""
         parts.append(
