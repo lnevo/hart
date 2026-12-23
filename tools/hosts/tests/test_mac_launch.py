@@ -7,7 +7,6 @@ import os
 import shutil
 import subprocess
 import sys
-import tempfile
 import unittest
 from pathlib import Path
 
@@ -15,6 +14,9 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import root  # noqa: E402
+
+root.use("factory/audit/tests")
+from repo_template import shared  # noqa: E402
 
 ROOT = root.REPO_ROOT
 LIVE_ID = "My_JMRI_Railroad.3ef75bfd"
@@ -62,6 +64,50 @@ def sha(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def git_env() -> dict[str, str]:
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    env.update(
+        GIT_CONFIG_GLOBAL=os.devnull,
+        GIT_CONFIG_NOSYSTEM="1",
+        GIT_AUTHOR_NAME="t",
+        GIT_AUTHOR_EMAIL="t@example.invalid",
+        GIT_COMMITTER_NAME="t",
+        GIT_COMMITTER_EMAIL="t@example.invalid",
+    )
+    return env
+
+
+def git(cwd: Path, *args: str) -> str:
+    return subprocess.run(
+        ["git", *args], cwd=cwd, env=git_env(), check=True, capture_output=True, text=True
+    ).stdout.strip()
+
+
+def launch_repos(tmp: Path) -> None:
+    # why: origin.git is one commit ahead of the checkout, as after a landed PR
+    seed = tmp / "seed"
+    for rel in COPIED:
+        (seed / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(ROOT / rel, seed / rel)
+    ship = seed / "tools/hosts/deploy/ship_mac.sh"
+    ship.parent.mkdir(parents=True)
+    ship.write_text(SHIP_MAC, encoding="utf-8")
+    (seed / TABLES).parent.mkdir(parents=True)
+    (seed / TABLES).write_text("<layout-config>old</layout-config>\n", encoding="utf-8")
+    (seed / ".gitignore").write_text("tools/hartlib/\n", encoding="utf-8")
+    git(seed, "init", "-q", "-b", "main")
+    git(seed, "add", "-A")
+    git(seed, "commit", "-qm", "seed")
+    git(tmp, "clone", "-q", "--bare", str(seed), "origin.git")
+    git(tmp, "clone", "-q", str(tmp / "origin.git"), "checkout")
+    shutil.copytree(
+        ROOT / "tools/hartlib/src", tmp / "checkout/tools/hartlib/src", ignore=shutil.ignore_patterns("__pycache__")
+    )
+    (seed / TABLES).write_text("<layout-config>new</layout-config>\n", encoding="utf-8")
+    git(seed, "commit", "-qam", "new tables")
+    git(seed, "push", "-q", str(tmp / "origin.git"), "main")
+
+
 class Sandbox:
     def __init__(self, tmp: Path) -> None:
         self.tmp = tmp
@@ -80,7 +126,7 @@ class Sandbox:
         (jmri / "StartJMRI").chmod(0o755)
         self.origin = tmp / "origin.git"
         self.main = tmp / "checkout"
-        self._make_repos()
+        self.new_head = self.git(self.origin, "rev-parse", "main")
         folder = self.home / "Library/Preferences/JMRI/My_JMRI_Railroad.jmri/profile"
         folder.mkdir(parents=True)
         (folder / "profile.properties").write_text(
@@ -95,51 +141,10 @@ class Sandbox:
         (self.user_files / ".tables_deployed.sha256").write_text(sha(self.main / TABLES) + "\n", encoding="utf-8")
 
     def git(self, cwd: Path, *args: str) -> str:
-        return subprocess.run(
-            ["git", *args], cwd=cwd, env=self.git_env(), check=True, capture_output=True, text=True
-        ).stdout.strip()
-
-    @staticmethod
-    def git_env() -> dict[str, str]:
-        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-        env.update(
-            GIT_CONFIG_GLOBAL=os.devnull,
-            GIT_CONFIG_NOSYSTEM="1",
-            GIT_AUTHOR_NAME="t",
-            GIT_AUTHOR_EMAIL="t@example.invalid",
-            GIT_COMMITTER_NAME="t",
-            GIT_COMMITTER_EMAIL="t@example.invalid",
-        )
-        return env
-
-    def _make_repos(self) -> None:
-        seed = self.tmp / "seed"
-        for rel in COPIED:
-            (seed / rel).parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(ROOT / rel, seed / rel)
-        ship = seed / "tools/hosts/deploy/ship_mac.sh"
-        ship.parent.mkdir(parents=True)
-        ship.write_text(SHIP_MAC, encoding="utf-8")
-        (seed / TABLES).parent.mkdir(parents=True)
-        (seed / TABLES).write_text("<layout-config>old</layout-config>\n", encoding="utf-8")
-        (seed / ".gitignore").write_text("tools/hartlib/\n", encoding="utf-8")
-        subprocess.run(["git", "init", "-q", "-b", "main", str(seed)], env=self.git_env(), check=True)
-        self.git(seed, "add", "-A")
-        self.git(seed, "commit", "-qm", "seed")
-        self.git(self.tmp, "clone", "-q", "--bare", str(seed), str(self.origin))
-        self.git(self.tmp, "clone", "-q", str(self.origin), str(self.main))
-        shutil.copytree(
-            ROOT / "tools/hartlib/src", self.main / "tools/hartlib/src", ignore=shutil.ignore_patterns("__pycache__")
-        )
-        other = self.tmp / "other"
-        self.git(self.tmp, "clone", "-q", str(self.origin), str(other))
-        (other / TABLES).write_text("<layout-config>new</layout-config>\n", encoding="utf-8")
-        self.git(other, "commit", "-qam", "new tables")
-        self.git(other, "push", "-q", "origin", "main")
-        self.new_head = self.git(other, "rev-parse", "HEAD")
+        return git(cwd, *args)
 
     def env(self, **extra: str) -> dict[str, str]:
-        env = {k: v for k, v in self.git_env().items() if not k.startswith(("JMRI_", "HART_", "FAKE_", "DRY"))}
+        env = {k: v for k, v in git_env().items() if not k.startswith(("JMRI_", "HART_", "FAKE_", "DRY"))}
         env.update(
             HOME=str(self.home),
             PATH=f"{self.bin}:/usr/bin:/bin",
@@ -174,9 +179,7 @@ class Sandbox:
 
 class MacLaunchTest(unittest.TestCase):
     def setUp(self) -> None:
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.box = Sandbox(Path(os.path.realpath(tmp.name)))
+        self.box = Sandbox(shared(launch_repos).fresh())
 
     def assert_untouched(self, done: subprocess.CompletedProcess[str]) -> None:
         self.assertNotEqual(done.returncode, 0, done.stdout)
@@ -185,6 +188,10 @@ class MacLaunchTest(unittest.TestCase):
         self.assertFalse((self.box.state / "ship_mac.log").exists())
 
     def test_success_quits_installs_prints_the_broker_and_opens(self) -> None:
+        wt = self.box.tmp / "wt"
+        self.box.git(self.box.main, "worktree", "add", "-q", "-b", "topic", str(wt))
+        before = self.box.git(wt, "rev-parse", "HEAD")
+        (wt / "notes.txt").write_text("work in progress\n", encoding="utf-8")
         (self.box.state / "panelpro").touch()
         (self.box.main / "www").mkdir()
         (self.box.main / "www/build-times.json").write_text("{}\n", encoding="utf-8")
@@ -202,16 +209,17 @@ class MacLaunchTest(unittest.TestCase):
         self.assertIn(sha(uf / "tables.xml"), done.stdout)
         self.assertIn("-a", (self.box.state / "open.log").read_text(encoding="utf-8"))
         self.assertTrue((self.box.main / "www/build-times.json").exists())
-
-    def test_one_backup_is_kept(self) -> None:
-        self.assertEqual(self.box.run().returncode, 0)
-        self.assertEqual(
-            sorted(p.name for p in self.box.user_files.glob("tables.xml*")), ["tables.xml", "tables.xml.mac-launch.bak"]
-        )
+        self.assertEqual({"tables.xml", "tables.xml.mac-launch.bak"}, {p.name for p in uf.glob("tables.xml*")})
+        # why: the merge touches the main checkout alone; another worktree keeps its branch, commit and files
+        self.assertEqual(before, self.box.git(wt, "rev-parse", "HEAD"))
+        self.assertEqual("topic", self.box.git(wt, "symbolic-ref", "--short", "HEAD"))
+        self.assertIn("old", (wt / TABLES).read_text(encoding="utf-8"))
+        self.assertTrue((wt / "notes.txt").exists())
 
     def test_cats_running_refuses(self) -> None:
+        # why: the guard's test hook is set too: it must not hide a running CATS
         (self.box.state / "cats").touch()
-        done = self.box.run()
+        done = self.box.run(HART_GUARD_JMRI_RUNNING="0")
         self.assertIn("CATS is running", done.stderr)
         self.assert_untouched(done)
         self.assertNotEqual(self.box.git(self.box.main, "rev-parse", "HEAD"), self.box.new_head)
@@ -247,28 +255,11 @@ class MacLaunchTest(unittest.TestCase):
         self.assertIn("DRY=true", done.stderr)
         self.assert_untouched(done)
 
-    def test_a_hook_override_does_not_hide_cats(self) -> None:
-        (self.box.state / "cats").touch()
-        done = self.box.run(HART_GUARD_JMRI_RUNNING="0")
-        self.assertIn("CATS is running", done.stderr)
-        self.assert_untouched(done)
-
     def test_a_store_dialog_still_open_stops_before_installing(self) -> None:
         (self.box.state / "panelpro").touch()
-        done = self.box.run(FAKE_DIALOG="1")
+        done = self.box.run(FAKE_DIALOG="1", HART_MAC_LAUNCH_QUIT_WAIT="1")
         self.assertIn("still running", done.stderr)
         self.assert_untouched(done)
-
-    def test_the_merge_leaves_a_worktree_alone(self) -> None:
-        wt = self.box.tmp / "wt"
-        self.box.git(self.box.main, "worktree", "add", "-q", "-b", "topic", str(wt))
-        before = self.box.git(wt, "rev-parse", "HEAD")
-        (wt / "notes.txt").write_text("work in progress\n", encoding="utf-8")
-        self.assertEqual(self.box.run().returncode, 0)
-        self.assertEqual(self.box.git(wt, "rev-parse", "HEAD"), before)
-        self.assertEqual(self.box.git(wt, "symbolic-ref", "--short", "HEAD"), "topic")
-        self.assertIn("old", (wt / TABLES).read_text(encoding="utf-8"))
-        self.assertTrue((wt / "notes.txt").exists())
 
     def test_a_run_from_a_worktree_refuses(self) -> None:
         wt = self.box.tmp / "wt"

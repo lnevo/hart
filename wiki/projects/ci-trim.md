@@ -32,7 +32,7 @@ The advisor's CI plan (2026-12-22 15:04) and the JOB 46 replay of test selection
 | L3 | A passing run records its tree, also when the PR run was path-gated; a push of a recorded tree runs nothing; ADR-042 amended. Lands trusting full-path records only; gated records never count (D1222-f722) | process-engineer | #3104 | Merged |
 | L4 | No nightly: the list of what else `nightly.yml` does goes to the Superintendent first | lead | | Split (D1222-21b3, pick A of JOB 49): L4a here; L4b in L5 |
 | L4a | End `nightly.yml`: the workflow, `nightly_due.py`, `changed_coverage.py`, the cards copy (the PR's `report-cards` job and `report-cards-warm` on push measure the same tree measures) and the portal's red-nightly line, with their tests and map entries. `random_order.py` stays: it runs by hand, `--contexts` serves repo-trim, and it is the base for L4b | process-engineer | | PR open |
-| L5 | Trim: `path_gate` runs the named tests only, unit-portal and unit-guards selected per file, the plan job folded in, a slimmer join job, no pip for docs-light; L4b: the shard weights warning (`shards.py stale`, run by `nightly.yml`'s `weights` job until L4a) moves to the push plan job, and PR runs take the tests in shuffled order with a printed seed | process-engineer | | After L3 |
+| L5 | Trim: `path_gate` runs the named tests only, unit-portal and unit-guards selected per file, the plan job folded in, a slimmer join job, no pip for docs-light; L4b: the shard weights warning (`shards.py stale`, run by `nightly.yml`'s `weights` job until L4a) moves to the push plan job, and PR runs take the tests in shuffled order with a printed seed | process-engineer | #3109 | Done |
 | L6 | Report: which modules select the most tests, and why | repo-auditor | | Done: the fan-out is real imports; the costly edge is deploy tests importing `test_deploy_stage.py`; its two selector fixes went to L2 |
 | L7 | Import cuts from L6: the deploy stage helpers and `GateHarness` out of `test_*.py` files, so a coordinator change selects 79 test-seconds, not 393 | tool-fixer | #3086 | Merged |
 | L8 | Two required statuses with no join job | lead | | Dropped: with `check.yml` as it is, every split still needs a join, so it saved only the join's own setup; a slimmer join is in L5, and branch protection stays as it is (JOB 50) |
@@ -44,13 +44,15 @@ The advisor's CI plan (2026-12-22 15:04) and the JOB 46 replay of test selection
 | L13b | Ship-process tests cut to fit the process (D1222-81c2): worktrees and sessions | process-engineer | #3102 | Merged |
 | L14 | Drop the rule that a change to a script of about 500 lines adds a test, its repeats and anything that enforces it (D1222-f54d) | process-engineer | #3095 | Merged |
 | L15 | Delete the 6 test methods that repeat their guards (D1222-c83c) | tool-fixer | | Queued |
-| L18 | Cut to fit, the L13 method (D1222-11ba): the heavy test files no lane touched; rulings enforcers kept by name; the four files PR #3090 changes go last | process-engineer | | Waiting on Mac capacity |
+| L18 | Cut to fit, the L13 method (D1222-11ba): the heavy test files no lane touched; rulings enforcers kept by name; the four files PR #3090 changes go last | process-engineer | #3110 | Merged; four files wait on #3090 |
 | L2b, L3b | Picker follow-ups and trusting gated records | | | Cancelled D1222-f722 |
-| L20 | Delete the test picker (D1222-f722, pick A): `changed_tests.py`, `make static TESTS=changed`, `needs_replay.py` and its reds list, with their tests; `green_tree.py` refuses gated records outright (no `TRUST_GATED`); main's push run stays the net after a gated PR | process-engineer | | PR open |
+| L20 | Delete the test picker (D1222-f722, pick A): `changed_tests.py`, `make static TESTS=changed`, `needs_replay.py` and its reds list, with their tests; `green_tree.py` refuses gated records outright (no `TRUST_GATED`); main's push run stays the net after a gated PR | process-engineer | #3108 | Done |
+| L17 | The report-cards job runs only when its inputs change (D1222-11ba); R59 wording to match; high review | process-engineer | | Waiting on Mac capacity |
+| L20b | Delete `factory/ci/data_tests.py` and its tests (D1222-8b75); `unittest_command` moves into `unit_timings.py` | tool-fixer | | Waiting on Mac capacity |
 
 L2, L3 and L5 all change `factory/ci/` and `check.yml`, so they run one after another.
 
-L13a, L13b, L14 and L18 are led by Test Lead, since 2026-12-22 17:40; Test Lead lands their PRs. L13a, L13b and L14 merged 2026-12-22.
+L13a, L13b, L14, L17, L18 and L20b are led by Test Lead, since 2026-12-22 17:40; Test Lead lands their PRs. L13a, L13b and L14 merged 2026-12-22.
 
 ## Measures
 

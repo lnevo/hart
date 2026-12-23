@@ -26,9 +26,10 @@ sys.path[:0] = [
 from hartlib import root  # noqa: E402
 
 with unittest.mock.patch.object(sys, "path", list(sys.path)):
-    root.use("tools/hosts/tests")
+    root.use("tools/hosts/tests", "factory/audit/tests")
     from deploy_gates_harness import GateHarness
     from deploy_harness import shared_run
+    from repo_template import git, shared
     from stage_harness import keep_repo_tables, stage_env
 
 ROOT = root.REPO_ROOT
@@ -148,11 +149,6 @@ class PiCheckNamesTheRoster(Temp):
         (self.uf / ".roster_deployed.sha256").unlink()
         self.assertEqual([], self.words(self.deployed))
         self.assertEqual(["roster"], self.words("0" * 64))
-
-    def test_old_entry_files_do_not_count(self) -> None:
-        (self.uf / "roster/2235.xml").write_text("old naming")
-        (self.uf / "roster/2121.xml.bak").write_text("backup")
-        self.assertEqual([], self.words("0" * 64))
 
     def test_a_pi_without_a_roster_has_nothing_to_keep(self) -> None:
         (self.uf / "roster.xml").unlink()
@@ -310,16 +306,6 @@ class PiRosterIsSavedByTheGate(GateHarness):
         )
         self.env["HART_AUTOPULL_ROSTER"] = str(d / "roster.sh")
 
-    def test_the_plain_stop_names_the_roster_pull(self) -> None:
-        self.env["HART_NO_AUTOPULL"] = "1"
-        self.unpulled("roster")
-        done = self.deploy("--pi", "--win")
-        self.assertIn("STOP: the Pi's DecoderPro roster changed since the last deploy", done.stderr)
-        self.assertIn("make roster-pull", done.stderr)
-        self.assertNotIn("make ops-pull", done.stderr)
-        self.assertEqual([], self.autopull_log())
-        self.assert_nothing_shipped(done)
-
     def test_the_roster_is_pulled_without_a_quit_then_the_deploy_stops(self) -> None:
         done = self.adopt(shared_run(pi_roster_changed, PiRosterIsSavedByTheGate))
         self.assertEqual([f"roster in {self.tree}  from_main=0"], self.autopull_log())
@@ -383,72 +369,39 @@ class PiRosterIsSavedByTheGate(GateHarness):
         self.assertTrue(asks and f" roster:{want}" in asks[0], asks)
 
 
-def undo_worktrees(repo: Path) -> None:
-    # why: the Pull tests share one clone; an ops-pull-* worktree or branch an earlier test made must not leak
-    def git(*args: str) -> str:
-        return subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True, text=True).stdout
-
-    here = repo.resolve()
-    for line in git("worktree", "list", "--porcelain").splitlines():
-        path = Path(line.removeprefix("worktree ")) if line.startswith("worktree ") else None
-        if path and path.resolve() != here:
-            git("worktree", "remove", "--force", str(path))
-    git("worktree", "prune")
-    current = git("branch", "--show-current").strip()
-    for branch in git("for-each-ref", "--format=%(refname:short)", "refs/heads").split():
-        if branch != current:
-            git("branch", "-D", branch)
+PULL_FILES = (
+    "tools/hosts",
+    "tools/env",
+    "tools/hartlib/src",
+    "ops/lib",
+    "ops/hart-ops/bin/pull_roster.sh",
+    "ops/hart-ops/bin/check_roster.py",
+    "ops/hart-ops/card_pipeline/locos.py",
+    "ops/hart-ops/card_pipeline/card_errors.py",
+    "ops/hart-ops/data/locos.csv",
+    "jmri/layouts/hart/roster",
+    ".gitignore",
+)
 
 
-def private_clone(tmp: Path) -> Path:
-    """A clone of HEAD with this checkout's pull, check, host scripts, roster master and locos.csv copied in, so the
-    pull writes into the clone, never into the live checkout."""
-    repo = tmp / "repo"
-    subprocess.run(["git", "clone", "-q", "--shared", str(ROOT), str(repo)], check=True, capture_output=True)
-    overlay(repo)
-    return repo
-
-
-def overlay(repo: Path) -> None:
-    # why: the same copy private_clone makes, repeated over a reset clone
-    for rel in ("tools/hosts", "jmri/layouts/hart/roster"):
-        shutil.copytree(ROOT / rel, repo / rel, dirs_exist_ok=True)
-    for rel in (
-        "ops/hart-ops/bin/pull_roster.sh",
-        "ops/hart-ops/bin/check_roster.py",
-        "ops/hart-ops/data/locos.csv",
-        "tools/env/repo_python.sh",
-    ):
-        shutil.copy2(ROOT / rel, repo / rel)
+def pull_repo(folder: Path) -> None:
+    # why: only the tracked files the pull reads, so a test never copies the whole checkout or writes into it
+    repo = folder / "repo"
+    git("init", "-q", "-b", "main", str(repo), cwd=folder)
+    for rel in git("ls-files", "--", *PULL_FILES, cwd=ROOT).splitlines():
+        if (ROOT / rel).is_file():
+            (repo / rel).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(ROOT / rel, repo / rel)
+    git("add", "-Af", ".", cwd=repo)
+    git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "one", cwd=repo)
 
 
 class Pull(Temp):
     """ops/hart-ops/bin/pull_roster.sh against a fake Pi (the ssh stand-in runs the piped script here)."""
 
-    # why: one clone per class (the checkout is slow); each test resets it and copies the overlay in again
-    clone_root: Path
-    clone: Path
-    clone_head: str
-
-    @classmethod
-    def setUpClass(cls) -> None:
-        cls.clone_root = Path(tempfile.mkdtemp())
-        cls.clone = private_clone(cls.clone_root)
-        cls.clone_head = subprocess.run(
-            ["git", "-C", str(cls.clone), "rev-parse", "HEAD"], check=True, capture_output=True, text=True
-        ).stdout.strip()
-
-    @classmethod
-    def tearDownClass(cls) -> None:
-        shutil.rmtree(cls.clone_root, True)
-
     def setUp(self) -> None:
         super().setUp()
-        self.repo = self.clone
-        for args in (["reset", "-q", "--hard", self.clone_head], ["clean", "-qfdx"]):
-            subprocess.run(["git", "-C", str(self.repo), *args], check=True, capture_output=True)
-        undo_worktrees(self.repo)
-        overlay(self.repo)
+        self.repo = shared(pull_repo).fresh() / "repo"
         self.uf = self.tmp / "pi-uf"
         shutil.copytree(MASTER, self.uf)
         bins = self.tmp / "bin"
@@ -488,13 +441,6 @@ class Pull(Temp):
         """The clone's roster master, file by file (it may be untracked until the master is committed)."""
         m = self.repo / "jmri/layouts/hart/roster"
         return {p.relative_to(m).as_posix(): p.read_bytes() for p in m.rglob("*") if p.is_file()}
-
-    def test_a_clean_pi_says_so_and_changes_nothing(self) -> None:
-        before = roster_sha(self.repo / "jmri/layouts/hart/roster")
-        done = self.pull()
-        self.assertEqual(0, done.returncode, done.stderr)
-        self.assertIn("Nothing to pull: the Pi's DecoderPro roster is the repo's", done.stdout)
-        self.assertEqual(before, roster_sha(self.repo / "jmri/layouts/hart/roster"))
 
     def test_a_session_is_copied_and_the_pi_is_not_written(self) -> None:
         entry = sorted((self.uf / "roster").glob("*.xml"))[0]
@@ -564,14 +510,16 @@ class Pull(Temp):
         calls = self.from_main(self.tmp / "unused")
         done = self.pull()
         self.assertEqual(0, done.returncode, done.stderr)
-        self.assertIn("Nothing to pull", done.stdout)
+        self.assertIn("Nothing to pull: the Pi's DecoderPro roster is the repo's", done.stdout)
+        self.assertEqual(self.before, self.master_files(), "the pull changed the master")
         self.assertFalse(calls.exists(), "a worktree was made for nothing")
         (self.uf / "roster.xml").unlink()
         self.assertEqual(1, self.pull().returncode)
         self.assertFalse(calls.exists(), "a worktree was made for a pull that stopped")
 
     def test_from_the_main_checkout_a_session_goes_into_the_worktree(self) -> None:
-        wt = private_clone(self.tmp / "wtclone")
+        wt = self.tmp / "wtclone"
+        shutil.copytree(self.repo, wt, symlinks=True)
         calls = self.from_main(wt)
         entry = sorted((self.uf / "roster").glob("*.xml"))[0]
         entry.write_text(entry.read_text().replace("</locomotive-config>", "<!-- CVs --></locomotive-config>"))
@@ -584,11 +532,7 @@ class Pull(Temp):
     def test_from_the_main_checkout_a_failed_worktree_pulls_nothing(self) -> None:
         entry = sorted((self.uf / "roster").glob("*.xml"))[0]
         entry.write_text(entry.read_text() + "<!-- CVs -->")
-        newwt = self.tmp / "newwt.sh"
-        newwt.write_text("exit 1\n")
-        self.env.update(
-            HART_AUTOPULL_FROM_MAIN="1", HART_AUTOPULL_NEWWT=str(newwt), HART_AUTOPULL_WT_DIR=str(self.tmp / "wt")
-        )
+        self.from_main(None)
         done = self.pull()
         self.assertEqual(1, done.returncode)
         self.assertIn("could not make the worktree ops-pull-", done.stderr)

@@ -605,6 +605,14 @@ path = "factory/ci/random_order.py"
 desc = "Run by hand (not part of check or CI): runs each unit suite in one process, its tests in a seeded random order, to find tests that depend on order or leak state; --coverage runs them under coverage.py, and --contexts adds which test ran each line (repo-trim T0)."
 
 [[node]]
+id = "factory/ci/unit_order.py"
+label = "unit_order.py"
+kind = "generator"
+status = "live"
+path = "factory/ci/unit_order.py"
+desc = "Runs python -m unittest's arguments with the tests in a seeded shuffled order (a class's tests together, then a module's classes) and prints the seed and a replay line. check.sh routes each unit job through it when CHECK_TEST_SEED is set, which check.yml's plan job does on a pull request (ci-trim L5); random_order.py imports its shuffle."
+
+[[node]]
 id = "factory/ci/shard_weights.tsv"
 label = "shard_weights.tsv"
 kind = "structured"

@@ -312,10 +312,27 @@ while IFS= read -r v; do UNIT_UNSET+=(-u "$v"); done <<<"$unit_cleared"
 while IFS= read -r v; do n="${v%%=*}"; [[ -n "${!n:-}" ]] || UNIT_SET+=("$v"); done <<<"$unit_defaults"
 # `unit_env.py --forced` lines (HART_WIN_SSH) replace what this run exported.
 while IFS= read -r v; do UNIT_SET+=("$v"); done <<<"$unit_forced"
+# CHECK_TEST_SEED=<n> (check.yml sets it on a pull request): each unit job runs its unittest arguments through
+# factory/ci/unit_order.py, its tests in the order of that seed, and prints the seed and a replay line.
+TEST_SEED="${CHECK_TEST_SEED:-}"
+unset CHECK_TEST_SEED
+if [[ -n "$TEST_SEED" && ! "$TEST_SEED" =~ ^[0-9]+$ ]]; then
+  echo "--- CHECK_TEST_SEED=$TEST_SEED is not a number: the unit tests run in their own order"
+  TEST_SEED=""
+fi
 unit() {
-  local name="$1"
+  local name="$1" i
   shift
-  later "$name" env "${UNIT_UNSET[@]}" ${UNIT_SET[@]+"${UNIT_SET[@]}"} "$@"
+  local argv=("$@")
+  if [[ -n "$TEST_SEED" ]]; then
+    for (( i = 0; i + 1 < ${#argv[@]}; i++ )); do
+      if [[ "${argv[i]}" == -m && "${argv[i+1]}" == unittest ]]; then
+        argv=("${argv[@]:0:i}" factory/ci/unit_order.py --seed "$TEST_SEED" "${argv[@]:i+2}")
+        break
+      fi
+    done
+  fi
+  later "$name" env "${UNIT_UNSET[@]}" ${UNIT_SET[@]+"${UNIT_SET[@]}"} "${argv[@]}"
 }
 # One step of the manifest as a job: run_line LINE [WORD...] evals the step's line (its name, then its command) inside
 # the job, and adds the words. A step runs python3 (env VAR=... python3), which runs on PY, or bash; any other program
@@ -352,8 +369,8 @@ for pass in slow rest; do
     later "${line%% *}" run_line "$line"
   done
 done
-# The longest jobs start first, none waiting behind the quick ones: the Layout Editor job, unit-portal (one process,
-# about 110 s), unit-jmri, then the per-file guard and host jobs, the files in SLOW of each folder (10-20 s each) first.
+# The longest jobs start first, none waiting behind the quick ones: the Layout Editor job, unit-jmri, then the per-file
+# portal, guard and host jobs, the files in SLOW of each folder (10-20 s each) first.
 SLOW=" test_worktrees.py test_panelpro_wrappers.py test_deploy_stage.py test_deploy_gates.py test_deploy_preflight.py "
 SLOW+="test_redeploy_commit.py test_deploy_gates_ship.py "
 SLOW+="test_main_panel_names_copies.py "
@@ -368,10 +385,15 @@ slow_first() {
   for f in "$@"; do [[ "$SLOW" == *" ${f##*/} "* ]] || echo "$f"; done
   return 0
 }
-# PYTHONPATH is extended inside the job (bash execs python: one process)
-# shellcheck disable=SC2016  # expanded by the inner bash
-unit "unit-guards layout-editor ($LE_TESTS)" bash -c 'PYTHONPATH="factory/audit/tests${PYTHONPATH:+:$PYTHONPATH}" exec "$PY" -m unittest -b -q '"$LE_TESTS"
-unit unit-portal "$PY" -m unittest discover -b -q -s www/scripts/tests
+# shellcheck disable=SC2086  # LE_TESTS is a list of module names, one word each
+unit "unit-guards layout-editor ($LE_TESTS)" env PYTHONPATH="factory/audit/tests${PYTHONPATH:+:$PYTHONPATH}" "$PY" -m unittest -b -q $LE_TESTS
+# unit-portal runs one job per file: as one process it took 142-169 s, the longest job of any shard, and set the
+# run's wall time; per file, shards.py spreads its files over the shards by their seconds.
+for t in $(slow_first www/scripts/tests/test*.py); do
+  gate_out unit-portal "$t" && continue   # why: each file job takes the kind's path gate verdict, as unit_folder does
+  f="$(basename "$t")"
+  unit "unit-portal ${f%.py}" "$PY" -m unittest discover -b -q -s www/scripts/tests -p "$f"
+done
 for line in "${STATIC_LINES[@]}"; do
   [[ "${line%% *}" == panels-* ]] && continue
   later "${line%% *}" run_line "$line"
@@ -390,7 +412,7 @@ else
 fi
 # The host, guard and schematic tests run one job per file, found as discover finds them, the files in SLOW first. A
 # file in BY_CLASS runs one job per test class instead (test_worktrees: about 40 tests of git calls; the deploy tests).
-for d in "$JMRI_TESTS" tools/hosts/tests factory/audit/tests jmri/build/schematic/tests; do
+for d in "$JMRI_TESTS" tools/hosts/tests factory/audit/tests jmri/build/schematic/tests www/scripts/tests; do
   if [[ -n "$(find "$d" -mindepth 2 -name 'test*.py' -print -quit)" ]]; then
     echo "--- $d: tests in a subfolder; give them their own job in check.sh"
     fail=1
@@ -401,8 +423,15 @@ BY_CLASS=" test_worktrees.py "
 # by side. Unsharded CI keeps one job per file (its cores are full); CHECK_SHARD splits them, for shards.py to spread.
 [[ -n "${CI:-}" && -z "$SHARD" ]] || BY_CLASS+=" test_deploy_gates.py test_deploy_gates_ship.py test_deploy_preflight.py "
 # The map's drawing tests run only when factory/ci/map_draw_gate.py exits 0 (docs/pipeline-map/checks-and-remote.md).
-draw_why="$("$PY" factory/ci/map_draw_gate.py)"
-draw_rc=$?
+# CHECK_MAP_DRAW="<0|3>:<why>" is the gate's verdict from check.yml's plan job, which derives the graphs once for the
+# three shards; any other value runs the gate here.
+if [[ "${CHECK_MAP_DRAW:-}" =~ ^([03]):(.*)$ ]]; then
+  draw_rc=${BASH_REMATCH[1]} draw_why="${BASH_REMATCH[2]} (the plan job's verdict)"
+else
+  draw_why="$("$PY" factory/ci/map_draw_gate.py)"
+  draw_rc=$?
+fi
+unset CHECK_MAP_DRAW
 for t in $(slow_first tools/hosts/tests/test*.py factory/audit/tests/test*.py jmri/build/schematic/tests/test*.py); do
   d="$(dirname "$t")"
   f="$(basename "$t")"

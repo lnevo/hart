@@ -27,7 +27,7 @@ concurrency:
 # wall time for 1,136 s of job time on one 4-CPU runner (PR #1448's run): CPU-bound, so three runners share it.
 # `schematic-warm` (full path, when plan found no schematic cache under the exact key) solves the schematic once
 # before the shards and saves the cache they restore; it gives no verdict.
-# A fall in the test count is a habits notice in the guards job (owner 12-20 Q5). `report-cards-warm` (a push to main only)
+# No job checks the test count: habits is no guard, and the report cards measure it (D1222-21ac). `report-cards-warm` (a push to main only)
 # fills the caches pull requests restore; it is outside `check`'s needs and gives no verdict.
 # A passing run records what it checked (`check` uploads green-tree-v1-<tree>, factory/ci/green_tree.py). A push to
 # main whose tree the merged pull request's run or a push run on main checked on the same base takes the `passed`
@@ -52,6 +52,8 @@ jobs:
       green_run: ${{ steps.kind.outputs.green_run }}
       tree: ${{ steps.kind.outputs.tree }}
       cards_hit: ${{ steps.cards.outputs.cache-hit }}
+      map_draw: ${{ steps.draw.outputs.verdict }}
+      test_seed: ${{ steps.seed.outputs.seed }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -119,6 +121,16 @@ jobs:
           python3 factory/ci/path_gate.py -z --event "$GITHUB_EVENT_NAME" --github-output "$RUNNER_TEMP/gate.out" \
             --summary "$GITHUB_STEP_SUMMARY" < "$RUNNER_TEMP/changed-paths"
           cat "$RUNNER_TEMP/gate.out" >> "$GITHUB_OUTPUT"
+      # A pull request's unit tests run in a shuffled order (factory/ci/unit_order.py, CHECK_TEST_SEED), so a test that
+      # passes only after another shows up in normal runs. One seed for the run: a re-run of a failed shard keeps it,
+      # and a failed job's log has the replay line.
+      - name: Test order seed
+        id: seed
+        if: github.event_name == 'pull_request'
+        run: |
+          seed=$(( (RANDOM << 15) | RANDOM ))
+          echo "seed=$seed" >> "$GITHUB_OUTPUT"
+          echo "unit tests in the order of seed $seed: check.sh with CHECK_TEST_SEED=$seed replays it" | tee -a "$GITHUB_STEP_SUMMARY"
       # Each shard's label for its job name (factory/ci/shards.py labels: the groups of jobs it runs, from the measured
       # seconds). The label only names the job: without one (a failed step) the shards keep the plain names.
       - name: Shard labels
@@ -155,6 +167,23 @@ jobs:
           path: .cache/hart/schematic
           key: schematic-py${{ steps.python.outputs.python-version }}-${{ steps.pin.outputs.pin }}-${{ hashFiles('external/model-railroad-skills/plugins/schematic-maps/schematic/**', 'jmri/build/schematic/**', 'jmri/layouts/hart/data/**', 'jmri/layouts/hart/output/tables.xml') }}
           lookup-only: true
+      # The map's drawing tests gate (factory/ci/map_draw_gate.py), once per run: it may derive the pipeline graph at
+      # the base and here, which each of the three shards did before. The shards read the verdict as CHECK_MAP_DRAW;
+      # a failed step leaves it empty, and each shard runs the gate itself.
+      - name: Map draw gate
+        id: draw
+        if: steps.kind.outputs.kind == 'full' && steps.python.outcome == 'success'
+        continue-on-error: true
+        run: |
+          set +e
+          why="$(python3 factory/ci/map_draw_gate.py)"
+          rc=$?
+          set -e
+          echo "map draw gate: exit $rc, $why"
+          case "$rc" in
+            0|3) echo "verdict=$rc:${why//$'\n'/ }" >> "$GITHUB_OUTPUT" ;;
+            *) echo "::warning::map_draw_gate.py exited $rc: each shard runs the gate"; exit 1 ;;
+          esac
       # Whether report-cards-warm's key for this tree exists (a re-run, or a tree main already had): it then has
       # nothing to add and skips. A failed lookup leaves cards_hit empty, and the job runs.
       - name: Ruff pin
@@ -196,12 +225,15 @@ jobs:
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version-file: .python-version
-          cache: pip
-          cache-dependency-path: |
-            requirements.txt
-            ops/hart-ops/requirements-test.txt
       - name: hart-python on PATH (the shebangs' Python)
         run: echo "$GITHUB_WORKSPACE/factory/bin" >> "$GITHUB_PATH"
+      # the installed packages report-cards-warm saves on each push (the same requirements file), restored only
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ env.pythonLocation }}/lib/python*/site-packages
+            ${{ env.pythonLocation }}/bin
+          key: pyenv-report-cards-mypy-${{ runner.os }}-${{ env.ImageOS }}-${{ steps.python.outputs.python-version }}-${{ hashFiles('requirements.txt', 'ops/hart-ops/requirements-test.txt') }}
       # the packages before the warm step below, which runs the panels pipeline
       - run: pip install -r ops/hart-ops/requirements-test.txt
       - name: Plugin pin
@@ -366,10 +398,6 @@ jobs:
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version-file: .python-version
-          cache: pip
-          cache-dependency-path: |
-            requirements.txt
-            ops/hart-ops/requirements-test.txt
       - name: hart-python on PATH (the shebangs' Python)
         run: echo "$GITHUB_WORKSPACE/factory/bin" >> "$GITHUB_PATH"
       # The installed packages report-cards-warm saved on main's last push (restore only: a pull request's own copy
@@ -381,7 +409,7 @@ jobs:
           path: |
             ${{ env.pythonLocation }}/lib/python*/site-packages
             ${{ env.pythonLocation }}/bin
-          key: pyenv-report-cards-${{ runner.os }}-${{ env.ImageOS }}-${{ steps.python.outputs.python-version }}-${{ hashFiles('requirements.txt', 'ops/hart-ops/requirements-test.txt') }}
+          key: pyenv-report-cards-mypy-${{ runner.os }}-${{ env.ImageOS }}-${{ steps.python.outputs.python-version }}-${{ hashFiles('requirements.txt', 'ops/hart-ops/requirements-test.txt') }}
       - run: pip install -r ops/hart-ops/requirements-test.txt
       # ruff for the code card's per-file measures, at the version requirements.txt pins
       - id: ruff
@@ -431,10 +459,6 @@ jobs:
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version-file: .python-version
-          cache: pip
-          cache-dependency-path: |
-            requirements.txt
-            ops/hart-ops/requirements-test.txt
       - name: hart-python on PATH (the shebangs' Python)
         run: echo "$GITHUB_WORKSPACE/factory/bin" >> "$GITHUB_PATH"
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -442,7 +466,7 @@ jobs:
           path: |
             ${{ env.pythonLocation }}/lib/python*/site-packages
             ${{ env.pythonLocation }}/bin
-          key: pyenv-report-cards-${{ runner.os }}-${{ env.ImageOS }}-${{ steps.python.outputs.python-version }}-${{ hashFiles('requirements.txt', 'ops/hart-ops/requirements-test.txt') }}
+          key: pyenv-report-cards-mypy-${{ runner.os }}-${{ env.ImageOS }}-${{ steps.python.outputs.python-version }}-${{ hashFiles('requirements.txt', 'ops/hart-ops/requirements-test.txt') }}
       - run: pip install -r ops/hart-ops/requirements-test.txt
       - id: ruff
         run: |
@@ -450,6 +474,13 @@ jobs:
           pin="$(python3 factory/audit/check_ruff.py --pin)"
           pip install "$pin"
           echo "pin=$pin" >> "$GITHUB_OUTPUT"
+      # mypy at its pin, for the shards, which restore this job's installed packages: they downloaded it each run (3 s).
+      # The cache's post step saves after this install; "-mypy" in the key starts a copy that holds it (a key that
+      # exists is never saved again), and the pin in requirements.txt is in the key's hash.
+      - run: |
+          set -euo pipefail
+          v="$(python3 -c 'import sys; sys.path.insert(0, "factory/audit"); from pathlib import Path; import check_mypy; print(check_mypy.pinned_version(Path(".")))')"
+          pip install "mypy==$v"
       # the same key scheme as report-cards (a new ruff pin starts a new chain), ending in the tree plan looked up
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -471,6 +502,49 @@ jobs:
         run: python3 factory/agent/report_cards_gate.py --warm --base HEAD --head HEAD
         env:
           HART_REPORT_CARDS_CACHE: ${{ runner.temp }}/report-cards
+  # The shard weights (factory/ci/shard_weights.tsv) against the last five passed main runs that ran the shards: a
+  # table older than 30 days, or a job off by more than half (and 10 s), is a warning on a push run, never a red run
+  # (`shards.py stale`; nightly.yml ran it until ci-trim L4a). A job of its own beside the others, outside `check`'s
+  # needs, so its log downloads (about 11 s) delay no other job. The five logs download side by side.
+  shard-weights:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    continue-on-error: true
+    steps:
+      # why: shards.py is a stdlib script on the runner's own python3, and it reads factory/ci alone
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          filter: blob:none
+          sparse-checkout: factory/ci
+      - name: Shard weights current
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          logs="$RUNNER_TEMP/weights-logs"
+          mkdir -p "$logs"
+          ids="$(gh run list -R "$GITHUB_REPOSITORY" --workflow check.yml --branch main --event push --status success \
+            -L 30 --json databaseId --jq '.[].databaseId')"
+          : > "$logs/ids"
+          for id in $ids; do
+            n="$(gh run view "$id" -R "$GITHUB_REPOSITORY" --json jobs \
+              --jq '[.jobs[] | select(.name | startswith("check shard")) | select(.conclusion == "success")] | length')" || continue
+            [ "$n" = 3 ] || continue
+            echo "$id" >> "$logs/ids"
+            [ "$(wc -l < "$logs/ids")" -lt 5 ] || break
+          done
+          while read -r id; do gh run view "$id" -R "$GITHUB_REPOSITORY" --log > "$logs/$id.log" & done < "$logs/ids"
+          wait
+          find "$logs" -name '*.log' -size 0 -delete
+          if ! ls "$logs"/*.log > /dev/null 2>&1; then
+            echo "::warning::no main run log with three passed shards; shard weights not checked"
+            exit 0
+          fi
+          if ! python3 factory/ci/shards.py stale "$logs"/*.log | tee "$logs/stale.txt"; then
+            while IFS= read -r line; do echo "::warning title=shard weights stale::$line"; done < "$logs/stale.txt"
+            echo "regenerate: gh run view <id> --log > <id>.log for five passed main runs with shards, then python3 factory/ci/shards.py weights <logs> > factory/ci/shard_weights.tsv" >> "$GITHUB_STEP_SUMMARY"
+          fi
   shard:
     # "check shard <i>/3", then ": <label>" when plan gave one; tools/hosts/deploy/ci_pass.py matches the prefix
     name: "${{ matrix.label && format('check shard {0}/3: {1}', matrix.shard, matrix.label) || format('check shard {0}/3', matrix.shard) }}"
@@ -494,31 +568,18 @@ jobs:
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version-file: .python-version
-          cache: pip
-          cache-dependency-path: |
-            requirements.txt
-            ops/hart-ops/requirements-test.txt
       - name: hart-python on PATH (the shebangs' Python)
         run: echo "$GITHUB_WORKSPACE/factory/bin" >> "$GITHUB_PATH"
-      # The installed packages (unpacking the wheels took 6-8 s of each install). Push and scheduled runs save them
-      # under main's ref; a pull request only restores them (its own copy would serve no other pull request). The
-      # installs below still run, so every pinned package is at its pin; pip leaves a met requirement alone, so
-      # unpinned dependencies stay at the cached versions until a requirements file, the Python or the image changes
-      # the key.
-      - if: github.event_name != 'pull_request'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # The installed packages report-cards-warm saves on each push (the same requirements file), restored only. The
+      # shards' own key was saved only by a push that ran the shards, which a push of a passed tree no longer does:
+      # it missed in ci-trim L5's run (pip install 12-14 s against about 1 s on a hit). The installs below still run,
+      # so every pinned package is at its pin; mypy, which report-cards does not install, comes on top.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ${{ env.pythonLocation }}/lib/python*/site-packages
             ${{ env.pythonLocation }}/bin
-          key: pyenv-shard-${{ runner.os }}-${{ env.ImageOS }}-${{ steps.python.outputs.python-version }}-${{ hashFiles('requirements.txt', 'ops/hart-ops/requirements-test.txt') }}
-      - if: github.event_name == 'pull_request'
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ${{ env.pythonLocation }}/lib/python*/site-packages
-            ${{ env.pythonLocation }}/bin
-          key: pyenv-shard-${{ runner.os }}-${{ env.ImageOS }}-${{ steps.python.outputs.python-version }}-${{ hashFiles('requirements.txt', 'ops/hart-ops/requirements-test.txt') }}
+          key: pyenv-report-cards-mypy-${{ runner.os }}-${{ env.ImageOS }}-${{ steps.python.outputs.python-version }}-${{ hashFiles('requirements.txt', 'ops/hart-ops/requirements-test.txt') }}
       - run: pip install -r ops/hart-ops/requirements-test.txt
       # ruff for check.sh's pyflakes job, at the version requirements.txt pins (check_ruff.py --pin reads it the way
       # the check does, and fails the step when there is no pin)
@@ -601,6 +662,8 @@ jobs:
           CHECK_SHARD_LABEL: ${{ matrix.label }}   # shards.py pick warns when the queue's split gives another label
           CHECK_GATE_SKIP: ${{ needs.plan.outputs.gate_skip }}   # empty but on a gated pull request: every job runs
           CHECK_GATE_KEEP: ${{ needs.plan.outputs.gate_keep }}
+          CHECK_MAP_DRAW: ${{ needs.plan.outputs.map_draw }}   # empty: check.sh runs the map draw gate itself
+          CHECK_TEST_SEED: ${{ needs.plan.outputs.test_seed }}   # a pull request's shuffled order; empty on a push
       # after a failed check.sh too, not when check.sh never ran
       - if: ${{ !cancelled() && (steps.checks.conclusion == 'success' || steps.checks.conclusion == 'failure') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -641,12 +704,16 @@ jobs:
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version-file: .python-version
-          cache: pip
-          cache-dependency-path: |
-            requirements.txt
-            ops/hart-ops/requirements-test.txt
       - name: hart-python on PATH (the shebangs' Python)
         run: echo "$GITHUB_WORKSPACE/factory/bin" >> "$GITHUB_PATH"
+      # The installed packages report-cards-warm saves on each push, restored only. The docs path installs too: the
+      # public text check reads PDFs with pypdf, and the docs unit tests may pick the portal suite (Pillow, openpyxl).
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ env.pythonLocation }}/lib/python*/site-packages
+            ${{ env.pythonLocation }}/bin
+          key: pyenv-report-cards-mypy-${{ runner.os }}-${{ env.ImageOS }}-${{ steps.python.outputs.python-version }}-${{ hashFiles('requirements.txt', 'ops/hart-ops/requirements-test.txt') }}
       - run: pip install -r ops/hart-ops/requirements-test.txt
       - name: Quick docs checks
         if: env.KIND == 'docs'
@@ -693,18 +760,14 @@ jobs:
     env:
       KIND: ${{ needs.plan.outputs.kind }}
     steps:
+      # why: the job runs three stdlib scripts of factory/ci (shards.py, green_tree.py, ci_wall.py) on the runner's own
+      # python3, so it checks out that folder alone, with no file contents outside it (5-7 s for the whole checkout),
+      # and sets up no Python; green_tree.py reads the trees of HEAD and HEAD^1, which the two commits hold
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 2
-      # why: the full path only joins the shards (shards.py and ci_wall.py are stdlib scripts, run on the runner's own
-      # python3), so it skips the 3 s setup
-      - id: python
-        if: env.KIND != 'full'
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version-file: .python-version
-      - name: hart-python on PATH (the shebangs' Python)
-        run: echo "$GITHUB_WORKSPACE/factory/bin" >> "$GITHUB_PATH"
+          filter: blob:none
+          sparse-checkout: factory/ci
       # The full path: the shards' job results as one list, every job once (factory/ci/shards.py merge-results refuses a
       # missing shard and a job on two).
       # not after a cancelled shard (a failed guard cancels the run): no shard left results to merge

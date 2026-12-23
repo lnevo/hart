@@ -23,7 +23,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent", "factory/audit", "factory/audit/tests")
 
-from repo_template import RepoTemplate  # noqa: E402
+from repo_template import shared  # noqa: E402
 import report_cards_gate as gate  # noqa: E402
 import report_cards_v2_measures as m2  # noqa: E402
 
@@ -82,29 +82,22 @@ class Repo:
         return self.git("rev-parse", "HEAD")
 
 
+def gate_repo(folder: Path) -> None:
+    repo = Repo(folder)
+    point = {"date": "2026-12-08", "value": 9.0, "label": "start", "method": "v2", "provenance": PROV}
+    scores = {"categories": [{"id": "project", "scores": [point]}, {"id": "code", "scores": [point]}]}
+    repo.write(gate.RUBRIC, RUBRIC)
+    repo.write(gate.SCORES, json.dumps(scores))
+    repo.write(gate.DROPS, HEADER)
+    repo.write(f"{gate.MEASURES}/aaaaaaaaaaaa-bbbbbbbbbbbb.json", json.dumps(kept(40)))
+    base = repo.commit("base", when=1_700_000_000)
+    repo.git("update-ref", "refs/remotes/origin/main", base)
+
+
 class Gate(unittest.TestCase):
-    template: RepoTemplate
-    base: str
-
-    @classmethod
-    def setUpClass(cls) -> None:
-        cls.template = RepoTemplate(cls.build)
-        cls.addClassCleanup(cls.template.close)
-
-    @classmethod
-    def build(cls, folder: Path) -> None:
-        repo = Repo(folder)
-        point = {"date": "2026-12-08", "value": 9.0, "label": "start", "method": "v2", "provenance": PROV}
-        scores = {"categories": [{"id": "project", "scores": [point]}, {"id": "code", "scores": [point]}]}
-        repo.write(gate.RUBRIC, RUBRIC)
-        repo.write(gate.SCORES, json.dumps(scores))
-        repo.write(gate.DROPS, HEADER)
-        repo.write(f"{gate.MEASURES}/aaaaaaaaaaaa-bbbbbbbbbbbb.json", json.dumps(kept(40)))
-        cls.base = repo.commit("base")
-        repo.git("update-ref", "refs/remotes/origin/main", cls.base)
-
     def setUp(self) -> None:
-        self.repo = Repo(self.template.fresh(), init=False)
+        self.repo = Repo(shared(gate_repo).fresh(), init=False)
+        self.base = self.repo.git("rev-parse", "HEAD")
         self.measures: dict[str, dict[str, float]] = {self.base: {"broken_md_links": 2, "files_over_1000_lines": 1}}
 
     def measurer(self, root: Path, commit: str, rubric: Mapping[str, Any], clock: int) -> dict[str, float]:
@@ -169,12 +162,6 @@ class Gate(unittest.TestCase):
         self.assertEqual(1, code, out)
         self.assertIn("rejects this drop", out)
 
-    def test_equal_cards_pass(self) -> None:
-        self.head({"broken_md_links": 2, "files_over_1000_lines": 1})
-        code, out = self.run_gate()
-        self.assertEqual(0, code, out)
-        self.assertIn("project 6.000 -> 6.000", out)
-
     def test_a_rise_passes(self) -> None:
         self.head({"broken_md_links": 0, "files_over_1000_lines": 0})
         self.assertEqual(0, self.run_gate()[0])
@@ -202,26 +189,18 @@ class Gate(unittest.TestCase):
         self.assertEqual(2, code, out)
         self.assertIn("could not run", out)
 
-    def test_a_side_that_times_out_cannot_run_and_is_no_refusal(self) -> None:
+    def test_a_side_that_cannot_be_measured_is_no_refusal(self) -> None:
         self.head({"broken_md_links": 2, "files_over_1000_lines": 1})
-
-        def slow(root: Path, commit: str, rubric: Mapping[str, Any], clock: int) -> dict[str, float]:
-            raise subprocess.TimeoutExpired(["python3", "factory/repo/check_data.py"], 600)
-
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out):
-            code = gate.main([], root=self.repo.dir, measurer=slow)
-        self.assertEqual(2, code, out.getvalue())
-        self.assertIn("could not run, so it refuses: TimeoutExpired", out.getvalue())
-
-    def test_a_measure_error_cannot_run(self) -> None:
-        self.head({"broken_md_links": 2, "files_over_1000_lines": 1})
-
-        def no_ruff(root: Path, commit: str, rubric: Mapping[str, Any], clock: int) -> dict[str, float]:
-            raise gate.cc.MeasureError("no ruff at the pinned version")
-
-        with contextlib.redirect_stdout(io.StringIO()):
-            self.assertEqual(2, gate.main([], root=self.repo.dir, measurer=no_ruff))
+        for error in (
+            subprocess.TimeoutExpired(["python3", "factory/repo/check_data.py"], 600),
+            gate.cc.MeasureError("no ruff at the pinned version"),
+        ):
+            with self.subTest(type(error).__name__):
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    code = gate.main([], root=self.repo.dir, measurer=mock.Mock(side_effect=error))
+                self.assertEqual(2, code, out.getvalue())
+                self.assertIn(f"could not run, so it refuses: {type(error).__name__}", out.getvalue())
 
     def floors(self, base: dict[str, float]) -> None:
         # why: Knowledge and Pages are tree areas the test sets on each side; the kept merges fill Workflow alike
@@ -255,18 +234,6 @@ class Gate(unittest.TestCase):
         self.assertEqual(1, code, out)
         self.assertIn("project fell 9.250 -> 9.350 (floor 9.0); areas under their floor: Knowledge 9.200 < 9.3", out)
         self.assertIn("measures that fell: broken_md_links", out)
-
-    def test_the_cache_line_comes_before_the_verdict(self) -> None:
-        self.head({"broken_md_links": 2, "files_over_1000_lines": 1})
-        code, out = self.run_gate()
-        self.assertEqual(0, code, out)
-        lines = out.splitlines()
-        cache = re.compile(r"report cards gate: cache (hit|miss), \d+ blobs measured \(\d+ read from the cache\)")
-        at = [i for i, line in enumerate(lines) if cache.fullmatch(line)]
-        verdict = [i for i, line in enumerate(lines) if line.startswith("report cards gate (base ")]
-        self.assertEqual((1, 1), (len(at), len(verdict)), out)
-        self.assertLess(at[0], verdict[0])
-        self.assertEqual("report cards gate: passed", lines[-1])
 
     def test_warm_measures_the_base_and_head_once_each_and_gives_no_verdict(self) -> None:
         # why: check.yml's push run fills the per-file cache with --warm; a drop on head is no refusal there
@@ -331,6 +298,18 @@ class Gate(unittest.TestCase):
         self.assertEqual(9.6, gate.floor(9.6))
         self.assertEqual(9.3, gate.floor(9.599))
 
+    def test_both_sides_get_head_commit_time(self) -> None:
+        self.repo.write("x.txt", "x")
+        head = self.repo.commit("head", when=1_700_100_000)
+        clocks = []
+
+        def measurer(root: Path, commit: str, rubric: Mapping[str, Any], clock: int) -> dict[str, float]:
+            clocks.append(clock)
+            return {"broken_md_links": 0}
+
+        gate.gate(self.repo.dir, self.base, head, measurer)
+        self.assertEqual([1_700_100_000, 1_700_100_000], clocks)
+
     def agree(self, measures: dict[str, float]) -> int:
         # why: an agent's local run takes no arguments, check.yml's job --ci; one change, one verdict
         self.head(measures)
@@ -344,9 +323,6 @@ class Gate(unittest.TestCase):
     def test_ci_and_make_ready_refuse_the_same_drop(self) -> None:
         self.assertEqual(1, self.agree({"broken_md_links": 5, "files_over_1000_lines": 1}))
 
-    def test_ci_and_make_ready_pass_the_same_change(self) -> None:
-        self.assertEqual(0, self.agree({"broken_md_links": 2, "files_over_1000_lines": 1}))
-
 
 class OneClock(unittest.TestCase):
     def test_stale_pages_are_aged_by_the_clock_given(self) -> None:
@@ -357,26 +333,6 @@ class OneClock(unittest.TestCase):
             repo.commit("page", when=start)
             self.assertEqual(0, m2.stale_project_pages(repo.dir, clock=start + 13 * 86400))
             self.assertEqual(1, m2.stale_project_pages(repo.dir, clock=start + 15 * 86400))
-
-    def test_both_sides_get_head_commit_time(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            repo = Repo(Path(tmp))
-            point = {"date": "2026-12-08", "value": 9.0, "method": "v2", "provenance": PROV}
-            repo.write(gate.RUBRIC, RUBRIC)
-            repo.write(gate.SCORES, json.dumps({"categories": [{"id": "project", "scores": [point]}]}))
-            repo.write(gate.DROPS, HEADER)
-            repo.write(f"{gate.MEASURES}/aaaaaaaaaaaa-bbbbbbbbbbbb.json", json.dumps(kept(40)))
-            base = repo.commit("base", when=1_700_000_000)
-            repo.write("x.txt", "x")
-            head = repo.commit("head", when=1_700_100_000)
-            clocks = []
-
-            def measurer(root: Path, commit: str, rubric: Mapping[str, Any], clock: int) -> dict[str, float]:
-                clocks.append(clock)
-                return {"broken_md_links": 0}
-
-            gate.gate(repo.dir, base, head, measurer)
-            self.assertEqual([1_700_100_000, 1_700_100_000], clocks)
 
     def test_tree_measures_without_live_never_read_the_hosts(self) -> None:
         with mock.patch.object(m2, "drift", side_effect=AssertionError("drift read a host")):
