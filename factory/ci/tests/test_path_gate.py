@@ -175,8 +175,8 @@ class ReportCards(unittest.TestCase):
         import test_private_hosts
 
         address, mail = "10.200." + "0.9", "someone@" + "gmail.com"
-        secret = "secret = " + "a" * 64
-        body = f"{address} {mail} {secret}\n".encode()
+        made_up_hex = "secret = " + "a" * 64
+        body = f"{address} {mail} {made_up_hex}\n".encode()
         media, text = self.root / "www/a.jpg", self.root / "docs/a.md"
         media.write_bytes(b"\0" + body)
         text.write_bytes(body)
