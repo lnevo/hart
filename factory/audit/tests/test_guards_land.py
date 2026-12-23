@@ -300,20 +300,33 @@ class SubagentLand(unittest.TestCase):
                 done = self.guard(command, AGENT)
                 self.assertEqual(done.returncode, 0, done.stderr)
 
-    def test_notes_in_a_heredoc_that_name_land_pass_but_a_run_is_refused(self) -> None:
-        notes = (
-            "python3 - <<'EOF'\nopen('n.md', 'w').write('see land_conflict.py; the lead lands it')\nEOF",
-            "python3 - <<'EOF'\n# the lead runs make land after review\nEOF",
-            "bash <<'EOF'\necho 'the word land is not a run'\nEOF",
+    def test_notes_stored_by_a_storing_command_pass_but_an_executing_sink_is_refused(self) -> None:
+        # why: the guard cannot tell notes from code in an interpreter or shell body; write notes with the Edit/Write tool
+        text = "see land_conflict.py; the lead runs make land after review"
+        stored = (
+            f"cat > n.md <<'EOF'\n{text}\nEOF",
+            f"tee n.md <<'EOF'\n{text}\nEOF",
+            f"git commit -F - <<'EOF'\n{text}\nEOF",
+            f"gh pr create --body-file - <<'EOF'\n{text}\nEOF",
         )
-        for command in notes:
+        for command in stored:
             with self.subTest(command=command):
                 self.assertEqual(self.guard(command, AGENT).returncode, 0)
-        for command in (
+        executed = (
             "make land PR=1",
-            "bash <<'EOF'\nmake land PR=1\nEOF",
-            "python3 - <<'EOF'\nimport os\nos.system('make land')\nEOF",
-        ):
+            f"python3 - <<'EOF'\n# {text}\nEOF",
+            f"bash <<'EOF'\necho {text}\nEOF",
+            "xargs make <<'EOF'\nland\nEOF",
+            "make -f Makefile -f - all <<'EOF'\nall: land\nEOF",
+            "bash <<'EOF'\ng=land; make $g\nEOF",
+            "python3 - <<'EOF'\nimport subprocess\nsubprocess.run(['make','PR=1','land'])\nEOF",
+            "python3 - <<'EOF'\nimport os\nos.system('python3 -m factory.agent.land')\nEOF",
+            "python3 - <<'EOF'\nimport os\nos.system('env make land')\nEOF",
+            "python3 - <<'EOF'\nimport subprocess\nsubprocess.run(['make']+['land'])\nEOF",
+            "cat <<'EOF' | bash\nmake land\nEOF",
+            "source /dev/stdin <<'EOF'\nmake land\nEOF",
+        )
+        for command in executed:
             with self.subTest(command=command):
                 self.assertEqual(self.guard(command, AGENT).returncode, 2)
 
