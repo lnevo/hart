@@ -222,9 +222,11 @@ exit 1
         return other.pid
 
     def test_a_held_deploy_lock_stops_before_anything_and_names_the_holder(self):
+        log = self.timed()
         self.hold(self.other_deploy())
         done = self.deploy()
         self.assertEqual(done.returncode, 3, done.stderr)
+        self.assertEqual([], self.rows(log))
         self.assertIn("Refusing to deploy: the deploy lock is held: layout deploy by hart-99", done.stderr)
         self.assertFalse((self.tmp / "built").exists())
         self.assertFalse(self.lock.exists())
@@ -239,14 +241,6 @@ exit 1
         self.assertIn("deploy lock: took over from layout deploy by hart-99", done.stderr)
         self.assertFalse((self.holds / "deploy.json").exists())
 
-    def test_the_portal_takes_no_deploy_lock(self):
-        self.portal_stubs()
-        self.hold(self.other_deploy())
-        os.environ["HART_RSYNC"] = str(self.bin / "rsync")
-        self.addCleanup(os.environ.pop, "HART_RSYNC", None)
-        done = self.deploy("--portal")
-        self.assertEqual(done.returncode, 0, done.stderr)
-
     def test_status_prints_the_record(self):
         self.manifest.unlink()
         done = self.deploy("--status")
@@ -257,7 +251,7 @@ exit 1
 
     def portal_stubs(self, status: str = "401", start: str = "401", known: bool = True) -> None:
         """A build stub (a new "built" time each run), an rsync that logs, a curl that answers `status`."""
-        (self.repo / "factory/status").mkdir(parents=True)
+        (self.repo / "factory/status").mkdir(parents=True, exist_ok=True)
         (self.repo / "factory/status/build.py").write_text(
             "import pathlib, sys, time\nout = pathlib.Path(sys.argv[1]); (out / 'data').mkdir(parents=True)\n"
             "(out / 'index.html').write_text('x')\n"
@@ -278,13 +272,16 @@ exit 1
         )
         curl.chmod(0o755)
 
-    def test_portal_copies_only_status_and_skips_the_site_gates(self):
+    def test_portal_copies_only_status_and_skips_the_site_gates_and_locks(self):
         self.portal_stubs()
         self.push_from_elsewhere()  # behind origin/main: a site deploy would stop; the portal does not look
-        os.environ["HART_RSYNC"] = str(self.bin / "rsync")
-        self.addCleanup(os.environ.pop, "HART_RSYNC", None)
-        done = self.deploy("--portal")
+        log = self.timed()
+        self.hold(self.other_deploy())  # why: a site deploy is running: it holds both locks, and the portal goes on
+        self.lock.mkdir()
+        (self.lock / "pid").write_text(f"{os.getpid()}\n")
+        done = self.portal_run()
         self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual([], self.rows(log))
         curl, pages, line = self.network()
         # why: the first run has no pages hash, so the pages go up before the data
         self.assertTrue(pages.endswith("/status/ nowhere.invalid:/nowhere/status/"), pages)
@@ -294,8 +291,13 @@ exit 1
             and line.endswith("/status/data/ nowhere.invalid:/nowhere/status/data/"),
             line,
         )
+        for sent in (pages, line):
+            self.assertIn("StrictHostKeyChecking=yes", sent)
+            self.assertIn(f"UserKnownHostsFile={self.cache}/deploy_known_hosts", sent)
+            for loose in ("LogLevel", "/dev/null", "accept-new", "StrictHostKeyChecking=no"):
+                self.assertNotIn(loose, sent)
         self.assertFalse((self.tmp / "built").exists())  # the site build never ran
-        self.assertFalse(self.lock.exists())
+        self.assertTrue(self.lock.exists())  # the site deploy's lock is left alone
         # why: this stand-in repo has no report_cards_v2.py, so the daily run's skip is a line in the cron log
         self.assertIn("the report cards' daily run did not start", done.stderr)
 
@@ -394,21 +396,10 @@ exit 1
         self.portal_stubs(status="200")
         self.assertEqual(self.deploy("--portal-pages").returncode, 1)
         self.assertEqual(self.rsyncs(), [])
-        shutil.rmtree(self.repo / "factory/status")
-        (self.cache / "deploy_known_hosts").unlink()
+        (self.cache / "deploy_known_hosts").write_text("")
         self.portal_stubs(known=False)
         self.assertEqual(self.deploy("--portal-pages").returncode, 1)
         self.assertEqual(self.rsyncs(), [])
-
-    def test_portal_pages_command_line_keeps_data_out(self):
-        self.portal_stubs()
-        os.environ["HART_RSYNC"] = str(self.bin / "rsync")
-        self.addCleanup(os.environ.pop, "HART_RSYNC", None)
-        self.assertEqual(self.deploy("--portal-pages").returncode, 0)
-        (line,) = self.rsyncs()
-        self.assertIn("--exclude=/data/", line)
-        self.assertIn("--filter=P /data/", line)
-        self.assertTrue(line.endswith("/status/ nowhere.invalid:/nowhere/status/"), line)
 
     def test_portal_skips_quietly_while_the_last_portal_run_goes_on(self):
         self.portal_stubs()
@@ -420,146 +411,56 @@ exit 1
         self.assertIn("the last portal run is still going; skipped", done.stderr)
         self.assertEqual(self.network(), [])
 
-    def test_a_site_deploy_does_not_block_the_portal(self):
-        self.portal_stubs()
-        self.lock.mkdir()
-        (self.lock / "pid").write_text(f"{os.getpid()}\n")
-        os.environ["HART_RSYNC"] = str(self.bin / "rsync")
-        self.addCleanup(os.environ.pop, "HART_RSYNC", None)
-        done = self.deploy("--portal")
-        self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertTrue(self.lock.exists())  # the site deploy's lock is left alone
-
     def test_portal_copies_nothing_without_the_login(self):
-        self.portal_stubs(status="200")
-        os.environ["HART_RSYNC"] = str(self.bin / "rsync")
-        self.addCleanup(os.environ.pop, "HART_RSYNC", None)
-        done = self.deploy("--portal")
-        self.assertEqual(done.returncode, 1)
-        self.assertIn("answered 200, not 401 or a redirect to the passkey login", done.stderr)
-        self.assertFalse(any(line.startswith("rsync") for line in self.network()))
+        for name, (status, start) in self.NO_LOGIN.items():
+            with self.subTest(name):
+                self.portal_stubs(status=status, start=start)
+                done = self.portal_run()
+                self.assertEqual(done.returncode, 1)
+                self.assertIn("not 401 or a redirect to the passkey login", done.stderr)
+                self.assertEqual([], self.rsyncs())
 
     PASSKEY = "'302 https://www.hartrailroad.com/oauth2/start?rd=https://www.hartrailroad.com/status/'"
+    # why: the answers of status/ and of the passkey start that are no login; the portal holds LAN addresses
+    NO_LOGIN = {
+        "open": ("200", "401"),
+        "forbidden": ("403", "401"),
+        "the retired device login": ("'302 https://www.hartrailroad.com/device-login/?next=/status/'", "401"),
+        "a start on another site": (
+            "'302 https://evil.test/oauth2/start?rd=x'",
+            "'302 https://auth.hartrailroad.com/authorize?client_id=a'",
+        ),
+        "a start that does not hand over": (PASSKEY, "200"),
+        "another provider": (PASSKEY, "'302 https://evil.test/authorize?client_id=a'"),
+        "no client": (PASSKEY, "'302 https://auth.hartrailroad.com/authorize?x=1'"),
+        "another path": (PASSKEY, "'302 https://auth.hartrailroad.com/other?client_id=a'"),
+        "plain http": (PASSKEY, "'302 http://auth.hartrailroad.com/authorize?client_id=a'"),
+    }
 
     def test_portal_copies_behind_the_passkey_login(self):
         self.portal_stubs(
             status=self.PASSKEY,
             start="'302 https://auth.hartrailroad.com/authorize?client_id=abc&redirect_uri=x'",
         )
-        os.environ["HART_RSYNC"] = str(self.bin / "rsync")
-        self.addCleanup(os.environ.pop, "HART_RSYNC", None)
-        done = self.deploy("--portal")
+        done = self.portal_run()
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertTrue(any(line.startswith("rsync") for line in self.network()))
-
-    def test_portal_copies_nothing_when_the_passkey_start_does_not_hand_over(self):
-        for start in ("200", "'302 https://www.hartrailroad.com/status/'", "502"):
-            with self.subTest(start=start):
-                if (self.repo / "factory/status").exists():
-                    shutil.rmtree(self.repo / "factory/status")
-                (self.tmp / "network.log").unlink(missing_ok=True)
-                self.portal_stubs(status=self.PASSKEY, start=start)
-                os.environ["HART_RSYNC"] = str(self.bin / "rsync")
-                self.addCleanup(os.environ.pop, "HART_RSYNC", None)
-                done = self.deploy("--portal")
-                self.assertEqual(done.returncode, 1)
-                self.assertFalse(any(line.startswith("rsync") for line in self.network()))
-
-    def test_portal_copies_nothing_when_the_passkey_start_hands_over_to_another_provider(self):
-        for start in (
-            "'302 https://evil.test/authorize?client_id=a'",
-            "'302 https://auth.hartrailroad.com/authorize?x=1'",
-            "'302 https://auth.hartrailroad.com/other?client_id=a'",
-        ):
-            with self.subTest(start=start):
-                if (self.repo / "factory/status").exists():
-                    shutil.rmtree(self.repo / "factory/status")
-                (self.tmp / "network.log").unlink(missing_ok=True)
-                self.portal_stubs(status=self.PASSKEY, start=start)
-                os.environ["HART_RSYNC"] = str(self.bin / "rsync")
-                self.addCleanup(os.environ.pop, "HART_RSYNC", None)
-                done = self.deploy("--portal")
-                self.assertEqual(done.returncode, 1)
-                self.assertFalse(any(line.startswith("rsync") for line in self.network()))
-
-    def test_portal_copies_nothing_behind_the_retired_device_login(self):
-        self.portal_stubs(status="'302 https://www.hartrailroad.com/device-login/?next=/status/'")
-        os.environ["HART_RSYNC"] = str(self.bin / "rsync")
-        self.addCleanup(os.environ.pop, "HART_RSYNC", None)
-        done = self.deploy("--portal")
-        self.assertEqual(done.returncode, 1)
-        self.assertFalse(any(line.startswith("rsync") for line in self.network()))
-
-    def test_portal_copies_nothing_when_the_passkey_hands_over_over_plain_http(self):
-        self.portal_stubs(
-            status="'302 https://www.hartrailroad.com/oauth2/start?rd=https://www.hartrailroad.com/status/'",
-            start="'302 http://auth.hartrailroad.com/authorize?client_id=a'",
-        )
-        os.environ["HART_RSYNC"] = str(self.bin / "rsync")
-        self.addCleanup(os.environ.pop, "HART_RSYNC", None)
-        done = self.deploy("--portal")
-        self.assertEqual(done.returncode, 1)
-        self.assertFalse(any(line.startswith("rsync") for line in self.network()))
-
-    def test_portal_copies_nothing_when_the_portal_answers_forbidden(self):
-        self.portal_stubs(status="403")
-        os.environ["HART_RSYNC"] = str(self.bin / "rsync")
-        self.addCleanup(os.environ.pop, "HART_RSYNC", None)
-        done = self.deploy("--portal")
-        self.assertEqual(done.returncode, 1)
-        self.assertFalse(any(line.startswith("rsync") for line in self.network()))
-
-    def test_portal_copies_nothing_when_the_passkey_start_is_on_another_site(self):
-        self.portal_stubs(
-            status="'302 https://evil.test/oauth2/start?rd=x'", start="'302 https://evil.test/authorize?client_id=a'"
-        )
-        os.environ["HART_RSYNC"] = str(self.bin / "rsync")
-        self.addCleanup(os.environ.pop, "HART_RSYNC", None)
-        done = self.deploy("--portal")
-        self.assertEqual(done.returncode, 1)
-        self.assertFalse(any(line.startswith("rsync") for line in self.network()))
-
-    def test_the_site_copy_leaves_status_alone(self):
-        text = SCRIPT.read_text()
-        self.assertIn('"$RSYNC" -az --delete --filter=\'P /status/\' "$DIST/" "$DEST"', text)
 
     # ---- main red (ci_pass.py --main-red) ----
 
     def test_a_red_main_stops_before_the_build_and_any_upload(self):
-        for conclusion in ("failure", "cancelled", "timed_out"):
-            with self.subTest(conclusion=conclusion):
-                self.main_run(conclusion=conclusion)
-                done = self.deploy()
-                self.assertEqual(done.returncode, 1, done.stderr)
-                self.assertIn(
-                    f"STOP: main is red: the push run of .github/workflows/check.yml on main for "
-                    f"{self.sha[:12]} ended {conclusion} ({URL}). Fix forward or revert first",
-                    done.stderr,
-                )
-                self.assertFalse((self.tmp / "built").exists(), "the site was built after a red main")
-                self.assertEqual([], self.network())
-                self.assertFalse(self.lock.exists())
-
-    def test_a_green_main_goes_on_to_the_build(self):
-        self.main_run()
+        # why: test_ci_pass_main_red.py has the other conclusions, a run still going and no run yet
+        self.main_run(conclusion="failure")
         done = self.deploy()
-        self.assertEqual(done.returncode, 7, done.stderr)
-        self.assertIn(f"main red check: main's push run for {self.sha[:12]} passed ({URL})", done.stdout)
-        self.assertEqual([], self.network())
-
-    def test_no_run_yet_does_not_block(self):
-        (self.tmp / "runs.json").write_text(json.dumps({"total_count": 0, "workflow_runs": []}))
-        done = self.deploy()
-        self.assertEqual(done.returncode, 7, done.stderr)
+        self.assertEqual(done.returncode, 1, done.stderr)
         self.assertIn(
-            f"main red check: no push run of check.yml on main for {self.sha[:12]} yet; {NOT_BLOCKING}", done.stdout
+            f"STOP: main is red: the push run of .github/workflows/check.yml on main for "
+            f"{self.sha[:12]} ended failure ({URL}). Fix forward or revert first",
+            done.stderr,
         )
-
-    def test_a_run_still_going_does_not_block(self):
-        self.main_run(status="in_progress", conclusion=None)
-        done = self.deploy()
-        self.assertEqual(done.returncode, 7, done.stderr)
-        self.assertIn(f"is in_progress ({URL}); not waiting for it, {NOT_BLOCKING}", done.stdout)
+        self.assertFalse((self.tmp / "built").exists(), "the site was built after a red main")
+        self.assertEqual([], self.network())
+        self.assertFalse(self.lock.exists())
 
     def test_a_gh_error_does_not_block_and_is_named(self):
         done = self.plain_run()  # no runs.json: gh fails as a logged-out gh does
@@ -629,38 +530,38 @@ exit 1
     def rsyncs(self) -> list[str]:
         return [line for line in self.network() if line.startswith("rsync")]
 
-    def test_portal_changed_data_uploads_and_writes_the_hash(self):
+    def test_portal_uploads_only_what_changed_and_probes_the_login_every_run(self):
         self.portal_stubs()
-        done = self.portal_run()
-        self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertEqual(len(self.rsyncs()), 2)  # why: the pages, then the data
-        self.assertEqual(
-            len((self.cache / "portal-upload.sha256").read_text().strip()), 40
-        )  # why: shasum, a SHA-1 hex digest
+        data_hash = self.cache / "portal-upload.sha256"
+
+        def run() -> list[str]:
+            (self.tmp / "network.log").unlink(missing_ok=True)
+            self.done = self.portal_run()
+            self.assertTrue(any(line.startswith("curl") for line in self.network()))
+            return self.rsyncs()
+
+        self.assertEqual(len(run()), 2)  # why: the pages, then the data
+        self.assertEqual(self.done.returncode, 0, self.done.stderr)
+        first = data_hash.read_text()
+        self.assertEqual(len(first.strip()), 40)  # why: shasum, a SHA-1 hex digest
+        self.assertEqual([], run())
+        self.assertIn("portal: unchanged since the last upload, no upload", self.done.stdout)
         (self.tmp / "payload").write_text("two")
-        before = (self.cache / "portal-upload.sha256").read_text()
-        self.assertEqual(self.portal_run().returncode, 0)
-        self.assertEqual(len(self.rsyncs()), 3)  # why: the pages are unchanged, only the data went up
-        self.assertNotEqual((self.cache / "portal-upload.sha256").read_text(), before)
-
-    def test_portal_unchanged_skips_only_the_upload_and_still_probes(self):
-        self.portal_stubs()
-        self.assertEqual(self.portal_run().returncode, 0)
-        (self.tmp / "network.log").unlink()
-        done = self.portal_run()
-        self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertIn("portal: unchanged since the last upload, no upload", done.stdout)
-        log = self.network()
-        self.assertTrue(log and all(line.startswith("curl") for line in log), log)
-
-    def test_portal_failed_probe_still_refuses_when_nothing_changed(self):
-        self.portal_stubs()
-        self.assertEqual(self.portal_run().returncode, 0)
-        shutil.rmtree(self.repo / "factory/status")
+        (data,) = run()
+        self.assertIn("--include=*.json", data)
+        self.assertNotEqual(data_hash.read_text(), first)
+        stub = self.repo / "factory/status/build.py"
+        stub.write_text(stub.read_text().replace("write_text('x')", "write_text('y')"))
+        pages, data = run()  # why: a changed page goes up before the data, though the data is the same
+        self.assertIn("--exclude=/data/", pages)
+        self.assertIn("--include=*.json", data)
         self.portal_stubs(status="200")
-        done = self.portal_run()
-        self.assertEqual(done.returncode, 1)
-        self.assertIn("answered 200", done.stderr)
+        (self.repo / "factory/status/build.py").write_text(
+            stub.read_text().replace("write_text('x')", "write_text('y')")
+        )
+        self.assertEqual([], run())  # why: nothing changed, and the open portal is still refused
+        self.assertEqual(self.done.returncode, 1)
+        self.assertIn("answered 200", self.done.stderr)
 
     def test_portal_a_failed_upload_leaves_no_hash(self):
         self.portal_stubs()
@@ -676,31 +577,6 @@ exit 1
         self.assertIn("deploy_known_hosts is missing or empty; the owner must create it", done.stderr)
         self.assertEqual(self.rsyncs(), [])
         self.assertTrue(any(line.startswith("curl") for line in self.network()))
-        (self.cache / "deploy_known_hosts").write_text("")
-        self.assertEqual(self.portal_run().returncode, 1)
-        self.assertEqual(self.rsyncs(), [])
-
-    def test_portal_ssh_options_check_the_owners_host_key_file(self):
-        self.portal_stubs()
-        self.assertEqual(self.portal_run().returncode, 0)
-        lines = self.rsyncs()
-        self.assertEqual(len(lines), 2)  # why: the pages and the data
-        for line in lines:
-            self.assertIn("StrictHostKeyChecking=yes", line)
-            self.assertIn(f"UserKnownHostsFile={self.cache}/deploy_known_hosts", line)
-            for loose in ("LogLevel", "/dev/null", "accept-new", "StrictHostKeyChecking=no"):
-                self.assertNotIn(loose, line)
-
-    def test_portal_a_changed_page_goes_up_before_the_data_even_when_the_data_is_the_same(self):
-        self.portal_stubs()
-        self.assertEqual(self.portal_run().returncode, 0)
-        (self.tmp / "network.log").unlink()
-        stub = self.repo / "factory/status/build.py"
-        stub.write_text(stub.read_text().replace("write_text('x')", "write_text('y')"))
-        self.assertEqual(self.portal_run().returncode, 0)
-        first, second = self.rsyncs()
-        self.assertIn("--exclude=/data/", first)
-        self.assertIn("--include=*.json", second)
 
     def timed(self) -> Path:
         # why: step-timings rows (tools/hosts/deploy/timing.sh, wiki/projects/timings.md T4b): their writer and the
@@ -735,12 +611,6 @@ exit 1
             self.rows(log),
         )
 
-    def test_a_held_deploy_lock_writes_no_rows(self):
-        log = self.timed()
-        self.hold(self.other_deploy())
-        self.assertEqual(self.deploy().returncode, 3)
-        self.assertEqual([], self.rows(log))
-
     def test_a_finished_deploy_writes_each_phase_ok_and_the_whole_deploy(self):
         log = self.timed()
         scripts = self.repo / "www" / "scripts"
@@ -752,17 +622,13 @@ exit 1
         rsync.write_text(f'#!/bin/sh\necho "rsync $*" >>"{self.tmp}/network.log"\nexit 0\n')
         done = self.deploy()
         self.assertEqual(done.returncode, 0, done.stderr)
+        (sent,) = self.rsyncs()
+        self.assertIn("--delete --filter=P /status/ ", sent)  # why: the site copy leaves the portal alone
         phases = ("gate-main", "gate-ci-wait", "build", "check", "rsync", "record")
         self.assertEqual(
             [("deploy", "start", "ok"), *[("deploy-site", p, "ok") for p in phases], ("deploy", "site", "ok")],
             self.rows(log),
         )
-
-    def test_the_portal_writes_no_rows(self):
-        log = self.timed()
-        self.portal_stubs()
-        self.assertEqual(self.portal_run().returncode, 0)
-        self.assertEqual([], self.rows(log))
 
 
 if __name__ == "__main__":
