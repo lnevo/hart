@@ -2042,8 +2042,24 @@ function periodRows(per) {
     } else row.note = "no runs yet";
     rows.push(row);
   });
-  return { rows, total: t, reach: Math.max(t, ...rows.filter(r => r.x).map(r => r.s0 + r.l)), from: per.from, to: per.to, missing: rows.filter(r => !r.x).map(r => r.name) };
+  /* A counted stop the log splits by cache state (Stop 5) with no figure in the chosen state makes the total incomplete: it is not
+     shown as a number and is not compared. Never filled from the other cache state or another period. */
+  const incomplete = [];
+  JOURNEY.forEach((s, i) => {
+    if (s.out || s.side || !s.series || modeSeries(s.series) === s.series || rows[i].x) return;
+    incomplete.push(`${s.mp} has ${nOf[s.id] ? "too few" : "no"} ${traceState.cache} runs`);
+  });
+  /* Stop 5 cold: its n against the warm n of the same window. Few cold runs fall at cache-key changes, so they are not like for like. */
+  let fewCold = "";
+  const gh = rows.find(r => r.step === "github");
+  if (traceState.cache === "cold" && gh && gh.x) {
+    const wc = per.to === Infinity ? BT.cutFor("ci-pr-full-warm") : null;
+    const wx = BT.span("ci-pr-full-warm", Math.max(per.from, wc ? Date.parse(wc.ts) : -Infinity), per.to);
+    if (gh.x.n < 20 || (wx && gh.x.n < wx.n / 10)) fewCold = `${gh.mp} cold: n ${gh.x.n}${wx ? ` against warm n ${wx.n}` : ""}; few cold runs; they fall at cache-key changes, so not like for like with warm`;
+  }
+  return { rows, total: t, incomplete, fewCold, reach: Math.max(t, ...rows.filter(r => r.x).map(r => r.s0 + r.l)), from: per.from, to: per.to, missing: rows.filter(r => !r.x).map(r => r.name) };
 }
+const incompleteText = v => v.incomplete.length ? "incomplete: " + v.incomplete.join("; ") : "";
 
 /* What the chosen view is compared with: null for Current alone; else {label, short, info, view, kind}. Current is always the main view. */
 function comparator(periods) {
@@ -2085,7 +2101,8 @@ function headlineTimes(view, clean) {
   const actual = med && med.n ? `actual median ${mss(med.median)}, from ${med.n} merged${skipped}` : pj.skipped ? `actual median: start time not recorded (${pj.skipped} merged)` : "actual median: no merges yet";
   const share = known.length ? `${one} of ${known.length} passed on the first try` : "first-try share: no merges yet";
   const live = mergedToLive(from, view.to).map(h => `<small>${esc(h.name)}: ${h.n ? `median ${mss(h.median)}, best ${mss(h.best)} · ${h.n} ${h.n === 1 ? "deploy" : "deploys"}` : "no runs yet"}</small>`).join("");
-  return `<small>First try to merged</small><b>${mss(clean)}</b><small>typical step times added</small><small>${actual}</small><small>${share}</small>` +
+  const bad = incompleteText(view);
+  return `<small>First try to merged</small>${bad ? `<b class="trace-incomplete">${esc(bad)}</b><small>total not shown</small>` : `<b>${mss(clean)}</b><small>typical step times added</small>`}<small>${actual}</small><small>${share}</small>` +
     `<small class="trace-gap">Merged to live (deploys started within an hour of a merge, since ${cut && view.to === Infinity ? esc(dayLabel(Date.parse(cut.ts))) : esc(dayLabel(view.from))})</small>${live}`;
 }
 
@@ -2128,10 +2145,10 @@ function renderTrace() {
   let why;
   if (!per && wait && gates.length) {
     const gateNo = gates.map(g => g.s.label.replace(/^gate /, ""));
-    why = `The Windows slot wait took <b>${mss(len(wait))}</b> (${Math.round(100 * len(wait) / total)}%). ${failedGate ? esc(failedGate.name.split(" · ")[0]) + " then failed. " : ""}${gates.length > 1 ? "Gates " + gateNo.join(" and ") : "The gate"} took <b>${mss(gates.reduce((t, g) => t + len(g), 0))}</b>${gates.length > 1 ? " together" : ""}.`;
+    why = `The Windows slot wait took <b>${mss(len(wait))}</b> ${view.incomplete.length ? "" : ` (${Math.round(100 * len(wait) / total)}%)`}. ${failedGate ? esc(failedGate.name.split(" · ")[0]) + " then failed. " : ""}${gates.length > 1 ? "Gates " + gateNo.join(" and ") : "The gate"} took <b>${mss(gates.reduce((t, g) => t + len(g), 0))}</b>${gates.length > 1 ? " together" : ""}.`;
   } else {
     const top = timed.slice().sort((p, q) => len(q) - len(p)).slice(0, 3).filter(r => len(r) >= 1);
-    why = top.length ? "Takes longest: " + top.map(r => `${esc(r.name.replace(/\s+·\s+run 1$/, ""))} <b>${mss(len(r))}</b> (${Math.round(100 * len(r) / total)}%)`).join(", ") + "." : "";
+    why = top.length ? "Takes longest: " + top.map(r => `${esc(r.name.replace(/\s+·\s+run 1$/, ""))} <b>${mss(len(r))}</b>${view.incomplete.length ? "" : ` (${Math.round(100 * len(r) / total)}%)`}`).join(", ") + "." : "";
   }
   /* The steps that count toward the total (not side, not run by hand) with a time in both views, added on each side.
      A step with a time in only one view is left out of both sums and named, so no difference rests on a step the other side lacks. */
@@ -2147,12 +2164,14 @@ function renderTrace() {
     });
     const d = sc - sp;
     const out = left.length ? `; ${left.length} ${left.length === 1 ? "step" : "steps"} left out, no time in one view (fewer than ${BT.MIN_N} runs or none): ${esc(left.join(", "))}` : "";
+    const bad = [view.incomplete.length ? per.name : "", ovView.incomplete.length ? "Current" : ""].filter(Boolean);
     const diff = d === 0 ? "no difference" : `${esc(per.name)} is <b class="${d > 0 ? "d-slow" : "d-fast"}">${mss(Math.abs(d))} ${d > 0 ? "longer" : "shorter"}</b>`;
     vsline = n ? `Compared with Current on the ${n} ${n === 1 ? "step" : "steps"} both have: ${mss(sc)} vs ${mss(sp)}${left.length ? "; " + left.length + " left out (too few runs)" : ""}` : "No step has a time in both views, so no total is compared";
-    vs = `<p class="trace-vs"><b>On the ${n} ${n === 1 ? "step" : "steps"} both views have a time for:</b> ${esc(per.name)} <b>${mss(sc)}</b>, Current <b>${mss(sp)}</b>. ${n ? diff + "." : "No total to compare."}${out ? " " + out.slice(2) + "." : ""}</p>`;
+    vs = `<p class="trace-vs"><b>On the ${n} ${n === 1 ? "step" : "steps"} both views have a time for:</b> ${esc(per.name)} <b>${mss(sc)}</b>, Current <b>${mss(sp)}</b>. ${n ? diff + (bad.length ? " on these steps only" : "") + "." : "No total to compare."}${bad.length ? ` The totals are not compared: ${esc(bad.join(" and "))} ${bad.length > 1 ? "are" : "is"} incomplete.` : ""}${out ? " " + out.slice(2) + "." : ""}</p>`;
   }
   const partial = view.missing.length ? `Not counted, fewer than ${BT.MIN_N} runs: ${esc(view.missing.join(", "))}` : "";
-  head.innerHTML = `<div class="trace-top"><div><p class="trace-why">${why}</p></div><div class="trace-total">${headlineTimes(view, total)}${cmp ? `<small class="trace-vsline">${vsline}</small>` : ""}${partial ? `<small class="trace-partial">${partial}</small>` : ""}</div></div>${vs}`;
+  const fewNote = view.fewCold ? `<small class="trace-partial">${esc(view.fewCold)}</small>` : "";
+  head.innerHTML = `<div class="trace-top"><div><p class="trace-why">${why}</p></div><div class="trace-total">${headlineTimes(view, total)}${cmp ? `<small class="trace-vsline">${vsline}</small>` : ""}${partial ? `<small class="trace-partial">${partial}</small>` : ""}${fewNote}</div></div>${vs}`;
   /* The chart. The axis reaches the longer of the journey and the overlay, in 5-minute steps. */
   const limit = Math.ceil(Math.max(view.reach || total, ovView ? ovView.reach || ovView.total : 0) / 300) * 300;
   const pct = s => (100 * s / limit).toFixed(2) + "%";
@@ -2179,7 +2198,7 @@ function renderTrace() {
   chart.innerHTML = html;
   document.getElementById("trace-detail").innerHTML = "";
   bindDetails(rows.map(r => rowInfo(r, per)));
-  chart.setAttribute("aria-label", per ? `${per.name}: typical time from the first check to merged, ${mss(total)}${partial ? ", " + partial : ""}, one row per step${cmp ? ", with Current on the same clock" : ""}` : `Change #${ch.pr} from the first check to merged, ${mss(total)}, one row per step or attempt in start order`);
+  chart.setAttribute("aria-label", per ? `${per.name}: typical time from the first check to merged, ${incompleteText(view) || mss(total)}${partial ? ", " + partial : ""}, one row per step${cmp ? ", with Current on the same clock" : ""}` : `Change #${ch.pr} from the first check to merged, ${mss(total)}, one row per step or attempt in start order`);
   /* The key and the notes under the chart. */
   const first = ch && ch.gaps.find(g => !g.from);
   const rebuilt = ch && rows.some(r => r.s && /Start worked out/.test(r.s.detail || ""));
@@ -2894,6 +2913,7 @@ html:root[data-theme=dark]{--chart-label-ink:var(--hq-06161a);--chart-line:var(-
 .trace-why,.trace-vs{margin:0 0 4px;font-size:14px;color:var(--text-soft)}
 .trace-total{text-align:right;font:700 21px var(--font-mono);color:var(--brand)}
 .trace-total .trace-gap{margin-top:8px}
+.trace-total .trace-incomplete{display:block;font-size:15px;line-height:1.3;color:var(--danger-text)}
 .trace-total small{display:block;font:700 11px var(--font-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--text-muted)}
 .trace-total .trace-partial{margin-top:2px;font:700 11px var(--font-mono);letter-spacing:.04em;text-transform:none;color:var(--danger-text)}
 .trace-vs b.d-fast{color:var(--ok-text)}
