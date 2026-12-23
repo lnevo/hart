@@ -173,7 +173,7 @@ grc=0; [[ "$GUARDS_HOW" != first && "$GUARDS_HOW" != go-on ]] || HOPS_PY="$HOPS_
 # its own process group with a terminal's signals, and Ctrl-C or TERM stops every group still running.
 set -m
 JOBS="$(mktemp -d)"
-# win_run.sh sets CHECK_MAX_JOBS to its share of the box; the Mac's default is its cores less two. Nested pools (data_tests.py) read it.
+# win_run.sh sets CHECK_MAX_JOBS to its share of the box; the Mac's default is its cores less two.
 MAX_JOBS="${CHECK_MAX_JOBS:-$(( $(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2) - $([[ "$(uname -s)" == Darwin ]] && echo 2 || echo 0) ))}"
 (( MAX_JOBS >= 2 )) || MAX_JOBS=2; export CHECK_MAX_JOBS="$MAX_JOBS"
 names=()
