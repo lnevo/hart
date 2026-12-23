@@ -71,11 +71,30 @@ NOT_LANDS = (
     "python3 factory/agent/dependabot_batch.py --log",
     "python3 factory/agent/housekeeping.py branches --dry-run",
 )
-TEXT_TRADEOFF = (
+# why: a readable command that does not land passes whatever its operands, heredoc or piped text say
+NAMES_LAND = (
     "make note TEXT='land after review'",
     'make ready TITLE="fix land.py log" BODY_FILE=b.md',
     "python3 -X dev factory/repo/pipeline_query.py node factory/agent/land.py",
     "grep -n land.py factory/mk/work.mk",
+    'make note PROJECT=x LANE=L1 ETA=+40m TEXT="build" WHAT="Ship-process tests (D1): make ready and make land"',
+    'make ready TITLE="Ship-process tests cut to fit: make ready and make land" BODY_FILE=/tmp/b.md',
+    "gh api repos/o/r/contents/factory/agent/land.py?ref=abc --jq .content",
+    "git add factory/agent/land.py factory/agent/tests/test_land.py",
+    "git diff origin/main...HEAD -- factory/agent/land.py",
+    "make whois FILE=factory/agent/land.py",
+    "python3 -m py_compile factory/agent/land.py",
+    "git commit -F - <<'EOF'\nland.py: say make land once\nEOF",
+    "gh pr create --title x --body-file - <<'EOF'\nThe lead runs make land PR=5.\nEOF",
+    "python3 -m pytest factory/agent/tests/test_land.py -k land",
+    "python3 -m unittest factory.agent.tests.test_land",
+    'gh pr diff 3101 | grep -n "make land"',
+    "gh pr diff 3101 | grep -n 'make land'",
+    'rg -n "make land" wiki',
+    "gh api repos/o/r/pulls/5/merge",
+    "gh pr checks 5 --watch",
+    "gh pr view 5 --json mergeable",
+    'gh api graphql -f query="{repository(owner:\\"o\\",name:\\"r\\"){pullRequest(number:5){mergeable}}}"',
 )
 STDIN_LANDS = (
     "python3 - <<'EOF'\nimport runpy\nrunpy.run_path('factory/agent/land.py')\nEOF",
@@ -90,6 +109,20 @@ HIDDEN_TARGET_LANDS = (
     "make `echo land` PR=5",
     "echo land | xargs make",
     "printf 'land\\n' | xargs -I{} make {} PR=5",
+)
+GH_AND_MODULE_LANDS = (
+    "gh pr merge 5 --merge",
+    "gh pr merge 5 --auto --squash",
+    "gh -R o/r pr merge 5 --merge",
+    "gh api -X PUT repos/o/r/pulls/5/merge",
+    "gh api --method PUT repos/o/r/pulls/5/merge",
+    'gh api graphql -f query="mutation{mergePullRequest(input:{pullRequestId:1}){clientMutationId}}"',
+    "python3 -m runpy factory/agent/land.py 5",
+    "python3 -m factory.agent.land 5",
+    "cd factory/agent && python3 -mland 5",
+    "python3 -um land 5",
+    "python3 -W ignore -m factory.agent.takeover_ship x",
+    "find . -name land.py -exec python3 {} 5 \\;",
 )
 HARMLESS_STDIN = (
     "python3 - <<'EOF'\nprint(1)\nEOF",
@@ -110,11 +143,28 @@ class ParsedCheck(unittest.TestCase):
             'make note TEXT="land soon" WHEN=`date`',
         ):
             with self.subTest(command=command):
-                self.assertFalse(any(LAND.lands(c, command) for c in LAND.acts.commands(command)))
+                found = LAND.acts.commands(command)
+                self.assertFalse(any(LAND.lands(found, c) for c in found))
 
     def test_a_shell_variable_as_a_make_target_still_hides_it(self) -> None:
         command = "make $(echo PR=5 land)"
-        self.assertTrue(any(LAND.lands(c, command) for c in LAND.acts.commands(command)))
+        found = LAND.acts.commands(command)
+        self.assertTrue(any(LAND.lands(found, c) for c in found))
+
+    def test_a_land_word_in_a_readable_command_that_does_not_land_is_not_read(self) -> None:
+        for command in NOT_LANDS + NAMES_LAND + HARMLESS_STDIN:
+            with self.subTest(command=command):
+                self.assertEqual(list(LAND.land_problems(command, AGENT)), [])
+
+    def test_gh_merge_and_a_land_module_are_refused(self) -> None:
+        for command in GH_AND_MODULE_LANDS + LANDS + STDIN_LANDS + HIDDEN_TARGET_LANDS:
+            with self.subTest(command=command):
+                self.assertEqual(list(LAND.land_problems(command, AGENT)), [("subagent-land", "")])
+
+    def test_a_line_the_guard_cannot_split_is_refused_on_a_land_word(self) -> None:
+        self.assertTrue(LAND.acts.parse("make 'land")[1])
+        self.assertEqual(len(list(LAND.land_problems("make 'land", AGENT))), 1)
+        self.assertEqual(list(LAND.land_problems("make 'test", AGENT)), [])
 
 
 class SubagentLand(unittest.TestCase):
@@ -164,15 +214,21 @@ class SubagentLand(unittest.TestCase):
                 self.assertEqual(done.returncode, 2, done.stderr)
                 self.assertIn("BLOCKED [subagent-land]", done.stderr)
 
-    def test_a_land_name_in_the_raw_text_is_refused_even_when_it_runs_nothing(self) -> None:
-        for command in TEXT_TRADEOFF:
+    def test_a_land_name_in_a_command_that_runs_nothing_passes(self) -> None:
+        for command in NAMES_LAND:
+            with self.subTest(command=command):
+                done = self.guard(command, AGENT)
+                self.assertEqual(done.returncode, 0, done.stderr)
+
+    def test_gh_merge_and_a_land_module_from_a_subagent_are_refused(self) -> None:
+        for command in GH_AND_MODULE_LANDS:
             with self.subTest(command=command):
                 done = self.guard(command, AGENT)
                 self.assertEqual(done.returncode, 2, done.stderr)
                 self.assertIn("BLOCKED [subagent-land]", done.stderr)
 
     def test_stdin_hidden_target_and_text_forms_without_an_agent_id_pass(self) -> None:
-        for command in STDIN_LANDS + HIDDEN_TARGET_LANDS + TEXT_TRADEOFF:
+        for command in STDIN_LANDS + HIDDEN_TARGET_LANDS + GH_AND_MODULE_LANDS:
             with self.subTest(command=command):
                 self.assertEqual(self.guard(command, "").returncode, 0)
 

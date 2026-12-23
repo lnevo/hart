@@ -1,64 +1,120 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 
 import acts
 import shell_parse
+import subagent_git
 import subagent_interp
 from shell_parse import SimpleCommand
 
 LAND_SCRIPTS = {"land.py", "takeover_ship.py"}  # why: takeover_ship.py runs land.py
+LAND_MODULES = {"land", "takeover_ship"}
 LAND_MAKE = (
     "land",
     "takeover",
     "housekeeping",
 )  # why: takeover runs lanes.py takeover; housekeeping runs the batch --land
-LAND_TEXT = re.compile(r"\b(land|takeover)\b")  # why: in a line the guard cannot read, from a subagent, it blocks
+# why: matched only on the text of a program the guard cannot read, never on a whole readable line
+LAND_WORD = re.compile(r"\b(land|takeover|takeover_ship|housekeeping)\b|--la")
 SCRIPT_WORDS = {"lanes.py": "takeover", "housekeeping.py": "run"}  # why: housekeeping.py run runs the batch --land
 ASSIGNMENT = re.compile(r"[A-Za-z_]\w*=")
-WORD = r"(?<![\w./-]){}(?:-[\w-]*)?(?![\w./-])"
-# why: the raw text match needs no correct parse; heredoc and piped text count, so a new parse form cannot get past it
-RAW_TEXT = (
-    re.compile(r"\b(land|takeover_ship)\.py\b"),
-    re.compile(r"(?<![\w.-])g?make(?![\w.-]).*" + WORD.format("(land|takeover|housekeeping)"), re.S),
-    re.compile(r"\blanes\.py\b.*\btakeover\b", re.S),
-    re.compile(r"\bdependabot_batch\b.*--la", re.S),
-    re.compile(r"\bhousekeeping\.py\b.*(?<![\w-])run(?![\w-])", re.S),
-)
+MERGE_ENDPOINT = re.compile(r"/merge/?(?:\?.*)?$")
+UNSEEN_RUNNERS = {"eval", "source", "."}
 
 
-def text_lands(command: str) -> bool:
-    return any(p.search(command) for p in RAW_TEXT)
+def unseen_lands(found: Sequence[SimpleCommand], cmd: SimpleCommand, text: str) -> bool:
+    # why: the text that feeds a program the guard cannot read: its own words, its heredoc, the commands piping in
+    fed = acts.feeders(found, cmd) if (cmd.input_unseen or cmd.from_input) else []
+    if cmd.from_input:
+        fed += [c for c in found if c.part == cmd.part and c is not cmd and c not in fed]
+    held = [text, cmd.stdin, *(" ".join(c.words) + "\n" + c.stdin for c in fed)]
+    return bool(LAND_WORD.search("\n".join(held)))
 
 
-def lands(cmd: SimpleCommand, line: str) -> bool:
+def module(ops: list[str]) -> tuple[str, list[str]] | None:
+    # why: python -m NAME (or -mNAME, -um NAME) runs the module NAME; -c and the other code options give None
+    i = 0
+    while i < len(ops):
+        how, at = subagent_interp.cluster(ops[i], "python")
+        if how == "code":
+            word = ops[i]
+            if word[at] != "m":
+                return None
+            if word[at + 1 :]:
+                return word[at + 1 :], ops[i + 1 :]
+            return (ops[i + 1], ops[i + 2 :]) if i + 1 < len(ops) else None
+        i += 2 if how == "next" else 1
+    return None
+
+
+def gh_merges(ops: list[str]) -> bool:
+    if subagent_git.gh_words(ops) == ["pr", "merge"]:
+        return True
+    if subagent_git.gh_words(ops, 1) != ["api"]:
+        return False
+    rest = ops[ops.index("api") + 1 :]
+    if not subagent_git.gh_api_writes(rest):
+        return False
+    return any(MERGE_ENDPOINT.search(a) for a in rest) or ("graphql" in rest and "merge" in " ".join(rest).lower())
+
+
+def run_script(
+    found: Sequence[SimpleCommand], cmd: SimpleCommand, head: str, ops: list[str]
+) -> tuple[str, list[str]] | bool:
+    # why: a shell or interpreter runs the script it names: that script is the program; a verdict comes back as a bool
+    name = "python" if head == "hart-python" else head
+    at = subagent_interp.script_index(name, ops)
+    named = module(ops) if name.startswith("python") and at == -1 else None
+    if named is not None:
+        mod, ops = named
+        if mod != "runpy":
+            return mod.rsplit(".", 1)[-1] in LAND_MODULES
+        if not ops:
+            return False
+        if ops[0].rsplit(".", 1)[-1] in LAND_MODULES:
+            return True
+        at = 0
+    if at is None or at < 0 or (cmd.from_input and "{}" in ops[at]):
+        return unseen_lands(found, cmd, " ".join(cmd.words))
+    return shell_parse.base(ops[at]), ops[at + 1 :]
+
+
+def lands(found: Sequence[SimpleCommand], cmd: SimpleCommand) -> bool:
     # why: make land, land-wait and takeover run factory/agent/land.py, which merges; a direct run counts the same
-    head, args = acts.program(cmd), list(cmd.words[1:])
+    if not cmd.words:
+        return False
+    head, ops = acts.program(cmd), shell_parse.operands(list(cmd.words[1:]))[0]
+    if not head or head in UNSEEN_RUNNERS:
+        return unseen_lands(found, cmd, " ".join(cmd.words))
     if head in shell_parse.SHELLS or acts.INTERPRETER.fullmatch(head) or head == "hart-python":
-        at = subagent_interp.script_index("python" if head == "hart-python" else head, args)
-        if at == -1:  # why: -c code the guard does not parse: fail closed on a land word in it
-            return any(LAND_TEXT.search(a) for a in args)
-        if at is None:  # why: a program read from stdin (heredoc, pipe, -s, -) is not parsed: fail closed on the line
-            return bool(LAND_TEXT.search(line))
-        head, args = shell_parse.base(args[at]), args[at + 1 :]
+        ran = run_script(found, cmd, head, ops)
+        if isinstance(ran, bool):
+            return ran
+        head, ops = ran
     if head in ("make", "gmake"):
-        targets = [a for a in args if not a.startswith("-") and not ASSIGNMENT.match(a)]
+        targets = [a for a in ops if not a.startswith("-") and not ASSIGNMENT.match(a)]
         if any(a.split("-", 1)[0] in LAND_MAKE for a in targets):
             return True
-        # why: a target from $(...), a backtick or xargs input is not read: fail closed on a land word in the line
         hidden = cmd.from_input or cmd.input_unseen or any(re.search(r"[$`]", a) for a in targets)
-        return bool(hidden and LAND_TEXT.search(line))
+        return bool(hidden) and unseen_lands(found, cmd, " ".join(targets))
     if head == "dependabot_batch.py":
-        return any(a.startswith("--la") for a in args)
-    return head in LAND_SCRIPTS or SCRIPT_WORDS.get(head, "") in args
+        return any(a.startswith("--la") for a in ops)
+    if head == "gh":
+        return gh_merges(ops)
+    return head in LAND_SCRIPTS or SCRIPT_WORDS.get(head, "") in ops
 
 
 def land_problems(command: str, agent: str) -> Iterator[tuple[str, str]]:
     # why: R81: the payload carries agent_id only inside a subagent; the agent frontmatter hook covers named agents
     if not agent:
         return
-    if text_lands(command) or any(lands(cmd, command) for cmd in acts.commands(command)):
+    try:
+        found, rough = acts.parse(command)
+    except shell_parse.TooDeep:  # why: line_problems refuses it as nested-shells
+        return
+    if any(lands(found, cmd) for cmd in found):
         yield "subagent-land", ""
-    elif LAND_TEXT.search(command) and acts.unresolved(command):
-        yield "subagent-land", "A line the guard cannot read names land, from a subagent."
+    elif rough and LAND_WORD.search(command):
+        yield "subagent-land", "A line the guard cannot split names land, from a subagent."
