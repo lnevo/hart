@@ -30,20 +30,20 @@ The advisor's CI plan (2026-12-22 15:04) and the JOB 46 replay of test selection
 | L1 | Delete the 3 duplicate scan test methods; drop the Mac's guards run before `make ready` (D1222-00b7) | tool-fixer | #3082 | Merged |
 | L2 | One `needs(tree, base)` in `factory/ci/changed_tests.py`: no 40-file limit, a list of files that make everything run, a folder rule for bash and JS; the replay of 421 merged PRs and 57 red runs misses none. Review fixes: a package `__init__.py` fans out only when its code changes (owner, 16:50); the callers chain stops at direct namers; `shard_weights.tsv` and the `.mk` files leave the run-everything list | process-engineer | #3088 | Merged; picker removed in L20 (D1222-f722) |
 | L3 | A passing run records its tree, also when the PR run was path-gated; a push of a recorded tree runs nothing; ADR-042 amended. Lands trusting full-path records only; gated records never count (D1222-f722) | process-engineer | #3104 | Merged |
-| L4 | No nightly: the list of what else `nightly.yml` does goes to the Superintendent first | lead | | Split (D1222-21b3, pick A of JOB 49): L4a here; L4b in L5 |
-| L4a | End `nightly.yml`: the workflow, `nightly_due.py`, `changed_coverage.py`, the cards copy (the PR's `report-cards` job and `report-cards-warm` on push measure the same tree measures) and the portal's red-nightly line, with their tests and map entries. `random_order.py` stays: it runs by hand, `--contexts` serves repo-trim, and it is the base for L4b | process-engineer | | PR open |
+| L4 | No nightly: the list of what else `nightly.yml` does goes to the Superintendent first | lead | | Done: split (D1222-21b3, pick A of JOB 49) into L4a and L4b (in L5) |
+| L4a | End `nightly.yml`: the workflow, `nightly_due.py`, `changed_coverage.py`, the cards copy (the PR's `report-cards` job and `report-cards-warm` on push measure the same tree measures) and the portal's red-nightly line, with their tests and map entries. `random_order.py` stays: it runs by hand, `--contexts` serves repo-trim, and it is the base for L4b | process-engineer | #3096 | Merged |
 | L5 | Trim: `path_gate` runs the named tests only, unit-portal and unit-guards selected per file, the plan job folded in, a slimmer join job, no pip for docs-light; L4b: the shard weights warning (`shards.py stale`, run by `nightly.yml`'s `weights` job until L4a) moves to the push plan job, and PR runs take the tests in shuffled order with a printed seed | process-engineer | #3109 | Done |
 | L6 | Report: which modules select the most tests, and why | repo-auditor | | Done: the fan-out is real imports; the costly edge is deploy tests importing `test_deploy_stage.py`; its two selector fixes went to L2 |
 | L7 | Import cuts from L6: the deploy stage helpers and `GateHarness` out of `test_*.py` files, so a coordinator change selects 79 test-seconds, not 393 | tool-fixer | #3086 | Merged |
 | L8 | Two required statuses with no join job | lead | | Dropped: with `check.yml` as it is, every split still needs a join, so it saved only the join's own setup; a slimmer join is in L5, and branch protection stays as it is (JOB 50) |
-| L9 | Deploy tests: tests that run the same script path are merged into one run; cases another test proves are deleted; rulings enforcers kept by name | tool-fixer | | Running |
+| L9 | Deploy tests: tests that run the same script path are merged into one run; cases another test proves are deleted; rulings enforcers kept by name | tool-fixer | #3092 | Merged |
 | L10 | The boundaries baseline lets a row move with its code, one for one and within its domain (ADR-044 amended); L7's step 2 redone: an edit to `test_deploy_preflight.py` selects 2 files, not 8 | process-engineer | #3089 | Merged |
 | L11 | Completeness check: a traced full run, then for each of the 421 PRs any test that loaded a changed file but was not selected, and any job `path_gate` skipped whose traced inputs changed; zero both before L3 trusts gated records | tool-fixer | #3106 | Done as a measure (path_gate 0 misses, picker 17,660); trace tooling dropped, #3106 closed (D1222-f722) |
-| L12 | The notice-only guards `habits` and `py-sizes` leave CI, `make ready` and `check.sh` (D1222-21ac, pick A); the scripts stay for the report cards; the two docstrings L10 left out go back | process-engineer | | Running |
+| L12 | The notice-only guards `habits` and `py-sizes` leave CI, `make ready` and `check.sh` (D1222-21ac, pick A); the scripts stay for the report cards; the two docstrings L10 left out go back | process-engineer | #3098 | Merged |
 | L13a | Ship-process tests cut to fit the process (D1222-81c2): `make ready` and `make land` | process-engineer | #3101 | Merged |
 | L13b | Ship-process tests cut to fit the process (D1222-81c2): worktrees and sessions | process-engineer | #3102 | Merged |
 | L14 | Drop the rule that a change to a script of about 500 lines adds a test, its repeats and anything that enforces it (D1222-f54d) | process-engineer | #3095 | Merged |
-| L15 | Delete the 6 test methods that repeat their guards (D1222-c83c) | tool-fixer | | Queued |
+| L15 | Delete the 6 test methods that repeat their guards (D1222-c83c) | tool-fixer | #3097 | Merged |
 | L18 | Cut to fit, the L13 method (D1222-11ba): the heavy test files no lane touched; rulings enforcers kept by name; the four files PR #3090 changes go last | process-engineer | #3110, #3120 | Done |
 | L2b, L3b | Picker follow-ups and trusting gated records | | | Cancelled D1222-f722 |
 | L20 | Delete the test picker (D1222-f722, pick A): `changed_tests.py`, `make static TESTS=changed`, `needs_replay.py` and its reds list, with their tests; `green_tree.py` refuses gated records outright (no `TRUST_GATED`); main's push run stays the net after a gated PR | process-engineer | #3108 | Done |
@@ -62,7 +62,12 @@ Tracked text files are inputs of the report cards (three privacy scans read ever
 
 | Stage | Docs PR | Code PR | Push of a passed tree | Push after main moved |
 |---|---|---|---|---|
-| Before (to measure) | | | | |
+| Before (2026-12-22, from the owner and the desk) | all shards ran | about 1,500 test-seconds selected (owner); shard medians 109, 176 and 123 s (desk, 18:45) | full run | full run |
+| After: net run 2026-12-22 20:13 to 20:17 | #3122: 110 s wall, 163 job-seconds, no test shards (docs-light 71 s, report-cards 57 s, guards 20 s) | #3123: 178 s wall, 434 job-seconds, shards 95, 106 and 93 s of test steps (294 s) | nothing runs (L3) | run 51215892533 at 4cafc0b78: 186 s wall, 475 job-seconds, shards 123, 98 and 96 s of test steps (317 s) |
+
+The before code-PR figure counts the seconds of the tests the old picker selected; the after figures are GitHub step times, so the two are not one measure. The shards are now even (93 to 106 s against 109 to 176 s).
+
+Mac side, same run: `make ready` 23 s for the docs PR and 29 s for the code PR (it runs no guards and no unit tests, L1). Hook overhead per tool call, median of 7 runs: Bash 251 ms (`main_guard` 77, `context_gauge` 61 + 56, `worktree_sweep` 58), Read 175 ms, Edit 231 ms; each hook is 55 to 77 ms, most of it the Python start.
 
 ## Keep list
 
@@ -73,4 +78,4 @@ Every test or job that stays gets a line here with its reason. The list goes to 
 
 ## Hand-off
 
-Merged: L1, L7, L10, L13a, L13b, L14. Running: L2 (review fixes), L9. Queued on Mac capacity: L15, L12; L3 and L11 after L2. L8 dropped (2026-12-22 17:15). Side lane, low priority: the report-card recorder accepts a UX run measured at an older commit while the live site is unchanged (owner, D1222-2fcd: code only, no ruling). Left by L13a: `factory/ci/shard_weights.tsv` still lists the test files it removed; two defects seen in `factory/agent/ready.py`, not yet verified (the "left uncommitted" line drops the first letters of the first path; a rerun naming the old side of a committed move may be refused as "no change").
+Every lane is in (2026-12-22 20:12): merged or done L1 to L7, L9, L10, L12 to L15, L18 to L20b and L5a; L11 done as a measure; L8 dropped; L17 closed (D1222-e27c); L2b and L3b cancelled. The net run is in Measures. Left: the keep list for the owner, then the page moves to archive. Side lane, low priority: the report-card recorder accepts a UX run measured at an older commit while the live site is unchanged (owner, D1222-2fcd: code only, no ruling). Left by L13a: `factory/ci/shard_weights.tsv` still lists the test files it removed; two defects seen in `factory/agent/ready.py`, not yet verified (the "left uncommitted" line drops the first letters of the first path; a rerun naming the old side of a committed move may be refused as "no change").
