@@ -47,7 +47,7 @@ CI runs `./factory/check.sh` on a PR's head (the light path for a docs-only chan
 
 ## Random order
 
-Lane P-L21 of [process-reset](../../wiki/projects/process-reset.md). `check.sh` runs most suites one test file per process, in discovery order, so a test that passes only after another file's tests ran, or fails after them, is never seen there. `random_order.py` runs by hand; no workflow runs it since `nightly.yml` ended (lane L4a of [ci-trim](../../wiki/projects/ci-trim.md), D1222-21b3).
+Lane P-L21 of [process-reset](../../wiki/projects/process-reset.md). `check.sh` runs most suites one test file per process, in discovery order, so a test that passes only after another file's tests ran, or fails after them, is never seen there. `random_order.py` runs by hand; no workflow runs it since `nightly.yml` ended (lane L4a of [ci-trim](../../archive/history/wiki/projects/ci-trim.md), D1222-21b3).
 
 - **Pull request runs shuffle.** check.yml's plan job picks one seed per pull request run and prints it in its log and summary; the shards pass it to `check.sh` as `CHECK_TEST_SEED`. `check.sh` then runs each unit job's `unittest` arguments through `factory/ci/unit_order.py --seed N`, which shuffles as `random_order.py` does (the shuffle lives in `unit_order.py`; `random_order.py` imports it). Each job prints `unit order: seed N; replay: python3 factory/ci/unit_order.py --seed N <arguments>` (led by the job's `PYTHONPATH=` when it has one, as the layout-editor job does), so a failed job's output holds the line that replays its order. `CHECK_TEST_SEED=N ./factory/check.sh` replays a whole run. A push run keeps discovery order. A seed that is not a number is named and ignored. Tests: `factory/ci/tests/test_unit_order.py`, and `test_ci_shards.py` for `check.sh`.
 

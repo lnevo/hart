@@ -1,7 +1,6 @@
 # CI trim
 
-Status: active (started 2026-12-22)
-Lead: Chief Engineer, since 2026-12-22 17:36
+Status: done (2026-12-22, last PR landed: KEEP, #3126; the owner keeps all 32 rows of the keep list, D1222-d180)
 Goal: The lowest CI time that keeps only what is needed. No nightly runs, nothing run twice on the same tree, few dependencies.
 
 Owner: orders of 2026-12-22 at 15:24 and 15:40, through the Superintendent. Lead: Chief Engineer.
@@ -70,6 +69,8 @@ The before code-PR figure counts the seconds of the tests the old picker selecte
 Mac side, same run: `make ready` 23 s for the docs PR and 29 s for the code PR (it runs no guards and no unit tests, L1). Hook overhead per tool call, median of 7 runs: Bash 251 ms (`main_guard` 77, `context_gauge` 61 + 56, `worktree_sweep` 58), Read 175 ms, Edit 231 ms; each hook is 55 to 77 ms, most of it the Python start.
 
 ## Keep list
+
+The owner keeps every row (D1222-d180, 2026-12-22 20:38).
 
 Every test or job that stays gets a line here with its reason. The list goes to the owner when the project ends.
 
