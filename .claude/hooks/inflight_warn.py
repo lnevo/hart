@@ -1,4 +1,4 @@
-"""The edit guard's in-flight warning, rule R54 (wiki/projects/process-reset.md, lane P-L41)."""
+"""The edit guard's in-flight warning, rule R6 (wiki/projects/process-reset.md, lane P-L41)."""
 
 from __future__ import annotations
 
@@ -178,7 +178,7 @@ def warning(payload: dict, path: str, top: str | None) -> str | None:
     remember(seen, rel)
     names = "; ".join(label(p) for p in holders)
     text = (
-        f"In flight elsewhere (R54): {rel} is also changed by {names}. Leave the file and name its owner, or go on "
+        f"In flight elsewhere (R6): {rel} is also changed by {names}. Leave the file and name its owner, or go on "
         f"and say why in your report. List from {when(data)}; make inflight shows it all. Said once per file."
     )
     return f"{claim} {text}" if claim else text

@@ -56,7 +56,7 @@ Every project's close lands at least one item from the [tighten backlog](../../.
 `make close-project PROJECT=<page>` (`factory/agent/project_close.py`) closes a page that is not yet done only when it has a `## Retro` section with two parts:
 
 - "What worked:" with at least one bullet.
-- "What to fix" with bullets that each name a lane id (such as `P-L45`), a PR (`#N`) or `none`. A lesson becomes work, not a new prose rule (R42).
+- "What to fix" with bullets that each name a lane id (such as `P-L45`), a PR (`#N`) or `none`. A lesson becomes work, not a new prose rule.
 
 Without them it changes nothing. It prints the agent outcomes from `factory/agent/agent_outcomes.py` (land success, guard blocks by rule, review findings confirmed by finding-verifier, turn-limit stops) for the project's span, from the day git added the page to today, or the last 7 days when git cannot say. The tool counts by time, not by project. It then prints a template to paste at the end of the page. A page already done is left as it is. The retros in `wiki/projects/process-reset.md` and `ux-eight.md` show the form.
 

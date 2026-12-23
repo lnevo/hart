@@ -1,5 +1,5 @@
 #!/usr/bin/env hart-python
-"""What other live work changes, for rule R54 (wiki/projects/process-reset.md, lane P-L41)."""
+"""What other live work changes, for rule R6 (wiki/projects/process-reset.md, lane P-L41)."""
 
 from __future__ import annotations
 
@@ -186,7 +186,7 @@ def show_lines(data: dict, top: str | None, branch: str | None) -> list[str]:
     notes = [f"  NOTE: {n}" for n in data.get("notes") or []]  # why: a failed PR read must not read as an all-clear
     if not rest:
         return [head + ": none", *notes]
-    out = [head + ". Leave these files alone unless your brief names them (R54):"]
+    out = [head + ". Leave these files alone unless your brief names them (R6):"]
     for p in rest:
         files = p["files"]
         more = f" and {len(files) - FILES_SHOWN} more" if len(files) > FILES_SHOWN else ""
@@ -220,7 +220,7 @@ def path_lines(
         for p, fs in hits:
             more = f" and {len(fs) - FILES_SHOWN} more" if len(fs) > FILES_SHOWN else ""
             out.append(f"{w}: {WARN.label(p)} changes {', '.join(fs[:FILES_SHOWN])}{more}")
-    out.append(f"(list from {WARN.when(data)}; R54: leave those files or name their owner in your report)")
+    out.append(f"(list from {WARN.when(data)}; R6: leave those files or name their owner in your report)")
     return out + [f"NOTE: {n}" for n in data.get("notes") or []]
 
 

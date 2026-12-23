@@ -20,7 +20,7 @@ TOOL = "AskUserQuestion"
 OTHER = "Other (the owner's own words, in the note)"
 RECOMMENDED = re.compile(r"\s*\(recommended\)\s*$", re.I)
 LEAD_ID = re.compile(r"\A\s*(D\d{4}-[0-9a-f]{4})\b")
-# why: the event log feeds the public portal and a dialog question was written for the owner alone (R26)
+# why: the event log feeds the public portal and a dialog question was written for the owner alone (R4)
 HELD_TEXT = "An owner pick made in the AskUserQuestion dialog; make answer shows it on the machine that recorded it."
 MAX_OPTIONS = len(decisions.LETTERS) - 1  # why: one letter stays free for OTHER
 

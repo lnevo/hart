@@ -8,7 +8,7 @@ description: Use before asking the owner to approve a panel, CATS desk, schemati
 ## Ask only for a new decision
 
 - Fingerprint unchanged (`python3 jmri/build/schematic/check_approved.py --check`): nothing is needed.
-- Panel placements are the agents' call within the overlaps already generated and approved with the schematic: Layout Editor panel changes that move things but keep the structure (the same turnouts, block graph, masts, labels and items) need no owner approval when the strict audit, mast, SML and layout-facts checks pass (R63). `check_approved.py` passes such a panel with a note; record it with `check_approved.py --restamp le-panel`, which refuses a change of structure. A change of structure still goes to the owner: `check_approved.py` fails and lists it (`le_structure.py` compares two panels: `python3 jmri/build/schematic/le_structure.py OLD.xml NEW.xml`).
+- Panel placements are the agents' call within the overlaps already generated and approved with the schematic: Layout Editor panel changes that move things but keep the structure (the same turnouts, block graph, masts, labels and items) need no owner approval when the strict audit, mast, SML and layout-facts checks pass. `check_approved.py` passes such a panel with a note; record it with `check_approved.py --restamp le-panel`, which refuses a change of structure. A change of structure still goes to the owner: `check_approved.py` fails and lists it (`le_structure.py` compares two panels: `python3 jmri/build/schematic/le_structure.py OLD.xml NEW.xml`).
 - Small change with a stated visible effect (a track loses one anchor, a label moves): record it yourself (`check_approved.py --approve <key>`) and send a before/after crop of what changed, for example a pixel diff of `www/assets/layout/HART_le_schematic.png` against main. Once the owner approves a larger change, record it the same way; the owner never types the command. If a permission prompt appears, the owner's yes to it is enough.
 - A refresh of something already published (a regenerated film, a page with the same look) or a step of a plan already reviewed: build, review, merge and deploy, then report. Stated constraints still hold.
 - Ask for a new look or drawing, layout moves, a design choice, a live write or a deletion.
@@ -18,7 +18,7 @@ description: Use before asking the owner to approve a panel, CATS desk, schemati
 - When the owner picks a next step that is theirs to decide (for example "let's work on #2", ordering the source-data exceptions list), review it with them first (several decisions at once as multiple choice, `AGENTS.md`), then edit.
 - Owner words behind the small-change rule: "skip the approvals or just grant them, or send me screenshots" (2026-11-20). Behind the data-first rule: "stop making me quit, tables.xml changes don't require quitting, only reloading without a store. Either way you should be able to validate the x-over directions from the anyrail file without rebuilding things. Please validate before we waste a ton of time doing full builds" (2026-11-16).
 - Check switch and crossover facts in the data first (AnyRail plan, `jmri/layouts/hart/data/switches.csv`, the live panel). Report them and build after the owner confirms.
-- Approved track geometry is frozen during label work (R39): check that a label step changed no track coordinate. If labels do not fit, change the label method or ask; never stretch the track.
+- Approved track geometry is frozen during label work: check that a label step changed no track coordinate. If labels do not fit, change the label method or ask; never stretch the track.
 - Labels, readouts and buttons may go in any spot that fits cleanly: try ranked candidate spots with a no-overlap check and take the first clean one. Do not ask the owner for a placement rule.
 
 ## Show it
@@ -34,6 +34,11 @@ description: Use before asking the owner to approve a panel, CATS desk, schemati
 - Several sessions work on the schematic, so an approval given in another session wins over anything not shown here.
 - State in chat the exact steps and what will change, not only in a question dialog, and wait for an explicit yes. An impatient reply is not a yes: restate the plan briefly and ask once.
 - Approvals of a new look are the owner's to record.
+
+## Fingerprints and the byte compare
+
+- A committed fingerprint proves a published output matches its inputs and is replaced only on republish (an owner approval or a publish step); every other fingerprint is a local speed cache under `.cache/hart/<name>/`, safe to delete, where a miss runs the real step and never fails a check.
+- The plugin is not held to a byte-for-byte compare: it draws the schematic, the fingerprint approval already covers a change, and feedback on a change is fixed by changing the plugin's inputs. The golden compare is the gate only for a refactor that intends the same look.
 
 ## Sources
 

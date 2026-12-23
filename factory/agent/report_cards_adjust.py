@@ -1,4 +1,4 @@
-"""The trace every report card score point needs (R65): wiki/report-cards.md."""
+"""The trace every report card score point needs (R64): wiki/report-cards.md."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ import hartlib.root  # why: on sys.path already; report_cards_v2.py, which impor
 
 ADJUST = "adjust"
 RULE_DAY = "2026-12-14"
-# why: R65 (owner D1214-b7ea): the points already in scores.json are kept as scored, with no rebaseline. The points
+# why: R64 (owner D1214-b7ea): the points already in scores.json are kept as scored, with no rebaseline. The points
 # why: with no v2 provenance on the rule's day (the v1 reviewer scores up to the v2 switch on 2026-12-08) are pinned
 # why: in docs/report-cards/history-points.csv by card, date and value before any rescale (a rescale keeps the first value in scaled.from), each one
 # why: once, so a point added later with an old date is not history; every other point is v2 or an adjustment
@@ -32,7 +32,7 @@ class AdjustError(ValueError):
 
 
 def last_scripted(points: Sequence[Mapping[str, Any]]) -> Mapping[str, Any]:
-    # why: R65: an adjustment kept as history is a one-off, so record and the PR gate compare with the last scripted point
+    # why: R64: an adjustment kept as history is a one-off, so record and the PR gate compare with the last scripted point
     for p in reversed(points):
         if p.get("method") != ADJUST:
             return p
@@ -67,9 +67,9 @@ def untraced(seen: Seen, kept: Path, left: dict[str, list[tuple[str, float]]]) -
     if method == "v2":
         return []
     if method == ADJUST:
-        # why: R65 (D1221-e3ce): there is no hand adjustment; a point marked adjust is a hand-written one
+        # why: R64 (D1221-e3ce): there is no hand adjustment; a point marked adjust is a hand-written one
         return [
-            f"{seen.card} {seen.point.get('date')}: an adjustment; every point comes from report_cards_v2.py record (R65)"
+            f"{seen.card} {seen.point.get('date')}: an adjustment; every point comes from report_cards_v2.py record (R64)"
         ]
     pinned = left.get(seen.card, [])
     key = next((k for k in pinned if k[0] == seen.point.get("date") and abs(k[1] - seen.was) < 1e-9), None)
@@ -78,5 +78,5 @@ def untraced(seen: Seen, kept: Path, left: dict[str, list[tuple[str, float]]]) -
         return []
     return [
         f"{seen.card} {seen.point.get('date')}: no v2 provenance, no recorded adjustment and not one of the points "
-        f"kept as history on {RULE_DAY}; a point comes from report_cards_v2.py record (R65)"
+        f"kept as history on {RULE_DAY}; a point comes from report_cards_v2.py record (R64)"
     ]

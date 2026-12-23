@@ -321,7 +321,7 @@ class Registry(unittest.TestCase):
         for rule_id, row in registry().items():
             with self.subTest(rule_id=rule_id):
                 self.assertTrue(row["decision"].strip())
-                self.assertTrue(row["ruling"])
+                self.assertIsInstance(row["ruling"], list)
                 self.assertLessEqual(set(row["ruling"]), rulings | {OWNER_ANSWER})
                 self.assertIn(row["runs"], ("hook", "ready", "ci"))
                 self.assertIsInstance(row["programs"], list)

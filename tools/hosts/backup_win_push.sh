@@ -47,7 +47,7 @@ FOLDERS=(
   "secrets-config-hart|$HOME/.config/hart"  # the credentials home (owner, 2026-12-08): pi-os/ and the rest; links are kept as links
   "secrets-net|$HOME/dev/net"
   "secrets-env|$MAIN/.env.local"
-  "secrets-hart-env|$MAIN/tools/env/hart.env"  # the LAN addresses and Windows login (R26)
+  "secrets-hart-env|$MAIN/tools/env/hart.env"  # the LAN addresses and Windows login (R4)
 )
 if [[ -n "${BACKUP_WIN_FOLDERS:-}" ]]; then  # tests: newline-separated name|folder lines
   FOLDERS=()

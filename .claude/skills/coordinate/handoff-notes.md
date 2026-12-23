@@ -11,12 +11,12 @@ The project's lead session writes `Lead: <tab title>, since YYYY-MM-DD HH:MM` (`
 - An item on a project page another branch has claimed (`make orient`), or in files a worktree in progress changes, waits or goes to that agent.
 - Up to 5 agents, launched in one message, one item each. Items that edit the same files go to one agent, or run one after another.
 - `isolation: "worktree"` branches from main, so an item that needs an unmerged branch waits for that merge.
-- Layout-host deploys run as needed through the deploy skill (R78); a lane session does not deploy. Live hosts, signal logic and LE geometry decisions stay with the owner and the main session; a website deploy takes the deploy lock itself (`make deploy-site`), and a held lock stops it and names the holder.
+- Layout-host deploys run as needed through the deploy skill (R1); a lane session does not deploy. Live hosts, signal logic and LE geometry decisions stay with the owner and the main session; a website deploy takes the deploy lock itself (`make deploy-site`), and a held lock stops it and names the holder.
 - Check the Mac's load (`uptime`) first; keep about 2 heavy local jobs per session.
 
 ## Lead and desk
 
-- A lead is its own session, started by the desk, and owns its project end to end: plan, lanes, reviews, landing and its own owner questions; Relief leads unowned PRs, one-off lanes, cloud Engineer drafts and Dependabot (R81). The Dispatch desk takes the Superintendent's and the owner's orders, decides where, when and in what order work runs, launches sessions, and owns what projects share: slots, the order between projects, the order of PRs on the same files and the launch queue; it also decides the best pool for each job and may move a lane or part of one to another pool or session when a lead waits on Mac capacity or is overloaded, and the lead stays the lander of its PRs (R61, R81). Claims and the deploy lock are tools; the desk orders who waits, and never holds or grants one by hand.
+- A lead is its own session, started by the desk, and owns its project end to end: plan, lanes, reviews, landing and its own owner questions; Relief leads unowned PRs, one-off lanes, cloud Engineer drafts and Dependabot. The Dispatch desk takes the Superintendent's and the owner's orders, decides where, when and in what order work runs, launches sessions, and owns what projects share: slots, the order between projects, the order of PRs on the same files and the launch queue; it also decides the best pool for each job and may move a lane or part of one to another pool or session when a lead waits on Mac capacity or is overloaded, and the lead stays the lander of its PRs. Claims and the deploy lock are tools; the desk orders who waits, and never holds or grants one by hand.
 - With no live desk (`make orient` prints `Desk: none`), leads go first-come on `make capacity`, shared files go by `make claim` and deploys by the deploy lock.
 
 ## Shared files

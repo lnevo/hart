@@ -4,7 +4,7 @@
 # factory/ci/guards.sh read as its guards and factory/check.sh as its jobs (the steps of factory/pipeline/checks.toml
 # and the unit job kinds of factory/ci/unit_folders.csv). make ready covers a check when one of its steps
 # (factory/agent/ready_tools.py) runs the same script. Each check runs in one place (owner 12-20 Q4): make ready runs
-# public-text (R26, also in CI) and no other CI check.
+# public-text (R4, also in CI) and no other CI check.
 # A check's entry is the first one here that matches it; the last is a catch-all.
 # factory/audit/tests/test_ready_ci_parity.py fails when a CI check is neither covered nor matched here, and when an
 # entry here is the first match of no CI check make ready skips.

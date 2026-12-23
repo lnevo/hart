@@ -73,7 +73,6 @@ ROSTER = "wiki/AGENTS_GIT.md"
 ROSTER_HEADING = "## Claude subagents"
 ROSTER_ROW = re.compile(r"^\|\s*`([\w-]+)`\s*\|", re.M)
 LAND_HOME = ".claude/skills/coordinate/merging.md"
-RULINGS = "R28 in wiki/rulings.toml"
 LAND_DOC_SUFFIXES = (".md", ".mdc")
 LAND_NAME = re.compile(r"make land(?![-\w])|\bland\.py\b")  # `make land`, not `make land-wait`
 # the step keywords, one named group each: land-wait, auto-merge (or --auto), match-head-commit
@@ -358,7 +357,7 @@ def long_description(rel: str, now: str | None, before: str | None) -> list[str]
     if now is None or now == before or words <= MAX_DESCRIPTION_WORDS:
         return []
     return [
-        f"{rel}: description has {words} words, over {MAX_DESCRIPTION_WORDS} (R41 in wiki/rulings.toml); say "
+        f"{rel}: description has {words} words, over {MAX_DESCRIPTION_WORDS}; say "
         f"when to use it and move the rest into the body"
     ]
 
@@ -479,7 +478,7 @@ def land_copies(rel: str, text: str | None = None) -> list[str]:
             text = (ROOT / rel).read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError) as err:
             raise AgentDocsError(f"{rel}: cannot read: {err}") from err
-    fix = f"the make land steps live only in {LAND_HOME} ({RULINGS}): mention it in one line and link there"
+    fix = f"the make land steps live only in {LAND_HOME}: mention it in one line and link there"
     found = []
     fence: tuple[str, int] | None = None
     prose: list[tuple[int, int, str]] = []  # (line, prose run it belongs to, text); a fence ends a run

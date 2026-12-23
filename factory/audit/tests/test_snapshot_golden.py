@@ -164,7 +164,7 @@ class KindsTest(unittest.TestCase):
         moved = b'<t><panel name="P"><turnout x="9"/></panel><mast/></t>'
         lines, notes = self.compare({"outputs/tables.xml": old}, {"outputs/tables.xml": moved})
         self.assertEqual([], lines)
-        self.assertIn("same panel structure (R63), the drawing moved outputs/tables.xml (structure)", notes)
+        self.assertIn("same panel structure (R21), the drawing moved outputs/tables.xml (structure)", notes)
         added = b'<t><panel name="P"><turnout x="1"/><mast/></panel><mast/></t>'
         lines, _ = self.compare({}, {"outputs/tables.xml": added})
         self.assertEqual(["changed outputs/tables.xml (structure): structure differs"], lines)

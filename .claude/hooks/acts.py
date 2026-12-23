@@ -33,7 +33,7 @@ def commands(text: str) -> list[SimpleCommand]:
 
 
 def unresolved(text: str) -> bool:
-    # why: R74, R26: where the act cannot be read (a rough split, a program word the text does not show, a command
+    # why: R74, R4: where the act cannot be read (a rough split, a program word the text does not show, a command
     # why: run on another host or by eval) the layout, host and private-data guards match the whole line
     found, rough = parse(text)
     return rough or any(c.words and (not program(c) or program(c) in REMOTE_RUNNERS) for c in found)

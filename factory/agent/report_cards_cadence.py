@@ -23,7 +23,7 @@ Run = Callable[..., subprocess.CompletedProcess[str]]
 CACHE = Path.home() / ".cache/hart/report-cards"
 PENDING = "daily-pr.json"  # why: the PR the daily run opened and has not yet handed to make land
 RETRY_S = 3 * 3600  # why: a failed daily run is tried again after 3 hours, not every minute of the cron
-# why: R62: a run of a main commit counts when main moved past it at most this long ago (a run takes about 5 minutes)
+# why: R64: a run of a main commit counts when main moved past it at most this long ago (a run takes about 5 minutes)
 MAIN_MOVED_S = 30 * 60
 HAND_EVERY_DAYS = 31
 # why: the owner set the first hand check for the end of December; with none logged it is due from then
@@ -103,7 +103,7 @@ def daily_cards(out: Path) -> dict[str, Any] | None:
 
 
 def off_main(repo: Path, commit: str, run: Run = subprocess.run, now: float | None = None) -> str | None:
-    # why: R62 counts only a run of main: the origin/main tip, or a commit on origin/main's first-parent line that
+    # why: R64 counts only a run of main: the origin/main tip, or a commit on origin/main's first-parent line that
     # why: main moved past less than MAIN_MOVED_S ago, so a run of about 5 minutes is not voided by a merge during it.
     # why: a worktree's own commits (also once merged: they are not on the first-parent line) and an older main
     # why: commit (a stale tree) do not count. The measures read the working tree, so uncommitted or untracked files
@@ -157,12 +157,12 @@ def full_cards(cards: Mapping[str, Any]) -> dict[str, Mapping[str, Any]]:
 
 
 def refresh(out: Path, rec: Mapping[str, Any], off: str | None, now: datetime | None = None) -> str:
-    # why: R62: a same-day record updates daily.json for the cards it measured in full, so orient and the portal follow it
+    # why: R64: a same-day record updates daily.json for the cards it measured in full, so orient and the portal follow it
     # why: a partial card (a measure missing) or a run off origin/main (off_main's reason) changes nothing;
     # why: other cards keep their entries
     commit = str((rec.get("provenance") or {}).get("commit", ""))
     if off:
-        return f"daily cache: not refreshed, {off} (R62 counts full runs on main only)"
+        return f"daily cache: not refreshed, {off} (R64 counts full runs on main only)"
     full = full_cards(rec.get("cards") or {})
     if not full:
         return "daily cache: not refreshed, no card was measured in full"
@@ -239,7 +239,7 @@ def current_daily(
     got = daily_cards(out)
     if got is None:
         return None
-    # why: a card a same-day record refreshed carries its own 'at' (R62) and is judged by it; the others by the run's
+    # why: a card a same-day record refreshed carries its own 'at' (R64) and is judged by it; the others by the run's
     try:
         whens = {k: aware((c.get("at") if isinstance(c, dict) else None) or got["at"]) for k, c in got["cards"].items()}
         _, changed = read_scores(repo or Path(__file__).parent)
@@ -256,12 +256,12 @@ def drop_line(d: Mapping[str, Any]) -> str:
     measures = "not compared" if fell is None else (", ".join(fell) or "none")
     return (
         f"Report cards: {d['card']} fell {d['last']} -> {d['value']}, a letter down (measures fell: {measures}): "
-        "triage it into a lane by priority (R62)"
+        "triage it into a lane by priority (R64)"
     )
 
 
 def drop_lines(out: Path = CACHE) -> list[str]:
-    # why: R62: the daily run (or a same-day record on main) records a point as measured; the fall a letter down stays
+    # why: R64: the daily run (or a same-day record on main) records a point as measured; the fall a letter down stays
     # why: here until the next run writes daily.json again, for the lead to triage
     return [drop_line(d) for d in (daily_cards(out) or {}).get("drops") or [] if isinstance(d, dict)]
 

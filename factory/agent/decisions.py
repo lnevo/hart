@@ -40,7 +40,7 @@ LOOKBACK_DAYS = 30
 ANSWER_DAYS = 3
 ID = re.compile(r"D\d{4}-[0-9a-f]{4}")
 TICKET_ID = re.compile(r"T\d{4}-[0-9a-f]{6}")
-# why: private IPv4 ranges (RFC 1918, link-local, carrier-grade NAT); R26 keeps LAN addresses out of public text
+# why: private IPv4 ranges (RFC 1918, link-local, carrier-grade NAT); R4 keeps LAN addresses out of public text
 LAN_ADDRESS = re.compile(
     r"(?<![\d.])(?:10(?:\.\d{1,3}){3}|192\.168(?:\.\d{1,3}){2}|172\.(?:1[6-9]|2\d|3[01])(?:\.\d{1,3}){2}"
     r"|169\.254(?:\.\d{1,3}){2}|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])(?:\.\d{1,3}){2})(?![\d.]*\d)"

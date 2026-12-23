@@ -19,6 +19,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("factory/audit", "factory/pipeline")
 import check_rulings as CR  # noqa: E402
 import manifest_base  # noqa: E402
+import portal_inputs  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 
@@ -46,8 +47,8 @@ def applies(row: dict, files: Sequence[str], domain: str | None, where: CR.Domai
 def checkouts(root: Path) -> list[str]:
     found = [os.path.realpath(root)]
     try:
-        common = CR.git_lines(root, "rev-parse", "--path-format=absolute", "--git-common-dir")
-    except (CR.ChangedFilesError, OSError):
+        common = portal_inputs.git_lines(root, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    except (portal_inputs.ChangedFilesError, OSError):
         common = []
     found += [os.path.realpath(Path(c).parent) for c in common[:1]]
     # why: a worktree sits inside the main checkout, so the longer root must claim its paths first

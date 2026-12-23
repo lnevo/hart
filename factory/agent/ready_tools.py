@@ -62,7 +62,7 @@ REGENERATE: tuple[Step, ...] = (
 )
 # why: check.sh's {python}; pypdf, which the public text check needs for the PDFs, is in this venv only
 HOPS_PY = "ops/hart-ops/.venv/bin/python"
-# why: the guard cut (owner Q2): the R26 check stops make ready; boundaries runs in CI's guards only (lead 12-21)
+# why: the guard cut (owner Q2): the R4 check stops make ready; boundaries runs in CI's guards only (lead 12-21)
 LIGHT = (Step("public text", (HOPS_PY, "factory/audit/check_public_text.py")),)
 # why: lane P1; make ready's steps in order: a progress line each and a step-timings record (run_progress.py)
 READY_STEPS = ("start", "commit", "merge", "checks", "tests", "push", "gate", "pr")

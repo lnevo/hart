@@ -5,11 +5,11 @@ description: Use when the owner says go on a hand-off or a plan with several ind
 
 # Hand-offs, lanes and other sessions
 
-Sessions on this Mac share `main`, its capacity and the layout hosts. Each project has one **lead** session: it stays slim. It plans with the owner, answers the owner's questions (decisions with the project's name first), launches background workers and lands their PRs with `make land`. Workers do all the building, reviews and measuring. The lead keeps the hand-off and ETAs current on its page. There is no merge queue and no `ready #N` / `go #N`: GitHub orders the merges (R52), and `make land` refuses while main is red, except a `Fixes main red` PR. Owner requests may come through the Dispatch-only lead agent; reply to it, or ask the owner directly with your project's name first. The [`dispatch-desk`](../dispatch-desk/SKILL.md) skill covers that session. `ListAgents` names the live sessions and `SendMessage` reaches one. `AGENTS.md`, "Agents", says how to pick an agent. Merge mechanics and gates: [`merging.md`](merging.md), [`pr-gates.md`](pr-gates.md). Lane detail: [`handoff-notes.md`](handoff-notes.md). Brief template and code rules: [`brief-reference.md`](brief-reference.md). Brief and context practices: [`lead-and-workers.md`](lead-and-workers.md).
+Sessions on this Mac share `main`, its capacity and the layout hosts. Each project has one **lead** session: it stays slim. It plans with the owner, answers the owner's questions (decisions with the project's name first), launches background workers and lands their PRs with `make land`. Workers do all the building, reviews and measuring. The lead keeps the hand-off and ETAs current on its page. There is no merge queue and no `ready #N` / `go #N`: GitHub orders the merges, and `make land` refuses while main is red, except a `Fixes main red` PR. Owner requests may come through the Dispatch-only lead agent; reply to it, or ask the owner directly with your project's name first. The [`dispatch-desk`](../dispatch-desk/SKILL.md) skill covers that session. `ListAgents` names the live sessions and `SendMessage` reaches one. `AGENTS.md`, "Agents", says how to pick an agent. Merge mechanics and gates: [`merging.md`](merging.md), [`pr-gates.md`](pr-gates.md). Lane detail: [`handoff-notes.md`](handoff-notes.md). Brief template and code rules: [`brief-reference.md`](brief-reference.md). Brief and context practices: [`lead-and-workers.md`](lead-and-workers.md).
 
 ## Start
 
-1. `ListAgents` and `make orient`: who runs, who leads each project (`Leads:`), what is claimed, which worktrees have unmerged commits. `make inflight` names the files other lanes are changing (R54).
+1. `ListAgents` and `make orient`: who runs, who leads each project (`Leads:`), what is claimed, which worktrees have unmerged commits. `make inflight` names the files other lanes are changing (R6).
 2. Find your project's lead: the `Lead:` line of its active page ([`handoff-notes.md`](handoff-notes.md), "Lead line"). If you start a project, you are its lead. A page with no lead is a warning from `make orient`: take it over with `make takeover`.
 3. An overlap with another session's open work (`make orient`, `make inflight`): the earlier work goes first, and the later lane waits or merges main in after it. Message that session's lead only when the order is not clear.
 4. Before launching a lane, `make capacity CAN=light` (or `edit`) and wait for a go from Dispatch, even when a slot is free; running lanes go on. With no Dispatch session, launch on `make capacity` alone. To wait for a free slot, see `handoff-notes.md`, "Capacity".
@@ -38,7 +38,7 @@ The lead names each lane once with `make wt PROJECT= LANE=` and types only ETAs,
 - For a file every lane shares (`checks.toml`, `check.sh`, `unit_decls.py`): `make claim FILE=<path>` before the edit, `make unclaim FILE=<path>` after it lands. Their rules: [`handoff-notes.md`](handoff-notes.md), "Shared files".
 - Lead versus desk: [`handoff-notes.md`](handoff-notes.md), "Lead and desk".
 - A large diff to a file many branches touch (`checks.toml`, a lane file of `factory/pipeline/map/`) goes after the other open PRs that touch it, never between them.
-- Every hand-written brief carries the template's "In flight" line (R54, `make inflight` before the first edit). ([`brief-reference.md`](brief-reference.md), "In flight").
+- Every hand-written brief carries the template's "In flight" line (R6, `make inflight` before the first edit). ([`brief-reference.md`](brief-reference.md), "In flight").
 
 ## Merging
 

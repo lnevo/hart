@@ -33,7 +33,6 @@ class LandCopiesTest(unittest.TestCase):
         self.assertEqual(len(problems), 1)
         self.assertTrue(problems[0].startswith("wiki/page.md:4: describes the make land steps (auto merge, land-wait)"))
         self.assertIn(DOCS.LAND_HOME, problems[0])
-        self.assertIn(f"({DOCS.RULINGS})", problems[0])
 
     def test_keywords_on_nearby_lines_count_together(self) -> None:
         text = "Land with `make land PR=N`.\nIt arms auto-merge.\n`make land-wait` waits for it.\n"
