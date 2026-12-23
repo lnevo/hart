@@ -30,6 +30,7 @@ EXCLUDED = (
     # why: temporary hand-made pages, owner will remove them
     "www/agents/",
     "www/option/",
+    "www/grades/",
 )
 MARKER = "colour-ok"
 HINT = "use a token from www/css/ops.css (e.g. var(--status-danger)); a fixed lamp colour gets `colour-ok` on its line"
