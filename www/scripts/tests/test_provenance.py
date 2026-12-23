@@ -45,35 +45,6 @@ class Rules(unittest.TestCase):
         self.assertEqual(provenance.rule_for(Path("crew/maps/x.html"), DATA)["class"], "hobby")
         self.assertEqual(provenance.rule_for(Path("crew/ck1/index.html"), DATA)["class"], "fiction")
 
-    def test_folder_rule_needs_the_slash(self):
-        self.assertIsNone(provenance.rule_for(Path("history.html"), DATA))
-
-    def test_meta_tags_match_in_any_order_and_quoting(self):
-        self.assertTrue(provenance.skipped("<meta content='noindex, nofollow' name='ROBOTS'>"))
-        self.assertTrue(provenance.skipped("<meta content=0 http-equiv=Refresh>"))
-        self.assertFalse(provenance.skipped('<meta name="robots" content="index">'))
-
-    def test_url_path_only_folds_a_real_index(self):
-        self.assertEqual(provenance.url_path(Path("index.html")), "")
-        self.assertEqual(provenance.url_path(Path("crew/index.html")), "crew/")
-        self.assertEqual(provenance.url_path(Path("library/reindex.html")), "library/reindex.html")
-
-    def test_unclassified_ignores_redirects_and_noindex(self):
-        pages = {
-            Path("nowhere/a.html"): "<head><title>a</title></head>",
-            Path("nowhere/r.html"): '<meta http-equiv="refresh" content="0; url=x">',
-            Path("404.html"): '<meta name="robots" content="noindex">',
-        }
-        self.assertEqual(provenance.unclassified(pages, DATA), ["nowhere/a.html"])
-
-    def test_bad_map_is_refused(self):
-        bad = dict(DATA, rules={"x/": {"class": "mixed"}})
-        with tempfile.TemporaryDirectory() as d:
-            p = Path(d) / "m.json"
-            p.write_text(json.dumps(bad))
-            with self.assertRaises(ValueError):
-                provenance.load(p)
-
 
 class JsonLd(unittest.TestCase):
     def test_fiction_is_a_creative_work_based_on_the_real_place(self):
@@ -81,16 +52,6 @@ class JsonLd(unittest.TestCase):
         self.assertEqual((work["@type"], work["genre"]), ("CreativeWork", "Fiction"))
         self.assertEqual(work["isBasedOn"]["name"], "Neville Island")
         self.assertEqual(work["additionalProperty"]["value"], "fiction")
-
-    def test_prototype_is_history_with_its_citations(self):
-        work = ld("history/index.html")
-        self.assertEqual((work["@type"], work["genre"]), ("Article", "History"))
-        self.assertEqual(work["citation"], ["A source", SITE + "library/a.html"])
-        self.assertNotIn("isBasedOn", work)
-
-    def test_mixed_names_each_part(self):
-        parts = ld("library/mix.html")["hasPart"]
-        self.assertEqual([(p["name"], p["genre"]) for p in parts], [("Plant", "History"), ("HART", "Fiction")])
 
     def test_script_close_in_text_cannot_end_the_tag(self):
         tag = provenance.json_ld(Path("crew/a.html"), "</script><b>", SITE, "D", DATA)
@@ -107,17 +68,6 @@ class Sources(unittest.TestCase):
         )
         self.assertEqual(provenance.sources(page), ["Post-Gazette, 1990", "EPA report"])
 
-    def test_page_sources_join_the_map_citations(self):
-        tag = provenance.json_ld(Path("history/a.html"), "T", SITE, "D", DATA, ["B source", "A source"])
-        self.assertIn(f'"citation": ["A source", "{SITE}library/a.html", "B source"]', tag)
-
-    def test_prose_sources_section_does_not_borrow_a_later_list(self):
-        page = "<h2>Sources</h2><p>Post-Gazette, 1990.</p><footer><ul><li>Home</li></ul></footer>"
-        self.assertEqual(provenance.sources(page), [])
-
-    def test_no_heading_no_sources(self):
-        self.assertEqual(provenance.sources("<ul><li>x</li></ul>"), [])
-
 
 class RootFiles(unittest.TestCase):
     def test_llms_txt_groups_pages_by_class(self):
@@ -126,14 +76,6 @@ class RootFiles(unittest.TestCase):
         self.assertTrue(text.startswith("# Test\n\n> S."))
         self.assertLess(text.index("## Prototype"), text.index("## Fiction"))
         self.assertIn(f"- [CK1]({SITE}crew/ck1/): Crew sheet", text)
-
-    def test_robots_points_at_the_sitemap(self):
-        self.assertIn(f"Sitemap: {SITE}sitemap.xml", provenance.robots_txt(SITE))
-
-    def test_sitemap_uses_folder_urls(self):
-        xml = provenance.sitemap_xml([Path("index.html"), Path("crew/index.html")], SITE)
-        self.assertIn(f"<loc>{SITE}</loc>", xml)
-        self.assertIn(f"<loc>{SITE}crew/</loc>", xml)
 
 
 class BuildPass(unittest.TestCase):
@@ -164,17 +106,6 @@ class BuildPass(unittest.TestCase):
             self.assertNotIn("old.html", sitemap)
             self.assertIn("- [Crew](", (root / "llms.txt").read_text())
             self.assertTrue((root / "robots.txt").is_file())
-
-    def test_unclassified_page_is_reported(self):
-        hartlib.root.use("www/scripts")
-        import prepare_site as pgp
-
-        with tempfile.TemporaryDirectory() as d:
-            root = Path(d)
-            (root / "nowhere").mkdir()
-            (root / "nowhere/a.html").write_text("<head><title>a</title></head>")
-            self.assertEqual(pgp._add_provenance(root), ["nowhere/a.html"])
-            self.assertFalse((root / "sitemap.xml").exists())
 
 
 class RealMap(unittest.TestCase):

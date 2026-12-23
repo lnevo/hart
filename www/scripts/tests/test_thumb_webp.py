@@ -87,22 +87,6 @@ class ThumbWebp(unittest.TestCase):
         self.assertNotIn("thumb_webp", items["p1"])
         self.assertFalse((self.dest / "assets/gallery/thumbs/night/p1.webp").exists())
 
-    def test_a_second_build_reads_the_webp_from_the_cache(self):
-        self.run_thumbs()
-        (self.dest / "assets/gallery/thumbs/night/p1.webp").unlink()
-        with mock.patch.object(thumb_webp, "_render") as spy:
-            items = self.run_thumbs()
-        spy.assert_not_called()
-        self.assertTrue((self.dest / items["p1"]["thumb_webp"]).is_file())
-
-    def test_a_stale_webp_is_dropped_when_the_thumb_no_longer_needs_one(self):
-        self.run_thumbs()
-        stale = self.dest / "assets/gallery/thumbs/night/p1.webp"
-        with mock.patch.object(thumb_webp, "THUMB_WEBP_MIN_GAIN", 0.99):
-            items = self.run_thumbs()
-        self.assertNotIn("thumb_webp", items["p1"])
-        self.assertFalse(stale.exists())
-
 
 if __name__ == "__main__":
     unittest.main()

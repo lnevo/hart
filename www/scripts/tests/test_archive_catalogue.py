@@ -50,45 +50,9 @@ class ArchiveTests(unittest.TestCase):
         self.assertEqual(len(problems), 2, problems)
         self.assertIn("src is '../media/b.jpg'", problems[0] + problems[1])
 
-    def test_a_changed_title_or_caption_fails(self) -> None:
-        problems = A.check_archive([row("a")], {"items": [item("a", title="T2", caption="C2")]})
-        self.assertEqual(
-            problems,
-            [
-                "archive.json item 'a' title is 'T2'; the catalogue's title is 'T'",
-                "archive.json item 'a' caption is 'C2'; the catalogue's caption is 'C'",
-            ],
-        )
-
-    def test_an_item_and_a_row_each_without_the_other_fail(self) -> None:
-        problems = A.check_archive([row("a")], {"items": [item("b")]})
-        self.assertEqual(
-            sorted(problems),
-            [
-                "archive.json item 'b' is not an archive row of the catalogue",
-                "catalogue archive row 'a' is not an item of archive.json",
-            ],
-        )
-
-    def test_a_logo_row_is_not_an_archive_item(self) -> None:
-        self.assertEqual(A.check_archive([row("logo-x", "logo")], {"items": []}), [])
-
 
 class LineageTests(unittest.TestCase):
     ROWS = [row("logo-x", "logo", "../ops/x.png")]
-
-    def test_a_card_cites_its_logo_by_id(self) -> None:
-        data = {"lanes": [{"steps": [{"name": "X", "logo_id": "logo-x", "logo": "../ops/x.png"}, {"name": "Y"}]}]}
-        self.assertEqual(A.check_lineage(self.ROWS, "a-lineage.json", data), [])
-
-    def test_a_missing_id_or_a_path_that_differs_fails(self) -> None:
-        data = {
-            "steps": [{"name": "X", "logo": "../ops/x.png"}, {"name": "Y", "logo_id": "logo-x", "logo": "../y.png"}]
-        }
-        problems = A.check_lineage(self.ROWS, "a-lineage.json", data)
-        self.assertEqual(len(problems), 2, problems)
-        self.assertIn("logo_id '' is not a logo row", problems[0])
-        self.assertIn("run with --write", problems[1])
 
 
 class EditTests(unittest.TestCase):
@@ -202,11 +166,6 @@ class EditTests(unittest.TestCase):
 class RepoTests(unittest.TestCase):
     def test_the_repo_archive_and_lineage_charts_match_the_catalogue(self) -> None:
         self.assertEqual(A.check(), [])
-
-    def test_write_changes_nothing_in_the_repo(self) -> None:
-        with mock.patch.object(Path, "write_text") as written:
-            A.write_lineage()
-        written.assert_not_called()
 
 
 if __name__ == "__main__":

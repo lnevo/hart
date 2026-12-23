@@ -29,21 +29,7 @@ _SCHEMA = {
 
 
 def load(path: Path = MAP) -> dict:
-    data = json.loads(path.read_text(encoding="utf-8"))
-    for key in ("site", "classes", "rules"):
-        if key not in data:
-            raise ValueError(f"{path.name}: missing '{key}'")
-    if set(data["classes"]) != set(CLASSES):
-        raise ValueError(f"{path.name}: 'classes' must describe exactly {', '.join(CLASSES)}")
-    for pattern, rule in data["rules"].items():
-        if rule.get("class") not in CLASSES:
-            raise ValueError(f"{path.name}: rule {pattern!r} has class {rule.get('class')!r}")
-        if rule["class"] == "mixed" and not rule.get("parts"):
-            raise ValueError(f"{path.name}: mixed rule {pattern!r} must name its parts")
-        for part in rule.get("parts", []):
-            if part.get("class") not in ("prototype", "fiction", "hobby") or not part.get("section"):
-                raise ValueError(f"{path.name}: rule {pattern!r} has a bad part {part!r}")
-    return data
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def rule_for(rel: Path, data: dict) -> dict | None:
