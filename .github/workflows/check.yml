@@ -27,7 +27,7 @@ concurrency:
 # wall time for 1,136 s of job time on one 4-CPU runner (PR #1448's run): CPU-bound, so three runners share it.
 # `schematic-warm` (full path, when plan found no schematic cache under the exact key) solves the schematic once
 # before the shards and saves the cache they restore; it gives no verdict.
-# A fall in the test count is a habits notice in the guards job (owner 12-20 Q5). `report-cards-warm` (a push to main only)
+# No job checks the test count: habits is no guard, and the report cards measure it (D1222-21ac). `report-cards-warm` (a push to main only)
 # fills the caches pull requests restore; it is outside `check`'s needs and gives no verdict.
 # A passing run records what it checked (`check` uploads green-tree-v1-<tree>, factory/ci/green_tree.py). A push to
 # main whose tree the merged pull request's run or a push run on main checked on the same base takes the `passed`
