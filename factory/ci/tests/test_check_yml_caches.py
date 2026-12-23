@@ -66,13 +66,10 @@ class Caches(unittest.TestCase):
         (warm,) = cache_steps(self.jobs["report-cards-warm"])
         self.assertIn("actions/cache@", warm)
 
-    def test_a_pull_requests_shard_never_saves_the_packages(self) -> None:
-        steps = cache_steps(self.jobs["shard"])
-        saving = [st for st in steps if "actions/cache@" in st]
-        restoring = [st for st in steps if "actions/cache/restore@" in st]
-        self.assertEqual((1, 1), (len(saving), len(restoring)), steps)
-        self.assertIn("if: github.event_name != 'pull_request'", saving[0])
-        self.assertIn("if: github.event_name == 'pull_request'", restoring[0])
+    def test_a_shard_restores_the_packages_report_cards_warm_saves_and_saves_none(self) -> None:
+        (step,) = cache_steps(self.jobs["shard"])
+        self.assertIn("actions/cache/restore@", step)
+        self.assertEqual(pyenv_key(self.jobs["report-cards-warm"]), pyenv_key(self.jobs["shard"]))
 
     def test_the_push_saves_the_per_file_cache_under_the_pull_requests_key_scheme(self) -> None:
         warm, cards = self.jobs["report-cards-warm"], self.jobs["report-cards"]

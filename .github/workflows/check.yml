@@ -531,25 +531,16 @@ jobs:
           python-version-file: .python-version
       - name: hart-python on PATH (the shebangs' Python)
         run: echo "$GITHUB_WORKSPACE/factory/bin" >> "$GITHUB_PATH"
-      # The installed packages (unpacking the wheels took 6-8 s of each install). Push and scheduled runs save them
-      # under main's ref; a pull request only restores them (its own copy would serve no other pull request). The
-      # installs below still run, so every pinned package is at its pin; pip leaves a met requirement alone, so
-      # unpinned dependencies stay at the cached versions until a requirements file, the Python or the image changes
-      # the key.
-      - if: github.event_name != 'pull_request'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # The installed packages report-cards-warm saves on each push (the same requirements file), restored only. The
+      # shards' own key was saved only by a push that ran the shards, which a push of a passed tree no longer does:
+      # it missed in ci-trim L5's run (pip install 12-14 s against about 1 s on a hit). The installs below still run,
+      # so every pinned package is at its pin; mypy, which report-cards does not install, comes on top.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ${{ env.pythonLocation }}/lib/python*/site-packages
             ${{ env.pythonLocation }}/bin
-          key: pyenv-shard-${{ runner.os }}-${{ env.ImageOS }}-${{ steps.python.outputs.python-version }}-${{ hashFiles('requirements.txt', 'ops/hart-ops/requirements-test.txt') }}
-      - if: github.event_name == 'pull_request'
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ${{ env.pythonLocation }}/lib/python*/site-packages
-            ${{ env.pythonLocation }}/bin
-          key: pyenv-shard-${{ runner.os }}-${{ env.ImageOS }}-${{ steps.python.outputs.python-version }}-${{ hashFiles('requirements.txt', 'ops/hart-ops/requirements-test.txt') }}
+          key: pyenv-report-cards-${{ runner.os }}-${{ env.ImageOS }}-${{ steps.python.outputs.python-version }}-${{ hashFiles('requirements.txt', 'ops/hart-ops/requirements-test.txt') }}
       - run: pip install -r ops/hart-ops/requirements-test.txt
       # ruff for check.sh's pyflakes job, at the version requirements.txt pins (check_ruff.py --pin reads it the way
       # the check does, and fails the step when there is no pin)

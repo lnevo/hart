@@ -348,6 +348,7 @@ class CheckShShardTest(unittest.TestCase):
         test = "import unittest\nclass T(unittest.TestCase):\n    def test_x(self):\n        pass\n"
         for name in ("test_a", "test_b", "test_c"):
             self.s.write(f"www/scripts/tests/{name}.py", test)
+            self.addCleanup((self.s.repo / f"www/scripts/tests/{name}.py").unlink)
         only = "^unit-portal "
         whole = self.run_check(CHECK_ONLY=only)
         self.assertEqual(0, whole.returncode, whole.stdout + whole.stderr)
@@ -364,6 +365,7 @@ class CheckShShardTest(unittest.TestCase):
         test = "import unittest\nclass T(unittest.TestCase):\n    def test_x(self):\n        pass\n"
         for name in ("test_a", "test_b"):
             self.s.write(f"www/scripts/tests/{name}.py", test)
+            self.addCleanup((self.s.repo / f"www/scripts/tests/{name}.py").unlink)
         portal = r"(?m)^--- (unit-portal \S+) \(\d+s\)$"
         skipped = self.run_check(CHECK_ONLY="^unit-portal ", CHECK_GATE_SKIP="unit-portal")
         self.assertEqual([], re.findall(portal, skipped.stdout))
