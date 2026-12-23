@@ -16,8 +16,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/agent", "factory/ci")
-import data_tests  # noqa: E402
+hartlib.root.use("factory/agent")
 import unit_timings as U  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -72,7 +71,7 @@ class Recording(unittest.TestCase):
         mine.update({"HART_TEST_TIMINGS_LOG": str(self.log), **(env or {})})
         return subprocess.run(
             [
-                *data_tests.unittest_command(sys.executable, ROOT),
+                *U.unittest_command(sys.executable, ROOT),
                 "discover",
                 "-b",
                 "-q",
@@ -209,7 +208,7 @@ class RealLogIsLeftAlone(unittest.TestCase):
             env = {k: v for k, v in os.environ.items() if k not in ("HART_TESTS_RAN_FILE", U.LOG_ENV)}
             env["HART_CACHE_DIR"] = str(cache)
             command = [
-                *data_tests.unittest_command(sys.executable, ROOT),
+                *U.unittest_command(sys.executable, ROOT),
                 "discover",
                 "-b",
                 "-q",
@@ -226,13 +225,13 @@ class RealLogIsLeftAlone(unittest.TestCase):
 
 class Swap(unittest.TestCase):
     def test_make_ready_runs_the_test_files_through_the_recorder_when_the_checkout_has_it(self) -> None:
-        got = data_tests.unittest_command("py", ROOT)
+        got = U.unittest_command("py", ROOT)
         self.assertEqual(got[:2], ["py", "-c"])
         self.assertIn(str(SCRIPT), got[2])
 
     def test_a_checkout_without_the_recorder_runs_plain_unittest(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            self.assertEqual(data_tests.unittest_command("py", Path(tmp)), ["py", "-m", "unittest"])
+            self.assertEqual(U.unittest_command("py", Path(tmp)), ["py", "-m", "unittest"])
 
 
 if __name__ == "__main__":
