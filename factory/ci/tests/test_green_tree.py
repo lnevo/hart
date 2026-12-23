@@ -258,6 +258,8 @@ class Workflow(unittest.TestCase):
         cond = re.search(r"Record this tree as passed\n.*?\n        if: (.*)\n", check).group(1)
         self.assertTrue(cond.startswith("success() && env.KIND != 'passed' && "), cond)
         self.assertIn("github.event.pull_request.head.repo.full_name == github.repository", cond)
+        # why: a gated run records nothing (D1222-f722); the upload step follows the record step's outcome
+        self.assertIn("(env.KIND != 'full' || needs.plan.outputs.gate_skip == '')", cond)
         self.assertIn("name: ${{ steps.green.outputs.name }}", check)
 
     def test_only_a_passed_line_takes_the_passed_path_and_only_on_a_push(self) -> None:
