@@ -38,7 +38,7 @@ The advisor's CI plan (2026-12-22 15:04) and the JOB 46 replay of test selection
 | L8 | Two required statuses with no join job | lead | | Dropped: with `check.yml` as it is, every split still needs a join, so it saved only the join's own setup; a slimmer join is in L5, and branch protection stays as it is (JOB 50) |
 | L9 | Deploy tests: tests that run the same script path are merged into one run; cases another test proves are deleted; rulings enforcers kept by name | tool-fixer | | Running |
 | L10 | The boundaries baseline lets a row move with its code, one for one and within its domain (ADR-044 amended); L7's step 2 redone: an edit to `test_deploy_preflight.py` selects 2 files, not 8 | process-engineer | #3089 | Merged |
-| L11 | Completeness check: a traced full run, then for each of the 421 PRs any test that loaded a changed file but was not selected, and any job `path_gate` skipped whose traced inputs changed; zero both before L3 trusts gated records | tool-fixer | #3106 | Done: path_gate 0 misses, picker 17,660; closed #3106 |
+| L11 | Completeness check: a traced full run, then for each of the 421 PRs any test that loaded a changed file but was not selected, and any job `path_gate` skipped whose traced inputs changed; zero both before L3 trusts gated records | tool-fixer | #3106 | Done as a measure (path_gate 0 misses, picker 17,660); trace tooling dropped, #3106 closed (D1222-f722) |
 | L12 | The notice-only guards `habits` and `py-sizes` leave CI, `make ready` and `check.sh` (D1222-21ac, pick A); the scripts stay for the report cards; the two docstrings L10 left out go back | process-engineer | | Running |
 | L13a | Ship-process tests cut to fit the process (D1222-81c2): `make ready` and `make land` | process-engineer | #3101 | Merged |
 | L13b | Ship-process tests cut to fit the process (D1222-81c2): worktrees and sessions | process-engineer | #3102 | Merged |
@@ -47,8 +47,10 @@ The advisor's CI plan (2026-12-22 15:04) and the JOB 46 replay of test selection
 | L18 | Cut to fit, the L13 method (D1222-11ba): the heavy test files no lane touched; rulings enforcers kept by name; the four files PR #3090 changes go last | process-engineer | #3110 | Merged; four files wait on #3090 |
 | L2b, L3b | Picker follow-ups and trusting gated records | | | Cancelled D1222-f722 |
 | L20 | Delete the test picker (D1222-f722, pick A): `changed_tests.py`, `make static TESTS=changed`, `needs_replay.py` and its reds list, with their tests; `green_tree.py` refuses gated records outright (no `TRUST_GATED`); main's push run stays the net after a gated PR | process-engineer | #3108 | Done |
-| L17 | The report-cards job runs only when its inputs change (D1222-11ba); R59 wording to match; high review | process-engineer | | Waiting on Mac capacity |
-| L20b | Delete `factory/ci/data_tests.py` and its tests (D1222-8b75); `unittest_command` moves into `unit_timings.py` | tool-fixer | | Waiting on Mac capacity |
+| L17 | The report-cards job runs only when its inputs change (D1222-11ba); R59 wording to match; high review | process-engineer | | Running |
+| L20b | Delete `factory/ci/data_tests.py` and its tests (D1222-8b75); `unittest_command` moves into `unit_timings.py` | tool-fixer | | Running |
+| L5a | `direction_breaks` reads the data folder when called (Chief Engineer's lane) | process-engineer | #3111 | Done |
+| L19 | `guards.sh` time broken down and cut (D1222-11ba) | process-engineer | #3107 | Done |
 
 L2, L3 and L5 all change `factory/ci/` and `check.yml`, so they run one after another.
 
