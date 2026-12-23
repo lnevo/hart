@@ -203,7 +203,7 @@ source = ["jmri/layouts/hart/output/tables.xml"]
 name = "zip"
 paths = ["**/*.docx", "**/*.pptx", "**/*.xlsx"]
 
-# structure: the Layout Editor panel by le_structure.py (R63, D1212-2a35); the rest of the file byte for byte.
+# structure: the Layout Editor panel by le_structure.py (R21, D1212-2a35); the rest of the file byte for byte.
 [[kind]]
 name = "structure"
 paths = ["outputs/jmri/layouts/hart/output/tables.xml"]

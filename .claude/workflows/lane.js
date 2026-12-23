@@ -183,7 +183,7 @@ const deepReview = (l, files) => {
   return risky(files)
 }
 
-// In flight elsewhere (rule R54, lane P-L41): a workflow script cannot run commands, so the brief names the one that
+// In flight elsewhere (rule R6, lane P-L41): a workflow script cannot run commands, so the brief names the one that
 // prints the list (factory/agent/inflight.py, from the same cache the edit guard reads).
 const INFLIGHT = `- In flight elsewhere: before the first edit run make inflight in your worktree. It lists the files other open PRs and live worktrees change, with their owners. Leave those files alone unless this brief names them; if you change one, name its owner and say why in "left". The edit guard also warns once per file.`
 // The workflow reviews and verifies (lane F43): make triage waits behind a cap of Claude processes the machine is

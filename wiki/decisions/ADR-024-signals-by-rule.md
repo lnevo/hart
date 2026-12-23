@@ -67,3 +67,10 @@ One mast process places every mast on every level (owner, 2026-11-20). The rules
 - Change a control point, interlocking or list file, then run `make panels`. A changed mast set needs `sync_signals.py --check` to pass, stock discovery in a sandbox, and the owner's approval of the panel and desks. (2026-12-21: `sync_signals.py` is retired; `check_wiring_crosswalk.py` holds every level's masts and heads in `tables.xml` to `masts.csv`.)
 - The LCOS wiring plan (`docs/wiring/signals/`) lists only Mast 6LB's IH432; the other heads are planned when they are wired. Main and upper heads with no board room on the draft plant carry a "not on a node yet" note.
 - ADR-005's mast grammar gains milepost intermediates (`Mast 67`, `Mast A86`).
+
+## Amendment 2026-12-23: the LCOS node rules (moved from the rulebook)
+
+- LCOS follows its own standard: the picking switch picks the head, Normal lights the top head and Reverse the bottom, and JMRI stays stock (was R35).
+- An LCOS node has 8 remote block slots shared by every head on it, filled required Stop, then required Approach, then optional, closest first; past 8 it drops optional blocks, then next-signal Approach blocks, farthest first, and only a required block past 8 is an error (was R37).
+- Signals stay on a node in their switch's zone, and when a node is full whole switches move within the zone (was R38).
+- A node address is an octal radio route under the Beagle Bay address doc and its digits do not set the area; a zone is an area on any level (was R46). `test_lcos_standard.py`, `test_lcos_routes.py` and `test_wiring_freeze.py` test these.

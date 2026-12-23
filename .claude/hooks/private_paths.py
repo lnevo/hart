@@ -46,7 +46,7 @@ OUTWARD = {"gh", "curl", "wget", "scp", "sftp", "ftp", "rsync", "nc", "ncat", "s
 RULES = {
     "private-folder": Rule(
         "Secret files (private/web-server/, .secrets, config.php, secrets-*, key files) hold the owner's logins, "
-        "hosts and keys (R26); a command that sends data off the Mac (gh, curl, scp, ssh, git push) does not name "
+        "hosts and keys (R4); a command that sends data off the Mac (gh, curl, scp, ssh, git push) does not name "
         "them. Local commands pass.",
         "ask the owner for the value you need; a deploy script that reads its own config still runs",
     )
@@ -59,7 +59,7 @@ def sends_out(words: Sequence[str]) -> bool:
 
 
 def problem(command: str, commands: Sequence[Any]) -> tuple[str, str] | None:
-    # why: R26 keeps the old reach: in a line that sends data out, a secret named by any command it runs (read into a
+    # why: R4 keeps the old reach: in a line that sends data out, a secret named by any command it runs (read into a
     # why: variable or a temp file first) blocks; a heredoc body or note is text, unless the act cannot be read
     if not any(sends_out(list(c.words)) for c in commands):
         return None

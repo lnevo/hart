@@ -646,7 +646,7 @@ def load_module(rel: str) -> Any:
 
 
 def by_structure(pair: Pair, kind: Kind) -> tuple[bool, str]:
-    # why: R63 (D1212-2a35): main([old, new]) exits 0 on the same structure; outside the panel the file must match
+    # why: R21 (D1212-2a35): main([old, new]) exits 0 on the same structure; outside the panel the file must match
     if pair.same_bytes():
         return True, ""
     if (both := pair.both()) is None:
@@ -663,7 +663,7 @@ def by_structure(pair: Pair, kind: Kind) -> tuple[bool, str]:
         return False, " ".join(out.getvalue().split())[:300]
     if rest[0] != rest[1]:
         return False, "the same panel structure, but the file differs outside the panel"
-    return True, "same panel structure (R63), the drawing moved"
+    return True, "same panel structure (R21), the drawing moved"
 
 
 def _outside_panel(mod: Any, path: Path) -> bytes:

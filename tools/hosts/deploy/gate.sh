@@ -63,7 +63,7 @@ trap on_exit EXIT
 # Each group of gates is a row in the step-timings log (deploy_phase, timing.sh) in a run that holds the deploy lock.
 deploy_phase gate-g0-main
 refuse_before_changing
-# Settings defaults.env holds no real value for (hart_need in load_env.sh, ruling R26): both packages carry the broker.
+# Settings defaults.env holds no real value for (hart_need in load_env.sh, ruling R4): both packages carry the broker.
 if [[ "$DO_PI" -eq 1 || "$DO_WIN" -eq 1 ]]; then
   hart_need HART_MQTT_BROKER || exit 1
   [[ "$DO_WIN" -eq 0 ]] || hart_need HART_WIN_SSH HART_WIN_USERFILES || exit 1

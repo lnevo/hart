@@ -1,7 +1,7 @@
 #!/usr/bin/env hart-python
-"""Block an Edit or Write of vendor source (R17); reads pass.
+"""Block an Edit or Write of vendor source (R10); reads pass.
 
-An edit that names no path is blocked, as is one the guard fails on. Edits pass the in-flight warning (R54).
+An edit that names no path is blocked, as is one the guard fails on. Edits pass the in-flight warning (R6).
 """
 
 from __future__ import annotations
@@ -65,7 +65,7 @@ def warn(data: dict) -> None:
         path = tool_input.get("file_path") or tool_input.get("notebook_path") or ""
         path = os.path.normpath(os.path.join(data.get("cwd") or os.getcwd(), os.path.expanduser(path)))
         text = inflight_warn.warning(data, path, lexical_top(path))
-    except Exception as exc:  # noqa: BLE001 - why: R54's warning never blocks; an edit the rules passed goes on
+    except Exception as exc:  # noqa: BLE001 - why: R6's warning never blocks; an edit the rules passed goes on
         text = f"In-flight check not run on this edit ({exc!r}); make inflight lists what other work changes."
     if text:
         print(

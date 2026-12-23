@@ -132,7 +132,7 @@ class Warns(Repo):
         text = out["hookSpecificOutput"]["additionalContext"]
         self.assertEqual("PreToolUse", out["hookSpecificOutput"]["hookEventName"])
         self.assertIn("a.py is also changed by PR #7 (agent/claude/other): Other work", text)
-        self.assertIn("R54", text)
+        self.assertIn("R6", text)
         self.assertEqual(text, out["systemMessage"])
         self.assertNotIn("permissionDecision", out["hookSpecificOutput"])
 

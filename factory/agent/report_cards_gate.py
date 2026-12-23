@@ -280,7 +280,7 @@ def rows_at(root: Path, commit: str) -> list[Row]:
 
 
 def baselines_at(root: Path, commit: str) -> dict[str, str]:
-    # why: R65: the baseline is the last scripted point; a one-off adjustment after it is never one
+    # why: R64: the baseline is the last scripted point; a one-off adjustment after it is never one
     cats = json.loads(show(root, commit, SCORES))["categories"]
     return {c["id"]: baseline(adjust.last_scripted(c["scores"])) for c in cats}
 

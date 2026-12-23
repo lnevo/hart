@@ -10,7 +10,7 @@ Build the list from the repo, not from memory.
 1. Read the Open work list in `wiki/home.md`.
 2. Read the active hand-offs in `wiki/projects/`: files with `Status: active`. If none carries that line, use "Active projects" in `wiki/home.md`.
 3. Run `gh pr list` for open PRs and `git worktree list` for work in progress.
-4. Read `wiki/not-pending.md` (R24). It has two states. Parked: set aside to revisit; drop every parked item and do not mention it; only the owner unparks one. Pending: waiting to go or paused; list every pending item, each with its reason.
+4. Read `wiki/not-pending.md`. It has two states. Parked: set aside to revisit; drop every parked item and do not mention it; only the owner unparks one. Pending: waiting to go or paused; list every pending item, each with its reason.
 5. Answer in five groups, one line per item, each with its source (file or PR number):
    - In progress
    - Next

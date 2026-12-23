@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Restore and save the STS jmri_ops settings copy (docs/ops/STS_TO_JMRI.md, ruling R26); the map desc says how."""
+"""Restore and save the STS jmri_ops settings copy (docs/ops/STS_TO_JMRI.md, ruling R4); the map desc says how."""
 
 from __future__ import annotations
 

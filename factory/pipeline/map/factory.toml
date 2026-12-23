@@ -1058,7 +1058,7 @@ label = "inflight_warn.py"
 kind = "generator"
 status = "live"
 path = ".claude/hooks/inflight_warn.py"
-desc = "Rule R54 (lane P-L41): the edit guard's in-flight warning. Reads the in-flight list (hart-inflight.json in the repo's git common dir) with file reads only, leaves out the agent's own worktree and branch, and names the other open PRs and live worktrees that change the edited file (PR title, or the worktree's topic). Once per file per session and per subagent (hart-inflight-seen/); never blocks. A list older than 15 minutes starts one background refresh, at most every 15 minutes."
+desc = "Rule R6 (lane P-L41): the edit guard's in-flight warning. Reads the in-flight list (hart-inflight.json in the repo's git common dir) with file reads only, leaves out the agent's own worktree and branch, and names the other open PRs and live worktrees that change the edited file (PR title, or the worktree's topic). Once per file per session and per subagent (hart-inflight-seen/); never blocks. A list older than 15 minutes starts one background refresh, at most every 15 minutes."
 
 [[node]]
 id = "factory/agent/inflight.py"
@@ -1066,7 +1066,7 @@ label = "inflight.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/inflight.py"
-desc = "Rule R54 (lane P-L41): writes the in-flight list the edit guard reads (refresh: live worktrees under .claude/worktrees or locked, with orient_overlap's changed paths, and open PRs from one gh call; a PR on a local worktree's branch counts once, as that worktree, with the PR's title). show prints what other work changes (make inflight, which every lane brief runs); paths prints the live work on files or folders (make wt PATHS=). Refreshed at session start, by make orient and by the guard."
+desc = "Rule R6 (lane P-L41): writes the in-flight list the edit guard reads (refresh: live worktrees under .claude/worktrees or locked, with orient_overlap's changed paths, and open PRs from one gh call; a PR on a local worktree's branch counts once, as that worktree, with the PR's title). show prints what other work changes (make inflight, which every lane brief runs); paths prints the live work on files or folders (make wt PATHS=). Refreshed at session start, by make orient and by the guard."
 links = [
   { to = ".claude/hooks/inflight_warn.py", label = "in-flight list" },
   { to = "factory/repo/orient_overlap.py", label = "tree_changes, parse_prs" },
@@ -2378,7 +2378,7 @@ label = "report_cards_adjust.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/report_cards_adjust.py"
-desc = "R65 (owner D1214-b7ea): no agent judgement is a report card metric. The last scripted point that record and the PR gate compare with, and the trace report_cards_v2.verify runs on every point: a point is v2 with provenance, or one of the v1 points pinned as history (HISTORY, by card, date and value). There is no hand adjustment command (D1221-e3ce)."
+desc = "R64 (owner D1214-b7ea): no agent judgement is a report card metric. The last scripted point that record and the PR gate compare with, and the trace report_cards_v2.verify runs on every point: a point is v2 with provenance, or one of the v1 points pinned as history (HISTORY, by card, date and value). There is no hand adjustment command (D1221-e3ce)."
 links = [
   { to = "factory/agent/report_cards_gate.py", label = "last scripted point" },
 ]
@@ -2492,7 +2492,7 @@ label = "UX content checklist"
 kind = "structured"
 status = "live"
 path = "factory/agent/ux_content.toml"
-desc = "The fixed list of claims, known conflicts between pages and reader questions, with the audiences scored (lane UC-L4). From ux-5 on ux_facts.py scores Value to readers over its questions by script; no agent answers it for a score (R65), and the agent answers file it once read is deleted (D1214-af7a)."
+desc = "The fixed list of claims, known conflicts between pages and reader questions, with the audiences scored (lane UC-L4). From ux-5 on ux_facts.py scores Value to readers over its questions by script; no agent answers it for a score (R64), and the agent answers file it once read is deleted (D1214-af7a)."
 links = [
   { to = "docs/report-cards/scores.json", label = "Value to readers, through ux_facts.py and record" },
   { to = "factory/agent/report_card_measures.py", label = "the question ids the rescore checks" },
@@ -2544,7 +2544,7 @@ label = "decisions_ask.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/decisions_ask.py"
-desc = "Decision cards (lane T11a of headquarters, D1219-e550 A): make ask takes WHY, CONTEXT or CONTEXT_FILE (1500 characters), BLOCKS, LINKS (pr:N, project:slug, https), CONFIDENCE and MOCKUP (a claude.ai link only) onto the ask event, each through a filter for the private name, email and IP addresses, local host names, local paths and keys (the status data is private, R26 and R4); an ask with no context is taken with a warning; it prints the card URL /admin/#decisions (the GM tray). The GM page's info request (feed type info) goes into info.jsonl and, as an owner ticket, into the asking session's inbox (no session: the Superintendent's); make ask-context ID= adds the context (context.jsonl). Cards merges both into each waiting item's card, which work.py carries into summary.json; orient lists the open requests. decisions_side.py holds the side files (tickets, comments, refused, info, context); a pick given in chat (make answer) stays in the local answers file and is not posted to the site: the GM page's answer history shows tray picks only (HQ-T13)."
+desc = "Decision cards (lane T11a of headquarters, D1219-e550 A): make ask takes WHY, CONTEXT or CONTEXT_FILE (1500 characters), BLOCKS, LINKS (pr:N, project:slug, https), CONFIDENCE and MOCKUP (a claude.ai link only) onto the ask event, each through a filter for the private name, email and IP addresses, local host names, local paths and keys (the status data is private, R4 and R4); an ask with no context is taken with a warning; it prints the card URL /admin/#decisions (the GM tray). The GM page's info request (feed type info) goes into info.jsonl and, as an owner ticket, into the asking session's inbox (no session: the Superintendent's); make ask-context ID= adds the context (context.jsonl). Cards merges both into each waiting item's card, which work.py carries into summary.json; orient lists the open requests. decisions_side.py holds the side files (tickets, comments, refused, info, context); a pick given in chat (make answer) stays in the local answers file and is not posted to the site: the GM page's answer history shows tray picks only (HQ-T13)."
 links = [
   { to = "factory/agent/decisions.py", label = "card fields on the ask event" },
 ]

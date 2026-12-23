@@ -143,7 +143,7 @@ def main_state(main: dict[str, Any] | None) -> dict[str, Any]:
 def card_now(cat: dict[str, Any], daily: dict[str, Any] | None) -> dict[str, Any]:
     last = (cat.get("scores") or [{}])[-1]
     d = ((daily or {}).get("cards") or {}).get(cat.get("id"))
-    # why: a card a same-day record refreshed carries its own 'at' (R62); the others take the daily run's
+    # why: a card a same-day record refreshed carries its own 'at' (R64); the others take the daily run's
     at = str((d.get("at") if isinstance(d, dict) else None) or (daily or {}).get("at") or "")
     if isinstance(d, dict) and not d.get("incomplete") and at and isinstance(d.get("value"), (int, float)):
         return {"value": round(float(d["value"]), 3), "date": at[:10], "measured": True}

@@ -40,7 +40,7 @@ class DescriptionLimit(unittest.TestCase):
         long = " ".join(["w"] * (DOCS.MAX_DESCRIPTION_WORDS + 1))
         found = DOCS.long_description(REL, long, "short")
         self.assertEqual(len(found), 1)
-        self.assertIn("R41", found[0])
+        self.assertIn(f"over {DOCS.MAX_DESCRIPTION_WORDS}", found[0])
         self.assertEqual(len(DOCS.long_description(REL, long, None)), 1)
 
     def test_an_unchanged_or_short_description_passes(self) -> None:

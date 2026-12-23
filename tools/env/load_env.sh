@@ -79,7 +79,7 @@ while IFS= read -r _line || [[ -n "$_line" ]]; do
 done < "$_hart_defaults"
 unset _line _key _val
 # Each of these needs a default; refuse rather than export an empty value. HART_WIN_SSH and HART_WIN_USERFILES have
-# none (ruling R26): they come from the environment or hart.env, and are exported empty when neither sets them.
+# none (ruling R4): they come from the environment or hart.env, and are exported empty when neither sets them.
 for _n in HART_MQTT_BROKER HART_MQTT_PORT HART_JMRI_JSON HART_PI_SSH HART_PI_USERFILES HART_PI_WEB_HOST \
           HART_WIN_SSH_PORT; do
   eval "_v=\"\${_hart_def_${_n}:-}\""
@@ -132,7 +132,7 @@ HART_HOST_NAMES="$_hart_host_names"
 unset _n _hart_host_names
 
 # hart_need NAME...: return 1, naming each one, unless the environment or hart.env set every NAME. A defaults.env
-# value does not count: it names no LAN address (ruling R26), and what reaches a host needs the real one.
+# value does not count: it names no LAN address (ruling R4), and what reaches a host needs the real one.
 hart_need() {
   local n v missing=()
   for n in "$@"; do

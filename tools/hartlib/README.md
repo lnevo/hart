@@ -46,7 +46,7 @@ Why not `pip install -e`:
   repo around it, so its import fails with a message saying so. `hartlib.control.hosts` does not
   need the repo and imports anywhere.
 - So hartlib is never installed in any virtual environment, by uv, pip or a `.pth` file
-  ([R60](../../wiki/rulings.toml), ADR-044 amendment of 2026-12-09). The `hartlib-not-installed`
+  (`tools/AGENTS.md`, ADR-044 amendment of 2026-12-09). The `hartlib-not-installed`
   check fails a tracked packaging file that installs it.
 
 `pyproject.toml` exists for editors and linters only.
@@ -64,7 +64,7 @@ Code imports `hartops`, after the script has put `ops/lib` on `sys.path` (next s
 
 ### Domain libraries beside hartlib
 
-A domain's own library is a package in `<domain>/lib/`, not in `tools/hartlib/src`. It is not installed either (R60). A
+A domain's own library is a package in `<domain>/lib/`, not in `tools/hartlib/src`. It is not installed either. A
 script that imports one adds its folder with `hartlib.root.use`, after the two bootstrap lines:
 
 ```python

@@ -31,7 +31,7 @@ When a job ends the launcher runs `factory/agent/launch_log.py end --result <id>
 
 ## Which runner: `runner: cloud | windows | mac | api`
 
-Every job carries one line, `runner: cloud`, `runner: windows`, `runner: mac` or `runner: api`, written by the Dispatcher desk, which chooses the runner (R61). Pick the first that fits, in this order:
+Every job carries one line, `runner: cloud`, `runner: windows`, `runner: mac` or `runner: api`, written by the Dispatcher desk, which chooses the runner. Pick the first that fits, in this order:
 
 1. **cloud**: the job needs only the repo, Linux and the GitHub REST API (read-only work, measurements, proposals, draft PRs). It runs on the plan, not the credit. At most 3 cloud sessions at once (guidance only; no code checks it).
 2. **windows**: the Windows box's WSL, for anything the Mac can run except landing and deploys. It needs no reserved capacity. While the operating flag is set, a `windows` job waits; it does not move to the API.

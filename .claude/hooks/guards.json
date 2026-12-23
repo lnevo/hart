@@ -3,7 +3,7 @@
     "The guards that may block a call (jobs/guard-cut/DESIGN.md, section 1). block_log.refuse looks each rule id up here:",
     "an id with no row prints one line and the call goes on, so a rule blocks only when it has a row.",
     "A row: id (the hook's rule id; rulings.toml names it as hook:<file>:<id>), decision (the act it stops), ruling (the",
-    "rulings.toml ids it enforces, or owner-q1-2026-12-20 for the owner's answer to Q1 that publish acts stay blocked),",
+    "rulings.toml ids it enforces, empty when no kept rule names it, or owner-q1-2026-12-20 for the owner's answer to Q1 that publish acts stay blocked),",
     "runs (hook, ready or ci) and programs (the programs whose act it matches, as shell_parse.py resolves them).",
     "JSON, not TOML: the hooks run on the Mac's /usr/bin/python3 3.9, which has no tomllib.",
     "factory/audit/tests/test_guards_rules.py holds one real act per row (ACTS)."
@@ -33,7 +33,7 @@
     {
       "id": "operating-flag",
       "decision": "reaches the Pi or Windows (deploy, PanelPro, STS, a host shell, a speed-matching job, any ssh, scp or rsync with Windows) while another holder has the flag",
-      "ruling": ["R74", "R78"],
+      "ruling": ["R74", "R1"],
       "runs": "hook",
       "programs": ["sync_hart_package.sh", "redeploy_commit.sh", "ship_pi.sh", "ship_win.sh", "gate.sh", "make", "pi_quit_panelpro.sh", "pi_start_panelpro.sh", "pi_sts_update.sh", "drop_job.sh", "speedmatch.py", "ssh", "scp", "rsync", "sftp"]
     },
@@ -47,7 +47,7 @@
     {
       "id": "host-program",
       "decision": "a subagent deploys, pulls from a host, copies to a host, publishes to the broker, runs the serial bridge, lands a PR or clears the main session (make clear-self, clear-ready, clear-session: it carries its parent's CLAUDE_PID)",
-      "ruling": ["R74", "R78", "owner-q1-2026-12-20"],
+      "ruling": ["R74", "R1", "owner-q1-2026-12-20"],
       "runs": "hook",
       "programs": ["deploy_hartrailroad.sh", "sync_hart_package.sh", "redeploy_commit.sh", "ship_pi.sh", "ship_win.sh", "ship_mac.sh", "gate.sh", "pi_*.sh", "mosquitto_pub", "serial_to_mqtt.py", "flash_nano.py", "pull_ops.sh", "pull_roster.sh", "scp", "rsync", "land.py", "takeover_ship.py", "takeover_resync.py", "clear_self.py", "clear_session.py", "mac_launch.sh", "make"]
     },
@@ -61,14 +61,14 @@
     {
       "id": "subagent-land",
       "decision": "a subagent, named or unnamed (the payload carries an agent_id), runs make land, make land-wait, make takeover, make housekeeping, land.py, takeover_ship.py, lanes.py takeover, housekeeping.py run or dependabot_batch.py --land (each as a script or a -m module), a make goal set on the command line (.DEFAULT_GOAL=land), gh pr merge or a gh api write to a /merge endpoint, or runs a program the guard cannot read (-c code, a stdin program, a makefile read from stdin, $MAKE, eval, a shell, interpreter or make reading a /dev/fd, /proc/self/fd or <(...) operand) whose own text, heredoc or herestring after the script operand, <(...) body or piped input names land (open: a heredoc or here-string redirect written before the script operand or on a { } or ( ) group, for example bash 3<<<... /dev/fd/3, and other spellings that hide inline input from the parser); the lead lands",
-      "ruling": ["R52", "R81"],
+      "ruling": [],
       "runs": "hook",
       "programs": ["make", "land.py", "takeover_ship.py", "lanes.py", "housekeeping.py", "dependabot_batch.py", "gh"]
     },
     {
       "id": "gh-write",
       "decision": "a subagent merges or approves a pull request, changes the repo or a release, or writes through gh api",
-      "ruling": ["R52", "owner-q1-2026-12-20"],
+      "ruling": ["owner-q1-2026-12-20"],
       "runs": "hook",
       "programs": ["gh"]
     },
@@ -82,14 +82,14 @@
     {
       "id": "force-push",
       "decision": "force-pushes from this repo",
-      "ruling": ["R7"],
+      "ruling": ["R6"],
       "runs": "hook",
       "programs": ["git"]
     },
     {
       "id": "admin-merge",
       "decision": "merges with --admin, past the required check",
-      "ruling": ["R8"],
+      "ruling": ["R6"],
       "runs": "hook",
       "programs": ["gh"]
     },
@@ -103,28 +103,28 @@
     {
       "id": "private-folder",
       "decision": "a command that sends data off the Mac names a secret file among its own words",
-      "ruling": ["R26"],
+      "ruling": ["R4"],
       "runs": "hook",
       "programs": ["gh", "curl", "wget", "scp", "sftp", "ftp", "rsync", "nc", "ncat", "ssh", "http", "https", "mosquitto_pub", "git"]
     },
     {
       "id": "edit-vendor",
       "decision": "edits vendor source without the owner's instruction",
-      "ruling": ["R17"],
+      "ruling": ["R10"],
       "runs": "hook",
       "programs": ["Edit", "Write", "MultiEdit", "NotebookEdit"]
     },
     {
       "id": "kill-shared-name",
       "decision": "stops processes by a name other sessions share (killall, pkill -f)",
-      "ruling": ["R14"],
+      "ruling": [],
       "runs": "hook",
       "programs": ["killall", "pkill"]
     },
     {
       "id": "stage-everything",
       "decision": "stages everything: git add -A, --all, -u or --update with no path, or a path of . or :/",
-      "ruling": ["R19"],
+      "ruling": [],
       "runs": "hook",
       "programs": ["git"]
     },
@@ -138,7 +138,7 @@
     {
       "id": "guard-error",
       "decision": "fails closed: a guard failed, or the call carried no command or path, so the guards above could not run",
-      "ruling": ["R74", "R17"],
+      "ruling": ["R74", "R10"],
       "runs": "hook",
       "programs": []
     }

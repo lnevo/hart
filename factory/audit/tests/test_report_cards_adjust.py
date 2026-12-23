@@ -1,4 +1,4 @@
-"""Report card points trace to a script or a recorded one-off adjustment (R65): wiki/report-cards.md."""
+"""Report card points trace to a script or a recorded one-off adjustment (R64): wiki/report-cards.md."""
 
 from __future__ import annotations
 
@@ -77,7 +77,7 @@ class Points(unittest.TestCase):
                 problems = self.verify()
                 self.assertEqual(1, len(problems), problems)
                 self.assertIn("no v2 provenance, no recorded adjustment and not one of the points", problems[0])
-                self.assertIn("(R65)", problems[0])
+                self.assertIn("(R64)", problems[0])
 
     def test_a_hand_written_v2_point_with_borrowed_provenance_fails(self) -> None:
         self.write([self.base, {**self.base, "date": "2026-12-15", "value": 9.4}])

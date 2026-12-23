@@ -25,7 +25,7 @@ while [[ $# -gt 0 ]]; do
 done
 [[ -n "$STAGE_DIR" ]] || { echo "Usage: stage.sh [--pi] [--win] DIR" >&2; exit 1; }
 [[ "$DO_PI" -eq 1 || "$DO_WIN" -eq 1 ]] || { DO_PI=1; DO_WIN=1; }
-# Settings defaults.env holds no real value for (hart_need in load_env.sh, ruling R26); fill_broker writes the broker.
+# Settings defaults.env holds no real value for (hart_need in load_env.sh, ruling R4); fill_broker writes the broker.
 hart_need HART_MQTT_BROKER || exit 1
 [[ "$DO_WIN" -eq 0 ]] || hart_need HART_WIN_USERFILES || exit 1
 

@@ -7,7 +7,6 @@ import re
 import sys
 import tomllib
 from collections import Counter
-from collections.abc import Iterable, Iterator
 from pathlib import Path
 
 sys.path[:0] = [
@@ -17,7 +16,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/audit", "factory/pipeline")
 from ratchet_base import BaseError, resolve, texts  # noqa: E402
-from portal_inputs import ChangedFilesError, git_lines, git_paths  # noqa: E402
+from portal_inputs import ChangedFilesError, git_paths  # noqa: E402
 import domains  # noqa: E402
 import manifest_base  # noqa: E402
 
@@ -26,35 +25,17 @@ REGISTRY = "wiki/rulings.toml"
 CHECKS = "factory/pipeline/checks.toml"
 KINDS = ("safety", "owner")
 REQUIRED = ("id", "date", "kind", "text", "scope", "enforcer", "motive")
-OPTIONAL = ("why", "adr", "gap", "superseded_by", "state", "carried_by", "reviewed", "accepted")
-# why: R76 and R77 bind rows recorded after them; the rows already here carry neither field
-PROVENANCE = {
-    "reviewed": "the model that reviewed it and did not draft it, R76",
-    "accepted": "the owner's decision record, R77",
-}
+OPTIONAL = ("why", "adr", "gap", "superseded_by", "state", "carried_by")
 DOMAINS = "factory/pipeline/map/domains.toml"
 WIDE = ("all", "session")
-# why: R21, R42 and R54 bind every agent in every folder (repo-trim D1); other owner rows name the folders they rule
-ALL_OWNER = ("R21", "R42", "R54")
+# why: R21 binds every agent in every folder; other owner rows name the folders they rule
+ALL_OWNER = ("R21",)
 DORMANT = "dormant"
 WITHDRAWN_KEYS = ("id", "date", "withdrawn", "text", "why")
 ID = re.compile(r"R[1-9]\d*")
 DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 ADR = re.compile(r"ADR-\d{3}")
 CITE = re.compile(r"(?<![\w-])R[1-9]\d*(?!\w)")
-MARK = re.compile(
-    r"\bowner,?\s+\d{4}-\d{2}-\d{2}|\bowner(?:'s|’s)\s+(?:choice|ruling|call|decision)\b"
-    r"|\bowner ruling\s+\d|\bthe owner said\b",
-    re.I,
-)
-SCANNED = (".md", ".py", ".toml", ".json", ".csv")
-EXEMPT = ("archive/",)
-DONE = re.compile(r"^Status: done\b", re.M)
-STRONG = ("check:", "test:")
-NO_RULING = (
-    "new owner mark without a ruling: a correction fixes the work, not the rules; a standing rule gets a "
-    "row in wiki/rulings.toml"
-)
 
 
 class RulingsError(Exception):
@@ -273,140 +254,6 @@ def history(before: tuple[list[dict], list[dict]], now: tuple[list[dict], list[d
     return out
 
 
-def numbers(before: list[dict], rows: list[dict]) -> list[str]:
-    old = {r.get("id"): r for r in before}
-    out = []
-    for row in rows:
-        was = old.get(row.get("id"))
-        if was and was.get("text") == row.get("text") and was.get("enforcer") == row.get("enforcer"):
-            continue
-        strong = any(str(e).startswith(STRONG) for e in row.get("enforcer") or [])
-        # why: a cited ruling id such as R78 is a reference, not a number the rule sets
-        if re.search(r"\d", CITE.sub("", str(row.get("text", "")))) and not strong:
-            out.append(f"{row.get('id')}: its text holds a number, so a check or test enforces it")
-    return out
-
-
-def provenance(before: tuple[list[dict], list[dict]], rows: list[dict]) -> list[str]:
-    # why: a row brought back from [[withdrawn]] is recorded again, so R76 and R77 apply to it as to a new row
-    # why: a row whose text or enforcer changed from the base is a new wording, so it needs the review too
-    old = {r.get("id"): r for r in before[0]}
-    out = []
-    for row in rows:
-        rid = row.get("id", "?")
-        was = old.get(rid)
-        changed = was is not None and (was.get("text") != row.get("text") or was.get("enforcer") != row.get("enforcer"))
-        for key, what in PROVENANCE.items():
-            value = row.get(key)
-            if value is None:
-                if was is None:
-                    out.append(f"{rid}: a new row needs {key} ({what})")
-                elif changed:
-                    out.append(f"{rid}: a reworded row needs {key} ({what})")
-            elif not (isinstance(value, str) and value.strip()):
-                out.append(f"{rid}: {key} is text ({what})")
-            elif value.strip().upper().startswith("PENDING"):
-                out.append(f"{rid}: {key} is a placeholder, not a record ({what})")
-    return out
-
-
-def scanned(rel: str, root: Path) -> bool:
-    if not rel.endswith(SCANNED) or rel == REGISTRY or rel.startswith(EXEMPT):
-        return False
-    if re.fullmatch(r"wiki/projects/[^/]+\.md", rel):
-        return not DONE.search((_read(root, rel) or "")[:2000])
-    return True
-
-
-C_ESCAPE = {b"a": b"\a", b"b": b"\b", b"t": b"\t", b"n": b"\n", b"v": b"\v", b"f": b"\f", b"r": b"\r"}
-
-
-def new_path(field: str) -> str:
-    field = field.rstrip("\t")
-    if len(field) > 1 and field[0] == field[-1] == '"':
-        raw = re.sub(
-            rb"\\([0-7]{3}|.)",
-            lambda m: bytes([int(m[1], 8)]) if len(m[1]) == 3 else C_ESCAPE.get(m[1], m[1]),
-            field[1:-1].encode("utf-8"),
-        )
-        field = raw.decode("utf-8", "replace")
-    return field[2:] if field.startswith("b/") else ""
-
-
-def diff_lines(lines: Iterable[str]) -> Iterator[tuple[str, str, int, int, str]]:
-    rel, hunk, n, header = "", 0, 0, False
-    for line in lines:
-        if line.startswith("diff --git "):
-            rel, header = "", True
-        elif header and line.startswith("+++ "):
-            rel = new_path(line[4:])
-        elif line.startswith("@@"):
-            header = False
-            hunk += 1
-            m = re.search(r"\+(\d+)", line)
-            n = int(m.group(1)) if m else 0
-        elif not header and line[:1] == "+":
-            yield "+", rel, hunk, n, line[1:]
-            n += 1
-        elif not header and line[:1] == "-":
-            yield "-", rel, hunk, 0, line[1:]
-
-
-def marks(lines: list[tuple[str, str, int, int, str]], root: Path, rows: list[dict]) -> list[str]:
-    live = {r.get("id"): r for r in rows}
-    removed_text = Counter(t.strip() for sign, _, _, _, t in lines if sign == "-")
-    removed_marks = Counter(
-        (rel, hunk, m.lower()) for sign, rel, hunk, _, t in lines if sign == "-" for m in MARK.findall(t)
-    )
-    out = []
-    for sign, rel, hunk, n, text in lines:
-        if sign != "+" or not rel or not scanned(rel, root):
-            continue
-        found = [m.lower() for m in MARK.findall(text)]
-        if not found:
-            continue
-        if removed_text[text.strip()]:
-            removed_text[text.strip()] -= 1
-            continue
-        if all(removed_marks[(rel, hunk, m)] for m in found):
-            for m in found:
-                removed_marks[(rel, hunk, m)] -= 1
-            continue
-        cited = [c for c in CITE.findall(text) if c in live]
-        if any(not live[c].get("superseded_by") for c in cited):
-            continue
-        if cited:
-            out.append(
-                f"{rel}:{n}: cites {', '.join(cited)}, superseded; cite "
-                f"{', '.join(str(live[c]['superseded_by']) for c in cited)}"
-            )
-        else:
-            out.append(f"{rel}:{n}: {NO_RULING}")
-    return out
-
-
-def added(root: Path, base: str) -> list[tuple[str, str, int, int, str]]:
-    specs = [f":(glob)**/*{ext}" for ext in SCANNED]
-    try:
-        out = git_lines(
-            root,
-            "-c",
-            "core.quotePath=false",
-            "diff",
-            "-U0",
-            "--no-color",
-            "--no-ext-diff",
-            "--no-renames",
-            "--ignore-submodules=all",
-            base,
-            "--",
-            *specs,
-        )
-    except ChangedFilesError as err:
-        raise RulingsError(f"cannot diff against {base[:12]}: {err}") from err
-    return list(diff_lines(out))
-
-
 def problems(root: Path, base: str) -> list[str]:
     return report(root, base)[0]
 
@@ -421,14 +268,13 @@ def report(root: Path, base: str) -> tuple[list[str], list[str]]:
     except BaseError as err:
         raise RulingsError(str(err)) from err
     before = parse(old_text, f"{REGISTRY} at {base[:12]}") if old_text is not None else ([], [])
-    out = schema(*now) + enforcers(root, now[0]) + history(before, now) + numbers(before[0], now[0])
-    out += provenance(before, now[0])
+    out = schema(*now) + enforcers(root, now[0]) + history(before, now)
     out += [p for row in now[0] for p in scope_shape(row) + dormancy(root, row)]
     # why: a PR that deletes or moves files can empty a scope glob; only a PR that edits the registry must fix it
     found = scopes(now[0], Domains(root))
     warned = [] if old_text != text else found
     out += found if old_text != text else []
-    return out + marks(added(root, base), root, now[0]), warned
+    return out, warned
 
 
 def main() -> int:
@@ -447,7 +293,7 @@ def main() -> int:
     for line in found:
         print(f"FAIL {line}")
     if not found:
-        print(f"OK: {REGISTRY} rows are well formed and enforced; no new owner mark without a ruling since {base[:12]}")
+        print(f"OK: {REGISTRY} rows are well formed and each enforcer names a real file or rule (base {base[:12]})")
     return 1 if found else 0
 
 

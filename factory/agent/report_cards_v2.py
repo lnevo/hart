@@ -165,7 +165,7 @@ def measure(args: argparse.Namespace, rubric: Mapping[str, Any]) -> dict[str, An
     ux_rubric = rubric["options"]["ux_rubric"]
     if not args.skip_machine:
         machine = {**m2.machine(ROOT), **ux_measures(args, ux_rubric)}
-    # why: R65: no agent answer is a measure; under a UX rubric with no facts register pass (ux-4 and earlier) the two
+    # why: R64: no agent answer is a measure; under a UX rubric with no facts register pass (ux-4 and earlier) the two
     # why: content areas are not measured and the card is incomplete, never scored from ux_content_answers.csv
     return {
         "commit": commit,
@@ -282,16 +282,16 @@ def fallen(
 @dataclass(frozen=True)
 class Recorded:
     points: list[str]
-    drops: list[dict[str, Any]]  # why: a point a letter below the last one: the lead triages it (R62)
+    drops: list[dict[str, Any]]  # why: a point a letter below the last one: the lead triages it (R64)
 
 
 def record_points(
     got: Mapping[str, Any], cards: Mapping[str, Any], prov: Mapping[str, str], label: str, today: date | None = None
 ) -> Recorded:
-    # why: R62 (owner D1221-e3ce): a point is the value as measured, higher or lower; an equal one is no new point
+    # why: R64 (owner D1221-e3ce): a point is the value as measured, higher or lower; an equal one is no new point
     today = today or date.today()
     text = SCORES.read_text(encoding="utf-8")
-    # why: R65: an adjustment is a one-off; a point is compared with the last scripted one, never with it
+    # why: R64: an adjustment is a one-off; a point is compared with the last scripted one, never with it
     last = {c["id"]: adjust.last_scripted(c["scores"]) for c in json.loads(text)["categories"]}
     rubric, _ = load(RUBRIC)
     done, drops = [], []
@@ -329,7 +329,7 @@ def verify(
                 problems.append(f"{where}: a scaled point; the cards show the value as measured, no rescale (R64)")
                 continue
             was = s["value"]
-            # why: R65: a point comes from a script, is a recorded one-off adjustment or is pinned history
+            # why: R64: a point comes from a script, is a recorded one-off adjustment or is pinned history
             problems += adjust.untraced(adjust.Seen(cat["id"], s, float(was or 0.0), cat["scores"][:i]), kept, left)
             if s.get("method") != "v2":
                 continue
@@ -545,7 +545,7 @@ def record(rec: Mapping[str, Any], label: str, result: Path | None, only: Sequen
     got = {k: rec[k] for k in ("commit", "window", "measures", "recent") if k in rec}
     # why: a rescore records only the cards it measured; the others keep their points (lane F2 review)
     cards = {c: v for c, v in rec["cards"].items() if not only or c in only}
-    # why: R62: the tree is checked before record_points writes scores.json into it, so its own point is not a change
+    # why: R64: the tree is checked before record_points writes scores.json into it, so its own point is not a change
     off = cadence.off_main(ROOT, str(rec["provenance"].get("commit") or ""))
     done = record_points(got, cards, rec["provenance"], label)
     if done.points:
@@ -558,7 +558,7 @@ def record(rec: Mapping[str, Any], label: str, result: Path | None, only: Sequen
     body = {"provenance": rec["provenance"], "cards": short, "points": done.points, "drops": done.drops}
     if result:
         result.write_text(json.dumps(body, indent=1, sort_keys=True), encoding="utf-8")
-    # why: R62: a same-day re-measure on main updates orient's drop line and the portal headline before the 00:10 run
+    # why: R64: a same-day re-measure on main updates orient's drop line and the portal headline before the 00:10 run
     print(cadence.refresh(OUT, body, off))
 
 

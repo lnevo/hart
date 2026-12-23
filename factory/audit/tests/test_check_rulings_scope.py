@@ -36,9 +36,10 @@ class Scope(Repo):
         self.write(CR.REGISTRY, "".join(rows))
         return self.problems()
 
-    def test_all_is_for_safety_rows_and_the_three_owner_rows(self) -> None:
+    def test_all_is_for_safety_rows_and_the_one_owner_row(self) -> None:
         self.assertEqual(self.found(ruling("R1", '"all"', "safety"), ruling("R21", '"all"')), [])
-        self.assertEqual(self.found(ruling("R1", '"session"'), ruling("R42", '"all"'), ruling("R54", '"all"')), [])
+        found = self.found(ruling("R1", '"session"'), ruling("R42", '"all"'))
+        self.assertTrue(any('R42: scope "all" is for safety rows and R21' in p for p in found), found)
         found = self.found(ruling("R1", '"all"'))
         self.assertTrue(any('R1: scope "all" is for safety rows' in p for p in found), found)
 

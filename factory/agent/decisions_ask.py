@@ -25,7 +25,7 @@ CARD_FIELDS = ("why", "context", "blocks", "links", "confidence", "mockup")
 CONFIDENCE = re.compile(r"(?:high|medium|low|100|\d{1,2})%?", re.I)
 MOCKUP = re.compile(r"https://claude\.ai/[\w\-./?=&#%~]+")
 LINK = re.compile(r"pr:\d{1,6}|project:[a-z0-9][a-z0-9-]*|https://[\w\-./?=&#%~:+]+")
-# why: the status data is private, but logins, keys, addresses and paths still stay out of it (R26)
+# why: the status data is private, but logins, keys, addresses and paths still stay out of it (R4)
 IPV4 = re.compile(r"(?<![\d.])\d{1,3}(?:\.\d{1,3}){3}(?![\d.]*\d)")
 LOCAL_HOST = re.compile(r"\b[\w-]+\.(?:local|lan|internal|home\.arpa)\b", re.I)
 LOCAL_PATH = re.compile(r"(?:/Users/|/home/|~/)\S")
@@ -48,13 +48,13 @@ def private_problem(text: str, check: decisions.NameCheck | None) -> str:
     if decisions.EMAIL.search(text):
         return "it holds an email address"
     if IPV4.search(text):
-        return "it holds an IP address (R26)"
+        return "it holds an IP address (R4)"
     if LOCAL_HOST.search(text):
-        return "it holds a local host name (R26)"
+        return "it holds a local host name (R4)"
     if LOCAL_PATH.search(text):
         return "it holds a local path"
     if SECRET.search(text):
-        return "it looks like a login, key or secret (R26)"
+        return "it looks like a login, key or secret (R4)"
     return ""
 
 

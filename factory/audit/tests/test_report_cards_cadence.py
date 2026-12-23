@@ -196,7 +196,7 @@ class SameDay(unittest.TestCase):
         ):
             v2.record(rec, "after fix", None)
         lines = [x for x in said.getvalue().splitlines() if x.startswith("daily cache")]
-        self.assertEqual(lines, [f"daily cache: not refreshed, {dirty} (R62 counts full runs on main only)"])
+        self.assertEqual(lines, [f"daily cache: not refreshed, {dirty} (R64 counts full runs on main only)"])
         self.assertEqual((self.out / "daily.json").read_bytes(), before)
 
     def test_record_checks_the_tree_before_it_writes_a_point_into_it(self) -> None:

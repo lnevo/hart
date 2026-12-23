@@ -16,7 +16,7 @@ The record (`make answer`) is the only channel for owner decisions (D1214-ebe7).
 ## Cards and context
 
 - Each ask has a card at the GM tray, `https://www.hartrailroad.com/admin/#decisions` (D1219-e550 A). Give it what the owner needs to pick: `WHY=` (why the first option), `CONTEXT=` or `CONTEXT_FILE=` (up to 1500 characters), `BLOCKS=`, `LINKS="pr:N|project:slug|https://..."`, `CONFIDENCE=` (the advisor's) and `SESSION=` (your tab title).
-- The status data is private, and the card fields still pass a filter: no email addresses, IP addresses, local host names, local paths, logins, keys or secrets (R26), and never what HART stands for (R4). `make ask` names the field that failed; reword it.
+- The status data is private, and the card fields still pass a filter: no email addresses, IP addresses, local host names, local paths, logins, keys or secrets (R4), and never what HART stands for (R4). `make ask` names the field that failed; reword it.
 - An ask with no context is taken with a warning. The owner may then ask for more info: the asking session gets an owner ticket in its inbox (no session named: the Superintendent assigns it) and answers with `make ask-context ID=<id> CONTEXT="..."` (or `CONTEXT_FILE=`). The card shows "Added HH:MM by <session>". `make orient` lists the requests still open.
 - A chat pick stays in the local answers file; the GM page's history shows tray picks only.
 
@@ -27,7 +27,7 @@ When a decision has or needs a mockup, publish it as a claude.ai artifact and pa
 - The artifact starts private to the owner, who is its only viewer; agents cannot share it.
 - The page stands alone: no fetch, no remote images or fonts; images as `data:` URIs only.
 - Read the whole file before publishing a mockup the crew made (Astra or Neon).
-- No server details, logins or IP addresses (R26), and never what HART stands for (R4): the page lives on claude.ai.
+- No server details, logins or IP addresses (R4), and never what HART stands for (R4): the page lives on claude.ai.
 - Mark sample data as sample.
 
 ## Session names
