@@ -75,7 +75,39 @@ Every test or job that stays gets a line here with its reason. The list goes to 
 
 | Test or job | Why it stays |
 |---|---|
+| `plan` (every PR and push) | Says which path the change takes (docs, light, full or passed) and finds the merged PR's run, so no job runs twice on one tree. |
+| `guards` (every PR and push, except a passed push) | The only CI run of the guards. It runs beside `plan` and cancels a red PR run early. |
+| `docs-light` (docs and light PRs) | The verdict for a change that needs no full run: the quick docs checks, and the check.sh jobs that read the changed files. |
+| `schematic-warm` (full path, cache miss) | Solves the schematic once so the three shards restore it. It gives no verdict. |
+| `check shard 1/3` to `3/3` (code PRs) | The only CI run of the unit suites and the non-guard static jobs. `factory/ci/shards.py` puts every job on one shard. |
+| `check` (join; every PR and push) | The one required status check. It passes only when the guards, every shard and the report cards passed. |
+| `report-cards` (every PR) | R59: stops a PR that drops a card or area below its letter. It runs on every PR since D1222-e27c. |
+| `report-cards-warm` (push to main only) | Fills the cache PRs restore. It gives no verdict. |
+| `shard-weights` (push to main only) | Warns on a push run when the shard weight table is over 30 days old or a job is off by more than half. It never fails a run. It replaced the nightly check (L4a). |
+| `dependabot-automerge` (Dependabot PRs) | Arms auto-merge for minor and patch bumps. It is not a test. |
+| `codeql.yml` (code PRs, push to main, weekly) | Security queries for Python, JavaScript and workflows. It runs only when a file CodeQL reads changed, and is not a required check. |
+| Guards: `ruff` | Lint and format of every `.py` file. |
+| Guards: `boundaries`, `data-readers`, `name-copies`, `hand-tables` | Code reaching across domains (ADR-044), scripts naming layout data files, stale renamed track names, new hand-typed tables of railroad names. |
+| Guards: `agent-docs`, `rulings`, `retired-paths`, `docs-index` | Dead paths in agent docs and skill triggers (R41), a ruling with no enforcer or an owner mark with no ruling (R42, R76, R77), a moved path still named, a doc with no summary. |
+| Guards: `tracked-policy`, `colour-literals`, `action-pins` | A tracked private or ignored file (R18), more colour literals on the site, a GitHub Action not pinned to a commit. |
+| Static jobs: `mypy`, `ai-speak`, `public-text` | Type errors, AI-style phrasing, and private or banned wording on the public site (R26, R4). `public-text` also runs in `make ready`. |
+| Static jobs: `panels-*` (16 steps) | Stale or unapproved panels, desks, masts, signals, SML and tables (R9, R63, R82). `panels-tables` is read by the deploy gate. |
+| Static jobs: generated pages and data (`tables-browser`, `repo-guide`, `layout-index`, `layout-index-cats`, `layout-docs`, `jmri-additions`, `wiring-json`, `wiring-v86`, `levels-page`, `track-lengths`, `speedmatch-routes`, `hart-trains`, `crew-json`, `pipeline-map`) | A generated page or committed data file that no longer matches its source. |
+| Static jobs: master data (`data-schemas`, `loco-refs`, `roster-locos`, `train-symbols`, `fleet-gallery`, `archive-catalogue`, `layout-runner`) | A master CSV or JSON against its schema (ADR-039), a loco or train with no master row, and the layout facts against `tables.xml`. |
+| Static jobs: freezes and settings (`wiring-frozen`, `operations-settings`, `card-plugin-sync`, `binary-sizes`, `hartlib-not-installed`) | A frozen wiring edit, Operations Pro settings (R31), car-card plugin drift, a large binary, hartlib installed in a venv (R60). |
+| Static jobs: process (`job-timings`, `report-card-points`, `coordinator-lines`, `home-projects`) | A repeated job with no timings (R75), a report-card point that traces to no script (R65), a project page with no lead, a stale Active projects line. |
+| `unit-guards` (`factory/audit/tests`, `factory/ci/tests`) | The guards' own logic, the agent tools, CI selection and the Layout Editor build. The largest suite. |
+| `unit-hosts` (`tools/hosts/tests`) | The deploy and host scripts, including the deploy gates (R1, R78). |
+| `unit-portal` (`www/scripts/tests`) | The site builders. |
+| `unit-schematic`, `unit-anyrail` (`jmri/build/schematic/tests`, `jmri/build/anyrail/tests`) | The panel and schematic builders, and the approval fingerprint (R9, R63). |
+| `unit-jmri`, `unit-jmri-scripts` (`jmri/layouts/hart/scripts/tests`, `jmri/scripts/tests`) | The layout scripts and the scripts that run inside JMRI. |
+| `unit-hartlib` (`tools/hartlib/tests`, `hartlib/layout/tests`, `ops/lib/hartops/tests`) | The shared library: device layers (R51), LCOS routes (R46), fingerprints (R66), Operations helpers. |
+| `unit-cats` (`cats/scripts/tests`) | The CATS scripts. |
+| `unit-hart-ops` (`ops/hart-ops/tests`) | Car cards, intake and publications. |
+| `unit-mimic`, `unit-wiring` (`tools/mqtt-mimic/tests`, `tools/signal_twin/tests`, `docs/wiring/scripts/tests`) | The MQTT mimic, the signal twin and the wiring scripts. |
+| Ruling-enforcer tests (named in `wiki/rulings.toml`) | Run on a PR even when the path gate skips their suite (`path_gate.py`). Each one is the named enforcer of a ruling. |
+| Map drawing tests (`test_pipeline_map_draw`) | Run only when map code changed (`map_draw_gate.py`). |
 
 ## Hand-off
 
-Every lane is in (2026-12-22 20:12): merged or done L1 to L7, L9, L10, L12 to L15, L18 to L20b and L5a; L11 done as a measure; L8 dropped; L17 closed (D1222-e27c); L2b and L3b cancelled. The net run is in Measures. Left: the keep list for the owner, then the page moves to archive. Side lane, low priority: the report-card recorder accepts a UX run measured at an older commit while the live site is unchanged (owner, D1222-2fcd: code only, no ruling). Left by L13a: `factory/ci/shard_weights.tsv` still lists the test files it removed; two defects seen in `factory/agent/ready.py`, not yet verified (the "left uncommitted" line drops the first letters of the first path; a rerun naming the old side of a committed move may be refused as "no change").
+Every lane is in (2026-12-22 20:12): merged or done L1 to L7, L9, L10, L12 to L15, L18 to L20b and L5a; L11 done as a measure; L8 dropped; L17 closed (D1222-e27c); L2b and L3b cancelled. The net run is in Measures. The keep list is in and waits on the owner; then the page moves to archive. Side lane, low priority: the report-card recorder accepts a UX run measured at an older commit while the live site is unchanged (owner, D1222-2fcd: code only, no ruling). Left by L13a: `factory/ci/shard_weights.tsv` still lists the test files it removed; two defects seen in `factory/agent/ready.py`, not yet verified (the "left uncommitted" line drops the first letters of the first path; a rerun naming the old side of a committed move may be refused as "no change").
