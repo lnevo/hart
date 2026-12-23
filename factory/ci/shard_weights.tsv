@@ -584,9 +584,7 @@ unit-portal test_viewer_pages	1
 unit-portal test_web_jpeg_cache	1
 unit-portal test_webp_companions	2
 unit-portal test_webp_pictures_kept	6
-unit-portal test_wiring_inventory	0
 unit-portal test_wiring_json_check	4
-unit-portal test_wiring_sheet	0
 unit-schematic test_approval	0
 unit-schematic test_band_find	0
 unit-schematic test_band_levels	0
