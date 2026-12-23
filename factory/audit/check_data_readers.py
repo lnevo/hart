@@ -230,18 +230,25 @@ def named_in(src: str, names: set[str]) -> tuple[dict[str, int], bool]:
                 if m.group(1) in names:
                     found.setdefault(m.group(1), n)
         return found, True
+    return tree_names(tree, names)
+
+
+def tree_names(tree: ast.AST, names: set[str]) -> tuple[dict[str, int], bool]:
+    # why: one walk collects the names and the imports; is_jython's own walk took a third of the guard's time
+    found: dict[str, int] = {}
+    jython = False
     for node in ast.walk(tree):
-        if (
-            isinstance(node, ast.Constant)
-            and isinstance(node.value, str)
-            and node.value
-            and not any(c.isspace() for c in node.value)
-        ):
-            name = node.value.rsplit("/", 1)[-1]
+        if isinstance(node, ast.Constant):
+            value = node.value
+            if not isinstance(value, str) or not value or any(c.isspace() for c in value):
+                continue
+            name = value.rsplit("/", 1)[-1]
             if name in names:
                 first = found.get(name)
                 found[name] = node.lineno if first is None else min(first, node.lineno)
-    return found, is_jython(src, tree)
+        elif isinstance(node, (ast.Import, ast.ImportFrom)) and not jython:
+            jython = bool(imported_roots(node) & JYTHON_ROOTS)
+    return found, jython
 
 
 def problems(
