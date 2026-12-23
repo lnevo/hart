@@ -32,6 +32,19 @@ enforcer = [
   "tool:tools/hosts/operating.sh",
   "test:factory/audit/tests/test_guards_yardmaster.py::MainGuard",
   "test:factory/audit/tests/test_guards_yardmaster.py::SubagentGuard",
+  "test:tools/hosts/tests/test_operating.py::OperatingFlag::test_an_agent_holder_names_its_task_and_only_it_or_the_owner_clears_it",
+  "test:tools/hosts/tests/test_jmri_cmd_writers.py::WritersAreKnown",
+  "test:tools/hosts/tests/test_drop_job_flag.py::DropJobFlag::test_a_flag_taken_first_is_refused_and_left_alone",
+  "test:tools/hosts/tests/test_pi_quit_panelpro.py::PiLifecycleWaitsForTheYardmaster::test_start_and_quit_are_refused_while_the_flag_is_set",
+  "test:tools/hosts/tests/test_jmri_cmd_writers.py::ImportApplyWaitsForTheFlag",
+  "test:tools/hosts/tests/test_cs105_cli.py::Cs105Cli::test_roster_sync_apply_is_refused_while_operating_but_the_plan_runs",
+  "test:tools/mqtt-mimic/tests/test_mimic_yardmaster.py::Yardmaster::test_only_an_agent_holder_with_the_layout_off_publishes",
+  "test:tools/mqtt-mimic/tests/test_mimic_yardmaster.py::Yardmaster::test_a_test_run_with_any_holder_reaches_only_the_fake_broker",
+  "test:tools/hosts/tests/test_deploy_gates_ship.py::OperatingFlagRefusal::test_deploys_are_open_when_the_flag_is_clear",
+  "test:tools/hosts/tests/test_cs105_cli.py::Cs105Cli::test_consist_attach_and_detach_are_refused_unless_the_agent_holder_runs_them",
+  "test:tools/hosts/tests/test_cs105_cli.py::Cs105Cli::test_reboot_needs_the_agent_holder_and_force_passes_under_any_flag_or_none",
+  "test:tools/hosts/tests/test_operating.py::OperatingFlag::test_holder_passes_only_the_recorded_agent_holder_and_refuses_idle",
+  "test:jmri/layouts/hart/scripts/tests/test_jmri_cmd_watcher.py::CmdWatcher::test_a_job_with_no_stamp_is_set_aside_not_run",
 ]
 motive = "owner, D1215-2925"
 gap = "no script sees an occupied block or keeps the log of each layout command: the Yardmaster does both in JMRI. The guards read command text, so a script that rewrites the flag file some other way, or a JMRI write spelled across variables, is not seen. The flag is a file an agent could write. With no holder set the guards stop no Pi action, so keeping an idle Pi to the defined host scripts is a judgment; on the Windows box with no holder a JMRI file write, a piped script or a script that publishes is not seen. cs105.sh reboot --force is the owner's one-step override under any flag or none."
@@ -47,6 +60,7 @@ enforcer = [
   "tool:tools/hosts/operating.sh",
   "test:tools/hosts/tests/test_deploy_gates.py::PiChangedSinceLastDeploy::test_the_store_changed",
   "test:tools/hosts/tests/test_deploy_gates_ship.py::OperatingFlagRefusal",
+  "test:tools/hosts/tests/test_deploy_gates.py::PiChangedSinceLastDeploy::test_discarding_goes_on_to_ship_to_both",
 ]
 motive = "owner"
 adr = "ADR-015"
@@ -67,7 +81,7 @@ adr = "ADR-008"
 id = "R4"
 date = "2026-10-31"
 kind = "safety"
-text = "Private: nothing tracked or published spells out what the initials stand for, or holds secrets, logins, server details or addresses (the one published VPN address in the remote dispatcher profile is the exception). Operating session dates, times and places stay private unless the owner publishes them."
+text = "Private: nothing tracked or published spells out what the initials stand for, or holds secrets, logins, server details or addresses (the one published VPN address in the remote dispatcher profile is the exception), and tools/cats/src-repo is never committed. Operating sessions are invite only: their dates, times and places stay private unless the owner publishes them."
 scope = "all"
 enforcer = [
   "hook:.claude/hooks/main_guard.py:private-name",
@@ -78,13 +92,17 @@ enforcer = [
   "check:wiring-json",
   "test:factory/audit/tests/test_guards_names.py::PrivateNameAndTables::test_private_name_blocked_in_publishing_text",
   "test:factory/audit/tests/test_private_hosts.py::PrivateHostsTest::test_no_lan_address_or_private_mdns_host_in_tracked_files",
+  "test:factory/audit/tests/test_tracked_policy.py::PolicyTest::test_each_kind_of_problem_is_reported",
+  "test:tools/hosts/tests/test_build_remote_profile.py::Built::test_lcc_simulator_is_m_and_mqtt_is_m2_on_the_pis_vpn_address",
+  "judgment",
 ]
+why = "no check scans for session dates, times or places; the owner reviews public text"
 motive = "owner"
 
 [[ruling]]
 id = "R10"
 date = "2026-11-18"
-kind = "owner"
+kind = "safety"
 text = "As shipped: JMRI, CATS and vendor source stay as shipped. Fix our data or templates, never patch or wrap them; signal logic comes from stock JMRI discovery."
 scope = ["jmri/build/**", "jmri/scripts/**", "jmri/layouts/hart/scripts/**", "cats/**", "external/lcos-bridge/lcos/**", "external/lcos-bridge/reference/**"]
 enforcer = ["hook:.claude/hooks/edit_guard.py:edit-vendor", "judgment"]
@@ -105,6 +123,14 @@ enforcer = [
   "tool:factory/agent/ready.py",
   "test:factory/audit/tests/test_guards.py::MainGuard::test_push_to_main_is_blocked",
   "test:factory/audit/tests/test_guards.py::MainGuard::test_force_push_is_blocked_on_any_branch",
+  "test:factory/audit/tests/test_guards.py::MainGuard::test_admin_merge_is_blocked",
+  "tool:factory/repo/orient_overlap.py",
+  "test:factory/audit/tests/test_orient_overlap.py::OrientWiringTest::test_short_report_ends_with_the_overlap_line_and_runs_no_network",
+  "hook:.claude/hooks/inflight_warn.py:warning",
+  "test:factory/audit/tests/test_guards_inflight.py::Warns",
+  "tool:factory/agent/inflight.py",
+  "test:factory/audit/tests/test_inflight.py::MakeTargets::test_wt_with_paths_prints_the_live_work_first_and_without_none",
+  "test:factory/audit/tests/test_inflight.py::Briefs::test_build_and_fix_briefs_carry_the_in_flight_line",
 ]
 motive = "owner"
 gap = "GitHub branch protection is the server-side lock; a local commit on main is no longer blocked (guard cut), a push of it is; the in-flight list only warns"
@@ -119,6 +145,8 @@ enforcer = [
   "tool:jmri/build/schematic/check_approved.py",
   "tool:tools/hosts/deploy/gate.sh",
   "test:jmri/build/schematic/tests/test_approval.py::CliTest::test_a_bare_approve_is_refused_and_so_is_approve_with_check",
+  "test:jmri/build/schematic/tests/test_approval.py::StructureTest::test_a_move_that_keeps_the_structure_passes_with_a_note",
+  "test:jmri/build/schematic/tests/test_approval.py::StructureTest::test_a_change_of_structure_fails_and_goes_to_the_owner",
   "judgment",
 ]
 why = "the approval check and the deploy gate stop an unapproved panel from shipping; what counts as a new look, a live write or a deletion is a judgment"
@@ -146,6 +174,21 @@ enforcer = [
   "check:report-card-points",
   "test:factory/audit/tests/test_report_cards_v2.py::Verify::test_a_point_with_a_scaled_block_fails_on_any_card",
   "test:factory/audit/tests/test_report_cards_adjust.py::Points::test_a_hand_written_point_without_provenance_fails",
+  "tool:factory/agent/report_cards_cadence.py",
+  "test:factory/audit/tests/test_report_cards_cadence.py::SameDay::test_a_record_moves_the_headline_and_replaces_the_drops_of_the_cards_it_measured",
+  "test:factory/audit/tests/test_report_cards_record.py::Record::test_a_dip_inside_its_letter_is_recorded_with_no_drop",
+  "test:factory/audit/tests/test_report_cards_cadence.py::SameDay::test_a_partial_or_off_main_run_changes_nothing",
+  "test:factory/audit/tests/test_report_cards_cadence.py::SameDay::test_another_cards_entry_is_untouched",
+  "test:factory/audit/tests/test_report_cards_cadence.py::SameDay::test_record_refreshes_the_cache_it_is_given_for_a_commit_on_main",
+  "test:factory/audit/tests/test_report_cards_cadence.py::SameDay::test_a_dirty_tree_at_the_tip_changes_nothing_and_says_why_in_one_line",
+  "test:factory/audit/tests/test_report_cards_cadence.py::OffMainRealTree::test_an_edited_or_untracked_file_does_not_count_and_an_ignored_one_does",
+  "tool:factory/agent/report_cards_code.py",
+  "test:factory/audit/tests/test_report_cards_code.py::CodeCard::test_the_card_is_the_grade_point_on_ten_points_with_nothing_added_or_taken_off",
+  "test:factory/audit/tests/test_report_cards_adjust.py::Points::test_grandfathered_history_before_the_rule_passes",
+  "test:factory/audit/tests/test_report_cards_adjust.py::Points::test_a_new_point_back_dated_before_the_rule_fails",
+  "test:factory/audit/tests/test_report_cards_adjust.py::Points::test_a_hand_written_adjust_point_fails_verify_on_any_card",
+  "test:factory/audit/tests/test_report_cards_adjust.py::Points::test_measure_never_reads_agent_answers_under_any_ux_rubric",
+  "test:factory/audit/tests/test_workflows_rescore.py::Rescore::test_no_agent_judges_a_card_and_record_writes_every_point",
   "judgment",
 ]
 why = "report_cards_v2.py verify and the report-card-points check stop a hand-written or scaled card point; nothing stops an agent hand-writing a status field on the portal"
