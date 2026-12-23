@@ -124,22 +124,6 @@ class Launchers(unittest.TestCase):
         self.assertLess(text.index('unset "$v"'), text.index('run_lines "$units"'))
         self.assertLess(text.index('run_lines "$kept"'), text.index('unset "$v"'))
 
-    def test_random_order_suites_run_without_them(self) -> None:
-        RO = load("hart_random_order_unit_env_test", "factory/ci/random_order.py")
-        seen: dict[str, Any] = {}
-
-        def fake_run(argv: list[str], **kw: Any) -> Any:
-            seen.update(kw["env"])
-            return subprocess.CompletedProcess(argv, 0, "", None)
-
-        with (
-            mock.patch.dict(os.environ, {**CI_VALUES, "HART_KEPT": "kept"}),
-            mock.patch.object(RO.subprocess, "run", fake_run),
-        ):
-            RO.run_suite("factory/ci/tests", 1, None)
-        self.assertEqual([n for n in UE.CLEARED if n in seen], [])
-        self.assertEqual(seen.get("HART_KEPT"), "kept")
-
 
 class OuterRunSelection(unittest.TestCase):
     def test_check_only_of_the_outer_run_never_reaches_a_unit_job(self) -> None:
@@ -276,23 +260,6 @@ class EventLogOff(unittest.TestCase):
             with self.subTest(given=given):
                 self.check(given, run)
 
-    def test_random_order(self) -> None:
-        RO = load("hart_random_order_events_test", "factory/ci/random_order.py")
-        seen: dict[str, Any] = {}
-
-        def fake_run(argv: list[str], **kw: Any) -> Any:
-            seen.update(kw["env"])
-            return subprocess.CompletedProcess(argv, 0, "", None)
-
-        for given, want in ((None, "off"), (str(self.mine), str(self.mine))):
-            seen.clear()
-            with (
-                mock.patch.dict(os.environ, self.env(given), clear=True),
-                mock.patch.object(RO.subprocess, "run", fake_run),
-            ):
-                RO.run_suite("factory/ci/tests", 1, None)
-            self.assertEqual(seen.get("HART_EVENTS_DIR"), want)
-
 
 # why: check.sh's unit tests wrote fake ready and review rows into the real step-timings log (2026-12-22, timings T1)
 STEP_LOGGER = f"""import os, subprocess, sys, unittest
@@ -377,21 +344,6 @@ class StepTimingsOff(unittest.TestCase):
             self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
 
         self.check(run)
-
-    def test_random_order(self) -> None:
-        RO = load("hart_random_order_step_timings_test", "factory/ci/random_order.py")
-        seen: dict[str, Any] = {}
-
-        def fake_run(argv: list[str], **kw: Any) -> Any:
-            seen.update(kw["env"])
-            return subprocess.CompletedProcess(argv, 0, "", None)
-
-        with (
-            mock.patch.dict(os.environ, {"HART_STEP_TIMINGS_LOG": str(self.real_log)}),
-            mock.patch.object(RO.subprocess, "run", fake_run),
-        ):
-            RO.run_suite("factory/ci/tests", 1, None)
-        self.assertEqual(seen.get("HART_STEP_TIMINGS_LOG"), "")
 
 
 if __name__ == "__main__":

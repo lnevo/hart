@@ -62,7 +62,6 @@ factory/audit/trim_factory.py,0,108,repo-trim,"F0 #2209: Factory catches, helper
 factory/audit/trim_score.py,399,541,repo-trim,P0 #2325: the repo-trim scoreboard; F1b #2417 work-state line; E1: criterion 12's three numbers from factory_since_f0.csv
 factory/audit/trim_since_f0.py,0,71,repo-trim,"E1 #2471: criterion 12's since-F0 count, kept out of trim_score.py so that file stays at its size"
 factory/ci/changed_tests.py,142,149,process-followups,F16 #2275: make ready runs CI's checks or names those it skips (stage 2: close the gaps)
-factory/ci/random_order.py,238,239,repo-trim,T1c #2273: trim coverage measures every suite
 factory/ci/trim_coverage.py,340,514,repo-trim,"T1c #2273: trim coverage measures every suite; F41 #2413: Key the coverage record and R62 on-main check to content, not the commit"
 factory/ci/unit_env.py,30,33,process-followups,F16 #2276: unit jobs never inherit the outer run's CHECK_ONLY
 factory/pipeline/domains.py,224,250,pipeline-clarity,P-5A #2256: crossings fixed by ownership and map edges

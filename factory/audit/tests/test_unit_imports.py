@@ -14,7 +14,6 @@ import hartlib.root  # noqa: E402
 ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("factory/ci")
 import changed_kind  # noqa: E402
-import random_order  # noqa: E402
 import unit_decls  # noqa: E402
 
 FOLDERS = {folder: job for folder, job in unit_decls.TEST_FOLDERS.items() if job}
@@ -72,7 +71,6 @@ class UnitImportsTest(unittest.TestCase):
         self.assertEqual(set(FOLDERS), run, "a test folder is a row of factory/ci/unit_folders.csv and run by check.sh")
 
     def test_one_list_of_test_folders_feeds_the_runners_and_the_declarations(self) -> None:
-        self.assertEqual(random_order.SUITES, tuple(unit_decls.TEST_FOLDERS))
         self.assertEqual(sorted(set(unit_decls.TEST_FOLDERS) - set(FOLDERS)), [])
 
     def test_every_job_in_the_folder_list_is_a_job_check_sh_runs(self) -> None:
