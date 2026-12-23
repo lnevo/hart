@@ -35,5 +35,15 @@ class MapDrawOnce(unittest.TestCase):
         self.assertNotIn("map_draw_gate.py", shard)
 
 
+class ShuffledOrder(unittest.TestCase):
+    def test_a_pull_request_gets_one_seed_the_shards_share(self) -> None:
+        found = jobs()
+        seed = step(found["plan"], "Test order seed")
+        self.assertIn("if: github.event_name == 'pull_request'", seed)
+        self.assertIn('echo "seed=$seed" >> "$GITHUB_OUTPUT"', seed)
+        self.assertIn("test_seed: ${{ steps.seed.outputs.seed }}", found["plan"])
+        self.assertIn("CHECK_TEST_SEED: ${{ needs.plan.outputs.test_seed }}", found["shard"])
+
+
 if __name__ == "__main__":
     unittest.main()

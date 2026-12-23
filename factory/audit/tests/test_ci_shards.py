@@ -375,6 +375,19 @@ class CheckShShardTest(unittest.TestCase):
         ran = self.run_check(CHECK_ONLY="^unit-portal ", CHECK_GATE_SKIP="unit-hosts")
         self.assertEqual(["unit-portal test_a", "unit-portal test_b"], sorted(re.findall(portal, ran.stdout)))
 
+    def test_a_seed_runs_each_unit_job_in_its_order_and_a_failure_names_the_replay(self) -> None:
+        self.s.write("factory/ci/unit_order.py", (ROOT / "factory/ci/unit_order.py").read_text(encoding="utf-8"))
+        bad = "import unittest\nclass T(unittest.TestCase):\n    def test_x(self):\n        self.fail('order')\n"
+        self.s.write("www/scripts/tests/test_order_bad.py", bad)
+        self.addCleanup((self.s.repo / "www/scripts/tests/test_order_bad.py").unlink)
+        only = "^unit-portal test_order_bad$"
+        done = self.run_check(CHECK_ONLY=only, CHECK_TEST_SEED="7")
+        self.assertEqual(1, done.returncode, done.stdout + done.stderr)
+        self.assertIn("unit order: seed 7; replay: python3 factory/ci/unit_order.py --seed 7 discover", done.stdout)
+        plain = self.run_check(CHECK_ONLY=only, CHECK_TEST_SEED="x7")
+        self.assertIn("CHECK_TEST_SEED=x7 is not a number", plain.stdout)
+        self.assertNotIn("unit order:", plain.stdout)
+
     def test_the_plan_jobs_map_draw_verdict_replaces_the_gate(self) -> None:
         test = "import unittest\nclass T(unittest.TestCase):\n    def test_x(self):\n        pass\n"
         self.s.write("factory/audit/tests/test_pipeline_map_draw.py", test)

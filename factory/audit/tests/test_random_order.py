@@ -51,7 +51,7 @@ def scratch_suite(folder: Path) -> Path:
 
 
 def ids(suite: unittest.TestSuite) -> list[str]:
-    return [t.id() for t in random_order._tests(suite)]
+    return [t.id() for t in random_order.each_test(suite)]
 
 
 class Shuffled(unittest.TestCase):

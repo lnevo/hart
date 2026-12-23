@@ -53,6 +53,7 @@ jobs:
       tree: ${{ steps.kind.outputs.tree }}
       cards_hit: ${{ steps.cards.outputs.cache-hit }}
       map_draw: ${{ steps.draw.outputs.verdict }}
+      test_seed: ${{ steps.seed.outputs.seed }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -120,6 +121,16 @@ jobs:
           python3 factory/ci/path_gate.py -z --event "$GITHUB_EVENT_NAME" --github-output "$RUNNER_TEMP/gate.out" \
             --summary "$GITHUB_STEP_SUMMARY" < "$RUNNER_TEMP/changed-paths"
           cat "$RUNNER_TEMP/gate.out" >> "$GITHUB_OUTPUT"
+      # A pull request's unit tests run in a shuffled order (factory/ci/unit_order.py, CHECK_TEST_SEED), so a test that
+      # passes only after another shows up in normal runs. One seed for the run: a re-run of a failed shard keeps it,
+      # and a failed job's log has the replay line.
+      - name: Test order seed
+        id: seed
+        if: github.event_name == 'pull_request'
+        run: |
+          seed=$(( (RANDOM << 15) | RANDOM ))
+          echo "seed=$seed" >> "$GITHUB_OUTPUT"
+          echo "unit tests in the order of seed $seed: check.sh with CHECK_TEST_SEED=$seed replays it" | tee -a "$GITHUB_STEP_SUMMARY"
       # Each shard's label for its job name (factory/ci/shards.py labels: the groups of jobs it runs, from the measured
       # seconds). The label only names the job: without one (a failed step) the shards keep the plain names.
       - name: Shard labels
@@ -597,6 +608,7 @@ jobs:
           CHECK_GATE_SKIP: ${{ needs.plan.outputs.gate_skip }}   # empty but on a gated pull request: every job runs
           CHECK_GATE_KEEP: ${{ needs.plan.outputs.gate_keep }}
           CHECK_MAP_DRAW: ${{ needs.plan.outputs.map_draw }}   # empty: check.sh runs the map draw gate itself
+          CHECK_TEST_SEED: ${{ needs.plan.outputs.test_seed }}   # a pull request's shuffled order; empty on a push
       # after a failed check.sh too, not when check.sh never ran
       - if: ${{ !cancelled() && (steps.checks.conclusion == 'success' || steps.checks.conclusion == 'failure') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

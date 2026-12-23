@@ -312,10 +312,27 @@ while IFS= read -r v; do UNIT_UNSET+=(-u "$v"); done <<<"$unit_cleared"
 while IFS= read -r v; do n="${v%%=*}"; [[ -n "${!n:-}" ]] || UNIT_SET+=("$v"); done <<<"$unit_defaults"
 # `unit_env.py --forced` lines (HART_WIN_SSH) replace what this run exported.
 while IFS= read -r v; do UNIT_SET+=("$v"); done <<<"$unit_forced"
+# CHECK_TEST_SEED=<n> (check.yml sets it on a pull request): each unit job runs its unittest arguments through
+# factory/ci/unit_order.py, its tests in the order of that seed, and prints the seed and a replay line.
+TEST_SEED="${CHECK_TEST_SEED:-}"
+unset CHECK_TEST_SEED
+if [[ -n "$TEST_SEED" && ! "$TEST_SEED" =~ ^[0-9]+$ ]]; then
+  echo "--- CHECK_TEST_SEED=$TEST_SEED is not a number: the unit tests run in their own order"
+  TEST_SEED=""
+fi
 unit() {
-  local name="$1"
+  local name="$1" i
   shift
-  later "$name" env "${UNIT_UNSET[@]}" ${UNIT_SET[@]+"${UNIT_SET[@]}"} "$@"
+  local argv=("$@")
+  if [[ -n "$TEST_SEED" ]]; then
+    for (( i = 0; i + 1 < ${#argv[@]}; i++ )); do
+      if [[ "${argv[i]}" == -m && "${argv[i+1]}" == unittest ]]; then
+        argv=("${argv[@]:0:i}" factory/ci/unit_order.py --seed "$TEST_SEED" "${argv[@]:i+2}")
+        break
+      fi
+    done
+  fi
+  later "$name" env "${UNIT_UNSET[@]}" ${UNIT_SET[@]+"${UNIT_SET[@]}"} "${argv[@]}"
 }
 # One step of the manifest as a job: run_line LINE [WORD...] evals the step's line (its name, then its command) inside
 # the job, and adds the words. A step runs python3 (env VAR=... python3), which runs on PY, or bash; any other program
@@ -368,9 +385,8 @@ slow_first() {
   for f in "$@"; do [[ "$SLOW" == *" ${f##*/} "* ]] || echo "$f"; done
   return 0
 }
-# PYTHONPATH is extended inside the job (bash execs python: one process)
-# shellcheck disable=SC2016  # expanded by the inner bash
-unit "unit-guards layout-editor ($LE_TESTS)" bash -c 'PYTHONPATH="factory/audit/tests${PYTHONPATH:+:$PYTHONPATH}" exec "$PY" -m unittest -b -q '"$LE_TESTS"
+# shellcheck disable=SC2086  # LE_TESTS is a list of module names, one word each
+unit "unit-guards layout-editor ($LE_TESTS)" env PYTHONPATH="factory/audit/tests${PYTHONPATH:+:$PYTHONPATH}" "$PY" -m unittest -b -q $LE_TESTS
 # unit-portal runs one job per file: as one process it took 142-169 s, the longest job of any shard, and set the
 # run's wall time; per file, shards.py spreads its files over the shards by their seconds.
 for t in $(slow_first www/scripts/tests/test*.py); do
