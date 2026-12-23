@@ -44,17 +44,19 @@ The advisor's CI plan (2026-12-22 15:04) and the JOB 46 replay of test selection
 | L13b | Ship-process tests cut to fit the process (D1222-81c2): worktrees and sessions | process-engineer | #3102 | Merged |
 | L14 | Drop the rule that a change to a script of about 500 lines adds a test, its repeats and anything that enforces it (D1222-f54d) | process-engineer | #3095 | Merged |
 | L15 | Delete the 6 test methods that repeat their guards (D1222-c83c) | tool-fixer | | Queued |
-| L18 | Cut to fit, the L13 method (D1222-11ba): the heavy test files no lane touched; rulings enforcers kept by name; the four files PR #3090 changes go last | process-engineer | #3110 | Merged; four files wait on #3090 |
+| L18 | Cut to fit, the L13 method (D1222-11ba): the heavy test files no lane touched; rulings enforcers kept by name; the four files PR #3090 changes go last | process-engineer | #3110, #3120 | Done |
 | L2b, L3b | Picker follow-ups and trusting gated records | | | Cancelled D1222-f722 |
 | L20 | Delete the test picker (D1222-f722, pick A): `changed_tests.py`, `make static TESTS=changed`, `needs_replay.py` and its reds list, with their tests; `green_tree.py` refuses gated records outright (no `TRUST_GATED`); main's push run stays the net after a gated PR | process-engineer | #3108 | Done |
-| L17 | The report-cards job runs only when its inputs change (D1222-11ba); R59 wording to match; high review | process-engineer | | Running |
-| L20b | Delete `factory/ci/data_tests.py` and its tests (D1222-8b75); `unittest_command` moves into `unit_timings.py` | tool-fixer | | Running |
+| L17 | The report-cards job runs only when its inputs change (D1222-11ba); R59 wording to match; high review | process-engineer | #3118 | Closed: no saving, D1222-e27c |
+| L20b | Delete `factory/ci/data_tests.py` and its tests (D1222-8b75); `unittest_command` moves into `unit_timings.py` | tool-fixer | #3115 | Done |
 | L5a | `direction_breaks` reads the data folder when called (Chief Engineer's lane) | process-engineer | #3111 | Done |
 | L19 | `guards.sh` time broken down and cut (D1222-11ba) | process-engineer | #3107 | Done |
 
 L2, L3 and L5 all change `factory/ci/` and `check.yml`, so they run one after another.
 
 L13a, L13b, L14, L17, L18 and L20b are led by Test Lead, since 2026-12-22 17:40; Test Lead lands their PRs. L13a, L13b and L14 merged 2026-12-22.
+
+Tracked text files are inputs of the report cards (three privacy scans read every one), so the `report-cards` job runs on every pull request (D1222-e27c).
 
 ## Measures
 
