@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -14,10 +15,11 @@ import hartlib.root  # noqa: E402
 ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("factory/ci")
 import changed_kind  # noqa: E402
-import random_order  # noqa: E402
 import unit_decls  # noqa: E402
 
 FOLDERS = {folder: job for folder, job in unit_decls.TEST_FOLDERS.items() if job}
+# why: archived code; check.sh does not run it
+NOT_RUN = {"archive/code/wiring-refresh/tests"}
 PER_FILE = ("factory/audit/tests", "tools/hosts/tests", "jmri/build/schematic/tests", "jmri/layouts/hart/scripts/tests")
 
 
@@ -64,6 +66,15 @@ class UnitImportsTest(unittest.TestCase):
                 ]
         return missing
 
+    def test_every_tracked_test_folder_runs_or_says_why_not(self) -> None:
+        listed = subprocess.run(
+            ["git", "ls-files", "*/tests/test*.py"], cwd=ROOT, capture_output=True, text=True, check=True
+        ).stdout.split()
+        folders = {str(Path(p).parent) for p in listed if not p.startswith(("external/", "reference/"))}
+        known = set(unit_decls.TEST_FOLDERS) | NOT_RUN
+        self.assertEqual(sorted(folders - known), [])
+        self.assertEqual(sorted(known - folders), [])
+
     def test_check_sh_runs_no_test_folder_this_does_not_know(self) -> None:
         text = (ROOT / "factory/check.sh").read_text(encoding="utf-8")
         run = set(re.findall(r"discover -b -q -s (\S+)", text)) - {'"$d"', '"$JMRI_TESTS"', '"$dir"'}
@@ -72,7 +83,6 @@ class UnitImportsTest(unittest.TestCase):
         self.assertEqual(set(FOLDERS), run, "a test folder is a row of factory/ci/unit_folders.csv and run by check.sh")
 
     def test_one_list_of_test_folders_feeds_the_runners_and_the_declarations(self) -> None:
-        self.assertEqual(random_order.SUITES, tuple(unit_decls.TEST_FOLDERS))
         self.assertEqual(sorted(set(unit_decls.TEST_FOLDERS) - set(FOLDERS)), [])
 
     def test_every_job_in_the_folder_list_is_a_job_check_sh_runs(self) -> None:

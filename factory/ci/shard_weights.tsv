@@ -264,8 +264,6 @@ unit-guards test_public_text	0
 unit-guards test_publish_draft	2
 unit-guards test_publish_draft_stamp	0
 unit-guards test_quiet_log	0
-unit-guards test_random_order	4
-unit-guards test_random_order_contexts	0
 unit-guards test_ratchet_base	0
 unit-guards test_ready	5
 unit-guards test_ready_ci_parity	2

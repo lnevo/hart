@@ -57,7 +57,7 @@ UNIT_HART_OPS_DATA = (
     "spot_assignments.csv",
     "spot_usages.csv",
 )
-# why: the one list of test folders (random_order.SUITES, test_unit_imports), each with its check.sh job or None
+# why: the one list of test folders (test_unit_imports), each with its check.sh job or None
 FOLDERS_CSV = Path(__file__).with_name("unit_folders.csv")
 TEST_FOLDERS: dict[str, str | None] = {
     row["folder"]: row["job"] or None for row in csv.DictReader(FOLDERS_CSV.read_text(encoding="utf-8").splitlines())
