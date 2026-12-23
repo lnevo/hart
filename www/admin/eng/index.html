@@ -1870,7 +1870,7 @@ function coldGap(to) {
   return last ? `${pre}; last cold ${mss(last[1])} on ${dayLabel(Date.parse(last[0]))} ${hhmm(Date.parse(last[0]))} UTC` : pre;
 }
 /* "warm since #2969 13 s · n 9": the change it counts from, its median and its n; "few runs" under BT.MIN_N. */
-const timed = (name, x) => x ? [name, x.since ? "since #" + x.since : "", `${secs(x.median)} · n ${x.n}${x.n < BT.MIN_N ? " (few runs)" : ""}`].filter(Boolean).join(" ") : `${name} no runs yet`;
+const timed = (name, x) => x ? [name, x.since ? "since #" + x.since : "", `${secs(x.median)} · n ${x.n}${x.n < BT.MIN_N ? ` (${x.n} ${x.n === 1 ? "run" : "runs"}, too few for the step chart)` : ""}`].filter(Boolean).join(" ") : `${name} no runs yet`;
 const SINCE_ROWS = "since " + BT.CLEAN_LABEL + ", or the change a row names";
 /* [name, description, x (a span or null), basis note] rows for a station's table; null x is "not timed". */
 const srow = (name, desc, x) => [name + (x && x.since ? " · since #" + x.since : ""), desc, x ? x.median : null, x && x.n > 1 ? x.low : null, x && x.n > 1 ? x.high : null, x ? x.n : null, "m", "one run", !x];
@@ -2115,7 +2115,7 @@ function renderTrace() {
   const when = c => dayLabel(Date.parse(c.start)) + " " + hhmm(Date.parse(c.start)) + " to " + hhmm(Date.parse(c.end)) + " UTC";
   document.getElementById("trace-period-info").textContent = !cmp
     ? "Current: the typical time of each step in the latest runs, since " + BT.CLEAN_LABEL + " or the change that last moved a step. Nothing is compared. Cache: " + traceState.cache + ". Stops 0, 1 and 5 count " + traceState.cache + " runs only. The other stops are not split."
-    : `Dark bars: ${per.name} (${per.info.replace("runs from ", "")}). Grey bars: Current. The tiles and the total say how much longer or shorter each step was than Current.`;
+    : `Dark bars: ${per.name} (${per.info.replace("runs from ", "")}). Grey bars: Current. The tiles and rows say how much longer or shorter each step was than Current; the total is compared only on the steps both views have a time for.`;
   tag.textContent = "typical times";
   document.getElementById("trace-title").textContent = cmp ? per.name : "Current · to merged, then to live";
   document.getElementById("trace-sub").textContent = "Each step shows its typical time, one after another, from Stop 2 to the merge. Stops 0 and 1 are run by hand, and Stops 8 to 10 start at the merge.";
@@ -2133,21 +2133,26 @@ function renderTrace() {
     const top = timed.slice().sort((p, q) => len(q) - len(p)).slice(0, 3).filter(r => len(r) >= 1);
     why = top.length ? "Takes longest: " + top.map(r => `${esc(r.name.replace(/\s+·\s+run 1$/, ""))} <b>${mss(len(r))}</b> (${Math.round(100 * len(r) / total)}%)`).join(", ") + "." : "";
   }
-  /* The measured steps both the period and the overlay have, added on each side. */
-  let vs = "";
+  /* The steps that count toward the total (not side, not run by hand) with a time in both views, added on each side.
+     A step with a time in only one view is left out of both sums and named, so no difference rests on a step the other side lacks. */
+  let vs = "", vsline = "";
   if (cmp) {
     let sp = 0, sc = 0, n = 0;
+    const left = [];
     rows.forEach(r => {
-      if (!r.x || r.x.worked) return;
-      const mine = ovOf(r.step).filter(o => o.cmp === r.cmp && !o.repeat && o.kind !== "fail");
-      if (!mine.length) return;
-      n++; sc += Math.round(r.x.median); sp += Math.round(len(mine[0]));
+      if (r.side || r.out) return;
+      const o = ovView.rows.find(x => x.step === r.step);
+      if (r.x && o && o.x) { n++; sc += Math.round(r.x.median); sp += Math.round(o.x.median); }
+      else if (r.x || (o && o.x)) left.push(r.name);
     });
     const d = sc - sp;
-    vs = `<p class="trace-vs"><b>The ${n} steps both views have a time for:</b> ${esc(per.name)} <b>${mss(sc)}</b>, Current <b>${mss(sp)}</b>. ${d === 0 ? "No difference" : `Current is <b class="${d > 0 ? "d-fast" : "d-slow"}">${mss(Math.abs(d))} ${d > 0 ? "faster" : "slower"}</b>`}.</p>`;
+    const out = left.length ? `; ${left.length} ${left.length === 1 ? "step" : "steps"} left out, no time in one view (fewer than ${BT.MIN_N} runs or none): ${esc(left.join(", "))}` : "";
+    const diff = d === 0 ? "no difference" : `${esc(per.name)} is <b class="${d > 0 ? "d-slow" : "d-fast"}">${mss(Math.abs(d))} ${d > 0 ? "longer" : "shorter"}</b>`;
+    vsline = n ? `Compared with Current on the ${n} ${n === 1 ? "step" : "steps"} both have: ${mss(sc)} vs ${mss(sp)}${left.length ? "; " + left.length + " left out (too few runs)" : ""}` : "No step has a time in both views, so no total is compared";
+    vs = `<p class="trace-vs"><b>On the ${n} ${n === 1 ? "step" : "steps"} both views have a time for:</b> ${esc(per.name)} <b>${mss(sc)}</b>, Current <b>${mss(sp)}</b>. ${n ? diff + "." : "No total to compare."}${out ? " " + out.slice(2) + "." : ""}</p>`;
   }
   const partial = view.missing.length ? `Not counted, fewer than ${BT.MIN_N} runs: ${esc(view.missing.join(", "))}` : "";
-  head.innerHTML = `<div class="trace-top"><div><p class="trace-why">${why}</p></div><div class="trace-total">${headlineTimes(view, total)}${cmp ? `<small class="trace-vsline">${mss(Math.abs(total - cmp.view.total))} ${total >= cmp.view.total ? "longer" : "shorter"} than Current (${mss(cmp.view.total)}), typical step times added</small>` : ""}${partial ? `<small class="trace-partial">${partial}</small>` : ""}</div></div>${vs}`;
+  head.innerHTML = `<div class="trace-top"><div><p class="trace-why">${why}</p></div><div class="trace-total">${headlineTimes(view, total)}${cmp ? `<small class="trace-vsline">${vsline}</small>` : ""}${partial ? `<small class="trace-partial">${partial}</small>` : ""}</div></div>${vs}`;
   /* The chart. The axis reaches the longer of the journey and the overlay, in 5-minute steps. */
   const limit = Math.ceil(Math.max(view.reach || total, ovView ? ovView.reach || ovView.total : 0) / 300) * 300;
   const pct = s => (100 * s / limit).toFixed(2) + "%";

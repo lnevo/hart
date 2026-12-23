@@ -454,7 +454,7 @@
         const days = p.days.map(d => d[1]);
         const change = p.now && p.was ? sec(p.was.median) + " → " + sec(p.now.median) : "";
         return {
-          name, n: p.now ? "n=" + p.now.n + (p.now.n === 1 ? " run" : " runs") + (p.now.since ? " · since #" + p.now.since : "") : "", value: p.now ? sec(p.now.median) : "not recorded yet",
+          name, n: p.now ? "n=" + p.now.n + (p.now.n === 1 ? " run" : " runs") + (p.now.n < MIN_N ? ", too few for the step chart" : "") + (p.now.since ? " · since #" + p.now.since : "") : "", value: p.now ? sec(p.now.median) : "not recorded yet",
           days, compare: p.now && p.was ? BASE_LABEL + " → " + CLEAN_LABEL : "", change
         };
       };
