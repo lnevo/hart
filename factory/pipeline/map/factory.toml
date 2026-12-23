@@ -570,7 +570,7 @@ label = "green_tree.py"
 kind = "generator"
 status = "live"
 path = "factory/ci/green_tree.py"
-desc = "The passed-tree record (ci-trim L3, ADR-042 amendment of 2026-12-22). `record`: check.yml's check job, after a passing verdict, writes green-tree-v1-<tree> (tree, base tree, path kind, the job kinds the path gate skipped). `lookup`: a push to main finds a record of its tree on its parent tree from the merged pull request's passing run (on its head) or a push run on main, no other run and prints `passed: ...`, so the push takes the passed path. A gated record counts only when TRUST_GATED is on. Any failure prints a warning and nothing else: the push takes the path changed_kind.py gives."
+desc = "The passed-tree record (ci-trim L3, ADR-042 amendment of 2026-12-22). `record`: check.yml's check job, after a passing verdict, writes green-tree-v1-<tree> (tree, base tree, path kind, the job kinds the path gate skipped). `lookup`: a push to main finds a record of its tree on its parent tree from the merged pull request's passing run (on its head) or a push run on main, no other run and prints `passed: ...`, so the push takes the passed path. A gated record never counts: main's push run is the net behind a gated pull request run (D1222-f722). Any failure prints a warning and nothing else: the push takes the path changed_kind.py gives."
 links = [
   { to = "ext:github-ci", label = "green-tree record; a push's passed path" },
 ]
@@ -823,29 +823,7 @@ label = "data_tests.py"
 kind = "generator"
 status = "live"
 path = "factory/ci/data_tests.py"
-desc = "Runs the unit tests that read the structured data files a change touches (by this map's readers and the tests that name the file), for make static TESTS=changed."
-links = [
-  { to = "factory/ci/changed_tests.py", label = "tests_for, run_test" },
-]
-
-[[node]]
-id = "factory/ci/changed_tests.py"
-label = "changed_tests.py"
-kind = "generator"
-status = "live"
-path = "factory/ci/changed_tests.py"
-desc = "needs(tree, base): the unit test files the diff base..tree needs, or every test when a run-everything path changed (docs/pipeline-map/checks-and-remote.md); make static TESTS=changed runs them on the Mac."
-
-[[node]]
-id = "factory/ci/needs_replay.py"
-label = "needs_replay.py"
-kind = "generator"
-status = "live"
-path = "factory/ci/needs_replay.py"
-desc = "Replays changed_tests.needs() in a temporary worktree on the PRs merged to origin/main since a date and on the CI reds of needs_replay_reds.tsv (rebuilt as GitHub's merge commits); prints the everything share, the selected test-seconds percentiles from the local test-timings log, and every failing test the selection missed (exit 1)."
-links = [
-  { to = "factory/ci/changed_tests.py", label = "needs" },
-]
+desc = "Runs the unit tests that read the structured data files a change touches (by this map's readers and the tests that name the file): data_tests.py --git. No target runs it since the TESTS=changed picker was removed (ci-trim L20, D1222-f722); unit_timings' tests use its unittest_command."
 
 [[link]]
 from = "factory/audit/check_agent_docs.py"

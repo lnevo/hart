@@ -109,7 +109,7 @@
   "github-parity": "Compared make ready's checks with the GitHub workflow. ready_ci_skips.toml lists the CI checks make ready skips, and test_ready_ci_parity.py keeps that list whole.",
   "pipeline-map-check": "The pipeline-map check: both map pages build and a box whose path git does not track draws a warning.",
   "make-static": "make static run as one step of the checks step: all of the static checks below, side by side. Their times overlap and do not add up to it.",
-  "changed-tests": "Ran the unit tests that import or name a changed file (factory/ci/changed_tests.py). make ready no longer runs it: the tests run once, in CI (#2941).",
+  "changed-tests": "Ran the unit tests that import or name a changed file. make ready stopped running it in #2941; the script was removed in ci-trim L20 (D1222-f722). The tests run once, in CI.",
   "repeat-red": "Runs again, here and on the Windows box, any test that failed in CI on the PR's earlier commit. The push stops while one still fails.",
   "golden": "The golden check inside the tests step: builds the change's outputs and compares them with the merge base's cached snapshot (snapshot_golden.py)."
  },

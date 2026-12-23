@@ -13,7 +13,7 @@ There is no target in seconds, on this page, in a brief or on any other page (ow
 ## Rulings for every lane
 
 - No nightly run as a safety net. Selection must be sound by itself.
-- One `needs(tree, base)` decides what runs. The Mac (`make static TESTS=changed`), `make land`, the PR run and the push all use it. A push of a tree that already passed runs nothing.
+- `changed_kind.py` and `path_gate` decide what runs; there is no test picker (D1222-f722, pick A). A push of a tree that already passed runs nothing; main's push run is the net after a path-gated PR run.
 - Cut needless import fan-out: a change to `tools/hartlib/src/hartlib/root.py` selects 816 test files today.
 - D1222-00b7: delete the 3 scan test methods that repeat their guards; the Mac runs no guards before `make ready`.
 - A lane that changes a guard, an ADR or a workflow gets `/code-review high`.
@@ -28,8 +28,8 @@ The advisor's CI plan (2026-12-22 15:04) and the JOB 46 replay of test selection
 | Lane | Work | Agent | PR | State |
 |---|---|---|---|---|
 | L1 | Delete the 3 duplicate scan test methods; drop the Mac's guards run before `make ready` (D1222-00b7) | tool-fixer | #3082 | Merged |
-| L2 | One `needs(tree, base)` in `factory/ci/changed_tests.py`: no 40-file limit, a list of files that make everything run, a folder rule for bash and JS; the replay of 421 merged PRs and 57 red runs misses none. Review fixes: a package `__init__.py` fans out only when its code changes (owner, 16:50); the callers chain stops at direct namers; `shard_weights.tsv` and the `.mk` files leave the run-everything list | process-engineer | #3088 | Fixing review findings |
-| L3 | A passing run records its tree, also when the PR run was path-gated; a push of a recorded tree runs nothing; ADR-042 amended. Lands trusting full-path records only; gated records count after L11 is clean | process-engineer | | After L2 |
+| L2 | One `needs(tree, base)` in `factory/ci/changed_tests.py`: no 40-file limit, a list of files that make everything run, a folder rule for bash and JS; the replay of 421 merged PRs and 57 red runs misses none. Review fixes: a package `__init__.py` fans out only when its code changes (owner, 16:50); the callers chain stops at direct namers; `shard_weights.tsv` and the `.mk` files leave the run-everything list | process-engineer | #3088 | Merged; picker removed in L20 (D1222-f722) |
+| L3 | A passing run records its tree, also when the PR run was path-gated; a push of a recorded tree runs nothing; ADR-042 amended. Lands trusting full-path records only; gated records never count (D1222-f722) | process-engineer | #3104 | Merged |
 | L4 | No nightly: the list of what else `nightly.yml` does goes to the Superintendent first | lead | | Split (D1222-21b3, pick A of JOB 49): L4a here; L4b in L5 |
 | L4a | End `nightly.yml`: the workflow, `nightly_due.py`, `changed_coverage.py`, the cards copy (the PR's `report-cards` job and `report-cards-warm` on push measure the same tree measures) and the portal's red-nightly line, with their tests and map entries. `random_order.py` stays: it runs by hand, `--contexts` serves repo-trim, and it is the base for L4b | process-engineer | | PR open |
 | L5 | Trim: `path_gate` runs the named tests only, unit-portal and unit-guards selected per file, the plan job folded in, a slimmer join job, no pip for docs-light; L4b: the shard weights warning (`shards.py stale`, run by `nightly.yml`'s `weights` job until L4a) moves to the push plan job, and PR runs take the tests in shuffled order with a printed seed | process-engineer | | PR open. Done: unit-portal one job per file (so the shards can spread it), map draw gate once in plan, shuffled order with a seed on PRs, `shards.py stale` on the push plan, a slim join job, one install cache per job, stale text. Held: per-file selection needs the selector (L2b; owner D1222-f722). Not done: folding plan (each fold reruns the verdict); no pip on the docs path (public-text needs pypdf) |
@@ -38,13 +38,15 @@ The advisor's CI plan (2026-12-22 15:04) and the JOB 46 replay of test selection
 | L8 | Two required statuses with no join job | lead | | Dropped: with `check.yml` as it is, every split still needs a join, so it saved only the join's own setup; a slimmer join is in L5, and branch protection stays as it is (JOB 50) |
 | L9 | Deploy tests: tests that run the same script path are merged into one run; cases another test proves are deleted; rulings enforcers kept by name | tool-fixer | | Running |
 | L10 | The boundaries baseline lets a row move with its code, one for one and within its domain (ADR-044 amended); L7's step 2 redone: an edit to `test_deploy_preflight.py` selects 2 files, not 8 | process-engineer | #3089 | Merged |
-| L11 | Completeness check: a traced full run, then for each of the 421 PRs any test that loaded a changed file but was not selected, and any job `path_gate` skipped whose traced inputs changed; zero both before L3 trusts gated records | tool-fixer | | After L2 |
+| L11 | Completeness check: a traced full run, then for each of the 421 PRs any test that loaded a changed file but was not selected, and any job `path_gate` skipped whose traced inputs changed; zero both before L3 trusts gated records | tool-fixer | #3106 | Done: path_gate 0 misses, picker 17,660; closed #3106 |
 | L12 | The notice-only guards `habits` and `py-sizes` leave CI, `make ready` and `check.sh` (D1222-21ac, pick A); the scripts stay for the report cards; the two docstrings L10 left out go back | process-engineer | | Running |
 | L13a | Ship-process tests cut to fit the process (D1222-81c2): `make ready` and `make land` | process-engineer | #3101 | Merged |
 | L13b | Ship-process tests cut to fit the process (D1222-81c2): worktrees and sessions | process-engineer | #3102 | Merged |
 | L14 | Drop the rule that a change to a script of about 500 lines adds a test, its repeats and anything that enforces it (D1222-f54d) | process-engineer | #3095 | Merged |
 | L15 | Delete the 6 test methods that repeat their guards (D1222-c83c) | tool-fixer | | Queued |
 | L18 | Cut to fit, the L13 method (D1222-11ba): the heavy test files no lane touched; rulings enforcers kept by name; the four files PR #3090 changes go last | process-engineer | | Waiting on Mac capacity |
+| L2b, L3b | Picker follow-ups and trusting gated records | | | Cancelled D1222-f722 |
+| L20 | Delete the test picker (D1222-f722, pick A): `changed_tests.py`, `make static TESTS=changed`, `needs_replay.py` and its reds list, with their tests; `green_tree.py` refuses gated records outright (no `TRUST_GATED`); main's push run stays the net after a gated PR | process-engineer | | PR open |
 
 L2, L3 and L5 all change `factory/ci/` and `check.yml`, so they run one after another.
 

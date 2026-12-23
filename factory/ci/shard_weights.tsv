@@ -78,7 +78,6 @@ unit-guards test_build_lcos_node_pages	1
 unit-guards test_capacity	2
 unit-guards test_capacity_busy	0
 unit-guards test_changed_coverage	0
-unit-guards test_changed_tests	1
 unit-guards test_check_action_pins	0
 unit-guards test_check_binary_sizes	1
 unit-guards test_check_boundaries	0
