@@ -39,6 +39,10 @@ unit-hosts,.claude/skills/**/*.html
 unit-hosts,.vscode/**/*
 unit-hosts,@LAYOUT_READS
 unit-hosts,ops/hart-ops/bin/**/*
+unit-hosts,ops/hart-ops/card_pipeline/locos.py
+unit-hosts,ops/hart-ops/card_pipeline/card_errors.py
+unit-hosts,ops/hart-ops/data/locos.csv
+unit-hosts,factory/audit/tests/repo_template.py
 unit-hosts,ops/packages/**/*
 unit-hosts,ops/crew-call/**/*
 unit-hosts,external/jmri-cs105-roster-sync/**/*
