@@ -151,7 +151,7 @@ class Store(unittest.TestCase):
         self.assertEqual((bad, {r.key for r in runs}), (0, {"ready:open-pr", "unit:factory-audit-tests"}))
         self.assertEqual(P.past("ready", self.log), {"open-pr": 20.0})
 
-    def test_a_ready_tests_row_carries_the_tests_run_and_the_load_and_still_parses(self) -> None:
+    def test_a_ready_tests_row_carries_the_load_and_still_parses(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             ran = Path(tmp) / "ran"
             ran.write_text("42", encoding="utf-8")
@@ -161,7 +161,7 @@ class Store(unittest.TestCase):
             self.assertFalse(ran.exists())
         P.record("ready", "start", 1, "ok", self.log)
         tests, start = (line.split("\t") for line in self.log.read_text(encoding="utf-8").splitlines())
-        self.assertEqual((len(tests), tests[8], start[8]), (10, "42", ""))
+        self.assertEqual((len(tests), tests[8], start[8]), (10, "", ""))
         self.assertNotEqual(tests[9], "")
         runs, bad = timings.parse_log(self.log.read_text(encoding="utf-8"))
         self.assertEqual((bad, len(runs)), (0, 2))

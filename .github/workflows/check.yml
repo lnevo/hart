@@ -31,8 +31,8 @@ concurrency:
 # fills the caches pull requests restore; it is outside `check`'s needs and gives no verdict.
 # A passing run records what it checked (`check` uploads green-tree-v1-<tree>, factory/ci/green_tree.py). A push to
 # main whose tree the merged pull request's run or a push run on main checked on the same base takes the `passed`
-# path: no guards, no shard, only the cache jobs whose keys are missing. A gated record counts only once
-# green_tree.TRUST_GATED is on (ADR-042, 2026-12-22). A push whose tree no run checked (main moved after the pull
+# path: no guards, no shard, only the cache jobs whose keys are missing. A gated record never counts: main's push
+# run is the net behind a gated pull request run (ADR-042, D1222-f722). A push whose tree no run checked (main moved after the pull
 # request's run, or a direct push) takes the path changed_kind.py gives, as a pull request does.
 jobs:
   # Docs-only changes (factory/ci/changed_kind.py) run the quick docs checks and skip the full check.sh, the

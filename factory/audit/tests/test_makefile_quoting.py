@@ -214,9 +214,11 @@ class RealRun(Recipes):
 
 
 class Static(Recipes):
-    def test_tests_changed_adds_the_changed_tests_and_another_value_does_not(self) -> None:
-        self.assertIn("factory/ci/changed_tests.py", self.make_n("static", {"TESTS": "changed"}))
-        self.assertNotIn("factory/ci/changed_tests.py", self.make_n("static", {"TESTS": self.evil}))
+    def test_static_reads_no_tests_value(self) -> None:
+        # why: the TESTS=changed picker was removed (ci-trim L20, D1222-f722); any value leaves the recipe as it is
+        plain = self.make_n("static", {})
+        for value in ("changed", self.evil):
+            self.assertEqual(plain, self.make_n("static", {"TESTS": value}))
         self.assert_nothing_ran()
 
 

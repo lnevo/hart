@@ -55,10 +55,8 @@ def artifact(tree: str = TREE, **over: object) -> dict:
     return {"id": 7, "name": green_tree.artifact_name(tree), "expired": False, "workflow_run": {"id": RUN_ID}, **over}
 
 
-def push(
-    tree: str = TREE, parent: str = BASE, trust_gated: bool = False, pr_run: int | None = RUN_ID
-) -> green_tree.Push:
-    return green_tree.Push(REPO, tree, parent, trust_gated, pr_run, PR_HEAD)
+def push(tree: str = TREE, parent: str = BASE, pr_run: int | None = RUN_ID) -> green_tree.Push:
+    return green_tree.Push(REPO, tree, parent, pr_run, PR_HEAD)
 
 
 class RecordKind(unittest.TestCase):
@@ -88,13 +86,14 @@ class Judge(unittest.TestCase):
     def test_another_parent_tree_is_not_a_hit_on_any_path(self) -> None:
         for kind in ("full", "docs", "light", "gated"):
             with self.subTest(kind=kind):
-                why = green_tree.judge(record(kind), run(), artifact(), push(parent="e" * 40, trust_gated=True))
+                why = green_tree.judge(record(kind), run(), artifact(), push(parent="e" * 40))
                 self.assertIn("parent tree", why or "")
 
-    def test_gated_records_do_not_count_until_the_flag_is_on(self) -> None:
-        self.assertFalse(green_tree.TRUST_GATED)
-        self.assertIn("gated", green_tree.judge(record("gated"), run(), artifact(), push()) or "")
-        self.assertIsNone(green_tree.judge(record("gated"), run(), artifact(), push(trust_gated=True)))
+    def test_a_gated_record_never_counts(self) -> None:
+        self.assertFalse(hasattr(green_tree, "TRUST_GATED"))
+        self.assertIn("never count", green_tree.judge(record("gated"), run(), artifact(), push()) or "")
+        main = run(event="push", head_branch="main")
+        self.assertIn("never count", green_tree.judge(record("gated"), main, artifact(), push(pr_run=None)) or "")
 
     def test_a_run_that_did_not_pass_here_never_counts(self) -> None:
         bad = {
@@ -144,7 +143,7 @@ class Judge(unittest.TestCase):
 
 
 class Lookup(unittest.TestCase):
-    def lookup(self, listing: object, runs: dict, files: dict, trust_gated: bool = False) -> tuple[int, str, str]:
+    def lookup(self, listing: object, runs: dict, files: dict, extra: tuple[str, ...] = ()) -> tuple[int, str, str]:
         def gh_json(path: str) -> dict:
             if isinstance(listing, Exception):
                 raise listing
@@ -160,7 +159,7 @@ class Lookup(unittest.TestCase):
 
         out, err = io.StringIO(), io.StringIO()
         argv = ["lookup", "--repo", REPO, "--tree", TREE, "--parent-tree", BASE, "--pr-run", str(RUN_ID)]
-        argv += ["--pr-head", PR_HEAD] + ["--trust-gated"] * trust_gated
+        argv += ["--pr-head", PR_HEAD, *extra]
         with (
             mock.patch.object(green_tree, "gh_json", gh_json),
             mock.patch.object(green_tree, "download", download),
@@ -195,10 +194,13 @@ class Lookup(unittest.TestCase):
         self.assertEqual("", out)
         self.assertIn("failure", err)
 
-    def test_a_gated_record_needs_the_flag(self) -> None:
+    def test_a_gated_record_prints_nothing_and_the_old_flag_is_gone(self) -> None:
         listing, runs, files = [artifact()], {RUN_ID: run()}, {RUN_ID: record("gated")}
-        self.assertEqual("", self.lookup(listing, runs, files)[1])
-        self.assertTrue(self.lookup(listing, runs, files, trust_gated=True)[1].startswith("passed: "))
+        code, out, err = self.lookup(listing, runs, files)
+        self.assertEqual((0, ""), (code, out))
+        self.assertIn("gated records never count", err)
+        with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+            self.lookup(listing, runs, files, ("--trust-gated",))
 
 
 class Record(unittest.TestCase):
@@ -213,7 +215,7 @@ class Record(unittest.TestCase):
             rec = json.loads(out.read_text(encoding="utf-8"))
             self.assertEqual(("gated", ["deploy", "layout"], 42), (rec["kind"], rec["skipped"], rec["run_id"]))
             self.assertEqual(f"name=green-tree-v1-{TREE}\n", gh_out.read_text(encoding="utf-8"))
-            self.assertIsNone(green_tree.judge(rec, run(), artifact(), push(trust_gated=True)))
+            self.assertIn("never count", green_tree.judge(rec, run(), artifact(), push()) or "")
 
     def test_record_reads_the_trees_from_git(self) -> None:
         with tempfile.TemporaryDirectory() as d:
