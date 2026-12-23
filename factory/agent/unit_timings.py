@@ -162,8 +162,16 @@ class TimedRunner(unittest.TextTestRunner):
             TimedResult.recorder = None
 
 
+def unittest_command(python: str, root: Path) -> list[str]:
+    # why: unit_timings.py is `python -m unittest` that also writes one row per test (HART_TEST_TIMINGS_LOG); -c keeps the working folder first on sys.path as -m does; a checkout without it runs plain
+    timed = root / "factory/agent/unit_timings.py"
+    if not timed.is_file():
+        return [python, "-m", "unittest"]
+    return [python, "-c", f"import runpy; runpy.run_path({str(timed)!r}, run_name='__main__')"]
+
+
 def main(argv: list[str]) -> int:
-    # why: `python -m unittest ARGS` with the recorder on; data_tests.unittest_command runs it with -c so the working folder stays first on sys.path, as -m has it
+    # why: `python -m unittest ARGS` with the recorder on; unittest_command runs it with -c so the working folder stays first on sys.path, as -m has it
     unittest.main(module=None, argv=["python -m unittest", *argv], testRunner=TimedRunner)
     return 0
 

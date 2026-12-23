@@ -29,7 +29,6 @@ def load(name: str, rel: str) -> Any:
 
 UE = load("hart_unit_env_test", "factory/ci/unit_env.py")
 RT = load("hart_run_tests_unit_env_test", "factory/agent/run_tests.py")
-DT = load("hart_data_tests_unit_env_test", "factory/ci/data_tests.py")
 
 # why: main's push run had GITHUB_EVENT_NAME=push when #2005's test failed there
 CI_VALUES = {name: "push" if name == "GITHUB_EVENT_NAME" else "x" for name in UE.CLEARED}
@@ -92,11 +91,6 @@ class Launchers(unittest.TestCase):
             here = probe_root(tmp)
             done = subprocess.run(RT.unittest_argv("tests", root=here), cwd=here, capture_output=True, check=False)
             self.assertNotEqual(done.returncode, 0)
-
-    def test_data_tests_runs_a_test_without_them(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {**CI_VALUES, "HART_KEPT": "kept"}):
-            ok, out = DT.run_test("tests/test_probe.py", root=probe_root(tmp))
-            self.assertTrue(ok, out)
 
     def test_check_sh_unit_jobs_run_without_them(self) -> None:
         text = (ROOT / "factory/check.sh").read_text()
@@ -220,11 +214,6 @@ class EventLogOff(unittest.TestCase):
         for given in (None, "", str(self.mine)):
             with self.subTest(given=given):
                 self.check(given, lambda: self.assertEqual(RT.run_here(["tests"], root=self.root), 0))
-
-    def test_data_tests(self) -> None:
-        for given in (None, str(self.mine)):
-            with self.subTest(given=given):
-                self.check(given, lambda: self.assertTrue(*DT.run_test("tests/test_logger.py", root=self.root)))
 
     def test_check_sh_unit_jobs(self) -> None:
         text = (ROOT / "factory/check.sh").read_text()
