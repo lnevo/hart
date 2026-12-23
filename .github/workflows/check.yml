@@ -233,7 +233,7 @@ jobs:
           path: |
             ${{ env.pythonLocation }}/lib/python*/site-packages
             ${{ env.pythonLocation }}/bin
-          key: pyenv-report-cards-${{ runner.os }}-${{ env.ImageOS }}-${{ steps.python.outputs.python-version }}-${{ hashFiles('requirements.txt', 'ops/hart-ops/requirements-test.txt') }}
+          key: pyenv-report-cards-mypy-${{ runner.os }}-${{ env.ImageOS }}-${{ steps.python.outputs.python-version }}-${{ hashFiles('requirements.txt', 'ops/hart-ops/requirements-test.txt') }}
       # the packages before the warm step below, which runs the panels pipeline
       - run: pip install -r ops/hart-ops/requirements-test.txt
       - name: Plugin pin
@@ -409,7 +409,7 @@ jobs:
           path: |
             ${{ env.pythonLocation }}/lib/python*/site-packages
             ${{ env.pythonLocation }}/bin
-          key: pyenv-report-cards-${{ runner.os }}-${{ env.ImageOS }}-${{ steps.python.outputs.python-version }}-${{ hashFiles('requirements.txt', 'ops/hart-ops/requirements-test.txt') }}
+          key: pyenv-report-cards-mypy-${{ runner.os }}-${{ env.ImageOS }}-${{ steps.python.outputs.python-version }}-${{ hashFiles('requirements.txt', 'ops/hart-ops/requirements-test.txt') }}
       - run: pip install -r ops/hart-ops/requirements-test.txt
       # ruff for the code card's per-file measures, at the version requirements.txt pins
       - id: ruff
@@ -466,7 +466,7 @@ jobs:
           path: |
             ${{ env.pythonLocation }}/lib/python*/site-packages
             ${{ env.pythonLocation }}/bin
-          key: pyenv-report-cards-${{ runner.os }}-${{ env.ImageOS }}-${{ steps.python.outputs.python-version }}-${{ hashFiles('requirements.txt', 'ops/hart-ops/requirements-test.txt') }}
+          key: pyenv-report-cards-mypy-${{ runner.os }}-${{ env.ImageOS }}-${{ steps.python.outputs.python-version }}-${{ hashFiles('requirements.txt', 'ops/hart-ops/requirements-test.txt') }}
       - run: pip install -r ops/hart-ops/requirements-test.txt
       - id: ruff
         run: |
@@ -474,6 +474,13 @@ jobs:
           pin="$(python3 factory/audit/check_ruff.py --pin)"
           pip install "$pin"
           echo "pin=$pin" >> "$GITHUB_OUTPUT"
+      # mypy at its pin, for the shards, which restore this job's installed packages: they downloaded it each run (3 s).
+      # The cache's post step saves after this install; "-mypy" in the key starts a copy that holds it (a key that
+      # exists is never saved again), and the pin in requirements.txt is in the key's hash.
+      - run: |
+          set -euo pipefail
+          v="$(python3 -c 'import sys; sys.path.insert(0, "factory/audit"); from pathlib import Path; import check_mypy; print(check_mypy.pinned_version(Path(".")))')"
+          pip install "mypy==$v"
       # the same key scheme as report-cards (a new ruff pin starts a new chain), ending in the tree plan looked up
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -572,7 +579,7 @@ jobs:
           path: |
             ${{ env.pythonLocation }}/lib/python*/site-packages
             ${{ env.pythonLocation }}/bin
-          key: pyenv-report-cards-${{ runner.os }}-${{ env.ImageOS }}-${{ steps.python.outputs.python-version }}-${{ hashFiles('requirements.txt', 'ops/hart-ops/requirements-test.txt') }}
+          key: pyenv-report-cards-mypy-${{ runner.os }}-${{ env.ImageOS }}-${{ steps.python.outputs.python-version }}-${{ hashFiles('requirements.txt', 'ops/hart-ops/requirements-test.txt') }}
       - run: pip install -r ops/hart-ops/requirements-test.txt
       # ruff for check.sh's pyflakes job, at the version requirements.txt pins (check_ruff.py --pin reads it the way
       # the check does, and fails the step when there is no pin)
@@ -706,7 +713,7 @@ jobs:
           path: |
             ${{ env.pythonLocation }}/lib/python*/site-packages
             ${{ env.pythonLocation }}/bin
-          key: pyenv-report-cards-${{ runner.os }}-${{ env.ImageOS }}-${{ steps.python.outputs.python-version }}-${{ hashFiles('requirements.txt', 'ops/hart-ops/requirements-test.txt') }}
+          key: pyenv-report-cards-mypy-${{ runner.os }}-${{ env.ImageOS }}-${{ steps.python.outputs.python-version }}-${{ hashFiles('requirements.txt', 'ops/hart-ops/requirements-test.txt') }}
       - run: pip install -r ops/hart-ops/requirements-test.txt
       - name: Quick docs checks
         if: env.KIND == 'docs'

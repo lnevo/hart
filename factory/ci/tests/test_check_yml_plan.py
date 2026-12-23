@@ -56,6 +56,11 @@ class OneInstallCache(unittest.TestCase):
                 if "pip install -r ops/hart-ops/requirements-test.txt" in text:
                     self.assertIn("key: pyenv-", text)
 
+    def test_the_saved_packages_hold_mypy_for_the_shards(self) -> None:
+        warm = jobs()["report-cards-warm"]
+        self.assertIn('pip install "mypy==$v"', warm)
+        self.assertIn("pyenv-report-cards-mypy-", pyenv_key(warm))
+
     def test_the_docs_and_warm_jobs_share_the_key_report_cards_warm_saves(self) -> None:
         found = jobs()
         saved = pyenv_key(found["report-cards-warm"])
