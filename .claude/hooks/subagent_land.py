@@ -27,6 +27,49 @@ FILE_JOINED = re.compile(r"(?:--file=|--makefile=|-[^-\s]*?f)(.+)")
 FILE_OPTION = re.compile(r"--file|--makefile|-[^-\s]*f")
 MERGE_ENDPOINT = re.compile(r"/merge/?(?:\?.*)?$")
 UNSEEN_RUNNERS = {"eval", "source", "."}
+FD_PATH = re.compile(r"/dev/fd/|/proc/[^/]+/fd/|[<>]\(")
+LAND_GOAL = re.compile(r"(?:land|takeover|housekeeping)(?:-[\w-]*)?")
+
+
+def inline_path(word: str) -> bool:
+    # why: a /dev/fd, /proc/*/fd, stdin or <(...) operand (bare or after -f/--file=) reads text held on the line
+    joined = FILE_JOINED.fullmatch(word)
+    values = [word, joined.group(1)] if joined else [word]
+    return any(v in shell_parse.STDIN_PATHS or FD_PATH.match(v) for v in values)
+
+
+def inline_text(found: Sequence[SimpleCommand], cmd: SimpleCommand) -> str:
+    # why: every heredoc and herestring on any fd, each <(...) or >(...) body and the commands piping in
+    subs = [w for w in cmd.words if re.search(r"[<>]\(", w)]
+    fed = acts.feeders(found, cmd) if cmd.input_unseen else []
+    piped = [" ".join(c.words) + "\n" + c.stdin for c in fed]
+    return "\n".join([cmd.stdin, *shell_parse.operands(list(cmd.words[1:]))[1], *subs, *piped])
+
+
+def reads_inline(found: Sequence[SimpleCommand], cmd: SimpleCommand, head: str, ops: list[str]) -> bool:
+    # why: a shell, interpreter or make whose operand reads its own inline input runs that text: check it all
+    makes = head in ("make", "gmake")
+    runs = head in shell_parse.SHELLS or bool(acts.INTERPRETER.fullmatch(head)) or head == "hart-python"
+    if not (runs or makes or inline_path(cmd.words[0])):
+        return False
+    script = subagent_interp.script_index("python" if head == "hart-python" else head, ops) if runs else None
+    odd = script is not None and script >= 0 and not regular(ops[script])
+    if not (odd or any(inline_path(w) for w in cmd.words)):
+        return False
+    return bool(LAND_WORD.search(inline_text(found, cmd)))
+
+
+def regular(word: str) -> bool:
+    return not (inline_path(word) or word.startswith(("/dev/", "/proc/")) or re.search(r"[$`]", word))
+
+
+def dropped_goals(words: Sequence[str]) -> bool:
+    # why: the words are dequoted, so a quoted '>' or '<<<' value (make -o '>' land) looks like a redirect
+    for i, word in enumerate(words[1:-1], 1):
+        found = shell_parse.REDIRECT.fullmatch(word)
+        if found and not found.group(2) and LAND_GOAL.fullmatch(words[i + 1]):
+            return True
+    return False
 
 
 def unseen_lands(found: Sequence[SimpleCommand], cmd: SimpleCommand, text: str) -> bool:
@@ -116,6 +159,8 @@ def lands(found: Sequence[SimpleCommand], cmd: SimpleCommand) -> bool:
     head, ops = acts.program(cmd), shell_parse.operands(list(cmd.words[1:]))[0]
     if not head or head in UNSEEN_RUNNERS:
         return unseen_lands(found, cmd, " ".join(cmd.words))
+    if reads_inline(found, cmd, head, ops):
+        return True
     if head in shell_parse.SHELLS or acts.INTERPRETER.fullmatch(head) or head == "hart-python":
         ran = run_script(found, cmd, head, ops)
         if isinstance(ran, bool):
@@ -123,7 +168,7 @@ def lands(found: Sequence[SimpleCommand], cmd: SimpleCommand) -> bool:
         head, ops = ran
     if head in ("make", "gmake"):
         targets = goals(ops)
-        if any(a.split("-", 1)[0] in LAND_MAKE for a in targets):
+        if any(a.split("-", 1)[0] in LAND_MAKE for a in targets) or dropped_goals(cmd.words):
             return True
         if reads_makefile(ops) and unseen_lands(found, cmd, " ".join(cmd.words)):
             return True

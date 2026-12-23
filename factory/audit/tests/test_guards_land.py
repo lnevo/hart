@@ -145,6 +145,39 @@ GH_AND_MODULE_LANDS = (
     "make --makefile=/proc/self/fd/0 <<< 'all: ; make land PR=5'",
     "make -sf/dev/fd/0 <<< 'all: ; make land PR=5'",
 )
+# why: text on the line (a heredoc or herestring on any fd, a <(...) body, a pipe) that a shell, interpreter or
+# why: make reads through a /dev/fd, /proc/self/fd, stdin or <(...) operand is checked whatever the spelling
+INLINE_INPUT_LANDS = (
+    "bash /dev/fd/3 3<<<'gh pr merge 5'",
+    "sh /proc/self/fd/3 3<<<'make land PR=5'",
+    "make -f <(printf 'all:\\n\\tpython3 factory/agent/land.py 5\\n')",
+    "make -f /dev/fd/3 x 3<<<'x: ; gh pr merge 5'",
+    "make --file=/dev/fd/4 x 4<<<'x: ; make land PR=5'",
+    "make -f/proc/self/fd/3 x 3<<<'x: ; make land PR=5'",
+    "python3 /dev/fd/4 4<<'EOF'\nimport os\nos.system('make land PR=5')\nEOF",
+    "bash /dev/fd/5 5<<'X'\nmake takeover PROJECT=x\nX",
+    "printf 'make land PR=5' | bash /dev/fd/0",
+    "make -f >(cat) -f <(echo 'x: ; gh pr merge 5') x",
+    "python3 /proc/self/fd/3 3<<<'import runpy; runpy.run_path(\"factory/agent/land.py\")'",
+)
+QUOTED_OPERATOR_LANDS = (
+    "make -o '>' land PR=5",
+    "make -W '<' land PR=5",
+    "make -k '>' land PR=5",
+    "make -I '<<<' land-wait PR=5",
+    "make -o '2>' takeover PROJECT=x",
+)
+HARMLESS_INLINE = (
+    "git commit -F - <<'X'\nmake land after review\nX",
+    'make note WHAT="make land"',
+    "bash scripts/x.sh",
+    "bash /dev/fd/3 3<<<'git status'",
+    "make -f /dev/fd/3 x 3<<<'x: ; echo hi'",
+    "make -f <(printf 'all:\\n\\techo hi\\n')",
+    "python3 /dev/fd/4 4<<'EOF'\nprint(1)\nEOF",
+    "make test > land-notes.txt",
+    "make -o '>' test",
+)
 HARMLESS_STDIN = (
     "python3 - <<'EOF'\nprint(1)\nEOF",
     "python3 <<'EOF'\nimport json\nEOF",
@@ -197,6 +230,16 @@ class ParsedCheck(unittest.TestCase):
         for command in GH_AND_MODULE_LANDS + LANDS + STDIN_LANDS + HIDDEN_TARGET_LANDS:
             with self.subTest(command=command):
                 self.assertEqual(list(LAND.land_problems(command, AGENT)), [("subagent-land", "")])
+
+    def test_inline_input_a_shell_interpreter_or_make_reads_is_checked_for_land(self) -> None:
+        for command in INLINE_INPUT_LANDS + QUOTED_OPERATOR_LANDS:
+            with self.subTest(command=command):
+                self.assertEqual(list(LAND.land_problems(command, AGENT)), [("subagent-land", "")])
+
+    def test_inline_input_and_quoted_operators_without_land_pass(self) -> None:
+        for command in HARMLESS_INLINE:
+            with self.subTest(command=command):
+                self.assertEqual(list(LAND.land_problems(command, AGENT)), [])
 
     def test_a_line_the_guard_cannot_split_is_refused_on_a_land_word(self) -> None:
         self.assertTrue(LAND.acts.parse("make 'land")[1])
@@ -269,8 +312,15 @@ class SubagentLand(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertEqual(self.guard(command, "").returncode, 0)
 
+    def test_inline_input_and_quoted_operator_lands_from_a_subagent_are_refused(self) -> None:
+        for command in INLINE_INPUT_LANDS + QUOTED_OPERATOR_LANDS:
+            with self.subTest(command=command):
+                done = self.guard(command, AGENT)
+                self.assertEqual(done.returncode, 2, done.stderr)
+                self.assertIn("BLOCKED [subagent-land]", done.stderr)
+
     def test_stdin_fed_programs_and_hidden_targets_that_do_not_name_land_pass(self) -> None:
-        for command in HARMLESS_STDIN:
+        for command in HARMLESS_STDIN + HARMLESS_INLINE:
             with self.subTest(command=command):
                 done = self.guard(command, AGENT)
                 self.assertEqual(done.returncode, 0, done.stderr)
