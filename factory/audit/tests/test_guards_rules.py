@@ -48,6 +48,7 @@ ACTS = {
     "kill-shared-name": ("main", "killall python3", False),
     "stage-everything": ("main", "git add -A", False),
     "owner-only": ("main", "make mac-launch", False),
+    "subagent-land": ("main-agent", "make land PR=5", False),
     "nested-shells": ("main", DEEP, False),
     "guard-error": ("edit", "", False),
 }
@@ -385,6 +386,8 @@ class EachRowBlocksItsAct(unittest.TestCase):
                 [sys.executable, str(EDIT_GUARD)], input=json.dumps(payload), capture_output=True, text=True, env=env
             )
         with mock_env(HART_GUARD_OPERATING="1" if flagged else "0"):
+            if hook == "main-agent":
+                return run(MAIN_GUARD, act, self.repo, agent_id="a1b2c3")
             return run(MAIN_GUARD if hook == "main" else SUBAGENT_GUARD, act, self.repo)
 
     def test_every_row_has_an_act_here(self) -> None:

@@ -50,6 +50,7 @@ import block_log  # noqa: E402
 import hook_git  # noqa: E402
 import private_paths  # noqa: E402
 import shell_parse  # noqa: E402
+import subagent_land  # noqa: E402
 import yardmaster  # noqa: E402
 from block_log import Guard, Rule, refuse  # noqa: E402
 from shell_parse import SimpleCommand  # noqa: E402
@@ -166,6 +167,10 @@ RULES = {
     "stage-everything": Rule(
         "Staging everything can take in another session's files, .env.local or credentials (R19).",
         "stage files by name: git add <file> <file>, or make ready (it stages by name)",
+    ),
+    "subagent-land": Rule(
+        "A subagent, named or not, never lands a PR: its lead is the one lander (R81).",
+        "report `ready #N <head>` to your lead, which runs make land",
     ),
 }
 GUARD = Guard("main_guard", RULES | private_paths.RULES)
@@ -727,15 +732,17 @@ def decide(data: dict) -> int:
     command = data.get("tool_input", {}).get("command", "")
     cwd = data.get("cwd") or os.getcwd()
     project = os.environ.get("CLAUDE_PROJECT_DIR", cwd)
-    for rule, why in findings(command, cwd, project, str(data.get("session_id") or "")):
+    session, agent = str(data.get("session_id") or ""), str(data.get("agent_id") or "")
+    for rule, why in findings(command, cwd, project, session, agent):
         # why: an id with no registry row is noted and skipped, so the checks after it still run
         if block_log.listed(rule, GUARD.hook):
             return refuse(data, GUARD, rule, "" if rule == "private-name" else command, why)
     return 0
 
 
-def findings(command: str, cwd: str, project: str, session: str) -> Iterator[Found]:
+def findings(command: str, cwd: str, project: str, session: str, agent: str = "") -> Iterator[Found]:
     yield from line_problems(command, cwd)
+    yield from subagent_land.land_problems(command, agent)
     yield from repo_problems(command, cwd, project)
     if field_publish(command):
         yield "field-command", f"This publishes to {FIELD_TOPIC}, which commands field turnouts."
