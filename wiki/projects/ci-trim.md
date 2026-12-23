@@ -72,3 +72,5 @@ Every test or job that stays gets a line here with its reason. The list goes to 
 ## Hand-off
 
 Merged: L1, L7, L10, L13a, L13b, L14. Running: L2 (review fixes), L9. Queued on Mac capacity: L15, L12; L3 and L11 after L2. L8 dropped (2026-12-22 17:15). Side lane, low priority: the report-card recorder accepts a UX run measured at an older commit while the live site is unchanged (owner, D1222-2fcd: code only, no ruling). Left by L13a: `factory/ci/shard_weights.tsv` still lists the test files it removed; two defects seen in `factory/agent/ready.py`, not yet verified (the "left uncommitted" line drops the first letters of the first path; a rerun naming the old side of a committed move may be refused as "no change").
+
+Timing probe (not to merge).
