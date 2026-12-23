@@ -509,7 +509,6 @@ unit-portal test_admin_contrast	30
 unit-portal test_admin_eng_trace	1
 unit-portal test_admin_expand_popup	0
 unit-portal test_admin_timetable_layout	0
-unit-portal test_admin_timings	1
 unit-portal test_archive_catalogue	1
 unit-portal test_archive_max_px	1
 unit-portal test_build_cats_layout_index	1

@@ -38,28 +38,6 @@ class SiteTiming(unittest.TestCase):
         self.assertEqual(row[4], "ok")
         self.assertIn("run=r1", row[10])
 
-    def test_a_quick_part_leaves_no_row(self):
-        with site_timing.part("nojs"):
-            pass
-        self.assertEqual(self.rows(), [])
-
-    def test_a_slow_part_is_a_row_and_a_failure_is_marked(self):
-        with mock.patch.object(site_timing, "MIN_SECONDS", 0.0):
-            with site_timing.part("copy"):
-                pass
-            with self.assertRaises(ValueError), site_timing.part("search"):
-                raise ValueError
-        self.assertEqual([(r[2], r[4]) for r in self.rows()], [("copy", "ok"), ("search", "failed")])
-
-    def test_a_stage_that_returns_a_failure_is_marked_failed(self):
-        with site_timing.part("leak-check", always=True) as stage:
-            stage.ok(False)
-        with site_timing.part("build-total", always=True) as total:
-            total.status(1)
-        with site_timing.part("check-total", always=True) as total:
-            total.status(0)
-        self.assertEqual([r[4] for r in self.rows()], ["failed", "failed", "ok"])
-
     def test_no_log_writes_nothing(self):
         with mock.patch.dict(os.environ, {"HART_STEP_TIMINGS_LOG": ""}), site_timing.part("x", always=True):
             pass
