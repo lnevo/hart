@@ -162,7 +162,7 @@ class TimedRunner(unittest.TextTestRunner):
             TimedResult.recorder = None
 
 
-def unittest_command(python: str, root: Path) -> list[str]:
+def unittest_command(python: str, root: Path) -> list[str]:  # timing probe, not to merge
     # why: unit_timings.py is `python -m unittest` that also writes one row per test (HART_TEST_TIMINGS_LOG); -c keeps the working folder first on sys.path as -m does; a checkout without it runs plain
     timed = root / "factory/agent/unit_timings.py"
     if not timed.is_file():
