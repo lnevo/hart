@@ -1043,6 +1043,17 @@ links = [
 ]
 
 [[node]]
+id = ".claude/hooks/subagent_land.py"
+label = "subagent_land.py"
+kind = "generator"
+status = "live"
+path = ".claude/hooks/subagent_land.py"
+desc = "main_guard.py's subagent-land rule (R81): for a payload with an agent_id it reads each command (redirects stripped, the script of a shell or interpreter, a python -m module) and refuses make land, land-wait, takeover or housekeeping, a run of land.py, takeover_ship.py, lanes.py takeover, housekeeping.py run or dependabot_batch.py --la, gh pr merge and a gh api write to a /merge endpoint. A program it cannot read ($MAKE, eval, -c code, a stdin program, a make target from $ or xargs) is refused when its own words, heredoc or piped input name land; a line it cannot split, when it names land anywhere. The operands of a readable command that does not land are not read."
+links = [
+  { to = ".claude/hooks/main_guard.py", label = "imports" },
+]
+
+[[node]]
 id = ".claude/hooks/inflight_warn.py"
 label = "inflight_warn.py"
 kind = "generator"

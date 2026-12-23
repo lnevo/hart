@@ -46,8 +46,8 @@ export const meta = {
 // A lane given only `pr` has no title: prompts use laneTitle (title, what or the brief's first sentence), and the fix
 // round passes MSG= and no TITLE= (make ready PR=N keeps the PR's title; TITLE= there is only the commit message).
 // Every editing agent gets isolation: 'worktree' here: a workflow agent does not take it from its agent definition.
-// Landing stays with the lead (R81): the subagent guard refuses make land to named agents (rule make-target); an
-// unnamed subagent is not stopped by it, and the rule still says no.
+// Landing stays with the lead (R81): the main guard refuses make land, land.py and gh pr merge to every subagent,
+// named or unnamed (rule subagent-land), and the subagent guard refuses make land to named agents (make-target).
 // Review-round limit (lane L8 of wiki/projects/factory-features.md): a review/fix loop on one PR ran 4+ rounds, each
 // finding new issues. `rounds` on a lane is the review rounds the PR already had (the lead counts one per lane run
 // that fixed, as the lane's earlier results show). This run's review is round rounds+1 and its second review is
