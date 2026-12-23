@@ -184,40 +184,6 @@ jobs:
             0|3) echo "verdict=$rc:${why//$'\n'/ }" >> "$GITHUB_OUTPUT" ;;
             *) echo "::warning::map_draw_gate.py exited $rc: each shard runs the gate"; exit 1 ;;
           esac
-      # The shard weights (factory/ci/shard_weights.tsv) against the last five passed main runs that ran the shards: a
-      # table older than 30 days, or a job off by more than half (and 10 s), is a warning on a push run, never a red
-      # run (`shards.py stale`). The five logs download side by side (4-5 s each, one at a time).
-      - name: Shard weights current
-        if: github.event_name == 'push'
-        continue-on-error: true
-        timeout-minutes: 2
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          logs="$RUNNER_TEMP/weights-logs"
-          mkdir -p "$logs"
-          ids="$(gh run list -R "$GITHUB_REPOSITORY" --workflow check.yml --branch main --event push --status success \
-            -L 30 --json databaseId --jq '.[].databaseId')"
-          : > "$logs/ids"
-          for id in $ids; do
-            n="$(gh run view "$id" -R "$GITHUB_REPOSITORY" --json jobs \
-              --jq '[.jobs[] | select(.name | startswith("check shard")) | select(.conclusion == "success")] | length')" || continue
-            [ "$n" = 3 ] || continue
-            echo "$id" >> "$logs/ids"
-            [ "$(wc -l < "$logs/ids")" -lt 5 ] || break
-          done
-          while read -r id; do gh run view "$id" -R "$GITHUB_REPOSITORY" --log > "$logs/$id.log" & done < "$logs/ids"
-          wait
-          find "$logs" -name '*.log' -size 0 -delete
-          if ! ls "$logs"/*.log > /dev/null 2>&1; then
-            echo "::warning::no main run log with three passed shards; shard weights not checked"
-            exit 0
-          fi
-          if ! python3 factory/ci/shards.py stale "$logs"/*.log | tee "$logs/stale.txt"; then
-            while IFS= read -r line; do echo "::warning title=shard weights stale::$line"; done < "$logs/stale.txt"
-            echo "regenerate: gh run view <id> --log > <id>.log for five passed main runs with shards, then python3 factory/ci/shards.py weights <logs> > factory/ci/shard_weights.tsv" >> "$GITHUB_STEP_SUMMARY"
-          fi
       # Whether report-cards-warm's key for this tree exists (a re-run, or a tree main already had): it then has
       # nothing to add and skips. A failed lookup leaves cards_hit empty, and the job runs.
       - name: Ruff pin
@@ -529,6 +495,49 @@ jobs:
         run: python3 factory/agent/report_cards_gate.py --warm --base HEAD --head HEAD
         env:
           HART_REPORT_CARDS_CACHE: ${{ runner.temp }}/report-cards
+  # The shard weights (factory/ci/shard_weights.tsv) against the last five passed main runs that ran the shards: a
+  # table older than 30 days, or a job off by more than half (and 10 s), is a warning on a push run, never a red run
+  # (`shards.py stale`; nightly.yml ran it until ci-trim L4a). A job of its own beside the others, outside `check`'s
+  # needs, so its log downloads (about 11 s) delay no other job. The five logs download side by side.
+  shard-weights:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    continue-on-error: true
+    steps:
+      # why: shards.py is a stdlib script on the runner's own python3, and it reads factory/ci alone
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          filter: blob:none
+          sparse-checkout: factory/ci
+      - name: Shard weights current
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          logs="$RUNNER_TEMP/weights-logs"
+          mkdir -p "$logs"
+          ids="$(gh run list -R "$GITHUB_REPOSITORY" --workflow check.yml --branch main --event push --status success \
+            -L 30 --json databaseId --jq '.[].databaseId')"
+          : > "$logs/ids"
+          for id in $ids; do
+            n="$(gh run view "$id" -R "$GITHUB_REPOSITORY" --json jobs \
+              --jq '[.jobs[] | select(.name | startswith("check shard")) | select(.conclusion == "success")] | length')" || continue
+            [ "$n" = 3 ] || continue
+            echo "$id" >> "$logs/ids"
+            [ "$(wc -l < "$logs/ids")" -lt 5 ] || break
+          done
+          while read -r id; do gh run view "$id" -R "$GITHUB_REPOSITORY" --log > "$logs/$id.log" & done < "$logs/ids"
+          wait
+          find "$logs" -name '*.log' -size 0 -delete
+          if ! ls "$logs"/*.log > /dev/null 2>&1; then
+            echo "::warning::no main run log with three passed shards; shard weights not checked"
+            exit 0
+          fi
+          if ! python3 factory/ci/shards.py stale "$logs"/*.log | tee "$logs/stale.txt"; then
+            while IFS= read -r line; do echo "::warning title=shard weights stale::$line"; done < "$logs/stale.txt"
+            echo "regenerate: gh run view <id> --log > <id>.log for five passed main runs with shards, then python3 factory/ci/shards.py weights <logs> > factory/ci/shard_weights.tsv" >> "$GITHUB_STEP_SUMMARY"
+          fi
   shard:
     # "check shard <i>/3", then ": <label>" when plan gave one; tools/hosts/deploy/ci_pass.py matches the prefix
     name: "${{ matrix.label && format('check shard {0}/3: {1}', matrix.shard, matrix.label) || format('check shard {0}/3', matrix.shard) }}"
