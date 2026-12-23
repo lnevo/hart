@@ -152,6 +152,16 @@ def run_script(
     return shell_parse.base(ops[at]), ops[at + 1 :]
 
 
+def make_lands(found: Sequence[SimpleCommand], cmd: SimpleCommand, ops: list[str]) -> bool:
+    targets = goals(ops)
+    if any(a.split("-", 1)[0] in LAND_MAKE for a in targets) or dropped_goals(cmd.words):
+        return True
+    if reads_makefile(ops) and unseen_lands(found, cmd, " ".join(cmd.words)):
+        return True
+    hidden = cmd.from_input or cmd.input_unseen or any(re.search(r"[$`]", a) for a in targets)
+    return bool(hidden) and unseen_lands(found, cmd, " ".join(targets))
+
+
 def lands(found: Sequence[SimpleCommand], cmd: SimpleCommand) -> bool:
     # why: make land, land-wait and takeover run factory/agent/land.py, which merges; a direct run counts the same
     if not cmd.words:
@@ -167,13 +177,7 @@ def lands(found: Sequence[SimpleCommand], cmd: SimpleCommand) -> bool:
             return ran
         head, ops = ran
     if head in ("make", "gmake"):
-        targets = goals(ops)
-        if any(a.split("-", 1)[0] in LAND_MAKE for a in targets) or dropped_goals(cmd.words):
-            return True
-        if reads_makefile(ops) and unseen_lands(found, cmd, " ".join(cmd.words)):
-            return True
-        hidden = cmd.from_input or cmd.input_unseen or any(re.search(r"[$`]", a) for a in targets)
-        return bool(hidden) and unseen_lands(found, cmd, " ".join(targets))
+        return make_lands(found, cmd, ops)
     if head == "dependabot_batch.py":
         return any(a.startswith("--la") for a in ops)
     if head == "gh":
