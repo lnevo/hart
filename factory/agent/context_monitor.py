@@ -15,7 +15,7 @@ from typing import Any
 MILESTONE = 30  # why: ladder.md: at a milestone the session may clear
 NAME_HANDOFF = 50  # why: ladder.md: the session names its hand-off point
 HANDOFF = 70  # why: ladder.md: launch nothing new, hand off now
-FORECAST_AT = 60  # why: factory-features L1: push when the forecast crosses this
+FORECAST_AT = 60  # why: factory-features L1: say the forecast line when it crosses this
 HORIZON = timedelta(minutes=30)
 WINDOW = timedelta(minutes=60)
 MIN_SPAN = timedelta(minutes=10)  # why: a rate over less than this is noise
@@ -125,7 +125,7 @@ def clear_order(pct: int, told: set[int]) -> str:
 
 
 def check_forecast(session: str, now: datetime, base: Path | None = None, cwd: Path | None = None) -> str:
-    # why: one push and one clear order per step per climb; a clear (the reading falls by MILESTONE) arms them again
+    # why: one forecast line and one clear order per step per climb; a clear (the reading falls by MILESTONE) arms them again
     base = base or base_dir()
     pct = reading(session, now, base)
     if pct is None:
@@ -141,13 +141,13 @@ def check_forecast(session: str, now: datetime, base: Path | None = None, cwd: P
     parts = [clear_order(pct, told)]
     if not notified and (pct >= FORECAST_AT or (ahead is not None and ahead >= FORECAST_AT)):
         notified = True
-        # why: the push names a draft, so the draft exists before the line is sent
+        # why: the line names a draft, so the draft exists before the line is sent
         draft = write_draft(cwd or Path("."), session, base)
         where = f" and the recap draft path {draft}" if draft else ""
         parts.append(
             f"Context is {pct}% and forecast to reach {max(pct, ahead or 0)}% within "
-            f"{int(HORIZON.total_seconds() // 60)} minutes (push at {FORECAST_AT}%). "
-            f"Call PushNotification once with that line{where}. {step(pct)}."
+            f"{int(HORIZON.total_seconds() // 60)} minutes (said at {FORECAST_AT}%). "
+            f"Keep that line{where} for the /clear recap. {step(pct)}."
         )
     save_trend(path, points, notified, told)
     return " ".join(p for p in parts if p)

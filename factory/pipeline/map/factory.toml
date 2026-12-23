@@ -1503,7 +1503,7 @@ label = "context_gauge.py"
 kind = "generator"
 status = "live"
 path = ".claude/hooks/context_gauge.py"
-desc = "Hook, lane L1 of factory-features: SessionStart adds the context gauge line; PostToolUse adds a line telling the session to call PushNotification once when the context or its 30-minute forecast reaches 60%; PreCompact and Stop write a four-section recap draft to ~/.cache/hart/recap-drafts when the context is 50% or more; PreToolUse (every tool) spends a make clear-self ready marker of the session (clear_session.spend) and says so in one line. Errors print to stderr and let the call through."
+desc = "Hook, lane L1 of factory-features: SessionStart adds the context gauge line; PostToolUse adds one context line (with the recap draft path) when the context or its 30-minute forecast reaches 60%; PreCompact and Stop write a four-section recap draft to ~/.cache/hart/recap-drafts when the context is 50% or more; PreToolUse (every tool) spends a make clear-self ready marker of the session (clear_session.spend) and says so in one line. Errors print to stderr and let the call through."
 links = [
   { to = "factory/agent/context_monitor.py", label = "imports" },
   { to = "factory/agent/clear_session.py", label = "imports on PreToolUse" },
