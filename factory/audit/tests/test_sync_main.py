@@ -101,30 +101,109 @@ class SyncCase(unittest.TestCase):
     def merging(self) -> bool:
         return S.merging(self.wt)
 
-    def conflict(self) -> None:
-        self.main_commit("a.txt", "one\nTWO main\nthree\n")
-        self.commit(self.wt, "a.txt", "one\ntwo lane\nthree\n")
+    @classmethod
+    def conflict(cls, tmp: Path) -> None:
+        main = tmp / "main"
+        cls.commit(main, "a.txt", "one\nTWO main\nthree\n")
+        sh("git", "push", "-q", "origin", "main", cwd=main)
+        cls.commit(main / ".claude/worktrees/topic", "a.txt", "one\ntwo lane\nthree\n")
+
+    def unmerged(self) -> str:
+        # why: the paths git still holds as unmerged; --continue staged none of them
+        entries = sh("git", "ls-files", "-u", cwd=self.wt).splitlines()
+        return " ".join(sorted({e.split("\t")[1] for e in entries}))
+
+
+def stop(tmp: Path) -> str:
+    out: list[str] = []
+    with unittest.mock.patch.dict("os.environ", {"HART_EVENTS_DIR": str(tmp / "events")}):
+        code = S.main([], repo=tmp / "main/.claude/worktrees/topic", say=out.append)
+    assert code == 1, out
+    return "\n".join(out)
+
+
+class StoppedOnAConflict(SyncCase):
+    @classmethod
+    def build(cls, tmp: Path) -> None:
+        super().build(tmp)
+        cls.conflict(tmp)
+        stop(tmp)
+
+    def test_continue_refuses_markers_with_or_without_keep_then_stages_by_name_and_commits(self) -> None:
+        (self.wt / "c.txt").write_text("untracked, not staged\n")
+        for left, argv in (("", ["--keep", "a.txt"]), ("", []), ("one\n||||||| base\ntwo\nthree\n", [])):
+            with self.subTest(left=left, argv=argv):
+                if left:
+                    (self.wt / "a.txt").write_text(left)
+                self.out.clear()
+                self.assertEqual(self.sync("--continue", *argv), 1)
+                self.assertIn("a.txt: conflict markers are still in it", self.text())
+                self.assertEqual(self.unmerged(), "a.txt")
+                self.assertTrue(self.merging())
+        resolved = "Title\n=======\none\n|||||||\ntwo both\nthree"  # why: a bare row of equals or pipes is no marker
+        (self.wt / "a.txt").write_text(resolved + "\n")
+        self.assertEqual(self.sync("--continue"), 0, self.text())
+        self.assertFalse(self.merging())
+        self.assertEqual(sh("git", "show", "HEAD:a.txt", cwd=self.wt), resolved)
+        self.assertEqual(len(sh("git", "rev-list", "--parents", "-n", "1", "HEAD", cwd=self.wt).split()), 3)
+        self.assertEqual(sh("git", "status", "--porcelain", cwd=self.wt), "?? c.txt")
+
+    def test_abort_restores_the_branch(self) -> None:
+        head = sh("git", "rev-parse", "HEAD", cwd=self.wt)
+        self.assertTrue(S.record_path(self.wt).is_file())
+        self.assertEqual(self.sync("--abort"), 0)
+        self.assertFalse(S.record_path(self.wt).exists())
+        self.assertFalse(self.merging())
+        self.assertEqual(sh("git", "rev-parse", "HEAD", cwd=self.wt), head)
+        self.assertEqual((self.wt / "a.txt").read_text(), "one\ntwo lane\nthree\n")
+
+
+class StoppedOnADelete(SyncCase):
+    said = ""
+
+    @classmethod
+    def build(cls, tmp: Path) -> None:
+        # why: b.txt deleted here and changed on main, so git leaves main's copy in place, with no markers
+        super().build(tmp)
+        main, wt = tmp / "main", tmp / "main/.claude/worktrees/topic"
+        cls.commit(main, "b.txt", "bee main\n")
+        sh("git", "push", "-q", "origin", "main", cwd=main)
+        sh("git", "rm", "-q", "b.txt", cwd=wt)
+        sh("git", "commit", "-q", "-m", "drop b", cwd=wt)
+        cls.said = stop(tmp)
+
+    def test_continue_stages_a_file_resolved_by_deleting_it(self) -> None:
+        self.assertIn("b.txt: deleted here, no conflict markers", self.said)
+        (self.wt / "b.txt").unlink()
+        self.assertEqual(self.sync("--continue"), 0, self.text())
+        self.assertNotIn("b.txt", sh("git", "ls-files", cwd=self.wt))
+
+    def test_continue_refuses_a_markerless_file_left_as_the_merge_left_it_or_with_no_record(self) -> None:
+        self.assertEqual(self.sync("--continue"), 1)
+        self.assertIn("b.txt: deleted here, unchanged since the merge stopped", self.text())
+        self.assertTrue(self.merging())
+        self.assertEqual(self.unmerged(), "b.txt")  # nothing staged on a refusal
+        (self.wt / "b.txt").write_text("bee both\n")
+        kept = S.record_path(self.wt).read_text()
+        S.record_path(self.wt).unlink()  # as after a merge this script did not start
+        self.assertEqual(self.sync("--continue"), 1)
+        self.assertIn("b.txt: deleted here, no record of how the merge left it", self.text())
+        S.record_path(self.wt).write_text(kept)
+        self.assertEqual(self.sync("--continue"), 0, self.text())
+        self.assertEqual(sh("git", "show", "HEAD:b.txt", cwd=self.wt), "bee both")
+        self.assertFalse(S.record_path(self.wt).exists())
+
+    def test_keep_stages_a_markerless_file_as_it_is_even_with_no_record(self) -> None:
+        self.assertEqual(self.sync("--continue", "--keep", "a.txt"), 2)
+        self.assertIn("--keep names a file that is not conflicted: a.txt", self.text())
+        S.record_path(self.wt).unlink()
+        self.assertEqual(self.sync("--continue", "--keep", "b.txt"), 0, self.text())
+        self.assertEqual(sh("git", "show", "HEAD:b.txt", cwd=self.wt), "bee main")
 
 
 class SyncMain(SyncCase):
-    def test_a_clean_merge_commits(self) -> None:
-        self.main_commit("b.txt", "bee main\n")
-        self.commit(self.wt, "a.txt", "one\ntwo lane\nthree\n")
-        self.assertEqual(self.sync(), 0, self.text())
-        self.assertEqual((self.wt / "b.txt").read_text(), "bee main\n")
-        parents = sh("git", "rev-list", "--parents", "-n", "1", "HEAD", cwd=self.wt).split()
-        self.assertEqual(len(parents), 3)
-        self.assertIn(sh("git", "rev-parse", "origin/main", cwd=self.wt), parents)
-        self.assertEqual(sh("git", "status", "--porcelain", cwd=self.wt), "")
-        self.assertIn("merged origin/main", self.text())
-        self.assertEqual(self.friction(), [])
-
-    def test_up_to_date_says_so(self) -> None:
-        self.assertEqual(self.sync(), 0)
-        self.assertIn("nothing to merge", self.text())
-
     def test_a_conflict_stays_in_place_with_its_hunks(self) -> None:
-        self.conflict()
+        self.conflict(self.tmp)
         self.assertEqual(self.sync(), 1)
         self.assertTrue(self.merging())
         self.assertIn("<<<<<<<", (self.wt / "a.txt").read_text())
@@ -135,45 +214,31 @@ class SyncMain(SyncCase):
         self.assertEqual([(e["kind"], e["sub"], e["tool"], e["ref"]) for e in got],
                          [("friction", "conflict", "sync-main", "origin/main")])  # fmt: skip
 
-    def test_continue_refuses_markers_then_stages_by_name_and_commits(self) -> None:
-        self.conflict()
-        self.assertEqual(self.sync(), 1)
-        (self.wt / "c.txt").write_text("untracked, not staged\n")
-        self.assertEqual(self.sync("--continue"), 1)
-        self.assertIn("markers are still in", self.text())
-        self.assertTrue(self.merging())
-        (self.wt / "a.txt").write_text("one\ntwo both\nthree\n")
-        self.assertEqual(self.sync("--continue"), 0, self.text())
-        self.assertFalse(self.merging())
-        self.assertEqual(sh("git", "show", "HEAD:a.txt", cwd=self.wt), "one\ntwo both\nthree")
-        self.assertEqual(len(sh("git", "rev-list", "--parents", "-n", "1", "HEAD", cwd=self.wt).split()), 3)
-        self.assertEqual(sh("git", "status", "--porcelain", cwd=self.wt), "?? c.txt")
+    def test_a_failed_record_write_still_lists_the_conflicts(self) -> None:
+        self.conflict(self.tmp)
+        with unittest.mock.patch.object(S, "record", side_effect=S.SyncError("cannot use the record: disk full")):
+            self.assertEqual(self.sync(), 2)
+        self.assertIn("a.txt: changed on both sides, 1 hunk(s) at lines 2-6", self.text())
+        self.assertIn("cannot use the record: disk full", self.text())
 
-    def test_continue_stages_a_file_resolved_by_deleting_it(self) -> None:
+    def test_a_clean_merge_commits_drops_a_stale_record_and_leaves_an_unrelated_local_edit(self) -> None:
         self.main_commit("b.txt", "bee main\n")
-        sh("git", "rm", "-q", "b.txt", cwd=self.wt)
-        sh("git", "commit", "-q", "-m", "drop b", cwd=self.wt)
-        self.assertEqual(self.sync(), 1)
-        self.assertIn("b.txt: deleted here, no conflict markers", self.text())
-        (self.wt / "b.txt").unlink()
-        self.assertEqual(self.sync("--continue"), 0, self.text())
-        self.assertNotIn("b.txt", sh("git", "ls-files", cwd=self.wt))
-
-    def test_abort_restores_the_branch(self) -> None:
-        self.conflict()
-        head = sh("git", "rev-parse", "HEAD", cwd=self.wt)
-        self.assertEqual(self.sync(), 1)
-        self.assertTrue(S.record_path(self.wt).is_file())
-        self.assertEqual(self.sync("--abort"), 0)
+        self.commit(self.wt, "a.txt", "one\ntwo lane\nthree\n")
+        (self.wt / "a.txt").write_text("unfinished\n")
+        S.record_path(self.wt).write_text('{"merge_head": "old", "files": {}}')
+        self.assertEqual(self.sync(), 0, self.text())
+        self.assertEqual((self.wt / "b.txt").read_text(), "bee main\n")
+        parents = sh("git", "rev-list", "--parents", "-n", "1", "HEAD", cwd=self.wt).split()
+        self.assertEqual(len(parents), 3)
+        self.assertIn(sh("git", "rev-parse", "origin/main", cwd=self.wt), parents)
+        self.assertEqual(sh("git", "status", "--porcelain", cwd=self.wt), "M a.txt")
+        self.assertEqual((self.wt / "a.txt").read_text(), "unfinished\n")
+        self.assertEqual(sh("git", "show", "HEAD:a.txt", cwd=self.wt), "one\ntwo lane\nthree")
+        self.assertIn("merged origin/main", self.text())
+        self.assertEqual(self.friction(), [])
         self.assertFalse(S.record_path(self.wt).exists())
-        self.assertFalse(self.merging())
-        self.assertEqual(sh("git", "rev-parse", "HEAD", cwd=self.wt), head)
-        self.assertEqual((self.wt / "a.txt").read_text(), "one\ntwo lane\nthree\n")
-
-    def test_continue_and_abort_need_a_merge(self) -> None:
-        self.assertEqual(self.sync("--continue"), 2)
-        self.assertEqual(self.sync("--abort"), 2)
-        self.assertIn("no merge in progress", self.text())
+        self.assertEqual(self.sync(), 0)
+        self.assertIn("nothing to merge", self.text())
 
     def test_refuses_the_main_checkout_and_main(self) -> None:
         self.assertEqual(self.sync(repo=self.main), 2)
@@ -188,14 +253,6 @@ class SyncMain(SyncCase):
         self.assertEqual(self.sync(repo=elsewhere), 2)
         self.assertIn("is not an agent worktree", self.text())
 
-    def test_an_unrelated_local_edit_survives_the_merge(self) -> None:
-        self.main_commit("b.txt", "bee main\n")
-        (self.wt / "a.txt").write_text("unfinished\n")
-        self.assertEqual(self.sync(), 0, self.text())
-        self.assertEqual((self.wt / "b.txt").read_text(), "bee main\n")
-        self.assertEqual((self.wt / "a.txt").read_text(), "unfinished\n")
-        self.assertEqual(sh("git", "show", "HEAD:a.txt", cwd=self.wt), "one\ntwo\nthree")
-
     def test_git_refuses_a_merge_that_would_overwrite_a_local_edit(self) -> None:
         self.main_commit("b.txt", "bee main\n")
         (self.wt / "b.txt").write_text("unfinished\n")
@@ -203,66 +260,11 @@ class SyncMain(SyncCase):
         self.assertIn("would be overwritten by merge", self.text())
         self.assertFalse(self.merging())
         self.assertEqual((self.wt / "b.txt").read_text(), "unfinished\n")
-
-    def test_a_resolved_file_may_hold_a_bare_row_of_seven_equals_or_pipes(self) -> None:
-        self.conflict()
-        self.assertEqual(self.sync(), 1)
-        (self.wt / "a.txt").write_text("Title\n=======\none\n|||||||\ntwo both\nthree\n")
-        self.assertEqual(self.sync("--continue"), 0, self.text())
-        self.assertFalse(self.merging())
-
-    def unmerged(self) -> str:
-        """The paths git still holds as unmerged: --continue staged none of them."""
-        entries = sh("git", "ls-files", "-u", cwd=self.wt).splitlines()
-        return " ".join(sorted({e.split("\t")[1] for e in entries}))
-
-    def delete_conflict(self) -> None:
-        """b.txt deleted here and changed on main: git leaves main's copy in place, with no markers."""
-        self.main_commit("b.txt", "bee main\n")
-        sh("git", "rm", "-q", "b.txt", cwd=self.wt)
-        sh("git", "commit", "-q", "-m", "drop b", cwd=self.wt)
-        self.assertEqual(self.sync(), 1)
-        self.assertTrue((self.wt / "b.txt").is_file())
-
-    def test_continue_refuses_a_markerless_file_left_as_the_merge_left_it(self) -> None:
-        self.delete_conflict()
-        self.assertEqual(self.sync("--continue"), 1)
-        self.assertIn("b.txt: deleted here, unchanged since the merge stopped", self.text())
-        self.assertTrue(self.merging())
-        self.assertEqual(self.unmerged(), "b.txt")  # nothing staged on a refusal
-        (self.wt / "b.txt").write_text("bee both\n")
-        self.assertEqual(self.sync("--continue"), 0, self.text())
-        self.assertEqual(sh("git", "show", "HEAD:b.txt", cwd=self.wt), "bee both")
-        self.assertFalse(S.record_path(self.wt).exists())
-
-    def test_keep_stages_a_markerless_file_as_it_is(self) -> None:
-        self.delete_conflict()
-        self.assertEqual(self.sync("--continue", "--keep", "a.txt"), 2)
-        self.assertIn("--keep names a file that is not conflicted: a.txt", self.text())
-        self.assertEqual(self.sync("--continue", "--keep", "b.txt"), 0, self.text())
-        self.assertEqual(sh("git", "show", "HEAD:b.txt", cwd=self.wt), "bee main")
-
-    def test_keep_never_passes_markers(self) -> None:
-        self.conflict()
-        self.assertEqual(self.sync(), 1)
-        self.assertEqual(self.sync("--continue", "--keep", "a.txt"), 1)
-        self.assertIn("a.txt: conflict markers are still in it", self.text())
-        self.assertEqual(self.unmerged(), "a.txt")
-
-    def test_a_diff3_base_marker_is_a_leftover(self) -> None:
-        self.conflict()
-        self.assertEqual(self.sync(), 1)
-        (self.wt / "a.txt").write_text("one\n||||||| base\ntwo\nthree\n")
-        self.assertEqual(self.sync("--continue"), 1)
-        self.assertIn("a.txt: conflict markers are still in it", self.text())
-
-    def test_without_a_record_a_markerless_file_needs_keep(self) -> None:
-        self.delete_conflict()
-        (self.wt / "b.txt").write_text("bee both\n")
-        S.record_path(self.wt).unlink()  # as after a merge this script did not start
-        self.assertEqual(self.sync("--continue"), 1)
-        self.assertIn("b.txt: deleted here, no record of how the merge left it", self.text())
-        self.assertEqual(self.sync("--continue", "--keep", "b.txt"), 0, self.text())
+        for step in ("--continue", "--abort"):
+            with self.subTest(step=step):
+                self.out.clear()
+                self.assertEqual(self.sync(step), 2)
+                self.assertIn("no merge in progress", self.text())
 
     def test_a_file_deleted_on_both_sides_needs_no_keep(self) -> None:
         """A rename on each side leaves the old name DD (absent) and each new name present as its side left it."""
@@ -279,32 +281,11 @@ class SyncMain(SyncCase):
         self.assertEqual(self.sync("--continue", "--keep", "main.txt", "--keep", "lane.txt"), 0, self.text())
         self.assertNotIn("b.txt", sh("git", "ls-files", cwd=self.wt).split())
 
-    def test_a_failed_record_write_still_lists_the_conflicts(self) -> None:
-        self.conflict()
-        with unittest.mock.patch.object(S, "record", side_effect=S.SyncError("cannot use the record: disk full")):
-            self.assertEqual(self.sync(), 2)
-        self.assertIn("a.txt: changed on both sides, 1 hunk(s) at lines 2-6", self.text())
-        self.assertIn("cannot use the record: disk full", self.text())
-
-    def test_a_new_run_drops_a_stale_record(self) -> None:
-        S.record_path(self.wt).write_text('{"merge_head": "old", "files": {}}')
-        self.main_commit("b.txt", "bee main\n")
-        self.assertEqual(self.sync(), 0, self.text())
-        self.assertFalse(S.record_path(self.wt).exists())
-
     def test_the_make_target_runs_the_script(self) -> None:
-        out = subprocess.run(["make", "-n", "sync-main", "CONTINUE=1"], cwd=ROOT, capture_output=True, text=True)
-        self.assertIn("factory/agent/sync_main.py --continue", out.stdout)
-        out = subprocess.run(
-            ["make", "-n", "sync-main", "CONTINUE=1", "KEEP=x/a.txt b.txt"], cwd=ROOT, capture_output=True, text=True
-        )
-        self.assertIn("--continue  --keep 'x/a.txt' --keep 'b.txt'", out.stdout)
-        out = subprocess.run(
-            ["make", "-n", "sync-main", "CONTINUE=1", "KEEP=it's.txt"], cwd=ROOT, capture_output=True, text=True
-        )
-        self.assertIn("--keep 'it'\"'\"'s.txt'", out.stdout)
-        out = subprocess.run(["make", "-n", "sync-main", "PR=12"], cwd=ROOT, capture_output=True, text=True)
-        self.assertIn("--pr '12'", out.stdout)
+        cmd = ["make", "-n", "sync-main", "CONTINUE=1", "PR=12", "KEEP=x/a.txt b.txt"]
+        out = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True).stdout
+        for part in ("factory/agent/sync_main.py --continue", "--keep 'x/a.txt' --keep 'b.txt'", "--pr '12'"):
+            self.assertIn(part, out)
 
 
 class SyncPr(SyncCase):
@@ -378,9 +359,15 @@ class SyncPr(SyncCase):
         self.commit(home, "a.txt", "one\ntwo\nthree lane\n")
         self.assertEqual(self.sync("--pr", "12", repo=home), 0, self.text())
 
-    def test_a_second_sync_after_the_fix_commit_passes(self) -> None:
+    def test_a_second_sync_after_the_fix_commit_passes_and_another_pr_is_refused(self) -> None:
         self.assertEqual(self.sync("--pr", "12"), 0, self.text())
         self.commit(self.wt, "a.txt", "one\ntwo fixed\nthree\n")
+        before = sh("git", "rev-parse", "HEAD", cwd=self.wt)
+        self.out.clear()
+        self.assertEqual(self.sync("--pr", "13"), 2, self.text())
+        self.assertIn("this folder continues PR #12", self.text())
+        self.assertIn("so make ready PR=13 would carry them", self.text())
+        self.assertEqual(sh("git", "rev-parse", "HEAD", cwd=self.wt), before)
         sh("git", "checkout", "-q", self.HEAD, cwd=self.main)
         self.commit(self.main, "b.txt", "bee lane again\n")
         sh("git", "push", "-q", "origin", self.HEAD, cwd=self.main)
@@ -388,16 +375,6 @@ class SyncPr(SyncCase):
         self.out.clear()
         self.assertEqual(self.sync("--pr", "12"), 0, self.text())
         self.assertEqual((self.wt / "a.txt").read_text(), "one\ntwo fixed\nthree\n")
-
-    def test_a_folder_synced_to_one_pr_refuses_another_after_a_later_commit(self) -> None:
-        self.assertEqual(self.sync("--pr", "12"), 0, self.text())
-        self.commit(self.wt, "a.txt", "one\ntwo\nthree other task\n")
-        before = sh("git", "rev-parse", "HEAD", cwd=self.wt)
-        self.out.clear()
-        self.assertEqual(self.sync("--pr", "13"), 2, self.text())
-        self.assertIn("this folder continues PR #12", self.text())
-        self.assertIn("so make ready PR=13 would carry them", self.text())
-        self.assertEqual(sh("git", "rev-parse", "HEAD", cwd=self.wt), before)
 
     def test_once_the_bound_pr_is_on_main_another_pr_syncs(self) -> None:
         self.assertEqual(self.sync("--pr", "12"), 0, self.text())

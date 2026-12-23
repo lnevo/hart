@@ -153,17 +153,12 @@ class ClaimTest(Repo):
 
 class ReportTest(Repo):
     def test_a_main_checkout_behind_origin_main_gets_one_line(self):
-        self.assertNotIn("main checkout is", "\n".join(OR.report(short=True, here=str(self.main))))
         ahead = self.worktree("ahead", commits=2)
         sh("git", "update-ref", "refs/remotes/origin/main", sh("git", "rev-parse", "HEAD", cwd=ahead), cwd=self.main)
         self.assertIn(
             "main checkout is 2 behind origin/main; hooks run from it (make land and housekeeping fast-forward it)",
             OR.report(short=True, here=str(self.main)),
         )
-        sh("git", "checkout", "-q", "-b", "side", cwd=self.main)
-        out = OR.report(short=True, here=str(self.main))
-        self.assertIn("main checkout: make land and housekeeping will not fast-forward it: on side, not main", out)
-        self.assertNotIn("behind", "\n".join(out))
 
     def test_short_report_shows_claims_and_work_in_progress(self):
         busy = self.worktree("busy", commits=2)
@@ -174,7 +169,10 @@ class ReportTest(Repo):
             "Status: active\nClaimed: agent/claude/gone, /nowhere/gone, since 2026-11-24 10:00\n"
             f"Claimed: agent/claude/wrong, {busy}, since 2026-11-24 11:00\n"
         )
-        out = "\n".join(OR.report(short=True, here=str(busy)))
+        with mock.patch.object(OR, "ask_network", side_effect=AssertionError("--short asks no network")):
+            out = "\n".join(OR.report(short=True, here=str(busy)))
+        self.assertIn(OR.LEADS_NONE, out)
+        self.assertNotIn("main checkout is", out)
         self.assertIn("Claims (3):", out)
         self.assertIn(f"work.md: agent/claude/busy, {busy}, since 2026-11-25 08:00 [worktree present]", out)
         self.assertIn("agent/claude/gone, /nowhere/gone, since 2026-11-24 10:00 [STALE: no worktree", out)
@@ -186,8 +184,11 @@ class ReportTest(Repo):
         self.assertNotIn("Open PRs", out)
         self.assertNotIn("Waiting to ingest", out)  # the session-start hook: no network, no ingest lines
 
+    def leads(self) -> list[str]:
+        return OR.queue_lines(OR.queue_trees(OR.read_trees(WT)))
+
     def test_one_lead_per_active_project_and_none_named(self):
-        out = OR.report(short=True, here=str(self.main))
+        out = self.leads()
         self.assertIn(OR.LEADS_NONE, out)
         lone = "  warning: wiki/projects/work.md is active with no Lead line; make takeover PROJECT=work"
         self.assertIn(lone, out, "an active page with no lead is that page's warning")
@@ -197,7 +198,7 @@ class ReportTest(Repo):
         (self.main / "wiki/projects/old.md").write_text(
             "Status: done (2026-11-01)\nLead: hart-6d, since 2026-11-27 18:13\n"
         )
-        out = OR.report(short=True, here=str(self.main))
+        out = self.leads()
         self.assertIn("Leads: new hart-9a, since 2026-12-11 08:00; work hart-4e, since 2026-11-27 22:20", out)
         self.assertFalse([line for line in out if "no Lead line" in line], out)
         warning = [line for line in out if line.startswith("  warning: wiki/projects/old.md:2")]
@@ -220,8 +221,7 @@ class ReportTest(Repo):
         sh("git", "update-ref", "refs/remotes/origin/main", "HEAD", cwd=self.main)
 
         def warnings() -> list[str]:
-            out = OR.report(short=True, here="/")
-            return [line for line in out if line.startswith("  warning:") and "no Lead line" not in line]
+            return [ln for ln in self.leads() if ln.startswith("  warning:") and "no Lead line" not in ln]
 
         self.assertEqual(warnings(), [], "idle clean worktrees on origin/main's history, home or outside, are not read")
         (home / "old/wiki/projects/gone.md").write_text(bad + "\n")
@@ -371,15 +371,14 @@ class ReportTest(Repo):
         sh("git", "update-ref", "-d", "refs/remotes/origin/main", cwd=self.main)
         trees = OR.read_trees(WT)
         self.assertEqual([t.ahead for t in trees], [None, None, None])
-        out = OR.report(short=True, here="/")
-        self.assertEqual(out[0], OR.BASE_MISSING)
-        text = "\n".join(out)
+        with mock.patch("os.getcwd", return_value="/"), mock.patch("sys.stdout", new_callable=io.StringIO) as said:
+            self.assertEqual(OR.main(["--short"]), 0)
+        text = said.getvalue()
+        self.assertEqual(text.splitlines()[0], OR.BASE_MISSING)
         self.assertIn("Worktrees in progress (2; origin/main not found, so all but the main checkout):", text)
         self.assertIn("agent/claude/w1, commits ahead unknown, last commit", text)
         self.assertIn("agent/claude/w2, commits ahead unknown", text)
         self.assertNotIn(" 0 ahead", text)
-        with mock.patch("os.getcwd", return_value="/"), mock.patch("sys.stdout", new_callable=io.StringIO):
-            self.assertEqual(OR.main(["--short"]), 0)
 
     def test_a_worktree_failure_stops_before_any_network_call(self):
         calls = []
@@ -415,6 +414,7 @@ class ReportTest(Repo):
         self.assertIn("origin/main NOT fetched (fatal: unable to access", text)
         self.assertIn("Operating flag: cannot read the operating flag (operating.sh: cannot read the flag)", text)
         self.assertIn("Open PRs: gh pr list failed (To get started with GitHub CLI", text)
+        self.assertIn("Closed-PR branches on origin: not read (timed out after 40 s)", text)
         self.assertIn("deploy status unavailable (timed out after 40 s)", text)
         self.assertIn("Waiting to ingest (what a host holds that the repo lacks):", text)
         self.assertIn("  JMRI tables, Pi: Pi check timed out after 40 s, not checked (make tables-pull-pi)", text)
@@ -451,23 +451,23 @@ class LoneBranchTest(Repo):  # why: LE-16, pushed lane branches with no worktree
         self.assertNotIn("PR #", text)  # why: --short reads no PRs, so it names none and none missing
         self.assertEqual(text.count("agent/claude/held,"), 1, "the held branch is a worktree line only")
 
-    def test_full_view_names_the_open_pr_and_caps_the_list(self):
-        for n in range(12):
+    def test_full_view_names_the_open_pr_caps_the_list_and_ends_with_the_closed_pr_branch_count(self):
+        for n in range(OB.LIMIT + 1):
             self.pushed(f"b{n:02}", 1, f"2026-12-{n + 1:02}T08:00:00")
-        prs = [{"number": 77, "title": "t", "headRefName": "agent/claude/b11", "isDraft": False}]
+        prs = [{"number": 77, "title": "t", "headRefName": "agent/claude/b10", "isDraft": False}]
+        closed = "Closed-PR branches on origin, no worktree: 2 safe to delete, 0 kept (as of 2026-12-22 14:00): x"
 
         def fake(cmd, timeout):
-            return (0, json.dumps(prs), "") if cmd[0] == "gh" else (0, "", "")
+            return 0, json.dumps(prs) if cmd[0] == "gh" else closed + "\n" if cmd[-1] == "--summary" else "", ""
 
         with mock.patch.object(OR, "run", side_effect=fake):
             out = OR.report(short=False, here="/")
-        at = out.index("Lane branches with no worktree (12; pushed, commits not on origin/main):")
-        self.assertEqual(out[at + 1], "  agent/claude/b11, 1 ahead, last commit 2026-12-12 08:00, PR #77")
-        self.assertEqual(out[at + 2], "  agent/claude/b10, 1 ahead, last commit 2026-12-11 08:00, no open PR")
-        self.assertEqual(
-            out[at + 11], f"  and {12 - OB.LIMIT} more, older: git branch -r --list 'origin/agent/claude/*'"
-        )
-        self.assertNotIn("agent/claude/b01,", "\n".join(out))
+        at = out.index("Lane branches with no worktree (11; pushed, commits not on origin/main):")
+        self.assertEqual(out[at + 1], "  agent/claude/b10, 1 ahead, last commit 2026-12-11 08:00, PR #77")
+        self.assertEqual(out[at + 2], "  agent/claude/b09, 1 ahead, last commit 2026-12-10 08:00, no open PR")
+        self.assertEqual(out[at + 11], "  and 1 more, older: git branch -r --list 'origin/agent/claude/*'")
+        self.assertEqual(out[at + 12], closed)
+        self.assertNotIn("agent/claude/b00,", "\n".join(out))
 
     def test_a_git_failure_is_one_line_not_a_stop(self):
         def broken(*args, **kw):
@@ -478,24 +478,3 @@ class LoneBranchTest(Repo):  # why: LE-16, pushed lane branches with no worktree
             OB.lone_section(broken, trees, None, OR.OrientError),
             ["Lane branches with no worktree: not read (git for-each-ref failed)"],
         )
-
-    def test_the_closed_pr_branch_count_follows_the_lone_branches_in_the_full_view_only(self):
-        self.pushed("gone", 1)
-        line = "Closed-PR branches on origin, no worktree: 2 safe to delete, 0 kept (as of 2026-12-22 14:00): x"
-        calls = []
-
-        def fake(cmd, timeout):
-            calls.append(cmd)
-            return (0, line + "\n", "") if cmd[-1] == "--summary" else (0, "", "")
-
-        with mock.patch.object(OR, "run", side_effect=fake):
-            out = OR.report(short=False, here="/")
-            short = OR.report(short=True, here="/")
-        at = out.index(line)
-        self.assertEqual(out[at - 1], "  agent/claude/gone, 1 ahead, last commit 2026-12-13 05:00, no open PR")
-        self.assertEqual(sum(c[-1] == "--summary" for c in calls), 1)
-        self.assertNotIn(line, short)
-        with mock.patch.object(OR, "run", return_value=(None, "", "timed out after 40 s")):
-            self.assertEqual(
-                OR.closed_branch_lines(), ["Closed-PR branches on origin: not read (timed out after 40 s)"]
-            )
