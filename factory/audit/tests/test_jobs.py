@@ -69,6 +69,12 @@ class JobListTest(unittest.TestCase):
             ("docs/jmri/MAST_NAMES.md", "wiki/a.md"): "Signal & Communications",
             ("wiki/a.md", "factory/status/b.py"): "Secretary's Office",
             ("www/history/index.html",): "Corporate History",
+            ("docs/hosts/pi.md", "docs/hosts/tests.md"): "Secretary's Office",
+            ("jmri/layouts/hart/data/sts_jmri_ops_settings.json",): "Traffic",
+            ("docs/jmri/masters.toml",): "Signal & Communications",
+            ("docs/ops/Neville_Island_Yardmaster_Sequence.docx",): "Traffic",
+            ("docs/report-cards/drops.csv",): "Secretary's Office",
+            ("docs/hosts/tests.md",): "Secretary's Office",
             ("README.txt",): "",
         }
         for paths, want in cases.items():

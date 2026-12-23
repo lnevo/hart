@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import re
 import argparse
 import fcntl
 import json
@@ -31,6 +32,7 @@ PREFIXES = (
     ("tools/hartlib/", "Drafting"),
     ("cats/data/", "Traffic"),
     ("cats/", "Drafting"),
+    ("jmri/layouts/hart/data/", "Traffic"),
     ("jmri/layouts/hart/output/", "Drafting"),
     ("docs/wiring/", "Signal & Communications"),
     ("docs/ctc/", "Signal & Communications"),
@@ -49,6 +51,7 @@ PREFIXES = (
     ("Makefile", "Engineering"),
     ("tools/", "Engineering"),
 )
+WHOLE = ("sts", "ops")
 KEYWORDS = (
     (("signal", "mast", "sml", "lcos", "mqtt"), "Signal & Communications"),
     (("roster", "loco", "decoder", "speedmatch"), "Mechanical"),
@@ -61,7 +64,14 @@ def department_of(paths: list[str]) -> str:
     for path in paths:
         hit = max((p for p in PREFIXES if path.startswith(p[0])), key=lambda p: len(p[0]), default=None)
         lower = path.lower()
-        word = next((d for words, d in KEYWORDS if any(w in lower for w in words)), None)
+        word = next(
+            (
+                d
+                for words, d in KEYWORDS
+                if any(re.search(rf"(?<![a-z]){w}" + ("(?![a-z])" if w in WHOLE else ""), lower) for w in words)
+            ),
+            None,
+        )
         found = word if word and (not hit or hit[0] == "docs/") else hit[1] if hit else None
         if found:
             counts[found] += 1
