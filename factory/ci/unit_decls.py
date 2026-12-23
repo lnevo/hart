@@ -292,8 +292,7 @@ EXTRA: dict[str, tuple[str, ...]] = {
     "unit-guards test_write_inventory": ("docs/wiring/LCOS_Layout_Inventory_v*.xlsx",),  # write_inventory.OUT
     # TheRepo lists the sidecars git finds (check_data.SCAN_GLOBS) and their masters against the map's step
     "unit-guards test_check_data": ("**/*.columns.csv", *SIDECAR_MASTERS, "factory/pipeline/map/**/*"),
-    # entities.csv and the CSV masters it names; the test that ran check_hand_tables.py on the checkout left in
-    # ci-trim L1, and the file's tests now use scratch repos, so this row declares more than they read
+    # entities.csv and its CSV masters: more than its scratch-repo tests read since ci-trim L1 cut the checkout run
     "unit-guards test_check_hand_tables": ENTITY_MASTERS,
     # the gallery against the loco master and the photo metadata
     "unit-guards test_check_fleet_gallery": (
