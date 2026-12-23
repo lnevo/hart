@@ -76,7 +76,6 @@ unit-guards test_build_layout_le_tracks	1
 unit-guards test_build_lcos_node_pages	0
 unit-guards test_capacity	3
 unit-guards test_capacity_busy	0
-unit-guards test_changed_tests	0
 unit-guards test_check_action_pins	0
 unit-guards test_check_binary_sizes	1
 unit-guards test_check_boundaries	19

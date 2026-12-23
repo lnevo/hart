@@ -31,8 +31,8 @@ concurrency:
 # fills the caches pull requests restore; it is outside `check`'s needs and gives no verdict.
 # A passing run records what it checked (`check` uploads green-tree-v1-<tree>, factory/ci/green_tree.py). A push to
 # main whose tree the merged pull request's run or a push run on main checked on the same base takes the `passed`
-# path: no guards, no shard, only the cache jobs whose keys are missing. A gated record counts only once
-# green_tree.TRUST_GATED is on (ADR-042, 2026-12-22). A push whose tree no run checked (main moved after the pull
+# path: no guards, no shard, only the cache jobs whose keys are missing. A gated record never counts: main's push
+# run is the net behind a gated pull request run (ADR-042, D1222-f722). A push whose tree no run checked (main moved after the pull
 # request's run, or a direct push) takes the path changed_kind.py gives, as a pull request does.
 jobs:
   # Docs-only changes (factory/ci/changed_kind.py) run the quick docs checks and skip the full check.sh, the
@@ -723,13 +723,13 @@ jobs:
             docs:success:skipped:success|light:success:skipped:success) echo "the $KIND path: no shard needed, the docs-light job passed" ;;
             *) echo "::error::not a pass: path '$KIND', plan $PLAN, shards $SHARDS, docs-light $DOCS_LIGHT"; exit 1 ;;
           esac
-      # The green record (factory/ci/green_tree.py record): this tree passed on this base, on which path, and what the
-      # path gate skipped (a gated record). A push of the same tree on the same base reads it and runs no checks. After
-      # the verdict step, so a red or cancelled run never records; a run on the passed path and a fork's run record
-      # nothing.
+      # The green record (factory/ci/green_tree.py record): this tree passed on this base, and on which path. A push of
+      # the same tree on the same base reads it and runs no checks. After the verdict step, so a red or cancelled run
+      # never records; a run on the passed path, a fork's run and a full run the path gate cut (gated) record nothing:
+      # main's push run is the net behind a gated pull request run (D1222-f722).
       - name: Record this tree as passed
         id: green
-        if: success() && env.KIND != 'passed' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
+        if: success() && env.KIND != 'passed' && (env.KIND != 'full' || needs.plan.outputs.gate_skip == '') && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
         env:
           GATE_SKIP: ${{ needs.plan.outputs.gate_skip }}
         run: |
