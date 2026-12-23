@@ -259,12 +259,15 @@ jobs:
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version-file: .python-version
-          cache: pip
-          cache-dependency-path: |
-            requirements.txt
-            ops/hart-ops/requirements-test.txt
       - name: hart-python on PATH (the shebangs' Python)
         run: echo "$GITHUB_WORKSPACE/factory/bin" >> "$GITHUB_PATH"
+      # the installed packages report-cards-warm saves on each push (the same requirements file), restored only
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ env.pythonLocation }}/lib/python*/site-packages
+            ${{ env.pythonLocation }}/bin
+          key: pyenv-report-cards-${{ runner.os }}-${{ env.ImageOS }}-${{ steps.python.outputs.python-version }}-${{ hashFiles('requirements.txt', 'ops/hart-ops/requirements-test.txt') }}
       # the packages before the warm step below, which runs the panels pipeline
       - run: pip install -r ops/hart-ops/requirements-test.txt
       - name: Plugin pin
@@ -406,10 +409,6 @@ jobs:
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version-file: .python-version
-          cache: pip
-          cache-dependency-path: |
-            requirements.txt
-            ops/hart-ops/requirements-test.txt
       - name: hart-python on PATH (the shebangs' Python)
         run: echo "$GITHUB_WORKSPACE/factory/bin" >> "$GITHUB_PATH"
       # The installed packages report-cards-warm saved on main's last push (restore only: a pull request's own copy
@@ -471,10 +470,6 @@ jobs:
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version-file: .python-version
-          cache: pip
-          cache-dependency-path: |
-            requirements.txt
-            ops/hart-ops/requirements-test.txt
       - name: hart-python on PATH (the shebangs' Python)
         run: echo "$GITHUB_WORKSPACE/factory/bin" >> "$GITHUB_PATH"
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -534,10 +529,6 @@ jobs:
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version-file: .python-version
-          cache: pip
-          cache-dependency-path: |
-            requirements.txt
-            ops/hart-ops/requirements-test.txt
       - name: hart-python on PATH (the shebangs' Python)
         run: echo "$GITHUB_WORKSPACE/factory/bin" >> "$GITHUB_PATH"
       # The installed packages (unpacking the wheels took 6-8 s of each install). Push and scheduled runs save them
@@ -683,12 +674,16 @@ jobs:
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version-file: .python-version
-          cache: pip
-          cache-dependency-path: |
-            requirements.txt
-            ops/hart-ops/requirements-test.txt
       - name: hart-python on PATH (the shebangs' Python)
         run: echo "$GITHUB_WORKSPACE/factory/bin" >> "$GITHUB_PATH"
+      # The installed packages report-cards-warm saves on each push, restored only. The docs path installs too: the
+      # public text check reads PDFs with pypdf, and the docs unit tests may pick the portal suite (Pillow, openpyxl).
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ env.pythonLocation }}/lib/python*/site-packages
+            ${{ env.pythonLocation }}/bin
+          key: pyenv-report-cards-${{ runner.os }}-${{ env.ImageOS }}-${{ steps.python.outputs.python-version }}-${{ hashFiles('requirements.txt', 'ops/hart-ops/requirements-test.txt') }}
       - run: pip install -r ops/hart-ops/requirements-test.txt
       - name: Quick docs checks
         if: env.KIND == 'docs'
