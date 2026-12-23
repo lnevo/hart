@@ -16,11 +16,14 @@ LAND_MAKE = (
     "housekeeping",
 )  # why: takeover runs lanes.py takeover; housekeeping runs the batch --land
 # why: matched only on the text of a program the guard cannot read, never on a whole readable line
-LAND_WORD = re.compile(r"\b(land|takeover|takeover_ship|housekeeping)\b|--la")
+LAND_WORD = re.compile(
+    r"\b(land|takeover|takeover_ship|housekeeping)\b|--la(?:n|nd)?(?![\w-])"
+    r"|gh\s+pr\s+merge|['\"]merge['\"]|/merge\b"
+)
 SCRIPT_WORDS = {"lanes.py": "takeover", "housekeeping.py": "run"}  # why: housekeeping.py run runs the batch --land
 ASSIGNMENT = re.compile(r"[A-Za-z_]\w*=")
 GOAL_VAR = re.compile(r"\.[\w.]*\s*[:+?!]*=(.*)", re.S)
-STDIN_MAKEFILE = re.compile(r"--file=-|--makefile=-|-[^-\s]*f-")
+FILE_JOINED = re.compile(r"(?:--file=|--makefile=|-[^-\s]*?f)(.+)")
 FILE_OPTION = re.compile(r"--file|--makefile|-[^-\s]*f")
 MERGE_ENDPOINT = re.compile(r"/merge/?(?:\?.*)?$")
 UNSEEN_RUNNERS = {"eval", "source", "."}
@@ -62,10 +65,13 @@ def goals(ops: list[str]) -> list[str]:
 
 
 def reads_makefile(ops: list[str]) -> bool:
-    return any(
-        STDIN_MAKEFILE.fullmatch(a) or (FILE_OPTION.fullmatch(a) and ops[i + 1 : i + 2] == ["-"])
-        for i, a in enumerate(ops)
-    )
+    for i, a in enumerate(ops):
+        joined = FILE_JOINED.fullmatch(a)
+        if joined and joined.group(1) in shell_parse.STDIN_PATHS:
+            return True
+        if FILE_OPTION.fullmatch(a) and ops[i + 1 : i + 2] and ops[i + 1] in shell_parse.STDIN_PATHS:
+            return True
+    return False
 
 
 def gh_merges(ops: list[str]) -> bool:

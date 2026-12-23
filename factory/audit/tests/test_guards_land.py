@@ -103,6 +103,9 @@ STDIN_LANDS = (
     "echo 'make land PR=5' | sh",
     "printf 'make land PR=5\\n' | bash -s",
     "cat factory/agent/land.py | python3 -",
+    "echo 'gh pr merge 5 --auto --merge' | bash",
+    "python3 -c \"import subprocess; subprocess.run(['gh', 'pr', 'merge', '5', '--merge'])\"",
+    "python3 - <<'PY'\nimport subprocess\nsubprocess.run(['gh', 'pr', 'merge', '5', '--merge'])\nPY",
 )
 HIDDEN_TARGET_LANDS = (
     "make $(echo land) PR=5",
@@ -135,6 +138,12 @@ GH_AND_MODULE_LANDS = (
     "echo 'all: ; make land PR=5' | make -f -",
     "make --file=- <<< 'all: ; python3 factory/agent/land.py 5'",
     "printf 'all:\\n\\tmake land PR=5\\n' | make --makefile=- 2>/dev/null; true",
+    "make -f /dev/stdin <<'X'\nall:\n\tmake land PR=5\nX",
+    "make --file=/dev/stdin <<< 'all: ; make land PR=5'",
+    "make -f /dev/fd/0 <<< 'all: ; make land PR=5'",
+    "make -f/dev/stdin <<'X'\nall:\n\tpython3 factory/agent/land.py 5\nX",
+    "make --makefile=/proc/self/fd/0 <<< 'all: ; make land PR=5'",
+    "make -sf/dev/fd/0 <<< 'all: ; make land PR=5'",
 )
 HARMLESS_STDIN = (
     "python3 - <<'EOF'\nprint(1)\nEOF",
@@ -145,6 +154,12 @@ HARMLESS_STDIN = (
     "make $(echo test) TESTS=factory/audit/tests",
     "echo test | xargs make",
     "make test -f Makefile",
+    "make -f Makefile test",
+    "make --file=Makefile test",
+    "make -f /dev/stdin <<'X'\nall:\n\techo hi\nX",
+    "gh pr list --label dependencies --json number | python3 -c 'import sys; print(sys.stdin.read())'",
+    "git log --oneline --lang x | python3 -c 'print(1)'",
+    "gh release view --latest | python3 -c 'print(1)'",
     "make -f - <<'EOF'\nall:\n\techo hi\nEOF",
     "echo 'all: ; ls' | make -f -",
     "make .DEFAULT_GOAL=test TESTS=x",
@@ -161,7 +176,7 @@ class ParsedCheck(unittest.TestCase):
     def test_a_shell_variable_in_a_make_assignment_does_not_hide_the_target(self) -> None:
         for command in (
             'make ready TITLE="main_guard: refuse it" BODY_FILE=$TMPDIR/land.md',
-            "make test TESTS=\"$(git diff --name-only | grep land)\"",
+            'make test TESTS="$(git diff --name-only | grep land)"',
             'make note TEXT="land soon" WHEN=`date`',
         ):
             with self.subTest(command=command):
