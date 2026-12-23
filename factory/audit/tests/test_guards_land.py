@@ -300,6 +300,23 @@ class SubagentLand(unittest.TestCase):
                 done = self.guard(command, AGENT)
                 self.assertEqual(done.returncode, 0, done.stderr)
 
+    def test_notes_in_a_heredoc_that_name_land_pass_but_a_run_is_refused(self) -> None:
+        notes = (
+            "python3 - <<'EOF'\nopen('n.md', 'w').write('see land_conflict.py; the lead lands it')\nEOF",
+            "python3 - <<'EOF'\n# the lead runs make land after review\nEOF",
+            "bash <<'EOF'\necho 'the word land is not a run'\nEOF",
+        )
+        for command in notes:
+            with self.subTest(command=command):
+                self.assertEqual(self.guard(command, AGENT).returncode, 0)
+        for command in (
+            "make land PR=1",
+            "bash <<'EOF'\nmake land PR=1\nEOF",
+            "python3 - <<'EOF'\nimport os\nos.system('make land')\nEOF",
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(self.guard(command, AGENT).returncode, 2)
+
     def test_gh_merge_and_a_land_module_from_a_subagent_are_refused(self) -> None:
         for command in GH_AND_MODULE_LANDS:
             with self.subTest(command=command):

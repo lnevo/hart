@@ -20,6 +20,16 @@ LAND_WORD = re.compile(
     r"\b(land|takeover|takeover_ship|housekeeping)\b|--la(?:n|nd)?(?![\w-])"
     r"|gh\s+pr\s+merge|['\"]merge['\"]|/merge\b"
 )
+# why: a heredoc, herestring or piped body is text, often notes: it refuses only a run of make land (or a goal), land.py, gh pr merge
+_RUN = r"(?:^|[;&|(`'\"]|\$\()[ \t]*(?:\w+=\S*[ \t]+)*"
+BODY_WORD = re.compile(
+    rf"{_RUN}g?make\b[^\n;&|'\"]*?\b(?:land|takeover|housekeeping)(?![\w.])"
+    rf"|{_RUN}(?:(?:python3?|hart-python|bash|sh|zsh)[ \t]+(?:-\S+[ \t]+)*)?[\w./-]*(?:land|takeover_ship)\.py\b"
+    r"|['\"]g?make['\"][ \t]*,[ \t]*(?:['\"]-\S*['\"][ \t]*,[ \t]*)*['\"](?:land|takeover|housekeeping)(?:-[\w-]*)?['\"]"
+    r"|\blanes\.py\s+takeover\b|\bhousekeeping\.py\s+run\b|\bdependabot_batch\.py\b[^\n]*--la(?:n|nd)?(?![\w-])"
+    r"|\bgh\s+pr\s+merge|['\"]merge['\"]|/merge\b",
+    re.M,
+)
 SCRIPT_WORDS = {"lanes.py": "takeover", "housekeeping.py": "run"}  # why: housekeeping.py run runs the batch --land
 ASSIGNMENT = re.compile(r"[A-Za-z_]\w*=")
 GOAL_VAR = re.compile(r"\.[\w.]*\s*[:+?!]*=(.*)", re.S)
@@ -46,6 +56,12 @@ def inline_text(found: Sequence[SimpleCommand], cmd: SimpleCommand) -> str:
     return "\n".join([cmd.stdin, *shell_parse.operands(list(cmd.words[1:]))[1], *subs, *piped])
 
 
+def inline_words(found: Sequence[SimpleCommand], cmd: SimpleCommand) -> str:
+    # why: the words of the commands that pipe into cmd and its <(...) operands are command text, not a heredoc body
+    fed = acts.feeders(found, cmd) if cmd.input_unseen else []
+    return "\n".join([*(w for w in cmd.words if re.search(r"[<>]\(", w)), *(" ".join(c.words) for c in fed)])
+
+
 def reads_inline(found: Sequence[SimpleCommand], cmd: SimpleCommand, head: str, ops: list[str]) -> bool:
     # why: a shell, interpreter or make whose operand reads its own inline input runs that text: check it all
     makes = head in ("make", "gmake")
@@ -56,7 +72,7 @@ def reads_inline(found: Sequence[SimpleCommand], cmd: SimpleCommand, head: str, 
     odd = script is not None and script >= 0 and not regular(ops[script])
     if not (odd or any(inline_path(w) for w in cmd.words)):
         return False
-    return bool(LAND_WORD.search(inline_text(found, cmd)))
+    return bool(BODY_WORD.search(inline_text(found, cmd)) or LAND_WORD.search(inline_words(found, cmd)))
 
 
 def regular(word: str) -> bool:
@@ -77,8 +93,8 @@ def unseen_lands(found: Sequence[SimpleCommand], cmd: SimpleCommand, text: str) 
     fed = acts.feeders(found, cmd) if (cmd.input_unseen or cmd.from_input) else []
     if cmd.from_input:
         fed += [c for c in found if c.part == cmd.part and c is not cmd and c not in fed]
-    held = [text, cmd.stdin, *(" ".join(c.words) + "\n" + c.stdin for c in fed)]
-    return bool(LAND_WORD.search("\n".join(held)))
+    words = [text, *(" ".join(c.words) for c in fed)]
+    return bool(LAND_WORD.search("\n".join(words)) or BODY_WORD.search("\n".join([cmd.stdin, *(c.stdin for c in fed)])))
 
 
 def module(ops: list[str]) -> tuple[str, list[str]] | None:
