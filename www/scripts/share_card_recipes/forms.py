@@ -9,43 +9,22 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import TYPE_CHECKING, NamedTuple
+from typing import TYPE_CHECKING
 
 import make_share_cards as kit
-from share_card_recipes import CardError
 
 if TYPE_CHECKING:
     from PIL import Image
 
 PAPERWORK = Path(__file__).resolve().parent / "paperwork"
 SITE = "{site}"
-_PAGE = re.compile(r"<style>\n(.*\n)</style>\n(.*)\n", re.S)
-
-
-class Form(NamedTuple):
-    """A paperwork page as make_share_cards.draw takes it."""
-
-    body: str
-    style: str
-
-
-def form(name: str, site: str) -> Form:
-    """The style and body of paperwork/NAME.html, with SITE in place of `{site}`."""
-    path = PAPERWORK / f"{name}.html"
-    try:
-        text = path.read_text(encoding="utf-8")
-    except FileNotFoundError as exc:
-        raise CardError(f"{name}: no form at {path}") from exc
-    page = _PAGE.fullmatch(text)
-    if page is None or "</style>" in page.group(1):
-        raise CardError(f"{name}: {path.name} is not one <style> block on its own lines, then the body")
-    style, body = page.groups()
-    return Form(body.replace(SITE, site), style)
+_PAGE = re.compile(r"<style>\n(.*?\n)</style>\n(.*)\n", re.S)
 
 
 def _drawn(name: str) -> Image.Image:
     """The card of paperwork/NAME.html, drawn with the address of the site this run serves."""
-    return kit.card(kit.draw(name, *form(name, kit._site)))
+    style, body = _PAGE.fullmatch((PAPERWORK / f"{name}.html").read_text(encoding="utf-8")).groups()
+    return kit.card(kit.draw(name, body.replace(SITE, kit._site), style))
 
 
 # ---- Achievement Program, exam and play: drawn paperwork ---------------------------------------

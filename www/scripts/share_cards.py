@@ -39,25 +39,21 @@ DEFAULT = {"image": "assets/icons/share-card.jpg", "alt": "Neville Island from a
 SECTIONS = ("operators", "behind", "ai")
 # Folders whose pages do not name a page id in their own HTML (a script mounts the header).
 FOLDER_SECTION = {"crew": "operators", "layout": "operators", "roster": "behind"}
-# Pages the owner has said keep the site card.
-NO_CARD_PAGES: set[str] = set()
 _PAGE_ID = re.compile(r'data-page="([^"]+)"|mountChrome\("([^"{]+)"\)')
 _TITLE = re.compile(r"<title>(.*?)</title>", re.S)
 
 
-def load(path: Path = CARDS) -> dict[str, dict]:
+def load(path: Path = CARDS, key: str = "cards") -> dict[str, dict]:
     """Cards by site-relative page path ("behind/signals.html")."""
     if not path.is_file():
         return {}
-    return json.loads(path.read_text(encoding="utf-8")).get("cards") or {}
+    return json.loads(path.read_text(encoding="utf-8")).get(key) or {}
 
 
 def load_links(path: Path = CARDS) -> dict[str, dict]:
     """Hub card pictures for links that are not a whole page: a section ("build/index.html#staging")
     or an address off the site ("https://github.com/..."). Used only on hub cards, never as a share card."""
-    if not path.is_file():
-        return {}
-    return json.loads(path.read_text(encoding="utf-8")).get("links") or {}
+    return load(path, "links")
 
 
 def card_for(rel: Path | str, cards: dict[str, dict] | None = None) -> dict:
@@ -87,12 +83,7 @@ def expected_pages(pages: list[Path], portal: Path = PORTAL) -> list[Path]:
     site = json.loads((portal / "data" / "site.json").read_text(encoding="utf-8"))
     out = []
     for rel in pages:
-        if (
-            rel.suffix != ".html"
-            or "files" in rel.parts
-            or rel.parts[:2] == ("docs", "html")
-            or rel.as_posix() in NO_CARD_PAGES
-        ):
+        if rel.suffix != ".html" or "files" in rel.parts or rel.parts[:2] == ("docs", "html"):
             continue
         text = (portal / rel).read_text(encoding="utf-8", errors="replace")
         if not _is_stub(text) and section_of(rel, text, site) in SECTIONS:

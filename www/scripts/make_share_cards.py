@@ -27,7 +27,6 @@ import functools
 import http.server
 import json
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -45,7 +44,6 @@ PORTAL = REPO / "www"
 SOURCES = Path(__file__).resolve().parent / "share-card-sources"
 W, H = 1200, 630
 PUBLISHED = json.loads((PORTAL / "scripts/published-files.json").read_text(encoding="utf-8"))
-MAC_CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 STS_URL = "http://localhost:8980/sts/"  # the Mac working copy, never the live Pi
 PAPER_TOP = "#edf2f5"
 PAPER = f"linear-gradient(180deg,{PAPER_TOP},var(--paper) 45%,var(--paper-2))"
@@ -54,6 +52,7 @@ _site = ""  # http://127.0.0.1:<port>/ while serving()
 _tmp = Path()
 hartlib.root.use("www/scripts")
 import site_views  # noqa: E402  (the files the site build makes instead of committing, ADR-036)
+from screenshot import ChromeMissing, find_chrome  # noqa: E402
 
 _views: dict[str, str] = {}  # site path -> the copy this run built; a view that did not build is in _view_errors
 _view_errors: list[str] = []
@@ -107,17 +106,6 @@ def serving():
             server.shutdown()
 
 
-class ShareCardError(Exception):
-    """A card cannot be drawn (no Chrome, or a page view that does not build); the message says which."""
-
-
-def _chrome() -> str:
-    for name in (MAC_CHROME, "google-chrome", "chromium"):
-        if found := shutil.which(name):
-            return found
-    raise ShareCardError("Google Chrome not found")
-
-
 def shot(url: str, size: tuple[int, int] = (W, H), scale: int = 2, flags: tuple[str, ...] = ()):
     """A headless Chrome screenshot of URL as a Pillow image, `scale` device pixels per CSS pixel; `flags` go to Chrome."""
     from PIL import Image
@@ -125,7 +113,7 @@ def shot(url: str, size: tuple[int, int] = (W, H), scale: int = 2, flags: tuple[
     out = _tmp / f"shot-{abs(hash((url, size, scale, flags)))}.png"
     subprocess.run(
         [
-            _chrome(),
+            find_chrome(),
             "--headless=new",
             "--use-mock-keychain",
             "--disable-gpu",
@@ -142,7 +130,7 @@ def shot(url: str, size: tuple[int, int] = (W, H), scale: int = 2, flags: tuple[
         capture_output=True,
     )
     if _view_errors:  # the page read a view that did not build: its picture shows the load error
-        raise ShareCardError(f"{url}: a file the page reads does not build:\n" + "\n".join(_view_errors))
+        raise CardError(f"{url}: a file the page reads does not build:\n" + "\n".join(_view_errors))
     return Image.open(out).convert("RGB")
 
 
@@ -199,9 +187,7 @@ def _slices(layers, cuts, line=7):
 # file is __main__: register it under its own name first, so they get this copy and not a second one whose
 # serving() never ran.
 sys.modules.setdefault("make_share_cards", sys.modules[__name__])
-# The drawing helpers the tests call (_jfn_svg, _highlight, _crop_drawing) are re-exported here with the recipes.
-from share_card_recipes.composites import (  # noqa: E402,F401
-    _crop_drawing,
+from share_card_recipes.composites import (  # noqa: E402
     ai_construction,
     ai_mmr,
     ai_operations,
@@ -218,9 +204,9 @@ from share_card_recipes.composites import (  # noqa: E402,F401
     sts_home,
     tt23,
 )
-from share_card_recipes.editor_view import _highlight, ai_electronics  # noqa: E402,F401
+from share_card_recipes.editor_view import ai_electronics  # noqa: E402
 from share_card_recipes.forms import ap_exam, ap_exam_run, lcos_sheets, play_neville  # noqa: E402
-from share_card_recipes.opspro import _jfn_svg, opspro_article, opspro_walkthrough  # noqa: E402,F401
+from share_card_recipes.opspro import opspro_article, opspro_walkthrough  # noqa: E402
 from share_card_recipes.page_figures import (  # noqa: E402
     agents_route,
     ai_locomotives,
@@ -290,7 +276,7 @@ def main() -> int:
     args.out.mkdir(parents=True, exist_ok=True)
     try:
         _make(args.names or list(CARDS), args.out)
-    except (CardError, ShareCardError) as err:
+    except (CardError, ChromeMissing) as err:
         print(f"make_share_cards: {err}", file=sys.stderr)
         return 1
     return 0

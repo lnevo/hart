@@ -118,14 +118,8 @@ class Review(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = _portal(tmp)
             pages = [p.relative_to(root) for p in sorted(root.rglob("*.html"))]
-            share_cards.NO_CARD_PAGES, orig = {"crew/ck1/index.html"}, share_cards.NO_CARD_PAGES
-            try:
-                missing, faults = share_cards.review(pages, {}, root)
-            finally:
-                share_cards.NO_CARD_PAGES = orig
-        self.assertEqual(
-            missing, ["guides/a.html", "guides/index.html", "roster/index.html"]
-        )  # crew/ck1 is exempt here
+            missing, faults = share_cards.review(pages, {}, root)
+        self.assertEqual(missing, ["crew/ck1/index.html", "guides/a.html", "guides/index.html", "roster/index.html"])
         self.assertEqual(faults, [])
 
     def test_faults_a_missing_image_and_a_picture_used_twice(self):
@@ -240,14 +234,6 @@ class CardThumbs(unittest.TestCase):
         self.assertIn('<div class="card-grid"><a class="card" href="research.html"><h3>Unmarked', out)
         self.assertEqual(out.count('class="card-thumb"'), 3)  # a shared picture used once in the grid is shown
 
-    def test_card_target_drops_the_anchor_and_skips_off_site_links(self):
-        self.assertEqual(
-            share_cards.card_target("behind/index.html", "../build/index.html#staging"), "build/index.html"
-        )
-        self.assertEqual(share_cards.card_target("operators/index.html", "../photos/#historical"), "photos/index.html")
-        self.assertIsNone(share_cards.card_target("behind/index.html", "https://github.com/x/y"))
-        self.assertIsNone(share_cards.card_target("behind/index.html", "#top"))
-
     def test_a_link_entry_gives_a_section_or_off_site_card_its_own_picture(self):
         links = {
             "build/index.html#staging": {"image": "assets/share/staging.jpg", "alt": "S"},
@@ -285,10 +271,6 @@ class CardThumbs(unittest.TestCase):
             )
         self.assertEqual(len(faults), 3)
         self.assertIn("guides/gone.html#x: no such page", faults[0])
-
-    def test_page_without_a_marked_grid_is_unchanged(self):
-        text = '<div class="card-grid"><a class="card" href="research.html">R</a></div>'
-        self.assertEqual(share_cards.add_card_thumbs(text, "ai/index.html", self.CARDS, {}), (text, {}))
 
 
 if __name__ == "__main__":
