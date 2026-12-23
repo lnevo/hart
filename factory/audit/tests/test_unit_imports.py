@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -17,6 +18,8 @@ import changed_kind  # noqa: E402
 import unit_decls  # noqa: E402
 
 FOLDERS = {folder: job for folder, job in unit_decls.TEST_FOLDERS.items() if job}
+# why: archived code; check.sh does not run it
+NOT_RUN = {"archive/code/wiring-refresh/tests"}
 PER_FILE = ("factory/audit/tests", "tools/hosts/tests", "jmri/build/schematic/tests", "jmri/layouts/hart/scripts/tests")
 
 
@@ -62,6 +65,15 @@ class UnitImportsTest(unittest.TestCase):
                     if not any(self.d.covers(p, mod) for p in pats)
                 ]
         return missing
+
+    def test_every_tracked_test_folder_runs_or_says_why_not(self) -> None:
+        listed = subprocess.run(
+            ["git", "ls-files", "*/tests/test*.py"], cwd=ROOT, capture_output=True, text=True, check=True
+        ).stdout.split()
+        folders = {str(Path(p).parent) for p in listed if not p.startswith(("external/", "reference/"))}
+        known = set(unit_decls.TEST_FOLDERS) | NOT_RUN
+        self.assertEqual(sorted(folders - known), [])
+        self.assertEqual(sorted(known - folders), [])
 
     def test_check_sh_runs_no_test_folder_this_does_not_know(self) -> None:
         text = (ROOT / "factory/check.sh").read_text(encoding="utf-8")
