@@ -262,7 +262,13 @@ class OneList(unittest.TestCase):
         step = workflow[workflow.index("      - name: Quick docs checks\n") :]
         step = step[: step.index("\n      - ", 1)]
         self.assertIn("if: env.KIND == 'docs'", step)
-        self.assertIn("run: bash factory/ci/docs_checks.sh", step)
+        # why: the step skips the guards the guards job runs (lane L19 of ci-trim) and runs the one script
+        self.assertIn(
+            "run: DOCS_SKIP=\"$(bash factory/ci/guards.sh --names elsewhere | paste -sd' ' -)\" "
+            "bash factory/ci/docs_checks.sh",
+            step,
+        )
+        self.assertEqual(1, step.count("bash factory/ci/docs_checks.sh"))
         self.assertNotIn("python3 ", step, "a docs check listed in the workflow, not in factory/ci/docs_checks.sh")
         # check.sh's docs-only path runs the same script: CheckSh.test_a_docs_only_branch_takes_the_quick_path_...
 

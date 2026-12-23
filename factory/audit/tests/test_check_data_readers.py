@@ -55,6 +55,12 @@ class Scan(unittest.TestCase):
             with self.subTest(src=src):
                 self.assertTrue(self.found(src)[1])
 
+    def test_one_walk_finds_the_names_and_a_jython_import_anywhere_in_it(self):
+        src = 'import os\nX = "masts.csv"\nfrom . import jmri\ndef f():\n    Y = "switches.csv"\n    import jmri\n'
+        self.assertEqual(self.found(src), ({"masts.csv": 2, "switches.csv": 5}, True))
+        self.assertEqual(self.found('from . import jmri\nX = "masts.csv"\n'), ({"masts.csv": 2}, False))
+        self.assertEqual(self.found('X = 3\nY = b"masts.csv"\nZ = "masts.csv"\n'), ({"masts.csv": 3}, False))
+
     def test_an_import_inside_a_string_is_not_jython(self):
         """The imports are the AST's Import nodes, not a text match."""
         self.assertFalse(self.found('HELP = """\nimport jmri\n"""\n')[1])
