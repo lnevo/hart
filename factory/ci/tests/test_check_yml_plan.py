@@ -35,6 +35,19 @@ class MapDrawOnce(unittest.TestCase):
         self.assertNotIn("map_draw_gate.py", shard)
 
 
+class SlimJoin(unittest.TestCase):
+    def test_the_join_checks_out_factory_ci_alone_and_sets_up_no_python(self) -> None:
+        check = jobs()["check"]
+        self.assertIn("sparse-checkout: factory/ci", check)
+        self.assertIn("filter: blob:none", check)
+        self.assertIn("fetch-depth: 2", check)
+        self.assertNotIn("setup-python", check)
+        self.assertNotIn("factory/bin", check)
+        for line in check.splitlines():
+            if "python3 " in line:
+                self.assertRegex(line, r"python3 factory/ci/(shards|green_tree|ci_wall)\.py")
+
+
 class ShardWeights(unittest.TestCase):
     def test_a_push_plan_warns_on_stale_weights_and_never_fails(self) -> None:
         stale = step(jobs()["plan"], "Shard weights current")

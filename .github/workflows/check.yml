@@ -733,18 +733,14 @@ jobs:
     env:
       KIND: ${{ needs.plan.outputs.kind }}
     steps:
+      # why: the job runs three stdlib scripts of factory/ci (shards.py, green_tree.py, ci_wall.py) on the runner's own
+      # python3, so it checks out that folder alone, with no file contents outside it (5-7 s for the whole checkout),
+      # and sets up no Python; green_tree.py reads the trees of HEAD and HEAD^1, which the two commits hold
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 2
-      # why: the full path only joins the shards (shards.py and ci_wall.py are stdlib scripts, run on the runner's own
-      # python3), so it skips the 3 s setup
-      - id: python
-        if: env.KIND != 'full'
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version-file: .python-version
-      - name: hart-python on PATH (the shebangs' Python)
-        run: echo "$GITHUB_WORKSPACE/factory/bin" >> "$GITHUB_PATH"
+          filter: blob:none
+          sparse-checkout: factory/ci
       # The full path: the shards' job results as one list, every job once (factory/ci/shards.py merge-results refuses a
       # missing shard and a job on two).
       # not after a cancelled shard (a failed guard cancels the run): no shard left results to merge
