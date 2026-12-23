@@ -3,8 +3,9 @@
 
 from __future__ import annotations
 
-import re
 import argparse
+import csv
+import re
 import fcntl
 import json
 import os
@@ -17,46 +18,11 @@ FILE = Path(os.environ.get("HART_JOBS_FILE") or Path.home() / ".cache/hart/jobs.
 COLUMNS = ("id", "department", "owner", "state", "eta", "title", "pr", "updated")
 STATES = ("queued", "building", "review", "owner", "done", "dropped")
 SYNC_SECONDS = 300
-DEPARTMENTS = (
-    "Drafting",
-    "Signal & Communications",
-    "Mechanical",
-    "Traffic",
-    "Public Relations",
-    "Secretary's Office",
-    "Corporate History",
-    "Engineering",
-)
-PREFIXES = (
-    ("jmri/build/schematic/", "Drafting"),
-    ("tools/hartlib/", "Drafting"),
-    ("cats/data/", "Traffic"),
-    ("cats/", "Drafting"),
-    ("jmri/layouts/hart/data/", "Traffic"),
-    ("jmri/layouts/hart/output/", "Drafting"),
-    ("docs/wiring/", "Signal & Communications"),
-    ("docs/ctc/", "Signal & Communications"),
-    ("ops/", "Traffic"),
-    ("www/history/", "Corporate History"),
-    ("www/assets/history/", "Corporate History"),
-    ("archive/", "Corporate History"),
-    ("www/admin/", "Secretary's Office"),
-    ("www/", "Public Relations"),
-    ("wiki/", "Secretary's Office"),
-    ("docs/", "Secretary's Office"),
-    ("factory/status/", "Secretary's Office"),
-    ("factory/", "Engineering"),
-    (".claude/", "Engineering"),
-    (".github/", "Engineering"),
-    ("Makefile", "Engineering"),
-    ("tools/", "Engineering"),
-)
-WHOLE = ("sts", "ops")
-KEYWORDS = (
-    (("signal", "mast", "sml", "lcos", "mqtt"), "Signal & Communications"),
-    (("roster", "loco", "decoder", "speedmatch"), "Mechanical"),
-    (("sts", "ops"), "Traffic"),
-)
+TABLE = list(csv.DictReader(open(Path(__file__).with_name("jobs_departments.csv"))))
+DEPARTMENTS = tuple(r["key"] for r in TABLE if r["kind"] == "department")
+PREFIXES = tuple((r["key"], r["department"]) for r in TABLE if r["kind"] == "prefix")
+WHOLE = tuple(r["key"] for r in TABLE if r["kind"] == "whole_word")
+KEYWORDS = tuple((r["key"], r["department"]) for r in TABLE if r["kind"] == "keyword")
 
 
 def department_of(paths: list[str]) -> str:
@@ -65,11 +31,7 @@ def department_of(paths: list[str]) -> str:
         hit = max((p for p in PREFIXES if path.startswith(p[0])), key=lambda p: len(p[0]), default=None)
         lower = path.lower()
         word = next(
-            (
-                d
-                for words, d in KEYWORDS
-                if any(re.search(rf"(?<![a-z]){w}" + ("(?![a-z])" if w in WHOLE else ""), lower) for w in words)
-            ),
+            (d for w, d in KEYWORDS if re.search(rf"(?<![a-z]){w}" + ("(?![a-z])" if w in WHOLE else ""), lower)),
             None,
         )
         found = word if word and (not hit or hit[0] == "docs/") else hit[1] if hit else None
