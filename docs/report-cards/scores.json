@@ -24,16 +24,17 @@
         {"date": "2026-12-11", "value": 9.723, "label": "after CodeQL fixes (#2298, #2301) (restored to its measured value: no lift, no rescale, D1221-c49b)", "method": "v2", "provenance": {"commit": "2cacd1379756", "rubric": "15b4de1c6932", "measures": "d6403479f570"}},
         {"date": "2026-12-14", "value": 9.653, "label": "new areas (owner 12-13): series scaled so this point is the high (restored to its measured value: no lift, no rescale, D1221-c49b)", "method": "v2", "provenance": {"commit": "432d3805fc64", "rubric": "47562c2450dc", "measures": "1f254e91399e"}},
         {"date": "2026-12-14", "value": 9.134, "label": "full weight, Lean factory measures waste (D1214-1ee5, D1214-e747): at the A+ floor, series scaled (R64) (restored to its measured value: no lift, no rescale, D1221-c49b)", "method": "v2", "provenance": {"commit": "d3026bcb53ac", "rubric": "838782005c6a", "measures": "c0abe53daed4"}},
-        {"date": "2026-12-22", "value": 8.865, "label": "after-drop-triage", "method": "v2", "provenance": {"commit": "c7607f0b7e81", "rubric": "70de4b6678cd", "measures": "a1a53d231a4a"}}
+        {"date": "2026-12-22", "value": 8.865, "label": "after-drop-triage", "method": "v2", "provenance": {"commit": "c7607f0b7e81", "rubric": "70de4b6678cd", "measures": "a1a53d231a4a"}},
+        {"date": "2026-12-23", "value": 8.775, "label": "daily run", "method": "v2", "provenance": {"commit": "38e99591a8c8", "rubric": "70de4b6678cd", "measures": "d57121711eed"}}
       ],
       "table": {
-        "columns": ["Area", "11 Dec", "14 Dec", "22 Dec", "Measured at c7607f0b7"],
+        "columns": ["Area", "14 Dec", "22 Dec", "23 Dec", "Measured at 38e99591a"],
         "rows": [
-          ["Workflow", 9.53, 9.5, 9.25, "ci_fail_share 6.8% (8.7), ci_median_green_minutes 4.3 (9.3), reverts_per_100_merges 0.308 (window) · 0 recent (9.7)"],
-          ["Subagents", 9.92, 9.93, 8.92, "general_purpose_share 2.7% (window) · 2.8% recent (10.0), stops_per_100_launches 3.4 (window) · 4.1 recent (7.8)"],
-          ["Privacy and security", 9.83, 10.0, 10.0, "dependabot_open_alerts 0 (10.0), secret_scanning_open_alerts 0 (10.0), codeql_high_alerts 0 (10.0), codeql_other_alerts 0 (10.0), passkey_checks_failed 0 (10.0), passkey_repo_checks_failed 0 (10.0), actions_unpinned 0 (10.0), private_text_fails 0 (10.0), private_hosts_fails 0 (10.0)"],
-          ["Reusable seams", "", 7.49, 7.77, "boundary_baseline_rows 142 (8.3), foreign_test_lines 5015 (7.2)"],
-          ["Lean factory", "", 8.75, 8.39, "factory_unreached_files 1 (9.0), factory_helper_copies 3 (8.5), factory_path_edits 4 (7.7)"]
+          ["Workflow", 9.5, 9.25, 9.62, "ci_fail_share 4.8% (9.0), ci_median_green_minutes 3.4 (9.8), reverts_per_100_merges 0 (window) · 0 recent (10.0)"],
+          ["Subagents", 9.93, 8.92, 8.94, "general_purpose_share 2.2% (window) · 0.0% recent (10.0), stops_per_100_launches 3.3 (window) · 1.8 recent (7.9)"],
+          ["Privacy and security", 10.0, 10.0, 9.56, "dependabot_open_alerts 0 (10.0), secret_scanning_open_alerts 0 (10.0), codeql_high_alerts 1 (6.0), codeql_other_alerts 0 (10.0), passkey_checks_failed 0 (10.0), passkey_repo_checks_failed 0 (10.0), actions_unpinned 0 (10.0), private_text_fails 0 (10.0), private_hosts_fails 0 (10.0)"],
+          ["Reusable seams", 7.49, 7.77, 7.71, "boundary_baseline_rows 141 (8.3), foreign_test_lines 5200 (7.1)"],
+          ["Lean factory", 8.75, 8.39, 8.06, "factory_unreached_files 1 (9.0), factory_helper_copies 5 (7.5), factory_path_edits 4 (7.7)"]
         ]
       },
       "notes": [
@@ -70,23 +71,24 @@
         {"date": "2026-12-11", "value": 9.543, "label": "rescore: Facts sourced and Value to readers (UC-L5)", "method": "v2", "provenance": {"commit": "d3f676a7d004", "rubric": "9f70fd957570", "measures": "d33d25bf1181"}},
         {"date": "2026-12-12", "value": 9.702, "label": "after code-quality-a-plus Q1-Q6", "method": "v2", "provenance": {"commit": "104d139f97fa", "rubric": "ae51066fc0e7", "measures": "55bc4e2076ac"}},
         {"date": "2026-12-20", "value": 9.768, "label": "daily run", "method": "v2", "provenance": {"commit": "6ebda58c010f", "rubric": "838782005c6a", "measures": "6d033b4f1520"}},
-        {"date": "2026-12-21", "value": 9.77, "label": "daily run", "method": "v2", "provenance": {"commit": "8c740ffb5fa2", "rubric": "838782005c6a", "measures": "2a43193e443d"}}
+        {"date": "2026-12-21", "value": 9.77, "label": "daily run", "method": "v2", "provenance": {"commit": "8c740ffb5fa2", "rubric": "838782005c6a", "measures": "2a43193e443d"}},
+        {"date": "2026-12-23", "value": 9.768, "label": "daily run", "method": "v2", "provenance": {"commit": "38e99591a8c8", "rubric": "70de4b6678cd", "measures": "d57121711eed"}}
       ],
       "table": {
-        "columns": ["Area", "12 Dec", "20 Dec", "21 Dec", "Measured at 8c740ffb5"],
+        "columns": ["Area", "20 Dec", "21 Dec", "23 Dec", "Measured at 38e99591a"],
         "rows": [
-          ["Line-weighted grade", 9.7, 9.77, 9.77, "code_grade_point 3.9 (9.8)"],
-          ["Size: files over their limit", 9.52, 9.55, 9.55, "code_cost_size 0.0562 (9.6)"],
-          ["Habits", 9.56, 9.79, 9.8, "code_cost_habits 0.0255 (9.8)"],
-          ["Untested modules", 9.96, 9.97, 9.97, "code_cost_untested 0.004 (10.0)"],
-          ["Long functions", 9.79, 9.8, 9.8, "code_cost_longest_def 0.0248 (9.8)"],
-          ["Missing type hints", 9.71, 9.73, 9.73, "code_cost_untyped 0.0333 (9.7)"],
-          ["Complexity", 9.63, 9.71, 9.71, "code_cost_complex 0.036 (9.7)"],
-          ["Too many arguments", 9.57, 9.7, 9.71, "code_cost_args 0.0367 (9.7)"],
-          ["Swallowed exceptions", 9.88, 9.89, 9.89, "code_cost_swallowed 0.014 (9.9)"],
-          ["C and D files", 12, 0, 0, "code_c_and_d_files 0"],
-          ["A-range files", 751, 833, 840, "code_a_range_files 840"],
-          ["Files graded", 817, 887, 894, "code_files 894"]
+          ["Line-weighted grade", 9.77, 9.77, 9.77, "code_grade_point 3.9 (9.8)"],
+          ["Size: files over their limit", 9.55, 9.55, 9.52, "code_cost_size 0.0598 (9.5)"],
+          ["Habits", 9.79, 9.8, 9.78, "code_cost_habits 0.027 (9.8)"],
+          ["Untested modules", 9.97, 9.97, 9.97, "code_cost_untested 0.0042 (10.0)"],
+          ["Long functions", 9.8, 9.8, 9.81, "code_cost_longest_def 0.024 (9.8)"],
+          ["Missing type hints", 9.73, 9.73, 9.73, "code_cost_untyped 0.0335 (9.7)"],
+          ["Complexity", 9.71, 9.71, 9.73, "code_cost_complex 0.0343 (9.7)"],
+          ["Too many arguments", 9.7, 9.71, 9.7, "code_cost_args 0.037 (9.7)"],
+          ["Swallowed exceptions", 9.89, 9.89, 9.89, "code_cost_swallowed 0.0132 (9.9)"],
+          ["C and D files", 0, 0, 0, "code_c_and_d_files 0"],
+          ["A-range files", 833, 840, 838, "code_a_range_files 838"],
+          ["Files graded", 887, 894, 894, "code_files 894"]
         ]
       },
       "notes": [
@@ -198,14 +200,15 @@
         {"date": "2026-12-12", "value": 9.716, "label": "after worktree clean-up (restored to its measured value: no lift, no rescale, D1221-c49b)", "method": "v2", "provenance": {"commit": "953054c7c3c7", "rubric": "ae51066fc0e7", "measures": "8bdbbc61a49c"}},
         {"date": "2026-12-14", "value": 9.734, "label": "new area CI feedback (owner 12-13): above the series high, not scaled (restored to its measured value: no lift, no rescale, D1221-c49b)", "method": "v2", "provenance": {"commit": "432d3805fc64", "rubric": "47562c2450dc", "measures": "1f254e91399e"}},
         {"date": "2026-12-14", "value": 9.4, "label": "full weight, Lean factory measures waste (D1214-1ee5, D1214-e747): at the A+ floor, series scaled (R64) (restored to its measured value: no lift, no rescale, D1221-c49b)", "method": "v2", "provenance": {"commit": "d3026bcb53ac", "rubric": "838782005c6a", "measures": "c0abe53daed4"}},
-        {"date": "2026-12-20", "value": 9.679, "label": "daily run (restored to its measured value: no lift, no rescale, D1221-c49b)", "method": "v2", "provenance": {"commit": "6ebda58c010f", "rubric": "838782005c6a", "measures": "6d033b4f1520"}}
+        {"date": "2026-12-20", "value": 9.679, "label": "daily run (restored to its measured value: no lift, no rescale, D1221-c49b)", "method": "v2", "provenance": {"commit": "6ebda58c010f", "rubric": "838782005c6a", "measures": "6d033b4f1520"}},
+        {"date": "2026-12-23", "value": 9.645, "label": "daily run", "method": "v2", "provenance": {"commit": "38e99591a8c8", "rubric": "70de4b6678cd", "measures": "d57121711eed"}}
       ],
       "table": {
-        "columns": ["Area", "12 Dec", "14 Dec", "20 Dec", "Measured at 6ebda58c0"],
+        "columns": ["Area", "14 Dec", "20 Dec", "23 Dec", "Measured at 38e99591a"],
         "rows": [
-          ["Shipping and merging", 9.17, 9.9, 9.94, "lane_first_time_share 97.0% (window) · 94.5% recent (9.7), refused_per_100_lands 0 (window) · 0 recent (10.0), main_red_open 0 (10.0), main_red_recurrences 0 (10.0), allowed_on_retry_share 0.0% (window) · 0.0% recent (10.0)"],
-          ["Housekeeping", 9.8, 9.8, 10.0, "worktree_leftovers 0 (10.0), progress_leftovers 0 (10.0), stale_rows 0 (10.0), passed_etas 0 (10.0), questions_unprompted 0 (10.0)"],
-          ["CI feedback", "", 8.5, 9.1, "ci_median_green_minutes 4.8 (9.1)"]
+          ["Shipping and merging", 9.9, 9.94, 9.87, "lane_first_time_share 96.0% (window) · 94.3% recent (9.6), refused_per_100_lands 0.513 (window) · 1.0 recent (9.7), main_red_open 0 (10.0), main_red_recurrences 0 (10.0), allowed_on_retry_share 0.0% (window) · 0.0% recent (10.0)"],
+          ["Housekeeping", 9.8, 10.0, 9.27, "worktree_leftovers 4 (6.3), progress_leftovers 0 (10.0), stale_rows 0 (10.0), passed_etas 0 (10.0), questions_unprompted 0 (10.0)"],
+          ["CI feedback", 8.5, 9.1, 9.8, "ci_median_green_minutes 3.4 (9.8)"]
         ]
       },
       "notes": [
