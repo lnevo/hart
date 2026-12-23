@@ -21,8 +21,14 @@ Graph = dict[str, Any]  # why: the plugin's prepared plan graph, its own JSON sh
 Rail = dict[str, int]  # why: {junction node: +1 or -1}, the sense of a band's `rail` (TAU[leg] * rail is +1 eastward)
 
 
-def read(sheet: str, data: Path = pd.DATA) -> list[str]:
-    runs = layer_files.read("plan_overrides", sheet, data).get(KEY)
+def _folder(data: Path | None) -> Path:
+    """`data`, or publish_draft.DATA as it is when called (a default bound at import keeps the folder of the first
+    import, which is a patched one in a test)."""
+    return Path(pd.DATA if data is None else data)
+
+
+def read(sheet: str, data: Path | None = None) -> list[str]:
+    runs = layer_files.read("plan_overrides", sheet, _folder(data)).get(KEY)
     if not isinstance(runs, list) or not all(isinstance(r, str) and "-" in r for r in runs):
         raise MapError(
             f'plan_overrides.json[{sheet}] {KEY} must be a list of runs ("1C-5A"), not {runs!r}: each sheet lists '
@@ -40,8 +46,12 @@ def _plugin(name: str) -> Any:
     return importlib.import_module(f"schematic.{name}")
 
 
+def prepared(data: Path | None = None) -> dict[str, tuple[Graph, dict]]:
+    return _prepared(_folder(data))
+
+
 @functools.cache
-def prepared(data: Path = pd.DATA) -> dict[str, tuple[Graph, dict]]:
+def _prepared(data: Path) -> dict[str, tuple[Graph, dict]]:
     # why: sheet.solve's steps before any layout (node ids are the bands'); layer 1 only, as preferences only draw
     sheet = _plugin("sheet")
     inputs = [(str(pd.GRAPHS / g), n) for g, n in pd.INPUTS]
@@ -154,23 +164,28 @@ def solve(sheet: str, g: Graph, opts: Mapping[str, Any], runs: Sequence[str]) ->
     return out
 
 
+def facts(sheet: str, data: Path | None = None) -> Rail:
+    return _facts(sheet, _folder(data))
+
+
 @functools.cache
-def facts(sheet: str, data: Path = pd.DATA) -> Rail:
-    got = prepared(data)
+def _facts(sheet: str, data: Path) -> Rail:
+    got = _prepared(data)
     if sheet not in got:
         raise MapError(f"no plan input for sheet {sheet!r} (inputs: {', '.join(got)})")
     g, opts = got[sheet]
     return solve(sheet, g, opts, read(sheet, data))
 
 
-def sheet_of(title: str, data: Path = pd.DATA) -> str:
+def sheet_of(title: str, data: Path | None = None) -> str:
     for sheet in track_names.PLAN_GRAPHS:
-        if title in plan_bands.band_levels(layer_files.read("plan_overrides", sheet, data)):
+        if title in plan_bands.band_levels(layer_files.read("plan_overrides", sheet, _folder(data))):
             return sheet
     raise MapError(f"no sheet of plan_overrides.json draws band {title!r}")
 
 
-def band_rails(bands: Bands, levels: Levels, data: Path = pd.DATA) -> dict[int, Rail]:
+def band_rails(bands: Bands, levels: Levels, data: Path | None = None) -> dict[int, Rail]:
+    data = _folder(data)
     out: dict[int, Rail] = {}
     for bi, (title, band, _o) in enumerate(bands):
         if not plan_bands.band_level(title, levels):

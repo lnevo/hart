@@ -108,6 +108,17 @@ class Rules(unittest.TestCase):
         ):
             db.read("staging")
 
+    def test_the_data_folder_is_the_one_set_when_called(self):
+        seen = []
+        with (
+            mock.patch.object(pd, "DATA", Path("/nowhere/schematic")),
+            mock.patch.object(layer_files, "read", lambda kind, sheet, data: seen.append(data) or {db.KEY: ["1C-5A"]}),
+        ):
+            db.read("staging")
+            with self.assertRaises(MapError):
+                db.sheet_of("Track Nowhere")
+        self.assertEqual(set(seen), {Path("/nowhere/schematic")})
+
     def test_the_plugin_never_sees_the_breaks(self):
         text = (layer_files.view() / "plan_overrides.json").read_text(encoding="utf-8")
         self.assertNotIn(db.KEY, text)
