@@ -69,6 +69,8 @@
     { series: "ci-pr-full", pr: 2726, ts: "2026-12-18T08:30:29Z", why: "seven duplicate CI checks removed" },
     { series: "ci-pr-full", pr: 2773, ts: "2026-12-19T04:54:56Z", why: "check.sh: smaller nested test pool" },
     { series: "ci-pr-full", pr: 2782, ts: "2026-12-19T06:20:39Z", why: "CI cache key holds the Python version" },
+    { series: "ci-pr-full", pr: 3120, ts: "2026-12-23T01:11:43Z", why: "ci-trim done: 20 lanes cut CI tests and jobs" },
+    { series: "ci-pr-slowest-shard", pr: 3120, ts: "2026-12-23T01:11:43Z", why: "ci-trim done: shards rebalanced, heavy tests cut" },
     { series: "ci-pr-full", pr: 2887, ts: "2026-12-20T05:29:35Z", why: "schematic-warm job solves the schematic once per run" },
     { series: "ready-tests", pr: 2941, ts: "2026-12-21T16:39:48Z", why: "make ready runs no unit tests" },
     { series: null, pr: 3040, ts: "2026-12-22T13:16:25Z", why: "platform filter on the page; no time moved" },

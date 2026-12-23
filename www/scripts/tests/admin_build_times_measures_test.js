@@ -107,9 +107,9 @@ BT.ready.then(() => {
   // line(): the headquarters rows.
   const ln = {};
   BT.measures(NOW).forEach(x => { ln[x.id] = BT.line(x); });
-  assert.deepStrictEqual(ln.ci, { label: "CI time", value: "full path 350 s · n 6 · since #2927", arrow: "" });
+  assert.deepStrictEqual(ln.ci, { label: "CI time", value: "full path 350 s · n 6 · since #3120", arrow: "" });
   assert.deepStrictEqual(ln.first, { label: "First-try pass", value: "60 % · latest 5", arrow: "▲" });
-  assert.deepStrictEqual(ln.checks, { label: "GitHub checks", value: "full path 350 s · n 6 · since #2927", arrow: "" });
+  assert.deepStrictEqual(ln.checks, { label: "GitHub checks", value: "full path 350 s · n 6 · since #3120", arrow: "" });
   assert.deepStrictEqual(ln.where, { label: "Make ready", value: "whole run 700 s · n 3 · since #3027", arrow: "" });
 
   // Clean start: points before BT.CLEAN_START are ignored, and a measure with none left says so.
