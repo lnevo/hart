@@ -1,4 +1,4 @@
-// BT.prJourneys: request to merged counts from the PR's first make ready, failed tries and waits included (run: node admin_build_times_journey_test.js).
+// BT.prJourneys: first try to merged counts from the PR's first make ready, failed tries and waits included (run: node admin_build_times_journey_test.js).
 const assert = require("assert");
 const path = require("path");
 
