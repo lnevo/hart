@@ -16,8 +16,6 @@ PREFIX = f"green-tree-v{SCHEMA}-"
 FILE = "green-tree.json"
 WORKFLOW = ".github/workflows/check.yml"
 KINDS = ("full", "gated", "docs", "light")
-# why: gated records count only once lane L11 finds no miss by the selector or path_gate (ci-trim L3, pick A)
-TRUST_GATED = False
 LOOKED_AT = 5
 
 
@@ -35,7 +33,6 @@ class Push(NamedTuple):
     repo: str
     tree: str
     parent_tree: str
-    trust_gated: bool
     pr_run: int | None = None
     pr_head: str = ""
 
@@ -112,8 +109,9 @@ def judge(record: object, run: dict, artifact: dict, push: Push) -> str | None:
     # why: path choice, path gate and ratchets all judge the diff from base_tree, so the push's parent must match
     if record.get("base_tree") != push.parent_tree:
         return f"the record's base {record.get('base_tree')} is not this push's parent tree {push.parent_tree}"
-    if kind == "gated" and not push.trust_gated:
-        return f"a gated record (skipped {' '.join(record.get('skipped') or [])}); gated records do not count yet"
+    # why: the path gate skipped jobs; main's push run is the net behind a gated pull request run (D1222-f722)
+    if kind == "gated":
+        return f"a gated record (skipped {' '.join(record.get('skipped') or [])}); gated records never count"
     return None
 
 
@@ -190,7 +188,7 @@ def cmd_lookup(a: argparse.Namespace) -> int:
         tree = a.tree or git("rev-parse", "HEAD^{tree}")
         parent = a.parent_tree or git("rev-parse", "HEAD^1^{tree}")
         pr_run = int(a.pr_run) if a.pr_run else None
-        rec, why = lookup(Push(a.repo, tree, parent, TRUST_GATED or a.trust_gated, pr_run, a.pr_head))
+        rec, why = lookup(Push(a.repo, tree, parent, pr_run, a.pr_head))
     except LookupFailed as e:
         print(f"::warning::the passed-tree lookup failed, the push takes its path: {e}", file=sys.stderr)
         return 0
@@ -224,7 +222,6 @@ def main(argv: list[str] | None = None) -> int:
     k.add_argument("--parent-tree", default="")
     k.add_argument("--pr-run", default="", help="the merged pull request's passing run (plan's merged step)")
     k.add_argument("--pr-head", default="", help="the merged pull request's head SHA")
-    k.add_argument("--trust-gated", action="store_true", help="count gated records (tests; TRUST_GATED in CI)")
     k.add_argument("--github-output", type=Path)
     a = ap.parse_args(argv)
     return cmd_record(a) if a.cmd == "record" else cmd_lookup(a)
