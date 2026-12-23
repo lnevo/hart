@@ -66,7 +66,8 @@ class Forecast(Fixture):
 
     def test_fast_climb_pushes_once(self) -> None:
         text = self.climb(30, 45, 15)
-        self.assertIn("PushNotification", text)
+        self.assertIn("for the /clear recap", text)
+        self.assertNotIn("PushNotification", text)
         self.assertIn("forecast to reach 75%", text)
         self.assertEqual(cm.check_forecast(SID, NOW, self.base), "")
 
@@ -279,7 +280,8 @@ class Hook(Fixture):
         ):
             self.assertEqual(hook.main(), 0)
         context = json.loads(buf.getvalue())["hookSpecificOutput"]["additionalContext"]
-        self.assertIn("PushNotification", context)
+        self.assertIn("forecast to reach", context)
+        self.assertNotIn("PushNotification", context)
         self.assertIn("clear this session at the next milestone", context)
 
 

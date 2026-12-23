@@ -48,7 +48,7 @@ L1, L9, L5 and L6 also wait for the check-pool PR to land. L6 needs its capacity
 
 - The status line context data is written per session by a hook.
 - A SessionStart hook shows the gauge.
-- PushNotification when the forecast crosses 60%.
+- A hook context line when the forecast crosses 60% (no PushNotification, owner 2026-12-23).
 - A PreCompact or Stop hook drafts the recap.
 - One set of thresholds: fix `session_watch` against the session-lifecycle ladder.
 
