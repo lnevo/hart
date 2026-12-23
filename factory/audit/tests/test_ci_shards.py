@@ -344,6 +344,66 @@ class CheckShShardTest(unittest.TestCase):
         self.assertIn("::warning::shard 1/2 runs ", done.stderr)
         self.assertEqual("ALL PASSED", done.stdout.splitlines()[-1])
 
+    def test_unit_portal_is_one_job_per_file_spread_over_the_shards(self) -> None:
+        test = "import unittest\nclass T(unittest.TestCase):\n    def test_x(self):\n        pass\n"
+        for name in ("test_a", "test_b", "test_c"):
+            self.s.write(f"www/scripts/tests/{name}.py", test)
+            self.addCleanup((self.s.repo / f"www/scripts/tests/{name}.py").unlink)
+        only = "^unit-portal "
+        whole = self.run_check(CHECK_ONLY=only)
+        self.assertEqual(0, whole.returncode, whole.stdout + whole.stderr)
+        ran = re.findall(r"(?m)^--- (unit-portal \S+) \(\d+s\)$", whole.stdout)
+        self.assertEqual(["unit-portal test_a", "unit-portal test_b", "unit-portal test_c"], sorted(ran))
+        every = []
+        for i in (1, 2):
+            done = self.run_check(CHECK_ONLY=only, CHECK_SHARD=f"{i}/2")
+            self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+            every += re.findall(r"(?m)^--- (unit-portal \S+) \(\d+s\)$", done.stdout)
+        self.assertEqual(sorted(ran), sorted(every))
+
+    def test_the_per_file_portal_jobs_take_the_kinds_path_gate_verdict(self) -> None:
+        test = "import unittest\nclass T(unittest.TestCase):\n    def test_x(self):\n        pass\n"
+        for name in ("test_a", "test_b"):
+            self.s.write(f"www/scripts/tests/{name}.py", test)
+            self.addCleanup((self.s.repo / f"www/scripts/tests/{name}.py").unlink)
+        portal = r"(?m)^--- (unit-portal \S+) \(\d+s\)$"
+        skipped = self.run_check(CHECK_ONLY="^unit-portal ", CHECK_GATE_SKIP="unit-portal")
+        self.assertEqual([], re.findall(portal, skipped.stdout))
+        self.assertIn("unit-portal test_a", skipped.stdout.split("path gate skipped", 1)[1])
+        kept = self.run_check(
+            CHECK_ONLY="^unit-portal ", CHECK_GATE_SKIP="unit-portal", CHECK_GATE_KEEP="www/scripts/tests/test_b.py"
+        )
+        self.assertEqual(["unit-portal test_b"], re.findall(portal, kept.stdout))
+        ran = self.run_check(CHECK_ONLY="^unit-portal ", CHECK_GATE_SKIP="unit-hosts")
+        self.assertEqual(["unit-portal test_a", "unit-portal test_b"], sorted(re.findall(portal, ran.stdout)))
+
+    def test_a_seed_runs_each_unit_job_in_its_order_and_a_failure_names_the_replay(self) -> None:
+        self.s.write("factory/ci/unit_order.py", (ROOT / "factory/ci/unit_order.py").read_text(encoding="utf-8"))
+        bad = "import unittest\nclass T(unittest.TestCase):\n    def test_x(self):\n        self.fail('order')\n"
+        self.s.write("www/scripts/tests/test_order_bad.py", bad)
+        self.addCleanup((self.s.repo / "www/scripts/tests/test_order_bad.py").unlink)
+        only = "^unit-portal test_order_bad$"
+        done = self.run_check(CHECK_ONLY=only, CHECK_TEST_SEED="7")
+        self.assertEqual(1, done.returncode, done.stdout + done.stderr)
+        self.assertIn("unit order: seed 7; replay: python3 factory/ci/unit_order.py --seed 7 discover", done.stdout)
+        plain = self.run_check(CHECK_ONLY=only, CHECK_TEST_SEED="x7")
+        self.assertIn("CHECK_TEST_SEED=x7 is not a number", plain.stdout)
+        self.assertNotIn("unit order:", plain.stdout)
+
+    def test_the_plan_jobs_map_draw_verdict_replaces_the_gate(self) -> None:
+        test = "import unittest\nclass T(unittest.TestCase):\n    def test_x(self):\n        pass\n"
+        self.s.write("factory/audit/tests/test_pipeline_map_draw.py", test)
+        self.s.write("factory/ci/map_draw_gate.py", "print('the gate ran here')\nraise SystemExit(3)\n")
+        only = "^unit-guards test_pipeline_map_draw"
+        given = self.run_check(CHECK_ONLY=only, CHECK_MAP_DRAW="0:the derived graph differs")
+        self.assertEqual(0, given.returncode, given.stdout + given.stderr)
+        self.assertRegex(given.stdout, r"(?m)^--- unit-guards test_pipeline_map_draw \(\d+s\)$")
+        skip = self.run_check(CHECK_ONLY=only, CHECK_MAP_DRAW="3:the derived graph equals the base's")
+        self.assertIn("skipped: the derived graph equals the base's (the plan job's verdict)", skip.stdout)
+        for odd in ("", "run", "1:no"):
+            done = self.run_check(CHECK_ONLY=only, CHECK_MAP_DRAW=odd)
+            self.assertIn("skipped: the gate ran here", done.stdout, odd)
+
     def test_a_bad_shard_stops_the_run_before_any_job(self) -> None:
         done = self.run_check(CHECK_SHARD="4/2")
         self.assertEqual(2, done.returncode, done.stdout + done.stderr)

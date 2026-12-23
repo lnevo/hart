@@ -11,7 +11,7 @@ import subprocess
 import sys
 import time
 import unittest
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import NamedTuple
@@ -28,6 +28,7 @@ import run_progress
 import unit_decls
 from git_cmd import _text as text
 from unit_env import unit_env
+from unit_order import each_test, shuffled
 
 SUITES = tuple(unit_decls.TEST_FOLDERS)
 NOT_RUN = {
@@ -61,33 +62,6 @@ def head_seed(root: Path = ROOT) -> int | None:
         return None
 
 
-def _tests(suite: unittest.TestSuite) -> Iterator[unittest.TestCase]:
-    for item in suite:
-        if isinstance(item, unittest.TestSuite):
-            yield from _tests(item)
-        else:
-            yield item
-
-
-def shuffled(suite: unittest.TestSuite, seed: int) -> unittest.TestSuite:
-    modules: dict[str, dict[type, list[unittest.TestCase]]] = {}
-    for test in _tests(suite):
-        cls = type(test)
-        modules.setdefault(cls.__module__, {}).setdefault(cls, []).append(test)
-    rng = random.Random(seed)
-    order: list[unittest.TestCase] = []
-    names = sorted(modules)
-    rng.shuffle(names)
-    for name in names:
-        classes = sorted(modules[name], key=lambda c: c.__qualname__)
-        rng.shuffle(classes)
-        for cls in classes:
-            tests = sorted(modules[name][cls], key=lambda t: t.id())
-            rng.shuffle(tests)
-            order.extend(tests)
-    return unittest.TestSuite(order)
-
-
 def skipped_modules(
     env: Mapping[str, str], gate: Callable[[Mapping[str, str]], tuple[bool, str]] = map_draw_gate.decide
 ) -> dict[str, str]:
@@ -101,7 +75,7 @@ def skipped_modules(
 def run_one(folder: str, seed: int) -> int:
     loaded = unittest.defaultTestLoader.discover(folder, pattern="test*.py", top_level_dir=folder)
     skip = set(filter(None, os.environ.get(SKIP_ENV, "").split(",")))
-    tests = shuffled(unittest.TestSuite(t for t in _tests(loaded) if type(t).__module__ not in skip), seed)
+    tests = shuffled(unittest.TestSuite(t for t in each_test(loaded) if type(t).__module__ not in skip), seed)
     print(f"{folder}: {tests.countTestCases()} tests, seed {seed}", flush=True)
     result = unittest.TextTestRunner(stream=sys.stdout, buffer=True, verbosity=1).run(tests)
     return 0 if result.wasSuccessful() else 1

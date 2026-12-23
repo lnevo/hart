@@ -221,7 +221,7 @@ print(json.dumps(sorted(out)))
 
     def test_check_sh_queues_the_skipped_job_on_the_no_change_exit(self) -> None:
         text = (ROOT / "factory/check.sh").read_text(encoding="utf-8")
-        self.assertIn('draw_why="$("$PY" factory/ci/map_draw_gate.py)"\ndraw_rc=$?', text)
+        self.assertIn('  draw_why="$("$PY" factory/ci/map_draw_gate.py)"\n  draw_rc=$?', text)
         want = (
             f'if [[ "$f" == test_pipeline_map_draw.py && "$draw_rc" -eq {GATE.NO_CHANGE} ]]; then\n'
             '    later "unit-guards test_pipeline_map_draw skipped: $draw_why (MAP_DRAW=1 runs it)" true\n'
