@@ -10,9 +10,8 @@ check:  ## Run every repo check
 	@$(py_guard)
 	./factory/check.sh
 
-static:  ## Quick local checks before a push or make remote: check.sh's static group, less the panels-* jobs (about 20 s warm; each run adds one row to the local timings log, the static series of the Build times page); TESTS=changed adds the unit tests that import or name a changed file
+static:  ## Quick local checks before a push or make remote: check.sh's static group, less the panels-* jobs (about 20 s warm; each run adds one row to the local timings log, the static series of the Build times page)
 	CHECK_VIA=static CHECK_ONLY="^($$($(PY) factory/pipeline/manifest.py jobs check --group static | awk '{print $$1}' | grep -v '^panels-' | paste -sd'|' -))$$" $(PY) factory/agent/timed_run.py static run -- ./factory/check.sh
-	$(if $(filter changed,$(value TESTS)),$(PY) factory/ci/changed_tests.py)
 
 .PHONY: test
 test:  ## Unit test folders or files in a heavy slot: make test TESTS="tools/hosts/tests factory/audit/tests/test_x.py" [LOCAL=1]; when the Mac is busy (its heavy slot is taken, or the load is over HART_BUSY_LOAD, default the core count) and a Windows slot is free, a checkout with no uncommitted or untracked files runs them on the Windows box, pushed or not (make remote's path), else they run on the Mac; LOCAL=1 keeps them on the Mac

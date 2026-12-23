@@ -34,7 +34,7 @@ NO_HISTORY = "ETA unknown (no past runs)"
 LOG_ENV = "HART_STEP_TIMINGS_LOG"  # why: step_timings.sh's switch; set and empty writes and reads nothing
 TEST_DEF = re.compile(r"^\s*(?:async\s+)?def test", re.M)
 RAN = re.compile(r"^Ran (\d+) tests?", re.M)
-TESTS_ENV = "HART_TESTS_RAN_FILE"  # why: changed_tests.py writes how many tests it ran here; record() reads it into the tests row
+TESTS_ENV = "HART_TESTS_RAN_FILE"  # why: set for make ready's tests step; unit_timings.py labels its rows "ready" by it
 USAGE = "usage: run_progress.py unit FOLDER PATTERN [PAST_SECONDS]"
 # why: D1220-2b96 A log gaps; begin_run names a make ready run, and every row written under it (wait rows from
 # why: capacity.py and win_run.sh too) carries run=<id>; each wait's seconds also go into the waits file, so a step row is net of them
@@ -182,7 +182,7 @@ def host(env: Mapping[str, str] | None = None, platform: str | None = None, rele
 
 
 def extras(runner: str, step: str, detail: str = "", cpu: float | None = None) -> str:
-    # why: columns 8 to 12 of a row: via (empty), tests run (make ready's tests step only), 1-minute load, detail (k=v words), CPU seconds; timings.parse_line drops them
+    # why: columns 8 to 12 of a row: via (empty), tests run (empty), 1-minute load, detail (k=v words), CPU seconds; timings.parse_line drops them
     # why: the detail always ends with host=mac|windows|cloud when host() knows it (step_timings.sh's rows too)
     if where := host():
         detail = f"{detail} host={where}".strip()
@@ -191,19 +191,14 @@ def extras(runner: str, step: str, detail: str = "", cpu: float | None = None) -
         return (f"\t\t\t\t{detail}" if detail or tail else "") + tail
     if path := ready_path():
         detail = f"{detail} path={path}".strip()
-    ran, file = "", os.environ.pop(TESTS_ENV, "")
-    if file and slug(step) == "tests":
-        try:
-            ran = Path(file).read_text(encoding="utf-8").strip()
-        except OSError:
-            ran = ""
-    if file:
+    if file := os.environ.pop(TESTS_ENV, ""):
         Path(file).unlink(missing_ok=True)
     try:
         load = f"{os.getloadavg()[0]:.2f}"
     except OSError:
         load = ""
-    return f"\t\t{ran}\t{load}" + (f"\t{detail}" if detail or tail else "") + tail
+    # why: column 9 (tests run) stays empty; nothing has written a count since the picker went (ci-trim L20)
+    return f"\t\t\t{load}" + (f"\t{detail}" if detail or tail else "") + tail
 
 
 @dataclass(frozen=True)
