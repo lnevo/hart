@@ -53,6 +53,13 @@ class Runs(unittest.TestCase):
         done = self.run_it("--seed", "5", "discover", "-q", "-s", "tests", "-p", "test_m.py")
         self.assertIn("unit order: seed 5; replay: python3 factory/ci/unit_order.py --seed 5 discover", done.stdout)
 
+    def test_the_replay_line_carries_the_jobs_pythonpath(self) -> None:
+        cmd = [sys.executable, str(SCRIPT), "--seed", "3", "-q", "test_m"]
+        env = {"PATH": "/usr/bin:/bin", "PYTHONPATH": "tests"}
+        done = subprocess.run(cmd, cwd=self.dir, env=env, capture_output=True, text=True, timeout=60, check=False)
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertIn("replay: PYTHONPATH=tests python3 factory/ci/unit_order.py --seed 3 -q test_m", done.stdout)
+
     def test_a_class_runs_its_tests_together(self) -> None:
         for seed in range(5):
             classes = [name[0] for name in self.order(seed)]

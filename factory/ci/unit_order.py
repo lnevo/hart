@@ -60,7 +60,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     seed, rest = int(args[1]), args[2:]
     # why: `python -m unittest` puts the working folder first on sys.path; a script puts its own folder there
     sys.path[0] = os.getcwd()
-    print(f"unit order: seed {seed}; replay: python3 {ME} --seed {seed} {shlex.join(rest)}", flush=True)
+    # why: a job that names modules, not a folder (check.sh's layout-editor job), finds them through PYTHONPATH
+    path = os.environ.get("PYTHONPATH", "")
+    env = f"PYTHONPATH={shlex.quote(path)} " if path else ""
+    print(f"unit order: seed {seed}; replay: {env}python3 {ME} --seed {seed} {shlex.join(rest)}", flush=True)
     Shuffled(seed, ["python -m unittest", *rest])
     return 0  # why: unittest.TestProgram exits with the result; this line runs only if it did not
 
