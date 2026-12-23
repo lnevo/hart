@@ -65,6 +65,16 @@ class RealDeclarations(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertIn("unit-hosts", self.gate([path]).skip)
 
+    def test_unit_hosts_runs_for_the_repo_helper_and_the_card_code_its_tests_copy(self) -> None:
+        for path in (
+            "factory/audit/tests/repo_template.py",
+            "ops/hart-ops/card_pipeline/locos.py",
+            "ops/hart-ops/card_pipeline/card_errors.py",
+            "ops/hart-ops/data/locos.csv",
+        ):
+            with self.subTest(path=path):
+                self.assertIn("unit-hosts", self.gate([path]).run)
+
     def test_unit_hosts_keeps_every_code_pattern_but_factory(self) -> None:
         hosts = unit_decls.BY_KIND["unit-hosts"]
         dropped = [p for p in unit_decls.CODE if p not in hosts and not p.startswith("factory/")]

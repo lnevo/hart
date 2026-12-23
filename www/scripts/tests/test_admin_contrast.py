@@ -2,8 +2,8 @@
 
 import os
 import sys
-import time
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 from unittest import mock
@@ -41,32 +41,42 @@ class Failures(unittest.TestCase):
 
 @unittest.skipUnless(base.chrome_found(), "no Chrome")
 class Rendered(unittest.TestCase):
-    # why: one site server and one Chrome serve both tests; starting each takes seconds and neither test changes them
-    site: Any
-    port: int
-    browser: Any
+    # why: one Chrome sweeps every page once, four at a time, and both tests read it; the lamps are read as each view ends
+    report: dict[str, Any]
+    lamps: dict[str, list[list[str]]]
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.site, cls.port = sweep.serve(sweep.WWW)
-        cls.addClassCleanup(cls.site.shutdown)
-        cls.browser = ux_cdp.Browser()
-        cls.addClassCleanup(cls.browser.__exit__, None, None, None)
-        cls.browser.__enter__()
+        palettes = [] if os.environ.get("HART_CONTRAST_FULL") else QUICK
+        cls.lamps = {}
+        sweep_page = sweep.sweep_page
+
+        def swept(tab: Any, page: tuple[str, str], theme: str, *rest: Any) -> Any:
+            rows = sweep_page(tab, page, theme, *rest)
+            if page[1] in sweep.PAINT_LAMPS:
+                cls.lamps[f"{page[1]} {theme}"] = tab.eval(
+                    "[...document.querySelectorAll('[data-lamp]')].map(e => [e.dataset.lamp, getComputedStyle(e).color])"
+                )
+            return rows
+
+        with ux_cdp.Browser() as browser:
+            shared = mock.MagicMock()
+            shared.__enter__.return_value = browser
+            with (
+                mock.patch.object(sweep.ux_cdp, "Browser", return_value=shared),
+                mock.patch.object(sweep, "sweep_page", swept),
+                ThreadPoolExecutor(4) as pool,
+            ):
+                views = pool.map(lambda page: sweep.run([page], list(sweep.THEMES), palettes, None), sweep.PAGES)
+                cls.report = {page: themes for view in views for page, themes in view.items()}
 
     def test_no_admin_page_falls_below_aa_in_any_palette(self) -> None:
-        palettes = [] if os.environ.get("HART_CONTRAST_FULL") else QUICK
-        shared_site = mock.Mock(shutdown=lambda: None, server_close=lambda: None)
-        shared_browser = mock.MagicMock()
-        shared_browser.__enter__.return_value = self.browser
-        with (
-            mock.patch.object(sweep, "serve", return_value=(shared_site, self.port)),
-            mock.patch.object(sweep.ux_cdp, "Browser", return_value=shared_browser),
-        ):
-            report = sweep.run(list(sweep.PAGES), list(sweep.THEMES), palettes, None)
+        self.assertEqual(
+            {(p, t) for p in sweep.PAGES for t in sweep.THEMES}, {(p, t) for p in self.report for t in self.report[p]}
+        )
         bad = {
             f"{page}/{pid}/{theme}": [f"{kind} {r['ratio']:.2f} {r['el']}" for kind in sweep.KINDS for r in b[kind]]
-            for page, themes in report.items()
+            for page, themes in self.report.items()
             for theme, pals in themes.items()
             for pid, b in pals.items()
             if sweep.count(b)
@@ -75,26 +85,11 @@ class Rendered(unittest.TestCase):
 
     def test_a_status_lamp_takes_its_colour_from_its_state(self) -> None:
         # why: the lamp colours come from data-lamp alone; each state needs one colour, and no two states may share one
-        port, browser = self.port, self.browser
-        seen: dict[tuple[str, str], dict[str, set[str]]] = {}
-        for path in sweep.PAINT_LAMPS:
-            for theme in sweep.THEMES:
-                tab = browser.tab(sweep.WIDTH, False)
-                try:
-                    tab.goto(f"http://127.0.0.1:{port}{path}?theme={theme}")
-                    time.sleep(0.6)
-                    tab.eval(f"(() => {{ {sweep.PAINT_LAMPS[path]}; }})()")
-                    got = tab.eval(
-                        "[...document.querySelectorAll('[data-lamp]')].map(e => [e.dataset.lamp, getComputedStyle(e).color])"
-                    )
-                    colours: dict[str, set[str]] = {s: set() for s in STATES}
-                    for state, colour in got:
-                        colours[state].add(colour)
-                    seen[(path, theme)] = colours
-                finally:
-                    tab.close()
-        for (path, theme), colours in seen.items():
-            where = f"{path} {theme}"
+        self.assertEqual({f"{p} {t}" for p in sweep.PAINT_LAMPS for t in sweep.THEMES}, set(self.lamps))
+        for where, got in self.lamps.items():
+            colours: dict[str, set[str]] = {s: set() for s in STATES}
+            for state, colour in got:
+                colours[state].add(colour)
             for state, found in colours.items():
                 self.assertEqual(len(found), 1, f"{where}: a {state} lamp shows {sorted(found)}")
             picked = [next(iter(c)) for c in colours.values()]

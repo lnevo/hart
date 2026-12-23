@@ -107,6 +107,18 @@ class UnitImportsTest(unittest.TestCase):
                 ["unit-mimic: tools/mqtt-mimic/tests/test_x.py imports www/scripts/thing.py"], self.undeclared(root)
             )
 
+    def test_an_undeclared_import_of_a_shared_test_helper_is_found(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "tools/hosts/tests").mkdir(parents=True)
+            (root / "factory/audit/tests").mkdir(parents=True)
+            (root / "factory/audit/tests/no_such_helper.py").write_text("", encoding="utf-8")
+            (root / "tools/hosts/tests/test_x.py").write_text("from no_such_helper import shared\n", encoding="utf-8")
+            self.assertEqual(
+                ["unit-hosts test_x: tools/hosts/tests/test_x.py imports factory/audit/tests/no_such_helper.py"],
+                self.undeclared(root),
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

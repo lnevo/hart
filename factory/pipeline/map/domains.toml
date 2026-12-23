@@ -188,6 +188,8 @@ publishes = [
     "ops/hart-ops/bin/pull_ops.sh",
     "ops/hart-ops/bin/pull_roster.sh",
     "ops/hart-ops/bin/rebuild_publications.sh",
+    "ops/hart-ops/card_pipeline/locos.py",  # check_roster.py imports it; test_roster_master.py copies both
+    "ops/hart-ops/card_pipeline/card_errors.py",  # locos.py imports it
     "ops/hart-ops/data/crew.json",
     "ops/hart-ops/data/image_metadata.csv",
     "ops/hart-ops/data/industries.csv",
@@ -317,6 +319,7 @@ publishes = [
     "factory/agent/ux_rubric_5.toml",
     "factory/agent/holds.py",  # the site deploy and its test take the deploy lock (ML-L2)
     "factory/agent/portal_skip.py",  # why: the portal cron (deploy_hartrailroad.sh --portal) and its test ask it to skip
+    "factory/audit/tests/repo_template.py",  # the deploy tests copy a ready-made git repo with it
     "factory/data/entities.csv",  # hartlib.hand_tables (Core) reads the CSV masters it names
     "factory/pipeline/golden.toml",  # why: test_build_times_golden.py checks the feed's golden step list against its steps
     "wiki/projects/timings.md",  # why: test_timing_cuts.py checks the page's cut list against build-times.js CUTS

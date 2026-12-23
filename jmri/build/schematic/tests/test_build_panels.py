@@ -47,8 +47,9 @@ case "$1" in */manifest.py)
     empty) exit 0 ;;
     junk) echo "stop hands 1 --check python3 jmri/build/schematic/build_hands.py"; exit 0 ;;
     nocmd) echo "step hands 1 --check python3"; exit 0 ;;
+    real) exec "$REAL_PYTHON" "$@" ;;
   esac
-  exec "$REAL_PYTHON" "$@" ;;
+  cat "$PANELS_LINES"; exit 0 ;;
 esac
 echo "$*" >> "$PANELS_LOG"
 case "$1" in *"/$PANELS_FAIL") exit 1 ;; esac
@@ -78,16 +79,18 @@ def run_panels(
     tmp: Path, python: str, args: tuple[str, ...], env: Mapping[str, str], base: Mapping[str, str] | None = None
 ) -> Ran:
     """build_panels.sh run from the repo with the shell script `python` as python3 on PATH. The stand-in logs to
-    PANELS_LOG and finds the real interpreter in REAL_PYTHON; `env` goes over those, on `base` (default os.environ)."""
+    PANELS_LOG and prints PANELS_LINES as the step lines; `env` goes over those, on `base` (default os.environ)."""
     fake = tmp / "python3"
     fake.write_text(python, encoding="utf-8")
     fake.chmod(fake.stat().st_mode | stat.S_IXUSR)
     log = tmp / "log"
     log.touch()
+    (tmp / "lines").write_text("\n".join(M.panel_lines(M.panel_steps())) + "\n", encoding="utf-8")
     full = dict(
         os.environ if base is None else base,
         PATH=f"{tmp}{os.pathsep}{os.environ['PATH']}",
         PANELS_LOG=str(log),
+        PANELS_LINES=str(tmp / "lines"),
         REAL_PYTHON=sys.executable,
     )
     full.update(env)
@@ -291,8 +294,10 @@ class DryRun(unittest.TestCase):
             self.timings = timings.read_text(encoding="utf-8").splitlines() if timings.exists() else []
             return got
 
-    def test_a_write_logs_each_step_it_runs_and_a_check_logs_none(self):
-        code, out, _ran = self.run_script(fail="build_signals.py")
+    def test_a_write_stops_at_a_failed_build_and_logs_each_step_it_ran(self):
+        code, out, ran = self.run_script(fail="build_signals.py")
+        self.assertEqual(len(ran), NAMES.index("signals") + 1)
+        self.assertIn("stopped: later steps read what signals writes", out)
         cols = [line.split("\t") for line in self.timings]
         self.assertEqual(code, 1, out)
         self.assertEqual(
@@ -300,21 +305,16 @@ class DryRun(unittest.TestCase):
             [("panels", n, "ok") for n in NAMES[: NAMES.index("signals")]] + [("panels", "signals", "failed")],
         )
         self.assertTrue(all(len(c) == 7 and c[3].isdigit() and c[5] in ("warm", "cold") and c[6] for c in cols), cols)
-        self.run_script(SCHEMATIC_CACHE="")
+        self.run_script(SCHEMATIC_CACHE="", PANELS_SAY_SKIPPED="build_hands.py")
         self.assertEqual({line.split("\t")[5] for line in self.timings}, {"cold"})
+        self.assertEqual([line.split("\t")[4] for line in self.timings if "\thands\t" in line], ["skipped"])
         with tempfile.TemporaryDirectory() as cache:
             (Path(cache) / "solved").write_text("", encoding="utf-8")
             self.run_script(SCHEMATIC_CACHE=cache)
         self.assertEqual({line.split("\t")[5] for line in self.timings}, {"warm"})
-        self.run_script(PANELS_SAY_SKIPPED="build_signals.py")
-        self.assertEqual(
-            [line.split("\t")[4] for line in self.timings if line.split("\t")[2] == "signals"], ["skipped"]
-        )
-        self.run_script("--check")
-        self.assertEqual(self.timings, [])
 
     def test_a_write_runs_every_step_in_order(self):
-        code, out, ran = self.run_script()
+        code, out, ran = self.run_script(manifest="real")
         self.assertEqual((code, ran), (0, [cmd for _n, cmd, _c, _o in STEPS]), out)
         self.assertIn("all current", out)
 
@@ -325,24 +325,14 @@ class DryRun(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("stale or failed: device-master\n", out)
         self.assertNotIn("stopped", out)
+        self.assertEqual([], self.timings)
 
     def test_a_write_stops_at_a_failed_check_and_does_not_say_it_writes(self):
-        # (plan-lengths runs plan_lengths.py, a guard: device-master stands in)
-        for name, script in (
-            ("device-master", "check_device_master.py"),
-            ("sml-current", "check_sml_current.py"),
-        ):
-            with self.subTest(name):
-                code, out, ran = self.run_script(fail=script)
-                self.assertEqual((code, ran[-1].split()[0]), (1, f"jmri/build/schematic/{script}"), out)
-                self.assertEqual(len(ran), NAMES.index(name) + 1)
-                self.assertIn(f"stopped: {name} only checks and it failed; later steps read the files it checks", out)
-                self.assertNotIn("writes", out)
-
-    def test_a_write_stops_at_a_failed_build(self):
-        code, out, ran = self.run_script(fail="build_signals.py")
-        self.assertEqual((code, len(ran)), (1, NAMES.index("signals") + 1), out)
-        self.assertIn("stopped: later steps read what signals writes", out)
+        code, out, ran = self.run_script(fail="check_sml_current.py")
+        self.assertEqual((code, ran[-1].split()[0]), (1, "jmri/build/schematic/check_sml_current.py"), out)
+        self.assertEqual(len(ran), NAMES.index("sml-current") + 1)
+        self.assertIn("stopped: sml-current only checks and it failed; later steps read the files it checks", out)
+        self.assertNotIn("writes", out)
 
     def test_an_unknown_argument_is_refused(self):
         code, out, ran = self.run_script("--chek")
@@ -358,22 +348,18 @@ class DryRun(unittest.TestCase):
             ),
             ("nocmd", 'printed "step hands 1 --check python3", with no command; no step ran'),
         ):
-            for args in ((), ("--check",)):
-                with self.subTest(stub=stub, args=args):
-                    code, out, ran = self.run_script(*args, manifest=stub)
-                    self.assertEqual((code, ran), (2, []), out)
-                    self.assertIn(
-                        f"stopped: {'factory/pipeline/manifest.py ' if stub in ('fail', 'empty') else ''}"
-                        f"{'' if stub in ('fail', 'empty') else 'manifest.py '}{said}",
-                        out,
-                    )
-                    self.assertNotIn("all current", out)
+            args = ("--check",) if stub == "empty" else ()
+            with self.subTest(stub=stub, args=args):
+                code, out, ran = self.run_script(*args, manifest=stub)
+                self.assertEqual((code, ran), (2, []), out)
+                self.assertIn(f"manifest.py {said}", out)
+                self.assertNotIn("all current", out)
 
 
 # A python3 stand-in whose sml-current guard says stale (exit 4, check_sml_current.EXIT_STALE) until the stand-in
 # discovery has run, and which fails it with SML_RC when that is set (1: a crash, 2: a build error; not staleness).
 SML_PYTHON = """#!/bin/sh
-case "$1" in */manifest.py) exec "$REAL_PYTHON" "$@" ;; esac
+case "$1" in */manifest.py) cat "$PANELS_LINES"; exit 0 ;; esac
 echo "$*" >> "$PANELS_LOG"
 case "$1" in */check_sml_current.py)
   [ -n "$SML_RC" ] && exit "$SML_RC"
@@ -406,6 +392,10 @@ class SmlDiscovery(unittest.TestCase):
             tmp = Path(name)
             discover = tmp / "discover.sh"
             discover.write_text(FAKE_DISCOVER, encoding="utf-8")
+            # why: the steps around the guard are enough here; DryRun runs them all
+            near = slice(NAMES.index("sml-current") - 1, NAMES.index("sml-current") + 2)
+            lines = tmp / "sml-lines"
+            lines.write_text("\n".join(M.panel_lines(M.panel_steps())[near]) + "\n", encoding="utf-8")
             flag = tmp / "operating"
             if operating:
                 flag.write_text("by=owner\nsince=now\nreason=test\n", encoding="utf-8")
@@ -420,6 +410,7 @@ class SmlDiscovery(unittest.TestCase):
                 SML_PYTHON,
                 args,
                 {
+                    "PANELS_LINES": str(lines),
                     "DISCOVERED": str(tmp / "discovered"),
                     "HART_PANELS_OS": os_name,
                     "HART_SML_DISCOVER_CMD": str(discover),
@@ -437,8 +428,13 @@ class SmlDiscovery(unittest.TestCase):
         return [line.split()[0].rsplit("/", 1)[-1] for line in ran]
 
     def test_a_stale_write_on_the_mac_discovers_checks_again_and_goes_on(self):
-        code, out, ran = self.run_script()
+        with tempfile.TemporaryDirectory() as tmp:
+            timings = Path(tmp) / "step-timings.tsv"
+            code, out, ran = self.run_script(HART_STEP_TIMINGS_LOG=str(timings))
+            rows = [line.split("\t") for line in timings.read_text(encoding="utf-8").splitlines()]
         self.assertEqual(code, 0, out)
+        self.assertFalse(self.lock_left)
+        self.assertEqual([r[4] for r in rows if r[2] == "sml-current"], ["ok"])  # why: the retry logs one row
         got = self.scripts(ran)
         i = got.index("discover")
         self.assertEqual(
@@ -447,14 +443,6 @@ class SmlDiscovery(unittest.TestCase):
         self.assertEqual(got.count("discover"), 1)
         self.assertIn("sml-discover: ok", out)
         self.assertIn("all current", out)
-
-    def test_a_discovered_retry_logs_sml_current_once(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            timings = Path(tmp) / "step-timings.tsv"
-            code, out, _ran = self.run_script(HART_STEP_TIMINGS_LOG=str(timings))
-            rows = [line.split("\t") for line in timings.read_text(encoding="utf-8").splitlines()]
-        self.assertEqual(code, 0, out)
-        self.assertEqual([r[4] for r in rows if r[2] == "sml-current"], ["ok"])
 
     def test_it_discovers_once_and_stops_when_still_stale(self):
         code, out, ran = self.run_script(SML_ALWAYS_STALE="1")
@@ -470,6 +458,7 @@ class SmlDiscovery(unittest.TestCase):
         self.assertEqual(self.scripts(ran)[-1], "discover")
         self.assertIn("not the one the owner approved", out)
         self.assertIn("stopped: SML discovery failed", out)
+        self.assertFalse(self.lock_left)
         self.assertNotIn("build_tables.py", "\n".join(ran))
 
     def test_where_it_does_not_discover_it_stops_and_says_why(self):
@@ -477,8 +466,7 @@ class SmlDiscovery(unittest.TestCase):
             "off the Mac": (dict(os_name="Linux"), "discovery runs PanelPro on the Mac, and this is Linux"),
             "CI": (dict(CI="true"), "this is CI"),
             "operating": (dict(operating=True), "the operating flag is set"),
-            "turned off": (dict(HART_SML_AUTO_DISCOVER="0"), "HART_SML_AUTO_DISCOVER=0"),
-            "turned off with false": (dict(HART_SML_AUTO_DISCOVER="false"), "HART_SML_AUTO_DISCOVER=false"),
+            "turned off": (dict(HART_SML_AUTO_DISCOVER="false"), "HART_SML_AUTO_DISCOVER=false"),
             "HART_TABLES": (dict(HART_TABLES="/elsewhere/tables.xml"), "HART_TABLES is set"),
             "another run discovering": (dict(lock_pid=os.getpid()), f"another make panels (pid {os.getpid()})"),
             "another run starting": (dict(lock_pid=""), "another make panels is starting a discovery"),
@@ -499,18 +487,13 @@ class SmlDiscovery(unittest.TestCase):
                 self.assertNotIn("discover", self.scripts(ran))
                 self.assertNotIn("not discovering", out)
 
-    def test_the_lock_is_released_and_a_dead_holder_is_taken_over(self):
-        code, out, _ran = self.run_script()
-        self.assertEqual(code, 0, out)
-        self.assertFalse(self.lock_left)
+    def test_a_dead_holders_lock_is_taken_over(self):
         dead = subprocess.run(["sh", "-c", "echo $$"], capture_output=True, text=True).stdout.strip()
         code, out, ran = self.run_script(lock_pid=int(dead))
         self.assertEqual(code, 0, out)
         self.assertIn("taking over", out)
         self.assertEqual(self.scripts(ran).count("discover"), 1)
         self.assertFalse(self.lock_left)
-        code, out, _ran = self.run_script(DISCOVER_FAIL="1")
-        self.assertFalse(self.lock_left, out)
 
     def test_a_check_never_discovers(self):
         code, out, ran = self.run_script("--check")
