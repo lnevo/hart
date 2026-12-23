@@ -722,18 +722,20 @@ gap = "only tracked packaging files are read: an install typed by hand, a script
 id = "R61"
 date = "2026-12-11"
 kind = "owner"
-text = "Dispatch desk: one foreground session named Dispatch, never a subagent, takes the orders the Superintendent passes on from the owner and those the owner gives it directly, and at all times decides where, when and in what order work runs and its priority; it launches sessions (project leads) and holds the launch queue (no lead launches a lane without its go, even when a slot is free; running lanes go on); it builds, reviews and lands nothing in its own session and approves no merges. The owner may override or change priorities. Every lane launch needs the desk's go, which may be a standing go (launch when make capacity passes and make inflight shows no overlap); with no live desk (make orient shows Desk: none), leads go first-come on make capacity, shared files go by claim and deploys by lock. The owner still decides safety, live writes, new looks and deletions, as before."
+text = "Dispatch desk: one foreground session named Dispatch, never a subagent, takes the orders the Superintendent passes on from the owner and those the owner gives it directly, and at all times decides where, when and in what order work runs and its priority; it launches sessions (project leads) and holds the launch queue (no lead launches a lane without its go, even when a slot is free; running lanes go on); it builds, reviews and lands nothing in its own session and approves no merges. It also decides the best pool for each job (the Mac, Windows/WSL compute, the cloud Engineers, API credit, idle sessions) and, when a lead waits on Mac capacity or is overloaded, may move a lane or part of one (a review, a measure, a heavy test run) to another pool or session; the lead hands it over and stays the lander of its project's PRs (R81). The owner may override or change priorities. Every lane launch needs the desk's go, which may be a standing go (launch when make capacity passes and make inflight shows no overlap); with no live desk (make orient shows Desk: none), leads go first-come on make capacity, shared files go by claim and deploys by lock. The owner still decides safety, live writes, new looks and deletions, as before."
 scope = "session"
 enforcer = [
   "tool:.claude/skills/dispatch-desk/SKILL.md",
+  "tool:factory/agent/capacity.py",
   "tool:.claude/skills/coordinate/SKILL.md",
   "tool:.claude/skills/session-lifecycle/SKILL.md",
   "test:factory/audit/tests/test_orient_grabs.py::DeskTest",
+  "test:factory/audit/tests/test_capacity.py::Cli",
 ]
 motive = "owner"
-gap = "no hook or check refuses a lane launched without a go from Dispatch; make orient's Desk: line shows the desk's queue, or Desk: none when its file is missing or 90 minutes old. No hook knows a session's role, so nothing refuses a build, review or make land in the desk's own session; that hook is its own lane (D1222-3364)"
-reviewed = "to be recorded in the Reviewed: line of the PR that records it (lane U-rulings-1222), written by the lane workflow"
-accepted = "owner 08:56 and 09:12, 2026-12-22: the Superintendent gives its orders through the Dispatcher, which owns where, when, what and priority; recorded on the owner's go 09:27, 2026-12-22, wording polish waits for the owner's review of every ruling"
+gap = "no hook or check refuses a lane launched without a go from Dispatch; make orient's Desk: line shows the desk's queue, or Desk: none when its file is missing or 90 minutes old. No hook knows a session's role, so nothing refuses a build, review or make land in the desk's own session; that hook is its own lane (D1222-3364); nothing forces a move: make capacity shows the Mac and Windows slots; placement is the desk's call"
+reviewed = "to be recorded in the Reviewed: line of PR 3119 (lane U-r61-placement), written by the lane workflow; the earlier wording was lane U-rulings-1222"
+accepted = "owner 08:56 and 09:12, 2026-12-22: the Superintendent gives its orders through the Dispatcher, which owns where, when, what and priority; recorded on the owner's go 09:27, 2026-12-22. The placement sentence (best pool per job, moving a lane or part of one): the owner's standing order 18:54 and the Dispatcher's message 18:58, 2026-12-22; wording polish waits for the owner's review of every ruling"
 
 [[ruling]]
 id = "R62"
