@@ -31,7 +31,7 @@ remote = true
 # Lane D of wiki/projects/ci-repeat-work.md (D1214-636a): every PR's report-cards job restores main's per-file cache.
 [[skip]]
 check = "report_cards_gate.py"
-why = "the report cards gate (R59) runs in CI's report-cards job on every pull request"
+why = "the report cards gate (R59) runs in CI's report-cards job on every pull request that changes a file a measure reads"
 remote = false
 
 # Lane H2 of wiki/projects/test-cleanup.md: ci_wall.py reads the GitHub run's own times, so it has no local run.

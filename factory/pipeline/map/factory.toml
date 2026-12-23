@@ -516,7 +516,7 @@ label = "path_gate.py"
 kind = "generator"
 status = "live"
 path = "factory/ci/path_gate.py"
-desc = "The pull request path gate (D1214-12a6): from the changed paths and unit_decls.py's declarations, the deploy and layout unit job kinds (unit_decls.GATED) a pull request skips, and the ruling-enforcer test files among them (wiki/rulings.toml), which still run. Another event, no changed path or a path no unit declaration covers runs every job; an error writes nothing, so every job runs. check.yml's plan job writes its verdicts to the job summary and hands skip and keep to the shards (CHECK_GATE_SKIP, CHECK_GATE_KEEP)."
+desc = "The pull request path gate (D1214-12a6): from the changed paths and unit_decls.py's declarations, the deploy and layout unit job kinds (unit_decls.GATED) a pull request skips, and the ruling-enforcer test files among them (wiki/rulings.toml), which still run. Another event, no changed path or a path no unit declaration covers runs every job; an error writes nothing, so every job runs. check.yml's plan job writes its verdicts to the job summary and hands skip and keep to the shards (CHECK_GATE_SKIP, CHECK_GATE_KEEP). It also says whether the report-cards job runs (D1222-11ba): skip only when every changed path is binary media, which no report card measure reads."
 links = [
   { to = "factory/check.sh", label = "unit jobs skipped" },
 ]

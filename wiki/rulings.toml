@@ -684,7 +684,7 @@ gap = "nothing checks that lanes start after a takeover; a started lane's passed
 id = "R59"
 date = "2026-12-09"
 kind = "owner"
-text = "A PR is scored against its base with the head's rubric. One that takes a card or area below the letter it holds on the base is fixed, or accepted or rejected with the advisor, never left; a dip inside the letter passes with no verdict."
+text = "A PR that changes a file a report card measure reads is scored against its base with the head's rubric; when in doubt, it is scored. One that takes a card or area below the letter it holds on the base is fixed, or accepted or rejected with the advisor, never left; a dip inside the letter passes with no verdict."
 scope = ["docs/report-cards/**"]
 state = "dormant"
 enforcer = [
@@ -696,10 +696,10 @@ enforcer = [
   "test:factory/audit/tests/test_report_cards_gate.py::Gate::test_ci_and_make_ready_refuse_the_same_drop",
   "test:factory/audit/tests/test_report_cards_record.py::Record::test_a_lower_value_is_recorded_as_measured_and_a_letter_down_is_a_drop_naming_the_measures_that_fell",
 ]
-why = "make ready (its report cards gate step) and check.yml's report-cards job run factory/agent/report_cards_gate.py, which scores the base and the head with the head's rubric and refuses a PR that takes a card or area under the cutoff of the letter it holds on the base, unless the PR adds an accept row to docs/report-cards/drops.csv (wiki/projects/report-card-ratchet.md). Owner: \"If the score improves it should be recorded. If the score drops it should be corrected or the code rejected.\" Simplified by owner D1221-e3ce: the base is the floor, with no clean baseline tag, lift or main-side split."
+why = "make ready (its report cards gate step) and check.yml's report-cards job run factory/agent/report_cards_gate.py, which scores the base and the head with the head's rubric and refuses a PR that takes a card or area under the cutoff of the letter it holds on the base, unless the PR adds an accept row to docs/report-cards/drops.csv (wiki/projects/report-card-ratchet.md). Owner: \"If the score improves it should be recorded. If the score drops it should be corrected or the code rejected.\" Simplified by owner D1221-e3ce: the base is the floor, with no clean baseline tag, lift or main-side split. Owner D1222-11ba: the CI job runs only when its inputs change; factory/ci/path_gate.py (cards_verdict) skips it for a PR of binary media only, since three scored measures scan the text of every tracked file."
 motive = "owner"
-reviewed = "to be recorded in the Reviewed: line of the cards step-1 PR (Lane U-cards-1 of unowned)"
-accepted = "owner decision D1221-e3ce, report card simplification option A, via the Superintendent"
+reviewed = "to be recorded in the Reviewed: line of the cards step-1 PR (Lane U-cards-1 of unowned); the D1222-11ba wording in the Reviewed: line of Lane L17's PR (ci-trim)"
+accepted = "owner decision D1221-e3ce, report card simplification option A, via the Superintendent; D1222-11ba, relayed by the Superintendent"
 
 [[ruling]]
 id = "R60"

@@ -20,6 +20,7 @@ root.use("factory/ci")
 import changed_kind
 import path_gate
 import unit_decls
+from test_check_yml_caches import jobs
 
 LAYOUT_AND_DEPLOY = set(unit_decls.GATED)
 
@@ -120,12 +121,110 @@ class RealDeclarations(unittest.TestCase):
 
     def test_the_log_and_summary_name_each_skipped_job_and_why(self) -> None:
         g = self.gate(["www/index.html"])
-        lines, table = "\n".join(g.lines()), path_gate.summary(g)
+        lines, table = "\n".join(g.lines()), path_gate.summary(g, (False, "binary media only"))
+        self.assertIn("| report-cards | skipped | binary media only |", table)
         for kind in g.skip:
             self.assertIn(f"skip {kind}: none of the 1 changed paths", lines)
             self.assertIn(f"| {kind} | skipped |", table)
         for f in g.keep:
             self.assertIn(f"`{f}` runs", table)
+
+
+class ReportCards(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        for rel, data in (
+            ("www/a.jpg", b"\xff\xd8\0\0"),
+            ("www/B.PNG", b"\x89PNG\0"),
+            ("www/text.png", b"owner@example.com"),
+            ("www/late.gif", b"x" * path_gate.GIT_BINARY_HEAD + b"\0"),
+            ("docs/a.pdf", b"%PDF\0"),
+            ("docs/a.docx", b"PK\0"),
+            ("docs/a.md", b"# a\n"),
+            ("docs/nul.md", b"a\0"),
+        ):
+            path = self.root / rel
+            path.parent.mkdir(exist_ok=True)
+            path.write_bytes(data)
+        (self.root / "www/link.png").symlink_to("a.jpg")
+
+    def runs(self, *paths: str, event: str = "pull_request") -> bool:
+        return path_gate.cards_verdict([*paths, ""], event, self.root)[0]
+
+    def test_binary_media_alone_skips_the_job(self) -> None:
+        self.assertFalse(self.runs("www/a.jpg", "www/B.PNG"))
+
+    def test_any_file_a_measure_may_read_runs_the_job(self) -> None:
+        for path in ("docs/a.md", "docs/nul.md", "docs/a.pdf", "docs/a.docx", "www/text.png", "www/late.gif"):
+            with self.subTest(path=path):
+                self.assertTrue(self.runs("www/a.jpg", path))
+
+    def test_doubt_runs_the_job(self) -> None:
+        for path in ("www/deleted.png", "www/link.png", '"www/quoted\\303.png"', "../a.jpg"):
+            with self.subTest(path=path):
+                self.assertTrue(self.runs(path))
+        self.assertTrue(self.runs())
+        self.assertTrue(self.runs("www/a.jpg", event="push"))
+
+    def test_the_whole_tree_scans_find_nothing_in_a_skipped_file(self) -> None:
+        root.use("factory/audit", "factory/audit/tests", "factory/agent")
+        import check_public_text
+        import report_cards_v2_passkey
+        import test_private_hosts
+
+        address, mail = "10.200." + "0.9", "someone@" + "gmail.com"
+        secret = "secret = " + "a" * 64
+        body = f"{address} {mail} {secret}\n".encode()
+        media, text = self.root / "www/a.jpg", self.root / "docs/a.md"
+        media.write_bytes(b"\0" + body)
+        text.write_bytes(body)
+        self.assertFalse(self.runs("www/a.jpg"))
+        subprocess.run(["git", "init", "-q", str(self.root)], check=True)
+        subprocess.run(["git", "-C", str(self.root), "add", "www/a.jpg", "docs/a.md"], check=True)
+        hits = report_cards_v2_passkey.grep_hits(self.root, report_cards_v2_passkey.HEX_SECRET)
+        self.assertEqual(["docs/a.md"], hits)
+
+        def read(rel: str) -> bytes:
+            return (self.root / rel).read_bytes()
+
+        self.assertEqual([], test_private_hosts.problems(["www/a.jpg"], read=read))
+        self.assertEqual(1, len(test_private_hosts.problems(["docs/a.md"], read=read)))
+        self.assertEqual([], check_public_text._text_problems(media, "www/a.jpg"))
+        self.assertEqual(1, len(check_public_text._text_problems(text, "docs/a.md")))
+
+
+class ReportCardsJob(unittest.TestCase):
+    def test_the_job_runs_unless_the_gate_said_skip(self) -> None:
+        found = jobs()
+        self.assertIn("gate_cards: ${{ steps.gate.outputs.cards }}", found["plan"])
+        self.assertIn("    needs: plan\n", found["report-cards"])
+        self.assertIn(
+            "if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.plan.outputs.gate_cards != 'skip' }}",
+            found["report-cards"],
+        )
+
+    def test_the_join_passes_a_skipped_job_only_on_the_gates_word(self) -> None:
+        check = jobs()["check"]
+        self.assertIn("CARDS_GATE: ${{ needs.plan.outputs.gate_cards }}", check)
+        block = re.search(r'case "\$\{\{ github.event_name \}\}:\$CARDS:\$CARDS_GATE" in.*?esac', check, re.S)
+        assert block
+        for event, result, gate, passes in (
+            ("pull_request", "success", "run", True),
+            ("pull_request", "success", "", True),
+            ("pull_request", "skipped", "skip", True),
+            ("pull_request", "skipped", "run", False),
+            ("pull_request", "skipped", "", False),
+            ("pull_request", "failure", "skip", False),
+            ("pull_request", "cancelled", "skip", False),
+            ("push", "skipped", "", True),
+        ):
+            with self.subTest(event=event, result=result, gate=gate):
+                script = block.group(0).replace("${{ github.event_name }}", event)
+                env = {"PATH": "/usr/bin:/bin", "CARDS": result, "CARDS_GATE": gate}
+                done = subprocess.run(["bash", "-c", script], env=env, capture_output=True, check=False)
+                self.assertEqual(passes, done.returncode == 0)
 
 
 class Cli(unittest.TestCase):
@@ -140,6 +239,7 @@ class Cli(unittest.TestCase):
             text = out.read_text(encoding="utf-8")
             self.assertRegex(text, r"(?m)^skip=unit-hosts unit-jmri ")
             self.assertRegex(text, r"(?m)^keep=\S")
+            self.assertRegex(text, r"(?m)^cards=run$")
             self.assertIn("### Path gate", summ.read_text(encoding="utf-8"))
 
     def test_an_error_writes_nothing_so_every_job_runs(self) -> None:

@@ -20,8 +20,9 @@ concurrency:
 # The jobs: `guards` runs the cheap static checks (factory/ci/guards.sh) beside `plan` and cancels a pull request's run
 # when one fails; `plan` says which path the change takes; on the full path `shard` runs factory/check.sh on three runners,
 # each with CHECK_SHARD=<i>/3 (factory/ci/shards.py: every job on exactly one shard, the panels jobs on shard 1, the rest
-# balanced by their measured seconds); `report-cards` runs the report cards gate on a pull request (R59); `check`, the
-# required status check, passes only when the guards, every shard and (on a pull request) report-cards passed. A
+# balanced by their measured seconds); `report-cards` runs the report cards gate on a pull request (R59) unless the path
+# gate finds that no measure reads a changed file (D1222-11ba); `check`, the required status check, passes only when the
+# guards, every shard and (on a pull request) report-cards passed, or the path gate skipped report-cards. A
 # docs-only or light change starts no shard: the `docs-light` job runs its quick checks beside guards and report-cards,
 # and `check` joins its result. One check.sh run took 306 s of
 # wall time for 1,136 s of job time on one 4-CPU runner (PR #1448's run): CPU-bound, so three runners share it.
@@ -47,6 +48,7 @@ jobs:
       shards: ${{ steps.labels.outputs.shards }}
       gate_skip: ${{ steps.gate.outputs.skip }}
       gate_keep: ${{ steps.gate.outputs.keep }}
+      gate_cards: ${{ steps.gate.outputs.cards }}
       schematic_hit: ${{ steps.schematic.outputs.cache-hit }}
       pr_run: ${{ steps.merged.outputs.run }}
       green_run: ${{ steps.kind.outputs.green_run }}
@@ -109,7 +111,8 @@ jobs:
           echo "changed paths take the $kind path (${line#*: })"
       # The path gate (factory/ci/path_gate.py, D1214-12a6, ADR-037 amendment of 2026-12-15): on a full-path pull
       # request, the deploy and layout unit job kinds none of whose declared inputs changed, and the ruling-enforcer
-      # test files among them, which run anyway. Its verdict per kind goes to the log and the job summary. The outputs
+      # test files among them, which run anyway. `cards` is `skip` only when every changed path is binary media, which no
+      # report card measure reads. Its verdict per kind goes to the log and the job summary. The outputs
       # are written only after the whole step passed: a failure leaves them empty, and every job runs.
       - name: Path gate
         id: gate
@@ -386,8 +389,11 @@ jobs:
   # gains an accept row for the drop. The base (main, HEAD^1) and head (the merge
   # commit) are measured on their tree measures with one clock; window, machine, UX and drift measures come on both sides from the last kept measures file, so nothing UX runs here.
   # The whole history: stale_project_pages reads each project page's last commit. Pull requests only.
+  # Skipped only when plan's path gate said `skip` (D1222-11ba); an empty verdict (a docs or light change, a failed
+  # gate step or a failed plan) runs it. A Markdown file is an input: three scored measures scan every tracked text file.
   report-cards:
-    if: github.event_name == 'pull_request'
+    needs: plan
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.plan.outputs.gate_cards != 'skip' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15     # a cold run took 98 s
     steps:
@@ -791,6 +797,7 @@ jobs:
           DOCS_LIGHT: ${{ needs.docs-light.result }}
           GUARDS: ${{ needs.guards.result }}
           CARDS: ${{ needs.report-cards.result }}
+          CARDS_GATE: ${{ needs.plan.outputs.gate_cards }}
         run: |
           if [ "$KIND" = passed ]; then
             echo "the passed path: run ${{ needs.plan.outputs.green_run }} passed this tree on this base; plan $PLAN"
@@ -801,9 +808,10 @@ jobs:
             echo "::error::the guards job: $GUARDS (a failed guard cancels the run, its own job too; its log names the guard)"
             exit 1
           fi
-          # a pull request needs the report cards gate's pass; a push or scheduled run skips that job
-          case "${{ github.event_name }}:$CARDS" in
-            pull_request:success|push:skipped|schedule:skipped) ;;
+          # a pull request needs the report cards gate's pass, or the path gate's `skip` for a skipped job; a push or
+          # scheduled run skips that job
+          case "${{ github.event_name }}:$CARDS:$CARDS_GATE" in
+            pull_request:success:*|pull_request:skipped:skip|push:skipped:*|schedule:skipped:*) ;;
             *) echo "::error::the report-cards job: $CARDS (its log names the card, the measures that fell and how to proceed)"; exit 1 ;;
           esac
           case "$KIND:$PLAN:$SHARDS:$DOCS_LIGHT" in
