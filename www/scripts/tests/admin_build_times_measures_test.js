@@ -89,7 +89,7 @@ BT.ready.then(() => {
   assert.strictEqual(docsHalf.tag, "Docs only");
   assert.strictEqual(docsHalf.sample, false);
   assert.strictEqual(docsHalf.rows[0].value, "100 s");
-  assert.strictEqual(docsHalf.rows[0].n, "n=3 runs");
+  assert.strictEqual(docsHalf.rows[0].n, "n=3 runs, too few for the step chart");
   assert.strictEqual(docsHalf.rows[1].value, "not recorded yet");
   assert.deepStrictEqual(t.ci.lines, []);
   assert.strictEqual(t.checks.main, "PR full 350 s");
