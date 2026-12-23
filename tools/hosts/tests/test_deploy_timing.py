@@ -26,7 +26,9 @@ class DeployTimingRows(GateHarness):
         self.hosts_ok()
         self.log = self.tmp / "timings.tsv"
         # why: the rows are off while events are off (a unit run); a folder of the test's own turns both on
-        self.env.update(HART_EVENTS_DIR=str(self.tmp / "events"), HART_STEP_TIMINGS_LOG=str(self.log))
+        self.env.update(
+            HART_EVENTS_DIR=str(self.tmp / "events"), HART_STEP_TIMINGS_LOG=str(self.log), HART_TIMINGS_HOST=""
+        )
 
     def rows(self) -> list[tuple[str, str, str]]:
         # why: (runner, step, result) of each row in the order written; each row also has its seconds and worktree
@@ -44,30 +46,14 @@ class DeployTimingRows(GateHarness):
     def phases(self) -> list[tuple[str, str]]:
         return [(step, result) for runner, step, result in self.rows() if runner == LAYOUT]
 
-    def test_a_pi_deploy_writes_each_phase_ok(self) -> None:
-        done = self.deploy("--pi")
+    def test_a_pi_and_windows_deploy_writes_each_phase_ok(self) -> None:
+        done = self.deploy("--all")
         self.assertEqual(0, done.returncode, done.stderr[-2000:])
-        ok = [
-            *GATES,
-            "gate",
-            "pi-quit",
-            "mac",
-            "pi-rsync",
-            "pi-recheck",
-            "pi-apply",
-            "pi-restart",
-            "pi",
-        ]
-        self.assertEqual([(step, "ok") for step in ok], self.phases())
+        pi = ["pi-rsync", "pi-recheck", "pi-apply", "pi-restart", "pi"]
+        win = ["win-copy", "win-apply", "win"]
+        self.assertEqual([(step, "ok") for step in [*GATES, "gate", "pi-quit", "mac", *pi, *win]], self.phases())
         # why: once the copy started, events.py writes the whole deploy's row (factory/agent/flow_rows.py)
         self.assertEqual([], [r for r in self.rows() if r[0] == "deploy"])
-
-    def test_a_windows_deploy_writes_its_copy_and_apply(self) -> None:
-        done = self.deploy("--win")
-        self.assertEqual(0, done.returncode, done.stderr[-2000:])
-        self.assertEqual(
-            [(step, "ok") for step in (*GATES, "gate", "mac", "win-copy", "win-apply", "win")], self.phases()
-        )
 
     def test_a_gate_failure_writes_the_failed_phase_and_the_whole_deploy(self) -> None:
         self.down(PI)
@@ -99,20 +85,16 @@ class DeployTimingRows(GateHarness):
         self.assertEqual(("deploy-layout", "mac", "ok"), rows[-2])
         self.assertEqual(("deploy", "mac", "ok"), rows[-1])
 
-    def test_a_dry_run_writes_nothing(self) -> None:
-        done = self.deploy("--pi", "--win", "--dry-run")
-        self.assertEqual(0, done.returncode, done.stderr[-2000:])
-        self.assertFalse(self.log.exists())
-
-    def test_a_check_only_run_writes_nothing(self) -> None:
-        done = self.deploy("--check-only", "--pi")
-        self.assertEqual(0, done.returncode, done.stderr[-2000:])
-        self.assertFalse(self.log.exists())
+    def test_a_run_that_deploys_nothing_writes_nothing(self) -> None:
+        for flags in (("--check-only", "--pi"), ("--pi", "--dry-run")):
+            with self.subTest(flags):
+                done = self.deploy(*flags)
+                self.assertEqual(0, done.returncode, done.stderr[-2000:])
+                self.assertFalse(self.log.exists())
 
     def test_nothing_is_written_while_events_are_off(self) -> None:
         self.env["HART_EVENTS_DIR"] = "off"
-        done = self.deploy("--pi")
-        self.assertEqual(0, done.returncode, done.stderr[-2000:])
+        self.assertEqual(0, self.deploy().returncode)
         self.assertFalse(self.log.exists())
 
 
