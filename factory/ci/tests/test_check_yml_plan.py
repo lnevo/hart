@@ -35,6 +35,15 @@ class MapDrawOnce(unittest.TestCase):
         self.assertNotIn("map_draw_gate.py", shard)
 
 
+class ShardWeights(unittest.TestCase):
+    def test_a_push_plan_warns_on_stale_weights_and_never_fails(self) -> None:
+        stale = step(jobs()["plan"], "Shard weights current")
+        self.assertIn("if: github.event_name == 'push'", stale)
+        self.assertIn("continue-on-error: true", stale)
+        self.assertIn('python3 factory/ci/shards.py stale "$logs"/*.log', stale)
+        self.assertIn("::warning title=shard weights stale::", stale)
+
+
 class ShuffledOrder(unittest.TestCase):
     def test_a_pull_request_gets_one_seed_the_shards_share(self) -> None:
         found = jobs()
