@@ -314,9 +314,14 @@ jobs:
             .cache/hart/map-imports
           key: guards-scan-py${{ steps.python.outputs.python-version }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: guards-scan-py${{ steps.python.outputs.python-version }}-
+      # a run whose guards wrote no new entry saves no new copy (the sums of the two folders, before and after)
+      - id: scan-before
+        run: echo "sum=$(find .cache/hart/scan-boundaries .cache/hart/map-imports -type f -print0 2>/dev/null | sort -z | xargs -0 -r sha256sum | sha256sum)" >> "$GITHUB_OUTPUT"
       - id: guards
         run: bash factory/ci/guards.sh
-      - if: success()
+      - id: scan-after
+        run: echo "sum=$(find .cache/hart/scan-boundaries .cache/hart/map-imports -type f -print0 2>/dev/null | sort -z | xargs -0 -r sha256sum | sha256sum)" >> "$GITHUB_OUTPUT"
+      - if: success() && steps.scan-after.outputs.sum != steps.scan-before.outputs.sum
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -645,7 +650,9 @@ jobs:
       - run: pip install -r ops/hart-ops/requirements-test.txt
       - name: Quick docs checks
         if: env.KIND == 'docs'
-        run: bash factory/ci/docs_checks.sh     # the one list, shared with factory/check.sh's docs-only path
+        # the guards job runs on this path too, so the guards in the docs list (agent-docs, rulings, retired-paths,
+        # docs-index) run there only, once per tree (JOB 57 on #2780; lane L19 of ci-trim)
+        run: DOCS_SKIP="$(bash factory/ci/guards.sh --names elsewhere | paste -sd' ' -)" bash factory/ci/docs_checks.sh
       # The light path: the schematic cache restored (and saved for its key), not warmed (the full path's
       # schematic-warm job does not run for it).
       - name: Plugin pin

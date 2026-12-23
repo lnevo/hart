@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib.util
 import os
 import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -75,11 +76,33 @@ class GuardsScanCache(unittest.TestCase):
         self.assertIn("key: ${{ steps.scan-cache.outputs.cache-primary-key }}", self.save)
         self.assertTrue(self.restore.startswith("id: scan-cache\n"))
 
-    def test_it_restores_before_the_guards_and_saves_only_after_they_passed(self) -> None:
+    def test_it_restores_before_the_guards_and_saves_only_after_they_passed_and_wrote_entries(self) -> None:
         guards = step_with(self.steps, "run: bash factory/ci/guards.sh")
-        order = [self.steps.index(s) for s in (self.restore, guards, self.save)]
+        before, after = step_with(self.steps, "id: scan-before\n"), step_with(self.steps, "id: scan-after\n")
+        order = [self.steps.index(s) for s in (self.restore, before, guards, after, self.save)]
         self.assertEqual(order, sorted(order))
-        self.assertTrue(self.save.startswith("if: success()\n"))
+        self.assertTrue(
+            self.save.startswith("if: success() && steps.scan-after.outputs.sum != steps.scan-before.outputs.sum\n")
+        )
+        for step in (before, after):
+            with self.subTest(step=step.split("\n")[0]):
+                self.assertEqual(sorted(cached_paths(self.save)), sorted(re.findall(r"\.cache/hart/[\w-]+", step)))
+
+    def test_the_folders_sum_changes_when_an_entry_is_written(self) -> None:
+        run = step_with(self.steps, "id: scan-before\n").split("run: ", 1)[1].strip()
+        command = run.removeprefix('echo "sum=$(').removesuffix(')" >> "$GITHUB_OUTPUT"')
+        self.assertNotEqual(command, run)
+        with tempfile.TemporaryDirectory() as tmp:
+            sums = []
+            for content in (None, "a", "a", "b"):
+                if content is not None:
+                    (Path(tmp) / ".cache/hart/map-imports").mkdir(parents=True, exist_ok=True)
+                    (Path(tmp) / ".cache/hart/map-imports/names.json").write_text(content)
+                sums.append(
+                    subprocess.run(["bash", "-c", command], cwd=tmp, capture_output=True, text=True, check=True).stdout
+                )
+        self.assertEqual(sums[1], sums[2])
+        self.assertEqual(len({sums[0], sums[1], sums[3]}), 3)
 
 
 if __name__ == "__main__":

@@ -94,7 +94,9 @@ class PrBody(unittest.TestCase):
     def test_the_docs_light_job_has_it_for_its_docs_and_light_paths(self) -> None:
         head, steps = split(jobs(WORKFLOW.read_text(encoding="utf-8"))["docs-light"])
         self.assertIn(BODY, [line.strip() for line in head])
-        self.assertTrue([s for s in steps if runs_agent_docs(s) and "docs_checks.sh" in "\n".join(s)])
+        # why: the docs path leaves the guards, agent-docs among them, to the guards job (lane L19 of ci-trim)
+        self.assertFalse([s for s in steps if runs_agent_docs(s) and "docs_checks.sh" in "\n".join(s)])
+        self.assertTrue([s for s in steps if "docs_checks.sh" in "\n".join(s)])
         self.assertTrue([s for s in steps if runs_agent_docs(s) and "light_checks.sh" in "\n".join(s)])
 
     def test_a_job_without_it_is_named(self) -> None:
