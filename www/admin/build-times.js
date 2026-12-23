@@ -61,7 +61,7 @@
     { series: null, pr: 3058, ts: "2026-12-22T16:40:08Z", why: "R82 ruling in the docs; no time moved" },
     { series: null, pr: 3057, ts: "2026-12-22T16:43:13Z", why: "timings log stays in the main checkout; cold or warm read from the real cache; no time moved" },
     { series: null, pr: 3061, ts: "2026-12-22T17:20:23Z", why: "make static logs cold or warm from its own scan caches; no time moved" },
-    { series: "pr-journey", pr: 3078, ts: "2026-12-22T19:23:15Z", why: "the journey page counts merged PRs from the first make ready to the merge; make land returns at the merge and a try counts only failed ones" },
+    { series: "pr-journey", pr: 3078, ts: "2026-12-22T19:23:15Z", why: "the speed page measures from the first make ready to the merge. A new try is counted only after a failed run or check" },
     { series: "panels-cold", pr: 3054, ts: "2026-12-22T15:58:26Z", why: "make panels draws the three-level panel once: cold 192 s to 54 s" },
     /* The older changes the fixed comparisons cut at (MARKS); a newer row of the same series is the cut. */
     { series: "ci-pr-full", pr: 2607, ts: "2026-12-14T18:41:24Z", why: "CI caches installed packages and warms the report cards cache" },
