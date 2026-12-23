@@ -44,7 +44,7 @@ The advisor's CI plan (2026-12-22 15:04) and the JOB 46 replay of test selection
 | L13b | Ship-process tests cut to fit the process (D1222-81c2): worktrees and sessions | process-engineer | #3102 | Merged |
 | L14 | Drop the rule that a change to a script of about 500 lines adds a test, its repeats and anything that enforces it (D1222-f54d) | process-engineer | #3095 | Merged |
 | L15 | Delete the 6 test methods that repeat their guards (D1222-c83c) | tool-fixer | | Queued |
-| L18 | Cut to fit, the L13 method (D1222-11ba): the heavy test files no lane touched; rulings enforcers kept by name; the four files PR #3090 changes go last | process-engineer | | Waiting on Mac capacity |
+| L18 | Cut to fit, the L13 method (D1222-11ba): the heavy test files no lane touched; rulings enforcers kept by name; the four files PR #3090 changes go last | process-engineer | #3110 | Merged; four files wait on #3090 |
 | L2b, L3b | Picker follow-ups and trusting gated records | | | Cancelled D1222-f722 |
 | L20 | Delete the test picker (D1222-f722, pick A): `changed_tests.py`, `make static TESTS=changed`, `needs_replay.py` and its reds list, with their tests; `green_tree.py` refuses gated records outright (no `TRUST_GATED`); main's push run stays the net after a gated PR | process-engineer | | PR open |
 
