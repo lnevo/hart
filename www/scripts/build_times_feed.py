@@ -51,7 +51,7 @@ FLOOR = "runs3-floor.txt"  # why: the day the cache has read back to; days befor
 JOB_CAP = 250  # why: one jobs call per run; keeps one invocation cheap, the cache carries over
 JOB_DAYS = 14
 # why: the CI changes the owner asked to see on the timeline; each affects only the series of the source named (lane L11)
-EVENT_PRS = {2773: "CI", 2782: "CI"}
+EVENT_PRS = {2773: "CI", 2782: "CI", 3120: "CI"}
 JOB_NAME = re.compile(r"check shard (\d)/3|guards$")
 # why: the other jobs of check.yml, by exact name, each its own series (the shards and guards keep their own ids above)
 CI_JOBS: dict[
