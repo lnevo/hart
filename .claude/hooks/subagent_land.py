@@ -10,7 +10,6 @@ import subagent_interp
 from shell_parse import SimpleCommand
 
 LAND_SCRIPTS = {"land.py", "takeover_ship.py"}  # why: takeover_ship.py runs land.py
-LAND_MODULES = {"land", "takeover_ship"}
 LAND_MAKE = (
     "land",
     "takeover",
@@ -20,6 +19,9 @@ LAND_MAKE = (
 LAND_WORD = re.compile(r"\b(land|takeover|takeover_ship|housekeeping)\b|--la")
 SCRIPT_WORDS = {"lanes.py": "takeover", "housekeeping.py": "run"}  # why: housekeeping.py run runs the batch --land
 ASSIGNMENT = re.compile(r"[A-Za-z_]\w*=")
+GOAL_VAR = re.compile(r"\.[\w.]*\s*[:+?!]*=(.*)", re.S)
+STDIN_MAKEFILE = re.compile(r"--file=-|--makefile=-|-[^-\s]*f-")
+FILE_OPTION = re.compile(r"--file|--makefile|-[^-\s]*f")
 MERGE_ENDPOINT = re.compile(r"/merge/?(?:\?.*)?$")
 UNSEEN_RUNNERS = {"eval", "source", "."}
 
@@ -49,6 +51,23 @@ def module(ops: list[str]) -> tuple[str, list[str]] | None:
     return None
 
 
+def goals(ops: list[str]) -> list[str]:
+    out: list[str] = []
+    for a in ops:
+        if a.startswith("-") or ASSIGNMENT.match(a):
+            continue
+        goal = GOAL_VAR.fullmatch(a)
+        out += goal.group(1).split() if goal else [a]
+    return out
+
+
+def reads_makefile(ops: list[str]) -> bool:
+    return any(
+        STDIN_MAKEFILE.fullmatch(a) or (FILE_OPTION.fullmatch(a) and ops[i + 1 : i + 2] == ["-"])
+        for i, a in enumerate(ops)
+    )
+
+
 def gh_merges(ops: list[str]) -> bool:
     if subagent_git.gh_words(ops) == ["pr", "merge"]:
         return True
@@ -69,13 +88,16 @@ def run_script(
     named = module(ops) if name.startswith("python") and at == -1 else None
     if named is not None:
         mod, ops = named
-        if mod != "runpy":
-            return mod.rsplit(".", 1)[-1] in LAND_MODULES
-        if not ops:
-            return False
-        if ops[0].rsplit(".", 1)[-1] in LAND_MODULES:
-            return True
-        at = 0
+        if mod == "runpy":
+            if not ops:
+                return False
+            mod, ops = ops[0], ops[1:]
+            if mod.endswith(".py") or "/" in mod:
+                ops, at = [mod, *ops], 0
+        if at != 0:
+            if cmd.from_input and "{}" in mod:
+                return unseen_lands(found, cmd, " ".join(cmd.words))
+            return mod.rsplit(".", 1)[-1] + ".py", ops
     if at is None or at < 0 or (cmd.from_input and "{}" in ops[at]):
         return unseen_lands(found, cmd, " ".join(cmd.words))
     return shell_parse.base(ops[at]), ops[at + 1 :]
@@ -94,8 +116,10 @@ def lands(found: Sequence[SimpleCommand], cmd: SimpleCommand) -> bool:
             return ran
         head, ops = ran
     if head in ("make", "gmake"):
-        targets = [a for a in ops if not a.startswith("-") and not ASSIGNMENT.match(a)]
+        targets = goals(ops)
         if any(a.split("-", 1)[0] in LAND_MAKE for a in targets):
+            return True
+        if reads_makefile(ops) and unseen_lands(found, cmd, " ".join(cmd.words)):
             return True
         hidden = cmd.from_input or cmd.input_unseen or any(re.search(r"[$`]", a) for a in targets)
         return bool(hidden) and unseen_lands(found, cmd, " ".join(targets))
@@ -103,7 +127,7 @@ def lands(found: Sequence[SimpleCommand], cmd: SimpleCommand) -> bool:
         return any(a.startswith("--la") for a in ops)
     if head == "gh":
         return gh_merges(ops)
-    return head in LAND_SCRIPTS or SCRIPT_WORDS.get(head, "") in ops
+    return head in LAND_SCRIPTS or (head in SCRIPT_WORDS and SCRIPT_WORDS[head] in ops)
 
 
 def land_problems(command: str, agent: str) -> Iterator[tuple[str, str]]:

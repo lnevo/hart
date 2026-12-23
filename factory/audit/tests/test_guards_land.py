@@ -123,6 +123,18 @@ GH_AND_MODULE_LANDS = (
     "python3 -um land 5",
     "python3 -W ignore -m factory.agent.takeover_ship x",
     "find . -name land.py -exec python3 {} 5 \\;",
+    "python3 -m lanes takeover x",
+    "python3 -m factory.agent.housekeeping run",
+    "python3 -m dependabot_batch --due --land",
+    "python3 -m runpy lanes takeover x",
+    "python3 -m runpy factory.agent.land 5",
+    "make .DEFAULT_GOAL=land PR=5",
+    "make .DEFAULT_GOAL:=takeover PROJECT=x",
+    "make -C /Users/x/hart .GOAL=land-wait PR=5",
+    "make -f - <<'EOF'\nall:\n\tpython3 factory/agent/land.py 5\nEOF",
+    "echo 'all: ; make land PR=5' | make -f -",
+    "make --file=- <<< 'all: ; python3 factory/agent/land.py 5'",
+    "printf 'all:\\n\\tmake land PR=5\\n' | make --makefile=- 2>/dev/null; true",
 )
 HARMLESS_STDIN = (
     "python3 - <<'EOF'\nprint(1)\nEOF",
@@ -132,6 +144,16 @@ HARMLESS_STDIN = (
     "cat factory/agent/lanes.py | python3 - status",
     "make $(echo test) TESTS=factory/audit/tests",
     "echo test | xargs make",
+    "make test -f Makefile",
+    "make -f - <<'EOF'\nall:\n\techo hi\nEOF",
+    "echo 'all: ; ls' | make -f -",
+    "make .DEFAULT_GOAL=test TESTS=x",
+    "python3 -m pytest -k land",
+    "python3 -m lanes status",
+    "python3 -m dependabot_batch --log",
+    "sed -i '' s/a/b/ x.txt",
+    'echo ""',
+    'printf "" > x',
 )
 
 
