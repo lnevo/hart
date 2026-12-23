@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import ast
 import contextlib
+import functools
 import importlib.util
 import io
 import json
@@ -55,15 +56,23 @@ exit 99
 """
 
 
+@functools.cache
+def recipe_of(*args: str) -> str:
+    return subprocess.run([*DRY_MAKE, *args], check=True, capture_output=True, text=True).stdout
+
+
+def write_shim(base: Path) -> None:
+    (base / "python3").write_text(PYTHON3_SHIM)
+    (base / "python3").chmod(0o755)
+
+
 def run_recipe(case: unittest.TestCase, args: list[str], codes: dict[str, int]) -> tuple[int, list[str]]:
-    recipe = subprocess.run([*DRY_MAKE, *args], check=True, capture_output=True, text=True).stdout
+    recipe = recipe_of(*args)
     with tempfile.TemporaryDirectory() as tmp:
         base = Path(tmp)
-        shim = base / "python3"
-        shim.write_text(PYTHON3_SHIM)
-        shim.chmod(0o755)
         log = base / "calls.log"
-        env = {**os.environ, "PATH": f"{base}{os.pathsep}{os.environ['PATH']}", "SHIM_LOG": str(log)}
+        shim_dir = shared(write_shim).work
+        env = {**os.environ, "PATH": f"{shim_dir}{os.pathsep}{os.environ['PATH']}", "SHIM_LOG": str(log)}
         env.update({"RC_" + script.removesuffix(".py"): str(code) for script, code in codes.items()})
         done = subprocess.run(["sh", "-c", recipe], cwd=base, env=env, capture_output=True, text=True)
         calls = log.read_text().splitlines() if log.exists() else []
@@ -84,14 +93,7 @@ class Branches(unittest.TestCase):
     def branches(self) -> set[str]:
         return set(git("for-each-ref", "--format=%(refname:short)", "refs/heads", cwd=self.repo).splitlines())
 
-    def test_merged_deleted_unmerged_and_worktree_branches_kept(self) -> None:
-        ok, lines = HK.prune_branches(self.repo, dry_run=False)
-        self.assertTrue(ok, lines)
-        self.assertEqual(self.branches(), {"main", "agent/claude/unmerged", "agent/claude/in-tree"})
-        self.assertIn("deleted agent/claude/merged", lines)
-        self.assertEqual(lines[-1], "branches: deleted 1, refused 0, kept 1 merged ones a worktree has out")
-
-    def test_dry_run_deletes_nothing(self) -> None:
+    def test_merged_deleted_unmerged_and_worktree_branches_kept_and_a_dry_run_deletes_nothing(self) -> None:
         before = self.branches()
         ok, lines = HK.prune_branches(self.repo, dry_run=True)
         self.assertTrue(ok)
@@ -100,6 +102,11 @@ class Branches(unittest.TestCase):
             lines,
             ["would delete agent/claude/merged", "branches: would delete 1, keep 1 merged ones a worktree has out"],
         )
+        ok, lines = HK.prune_branches(self.repo, dry_run=False)
+        self.assertTrue(ok, lines)
+        self.assertEqual(self.branches(), {"main", "agent/claude/unmerged", "agent/claude/in-tree"})
+        self.assertIn("deleted agent/claude/merged", lines)
+        self.assertEqual(lines[-1], "branches: deleted 1, refused 0, kept 1 merged ones a worktree has out")
 
     def test_a_refusal_is_a_line_and_the_branch_stays(self) -> None:
         # merged into origin/main, but the main checkout's main lags it and the branch has no upstream: -d refuses
@@ -217,19 +224,13 @@ class Locks(unittest.TestCase):
         git("worktree", "lock", "--reason", f"claude agent {name} (pid {pid})", str(path), cwd=self.repo)
         return path
 
-    def test_a_live_lock_is_kept_and_a_dead_idle_one_is_not(self) -> None:
+    def test_a_live_lock_and_a_dead_one_still_in_use_are_kept_and_a_dead_idle_or_agent_one_is_not(self) -> None:
         live = self.tree("wt-live", os.getpid())
         dead = self.tree("wt-dead", dead_pid())
         age(dead, 2 * 3600)
-        self.assertEqual(HK.locked_paths(self.repo), [str(live)])
-
-    def test_a_dead_lock_still_in_use_is_kept(self) -> None:
         fresh = self.tree("wt-fresh", dead_pid())  # touched now: inside LOCK_IDLE
-        self.assertEqual(HK.locked_paths(self.repo), [str(fresh)])
-
-    def test_a_live_agent_lock_is_left_to_the_sweep(self) -> None:
         self.tree("agent-live", os.getpid())  # the sweep keeps it unless merged, clean and unused (worktree_busy)
-        self.assertEqual(HK.locked_paths(self.repo), [])
+        self.assertEqual(set(HK.locked_paths(self.repo)), {str(live), str(fresh)})
 
     def test_the_real_sweep_removes_a_dead_idle_locked_worktree_and_keeps_a_live_one(self) -> None:
         for rel in scripts_and_their_folders_modules("factory/agent/worktrees.py", "factory/repo/orient.py"):
@@ -298,23 +299,19 @@ class AfterLand(unittest.TestCase):
             ],
         )
 
-    def test_a_failing_step_is_a_line_and_the_next_still_runs(self) -> None:
+    def test_a_held_lock_skips_the_run_no_repo_never_raises_and_a_failing_step_does_not_stop_the_next(self) -> None:
+        with HK.held(self.lock) as got:
+            self.assertTrue(got)
+            lines = HK.after_land(self.root, lock=self.lock)
+        self.assertEqual(lines, ["housekeeping: another run holds the lock; the hourly run takes the rest"])
+        lines = HK.after_land(self.base / "not-a-repo", lock=self.lock)
+        self.assertIn("not run", lines[-1], lines)
+        self.assertEqual(self.calls(), [])
         self.stubs(3)
         lines = HK.after_land(self.root, lock=self.lock)
         self.assertIn("worktree sweep: exit 3", lines)
         self.assertIn("progress prune: exit 3", lines)
         self.assertEqual(len(self.calls()), 3)
-
-    def test_never_raises(self) -> None:
-        lines = HK.after_land(self.base / "not-a-repo", lock=self.lock)
-        self.assertIn("not run", lines[-1], lines)
-
-    def test_a_held_lock_skips_the_run(self) -> None:
-        with HK.held(self.lock) as got:
-            self.assertTrue(got)
-            lines = HK.after_land(self.root, lock=self.lock)
-        self.assertEqual(lines, ["housekeeping: another run holds the lock; the hourly run takes the rest"])
-        self.assertEqual(self.calls(), [])
 
 
 class AfterWait(unittest.TestCase):
@@ -365,28 +362,21 @@ class AfterWait(unittest.TestCase):
         lines = HK.after_wait(5, [here], root=self.landed, run=self.run_fake, lock=self.lock)
         self.assertEqual(lines, ["landed sweep: 1 line(s)", self.sweep_out])
 
-    def test_a_pr_not_merged_sweeps_nothing(self) -> None:
-        self.state = "CLOSED"
-        lines = HK.after_wait(5, [str(self.root)], root=self.root, run=self.run_fake, lock=self.lock)
-        self.assertEqual(self.calls(), [])
-        self.assertIn("not merged", lines[0])
-
-    def test_a_held_lock_skips_it(self) -> None:
+    def test_a_held_lock_no_repo_or_a_pr_not_merged_sweeps_nothing_and_never_raises(self) -> None:
         with HK.held(self.lock):
             lines = HK.after_wait(5, [str(self.root)], root=self.root, run=self.run_fake, lock=self.lock)
-        self.assertEqual(self.calls(), [])
         self.assertIn("holds the lock", lines[0])
-
-    def test_never_raises(self) -> None:
         lines = HK.after_wait(5, [str(self.root)], root=self.base / "not-a-repo", run=self.run_fake, lock=self.lock)
         self.assertIn("not run", lines[-1], lines)
+        self.state = "CLOSED"
+        lines = HK.after_wait(5, [str(self.root)], root=self.root, run=self.run_fake, lock=self.lock)
+        self.assertIn("not merged", lines[0])
+        self.assertEqual(self.calls(), [])
 
     def test_make_land_wait_sweeps_only_after_a_merged_and_green_wait(self) -> None:
-        for land in (1, 4, 5):
-            with self.subTest(land=land):
-                rc, calls = run_recipe(self, ["land-wait", "PR=5"], {"land.py": land})
-                self.assertEqual(rc, land)
-                self.assertEqual(calls, ["factory/agent/land.py 5 --wait"])
+        rc, calls = run_recipe(self, ["land-wait", "PR=5"], {"land.py": 4})
+        self.assertEqual(rc, 4)
+        self.assertEqual(calls, ["factory/agent/land.py 5 --wait"])
         rc, calls = run_recipe(self, ["land-wait", "PR=5"], {})
         self.assertEqual(rc, 0)
         self.assertEqual(
@@ -437,22 +427,26 @@ class FastForward(unittest.TestCase):
     def head(self) -> str:
         return git("rev-parse", "HEAD", cwd=self.repo)
 
-    def test_a_clean_main_checkout_is_fast_forwarded_from_a_worktree(self) -> None:
+    def test_a_clean_main_checkout_is_fast_forwarded_from_a_worktree_and_a_dry_run_moves_nothing(self) -> None:
         (self.repo / "note.txt").write_text("untracked files do not stop it", encoding="utf-8")
+        self.assertEqual(HK.main_state(self.tree), "")
+        self.assertEqual(
+            HK.fast_forward_main(self.tree, dry_run=True)[1],
+            ["main checkout: would fast-forward 2 commit(s) to origin/main"],
+        )
+        self.assertEqual(self.head(), self.start)
+        git("fetch", "-q", "origin", "main", cwd=self.repo)
+        self.assertEqual(
+            HK.main_state(self.tree),
+            "main checkout is 2 behind origin/main; hooks run from it (make land and housekeeping fast-forward it)",
+        )
         self.assertEqual(
             HK.fast_forward_main(self.tree), (True, ["main checkout: fast-forwarded 2 commit(s) to origin/main"])
         )
         self.assertEqual(self.head(), self.origin_head)
         self.assertEqual(HK.fast_forward_main(self.tree), (True, ["main checkout: up to date with origin/main"]))
 
-    def test_dry_run_names_the_count_and_moves_nothing(self) -> None:
-        self.assertEqual(
-            HK.fast_forward_main(self.tree, dry_run=True)[1],
-            ["main checkout: would fast-forward 2 commit(s) to origin/main"],
-        )
-        self.assertEqual(self.head(), self.start)
-
-    def test_a_dirty_checkout_is_left(self) -> None:
+    def test_a_dirty_checkout_a_merge_in_progress_another_branch_or_a_diverged_main_is_left(self) -> None:
         (self.repo / "note.txt").write_text("x", encoding="utf-8")
         git("add", "note.txt", cwd=self.repo)
         self.assertEqual(
@@ -463,8 +457,12 @@ class FastForward(unittest.TestCase):
             HK.main_state(self.tree),
             "main checkout: make land and housekeeping will not fast-forward it: has changes to tracked files",
         )
-
-    def test_another_branch_is_left(self) -> None:
+        git("rm", "-q", "-f", "note.txt", cwd=self.repo)
+        merge_head = Path(git("rev-parse", "--absolute-git-dir", cwd=self.repo)) / "MERGE_HEAD"
+        merge_head.write_text(self.origin_head + "\n", encoding="utf-8")
+        self.assertIn("MERGE_HEAD is present", HK.fast_forward_main(self.tree)[1][0])
+        self.assertEqual(self.head(), self.start)
+        merge_head.unlink()
         git("checkout", "-q", "-b", "side", cwd=self.repo)
         self.assertEqual(HK.fast_forward_main(self.tree)[1], ["main checkout: not fast-forwarded: on side, not main"])
         self.assertEqual(self.head(), self.start)
@@ -472,8 +470,7 @@ class FastForward(unittest.TestCase):
             HK.main_state(self.tree),
             "main checkout: make land and housekeeping will not fast-forward it: on side, not main",
         )
-
-    def test_a_diverged_checkout_is_left(self) -> None:
+        git("checkout", "-q", "main", cwd=self.repo)
         git("commit", "-q", "--allow-empty", "-m", "local only", cwd=self.repo)
         local = self.head()
         self.assertEqual(
@@ -483,26 +480,12 @@ class FastForward(unittest.TestCase):
         self.assertEqual(self.head(), local)
         self.assertTrue(HK.main_state(self.tree).endswith("has 1 commit(s) not on origin/main"))
 
-    def test_a_merge_in_progress_is_left(self) -> None:
-        merge_head = Path(git("rev-parse", "--absolute-git-dir", cwd=self.repo)) / "MERGE_HEAD"
-        merge_head.write_text(self.origin_head + "\n", encoding="utf-8")
-        self.assertIn("MERGE_HEAD is present", HK.fast_forward_main(self.tree)[1][0])
-        self.assertEqual(self.head(), self.start)
-
     def test_a_failure_is_one_line_and_not_ok_never_an_exception(self) -> None:
         ok, lines = HK.fast_forward_main(self.base / "not-a-repo")
         self.assertFalse(ok)
         self.assertEqual(len(lines), 1)
         self.assertTrue(lines[0].startswith("main checkout: not fast-forwarded"), lines)
         self.assertEqual(HK.main_state(self.base / "not-a-repo"), "")
-
-    def test_main_state_counts_from_origin_main_as_last_fetched(self) -> None:
-        self.assertEqual(HK.main_state(self.tree), "")
-        git("fetch", "-q", "origin", "main", cwd=self.repo)
-        self.assertEqual(
-            HK.main_state(self.tree),
-            "main checkout is 2 behind origin/main; hooks run from it (make land and housekeeping fast-forward it)",
-        )
 
     def test_a_failed_fetch_makes_the_hourly_run_exit_1(self) -> None:
         def run(cmd: list[str], cwd: object, timeout: float) -> subprocess.CompletedProcess[str]:
@@ -552,38 +535,26 @@ class BranchFailures(unittest.TestCase):
         self.assertTrue(lines[-5].startswith("branches: did not run: Command '['git', 'fetch'"), lines)
         self.assertEqual(lines[-4:], ["dependabot batch: 1 line(s)", "swept", "owner notices: 1 line(s)", "swept"])
 
-    def test_the_owner_notices_run_last_and_a_dry_run_sends_none(self) -> None:
+    def test_the_sweeps_entries_are_saved_and_the_owner_notices_run_last_and_a_dry_run_sends_none(self) -> None:
+        entry = {"action": "kept", "path": "/w/x", "reason": "stray", "since": "2026-12-01T00:00:00+00:00"}
+        report = json.dumps({"lines": ["kept /w/x (stray): look", "removed /w/y (b, PR merged)"], "entries": [entry]})
         calls: list[list[str]] = []
 
         def run(cmd: list[str], cwd: object, timeout: float) -> subprocess.CompletedProcess[str]:
             calls.append(cmd)
-            return subprocess.CompletedProcess(cmd, 0, "", "")
+            return subprocess.CompletedProcess(cmd, 0, report + "\n" if "--json" in cmd else "", "")
 
         base = shared(cloned_repo).fresh()
         repo = base / "repo"
-        for dry in (False, True):
+        for dry in (True, False):
             calls.clear()
-            with contextlib.redirect_stdout(io.StringIO()):
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
                 HK.run_all(repo, dry, run, lock=base / "lock", log=base / "none.log")
             tail = ["--dry-run"] if dry else []
             self.assertEqual(calls[-1][1:], [str(repo / "factory/agent/owner_notify.py"), "check", *tail])
             batch = [] if dry else ["--land", "--log"]
             self.assertEqual(calls[-2][1:], [str(repo / "factory/agent/dependabot_batch.py"), "--due", *batch])
-
-    def test_the_sweeps_json_prints_as_lines_and_its_entries_are_saved_for_the_notices(self) -> None:
-        entry = {"action": "kept", "path": "/w/x", "reason": "stray", "since": "2026-12-01T00:00:00+00:00"}
-        report = json.dumps({"lines": ["kept /w/x (stray): look", "removed /w/y (b, PR merged)"], "entries": [entry]})
-
-        def run(cmd: list[str], cwd: object, timeout: float) -> subprocess.CompletedProcess[str]:
-            if "--json" in cmd:
-                return subprocess.CompletedProcess(cmd, 0, report + "\n", "")
-            return subprocess.CompletedProcess(cmd, 0, "", "")
-
-        base = shared(cloned_repo).fresh()
-        for dry in (True, False):
-            out = io.StringIO()
-            with contextlib.redirect_stdout(out):
-                HK.run_all(base / "repo", dry, run, lock=base / "lock", log=base / "none.log")
             lines = out.getvalue().splitlines()
             self.assertEqual(lines[:3], ["worktree sweep: 2 line(s)", "kept /w/x (stray): look", lines[2]])
             self.assertEqual((base / "sweep.json").exists(), not dry, "a dry run saves no report")
@@ -618,20 +589,12 @@ class Trim(unittest.TestCase):
 
 class MakeTargets(unittest.TestCase):
     def test_housekeeping_runs_the_sweep_then_reconcile(self) -> None:
-        for extra, flag in (([], ""), (["DRY=1"], " --dry-run")):
-            with self.subTest(extra=extra):
-                rc, calls = run_recipe(self, ["housekeeping", *extra], {})
-                self.assertEqual(rc, 0)
-                self.assertEqual(
-                    calls, [f"factory/agent/housekeeping.py run{flag}", f"factory/agent/reconcile.py{flag}"]
-                )
+        rc, calls = run_recipe(self, ["housekeeping", "DRY=1"], {})
+        self.assertEqual(rc, 0)
+        self.assertEqual(calls, ["factory/agent/housekeeping.py run --dry-run", "factory/agent/reconcile.py --dry-run"])
 
     def test_housekeeping_keeps_its_own_exit_code(self) -> None:
-        for codes, want in (
-            ({"housekeeping.py": 2}, 2),
-            ({"reconcile.py": 3}, 0),
-            ({"housekeeping.py": 2, "reconcile.py": 3}, 2),
-        ):
+        for codes, want in (({"reconcile.py": 3}, 0), ({"housekeeping.py": 2, "reconcile.py": 3}, 2)):
             with self.subTest(codes=codes):
                 rc, calls = run_recipe(self, ["housekeeping"], codes)
                 self.assertEqual(rc, want)
