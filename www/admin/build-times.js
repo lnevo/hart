@@ -103,7 +103,8 @@
   /* When the changes the fixed comparisons cut at merged (UTC). */
   const MARKS = {
     2607: "2026-12-14T18:41:24Z", 2626: "2026-12-14T19:50:19Z", 2726: "2026-12-18T08:30:29Z", 2773: "2026-12-19T04:54:56Z",
-    2782: "2026-12-19T06:20:39Z", 2887: "2026-12-20T05:29:35Z", 2935: "2026-12-21T14:26:18Z", 2941: "2026-12-21T16:39:48Z"
+    2782: "2026-12-19T06:20:39Z", 2887: "2026-12-20T05:29:35Z", 2935: "2026-12-21T14:26:18Z", 2941: "2026-12-21T16:39:48Z",
+    3120: "2026-12-23T01:11:43Z"
   };
   /* From #2935 on, main pushes mix runs that ran the checks with runs that reused an earlier pass (76 to 147 s), so a main
      point after it joins a figure only when the feed tags it "ran" (third value). Until the tag exists the series stops at #2935. */

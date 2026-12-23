@@ -1859,6 +1859,16 @@ const STATION_SERIES = {
 const CLEAN_MS = Date.parse(BT.CLEAN_START);
 /* A figure counts from the clean start or from the latest change that moved its series (BT.CUTS), whichever is later. */
 const since = (id, kind) => BT.figure(id, kind);
+/* Stop 5 in Cold with no cold run in range: says so, and gives the last cold run before the range from the feed (never a made-up number).
+   Returns "" when the cache is not cold or the series has no earlier cold point. */
+function coldGap(to) {
+  if (traceState.cache !== "cold") return "";
+  const c = BT.cutFor("ci-pr-full-cold"), s = BT.series("ci-pr-full-cold");
+  const edge = Math.min(to == null ? Infinity : to, c ? Date.parse(c.ts) : Infinity);
+  const last = s ? s.points.filter(p => Date.parse(p[0]) < edge).sort((a, b) => a[0].localeCompare(b[0])).pop() : null;
+  const pre = c ? "no cold run since #" + c.pr : "no cold run";
+  return last ? `${pre}; last cold ${mss(last[1])} on ${dayLabel(Date.parse(last[0]))} ${hhmm(Date.parse(last[0]))} UTC` : pre;
+}
 /* "warm since #2969 13 s · n 9": the change it counts from, its median and its n; "few runs" under BT.MIN_N. */
 const timed = (name, x) => x ? [name, x.since ? "since #" + x.since : "", `${secs(x.median)} · n ${x.n}${x.n < BT.MIN_N ? " (few runs)" : ""}`].filter(Boolean).join(" ") : `${name} no runs yet`;
 const SINCE_ROWS = "since " + BT.CLEAN_LABEL + ", or the change a row names";
@@ -1881,7 +1891,7 @@ function stationDefs() {
     { id: "push", mp: "Stop 4", name: "Send and open request", lines: [timed("gate step", gate), "push and PR open not timed"], title: "MP 4 · Push, gate, PR", what: "The last steps of make ready: push, the gate and opening the PR · since " + BT.CLEAN_LABEL, rows: [
       srow("gate step", "The golden gate step of make ready, the run's own seconds.", gate),
       srow("push", "Pushing the branch.", null), srow("PR open", "Opening the pull request.", null)] },
-    { id: "gh", mp: "Stop 5", name: "Checks on the request", lines: [timed("PR full", prFull), timed("CodeQL", codeql)], title: "MP 5 · GitHub PR checks", what: "GitHub · wall time of each PR run, full path · since " + BT.CLEAN_LABEL, rows: [
+    { id: "gh", mp: "Stop 5", name: "Checks on the request", lines: [prFull || !coldGap() ? timed("PR full", prFull) : "PR full: " + coldGap(), timed("CodeQL", codeql)], title: "MP 5 · GitHub PR checks", what: "GitHub · wall time of each PR run, full path · since " + BT.CLEAN_LABEL, rows: [
       srow("PR checks, full path", "Whole run, start to finish.", prFull), srow("guards job", "The guards job of the run.", guards),
       srow("slowest shard", "The slowest of the three test shards in each run.", shard),
       srow("CodeQL", "The CodeQL scan, which runs beside the other jobs.", codeql), srow("queue wait", "Time before the first job starts, all paths.", queue)] },
@@ -1922,6 +1932,8 @@ function tracePeriods() {
   const P = (name, from, to, prs, when) => ({ name, from, to, info: (when || dates(from, to)) + (prs ? " · " + prs : "") });
   return [
     P("Current", CLEAN_MS, Infinity, "", "the latest runs, since " + BT.CLEAN_LABEL + ", or the change that last moved a step"),
+    P("After ci-trim", M(3120), Date.now(), "", "runs from 23 Dec, from #3120 on"),
+    P("Before ci-trim", M(2941), M(3120) - 1, "", "runs from 21 to 23 Dec, from #2941 to just before #3120"),
     P("After solving the drawing once per run", M(2887), M(2935) - 1, "", "runs from 20 to 21 Dec"),
     P("After saving setup between runs and splitting the work three ways", M(2626), M(2782) - 1, "", "runs from 14 to 19 Dec"),
     P("Before the fixes: the slowest days", Date.parse("2026-12-11T00:00:00Z"), M(2607) - 1, "", "runs from 11 to 14 Dec")
@@ -2156,7 +2168,7 @@ function renderTrace() {
     }
     mine.forEach(o => { bars += `<i class="ec-bar ec-ov" style="left:${pct(o.s0)};width:${pct(o.l)}" title="Current, ${esc(o.name)}: ${mss(o.s0)} to ${mss(o.s0 + o.l)}${o.s && o.s.detail ? ". " + esc(o.s.detail) : ""}"></i>`; });
     const none = r.kind === "none";
-    html += `<div class="ec-row ${r.kind}${r.par ? " parallel" : ""}${r.first ? " first" : ""}${cols}" role="row" data-r="${ri}">${cell("ec-mp", esc(r.mp))}<b class="ec-c ec-name" role="cell">${esc(r.name)}</b>${cell("ec-num", r.s0 == null ? "" : mss(r.s0))}${cell("ec-num", r.l == null ? (per && none ? `<span class="ec-only">${r.few ? "too few runs" : "no runs yet"}</span>` : "") : mss(r.l))}${num}<div class="ec-track" role="cell">${bars}</div></div>`;
+    html += `<div class="ec-row ${r.kind}${r.par ? " parallel" : ""}${r.first ? " first" : ""}${cols}" role="row" data-r="${ri}">${cell("ec-mp", esc(r.mp))}<b class="ec-c ec-name" role="cell">${esc(r.name)}</b>${cell("ec-num", r.s0 == null ? "" : mss(r.s0))}${cell("ec-num", r.l == null ? (per && none ? `<span class="ec-only">${r.few ? "too few runs" : (r.step === "github" && coldGap(per.to)) || "no runs yet"}</span>` : "") : mss(r.l))}${num}<div class="ec-track" role="cell">${bars}</div></div>`;
   });
   chart.style.setProperty("--ec-step", pct(300));
   chart.innerHTML = html;
@@ -2372,9 +2384,11 @@ function tileFigure(tile) {
   return { few: !!(r && r.few), cur: r && r.x ? { secs: r.x.median, n: r.x.n, worked: !!r.x.worked } : null, cmp: cmpFigure(cmp, step), cmpInfo: cmp };
 }
 function renderStationControls() {
+  const periods0 = tracePeriods();
   const btnHtml = b => {
     const f = tileFigure(b.id), c = f.cmpInfo;
-    const what = !f.cur ? (f.few ? "too few runs to say" : "no runs yet") : (f.cur.worked ? "worked out from the other steps" : `typical, from ${f.cur.n} runs`);
+    const gap = !f.cur && b.id === "gh" ? coldGap(periods0[Number(traceState.pick.slice(1))].to) : "";
+    const what = !f.cur ? (gap || (f.few ? "too few runs to say" : "no runs yet")) : (f.cur.worked ? "worked out from the other steps" : `typical, from ${f.cur.n} runs`);
     let vs = "";
     const diff = d => d === 0 ? "same as Current" : zs(Math.abs(d)) + (d > 0 ? " longer" : " shorter") + " than Current";
     if (c) vs = !f.cmp ? '<span class="st-vs is-none">Current: no figure</span>' : !f.cur ? `<span class="st-vs">Current ${zs(f.cmp.secs)}</span>` : `<span class="st-vs">Current ${zs(f.cmp.secs)}<b>${diff(f.cur.secs - f.cmp.secs)}</b></span>`;
@@ -2675,8 +2689,8 @@ function renderTimeline() {
   ((BT.feed() && BT.feed().events) || []).forEach(e => {
     const t = Date.parse(e.ts);
     if (t < d0 || t > now) return;
-    const x = L + ((t - d0) / DAY_MS) * step;
-    out += `<line x1="${x.toFixed(1)}" y1="${TOP}" x2="${x.toFixed(1)}" y2="${TOP + PLOT}" stroke="var(--danger)" stroke-width="1.5" stroke-dasharray="6 4"/><text x="${(x + 4).toFixed(1)}" y="${TOP + 11}" fill="var(--danger-text)" font-family="var(--font-mono)" font-weight="700" font-size="11.5"><title>${esc(e.label)} · affects ${esc(e.affects || "all")} series only</title>#${esc(e.pr)}</text>`;
+    const x = L + ((t - d0) / DAY_MS) * step, named = !String(e.label).startsWith("#");
+    out += `<line x1="${x.toFixed(1)}" y1="${TOP}" x2="${x.toFixed(1)}" y2="${TOP + PLOT}" stroke="var(--danger)" stroke-width="1.5" stroke-dasharray="6 4"/><text x="${(x + (named && x > R - 90 ? -4 : 4)).toFixed(1)}" y="${TOP + (named ? 26 : 11)}"${named && x > R - 90 ? ' text-anchor="end"' : ""} fill="var(--danger-text)" font-family="var(--font-mono)" font-weight="700" font-size="11.5"><title>${esc(e.label)} · affects ${esc(e.affects || "all")} series only</title>${named ? esc(e.label) : "#" + esc(e.pr)}</text>`;
   });
   /* The legend and the n per day. */
   lines.forEach((l, i) => {
@@ -2909,7 +2923,7 @@ html:root[data-theme=dark]{--chart-label-ink:var(--hq-06161a);--chart-line:var(-
 .ec-row.parallel :is(.ec-mp,.ec-name,.ec-only){color:var(--text)}
 html[data-theme=dark] .ec-row.parallel{background:transparent;box-shadow:inset 4px 0 var(--info)}
 .ec-row.first{border-top:1px solid var(--info-text)}
-.ec-only{white-space:nowrap;font:11px var(--font-mono);color:var(--text-muted)}
+.ec-only{white-space:normal;font:11px var(--font-mono);color:var(--text-muted)}
 .ec-key{display:flex;flex-wrap:wrap;gap:6px 18px;list-style:none;margin:0 0 6px;padding:0;font-size:13px;color:var(--text-soft)}
 .ec-key li{display:flex;align-items:center;gap:7px}
 .ec-key .ec-bar{position:static;width:26px;margin:0;height:10px}

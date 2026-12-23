@@ -52,6 +52,8 @@ JOB_CAP = 250  # why: one jobs call per run; keeps one invocation cheap, the cac
 JOB_DAYS = 14
 # why: the CI changes the owner asked to see on the timeline; each affects only the series of the source named (lane L11)
 EVENT_PRS = {2773: "CI", 2782: "CI", 3120: "CI"}
+# why: a marker the owner named; its chart label is this, not the PR title
+EVENT_LABELS = {3120: "ci-trim done"}
 JOB_NAME = re.compile(r"check shard (\d)/3|guards$")
 # why: the other jobs of check.yml, by exact name, each its own series (the shards and guards keep their own ids above)
 CI_JOBS: dict[
@@ -345,7 +347,7 @@ def merged_events() -> list[dict]:
                 {
                     "ts": info["merged_at"],
                     "pr": pr_number,
-                    "label": f"#{pr_number} {info.get('title', '')}".strip(),
+                    "label": EVENT_LABELS.get(pr_number) or f"#{pr_number} {info.get('title', '')}".strip(),
                     "affects": affects,
                 }
             )
@@ -762,7 +764,14 @@ def scope_of(sid: str) -> str | None:
 
 
 def with_affects(events: list[dict]) -> list[dict]:
-    return [{**e, "affects": EVENT_PRS.get(int(e.get("pr") or 0), e.get("affects", ""))} for e in events]
+    return [
+        {
+            **e,
+            "affects": EVENT_PRS.get(int(e.get("pr") or 0), e.get("affects", "")),
+            "label": EVENT_LABELS.get(int(e.get("pr") or 0), e.get("label", "")),
+        }
+        for e in events
+    ]
 
 
 # why: lane H2; series the build-times page reads by id; their labels are the id in words
