@@ -287,3 +287,14 @@ class WaitsAndStationSteps(unittest.TestCase):
             "docs-checks", ({"docs-checks": old}, {}), ({"docs-checks": new}, {}), {}, "2026-12-01T00:00:00Z"
         )
         self.assertEqual(entry["points"], [old[0], new[0]])
+
+    def test_a_branch_name_holding_localhost_is_dropped_from_a_point_and_the_rest_stays(self) -> None:
+        # why: the published tree may not name local hosts; no other test covers scrub()
+        points = [
+            ["2026-12-15T00:00:00Z", 30, "cold", 7, "abc", "fix-localhost-run"],
+            ["2026-12-16T00:00:00Z", 20, "warm"],
+        ]
+        self.assertEqual(
+            feed.scrub(points),
+            [["2026-12-15T00:00:00Z", 30, "cold", 7, "abc", None], ["2026-12-16T00:00:00Z", 20, "warm"]],
+        )
