@@ -288,6 +288,21 @@ class SignalsCheck(unittest.TestCase):
     def test_stale_fails(self) -> None:
         self.assertEqual(self.run_with({"signals": [], "unplaced": []}), 1)  # layers.load reads it too
 
+    def test_stale_then_current_in_a_fresh_interpreter(self) -> None:
+        # why: only a fresh interpreter first imports the schematic modules inside run_with's patched folder
+        import subprocess
+
+        if not (self.bs.pd.REPO / "external/model-railroad-skills/plugins/schematic-maps/bin/schematic").exists():
+            self.skipTest("no schematic plugin")
+        cls = f"{Path(__file__).stem}.SignalsCheck"
+        run = subprocess.run(
+            [sys.executable, "-m", "unittest", "-q", f"{cls}.test_stale_fails", f"{cls}.test_current_passes"],
+            cwd=Path(__file__).parent,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(run.returncode, 0, run.stderr[-1500:])
+
     def test_a_solve_that_cannot_read_its_own_output_stops_clearly(self) -> None:
         # the staging band is solved, and the solve reads signals.json, which build_signals writes
         with mock.patch.object(self.bs.sdm, "staging_band", side_effect=ValueError("Expecting value: line 1")):
