@@ -1,5 +1,6 @@
 """Per-step CI times in the build-times feed (JOB 26)."""
 
+import json
 import sys
 import tempfile
 import unittest
@@ -13,6 +14,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("www/scripts")
 import build_times_feed as feed  # noqa: E402
+import build_times_steps as steps  # noqa: E402
 
 PIN = "3d3c42e5aac5ba805825da76410c181273ba90b1"
 
@@ -41,6 +43,10 @@ def payload() -> dict:
 
 
 class Steps(unittest.TestCase):
+    def test_a_job_keeps_its_step_seconds_without_the_run_word_or_the_pin(self) -> None:
+        job = payload()["jobs"][0]
+        self.assertEqual(steps.slim_steps(job), [["actions/checkout", 6], ["the checks step", 158]])
+
     def test_the_jobs_call_stores_the_steps_beside_the_ones_tag_run_reads(self) -> None:
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(feed, "CACHE", Path(tmp)):
             with mock.patch.object(feed, "gh", return_value=payload()) as gh:
@@ -49,6 +55,29 @@ class Steps(unittest.TestCase):
             self.assertEqual(gh.call_count, 1)  # why: one jobs call per run, as before
         self.assertEqual(jobs[0][5], [["actions/checkout", 6], ["the checks step", 158]])
         self.assertEqual(feed.tag_run(jobs), ("full", "warm"))
+
+    def test_a_run_table_names_the_job_without_its_groups_and_skips_old_cache_files(self) -> None:
+        jobs = [["check shard 2/3: audit tests", "a", "b", "success", [], [["the checks step", 158]]]]
+        run = {"id": 7, "updated_at": "2026-12-21T18:03:00Z"}
+        self.assertEqual(
+            steps.run_table(run, jobs),
+            {"id": 7, "t": run["updated_at"], "s": {"check shard 2/3 | the checks step": 158}},
+        )
+        self.assertIsNone(steps.run_table(run, [["guards", "a", "b", "success", []]]))  # why: a jobs2 file from before
+
+    def test_the_summary_is_the_median_of_the_newest_twenty_runs_slowest_first(self) -> None:
+        runs = [{"id": i, "t": f"2026-12-{i:02d}T00:00:00Z", "s": {"a | x": i, "b | y": 100}} for i in range(1, 26)]
+        got = steps.summary(runs[:10], runs[10:])
+        self.assertEqual((got["runs"], got["from"], got["to"]), (20, "2026-12-06T00:00:00Z", "2026-12-25T00:00:00Z"))
+        self.assertEqual(got["rows"], [["b", "y", 100, 20], ["a", "x", 15.5, 20]])
+        self.assertIsNone(steps.summary([], []))
+
+    def test_an_earlier_feed_keeps_its_runs_and_a_missing_one_gives_none(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "build-times.json"
+            self.assertEqual(steps.earlier(out), [])
+            out.write_text(json.dumps({"ci_steps": {"per_run": [{"id": 1, "t": "t", "s": {}}]}}), encoding="utf-8")
+            self.assertEqual(steps.earlier(out), [{"id": 1, "t": "t", "s": {}}])
 
 
 if __name__ == "__main__":
