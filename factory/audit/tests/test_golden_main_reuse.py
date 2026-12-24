@@ -5,6 +5,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -113,6 +114,35 @@ class AncestorReuseTest(unittest.TestCase):
         self.assertEqual("", old)
         shutil.rmtree(self.gate.cache)
         self.assertEqual("", G.from_ancestor(self.repo, base, self.build, self.gate, S.Contract())[1])
+
+
+class GateTriggerTest(unittest.TestCase):
+    def runs(self, *paths: str) -> bool:
+        contract = S.default_contract()
+        return G.needs_build(paths, S.contract_build(contract).steps, contract)
+
+    def test_a_data_csv_runs_golden_and_its_panels_outputs_are_not_compared(self) -> None:
+        self.assertTrue(self.runs("jmri/layouts/hart/data/x.csv"))
+        with mock.patch.object(S, "site_view_outputs", return_value=[]):
+            self.assertEqual([*S.PUBLICATIONS, *S.PARKED], S.output_paths(ROOT))
+
+    def test_the_site_inputs_cover_a_schematic_build_script_so_it_runs_golden(self) -> None:
+        self.assertTrue(self.runs("jmri/build/schematic/build_masts.py"))
+
+    def test_a_factory_agent_script_alone_does_not_run_golden(self) -> None:
+        self.assertFalse(self.runs("factory/agent/x.py"))
+
+    def test_a_note_under_no_input_does_not_run_golden(self) -> None:
+        self.assertFalse(self.runs("wiki/x.md", "factory/audit/y.py"))
+
+    def test_parked_ctc_alone_runs_golden(self) -> None:
+        self.assertTrue(self.runs(S.PARKED[0] + "/x.xml"))
+
+    def test_the_hart_contract_names_no_panels_build_fallback_or_gate(self) -> None:
+        contract = S.read_contract(ROOT / S.GOLDEN_TOML)
+        self.assertNotIn("panels", [s.name for s in S.contract_build(contract).steps])
+        self.assertNotIn("panels", dict(contract.inputs))
+        self.assertFalse(hasattr(contract, "fallback"))
 
 
 if __name__ == "__main__":
