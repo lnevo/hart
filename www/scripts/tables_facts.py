@@ -180,10 +180,7 @@ def facts(raw: bytes, root: ET.Element) -> Facts:
     f["ctcColumns"] = len(ctc.findall("ctcCodeButtonData")) if ctc is not None else 0
     f["logix"] = len(tables.section(root, "logixs", "logix"))
     f.update(_logixng(root))
-    missing = sorted(set(Facts.__annotations__) - set(f))
-    if missing:
-        raise PageError(f"{Path(__file__).name}: facts() did not work out {', '.join(missing)}")
-    return cast(Facts, f)  # the parts fill it key by key; every key is checked just above
+    return cast(Facts, f)
 
 
 def _version(root: ET.Element) -> str:

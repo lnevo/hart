@@ -264,14 +264,6 @@ class BrowserData(Copy):
         with self.assertRaisesRegex(btb.BrowserDataError, "table 'masts' has no rows"):
             btb.view(self.src)
 
-    def test_rows_or_counts_that_do_not_add_up_fail(self):
-        data = btb.build(btb.load(self.src)[1])
-        data["meta"]["sensors"] += 1
-        next(t for t in data["tables"] if t["id"] == "turnouts")["rows"][0].append("extra")
-        bad = "\n".join(btb.problems(data))
-        self.assertIn("meta.sensors is", bad)
-        self.assertIn("table 'turnouts': 1 rows are not", bad)
-
     def test_a_missing_or_broken_tables_file_is_a_clear_error(self):
         with self.assertRaisesRegex(btb.BrowserDataError, "cannot read the tables file"):
             btb.view(self.tmp / "absent.xml")

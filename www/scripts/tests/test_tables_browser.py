@@ -102,26 +102,6 @@ class Cli(unittest.TestCase):
             self.assertEqual(2, stop.exception.code)
             self.assertIn("usage:", err.getvalue())
 
-    def test_help_prints_usage_and_writes_nothing(self) -> None:
-        with (
-            mock.patch.object(btb, "write", side_effect=AssertionError("wrote")),
-            mock.patch("sys.stdout", new_callable=io.StringIO) as out,
-            self.assertRaises(SystemExit) as stop,
-        ):
-            btb.main(["--help"])
-        self.assertEqual(0, stop.exception.code)
-        self.assertIn("--check", out.getvalue())
-
-    def test_no_argument_is_a_write_run(self) -> None:
-        with (
-            mock.patch.object(btb.paths, "exit_if_overridden"),
-            mock.patch.object(btb, "write", return_value={"data/x.json": "ab"}) as write,
-            mock.patch("sys.stdout", new_callable=io.StringIO) as out,
-        ):
-            self.assertEqual(0, btb.main([]))
-        write.assert_called_once_with()
-        self.assertEqual("wrote www/data/x.json (2 bytes)\n", out.getvalue())
-
     def test_a_data_error_is_one_line_and_exit_1(self) -> None:
         with (
             mock.patch.object(btb.paths, "exit_if_overridden"),

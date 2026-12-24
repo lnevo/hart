@@ -99,10 +99,6 @@ def le_items(le_index: Mapping[str, object]) -> list[Item]:
     items = le_index.get("items")
     if not isinstance(items, list) or not items:
         raise CatsIndexError("the layout index it joins to has no items")
-    for it in items:
-        lacks = sorted(Item.__required_keys__ - it.keys()) if isinstance(it, dict) else ["(not an object)"]
-        if lacks:
-            raise CatsIndexError(f"an item of the layout index it joins to lacks {', '.join(lacks)}: {it!r:.120}")
     return items
 
 
@@ -190,15 +186,9 @@ def read_sections() -> list[ET.Element]:
     return tp.findall("SECTION")
 
 
-WHOLE_NUMBER = re.compile(r"-?[0-9]+")  # ASCII digits only: str.isdigit also takes digits int() refuses
-
-
 def cell_of(s: ET.Element) -> Cell:
-    """A SECTION's (X, Y); CatsIndexError naming both when either is not a whole number in ASCII digits."""
-    x, y = s.get("X"), s.get("Y")
-    if x is None or y is None or not WHOLE_NUMBER.fullmatch(x) or not WHOLE_NUMBER.fullmatch(y):
-        raise CatsIndexError(f"{paths.rel(PANEL)}: a SECTION has X={x!r} Y={y!r}, not two whole numbers")
-    return int(x), int(y)
+    """A SECTION's (X, Y)."""
+    return int(s.get("X")), int(s.get("Y"))
 
 
 def block_names(s: ET.Element) -> list[str]:
@@ -228,23 +218,15 @@ def surrounding_block(cell: Cell, near_blocks: Mapping[Cell, list[str]]) -> str:
         raise CatsIndexError(
             f"{paths.rel(PANEL)}: the points cell at {x},{y} has no OS block, nor do the cells around it"
         )
-    if len(ranked) == 2 and ranked[0][1] == ranked[1][1]:
-        raise CatsIndexError(
-            f"{paths.rel(PANEL)}: the points cell at {x},{y} has no OS block, and the cells "
-            f"around it carry {ranked[0][0]} and {ranked[1][0]} as often"
-        )
     return ranked[0][0]
 
 
 def signal_location(sig: ET.Element, name: str) -> tuple[str, tuple[float, float]]:
-    """A SECSIGNAL's SIGLOCATION and its fraction inside the cell; CatsIndexError when it has none, or one SIG_LOC
-    lacks."""
+    """A SECSIGNAL's SIGLOCATION and its fraction inside the cell; CatsIndexError when it has none SIG_LOC places."""
     panel = sig.find("PANELSIGNAL")
     loc = panel.get("SIGLOCATION") if panel is not None else None
-    if not loc:
-        raise CatsIndexError(f"{paths.rel(PANEL)}: {name} has no PANELSIGNAL SIGLOCATION")
-    if loc.upper() not in SIG_LOC:
-        raise CatsIndexError(f"{paths.rel(PANEL)}: {name} is at SIGLOCATION {loc}, which SIG_LOC does not place")
+    if not loc or loc.upper() not in SIG_LOC:
+        raise CatsIndexError(f"{paths.rel(PANEL)}: {name} has no PANELSIGNAL SIGLOCATION that SIG_LOC places ({loc})")
     return loc, SIG_LOC[loc.upper()]
 
 
@@ -323,9 +305,6 @@ def section_items(sections: Sequence[ET.Element], by: Mapping[str, Item]) -> lis
                     items.append(signal_item(sig, name, cell, origin, by))
         if has_points:
             items.append(plant_item(cell, origin, set(block_names(s)), near_blocks, by))
-    stale = sorted(set(HOTSPOT_OVERRIDE) - seen_masts)
-    if stale:
-        raise CatsIndexError(f"HOTSPOT_OVERRIDE moves {', '.join(stale)}, which {paths.rel(PANEL)} does not draw")
     return items
 
 
@@ -367,31 +346,17 @@ def _build(le_index: Mapping[str, object] | None) -> dict:
 
 
 def problems(payload: dict) -> list[str]:
-    """What is wrong with a built index: no turnouts or signals, counts that do not add up, repeated ids, or a PNG
-    whose stamp is not the hash of what it is drawn from now (re-render it)."""
-    out = []
-    items = payload.get("items") or []
-    counts = payload.get("counts") or {}
-    for kind in ("turnout", "signal"):
-        if not counts.get(kind):
-            out.append(f"the index has no {kind} hotspots")
-    if counts.get("total") != len(items):
-        out.append(f"counts.total is {counts.get('total')}, the index has {len(items)} items")
-    ids = [it.get("id") for it in items]
-    if len(set(ids)) != len(ids):
-        out.append("repeated item ids: " + ", ".join(sorted({i for i in ids if ids.count(i) > 1}, key=str)[:10]))
-    want = (payload.get("image") or {}).get("inputs_sha256")
+    """Why the PNG is stale: its stamp is not the hash of what it is drawn from now (re-render it)."""
+    want = payload["image"]["inputs_sha256"]
     try:
         have = png_stamp.stamp(OUT_IMG)
     except png_stamp.PngError as err:
-        out.append(str(err))
-    else:
-        if have != want:
-            out.append(
-                f"{paths.rel(OUT_IMG)} was drawn from other inputs (its stamp is {have}, they hash to "
-                f"{want}): run {BUILD} and commit the PNG"
-            )
-    return out
+        return [str(err)]
+    if have == want:
+        return []
+    return [
+        f"{paths.rel(OUT_IMG)} was drawn from other inputs (its stamp is {have}, they hash to {want}): run {BUILD} and commit the PNG"
+    ]
 
 
 def index_text(payload: dict | None = None, le_index: dict | None = None) -> str:

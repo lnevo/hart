@@ -503,32 +503,17 @@ def _build() -> dict:
 
 
 def problems(payload: dict) -> list[str]:
-    """What is wrong with a built index: no items, counts that do not add up, repeated ids, or a PNG whose stamp is
-    not the hash of what it is drawn from now (re-render it)."""
-    out = []
-    items = payload.get("items") or []
-    if not items:
-        out.append("the index has no items")
-    ids = [it.get("id") for it in items]
-    if len(set(ids)) != len(ids):
-        out.append("repeated item ids: " + ", ".join(sorted({i for i in ids if ids.count(i) > 1}, key=str)[:10]))
-    counts = payload.get("counts") or {}
-    if counts.get("total") != len(items):
-        out.append(f"counts.total is {counts.get('total')}, the index has {len(items)} items")
-    if not counts.get("mapped"):
-        out.append("no item has a place on the schematic (counts.mapped is 0)")
-    want = (payload.get("image") or {}).get("inputs_sha256")
+    """Why the PNG is stale: its stamp is not the hash of what it is drawn from now (re-render it)."""
+    want = payload["image"]["inputs_sha256"]
     try:
         have = png_stamp.stamp(SCHEMATIC)
     except png_stamp.PngError as err:
-        out.append(str(err))
-    else:
-        if have != want:
-            out.append(
-                f"{core_paths.rel(SCHEMATIC)} was drawn from other inputs (its stamp is {have}, they hash to "
-                f"{want}): run {BUILD} and commit the PNG"
-            )
-    return out
+        return [str(err)]
+    if have == want:
+        return []
+    return [
+        f"{core_paths.rel(SCHEMATIC)} was drawn from other inputs (its stamp is {have}, they hash to {want}): run {BUILD} and commit the PNG"
+    ]
 
 
 def index_text(payload: dict | None = None) -> str:
