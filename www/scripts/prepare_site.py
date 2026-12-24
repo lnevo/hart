@@ -120,9 +120,8 @@ from portal_search_index import (  # noqa: E402,F401
 )
 
 
-pipeline_map = site_views.pipeline_map  # loaded once, by site_views ("factory/repo/build_pipeline_map.py")
-# Files the site publishes that are built here from their sources instead of committed (ADR-036): the pipeline map
-# page and the generated JSON (site_views.VIEWS), each site path with the builder that returns its checked text or
+# Files the site publishes that are built here from their sources instead of committed (ADR-036): the generated JSON
+# (site_views.VIEWS), each site path with the builder that returns its checked text or
 # raises one of site_views.ERRORS.
 BUILT_PAGES = site_views.VIEWS
 # Build scripts, the owner's review desk, and pages that only work at the layout (localhost tools,
@@ -514,7 +513,6 @@ def _prepare(args: argparse.Namespace) -> int:
         return 4
     portal_common.SITE_URL = args.site_url.rstrip("/") + "/"
     reuse_facts(not args.full)
-    site_views.pipeline_map.IMPORTS_LANE.reuse(not args.full)
     dest = Path(args.dest).resolve()
     if _unsafe_dest(dest):
         print(f"Refusing to replace {dest}: it is the repo, the portal, or a parent of one.", file=sys.stderr)

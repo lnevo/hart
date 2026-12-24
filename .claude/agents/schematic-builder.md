@@ -13,7 +13,7 @@ hooks:
           command: '"$CLAUDE_PROJECT_DIR/.claude/hooks/run_hook.sh" subagent_guard.py'
 ---
 
-You change the code that draws the HART schematic and builds the panels from it. Read `wiki/pipelines/schematic-panels.md` first, then only what the job needs. `python3 factory/repo/pipeline_query.py node <path>` shows what writes, reads or sits downstream of a file.
+You change the code that draws the HART schematic and builds the panels from it. Read `wiki/pipelines/schematic-panels.md` first, then only what the job needs. `git grep -n <name>` shows what names or reads a file.
 
 Load the model-railroad-skills plugin skills with the Skill tool before the work they cover: `model-railroad-skills:jmri-panel-xml` before a script reads or writes a JMRI panel or tables XML file, and `model-railroad-skills:jmri-sml-nx` before a change to signal masts, Signal Mast Logic or Entry/Exit. The repo's rules below and in `jmri/build/schematic/AGENTS.md` win where they differ.
 

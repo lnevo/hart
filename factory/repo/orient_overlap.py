@@ -9,7 +9,7 @@ but not on origin/main's first-parent line, so a merge commit brought it in (a b
 sits on that line and is read). With no origin/main the commits are not compared and one note says so.
 
 A path changed in two or more places is a clash, unless git gives it a merge driver of the repo's own through
-.gitattributes (`git check-attr merge`, read in the main checkout: union, pipeline-map): those merge by themselves
+.gitattributes (`git check-attr merge`, read in the main checkout: union, toml-entries, csv-rows): those merge by themselves
 and are listed apart as auto-merges. A clash whose places are all branches of one session's lanes (one lane prefix,
 see lane) is listed apart too, one line per prefix: a session's own lanes merge in its own order.
 
@@ -176,7 +176,7 @@ def tree_changes(tree: TreeLike, line: set[str] | None) -> set[str] | None:
 
 
 def drivers(root: str | Path, paths: Iterable[str]) -> set[str]:
-    """The paths that .gitattributes gives a merge driver of the repo's own (union, pipeline-map, ...)."""
+    """The paths that .gitattributes gives a merge driver of the repo's own (union, toml-entries, csv-rows)."""
     wanted = sorted(set(paths))
     if not wanted:
         return set()

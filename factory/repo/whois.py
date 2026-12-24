@@ -1,5 +1,5 @@
 #!/usr/bin/env hart-python
-"""make whois FILE=<path>, lane P-L26 of wiki/projects/process-reset.md; the map desc says what it prints."""
+"""make whois FILE=<path>, lane P-L26 of wiki/projects/process-reset.md; DESCRIPTION says what it prints."""
 
 from __future__ import annotations
 
@@ -24,18 +24,16 @@ import agent_docs_map  # noqa: E402
 import manifest  # noqa: E402
 import orient  # noqa: E402
 import orient_overlap  # noqa: E402
-import pipeline_query  # noqa: E402
 
 ROOT: Path = hartlib.root.REPO_ROOT
 AGENTS_DIR = Path(".claude/agents")
 GUARDS_SH = "factory/ci/guards.sh"
-FOLDER_LIMIT = 12
 FOLDER_WORD = re.compile(r"(?<![\w./-])((?:[\w.-]+/)+)(?![\w*-]|\.\w)")
 FILE_WORD = re.compile(r"(?<![\w./*-])((?:[\w.-]+/)*[\w*-][\w.*-]*\.\w+|[A-Z][a-z]+file)(?![\w/*-])")
 READ_ONLY = re.compile(r"^\s*Read-only\b")
 FALLBACK = "no other named agent owns"
 DESCRIPTION = (
-    "Who works on a repo path (claims, worktrees, open PRs), what writes and reads it (the pipeline map), its "
+    "Who works on a repo path (claims, worktrees, open PRs), its "
     "AGENTS.md and owning agent, and the checks.toml steps that read it, so where a new check on it goes."
 )
 
@@ -53,6 +51,23 @@ class CheckHit:
     how: str
     pattern: str
     guard: bool
+
+
+def normalise(name: str, root: Path = ROOT) -> str:
+    """A repo-relative path; lexical, since the worktree's media/ and ops/car-cards/ are symlinks out of the checkout."""
+    name = name.strip()
+    if not name:
+        raise ValueError("empty path")
+    if os.path.isabs(name):
+        full = os.path.normpath(name)
+    elif os.path.lexists(root / name) or not os.path.exists(name):
+        full = os.path.normpath(root / name)
+    else:
+        full = os.path.normpath(os.path.abspath(name))
+    rel = os.path.relpath(full, root)
+    if rel == ".." or rel.startswith(".." + os.sep):
+        raise ValueError(f"{name} is outside the repo {root}")
+    return Path(rel).as_posix()
 
 
 def under(path: str, prefix: str) -> bool:
@@ -149,33 +164,6 @@ def prs_part(path: str, prs: list[dict] | str | None) -> list[str]:
     if isinstance(prs, str):
         return [f"Open PRs: not checked ({prs})"]
     return ["Open PRs touching it:", *(pr_lines(prs, path) or ["  none"])]
-
-
-def box_lines(g: pipeline_query.Graph, nid: str, heading: str) -> list[str]:
-    text, _ = pipeline_query.cmd_node(g, argparse.Namespace(name=nid))
-    return [heading, *(f"  {line}" for line in text.splitlines())]
-
-
-def pipeline_part(g: pipeline_query.Graph, path: str) -> tuple[list[str], str]:
-    try:
-        nid = g.resolve(path)
-    except pipeline_query.QueryError:
-        nid = ""
-    if nid:
-        return box_lines(g, nid, "Pipeline (its map box):"), str(g.nodes[nid].get("domain", ""))
-    inside = sorted(i for p, i in g.by_path.items() if under(p, path) and p != path)
-    if inside:
-        out = [f"Pipeline: no box for {path}; {len(inside)} box(es) inside it:"]
-        out += [f"  {pipeline_query.line(g.nodes[i])}" for i in inside[:FOLDER_LIMIT]]
-        if len(inside) > FOLDER_LIMIT:
-            out.append(f"  and {len(inside) - FOLDER_LIMIT} more: python3 factory/repo/pipeline_query.py find {path}")
-        domains = {str(g.nodes[i].get("domain", "")) for i in inside}
-        return out, domains.pop() if len(domains) == 1 else ""
-    above = next((g.by_path[f] for f in folders_above(path) if f in g.by_path), "")
-    if above:
-        heading = f"Pipeline: no box for {path}; the box of the folder above it stands for it:"
-        return box_lines(g, above, heading), str(g.nodes[above].get("domain", ""))
-    return [f"Pipeline: no map box for {path}, in it or above it (factory/pipeline/map/ declares none)"], ""
 
 
 def agents_docs(path: str, root: Path = ROOT) -> list[str]:
@@ -279,7 +267,7 @@ def check_hits(decls: dict[str, tuple[manifest.Declared, ...]], path: str, guard
     return sorted(out, key=lambda h: (HOW_ORDER.index(h.how), -len(h.pattern), h.job))
 
 
-def checks_part(path: str, domain: str, root: Path = ROOT) -> list[str]:
+def checks_part(path: str, root: Path = ROOT) -> list[str]:
     try:
         decls = manifest.declarations()
     except manifest.ManifestError as err:
@@ -296,37 +284,32 @@ def checks_part(path: str, domain: str, root: Path = ROOT) -> list[str]:
         out.append(f"  note: guards not read ({guards})")
     specific = [h for h in hits if h.how in SPECIFIC]
     globs = [h for h in hits if h.how == "a glob covers it"]
-    lane = f" in lane {domain!r}" if domain else ""
     if specific:
         named = ", ".join(h.job + (" (a guard)" if h.guard else "") for h in specific[:3])
         out.append(f"A new check on it: beside {named}, the steps that name it or its folder")
     elif globs:
         out.append(
             f"A new check on it: only scanners read it ({', '.join(h.job for h in globs[:3])}); a rule of one of "
-            f"theirs goes in it, any other in a new [[step]] of factory/pipeline/checks.toml{lane}"
+            "theirs goes in it, any other in a new [[step]] of factory/pipeline/checks.toml"
         )
     else:
-        out.append(
-            f"A new check on it: a new [[step]] in factory/pipeline/checks.toml{lane} (its header lists the fields)"
-        )
+        out.append("A new check on it: a new [[step]] in factory/pipeline/checks.toml (its header lists the fields)")
     out.append("  checks.toml and guards.sh are files other sessions own: the coordinate skill says how to change them")
     return out
 
 
-def report(path: str, offline: bool, graph: pipeline_query.Graph) -> list[str]:
+def report(path: str, offline: bool) -> list[str]:
     with ThreadPoolExecutor(max_workers=2) as pool:
         prs = None if offline else pool.submit(orient.open_prs)
         claims = claims_part(path)
         pr_result = None if prs is None else prs.result()
-    pipe, domain = pipeline_part(graph, path)
     here = "" if (ROOT / path).exists() else " (not in this checkout)"
     return [
         f"whois {path}{here}",
         *claims,
         *prs_part(path, pr_result),
-        *pipe,
         *rules_part(path),
-        *checks_part(path, domain),
+        *checks_part(path),
     ]
 
 
@@ -336,12 +319,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--offline", action="store_true", help="skip gh (open PRs)")
     args = ap.parse_args(argv)
     try:
-        graph = pipeline_query.Graph(pipeline_query.load_graph(pipeline_query.BUILD.GRAPH))
-        path = graph.normalise(args.path)
-    except pipeline_query.QueryError as err:
+        path = normalise(args.path)
+    except ValueError as err:
         print(f"whois: {err}", file=sys.stderr)
         return 2
-    print("\n".join(report(path, args.offline, graph)))
+    print("\n".join(report(path, args.offline)))
     return 0
 
 

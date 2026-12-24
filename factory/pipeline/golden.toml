@@ -151,14 +151,29 @@ name = "source-names"
 paths = ["site/assets/gallery/thumbs/**", "site/assets/search/assets-gallery-thumbs-*"]
 source = ["www/data/gallery.json"]
 
+# source: the pipeline map page and its share card left the site (D1224-4213): their removal follows site_views.py and
+# the card image; the sitemap lists every page, so it may differ when the PR's diff touches any www page.
+[[kind]]
+name = "source"
+paths = ["site/library/pipeline-map.html", "outputs/www/library/pipeline-map.html"]
+source = ["www/scripts/site_views.py"]
+
+[[kind]]
+name = "source"
+paths = ["site/assets/share/thumbs/library-pipeline-map.jpg"]
+source = ["www/assets/share/library-pipeline-map.jpg"]
+
+[[kind]]
+name = "source"
+paths = ["site/sitemap.xml", "site/sitemap/index.html"]
+source = ["www/**/*.html"]
+
 # names: photos and other pass-through files, by name and count only (D1213-3c44).
 [[kind]]
 name = "names"
 paths = [
   "site/**/*.jpg", "site/**/*.jpeg", "site/**/*.png", "site/**/*.webp", "site/**/*.gif", "site/**/*.pdf",
   "site/**/*.mp4", "package/**/*.jpg", "package/**/*.jpeg", "package/**/*.png", "package/**/*.pdf",
-  # why: the pipeline map page draws the repo's own files, so every split or move changes it by design; make site-data checks it
-  "site/library/pipeline-map.html", "outputs/www/library/pipeline-map.html",
 ]
 
 # fingerprint: the drawing fingerprint publish_draft.py writes holds one hash per drawing input (inputs) and per

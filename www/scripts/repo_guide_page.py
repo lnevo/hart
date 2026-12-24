@@ -76,8 +76,7 @@ FOLDERS = {
     ),
     "factory": (
         True,
-        "The tools that check and run this repository: the checks, the CI jobs, the pipeline map, the "
-        "status portal and the repo tools.",
+        "The tools that check and run this repository: the checks, the CI jobs, the status portal and the repo tools.",
     ),
     "external": (True, "The {n} submodules, and the STS data folder."),
     "wiki": (
