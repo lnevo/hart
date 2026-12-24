@@ -45,9 +45,9 @@ SHOWN_FUNCTION = "appearanceToLcosAspect"  # the signal colour to aspect functio
 CODE_ROWS = 25  # rows the code area holds: (630 - 46 - 24) px at 22 px a row
 
 
-def shown_lines(src: list[str], name: str, rows: int = CODE_ROWS) -> tuple[int, int]:
-    """The 1-based first and last line shown of C function `name`: from its doc comment to its closing brace, cut
-    to the `rows` the code area holds. CardError when the function is not defined once."""
+def function_lines(src: list[str], name: str) -> tuple[int, int]:
+    """The 1-based first and last line of C function `name` in `src`: from the doc comment just above its definition
+    to the brace that closes it at the start of a line. Raises CardError when the function is not there once."""
     heads = [
         i
         for i, line in enumerate(src)
@@ -65,13 +65,25 @@ def shown_lines(src: list[str], name: str, rows: int = CODE_ROWS) -> tuple[int, 
     end = next((i for i in range(heads[0], len(src)) if src[i].startswith("}")), None)
     if end is None:
         raise CardError(f"ai-electronics: {name}() in {BRIDGE_SOURCE} has no closing brace at the start of a line")
-    return first + 1, min(end + 1, first + rows)
+    return first + 1, end + 1
+
+
+def shown_lines(src: list[str], name: str, rows: int = CODE_ROWS) -> tuple[int, int]:
+    """function_lines of `name`, cut to the `rows` the code area holds: a longer function runs off the bottom edge,
+    as it would in an editor, instead of drawing under the status bar."""
+    first, last = function_lines(src, name)
+    return first, min(last, first + rows - 1)
 
 
 def ai_electronics():
     """ai-electronics: lines of external/lcos-bridge/lcos_mqtt_bridge.cpp (the signal colour to
     aspect function) drawn as an editor view. Needs the lcos-bridge submodule."""
-    src = (REPO / BRIDGE_SOURCE).read_text(encoding="utf-8").splitlines()
+    path = REPO / BRIDGE_SOURCE
+    if not path.is_file():
+        raise CardError(
+            f"ai-electronics: {BRIDGE_SOURCE} is missing; run git submodule update --init external/lcos-bridge"
+        )
+    src = path.read_text(encoding="utf-8").splitlines()
     first, last = shown_lines(src, SHOWN_FUNCTION)
     at = next(n for n in range(first, last + 1) if SHOWN_FUNCTION in src[n - 1])  # the cursor, on the definition
     rows = "".join(

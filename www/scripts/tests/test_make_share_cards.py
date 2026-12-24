@@ -14,7 +14,6 @@ import hartlib.root  # noqa: E402
 SCRIPTS = hartlib.root.REPO_ROOT / "www/scripts"
 hartlib.root.use("www/scripts")
 import make_share_cards as gen  # noqa: E402
-from share_card_recipes import composites, editor_view, opspro  # noqa: E402
 import share_cards  # noqa: E402
 from share_card_recipes import CardError  # noqa: E402
 
@@ -42,6 +41,10 @@ class Recipes(unittest.TestCase):
             )
             self.assertEqual((done.returncode, done.stdout.strip()), (0, str(len(gen.CARDS))), done.stderr)
 
+    def test_captured_sources_are_in_the_repo(self):
+        for name in ("panel-frame.png", "track-scale-weighed.png"):
+            self.assertTrue((gen.SOURCES / name).is_file(), name)
+
 
 class Drawing(unittest.TestCase):
     def _sheet(self, *rows):
@@ -52,16 +55,24 @@ class Drawing(unittest.TestCase):
             ImageDraw.Draw(im).rectangle((100, y, 300, y + 3), fill="black")
         return im
 
+    def test_station_crop_keeps_a_drawing_clear_of_the_window(self):
+        out = gen._crop_drawing(self._sheet(120, 160), (0, 50, 400, 250), "sheet", pad=10)
+        self.assertEqual(out.size, (221, 64))
+
     def test_station_crop_stops_when_a_heading_reaches_the_window_top(self):
         with self.assertRaises(CardError):
-            composites._crop_drawing(self._sheet(52, 120), (0, 50, 400, 250), "sheet")
+            gen._crop_drawing(self._sheet(52, 120), (0, 50, 400, 250), "sheet")
 
     def test_station_crop_stops_when_the_drawing_runs_past_the_window_bottom(self):
         with self.assertRaises(CardError):
-            composites._crop_drawing(self._sheet(120, 248), (0, 50, 400, 250), "sheet")
+            gen._crop_drawing(self._sheet(120, 248), (0, 50, 400, 250), "sheet")
+
+    def test_station_crop_stops_on_a_blank_window(self):
+        with self.assertRaises(CardError):
+            gen._crop_drawing(self._sheet(), (0, 50, 400, 250), "sheet")
 
     def test_route_map_names_every_station_in_the_plan(self):
-        svg = opspro._jfn_svg()
+        svg = gen._jfn_svg()
         for name in (
             "West Staging",
             "Carrow",
@@ -81,17 +92,17 @@ class Drawing(unittest.TestCase):
             self.assertIn(">" + name + "<", svg)
 
     def test_code_colouring_keeps_a_pointer_assignment_as_code(self):
-        self.assertIn("<span class=c>", editor_view._highlight(" * Red→Stop"))
-        line = editor_view._highlight("    *aspect_out = (byte)SIGNAL_STOP;")
+        self.assertIn("<span class=c>", gen._highlight(" * Red→Stop"))
+        line = gen._highlight("    *aspect_out = (byte)SIGNAL_STOP;")
         self.assertNotIn("<span class=c>", line)
         self.assertIn("<span class=K>SIGNAL_STOP</span>", line)
 
     def test_code_colouring_escapes_markup(self):
-        self.assertIn("&lt;", editor_view._highlight("if (a < b) {"))
+        self.assertIn("&lt;", gen._highlight("if (a < b) {"))
 
-    def test_station_crop_stops_on_a_blank_window(self):
-        with self.assertRaises(CardError):
-            composites._crop_drawing(self._sheet(), (0, 50, 400, 250), "sheet")
+
+if __name__ == "__main__":
+    unittest.main()
 
 
 class ExamRunTitleTest(unittest.TestCase):
@@ -179,7 +190,7 @@ class BuiltViews(unittest.TestCase):
             mock.patch.object(gen, "_chrome", return_value="chrome"),
             mock.patch.object(gen.subprocess, "run"),
             mock.patch("PIL.Image.open"),
-            self.assertRaisesRegex(CardError, "'blocks' has no entries"),
+            self.assertRaisesRegex(gen.ShareCardError, "'blocks' has no entries"),
         ):
             gen.shot("http://x/behind/wiring.html")
 
@@ -187,7 +198,7 @@ class BuiltViews(unittest.TestCase):
 class MainExitTest(unittest.TestCase):
     def test_a_card_error_exits_with_its_message(self):
         name = next(iter(gen.CARDS))
-        boom = mock.Mock(side_effect=CardError("Google Chrome not found"))
+        boom = mock.Mock(side_effect=gen.ShareCardError("Google Chrome not found"))
         with (
             mock.patch.dict(gen.CARDS, {name: boom}),
             mock.patch.object(gen, "serving"),
@@ -197,7 +208,3 @@ class MainExitTest(unittest.TestCase):
         ):
             self.assertEqual(gen.main(), 1)
         self.assertIn("make_share_cards: Google Chrome not found", err.getvalue())
-
-
-if __name__ == "__main__":
-    unittest.main()

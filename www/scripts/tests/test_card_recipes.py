@@ -1,6 +1,7 @@
-"""The share-card recipes' guards that no card drawn on this repo reaches: the composites' document steps and the
-page figures' checks."""
+"""The share-card recipes' pure parts: the bridge function found by name, the roster rows, the paperwork forms, the
+composites' document steps and their errors."""
 
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -14,10 +15,11 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("www/scripts")
-import make_share_cards  # noqa: E402,F401  (loads the kit before the recipes, as the package does)
+import make_share_cards  # noqa: E402  (loads the kit before the recipes, as the package does)
+from share_card_recipes.editor_view import SHOWN_FUNCTION, function_lines, shown_lines  # noqa: E402
 from share_card_recipes import CardError  # noqa: E402
-from share_card_recipes import composites, editor_view, forms, page_figures, panel_image  # noqa: E402
-
+from share_card_recipes.panel_image import ROSTER_PAGE, RosterRow, roster_picks, roster_rows  # noqa: E402
+from share_card_recipes import composites, forms, page_figures  # noqa: E402
 
 SOURCE = """#include "x.h"
 static bool helper(void);
@@ -38,29 +40,94 @@ static bool helper(void) { return true; }
 
 class FunctionLines(unittest.TestCase):
     def test_doc_comment_to_closing_brace(self) -> None:
-        self.assertEqual(editor_view.shown_lines(SOURCE, editor_view.SHOWN_FUNCTION), (4, 12))
+        self.assertEqual(function_lines(SOURCE, SHOWN_FUNCTION), (4, 12))
 
     def test_lines_move_with_the_source(self) -> None:
-        self.assertEqual(editor_view.shown_lines(["// new line", ""] + SOURCE, editor_view.SHOWN_FUNCTION), (6, 14))
+        self.assertEqual(function_lines(["// new line", ""] + SOURCE, SHOWN_FUNCTION), (6, 14))
 
     def test_a_function_without_a_doc_comment_starts_at_its_definition(self) -> None:
-        self.assertEqual(editor_view.shown_lines(SOURCE[6:], editor_view.SHOWN_FUNCTION), (1, 6))
+        self.assertEqual(function_lines(SOURCE[6:], SHOWN_FUNCTION), (1, 6))
 
     def test_missing_function_is_a_card_error(self) -> None:
         with self.assertRaisesRegex(CardError, "0 times"):
-            editor_view.shown_lines(SOURCE, "noSuchFunction")
+            function_lines(SOURCE, "noSuchFunction")
 
     def test_unclosed_function_is_a_card_error(self) -> None:
         with self.assertRaisesRegex(CardError, "no closing brace"):
-            editor_view.shown_lines(SOURCE[:9], editor_view.SHOWN_FUNCTION)
+            function_lines(SOURCE[:9], SHOWN_FUNCTION)
 
 
 class ShownLines(unittest.TestCase):
     def test_a_function_longer_than_the_code_area_is_cut_at_its_last_row(self):
-        self.assertEqual(editor_view.shown_lines(SOURCE, editor_view.SHOWN_FUNCTION, rows=5), (4, 8))
+        self.assertEqual(shown_lines(SOURCE, SHOWN_FUNCTION, rows=5), (4, 8))
 
     def test_a_function_that_fits_is_shown_whole(self):
-        self.assertEqual(editor_view.shown_lines(SOURCE, editor_view.SHOWN_FUNCTION, rows=25), (4, 12))
+        self.assertEqual(shown_lines(SOURCE, SHOWN_FUNCTION, rows=25), (4, 12))
+
+
+PICKS = [
+    RosterRow("turnout", "Switch 1"),
+    RosterRow("signal", "Mast 2L"),
+    RosterRow("signal", "Mast 4RA"),
+    RosterRow("occupancy", "OS Switch 3"),
+]
+
+
+class RosterRows(unittest.TestCase):
+    def test_every_row_drawn_in_order(self) -> None:
+        items = [{"kind": k, "publicName": n, "cp": "CP 1", "hardware": "<LCC>"} for k, n in PICKS]
+        html = roster_rows(items, PICKS)
+        self.assertEqual(html.count("<tr>"), len(PICKS))
+        self.assertIn("&lt;LCC&gt;", html)
+        self.assertLess(html.index("Switch 1"), html.index("OS Switch 3"))
+
+    def test_missing_rows_are_named(self) -> None:
+        with self.assertRaisesRegex(CardError, "no signal Mast 2L, signal Mast 4RA"):
+            roster_rows([{"kind": k, "publicName": n} for k, n in PICKS if k != "signal"], PICKS)
+
+
+class RosterPicks(unittest.TestCase):
+    """The roster card's rows, from its share-cards.json entry."""
+
+    def cards(self, rows) -> dict[str, dict]:
+        return {ROSTER_PAGE: {"image": "assets/share/roster-index.jpg", "rows": rows}}
+
+    def test_the_repo_entry_has_rows(self) -> None:
+        picks = roster_picks()
+        self.assertTrue(picks)
+        self.assertTrue(all(isinstance(p, RosterRow) for p in picks))
+
+    def test_rows_come_back_in_file_order(self) -> None:
+        rows = [{"kind": "signal", "name": "Mast 2L"}, {"kind": "turnout", "name": "Switch 1"}]
+        self.assertEqual(
+            roster_picks(self.cards(rows)), [RosterRow("signal", "Mast 2L"), RosterRow("turnout", "Switch 1")]
+        )
+
+    def test_a_missing_card_is_a_card_error(self) -> None:
+        with self.assertRaisesRegex(CardError, f"{ROSTER_PAGE}: no such card"):
+            roster_picks({})
+
+    def test_missing_or_empty_rows_are_a_card_error(self) -> None:
+        for cards in ({ROSTER_PAGE: {"image": "x"}}, self.cards([]), self.cards({"kind": "turnout"})):
+            with self.subTest(cards=cards), self.assertRaisesRegex(CardError, 'no "rows" list'):
+                roster_picks(cards)
+
+    def test_a_bad_row_is_named_by_its_number(self) -> None:
+        for bad in (
+            {"kind": "turnout"},
+            {"kind": "turnout", "name": ""},
+            {"kind": "turnout", "name": "S", "x": 1},
+            ["turnout", "Switch 1"],
+            {"kind": 3, "name": "Switch 1"},
+        ):
+            rows = [{"kind": "turnout", "name": "Switch 1"}, bad]
+            with self.subTest(bad=bad), self.assertRaisesRegex(CardError, "row 2 is .*, not a kind and a name"):
+                roster_picks(self.cards(rows))
+
+    def test_a_row_given_twice_is_a_card_error(self) -> None:
+        rows = [{"kind": "turnout", "name": "Switch 1"}] * 2
+        with self.assertRaisesRegex(CardError, "row 2 gives turnout Switch 1 twice"):
+            roster_picks(self.cards(rows))
 
 
 class PaperworkForms(unittest.TestCase):
@@ -79,7 +146,7 @@ class PaperworkForms(unittest.TestCase):
         self._write('<style>\nbody{a:1}\n.b{c:2}\n</style>\n<div>\n<img src="{site}play/x.svg"></div>\n')
         self.assertEqual(
             forms.form("x", "http://s/www/"),
-            ('<div>\n<img src="http://s/www/play/x.svg"></div>', "body{a:1}\n.b{c:2}\n"),
+            forms.Form('<div>\n<img src="http://s/www/play/x.svg"></div>', "body{a:1}\n.b{c:2}\n"),
         )
 
     def test_a_missing_form_is_named(self) -> None:
@@ -97,13 +164,25 @@ class PaperworkForms(unittest.TestCase):
                 forms.form("x", "")
 
 
-class RosterCard(unittest.TestCase):
-    def test_a_missing_card_is_a_card_error(self) -> None:
+class PaperworkCards(unittest.TestCase):
+    def test_every_form_card_draws_its_own_page(self) -> None:
+        drawn: dict[str, tuple[str, str]] = {}
         with (
-            mock.patch.object(panel_image.share_cards, "load", return_value={}),
-            self.assertRaisesRegex(CardError, f"{panel_image.ROSTER_PAGE}: no such card"),
+            mock.patch.object(make_share_cards, "draw", side_effect=lambda n, b, s: drawn.setdefault(n, (b, s))),
+            mock.patch.object(make_share_cards, "card", side_effect=lambda im: im),
+            mock.patch.object(make_share_cards, "_site", "http://s/www/"),
         ):
-            panel_image.roster()
+            for name, recipe in (
+                ("ap-exam", forms.ap_exam),
+                ("ap-exam-run", forms.ap_exam_run),
+                ("play-neville", forms.play_neville),
+            ):
+                recipe()
+                body, style = drawn[name]
+                self.assertTrue(body.startswith('<div class="desk">'), name)
+                self.assertIn("Special+Elite", style)
+                self.assertNotIn("{site}", body)
+        self.assertIn('src="http://s/www/play/neville.svg"', drawn["play-neville"][0])
 
 
 class TrackPlanFigures(unittest.TestCase):
@@ -162,8 +241,31 @@ class QuickLook(unittest.TestCase):
         ):
             composites._quicklook("crew-tt23", Path("deck.pptx"))
 
+    def test_a_failed_drawing_names_the_document_and_the_error(self) -> None:
+        fail = subprocess.CalledProcessError(1, ["qlmanage"], stderr=b"no generator\n")
+        with (
+            mock.patch.object(composites.subprocess, "run", side_effect=fail),
+            self.assertRaisesRegex(CardError, "could not draw deck.pptx: no generator$"),
+        ):
+            composites._quicklook("crew-tt23", Path("deck.pptx"))
+
+
+class Bands(unittest.TestCase):
+    def test_a_band_keeps_the_card_shape(self) -> None:
+        from PIL import Image
+
+        im = Image.new("RGB", (2400, 3000))
+        self.assertEqual(composites._top_band(im, 50).size, (2400, 1260))
+        self.assertEqual(composites._top_band(im, 50, 84, 2316).size, (2232, 1172))
+
 
 class PageStyle(unittest.TestCase):
+    def test_every_style_block_is_joined(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "p.html").write_text("<style>a{}</style><p>x</p><style>b{}</style>", encoding="utf-8")
+            with mock.patch.object(page_figures, "PORTAL", Path(tmp)):
+                self.assertEqual(page_figures._page_style("p.html"), "a{}b{}")
+
     def test_a_page_without_style_is_a_card_error(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             (Path(tmp) / "p.html").write_text("<p>x</p>", encoding="utf-8")
@@ -175,11 +277,31 @@ class PageStyle(unittest.TestCase):
 
 
 class FillBand(unittest.TestCase):
+    BG = (250, 250, 250)
+    BAND = (200, 220, 240)
+
+    def _shot(self, top: int, bottom: int):
+        from PIL import Image
+
+        im = Image.new("RGB", (100, 630), self.BG)
+        im.paste(Image.new("RGB", (100, bottom - top), self.BAND), (0, top))
+        return im
+
+    def test_the_band_is_centred_on_its_own_colour(self) -> None:
+        out = page_figures._fill_band(self._shot(100, 300))
+        self.assertEqual(out.size, (100, 630))
+        self.assertEqual(out.getpixel((8, 0)), self.BAND)
+        self.assertEqual(out.getpixel((8, 629)), self.BAND)
+
+    def test_a_band_that_fills_the_height_is_kept(self) -> None:
+        im = self._shot(0, 630)
+        self.assertIs(page_figures._fill_band(im), im)
+
     def test_no_band_is_a_card_error(self) -> None:
         from PIL import Image
 
         with self.assertRaisesRegex(CardError, "no lane band"):
-            page_figures._fill_band(Image.new("RGB", (100, 630), (250, 250, 250)))
+            page_figures._fill_band(Image.new("RGB", (100, 630), self.BG))
 
 
 if __name__ == "__main__":

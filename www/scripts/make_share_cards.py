@@ -107,11 +107,15 @@ def serving():
             server.shutdown()
 
 
+class ShareCardError(Exception):
+    """A card cannot be drawn (no Chrome, or a page view that does not build); the message says which."""
+
+
 def _chrome() -> str:
     for name in (MAC_CHROME, "google-chrome", "chromium"):
         if found := shutil.which(name):
             return found
-    raise CardError("Google Chrome not found")
+    raise ShareCardError("Google Chrome not found")
 
 
 def shot(url: str, size: tuple[int, int] = (W, H), scale: int = 2, flags: tuple[str, ...] = ()):
@@ -138,7 +142,7 @@ def shot(url: str, size: tuple[int, int] = (W, H), scale: int = 2, flags: tuple[
         capture_output=True,
     )
     if _view_errors:  # the page read a view that did not build: its picture shows the load error
-        raise CardError(f"{url}: a file the page reads does not build:\n" + "\n".join(_view_errors))
+        raise ShareCardError(f"{url}: a file the page reads does not build:\n" + "\n".join(_view_errors))
     return Image.open(out).convert("RGB")
 
 
@@ -195,7 +199,9 @@ def _slices(layers, cuts, line=7):
 # file is __main__: register it under its own name first, so they get this copy and not a second one whose
 # serving() never ran.
 sys.modules.setdefault("make_share_cards", sys.modules[__name__])
-from share_card_recipes.composites import (  # noqa: E402
+# The drawing helpers the tests call (_jfn_svg, _highlight, _crop_drawing) are re-exported here with the recipes.
+from share_card_recipes.composites import (  # noqa: E402,F401
+    _crop_drawing,
     ai_construction,
     ai_mmr,
     ai_operations,
@@ -212,9 +218,9 @@ from share_card_recipes.composites import (  # noqa: E402
     sts_home,
     tt23,
 )
-from share_card_recipes.editor_view import ai_electronics  # noqa: E402
+from share_card_recipes.editor_view import _highlight, ai_electronics  # noqa: E402,F401
 from share_card_recipes.forms import ap_exam, ap_exam_run, lcos_sheets, play_neville  # noqa: E402
-from share_card_recipes.opspro import opspro_article, opspro_walkthrough  # noqa: E402
+from share_card_recipes.opspro import _jfn_svg, opspro_article, opspro_walkthrough  # noqa: E402,F401
 from share_card_recipes.page_figures import (  # noqa: E402
     agents_route,
     ai_locomotives,
@@ -284,7 +290,7 @@ def main() -> int:
     args.out.mkdir(parents=True, exist_ok=True)
     try:
         _make(args.names or list(CARDS), args.out)
-    except CardError as err:
+    except (CardError, ShareCardError) as err:
         print(f"make_share_cards: {err}", file=sys.stderr)
         return 1
     return 0

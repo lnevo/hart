@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NamedTuple
 
 import make_share_cards as kit
 from share_card_recipes import CardError
@@ -22,17 +22,25 @@ SITE = "{site}"
 _PAGE = re.compile(r"<style>\n(.*\n)</style>\n(.*)\n", re.S)
 
 
-def form(name: str, site: str) -> tuple[str, str]:
-    """The body and style of paperwork/NAME.html, with SITE in place of `{site}`."""
+class Form(NamedTuple):
+    """A paperwork page as make_share_cards.draw takes it."""
+
+    body: str
+    style: str
+
+
+def form(name: str, site: str) -> Form:
+    """The style and body of paperwork/NAME.html, with SITE in place of `{site}`."""
     path = PAPERWORK / f"{name}.html"
     try:
-        page = _PAGE.fullmatch(path.read_text(encoding="utf-8"))
+        text = path.read_text(encoding="utf-8")
     except FileNotFoundError as exc:
         raise CardError(f"{name}: no form at {path}") from exc
+    page = _PAGE.fullmatch(text)
     if page is None or "</style>" in page.group(1):
-        raise CardError(f"{name}: not one <style> block on its own lines, then the body")
+        raise CardError(f"{name}: {path.name} is not one <style> block on its own lines, then the body")
     style, body = page.groups()
-    return body.replace(SITE, site), style
+    return Form(body.replace(SITE, site), style)
 
 
 def _drawn(name: str) -> Image.Image:
