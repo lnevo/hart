@@ -66,9 +66,9 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/agent")
+hartlib.root.use("factory/agent", "factory/pipeline")
 import claude_busy  # noqa: E402
-import run_progress  # noqa: E402
+import timing_rows  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 
@@ -439,7 +439,7 @@ def wait_for_load(say: Callable[[str], None], sleep: Callable[[float], None], sn
         sleep(POLL)
         waited += int(POLL)
     if waited:
-        run_progress.record("wait", "heavy-load", time.monotonic() - began, "ok")
+        timing_rows.record("wait", "heavy-load", time.monotonic() - began, "ok")
 
 
 def run_heavy(
@@ -456,7 +456,7 @@ def run_heavy(
     )
     queued = time.monotonic()
     with heavy_slot(folder, slots, say, sleep) as lock:
-        run_progress.record("wait", f"{pool}-slot", time.monotonic() - queued, "ok")
+        timing_rows.record("wait", f"{pool}-slot", time.monotonic() - queued, "ok")
         return subprocess.run(cmd, pass_fds=(lock.fileno(),)).returncode
 
 

@@ -13,10 +13,10 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/agent")
+hartlib.root.use("factory/agent", "factory/pipeline")
 import capacity  # noqa: E402
-import run_progress  # noqa: E402
 import run_tests  # noqa: E402
+import timing_rows  # noqa: E402
 import unit_timings  # noqa: E402
 
 PATHS = ["tools/hosts/tests", "factory/audit/tests/test_capacity.py"]
@@ -97,7 +97,7 @@ class Paths(unittest.TestCase):
         self.unit_log = self.root / "unit.tsv"  # why: the child's per-test recorder inherits this; never the real log
         self.outer_log = unit_timings.store()  # why: the log this run would write, resolved before the override
         env = mock.patch.dict(
-            os.environ, {run_progress.LOG_ENV: str(self.log), unit_timings.LOG_ENV: str(self.unit_log)}
+            os.environ, {timing_rows.LOG_ENV: str(self.log), unit_timings.LOG_ENV: str(self.unit_log)}
         )
         env.start()
         self.addCleanup(env.stop)
@@ -112,7 +112,7 @@ class Paths(unittest.TestCase):
                 run_tests.repo_paths([bad], self.root, self.root)
 
     def test_a_folder_runs_every_test_and_a_file_is_discovered_in_its_folder(self) -> None:
-        head = ["py", "-c", run_progress.UNIT_CODE, "unit"]
+        head = ["py", "-c", unit_timings.UNIT_CODE, "unit"]
         self.assertEqual(run_tests.unittest_argv("t/tests", "py", self.root), [*head, "t/tests", "test_*.py"])
         self.assertEqual(
             run_tests.unittest_argv("t/tests/test_a.py", "py", self.root, past=41.6),
@@ -128,7 +128,7 @@ class Paths(unittest.TestCase):
             run_tests.unittest_argv("t/tests", sys.executable, self.root), cwd=self.root, capture_output=True, text=True
         )
         self.assertEqual(done.returncode, 0, done.stderr)
-        progress = [line for line in done.stderr.splitlines() if line.startswith(run_progress.PREFIX)]
+        progress = [line for line in done.stderr.splitlines() if line.startswith(timing_rows.PREFIX)]
         self.assertEqual(progress[0], "progress: make test t/tests 0 of 4 tests (0%); ETA unknown (no past runs)")
         self.assertEqual(progress[-1], "progress: make test t/tests 4 of 4 tests (100%); ETA unknown (no past runs)")
         self.assertIn("Ran 4 tests", done.stderr)
@@ -149,13 +149,13 @@ class Paths(unittest.TestCase):
 
     def test_a_run_here_records_its_seconds_for_the_next_eta(self) -> None:
         self.assertEqual(run_tests.run_here(["factory/audit/tests/test_run_tests.py"], lambda argv: 0), 0)
-        self.assertIn("factory-audit-tests-test-run-tests-py", run_progress.past("unit", self.log))
+        self.assertIn("factory-audit-tests-test-run-tests-py", timing_rows.past("unit", self.log))
 
     def test_every_suite_row_of_one_run_carries_the_same_run_id_and_the_suite_count(self) -> None:
-        suites = ["factory/audit/tests/test_run_tests.py", "factory/audit/tests/test_run_progress.py"]
+        suites = ["factory/audit/tests/test_run_tests.py", "factory/audit/tests/test_timing_rows.py"]
         self.assertEqual(run_tests.run_here(suites, lambda argv: 0), 0)
         rows = [line.split("\t") for line in self.log.read_text().splitlines()]
-        words = [run_progress.detail_words(cols) for cols in rows]
+        words = [timing_rows.detail_words(cols) for cols in rows]
         self.assertEqual([w["suites"] for w in words], ["2", "2"])
         self.assertEqual(len({w["unit-run"] for w in words}), 1)
 

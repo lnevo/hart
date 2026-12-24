@@ -3,19 +3,15 @@
 
 from __future__ import annotations
 
-import importlib.util
 import os
 import re
-import statistics
 import sys
 import tempfile
 import time
-import unittest
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
-from typing import Any
+from datetime import datetime
 from pathlib import Path
 
 sys.path[:0] = [
@@ -23,59 +19,43 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/pipeline", root=hartlib.root.find_root(__file__))
+hartlib.root.use("factory/pipeline", "factory/agent", root=hartlib.root.find_root(__file__))
 from timing_rows import (  # noqa: E402
     LOG_ENV as LOG_ENV,
+    NO_HISTORY as NO_HISTORY,
     PENDING,
+    PREFIX,
     RUN_ENV,
     TESTS_ENV,
     WAITS_ENV,
     Took,
     children_cpu,
+    count as count,
     cpu_since,
     detail_words as detail_words,
+    eta,
     extras as extras,
     host as host,
     last_row as last_row,
+    left_text,
     note as note,
+    past as past,
+    pct,
     record,
     seconds_since as seconds_since,
     slug,
-    store,
+    store as store,
     timed as timed,
     write_row,
 )
+from unit_timings import UNIT_CODE as UNIT_CODE, Tenths as Tenths, TenthsResult as TenthsResult, unit_main as unit_main  # noqa: E402, F401
 
-PREFIX = "progress:"
-NO_HISTORY = "ETA unknown (no past runs)"
 TEST_DEF = re.compile(r"^\s*(?:async\s+)?def test", re.M)
 RAN = re.compile(r"^Ran (\d+) tests?", re.M)
 USAGE = "usage: run_progress.py unit FOLDER PATTERN [PAST_SECONDS]"
 SUB_RUNNER = (
     "ready-step"  # why: the parts of a make ready step (each check, the tests, golden, plan checks, repeat-red)
 )
-# why: -c keeps the working folder first on sys.path, where a script run would put factory/agent
-UNIT_CODE = f"import runpy; runpy.run_path({str(Path(__file__).resolve())!r}, run_name='__main__')"
-
-
-def past(runner: str, log: Path | None = None, common: float = 0.0) -> dict[str, float]:
-    # why: the median of each step's ok runs; {} when the log is off, missing or unreadable
-    # why: common=0.5 keeps only steps with at least half the ok rows of the runner's most logged step (skips rare steps)
-    path = log if log is not None else store()
-    try:
-        text = path.read_text(encoding="utf-8", errors="replace") if path else ""
-    except OSError:
-        return {}
-    found: dict[str, list[float]] = {}
-    for row in text.splitlines():
-        cols = row.split("\t")
-        if len(cols) >= 5 and cols[1] == runner and cols[4] == "ok":
-            try:
-                found.setdefault(cols[2], []).append(float(cols[3]))
-            except ValueError:
-                continue
-    most = max((len(secs) for secs in found.values()), default=0)
-    return {step: statistics.median(secs) for step, secs in found.items() if len(secs) >= common * most}
 
 
 def begin_run() -> str:
@@ -100,25 +80,6 @@ def end_run() -> None:
     if file := os.environ.pop(WAITS_ENV, ""):
         Path(file).unlink(missing_ok=True)
     os.environ.pop(RUN_ENV, None)
-
-
-def left_text(seconds: float) -> str:
-    return f"{round(seconds / 60)}m" if seconds >= 90 else f"{max(0, round(seconds))}s"
-
-
-def eta(left: float | None, now: datetime | None = None) -> str:
-    if left is None:
-        return NO_HISTORY
-    at = (now or datetime.now()) + timedelta(seconds=max(0.0, left))
-    return f"ETA {at:%H:%M} (~{left_text(left)} left, from past runs)"
-
-
-def count(done: int, total: int, unit: str, about: bool = False) -> str:
-    return f"{done} of {'~' if about else ''}{total} {unit}"
-
-
-def pct(done: float, total: float) -> int:
-    return int(100 * done / total) if total > 0 else 0
 
 
 @dataclass
@@ -205,72 +166,6 @@ def estimate_tests(folder: Path) -> int:
 def tests_ran(output: str) -> int | None:
     found = RAN.findall(output)
     return int(found[-1]) if found else None
-
-
-@dataclass
-class Tenths:
-    what: str
-    total: int
-    past_seconds: float | None
-    say: Callable[[str], None]
-    clock: Callable[[], float] = time.monotonic
-    shown: int = -1
-    started: float = 0.0
-
-    def __post_init__(self) -> None:
-        self.started = self.clock()
-
-    def ran(self, done: int) -> None:
-        # why: one line each time the tests run cross another tenth of the total
-        tenth = 10 * done // self.total if self.total else 10
-        if tenth <= self.shown:
-            return
-        self.shown = tenth
-        left = None if self.past_seconds is None else self.past_seconds - (self.clock() - self.started)
-        share = pct(done, self.total) if self.total else 100
-        self.say(f"{PREFIX} {self.what} {count(done, self.total, 'tests')} ({share}%); {eta(left)}")
-
-
-class TenthsResult(unittest.TextTestResult):
-    tenths: Tenths | None = None  # why: one run per process; unit_main's runner sets it before the tests run
-
-    def stopTest(self, test: unittest.TestCase) -> None:
-        super().stopTest(test)
-        if self.tenths is not None:
-            self.tenths.ran(self.testsRun)
-
-
-def unit_main(folder: str, pattern: str, past_seconds: float | None) -> None:
-    # why: make test's run; run_tests.py starts it with -c (UNIT_CODE), so the working folder is first on sys.path,
-    # why: as `python -m unittest` has it, not this script's folder
-    def say(text: str) -> None:
-        print(f"\n{text}", file=sys.stderr, flush=True)  # why: after the dots of the tests run so far
-
-    # why: unit_timings sits beside this file, which -c (UNIT_CODE) does not put on sys.path, and the working folder stays first
-    spec = importlib.util.spec_from_file_location("unit_timings", Path(__file__).resolve().with_name("unit_timings.py"))
-    assert spec is not None and spec.loader is not None
-    unit_timings: Any = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(unit_timings)
-
-    class TimedTenths(unit_timings.TimedMixin, TenthsResult):
-        pass
-
-    class Runner(unittest.TextTestRunner):
-        def _makeResult(self) -> unittest.TextTestResult:
-            return TimedTenths(self.stream, self.descriptions, self.verbosity)
-
-        def run(self, test: unittest.TestSuite | unittest.TestCase) -> unittest.TextTestResult:
-            what = folder if pattern == "test_*.py" else f"{folder}/{pattern}"
-            TenthsResult.tenths = Tenths(f"make test {what}", test.countTestCases(), past_seconds, say)
-            TenthsResult.tenths.ran(0)
-            TimedTenths.recorder = unit_timings.Recorder()
-            try:
-                return super().run(test)
-            finally:
-                TimedTenths.recorder.flush()
-                TimedTenths.recorder = None
-
-    unittest.main(module=None, argv=["python -m unittest", "discover", "-s", folder, "-p", pattern], testRunner=Runner)
 
 
 if __name__ == "__main__":

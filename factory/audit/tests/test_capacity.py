@@ -147,7 +147,7 @@ class HeavyLocks(unittest.TestCase):
 
     def test_a_load_under_the_cores_runs_at_once(self) -> None:
         slept: list[float] = []
-        with mock.patch.object(capacity.run_progress, "record") as record:
+        with mock.patch.object(capacity.timing_rows, "record") as record:
             code = capacity.run_heavy(
                 [sys.executable, "-c", "pass"], say=lambda _: None, sleep=slept.append, snap=lambda: snap(load1=7.0)
             )

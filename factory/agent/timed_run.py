@@ -12,11 +12,13 @@ from pathlib import Path
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
 from hartlib.core import fingerprint, paths  # noqa: E402
 
-import run_progress  # noqa: E402
+hartlib.root.use("factory/pipeline", root=hartlib.root.find_root(__file__))
+import timing_rows  # noqa: E402
 
-# why: the row is the one make ready and make panels write (run_progress.record): wall seconds, ok or failed, mode
+# why: the row is the one make ready and make panels write (timing_rows.record): wall seconds, ok or failed, mode
 # why: (static_mode), then the CPU seconds of the command and what it ran; the command's exit code is passed on
 USAGE = "usage: timed_run.py RUNNER STEP -- COMMAND [ARGS...]"
 AUDIT = Path(__file__).resolve().parents[2] / "factory/audit"
@@ -38,9 +40,9 @@ def static_mode() -> str:
     return "warm"
 
 
-def add_row(runner: str, step: str, took: run_progress.Took, result: str, mode: str) -> None:
-    # why: the line run_progress.record writes, with the mode column filled; a log that is off or unwritable is left alone
-    log = run_progress.store()
+def add_row(runner: str, step: str, took: timing_rows.Took, result: str, mode: str) -> None:
+    # why: the line timing_rows.record writes, with the mode column filled; a log that is off or unwritable is left alone
+    log = timing_rows.store()
     if log is None:
         return
     stamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
@@ -48,8 +50,8 @@ def add_row(runner: str, step: str, took: run_progress.Took, result: str, mode: 
         log.parent.mkdir(parents=True, exist_ok=True)
         with log.open("a", encoding="utf-8") as out:
             out.write(
-                f"{stamp}\t{runner}\t{run_progress.slug(step)}\t{took.seconds:.0f}\t{result}\t{mode}\t{Path.cwd().name}"
-                f"{run_progress.extras(runner, step, cpu=took.cpu)}\n"
+                f"{stamp}\t{runner}\t{timing_rows.slug(step)}\t{took.seconds:.0f}\t{result}\t{mode}\t{Path.cwd().name}"
+                f"{timing_rows.extras(runner, step, cpu=took.cpu)}\n"
             )
     except OSError:
         return
@@ -60,13 +62,13 @@ def main(argv: list[str]) -> int:
         print(USAGE, file=sys.stderr)
         return 2
     runner, step, command = argv[0], argv[1], argv[3:]
-    mode, began, cpu0 = static_mode(), time.monotonic(), run_progress.children_cpu()
+    mode, began, cpu0 = static_mode(), time.monotonic(), timing_rows.children_cpu()
     # why: check.sh labels its step rows with this run's mode; make static never writes the cache it would read
     code = subprocess.run(command, check=False, env={**os.environ, "HART_RUN_MODE": mode}).returncode
     add_row(
         runner,
         step,
-        run_progress.Took(time.monotonic() - began, run_progress.cpu_since(cpu0)),
+        timing_rows.Took(time.monotonic() - began, timing_rows.cpu_since(cpu0)),
         "failed" if code else "ok",
         mode,
     )
