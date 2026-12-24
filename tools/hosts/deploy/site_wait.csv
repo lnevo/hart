@@ -15,7 +15,6 @@ builder,www/scripts/*.sh
 builder,docs/wiring/scripts/lcos_head_rules.py
 builder,docs/wiring/scripts/node_grid_svg.py
 builder,jmri/build/anyrail/levels_page.py
-builder,factory/repo/build_pipeline_map.py
 builder,tools/hosts/remote/build_remote_profile.py
 builder,jmri/layouts/hart/scripts/speedmatch/dashboard/export_site_runs.py
 builder,ops/hart-ops/card_pipeline/site_gallery.py

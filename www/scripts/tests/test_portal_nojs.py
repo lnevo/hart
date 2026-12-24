@@ -541,8 +541,7 @@ class RealTree(unittest.TestCase):
 
     def test_every_page_with_chrome_has_the_empty_header_and_footer(self) -> None:
         for p in WWW.rglob("*.html"):
-            # The pipeline map is a built page (ADR-036) a local preview may leave in www/; it draws its own chrome.
-            if "scripts" in p.relative_to(WWW).parts or p.relative_to(WWW).as_posix() == "library/pipeline-map.html":
+            if "scripts" in p.relative_to(WWW).parts:
                 continue
             text = p.read_text(encoding="utf-8")
             if "data-ops-header" in text:

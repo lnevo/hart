@@ -276,33 +276,5 @@ class PageStyle(unittest.TestCase):
                 page_figures._page_style("p.html")
 
 
-class FillBand(unittest.TestCase):
-    BG = (250, 250, 250)
-    BAND = (200, 220, 240)
-
-    def _shot(self, top: int, bottom: int):
-        from PIL import Image
-
-        im = Image.new("RGB", (100, 630), self.BG)
-        im.paste(Image.new("RGB", (100, bottom - top), self.BAND), (0, top))
-        return im
-
-    def test_the_band_is_centred_on_its_own_colour(self) -> None:
-        out = page_figures._fill_band(self._shot(100, 300))
-        self.assertEqual(out.size, (100, 630))
-        self.assertEqual(out.getpixel((8, 0)), self.BAND)
-        self.assertEqual(out.getpixel((8, 629)), self.BAND)
-
-    def test_a_band_that_fills_the_height_is_kept(self) -> None:
-        im = self._shot(0, 630)
-        self.assertIs(page_figures._fill_band(im), im)
-
-    def test_no_band_is_a_card_error(self) -> None:
-        from PIL import Image
-
-        with self.assertRaisesRegex(CardError, "no lane band"):
-            page_figures._fill_band(Image.new("RGB", (100, 630), self.BG))
-
-
 if __name__ == "__main__":
     unittest.main()

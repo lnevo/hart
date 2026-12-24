@@ -65,7 +65,6 @@ class TheViewsAreNotCommitted(unittest.TestCase):
 class Build(unittest.TestCase):
     def test_each_domain_error_becomes_a_view_error_naming_the_view(self) -> None:
         for err in (
-            site_views.pipeline_map.GraphError("graph"),
             site_views.build_tables_browser.BrowserDataError("t"),
             site_views.build_layout_index.LayoutIndexError("li"),
             site_views.build_cats_layout_index.CatsIndexError("c"),
@@ -156,7 +155,7 @@ class ServePortalStart(unittest.TestCase):
 
     def test_the_views_are_built_before_serving(self) -> None:
         out, err = self.start([])
-        self.assertIn("built 6 files the site build makes", out)
+        self.assertIn("built 5 files the site build makes", out)
         self.assertEqual(err, "")
 
     def test_a_view_that_cannot_be_built_is_named_with_the_command(self) -> None:

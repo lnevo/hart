@@ -34,8 +34,7 @@ sml-snapshot:  ## Store a twin run's resolved SML in jmri/layouts/hart/data/sche
 docs-index:  ## Rebuild docs/INDEX.md
 	$(PY) factory/repo/build_docs_index.py
 
-site-data:  ## Build every file the site build makes instead of committing (ADR-036) for the local preview: both pipeline map pages (docs/pipeline-map/index.html, www/library/pipeline-map.html) and the generated JSON in www/ (serve_portal.py does the site part at start)
-	$(PY) factory/repo/build_pipeline_map.py
+site-data:  ## Build every file the site build makes instead of committing (ADR-036) for the local preview: the generated JSON in www/ (serve_portal.py does it at start)
 	$(PY) www/scripts/site_views.py
 
 publications:  ## Regenerate docs/ops from hart-ops

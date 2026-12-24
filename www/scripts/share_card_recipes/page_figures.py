@@ -4,7 +4,6 @@ A recipe module of make_share_cards.py, which lists the cards (CARDS) and runs t
 
 from __future__ import annotations
 
-import importlib.util
 import json
 import re
 from typing import TYPE_CHECKING
@@ -64,50 +63,6 @@ def repo_guide() -> Image.Image:
     return kit.card(
         kit.draw("repo", f"<div class=w>{kit._svg(page, 'repo-svg')}</div>", style, ("css/ops.css", "css/article.css"))
     )
-
-
-def pipeline_map() -> Image.Image:
-    """library-pipeline-map: the map's own filtered view of run_sml_discover.sh, one step each side (#focus=jmri/layouts/hart/scripts/run_sml_discover.sh&up=1&down=1&compact=0, full boxes), drawn by the page with its toolbar and panels hidden."""
-    # the page as the site build draws it now (it is not committed, ADR-036), so the card shows the current chain
-    source = REPO / "factory/repo/build_pipeline_map.py"
-    spec = importlib.util.spec_from_file_location("build_pipeline_map", source)
-    if spec is None or spec.loader is None:
-        raise CardError(f"library-pipeline-map: {source.relative_to(REPO)} cannot be loaded as a module")
-    pipeline = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(pipeline)
-    try:
-        page = pipeline.site_page()
-    except pipeline.GraphError as err:
-        raise CardError(f"library-pipeline-map: the map page does not build:\n{err}") from err
-    # the site header goes too, and the page ground is forced back to #fafafa so _fill_band finds the band
-    hide = "<style>.site-header,#bar,#tour,#legend,#nav,#info{display:none!important}#stage{background:#fafafa!important}</style>"
-    out = kit._tmp / "pipeline-map-view.html"
-    base = f'<base href="{(PORTAL / "library").as_uri()}/">'  # the copy sits in a temp folder: load ../css/ops.css from www/
-    out.write_text(page.replace("<head>", "<head>" + base, 1).replace("</head>", hide + "</head>", 1), encoding="utf-8")
-    im = kit.shot(
-        out.as_uri() + "#focus=jmri/layouts/hart/scripts/run_sml_discover.sh&up=1&down=1&compact=0"
-    )  # 2400 x 1260
-    return kit.card(_fill_band(im))
-
-
-def _fill_band(im: Image.Image) -> Image.Image:
-    """The pipeline map's one lane band, centred on a card in the band's colour (the drawing is wider than a card)."""
-    from PIL import Image
-
-    bg = (250, 250, 250)  # the page background, #fafafa (forced by the hide style above)
-    rows = [y for y in range(im.height) if im.getpixel((8, y)) != bg]
-    if not rows:
-        raise CardError(
-            "library-pipeline-map: no lane band at the left edge of the map view; the page drew nothing there"
-        )
-    if rows[0] == 0 and rows[-1] == im.height - 1:
-        return im  # the band already fills the height
-    rule = im.height // 630 + 2  # the band's 1 CSS px top rule, at the shot's scale, and a pixel of anti-aliasing
-    top, bottom = rows[0] + rule, rows[-1] + 1
-    band = im.crop((0, top, im.width, bottom))
-    out = Image.new("RGB", im.size, band.getpixel((8, band.height // 2)))
-    out.paste(band, (0, (im.height - band.height) // 2))
-    return out
 
 
 def build_story() -> Image.Image:

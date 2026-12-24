@@ -104,17 +104,17 @@ class SiteInputs(unittest.TestCase):
     def test_a_sibling_of_a_site_tool_is_not_covered(self) -> None:
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
-            (root / "factory/repo").mkdir(parents=True)
-            for name in ("build_pipeline_map", "orient"):
-                (root / f"factory/repo/{name}.py").write_text("")
+            (root / "factory/agent").mkdir(parents=True)
+            for name in ("ux_facts", "ready"):
+                (root / f"factory/agent/{name}.py").write_text("")
             script = root / "site.py"
             script.write_text(
-                'import hartlib.root\nhartlib.root.use(\n    "www/scripts",\n    "factory/repo",\n)\n'
-                "import build_pipeline_map\nfrom orient import x\n"
+                'import hartlib.root\nhartlib.root.use(\n    "www/scripts",\n    "factory/agent",\n)\n'
+                "import ux_facts\nfrom ready import x\n"
             )
             folders, missing = path_folders_and_unlisted(root, [script])
-        self.assertEqual({"www/scripts", "factory/repo"}, folders)
-        self.assertEqual(["site.py imports factory/repo/orient.py"], missing)
+        self.assertEqual({"www/scripts", "factory/agent"}, folders)
+        self.assertEqual(["site.py imports factory/agent/ready.py"], missing)
 
     def test_manifest_sources_count_wherever_they_live(self) -> None:
         sources = portal_inputs.manifest_sources(ROOT)
@@ -123,12 +123,16 @@ class SiteInputs(unittest.TestCase):
         self.assertTrue(outside, "expected manifest sources outside the prefixes (jmri/)")
         self.assertEqual([outside[0]], portal_inputs.site_inputs([outside[0]], sources))
 
-    def test_the_map_page_tools_are_site_inputs(self) -> None:
-        # the build writes library/pipeline-map.html itself (ADR-036): a change to its builder runs the portal check
+    def test_the_site_tools_are_site_inputs_and_the_map_is_not(self) -> None:
         for path in portal_inputs.SITE_TOOLS:
             self.assertTrue((ROOT / path).is_file(), path)
             self.assertEqual([path], portal_inputs.site_inputs([path], set()))
-        self.assertEqual([], portal_inputs.site_inputs(["factory/repo/pipeline_query.py"], set()))
+        for path in (
+            "factory/repo/build_pipeline_map.py",
+            "factory/repo/pipeline_map_view.js",
+            "factory/repo/pipeline_query.py",
+        ):
+            self.assertEqual([], portal_inputs.site_inputs([path], set()), path)
 
     def test_every_renderer_part_is_a_site_input(self) -> None:
         # the schematic PNG on the site is drawn by render_le_layout.py and the parts it imports

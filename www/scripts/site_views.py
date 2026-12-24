@@ -50,9 +50,6 @@ def _load_tool(rel: str):
     return module
 
 
-pipeline_map = _load_tool("factory/repo/build_pipeline_map.py")
-
-
 class ViewError(Exception):
     """A view that cannot be built or written; the message names it and says why."""
 
@@ -72,7 +69,6 @@ def _cats_index_text() -> str:
 
 # site path -> builder of its checked text
 VIEWS = {
-    pipeline_map.SITE_REL: pipeline_map.site_page,
     build_tables_browser.OUT_REL.as_posix(): build_tables_browser.view,
     build_layout_index.OUT_JSON.relative_to(PORTAL).as_posix(): _layout_index_text,
     build_cats_layout_index.OUT_JSON.relative_to(PORTAL).as_posix(): _cats_index_text,
@@ -130,7 +126,6 @@ TRACKED: dict[str, Callable[[], str | bytes | dict[str, bytes]]] = {
 
 # what a builder raises when its sources are broken or what it built fails a check
 ERRORS = (
-    pipeline_map.GraphError,
     build_tables_browser.BrowserDataError,
     build_layout_index.LayoutIndexError,
     build_cats_layout_index.CatsIndexError,
@@ -157,9 +152,13 @@ def build(rel: str, make=None) -> str:
 def write(out: Path, text: str) -> None:
     """Write a view and read it back; ViewError when either fails."""
     try:
-        pipeline_map.write_page(out, text)
-    except pipeline_map.GraphError as err:
-        raise ViewError(str(err)) from err
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(text, encoding="utf-8")
+        back = out.read_text(encoding="utf-8")
+    except OSError as err:
+        raise ViewError(f"cannot write {out}: {err.strerror or err}") from err
+    if back != text:
+        raise ViewError(f"{out} reads back different from the text written")
 
 
 def refresh(root: Path = PORTAL, views: dict | None = None) -> list[str]:

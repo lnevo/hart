@@ -24,15 +24,6 @@ import whois as W  # noqa: E402
 hartlib.root.use("factory/audit/tests")
 from host_case import fake_worktrees  # noqa: E402
 
-GRAPH = {
-    "nodes": [
-        {"id": "src/a.py", "kind": "generator", "path": "src/a.py", "domain": "x", "desc": "makes b"},
-        {"id": "out/b.xml", "kind": "output", "path": "out/b.xml", "domain": "y", "desc": "b"},
-        {"id": "docs", "kind": "unstructured", "path": "docs", "domain": "z", "desc": "the docs folder"},
-    ],
-    "edges": [{"from": "src/a.py", "to": "out/b.xml", "label": "writes"}],
-}
-
 
 def claim(page: str, branch: str = "agent/claude/x") -> W.orient.Claim:
     return W.orient.Claim(page, 4, branch, "/tmp/wt", "2026-12-05 09:00")
@@ -109,30 +100,15 @@ class Prs(unittest.TestCase):
         self.assertEqual(W.prs_part("x", []), ["Open PRs touching it:", "  none"])
 
 
-class Pipeline(unittest.TestCase):
-    def setUp(self) -> None:
-        self.g = W.pipeline_query.Graph(GRAPH, root=Path("/repo"))
+class Normalise(unittest.TestCase):
+    def test_relative_absolute_and_dotted_paths(self) -> None:
+        self.assertEqual(W.normalise("factory/./repo/whois.py"), "factory/repo/whois.py")
+        self.assertEqual(W.normalise(str(W.ROOT / "a/b.py")), "a/b.py")
 
-    def test_box(self) -> None:
-        lines, domain = W.pipeline_part(self.g, "out/b.xml")
-        self.assertEqual(domain, "y")
-        self.assertEqual(lines[0], "Pipeline (its map box):")
-        self.assertIn("    src/a.py [writes] (generator, live)", lines)
-
-    def test_folder_with_boxes_inside(self) -> None:
-        lines, domain = W.pipeline_part(self.g, "src")
-        self.assertEqual(lines[0], "Pipeline: no box for src; 1 box(es) inside it:")
-        self.assertEqual(domain, "x")
-
-    def test_folder_box_above(self) -> None:
-        lines, domain = W.pipeline_part(self.g, "docs/page.md")
-        self.assertIn("the box of the folder above it", lines[0])
-        self.assertEqual(domain, "z")
-
-    def test_none(self) -> None:
-        lines, domain = W.pipeline_part(self.g, "other/file")
-        self.assertIn("no map box", lines[0])
-        self.assertEqual(domain, "")
+    def test_outside_and_empty_paths_are_refused(self) -> None:
+        for bad in ("/", "../x", "  "):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                W.normalise(bad)
 
 
 class Rules(unittest.TestCase):
@@ -220,7 +196,7 @@ class Checks(unittest.TestCase):
             mock.patch.object(W.manifest, "declarations", return_value=decls),
             mock.patch.object(W, "guard_names", return_value=set() if guards is None else guards),
         ):
-            return W.checks_part(path, "lane-x")
+            return W.checks_part(path)
 
     def test_new_check_beside_specific_steps(self) -> None:
         out = self.run_part("tools/ops/a.py", self.DECLS, {"exact"})
@@ -237,7 +213,7 @@ class Checks(unittest.TestCase):
     def test_new_check_with_no_step(self) -> None:
         out = self.run_part("lib/b.txt", {"scan": self.DECLS["scan"]})
         self.assertEqual(out[1], "  none")
-        self.assertIn("A new check on it: a new [[step]] in factory/pipeline/checks.toml in lane 'lane-x'", out[2])
+        self.assertIn("A new check on it: a new [[step]] in factory/pipeline/checks.toml", out[2])
 
     def test_guard_names_ignore_check_only(self) -> None:
         with mock.patch.dict(os.environ, {"CHECK_ONLY": "^nothing$"}):
@@ -247,14 +223,6 @@ class Checks(unittest.TestCase):
 
 
 class CommandLine(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls) -> None:
-        # why: main() regenerates the real pipeline graph (about 5 s) on every call; the graph is read once per class
-        loaded = W.pipeline_query.load_graph(W.pipeline_query.BUILD.GRAPH)
-        patch = mock.patch.object(W.pipeline_query, "load_graph", return_value=loaded)
-        patch.start()
-        cls.addClassCleanup(patch.stop)
-
     def test_outside_the_repo(self) -> None:
         err = io.StringIO()
         with redirect_stderr(err):
