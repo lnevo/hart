@@ -7,14 +7,10 @@ from __future__ import annotations
 import contextlib
 import io
 import json
-import shutil
-import re
 import sys
 import tempfile
-import tomllib
 import unittest
 from pathlib import Path
-from unittest import mock
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -26,13 +22,6 @@ hartlib.root.use("factory/audit/tests")
 from guards_case import ROOT, load, mock_env  # noqa: E402
 
 MAIN_GUARD = ROOT / ".claude/hooks/main_guard.py"
-
-
-def restore_manifest_modules(modules: dict) -> None:
-    for name in [n for n in sys.modules if n.startswith(("manifest", "hart_after_edit_manifest"))]:
-        if name not in modules:
-            del sys.modules[name]
-    sys.modules.update({n: m for n, m in modules.items() if n.startswith(("manifest", "hart_after_edit_manifest"))})
 
 
 class PrivateNameAndTables(unittest.TestCase):
@@ -141,78 +130,6 @@ class PrivateNameAndTables(unittest.TestCase):
                 self.assertEqual(guard.main(), 2)
         finally:
             sys.stdin = saved
-
-    def test_after_edit_reads_its_checks_from_the_manifest(self) -> None:
-        after = load(ROOT / ".claude/hooks/check_after_edit.py", "hart_check_after_edit_test")
-        steps = tomllib.loads((ROOT / "factory/pipeline/checks.toml").read_text(encoding="utf-8"))["step"]
-        want = [(e["name"], e["cmd"]) for e in steps if e.get("after_edit")]  # `manifest.py check` checks each field
-        # Read without git: a hook that ran git, or the map check, here would cost seconds on every edit.
-        with mock.patch("subprocess.run", side_effect=AssertionError("the manifest read ran a process")):
-            got = after.manifest_checks(str(ROOT))
-        self.assertEqual((got, len(got) >= 3), (want, True))
-        self.assertEqual(after.quick_checks(str(ROOT))[-1], (after.UNIT_JMRI, after.UNIT_JMRI_ARGV))
-        # unit-jmri is a unit-test job, not a manifest step (ADR-037 point 4): check.sh runs it as the hook does.
-        # why: check.sh runs it on the repo's Python ("$PY") where the hook names python3
-        self.assertEqual(after.UNIT_JMRI_ARGV[0], "python3")
-        # why: check.sh queues it through unit_folder (the path gate), which runs discover -b -q -s on the folder
-        text = (ROOT / "factory/check.sh").read_text(encoding="utf-8")
-        self.assertEqual(after.UNIT_JMRI_ARGV[1:-1], ["-m", "unittest", "discover", "-b", "-q", "-s"])
-        self.assertIn(f"JMRI_TESTS={after.UNIT_JMRI_ARGV[-1]}\n", text)
-        self.assertIn(f'unit_folder {after.UNIT_JMRI} "$JMRI_TESTS"', text)
-        self.assertIn('unit "$kind" "$PY" -m unittest discover -b -q -s "$dir"', text)
-
-    def test_after_edit_manifest_problems_are_errors_not_an_empty_list(self) -> None:
-        after = load(ROOT / ".claude/hooks/check_after_edit.py", "hart_check_after_edit_broken_test")
-        self.addCleanup(restore_manifest_modules, dict(sys.modules))
-        self.enterContext(mock.patch.object(sys, "path", list(sys.path)))
-        step = '[[step]]\nname = "a"\ncmd = ["python3", "a.py"]\n'
-        with tempfile.TemporaryDirectory() as tmp:
-            for i, (text, why) in enumerate(
-                (
-                    ("[[step]\n", "not valid TOML"),
-                    (step, "no step is marked after_edit"),
-                    (step.replace("python3", "{python}") + "after_edit = true\n", "but its name or cmd"),
-                    (None, "cannot read it"),
-                )
-            ):
-                path = Path(tmp, f"{i}.toml")
-                _ = text is None or path.write_text(text, encoding="utf-8")
-                with self.subTest(why), self.assertRaisesRegex(after.ManifestLoadError, why):
-                    after.manifest_checks(str(ROOT), path)
-            self.assertRaisesRegex(after.NotMarked, "has no factory/pipeline/manifest.py", after.manifest_checks, tmp)
-            shutil.copytree(
-                ROOT / "factory/pipeline", Path(tmp, "factory/pipeline"), ignore=lambda d, n: ["checks.toml"]
-            )
-            Path(tmp, "factory/pipeline/checks.toml").write_text(step, encoding="utf-8")  # split, but no marks yet
-            with contextlib.redirect_stderr(io.StringIO()) as err:  # a worktree from before the marks
-                self.assertEqual(after.quick_checks(tmp), after.quick_checks(str(ROOT)))
-            self.assertIn("ran the checks", err.getvalue())
-            after.HOME = tmp
-            self.assertRaises(after.NotMarked, after.quick_checks, tmp)
-
-    def test_real_signal_coordinator_edit_runs_its_own_test_files(self) -> None:
-        after = load(ROOT / ".claude/hooks/check_after_edit.py", "hart_check_after_edit_real_test")
-        tests = after.matching_tests(str(ROOT), "jmri/scripts/signal_coordinator.py")
-        self.assertIn("jmri/layouts/hart/scripts/tests/test_signal_coordinator_behaviour.py", tests)
-        from hartlib.layout import coordinator
-
-        for path in coordinator.files():  # an edit to the script or a module it loads is checked, by its tests
-            rel = path.relative_to(ROOT).as_posix()
-            self.assertTrue(after.WATCHED.search(rel), path.name)
-            checks, _note = after.checks_for(str(ROOT), rel)
-            self.assertIn(
-                "unit jmri/layouts/hart/scripts/tests/test_signal_coordinator_behaviour.py",
-                [name for name, _argv in checks],
-                path.name,
-            )
-        check_sh = (ROOT / "factory/check.sh").read_text(encoding="utf-8")
-        for folder in after.TEST_DIRS:  # each searched folder is a unit job of check.sh, so nothing only runs here
-            # why: a folder run through unit_folder (the path gate) names it after the kind, not after -s
-            queued = f'"$PY" -m unittest discover -b -q -s {folder}\n' in check_sh
-            self.assertTrue(
-                queued or re.search(rf"^\s*(unit_folder unit-[\w-]+ |JMRI_TESTS=){re.escape(folder)}$", check_sh, re.M),
-                folder,
-            )
 
     def test_real_name_check_loads_and_passes_clean_text(self) -> None:
         guard = load(MAIN_GUARD, "hart_main_guard_real_name_test")

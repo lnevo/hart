@@ -292,7 +292,7 @@ def _script_problems(prog: str, script: str, where: Repo) -> list[str]:
 
 def _cmd_problems(cmd: list, grouped: bool, where: Repo, after_edit: bool = False) -> list[str]:
     """Why `cmd` is not a command check.sh can run as this step, or []. grouped: a static check, which check.sh's
-    run_check runs. after_edit: .claude/hooks/check_after_edit.py also runs it, as written."""
+    run_check runs. after_edit: the step's after_edit mark."""
     if not cmd or not all(isinstance(w, str) and w.strip() for w in cmd):
         return [f"{cmd!r} must be a list of words, none empty"]
     assigned, words = _split_env(cmd)

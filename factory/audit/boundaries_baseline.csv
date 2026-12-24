@@ -1,7 +1,4 @@
 from,to,kind,reason
-.claude/hooks/check_after_edit.py,cats/scripts/tests,path,
-.claude/hooks/check_after_edit.py,jmri/layouts/hart/scripts/tests,path,
-.claude/hooks/check_after_edit.py,jmri/scripts/tests,path,
 cats/scripts/tests/test_generated_desk_from_scratch.py,archive/data/panels/HART_Digicon.xml,path,
 cats/scripts/tests/test_home_apps_host.py,tools/hosts/deploy/ship_mac.sh,path,
 cats/scripts/tests/test_home_apps_host.py,tools/hosts/windows/apply_hart_package_local.ps1,path,

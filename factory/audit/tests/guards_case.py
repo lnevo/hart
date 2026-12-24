@@ -1,7 +1,6 @@
-"""Shared by the guard tests (test_guards, test_guards_names, test_guards_after_edit): the repo root, a PATH
+"""Shared by the guard tests (test_guards, test_guards_names): the repo root, a PATH
 holding only git, the operating-flag stand-in, and the helpers that load a hook or start one as Claude Code does.
-Each test file names the hooks it tests itself, so the after-edit hook finds it by their names. Not a test
-file: it holds no tests."""
+Each test file names the hooks it tests itself. Not a test file: it holds no tests."""
 
 from __future__ import annotations
 

@@ -1,6 +1,4 @@
 from,to
-.claude/hooks/brief_check.py,.claude/settings.json
-.claude/hooks/check_after_edit.py,.claude/settings.json
 .claude/hooks/edit_guard.py,.claude/settings.json
 .claude/hooks/main_guard.py,.claude/settings.json
 .claude/hooks/pr_owner_stop.py,.claude/settings.json

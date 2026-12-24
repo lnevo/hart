@@ -1,6 +1,5 @@
 path,lines_at_f0,lines_now,project,reason
 .claude/hooks/block_log.py,129,132,process-followups,F37 #2381: rename prepare_github_pages.py to prepare_site.py; agents stop at a refused command
-.claude/hooks/check_after_edit.py,359,371,repo-python,RP-L4h #2246: shell scripts run repo Python on $PY (tools/env/repo_python.sh)
 .claude/hooks/hook_git.py,0,13,repo-trim,"F1a #2376: Factory helpers: one git(), main_checkout() and PR-list reader per side"
 .claude/hooks/subagent_git.py,416,467,pipeline-clarity,"AX-3 #2228: Fewer false guard blocks, round 2 (AX-3)"
 .claude/hooks/worktree_sweep.py,550,566,clean-merges,CM-3 #2364: make land resyncs a clean merge; merge drivers; ADR-042
