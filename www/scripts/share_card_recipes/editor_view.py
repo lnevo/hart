@@ -54,12 +54,17 @@ def shown_lines(src: list[str], name: str, rows: int = CODE_ROWS) -> tuple[int, 
         if re.match(rf"\s*(?:static\s+)?[\w\s\*]+\b{name}\s*\(", line) and not line.rstrip().endswith(";")
     ]
     if len(heads) != 1:
-        raise CardError(f"ai-electronics: {BRIDGE_SOURCE} defines {name}() {len(heads)} times, not once")
+        raise CardError(
+            f"ai-electronics: {BRIDGE_SOURCE} defines {name}() {len(heads)} times, not once; "
+            "name another function in SHOWN_FUNCTION"
+        )
     first = heads[0]
     if first > 0 and src[first - 1].strip() == "*/":
         while first > 0 and not src[first].lstrip().startswith("/**"):
             first -= 1
-    end = next(i for i in range(heads[0], len(src)) if src[i].startswith("}"))
+    end = next((i for i in range(heads[0], len(src)) if src[i].startswith("}")), None)
+    if end is None:
+        raise CardError(f"ai-electronics: {name}() in {BRIDGE_SOURCE} has no closing brace at the start of a line")
     return first + 1, min(end + 1, first + rows)
 
 

@@ -16,21 +16,94 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("www/scripts")
 import make_share_cards  # noqa: E402,F401  (loads the kit before the recipes, as the package does)
 from share_card_recipes import CardError  # noqa: E402
-from share_card_recipes import composites, editor_view, forms, page_figures  # noqa: E402
+from share_card_recipes import composites, editor_view, forms, page_figures, panel_image  # noqa: E402
+
+
+SOURCE = """#include "x.h"
+static bool helper(void);
+
+/**
+ * Map appearance name to aspect.
+ */
+static bool appearanceToLcosAspect(const char *name, byte *aspect_out) {
+  if (name == NULL) {
+    return false;
+  }
+  return true;
+}
+
+static bool helper(void) { return true; }
+""".splitlines()
+
+
+class FunctionLines(unittest.TestCase):
+    def test_doc_comment_to_closing_brace(self) -> None:
+        self.assertEqual(editor_view.shown_lines(SOURCE, editor_view.SHOWN_FUNCTION), (4, 12))
+
+    def test_lines_move_with_the_source(self) -> None:
+        self.assertEqual(editor_view.shown_lines(["// new line", ""] + SOURCE, editor_view.SHOWN_FUNCTION), (6, 14))
+
+    def test_a_function_without_a_doc_comment_starts_at_its_definition(self) -> None:
+        self.assertEqual(editor_view.shown_lines(SOURCE[6:], editor_view.SHOWN_FUNCTION), (1, 6))
+
+    def test_missing_function_is_a_card_error(self) -> None:
+        with self.assertRaisesRegex(CardError, "0 times"):
+            editor_view.shown_lines(SOURCE, "noSuchFunction")
+
+    def test_unclosed_function_is_a_card_error(self) -> None:
+        with self.assertRaisesRegex(CardError, "no closing brace"):
+            editor_view.shown_lines(SOURCE[:9], editor_view.SHOWN_FUNCTION)
 
 
 class ShownLines(unittest.TestCase):
-    def test_from_the_doc_comment_cut_to_the_code_area(self) -> None:
-        src = ["x;", "/**", " * f", " */", "static int f(void) {", "  return 1;", "}"]
-        self.assertEqual(editor_view.shown_lines(src, "f"), (2, 7))
-        self.assertEqual(editor_view.shown_lines(src, "f", rows=4), (2, 5))
+    def test_a_function_longer_than_the_code_area_is_cut_at_its_last_row(self):
+        self.assertEqual(editor_view.shown_lines(SOURCE, editor_view.SHOWN_FUNCTION, rows=5), (4, 8))
+
+    def test_a_function_that_fits_is_shown_whole(self):
+        self.assertEqual(editor_view.shown_lines(SOURCE, editor_view.SHOWN_FUNCTION, rows=25), (4, 12))
 
 
-class PaperworkForm(unittest.TestCase):
-    def test_the_style_block_is_split_from_the_body_and_the_site_filled_in(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(forms, "PAPERWORK", Path(tmp)):
-            (Path(tmp) / "x.html").write_text("<style>\na{}\n</style>\n<p>{site}y</p>\n", encoding="utf-8")
-            self.assertEqual(forms.form("x", "http://s/"), ("<p>http://s/y</p>", "a{}\n"))
+class PaperworkForms(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = Path(tmp.name)
+        patch = mock.patch.object(forms, "PAPERWORK", self.dir)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def _write(self, text: str) -> None:
+        (self.dir / "x.html").write_text(text, encoding="utf-8")
+
+    def test_style_and_body_split_with_the_site_filled_in(self) -> None:
+        self._write('<style>\nbody{a:1}\n.b{c:2}\n</style>\n<div>\n<img src="{site}play/x.svg"></div>\n')
+        self.assertEqual(
+            forms.form("x", "http://s/www/"),
+            ('<div>\n<img src="http://s/www/play/x.svg"></div>', "body{a:1}\n.b{c:2}\n"),
+        )
+
+    def test_a_missing_form_is_named(self) -> None:
+        with self.assertRaisesRegex(CardError, "x: no form at"):
+            forms.form("x", "")
+
+    def test_a_form_without_its_style_block_first_is_a_card_error(self) -> None:
+        for text in (
+            "<div></div>\n",
+            "<style>body{}</style>\n<div></div>\n",
+            "<style>\na{}\n</style>\n<style>\nb{}\n</style>\n<div></div>\n",
+        ):
+            self._write(text)
+            with self.subTest(text=text), self.assertRaisesRegex(CardError, "one <style> block"):
+                forms.form("x", "")
+
+
+class RosterCard(unittest.TestCase):
+    def test_a_missing_card_is_a_card_error(self) -> None:
+        with (
+            mock.patch.object(panel_image.share_cards, "load", return_value={}),
+            self.assertRaisesRegex(CardError, f"{panel_image.ROSTER_PAGE}: no such card"),
+        ):
+            panel_image.roster()
 
 
 class TrackPlanFigures(unittest.TestCase):

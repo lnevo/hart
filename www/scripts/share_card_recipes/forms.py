@@ -24,7 +24,11 @@ _PAGE = re.compile(r"<style>\n(.*\n)</style>\n(.*)\n", re.S)
 
 def form(name: str, site: str) -> tuple[str, str]:
     """The body and style of paperwork/NAME.html, with SITE in place of `{site}`."""
-    page = _PAGE.fullmatch((PAPERWORK / f"{name}.html").read_text(encoding="utf-8"))
+    path = PAPERWORK / f"{name}.html"
+    try:
+        page = _PAGE.fullmatch(path.read_text(encoding="utf-8"))
+    except FileNotFoundError as exc:
+        raise CardError(f"{name}: no form at {path}") from exc
     if page is None or "</style>" in page.group(1):
         raise CardError(f"{name}: not one <style> block on its own lines, then the body")
     style, body = page.groups()

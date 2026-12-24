@@ -66,7 +66,10 @@ def roster() -> PILImage:
     from PIL import Image
 
     # check_json.py holds each row's shape; it lets a row repeat, and an entry without rows
-    picks = [(r["kind"], r["name"]) for r in share_cards.load()[ROSTER_PAGE].get("rows") or []]
+    cards = share_cards.load()
+    if ROSTER_PAGE not in cards:
+        raise CardError(f"roster-index: share-cards.json {ROSTER_PAGE}: no such card")
+    picks = [(r["kind"], r["name"]) for r in cards[ROSTER_PAGE].get("rows") or []]
     if not picks or len(set(picks)) < len(picks):
         raise CardError(f'roster-index: share-cards.json {ROSTER_PAGE} needs "rows", none given twice')
     brick = _panel().crop(BRICK_CORNER)
