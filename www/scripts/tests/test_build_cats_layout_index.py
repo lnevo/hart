@@ -68,9 +68,22 @@ class PlantTest(unittest.TestCase):
         self.assertEqual(it["publicName"], "Switch 9")
         self.assertEqual(it["comment"], "Digicon plant @ 5,3; OS OS Switch 9")
 
+    def test_a_bare_points_cell_with_no_os_around_it_stops(self) -> None:
+        with self.assertRaisesRegex(cats_index.CatsIndexError, "at 1,2 has no OS block, nor do the cells"):
+            cats_index.plant_item((1, 2), (0.0, 0.0), set(), {}, self.by)
+
+    def test_a_block_that_names_no_turnout_stops(self) -> None:
+        with self.assertRaisesRegex(cats_index.CatsIndexError, r"at 1,2 \(OS OS Switch 7\) names no turnout"):
+            cats_index.plant_item((1, 2), (0.0, 0.0), {"OS Switch 7"}, {}, self.by)
+
 
 class SignalTest(unittest.TestCase):
     by = {"mast 12l": device("signal", "Mast 12L", block="OS Switch 11")}
+
+    def test_a_mast_with_no_placeable_siglocation_stops(self) -> None:
+        for loc in (None, "RIGHTCENT"):
+            with self.subTest(loc=loc), self.assertRaisesRegex(cats_index.CatsIndexError, "SIGLOCATION"):
+                cats_index.signal_item(signal("Mast 12L", loc), "Mast 12L", (0, 0), (0.0, 0.0), self.by)
 
     def test_a_mast_is_placed_by_its_siglocation(self) -> None:
         it = cats_index.signal_item(signal("Mast 12L", "UPLEFT"), "Mast 12L", (0, 0), (0.0, 0.0), self.by)

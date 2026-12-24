@@ -168,7 +168,7 @@ def build(le_index: Mapping[str, object] | None = None) -> dict:
     source is missing or cannot be read, or a desk mast or switch cell has no device of the layout index."""
     try:
         return _build(le_index)
-    except (ET.ParseError, ValueError, OSError) as err:
+    except (ET.ParseError, KeyError, ValueError, OSError) as err:
         raise CatsIndexError(f"cannot build the CATS index from its sources: {type(err).__name__}: {err}") from err
 
 
@@ -188,7 +188,7 @@ def read_sections() -> list[ET.Element]:
 
 def cell_of(s: ET.Element) -> Cell:
     """A SECTION's (X, Y)."""
-    return int(s.get("X")), int(s.get("Y"))
+    return int(s.attrib["X"]), int(s.attrib["Y"])
 
 
 def block_names(s: ET.Element) -> list[str]:
