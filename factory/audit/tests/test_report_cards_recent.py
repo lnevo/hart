@@ -142,7 +142,7 @@ class Unscored(unittest.TestCase):
         self.assertEqual(v2.score(v2.flat(a), self.RUBRIC), v2.score(v2.flat(b), self.RUBRIC))
         self.assertEqual(v2.provenance(a, "r")["measures"], v2.provenance(b, "r")["measures"])
 
-    def test_the_kept_record_and_the_gate_read_measures_only(self) -> None:
+    def test_the_kept_record_reads_measures_only(self) -> None:
         with tempfile.TemporaryDirectory() as d:
             kept = Path(d)
             v2.keep(self.with_recent(), v2.RUBRIC, {"commit": "abc", "measures": "m"}, kept)
@@ -155,10 +155,6 @@ class Unscored(unittest.TestCase):
             v2.keep(self.GOT, v2.RUBRIC, {"commit": "abc", "measures": "m"}, Path(d))
             body = json.loads((Path(d) / "measures" / "abc-m.json").read_text(encoding="utf-8"))
         self.assertNotIn("recent", body)
-
-    def test_the_gate_never_names_recent(self) -> None:
-        for name in ("report_cards_gate.py",):
-            self.assertNotIn("recent", (Path(v2.__file__).parent / name).read_text(encoding="utf-8"))
 
 
 class Page(unittest.TestCase):

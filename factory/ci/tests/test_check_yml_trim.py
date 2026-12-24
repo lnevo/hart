@@ -36,7 +36,7 @@ class NoTrimPath(unittest.TestCase):
 
     def test_check_reads_no_trim_result(self) -> None:
         check = jobs()["check"]
-        self.assertIn("    needs: [plan, shard, docs-light, guards, report-cards]\n", check)
+        self.assertIn("    needs: [plan, shard, docs-light, guards]\n", check)
         for gone in ("trim-measure", "needs.habits", "outputs.fell", "$TRIM", "$MEASURE"):
             self.assertNotIn(gone, check)
 

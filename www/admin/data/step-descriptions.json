@@ -113,7 +113,7 @@
   "plan": "Says which path the change takes (docs, light, full or passed), the shard labels, and whether the schematic cache exists.",
   "guards": "Runs the cheap static checks (factory/ci/guards.sh) beside the shards. A guard that fails cancels the run.",
   "report-cards": "Runs the report cards gate (factory/agent/report_cards_gate.py) on a pull request, and hands its cache to the push run of the merge.",
-  "check": "The required status check. It passes only when the guards, every shard and report-cards passed.",
+  "check": "The required status check. It passes only when the guards and every shard passed.",
   "check shard 1/3": "Runs factory/check.sh on one runner with CHECK_SHARD=1/3. Shard 1 also runs the panels jobs.",
   "check shard 2/3": "Runs factory/check.sh on one runner with CHECK_SHARD=2/3: the jobs shards.py gave it by their measured seconds.",
   "check shard 3/3": "Runs factory/check.sh on one runner with CHECK_SHARD=3/3: the jobs shards.py gave it by their measured seconds.",

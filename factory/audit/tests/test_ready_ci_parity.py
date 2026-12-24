@@ -24,7 +24,7 @@ import ready_tools  # noqa: E402
 from ready_text import ReadyError  # noqa: E402
 
 WORKFLOW = ROOT / ".github/workflows/check.yml"
-CI_JOBS = ("guards", "report-cards", "shard", "docs-light", "check")
+CI_JOBS = ("guards", "shard", "docs-light", "check")
 JOB = re.compile(r"^  ([\w-]+):\s*$")
 SCRIPT = re.compile(r"(?<![\w/.-])(?:\./)?((?:factory|tools|jmri|www|ops|cats)/[\w./-]+\.(?:py|sh))")
 COMMENT = re.compile(r"(^|\s)#\s.*$")
@@ -186,7 +186,7 @@ class Parity(unittest.TestCase):
 
     def test_the_known_ci_scripts_are_there(self) -> None:
         scripts = ci_scripts()
-        for script in (CHECK_SH, GUARDS_SH, "factory/agent/report_cards_gate.py", *NOT_CHECKS):
+        for script in (CHECK_SH, GUARDS_SH, *NOT_CHECKS):
             with self.subTest(script=script):
                 self.assertIn(script, scripts, "check.yml no longer runs it: update this test's lists")
 

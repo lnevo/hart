@@ -287,7 +287,6 @@ unit-guards test_report_cards_adjust	0
 unit-guards test_report_cards_cadence	1
 unit-guards test_report_cards_code	0
 unit-guards test_report_cards_faults	1
-unit-guards test_report_cards_gate	2
 unit-guards test_report_cards_page	0
 unit-guards test_report_cards_recent	0
 unit-guards test_report_cards_record	1
@@ -384,7 +383,6 @@ unit-guards test_workflows_lane_route	1
 unit-guards test_workflows_lane_rules	0
 unit-guards test_workflows_lane_title	0
 unit-guards test_workflows_rescore	1
-unit-guards test_workflows_rescore_ux	1
 unit-guards test_worktree_batch	2
 unit-guards test_worktree_busy	2
 unit-guards test_worktree_closed	2

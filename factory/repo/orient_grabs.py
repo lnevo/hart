@@ -15,7 +15,6 @@ import pr_owner
 import pr_unlanded
 from land_main_red import FIX_LINE
 from land_wait import MAIN_RED_EXIT
-from report_cards_cadence import drop_lines
 
 DESK_ENV = "HART_DESK_QUEUE"  # why: the tests point the Desk line at a temporary file
 DESK_FRESH = timedelta(
@@ -139,7 +138,6 @@ def grab_lines(
         )
     if isinstance(prs, list):
         items += unlanded(notices, prs, now)
-    items += ["  " + line for line in drop_lines()]
     items += kept_worktrees(owner_notify.read_report(owner_notify.SWEEP_REPORT, now))
     if not items:
         return ["Up for grabs: none"]
