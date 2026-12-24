@@ -44,12 +44,12 @@ After `make ready` opens the PR, run `/code-review medium` (high for the code `/
 
 **Editing agents** (process-engineer, tool-fixer, data-lane, schematic-builder, site-builder, docs-keeper):
 - Edit files with the Edit or Write tool, never a `python3 -` or `-c` script (`tools/AGENTS.md`).
-- Ship with `make ready TITLE="<title>" BODY_FILE=<PR body file>` in your worktree (no `NAME=value` in front, no `make -C`). It stages every changed file by name, names the branch `agent/claude/<worktree folder>` (FILES=, MSG= and TOPIC= override), commits, merges `origin/main` only when needed, checks, pushes, runs the plan checks on dev when a change feeds a check that reads private files and `make remote` only with REMOTE=1 (a full change opens as a draft and GitHub's check is the gate) and opens the PR. Report the PR number, the full head SHA and the remote log path. Never merge, deploy or act on a host: `subagent_guard.py` blocks those and a gh write. Only the lead lands ([`merging.md`](merging.md)).
+- Ship with `make ready TITLE="<title>" BODY_FILE=<PR body file>` in your worktree (no `NAME=value` in front, no `make -C`). It stages every changed file by name, names the branch `agent/claude/<worktree folder>` (FILES= and MSG= override), commits, merges `origin/main` only when needed, checks, pushes, runs the plan checks on dev when a change feeds a check that reads private files and `make remote` only with REMOTE=1 (a full change opens as a draft and GitHub's check is the gate) and opens the PR. Report the PR number, the full head SHA and the remote log path. Never merge, deploy or act on a host: `subagent_guard.py` blocks those and a gh write. Only the lead lands ([`merging.md`](merging.md)).
 - The close-out (`/done`) belongs to the main session.
-- Before `make ready`, run the existing unit tests of every module you touched; CI runs them later and a red costs a re-push. The guards run in CI and at `make land` only. Report "pre-ready checks run: yes/no and what they caught" in your hand-back, so the desk can count it.
+- Before `make ready`, run the existing unit tests of every module you touched; CI runs them later and a red costs a re-push. The guards run in CI and at `make highball` only. Report "pre-ready checks run: yes/no and what they caught" in your hand-back, so the desk can count it.
 - Site code names no factory or wiki path and no data file, and no table grows in code (use a CSV); the data-readers guard stops the data-file reads.
 - When the brief asks for a review, follow "Review (code only)" below, then stop at `make ready` and report `ready #N <head>`.
-- Keep `.claude/progress/<agent>-<topic>.md` in your worktree: each stage with the time (`date +%H:%M`), what is left, and your report at the end, so a stop loses nothing (a stop hook asks for it). The sweep and make land keep it; before you remove your own worktree, copy it to the main checkout. If the job is bigger than the brief, stop at a clean point and say what is left.
+- Keep `.claude/progress/<agent>-<topic>.md` in your worktree: each stage with the time (`date +%H:%M`), what is left, and your report at the end, so a stop loses nothing (a stop hook asks for it). The sweep and make highball-wait keep it; before you remove your own worktree, copy it to the main checkout. If the job is bigger than the brief, stop at a clean point and say what is left.
 - When a guard refuses a command, stop and report the guard, the command and the reason; never wrap it or loosen the guard.
 
 **Read-only agents** (advisor, archive-researcher, finding-verifier, panel-tracer, repo-auditor, site-reviewer, voice-reviewer): change no tracked file, leave no scratch output in the repo, never commit, push or deploy, and act on no host (the guard allows only the read-only `ssh` commands it lists). Keep no progress file (you have no Edit or Write tool, and the stop hook asks a read-only agent for none): your final report is the note, with what you did, what you found and what is left; the launching session writes `.claude/progress/<agent>-<topic>.md` when it must outlive that session. If the job is bigger than the brief, stop at a clean point and say what is left.
@@ -74,7 +74,7 @@ Write the attribution file first ([`handoff-notes.md`](handoff-notes.md), Ship).
 ```
 Repo: <path>. Read AGENTS.md first and follow it.
 Worktree: your isolation worktree; its branch becomes agent/claude/<topic>
-  when make ready gets BRANCH=agent/claude/<topic>.
+  when make ready renames it to agent/claude/<worktree folder>.
 Claim: <page in wiki/projects/, or none>. First, in your worktree:
   python3 factory/repo/orient.py claim <page>; in your last commit, orient.py unclaim <page>.
 Goal: <one or two sentences>. Already ruled out: <...>.
@@ -94,15 +94,13 @@ Code only: read .claude/skills/coordinate/brief-reference.md and check your whol
   diff against it before reporting.
 Gates and close: finish with, in your worktree,
   make ready FILES="<files, by name>" MSG="<conventional message>" TITLE="<PR title>"
-    BODY_FILE=<scratchpad>/<topic>/body.md BRANCH=agent/claude/<topic>
+    BODY_FILE=<scratchpad>/<topic>/body.md
   It runs the gates, pushes and opens the PR. If it stops, fix what it names and
   run it again. Nothing goes in front of make ready (no NAME=value, no env): the
   subagent guard refuses it, and the attribution comes from the file the lead
-  wrote. A run past 600 s: make ready BG=1 ..., then make ready-wait (make panels
-  BG=1, then make panels-wait, the same). Never a local full ./factory/check.sh. Do NOT merge.
-  Each further PR from this worktree: make ready ... NEW_PR=1 TOPIC=<next topic>
-  (a new branch, its PR stacked on the open one); if the first PR lands with SQUASH=1,
-  the stacked lane runs make sync-main before its next make ready.
+  wrote. make ready runs in the foreground (BG=1 is gone; make panels
+  BG=1, then make panels-wait, still work). Never a local full ./factory/check.sh. Do NOT merge.
+  Each further PR starts in a new worktree: make wt TOPIC=<next topic> (NEW_PR=1 is gone).
 Review fixes: ship them all in ONE make ready run.
 Full test run while the Mac heavy slot is busy: ship a checkpoint with make ready (it
   commits and pushes), then run make remote; do not run make test on the Mac.
