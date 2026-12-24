@@ -2293,6 +2293,7 @@ links = [
   { to = "factory/jobs.py", label = "job row" },
   { to = "factory/ship_base.py", label = "shared helpers" },
   { to = "factory/ship_merge.py", label = "merge commands" },
+  { to = "factory/ship_plan.py", label = "plan checks" },
 ]
 
 [[node]]
@@ -2304,6 +2305,19 @@ path = "factory/ship_base.py"
 desc = "What ship.py and ship_merge.py share: ShipError, git and gh calls (gh only for the PR, run and read-only API calls they need; a PR merge only with --auto --merge --match-head-commit and never --admin or --squash) and the job row writer (jobs.py set)."
 links = [
   { to = "factory/jobs.py", label = "job row" },
+]
+
+[[node]]
+id = "factory/ship_plan.py"
+label = "ship_plan.py"
+kind = "generator"
+status = "live"
+path = "factory/ship_plan.py"
+desc = "ready2's plan checks on the Mac, for a change that feeds a check reading private files (changed_kind --private not github:). Runs the jobs changed_kind names (commands from manifest.py jobs check; python3 under this venv's python, bash as is, else refuses) and the test files found by their plan skip, with SCHEMATIC_REQUIRED=1, 900 s a step. A failure, a skipped job or test, no job, no test file or a job missing from check.sh raises ShipError before the body edit and the push. Writes one timing row (runner ready-step, step plan-checks)."
+links = [
+  { to = "factory/ci/changed_kind.py", label = "job names" },
+  { to = "factory/pipeline/manifest.py", label = "job commands" },
+  { to = "factory/pipeline/timing_rows.py", label = "step row" },
 ]
 
 [[node]]
