@@ -122,10 +122,29 @@ class HighballCase(unittest.TestCase):
     def test_red_main_refused_unless_the_title_fixes_it(self) -> None:
         self.set(run_list=RED)
         self.fails(MERGE.highball, 5, text="main is red")
-        self.pr(title="Fixes main red: run 9")
+        self.pr(title="Fixes main red: tweak")
+        self.fails(MERGE.highball, 5, text="main is red")
+        self.pr(title="Fixes main red: tweak", body="Fixes main red: 9")
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(MERGE.highball(self.main, 5), 0)
         self.assertEqual(self.merged(), [["pr", "merge", "5", "--auto", "--merge", "--match-head-commit", SHA]])
+        self.pr(number=6, title="Fixes main red: tweak", body="Fixes main red: 9")
+        with self.assertRaisesRegex(SHIP.ShipError, "already used by #5"):
+            MERGE.highball(self.main, 6)
+        self.assertEqual(len(self.merged()), 1)
+
+    def test_unreadable_or_in_progress_main_runs(self) -> None:
+        self.set(run_list="not json")
+        with self.assertRaises(SHIP.ShipError):
+            MERGE.check_main_red(self.main, PR)
+        running = [{"databaseId": 10, "status": "in_progress", "conclusion": "", "headSha": SHA}]
+        self.set(run_list=[*running, *RED])
+        self.fails(MERGE.highball, 5, text="main is red")
+
+    def test_wait_gives_five_when_the_pr_cannot_be_read(self) -> None:
+        self.set(pr_view="not json")
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(MERGE.highball_wait(self.main, 5), 5)
 
     def test_mixed_pr_refused(self) -> None:
         commit = {"oid": "b" * 40, "messageHeadline": "work"}
@@ -158,8 +177,11 @@ class HighballCase(unittest.TestCase):
         for bad in (("--admin",), ("--squash",), ()):
             with self.assertRaises(SHIP.ShipError):
                 SHIP.gh(self.main, "pr", "merge", "5", "--auto", "--merge", *bad)
+        for bad in ("-X", "--method=PUT", "-XPUT", "--raw-field", "--field", "-f"):
+            with self.assertRaises(SHIP.ShipError):
+                SHIP.gh(self.main, "api", "repos/x/y/pulls/5/merge", bad, "PUT")
         with self.assertRaises(SHIP.ShipError):
-            SHIP.gh(self.main, "api", "repos/x/y/pulls/5/merge", "-X", "PUT")
+            SHIP.gh(self.main, "api", "graphql", "-f", "query=mutation{mergePullRequest(input:{})}")
 
     def test_wait_ends_one_when_nothing_merged(self) -> None:
         self.pr(state="CLOSED")
@@ -242,6 +264,22 @@ class HighballCase(unittest.TestCase):
         self.sync()
         (self.tree / "a.txt").write_text("both\n")
         self.assertEqual(self.sync("--continue")[0], 0)
+
+    def test_sync_main2_refuses_uncommitted_changes(self) -> None:
+        (self.tree / "a.txt").write_text("edited\n")
+        code, text = self.sync()
+        self.assertEqual((code, "commit them first" in text), (1, True))
+
+    def test_sync_main2_continue_refuses_a_file_left_as_the_merge_stopped(self) -> None:
+        git(self.main, "rm", "-q", "a.txt")
+        git(self.main, "commit", "-qm", "main deletes it")
+        git(self.main, "push", "-q", "origin", "HEAD:main")
+        (self.tree / "a.txt").write_text("tree\n")
+        git(self.tree, "commit", "-qam", "tree edits it")
+        self.assertEqual(self.sync()[0], 1)
+        code, text = self.sync("--continue")
+        self.assertEqual((code, "unchanged since the merge stopped" in text), (1, True))
+        self.assertEqual(self.sync("--continue", "--keep", "a.txt")[0], 0)
 
     def test_sync_main2_clean_merge(self) -> None:
         (self.main / "b.txt").write_text("b\n")

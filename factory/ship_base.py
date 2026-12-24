@@ -15,7 +15,7 @@ GH_ALLOWED = {
     ("pr", "ready"),
     ("pr", "update-branch"),
 }
-GH_WRITE = {"-X", "--method", "-f", "-F", "--input"}
+GH_WRITE = ("-X", "--method", "-f", "-F", "--field", "--raw-field", "--input")
 MAKE_VARS = frozenset(
     "MAKEFLAGS MFLAGS MAKELEVEL MAKEOVERRIDES PR TITLE BODY_FILE FILES MSG MSG_FILE REPLACE_BODY TOPIC AGENT".split()
 )
@@ -55,7 +55,9 @@ def paths(repo: Path, *args: str) -> list[str]:
 def gh_allowed(args: tuple[str, ...]) -> bool:
     kind, sub, given = args[0], args[1], set(args)
     if kind == "api":
-        return sub == "graphql" or (sub.startswith("repos/") and not GH_WRITE & given)
+        if sub == "graphql":
+            return not any("mutation" in a.lower() for a in args)
+        return sub.startswith("repos/") and not any(a.startswith(GH_WRITE) for a in args[2:])
     if (kind, sub) == ("pr", "edit"):
         return args[2].isdigit() and "--body-file" in args
     if (kind, sub) == ("pr", "merge"):

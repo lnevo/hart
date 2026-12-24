@@ -20,7 +20,9 @@ RISKY_CSV = "factory/agent/risky_paths.csv"
 REVIEWED = re.compile(r"^[ \t]*Reviewed:.*?\b\d+[ \t]+findings?\b", re.I | re.M)
 BOTS = ("app/dependabot", "dependabot[bot]")
 FIX_TITLE = "Fixes main red:"
+FIX_LINE = re.compile(r"^[ \t]*Fixes main red:[ \t]*(.*?)[ \t]*$", re.M)
 RED = ("failure", "cancelled", "timed_out")
+FAILED = ("failure", "timed_out", "startup_failure")
 MIX_QUERY = (
     "query($owner:String!,$name:String!){repository(owner:$owner,name:$name){pullRequests(states:OPEN,first:100)"
     "{nodes{number author{login} commits(first:250){nodes{commit{oid messageHeadline}}}}}}}"
@@ -66,7 +68,10 @@ def pr_data(repo: Path, number: int) -> dict:
     done = gh(repo, "pr", "view", str(number), "--json", PR_FIELDS, check=False)
     if done.returncode:
         raise ShipError(f"PR #{number} cannot be read: {done.stderr.strip()[-200:]}")
-    return json.loads(done.stdout)
+    try:
+        return json.loads(done.stdout)
+    except ValueError as exc:
+        raise ShipError(f"PR #{number} cannot be read: {exc}") from exc
 
 
 def pr_files(repo: Path, number: int) -> list[str]:
@@ -80,9 +85,47 @@ def check_state(pr: dict) -> tuple[str, str]:
     return str(newest.get("status") or "").upper(), str(newest.get("conclusion") or "").upper()
 
 
-def main_runs(repo: Path, *extra: str) -> list[dict]:
+def main_runs(repo: Path, *extra: str, strict: bool = False) -> list[dict]:
     done = gh(repo, *RUNS, *extra, "--json", RUN_FIELDS, check=False)
-    return json.loads(done.stdout) if done.returncode == 0 else []
+    try:
+        if done.returncode:
+            raise ValueError(done.stderr.strip()[-200:])
+        return json.loads(done.stdout)
+    except ValueError as exc:
+        if strict:
+            raise ShipError(f"main's runs cannot be read: {exc}") from exc
+        return []
+
+
+def record_fix(run_id: int, number: int) -> None:
+    path = land_dir() / "fix_forward.json"
+    try:
+        data = json.loads(path.read_text()) if path.exists() else {}
+        data[str(run_id)] = number
+        path.write_text(json.dumps(data, indent=1, sort_keys=True) + "\n")
+    except (OSError, ValueError, AttributeError) as exc:
+        say(f"fix-forward use of run {run_id} not recorded: {exc}")
+
+
+def check_main_red(repo: Path, pr: dict) -> int:
+    runs = [r for r in main_runs(repo, "--limit", "10", strict=True) if r.get("status") == "completed"]
+    last = next(iter(runs), {})
+    if last.get("conclusion") not in RED:
+        return 0
+    named = [m.group(0) for ref in FIX_LINE.findall(pr.get("body") or "") for m in re.finditer(r"\d+$", ref)]
+    used = land_dir() / "fix_forward.json"
+    try:
+        taken = json.loads(used.read_text()).get(str(last.get("databaseId")))
+    except (OSError, ValueError, AttributeError):
+        taken = None
+    if not pr["title"].startswith(FIX_TITLE) or str(last.get("databaseId")) not in named:
+        raise ShipError(
+            f"main is red (run {last.get('databaseId')}, {last.get('url')}): only a PR titled '{FIX_TITLE} ...' whose "
+            f"description has the line '{FIX_TITLE} {last.get('databaseId')}' merges"
+        )
+    if taken not in (None, pr["number"]):
+        raise ShipError(f"run {last.get('databaseId')} was already used by #{taken}; wait for main's next push run")
+    return int(last["databaseId"])
 
 
 def mixed(repo: Path, number: int) -> list[str]:
@@ -131,11 +174,7 @@ def highball(repo: Path, number: int) -> int:
         raise ShipError(
             f"PR #{number} conflicts with main; run make sync-main2 PR={number}, then make ready2 PR={number}"
         )
-    last = next(iter(main_runs(repo, "--limit", "1")), {})
-    if last.get("conclusion") in RED and last.get("status") == "completed" and not pr["title"].startswith(FIX_TITLE):
-        raise ShipError(
-            f"main is red (run {last.get('databaseId')}, {last.get('url')}): only a PR titled '{FIX_TITLE} ...' merges"
-        )
+    fixes = check_main_red(repo, pr)
     if shared := mixed(repo, number):
         raise ShipError(f"PR #{number} carries commits of another open PR: {', '.join(o[:12] for o in shared)}")
     warn_unreviewed(repo, pr)
@@ -150,6 +189,8 @@ def highball(repo: Path, number: int) -> int:
         gh(repo, "pr", "ready", str(number))
         note(number, f"PR #{number} marked ready")
     gh(repo, "pr", "merge", str(number), "--auto", "--merge", "--match-head-commit", sha)
+    if fixes:
+        record_fix(fixes, number)
     note(
         number,
         f"auto-merge armed on #{number} at {sha[:12]}; GitHub merges once `check` passes: make {WORD}-wait PR={number}",
@@ -157,10 +198,22 @@ def highball(repo: Path, number: int) -> int:
     return 0
 
 
-def notice(text: str, trigger: str, key: str, number: int) -> str:
-    argv = [PY, str(HERE / "agent/events.py"), "notice", text, f"trigger={trigger}", f"key={key}", f"pr={number}"]
+def event(kind: str, text: str, **fields: object) -> str:
+    argv = [PY, str(HERE / "agent/events.py"), kind, text, *(f"{k}={v}" for k, v in fields.items())]
     done = subprocess.run(argv, capture_output=True, text=True)
-    return text if done.returncode == 0 else f"{text} (notice not written: {done.stderr.strip()[-120:]})"
+    return text if done.returncode == 0 else f"{text} (event not written: {done.stderr.strip()[-120:]})"
+
+
+def starts_red(repo: Path, red: dict) -> bool:
+    if red.get("conclusion") not in FAILED:
+        return False
+    streak = []
+    for r in main_runs(repo, "--limit", "20"):
+        if r.get("conclusion") == "success":
+            break
+        if r.get("conclusion") in FAILED:
+            streak.append(r)
+    return not streak or streak[-1].get("databaseId") == red.get("databaseId")
 
 
 def watch_main(repo: Path, sha: str) -> tuple[int, dict]:
@@ -199,16 +252,19 @@ def fast_forward(main: Path) -> str:
         return f"main checkout: not fast-forwarded ({str(exc).splitlines()[0]})"
 
 
-def deploy_site(main: Path, number: int, sha: str, files: list[str]) -> str:
+def deploy_site(main: Path, number: int, sha: str, files: list[str] | None) -> str:
     state = Path(os.environ.get("HART_DEPLOY_STATE") or Path.home() / ".cache/hart/auto-deploy")
     pending, failed = state / "pending", state / "failed"
-    if not [f for f in files if f.startswith("www/") and "/tests/" not in f] and not pending.exists():
-        return "site deploy: nothing under www/ changed"
 
     def hold(why: str) -> str:
         state.mkdir(parents=True, exist_ok=True)
         pending.write_text(sha + "\n")
         return f"site deploy: skipped, {why}; the next green merge deploys it, or run make deploy-site"
+
+    if files is None:
+        return hold("the PR's changed files could not be read")
+    if not [f for f in files if f.startswith("www/") and "/tests/" not in f] and not pending.exists():
+        return "site deploy: nothing under www/ changed"
 
     head = git(main, "rev-parse", "HEAD")
     if head != sha or git(main, "rev-parse", "origin/main") != sha:
@@ -232,12 +288,26 @@ def deploy_site(main: Path, number: int, sha: str, files: list[str]) -> str:
     state.mkdir(parents=True, exist_ok=True)
     failed.write_text(sha + "\n")
     text = f"The website deploy after PR #{number} failed on {sha[:12]} (exit {code}: {tail[-200:]}). It is not retried on that commit: run {SITE_SCRIPT} by hand once the cause is fixed."
-    return f"site deploy: FAILED; {notice(text, 'site-deploy-failed', f'site-deploy-failed:{sha}', number)}"
+    return f"site deploy: FAILED; {event('notice', text, trigger='site-deploy-failed', key=f'site-deploy-failed:{sha}', pr=number)}"
 
 
-def highball_wait(repo: Path, number: int) -> int:
-    began, off = time.monotonic(), 0
-    while (pr := pr_data(repo, number))["state"] != "MERGED":
+def await_merge(repo: Path, number: int) -> tuple[dict, int, str]:
+    began, off, fails = time.monotonic(), 0, 0
+    while True:
+        try:
+            pr, fails = pr_data(repo, number), 0
+        except ShipError as exc:
+            fails += 1
+            if fails >= 5:
+                return (
+                    {},
+                    5,
+                    f"the PR could not be read five times in a row ({str(exc).splitlines()[0]}); auto-merge may still be armed",
+                )
+            time.sleep(POLL)
+            continue
+        if pr["state"] == "MERGED":
+            return pr, 0, ""
         conclusion = check_state(pr)[1]
         off = off + 1 if pr["state"] == "OPEN" and not pr.get("autoMergeRequest") else 0
         why = (
@@ -245,21 +315,39 @@ def highball_wait(repo: Path, number: int) -> int:
             else f"its check ended {conclusion}" if conclusion in ("FAILURE", "TIMED_OUT") else ""
         )  # fmt: skip
         if why:
-            return finish(number, 1, f"nothing merged: {why}")
+            return pr, 1, f"nothing merged: {why}"
         if time.monotonic() - began > MERGE_WAIT:
-            return finish(number, 5, "not merged within the hour; auto-merge may still be armed")
+            return pr, 5, "not merged within the hour; auto-merge may still be armed"
         time.sleep(POLL)
+
+
+def after_green(repo: Path, number: int, sha: str) -> None:
+    main = main_checkout(repo)
+    note(number, fast_forward(main))
+    job_line(number, "done")
+    try:
+        files = pr_files(repo, number)
+    except ShipError:
+        files = None
+    try:
+        note(number, deploy_site(main, number, sha, files))
+    except (ShipError, OSError) as exc:
+        note(number, f"site deploy: not run ({str(exc).splitlines()[0]}); deploy www/ by hand if it changed")
+
+
+def highball_wait(repo: Path, number: int) -> int:
+    pr, code, why = await_merge(repo, number)
+    if code:
+        return finish(number, code, why)
     sha = (pr.get("mergeCommit") or {}).get("oid", "")
     note(number, f"Merged #{number}: {sha}")
     code, red = watch_main(repo, sha)
     if code == 5:
         return finish(number, 5, f"merged {sha}, main's push run not watched to the end")
     if code == 4:
-        text = f"main's check failed on run {red.get('databaseId')} ({red.get('url')}) after PR #{number} merged: main needs a fix before more merges (PR #{number} fixes forward or one PR reverts it)."
-        say(notice(text, "main-red", f"main-red:{red.get('databaseId')}", number))
+        if starts_red(repo, red):
+            text = f"main's check failed on run {red.get('databaseId')} ({red.get('url')}) after PR #{number} merged: main needs a fix before more merges (PR #{number} fixes forward or one PR reverts it)."
+            say(event("notice", text, trigger="main-red", key=f"main-red:{red.get('databaseId')}", pr=number))
         return finish(number, 4, f"merged {sha}, main red")
-    main = main_checkout(repo)
-    note(number, fast_forward(main))
-    job_line(number, "done")
-    note(number, deploy_site(main, number, sha, pr_files(repo, number)))
+    after_green(repo, number, sha)
     return finish(number, 0, f"merged {sha}, main green")
