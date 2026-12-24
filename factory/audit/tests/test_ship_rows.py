@@ -396,7 +396,7 @@ class TidyCase(unittest.TestCase):
     def test_a_pr_head_missing_locally_is_fetched_once_and_then_judged(self) -> None:
         git(self.tree, "commit", "-q", "--allow-empty", "-m", "own")
         head = git(self.tree, "rev-parse", "HEAD")
-        git(self.tree, "push", "-q", "origin", f"HEAD:refs/heads/side")
+        git(self.tree, "push", "-q", "origin", "HEAD:refs/heads/side")
         git(self.main, "update-ref", "-d", "refs/remotes/origin/side")
         git(self.main, "gc", "-q", "--prune=now")
         self.gh({"merged": [{"number": 4, "headRefOid": head}]})

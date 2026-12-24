@@ -4,6 +4,7 @@ import json
 import os
 import subprocess
 import time
+from collections.abc import Callable
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import NamedTuple
@@ -155,27 +156,31 @@ def why_kept(main: Path, tree: Tree, here: Path | None, rules: list[str] | None 
         return f"open PR {numbers}"
     gitdir = Path(run(tree.path, "git", "rev-parse", "--absolute-git-dir"))
     last = ship_locks.touched(gitdir)  # why: git status below may refresh the index time this reads
+    return content_why(main, tree) or lock_why(gitdir, last, rules, any_lock) or process_in(tree.path)
+
+
+def content_why(main: Path, tree: Tree) -> str:
+    """Why the worktree's files keep it: changes, a submodule's work, or gitignored files a removal would delete."""
     try:
         changes = ship_locks.changes(tree.path)
     except (OSError, subprocess.SubprocessError) as exc:
         return f"git status failed ({type(exc).__name__})"
     if changes:
         return f"changes: {changes[0]}"
-    if risk := submodule_risk(main, tree):
-        return risk
-    if ignored := ship_locks.ignored_why(tree.path):
-        return ignored
+    return submodule_risk(main, tree) or ship_locks.ignored_why(tree.path)
+
+
+def lock_why(gitdir: Path, last: datetime | None, rules: list[str] | None, any_lock: bool) -> str:
     try:
         lock = (gitdir / "locked").read_text().strip() if (gitdir / "locked").exists() else None
     except OSError as exc:
         return f"lock unreadable ({exc})"
-    if lock is not None:
-        kept, rule = (f"locked ({lock[:80]})", "") if any_lock else ship_locks.lock_check(lock, last)
-        if kept:
-            return kept
-        if rule and rules is not None:
-            rules.append(rule)
-    return process_in(tree.path)
+    if lock is None:
+        return ""
+    kept, rule = (f"locked ({lock[:80]})", "") if any_lock else ship_locks.lock_check(lock, last)
+    if rule and rules is not None:
+        rules.append(rule)
+    return kept
 
 
 def remove(main: Path, tree: Tree, rule: str = "") -> str:
@@ -214,6 +219,21 @@ def rm(repo: Path, target: str) -> str:
     return remove(main, tree)
 
 
+def judge(main: Path, tree: Tree, only: str, fetch: bool, deadline: Callable[[], float]) -> str | None:
+    """The sweep's line for one worktree: empty when it is not merged or idle, None when time ran out before a removal."""
+    stamp, rules = merged_at(main, tree, fetch), []
+    if not stamp and not only:
+        stamp = idle_on_main(main, tree)
+        rules = [f"idle on origin/main with no PR for {ship_locks.idle_limit(tree.path)}"] if stamp else []
+    if not stamp:
+        return ""
+    if why := waiting(stamp):
+        return f"waiting {tree.path.name}: {why}"
+    if why := why_kept(main, tree, Path.cwd().resolve(), rules):
+        return f"kept {tree.path.name}: {why}"
+    return None if time.monotonic() > deadline() else remove(main, tree, "; ".join(rules))
+
+
 def sweep(repo: Path, only: str = "", budget: float = BUDGET) -> list[str]:
     main = main_checkout(repo)
     lines = []
@@ -229,28 +249,14 @@ def sweep(repo: Path, only: str = "", budget: float = BUDGET) -> list[str]:
             lines.append(f"left {len(todo) - i}: out of time, the next sweep goes on")
             break
         try:
-            stamp, rules = merged_at(main, tree, online and time.monotonic() - started < budget), []
+            line = judge(main, tree, only, online and time.monotonic() - started < budget, lambda: started + budget)
         except ShipError as exc:
-            lines.append(f"kept {tree.path.name}: {str(exc).splitlines()[0]}")
-            continue
-        if not stamp and not only:
-            stamp = idle_on_main(main, tree)
-            rules = [f"idle on origin/main with no PR for {ship_locks.idle_limit(tree.path)}"] if stamp else []
-        if not stamp:
-            continue
-        try:
-            if why := waiting(stamp):
-                lines.append(f"waiting {tree.path.name}: {why}")
-                continue
-            if why := why_kept(main, tree, Path.cwd().resolve(), rules):
-                lines.append(f"kept {tree.path.name}: {why}")
-                continue
-            if time.monotonic() - started > budget:  # why: why_kept can take long; no removal starts past the budget
-                lines.append(f"left {len(todo) - i}: out of time, the next sweep goes on")
-                break
-            lines.append(remove(main, tree, "; ".join(rules)))
-        except ShipError as exc:
-            lines.append(f"kept {tree.path.name}: {str(exc).splitlines()[0]}")
+            line = f"kept {tree.path.name}: {str(exc).splitlines()[0]}"
+        if line is None:  # why: the checks ran long; no removal starts past the budget
+            lines.append(f"left {len(todo) - i}: out of time, the next sweep goes on")
+            break
+        if line:
+            lines.append(line)
     return lines or ["worktree sweep: nothing merged to remove"]
 
 
