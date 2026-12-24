@@ -156,7 +156,7 @@ Branches on one controller share brightness, color and CCT. Use WLED Sync Interf
 
 Use the railroad Wi-Fi and a local MQTT broker for individual zones or synchronized lighting scenes.
 
-How control flows: PC&V applications (JMRI / layout software, automation / MQTT client) publish to the local MQTT broker (the existing broker if available, TCP port 1883). The WLED controllers C1 North and C2 Peninsula (Wi-Fi, 1 PWM zone each) connect to it.
+How control flows: PC&V applications (JMRI / layout software, automation / MQTT client) publish to the local MQTT broker (the existing broker if available, TCP port 1883). The WLED controllers C1 North and C2 South (Wi-Fi, 1 PWM zone each) connect to it.
 
 A publisher sends commands by topic. Both controllers maintain connections to the same broker and subscribe to their unique device topic and optional common group topic. Status returns to the broker.
 
@@ -164,13 +164,13 @@ A publisher sends commands by topic. Both controllers maintain connections to th
 
 Under WLED Config > Sync Interfaces > MQTT:
 
-| Setting | C1 - North | C2 - Peninsula |
+| Setting | C1 - North | C2 - South |
 |---------|------------|----------------|
 | Enable MQTT | Yes (reboot) | Yes (reboot) |
 | Broker / port | Local broker, port 1883 | Same local broker, port 1883 |
-| Client ID | pcv-ll-north | pcv-ll-peninsula |
-| Device topic | pcv/lighting/lower/north | pcv/lighting/lower/peninsula |
-| Group topic | pcv/lighting/lower/all | pcv/lighting/lower/all |
+| Client ID | hart-lower-north | hart-lower-south |
+| Device topic | hart/lighting/lower/north | hart/lighting/lower/south |
+| Group topic | hart/lighting/lower/all | hart/lighting/lower/all |
 
 Use a unique client ID and broker-specific credentials. MQTT availability depends on the shipped WLED build; check the setting on arrival. Keep MQTT on the private layout LAN: WLED MQTT is not encrypted. Leave retained command messages off unless you intentionally want persistent commands. [10]
 
@@ -180,13 +180,13 @@ Publish text or JSON payloads.
 
 | Action | Topic | Payload |
 |--------|-------|---------|
-| Both on | pcv/lighting/lower/all | ON |
-| North ~50% | pcv/lighting/lower/north | 128 |
-| Peninsula blue | pcv/lighting/lower/peninsula/col | #0000FF |
-| Both day scene | pcv/lighting/lower/all/api | {"ps":1} |
-| Both off | pcv/lighting/lower/all | OFF |
+| Both on | hart/lighting/lower/all | ON |
+| North ~50% | hart/lighting/lower/north | 128 |
+| South blue | hart/lighting/lower/south/col | #0000FF |
+| Both day scene | hart/lighting/lower/all/api | {"ps":1} |
+| Both off | hart/lighting/lower/all | OFF |
 
-Feedback: subscribe to `pcv/lighting/lower/+/g` for brightness (0-255), `+/c` for color, and `+/v` for XML API state (use the full topic prefix for each). Use matching preset IDs on both controllers. Disable UDP send/receive sync if independent MQTT zone control is desired; group MQTT commands can still set both zones.
+Feedback: subscribe to `hart/lighting/lower/+/g` for brightness (0-255), `+/c` for color, and `+/v` for XML API state (use the full topic prefix for each). Use matching preset IDs on both controllers. Disable UDP send/receive sync if independent MQTT zone control is desired; group MQTT commands can still set both zones.
 
 Example: activate the day-operations preset by publishing `{"ps":1}` to `pcv/lighting/lower/all/api` on the broker.
 
