@@ -694,6 +694,30 @@ links = [
 ]
 
 [[node]]
+id = "tools/hosts/deploy/deploy_lock.py"
+label = "deploy_lock.py"
+kind = "generator"
+status = "live"
+path = "tools/hosts/deploy/deploy_lock.py"
+desc = "The deploy lock (ML-L2 of wiki/projects/multi-lead.md), first-come, granted by nobody; holds.py keeps the file claims and imports the record helpers from here. The record is deploy.json under ~/.cache/hart/holds (HART_HOLDS_DIR in tests): the holder's session name, pid, the pid's ps start time (a reused pid counts as gone) and the time; every read and write runs under one flock on .guard, so two takers never both win and a release removes only its own record. deploy-take / deploy-release (holds.py answers both too, for an older checkout): the site deploy (not --portal), the layout deploy (not --check-only, --dry-run or --stage-only) and a real redeploy take it with the script's own pid and give it back from their EXIT trap; a dead holder's lock is taken over with a line; a held one stops the deploy with exit 3 naming the holder (HART_DEPLOY_WAIT=<seconds> waits first); a holder that is the taker's ancestor (redeploy running the older deploy) lets it pass."
+links = [
+  { to = "www/scripts/deploy_hartrailroad.sh", label = "takes the deploy lock" },
+  { to = "tools/hosts/sync_hart_package.sh", label = "takes the deploy lock" },
+  { to = "tools/hosts/redeploy_commit.sh", label = "takes the deploy lock" },
+]
+
+[[node]]
+id = "tools/hosts/deploy/deploy_row.py"
+label = "deploy_row.py"
+kind = "generator"
+status = "live"
+path = "tools/hosts/deploy/deploy_row.py"
+desc = "The deploy scripts' row in the event log (ADR-040 amendment of 2026-11-30): one kind=deploy JSON line in ~/.cache/hart/events/ (HART_EVENTS_DIR), written when a copy to a machine started and when the deploy ended, then the step-timings end row through flow_rows.py. events.py appends its deploy rows through the same writer."
+links = [
+  { to = "factory/status/work.py", label = "~/.cache/hart/events" },
+]
+
+[[node]]
 id = "tools/hosts/deploy/ci_wait.py"
 label = "ci_wait.py"
 kind = "generator"

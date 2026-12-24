@@ -76,11 +76,11 @@ source "$REPO/tools/hosts/deploy/timing.sh"
 deploy_timing_init "$REPO" deploy-site
 HART_DEPLOY_TIMED=0
 if [[ -z "$PORTAL" ]]; then
-  python3 "$REPO/factory/agent/holds.py" deploy-take --pid $$ --what "site deploy" --where "$ROOT" || exit $?
+  python3 "$REPO/tools/hosts/deploy/deploy_lock.py" deploy-take --pid $$ --what "site deploy" --where "$ROOT" || exit $?
   DEPLOY_LOCK=1
   HART_DEPLOY_TIMED=1
   # until cleanup's trap below
-  trap 'code=$?; deploy_whole site "$code"; python3 "$REPO/factory/agent/holds.py" deploy-release --pid $$ || true' EXIT
+  trap 'code=$?; deploy_whole site "$code"; python3 "$REPO/tools/hosts/deploy/deploy_lock.py" deploy-release --pid $$ || true' EXIT
 fi
 rename() { python3 -c 'import os, sys; os.rename(sys.argv[1], sys.argv[2])' "$1" "$2" 2>/dev/null; }
 take_lock() {
@@ -118,9 +118,9 @@ cleanup() {
   [[ "$SHIPPING" -eq 1 || "$DEPLOY_LOCK" -eq 0 ]] || deploy_whole site "$code"
   [[ -z "$PORTAL" ]] || echo "portal: total $(awk -v a="$T0" -v b="$(clock)" 'BEGIN{printf "%.2f", b-a}')s exit $code"
   [[ -n "$WORK" ]] && rm -rf "$WORK"; rm -rf "$LOCK"
-  [[ "$DEPLOY_LOCK" -eq 0 ]] || python3 "$REPO/factory/agent/holds.py" deploy-release --pid $$ || true
+  [[ "$DEPLOY_LOCK" -eq 0 ]] || python3 "$REPO/tools/hosts/deploy/deploy_lock.py" deploy-release --pid $$ || true
   # The status portal's deploy event (ADR-040 amendment of 2026-11-30); a failure to write it never changes the deploy's exit.
-  [[ "$SHIPPING" -eq 0 ]] || python3 "$REPO/factory/agent/events.py" deploy "website deploy exit $code" \
+  [[ "$SHIPPING" -eq 0 ]] || python3 "$REPO/tools/hosts/deploy/deploy_row.py" "website deploy exit $code" \
     host=website "exit=$code" "commit=${COMMIT:-}" "branch=${BRANCH:-}" 2>/dev/null || true
 }
 trap cleanup EXIT

@@ -17,7 +17,8 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/agent")
+hartlib.root.use("factory/agent", "tools/hosts/deploy")
+import deploy_lock  # noqa: E402
 import holds  # noqa: E402
 
 
@@ -124,12 +125,12 @@ class LockTest(HoldsCase):
         holds.take(self.path(), self.hold(self.live_pid()), set())
         naps: list[float] = []
         err = io.StringIO()
-        with redirect_stderr(err), mock.patch.object(holds.time, "monotonic", side_effect=[0.0, 0.0, 1.0, 9.0]):
+        with redirect_stderr(err), mock.patch.object(deploy_lock.time, "monotonic", side_effect=[0.0, 0.0, 1.0, 9.0]):
             code = holds.deploy_take(self.live_pid(), "layout deploy", "/here", 5.0, naps.append)
         self.assertEqual(code, holds.HELD)
         self.assertEqual(len(naps), 1)
         self.assertIn("Refusing to deploy: the deploy lock is held: site deploy by hart-99", err.getvalue())
-        self.assertIn(holds.WAIT_ENV, err.getvalue())
+        self.assertIn(deploy_lock.WAIT_ENV, err.getvalue())
         self.assertIn(str(self.path()), err.getvalue())
 
     def test_the_start_time_reads_the_same_under_any_locale_or_time_zone(self) -> None:
@@ -142,7 +143,7 @@ class LockTest(HoldsCase):
         self.assertEqual(here, there)
 
     def test_an_empty_wait_value_means_no_wait(self) -> None:
-        with mock.patch.dict(os.environ, {holds.WAIT_ENV: ""}), mock.patch.object(holds, "deploy_take") as take:
+        with mock.patch.dict(os.environ, {deploy_lock.WAIT_ENV: ""}), mock.patch.object(holds, "deploy_take") as take:
             take.return_value = 0
             self.assertEqual(holds.main(["deploy-take", "--pid", "1", "--what", "x"]), 0)
         self.assertEqual(take.call_args.args[3], 0.0)
@@ -162,7 +163,7 @@ class LockTest(HoldsCase):
         self.assertIn("took over", err.getvalue())
 
     def test_a_bad_wait_value_is_a_bad_call(self) -> None:
-        with mock.patch.dict(os.environ, {holds.WAIT_ENV: "soon"}), redirect_stderr(io.StringIO()) as err:
+        with mock.patch.dict(os.environ, {deploy_lock.WAIT_ENV: "soon"}), redirect_stderr(io.StringIO()) as err:
             self.assertEqual(holds.main(["deploy-take", "--pid", "1", "--what", "x"]), 2)
         self.assertIn("must be a number of seconds", err.getvalue())
 

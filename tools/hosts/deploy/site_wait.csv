@@ -6,7 +6,8 @@ gate,tools/hosts/deploy/ci_pass.py
 gate,tools/hosts/deploy/ci_wait.py
 gate,tools/hosts/deploy/site_wait.py
 gate,tools/hosts/deploy/site_wait.csv
-gate,factory/agent/holds.py
+gate,tools/hosts/deploy/deploy_lock.py
+gate,tools/hosts/deploy/deploy_row.py
 gate,.github/workflows/check.yml
 builder,www/scripts/*.py
 builder,www/scripts/*.js

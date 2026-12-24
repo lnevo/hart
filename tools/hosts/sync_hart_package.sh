@@ -106,7 +106,7 @@ on_exit() {
   local hosts=""; [[ "$DO_PI" -eq 0 ]] || hosts="pi"; [[ "$DO_WIN" -eq 0 ]] || hosts="${hosts:+$hosts+}win"
   if [[ "$SHIPPING" -eq 1 ]]; then
     # The status portal's deploy event (ADR-040 amendment of 2026-11-30); a failure to write it never changes the deploy's exit.
-    "$PY" "$ROOT/factory/agent/events.py" deploy "layout deploy to $hosts exit $code" \
+    "$PY" "$ROOT/tools/hosts/deploy/deploy_row.py" "layout deploy to $hosts exit $code" \
       "host=$hosts" "exit=$code" "commit=${DEPLOY_COMMIT:-}" "branch=${DEPLOY_BRANCH:-}" 2>/dev/null || true
   elif [[ "$DEPLOY_LOCK" -eq 1 ]]; then
     # No deploy event before a copy to a host starts, so the whole deploy's step-timings row is written here (timing.sh).
@@ -118,14 +118,14 @@ on_exit() {
     pi_restart_if_due
   fi
   ssh_mux_close
-  [[ "$DEPLOY_LOCK" -eq 0 ]] || "$PY" "$ROOT/factory/agent/holds.py" deploy-release --pid $$ || true
+  [[ "$DEPLOY_LOCK" -eq 0 ]] || "$PY" "$ROOT/tools/hosts/deploy/deploy_lock.py" deploy-release --pid $$ || true
 }
 # One deploy at a time, the website's included (ML-L2): the lock is first-come, and a held lock stops the run here,
 # naming its holder. Checks, staging and dry runs send nothing and take no lock.
 DEPLOY_LOCK=0
 export HART_DEPLOY_TIMED=0   # why: only a run that holds the lock writes step-timings rows (timing.sh), its steps too
 if [[ -z "$STAGE_ONLY" && "$CHECK_ONLY" -eq 0 && "$DRY_RUN" -eq 0 ]]; then
-  "$PY" "$ROOT/factory/agent/holds.py" deploy-take --pid $$ --what "layout deploy" --where "$ROOT" || exit $?
+  "$PY" "$ROOT/tools/hosts/deploy/deploy_lock.py" deploy-take --pid $$ --what "layout deploy" --where "$ROOT" || exit $?
   DEPLOY_LOCK=1
   HART_DEPLOY_TIMED=1
 fi

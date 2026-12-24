@@ -272,6 +272,8 @@ publishes = [
     "tools/hosts/deploy/ci_wait.py",  # the site deploy's wait (D1214-1fbf) and its test
     "tools/hosts/deploy/site_wait.py",
     "tools/hosts/deploy/site_wait.csv",
+    "tools/hosts/deploy/deploy_lock.py",  # why: holds.py (factory) and the site deploy's test take the deploy lock through it
+    "tools/hosts/deploy/deploy_row.py",  # why: events.py (factory) writes its deploy rows through it; the site deploy's test runs it
 ]
 
 [[domain]]
@@ -308,6 +310,7 @@ paths = [
 publishes = [
     "factory/pipeline/manifest.py",  # make panels' steps: build_panels.sh reads the panels manifest
     "factory/pipeline/step_timings.sh",  # build_panels.sh sources it to log each step's time
+    "factory/agent/flow_rows.py",  # why: deploy_lock.py writes the step-timings start and end rows through it; step 7 moves it
     "factory/agent/run_progress.py",  # why: the site check writes its per-part timing rows through run_progress.record
     "factory/agent/events.py",  # why: the deploy scripts call it; the small deploy-test tree holds a placeholder
     "factory/agent/report_card_measures.py",  # ux_measure.py reads the card slices' page lists through it

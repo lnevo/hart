@@ -20,6 +20,7 @@ Shell: python3 factory/agent/events.py KIND "TEXT" [key=value ...]   (pr and exi
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
 import os
 import re
@@ -122,6 +123,25 @@ def append(
     if folder is None and os.environ.get("HART_EVENTS_DIR") == "off":
         return event
     folder = folder or events_dir()
+    # why: the deploy row has one writer, tools/hosts/deploy/deploy_row.py, so the deploy scripts need no agent file
+    writer = deploy_row().write_line if kind == "deploy" else write_line
+    writer(event, when, folder)
+    return event
+
+
+def deploy_row() -> Any:
+    spec = importlib.util.spec_from_file_location(
+        "deploy_row", Path(__file__).resolve().parents[2] / "tools/hosts/deploy/deploy_row.py"
+    )
+    if spec is None or spec.loader is None:
+        raise OSError("tools/hosts/deploy/deploy_row.py is missing")
+    sys.path.insert(0, str(Path(spec.origin or "").parent))  # why: deploy_row imports deploy_lock beside it
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def write_line(event: dict[str, Any], when: datetime, folder: Path) -> None:
     folder.mkdir(parents=True, exist_ok=True)
     line = (json.dumps(event, ensure_ascii=False) + "\n").encode()
     fd = os.open(folder / f"{when.date().isoformat()}.jsonl", os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o644)
@@ -129,7 +149,6 @@ def append(
         os.write(fd, line)
     finally:
         os.close(fd)
-    return event
 
 
 def friction_dir(folder: Path | None = None) -> Path:
