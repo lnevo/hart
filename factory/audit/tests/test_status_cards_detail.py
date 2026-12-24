@@ -2,7 +2,6 @@
 
 import json
 import sys
-import tempfile
 import unittest
 from pathlib import Path
 
@@ -11,63 +10,50 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/status", "factory/agent")
-import cards_detail  # noqa: E402
+hartlib.root.use("factory/status")
+import cards_frozen  # noqa: E402
 
 REPO = hartlib.root.REPO_ROOT
-RUBRIC = '[code."Size"]\nfiles = [[0, 10], [10, 0]]\n[code."Habits"]\nswallowed = [[0, 10], [4, 6]]\n'
-MEASURES = {"commit": "abc", "measures": {"tree": {"files": 5, "swallowed": 2}}}
-POINT = {
-    "date": "2026-12-01",
-    "value": 7.5,
-    "label": "x",
-    "provenance": {"commit": "abc", "rubric": "r", "measures": "m"},
-}
+POINT = {"date": "2026-12-01", "value": 7.5, "label": "x"}
 
 
-def read(path: str) -> str:
-    kept = {"docs/report-cards/measures/abc-m.json": json.dumps(MEASURES), "docs/report-cards/rubrics/r.toml": RUBRIC}
-    if path not in kept:
-        raise OSError(path)
-    return kept[path]
+def reader(kept: dict) -> "callable":
+    def read(path: str) -> str:
+        if path != "docs/report-cards/breakdowns.json":
+            raise OSError(path)
+        return json.dumps(kept)
+
+    return read
 
 
-class CardsDetailTest(unittest.TestCase):
-    def test_breakdown_is_the_v2_score(self):
-        # why: the portal shows the numbers the card was scored with, from report_cards_v2's own score()
+class FrozenCardsTest(unittest.TestCase):
+    def test_the_breakdown_is_the_kept_one(self):
         scores = {"categories": [{"id": "code", "wiki": "w.md#c", "scores": [POINT]}]}
-        got = cards_detail.build(scores, "sha1", read)
+        got = cards_frozen.detail(scores, "sha1", reader({"code": {"value": 7.5, "areas": []}}))
         card = got["cards"]["code"]
         self.assertEqual(got["ref"], "sha1")
         self.assertEqual(card["latest"]["wiki"], "w.md#c")
         self.assertEqual(card["history"], [{"date": "2026-12-01", "value": 7.5, "label": "x"}])
-        b = card["breakdown"]
-        self.assertAlmostEqual(b["value"], (5 + 8) / 2)
-        sizes = {a["area"]: a for a in b["areas"]}
-        self.assertEqual(sizes["Size"]["measures"][0]["target"], "0")
-        self.assertEqual(sizes["Size"]["measures"][0]["name"], "Files")
-        self.assertEqual(sizes["Habits"]["measures"][0]["points"], 8.0)
-        self.assertEqual(sizes["Habits"]["weight"], 1.0)
+        self.assertEqual(card["breakdown"], {"value": 7.5, "areas": []})
+        self.assertIsNone(card["why"])
 
-    def test_missing_inputs_say_why(self):
+    def test_a_card_with_no_kept_breakdown_says_why(self):
         scores = {"categories": [{"id": "code", "scores": [POINT]}, {"id": "ux", "scores": []}]}
-        got = cards_detail.build(scores, "s", lambda p: read("none"))
+        got = cards_frozen.detail(scores, "s", reader({}))
         self.assertIsNone(got["cards"]["code"]["breakdown"])
-        self.assertIn("not kept", got["cards"]["code"]["why"])
+        self.assertIn("no kept measures", got["cards"]["code"]["why"])
         self.assertEqual(got["cards"]["ux"]["why"], "no score yet")
 
-    def test_cache_is_by_sha(self):
-        with tempfile.TemporaryDirectory() as d:
-            f = Path(d) / "c.json"
-            f.write_text(json.dumps({"format": cards_detail.FORMAT, "ref": "a", "cards": {}}))
-            self.assertIsNotNone(cards_detail.cached(f, "a"))
-            self.assertIsNone(cards_detail.cached(f, "b"))
-            self.assertIsNone(cards_detail.cached(Path(d) / "none.json", "a"))
+    def test_letters_follow_the_cutoffs(self):
+        self.assertEqual(cards_frozen.letter(9.6, 10), "A+")
+        self.assertEqual(cards_frozen.letter(8.69, 10), "B")
+        self.assertEqual(cards_frozen.letter(3.84, 4), "A+")
+        self.assertEqual(cards_frozen.letter(1.0, 10), "F")
 
-    def test_kept_scores_reproduce_the_recorded_value(self):
-        # why: a drift between the breakdown and scores.json would show the owner a different grade than the card
+    def test_the_kept_breakdowns_match_the_last_recorded_value(self):
+        # why: a drift between the breakdown and scores.json would show a different grade than the card
         scores = json.loads((REPO / "docs/report-cards/scores.json").read_text(encoding="utf-8"))
-        got = cards_detail.build(scores, "t", lambda p: (REPO / p).read_text(encoding="utf-8"))
+        got = cards_frozen.detail(scores, "t", lambda p: (REPO / p).read_text(encoding="utf-8"))
         for cat in scores["categories"]:
             point = cat["scores"][-1]
             b = got["cards"][cat["id"]]["breakdown"]

@@ -1,9 +1,7 @@
 import json
 import subprocess
 import sys
-import tempfile
 import unittest
-from datetime import datetime
 from pathlib import Path
 from unittest import mock
 
@@ -25,23 +23,13 @@ class CardsTest(unittest.TestCase):
         self.assertEqual(set(got["grades"]["cutoffs"]), {"4", "10"})
         self.assertEqual(got["built"], "2026-11-30T12:00:00-05:00")
 
-    def test_a_rescore_after_the_daily_run_shows_the_stored_point(self):
+    def test_the_headline_is_the_recorded_score(self):
         scores = json.dumps(
             {"categories": [{"id": "ax", "scale": 10, "scores": [{"date": "2026-12-11", "value": 9.645}]}]}
         )
-        with tempfile.TemporaryDirectory() as tmp:
-            daily = Path(tmp)
-            cached = {"at": "2026-12-11T00:10:18-05:00", "cards": {"ax": {"value": 9.358, "incomplete": []}}}
-            (daily / "daily.json").write_text(json.dumps(cached))
-
-            def scores_at(hour: int):
-                return lambda _repo: (scores, datetime(2026, 12, 11, hour, 0).astimezone())
-
-            later = build.cards(scores, "t", daily, scores_at(19))
-            self.assertEqual(9.645, later["categories"][0]["current"]["value"])
-            self.assertFalse(later["categories"][0]["current"]["measured"])
-            earlier = build.cards(scores, "t", daily, scores_at(0))
-            self.assertEqual(9.358, earlier["categories"][0]["current"]["value"])
+        got = build.cards(scores, "t")
+        self.assertEqual(got["categories"][0]["current"], {"value": 9.645, "date": "2026-12-11", "measured": False})
+        self.assertIsNone(got["daily"])
 
 
 class GitAdapterTest(unittest.TestCase):

@@ -3,7 +3,7 @@
 
   OUT/index.html, work/, net/, shared/   the pages, from origin/main's factory/status/site/ (--from-checkout: this checkout)
   OUT/data/work.json                     factory/status/work.py: projects, lanes, PRs, deploys, host load
-  OUT/data/cards.json                    docs/report-cards/scores.json on origin/main, with the letter-grade cutoffs; cards-detail.json: cards_detail.py
+  OUT/data/cards.json                    docs/report-cards/scores.json on origin/main, with the letter-grade cutoffs; cards-detail.json: cards_frozen.py
   OUT/data/netdata.json                  the network project's file, as it wrote it ($HART_NETDATA, default below)
   OUT/data/shelf.json                    factory/status/shelf.json
   OUT/data/layout.json                   factory/status/layout.py: the panel lamps (LCOS link, track power), read from JMRI
@@ -30,8 +30,6 @@ import subprocess
 import sys
 import tarfile
 from concurrent.futures import ThreadPoolExecutor
-from collections.abc import Callable
-from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -44,7 +42,7 @@ import hartlib.root
 CODE = hartlib.root.find_root(__file__)  # why: a code copy's root; REPO_ROOT is HART_REPO's checkout there
 REPO = Path(os.environ.get("HART_REPO") or CODE)
 hartlib.root.use("factory/agent", "factory/status", root=CODE)
-import cards_detail
+import cards_frozen
 import decisions
 import decisions_feed
 import gh_gate
@@ -54,8 +52,6 @@ import headquarters
 import history
 import merge_local
 import news
-import report_cards_cadence
-import report_cards_page
 import step_timer
 import summary
 import work
@@ -68,8 +64,7 @@ SITE = "factory/status/site"
 SHELF = "factory/status/shelf.json"
 LESSONS = "wiki/lessons.md"
 SCORES = "docs/report-cards/scores.json"
-DAILY = Path(os.environ.get("HART_CARDS_DAILY") or Path.home() / ".cache" / "hart" / "report-cards")
-# why: lanes needs hartlib and orient_pages; report_cards_v2.py (cards_detail.py) needs factory/audit and the hooks; run_progress.py imports timing_rows from factory/pipeline
+# why: lanes needs hartlib and orient_pages; run_progress.py imports timing_rows from factory/pipeline
 CODE_PATHS = (
     "factory/status",
     "factory/agent",
@@ -79,22 +74,9 @@ CODE_PATHS = (
     "factory/audit",
     ".claude/hooks",
 )
-# why: the site files report_cards_v2.py imports: ux_measure.py and what it imports (published by site, domains.toml)
-SITE_CODE = (
-    "www/scripts/ux_measure.py",
-    "www/scripts/ux_page.py",
-    "www/scripts/ux_page_cache.py",
-    "www/scripts/ux_cdp.py",
-    "www/scripts/ux_pages.py",
-    "www/scripts/ux_strict.py",
-    "www/scripts/ux_timing.py",
-    "www/scripts/ux_contrast.py",
-    "www/scripts/ux_dark.py",
-)
-EXTRACTED = (*CODE_PATHS, *SITE_CODE)
+EXTRACTED = CODE_PATHS
 CODE_CACHE = Path.home() / ".cache" / "hart" / "status-code"
 CODE_KEPT = 3
-DETAIL_KEPT = Path.home() / ".cache" / "hart" / "cards-detail"
 # why: make status-preview builds from main with branches merged
 REF = os.environ.get("HART_STATUS_REF") or "origin/main"
 
@@ -137,22 +119,17 @@ def read(path: str, from_checkout: bool) -> str:
     return (REPO / path).read_text(encoding="utf-8") if from_checkout else git_batch.shared(REPO, REF).read(path)
 
 
-def cards(
-    scores_text: str,
-    built: str,
-    daily: Path = DAILY,
-    read_scores: Callable[[Path], tuple[str, datetime]] = report_cards_cadence.origin_scores,
-) -> dict[str, Any]:
-    """scores.json as is, with `grades` (report_cards_page.py's cutoffs), the build time and the last `daily` v2 run."""
+def cards(scores_text: str, built: str) -> dict[str, Any]:
+    """scores.json as is, with `grades` (cards_frozen.py's cutoffs) and the build time."""
     data = json.loads(scores_text)
     data["grades"] = {
-        "letters": list(report_cards_page.LETTERS),
-        "cutoffs": {str(k): v for k, v in report_cards_page.CUTOFFS.items()},
+        "letters": list(cards_frozen.LETTERS),
+        "cutoffs": {str(k): v for k, v in cards_frozen.CUTOFFS.items()},
     }
     data["built"] = built
-    data["daily"] = report_cards_cadence.current_daily(daily, read_scores, REPO)
+    data["daily"] = None  # why: no daily run since D1224-86e7; the key stays for the pages
     for cat in data.get("categories", []):
-        cat["current"] = summary.card_now(cat, data["daily"])
+        cat["current"] = summary.card_now(cat)
     return data
 
 
@@ -244,17 +221,8 @@ def headquarters_json(data: Path, from_checkout: bool) -> list[str]:
 
 
 def detail(scores: Any, from_checkout: bool) -> dict[str, Any]:
-    # why: the inputs are committed files, so one origin/main sha gives one answer; a rebuild at the same sha reuses it
     ref = "checkout" if from_checkout else git("rev-parse", REF).strip()
-    kept = None if from_checkout else cards_detail.cached(DETAIL_KEPT / f"{ref}.json", ref)
-    if kept is None:
-        kept = cards_detail.build(scores, ref, lambda p: read(p, from_checkout))
-        if not from_checkout:
-            DETAIL_KEPT.mkdir(parents=True, exist_ok=True)
-            write(DETAIL_KEPT / f"{ref}.json", kept)
-            for old in sorted(DETAIL_KEPT.glob("*.json"), key=lambda f: f.stat().st_mtime)[:-CODE_KEPT]:
-                old.unlink(missing_ok=True)
-    return kept
+    return cards_frozen.detail(scores, ref, lambda p: read(p, from_checkout))
 
 
 def cards_and_history(data: Path, built: str, from_checkout: bool) -> tuple[Any, list[str]]:
@@ -278,7 +246,7 @@ def summary_json(data: Path, scores: Any) -> list[str]:
         work_data = json.loads((data / "work.json").read_text(encoding="utf-8"))
         write(
             data / "summary.json",
-            summary.build(work_data, scores, work.events.now(), report_cards_cadence.current_daily(DAILY, repo=REPO))
+            summary.build(work_data, scores, work.events.now())
             | {
                 "tickets_received": decisions.ticket_ids(work.events.now()),
                 "answers_refused": decisions.refused_ids(work.events.now()),
@@ -331,7 +299,7 @@ def network_and_layout(data: Path, built: str, src: Path) -> list[str]:
 
 
 def complete(tree: Path) -> bool:
-    return all((tree / p).is_dir() for p in CODE_PATHS) and all((tree / p).is_file() for p in SITE_CODE)
+    return all((tree / p).is_dir() for p in CODE_PATHS)
 
 
 def main_code() -> Path | None:

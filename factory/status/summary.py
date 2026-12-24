@@ -7,7 +7,7 @@ import re
 from datetime import datetime
 from typing import Any, Literal, TypedDict
 
-import report_cards_page
+import cards_frozen
 import work_check
 
 SCHEMA = 1
@@ -140,23 +140,18 @@ def main_state(main: dict[str, Any] | None) -> dict[str, Any]:
     }
 
 
-def card_now(cat: dict[str, Any], daily: dict[str, Any] | None) -> dict[str, Any]:
+def card_now(cat: dict[str, Any]) -> dict[str, Any]:
     last = (cat.get("scores") or [{}])[-1]
-    d = ((daily or {}).get("cards") or {}).get(cat.get("id"))
-    # why: a card a same-day record refreshed carries its own 'at' (R64); the others take the daily run's
-    at = str((d.get("at") if isinstance(d, dict) else None) or (daily or {}).get("at") or "")
-    if isinstance(d, dict) and not d.get("incomplete") and at and isinstance(d.get("value"), (int, float)):
-        return {"value": round(float(d["value"]), 3), "date": at[:10], "measured": True}
     return {"value": last.get("value"), "date": last.get("date", ""), "measured": False}
 
 
-def card_grades(scores: dict[str, Any] | None, daily: dict[str, Any] | None = None) -> list[Card]:
+def card_grades(scores: dict[str, Any] | None) -> list[Card]:
     out: list[Card] = []
     for cat in (scores or {}).get("categories", []):
         s, scale = cat.get("scores") or [], cat.get("scale")
-        if not s or scale not in report_cards_page.CUTOFFS:
+        if not s or scale not in cards_frozen.CUTOFFS:
             continue
-        head = card_now(cat, daily)
+        head = card_now(cat)
         now = head["value"]
         # why: a change is counted over at least a day, so a second score the same day is not a trend of its own
         earlier = [x["value"] for x in s if x.get("date", "") < head["date"]]
@@ -167,11 +162,11 @@ def card_grades(scores: dict[str, Any] | None, daily: dict[str, Any] | None = No
             Card(
                 id=cat["id"],
                 title=cat["title"],
-                letter=report_cards_page.letter(now, scale),
+                letter=cards_frozen.letter(now, scale),
                 value=now,
                 scale=scale,
                 trend=trend,
-                before="" if before is None else report_cards_page.letter(before, scale),
+                before="" if before is None else cards_frozen.letter(before, scale),
             )
         )
     return out
@@ -270,9 +265,7 @@ def handling(work: dict[str, Any], main: dict[str, Any]) -> list[Handling]:
     return out
 
 
-def build(
-    work: dict[str, Any], scores: dict[str, Any] | None, now: datetime, daily: dict[str, Any] | None = None
-) -> dict[str, Any]:
+def build(work: dict[str, Any], scores: dict[str, Any] | None, now: datetime) -> dict[str, Any]:
     today = now.date().isoformat()
     merged_at = {m["number"]: m["at"] for m in work.get("merged", [])}
     lines = [project_line(p, merged_at, today) for p in work.get("projects", []) if p["status"] == "running"]
@@ -283,7 +276,7 @@ def build(
         "built": now.isoformat(timespec="seconds"),
         "github": work.get("github", False),
         "main": main,
-        "cards": card_grades(scores, daily),
+        "cards": card_grades(scores),
         "projects": lines,
         "totals": {
             "running": sum(ln["running"] for ln in lines),

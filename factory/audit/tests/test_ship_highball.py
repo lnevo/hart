@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import contextlib
 import importlib.util
 import io
@@ -225,6 +226,34 @@ class HighballCase(unittest.TestCase):
         self.assertTrue((self.root / "deploy/pending").exists())
         self.assertIn("deployed", MERGE.deploy_site(self.main, 5, sha, []))
         self.assertFalse((self.root / "deploy/pending").exists())
+
+    def dirty_feed_behind_origin(self) -> None:
+        feed = self.main / MERGE.FEED
+        feed.parent.mkdir(parents=True)
+        feed.write_text("{}\n")
+        git(self.main, "add", "-A")
+        git(self.main, "commit", "-qm", "feed")
+        git(self.main, "push", "-q", "origin", "HEAD:main")
+        self.land_a_change("b.txt")
+        feed.write_text('{"x": 1}\n')
+
+    def test_fast_forward_ignores_a_dirty_build_times_feed(self) -> None:
+        self.dirty_feed_behind_origin()
+        self.assertIn("fast-forwarded 1", MERGE.fast_forward(self.main))
+
+    def test_fast_forward_refuses_another_dirty_file_and_names_its_full_path(self) -> None:
+        self.dirty_feed_behind_origin()
+        (self.main / "a.txt").write_text("dirty\n")
+        self.assertIn("changes ['a.txt']", MERGE.fast_forward(self.main))
+
+    def test_ready2_default_file_list_keeps_the_first_unstaged_path(self) -> None:
+        (self.tree / "a.txt").write_text("two\n")
+        (self.tree / "n.txt").write_text("new\n")
+        args = argparse.Namespace(files="", body_file="", msg_file="")
+        self.assertEqual(SHIP.change_files(self.tree, args), ["a.txt", "n.txt"])
+
+    def test_paths_after_a_double_dash_has_no_trailing_newline(self) -> None:
+        self.assertEqual(SHIP.paths(self.tree, "ls-files", "--cached", "--", "a.txt"), ["a.txt"])
 
     def test_link_and_init_links_the_mirrors(self) -> None:
         (self.main / "media").mkdir()

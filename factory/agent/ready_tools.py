@@ -51,15 +51,8 @@ class Failures(ReadyError):
         super().__init__("\n\n".join(self.parts))
 
 
-# why: a changed rubric not kept under its hash fails test_report_cards_v2_housekeeping on CI
-REGENERATE: tuple[Step, ...] = (
-    Step(
-        "kept rubric",
-        (PY, "factory/agent/report_cards_v2.py", "rubric"),
-        ("docs/report-cards/rubrics",),
-        only_if_changed="factory/agent/report_cards_v2.toml",
-    ),
-)
+# why: no step regenerates a file now that the report cards' rubric copies are gone (D1224-86e7)
+REGENERATE: tuple[Step, ...] = ()
 # why: check.sh's {python}; pypdf, which the public text check needs for the PDFs, is in this venv only
 HOPS_PY = "ops/hart-ops/.venv/bin/python"
 # why: the guard cut (owner Q2): the R4 check stops make ready; boundaries runs in CI's guards only (lead 12-21)

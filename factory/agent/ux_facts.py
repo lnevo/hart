@@ -319,11 +319,18 @@ def credit_text(got: Mapping[str, Any]) -> str:
     return f"{got['facts_passed']} of {got['facts']} (weighted by source tier: {credit:g})"
 
 
-def card_areas(got: Mapping[str, Any]) -> list[dict[str, Any]]:
-    # why: each area scores as the v2 card's own table scores its share, so the rescore copies the card's number
-    import report_cards_v2 as v2  # noqa: PLC0415  # why: report_cards_v2 imports ux_measure, which imports this module
+# why: the share-to-score table the Facts sourced and Value to readers areas used on the Website UX card (now frozen)
+SHARE_TABLE = ((0.5, 6.0), (0.75, 8.0), (0.9, 9.0), (1.0, 10.0))
 
-    ux = v2.load()[0]["ux"]
+
+def table_score(share: float) -> float:
+    # why: linear between the table's points and on past both ends, held to 0 to 10
+    pts = SHARE_TABLE
+    (x0, y0), (x1, y1) = next(((a, b) for a, b in zip(pts, pts[1:], strict=False) if share <= b[0]), (pts[-2], pts[-1]))
+    return min(max(y0 + (y1 - y0) * (share - x0) / (x1 - x0), 0.0), 10.0)
+
+
+def card_areas(got: Mapping[str, Any]) -> list[dict[str, Any]]:
     out = []
     for key, (name, measure_key) in AREAS.items():
         share = got[measure_key]
@@ -333,7 +340,7 @@ def card_areas(got: Mapping[str, Any]) -> list[dict[str, Any]]:
             {
                 "key": key,
                 "area": name,
-                "score": round(v2.table_score(share, ux[name][measure_key]), 2),
+                "score": round(table_score(share), 2),
                 "share": round(100 * share, 2),
                 "measured": f"{counted} {what} ({FACTS})",
             }

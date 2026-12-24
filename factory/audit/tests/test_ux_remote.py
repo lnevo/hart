@@ -19,8 +19,6 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent", "www/scripts")
 import capacity  # noqa: E402
-import report_cards_v2 as v2  # noqa: E402
-import report_cards_v2_measures as m2  # noqa: E402
 import ux_measure  # noqa: E402
 import ux_remote  # noqa: E402
 
@@ -147,8 +145,8 @@ class Route(unittest.TestCase):
         self.assertIn("the Windows result could not be written", self.said[-1])
         self.assertNotIn(f"wrote {self.cache}", out.getvalue())
 
-    def test_a_box_result_is_what_the_rescore_reads_over_an_older_mac_run(self) -> None:
-        # why: lane F2: the 2026-12-11 rescore scored the 9 December run because the new result never reached the Mac
+    def test_a_box_result_is_what_the_cache_holds_over_an_older_mac_run(self) -> None:
+        # why: lane F2: a rescore (since scrapped) scored the 9 December run because the new result never reached the Mac
         older: dict[str, object] = {
             "rubric": "ux-2",
             "areas": [{"key": "links", "score": 7.0}],
@@ -167,10 +165,9 @@ class Route(unittest.TestCase):
         wrote = [ln for ln in out.getvalue().splitlines() if ln.startswith("wrote ")]
         self.assertEqual(wrote, [f"wrote {self.cache / NAME}"], "only the Mac copy's path is a wrote line")
         self.assertIn("ux_remote: on the box, wrote /home/u/", out.getvalue())
-        self.assertEqual(m2.ux(self.cache, "ux2", "ux-2"), {"ux_links": 9.5, "ux_pages": 1})
         path = ux_remote.wrote_path(out.getvalue().splitlines())
-        assert path is not None
-        self.assertEqual(v2.ux_file(path, "ux-2"), {"ux_links": 9.5, "ux_pages": 1})
+        self.assertEqual(path, self.cache / NAME)
+        self.assertEqual(json.loads(path.read_text(encoding="utf-8"))["areas"], new["areas"])
 
     def test_a_box_that_cannot_take_it_falls_back_to_the_mac(self) -> None:
         self.box_code = capacity.EXIT_BOX_DOWN
@@ -201,8 +198,6 @@ class Result(unittest.TestCase):
             "ux-0123456789ab-0123456789.json",
         ):
             self.assertTrue(ux_remote.NAME.fullmatch(name), name)
-        (self.tmp / "uxdark-0123456789ab-0123456789.json").write_text("{}", encoding="utf-8")
-        self.assertEqual({}, m2.ux(self.tmp, "ux4", "ux-4"))
 
     def test_a_result_line_round_trips_byte_for_byte(self) -> None:
         src = self.tmp / NAME

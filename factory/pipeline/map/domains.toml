@@ -225,7 +225,8 @@ publishes = [
     "www/data/briefing.json",
     "www/assets/behind/lcos-node-grid.svg",
     "www/scripts/deploy_hartrailroad.sh",  # why: the land job (land_site.py) runs it with no flags after a green main that shipped site files
-    "www/scripts/ux_measure.py",  # Factory's UX glue (ux_changed, ux_remote, report_cards_v2) runs and imports it
+    "www/scripts/ux_measure.py",  # Factory's UX glue (ux_changed, ux_remote) runs and imports it
+    "www/scripts/ux_slices.py",  # ux_measure.py reads the Website UX slices' page lists through it
     "www/scripts/ux_page.py",  # ux_facts.py imports UxError from it
     "www/scripts/ux_page_cache.py",  # ux_facts.py reads the measured pages through it
     "www/scripts/screenshot.py",  # the schematic draft (publish_draft.py) uses it
@@ -316,8 +317,9 @@ publishes = [
     "factory/agent/run_progress.py",  # why: flow_rows.py imports it
     "factory/pipeline/timing_rows.py",  # why: run_progress.py and the site check (site_timing.py) write timing rows through it
     "factory/agent/events.py",  # why: the deploy scripts call it; the small deploy-test tree holds a placeholder
-    "factory/agent/report_card_measures.py",  # ux_measure.py reads the card slices' page lists through it
     "factory/agent/ux_facts.py",  # ux_measure.py scores rubric ux-5's facts with it
+    "wiki/report-cards.md",  # ux_slices.py reads the Website UX slices' page lists from it
+    "docs/report-cards/scores.json",  # ux_slices.py reads the ux card's title from it
     "factory/agent/ux_rubric.toml",  # the rules ux_measure.py scores by (and ux_rubric_2 to 5, which extend it)
     "factory/agent/ux_rubric_2.toml",
     "factory/agent/ux_rubric_3.toml",

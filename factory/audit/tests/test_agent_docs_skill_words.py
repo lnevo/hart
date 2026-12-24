@@ -14,7 +14,6 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/audit", "factory/agent")
 import check_agent_docs as C  # noqa: E402
-import report_cards_v2_measures as card_measures  # noqa: E402
 
 FRONT = "---\nname: demo\ndescription: Use when testing.\n---\n"
 
@@ -57,12 +56,6 @@ class LongSkillsTests(unittest.TestCase):
     def test_a_missing_skill_fails_closed(self) -> None:
         with self.assertRaises(C.AgentDocsError):
             C.long_skills([".claude/skills/gone/SKILL.md"], self.root)
-
-
-class SameCountAsTheCardTests(unittest.TestCase):
-    def test_every_skill_counts_as_the_card_counts_it(self) -> None:
-        for path in sorted((C.ROOT / ".claude/skills").glob("*/SKILL.md")):
-            self.assertEqual(C.skill_words(path), card_measures.words(path), path)
 
 
 if __name__ == "__main__":

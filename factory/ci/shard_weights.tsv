@@ -282,19 +282,6 @@ unit-guards test_ready_workflow_branch	0
 unit-guards test_reconcile	0
 unit-guards test_remote_portal	0
 unit-guards test_repo_python	2
-unit-guards test_report_card_measures	0
-unit-guards test_report_cards_adjust	0
-unit-guards test_report_cards_cadence	1
-unit-guards test_report_cards_code	0
-unit-guards test_report_cards_faults	1
-unit-guards test_report_cards_page	0
-unit-guards test_report_cards_recent	0
-unit-guards test_report_cards_record	1
-unit-guards test_report_cards_v2	0
-unit-guards test_report_cards_v2_housekeeping	0
-unit-guards test_report_cards_v2_orient	3
-unit-guards test_report_cards_v2_passkey	0
-unit-guards test_report_cards_v2_ux_file	0
 unit-guards test_retired_keys	1
 unit-guards test_run_progress	0
 unit-guards test_run_tests	1
@@ -382,7 +369,6 @@ unit-guards test_workflows_lane_rounds	0
 unit-guards test_workflows_lane_route	1
 unit-guards test_workflows_lane_rules	0
 unit-guards test_workflows_lane_title	0
-unit-guards test_workflows_rescore	1
 unit-guards test_worktree_batch	2
 unit-guards test_worktree_busy	2
 unit-guards test_worktree_closed	2
@@ -567,6 +553,7 @@ unit-portal test_ux_fragments	11
 unit-portal test_ux_measure	30
 unit-portal test_ux_page_cache	11
 unit-portal test_ux_pages	0
+unit-portal test_ux_slices	0
 unit-portal test_ux_slices_sitemap	1
 unit-portal test_ux_strict	22
 unit-portal test_viewer_pages	1

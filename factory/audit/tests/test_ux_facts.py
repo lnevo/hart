@@ -15,8 +15,6 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent", "www/scripts")
-import report_cards_v2 as v2  # noqa: E402
-import report_cards_v2_measures as m2  # noqa: E402
 import ux_changed  # noqa: E402
 import ux_facts  # noqa: E402
 import ux_measure  # noqa: E402
@@ -165,51 +163,14 @@ class Fetch(unittest.TestCase):
 
 class Card(unittest.TestCase):
     def test_the_card_rubric_is_ux_6_and_it_has_the_tiered_facts_pass(self) -> None:
-        rubric, _ = v2.load()
-        self.assertEqual("ux-6", rubric["options"]["ux_rubric"])
         self.assertIn("tiers", ux_measure.rubric_for("ux-6")["facts"])
         self.assertIn("facts", ux_measure.rubric_for("ux-5"))
         self.assertNotIn("facts", ux_measure.rubric_for("ux-4"))
-        self.assertEqual(["Facts sourced", "Value to readers"], rubric["options"]["ux_scripted"])
-        for name, key in ux_facts.AREAS.values():
-            self.assertEqual([key], list(rubric["ux"][name]))
 
-    def test_the_shares_come_from_the_run_and_the_answers_file_is_not_read(self) -> None:
-        got = judged({"/a/": PAGE_A, "/b/": PAGE_B.replace("P&amp;LE", "PLE")})
-        run = {
-            "areas": [{"key": "links", "score": 10.0}, *ux_facts.card_areas(got)],
-            "pages": {"/a/": {}},
-            "facts": got,
-        }
-        measures = m2.ux_areas(run)
-        self.assertEqual(
-            {
-                "ux_links",
-                "ux_pages",
-                "content_answered_share",
-                "audience_answered_share",
-                "content_items",
-                "audience_items",
-            },
-            set(measures),
-        )
-        self.assertEqual((0.5, 1 / 3), (measures["content_answered_share"], measures["audience_answered_share"]))
-        args = argparse.Namespace(skip_window=True, skip_machine=True, content=None)
-        # why: the answers reader was deleted (D1214-af7a); it must not come back
-        self.assertFalse(hasattr(m2, "content"))
-        with (
-            mock.patch.object(v2, "tree_measures", return_value={}),
-        ):
-            out = v2.measure(args, v2.load()[0])
-        self.assertEqual({}, out["measures"]["machine"])
-
-    def test_each_area_scores_as_the_card_table_scores_its_share(self) -> None:
+    def test_each_area_scores_its_share_by_the_table(self) -> None:
         got = judged({"/a/": PAGE_A, "/b/": PAGE_B.replace("P&amp;LE", "PLE")})
         areas = {a["key"]: a for a in ux_facts.card_areas(got)}
-        table = v2.load()[0]["ux"]
-        self.assertEqual(
-            round(v2.table_score(0.5, table["Facts sourced"]["content_answered_share"]), 2), areas["facts"]["score"]
-        )
+        self.assertEqual(areas["facts"]["score"], 6.0)  # why: the table [[1, 10], [0.9, 9], [0.75, 8], [0.5, 6]] at 0.5
         self.assertEqual(
             "1 of 2 facts sourced and on every page (factory/data/site_facts.csv)", areas["facts"]["measured"]
         )
