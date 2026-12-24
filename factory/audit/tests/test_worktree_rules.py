@@ -201,7 +201,7 @@ class NothingUnique(Trees):
         path = self.tree("agent-k1", "agent/claude/k1", idle_hours=0.5)
         sh("git", "worktree", "lock", "--reason", "claude agent k1 (pid 4242)", path, cwd=self.main)
         self.age(path, 0.5)
-        with mock.patch.object(WT, "pid_running", return_value=False):
+        with mock.patch.object(sys.modules["worktree_list"], "pid_running", return_value=False):
             self.sweep()
             self.assertTrue(os.path.isdir(path), "under an hour since its last use")
             self.age(path, 1.5)

@@ -18,19 +18,31 @@ from __future__ import annotations
 
 import os
 import re
-import shutil
 import signal
-import subprocess
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import timedelta
-from pathlib import Path
+
+import worktree_list
+from worktree_list import (  # noqa: F401 (the callers of this module read these through it)
+    HART_LOCK,
+    WAS,
+    Procs,
+    Run,
+    Scan,
+    _run,
+    ancestors,
+    at_or_under,
+    claude_text,
+    list_processes,
+    parse_lsof,
+    parse_ps,
+    process_cwds,
+)
 
 AGENT_PREFIX = "agent-"  # Claude Code's own agent worktrees (also worktree_rules.AGENT_PREFIX)
 AGENT_LOCK = "claude agent"  # the start of Claude Code's lock text for an agent worktree
-HART_LOCK, WAS = "hart:", "; was: "
-LSOF_TIMEOUT = 20
 # How long after its PR merged a live session's agent worktree is kept: a coordinator often resumes an agent for
 # review fixes within the first hour or two after the merge; past this, the merged work is on main and the lock
 # protects nothing.
@@ -48,54 +60,9 @@ WATCHERS = frozenset({"fswatch", "entr", "watchexec", "inotifywait"})
 SAFE_KINDS = ("http.server", "idle shell", "watcher")
 SHELL_FLAGS = re.compile(r"-[il]+|--login")  # why: a shell with any other argument runs a script or command
 
-Run = Callable[..., "subprocess.CompletedProcess[str]"]
-Procs = dict[int, tuple[int, str]]
-
 
 class Waiting(str):
     __slots__ = ()
-
-
-def _run(args: list[str]) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(args, capture_output=True, text=True, timeout=LSOF_TIMEOUT)
-
-
-def parse_lsof(text: str) -> list[tuple[int, str]]:
-    """(pid, folder) pairs from `lsof -Fpn` output: a p<pid> line, then n<name> lines for that process."""
-    found, pid = [], None
-    for line in text.splitlines():
-        if line.startswith("p") and line[1:].isdigit():
-            pid = int(line[1:])
-        elif line.startswith("n") and pid is not None:
-            found.append((pid, line[1:]))
-    return found
-
-
-def process_cwds(run: Run = _run, proc: Path = Path("/proc")) -> list[tuple[int, str]] | None:
-    """The current folder of every process this user can see, as (pid, folder); None when no scan could be made.
-    lsof exits 1 when some process could not be read; its output still lists the others."""
-    if shutil.which("lsof"):
-        try:
-            done = run(["lsof", "-nP", "-w", "-a", "-d", "cwd", "-Fpn"])
-        except (OSError, subprocess.SubprocessError):
-            done = None
-        if done is not None and done.stdout.strip():
-            return parse_lsof(done.stdout)
-    if proc.is_dir():
-        found = []
-        for entry in proc.iterdir():
-            if entry.name.isdigit():
-                try:
-                    found.append((int(entry.name), os.readlink(entry / "cwd")))
-                except OSError:
-                    continue
-        return found
-    return None
-
-
-def at_or_under(folder: str, tree: str) -> bool:
-    folder, tree = os.path.realpath(folder), os.path.realpath(tree)
-    return folder == tree or folder.startswith(tree + os.sep)
 
 
 @dataclass(frozen=True)
@@ -129,31 +96,6 @@ def kind_of(command: str, has_children: bool) -> str:
     return "other"
 
 
-def parse_ps(text: str) -> Procs:
-    found = {}
-    for line in text.splitlines():
-        parts = line.split(None, 2)
-        if len(parts) >= 2 and parts[0].isdigit() and parts[1].isdigit():
-            found[int(parts[0])] = (int(parts[1]), parts[2] if len(parts) == 3 else "")
-    return found
-
-
-def list_processes(run: Run = _run) -> Procs | None:
-    try:
-        done = run(["ps", "-A", "-o", "pid=,ppid=,command="])
-    except (OSError, subprocess.SubprocessError):
-        return None
-    return parse_ps(done.stdout) if done.returncode == 0 and done.stdout.strip() else None
-
-
-def ancestors(pid: int, procs: Procs) -> set[int]:
-    seen: set[int] = set()
-    while pid in procs and pid not in seen and pid > 1:
-        seen.add(pid)
-        pid = procs[pid][0]
-    return seen
-
-
 def holders_of(pids: list[int], procs: Procs | None) -> list[Holder]:
     if procs is None:
         return [Holder(p, 0, "", "unknown, ps failed") for p in pids]
@@ -165,13 +107,7 @@ def holders_of(pids: list[int], procs: Procs | None) -> list[Holder]:
     return held
 
 
-Scan = Callable[[], "list[tuple[int, str]] | None"]
-
-
-class Busy:
-    """One scan of the processes; `why(path)` says what holds a worktree, or None. With `load`,
-    the scan is made at the first `why` call, so a sweep with nothing to remove makes none (`scans` counts them)."""
-
+class Busy(worktree_list.Busy):
     def __init__(
         self,
         cwds: list[tuple[int, str]] | None,
@@ -180,47 +116,10 @@ class Busy:
         procs: Callable[[], Procs | None] = list_processes,
         kill: Callable[[int, int], None] = os.kill,
     ):
-        self.cwds = cwds
-        self.me = os.getpid() if me is None else me
-        self.load = load
-        self.scans = 0
-        self.procs, self.kill = procs, kill
-        self.table: Procs | None = None
-        self.listed = False
+        super().__init__(cwds, me, load, procs)
+        self.kill = kill
         self.to_end: dict[str, list[Holder]] = {}
         self.ended: dict[str, list[str]] = {}
-
-    @classmethod
-    def scan(cls) -> Busy:
-        """A Busy that scans the processes when first asked."""
-        return cls(None, load=lambda: process_cwds(), procs=lambda: list_processes())
-
-    def pids(self, path: str) -> list[int] | None:
-        if self.load is not None:
-            self.cwds = self.load()
-            self.load = None
-            self.scans += 1
-        if self.cwds is None:
-            return None
-        return sorted({pid for pid, folder in self.cwds if pid != self.me and at_or_under(folder, path)})
-
-    def why(self, path: str) -> str | None:
-        pids = self.pids(path)
-        if pids is None:
-            return "in use for all the sweep knows: no process scan could be made (lsof or /proc)"
-        if pids:
-            if mine := self.own_shell(pids):
-                return f"your shell is in it: cd out, then run again (process {mine})"
-            shown = ", ".join(str(p) for p in pids[:3]) + (f" and {len(pids) - 3} more" if len(pids) > 3 else "")
-            return f"in use: process {shown} runs in it"
-        return None
-
-    def own_shell(self, pids: list[int]) -> int | None:
-        # why: a caller's shell is the parent of the process asking, so the scan's `me` filter does not drop it
-        if not self.listed:
-            self.table, self.listed = self.procs(), True
-        mine = ancestors(self.me, self.table or {})
-        return next((p for p in pids if p in mine), None)
 
     def judge(self, path: str, merged_for: timedelta) -> str | None:
         pids = self.pids(path)
@@ -289,10 +188,6 @@ def is_agent_lock(path: str, reason: str) -> bool:
     """A Claude Code agent worktree locked by its session: folder agent-*, lock text starting "claude agent"."""
     folder = os.path.basename(os.path.normpath(path))
     return folder.startswith(AGENT_PREFIX) and claude_text(reason).startswith(AGENT_LOCK)
-
-
-def claude_text(reason: str) -> str:
-    return reason.partition(WAS)[2] if reason.startswith(HART_LOCK) else reason
 
 
 def agent_lock_released(

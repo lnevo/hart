@@ -24,6 +24,8 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/audit/tests")
 from worktrees_case import ROOT, WT, sh  # noqa: E402
+
+WL = sys.modules["worktree_list"]
 from host_case import hermetic  # noqa: E402
 from repo_template import fresh_trees  # noqa: E402
 
@@ -327,8 +329,8 @@ class Sweep(Repo):
     def test_a_dead_sessions_lock_is_lifted_and_the_worktree_removed(self) -> None:
         self.lock("claude agent agent-x (pid 111 start Sat Nov 21 14:25:32 2026)")
         with (
-            mock.patch.object(WT, "pid_running", return_value=False),
-            mock.patch.object(WT, "idle_since", return_value=LONG_AGO),
+            mock.patch.object(WL, "pid_running", return_value=False),
+            mock.patch.object(WL, "idle_since", return_value=LONG_AGO),
         ):
             lines = self.sweep(lambda t: LONG_AGO if t.branch == "agent/claude/x" else None)
         self.assertTrue(lines and lines[0].startswith("removed"), lines)
@@ -344,8 +346,8 @@ class Sweep(Repo):
         reason = "claude agent agent-x (pid 111 start Sat Nov 21 14:25:32 2026)"
         self.lock(reason)
         with (
-            mock.patch.object(WT, "pid_running", return_value=False),
-            mock.patch.object(WT, "idle_since", return_value=LONG_AGO),
+            mock.patch.object(WL, "pid_running", return_value=False),
+            mock.patch.object(WL, "idle_since", return_value=LONG_AGO),
             mock.patch.object(WT, "remove_worktree", return_value="refused for the test"),
         ):
             lines = self.sweep(lambda t: LONG_AGO if t.branch == "agent/claude/x" else None)

@@ -21,7 +21,7 @@ hartlib.root.use("factory/agent", "factory/status")
 import events  # noqa: E402
 import lane_truth  # noqa: E402
 import reconcile  # noqa: E402
-import worktrees  # noqa: E402
+import worktree_list as worktrees  # noqa: E402
 from lane_truth import Pr, Tree  # noqa: E402
 
 NOW = datetime.now().astimezone().replace(second=0, microsecond=0)
@@ -264,7 +264,7 @@ class ReadTest(unittest.TestCase):
                 mock.patch.object(worktrees, "lock_held", return_value=False),
                 mock.patch.object(reconcile, "git_count", return_value=None),
                 mock.patch.object(reconcile, "session_folders", return_value=[]),
-                mock.patch.object(reconcile.worktree_busy.Busy, "scan", return_value=mock.Mock(why=lambda _: None)),
+                mock.patch.object(reconcile.worktree_list.Busy, "scan", return_value=mock.Mock(why=lambda _: None)),
             ):
                 [found] = reconcile.read_trees()
         self.assertEqual((found.folder, found.branch, found.dirty), ("wf_c-1", "", True))

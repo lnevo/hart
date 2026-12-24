@@ -18,6 +18,8 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/audit/tests", "factory/agent")
 from worktrees_case import WT, sh  # noqa: E402
+
+WL = sys.modules["worktree_list"]
 from repo_template import fresh_trees  # noqa: E402
 import worktree_patch  # noqa: E402
 import worktree_remove  # noqa: E402
@@ -301,8 +303,8 @@ class RemoveNamed(unittest.TestCase):
         self.lock("claude agent agent-x (pid 111 start Sat Nov 21 14:25:32 2026)")
         self.push_branch()
         with (
-            mock.patch.object(WT, "pid_running", return_value=False),
-            mock.patch.object(WT, "idle_since", return_value=None),
+            mock.patch.object(WL, "pid_running", return_value=False),
+            mock.patch.object(WL, "idle_since", return_value=None),
         ):
             removed, line = self.remove("x")
         self.assertFalse(removed)  # why: a gone session's lock still binds until the worktree sat an hour (lock_held)

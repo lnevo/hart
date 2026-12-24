@@ -50,7 +50,6 @@ import shutil
 import subprocess
 import sys
 import time
-from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -87,7 +86,17 @@ from worktree_git import (
     submodule_risk,  # noqa: F401
     under,
 )
-from worktree_busy import HART_LOCK, RELEASED, Busy, Waiting, agent_lock_released, claude_text
+from worktree_busy import RELEASED, Busy, Waiting, agent_lock_released
+from worktree_list import (  # noqa: F401 (worktree_remove and the tests read the lock names through this module)
+    LOCK_PID,
+    Worktree,
+    idle_since,
+    lock_held,
+    lock_session_gone,
+    pid_running,
+    process_start,
+)
+import worktree_list
 import worktree_closed
 from worktree_batch import PrSearch, git_dir, in_progress, warm
 import progress_keep  # noqa: F401
@@ -106,94 +115,6 @@ TOPIC = re.compile(r"[a-z0-9]+([-_][a-z0-9]+)*")
 GRACE = timedelta(minutes=30)
 
 
-@dataclass
-class Worktree:
-    path: str
-    head: str
-    branch: str | None  # None when detached
-    locked: bool = False
-    lock_reason: str = ""  # git's lock text; Claude Code's agent locks name the session's "pid N"
-    note: worktree_rules.Note | None = field(default=None, compare=False)
-
-
-LOCK_PID = re.compile(r"\bpid (\d{1,9})\b")
-LOCK_START = re.compile(r"\bstart (\w{3} \w{3} +\d{1,2} \d{2}:\d{2}:\d{2} \d{4})\b")
-LOCK_IDLE = timedelta(hours=1)  # a dead session's worktree must also be untouched this long
-
-
-def pid_running(pid: int) -> bool:
-    """Whether a process with this id exists. Anything but a clear "no such process" counts as running, so an
-    odd answer keeps the worktree."""
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except (OSError, OverflowError, ValueError):
-        return True
-    return True
-
-
-def process_start(pid: int) -> datetime | None:
-    """When the process started (local time, as ps prints it), or None when ps cannot say."""
-    try:
-        out = subprocess.run(["ps", "-o", "lstart=", "-p", str(pid)], capture_output=True, text=True, timeout=10)
-        return datetime.strptime(" ".join(out.stdout.split()), "%a %b %d %H:%M:%S %Y")
-    except (OSError, subprocess.SubprocessError, ValueError):
-        return None
-
-
-def lock_session_gone(reason: str) -> bool:
-    """Whether the lock text names a session that has exited: its pid runs no process, or runs one that started
-    at another time than the lock records (the pid was reused), read as local time or as UTC. Unparseable text
-    never counts as gone."""
-    m = LOCK_PID.search(reason)
-    if m is None:
-        return False
-    pid = int(m.group(1))
-    if not pid_running(pid):
-        return True
-    s = LOCK_START.search(reason)
-    if s is None:
-        return False
-    try:
-        recorded = datetime.strptime(" ".join(s.group(1).split()), "%a %b %d %H:%M:%S %Y")
-    except ValueError:
-        return False
-    started = process_start(pid)
-    if started is None:
-        return False
-    # Claude Code writes the start time in UTC, ps prints local time; either reading of the same moment matches.
-    started_utc = started.astimezone(timezone.utc).replace(tzinfo=None)
-    return min(abs((t - recorded).total_seconds()) for t in (started, started_utc)) > 2
-
-
-def idle_since(path: str) -> datetime | None:
-    """The latest change time of the worktree's own git files (HEAD, index), or None when unreadable."""
-    try:
-        gitdir = Path(path) / ".git"
-        base = Path(gitdir.read_text().split("gitdir:", 1)[1].strip()) if gitdir.is_file() else gitdir
-        stamps = [f.stat().st_mtime for f in (base / "HEAD", base / "index") if f.exists()]
-        return datetime.fromtimestamp(max(stamps), timezone.utc) if stamps else None
-    except (OSError, IndexError):
-        return None
-
-
-def lock_held(tree: Worktree, now: datetime | None = None) -> bool:
-    """Whether the worktree's lock still binds.
-
-    Claude Code locks each agent worktree to its session's pid so the agent can be resumed. Once that session has
-    exited the lock no longer binds when nothing in the worktree changed for LOCK_IDLE (a guard for a sweep that
-    cannot see the session's process, such as one in another pid namespace). A live session's lock, or one with no
-    pid, still binds; make ready's "hart:" lock binds only through the Claude Code text it keeps (claude_text)."""
-    if not tree.locked or (tree.lock_reason.startswith(HART_LOCK) and not claude_text(tree.lock_reason)):
-        return False
-    if not lock_session_gone(tree.lock_reason):
-        return True
-    last = idle_since(tree.path)
-    now = now or datetime.now(timezone.utc)
-    return last is None or now - last < LOCK_IDLE
-
-
 class WorktreeError(ValueError):
     """A worktree cannot be made as asked: a topic that is no branch word, or a folder already there."""
 
@@ -203,22 +124,7 @@ git = functools.partial(worktree_git.git, cwd=ROOT)
 
 
 def worktrees(cwd: str | Path | None = None) -> list[Worktree]:
-    """Every worktree of the repo; the first is the main checkout."""
-    found, cur = [], None
-    for line in git("worktree", "list", "--porcelain", cwd=cwd or ROOT).splitlines() + [""]:
-        if line.startswith("worktree "):
-            cur = Worktree(line[9:], "", None)
-        elif cur and line.startswith("HEAD "):
-            cur.head = line[5:]
-        elif cur and line.startswith("branch refs/heads/"):
-            cur.branch = line[len("branch refs/heads/") :]
-        elif cur and line.startswith("locked"):
-            cur.locked = True
-            cur.lock_reason = line[len("locked") :].strip()
-        elif not line and cur:
-            found.append(cur)
-            cur = None
-    return found
+    return worktree_list.worktrees(cwd or ROOT)
 
 
 def last_touched(path: str) -> datetime:

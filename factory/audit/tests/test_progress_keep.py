@@ -155,7 +155,7 @@ class Sweep(unittest.TestCase):
         with (
             mock.patch.object(WT, "merged_by_branch", lambda main, limit=1000: {}),
             mock.patch.object(WT, "open_branches", lambda main, limit=1000: frozenset()),
-            mock.patch.object(WT, "pid_running", return_value=False),
+            mock.patch.object(sys.modules["worktree_list"], "pid_running", return_value=False),
         ):
             return WT.sweep_repo(
                 self.main, WT.worktrees(self.main), WT.SweepRun(False, [], None, WT.Clock()), WT.Scope("main")

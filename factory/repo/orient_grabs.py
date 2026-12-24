@@ -13,9 +13,9 @@ import events
 import owner_notify
 import pr_owner
 import pr_unlanded
-from land_main_red import FIX_LINE
-from land_wait import MAIN_RED_EXIT
 
+FIX_LINE = re.compile(r"^[ \t]*Fixes main red:[ \t]*(.*?)[ \t]*$", re.M)
+MAIN_RED_EXIT = 4  # why: the exit a land job logged when main stayed red after its merge
 DESK_ENV = "HART_DESK_QUEUE"  # why: the tests point the Desk line at a temporary file
 DESK_FRESH = timedelta(
     minutes=90

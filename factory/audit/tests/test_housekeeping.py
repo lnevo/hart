@@ -123,7 +123,7 @@ class Branches(unittest.TestCase):
 
 STUB = """import sys
 from pathlib import Path
-with open(Path(__file__).resolve().parents[2] / "calls.txt", "a") as out:
+with open(Path(__file__).resolve().parents[1 if Path(__file__).parent.name == "factory" else 2] / "calls.txt", "a") as out:
     out.write(Path(__file__).name + " " + " ".join(sys.argv[1:]) + "\\n")
 print("stub line from " + Path(__file__).name)
 sys.exit({code})
@@ -212,30 +212,23 @@ def age(worktree: Path, seconds: float) -> None:
 
 
 class Locks(unittest.TestCase):
-    """Only a lock that still binds goes to the sweep as --keep; a dead session's lock is the sweep's to judge."""
+    """The sweep is factory/ship.py's: it keeps a live session's lock itself and removes a dead idle one."""
 
     def setUp(self) -> None:
         self.base = shared(cloned_repo).fresh()
         self.repo = self.base / "repo"
 
     def tree(self, name: str, pid: int) -> Path:
-        path = self.base / ".claude-worktrees" / name
-        git("worktree", "add", "-q", "--detach", str(path), "main", cwd=self.repo)
+        path = self.repo / ".claude/worktrees" / name
+        git("worktree", "add", "-q", "-b", f"agent/claude/{name}", str(path), "main", cwd=self.repo)
         git("worktree", "lock", "--reason", f"claude agent {name} (pid {pid})", str(path), cwd=self.repo)
         return path
 
-    def test_a_live_lock_and_a_dead_one_still_in_use_are_kept_and_a_dead_idle_or_agent_one_is_not(self) -> None:
-        live = self.tree("wt-live", os.getpid())
-        dead = self.tree("wt-dead", dead_pid())
-        age(dead, 2 * 3600)
-        fresh = self.tree("wt-fresh", dead_pid())  # touched now: inside LOCK_IDLE
-        self.tree("agent-live", os.getpid())  # the sweep keeps it unless merged, clean and unused (worktree_busy)
-        self.assertEqual(set(HK.locked_paths(self.repo)), {str(live), str(fresh)})
-
     def test_the_real_sweep_removes_a_dead_idle_locked_worktree_and_keeps_a_live_one(self) -> None:
-        for rel in scripts_and_their_folders_modules("factory/agent/worktrees.py", "factory/repo/orient.py"):
+        for rel in scripts_and_their_folders_modules("factory/ship.py", "factory/repo/orient.py"):
             (self.repo / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(ROOT / rel, self.repo / rel)
+        shutil.copy(ROOT / "factory/agent/regenerable_outputs.csv", self.repo / "factory/agent/regenerable_outputs.csv")
         (self.repo / "factory/agent/progress_prune.py").write_text("", encoding="utf-8")  # nothing to prune here
         shutil.copy(ROOT / "factory/agent/housekeeping.py", self.repo / "factory/agent/housekeeping.py")
         bin_dir = self.base / "bin"
@@ -258,9 +251,6 @@ class AfterLand(unittest.TestCase):
     def setUp(self) -> None:
         self.base = shared(cloned_repo).fresh()
         self.root = self.base / "repo"
-        self.locked = self.base / "wt-held"  # not agent-*: an agent lock is the sweep's to judge
-        git("worktree", "add", "-q", "-b", "agent/claude/held", str(self.locked), cwd=self.root)
-        git("worktree", "lock", "--reason", "claude agent wt-held (pid 1)", str(self.locked), cwd=self.root)
         self.lock = self.base / "cache/housekeeping.lock"
         self.stubs(0)
         patch = mock.patch.object(HK, "fast_forward_main", return_value=(True, []))
@@ -268,7 +258,7 @@ class AfterLand(unittest.TestCase):
         self.addCleanup(patch.stop)
 
     def stubs(self, code: int) -> None:
-        for name in ("factory/agent/worktrees.py", "factory/agent/progress_prune.py", "factory/repo/orient.py"):
+        for name in ("factory/ship.py", "factory/agent/progress_prune.py", "factory/repo/orient.py"):
             (self.root / name).parent.mkdir(parents=True, exist_ok=True)
             (self.root / name).write_text(STUB.format(code=code), encoding="utf-8")
 
@@ -276,22 +266,15 @@ class AfterLand(unittest.TestCase):
         path = self.root / "calls.txt"
         return path.read_text(encoding="utf-8").splitlines() if path.exists() else []
 
-    def test_runs_the_sweep_keeping_locked_worktrees_then_the_prune(self) -> None:
+    def test_runs_ship_py_sweep_with_no_keep_list_then_the_prune(self) -> None:
         lines = HK.after_land(self.root, lock=self.lock, landed="agent/claude/x")
-        self.assertEqual(
-            self.calls(),
-            [
-                f"worktrees.py sweep --keep {self.root} --keep {self.locked} --landed agent/claude/x --json",
-                "orient.py drop-stale",
-                "progress_prune.py ",
-            ],
-        )
+        self.assertEqual(self.calls(), ["ship.py sweep", "orient.py drop-stale", "progress_prune.py "])
         self.assertEqual(
             lines,
             [
                 "housekeeping after the merge:",
                 "worktree sweep: 1 line(s)",
-                "stub line from worktrees.py",
+                "stub line from ship.py",
                 "stale claims: 1 line(s)",
                 "stub line from orient.py",
                 "progress prune: 1 line(s)",
@@ -322,7 +305,7 @@ class AfterWait(unittest.TestCase):
         git("worktree", "add", "-q", "-b", "agent/claude/x", str(self.landed), cwd=self.root)
         self.lock = self.base / "cache/housekeeping.lock"
         (self.root / "factory/agent").mkdir(parents=True)
-        (self.root / "factory/agent/worktrees.py").write_text(STUB.format(code=0), encoding="utf-8")
+        (self.root / "factory/ship.py").write_text(STUB.format(code=0), encoding="utf-8")
         self.state = "MERGED"
         self.gh: list[list[str]] = []
         self.sweep_out: str | None = None  # why: when set, the sweep prints this in place of the stub's line
@@ -332,7 +315,7 @@ class AfterWait(unittest.TestCase):
             self.gh.append(list(args))
             out = f'{{"state": "{self.state}", "headRefName": "agent/claude/x"}}'
             return subprocess.CompletedProcess(args, 0, out, "")
-        if self.sweep_out is not None and str(args[1]).endswith("worktrees.py"):
+        if self.sweep_out is not None and str(args[1]).endswith("ship.py"):
             return subprocess.CompletedProcess(args, 0, self.sweep_out, "")
         return HK.run_cmd(args, cwd, timeout)
 
@@ -343,21 +326,19 @@ class AfterWait(unittest.TestCase):
     def test_the_landing_worktree_is_not_kept_when_the_caller_has_left_it(self) -> None:
         lines = HK.after_wait(5, [str(self.root)], root=self.landed, run=self.run_fake, lock=self.lock)
         self.assertEqual(self.gh, [["gh", "pr", "view", "5", "--json", "state,headRefName"]])
-        self.assertEqual(
-            self.calls(), [f"worktrees.py sweep --keep {self.root} --keep {self.root} --landed agent/claude/x"]
-        )
-        self.assertEqual(lines, ["landed sweep: 1 line(s)", "stub line from worktrees.py"])
+        self.assertEqual(self.calls(), ["ship.py sweep"])
+        self.assertEqual(lines, ["landed sweep: 1 line(s)", "stub line from ship.py"])
 
     def test_a_caller_inside_the_landed_worktree_keeps_it_and_is_told(self) -> None:
         here = str(self.landed / "sub")
         lines = HK.after_wait(5, [here], root=self.landed, run=self.run_fake, lock=self.lock)
-        self.assertEqual(self.calls(), [f"worktrees.py sweep --keep {self.root} --keep {here} --landed agent/claude/x"])
+        self.assertEqual(self.calls(), ["ship.py sweep"])
         self.assertIn(
             f"landed sweep: this shell is inside {self.landed}: cd out of it; make housekeeping then removes it", lines
         )
 
     def test_a_worktree_kept_for_another_reason_gets_no_cd_out_line(self) -> None:
-        self.sweep_out = f"waiting {self.landed} (agent/claude/x): locked"
+        self.sweep_out = "waiting wt-landed: locked (claude agent x (pid 1))"
         here = str(self.landed / "sub")
         lines = HK.after_wait(5, [here], root=self.landed, run=self.run_fake, lock=self.lock)
         self.assertEqual(lines, ["landed sweep: 1 line(s)", self.sweep_out])
@@ -513,14 +494,15 @@ class BranchFailures(unittest.TestCase):
         self.assertTrue(lines[-5].startswith("branches: did not run: Command '['git', 'fetch'"), lines)
         self.assertEqual(lines[-4:], ["dependabot batch: 1 line(s)", "swept", "owner notices: 1 line(s)", "swept"])
 
-    def test_the_sweeps_entries_are_saved_and_the_owner_notices_run_last_and_a_dry_run_sends_none(self) -> None:
-        entry = {"action": "kept", "path": "/w/x", "reason": "stray", "since": "2026-12-01T00:00:00+00:00"}
-        report = json.dumps({"lines": ["kept /w/x (stray): look", "removed /w/y (b, PR merged)"], "entries": [entry]})
+    def test_the_sweeps_lines_are_kept_the_owner_notices_run_last_and_a_dry_run_sends_none_and_sweeps_nothing(
+        self,
+    ) -> None:
+        report = "kept wt-x: process 4 uses it\nremoved wt-y"
         calls: list[list[str]] = []
 
         def run(cmd: list[str], cwd: object, timeout: float) -> subprocess.CompletedProcess[str]:
             calls.append(cmd)
-            return subprocess.CompletedProcess(cmd, 0, report + "\n" if "--json" in cmd else "", "")
+            return subprocess.CompletedProcess(cmd, 0, report + "\n" if cmd[1].endswith("ship.py") else "", "")
 
         base = shared(cloned_repo).fresh()
         repo = base / "repo"
@@ -534,9 +516,16 @@ class BranchFailures(unittest.TestCase):
             batch = [] if dry else ["--land", "--log"]
             self.assertEqual(calls[-2][1:], [str(repo / "factory/agent/dependabot_batch.py"), "--due", *batch])
             lines = out.getvalue().splitlines()
-            self.assertEqual(lines[:3], ["worktree sweep: 2 line(s)", "kept /w/x (stray): look", lines[2]])
+            ran_sweep = any(c[1].endswith("ship.py") for c in calls)
+            self.assertEqual(ran_sweep, not dry, "ship.py sweep has no dry run, so a dry run skips it")
+            if dry:
+                self.assertIn("worktree sweep: not run in a dry run (factory/ship.py sweep has no dry run)", lines)
+            else:
+                self.assertEqual(
+                    lines[:3], ["worktree sweep: 2 line(s)", "kept wt-x: process 4 uses it", "removed wt-y"]
+                )
             self.assertEqual((base / "sweep.json").exists(), not dry, "a dry run saves no report")
-        self.assertEqual(json.loads((base / "sweep.json").read_text(encoding="utf-8")), [entry])
+        self.assertEqual(json.loads((base / "sweep.json").read_text(encoding="utf-8")), [])
 
     def test_sweep_output_that_is_no_json_is_kept_as_lines(self) -> None:
         entries: list[dict] = []

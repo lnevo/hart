@@ -3,13 +3,13 @@ from __future__ import annotations
 import csv
 import functools
 import os
-import re
 import subprocess
 from datetime import datetime
 from pathlib import Path
 
 from git_cmd import GitCommandError, git
 from progress_keep import PROGRESS
+from worktree_list import is_dirty, leftovers  # noqa: F401 (is_dirty is read through this module)
 from worktree_mirrors import MIRRORS
 
 
@@ -111,25 +111,6 @@ def inside(path: str, keep: list[str]) -> bool:
 def under(path: str, folder: str) -> bool:
     folder = os.path.realpath(folder)
     return os.path.realpath(path).startswith(folder + os.sep)
-
-
-# why: make ready's BODY_FILE, left untracked at the top of a lane's worktree; the PR body holds its text
-LEFTOVER = re.compile(r"\?\? (pr-body[^/\"]*\.md)")
-
-
-def leftovers(path: str) -> list[str] | None:
-    lines = git("--no-optional-locks", "status", "--porcelain", "--untracked-files=normal", cwd=path).splitlines()
-    names = [m.group(1) for line in lines if (m := LEFTOVER.fullmatch(line))]
-    return names if len(names) == len(lines) else None
-
-
-def is_dirty(path: str) -> bool:
-    if not os.path.isdir(path):
-        return False
-    try:
-        return leftovers(path) is None
-    except GitCommandError:
-        return True  # why: a checkout git cannot read may hold work: keep it
 
 
 def drop_leftovers(path: str) -> None:
