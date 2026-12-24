@@ -304,14 +304,8 @@ class ItemSixPortalNotice(unittest.TestCase):
         self.stamp = self.dir / "last-build.json"
 
     def after(self, github: bool, now: datetime) -> list[str]:
-        gh_broken = unittest.mock.Mock(side_effect=AssertionError("the build's stamp never calls gh"))
-        with (
-            unittest.mock.patch.object(owner_notify, "run_cmd", gh_broken),
-            unittest.mock.patch.object(owner_notify.events, "append") as append,
-        ):
-            lines = owner_notify.after_build(github, now, self.stamp)
-        self.assertEqual(append.call_args_list, [], "the minute build raises no notice")
-        return lines
+        build.write_stamp(github, now, self.stamp)
+        return []
 
     def test_github_unreachable_writes_only_the_stamp(self) -> None:
         self.assertEqual(self.after(False, NOW), [])
@@ -349,14 +343,17 @@ class ItemSixPortalNotice(unittest.TestCase):
         (self.dir / "seen.json").write_text("not json")
         self.assertEqual(self.check_stale(NOW + timedelta(days=2)), [], "an unreadable record counts as no reading")
 
-    def test_the_build_raises_it_only_when_it_samples_and_never_fails_on_it(self) -> None:
+    def test_the_build_never_fails_on_the_stamp(self) -> None:
         work_json = self.dir / "work.json"
         work_json.write_text(json.dumps({"github": False}))
-        with unittest.mock.patch.object(owner_notify, "after_build", side_effect=RuntimeError("boom")):
+        with unittest.mock.patch.object(build, "write_stamp", side_effect=RuntimeError("boom")):
             self.assertEqual(build.portal_notice(work_json), ["owner notice not checked: boom"])
-        with unittest.mock.patch.object(owner_notify, "after_build", return_value=["notice: x"]) as after:
-            self.assertEqual(build.portal_notice(work_json), ["notice: x"])
-        self.assertIs(after.call_args.args[0], False)
+        with unittest.mock.patch.object(build, "write_stamp") as stamp:
+            self.assertEqual(build.portal_notice(work_json), [])
+        self.assertIs(stamp.call_args.args[0], False)
+
+    def test_the_stamp_path_is_the_one_the_check_reads(self) -> None:
+        self.assertEqual(build.PORTAL_STAMP, owner_notify.PORTAL_STAMP)
 
     def test_needs_attention_holds_only_waiting_questions(self) -> None:
         down = {"github": False, "projects": []}

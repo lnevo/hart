@@ -89,6 +89,9 @@ CODE_KEPT = 3
 DETAIL_KEPT = Path.home() / ".cache" / "hart" / "cards-detail"
 # why: make status-preview builds from main with branches merged
 REF = os.environ.get("HART_STATUS_REF") or "origin/main"
+PORTAL_STAMP = (
+    Path.home() / ".cache" / "hart" / "status" / "last-build.json"
+)  # why: owner_notify.PORTAL_STAMP; a test holds them equal
 
 
 # why: callers catch subprocess.SubprocessError, so a failure raises what subprocess.run(check=True) raised
@@ -154,14 +157,20 @@ def write(dest: Path, obj: Any) -> None:
     os.replace(tmp, dest)
 
 
+def write_stamp(github: bool, now: datetime, path: Path = PORTAL_STAMP) -> None:
+    # why: the stamp `owner_notify.py check` reads twice an hour apart to raise portal-stale
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps({"built": now.isoformat(timespec="seconds"), "github": github}), encoding="utf-8")
+    os.replace(tmp, path)
+
+
 def portal_notice(work_json: Path) -> list[str]:
     try:
         data = json.loads(work_json.read_text(encoding="utf-8"))
-        import owner_notify
-
-        # why: the stamp owner_notify.py check reads to raise portal-stale
-        return owner_notify.after_build(data.get("github") is True, work.events.now())
-    # why: the notice is a side job (another lane's module); the portal still builds
+        write_stamp(data.get("github") is True, work.events.now())
+        return []
+    # why: the stamp is a side job; the portal still builds
     except (Exception, SystemExit) as e:
         return [f"owner notice not checked: {e}"]
 

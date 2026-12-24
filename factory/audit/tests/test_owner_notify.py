@@ -441,12 +441,6 @@ class Edges(unittest.TestCase):
 
 
 class Stamp(unittest.TestCase):
-    def test_after_build_writes_the_stamp_and_raises_nothing(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / "status" / "last-build.json"
-            self.assertEqual(N.after_build(False, NOW, path), [])
-            self.assertEqual(json.loads(path.read_text(encoding="utf-8"))["github"], False)
-
     def test_notice_is_an_event_kind(self) -> None:
         self.assertIn("notice", events.KINDS)
 

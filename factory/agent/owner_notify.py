@@ -131,15 +131,6 @@ def stale_reading(
     return found
 
 
-def after_build(github: bool, now: datetime, path: Path = PORTAL_STAMP) -> list[str]:
-    # why: the minute build's stamp, which check reads twice an hour apart to raise portal-stale
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps({"built": now.isoformat(timespec="seconds"), "github": github}), encoding="utf-8")
-    os.replace(tmp, path)
-    return []
-
-
 def read_report(path: Path, now: datetime) -> list[Any]:
     try:
         if now - datetime.fromtimestamp(path.stat().st_mtime, now.tzinfo) > REPORT_FRESH:

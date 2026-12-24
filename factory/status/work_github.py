@@ -7,7 +7,6 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-import events
 import gh_gate
 import git_batch
 import github_prs
@@ -57,7 +56,7 @@ def read_pages(run: Run = subprocess.run, folder: str = PROJECTS, only: set[str]
 
 def portal_prs(run: Run = gh_gate.run, now: datetime | None = None) -> list[dict[str, Any]] | None:
     # why: Open PRs and PRs updated in the last DAYS, newest first; None when gh fails (the page then says GitHub was not read).
-    return github_prs.read(run, now or events.now(), DAYS, str(work_model.REPO))
+    return github_prs.read(run, now or datetime.now().astimezone().replace(microsecond=0), DAYS, str(work_model.REPO))
 
 
 def local(ts: str | None) -> str:
