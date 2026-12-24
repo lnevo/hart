@@ -31,6 +31,10 @@ def say(text: str) -> None:
 
 
 def run(repo: Path, *argv: str, env: dict[str, str] | None = None, timeout: float | None = 900) -> str:
+    return run_raw(repo, *argv, env=env, timeout=timeout).strip()
+
+
+def run_raw(repo: Path, *argv: str, env: dict[str, str] | None = None, timeout: float | None = 900) -> str:
     # why: make puts its command-line values in the recipe's environment; the checks a step runs must not read them
     env = env or {k: v for k, v in os.environ.items() if k not in MAKE_VARS}
     try:
@@ -41,7 +45,7 @@ def run(repo: Path, *argv: str, env: dict[str, str] | None = None, timeout: floa
         raise ShipError(
             f"{' '.join(argv[:3])} failed ({done.returncode}):\n{(done.stdout + done.stderr).strip()[-4000:]}"
         )
-    return done.stdout.strip()
+    return done.stdout
 
 
 def git(repo: Path, *args: str) -> str:
@@ -49,7 +53,9 @@ def git(repo: Path, *args: str) -> str:
 
 
 def paths(repo: Path, *args: str) -> list[str]:
-    return [p for p in run(repo, "git", *args, "-z", timeout=120).split("\0") if p]
+    # why: unstripped; git status -z starts with a space for an unstaged change, and strip() would eat it
+    # why: -z goes right after the subcommand; after a "--" git would read it as a pathspec
+    return [p for p in run_raw(repo, "git", args[0], "-z", *args[1:], timeout=120).split("\0") if p]
 
 
 def gh_allowed(args: tuple[str, ...]) -> bool:
