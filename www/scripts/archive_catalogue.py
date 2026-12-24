@@ -23,6 +23,7 @@ changes the catalogue too.
 
 from __future__ import annotations
 
+import argparse
 import csv
 import json
 import os
@@ -258,8 +259,11 @@ def write_lineage() -> int:
     return changed
 
 
-def main(argv: list[str]) -> int:
-    if argv == ["--write"]:
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
+    parser.add_argument("--write", action="store_true", help="set each lineage card's logo from its logo_id")
+    args = parser.parse_args(argv)
+    if args.write:
         print(f"archive_catalogue: wrote {write_lineage()} lineage file(s)")
     problems = check()
     for p in problems:
@@ -274,4 +278,4 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main(sys.argv[1:]))
+    raise SystemExit(main())

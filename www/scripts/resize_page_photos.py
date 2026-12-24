@@ -20,6 +20,7 @@ replace its original in media/site-page-photos/ and run this.
 
 from __future__ import annotations
 
+import argparse
 import io
 import os
 import sys
@@ -85,7 +86,9 @@ def jobs() -> list[tuple[Path, str]]:
 
 
 def main() -> int:
-    check = "--check" in sys.argv[1:]
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--check", action="store_true", help="exit 1 if a copy is missing or stale")
+    args = ap.parse_args()
     if not ORIGINALS.is_dir():
         print(f"skipped: no originals at {ORIGINALS} (media/ is only in the main checkout; HART_MEDIA names another)")
         return 0
@@ -97,11 +100,12 @@ def main() -> int:
     stale = 0
     for src, rel in jobs():
         dest = WWW / "assets" / rel
-        if check:
+        if args.check:
             with Image.open(src) as im:
                 want = target(rel, im.size)
-            have = None
-            if dest.is_file():
+            if not dest.is_file():
+                have = None
+            else:
                 with Image.open(dest) as d:
                     have = d.size
             if have != want:
