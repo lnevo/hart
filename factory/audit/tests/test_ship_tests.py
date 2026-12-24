@@ -17,7 +17,19 @@ SHIP = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(SHIP)
 T = SHIP.ship_tests
 CSV = "folder,job\npkg/tests,unit-pkg\nwhole/tests,unit-whole\n"
-CHECK = '#!/bin/sh\nprintf \'%s\' "$CHECK_ONLY" > only.txt\n[ -z "$FAIL_JOB" ] || { echo "--- $FAIL_JOB FAILED (1s)"; exit 1; }\necho ALL PASSED\n'
+CHECK = """#!/bin/sh
+printf '%s' "$CHECK_ONLY" > only.txt
+[ -z "$NO_JOB" ] || { echo "--- no job to run: CHECK_ONLY=$CHECK_ONLY matches none"; echo FAILED; exit 1; }
+[ -z "$HANG" ] || { trap 'echo stopped > stopped.txt; exit 143' TERM; while :; do sleep 0.1; done; }
+[ -z "$FAIL_JOB" ] || { echo "--- $FAIL_JOB FAILED (1s)"; exit 1; }
+echo ALL PASSED
+"""
+CAPACITY = """import os, subprocess, sys, time
+print("capacity: all 1 heavy slot(s) taken; waiting (0 s)", flush=True)
+while os.environ.get("NO_SLOT"):
+    time.sleep(0.1)
+raise SystemExit(subprocess.run(sys.argv[3:]).returncode)
+"""
 
 
 def git(cwd: Path, *args: str) -> str:
@@ -35,6 +47,9 @@ class PickCase(unittest.TestCase):
         self.write("factory/ci/unit_folders.csv", CSV)
         self.write("factory/check.sh", CHECK)
         (self.repo / "factory/check.sh").chmod(0o755)
+        self.write("factory/agent/capacity.py", CAPACITY)
+        self.write("pkg/mover.py", "x = 1\n")
+        self.write("pkg/tests/test_mover.py", "import mover\n")
         self.write("pkg/eta.py", "x = 1\n")
         self.write("pkg/gone.py", "x = 1\n")
         self.write("pkg/old_name.py", "x = 1\n")
@@ -78,6 +93,12 @@ class PickCase(unittest.TestCase):
         git(self.repo, "mv", "pkg/old_name.py", "pkg/new_name.py")
         self.commit()
         self.assertEqual(["pkg/tests/test_old.py"], self.picked())
+
+    def test_a_file_moved_to_another_folder_keeps_its_stem_match(self) -> None:
+        (self.repo / "other").mkdir()
+        git(self.repo, "mv", "pkg/mover.py", "other/mover.py")
+        self.commit()
+        self.assertEqual(["pkg/tests/test_mover.py"], self.picked())
 
     def test_a_touched_test_file_is_picked(self) -> None:
         self.write("whole/tests/test_own.py", "x = 2\n")
@@ -125,6 +146,35 @@ class PickCase(unittest.TestCase):
             self.assertEqual(
                 hit, subprocess.run(["bash", "-c", '[[ "$1" =~ $2 ]]', "_", job, only]).returncode == 0, job
             )
+
+    def run_eta(self, **env: str) -> str:
+        self.write("pkg/eta.py", "x = 2\n")
+        self.commit()
+        with unittest.mock.patch.dict(os.environ, env), contextlib.redirect_stdout(io.StringIO()) as out:
+            T.run_tests(self.repo, self.base)
+        return out.getvalue()
+
+    def test_a_job_check_sh_skips_here_passes_with_a_skipped_line(self) -> None:
+        self.assertIn("named tests: not run; check.sh skips their job(s) in this checkout", self.run_eta(NO_JOB="1"))
+
+    def test_the_wait_for_the_heavy_slot_prints_a_line(self) -> None:
+        self.assertIn("named tests: capacity: all 1 heavy slot(s) taken; waiting (0 s)", self.run_eta())
+
+    def test_no_heavy_slot_in_time_is_a_ship_error_not_a_pass(self) -> None:
+        with (
+            unittest.mock.patch.object(T, "TIMEOUT", 1),
+            self.assertRaisesRegex(T.ShipError, "no heavy slot within 1 s, so nothing was pushed"),
+        ):
+            self.run_eta(NO_SLOT="1")
+        self.assertFalse((self.repo / "only.txt").exists())
+
+    def test_a_timeout_stops_check_sh_with_term_and_raises(self) -> None:
+        with (
+            unittest.mock.patch.object(T, "TIMEOUT", 2),
+            self.assertRaisesRegex(T.ShipError, "(?s)nothing was pushed.*check.sh did not finish in 2 s"),
+        ):
+            self.run_eta(HANG="1")
+        self.assertEqual("stopped\n", (self.repo / "stopped.txt").read_text())
 
     def test_a_failing_picked_test_raises_with_its_name_and_the_replay(self) -> None:
         self.write("pkg/eta.py", "x = 2\n")

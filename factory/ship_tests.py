@@ -4,7 +4,9 @@ import csv
 import os
 import re
 import shlex
+import signal
 import subprocess
+import threading
 import time
 from pathlib import Path, PurePosixPath
 
@@ -14,6 +16,10 @@ FOLDERS = "factory/ci/unit_folders.csv"
 GENERIC = frozenset({"README.md", "__init__.py", "index.html"})
 TIMEOUT = 900
 FAILED = re.compile(r"^--- (.+) FAILED \(", re.M)
+NO_JOB = "--- no job to run: CHECK_ONLY="
+HEAVY = ("factory/agent/capacity.py", "heavy", "--")
+TAKEN = "named tests: heavy slot taken"
+GRACE = 30
 
 
 def is_test(name: str) -> bool:
@@ -22,16 +28,13 @@ def is_test(name: str) -> bool:
 
 
 def needles(touched: list[str], tracked: list[str]) -> tuple[dict[str, set[str]], dict[str, set[str]]]:
-    count: dict[str, int] = {}
-    for name in {*tracked, *touched}:
-        base = PurePosixPath(name).name
-        count[base] = count.get(base, 0) + 1
+    shared = {PurePosixPath(name).name for name in set(tracked) - set(touched)}
     text: dict[str, set[str]] = {}
     word: dict[str, set[str]] = {}
     for f in touched:
         text.setdefault(f, set()).add(f)
         p = PurePosixPath(f)
-        if p.name in GENERIC or count.get(p.name) != 1:
+        if p.name in GENERIC or p.name in shared:
             continue
         text.setdefault(p.name, set()).add(f)
         if p.suffix == ".py":
@@ -119,16 +122,12 @@ def run_tests(repo: Path, base: str) -> None:
         "CHECK_GUARDS": "elsewhere",
         "CHECK_ONLY": regex,
     }
-    try:
-        done = subprocess.run(
-            ["./factory/check.sh"], cwd=repo, capture_output=True, text=True, env=env, timeout=TIMEOUT
-        )
-        out, code = done.stdout + done.stderr, done.returncode
-    except subprocess.TimeoutExpired as exc:
-        part = exc.stdout.decode(errors="replace") if isinstance(exc.stdout, bytes) else exc.stdout or ""
-        out, code = f"{part}\ncheck.sh did not finish in {TIMEOUT} s", -1
+    out, code = run_check(repo, env)
     seconds = time.monotonic() - began
     say(f"named tests: {len(tests)} test file(s) name {len(named)} changed file(s); {seconds:.0f} s")
+    if code == 1 and NO_JOB in out and not FAILED.search(out):
+        say("named tests: not run; check.sh skips their job(s) in this checkout")
+        return
     if code != 0:
         failed = FAILED.findall(out) or ["(no job named; the output's end is below)"]
         raise ShipError(
@@ -136,3 +135,55 @@ def run_tests(repo: Path, base: str) -> None:
             f"replay: {replay}\n(the same command on a main checkout shows whether main fails too)\n"
             f"{out.strip()[-3000:]}"
         )
+
+
+def stop(proc: subprocess.Popen[str]) -> None:
+    try:
+        os.killpg(proc.pid, signal.SIGTERM)
+        end = time.monotonic() + GRACE
+        while time.monotonic() < end:
+            proc.poll()
+            os.killpg(proc.pid, 0)
+            time.sleep(0.2)
+        os.killpg(proc.pid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
+    proc.wait()
+
+
+def run_check(repo: Path, env: dict[str, str]) -> tuple[str, int]:
+    argv = [PY, *HEAVY, "sh", "-c", f'echo "{TAKEN}"; exec ./factory/check.sh']
+    proc = subprocess.Popen(
+        argv, cwd=repo, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True
+    )
+    lines: list[str] = []
+    taken = threading.Event()
+
+    def read() -> None:
+        for line in proc.stdout or ():
+            lines.append(line)
+            if line.startswith(TAKEN):
+                taken.set()
+            elif line.startswith("capacity:") and not taken.is_set():
+                say(f"named tests: {line.strip()}")
+
+    reader = threading.Thread(target=read, daemon=True)
+    reader.start()
+    try:
+        end = time.monotonic() + TIMEOUT
+        while not taken.is_set() and proc.poll() is None and time.monotonic() < end:
+            time.sleep(0.2)
+        if not taken.is_set() and proc.poll() is None:
+            stop(proc)
+            raise ShipError(f"named tests: no heavy slot within {TIMEOUT} s, so nothing was pushed (make capacity)")
+        try:
+            code = proc.wait(timeout=TIMEOUT)
+        except subprocess.TimeoutExpired:
+            stop(proc)
+            code = -1
+            lines.append(f"\ncheck.sh did not finish in {TIMEOUT} s\n")
+    except KeyboardInterrupt:
+        stop(proc)
+        raise
+    reader.join(10)
+    return "".join(lines), code
