@@ -23,7 +23,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/pipeline")
+hartlib.root.use("factory/pipeline", root=hartlib.root.find_root(__file__))
 from timing_rows import (  # noqa: E402
     LOG_ENV as LOG_ENV,
     PENDING,
