@@ -15,9 +15,10 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/agent", "factory/ci")
+hartlib.root.use("factory/agent", "factory/ci", "factory/pipeline")
 import capacity  # noqa: E402
-import run_progress  # noqa: E402
+import timing_rows  # noqa: E402
+import unit_timings  # noqa: E402
 from unit_env import unit_env  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -51,7 +52,7 @@ def repo_paths(paths: Sequence[str], root: Path = ROOT, cwd: Path | None = None)
 
 def unittest_argv(path: str, python: str = sys.executable, root: Path = ROOT, past: float | None = None) -> list[str]:
     # why: lane P1; unittest discover -s -p as `python -m unittest` runs it, with a progress line at each tenth
-    head = [python, "-c", run_progress.UNIT_CODE, "unit"]
+    head = [python, "-c", unit_timings.UNIT_CODE, "unit"]
     tail = [] if past is None else [f"{past:.0f}"]
     if (root / path).is_dir():
         return [*head, path, "test_*.py", *tail]
@@ -65,16 +66,16 @@ def run_here(paths: Sequence[str], run: Callable[[list[str]], int] | None = None
         return subprocess.run(argv, cwd=root, env=unit_env(os.environ)).returncode
 
     runner = run or default
-    history = run_progress.past("unit")
+    history = timing_rows.past("unit")
     failed = []
     # why: lane T6b; every suite row of one run carries unit-run=<id> and suites=<n>, so the feed sums a whole run
     words = f"unit-run={time.strftime('%Y%m%dT%H%M%S')}-{os.getpid()} suites={len(paths)}"
     for path in paths:
         started = time.monotonic()
-        code = runner(unittest_argv(path, root=root, past=history.get(run_progress.slug(path))))
+        code = runner(unittest_argv(path, root=root, past=history.get(timing_rows.slug(path))))
         if root == ROOT:  # why: a test's temporary tree; its seconds would skew the real ETAs
-            run_progress.note(path, detail=words, runner="unit")
-            run_progress.record("unit", path, time.monotonic() - started, "ok" if code == 0 else "failed")
+            timing_rows.note(path, detail=words, runner="unit")
+            timing_rows.record("unit", path, time.monotonic() - started, "ok" if code == 0 else "failed")
         if code != 0:
             failed.append(path)
     if failed:
