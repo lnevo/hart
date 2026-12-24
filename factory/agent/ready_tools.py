@@ -127,7 +127,7 @@ def default_golden(repo: Path, base: str, say: Callable[[str], None]) -> None:
     say(out if "golden contract: " in out else f"golden contract: {out}")  # why: main prints its notes before the line
 
 
-UX_CHANGED = Step("ux changed pages", (PY, "factory/agent/ux_changed.py"), only_if_changed="www/", show_output=True)
+UX_CHANGED = Step("ux changed pages", (PY, "factory/audit/ux_changed.py"), only_if_changed="www/", show_output=True)
 
 
 # why: lane F16; the CI checks make ready does not run, each with why (test_ready_ci_parity.py keeps it whole)

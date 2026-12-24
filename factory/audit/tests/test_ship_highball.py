@@ -56,7 +56,8 @@ class HighballCase(unittest.TestCase):
         for k, v in (("user.email", "t@example.com"), ("user.name", "t")):
             git(self.main, "config", k, v)
         (self.main / "factory/agent").mkdir(parents=True)
-        (self.main / "factory/agent/risky_paths.csv").write_text("prefix,why\n.claude/hooks/,hooks\n")
+        (self.main / "factory/ci").mkdir(parents=True)
+        (self.main / "factory/ci/risky_paths.csv").write_text("prefix,why\n.claude/hooks/,hooks\n")
         (self.main / "www/scripts").mkdir(parents=True)
         (self.main / "www/scripts/deploy_hartrailroad.sh").write_text("exit ${DEPLOY_EXIT:-0}\n")
         (self.main / "a.txt").write_text("one\n")

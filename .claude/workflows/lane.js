@@ -56,7 +56,7 @@ export const meta = {
 // make ask (the repo's owner-question path, which the session puts to the owner with AskUserQuestion), recommended first.
 
 // Paths where a bug costs most (lane P-L16): the PR gets a high-effort review and a second review after fixes.
-// factory/agent/risky_paths.csv holds the same set with a reason per path (test_land_review.py checks they agree).
+// factory/ci/risky_paths.csv holds the same set with a reason per path (test_land_review.py checks they agree).
 // Lane F34 added the files a check reads its rules from, where a wrong edit weakens the check without failing it:
 //   factory/pipeline/map/                 domains.toml (who owns which path, what each domain publishes, free_reads) and
 //                                         the lane files whose write edges check_boundaries' writer-owns rule reads; a

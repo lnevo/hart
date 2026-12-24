@@ -1740,16 +1740,16 @@ path = "factory/agent/ready.py"
 desc = "make ready: a lane ships its worktree: commits the named files, merges main when needed, regenerates and checks, pushes, runs make remote unless light, opens the PR; never merges or deploys. NEW_PR=1 TOPIC=<t> opens a second PR from the worktree on a new branch, based on the open PR's branch (kept in git config branch.<name>.hart-ready-base); TOPIC= for another topic without it stops while the branch's PR is open."
 links = [
   { to = "tools/hosts/win_run.sh", label = "make remote" },
-  { to = "factory/agent/ux_changed.py", label = "UX on changed www/ pages" },
+  { to = "factory/audit/ux_changed.py", label = "UX on changed www/ pages" },
   { to = "ext:github-ci", label = "push and PR; the gate for process code" },
 ]
 
 [[node]]
-id = "factory/agent/ux_changed.py"
+id = "factory/audit/ux_changed.py"
 label = "ux_changed.py"
 kind = "generator"
 status = "live"
-path = "factory/agent/ux_changed.py"
+path = "factory/audit/ux_changed.py"
 desc = "make ready step 5 when the branch changes www/: the rules of the card's rubric (ux_measure.py's default, ux-6) that the committed HTML shows without Chrome (jump list, links to a file and an id, JS-off text and opening prose, lang, viewport, one h1, alt text, and the facts register's facts named for the page, by ux_facts.py against HEAD's register) on each changed page, ratcheted per area against the merge base; a new page has no fault. A changed CSS or JS file names the pages that load it for make ux-measure. Reads the rubric numbers, never changes them."
 links = [
 ]
@@ -2066,11 +2066,11 @@ links = [
 ]
 
 [[node]]
-id = "factory/agent/risky_paths.csv"
+id = "factory/ci/risky_paths.csv"
 label = "risky_paths.csv"
 kind = "structured"
 status = "live"
-path = "factory/agent/risky_paths.csv"
+path = "factory/ci/risky_paths.csv"
 desc = "Path prefixes where a bug costs most: make land warns, and logs a note event, when a PR changing one has no Reviewed: line in its description."
 links = [
   { to = "factory/agent/land.py", label = "review warning" },
@@ -2330,7 +2330,7 @@ desc = "make highball PR=N and make highball-wait PR=N, the merge beside make la
 links = [
   { to = "factory/ship_base.py", label = "shared helpers" },
   { to = "factory/jobs.py", label = "job done" },
-  { to = "factory/agent/risky_paths.csv", label = "risky prefixes" },
+  { to = "factory/ci/risky_paths.csv", label = "risky prefixes" },
   { to = "factory/agent/events.py", label = "owner notice" },
   { to = "www/scripts/deploy_hartrailroad.sh", label = "website deploy" },
 ]
@@ -2486,7 +2486,7 @@ path = "factory/agent/ux_facts.py"
 desc = "Rubric ux-5's and ux-6's facts register pass: GETs each page factory/data/site_facts.csv names from the measured base (ux_page_cache.served), folds its visible text and reads its Sources section, and gives content_answered_share (facts sourced and on every named page) and audience_answered_share (ux_content.toml questions whose facts are all present), with each failing fact and question by id, page and why. Run by ux_measure.py in the card run, by ux_changed.py on changed pages, or alone: python3 factory/agent/ux_facts.py [--base URL] [--json] [--rubric ux-6]. Under ux-6 each fact earns its best source tier's weight (ux_rubric_6.toml) and the result carries facts_credit, the weighted sum the share is made of."
 links = [
   { to = "www/scripts/ux_measure.py", label = "Facts sourced and Value to readers" },
-  { to = "factory/agent/ux_changed.py", label = "facts on changed pages" },
+  { to = "factory/audit/ux_changed.py", label = "facts on changed pages" },
 ]
 
 [[node]]

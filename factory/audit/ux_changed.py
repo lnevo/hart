@@ -376,7 +376,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"ux-changed: {line}")
     if failures:
         print(
-            f"ux-changed: a changed page got worse on the {ux_measure.DEFAULT} rules that read HTML (factory/agent/ux_changed.py):"
+            f"ux-changed: a changed page got worse on the {ux_measure.DEFAULT} rules that read HTML (factory/audit/ux_changed.py):"
         )
         print("\n".join(f"  {f}" for f in failures))
         return 1

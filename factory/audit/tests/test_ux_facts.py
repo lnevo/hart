@@ -14,7 +14,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/agent", "www/scripts")
+hartlib.root.use("factory/agent", "www/scripts", "factory/audit")
 import ux_changed  # noqa: E402
 import ux_facts  # noqa: E402
 import ux_measure  # noqa: E402
