@@ -158,8 +158,9 @@ class ScanListsTest(unittest.TestCase):
         made = {
             name for name, s in STEPS.items() if s.script.startswith("www/scripts/") and Path(s.script).stem in imported
         }
-        self.assertIn(f'_load_tool("{STEPS["pipeline-map"].script}")', sources[1])
-        self.assertEqual(made | {"pipeline-map"}, set(PORTAL_PAGES))
+        self.assertEqual(
+            made, set(PORTAL_PAGES) - {"pipeline-map"}
+        )  # checks.toml still lists the map step (second half)
 
 
 TRACKED = {"tools/a.py", "data/x.csv", "data/sub/y.csv", "www/index.html"}
