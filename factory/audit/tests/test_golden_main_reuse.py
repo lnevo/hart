@@ -127,11 +127,8 @@ class GateTriggerTest(unittest.TestCase):
 
     def test_a_data_csv_runs_golden_and_its_panels_outputs_are_not_compared(self) -> None:
         self.assertTrue(self.runs("jmri/layouts/hart/data/x.csv"))
-        with (
-            mock.patch.object(S, "publication_outputs", return_value=[]),
-            mock.patch.object(S, "site_view_outputs", return_value=[]),
-        ):
-            self.assertEqual(list(S.PARKED), S.output_paths(ROOT))
+        with mock.patch.object(S, "site_view_outputs", return_value=[]):
+            self.assertEqual([*S.PUBLICATIONS, *S.PARKED], S.output_paths(ROOT))
 
     def test_the_site_inputs_cover_a_schematic_build_script_so_it_runs_golden(self) -> None:
         self.assertTrue(self.runs("jmri/build/schematic/build_masts.py"))

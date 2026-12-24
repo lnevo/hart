@@ -49,15 +49,10 @@ HART_ENV = "tools/env/hart.env"
 OFFICE = (".docx", ".pptx", ".xlsx")
 OFFICE_DATES = re.compile(rb"(<dcterms:(created|modified)\b[^>]*>)[^<]*(</dcterms:\2>)")
 SITE_VIEWS = "www/scripts/site_views.py"
-# why: the map boxes that write the publications: make publications' script, its scripts folder, the crew.json writer
-PUBLICATION_WRITERS = (
-    "ops/hart-ops/bin/rebuild_publications.sh",
-    "ops/hart-ops/publications",
-    "ops/hart-ops/publications/build_crew_json.py",
-)
+# why: what make publications writes: docs/ops is read from the folder and the assets from the publications folder
+PUBLICATIONS = ("docs/ops", "ops/hart-ops/publications/assets")
 # why: kept as committed: no step builds it while the USS CTC machine is parked (map box jmri/layouts/hart/parked/ctc)
 PARKED = ("jmri/layouts/hart/parked/ctc",)
-MAP_BUILDER = "factory/repo/build_pipeline_map.py"
 DESCRIPTION = "Snapshot every generated output of a commit into a folder, or compare two snapshots byte for byte."
 # why: never kept or compared: Python's caches, Finder's files, and a git folder a glob's walk would enter
 SKIP_PARTS = frozenset({"__pycache__", ".DS_Store", ".git"})
@@ -255,37 +250,6 @@ def files_under(root: Path, rel: str) -> list[str]:
     return sorted(p for p in found if _kept(p))
 
 
-def map_graph(copy: Path) -> dict[str, Any]:
-    done = subprocess.run(
-        [sys.executable, MAP_BUILDER, "--json"], cwd=copy, env=clean_env(), capture_output=True, text=True, check=False
-    )
-    if done.returncode != 0:
-        raise SnapshotError(f"{MAP_BUILDER} --json failed in the copy: {done.stderr.strip() or done.returncode}")
-    try:
-        graph = json.loads(done.stdout)
-    except ValueError as err:
-        raise SnapshotError(f"{MAP_BUILDER} --json printed no graph: {err}") from err
-    if not isinstance(graph, dict) or not isinstance(graph.get("nodes"), list) or "edges" not in graph:
-        raise SnapshotError(f"{MAP_BUILDER} --json printed no graph with nodes and edges")
-    return graph
-
-
-def written_by(graph: dict[str, Any], writers: Iterable[str]) -> list[str]:
-    nodes = {n["id"]: n for n in graph["nodes"]}
-    ids = {n["id"] for n in graph["nodes"] if n.get("path") in set(writers)}
-    out: list[str] = []
-    for e in graph["edges"]:
-        target = nodes.get(e["to"], {})
-        path = target.get("path", "")
-        if e["from"] in ids and not e.get("side") and target.get("kind") != "generator" and path and path not in out:
-            out.append(path)
-    return out
-
-
-def publication_outputs(copy: Path) -> list[str]:
-    return written_by(map_graph(copy), PUBLICATION_WRITERS)
-
-
 def site_view_outputs(copy: Path) -> list[str]:
     done = subprocess.run(
         [sys.executable, SITE_VIEWS, "--list"], cwd=copy, env=clean_env(), capture_output=True, text=True, check=False
@@ -297,7 +261,7 @@ def site_view_outputs(copy: Path) -> list[str]:
 
 def output_paths(copy: Path) -> list[str]:
     paths: list[str] = []
-    for group in (publication_outputs(copy), site_view_outputs(copy), PARKED):
+    for group in (PUBLICATIONS, site_view_outputs(copy), PARKED):
         paths += [p for p in group if p not in paths]
     return paths
 
