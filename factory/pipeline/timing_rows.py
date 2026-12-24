@@ -2,13 +2,14 @@ from __future__ import annotations
 
 import os
 import re
+import statistics
 import subprocess
 import sys
 import time
 from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 sys.path[:0] = [
@@ -227,3 +228,46 @@ def timed(runner: str, step: str, log: Path | None = None) -> Iterator[None]:
         raise
     finally:
         write_row(runner, step, Took(time.monotonic() - began, cpu_since(cpu0)), result, log)
+
+
+PREFIX = "progress:"
+NO_HISTORY = "ETA unknown (no past runs)"
+
+
+def past(runner: str, log: Path | None = None, common: float = 0.0) -> dict[str, float]:
+    # why: the median of each step's ok runs; {} when the log is off, missing or unreadable
+    # why: common=0.5 keeps only steps with at least half the ok rows of the runner's most logged step (skips rare steps)
+    path = log if log is not None else store()
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace") if path else ""
+    except OSError:
+        return {}
+    found: dict[str, list[float]] = {}
+    for row in text.splitlines():
+        cols = row.split("\t")
+        if len(cols) >= 5 and cols[1] == runner and cols[4] == "ok":
+            try:
+                found.setdefault(cols[2], []).append(float(cols[3]))
+            except ValueError:
+                continue
+    most = max((len(secs) for secs in found.values()), default=0)
+    return {step: statistics.median(secs) for step, secs in found.items() if len(secs) >= common * most}
+
+
+def left_text(seconds: float) -> str:
+    return f"{round(seconds / 60)}m" if seconds >= 90 else f"{max(0, round(seconds))}s"
+
+
+def eta(left: float | None, now: datetime | None = None) -> str:
+    if left is None:
+        return NO_HISTORY
+    at = (now or datetime.now()) + timedelta(seconds=max(0.0, left))
+    return f"ETA {at:%H:%M} (~{left_text(left)} left, from past runs)"
+
+
+def count(done: int, total: int, unit: str, about: bool = False) -> str:
+    return f"{done} of {'~' if about else ''}{total} {unit}"
+
+
+def pct(done: float, total: float) -> int:
+    return int(100 * done / total) if total > 0 else 0

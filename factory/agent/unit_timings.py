@@ -7,13 +7,19 @@ import os
 import sys
 import time
 import unittest
+from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
 from hartlib.core import paths  # noqa: E402
+
+hartlib.root.use("factory/pipeline", root=hartlib.root.find_root(__file__))
+import timing_rows  # noqa: E402
 
 try:
     import resource
@@ -25,6 +31,9 @@ TESTS_ENV = (
     "HART_TESTS_RAN_FILE"  # why: set by make ready for its tests step (run_progress), so a row says where it ran
 )
 OUTCOMES = {"pass", "fail", "error", "skip"}
+USAGE = "usage: unit_timings.py unit FOLDER PATTERN [PAST_SECONDS]"
+# why: -c keeps the working folder first on sys.path, where a script run would put factory/agent
+UNIT_CODE = f"import runpy; runpy.run_path({str(Path(__file__).resolve())!r}, run_name='__main__')"
 
 
 def cpu_seconds() -> float | None:
@@ -170,8 +179,76 @@ def unittest_command(python: str, root: Path) -> list[str]:
     return [python, "-c", f"import runpy; runpy.run_path({str(timed)!r}, run_name='__main__')"]
 
 
+@dataclass
+class Tenths:
+    what: str
+    total: int
+    past_seconds: float | None
+    say: Callable[[str], None]
+    clock: Callable[[], float] = time.monotonic
+    shown: int = -1
+    started: float = 0.0
+
+    def __post_init__(self) -> None:
+        self.started = self.clock()
+
+    def ran(self, done: int) -> None:
+        # why: one line each time the tests run cross another tenth of the total
+        tenth = 10 * done // self.total if self.total else 10
+        if tenth <= self.shown:
+            return
+        self.shown = tenth
+        left = None if self.past_seconds is None else self.past_seconds - (self.clock() - self.started)
+        share = timing_rows.pct(done, self.total) if self.total else 100
+        self.say(
+            f"{timing_rows.PREFIX} {self.what} {timing_rows.count(done, self.total, 'tests')} ({share}%); {timing_rows.eta(left)}"
+        )
+
+
+class TenthsResult(unittest.TextTestResult):
+    tenths: Tenths | None = None  # why: one run per process; unit_main's runner sets it before the tests run
+
+    def stopTest(self, test: unittest.TestCase) -> None:
+        super().stopTest(test)
+        if self.tenths is not None:
+            self.tenths.ran(self.testsRun)
+
+
+def unit_main(folder: str, pattern: str, past_seconds: float | None) -> None:
+    # why: make test's run; run_tests.py starts it with -c (UNIT_CODE), so the working folder is first on sys.path,
+    # why: as `python -m unittest` has it, not this script's folder
+    def say(text: str) -> None:
+        print(f"\n{text}", file=sys.stderr, flush=True)  # why: after the dots of the tests run so far
+
+    class TimedTenths(TimedMixin, TenthsResult):
+        pass
+
+    class Runner(unittest.TextTestRunner):
+        def _makeResult(self) -> unittest.TextTestResult:
+            return TimedTenths(self.stream, self.descriptions, self.verbosity)
+
+        def run(self, test: unittest.TestSuite | unittest.TestCase) -> unittest.TextTestResult:
+            what = folder if pattern == "test_*.py" else f"{folder}/{pattern}"
+            TenthsResult.tenths = Tenths(f"make test {what}", test.countTestCases(), past_seconds, say)
+            TenthsResult.tenths.ran(0)
+            TimedTenths.recorder = Recorder()
+            try:
+                return super().run(test)
+            finally:
+                TimedTenths.recorder.flush()
+                TimedTenths.recorder = None
+
+    unittest.main(module=None, argv=["python -m unittest", "discover", "-s", folder, "-p", pattern], testRunner=Runner)
+
+
 def main(argv: list[str]) -> int:
     # why: `python -m unittest ARGS` with the recorder on; unittest_command runs it with -c so the working folder stays first on sys.path, as -m has it
+    # why: "unit FOLDER PATTERN [PAST_SECONDS]" is make test's run, with a progress line at each tenth (run_tests.py)
+    if argv[:1] == ["unit"]:
+        if len(argv) not in (3, 4):
+            sys.exit(USAGE)
+        unit_main(argv[1], argv[2], float(argv[3]) if len(argv) == 4 else None)
+        return 0
     unittest.main(module=None, argv=["python -m unittest", *argv], testRunner=TimedRunner)
     return 0
 

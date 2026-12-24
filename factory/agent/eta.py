@@ -94,11 +94,12 @@ def resolve(eta: str, now: datetime, dated: bool = False) -> str:
 
 def typical_left(command: str, log: Path | None = None) -> timedelta:
     # why: what is left once make land (or make ready, then make land) runs: the median land and ready runs in the step-timings log
-    import run_progress  # why: here, not at the top: the prompt hook imports this module and never moves an ETA
+    hartlib.root.use("factory/pipeline", root=hartlib.root.find_root(__file__))
+    import timing_rows  # why: here, not at the top: the prompt hook imports this module and never moves an ETA
 
-    secs = sum(run_progress.past("wait", log).get(step, 0.0) for step in ("land-queue", "land-ci"))
+    secs = sum(timing_rows.past("wait", log).get(step, 0.0) for step in ("land-queue", "land-ci"))
     if command == "ready":
-        secs += sum(run_progress.past("ready", log, common=0.5).values())  # why: a step most runs take
+        secs += sum(timing_rows.past("ready", log, common=0.5).values())  # why: a step most runs take
     if secs <= 0:
         return MOVE_BY
     return max(MOVE_MIN, timedelta(minutes=math.ceil(secs / 60)))

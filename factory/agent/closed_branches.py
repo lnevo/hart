@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import subprocess
 import sys
 from collections.abc import Callable, Iterable
 from dataclasses import asdict, dataclass
@@ -20,9 +21,12 @@ from hartlib.core.paths import cache_dir, main_checkout  # noqa: E402
 
 hartlib.root.use("factory/agent", "factory/status")
 from git_cmd import git_try  # noqa: E402
-from worktree_closed import GIT_TIMEOUT, closed_by_branch, ok  # noqa: E402
-from worktree_rules import open_branches  # noqa: E402
+from github_prs import PrListError, pr_list  # noqa: E402
 
+GIT_TIMEOUT = 60
+CLOSED_TIMEOUT = 60
+OPEN_TIMEOUT = 30
+PR_LIMIT = 1000
 PREFIX = "refs/heads/agent/"
 CACHE = "closed-branches.json"
 MAX_AGE = timedelta(hours=6)
@@ -38,6 +42,42 @@ class Found:
     closed: str
     safe: bool
     why: str = ""
+
+
+def ok(done: subprocess.CompletedProcess[str] | None) -> bool:
+    return done is not None and done.returncode == 0
+
+
+def closed_by_branch(main: str, limit: int = PR_LIMIT) -> dict[str, list[dict]] | None:
+    try:
+        prs = pr_list(
+            *("--state", "closed", "--search", "is:unmerged", "--limit", str(limit)),
+            fields="headRefName,headRefOid,number,closedAt,state",
+            cwd=main,
+            timeout=CLOSED_TIMEOUT,
+        )
+    except PrListError:
+        return None
+    grouped: dict[str, list[dict]] = {}
+    try:
+        for pr in prs:
+            if pr["state"] == "CLOSED":  # why: gh's closed state also lists merged PRs
+                grouped.setdefault(pr["headRefName"], []).append(pr)
+    except (ValueError, KeyError, TypeError):
+        return None
+    return grouped
+
+
+def open_branches(main: str, limit: int = PR_LIMIT) -> frozenset[str] | None:
+    # why: the head branch of every open PR, in one call; None when GitHub can't be asked, or when the list is full
+    # why: (`limit` PRs), since a branch past the limit may have one
+    try:
+        prs = pr_list("--state", "open", "--limit", str(limit), fields="headRefName", cwd=main, timeout=OPEN_TIMEOUT)
+    except PrListError:
+        return None
+    if len(prs) >= limit:
+        return None
+    return frozenset(str(p.get("headRefName", "")) for p in prs if isinstance(p, dict))
 
 
 def ls_remote(main: str, patterns: list[str]) -> dict[str, str] | None:

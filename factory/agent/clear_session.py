@@ -186,8 +186,17 @@ def open_tasks(pid: int, session: str, w: World, skip: set[int] | None = None) -
     return tasks
 
 
+def job_pid(name: str, log_dir: Path) -> int | None:
+    # why: the pid a make ready BG=1 job recorded, if that process still runs bgjob.py
+    try:
+        pid = int((log_dir / f"{name}.pid").read_text(encoding="utf-8"))
+        line = subprocess.run(["ps", "-o", "command=", "-p", str(pid)], capture_output=True, text=True, timeout=30)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+    return pid if "bgjob.py" in line.stdout else None
+
+
 def recorded_jobs(pid: int, session: str, w: World) -> list[str]:
-    import bgjob
     import pr_owner
 
     out = []
@@ -197,7 +206,7 @@ def recorded_jobs(pid: int, session: str, w: World) -> list[str]:
             continue
         if pr_owner.landing(owner.pr):
             out.append(f"make land runs for PR #{owner.pr}")
-        if owner.worktree and bgjob.job_pid(f"ready-{Path(owner.worktree).name}", jobs):
+        if owner.worktree and job_pid(f"ready-{Path(owner.worktree).name}", jobs):
             out.append(f"make ready BG=1 runs in {owner.worktree}")
     return out
 
