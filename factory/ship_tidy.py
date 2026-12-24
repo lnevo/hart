@@ -48,7 +48,7 @@ def open_pr(main: Path, branch: str) -> str:
         return "unreadable"
 
 
-def merged_at(main: Path, tree: Tree) -> str:
+def merged_at(main: Path, tree: Tree, fetch: bool = True) -> str:
     done = gh(
         main,
         *("pr", "list", "--head", tree.branch, "--state", "merged", "--json", "mergedAt,headRefOid"),
@@ -60,14 +60,14 @@ def merged_at(main: Path, tree: Tree) -> str:
     except ValueError:
         listed = []
     # why: a new worktree that reuses an old topic is not merged; only a PR whose head is this HEAD or holds it is
-    verdicts = [holds(main, str(p.get("headRefOid") or ""), tree.head) if tree.head else False for p in listed]
+    verdicts = [holds(main, str(p.get("headRefOid") or ""), tree.head, fetch) if tree.head else False for p in listed]
     own = [p for p, v in zip(listed, verdicts) if v]
     if not own and None in verdicts:
         raise ShipError("PR head not local")
     return (max(str(p.get("mergedAt") or "") for p in own) or "unknown") if own else ""
 
 
-def holds(main: Path, pr_head: str, head: str) -> bool | None:
+def holds(main: Path, pr_head: str, head: str, fetch: bool = True) -> bool | None:
     """Whether the PR head is `head` or holds it; None when the PR head is not in the repository (even after a fetch)."""
     if not pr_head:
         return False
@@ -75,9 +75,9 @@ def holds(main: Path, pr_head: str, head: str) -> bool | None:
         return True
     ancestor = ["git", "merge-base", "--is-ancestor", head, pr_head]
     code = subprocess.run(ancestor, cwd=main, capture_output=True).returncode
-    if code == 128:  # why: git cannot read the commit: this clone never fetched the PR's branch
+    if code == 128 and fetch:  # why: git cannot read the commit: this clone never fetched the PR's branch
         try:
-            subprocess.run(["git", "fetch", "-q", "origin", pr_head], cwd=main, capture_output=True, timeout=60)
+            subprocess.run(["git", "fetch", "-q", "origin", pr_head], cwd=main, capture_output=True, timeout=GH_TIMEOUT)
         except (OSError, subprocess.SubprocessError):
             return None
         code = subprocess.run(ancestor, cwd=main, capture_output=True).returncode
@@ -120,7 +120,7 @@ def submodule_risk(main: Path, tree: Tree) -> str:
         sub = tree.path / rel
         if not (sub / ".git").exists():
             continue
-        if git_in(sub, "status", "--porcelain"):
+        if git_in(sub, "status", "--porcelain", "--untracked-files=normal"):
             return f"{rel} has changes"
         if git_in(sub, "stash", "list"):
             return f"{rel} has a stash"
@@ -219,7 +219,9 @@ def sweep(repo: Path, only: str = "", budget: float = BUDGET) -> list[str]:
     lines = []
     try:
         git(main, "fetch", "-q", "origin", "main")
+        online = True
     except ShipError:
+        online = False  # why: no PR head is fetched either
         lines.append("fetch failed, using last-fetched refs")  # why: as the old sweep did, offline it still sweeps
     started, todo = time.monotonic(), [t for t in trees(main) if t.branch and (not only or t.branch == only)]
     for i, tree in enumerate(todo):
@@ -227,7 +229,7 @@ def sweep(repo: Path, only: str = "", budget: float = BUDGET) -> list[str]:
             lines.append(f"left {len(todo) - i}: out of time, the next sweep goes on")
             break
         try:
-            stamp, rules = merged_at(main, tree), []
+            stamp, rules = merged_at(main, tree, online and time.monotonic() - started < budget), []
         except ShipError as exc:
             lines.append(f"kept {tree.path.name}: {str(exc).splitlines()[0]}")
             continue

@@ -135,7 +135,7 @@ def regenerable() -> frozenset[str]:
 def changes(path: Path) -> list[str]:
     """The worktree's `git status --porcelain` lines, less the untracked pr-body*.md files left by make ready."""
     out = subprocess.run(
-        ["git", "--no-optional-locks", "status", "--porcelain"],
+        ["git", "--no-optional-locks", "status", "--porcelain", "--untracked-files=normal"],
         cwd=path,
         capture_output=True,
         text=True,
@@ -147,7 +147,11 @@ def changes(path: Path) -> list[str]:
 
 def drop_leftovers(path: Path) -> None:
     out = subprocess.run(
-        ["git", "--no-optional-locks", "status", "--porcelain"], cwd=path, capture_output=True, text=True, timeout=120
+        ["git", "--no-optional-locks", "status", "--porcelain", "--untracked-files=normal"],
+        cwd=path,
+        capture_output=True,
+        text=True,
+        timeout=120,
     ).stdout
     for line in out.splitlines():
         if m := LEFTOVER.fullmatch(line):

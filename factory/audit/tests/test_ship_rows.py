@@ -418,6 +418,36 @@ class TidyCase(unittest.TestCase):
         (self.tree / "notes.md").write_text("n\n")
         self.assertEqual(TIDY.sweep(self.main), ["kept topic: changes: ?? notes.md"])
 
+    def test_untracked_work_keeps_a_tree_even_with_status_showuntrackedfiles_off(self) -> None:
+        self.gh({"merged": [{"number": 4}]})
+        git(self.main, "config", "status.showUntrackedFiles", "no")
+        (self.tree / "work.txt").write_text("mine\n")
+        self.assertEqual(TIDY.sweep(self.main), ["kept topic: changes: ?? work.txt"])
+        self.assertTrue((self.tree / "work.txt").exists())
+
+    def test_a_pr_head_fetch_is_short_and_is_skipped_offline_or_past_the_budget(self) -> None:
+        self.gh({"merged": [{"number": 4, "headRefOid": "1" * 40}]})
+        calls: list[list] = []
+        real = subprocess.run
+
+        def spy(argv, *a, **kw):
+            if argv[:3] == ["git", "fetch", "-q"] and "1" * 40 in argv:
+                calls.append([argv, kw.get("timeout")])
+            return real(argv, *a, **kw)
+
+        with unittest.mock.patch.object(subprocess, "run", spy):
+            TIDY.sweep(self.main)
+            self.assertEqual([c[1] for c in calls], [TIDY.GH_TIMEOUT])
+            calls.clear()
+            with unittest.mock.patch.object(TIDY, "merged_at", wraps=TIDY.merged_at) as seen:
+                TIDY.sweep(self.main, budget=-1)
+                seen.assert_not_called()
+            git(self.main, "remote", "set-url", "origin", str(self.main.parent / "nowhere.git"))
+            self.assertEqual(
+                TIDY.sweep(self.main), ["fetch failed, using last-fetched refs", "kept topic: PR head not local"]
+            )
+            self.assertEqual(calls, [])
+
     def test_a_regenerable_ignored_file_does_not_keep_a_tree(self) -> None:
         self.gh({"merged": [{"number": 4}]})
         (self.main / ".git/info/exclude").write_text("docs/INDEX.md\n")
