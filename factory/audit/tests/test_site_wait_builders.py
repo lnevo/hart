@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import importlib.util
+import inspect
 import re
 import sys
 import unittest
@@ -20,32 +20,29 @@ with unittest.mock.patch.object(sys, "path", list(sys.path)):
 
 
 class SiteWaitBuildersTest(unittest.TestCase):
-    def test_every_generator_that_writes_www_data_is_a_builder_row(self) -> None:
-        spec = importlib.util.spec_from_file_location("pq", hartlib.root.REPO_ROOT / "factory/repo/pipeline_query.py")
-        assert spec and spec.loader
-        pq = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(pq)
-        graph = pq.load_graph(pq.BUILD.GRAPH)
-        nodes = {n["id"]: n for n in graph["nodes"]}
-        writers = {
-            nodes[e["from"]]["path"]
-            for e in graph["edges"]
-            if (nodes[e["to"]].get("path") or "").startswith("www/data")
-            and nodes[e["from"]]["kind"] == "generator"
-            and nodes[e["from"]].get("path")
-        }
+    def test_every_builder_of_a_site_view_is_a_builder_row(self) -> None:
+        # why: the site's own list of built files (VIEWS, TRACKED) names each builder; one of them not in the wait list would deploy unchecked
+        with unittest.mock.patch.object(sys, "path", list(sys.path)):
+            hartlib.root.use("www/scripts")
+            import site_views
+        root = hartlib.root.REPO_ROOT
+        writers = set()
+        for make in (*site_views.VIEWS.values(), *site_views.TRACKED.values()):
+            source = inspect.getsourcefile(make)
+            if source and Path(source).is_relative_to(root):
+                writers.add(Path(source).relative_to(root).as_posix())
         self.assertTrue(writers)
         missing = sorted(p for p in writers if site_wait.kind(site_wait.Change(p), frozenset()) != site_wait.BUILDER)
         self.assertEqual([], missing, "add them as builder rows of tools/hosts/deploy/site_wait.csv")
 
     def test_every_tool_the_site_build_loads_by_path_is_a_builder_row(self) -> None:
-        # why: the graph misses tools site_views.py and prepare_site.py load by path; a change to one must wait
+        # why: tools site_views.py and prepare_site.py load by path; a change to one must wait
         root = hartlib.root.REPO_ROOT
         loaded = set()
         for rel in ("www/scripts/site_views.py", "www/scripts/prepare_site.py"):
             text = (root / rel).read_text(encoding="utf-8")
             loaded |= {p for p in LOADED_PATH.findall(text) if (root / p).is_file()}
-        self.assertIn("factory/repo/build_pipeline_map.py", loaded)
+        self.assertIn("jmri/build/anyrail/levels_page.py", loaded)
         missing = sorted(p for p in loaded if site_wait.kind(site_wait.Change(p), frozenset()) != site_wait.BUILDER)
         self.assertEqual([], missing, "add them as builder rows of tools/hosts/deploy/site_wait.csv")
 

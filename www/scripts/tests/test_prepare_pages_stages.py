@@ -5,7 +5,7 @@ STAGE MAP (functions of prepare_site.py; main() runs 1 to 14 in this order)
  1. Copy         _published_files, _copy_published. Reads: git ls-files of www/,
                  scripts/published-files.json and the files it names outside www/. Skip lists
                  SKIP_DIRS, SKIP_FILES, SKIP_GLOBS. Writes: the whole tree in DEST.
- 1b. Built pages _build_pages. Writes each of BUILT_PAGES (the pipeline map, ADR-036) from its builder;
+ 1b. Built pages _build_pages. Writes each of BUILT_PAGES (ADR-036) from its builder;
                  a failed, empty or already-copied page stops the build (exit 1).
  2. Fill pages   _refresh_tables_page. Reads tables.xml, the repo's file lists and
                  the JMRI additions (build_tables_browser, repo_guide_page, jmri_additions_page, each
@@ -565,7 +565,7 @@ class FullBuild(_Repo):
 
     def test_a_built_page_that_fails_stops_the_build(self):
         def broken():
-            raise build.pipeline_map.GraphError("the graph has problems")
+            raise build.site_views.build_tables_browser.BrowserDataError("the graph has problems")
 
         with mock.patch.object(build, "BUILT_PAGES", {"library/map.html": broken}):
             code, _, err = self.run_main()

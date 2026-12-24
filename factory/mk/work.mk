@@ -107,3 +107,15 @@ ready2:  ## Ship from a worktree with factory/ship.py: make ready2 TITLE="..." B
 	@$(PY) factory/ship.py ready2 --escaped --files $(call ready_arg,FILES) --msg $(call ready_arg,MSG) --msg-file $(call ready_arg,MSG_FILE) \
 	  --title $(call ready_arg,TITLE) --body-file $(call ready_arg,BODY_FILE) $(if $(filter 1 yes true,$(value REPLACE_BODY)),--replace-body) \
 	  $(if $(value PR),--pr $(call ready_arg,PR))
+
+.PHONY: sync-main2 highball highball-wait
+sync-main2:  ## Merge origin/main (or open PR N's branch) into this worktree with factory/ship.py: make sync-main2 [PR=N] [CONTINUE=1 [KEEP="path ..."] | ABORT=1]; refuses uncommitted changes; never pushes
+	@$(PY) factory/ship.py sync-main2 $(foreach k,$(value KEEP),--keep $(call sh_quote,$(k))) $(if $(filter 1 yes true,$(value CONTINUE)),--continue) $(if $(filter 1 yes true,$(value ABORT)),--abort) $(if $(value PR),--pr $(call ready_arg,PR))
+
+highball:  ## The lead arms GitHub's auto-merge on one PR and returns, with factory/ship.py: make highball PR=N; refuses a red main (unless 'Fixes main red:'), a mixed PR, a draft whose check has not passed; never --admin or --squash; make highball-wait waits for the merge
+	@test -n $(call sh_arg,PR) || { echo 'make highball: set PR=N' >&2; exit 2; }
+	@$(PY) factory/ship.py highball --pr $(call sh_arg,PR)
+
+highball-wait:  ## Wait for make highball PR=N's merge and main's push run: 0 merged and main green (main checkout fast-forwarded, job done, website deployed), 1 nothing merged, 4 main red, 5 not watched to the end
+	@test -n $(call sh_arg,PR) || { echo 'make highball-wait: set PR=N' >&2; exit 2; }
+	@$(PY) factory/ship.py highball-wait --pr $(call sh_arg,PR)

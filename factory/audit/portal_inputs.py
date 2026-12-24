@@ -14,7 +14,7 @@ with renames listed under both paths. A submodule checked out at another commit 
 recorded is not a change; a commit or a staged change that moves a submodule is.
 The site inputs are SITE_PREFIXES (www/, the folders prepare_site.py copies from through
 MIRROR_PREFIXES, and the folders the www/scripts modules import from: ops/hart-ops/card_pipeline,
-tools/hartlib/src), the tools outside them it loads to write a page (SITE_TOOLS: the pipeline map, the
+tools/hartlib/src), the tools outside them it loads to write a page (SITE_TOOLS: the
 layout renderer the layout index loads, ADR-036; the wiring model's scripts are under docs/) plus every source
 named in www/scripts/published-files.json. The tables page and the built JSON read tables.xml, the device master,
 stations.csv, the CATS desk and the wiring model, which check.sh checks on its own (tables-browser, layout-index,
@@ -45,22 +45,6 @@ MANIFEST = Path("www/scripts/published-files.json")
 SITE_PREFIXES = ("www/", "ops/", "docs/", "external/", "media/", "tools/hartlib/src/")
 # Tools outside SITE_PREFIXES that the build loads to write a page it publishes (prepare_site.BUILT_PAGES)
 SITE_TOOLS = (
-    "factory/repo/build_pipeline_map.py",
-    "factory/repo/pipeline_map_page.html",
-    "factory/repo/pipeline_map_layout.js",
-    "factory/repo/pipeline_map_helpers.js",
-    "factory/repo/pipeline_map_view.js",
-    "factory/repo/pipeline_map_view_frame.js",
-    "factory/repo/pipeline_map_facets.js",
-    "factory/repo/pipeline_map_view_lanes.js",
-    "factory/repo/pipeline_map_view_rail.js",
-    "factory/repo/pipeline_map_view_nav.js",
-    "factory/repo/pipeline_map_view_input.js",
-    "factory/repo/pipeline_map_eff.py",
-    "factory/repo/pipeline_map_fold.py",
-    "factory/repo/pipeline_map_site.py",
-    "factory/repo/pipeline_map_folds.csv",
-    "factory/repo/agent_docs_map.py",
     # why: www/scripts/ux_measure.py imports them, and the unit-portal tests run it
     "factory/agent/ux_facts.py",
     # why: www/scripts/site_timing.py writes the site check's per-part timing rows through it

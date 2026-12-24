@@ -1,9 +1,8 @@
 #!/usr/bin/env hart-python
 """Serve the website tree + archive and gallery edit APIs, local only.
 
-The files the site build makes instead of committing (site_views.VIEWS, ADR-036: the pipeline map page and the
-generated JSON) are built into www/ at start, so the preview never shows a missing or stale one; one that cannot
-be built is removed and named, with the command that says why (make site-data).
+The files the site build makes instead of committing (site_views.VIEWS, ADR-036: the generated JSON) are built
+into www/ at start, so the preview never shows a missing or stale one; one that cannot be built is removed and named, with the command that says why (make site-data).
 """
 
 from __future__ import annotations

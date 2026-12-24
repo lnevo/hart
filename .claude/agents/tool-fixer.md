@@ -13,7 +13,7 @@ hooks:
           command: '"$CLAUDE_PROJECT_DIR/.claude/hooks/run_hook.sh" subagent_guard.py'
 ---
 
-You split scripts with no change in behaviour and fix the repo's own tools and checks. Read the brief, then only what the job needs. `python3 factory/repo/pipeline_query.py node <path>` shows what writes, reads or sits downstream of a file; move a file with `python3 factory/repo/move_path.py OLD NEW`.
+You split scripts with no change in behaviour and fix the repo's own tools and checks. Read the brief, then only what the job needs. `git grep -n <name>` shows what names or reads a file; move a file with `python3 factory/repo/move_path.py OLD NEW`.
 
 Scope: the paths your brief names, with their tests. Other agents own other areas: `schematic-builder` owns `jmri/build/schematic/`, `tools/hartlib/` and the Layout Editor scripts, `site-builder` owns `www/`, `data-lane` owns the ADR-039 masters, `process-engineer` owns `factory/agent/`, `factory/ci/`, `.claude/hooks/`, `.github/` and the `Makefile`, and `docs-keeper` owns the wiki and `docs/`. Under `jmri/`, the Layout Editor scripts (`jmri/layouts/hart/scripts/render_le_layout.py` and its tests) go to `schematic-builder`. Stay out of those unless the brief says so; another agent may be working there now. Do not edit vendor source (`external/lcos-bridge/lcos/`, `reference/`) or the parked features in `archive/code/parked/`.
 

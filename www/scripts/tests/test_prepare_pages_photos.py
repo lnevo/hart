@@ -225,17 +225,15 @@ class BuiltPages(unittest.TestCase):
             written = {rel: (root / rel).read_text() for rel in pages if (root / rel).is_file()}
             return ok, err.getvalue(), written
 
-    def test_the_real_pipeline_map_is_built_into_the_tree(self):
+    def test_the_real_views_are_built_into_the_tree(self):
         ok, err, written = self.run_stage(dict(build.BUILT_PAGES))
         self.assertTrue(ok, err)
-        page = written["library/pipeline-map.html"]
-        data = build.pipeline_map.load(build.pipeline_map.GRAPH)
-        self.assertIn(f"{len(data['nodes'])} boxes, {len(data['edges'])} links", page)
-        self.assertIn("data-ops-header", page)
+        self.assertEqual(sorted(written), sorted(build.BUILT_PAGES))
+        self.assertNotIn("library/pipeline-map.html", written)
 
     def test_a_failing_builder_stops_with_its_message(self):
         def broken():
-            raise build.pipeline_map.GraphError("node 'x' has no links")
+            raise build.site_views.build_tables_browser.BrowserDataError("node 'x' has no links")
 
         ok, err, written = self.run_stage({"library/map.html": broken})
         self.assertFalse(ok)

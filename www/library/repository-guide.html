@@ -123,7 +123,7 @@
                 <tr><td><code>docs/</code></td><td>Every document written for the railroad: wiring, CTC, benchwork, JMRI notes and the crew publications. <code>make docs-index</code> writes an index of them.</td></tr>
                 <tr><td><code>www/</code></td><td>The source of this website and the scripts that build and publish it.</td></tr>
                 <tr><td><code>tools/</code></td><td>Repository-wide tools: the shared library, the AnyRail plan reader, the schematic and panel builders, host and deploy scripts, MQTT helpers and the LCOS mimic.</td></tr>
-                <tr><td><code>factory/</code></td><td>The tools that check and run this repository: the checks, the CI jobs, the pipeline map, the status portal and the repo tools.</td></tr>
+                <tr><td><code>factory/</code></td><td>The tools that check and run this repository: the checks, the CI jobs, the status portal and the repo tools.</td></tr>
                 <tr><td><code>external/</code></td><td>The seven submodules, and the STS data folder.</td></tr>
                 <tr><td><code>wiki/</code></td><td>Decision records, one page per active project, the report cards, the owner's standing rulings, and one page per pipeline.</td></tr>
                 <tr><td><code>media/</code></td><td>Photos, video and research material. Kept with the master copy and left out of git.</td></tr>
@@ -156,7 +156,6 @@
             </table>
           </div>
           <p>To move a switch's legs, change one row of <code>switches.csv</code> and run <code>make panels</code>. The check fails if the Layout Editor and a CATS desk then disagree. It names the switch and both files.</p>
-          <p>The <a href="pipeline-map.html">pipeline map</a> draws the main source files, scripts and outputs, and how they feed each other. Pick a file to see what it is built from and what is built from it.</p>
         </section>
 
         <section id="layout" aria-labelledby="h-layout">
