@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from collections.abc import Callable
 from typing import NamedTuple
 from pathlib import Path
 
@@ -65,7 +66,9 @@ GOLDEN_GATE = (
     "--base",
 )
 PORTAL = ("env", "CHECK_GUARDS=elsewhere", "CHECK_ONLY=^portal( |$)", "./factory/check.sh")
-MAKE_VARS = frozenset("MAKEFLAGS MFLAGS MAKELEVEL MAKEOVERRIDES PR TITLE BODY_FILE FILES MSG MSG_FILE REPLACE_BODY TOPIC AGENT".split())
+MAKE_VARS = frozenset(
+    "MAKEFLAGS MFLAGS MAKELEVEL MAKEOVERRIDES PR TITLE BODY_FILE FILES MSG MSG_FILE REPLACE_BODY TOPIC AGENT".split()
+)
 JOB_COLUMNS = ("id", "department", "owner", "state", "eta", "title", "pr", "updated")
 
 
@@ -226,13 +229,24 @@ def continue_pr(repo: Path, number: int) -> str:
         raise ShipError(
             f"PR #{number} is {view.get('state', 'not found')}, head {head}: only an open agent/claude/* PR here"
         )
-    git(repo, "fetch", "-q", "origin", f"+refs/heads/{head}:refs/remotes/origin/{head}", "main")
-    other = git(repo, "rev-list", "--no-merges", "HEAD", "^origin/main", f"^origin/{head}").split()
+    git(repo, "fetch", "-q", "origin", "+refs/heads/*:refs/remotes/origin/*")
+    ours = {"origin/main", f"origin/{head}", "origin/HEAD"}
+    # why: only a commit another remote branch holds is another PR's; this run's own earlier commit (a rerun) is not
+    other = [
+        c
+        for c in git(repo, "rev-list", "--no-merges", "HEAD", "^origin/main", f"^origin/{head}").split()
+        if {b.strip().split(" ")[0] for b in git(repo, "branch", "-r", "--contains", c).splitlines()} - ours
+    ]
     if other:
         raise ShipError(
             f"this branch holds {len(other)} commit(s) on neither main nor PR #{number} (first {other[0][:12]}); use a worktree that holds only PR #{number}'s work"
         )
     return head
+
+
+def credential_like(repo: Path, name: str) -> bool:
+    # why: a tracked file with such a name (check_token_contrast.py) is the repo's own; only a new file is suspect
+    return bool(CREDENTIAL_LIKE.search(name)) and not paths(repo, "ls-files", "--", name)
 
 
 def stage(repo: Path, files: list[str], msg: str, trailers: list[str]) -> None:
@@ -250,7 +264,7 @@ def stage(repo: Path, files: list[str], msg: str, trailers: list[str]) -> None:
             or norm.startswith(FORBIDDEN_PREFIX + "/")
         ):
             bad.append(f"{f}: a private file is never committed")
-        elif CREDENTIAL_LIKE.search(norm):
+        elif credential_like(repo, norm):
             bad.append(f"{f}: looks like a credential")
         elif (repo / norm).is_dir():
             bad.append(f"{f}: a directory; name its files")
@@ -355,9 +369,12 @@ def lock(repo: Path, branch: str) -> None:
             git(repo, "worktree", "unlock", top)
         git(repo, "worktree", "lock", "--reason", ours, top)
     except ShipError as exc:
-        if held:
-            git(repo, "worktree", "lock", "--reason", held, top)
         say(f"warning: worktree not locked: {exc}")
+        if held:  # why: put Claude Code's lock back; failing to is a warning, the PR still opens
+            try:
+                git(repo, "worktree", "lock", "--reason", held, top)
+            except ShipError as again:
+                say(f"warning: Claude Code's lock not restored: {again}")
 
 
 def pr_body(body: str, kind: str, draft: bool, pr_lines: list[str], before: str = "") -> str:
@@ -394,41 +411,86 @@ def job_line(number: int) -> None:
         subprocess.run([PY, str(HERE / "jobs.py"), "set", ident, "--state", "review", "--pr", str(number)])
 
 
-def ready(repo: Path, args: argparse.Namespace) -> None:
+class Text(NamedTuple):
+    title: str
+    body: str
+    kind: str
+    draft: bool
+    pr_lines: list[str]
+    replace: bool
+    check: Callable[[str], bool]
+
+
+class Start(NamedTuple):
+    target: str
+    view: dict
+    text: Text
+    msg: str
+    commit_lines: list[str]
+
+
+def begin(repo: Path, args: argparse.Namespace) -> Start:
     if args.msg and args.msg_file:
         raise ShipError("give MSG or MSG_FILE, not both")
+    msg = read_text_file(repo, args.msg_file, "MSG_FILE") if args.msg_file else args.msg
+    body = read_text_file(repo, args.body_file, "BODY_FILE") if args.body_file else ""
+    branch = place(repo, args.pr)
+    target = continue_pr(repo, args.pr) if args.pr else branch
+    view = pr_of(repo, str(args.pr) if args.pr else branch)
+    if view.get("state") in ("MERGED", "CLOSED"):
+        raise ShipError(
+            f"PR #{view['number']} for this branch is {view['state'].lower()}; start new work with make wt2 TOPIC=<topic>"
+        )
+    if view and view.get("headRefName") != target:
+        raise ShipError(f"gh found PR #{view['number']} for {view.get('headRefName')}, not {target}")
+    title = args.title.strip() or next(iter(msg.strip().splitlines()), "")
+    if not title or (not body.strip() and not view):
+        raise ShipError('TITLE="..." and BODY_FILE=path are needed to open the PR')
+    msg = msg.strip() or title
+    check = name_check(repo)
+    if any(check(t) for t in (msg, title, body)):
+        raise ShipError("the title, message or body holds the private name")
+    commit_lines, pr_lines = attribution(repo)
+    return Start(target, view, Text(title, body, "", False, pr_lines, args.replace_body, check), msg, commit_lines)
+
+
+def change_files(repo: Path, args: argparse.Namespace) -> list[str]:
+    notes = {os.path.normpath(n) for n in (args.body_file, args.msg_file) if n}  # why: the PR text is not a change
+    files = args.files.split() or [
+        e[3:]
+        for e in paths(repo, "status", "--no-renames", "--untracked-files=all", "--porcelain")
+        if not (repo / e[3:]).is_dir() and os.path.normpath(e[3:]) not in notes
+    ]
+    if risky := [f for f in files if credential_like(repo, f)]:
+        raise ShipError(f"these look like credentials: {' '.join(risky)}; name the files to commit in FILES")
+    return files
+
+
+def push(repo: Path, target: str) -> None:
+    # why: the plain push to the branch's own name; never forced
+    try:
+        git(repo, "push", "-q", "-u", "origin", f"HEAD:refs/heads/{target}")
+    except ShipError as exc:
+        hint = "; run make ready2 again" if re.search(r"non-fast-forward|fetch first|rejected", str(exc)) else ""
+        raise ShipError(f"push refused{hint}: {exc}") from exc
+    lock(repo, target)
+
+
+def drop_body_file(repo: Path, name: str) -> None:
+    file = (repo / name).resolve()
+    # why: the PR holds its text; an untracked copy in the worktree is clutter
+    if name and file.is_file() and file.is_relative_to(repo.resolve()) and not paths(repo, "ls-files", "--", name):
+        file.unlink()
+        say(f"BODY_FILE {name} removed: untracked, and the PR holds its text")
+
+
+def ready(repo: Path, args: argparse.Namespace) -> None:
     with step("start"):
-        msg = read_text_file(repo, args.msg_file, "MSG_FILE") if args.msg_file else args.msg
-        body = read_text_file(repo, args.body_file, "BODY_FILE") if args.body_file else ""
-        branch = place(repo, args.pr)
-        target = continue_pr(repo, args.pr) if args.pr else branch
-        view = pr_of(repo, str(args.pr) if args.pr else branch)
-        if view.get("state") in ("MERGED", "CLOSED"):
-            raise ShipError(
-                f"PR #{view['number']} for this branch is {view['state'].lower()}; start new work with make wt2 TOPIC=<topic>"
-            )
-        if view and view.get("headRefName") != target:
-            raise ShipError(f"gh found PR #{view['number']} for {view.get('headRefName')}, not {target}")
-        title = args.title.strip() or next(iter(msg.strip().splitlines()), "")
-        if not title or not body.strip() and not view:
-            raise ShipError('TITLE="..." and BODY_FILE=path are needed to open the PR')
-        msg = msg.strip() or title
-        check = name_check(repo)
-        if any(check(t) for t in (msg, title, body)):
-            raise ShipError("the title, message or body holds the private name")
-        commit_lines, pr_lines = attribution(repo)
+        begun = begin(repo, args)
     with step("commit"):
-        files = args.files.split() or [
-            e[3:]
-            for e in paths(repo, "status", "--no-renames", "--untracked-files=all", "--porcelain")
-            if not (repo / e[3:]).is_dir()
-        ]
-        risky = [f for f in files if CREDENTIAL_LIKE.search(f)]
-        if risky:
-            raise ShipError(f"these look like credentials: {' '.join(risky)}; name the files to commit in FILES")
-        stage(repo, files, msg, commit_lines)
+        stage(repo, change_files(repo, args), begun.msg, begun.commit_lines)
     with step("merge"):
-        merge_up(repo, target)
+        merge_up(repo, begun.target)
         base = git(repo, "merge-base", "HEAD", "origin/main")
         touched = set(paths(repo, "diff", "--name-only", base, "HEAD"))
         if not touched:
@@ -439,33 +501,18 @@ def ready(repo: Path, args: argparse.Namespace) -> None:
         kind, draft = gate(repo, base, touched)
     head = git(repo, "rev-parse", "HEAD")
     with step("push"):
-        # why: the plain push to the branch's own name; never forced
-        try:
-            git(repo, "push", "-q", "-u", "origin", f"HEAD:refs/heads/{target}")
-        except ShipError as exc:
-            hint = "; run make ready2 again" if re.search(r"non-fast-forward|fetch first|rejected", str(exc)) else ""
-            raise ShipError(f"push refused{hint}: {exc}") from exc
-        lock(repo, target)
+        push(repo, begun.target)
     with step("pr"):
-        text = Text(title, body, kind, draft, pr_lines, args.replace_body)
-        number, url = open_or_update(repo, view, target, head, check, text)
+        number, url = open_or_update(repo, begun.view, begun.target, head, begun.text._replace(kind=kind, draft=draft))
+    drop_body_file(repo, args.body_file)
     say(f"PR #{number} {url}{' (draft)' if draft else ''}")
     say(f"head {head}")
     say(f"ready #{number} {head}")
     job_line(number)
 
 
-class Text(NamedTuple):
-    title: str
-    body: str
-    kind: str
-    draft: bool
-    pr_lines: list[str]
-    replace: bool
-
-
-def open_or_update(repo: Path, view: dict, branch: str, head: str, check, t: Text) -> tuple[int, str]:
-    title, body, kind, draft, pr_lines, replace = t
+def open_or_update(repo: Path, view: dict, branch: str, head: str, t: Text) -> tuple[int, str]:
+    title, body, kind, draft, pr_lines, replace, check = t
     if view:
         if body.strip():
             kept = "" if replace else kept_description(view.get("body", ""))

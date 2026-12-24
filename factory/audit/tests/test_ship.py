@@ -99,6 +99,7 @@ class ShipCase(unittest.TestCase):
         git(self.main, "push", "-q", "origin", "origin/main:refs/heads/agent/claude/other")
         self.edit()
         git(self.tree, "commit", "-qam", "foreign")
+        git(self.tree, "push", "-q", "origin", "HEAD:refs/heads/agent/claude/third")
         code, err = self.ready("--pr", "8", "--body-file", "b.md")
         self.assertEqual(code, 1)
         self.assertIn("neither main nor PR #8", err)
@@ -122,6 +123,20 @@ class ShipCase(unittest.TestCase):
         code, err = self.ready("--body-file", "b.md")
         self.assertEqual(code, 1)
         self.assertIn("api_token.txt", err)
+
+    def test_own_earlier_commit_and_tracked_token_name_pass_the_file_rules(self) -> None:
+        self.view.write_text('{"number": 8, "url": "u", "state": "OPEN", "headRefName": "agent/claude/other"}')
+        git(self.main, "push", "-q", "origin", "origin/main:refs/heads/agent/claude/other")
+        self.edit()
+        git(self.tree, "commit", "-qam", "own earlier commit")
+        self.assertEqual(SHIP.continue_pr(self.tree, 8), "agent/claude/other")
+        self.assertFalse(SHIP.credential_like(self.tree, "a.txt"))
+        self.assertTrue(SHIP.credential_like(self.tree, "new_token.txt"))
+        git(self.tree, "add", "-A")
+        self.edit("my_token.py", "x\n")
+        git(self.tree, "add", "my_token.py")
+        git(self.tree, "commit", "-qm", "tracked now")
+        self.assertFalse(SHIP.credential_like(self.tree, "my_token.py"))
 
     def test_prestaged_extra_refused(self) -> None:
         (self.tree / "b.md").write_text("body\n")
