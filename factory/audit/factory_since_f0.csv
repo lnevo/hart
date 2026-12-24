@@ -55,7 +55,6 @@ factory/pipeline/map_imports.py,0,101,pipeline-clarity,P-3 #2196: Map script box
 factory/pipeline/map_lane.py,521,523,pipeline-clarity,P-3 #2196: Map script boxes and links from code (P-3)
 factory/pipeline/map_stale.py,0,94,pipeline-clarity,P-3 #2196: Map script boxes and links from code (P-3); U-2218 #2218: Stale-link check skips submodule scripts (fixes Windows remote red)
 factory/pipeline/snapshot_outputs.py,521,524,repo-trim,F1c #2400: Factory helpers: the copies F1a left use the shared helpers
-factory/pipeline/timings.py,316,323,repo-trim,F2 #2300: retire zero-catch checks
 factory/repo/agent_launch_count.py,260,270,process-followups,F11 #2230: Report cards: recent figure beside windowed measures (F11)
 factory/repo/orient_claims.py,114,152,repo-trim,F1b #2417: orient's claims part takes lines out of orient.py
 factory/repo/pipeline_map_presets.py,82,143,pipeline-clarity,"P-8 #2201: Presets as the record of a pipeline, showcases (P-8)"

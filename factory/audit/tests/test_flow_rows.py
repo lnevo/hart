@@ -26,7 +26,6 @@ import golden_warm as W  # noqa: E402
 import holds  # noqa: E402
 import lanes  # noqa: E402
 import run_progress as P  # noqa: E402
-import timings  # noqa: E402
 import worktrees as WT  # noqa: E402
 
 
@@ -189,7 +188,6 @@ class GoldenWarm(Case):
         P.record(W.RUNNER, "build", 92, "ok")
         line = self.log.read_text(encoding="utf-8").splitlines()[-1]
         self.assertEqual(line.split("\t")[5], "built")
-        self.assertIn("built", timings.MODES)
 
 
 class LastRow(Case):

@@ -14,7 +14,6 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/pipeline")
 import timing_rows as R  # noqa: E402
-import timings  # noqa: E402
 
 
 class ReadyPath(unittest.TestCase):
@@ -57,16 +56,14 @@ class Host(unittest.TestCase):
         self.assertEqual(R.host({"HART_TIMINGS_HOST": ""}, platform="darwin", release=""), "")
         self.assertEqual(R.host({"HART_TIMINGS_HOST": "linux"}, platform="darwin", release=""), "")
 
-    def test_every_row_ends_its_detail_with_the_host_and_still_parses(self) -> None:
+    def test_every_row_ends_its_detail_with_the_host(self) -> None:
         with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"HART_TIMINGS_HOST": "cloud"}):
             log = Path(tmp) / "t.tsv"
             R.record("review", "start", 0, "ok", log)
             with mock.patch.object(R, "ready_path", return_value="full"):
                 R.record("ready", "pr", 3, "ok", log)
             rows = [r.split("\t") for r in log.read_text(encoding="utf-8").splitlines()]
-            runs, bad = timings.parse_log(log.read_text(encoding="utf-8"))
         self.assertEqual([(r[7], r[10]) for r in rows], [("", "host=cloud"), ("", "host=cloud path=full")])
-        self.assertEqual([(r.runner, r.step) for r in runs], [("ready", "pr")])  # why: review is no timings runner
 
 
 if __name__ == "__main__":

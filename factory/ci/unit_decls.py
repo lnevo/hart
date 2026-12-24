@@ -292,8 +292,6 @@ EXTRA: dict[str, tuple[str, ...]] = {
     ),
     # the step manifest's writers against the map's boxes (manifest.repo())
     "unit-guards test_manifest_writers": ("factory/pipeline/map/**/*",),
-    # the map's lines, facets and step times on the committed map and docs/pipeline-map/timings.json
-    "unit-guards test_step_timings": ("docs/pipeline-map/timings.json",),
     # its run of orient.py's short form on the checkout lists wiki/projects/ and reads each page's status, and the
     # dashboard check reads the report cards' master beside them
     "unit-guards test_orient": ("wiki/projects/*.md", "docs/report-cards/scores.json"),

@@ -2,7 +2,7 @@
 # Sourced by factory/check.sh, factory/ci/guards.sh, factory/ci/docs_checks.sh and jmri/build/schematic/build_panels.sh:
 # one line per step run into the local timings log,
 # step-timings.tsv in <main checkout>/.cache/hart (gitignored, so every worktree appends to one log; step_timings_home).
-# HART_CACHE_DIR does not move the log: a run with a temporary cache folder still writes to the one log. factory/pipeline/timings.py summarize (make timings) turns it into docs/pipeline-map/timings.json.
+# HART_CACHE_DIR does not move the log: a run with a temporary cache folder still writes to the one log.
 # Each line, tab-separated:
 #   iso_time  runner  step  seconds  result  mode  worktree  [via  tests  load  detail]
 # via (check lines only) is where the run came from: ready, static or check.sh (CHECK_VIA). tests and load are empty

@@ -1,6 +1,6 @@
 # The repo's Python, the checks and tests, and make remote on the Windows box.
 # The top-level Makefile includes this file and holds the shared variables (PY, sh_arg, ready_arg).
-.PHONY: venv check static pr-kind remote timings
+.PHONY: venv check static pr-kind remote
 
 # why: Homebrew installs python@<version> without linking python<version> onto PATH when another version is linked
 venv:  ## Build or update the repo's Python: HART_VENV (default ~/.cache/hart/venv-<version>) at the version in .python-version, with requirements.txt and the ruff and mypy pins (PyMuPDF is installed with --no-deps); make ready, land and check refuse a Python that does not match
@@ -26,9 +26,6 @@ remote:  ## Run a command on the Windows box's WSL (this commit; one origin lack
 	@rc=0; ./tools/hosts/win_run.sh -- bash -c $(call sh_arg,CMD) || rc=$$?; \
 	  $(PY) factory/agent/events.py remote "make remote exit $$rc" "branch=$$(git branch --show-current)" "exit=$$rc" || true; exit $$rc
 
-
-timings:  ## Summarize the local step-timings log (make panels, check.sh) into docs/pipeline-map/timings.json
-	$(PY) factory/pipeline/timings.py summarize
 
 cost:  ## Where the time goes: the step-timings log ranked by total seconds (waits, ready phases, check jobs, unit modules); CI=<n> adds GitHub's job times of the last n passed check runs, DAYS=<n> the window (default 7)
 	$(PY) factory/repo/cost_report.py --days $(or $(DAYS),7) --ci $(or $(CI),0)
