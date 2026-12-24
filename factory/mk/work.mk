@@ -1,6 +1,6 @@
 # Start, ship and land a lane: worktrees, notes, make ready, make land, triage and shared-file claims.
 # The top-level Makefile includes this file and holds the shared variables (PY, sh_arg, ready_arg).
-.PHONY: wt note tab takeover close-project home-projects ask ask-context answer answer-status wt-rm wt-submodules ready sync-main claim unclaim
+.PHONY: wt2 ready2 wt note tab takeover close-project home-projects ask ask-context answer answer-status wt-rm wt-submodules ready sync-main claim unclaim
 
 wt:  ## Start a task in its own worktree: make wt TOPIC=short-topic [PROJECT=<wiki/projects slug> LANE=<id> WHAT="<one line>"] [PATHS="a b"]; refuses inside a subagent's own worktree, a PROJECT with no page and a LANE with no Lanes table row and no WHAT=; PATHS= first prints the live work on those paths and who owns it
 	@$(if $(value PATHS),$(PY) factory/agent/inflight.py paths "$$PATHS";)
@@ -98,3 +98,12 @@ ready-wait:  ## Wait for this worktree's make ready BG=1 job; prints its log's e
 
 sync-main:  ## Merge origin/main into this agent worktree's branch (never main): make sync-main [PR=N] [CONTINUE=1 [KEEP="path ..."] | ABORT=1]; PR=N merges open PR N's branch instead, so a fix agent in its own worktree continues that PR (refused when the branch holds another PR's commits; the folder then ships only to PR N, by make ready PR=N, until N is on main); a clean merge commits, a conflict stays for you to edit, then CONTINUE=1 stages those files by name and commits; KEEP names a conflicted file without markers that is right as the merge left it (never pushes; make ready does)
 	@$(PY) factory/agent/sync_main.py $(if $(filter 1 yes true,$(value CONTINUE)),--continue) $(if $(filter 1 yes true,$(value ABORT)),--abort) $(foreach k,$(value KEEP),--keep $(call sh_quote,$(k))) $(if $(value PR),--pr $(call ready_arg,PR))
+
+wt2:  ## Start a task in its own worktree with factory/ship.py: make wt2 TOPIC=short-topic [AGENT=claude]; takes no PROJECT, LANE, WHAT or PATHS
+	@$(PY) factory/ship.py wt2 $(call sh_arg,TOPIC) --agent $(if $(value AGENT),$(call sh_arg,AGENT),claude)
+
+ready2:  ## Ship from a worktree with factory/ship.py: make ready2 TITLE="..." BODY_FILE=path [FILES="a b"] [MSG=...|MSG_FILE=path] [PR=N] [REPLACE_BODY=1]; no BRANCH, TOPIC, ETA, ONEOFF, NEW_PR, BG or REMOTE; stops for a change that feeds a private-reads check (use make ready)
+	@$(py_guard)
+	@$(PY) factory/ship.py ready2 --escaped --files $(call ready_arg,FILES) --msg $(call ready_arg,MSG) --msg-file $(call ready_arg,MSG_FILE) \
+	  --title $(call ready_arg,TITLE) --body-file $(call ready_arg,BODY_FILE) $(if $(filter 1 yes true,$(value REPLACE_BODY)),--replace-body) \
+	  $(if $(value PR),--pr $(call ready_arg,PR))

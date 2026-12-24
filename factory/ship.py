@@ -1,0 +1,541 @@
+#!/usr/bin/env hart-python
+"""make wt2 and make ready2: the small ship script beside make wt and make ready (factory/pipeline/map/factory.toml)."""
+
+from __future__ import annotations
+
+import argparse
+import importlib.util
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import time
+from typing import NamedTuple
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(p / "tools/hartlib/src") for p in HERE.parents if (p / "tools/hartlib/src").is_dir()][
+    :1
+] or sys.exit(f"no tools/hartlib/src above {__file__}")
+sys.path.insert(0, str(HERE / "pipeline"))
+from hartlib.core.paths import main_checkout  # noqa: E402
+import timing_rows  # noqa: E402
+
+PY = sys.executable
+HOPS_PY = "ops/hart-ops/.venv/bin/python"  # check.sh's {python}: pypdf for the PDFs is in this venv only
+BRANCH = re.compile(r"agent/claude/[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*")
+ISOLATION = re.compile(r"worktree-agent-[A-Za-z0-9]+")
+SUBAGENT = re.compile(r"(agent/claude/|worktree-)agent-a[0-9a-f]{16}")
+SUBAGENT_FOLDER = re.compile(r"agent-a[0-9a-f]{16}")
+TOPIC = re.compile(r"[a-z0-9]+([-_][a-z0-9]+)*")
+NAME_CHECK = "ops/hart-ops/card_pipeline/private_name.py"
+FORBIDDEN_NAMES = {".env.local", "credentials.json", "settings.local.json"}
+FORBIDDEN_PREFIX = "tools/cats/src-repo"
+CREDENTIAL_LIKE = re.compile(
+    r"(^|/)(\.env[^/]*|[^/]*credential[^/]*|[^/]*secret[^/]*|id_(rsa|dsa|ecdsa|ed25519)[^/]*"
+    r"|[^/]*\.(pem|key|p12|pfx|keystore)|\.netrc|\.npmrc|\.pypirc|[^/]*token[^/]*|settings\.local\.json)$",
+    re.I,
+)
+BODY_SUFFIXES = (".md", ".txt")
+FOOTER_MARKER = "<!-- ready-footer -->"
+LIGHT_NOTE = "`make pr-kind` printed `light`."
+DRAFT_NOTE = (
+    "GitHub's check is the gate: `make ready` ran no `make remote` (any check step that reads private files "
+    "ran on the Mac first) and opened this PR as a draft; `make land` marks it ready once `check` "
+    "passed."
+)
+PROCESS_DIRS = ("factory/repo/", "factory/agent/", "factory/audit/", ".claude/hooks/")
+LANE_FIRST = re.compile(r"\s*Lane(?::|[ \t]+\S+\b)")
+SESSION_ENV, ATTRIBUTION_ENV = "CLAUDE_CODE_BRIDGE_SESSION_ID", "HART_READY_ATTRIBUTION"
+SESSION_ID = re.compile(r"session_[A-Za-z0-9]+")
+TRAILER = re.compile(r"([A-Za-z][A-Za-z-]*):\s")
+HART_LOCK, AGENT_LOCK, WAS = "hart:", "claude agent", "; was: "  # worktree_busy.py's texts
+GH_ALLOWED = {("pr", "view"), ("pr", "create"), ("pr", "edit"), ("pr", "list")}
+GOLDEN_GATE = (
+    PY,
+    "factory/agent/capacity.py",
+    "heavy",
+    "--pool",
+    "golden",
+    "--",
+    PY,
+    "factory/pipeline/snapshot_golden.py",
+    "--base",
+)
+PORTAL = ("env", "CHECK_GUARDS=elsewhere", "CHECK_ONLY=^portal( |$)", "./factory/check.sh")
+MAKE_VARS = frozenset("MAKEFLAGS MFLAGS MAKELEVEL MAKEOVERRIDES PR TITLE BODY_FILE FILES MSG MSG_FILE REPLACE_BODY TOPIC AGENT".split())
+JOB_COLUMNS = ("id", "department", "owner", "state", "eta", "title", "pr", "updated")
+
+
+class ShipError(Exception):
+    pass
+
+
+def say(text: str) -> None:
+    print(text, flush=True)
+
+
+def run(repo: Path, *argv: str, env: dict[str, str] | None = None, timeout: float | None = 900) -> str:
+    # why: make puts its command-line values in the recipe's environment; the checks a step runs must not read them
+    env = env or {k: v for k, v in os.environ.items() if k not in MAKE_VARS}
+    try:
+        done = subprocess.run(argv, cwd=repo, capture_output=True, text=True, env=env, timeout=timeout)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise ShipError(f"{' '.join(argv[:3])} did not finish: {exc}") from exc
+    if done.returncode != 0:
+        raise ShipError(
+            f"{' '.join(argv[:3])} failed ({done.returncode}):\n{(done.stdout + done.stderr).strip()[-4000:]}"
+        )
+    return done.stdout.strip()
+
+
+def git(repo: Path, *args: str) -> str:
+    return run(repo, "git", *args, timeout=120)
+
+
+def paths(repo: Path, *args: str) -> list[str]:
+    return [p for p in run(repo, "git", *args, "-z", timeout=120).split("\0") if p]
+
+
+def gh(repo: Path, *args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
+    if tuple(args[:2]) not in GH_ALLOWED or (args[1] == "edit" and not (args[2].isdigit() and "--body-file" in args)):
+        raise ShipError(f"ship.py runs gh only for pr view, create, list and edit N --body-file: {' '.join(args)}")
+    done = subprocess.run(["gh", *args], cwd=repo, capture_output=True, text=True)
+    if check and done.returncode != 0:
+        raise ShipError(f"gh {' '.join(args[:2])} failed:\n{done.stdout}{done.stderr}")
+    return done
+
+
+def step(name: str):
+    return timing_rows.timed("ready", name)
+
+
+def make_worktree(topic: str, agent: str) -> Path:
+    here = Path.cwd()
+    top = Path(git(here, "rev-parse", "--show-toplevel")).resolve()
+    main = Path(git(here, "rev-parse", "--path-format=absolute", "--git-common-dir")).resolve().parent
+    branch_here = git(here, "branch", "--show-current")
+    if top != main and top.is_relative_to(main / ".claude" / "worktrees"):
+        own = top.parent == main / ".claude" / "worktrees" and SUBAGENT_FOLDER.fullmatch(top.name)
+        if own or SUBAGENT.fullmatch(branch_here):
+            raise ShipError(
+                f"refused: {top} is a subagent's own worktree (branch {branch_here or 'detached HEAD'}); work in it"
+            )
+    if not TOPIC.fullmatch(topic):
+        raise ShipError(f"topic must be lower-case letters and digits, words joined by - or _: {topic!r}")
+    path = main / ".claude" / "worktrees" / topic
+    if path.exists():
+        raise ShipError(f"{path} already exists")
+    fetched = subprocess.run(["git", "fetch", "-q", "origin", "main"], cwd=main, capture_output=True, text=True)
+    if fetched.returncode != 0:
+        print(
+            f"warning: {fetched.stderr.strip()}; the worktree starts from origin/main as last fetched", file=sys.stderr
+        )
+    git(main, "worktree", "add", "-q", "-b", f"agent/{agent}/{topic}", str(path), "origin/main")
+    # why: links the mirrors and checks out the check submodules, as make wt does
+    subprocess.run([PY, str(HERE / "agent/worktrees.py"), "submodules", str(path)], cwd=path)
+    return path
+
+
+def read_text_file(repo: Path, name: str, what: str) -> str:
+    given = Path(name).expanduser()
+    places = [given] if given.is_absolute() else [repo / given, main_checkout(repo) / given]
+    found = next((p.resolve() for p in places if p.is_file()), None)
+    if found is None:
+        raise ShipError(f"{what} {name}: no such file; write it first")
+    temps = {Path(t).resolve() for t in (tempfile.gettempdir(), "/tmp", "/private/tmp")}
+    roots = [repo.resolve(), (main_checkout(repo) / ".claude/progress").resolve(), *temps]
+    if (
+        found.suffix not in BODY_SUFFIXES
+        or found.name in FORBIDDEN_NAMES
+        or not any(found.is_relative_to(r) for r in roots)
+    ):
+        raise ShipError(
+            f"{what} {name}: a .md or .txt file in the worktree, .claude/progress/ or a temp folder, never a private one"
+        )
+    return found.read_text(encoding="utf-8")
+
+
+def name_check(repo: Path):
+    try:
+        spec = importlib.util.spec_from_file_location("hart_private_name_ship", repo / NAME_CHECK)
+        module = importlib.util.module_from_spec(spec)  # type: ignore[arg-type]
+        spec.loader.exec_module(module)  # type: ignore[union-attr]
+        return module.contains_private_name
+    except (OSError, AttributeError, ImportError, SyntaxError) as exc:
+        raise ShipError(f"the private-name check could not load ({NAME_CHECK})") from exc
+
+
+def attribution(repo: Path) -> tuple[list[str], list[str]]:
+    named, session = os.environ.get(ATTRIBUTION_ENV, "").strip(), os.environ.get(SESSION_ENV, "")
+    if not named and not SESSION_ID.fullmatch(session):
+        say(f"attribution: none ({SESSION_ENV} and {ATTRIBUTION_ENV} are not set)")
+        return [], []
+    path = Path(named) if named else main_checkout(repo) / ".claude/ready-attribution.json"
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        commit, pr = list(data["commit"]), list(data["pr"])
+        assert commit and pr and all(isinstance(x, str) for x in commit + pr)
+    except (OSError, ValueError, KeyError, TypeError, AssertionError) as exc:
+        raise ShipError(f'no attribution lines: {path} is missing or not {{"commit": [...], "pr": [...]}}') from exc
+    if not named:
+        commit, pr = ([SESSION_ID.sub(session, x) for x in lines] for lines in (commit, pr))
+    return commit, pr
+
+
+def place(repo: Path, pr: int) -> str:
+    if git(repo, "rev-parse", "--path-format=absolute", "--git-dir") == git(
+        repo, "rev-parse", "--path-format=absolute", "--git-common-dir"
+    ):
+        raise ShipError("this is the main checkout; run make ready2 in your agent worktree")
+    top = Path(git(repo, "rev-parse", "--show-toplevel")).resolve()
+    if top != repo.resolve():
+        raise ShipError(f"run make ready2 at the top of the worktree ({top}), not in a subfolder")
+    common = Path(git(repo, "rev-parse", "--path-format=absolute", "--git-common-dir"))
+    if top.parent != (common.parent / ".claude/worktrees").resolve():
+        raise ShipError(f"{top} is not an agent worktree under {common.parent}/.claude/worktrees")
+    branch = git(repo, "branch", "--show-current")
+    if pr:
+        return branch
+    if ISOLATION.fullmatch(branch):
+        target = f"agent/claude/{top.name}"
+        if git(repo, "branch", "--list", target) or git(repo, "ls-remote", "--heads", "origin", target):
+            raise ShipError(f"branch {target} already exists here or on origin")
+        git(repo, "branch", "-m", target)
+        branch = target
+    if branch == "main" or not BRANCH.fullmatch(branch):
+        raise ShipError(
+            f"branch {branch or '(detached)'} is not agent/claude/*; make ready2 ships agent/claude/* branches only"
+        )
+    return branch
+
+
+def pr_of(repo: Path, which: str) -> dict:
+    done = gh(
+        repo, "pr", "view", which, "--json", "number,url,state,headRefName,isDraft,body,isCrossRepository", check=False
+    )
+    return json.loads(done.stdout) if done.returncode == 0 else {}
+
+
+def continue_pr(repo: Path, number: int) -> str:
+    view = pr_of(repo, str(number))
+    head = view.get("headRefName", "")
+    if view.get("state") != "OPEN" or view.get("isCrossRepository") or not BRANCH.fullmatch(head):
+        raise ShipError(
+            f"PR #{number} is {view.get('state', 'not found')}, head {head}: only an open agent/claude/* PR here"
+        )
+    git(repo, "fetch", "-q", "origin", f"+refs/heads/{head}:refs/remotes/origin/{head}", "main")
+    other = git(repo, "rev-list", "--no-merges", "HEAD", "^origin/main", f"^origin/{head}").split()
+    if other:
+        raise ShipError(
+            f"this branch holds {len(other)} commit(s) on neither main nor PR #{number} (first {other[0][:12]}); use a worktree that holds only PR #{number}'s work"
+        )
+    return head
+
+
+def stage(repo: Path, files: list[str], msg: str, trailers: list[str]) -> None:
+    pre = set(paths(repo, "diff", "--cached", "--name-only")) - {os.path.normpath(f) for f in files}
+    if pre:
+        raise ShipError(f"already staged but not in FILES: {' '.join(sorted(pre))}; name or unstage them")
+    bad = []
+    for f in files:
+        norm = os.path.normpath(f)
+        if os.path.isabs(f) or norm.startswith("../") or norm == "..":
+            bad.append(f"{f}: outside the worktree")
+        elif (
+            os.path.basename(norm) in FORBIDDEN_NAMES
+            or norm == FORBIDDEN_PREFIX
+            or norm.startswith(FORBIDDEN_PREFIX + "/")
+        ):
+            bad.append(f"{f}: a private file is never committed")
+        elif CREDENTIAL_LIKE.search(norm):
+            bad.append(f"{f}: looks like a credential")
+        elif (repo / norm).is_dir():
+            bad.append(f"{f}: a directory; name its files")
+    if bad:
+        raise ShipError("FILES:\n  " + "\n  ".join(bad))
+    changed = [f for f in files if git(repo, "status", "--porcelain", "--", f)]
+    if not changed:
+        return
+    if not msg.strip():
+        raise ShipError(f'MSG is needed to commit {" ".join(changed)}: add MSG="<what changed>" or a TITLE')
+    env = {**os.environ, "GIT_LITERAL_PATHSPECS": "1"}
+    indexed = set(paths(repo, "ls-files", "--cached", "--", *changed))
+    run(repo, "git", "add", "--", *[f for f in changed if (repo / f).exists() or f in indexed], env=env)
+    keys = {m.group(1).lower() for t in trailers if (m := TRAILER.match(t))}
+    kept = [x for x in msg.splitlines() if not ((m := TRAILER.match(x)) and m.group(1).lower() in keys)]
+    text = "\n".join(kept).rstrip() + ("\n\n" + "\n".join(trailers) if trailers else "") + "\n"
+    with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False, encoding="utf-8") as f:
+        f.write(text)
+    try:
+        git(repo, "commit", "-q", "-F", f.name)
+    finally:
+        os.unlink(f.name)
+
+
+def merge(repo: Path, ref: str) -> None:
+    done = subprocess.run(["git", "merge", "--no-edit", ref], cwd=repo, capture_output=True, text=True)
+    if done.returncode != 0:
+        files = paths(repo, "diff", "--name-only", "--diff-filter=U")
+        subprocess.run(["git", "merge", "--abort"], cwd=repo, capture_output=True)
+        raise ShipError(
+            f"merging {ref} failed and was aborted; conflicts in: {' '.join(files) or done.stdout + done.stderr}"
+        )
+
+
+def behind(repo: Path, ref: str) -> bool:
+    return (
+        subprocess.run(["git", "merge-base", "--is-ancestor", ref, "HEAD"], cwd=repo, capture_output=True).returncode
+        != 0
+    )
+
+
+def merge_up(repo: Path, branch: str) -> None:
+    git(repo, "fetch", "-q", "origin", "main")
+    if tip := next(iter(git(repo, "ls-remote", "--heads", "origin", f"refs/heads/{branch}").split()), ""):
+        git(repo, "fetch", "-q", "origin", f"refs/heads/{branch}")
+        if behind(repo, tip):
+            say(f"origin/{branch} has commits this worktree lacks: merging them first")
+            merge(repo, tip)
+    if behind(repo, "origin/main"):
+        say("merging origin/main (the branch is behind it)")
+        merge(repo, "origin/main")
+
+
+def checks(repo: Path, touched: set[str]) -> None:
+    if any(p.startswith("www/") for p in touched):
+        ux = subprocess.run([PY, "factory/agent/ux_changed.py"], cwd=repo, capture_output=True, text=True)
+        say(
+            (ux.stdout.strip() or "ux changed pages: done")
+            if ux.returncode == 0
+            else f"warning: ux changed pages failed; GitHub's check will fail too:\n{(ux.stdout + ux.stderr).strip()[-2000:]}"
+        )
+    if (repo / HOPS_PY).is_file():
+        say("public text: " + (run(repo, HOPS_PY, "factory/audit/check_public_text.py") or "passed"))
+    else:
+        say(f"public text: skipped, {HOPS_PY} is missing here")
+
+
+def gate(repo: Path, base: str, touched: set[str]) -> tuple[str, bool]:
+    # why: returns (pr kind, draft); a change that feeds a private-reads check stops, make ready runs those
+    if (repo / "factory/pipeline/snapshot_golden.py").is_file():
+        say(run(repo, *GOLDEN_GATE, base) or "golden contract: ok")
+    kind = run(repo, "make", "-s", "pr-kind")
+    process = [p for p in touched if p.startswith(PROCESS_DIRS) and not p.endswith((".md", ".txt"))]
+    if kind.startswith(("docs", "light")) and not process:
+        return kind, False
+    verdict = ""
+    try:
+        verdict = run(repo, PY, "factory/ci/changed_kind.py", "--git", "--private")
+    except ShipError as exc:
+        verdict = f"remote: changed_kind.py --private failed ({str(exc).splitlines()[0]})"
+    if not verdict.startswith("github:"):
+        raise ShipError(
+            f"this change feeds a check that reads private files ({verdict}); ready2 does not run the plan checks: use make ready"
+        )
+    if kind.startswith("full"):
+        say(run(repo, *PORTAL, timeout=900)[-400:] or "portal build: passed")
+    return kind, True
+
+
+def lock(repo: Path, branch: str) -> None:
+    top, gitdir = git(repo, "rev-parse", "--show-toplevel", "--absolute-git-dir").splitlines()
+    lock_file = Path(gitdir) / "locked"
+    held = lock_file.read_text().strip() if lock_file.exists() else None
+    claude = held is not None and held.startswith(AGENT_LOCK) and re.search(r"\bpid \d+", held) is not None
+    if not re.fullmatch(r"wf_[0-9a-f]{8}-[0-9a-f]{3}-\d+|agent-a[0-9a-f]{16,17}", Path(top).name) or (
+        held is not None and not claude
+    ):
+        return
+    ours = f"{HART_LOCK} lane branch {branch}" + (f"{WAS}{held}" if held else "")
+    try:
+        if held:
+            git(repo, "worktree", "unlock", top)
+        git(repo, "worktree", "lock", "--reason", ours, top)
+    except ShipError as exc:
+        if held:
+            git(repo, "worktree", "lock", "--reason", held, top)
+        say(f"warning: worktree not locked: {exc}")
+
+
+def pr_body(body: str, kind: str, draft: bool, pr_lines: list[str], before: str = "") -> str:
+    text = body.rstrip() if before else body.rstrip()
+    out = before + text + "\n\n" + FOOTER_MARKER + "\n"
+    out += f"\n{LIGHT_NOTE}\n" if kind.startswith("light") else ""
+    out += f"\n{DRAFT_NOTE}\n" if draft else ""
+    return out + "\n" + "\n".join(pr_lines) + "\n"
+
+
+def kept_description(old: str) -> str:
+    text = old.replace("\r\n", "\n")
+    return text[: text.rindex(FOOTER_MARKER)].strip() if FOOTER_MARKER in text else text.strip()
+
+
+def body_edit(repo: Path, number: int, body: str) -> None:
+    with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False, encoding="utf-8") as f:
+        f.write(body)
+    try:
+        gh(repo, "pr", "edit", str(number), "--body-file", f.name)
+    finally:
+        os.unlink(f.name)
+
+
+def job_line(number: int) -> None:
+    jobs = Path(os.environ.get("HART_JOBS_FILE") or Path.home() / ".cache/hart/jobs.tsv")
+    ident = os.environ.get("HART_JOB_ID", "")
+    try:
+        rows = [dict(zip(JOB_COLUMNS, ln.split("\t"))) for ln in jobs.read_text().splitlines() if ln]
+    except OSError:
+        rows = []
+    ident = ident or next((r["id"] for r in rows if r.get("pr") == str(number)), "")
+    if ident:
+        subprocess.run([PY, str(HERE / "jobs.py"), "set", ident, "--state", "review", "--pr", str(number)])
+
+
+def ready(repo: Path, args: argparse.Namespace) -> None:
+    if args.msg and args.msg_file:
+        raise ShipError("give MSG or MSG_FILE, not both")
+    with step("start"):
+        msg = read_text_file(repo, args.msg_file, "MSG_FILE") if args.msg_file else args.msg
+        body = read_text_file(repo, args.body_file, "BODY_FILE") if args.body_file else ""
+        branch = place(repo, args.pr)
+        target = continue_pr(repo, args.pr) if args.pr else branch
+        view = pr_of(repo, str(args.pr) if args.pr else branch)
+        if view.get("state") in ("MERGED", "CLOSED"):
+            raise ShipError(
+                f"PR #{view['number']} for this branch is {view['state'].lower()}; start new work with make wt2 TOPIC=<topic>"
+            )
+        if view and view.get("headRefName") != target:
+            raise ShipError(f"gh found PR #{view['number']} for {view.get('headRefName')}, not {target}")
+        title = args.title.strip() or next(iter(msg.strip().splitlines()), "")
+        if not title or not body.strip() and not view:
+            raise ShipError('TITLE="..." and BODY_FILE=path are needed to open the PR')
+        msg = msg.strip() or title
+        check = name_check(repo)
+        if any(check(t) for t in (msg, title, body)):
+            raise ShipError("the title, message or body holds the private name")
+        commit_lines, pr_lines = attribution(repo)
+    with step("commit"):
+        files = args.files.split() or [
+            e[3:]
+            for e in paths(repo, "status", "--no-renames", "--untracked-files=all", "--porcelain")
+            if not (repo / e[3:]).is_dir()
+        ]
+        risky = [f for f in files if CREDENTIAL_LIKE.search(f)]
+        if risky:
+            raise ShipError(f"these look like credentials: {' '.join(risky)}; name the files to commit in FILES")
+        stage(repo, files, msg, commit_lines)
+    with step("merge"):
+        merge_up(repo, target)
+        base = git(repo, "merge-base", "HEAD", "origin/main")
+        touched = set(paths(repo, "diff", "--name-only", base, "HEAD"))
+        if not touched:
+            raise ShipError("the branch has no change against origin/main; nothing to ship")
+    with step("checks"):
+        checks(repo, touched)
+    with step("tests"):
+        kind, draft = gate(repo, base, touched)
+    head = git(repo, "rev-parse", "HEAD")
+    with step("push"):
+        # why: the plain push to the branch's own name; never forced
+        try:
+            git(repo, "push", "-q", "-u", "origin", f"HEAD:refs/heads/{target}")
+        except ShipError as exc:
+            hint = "; run make ready2 again" if re.search(r"non-fast-forward|fetch first|rejected", str(exc)) else ""
+            raise ShipError(f"push refused{hint}: {exc}") from exc
+        lock(repo, target)
+    with step("pr"):
+        text = Text(title, body, kind, draft, pr_lines, args.replace_body)
+        number, url = open_or_update(repo, view, target, head, check, text)
+    say(f"PR #{number} {url}{' (draft)' if draft else ''}")
+    say(f"head {head}")
+    say(f"ready #{number} {head}")
+    job_line(number)
+
+
+class Text(NamedTuple):
+    title: str
+    body: str
+    kind: str
+    draft: bool
+    pr_lines: list[str]
+    replace: bool
+
+
+def open_or_update(repo: Path, view: dict, branch: str, head: str, check, t: Text) -> tuple[int, str]:
+    title, body, kind, draft, pr_lines, replace = t
+    if view:
+        if body.strip():
+            kept = "" if replace else kept_description(view.get("body", ""))
+            if check(kept):
+                raise ShipError(
+                    f"the description of open PR #{view['number']} holds the private name; REPLACE_BODY=1 replaces it"
+                )
+            before = f"{kept}\n\n## Update {time.strftime('%Y-%m-%d %H:%M')} ({head[:12]})\n\n" if kept else ""
+            body_edit(repo, view["number"], pr_body(body, kind, view.get("isDraft", False), pr_lines, before))
+            say(f"PR #{view['number']}: description {'added to' if kept else 'replaced'} with BODY_FILE")
+        return view["number"], view["url"]
+    text = pr_body(body, kind, draft, pr_lines)
+    if check(text):
+        raise ShipError("the PR body holds the private name")
+    with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False, encoding="utf-8") as f:
+        f.write(text)
+    try:
+        gh(
+            repo,
+            "pr",
+            "create",
+            "--base",
+            "main",
+            "--head",
+            branch,
+            "--title",
+            title,
+            "--body-file",
+            f.name,
+            *(["--draft"] if draft else []),
+        )
+    finally:
+        os.unlink(f.name)
+    made = pr_of(repo, branch)
+    if not made:
+        raise ShipError("the PR was created but gh pr view cannot find it")
+    if not LANE_FIRST.match(text):  # why: lanes.py reads a lane only from a Lane line that opens the body
+        body_edit(repo, made["number"], f"Lane: U-{made['number']} of unowned\n\n{text}")
+    return made["number"], made["url"]
+
+
+def main(argv: list[str] | None = None) -> int:
+    top = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
+    sub = top.add_subparsers(dest="cmd", required=True)
+    wt = sub.add_parser("wt2", usage="make wt2 TOPIC=<topic> [AGENT=claude]  (no PROJECT, LANE, WHAT or PATHS)")
+    wt.add_argument("topic")
+    wt.add_argument("--agent", default="claude")
+    rd = sub.add_parser(
+        "ready2", usage="make ready2 TITLE=... BODY_FILE=... [FILES=] [MSG=|MSG_FILE=] [PR=N] [REPLACE_BODY=1]"
+    )
+    for name in ("files", "msg", "msg-file", "title", "body-file"):
+        rd.add_argument("--" + name, default="")
+    rd.add_argument("--pr", type=int, default=0)
+    rd.add_argument("--replace-body", action="store_true")
+    rd.add_argument("--escaped", action="store_true")
+    args = top.parse_args(argv)
+    if args.cmd == "ready2" and args.escaped:  # why: the Makefile writes each backslash twice and each newline as \\n
+        for k, v in vars(args).items():
+            if isinstance(v, str):
+                setattr(args, k, re.sub(r"\\([\\n])", lambda m: "\n" if m.group(1) == "n" else "\\", v))
+    try:
+        if args.cmd == "wt2":
+            say(str(make_worktree(args.topic, args.agent)))
+        else:
+            ready(Path.cwd(), args)
+    except ShipError as exc:
+        print(f"make {args.cmd}: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
