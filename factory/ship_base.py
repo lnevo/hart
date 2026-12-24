@@ -80,7 +80,7 @@ def gh(repo: Path, *args: str, check: bool = True) -> subprocess.CompletedProces
     return done
 
 
-def job_line(number: int, state: str = "review") -> None:
+def job_line(number: int, state: str = "review", title: str = "") -> None:
     jobs = Path(os.environ.get("HART_JOBS_FILE") or Path.home() / ".cache/hart/jobs.tsv")
     ident = os.environ.get("HART_JOB_ID", "") if state == "review" else ""
     try:
@@ -88,5 +88,12 @@ def job_line(number: int, state: str = "review") -> None:
     except OSError:
         rows = []
     ident = ident or next((r["id"] for r in rows if r.get("pr") == str(number)), "")
+    if not ident and title and state == "review":
+        added = subprocess.run(
+            [PY, str(HERE / "jobs.py"), "add", title, "--owner", "agent", "--state", "review"],
+            capture_output=True,
+            text=True,
+        )
+        ident = added.stdout.strip() if added.returncode == 0 else ""
     if ident:
         subprocess.run([PY, str(HERE / "jobs.py"), "set", ident, "--state", state, "--pr", str(number)])

@@ -14,6 +14,8 @@ sys.path[:0] = [str(p / "tools/hartlib/src") for p in HERE.parents if (p / "tool
 sys.path.insert(0, str(HERE))
 from hartlib.core.paths import main_checkout  # noqa: E402
 from ship_base import PY, ShipError, gh, git, job_line, paths, run, say  # noqa: E402
+import ship_rows  # noqa: E402
+import ship_tidy  # noqa: E402
 
 WORD = "highball"
 RISKY_CSV = "factory/ci/risky_paths.csv"
@@ -29,7 +31,7 @@ MIX_QUERY = (
 )
 FROM_MAIN = re.compile(r"^Merge (?:remote-tracking )?branch '(?:origin/)?main'|^Merge origin/main\b")
 PR_FIELDS = (
-    "number,title,state,baseRefName,headRefOid,isDraft,body,mergeable,mergeStateStatus,statusCheckRollup,labels,"
+    "number,title,headRefName,state,baseRefName,headRefOid,isDraft,body,mergeable,mergeStateStatus,statusCheckRollup,labels,"
     "author,mergeCommit,autoMergeRequest"
 )
 RUNS = ("run", "list", "--workflow", "check.yml", "--branch", "main", "--event", "push")
@@ -321,10 +323,18 @@ def await_merge(repo: Path, number: int) -> tuple[dict, int, str]:
         time.sleep(POLL)
 
 
-def after_green(repo: Path, number: int, sha: str) -> None:
+def after_green(repo: Path, number: int, sha: str, branch: str = "") -> None:
     main = main_checkout(repo)
     note(number, fast_forward(main))
     job_line(number, "done")
+    try:
+        note(number, ship_tidy.update_pins(main))
+        note(
+            number, "; ".join(ship_tidy.sweep(repo, branch)) if branch else "worktree: PR branch unknown, none removed"
+        )
+        note(number, ship_tidy.warm_golden(main))
+    except (ShipError, OSError, subprocess.SubprocessError) as exc:
+        note(number, f"housekeeping after the merge: stopped ({str(exc).splitlines()[0]})")
     try:
         files = pr_files(repo, number)
     except ShipError:
@@ -341,13 +351,20 @@ def highball_wait(repo: Path, number: int) -> int:
         return finish(number, code, why)
     sha = (pr.get("mergeCommit") or {}).get("oid", "")
     note(number, f"Merged #{number}: {sha}")
+    ship_rows.landed(number)
+    ship_rows.merge_event(number, sha, pr.get("body", ""))
     code, red = watch_main(repo, sha)
     if code == 5:
         return finish(number, 5, f"merged {sha}, main's push run not watched to the end")
     if code == 4:
         if starts_red(repo, red):
             text = f"main's check failed on run {red.get('databaseId')} ({red.get('url')}) after PR #{number} merged: main needs a fix before more merges (PR #{number} fixes forward or one PR reverts it)."
-            say(event("notice", text, trigger="main-red", key=f"main-red:{red.get('databaseId')}", pr=number))
+            key = f"main-red:{red.get('databaseId')}"
+            say(
+                f"owner notice already raised for {key}"
+                if ship_rows.noticed(key)
+                else event("notice", text, trigger="main-red", key=key, pr=number)
+            )
         return finish(number, 4, f"merged {sha}, main red")
-    after_green(repo, number, sha)
+    after_green(repo, number, sha, pr.get("headRefName", ""))
     return finish(number, 0, f"merged {sha}, main green")
