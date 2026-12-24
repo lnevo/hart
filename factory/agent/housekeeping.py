@@ -72,7 +72,6 @@ LOCK = LOG_DIR / "housekeeping.lock"
 SWEEP_TIMEOUT = 600
 PRUNE_TIMEOUT = 120
 NOTIFY_TIMEOUT = 180
-BATCH_TIMEOUT = 600  # why: up to a dozen land.py starts, each reading the PR (dependabot_batch.LAND_TIMEOUT)
 GIT_TIMEOUT = 120
 FEED_TIMEOUT = 300  # why: a warm feed run asks GitHub for new runs only (about 3 s); a cold cache saves the run list before it reads jobs, so a timed-out first run still leaves the next hour a warm start
 FEED = "www/admin/data/build-times.json"  # why: refreshed in the main checkout after each fast-forward, never committed here
@@ -546,16 +545,10 @@ def run_all(
         ok_f, ff_lines = fast_forward_main(root, dry_run, run)
         ff_lines += [] if dry_run else refresh_feed(root, run) + warm_golden(root, run)
         ok_b, branch_lines = prune_branches(main_checkout(root), dry_run, run)
-        ok_d, batch_lines = step("dependabot batch", batch_command(root, dry_run), root, BATCH_TIMEOUT, run)
         ok_n, notice_lines = step("owner notices", notify_command(root, dry_run), root, NOTIFY_TIMEOUT, run)
-    for line in lines + ff_lines + branch_lines + batch_lines + notice_lines:
+    for line in lines + ff_lines + branch_lines + notice_lines:
         print(line)
-    return 0 if ok and ok_f and ok_b and ok_d and ok_n else 1
-
-
-def batch_command(root: Path, dry_run: bool) -> list[str]:
-    script = str(root / "factory/agent/dependabot_batch.py")
-    return [sys.executable, script, "--due", *([] if dry_run else ["--land", "--log"])]
+    return 0 if ok and ok_f and ok_b and ok_n else 1
 
 
 def notify_command(root: Path, dry_run: bool) -> list[str]:

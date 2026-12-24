@@ -11,7 +11,7 @@ What each count reads:
 - blocks: commands a guard hook refused (main_guard.py, edit_guard.py, subagent_guard.py), by hook and rule, from
   the hooks' block log (.claude/hooks/block_log.py: ~/.cache/hart/hooks/blocks.jsonl). The hooks write it only from
   the change that added it on; a day before that shows no blocks because nothing recorded them.
-- land jobs that ended refused (exit 1), main red (land.MAIN_RED_EXIT) or unwatched (land.UNWATCHED_EXIT), and all
+- land jobs that ended refused (exit 1), main red (MAIN_RED_EXIT) or unwatched (UNWATCHED_EXIT), and all
   land jobs that ended, from the result files the land jobs write (~/.cache/hart/land/*.result: exit code and
   time). Each PR keeps one result, which a later land of that PR replaces.
 - turn limits: subagents that stopped at their turn limit, from the task notifications Claude Code queues for the
@@ -32,6 +32,7 @@ from __future__ import annotations
 import argparse
 import datetime
 import json
+import os
 import re
 import sys
 from collections import Counter
@@ -49,10 +50,12 @@ hartlib.root.use("factory/agent", ".claude/hooks")  # block_log.py: the hooks fo
 from hartlib.core.paths import main_checkout  # noqa: E402
 from block_log import COMMAND_CHARS, redact  # noqa: E402
 from block_log import log_path as block_log_path  # noqa: E402
-from land import LOG_DIR, MAIN_RED_EXIT, UNWATCHED_EXIT  # noqa: E402
 
 DEFAULT_DAYS = 7
-REFUSED_EXIT = 1  # land.py: stopped before the merge, nothing merged
+LOG_DIR = Path(os.environ.get("HART_LAND_LOGS") or Path.home() / ".cache/hart/land")
+REFUSED_EXIT = 1  # why: a land job stopped before the merge, nothing merged
+MAIN_RED_EXIT = 4  # why: the exit of a land job that found main red
+UNWATCHED_EXIT = 5  # why: the exit of a land job that did not watch main
 PROJECTS = Path.home() / ".claude" / "projects"
 TURN_MARK = "-turn limit (partial"  # every turn-limit notification's summary holds it; a cheap test per line
 TURN_LIMIT = re.compile(r'<summary>Agent "(?P<agent>.*?)" stopped at its (?P<limit>\d+)-turn limit')

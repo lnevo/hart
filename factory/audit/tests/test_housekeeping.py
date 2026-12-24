@@ -510,8 +510,9 @@ class BranchFailures(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("worktree sweep: 1 line(s)", lines)
         self.assertIn("progress prune: 1 line(s)", lines)
-        self.assertTrue(lines[-5].startswith("branches: did not run: Command '['git', 'fetch'"), lines)
-        self.assertEqual(lines[-4:], ["dependabot batch: 1 line(s)", "swept", "owner notices: 1 line(s)", "swept"])
+        self.assertTrue(lines[-3].startswith("branches: did not run: Command '['git', 'fetch'"), lines)
+        self.assertEqual(lines[-2:], ["owner notices: 1 line(s)", "swept"])
+        self.assertNotIn("dependabot batch: 1 line(s)", lines)
 
     def test_the_sweeps_entries_are_saved_and_the_owner_notices_run_last_and_a_dry_run_sends_none(self) -> None:
         entry = {"action": "kept", "path": "/w/x", "reason": "stray", "since": "2026-12-01T00:00:00+00:00"}
@@ -531,8 +532,7 @@ class BranchFailures(unittest.TestCase):
                 HK.run_all(repo, dry, run, lock=base / "lock", log=base / "none.log")
             tail = ["--dry-run"] if dry else []
             self.assertEqual(calls[-1][1:], [str(repo / "factory/agent/owner_notify.py"), "check", *tail])
-            batch = [] if dry else ["--land", "--log"]
-            self.assertEqual(calls[-2][1:], [str(repo / "factory/agent/dependabot_batch.py"), "--due", *batch])
+            self.assertFalse([c for c in calls if any("dependabot_batch" in part for part in c)])
             lines = out.getvalue().splitlines()
             self.assertEqual(lines[:3], ["worktree sweep: 2 line(s)", "kept /w/x (stray): look", lines[2]])
             self.assertEqual((base / "sweep.json").exists(), not dry, "a dry run saves no report")

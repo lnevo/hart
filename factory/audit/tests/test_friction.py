@@ -325,5 +325,13 @@ class SortBlocks(unittest.TestCase):
         self.assertIn(f"{day} blocks sorted  1 real, 1 allowed on retry", out.getvalue().splitlines())
 
 
+class OwnConstants(unittest.TestCase):
+    def test_the_land_exit_codes_and_log_folder_are_defined_here_and_land_is_not_imported(self) -> None:
+        self.assertEqual((friction.MAIN_RED_EXIT, friction.UNWATCHED_EXIT), (4, 5))
+        self.assertIsInstance(friction.LOG_DIR, Path)
+        source = Path(friction.__file__).read_text(encoding="utf-8")
+        self.assertNotRegex(source, r"(?m)^\s*(from land\b|import land\b)")
+
+
 if __name__ == "__main__":
     unittest.main()
