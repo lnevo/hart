@@ -11,7 +11,6 @@ import close_rules
 import unowned
 
 OPEN = unowned.OPEN
-BATCH_RUNS = ("running", "remote", "review", "ci", "blocked")  # why: the batch lane states only an event sets
 Span = tuple[datetime, datetime | None, Any]  # why: (start, end or None while open, the lane or PR)
 
 
@@ -134,9 +133,8 @@ def split_dependabot(
     new_project: Callable[..., Any],
     new_lane: Callable[..., Any],
 ) -> None:
-    # why: the batch run's events go to the wave they fall in; its last lane state carries the open wave
+    # why: the lane's events go to the wave they fall in
     old = next((x for x in projects if x.id == close_rules.DEPENDABOT_ID), None)
-    logged = next((x for x in old.lanes if x.id == close_rules.DEPENDABOT_LANE), None) if old else None
     spans = [(*s, pr) for pr in prs if str(pr.get("headRefName", "")).startswith(close_rules.DEPENDABOT_BRANCH)
              if (s := pr_span(pr))]  # fmt: skip
     waves = group(spans, now)
@@ -150,21 +148,10 @@ def split_dependabot(
         ln = new_lane(close_rules.DEPENDABOT_LANE, what=close_rules.DEPENDABOT_WHAT, started=stamp(w.start))
         ln.prs = sorted(int(pr["number"]) for pr in w.items)
         if running:
-            batch_state(ln, logged, w, now)
+            ln.status = "queued"  # why: an open Dependabot PR waits for its check or a lead's make highball; no ETA
         else:
             merged = any(pr.get("state") == "MERGED" for pr in w.items)
             ln.status, ln.updated = "merged" if merged else "done", stamp(w.end)
         p.lanes = [ln]
         made.append(p)
     place(projects, close_rules.DEPENDABOT_ID, made)
-
-
-def batch_state(ln: Any, logged: Any, w: Wave, now: datetime) -> None:
-    # why: a batch run's lane event (dependabot_batch.py LOG=1) carries the open wave once it is at or after its start
-    b = close_rules.dependabot([], now)
-    fresh = logged is not None and (at := unowned.when(logged.updated)) is not None and at >= w.start
-    if fresh and logged.status in BATCH_RUNS:
-        ln.status, ln.updated, ln.blocker = logged.status, logged.updated, logged.blocker
-        ln.eta, ln.eta_at = (logged.eta, logged.eta_at) if logged.eta_at else (b.eta, b.eta_at)
-    else:  # why: open PRs wait for the next Monday batch
-        ln.status, ln.eta, ln.eta_at = "queued", b.eta, b.eta_at

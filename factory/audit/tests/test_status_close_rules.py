@@ -3,15 +3,13 @@
 from __future__ import annotations
 
 import json
-import os
 import shutil
 import subprocess
 import sys
 import tempfile
-import time
 import unittest
 import unittest.mock
-from datetime import date, datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -195,20 +193,13 @@ class ItemThreeEventLanes(unittest.TestCase):
         self.assertEqual(work_check.gaps({"projects": [p]})["event_lane"], ["p/Takeover-20261207093233", "p/p-done"])
 
 
-def local_zone(case: unittest.TestCase, zone: str) -> None:
-    case.addCleanup(time.tzset)  # why: next_batch reads the local clock; NOW is New York's, CI is UTC
-    case.enterContext(unittest.mock.patch.dict(os.environ, {"TZ": zone}))
-    time.tzset()
-
-
 class ItemFourDependabotAndUnowned(unittest.TestCase):
-    def setUp(self) -> None:
-        local_zone(self, "America/New_York")
-
-    def test_next_batch_keeps_9_local_across_a_dst_change(self) -> None:
-        local_zone(self, "America/Chicago")
-        due = close_rules.next_batch(datetime(2027, 3, 10, 12).astimezone()).astimezone()  # why: DST from 03-14
-        self.assertEqual((due.date(), due.hour), (date(2027, 3, 15), 9))
+    def test_the_lane_text_names_the_automerge_and_a_leads_highball_and_no_monday_batch(self) -> None:
+        what = close_rules.DEPENDABOT_WHAT
+        self.assertIn("dependabot-automerge", what)
+        self.assertIn("make highball", what)
+        self.assertNotIn("Monday", what)
+        self.assertNotIn("dependabot-batch", what)
 
     def test_dependabot_prs_go_to_the_weekly_lane_and_the_rest_to_unowned(self) -> None:
         prs = [pr(1, "dependabot/pip/x"), pr(2, "someone/else"), pr(3, "dependabot/pip/y", "MERGED")]
@@ -218,7 +209,7 @@ class ItemFourDependabotAndUnowned(unittest.TestCase):
         self.assertEqual(
             (lane["id"], lane["status"], lane["prs"]), ("weekly", "queued", [1, 3]), "one wave: they overlap"
         )
-        self.assertEqual(lane["eta_at"], "2026-12-14T09:00:00-05:00")  # why: Monday noon is past this Monday's 09:00
+        self.assertEqual((lane["eta"], lane["eta_at"]), ("", ""), "no batch runs, so no ETA")
         self.assertEqual(data["unowned"], [2])
         self.assertEqual(work_check.gaps(data)["unowned"], [])
         self.assertEqual(work_check.gaps(data | {"unowned": []})["unowned"], ["#2"])
@@ -228,11 +219,12 @@ class ItemFourDependabotAndUnowned(unittest.TestCase):
         self.assertEqual([p["id"] for p in data["projects"]], [])
         self.assertEqual(data["unowned"], [2])
 
-    def test_a_running_batch_with_no_eta_note_ends_by_the_next_batch(self) -> None:
+    def test_an_old_batch_event_does_not_set_the_open_wave_lane_or_an_eta(self) -> None:
         evs = [{"at": at("10:30"), "kind": "lane", "project": "dependabot", "lane": "weekly", "status": "running"}]
         data = work.build(work.Logs(evs, [pr(1, "dependabot/pip/x")], {}, []), NOW, name_check=lambda _t: None)
         (dep,) = waves(data, "dependabot")
-        self.assertEqual((dep["lanes"][0]["status"], dep["lanes"][0]["eta"]), ("running", "Mon 09:00"))
+        self.assertEqual((dep["lanes"][0]["status"], dep["lanes"][0]["eta"]), ("queued", ""))
+        self.assertEqual(work_check.gaps(data)["eta"], [])
 
     def test_a_running_batch_ends_once_no_dependabot_pr_is_open(self) -> None:
         evs = [{"at": at("08:00"), "kind": "lane", "project": "dependabot", "lane": "weekly", "status": "running"}]
@@ -254,10 +246,6 @@ class ItemFourDependabotAndUnowned(unittest.TestCase):
         self.assertEqual(
             (dep["status"], dep["lanes"][0]["status"]), ("running", "queued"), "a new PR opens the next wave"
         )
-
-    def test_next_batch_is_this_monday_when_still_ahead(self) -> None:
-        self.assertEqual(close_rules.next_batch(NOW.replace(hour=8)), NOW.replace(hour=9))
-        self.assertEqual(close_rules.next_batch(NOW.replace(day=9)).date(), date(2026, 12, 14))
 
     def test_the_batch_lists_green_prs_to_land_and_reports_the_rest(self) -> None:
         listed = [pr(1, "dependabot/a"), pr(2, "dependabot/b", checks="FAILURE"), pr(3, "agent/claude/x")]
