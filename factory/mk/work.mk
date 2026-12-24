@@ -99,7 +99,14 @@ ready-wait:  ## Wait for this worktree's make ready BG=1 job; prints its log's e
 sync-main:  ## Merge origin/main into this agent worktree's branch (never main): make sync-main [PR=N] [CONTINUE=1 [KEEP="path ..."] | ABORT=1]; PR=N merges open PR N's branch instead, so a fix agent in its own worktree continues that PR (refused when the branch holds another PR's commits; the folder then ships only to PR N, by make ready PR=N, until N is on main); a clean merge commits, a conflict stays for you to edit, then CONTINUE=1 stages those files by name and commits; KEEP names a conflicted file without markers that is right as the merge left it (never pushes; make ready does)
 	@$(PY) factory/agent/sync_main.py $(if $(filter 1 yes true,$(value CONTINUE)),--continue) $(if $(filter 1 yes true,$(value ABORT)),--abort) $(foreach k,$(value KEEP),--keep $(call sh_quote,$(k))) $(if $(value PR),--pr $(call ready_arg,PR))
 
-wt2:  ## Start a task in its own worktree with factory/ship.py: make wt2 TOPIC=short-topic [AGENT=claude]; takes no PROJECT, LANE, WHAT or PATHS
+wt-rm2:  ## Remove one worktree with factory/ship.py: make wt-rm2 WT=<path or folder under .claude/worktrees>; refuses an open PR, changes, a lock, a process in it and the current folder; unpushed commits are saved under refs/rescue/ first
+	@$(PY) factory/ship.py rm $(call sh_arg,WT)
+
+wt-sweep2:  ## Remove every worktree that is merged, idle, clean and unlocked, with factory/ship.py; says why each other merged one is kept
+	@$(PY) factory/ship.py sweep
+
+wt2:  ## Start a task in its own worktree with factory/ship.py: make wt2 TOPIC=short-topic [AGENT=claude]; PROJECT, LANE, WHAT and PATHS are ignored (the Lane line goes in BODY_FILE)
+	@$(if $(or $(value PROJECT),$(value LANE),$(value WHAT),$(value PATHS)),echo 'make wt2: PROJECT, LANE, WHAT and PATHS are ignored; write the Lane line in BODY_FILE' >&2;)
 	@$(PY) factory/ship.py wt2 $(call sh_arg,TOPIC) --agent $(if $(value AGENT),$(call sh_arg,AGENT),claude)
 
 ready2:  ## Ship from a worktree with factory/ship.py: make ready2 TITLE="..." BODY_FILE=path [FILES="a b"] [MSG=...|MSG_FILE=path] [PR=N] [REPLACE_BODY=1]; no BRANCH, TOPIC, ETA, ONEOFF, NEW_PR, BG or REMOTE; stops for a change that feeds a private-reads check (use make ready)

@@ -1,0 +1,282 @@
+# why: the rows factory/ship_rows.py writes for the status and build-times pages, and ship_tidy.py's worktree removal
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+import unittest.mock
+from pathlib import Path
+
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+_spec = importlib.util.spec_from_file_location("hart_ship_rows_under_test", hartlib.root.REPO_ROOT / "factory/ship.py")
+SHIP = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(SHIP)
+ROWS, TIDY, MERGE = SHIP.ship_rows, SHIP.ship_tidy, SHIP.ship_merge
+GH_FAKE = (
+    f"#!{sys.executable}\nimport json, os, sys\n"
+    "print(json.dumps(json.load(open(os.environ['GH_OUT'])).get(sys.argv[sys.argv.index('--state') + 1], [])))\n"
+)
+
+
+def git(cwd: Path, *args: str) -> str:
+    return subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, check=True).stdout.strip()
+
+
+class RowsCase(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name).resolve()
+        self.log, self.events = self.root / "timings.tsv", self.root / "events"
+        env = {"HART_STEP_TIMINGS_LOG": str(self.log), "HART_EVENTS_DIR": str(self.events), "HART_TIMINGS_HOST": "mac"}
+        patch = unittest.mock.patch.dict(os.environ, env)
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.repo = self.root / "repo"
+        self.repo.mkdir()
+        git(self.repo, "init", "-q", "-b", "agent/claude/topic")
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(self.repo)
+
+    def rows(self) -> list[list[str]]:
+        return [ln.split("\t") for ln in self.log.read_text().splitlines()] if self.log.exists() else []
+
+    def lines(self, name: str) -> list[dict]:
+        return [json.loads(ln) for ln in (self.events / name).read_text().splitlines()]
+
+    def day(self) -> str:
+        return time.strftime("%Y-%m-%d")
+
+    def test_row_1_a_passed_and_a_failed_run_each_write_a_ready_event(self) -> None:
+        ROWS.begin_run()
+        self.addCleanup(ROWS.end_run)
+        ROWS.ready_event(self.repo, None)
+        with ROWS.step("tests"):
+            pass
+        ROWS.ready_event(self.repo, SHIP.ShipError("golden said no\nmore"))
+        first, second = self.lines(f"{self.day()}.jsonl")
+        self.assertEqual((first["kind"], first["text"], first["exit"]), ("ready", "make ready passed", 0))
+        self.assertEqual(first["branch"], "agent/claude/topic")
+        self.assertEqual((second["exit"], second["step"], second["reason"]), (1, "tests", "golden said no"))
+        self.assertEqual(second["text"], "make ready failed at tests")
+
+    def test_row_1_events_off_writes_nothing(self) -> None:
+        with unittest.mock.patch.dict(os.environ, {"HART_EVENTS_DIR": "off"}):
+            ROWS.ready_event(self.repo, None)
+            ROWS.friction(self.repo, "x", "ready", "origin/main")
+        self.assertFalse(self.events.exists())
+
+    def test_row_2_friction_line_lands_in_the_friction_folder(self) -> None:
+        ROWS.friction(self.repo, "make ready: merging origin/main failed", "ready", "origin/main")
+        (line,) = self.lines(f"friction/{self.day()}.jsonl")
+        self.assertEqual(
+            (line["kind"], line["sub"], line["tool"], line["ref"]), ("friction", "conflict", "ready", "origin/main")
+        )
+        self.assertEqual(line["branch"], "agent/claude/topic")
+        self.assertFalse((self.events / f"{self.day()}.jsonl").exists())
+
+    def test_row_2_a_merge_conflict_in_ready_writes_the_line_before_it_refuses(self) -> None:
+        git(self.repo, "config", "user.email", "t@example.com")
+        git(self.repo, "config", "user.name", "t")
+        (self.repo / "a.txt").write_text("one\n")
+        git(self.repo, "add", "-A")
+        git(self.repo, "commit", "-qm", "base")
+        git(self.repo, "branch", "other")
+        (self.repo / "a.txt").write_text("two\n")
+        git(self.repo, "commit", "-qam", "mine")
+        git(self.repo, "checkout", "-q", "other")
+        (self.repo / "a.txt").write_text("three\n")
+        git(self.repo, "commit", "-qam", "theirs")
+        git(self.repo, "checkout", "-q", "agent/claude/topic")
+        with self.assertRaises(SHIP.ShipError):
+            SHIP.merge(self.repo, "other")
+        (line,) = self.lines(f"friction/{self.day()}.jsonl")
+        self.assertIn("conflicts in: a.txt", line["text"])
+
+    def test_row_5_wt_created_row_has_the_topic(self) -> None:
+        with ROWS.wt_row("my-topic"):
+            pass
+        (row,) = self.rows()
+        self.assertEqual(row[1:3], ["wt", "created"])
+        self.assertIn("topic=my-topic", row[10])
+
+    def test_row_6_sub_steps_write_ready_step_rows_and_row_8_carries_the_run_id(self) -> None:
+        ROWS.begin_run()
+        self.addCleanup(ROWS.end_run)
+        for name in ("public-text", "golden", "merge-main", "ux-changed-pages"):
+            with ROWS.sub(name):
+                pass
+        rows = self.rows()
+        self.assertEqual([r[2] for r in rows], ["public-text", "golden", "merge-main", "ux-changed-pages"])
+        self.assertTrue(all(r[1] == "ready-step" and f"run={os.environ['HART_RUN_ID']}" in r[10] for r in rows))
+        self.assertTrue(Path(os.environ["HART_RUN_WAITS"]).is_file())
+
+    def test_row_8_end_run_clears_the_run(self) -> None:
+        ROWS.begin_run()
+        waits = os.environ["HART_RUN_WAITS"]
+        ROWS.end_run()
+        self.assertFalse(Path(waits).exists())
+        self.assertNotIn("HART_RUN_ID", os.environ)
+
+    def test_row_7_pr_row_counts_pushes_attempts_and_first_start(self) -> None:
+        place = self.repo.name
+        for _ in range(2):
+            with ROWS.timing_rows.timed("ready", "start"):
+                pass
+        ROWS.pr_row(7, place)
+        with ROWS.timing_rows.timed("ready", "pr"):
+            pass
+        ROWS.pr_row(7, place)
+        with ROWS.timing_rows.timed("ready", "pr"):
+            pass
+        pr_rows = [r for r in self.rows() if r[2] == "pr"]
+        first, second = (ROWS.timing_rows.detail_words(r) for r in pr_rows)
+        self.assertEqual((first["pr"], first["attempt"], first["pushes"], first["retry"]), ("7", "2", "1", "1"))
+        self.assertEqual(second["pushes"], "2")
+        self.assertRegex(first["first"], r"^\d{4}-\d\d-\d\dT")
+
+    def test_row_7_landed_row_reads_first_from_the_pr_row_and_keeps_the_land_columns(self) -> None:
+        began = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 600))
+        ROWS.timing_rows.note("pr", detail=f"pr=9 attempt=1 pushes=1 first={began}")
+        with ROWS.timing_rows.timed("ready", "pr"):
+            pass
+        ROWS.landed(9)
+        row = self.rows()[-1]
+        self.assertEqual((row[1], row[2], row[4]), ("land", "landed", "ok"))
+        self.assertAlmostEqual(float(row[3]), 600, delta=5)
+        self.assertEqual(ROWS.timing_rows.detail_words(row)["start"], began)
+
+    def test_the_merge_event_carries_pr_commit_project_and_lane(self) -> None:
+        ROWS.merge_event(3168, "a" * 40, "Lane: U-3168 of unowned\n\ntext")
+        (line,) = self.lines(f"{self.day()}.jsonl")
+        self.assertEqual((line["kind"], line["pr"], line["commit"]), ("merge", 3168, "a" * 40))
+        self.assertEqual((line["project"], line["lane"]), ("unowned", "U-3168"))
+
+    def test_the_main_red_notice_is_not_sent_twice_for_one_run(self) -> None:
+        self.events.mkdir()
+        (self.events / f"{self.day()}.jsonl").write_text(json.dumps({"kind": "notice", "key": "main-red:4"}) + "\n")
+        self.assertTrue(ROWS.noticed("main-red:4"))
+        self.assertFalse(ROWS.noticed("main-red:5"))
+
+    def test_a_ready_pr_with_no_job_row_adds_one_and_sets_it_done_later(self) -> None:
+        jobs = self.root / "jobs.tsv"
+        with unittest.mock.patch.dict(os.environ, {"HART_JOBS_FILE": str(jobs)}):
+            SHIP.job_line(12, title="Add the thing")
+            SHIP.job_line(12, "done")
+        (row,) = [ln.split("\t") for ln in jobs.read_text().splitlines()]
+        self.assertEqual((row[3], row[5], row[6]), ("done", "Add the thing", "12"))
+
+
+class TidyCase(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name).resolve()
+        self.main, bare = root / "main", root / "origin.git"
+        git(root, "init", "-q", "--bare", "-b", "main", str(bare))
+        git(root, "clone", "-q", str(bare), str(self.main))
+        for k, v in (("user.email", "t@example.com"), ("user.name", "t")):
+            git(self.main, "config", k, v)
+        (self.main / "a.txt").write_text("one\n")
+        git(self.main, "add", "-A")
+        git(self.main, "commit", "-qm", "base")
+        git(self.main, "push", "-q", "origin", "HEAD:main")
+        self.tree = self.main / ".claude/worktrees/topic"
+        git(self.main, "worktree", "add", "-q", "-b", "agent/claude/topic", str(self.tree), "origin/main")
+        shim = root / "bin"
+        shim.mkdir()
+        (shim / "gh").write_text(GH_FAKE)
+        (shim / "gh").chmod(0o755)
+        self.out = root / "gh.out"
+        self.gh({})
+        env = {"PATH": f"{shim}:{os.environ['PATH']}", "GH_OUT": str(self.out)}
+        patch = unittest.mock.patch.dict(os.environ, env)
+        patch.start()
+        self.addCleanup(patch.stop)
+        busy = unittest.mock.patch.object(TIDY, "process_in", return_value="")
+        busy.start()
+        self.addCleanup(busy.stop)
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(self.main)
+
+    def gh(self, states: dict) -> None:
+        self.out.write_text(json.dumps(states))
+
+    def rm(self) -> str:
+        return TIDY.rm(self.main, "topic")
+
+    def test_rm_refuses_an_open_pr(self) -> None:
+        self.gh({"open": [{"number": 4}]})
+        with self.assertRaisesRegex(SHIP.ShipError, "open PR #4"):
+            self.rm()
+        self.assertTrue(self.tree.exists())
+
+    def test_rm_refuses_changes_a_lock_a_process_and_the_current_folder(self) -> None:
+        (self.tree / "new.txt").write_text("x\n")
+        with self.assertRaisesRegex(SHIP.ShipError, "changes"):
+            self.rm()
+        (self.tree / "new.txt").unlink()
+        git(self.main, "worktree", "lock", "--reason", "live", str(self.tree))
+        with self.assertRaisesRegex(SHIP.ShipError, "locked"):
+            self.rm()
+        git(self.main, "worktree", "unlock", str(self.tree))
+        with unittest.mock.patch.object(TIDY, "process_in", return_value="process 9 uses it"):
+            with self.assertRaisesRegex(SHIP.ShipError, "process 9"):
+                self.rm()
+        os.chdir(self.tree)
+        with self.assertRaisesRegex(SHIP.ShipError, "current folder"):
+            self.rm()
+
+    def test_rm_refuses_the_main_checkout(self) -> None:
+        with self.assertRaisesRegex(SHIP.ShipError, "not a worktree under"):
+            TIDY.rm(self.main, str(self.main))
+
+    def test_rm_saves_unpushed_commits_under_refs_rescue(self) -> None:
+        (self.tree / "b.txt").write_text("b\n")
+        git(self.tree, "add", "-A")
+        git(self.tree, "commit", "-qm", "unpushed")
+        head = git(self.tree, "rev-parse", "HEAD")
+        self.assertIn("saved as refs/rescue/agent/claude/topic", self.rm())
+        self.assertEqual(git(self.main, "rev-parse", "refs/rescue/agent/claude/topic"), head)
+        self.assertFalse(self.tree.exists())
+
+    def test_sweep_removes_a_merged_clean_tree_and_keeps_a_locked_one(self) -> None:
+        self.gh({"open": [{"number": 4}], "merged": [{"number": 4}]})
+        git(self.main, "worktree", "lock", "--reason", "live", str(self.tree))
+        (kept,) = TIDY.sweep(self.main)
+        self.assertIn("kept topic: open PR #4", kept)
+        self.gh({"merged": [{"number": 4}]})
+        (line,) = TIDY.sweep(self.main)
+        self.assertEqual(line, "kept topic: locked (live)")
+        git(self.main, "worktree", "unlock", str(self.tree))
+        (line,) = TIDY.sweep(self.main)
+        self.assertEqual(line, "removed topic")
+        self.assertFalse(self.tree.exists())
+
+    def test_sweep_leaves_a_fresh_worktree_that_has_no_merged_pr(self) -> None:
+        self.assertEqual(TIDY.sweep(self.main), ["worktree sweep: nothing merged to remove"])
+        self.assertTrue(self.tree.exists())
+
+    def test_a_lsof_that_errors_counts_as_a_process_in_the_folder(self) -> None:
+        unittest.mock.patch.stopall()
+        failed = subprocess.CompletedProcess([], 1, "", "lsof: WARNING: can't stat()")
+        with unittest.mock.patch.object(subprocess, "run", return_value=failed):
+            self.assertIn("cannot tell", TIDY.process_in(self.tree))
+
+    def test_a_row_writer_that_fails_does_not_fail_the_run(self) -> None:
+        with unittest.mock.patch.object(ROWS, "branch_of", side_effect=subprocess.TimeoutExpired("git", 30)):
+            ROWS.ready_event(self.main, None)
+
+
+if __name__ == "__main__":
+    unittest.main()

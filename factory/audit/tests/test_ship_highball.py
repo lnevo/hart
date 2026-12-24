@@ -75,7 +75,7 @@ class HighballCase(unittest.TestCase):
         env = {
             "PATH": f"{shim}:{os.environ['PATH']}", "GH_FAKE": str(self.fake), "GH_CALLS": str(self.calls),
             "HART_LAND_LOGS": str(root / "land"), "HART_DEPLOY_STATE": str(root / "deploy"),
-            "HART_EVENTS_DIR": "off", "HART_JOBS_FILE": str(root / "jobs.tsv"),
+            "HART_EVENTS_DIR": "off", "HART_STEP_TIMINGS_LOG": "", "HART_JOBS_FILE": str(root / "jobs.tsv"),
         }  # fmt: skip
         patch = unittest.mock.patch.dict(os.environ, env)
         patch.start()
