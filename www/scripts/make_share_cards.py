@@ -173,7 +173,11 @@ def _published(rel: str) -> Path:
 
 def _svg(page: str, cls: str) -> str:
     text = (PORTAL / page).read_text(encoding="utf-8")
-    return re.search(rf'<svg class="{cls}".*?</svg>', text, re.S).group(0)
+    # why: cls is one class among the svg's classes (the Diverging Route banner is "route-wide route-chart")
+    found = re.search(rf'<svg class="(?:[^"]* )?{re.escape(cls)}(?: [^"]*)?".*?</svg>', text, re.S)
+    if not found:
+        raise CardError(f"{page}: no <svg> with class {cls!r}; the card's source figure moved or was renamed")
+    return found.group(0)
 
 
 def _slices(layers, cuts, line=7):
