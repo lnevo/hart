@@ -1,7 +1,7 @@
 """Per-part timings of the site build, for the step-timings log: wiki/projects/timings.md, lane T4a.
 
 One row per part of prepare_site.py (runner `site-check`, step the part's name), written through
-factory/agent/run_progress.py. A row made under make ready carries `run=<id>` in its detail (run_progress.marks), so
+factory/pipeline/timing_rows.py. A row made under make ready carries `run=<id>` in its detail (timing_rows.marks), so
 the feed can hang the parts under that run; `build-total` is the whole prepare_site.py run and the parts are its children; check_portal_build.py adds
 `check-total` and its own parts (`check-*`). No parent field exists in the log, so the tie is the shared `run=` word
 and the runner name `site-check`.
@@ -25,9 +25,9 @@ def _writer():
     # why: a timing is a record, never a reason the build fails; no log writer (a copy of www/ alone) means no rows
     found = next(
         (
-            p / "factory/agent/run_progress.py"
+            p / "factory/pipeline/timing_rows.py"
             for p in Path(__file__).resolve().parents
-            if (p / "factory/agent/run_progress.py").is_file()
+            if (p / "factory/pipeline/timing_rows.py").is_file()
         ),
         None,
     )
@@ -36,10 +36,10 @@ def _writer():
     if str(found.parent) not in sys.path:
         sys.path.append(str(found.parent))
     try:
-        import run_progress
+        import timing_rows
     except Exception:  # noqa: BLE001  # why: a failing import must never break the site build
         return None
-    return run_progress
+    return timing_rows
 
 
 class Part:

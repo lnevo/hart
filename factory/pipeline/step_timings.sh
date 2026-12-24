@@ -6,7 +6,7 @@
 # Each line, tab-separated:
 #   iso_time  runner  step  seconds  result  mode  worktree  [via  tests  load  detail]
 # via (check lines only) is where the run came from: ready, static or check.sh (CHECK_VIA). tests and load are empty
-# here (make ready's rows fill them, factory/agent/run_progress.py), detail is host=mac, host=windows or host=cloud,
+# here (make ready's rows fill them, factory/pipeline/timing_rows.py), detail is host=mac, host=windows or host=cloud,
 # the machine that ran the step (step_timings_host); when it is none of those the line ends at via, as before.
 # runner is panels or check, step the manifest step's name (check.sh's job name: panels-<step> for the panels jobs),
 # result ok, failed or skipped (a step that printed SKIPPED), mode cold (the schematic cache off, missing or
@@ -44,7 +44,7 @@ step_timings_err() {
 
 # step_timings_host: mac, windows (WSL on the Windows box, or Windows itself) or cloud (a Claude Code cloud session,
 # which sets CLAUDE_CODE_REMOTE=true); nothing when it is none of those. HART_TIMINGS_HOST, when set, names it instead
-# (mac, windows or cloud; any other value is none). run_progress.host() is the same rule.
+# (mac, windows or cloud; any other value is none). timing_rows.host() is the same rule.
 step_timings_host() {
   if [[ -n "${HART_TIMINGS_HOST+set}" ]]; then
     case "$(printf '%s' "$HART_TIMINGS_HOST" | tr -d '[:space:]')" in

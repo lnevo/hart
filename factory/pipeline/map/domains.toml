@@ -313,7 +313,8 @@ publishes = [
     "factory/agent/flow_rows.py",  # why: deploy_lock.py writes the step-timings start and end rows through it; step 7 moves it
     "factory/repo/repo_python.py",  # why: win_run.sh's venv block runs it on the Windows box, and its test names it
     "factory/agent/repo_python.py",  # why: the forwarder to the file above, which win_run.sh runs for a commit from before the move
-    "factory/agent/run_progress.py",  # why: the site check writes its per-part timing rows through run_progress.record
+    "factory/agent/run_progress.py",  # why: flow_rows.py imports it
+    "factory/pipeline/timing_rows.py",  # why: run_progress.py and the site check (site_timing.py) write timing rows through it
     "factory/agent/events.py",  # why: the deploy scripts call it; the small deploy-test tree holds a placeholder
     "factory/agent/report_card_measures.py",  # ux_measure.py reads the card slices' page lists through it
     "factory/agent/ux_facts.py",  # ux_measure.py scores rubric ux-5's facts with it

@@ -578,7 +578,7 @@ class StepRowsTest(unittest.TestCase):
             ],
         )
         with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"HART_TIMINGS_HOST": "mac"}):
-            os.environ.pop(G.run_progress.RUN_ENV, None)
+            os.environ.pop(G.timing_rows.RUN_ENV, None)
             log = Path(tmp) / "timings.tsv"
             G.record_steps(shot, log)
             rows = [r.split("\t") for r in log.read_text(encoding="utf-8").splitlines()]

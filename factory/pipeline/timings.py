@@ -59,7 +59,7 @@ Runner = Literal["panels", "check", "docs", "ready", "unit", "static", "land"]
 Result = Literal["ok", "failed", "skipped"]
 Mode = Literal["warm", "cold", "ran", "refused", "hit", "built", ""]
 RUNNERS: tuple[str, ...] = get_args(Runner)
-# why: repo-trim lane P1; make ready's steps and the unit runs (factory/agent/run_progress.py) feed their own ETAs,
+# why: repo-trim lane P1; make ready's steps and the unit runs (factory/pipeline/timing_rows.py) feed their own ETAs,
 # why: and make static (factory/agent/timed_run.py) logs its run; no manifest names them, so the summary leaves them out without a line
 PROGRESS_ONLY = ("ready", "unit", "static", "land")
 RESULTS: tuple[str, ...] = get_args(Result)

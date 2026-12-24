@@ -82,9 +82,9 @@ SCOPE_AFFECTED = (
 TESTS_COL, LOAD_COL = (
     8,
     9,
-)  # why: make ready rows from 2026-12-19: tests run and the 1-minute load average (run_progress.extras)
+)  # why: make ready rows from 2026-12-19: tests run and the 1-minute load average (timing_rows.extras)
 CPU_COL = (
-    11  # why: the CPU seconds of the commands a step ran (run_progress.extras); rows from before 2026-12-20 have none
+    11  # why: the CPU seconds of the commands a step ran (timing_rows.extras); rows from before 2026-12-20 have none
 )
 PATHS = ("full", "docs", "light")
 PANELS_FIRST = "hands"
@@ -426,7 +426,7 @@ def ready_series(rows: list[list[str]]) -> dict[str, list[list]]:
 
 
 def ready_tags(group: list[list[str]]) -> tuple[str | None, str | None]:
-    # why: a make ready run's path (full, docs or light: the "path=" word run_progress.extras puts in a row's detail) and its golden gate (built or hit)
+    # why: a make ready run's path (full, docs or light: the "path=" word timing_rows.extras puts in a row's detail) and its golden gate (built or hit)
     path = next((detail(c)["path"] for c in group if detail(c).get("path")), None)
     gate = next((c[5] for c in group if c[2] == "gate" and len(c) > 5 and c[5] in ("built", "hit")), None)
     return path, gate

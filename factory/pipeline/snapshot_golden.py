@@ -25,7 +25,7 @@ import hartlib.root
 hartlib.root.use("factory/pipeline", "factory/agent")
 import golden_counts as gc
 import golden_renames as gr
-import run_progress
+import timing_rows
 import snapshot_outputs as so
 
 DESCRIPTION = (
@@ -251,13 +251,13 @@ def step_lines(side: str, folder: Path) -> list[str]:
 
 def record_steps(shot: so.Snapshot, log: Path | None = None) -> None:
     # why: one row per step this build ran (a reused, skipped or listing step has a why and no row): its seconds, ok or
-    # why: failed, mode built, commit=; run_progress adds host= and, inside make ready, run=. The rows are stamped when
+    # why: failed, mode built, commit=; timing_rows adds host= and, inside make ready, run=. The rows are stamped when
     # why: the snapshot ends: snapshot_outputs.py, which runs the steps, is at its line limit
     for s in shot.steps:
         if s.why:
             continue
-        run_progress.note(s.name, "built", f"commit={shot.commit[:12]}", runner=RUNNER)
-        run_progress.record(RUNNER, s.name, s.seconds, s.status, log)
+        timing_rows.note(s.name, "built", f"commit={shot.commit[:12]}", runner=RUNNER)
+        timing_rows.record(RUNNER, s.name, s.seconds, s.status, log)
 
 
 def cached(source: Path, rev: str, cache: Path, build: so.Build, engine: Iterable[Path]) -> tuple[Path, str]:

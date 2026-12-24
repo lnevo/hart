@@ -357,6 +357,8 @@ unit-guards test_test_classes	1
 unit-guards test_tests_held	0
 unit-guards test_time_to_land	0
 unit-guards test_timed_run	2
+unit-guards test_timing_rows	0
+unit-guards test_panels_job	0
 unit-guards test_toml_entry_merge	1
 unit-guards test_tracked_policy	0
 unit-guards test_triage	5

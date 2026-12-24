@@ -21,6 +21,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent", "factory/pipeline")
 import run_progress as P  # noqa: E402
+import timing_rows as R  # noqa: E402
 import timings  # noqa: E402
 
 NOW = datetime(2026, 12, 13, 7, 0)
@@ -101,28 +102,6 @@ class Steps(unittest.TestCase):
         self.assertEqual(steps.stopped, "")
 
 
-class ReadyPath(unittest.TestCase):
-    def setUp(self) -> None:
-        P.KIND.clear()
-        self.addCleanup(P.KIND.clear)
-
-    def test_the_path_is_the_word_before_the_colon_of_changed_kinds_line_and_is_asked_once(self) -> None:
-        done = mock.Mock(returncode=0, stdout="light: data only\n")
-        with mock.patch.object(P.subprocess, "run", return_value=done) as run:
-            self.assertEqual((P.ready_path(), P.ready_path()), ("light", "light"))
-        run.assert_called_once()
-
-    def test_an_unreadable_or_unknown_answer_is_no_path(self) -> None:
-        with mock.patch.object(P.subprocess, "run", return_value=mock.Mock(returncode=1, stdout="full: x")):
-            self.assertEqual(P.ready_path(), "")
-        P.KIND.clear()
-        with mock.patch.object(P.subprocess, "run", side_effect=OSError("no python")):
-            self.assertEqual(P.ready_path(), "")
-        P.KIND.clear()
-        with mock.patch.object(P.subprocess, "run", return_value=mock.Mock(returncode=0, stdout="other: x")):
-            self.assertEqual(P.ready_path(), "")
-
-
 class Store(unittest.TestCase):
     def setUp(self) -> None:
         tmp = tempfile.TemporaryDirectory()
@@ -130,13 +109,13 @@ class Store(unittest.TestCase):
         self.log = Path(tmp.name) / "step-timings.tsv"
         P.PENDING.clear()  # why: another test file may leave a pending pr detail (pr=7 attempt=1) behind
         patch = mock.patch.object(
-            P, "ready_path", return_value=""
+            R, "ready_path", return_value=""
         )  # why: these rows are checked without a path word; Paths below sets one
         patch.start()
         self.addCleanup(patch.stop)
 
     def test_a_ready_row_carries_the_ci_path_as_a_detail_word_and_a_failed_read_leaves_it_off(self) -> None:
-        with mock.patch.object(P, "ready_path", return_value="docs"):
+        with mock.patch.object(R, "ready_path", return_value="docs"):
             P.record("ready", "pr", 3, "ok", self.log)
         row = self.log.read_text(encoding="utf-8").splitlines()[0].split("\t")
         self.assertEqual(row[10], "path=docs")
@@ -185,7 +164,7 @@ class Store(unittest.TestCase):
         spent = P.cpu_since(before)
         self.assertGreater(spent or 0.0, 0.0)
         self.assertIsNone(P.cpu_since(None))
-        with mock.patch.object(P, "resource", None):
+        with mock.patch.object(R, "resource", None):
             self.assertEqual((P.children_cpu(), P.cpu_since(1.0)), (None, None))
             P.record("unit", "x", 1, "ok", self.log)
         self.assertEqual(len(self.log.read_text(encoding="utf-8").split("\t")), 7)
@@ -195,7 +174,7 @@ class Store(unittest.TestCase):
             subprocess.run([sys.executable, "-c", "sum(range(1_000_000))"], check=True)
         steps = P.Steps("make ready", "ready", ("start",), lambda _text: None, {}, time.monotonic, lambda: NOW)
         steps.log = P.record
-        with mock.patch.object(P, "store", return_value=self.log):
+        with mock.patch.object(R, "store", return_value=self.log):
             steps.step("start")
             subprocess.run([sys.executable, "-c", "pass"], check=True)
             steps.finish(True)
@@ -217,36 +196,6 @@ class Store(unittest.TestCase):
             with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
                 timings.cmd_summarize(self.log, out)
         self.assertNotIn("ready:", out.read_text(encoding="utf-8") if out.exists() else "")
-
-
-class Host(unittest.TestCase):
-    def test_cloud_then_windows_then_mac_else_none(self) -> None:
-        mac = {"platform": "darwin", "release": ""}
-        self.assertEqual(P.host({}, **mac), "mac")
-        self.assertEqual(P.host({"CLAUDE_CODE_REMOTE": "true"}, platform="linux", release=""), "cloud")
-        self.assertEqual(P.host({"CLAUDE_CODE_REMOTE": "false"}, **mac), "mac")
-        self.assertEqual(P.host({}, platform="linux", release="5.15.167.4-microsoft-standard-WSL2"), "windows")
-        self.assertEqual(P.host({"WSL_DISTRO_NAME": "Ubuntu-24.04"}, platform="linux", release=""), "windows")
-        self.assertEqual(P.host({}, platform="win32", release=""), "windows")
-        self.assertEqual(P.host({}, platform="linux", release="6.8.0-generic"), "")  # why: unknown is never guessed
-
-    def test_the_pin_names_it_and_any_other_value_is_none(self) -> None:
-        self.assertEqual(
-            P.host({"HART_TIMINGS_HOST": " windows ", "CLAUDE_CODE_REMOTE": "true"}, platform="darwin"), "windows"
-        )
-        self.assertEqual(P.host({"HART_TIMINGS_HOST": ""}, platform="darwin", release=""), "")
-        self.assertEqual(P.host({"HART_TIMINGS_HOST": "linux"}, platform="darwin", release=""), "")
-
-    def test_every_row_ends_its_detail_with_the_host_and_still_parses(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"HART_TIMINGS_HOST": "cloud"}):
-            log = Path(tmp) / "t.tsv"
-            P.record("review", "start", 0, "ok", log)
-            with mock.patch.object(P, "ready_path", return_value="full"):
-                P.record("ready", "pr", 3, "ok", log)
-            rows = [r.split("\t") for r in log.read_text(encoding="utf-8").splitlines()]
-            runs, bad = timings.parse_log(log.read_text(encoding="utf-8"))
-        self.assertEqual([(r[7], r[10]) for r in rows], [("", "host=cloud"), ("", "host=cloud path=full")])
-        self.assertEqual([(r.runner, r.step) for r in runs], [("ready", "pr")])  # why: review is no timings runner
 
 
 class Counts(unittest.TestCase):
@@ -283,7 +232,7 @@ class RunLog(unittest.TestCase):
         for name in (P.RUN_ENV, P.WAITS_ENV):
             os.environ.pop(name, None)
         self.addCleanup(P.end_run)
-        patch = mock.patch.object(P, "ready_path", return_value="")  # why: these rows are checked without a path word
+        patch = mock.patch.object(R, "ready_path", return_value="")  # why: these rows are checked without a path word
         patch.start()
         self.addCleanup(patch.stop)
 

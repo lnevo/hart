@@ -69,8 +69,16 @@ SHELF = "factory/status/shelf.json"
 LESSONS = "wiki/lessons.md"
 SCORES = "docs/report-cards/scores.json"
 DAILY = Path(os.environ.get("HART_CARDS_DAILY") or Path.home() / ".cache" / "hart" / "report-cards")
-# why: lanes needs hartlib and orient_pages; report_cards_v2.py (cards_detail.py) needs factory/audit and the hooks
-CODE_PATHS = ("factory/status", "factory/agent", "factory/repo", "tools/hartlib/src", "factory/audit", ".claude/hooks")
+# why: lanes needs hartlib and orient_pages; report_cards_v2.py (cards_detail.py) needs factory/audit and the hooks; run_progress.py imports timing_rows from factory/pipeline
+CODE_PATHS = (
+    "factory/status",
+    "factory/agent",
+    "factory/pipeline",
+    "factory/repo",
+    "tools/hartlib/src",
+    "factory/audit",
+    ".claude/hooks",
+)
 # why: the site files report_cards_v2.py imports: ux_measure.py and what it imports (published by site, domains.toml)
 SITE_CODE = (
     "www/scripts/ux_measure.py",
