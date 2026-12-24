@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from hartlib.core.paths import main_checkout
+import ship_locks
 from ship_base import ShipError, gh, git, run, say
 
 RESCUE = "refs/rescue/"
@@ -45,20 +46,41 @@ def open_pr(main: Path, branch: str) -> str:
 
 
 def merged_at(main: Path, tree: Tree) -> str:
-    done = gh(main, "pr", "list", "--head", tree.branch, "--state", "merged", "--json", "mergedAt", check=False)
+    done = gh(
+        main, "pr", "list", "--head", tree.branch, "--state", "merged", "--json", "mergedAt,headRefOid", check=False
+    )
     try:
         listed = json.loads(done.stdout) if done.returncode == 0 else []
     except ValueError:
         listed = []
-    ancestor = ["git", "merge-base", "--is-ancestor", tree.head, "origin/main"]
-    # why: a fresh worktree sits on origin/main too; only a merged PR of the branch makes it merged
-    if not (listed and tree.head and subprocess.run(ancestor, cwd=main, capture_output=True).returncode == 0):
-        return ""
-    return max(str(p.get("mergedAt") or "") for p in listed) or "unknown"
+    # why: a new worktree that reuses an old topic is not merged; only a PR whose head is this HEAD or holds it is
+    own = [p for p in listed if tree.head and holds(main, str(p.get("headRefOid") or ""), tree.head)]
+    return (max(str(p.get("mergedAt") or "") for p in own) or "unknown") if own else ""
+
+
+def holds(main: Path, pr_head: str, head: str) -> bool:
+    ancestor = ["git", "merge-base", "--is-ancestor", head, pr_head]
+    return bool(pr_head) and (
+        pr_head == head or subprocess.run(ancestor, cwd=main, capture_output=True).returncode == 0
+    )
 
 
 def merged(main: Path, tree: Tree) -> bool:
     return bool(merged_at(main, tree))
+
+
+def idle_on_main(main: Path, tree: Tree) -> str:
+    """When a worktree with nothing of its own (HEAD on origin/main, no merged PR) was last touched, once idle."""
+    ancestor = ["git", "merge-base", "--is-ancestor", tree.head, "origin/main"]
+    if not tree.head or subprocess.run(ancestor, cwd=main, capture_output=True).returncode != 0:
+        return ""
+    gitdir = tree.path / ".git"
+    try:
+        if gitdir.is_file():
+            gitdir = Path(gitdir.read_text().split("gitdir:", 1)[1].strip())
+    except (OSError, IndexError):
+        return ""
+    return ship_locks.idle_stamp(tree.path, gitdir)
 
 
 def waiting(stamp: str) -> str:
@@ -105,37 +127,49 @@ def process_in(path: Path) -> str:
     return f"process {pids[0]} uses it" if pids else ""
 
 
-def why_kept(main: Path, tree: Tree, here: Path | None) -> str:
+def why_kept(main: Path, tree: Tree, here: Path | None, rules: list[str] | None = None) -> str:
     if here is not None and (here == tree.path or here.is_relative_to(tree.path)):
         return "it is the current folder"
     if not tree.branch:
         return "detached HEAD; remove it by hand"
     if numbers := open_pr(main, tree.branch):
         return f"open PR {numbers}"
+    gitdir = Path(run(tree.path, "git", "rev-parse", "--absolute-git-dir"))
+    last = ship_locks.touched(gitdir)  # why: git status below may refresh the index time this reads
     if changes := run(tree.path, "git", "status", "--porcelain", timeout=120):
         return f"changes: {changes.splitlines()[0]}"
     if risk := submodule_risk(main, tree):
         return risk
-    gitdir = Path(run(tree.path, "git", "rev-parse", "--absolute-git-dir"))
     lock = (gitdir / "locked").read_text().strip() if (gitdir / "locked").exists() else None
     if lock is not None:
-        return f"locked ({lock[:80]})"
+        kept, rule = ship_locks.lock_check(lock, last)
+        if kept:
+            return kept
+        if rule and rules is not None:
+            rules.append(rule)
     return process_in(tree.path)
 
 
-def remove(main: Path, tree: Tree) -> str:
+def remove(main: Path, tree: Tree, rule: str = "") -> str:
     if risk := submodule_risk(main, tree):
         raise ShipError(f"{tree.path.name} is kept: {risk}")
+    try:
+        notes = ship_locks.save_progress(tree.path, main)
+    except OSError as exc:
+        raise ShipError(f"{tree.path.name} is kept: its progress notes were not copied ({exc})") from exc
     on_remote = git(main, "branch", "-r", "--contains", tree.head) if tree.head else ""
     saved = ""
     if tree.head and not on_remote:
         git(main, "update-ref", RESCUE + tree.branch, tree.head)
         saved = f"; unpushed commits saved as {RESCUE}{tree.branch}"
-    git(main, "worktree", "remove", "--force", str(tree.path))
+    # why: a released lock still stands, and git refuses a locked worktree unless --force is given twice
+    git(main, "worktree", "remove", "--force", "--force", str(tree.path))
     git(main, "worktree", "prune")
     if git(main, "branch", "--list", tree.branch):
         git(main, "branch", "-D", tree.branch)
-    return f"removed {tree.path.name}{saved}"
+    why = f" ({rule})" if rule else ""
+    kept = f"; progress notes copied: {', '.join(n.name for n in notes)}" if notes else ""
+    return f"removed {tree.path.name}{why}{kept}{saved}"
 
 
 def rm(repo: Path, target: str) -> str:
@@ -158,16 +192,18 @@ def sweep(repo: Path, only: str = "", budget: float = BUDGET) -> list[str]:
         if time.monotonic() - started > budget:
             lines.append(f"left {len(todo) - i}: out of time, the next sweep goes on")
             break
-        stamp = merged_at(main, tree)
+        stamp, rules = merged_at(main, tree), []
+        if not stamp and not only:
+            stamp = idle_on_main(main, tree)
+            rules = [f"idle on origin/main with no PR for {ship_locks.idle_limit(tree.path)}"] if stamp else []
         if not stamp:
             continue
         try:
-            why = waiting(stamp) if not only else ""
-            if why:
+            if why := waiting(stamp):
                 lines.append(f"waiting {tree.path.name}: {why}")
                 continue
-            why = why_kept(main, tree, Path.cwd().resolve())
-            lines.append(f"kept {tree.path.name}: {why}" if why else remove(main, tree))
+            why = why_kept(main, tree, Path.cwd().resolve(), rules)
+            lines.append(f"kept {tree.path.name}: {why}" if why else remove(main, tree, "; ".join(rules)))
         except ShipError as exc:
             lines.append(f"kept {tree.path.name}: {str(exc).splitlines()[0]}")
     return lines or ["worktree sweep: nothing merged to remove"]

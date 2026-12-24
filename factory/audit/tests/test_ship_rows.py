@@ -211,7 +211,9 @@ class TidyCase(unittest.TestCase):
         os.chdir(self.main)
 
     def gh(self, states: dict) -> None:
-        self.out.write_text(json.dumps(states))
+        head = git(self.tree, "rev-parse", "HEAD") if self.tree.exists() else ""
+        merged = [{"headRefOid": head, **pr} for pr in states.get("merged", [])]
+        self.out.write_text(json.dumps({**states, "merged": merged} if merged else states))
 
     def rm(self) -> str:
         return TIDY.rm(self.main, "topic")
@@ -300,12 +302,96 @@ class TidyCase(unittest.TestCase):
         self.assertEqual(TIDY.submodule_risk(self.main, tree), "")
         self.assertTrue(self.tree.exists())
 
-    def test_the_lane_lock_keeps_a_merged_tree_like_any_other_lock(self) -> None:
+    def lock(self, reason: str) -> None:
+        git(self.main, "worktree", "lock", "--reason", reason, str(self.tree))
+
+    def test_the_lane_lock_does_not_keep_a_merged_tree(self) -> None:
         self.gh({"merged": [{"number": 4}]})
-        git(self.main, "worktree", "lock", "--reason", "hart: lane branch agent/claude/topic", str(self.tree))
+        self.lock("hart: lane branch agent/claude/topic")
+        self.assertEqual(TIDY.sweep(self.main), ["removed topic"])
+
+    def test_the_lane_lock_keeps_a_tree_when_its_was_part_names_a_live_pid(self) -> None:
+        self.gh({"merged": [{"number": 4}]})
+        self.lock(f"hart: lane branch agent/claude/topic; was: claude agent x (pid {os.getpid()})")
         (line,) = TIDY.sweep(self.main)
-        self.assertEqual(line, "kept topic: locked (hart: lane branch agent/claude/topic)")
+        self.assertRegex(line, r"^kept topic: locked \(hart: lane branch")
         self.assertTrue(self.tree.exists())
+
+    def test_the_lane_lock_with_a_dead_pid_in_its_was_part_does_not_keep_a_tree(self) -> None:
+        self.gh({"merged": [{"number": 4}]})
+        self.lock("hart: lane branch agent/claude/topic; was: claude agent x (pid 999999)")
+        self.assertEqual(TIDY.sweep(self.main), ["removed topic (its session pid 999999 is gone)"])
+
+    def old(self, path: Path) -> None:
+        gitdir = Path(git(path, "rev-parse", "--absolute-git-dir"))
+        for name in ("HEAD", "index"):
+            os.utime(gitdir / name, (time.time() - 7 * 3600,) * 2)
+
+    def test_a_dead_session_lock_removes_a_merged_tree_once_it_is_idle_and_says_so(self) -> None:
+        self.gh({"merged": [{"number": 4}]})
+        self.lock("claude agent x (pid 999999)")
+        (line,) = TIDY.sweep(self.main)
+        self.assertIn("its session is gone but the worktree changed in the last hour", line)
+        self.old(self.tree)
+        self.assertEqual(TIDY.sweep(self.main), ["removed topic (its session pid 999999 is gone)"])
+
+    def test_a_live_session_lock_and_a_lock_with_no_pid_keep_a_merged_tree(self) -> None:
+        self.gh({"merged": [{"number": 4}]})
+        self.old(self.tree)
+        self.lock(f"claude agent x (pid {os.getpid()})")
+        self.assertIn("kept topic: locked (claude agent x (pid", TIDY.sweep(self.main)[0])
+        self.assertTrue(self.tree.exists())
+
+    def test_a_tree_whose_head_is_not_in_the_merged_pr_is_not_merged(self) -> None:
+        # why: a new worktree that reuses an old topic must not be swept because an earlier PR of that name merged
+        self.gh({"merged": [{"number": 4, "headRefOid": "1" * 40}]})
+        self.assertEqual(TIDY.sweep(self.main), ["worktree sweep: nothing merged to remove"])
+        self.assertTrue(self.tree.exists())
+
+    def test_a_tree_behind_the_merged_head_counts_as_merged_and_one_ahead_does_not(self) -> None:
+        old = git(self.tree, "rev-parse", "HEAD")
+        (self.tree / "b.txt").write_text("b\n")
+        git(self.tree, "add", "-A")
+        git(self.tree, "commit", "-qm", "later")
+        new = git(self.tree, "rev-parse", "HEAD")
+        self.gh({"merged": [{"number": 4, "headRefOid": old}]})
+        self.assertEqual(TIDY.sweep(self.main), ["worktree sweep: nothing merged to remove"])
+        self.gh({"merged": [{"number": 4, "headRefOid": new}]})
+        self.assertRegex(TIDY.sweep(self.main)[0], r"^removed topic; unpushed commits saved as")
+
+    def test_progress_notes_are_copied_to_the_main_checkout_before_the_removal(self) -> None:
+        self.gh({"merged": [{"number": 4}]})
+        (self.tree / ".claude/progress").mkdir(parents=True)
+        (self.tree / ".claude/progress/p-topic.md").write_text("note\n")
+        (self.main / ".git/info/exclude").write_text(".claude/progress/\n")  # why: the repo ignores progress notes
+        self.assertIn("progress notes copied: p-topic.md", TIDY.sweep(self.main)[0])
+        self.assertEqual((self.main / ".claude/progress/p-topic.md").read_text(), "note\n")
+        self.assertFalse(self.tree.exists())
+
+    def test_a_failed_progress_copy_keeps_the_tree(self) -> None:
+        self.gh({"merged": [{"number": 4}]})
+        with unittest.mock.patch.object(TIDY.ship_locks, "save_progress", side_effect=OSError("disk full")):
+            (line,) = TIDY.sweep(self.main)
+        self.assertIn("kept topic: topic is kept: its progress notes were not copied (disk full)", line)
+        self.assertTrue(self.tree.exists())
+
+    def test_an_idle_clean_tree_on_origin_main_with_no_pr_is_removed_and_says_why(self) -> None:
+        self.assertEqual(TIDY.sweep(self.main), ["worktree sweep: nothing merged to remove"])
+        self.old(self.tree)
+        (line,) = TIDY.sweep(self.main)
+        self.assertEqual(line, "removed topic (idle on origin/main with no PR for 6:00:00)")
+        self.assertFalse(self.tree.exists())
+
+    def test_an_idle_tree_with_an_open_pr_or_off_main_is_kept(self) -> None:
+        self.old(self.tree)
+        self.gh({"open": [{"number": 4}]})
+        self.assertIn("open PR #4", TIDY.sweep(self.main)[0])
+        self.gh({})
+        (self.tree / "b.txt").write_text("b\n")
+        git(self.tree, "add", "-A")
+        git(self.tree, "commit", "-qm", "own work")
+        self.old(self.tree)
+        self.assertEqual(TIDY.sweep(self.main), ["worktree sweep: nothing merged to remove"])
 
     def test_a_tree_merged_inside_the_grace_waits_and_one_merged_long_ago_goes(self) -> None:
         now = datetime.now(timezone.utc)
@@ -314,6 +400,11 @@ class TidyCase(unittest.TestCase):
         self.assertRegex(line, r"waiting topic: merged 0 minutes ago, the 30-minute grace")
         self.gh({"merged": [{"number": 4, "mergedAt": (now - timedelta(hours=1)).isoformat()}]})
         self.assertEqual(TIDY.sweep(self.main), ["removed topic"])
+
+    def test_the_grace_applies_to_the_sweep_of_one_branch_too(self) -> None:
+        self.gh({"merged": [{"number": 4, "mergedAt": datetime.now(timezone.utc).isoformat()}]})
+        (line,) = TIDY.sweep(self.main, "agent/claude/topic")
+        self.assertRegex(line, r"^waiting topic: merged 0 minutes ago")
 
     def test_a_sweep_out_of_time_says_how_many_it_left(self) -> None:
         self.gh({"merged": [{"number": 4}]})

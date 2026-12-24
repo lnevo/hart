@@ -67,7 +67,7 @@ class SweepLines(unittest.TestCase):
         """A project folder whose sweep script runs ``body``."""
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        script = Path(tmp.name) / "factory/agent/worktrees.py"
+        script = Path(tmp.name) / "factory/ship.py"
         script.parent.mkdir(parents=True)
         script.write_text(f"import sys, time\n{body}\n", encoding="utf-8")
         return tmp.name
@@ -95,11 +95,21 @@ class SweepLines(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             self.assertEqual(HOOK.sweep_lines(tmp, tmp), HOOK.Lines([], []))
 
-    def test_a_checkout_from_before_the_factory_move_still_sweeps(self) -> None:
-        # why: W5 moved worktrees.py from tools/agent to factory/agent; an older checkout still has it at tools/agent
+    def test_the_sweep_is_factory_ship_sweep_run_in_the_sessions_folder(self) -> None:
+        project = self.project('import os; print("removed " + " ".join(sys.argv[1:]) + " in " + os.getcwd())')
+        with tempfile.TemporaryDirectory() as there:
+            (lines,) = HOOK.sweep_lines(project, there).details
+            self.assertEqual(lines, f"removed sweep --budget {HOOK.BUDGET} in {os.path.realpath(there)}")
+            self.assertEqual(HOOK.WORKTREES_SCRIPT, "factory/ship.py")
+            gone = os.path.join(there, "gone")  # a session folder that no longer exists: the project's folder runs it
+            (lines,) = HOOK.sweep_lines(project, gone).details
+            self.assertTrue(lines.endswith(f" in {os.path.realpath(project)}"))
+
+    def test_a_checkout_from_before_the_factory_move_still_finds_the_prune(self) -> None:
+        # why: W5 moved the agent scripts from tools/agent to factory/agent; an older checkout still has them there
         project = self.project('print("removed a")')
         Path(project, "factory").rename(Path(project, "tools"))
-        self.assertEqual(HOOK.sweep_lines(project, project), HOOK.Lines(["removed a"], []))
+        Path(project, "tools/agent").mkdir()
         Path(project, "tools/agent/progress_prune.py").write_text("", encoding="utf-8")
         self.assertEqual(HOOK.agent_script(project, HOOK.PRUNE_SCRIPT), Path(project, "tools/agent/progress_prune.py"))
 
