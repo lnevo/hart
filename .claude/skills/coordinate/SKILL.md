@@ -23,7 +23,7 @@ On "go" for a hand-off, run its independent items as parallel agents without bei
 - Copy the [brief template](brief-reference.md#brief-template) and fill it in; keep every line. Write the attribution file first (`handoff-notes.md`, Ship), or `make ready` stops.
 - Every editing agent ships with `make ready`, its only checkpoint; the lead lands its own PRs, after the lane's report. Say which agent and model got each item.
 - Lane agents do not edit `wiki/projects/*.md`; they put what was built in the PR body, and the lead updates the lane's row when it lands the PR. A lead that leaves follows [`handoff-notes.md`](handoff-notes.md), "Hand-over".
-- When the owner has asked for workflows, run lanes with the saved `lane` workflow; report cards with `rescore` ([`handoff-notes.md`](handoff-notes.md), "Workflows"). One `lane` run per lane ([`one-off.md`](one-off.md)).
+- When the owner has asked for workflows, run lanes with the saved `lane` workflow ([`handoff-notes.md`](handoff-notes.md), "Workflows"). One `lane` run per lane ([`one-off.md`](one-off.md)).
 - One-off requests and PRs with no project: review them with `lane` as lane `U-<pr>`; a project is suggested only when work batches ([`one-off.md`](one-off.md)).
 
 ## While they run

@@ -356,12 +356,11 @@ INFRA = re.compile(r"^(Set up job|Complete job|Post |Run actions/|Run git -c url
 # why: a delta guard compares a commit with HEAD^1, so the next run passes on its own; its script, by guard name
 DELTA = {
     "habits": "factory/audit/check_habits.py",
-    "report-cards": "factory/agent/report_cards_gate.py",
 }
 
 
 class Seen(NamedTuple):
-    # why: a main push run attempt (failed: each fault key to infra, None when green) or a drops.csv accept row's key
+    # why: a main push run attempt (failed: each fault key to infra, None when green); accept names a key to close (no source reads drops.csv any more)
     at: str
     sha: str
     failed: Mapping[str, bool] | None
@@ -603,21 +602,11 @@ def attempt_failed(root: Path, url: str) -> tuple[str, dict[str, bool]] | None:
     return max((str(j["at"]) for j in failed), default=""), keys
 
 
-def fault_accepts(root: Path) -> list[Seen]:
-    import report_cards_gate as gate
-
-    # why: an accept row with card "fault" and the fault key as its baseline closes that key from the end of its day
-    rows = gate.read_rows(root / "docs/report-cards/drops.csv")
-    return [
-        Seen(f"{r.date}T23:59:59Z", "", None, r.baseline) for r in rows if r.card == "fault" and r.verdict == "accept"
-    ]
-
-
 def main_faults(root: Path, now: datetime.datetime, days: int, kept: Path = OPEN_FILE) -> dict[str, float]:
     seen = main_seen(root, now.date())
     if seen is None:
         return {}
-    state = ledger([*read_open(kept), *seen, *fault_accepts(root)], lambda *a: proven(root, *a))
+    state = ledger([*read_open(kept), *seen], lambda *a: proven(root, *a))
     write_open(kept, state)
     return fault_measures(state, now, days)
 

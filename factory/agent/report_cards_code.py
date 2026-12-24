@@ -40,7 +40,7 @@ SH_NAME = re.compile(r"[\"'/\\]((?:[\w.-]+/)*[\w.-]+\.sh)[\"']")
 JS_NAME = re.compile(r"[\"'/\\]((?:[\w.-]+/)*[\w.-]+\.js)[\"']")
 COMPONENTS = ("size", "habits", "untested", "longest_def", "untyped", "complex", "args", "swallowed")
 Table = Sequence[Sequence[float]]
-# why: the gate's cache line in CI (check.yml's report-cards jobs): lookups the restored cache answered, files measured
+# why: the cache line of the measure run: lookups the restored cache answered, files measured
 TALLY: Counter[str] = Counter()
 # why: entries this process wrote (a later side reading one is no restored hit) and every entry it read or wrote
 WRITTEN: set[Path] = set()

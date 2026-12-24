@@ -22,7 +22,6 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("factory/agent", "factory/audit")
 
 import report_cards_cadence as cadence  # noqa: E402
-import report_cards_gate as gate  # noqa: E402
 import report_cards_v2 as v2  # noqa: E402
 
 TODAY = date(2026, 12, 9)
@@ -62,7 +61,8 @@ class Record(unittest.TestCase):
         ux_last = {**last, "value": 10.0}
         cats = category("data", last) + ",\n" + category("ux", ux_last)
         self.scores.write_text('{\n  "categories": [\n' + cats + "\n  ]\n}\n", encoding="utf-8")
-        self.base = gate.baseline(last)
+        prov = last["provenance"]
+        self.base = f"{prov['commit']}/{prov['measures']}/{prov['rubric']}"
         for name, value in (
             ("SCORES", self.scores),
             ("KEPT", self.kept),
