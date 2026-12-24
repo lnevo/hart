@@ -16,7 +16,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/agent")
+hartlib.root.use("factory/repo")
 import repo_python  # noqa: E402
 
 SCRIPT = Path(repo_python.__file__)
@@ -403,6 +403,20 @@ class Workflows(unittest.TestCase):
                     text.count("actions/setup-python@"),
                     text.count('echo "$GITHUB_WORKSPACE/factory/bin" >> "$GITHUB_PATH"'),
                 )
+
+
+class OldPath(unittest.TestCase):
+    def test_the_forwarder_at_the_old_path_runs_the_moved_script(self) -> None:
+        # why: tools/hosts/win_run.sh runs on a host whose checkout may still name factory/agent/repo_python.py
+        old = repo_python.ROOT / "factory/agent/repo_python.py"
+        runs = [
+            subprocess.run([sys.executable, str(path), "check"], cwd=repo_python.ROOT, capture_output=True, text=True)
+            for path in (SCRIPT, old)
+        ]
+        self.assertEqual(
+            [(r.returncode, r.stdout, r.stderr) for r in runs[:1]],
+            [(r.returncode, r.stdout, r.stderr) for r in runs[1:]],
+        )
 
 
 if __name__ == "__main__":
