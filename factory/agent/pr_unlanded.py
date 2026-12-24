@@ -91,7 +91,7 @@ def unlanded(
         why = gone(read(number), at)
         if why:
             hours = (at - pushed).total_seconds() / 3600
-            found.append((number, f"#{number} {branch}: last push {hours:.0f} h ago, {why}: make land PR={number}"))
+            found.append((number, f"#{number} {branch}: last push {hours:.0f} h ago, {why}: make highball PR={number}"))
     return found
 
 
@@ -144,7 +144,7 @@ def raise_alarms(found: list[tuple[int, str]], at: datetime) -> list[str]:
         owner_notify.Notice(
             "pr-unlanded",
             f"pr-unlanded:{n}",
-            f"PR #{n} is open and passing with no session landing it: make land PR={n}",
+            f"PR #{n} is open and passing with no session landing it: make highball PR={n}",
         )
         for n, _ in found
     ]

@@ -22,8 +22,11 @@ hartlib.root.use("factory/agent")
 import land_job  # noqa: E402
 
 OWNERS_ENV = "HART_PR_OWNERS_DIR"
-LAND_ENV = "HART_LAND_LOGS"  # why: land.py's LOG_DIR; <N>.pid is there while a land job runs
+LAND_ENV = "HART_LAND_LOGS"  # why: ship_merge.land_dir(): <N>.log and <N>.result of make highball, <N>.pid of land.py
 OPEN_FILE = "open.json"
+LOG_FRESH = (
+    7200  # why: make highball-wait gives up after 1 h on the checks and 1 h on the merge, and writes the log as it goes
+)
 STOP_GH_TIMEOUT = 5  # why: the Stop hook stays quiet rather than hold a session's stop on a slow GitHub
 STOP_BUDGET = 12.0  # why: every gh call of one Stop hook run starts within this many seconds (hook timeout 30 s)
 PS_TIMEOUT = 3
@@ -110,7 +113,7 @@ def record(pr: int, branch: str, head: str, worktree: Path, env: Mapping[str, st
     except OSError as err:
         return f"PR #{pr} owner not recorded ({err}); the session-start sweep lists it once it waits"
     who = f"session {session or '(none)'}, process {pid or '(none)'}"
-    return f"PR #{pr} owner: {who}; land it with make land PR={pr} or hand it off before you stop"
+    return f"PR #{pr} owner: {who}; land it with make highball PR={pr} (then make highball-wait PR={pr}) or hand it off before you stop"
 
 
 def land_running(pr: int, folder: Path) -> int | None:
@@ -118,8 +121,14 @@ def land_running(pr: int, folder: Path) -> int | None:
 
 
 def landing(pr: int, job: Callable[[int, Path], int | None] = land_running) -> bool:
-    # why: job_pid reads <N>.pid and checks the process is land.py, so a reused pid is not a land job
-    return job(pr, land_dir()) is not None
+    # why: make highball writes <N>.log at its start, <N>.result at its end and no pid file
+    # why: the old land.py pid file still counts; job_pid checks the process is land.py, so a reused pid does not
+    # why: a log nobody wrote to for LOG_FRESH seconds is a killed or abandoned job, not a landing PR
+    folder = land_dir()
+    log = folder / f"{pr}.log"
+    if log.exists() and not (folder / f"{pr}.result").exists() and time.time() - log.stat().st_mtime < LOG_FRESH:
+        return True
+    return job(pr, folder) is not None
 
 
 def failing(rollup: Any) -> bool:
@@ -159,7 +168,7 @@ def stop_lines(session: str, pid: int, run: Run = run_cmd, is_landing: Callable[
             drop(owner.pr)
             continue
         if state.failing:
-            continue  # why: a failing check is the session's to fix; make land would refuse it
+            continue  # why: a failing check is the session's to fix; make highball would refuse it
         save(replace(owner, reminded=now().isoformat()))
         lines.append(f"PR #{owner.pr} ({owner.branch}) is open with its checks passed or running")
     return lines
@@ -177,7 +186,7 @@ def stop_reason(payload: Mapping[str, Any], env: Mapping[str, str] = os.environ,
         "This session owns PRs that nobody is landing: "
         + "; ".join(lines)
         + ". Next step for each: "
-        + ", ".join(f"make land PR={n}" for n in numbers)
+        + ", ".join(f"make highball PR={n}" for n in numbers)
         + " once its review is done (a lane run lands after review and verify), or hand it off (tell the owner or "
         "the coordinating session which PR to land, and why not now). "
         "This is said once per PR."
