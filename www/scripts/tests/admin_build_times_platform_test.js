@@ -40,5 +40,17 @@ BT.ready.then(() => {
   BT.setPlatform("amiga");
   assert.strictEqual(BT.platform(), "all");
   assert.strictEqual(BT.noData(true), "not recorded in this range");
-  console.log("ok");
+
+  // An unknown range or merge gives no figure; a feed that does not load, or is not a feed, is dropped.
+  assert.strictEqual(BT.stat("ready-total", "soon"), null);
+  assert.strictEqual(BT.stat("ready-total", "before:999"), null);
+  const answers = [{ ok: false, status: 500 }, { ok: true, json: () => Promise.resolve({ series: 1 }) }];
+  global.fetch = () => Promise.resolve(answers.shift());
+  return BT.load().then(failed => {
+    assert.strictEqual(failed, null);
+    return BT.load();
+  }).then(other => {
+    assert.strictEqual(other, null);
+    console.log("ok");
+  });
 });

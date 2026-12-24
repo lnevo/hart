@@ -78,4 +78,20 @@ assert.deepStrictEqual(A.alertRows({ ok: false }, { ok: false }, { ok: false }, 
 const mk = (id, raised, acknowledged) => ({ id, raised, acknowledged });
 const sorted = A.order([mk("old", 1, false), mk("ack-new", 9, true), mk("new", 5, false), mk("ack-old", 2, true), mk("tie1", 3, false), mk("tie2", 3, false)]);
 assert.deepStrictEqual(sorted.map(a => a.id), ["new", "tie1", "tie2", "old", "ack-new", "ack-old"]);
+
+// Bad input is refused: a link that would run script, a saved acknowledgement cookie or first-seen store that is not what
+// was written, and an alert line with no readable time.
+assert.deepStrictEqual([" javascript:x", "data:x", "", undefined, " /a "].map(A.safeHref), ["/admin/signals/", "/admin/signals/", "/admin/signals/", "/admin/signals/", "/a"]);
+for (const bad of ["%5B1%5D", "5", "junk%", "{"]) {
+  global.document = { cookie: "hart_alert_acks=" + bad };
+  assert.deepStrictEqual(A.loadAcks(), {}, bad);
+}
+for (const stored of ["{", "5", "null"]) {
+  delete require.cache[require.resolve(path.join(__dirname, "..", "..", "admin", "alert-bell.js"))];
+  const B = require(path.join(__dirname, "..", "..", "admin", "alert-bell.js"));
+  B.localStorage = { getItem: () => stored, setItem: () => {} };
+  assert.strictEqual(B.networkRows(stDown(now), now, "")[0].raised, now, stored);
+}
+const untimed = { ok: true, data: { now: calm.data.now, alerts: [{ t: "bad", level: "CRIT", text: "x" }, null, { level: "CRIT" }] } };
+assert.deepStrictEqual(A.networkRows(untimed, now, ""), []);
 console.log("admin_alert_bell_test ok");

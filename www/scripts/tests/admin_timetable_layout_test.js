@@ -106,6 +106,9 @@ for (const c of Object.keys(cases)) {
   assert.deepStrictEqual(names(loaded), names(first), "readings in case " + c);
 }
 
+// No usable mesh gives no tree.
+for (const bad of [null, {}, { mesh: { nodes: [null, "x", {}] } }]) assert.strictEqual(T.stops(bad, 0), null);
+
 // IP addresses never reach a label.
 const masked = plan("current", d => { host(d, 2).keys[0].label = "Mac 10.0.0.5"; });
 assert.ok(names(masked).includes("Mac [hidden]"));

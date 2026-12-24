@@ -33,6 +33,7 @@ assert.ok(!o.some(x => x.id === "today"));
 const rows = [{ id: "due" }, past(500)];
 assert.strictEqual(W.visible(rows, "30m", [{ id: "30m", ms: 30 * MIN }], now).length, 1);
 assert.strictEqual(W.visible(rows, "all", [{ id: "all", ms: Infinity }], now).length, 2);
+assert.strictEqual(W.visible(rows, "gone", [], now).length, 2, "a window that is not offered hides nothing");
 
 // A remembered window that is no longer offered falls back to the nearest larger one, else All.
 const offered = [{ id: "30m" }, { id: "4h" }, { id: "all" }];
