@@ -32,8 +32,8 @@ PLACEHOLDER_PY = (
     "jmri/build/schematic/build_tables.py",
     "jmri/build/schematic/check_approved.py",
     "external/model-railroad-skills/plugins/schematic-maps/schematic/slots.py",
-    "factory/agent/holds.py",
-    "factory/agent/events.py",
+    "tools/hosts/deploy/deploy_lock.py",
+    "tools/hosts/deploy/deploy_row.py",
     "tools/hosts/live_paths.py",
 )
 STAGE_RECORDER = r"""#!/usr/bin/env bash
@@ -74,8 +74,10 @@ ROSTER = (
     '<locomotive id="a" fileName="a.xml" dccAddress="3"/>\n</roster></roster-config>\n'
 )
 
-# why: the deploy lock tests need the real lock; this stand-in runs this checkout's holds.py, which finds its imports
-REAL_HOLDS_PY = f"import runpy\nrunpy.run_path({str(REPO / 'factory/agent/holds.py')!r}, run_name='__main__')\n"
+# why: the deploy lock tests need the real lock; this stand-in runs this checkout's deploy_lock.py, which finds its imports
+REAL_HOLDS_PY = (
+    f"import runpy\nrunpy.run_path({str(REPO / 'tools/hosts/deploy/deploy_lock.py')!r}, run_name='__main__')\n"
+)
 
 _TREES: dict[bool, Path] = {}
 
@@ -121,7 +123,7 @@ def build(tree: Path, holds: bool = False) -> Path:
     # why: the deploy's phase rows (tools/hosts/deploy/timing.sh) are written by this file's step_timing
     write(tree, "factory/pipeline/step_timings.sh", (REPO / "factory/pipeline/step_timings.sh").read_text("utf-8"))
     for rel in PLACEHOLDER_PY:
-        write(tree, rel, REAL_HOLDS_PY if holds and rel == "factory/agent/holds.py" else NOOP_PY)
+        write(tree, rel, REAL_HOLDS_PY if holds and rel == "tools/hosts/deploy/deploy_lock.py" else NOOP_PY)
     write(tree, "tools/hosts/deploy/stage.sh", STAGE_RECORDER, 0o755)
     write(tree, "tools/hosts/deploy/ship_mac.sh", SHIP_MAC_RECORDER, 0o755)
     write(tree, "jmri/layouts/hart/output/tables.xml", "<x/>\n")

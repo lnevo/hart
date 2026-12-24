@@ -22,7 +22,7 @@ import hartlib.root  # noqa: E402
 
 SCRIPT = hartlib.root.REPO_ROOT / "www/scripts/deploy_hartrailroad.sh"
 CI_PASS = hartlib.root.REPO_ROOT / "tools/hosts/deploy/ci_pass.py"
-HOLDS = hartlib.root.REPO_ROOT / "factory/agent/holds.py"
+LOCK_PY = hartlib.root.REPO_ROOT / "tools/hosts/deploy/deploy_lock.py"
 SKIP = hartlib.root.REPO_ROOT / "factory/agent/portal_skip.py"
 URL = "https://github.com/owner/repo/actions/runs/999"
 hartlib.root.use("tools/hosts/deploy")
@@ -56,9 +56,8 @@ class DeployScriptTest(unittest.TestCase):
         (repo / "tools/hosts/deploy").mkdir(parents=True)
         for name in ("ci_pass.py", "ci_wait.py", "site_wait.py", "site_wait.csv", "timing.sh"):
             shutil.copy(CI_PASS.parent / name, repo / "tools/hosts/deploy" / name)
-        link = repo / HOLDS.relative_to(hartlib.root.REPO_ROOT)
-        link.parent.mkdir(parents=True)
-        link.symlink_to(HOLDS)  # why: it finds hartlib through the link
+        link = repo / LOCK_PY.relative_to(hartlib.root.REPO_ROOT)
+        link.symlink_to(LOCK_PY)  # why: it finds factory/agent through the link
         (repo / "ops" / "hart-ops" / "operator_logos").mkdir(parents=True)
         (repo / "www" / "index.html").write_text("a\n")
         _git(repo, "add", ".")
@@ -580,8 +579,8 @@ exit 1
 
     def timed(self) -> Path:
         # why: step-timings rows (tools/hosts/deploy/timing.sh, wiki/projects/timings.md T4b): their writer and the
-        # why: end row's events.py in the repo; events and rows go to this test's folder, never the shared log
-        for rel in ("factory/pipeline/step_timings.sh", "factory/agent/events.py"):
+        # why: end row's deploy_row.py in the repo; events and rows go to this test's folder, never the shared log
+        for rel in ("factory/pipeline/step_timings.sh", "tools/hosts/deploy/deploy_row.py"):
             dest = self.repo / rel
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.symlink_to(hartlib.root.REPO_ROOT / rel)
