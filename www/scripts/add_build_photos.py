@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+import argparse
 import json
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
+from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
@@ -23,6 +25,14 @@ ALBUM = "progress"
 CREDIT = "HART layout photos"
 SUFFIXES = {".jpg", ".jpeg", ".heic", ".png"}
 EXIF_IFD, DATE_ORIGINAL, DATE_TIME, MODEL = 0x8769, 36867, 306, 272
+
+
+@dataclass(frozen=True)
+class Photo:
+    file: str
+    date: str
+    title: str
+    caption: str
 
 
 def incoming(folder: Path = INCOMING) -> list[Path]:
@@ -54,49 +64,72 @@ def draft(folder: Path = INCOMING) -> list[dict]:
     return rows
 
 
-def read_draft(path: Path) -> list[dict]:
-    return json.loads(path.read_text(encoding="utf-8"))
+def read_draft(path: Path, folder: Path = INCOMING) -> list[Photo]:
+    rows = json.loads(path.read_text(encoding="utf-8"))
+    photos, bad = [], []
+    for row in rows:
+        p = Photo(**{k: str(row.get(k) or "").strip() for k in ("file", "date", "title", "caption")})
+        if not (folder / p.file).is_file():
+            bad.append(f"{p.file}: not in {folder}")
+        if not re.fullmatch(r"\d{4}-\d\d-\d\d", p.date):
+            bad.append(f"{p.file}: date must be YYYY-MM-DD")
+        if not p.title or not p.caption:
+            bad.append(f"{p.file}: needs a title and a caption")
+        photos.append(p)
+    if bad:
+        raise ValueError("\n".join(bad))
+    return photos
 
 
 def slug(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
 
 
-def insert_items(gallery: dict, photos: list[dict], srcs: dict[str, str]) -> None:
+def insert_items(gallery: dict, photos: list[Photo], srcs: dict[str, str]) -> None:
     items = gallery["items"]
     taken = {i.get("id") for i in items}
-    for p in sorted(photos, key=lambda p: p["date"]):
-        base = f"{ALBUM}-{slug(p['title'])}"
+    for p in sorted(photos, key=lambda p: p.date):
+        base = f"{ALBUM}-{slug(p.title)}"
         uid, n = base, 2
         while uid in taken:
             uid, n = f"{base}-{n}", n + 1
         taken.add(uid)
-        item = {"id": uid, "album": ALBUM, "src": srcs[p["file"]], "title": p["title"], "caption": p["caption"]}
-        item |= {"date": p["date"], "credit": CREDIT}
+        item = {"id": uid, "album": ALBUM, "src": srcs[p.file], "title": p.title, "caption": p.caption}
+        item |= {"date": p.date, "credit": CREDIT}
+        if any(i["src"] == item["src"] for i in items):
+            raise ValueError(f"{p.file}: {item['src']} is already in the gallery")
         at = len(items)
         album = [k for k, i in enumerate(items) if i["album"] == ALBUM]
         if album:
-            before = [k for k in album if str(items[k].get("date") or "") <= p["date"]]
+            before = [k for k in album if i_date(items[k]) <= p.date]
             at = (before[-1] if before else album[0] - 1) + 1
         items.insert(at, item)
     for a in gallery["albums"]:
         a["count"] = sum(1 for i in items if i["album"] == a["id"])
 
 
+def i_date(item: dict) -> str:
+    return str(item.get("date") or "")
+
+
 def add(path: Path, folder: Path = INCOMING, photos_dir: Path = PHOTOS, gallery_path: Path = GALLERY) -> list[str]:
-    photos = read_draft(path)
+    photos = read_draft(path, folder)
     gallery = json.loads(gallery_path.read_text(encoding="utf-8"))
     srcs, sources, done = {}, [], []
     today = date.today().isoformat()
     with tempfile.TemporaryDirectory() as tmp:
         for p in photos:
-            src = folder / p["file"]
+            src = folder / p.file
+            if (folder / "added" / src.name).exists():
+                raise ValueError(f"{src.name}: a photo of that name is already in {folder / 'added'}")
             jpeg = as_jpeg(src, Path(tmp))
             dest = photos_dir / f"{src.stem}.jpg"
+            if dest.exists() and dest.read_bytes() != jpeg.read_bytes():
+                raise ValueError(f"{dest.name}: a different photo of that name is already in {photos_dir}")
             _day, model = exif_facts(jpeg)
-            srcs[p["file"]] = f"../media/{photos_dir.name}/{dest.name}"
+            srcs[p.file] = f"../media/{photos_dir.name}/{dest.name}"
             camera = f" ({model})" if model else ""
-            sources.append(f"{dest.name} <- media/incoming {src.name}{camera} | captured {p['date']} | added {today}")
+            sources.append(f"{dest.name} <- media/incoming {src.name}{camera} | captured {p.date} | added {today}")
             done.append((jpeg, dest, src))
         insert_items(gallery, photos, srcs)
         for jpeg, dest, _src in done:
@@ -110,22 +143,37 @@ def add(path: Path, folder: Path = INCOMING, photos_dir: Path = PHOTOS, gallery_
     return sources
 
 
-def main(argv: list[str]) -> int:
-    """`list [--draft FILE]` dates each incoming photo (writing a draft to fill in); `add DRAFT` adds the filled-in draft."""
-    if argv[:1] == ["list"]:
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(
+        description="Add the photos in media/incoming to the build timeline (www/data/gallery.json, album progress).",
+        epilog="list --draft FILE dates each photo from its EXIF and writes a draft; fill in title and caption (and fix "
+        "a date if needed), then add FILE copies each photo to media/photos-layout as <stem>.jpg (HEIC through sips), "
+        "logs it in SOURCES.txt, inserts it in date order, recounts the album and moves the original to "
+        "media/incoming/added/.",
+    )
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    ls = sub.add_parser("list", help="date each incoming photo")
+    ls.add_argument("--draft", type=Path, help="write a draft to fill in")
+    ad = sub.add_parser("add", help="add the photos a filled-in draft names")
+    ad.add_argument("draft", type=Path)
+    args = ap.parse_args(argv)
+    if args.cmd == "list":
         rows = draft()
         for r in rows:
             print(f"{r['file']}  {r['date'] or 'no date'}")
-        if argv[1:2] == ["--draft"]:
-            Path(argv[2]).write_text(json.dumps(rows, indent=2) + "\n", encoding="utf-8")
+        if args.draft:
+            args.draft.write_text(json.dumps(rows, indent=2) + "\n", encoding="utf-8")
+            print(f"draft: {args.draft} (fill in title and caption, then: add {args.draft})")
         return 0
-    if argv[:1] != ["add"] or len(argv) != 2:
-        return sys.exit("usage: add_build_photos.py list [--draft FILE] | add FILE")
-    lines = add(Path(argv[1]))
+    try:
+        lines = add(args.draft)
+    except ValueError as exc:
+        print(exc, file=sys.stderr)
+        return 1
     print("\n".join(lines))
     print(f"added {len(lines)} photo(s) to {GALLERY.relative_to(ROOT)}; originals in media/incoming/added/")
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(main())
