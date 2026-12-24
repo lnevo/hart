@@ -1,8 +1,8 @@
 # CPython code is formatted with ruff format and linted for bugs: pyflakes (F) and flake8-bandit (S) now, and the
 # B, SIM, UP, PERF, RUF, PLW, C4, RET and PIE families as each folder is cleared of them (factory/audit/check_ruff.py
 # CLEARED lists the folders and the families it checks them for). Jython that runs inside JMRI is linted but never
-# formatted or fixed (factory/audit/python_scope.py). factory/audit/check_ruff.py runs both in factory/check.sh, and
-# .claude/hooks/check_after_edit.py on each edited .py file; ruff is pinned in requirements.txt.
+# formatted or fixed (factory/audit/python_scope.py). factory/audit/check_ruff.py runs both in factory/check.sh; ruff
+# is pinned in requirements.txt.
 
 # Not checked at all:
 # - external/, reference/, tools/cats/src-repo/: vendored or submodule code.
@@ -17,7 +17,7 @@ extend-exclude = [
     "archive",
     "jmri/scripts/signal_coordinator.py",
 ]
-# An excluded file named on the command line (the edit hook names one file) stays excluded.
+# An excluded file named on the command line stays excluded.
 force-exclude = true
 
 # Python versions the fixes and the formatter may write for: 3.13 (the Windows box's WSL and the Pi's Debian trixie;

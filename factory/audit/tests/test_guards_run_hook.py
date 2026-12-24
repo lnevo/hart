@@ -112,7 +112,7 @@ class Launcher(unittest.TestCase):
 
     def test_another_hook_reports_and_lets_the_call_go(self) -> None:
         self.fake("python3", False)
-        for hook in ("worktree_sweep.py", "check_after_edit.py"):
+        for hook in ("worktree_sweep.py", "context_gauge.py"):
             with self.subTest(hook):
                 done = self.launch(hook)
                 self.assertEqual(done.returncode, 0)
