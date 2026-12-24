@@ -53,7 +53,7 @@ ids when the files are read, and one that matches nothing, or more than one thin
 - turnout: "Switch <n>" (both halves of a single crossover: one turnout).
 - OS block: "OS Switch <n>" of a plain switch; "OS <n> A-<end>" of a crossover half, by where the run from its leg A
   goes (staging's crossovers 7, 23 and 35 have an OS block per half: OS Switch 7 and 7b, 23a and 23b, 35a and 35b;
-  the half's key is not written as a block name).
+  the half's key is not written as a block name, so check_name_copies.py does not take it for one).
 - track block: "Track <end>-<end>" for the run between two ends, each a switch label and the leg the run leaves
   it by ("17C"; a lettered crossover half on main and upper "121AB", Switch 121A's leg B; a double crossover's leg
   "225D"), "end" for a bumper or "helix" (end_key), the lower switch first; a run that ends at a connector is keyed

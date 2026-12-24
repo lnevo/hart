@@ -113,8 +113,8 @@ publishes = [
     "jmri/resources/jmri-web",  # why: stage.sh copies the folder whole (rsync) as the JMRI web override
     "jmri/build/schematic/build_tables.py",  # why: deploy gate G4 rebuilds tables.xml with it
     "jmri/build/schematic/check_approved.py",  # why: deploy gate G4b checks the approved panel and desks
-    # why: a published folder no longer covers its tests; Factory's test_layout_facts imports this
-    # helper until M-b moves that test to Layout
+    # why: a published folder no longer covers its tests; Factory's test_layout_facts and test_name_copies import this
+    # helper, as they did before, until M-b moves those tests to Layout
     "tools/hartlib/src/hartlib/layout/tests/master_edit.py",
 ]
 

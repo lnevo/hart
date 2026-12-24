@@ -415,6 +415,23 @@ desc = "Audit: no script outside hartlib names a layout data file (jmri/layouts/
 quiet_inputs = ["**/*.py"]
 
 [[step]]
+name = "name-copies"
+runner = "check"
+group = "static"
+cmd = ["python3", "factory/audit/check_name_copies.py"]
+domain = "factory"
+label = "check_name_copies"
+desc = "Audit: no stale copies of renamed track names in code or data; reads the device master (devices_generated.csv and devices_field.csv) and keyed data files."
+inputs = [
+  { path = "jmri/layouts/hart/data/devices_generated.csv", label = "check", side = "check" },
+  { path = "jmri/layouts/hart/data/mast_cells.csv", label = "check", side = "check" },
+]
+# the tracked text files it reads (check_name_copies.SCAN_GLOBS: one glob per suffix, less .mjs and .yaml, which no
+# tracked file has: a glob here must match one)
+quiet_inputs = ["**/*.py", "**/*.sh", "**/*.js", "**/*.csv", "**/*.json", "**/*.xml", "**/*.html", "**/*.svg",
+                "**/*.txt", "**/*.yml"]
+
+[[step]]
 name = "wiring-frozen"
 runner = "check"
 group = "static"

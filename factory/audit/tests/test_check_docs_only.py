@@ -408,7 +408,7 @@ class DocsUnitTests(unittest.TestCase):
         )
 
     def test_problems_fail_the_list_and_name_the_reason(self) -> None:
-        real = "unit-guards test_docs_index"
+        real = "unit-guards test_name_copies"
         cases = (
             (self.stamps({}), {}, "no unit test is declared on docs/ or wiki/ outside LEFT_OUT"),
             (
@@ -425,14 +425,14 @@ class DocsUnitTests(unittest.TestCase):
             with self.subTest(why), self.assertRaisesRegex(docs_unit_tests.Problem, why):
                 docs_unit_tests.tests(stamps, left_out)
         self.assertEqual(
-            [docs_unit_tests.UnitTest(real, "factory/audit/tests", "test_docs_index.py", "Copies.")],
+            [docs_unit_tests.UnitTest(real, "factory/audit/tests", "test_name_copies.py", "Copies.")],
             docs_unit_tests.tests(self.stamps({real: ("docs/x.md",)}, docs_k={real: "Copies."}), {}),
         )
         self.assertEqual(
             docs_unit_tests.lines(docs_unit_tests.tests(self.stamps({real: ("docs/x.md",)}), {})),
             [
-                "unit-guards-test_docs_index python3 -m unittest discover -b -q -s factory/audit/tests "
-                "-p test_docs_index.py"
+                "unit-guards-test_name_copies python3 -m unittest discover -b -q -s factory/audit/tests "
+                "-p test_name_copies.py"
             ],
         )
         with (

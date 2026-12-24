@@ -2094,6 +2094,11 @@ label = "imports"
 
 [[link]]
 from = "tools/hartlib/src/hartlib/layout/devices.py"
+to = "factory/audit/check_name_copies.py"
+label = "imports"
+
+[[link]]
+from = "tools/hartlib/src/hartlib/layout/devices.py"
 to = "tools/mqtt-mimic/lcos_mqtt_mimic.py"
 label = "imports"
 

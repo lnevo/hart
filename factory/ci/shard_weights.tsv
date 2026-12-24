@@ -208,6 +208,7 @@ unit-guards test_map_lane	14
 unit-guards test_map_sources	0
 unit-guards test_mosquitto_cli	0
 unit-guards test_move_path	2
+unit-guards test_name_copies	1
 unit-guards test_nightly_due	0
 unit-guards test_no_real_remote	6
 unit-guards test_orient	1

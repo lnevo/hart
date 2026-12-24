@@ -74,6 +74,7 @@ CASES: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "unit-guards test_publish_draft": (("docs/ops/stations/barn.svg", "ops/hart-ops/data/crew.json"), (TRAINS,)),
     "unit-guards test_write_inventory": (("docs/wiring/LCOS_Layout_Inventory_v86.xlsx",), (LCOS_LOGIC,)),
     "unit-guards test_docs_index": ((), (LCOS_NOTES,)),
+    "unit-guards test_name_copies": ((), (LCOS_NOTES, LCOS_LOGIC, TRAINS, f"{PROFILE_13}/profile.csv")),
     "unit-guards test_check_data": (
         (LCOS_LOGIC, "docs/wiring/lcos/lcos_signal_logic.columns.csv", TRAINS, ENTITIES),
         ("ops/hart-ops/docs/drift.md", "ops/packages/README.md"),
