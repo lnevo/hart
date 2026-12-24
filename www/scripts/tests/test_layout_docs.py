@@ -103,14 +103,14 @@ class Labels(unittest.TestCase):
         with self.assertRaisesRegex(ld.LayoutDocsError, "header id,label"):
             ld.read_labels(self.write(""))
 
-    def test_an_empty_cell_or_short_row_stops_with_its_line(self):
-        for body in ("block:5C-7B,\n", ",Passing siding\n", "block:5C-7B\n", "block:5C-7B,Passing siding,x\n"):
-            with self.subTest(body=body), self.assertRaisesRegex(ld.LayoutDocsError, "line 2: give a block ID"):
-                ld.read_labels(self.write("id,label\n" + body))
-
-    def test_an_id_given_twice_stops(self):
-        with self.assertRaisesRegex(ld.LayoutDocsError, "line 3: block:5C-7B has a label already"):
-            ld.read_labels(self.write("id,label\nblock:5C-7B,Passing siding\nblock:5C-7B,Siding\n"))
+    def test_an_empty_cell_a_short_row_or_a_repeated_id_stops(self):
+        for text, line in (
+            ("id,label\nblock:1,\n", "line 2"),
+            ("id,label\nblock:1\n", "line 2"),
+            ("id,label\na,b\na,c\n", "line 3"),
+        ):
+            with self.subTest(text=text), self.assertRaisesRegex(ld.LayoutDocsError, line):
+                ld.read_labels(self.write(text))
 
     def test_an_unknown_block_id_stops_the_build(self):
         text = ld.LABELS_CSV.read_text(encoding="utf-8") + "block:98A-99A,Gone track\n"

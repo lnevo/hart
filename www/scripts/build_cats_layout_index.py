@@ -172,7 +172,7 @@ def build(le_index: Mapping[str, object] | None = None) -> dict:
     source is missing or cannot be read, or a desk mast or switch cell has no device of the layout index."""
     try:
         return _build(le_index)
-    except (ET.ParseError, ValueError, OSError) as err:
+    except (ET.ParseError, KeyError, ValueError, OSError) as err:
         raise CatsIndexError(f"cannot build the CATS index from its sources: {type(err).__name__}: {err}") from err
 
 
@@ -237,14 +237,11 @@ def surrounding_block(cell: Cell, near_blocks: Mapping[Cell, list[str]]) -> str:
 
 
 def signal_location(sig: ET.Element, name: str) -> tuple[str, tuple[float, float]]:
-    """A SECSIGNAL's SIGLOCATION and its fraction inside the cell; CatsIndexError when it has none, or one SIG_LOC
-    lacks."""
+    """A SECSIGNAL's SIGLOCATION and its fraction inside the cell; CatsIndexError when it has none SIG_LOC places."""
     panel = sig.find("PANELSIGNAL")
     loc = panel.get("SIGLOCATION") if panel is not None else None
-    if not loc:
-        raise CatsIndexError(f"{paths.rel(PANEL)}: {name} has no PANELSIGNAL SIGLOCATION")
-    if loc.upper() not in SIG_LOC:
-        raise CatsIndexError(f"{paths.rel(PANEL)}: {name} is at SIGLOCATION {loc}, which SIG_LOC does not place")
+    if not loc or loc.upper() not in SIG_LOC:
+        raise CatsIndexError(f"{paths.rel(PANEL)}: {name} has no PANELSIGNAL SIGLOCATION that SIG_LOC places ({loc})")
     return loc, SIG_LOC[loc.upper()]
 
 

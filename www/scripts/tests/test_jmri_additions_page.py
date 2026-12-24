@@ -27,6 +27,15 @@ class JmriAdditions(unittest.TestCase):
         self.assertEqual(f["planned"], f["lit"] + f["hidden"])
         self.assertLessEqual(f["wired"], f["lit"])
 
+    def test_a_tables_file_that_does_not_parse_is_a_page_error(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            shutil.copytree(ja.ROOT / "jmri", root / "jmri", symlinks=True)
+            shutil.copytree(ja.ROOT / "tools", root / "tools", symlinks=True)
+            (root / ja.TABLES).write_text("<layout-config>", encoding="utf-8")
+            with self.assertRaisesRegex(ja.PageError, "does not parse"):
+                ja.facts(root)
+
     def test_lcos_heads_follow_the_coordinators_rule(self):
         rule = ja._lcos(ja.ROOT)
         self.assertEqual(

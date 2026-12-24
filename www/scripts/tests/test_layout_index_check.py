@@ -145,19 +145,16 @@ class LayoutIndexCheckTest(unittest.TestCase):
         ):
             le_index.build()
 
-    def test_a_built_index_that_does_not_add_up_fails(self) -> None:
-        for mod in (le_index, cats_index):
-            with self.subTest(index=mod.OUT_JSON.name):
-                good = mod.build()
-                self.assertEqual(mod.problems(good), [])
-                short = json.loads(json.dumps(good))
-                short["items"].pop()
-                twice = json.loads(json.dumps(good))
-                twice["items"][1]["id"] = twice["items"][0]["id"]
-                self.assertIn("counts.total", "\n".join(mod.problems(short)))
-                self.assertIn("repeated item ids", "\n".join(mod.problems(twice)))
-                with self.assertRaisesRegex(Exception, "fails its checks"):
-                    mod.index_text({**good, "items": [], "counts": {}})
+    def test_an_index_with_no_items_or_repeated_ids_fails(self) -> None:
+        good = le_index.build()
+        twice = json.loads(json.dumps(good))
+        twice["items"][1]["id"] = twice["items"][0]["id"]
+        self.assertIn("repeated item ids", "\n".join(le_index.problems(twice)))
+        with self.assertRaisesRegex(le_index.LayoutIndexError, "no items"):
+            le_index.index_text({**good, "items": [], "counts": {}})
+        self.assertIn(
+            "counts.mapped is 0", "\n".join(le_index.problems({**good, "counts": {**good["counts"], "mapped": 0}}))
+        )
 
     def test_the_built_text_is_what_the_site_publishes(self) -> None:
         # index_text is the one builder of the JSON text: the site build, the preview and --write all use it

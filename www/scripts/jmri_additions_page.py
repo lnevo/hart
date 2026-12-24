@@ -28,8 +28,8 @@ prepare_site.py fills the built copy on every site build.
 
 from __future__ import annotations
 
-import xml.etree.ElementTree as ET
 import re
+import xml.etree.ElementTree as ET
 import subprocess
 import sys
 from pathlib import Path

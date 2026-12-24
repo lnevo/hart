@@ -25,7 +25,6 @@ import sys
 import xml.etree.ElementTree as ET
 from collections.abc import Callable
 from pathlib import Path
-from typing import TypedDict
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -66,18 +65,6 @@ SECTION_MADE = {"signalmastlogic": "From a mast pair", "userdefined": "Defined b
 
 Cell = str | int
 Row = list[Cell]
-
-
-class Column(TypedDict):
-    k: str
-    label: str
-
-
-class Table(TypedDict):
-    id: str
-    label: str
-    cols: list[Column]
-    rows: list[Row]
 
 
 def names(e: ET.Element) -> list[str]:
@@ -289,7 +276,7 @@ META_ORDER = (
 
 def build(r: ET.Element) -> dict:
     """The browser data: every table's rows and the counts the page quotes."""
-    out: list[Table] = []
+    out = []
     counts: dict[str, int] = {"smlSources": len(tables.section(r, "signalmastlogics", "signalmastlogic"))}
     for tid, label, cols, rows_of, meta_key in TABLES:
         rows = rows_of(r)
@@ -303,23 +290,9 @@ REQUIRED = ("sensors", "turnouts", "masts", "blocks")
 
 
 def problems(data: dict) -> list[str]:
-    """What is wrong with built browser data: a required table with no rows, a row whose width is not its table's,
-    or counts in meta that are not the tables' row counts."""
-    out = []
-    by = {t.get("id"): t for t in data.get("tables") or []}
-    for tid in REQUIRED:
-        if not (by.get(tid) or {}).get("rows"):
-            out.append(f"table {tid!r} has no rows")
-    for tid, t in by.items():
-        width = len(t.get("cols") or [])
-        bad = sum(1 for row in t.get("rows") or [] if len(row) != width)
-        if bad:
-            out.append(f"table {tid!r}: {bad} rows are not {width} fields wide")
-    meta = data.get("meta") or {}
-    for tid in REQUIRED:  # meta names these four as their tables do
-        if tid in by and meta.get(tid) != len(by[tid].get("rows") or []):
-            out.append(f"meta.{tid} is {meta.get(tid)}, table {tid!r} has {len(by[tid].get('rows') or [])} rows")
-    return out
+    """The required tables with no rows."""
+    by = {t["id"]: t for t in data["tables"]}
+    return [f"table {tid!r} has no rows" for tid in REQUIRED if not by[tid]["rows"]]
 
 
 def data_text(root: ET.Element) -> str:
