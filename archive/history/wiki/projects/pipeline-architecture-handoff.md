@@ -22,7 +22,7 @@ The 2026-11-24 architecture review of the panel pipeline (`make panels`, `check.
 | 3 | #1067: owner chose the automatic run on the Mac; stale is exit 4, a lock in /tmp allows one discovery at a time, and a refused discovery restores `tables.xml` |
 | 4 | #1069: `preferences_generated.json` |
 | 5 | #1070: owner chose to trust CI; `tools/hosts/deploy/ci_pass.py` decides, and any doubt runs G4 |
-| 6 | profiled, cuts proposed in [`efficiency-plan.md`](../../../../docs/pipeline-map/efficiency-plan.md) ("Cold Layout Editor build profiled"); they are plugin changes, not built yet |
+| 6 | profiled, cuts proposed in [`efficiency-plan.md`](../../../../archive/history/docs/pipeline-map/efficiency-plan.md) ("Cold Layout Editor build profiled"); they are plugin changes, not built yet |
 
 ## How to run this
 
@@ -74,7 +74,7 @@ The 2026-11-24 architecture review of the panel pipeline (`make panels`, `check.
 
 ## 6. The cold Layout Editor build
 
-**Found** (docs/pipeline-map/efficiency-plan.md, "Full rebuild timed", 2026-11-23): a `make panels FULL=1` with an empty plugin cache took 431 s, 343 s of it in `sml-current`, which builds `tables.xml` in memory, the Layout Editor panel first. Warm runs take 4-6 s. The `tables` step builds the same thing again, from the cache (2 s).
+**Found** (archive/history/docs/pipeline-map/efficiency-plan.md, "Full rebuild timed", 2026-11-23): a `make panels FULL=1` with an empty plugin cache took 431 s, 343 s of it in `sml-current`, which builds `tables.xml` in memory, the Layout Editor panel first. Warm runs take 4-6 s. The `tables` step builds the same thing again, from the cache (2 s).
 
 **Do:** profile `build_layout_le.build` cold (`python3 -m cProfile`, `SCHEMATIC_CACHE=` empty), name the passes that take the time (the label placement is the suspect), and propose cuts that keep the panel byte-identical. Do this before the next plugin pin bump, which empties the cache.
 

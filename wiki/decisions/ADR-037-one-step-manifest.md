@@ -6,7 +6,7 @@
 
 ## Context
 
-The pipeline's steps are written down by hand in several places: `tools/check.sh` and `tools/ci/docs_checks.sh` list the checks; `build_panels.sh`, its header, the wiki table, `test_build_panels.STEPS` and `panel_stamps.STEPS` list the panels steps; `pipeline_map.json` draws both. Checks exist to catch the copies disagreeing (map coverage, the stamps audit), and they have drifted anyway: 13 of the 35 checks have no edge to `check.sh` in the map, 11 more have one with no job name, the five panels guards have no edges, and three copies still say the masts step writes the device master, which stopped at naming-layers step 12. A read-only design study measured this; it is in [`docs/pipeline-map/build-graph-design.md`](../../docs/pipeline-map/build-graph-design.md).
+The pipeline's steps are written down by hand in several places: `tools/check.sh` and `tools/ci/docs_checks.sh` list the checks; `build_panels.sh`, its header, the wiki table, `test_build_panels.STEPS` and `panel_stamps.STEPS` list the panels steps; `pipeline_map.json` draws both. Checks exist to catch the copies disagreeing (map coverage, the stamps audit), and they have drifted anyway: 13 of the 35 checks have no edge to `check.sh` in the map, 11 more have one with no job name, the five panels guards have no edges, and three copies still say the masts step writes the device master, which stopped at naming-layers step 12. A read-only design study measured this; it is in [`archive/history/docs/pipeline-map/build-graph-design.md`](../../archive/history/docs/pipeline-map/build-graph-design.md).
 
 ## Decision
 
