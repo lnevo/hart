@@ -50,6 +50,7 @@ OFFICE = (".docx", ".pptx", ".xlsx")
 OFFICE_DATES = re.compile(rb"(<dcterms:(created|modified)\b[^>]*>)[^<]*(</dcterms:\2>)")
 SITE_VIEWS = "www/scripts/site_views.py"
 # why: what make publications writes: docs/ops is read from the folder and the assets from the publications folder
+# why: hand-kept: add a new make publications output dir here, or golden will not compare it
 PUBLICATIONS = ("docs/ops", "ops/hart-ops/publications/assets")
 # why: kept as committed: no step builds it while the USS CTC machine is parked (map box jmri/layouts/hart/parked/ctc)
 PARKED = ("jmri/layouts/hart/parked/ctc",)
