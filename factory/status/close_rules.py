@@ -4,8 +4,6 @@ from __future__ import annotations
 
 import re
 from collections.abc import Collection, Sequence
-from dataclasses import dataclass, field
-from datetime import datetime, time, timedelta
 from typing import Any, Protocol
 
 ENDED = ("merged", "done", "failed")
@@ -26,8 +24,8 @@ DEPENDABOT_ID = "dependabot"
 DEPENDABOT_LANE = "weekly"
 DEPENDABOT_PAGE = ".github/dependabot.yml"
 DEPENDABOT_WHAT = (
-    "Every Monday from 09:00 the hourly housekeeping run lands the Dependabot PRs whose check passed and lists "
-    "the rest here: a failed check, or an action bump that needs a review (make dependabot-batch)."
+    "Minor and patch updates merge on their own once the check passes (check.yml's dependabot-automerge job). "
+    "A major update, or one whose check failed, waits here for a lead's make highball PR=N."
 )
 BATCH_DAY = 0  # why: datetime.weekday() of Monday, the owner's batch day
 BATCH_HOUR = 9
@@ -93,32 +91,10 @@ def waits_on(text: str, questions: Sequence[str] = ()) -> str:
     return ""
 
 
-def next_batch(now: datetime) -> datetime:
-    # why: now carries a fixed offset; the date sum runs on the local date so a DST change keeps 09:00 local
-    local = now.astimezone()
-    date = local.date() + timedelta(days=(BATCH_DAY - local.weekday()) % 7)
-    day = datetime.combine(date, time(BATCH_HOUR)).astimezone()
-    return day if day > now else datetime.combine(date + timedelta(days=7), time(BATCH_HOUR)).astimezone()
-
-
 def dependabot_prs(prs: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [
         pr for pr in prs if pr.get("state") == "OPEN" and str(pr.get("headRefName", "")).startswith(DEPENDABOT_BRANCH)
     ]
-
-
-@dataclass
-class Batch:
-    prs: list[int] = field(default_factory=list)
-    eta: str = ""
-    eta_at: str = ""
-    started: str = ""
-
-
-def dependabot(prs: list[dict[str, Any]], now: datetime) -> Batch:
-    found = sorted(int(pr["number"]) for pr in dependabot_prs(prs))
-    due = next_batch(now)
-    return Batch(found, f"{due:%a %H:%M}", due.isoformat(timespec="seconds"))
 
 
 def unowned(open_prs: list[dict[str, Any]], owned: set[int]) -> list[dict[str, Any]]:

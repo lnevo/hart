@@ -22,7 +22,6 @@ ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("factory/status", "factory/agent", "factory/repo")
 import agent_outcomes  # noqa: E402
 import orient_grabs  # noqa: E402
-import close_rules  # noqa: E402
 import unowned  # noqa: E402
 import work  # noqa: E402
 import work_check  # noqa: E402
@@ -270,16 +269,15 @@ class DependabotWaves(unittest.TestCase):
         self.assertEqual((one["id"], one["title"], one["status"]), ("dependabot-2026-12-11-1", "Dependabot · 11 Dec #1", "done"))  # fmt: skip
         self.assertEqual([(ln["id"], ln["status"], ln["prs"]) for ln in one["lanes"]], [("weekly", "merged", [1])])
         self.assertEqual((two["title"], two["status"]), ("Dependabot · 11 Dec #2", "running"))
-        self.assertEqual([(ln["status"], ln["prs"]) for ln in two["lanes"]], [("review", [2, 3])])
+        self.assertEqual([(ln["status"], ln["prs"]) for ln in two["lanes"]], [("queued", [2, 3])])
         self.assertEqual(([e["at"] for e in one["timeline"]], [e["at"] for e in two["timeline"]]), ([at(11, "08:30")], [at(11, "10:45")]))  # fmt: skip
         self.assertEqual(data["unowned"], [])
 
-    def test_a_batch_event_from_before_the_open_wave_leaves_it_queued_for_monday(self) -> None:
+    def test_an_open_wave_is_queued_with_no_eta_whatever_a_batch_event_says(self) -> None:
         evs = [{"at": at(11, "08:30"), "kind": "lane", "project": "dependabot", "lane": "weekly", "status": "review"}]
         (w,) = waves(built(evs, [dep(2, at(11, "10:00"))]), "dependabot")
         (ln,) = w["lanes"]
-        due = close_rules.next_batch(NOW)  # why: 09:00 on the build's local clock, New York's or CI's UTC
-        self.assertEqual((ln["status"], ln["eta_at"]), ("queued", due.isoformat(timespec="seconds")))
+        self.assertEqual((ln["status"], ln["eta"], ln["eta_at"]), ("queued", "", ""))
         self.assertEqual(w["timeline"], [], "08:30 fell before the wave")
 
     def test_no_dependabot_pr_is_no_wave(self) -> None:
