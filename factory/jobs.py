@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env hart-python
 """The job list (wiki/pipelines/factory-status.md): ~/.cache/hart/jobs.tsv."""
 
 from __future__ import annotations
