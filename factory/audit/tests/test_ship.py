@@ -160,7 +160,9 @@ class ShipCase(unittest.TestCase):
             ruff = check_ruff.find_ruff(check_ruff.pinned_version(root), check_ruff.candidates(root))
         except check_ruff.RuffSetupError as err:
             self.skipTest(str(err))
-        os.environ["HART_VENV"] = str(ruff.parent.parent)
+        env = unittest.mock.patch.dict(os.environ, {"HART_VENV": str(ruff.parent.parent)})
+        env.start()
+        self.addCleanup(env.stop)
         self.edit("requirements.txt", f"ruff=={check_ruff.pinned_version(root)}\n")
         self.edit("ruff.toml", "line-length = 120\n")
         self.edit("mypy.ini", "[mypy]\n")

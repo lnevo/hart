@@ -470,7 +470,7 @@ def format_python(repo: Path, files: list[str]) -> None:
         for name in check_ruff.format_files(repo, names):
             say(f"ruff format rewrote {name}")
     except (check_ruff.RuffSetupError, check_ruff.RuffError) as exc:
-        say(f"ruff format skipped: {(str(exc).splitlines() or [''])[0]}")
+        say(f"ruff format skipped: {' '.join(str(exc).splitlines()[:2])}")
 
 
 def push(repo: Path, target: str) -> None:
