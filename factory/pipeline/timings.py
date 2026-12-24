@@ -1,8 +1,8 @@
 #!/usr/bin/env hart-python
 """timings.py
 
-Summarize the local step-timings log into docs/pipeline-map/timings.json, the committed figures the pipeline map
-page reads, and check that summary against the step manifests.
+Summarize the local step-timings log into docs/pipeline-map/timings.json, the committed step figures, and check that
+summary against the step manifests.
 
     python3 factory/pipeline/timings.py summarize [--log FILE] [--out FILE]    write the summary (make timings)
     python3 factory/pipeline/timings.py --check [--out FILE]                   exit 1 if it names a step no manifest has
@@ -32,7 +32,7 @@ is left out. Keys are sorted, so the same log always gives the same bytes.
 
 With an empty log, or one whose runs are all of steps no manifest names, summarize keeps a summary already there
 and otherwise writes SEED: the cold figures of the timed
-full rebuild in docs/pipeline-map/efficiency-plan.md ("Full rebuild timed"), source "efficiency-plan.md".
+full rebuild in archive/history/docs/pipeline-map/efficiency-plan.md ("Full rebuild timed"), source "efficiency-plan.md".
 """
 
 from __future__ import annotations

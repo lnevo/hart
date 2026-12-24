@@ -1,17 +1,4 @@
 job,pattern
-unit-guards test_pipeline_map_draw,docs/pipeline-map/**/*
-unit-guards test_pipeline_map_draw,www/scripts/**/*
-unit-guards test_pipeline_map_draw,wiki/**/*
-unit-guards test_pipeline_map_draw,docs/INDEX.md
-unit-guards test_pipeline_map_draw,ops/hart-ops/AGENTS.md
-unit-guards test_pipeline_map_draw,.gitmodules
-unit-guards test_pipeline_map_draw,ops/hart-ops/card_pipeline/**/*
-unit-guards test_pipeline_map_draw,.claude/skills/**/*.md
-unit-guards test_pipeline_map_draw,.claude/agents/**/*.md
-unit-guards test_pipeline_map_draw,docs/**/*.py
-unit-guards test_pipeline_map_draw,ops/**/*.py
-unit-guards test_pipeline_map_draw,external/**/*.py
-unit-guards test_pipeline_map_draw,**/AGENTS.md
 unit-guards test_pipeline_map,docs/**/*.py
 unit-guards test_pipeline_map,ops/**/*.py
 unit-guards test_pipeline_map,external/**/*.py

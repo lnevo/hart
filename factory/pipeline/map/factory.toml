@@ -161,143 +161,7 @@ status = "live"
 path = "factory/pipeline/map_lane.py"
 desc = "The map's manifest lane: a box for each check.sh step's script, its inputs and outputs and its link to check.sh, from the step manifest (gen: manifest); build_pipeline_map.py draws it after the agent-doc lane."
 links = [
-  { to = "factory/repo/build_pipeline_map.py", label = "manifest lane" },
 ]
-
-[[node]]
-id = "factory/repo/pipeline_map_presets.py"
-label = "pipeline_map_presets.py"
-kind = "generator"
-status = "live"
-path = "factory/repo/pipeline_map_presets.py"
-desc = "The checks of the map's start-here presets: a label and a focus that is a node, step counts, a main line (node ids in order, the focus among them, no id twice, each linked to the next) and the boxes lit beside it (each a node off the line, linked to or from a line box); one line per preset focus."
-links = [
-  { to = "factory/repo/build_pipeline_map.py", label = "presets_problems" },
-]
-
-[[node]]
-id = "factory/repo/pipeline_map_eff.py"
-label = "pipeline_map_eff.py"
-kind = "generator"
-status = "live"
-path = "factory/repo/pipeline_map_eff.py"
-desc = "Works out what the map page shows beside the graph: how each step runs (stamped or guard), writers per output, one summary per lane with the links between lanes counted, and step times from docs/pipeline-map/timings.json when it exists."
-links = [
-  { to = "factory/repo/build_pipeline_map.py", label = "lane summaries, step marks" },
-]
-
-[[node]]
-id = "factory/repo/pipeline_map_fold.py"
-label = "pipeline_map_fold.py"
-kind = "generator"
-status = "live"
-path = "factory/repo/pipeline_map_fold.py"
-desc = "Works out the boxes the map page folds into one dashed box each when it opens on the whole map: Factory in a few folds (checks, agents and skills, CI, status, repo and pipeline tools, wiki and docs), and each library module into the script that imports it. A click opens a fold."
-links = [
-  { to = "factory/repo/build_pipeline_map.py", label = "the page's folds" },
-]
-
-[[node]]
-id = "factory/repo/pipeline_map_folds.csv"
-label = "pipeline_map_folds.csv"
-kind = "structured"
-status = "live"
-path = "factory/repo/pipeline_map_folds.csv"
-desc = "The path prefixes of the Factory folds on the map page: checks, agents and skills, CI, status and reports, repo and pipeline tools, wiki and docs."
-links = [
-  { to = "factory/repo/pipeline_map_fold.py", label = "Factory folds" },
-]
-
-[[node]]
-id = "factory/repo/pipeline_map_site.py"
-label = "pipeline_map_site.py"
-kind = "generator"
-status = "live"
-path = "factory/repo/pipeline_map_site.py"
-desc = "The head, header, main wrapper, script and style of the website copy of the map page."
-links = [
-  { to = "factory/repo/build_pipeline_map.py", label = "site copy's wrapper" },
-]
-
-[[node]]
-id = "factory/repo/pipeline_map_page.html"
-label = "pipeline_map_page.html"
-kind = "unstructured"
-status = "live"
-path = "factory/repo/pipeline_map_page.html"
-desc = "Page template for both pipeline map pages: the toolbar, panels and styles around the map."
-
-[[node]]
-id = "factory/repo/pipeline_map_layout.js"
-label = "pipeline_map_layout.js"
-kind = "unstructured"
-status = "live"
-path = "factory/repo/pipeline_map_layout.js"
-desc = "Layout script (pure functions) inlined into both pipeline map pages; the unit tests run it under node."
-
-[[node]]
-id = "factory/repo/pipeline_map_helpers.js"
-label = "pipeline_map_helpers.js"
-kind = "unstructured"
-status = "live"
-path = "factory/repo/pipeline_map_helpers.js"
-desc = "The layout's helpers (pure functions: lane tags, picking, chains, fitting, folding), inlined after it; node loads them through the layout."
-
-[[node]]
-id = "factory/repo/pipeline_map_view.js"
-label = "pipeline_map_view.js"
-kind = "unstructured"
-status = "live"
-path = "factory/repo/pipeline_map_view.js"
-desc = "Viewer script (the page's state, drawing and input) inlined into both pipeline map pages after the layout: the start of app(), which goes on in pipeline_map_view_frame.js, pipeline_map_view_lanes.js, pipeline_map_view_rail.js, pipeline_map_view_nav.js and pipeline_map_view_input.js, joined in that order."
-
-[[node]]
-id = "factory/repo/pipeline_map_view_frame.js"
-label = "pipeline_map_view_frame.js"
-kind = "unstructured"
-status = "live"
-path = "factory/repo/pipeline_map_view_frame.js"
-desc = "The middle of the viewer's app() (overview, headers, dark mode, lane zoom, pan and zoom), inlined straight after pipeline_map_view.js; not a script on its own."
-
-[[node]]
-id = "factory/repo/pipeline_map_view_lanes.js"
-label = "pipeline_map_view_lanes.js"
-kind = "unstructured"
-status = "live"
-path = "factory/repo/pipeline_map_view_lanes.js"
-desc = "Part of the viewer's app() (the lane overview the page opens on, open lanes, the efficiency overlay), inlined after pipeline_map_view_frame.js and before pipeline_map_view_rail.js; not a script on its own."
-
-[[node]]
-id = "factory/repo/pipeline_map_view_rail.js"
-label = "pipeline_map_view_rail.js"
-kind = "unstructured"
-status = "live"
-path = "factory/repo/pipeline_map_view_rail.js"
-desc = "Part of the viewer's app() (the filter rail, its chips, fading what the filters do not match, the list of boxes shown, the info panel's long lists), inlined after pipeline_map_view_lanes.js; not a script on its own."
-
-[[node]]
-id = "factory/repo/pipeline_map_view_nav.js"
-label = "pipeline_map_view_nav.js"
-kind = "unstructured"
-status = "live"
-path = "factory/repo/pipeline_map_view_nav.js"
-desc = "Part of the viewer's app() (browser history, the trail, search with its result list, the keys, Start over, the address), inlined after pipeline_map_view_rail.js and before pipeline_map_view_input.js; not a script on its own."
-
-[[node]]
-id = "factory/repo/pipeline_map_facets.js"
-label = "pipeline_map_facets.js"
-kind = "unstructured"
-status = "live"
-path = "factory/repo/pipeline_map_facets.js"
-desc = "The map page's filters, search ranking, trail and status line as pure functions, inlined after pipeline_map_helpers.js; node loads it for the unit tests."
-
-[[node]]
-id = "factory/repo/pipeline_map_view_input.js"
-label = "pipeline_map_view_input.js"
-kind = "unstructured"
-status = "live"
-path = "factory/repo/pipeline_map_view_input.js"
-desc = "The end of the viewer's app() (magnifier, selection, the file box, Browse, Start, menus, tour, share, View's options), inlined straight after pipeline_map_view_nav.js; it closes app() and calls it."
 
 [[node]]
 id = "factory/pipeline/map"
@@ -330,7 +194,6 @@ status = "live"
 path = "factory/pipeline/map_sources.py"
 desc = "Reads the map's declarations (factory/pipeline/map/) into the hand-kept part of the graph and orders the boxes lane by lane; build_pipeline_map.py adds the generated lanes."
 links = [
-  { to = "factory/repo/build_pipeline_map.py", label = "hand-kept boxes and links" },
 ]
 
 [[node]]
@@ -341,7 +204,6 @@ status = "live"
 path = "factory/pipeline/map_imports.py"
 desc = "The map's import lane: a link from each Python file a script imports to the script, read with ast (gen: imports); build_pipeline_map.py draws it after the manifest lane. Imports by importlib, Jython sources and child-process calls stay hand-kept."
 links = [
-  { to = "factory/repo/build_pipeline_map.py", label = "import links" },
   { to = "factory/pipeline/map_stale.py", label = "imported_files" },
 ]
 
@@ -375,17 +237,7 @@ status = "live"
 path = "factory/pipeline/map_stale.py"
 desc = "Fails a hand-kept link between a script and a file box when the script and the files it imports no longer name the file; known cases are in map_stale_baseline.csv."
 links = [
-  { to = "factory/repo/build_pipeline_map.py", label = "stale links (--check)", side = "check" },
 ]
-
-[[node]]
-id = "docs/pipeline-map/index.html"
-label = "docs/pipeline-map/index.html"
-kind = "output"
-status = "live"
-path = "docs/pipeline-map/index.html"
-local = true
-desc = "The repo copy of the pipeline map page; not committed (ADR-036): make site-data builds it, check.sh and CI build it in memory (--check)."
 
 [[node]]
 id = "factory/repo/pipeline_query.py"
@@ -438,7 +290,6 @@ status = "live"
 path = "factory/pipeline/manifest.py"
 desc = "Loads and checks the step manifest against git and the map (names, commands, paths, lanes); prints each runner's job lines (jobs) and the steps (list); check.sh and docs_checks.sh run those lines; every step is a job of its own."
 links = [
-  { to = "factory/repo/pipeline_map_eff.py", label = "load_both: the steps" },
   { to = "factory/pipeline/map_lane.py", label = "load: the steps" },
   { to = "jmri/build/schematic/build_panels.sh", label = "jobs panels: the steps in order" },
   { to = "factory/check.sh", label = "jobs check: the static group and its own jobs" },
@@ -480,17 +331,6 @@ desc = "Says whether a change needs the full checks, the light checks (docs, or 
 links = [
   { to = "factory/check.sh", label = "docs, light or full" },
   { to = "factory/ci/light_checks.sh", label = "--jobs" },
-]
-
-[[node]]
-id = "factory/ci/map_draw_gate.py"
-label = "map_draw_gate.py"
-kind = "generator"
-status = "live"
-path = "factory/ci/map_draw_gate.py"
-desc = "Says whether check.sh queues the pipeline map's drawing tests (test_pipeline_map_draw.py): they run on a schedule, FULL=1, CHECK_ONLY or MAP_DRAW=1, when git cannot say what changed, and when a changed path is the map page's code or the leak-pattern modules (map_draw_code.csv), and when a changed path is an input of the graph (map_graph_inputs.csv) and the graph derived at the base differs from the one here, on a pull request or a push; any other change skips them. The cheap graph checks (test_pipeline_map.py) run every time."
-links = [
-  { to = "factory/check.sh", label = "drawing tests skip" },
 ]
 
 [[node]]
@@ -799,11 +639,6 @@ from = "factory/audit/check_agent_docs.py"
 to = "factory/repo/agent_docs_map.py"
 label = "references()"
 
-[[link]]
-from = "factory/repo/build_pipeline_map.py"
-to = "www/scripts/site_views.py"
-label = "site_page(): library/pipeline-map.html"
-
 [[node]]
 id = "docs/INDEX.md"
 label = "docs/INDEX.md"
@@ -824,7 +659,6 @@ status = "live"
 path = "factory/repo/agent_docs_map.py"
 desc = "Draws the agent-doc lane of this map from the files: a box per agent doc and the links between them, in reading order from AGENTS.md; build_pipeline_map.py runs it and its --check fails when the graph differs."
 links = [
-  { to = "factory/repo/build_pipeline_map.py", label = "agent-doc lane" },
   { to = "factory/repo/whois.py", label = "agents' descriptions" },
 ]
 
@@ -837,7 +671,6 @@ path = "factory/repo/move_path.py"
 desc = "Moves or renames a tracked file or folder (git mv) and rewrites every repo-root path, relative link and a moved script's repo-root depth that names it; lists name-only mentions to check by hand; rebuilds the docs index and map pages."
 links = [
   { to = "factory/repo/build_docs_index.py", label = "runs" },
-  { to = "factory/repo/build_pipeline_map.py", label = "runs" },
 ]
 
 [[node]]

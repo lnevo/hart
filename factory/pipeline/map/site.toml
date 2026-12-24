@@ -1142,15 +1142,6 @@ links = [
 ]
 
 [[node]]
-id = "www/library/pipeline-map.html"
-label = "library/pipeline-map.html"
-kind = "output"
-status = "live"
-path = "www/library/pipeline-map.html"
-local = true
-desc = "Local copy of the website's pipeline map, for the site preview; not committed (ADR-036): make site-data builds it, and the website build writes its own copy (site_page())."
-
-[[node]]
 id = "www/assets/behind/panel-evolution"
 label = "panel-evolution films"
 kind = "output"

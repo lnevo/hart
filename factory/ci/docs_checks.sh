@@ -94,14 +94,6 @@ while IFS= read -r v; do
 done <<<"$unit_defaults"
 # and the NAME=value lines of `unit_env.py --forced` (HART_WIN_SSH), replacing what this run exported.
 while IFS= read -r v; do export "$v"; done <<<"$unit_forced"
-# The map's drawing tests run only when factory/ci/map_draw_gate.py exits 0, as in check.sh: wiki and agent docs feed
-# the graph, so a docs-only change can change the drawing.
-draw_why="$("$PY" factory/ci/map_draw_gate.py)"
-draw_rc=$?
-if (( draw_rc == 3 )); then
-  echo "--- unit-guards-test_pipeline_map_draw skipped: $draw_why (MAP_DRAW=1 runs it)"
-  units="$(grep -v '^unit-guards-test_pipeline_map_draw ' <<<"$units")"
-fi
 run_lines "$units"
 if (( ${#failed[@]} > 0 )); then
   echo "quick docs checks FAILED: ${failed[*]}"
