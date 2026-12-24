@@ -1,0 +1,179 @@
+# why: the refusals of factory/ship.py (make wt2, make ready2): git in a temporary repo, gh faked
+
+from __future__ import annotations
+
+import contextlib
+import importlib.util
+import io
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+import unittest.mock
+from pathlib import Path
+
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+_spec = importlib.util.spec_from_file_location("hart_ship_under_test", hartlib.root.REPO_ROOT / "factory/ship.py")
+SHIP = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(SHIP)
+
+NAME_STUB = "def contains_private_name(text):\n    return 'SECRETWORD' in text\n"
+GH_SHIM = '#!/bin/sh\nif [ "$1 $2" = "pr view" ] && [ -s "$GH_VIEW" ]; then cat "$GH_VIEW"; exit 0; fi\nexit 1\n'
+
+
+def git(cwd: Path, *args: str) -> str:
+    done = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, check=True)
+    return done.stdout.strip()
+
+
+class ShipCase(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name).resolve()
+        self.main, bare = root / "main", root / "origin.git"
+        git(root, "init", "-q", "--bare", "-b", "main", str(bare))
+        git(root, "clone", "-q", str(bare), str(self.main))
+        for k, v in (("user.email", "t@example.com"), ("user.name", "t")):
+            git(self.main, "config", k, v)
+        (self.main / "ops/hart-ops/card_pipeline").mkdir(parents=True)
+        (self.main / "ops/hart-ops/card_pipeline/private_name.py").write_text(NAME_STUB)
+        (self.main / "a.txt").write_text("one\n")
+        git(self.main, "add", "-A")
+        git(self.main, "commit", "-qm", "base")
+        git(self.main, "push", "-q", "origin", "HEAD:main")
+        self.tree = self.main / ".claude/worktrees/topic"
+        git(self.main, "worktree", "add", "-q", "-b", "agent/claude/topic", str(self.tree), "origin/main")
+        shim = root / "bin"
+        shim.mkdir()
+        (shim / "gh").write_text(GH_SHIM)
+        (shim / "gh").chmod(0o755)
+        self.view = root / "view.json"
+        self.view.write_text("")
+        env = {"PATH": f"{shim}:{os.environ['PATH']}", "GH_VIEW": str(self.view), "HART_STEP_TIMINGS_LOG": ""}
+        patch = unittest.mock.patch.dict(os.environ, env)
+        patch.start()
+        for name in (SHIP.SESSION_ENV, SHIP.ATTRIBUTION_ENV):
+            os.environ.pop(name, None)
+        self.addCleanup(patch.stop)
+        self.addCleanup(os.chdir, os.getcwd())
+        (self.tree / "b.md").write_text("body\n")
+
+    def ready(self, *args: str, cwd: Path | None = None) -> tuple[int, str]:
+        os.chdir(cwd or self.tree)
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+            code = SHIP.main(["ready2", "--title", "t", "--msg", "m", *args])
+        return code, err.getvalue()
+
+    def edit(self, name: str = "a.txt", text: str = "two\n") -> None:
+        (self.tree / name).write_text(text)
+
+    def test_main_checkout_refused(self) -> None:
+        code, err = self.ready(cwd=self.main)
+        self.assertEqual(code, 1)
+        self.assertIn("main checkout", err)
+
+    def test_branch_not_agent_claude_refused(self) -> None:
+        git(self.tree, "branch", "-m", "other")
+        code, err = self.ready("--body-file", "b.md")
+        self.assertEqual(code, 1)
+        self.assertIn("not agent/claude/*", err)
+
+    def test_merged_pr_refused(self) -> None:
+        self.view.write_text('{"number": 7, "url": "u", "state": "MERGED", "headRefName": "agent/claude/topic"}')
+        self.edit()
+        (self.tree / "b.md").write_text("body\n")
+        code, err = self.ready("--body-file", "b.md")
+        self.assertEqual(code, 1)
+        self.assertIn("PR #7", err)
+        self.assertIn("merged", err)
+
+    def test_pr_with_another_prs_commits_refused(self) -> None:
+        self.view.write_text('{"number": 8, "url": "u", "state": "OPEN", "headRefName": "agent/claude/other"}')
+        git(self.main, "push", "-q", "origin", "origin/main:refs/heads/agent/claude/other")
+        self.edit()
+        git(self.tree, "commit", "-qam", "foreign")
+        git(self.tree, "push", "-q", "origin", "HEAD:refs/heads/agent/claude/third")
+        code, err = self.ready("--pr", "8", "--body-file", "b.md")
+        self.assertEqual(code, 1)
+        self.assertIn("neither main nor PR #8", err)
+
+    def test_private_name_check_that_cannot_load_refuses(self) -> None:
+        (self.tree / "ops/hart-ops/card_pipeline/private_name.py").write_text("def other(): pass\n")
+        (self.tree / "b.md").write_text("body\n")
+        code, err = self.ready("--body-file", "b.md")
+        self.assertEqual(code, 1)
+        self.assertIn("could not load", err)
+
+    def test_private_name_in_body_refused(self) -> None:
+        (self.tree / "b.md").write_text("SECRETWORD\n")
+        code, err = self.ready("--body-file", "b.md")
+        self.assertEqual(code, 1)
+        self.assertIn("private name", err)
+
+    def test_credential_like_file_refused(self) -> None:
+        (self.tree / "b.md").write_text("body\n")
+        (self.tree / "api_token.txt").write_text("x\n")
+        code, err = self.ready("--body-file", "b.md")
+        self.assertEqual(code, 1)
+        self.assertIn("api_token.txt", err)
+
+    def test_own_earlier_commit_and_tracked_token_name_pass_the_file_rules(self) -> None:
+        self.view.write_text('{"number": 8, "url": "u", "state": "OPEN", "headRefName": "agent/claude/other"}')
+        git(self.main, "push", "-q", "origin", "origin/main:refs/heads/agent/claude/other")
+        self.edit()
+        git(self.tree, "commit", "-qam", "own earlier commit")
+        self.assertEqual(SHIP.continue_pr(self.tree, 8), "agent/claude/other")
+        self.assertFalse(SHIP.credential_like(self.tree, "a.txt"))
+        self.assertTrue(SHIP.credential_like(self.tree, "new_token.txt"))
+        git(self.tree, "add", "-A")
+        self.edit("my_token.py", "x\n")
+        git(self.tree, "add", "my_token.py")
+        git(self.tree, "commit", "-qm", "tracked now")
+        self.assertFalse(SHIP.credential_like(self.tree, "my_token.py"))
+
+    def test_prestaged_extra_refused(self) -> None:
+        (self.tree / "b.md").write_text("body\n")
+        self.edit("c.txt", "c\n")
+        git(self.tree, "add", "c.txt")
+        code, err = self.ready("--body-file", "b.md", "--files", "a.txt")
+        self.assertEqual(code, 1)
+        self.assertIn("already staged but not in FILES: c.txt", err)
+
+    def test_conflict_with_main_names_the_files(self) -> None:
+        (self.tree / "b.md").write_text("body\n")
+        self.edit()
+        (self.main / "a.txt").write_text("three\n")
+        git(self.main, "commit", "-qam", "main side")
+        git(self.main, "push", "-q", "origin", "HEAD:main")
+        code, err = self.ready("--body-file", "b.md", "--files", "a.txt b.md")
+        self.assertEqual(code, 1)
+        self.assertIn("conflicts in: a.txt", err)
+
+    def test_gh_runs_only_the_allowed_commands(self) -> None:
+        with self.assertRaises(SHIP.ShipError):
+            SHIP.gh(self.tree, "pr", "merge", "5")
+        with self.assertRaises(SHIP.ShipError):
+            SHIP.gh(self.tree, "pr", "edit", "5", "--title", "x")
+
+    def test_wt2_refuses_a_subagent_worktree_and_a_bad_topic(self) -> None:
+        agent = self.main / ".claude/worktrees/agent-a0123456789abcdef"
+        git(self.main, "worktree", "add", "-q", "-b", "agent/claude/zz", str(agent), "origin/main")
+        os.chdir(agent)
+        with self.assertRaisesRegex(SHIP.ShipError, "subagent's own worktree"):
+            SHIP.make_worktree("new-topic", "claude")
+        os.chdir(self.main)
+        with self.assertRaisesRegex(SHIP.ShipError, "topic must be"):
+            SHIP.make_worktree("Bad Topic", "claude")
+        with self.assertRaisesRegex(SHIP.ShipError, "already exists"):
+            SHIP.make_worktree("topic", "claude")
+
+
+if __name__ == "__main__":
+    unittest.main()
