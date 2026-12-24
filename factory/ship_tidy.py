@@ -131,7 +131,7 @@ def remove(main: Path, tree: Tree) -> str:
     if tree.head and not on_remote:
         git(main, "update-ref", RESCUE + tree.branch, tree.head)
         saved = f"; unpushed commits saved as {RESCUE}{tree.branch}"
-    git(main, "worktree", "remove", "--force", "--force", str(tree.path))
+    git(main, "worktree", "remove", "--force", str(tree.path))
     git(main, "worktree", "prune")
     if git(main, "branch", "--list", tree.branch):
         git(main, "branch", "-D", tree.branch)
