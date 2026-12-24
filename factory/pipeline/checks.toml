@@ -30,7 +30,6 @@
 #   reads_all   why the script reads every tracked file: only then may quiet_inputs hold "**/*" (public-text)
 #   runs_in     the one place the step runs (owner 12-20 Q4): hook, ready, ci or land; default ci. check.sh, CI's
 #               guards and make land's merged-tree guards take ci steps only; "ready" is make ready's own
-#               (factory/agent/ready_tools.py LIGHT)
 #   notice      a ratchet (owner 12-20 Q5): exit 1 prints the findings as a notice (a ::warning in CI) and passes;
 #               exit 2 or a traceback still fails. ci steps only
 # Every path is from the repo root and names a tracked file or folder, or a map node marked "local". Inputs and

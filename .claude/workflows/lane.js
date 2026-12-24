@@ -193,23 +193,18 @@ const INFLIGHT = `- In flight elsewhere: before the first edit run make inflight
 const NO_REVIEW = `- Review: this workflow reviews the PR after you return and runs a finding-verifier per finding. Do not run /code-review or make triage, even when the brief or your agent file asks for a review ("high review" sets the workflow's review depth). If you ran a review anyway, return every finding it gave in review_findings, verified or not.`
 
 // why: lane briefs carry the rulings that apply to the lane, not all of them (repo-trim R1, D1). A workflow script
-// cannot run commands, so the lead pastes make rules' output as `rules`; without it the brief names the command for
-// the lane's `domain` or `files`.
-const shellWord = (s) => String(s).replace(/[^\w./@+-]/g, '')
+// cannot run commands, so the lead pastes the lane's rulings as `rules`; without it the brief names wiki/rulings.toml.
 const RULES = (l) => {
   const text = String(l.rules || '').trim()
-  if (text) return `- Rulings for this lane (make rules; wiki/rulings.toml holds each row's enforcer and gap):\n${text}`
-  const files = (l.files || []).map(shellWord).filter(Boolean)
-  const how = l.domain ? `make rules DOMAIN=${shellWord(l.domain)}`
-    : files.length ? `make rules FILE="${files.join(' ')}"` : 'make rules FILE="<each path you will change>"'
-  return `- Rulings for this lane: before the first edit run ${how} in your worktree. It prints the active rulings that apply; follow them.`
+  if (text) return `- Rulings for this lane (wiki/rulings.toml holds each row's enforcer and gap):\n${text}`
+  return `- Rulings for this lane: before the first edit read the active rows of wiki/rulings.toml whose scope covers the files you will change; follow them.`
 }
 
 // isolation: 'worktree' gives the agent a harness worktree (.claude/worktrees/wf_<run>-<n>, branch worktree-wf_<run>-<n>)
 // whose isolation guard refuses commands in any other folder, and make wt there takes the agent/claude/<topic> branch
 // make ready renames to (lane P-L49). An agent can still start in the main checkout, so the prompt names both cases.
-// A fix agent ships with make ready PR=N, which keeps the branch and pushes to the PR's head (ready.py check_place
-// keep=), so its prompt passes the PR and says that instead of the rename.
+// A fix agent ships with make ready PR=N, which keeps the branch and pushes to the PR's head (factory/ship.py
+// ready2), so its prompt passes the PR and says that instead of the rename.
 const SHIP_BRANCH = (topic, pr) => pr
   ? `make ready PR=${pr} keeps your branch as it is and pushes to PR #${pr}'s head branch; add no TOPIC=, BRANCH= or ETA=.`
   : `make ready renames the worktree-wf_ branch to agent/claude/<your worktree folder>.`

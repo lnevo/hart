@@ -1,6 +1,6 @@
 # Who works on what and how the repo is doing: orient, inflight, capacity, housekeeping, measures.
 # The top-level Makefile includes this file and holds the shared variables (PY, sh_arg, ready_arg).
-.PHONY: job jobs status-preview capacity orient inflight whois skill-usage launch-log budget-forecast usage api-pace
+.PHONY: job jobs status-preview capacity orient inflight whois launch-log budget-forecast usage api-pace
 
 .PHONY: housekeeping session-watch inbox-wait handoff-send handoff-status
 housekeeping:  ## Worktree sweep, progress prune and merged local branches deleted (git branch -d), then the lane-row reconcile (its failure does not change the exit code) and the owner alarms (main red twice, portal stale, a worktree kept over 24 h); DRY=1 names them only. The launchd agent runs it hourly
@@ -18,9 +18,6 @@ handoff-send:  ## File the hand-off text for the successor session (the SessionS
 
 handoff-status:  ## Whether the hand-off for session TO is waiting or read, and whether that session is live: make handoff-status TO=<session name>
 	@$(PY) factory/agent/handoff.py status --to "$$TO"
-
-skill-usage:  ## How often each repo skill was loaded in the last 30 days, from the session transcripts: make skill-usage [DAYS=90]
-	@$(PY) factory/agent/skill_usage.py --days $${DAYS:-30}
 
 
 ux-measure:  ## Website UX areas scored by fixed rules (rubric ux-5, factory/agent/ux_rubric_5.toml, written to ux5-*.json: the eight measured areas and Facts sourced and Value to readers from the facts register, factory/agent/ux_facts.py) on the slices' pages of the live site, headless Chrome; Chrome measurements cached by commit and the served pages in ~/.cache/hart/ux-measure, links checked each run (the last line names the file): make ux-measure [COMMIT=HEAD] [BASE=url] [PAGES="/a/ /b/"] [FRESH=1] [JSON=1] [RUBRIC=ux-1] (ux-6: factory/agent/ux_rubric_6.toml, Facts sourced weighted by source tier, written to ux6-*.json; ux-2: factory/agent/ux_rubric_2.toml, written to ux2-*.json; ux-1: the earlier rules of factory/agent/ux_rubric.toml, written to ux-*.json); [LOCAL=1]; without BASE, when the Mac is busy (its heavy slot is taken, or the load is over HART_BUSY_LOAD, default the core count) and a Windows slot is free, a checkout with no uncommitted or untracked files runs it on the Windows box, pushed or not, and the result JSON is written into the Mac's cache under the same name (factory/agent/ux_remote.py); LOCAL=1 or BASE keeps it on the Mac
@@ -58,7 +55,6 @@ whois:  ## Who owns or reads a path: claims, worktrees and open PRs on it, the p
 	@$(if $(value FILE),:,echo 'make whois: set FILE=<path>' >&2; exit 2)
 	@$(PY) factory/repo/whois.py $(call sh_arg,FILE) $(if $(value OFFLINE),--offline)
 
-rules: ; @$(PY) factory/agent/rules.py  ## The active rulings that apply (wiki/rulings.toml): make rules [FILE="<path> ..."] [DOMAIN=<id or name, e.g. layout, site>] [ALL=1 (dormant rows as ids)]; with neither, the global and session rows
 trim-score:  ## The repo-trim definition of done (wiki/projects/repo-trim.md): each criterion's value today and its target, from the repo and ~/.cache/hart/trim/t0/
 	@$(PY) factory/audit/trim_score.py
 

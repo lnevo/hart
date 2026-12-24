@@ -311,8 +311,8 @@ jobs:
           pip install --disable-pip-version-check "$pin"
       - id: guards
         run: bash factory/ci/guards.sh
-      # make land runs the guards on the PR merged with main only when no run passed them on that same merged tree
-      # (owner 12-20 Q4; factory/agent/land_conflict.py guards_passed reads this artifact). A fork's run uploads none.
+      # The guards run on the PR merged with main only when no run passed them on that same merged tree
+      # (owner 12-20 Q4). A fork's run uploads none.
       - name: The tree the guards passed
         id: guarded
         if: success() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository

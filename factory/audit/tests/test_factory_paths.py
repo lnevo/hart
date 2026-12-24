@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -15,7 +14,6 @@ import hartlib.root  # noqa: E402
 ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("factory/pipeline", "factory/agent")
 import manifest_base  # noqa: E402
-import ready_overlap  # noqa: E402
 import takeover_ship  # noqa: E402
 
 
@@ -31,16 +29,6 @@ class ManifestBase(unittest.TestCase):
 
     def test_the_map_builder_loads_from_factory_repo(self) -> None:
         self.assertEqual(loaded_from(manifest_base.pipeline_map()), ROOT / "factory/repo/build_pipeline_map.py")
-
-
-class ReadyOverlap(unittest.TestCase):
-    def test_the_overlap_check_loads_orient_overlap_from_factory_repo(self) -> None:
-        def gh(args):
-            return subprocess.CompletedProcess(list(args), 0, "[]", "")
-
-        found, notes = ready_overlap.overlap_lines(ROOT, [], "agent/claude/none", gh, ROOT)
-        self.assertEqual((found, notes), ([], []))
-        self.assertEqual(loaded_from(sys.modules["orient_overlap"]), ROOT / "factory/repo/orient_overlap.py")
 
 
 class TakeoverShip(unittest.TestCase):

@@ -230,7 +230,7 @@ def plan(
         return Plan(False, lines=["GitHub not read: nothing closed"])
     rp, out = replay(evs, now, prs), Plan(True)
     for d in rp.drafts.values():
-        # why: the dependabot lane opens and ends by its own weekly rule (close_rules.dependabot)
+        # why: the dependabot lane opens and ends by its own rule (close_rules.DEPENDABOT_ID)
         if d.open and d.project != close_rules.DEPENDABOT_ID:
             add_row(out, d.row(), prs, trees, now)
         elif not d.open:

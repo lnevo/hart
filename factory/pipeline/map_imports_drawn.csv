@@ -21,14 +21,8 @@ docs/wiring/scripts/lcos_route_rules.py,docs/wiring/scripts/lcos_head_rules.py
 docs/wiring/scripts/lcos_setup.py,docs/wiring/scripts/lcos_head_rules.py
 docs/wiring/scripts/lcos_sheets_data.py,docs/wiring/scripts/lcos_head_rules.py
 factory/agent/events.py,factory/agent/worktree_events.py
-factory/agent/land_wait.py,factory/agent/land.py
 factory/agent/progress_keep.py,factory/agent/worktrees.py
 factory/agent/quiet_log.py,factory/agent/housekeeping.py
-factory/agent/quiet_log.py,factory/agent/ready.py
-factory/agent/ready_github.py,factory/agent/ready.py
-factory/agent/ready_overlap.py,factory/agent/ready.py
-factory/agent/ready_text.py,factory/agent/ready.py
-factory/agent/ready_tools.py,factory/agent/ready.py
 factory/agent/worktree_batch.py,factory/agent/worktrees.py
 factory/agent/worktree_busy.py,factory/agent/worktree_sweep_types.py
 factory/agent/worktree_busy.py,factory/agent/worktrees.py

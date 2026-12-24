@@ -433,7 +433,7 @@ class ActNotText(unittest.TestCase):
     def test_a_checkout_in_a_separate_clone_passes_from_the_main_checkout(self) -> None:
         # why: 12-20 22:32, a git checkout inside a fresh clone was blocked because the shell's cwd was ~/hart
         os.makedirs(os.path.join(self.repo, "factory", "agent"))
-        Path(self.repo, "factory/agent/worktrees.py").write_text("# marker\n", encoding="utf-8")
+        Path(self.repo, "factory/ship.py").write_text("# marker\n", encoding="utf-8")
         clone = os.path.join(self.repo, "..", "clone")
         command = f'D="{clone}"; git clone -q {self.repo} "$D"; cd "$D" && git fetch -q {self.repo} main:fold'
         self.assertEqual(run(MAIN_GUARD, command + " && git checkout -q fold", self.repo).returncode, 0)

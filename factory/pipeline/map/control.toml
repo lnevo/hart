@@ -366,12 +366,9 @@ links = [
   { to = "jmri/layouts/hart/scripts/speedmatch/speedmatch.py", label = "make speedmatch" },
   { to = "factory/agent/worktrees.py", label = "make wt" },
   { to = "factory/repo/agent_launch_count.py", label = "~/.claude/projects transcripts" },
-  { to = "factory/agent/ready.py", label = "make ready" },
-  { to = "factory/agent/sync_main.py", label = "make sync-main" },
   { to = "factory/agent/events.py", label = "make note" },
   { to = "factory/agent/decisions.py", label = "make answer" },
   { to = "factory/agent/decisions_ask.py", label = "make ask, make ask-context" },
-  { to = "factory/agent/land.py", label = "make land" },
   { to = "factory/agent/triage.py", label = "make triage" },
   { to = "factory/agent/housekeeping.py", label = "make housekeeping (cron, hourly)" },
   { to = "tools/hosts/mac/mumble/mumble.sh", label = "remote dispatcher voice server" },
@@ -457,7 +454,6 @@ links = [
   { to = "tools/hosts/sync_hart_package.sh", label = "ship list" },
   { to = "tools/hosts/live_paths.py", label = "reads" },
   { to = "factory/ci/changed_kind.py", label = "shipped paths" },
-  { to = "factory/agent/land.py", label = "ships line" },
 ]
 
 [[node]]

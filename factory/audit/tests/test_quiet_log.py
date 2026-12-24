@@ -2,14 +2,10 @@
 
 from __future__ import annotations
 
-import contextlib
-import io
-import os
 import sys
 import tempfile
 import unittest
 from pathlib import Path
-from typing import Any
 from unittest import mock
 
 sys.path[:0] = [
@@ -20,7 +16,6 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("factory/agent", "factory/audit/tests")
 import housekeeping  # noqa: E402
 import quiet_log as Q  # noqa: E402
-from ready_case import R  # noqa: E402
 
 SWEEP = [
     "worktree sweep: 6 line(s)",
@@ -183,56 +178,6 @@ class Report(unittest.TestCase):
             self.assertEqual(log.read_text(encoding="utf-8").splitlines(), ORIENT)
         self.assertEqual(log.name, "orient-wt-one.log")
         self.assertEqual(out[-1], f"full report: {log}")
-
-
-class Ready(unittest.TestCase):
-    def setUp(self) -> None:
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.logs = Path(tmp.name)
-        env = mock.patch.dict(os.environ, {Q.LOG_ENV: tmp.name})
-        env.start()
-        self.addCleanup(env.stop)
-
-    def run_main(self, *argv: str) -> tuple[int, str]:
-        def fake_ready(_repo: Path, _req: Any, tools: Any) -> Any:
-            tools.note("manifest: python3 factory/pipeline/manifest.py check")
-            tools.say("Overlap: a.py also changed in PR #9")
-            return R.Shipped(5, "https://example.invalid/pull/5", "a" * 40, None, "GitHub gate: docs only")
-
-        with mock.patch.object(R, "ready", fake_ready), contextlib.redirect_stdout(io.StringIO()) as out:
-            code = R.main(list(argv))
-        return code, out.getvalue()
-
-    def test_the_default_prints_the_result_lines_and_the_log(self) -> None:
-        code, out = self.run_main("--body", "b")
-        self.assertEqual(code, 0)
-        log = Q.log_path("ready", Path.cwd().name)
-        progress = [
-            line for line in out.splitlines() if line.startswith("progress: ")
-        ]  # why: P1's live progress lines; their ETA depends on past runs
-        self.assertTrue(
-            progress and progress[0].startswith("progress: make ready step 1 of 8 (0%): start; ETA "), progress
-        )
-        self.assertEqual(
-            [line for line in out.splitlines() if not line.startswith("progress: ")],
-            [
-                "Overlap: a.py also changed in PR #9",
-                "PR #5 https://example.invalid/pull/5",
-                f"head {'a' * 40}",
-                "gate GitHub gate: docs only",
-                "remote log (none: no make remote run)",
-                f"full log: {log}",
-            ],
-        )
-        self.assertIn("manifest: python3 factory/pipeline/manifest.py check", log.read_text(encoding="utf-8"))
-
-    def test_verbose_prints_the_step_lines_too(self) -> None:
-        _, out = self.run_main("--body", "b", "--verbose")
-        lines = [
-            line for line in out.splitlines() if not line.startswith("progress: ")
-        ]  # why: P1's progress lines come first
-        self.assertEqual(lines[0], "manifest: python3 factory/pipeline/manifest.py check")
 
 
 if __name__ == "__main__":

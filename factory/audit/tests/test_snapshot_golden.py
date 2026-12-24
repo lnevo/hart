@@ -1,4 +1,4 @@
-"""The golden contract: comparator kinds, the cache and make ready's gate, Lane G0 of wiki/projects/repo-trim.md."""
+"""The golden contract: comparator kinds, the cache and the gate, Lane G0 of wiki/projects/repo-trim.md."""
 
 from __future__ import annotations
 
@@ -25,8 +25,6 @@ hartlib.root.use("factory/pipeline", "factory/agent", "factory/audit/tests")
 import snapshot_outputs as S  # noqa: E402
 import snapshot_golden as G  # noqa: E402
 import golden_counts as GC  # noqa: E402
-import ready_tools  # noqa: E402
-from ready_case import R, ReadyCase  # noqa: E402
 from repo_template import shared  # noqa: E402
 
 FAKE_STRUCTURE = """
@@ -587,75 +585,6 @@ class StepRowsTest(unittest.TestCase):
             [r[1:6] for r in rows],
         )
         self.assertEqual(["commit=cccccccccccc", "host=mac"], rows[0][10].split())
-
-
-class ReadyGateTest(unittest.TestCase):
-    def changed(self, *paths: str) -> Any:
-        # why: default_golden reads the real HART contract; the diff and the base's golden.toml are planted
-        return mock.patch.multiple(
-            G, has_contract=mock.Mock(return_value=True), changed_files=mock.Mock(return_value=paths)
-        )
-
-    def test_a_trim_pr_that_differs_stops_make_ready_naming_file_and_kind(self) -> None:
-        done = subprocess.CompletedProcess([], 1, "changed outputs/www/data/x.json (bytes)\n", "")
-        with (
-            mock.patch.object(ready_tools, "load", return_value=G),
-            self.changed("jmri/x"),
-            mock.patch.object(ready_tools.subprocess, "run", return_value=done) as run,
-        ):
-            with self.assertRaisesRegex(ready_tools.ReadyError, r"changed outputs/www/data/x.json \(bytes\)"):
-                ready_tools.default_golden(ROOT, "b" * 40, lambda _l: None)
-        self.assertEqual([*ready_tools.GOLDEN_GATE, "b" * 40], run.call_args.args[0])
-
-    def test_a_pr_no_build_reads_takes_no_heavy_slot_and_says_the_prefix_once(self) -> None:
-        said: list[str] = []
-        with (
-            mock.patch.object(ready_tools, "load", return_value=G),
-            self.changed("wiki/projects/repo-trim.md"),
-            mock.patch.object(ready_tools.subprocess, "run", side_effect=AssertionError("took the heavy slot")),
-        ):
-            ready_tools.default_golden(ROOT, "b" * 40, said.append)
-        self.assertEqual([G.SKIPPED], said)
-        self.assertEqual(1, said[0].count("golden contract:"))
-
-    def test_a_base_without_the_contract_takes_no_heavy_slot(self) -> None:
-        said: list[str] = []
-        with (
-            mock.patch.object(ready_tools, "load", return_value=G),
-            self.changed("jmri/x"),
-            mock.patch.object(G, "has_contract", return_value=False),
-            mock.patch.object(ready_tools.subprocess, "run", side_effect=AssertionError("took the heavy slot")),
-        ):
-            ready_tools.default_golden(ROOT, "b" * 40, said.append)
-        self.assertEqual(
-            [f"golden contract: skipped, the base {'b' * 12} has no {S.GOLDEN_TOML} (the PR that adds it)"], said
-        )
-
-    def test_a_failed_skip_test_runs_the_gate(self) -> None:
-        done = subprocess.CompletedProcess([], 0, "golden contract: the outputs equal the base's\n", "")
-        with (
-            mock.patch.object(ready_tools, "load", return_value=G),
-            self.changed("jmri/x"),
-            mock.patch.object(G, "has_contract", side_effect=S.SnapshotError("no such commit")),
-            mock.patch.object(ready_tools.subprocess, "run", return_value=done) as run,
-        ):
-            ready_tools.default_golden(ROOT, "b" * 40, lambda _l: None)
-        self.assertEqual([*ready_tools.GOLDEN_GATE, "b" * 40], run.call_args.args[0])
-
-
-class ReadyShipTest(ReadyCase):
-    def test_make_ready_gives_the_gate_the_merge_base_and_a_difference_stops_the_push(self) -> None:
-        seen: list[str] = []
-
-        def planted(repo: Path, base: str, say: Any) -> None:
-            seen.append(base)
-            raise R.ReadyError("golden contract: changed outputs/out.txt (bytes)")
-
-        self.change()
-        with self.assertRaisesRegex(R.ReadyError, r"changed outputs/out.txt \(bytes\)"):
-            self.ship(golden=planted)
-        self.assertEqual([git(self.main, "rev-parse", "origin/main")], seen)
-        self.assertEqual("", git(self.wt, "ls-remote", "--heads", "origin", "agent/claude/topic"))
 
 
 if __name__ == "__main__":

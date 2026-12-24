@@ -147,13 +147,9 @@ def c1(f: Facts) -> Criterion:
     glob_all = sum(scopes(r) == ["all"] for r in active)
     per = {d.id: glob_all + sum(d.id in touched[id(r)] for r in glob_rows) for d in f.man.domains}
     worst = max(per, key=lambda d: per[d], default="")
-    # why: the Makefile includes one file per domain from factory/mk/ (lane CM-5c); make rules is in factory/mk/status.mk
-    make_text = "".join(f.text(p) for p in ("Makefile", *sorted(p for p in f.tracked if p.startswith("factory/mk/"))))
-    has_rules = re.search(r"^rules:", make_text, re.M) is not None
     items = [
         Item("active rows scoped all", str(glob_all), "<= 4 (from 30)"),
         Item("scope globs that cross domains", str(crossing), "0"),
-        Item("make rules", "yes" if has_rules else "no", "yes, with a test, feeding lane briefs"),
         Item("rows a one-domain task prints (most)", f"{per.get(worst, 0)} ({worst})", "<= 12"),
     ]
     return Criterion(1, "Rules", tuple(items))

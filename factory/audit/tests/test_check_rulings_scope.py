@@ -1,9 +1,6 @@
 from __future__ import annotations
 
 import io
-import os
-import shutil
-import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -17,7 +14,6 @@ import hartlib.root  # noqa: E402
 ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("factory/audit", "factory/audit/tests", "factory/agent")
 import check_rulings as CR  # noqa: E402
-import rules  # noqa: E402
 from test_check_rulings import ROW, Repo, git  # noqa: E402
 
 
@@ -112,89 +108,6 @@ class Dormant(Repo):
         self.assertIn('R1: state is "dormant" or left out', found)
 
 
-class MakeRules(Repo):
-    def setUp(self) -> None:
-        super().setUp()
-        self.write("factory/a.py", "x = 1\n")
-        self.write(
-            CR.REGISTRY,
-            ruling("R1", '"all"', "safety")
-            + ruling("R2", '"all"', "safety", extra='state = "dormant"\n')
-            + ruling("R3", '"session"')
-            + ruling("R4", '["docs/**"]')
-            + ruling("R5", '["docs/**"]', extra='state = "dormant"\n')
-            + ruling("R6", '["factory/**"]'),
-        )
-        git(self.root, "add", ".")
-
-    def run_rules(self, *argv: str) -> tuple[int, list[str]]:
-        out = io.StringIO()
-        code = rules.main(list(argv), out, self.root, self.root)
-        return code, out.getvalue().splitlines()
-
-    def ids(self, lines: list[str]) -> list[str]:
-        return [line.split(" ")[1] for line in lines if line.startswith("- ")]
-
-    def test_a_domain_gets_the_active_global_rows_and_its_own(self) -> None:
-        code, lines = self.run_rules("--domain", "wiring")
-        self.assertEqual((0, ["R1", "R3", "R4"]), (code, self.ids(lines)))
-        self.assertTrue(lines[0].startswith("Rulings for DOMAIN=wiring: 3 active"), lines[0])
-        self.assertFalse(any(line.startswith("Dormant") for line in lines))
-
-    def test_a_domain_by_its_label_name(self) -> None:
-        self.assertEqual(["R1", "R3", "R6"], self.ids(self.run_rules("--domain", "Factory")[1]))
-
-    def test_all_adds_the_dormant_ids_that_apply(self) -> None:
-        _, lines = self.run_rules("--domain", "wiring", "--all")
-        self.assertEqual("Dormant (an enforcer or carried_by holds them): R2 R5", lines[-1])
-
-    def test_a_file_or_a_folder_matches_the_globs(self) -> None:
-        self.assertEqual(["R1", "R3", "R4"], self.ids(self.run_rules("--file", "docs/page.md")[1]))
-        self.assertEqual(["R1", "R3", "R6"], self.ids(self.run_rules("--file", "factory/")[1]))
-        both = self.run_rules("--file", "docs", "--file", "factory/new.py")[1]
-        self.assertEqual(["R1", "R3", "R4", "R6"], self.ids(both))
-
-    def test_neither_gives_the_global_and_session_rows(self) -> None:
-        self.assertEqual(["R1", "R3"], self.ids(self.run_rules()[1]))
-
-    def test_make_variables_come_through_the_environment(self) -> None:
-        out = io.StringIO()
-        with (
-            mock.patch.dict(os.environ, {"FILE": "docs/page.md factory/a.py", "DOMAIN": "", "ALL": "1"}),
-            mock.patch.object(sys, "argv", ["rules.py"]),
-        ):
-            self.assertEqual(0, rules.main(None, out, self.root, self.root))
-        lines = out.getvalue().splitlines()
-        self.assertEqual(["R1", "R3", "R4", "R6"], self.ids(lines))
-        self.assertTrue(lines[-1].endswith("R2 R5"), lines[-1])
-
-    def test_an_unknown_domain_stops_with_two_naming_the_ids(self) -> None:
-        err = io.StringIO()
-        with mock.patch.object(sys, "stderr", err):
-            self.assertEqual(2, self.run_rules("--domain", "nope")[0])
-        self.assertIn("one of wiring, agents", err.getvalue())
-
-    def test_session_rows_print_with_a_file_or_a_domain_too(self) -> None:
-        for argv in (("--file", "docs/page.md"), ("--domain", "wiring"), ()):
-            with self.subTest(argv=argv):
-                self.assertIn("R3", self.ids(self.run_rules(*argv)[1]))
-
-    def test_file_paths_are_made_relative_to_the_repo(self) -> None:
-        for given in (str(self.root / "docs/page.md"), "./docs/page.md", "docs/x/../page.md", "docs/page.md/"):
-            with self.subTest(given=given):
-                lines = self.run_rules("--file", given)[1]
-                self.assertEqual(["R1", "R3", "R4"], self.ids(lines))
-                self.assertTrue(lines[0].startswith("Rulings for FILE=docs/page.md:"), lines[0])
-
-    def test_a_path_outside_or_untracked_is_named_on_stderr(self) -> None:
-        err = io.StringIO()
-        with mock.patch.object(sys, "stderr", err):
-            code, lines = self.run_rules("--file", "/elsewhere/x.md", "--file", "docs/new.md")
-        self.assertEqual((0, ["R1", "R3", "R4"]), (code, self.ids(lines)))
-        self.assertIn("FILE /elsewhere/x.md is outside the repo or is its root; skipped", err.getvalue())
-        self.assertIn("FILE docs/new.md matches no tracked path", err.getvalue())
-
-
 class Submodules(Repo):
     def setUp(self) -> None:
         super().setUp()
@@ -209,12 +122,6 @@ class Submodules(Repo):
         self.assertEqual(set(), where.of("external/other/**"))
         self.assertTrue(where.known("external/sub/lcos/a.c"))
         self.assertFalse(where.known("external/subway"))
-
-    def test_make_rules_matches_a_file_inside_a_submodule(self) -> None:
-        self.write(CR.REGISTRY, ruling("R1", '["external/sub/**"]'))
-        out = io.StringIO()
-        self.assertEqual(0, rules.main(["--file", "external/sub/lcos/a.c"], out, self.root, self.root))
-        self.assertIn("- R1 (owner)", out.getvalue())
 
 
 class ScopeDrift(Repo):
@@ -245,20 +152,6 @@ class ScopeDrift(Repo):
         ):
             self.assertEqual(0, CR.main())
         self.assertIn("WARN R1: scope glob docs/only.md matches no tracked file", out.getvalue())
-
-
-class RealRegistry(unittest.TestCase):
-    @unittest.skipUnless(shutil.which("make"), "make is not installed")
-    def test_make_rules_prints_a_domain_and_its_dormant_ids(self) -> None:
-        done = subprocess.run(
-            ["make", "-s", "rules", "DOMAIN=layout", "ALL=1"], cwd=ROOT, capture_output=True, text=True, timeout=120
-        )
-        self.assertEqual(0, done.returncode, done.stderr)
-        lines = done.stdout.splitlines()
-        self.assertTrue(lines[0].startswith("Rulings for DOMAIN=layout:"), lines[0])
-        self.assertIn("- R74 (safety):", done.stdout)
-        self.assertTrue(lines[-1].startswith("Dormant"), lines[-1])
-        self.assertNotIn("- R3 ", done.stdout)
 
 
 if __name__ == "__main__":
