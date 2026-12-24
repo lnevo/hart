@@ -551,7 +551,6 @@ links = [
   { to = "tools/hosts/run_panelpro_roundtrip.sh", label = "loads", side = "check" },
   { to = "tools/hosts/sandbox/panel_snapshot.sh", label = "a checkout's tables.xml" },
   { to = "jmri/layouts/hart/scripts/speedmatch/make_job.py", label = "block sensors for --guard default" },
-  { to = ".claude/hooks/check_after_edit.py", label = "after an edit", side = "check" },
   { to = "tools/signal_twin/twin_tables.py", label = "tables master" },
 ]
 

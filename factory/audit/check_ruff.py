@@ -2,7 +2,7 @@
 """Ruff over the repo's Python: the lint rules ruff.toml selects, and `ruff format --check` on the CPython files.
 
     python3 factory/audit/check_ruff.py               every .py file ruff.toml does not exclude, and lint_ratchet.py
-    python3 factory/audit/check_ruff.py FILE...       those files (.claude/hooks/check_after_edit.py names the edited one)
+    python3 factory/audit/check_ruff.py FILE...       those files
     python3 factory/audit/check_ruff.py --fix FILE... ruff format, the safe fixes of FIX_RULES, ruff format, on them
 
 ruff.toml holds the rules, excludes and Jython ignores; the format check and --fix cover python_scope.cpython_files.

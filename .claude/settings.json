@@ -25,12 +25,10 @@
       "Bash(make deploy-status *)",
       "Bash(python3 jmri/build/schematic/check_approved.py)",
       "Bash(python3 jmri/build/schematic/check_approved.py --check)",
-      "Bash(python3 factory/repo/pipeline_query.py *)",
       "Bash(/Users/lnevo/.cache/hart/venv-3.15/bin/python factory/audit/check_ai_speak.py)",
       "Bash(/Users/lnevo/.cache/hart/venv-3.15/bin/python factory/audit/check_ai_speak.py *)",
       "Bash(/Users/lnevo/.cache/hart/venv-3.15/bin/python jmri/build/schematic/check_approved.py)",
       "Bash(/Users/lnevo/.cache/hart/venv-3.15/bin/python jmri/build/schematic/check_approved.py --check)",
-      "Bash(/Users/lnevo/.cache/hart/venv-3.15/bin/python factory/repo/pipeline_query.py *)",
       "Bash(make orient)",
       "Bash(git fetch)",
       "Bash(git fetch origin)",
@@ -69,16 +67,6 @@
         ]
       },
       {
-        "matcher": "Agent|Task",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "\"$CLAUDE_PROJECT_DIR/.claude/hooks/run_hook.sh\" brief_check.py",
-            "timeout": 10
-          }
-        ]
-      },
-      {
         "hooks": [
           {
             "type": "command",
@@ -89,15 +77,6 @@
       }
     ],
     "PostToolUse": [
-      {
-        "matcher": "Edit|Write|MultiEdit",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "\"$CLAUDE_PROJECT_DIR/.claude/hooks/run_hook.sh\" check_after_edit.py"
-          }
-        ]
-      },
       {
         "matcher": "Bash",
         "hooks": [

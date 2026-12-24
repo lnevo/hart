@@ -36,7 +36,7 @@ pypdf==7.3.1
 # Website helix page
 Markdown==3.11.4
 
-# ruff lint and format (ruff.toml): factory/audit/check_ruff.py in factory/check.sh and the edit hook.
+# ruff lint and format (ruff.toml): factory/audit/check_ruff.py in factory/check.sh.
 # CI and tools/hosts/win_run.sh install this exact pin.
 ruff==0.17.6
 

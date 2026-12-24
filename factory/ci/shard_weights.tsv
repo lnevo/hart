@@ -137,9 +137,7 @@ unit-guards test_golden_main_reuse	2
 unit-guards test_golden_renames	3
 unit-guards test_golden_warm	4
 unit-guards test_guards	3
-unit-guards test_guards_after_edit	1
 unit-guards test_guards_block_log	4
-unit-guards test_guards_brief_check	0
 unit-guards test_guards_clear_self	2
 unit-guards test_guards_edit_progress	0
 unit-guards test_guards_hook_git	0

@@ -38,6 +38,14 @@ def setUpModule() -> None:
         unittest.addModuleCleanup(p.stop)
 
 
+def around(now: datetime) -> contextlib.ExitStack:
+    # why: tests on the real clock (file mtimes, main()) need the reserve over and the deadline ahead of now, not the pinned 12-24
+    stack = contextlib.ExitStack()
+    for name, at in (("RESERVE_UNTIL", now - timedelta(days=1)), ("USE_ALL_BY", now + timedelta(days=1))):
+        stack.enter_context(patch.object(budget_forecast, name, at.replace(tzinfo=None).isoformat(timespec="minutes")))
+    return stack
+
+
 def end(at: datetime, cost: float | None, pool: str = "api") -> launch_log.End:
     return launch_log.End(at, pool, 5.0, "L2", "job", cost, 1, 1, "ok")
 
@@ -365,7 +373,7 @@ class Queue(unittest.TestCase):
         (launched / "01-x.json").write_text(json.dumps({"name": "mine", "budget": 1.0}))
         env = {"HART_API_BALANCE": str(self.base / "bal.toml"), "HART_LAUNCH_LOG": str(self.base / "log.tsv"),
                "HART_API_JOBS_DIR": str(self.base)}  # fmt: skip
-        with patch.dict(os.environ, env):
+        with patch.dict(os.environ, env), around(now):
             budget_forecast.save_balance(budget_forecast.balance_path(), api_pace.Reading(61.91, now))
             refused = api_pace.check_launch(1.0, 8.0, "hand", now, False)
             self.assertEqual(refused.action, api_pace.REFUSE)
@@ -395,7 +403,7 @@ class Queue(unittest.TestCase):
         )
         env = {"HART_API_BALANCE": str(self.base / "bal.toml"), "HART_LAUNCH_LOG": str(self.base / "log.tsv"),
                "HART_API_JOBS_DIR": str(self.base)}  # fmt: skip
-        with patch.dict(os.environ, env):
+        with patch.dict(os.environ, env), around(now):
             budget_forecast.save_balance(budget_forecast.balance_path(), api_pace.Reading(40.0, now))
             refused = api_pace.check_launch(10.0, 200.0, "hand", now, False)
             self.assertEqual(refused.action, api_pace.REFUSE)
@@ -708,7 +716,7 @@ class AfterAndHold(unittest.TestCase):
                "HART_API_JOBS_DIR": str(self.base)}  # fmt: skip
         now = datetime.now().astimezone()
         stand_in = deps(self.launcher)
-        with patch.dict(os.environ, env), patch.object(api_pace, "Deps", lambda: stand_in):
+        with patch.dict(os.environ, env), patch.object(api_pace, "Deps", lambda: stand_in), around(now):
             budget_forecast.save_balance(budget_forecast.balance_path(), api_pace.Reading(61.91, now))
             with contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(api_pace.main(["--tick"]), 0)
