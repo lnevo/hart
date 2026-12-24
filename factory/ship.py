@@ -21,10 +21,12 @@ sys.path[:0] = [str(p / "tools/hartlib/src") for p in HERE.parents if (p / "tool
     :1
 ] or sys.exit(f"no tools/hartlib/src above {__file__}")
 sys.path.insert(0, str(HERE / "pipeline"))
+sys.path.insert(0, str(HERE))
 from hartlib.core.paths import main_checkout  # noqa: E402
 import timing_rows  # noqa: E402
+import ship_merge  # noqa: E402
+from ship_base import PY, ShipError, gh, git, job_line, paths, run, say  # noqa: E402,F401
 
-PY = sys.executable
 HOPS_PY = "ops/hart-ops/.venv/bin/python"  # check.sh's {python}: pypdf for the PDFs is in this venv only
 BRANCH = re.compile(r"agent/claude/[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*")
 ISOLATION = re.compile(r"worktree-agent-[A-Za-z0-9]+")
@@ -53,7 +55,6 @@ SESSION_ENV, ATTRIBUTION_ENV = "CLAUDE_CODE_BRIDGE_SESSION_ID", "HART_READY_ATTR
 SESSION_ID = re.compile(r"session_[A-Za-z0-9]+")
 TRAILER = re.compile(r"([A-Za-z][A-Za-z-]*):\s")
 HART_LOCK, AGENT_LOCK, WAS = "hart:", "claude agent", "; was: "  # worktree_busy.py's texts
-GH_ALLOWED = {("pr", "view"), ("pr", "create"), ("pr", "edit"), ("pr", "list")}
 GOLDEN_GATE = (
     PY,
     "factory/agent/capacity.py",
@@ -66,53 +67,49 @@ GOLDEN_GATE = (
     "--base",
 )
 PORTAL = ("env", "CHECK_GUARDS=elsewhere", "CHECK_ONLY=^portal( |$)", "./factory/check.sh")
-MAKE_VARS = frozenset(
-    "MAKEFLAGS MFLAGS MAKELEVEL MAKEOVERRIDES PR TITLE BODY_FILE FILES MSG MSG_FILE REPLACE_BODY TOPIC AGENT".split()
-)
-JOB_COLUMNS = ("id", "department", "owner", "state", "eta", "title", "pr", "updated")
-
-
-class ShipError(Exception):
-    pass
-
-
-def say(text: str) -> None:
-    print(text, flush=True)
-
-
-def run(repo: Path, *argv: str, env: dict[str, str] | None = None, timeout: float | None = 900) -> str:
-    # why: make puts its command-line values in the recipe's environment; the checks a step runs must not read them
-    env = env or {k: v for k, v in os.environ.items() if k not in MAKE_VARS}
-    try:
-        done = subprocess.run(argv, cwd=repo, capture_output=True, text=True, env=env, timeout=timeout)
-    except (OSError, subprocess.TimeoutExpired) as exc:
-        raise ShipError(f"{' '.join(argv[:3])} did not finish: {exc}") from exc
-    if done.returncode != 0:
-        raise ShipError(
-            f"{' '.join(argv[:3])} failed ({done.returncode}):\n{(done.stdout + done.stderr).strip()[-4000:]}"
-        )
-    return done.stdout.strip()
-
-
-def git(repo: Path, *args: str) -> str:
-    return run(repo, "git", *args, timeout=120)
-
-
-def paths(repo: Path, *args: str) -> list[str]:
-    return [p for p in run(repo, "git", *args, "-z", timeout=120).split("\0") if p]
-
-
-def gh(repo: Path, *args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
-    if tuple(args[:2]) not in GH_ALLOWED or (args[1] == "edit" and not (args[2].isdigit() and "--body-file" in args)):
-        raise ShipError(f"ship.py runs gh only for pr view, create, list and edit N --body-file: {' '.join(args)}")
-    done = subprocess.run(["gh", *args], cwd=repo, capture_output=True, text=True)
-    if check and done.returncode != 0:
-        raise ShipError(f"gh {' '.join(args[:2])} failed:\n{done.stdout}{done.stderr}")
-    return done
+MARKERS = re.compile(r"^(<{7}|>{7})( |$)|^\|{7} \S", re.M)
+MIRRORS = ("media", "ops/car-cards", "ops/hart-ops/.venv")
+SUBMODULES = ("external/model-railroad-skills",)
 
 
 def step(name: str):
     return timing_rows.timed("ready", name)
+
+
+def init_submodule(path: Path, main: Path, rel: str) -> None:
+    n = int(os.environ.get("GIT_CONFIG_COUNT") or 0)
+    env = {
+        **os.environ,
+        "GIT_TERMINAL_PROMPT": "0",
+        "GIT_SSH_COMMAND": "ssh -o BatchMode=yes",
+        "GIT_CONFIG_COUNT": str(n + 1),
+        f"GIT_CONFIG_KEY_{n}": "url.https://github.com/.insteadOf",
+        f"GIT_CONFIG_VALUE_{n}": "git@github.com:",
+    }
+    ref = ["--reference", str(main / rel)] if (main / rel / ".git").exists() else []
+    try:
+        run(path, "git", "submodule", "update", "--init", "-q", *ref, "--", rel, env=env, timeout=90)
+        alternates = Path(run(path / rel, "git", "rev-parse", "--absolute-git-dir")) / "objects/info/alternates"
+        if alternates.exists():
+            run(path / rel, "git", "repack", "-a", "-d", "-q", timeout=90)
+            alternates.unlink()
+    except ShipError as exc:
+        say(f"warning: {rel} is not checked out ({str(exc).splitlines()[0]}); run make wt-submodules")
+
+
+def link_and_init(path: Path, main: Path) -> None:
+    exclude = Path(git(main, "rev-parse", "--path-format=absolute", "--git-common-dir")) / "info/exclude"
+    have = exclude.read_text().splitlines() if exclude.exists() else []
+    if new := [f"/{r}" for r in MIRRORS if f"/{r}" not in have]:
+        exclude.parent.mkdir(parents=True, exist_ok=True)
+        with exclude.open("a") as f:
+            f.write("".join(f"{line}\n" for line in new))
+    for rel in (r for r in MIRRORS if (main / r).exists() and not os.path.lexists(path / r)):
+        (path / rel).parent.mkdir(parents=True, exist_ok=True)
+        (path / rel).symlink_to(main / rel)
+    for rel in SUBMODULES:
+        if (path / rel).is_dir() and not (path / rel / ".git").exists():
+            init_submodule(path, main, rel)
 
 
 def make_worktree(topic: str, agent: str) -> Path:
@@ -137,8 +134,7 @@ def make_worktree(topic: str, agent: str) -> Path:
             f"warning: {fetched.stderr.strip()}; the worktree starts from origin/main as last fetched", file=sys.stderr
         )
     git(main, "worktree", "add", "-q", "-b", f"agent/{agent}/{topic}", str(path), "origin/main")
-    # why: links the mirrors and checks out the check submodules, as make wt does
-    subprocess.run([PY, str(HERE / "agent/worktrees.py"), "submodules", str(path)], cwd=path)
+    link_and_init(path, main)
     return path
 
 
@@ -192,10 +188,10 @@ def place(repo: Path, pr: int) -> str:
     if git(repo, "rev-parse", "--path-format=absolute", "--git-dir") == git(
         repo, "rev-parse", "--path-format=absolute", "--git-common-dir"
     ):
-        raise ShipError("this is the main checkout; run make ready2 in your agent worktree")
+        raise ShipError("this is the main checkout; run this in your agent worktree")
     top = Path(git(repo, "rev-parse", "--show-toplevel")).resolve()
     if top != repo.resolve():
-        raise ShipError(f"run make ready2 at the top of the worktree ({top}), not in a subfolder")
+        raise ShipError(f"run this at the top of the worktree ({top}), not in a subfolder")
     common = Path(git(repo, "rev-parse", "--path-format=absolute", "--git-common-dir"))
     if top.parent != (common.parent / ".claude/worktrees").resolve():
         raise ShipError(f"{top} is not an agent worktree under {common.parent}/.claude/worktrees")
@@ -399,18 +395,6 @@ def body_edit(repo: Path, number: int, body: str) -> None:
         os.unlink(f.name)
 
 
-def job_line(number: int) -> None:
-    jobs = Path(os.environ.get("HART_JOBS_FILE") or Path.home() / ".cache/hart/jobs.tsv")
-    ident = os.environ.get("HART_JOB_ID", "")
-    try:
-        rows = [dict(zip(JOB_COLUMNS, ln.split("\t"))) for ln in jobs.read_text().splitlines() if ln]
-    except OSError:
-        rows = []
-    ident = ident or next((r["id"] for r in rows if r.get("pr") == str(number)), "")
-    if ident:
-        subprocess.run([PY, str(HERE / "jobs.py"), "set", ident, "--state", "review", "--pr", str(number)])
-
-
 class Text(NamedTuple):
     title: str
     body: str
@@ -554,6 +538,62 @@ def open_or_update(repo: Path, view: dict, branch: str, head: str, t: Text) -> t
     return made["number"], made["url"]
 
 
+def sync_main2(repo: Path, pr: int, resume: bool, abort: bool) -> int:
+    branch = place(repo, 1)
+    if not branch or branch == "main":
+        raise ShipError("the branch is main or HEAD is detached; sync-main2 merges into a lane's branch only")
+    merging = subprocess.run(["git", "rev-parse", "-q", "--verify", "MERGE_HEAD"], cwd=repo, capture_output=True)
+    if (resume or abort) and merging.returncode:
+        raise ShipError("no merge in progress")
+    if abort:
+        git(repo, "merge", "--abort")
+        say(f"merge aborted; {branch} is back at {git(repo, 'rev-parse', 'HEAD')}")
+        return 0
+    found = paths(repo, "diff", "--name-only", "--diff-filter=U")
+    if resume:
+        left = [
+            f for f in found if MARKERS.search((repo / f).read_text(errors="replace") if (repo / f).is_file() else "")
+        ]
+        if left:
+            say("conflict markers are still in:\n  " + "\n  ".join(left))
+            return 1
+        for f in found:
+            git(repo, *(("add", "--", f) if (repo / f).exists() else ("rm", "-q", "--cached", "--", f)))
+        git(repo, "commit", "--no-edit", "-q")
+        say(f"merge committed on {branch}: {git(repo, 'rev-parse', 'HEAD')}")
+        return 0
+    if not merging.returncode:
+        raise ShipError("a merge is in progress; run make sync-main2 CONTINUE=1 or ABORT=1")
+    upstream = f"origin/{continue_pr(repo, pr)}" if pr else "origin/main"
+    git(repo, "fetch", "-q", "origin", "main")
+    done = subprocess.run(["git", "merge", "--no-edit", upstream], cwd=repo, capture_output=True, text=True)
+    if done.returncode == 0:
+        say(f"merged {upstream} into {branch}: {git(repo, 'rev-parse', 'HEAD')}")
+        return 0
+    if found := paths(repo, "diff", "--name-only", "--diff-filter=U"):
+        say(f"merge of {upstream} stopped on {len(found)} conflicted file(s):\n  " + "\n  ".join(found))
+        say("edit them, then run make sync-main2 CONTINUE=1 (or ABORT=1 to give up the merge)")
+        return 1
+    subprocess.run(["git", "merge", "--abort"], cwd=repo, capture_output=True)
+    raise ShipError(f"git merge {upstream} failed:\n{(done.stdout + done.stderr).strip()}")
+
+
+def merge_parsers(sub) -> None:
+    sm = sub.add_parser("sync-main2", usage="make sync-main2 [PR=N] [CONTINUE=1|ABORT=1]")
+    sm.add_argument("--pr", type=int, default=0)
+    sm.add_argument("--continue", dest="resume", action="store_true")
+    sm.add_argument("--abort", action="store_true")
+    for name in (ship_merge.WORD, f"{ship_merge.WORD}-wait"):
+        sub.add_parser(name, usage=f"make {name} PR=N").add_argument("--pr", type=int, required=True)
+
+
+def merge_command(args: argparse.Namespace) -> int:
+    if args.cmd == "sync-main2":
+        return sync_main2(Path.cwd(), args.pr, args.resume, args.abort)
+    wait = args.cmd.endswith("-wait")
+    return (ship_merge.highball_wait if wait else ship_merge.highball)(Path.cwd(), args.pr)
+
+
 def main(argv: list[str] | None = None) -> int:
     top = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     sub = top.add_subparsers(dest="cmd", required=True)
@@ -568,6 +608,7 @@ def main(argv: list[str] | None = None) -> int:
     rd.add_argument("--pr", type=int, default=0)
     rd.add_argument("--replace-body", action="store_true")
     rd.add_argument("--escaped", action="store_true")
+    merge_parsers(sub)
     args = top.parse_args(argv)
     if args.cmd == "ready2" and args.escaped:  # why: the Makefile writes each backslash twice and each newline as \\n
         for k, v in vars(args).items():
@@ -576,8 +617,10 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.cmd == "wt2":
             say(str(make_worktree(args.topic, args.agent)))
-        else:
+        elif args.cmd == "ready2":
             ready(Path.cwd(), args)
+        else:
+            return merge_command(args)
     except ShipError as exc:
         print(f"make {args.cmd}: {exc}", file=sys.stderr)
         return 1
