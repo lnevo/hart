@@ -1,23 +1,21 @@
 #!/usr/bin/env hart-python
 """The archive catalogue: one row per archive item and per logo file (ADR-039, lane L6).
 
-``www/scripts/archive_catalogue.csv`` is the master for what a historical item is and where it came from:
-its id, the file, its title and caption, the credit, the source link, how sure the credit is, the rights and
-where the copy was found. It is also the one place for logo credits: every file under
-``ops/hart-ops/operator_logos/`` and the site's own logos has a row of collection ``logo``. Its columns are described in ``archive_catalogue.columns.csv``. It sits in ``www/scripts/`` because
-the build never publishes that folder: its paths name the gitignored ``media/`` mirrors.
+``archive_catalogue.csv`` is the master for what a historical item is and where it came from (id, file, title,
+caption, credit, source link, credit confidence, rights, origin) and for logo credits: every logo file under
+``ops/hart-ops/operator_logos/`` and the site's own has a row of collection ``logo``. Its columns are described in
+``archive_catalogue.columns.csv``. It sits in ``www/scripts/`` because the build never publishes that folder.
 
-Two files copy it, and this check holds them to it:
+This check holds two copies to it:
 
-- ``www/data/archive.json``: each item is a catalogue row of collection ``archive``, under the same id,
-  with the same ``src`` (the row's ``path``), ``pdf``, ``title``, ``caption``, ``credit``, ``source_url``,
-  ``credit_confidence``, ``rights`` and ``origin``, and each such row is an item. Date, tags, kind, bucket and
-  reason are the page's own and stay in archive.json only.
-- the lineage charts (``www/data/*-lineage.json``, read by ``www/js/lineage.js``): each card with a logo
-  cites a catalogue row of collection ``logo`` in ``logo_id``, and its ``logo`` is that row's ``path``.
+- ``www/data/archive.json``: each item is an ``archive`` row under the same id with the same ``src`` (the row's
+  ``path``), ``pdf``, ``title``, ``caption``, ``credit``, ``source_url``, ``credit_confidence``, ``rights`` and
+  ``origin``. Date, tags, kind, bucket and reason are the page's own.
+- the lineage charts (``www/data/*-lineage.json``): each card with a logo cites a ``logo`` row in ``logo_id``, and
+  its ``logo`` is that row's ``path``.
 
-``serve_portal.py`` edits through ``synced``, ``dropped`` and ``save`` (checks both, writes the catalogue first),
-so a title, caption or credit fixed on the local Photos page changes the catalogue too.
+``serve_portal.py`` edits through ``synced``, ``dropped`` and ``save``, so a fix made on the local Photos page
+changes the catalogue too.
 
     python3 www/scripts/archive_catalogue.py           # check; exit 1 on a difference
     python3 www/scripts/archive_catalogue.py --write   # set each lineage card's logo from its logo_id
