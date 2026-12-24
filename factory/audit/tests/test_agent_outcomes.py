@@ -135,6 +135,27 @@ class Land(unittest.TestCase):
         self.assertIsNone(ao.land_outcomes([pr(1, "")], SINCE)["first_time_share"])
 
 
+class PageLaneOutcomes(unittest.TestCase):
+    def test_two_projects_p0_prs_are_not_a_reland(self) -> None:
+        prs = [
+            pr(1, "Lane P0 of wiki/projects/repo-trim.md", "2026-12-03T10:00:00Z"),
+            pr(2, "Lane P0 of wiki/projects/ux-content.md", None, "2026-12-04T10:00:00Z"),
+            pr(3, "Lane P0 of wiki/projects/multi-lead.md", "2026-12-05T10:00:00Z"),
+        ]
+        lines = ao.timeline([(ao.lane_key_of(p["body"]), p) for p in prs], ao.Reverts({}, set()))
+        self.assertEqual(len(lines), 3)
+        self.assertEqual(ao.relanded_prs(lines), [])
+
+    def test_one_projects_p0_prs_still_are(self) -> None:
+        prs = [
+            pr(1, "Lane P0 of wiki/projects/repo-trim.md", None, "2026-12-03T10:00:00Z"),
+            pr(2, "Lane P0 of wiki/projects/repo-trim.md", "2026-12-04T10:00:00Z"),
+        ]
+        lines = ao.timeline([(ao.lane_key_of(p["body"]), p) for p in prs], ao.Reverts({}, set()))
+        self.assertEqual(list(lines), [("repo-trim", "p0")])
+        self.assertEqual(ao.relanded_prs(lines), [2])
+
+
 class Reviews(unittest.TestCase):
     def test_each_line_form_seen_on_main(self) -> None:
         cases = {

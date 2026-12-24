@@ -31,7 +31,7 @@ class SecretFiles(unittest.TestCase):
         sh("git", "init", "-q", "-b", "main", self.main, cwd=base)
         sh("git", "config", "user.email", "t@example.invalid", cwd=self.main)
         sh("git", "config", "user.name", "t", cwd=self.main)
-        Path(self.main, "factory/agent/worktrees.py").write_text("# marker\n")
+        Path(self.main, "factory/ship.py").write_text("# marker\n")
         Path(self.main, ".gitignore").write_text("/private/\n/.secrets\n")
         sh("git", "add", "factory", ".gitignore", cwd=self.main)
         sh("git", "commit", "-q", "-m", "init", cwd=self.main)

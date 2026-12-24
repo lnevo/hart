@@ -61,7 +61,6 @@ site-data = [
 package = [
   "tools/hosts/**", "tools/env/**", "tools/mqtt-mimic/**", "tools/hartlib/**", "jmri/**", "cats/**", "docs/jmri/**",
   "ops/hart-ops/bin/**", "ops/car-cards/**", "factory/agent/capacity.py", "factory/agent/holds.py",
-  "factory/agent/ready_repeat.py",
 ]
 
 # Gitignored paths a build reads, linked into the copy from the main checkout (worktrees link media/ the same way):

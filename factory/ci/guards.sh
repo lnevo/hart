@@ -2,8 +2,7 @@
 # The guards: the cheap static checks of factory/pipeline/checks.toml (the name and data-file rules, the rulings, the colour contrast), each a few
 # seconds on a bare Python. One list for the
 # places they run: CI's `guards` job (.github/workflows/check.yml), which cancels the run when one fails,
-# factory/check.sh, which runs them before its job pool and stops on a failure (CHECK_GUARDS, there), and make land
-# on the merged tree when no guards run passed on that tree (factory/agent/land_conflict.py). The habits and
+# factory/check.sh, which runs them before its job pool and stops on a failure (CHECK_GUARDS, there). The habits and
 # py-sizes ratchets are no guards: the report cards measure them (D1222-21ac). mypy (13 s on the runner,
 # 17 s cold on the Mac) and public-text (16 s) stay check.sh pool jobs.
 # Off CI a guard that passed on this same tree is not run again ("<name>: current, skipped"). Its key: HEAD, the

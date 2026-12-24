@@ -174,6 +174,15 @@ class ListFile(TempRepo):
         self.assertEqual(live_paths.shipped(self.list_file), ["live/tables.xml", "live/folder"])
 
 
+class LivePaths(unittest.TestCase):
+    def test_tests_do_not_count_as_live(self) -> None:
+        listed = live_paths.shipped()
+        self.assertFalse(live_paths.live("tools/hartlib/src/hartlib/layout/tests/test_x.py", listed))
+        self.assertTrue(live_paths.live("tools/hartlib/src/hartlib/root.py", listed))
+        self.assertTrue(live_paths.live("jmri/layouts/hart/output/tables.xml", listed))
+        self.assertFalse(live_paths.live("www/index.html", listed))
+
+
 class RealList(unittest.TestCase):
     def test_every_listed_path_exists(self) -> None:
         live_paths.check()

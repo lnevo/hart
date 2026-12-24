@@ -22,7 +22,6 @@ ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("factory/status", "factory/agent", "factory/audit/tests")
 import build  # noqa: E402
 import close_rules  # noqa: E402
-import dependabot_batch  # noqa: E402
 import owner_notify  # noqa: E402
 import summary  # noqa: E402
 import takeover_ship  # noqa: E402
@@ -246,18 +245,6 @@ class ItemFourDependabotAndUnowned(unittest.TestCase):
         self.assertEqual(
             (dep["status"], dep["lanes"][0]["status"]), ("running", "queued"), "a new PR opens the next wave"
         )
-
-    def test_the_batch_lists_green_prs_to_land_and_reports_the_rest(self) -> None:
-        listed = [pr(1, "dependabot/a"), pr(2, "dependabot/b", checks="FAILURE"), pr(3, "agent/claude/x")]
-        done = subprocess.CompletedProcess([], 0, json.dumps(listed), "")
-        prs = dependabot_batch.open_prs(lambda args, **kw: done)
-        self.assertEqual([p["number"] for p in prs], [1, 2])
-        lines = dependabot_batch.lines(dependabot_batch.plan(prs))
-        self.assertEqual([ln.split(":")[0] for ln in lines], ["land #1", "report #2"])
-        self.assertIn("make land PR=1", lines[0])
-        failed = subprocess.CompletedProcess([], 1, "", "no network")
-        with self.assertRaises(RuntimeError):
-            dependabot_batch.open_prs(lambda args, **kw: failed)
 
 
 @unittest.skipUnless(shutil.which("node"), "node is not installed")

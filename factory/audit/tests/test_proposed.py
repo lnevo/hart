@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-import subprocess
 import sys
 import tempfile
 import unittest
@@ -16,7 +15,6 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent", "factory/status")
 import proposed  # noqa: E402
-import ready_lane as RL  # noqa: E402
 import unowned  # noqa: E402
 import work  # noqa: E402
 import work_state  # noqa: E402
@@ -45,29 +43,6 @@ def pr(number: int, topic: str = "tab-reset", state: str = "OPEN", idle: float =
 
 def never(_session: str, _since: datetime) -> bool:
     return False
-
-
-class FakeGh:
-    def __init__(self, prs: list) -> None:
-        self.out = json.dumps(prs)
-
-    def __call__(self, args):
-        return subprocess.CompletedProcess(list(args), 0, self.out, "")
-
-
-class ProposedLine(unittest.TestCase):
-    def test_a_new_unowned_pr_gets_its_branch_topic(self) -> None:
-        got = RL.scope_gate(RL.Scope("Work.", "", (), "", "agent/claude/tab-reset"), FakeGh([]), False, print, NOW)
-        self.assertEqual(proposed.topic_in(got), "tab-reset")
-
-    def test_a_harness_branch_proposes_nothing(self) -> None:
-        for branch in ("agent/claude/wf_5d0fe4d8-7a1-1", "agent/claude/agent-a25e17dde9722835a", "main"):
-            self.assertEqual(proposed.line_for(branch), "", branch)
-
-    def test_a_project_pr_gets_no_proposed_line(self) -> None:
-        body = "Lane F1 of wiki/projects/x.md\n\nWork."
-        got = RL.scope_gate(RL.Scope(body, "", (), "", "agent/claude/tab-reset"), FakeGh([]), False, print, NOW)
-        self.assertEqual(got, body)
 
 
 class Grouping(unittest.TestCase):
@@ -136,6 +111,12 @@ class Closing(unittest.TestCase):
         self.assertEqual(found[0].label(), "proposed: tab-reset")
 
 
+class ProposedLine(unittest.TestCase):
+    def test_a_harness_branch_proposes_nothing(self) -> None:
+        for branch in ("agent/claude/wf_5d0fe4d8-7a1-1", "agent/claude/agent-a25e17dde9722835a", "main"):
+            self.assertEqual(proposed.line_for(branch), "", branch)
+
+
 class Stale(unittest.TestCase):
     def test_48_hours_idle_is_stale(self) -> None:
         found = proposed.topics([pr(1, idle=49, opened=50)], {}, NOW, never)
@@ -167,39 +148,6 @@ class Stale(unittest.TestCase):
             self.assertFalse(proposed.cleared_since("session_other", before, sessions, base))
             (transcripts / "new-id.jsonl").write_text("{}\n", encoding="utf-8")  # why: never cleared
             self.assertFalse(proposed.cleared_since(SESSION, before, sessions, base))
-
-
-class ProjectQuestion(unittest.TestCase):
-    def test_the_second_unowned_pr_asks_about_the_topic_and_ships(self) -> None:
-        other = {"number": 9, "state": "OPEN", "body": f"Lane: U-9 of unowned\n\n{SESSION}", "headRefName": "x"}
-        scope = RL.Scope("Work.", "", (), SESSION, "agent/claude/tab-reset")
-        said: list[str] = []
-        got = RL.scope_gate(scope, FakeGh([other]), False, said.append, NOW)
-        self.assertIn("Proposed: tab-reset", got)
-        self.assertIn("make ready warning: Are we working on tab-reset as a project?", said[0])
-        self.assertIn("make takeover PROJECT=tab-reset", said[0])
-        self.assertIn("#9", said[0])
-
-    def test_a_branch_with_no_topic_gets_the_plain_hint(self) -> None:
-        other = {"number": 9, "state": "OPEN", "body": f"Lane: U-9 of unowned\n\n{SESSION}", "headRefName": "x"}
-        scope = RL.Scope("Work.", "", (), SESSION, "agent/claude/wf_5d0fe4d8-7a1-1")
-        said: list[str] = []
-        RL.scope_gate(scope, FakeGh([other]), False, said.append, NOW)
-        self.assertIn(RL.SCOPE_HINT, said[0])
-
-    def test_oneoff_still_ships_with_the_proposed_line(self) -> None:
-        other = {"number": 9, "state": "OPEN", "body": f"Lane: U-9 of unowned\n\n{SESSION}", "headRefName": "x"}
-        scope = RL.Scope("Work.", "", (), SESSION, "agent/claude/tab-reset")
-        got = RL.scope_gate(scope, FakeGh([other]), True, print, NOW)
-        self.assertIn("Proposed: tab-reset", got)
-        self.assertIn(RL.ONEOFF_LINE, got)
-
-    def test_a_proposed_pr_still_counts_toward_the_warning(self) -> None:
-        other = pr(9, headRefName="agent/claude/earlier")  # why: a Proposed line keeps it an Unowned PR
-        scope = RL.Scope("Work.", "", (), SESSION, "agent/claude/tab-reset")
-        said: list[str] = []
-        RL.scope_gate(scope, FakeGh([other]), False, said.append, NOW)
-        self.assertIn("#9", said[0])
 
 
 if __name__ == "__main__":

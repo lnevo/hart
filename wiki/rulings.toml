@@ -126,7 +126,7 @@ enforcer = [
   "hook:.claude/hooks/main_guard.py:push-to-main",
   "hook:.claude/hooks/main_guard.py:force-push",
   "hook:.claude/hooks/main_guard.py:admin-merge",
-  "tool:factory/agent/ready.py",
+  "tool:factory/ship.py",
   "test:factory/audit/tests/test_guards.py::MainGuard::test_push_to_main_is_blocked",
   "test:factory/audit/tests/test_guards.py::MainGuard::test_force_push_is_blocked_on_any_branch",
   "test:factory/audit/tests/test_guards.py::MainGuard::test_admin_merge_is_blocked",

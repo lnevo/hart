@@ -122,6 +122,19 @@ class Store(unittest.TestCase):
         runs, bad = timings.parse_log(self.log.read_text(encoding="utf-8"))
         self.assertEqual((bad, len(runs)), (0, 1))
 
+    def test_a_start_that_went_on_is_ran_and_one_that_stopped_is_refused(self) -> None:
+        P.record("ready", "start", 3, "ok", self.log)
+        P.record("ready", "start", 2, "failed", self.log)
+        P.record("ready", "commit", 9, "failed", self.log)
+        cols = [line.split("\t") for line in self.log.read_text(encoding="utf-8").splitlines()]
+        self.assertEqual([c[5] for c in cols], ["ran", "refused", ""])
+        self.assertEqual(timings.parse_log(self.log.read_text(encoding="utf-8"))[1], 0)
+
+    def test_a_log_that_cannot_be_written_fails_nothing(self) -> None:
+        bad = Path(self.log.parent, "a-file")
+        bad.write_text("x", encoding="utf-8")
+        P.record("land", "landed", 1, "ok", bad / "log.tsv")
+
     def test_a_record_reads_back_as_a_timings_run_and_the_median_of_ok_runs(self) -> None:
         for secs, result in ((10, "ok"), (30, "ok"), (20, "ok"), (999, "failed")):
             P.record("ready", "Open PR", secs, result, self.log)

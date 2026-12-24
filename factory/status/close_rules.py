@@ -27,8 +27,6 @@ DEPENDABOT_WHAT = (
     "Minor and patch updates merge on their own once the check passes (check.yml's dependabot-automerge job). "
     "A major update, or one whose check failed, waits here for a lead's make highball PR=N."
 )
-BATCH_DAY = 0  # why: datetime.weekday() of Monday, the owner's batch day
-BATCH_HOUR = 9
 
 
 class LaneLike(Protocol):

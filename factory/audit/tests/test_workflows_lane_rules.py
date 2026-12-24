@@ -29,15 +29,13 @@ class LaneRules(unittest.TestCase):
     def test_the_lead_pasted_rules_go_into_the_build_brief(self) -> None:
         text = "Rulings for DOMAIN=website: 2 active\n- R2 (safety): No MQTT.\n- R25 (owner): The premise."
         build = self.prompts({**LANE, "rules": text})[0]
-        self.assertIn("- Rulings for this lane (make rules;", build)
+        self.assertIn("- Rulings for this lane (wiki/rulings.toml holds", build)
         self.assertIn("- R25 (owner): The premise.", build)
-        self.assertNotIn("make rules DOMAIN=", build)
+        self.assertNotIn("read the active rows", build)
 
-    def test_without_rules_the_brief_names_the_command_for_the_domain_or_files(self) -> None:
-        self.assertIn("run make rules DOMAIN=site in your worktree", self.prompts({**LANE, "domain": "site"})[0])
-        lane = {**LANE, "files": ["www/a.html", "docs/b c.md"]}
-        self.assertIn('run make rules FILE="www/a.html docs/bc.md"', self.prompts(lane)[0])
-        self.assertIn('make rules FILE="<each path you will change>"', self.prompts(LANE)[0])
+    def test_without_rules_the_brief_names_the_rulings_file(self) -> None:
+        for lane in (LANE, {**LANE, "domain": "site"}, {**LANE, "files": ["www/a.html"]}):
+            self.assertIn("read the active rows of wiki/rulings.toml", self.prompts(lane)[0])
 
     def test_a_fix_round_gets_the_rules_for_the_prs_files(self) -> None:
         lane = {**LANE, "pr": 9, "head": "a" * 40, "files": ["www/a.html"], "branch": "agent/claude/r-l1"}
@@ -48,7 +46,7 @@ class LaneRules(unittest.TestCase):
             "re-review": {"findings": [], "head": "a" * 40},
         }
         fix = next(p for p in self.prompts(lane, answers) if p.startswith("You continue lane"))
-        self.assertIn('run make rules FILE="www/a.html"', fix)
+        self.assertIn("read the active rows of wiki/rulings.toml", fix)
 
 
 if __name__ == "__main__":

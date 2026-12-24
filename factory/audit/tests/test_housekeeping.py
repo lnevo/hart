@@ -373,6 +373,33 @@ class AfterWait(unittest.TestCase):
         self.assertIn("not merged", lines[0])
         self.assertEqual(self.calls(), [])
 
+    def test_the_landed_sweep_waits_while_a_live_job_watches_main(self) -> None:
+        logs = self.base / "land"
+        logs.mkdir()
+        (logs / "12.merged").write_text("{}", encoding="utf-8")
+        with (
+            mock.patch.object(HK.land_merged, "log_dir", lambda: logs),
+            mock.patch("land_job.job_pid", lambda n, d: 4242),
+        ):
+            lines = HK.after_wait(
+                12, [], root=self.root, run=lambda *a, **k: self.fail("the sweep ran before main passed")
+            )
+        self.assertEqual(
+            ["landed sweep: main's push run for #12 is still going; the land job sweeps it once it passes"], lines
+        )
+
+    def test_with_no_live_job_the_sweep_is_not_held(self) -> None:
+        logs = self.base / "land"
+        logs.mkdir()
+        (logs / "12.merged").write_text("{}", encoding="utf-8")
+        with (
+            mock.patch.object(HK.land_merged, "log_dir", lambda: logs),
+            mock.patch("land_job.job_pid", lambda n, d: None),
+        ):
+            lines = HK.after_wait(12, [str(self.root)], root=self.landed, run=self.run_fake, lock=self.lock)
+        self.assertEqual(lines, ["landed sweep: 1 line(s)", "stub line from worktrees.py"])
+        self.assertEqual(self.gh, [["gh", "pr", "view", "12", "--json", "state,headRefName"]])
+
 
 class FastForward(unittest.TestCase):
     @staticmethod

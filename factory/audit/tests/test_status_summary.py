@@ -1,4 +1,3 @@
-import io
 import json
 import os
 import shutil
@@ -7,7 +6,6 @@ import sys
 import time
 import unittest
 import unittest.mock
-from contextlib import redirect_stderr
 from datetime import datetime, timedelta, timezone, UTC
 from pathlib import Path
 
@@ -17,7 +15,6 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/status", "factory/agent")
-import lane_row  # noqa: E402
 import summary  # noqa: E402
 import work  # noqa: E402
 
@@ -641,35 +638,6 @@ class LaneWhatTest(NewYorkClock):
                 "worktree x-1",
             ],
         )
-
-    def test_make_wt_stops_when_the_lane_has_no_row_and_no_what(self):
-        pages = {"process-reset": LANES_PAGE}
-        self.assertEqual(lane_row.problem("process-reset", "P-L16", pages), "")
-        self.assertEqual(lane_row.problem("process-reset", "P-L23b", pages), "")
-        self.assertIn("has no row for P-L99", lane_row.problem("process-reset", "P-L99", pages))
-        self.assertEqual(lane_row.problem("process-reset", "P-L99", pages, what="Does a thing."), "")
-        self.assertIn("is not on origin/main", lane_row.problem("gone", "G-1", pages))
-        self.assertEqual(lane_row.problem("process-reset", "", pages), "")
-        unowned_lane = lane_row.problem("unowned", "U-1", pages)  # why: lane HK-L5: one-off work has no page to name
-        self.assertIn('LANE=U-1 WHAT="..."', unowned_lane)
-        self.assertNotIn("wiki/projects/unowned.md", unowned_lane)
-        self.assertEqual(lane_row.problem("unowned", "U-1", pages, what="One line."), "")
-        err = io.StringIO()
-        with unittest.mock.patch.object(work, "read_pages", return_value=pages), redirect_stderr(err):
-            self.assertEqual(lane_row.main(["process-reset", "P-L99"]), 1)
-            self.assertEqual(lane_row.main(["process-reset", "P-L99", "--what=Does a thing."]), 0)
-            self.assertEqual(lane_row.main(["process-reset", "P-L16"]), 0)
-        self.assertIn("stopped, no worktree made: wiki/projects/process-reset.md has no row for P-L99", err.getvalue())
-        self.assertIn('WHAT="<what it does>"', err.getvalue())
-
-    def test_make_wt_stops_when_git_could_not_read_the_page_and_says_so(self):
-        err = io.StringIO()
-        broken = subprocess.CalledProcessError(128, ["git", "ls-tree"])
-        with unittest.mock.patch.object(work, "read_pages", side_effect=broken), redirect_stderr(err):
-            self.assertEqual(lane_row.main(["process-reset", "P-L99"]), 1)
-            self.assertEqual(lane_row.main(["process-reset", "P-L99", "--what", "Given."]), 0)
-        self.assertIn("git could not read wiki/projects/process-reset.md", err.getvalue())
-        self.assertNotIn("is not on origin/main", err.getvalue())
 
 
 if __name__ == "__main__":

@@ -140,15 +140,8 @@ class Counts(Fixture):
         got = self.values(ts.c1(self.f))
         self.assertEqual(got["active rows scoped all"], "1")
         self.assertEqual(got["scope globs that cross domains"], "0")
-        self.assertEqual(got["make rules"], "no")
         self.assertEqual(got["rows a one-domain task prints (most)"], "2 (layout)")
         self.assertEqual(self.values(ts.c2(self.f))["state"], "R31 active, R48 dormant, R49 missing")
-
-    def test_make_rules_is_found_in_a_domain_file_under_mk(self) -> None:
-        (self.root / "factory/mk").mkdir(parents=True)
-        (self.root / "factory/mk/status.mk").write_text("rules: ; @true\n", encoding="utf-8")
-        subprocess.run(["git", "add", "factory/mk/status.mk"], cwd=self.root, check=True)
-        self.assertEqual(self.values(ts.c1(ts.load(self.root, self.cache)))["make rules"], "yes")
 
     def test_a_glob_over_two_domains_is_a_crossing(self) -> None:
         self.assertEqual(ts.glob_domains(self.f, "tools/**"), {"layout", "control", "core"})

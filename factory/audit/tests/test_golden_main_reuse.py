@@ -16,7 +16,6 @@ ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("factory/pipeline", "factory/agent", "factory/audit/tests")
 import snapshot_golden as G  # noqa: E402
 import snapshot_outputs as S  # noqa: E402
-import ready_tools  # noqa: E402
 from test_snapshot_golden import git, write  # noqa: E402
 
 
@@ -119,11 +118,8 @@ class AncestorReuseTest(unittest.TestCase):
 
 class GateTriggerTest(unittest.TestCase):
     def runs(self, *paths: str) -> bool:
-        with (
-            mock.patch.object(G, "has_contract", return_value=True),
-            mock.patch.object(G, "changed_files", return_value=paths),
-        ):
-            return not ready_tools.golden_skip(G, ROOT, "b" * 40)
+        contract = S.default_contract()
+        return G.needs_build(paths, S.contract_build(contract).steps, contract)
 
     def test_a_data_csv_runs_golden_and_its_panels_outputs_are_not_compared(self) -> None:
         self.assertTrue(self.runs("jmri/layouts/hart/data/x.csv"))

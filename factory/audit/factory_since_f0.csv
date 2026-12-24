@@ -12,18 +12,8 @@ factory/agent/events.py,196,226,clean-merges,CM-1 #2337: Merged-tree check and t
 factory/agent/git_cmd.py,0,136,repo-trim,F1a #2376 and F1c #2400: the one shared git() helper that replaced the copies in other files
 factory/agent/holds.py,285,359,process-followups,"F8 #2225: make claim: any tracked file, claims that cannot go stale (F8)"
 factory/agent/home_projects.py,0,115,clean-merges,CM-5b #2373: Generate wiki/home.md's Active projects line from the project pages
-factory/agent/land.py,586,667,clean-merges,CM-3 #2364: make land resyncs a clean merge; merge drivers; ADR-042; CM-1 #2337: Merged-tree check and the friction series
-factory/agent/land_conflict.py,98,255,clean-merges,"CM-1 #2337: Merged-tree check and the friction series; F44 #2445: make land's merged-tree guards leave habits to CI when the test count fell, as CI does"
-factory/agent/land_resync.py,0,168,clean-merges,CM-3 #2364: make land resyncs a clean merge; merge drivers; ADR-042
 factory/agent/lane_end.py,0,161,process-followups,F4 #2206: make lane-end for lanes with no PR (F4)
 factory/agent/lane_eta.py,0,42,process-followups,F19b #2270: Lead context: make note CONTEXT=NN and a fuel gauge beside each project's Lead
-factory/agent/ready.py,570,676,clean-merges,CM-1 #2337: Merged-tree check and the friction series; F13 #2291: Multi-PR work becomes a project up front
-factory/agent/ready_github.py,175,314,process-followups,F1 #2244: make ready: checks on Windows when the Mac is busy (F1); CM-1 #2337: Merged-tree check and the friction series
-factory/agent/ready_lane.py,0,205,process-followups,F12 #2231: make ready: Lane line for every new project PR (F12); F13 #2291: Multi-PR work becomes a project up front
-factory/agent/ready_pr.py,142,155,repo-trim,"F1a #2376: Factory helpers: one git(), main_checkout() and PR-list reader per side"
-factory/agent/ready_repeat.py,0,365,clean-merges,CM-2 #2351: Repeat-red gate in make ready
-factory/agent/ready_text.py,214,237,process-followups,F6 #2216: make ready: Lane P0 line on page-only and takeover PRs; outcomes keyed by project; F13 #2291: Multi-PR work becomes a project up front
-factory/agent/ready_tools.py,182,506,process-followups,"F42 #2423: make ready drops the habits ratchet on a test-deleting PR and leaves the verdict to CI, as CI does; F17 #2302: A full check.sh that cannot reach Windows falls back to the Mac with one line"
 factory/agent/repo_python.py,0,214,repo-python,"RP-L1 #2204: Repo Python: make venv, $(PY), one-line python check, .python-version; RP-L5 #2248: hart-python launcher; repo-side shebangs run the repo's Python (RP-L5)"
 factory/agent/report_cards_cadence.py,231,550,process-followups,F36 #2374: report cards: a later full run on main that beats the baseline clears the drop; F25 #2315: Best score of the day (R62): record refreshes the daily cache; drop lines name the way out
 factory/agent/report_cards_gate.py,292,304,repo-trim,"F1a #2376: Factory helpers: one git(), main_checkout() and PR-list reader per side; U-2579b: the floor lift on both sides (R64)"
@@ -33,10 +23,8 @@ factory/agent/report_cards_v2.py,402,617,process-followups,"F2 #2213: Remote UX 
 factory/agent/report_cards_v2_measures.py,540,651,process-followups,"F23 #2296: Privacy and security scores CodeQL alerts and Pocket ID security; F20 #2267: AX card measures orient's CPU time instead of its wall time; RC-A (repo-trim): Reusable seams and Lean factory read trim_score.py's figures; U-2579b: Lean factory waste counts (owner D1214-e747)"
 factory/agent/report_cards_v2_passkey.py,0,193,process-followups,F23 #2296: Privacy and security scores CodeQL alerts and Pocket ID security
 factory/agent/report_cards_v2_table.py,141,157,process-followups,F11 #2230: Report cards: recent figure beside windowed measures (F11)
-factory/agent/rules.py,0,132,repo-trim,"R1 #2205: rulings by domain, dormant rows, make rules"
 factory/agent/session_registry.py,0,130,multi-lead,ML-L4 #2293: lanes: a renamed lead stays running (session id in the takeover event); F40 #2402: a lead keeps its match after /clear (derived-from chain)
 factory/agent/statusline_context.py,0,191,process-followups,F32 #2355: context gauge: the statusline records each lead's context %; F40 #2402: a lead keeps its match after /clear (derived-from chain)
-factory/agent/sync_main.py,324,327,clean-merges,CM-1 #2337: Merged-tree check and the friction series
 factory/agent/takeover_ship.py,390,397,clean-merges,CM-5b #2373: Generate wiki/home.md's Active projects line from the project pages
 factory/agent/triage.py,557,559,process-followups,"F43 #2450: The lane workflow fails loudly with review incomplete when findings were not verified, never 0 findings"
 factory/agent/ux_changed.py,309,347,code-quality-a-plus,"Q5 #2386: factory files graded up (ux_changed, ux_measure, traced; build and land split); UA-1 #2334: UX rubric ux-3: WCAG AA tap targets and four rules relaxed"

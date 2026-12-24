@@ -16,7 +16,6 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent", "factory/audit")
-import ready  # noqa: E402
 import ux_changed  # noqa: E402
 
 AREAS = ux_changed.card_areas()
@@ -194,15 +193,9 @@ class Skip(unittest.TestCase):
             mock.patch.object(ux_changed, "git_lines", side_effect=AssertionError("no git with paths given")),
             contextlib.redirect_stdout(out),
         ):
-            self.assertEqual(0, ux_changed.main(["--base", "x", "factory/agent/ready.py", "wiki/home.md"]))
+            self.assertEqual(0, ux_changed.main(["--base", "x", "factory/ship.py", "wiki/home.md"]))
         self.assertLess(time.perf_counter() - start, 0.05)
         self.assertIn("skipped", out.getvalue())
-
-    def test_make_ready_runs_the_check_only_when_www_changed(self) -> None:
-        step = ready.UX_CHANGED
-        self.assertEqual("www/", step.only_if_changed)
-        with mock.patch.object(ready.subprocess, "run", side_effect=AssertionError("ran")):
-            self.assertEqual([], ready.run_steps(Path("."), [step], {"factory/agent/ready.py"}, lambda _: None))
 
 
 if __name__ == "__main__":
