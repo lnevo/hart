@@ -1936,10 +1936,21 @@ label = "bgjob.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/bgjob.py"
-desc = "make ready BG=1 and make panels BG=1: runs the job in a session of its own (log, PID and result in ~/.cache/hart/jobs/<job>-<folder>.*) and returns, for runs past an agent shell's 600 s limit; make ready-wait and make panels-wait print the log's end and exit with the job's code. Only those two jobs and their options; the subagent guard reads its line as make ready's."
+desc = "make ready BG=1: runs make ready in a session of its own (log, PID and result in ~/.cache/hart/jobs/ready-<folder>.*) and returns, for runs past an agent shell's 600 s limit; make ready-wait prints the log's end and exits with the job's code. Only that job and its options; the subagent guard reads its line as make ready's."
 links = [
   { to = "factory/agent/ready.py", label = "make ready BG=1" },
+]
+
+[[node]]
+id = "factory/pipeline/panels_job.py"
+label = "panels_job.py"
+kind = "generator"
+status = "live"
+path = "factory/pipeline/panels_job.py"
+desc = "make panels, make panels BG=1 and make panels-wait: runs build_panels.sh in a heavy slot (with --remote-ok for CHECK=1); BG=1 runs it in a session of its own (log, PID and result in ~/.cache/hart/jobs/panels-<folder>.*), refuses a second run with exit 3 while one runs, and panels-wait prints the log's end and exits with the job's code."
+links = [
   { to = "jmri/build/schematic/build_panels.sh", label = "make panels" },
+  { to = "factory/agent/capacity.py", label = "heavy slot" },
 ]
 
 [[node]]
@@ -2259,6 +2270,18 @@ path = "factory/agent/run_progress.py"
 desc = "Progress lines for long runs (repo-trim lane P1): make ready's step N of M, make test's tests run of the total, each with percent done and an ETA from the median past seconds in the step-timings log, under runners ready and unit (ETA unknown with no past run). It appends each finished step's seconds to that log; timings.py's summary leaves those runners out."
 links = [
   { to = "factory/agent/ready.py", label = "step lines" },
+  { to = "factory/pipeline/timing_rows.py", label = "row writer" },
+]
+
+[[node]]
+id = "factory/pipeline/timing_rows.py"
+label = "timing_rows.py"
+kind = "generator"
+status = "live"
+path = "factory/pipeline/timing_rows.py"
+desc = "The step-timings row writer: builds and appends one row (stamp, runner, step, seconds, result, mode, folder, host, load, detail words, CPU) to the log, and reads a runner's newest row back. run_progress.py imports it for make ready, make test and make land; snapshot_golden.py and the site build (site_timing.py) call it directly. A log that is off or unwritable is left alone."
+links = [
+  { to = "factory/pipeline/step_timings.sh", label = "same log" },
 ]
 
 [[node]]

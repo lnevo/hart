@@ -65,7 +65,7 @@ SITE_TOOLS = (
     "factory/agent/report_card_measures.py",
     "factory/agent/ux_facts.py",
     # why: www/scripts/site_timing.py writes the site check's per-part timing rows through it
-    "factory/agent/run_progress.py",
+    "factory/pipeline/timing_rows.py",
 )
 # The schematic PNG's renderer: render_le_layout.py and the parts it imports from beside it (render_le_layout.SOURCES)
 RENDERER = "jmri/layouts/hart/scripts/render_le_"

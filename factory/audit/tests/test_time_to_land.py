@@ -21,6 +21,7 @@ hartlib.root.use("factory/agent", "factory/pipeline")
 import ready_tools  # noqa: E402
 import run_progress as P  # noqa: E402
 import time_to_land as T  # noqa: E402
+import timing_rows  # noqa: E402
 import timings  # noqa: E402
 
 
@@ -41,7 +42,9 @@ class Recorders(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.log = Path(tmp.name) / "step-timings.tsv"
         P.PENDING.clear()
-        patch = mock.patch.object(P, "ready_path", return_value="")  # why: ready rows are checked without a path word
+        patch = mock.patch.object(
+            timing_rows, "ready_path", return_value=""
+        )  # why: ready rows are checked without a path word
         patch.start()
         self.addCleanup(patch.stop)
         # why: a make ready run that runs this suite sets its own run id, which would join these rows
@@ -149,8 +152,8 @@ class Recorders(unittest.TestCase):
         self.assertEqual(T.detail_of(cols(self.log)[0]), {})
         self.assertEqual(T.detail_of(cols(self.log)[2]), {"secs": "42"})
         self.assertEqual(T.detail_of(cols(self.log)[3]), {"secs": "42"})
-        with mock.patch.object(P, "PENDING", {}):
-            self.assertEqual(P.marks("ready", "tests", "ok"), ("", ""))
+        with mock.patch.object(timing_rows, "PENDING", {}):
+            self.assertEqual(timing_rows.marks("ready", "tests", "ok"), ("", ""))
 
 
 if __name__ == "__main__":

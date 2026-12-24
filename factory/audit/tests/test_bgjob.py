@@ -1,4 +1,4 @@
-"""factory/agent/bgjob.py, the background make ready and make panels (wiki/projects/process-reset.md, P-L23b)."""
+"""factory/agent/bgjob.py, the background make ready (wiki/projects/process-reset.md, P-L23b)."""
 
 from __future__ import annotations
 
@@ -51,32 +51,10 @@ class Command(unittest.TestCase):
             argv[1:], ["factory/agent/ready.py", "--escaped", "--title", "t", "--files", "a b", "--remote"]
         )
 
-    def test_panels_runs_build_panels_in_a_heavy_slot(self) -> None:
-        argv = bgjob.command("panels", [])
-        self.assertEqual(
-            argv[1:], ["factory/agent/capacity.py", "heavy", "--", "./jmri/build/schematic/build_panels.sh"]
-        )
-
-    def test_panels_check_may_go_to_the_windows_box_since_it_writes_nothing_back(self) -> None:
-        argv = bgjob.command("panels", ["--check"])
-        self.assertEqual(
-            argv[1:],
-            [
-                "factory/agent/capacity.py",
-                "heavy",
-                "--remote-ok",
-                "--",
-                "./jmri/build/schematic/build_panels.sh",
-                "--check",
-            ],
-        )
-
     def test_unknown_job_or_option_is_refused(self) -> None:
         for job, args in (
             ("deploy", []),
             ("ready", ["--force"]),
-            ("panels", ["--x"]),
-            ("panels", ["deploy-layout"]),
             ("ready", ["--title", "t", "stray"]),
             ("ready", ["--remote=1"]),
         ):
@@ -182,9 +160,9 @@ class StartAndWait(unittest.TestCase):
 
     def test_a_running_job_is_not_started_again(self) -> None:
         self.logs.mkdir()
-        (self.logs / "panels-p-x.pid").write_text("1")
+        (self.logs / "ready-p-x.pid").write_text("1")
         with mock.patch.object(bgjob, "job_pid", return_value=1):
-            code, out = quiet(bgjob.start, "panels", [], self.logs, self.root, self.spawn)
+            code, out = quiet(bgjob.start, "ready", [], self.logs, self.root, self.spawn)
         self.assertEqual(code, bgjob.EXIT_ALREADY_RUNS)
         self.assertNotEqual(code, 0)
         self.assertEqual(self.spawned, [])
@@ -192,9 +170,9 @@ class StartAndWait(unittest.TestCase):
 
     def test_start_clears_the_last_result(self) -> None:
         self.logs.mkdir()
-        (self.logs / "panels-p-x.result").write_text(json.dumps({"code": 1}))
-        quiet(bgjob.start, "panels", ["--check"], self.logs, self.root, self.spawn)
-        self.assertFalse((self.logs / "panels-p-x.result").exists())
+        (self.logs / "ready-p-x.result").write_text(json.dumps({"code": 1}))
+        quiet(bgjob.start, "ready", ["--title", "t"], self.logs, self.root, self.spawn)
+        self.assertFalse((self.logs / "ready-p-x.result").exists())
 
     def test_wait_prints_the_log_and_exits_with_the_job_code(self) -> None:
         self.logs.mkdir()
@@ -205,13 +183,13 @@ class StartAndWait(unittest.TestCase):
         self.assertIn("PR #9", out)
 
     def test_wait_without_a_job_or_result_is_2(self) -> None:
-        code, out = quiet(bgjob.wait, "panels", self.logs, self.root, lambda _s: None)
+        code, out = quiet(bgjob.wait, "ready", self.logs, self.root, lambda _s: None)
         self.assertEqual(code, 2)
         self.assertIn("no result", out)
 
     def test_wait_waits_while_the_job_runs(self) -> None:
         self.logs.mkdir()
-        result = self.logs / "panels-p-x.result"
+        result = self.logs / "ready-p-x.result"
         slept: list[float] = []
 
         def sleep(s: float) -> None:
@@ -219,7 +197,7 @@ class StartAndWait(unittest.TestCase):
             result.write_text(json.dumps({"code": 0}))
 
         with mock.patch.object(bgjob, "job_pid", side_effect=lambda *_a: None if result.exists() else 7):
-            code, _ = quiet(bgjob.wait, "panels", self.logs, self.root, sleep)
+            code, _ = quiet(bgjob.wait, "ready", self.logs, self.root, sleep)
         self.assertEqual((code, len(slept)), (0, 1))
 
 
@@ -231,7 +209,7 @@ class Run(unittest.TestCase):
         self.use("import sys; sys.exit(3)")
 
     def use(self, code: str) -> None:
-        patcher = mock.patch.dict(bgjob.JOBS, {"panels": bgjob.Job(["-c", code], {"--check"}, set())})
+        patcher = mock.patch.dict(bgjob.JOBS, {"ready": bgjob.Job(["-c", code], set(), set())})
         patcher.start()
         self.addCleanup(patcher.stop)
 
@@ -247,7 +225,7 @@ class Run(unittest.TestCase):
             f"open({str(grandchild)!r}, 'w').write(str(p.pid))\n"
             "time.sleep(60)\n"
         )
-        (self.logs / "panels-p-x.pid").write_text("1")
+        (self.logs / "ready-p-x.pid").write_text("1")
 
         def send_term() -> None:
             deadline = time.monotonic() + 20
@@ -258,16 +236,16 @@ class Run(unittest.TestCase):
         saved = {s: signal.getsignal(s) for s in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT)}
         self.addCleanup(lambda: [signal.signal(s, h) for s, h in saved.items()])
         threading.Thread(target=send_term, daemon=True).start()
-        with mock.patch.dict(os.environ, {bgjob.KEY_ENV: "panels-p-x"}):
-            code, out = quiet(bgjob.run, "panels", [], self.logs, Path(self.tmp.name))
+        with mock.patch.dict(os.environ, {bgjob.KEY_ENV: "ready-p-x"}):
+            code, out = quiet(bgjob.run, "ready", [], self.logs, Path(self.tmp.name))
         pid = int(grandchild.read_text())
         deadline = time.monotonic() + 5
         while self.alive(pid) and time.monotonic() < deadline:
             time.sleep(0.05)
         self.assertFalse(self.alive(pid), "the job's grandchild outlived the stop")
         self.assertEqual(code, 1)
-        self.assertEqual(json.loads((self.logs / "panels-p-x.result").read_text())["code"], 1)
-        self.assertFalse((self.logs / "panels-p-x.pid").exists())
+        self.assertEqual(json.loads((self.logs / "ready-p-x.result").read_text())["code"], 1)
+        self.assertFalse((self.logs / "ready-p-x.pid").exists())
         self.assertIn("stopped by signal SIGTERM", out)
 
     def test_stop_group_kills_a_job_that_ignores_sigterm(self) -> None:
@@ -288,18 +266,18 @@ class Run(unittest.TestCase):
         self.assertEqual(proc.returncode, -signal.SIGKILL)
 
     def test_background_run_writes_the_result_and_drops_the_pid(self) -> None:
-        (self.logs / "panels-p-x.pid").write_text("1")
-        with mock.patch.dict(os.environ, {bgjob.KEY_ENV: "panels-p-x"}):
-            code, out = quiet(bgjob.run, "panels", [], self.logs, Path(self.tmp.name))
+        (self.logs / "ready-p-x.pid").write_text("1")
+        with mock.patch.dict(os.environ, {bgjob.KEY_ENV: "ready-p-x"}):
+            code, out = quiet(bgjob.run, "ready", [], self.logs, Path(self.tmp.name))
         self.assertEqual(code, 3)
-        self.assertEqual(json.loads((self.logs / "panels-p-x.result").read_text())["code"], 3)
-        self.assertFalse((self.logs / "panels-p-x.pid").exists())
+        self.assertEqual(json.loads((self.logs / "ready-p-x.result").read_text())["code"], 3)
+        self.assertFalse((self.logs / "ready-p-x.pid").exists())
         self.assertIn("ended with exit 3", out)
 
     def test_foreground_run_writes_no_result(self) -> None:
         env = {k: v for k, v in os.environ.items() if k != bgjob.KEY_ENV}
         with mock.patch.dict(os.environ, env, clear=True):
-            code, _ = quiet(bgjob.run, "panels", [], self.logs, Path(self.tmp.name))
+            code, _ = quiet(bgjob.run, "ready", [], self.logs, Path(self.tmp.name))
         self.assertEqual(code, 3)
         self.assertEqual(list(self.logs.iterdir()), [])
 
@@ -308,13 +286,10 @@ class Makefile(unittest.TestCase):
     def dry(self, *args: str) -> str:
         return subprocess.run(["make", "-n", *args], cwd=ROOT, capture_output=True, text=True, check=True).stdout
 
-    def test_bg_runs_ready_and_panels_through_bgjob(self) -> None:
+    def test_bg_runs_ready_through_bgjob(self) -> None:
         self.assertIn("factory/agent/bgjob.py start ready --escaped", self.dry("ready", "BG=1", "TITLE=t"))
         self.assertIn("factory/agent/ready.py --escaped", self.dry("ready", "TITLE=t"))
-        self.assertIn("factory/agent/bgjob.py start panels --check", self.dry("panels", "BG=1", "CHECK=1"))
-        self.assertIn("factory/agent/bgjob.py run panels", self.dry("panels"))
         self.assertIn("factory/agent/bgjob.py wait ready", self.dry("ready-wait"))
-        self.assertIn("factory/agent/bgjob.py wait panels", self.dry("panels-wait"))
 
 
 if __name__ == "__main__":

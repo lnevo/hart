@@ -15,8 +15,9 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/agent", "factory/audit")
+hartlib.root.use("factory/agent", "factory/audit", "factory/pipeline")
 import run_progress  # noqa: E402
+import timing_rows  # noqa: E402
 import scan_cache  # noqa: E402
 import timed_run  # noqa: E402
 
@@ -69,7 +70,7 @@ class TimedRun(unittest.TestCase):
         self.assertEqual(self.run_script(sys.executable, "-c", "pass", cache="").returncode, 0)
         row = self.log.read_text(encoding="utf-8").splitlines()[0].split("\t")
         # why: Linux has resource; the CPU is column 11 and older readers stop at 8 columns, so the row still parses
-        expected = 12 if run_progress.resource is not None else 11 if run_progress.host() else 7
+        expected = 12 if timing_rows.resource is not None else 11 if run_progress.host() else 7
         self.assertEqual(len(row), expected)
         if expected == 12:
             self.assertGreaterEqual(float(row[11]), 0.0)

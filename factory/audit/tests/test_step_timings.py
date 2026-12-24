@@ -482,15 +482,16 @@ class Shell(unittest.TestCase):
             self.assertEqual(r.stdout.strip(), str(home / "step-timings.tsv"))
             self.assertEqual(sorted(p.name for p in home.iterdir()), ["step-timings.err", "step-timings.tsv"])
             self.assertFalse(cache.exists(), "nothing goes under HART_CACHE_DIR")
-            hartlib.root.use("factory/agent")
+            hartlib.root.use("factory/agent", "factory/pipeline")
             import run_progress
+            import timing_rows
 
             # the Python writer and readers name the same file
             with mock.patch.dict(os.environ, {"HART_CACHE_DIR": str(cache)}):
                 os.environ.pop("HART_STEP_TIMINGS_LOG", None)
-                want = run_progress.paths.main_checkout() / ".cache/hart/step-timings.tsv"
+                want = timing_rows.paths.main_checkout() / ".cache/hart/step-timings.tsv"
                 self.assertEqual((run_progress.store(), T.default_log()), (want, want))
-                self.assertEqual(run_progress.paths.timings_log(wt), home / "step-timings.tsv")
+                self.assertEqual(timing_rows.paths.timings_log(wt), home / "step-timings.tsv")
 
     def test_the_mode_is_the_real_schematic_cache_of_the_checkout(self):
         with tempfile.TemporaryDirectory() as tmp:
