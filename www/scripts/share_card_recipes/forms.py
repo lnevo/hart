@@ -12,19 +12,28 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import make_share_cards as kit
+from share_card_recipes import CardError
 
 if TYPE_CHECKING:
     from PIL import Image
 
 PAPERWORK = Path(__file__).resolve().parent / "paperwork"
 SITE = "{site}"
-_PAGE = re.compile(r"<style>\n(.*?\n)</style>\n(.*)\n", re.S)
+_PAGE = re.compile(r"<style>\n(.*\n)</style>\n(.*)\n", re.S)
+
+
+def form(name: str, site: str) -> tuple[str, str]:
+    """The body and style of paperwork/NAME.html, with SITE in place of `{site}`."""
+    page = _PAGE.fullmatch((PAPERWORK / f"{name}.html").read_text(encoding="utf-8"))
+    if page is None or "</style>" in page.group(1):
+        raise CardError(f"{name}: not one <style> block on its own lines, then the body")
+    style, body = page.groups()
+    return body.replace(SITE, site), style
 
 
 def _drawn(name: str) -> Image.Image:
     """The card of paperwork/NAME.html, drawn with the address of the site this run serves."""
-    style, body = _PAGE.fullmatch((PAPERWORK / f"{name}.html").read_text(encoding="utf-8")).groups()
-    return kit.card(kit.draw(name, body.replace(SITE, kit._site), style))
+    return kit.card(kit.draw(name, *form(name, kit._site)))
 
 
 # ---- Achievement Program, exam and play: drawn paperwork ---------------------------------------

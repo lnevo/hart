@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 import make_share_cards as kit
 import share_cards
 from make_share_cards import H, PAPER, SOURCES, W, site_views
+from share_card_recipes import CardError
 
 if TYPE_CHECKING:
     from PIL.Image import Image as PILImage
@@ -64,7 +65,10 @@ def roster() -> PILImage:
     """roster-index: the Brick corner of the panel beside six Brick rows of the device viewer."""
     from PIL import Image
 
-    picks = share_cards.load()[ROSTER_PAGE]["rows"]  # check_json.py holds the shape: {"kind", "name"} each
+    # check_json.py holds each row's shape; it lets a row repeat, and an entry without rows
+    picks = [(r["kind"], r["name"]) for r in share_cards.load()[ROSTER_PAGE].get("rows") or []]
+    if not picks or len(set(picks)) < len(picks):
+        raise CardError(f'roster-index: share-cards.json {ROSTER_PAGE} needs "rows", none given twice')
     brick = _panel().crop(BRICK_CORNER)
     brick.resize((brick.width * 3, brick.height * 3), Image.LANCZOS).save(kit._tmp / "brick.png")
     # the published index is built, not committed (ADR-036): build it as the site does
@@ -73,7 +77,7 @@ def roster() -> PILImage:
     tr = "".join(
         f"<tr><td>{kind}</td><td><b>{html.escape(name)}</b></td><td>{html.escape(by_name[kind, name].get('cp') or '')}</td>"
         f"<td>{html.escape(by_name[kind, name].get('hardware') or '')}</td></tr>"
-        for kind, name in ((p["kind"], p["name"]) for p in picks)
+        for kind, name in picks
     )
     style = (
         f"body{{background:{PAPER}}}"

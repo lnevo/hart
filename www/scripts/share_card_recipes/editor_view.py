@@ -9,6 +9,7 @@ import re
 
 import make_share_cards as kit
 from make_share_cards import REPO
+from share_card_recipes import CardError
 
 
 # ---- Editor view of the bridge code -----------------------------------------------------------
@@ -44,22 +45,29 @@ SHOWN_FUNCTION = "appearanceToLcosAspect"  # the signal colour to aspect functio
 CODE_ROWS = 25  # rows the code area holds: (630 - 46 - 24) px at 22 px a row
 
 
+def shown_lines(src: list[str], name: str, rows: int = CODE_ROWS) -> tuple[int, int]:
+    """The 1-based first and last line shown of C function `name`: from its doc comment to its closing brace, cut
+    to the `rows` the code area holds. CardError when the function is not defined once."""
+    heads = [
+        i
+        for i, line in enumerate(src)
+        if re.match(rf"\s*(?:static\s+)?[\w\s\*]+\b{name}\s*\(", line) and not line.rstrip().endswith(";")
+    ]
+    if len(heads) != 1:
+        raise CardError(f"ai-electronics: {BRIDGE_SOURCE} defines {name}() {len(heads)} times, not once")
+    first = heads[0]
+    if first > 0 and src[first - 1].strip() == "*/":
+        while first > 0 and not src[first].lstrip().startswith("/**"):
+            first -= 1
+    end = next(i for i in range(heads[0], len(src)) if src[i].startswith("}"))
+    return first + 1, min(end + 1, first + rows)
+
+
 def ai_electronics():
     """ai-electronics: lines of external/lcos-bridge/lcos_mqtt_bridge.cpp (the signal colour to
     aspect function) drawn as an editor view. Needs the lcos-bridge submodule."""
     src = (REPO / BRIDGE_SOURCE).read_text(encoding="utf-8").splitlines()
-    head = next(
-        i
-        for i, line in enumerate(src)
-        if re.match(rf"\s*(?:static\s+)?[\w\s\*]+\b{SHOWN_FUNCTION}\s*\(", line) and not line.rstrip().endswith(";")
-    )
-    first = head
-    if head > 0 and src[head - 1].strip() == "*/":  # start at its doc comment
-        while first > 0 and not src[first].lstrip().startswith("/**"):
-            first -= 1
-    end = next(i for i in range(head, len(src)) if src[i].startswith("}"))
-    # a longer function runs off the bottom edge, as in an editor, instead of drawing under the status bar
-    first, last = first + 1, min(end + 1, first + CODE_ROWS)
+    first, last = shown_lines(src, SHOWN_FUNCTION)
     at = next(n for n in range(first, last + 1) if SHOWN_FUNCTION in src[n - 1])  # the cursor, on the definition
     rows = "".join(
         f"<div class=l><span class=g>{n}</span>{_highlight(src[n - 1]) or ' '}</div>" for n in range(first, last + 1)

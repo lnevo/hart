@@ -85,6 +85,7 @@ tools/mqtt-mimic/lcos_mqtt_mimic.py,jmri/layouts/hart/output/signal_head_plan.cs
 www/remote/api.php,www/remote/index.html
 www/scripts/make_share_cards.py,www/assets/share
 www/scripts/make_share_cards.py,www/data/speedmatch
+www/scripts/make_share_cards.py,www/index.html
 www/scripts/prepare_site.py,docs/benchwork/main_level
 www/scripts/prepare_site.py,docs/ops/schematic-system-draft.pdf
 www/scripts/prepare_site.py,www/assets/panels

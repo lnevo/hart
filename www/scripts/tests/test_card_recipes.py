@@ -16,7 +16,21 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("www/scripts")
 import make_share_cards  # noqa: E402,F401  (loads the kit before the recipes, as the package does)
 from share_card_recipes import CardError  # noqa: E402
-from share_card_recipes import composites, page_figures  # noqa: E402
+from share_card_recipes import composites, editor_view, forms, page_figures  # noqa: E402
+
+
+class ShownLines(unittest.TestCase):
+    def test_from_the_doc_comment_cut_to_the_code_area(self) -> None:
+        src = ["x;", "/**", " * f", " */", "static int f(void) {", "  return 1;", "}"]
+        self.assertEqual(editor_view.shown_lines(src, "f"), (2, 7))
+        self.assertEqual(editor_view.shown_lines(src, "f", rows=4), (2, 5))
+
+
+class PaperworkForm(unittest.TestCase):
+    def test_the_style_block_is_split_from_the_body_and_the_site_filled_in(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(forms, "PAPERWORK", Path(tmp)):
+            (Path(tmp) / "x.html").write_text("<style>\na{}\n</style>\n<p>{site}y</p>\n", encoding="utf-8")
+            self.assertEqual(forms.form("x", "http://s/"), ("<p>http://s/y</p>", "a{}\n"))
 
 
 class TrackPlanFigures(unittest.TestCase):

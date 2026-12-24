@@ -56,6 +56,10 @@ class Drawing(unittest.TestCase):
         with self.assertRaises(CardError):
             composites._crop_drawing(self._sheet(52, 120), (0, 50, 400, 250), "sheet")
 
+    def test_station_crop_stops_when_the_drawing_runs_past_the_window_bottom(self):
+        with self.assertRaises(CardError):
+            composites._crop_drawing(self._sheet(120, 248), (0, 50, 400, 250), "sheet")
+
     def test_station_crop_stops_on_a_blank_window(self):
         with self.assertRaises(CardError):
             composites._crop_drawing(self._sheet(), (0, 50, 400, 250), "sheet")
@@ -93,7 +97,7 @@ class BuiltViews(unittest.TestCase):
             path = Path(self.handler.translate_path("/www/data/wiring-inventory.json"))
         self.assertFalse(path.exists(), "nothing is served in its place")
         with (
-            mock.patch.object(gen, "find_chrome", return_value="chrome"),
+            mock.patch.object(gen, "_chrome", return_value="chrome"),
             mock.patch.object(gen.subprocess, "run"),
             mock.patch("PIL.Image.open"),
             self.assertRaisesRegex(CardError, "'blocks' has no entries"),
@@ -104,7 +108,7 @@ class BuiltViews(unittest.TestCase):
 class MainExitTest(unittest.TestCase):
     def test_a_card_error_exits_with_its_message(self):
         name = next(iter(gen.CARDS))
-        boom = mock.Mock(side_effect=gen.ChromeMissing("Google Chrome not found"))
+        boom = mock.Mock(side_effect=CardError("Google Chrome not found"))
         with (
             mock.patch.dict(gen.CARDS, {name: boom}),
             mock.patch.object(gen, "serving"),
