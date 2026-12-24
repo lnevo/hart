@@ -50,7 +50,7 @@ DAYS = 90  # why: the timeline goes back as far as the data does (the first chec
 FLOOR = "runs3-floor.txt"  # why: the day the cache has read back to; days before it are not asked again
 JOB_CAP = 250  # why: one jobs call per run; keeps one invocation cheap, the cache carries over
 JOB_DAYS = 14
-# why: the CI changes the owner asked to see on the timeline; each affects only the series of the source named (lane L11)
+# why: the CI changes the owner asked to see on the timeline; each affects only the series of the source named
 EVENT_PRS = {2773: "CI", 2782: "CI", 3120: "CI"}
 # why: a marker the owner named; its chart label is this, not the PR title
 EVENT_LABELS = {3120: "ci-trim done"}
@@ -61,10 +61,10 @@ CI_JOBS: dict[
 ] = {}  # why: check.yml job name -> (series id, label), from the ci_job rows of build_times_series.csv
 # why: series computed from the log on every build: a point of an earlier feed inside the log's window is replaced by the rebuilt one, a point older than the log's first row (the log keeps 30 days) stays
 REBUILT = ("docs-checks",)
-# why: the values of the host= word in a row's detail column (lane T1); rows without it are unknown
+# why: the values of the host= word in a row's detail column; rows without it are unknown
 HOSTS = ("mac", "windows", "cloud")
 READY_TOTAL_STEPS = ("start", "commit", "merge", "checks", "tests", "push", "gate", "pr")
-# why: D1220-2b96 A; the waits a make ready run spends (capacity.py's slot and load waits, win_run.sh's Windows slot),
+# why: the waits a make ready run spends (capacity.py's slot and load waits, win_run.sh's Windows slot),
 # why: left out of ready-total and ready-tests and shown as ready-wait. Rows with a run= word are already net of them
 READY_WAITS = ("heavy-slot", "heavy-load", "golden-slot", "win-slot")
 NET_SERIES = (
@@ -99,8 +99,8 @@ def gh(args: list[str]) -> Any:
 
 
 def run_points(runs: list[dict], tags: dict[int, tuple[str | None, str | None]] | None = None) -> dict[str, list[list]]:
-    # why: lane H2; a failed or cancelled run is kept for the attempts (ci-pr-runs: time, seconds, conclusion), never in a median
-    # why: JOB 23 tags: a ci-pr point is [time, s, path, cache, PR, sha, branch] (GitHub empties a run's PR number once the PR merges, so the branch and sha are what join it to a landed PR), a ci-pr-runs point [time, s, conclusion, path, cache, PR]; None is untagged
+    # why: a failed or cancelled run is kept for the attempts (ci-pr-runs: time, seconds, conclusion), never in a median
+    # why: a ci-pr point is [time, s, path, cache, PR, sha, branch] (GitHub empties a run's PR number once the PR merges, so the branch and sha are what join it to a landed PR), a ci-pr-runs point [time, s, conclusion, path, cache, PR]; None is untagged
     found: dict[str, list[list]] = {"ci-pr": [], "ci-main": [], "ci-pr-runs": []}
     for run in runs:
         path, cache = (tags or {}).get(run.get("id", 0), (None, None))
@@ -133,7 +133,7 @@ def run_points(runs: list[dict], tags: dict[int, tuple[str | None, str | None]] 
 
 
 def tag_run(jobs: list[list]) -> tuple[str | None, str | None]:
-    # why: JOB 23 path: a "check shard n/3" job ran = full; the docs-light job's step "Quick docs checks" = docs, "Light checks" = light
+    # why: a "check shard n/3" job ran = full; the docs-light job's step "Quick docs checks" = docs, "Light checks" = light
     # why: cache, full path only, from the jobs' steps: a shard's "Warm the schematic cache when its exact key missed" or the schematic-warm job ran = cold, all skipped = warm
     ran = ("success", "failure")
     shards = [j for j in jobs if re.match(r"check shard \d/3", j[0]) and j[3] in ran]
@@ -266,7 +266,7 @@ def cached_jobs(run_id: int, attempt: int, fetch: bool) -> list[list] | None:
     jobs = [
         [j["name"], j.get("started_at"), j.get("completed_at"), j.get("conclusion")]
         + [[[x["name"], x.get("conclusion")] for x in j.get("steps", []) if x["name"].startswith(keep)]]
-        + [steps_ci.slim_steps(j)]  # why: JOB 26: each step's seconds, from the payload this call already holds
+        + [steps_ci.slim_steps(j)]  # why: each step's seconds, from the payload this call already holds
         for j in got.get("jobs", [])
     ]
     CACHE.mkdir(parents=True, exist_ok=True)
@@ -275,7 +275,7 @@ def cached_jobs(run_id: int, attempt: int, fetch: bool) -> list[list] | None:
 
 
 def pr_measures(run: dict, jobs: list[list]) -> dict[str, list[list]]:
-    # why: lane H2; PR checks from run created: the wall, the slowest shard and the queue wait (the same numbers factory/ci/ci_wall.py writes to the step summary)
+    # why: PR checks from run created: the wall, the slowest shard and the queue wait (the same numbers factory/ci/ci_wall.py writes to the step summary)
     if run.get("event") != "pull_request" or not run.get("created_at"):
         return {}
     end = run["updated_at"]
@@ -301,7 +301,7 @@ def ci_series(days: int, github: bool) -> dict[str, list[list]]:
             break
         ok = run.get("conclusion", "success") == "success"
         if not ok and not (run.get("event") == "pull_request" and run.get("conclusion") == "failure"):
-            continue  # why: lane H2; only a failed PR run is read for jobs (its path tag), the rest of the failed ones only for attempts
+            continue  # why: only a failed PR run is read for jobs (its path tag), the rest of the failed ones only for attempts
         attempt = run.get("run_attempt") or 1
         known = (CACHE / f"jobs2-{run['id']}-{attempt}.json").is_file()
         if not known and budget <= 0:
@@ -426,14 +426,14 @@ def ready_series(rows: list[list[str]]) -> dict[str, list[list]]:
 
 
 def ready_tags(group: list[list[str]]) -> tuple[str | None, str | None]:
-    # why: JOB 23: a make ready run's path (full, docs or light: the "path=" word run_progress.extras puts in a row's detail) and its golden gate (built or hit)
+    # why: a make ready run's path (full, docs or light: the "path=" word run_progress.extras puts in a row's detail) and its golden gate (built or hit)
     path = next((detail(c)["path"] for c in group if detail(c).get("path")), None)
     gate = next((c[5] for c in group if c[2] == "gate" and len(c) > 5 and c[5] in ("built", "hit")), None)
     return path, gate
 
 
 def pr_heads(numbers: set[int], github: bool) -> dict[int, tuple[str | None, str | None]]:
-    # why: JOB 23 fix 3: a landed PR's head branch and sha, from GitHub (the make ready log has neither); a merged PR's head never changes, so it is cached
+    # why: a landed PR's head branch and sha, from GitHub (the make ready log has neither); a merged PR's head never changes, so it is cached
     found: dict[int, tuple[str | None, str | None]] = {}
     for num in sorted(numbers):
         path = CACHE / f"pr-head-{num}.json"
@@ -482,8 +482,8 @@ def ci_time_series(
     ci: dict[str, list[list]],
     heads: dict[int, tuple[str | None, str | None]] | None = None,
 ) -> list[list]:
-    # why: JOB 23: per landed PR, its final make ready run plus its last green pull_request run, never the wait to the merge: [time, ci s, path, cache, local s, github s, PR, golden, local path]
-    # why: JOB 23 fix 3: GitHub empties a run's pull_requests once its PR merges, so the run is matched by its head branch or sha (heads: PR -> (branch, sha), or the pr row's own branch= / head= words), and by PR number only as a fallback
+    # why: per landed PR, its final make ready run plus its last green pull_request run, never the wait to the merge: [time, ci s, path, cache, local s, github s, PR, golden, local path]
+    # why: GitHub empties a run's pull_requests once its PR merges, so the run is matched by its head branch or sha (heads: PR -> (branch, sha), or the pr row's own branch= / head= words), and by PR number only as a fallback
     landed = landed_prs(rows)
     mine: dict[int, tuple[str, int, tuple[str | None, str | None], tuple[str | None, str | None]]] = {}
     for group in ready_runs(rows):
@@ -507,7 +507,7 @@ def ci_time_series(
 
 
 def tag_counts(series: list[dict], steps_rows: list[list[str]]) -> dict:
-    # why: JOB 23: tagged against untagged per tag, so no figure hides a run it could not split ("not split: n")
+    # why: tagged against untagged per tag, so no figure hides a run it could not split ("not split: n")
     def count(values: list[str | None], names: tuple[str, ...]) -> dict[str, int]:
         return {**{n: values.count(n) for n in names}, "untagged": sum(1 for v in values if v not in names)}
 
@@ -557,7 +557,7 @@ def cpu_series(rows: list[list[str]]) -> dict[str, list[list]]:
 
 
 def panels_cpu(rows: list[list[str]]) -> dict[str, list[list]]:
-    # why: JOB 23: the CPU of a whole make panels run, as panels_series counts its seconds; a run counts only when every step has the column
+    # why: the CPU of a whole make panels run, as panels_series counts its seconds; a run counts only when every step has the column
     found: dict[str, list[list]] = {}
     for mode, stamp, run in panels_runs(rows):
         spent = [number(c, CPU_COL) for c in run]
@@ -572,7 +572,7 @@ def merge_cpu(old: list[list], new: list[list]) -> list[list]:
 
 
 def attempt_series(rows: list[list[str]]) -> dict[str, list[list]]:
-    # why: lane H2; one point per real make ready run, passed or not: [time, seconds, ok|failed, PR, attempt]
+    # why: one point per real make ready run, passed or not: [time, seconds, ok|failed, PR, attempt]
     # why: attempt is the pr row's tries (time_to_land.note_pr: pushes after a failed run or a red check, since
     # why: 12-22); rows before then counted every push, and the row's pushes= word holds that figure now
     # why: a run whose start stopped (mode refused; before the mode column, a failed start) is not an attempt
@@ -597,7 +597,7 @@ def attempt_series(rows: list[list[str]]) -> dict[str, list[list]]:
             and cols[4] == "ok"
             and cols[5] in ("hit", "built")
         ):
-            # why: the golden build's own seconds from the detail; the note is on the tests row since D1220-2b96 A
+            # why: the golden build's own seconds from the detail; the note is on the tests row
             # why: (the gate runs inside that step), on the gate row before
             took = detail(cols).get("secs", "")
             found["ready-golden-build"].append([cols[0], int(took) if took.isdigit() else None, cols[5]])
@@ -649,12 +649,12 @@ FLOW_ROWS = (
     ("land-merged-tree", "land", "merged-tree", "mode"),
     ("golden-warm", "golden-warm", "build", "mode"),
     ("wt-created", "wt", "created", ""),
-    # why: lane T5; four parts of the site check (www/scripts/site_timing.py, runner site-check; build-pages is stage 1b, _build_pages)
+    # why: four parts of the site check (www/scripts/site_timing.py, runner site-check; build-pages is stage 1b, _build_pages)
     ("site-photo-early", "site-check", "photo-early", ""),
     ("site-photo-late", "site-check", "photo-late", ""),
     ("site-build-pages", "site-check", "build-pages", ""),
     ("site-search", "site-check", "search", ""),
-) + golden_steps.ROWS  # why: lane T6a; a series per golden gate build step
+) + golden_steps.ROWS  # why: a series per golden gate build step
 
 
 def flow_series(rows: list[list[str]]) -> dict[str, list[list]]:
@@ -695,7 +695,7 @@ def docs_series(rows: list[list[str]]) -> dict[str, list[list]]:
 
 
 def host_index(rows: list[list[str]]) -> dict[str, str]:
-    # why: lane T2; the host of a row by its time, from the host= word of its detail column (index 10, lane T1); a row with no such word, a word that is not a host, or a time two hosts wrote in the same second, is left out (never guessed)
+    # why: the host of a row by its time, from the host= word of its detail column (index 10); a row with no such word, a word that is not a host, or a time two hosts wrote in the same second, is left out (never guessed)
     seen: dict[str, str | None] = {}
     for cols in rows:
         word = detail(cols).get("host", "")
@@ -742,9 +742,7 @@ def panel_steps(rows: list[list[str]]) -> dict:
         stat = (
             {"median": statistics.median(vals), "low": min(vals), "high": max(vals), "n": len(vals)} if vals else None
         )
-        if stat and cpus.get(
-            step
-        ):  # why: JOB 23: the CPU bay's figure, the warm side only (a cold side is not built here)
+        if stat and cpus.get(step):  # why: the CPU bay's figure, the warm side only (a cold side is not built here)
             stat["cpu_median"], stat["cpu_n"] = round(statistics.median(cpus[step]), 1), len(cpus[step])
         steps.append({"id": step, "warm": stat})
     return {"source": "local log", "measured": last or None, "steps": steps}
@@ -774,7 +772,7 @@ def with_affects(events: list[dict]) -> list[dict]:
     ]
 
 
-# why: lane H2; series the build-times page reads by id; their labels are the id in words
+# why: series the build-times page reads by id; their labels are the id in words
 ATTEMPT_LABELS = {
     "ci-pr-runs": "PR check runs, passed and failed (every run, with its result)",
     "ci-pr-wall": "PR checks, whole run (first queued to last job done)",
