@@ -210,41 +210,9 @@ class ManifestTest(unittest.TestCase):
 
 
 class OutputListTest(unittest.TestCase):
-    def test_written_by_follows_content_links_only(self) -> None:
-        graph = {
-            "nodes": [
-                {"id": "w", "kind": "generator", "path": "tools/w.sh"},
-                {"id": "o", "kind": "output", "path": "docs/out"},
-                {"id": "c", "kind": "structured", "path": "data/checked.csv"},
-                {"id": "g", "kind": "generator", "path": "tools/next.py"},
-            ],
-            "edges": [
-                {"from": "w", "to": "o"},
-                {"from": "w", "to": "c", "side": "check"},
-                {"from": "w", "to": "g"},
-            ],
-        }
-        self.assertEqual(S.written_by(graph, ["tools/w.sh"]), ["docs/out"])
-
-    def test_publications_from_the_map(self) -> None:
-        self.assertIn("docs/ops", S.publication_outputs(ROOT))
-
-    def test_publications_come_from_the_copys_own_map(self) -> None:
-        graph = {
-            "nodes": [
-                {"id": "w", "kind": "generator", "path": "ops/hart-ops/bin/rebuild_publications.sh"},
-                {"id": "o", "kind": "output", "path": "docs/only-in-this-copy"},
-            ],
-            "edges": [{"from": "w", "to": "o"}],
-        }
-        with tempfile.TemporaryDirectory() as tmp:
-            copy = Path(tmp)
-            builder = f"import json, sys\nassert sys.argv[1:] == ['--json']\nprint(json.dumps({graph!r}))\n"
-            write(copy, {S.MAP_BUILDER: builder.encode()})
-            self.assertEqual(S.publication_outputs(copy), ["docs/only-in-this-copy"])
-            write(copy, {S.MAP_BUILDER: b"import sys\nsys.exit('no map')\n"})
-            with self.assertRaisesRegex(S.SnapshotError, "no map"):
-                S.publication_outputs(copy)
+    def test_publications_are_the_plain_list(self) -> None:
+        with mock.patch.object(S, "site_view_outputs", return_value=["site"]):
+            self.assertEqual(S.output_paths(ROOT), ["docs/ops", "ops/hart-ops/publications/assets", "site", *S.PARKED])
 
     def test_a_glob_never_walks_into_git(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
