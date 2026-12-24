@@ -2,6 +2,9 @@ name,label,prefix
 checks,Checks,factory/audit/
 checks,Checks,factory/check.sh
 agents,Agents and skills,factory/agent/
+agents,Agents and skills,factory/ship.py
+agents,Agents and skills,factory/ship_base.py
+agents,Agents and skills,factory/ship_merge.py
 agents,Agents and skills,.claude/
 agents,Agents and skills,AGENTS.md
 agents,Agents and skills,factory/AGENTS.md
