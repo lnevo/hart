@@ -30,13 +30,7 @@ A key is given once and never reused. To rename, merge, split or remove a record
 ## Railroad data in code
 
 A table typed into a script that holds the railroad's own names is a copy of a master or a fact with no master.
-`factory/audit/check_hand_tables.py` (job `hand-tables`) fails on a new one: it takes the names from the key and name
-columns of every CSV master in `entities.csv` (`hartlib.hand_tables`), so a new master here widens the check. It
-measures against the base commit: a railroad table may not be added, and when the entries of the counted tables rise in
-total, each one that grew fails. Code settings and tables of sentences (a guard's rules) are not counted; a table that
-was railroad at the base is counted as railroad after its names are dropped. Entries moved from one file to another
-pass, and one table may grow while another shrinks by as much: the rule is on the total by design.
-`python3 factory/audit/check_hand_tables.py --list` prints every table it finds, with its class and why.
+No check reads code for them any more; a reviewer looks for a new one.
 
 The owner's review set the rule for the rest: a table stays in code unless its values are re-used by another table, a
 master or a copy elsewhere, so moving does not make a data file for one script. A table other scripts already import

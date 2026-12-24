@@ -52,8 +52,8 @@ LEFT_OUT = {
     "(docs/pipeline-map/) alters; both pages are the pipeline-map check",
     "unit-guards test_map_lane": "its tests on the real map (the committed graph is current, a hand edit fails) are "
     "what the pipeline-map check's build_pipeline_map.py --check also fails on",
-    "unit-guards test_agent_docs_cells": "its runs of check_agent_docs.py on the real wiki and AGENTS.md are what "
-    "the agent-docs check in docs_checks.sh's list checks",
+    "unit-guards test_agent_docs_cells": "its runs of check_agent_docs.py on the real wiki and AGENTS.md are full-run "
+    "tests; no docs check step runs that script now",
     "unit-guards test_helix_stl_index": "lists the docs/benchwork/helix/stl/ models, no Markdown",
     "unit-guards test_publish_draft": "reads docs/ops/ drawings and JSON, no Markdown",
 }

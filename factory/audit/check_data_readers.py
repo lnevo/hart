@@ -57,7 +57,6 @@ TEXT_ONLY = {"README.md"}  # a doc beside the data, named by many docs tools as 
 WRITES = "writes it (its own output)"
 THROUGH = "names the path only to hand it to a hartlib reader"
 PLAN = "a schematic plan input (inputs/*.json) the panel build and the plugin read"
-TEXT = "a text search for names (check_name_copies), not a read of the rows"
 PI = (
     "runs on the Pi with copies of the block length files and no hartlib (tools/hosts/deploy/stage.sh); reads "
     "them by block id, and its measured file beside the plan file"
@@ -98,17 +97,6 @@ ALLOWED: dict[str, dict[str, str]] = {
         lcos_signal_plan_notes loco_queue locos repo_guide_submodules roads spot_assignments spot_usages sts_car_codes sts_jobs
         sts_locations sts_shipments sts_stations trains""".split()
     },
-    "factory/audit/check_name_copies.py": dict.fromkeys(
-        (
-            "block_numbering.csv",
-            "discovered_sml.xml",
-            "mast_cells.csv",
-            "masts.csv",
-            "retired_virtual_masts.csv",
-            "signals.json",
-        ),
-        TEXT,
-    ),
     "jmri/build/schematic/approval.py": dict.fromkeys(
         (
             "approved_cats_abs.sha256",

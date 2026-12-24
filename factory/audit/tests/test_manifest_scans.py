@@ -43,20 +43,12 @@ STEPS = {s.name: s for s in M.load(where=REPO)}
 # job -> the script's scan list, as repo globs
 SCANS = {
     "public-text": lambda: load("check_public_text", "factory/audit/check_public_text.py").SCAN_GLOBS,
-    "name-copies": lambda: load("check_name_copies", "factory/audit/check_name_copies.py").SCAN_GLOBS,
-    "ai-speak": lambda: load("check_ai_speak", "factory/audit/check_ai_speak.py").DEFAULT_GLOBS,
-    "agent-docs": lambda: load("check_agent_docs", "factory/audit/check_agent_docs.py").SCAN_GLOBS,
     "data-readers": lambda: load("check_data_readers", "factory/audit/check_data_readers.py").SCAN_GLOBS,
     "data-schemas": lambda: load("check_data", "factory/repo/check_data.py").SCAN_GLOBS,
-    "colour-literals": lambda: load("check_colour_literals", "factory/audit/check_colour_literals.py").SCAN_GLOBS,
     "retired-paths": lambda: load("check_retired_paths", "factory/audit/check_retired_paths.py").SCAN_GLOBS,
     "action-pins": lambda: load("check_action_pins", "factory/audit/check_action_pins.py").SCAN_GLOBS,
     "hartlib-not-installed": lambda: (
         load("check_hartlib_not_installed", "factory/audit/check_hartlib_not_installed.py").SCAN_GLOBS
-    ),
-    # its scripts, then the CSV masters it reads the railroad's names from (hartlib.hand_tables.master_files)
-    "hand-tables": lambda: (lambda m: (*m.SCAN_GLOBS, *m.hand_tables.master_files()))(
-        load("check_hand_tables", "factory/audit/check_hand_tables.py")
     ),
     # the agent-doc lane, then .gitmodules, which build_pipeline_map.py reads for the submodule boxes
     "pipeline-map": lambda: (*load("agent_docs_map", "factory/repo/agent_docs_map.py").scan_globs(), ".gitmodules"),

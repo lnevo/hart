@@ -20,7 +20,7 @@ CLAIM_LIKE = re.compile(r"^\s*(?:[-*+>]\s*)*(?:\*\*|__)?Claimed\s*(?::|(?:\*\*|_
 BRANCH = re.compile(r"^(?!/)(?!.*\.\.)(?!.*//)[A-Za-z0-9._/-]+(?<![/.])$")
 FENCE = re.compile(r"^\s{0,3}(`{3,}|~{3,})")
 FORMAT = "Claimed: <branch>, <absolute worktree path>, since YYYY-MM-DD HH:MM"
-# why: one lead per project (multi-lead.md); check_coordinator_lines.py refuses the old Coordinator form
+# why: one lead per project (multi-lead.md); the old Coordinator form is not read
 LEAD = re.compile(r"^Lead: (?P<name>[^,]+?), since (?P<since>\d{4}-\d{2}-\d{2} \d{2}:\d{2})\s*$")
 LEAD_LIKE = re.compile(r"^\s*(?:[-*+>]\s*)*(?:\*\*|__)?Lead\s*(?::|(?:\*\*|__)\s*:)")
 LEAD_FORMAT = "Lead: <session name>, since YYYY-MM-DD HH:MM"

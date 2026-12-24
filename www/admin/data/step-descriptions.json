@@ -63,11 +63,8 @@
   ]
  },
  "checks": {
-  "ai-speak": "Flags AI-style phrasing in tracked prose.",
   "archive-catalogue": "Checks archive.json and the lineage charts against the archive catalogue.",
-  "binary-sizes": "Fails when a change adds a binary file over its size limit, or grows one past it.",
   "card-plugin-sync": "Checks that each function pair in the car-cards sync ledger still has its recorded hash.",
-  "coordinator-lines": "Fails when a changed project page has a Lead line that names no lead, or an old Coordinator line.",
   "crew-json": "Checks www/data/crew.json against a build from the crew master.",
   "cursor-mirror": "Checks that .cursor/ matches what .claude/settings.json, the commands and the agents generate.",
   "data-schemas": "Checks every master CSV against its columns file (types, allowed values, required cells, unique keys, references), then the hand-kept JSON masters.",
@@ -75,9 +72,7 @@
   "fleet-gallery": "Checks the public rolling-stock gallery against the car master and the loco master.",
   "hart-trains": "Writes the CATS train list from the train master; the check compares it.",
   "hartlib-not-installed": "Fails when a tracked packaging file installs hartlib into a virtual environment.",
-  "home-projects": "Checks the Active projects line of wiki/home.md against the project pages.",
   "jmri-additions": "Fills counts and host lists on the JMRI additions page from tables.xml, the device master and the host scripts; the check compares.",
-  "job-timings": "Fails when a CI job records no step timings and is not on the unprofiled list.",
   "layout-docs": "Writes the layout documents page from its template, the block lengths and the device master; the check compares.",
   "layout-index": "Builds layout-index.json and the schematic picture from tables.xml, stations.csv and the layout-editor geometry; the check builds in memory.",
   "layout-index-cats": "Builds the CATS device-map hotspots and the panel picture from HART_CTC.xml.",

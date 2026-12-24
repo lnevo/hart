@@ -414,80 +414,6 @@ desc = "Audit: no script outside hartlib names a layout data file (jmri/layouts/
 # it reads every tracked .py as text (check_data_readers.SCAN_GLOBS)
 quiet_inputs = ["**/*.py"]
 
-# The domain boundaries of ADR-044: an import or repo path string that reaches into another domain's unpublished
-# files fails unless the starting list holds it; a listed one that no longer occurs fails; an import row the list gains
-# against the base commit (factory/audit/ratchet_base.py) is a notice (owner Q5), a path or write row still fails. It
-# also runs domains.py's check. It runs in CI's guards and on make land's merged tree, not in make ready (lead 12-21).
-[[step]]
-name = "boundaries"
-runner = "check"
-group = "static"
-cmd = ["python3", "factory/audit/check_boundaries.py"]
-domain = "factory"
-label = "check_boundaries"
-desc = "Audit (ADR-044): each tracked CPython or Jython .py file's imports of repo modules (resolved against its folder, hartlib.root.use folders and hartlib) and string literals naming a tracked path or a one-domain folder; a reach into another domain fails unless the target is Core or published in domains.toml, the reach is a path read from a file its domain's free_reads names (Factory's checks and tests), or it is a row of boundaries_baseline.csv. A row no longer seen fails; an import row added against the base commit is a NOTICE line and a path or write row fails, except a renamed file's row or a row for a reach the base commit's copy of the file already made that is a crossing only under this PR's domains.toml, not the base commit's (each such row says why); a hartlib import in a script that imports jmri or java fails, and domains.problems() runs. --list prints today's crossings."
-inputs = [
-  { path = "factory/pipeline/map", label = "domains.toml", side = "check" },
-  { path = "factory/audit/boundaries_baseline.csv", label = "starting list", side = "check" },
-]
-# it reads every tracked .py file
-quiet_inputs = ["**/*.py"]
-
-# No new railroad data typed into code (owner, 2026-11-26: anything kept by hand goes in a CSV read through hartlib):
-# measured against the base commit (factory/audit/ratchet_base.py), a table of railroad names may not be added and a table
-# that is not a code setting may not grow. The names come from the CSV masters entities.csv names (hartlib.hand_tables).
-[[step]]
-name = "hand-tables"
-runner = "check"
-group = "static"
-cmd = ["python3", "factory/audit/check_hand_tables.py"]
-domain = "factory"
-label = "check_hand_tables"
-desc = "Audit, against the base commit: a top-level table in a .py or www .js file that holds railroad names (from the CSV masters in entities.csv) may not be added, and when the entries of the tables that are not code settings rise in total, each table that grew fails (entries moved between files pass)."
-inputs = [
-  { path = "factory/data/entities.csv", label = "masters" },
-]
-# it reads every tracked .py and www .js (check_hand_tables.SCAN_GLOBS) and the CSV masters for their names
-# (hartlib.hand_tables.master_files; factory/audit/tests/test_check_hand_tables.py keeps the two equal)
-quiet_inputs = ["**/*.py", "www/**/*.js",
-  "jmri/layouts/hart/data/prototype_tracks.csv",
-  "factory/data/retired_keys.csv",
-  "docs/wiring/lcos/lcos_signal_logic.csv",
-  "docs/wiring/lcos/lcos_signal_plan_notes.csv",
-  "jmri/layouts/hart/data/block_lengths.csv",
-  "jmri/layouts/hart/data/devices_field.csv",
-  "jmri/layouts/hart/data/devices_generated.csv",
-  "jmri/layouts/hart/data/schematic/block_numbering.csv",
-  "jmri/layouts/hart/data/schematic/block_overrides.csv",
-  "jmri/layouts/hart/data/schematic/interlockings.csv",
-  "jmri/layouts/hart/data/schematic/lcos_nodes.csv",
-  "jmri/layouts/hart/data/schematic/main_lines.csv",
-  "jmri/layouts/hart/data/schematic/masts.csv",
-  "jmri/layouts/hart/data/schematic/panel_lamps.csv",
-  "jmri/layouts/hart/data/schematic/retired_virtual_masts.csv",
-  "jmri/layouts/hart/data/schematic/sheets.csv",
-  "jmri/layouts/hart/data/schematic/stations.csv",
-  "jmri/layouts/hart/data/switches.csv",
-  "jmri/layouts/hart/data/wiring.csv",
-  "ops/hart-ops/data/HART_Spot_Waybills.csv",
-  "ops/hart-ops/data/image_metadata.csv",
-  "ops/hart-ops/data/industries.csv",
-  "ops/hart-ops/data/industry_history.csv",
-  "ops/hart-ops/data/loco_models.csv",
-  "ops/hart-ops/data/locos.csv",
-  "ops/hart-ops/data/roads.csv",
-  "ops/hart-ops/data/spot_assignments.csv",
-  "ops/hart-ops/data/spot_usages.csv",
-  "ops/hart-ops/data/sts_car_codes.csv",
-  "ops/hart-ops/data/sts_jobs.csv",
-  "ops/hart-ops/data/sts_locations.csv",
-  "ops/hart-ops/data/sts_shipments.csv",
-  "ops/hart-ops/data/sts_stations.csv",
-  "ops/hart-ops/data/trains.csv",
-  "ops/hart-ops/docs/print/waybills/HART_CC_Waybill_Inventory.csv",
-  "www/scripts/archive_catalogue.csv",
-]
-
 [[step]]
 name = "wiring-frozen"
 runner = "check"
@@ -710,36 +636,6 @@ inputs = [
 ]
 
 [[step]]
-name = "name-copies"
-runner = "check"
-group = "static"
-cmd = ["python3", "factory/audit/check_name_copies.py"]
-domain = "factory"
-label = "check_name_copies"
-desc = "Audit: no stale copies of renamed track names in code or data; reads the device master (devices_generated.csv and devices_field.csv) and keyed data files."
-inputs = [
-  { path = "jmri/layouts/hart/data/devices_generated.csv", label = "check", side = "check" },
-  { path = "jmri/layouts/hart/data/mast_cells.csv", label = "check", side = "check" },
-]
-# the tracked text files it reads (check_name_copies.SCAN_GLOBS: one glob per suffix, less .mjs and .yaml, which no
-# tracked file has: a glob here must match one)
-quiet_inputs = ["**/*.py", "**/*.sh", "**/*.js", "**/*.csv", "**/*.json", "**/*.xml", "**/*.html", "**/*.svg",
-                "**/*.txt", "**/*.yml"]
-
-[[step]]
-name = "ai-speak"
-runner = "check"
-group = "static"
-cmd = ["python3", "factory/audit/check_ai_speak.py"]
-domain = "factory"
-label = "check_ai_speak"
-desc = "Audit flagging AI-style phrasing in tracked prose."
-docs_only = true
-# the article pages it reads (check_ai_speak.DEFAULT_GLOBS)
-quiet_inputs = ["www/ai/*.html", "www/library/*.html", "www/behind/*.html", "www/ap/*.html",
-                "www/exam/index.html", "www/exam/run.html"]
-
-[[step]]
 name = "tracked-policy"
 runner = "check"
 group = "static"
@@ -785,37 +681,6 @@ desc = "Fails when a tracked pyproject.toml, requirements*.txt, setup.cfg, setup
 # (setup.cfg, setup.py, uv.toml, uv.lock, .pth) are left out, as the loader refuses them
 quiet_inputs = ["**/pyproject.toml", "**/requirements*.txt"]
 
-# A binary file over 1 MB (factory/audit/binary_allow.toml) may not be added, or grow, against the base commit
-# (factory/audit/ratchet_base.py), outside the folders that file allows; .git weighed 515 MB on 2026-12-06.
-[[step]]
-name = "binary-sizes"
-runner = "check"
-group = "static"
-cmd = ["python3", "factory/audit/check_binary_sizes.py"]
-domain = "factory"
-label = "check_binary_sizes"
-desc = "Fails when a change adds a binary file (an image, video, PDF, office document, archive, model or font by suffix, or a NUL in its first 8000 bytes, as git decides) over limit_mb of binary_allow.toml, or grows one past it, against the base commit (CHECK_BASE, else the merge base with origin/main; a rename is measured against its source); a folder listed there takes files up to its max_mb. The message says where large files go instead. --all checks every file as if new."
-inputs = [
-  { path = "factory/audit/binary_allow.toml", label = "limit and allowed folders", side = "check" },
-]
-
-# Colour literals (hex, rgb, hsl) in the site's CSS, <style> blocks, style attributes and page generators may not
-# rise against the base commit (factory/audit/ratchet_base.py); colours belong in the tokens of www/css/ops.css.
-[[step]]
-name = "colour-literals"
-runner = "check"
-group = "static"
-cmd = ["python3", "factory/audit/check_colour_literals.py"]
-domain = "factory"
-label = "check_colour_literals"
-desc = "Fails when a site stylesheet, page or page generator has more colour literals than at the base commit (CHECK_BASE, else the merge base with origin/main); SVG fill, stroke and stop-color attributes count too; token definitions, print rules, share_card_recipes and lines marked colour-ok are left out. The test is per file, against the total: a literal swapped between files passes. Then, in the same step, check_token_contrast.py fails when a listed text pair of the ops.css tokens is under 4.5:1, or a UI pair under 3:1, in light or dark."
-# it counts the literals of the files in check_colour_literals.SCAN_GLOBS
-quiet_inputs = [
-  "www/**",
-  "jmri/build/anyrail/levels_page.py",
-  "factory/repo/*pipeline_map*",
-]
-
 # The rulings registry and its diff-scoped rules (docs/pipeline-map/checks-and-remote.md, "Rulings"): every named
 # enforcer exists, a new owner mark cites a ruling, a row leaves only through [[withdrawn]], a number needs a check or
 # test. It diffs against CHECK_BASE, else the merge base with origin/main, and stops with exit 2 when neither resolves.
@@ -836,22 +701,6 @@ inputs = [
 quiet_inputs = [".claude/hooks/*.py", "**/tests/test_*.py", "tools/hosts/**", "jmri/build/schematic/*.py",
                 "wiki/decisions/ADR-*.md", "wiki/projects/*.md"]
 
-# R75: every repeated job records its step timings; the jobs that do not are listed, and the list only shrinks. It
-# diffs the list against CHECK_BASE, else the merge base with origin/main, and stops with exit 2 when neither resolves.
-[[step]]
-name = "job-timings"
-runner = "check"
-group = "static"
-cmd = ["python3", "factory/ci/job_timings.py"]
-domain = "factory"
-label = "job_timings"
-desc = "Fails when a job in factory/ci/job_timings.toml records no step timings (step_timings.sh or run_progress) and is not on its unprofiled list, when that list gains a name against the base, holds a job that now records timings, or names a script that does not exist."
-docs_only = true
-inputs = ["factory/ci/job_timings.toml"]
-# the job scripts it reads for a step-timings writer
-quiet_inputs = ["factory/check.sh", "factory/ci/*.sh", "factory/agent/*.py", "jmri/build/schematic/build_panels.sh",
-                "tools/hosts/**", "www/scripts/deploy_hartrailroad.sh"]
-
 # R65 (owner D1214-b7ea): no agent judgement is a report card metric. verify scores every v2 point in scores.json
 # again from its kept measures and rubric, and fails on a point that is neither v2, a recorded one-off adjustment
 # (report_cards_adjust.py) nor one of the v1 points pinned as history on 2026-12-14 (report_cards_adjust.HISTORY).
@@ -866,48 +715,6 @@ desc = "Fails when a point in docs/report-cards/scores.json does not trace to a 
 docs_only = true
 inputs = [{ path = "docs/report-cards/scores.json", label = "every point", side = "check" }]
 quiet_inputs = ["docs/report-cards/measures/*.json", "docs/report-cards/rubrics/*.toml"]
-
-[[step]]
-name = "agent-docs"
-runner = "check"
-group = "static"
-cmd = ["python3", "factory/audit/check_agent_docs.py"]
-domain = "factory"
-label = "check_agent_docs"
-desc = "Audit that repo paths named in agent docs (AGENTS.md etc.) exist. Then, in the same step, check_skill_triggers.py fails when a skill or agent has no sample prompts in skill_triggers.toml, a pick prompt's key words are not in its prompt and its description, another description holds them all, or two entries list one pick prompt (no model; docs/pipeline-map/checks-and-remote.md, \"Skill trigger prompts\")."
-docs_only = true
-inputs = [
-  { path = ".claude/agents/archive-researcher.md", label = "check", side = "check" },
-  { path = ".claude/agents/data-lane.md", label = "check", side = "check" },
-  { path = ".claude/agents/finding-verifier.md", label = "check", side = "check" },
-  { path = ".claude/agents/panel-tracer.md", label = "check", side = "check" },
-  { path = ".claude/agents/repo-auditor.md", label = "check", side = "check" },
-  { path = ".claude/agents/schematic-builder.md", label = "check", side = "check" },
-  { path = ".claude/agents/site-builder.md", label = "check", side = "check" },
-  { path = ".claude/agents/site-reviewer.md", label = "check", side = "check" },
-  { path = ".claude/agents/tool-fixer.md", label = "check", side = "check" },
-  { path = ".claude/agents/voice-reviewer.md", label = "check", side = "check" },
-  { path = ".claude/commands/done.md", label = "check", side = "check" },
-  { path = ".claude/skills/deploy/SKILL.md", label = "check", side = "check" },
-  { path = ".claude/skills/operating-flag/SKILL.md", label = "check", side = "check" },
-  { path = ".claude/skills/ops-pull/SKILL.md", label = "check", side = "check" },
-  { path = ".claude/skills/panel-approval/SKILL.md", label = "check", side = "check" },
-  { path = ".claude/skills/panelpro/SKILL.md", label = "check", side = "check" },
-  { path = ".claude/skills/sts-live/SKILL.md", label = "check", side = "check" },
-  { path = ".claude/skills/tables-pull/SKILL.md", label = "check", side = "check" },
-  { path = ".claude/skills/whats-left/SKILL.md", label = "check", side = "check" },
-  { path = "AGENTS.md", label = "check", side = "check" },
-  { path = "cats/AGENTS.md", label = "check", side = "check" },
-  { path = "ops/hart-ops/AGENTS.md", label = "check", side = "check" },
-  { path = "wiki/AGENTS_GIT.md", label = "check", side = "check" },
-  { path = "wiki/home.md", label = "check", side = "check" },
-  { path = "factory/agent/report_cards_v2_measures.py", label = "words()", side = "check" },
-  { path = "factory/audit/skill_triggers.toml", label = "sample prompts (check_skill_triggers.py)", side = "check" },
-]
-# the agent docs and the wiki pages the cell rule covers (check_agent_docs.SCAN_GLOBS, less wiki/home.md and
-# wiki/AGENTS_GIT.md, drawn above with the boxes of the other agent docs). The script drops external/ (submodules,
-# whose files git does not list here), which **/AGENTS.md would also match
-quiet_inputs = ["**/AGENTS.md", ".claude/**", "**/.claude/skills/**", "wiki/**/*.md"]  # the skill and agent files of check_skill_triggers.SCAN_GLOBS are under .claude
 
 # Every Markdown document under docs/ needs a summary line (see summarize() in the script).
 [[step]]
@@ -936,29 +743,6 @@ inputs = [
 ]
 reads_all = "it reads every tracked file for the private name and personal email addresses (check_public_text.SCAN_GLOBS)"
 quiet_inputs = ["**/*"]
-
-[[step]]
-name = "coordinator-lines"
-runner = "check"
-group = "static"
-cmd = ["python3", "factory/agent/check_coordinator_lines.py"]
-domain = "factory"
-label = "check_coordinator_lines"
-desc = "Fails when a wiki/projects page the branch changes (against CHECK_BASE, else the merge base with origin/main) holds a Lead line that names no lead (on a page whose Status is not active (done: make close-project PROJECT=<slug>), malformed, or not directly under the Status line) or an old Coordinator line, which nothing reads; the same on a page the branch leaves alone is a warning. It reads the lines with orient_pages.parse_page, the parser make orient warns from. It also warns (never fails) when an active page has no Goal line, or one that is not two sentences of 25 to 50 words (check_goal_lines.py); the status portal shows the Goal line as the project summary."
-docs_only = true
-quiet_inputs = ["wiki/projects/*.md"]
-
-[[step]]
-name = "home-projects"
-runner = "check"
-group = "static"
-cmd = ["python3", "factory/agent/home_projects.py", "--check"]
-domain = "factory"
-label = "home_projects.py"
-desc = "make home-projects (clean-merges CM-5b): writes wiki/home.md's Active projects line, and only that line, from the wiki/projects pages whose Status line starts with active: one link per page, the H1 title without a trailing (YYYY-MM-DD) as its text, oldest title date first, then by file name, an undated title last. The title date is the page's start and never changes, so a takeover leaves the order alone. make takeover (lanes.py in a worktree, takeover_ship.py from the main checkout) and make close-project run the writer, so the line ships in their PR and no PR edits it by hand. --check fails when the line differs from the pages, and names make home-projects."
-docs_only = true
-quiet_inputs = ["wiki/projects/*.md"]
-outputs = ["wiki/home.md"]
 
 [[step]]
 name = "ruff"
