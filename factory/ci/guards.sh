@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The guards: the cheap static checks of factory/pipeline/checks.toml (the data-file rules, the rulings), each a few
+# The guards: the cheap static checks of factory/pipeline/checks.toml (the data-file rules, the rulings, the colour contrast), each a few
 # seconds on a bare Python. One list for the
 # places they run: CI's `guards` job (.github/workflows/check.yml), which cancels the run when one fails,
 # factory/check.sh, which runs them before its job pool and stops on a failure (CHECK_GUARDS, there), and make land
@@ -21,7 +21,7 @@
 # notice step (a ratchet, `manifest.py notices`) that exited 1: its findings print, in CI as warnings, and it does not
 # fail the run (owner 12-20 Q5; factory/ci/notices.sh).
 set -uo pipefail
-GUARDS=(ruff data-readers rulings tracked-policy retired-paths docs-index action-pins)
+GUARDS=(ruff data-readers rulings tracked-policy retired-paths docs-index token-contrast action-pins)
 # CHECK_ONLY=<regex> (check.sh's, the light path's) keeps the guards whose name it matches, for both modes.
 if [[ -n "${CHECK_ONLY:-}" ]]; then
   only=()

@@ -681,6 +681,17 @@ desc = "Fails when a tracked pyproject.toml, requirements*.txt, setup.cfg, setup
 # (setup.cfg, setup.py, uv.toml, uv.lock, .pth) are left out, as the loader refuses them
 quiet_inputs = ["**/pyproject.toml", "**/requirements*.txt"]
 
+# The site's colour tokens in www/css/ops.css must keep their text contrast in light and dark.
+[[step]]
+name = "token-contrast"
+runner = "check"
+group = "static"
+cmd = ["python3", "factory/audit/check_token_contrast.py"]
+domain = "factory"
+label = "check_token_contrast"
+desc = "Fails when a listed text pair of the ops.css tokens is under 4.5:1, or a UI pair under 3:1, in light or dark."
+quiet_inputs = ["www/css/ops.css"]
+
 # The rulings registry and its diff-scoped rules (docs/pipeline-map/checks-and-remote.md, "Rulings"): every named
 # enforcer exists, a new owner mark cites a ruling, a row leaves only through [[withdrawn]], a number needs a check or
 # test. It diffs against CHECK_BASE, else the merge base with origin/main, and stops with exit 2 when neither resolves.

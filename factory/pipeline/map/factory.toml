@@ -522,7 +522,7 @@ label = "guards.sh"
 kind = "generator"
 status = "live"
 path = "factory/ci/guards.sh"
-desc = "The guards: the cheap static steps of checks.toml (ruff, data-readers, rulings, tracked-policy, docs-index), run side by side by CI's guards job, which cancels a failing pull request's run, and first by check.sh, which stops on a failure."
+desc = "The guards: the cheap static steps of checks.toml (ruff, data-readers, rulings, tracked-policy, docs-index, token-contrast), run side by side by CI's guards job, which cancels a failing pull request's run, and first by check.sh, which stops on a failure."
 links = [
   { to = "factory/check.sh", label = "run first" },
   { to = "factory/repo/whois.py", label = "guard names" },

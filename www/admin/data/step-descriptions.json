@@ -87,6 +87,7 @@
   "report-card-points": "Fails when a point in the report-card scores does not trace to a script or a recorded adjustment.",
   "roster-locos": "Checks the DecoderPro roster against the loco master, including each loco's DCC address.",
   "speedmatch-routes": "Writes the speed-match routes file, each test route's block sensor and block pairs, from tables.xml.",
+  "token-contrast": "Fails when the ops.css colour tokens fall under their text or UI contrast in light or dark.",
   "tables-browser": "Builds tables-browser.json and fills the tables-file page from tables.xml; the check builds in memory and compares.",
   "track-lengths": "Track length export from the levels data.",
   "train-symbols": "Checks that the crew job codes, the Operations Pro train names and the CATS train list name trains of trains.csv.",
