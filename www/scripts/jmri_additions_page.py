@@ -29,6 +29,7 @@ prepare_site.py fills the built copy on every site build.
 from __future__ import annotations
 
 import re
+import xml.etree.ElementTree as ET
 import subprocess
 import sys
 from pathlib import Path
@@ -157,7 +158,16 @@ def host_lists(root: Path = ROOT) -> dict[str, set[str]]:
 
 
 def facts(root: Path = ROOT) -> dict:
-    """Every number the page shows."""
+    """Every number the page shows; a missing column or an unreadable file stops with a PageError."""
+    try:
+        return _facts(root)
+    except KeyError as e:
+        raise PageError("a column the page needs is missing: %s" % e) from e
+    except ET.ParseError as e:
+        raise PageError("%s does not parse: %s" % (TABLES, e)) from e
+
+
+def _facts(root: Path) -> dict:
     planned = {}
     for label, levels in DEVICE_LEVELS.items():
         planned[label] = [

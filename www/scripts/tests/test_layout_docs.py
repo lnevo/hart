@@ -103,6 +103,15 @@ class Labels(unittest.TestCase):
         with self.assertRaisesRegex(ld.LayoutDocsError, "header id,label"):
             ld.read_labels(self.write(""))
 
+    def test_an_empty_cell_a_short_row_or_a_repeated_id_stops(self):
+        for text, line in (
+            ("id,label\nblock:1,\n", "line 2"),
+            ("id,label\nblock:1\n", "line 2"),
+            ("id,label\na,b\na,c\n", "line 3"),
+        ):
+            with self.subTest(text=text), self.assertRaisesRegex(ld.LayoutDocsError, line):
+                ld.read_labels(self.write(text))
+
     def test_an_unknown_block_id_stops_the_build(self):
         text = ld.LABELS_CSV.read_text(encoding="utf-8") + "block:98A-99A,Gone track\n"
         with self.assertRaisesRegex(ld.LayoutDocsError, r"labels block:98A-99A, no detected section"):

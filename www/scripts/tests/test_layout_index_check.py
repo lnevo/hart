@@ -145,6 +145,17 @@ class LayoutIndexCheckTest(unittest.TestCase):
         ):
             le_index.build()
 
+    def test_an_index_with_no_items_or_repeated_ids_fails(self) -> None:
+        good = le_index.build()
+        twice = json.loads(json.dumps(good))
+        twice["items"][1]["id"] = twice["items"][0]["id"]
+        self.assertIn("repeated item ids", "\n".join(le_index.problems(twice)))
+        with self.assertRaisesRegex(le_index.LayoutIndexError, "no items"):
+            le_index.index_text({**good, "items": [], "counts": {}})
+        self.assertIn(
+            "counts.mapped is 0", "\n".join(le_index.problems({**good, "counts": {**good["counts"], "mapped": 0}}))
+        )
+
     def test_the_built_text_is_what_the_site_publishes(self) -> None:
         # index_text is the one builder of the JSON text: the site build, the preview and --write all use it
         self.assertEqual(json.loads(le_index.index_text()), le_index.build())

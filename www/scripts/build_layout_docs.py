@@ -169,8 +169,8 @@ def station_at(stations: list, did: str) -> str:
 
 
 def read_labels(path: Path = LABELS_CSV) -> dict[str, str]:
-    """{block ID: the page's label} of layout_docs_labels.csv, in file order. LayoutDocsError on a missing file or a
-    header other than id,label."""
+    """{block ID: the page's label} of layout_docs_labels.csv, in file order. LayoutDocsError on a missing file, a
+    header other than id,label, an empty cell or an ID given twice."""
     try:
         with path.open(newline="", encoding="utf-8") as fh:
             rows = list(csv.reader(fh))
@@ -178,7 +178,15 @@ def read_labels(path: Path = LABELS_CSV) -> dict[str, str]:
         raise LayoutDocsError(f"build_layout_docs: cannot read the section labels {path} ({exc})") from exc
     if not rows or rows[0] != LABEL_COLUMNS:
         raise LayoutDocsError(f"build_layout_docs: {path.name} must start with the header {','.join(LABEL_COLUMNS)}")
-    return {bid: text for bid, text in rows[1:]}
+    out: dict[str, str] = {}
+    for line, row in enumerate(rows[1:], 2):
+        if len(row) != len(LABEL_COLUMNS) or not all(cell.strip() for cell in row):
+            raise LayoutDocsError(f"build_layout_docs: {path.name} line {line}: give a block ID and a label")
+        bid, text = row
+        if bid in out:
+            raise LayoutDocsError(f"build_layout_docs: {path.name} line {line}: {bid} has a label already")
+        out[bid] = text
+    return out
 
 
 def check_labels(labels: dict[str, str], rows: list[Section]) -> None:

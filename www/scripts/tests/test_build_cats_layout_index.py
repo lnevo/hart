@@ -114,6 +114,40 @@ class DeskTest(unittest.TestCase):
         sections.append(ET.fromstring('<SECTION X="3" Y="2"><SEC_EDGE /></SECTION>'))
         self.assertEqual({(1, 2): ["OS Switch 1", "OS Switch 2"]}, cats_index.blocks_by_cell(sections))
 
+    def test_a_tie_between_two_surrounding_blocks_stops(self) -> None:
+        near = {(4, 3): ["OS Switch 9"], (6, 3): ["OS Switch 8"]}
+        with self.assertRaisesRegex(cats_index.CatsIndexError, "OS Switch 9 and OS Switch 8 as often"):
+            cats_index.surrounding_block((5, 3), near)
+
+    def test_an_override_for_a_mast_the_desk_does_not_draw_stops(self) -> None:
+        sections = [ET.fromstring('<SECTION X="0" Y="0"><SEC_EDGE /></SECTION>')]
+        with self.assertRaisesRegex(cats_index.CatsIndexError, "HOTSPOT_OVERRIDE moves mast 32r"):
+            cats_index.section_items(sections, {})
+
+    def test_a_section_coordinate_that_is_not_a_plain_whole_number_stops(self) -> None:
+        for x in ("\u0663", "+1", "1_0", "1 "):
+            with self.subTest(x=x), self.assertRaisesRegex(cats_index.CatsIndexError, "not two whole numbers"):
+                cats_index.cell_of(ET.fromstring(f'<SECTION X="{x}" Y="4" />'))
+        with self.assertRaisesRegex(cats_index.CatsIndexError, "X=None"):
+            cats_index.cell_of(ET.fromstring('<SECTION Y="4" />'))
+
+    def test_a_layout_index_item_that_lacks_a_field_or_is_no_object_stops(self) -> None:
+        with self.assertRaisesRegex(cats_index.CatsIndexError, "lacks block, comment"):
+            cats_index.le_items(
+                {"items": [{k: v for k, v in device("signal", "Mast 1").items() if k not in ("block", "comment")}]}
+            )
+        with self.assertRaisesRegex(cats_index.CatsIndexError, "not an object"):
+            cats_index.le_items({"items": ["Mast 1"]})
+
+    def test_an_index_with_no_signal_hotspots_fails_its_checks(self) -> None:
+        good = cats_index.build()
+        bare = {
+            **good,
+            "items": [i for i in good["items"] if i["kind"] != "signal"],
+            "counts": {**good["counts"], "signal": 0},
+        }
+        self.assertIn("no signal hotspots", "\n".join(cats_index.problems(bare)))
+
     def test_every_desk_mast_and_switch_cell_joins(self) -> None:
         # the real desk: a miss raises, so a clean build means every hotspot found its device
         items = cats_index.build()["items"]
