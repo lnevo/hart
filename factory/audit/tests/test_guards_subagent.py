@@ -53,6 +53,12 @@ class SubagentGuard(unittest.TestCase):
                 self.assertNotEqual(problem(command), "")
         self.assertEqual(problem("grep -n land Makefile"), "")
         self.assertEqual(start("grep -n land Makefile"), 0)
+        for command in ("make highball PR=12", "make highball-wait PR=12", "python3 factory/ship.py highball 12"):
+            with self.subTest(command=command):
+                self.assertEqual(start(command), 2)
+        for command in ("make ready2 TITLE=x BODY_FILE=b.md", "make wt2 TOPIC=x"):
+            with self.subTest(command=command):
+                self.assertEqual(start(command), 0)
 
     def test_clear_commands_are_blocked_since_a_subagent_shell_has_its_parent_pid(self) -> None:
         for command in (

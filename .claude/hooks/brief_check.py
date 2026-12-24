@@ -15,7 +15,7 @@ WORKTREE = re.compile(r"^isolation:\s*worktree\s*$", re.M)
 NAME = re.compile(r"^[A-Za-z0-9_-]+$")
 CLAUSE_END = re.compile(r"(?<=\S)[.!?;:]+(?:\s+|$)|\n+\s*|\s+(?:but|so)\s+")
 JOIN_MAKE = re.compile(r"\bmake[ \t]*\n\s*")
-LAND = re.compile(r"\bmake\s+(?:-C\s+\S+\s+)?land(?:-wait)?\b|\bpython3?\s+(?:\S*/)?land\.py\b")
+LAND = re.compile(r"\bmake\s+(?:-C\s+\S+\s+)?(?:land(?:-wait)?|highball(?:-wait)?)\b|\bpython3?\s+(?:\S*/)?land\.py\b")
 WINDOW = 5  # why: words before the step that can negate it or name its runner; a farther word belongs to another clause
 AFTER_RUNNER = re.compile(r"`?(?:\s*PR=\S+)?`?\s+(?:is|are|stays|belongs)\b", re.I)
 VERIFIER = re.compile(r"\bfinding-verifier\b")
