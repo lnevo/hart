@@ -56,6 +56,7 @@ BLOCKED_PROGRAMS = {
 BLOCKED_PROGRAMS |= {"takeover_ship.py", "lanes.py takeover"}  # why: they run land.py; "name operand" (P-L46)
 BLOCKED_PROGRAMS |= {"takeover_resync.py"}  # why: it merges and pushes outside make ready (S-L2)
 BLOCKED_PROGRAMS |= {"mac_launch.sh"}  # why: make mac-launch's script, owner only (main_guard owner-only)
+BLOCKED_PROGRAMS |= {"ship.py highball", "ship.py highball-wait"}
 BLOCKED_PROGRAMS |= {"clear_self.py", "clear_session.py"}  # why: run in a subagent, they clear its parent
 BLOCKED_PREFIXES = ("run_serial_mqtt", "pi_")  # pi_*.sh in tools/hosts act on the Pi
 COPIES_TO_HOST = {"scp", "rsync"}
@@ -70,6 +71,7 @@ BLOCKED_MAKE = (
     "mqtt-clean",
     "land",
     "takeover",
+    "highball",
     "clear-",  # why: clear-self, clear-ready, clear-session; a subagent's shell has its parent's CLAUDE_PID
     "mac-launch",  # why: owner only; it starts the Mac's PanelPro, which connects to the live Pi broker
 )

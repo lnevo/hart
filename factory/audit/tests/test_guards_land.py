@@ -55,8 +55,18 @@ LANDS = (
     "python3 factory/agent/housekeeping.py run",
     "make \\\nland PR=5",
     "make PR=5 'land'",
+    "make highball PR=5",
+    "make highball-wait PR=5",
+    "python3 factory/ship.py highball 5",
+    "python3 factory/ship.py highball-wait 5",
+    "SUB=highball; python3 factory/ship.py $SUB 5",
+    "printf 'highball\\n5\\n' | xargs python3 factory/ship.py",
 )
 NOT_LANDS = (
+    "make ready2 TITLE=x BODY_FILE=b.md",
+    "make wt2 TOPIC=x",
+    "python3 factory/ship.py wt2 highball-signals",
+    "python3 factory/ship.py ready2 --title 'highball rule text' --body-file b.md",
     "make ready TITLE=x BODY_FILE=b.md",
     "make ready TITLE=x BODY_FILE=$TMPDIR/land-notes.md",
     "make test TESTS=factory/audit/tests",

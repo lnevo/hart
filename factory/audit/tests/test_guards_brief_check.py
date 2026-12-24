@@ -43,6 +43,8 @@ class Slips(unittest.TestCase):
             "Then run make -C . land PR=3.",
             "Then run make\nland PR=3.",
             "Then run python3 factory/agent/land.py 3.",
+            "Then run make highball PR=3.",
+            "Run make highball-wait PR=3 when green.",
         ):
             with self.subTest(prompt=prompt):
                 text = CHECK.warning(launch("docs-keeper", prompt))

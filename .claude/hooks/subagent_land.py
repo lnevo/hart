@@ -14,10 +14,11 @@ LAND_MAKE = (
     "land",
     "takeover",
     "housekeeping",
+    "highball",
 )  # why: takeover runs lanes.py takeover; housekeeping runs the batch --land
 # why: matched only on the text of a program the guard cannot read, never on a whole readable line
 LAND_WORD = re.compile(
-    r"\b(land|takeover|takeover_ship|housekeeping)\b|--la(?:n|nd)?(?![\w-])"
+    r"\b(land|takeover|takeover_ship|housekeeping|highball)\b|--la(?:n|nd)?(?![\w-])"
     r"|gh\s+pr\s+merge|['\"]merge['\"]|/merge\b"
 )
 SCRIPT_WORDS = {"lanes.py": "takeover", "housekeeping.py": "run"}  # why: housekeeping.py run runs the batch --land
@@ -28,7 +29,7 @@ FILE_OPTION = re.compile(r"--file|--makefile|-[^-\s]*f")
 MERGE_ENDPOINT = re.compile(r"/merge/?(?:\?.*)?$")
 UNSEEN_RUNNERS = {"eval", "source", "."}
 FD_PATH = re.compile(r"/dev/fd/|/proc/[^/]+/fd/|[<>]\(")
-LAND_GOAL = re.compile(r"(?:land|takeover|housekeeping)(?:-[\w-]*)?")
+LAND_GOAL = re.compile(r"(?:land|takeover|housekeeping|highball)(?:-[\w-]*)?")
 
 
 def inline_path(word: str) -> bool:
@@ -162,6 +163,13 @@ def make_lands(found: Sequence[SimpleCommand], cmd: SimpleCommand, ops: list[str
     return bool(hidden) and unseen_lands(found, cmd, " ".join(targets))
 
 
+def ship_lands(found: Sequence[SimpleCommand], cmd: SimpleCommand, ops: list[str]) -> bool:
+    if ops and ops[0].startswith("highball"):
+        return True
+    hidden = cmd.from_input or cmd.input_unseen or any(re.search(r"[$`]", a) for a in ops)
+    return bool(hidden) and unseen_lands(found, cmd, " ".join(cmd.words))
+
+
 def lands(found: Sequence[SimpleCommand], cmd: SimpleCommand) -> bool:
     # why: make land, land-wait and takeover run factory/agent/land.py, which merges; a direct run counts the same
     if not cmd.words:
@@ -182,6 +190,8 @@ def lands(found: Sequence[SimpleCommand], cmd: SimpleCommand) -> bool:
         return any(a.startswith("--la") for a in ops)
     if head == "gh":
         return gh_merges(ops)
+    if head == "ship.py":
+        return ship_lands(found, cmd, ops)
     return head in LAND_SCRIPTS or (head in SCRIPT_WORDS and SCRIPT_WORDS[head] in ops)
 
 
