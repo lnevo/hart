@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import json
 import sys
+import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -107,6 +109,45 @@ class Closing(unittest.TestCase):
     def test_one_open_pr_keeps_it_proposed(self) -> None:
         found = proposed.topics([pr(1, state="MERGED"), pr(2)], {}, NOW, never)
         self.assertEqual(found[0].label(), "proposed: tab-reset")
+
+
+class ProposedLine(unittest.TestCase):
+    def test_a_harness_branch_proposes_nothing(self) -> None:
+        for branch in ("agent/claude/wf_5d0fe4d8-7a1-1", "agent/claude/agent-a25e17dde9722835a", "main"):
+            self.assertEqual(proposed.line_for(branch), "", branch)
+
+
+class Stale(unittest.TestCase):
+    def test_48_hours_idle_is_stale(self) -> None:
+        found = proposed.topics([pr(1, idle=49, opened=50)], {}, NOW, never)
+        self.assertEqual(found[0].label(), "stale proposed: tab-reset")
+        self.assertIn("#1 idle 48 h", proposed.orient_lines(found)[1])
+
+    def test_one_fresh_pr_keeps_the_topic_fresh(self) -> None:
+        found = proposed.topics([pr(1, idle=49, opened=50), pr(2)], {}, NOW, never)
+        self.assertEqual(found[0].state, "proposed")
+
+    def test_a_cleared_session_is_stale(self) -> None:
+        found = proposed.topics([pr(1)], {}, NOW, lambda s, since: s == SESSION and since == NOW - timedelta(hours=2))
+        self.assertEqual(found[0].label(), "stale proposed: tab-reset")
+        self.assertIn("session cleared", proposed.orient_lines(found)[1])
+
+    def test_cleared_since_reads_the_registry_and_the_derived_from_record(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            sessions, transcripts = Path(tmp) / "sessions", Path(tmp) / "projects" / "-repo"
+            sessions.mkdir()
+            transcripts.mkdir(parents=True)
+            entry = {"pid": 1, "sessionId": "new-id", "bridgeSessionId": SESSION}
+            (sessions / "1.json").write_text(json.dumps(entry), encoding="utf-8")
+            record = {"type": "derived-from", "sessionId": "new-id", "sessions": [{"id": "old-id", "via": "clear"}]}
+            (transcripts / "new-id.jsonl").write_text(json.dumps(record) + "\n", encoding="utf-8")
+            base = transcripts.parent
+            before = datetime.now(timezone.utc) - timedelta(hours=1)
+            self.assertTrue(proposed.cleared_since(SESSION, before, sessions, base))
+            self.assertFalse(proposed.cleared_since(SESSION, before + timedelta(hours=2), sessions, base))
+            self.assertFalse(proposed.cleared_since("session_other", before, sessions, base))
+            (transcripts / "new-id.jsonl").write_text("{}\n", encoding="utf-8")  # why: never cleared
+            self.assertFalse(proposed.cleared_since(SESSION, before, sessions, base))
 
 
 if __name__ == "__main__":
