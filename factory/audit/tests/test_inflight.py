@@ -196,11 +196,14 @@ class MakeTargets(unittest.TestCase):
             check=True,
         ).stdout
 
-    def test_wt_with_paths_prints_the_live_work_first_and_without_none(self) -> None:
-        out = self.dry("wt", "TOPIC=x", "PATHS=a b").splitlines()
-        self.assertEqual('python3 factory/agent/inflight.py paths "$PATHS";', out[0])
-        self.assertIn("worktrees.py new 'x'", out[1])
-        self.assertNotIn("inflight", self.dry("wt", "TOPIC=x"))
+    def test_wt_with_paths_prints_the_live_work_first_and_without_none(
+        self,
+    ) -> None:  # why: R6 names this test; PATHS= is ignored now
+        out = self.dry("wt", "TOPIC=x", "PATHS=a b")
+        self.assertIn("PROJECT LANE WHAT and PATHS are ignored", out)
+        self.assertIn("factory/ship.py wt2 'x'", out)
+        self.assertNotIn("inflight", out)
+        self.assertNotIn("ignored", self.dry("wt", "TOPIC=x"))
 
     def test_orient_succeeds_when_the_in_flight_refresh_fails(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

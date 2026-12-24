@@ -73,16 +73,16 @@ ROSTER_HEADING = "## Claude subagents"
 ROSTER_ROW = re.compile(r"^\|\s*`([\w-]+)`\s*\|", re.M)
 LAND_HOME = ".claude/skills/coordinate/merging.md"
 LAND_DOC_SUFFIXES = (".md", ".mdc")
-LAND_NAME = re.compile(r"make land(?![-\w])|\bland\.py\b")  # `make land`, not `make land-wait`
+LAND_NAME = re.compile(r"make (?:land|highball)(?![-\w])|\bland\.py\b")  # the merge command, not its -wait twin
 # the step keywords, one named group each: land-wait, auto-merge (or --auto), match-head-commit
 LAND_STEP_WORDS = re.compile(
-    r"(?P<land_wait>\bland-wait\b)|(?P<auto_merge>\bauto-merge\b|--auto\b)"
+    r"(?P<land_wait>\b(?:land|highball)-wait\b)|(?P<auto_merge>\bauto-merge\b|--auto\b)"
     r"|(?P<match_head>\bmatch-head-commit\b)",
     re.I,
 )
 LAND_WINDOW = 3  # consecutive prose lines read together for the step keywords; a fence breaks them
 # `make land` run in a code block: at the line's start, after a shell separator or after whitespace
-LAND_FENCE_LINE = re.compile(r"(?:^|[\s;&|])make land(?![-\w])")
+LAND_FENCE_LINE = re.compile(r"(?:^|[\s;&|])make (?:land|highball)(?![-\w])")
 CELL_GLOBS = ("wiki/**/*.md", "AGENTS.md")
 SCAN_GLOBS = (*PATTERNS, CELL_GLOBS[0])  # CELL_GLOBS' AGENTS.md is one of PATTERNS' **/AGENTS.md
 CELL_EXEMPT_DIRS = ("wiki/archive/",)

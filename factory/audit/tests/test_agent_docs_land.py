@@ -50,6 +50,15 @@ class LandCopiesTest(unittest.TestCase):
             with self.subTest(cmd=cmd):
                 self.assertEqual(DOCS.land_copies("AGENTS.md", f"```bash\n{cmd}\n```\n"), [])
 
+    def test_the_highball_word_is_held_to_the_same_rule(self) -> None:
+        text = "`make highball PR=N` arms auto-merge; `make highball-wait PR=N` waits for it.\n"
+        problems = DOCS.land_copies("wiki/page.md", text)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("auto merge, land-wait", problems[0])
+        fenced = DOCS.land_copies("AGENTS.md", "```bash\ncd x && make highball PR=3\n```\n")
+        self.assertTrue(fenced[0].startswith("AGENTS.md:2: a code block runs make land"))
+        self.assertEqual(DOCS.land_copies("AGENTS.md", "```bash\nmake highball-wait PR=3\n```\n"), [])
+
     def test_one_keyword_alone_passes(self) -> None:
         text = "Run make land-wait to see the result. Separately, file a ticket for the bug.\n"
         self.assertEqual(DOCS.land_copies("wiki/page.md", text), [])

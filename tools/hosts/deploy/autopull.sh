@@ -75,7 +75,7 @@ autopull_target() {
   if [[ -n "${HART_AUTOPULL_NEWWT:-}" ]]; then
     target="$(bash "$HART_AUTOPULL_NEWWT" "$topic")" || rc=1
   else
-    target="$("$PY" "$ROOT/factory/agent/worktrees.py" new "$topic")" || rc=1
+    target="$(cd "$ROOT" && "$PY" factory/ship.py wt2 "$topic")" || rc=1
   fi
   if [[ "$rc" -ne 0 || ! -d "$target" ]]; then
     failed+="could not make the worktree $topic for the $what pull; nothing was kept for the $what files"$'\n'

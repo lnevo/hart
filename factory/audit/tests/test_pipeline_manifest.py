@@ -430,7 +430,7 @@ CHECK_SH_MACHINERY = {
     "factory/ci/changed_kind.py",
     "factory/ci/light_checks.sh",
     "tools/hosts/profile_tables_guard.sh",
-    "factory/agent/worktrees.py",
+    "factory/ship.py",
     "factory/ci/docs_checks.sh",
     "factory/pipeline/manifest.py",
     "factory/audit/test_classes.py",

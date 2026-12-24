@@ -34,7 +34,8 @@ LANE = {"id": "S9", "title": "Flow test", "brief": "Change factory/agent/x.py.",
 PAGE = "# Flow test\n\nStatus: active (2026-12-08)\n\n## Lanes\n\n| Lane | What |\n|---|---|\n| S9 | Change x. |\n"
 NOTE = re.compile(r'make note (PROJECT=\S+ LANE=\S+ ETA=\S+ TEXT="[^"]*"(?: WHAT="[^"]*")?)')
 BODY = re.compile(r'The PR body starts "([^"]+)"')
-FIX_SHIP = re.compile(r'make ready PR=\d+ MSG="[^"]*" BODY_FILE=<file> ETA=(\+\d+m)')
+FIX_SHIP = re.compile(r'make ready PR=\d+ MSG="[^"]*" BODY_FILE=<file>')
+FIX_NOTE = re.compile(r"ETA=(\+\d+m)")
 FINDING = {"file": "factory/agent/x.py", "line": 3, "severity": "important", "summary": "bad", "scenario": "s"}
 HEAD = "a" * 40
 FIXED = "b" * 40
@@ -142,8 +143,8 @@ class LaneRun(unittest.TestCase):
         self.note(calls["fix S9"])
         ship = FIX_SHIP.search(calls["fix S9"])
         if ship is None:
-            raise AssertionError("the fix prompt ships with no make ready PR=N ETA=+Nm")
-        posted = eta.gate((PROJECT, "S9"), ship.group(1))
+            raise AssertionError("the fix prompt ships with no make ready PR=N")
+        posted = eta.gate((PROJECT, "S9"), FIX_NOTE.search(calls["fix S9"]).group(1))
         self.assertEqual(1, len(posted))
         self.assertRegex(posted[0], r"\Aflow-test S9: ETA (?:\d{4}-\d\d-\d\d )?\d\d:\d\d posted\Z")
         self.prs[0]["isDraft"] = False

@@ -66,7 +66,7 @@ class LaneTitle(unittest.TestCase):
             with self.subTest(title=title):
                 out = self.run_lane({}, {**lane, "agentType": "process-engineer"})
                 build = self.prompts(out)["build"]
-                self.assertIn(f'make ready TITLE="{title}" BODY_FILE=<file> TOPIC=f-l9', build)
+                self.assertIn(f'make ready TITLE="{title}" BODY_FILE=<file>. Never merge.', build)
                 self.assertNotIn("undefined", build)
 
     def test_a_fix_round_whose_head_did_not_move_is_not_ready(self) -> None:

@@ -531,7 +531,7 @@ class New(Repo):
         with mock.patch.object(WT, "init_submodule", side_effect=AssertionError("fetched again")):
             self.assertEqual(self.run_submodules(path, env)[0], 0)  # checked out already: left alone
 
-    def test_make_wt_submodules_runs_the_submodules_command_on_the_current_folder(self) -> None:
+    def test_make_wt_submodules_runs_ship_py_submodules_on_the_current_folder(self) -> None:
         dry = subprocess.run(
             ["make", "--no-print-directory", "-n", "wt-submodules"],
             cwd=ROOT,
@@ -540,7 +540,7 @@ class New(Repo):
             timeout=60,
         )
         self.assertEqual(dry.returncode, 0, dry.stderr)
-        self.assertRegex(dry.stdout.strip(), r"factory/agent/worktrees\.py submodules$")
+        self.assertRegex(dry.stdout.strip(), r"factory/ship\.py submodules$")
 
     def run_submodules(self, path: Path, env: dict) -> tuple[int, str]:
         err = io.StringIO()

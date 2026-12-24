@@ -1,5 +1,5 @@
 #!/usr/bin/env hart-python
-"""make wt2 and make ready2: the small ship script beside make wt and make ready (factory/pipeline/map/factory.toml)."""
+"""make wt, make ready, make sync-main and make highball: the small ship script (factory/pipeline/map/factory.toml)."""
 
 from __future__ import annotations
 
@@ -25,6 +25,7 @@ sys.path.insert(0, str(HERE / "pipeline"))
 sys.path.insert(0, str(HERE))
 from hartlib.core.paths import main_checkout  # noqa: E402
 import ship_merge  # noqa: E402
+import ship_names  # noqa: E402
 import ship_plan  # noqa: E402
 import ship_rows  # noqa: E402
 import ship_tidy  # noqa: E402
@@ -32,7 +33,7 @@ from ship_base import PY, ShipError, gh, git, job_line, paths, run, say  # noqa:
 
 HOPS_PY = "ops/hart-ops/.venv/bin/python"  # check.sh's {python}: pypdf for the PDFs is in this venv only
 BRANCH = re.compile(r"agent/claude/[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*")
-ISOLATION = re.compile(r"worktree-agent-[A-Za-z0-9]+")
+ISOLATION = re.compile(r"worktree-(agent-|wf_)[A-Za-z0-9_-]+")  # why: lane.js builders start on worktree-wf_<run>-<n>
 SUBAGENT = re.compile(r"(agent/claude/|worktree-)agent-a[0-9a-f]{16}")
 SUBAGENT_FOLDER = re.compile(r"agent-a[0-9a-f]{16}")
 TOPIC = re.compile(r"[a-z0-9]+([-_][a-z0-9]+)*")
@@ -49,7 +50,7 @@ FOOTER_MARKER = "<!-- ready-footer -->"
 LIGHT_NOTE = "`make pr-kind` printed `light`."
 DRAFT_NOTE = (
     "GitHub's check is the gate: `make ready` ran no `make remote` (any check step that reads private files "
-    "ran on the Mac first) and opened this PR as a draft; `make land` marks it ready once `check` "
+    "ran on the Mac first) and opened this PR as a draft; `make highball` marks it ready once `check` "
     "passed."
 )
 PROCESS_DIRS = ("factory/repo/", "factory/agent/", "factory/audit/", ".claude/hooks/")
@@ -210,7 +211,7 @@ def place(repo: Path, pr: int) -> str:
         branch = target
     if branch == "main" or not BRANCH.fullmatch(branch):
         raise ShipError(
-            f"branch {branch or '(detached)'} is not agent/claude/*; make ready2 ships agent/claude/* branches only"
+            f"branch {branch or '(detached)'} is not agent/claude/*; make ready ships agent/claude/* branches only"
         )
     return branch
 
@@ -430,7 +431,7 @@ def begin(repo: Path, args: argparse.Namespace) -> Start:
     view = pr_of(repo, str(args.pr) if args.pr else branch)
     if view.get("state") in ("MERGED", "CLOSED"):
         raise ShipError(
-            f"PR #{view['number']} for this branch is {view['state'].lower()}; start new work with make wt2 TOPIC=<topic>"
+            f"PR #{view['number']} for this branch is {view['state'].lower()}; start new work with make wt TOPIC=<topic>"
         )
     if view and view.get("headRefName") != target:
         raise ShipError(f"gh found PR #{view['number']} for {view.get('headRefName')}, not {target}")
@@ -462,7 +463,7 @@ def push(repo: Path, target: str) -> None:
     try:
         git(repo, "push", "-q", "-u", "origin", f"HEAD:refs/heads/{target}")
     except ShipError as exc:
-        hint = "; run make ready2 again" if re.search(r"non-fast-forward|fetch first|rejected", str(exc)) else ""
+        hint = "; run make ready again" if re.search(r"non-fast-forward|fetch first|rejected", str(exc)) else ""
         raise ShipError(f"push refused{hint}: {exc}") from exc
     lock(repo, target)
 
@@ -580,7 +581,7 @@ def unresolved(repo: Path, found: list[str], keep: tuple[str, ...], record: Path
 def sync_main2(repo: Path, pr: int, resume: bool, abort: bool, keep: tuple[str, ...] = ()) -> int:
     branch = place(repo, 1)
     if not branch or branch == "main":
-        raise ShipError("the branch is main or HEAD is detached; sync-main2 merges into a lane's branch only")
+        raise ShipError("the branch is main or HEAD is detached; sync-main merges into a lane's branch only")
     merging = subprocess.run(["git", "rev-parse", "-q", "--verify", "MERGE_HEAD"], cwd=repo, capture_output=True)
     if (resume or abort) and merging.returncode:
         raise ShipError("no merge in progress")
@@ -592,7 +593,7 @@ def sync_main2(repo: Path, pr: int, resume: bool, abort: bool, keep: tuple[str, 
     if resume:
         return continue_merge(repo, branch, keep, record)
     if not merging.returncode:
-        raise ShipError("a merge is in progress; run make sync-main2 CONTINUE=1 or ABORT=1")
+        raise ShipError("a merge is in progress; run make sync-main CONTINUE=1 or ABORT=1")
     return start_merge(repo, pr, branch, record)
 
 
@@ -623,14 +624,14 @@ def start_merge(repo: Path, pr: int, branch: str, record: Path) -> int:
             repo, f"make sync-main: merge of {upstream} stopped on {len(found)} file(s)", "sync-main", upstream
         )
         say(f"merge of {upstream} stopped on {len(found)} conflicted file(s):\n  " + "\n  ".join(found))
-        say("edit them, then run make sync-main2 CONTINUE=1 (or ABORT=1 to give up the merge)")
+        say("edit them, then run make sync-main CONTINUE=1 (or ABORT=1 to give up the merge)")
         return 1
     subprocess.run(["git", "merge", "--abort"], cwd=repo, capture_output=True)
     raise ShipError(f"git merge {upstream} failed:\n{(done.stdout + done.stderr).strip()}")
 
 
 def merge_parsers(sub) -> None:
-    sm = sub.add_parser("sync-main2", usage="make sync-main2 [PR=N] [CONTINUE=1|ABORT=1]")
+    sm = sub.add_parser("sync-main2", usage="make sync-main [PR=N] [CONTINUE=1|ABORT=1]")
     sm.add_argument("--pr", type=int, default=0)
     sm.add_argument("--continue", dest="resume", action="store_true")
     sm.add_argument("--abort", action="store_true")
@@ -646,16 +647,28 @@ def merge_command(args: argparse.Namespace) -> int:
     return (ship_merge.highball_wait if wait else ship_merge.highball)(Path.cwd(), args.pr)
 
 
+def tidy(args: argparse.Namespace) -> None:
+    here = Path.cwd()
+    if args.cmd == "rm":
+        say(ship_tidy.rm(here, args.target))
+    elif args.cmd == "sweep":
+        ship_tidy.say_all(ship_tidy.sweep(here, budget=args.budget))
+    else:
+        link_and_init(Path(git(here, "rev-parse", "--show-toplevel")), main_checkout(here))
+
+
 def main(argv: list[str] | None = None) -> int:
     top = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     sub = top.add_subparsers(dest="cmd", required=True)
-    wt = sub.add_parser("wt2", usage="make wt2 TOPIC=<topic> [AGENT=claude]  (no PROJECT, LANE, WHAT or PATHS)")
+    wt = sub.add_parser("wt2", usage="make wt TOPIC=<topic> [AGENT=claude]  (no PROJECT, LANE, WHAT or PATHS)")
     wt.add_argument("topic")
     wt.add_argument("--agent", default="claude")
-    sub.add_parser("rm", usage="make wt-rm2 WT=<path or folder>").add_argument("target")
-    sub.add_parser("sweep", usage="make wt-sweep2")
+    sub.add_parser("rm", usage="make wt-rm WT=<path or folder>").add_argument("target")
+    sub.add_parser("sweep", usage="make wt-sweep2").add_argument("--budget", type=float, default=ship_tidy.BUDGET)
+    sub.add_parser("submodules", usage="make wt-submodules")
+    ship_names.parsers(sub)
     rd = sub.add_parser(
-        "ready2", usage="make ready2 TITLE=... BODY_FILE=... [FILES=] [MSG=|MSG_FILE=] [PR=N] [REPLACE_BODY=1]"
+        "ready2", usage="make ready TITLE=... BODY_FILE=... [FILES=] [MSG=|MSG_FILE=] [PR=N] [REPLACE_BODY=1]"
     )
     for name in ("files", "msg", "msg-file", "title", "body-file"):
         rd.add_argument("--" + name, default="")
@@ -673,14 +686,12 @@ def main(argv: list[str] | None = None) -> int:
             with ship_rows.wt_row(args.topic):
                 path = make_worktree(args.topic, args.agent)
             say(str(path))
-        elif args.cmd == "rm":
-            say(ship_tidy.rm(Path.cwd(), args.target))
-        elif args.cmd == "sweep":
-            ship_tidy.say_all(ship_tidy.sweep(Path.cwd()))
+        elif args.cmd in ("rm", "sweep", "submodules"):
+            tidy(args)
         elif args.cmd == "ready2":
             ready(Path.cwd(), args)
         else:
-            return merge_command(args)
+            return ship_names.command(args) if args.cmd in ship_names.COMMANDS else merge_command(args)
     except ShipError as exc:
         print(f"make {args.cmd}: {exc}", file=sys.stderr)
         return 1
