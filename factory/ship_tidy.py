@@ -60,15 +60,28 @@ def merged_at(main: Path, tree: Tree) -> str:
     except ValueError:
         listed = []
     # why: a new worktree that reuses an old topic is not merged; only a PR whose head is this HEAD or holds it is
-    own = [p for p in listed if tree.head and holds(main, str(p.get("headRefOid") or ""), tree.head)]
+    verdicts = [holds(main, str(p.get("headRefOid") or ""), tree.head) if tree.head else False for p in listed]
+    own = [p for p, v in zip(listed, verdicts) if v]
+    if not own and None in verdicts:
+        raise ShipError("PR head not local")
     return (max(str(p.get("mergedAt") or "") for p in own) or "unknown") if own else ""
 
 
-def holds(main: Path, pr_head: str, head: str) -> bool:
+def holds(main: Path, pr_head: str, head: str) -> bool | None:
+    """Whether the PR head is `head` or holds it; None when the PR head is not in the repository (even after a fetch)."""
+    if not pr_head:
+        return False
+    if pr_head == head:
+        return True
     ancestor = ["git", "merge-base", "--is-ancestor", head, pr_head]
-    return bool(pr_head) and (
-        pr_head == head or subprocess.run(ancestor, cwd=main, capture_output=True).returncode == 0
-    )
+    code = subprocess.run(ancestor, cwd=main, capture_output=True).returncode
+    if code == 128:  # why: git cannot read the commit: this clone never fetched the PR's branch
+        try:
+            subprocess.run(["git", "fetch", "-q", "origin", pr_head], cwd=main, capture_output=True, timeout=60)
+        except (OSError, subprocess.SubprocessError):
+            return None
+        code = subprocess.run(ancestor, cwd=main, capture_output=True).returncode
+    return None if code == 128 else code == 0
 
 
 def merged(main: Path, tree: Tree) -> bool:
@@ -142,13 +155,20 @@ def why_kept(main: Path, tree: Tree, here: Path | None, rules: list[str] | None 
         return f"open PR {numbers}"
     gitdir = Path(run(tree.path, "git", "rev-parse", "--absolute-git-dir"))
     last = ship_locks.touched(gitdir)  # why: git status below may refresh the index time this reads
-    if changes := run(tree.path, "git", "status", "--porcelain", timeout=120):
-        return f"changes: {changes.splitlines()[0]}"
+    try:
+        changes = ship_locks.changes(tree.path)
+    except (OSError, subprocess.SubprocessError) as exc:
+        return f"git status failed ({type(exc).__name__})"
+    if changes:
+        return f"changes: {changes[0]}"
     if risk := submodule_risk(main, tree):
         return risk
     if ignored := ship_locks.ignored_why(tree.path):
         return ignored
-    lock = (gitdir / "locked").read_text().strip() if (gitdir / "locked").exists() else None
+    try:
+        lock = (gitdir / "locked").read_text().strip() if (gitdir / "locked").exists() else None
+    except OSError as exc:
+        return f"lock unreadable ({exc})"
     if lock is not None:
         kept, rule = (f"locked ({lock[:80]})", "") if any_lock else ship_locks.lock_check(lock, last)
         if kept:
@@ -163,7 +183,8 @@ def remove(main: Path, tree: Tree, rule: str = "") -> str:
         raise ShipError(f"{tree.path.name} is kept: {risk}")
     try:
         notes = ship_locks.save_progress(tree.path, main)
-    except OSError as exc:
+        ship_locks.drop_leftovers(tree.path)
+    except (OSError, subprocess.SubprocessError) as exc:
         raise ShipError(f"{tree.path.name} is kept: its progress notes were not copied ({exc})") from exc
     on_remote = git(main, "branch", "-r", "--contains", tree.head) if tree.head else ""
     saved = ""
@@ -195,13 +216,21 @@ def rm(repo: Path, target: str) -> str:
 
 def sweep(repo: Path, only: str = "", budget: float = BUDGET) -> list[str]:
     main = main_checkout(repo)
-    git(main, "fetch", "-q", "origin", "main")
-    lines, started, todo = [], time.monotonic(), [t for t in trees(main) if t.branch and (not only or t.branch == only)]
+    lines = []
+    try:
+        git(main, "fetch", "-q", "origin", "main")
+    except ShipError:
+        lines.append("fetch failed, using last-fetched refs")  # why: as the old sweep did, offline it still sweeps
+    started, todo = time.monotonic(), [t for t in trees(main) if t.branch and (not only or t.branch == only)]
     for i, tree in enumerate(todo):
         if time.monotonic() - started > budget:
             lines.append(f"left {len(todo) - i}: out of time, the next sweep goes on")
             break
-        stamp, rules = merged_at(main, tree), []
+        try:
+            stamp, rules = merged_at(main, tree), []
+        except ShipError as exc:
+            lines.append(f"kept {tree.path.name}: {str(exc).splitlines()[0]}")
+            continue
         if not stamp and not only:
             stamp = idle_on_main(main, tree)
             rules = [f"idle on origin/main with no PR for {ship_locks.idle_limit(tree.path)}"] if stamp else []
@@ -211,8 +240,13 @@ def sweep(repo: Path, only: str = "", budget: float = BUDGET) -> list[str]:
             if why := waiting(stamp):
                 lines.append(f"waiting {tree.path.name}: {why}")
                 continue
-            why = why_kept(main, tree, Path.cwd().resolve(), rules)
-            lines.append(f"kept {tree.path.name}: {why}" if why else remove(main, tree, "; ".join(rules)))
+            if why := why_kept(main, tree, Path.cwd().resolve(), rules):
+                lines.append(f"kept {tree.path.name}: {why}")
+                continue
+            if time.monotonic() - started > budget:  # why: why_kept can take long; no removal starts past the budget
+                lines.append(f"left {len(todo) - i}: out of time, the next sweep goes on")
+                break
+            lines.append(remove(main, tree, "; ".join(rules)))
         except ShipError as exc:
             lines.append(f"kept {tree.path.name}: {str(exc).splitlines()[0]}")
     return lines or ["worktree sweep: nothing merged to remove"]

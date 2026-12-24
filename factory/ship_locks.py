@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import csv
 import filecmp
+import functools
 import os
 import re
 import shutil
@@ -22,6 +24,9 @@ MIRRORS = (
 )  # why: links make wt puts in; the main checkout holds the data
 CACHES = frozenset({"__pycache__", ".pytest_cache", ".ruff_cache", ".mypy_cache"})
 TOOL_OUTPUT = frozenset({".cache", ".claude/logs"})
+REGENERABLE_CSV = Path(__file__).parent / "agent" / "regenerable_outputs.csv"
+# why: make ready's BODY_FILE, left untracked at the top of a lane's worktree; the PR body holds its text
+LEFTOVER = re.compile(r"\?\? (pr-body[^/\"]*\.md)")
 LOCK_PID = re.compile(r"\bpid (\d{1,9})\b")
 LOCK_START = re.compile(r"\bstart (\w{3} \w{3} +\d{1,2} \d{2}:\d{2}:\d{2} \d{4})\b")
 STAMP = "%a %b %d %H:%M:%S %Y"
@@ -117,9 +122,43 @@ def save_progress(path: Path, main: Path) -> list[Path]:
     return written
 
 
+@functools.cache
+def regenerable() -> frozenset[str]:
+    # why: gitignored build outputs (ADR-036) that a removal may drop; a bad list raises OSError and keeps the worktree
+    try:
+        with REGENERABLE_CSV.open(encoding="utf-8", newline="") as f:
+            return frozenset(r["path"].strip() for r in csv.DictReader(f) if r["generator"].strip())
+    except (KeyError, AttributeError, ValueError, csv.Error) as err:
+        raise OSError(f"{REGENERABLE_CSV.name} is malformed: {err}") from err
+
+
+def changes(path: Path) -> list[str]:
+    """The worktree's `git status --porcelain` lines, less the untracked pr-body*.md files left by make ready."""
+    out = subprocess.run(
+        ["git", "--no-optional-locks", "status", "--porcelain"],
+        cwd=path,
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=True,
+    ).stdout
+    return [line for line in out.splitlines() if not LEFTOVER.fullmatch(line)]
+
+
+def drop_leftovers(path: Path) -> None:
+    out = subprocess.run(
+        ["git", "--no-optional-locks", "status", "--porcelain"], cwd=path, capture_output=True, text=True, timeout=120
+    ).stdout
+    for line in out.splitlines():
+        if m := LEFTOVER.fullmatch(line):
+            (path / m.group(1)).unlink(missing_ok=True)
+
+
 def unsaved(rel: str, full: str) -> list[str]:
     """The gitignored paths under `rel` that a removal would delete for good (mirror links, caches, tool output and
     saved progress notes are not counted)."""
+    if rel in regenerable() and os.path.isfile(full):
+        return []
     if rel in MIRRORS:
         return [] if os.path.islink(full) else [rel]
     if rel == PROGRESS and os.path.isdir(full) and not os.path.islink(full):
@@ -141,10 +180,10 @@ def ignored_why(path: Path) -> str:
             timeout=120,
             check=True,
         ).stdout
+        rels = [e[3:].rstrip("/") for e in out.split("\0") if e.startswith("!! ")]
+        found = [n for rel in rels for n in unsaved(rel, str(path / rel))]
     except (OSError, subprocess.SubprocessError) as exc:
-        return f"its gitignored files could not be listed ({type(exc).__name__})"
-    rels = [e[3:].rstrip("/") for e in out.split("\0") if e.startswith("!! ")]
-    found = [n for rel in rels for n in unsaved(rel, str(path / rel))]
+        return f"its gitignored files could not be read ({type(exc).__name__})"
     if not found:
         return ""
     more = f" and {len(found) - 5} more" if len(found) > 5 else ""

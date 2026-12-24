@@ -383,8 +383,64 @@ class TidyCase(unittest.TestCase):
 
     def test_a_tree_whose_head_is_not_in_the_merged_pr_is_not_merged(self) -> None:
         # why: a new worktree that reuses an old topic must not be swept because an earlier PR of that name merged
-        self.gh({"merged": [{"number": 4, "headRefOid": "1" * 40}]})
+        other = git(self.main, "commit-tree", "-m", "other", "HEAD^{tree}")  # a commit this tree does not hold
+        self.gh({"merged": [{"number": 4, "headRefOid": other}]})
         self.assertEqual(TIDY.sweep(self.main), ["worktree sweep: nothing merged to remove"])
+        self.assertTrue(self.tree.exists())
+
+    def test_a_pr_head_that_is_not_local_keeps_the_tree_with_a_line(self) -> None:
+        self.gh({"merged": [{"number": 4, "headRefOid": "1" * 40}]})
+        self.assertEqual(TIDY.sweep(self.main), ["kept topic: PR head not local"])
+        self.assertTrue(self.tree.exists())
+
+    def test_a_pr_head_missing_locally_is_fetched_once_and_then_judged(self) -> None:
+        git(self.tree, "commit", "-q", "--allow-empty", "-m", "own")
+        head = git(self.tree, "rev-parse", "HEAD")
+        git(self.tree, "push", "-q", "origin", f"HEAD:refs/heads/side")
+        git(self.main, "update-ref", "-d", "refs/remotes/origin/side")
+        git(self.main, "gc", "-q", "--prune=now")
+        self.gh({"merged": [{"number": 4, "headRefOid": head}]})
+        self.assertRegex(TIDY.sweep(self.main)[0], "^removed topic")
+
+    def test_a_failed_fetch_is_one_line_and_the_sweep_goes_on(self) -> None:
+        git(self.main, "remote", "set-url", "origin", str(self.main.parent / "nowhere.git"))
+        self.assertEqual(TIDY.sweep(self.main), ["fetch failed, using last-fetched refs"])
+
+    def test_untracked_pr_body_files_do_not_keep_a_tree_and_are_removed_with_it(self) -> None:
+        self.gh({"merged": [{"number": 4}]})
+        (self.tree / "pr-body-x.md").write_text("body\n")
+        self.assertRegex(TIDY.sweep(self.main)[0], "^removed topic")
+        self.assertFalse(self.tree.exists())
+
+    def test_an_untracked_file_that_is_not_a_pr_body_keeps_the_tree(self) -> None:
+        self.gh({"merged": [{"number": 4}]})
+        (self.tree / "pr-body-x.md").write_text("body\n")
+        (self.tree / "notes.md").write_text("n\n")
+        self.assertEqual(TIDY.sweep(self.main), ["kept topic: changes: ?? notes.md"])
+
+    def test_a_regenerable_ignored_file_does_not_keep_a_tree(self) -> None:
+        self.gh({"merged": [{"number": 4}]})
+        (self.main / ".git/info/exclude").write_text("docs/INDEX.md\n")
+        (self.tree / "docs").mkdir(exist_ok=True)
+        (self.tree / "docs/INDEX.md").write_text("generated\n")
+        self.assertRegex(TIDY.sweep(self.main)[0], "^removed topic")
+
+    def test_unreadable_progress_or_lock_keeps_the_tree_with_a_reason(self) -> None:
+        self.gh({"merged": [{"number": 4}]})
+        with unittest.mock.patch.object(TIDY.ship_locks, "unsaved", side_effect=OSError("denied")):
+            (self.main / ".git/info/exclude").write_text("x.out\n")
+            (self.tree / "x.out").write_text("x")
+            self.assertIn("could not be read", TIDY.sweep(self.main)[0])
+        (self.tree / "x.out").unlink()
+        self.lock("hart: lane branch agent/claude/topic")
+        with unittest.mock.patch.object(Path, "read_text", side_effect=OSError("denied")):
+            self.assertIn("lock unreadable", TIDY.sweep(self.main)[0])
+
+    def test_no_removal_starts_once_the_budget_ran_out_during_the_checks(self) -> None:
+        self.gh({"merged": [{"number": 4}]})
+        clock = iter([0.0, 0.0, 99.0, 99.0, 99.0])
+        with unittest.mock.patch.object(TIDY.time, "monotonic", lambda: next(clock, 99.0)):
+            self.assertEqual(TIDY.sweep(self.main, budget=20), ["left 1: out of time, the next sweep goes on"])
         self.assertTrue(self.tree.exists())
 
     def test_a_tree_behind_the_merged_head_counts_as_merged_and_one_ahead_does_not(self) -> None:
