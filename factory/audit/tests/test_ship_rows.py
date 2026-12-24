@@ -11,6 +11,7 @@ import tempfile
 import time
 import unittest
 import unittest.mock
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 sys.path[:0] = [
@@ -262,6 +263,66 @@ class TidyCase(unittest.TestCase):
         (line,) = TIDY.sweep(self.main)
         self.assertEqual(line, "removed topic")
         self.assertFalse(self.tree.exists())
+
+    def submodule(self) -> tuple[Path, Path]:
+        rel = TIDY.SUBMODULES[0]
+        root, bare = self.main.parent, self.main.parent / "sub.git"
+        git(root, "init", "-q", "--bare", "-b", "main", str(bare))
+        copies = (self.tree / rel, self.main / rel)
+        for i, copy in enumerate(copies):
+            git(root, "clone", "-q", str(bare), str(copy))
+            for k, v in (("user.email", "t@example.com"), ("user.name", "t")):
+                git(copy, "config", k, v)
+            if i == 0:
+                (copy / "s.txt").write_text("s\n")
+                git(copy, "add", "-A")
+                git(copy, "commit", "-qm", "seed")
+                git(copy, "push", "-q", "origin", "HEAD:main")
+        git(copies[1], "fetch", "-q", "origin")
+        return copies
+
+    def test_a_submodule_with_changes_a_stash_or_an_unheld_commit_is_kept(self) -> None:
+        inside, twin = self.submodule()
+        tree = TIDY.Tree(self.tree, "agent/claude/topic", git(self.tree, "rev-parse", "HEAD"))
+        self.assertEqual(TIDY.submodule_risk(self.main, tree), "")
+        (inside / "s.txt").write_text("changed\n")
+        self.assertIn("has changes", TIDY.submodule_risk(self.main, tree))
+        with self.assertRaisesRegex(SHIP.ShipError, "has changes"):
+            TIDY.remove(self.main, tree)
+        git(inside, "stash", "-q")
+        self.assertIn("has a stash", TIDY.submodule_risk(self.main, tree))
+        git(inside, "stash", "drop", "-q")
+        (inside / "t.txt").write_text("t\n")
+        git(inside, "add", "-A")
+        git(inside, "commit", "-qm", "local only")
+        self.assertIn("that no remote or the main checkout's copy holds", TIDY.submodule_risk(self.main, tree))
+        git(twin, "fetch", "-q", str(inside), "HEAD:refs/heads/saved")
+        self.assertEqual(TIDY.submodule_risk(self.main, tree), "")
+        self.assertTrue(self.tree.exists())
+
+    def test_the_lane_lock_does_not_keep_a_merged_tree_and_another_lock_does(self) -> None:
+        self.gh({"merged": [{"number": 4}]})
+        git(self.main, "worktree", "lock", "--reason", "claude agent (pid 5)", str(self.tree))
+        (line,) = TIDY.sweep(self.main)
+        self.assertEqual(line, "kept topic: locked (claude agent (pid 5))")
+        git(self.main, "worktree", "unlock", str(self.tree))
+        git(self.main, "worktree", "lock", "--reason", "hart: lane branch agent/claude/topic", str(self.tree))
+        (line,) = TIDY.sweep(self.main)
+        self.assertEqual(line, "removed topic")
+        self.assertFalse(self.tree.exists())
+
+    def test_a_tree_merged_inside_the_grace_waits_and_one_merged_long_ago_goes(self) -> None:
+        now = datetime.now(timezone.utc)
+        self.gh({"merged": [{"number": 4, "mergedAt": now.isoformat()}]})
+        (line,) = TIDY.sweep(self.main)
+        self.assertRegex(line, r"waiting topic: merged 0 minutes ago, the 30-minute grace")
+        self.gh({"merged": [{"number": 4, "mergedAt": (now - timedelta(hours=1)).isoformat()}]})
+        self.assertEqual(TIDY.sweep(self.main), ["removed topic"])
+
+    def test_a_sweep_out_of_time_says_how_many_it_left(self) -> None:
+        self.gh({"merged": [{"number": 4}]})
+        self.assertEqual(TIDY.sweep(self.main, budget=-1), ["left 1: out of time, the next sweep goes on"])
+        self.assertTrue(self.tree.exists())
 
     def test_sweep_leaves_a_fresh_worktree_that_has_no_merged_pr(self) -> None:
         self.assertEqual(TIDY.sweep(self.main), ["worktree sweep: nothing merged to remove"])

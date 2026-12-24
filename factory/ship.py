@@ -652,7 +652,7 @@ def tidy(args: argparse.Namespace) -> None:
     if args.cmd == "rm":
         say(ship_tidy.rm(here, args.target))
     elif args.cmd == "sweep":
-        ship_tidy.say_all(ship_tidy.sweep(here))
+        ship_tidy.say_all(ship_tidy.sweep(here, budget=args.budget))
     else:
         link_and_init(Path(git(here, "rev-parse", "--show-toplevel")), main_checkout(here))
 
@@ -664,7 +664,7 @@ def main(argv: list[str] | None = None) -> int:
     wt.add_argument("topic")
     wt.add_argument("--agent", default="claude")
     sub.add_parser("rm", usage="make wt-rm WT=<path or folder>").add_argument("target")
-    sub.add_parser("sweep", usage="make wt-sweep2")
+    sub.add_parser("sweep", usage="make wt-sweep2").add_argument("--budget", type=float, default=ship_tidy.BUDGET)
     sub.add_parser("submodules", usage="make wt-submodules")
     ship_names.parsers(sub)
     rd = sub.add_parser(

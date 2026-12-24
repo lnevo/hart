@@ -457,6 +457,7 @@ def sweep_lines(project: str, cwd: str) -> Lines:
     try:
         done = subprocess.run(
             [sys.executable, str(script), "sweep"],
+            cwd=cwd,
             capture_output=True,
             text=True,
             timeout=TIMEOUT,

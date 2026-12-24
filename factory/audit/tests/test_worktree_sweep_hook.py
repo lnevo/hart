@@ -95,6 +95,11 @@ class SweepLines(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             self.assertEqual(HOOK.sweep_lines(tmp, tmp), HOOK.Lines([], []))
 
+    def test_the_sweep_runs_in_the_sessions_folder(self) -> None:
+        project = self.project("import os; print('removed ' + os.path.basename(os.getcwd()))")
+        with tempfile.TemporaryDirectory() as here:
+            self.assertEqual(HOOK.sweep_lines(project, here), HOOK.Lines([f"removed {Path(here).resolve().name}"], []))
+
     def test_the_sweep_runs_ship_py_with_the_sweep_command_only(self) -> None:
         project = self.project("print('removed ' + ' '.join(sys.argv[1:]))")
         self.assertEqual(HOOK.sweep_lines(project, project), HOOK.Lines(["removed sweep"], []))
