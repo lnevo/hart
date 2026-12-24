@@ -21,5 +21,6 @@ factory/pipeline/map/,domains.toml and the map edges check_boundaries reads its 
 factory/pipeline/domains.py,the domains.toml reader check_boundaries and the map check use
 factory/audit/boundaries_baseline.csv,the crossings check_boundaries accepts
 factory/audit/boundary_writes.py,the writer-owns rule of check_boundaries
+factory/audit/ux_changed.py,the ux rules make ready runs on changed pages
 factory/pipeline/checks.toml,the steps factory/check.sh and CI run
 factory/check.sh,the check every PR runs

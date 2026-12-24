@@ -258,7 +258,8 @@ def pages_loading(assets: set[str], pages: Iterable[str], show: Callable[[str], 
 
 
 def card_areas() -> dict[str, Any]:
-    return ux_measure.rubric_for(ux_measure.DEFAULT)["areas"]
+    areas: dict[str, Any] = ux_measure.rubric_for(ux_measure.DEFAULT)["areas"]
+    return areas
 
 
 def site_path(page: str) -> str:
