@@ -6,6 +6,7 @@ import subprocess
 import tempfile
 import sys
 import unittest
+import unittest.mock
 from pathlib import Path
 
 sys.path[:0] = [
@@ -17,15 +18,24 @@ ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("factory/pipeline", "factory/ci")
 import changed_kind  # noqa: E402
 import manifest  # noqa: E402
+from changed_kind import PrivateRead  # noqa: E402
 
 LENGTHS = "panels-plan-lengths"
 LEVELS = "levels-page"
+TESTS = changed_kind.PLAN_TEST_JOB
 BOTH = {LENGTHS, LEVELS}
 GROUPS = {
-    "jmri/build/schematic/plan_bands.py": BOTH,
-    "tools/hartlib/src/hartlib/layout/railroad.py": BOTH,
-    "ops/lib/hartops/map_revision.py": BOTH,
+    "jmri/build/schematic/plan_bands.py": BOTH | {TESTS},
+    "jmri/build/schematic/a_new_module.py": BOTH,
+    "jmri/build/schematic/sub/data.json": BOTH,
+    "tools/hartlib/src/hartlib/layout/railroad.py": BOTH | {TESTS},
+    "tools/hartlib/src/hartlib/a_new_module.py": BOTH,
+    "ops/lib/hartops/map_revision.py": BOTH | {TESTS},
     "jmri/build/anyrail/levels_svg.py": {LEVELS},
+    "jmri/build/anyrail/a_new_module.py": {LEVELS},
+    "jmri/build/anyrail/tests/test_anyplan.py": {TESTS},
+    "jmri/layouts/hart/scripts/tests/test_plan_routes.py": {TESTS},
+    "jmri/layouts/hart/scripts/tests/lengths_fixture.py": {TESTS},
     "jmri/build/anyrail/levels/x.py": {LEVELS},
     "external/model-railroad-skills/plugins/schematic-maps/x.py": {LENGTHS},
     "external/model-railroad-skills": {LENGTHS},
@@ -60,7 +70,16 @@ class PrivateReads(unittest.TestCase):
                 self.assertTrue(changed_kind.private_line([path]).startswith(f"remote: {path} "))
 
     def test_a_path_outside_the_list_leaves_github_as_the_gate(self) -> None:
-        for path in ("factory/agent/ready.py", "jmri/layouts/hart/data/devices_other.csv", "jmri/build/x.py"):
+        for path in (
+            "factory/agent/ready.py",
+            "jmri/layouts/hart/data/devices_other.csv",
+            "jmri/build/x.py",
+            "jmri/build/schematic/tests/test_build_masts.py",
+            "jmri/build/schematic/AGENTS.md",
+            "jmri/build/anyrail/README.md",
+            "jmri/build/anyrail/tests/test_levels_facts.py",
+            "tools/hartlib/src/hartlib/tests/test_x.py",
+        ):
             with self.subTest(path):
                 self.assertEqual(
                     "github: no changed path feeds a check step that reads private files (ext:anyrail-plan)",
@@ -78,12 +97,61 @@ class PrivateReads(unittest.TestCase):
             changed_kind.private_line(["factory/check.sh"]),
         )
 
+    def test_a_list_that_cannot_be_read_answers_remote(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            for name, text in (
+                ("missing.csv", None),
+                ("bad_job.csv", "job,kind,path\nno-such-job,code,x/\n"),
+                ("bad_kind.csv", "job,kind,path\nlevels-page,docs,x/\n"),
+                ("no_rows.csv", "job,kind,path\nlevels-page,code,x/\nlevels-page,data,y.csv\n"),
+            ):
+                path = Path(tmp) / name
+                if text is not None:
+                    path.write_text(text, encoding="utf-8")
+                with self.subTest(name), unittest.mock.patch.object(changed_kind, "PLAN_READS", path):
+                    self.assertRaises((OSError, ValueError), changed_kind.plan_reads, path)
+                    line = changed_kind.private_line(["factory/agent/ready.py"])
+                    self.assertTrue(line.startswith("remote: "), line)
+
+    def test_the_line_names_a_job_the_path_really_feeds(self) -> None:
+        # build_device_map.py is imported by plan_lengths.py only; it also lies in levels-page's code folder
+        self.assertEqual(
+            "remote: jmri/build/schematic/build_device_map.py feeds jmri/build/schematic/plan_lengths.py, which reads "
+            "ext:anyrail-plan (check panels-plan-lengths; 1 more)",
+            changed_kind.private_line(["jmri/build/schematic/build_device_map.py"]),
+        )
+        self.assertEqual(
+            "remote: jmri/build/schematic/a_new_module.py is in jmri/build/schematic/, a code folder of "
+            "jmri/build/schematic/plan_lengths.py, which reads ext:anyrail-plan (check panels-plan-lengths; 1 more)",
+            changed_kind.private_line(["jmri/build/schematic/a_new_module.py"]),
+        )
+
     def test_each_plan_reader_is_a_check_sh_job_running_its_script(self) -> None:
         declared = manifest.declarations()
-        for job, (script, _feeders) in changed_kind.PLAN_READERS.items():
+        for job, script in changed_kind.PLAN_READERS.items():
             with self.subTest(job):
                 self.assertEqual(script, declared[job][0].script)
                 self.assertTrue((ROOT / script).is_file(), script)
+
+    def test_every_file_a_plan_reader_imports_feeds_its_job(self) -> None:
+        for job, script in changed_kind.PLAN_READERS.items():
+            closure = sorted(changed_kind.import_closure(script))
+            self.assertTrue(closure, script)
+            hits = set(changed_kind.private_reads(closure))
+            for f in closure:
+                with self.subTest(job=job, file=f):
+                    self.assertIn(PrivateRead(f, job, script), hits)
+
+    def test_every_path_a_plan_reader_declares_feeds_its_job(self) -> None:
+        declared = manifest.declarations()
+        for job in changed_kind.PLAN_READERS:
+            patterns = declared[job][0].patterns
+            self.assertTrue(patterns, job)
+            for pat in patterns:
+                paths = sorted(p.relative_to(ROOT).as_posix() for p in ROOT.glob(pat)) if set("*?[") & set(pat) else []
+                for path in [pat, *paths]:
+                    with self.subTest(job=job, path=path):
+                        self.assertIn(job, jobs(path))
 
 
 class ImportClosure(unittest.TestCase):
@@ -128,7 +196,7 @@ class NulSeparatedStdin(unittest.TestCase):
 
     def test_a_name_with_u202f_is_a_plain_path_with_z(self) -> None:
         # git diff -z prints the name as it is; without -z git would quote it and the verdict would be full
-        name = "docs/Screenshot 12.52.19 AM.md"
+        name = "docs/Screenshot 12.52.19\u202fAM.md"
         self.assertEqual(
             "docs: 2 changed paths, all Markdown docs", self.run_cli("-z", "--why", stdin=f"{name}\0wiki/a.md\0")
         )

@@ -14,7 +14,8 @@ checks (factory/ci/docs_checks.sh).
                                       the check.sh jobs a light change runs, one per line; exit 1 when it is not light
     changed_kind.py --private (--git [--base B] | [-z] < paths)
                                       make ready's gate for a full change: "remote: <why>" when a changed path feeds
-                                      a check step that reads the owner's plan (PLAN_READERS), else "github: <why>"
+                                      a check step that reads the owner's plan (PLAN_READERS, PLAN_TESTS; make
+                                      ready then runs the plan checks on the Mac), else "github: <why>"
 
 "docs" only when every path is prose that the quick docs checks cover: Markdown outside the agent rules (CLAUDE.md
 and the folders' AGENTS.md; the root AGENTS.md is docs, ROOT_AGENTS) and the generated map folder, and under .claude/
@@ -38,6 +39,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import csv
 import functools
 import importlib.util
 import sys
@@ -80,42 +82,25 @@ CATCH_ALL = "**"
 # The files that say what every check step runs: a change to one can change what a private-reading step does.
 STEP_FILES = ("factory/pipeline/checks.toml", "factory/pipeline/panels.toml", "factory/check.sh")
 PLAN = "ext:anyrail-plan"
-PLAN_CODE = ("jmri/build/schematic/", "tools/hartlib/src/hartlib/", "ops/lib/hartops/")
+# The check.sh jobs whose script reads the plan: job -> script. What feeds each is the script, its import_closure and
+# the rows of PLAN_READS (job, kind, path): a "code" folder is matched by prefix, so a module added there is covered
+# the day it is added, less its tests folders and Markdown (NOT_READ_*), which neither job imports or reads; a "data"
+# path is a file, or a folder matched by prefix (a submodule's pin included).
 PLAN_READERS = {
-    "panels-plan-lengths": (
-        "jmri/build/schematic/plan_lengths.py",
-        (
-            *PLAN_CODE,
-            "external/model-railroad-skills/plugins/schematic-maps/",
-            "jmri/layouts/hart/data/schematic/block_overrides.csv",
-            "jmri/layouts/hart/data/schematic/inputs/main.json",
-            "jmri/layouts/hart/data/schematic/inputs/parts.json",
-            "jmri/layouts/hart/data/schematic/inputs/staging.json",
-            "jmri/layouts/hart/data/devices_generated.csv",
-            "jmri/layouts/hart/data/block_lengths.csv",
-        ),
-    ),
-    "levels-page": (
-        "jmri/build/anyrail/levels_page.py",
-        (
-            *PLAN_CODE,
-            "jmri/build/anyrail/",
-            "jmri/layouts/hart/data/schematic/plan_overrides.json",
-            "jmri/layouts/hart/data/schematic/preferences.json",
-            "jmri/layouts/hart/data/schematic/interlockings.csv",
-            "jmri/layouts/hart/data/schematic/stations.csv",
-            "jmri/layouts/hart/data/schematic/plan_generated.json",
-            "jmri/layouts/hart/data/schematic/inputs/main.json",
-            "jmri/layouts/hart/data/schematic/inputs/staging.json",
-            "jmri/layouts/hart/data/block_lengths.csv",
-            "jmri/layouts/hart/data/block_lengths_measured.csv",
-            "jmri/layouts/hart/data/devices_field.csv",
-            "jmri/layouts/hart/data/devices_generated.csv",
-            "jmri/layouts/hart/scripts/speedmatch/routes.json",
-            "www/build/track-plan.html",
-        ),
-    ),
+    "panels-plan-lengths": "jmri/build/schematic/plan_lengths.py",
+    "levels-page": "jmri/build/anyrail/levels_page.py",
 }
+PLAN_READS = ROOT / "factory/ci/plan_reads.csv"
+NOT_READ_DIRS = ("tests",)  # a folder of this name under a code folder holds tests, which no plan job imports
+NOT_READ_SUFFIXES = (".md",)  # README, AGENTS.md and other prose under a code folder
+# The test files that skip where the plan is absent (factory/ship_plan.py PLAN_SKIP finds them by that skip; a test
+# checks the two agree): make ready runs them with the plan jobs and GitHub only skips them.
+PLAN_TESTS = (
+    "jmri/build/anyrail/tests/test_anyplan.py",
+    "jmri/build/anyrail/tests/test_levels_svg.py",
+    "jmri/layouts/hart/scripts/tests/test_plan_routes.py",
+)
+PLAN_TEST_JOB = "plan tests"
 # Where a step script's imports resolve, besides the importing file's own folder (the scripts' sys.path entries).
 IMPORT_ROOTS = ("tools/hartlib/src", "ops/lib", "jmri/build/schematic", "tools", "factory/audit/tests", ".")
 
@@ -339,8 +324,9 @@ class PrivateRead(NamedTuple):
     """A changed path that feeds a check step that reads the owner's plan."""
 
     path: str
-    job: str  # the check.sh job of that step
+    job: str  # the check.sh job of that step, or PLAN_TEST_JOB
     script: str
+    folder: str = ""  # set when the path only lies in one of the job's code folders (the script may not import it)
 
 
 def _under(path: str, box: str) -> bool:
@@ -423,25 +409,78 @@ def _direct_imports(path: Path, root: Path, mtime_ns: int) -> list[Path]:
     return found
 
 
-def private_reads(paths: list[str]) -> list[PrivateRead]:
-    """The changed paths that feed a check step that reads the owner's plan: a path under or naming one of its
-    PLAN_READERS paths (a submodule's pin included) or one of STEP_FILES."""
-    found: list[PrivateRead] = []
-    for job, (script, feeders) in PLAN_READERS.items():
-        for raw in paths:
-            p = plain(raw) or raw.strip()
-            if p and (p in STEP_FILES or any(_under(p, f) or f.startswith(p.rstrip("/") + "/") for f in feeders)):
-                found.append(PrivateRead(p, job, script))
+def _names(p: str, box: str) -> bool:
+    """True when `p` is `box`, lies under it, or is a folder above it (a submodule's pin)."""
+    return _under(p, box) or box.startswith(p.rstrip("/") + "/")
+
+
+def _code_folder(p: str, folders: tuple[str, ...]) -> str:
+    """The code folder `p` lies in, or "" when none, or when it is a tests folder or Markdown there (NOT_READ_*)."""
+    for folder in folders:
+        if _under(p, folder):
+            inside = p[len(folder.rstrip("/")) + 1 :].split("/")
+            if p.endswith(NOT_READ_SUFFIXES) or any(d in NOT_READ_DIRS for d in inside[:-1]):
+                return ""
+            return folder
+    return ""
+
+
+def plan_reads(path: Path | None = None) -> dict[str, dict[str, tuple[str, ...]]]:
+    """PLAN_READS (or `path`) as job -> {"code": folders, "data": paths}; ValueError when a row names another job or
+    kind, or a job has no code or no data row."""
+    path = path or PLAN_READS
+    found: dict[str, dict[str, tuple[str, ...]]] = {job: {"code": (), "data": ()} for job in PLAN_READERS}
+    with path.open(encoding="utf-8", newline="") as f:
+        for n, row in enumerate(csv.DictReader(f), 2):
+            job, kind, where = row.get("job"), row.get("kind"), (row.get("path") or "").strip()
+            if job not in found or kind not in ("code", "data") or not where:
+                raise ValueError(f"{path.name}:{n}: want a job of PLAN_READERS, code or data, and a path: {row}")
+            found[job][kind] += (where,)
+    if empty := [job for job, kinds in found.items() if not kinds["code"] or not kinds["data"]]:
+        raise ValueError(f"{path.name}: no code or data row for {', '.join(empty)}")
     return found
 
 
+def private_reads(paths: list[str]) -> list[PrivateRead]:
+    """The changed paths that feed a check step that reads the owner's plan: its script, a file the script imports
+    (import_closure), one of its data paths (a submodule's pin included), one of STEP_FILES or one of PLAN_TESTS with
+    its imports; then a path that only lies in one of its code folders (PrivateRead.folder set), listed last."""
+    sure: list[PrivateRead] = []
+    near: list[PrivateRead] = []
+    reads = plan_reads()
+    rows = [
+        (job, script, reads[job]["code"], (*reads[job]["data"], *STEP_FILES)) for job, script in PLAN_READERS.items()
+    ]
+    rows += [(PLAN_TEST_JOB, test, (), ()) for test in PLAN_TESTS]
+    for job, script, folders, data in rows:
+        feeds = {script, *import_closure(script)}
+        for raw in paths:
+            p = plain(raw) or raw.strip()
+            if not p:
+                continue
+            if p in feeds or any(_names(p, f) for f in data):
+                sure.append(PrivateRead(p, job, script))
+            elif folder := _code_folder(p, folders):
+                near.append(PrivateRead(p, job, script, folder))
+    return sure + near
+
+
 def private_line(paths: list[str]) -> str:
-    """make ready's gate for a full change: "remote: <why>" when a changed path feeds a check step that reads a
-    private file (only the remote box has it), else "github: <why>" (GitHub's check covers every step)."""
-    hits = private_reads([p for p in paths if p.strip()])
+    """make ready's gate for a full change: "remote: <why>" when a changed path feeds a check step that reads the
+    owner's plan (make ready then runs the plan checks on the Mac, factory/ship_plan.py), else "github: <why>"
+    (GitHub's check covers every other step). The reason names a job the first path really feeds, when one does."""
+    try:
+        hits = private_reads([p for p in paths if p.strip()])
+    except (OSError, ValueError) as err:  # why: a list that cannot be read runs the plan checks, never skips them
+        return f"remote: the plan-reads list cannot be read ({type(err).__name__}: {err})"
     if hits:
         h = hits[0]
-        what = h.path if h.path == h.script else f"{h.path} feeds {h.script}, which"
+        if h.path == h.script:
+            what = h.path
+        elif h.folder:
+            what = f"{h.path} is in {h.folder}, a code folder of {h.script}, which"
+        else:
+            what = f"{h.path} feeds {h.script}, which"
         more = f"; {len(hits) - 1} more" if len(hits) > 1 else ""
         return f"remote: {what} reads {PLAN} (check {h.job}{more})"
     return f"github: no changed path feeds a check step that reads private files ({PLAN})"

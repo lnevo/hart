@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -42,6 +43,13 @@ class ShipPlanCase(unittest.TestCase):
 
     def test_the_plan_jobs_are_changed_kinds_plan_readers(self) -> None:
         self.assertEqual(sorted(changed_kind.PLAN_READERS), sorted(P.JOBS))
+
+    def test_the_plan_tests_are_the_files_that_skip_without_the_plan(self) -> None:
+        tracked = subprocess.run(
+            ["git", "ls-files", "-z", "--", "*test_*.py"], cwd=ROOT, capture_output=True, text=True, check=True
+        ).stdout.split("\0")
+        found = [f for f in tracked if f and P.PLAN_SKIP.search((ROOT / f).read_text(encoding="utf-8"))]
+        self.assertEqual(sorted(changed_kind.PLAN_TESTS), sorted(found))
 
     def test_pass_returns(self) -> None:
         self.assertIsNone(self.check("print('ok')"))
