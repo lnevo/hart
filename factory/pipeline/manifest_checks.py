@@ -46,7 +46,6 @@ FIELDS: dict[str, tuple[type, bool]] = {
     "domain": (str, True),
     "label": (str, True),
     "desc": (str, True),
-    "after_edit": (bool, False),
     "group": (str, False),
     "docs_only": (bool, False),
     "inputs": (list, False),
@@ -133,9 +132,7 @@ def _step_problems(entry: dict, where: Repo) -> list[str]:
         out.append("notice: only a step that runs in ci is a notice (make ready and the hooks print their own)")
     if entry["domain"] not in where.domains:
         out.append(f"domain: {entry['domain']!r} is not a map domain ({', '.join(sorted(where.domains))})")
-    out += [
-        f"cmd: {msg}" for msg in _cmd_problems(entry["cmd"], "group" in entry, where, entry.get("after_edit") is True)
-    ]
+    out += [f"cmd: {msg}" for msg in _cmd_problems(entry["cmd"], "group" in entry, where)]
     for key in EDGE_KEYS:
         out += [f"{key}: {msg}" for msg in _edge_problems(entry.get(key, []), EDGE_KEYS[key], where)]
     return out + _quiet_problems(entry, where) + _programs_problems(entry, where)
@@ -246,14 +243,12 @@ def _env_problem(cmd: list, assigned: list[tuple[str, str]], words: list[str]) -
     return None
 
 
-def _program_problem(prog: str, has_env: bool, grouped: bool, after_edit: bool) -> str | None:
+def _program_problem(prog: str, has_env: bool, grouped: bool) -> str | None:
     if prog == PYTHON and grouped:
         return (
             f"{PYTHON} ($HOPS_PY) is for a step in no group; check.sh's run_check runs a static check with "
             f"python3 or bash"
         )
-    if prog == PYTHON and after_edit:
-        return f"after_edit: the after-edit hook runs the command as written, so it cannot hold {PYTHON!r}"
     if prog == "bash" and has_env:
         return "env ... bash: check.sh's run_check takes env only before python3"
     if prog not in ("python3", PYTHON, "bash"):
@@ -290,9 +285,9 @@ def _script_problems(prog: str, script: str, where: Repo) -> list[str]:
     return []
 
 
-def _cmd_problems(cmd: list, grouped: bool, where: Repo, after_edit: bool = False) -> list[str]:
+def _cmd_problems(cmd: list, grouped: bool, where: Repo) -> list[str]:
     """Why `cmd` is not a command check.sh can run as this step, or []. grouped: a static check, which check.sh's
-    run_check runs. after_edit: .claude/hooks/check_after_edit.py also runs it, as written."""
+    run_check runs."""
     if not cmd or not all(isinstance(w, str) and w.strip() for w in cmd):
         return [f"{cmd!r} must be a list of words, none empty"]
     assigned, words = _split_env(cmd)
@@ -301,7 +296,7 @@ def _cmd_problems(cmd: list, grouped: bool, where: Repo, after_edit: bool = Fals
         return [refused]
     env = dict(assigned)
     prog, rest = words[0], words[1:]
-    refused = _program_problem(prog, bool(env), grouped, after_edit)
+    refused = _program_problem(prog, bool(env), grouped)
     if refused:
         return [refused]
     pp = env.get("PYTHONPATH")

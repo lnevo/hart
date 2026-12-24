@@ -108,6 +108,6 @@ What to fix, each a lane, a PR or none:
 - The "29 re-landed" figure is a counting artifact: `agent_outcomes.py` counts every PR after the first on a lane id as a re-land, and this project ran planned series under one id (9 PRs as W3, 8 as W4, 6 as W5). The count should tell a planned series from a redo; an Open work item in `wiki/home.md`: none
 - #2130: the `sync_main` hint told a builder to pass `KEEP=`, which `subagent_guard` refuses, so the coordinator had to finish the W5 B merge. The guard now says who passes `KEEP=`.
 - Rerunning the W5 B rewrite script after a merge of main undid #2121's `tools/audit` fallback in `.githooks/pre-commit`. A one-off script, gone with the move: none
-- #2088: lane briefs told builders to send findings to finding-verifier, which they cannot launch. The `brief_check` hook flags it at launch, and lane agents verify with `make triage`.
+- #2088: lane briefs told builders to send findings to finding-verifier, which they cannot launch. Lane agents verify with `make triage`; the `brief_check` launch warning was removed in lane 18 (plan C).
 - #2140: the Windows box sat idle while the Mac ran over load 8 for 108 to 232 minutes a day. The offload PR (owner's go, 2026-12-11) sends tests and panel checks there when the Mac is busy, runs unpushed commits remotely, and counts Windows slots in `make capacity CAN=heavy`.
 

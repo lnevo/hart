@@ -9,7 +9,7 @@ is one of TRIGGERS, this prints
 
 and nothing otherwise. The paths come from git (the branch against its merge base with origin/main, plus
 uncommitted and untracked files, as factory/ci/changed_kind.py reads them) or, with ``--stdin``, one per line on
-stdin (factory/agent/ready.py passes the branch's paths). When git cannot say what changed it prints one line saying
+stdin. When git cannot say what changed it prints one line saying
 so. ``--github`` also writes the line as a notice annotation and to the job summary (no workflow runs it since
 D1215-c035). It always exits 0.
 

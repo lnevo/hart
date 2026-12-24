@@ -17,8 +17,6 @@
 #               factory/check.sh, from this file (factory/pipeline/map_lane.py, "gen": "manifest" in the map); one box
 #               per script, so two steps may not run one script; each input and output must be a box of the map
 #   docs_only   also run on the docs-only path (factory/ci/docs_checks.sh)
-#   after_edit  also run by .claude/hooks/check_after_edit.py after an edit to tables.xml or the signal files;
-#               keep these quick (the hook has 20 s for all of them) and free of "{python}"
 #   inputs      what the step reads, as map edges into its script: a path or glob, or { path, label, side }, side
 #               one of the map's edge sides ("check": a check or comparison reads it)
 #   outputs     what the step writes when run without --check (the map's edges out of its script)
@@ -40,7 +38,6 @@
 name = "tables-browser"
 runner = "check"
 group = "static"
-after_edit = true
 cmd = ["python3", "www/scripts/build_tables_browser.py", "--check"]
 domain = "site"
 label = "build_tables_browser.py"
@@ -209,7 +206,6 @@ quiet_inputs = ["jmri/layouts/hart/data/schematic/interlockings.csv",
 name = "track-lengths"
 runner = "check"
 group = "static"
-after_edit = true
 cmd = ["python3", "jmri/layouts/hart/scripts/export_track_lengths.py", "--check"]
 domain = "layout"
 label = "export_track_lengths.py"
@@ -252,7 +248,6 @@ quiet_inputs = ["jmri/layouts/hart/data/schematic/interlockings.csv",
 name = "layout-runner"
 runner = "check"
 group = "static"
-after_edit = true
 cmd = ["python3", "jmri/build/schematic/check_layout_runner.py"]
 domain = "layout"
 label = "check_layout_runner"
@@ -726,7 +721,7 @@ runner = "check"
 cmd = ["python3", "factory/audit/check_ruff.py"]
 domain = "factory"
 label = "check_ruff"
-desc = "Ruff over every .py file: the lint rules ruff.toml selects, and the format check on the CPython files (python_scope.py: not the Jython); the edit hook runs it on each edited file and formats it."
+desc = "Ruff over every .py file: the lint rules ruff.toml selects, and the format check on the CPython files (python_scope.py: not the Jython)."
 # the CPython file list comes from ruff.toml's excludes and Jython ignores and mypy.ini's exclude
 quiet_inputs = ["mypy.ini"]
 # ruff is a program, not Python: what it reads

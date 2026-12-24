@@ -44,9 +44,9 @@ class UntestedTests(unittest.TestCase):
         )
 
     def test_a_script_named_by_path_counts_as_tested(self) -> None:
-        test = 'load(ROOT / ".claude/hooks/check_after_edit.py")\n'
-        now = {".claude/hooks/check_after_edit.py": "x = 1\n", "factory/audit/tests/test_h.py": test}
-        self.assertEqual(th.untested(now, [".claude/hooks/check_after_edit.py"]), [])
+        test = 'load(ROOT / ".claude/hooks/context_gauge.py")\n'
+        now = {".claude/hooks/context_gauge.py": "x = 1\n", "factory/audit/tests/test_h.py": test}
+        self.assertEqual(th.untested(now, [".claude/hooks/context_gauge.py"]), [])
 
 
 class FewerTestsTests(unittest.TestCase):
