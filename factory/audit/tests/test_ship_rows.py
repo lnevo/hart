@@ -342,6 +342,45 @@ class TidyCase(unittest.TestCase):
         self.assertIn("kept topic: locked (claude agent x (pid", TIDY.sweep(self.main)[0])
         self.assertTrue(self.tree.exists())
 
+    def test_a_released_lock_is_unlocked_and_a_held_one_is_never_forced(self) -> None:
+        self.gh({"merged": [{"number": 4}]})
+        self.lock("hart: lane branch agent/claude/topic")
+        calls: list[tuple] = []
+        real = TIDY.git
+        TIDY.git = lambda repo, *a: (calls.append(a), real(repo, *a))[1]
+        self.addCleanup(setattr, TIDY, "git", real)
+        TIDY.sweep(self.main)
+        self.assertIn(("worktree", "unlock", str(self.tree)), calls)
+        self.assertIn(("worktree", "remove", "--force", str(self.tree)), calls)
+        self.assertFalse(self.tree.exists())
+
+    def test_rm_refuses_a_lane_lock_that_a_sweep_would_release(self) -> None:
+        self.lock("hart: lane branch agent/claude/topic")
+        with self.assertRaisesRegex(SHIP.ShipError, "locked"):
+            self.rm()
+        self.assertTrue(self.tree.exists())
+
+    def test_a_tree_with_gitignored_files_is_kept_and_caches_mirrors_and_notes_are_not_counted(self) -> None:
+        self.gh({"merged": [{"number": 4}]})
+        (self.main / ".git/info/exclude").write_text("*.secret\n__pycache__/\n.claude/progress/\n.cache/\nmedia\n")
+        (self.tree / "__pycache__").mkdir()
+        (self.tree / "__pycache__/x.pyc").write_text("x")
+        (self.tree / ".cache").mkdir()
+        (self.tree / ".cache/y").write_text("y")
+        (self.tree / "media").symlink_to(self.main)
+        (self.tree / ".claude/progress").mkdir(parents=True)
+        (self.tree / ".claude/progress/n.md").write_text("n")
+        (self.tree / "keep.secret").write_text("s")
+        (line,) = TIDY.sweep(self.main)
+        self.assertEqual(line, "kept topic: it has gitignored files that removal would delete: keep.secret")
+        (self.tree / "keep.secret").unlink()
+        self.assertRegex(TIDY.sweep(self.main)[0], "^removed topic")
+
+    def test_a_gh_call_that_times_out_is_not_a_merge(self) -> None:
+        with unittest.mock.patch.object(subprocess, "run", side_effect=subprocess.TimeoutExpired("gh", 1)):
+            done = SHIP.gh(self.main, "pr", "list", "--state", "merged", check=False, timeout=1)
+        self.assertEqual(done.returncode, 124)
+
     def test_a_tree_whose_head_is_not_in_the_merged_pr_is_not_merged(self) -> None:
         # why: a new worktree that reuses an old topic must not be swept because an earlier PR of that name merged
         self.gh({"merged": [{"number": 4, "headRefOid": "1" * 40}]})

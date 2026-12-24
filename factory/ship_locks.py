@@ -15,6 +15,13 @@ LOCK_IDLE = timedelta(hours=1)  # why: a worktree of a dead session must also be
 IDLE_SHORT, IDLE_OTHER = timedelta(hours=1), timedelta(hours=6)
 SHORT_LIVED = ("agent-", "wf_", "review-")  # why: a subagent's, a workflow's and a lane review's folder
 PROGRESS = ".claude/progress"
+MIRRORS = (
+    "media",
+    "ops/car-cards",
+    "ops/hart-ops/.venv",
+)  # why: links make wt puts in; the main checkout holds the data
+CACHES = frozenset({"__pycache__", ".pytest_cache", ".ruff_cache", ".mypy_cache"})
+TOOL_OUTPUT = frozenset({".cache", ".claude/logs"})
 LOCK_PID = re.compile(r"\bpid (\d{1,9})\b")
 LOCK_START = re.compile(r"\bstart (\w{3} \w{3} +\d{1,2} \d{2}:\d{2}:\d{2} \d{4})\b")
 STAMP = "%a %b %d %H:%M:%S %Y"
@@ -108,3 +115,37 @@ def save_progress(path: Path, main: Path) -> list[Path]:
         shutil.copy2(src, dest)
         written.append(dest)
     return written
+
+
+def unsaved(rel: str, full: str) -> list[str]:
+    """The gitignored paths under `rel` that a removal would delete for good (mirror links, caches, tool output and
+    saved progress notes are not counted)."""
+    if rel in MIRRORS:
+        return [] if os.path.islink(full) else [rel]
+    if rel == PROGRESS and os.path.isdir(full) and not os.path.islink(full):
+        return [n for name in sorted(os.listdir(full)) for n in unsaved(f"{rel}/{name}", f"{full}/{name}")]
+    note = os.path.dirname(rel) == PROGRESS and rel.endswith(".md") and os.path.isfile(full)
+    return [] if note or rel in TOOL_OUTPUT or CACHES.intersection(rel.split("/")) else [rel]
+
+
+def ignored_why(path: Path) -> str:
+    """Why the worktree is kept for gitignored files removal would delete, or an empty string. A failed read keeps it."""
+    if not path.is_dir():
+        return ""
+    try:
+        out = subprocess.run(
+            ["git", "--no-optional-locks", "status", "--porcelain", "-z", "--ignored=matching"],
+            cwd=path,
+            capture_output=True,
+            text=True,
+            timeout=120,
+            check=True,
+        ).stdout
+    except (OSError, subprocess.SubprocessError) as exc:
+        return f"its gitignored files could not be listed ({type(exc).__name__})"
+    rels = [e[3:].rstrip("/") for e in out.split("\0") if e.startswith("!! ")]
+    found = [n for rel in rels for n in unsaved(rel, str(path / rel))]
+    if not found:
+        return ""
+    more = f" and {len(found) - 5} more" if len(found) > 5 else ""
+    return f"it has gitignored files that removal would delete: {', '.join(found[:5])}{more}"

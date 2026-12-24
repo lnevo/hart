@@ -15,6 +15,7 @@ from ship_base import ShipError, gh, git, run, say
 RESCUE = "refs/rescue/"
 SUBMODULES = ("external/model-railroad-skills",)
 GRACE = 30 * 60  # why: the session that merged may still read the worktree
+GH_TIMEOUT = 10  # why: each tree costs up to two gh calls, and the hook stops the sweep at 45 s
 BUDGET = 20  # why: the session-start hook stops the sweep at 45 s, and one removal can take 10 s
 
 
@@ -38,7 +39,9 @@ def trees(main: Path) -> list[Tree]:
 
 
 def open_pr(main: Path, branch: str) -> str:
-    done = gh(main, "pr", "list", "--head", branch, "--state", "open", "--json", "number", check=False)
+    done = gh(
+        main, "pr", "list", "--head", branch, "--state", "open", "--json", "number", check=False, timeout=GH_TIMEOUT
+    )
     try:
         return ", ".join(f"#{p['number']}" for p in json.loads(done.stdout)) if done.returncode == 0 else "unreadable"
     except ValueError:
@@ -47,7 +50,10 @@ def open_pr(main: Path, branch: str) -> str:
 
 def merged_at(main: Path, tree: Tree) -> str:
     done = gh(
-        main, "pr", "list", "--head", tree.branch, "--state", "merged", "--json", "mergedAt,headRefOid", check=False
+        main,
+        *("pr", "list", "--head", tree.branch, "--state", "merged", "--json", "mergedAt,headRefOid"),
+        check=False,
+        timeout=GH_TIMEOUT,
     )
     try:
         listed = json.loads(done.stdout) if done.returncode == 0 else []
@@ -127,7 +133,7 @@ def process_in(path: Path) -> str:
     return f"process {pids[0]} uses it" if pids else ""
 
 
-def why_kept(main: Path, tree: Tree, here: Path | None, rules: list[str] | None = None) -> str:
+def why_kept(main: Path, tree: Tree, here: Path | None, rules: list[str] | None = None, any_lock: bool = False) -> str:
     if here is not None and (here == tree.path or here.is_relative_to(tree.path)):
         return "it is the current folder"
     if not tree.branch:
@@ -140,9 +146,11 @@ def why_kept(main: Path, tree: Tree, here: Path | None, rules: list[str] | None 
         return f"changes: {changes.splitlines()[0]}"
     if risk := submodule_risk(main, tree):
         return risk
+    if ignored := ship_locks.ignored_why(tree.path):
+        return ignored
     lock = (gitdir / "locked").read_text().strip() if (gitdir / "locked").exists() else None
     if lock is not None:
-        kept, rule = ship_locks.lock_check(lock, last)
+        kept, rule = (f"locked ({lock[:80]})", "") if any_lock else ship_locks.lock_check(lock, last)
         if kept:
             return kept
         if rule and rules is not None:
@@ -162,8 +170,9 @@ def remove(main: Path, tree: Tree, rule: str = "") -> str:
     if tree.head and not on_remote:
         git(main, "update-ref", RESCUE + tree.branch, tree.head)
         saved = f"; unpushed commits saved as {RESCUE}{tree.branch}"
-    # why: a released lock still stands, and git refuses a locked worktree unless --force is given twice
-    git(main, "worktree", "remove", "--force", "--force", str(tree.path))
+    if (Path(run(tree.path, "git", "rev-parse", "--absolute-git-dir")) / "locked").exists():
+        git(main, "worktree", "unlock", str(tree.path))  # why: why_kept released this lock; a held one never gets here
+    git(main, "worktree", "remove", "--force", str(tree.path))
     git(main, "worktree", "prune")
     if git(main, "branch", "--list", tree.branch):
         git(main, "branch", "-D", tree.branch)
@@ -179,7 +188,7 @@ def rm(repo: Path, target: str) -> str:
     tree = next((t for t in trees(main) if t.path.resolve() == path), None)
     if tree is None:
         raise ShipError(f"{target} is not a worktree under .claude/worktrees (the main checkout is never removed)")
-    if why := why_kept(main, tree, Path.cwd().resolve()):
+    if why := why_kept(main, tree, Path.cwd().resolve(), any_lock=True):  # why: make wt-rm refuses any lock
         raise ShipError(f"{tree.path.name} is kept: {why}")
     return remove(main, tree)
 
