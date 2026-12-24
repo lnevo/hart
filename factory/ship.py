@@ -26,6 +26,7 @@ sys.path.insert(0, str(HERE))
 from hartlib.core.paths import main_checkout  # noqa: E402
 import timing_rows  # noqa: E402
 import ship_merge  # noqa: E402
+import ship_plan  # noqa: E402
 from ship_base import PY, ShipError, gh, git, job_line, paths, run, say  # noqa: E402,F401
 
 HOPS_PY = "ops/hart-ops/.venv/bin/python"  # check.sh's {python}: pypdf for the PDFs is in this venv only
@@ -332,7 +333,7 @@ def checks(repo: Path, touched: set[str]) -> None:
 
 
 def gate(repo: Path, base: str, touched: set[str]) -> tuple[str, bool]:
-    # why: returns (pr kind, draft); a change that feeds a private-reads check stops, make ready runs those
+    # why: returns (pr kind, draft); a change that feeds a private-reads check runs the plan checks first
     if (repo / "factory/pipeline/snapshot_golden.py").is_file():
         say(run(repo, *GOLDEN_GATE, base) or "golden contract: ok")
     kind = run(repo, "make", "-s", "pr-kind")
@@ -345,9 +346,8 @@ def gate(repo: Path, base: str, touched: set[str]) -> tuple[str, bool]:
     except ShipError as exc:
         verdict = f"remote: changed_kind.py --private failed ({str(exc).splitlines()[0]})"
     if not verdict.startswith("github:"):
-        raise ShipError(
-            f"this change feeds a check that reads private files ({verdict}); ready2 does not run the plan checks: use make ready"
-        )
+        say(f"this change feeds a check that reads private files ({verdict})")
+        ship_plan.plan_checks(repo, lambda: link_and_init(repo, main_checkout()))
     if kind.startswith("full"):
         say(run(repo, *PORTAL, timeout=900)[-400:] or "portal build: passed")
     return kind, True
