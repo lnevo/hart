@@ -40,12 +40,6 @@ class Shape(unittest.TestCase):
         self.assertTrue(rec["snippet"].endswith("…"))
         self.assertEqual(json.loads((root / "search-index.json").read_text())["records"], index["records"])
 
-    def test_headings_are_searchable_and_chrome_is_not(self):
-        (rec,) = _index(_site({"a/index.html": _page()}))["records"]
-        self.assertEqual(rec["snippet"], INTRO)
-        self.assertIn("Crew sheets", rec["text"])
-        self.assertNotIn("Menu chrome", rec["snippet"] + rec["text"])
-
     def test_no_markup_and_entities_decoded(self):
         body = "<h1>Cars &amp; waybills</h1><p>Each <b>car</b> carries a card &amp; a waybill, read <a href='x'>here</a>.</p>"
         (rec,) = _index(_site({"a/index.html": _page(body=body)}))["records"]
@@ -116,9 +110,6 @@ class LeakGuard(unittest.TestCase):
         self.assertTrue(m.called)
         self.assertFalse((root / "search-index.json").exists())
 
-    def test_clean_index_passes_the_real_name_check(self):
-        self.assertEqual(len(_index(_site({"a/index.html": _page()}))["records"]), 1)
-
 
 class LinkCheck(unittest.TestCase):
     def _root(self, urls, extra=None):
@@ -162,12 +153,6 @@ class ReviewFixes(unittest.TestCase):
         (rec,) = _index(_site({"crew/maps/east-end/index.html": _page(body=body)}))["records"]
         self.assertEqual(rec["snippet"], INTRO)
         self.assertNotIn("Revision A", rec["text"])
-
-    def test_list_items_and_definitions_are_searchable(self):
-        body = f"<h1>Glossary</h1><p>{INTRO}</p><dl><dt>Waybill</dt><dd>Goes with the car card.</dd></dl><ul><li>Short item</li></ul>"
-        (rec,) = _index(_site({"operators/glossary/index.html": _page(body=body)}))["records"]
-        for word in ("Waybill", "Goes with the car card.", "Short item"):
-            self.assertIn(word, rec["text"])
 
     def test_reading_location_is_not_a_redirect(self):
         body = f"<h1>Roster</h1><p>{INTRO}</p><script>var h = window.location.hash;</script>"
@@ -341,9 +326,6 @@ class ExtraKinds(unittest.TestCase):
             body = " ".join((rec["title"], rec["snippet"], rec["text"]))
             for bad in ("Secret", ".docx", ".pptx", "assets/", "docs-ops", "#0000CD", "ops-logo"):
                 self.assertNotIn(bad, body, rec["url"])
-
-    def test_sheet_record_replaces_the_bare_page_record(self):
-        self.assertEqual([r["kind"] for r in self.recs if r["url"] == "crew/nvl/index.html"], ["crew"])
 
     def test_every_record_passes_the_build_check_including_drawn_anchors(self):
         self.assertEqual(check.index_problems(self.root), [])

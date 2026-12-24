@@ -97,19 +97,8 @@ def _map_files() -> dict[str, bytes]:
     return map_revision.site_files()
 
 
-def _map_file(rel: str) -> Callable[[], bytes]:
-    return lambda: _map_files()[rel]
-
-
 def _map_pages() -> dict[str, bytes]:
     return {rel.removeprefix("crew/maps/"): data for rel, data in _map_files().items() if rel.startswith("crew/maps/")}
-
-
-TRACKED: dict[str, Callable[[], str | bytes | dict[str, bytes]]] = {
-    "data/crew.json": _crew_json,
-    "data/publications.json": _map_file("data/publications.json"),
-    "crew/maps": _map_pages,
-}
 
 
 # why: Layout and Documents entries (P-5B2); a producer loads on first use, so the build needs no openpyxl
@@ -131,8 +120,13 @@ def _node_grid() -> str:
     return grid.svg(grid.GRID)
 
 
-TRACKED["build/track-plan.html"] = _levels_page
-TRACKED["assets/behind/lcos-node-grid.svg"] = _node_grid
+TRACKED: dict[str, Callable[[], str | bytes | dict[str, bytes]]] = {
+    "data/crew.json": _crew_json,
+    "data/publications.json": lambda: _map_files()["data/publications.json"],
+    "crew/maps": _map_pages,
+    "build/track-plan.html": _levels_page,
+    "assets/behind/lcos-node-grid.svg": _node_grid,
+}
 
 # what a builder raises when its sources are broken or what it built fails a check
 ERRORS = (

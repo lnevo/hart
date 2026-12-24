@@ -11,10 +11,8 @@ import copy
 import json
 import re
 import sys
-from collections.abc import Iterator
 from html.parser import HTMLParser
 from pathlib import Path
-from typing import NamedTuple
 
 import page_facts
 import photo_tabs
@@ -241,18 +239,14 @@ def _record(title: str, url: str, kind: str, snippet: str, text: str) -> dict:
     }
 
 
-def _with_thumb(rec: dict, thumb: str) -> dict:
-    if thumb:
-        rec["thumb"] = thumb  # the one optional field: a small built image, for photo-like kinds only
-    return rec
-
-
-def _thumb(dest_root: Path, item: dict) -> str:
-    """The item's built grid thumbnail as a site-root-relative path, or "" when it is not in the build."""
+def _add_thumb(rec: dict, dest_root: Path, item: dict) -> dict:
+    """rec with the one optional field, the item's built grid thumbnail, when it is in the build."""
     rel = str(item.get("thumb") or "")
     if not rel or rel.startswith(("/", "http:", "https:")) or ".." in rel.split("/"):
-        return ""
-    return rel if (dest_root / rel).is_file() else ""
+        return rec
+    if (dest_root / rel).is_file():
+        rec["thumb"] = rel
+    return rec
 
 
 def _glossary_records(dest_root: Path) -> list[dict]:
@@ -319,97 +313,38 @@ def _flat(*items: object) -> list[str]:
     return out
 
 
-class CrewEntry(NamedTuple):
-    title: str
-    url: str
-    snippet: str
-    parts: tuple[object, ...]
-
-
-def _job_entries(crew: dict) -> Iterator[CrewEntry]:
-    for j in crew.get("jobs") or []:
-        yield CrewEntry(
-            f"{j['code']} {j['name']}",
-            f"crew/{j['id']}/index.html",
-            j.get("summary", ""),
-            (
-                j.get("title"),
-                j.get("pub"),
-                (j.get("engine") or {}).get("label"),
-                j.get("summary"),
-                j.get("steps"),
-                j.get("sequence"),
-                j.get("priority"),
-                j.get("lineup"),
-                j.get("talk"),
-                [link.get("label") for link in j.get("links") or [] if isinstance(link, dict)],
-            ),
-        )
-
-
-def _publication_entries(crew: dict) -> Iterator[CrewEntry]:
-    tt = crew.get("timetable")
-    if tt:
-        yield CrewEntry(
-            f"{tt['pub']} {tt['title']}",
-            "crew/tt23/index.html",
-            tt.get("summary", ""),
-            (
-                tt.get("name"),
-                tt.get("subtitle"),
-                tt.get("summary"),
-                tt.get("columns"),
-                tt.get("rows"),
-                tt.get("note"),
-                tt.get("instructions"),
-                tt.get("bulletin"),
-            ),
-        )
-    sc = crew.get("scale")
-    if sc:
-        yield CrewEntry(
-            f"{sc['pub']} {sc['title']}",
-            "crew/scale/index.html",
-            sc.get("summary", ""),
-            (sc.get("summary"), sc.get("sections")),
-        )
-    colors = crew.get("colors") or []
-    if colors:
-        rows = [f"{c['label']} {c.get('dest', '')} {c.get('train', '')}" for c in colors]
-        yield CrewEntry(
-            "Color board",
-            "crew/colors/index.html",
-            "Which color goes to which destination and train.",
-            ("Colors", rows),
-        )
-
-
-def _map_entries(crew: dict) -> Iterator[CrewEntry]:
-    ov = crew.get("overview")
-    if ov:
-        yield CrewEntry(
-            f"{ov['pub']} {ov['title']}", "crew/maps/index.html", ov.get("what", ""), (ov.get("what"), ov.get("alt"))
-        )
-    for m in crew.get("maps") or []:
-        yield CrewEntry(
-            f"{m['pub']} {m['title']} station map",
-            f"crew/maps/{m['id']}/index.html",
-            m.get("what", ""),
-            (m.get("what"), m.get("alt"), m.get("tracks"), m.get("switches"), m.get("connects")),
-        )
-
-
 def _crew_records(dest_root: Path) -> list[dict]:
     """One "crew" record per job or publication in crew.json: jobs, TT-23, EQ-01, colors, station maps.
     Each links to its own crew page (a single sheet, so no anchor). Fields are listed, not walked,
     so source paths, image paths and engine photos never reach the index."""
     crew = _read_json(dest_root / "data" / "crew.json")
-    entries = [*_job_entries(crew), *_publication_entries(crew), *_map_entries(crew)]
-    return [
-        _record(e.title, e.url, "crew", e.snippet, " ".join(_flat(*e.parts)))
-        for e in entries
-        if (dest_root / e.url).is_file()
-    ]
+    records = []
+
+    def add(title: str, sheet: str, snippet: str, *parts: object) -> None:
+        url = f"crew/{sheet}/index.html"
+        if (dest_root / url).is_file():
+            records.append(_record(title, url, "crew", snippet, " ".join(_flat(*parts))))
+
+    for j in crew.get("jobs") or []:
+        engine = (j.get("engine") or {}).get("label")
+        links = [link.get("label") for link in j.get("links") or [] if isinstance(link, dict)]
+        more = [j.get(k) for k in ("summary", "steps", "sequence", "priority", "lineup", "talk")]
+        title = f"{j['code']} {j['name']}"
+        add(title, j["id"], j.get("summary", ""), j.get("title"), j.get("pub"), engine, *more, links)
+    if tt := crew.get("timetable"):
+        keys = ("name", "subtitle", "summary", "columns", "rows", "note", "instructions", "bulletin")
+        add(f"{tt['pub']} {tt['title']}", "tt23", tt.get("summary", ""), *(tt.get(k) for k in keys))
+    if sc := crew.get("scale"):
+        add(f"{sc['pub']} {sc['title']}", "scale", sc.get("summary", ""), sc.get("summary"), sc.get("sections"))
+    if colors := crew.get("colors"):
+        rows = [f"{c['label']} {c.get('dest', '')} {c.get('train', '')}" for c in colors]
+        add("Color board", "colors", "Which color goes to which destination and train.", "Colors", rows)
+    if ov := crew.get("overview"):
+        add(f"{ov['pub']} {ov['title']}", "maps", ov.get("what", ""), ov.get("what"), ov.get("alt"))
+    for m in crew.get("maps") or []:
+        more = [m.get(k) for k in ("what", "alt", "tracks", "switches", "connects")]
+        add(f"{m['pub']} {m['title']} station map", f"maps/{m['id']}", m.get("what", ""), *more)
+    return records
 
 
 FLEET_PAGE = "photos/index.html"
@@ -433,12 +368,8 @@ def _fleet_records(dest_root: Path) -> list[dict]:
         caption = str(item.get("caption") or "")
         kind = FLEET_KINDS.get(item.get("album"), "locomotive" if item.get("type") == "Locomotive" else "car")
         words = [str(item.get(k) or "") for k in ("road", "number", "type")] + [caption]
-        records.append(
-            _with_thumb(
-                _record(title, f"{FLEET_PAGE}#rolling-stock/{fid}", kind, caption, " ".join(w for w in words if w)),
-                _thumb(dest_root, item),
-            )
-        )
+        url, text = f"{FLEET_PAGE}#rolling-stock/{fid}", " ".join(w for w in words if w)
+        records.append(_add_thumb(_record(title, url, kind, caption, text), dest_root, item))
     return records
 
 
@@ -466,18 +397,8 @@ def _archive_records(dest_root: Path) -> list[dict]:
         tags = [str(t).replace("-", " ") for t in item.get("tags") or []]
         words = [str(item.get("date") or ""), labels.get(item.get("kind"), ""), *tags, credit]
         caption = str(item.get("caption") or "")
-        records.append(
-            _with_thumb(
-                _record(
-                    title,
-                    f"{FLEET_PAGE}#historical/{aid}",
-                    "archive",
-                    caption,
-                    " ".join(w for w in [caption, *words] if w),
-                ),
-                _thumb(dest_root, item),
-            )
-        )
+        url, text = f"{FLEET_PAGE}#historical/{aid}", " ".join(w for w in [caption, *words] if w)
+        records.append(_add_thumb(_record(title, url, "archive", caption, text), dest_root, item))
     return records
 
 
@@ -497,12 +418,8 @@ def _photo_records(dest_root: Path) -> list[dict]:
             continue
         caption = str(item.get("caption") or "")
         words = [caption, labels.get(item.get("album"), ""), str(item.get("date") or ""), str(item.get("credit") or "")]
-        records.append(
-            _with_thumb(
-                _record(title, f"{FLEET_PAGE}#layout/{pid}", "photo", caption, " ".join(w for w in words if w)),
-                _thumb(dest_root, item),
-            )
-        )
+        url, text = f"{FLEET_PAGE}#layout/{pid}", " ".join(w for w in words if w)
+        records.append(_add_thumb(_record(title, url, "photo", caption, text), dest_root, item))
     return records
 
 
