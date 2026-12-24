@@ -25,7 +25,7 @@ a worktree outside .claude/worktrees/ unless a running session holds it (at_home
 another session's worktree gives no warning.
 
 A worktree is in progress when its commit has commits not on origin/main, or a running Claude Code session holds
-its lock (factory/agent/worktrees.py reads the lock). The full view fetches origin/main first (a failed fetch says so
+its lock (factory/agent/worktree_list.py reads the lock). The full view fetches origin/main first (a failed fetch says so
 and the counts use the local ref); --short never fetches. A clone without origin/main (a fresh or CI one) says so
 in one line and lists every worktree but the main checkout, with commits ahead unknown. A part that cannot be read (gh, a host, the flag) prints
 one line saying so; only a failure to read the worktrees themselves stops the run (exit 2).
@@ -88,7 +88,7 @@ FETCH_TIMEOUT = 20
 NET_TIMEOUT = 40  # gh, the deploy stamps and the ingest checks (their ssh ConnectTimeout is 10 s per host)
 SHORT_LIMIT = 10  # lines per section in --short, then "and N more"
 if TYPE_CHECKING:
-    from factory.agent.worktrees import Worktree
+    from factory.agent.worktree_list import Worktree
 
 
 @dataclass
@@ -114,10 +114,10 @@ git = functools.partial(git_cmd.git, error=OrientError, say=_said, timeout=GIT_T
 
 
 def load_worktrees_module() -> ModuleType:
-    path = ROOT / "factory/agent/worktrees.py"
+    path = ROOT / "factory/agent/worktree_list.py"
     if not path.is_file():
         raise OrientError(f"{path} is missing; orient reads worktree locks with it")
-    spec = importlib.util.spec_from_file_location("hart_agent_worktrees", path)
+    spec = importlib.util.spec_from_file_location("hart_agent_worktree_list", path)
     if spec is None or spec.loader is None:
         raise OrientError(f"cannot load {path}")
     module = importlib.util.module_from_spec(spec)

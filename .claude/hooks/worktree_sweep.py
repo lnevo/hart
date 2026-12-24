@@ -4,7 +4,7 @@ start and after every Bash call it links the mirrors into a worktree (mirror_lin
 
 Calls factory/ship.py sweep from the session's working directory, which the sweep keeps. A merge done
 on GitHub is caught at the next session start. The sweep runs under TIMEOUT (keep it below the hook's own 60 s in
-.claude/settings.json); no removal starts and no submodule is looked at after BUDGET, which leaves each removal TIMEOUT - BUDGET seconds, so a long
+.claude/settings.json); no removal starts after BUDGET, which leaves each removal TIMEOUT - BUDGET seconds, so a long
 backlog waits for the next sweep, or `make housekeeping`, instead of being cut off mid-delete. At session start it
 starts factory/repo/orient.py --short (claims and worktrees in progress, no network) and factory/agent/lanes.py status
 --short (lanes from PR bodies, coordinator and ETA warnings) beside the sweep. Their lines come first in the

@@ -23,7 +23,6 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent", "factory/repo", "factory/audit/tests")
 import takeover_ship as ts  # noqa: E402
-from repo_template import shared  # noqa: E402
 
 AT = datetime(2026, 12, 6, 22, 5, 9).astimezone()
 PAGE = "# P\n\nStatus: active\nLead: hart-43, since 2026-12-05 19:20\n\nGoal: x.\n"
@@ -351,20 +350,6 @@ class Idempotent(unittest.TestCase):
         self.assertIn("Superseded by #40: hart-a7 took over process-reset later", fake.calls[-1][-1])
         self.assertIn("closed #39: older than the merged takeover #40", out)
 
-    def test_a_local_branch_ahead_of_origin_stops_the_branch_tree_before_the_reset(self) -> None:
-        import worktrees
-
-        calls: list[tuple[str, ...]] = []
-
-        def git(*args: str) -> str:
-            calls.append(args)
-            return {"branch": "  x/y\n", "rev-list": "abc123\n"}.get(args[0], "")
-
-        with mock.patch.object(worktrees, "worktrees", return_value=[]), mock.patch.object(ts, "git_root", git):
-            with self.assertRaisesRegex(ts.ShipError, "local x/y holds commits origin/x/y lacks"):
-                ts.default_branch_tree("x/y")
-        self.assertNotIn("worktree", [c[0] for c in calls])
-
     def test_a_lock_that_fails_stops_the_job_before_any_gh_call(self) -> None:
         fake = Fake(self.tmp, [])
         steps = fake.steps()
@@ -408,154 +393,29 @@ class Idempotent(unittest.TestCase):
             with self.assertRaisesRegex(ts.ShipError, "git show origin/main:x failed: fatal: invalid object name"):
                 ts.git_root("show", "origin/main:x")
 
-    def test_the_branch_tree_reuses_the_worktree_that_has_the_branch(self) -> None:
-        import worktrees
-
-        found = [worktrees.Worktree(str(self.tmp / "main"), "a", "main"), worktrees.Worktree(str(self.tmp), "b", "x/y")]
-        with mock.patch.object(worktrees, "worktrees", return_value=found):
-            self.assertEqual(ts.default_branch_tree("x/y"), self.tmp)
-
-
-def sh(*args: str, cwd: Path) -> str:
-    return subprocess.run(args, cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
-
-
-class Resync(unittest.TestCase):
-    REL = "wiki/projects/process-reset.md"
-    TREE = "takeover-process-reset-20261206-220509"
-
-    @staticmethod
-    def build(base: Path) -> None:
-        sh("git", "init", "-q", "--bare", "-b", "main", "origin.git", cwd=base)
-        main, tree = base / "main", base / Resync.TREE
-        for repo in (main, tree):
-            sh("git", "clone", "-q", str(base / "origin.git"), str(repo), cwd=base)
-            sh("git", "config", "user.email", "t@example.invalid", cwd=repo)
-            sh("git", "config", "user.name", "t", cwd=repo)
-        sh("git", "checkout", "-q", "-b", "main", cwd=main)
-        Resync.write(main, PAGE)
-        Resync.commit(main, "page", "main")
-        sh("git", "fetch", "-q", "origin", cwd=tree)
-        sh("git", "checkout", "-q", "-b", "agent/claude/" + Resync.TREE, "origin/main", cwd=tree)
-        Resync.write(tree, PAGE.replace("hart-43, since 2026-12-05 19:20", "hart-a7, since 2026-12-06 22:05"))
-        Resync.commit(tree, "takeover", "agent/claude/" + Resync.TREE)
-
-    def setUp(self) -> None:
-        self.tmp = shared(Resync.build).fresh()
-        self.main, self.tree = self.tmp / "main", self.tmp / self.TREE
-        attribution = self.tmp / "attribution.json"
-        attribution.write_text(json.dumps({"commit": ["Co-Authored-By: T <t@example.invalid>"], "pr": ["test"]}))
-        env = mock.patch.dict(os.environ, {"HART_READY_ATTRIBUTION": str(attribution)})
-        env.start()
-        self.addCleanup(env.stop)
-
-    @staticmethod
-    def write(repo: Path, text: str) -> None:
-        (repo / Resync.REL).parent.mkdir(parents=True, exist_ok=True)
-        (repo / Resync.REL).write_text(text, encoding="utf-8")
-
-    @staticmethod
-    def commit(repo: Path, msg: str, branch: str) -> None:
-        sh("git", "add", "-A", cwd=repo)
-        sh("git", "commit", "-q", "-m", msg, cwd=repo)
-        sh("git", "push", "-q", "-u", "origin", f"HEAD:refs/heads/{branch}", cwd=repo)
-
-    def test_an_earlier_takeover_merged_on_main_is_merged_in_with_this_line_kept_and_pushed(self) -> None:
-        moved = PAGE.replace("hart-43, since 2026-12-05 19:20", "hart-b1, since 2026-12-06 22:00")
-        self.write(self.main, moved.replace("Goal: x.", "Goal: y."))
-        self.commit(self.main, "earlier takeover", "main")
-        self.assertTrue(ts.default_resync(self.tree, self.REL, "hart-a7", AT))
-        page = (self.tree / self.REL).read_text(encoding="utf-8")
-        self.assertIn("\nLead: hart-a7, since 2026-12-06 22:05\n", page)
-        self.assertIn("Goal: y.\n", page)
-        self.assertNotIn("hart-b1", page)
-        self.assertEqual(len(sh("git", "rev-list", "--parents", "-n1", "HEAD", cwd=self.tree).split()), 3)
-        pushed = sh("git", "ls-remote", "origin", "refs/heads/agent/claude/" + self.tree.name, cwd=self.tree)
-        self.assertEqual(pushed.split()[0], sh("git", "rev-parse", "HEAD", cwd=self.tree))
-        self.assertFalse(ts.default_resync(self.tree, self.REL, "hart-a7", AT))
-
-    def test_main_that_left_the_page_alone_is_not_merged(self) -> None:
-        (self.main / "other.txt").write_text("x\n", encoding="utf-8")
-        self.commit(self.main, "other", "main")
-        head = sh("git", "rev-parse", "HEAD", cwd=self.tree)
-        self.assertFalse(ts.default_resync(self.tree, self.REL, "hart-a7", AT))
-        self.assertEqual(sh("git", "rev-parse", "HEAD", cwd=self.tree), head)
-
-    def test_a_conflict_outside_the_page_aborts_the_merge_and_stops(self) -> None:
-        (self.tree / "other.txt").write_text("branch\n", encoding="utf-8")
-        self.commit(self.tree, "other", "agent/claude/" + self.tree.name)
-        (self.main / "other.txt").write_text("main\n", encoding="utf-8")
-        self.write(self.main, PAGE.replace("hart-43", "hart-b1"))
-        self.commit(self.main, "both", "main")
-        head = sh("git", "rev-parse", "HEAD", cwd=self.tree)
-        with self.assertRaisesRegex(ts.ShipError, "conflicts outside the page \\(other.txt\\)"):
-            ts.default_resync(self.tree, self.REL, "hart-a7", AT)
-        self.assertEqual(sh("git", "rev-parse", "HEAD", cwd=self.tree), head)
-        self.assertEqual(sh("git", "status", "--porcelain", cwd=self.tree), "")
-
-    def test_a_merge_git_refuses_stops_with_no_commit_and_no_push(self) -> None:
-        self.write(self.main, PAGE.replace("hart-43", "hart-b1"))
-        (self.main / "in-the-way.txt").write_text("main\n", encoding="utf-8")
-        self.commit(self.main, "page and a new file", "main")
-        (self.tree / "in-the-way.txt").write_text("untracked\n", encoding="utf-8")
-        head = sh("git", "rev-parse", "HEAD", cwd=self.tree)
-        with self.assertRaisesRegex(ts.ShipError, "git merge origin/main did not start"):
-            ts.default_resync(self.tree, self.REL, "hart-a7", AT)
-        self.assertEqual(sh("git", "rev-parse", "HEAD", cwd=self.tree), head)
-        pushed = sh("git", "ls-remote", "origin", "refs/heads/agent/claude/" + self.tree.name, cwd=self.tree)
-        self.assertEqual(pushed.split()[0], head)
-
-    def test_a_page_the_line_cannot_go_in_aborts_the_started_merge(self) -> None:
-        self.write(self.main, "# P\n\nGoal: no status line.\n")
-        self.commit(self.main, "page without a Status line", "main")
-        head = sh("git", "rev-parse", "HEAD", cwd=self.tree)
-        with self.assertRaisesRegex(ts.ShipError, "no Status line"):
-            ts.default_resync(self.tree, self.REL, "hart-a7", AT)
-        self.assertEqual(sh("git", "rev-parse", "HEAD", cwd=self.tree), head)
-        self.assertEqual(sh("git", "status", "--porcelain", cwd=self.tree), "")
-        merging = subprocess.run(["git", "rev-parse", "-q", "--verify", "MERGE_HEAD"], cwd=self.tree)
-        self.assertNotEqual(merging.returncode, 0)
-
 
 class Start(unittest.TestCase):
-    def test_start_runs_the_job_in_the_background_and_names_its_log(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            spawned: list[dict[str, Any]] = []
+    def test_start_starts_no_job_and_says_the_ship_step_is_retired(self) -> None:
+        with mock.patch.object(ts.subprocess, "Popen", side_effect=AssertionError("no job expected")):
+            line = ts.start("process-reset", "hart-a7", AT)
+        self.assertIn("retired: use make ready and make highball from the worktree", line)
 
-            def spawn(argv: list[str], **kw: Any) -> Any:
-                spawned.append({"argv": argv, **kw})
-                return mock.Mock(pid=4242)
-
-            line = ts.start("process-reset", "hart-a7", AT, Path(tmp), spawn)
-            log = Path(tmp) / "takeover-process-reset-20261206-220509.log"
-            self.assertIn(f"log: {log}", line)
-            self.assertIn("PID 4242", line)
-            argv = spawned[0]["argv"]
-            self.assertEqual(argv[2:5], ["run", "--project", "process-reset"])
-            self.assertEqual(argv[argv.index("--at") + 1], AT.isoformat())
-            self.assertTrue(spawned[0]["start_new_session"])
-            self.assertIn("takeover of process-reset by hart-a7", log.read_text(encoding="utf-8"))
-
-    def test_main_refuses_a_project_with_no_page(self) -> None:
-        done = subprocess.run(
-            [
-                sys.executable,
-                str(Path(ts.__file__)),
-                "run",
-                "--project",
-                "no-such-page",
-                "--name",
-                "n",
-                "--at",
-                AT.isoformat(),
-            ],
-            capture_output=True,
-            text=True,
-            env={**os.environ, "HART_EVENTS_DIR": tempfile.gettempdir()},
-            timeout=60,
-        )
-        self.assertEqual(done.returncode, 1, done.stdout)
-        self.assertIn("takeover_ship:", done.stdout)
+    def test_the_run_step_prints_retired_and_exits_2_without_reading_the_project(self) -> None:
+        tail = ["--name", "n", "--at", AT.isoformat()]
+        steps = {
+            Path(ts.__file__): ["run", "--project", "no-such-page", *tail],
+            Path(ts.__file__).with_name("takeover_resync.py"): ["x", "y.md", *tail],
+        }
+        for script, args in steps.items():
+            done = subprocess.run(
+                [sys.executable, str(script), *args],
+                capture_output=True,
+                text=True,
+                env={**os.environ, "HART_EVENTS_DIR": tempfile.gettempdir()},
+                timeout=60,
+            )
+            self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
+            self.assertIn("retired: use make ready and make highball from the worktree", done.stdout)
 
 
 if __name__ == "__main__":

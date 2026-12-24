@@ -39,6 +39,7 @@ def load(path: Path, name: str) -> ModuleType:
 WT = load(ROOT / "factory/agent/worktrees.py", "hart_worktrees_busy_test")
 mock.patch.object(WT, "PrSearch", return_value=mock.Mock(result=lambda: None)).start()  # why: GitHub is mocked
 WB = load(ROOT / "factory/agent/worktree_busy.py", "hart_worktree_busy_test")
+WL = sys.modules["worktree_list"]
 hartlib.root.use("factory/audit/tests")
 from host_case import no_host  # noqa: E402
 from repo_template import fresh_trees, plain_repo  # noqa: E402
@@ -61,7 +62,7 @@ class Parse(unittest.TestCase):
             asked.append(argv)
             return subprocess.CompletedProcess(argv, 1, stdout="p12\nfcwd\nn/w/x\n", stderr="")
 
-        with mock.patch.object(WB.shutil, "which", return_value="/usr/sbin/lsof"), no_host():
+        with mock.patch.object(WL.shutil, "which", return_value="/usr/sbin/lsof"), no_host():
             self.assertEqual(WB.process_cwds(run=lsof, proc=Path("/nowhere")), [(12, "/w/x")])
         self.assertEqual(asked, [["lsof", "-nP", "-w", "-a", "-d", "cwd", "-Fpn"]])
 
@@ -73,9 +74,9 @@ class Parse(unittest.TestCase):
             (proc / "13").mkdir()  # why: a process whose cwd cannot be read is left out
             (proc / "self").mkdir()
             failed = subprocess.CompletedProcess([], 1, stdout="", stderr="")
-            with mock.patch.object(WB.shutil, "which", return_value="/usr/sbin/lsof"), no_host():
+            with mock.patch.object(WL.shutil, "which", return_value="/usr/sbin/lsof"), no_host():
                 self.assertEqual(WB.process_cwds(run=lambda argv: failed, proc=proc), [(12, "/w/x")])
-            with mock.patch.object(WB.shutil, "which", return_value=None), no_host():
+            with mock.patch.object(WL.shutil, "which", return_value=None), no_host():
                 self.assertEqual(WB.process_cwds(proc=proc), [(12, "/w/x")])
                 self.assertIsNone(WB.process_cwds(proc=proc / "gone"))
 
@@ -322,7 +323,7 @@ class Sweep(unittest.TestCase):
         dead.wait()
         fresh = self.tree("agent-a8", lock_pid=dead.pid, merged_ago=WT.GRACE - timedelta(minutes=5))
         old = self.tree("agent-a9", lock_pid=dead.pid, merged_ago=WT.GRACE + timedelta(minutes=10))
-        with mock.patch.object(WT, "idle_since", return_value=datetime(2026, 1, 1, tzinfo=UTC)):
+        with mock.patch.object(WL, "idle_since", return_value=datetime(2026, 1, 1, tzinfo=UTC)):
             lines = self.sweep(WB.Busy([]))
         self.assertTrue(os.path.exists(fresh), lines)
         self.assertFalse(os.path.exists(old), lines)
@@ -330,7 +331,7 @@ class Sweep(unittest.TestCase):
     def test_no_process_scan_runs_when_nothing_is_due_for_removal(self) -> None:
         path = self.tree("agent-b1", merged_ago=WB.AGENT_LOCK_AGE - timedelta(minutes=30))  # kept by its live lock
         busy = WB.Busy.scan()
-        with mock.patch.object(WB, "process_cwds", side_effect=AssertionError("no scan expected")):
+        with mock.patch.object(WL, "process_cwds", side_effect=AssertionError("no scan expected")):
             lines = self.sweep(busy)
         self.assertTrue(os.path.exists(path), lines)
         self.assertEqual(busy.scans, 0)
@@ -339,7 +340,7 @@ class Sweep(unittest.TestCase):
         self.tree("agent-b2")
         self.tree("agent-b3")
         busy = WB.Busy.scan()
-        with mock.patch.object(WB, "process_cwds", return_value=[]) as scanned:
+        with mock.patch.object(WL, "process_cwds", return_value=[]) as scanned:
             self.sweep(busy)
         self.assertEqual((busy.scans, scanned.call_count), (1, 1))
 
@@ -347,7 +348,7 @@ class Sweep(unittest.TestCase):
         path = self.tree("agent-a3", lock_pid=None)
         os.makedirs(path + "/sub")
         lsof = subprocess.CompletedProcess([], 0, stdout=f"p{os.getpid()}\nn/elsewhere\np4242\nfcwd\nn{path}/sub\n")
-        with mock.patch.object(WB.shutil, "which", return_value="/usr/sbin/lsof"):
+        with mock.patch.object(WL.shutil, "which", return_value="/usr/sbin/lsof"):
             busy = WB.Busy(
                 None,
                 load=lambda: WB.process_cwds(run=lambda argv: lsof),

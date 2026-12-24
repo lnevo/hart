@@ -1,5 +1,5 @@
 #!/usr/bin/env hart-python
-"""make takeover from the main checkout ships the Lead line itself (wiki/projects/process-reset.md, P-L46)."""
+"""make takeover from the main checkout no longer ships the Lead line: that step is retired (P-L46 built it)."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Any, ContextManager, Literal, NamedTuple
+from typing import ContextManager, Literal, NamedTuple
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -33,6 +33,7 @@ STAMP = "%Y%m%d-%H%M%S"
 PR_LINE = re.compile(r"^PR #(\d+) ", re.M)
 TITLE = re.compile(r"^\S+: (.+) takes over as (?:lead|coordinator)$")  # why: a takeover PR opened before ML-L1
 GH_TIMEOUT = 60
+RETIRED = "retired: use make ready and make highball from the worktree"
 
 
 class ShipError(Exception):
@@ -89,15 +90,6 @@ def default_gh(args: list[str]) -> str:
     return done.stdout
 
 
-def default_worktree(name: str) -> Path:
-    import worktrees  # why: imported here, so lanes.py and the tests load no git helpers they do not run
-
-    try:
-        return worktrees.new(name, "claude")
-    except Exception as err:  # why: WorktreeError or a git failure; either stops the job before any write
-        raise ShipError(f"make wt's worktree {name} was not made: {err}") from err
-
-
 def git_root(*args: str) -> str:
     try:
         done = subprocess.run(["git", *args], capture_output=True, text=True, timeout=GH_TIMEOUT, cwd=ROOT)
@@ -106,30 +98,6 @@ def git_root(*args: str) -> str:
     if done.returncode != 0:
         raise ShipError(f"git {' '.join(args[:2])} failed: {(done.stderr or done.stdout).strip()}")
     return done.stdout
-
-
-def default_branch_tree(branch: str) -> Path:
-    import worktree_mirrors
-    import worktrees
-
-    try:
-        trees = worktrees.worktrees(ROOT)
-    except Exception as err:  # why: GitCommandError; the job stops before any write
-        raise ShipError(f"git worktree list failed: {err}") from err
-    for t in trees:
-        if t.branch == branch:
-            return Path(t.path)
-    path = ROOT / ".claude/worktrees" / branch.removeprefix("agent/claude/")
-    if path.exists():
-        raise ShipError(f"{path} exists but is not on {branch}; remove it or check {branch} out there")
-    git_root("fetch", "-q", "origin", f"+refs/heads/{branch}:refs/remotes/origin/{branch}")
-    if git_root("branch", "--list", branch).strip() and git_root("rev-list", f"origin/{branch}..{branch}").strip():
-        # why: -B below resets the local branch to origin's tip; commits only it holds would drop off
-        raise ShipError(f"local {branch} holds commits origin/{branch} lacks; push or drop them, then run again")
-    git_root("worktree", "add", "-q", "-B", branch, str(path), f"origin/{branch}")
-    worktree_mirrors.link_mirrors(path, ROOT)
-    worktrees.init_check_submodules(path, ROOT)
-    return path
 
 
 def default_main_lead(rel: str, slug: str) -> str:
@@ -161,41 +129,16 @@ def default_lock(slug: str) -> Iterator[None]:
             fcntl.flock(f, fcntl.LOCK_UN)
 
 
-def default_ready(tree: Path, title: str, body_file: Path, files: str) -> str:
-    cmd = [sys.executable, str(tree / "factory/agent/ready.py"), "--title", title, "--body-file", str(body_file)]
-    done = subprocess.run([*cmd, "--files", files], cwd=tree, capture_output=True, text=True)
-    out = done.stdout + done.stderr
-    print(out.rstrip(), flush=True)
-    if done.returncode != 0:
-        raise ShipError(f"make ready failed in {tree} (exit {done.returncode}); fix it there and run make ready again")
-    return out
-
-
-def default_land(number: int) -> int:
-    return subprocess.run([sys.executable, str(ROOT / "factory/agent/land.py"), str(number)], cwd=ROOT).returncode
-
-
-def default_resync(tree: Path, rel: str, name: str, at: datetime) -> bool:
-    # why: a process of its own, like ready.py, so the py39 code the hooks load never imports ready.py
-    script = Path(__file__).resolve().with_name("takeover_resync.py")
-    cmd = [sys.executable, str(script), str(tree), rel, "--name", name, "--at", at.isoformat()]
-    done = subprocess.run(cmd, cwd=tree, capture_output=True, text=True)
-    out = (done.stdout + done.stderr).strip()
-    if done.returncode != 0 or out.splitlines()[-1:] not in (["merged"], ["unchanged"]):
-        raise ShipError(f"bringing origin/main into {tree} failed (exit {done.returncode}): {out}")
-    return out.splitlines()[-1] == "merged"
-
-
 @dataclass
 class Steps:
+    worktree: Callable[[str], Path]
+    ready: Callable[[Path, str, Path, str], str]
+    land: Callable[[int], int]
+    resync: Callable[[Path, str, str, datetime], bool]
+    branch_tree: Callable[[str], Path]
     gh: Callable[[list[str]], str] = default_gh
-    worktree: Callable[[str], Path] = default_worktree
-    ready: Callable[[Path, str, Path, str], str] = default_ready
-    land: Callable[[int], int] = default_land
-    resync: Callable[[Path, str, str, datetime], bool] = default_resync
     lock: Callable[[str], ContextManager[None]] = default_lock
     main_lead: Callable[[str, str], str] = default_main_lead
-    branch_tree: Callable[[str], Path] = default_branch_tree
 
 
 STATES: dict[str, Literal["OPEN", "MERGED", "CLOSED"]] = {"OPEN": "OPEN", "MERGED": "MERGED", "CLOSED": "CLOSED"}
@@ -235,8 +178,7 @@ def superseded(number: int, others: dict[int, TakeoverPr], slug: str, mine_stamp
     return True
 
 
-def run(slug: str, name: str, at: datetime, steps: Steps | None = None) -> int:
-    steps = steps or Steps()
+def run(slug: str, name: str, at: datetime, steps: Steps) -> int:
     with steps.lock(slug):
         return ship(slug, name, at, steps)
 
@@ -352,45 +294,20 @@ def ship(slug: str, name: str, at: datetime, steps: Steps) -> int:
     return code
 
 
-def start(
-    slug: str, name: str, at: datetime, log_dir: Path = LOG_DIR, spawn: Callable[..., Any] = subprocess.Popen
-) -> str:
-    log_dir.mkdir(parents=True, exist_ok=True)
-    log = log_dir / f"{topic(slug, at)}.log"
-    with log.open("w", encoding="utf-8") as out:
-        out.write(f"takeover of {slug} by {name} at {at.isoformat()}\n")
-        out.flush()
-        args = ["run", "--project", slug, "--name", name, "--at", at.isoformat()]
-        proc = spawn(
-            [sys.executable, str(Path(__file__).resolve()), *args],
-            cwd=ROOT,
-            stdin=subprocess.DEVNULL,
-            stdout=out,
-            stderr=subprocess.STDOUT,
-            start_new_session=True,
-        )
-    return (
-        f"  page line: a background job (PID {proc.pid}) makes worktree {topic(slug, at)}, writes it, ships it with "
-        f"make ready and lands it; log: {log}"
-    )
+def start(slug: str, name: str, at: datetime) -> str:
+    return f"  page line of {slug}: not shipped from the main checkout; {RETIRED}"
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
-    r = sub.add_parser("run", help="the background job (lanes.py takeover starts it)")
+    r = sub.add_parser("run", help="the ship step, retired")
     r.add_argument("--project", required=True)
     r.add_argument("--name", required=True)
     r.add_argument("--at", required=True, help="the takeover event's time, ISO 8601")
-    args = ap.parse_args(argv)
-    try:
-        at = datetime.fromisoformat(args.at).astimezone()
-        code = run(lanes.require_project(args.project), args.name, at)
-    except (ValueError, OSError, lanes.LaneError, ShipError) as err:
-        print(f"takeover_ship: {err}", flush=True)
-        return 1
-    print(f"takeover of {args.project} ended with exit {code}", flush=True)
-    return code
+    ap.parse_args(argv)
+    print(f"takeover_ship: {RETIRED}", flush=True)
+    return 2
 
 
 if __name__ == "__main__":

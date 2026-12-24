@@ -42,8 +42,8 @@ from pathlib import Path
 from types import ModuleType
 from typing import NamedTuple
 
-from worktrees import GitCommandError, Worktree, worktrees  # on sys.path when the script runs; the tests add it
-from github_prs import PrListError, pr_list  # noqa: E402  (worktrees puts factory/status on sys.path)
+from worktree_list import GitCommandError, Worktree, worktrees  # on sys.path when the script runs; the tests add it
+from github_prs import PrListError, pr_list  # noqa: E402  (worktree_list puts factory/status on sys.path)
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()

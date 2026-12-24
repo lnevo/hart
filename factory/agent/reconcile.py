@@ -27,8 +27,7 @@ from github_prs import PrListError, pr_list  # noqa: E402
 import lane_truth  # noqa: E402
 import lanes  # noqa: E402
 import unowned  # noqa: E402
-import worktrees  # noqa: E402
-import worktree_busy  # noqa: E402
+import worktree_list  # noqa: E402
 from work_state import event_at as when, listed_lane  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -371,9 +370,9 @@ def session_folders() -> list[str]:
 
 
 def read_trees() -> list[lane_truth.Tree]:
-    busy, sessions = worktree_busy.Busy.scan(), session_folders()
+    busy, sessions = worktree_list.Busy.scan(), session_folders()
     out = []
-    for t in worktrees.worktrees(cwd=ROOT)[1:]:
+    for t in worktree_list.worktrees(cwd=ROOT)[1:]:
         # why: a rebase or cherry-pick stop leaves HEAD detached; the row still matches the tree by folder
         if not os.path.isdir(t.path):
             continue
@@ -382,10 +381,10 @@ def read_trees() -> list[lane_truth.Tree]:
                 os.path.basename(t.path.rstrip("/")),
                 t.branch or "",
                 git_count(t.path),
-                worktrees.is_dirty(t.path),
-                worktrees.lock_held(t),
+                worktree_list.is_dirty(t.path),
+                worktree_list.lock_held(t),
                 busy.why(t.path) is not None,
-                any(worktree_busy.at_or_under(s, t.path) for s in sessions),
+                any(worktree_list.at_or_under(s, t.path) for s in sessions),
                 born(t.path),
             )
         )
@@ -427,7 +426,7 @@ def main(argv: list[str] | None = None) -> int:
     prs = read_prs(args.gh_timeout)
     try:
         trees = read_trees()
-    except worktrees.GitCommandError as err:
+    except worktree_list.GitCommandError as err:
         print(f"reconcile: worktrees not read ({err}): nothing closed", file=sys.stderr)
         return 1
     evs = list(events.read((now - timedelta(days=DAYS)).date()))

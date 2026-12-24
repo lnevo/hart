@@ -18,6 +18,8 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/audit/tests")
 from worktrees_case import WT  # noqa: E402
+
+WL = sys.modules["worktree_list"]
 from host_case import hermetic  # noqa: E402
 from repo_template import fresh_trees  # noqa: E402
 
@@ -66,9 +68,9 @@ class SubmodulePlanTest(unittest.TestCase):
         bare = WT.Worktree("/r/bare", "abc", "b", True, "")
         when = {t.path: SWEEP_NOW - timedelta(days=1) for t in (dead, live, bare)}
         with (
-            mock.patch.object(WT, "pid_running", side_effect=lambda pid: pid == 222),
-            mock.patch.object(WT, "process_start", return_value=datetime(2026, 11, 21, 14, 25, 32)),
-            mock.patch.object(WT, "idle_since", return_value=SWEEP_NOW - timedelta(hours=2)),
+            mock.patch.object(WL, "pid_running", side_effect=lambda pid: pid == 222),
+            mock.patch.object(WL, "process_start", return_value=datetime(2026, 11, 21, 14, 25, 32)),
+            mock.patch.object(WL, "idle_since", return_value=SWEEP_NOW - timedelta(hours=2)),
         ):
             remove, kept = self.run_plan([dead, live, bare], when)
         self.assertEqual(remove, [dead])
@@ -76,22 +78,22 @@ class SubmodulePlanTest(unittest.TestCase):
 
     def test_a_dead_sessions_worktree_waits_until_it_is_idle(self):
         dead = WT.Worktree("/r/dead", "abc", "b", True, "claude agent agent-x (pid 111 start Sat Nov 21 14:25:32 2026)")
-        with mock.patch.object(WT, "pid_running", return_value=False):
-            with mock.patch.object(WT, "idle_since", return_value=SWEEP_NOW - timedelta(minutes=20)):
+        with mock.patch.object(WL, "pid_running", return_value=False):
+            with mock.patch.object(WL, "idle_since", return_value=SWEEP_NOW - timedelta(minutes=20)):
                 self.assertTrue(WT.lock_held(dead, SWEEP_NOW))
-            with mock.patch.object(WT, "idle_since", return_value=None):
+            with mock.patch.object(WL, "idle_since", return_value=None):
                 self.assertTrue(WT.lock_held(dead, SWEEP_NOW))
-            with mock.patch.object(WT, "idle_since", return_value=SWEEP_NOW - timedelta(hours=2)):
+            with mock.patch.object(WL, "idle_since", return_value=SWEEP_NOW - timedelta(hours=2)):
                 self.assertFalse(WT.lock_held(dead, SWEEP_NOW))
 
     def test_a_reused_pid_counts_as_a_gone_session(self):
         reason = "claude agent agent-x (pid 333 start Sat Nov 21 14:25:32 2026)"
-        with mock.patch.object(WT, "pid_running", return_value=True):
-            with mock.patch.object(WT, "process_start", return_value=datetime(2026, 11, 22, 9, 0, 0)):
+        with mock.patch.object(WL, "pid_running", return_value=True):
+            with mock.patch.object(WL, "process_start", return_value=datetime(2026, 11, 22, 9, 0, 0)):
                 self.assertTrue(WT.lock_session_gone(reason))
-            with mock.patch.object(WT, "process_start", return_value=datetime(2026, 11, 21, 14, 25, 33)):
+            with mock.patch.object(WL, "process_start", return_value=datetime(2026, 11, 21, 14, 25, 33)):
                 self.assertFalse(WT.lock_session_gone(reason))
-            with mock.patch.object(WT, "process_start", return_value=None):
+            with mock.patch.object(WL, "process_start", return_value=None):
                 self.assertFalse(WT.lock_session_gone(reason))
 
     def test_a_lock_written_in_utc_matches_a_local_ps_time(self):
@@ -101,13 +103,13 @@ class SubmodulePlanTest(unittest.TestCase):
         utc = local.astimezone(UTC).replace(tzinfo=None)
         reason = f"claude agent agent-x (pid 333 start {utc:%a %b %d %H:%M:%S %Y})"
         with (
-            mock.patch.object(WT, "pid_running", return_value=True),
-            mock.patch.object(WT, "process_start", return_value=local),
+            mock.patch.object(WL, "pid_running", return_value=True),
+            mock.patch.object(WL, "process_start", return_value=local),
         ):
             self.assertFalse(WT.lock_session_gone(reason))
         with (
-            mock.patch.object(WT, "pid_running", return_value=True),
-            mock.patch.object(WT, "process_start", return_value=local + timedelta(minutes=7)),
+            mock.patch.object(WL, "pid_running", return_value=True),
+            mock.patch.object(WL, "process_start", return_value=local + timedelta(minutes=7)),
         ):
             self.assertTrue(WT.lock_session_gone(reason))
 
