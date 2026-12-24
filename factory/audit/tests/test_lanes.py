@@ -24,7 +24,6 @@ hartlib.root.use("factory/agent", "factory/repo")
 import events  # noqa: E402
 import lanes  # noqa: E402
 import project_idle  # noqa: E402
-import wt_place  # noqa: E402
 
 _spec = importlib.util.spec_from_file_location(
     "hart_orient_for_lanes_test", hartlib.root.REPO_ROOT / "factory/repo/orient.py"
@@ -92,22 +91,6 @@ class KnownProject(Repo):
             with self.assertRaises(lanes.LaneError) as caught:
                 lanes.require_project(name, self.root)
             self.assertIn("the projects are: process-reset, slim-down", str(caught.exception))
-
-    def test_make_wt_refuses_before_making_a_worktree(self) -> None:
-        if wt_place.problem(ROOT):  # why: in a subagent's own worktree make wt stops at wt_place.py, before PROJECT
-            self.skipTest("make wt is refused in a subagent's own worktree")
-        env = {**os.environ, "HART_EVENTS_DIR": str(self.events)}
-        done = subprocess.run(
-            ["make", "-s", "wt", "TOPIC=zz-lanes-test", "PROJECT=nope"],
-            cwd=ROOT,
-            env=env,
-            capture_output=True,
-            text=True,
-            timeout=60,
-        )
-        self.assertEqual(done.returncode, 2, done.stderr)
-        self.assertIn("no project page wiki/projects/nope.md; the projects are:", done.stderr)
-        self.assertFalse(self.events.exists())
 
     def test_make_note_refuses_an_unknown_project_and_writes_nothing(self) -> None:
         env = {**os.environ, "HART_EVENTS_DIR": str(self.events), "PROJECT": "nope", "TEXT": "x"}

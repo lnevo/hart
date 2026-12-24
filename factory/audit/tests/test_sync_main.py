@@ -284,7 +284,7 @@ class SyncMain(SyncCase):
     def test_the_make_target_runs_the_script(self) -> None:
         cmd = ["make", "-n", "sync-main", "CONTINUE=1", "PR=12", "KEEP=x/a.txt b.txt"]
         out = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True).stdout
-        for part in ("factory/agent/sync_main.py --continue", "--keep 'x/a.txt' --keep 'b.txt'", "--pr '12'"):
+        for part in ("factory/ship.py sync-main2", "--continue", "--keep 'x/a.txt' --keep 'b.txt'", "--pr '12'"):
             self.assertIn(part, out)
 
 

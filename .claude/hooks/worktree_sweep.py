@@ -51,7 +51,7 @@ UNLANDED_SCRIPT = "factory/agent/pr_unlanded.py"
 UNLANDED_TIMEOUT = 20  # why: it runs beside the sweep, so the hook's total stays under 60 s
 UNLANDED_GH_TIMEOUT = 8
 MIRROR_SCRIPT = "factory/agent/worktree_mirrors.py"
-WORKTREES_SCRIPT = "factory/agent/worktrees.py"
+WORKTREES_SCRIPT = "factory/ship.py"
 SESSION_SCRIPT = "factory/agent/session_line.py"
 OWED_SCRIPT = "factory/agent/owed.py"
 LOG = ".claude/logs/worktree-sweep.log"  # the last sweep's full lines (gitignored), overwritten each run
@@ -456,7 +456,7 @@ def sweep_lines(project: str, cwd: str) -> Lines:
         return Lines([], [])
     try:
         done = subprocess.run(
-            [sys.executable, str(script), "sweep", "--keep", cwd, "--keep", project, "--budget", str(BUDGET)],
+            [sys.executable, str(script), "sweep"],
             capture_output=True,
             text=True,
             timeout=TIMEOUT,

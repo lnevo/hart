@@ -91,7 +91,7 @@ def unlanded(
         seen.add(n)
         why = gone(pr_owner.read(n), now)
         if why:
-            out.append(f"  PR #{n} {open_prs[n].get('headRefName', '?')}: {why}: make land PR={n}, or hand it off")
+            out.append(f"  PR #{n} {open_prs[n].get('headRefName', '?')}: {why}: make highball PR={n}, or hand it off")
     return out
 
 

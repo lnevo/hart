@@ -373,28 +373,6 @@ class AfterWait(unittest.TestCase):
         self.assertIn("not merged", lines[0])
         self.assertEqual(self.calls(), [])
 
-    def test_make_land_wait_sweeps_only_after_a_merged_and_green_wait(self) -> None:
-        rc, calls = run_recipe(self, ["land-wait", "PR=5"], {"land.py": 4})
-        self.assertEqual(rc, 4)
-        self.assertEqual(calls, ["factory/agent/land.py 5 --wait"])
-        rc, calls = run_recipe(self, ["land-wait", "PR=5"], {})
-        self.assertEqual(rc, 0)
-        self.assertEqual(
-            calls,
-            [
-                "factory/agent/land.py 5 --wait",
-                "factory/agent/housekeeping.py landed 5",
-                f"factory/agent/reconcile.py --detach {os.environ['HOME']}/.cache/hart/housekeeping/reconcile-land-5.log",
-            ],
-        )
-
-    def test_make_land_wait_keeps_the_sweep_code_when_reconcile_fails(self) -> None:
-        for codes, want in (({"reconcile.py": 3}, 0), ({"housekeeping.py": 2, "reconcile.py": 3}, 2)):
-            with self.subTest(codes=codes):
-                rc, calls = run_recipe(self, ["land-wait", "PR=5"], codes)
-                self.assertEqual(rc, want)
-                self.assertTrue(calls[-1].startswith("factory/agent/reconcile.py --detach "), calls)
-
 
 class FastForward(unittest.TestCase):
     @staticmethod

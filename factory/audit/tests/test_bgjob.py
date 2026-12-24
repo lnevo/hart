@@ -287,9 +287,9 @@ class Makefile(unittest.TestCase):
         return subprocess.run(["make", "-n", *args], cwd=ROOT, capture_output=True, text=True, check=True).stdout
 
     def test_bg_runs_ready_through_bgjob(self) -> None:
-        self.assertIn("factory/agent/bgjob.py start ready --escaped", self.dry("ready", "BG=1", "TITLE=t"))
-        self.assertIn("factory/agent/ready.py --escaped", self.dry("ready", "TITLE=t"))
-        self.assertIn("factory/agent/bgjob.py wait ready", self.dry("ready-wait"))
+        self.assertRegex(self.dry("ready", "BG=1", "TITLE=t"), r"factory/ship\.py refuse ready\s+BG\b")
+        self.assertIn("factory/ship.py ready2 --escaped", self.dry("ready", "TITLE=t"))
+        self.assertIn("factory/ship.py retired ready-wait", self.dry("ready-wait"))
 
 
 if __name__ == "__main__":

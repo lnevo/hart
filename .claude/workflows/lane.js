@@ -1,7 +1,7 @@
 export const meta = {
   name: 'lane',
   description: 'Run lanes: build in a worktree, review by risk, verify each finding, fix on the same PR; returns the PRs to land. Also the way to review, verify and fix any open PR, project or not',
-  whenToUse: 'Lanes of a wiki/projects page, or any open PR to review, verify and fix (a one-off PR: no project, lanes [{id: U-<pr>, pr, head, files, brief, agentType}]). Each lane has a written brief; the lead runs make land on each PR returned ready. A lane with pr is reviewed as it stands; with apply: true its brief is work to do on that PR, applied with any verified findings, and the lane is ready only if the head moved. With checkOnly: true the brief is a review or check: no apply round when no finding is verified, and the lane is ready as "reviewed, no change needed". A pr lane whose branch (headRefName, or the lane\'s branch field) is not agent/claude/* is review only: findings come back, nothing is applied',
+  whenToUse: 'Lanes of a wiki/projects page, or any open PR to review, verify and fix (a one-off PR: no project, lanes [{id: U-<pr>, pr, head, files, brief, agentType}]). Each lane has a written brief; the lead runs make highball on each PR returned ready. A lane with pr is reviewed as it stands; with apply: true its brief is work to do on that PR, applied with any verified findings, and the lane is ready only if the head moved. With checkOnly: true the brief is a review or check: no apply round when no finding is verified, and the lane is ready as "reviewed, no change needed". A pr lane whose branch (headRefName, or the lane\'s branch field) is not agent/claude/* is review only: findings come back, nothing is applied',
   phases: [
     { title: 'Build', detail: 'the named agent ships a PR with make ready' },
     { title: 'Review', detail: 'correctness review; depth set by the paths the PR touches and the lane\'s review field' },
@@ -33,7 +33,7 @@ export const meta = {
 // stopped "head did not move". A checkOnly lane is a plain review whose fix round runs only on verified findings (and
 // must move the head, as any fix round); with none it is ready, unchanged, and says "Reviewed, no change needed".
 // checkOnly wins over apply: true. The field is explicit: a brief's prose never makes a lane checkOnly. Ready here is
-// the lane's verdict; GitHub's check on the head still gates make land.
+// the lane's verdict; GitHub's check on the head still gates make highball.
 // The fix route (lane X2): make sync-main PR=N and make ready PR=N work only on agent/claude/* branches. On #2948
 // (branch agent/cloud/*) the apply agent merged by hand, could not push, and the lane ended not ready. Before a fix or
 // apply round on a `pr` lane the workflow takes the PR's branch from the lane's `branch` field, the review's result or
@@ -46,8 +46,8 @@ export const meta = {
 // A lane given only `pr` has no title: prompts use laneTitle (title, what or the brief's first sentence), and the fix
 // round passes MSG= and no TITLE= (make ready PR=N keeps the PR's title; TITLE= there is only the commit message).
 // Every editing agent gets isolation: 'worktree' here: a workflow agent does not take it from its agent definition.
-// Landing stays with the lead (R81): the main guard refuses make land, land.py and gh pr merge to every subagent,
-// named or unnamed (rule subagent-land), and the subagent guard refuses make land to named agents (make-target).
+// Landing stays with the lead (R81): the main guard refuses make highball, make land, land.py and gh pr merge to every subagent,
+// named or unnamed (rule subagent-land), and the subagent guard refuses make highball and make land to named agents (make-target).
 // Review-round limit (lane L8 of wiki/projects/factory-features.md): a review/fix loop on one PR ran 4+ rounds, each
 // finding new issues. `rounds` on a lane is the review rounds the PR already had (the lead counts one per lane run
 // that fixed, as the lane's earlier results show). This run's review is round rounds+1 and its second review is
@@ -140,7 +140,7 @@ const VERDICT = {
 
 // Lane ETAs (lane P-L42, rule R56): each agent posts its lane's ETA as minutes from now (make note ETA=+Nm resolves
 // them; a workflow script has no clock). Why these numbers: a build plus one review round took about 35 minutes in
-// the process-reset lanes, and GitHub's `check` about 15 more before make land can merge.
+// the process-reset lanes, and GitHub's `check` about 15 more before make highball can merge.
 const REVIEW_ROUND_MIN = 35
 const CHECK_MIN = 15
 
@@ -211,10 +211,10 @@ const RULES = (l) => {
 // A fix agent ships with make ready PR=N, which keeps the branch and pushes to the PR's head (ready.py check_place
 // keep=), so its prompt passes the PR and says that instead of the rename.
 const SHIP_BRANCH = (topic, pr) => pr
-  ? `make ready PR=${pr} keeps your branch as it is and pushes to PR #${pr}'s head branch; add no TOPIC= or BRANCH=.`
-  : `make ready renames the worktree-wf_ branch to agent/claude/${topic}.`
+  ? `make ready PR=${pr} keeps your branch as it is and pushes to PR #${pr}'s head branch; add no TOPIC=, BRANCH= or ETA=.`
+  : `make ready renames the worktree-wf_ branch to agent/claude/<your worktree folder>.`
 const WORKTREE = (topic, pr) => `- Your worktree is the folder you start in when it is under .claude/worktrees/ (the harness makes one such as .claude/worktrees/wf_<run>-<n> on branch worktree-wf_<run>-<n>): work in place there and do not run make wt (the harness refuses commands in any other folder, and a second worktree takes the agent/claude/${topic} branch). ${SHIP_BRANCH(topic, pr)} Only when you start in the main checkout, which is read-only, run make wt TOPIC=${topic} (no PROJECT) there, then start every command with cd <main checkout>/.claude/worktrees/${topic} && and give edits absolute paths under it. Never write in another worktree or the main checkout.
-- Put nothing in front of make ready (no NAME=value, no env): the subagent guard refuses it. make ready takes the session from your environment and the other attribution lines from the file the main session wrote. A run past 600 s: make ready BG=1 ..., then make ready-wait.
+- Put nothing in front of make ready (no NAME=value, no env): the subagent guard refuses it. make ready takes the session from your environment and the other attribution lines from the file the main session wrote. make ready runs in the foreground (BG=1, REMOTE=1, NEW_PR=1, ETA=, BRANCH=, TOPIC= and ONEOFF= are refused).
 - Do not edit wiki/projects/*.md (the edit guard refuses a subagent's edit there): put what was built in the PR body; the lead updates the lane's row when it lands the PR.
 ${INFLIGHT}
 ${NO_REVIEW}`
@@ -222,16 +222,16 @@ ${NO_REVIEW}`
 const STANDING = (l) => `
 
 Standing for this lane:
-- The PR body starts "Lane ${l.id} of ${project}". Ship with make ready TITLE="${laneTitle(l)}" BODY_FILE=<file> TOPIC=${l.id.toLowerCase()}. Never merge.
+- The PR body starts "Lane ${l.id} of ${project}". Ship with make ready TITLE="${laneTitle(l)}" BODY_FILE=<file>. Never merge.
 ${WORKTREE(l.id.toLowerCase())}
 ${RULES(l)}
-- The note in this prompt's first line is your first command. Post no other note: the PR body's Lane line ties the PR to its lane. If make ready refuses because the lane's ETA passed, run the command it prints (ETA=+Nm added).
+- The note in this prompt's first line is your first command. Post no other note: the PR body's Lane line ties the PR to its lane. If the lane's ETA passed, run make note again with a new ETA=+Nm; make ready takes no ETA=.
 - Keep .claude/progress/${l.agentType}-${l.id.toLowerCase()}.md in your worktree current after each step. It stays there: make orient lists it under your worktree, and the sweep copies it to the main checkout when it removes the worktree. Do not copy it yourself.
 - A guard that blocks legitimate work: name it in "left" and stop that step; never rebuild a command around a guard.
 - Return pr, head (the full 40-character headRefOid), every changed path (gh pr diff <pr> --name-only), a short summary, and what is left or not checked.`
 
 // Review and verify agents run without a worktree, in the main checkout, which stays on main (main_guard.py, rule
-// main-checkout): a checkout there once left it on a detached HEAD and stopped make land and a deploy.
+// main-checkout): a checkout there once left it on a detached HEAD and stopped make highball and a deploy.
 const READ_PR = (pr) => `Read the PR with gh pr diff ${pr} and gh pr view ${pr}; for a whole file at the PR's head, gh api "repos/{owner}/{repo}/contents/<path>?ref=<headRefOid>" -H "Accept: application/vnd.github.raw". Never check out or switch in the main checkout (git checkout <ref>, git switch, gh pr checkout): it stays on main. To run the PR's code, make wt TOPIC=review-${pr}, then gh pr checkout ${pr} in that worktree.`
 
 // What a finding must hold (lane AX-2). Of 103 findings finding-verifier called WRONG in make triage runs from
@@ -292,7 +292,7 @@ const fixPrompt = (l, r, real, deep, apply, fixEta = (deep ? REVIEW_ROUND_MIN : 
 First run ${etaNote(l, REVIEW_ROUND_MIN + fixEta, apply ? `apply round: the brief and ${real.length} finding(s)` : `fix round: ${real.length} finding(s)`)}.
 ${WORKTREE(`${l.id.toLowerCase()}-fix`, r.pr)}
 ${RULES({ ...l, files: l.files || r.files })}
-In your worktree run make sync-main PR=${r.pr} first (it merges the PR's branch), then ${apply ? 'apply the brief below and fix the verified findings listed with it' : 'fix these verified findings, each with a test'}, and ship with make ready PR=${r.pr} MSG="${l.id} fix: <one line on what this round changed>" BODY_FILE=<file> ETA=+${fixEta}m (the PR keeps its title, so add no TITLE=; MSG= is the commit message, with no double quote, backtick, $ or backslash; the body goes under an Update heading; ETA= moves the lane's ETA on to the end of ${deep ? 'the second review and ' : ''}GitHub's check). Never merge.
+In your worktree run make sync-main PR=${r.pr} first (it merges the PR's branch), then ${apply ? 'apply the brief below and fix the verified findings listed with it' : 'fix these verified findings, each with a test'}, and ship with make ready PR=${r.pr} MSG="${l.id} fix: <one line on what this round changed>" BODY_FILE=<file> (the PR keeps its title, so add no TITLE=; MSG= is the commit message, with no double quote, backtick, $ or backslash; the body goes under an Update heading; the first note above already set the lane's ETA to the end of ${deep ? 'the second review and ' : ''}GitHub's check). Never merge.
 The round is done only when make ready PR=${r.pr} has pushed: gh pr view ${r.pr} --json headRefOid shows a head other than ${r.head || 'the one you started from'}. A commit left in your worktree is not a fix, and a head that did not move stops the lane. When make ready stops, fix what it names and run it again; when you cannot, say what stopped it in "left".
 ${apply ? applyBody(l, real) : findingList(real)}${checkOnly(l) ? `
 The lane's brief, a review or check given for context (it adds no work beyond these findings):
@@ -499,7 +499,7 @@ const results = await pipeline(
 )
 const ready = results.filter((x) => x && x.ready)
 const closeHint = slug === UNOWNED ? '' : `; once the project's last lane lands and its page lists nothing left: make close-project PROJECT=${slug} in a worktree, shipped with make ready`
-if (ready.length) log(`land: ${ready.map((x) => `make land PR=${x.pr}`).join('; ')}${closeHint}`)
+if (ready.length) log(`highball:${ready.map((x) => `make highball PR=${x.pr}`).join('; ')}${closeHint}`)
 const same = ready.filter((x) => x.unchanged)
 if (same.length) log(`unchanged in this run (head as given, nothing pushed): ${same.map((x) => `${x.lane} PR #${x.pr}`).join('; ')}`)
 return results

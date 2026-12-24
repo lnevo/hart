@@ -174,7 +174,7 @@ def highball(repo: Path, number: int) -> int:
         raise ShipError(f"PR #{number} is held: remove the label only on a recorded owner decision")
     if pr.get("mergeable") == "CONFLICTING" or pr.get("mergeStateStatus") == "DIRTY":
         raise ShipError(
-            f"PR #{number} conflicts with main; run make sync-main2 PR={number}, then make ready2 PR={number}"
+            f"PR #{number} conflicts with main; run make sync-main PR={number}, then make ready PR={number}"
         )
     fixes = check_main_red(repo, pr)
     if shared := mixed(repo, number):

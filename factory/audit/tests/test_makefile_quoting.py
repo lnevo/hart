@@ -30,15 +30,12 @@ STUB = "import json, os, sys\nwith open(os.environ['STUB_LOG'], 'a') as f:\n    
 ONE, WORDS = "one", "words"
 CASES = [
     ("test", "TESTS", WORDS, {}),
-    ("land", "PR", ONE, {}),
-    ("land-wait", "PR", ONE, {}),
+    ("highball", "PR", ONE, {}),
     ("triage", "PR", ONE, {"FINDINGS": "f.json"}),
     ("triage", "FINDINGS", ONE, {"PR": "1"}),
     ("triage", "OUT", ONE, {"PR": "1", "FINDINGS": "f.json"}),
     ("wt", "TOPIC", ONE, {}),
     ("wt", "AGENT", ONE, {"TOPIC": "t"}),
-    ("wt", "PROJECT", ONE, {"TOPIC": "t"}),
-    ("wt", "LANE", ONE, {"TOPIC": "t"}),
     ("whois", "FILE", ONE, {}),
     ("claim", "PID", ONE, {"FILE": "f"}),
     ("unclaim", "PID", ONE, {"FILE": "f"}),
@@ -65,7 +62,6 @@ CASES = [
     ("redeploy", "HOSTS", WORDS, {"COMMIT": "abc"}),
 ]
 FLAGS = [
-    ("land", ["PR=1", "WATCH", "SQUASH", "VERBOSE", "ETA"]),
     ("test", ["TESTS=a", "LOCAL"]),
     ("static", ["TESTS"]),
     ("ready", ["TITLE=t", "BG", "REMOTE", "REPLACE_BODY", "NEW_PR", "PR", "ETA"]),

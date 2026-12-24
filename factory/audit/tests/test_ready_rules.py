@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import contextlib
-import io
 import json
 import os
 import shutil
@@ -13,7 +11,6 @@ import tempfile
 import unittest
 from collections.abc import Sequence
 from pathlib import Path
-from typing import Any
 from unittest import mock
 
 sys.path[:0] = [
@@ -249,33 +246,22 @@ MULTI_LINE_MSG = "fix(x): a 'b' \\n kept, \\\\ two\nsecond line $(shell echo X) 
 
 @unittest.skipIf(shutil.which("make") is None, "no make")
 class MakefileValues(ToolsCase):
-    def request(self, **values: str) -> Any:
-        dry = subprocess.run(
+    def request(self, **values: str) -> str:
+        return subprocess.run(
             ["make", "-s", "-n", "-C", str(ROOT), "ready", "PY=python3", *(f"{k}={v}" for k, v in values.items())],
             capture_output=True,
             text=True,
             check=True,
         ).stdout
-        script = "python3 factory/agent/ready.py"
-        # why: the recipe from ready.py on, with printf in place of ready.py: one NUL-ended line per argument
-        line = dry[dry.index(script) :].replace(script, "printf '%s\\0'", 1)
-        out = subprocess.run(["/bin/sh", "-c", line], capture_output=True, text=True, check=True).stdout
-        with (
-            mock.patch.object(R, "ready", side_effect=R.ReadyError("stop here")) as ready,
-            contextlib.redirect_stdout(io.StringIO()),
-            contextlib.redirect_stderr(io.StringIO()),
-        ):
-            self.assertEqual(1, R.main(out.split("\0")[:-1]))
-        return ready.call_args.args[1]
 
-    def test_make_passes_every_value_through_newlines_included(self) -> None:
-        text = {"MSG": MULTI_LINE_MSG, "BODY": "body\n\n- two `id` $(id)", "TITLE": "t 'q'", "TOPIC": "my-topic"}
-        got = self.request(**text, FILES="a.py b.md", ETA="+35m", REPLACE_BODY="1", NEW_PR="1", REMOTE="1", PR="7")
-        self.assertEqual(tuple(text.values()), (got.msg, got.body, got.title, got.topic))
-        self.assertEqual((("a.py", "b.md"), "+35m", 7), (got.files, got.eta, got.pr))
-        self.assertEqual((True, True, True), (got.replace_body, got.new_pr, got.remote))
-        bare = self.request(BODY="b")
-        self.assertEqual((False, False, False, 0), (bare.replace_body, bare.new_pr, bare.remote, bare.pr))
+    def test_make_ready_runs_ship_py_with_every_value_quoted_and_the_old_ones_named_for_refusal(self) -> None:
+        got = self.request(MSG="m 'q' $(id)", TITLE="t", FILES="a.py b.md", REPLACE_BODY="1", PR="7", REMOTE="1")
+        self.assertIn("factory/ship.py ready2 --escaped --files 'a.py b.md' --msg 'm '\"'\"'q'\"'\"' $(id)'", got)
+        self.assertIn("--replace-body", got)
+        self.assertIn("--pr '7'", got)
+        self.assertIn("factory/ship.py refuse ready REMOTE", got)
+        self.assertNotIn("factory/agent/ready.py", got)
+        self.assertNotIn("REMOTE", self.request(TITLE="t"))
 
 
 if __name__ == "__main__":

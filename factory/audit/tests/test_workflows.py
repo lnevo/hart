@@ -82,7 +82,7 @@ class Lane(unittest.TestCase):
             [{"lane": "P-L99", "pr": 5, "ready": True}],
             [{k: r[k] for k in ("lane", "pr", "ready")} for r in out["result"]],
         )
-        self.assertIn("make land PR=5", out["logs"][-1])
+        self.assertIn("make highball PR=5", out["logs"][-1])
         self.assertIn("make close-project PROJECT=x in a worktree", out["logs"][-1])
 
     def test_with_no_project_the_lanes_are_unowned_in_every_command(self) -> None:
@@ -105,7 +105,8 @@ class Lane(unittest.TestCase):
         self.assertNotRegex(prompts, r"PROJECT=(?!unowned\b)")
         self.assertTrue(reviewed["result"][0]["ready"])
         logs = "\n".join(reviewed["logs"])
-        self.assertIn("make land PR=7", logs)
+        self.assertIn("make highball PR=7", logs)
+        self.assertNotIn("make land", logs)
         self.assertNotIn("close-project", logs)
 
     def test_a_risky_lane_fixes_on_the_same_pr_and_is_reviewed_again(self) -> None:
@@ -148,10 +149,11 @@ class Lane(unittest.TestCase):
         out = self.run_flow("lane", {}, {"lanes": [self.LANE]})
         build = out["calls"][0]["prompt"]
         self.assertIn("work in place there and do not run make wt", build)
-        self.assertIn("make ready renames the worktree-wf_ branch to agent/claude/p-l99", build)
+        self.assertIn("make ready renames the worktree-wf_ branch to agent/claude/<your worktree folder>", build)
         self.assertIn("Only when you start in the main checkout, which is read-only, run make wt TOPIC=p-l99", build)
         self.assertIn("cd <main checkout>/.claude/worktrees/p-l99 &&", build)
-        self.assertIn("TOPIC=p-l99. Never merge.", build)
+        self.assertIn("BODY_FILE=<file>. Never merge.", build)
+        self.assertNotIn("TOPIC=p-l99.", build)
         self.assertIn("Put nothing in front of make ready", build)
         self.assertIn("make ready takes the session from your environment", build)
 
@@ -206,7 +208,8 @@ class Lane(unittest.TestCase):
         self.assertNotIn("Do not run make note", prompts["build P-L99"])
         self.assertIn(note.format(50, "review done, fix round next"), prompts["review P-L99"])
         self.assertIn(note.format(15, "review done, waits on check"), prompts["review P-L99"])
-        self.assertIn("BODY_FILE=<file> ETA=+50m", prompts["fix P-L99"])
+        self.assertNotIn("BODY_FILE=<file> ETA=", prompts["fix P-L99"])  # why: make ready refuses ETA=
+        self.assertIn("the first note above already set the lane's ETA", prompts["fix P-L99"])
         low = self.run_flow(
             "lane",
             {
@@ -218,7 +221,7 @@ class Lane(unittest.TestCase):
             {"project": "wiki/projects/process-reset.md", "lanes": [self.LANE]},
         )
         fix = next(c["prompt"] for c in low["calls"] if c["label"].startswith("fix"))
-        self.assertIn("BODY_FILE=<file> ETA=+15m", fix)
+        self.assertNotIn("ETA=+15m", fix.split("BODY_FILE=<file>")[1].split("Never merge")[0])
 
     def test_a_fix_on_another_pr_or_a_build_without_one_stops_the_lane(self) -> None:
         finding = {"file": "Makefile", "severity": "important", "summary": "bad", "scenario": "s"}
