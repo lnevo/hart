@@ -1954,19 +1954,9 @@ label = "bgjob.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/bgjob.py"
-desc = "make ready BG=1: runs the job in a session of its own (log, PID and result in ~/.cache/hart/jobs/<job>-<folder>.*) and returns, for runs past an agent shell's 600 s limit; make ready-wait prints the log's end and exits with the job's code. Only make ready and make panels and their options (make panels itself now goes through factory/repo/panels_job.py); the subagent guard reads its line as make ready's."
+desc = "make ready BG=1 and make panels BG=1: runs the job in a session of its own (log, PID and result in ~/.cache/hart/jobs/<job>-<folder>.*) and returns, for runs past an agent shell's 600 s limit; make ready-wait and make panels-wait print the log's end and exit with the job's code. Only those two jobs and their options; the subagent guard reads its line as make ready's."
 links = [
   { to = "factory/agent/ready.py", label = "make ready BG=1" },
-]
-
-[[node]]
-id = "factory/repo/panels_job.py"
-label = "panels_job.py"
-kind = "generator"
-status = "live"
-path = "factory/repo/panels_job.py"
-desc = "make panels and make panels BG=1, make panels-wait: runs capacity.py heavy over build_panels.sh (CHECK=1 adds --check and --remote-ok, so the Windows box may run it) in the foreground, or in a session of its own with log, PID and result in ~/.cache/hart/jobs/panels-<folder>.* (the files bgjob.py wrote), and the wait prints the log's end and exits with the job's code."
-links = [
   { to = "jmri/build/schematic/build_panels.sh", label = "make panels" },
 ]
 
