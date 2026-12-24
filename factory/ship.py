@@ -458,6 +458,21 @@ def change_files(repo: Path, args: argparse.Namespace) -> list[str]:
     return files
 
 
+def format_python(repo: Path, files: list[str]) -> None:
+    # why: ruff format on the CPython .py files about to be committed; ruff missing or another version prints a line
+    names = [str(repo / f) for f in files if f.endswith(".py")]
+    if not names:
+        return
+    sys.path.insert(0, str(HERE / "audit"))
+    import check_ruff  # noqa: PLC0415
+
+    try:
+        for name in check_ruff.format_files(repo, names):
+            say(f"ruff format rewrote {name}")
+    except (check_ruff.RuffSetupError, check_ruff.RuffError) as exc:
+        say(f"ruff format skipped: {' '.join(str(exc).splitlines()[:2])}")
+
+
 def push(repo: Path, target: str) -> None:
     # why: the plain push to the branch's own name; never forced
     try:
@@ -493,7 +508,9 @@ def ship_steps(repo: Path, args: argparse.Namespace) -> None:
     with step("start"):
         begun = begin(repo, args)
     with step("commit"):
-        stage(repo, change_files(repo, args), begun.msg, begun.commit_lines)
+        files = change_files(repo, args)
+        format_python(repo, files)
+        stage(repo, files, begun.msg, begun.commit_lines)
     with step("merge"):
         merge_up(repo, begun.target)
         base = git(repo, "merge-base", "HEAD", "origin/main")

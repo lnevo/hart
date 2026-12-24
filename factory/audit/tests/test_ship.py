@@ -151,6 +151,29 @@ class ShipCase(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("already staged but not in FILES: c.txt", err)
 
+    def test_a_badly_formatted_named_file_is_committed_formatted(self) -> None:
+        sys.path.insert(0, str(hartlib.root.REPO_ROOT / "factory/audit"))
+        import check_ruff  # noqa: PLC0415
+
+        root = hartlib.root.REPO_ROOT
+        try:
+            ruff = check_ruff.find_ruff(check_ruff.pinned_version(root), check_ruff.candidates(root))
+        except check_ruff.RuffSetupError as err:
+            self.skipTest(str(err))
+        env = unittest.mock.patch.dict(os.environ, {"HART_VENV": str(ruff.parent.parent)})
+        env.start()
+        self.addCleanup(env.stop)
+        self.edit("requirements.txt", f"ruff=={check_ruff.pinned_version(root)}\n")
+        self.edit("ruff.toml", "line-length = 120\n")
+        self.edit("mypy.ini", "[mypy]\n")
+        self.edit("c.py", "x = {  'a':1 }\n")
+        os.chdir(self.tree)
+        out = io.StringIO()
+        with contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(out):
+            SHIP.main(["ready2", "--title", "t", "--msg", "m", "--body-file", "b.md"])
+        self.assertIn("ruff format rewrote c.py", out.getvalue())
+        self.assertEqual(git(self.tree, "show", "HEAD:c.py"), 'x = {"a": 1}')
+
     def test_conflict_with_main_names_the_files(self) -> None:
         (self.tree / "b.md").write_text("body\n")
         self.edit()
