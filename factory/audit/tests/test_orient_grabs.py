@@ -122,22 +122,19 @@ class GrabsTest(unittest.TestCase):
             (folder / f"{NOW.date().isoformat()}.jsonl").write_text(
                 '{"kind": "land", "at": "%s", "pr": 3, "exit": %d}\n' % (NOW.isoformat(), g.MAIN_RED_EXIT)
             )
-            with (
-                mock.patch.object(g, "drop_lines", return_value=["Report cards: x fell"]),
-                mock.patch.object(g.owner_notify, "read_report", return_value=[]),
-            ):
+            with mock.patch.object(g.owner_notify, "read_report", return_value=[]):
                 out = g.grab_lines([], NOW, folder, green=lambda: False)
-                self.assertTrue(out[0].startswith("Up for grabs (2; cross-project work nobody owns"))
+                self.assertTrue(out[0].startswith("Up for grabs (1; cross-project work nobody owns"))
                 self.assertIn("  main is red (land of #3", out[1])
-                self.assertEqual("  Report cards: x fell", out[2])
-                self.assertEqual(2, len(g.grab_lines("not read", NOW, folder, green=lambda: False)))
+                self.assertEqual(1, len(g.grab_lines("not read", NOW, folder, green=lambda: False)))
                 # why: a re-run or a merge outside make land turns main green with no land event
-                self.assertEqual(2, len(g.grab_lines([], NOW, folder, green=lambda: True)))
-            with (
-                mock.patch.object(g, "drop_lines", return_value=[]),
-                mock.patch.object(g.owner_notify, "read_report", return_value=[]),
-            ):
+                self.assertEqual(1, len(g.grab_lines([], NOW, folder, green=lambda: True)))
+            with mock.patch.object(g.owner_notify, "read_report", return_value=[]):
                 self.assertEqual(["Up for grabs: none"], g.grab_lines([], NOW, Path(tmp) / "none"))
+
+    def test_no_report_card_work_is_listed_while_cards_are_not_scored(self) -> None:
+        # why: D1224-86e7; the last daily.json would otherwise list a drop that no run clears
+        self.assertFalse(hasattr(g, "drop_lines"))
 
     def test_main_green_reads_the_newest_finished_push_or_scheduled_run(self) -> None:
         run = {"status": "completed", "event": "push"}
@@ -161,7 +158,6 @@ class GrabsTest(unittest.TestCase):
                 '{"kind": "notice", "at": "%s", "trigger": "pr-unlanded", "key": "pr-unlanded:7"}\n' % old.isoformat()
             )
             with (
-                mock.patch.object(g, "drop_lines", return_value=[]),
                 mock.patch.object(g.owner_notify, "read_report", return_value=[]),
                 mock.patch.object(g.pr_owner, "landing", return_value=False),
                 mock.patch.object(g.pr_owner, "read", return_value=None),
