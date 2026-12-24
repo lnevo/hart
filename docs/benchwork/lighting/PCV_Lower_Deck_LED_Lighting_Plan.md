@@ -2,7 +2,7 @@
 
 Pittsburgh & Chartiers Valley Division. Made with Astra. This file holds the text and tables of the 7-page source PDF. The PDF is not in the repo: it names the WLED factory password and the owner's first name, and the repo has no tool to redact a PDF. The owner keeps it; it carries the diagrams (controller and run layout, wiring, peninsula plan view).
 
-Redacted from the PDF: the WLED factory password, the suggested device hostnames, and the broker address. The controller and the broker hold them.
+Redacted from the PDF: the WLED factory password and the broker address. The controllers and the broker hold them. The PDF named the controllers pcv-ll-*, with a pcv topic prefix; they are now hart-lower-north and hart-lower-south, topic prefix hart (D1222-8977).
 
 ## 1. Summary
 
@@ -120,9 +120,9 @@ Jumper budget: 4 factory-made; assemble only 2-4 additional solderless jumpers a
 
 Two local devices, each with one analog five-channel RGBCCT output.
 
-| Setting | C1 - North | C2 - Peninsula |
+| Setting | C1 - North | C2 - South |
 |---------|------------|----------------|
-| Suggested hostname | set on the controller | set on the controller |
+| Hostname | hart-lower-north | hart-lower-south |
 | LED hardware type | PWM RGB+CCT / RGBCCT | PWM RGB+CCT / RGBCCT |
 | Virtual length | 1 (one analog output) | 1 (one analog output) |
 | Supply | 24 V DC / 120 W | 24 V DC / 120 W |
@@ -188,7 +188,7 @@ Publish text or JSON payloads.
 
 Feedback: subscribe to `hart/lighting/lower/+/g` for brightness (0-255), `+/c` for color, and `+/v` for XML API state (use the full topic prefix for each). Use matching preset IDs on both controllers. Disable UDP send/receive sync if independent MQTT zone control is desired; group MQTT commands can still set both zones.
 
-Example: activate the day-operations preset by publishing `{"ps":1}` to `pcv/lighting/lower/all/api` on the broker.
+Example: activate the day-operations preset by publishing `{"ps":1}` to `hart/lighting/lower/all/api` on the broker.
 
 ## 7. Commissioning and references
 
