@@ -2176,6 +2176,17 @@ links = [
 ]
 
 [[node]]
+id = "factory/jobs.py"
+label = "jobs.py"
+kind = "generator"
+status = "live"
+path = "factory/jobs.py"
+desc = "The job list: one tab-separated file, ~/.cache/hart/jobs.tsv (HART_JOBS_FILE overrides it; never in git), a row a job with id, department, owner, state, eta, title, PR and update time, and its append-only jobs.log. `make job TITLE=...` adds a row and prints the id, `make job ID=J-n STATE=...` changes one, `make jobs` lists the jobs in progress by department with done and dropped as a count. Each write is one flock-locked read, change and rename; a bad state or department is refused with the allowed list. The department comes from the changed paths (the department with the most files, a tie to the first listed). `sync` runs from deploy_hartrailroad.sh --portal at most every 5 minutes: one gh call, a merged PR sets done, a closed one dropped, the department is refreshed from the PR's files, and a gh failure leaves the file as it was. It sits beside lanes, ETAs and claims; nothing reads it yet."
+links = [
+  { to = "www/scripts/deploy_hartrailroad.sh", label = "sync (cron)" },
+]
+
+[[node]]
 id = "factory/agent/owner_notify.py"
 label = "owner_notify.py"
 kind = "generator"

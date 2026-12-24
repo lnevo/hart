@@ -1,0 +1,44 @@
+kind,key,department
+department,Drafting,
+department,Signal & Communications,
+department,Mechanical,
+department,Traffic,
+department,Public Relations,
+department,Secretary's Office,
+department,Corporate History,
+department,Engineering,
+prefix,jmri/build/schematic/,Drafting
+prefix,tools/hartlib/,Drafting
+prefix,cats/data/,Traffic
+prefix,cats/,Drafting
+prefix,jmri/layouts/hart/data/,Traffic
+prefix,jmri/layouts/hart/output/,Drafting
+prefix,docs/wiring/,Signal & Communications
+prefix,docs/ctc/,Signal & Communications
+prefix,ops/,Traffic
+prefix,www/history/,Corporate History
+prefix,www/assets/history/,Corporate History
+prefix,archive/,Corporate History
+prefix,www/admin/,Secretary's Office
+prefix,www/,Public Relations
+prefix,wiki/,Secretary's Office
+prefix,docs/,Secretary's Office
+prefix,factory/status/,Secretary's Office
+prefix,factory/,Engineering
+prefix,.claude/,Engineering
+prefix,.github/,Engineering
+prefix,Makefile,Engineering
+prefix,tools/,Engineering
+keyword,signal,Signal & Communications
+keyword,mast,Signal & Communications
+keyword,sml,Signal & Communications
+keyword,lcos,Signal & Communications
+keyword,mqtt,Signal & Communications
+keyword,roster,Mechanical
+keyword,loco,Mechanical
+keyword,decoder,Mechanical
+keyword,speedmatch,Mechanical
+keyword,sts,Traffic
+keyword,ops,Traffic
+whole_word,sts,
+whole_word,ops,
