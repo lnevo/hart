@@ -17,7 +17,6 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/audit", "factory/agent", "factory/ci")
 import check_habits  # noqa: E402
-import report_cards_code as cc  # noqa: E402
 import tests_held as th  # noqa: E402
 
 TEST_A = "import a\n\ndef test_one():\n    a.f()\n\ndef test_two():\n    a.f()\n"
@@ -67,9 +66,6 @@ class FewerTestsTests(unittest.TestCase):
         was = {"tools/a.py": "x = 1\n", "tools/tests/test_a.py": TEST_A}
         self.assertEqual(th.fewer_tests({}, was), [])
         self.assertEqual(len(th.fewer_tests({"tools/a.py": "x = 1\n"}, was)), 1)
-
-    def test_the_count_is_the_report_cards(self) -> None:
-        self.assertEqual(th.TEST_DEF, cc.TEST_DEF)
 
 
 class ReviewRoundTests(unittest.TestCase):

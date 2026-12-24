@@ -43,7 +43,6 @@ ROOT = hartlib.root.REPO_ROOT
 
 
 def skill_words(path: Path) -> int:
-    # why: the same count as report_cards_v2_measures.words, without importing the agent tools; a test keeps them equal
     return len(path.read_text(encoding="utf-8", errors="replace").split()) if path.is_file() else 0
 
 

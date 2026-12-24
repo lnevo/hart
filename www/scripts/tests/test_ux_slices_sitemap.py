@@ -55,7 +55,7 @@ def _sitemap(paths: list[str]) -> _Reply:
 def run(slices: list[dict[str, Any]], paths: list[str] = SITEMAP) -> tuple[dict[int, list[str]], str]:
     err = io.StringIO()
     with (
-        mock.patch.object(ux_measure.report_card_measures, "load", return_value={"ux": {"slices": slices}}),
+        mock.patch.object(ux_measure.ux_slices, "load", return_value=slices),
         mock.patch.object(ux_measure.urllib.request, "urlopen", return_value=_sitemap(paths)),
         mock.patch.object(ux_measure.ux_pages, "site_history", return_value=HISTORY),
         contextlib.redirect_stderr(err),
@@ -93,7 +93,7 @@ class SlicesFollowTheSitemap(unittest.TestCase):
 
     def test_the_parked_names_come_back_per_slice(self) -> None:
         with (
-            mock.patch.object(ux_measure.report_card_measures, "load", return_value={"ux": {"slices": SLICES}}),
+            mock.patch.object(ux_measure.ux_slices, "load", return_value=SLICES),
             mock.patch.object(ux_measure.urllib.request, "urlopen", return_value=_sitemap(SITEMAP)),
             mock.patch.object(ux_measure.ux_pages, "site_history", return_value=HISTORY),
             contextlib.redirect_stderr(io.StringIO()),

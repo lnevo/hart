@@ -1,4 +1,4 @@
-# The rulebook: nine rules (owner 2026-12-23: "consolidate the rules to the bare minimum ... we can always change them
+# The rulebook: eight rules (owner 2026-12-23: "consolidate the rules to the bare minimum ... we can always change them
 # later"). A row protects the layout, privacy or work that cannot be redone, or it is a standing owner call that
 # judgment needs. Everything else is how-to and lives with the code, a skill or a decision record.
 #
@@ -170,39 +170,6 @@ scope = "session"
 enforcer = ["judgment"]
 why = "whether a request is running or building is a judgment; AGENTS.md Working with the owner carries it"
 motive = "owner"
-
-[[ruling]]
-id = "R64"
-date = "2026-12-14"
-kind = "owner"
-text = "Measured only: report cards and the status page show what a script measured, with no agent judgment, lift, floor or hand-written status."
-scope = ["docs/report-cards/**", "factory/agent/report_cards*", ".claude/workflows/rescore.js", "factory/status/**"]
-enforcer = [
-  "tool:factory/agent/report_cards_v2.py",
-  "tool:factory/agent/report_cards_adjust.py",
-  "check:report-card-points",
-  "test:factory/audit/tests/test_report_cards_v2.py::Verify::test_a_point_with_a_scaled_block_fails_on_any_card",
-  "test:factory/audit/tests/test_report_cards_adjust.py::Points::test_a_hand_written_point_without_provenance_fails",
-  "tool:factory/agent/report_cards_cadence.py",
-  "test:factory/audit/tests/test_report_cards_cadence.py::SameDay::test_a_record_moves_the_headline_and_replaces_the_drops_of_the_cards_it_measured",
-  "test:factory/audit/tests/test_report_cards_record.py::Record::test_a_dip_inside_its_letter_is_recorded_with_no_drop",
-  "test:factory/audit/tests/test_report_cards_cadence.py::SameDay::test_a_partial_or_off_main_run_changes_nothing",
-  "test:factory/audit/tests/test_report_cards_cadence.py::SameDay::test_another_cards_entry_is_untouched",
-  "test:factory/audit/tests/test_report_cards_cadence.py::SameDay::test_record_refreshes_the_cache_it_is_given_for_a_commit_on_main",
-  "test:factory/audit/tests/test_report_cards_cadence.py::SameDay::test_a_dirty_tree_at_the_tip_changes_nothing_and_says_why_in_one_line",
-  "test:factory/audit/tests/test_report_cards_cadence.py::OffMainRealTree::test_an_edited_or_untracked_file_does_not_count_and_an_ignored_one_does",
-  "tool:factory/agent/report_cards_code.py",
-  "test:factory/audit/tests/test_report_cards_code.py::CodeCard::test_the_card_is_the_grade_point_on_ten_points_with_nothing_added_or_taken_off",
-  "test:factory/audit/tests/test_report_cards_adjust.py::Points::test_grandfathered_history_before_the_rule_passes",
-  "test:factory/audit/tests/test_report_cards_adjust.py::Points::test_a_new_point_back_dated_before_the_rule_fails",
-  "test:factory/audit/tests/test_report_cards_adjust.py::Points::test_a_hand_written_adjust_point_fails_verify_on_any_card",
-  "test:factory/audit/tests/test_report_cards_adjust.py::Points::test_measure_never_reads_agent_answers_under_any_ux_rubric",
-  "test:factory/audit/tests/test_workflows_rescore.py::Rescore::test_no_agent_judges_a_card_and_record_writes_every_point",
-  "judgment",
-]
-why = "report_cards_v2.py verify and the report-card-points check stop a hand-written or scaled card point; nothing stops an agent hand-writing a status field on the portal"
-motive = "owner (D1221-e3ce)"
-gap = "the label on a metric change is written by hand in the wiki history; no check reads that one was written"
 
 [[withdrawn]]
 id = "R5"
@@ -714,3 +681,10 @@ date = "2026-12-15"
 withdrawn = "2026-12-22"
 text = "After a merge the layout computer deploy waits for main's checks, the test computer never waits, and the website waits only for code or data changes."
 why = "retired by the owner (D1222-1659): a Pi or Windows deploy waits for main's checks and the website deploys itself once main is green after a merge that changes it; the how-to text (deploy skill, docs/hosts/DEPLOY.md) holds both"
+
+[[withdrawn]]
+id = "R64"
+date = "2026-12-14"
+withdrawn = "2026-12-24"
+text = "Measured only: report cards and the status page show what a script measured, with no agent judgment, lift, floor or hand-written status."
+why = "retired by the owner (D1224-86e7: report cards scrapped for now): the scoring code, its check and its workflow are deleted, so nothing is left to enforce; the portal shows the last recorded scores, which never change"

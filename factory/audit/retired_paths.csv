@@ -28,9 +28,6 @@ tools/hartlib/tests/test_waybill_inventory.py,ops/lib/hartops/tests/test_waybill
 tools/hartlib/tests/test_sts_rows.py,ops/lib/hartops/tests/test_sts_rows.py,H1 2026-12-12
 tools/hartlib/tests/test_spot_waybills.py,ops/lib/hartops/tests/test_spot_waybills.py,H1 2026-12-12
 tools/hartlib/tests/test_roads.py,ops/lib/hartops/tests/test_roads.py,H1 2026-12-12
-factory/agent/report_cards.py,factory/agent/report_cards_code.py,S1-Fc 2026-12-12
-factory/agent/report_cards_measure.py,factory/agent/report_cards_code.py,S1-Fc 2026-12-12
-factory/audit/tests/test_report_cards.py,factory/audit/tests/test_report_cards_code.py,S1-Fc 2026-12-12
 factory/audit/check_layout_facts.py,jmri/build/schematic/check_layout_facts.py,S1-Fa 2026-12-12
 factory/audit/check_layout_runner.py,jmri/build/schematic/check_layout_runner.py,S1-Fa 2026-12-12
 factory/audit/layout_facts_base.py,jmri/build/schematic/layout_facts_base.py,S1-Fa 2026-12-12

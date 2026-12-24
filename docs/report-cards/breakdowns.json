@@ -1,0 +1,1348 @@
+{
+ "ax": {
+  "areas": [
+   {
+    "area": "Shipping and merging",
+    "grade": "A+",
+    "measures": [
+     {
+      "key": "lane_first_time_share",
+      "name": "Lane first time share",
+      "points": 9.399999999999999,
+      "shown": "94.0%",
+      "table": [
+       [
+        1,
+        10
+       ],
+       [
+        0.9,
+        9
+       ],
+       [
+        0.75,
+        8
+       ],
+       [
+        0.5,
+        6
+       ]
+      ],
+      "target": "100.0%",
+      "value": 0.94
+     },
+     {
+      "key": "refused_per_100_lands",
+      "name": "Refused per 100 lands",
+      "points": 9.75669099756691,
+      "shown": "0.487",
+      "table": [
+       [
+        0,
+        10
+       ],
+       [
+        2,
+        9
+       ],
+       [
+        5,
+        8
+       ],
+       [
+        15,
+        6
+       ]
+      ],
+      "target": "0",
+      "value": 0.48661800486618007
+     },
+     {
+      "key": "main_red_open",
+      "name": "Main red open",
+      "points": 10.0,
+      "shown": "0",
+      "table": [
+       [
+        0,
+        10
+       ],
+       [
+        1,
+        6
+       ],
+       [
+        2,
+        4
+       ]
+      ],
+      "target": "0",
+      "value": 0.0
+     },
+     {
+      "key": "main_red_recurrences",
+      "name": "Main red recurrences",
+      "points": 10.0,
+      "shown": "0",
+      "table": [
+       [
+        0,
+        10
+       ],
+       [
+        1,
+        5
+       ],
+       [
+        2,
+        2
+       ]
+      ],
+      "target": "0",
+      "value": 0.0
+     },
+     {
+      "key": "allowed_on_retry_share",
+      "name": "Allowed on retry share",
+      "points": 10.0,
+      "shown": "0.0%",
+      "table": [
+       [
+        0,
+        10
+       ],
+       [
+        0.05,
+        9
+       ],
+       [
+        0.15,
+        7.5
+       ],
+       [
+        0.3,
+        5
+       ]
+      ],
+      "target": "0.0%",
+      "value": 0.0
+     }
+    ],
+    "score": 9.831338199513382,
+    "weight": 1.0
+   },
+   {
+    "area": "Housekeeping",
+    "grade": "A-",
+    "measures": [
+     {
+      "key": "worktree_leftovers",
+      "name": "Worktree leftovers",
+      "points": 5.666666666666667,
+      "shown": "5",
+      "table": [
+       [
+        0,
+        10
+       ],
+       [
+        1,
+        9
+       ],
+       [
+        3,
+        7
+       ],
+       [
+        6,
+        5
+       ]
+      ],
+      "target": "0",
+      "value": 5.0
+     },
+     {
+      "key": "progress_leftovers",
+      "name": "Progress leftovers",
+      "points": 9.666666666666666,
+      "shown": "1",
+      "table": [
+       [
+        0,
+        10
+       ],
+       [
+        3,
+        9
+       ],
+       [
+        10,
+        7
+       ]
+      ],
+      "target": "0",
+      "value": 1.0
+     },
+     {
+      "key": "stale_rows",
+      "name": "Stale rows",
+      "points": 10.0,
+      "shown": "0",
+      "table": [
+       [
+        0,
+        10
+       ],
+       [
+        1,
+        9
+       ],
+       [
+        3,
+        7
+       ],
+       [
+        6,
+        5
+       ]
+      ],
+      "target": "0",
+      "value": 0.0
+     },
+     {
+      "key": "passed_etas",
+      "name": "Passed etas",
+      "points": 10.0,
+      "shown": "0",
+      "table": [
+       [
+        0,
+        10
+       ],
+       [
+        1,
+        9
+       ],
+       [
+        3,
+        7
+       ],
+       [
+        6,
+        5
+       ]
+      ],
+      "target": "0",
+      "value": 0.0
+     },
+     {
+      "key": "questions_unprompted",
+      "name": "Questions unprompted",
+      "points": 10.0,
+      "shown": "0",
+      "table": [
+       [
+        0,
+        10
+       ],
+       [
+        1,
+        8
+       ],
+       [
+        3,
+        5
+       ]
+      ],
+      "target": "0",
+      "value": 0.0
+     }
+    ],
+    "score": 9.066666666666666,
+    "weight": 1.0
+   },
+   {
+    "area": "CI feedback",
+    "grade": "A+",
+    "measures": [
+     {
+      "key": "ci_median_green_minutes",
+      "name": "Ci median green minutes",
+      "points": 9.770833333333334,
+      "shown": "3.5",
+      "table": [
+       [
+        3,
+        10
+       ],
+       [
+        5,
+        9
+       ],
+       [
+        10,
+        7.5
+       ],
+       [
+        20,
+        5
+       ]
+      ],
+      "target": "3",
+      "value": 3.4583333333333335
+     }
+    ],
+    "score": 9.770833333333334,
+    "weight": 1.0
+   }
+  ],
+  "incomplete": [],
+  "letter": "A",
+  "raw": 9.556279399837793,
+  "value": 9.556279399837793
+ },
+ "code": {
+  "areas": [
+   {
+    "area": "Line-weighted grade",
+    "grade": "A+",
+    "measures": [
+     {
+      "key": "code_grade_point",
+      "name": "Code grade point",
+      "points": 9.76,
+      "shown": "3.9",
+      "table": [
+       [
+        0,
+        0
+       ],
+       [
+        4,
+        10
+       ]
+      ],
+      "target": "4",
+      "value": 3.904
+     }
+    ],
+    "score": 9.76,
+    "weight": 1.0
+   }
+  ],
+  "incomplete": [],
+  "letter": "A+",
+  "raw": 9.76,
+  "value": 9.76
+ },
+ "data": {
+  "areas": [
+   {
+    "area": "1 Catalogue",
+    "grade": "A+",
+    "measures": [
+     {
+      "key": "catalogue_master_exists_share",
+      "name": "Catalogue master exists share",
+      "points": 10.0,
+      "shown": "100.0%",
+      "table": [
+       [
+        1,
+        10
+       ],
+       [
+        0.9,
+        8
+       ],
+       [
+        0.7,
+        5
+       ]
+      ],
+      "target": "100.0%",
+      "value": 1.0
+     }
+    ],
+    "score": 10.0,
+    "weight": 1.0
+   },
+   {
+    "area": "2 Sidecars and schemas",
+    "grade": "A+",
+    "measures": [
+     {
+      "key": "csv_masters_with_sidecar_share",
+      "name": "Csv masters with sidecar share",
+      "points": 8.91891891891892,
+      "shown": "94.6%",
+      "table": [
+       [
+        1,
+        10
+       ],
+       [
+        0.9,
+        8
+       ],
+       [
+        0.7,
+        5
+       ]
+      ],
+      "target": "100.0%",
+      "value": 0.9459459459459459
+     },
+     {
+      "key": "json_masters_checked_share",
+      "name": "Json masters checked share",
+      "points": 10.0,
+      "shown": "100.0%",
+      "table": [
+       [
+        1,
+        10
+       ],
+       [
+        0.9,
+        8
+       ],
+       [
+        0.7,
+        5
+       ]
+      ],
+      "target": "100.0%",
+      "value": 1.0
+     },
+     {
+      "key": "sidecars_pass_share",
+      "name": "Sidecars pass share",
+      "points": 10.0,
+      "shown": "100.0%",
+      "table": [
+       [
+        1,
+        10
+       ],
+       [
+        0.95,
+        7
+       ],
+       [
+        0.8,
+        3
+       ]
+      ],
+      "target": "100.0%",
+      "value": 1.0
+     }
+    ],
+    "score": 9.63963963963964,
+    "weight": 1.0
+   },
+   {
+    "area": "3 Stable keys",
+    "grade": "A+",
+    "measures": [
+     {
+      "key": "kinds_with_key_share",
+      "name": "Kinds with key share",
+      "points": 10.0,
+      "shown": "100.0%",
+      "table": [
+       [
+        1,
+        10
+       ],
+       [
+        0.9,
+        8
+       ],
+       [
+        0.7,
+        5
+       ]
+      ],
+      "target": "100.0%",
+      "value": 1.0
+     },
+     {
+      "key": "retired_key_problems",
+      "name": "Retired key problems",
+      "points": 10.0,
+      "shown": "0",
+      "table": [
+       [
+        0,
+        10
+       ],
+       [
+        1,
+        8
+       ],
+       [
+        5,
+        5
+       ]
+      ],
+      "target": "0",
+      "value": 0.0
+     }
+    ],
+    "score": 10.0,
+    "weight": 1.0
+   },
+   {
+    "area": "4 Drift",
+    "grade": "A+",
+    "measures": [
+     {
+      "key": "drift_clean_share",
+      "name": "Drift clean share",
+      "points": 10.0,
+      "shown": "100.0%",
+      "table": [
+       [
+        1,
+        10
+       ],
+       [
+        0.9,
+        9
+       ],
+       [
+        0.75,
+        7.5
+       ],
+       [
+        0.5,
+        5
+       ]
+      ],
+      "target": "100.0%",
+      "value": 1.0
+     }
+    ],
+    "score": 10.0,
+    "weight": 1.0
+   },
+   {
+    "area": "5 No spreadsheet as an input",
+    "grade": "A-",
+    "measures": [
+     {
+      "key": "spreadsheet_readers",
+      "name": "Spreadsheet readers",
+      "points": 9.0,
+      "shown": "1",
+      "table": [
+       [
+        0,
+        10
+       ],
+       [
+        1,
+        9
+       ],
+       [
+        3,
+        7
+       ],
+       [
+        6,
+        5
+       ]
+      ],
+      "target": "0",
+      "value": 1.0
+     }
+    ],
+    "score": 9.0,
+    "weight": 1.0
+   }
+  ],
+  "incomplete": [],
+  "letter": "A+",
+  "raw": 9.727927927927928,
+  "value": 9.727927927927928
+ },
+ "project": {
+  "areas": [
+   {
+    "area": "Workflow",
+    "grade": "A+",
+    "measures": [
+     {
+      "key": "ci_fail_share",
+      "name": "Ci fail share",
+      "points": 9.534883720930232,
+      "shown": "2.3%",
+      "table": [
+       [
+        0,
+        10
+       ],
+       [
+        0.05,
+        9
+       ],
+       [
+        0.15,
+        7.5
+       ],
+       [
+        0.3,
+        5
+       ]
+      ],
+      "target": "0.0%",
+      "value": 0.023255813953488372
+     },
+     {
+      "key": "ci_median_green_minutes",
+      "name": "Ci median green minutes",
+      "points": 9.770833333333334,
+      "shown": "3.5",
+      "table": [
+       [
+        3,
+        10
+       ],
+       [
+        5,
+        9
+       ],
+       [
+        10,
+        7.5
+       ],
+       [
+        20,
+        5
+       ]
+      ],
+      "target": "3",
+      "value": 3.4583333333333335
+     },
+     {
+      "key": "reverts_per_100_merges",
+      "name": "Reverts per 100 merges",
+      "points": 10.0,
+      "shown": "0",
+      "table": [
+       [
+        0,
+        10
+       ],
+       [
+        1,
+        9
+       ],
+       [
+        3,
+        8
+       ],
+       [
+        10,
+        5
+       ]
+      ],
+      "target": "0",
+      "value": 0.0
+     }
+    ],
+    "score": 9.76857235142119,
+    "weight": 1.0
+   },
+   {
+    "area": "Subagents",
+    "grade": "B+",
+    "measures": [
+     {
+      "key": "general_purpose_share",
+      "name": "General purpose share",
+      "points": 9.802083333333334,
+      "shown": "12.0%",
+      "table": [
+       [
+        0.1,
+        10
+       ],
+       [
+        0.2,
+        9
+       ],
+       [
+        0.35,
+        8
+       ],
+       [
+        0.5,
+        7
+       ]
+      ],
+      "target": "10.0%",
+      "value": 0.11979166666666667
+     },
+     {
+      "key": "stops_per_100_launches",
+      "name": "Stops per 100 launches",
+      "points": 8.024305555555555,
+      "shown": "3.0",
+      "table": [
+       [
+        0,
+        10
+       ],
+       [
+        1,
+        9
+       ],
+       [
+        3,
+        8
+       ],
+       [
+        10,
+        5
+       ]
+      ],
+      "target": "0",
+      "value": 2.951388888888889
+     }
+    ],
+    "score": 8.913194444444445,
+    "weight": 1.0
+   },
+   {
+    "area": "Privacy and security",
+    "grade": "A",
+    "measures": [
+     {
+      "key": "dependabot_open_alerts",
+      "name": "Dependabot open alerts",
+      "points": 10.0,
+      "shown": "0",
+      "table": [
+       [
+        0,
+        10
+       ],
+       [
+        1,
+        9
+       ],
+       [
+        3,
+        8
+       ],
+       [
+        8,
+        6
+       ]
+      ],
+      "target": "0",
+      "value": 0.0
+     },
+     {
+      "key": "secret_scanning_open_alerts",
+      "name": "Secret scanning open alerts",
+      "points": 10.0,
+      "shown": "0",
+      "table": [
+       [
+        0,
+        10
+       ],
+       [
+        1,
+        6
+       ]
+      ],
+      "target": "0",
+      "value": 0.0
+     },
+     {
+      "key": "codeql_high_alerts",
+      "name": "Codeql high alerts",
+      "points": 6.0,
+      "shown": "1",
+      "table": [
+       [
+        0,
+        10
+       ],
+       [
+        1,
+        6
+       ],
+       [
+        2,
+        4
+       ],
+       [
+        4,
+        2
+       ]
+      ],
+      "target": "0",
+      "value": 1.0
+     },
+     {
+      "key": "codeql_other_alerts",
+      "name": "Codeql other alerts",
+      "points": 10.0,
+      "shown": "0",
+      "table": [
+       [
+        0,
+        10
+       ],
+       [
+        3,
+        9
+       ],
+       [
+        10,
+        7
+       ]
+      ],
+      "target": "0",
+      "value": 0.0
+     },
+     {
+      "key": "passkey_checks_failed",
+      "name": "Passkey checks failed",
+      "points": 10.0,
+      "shown": "0",
+      "table": [
+       [
+        0,
+        10
+       ],
+       [
+        1,
+        4
+       ]
+      ],
+      "target": "0",
+      "value": 0.0
+     },
+     {
+      "key": "passkey_repo_checks_failed",
+      "name": "Passkey repo checks failed",
+      "points": 10.0,
+      "shown": "0",
+      "table": [
+       [
+        0,
+        10
+       ],
+       [
+        1,
+        4
+       ]
+      ],
+      "target": "0",
+      "value": 0.0
+     },
+     {
+      "key": "actions_unpinned",
+      "name": "Actions unpinned",
+      "points": 10.0,
+      "shown": "0",
+      "table": [
+       [
+        0,
+        10
+       ],
+       [
+        1,
+        8
+       ],
+       [
+        3,
+        6
+       ]
+      ],
+      "target": "0",
+      "value": 0.0
+     },
+     {
+      "key": "private_text_fails",
+      "name": "Private text fails",
+      "points": 10.0,
+      "shown": "0",
+      "table": [
+       [
+        0,
+        10
+       ],
+       [
+        1,
+        4
+       ]
+      ],
+      "target": "0",
+      "value": 0.0
+     },
+     {
+      "key": "private_hosts_fails",
+      "name": "Private hosts fails",
+      "points": 10.0,
+      "shown": "0",
+      "table": [
+       [
+        0,
+        10
+       ],
+       [
+        1,
+        4
+       ]
+      ],
+      "target": "0",
+      "value": 0.0
+     }
+    ],
+    "score": 9.555555555555555,
+    "weight": 1.0
+   },
+   {
+    "area": "Reusable seams",
+    "grade": "C+",
+    "measures": [
+     {
+      "key": "boundary_baseline_rows",
+      "name": "Boundary baseline rows",
+      "points": 8.316666666666666,
+      "shown": "141",
+      "table": [
+       [
+        40,
+        10
+       ],
+       [
+        100,
+        9
+       ],
+       [
+        160,
+        8
+       ],
+       [
+        248,
+        6
+       ]
+      ],
+      "target": "40",
+      "value": 141.0
+     },
+     {
+      "key": "foreign_test_lines",
+      "name": "Foreign test lines",
+      "points": 7.1010558069381595,
+      "shown": "5192",
+      "table": [
+       [
+        0,
+        10
+       ],
+       [
+        1500,
+        9
+       ],
+       [
+        4000,
+        8
+       ],
+       [
+        6652,
+        6
+       ]
+      ],
+      "target": "0",
+      "value": 5192.0
+     }
+    ],
+    "score": 7.708861236802413,
+    "weight": 1.0
+   },
+   {
+    "area": "Lean factory",
+    "grade": "C+",
+    "measures": [
+     {
+      "key": "factory_unreached_files",
+      "name": "Factory unreached files",
+      "points": 9.0,
+      "shown": "1",
+      "table": [
+       [
+        0,
+        10
+       ],
+       [
+        1,
+        9
+       ],
+       [
+        3,
+        7
+       ],
+       [
+        6,
+        5
+       ]
+      ],
+      "target": "0",
+      "value": 1.0
+     },
+     {
+      "key": "factory_helper_copies",
+      "name": "Factory helper copies",
+      "points": 7.5,
+      "shown": "5",
+      "table": [
+       [
+        0,
+        10
+       ],
+       [
+        2,
+        9
+       ],
+       [
+        4,
+        8
+       ],
+       [
+        8,
+        6
+       ]
+      ],
+      "target": "0",
+      "value": 5.0
+     },
+     {
+      "key": "factory_path_edits",
+      "name": "Factory path edits",
+      "points": 6.6,
+      "shown": "6",
+      "table": [
+       [
+        0,
+        10
+       ],
+       [
+        2,
+        9
+       ],
+       [
+        5,
+        7
+       ],
+       [
+        10,
+        5
+       ]
+      ],
+      "target": "0",
+      "value": 6.0
+     }
+    ],
+    "score": 7.7,
+    "weight": 1.0
+   }
+  ],
+  "incomplete": [],
+  "letter": "B+",
+  "raw": 8.72923671764472,
+  "value": 8.72923671764472
+ },
+ "ux": {
+  "areas": [
+   {
+    "area": "Navigation and wayfinding",
+    "grade": "A+",
+    "measures": [
+     {
+      "key": "ux_navigation",
+      "name": "Ux navigation",
+      "points": 10.0,
+      "shown": "10",
+      "table": [
+       [
+        0,
+        0
+       ],
+       [
+        10,
+        10
+       ]
+      ],
+      "target": "10",
+      "value": 10.0
+     }
+    ],
+    "score": 10.0,
+    "weight": 1.0
+   },
+   {
+    "area": "Layout and readability",
+    "grade": "A",
+    "measures": [
+     {
+      "key": "ux_layout",
+      "name": "Ux layout",
+      "points": 9.5,
+      "shown": "9.5",
+      "table": [
+       [
+        0,
+        0
+       ],
+       [
+        10,
+        10
+       ]
+      ],
+      "target": "10",
+      "value": 9.5
+     }
+    ],
+    "score": 9.5,
+    "weight": 1.0
+   },
+   {
+    "area": "Mobile",
+    "grade": "A+",
+    "measures": [
+     {
+      "key": "ux_mobile",
+      "name": "Ux mobile",
+      "points": 10.0,
+      "shown": "10",
+      "table": [
+       [
+        0,
+        0
+       ],
+       [
+        10,
+        10
+       ]
+      ],
+      "target": "10",
+      "value": 10.0
+     }
+    ],
+    "score": 10.0,
+    "weight": 1.0
+   },
+   {
+    "area": "Accessibility",
+    "grade": "A+",
+    "measures": [
+     {
+      "key": "ux_accessibility",
+      "name": "Ux accessibility",
+      "points": 10.0,
+      "shown": "10",
+      "table": [
+       [
+        0,
+        0
+       ],
+       [
+        10,
+        10
+       ]
+      ],
+      "target": "10",
+      "value": 10.0
+     }
+    ],
+    "score": 10.0,
+    "weight": 1.0
+   },
+   {
+    "area": "Clarity for a first-time reader",
+    "grade": "A+",
+    "measures": [
+     {
+      "key": "ux_clarity",
+      "name": "Ux clarity",
+      "points": 10.0,
+      "shown": "10",
+      "table": [
+       [
+        0,
+        0
+       ],
+       [
+        10,
+        10
+       ]
+      ],
+      "target": "10",
+      "value": 10.0
+     }
+    ],
+    "score": 10.0,
+    "weight": 1.0
+   },
+   {
+    "area": "Consistency across pages",
+    "grade": "A+",
+    "measures": [
+     {
+      "key": "ux_consistency",
+      "name": "Ux consistency",
+      "points": 10.0,
+      "shown": "10",
+      "table": [
+       [
+        0,
+        0
+       ],
+       [
+        10,
+        10
+       ]
+      ],
+      "target": "10",
+      "value": 10.0
+     }
+    ],
+    "score": 10.0,
+    "weight": 1.0
+   },
+   {
+    "area": "Weight and speed",
+    "grade": "A",
+    "measures": [
+     {
+      "key": "ux_weight",
+      "name": "Ux weight",
+      "points": 9.5,
+      "shown": "9.5",
+      "table": [
+       [
+        0,
+        0
+       ],
+       [
+        10,
+        10
+       ]
+      ],
+      "target": "10",
+      "value": 9.5
+     }
+    ],
+    "score": 9.5,
+    "weight": 1.0
+   },
+   {
+    "area": "Links and errors",
+    "grade": "A+",
+    "measures": [
+     {
+      "key": "ux_links",
+      "name": "Ux links",
+      "points": 10.0,
+      "shown": "10",
+      "table": [
+       [
+        0,
+        0
+       ],
+       [
+        10,
+        10
+       ]
+      ],
+      "target": "10",
+      "value": 10.0
+     }
+    ],
+    "score": 10.0,
+    "weight": 1.0
+   },
+   {
+    "area": "Facts sourced",
+    "grade": "B+",
+    "measures": [
+     {
+      "key": "content_answered_share",
+      "name": "Content answered share",
+      "points": 8.763779527559054,
+      "shown": "86.5%",
+      "table": [
+       [
+        1,
+        10
+       ],
+       [
+        0.9,
+        9
+       ],
+       [
+        0.75,
+        8
+       ],
+       [
+        0.5,
+        6
+       ]
+      ],
+      "target": "100.0%",
+      "value": 0.8645669291338581
+     }
+    ],
+    "score": 8.763779527559054,
+    "weight": 1.0
+   },
+   {
+    "area": "Value to readers",
+    "grade": "A",
+    "measures": [
+     {
+      "key": "audience_answered_share",
+      "name": "Audience answered share",
+      "points": 9.375,
+      "shown": "93.8%",
+      "table": [
+       [
+        1,
+        10
+       ],
+       [
+        0.9,
+        9
+       ],
+       [
+        0.75,
+        8
+       ],
+       [
+        0.5,
+        6
+       ]
+      ],
+      "target": "100.0%",
+      "value": 0.9375
+     }
+    ],
+    "score": 9.375,
+    "weight": 1.0
+   }
+  ],
+  "incomplete": [],
+  "letter": "A+",
+  "raw": 9.713877952755904,
+  "value": 9.713877952755904
+ }
+}

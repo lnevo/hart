@@ -374,7 +374,6 @@ links = [
   { to = "factory/agent/land.py", label = "make land" },
   { to = "factory/agent/triage.py", label = "make triage" },
   { to = "factory/agent/housekeeping.py", label = "make housekeeping (cron, hourly)" },
-  { to = "factory/agent/report_cards_page.py", label = "dashboard skill" },
   { to = "tools/hosts/mac/mumble/mumble.sh", label = "remote dispatcher voice server" },
   { to = "tools/hosts/mac/mumble/desk_bridge.py", label = "desk radio bridge" },
 ]

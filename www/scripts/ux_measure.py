@@ -23,12 +23,12 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("www/scripts", "factory/agent")
-import report_card_measures  # noqa: E402
 from hartlib.core import fingerprint  # noqa: E402
 import ux_cdp  # noqa: E402
 import ux_facts  # noqa: E402
 import ux_page_cache  # noqa: E402
 import ux_pages  # noqa: E402
+import ux_slices  # noqa: E402
 import ux_strict  # noqa: E402
 import ux_timing  # noqa: E402
 from ux_page import AGENT, CACHE, PROBE, UxError, axe_source, measure_page  # noqa: E402
@@ -38,7 +38,7 @@ SCRIPTS = REPO / "www/scripts"
 RUBRIC = REPO / "factory/agent/ux_rubric.toml"
 VERSIONS = {"ux-1": RUBRIC, **{f"ux-{n}": REPO / f"factory/agent/ux_rubric_{n}.toml" for n in range(2, 7)}}
 PREFIX = {"ux-1": "ux", "ux-2": "ux2", "ux-3": "ux3", "ux-4": "ux4", "ux-5": "ux5", "ux-6": "ux6"}
-# why: the Website UX card is scored with ux-6 (report_cards_v2.toml); ux-1 to ux-5 (ux_rubric_5.toml) stay runnable
+# why: the Website UX card's last rubric was ux-6; ux-1 to ux-5 (ux_rubric_5.toml) stay runnable
 DEFAULT = "ux-6"
 HTTP_WORKERS = 8  # why: link checks are HTTP only; --workers sizes the Chrome tabs
 BASE = "https://www.hartrailroad.com"
@@ -363,11 +363,9 @@ def slice_pages(commit: str, base: str, rubric: Mapping[str, Any]) -> dict[int, 
 def slice_plan(commit: str, base: str, rubric: Mapping[str, Any]) -> tuple[dict[int, list[str]], dict[int, list[str]]]:
     # why: the slices' pages on the sitemap, and per slice the names parked off it; a name never in www/ fails (LE-12b)
     try:
-        parsed = report_card_measures.load(commit)
-    except (report_card_measures.CardError, ValueError, KeyError) as err:
+        card_slices = ux_slices.load(commit)
+    except (ux_slices.SliceError, ValueError, KeyError) as err:
         raise UxError(str(err)) from err
-    if "ux" not in parsed:
-        raise UxError(parsed.get("ux_error", "no UX slices"))
     req = urllib.request.Request(base.rstrip("/") + "/sitemap.xml", headers={"User-Agent": AGENT})
     try:
         with urllib.request.urlopen(req, timeout=30) as r:
@@ -376,7 +374,7 @@ def slice_plan(commit: str, base: str, rubric: Mapping[str, Any]) -> tuple[dict[
         raise UxError(f"{base}/sitemap.xml: {err}") from err
     try:
         history = ux_pages.site_history(REPO, commit)
-        got = ux_pages.resolve(parsed["ux"]["slices"], paths, rubric.get("aliases", {}), history)
+        got = ux_pages.resolve(card_slices, paths, rubric.get("aliases", {}), history)
         live = got.live()
     except ValueError as err:
         raise UxError(f"{base}/sitemap.xml: {err}") from err
@@ -463,7 +461,7 @@ def run(args: argparse.Namespace, log: Callable[[str], None]) -> tuple[Path | No
     pages, site = measure_changed(every, args, rubric, log)
     pages, dark = dark_pass(pages, args, rubric, log)
     key = fingerprint.key(json.dumps([code_version(), args.base, every, site]))[:10]
-    # why: report_cards_v2_measures.ux reads the newest run of the card's rubric by its prefix, so each rubric has its own
+    # why: each rubric has its own file prefix, so a run of one is not taken for a run of another
     out_path = CACHE / f"{PREFIX[version]}-{commit[:12]}-{key}.json"
     measured = {p: d for p, d in pages.items() if "error" not in d}
     linked = links_of(measured, args, rubric)

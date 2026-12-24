@@ -729,21 +729,6 @@ inputs = [
 quiet_inputs = [".claude/hooks/*.py", "**/tests/test_*.py", "tools/hosts/**", "jmri/build/schematic/*.py",
                 "wiki/decisions/ADR-*.md", "wiki/projects/*.md"]
 
-# R65 (owner D1214-b7ea): no agent judgement is a report card metric. verify scores every v2 point in scores.json
-# again from its kept measures and rubric, and fails on a point that is neither v2, a recorded one-off adjustment
-# (report_cards_adjust.py) nor one of the v1 points pinned as history on 2026-12-14 (report_cards_adjust.HISTORY).
-[[step]]
-name = "report-card-points"
-runner = "check"
-group = "static"
-cmd = ["python3", "factory/agent/report_cards_v2.py", "verify"]
-domain = "factory"
-label = "report_cards_v2 verify"
-desc = "Fails when a point in docs/report-cards/scores.json does not trace to a script or a recorded one-off adjustment (R65): a v2 point whose kept measures and rubric (docs/report-cards/measures/, docs/report-cards/rubrics/) do not give its value, a point with no v2 provenance that is not one of the v1 points pinned as history on 2026-12-14 (report_cards_adjust.HISTORY, each passing once), or an adjustment with no reason, a wrong sum, a from that is not its base point's value, a base that is not the last scripted point before it, or a rubric not kept."
-docs_only = true
-inputs = [{ path = "docs/report-cards/scores.json", label = "every point", side = "check" }]
-quiet_inputs = ["docs/report-cards/measures/*.json", "docs/report-cards/rubrics/*.toml"]
-
 # Every Markdown document under docs/ needs a summary line (see summarize() in the script).
 [[step]]
 name = "docs-index"

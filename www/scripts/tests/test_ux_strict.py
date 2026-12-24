@@ -437,7 +437,7 @@ class Runs(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path, result = self.run_with(page, {}, tmp)
             assert path is not None
-            # why: report_cards_v2_measures.ux reads the newest ux-*.json, which must stay a ux-1 run
+            # why: the newest ux-*.json must stay a ux-1 run
             self.assertTrue(path.name.startswith("ux2-"))
             self.assertEqual([], list(Path(tmp).glob("ux-*.json")))
         self.assertEqual("ux-2", result["rubric"])

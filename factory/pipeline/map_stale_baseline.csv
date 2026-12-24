@@ -12,7 +12,6 @@ cats/scripts/cats_turnout_io.py,jmri/layouts/hart/data/uss_board_plants.csv
 cats/scripts/install_ops_files.sh,jmri/layouts/hart/operations
 docs/benchwork/station_maps_3d/build.sh,docs/benchwork/station_maps_3d/stl
 docs/ops/session4/facts.py,jmri/layouts/hart/data/schematic/interlockings.csv
-factory/agent/report_cards_v2_measures.py,factory/agent/ux_content.toml
 factory/agent/triage.py,.claude/agents/finding-verifier.md
 factory/check.sh,docs/INDEX.md
 factory/check.sh,docs/wiring/lcos/lcos_signal_logic.csv
