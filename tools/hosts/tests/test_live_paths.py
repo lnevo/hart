@@ -180,7 +180,7 @@ class LivePaths(unittest.TestCase):
         self.assertFalse(live_paths.live("tools/hartlib/src/hartlib/layout/tests/test_x.py", listed))
         self.assertTrue(live_paths.live("tools/hartlib/src/hartlib/root.py", listed))
         self.assertTrue(live_paths.live("jmri/layouts/hart/output/tables.xml", listed))
-        self.assertFalse(live_paths.live("www/index.html", listed))
+        self.assertFalse(live_paths.live("tools/hosts/live_paths.py", listed))
 
 
 class RealList(unittest.TestCase):

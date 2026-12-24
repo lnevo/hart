@@ -35,7 +35,7 @@ Whoever merged reports how main's push run of `check.yml` for the merge commit e
 
 ## Waiting on a PR
 
-Sessions and leads wait with `make highball-wait PR=N`, started with Bash `run_in_background`, one per PR, so the session wakes once. Never write an until-loop, a Monitor script or `gh` polling for it. After `make highball` it returns 0 when the PR is merged and main's push run is green (the main checkout fast-forwarded, the website deployed), 1 when nothing merged, 4 when main is red, 5 when it could not watch to the end (`factory/mk/work.mk`). With none (a draft, or a PR landed by hand) it reads the PR itself, never faster than every 30 s, prints a line only when the state changes, and ends once with one last line: `#N merged <sha>` (exit 0), `#N closed unmerged` (1), `#N checks failed: <check>` (3), or `#N unwatched: ...` after 20 failed reads (5). `factory/agent/pr_watch.py` holds the no-job half.
+Sessions and leads wait with `make highball-wait PR=N`, started with Bash `run_in_background`, one per PR, so the session wakes once. Never write an until-loop, a Monitor script or `gh` polling for it. After `make highball` it returns 0 when the PR is merged and main's push run is green (the main checkout fast-forwarded, the website deployed), 1 when nothing merged, 4 when main is red, 5 when it could not watch to the end (`factory/mk/work.mk`, `factory/ship_merge.py`).
 
 ## Ratchets
 
@@ -43,13 +43,13 @@ The mypy ratchet and the hand-run habits and py-sizes checks (no CI step, D1222-
 
 ## No failed PRs
 
-A branch becomes a PR only after these pass on it, in order. A lane runs steps 1, 2 and 5 with one `make ready FILES=... MSG=... TITLE=... BODY_FILE=...` (`factory/agent/ready.py`), which stops at the first failure and reports the PR, the head and the remote log.
+A branch becomes a PR only after these pass on it, in order. A lane runs steps 1, 2 and 5 with one `make ready FILES=... MSG=... TITLE=... BODY_FILE=...` (`factory/ship.py`), which stops at the first failure and reports the PR, the head and the remote log.
 
 1. `git fetch`, merge `origin/main` when the rule above says so, then regenerate what the branch owns.
 2. The ratchets (`check_mypy.py`, `check_ruff.py`), the map checks (`build_pipeline_map.py --check`, `manifest.py check`) and the static jobs run in CI's guards and `check.sh`, not in `make ready` (owner 12-20 Q4). `make ready` itself runs only the public-text check. The lane fixes any rise CI reports; `make static` (about 20 s) is an optional local run.
 3. `git add` new files; a changed map source needs `make site-data` first.
 4. No local step: CI's `check` is the gate.
-5. Push without a PR, then the gate `make ready` prints in one line. When a changed path feeds a check step that reads a private file (`factory/ci/changed_kind.py --private`; today the AnyRail plan), the plan checks run on dev (`factory/agent/ready_private.py`, D1220-9fd5 A) and the PR opens only when they pass. To force the remote run (`REMOTE=1` on make ready is gone): run `make remote CMD="./factory/check.sh"` with the log saved, and open the PR only on ALL PASSED. Either way GitHub's check is the gate for a full change: the PR opens as a draft and leaves draft only once that check passes.
+5. Push without a PR, then the gate `make ready` prints in one line. When a changed path feeds a check step that reads a private file (`factory/ci/changed_kind.py --private`; today the AnyRail plan), the plan checks run on dev (`factory/ship_plan.py`, D1220-9fd5 A) and the PR opens only when they pass. To force the remote run (`REMOTE=1` on make ready is gone): run `make remote CMD="./factory/check.sh"` with the log saved, and open the PR only on ALL PASSED. Either way GitHub's check is the gate for a full change: the PR opens as a draft and leaves draft only once that check passes.
 6. `make highball PR=N` arms auto-merge, as above. A draft is marked ready (`gh pr ready N`) first; GitHub merges it only once `check` passes on its head. Merge `origin/main` again only on a conflict, then rerun 2 to 4.
 
 Dev and the remote box hold private files GitHub CI lacks (the AnyRail plan), so a pass there does not prove CI will pass: run plan-reading tests without the plan too.
