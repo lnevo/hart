@@ -97,7 +97,7 @@ VIEW = (
     "mergeCommit,statusCheckRollup,body,author,labels"
 )
 # why: .claude/workflows/lane.js's RISKY holds the same prefixes (test_land_review.py checks it).
-RISKY = "factory/agent/risky_paths.csv"
+RISKY = "factory/ci/risky_paths.csv"
 # why: a count before "finding" ("0 finding(s)", "3 findings"); "Reviewed: none" or "Reviewed: yes" does not count.
 REVIEWED = re.compile(r"^[ \t]*Reviewed:.*?\b\d+[ \t]+findings?\b.*$", re.I | re.M)
 # why: the REST list has no 100-file cap; a rename lists its old path too, so moving a file out of a prefix counts.

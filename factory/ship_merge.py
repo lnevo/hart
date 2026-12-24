@@ -16,7 +16,7 @@ from hartlib.core.paths import main_checkout  # noqa: E402
 from ship_base import PY, ShipError, gh, git, job_line, paths, run, say  # noqa: E402
 
 WORD = "highball"
-RISKY_CSV = "factory/agent/risky_paths.csv"
+RISKY_CSV = "factory/ci/risky_paths.csv"
 REVIEWED = re.compile(r"^[ \t]*Reviewed:.*?\b\d+[ \t]+findings?\b", re.I | re.M)
 BOTS = ("app/dependabot", "dependabot[bot]")
 FIX_TITLE = "Fixes main red:"

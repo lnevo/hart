@@ -258,7 +258,8 @@ def pages_loading(assets: set[str], pages: Iterable[str], show: Callable[[str], 
 
 
 def card_areas() -> dict[str, Any]:
-    return ux_measure.rubric_for(ux_measure.DEFAULT)["areas"]
+    areas: dict[str, Any] = ux_measure.rubric_for(ux_measure.DEFAULT)["areas"]
+    return areas
 
 
 def site_path(page: str) -> str:
@@ -376,7 +377,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"ux-changed: {line}")
     if failures:
         print(
-            f"ux-changed: a changed page got worse on the {ux_measure.DEFAULT} rules that read HTML (factory/agent/ux_changed.py):"
+            f"ux-changed: a changed page got worse on the {ux_measure.DEFAULT} rules that read HTML (factory/audit/ux_changed.py):"
         )
         print("\n".join(f"  {f}" for f in failures))
         return 1

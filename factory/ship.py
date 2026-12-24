@@ -320,7 +320,7 @@ def merge_up(repo: Path, branch: str) -> None:
 
 def checks(repo: Path, touched: set[str]) -> None:
     if any(p.startswith("www/") for p in touched):
-        ux = subprocess.run([PY, "factory/agent/ux_changed.py"], cwd=repo, capture_output=True, text=True)
+        ux = subprocess.run([PY, "factory/audit/ux_changed.py"], cwd=repo, capture_output=True, text=True)
         say(
             (ux.stdout.strip() or "ux changed pages: done")
             if ux.returncode == 0

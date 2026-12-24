@@ -56,7 +56,7 @@ export const meta = {
 // make ask (the repo's owner-question path, which the session puts to the owner with AskUserQuestion), recommended first.
 
 // Paths where a bug costs most (lane P-L16): the PR gets a high-effort review and a second review after fixes.
-// factory/agent/risky_paths.csv holds the same set with a reason per path (test_land_review.py checks they agree).
+// factory/ci/risky_paths.csv holds the same set with a reason per path (test_land_review.py checks they agree).
 // Lane F34 added the files a check reads its rules from, where a wrong edit weakens the check without failing it:
 //   factory/pipeline/map/                 domains.toml (who owns which path, what each domain publishes, free_reads) and
 //                                         the lane files whose write edges check_boundaries' writer-owns rule reads; a
@@ -64,12 +64,13 @@ export const meta = {
 //   factory/pipeline/domains.py           reads domains.toml for check_boundaries and build_pipeline_map.py --check
 //   factory/audit/boundaries_baseline.csv the crossings check_boundaries accepts; a row added there silences one
 //   factory/audit/boundary_writes.py      check_boundaries' writer-owns rule (not under the check_ prefix)
+//   factory/audit/ux_changed.py           the ux rules make ready runs on changed pages; a loosened rule lets a worse page through
 //   factory/pipeline/checks.toml          the steps factory/check.sh and CI run; a step taken out is a check gone
 //   factory/check.sh                      the check every PR and make ready runs
 const RISKY = ['.claude/hooks/', '.claude/agents/', '.github/', 'Makefile', 'factory/mk/', 'factory/agent/', 'factory/ci/', 'tools/hosts/',
   'tools/hartlib/', 'jmri/build/schematic/', 'www/scripts/deploy', 'jmri/', 'cats/', '.claude/settings.json',
   '.claude/workflows/', 'wiki/rulings.toml', 'factory/audit/check_', 'factory/status/', 'factory/pipeline/map/',
-  'factory/pipeline/domains.py', 'factory/audit/boundaries_baseline.csv', 'factory/audit/boundary_writes.py',
+  'factory/pipeline/domains.py', 'factory/audit/boundaries_baseline.csv', 'factory/audit/boundary_writes.py', 'factory/audit/ux_changed.py',
   'factory/pipeline/checks.toml', 'factory/check.sh']
 // The guards (tools/AGENTS.md, .claude/hooks/ and factory/ci/guards.sh): a PR that touches one gets the high review,
 // whatever the lane's review or risky field says.
