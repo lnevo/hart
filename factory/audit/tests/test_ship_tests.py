@@ -141,6 +141,8 @@ class PickCase(unittest.TestCase):
             ("unit-whole", True),
             ("unit-whole test_own", True),
             ("unit-pkg", True),
+            ("unit-whole skipped (no ops/hart-ops/.venv)", True),
+            ("unit-whole skipped", False),
             ("unit-other test_eta", False),
         ]:
             self.assertEqual(
@@ -154,8 +156,9 @@ class PickCase(unittest.TestCase):
             T.run_tests(self.repo, self.base)
         return out.getvalue()
 
-    def test_a_job_check_sh_skips_here_passes_with_a_skipped_line(self) -> None:
-        self.assertIn("named tests: not run; check.sh skips their job(s) in this checkout", self.run_eta(NO_JOB="1"))
+    def test_a_regex_that_matches_no_job_is_a_ship_error(self) -> None:
+        with self.assertRaisesRegex(T.ShipError, "(?s)named tests failed, so nothing was pushed.*no job to run"):
+            self.run_eta(NO_JOB="1")
 
     def test_the_wait_for_the_heavy_slot_prints_a_line(self) -> None:
         self.assertIn("named tests: capacity: all 1 heavy slot(s) taken; waiting (0 s)", self.run_eta())

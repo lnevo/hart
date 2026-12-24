@@ -16,7 +16,6 @@ FOLDERS = "factory/ci/unit_folders.csv"
 GENERIC = frozenset({"README.md", "__init__.py", "index.html"})
 TIMEOUT = 900
 FAILED = re.compile(r"^--- (.+) FAILED \(", re.M)
-NO_JOB = "--- no job to run: CHECK_ONLY="
 HEAVY = ("factory/agent/capacity.py", "heavy", "--")
 TAKEN = "named tests: heavy slot taken"
 GRACE = 30
@@ -98,7 +97,7 @@ def only(tests: list[str], jobs: dict[str, str]) -> tuple[str, list[str]]:
         else:
             by_job.setdefault(job, set()).add(p.stem)
     parts = [
-        f"^{ere(j)}( (.*[ (])?({'|'.join(ere(s) for s in sorted(stems))})([ .)].*)?)?$"
+        f"^{ere(j)}( (.*[ (])?({'|'.join(ere(s) for s in sorted(stems))})([ .)].*)?| skipped \\(.*\\))?$"
         for j, stems in sorted(by_job.items())
     ]
     return "|".join(parts), lost
@@ -125,9 +124,6 @@ def run_tests(repo: Path, base: str) -> None:
     out, code = run_check(repo, env)
     seconds = time.monotonic() - began
     say(f"named tests: {len(tests)} test file(s) name {len(named)} changed file(s); {seconds:.0f} s")
-    if code == 1 and NO_JOB in out and not FAILED.search(out):
-        say("named tests: not run; check.sh skips their job(s) in this checkout")
-        return
     if code != 0:
         failed = FAILED.findall(out) or ["(no job named; the output's end is below)"]
         raise ShipError(
