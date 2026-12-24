@@ -1954,9 +1954,19 @@ label = "bgjob.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/bgjob.py"
-desc = "make ready BG=1 and make panels BG=1: runs the job in a session of its own (log, PID and result in ~/.cache/hart/jobs/<job>-<folder>.*) and returns, for runs past an agent shell's 600 s limit; make ready-wait and make panels-wait print the log's end and exit with the job's code. Only those two jobs and their options; the subagent guard reads its line as make ready's."
+desc = "make ready BG=1: runs the job in a session of its own (log, PID and result in ~/.cache/hart/jobs/<job>-<folder>.*) and returns, for runs past an agent shell's 600 s limit; make ready-wait prints the log's end and exits with the job's code. Only make ready and make panels and their options (make panels itself now goes through factory/repo/panels_job.py); the subagent guard reads its line as make ready's."
 links = [
   { to = "factory/agent/ready.py", label = "make ready BG=1" },
+]
+
+[[node]]
+id = "factory/repo/panels_job.py"
+label = "panels_job.py"
+kind = "generator"
+status = "live"
+path = "factory/repo/panels_job.py"
+desc = "make panels and make panels BG=1, make panels-wait: runs capacity.py heavy over build_panels.sh (CHECK=1 adds --check and --remote-ok, so the Windows box may run it) in the foreground, or in a session of its own with log, PID and result in ~/.cache/hart/jobs/panels-<folder>.* (the files bgjob.py wrote), and the wait prints the log's end and exits with the job's code."
+links = [
   { to = "jmri/build/schematic/build_panels.sh", label = "make panels" },
 ]
 
@@ -2218,11 +2228,11 @@ path = "factory/agent/triage_gate.py"
 desc = "The start gate of one triage.py run (lane LE-6): SessionCap.admit holds the run's thread lock and the start lock shared across runs (~/.cache/hart/triage/start.lock) for one start. A run whose wait budget (HART_TRIAGE_MAX_WAIT, default 1800 s) is spent gives up at once; the shared lock is polled without blocking, and the cap wait polls while the Claude count is at the cap or capacity has no light slot. Both charge their seconds to the budget and never sleep past what is left, so neither the waiting nor the held lock outlasts the budget. Verifying time is not charged; a budget of 0 or less tries the lock and the cap once each. Tests: factory/audit/tests/test_triage_gate.py."
 
 [[node]]
-id = "factory/agent/repo_python.py"
+id = "factory/repo/repo_python.py"
 label = "repo_python.py"
 kind = "generator"
 status = "live"
-path = "factory/agent/repo_python.py"
+path = "factory/repo/repo_python.py"
 desc = "The repo's Python (lane RP-L1). make venv: builds or updates ~/.cache/hart/venv-<version> (HART_VENV overrides) with python<version> -m venv, <version> from .python-version, and installs requirements.txt with the ruff and mypy pins; a venv of another version is rebuilt. `check`, the first step of make ready, make land and make check, run under the Makefile's $(PY): that Python is the .python-version version and every requirements.txt pin is installed at its version (importlib.metadata, no network); a failure is one line ending 'run make venv', exit 1. make venv also links factory/bin/hart-python into ~/.local/bin when that folder is on PATH (otherwise it names the folder to add), and `check` notes a hart-python missing from PATH without failing (lane RP-L5)."
 links = [
   { to = "factory/check.sh", label = "checks the Python before make check" },

@@ -3,11 +3,11 @@
 .PHONY: panels desks panelpro-test docs-index site-data publications submodules
 
 panels:  ## Rebuild every panel drawn from the schematic, in order (CHECK=1 only checks, on Windows when the Mac is busy, as make test); holds a heavy slot; BG=1 runs it in the background (make panels-wait for the result)
-	$(PY) factory/agent/bgjob.py $(if $(filter 1 yes true,$(value BG)),start,run) panels $(if $(filter 1 yes true,$(value CHECK)),--check)
+	$(PY) factory/repo/panels_job.py $(if $(filter 1 yes true,$(value BG)),start,run) $(if $(filter 1 yes true,$(value CHECK)),--check)
 
 .PHONY: panels-wait
 panels-wait:  ## Wait for this checkout's make panels BG=1 job; prints its log's end and exits with its code
-	@$(PY) factory/agent/bgjob.py wait panels
+	@$(PY) factory/repo/panels_job.py wait
 
 wiring-freeze:  ## Freeze a main or upper control point's wiring into wiring.csv once it is wired: make wiring-freeze CP="CP 107"
 	$(PY) jmri/build/schematic/freeze_wiring.py --cp $(call sh_arg,CP)

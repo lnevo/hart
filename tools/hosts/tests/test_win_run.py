@@ -344,7 +344,7 @@ class WinRunVenv(unittest.TestCase):
         want = hashlib.sha256(b"mypy==1.0\n").hexdigest()
         self.assertEqual(want, self.stamp.read_text().strip())
         self.assertIn(
-            f"factory/agent/repo_python.py venv --venv {self.tmp}/home/.cache/hart/venv-3.15", self.uv_log.read_text()
+            f"factory/repo/repo_python.py venv --venv {self.tmp}/home/.cache/hart/venv-3.15", self.uv_log.read_text()
         )
         (self.wt / "requirements.txt").write_text("mypy==2.0\n")
         self.assertEqual(0, self.run_block().returncode)

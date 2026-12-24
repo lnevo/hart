@@ -4,7 +4,7 @@
 
 # why: Homebrew installs python@<version> without linking python<version> onto PATH when another version is linked
 venv:  ## Build or update the repo's Python: HART_VENV (default ~/.cache/hart/venv-<version>) at the version in .python-version, with requirements.txt and the ruff and mypy pins (PyMuPDF is installed with --no-deps); make ready, land and check refuse a Python that does not match
-	@boot=$$(command -v 'python$(PY_VERSION)' || command -v '/opt/homebrew/opt/python@$(PY_VERSION)/bin/python$(PY_VERSION)') || { echo 'make venv: python$(PY_VERSION) (the version in .python-version) is not on PATH or in /opt/homebrew/opt/python@$(PY_VERSION)/bin: brew install python@$(PY_VERSION)' >&2; exit 1; }; "$$boot" factory/agent/repo_python.py venv --venv $(call sh_quote,$(HART_VENV))
+	@boot=$$(command -v 'python$(PY_VERSION)' || command -v '/opt/homebrew/opt/python@$(PY_VERSION)/bin/python$(PY_VERSION)') || { echo 'make venv: python$(PY_VERSION) (the version in .python-version) is not on PATH or in /opt/homebrew/opt/python@$(PY_VERSION)/bin: brew install python@$(PY_VERSION)' >&2; exit 1; }; "$$boot" factory/repo/repo_python.py venv --venv $(call sh_quote,$(HART_VENV))
 
 check:  ## Run every repo check
 	@$(py_guard)

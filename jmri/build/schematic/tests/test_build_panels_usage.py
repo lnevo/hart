@@ -19,7 +19,7 @@ SCRIPT = "jmri/build/schematic/build_panels.sh"
 
 class BuildPanelsUsage(unittest.TestCase):
     def test_the_script_is_executable(self) -> None:
-        # why: make panels runs it by path through factory/agent/bgjob.py, not through bash
+        # why: make panels runs it by path through factory/repo/panels_job.py, not through bash
         self.assertTrue(os.access(ROOT / SCRIPT, os.X_OK))
 
     def test_an_unknown_argument_prints_usage_and_runs_no_step(self) -> None:

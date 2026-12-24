@@ -18,8 +18,8 @@ endif
 HART_VENV ?= $(HOME)/.cache/hart/venv-$(PY_VERSION)
 PY ?= $(if $(wildcard $(HART_VENV)/bin/python),$(HART_VENV)/bin/python,python$(PY_VERSION))
 export PY
-# py_guard: the first step of make ready, make land and make check (factory/agent/repo_python.py check).
-py_guard = command -v '$(PY)' >/dev/null 2>&1 || { echo 'repo python is $(PY), not found, want $(PY_VERSION): run make venv' >&2; exit 1; }; '$(PY)' factory/agent/repo_python.py check
+# py_guard: the first step of make ready, make land and make check (factory/repo/repo_python.py check).
+py_guard = command -v '$(PY)' >/dev/null 2>&1 || { echo 'repo python is $(PY), not found, want $(PY_VERSION): run make venv' >&2; exit 1; }; '$(PY)' factory/repo/repo_python.py check
 # Caller values (NAME=value on the command line) reach a recipe's shell only through these helpers or the environment
 # ("$$NAME"), never pasted as raw text (factory/audit/tests/test_makefile_quoting.py).
 # why: $(value V) so make expands no $(shell ...) or other reference inside a value; a newline becomes a space, since

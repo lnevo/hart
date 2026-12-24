@@ -311,10 +311,10 @@ class Makefile(unittest.TestCase):
     def test_bg_runs_ready_and_panels_through_bgjob(self) -> None:
         self.assertIn("factory/agent/bgjob.py start ready --escaped", self.dry("ready", "BG=1", "TITLE=t"))
         self.assertIn("factory/agent/ready.py --escaped", self.dry("ready", "TITLE=t"))
-        self.assertIn("factory/agent/bgjob.py start panels --check", self.dry("panels", "BG=1", "CHECK=1"))
-        self.assertIn("factory/agent/bgjob.py run panels", self.dry("panels"))
+        self.assertIn("factory/repo/panels_job.py start --check", self.dry("panels", "BG=1", "CHECK=1"))
+        self.assertIn("factory/repo/panels_job.py run", self.dry("panels"))
         self.assertIn("factory/agent/bgjob.py wait ready", self.dry("ready-wait"))
-        self.assertIn("factory/agent/bgjob.py wait panels", self.dry("panels-wait"))
+        self.assertIn("factory/repo/panels_job.py wait", self.dry("panels-wait"))
 
 
 if __name__ == "__main__":
