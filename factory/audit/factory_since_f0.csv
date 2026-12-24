@@ -3,7 +3,6 @@ path,lines_at_f0,lines_now,project,reason
 .claude/hooks/hook_git.py,0,13,repo-trim,"F1a #2376: Factory helpers: one git(), main_checkout() and PR-list reader per side"
 .claude/hooks/subagent_git.py,416,467,pipeline-clarity,"AX-3 #2228: Fewer false guard blocks, round 2 (AX-3)"
 .claude/hooks/worktree_sweep.py,550,566,clean-merges,CM-3 #2364: make land resyncs a clean merge; merge drivers; ADR-042
-factory/agent/agent_outcomes.py,352,382,process-followups,F6 #2216: make ready: Lane P0 line on page-only and takeover PRs; outcomes keyed by project; F11 #2230: Report cards: recent figure beside windowed measures (F11)
 factory/agent/capacity.py,573,595,process-followups,"F33 #2336: capacity: count busy Claude sessions against the ceiling, not idle ones; F15 #2295: make capacity HOST=mac waits for the Mac heavy slot; brief line on remote test runs"
 factory/agent/claude_busy.py,0,112,process-followups,"F33 #2336: capacity: count busy Claude sessions against the ceiling, not idle ones"
 factory/agent/csv_rows_merge.py,0,82,clean-merges,CM-3 #2364: make land resyncs a clean merge; merge drivers; ADR-042

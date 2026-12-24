@@ -882,8 +882,6 @@ status = "live"
 path = ".claude/hooks/block_log.py"
 desc = "Shared by main_guard, edit_guard and subagent_guard: a rule blocks only when guards.json has a row for its id (an unlisted id prints one line and passes; an unreadable registry blocks); the refusal message (BLOCKED [rule id] command, why, Do instead, a variant note; a repeat of the rule in the session within 10 minutes leads with a line saying to stop) and one JSONL line per refused command (time, hook, rule id, session, the first 1000 characters of the command with secrets redacted) in ~/.cache/hart/hooks/blocks.jsonl."
 links = [
-  { to = "factory/agent/friction.py", label = "block log" },
-  { to = "factory/agent/agent_outcomes.py", label = "block log" },
 ]
 
 [[node]]
@@ -1087,9 +1085,8 @@ label = "project_close.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/project_close.py"
-desc = "make close-project PROJECT=<slug>, in a worktree (lane S-L17): sets the page's Status line to done (a done line is kept as written), removes the Lead line under it, and logs a project done event, which ends every ETA of the project in lanes.open_etas. eta.late_lines also skips a project whose page's Status is done. A page not yet done closes only with a ## Retro section: What worked with a bullet, and What to fix with bullets that each name a lane id, a PR (#N) or none (owner, 2026-12-09; R42). Without one it prints agent_outcomes for the project's span (from the day git added the page, or the last 7 days) and a template, and changes nothing."
+desc = "make close-project PROJECT=<slug>, in a worktree (lane S-L17): sets the page's Status line to done (a done line is kept as written), removes the Lead line under it, and logs a project done event, which ends every ETA of the project in lanes.open_etas. eta.late_lines also skips a project whose page's Status is done. A page not yet done closes only with a ## Retro section: What worked with a bullet, and What to fix with bullets that each name a lane id, a PR (#N) or none (owner, 2026-12-09; R42). Without one it prints a template and changes nothing."
 links = [
-  { to = "factory/agent/agent_outcomes.py", label = "outcomes for the retro" },
   { to = "factory/agent/events.py", label = "project done event" },
   { to = "factory/agent/lanes.py", label = "open_etas ends the ETAs" },
 ]
@@ -1614,36 +1611,6 @@ links = [
 ]
 
 [[node]]
-id = "factory/agent/friction.py"
-label = "friction.py"
-kind = "generator"
-status = "live"
-path = "factory/agent/friction.py"
-desc = "Read-only: per-day counts of hook blocks, land jobs that ended refused, main red or unwatched, and subagents stopped at their turn limit, from the hooks' block log, the land results and the session transcripts; --json for the dashboard skill. Each block is sorted from the transcripts: false when, among its next 10 calls within 15 minutes, the same agent ran every part of the blocked command in a call the hooks let through (each word of the part, and no more words than its $ or backtick words can fill) or edited the blocked file, so the block stopped nothing; real when a part never ran (the agent dropped or replaced it, or stopped); unknown when no transcript holds the call."
-links = [
-  { to = "factory/agent/agent_outcomes.py", label = "block log and turn-limit readers" },
-]
-
-[[node]]
-id = "factory/agent/agent_outcomes.py"
-label = "agent_outcomes.py"
-kind = "generator"
-status = "live"
-path = "factory/agent/agent_outcomes.py"
-desc = "Lane P-L18, read-only: the agent-experience card's outcomes over the last 7 days. Land success from gh pr list (PRs whose Lane line names a lane, read as lanes.py reads it, closed in the window: merged, closed unmerged, re-landed as the first merge on a lane after one of its PRs closed unmerged or a merged revert PR named it, and lanes in a series with more than one merge); guard blocks per hook and rule from the block log, each sorted real or false by what the agent did next (friction.py, from the transcripts), else by its command's shape (block_split.py), else not sorted, or from a test, with false blocks per day; review findings and the share finding-verifier confirmed, from the Reviewed: lines of merged PRs (a line with findings and no verdict count is listed as unparsed); turn-limit stops from the transcripts. A source that fails goes under not_measured. The v2 ax card runs it with --json."
-
-[[node]]
-id = "factory/agent/block_split.py"
-label = "block_split.py"
-kind = "generator"
-status = "live"
-path = "factory/agent/block_split.py"
-desc = "Read-only: reads the guard block log (~/.cache/hart/hooks/blocks.jsonl) and counts lines per hook and rule; a line from a test session (no UUID) counts as a test, any other is unknown until the transcripts sort it (friction.py). The hand-kept command shapes (block_shapes.csv) were retired by the guard cut (DESIGN.md section 2): the repeat share per guard in agent_outcomes.py (the same rule blocking the same session again within 10 minutes) replaced them."
-links = [
-  { to = "factory/agent/agent_outcomes.py", label = "block rows" },
-]
-
-[[node]]
 id = "factory/agent/housekeeping.py"
 label = "housekeeping.py"
 kind = "generator"
@@ -1696,7 +1663,7 @@ label = "owner_notify.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/owner_notify.py"
-desc = "Owner alarms (lane P-L29, then decision 5 of housekeeping-rest, HK-L5): nothing goes to GitHub; the Owner notices issue and its workflow are retired. check (make housekeeping, hourly; DRY=1 names them only) raises three alarms, each once per key as a `notice` event: main's check failed twice in a row (gh run list, cancelled runs skipped; once per streak), the status portal stale (the minute build's stamp ~/.cache/hart/status/last-build.json, which after_build writes, older than 10 minutes on two readings 10 minutes apart: one stale reading can be a Mac wake), and a worktree the sweep kept over 24 hours (worktrees_kept, from the sweep report housekeeping saved within the last 3 hours; key worktree-kept:<folder>:<since>; the text names the folder, never a local path). hook, run by the owner_questions UserPromptSubmit hook, shows each alarm raised in the last day once per session as plain lines. Guard repeats are not alarms (block_split counts them on the card); a lane past its ETA goes to its coordinator through eta.py's nudge; an owner question is asked by decisions.py's hook. A fourth alarm, pr-unlanded:<N>, is raised by pr_unlanded.py sweep at session start; still_holds drops it through pr_owner.still_unlanded (a land result or a later open-PR list, no GitHub call)."
+desc = "Owner alarms (lane P-L29, then decision 5 of housekeeping-rest, HK-L5): nothing goes to GitHub; the Owner notices issue and its workflow are retired. check (make housekeeping, hourly; DRY=1 names them only) raises three alarms, each once per key as a `notice` event: main's check failed twice in a row (gh run list, cancelled runs skipped; once per streak), the status portal stale (the minute build's stamp ~/.cache/hart/status/last-build.json, which after_build writes, older than 10 minutes on two readings 10 minutes apart: one stale reading can be a Mac wake), and a worktree the sweep kept over 24 hours (worktrees_kept, from the sweep report housekeeping saved within the last 3 hours; key worktree-kept:<folder>:<since>; the text names the folder, never a local path). hook, run by the owner_questions UserPromptSubmit hook, shows each alarm raised in the last day once per session as plain lines. Guard repeats are not alarms; a lane past its ETA goes to its coordinator through eta.py's nudge; an owner question is asked by decisions.py's hook. A fourth alarm, pr-unlanded:<N>, is raised by pr_unlanded.py sweep at session start; still_holds drops it through pr_owner.still_unlanded (a land result or a later open-PR list, no GitHub call)."
 links = [
   { to = "factory/agent/events.py", label = "notice events" },
 ]
