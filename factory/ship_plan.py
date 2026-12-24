@@ -10,7 +10,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import timing_rows
-from ship_base import PY, ShipError, run, say
+from ship_base import MAKE_VARS, PY, ShipError, run, say
 
 # why: the jobs come from changed_kind's private boxes, never a list kept here
 JOBS = (
@@ -25,6 +25,11 @@ PLAN_SKIP = re.compile(r"""@unittest\.skipUnless\(\s*[\w.]+\.exists\(\),\s*"the 
 # why: two jobs exit 0 without the plan file and only say so; a skip is a failure here (no silent pass)
 SKIPPED_JOB = re.compile(r"\bSKIPPED\b|no plan file")
 SKIPPED_TEST = re.compile(r"\.\.\. skipped ['\"].*\bplan\b")  # why: unittest -v prints the reason's repr
+
+
+def clean_env(**extra: str) -> dict[str, str]:
+    # why: make puts its command-line values in the environment; check.sh and CI do not have them
+    return {**{k: v for k, v in os.environ.items() if k not in MAKE_VARS}, **extra}
 
 
 def lines(text: str) -> list[str]:
@@ -42,8 +47,7 @@ def job_argv(name: str, words: list[str]) -> list[str]:
 
 
 def steps(repo: Path) -> list[tuple[str, list[str], re.Pattern[str]]]:
-    env = {**os.environ, "PYTHONPATH": str(repo / "factory/ci")}
-    names = lines(run(repo, *JOBS, env=env))
+    names = lines(run(repo, *JOBS, env=clean_env(PYTHONPATH=str(repo / "factory/ci"))))
     if not names:
         raise ShipError("plan checks: changed_kind names no job that reads a private file")
     found = {w[0]: w[1:] for w in map(shlex.split, lines(run(repo, *JOB_LINES)))}
@@ -65,15 +69,15 @@ def why_not(repo: Path, name: str, argv: list[str], skipped: re.Pattern[str]) ->
     # why: '' when the step passed; SCHEMATIC_REQUIRED=1 makes a missing plugin a failure, not a skip
     try:
         done = subprocess.run(
-            argv, cwd=repo, capture_output=True, text=True, env={**os.environ, "SCHEMATIC_REQUIRED": "1"}, timeout=900
+            argv, cwd=repo, capture_output=True, text=True, env=clean_env(SCHEMATIC_REQUIRED="1"), timeout=900
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
         return f"{name}: did not finish: {exc}"
-    out = (done.stdout + done.stderr).strip()[-3000:]
+    out = (done.stdout + done.stderr).strip()
     if done.returncode != 0:
-        return f"{name} failed ({done.returncode}):\n{out}"
-    hit = skipped.search(out)
-    return f"{name} skipped a check ({hit.group(0)!r}): is the plan file on this Mac?\n{out}" if hit else ""
+        return f"{name} failed ({done.returncode}):\n{out[-3000:]}"
+    hit = skipped.search(out)  # why: the whole output, not its tail: a skip line can be early in a long -v run
+    return f"{name} skipped a check ({hit.group(0)!r}): is the plan file on this Mac?\n{out[-3000:]}" if hit else ""
 
 
 def plan_checks(repo: Path, init: Callable[[], None]) -> None:
