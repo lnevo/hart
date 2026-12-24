@@ -170,7 +170,7 @@ RULES = {
     ),
     "subagent-land": Rule(
         "A subagent, named or not, never lands a PR: its lead is the one lander (R81).",
-        "report `ready #N <head>` to your lead, which runs make land",
+        "report `ready #N <head>` to your lead, which runs make highball",
     ),
 }
 GUARD = Guard("main_guard", RULES | private_paths.RULES)
