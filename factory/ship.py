@@ -24,9 +24,10 @@ sys.path[:0] = [str(p / "tools/hartlib/src") for p in HERE.parents if (p / "tool
 sys.path.insert(0, str(HERE / "pipeline"))
 sys.path.insert(0, str(HERE))
 from hartlib.core.paths import main_checkout  # noqa: E402
-import timing_rows  # noqa: E402
 import ship_merge  # noqa: E402
 import ship_plan  # noqa: E402
+import ship_rows  # noqa: E402
+import ship_tidy  # noqa: E402
 from ship_base import PY, ShipError, gh, git, job_line, paths, run, say  # noqa: E402,F401
 
 HOPS_PY = "ops/hart-ops/.venv/bin/python"  # check.sh's {python}: pypdf for the PDFs is in this venv only
@@ -74,8 +75,7 @@ MIRRORS = ("media", "ops/car-cards", "ops/hart-ops/.venv")
 SUBMODULES = ("external/model-railroad-skills",)
 
 
-def step(name: str):
-    return timing_rows.timed("ready", name)
+step = ship_rows.step
 
 
 def init_submodule(path: Path, main: Path, rel: str) -> None:
@@ -294,9 +294,9 @@ def merge(repo: Path, ref: str) -> None:
     if done.returncode != 0:
         files = paths(repo, "diff", "--name-only", "--diff-filter=U")
         subprocess.run(["git", "merge", "--abort"], cwd=repo, capture_output=True)
-        raise ShipError(
-            f"merging {ref} failed and was aborted; conflicts in: {' '.join(files) or done.stdout + done.stderr}"
-        )
+        text = f"merging {ref} failed and was aborted; conflicts in: {' '.join(files) or done.stdout + done.stderr}"
+        ship_rows.friction(repo, f"make ready: {text}", "ready", ref)
+        raise ShipError(text)
 
 
 def behind(repo: Path, ref: str) -> bool:
@@ -315,19 +315,22 @@ def merge_up(repo: Path, branch: str) -> None:
             merge(repo, tip)
     if behind(repo, "origin/main"):
         say("merging origin/main (the branch is behind it)")
-        merge(repo, "origin/main")
+        with ship_rows.sub("merge-main"):
+            merge(repo, "origin/main")
 
 
 def checks(repo: Path, touched: set[str]) -> None:
     if any(p.startswith("www/") for p in touched):
-        ux = subprocess.run([PY, "factory/audit/ux_changed.py"], cwd=repo, capture_output=True, text=True)
+        with ship_rows.sub("ux-changed-pages"):
+            ux = subprocess.run([PY, "factory/audit/ux_changed.py"], cwd=repo, capture_output=True, text=True)
         say(
             (ux.stdout.strip() or "ux changed pages: done")
             if ux.returncode == 0
             else f"warning: ux changed pages failed; GitHub's check will fail too:\n{(ux.stdout + ux.stderr).strip()[-2000:]}"
         )
     if (repo / HOPS_PY).is_file():
-        say("public text: " + (run(repo, HOPS_PY, "factory/audit/check_public_text.py") or "passed"))
+        with ship_rows.sub("public-text"):
+            say("public text: " + (run(repo, HOPS_PY, "factory/audit/check_public_text.py") or "passed"))
     else:
         say(f"public text: skipped, {HOPS_PY} is missing here")
 
@@ -335,7 +338,8 @@ def checks(repo: Path, touched: set[str]) -> None:
 def gate(repo: Path, base: str, touched: set[str]) -> tuple[str, bool]:
     # why: returns (pr kind, draft); a change that feeds a private-reads check runs the plan checks first
     if (repo / "factory/pipeline/snapshot_golden.py").is_file():
-        say(run(repo, *GOLDEN_GATE, base) or "golden contract: ok")
+        with ship_rows.sub("golden"):
+            say(run(repo, *GOLDEN_GATE, base) or "golden contract: ok")
     kind = run(repo, "make", "-s", "pr-kind")
     process = [p for p in touched if p.startswith(PROCESS_DIRS) and not p.endswith((".md", ".txt"))]
     if kind.startswith(("docs", "light")) and not process:
@@ -472,6 +476,19 @@ def drop_body_file(repo: Path, name: str) -> None:
 
 
 def ready(repo: Path, args: argparse.Namespace) -> None:
+    ship_rows.begin_run()
+    try:
+        ship_steps(repo, args)
+    except Exception as exc:
+        ship_rows.ready_event(repo, exc)
+        raise
+    else:
+        ship_rows.ready_event(repo, None)
+    finally:
+        ship_rows.end_run()
+
+
+def ship_steps(repo: Path, args: argparse.Namespace) -> None:
     with step("start"):
         begun = begin(repo, args)
     with step("commit"):
@@ -491,11 +508,12 @@ def ready(repo: Path, args: argparse.Namespace) -> None:
         push(repo, begun.target)
     with step("pr"):
         number, url = open_or_update(repo, begun.view, begun.target, head, begun.text._replace(kind=kind, draft=draft))
+        ship_rows.pr_row(number, repo.name)
     drop_body_file(repo, args.body_file)
     say(f"PR #{number} {url}{' (draft)' if draft else ''}")
     say(f"head {head}")
     say(f"ready #{number} {head}")
-    job_line(number)
+    job_line(number, title=begun.text.title)
 
 
 def open_or_update(repo: Path, view: dict, branch: str, head: str, t: Text) -> tuple[int, str]:
@@ -601,6 +619,9 @@ def start_merge(repo: Path, pr: int, branch: str, record: Path) -> int:
         return 0
     if found := paths(repo, "diff", "--name-only", "--diff-filter=U"):
         record.write_text(json.dumps(digests(repo, found)))
+        ship_rows.friction(
+            repo, f"make sync-main: merge of {upstream} stopped on {len(found)} file(s)", "sync-main", upstream
+        )
         say(f"merge of {upstream} stopped on {len(found)} conflicted file(s):\n  " + "\n  ".join(found))
         say("edit them, then run make sync-main2 CONTINUE=1 (or ABORT=1 to give up the merge)")
         return 1
@@ -631,6 +652,8 @@ def main(argv: list[str] | None = None) -> int:
     wt = sub.add_parser("wt2", usage="make wt2 TOPIC=<topic> [AGENT=claude]  (no PROJECT, LANE, WHAT or PATHS)")
     wt.add_argument("topic")
     wt.add_argument("--agent", default="claude")
+    sub.add_parser("rm", usage="make wt-rm2 WT=<path or folder>").add_argument("target")
+    sub.add_parser("sweep", usage="make wt-sweep2")
     rd = sub.add_parser(
         "ready2", usage="make ready2 TITLE=... BODY_FILE=... [FILES=] [MSG=|MSG_FILE=] [PR=N] [REPLACE_BODY=1]"
     )
@@ -647,7 +670,13 @@ def main(argv: list[str] | None = None) -> int:
                 setattr(args, k, re.sub(r"\\([\\n])", lambda m: "\n" if m.group(1) == "n" else "\\", v))
     try:
         if args.cmd == "wt2":
-            say(str(make_worktree(args.topic, args.agent)))
+            with ship_rows.wt_row(args.topic):
+                path = make_worktree(args.topic, args.agent)
+            say(str(path))
+        elif args.cmd == "rm":
+            say(ship_tidy.rm(Path.cwd(), args.target))
+        elif args.cmd == "sweep":
+            ship_tidy.say_all(ship_tidy.sweep(Path.cwd()))
         elif args.cmd == "ready2":
             ready(Path.cwd(), args)
         else:

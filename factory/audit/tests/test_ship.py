@@ -55,7 +55,12 @@ class ShipCase(unittest.TestCase):
         (shim / "gh").chmod(0o755)
         self.view = root / "view.json"
         self.view.write_text("")
-        env = {"PATH": f"{shim}:{os.environ['PATH']}", "GH_VIEW": str(self.view), "HART_STEP_TIMINGS_LOG": ""}
+        env = {
+            "PATH": f"{shim}:{os.environ['PATH']}",
+            "GH_VIEW": str(self.view),
+            "HART_STEP_TIMINGS_LOG": "",
+            "HART_EVENTS_DIR": "off",
+        }
         patch = unittest.mock.patch.dict(os.environ, env)
         patch.start()
         for name in (SHIP.SESSION_ENV, SHIP.ATTRIBUTION_ENV):

@@ -2108,13 +2108,15 @@ label = "ship.py"
 kind = "generator"
 status = "live"
 path = "factory/ship.py"
-desc = "make wt2 and make ready2, a small ship script beside make wt and make ready (plan: SHIP.md step A). wt2 adds .claude/worktrees/<topic> on agent/<agent>/<topic> from origin/main, links the mirrors, checks out the check submodule and prints the path. sync-main2 merges origin/main (or PR N's branch) into the worktree, stops on conflicts, CONTINUE=1 commits, ABORT=1 gives up. ready2 refuses the main checkout, a branch not agent/claude/*, a finished PR and a private name, stages named files, merges origin/main, runs public text, the golden contract and the portal check, pushes plain, opens or updates the PR through gh, writes one timing row a step (runner ready) and sets the job row to review. It calls ux_changed.py and capacity.py heavy by path; it imports nothing from factory/agent/."
+desc = "make wt2 and make ready2, a small ship script beside make wt and make ready (plan: SHIP.md step A). wt2 adds .claude/worktrees/<topic> on agent/<agent>/<topic> from origin/main, links the mirrors, checks out the check submodule and prints the path. sync-main2 merges origin/main (or PR N's branch) into the worktree, stops on conflicts, CONTINUE=1 commits, ABORT=1 gives up. ready2 refuses the main checkout, a branch not agent/claude/*, a finished PR and a private name, stages named files, merges origin/main, runs public text, the golden contract and the portal check, pushes plain, opens or updates the PR through gh, writes one timing row a step (runner ready) and sets the job row to review. It calls ux_changed.py and capacity.py heavy by path, and events.py and golden_warm.py by path; it imports nothing from factory/agent/."
 links = [
   { to = "factory/pipeline/timing_rows.py", label = "step rows" },
   { to = "factory/jobs.py", label = "job row" },
   { to = "factory/ship_base.py", label = "shared helpers" },
   { to = "factory/ship_merge.py", label = "merge commands" },
   { to = "factory/ship_plan.py", label = "plan checks" },
+  { to = "factory/ship_rows.py", label = "status rows" },
+  { to = "factory/ship_tidy.py", label = "worktree removal" },
 ]
 
 [[node]]
@@ -2126,6 +2128,29 @@ path = "factory/ship_base.py"
 desc = "What ship.py and ship_merge.py share: ShipError, git and gh calls (gh only for the PR, run and read-only API calls they need; a PR merge only with --auto --merge --match-head-commit and never --admin or --squash) and the job row writer (jobs.py set)."
 links = [
   { to = "factory/jobs.py", label = "job row" },
+]
+
+[[node]]
+id = "factory/ship_rows.py"
+label = "ship_rows.py"
+kind = "generator"
+status = "live"
+path = "factory/ship_rows.py"
+desc = "The rows ship.py writes for /status/work and /admin build-times: the ready event of each run (passed or failed, by events.py by path), a conflict friction line (events/friction/DAY.jsonl), the wt created row, the ready-step sub-rows (public-text, golden, merge-main, ux-changed-pages), the pr row detail (pr, attempt, pushes, first), the land landed row highball-wait writes, and the run id (HART_RUN_ID, HART_RUN_WAITS) that joins wait rows to a run."
+links = [
+  { to = "factory/pipeline/timing_rows.py", label = "step rows" },
+  { to = "factory/agent/events.py", label = "ready event, by path" },
+]
+
+[[node]]
+id = "factory/ship_tidy.py"
+label = "ship_tidy.py"
+kind = "generator"
+status = "live"
+path = "factory/ship_tidy.py"
+desc = "Worktree removal for ship.py (make wt-rm2, make wt-sweep2) and the steps highball-wait runs after a merge: rm refuses an open PR, changes, a lock, a running process and the current folder, and saves unpushed commits under refs/rescue/ first; sweep removes merged, idle, clean, unlocked worktrees only. Also the submodule pin update and the golden warm start (golden_warm.py, by path)."
+links = [
+  { to = "factory/agent/golden_warm.py", label = "golden warm, by path" },
 ]
 
 [[node]]
