@@ -2,9 +2,8 @@
 """Remove agent worktrees whose PR is merged, or that hold nothing beyond origin/main, at session start. At session
 start and after every Bash call it links the mirrors into a worktree (mirror_lines).
 
-Calls factory/agent/worktrees.py sweep, keeping the session's working and project directories. A merge done
-on GitHub is caught at the next session start. The sweep also covers the worktrees of the checked-out submodules
-(agent/* branches only). The sweep runs under TIMEOUT (keep it below the hook's own 60 s in
+Calls factory/ship.py sweep from the session's working directory, which the sweep keeps. A merge done
+on GitHub is caught at the next session start. The sweep runs under TIMEOUT (keep it below the hook's own 60 s in
 .claude/settings.json); no removal starts and no submodule is looked at after BUDGET, which leaves each removal TIMEOUT - BUDGET seconds, so a long
 backlog waits for the next sweep, or `make housekeeping`, instead of being cut off mid-delete. At session start it
 starts factory/repo/orient.py --short (claims and worktrees in progress, no network) and factory/agent/lanes.py status
@@ -51,7 +50,7 @@ UNLANDED_SCRIPT = "factory/agent/pr_unlanded.py"
 UNLANDED_TIMEOUT = 20  # why: it runs beside the sweep, so the hook's total stays under 60 s
 UNLANDED_GH_TIMEOUT = 8
 MIRROR_SCRIPT = "factory/agent/worktree_mirrors.py"
-WORKTREES_SCRIPT = "factory/agent/worktrees.py"
+WORKTREES_SCRIPT = "factory/ship.py"
 SESSION_SCRIPT = "factory/agent/session_line.py"
 OWED_SCRIPT = "factory/agent/owed.py"
 LOG = ".claude/logs/worktree-sweep.log"  # the last sweep's full lines (gitignored), overwritten each run
@@ -456,7 +455,8 @@ def sweep_lines(project: str, cwd: str) -> Lines:
         return Lines([], [])
     try:
         done = subprocess.run(
-            [sys.executable, str(script), "sweep", "--keep", cwd, "--keep", project, "--budget", str(BUDGET)],
+            [sys.executable, str(script), "sweep", "--budget", str(BUDGET)],
+            cwd=cwd if os.path.isdir(cwd) else project,
             capture_output=True,
             text=True,
             timeout=TIMEOUT,

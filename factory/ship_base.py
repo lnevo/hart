@@ -71,10 +71,13 @@ def gh_allowed(args: tuple[str, ...]) -> bool:
     return (kind, sub) in GH_ALLOWED | {("run", "list")}
 
 
-def gh(repo: Path, *args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
+def gh(repo: Path, *args: str, check: bool = True, timeout: float | None = None) -> subprocess.CompletedProcess[str]:
     if not gh_allowed(args):
         raise ShipError(f"ship.py does not run this gh call: {' '.join(args)}")
-    done = subprocess.run(["gh", *args], cwd=repo, capture_output=True, text=True)
+    try:
+        done = subprocess.run(["gh", *args], cwd=repo, capture_output=True, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired:  # why: the session-start sweep must not hang on one slow GitHub call
+        done = subprocess.CompletedProcess(["gh", *args], 124, "", f"gh timed out after {timeout} s")
     if check and done.returncode != 0:
         raise ShipError(f"gh {' '.join(args[:2])} failed:\n{done.stdout}{done.stderr}")
     return done
