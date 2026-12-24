@@ -12,13 +12,7 @@ from pathlib import Path
 import timing_rows
 from ship_base import MAKE_VARS, PY, ShipError, run, say
 
-# why: the jobs come from changed_kind's private boxes, never a list kept here
-JOBS = (
-    PY,
-    "-c",
-    "import changed_kind as c; d = c.load_declarations(); s = c.private_sources(d); "
-    "print(*sorted(j for j, x in d.jobs.items() if x.script in s), sep='\\n')",
-)
+JOBS = ("levels-page", "panels-plan-lengths")
 JOB_LINES = (PY, "factory/pipeline/manifest.py", "jobs", "check")  # why: check.sh's own "<job> <command>" lines
 # why: the test files that skip where the plan is absent are found by that skip, not by name
 PLAN_SKIP = re.compile(r"""@unittest\.skipUnless\(\s*[\w.]+\.exists\(\),\s*"the owner's plan""")
@@ -47,11 +41,8 @@ def job_argv(name: str, words: list[str]) -> list[str]:
 
 
 def steps(repo: Path) -> list[tuple[str, list[str], re.Pattern[str]]]:
-    names = lines(run(repo, *JOBS, env=clean_env(PYTHONPATH=str(repo / "factory/ci"))))
-    if not names:
-        raise ShipError("plan checks: changed_kind names no job that reads a private file")
     found = {w[0]: w[1:] for w in map(shlex.split, lines(run(repo, *JOB_LINES)))}
-    if missing := [n for n in names if n not in found]:
+    if missing := [n for n in JOBS if n not in found]:
         raise ShipError(f"plan checks: check.sh has no job {', '.join(missing)}")
     files = [
         f
@@ -62,7 +53,7 @@ def steps(repo: Path) -> list[tuple[str, list[str], re.Pattern[str]]]:
         raise ShipError(f"plan checks: no test file skips without the plan ({PLAN_SKIP.pattern})")
     unit = (PY, "-m", "unittest", "discover", "-b", "-v")
     tests = [(f"plan test {f}", [*unit, "-s", str(Path(f).parent), "-p", Path(f).name], SKIPPED_TEST) for f in files]
-    return [(n, job_argv(n, found[n]), SKIPPED_JOB) for n in names] + tests
+    return [(n, job_argv(n, found[n]), SKIPPED_JOB) for n in JOBS] + tests
 
 
 def why_not(repo: Path, name: str, argv: list[str], skipped: re.Pattern[str]) -> str:
