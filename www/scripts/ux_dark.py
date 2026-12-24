@@ -17,7 +17,7 @@ import ux_measure
 import ux_page
 import ux_timing
 
-PREFIX = "uxdark"  # why: report_cards_v2 reads the card rubric's file (ux4-*.json) by prefix, so this file is never a card input
+PREFIX = "uxdark"  # why: its own file prefix, so a dark run is never taken for a ux4-*.json run
 # why: theme.js's storage key and value
 INIT = "try { localStorage.setItem('hart-theme', 'dark'); } catch (e) {}"
 THEME = "document.documentElement.getAttribute('data-theme')"

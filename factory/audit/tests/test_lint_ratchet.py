@@ -21,7 +21,6 @@ ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("factory/audit", "factory/agent")
 import check_ruff as cr  # noqa: E402
 import lint_ratchet as lr  # noqa: E402
-import report_cards_code as cc  # noqa: E402
 
 SIMPLE = "def f(x):\n    return x\n"
 BLIND = "def g():\n    try:\n        return 1\n    except Exception:\n        return 0\n"
@@ -62,10 +61,6 @@ class RisesTests(Ruff):
     def test_jython_and_python_2_files_are_not_counted(self) -> None:
         self.assertEqual(lr.rises(self.ruff, {"a.py": "print 'x'\n" + BLIND}, {"a.py": None}), [])
         self.assertEqual(lr.rises(self.ruff, {"a.py": "import jmri\n" + BLIND}, {"a.py": None}), [])
-
-    def test_the_report_card_counts_the_same_rules(self) -> None:
-        self.assertEqual(cc.RUFF_RULES, lr.RULES)
-        self.assertEqual(cc.ruff_counts(self.ruff, {"a.py": BLIND}), {"a.py": {"BLE001": 1}})
 
 
 class HeldTests(Ruff):

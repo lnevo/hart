@@ -2105,9 +2105,6 @@ kind = "generator"
 status = "live"
 path = "factory/agent/agent_outcomes.py"
 desc = "Lane P-L18, read-only: the agent-experience card's outcomes over the last 7 days. Land success from gh pr list (PRs whose Lane line names a lane, read as lanes.py reads it, closed in the window: merged, closed unmerged, re-landed as the first merge on a lane after one of its PRs closed unmerged or a merged revert PR named it, and lanes in a series with more than one merge); guard blocks per hook and rule from the block log, each sorted real or false by what the agent did next (friction.py, from the transcripts), else by its command's shape (block_split.py), else not sorted, or from a test, with false blocks per day; review findings and the share finding-verifier confirmed, from the Reviewed: lines of merged PRs (a line with findings and no verdict count is listed as unparsed); turn-limit stops from the transcripts. A source that fails goes under not_measured. The v2 ax card runs it with --json."
-links = [
-  { to = "factory/agent/report_cards_v2_measures.py", label = "ax outcome measures" },
-]
 
 [[node]]
 id = "factory/agent/block_split.py"
@@ -2344,18 +2341,8 @@ status = "live"
 path = "docs/report-cards/scores.json"
 desc = "Every report card score by category, the unscored cards and the earlier wave dashboards; hand-kept by the dashboard skill, shown on the status portal's Home and Work pages."
 links = [
-  { to = "factory/agent/report_cards_page.py" },
   { to = "factory/status/build.py", label = "cards.json" },
-  { to = "factory/agent/report_card_measures.py", label = "reads the card titles" },
 ]
-
-[[node]]
-id = "factory/agent/report_cards_page.py"
-label = "report_cards_page.py"
-kind = "generator"
-status = "live"
-path = "factory/agent/report_cards_page.py"
-desc = "Dashboard skill (report cards): validates the scores master and prints slippage; holds the letter-grade cutoffs the status portal's build copies into cards.json."
 
 [[node]]
 id = "factory/audit/check_habits.py"
@@ -2365,8 +2352,6 @@ status = "live"
 path = "factory/audit/check_habits.py"
 desc = "Counts seven code habits and the comments of each tracked .py file; run by hand it fails when a count rose against the base commit. Not a CI or make ready step (D1222-21ac): the code card reads its counts and imported stems, check_after_edit.py its comment growth, tests_held.py and lint_ratchet.py its file scope."
 links = [
-  { to = "factory/agent/report_cards_code.py", label = "habit counts" },
-  { to = "factory/agent/report_cards_v2_measures.py", label = "path edits, imported stems" },
 ]
 
 [[node]]
@@ -2377,7 +2362,6 @@ status = "live"
 path = "factory/audit/check_py_sizes.py"
 desc = "The line limits (.py and .js 800, .sh 500) and their scope; run by hand it fails when a file over its limit grew against the base commit. Not a CI or make ready step (D1222-21ac): the code card's size measure divides a file's lines by its limit."
 links = [
-  { to = "factory/agent/report_cards_code.py", label = "line limits" },
 ]
 
 [[node]]
@@ -2408,67 +2392,6 @@ path = "factory/audit/check_skill_triggers.py"
 desc = "Run by hand: every skill and agent needs sample prompts in skill_triggers.toml, and no other description may match a pick prompt. Not a CI or make ready step."
 links = [
   { to = "factory/audit/skill_triggers.toml", label = "sample prompts" },
-]
-
-[[node]]
-id = "factory/agent/report_cards_code.py"
-label = "report_cards_code.py"
-kind = "generator"
-status = "live"
-path = "factory/agent/report_cards_code.py"
-desc = "The code card (lane S1-Fc of repo-trim kept it when report cards v1 went): per-file measurements of a commit's tree from git ls-tree and git cat-file (lines, the longest def, unannotated defs, check_habits counts, imported stems, test counts and a fixed ruff rule set: complexity, many arguments, swallowed errors, run with --isolated), cached by blob hash and path in ~/.cache/hart/report-cards/files/, so a run measures only the changed files; each file's grade from the rubric's penalties, and the line-weighted grade point with its costs, for the v2 code measures, the monthly hand check and the PR gate."
-links = [
-  { to = "factory/agent/report_cards_v2_measures.py", label = "code measures" },
-]
-
-[[node]]
-id = "factory/agent/report_cards_v2_measures.py"
-label = "report_cards_v2_measures.py"
-kind = "generator"
-status = "live"
-path = "factory/agent/report_cards_v2_measures.py"
-desc = "The v2 report cards' measures (wiki/projects/kpi-v2.md), each a count or share a script takes. Its words() is the one skill word count: the ax card's skills_over_1000_words and check_agent_docs' skill limit both use it."
-
-[[node]]
-id = "factory/agent/report_cards_v2_passkey.py"
-label = "report_cards_v2_passkey.py"
-kind = "generator"
-status = "live"
-path = "factory/agent/report_cards_v2_passkey.py"
-desc = "The passkey sign-in measures of the Privacy and security area (ADR-045, process-followups F23): passkey_checks_failed (five single GETs on the public site and the identity provider, no cookie, no redirect followed) and passkey_repo_checks_failed (greps of the crew-call config, tracked files and www/ops). A network failure leaves the measure out as could not measure."
-links = [
-  { to = "factory/agent/report_cards_v2_measures.py" },
-]
-
-[[node]]
-id = "factory/agent/report_cards_adjust.py"
-label = "report_cards_adjust.py"
-kind = "generator"
-status = "live"
-path = "factory/agent/report_cards_adjust.py"
-desc = "R64 (owner D1214-b7ea): no agent judgement is a report card metric. The last scripted point that record compares with, and the trace report_cards_v2.verify runs on every point: a point is v2 with provenance, or one of the v1 points pinned as history (HISTORY, by card, date and value). There is no hand adjustment command (D1221-e3ce). Report cards are not scored (D1224-86e7); the scores on the pages are the last recorded ones."
-links = []
-
-[[node]]
-id = "factory/agent/report_cards_rubric.toml"
-label = "report card rubric"
-kind = "structured"
-status = "live"
-path = "factory/agent/report_cards_rubric.toml"
-desc = "Hand-kept rubric for the code card: the parked files left out, and each file's penalties and weights."
-links = [
-  { to = "factory/agent/report_cards_code.py" },
-]
-
-[[node]]
-id = "factory/agent/report_card_measures.py"
-label = "report_card_measures.py"
-kind = "generator"
-status = "live"
-path = "factory/agent/report_card_measures.py"
-desc = "Rescore workflow's first step (scores-uplift lane S-L6): reads wiki/report-cards.md and scores.json at a commit (git show) and prints JSON with each card's \"How to measure again\" bullets and the Website UX card's slices (page lists, with pages a later \"Slice N also takes\" adds), its areas (the [ux] areas of report_cards_v2.toml, so the rescore and the v2 card score the same ten), the areas scored once site-wide, the measures each slice runs and the [[question]] ids of ux_content.toml, which the rescore requires its content pass to answer exactly. ux_measure.py measures the slices' pages (the rescore workflow that ran it is gone, D1224-86e7); exits 1 when the UX card has no slices, the rubric no [ux] areas or the checklist no question ids, so the workflow reports UX as not measured."
-links = [
-  { to = "www/scripts/ux_measure.py", label = "UX slice pages" },
 ]
 
 [[node]]
@@ -2561,8 +2484,6 @@ path = "factory/agent/ux_content.toml"
 desc = "The fixed list of claims, known conflicts between pages and reader questions, with the audiences scored (lane UC-L4). From ux-5 on ux_facts.py scores Value to readers over its questions by script; no agent answers it for a score (R64), and the agent answers file it once read is deleted (D1214-af7a)."
 links = [
   { to = "docs/report-cards/scores.json", label = "Value to readers, through ux_facts.py and record" },
-  { to = "factory/agent/report_card_measures.py", label = "the question ids the rescore checks" },
-  { to = "factory/agent/report_cards_v2_measures.py", label = "the ids each content share is taken over" },
 ]
 
 [[link]]

@@ -46,7 +46,6 @@ SITE_PREFIXES = ("www/", "ops/", "docs/", "external/", "media/", "tools/hartlib/
 # Tools outside SITE_PREFIXES that the build loads to write a page it publishes (prepare_site.BUILT_PAGES)
 SITE_TOOLS = (
     # why: www/scripts/ux_measure.py imports them, and the unit-portal tests run it
-    "factory/agent/report_card_measures.py",
     "factory/agent/ux_facts.py",
     # why: www/scripts/site_timing.py writes the site check's per-part timing rows through it
     "factory/pipeline/timing_rows.py",
