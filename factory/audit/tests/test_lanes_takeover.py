@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import subprocess
 import sys
-from datetime import datetime, timedelta
 from pathlib import Path
 from unittest import mock
 
@@ -59,44 +58,12 @@ class Takeover(Repo):
         found = lanes.coordinator("process-reset", text, lanes.coordinator_events())
         self.assertEqual((found.name, found.source, found.session), ("hart-a7", "event", "sid-a7"))
 
-    def test_the_main_checkout_keeps_its_page_logs_the_event_and_starts_the_job_that_ships_the_line(self) -> None:
+    def test_the_main_checkout_refuses_logs_no_event_and_leaves_the_page(self) -> None:
         self.git_worktree()
-        shipped: list[tuple[str, str, datetime]] = []
-
-        def ship(slug: str, name: str, when: datetime) -> str:
-            self.assertEqual(len(self.logged()), 1)
-            shipped.append((slug, name, when))
-            return "  page line: log /x.log"
-
-        out = lanes.takeover(
-            lanes.Takeover("process-reset", "hart-a7", NOW), self.root, "gh pr list failed: offline", ship
-        )
+        with self.assertRaisesRegex(lanes.LaneError, "run `make wt TOPIC=<topic>` and run make takeover again"):
+            lanes.takeover(lanes.Takeover("process-reset", "hart-a7", NOW), self.root, [])
+        self.assertEqual(self.logged(), [])
         self.assertEqual((self.root / "wiki/projects/process-reset.md").read_text(encoding="utf-8"), PAGE)
-        self.assertEqual(shipped, [("process-reset", "hart-a7", NOW)])
-        self.assertEqual(out[1], "  page line: log /x.log")
-        self.assertEqual(out[-1], "Open lane PRs: not read (gh pr list failed: offline)")
-
-    def test_in_a_worktree_no_job_starts(self) -> None:
-        self.git_worktree()
-        lanes.takeover(
-            lanes.Takeover("process-reset", "hart-a7", NOW), self.tree, [], ship=mock.Mock(side_effect=AssertionError)
-        )
-
-    def test_a_job_that_cannot_start_is_an_error_after_the_event(self) -> None:
-        self.git_worktree()
-        with self.assertRaisesRegex(lanes.LaneError, "did not start"):
-            lanes.takeover(
-                lanes.Takeover("process-reset", "hart-a7", NOW), self.root, [], ship=mock.Mock(side_effect=OSError("x"))
-            )
-        self.assertEqual(len(self.logged()), 1)
-
-    def test_a_takeover_from_the_main_checkout_holds_past_two_weeks(self) -> None:
-        self.git_worktree()
-        lanes.takeover(lanes.Takeover("process-reset", "hart-a7", NOW), self.root, [], ship=lambda *_: "")
-        later = NOW + timedelta(days=20)
-        self.assertEqual(lanes.coordinator("process-reset", PAGE, lanes.coordinator_events()).name, "hart-a7")
-        out = lanes.takeover(lanes.Takeover("process-reset", "hart-b2", later), self.tree, [])
-        self.assertTrue(out[0].endswith("(was hart-a7)"), out[0])
 
     def test_a_page_that_is_not_active_is_refused_and_nothing_changes(self) -> None:
         self.git_worktree()

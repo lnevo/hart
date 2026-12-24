@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 from typing import Any, NamedTuple
@@ -62,10 +61,10 @@ def is_main_checkout(top: Path) -> bool:
     return Path(common).resolve().parent == top.resolve()
 
 
-def ship_from_main(slug: str, name: str, when: datetime) -> str:
-    import takeover_ship  # why: only the main checkout's takeover starts its job; it imports lanes.py
-
-    return takeover_ship.start(slug, name, when)
+MAIN_REFUSED = (
+    "make takeover from the main checkout is retired: run `make wt TOPIC=<topic>` and run make takeover again from "
+    "that worktree (it writes the Lead line there; then make ready and make highball for the page's PR)"
+)
 
 
 def write_page(root: Path, slug: str, new_text: str) -> list[str]:
@@ -86,7 +85,6 @@ def takeover(
     change: Takeover,
     root: Path = ROOT,
     prs: list[dict[str, Any]] | str | None = None,
-    ship: Callable[[str, str, datetime], str] = ship_from_main,
 ) -> list[str]:
     slug, name, now, session, title = change
     if not name.strip() or BAD_NAME.search(name):
@@ -99,8 +97,9 @@ def takeover(
     before = coordinator(slug, text, coordinator_events())
     lead = title.strip() if title.strip() and not BAD_NAME.search(title) else name  # why: D1214-7363
     out = [f"{slug}: lead {lead} since {now:%Y-%m-%d %H:%M} (was {before.name if before else 'nobody'})"]
-    on_main = is_main_checkout(root)
-    new_text = text if on_main else set_coordinator_line(text, lead, now)
+    if is_main_checkout(root):  # why: nothing is logged or written, so a refused run leaves no half-done takeover
+        raise LaneError(MAIN_REFUSED)
+    new_text = set_coordinator_line(text, lead, now)
     try:  # why: the event first, so a failed write never leaves a page line the log does not hold
         events.append(
             "coordinator",
@@ -114,13 +113,7 @@ def takeover(
         )
     except OSError as err:
         raise LaneError(f"the lead's takeover event was not logged, so nothing changed: {err}") from err
-    if on_main:
-        try:
-            out.append(ship(slug, lead, now))
-        except OSError as err:
-            raise LaneError(f"the event is logged but the job that ships the page line did not start: {err}") from err
-    else:
-        out += write_page(root, slug, new_text)
+    out += write_page(root, slug, new_text)
     if not session:
         out.append(f"  no session id logged: orient finds the lead by the name {name} only, so a /rename reads as gone")
     out += ["", *(next_items(text) or ["(no Next section on the page)"]), ""]

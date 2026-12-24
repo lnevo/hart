@@ -5,9 +5,14 @@
   housekeeping.py branches [--dry-run]  delete local branches merged into origin/main that no worktree has checked out
 
 `run` works on the repository of the folder it runs from, judged from its main checkout:
-1. `factory/ship.py sweep` in the main checkout. It keeps a worktree by its lock, a process in it and the current
-   folder itself, never removes the main checkout or a worktree with changes, and keeps a just-merged one for its
-   30-minute grace. Submodule, detached-HEAD and closed-unmerged-PR worktrees are removed by hand with make wt-rm.
+1. `factory/agent/worktrees.py sweep` with `--keep` for the folder it runs from and for every worktree whose lock
+   still binds (worktrees.lock_held: its session runs, or it changed within LOCK_IDLE; of the repo and of each
+   checked-out submodule), so a worktree a live session holds is never touched; a dead session's lock is judged by
+   the sweep's own rule. A Claude Code agent worktree (worktree_busy.is_agent_lock) is left to the sweep's rule even
+   under a live lock: the sweep removes it once its PR is merged, it is clean and nothing runs in it, and keeps it
+   otherwise. The sweep also keeps any worktree a live process uses (worktree_busy.py). It never removes the main
+   checkout or a worktree with changes, and keeps a just-merged one for its 30-minute grace (a later hourly run takes
+   it), except the one a land just merged with main green, when unlocked and its commit is on origin/main (`landed`).
 2. `factory/agent/progress_prune.py`.
 3. The branch prune: `git fetch -q origin main` (it moves only origin/main), then `git branch -d` for each local
    branch that `git for-each-ref --merged origin/main` lists, except main and any branch checked out in a worktree.
@@ -49,7 +54,8 @@ import hartlib.root  # noqa: E402
 from hartlib.core.paths import main_checkout  # noqa: E402
 
 hartlib.root.use("factory/agent")
-from worktree_list import GitCommandError, at_or_under, worktrees  # noqa: E402
+from worktrees import GitCommandError, Worktree, lock_held, submodule_repos, worktrees  # noqa: E402
+from worktree_busy import at_or_under, is_agent_lock  # noqa: E402
 from quiet_log import log_path, quiet_sweep  # noqa: E402
 import land_merged  # noqa: E402
 
@@ -66,7 +72,6 @@ LOCK = LOG_DIR / "housekeeping.lock"
 SWEEP_TIMEOUT = 600
 PRUNE_TIMEOUT = 120
 NOTIFY_TIMEOUT = 180
-BATCH_TIMEOUT = 600  # why: up to a dozen land.py starts, each reading the PR (dependabot_batch.LAND_TIMEOUT)
 GIT_TIMEOUT = 120
 FEED_TIMEOUT = 300  # why: a warm feed run asks GitHub for new runs only (about 3 s); a cold cache saves the run list before it reads jobs, so a timed-out first run still leaves the next hour a warm start
 FEED = "www/admin/data/build-times.json"  # why: refreshed in the main checkout after each fast-forward, never committed here
@@ -88,8 +93,28 @@ class BranchPlan:
     in_worktree: list[str]  # merged, but some worktree has it checked out
 
 
-def sweep_command(root: Path) -> list[str]:
-    return [sys.executable, str(root / "factory/ship.py"), "sweep"]
+def locked_paths(repo: Path) -> list[str]:
+    """Every worktree of `repo` and of its checked-out submodules whose lock still binds (lock_held), agent
+    worktrees left out (the sweep judges their locks)."""
+
+    def held(t: Worktree) -> bool:
+        return lock_held(t) and not is_agent_lock(t.path, t.lock_reason)
+
+    trees: list[Worktree] = worktrees(repo)
+    found = [t.path for t in trees if held(t)]
+    for sub in submodule_repos(trees[0].path) if trees else []:
+        try:
+            found += [t.path for t in worktrees(sub) if held(t)]
+        except GitCommandError:
+            continue  # the sweep reports a broken submodule and leaves it alone
+    return found
+
+
+def sweep_command(root: Path, keep: Sequence[str]) -> list[str]:
+    cmd = [sys.executable, str(root / "factory/agent/worktrees.py"), "sweep", "--keep", str(root)]
+    for path in keep:
+        cmd += ["--keep", path]
+    return cmd
 
 
 def step(name: str, cmd: list[str], root: Path, timeout: float, run: Run) -> tuple[bool, list[str]]:
@@ -106,16 +131,21 @@ def step(name: str, cmd: list[str], root: Path, timeout: float, run: Run) -> tup
     return True, [f"{name}: {len(lines)} line(s)", *lines]
 
 
-def tidy(root: Path, dry_run: bool, run: Run = run_cmd, entries: list[dict] | None = None) -> tuple[bool, list[str]]:
-    """Steps 1 and 2 of `run`: `factory/ship.py sweep` (a dry run skips it: ship.py has none) and the progress prune."""
+def tidy(
+    root: Path, dry_run: bool, run: Run = run_cmd, landed: str = "", entries: list[dict] | None = None
+) -> tuple[bool, list[str]]:
+    """Steps 1 and 2 of `run`: the sweep (locked worktrees kept; `landed`: worktrees.py sweep --landed) and the
+    progress prune."""
+    try:
+        keep = locked_paths(root)
+    except GitCommandError as err:
+        return False, [f"worktree sweep: not run, the worktrees cannot be listed: {err}"]
     extra = ["--dry-run"] if dry_run else []
-    if dry_run:
-        ok1, swept = True, ["worktree sweep: not run in a dry run (factory/ship.py sweep has no dry run)"]
-    else:
-        ok1, swept = step("worktree sweep", sweep_command(root), root, SWEEP_TIMEOUT, run)
-        swept = swept[:1] + unpack_sweep(swept[1:], [] if entries is None else entries)
-        if ok1:
-            swept[0] = f"worktree sweep: {len(swept) - 1} line(s)"
+    landing = ["--landed", landed, "--json"] if landed else ["--json"]
+    ok1, swept = step("worktree sweep", sweep_command(root, keep) + extra + landing, root, SWEEP_TIMEOUT, run)
+    swept = swept[:1] + unpack_sweep(swept[1:], [] if entries is None else entries)
+    if ok1:
+        swept[0] = f"worktree sweep: {len(swept) - 1} line(s)"
     if not dry_run:  # the claim lines of worktrees the sweep removed, or that were gone before
         swept += step(
             "stale claims", [sys.executable, str(root / "factory/repo/orient.py"), "drop-stale"], root, GIT_TIMEOUT, run
@@ -161,13 +191,13 @@ def after_land(
     root: Path = ROOT, run: Run = run_cmd, lock: Path = LOCK, landed: str = "", quiet: Path | None = None
 ) -> list[str]:
     """The land job's housekeeping after a merge: the sweep and the progress prune, as lines; never raises.
-    `landed` is no longer read: ship.py sweep keeps its 30-minute grace for the merged worktree."""
+    `landed` is the merged branch once main's push run is green: its worktree goes without the grace wait."""
     ff = fast_forward_main(root, run=run)[1] + refresh_feed(root, run)
     try:
         with held(lock) as got:
             if not got:
                 return [*ff, "housekeeping: another run holds the lock; the hourly run takes the rest"]
-            lines = tidy(root, False, run)[1]
+            lines = tidy(root, False, run, landed)[1]
             lines = lines if quiet is None else quiet_sweep(lines, quiet)
             return [*ff, "housekeeping after the merge:", *lines]
     except Exception as err:  # the merge stands whatever happens here
@@ -182,8 +212,8 @@ def at_merge(root: Path = ROOT, run: Run = run_cmd) -> list[str]:
 
 def kept_for_the_shell(lines: Sequence[str], path: str) -> bool:
     # why: a lock, changes or a refused removal keep it after the shell leaves too; the sweep's line says which
-    starts = tuple(f"{word} {Path(path).name}:" for word in ("kept", "waiting"))
-    return all(line.endswith(" uses it") or "current folder" in line for line in lines if line.startswith(starts))
+    starts = tuple(f"{word} {path}{end}" for word in ("kept", "waiting") for end in (" (", ":"))
+    return all("in use by this session" in line for line in lines if line.startswith(starts))
 
 
 def after_wait(number: int, here: Sequence[str], root: Path = ROOT, run: Run = run_cmd, lock: Path = LOCK) -> list[str]:
@@ -199,7 +229,8 @@ def after_wait(number: int, here: Sequence[str], root: Path = ROOT, run: Run = r
         with held(lock) as got:
             if not got:
                 return ["landed sweep: another housekeeping run holds the lock; the hourly run takes the worktree"]
-            lines = step("landed sweep", sweep_command(main), main, SWEEP_TIMEOUT, run)[1]
+            cmd = sweep_command(main, [*here, *locked_paths(main)]) + ["--landed", branch]
+            lines = step("landed sweep", cmd, main, SWEEP_TIMEOUT, run)[1]
         own = [
             t.path
             for t in worktrees(main)[1:]
@@ -514,16 +545,10 @@ def run_all(
         ok_f, ff_lines = fast_forward_main(root, dry_run, run)
         ff_lines += [] if dry_run else refresh_feed(root, run) + warm_golden(root, run)
         ok_b, branch_lines = prune_branches(main_checkout(root), dry_run, run)
-        ok_d, batch_lines = step("dependabot batch", batch_command(root, dry_run), root, BATCH_TIMEOUT, run)
         ok_n, notice_lines = step("owner notices", notify_command(root, dry_run), root, NOTIFY_TIMEOUT, run)
-    for line in lines + ff_lines + branch_lines + batch_lines + notice_lines:
+    for line in lines + ff_lines + branch_lines + notice_lines:
         print(line)
-    return 0 if ok and ok_f and ok_b and ok_d and ok_n else 1
-
-
-def batch_command(root: Path, dry_run: bool) -> list[str]:
-    script = str(root / "factory/agent/dependabot_batch.py")
-    return [sys.executable, script, "--due", *([] if dry_run else ["--land", "--log"])]
+    return 0 if ok and ok_f and ok_b and ok_n else 1
 
 
 def notify_command(root: Path, dry_run: bool) -> list[str]:
