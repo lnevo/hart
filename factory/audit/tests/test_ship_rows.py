@@ -163,6 +163,18 @@ class RowsCase(unittest.TestCase):
         self.assertEqual(self.rows(), before)
         shown.assert_called_once_with("landed row: skipped, no ready row for #10")
 
+    def test_row_7_landed_reads_first_from_an_older_pr_row_when_the_newest_has_none(self) -> None:
+        began = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 300))
+        timing_rows = ROWS.timing_rows
+        timing_rows.note("pr", detail=f"pr=11 attempt=1 pushes=1 first={began}")
+        with timing_rows.timed("ready", "pr"):
+            pass
+        timing_rows.note("pr", detail="pr=11 attempt=2 pushes=2")
+        with timing_rows.timed("ready", "pr"):
+            pass
+        ROWS.landed(11)
+        self.assertEqual(timing_rows.detail_words(self.rows()[-1])["start"], began)
+
     def test_the_merge_event_carries_pr_commit_project_and_lane(self) -> None:
         ROWS.merge_event(3168, "a" * 40, "Lane: U-3168 of unowned\n\ntext")
         (line,) = self.lines(f"{self.day()}.jsonl")

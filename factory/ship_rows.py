@@ -154,7 +154,9 @@ def landed(number: int) -> None:
         (
             timing_rows.detail_words(c).get("first", "")
             for c in reversed(log_rows())
-            if c[1:3] == ["ready", "pr"] and timing_rows.detail_words(c).get("pr") == str(number)
+            if c[1:3] == ["ready", "pr"]
+            and timing_rows.detail_words(c).get("pr") == str(number)
+            and timing_rows.detail_words(c).get("first")
         ),
         "",
     )
