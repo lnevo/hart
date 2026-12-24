@@ -337,18 +337,25 @@ class WinRunVenv(unittest.TestCase):
         return len(self.uv_log.read_text().splitlines()) if self.uv_log.exists() else 0
 
     def test_a_changed_requirements_file_is_installed_once(self) -> None:
+        new_path, old_path = self.wt / "factory/repo/repo_python.py", self.wt / "factory/agent/repo_python.py"
+        new_path.parent.mkdir(parents=True)
+        new_path.touch()
         for _ in range(2):
             done = self.run_block()
             self.assertEqual(0, done.returncode, done.stderr)
         self.assertEqual(1, self.installs())  # the second run finds the stamp current
         want = hashlib.sha256(b"mypy==1.0\n").hexdigest()
         self.assertEqual(want, self.stamp.read_text().strip())
-        self.assertIn(
-            f"factory/repo/repo_python.py venv --venv {self.tmp}/home/.cache/hart/venv-3.15", self.uv_log.read_text()
-        )
+        venv_args = f"venv --venv {self.tmp}/home/.cache/hart/venv-3.15"
+        self.assertEqual(f"factory/repo/repo_python.py {venv_args}", self.uv_log.read_text().strip())
+        # why: a commit from before the move has only the old path, and the block runs in that commit's folder
+        new_path.unlink()
+        old_path.parent.mkdir(parents=True)
+        old_path.touch()
         (self.wt / "requirements.txt").write_text("mypy==2.0\n")
         self.assertEqual(0, self.run_block().returncode)
         self.assertEqual(2, self.installs())
+        self.assertEqual(f"factory/agent/repo_python.py {venv_args}", self.uv_log.read_text().splitlines()[-1])
 
     def test_a_failed_install_warns_records_nothing_and_the_run_goes_on(self) -> None:
         done = self.run_block(uv_rc="1")

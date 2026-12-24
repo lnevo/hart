@@ -252,7 +252,9 @@ if [[ -f requirements.txt ]]; then
   req_stamp="\$venv/.requirements.sha256"
   if [[ "\$(cat "\$req_stamp" 2>/dev/null || true)" != "\$want_req" ]]; then
     mkdir -p "\$HOME/.cache/hart"
-    if ( flock 8 && "\$venv/bin/python" factory/repo/repo_python.py venv --venv "\$venv" \
+    rp=factory/repo/repo_python.py
+    [[ -f "\$rp" ]] || rp=factory/agent/repo_python.py   # a commit from before the move
+    if ( flock 8 && "\$venv/bin/python" "\$rp" venv --venv "\$venv" \
            && echo "\$want_req" > "\$req_stamp" ) 8>"\$HOME/.cache/hart/venv.lock" >&2; then
       echo "win_run.sh: \$venv now has this commit's requirements.txt" >&2
     else
