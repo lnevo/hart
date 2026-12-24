@@ -18,7 +18,6 @@ KEPT = (
     "worktree_list",
     "reconcile",
     "progress_prune",
-    "housekeeping",
     "orient_grabs",
     "takeover_ship",
     "takeover_resync",
