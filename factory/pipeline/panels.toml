@@ -1,5 +1,5 @@
 # The steps of make panels (jmri/build/schematic/build_panels.sh), one [[step]] each, in the order they run (ADR-037,
-# docs/pipeline-map/build-graph-design.md). build_panels.sh reads this list through
+# archive/history/docs/pipeline-map/build-graph-design.md). build_panels.sh reads this list through
 # `python3 factory/pipeline/manifest.py jobs panels`, check.sh's panels-<step> jobs take each step's reads, outputs and
 # programs from it, and the map draws each step's script from it (factory/pipeline/map_lane.py). A file that
 # does not load, or a list with no step, stops make panels before any step runs. The order is the file order: the

@@ -253,13 +253,13 @@ class RemoveNamed(unittest.TestCase):
         self.assertFalse(os.path.exists(self.wt))
 
     def test_a_regenerable_output_beside_other_ignored_work_keeps_it_and_names_only_that_work(self) -> None:
-        self.ignore("/docs/pipeline-map/index.html", "/www/library/pipeline-map.html", "*.log")
-        self.write_outputs("docs/pipeline-map/index.html", "www/library/pipeline-map.html", "run.log")
+        self.ignore("/www/data/tables-browser.json", "/docs/INDEX.md", "*.log")
+        self.write_outputs("www/data/tables-browser.json", "docs/INDEX.md", "run.log")
         self.push_branch()
         removed, line = self.remove("x")
         self.assertFalse(removed)
         self.assertTrue(line.endswith("it has gitignored files that removal would delete: run.log"), line)
-        self.assertTrue(Path(self.wt, "docs/pipeline-map/index.html").exists())
+        self.assertTrue(Path(self.wt, "www/data/tables-browser.json").exists())
 
     def test_a_regenerable_output_beside_uncommitted_tracked_changes_keeps_it(self) -> None:
         self.ignore("/docs/INDEX.md")

@@ -1,9 +1,0 @@
-pattern
-factory/repo/build_pipeline_map.py
-factory/repo/pipeline_map*
-factory/audit/tests/pipeline_map_fixtures.py
-factory/audit/tests/test_pipeline_map_draw.py
-factory/ci/map_draw_gate.py
-factory/ci/map_draw_code.csv
-www/scripts/prepare_site.py
-www/scripts/portal_common.py

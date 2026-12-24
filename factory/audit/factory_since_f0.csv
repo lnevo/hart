@@ -71,10 +71,7 @@ factory/pipeline/snapshot_outputs.py,521,524,repo-trim,F1c #2400: Factory helper
 factory/pipeline/timings.py,316,323,repo-trim,F2 #2300: retire zero-catch checks
 factory/repo/agent_launch_count.py,260,270,process-followups,F11 #2230: Report cards: recent figure beside windowed measures (F11)
 factory/repo/orient_claims.py,114,152,repo-trim,F1b #2417: orient's claims part takes lines out of orient.py
-factory/repo/pipeline_map_eff.py,239,240,pipeline-clarity,P-3 #2196: Map script boxes and links from code (P-3)
-factory/repo/pipeline_map_fold.py,0,117,pipeline-clarity,P-10 #2289: fold Factory and library modules in the default map view
 factory/repo/pipeline_map_presets.py,82,143,pipeline-clarity,"P-8 #2201: Presets as the record of a pipeline, showcases (P-8)"
-factory/repo/pipeline_map_site.py,0,44,pipeline-clarity,P-10 #2289: fold Factory and library modules in the default map view
 factory/status/build.py,246,274,code-quality-a-plus,"Q5 #2386: factory files graded up (ux_changed, ux_measure, traced; build and land split); U-2310 #2310: Portal report cards: a rescore after the daily run shows at once"
 factory/status/github_prs.py,103,156,process-followups,"F13b #2292: Portal files lanes under a project page still in its PR; F1a #2376: Factory helpers: one git(), main_checkout() and PR-list reader per side"
 factory/status/lane_table.py,0,85,process-followups,F13b #2292: Portal files lanes under a project page still in its PR; CM-10 #2419: Status column in the executive summary's Active projects

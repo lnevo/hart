@@ -277,7 +277,7 @@ class OneList(unittest.TestCase):
         docs-only steps, each in the static group or a job of its own that check.sh always queues (not the portal
         build, which check.sh runs only where its inputs are)."""
         docs = manifest.select(manifest.load(), "check", docs_only=True)
-        self.assertGreaterEqual(len(docs), 7)
+        self.assertGreaterEqual(len(docs), 6)
         for step in docs:
             with self.subTest(step.name):
                 self.assertTrue(step.group == "static" or (not step.group and step.name != "portal"))

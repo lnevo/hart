@@ -1,8 +1,7 @@
-# The read-only checks factory/check.sh runs, one [[step]] each (ADR-037, docs/pipeline-map/build-graph-design.md).
-# factory/check.sh and factory/ci/docs_checks.sh run what is listed here, through `factory/pipeline/manifest.py jobs check`;
-# a file that does not load, or a list with no step, stops them before any job. To add a check, add a [[step]] and run
-# `python3 factory/pipeline/manifest.py check` (docs/pipeline-map/checks-and-remote.md). Every step is a job of its own
-# under its name (ADR-037 stage 4b), and every queued job runs each time (ADR-037, amendment of 2026-12-04); on a pull
+# The read-only checks factory/check.sh runs, one [[step]] each (ADR-037). factory/check.sh and factory/ci/docs_checks.sh
+# run what is listed here, through `factory/pipeline/manifest.py jobs check`; a file that does not load stops them.
+# To add a check, add a [[step]] and run `python3 factory/pipeline/manifest.py check`. Every step is a job of its own
+# under its name, and every queued job runs each time (ADR-037, amendment of 2026-12-04); on a pull
 # request the path gate leaves out the deploy and layout unit jobs whose inputs did not change (amendment of 2026-12-15).
 #
 # Fields (manifest.py checks each one and refuses any other):
@@ -76,41 +75,6 @@ inputs = [
 outputs = [
   "www/library/repository-guide.html",
 ]
-
-[[step]]
-name = "pipeline-map"
-runner = "check"
-group = "static"
-cmd = ["python3", "factory/repo/build_pipeline_map.py", "--check"]
-domain = "factory"
-label = "build_pipeline_map.py"
-desc = "Derives the map from its declarations (factory/pipeline/map) and the generated lanes, and checks both map pages build; --check writes nothing and warns on a box whose path git does not track. Neither the graph nor the pages are committed (ADR-036, ADR-037): make site-data locally, the site build for the website."
-docs_only = true
-inputs = [
-  { path = "factory/pipeline/map", label = "declarations" },
-  { path = "docs/pipeline-map/timings.json", label = "step times" },
-  { path = "factory/repo/pipeline_map_page.html", label = "template" },
-  { path = "factory/repo/pipeline_map_layout.js", label = "inlined" },
-  { path = "factory/repo/pipeline_map_helpers.js", label = "inlined" },
-  { path = "factory/repo/pipeline_map_view.js", label = "inlined" },
-  { path = "factory/repo/pipeline_map_view_frame.js", label = "inlined" },
-  { path = "factory/repo/pipeline_map_facets.js", label = "inlined" },
-  { path = "factory/repo/pipeline_map_view_lanes.js", label = "inlined" },
-  { path = "factory/repo/pipeline_map_view_rail.js", label = "inlined" },
-  { path = "factory/repo/pipeline_map_view_nav.js", label = "inlined" },
-  { path = "factory/repo/pipeline_map_view_input.js", label = "inlined" },
-  { path = "factory/pipeline/checks.toml", label = "manifest lane" },
-  { path = "factory/pipeline/panels.toml", label = "manifest lane" },
-]
-outputs = [
-  { path = "docs/pipeline-map/index.html", label = "make site-data" },
-  { path = "www/library/pipeline-map.html", label = "--public" },
-]
-# what the agent-doc lane reads (factory/repo/agent_docs_map.scan_globs()), then .gitmodules (the submodule boxes)
-quiet_inputs = ["AGENTS.md", "wiki/home.md", "wiki/AGENTS_GIT.md", "wiki/not-pending.md",
-                "docs/INDEX.md", "wiki/decisions/**", "wiki/pipelines/**", "wiki/projects/**",
-                ".claude/skills/*/SKILL.md", ".claude/agents/*.md", ".claude/commands/*.md",
-                "*/AGENTS.md", "*/*/AGENTS.md", "*/*/*/AGENTS.md", ".gitmodules"]
 
 [[step]]
 name = "jmri-additions"
@@ -799,8 +763,8 @@ inputs = [
 ]
 # The site build (prepare_site.py) reads: the site tree; the sources www/scripts/published-files.json names,
 # as their folder and suffix; the files the site's data names outside www/ that it copies in (the operator logos,
-# the rolling stock photos: portal_photos._vendor_logo and portal_common.MIRROR_PREFIXES); and what the seven steps whose pages and data it builds read (tables-browser,
-# repo-guide, jmri-additions, pipeline-map, layout-index, layout-index-cats, wiring-json: their inputs and quiet_inputs, in that order);
+# the rolling stock photos: portal_photos._vendor_logo and portal_common.MIRROR_PREFIXES); and what the six steps whose pages and data it builds read (tables-browser,
+# repo-guide, jmri-additions, layout-index, layout-index-cats, wiring-json: their inputs and quiet_inputs, in that order);
 # then what the LCOS mast sheets view reads that no such step declares (site_views: docs/wiring/scripts/lcos_head_rules.py
 # reads masts.csv, the SML snapshot sml_resolved.json and the staging plan lcos-staging-plan.json). factory/audit/tests/test_manifest_scans.py
 # keeps this list equal to those.
@@ -823,17 +787,6 @@ quiet_inputs = ["www/**", "docs/benchwork/helix/*.md", "docs/benchwork/helix/*.p
                 "jmri/layouts/hart/scripts/panel_status.py", "jmri/layouts/hart/scripts/panel_status_turnouts.py",
                 "jmri/layouts/hart/scripts/panel_status_clicks.py", "tools/hosts/pi/jython_scripts.txt",
                 "tools/hosts/pi/jython_list.sh", "tools/hosts/windows/apply_hart_package_local.ps1",
-                "factory/pipeline/map", "docs/pipeline-map/timings.json",
-                "factory/repo/pipeline_map_page.html",
-                "factory/repo/pipeline_map_layout.js", "factory/repo/pipeline_map_helpers.js",
-                "factory/repo/pipeline_map_view.js", "factory/repo/pipeline_map_view_frame.js",
-                "factory/repo/pipeline_map_facets.js", "factory/repo/pipeline_map_view_lanes.js",
-                "factory/repo/pipeline_map_view_rail.js", "factory/repo/pipeline_map_view_nav.js",
-                "factory/repo/pipeline_map_view_input.js", "factory/pipeline/checks.toml", "factory/pipeline/panels.toml",
-                "AGENTS.md", "wiki/home.md", "wiki/AGENTS_GIT.md", "wiki/not-pending.md",
-                "docs/INDEX.md", "wiki/decisions/**", "wiki/pipelines/**", "wiki/projects/**",
-                ".claude/skills/*/SKILL.md", ".claude/agents/*.md",
-                ".claude/commands/*.md", "*/AGENTS.md", "*/*/AGENTS.md", "*/*/*/AGENTS.md", ".gitmodules",
                 "jmri/layouts/hart/data/schematic/block_overrides.csv",
                 "jmri/layouts/hart/scripts/render_le_layout.py",
                 "jmri/layouts/hart/scripts/render_le_geometry.py", "jmri/layouts/hart/scripts/render_le_draw.py",

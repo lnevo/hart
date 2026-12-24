@@ -422,25 +422,11 @@ BY_CLASS=" test_worktrees.py "
 # in tools/hosts/tests: the deploy scripts in scratch repos took 456 s and 274 s per file, 94 s at most per class side
 # by side. Unsharded CI keeps one job per file (its cores are full); CHECK_SHARD splits them, for shards.py to spread.
 [[ -n "${CI:-}" && -z "$SHARD" ]] || BY_CLASS+=" test_deploy_gates.py test_deploy_gates_ship.py test_deploy_preflight.py "
-# The map's drawing tests run only when factory/ci/map_draw_gate.py exits 0 (docs/pipeline-map/checks-and-remote.md).
-# CHECK_MAP_DRAW="<0|3>:<why>" is the gate's verdict from check.yml's plan job, which derives the graphs once for the
-# three shards; any other value runs the gate here.
-if [[ "${CHECK_MAP_DRAW:-}" =~ ^([03]):(.*)$ ]]; then
-  draw_rc=${BASH_REMATCH[1]} draw_why="${BASH_REMATCH[2]} (the plan job's verdict)"
-else
-  draw_why="$("$PY" factory/ci/map_draw_gate.py)"
-  draw_rc=$?
-fi
-unset CHECK_MAP_DRAW
 for t in $(slow_first tools/hosts/tests/test*.py factory/audit/tests/test*.py jmri/build/schematic/tests/test*.py); do
   d="$(dirname "$t")"
   f="$(basename "$t")"
   [[ "$d" == factory/audit/tests && " $LE_TESTS " == *" ${f%.py} "* ]] && continue    # in the Layout Editor job above
   kind=unit-guards
-  if [[ "$f" == test_pipeline_map_draw.py && "$draw_rc" -eq 3 ]]; then
-    later "unit-guards test_pipeline_map_draw skipped: $draw_why (MAP_DRAW=1 runs it)" true
-    continue
-  fi
   [[ "$d" == tools/hosts/tests ]] && kind=unit-hosts
   [[ "$d" == jmri/build/schematic/tests ]] && kind=unit-schematic
   gate_out "$kind" "$t" && continue

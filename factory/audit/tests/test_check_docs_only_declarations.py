@@ -164,19 +164,6 @@ class PipelineMap(unittest.TestCase):
     def verdict(self, *paths: str) -> changed_kind.Verdict:
         return changed_kind.verdict(list(paths), load=lambda _r: self.d)
 
-    def test_start_menu_presets_only_is_light_and_runs_the_map_check(self) -> None:
-        v = self.verdict(changed_kind.PRESETS)
-        self.assertEqual("light", v.kind, v.why)
-        self.assertIn("pipeline-map", v.jobs)
-        self.assertEqual(self.d.static, v.jobs[: len(self.d.static)])
-        self.assertIn(changed_kind.PRESETS, v.why)
-
-    def test_presets_with_docs_are_light_and_with_code_full(self) -> None:
-        self.assertEqual("light", self.verdict(changed_kind.PRESETS, "wiki/a.md").kind)
-        self.assertEqual(
-            "full: tools/x.py is code or configuration (.py)", self.verdict(changed_kind.PRESETS, "tools/x.py").line
-        )
-
     def test_a_lane_or_the_lanes_file_is_full(self) -> None:
         for p in ("factory/pipeline/map/layout.toml", "factory/pipeline/map/domains.toml"):
             with self.subTest(p):

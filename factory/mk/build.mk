@@ -1,4 +1,4 @@
-# Rebuild generated panels, desks, docs, the pipeline map and site data; the signal twin.
+# Rebuild generated panels, desks, docs and site data; the signal twin.
 # The top-level Makefile includes this file and holds the shared variables (PY, sh_arg, ready_arg).
 .PHONY: panels desks panelpro-test docs-index site-data publications submodules
 

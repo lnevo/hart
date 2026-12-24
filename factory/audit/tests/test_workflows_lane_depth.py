@@ -80,10 +80,6 @@ class LaneDepth(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertEqual("high", self.effort([path]))
 
-    def test_the_site_view_of_the_map_is_not_risky(self) -> None:
-        # why: P-10's files draw the map on the site; no check reads them
-        self.assertEqual("low", self.effort(["factory/repo/pipeline_map_site.py", "factory/repo/pipeline_map_view.js"]))
-
 
 if __name__ == "__main__":
     unittest.main()
