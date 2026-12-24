@@ -5,7 +5,7 @@ description: Use when the owner says go on a hand-off or a plan with several ind
 
 # Hand-offs, lanes and other sessions
 
-Sessions on this Mac share `main`, its capacity and the layout hosts. Each project has one **lead** session: it stays slim. It plans with the owner, answers the owner's questions (decisions with the project's name first), launches background workers and lands their PRs with `make land`. Workers do all the building, reviews and measuring. The lead keeps the hand-off and ETAs current on its page. There is no merge queue and no `ready #N` / `go #N`: GitHub orders the merges, and `make land` refuses while main is red, except a `Fixes main red` PR. Owner requests may come through the Dispatch-only lead agent; reply to it, or ask the owner directly with your project's name first. The [`dispatch-desk`](../dispatch-desk/SKILL.md) skill covers that session. `ListAgents` names the live sessions and `SendMessage` reaches one. `AGENTS.md`, "Agents", says how to pick an agent. Merge mechanics and gates: [`merging.md`](merging.md), [`pr-gates.md`](pr-gates.md). Lane detail: [`handoff-notes.md`](handoff-notes.md). Brief template and code rules: [`brief-reference.md`](brief-reference.md). Brief and context practices: [`lead-and-workers.md`](lead-and-workers.md).
+Sessions on this Mac share `main`, its capacity and the layout hosts. Each project has one **lead** session: it stays slim. It plans with the owner, answers the owner's questions (decisions with the project's name first), launches background workers and lands their PRs with `make highball`. Workers do all the building, reviews and measuring. The lead keeps the hand-off and ETAs current on its page. There is no merge queue and no `ready #N` / `go #N`: GitHub orders the merges, and `make land` refuses while main is red, except a `Fixes main red` PR. Owner requests may come through the Dispatch-only lead agent; reply to it, or ask the owner directly with your project's name first. The [`dispatch-desk`](../dispatch-desk/SKILL.md) skill covers that session. `ListAgents` names the live sessions and `SendMessage` reaches one. `AGENTS.md`, "Agents", says how to pick an agent. Merge mechanics and gates: [`merging.md`](merging.md), [`pr-gates.md`](pr-gates.md). Lane detail: [`handoff-notes.md`](handoff-notes.md). Brief template and code rules: [`brief-reference.md`](brief-reference.md). Brief and context practices: [`lead-and-workers.md`](lead-and-workers.md).
 
 ## Start
 
@@ -42,7 +42,7 @@ The lead names each lane once with `make wt PROJECT= LANE=` and types only ETAs,
 
 ## Merging
 
-Each lead lands its own PRs: reviews first (`make triage`), then `make land PR=N`. Wait on a PR with `make land-wait PR=N` in `run_in_background`, one per PR, never until-loops, Monitor scripts or `gh` polling ([`merging.md`](merging.md), "Waiting on a PR"). Exit codes, Main red, what a PR ships: [`merging.md`](merging.md), "Lead's landing". A lane session that is not its project's lead hands its PR to the lead with the head commit and a finished review.
+Each lead lands its own PRs: reviews first (`make triage`), then `make highball PR=N`. Wait on a PR with `make highball-wait PR=N` in `run_in_background`, one per PR, never until-loops, Monitor scripts or `gh` polling ([`merging.md`](merging.md), "Waiting on a PR"). Exit codes, Main red, what a PR ships: [`merging.md`](merging.md), "Lead's landing". A lane session that is not its project's lead hands its PR to the lead with the head commit and a finished review.
 
 ## Messages
 
