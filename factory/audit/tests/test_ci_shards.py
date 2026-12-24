@@ -390,20 +390,6 @@ class CheckShShardTest(unittest.TestCase):
         self.assertIn("CHECK_TEST_SEED=x7 is not a number", plain.stdout)
         self.assertNotIn("unit order:", plain.stdout)
 
-    def test_the_plan_jobs_map_draw_verdict_replaces_the_gate(self) -> None:
-        test = "import unittest\nclass T(unittest.TestCase):\n    def test_x(self):\n        pass\n"
-        self.s.write("factory/audit/tests/test_pipeline_map_draw.py", test)
-        self.s.write("factory/ci/map_draw_gate.py", "print('the gate ran here')\nraise SystemExit(3)\n")
-        only = "^unit-guards test_pipeline_map_draw"
-        given = self.run_check(CHECK_ONLY=only, CHECK_MAP_DRAW="0:the derived graph differs")
-        self.assertEqual(0, given.returncode, given.stdout + given.stderr)
-        self.assertRegex(given.stdout, r"(?m)^--- unit-guards test_pipeline_map_draw \(\d+s\)$")
-        skip = self.run_check(CHECK_ONLY=only, CHECK_MAP_DRAW="3:the derived graph equals the base's")
-        self.assertIn("skipped: the derived graph equals the base's (the plan job's verdict)", skip.stdout)
-        for odd in ("", "run", "1:no"):
-            done = self.run_check(CHECK_ONLY=only, CHECK_MAP_DRAW=odd)
-            self.assertIn("skipped: the gate ran here", done.stdout, odd)
-
     def test_a_bad_shard_stops_the_run_before_any_job(self) -> None:
         done = self.run_check(CHECK_SHARD="4/2")
         self.assertEqual(2, done.returncode, done.stdout + done.stderr)

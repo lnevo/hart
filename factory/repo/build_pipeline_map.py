@@ -1,62 +1,38 @@
 #!/usr/bin/env hart-python
 """build_pipeline_map.py
 
-Build the pipeline map, a zoomable page of every source, generator and output in the repo, from the graph derived
-at run time from its declarations (factory/pipeline/map/, read by factory/pipeline/map_sources.py) and the generated
-lanes. No graph file is committed (ADR-037, 2026-11-29 amendment), and the pages are views built where they are
-used, not committed either (ADR-036).
+Derive and check the pipeline map graph from its declarations (factory/pipeline/map/, read by
+factory/pipeline/map_sources.py) and the generated lanes. No graph file and no page is committed or built (ADR-037,
+2026-11-29 amendment); the graph is read by factory/ci/changed_kind.py, factory/pipeline/manifest_base.py and
+factory/audit/check_boundaries.py.
 
-    python3 factory/repo/build_pipeline_map.py            (make site-data) write both local pages: docs/pipeline-map/index.html
-                                                       and the website copy www/library/pipeline-map.html (gitignored)
-    python3 factory/repo/build_pipeline_map.py --check    build both pages in memory and write nothing; exit 1 when the
-                                                       graph cannot be derived or a page fails its checks (check.sh,
-                                                       CI); a box whose path git does not track is a warning
+    python3 factory/repo/build_pipeline_map.py --check    derive the graph and check it; write nothing; a box whose
+                                                       path git does not track is a warning
     python3 factory/repo/build_pipeline_map.py --json     print the derived graph (domains, presets, nodes, edges)
-    python3 factory/repo/build_pipeline_map.py --out FILE                 the repo page to FILE
-    python3 factory/repo/build_pipeline_map.py --public --out FILE [--back HREF]   the website copy to FILE
 --graph takes another declarations folder, or a graph as one JSON file (the tests' fixtures); nothing is written back.
-
-The website build (www/scripts/prepare_site.py) calls site_page(). Every page is checked after it is drawn
-(check_page) and read back after it is written. The website copy renames the gitignored mirrors (PUBLIC_NAMES), passes
-the site's leak check, and can link back.
 
 Three lanes are generated from the files (GENERATED): the agent-doc lane ("gen": "agent-docs", factory/repo/agent_docs_map.py),
 the manifest lane (each check.sh step's script and its links, "gen": "manifest", factory/pipeline/map_lane.py) and the
 import links between scripts ("gen": "imports", factory/pipeline/map_imports.py). The rest is declared by hand in
 factory/pipeline/map/<lane>.toml; --check fails a hand link from a script to a file the script no longer names
-(factory/pipeline/map_stale.py). The derived graph lists boxes lane by lane in the declarations' order, then each
-generated lane's (map_sources.order): the layout breaks cycles in node order.
+(factory/pipeline/map_stale.py).
 
-The graph holds domains (the horizontal lanes), presets, nodes and edges. A node's `path` should exist in the checkout
-unless the node says `"local": true` (a gitignored mirror or a file made on a host); --check warns on one that does
-not. A node marked `"runner": true` only runs other steps (factory/check.sh, build_panels.sh). An edge may carry
-`"side"`, one of SIDES, for a link that carries no content on to the next step: "check" (a check or comparison reads
-it), "pointer" (a doc names another), "pull" (a Store pull back into the sources), "mirror" (a folder holds a copy),
-"capture" (a page screenshot), "history" (git history of a file). A hovered line's chain on the page stops at runners
-and does not walk side links; both are still drawn, and a click still traces the full reach. This script checks the
-graph and writes one self-contained page from factory/repo/pipeline_map_page.html; the layout (pipeline_map_layout.js,
-pipeline_map_helpers.js, pipeline_map_facets.js) and the viewer (pipeline_map_view*.js: one function, app(), cut into six
-files that only work joined in that order) are inlined into it as one script. The page opens on a lane overview drawn
-from summaries worked out here (pipeline_map_eff.py), so it needs no layout of the whole map to open.
+A node's `path` should exist in the checkout unless the node says `"local": true` (a gitignored mirror or a file made
+on a host). A node marked `"runner": true` only runs other steps (factory/check.sh, build_panels.sh). An edge may carry
+`"side"`, one of SIDES, for a link that carries no content on to the next step.
 """
 
 from __future__ import annotations
 
 import argparse
-import atexit
 import functools
-import html
 import importlib.util
 import json
-import re
-import shutil
 import subprocess
 import sys
-import tempfile
-from collections.abc import Callable, Hashable
 from pathlib import Path
 from types import ModuleType
-from typing import TYPE_CHECKING, Any, Literal, cast
+from typing import TYPE_CHECKING, cast
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -65,40 +41,6 @@ import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 GRAPH = ROOT / "factory" / "pipeline" / "map"  # the declarations the graph is derived from
-# the graph file this map once committed: a copy git still tracks is a branch's leftover (check_untracked)
-OLD_GRAPH = ROOT / "docs" / "pipeline-map" / "pipeline_map.json"
-PAGE = ROOT / "docs" / "pipeline-map" / "index.html"
-# the page around the map (placeholders __NAME__, PLACEHOLDERS) and the scripts it inlines, in this order, as one script:
-# the layout (pure functions; node loads it for the unit tests), its helpers (pure; the layout's node exports include
-# them), then the viewer (app(), the page's state and input)
-TEMPLATE = Path(__file__).resolve().with_name("pipeline_map_page.html")
-LAYOUT_JS = Path(__file__).resolve().with_name("pipeline_map_layout.js")
-HELPERS_JS = Path(__file__).resolve().with_name("pipeline_map_helpers.js")
-VIEW_JS = Path(__file__).resolve().with_name("pipeline_map_view.js")
-# app()'s body goes on in these five, in this order; none of the six view files is a script on its own
-VIEW_FRAME_JS = Path(__file__).resolve().with_name("pipeline_map_view_frame.js")
-VIEW_LANES_JS = Path(__file__).resolve().with_name("pipeline_map_view_lanes.js")
-VIEW_RAIL_JS = Path(__file__).resolve().with_name("pipeline_map_view_rail.js")
-VIEW_NAV_JS = Path(__file__).resolve().with_name("pipeline_map_view_nav.js")
-VIEW_INPUT_JS = Path(__file__).resolve().with_name("pipeline_map_view_input.js")
-# the filters, search, trail and status line as pure functions (node loads it for the unit tests), after the helpers
-FACETS_JS = Path(__file__).resolve().with_name("pipeline_map_facets.js")
-SCRIPTS = (
-    LAYOUT_JS,
-    HELPERS_JS,
-    FACETS_JS,
-    VIEW_JS,
-    VIEW_FRAME_JS,
-    VIEW_LANES_JS,
-    VIEW_RAIL_JS,
-    VIEW_NAV_JS,
-    VIEW_INPUT_JS,
-)
-# the website copy's path in the site (www/ locally, the build's output folder on a deploy) and its back link's page
-SITE_REL = "library/pipeline-map.html"
-SITE_BACK = "repository-guide.html"
-SITE_PAGE = ROOT / "www" / SITE_REL
-BUILD = "python3 factory/repo/build_pipeline_map.py"  # (make site-data) both local pages
 
 KINDS = {
     "structured": ("Structured data", "#dbeafe", "#1e40af"),
@@ -108,12 +50,6 @@ KINDS = {
     "external": ("External tool / repo", "#e5e7eb", "#374151"),
     "host": ("Host / runtime", "#fee2e2", "#991b1b"),
     "human": ("Hand work", "#fce7f3", "#9d174d"),
-}
-# Gitignored mirrors whose paths the website's leak check rejects; the public page names them like this instead.
-PUBLIC_NAMES = {
-    "external/sts-docker-data": "sts-docker-data (mirror)",
-    "ops/car-cards": "car-cards workspace",
-    "media/hart-research": "media mirror: hart-research",
 }
 
 
@@ -139,24 +75,10 @@ IMPORTS_LANE = _load("map_imports", ROOT / "factory" / "pipeline" / "map_imports
 STALE = _load("map_stale", ROOT / "factory" / "pipeline" / "map_stale.py")
 DOMAINS = _load("domains", ROOT / "factory" / "pipeline" / "domains.py")
 SOURCES = _load("map_sources", ROOT / "factory" / "pipeline" / "map_sources.py")
-# what the page shows beside the graph: how each step runs, writers per output, lane summaries, step times
-EFF = _load("pipeline_map_eff", Path(__file__).resolve().with_name("pipeline_map_eff.py"))
 PRESETS = _load("pipeline_map_presets", Path(__file__).resolve().with_name("pipeline_map_presets.py"))
-# the website copy's head, header, main wrapper, script and style; the folds the page draws by default
-SITE = _load("pipeline_map_site", Path(__file__).resolve().with_name("pipeline_map_site.py"))
-SITE_HEAD, SITE_HEADER, SITE_MAIN, SITE_TITLE, SITE_SCRIPT, SITE_CSS = (
-    SITE.SITE_HEAD,
-    SITE.SITE_HEADER,
-    SITE.SITE_MAIN,
-    SITE.SITE_TITLE,
-    SITE.SITE_SCRIPT,
-    SITE.SITE_CSS,
-)
-FOLD = _load("pipeline_map_fold", Path(__file__).resolve().with_name("pipeline_map_fold.py"))
-presets_problems, line_problems, also_problems = PRESETS.presets_problems, PRESETS.line_problems, PRESETS.also_problems
+presets_problems = PRESETS.presets_problems
 # the graph's record types and fixed sets live in map_lane.py
 if TYPE_CHECKING:
-    from factory.repo.pipeline_map_eff import StepRef
     from factory.pipeline.map_lane import Edge, Graph, Node
 else:
     Node, Edge, Graph = MANIFEST_LANE.Node, MANIFEST_LANE.Edge, MANIFEST_LANE.Graph
@@ -287,16 +209,6 @@ def graph() -> Graph:
     return load(GRAPH)
 
 
-@functools.cache
-def graph_file() -> Path:
-    """graph() as a JSON file in a temporary folder of this process, for a reader that needs a file (the node
-    scripts the tests run on the real map). The folder is removed when the process exits."""
-    out = Path(tempfile.mkdtemp(prefix="pipeline-map-")) / "pipeline_map.json"
-    atexit.register(shutil.rmtree, out.parent, ignore_errors=True)  # a killed process leaves it
-    out.write_text(graph_text(graph()), encoding="utf-8")
-    return out
-
-
 def path_warnings(data: Graph) -> list[str]:
     """One line per box whose path git does not track and that is not marked "local": a declaration left behind
     by a move or a delete. A warning, not a failure (ADR-037, 2026-11-29 amendment)."""
@@ -392,331 +304,22 @@ def edge_problems(edges: list[Edge], ids: set[str]) -> tuple[list[str], set[tupl
     return problems, seen_edges, linked
 
 
-def esc(s: str) -> str:
-    return html.escape(s, quote=True)
-
-
-def public_copy(data: Graph) -> Graph:
-    """The graph with every mirror path in PUBLIC_NAMES renamed, in ids, paths, labels, descriptions and links."""
-
-    def fix(value: object) -> object:
-        if isinstance(value, str):
-            for real, shown in PUBLIC_NAMES.items():
-                value = value.replace(real, shown)
-            return value
-        if isinstance(value, list):
-            return [fix(v) for v in value]
-        if isinstance(value, dict):
-            return {k: fix(v) for k, v in value.items()}
-        return value
-
-    return cast(Graph, fix(data))  # fix keeps the shape: only text inside the strings changes
-
-
-@functools.cache
-def _site_build() -> ModuleType:
-    """www/scripts/prepare_site.py, loaded once, for its leak patterns and private-name check."""
-    path = ROOT / "www/scripts/prepare_site.py"
-    for name in ("prepare_site", "__main__"):
-        loaded = sys.modules.get(name)
-        if loaded is not None and Path(getattr(loaded, "__file__", "") or ".").resolve() == path.resolve():
-            return loaded  # the site build itself is running: use it, do not load a second copy
-    spec = importlib.util.spec_from_file_location("prepare_site", path)
-    if spec is None or spec.loader is None:
-        raise GraphError(f"cannot load the website's checks from {path.relative_to(ROOT)}")
-    site = importlib.util.module_from_spec(spec)
-    try:
-        spec.loader.exec_module(site)
-    except (OSError, ImportError) as err:
-        raise GraphError(f"cannot load the website's checks from {path.relative_to(ROOT)}: {err}") from err
-    return site
-
-
-def check_public_page(page: str) -> None:
-    """Fail on text in the finished public page that the website build would reject: its leak patterns and the
-    private name (www/scripts/prepare_site.py), over the graph, the template and the inlined script."""
-    site = _site_build()
-    leaks = sorted({m.group() for m in site.LEAK_PATTERNS.finditer(page)})
-    if leaks:
-        raise GraphError(f"the public page holds text the website's leak check rejects: {', '.join(leaks)}")
-    if site.contains_private_name(page):
-        raise GraphError("the public page holds the private name")
-
-
-REPO_URL = "https://github.com/lnevo/hart"
-COMMENT_LINES = re.compile(r"^[ \t]*//.*\n?", re.M)  # why: whole-line comments were about 3 KB of the page's transfer
-
-
-def code_links() -> dict:
-    """Where the sidebar's GitHub link points: this repository's main branch, and each submodule's own repository at its
-    default branch (GitHub has no page for a submodule path inside this repository)."""
-    links = {"": REPO_URL + "/blob/main/"}
-    gm = ROOT / ".gitmodules"
-    text = gm.read_text() if gm.exists() else ""
-    for path, url in re.findall(r"^\s*path = (\S+)\s*\n\s*url = (\S+)", text, re.M):
-        m = re.match(r"(?:git@github\.com:|https://github\.com/)([^/]+/[^/]+?)(?:\.git)?$", url)
-        if m:
-            links[path] = f"https://github.com/{m.group(1)}/blob/HEAD/"
-    return links
-
-
-@functools.cache
-def manifest_steps() -> tuple[StepRef, ...]:
-    """The steps of both manifests as the page needs them (pipeline_map_eff.StepRef), loaded once."""
-    try:
-        steps: tuple[StepRef, ...] = EFF.manifest_steps(MANIFEST_LANE.MANIFEST)
-        return steps
-    except MANIFEST_LANE.MANIFEST.ManifestError as err:
-        raise GraphError(f"the step manifests: {err}") from err
-
-
-def page_extras(data: Graph) -> dict[str, Any]:
-    """pipeline_map_eff.page_extras for this graph, from this checkout's manifests and its timings file, if any."""
-    try:
-        timings = EFF.read_timings()
-    except EFF.TimingsError as err:
-        raise GraphError(f"docs/pipeline-map/{err}") from err
-    extras: dict[str, Any] = EFF.page_extras(
-        data, manifest_steps(), timings, frozenset(MANIFEST_LANE.MANIFEST.SHARED_OUTPUTS)
-    )
-    return extras
-
-
-def render(data: Graph, back: str = "", site: bool = False) -> str:
-    legend = "".join(
-        f'<div><span class="sw" style="background:{fill};border-color:{ink}"></span>{esc(label)}</div>'
-        for label, fill, ink in KINDS.values()
-    )
-    extras = page_extras(data)
-
-    def shown_node(n: Node) -> dict[str, Any]:
-        out: dict[str, Any] = {
-            k: n[k] for k in ("id", "label", "kind", "status", "domain", "desc", "path", "local", "runner") if k in n
-        }
-        for key in ("eff", "w"):
-            if n["id"] in extras[key]:
-                out[key] = extras[key][n["id"]]
-        return out
-
-    page_data = {
-        "nodes": [shown_node(n) for n in data["nodes"]],
-        "edges": [{k: e[k] for k in ("from", "to", "label", "side", "quiet") if k in e} for e in data["edges"]],
-        "kinds": {k: list(v) for k, v in KINDS.items()},
-        "presets": PRESETS.with_status(data.get("presets", []), data["nodes"]),
-        "domains": [{"id": d["id"], "label": d["label"], "color": d["color"]} for d in data["domains"]],
-        "domainColor": {d["id"]: d["color"] for d in data["domains"]},
-        "codeLinks": code_links(),
-        "lanes": extras["lanes"],
-        "bundles": extras["bundles"],
-        "timed": extras["timed"],
-        "folds": FOLD.folds(data["nodes"], data["edges"], frozenset(extras["eff"])),
-    }
-    counts = f"{len(data['nodes'])} boxes, {len(data['edges'])} links"
-    back_link = f'<a id="back" href="{esc(back)}" title="Back to Inside the repository">←</a>' if back else ""
-    return (
-        page_template()
-        .replace("__SITEHEAD__", SITE_HEAD if site else "")
-        .replace("__SITECSS__", SITE_CSS if site else "")
-        .replace("__SITEHEADER__", SITE_HEADER if site else "")
-        .replace("__TITLE__", SITE_TITLE if site else "HART pipeline map")
-        .replace("__MAINOPEN__", SITE_MAIN[0] if site else "")
-        .replace("__MAINCLOSE__", SITE_MAIN[1] if site else "")
-        .replace("__SITESCRIPT__", SITE_SCRIPT if site else "")
-        .replace("__BACK__", back_link)
-        .replace("__LEGEND__", legend)
-        .replace("__DATE__", esc(data.get("updated", "")))
-        .replace("__COUNTS__", counts)
-        .replace("__NOSCRIPT__", EFF.lane_table(data, extras["lanes"], counts))
-        .replace("__DATA__", json.dumps(page_data, separators=(",", ":")).replace("<", "\\u003c"))
-        .replace("__SCRIPT__", script_text())
-    )
-
-
-def _part(path: Path, what: str) -> str:
-    """One file the page is made from (what: "page template", "viewer script"), read whole; a missing or empty file is a
-    GraphError, never a page without it."""
-    try:
-        text = path.read_text(encoding="utf-8")
-    except OSError as err:
-        raise GraphError(f"cannot read the {what} {path.name}: {err.strerror}") from err
-    if not text.strip():
-        raise GraphError(f"the {what} {path.name} is empty")
-    return text
-
-
-@functools.cache
-def script_parts() -> tuple[tuple[str, str], ...]:
-    """Each viewer script the page inlines (SCRIPTS), as (file name, text), in order."""
-    return tuple((path.name, COMMENT_LINES.sub("", _part(path, "viewer script"))) for path in SCRIPTS)
-
-
-@functools.cache
-def script_text() -> str:
-    """The script the page inlines: the viewer scripts joined in order, so the layout's functions and its "use strict"
-    reach the viewer."""
-    return "".join(text for _, text in script_parts())
-
-
-@functools.cache
-def page_template() -> str:
-    """The page template (TEMPLATE), checked up front: each placeholder in PLACEHOLDERS exactly once."""
-    text = _part(TEMPLATE, "page template")
-    wrong = [f"{p} ({text.count(p)} times)" for p in PLACEHOLDERS if text.count(p) != 1]
-    if wrong:
-        raise GraphError(f"the page template {TEMPLATE.name} must hold each placeholder once: {', '.join(wrong)}")
-    return text
-
-
-PLACEHOLDERS = (
-    "__SITEHEAD__",
-    "__SITECSS__",
-    "__SITEHEADER__",
-    "__SITESCRIPT__",
-    "__BACK__",
-    "__LEGEND__",
-    "__DATE__",
-    "__COUNTS__",
-    "__NOSCRIPT__",
-    "__DATA__",
-    "__SCRIPT__",
-)
-_PAGE_DATA = re.compile(r"<script>const DATA = (\{.*?\});</script>", re.S)  # "<" in the data is written <
-
-
-def check_page(page: str, data: Graph, site: bool) -> None:
-    """GraphError unless the drawn page is whole: every template placeholder filled, its data holding exactly the
-    graph's boxes (by id) and links (by their two ends), the viewer script inlined, and the site header in the website
-    copy. `data` is the graph the page was drawn from (the public copy for the website page)."""
-    left = [p for p in PLACEHOLDERS if p in page]
-    if left:
-        raise GraphError(f"the page still holds template placeholders: {', '.join(left)}")
-    found = _PAGE_DATA.search(page)
-    if not found:
-        raise GraphError("the page holds no graph data (const DATA)")
-    try:
-        shown = json.loads(found.group(1))
-    except json.JSONDecodeError as err:
-        raise GraphError(f"the page's graph data is not valid JSON: {err}") from err
-    check_page_data(shown, data)
-    missing = [name for name, text in script_parts() if text not in page]
-    if missing:
-        raise GraphError(f"the page does not inline {', '.join(missing)}")
-    if script_text() not in page:
-        raise GraphError(
-            f"the page does not inline {', '.join(name for name, _ in script_parts())} in order, as one script"
-        )
-    if site and SITE_HEADER not in page:
-        raise GraphError("the website copy has no site header")
-
-
-def check_page_data(shown: Any, data: Graph) -> None:
-    try:
-        keys: dict[Literal["nodes", "edges"], Callable[[Any], Hashable]] = {
-            "nodes": lambda e: e["id"],
-            "edges": lambda e: (e["from"], e["to"]),
-        }
-        for key, ident in keys.items():
-            got, want = [ident(e) for e in shown.get(key, ())], [ident(e) for e in data[key]]
-            if len(got) != len(want) or set(got) != set(want):
-                missing, extra = sorted(map(str, set(want) - set(got))), sorted(map(str, set(got) - set(want)))
-                raise GraphError(
-                    f"the page holds {len(got)} {key}, the graph {len(want)}"
-                    + (f"; missing {', '.join(missing[:5])}" if missing else "")
-                    + (f"; not in the graph {', '.join(extra[:5])}" if extra else "")
-                )
-        lanes = {lane["id"]: lane["n"] for lane in shown.get("lanes", ())}
-        if list(lanes) != [d["id"] for d in data["domains"]] or sum(lanes.values()) != len(data["nodes"]):
-            raise GraphError(
-                f"the page's lane summaries ({', '.join(f'{k} {v}' for k, v in lanes.items())}) do not "
-                f"cover the graph's {len(data['domains'])} lanes and {len(data['nodes'])} boxes"
-            )
-    except (KeyError, TypeError) as err:
-        raise GraphError(f"the page's graph data has a malformed entry ({err!r})") from err
-
-
-def build(data: Graph, public: bool, back: str = "") -> str:
-    """One page from a checked graph, itself checked: the repo page, or the website copy (public=True: mirror paths
-    renamed, site look, and the website's leak and private-name checks)."""
-    drawn = public_copy(data) if public else data
-    page = render(drawn, back, public)
-    check_page(page, drawn, public)
-    if public:
-        check_public_page(page)
-    return page
-
-
-def write_page(out: Path, page: str) -> None:
-    """Write a page and read it back; GraphError when either fails."""
-    try:
-        out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text(page, encoding="utf-8")
-        back = out.read_text(encoding="utf-8")
-    except OSError as err:
-        raise GraphError(f"cannot write {out}: {err.strerror or err}") from err
-    if back != page:
-        raise GraphError(f"{out} reads back different from the page written")
-
-
-def check_untracked() -> None:
-    """GraphError when git tracks a file that is built, not committed: a map page (ADR-036) or the old graph file
-    (ADR-037, 2026-11-29 amendment), from a branch from before that kept its copy in a modify/delete conflict, or a
-    git add -f. The site build would stop on a page at deploy time, and edits to the old graph file reach nothing."""
-    tracked = [shown(p) for p in (PAGE, SITE_PAGE, OLD_GRAPH) if shown(p) in tracked_paths()]
-    if tracked:
-        old = (
-            f"; carry any change made to {shown(OLD_GRAPH)} into factory/pipeline/map/<lane>.toml first"
-            if shown(OLD_GRAPH) in tracked
-            else ""
-        )
-        raise GraphError(
-            f"git tracks {', '.join(tracked)}, which are built, not committed (ADR-036, ADR-037): "
-            f"git rm --cached {' '.join(tracked)}{old}"
-        )
-
-
-def site_page(graph: Path = GRAPH) -> str:
-    """The website copy for the site build (prepare_site.py), as the page at SITE_REL with its back link.
-    GraphError when the graph cannot be derived or the page fails a check: a deploy never publishes a broken map."""
-    return build(load(graph), public=True, back=SITE_BACK)
-
-
 def shown(path: Path) -> str:
     p = path.resolve()
     return str(p.relative_to(ROOT)) if p.is_relative_to(ROOT) else str(path)
 
 
-def refuse_mixed_args(ap: argparse.ArgumentParser, args: argparse.Namespace) -> None:
-    if (args.check or args.json) and (args.out or args.public or args.back):
-        ap.error("--check and --json write no page; they take no --out, --public or --back")
-    if args.check and args.json:
-        ap.error("--check and --json are two questions; ask one")
-    if args.public and not args.out:
-        ap.error("--public writes the website copy; give it --out")
-    if not (args.check or args.json) and not args.out and args.graph.resolve() != GRAPH.resolve():
-        ap.error("another --graph writes no local page in its place; give it --out")
-
-
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[2])
     ap.add_argument(
-        "--check",
-        action="store_true",
-        help="build both pages in memory and write nothing; fail when the graph or a page has a problem",
+        "--check", action="store_true", help="derive and check the graph; write nothing; warn on untracked paths"
     )
     ap.add_argument("--json", action="store_true", help="print the derived graph as JSON and write nothing")
-    ap.add_argument(
-        "--graph",
-        type=Path,
-        default=GRAPH,
-        help="a declarations folder, or a graph as one JSON file (default: factory/pipeline/map)",
-    )
-    ap.add_argument("--out", type=Path, help="write one page here instead of both local pages")
-    ap.add_argument("--public", action="store_true", help="the website copy (mirror paths renamed); needs --out")
-    ap.add_argument("--back", default="", help="link at the top left of the page, back to the page that links to it")
+    ap.add_argument("--graph", type=Path, default=GRAPH, help="a declarations folder, or a graph as one JSON file")
     args = ap.parse_args(argv)
-    refuse_mixed_args(ap, args)
+    if args.check and args.json:
+        ap.error("--check and --json are two questions; ask one")
     try:
-        # a JSON graph (--graph FILE) gets its lanes rebuilt in memory, as a declarations folder does in read()
         data = load(args.graph) if args.graph.is_dir() else validate(regenerate(read(args.graph)))
         if (
             args.check
@@ -730,32 +333,11 @@ def main(argv: list[str] | None = None) -> int:
     if args.json:
         sys.stdout.write(graph_text(data))
         return 0
-    try:
-        if args.check:
-            check_untracked()
-            build(data, public=False)
-            build(data, public=True, back=SITE_BACK)
-            warnings = path_warnings(data) if args.graph.is_dir() else []
-            for line in warnings:
-                print(f"pipeline map: warning: {line}", file=sys.stderr)
-            print(
-                f"pipeline map: the graph derives and both pages build ({len(data['nodes'])} nodes, "
-                f"{len(data['edges'])} edges" + (f", {len(warnings)} warnings" if warnings else "") + ")"
-            )
-            return 0
-        if args.out:
-            pages = [(args.out, build(data, args.public, args.back))]
-        else:
-            pages = [
-                (PAGE, build(data, public=False, back=args.back)),
-                (SITE_PAGE, build(data, public=True, back=SITE_BACK)),
-            ]
-        for out, page in pages:
-            write_page(out, page)
-            print(f"wrote {shown(out)}: {len(data['nodes'])} nodes, {len(data['edges'])} edges")
-    except GraphError as err:
-        print(f"pipeline map: {err}", file=sys.stderr)
-        return 1
+    warnings = path_warnings(data) if args.graph.is_dir() else []
+    for line in warnings:
+        print(f"pipeline map: warning: {line}", file=sys.stderr)
+    extra = f", {len(warnings)} warnings" if warnings else ""
+    print(f"pipeline map: the graph derives ({len(data['nodes'])} nodes, {len(data['edges'])} edges{extra})")
     return 0
 
 

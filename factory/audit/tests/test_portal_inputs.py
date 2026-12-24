@@ -127,11 +127,7 @@ class SiteInputs(unittest.TestCase):
         for path in portal_inputs.SITE_TOOLS:
             self.assertTrue((ROOT / path).is_file(), path)
             self.assertEqual([path], portal_inputs.site_inputs([path], set()))
-        for path in (
-            "factory/repo/build_pipeline_map.py",
-            "factory/repo/pipeline_map_view.js",
-            "factory/repo/pipeline_query.py",
-        ):
+        for path in ("factory/repo/build_pipeline_map.py",):
             self.assertEqual([], portal_inputs.site_inputs([path], set()), path)
 
     def test_every_renderer_part_is_a_site_input(self) -> None:

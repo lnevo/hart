@@ -20,7 +20,7 @@ checks (factory/ci/docs_checks.sh).
 "docs" only when every path is prose that the quick docs checks cover: Markdown outside the agent rules (CLAUDE.md
 and the folders' AGENTS.md; the root AGENTS.md is docs, ROOT_AGENTS) and the generated map folder, and under .claude/
 only the skills' and subagents' (CLAUDE_DOCS). "light"
-when every path is docs, the map's Start presets (PRESETS), or a data file that no code, host or full-only test depends on (light_problem says each
+when every path is docs, or a data file that no code, host or full-only test depends on (light_problem says each
 rule), so make static, the static checks that read it and the quick docs checks cover it. Anything else, and an
 empty list, is "full". The paths are
 repo-relative with "/" separators (git diff --name-only).
@@ -59,8 +59,7 @@ from portal_inputs import ChangedFilesError, changed_files, git_lines
 
 # Rules for agents: factory/audit/check_agent_docs.py reads these and the rest of check.sh follows from them.
 AGENT_FILES = {"AGENTS.md", "CLAUDE.md"}
-# The root AGENTS.md is docs: its reader is the pipeline-map check, on the
-# docs path. A folder's AGENTS.md stays full: jmri/ and cats/ are code, and unit jobs declare the others.
+# The root AGENTS.md is docs. A folder's AGENTS.md stays full: jmri/ and cats/ are code, and unit jobs declare the others.
 ROOT_AGENTS = "AGENTS.md"
 # Generated from the repo and compared by tests that only the full run executes.
 GENERATED = ("docs/pipeline-map/",)
@@ -79,13 +78,8 @@ DATA_SUFFIXES = (".json", ".csv", ".tsv", ".txt", ".md")
 LIVE_PATHS = "tools/hosts/live_paths.txt"
 # The pipeline map is derived at run time from its declarations (factory/repo/build_pipeline_map.py graph(); ADR-037,
 # 2026-11-29 amendment). MAP names the declarations in messages; they are .toml, so a change to them is full, since
-# this file reads them to choose the checks. The one exception is PRESETS, the Start menu's presets, which only the
-# map pages read: build_pipeline_map.py checks each (its focus is a box) and hands the list to the page
-# (pipeline_map_view_input.js), and map_sources.py refuses any other key in it. A change to it alone is light, with
-# the pipeline-map check (MAP_READER) that builds both pages from it.
+# this file reads them to choose the checks.
 MAP = "factory/pipeline/map"
-PRESETS = "factory/pipeline/map/presets.toml"
-MAP_READER = "pipeline-map"
 # The private-reads rule (private_line, make ready's gate): a box of the map with no repo path whose id starts
 # "ext:" holds data from outside the repo (the owner's AnyRail plan, a host's roster), unless its kind is "output":
 # a cache or built tree the repo's own tools write, which a clean clone builds or does without.
@@ -295,9 +289,6 @@ def verdict(
         p = plain(raw)
         if p is None:
             return Verdict("full", f"{raw.strip()} is not a plain repo path")
-        if p == PRESETS:  # only the map pages read it; the pipeline-map check builds them
-            extra.append(MAP_READER)
-            continue
         why = first_rule(p)
         if why:
             return Verdict("full", f"{p} {why}")
@@ -311,8 +302,7 @@ def verdict(
         if why:
             return Verdict("full", f"{p} {why}")
         extra += jobs
-    named = [*data, *([PRESETS] if PRESETS in map(plain, paths) else [])]
-    shown = ", ".join(named[:3]) + (f" and {len(named) - 3} more" if len(named) > 3 else "")
+    shown = ", ".join(data[:3]) + (f" and {len(data) - 3} more" if len(data) > 3 else "")
     return Verdict(
         "light", f"{n}, docs or data that only static checks read: {shown}", tuple(dict.fromkeys((*d.static, *extra)))
     )

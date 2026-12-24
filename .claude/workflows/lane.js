@@ -61,7 +61,7 @@ export const meta = {
 //   factory/pipeline/map/                 domains.toml (who owns which path, what each domain publishes, free_reads) and
 //                                         the lane files whose write edges check_boundaries' writer-owns rule reads; a
 //                                         dropped edge hides a crossing, and no check finds a missing edge
-//   factory/pipeline/domains.py           reads domains.toml for check_boundaries and build_pipeline_map.py --check
+//   factory/pipeline/domains.py           reads domains.toml for check_boundaries and the map graph check
 //   factory/audit/boundaries_baseline.csv the crossings check_boundaries accepts; a row added there silences one
 //   factory/audit/boundary_writes.py      check_boundaries' writer-owns rule (not under the check_ prefix)
 //   factory/audit/ux_changed.py           the ux rules make ready runs on changed pages; a loosened rule lets a worse page through

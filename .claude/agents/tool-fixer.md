@@ -24,7 +24,7 @@ Rules for a split or move:
 - Jython scripts that run inside JMRI never import `hartlib`. A sibling module of a Jython script is listed where the script loads its parts.
 
 Rules for a tool or check fix:
-- Code rules (size limits, pipeline map entry, fix the cause): [`tools/AGENTS.md`](../../tools/AGENTS.md).
+- Code rules (size limits, fix the cause): [`tools/AGENTS.md`](../../tools/AGENTS.md).
 - A change to `factory/pipeline/checks.toml` follows its owner's rules (`coordinate` skill, "Files other sessions own"); say so in the report so the main session can ask for a look.
 
 Always:

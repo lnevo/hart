@@ -51,15 +51,12 @@ SCANS = {
     "hartlib-not-installed": lambda: (
         load("check_hartlib_not_installed", "factory/audit/check_hartlib_not_installed.py").SCAN_GLOBS
     ),
-    # the agent-doc lane, then .gitmodules, which build_pipeline_map.py reads for the submodule boxes
-    "pipeline-map": lambda: (*load("agent_docs_map", "factory/repo/agent_docs_map.py").scan_globs(), ".gitmodules"),
 }
 # the steps whose pages the site build makes, in the order the portal step lists their reads
 PORTAL_PAGES = (
     "tables-browser",
     "repo-guide",
     "jmri-additions",
-    "pipeline-map",
     "layout-index",
     "layout-index-cats",
     "wiring-json",
@@ -158,9 +155,7 @@ class ScanListsTest(unittest.TestCase):
         made = {
             name for name, s in STEPS.items() if s.script.startswith("www/scripts/") and Path(s.script).stem in imported
         }
-        self.assertEqual(
-            made, set(PORTAL_PAGES) - {"pipeline-map"}
-        )  # checks.toml still lists the map step (second half)
+        self.assertEqual(made, set(PORTAL_PAGES))
 
 
 TRACKED = {"tools/a.py", "data/x.csv", "data/sub/y.csv", "www/index.html"}

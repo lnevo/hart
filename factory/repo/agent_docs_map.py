@@ -81,7 +81,7 @@ GLOBS = {
     "*/*/AGENTS.md": "",
     "*/*/*/AGENTS.md": "",  # with the two above, every AGENTS.md check_agent_docs.py reads (its **/AGENTS.md)
 }
-HAND_KEPT = ("docs/INDEX.md", "factory/pipeline/map", "factory/repo/pipeline_query.py")
+HAND_KEPT = ("docs/INDEX.md", "factory/pipeline/map")
 READ_SUFFIXES = (".md", ".mdc")  # the files whose links are read; the others are only link targets
 PLAIN_COMMENT = re.compile(r"\s+#.*$")
 FRONT_KEY = re.compile(r"^(?P<key>[A-Za-z_]+):(?P<value>.*)$")

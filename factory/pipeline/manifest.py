@@ -1,7 +1,7 @@
 #!/usr/bin/env hart-python
 """manifest.py
 
-Load and check the step manifest, factory/pipeline/checks.toml (ADR-037; docs/pipeline-map/build-graph-design.md), and
+Load and check the step manifest, factory/pipeline/checks.toml (ADR-037; archive/history/docs/pipeline-map/build-graph-design.md), and
 print the lists its runners will read.
 
     python3 factory/pipeline/manifest.py check                       exit 1 and name each problem in the manifest
