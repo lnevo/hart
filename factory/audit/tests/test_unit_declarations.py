@@ -79,10 +79,6 @@ CASES: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
         (LCOS_LOGIC, "docs/wiring/lcos/lcos_signal_logic.columns.csv", TRAINS, ENTITIES),
         ("ops/hart-ops/docs/drift.md", "ops/packages/README.md"),
     ),
-    "unit-guards test_check_hand_tables": (
-        (ENTITIES, LCOS_LOGIC, "ops/hart-ops/data/image_metadata.csv"),
-        ("docs/wiring/lcos/lcos_signal_logic.columns.csv", "ops/hart-ops/data/car_queue.csv"),
-    ),
     "unit-guards test_check_fleet_gallery": ((LOCOS, "ops/hart-ops/data/image_metadata.csv"), (TRAINS,)),
     "unit-guards test_check_locos": ((LOCOS, "ops/hart-ops/data/loco_queue.csv"), (TRAINS,)),
     "unit-guards test_check_roster": ((LOCOS,), ("ops/hart-ops/data/loco_queue.csv",)),
@@ -124,7 +120,7 @@ FULL = {
     "factory/ci/changed_kind.py": "is code or configuration",
     LCOS_LOGIC: "may be read by unit-guards test_check_data",
     f"{PROFILE_08}/results.csv": "may be read by unit-jmri test_speedmatch_speed_table",
-    TRAINS: "may be read by unit-guards test_check_data and 1 more",
+    TRAINS: "may be read by unit-guards test_check_data",
     CREW: "may be read by unit-portal",
     "www/data/site.json": "is read by check.sh job portal",
 }
@@ -229,7 +225,7 @@ class NarrowedDeclarations(unittest.TestCase):
 
 
 class MasterLists(unittest.TestCase):
-    """unit_decls.SIDECAR_MASTERS and ENTITY_MASTERS are the masters outside the unit jobs' code that the data
+    """unit_decls.SIDECAR_MASTERS are the masters outside the unit jobs' code that the data
     checks' sources name: a new master there must join the declaration, or an edit to it would be called light."""
 
     @staticmethod
@@ -243,9 +239,6 @@ class MasterLists(unittest.TestCase):
             m.relative_to(ROOT).as_posix() for s in check_data.find_sidecars() for m in check_data.master_files(s)
         ]
         self.assertEqual(self.outside_code(masters), sorted(unit_decls.SIDECAR_MASTERS))
-
-    def test_the_entity_masters_are_entities_csv_s(self) -> None:
-        self.assertEqual(self.outside_code([ENTITIES, *hand_tables.master_files()]), sorted(unit_decls.ENTITY_MASTERS))
 
     def test_the_json_files_are_check_json_s(self) -> None:
         check_json = load("check_json_for_declarations", "factory/repo/check_json.py")

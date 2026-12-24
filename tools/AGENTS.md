@@ -3,7 +3,7 @@
 Rules for CPython code under `tools/`, on top of the root [`AGENTS.md`](../AGENTS.md). Schematic and panel code also follows [`jmri/build/schematic/AGENTS.md`](../jmri/build/schematic/AGENTS.md). How-to and background: [`docs/agent/folder-rules-background.md`](../docs/agent/folder-rules-background.md).
 
 - In a subagent, edit files with the Edit or Write tool, not a `python3 -` or `-c` script. Git in a worktree: [`wiki/AGENTS_GIT.md`](../wiki/AGENTS_GIT.md), "Claude subagents".
-- A scheduled or repeated job records how long each of its steps took in the step-timings log (`factory/pipeline/step_timings.sh` or `factory/agent/run_progress.py`); a new job ships with it and goes in `factory/ci/job_timings.toml`, whose unprofiled list only shrinks.
+- A scheduled or repeated job records how long each of its steps took in the step-timings log (`factory/pipeline/step_timings.sh` or `factory/agent/run_progress.py`); a new job ships with it.
 - `gh pr view` on an open PR prints a "gh event listen" hint on stderr, and `gh` has no setting to turn it off. It never reaches a pipe that reads stdout (jq). To read a call by eye, add `2>/dev/null` to that call only; a script keeps stderr, so real errors show.
 - Heavy checks run off dev with `make remote`; test folders with `make test TESTS="<folder or file>"`.
 - CPython tools import `hartlib`; Jython scripts inside JMRI never do. The repo is not installed: find the root with `hartlib.root.REPO_ROOT` and other folders with `hartlib.root.use("factory/audit")`, never `Path(__file__).parents[N]` or `sys.path.insert`. `hartlib` and the packages `hartlayout` (jmri/lib) and `hartops` (ops/lib) are never installed in a virtual environment: every script loads the copy next to it (`check:hartlib-not-installed`).

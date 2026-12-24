@@ -14,7 +14,7 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT" || exit 2
 HOPS_PY="${HOPS_PY:-python3}"
 source "$ROOT/tools/env/repo_python.sh"   # why: sets PY, the Python repo scripts run on (python3 on PATH can be another)
-# A notice step's exit 1 (a ratchet, agent-docs) is a NOTICE here as on the full path (owner 12-20 Q5)
+# A notice step's exit 1 (a ratchet) is a NOTICE here as on the full path (owner 12-20 Q5)
 source "$ROOT/factory/ci/notices.sh" || { echo "STOP: factory/ci/notices.sh did not load; no docs check ran"; exit 2; }
 if ! NOTICES=" $("$PY" factory/pipeline/manifest.py notices | paste -sd' ' -) "; then
   echo "STOP: factory/pipeline/manifest.py notices failed (its error is above); no docs check ran"

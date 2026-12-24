@@ -171,10 +171,8 @@ class Parity(unittest.TestCase):
                 self.assertTrue(hit, f"{skip.check} is the first match of no CI check make ready skips: drop it")
 
     def test_make_ready_runs_no_ci_check_but_the_r26_one(self) -> None:
-        # why: owner 12-20 Q4, each check in one place; boundaries is CI's (guards), not make ready's (lead 12-21)
+        # why: owner 12-20 Q4, each check in one place
         self.assertEqual(BOTH, self.checks & self.covered)
-        self.assertNotIn("check_boundaries.py", self.covered)
-        self.assertIn("boundaries", self.checks)
 
     def test_remote_entries_are_check_sh_jobs(self) -> None:
         jobs = check_sh_jobs()

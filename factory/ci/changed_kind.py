@@ -59,7 +59,7 @@ from portal_inputs import ChangedFilesError, changed_files, git_lines
 
 # Rules for agents: factory/audit/check_agent_docs.py reads these and the rest of check.sh follows from them.
 AGENT_FILES = {"AGENTS.md", "CLAUDE.md"}
-# The root AGENTS.md is docs: its readers are the agent-docs and pipeline-map checks, both on the
+# The root AGENTS.md is docs: its reader is the pipeline-map check, on the
 # docs path. A folder's AGENTS.md stays full: jmri/ and cats/ are code, and unit jobs declare the others.
 ROOT_AGENTS = "AGENTS.md"
 # Generated from the repo and compared by tests that only the full run executes.

@@ -153,8 +153,7 @@ LISTED_KINDS = frozenset(BY_KIND)
 for _job in filter(None, TEST_FOLDERS.values()):
     BY_KIND.setdefault(_job.split(" ", 1)[0], CODE)
 # The masters outside CODE that the data checks' tests read on the real checkout: those with a sidecar
-# (factory/repo/check_data.py master_files), and factory/data/entities.csv with the CSV masters it names
-# (hartlib.hand_tables.master_files). tests/test_unit_declarations.py checks each list against its source.
+# (factory/repo/check_data.py master_files). tests/test_unit_declarations.py checks the list against its source.
 SIDECAR_MASTERS = (
     "docs/wiring/lcos/lcos_signal_logic.csv",
     "docs/wiring/lcos/lcos_signal_plan_notes.csv",
@@ -179,27 +178,6 @@ SIDECAR_MASTERS = (
     "www/scripts/archive_catalogue.csv",
     "www/scripts/layout_docs_labels.csv",
     "www/scripts/repo_guide_submodules.csv",
-)
-ENTITY_MASTERS = (
-    "docs/wiring/lcos/lcos_signal_logic.csv",
-    "docs/wiring/lcos/lcos_signal_plan_notes.csv",
-    "ops/hart-ops/data/HART_Spot_Waybills.csv",
-    "ops/hart-ops/data/image_metadata.csv",
-    "ops/hart-ops/data/industries.csv",
-    "ops/hart-ops/data/industry_history.csv",
-    "ops/hart-ops/data/loco_models.csv",
-    "ops/hart-ops/data/locos.csv",
-    "ops/hart-ops/data/roads.csv",
-    "ops/hart-ops/data/spot_assignments.csv",
-    "ops/hart-ops/data/spot_usages.csv",
-    "ops/hart-ops/data/sts_car_codes.csv",
-    "ops/hart-ops/data/sts_jobs.csv",
-    "ops/hart-ops/data/sts_locations.csv",
-    "ops/hart-ops/data/sts_shipments.csv",
-    "ops/hart-ops/data/sts_stations.csv",
-    "ops/hart-ops/data/trains.csv",
-    "ops/hart-ops/docs/print/waybills/HART_CC_Waybill_Inventory.csv",
-    "www/scripts/archive_catalogue.csv",
 )
 
 # "kind test" (the test file, before any ".Class") -> patterns added to its kind's: the files that read the site.
@@ -237,7 +215,6 @@ EXTRA: dict[str, tuple[str, ...]] = {
     "unit-guards test_unit_declarations": ("factory/pipeline/map/**/*",),
     "unit-guards test_unit_imports": ("factory/pipeline/map/**/*", "**/*.py"),
     # the scanners' scan lists against the manifest: the map (manifest.repo()), the site build's sources and imports
-    # and check_hand_tables' scan list, whose CSV masters entities.csv names (hartlib.hand_tables.master_files)
     "unit-guards test_manifest_scans": (
         "factory/pipeline/map/**/*",
         "www/scripts/**/*",
@@ -292,8 +269,6 @@ EXTRA: dict[str, tuple[str, ...]] = {
     "unit-guards test_write_inventory": ("docs/wiring/LCOS_Layout_Inventory_v*.xlsx",),  # write_inventory.OUT
     # TheRepo lists the sidecars git finds (check_data.SCAN_GLOBS) and their masters against the map's step
     "unit-guards test_check_data": ("**/*.columns.csv", *SIDECAR_MASTERS, "factory/pipeline/map/**/*"),
-    # entities.csv and its CSV masters: more than its scratch-repo tests read since ci-trim L1 cut the checkout run
-    "unit-guards test_check_hand_tables": ENTITY_MASTERS,
     # the gallery against the loco master and the photo metadata
     "unit-guards test_check_fleet_gallery": (
         "ops/hart-ops/data/locos.csv",

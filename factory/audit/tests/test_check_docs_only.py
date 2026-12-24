@@ -296,7 +296,7 @@ class OneList(unittest.TestCase):
         self.assertEqual([s.name for s in docs], [r[2] for r in rows])
         self.assertEqual({"docs"}, {r[1] for r in rows})
         self.assertEqual({repo.name}, {r[6] for r in rows})
-        self.assertEqual(["ai-speak"], [r[2] for r in rows if r[4] == "failed"])
+        self.assertEqual(["retired-paths"], [r[2] for r in rows if r[4] == "failed"])
         self.assertEqual({"ok", "failed"}, {r[4] for r in rows})
 
     def run_docs_checks(self, timings: Path | None) -> tuple[list[Any], Path]:
@@ -317,7 +317,7 @@ class OneList(unittest.TestCase):
             (repo / "units").write_text("".join(line + "\n" for line in units))
             bin_dir = repo / "bin"
             bin_dir.mkdir()
-            # a python3 that answers the manifest's docs-only lines, logs each other script and fails the ai-speak
+            # a python3 that answers the manifest's docs-only lines, logs each other script and fails the retired-paths
             # check only
             (bin_dir / "python3").write_text(
                 "#!/usr/bin/env bash\n"
@@ -327,7 +327,7 @@ class OneList(unittest.TestCase):
                 'if [[ "$1" == factory/ci/unit_env.py ]]; then case "${2:-}" in --defaults) echo HART_EVENTS_DIR=off; exit 0;; --forced) echo HART_WIN_SSH=unit@x.invalid; exit 0;; esac; fi\n'
                 'if [[ "$1" == factory/ci/unit_env.py ]]; then echo GITHUB_REF; exit 0; fi\n'
                 'if [[ "$1" == factory/pipeline/manifest.py ]]; then echo "manifest.py: not the docs-only list: $*" >&2; exit 1; fi\n'
-                'echo "ran $1"\n[[ "$1" != *check_ai_speak.py ]]\n'
+                'echo "ran $1"\n[[ "$1" != *check_retired_paths.py ]]\n'
             )
             (bin_dir / "python3").chmod(0o755)
             env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", "PY": "python3", "SCHEMATIC_CACHE": ""}
@@ -341,7 +341,7 @@ class OneList(unittest.TestCase):
             self.assertEqual(1, done.returncode)
             self.assertEqual(len(docs) + len(units), len(re.findall(r"^ran ", done.stdout, re.M)), done.stdout)
             self.assertEqual(len(docs) + len(units), len(re.findall(r"^--- ", done.stdout, re.M)), done.stdout)
-            self.assertIn("quick docs checks FAILED: ai-speak", done.stdout)
+            self.assertIn("quick docs checks FAILED: retired-paths", done.stdout)
         return docs, repo
 
 

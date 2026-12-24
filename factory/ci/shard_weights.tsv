@@ -1,19 +1,14 @@
 # check.sh job seconds on 4-CPU GitHub runners: each job's median over 6 passed `check` runs (51193411160, 51193897533, 51194472732, 51195221409, 51195332757, 51205594557; 1,386 s over 663 jobs), written by `shards.py weights`.
 # generated: 2026-12-22
 # factory/ci/shards.py balances CHECK_SHARD's shards by them; a job not listed counts DEFAULT_SECONDS. Each line: <job name><TAB><seconds>.
-ai-speak	1
 archive-catalogue	0
-binary-sizes	0
 card-plugin-sync	1
-coordinator-lines	0
 crew-json	0
 data-schemas	1
 fleet-gallery	0
 hart-trains	0
 hartlib-not-installed	0
-home-projects	0
 jmri-additions	0
-job-timings	0
 layout-docs	0
 layout-index	0
 layout-index-cats	0
@@ -79,11 +74,8 @@ unit-guards test_capacity	2
 unit-guards test_capacity_busy	0
 unit-guards test_changed_coverage	0
 unit-guards test_check_action_pins	0
-unit-guards test_check_binary_sizes	1
 unit-guards test_check_boundaries	0
 unit-guards test_check_card_plugin_sync	0
-unit-guards test_check_colour_literals	0
-unit-guards test_check_coordinator_lines	0
 unit-guards test_check_data	1
 unit-guards test_check_data_readers	0
 unit-guards test_check_devices_one_path	0
@@ -92,7 +84,6 @@ unit-guards test_check_docs_only_declarations	8
 unit-guards test_check_fleet_gallery	0
 unit-guards test_check_goal_lines	0
 unit-guards test_check_habits	1
-unit-guards test_check_hand_tables	1
 unit-guards test_check_hartlib_not_installed	0
 unit-guards test_check_json	0
 unit-guards test_check_json_rules	0

@@ -20,11 +20,8 @@ import run_progress  # noqa: E402
 # why: (static_mode), then the CPU seconds of the command and what it ran; the command's exit code is passed on
 USAGE = "usage: timed_run.py RUNNER STEP -- COMMAND [ARGS...]"
 AUDIT = Path(__file__).resolve().parents[2] / "factory/audit"
-# why: make static never writes the schematic cache, so that cache's state (step_timings_cache_mode) logged every static
-# why: run cold. Measured 2026-12-22 on the Mac, job by job, with HART_CACHE_DIR empty and then filled: boundaries
-# why: 7.5 s cold against 2.1 s warm (its ScanCache file); map-imports (pipeline-map, 4.9 against 2.5 s) and an empty
-# why: __pycache__ (0.1 to 0.2 s a job) add little. habits left the static checks (D1222-21ac).
-STATIC_SCANS = (("boundaries", "check_boundaries.py"),)
+# why: no check of make static keeps a scan cache any more (boundaries left it), so a static run is always logged warm
+STATIC_SCANS: tuple[tuple[str, str], ...] = ()
 
 
 def static_mode() -> str:

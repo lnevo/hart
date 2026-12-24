@@ -61,7 +61,7 @@ class TimedRun(unittest.TestCase):
             [(r[1], r[2], r[4], r[5]) for r in rows],
             [
                 ("static", "run", "ok", "warm"),
-                ("static", "run", "failed", "cold"),
+                ("static", "run", "failed", "warm"),
             ],
         )
 
@@ -96,30 +96,13 @@ class TimedRun(unittest.TestCase):
         with mock.patch.dict(os.environ, {"HART_CACHE_DIR": str(base)}):
             return timed_run.static_mode()
 
-    def test_a_static_run_is_warm_only_when_the_boundaries_scan_cache_holds_its_current_file(self) -> None:
-        self.assertEqual(self.mode(self.fill(self.dir / "both", "boundaries")), "warm")
-        self.assertEqual(self.mode(self.fill(self.dir / "other", "habits")), "cold")
-        self.assertEqual(self.mode(self.dir / "none"), "cold")
-
-    def test_a_full_schematic_cache_does_not_make_a_static_run_warm(self) -> None:
-        base = self.dir / "a"
-        (base / "schematic").mkdir(parents=True)
-        (base / "schematic" / "a.pickle").write_text("1", encoding="utf-8")
-        self.assertEqual(self.mode(base), "cold")
-
-    def test_an_older_keys_file_is_cold_after_the_check_changed(self) -> None:
-        base = self.fill(self.dir / "a", "boundaries")
-        (base / "scan-boundaries" / ("0" * 64)).write_text("{}", encoding="utf-8")
-        for current in (base / "scan-boundaries").iterdir():
-            if current.name != "0" * 64:
-                current.unlink()
-        self.assertEqual(self.mode(base), "cold")
+    def test_a_static_run_is_warm(self) -> None:
+        self.assertEqual(self.mode(self.dir / "none"), "warm")
 
     def test_the_command_gets_the_rows_mode_for_its_step_rows(self) -> None:
         full = self.fill(self.dir / "cache", "habits", "boundaries")
         show = "import os; print(os.environ['HART_RUN_MODE'])"
         self.assertEqual(self.run_script(sys.executable, "-c", show, cache=str(full)).stdout.strip(), "warm")
-        self.assertEqual(self.run_script(sys.executable, "-c", show).stdout.strip(), "cold")
 
     def test_check_sh_step_rows_take_the_runs_mode_and_its_jobs_do_not_see_it(self) -> None:
         from test_pipeline_manifest import OWN, scratch_check_sh  # noqa: PLC0415 - its folder is on sys.path under discover
