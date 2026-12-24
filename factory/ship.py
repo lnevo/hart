@@ -28,6 +28,7 @@ import ship_merge  # noqa: E402
 import ship_names  # noqa: E402
 import ship_plan  # noqa: E402
 import ship_rows  # noqa: E402
+import ship_tests  # noqa: E402
 import ship_tidy  # noqa: E402
 from ship_base import PY, ShipError, gh, git, job_line, paths, run, say  # noqa: E402,F401
 
@@ -519,6 +520,8 @@ def ship_steps(repo: Path, args: argparse.Namespace) -> None:
             raise ShipError("the branch has no change against origin/main; nothing to ship")
     with step("checks"):
         checks(repo, touched)
+    with step("named-tests"):
+        ship_tests.run_tests(repo, base)
     with step("tests"):
         kind, draft = gate(repo, base, touched)
     head = git(repo, "rev-parse", "HEAD")
