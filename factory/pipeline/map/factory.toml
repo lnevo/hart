@@ -2290,11 +2290,38 @@ label = "ship.py"
 kind = "generator"
 status = "live"
 path = "factory/ship.py"
-desc = "make wt2 and make ready2, a small ship script beside make wt and make ready (plan: SHIP.md step A). wt2 adds .claude/worktrees/<topic> on agent/<agent>/<topic> from origin/main, links the mirrors and submodules (worktrees.py submodules) and prints the path. ready2 refuses the main checkout, a branch not agent/claude/*, a finished PR and a private name, stages named files, merges origin/main, runs public text, the golden contract and the portal check, pushes plain, opens or updates the PR through gh, writes one timing row a step (runner ready) and sets the job row to review. It imports nothing from factory/agent/."
+desc = "make wt2 and make ready2, a small ship script beside make wt and make ready (plan: SHIP.md step A). wt2 adds .claude/worktrees/<topic> on agent/<agent>/<topic> from origin/main, links the mirrors, checks out the check submodule and prints the path. sync-main2 merges origin/main (or PR N's branch) into the worktree, stops on conflicts, CONTINUE=1 commits, ABORT=1 gives up. ready2 refuses the main checkout, a branch not agent/claude/*, a finished PR and a private name, stages named files, merges origin/main, runs public text, the golden contract and the portal check, pushes plain, opens or updates the PR through gh, writes one timing row a step (runner ready) and sets the job row to review. It calls ux_changed.py and capacity.py heavy by path; it imports nothing from factory/agent/."
 links = [
   { to = "factory/pipeline/timing_rows.py", label = "step rows" },
   { to = "factory/jobs.py", label = "job row" },
-  { to = "factory/agent/worktrees.py", label = "submodules" },
+  { to = "factory/ship_base.py", label = "shared helpers" },
+  { to = "factory/ship_merge.py", label = "merge commands" },
+]
+
+[[node]]
+id = "factory/ship_base.py"
+label = "ship_base.py"
+kind = "generator"
+status = "live"
+path = "factory/ship_base.py"
+desc = "What ship.py and ship_merge.py share: ShipError, git and gh calls (gh only for the PR, run and read-only API calls they need; a PR merge only with --auto --merge --match-head-commit and never --admin or --squash) and the job row writer (jobs.py set)."
+links = [
+  { to = "factory/jobs.py", label = "job row" },
+]
+
+[[node]]
+id = "factory/ship_merge.py"
+label = "ship_merge.py"
+kind = "generator"
+status = "live"
+path = "factory/ship_merge.py"
+desc = "make highball PR=N and make highball-wait PR=N, the merge beside make land (plan: SHIP.md step B). highball reads the PR once and refuses a closed PR, one not into main, a held or conflicting one, a red main (unless the title starts 'Fixes main red:'), a PR carrying another open PR's commits and a draft whose check has not passed; it warns on a risky path with no Reviewed line, updates a branch that is behind and stops, then arms gh pr merge --auto --merge --match-head-commit and returns. highball-wait waits for the merge and main's push run; green fast-forwards the main checkout, refreshes the build-times feed, sets the job done and deploys the website (the deploy script, never the Pi or Windows); red raises one owner notice (events.py). Writes ~/.cache/hart/land/<PR>.log and .result as make land does, so the merge-flow and build-times panels still read them."
+links = [
+  { to = "factory/ship_base.py", label = "shared helpers" },
+  { to = "factory/jobs.py", label = "job done" },
+  { to = "factory/agent/risky_paths.csv", label = "risky prefixes" },
+  { to = "factory/agent/events.py", label = "owner notice" },
+  { to = "www/scripts/deploy_hartrailroad.sh", label = "website deploy" },
 ]
 
 [[node]]
