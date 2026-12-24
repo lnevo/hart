@@ -168,7 +168,6 @@ FILES = {
     "cats/AGENTS.md": "cats rules",
     "docs/INDEX.md": "",
     "factory/pipeline/map/extras.toml": "",
-    "factory/repo/pipeline_query.py": "",
     "factory/audit/check_agent_docs.py": "",
 }
 HAND = [

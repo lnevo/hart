@@ -171,7 +171,6 @@ status = "live"
 path = "factory/pipeline/map"
 desc = "This map's declarations: one TOML file per lane with its hand-kept boxes and the links out of them, plus the lanes and the Start presets; build_pipeline_map.py derives the graph from them and the generated lanes at run time."
 links = [
-  { to = "factory/repo/pipeline_query.py" },
   { to = "factory/pipeline/manifest.py", label = "domains, edge sides, local nodes", side = "check" },
   { to = "factory/ci/changed_kind.py", label = "boxes and writers" },
   { to = "factory/pipeline/map_sources.py", label = "read" },
@@ -237,17 +236,6 @@ status = "live"
 path = "factory/pipeline/map_stale.py"
 desc = "Fails a hand-kept link between a script and a file box when the script and the files it imports no longer name the file; known cases are in map_stale_baseline.csv."
 links = [
-]
-
-[[node]]
-id = "factory/repo/pipeline_query.py"
-label = "pipeline_query.py"
-kind = "generator"
-status = "live"
-path = "factory/repo/pipeline_query.py"
-desc = "Prints what writes or reads a file, from the pipeline map derived at run time, for agents and people."
-links = [
-  { to = "factory/repo/whois.py", label = "writers and readers" },
 ]
 
 [[node]]

@@ -129,8 +129,6 @@ class SiteInputs(unittest.TestCase):
             self.assertEqual([path], portal_inputs.site_inputs([path], set()))
         for path in (
             "factory/repo/build_pipeline_map.py",
-            "factory/repo/pipeline_map_view.js",
-            "factory/repo/pipeline_query.py",
         ):
             self.assertEqual([], portal_inputs.site_inputs([path], set()), path)
 

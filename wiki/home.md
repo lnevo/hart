@@ -13,7 +13,6 @@ Chat is a scratchpad. Decisions that count live here.
 | Website | [`../www/README.md`](../www/README.md) |
 | Pipelines | [`pipelines/README.md`](pipelines/README.md) |
 | Report cards (project, code, data, website UX, agent experience); the status portal shows them (ADR-040 amendment of 2026-11-30) | [`report-cards.md`](report-cards.md) |
-| Pipeline map | `python3 factory/repo/pipeline_query.py`; declarations in [`../factory/pipeline/map/`](../factory/pipeline/map/) |
 
 **Active projects:** none
 **Open work** (one line each; history is in `git log` and the PRs; the owner's items first):
@@ -48,7 +47,7 @@ Chat is a scratchpad. Decisions that count live here.
 
 ## For agents
 
-- **What writes or reads a file:** `python3 factory/repo/pipeline_query.py node <path>` (or `python3 factory/repo/build_pipeline_map.py --json`), the graph, derived from [`../factory/pipeline/map/`](../factory/pipeline/map/) of every source, generator and output. Each node has `id`, `path`, `kind`, `status` and `desc`; each edge runs `from` a node `to` the node it feeds. A file's writers are the nodes with an edge into it; its readers are the nodes its edges lead to.
+- **What writes or reads a file:** `python3 factory/repo/build_pipeline_map.py --json` prints the graph, derived from [`../factory/pipeline/map/`](../factory/pipeline/map/); `git grep -n <name>` and `make whois FILE=<path>` answer the usual question. Each node has `id`, `path`, `kind`, `status` and `desc`; each edge runs `from` a node `to` the node it feeds.
 - **Routes and aspects:** CATS owns routes (`HART_CTC.xml`, `HOLD_ONLY`); JMRI Signal Mast Logic owns aspects (stock Basic appearances, ADR-011). `cats/` is the CTC overlay only.
 - **Gitignored data:** `media/`, `ops/car-cards/`, `docs/wiring/bench/`, and the STS database and backups. Git does not protect these.
 - **Older context:** linear4 and NextTrain history is in [`../archive/history/docs/AI_CONTEXT_history.md`](../archive/history/docs/AI_CONTEXT_history.md).
