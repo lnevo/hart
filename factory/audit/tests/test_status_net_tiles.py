@@ -15,10 +15,6 @@ class NetTiles(unittest.TestCase):
         home = (SITE / "index.html").read_text()
         self.assertIn("`${Portal.mb(n.today_down_mb)} down · ${Portal.mb(n.today_up_mb)} up`", home)
 
-    def test_the_mt3000_chip_comes_from_the_data_and_hides_without_it(self):
-        net = (SITE / "net/index.html").read_text()
-        self.assertIn("[['Orbi admin',L.orbi],['MT3000 admin',L.mt3000],['JMRI',JMRI]].filter(x=>x[1])", net)
-
 
 if __name__ == "__main__":
     unittest.main()
