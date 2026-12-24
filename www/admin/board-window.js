@@ -68,7 +68,7 @@
 
   function visible(rows, id, options, now) {
     var o = options.filter(function (x) { return x.id === id; })[0];
-    if (!o || o.ms === Infinity) return rows.slice();
+    if (!o) return rows.slice();
     return rows.filter(function (r) { return r.pastAt == null || now - r.pastAt <= o.ms; });
   }
 
@@ -98,13 +98,11 @@
   }
 
   // tipTimer(o): when the board's one tooltip shows. o.show(key) and o.hide() draw it (show returns false when it drew nothing); o.delay is the hover wait in ms;
-  // o.set and o.clear stand in for setTimeout and clearTimeout (the test passes fake ones).
   //   hover(key): shows after the delay; moving to another row restarts the wait; hover(null) is leave
   //   focus(key): shows at once, no wait (keyboard focus); blur() and hide() hide at once
   function tipTimer(o) {
-    var set = o.set || setTimeout, clear = o.clear || clearTimeout;
     var timer = null, pending = null, shown = null;
-    function stop() { if (timer !== null) { clear(timer); timer = null; pending = null; } }
+    function stop() { if (timer !== null) { clearTimeout(timer); timer = null; pending = null; } }
     function hide() {
       stop();
       if (shown !== null) { shown = null; o.hide(); }
@@ -115,7 +113,7 @@
         if (key === shown || key === pending) return;
         hide();
         pending = key;
-        timer = set(function () {
+        timer = setTimeout(function () {
           timer = null; pending = null; shown = key;
           if (o.show(key) === false) shown = null;
         }, o.delay);

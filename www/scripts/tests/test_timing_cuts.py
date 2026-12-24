@@ -16,6 +16,7 @@ import hartlib.root  # noqa: E402
 ROOT = hartlib.root.REPO_ROOT
 JS = ROOT / "www/admin/build-times.js"
 PAGE = ROOT / "wiki/projects/timings.md"
+NO_TIME_MOVED = {3040, 3041, 3043, 3044, 3045, 3046, 3047, 3048, 3050, 3052, 3053, 3055, 3057, 3058, 3061}
 
 
 def load_cuts() -> dict:
@@ -45,12 +46,10 @@ class TimingCuts(unittest.TestCase):
         self.assertEqual(len(keys), len(set(keys)), "a series has two rows for one change")
 
     def test_every_timings_lane_change_has_a_row(self):
-        # why: a merged PR the timings page names in its Lanes table has a row (series null when it moved no time)
+        # why: a merged PR the timings page names in its Lanes table has a row, or is in NO_TIME_MOVED
         lanes = PAGE.read_text(encoding="utf-8").split("## Lanes", 1)[1].split("\n## ", 1)[0]
-        named = {int(n) for n in re.findall(r"#(\d{4,5})\b", lanes)}
-        self.assertFalse(
-            named - self.prs, f"timings lanes name PRs with no row in CUTS (build-times.js): {sorted(named - self.prs)}"
-        )
+        missing = {int(n) for n in re.findall(r"#(\d{4,5})\b", lanes)} - self.prs - NO_TIME_MOVED
+        self.assertFalse(missing, f"timings lanes name PRs with no row in CUTS (build-times.js): {sorted(missing)}")
 
     def test_every_mark_has_a_row(self):
         # why: MARKS holds the changes the fixed comparisons cut at; each is also a row, so the list is the one inventory

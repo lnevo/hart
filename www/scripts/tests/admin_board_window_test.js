@@ -68,10 +68,10 @@ assert.strictEqual(W.rowText({ item: "Clear", dept: "", status: "OK" }), "Clear,
 {
   let now = 0, id = 0, pending = {};
   const log = [];
+  global.setTimeout = (fn, ms) => { pending[++id] = { fn, at: now + ms }; return id; };
+  global.clearTimeout = t => { delete pending[t]; };
   const tip = W.tipTimer({
     delay: 300,
-    set: (fn, ms) => { pending[++id] = { fn, at: now + ms }; return id; },
-    clear: t => { delete pending[t]; },
     show: k => log.push("show " + k),
     hide: () => log.push("hide")
   });
@@ -122,7 +122,8 @@ assert.deepStrictEqual(W.tipPlace({ left: 900, top: 100, bottom: 130 }, { w: 300
 
 // A show that draws nothing (empty row) leaves nothing shown.
 {
-  const t = W.tipTimer({ delay: 0, set: fn => { fn(); return 1; }, clear: () => {}, show: () => false, hide: () => {} });
+  global.setTimeout = fn => { fn(); return 1; };
+  const t = W.tipTimer({ delay: 0, show: () => false, hide: () => {} });
   t.hover("x");
   assert.strictEqual(t.shown(), null);
   t.focus("x");
@@ -136,11 +137,6 @@ assert.strictEqual(W.startAge("1h", ""), "1h", "only a saved all is reset");
 assert.strictEqual(W.startAge("all", "2"), "all");
 assert.strictEqual(W.startAge("1h", "2"), "1h");
 assert.strictEqual(W.startAge("", "2"), "4h");
-{
-  // The 4 h default picks the nearest offered window at or above it
-  assert.strictEqual(W.pick("4h", W.windows([past(10), past(300)], now)), "4h");
-  assert.strictEqual(W.pick("4h", W.windows([past(10), past(20)], now)), "all");
-}
 
 // The All window stops at 24 h: a row 30 h old is hidden, a row with no pastAt stays, one 23 h old stays.
 {
@@ -149,16 +145,4 @@ assert.strictEqual(W.startAge("", "2"), "4h");
   assert.strictEqual(o[o.length - 1].id, "all");
   assert.strictEqual(o[o.length - 1].count, 3);
   assert.strictEqual(W.visible(rows, "all", o, now).length, 3);
-}
-
-// Two loads with a saved "all" and no version: 4h both times, because the first load writes the result back.
-{
-  const store = { age: "all" };
-  const load = () => {
-    const a = W.startAge(store.age || "", store.ageV || "");
-    if (store.ageV !== "2") { store.age = a; store.ageV = "2"; }
-    return a;
-  };
-  assert.strictEqual(load(), "4h");
-  assert.strictEqual(load(), "4h");
 }

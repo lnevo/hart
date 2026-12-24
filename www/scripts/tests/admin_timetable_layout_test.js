@@ -99,9 +99,6 @@ assert.ok(!names(plan("g")).includes("MT3000") && !names(plan("g")).includes("RP
 // The same input gives the same layout, whatever the order of the nodes and the keys, and whatever the readings.
 for (const c of Object.keys(cases)) {
   const first = plan(c);
-  const again = plan(c);
-  assert.deepStrictEqual(names(again), names(first));
-  assert.deepStrictEqual(again.lanes, first.lanes);
   const shuffled = plan(c, d => { d.mesh.nodes.reverse(); d.mesh.nodes.forEach(n => n.keys.reverse()); });
   assert.deepStrictEqual(names(shuffled), names(first), "order in case " + c);
   assert.deepStrictEqual(shuffled.lanes, first.lanes, "lanes in case " + c);

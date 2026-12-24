@@ -125,42 +125,32 @@
   // first sample time per fault id while the fault stands and drops it when the fault clears.
   var FIRST_KEY = "hart-net-first-seen";
   var firstSeen = null;
-  function loadFirst() {
-    if (firstSeen) return firstSeen;
-    firstSeen = {};
-    try {
-      var o = JSON.parse(root.localStorage.getItem(FIRST_KEY) || "{}");
-      if (o && typeof o === "object") firstSeen = o;
-    } catch (e) { /* no storage: first seen lasts for this page load */ }
-    return firstSeen;
-  }
-  function saveFirst() {
-    try { root.localStorage.setItem(FIRST_KEY, JSON.stringify(firstSeen)); } catch (e) { /* no storage */ }
-  }
   function applyFirstSeen(rows) {
-    var first = loadFirst();
+    if (!firstSeen) {
+      firstSeen = {};
+      try {
+        var o = JSON.parse(root.localStorage.getItem(FIRST_KEY) || "{}");
+        if (o && typeof o === "object") firstSeen = o;
+      } catch (e) { /* no storage: first seen lasts for this page load */ }
+    }
     var live = {};
     rows.forEach(function (r) {
       if (r.since) return;
       live[r.id] = 1;
-      if (typeof first[r.id] !== "number" || first[r.id] > r.raised) first[r.id] = r.raised;
-      r.raised = first[r.id];
+      if (typeof firstSeen[r.id] !== "number" || firstSeen[r.id] > r.raised) firstSeen[r.id] = r.raised;
+      r.raised = firstSeen[r.id];
     });
-    Object.keys(first).forEach(function (k) { if (!live[k]) delete first[k]; });
-    saveFirst();
+    Object.keys(firstSeen).forEach(function (k) { if (!live[k]) delete firstSeen[k]; });
+    try { root.localStorage.setItem(FIRST_KEY, JSON.stringify(firstSeen)); } catch (e) { /* no storage */ }
   }
 
   // the start of a line fault: the earliest batch of the unbroken run, ending at the newest, that carries the same text
   function lineSince(lines, text, newest) {
-    var times = [];
-    lines.forEach(function (a) { var t = Date.parse(a.t); if (times.indexOf(t) < 0) times.push(t); });
-    times.sort(function (x, y) { return y - x; });
+    var has = {};
+    lines.forEach(function (a) { if (String(a.text || "").trim() === text) has[Date.parse(a.t)] = 1; });
+    var times = lines.map(function (a) { return Date.parse(a.t); }).sort(function (x, y) { return y - x; });
     var since = newest;
-    for (var i = 0; i < times.length; i++) {
-      var has = lines.some(function (a) { return Date.parse(a.t) === times[i] && String(a.text || "").trim() === text; });
-      if (!has) break;
-      since = times[i];
-    }
+    for (var i = 0; i < times.length && has[times[i]]; i++) since = times[i];
     return since;
   }
 
