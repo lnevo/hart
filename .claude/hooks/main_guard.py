@@ -588,8 +588,12 @@ def git_call(words: Sequence[str]) -> tuple[str | None, str, list[str]] | None:
     return where, words[i], words[i + 1 :]
 
 
-# why: W5 of ADR-044 moved tools/agent to factory/agent; a checkout from either side of the move holds one of them
-WORKTREE_TOOLS = (os.path.join("factory", "agent", "worktrees.py"), os.path.join("tools", "agent", "worktrees.py"))
+# why: factory/ship.py stays when worktrees.py goes; the two old paths cover a checkout from either side of the W5 move
+WORKTREE_TOOLS = (
+    os.path.join("factory", "ship.py"),
+    os.path.join("factory", "agent", "worktrees.py"),
+    os.path.join("tools", "agent", "worktrees.py"),
+)
 
 
 def common_dir(path: str) -> str:
