@@ -300,16 +300,12 @@ class TidyCase(unittest.TestCase):
         self.assertEqual(TIDY.submodule_risk(self.main, tree), "")
         self.assertTrue(self.tree.exists())
 
-    def test_the_lane_lock_does_not_keep_a_merged_tree_and_another_lock_does(self) -> None:
+    def test_the_lane_lock_keeps_a_merged_tree_like_any_other_lock(self) -> None:
         self.gh({"merged": [{"number": 4}]})
-        git(self.main, "worktree", "lock", "--reason", "claude agent (pid 5)", str(self.tree))
-        (line,) = TIDY.sweep(self.main)
-        self.assertEqual(line, "kept topic: locked (claude agent (pid 5))")
-        git(self.main, "worktree", "unlock", str(self.tree))
         git(self.main, "worktree", "lock", "--reason", "hart: lane branch agent/claude/topic", str(self.tree))
         (line,) = TIDY.sweep(self.main)
-        self.assertEqual(line, "removed topic")
-        self.assertFalse(self.tree.exists())
+        self.assertEqual(line, "kept topic: locked (hart: lane branch agent/claude/topic)")
+        self.assertTrue(self.tree.exists())
 
     def test_a_tree_merged_inside_the_grace_waits_and_one_merged_long_ago_goes(self) -> None:
         now = datetime.now(timezone.utc)

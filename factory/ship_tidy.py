@@ -13,7 +13,6 @@ from ship_base import ShipError, gh, git, run, say
 
 RESCUE = "refs/rescue/"
 SUBMODULES = ("external/model-railroad-skills",)
-LANE_LOCK = "hart: lane branch"  # why: the lock make ready sets on a lane worktree (ship.py lock)
 GRACE = 30 * 60  # why: the session that merged may still read the worktree
 BUDGET = 20  # why: the session-start hook stops the sweep at 45 s, and one removal can take 10 s
 
@@ -106,7 +105,7 @@ def process_in(path: Path) -> str:
     return f"process {pids[0]} uses it" if pids else ""
 
 
-def why_kept(main: Path, tree: Tree, here: Path | None, is_merged: bool = False) -> str:
+def why_kept(main: Path, tree: Tree, here: Path | None) -> str:
     if here is not None and (here == tree.path or here.is_relative_to(tree.path)):
         return "it is the current folder"
     if not tree.branch:
@@ -119,7 +118,7 @@ def why_kept(main: Path, tree: Tree, here: Path | None, is_merged: bool = False)
         return risk
     gitdir = Path(run(tree.path, "git", "rev-parse", "--absolute-git-dir"))
     lock = (gitdir / "locked").read_text().strip() if (gitdir / "locked").exists() else None
-    if lock is not None and not (lock.startswith(LANE_LOCK) and (is_merged or merged(main, tree))):
+    if lock is not None:
         return f"locked ({lock[:80]})"
     return process_in(tree.path)
 
@@ -167,7 +166,7 @@ def sweep(repo: Path, only: str = "", budget: float = BUDGET) -> list[str]:
             if why:
                 lines.append(f"waiting {tree.path.name}: {why}")
                 continue
-            why = why_kept(main, tree, Path.cwd().resolve(), True)
+            why = why_kept(main, tree, Path.cwd().resolve())
             lines.append(f"kept {tree.path.name}: {why}" if why else remove(main, tree))
         except ShipError as exc:
             lines.append(f"kept {tree.path.name}: {str(exc).splitlines()[0]}")

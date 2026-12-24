@@ -67,7 +67,7 @@ class SweepLines(unittest.TestCase):
         """A project folder whose sweep script runs ``body``."""
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        script = Path(tmp.name) / "factory/ship.py"
+        script = Path(tmp.name) / "factory/agent/worktrees.py"
         script.parent.mkdir(parents=True)
         script.write_text(f"import sys, time\n{body}\n", encoding="utf-8")
         return tmp.name
@@ -95,19 +95,11 @@ class SweepLines(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             self.assertEqual(HOOK.sweep_lines(tmp, tmp), HOOK.Lines([], []))
 
-    def test_the_sweep_runs_in_the_sessions_folder(self) -> None:
-        project = self.project("import os; print('removed ' + os.path.basename(os.getcwd()))")
-        with tempfile.TemporaryDirectory() as here:
-            self.assertEqual(HOOK.sweep_lines(project, here), HOOK.Lines([f"removed {Path(here).resolve().name}"], []))
-
-    def test_the_sweep_runs_ship_py_with_the_sweep_command_only(self) -> None:
-        project = self.project("print('removed ' + ' '.join(sys.argv[1:]))")
-        self.assertEqual(HOOK.sweep_lines(project, project), HOOK.Lines(["removed sweep"], []))
-
-    def test_an_older_checkout_keeps_its_progress_prune_at_tools_agent(self) -> None:
-        # why: W5 moved tools/agent to factory/agent; an older checkout still has the prune at tools/agent
-        project = self.project("pass")
-        Path(project, "tools/agent").mkdir(parents=True)
+    def test_a_checkout_from_before_the_factory_move_still_sweeps(self) -> None:
+        # why: W5 moved worktrees.py from tools/agent to factory/agent; an older checkout still has it at tools/agent
+        project = self.project('print("removed a")')
+        Path(project, "factory").rename(Path(project, "tools"))
+        self.assertEqual(HOOK.sweep_lines(project, project), HOOK.Lines(["removed a"], []))
         Path(project, "tools/agent/progress_prune.py").write_text("", encoding="utf-8")
         self.assertEqual(HOOK.agent_script(project, HOOK.PRUNE_SCRIPT), Path(project, "tools/agent/progress_prune.py"))
 
@@ -225,8 +217,8 @@ class MainCheckoutLine(unittest.TestCase):
     def test_the_main_checkout_gets_one_line_and_a_worktree_none(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             main = os.path.realpath(os.path.join(tmp, "main"))
-            os.makedirs(os.path.join(main, "factory"))
-            Path(main, "factory", "ship.py").write_text("", encoding="utf-8")
+            os.makedirs(os.path.join(main, "factory", "agent"))
+            Path(main, "factory", "agent", "worktrees.py").write_text("", encoding="utf-8")
             git = ["git", "-C", main, "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
             subprocess.run(["git", "init", "-q", "-b", "main", main], check=True)
             subprocess.run([*git, "add", "factory"], check=True)
