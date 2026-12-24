@@ -10,7 +10,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import timing_rows
-from ship_base import PY, ShipError, paths, run, say
+from ship_base import PY, ShipError, run, say
 
 # why: the jobs come from changed_kind's private boxes, never a list kept here
 JOBS = (
@@ -51,8 +51,8 @@ def steps(repo: Path) -> list[tuple[str, list[str], re.Pattern[str]]]:
         raise ShipError(f"plan checks: check.sh has no job {', '.join(missing)}")
     files = [
         f
-        for f in paths(repo, "ls-files", "--", "*test_*.py")
-        if PLAN_SKIP.search((repo / f).read_text(encoding="utf-8", errors="replace"))
+        for f in run(repo, "git", "ls-files", "-z", "--", "*test_*.py").split("\0")
+        if f and PLAN_SKIP.search((repo / f).read_text(encoding="utf-8", errors="replace"))
     ]
     if not files:
         raise ShipError(f"plan checks: no test file skips without the plan ({PLAN_SKIP.pattern})")
