@@ -131,7 +131,7 @@ def grab_lines(
         notices = []
     items = []
     red = main_red(evs)
-    # why: main can turn green with no land event (a re-run, a merge outside make land); gh is asked only then
+    # why: main can turn green with no land event (a re-run, a merge outside make highball); gh is asked only then
     if red and isinstance(prs, list) and not fixing(prs) and not green():
         items.append(
             f"  main is red ({short(red, 80)}) and no open PR says so: fix it in a PR whose body has Fixes main red: <run URL>"
