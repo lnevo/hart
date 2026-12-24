@@ -272,14 +272,11 @@ class Workflow(unittest.TestCase):
         self.assertIn("if: needs.plan.outputs.kind != 'passed'", job("guards"))
         self.assertIn("needs.plan.outputs.kind == 'full' }}", job("shard"))
         self.assertIn("if: needs.plan.outputs.kind == 'docs' || needs.plan.outputs.kind == 'light'", job("docs-light"))
-        self.assertIn("if: github.event_name == 'pull_request'", job("report-cards"))
 
     def test_the_cache_jobs_skip_when_their_keys_exist(self) -> None:
         self.assertIn("needs.plan.outputs.schematic_hit != 'true'", job("schematic-warm"))
-        self.assertIn("needs.plan.outputs.cards_hit != 'true'", job("report-cards-warm"))
-        key = "report-cards-${{ steps.ruff.outputs.pin }}-"
-        self.assertIn(key + "${{ steps.kind.outputs.tree }}\n          lookup-only: true", job("plan"))
-        self.assertIn(key + "${{ needs.plan.outputs.tree || github.sha }}", job("report-cards-warm"))
+        self.assertIn("needs.plan.outputs.pyenv_hit != 'true'", job("pyenv-warm"))
+        self.assertIn("lookup-only: true", job("plan"))
 
 
 if __name__ == "__main__":

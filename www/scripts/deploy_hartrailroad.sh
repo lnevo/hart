@@ -126,17 +126,7 @@ cleanup() {
 trap cleanup EXIT
 
 if [[ -n "$PORTAL" ]]; then
-  # The v2 report cards' daily run (wiki/projects/kpi-v2.md, Strategy step 6), in the background: once a day it
-  # measures and scores, and the portal shows the result beside the recorded scores.
-  if [[ -n "$PAGES" ]]; then
-    :  # why: the cron's side jobs (the daily run, the desk snapshot) are not started by a hand-run page copy
-  elif [[ -f "$REPO/factory/agent/report_cards_v2.py" ]]; then
-    mkdir -p "$HOME/.cache/hart/report-cards"
-    nohup python3 "$REPO/factory/agent/report_cards_v2.py" daily >>"$HOME/.cache/hart/report-cards/daily.log" 2>&1 </dev/null &
-  else
-    # why: a moved script would otherwise stop the daily run with no line in the cron log
-    echo "warning: no $REPO/factory/agent/report_cards_v2.py; the report cards' daily run did not start" >&2
-  fi
+  # Report cards are not scored (D1224-86e7): the daily run no longer starts, and the portal shows the last recorded scores.
   # why: the dispatch desk's optional snapshot (D1215-10cf) runs detached, so it never slows or fails this run; the helper exits quietly when the private tick.sh is absent
   [[ -n "$PAGES" || ! -f "$ROOT/scripts/desk_tick.sh" ]] || nohup /bin/bash "$ROOT/scripts/desk_tick.sh" >/dev/null 2>&1 </dev/null &
   # why: the job list closes rows whose PR merged or closed (factory/jobs.py sync, at most every 5 minutes) detached; it never slows or fails this run

@@ -29,7 +29,7 @@ The log helper, the build from origin/main, the minute cron deploy, the `gh` log
 
 ## Report cards
 
-Rescore a category or answer a slippage check by [`report-cards.md`](report-cards.md). Every score shows as a letter with + or -, the number beside it (owner, 2026-11-28). The portal's Home and Work pages read `docs/report-cards/scores.json` from origin/main, so a merged rescore shows within a minute; there is no page to republish.
+Report cards are not scored (D1224-86e7); the pages keep the last scores: [`report-cards.md`](report-cards.md). Every score shows as a letter with + or -, the number beside it (owner, 2026-11-28). The portal's Home and Work pages read `docs/report-cards/scores.json` from origin/main.
 
 ## When the page is wrong or stale
 

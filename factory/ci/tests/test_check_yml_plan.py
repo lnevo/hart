@@ -57,13 +57,13 @@ class OneInstallCache(unittest.TestCase):
                     self.assertIn("key: pyenv-", text)
 
     def test_the_saved_packages_hold_mypy_for_the_shards(self) -> None:
-        warm = jobs()["report-cards-warm"]
+        warm = jobs()["pyenv-warm"]
         self.assertIn('pip install "mypy==$v"', warm)
         self.assertIn("pyenv-report-cards-mypy-", pyenv_key(warm))
 
-    def test_the_docs_and_warm_jobs_share_the_key_report_cards_warm_saves(self) -> None:
+    def test_the_docs_and_warm_jobs_share_the_key_pyenv_warm_saves(self) -> None:
         found = jobs()
-        saved = pyenv_key(found["report-cards-warm"])
+        saved = pyenv_key(found["pyenv-warm"])
         for name in ("docs-light", "schematic-warm"):
             self.assertEqual(saved, pyenv_key(found[name]), name)
 

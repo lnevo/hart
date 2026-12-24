@@ -1,4 +1,4 @@
-"""check.yml's caches: pip installs and the report cards' per-file cache, lane CI of wiki/projects/ci-repeat-work.md."""
+"""check.yml's caches: the installed packages and the schematic cache, lane CI of wiki/projects/ci-repeat-work.md."""
 
 from __future__ import annotations
 
@@ -10,8 +10,6 @@ ROOT = next(p for p in Path(__file__).resolve().parents if (p / ".github/workflo
 WORKFLOW = ROOT / ".github/workflows/check.yml"
 JOB = re.compile(r"^  ([\w-]+):\s*$")
 REQUIREMENTS = ("requirements.txt", "ops/hart-ops/requirements-test.txt")
-CARDS_KEY = "key: report-cards-${{ steps.ruff.outputs.pin }}-${{ github.sha }}"
-CARDS_RESTORE = "restore-keys: report-cards-${{ steps.ruff.outputs.pin }}-"
 
 
 def jobs(workflow: Path = WORKFLOW) -> dict[str, str]:
@@ -52,42 +50,53 @@ class Caches(unittest.TestCase):
                         self.assertIn(req, block)
 
     def test_the_installed_packages_cache_is_keyed_on_python_image_and_requirements(self) -> None:
-        for name in ("shard", "report-cards", "report-cards-warm"):
+        for name in ("shard", "pyenv-warm"):
             with self.subTest(job=name):
                 key = pyenv_key(self.jobs[name])
                 for part in ("steps.python.outputs.python-version", "env.ImageOS", *REQUIREMENTS):
                     self.assertIn(part, key)
                 self.assertIn("pip install -r ops/hart-ops/requirements-test.txt", self.jobs[name])
 
-    def test_a_pull_request_restores_the_packages_the_push_saved(self) -> None:
-        self.assertEqual(pyenv_key(self.jobs["report-cards"]), pyenv_key(self.jobs["report-cards-warm"]))
-        (cards,) = cache_steps(self.jobs["report-cards"])
-        self.assertIn("actions/cache/restore@", cards)
-        (warm,) = cache_steps(self.jobs["report-cards-warm"])
+    def test_the_push_is_the_only_job_that_saves_the_packages(self) -> None:
+        (warm,) = cache_steps(self.jobs["pyenv-warm"])
         self.assertIn("actions/cache@", warm)
+        for name, text in self.jobs.items():
+            if name != "pyenv-warm":
+                for step in cache_steps(text):
+                    if "pyenv-" in step:
+                        self.assertIn("actions/cache/restore@", step, name)
 
-    def test_a_shard_restores_the_packages_report_cards_warm_saves_and_saves_none(self) -> None:
+    def test_a_shard_restores_the_packages_pyenv_warm_saves_and_saves_none(self) -> None:
         (step,) = cache_steps(self.jobs["shard"])
         self.assertIn("actions/cache/restore@", step)
-        self.assertEqual(pyenv_key(self.jobs["report-cards-warm"]), pyenv_key(self.jobs["shard"]))
+        self.assertEqual(pyenv_key(self.jobs["pyenv-warm"]), pyenv_key(self.jobs["shard"]))
 
-    def test_the_push_saves_the_per_file_cache_under_the_pull_requests_key_scheme(self) -> None:
-        warm, cards = self.jobs["report-cards-warm"], self.jobs["report-cards"]
-        self.assertIn(CARDS_KEY, cards)
-        self.assertIn(CARDS_KEY.replace("github.sha", "needs.plan.outputs.tree || github.sha"), warm)
-        for text in (warm, cards):
-            self.assertIn(CARDS_RESTORE, text)
-            self.assertIn("HART_REPORT_CARDS_CACHE: ${{ runner.temp }}/report-cards", text)
-        self.assertIn("if: ${{ !cancelled() && github.event_name == 'push' && needs.plan.outputs.cards_hit", warm)
-        self.assertIn("report_cards_gate.py --warm", warm)
-        self.assertIn("report_cards_gate.py --ci", cards)
+    def test_the_push_saves_the_packages_when_main_has_no_copy(self) -> None:
+        warm = self.jobs["pyenv-warm"]
+        self.assertIn(
+            "if: ${{ !cancelled() && github.event_name == 'push' && needs.plan.outputs.pyenv_hit != 'true' }}", warm
+        )
+        self.assertIn("lookup-only: true", self.jobs["plan"])
+        self.assertEqual(pyenv_key(self.jobs["plan"]), pyenv_key(warm))
+
+    def test_no_report_cards_job_or_cache_is_left(self) -> None:
+        text = WORKFLOW.read_text(encoding="utf-8")
+        for gone in (
+            "report-cards-warm",
+            "report_cards_gate",
+            "HART_REPORT_CARDS_CACHE",
+            "report-cards-cache",
+            "needs.report-cards",
+        ):
+            self.assertNotIn(gone, text)
+        self.assertNotIn("report-cards", self.jobs)
 
     def test_the_warm_job_cannot_change_a_verdict(self) -> None:
-        warm = self.jobs["report-cards-warm"]
+        warm = self.jobs["pyenv-warm"]
         self.assertRegex(warm, r"\n    continue-on-error: true\n")
         needs = re.search(r"needs: \[([^\]]*)\]", self.jobs["check"])
         assert needs is not None
-        self.assertNotIn("report-cards-warm", needs.group(1))
+        self.assertNotIn("pyenv-warm", needs.group(1))
 
 
 class SchematicCacheKeys(unittest.TestCase):
@@ -222,7 +231,7 @@ class SchematicCacheWarm(unittest.TestCase):
 
 
 class DocsLightJob(unittest.TestCase):
-    # why: the docs and light checks run beside guards and report-cards, not after them (lane JOB16-2 of wiki/projects/test-cleanup.md)
+    # why: the docs and light checks run beside guards, not after them (lane JOB16-2 of wiki/projects/test-cleanup.md)
     def setUp(self) -> None:
         self.jobs = jobs()
 
