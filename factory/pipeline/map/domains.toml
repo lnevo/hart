@@ -318,6 +318,8 @@ publishes = [
     "factory/pipeline/timing_rows.py",  # why: run_progress.py and the site check (site_timing.py) write timing rows through it
     "factory/agent/events.py",  # why: the deploy scripts call it; the small deploy-test tree holds a placeholder
     "factory/agent/ux_facts.py",  # ux_measure.py scores rubric ux-5's facts with it
+    "wiki/report-cards.md",  # ux_slices.py reads the Website UX slices' page lists from it
+    "docs/report-cards/scores.json",  # ux_slices.py reads the ux card's title from it
     "factory/agent/ux_rubric.toml",  # the rules ux_measure.py scores by (and ux_rubric_2 to 5, which extend it)
     "factory/agent/ux_rubric_2.toml",
     "factory/agent/ux_rubric_3.toml",
