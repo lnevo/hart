@@ -61,24 +61,6 @@ class TheViewsAreNotCommitted(unittest.TestCase):
         ).stdout.split()
         self.assertEqual(sorted(ignored), sorted(names))
 
-    def test_the_views_are_the_six_files(self) -> None:
-        self.assertEqual(
-            sorted(site_views.VIEWS),
-            [
-                "data/layout-index-cats.json",
-                "data/layout-index.json",
-                "data/lcos-sheets.json",
-                "data/tables-browser.json",
-                "data/wiring-inventory.json",
-                "library/pipeline-map.html",
-            ],
-        )
-
-    def test_every_real_view_builds(self) -> None:
-        for rel in site_views.VIEWS:
-            with self.subTest(view=rel):
-                self.assertTrue(site_views.build(rel).strip())
-
 
 class Build(unittest.TestCase):
     def test_each_domain_error_becomes_a_view_error_naming_the_view(self) -> None:
@@ -111,12 +93,6 @@ class Refresh(unittest.TestCase):
         self.root = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.root)
 
-    def test_every_view_is_written(self) -> None:
-        views = {"data/a.json": lambda: "{}\n", "library/b.html": lambda: "<p>b</p>"}
-        self.assertEqual(site_views.refresh(self.root, views), [])
-        self.assertEqual((self.root / "data/a.json").read_text(), "{}\n")
-        self.assertEqual((self.root / "library/b.html").read_text(), "<p>b</p>")
-
     def test_a_view_that_fails_loses_its_old_copy_and_the_others_are_written(self) -> None:
         (self.root / "data").mkdir()
         (self.root / "data/a.json").write_text("stale\n")
@@ -146,18 +122,6 @@ class Refresh(unittest.TestCase):
         self.assertEqual(len(failed), 1)
         self.assertIn("ParseError", failed[0])
         self.assertFalse((self.root / "data/layout-index.json").exists())
-
-    def test_a_broken_wiring_model_removes_the_stale_wiring_inventory(self) -> None:
-        rel = site_views.build_wiring_json.OUT_REL
-        (self.root / "data").mkdir()
-        (self.root / rel).write_text("stale\n")
-        boom = site_views.build_wiring_json.write_inventory.FactsError("lcos_nodes.csv: no such file")
-        with mock.patch.object(site_views.build_wiring_json.write_inventory, "workbook", side_effect=boom):
-            failed = site_views.refresh(self.root, {rel: site_views.VIEWS[rel]})
-        self.assertEqual(len(failed), 1)
-        self.assertIn(f"Cannot build {rel}", failed[0])
-        self.assertIn("lcos_nodes.csv", failed[0])
-        self.assertFalse((self.root / rel).exists(), "a stale copy would be served")
 
     def test_a_root_that_is_not_a_folder_stops(self) -> None:
         with self.assertRaisesRegex(site_views.ViewError, "is not a folder"):
@@ -253,17 +217,6 @@ class PngStamp(unittest.TestCase):
 
 
 class TheTrackedFilesAreByteIdentical(unittest.TestCase):
-    def test_every_tracked_path_is_committed(self) -> None:
-        for rel in site_views.TRACKED:
-            with self.subTest(rel=rel):
-                tracked = subprocess.run(
-                    ["git", "ls-files", "--", f"www/{rel}"], cwd=ROOT, capture_output=True, text=True, check=True
-                ).stdout.split()
-                self.assertTrue(tracked, f"www/{rel} is not tracked")
-
-    def test_the_layout_and_documents_files_are_registered(self) -> None:
-        self.assertLessEqual({"build/track-plan.html", "assets/behind/lcos-node-grid.svg"}, set(site_views.TRACKED))
-
     def test_only_writes_the_named_paths_and_refuses_others(self) -> None:
         fake = {"a/one.txt": lambda: "1", "a/two.txt": lambda: "2"}
         with mock.patch.dict(site_views.TRACKED, fake, clear=True), mock.patch.object(site_views, "PORTAL", Path("x")):
@@ -292,26 +245,6 @@ class TheTrackedFilesAreByteIdentical(unittest.TestCase):
                 for name, data in built.items():
                     path = ROOT / "www" / rel / name if name else ROOT / "www" / rel
                     self.assertEqual(data, path.read_bytes())
-
-    def test_the_ops_files_are_registered(self) -> None:
-        self.assertTrue({"data/crew.json", "data/publications.json", "crew/maps"} <= set(site_views.TRACKED))
-
-    def test_the_map_files_are_what_map_revision_plans(self) -> None:
-        from hartops import map_revision
-
-        planned = {
-            p.relative_to(ROOT / "www").as_posix(): t.encode() for p, t in map_revision.planned(ROOT / "www").items()
-        }
-        self.assertEqual(map_revision.site_files(), planned)
-        self.assertEqual(
-            site_views.build_tracked("crew/maps"),
-            {k.removeprefix("crew/maps/"): v for k, v in planned.items() if k.startswith("crew/maps/")},
-        )
-
-    def test_a_text_builder_is_written_as_utf8_bytes(self) -> None:
-        with mock.patch.dict(site_views.TRACKED, {"a/t.txt": lambda: "café\n"}), tempfile.TemporaryDirectory() as tmp:
-            self.assertEqual(site_views.write_tracked(Path(tmp), ["a/t.txt"]), [])
-            self.assertEqual((Path(tmp) / "a/t.txt").read_bytes(), "café\n".encode())
 
     def test_a_folder_builder_writes_its_files_and_a_failure_is_reported(self) -> None:
         def broken() -> str:

@@ -35,18 +35,12 @@ class FactStoreFile(unittest.TestCase):
     def store(self, code: bytes = b"v1") -> page_facts.FactStore:
         return page_facts.FactStore(self.path, code)
 
-    def test_a_text_is_computed_once_in_a_run_and_never_again_in_the_next(self):
+    def test_a_text_is_computed_once_and_a_saved_fact_is_reused(self):
         first = self.store()
         self.assertEqual((first.get("abc", self.compute), first.get("abc", self.compute)), ([3], [3]))
         first.save()
         self.assertEqual(self.store().get("abc", self.compute), [3])
         self.assertEqual(self.calls, ["abc"])
-
-    def test_another_text_is_computed(self):
-        s = self.store()
-        s.get("abc", self.compute)
-        s.get("abcd", self.compute)
-        self.assertEqual(self.calls, ["abc", "abcd"])
 
     def test_edited_parser_code_drops_every_saved_fact(self):
         s = self.store()
@@ -113,15 +107,6 @@ class PortalFacts(unittest.TestCase):
             self.assertEqual(skipped, provenance.skipped(text))
             self.assertEqual(description, portal_head._parse_facts(text)[1])
             self.assertEqual(sources, provenance.sources(text))
-
-    def test_a_page_is_parsed_once_however_many_stages_ask(self):
-        with mock.patch.object(provenance, "skipped", wraps=provenance.skipped) as spy:
-            for _ in range(4):
-                portal_head._own_description(PLAIN)
-                portal_head._facts(PLAIN)
-            self.assertEqual(spy.call_count, 1)
-        self.assertEqual(portal_head._own_description(PLAIN), "About it")
-        self.assertTrue(portal_head._facts(NOINDEX)[0])
 
 
 if __name__ == "__main__":

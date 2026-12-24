@@ -219,14 +219,15 @@ def _dirs(files: list[str], under: str) -> set[str]:
     return {p.split("/")[depth] for p in files if p.startswith(under) and p.count("/") > depth}
 
 
-def _and(items: list[str]) -> str:
-    if not items:
-        return ""
-    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
-
-
 def word(n: int) -> str:
     return WORDS[n] if n < len(WORDS) else str(n)
+
+
+def _covered(what: str, found: set[str], listed: set[str]) -> None:
+    """Stop when the checkout's names and the described ones differ."""
+    if found != listed:
+        gone = sorted(listed - found) or "none"
+        raise PageError("%s: not described %s, gone %s" % (what, sorted(found - listed) or "none", gone))
 
 
 def facts(root: Path = ROOT) -> Facts:
@@ -234,11 +235,7 @@ def facts(root: Path = ROOT) -> Facts:
     files = _index(root)
     tracked = {d for d in _dirs(files, "") if not d.startswith(".")}
     listed = {k for k, (in_git, _) in FOLDERS.items() if in_git}
-    if tracked != listed:
-        raise PageError(
-            "top-level folders differ from FOLDERS in repo_guide_page.py: not described %s, gone %s"
-            % (sorted(tracked - listed) or "none", sorted(listed - tracked) or "none")
-        )
+    _covered("top-level folders differ from FOLDERS in repo_guide_page.py", tracked, listed)
 
     gm = configparser.ConfigParser()
     gm.read_string(_git("show", ":.gitmodules", root=root))
@@ -247,19 +244,11 @@ def facts(root: Path = ROOT) -> Facts:
     if outside:
         raise PageError("submodules outside external/: %s; the page says all live there" % outside)
     names = {p.split("/", 1)[1] for p in subs}
-    if names != set(SUBMODULES):
-        raise PageError(
-            "submodules differ from SUBMODULES in repo_guide_page.py: not described %s, gone %s"
-            % (sorted(names - set(SUBMODULES)) or "none", sorted(set(SUBMODULES) - names) or "none")
-        )
+    _covered("submodules differ from SUBMODULES in repo_guide_page.py", names, set(SUBMODULES))
 
     tree = _dirs(files, "jmri/layouts/hart/")
     tree_listed = {d for key in LAYOUT_TREE for d in key}
-    if tree != tree_listed:
-        raise PageError(
-            "jmri/layouts/hart/ folders differ from LAYOUT_TREE in repo_guide_page.py: not described %s, "
-            "gone %s" % (sorted(tree - tree_listed) or "none", sorted(tree_listed - tree) or "none")
-        )
+    _covered("jmri/layouts/hart/ folders differ from LAYOUT_TREE in repo_guide_page.py", tree, tree_listed)
     lib = "tools/hartlib/src/hartlib/"
     ops_lib = "ops/lib/hartops/"  # why: Operations' modules, once hartlib.ops: described with the hartlib modules
     mods = {
@@ -267,11 +256,7 @@ def facts(root: Path = ROOT) -> Facts:
     } | {Path(p).stem for p in files if p.startswith(ops_lib) and p.endswith(".py") and "/" not in p[len(ops_lib) :]}
     mods -= {"__init__"}
     covered = set(HARTLIB_MAIN) | set(HARTLIB_PARTS) | set(HARTLIB_OTHER)
-    if mods != covered:
-        raise PageError(
-            "hartlib modules differ from repo_guide_page.py: not described %s, gone %s"
-            % (sorted(mods - covered) or "none", sorted(covered - mods) or "none")
-        )
+    _covered("hartlib modules differ from repo_guide_page.py", mods, covered)
 
     found = counts(files)
     return Facts(subs=len(names), scripts=found["scripts"], ops=found["ops"])
@@ -316,7 +301,7 @@ def regions(f: Facts) -> dict[str, str]:
         "submodule-count-cap": word(sub_n).capitalize(),
         "submodules": "\n" + sub_rows + "\n              ",
         "hartlib-main-count": word(len(HARTLIB_MAIN)),
-        "hartlib-other": _and(other),
+        "hartlib-other": ", ".join(other[:-1]) + " and " + other[-1],
     }
 
 
