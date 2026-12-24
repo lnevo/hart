@@ -156,6 +156,13 @@ class RowsCase(unittest.TestCase):
         self.assertAlmostEqual(float(row[3]), 600, delta=5)
         self.assertEqual(ROWS.timing_rows.detail_words(row)["start"], began)
 
+    def test_row_7_landed_writes_no_row_when_the_pr_has_no_ready_row(self) -> None:
+        before = self.rows()
+        with unittest.mock.patch("builtins.print") as shown:
+            ROWS.landed(10)
+        self.assertEqual(self.rows(), before)
+        shown.assert_called_once_with("landed row: skipped, no ready row for #10")
+
     def test_the_merge_event_carries_pr_commit_project_and_lane(self) -> None:
         ROWS.merge_event(3168, "a" * 40, "Lane: U-3168 of unowned\n\ntext")
         (line,) = self.lines(f"{self.day()}.jsonl")

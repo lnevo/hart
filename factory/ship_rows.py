@@ -159,8 +159,11 @@ def landed(number: int) -> None:
         "",
     )
     began = stamp(start)
-    seconds = max(0.0, time.time() - began.timestamp()) if began else 0.0
-    timing_rows.note("landed", detail=f"pr={number}" + (f" start={start}" if start else ""), runner="land")
+    if not began:
+        print(f"landed row: skipped, no ready row for #{number}")
+        return
+    seconds = max(0.0, time.time() - began.timestamp())
+    timing_rows.note("landed", detail=f"pr={number} start={start}", runner="land")
     timing_rows.record("land", "landed", seconds, "ok")
 
 
