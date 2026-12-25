@@ -136,7 +136,7 @@ const g=(cls,k,v,u,s,chart,href)=>`<a class="g ${cls}" href="${href}"><span clas
 function ring(done,total){const r=21,c=2*Math.PI*r,f=total?done/total:0;
   return `<svg class="ring" viewBox="0 0 54 54" width="54" height="54"><circle class="bg" cx="27" cy="27" r="${r}"/><circle class="fg" cx="27" cy="27" r="${r}" stroke-dasharray="${c*f} ${c}" transform="rotate(-90 27 27)"/><text x="27" y="32" text-anchor="middle">${done}/${total}</text></svg>`;}
 function strip(p,nowMs){ const pts=p.lanes.map(l=>({done:['done','merged'].includes(l.status),t:l.updated?ms(l.updated):null})).filter(q=>q.t);
-  if(!pts.length) return ''; const a=ms(p.timeline[0].at), z=Math.max(nowMs,...pts.map(q=>q.t)), X=t=>4+(t-a)/(z-a||1)*192;
+  const t0=p.timeline[0]?.at||p.started; if(!pts.length||!t0) return ''; const a=ms(t0), z=Math.max(nowMs,...pts.map(q=>q.t)), X=t=>4+(t-a)/(z-a||1)*192;
   return `<div class="strip"><svg viewBox="0 0 200 16" preserveAspectRatio="none" aria-hidden="true"><line x1="4" x2="196" y1="8" y2="8" stroke="var(--line)"/><line x1="${X(nowMs)}" x2="${X(nowMs)}" y1="1" y2="15" stroke="var(--fg)" stroke-dasharray="2 2" opacity=".6"/>${pts.map(q=>`<circle cx="${X(q.t)}" cy="8" r="3.2" fill="${q.done?'var(--blue)':'var(--panel)'}" stroke="var(--blue)" stroke-width="1.5"/>`).join('')}</svg></div>`;}
 function rail(){ if(!W) return; Portal.freshness($('#fw'),W.built,'Work');
   const nowMs=ms(W.built), run=W.projects.filter(p=>p.status==='running'&&p.lanes.length);
