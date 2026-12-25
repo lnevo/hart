@@ -523,7 +523,7 @@ class Warnings(unittest.TestCase):
         prs = [pr(n, f"Lane P-L{n} of process-reset", draft=True) for n in range(1, 13)]
         short = lanes.status_lines(lanes.Snapshot({"process-reset": PAGE}, prs, [], {"hart-43": 1}, NOW), limit=10)
         self.assertEqual(len(short), 10)
-        self.assertEqual(short[1], "  and 5 more: make orient")
+        self.assertEqual(short[1], "  and 5 more: python3 factory/agent/lanes.py status")
         self.assertEqual(sum("warning" in l for l in short), 8)
 
     def test_short_counts_the_more_line_toward_the_limit(self) -> None:
@@ -531,7 +531,7 @@ class Warnings(unittest.TestCase):
         prs = [pr(n, f"Lane X-{n} of p{n:02}", draft=n < 3) for n in range(10)]
         short = lanes.status_lines(lanes.Snapshot(pages, prs, [], {"hart-43": 1}, NOW), limit=10)
         self.assertEqual(len(short), 10)
-        self.assertEqual(short[6], "  and 5 more: make orient")
+        self.assertEqual(short[6], "  and 5 more: python3 factory/agent/lanes.py status")
         self.assertEqual(sum("warning" in l for l in short), 3)
 
 

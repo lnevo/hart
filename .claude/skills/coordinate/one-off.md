@@ -23,7 +23,7 @@ A project page's Goal names a fault someone hit, never a card score; no new proc
 
 ## Proposed topics
 
-`make ready` adds a line `Proposed: <topic>` to a new Unowned PR's body, the topic of its `agent/<who>/<topic>` branch (harness folder names such as `wf_...` propose nothing). `make orient` and the status portal show its open PRs as "proposed: <topic>", grouped by topic.
+`make ready` adds a line `Proposed: <topic>` to a new Unowned PR's body, the topic of its `agent/<who>/<topic>` branch (harness folder names such as `wf_...` propose nothing). `python3 factory/agent/lanes.py status` and the status portal show its open PRs as "proposed: <topic>", grouped by topic.
 
 - A project page adopts the topic when its name is the topic, or when it holds a line `Proposed as: <topic>`. Its PRs then count as lanes of that page, with no PR body edited.
 - A topic whose PRs are all merged or closed, with no page, is a closed one-off and drops off both lists by itself.
