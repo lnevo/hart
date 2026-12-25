@@ -271,7 +271,7 @@ class Workflow(unittest.TestCase):
     def test_the_passed_path_runs_no_check_job(self) -> None:
         self.assertIn("if: needs.plan.outputs.kind != 'passed'", job("guards"))
         self.assertIn("needs.plan.outputs.kind == 'full' }}", job("shard"))
-        self.assertIn("if: needs.plan.outputs.kind == 'docs' || needs.plan.outputs.kind == 'light'", job("docs-light"))
+        self.assertIn("if: needs.plan.outputs.kind == 'docs'\n", job("docs-light"))
 
     def test_the_cache_jobs_skip_when_their_keys_exist(self) -> None:
         self.assertIn("needs.plan.outputs.schematic_hit != 'true'", job("schematic-warm"))
