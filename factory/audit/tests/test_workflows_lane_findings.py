@@ -49,6 +49,24 @@ class LaneFindings(unittest.TestCase):
         self.assertEqual(0, done.returncode, done.stderr)
         return json.loads(done.stdout)
 
+    def test_every_review_asks_for_the_input_and_what_was_checked(self) -> None:
+        out = self.run_lane(
+            {"review": {"findings": [FINDING]}, "verify": verdict("CONFIRMED"), "fix": None, "read": None}, RISKY
+        )
+        review = out["calls"][0]
+        self.assertEqual(
+            ["file", "line", "quote", "severity", "summary", "scenario", "input", "checked", "intent"],
+            review["schema"]["properties"]["findings"]["items"]["required"],
+        )
+        for words in (
+            "already prevents the input",
+            "says the behaviour is intended",
+            "no caller, command or data file",
+            "style, naming, duplication",
+            "any command an agent could type is a real input",
+        ):
+            self.assertIn(words, review["prompt"])
+
     def test_the_verifier_gets_the_reviewers_input_and_checks(self) -> None:
         out = self.run_lane({"review": {"findings": [FINDING]}, "verify": verdict("WRONG")}, RISKY)
         verify = next(c for c in out["calls"] if c["label"].startswith("verify"))
@@ -249,6 +267,14 @@ class LaneFindings(unittest.TestCase):
                 self.assertTrue(got["stop"].startswith("second review: none returned"), got["stop"])
         answers = {**answers, "re-review": {"findings": [], "head": "b" * 40}}
         self.assertTrue(self.run_lane(answers, RISKY)["result"][0]["ready"])
+
+    def test_the_review_asks_for_the_head_it_read(self) -> None:
+        out = self.run_lane({"review": {"findings": [], "head": "a" * 40}}, RISKY)
+        review = out["calls"][0]
+        self.assertEqual(["findings", "head"], review["schema"]["required"])
+        self.assertEqual("^([0-9a-f]{40})?$", review["schema"]["properties"]["head"]["pattern"])
+        self.assertIn("head is still required", review["prompt"])
+        self.assertIn('return head ""', review["prompt"])
 
     def test_an_empty_review_of_another_head_is_none_returned(self) -> None:
         got = self.run_lane({"review": {"findings": [], "head": "c" * 40}}, RISKY)["result"][0]
