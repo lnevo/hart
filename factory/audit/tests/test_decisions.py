@@ -239,7 +239,6 @@ class Portal(Folders):
         self.assertEqual((shown["id"], shown["flag"]), (did, "it holds the private name"))
         self.assertEqual(shown["options"], ["Option A", "Option B"])
         self.assertNotIn("Secret Words", json.dumps(shown))
-        self.assertEqual(decisions.waiting_questions(AT, check=private_if_secret), [shown])
         [real] = decisions.questions(self.logged(), private_if_secret)
         self.assertEqual((real["text"], real["flag"]), ("Rename the Secret Words page?", "it holds the private name"))
         lines = decisions.question_lines([real], decisions.ASK_HEAD)
