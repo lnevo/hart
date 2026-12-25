@@ -435,6 +435,11 @@ class Drawings(RepoReadOnly, unittest.TestCase):
         with self.assertRaisesRegex(BL.BlockError, "level 4 \\(band 'Attic'\\)"):
             BL.drawing(4, title="Attic")
 
+    def test_the_drawing_follows_the_section_not_the_level_number(self):
+        with unittest.mock.patch.object(BL, "drawings", return_value={1: "a", 2: "b", 3: "b"}):
+            self.assertEqual(BL.drawing(1), "a")
+            self.assertEqual(BL.drawing(3), "b")
+
 
 class TheCommand(RepoReadOnly, unittest.TestCase):
     """A data error from staging's rows ends main() with its one-line message and exit 2, as the others do."""
