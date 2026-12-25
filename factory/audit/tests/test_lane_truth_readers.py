@@ -31,6 +31,12 @@ def at(hhmm: str, day: int = 9) -> str:
 
 
 class Ends(unittest.TestCase):
+    def test_a_lane_or_worktree_event_with_an_ended_status_ends_the_lane(self) -> None:
+        for kind in ("lane", "worktree"):
+            for status in lane_truth.ENDED:
+                with self.subTest(kind=kind, status=status):
+                    self.assertTrue(lane_truth.ends({"kind": kind, "status": status}))
+
     def test_a_running_queued_or_blocked_status_does_not(self) -> None:
         for status in ("running", "queued", "blocked", "review", ""):
             self.assertFalse(lane_truth.ends({"kind": "lane", "status": status}), status)

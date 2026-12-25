@@ -7,6 +7,7 @@ import contextlib
 import dataclasses
 import io
 import importlib.util
+import json
 import sys
 import unittest
 from unittest import mock
@@ -112,6 +113,11 @@ class CheckTests(unittest.TestCase):
             )
         finally:
             F.contains_private_name = real
+
+    def test_the_repo_gallery_matches_the_masters(self) -> None:
+        g = json.loads(F.GALLERY.read_text(encoding="utf-8"))
+        locos = [dataclasses.asdict(r) for r in operations.read_locos(F.LOCOS).values()]
+        self.assertEqual(F.check(g, operations.read_car_rows(F.CARS), locos), [])
 
 
 ROADS = operations.Roads(

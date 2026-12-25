@@ -319,6 +319,11 @@ class TheRepo(unittest.TestCase):
 
         return devices
 
+    def test_the_device_and_switch_sidecars_are_found(self) -> None:
+        sidecars = C.find_sidecars()
+        self.assertIn(self.hartlib_devices().Files.here().dictionary, sidecars)  # the device master's path is hartlib's
+        self.assertIn(ROOT / "jmri/layouts/hart/data/switches.columns.csv", sidecars)
+
     def test_every_master_is_an_input_of_the_step(self) -> None:
         """A new sidecar's master must be drawn into data-schemas' inputs, or the map and the stamp miss it."""
         with mock.patch.object(sys, "path", list(sys.path)):
