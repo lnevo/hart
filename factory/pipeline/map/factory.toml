@@ -66,7 +66,7 @@ label = "ratchet_base.py"
 kind = "generator"
 status = "live"
 path = "factory/audit/ratchet_base.py"
-desc = "The base commit the ratchets measure against (CHECK_BASE, else the merge base with origin/main, else exit 2), base file text and rename sources, and the count rule; check_habits, check_mypy, check_agent_docs, check_rulings and check_hand_tables import it."
+desc = "The base commit the ratchets measure against (CHECK_BASE, else the merge base with origin/main, else exit 2), base file text and rename sources, and the count rule; check_mypy, check_agent_docs, check_rulings and check_hand_tables import it."
 links = [
   { to = "factory/check.sh", label = "imported by the ratchets", side = "check" },
   { to = "factory/repo/retired_keys.py", label = "imported" },
@@ -78,9 +78,8 @@ label = "scan_cache.py"
 kind = "generator"
 status = "live"
 path = "factory/audit/scan_cache.py"
-desc = "The per-file result cache of check_habits and check_boundaries: entries keyed by file content, in a file named by a hash of the check's source and the Python version, under the build cache dir (HART_CACHE_DIR honoured); a changed rule starts empty."
+desc = "The per-file result cache of check_boundaries: entries keyed by file content, in a file named by a hash of the check's source and the Python version, under the build cache dir (HART_CACHE_DIR honoured); a changed rule starts empty."
 links = [
-  { to = "factory/audit/check_habits.py", label = "imported" },
   { to = "factory/audit/check_boundaries.py", label = "imported" },
 ]
 
@@ -1830,16 +1829,6 @@ path = "docs/report-cards/scores.json"
 desc = "Every report card score by category, the unscored cards and the earlier wave dashboards; hand-kept by the dashboard skill, shown on the status portal's Home and Work pages."
 links = [
   { to = "factory/status/build.py", label = "cards.json" },
-]
-
-[[node]]
-id = "factory/audit/check_habits.py"
-label = "check_habits.py"
-kind = "generator"
-status = "live"
-path = "factory/audit/check_habits.py"
-desc = "Counts seven code habits and the comments of each tracked .py file; run by hand it fails when a count rose against the base commit. Not a CI or make ready step (D1222-21ac): the code card reads its counts and imported stems, tests_held.py and lint_ratchet.py its file scope."
-links = [
 ]
 
 [[node]]
