@@ -31,22 +31,18 @@ fi
 # ops/hart-ops/.venv's Python when there is one: it carries pypdf, for the public text check's PDF part.
 HOPS_PY=$PY
 [[ -x ops/hart-ops/.venv/bin/python ]] && HOPS_PY=ops/hart-ops/.venv/bin/python
-# Docs-only and light paths, the rule CI uses (factory/ci/changed_kind.py --git: the branch against its merge base with
+# The docs-only path, the rule CI uses (factory/ci/changed_kind.py --git: the branch against its merge base with
 # origin/main, plus uncommitted and untracked files). Markdown docs only: the quick docs checks (factory/ci/docs_checks.sh).
-# Light (docs, or data that only static checks read): factory/ci/light_checks.sh (make static's jobs, the static jobs
-# that read the changed files, then the quick docs checks). Neither ends "ALL PASSED": not a pass of check.sh (the
-# rule: docs/pipeline-map/checks-and-remote.md, "Docs-only changes" and "Light changes"). CI, FULL=1 and any run that
-# asks for something particular (CHECK_ONLY, HART_TABLES, PORTAL_CHECK=1, CHECK_SHARD) take the normal path, as does
-# one where git cannot say what changed.
-DOCS_ONLY=0 LIGHT=0
+# It does not end "ALL PASSED": not a pass of check.sh (the rule: docs/pipeline-map/checks-and-remote.md, "Docs-only
+# changes"). CI, FULL=1 and any run that asks for something particular (CHECK_ONLY, HART_TABLES, PORTAL_CHECK=1,
+# CHECK_SHARD) take the normal path, as does one where git cannot say what changed.
+DOCS_ONLY=0
 if [[ -z "${CI:-}" && "${FULL:-}" != 1 && -z "${CHECK_ONLY:-}" && -z "${HART_TABLES:-}" \
       && "${PORTAL_CHECK:-}" != 1 && -z "${CHECK_SHARD:-}" ]]; then
   if verdict="$("$PY" factory/ci/changed_kind.py --git 2>&1)"; then
     case "$verdict" in
       docs:*) DOCS_ONLY=1
               echo "Docs-only change (${verdict#docs: }): quick docs checks only, not a full pass (FULL=1 runs everything)" ;;
-      light:*) LIGHT=1
-               echo "Light change (${verdict#light: }): the light checks only, not a full pass (FULL=1 runs everything)" ;;
       full:*) echo "Full checks: ${verdict#full: } (factory/ci/changed_kind.py; make pr-kind)" ;;
       unknown:*) echo "Full checks: cannot tell what changed, ${verdict#unknown: }" ;;
       *) echo "Full checks: factory/ci/changed_kind.py --git printed no verdict: $verdict" ;;
@@ -81,7 +77,6 @@ fi
 source "$ROOT/tools/hosts/profile_tables_guard.sh"
 pin_problem="$(hart_plugin_pin_problem "$ROOT")"
 [[ -z "$pin_problem" ]] || { echo "STOP: $pin_problem" >&2; exit 2; }
-(( LIGHT )) && { HOPS_PY="$HOPS_PY" bash factory/ci/light_checks.sh --git; exit $?; }
 if (( DOCS_ONLY )); then
   HOPS_PY="$HOPS_PY" bash factory/ci/docs_checks.sh && { echo "DOCS CHECKS PASSED (the docs-only path; FULL=1 runs check.sh in full)"; exit 0; }
   echo "FAILED"; exit 1
@@ -507,5 +502,5 @@ collect
 # a helper that fails leaves one line in step-timings.err beside the log, and the run is unchanged.
 [[ -n "${CI:-}" ]] || { if source factory/pipeline/step_timings.sh; then step_timings_jobs "$ROOT" "$JOBS" "$MANIFEST_JOBS" ${names[@]+"${names[@]}"}
   else printf '%s\tcheck\tsource factory/pipeline/step_timings.sh failed\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >>"$(hart_main_checkout "$ROOT")/.cache/hart/step-timings.err"; fi; } 2>/dev/null
-if [[ "$fail" -eq 0 ]]; then echo "${CHECK_PASS_LINE:-ALL PASSED}"; else echo "FAILED"; fi
+if [[ "$fail" -eq 0 ]]; then echo "ALL PASSED"; else echo "FAILED"; fi
 exit "$fail"
