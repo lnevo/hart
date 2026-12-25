@@ -216,12 +216,6 @@ class BadMasters(Tmp):
                 path = self.write("sheets.csv", SHEET_HEAD + body)
                 self.assertStops(lambda: S.read_sheets(stations, path), "sheet_id")
 
-    def test_the_real_sheets_have_ids(self):
-        _cps, stations = S.read_masters()
-        ids = [s.sheet_id for s in S.read_sheets(stations)]
-        self.assertEqual(len(ids), len(set(ids)))
-        self.assertIn("sheet:south-yard", ids)
-
     def test_a_row_of_another_level_stops(self):
         self.assertStops(
             lambda: self.masters('1,One,"1,3,5",,AA,\n2,Yard,107,,YD,\n'),

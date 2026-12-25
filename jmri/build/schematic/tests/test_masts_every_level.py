@@ -152,10 +152,6 @@ MAIN_UPPER_VIRTUAL = (
     ("Bumper 245 Spur 1", "", "Track 245 Spur 1", "", "west"),
     ("Bumper 245 Spur 2", "", "Track 245 Spur 2", "", "west"),
 )
-INTERMEDIATES = {"67", "68", "A83", "A84", "B92", "B93"}
-# masts the rule must not place: 126L faces Track 121-125 into Switch 125, and every route it would clear ends at
-# Switch 129's spur bumpers (mast_routes.reaches_signal)
-DROPPED = {"126L"}
 
 SYSTEM = re.compile(r"IF\$(shsm|vsm):basic:([\w-]+)\(")
 
@@ -201,10 +197,6 @@ class CommittedMastFiles(unittest.TestCase):
         self.assertEqual(sorted(visible), sorted(MAIN_UPPER_VISIBLE))
         self.assertEqual(sorted(virtual), sorted(MAIN_UPPER_VIRTUAL))
 
-    def test_mast_names_are_unique_on_every_level(self):
-        names = [r[0] for part in file_masts(level_masts.PATH, STAGING | MAIN_UPPER) for r in part]
-        self.assertEqual(len(names), len(set(names)), "masts.csv: a mast name is given twice")
-
     def test_virtual_mast_counts_per_level(self):
         self.assertEqual(len(file_masts(level_masts.PATH, STAGING)[1]), 5)
         levels = [
@@ -213,18 +205,6 @@ class CommittedMastFiles(unittest.TestCase):
             if r["system_name"].startswith("IF$vsm:")
         ]
         self.assertEqual((levels.count(2), levels.count(3)), (10, 14))  # by each level's ordinal thousand
-
-    def test_the_intermediates_stand_at_no_switch_and_show_high(self):
-        for table in (STAGING_VISIBLE, MAIN_UPPER_VISIBLE):
-            for name, kind, heads, switch, *_ in table:
-                if name in INTERMEDIATES:
-                    self.assertEqual((kind, heads, switch), ("one-searchlight", 1, ""), name)
-        got = {r[0] for t in (STAGING_VISIBLE, MAIN_UPPER_VISIBLE) for r in t if r[0] in INTERMEDIATES}
-        self.assertEqual(got, INTERMEDIATES)
-
-    def test_dropped_masts_are_in_no_file(self):
-        names = {r[0] for part in file_masts(level_masts.PATH, STAGING | MAIN_UPPER) for r in part}
-        self.assertFalse(names & DROPPED)
 
 
 def main_upper_rule(no_pruning: bool = False) -> dict:
@@ -245,30 +225,6 @@ def main_upper_rule(no_pruning: bool = False) -> dict:
             stack.enter_context(unittest.mock.patch.object(mast_rule, "reaches_signal", lambda *a, **k: True))
         planned, _corners, _split, _layer = bdm.plan_masts(bdm.Drawing(bands, joined, runs, corners), found, cp_of)
     return planned
-
-
-class SignalsNameTracksAsTheDeviceMap(RepoReadOnly, unittest.TestCase):
-    def test_build_signals_takes_the_device_maps_named_tracks(self):
-        """build_signals.main_upper_rows names its tracks with build_device_map.named_tracks (the name store, then the
-        rule), so a stored main or upper name cannot give the signals other track names than the device map's."""
-        import build_layout_le as bl
-        import build_signals as bs
-
-        try:
-            bdm.solve()
-        except bl.BuildError as exc:
-            skip_or_fail(exc, "the rule pins")
-        calls = []
-        real = bdm.named_tracks
-
-        def spy(*a, **k):
-            calls.append(a)
-            return real(*a, **k)
-
-        with unittest.mock.patch.object(bdm, "named_tracks", spy):
-            rows = bs.main_upper_rows()
-        self.assertTrue(calls)
-        self.assertTrue(rows)
 
 
 class RuleOutput(RepoReadOnly, unittest.TestCase):

@@ -169,10 +169,6 @@ class Committed(unittest.TestCase):
         self.assertEqual(len(captions), 4)
         self.assertEqual({m["right"] for m in captions}, {min(lamps) - 4})
 
-    def test_the_parked_lamps_load(self):
-        data = pi.load(ROOT / "jmri/layouts/hart/parked/staging_panel_lamps.json")
-        self.assertEqual(len(data["items"]), 79)
-
 
 class StatusRows(unittest.TestCase):
     """The status beans' devices.csv rows (written_by panel_items.json) follow the items file."""

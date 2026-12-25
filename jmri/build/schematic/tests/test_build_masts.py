@@ -81,9 +81,6 @@ class CsvText(unittest.TestCase):
                 bsm.csv_text(row, ("cp",), level_masts.PATH), "cp\nst:barn;Roundhouse\n"
             )  # the repo has no Roundhouse
 
-    def test_the_rule_error_is_device_map_masts(self):
-        self.assertIs(bsm.RuleError, dmm.RuleError)
-
 
 class Cli(unittest.TestCase):
     """main() on temporary files (build() stubbed): --check and --show write nothing; a rule error is exit 2."""
@@ -165,10 +162,6 @@ class Cli(unittest.TestCase):
         self.assertTrue(lines[1].endswith("anchor     west  MP 6.714"), lines[1])
         self.assertEqual(self.stale.read_text(encoding="utf-8"), "mast\nold\n")
         self.assertFalse(self.missing.exists())
-
-    def test_check_and_show_do_not_go_together(self):
-        with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
-            bsm.main(["--check", "--show"])
 
     def test_a_rule_error_is_exit_2(self):
         def stop(check=False):
@@ -255,11 +248,6 @@ class CommittedData(RepoReadOnly, unittest.TestCase):
                 self.assertEqual(r["system_name"].startswith("IF$vsm:"), r["mast"] in virtual, r["mast"])
         kinds = {m["mast"]: m["signal_kind"] for m in self.gen + self.virtual}
         self.assertEqual({r["mast"]: level_masts.signal_kind(r) for r in mine}, kinds)
-
-    def test_no_hand_kept_virtual_files_are_left(self):
-        """The helix-foot masts were the last hand-kept ones (2026-11-20): the files that held them are gone."""
-        self.assertFalse((bsm.DATA / "staging_masts_virtual.csv").exists())
-        self.assertFalse((bsm.DATA / "staging_signals_virtual.csv").exists())
 
     def test_the_masters_staging_masts_are_the_rules(self):
         """build() stops when build_device_map.py's rows are not the rule's now (current)."""

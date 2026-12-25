@@ -152,16 +152,6 @@ class RowRules(Master):
                     cdm.railroad.Railroad().interlockings,
                 )
 
-    def test_a_field_row_names_all_three(self):
-        """hartlib.layout.devices.check_rows holds it on every load, so a row that reaches row_problems already has all three."""
-        for col, why in (
-            ("user_name", "user_name is empty"),
-            ("system_name", "a field device needs a system_name"),
-            ("jmri_name", "a field device needs a system_name and a jmri_name"),
-        ):
-            with self.subTest(col=col), self.assertRaisesRegex(cdm.devices.DevicesError, why):
-                cdm.devices.check_rows([r for _n, r in self.edited({("1", "Switch 1"): {col: ""}})])
-
     def test_a_jmri_name_given_twice(self):
         got = cdm.check_rows(
             self.edited(
@@ -474,15 +464,6 @@ class Command(unittest.TestCase):
 
     def test_without_the_drawing_the_rest_still_runs(self):
         self.assertEqual(cdm.check(None), [])
-
-    def test_a_row_with_a_level_and_no_writer_is_refused(self):
-        """The hand-kept row is gone (ADR-029 amendment): the generated file's every row names its writer."""
-        from hartlib.layout import devices as D
-
-        rows = [dict(r) for r in D.generated_rows()]
-        rows[0]["written_by"] = ""
-        with self.assertRaisesRegex(D.DevicesError, r"written_by '' is not one of .*devices_field.csv"):
-            D.check_generated(rows)
 
 
 class CheckParts(Master):

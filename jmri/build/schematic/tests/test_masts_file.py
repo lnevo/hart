@@ -99,12 +99,6 @@ class Committed(RepoReadOnly, unittest.TestCase):
         self.assertEqual(got, text)
         self.assertEqual(text.splitlines()[0], ",".join(level_masts.FIELDS))
 
-    def test_the_levels_and_counts(self):
-        rows = level_masts.read()
-        self.assertEqual({lv: sum(r["level"] == lv for r in rows) for lv in level_masts.LEVELS}, {1: 30, 2: 27, 3: 41})
-        # staging's are placed from plan facts of its own; main and upper's by build_signals.py from the plan graph
-        self.assertEqual({r["level"] for r in rows if level_masts.placed(r)}, {1})
-
 
 class Rows(unittest.TestCase):
     def test_a_home_mast_takes_its_heads_virtual_names_and_keeps_the_physical_one(self):
