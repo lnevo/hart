@@ -2,7 +2,7 @@
 inputs and outputs), on TOML text checked against a stand-in repo, not this one.
 
 Split out of test_pipeline_manifest.py on 2026-11-26 with no change in the tests, so each file stays under the size
-limit (factory/audit/check_py_sizes.py). The module under test, the good step and the parse and step helpers come from
+limit. The module under test, the good step and the parse and step helpers come from
 that file.
 """
 

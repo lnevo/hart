@@ -39,7 +39,7 @@ Sessions and leads wait with `make highball-wait PR=N`, started with Bash `run_i
 
 ## Ratchets
 
-The mypy ratchet and the hand-run habits and py-sizes checks (no CI step, D1222-21ac) measure against the base commit (`factory/audit/ratchet_base.py`: `CHECK_BASE`, else the merge base with `origin/main`),, so there is no baseline file to lower or merge and nothing to sweep at the end of a wave.
+The mypy ratchet and the hand-run habits check (no CI step, D1222-21ac) measure against the base commit (`factory/audit/ratchet_base.py`: `CHECK_BASE`, else the merge base with `origin/main`),, so there is no baseline file to lower or merge and nothing to sweep at the end of a wave.
 
 ## No failed PRs
 
