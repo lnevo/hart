@@ -50,12 +50,12 @@ def kind_of(test_file: str) -> str | None:
     return job.split(" ", 1)[0] if job else None
 
 
-def kind_patterns(d: changed_kind.Declarations, kind: str) -> tuple[str, ...]:
+def kind_patterns(d: changed_kind.Units, kind: str) -> tuple[str, ...]:
     pats = [p for name, ps in d.units.items() if name.split(" ", 1)[0] == kind for p in ps]
     return tuple(dict.fromkeys((*pats, "factory/check.sh")))
 
 
-def unknown(paths: Iterable[str], d: changed_kind.Declarations) -> list[str]:
+def unknown(paths: Iterable[str], d: changed_kind.Units) -> list[str]:
     # why: no unit job declares it and it is no docs file; the check.sh steps' catch-all globs (**/*) do not count
     pats = [*(p for ps in d.units.values() for p in ps), "factory/check.sh"]
     out = []
@@ -70,7 +70,7 @@ def run_all(why: str) -> Gate:
     return Gate(run=dict.fromkeys(unit_decls.GATED, why))
 
 
-def plan(paths: list[str], event: str, d: changed_kind.Declarations, enforcers: list[str]) -> Gate:
+def plan(paths: list[str], event: str, d: changed_kind.Units, enforcers: list[str]) -> Gate:
     paths = [p for p in paths if p]
     if event != "pull_request":
         return run_all(f"a {event or 'unnamed'} run runs every job")
@@ -110,7 +110,7 @@ def main(argv: list[str] | None = None) -> int:
     text = sys.stdin.read()
     paths = text.split("\0") if a.nul else text.splitlines()
     # why: no catch: a failure exits non-zero, and check.yml copies the outputs only after the step passed
-    gate = plan(paths, a.event, changed_kind.load_declarations(), enforcer_tests())
+    gate = plan(paths, a.event, changed_kind.load_units(), enforcer_tests())
     print("\n".join(gate.lines()))
     if a.github_output:
         with a.github_output.open("a", encoding="utf-8") as f:
