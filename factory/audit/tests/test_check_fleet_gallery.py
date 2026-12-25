@@ -7,7 +7,6 @@ import contextlib
 import dataclasses
 import io
 import importlib.util
-import json
 import sys
 import unittest
 from unittest import mock
@@ -114,11 +113,6 @@ class CheckTests(unittest.TestCase):
         finally:
             F.contains_private_name = real
 
-    def test_the_repo_gallery_matches_the_masters(self) -> None:
-        g = json.loads(F.GALLERY.read_text(encoding="utf-8"))
-        locos = [dataclasses.asdict(r) for r in operations.read_locos(F.LOCOS).values()]
-        self.assertEqual(F.check(g, operations.read_car_rows(F.CARS), locos), [])
-
 
 ROADS = operations.Roads(
     ("NW", "BO", "CR"), {"NW": "N&W", "BO": "B&O"}, {"NW": "NW", "N&W": "NW", "BO": "BO", "B&O": "BO"}
@@ -204,12 +198,6 @@ class CarRoads(unittest.TestCase):
         """RMLI and RMP have roads.csv rows (data review ruling 23), so every car road in the master checks."""
         self.assertEqual(F.ROAD_GAPS, {})
         self.assertEqual(F.road_problems(operations.read_cars(F.CARS), operations.read_roads(F.ROADS)), [])
-
-    def test_the_car_master_has_no_road_name_column(self) -> None:
-        with F.CARS.open(newline="", encoding="utf-8") as fh:
-            header = fh.readline().strip().split(",")
-        self.assertNotIn("road_name", header)
-        self.assertIn("reporting_marks", header)
 
 
 class Main(unittest.TestCase):

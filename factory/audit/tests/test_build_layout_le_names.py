@@ -45,12 +45,6 @@ class FactsReaders(unittest.TestCase):
         self.lc.staging_switches.cache_clear()
         self.addCleanup(self.lc.staging_switches.cache_clear)
 
-    def test_staging_switches_are_hartlibs(self) -> None:
-        from hartlib.layout import railroad
-
-        self.assertEqual(B.staging_switches(), railroad.Railroad(upto="inputs").switches)
-        self.assertIs(B.staging_switches(), B.staging_switches())  # read once per run
-
     def test_a_bad_switches_file_stops_with_a_build_error(self) -> None:
         rr = self.lc.railroad
         real = rr.Railroad

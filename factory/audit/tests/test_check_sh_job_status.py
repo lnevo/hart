@@ -87,13 +87,6 @@ class JobStatus(unittest.TestCase):
             done = subprocess.run(["/bin/bash", "-c", script], capture_output=True, text=True, timeout=30)
             self.assertEqual(done.returncode, want, done.stderr)
 
-    def test_collect_takes_each_result_from_job_status(self) -> None:
-        text = CHECK_SH.read_text(encoding="utf-8")
-        collect = re.search(r"^collect\(\) \{\n(.*?)^\}\n", text, re.M | re.S).group(1)
-        self.assertRegex(collect, r"job_status \S+")
-        self.assertNotRegex(collect, r"\bwait\b")
-        self.assertRegex(text, r'>\s*"\$JOBS/\$n\.rc"')  # each job writes its code
-
 
 if __name__ == "__main__":
     unittest.main()

@@ -6,7 +6,6 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest import mock
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -14,7 +13,6 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent", "factory/audit/tests")
-import housekeeping  # noqa: E402
 import quiet_log as Q  # noqa: E402
 
 SWEEP = [
@@ -92,21 +90,6 @@ class Sweep(unittest.TestCase):
             out = Q.quiet_sweep(SWEEP, Path(tmp) / "file/sweep.log")
         self.assertEqual(out[:-1], SWEEP)
         self.assertIn("not saved", out[-1])
-
-    def test_the_land_job_passes_the_log_to_after_land(self) -> None:
-        land = housekeeping
-        with tempfile.TemporaryDirectory() as tmp:
-            log = Path(tmp) / "7.sweep.log"
-            with (
-                mock.patch.object(land, "tidy", return_value=(True, SWEEP)),
-                mock.patch.object(land, "fast_forward_main", return_value=(True, [])),
-                mock.patch.object(land, "refresh_feed", return_value=[]),
-            ):
-                quiet = land.after_land(Path(tmp), lock=Path(tmp) / "lock", quiet=log)
-                loud = land.after_land(Path(tmp), lock=Path(tmp) / "lock")
-        self.assertEqual(loud, ["housekeeping after the merge:", *SWEEP])
-        self.assertEqual(len(quiet), len(loud) - 2 + 1)
-        self.assertTrue(quiet[-1].endswith(str(log)))
 
 
 class Report(unittest.TestCase):

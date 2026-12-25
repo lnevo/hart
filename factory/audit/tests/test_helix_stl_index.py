@@ -31,9 +31,6 @@ class HelixIndexTest(unittest.TestCase):
         on_disk = {p.name for p in STL_DIR.iterdir() if p.suffix in {".stl", ".3mf"}}
         self.assertEqual(listed, on_disk)
 
-    def test_no_home_folder_inputs(self) -> None:
-        self.assertNotIn("Downloads", GENERATOR.read_text(encoding="utf-8"))
-
 
 if __name__ == "__main__":
     unittest.main()

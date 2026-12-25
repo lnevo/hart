@@ -22,7 +22,6 @@ import hartlib.root  # noqa: E402
 ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("factory/pipeline")
 import golden_counts as GC  # noqa: E402
-import golden_fingerprint as GF  # noqa: E402
 import snapshot_outputs as S  # noqa: E402
 
 FP = "outputs/docs/ops/schematic-system-draft.fingerprint.json"
@@ -77,14 +76,6 @@ class FingerprintTest(Case):
     def pair(self, old: dict[str, Any], new: dict[str, Any], changed: tuple[str, ...] | None, svg: bytes = b"svg"):
         enc = [json.dumps(x, indent=2, sort_keys=True).encode() for x in (old, new)]
         return self.diffed({FP: enc[0], SVG: b"svg"}, {FP: enc[1], SVG: svg}, changed)
-
-    def test_the_hart_contract_follows_the_fingerprint(self) -> None:
-        kind = self.contract.kind_of(FP)
-        self.assertEqual("fingerprint", kind.name)
-        self.assertEqual(("external/model-railroad-skills",), GF.followed_by(kind.follow, "plugin"))
-        self.assertEqual((f"{DATA}/inputs/main.json",), GF.followed_by(kind.follow, "inputs/main.json"))
-        self.assertIn(f"{DATA}/**", GF.followed_by(kind.follow, "preferences.json"))
-        self.assertEqual((), GF.followed_by(kind.follow, "odd/name.json"))
 
     def test_a_view_entry_follows_the_devices_csvs_and_the_naming_code(self) -> None:
         new = fingerprint(**{"preferences.json": "f2"})

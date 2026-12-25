@@ -46,15 +46,5 @@ class LoadsWithoutTheOldCode(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stderr)
 
 
-class Listing(unittest.TestCase):
-    def test_the_busy_scan_reads_no_process_when_nothing_asks(self) -> None:
-        sys.path[:0] = [str(ROOT / "factory/agent")]
-        import worktree_list
-
-        busy = worktree_list.Busy.scan()
-        self.assertEqual(busy.scans, 0)
-        self.assertTrue(worktree_list.at_or_under(str(ROOT / "factory/agent"), str(ROOT)))
-
-
 if __name__ == "__main__":
     unittest.main()

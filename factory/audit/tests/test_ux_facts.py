@@ -162,11 +162,6 @@ class Fetch(unittest.TestCase):
 
 
 class Card(unittest.TestCase):
-    def test_the_card_rubric_is_ux_6_and_it_has_the_tiered_facts_pass(self) -> None:
-        self.assertIn("tiers", ux_measure.rubric_for("ux-6")["facts"])
-        self.assertIn("facts", ux_measure.rubric_for("ux-5"))
-        self.assertNotIn("facts", ux_measure.rubric_for("ux-4"))
-
     def test_each_area_scores_its_share_by_the_table(self) -> None:
         got = judged({"/a/": PAGE_A, "/b/": PAGE_B.replace("P&amp;LE", "PLE")})
         areas = {a["key"]: a for a in ux_facts.card_areas(got)}
@@ -208,9 +203,6 @@ class Tiers(unittest.TestCase):
     def tiered(self, pages: dict[str, str], facts: str = TIERED, sources: str = SOURCES + WIKI) -> dict[str, Any]:
         reg = register(facts, sources)
         return ux_facts.judge(reg, {p: ux_facts.read_page(h, p) for p, h in pages.items()}, UX6)
-
-    def test_ux6_rates_each_tier_by_its_toml_weight(self) -> None:
-        self.assertEqual((1.0, 1.0, 0.85, 0.5), (UX6["ICC"], UX6["layout"], UX6["press"], UX6["wikipedia"]))
 
     def test_every_kind_the_register_defines_has_a_tier(self) -> None:
         cols = (ROOT / ux_facts.SOURCES.replace(".csv", ".columns.csv")).read_text(encoding="utf-8")

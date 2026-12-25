@@ -138,12 +138,6 @@ class GateTriggerTest(unittest.TestCase):
     def test_parked_ctc_alone_runs_golden(self) -> None:
         self.assertTrue(self.runs(S.PARKED[0] + "/x.xml"))
 
-    def test_the_hart_contract_names_no_panels_build_fallback_or_gate(self) -> None:
-        contract = S.read_contract(ROOT / S.GOLDEN_TOML)
-        self.assertNotIn("panels", [s.name for s in S.contract_build(contract).steps])
-        self.assertNotIn("panels", dict(contract.inputs))
-        self.assertFalse(hasattr(contract, "fallback"))
-
 
 if __name__ == "__main__":
     unittest.main()

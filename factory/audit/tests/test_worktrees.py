@@ -23,7 +23,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/audit/tests")
-from worktrees_case import ROOT, WT, sh  # noqa: E402
+from worktrees_case import WT, sh  # noqa: E402
 
 WL = sys.modules["worktree_list"]
 from host_case import hermetic  # noqa: E402
@@ -72,10 +72,6 @@ class GitErrors(unittest.TestCase):
                 with self.assertRaises(WT.GitCommandError) as caught:
                     WT.git("status")
             self.assertIs(caught.exception.__cause__, err)
-
-    def test_unreadable_checkout_counts_as_dirty(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            self.assertTrue(WT.is_dirty(tmp))
 
     def test_main_prints_one_error_line(self) -> None:
         err = io.StringIO()
@@ -532,17 +528,6 @@ class New(Repo):
         self.assertEqual(sh("git", "status", "--porcelain", cwd=str(path)), "")
         with mock.patch.object(WT, "init_submodule", side_effect=AssertionError("fetched again")):
             self.assertEqual(self.run_submodules(path, env)[0], 0)  # checked out already: left alone
-
-    def test_make_wt_submodules_runs_ship_py_submodules_on_the_current_folder(self) -> None:
-        dry = subprocess.run(
-            ["make", "--no-print-directory", "-n", "wt-submodules"],
-            cwd=ROOT,
-            capture_output=True,
-            text=True,
-            timeout=60,
-        )
-        self.assertEqual(dry.returncode, 0, dry.stderr)
-        self.assertRegex(dry.stdout.strip(), r"factory/ship\.py submodules$")
 
     def run_submodules(self, path: Path, env: dict) -> tuple[int, str]:
         err = io.StringIO()

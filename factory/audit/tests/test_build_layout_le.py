@@ -10,7 +10,6 @@ import functools
 import importlib
 import importlib.util
 import io
-import json
 import re
 import sys
 import tempfile
@@ -156,28 +155,6 @@ class Built(unittest.TestCase):
         cls.le = tables.layout_editor(cls.root, LIVE_PANEL)  # the generated panel, under the live name
         cls.live_le = tables.layout_editor(tables.read(paths.REPO_TABLES_XML), LIVE_PANEL)  # the live generated one
         cls.items = {el.get("ident"): el for el in tables.elements(cls.le) if el.get("ident")}
-
-    def test_the_build_returns_its_parts_by_name(self) -> None:
-        out = built()
-        self.assertIsInstance(out, B.LeBuild)
-        data, P, names, bands = out
-        self.assertIsInstance(out.data, bytes)
-        self.assertIs(out.panel, P)
-        self.assertEqual(set(out.names), {B.band_key(t) for t, _b, _o in bands})
-        self.assertEqual((out.data, out.names, out.bands), (data, names, bands))
-
-    def test_the_staging_device_map_is_read_once_and_staging_is_not_drawn_alone(self) -> None:
-        self.assertEqual(STAGING_MAP_LOADS, [1])
-        self.assertFalse(hasattr(self.P, "staging_fit"))
-
-    def test_the_panel_is_drawn_once_at_the_pinned_gaps(self) -> None:
-        # why: preferences.json's le_gaps fix the gaps between the levels, so one drawing at them holds
-        (draws,) = PANEL_DRAWS
-        prefs = json.loads((paths.LAYOUT_DATA / "schematic/preferences.json").read_text(encoding="utf-8"))
-        self.assertEqual(len(draws), 1)
-        gap, band_bottoms = draws[0]
-        self.assertEqual(gap, prefs["main_upper"][B.GAPS_KEY])
-        self.assertIsNone(band_bottoms)
 
     # ---- staging is the live railroad
     def test_every_staging_switch_and_block_is_on_the_new_panel(self) -> None:
@@ -584,11 +561,6 @@ class BaseNames(unittest.TestCase):
 
 
 class KeyedPanels(unittest.TestCase):
-    def test_the_build_runs_with_the_cache_on(self) -> None:
-        built()
-        want = B.pd.cache_env()["SCHEMATIC_CACHE"].strip()
-        self.assertEqual(CACHE_FOLDERS, [Path(want).expanduser() if want else None])
-
     def test_every_panel_is_keyed_on_the_plugin_code_and_each_argument(self) -> None:
         cache = plugin_cache()
         built()

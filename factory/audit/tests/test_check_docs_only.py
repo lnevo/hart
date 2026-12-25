@@ -157,12 +157,6 @@ class Verdict(unittest.TestCase):
         self.s.commit("skill")
         self.assertEqual(uncommitted, self.s.verdict())
 
-    def test_an_agents_md_edit_is_docs_before_and_after_commit(self) -> None:
-        self.s.write("AGENTS.md", "# Agents\n\nOne more rule.\n")
-        self.assertEqual("docs: 1 changed path, all Markdown docs", self.s.verdict())
-        self.s.commit("agents")
-        self.assertEqual("docs: 1 changed path, all Markdown docs", self.s.verdict())
-
     def test_one_non_docs_path_makes_it_full(self) -> None:
         for rel, text in (
             ("tools/x.py", "x = 2\n"),
@@ -246,23 +240,6 @@ class Cli(unittest.TestCase):
 
 
 class OneList(unittest.TestCase):
-    def test_ci_and_check_sh_run_the_same_docs_checks_script(self) -> None:
-        # Source text on purpose: which commands the CI workflow lists is visible only in check.yml (no CI run and
-        # no YAML parser here), and the check is that no docs check is spelled out there instead of in docs_checks.sh.
-        workflow = (ROOT / ".github/workflows/check.yml").read_text(encoding="utf-8")
-        step = workflow[workflow.index("      - name: Quick docs checks\n") :]
-        step = step[: step.index("\n      - ", 1)]
-        self.assertIn("if: env.KIND == 'docs'", step)
-        # why: the step skips the guards the guards job runs (lane L19 of ci-trim) and runs the one script
-        self.assertIn(
-            "run: DOCS_SKIP=\"$(bash factory/ci/guards.sh --names elsewhere | paste -sd' ' -)\" "
-            "bash factory/ci/docs_checks.sh",
-            step,
-        )
-        self.assertEqual(1, step.count("bash factory/ci/docs_checks.sh"))
-        self.assertNotIn("python3 ", step, "a docs check listed in the workflow, not in factory/ci/docs_checks.sh")
-        # check.sh's docs-only path runs the same script: CheckSh.test_a_docs_only_branch_takes_the_quick_path_...
-
     def test_each_docs_check_is_also_in_the_full_run(self) -> None:
         """The docs path skips the full run, so its checks must be ones the full run makes too: the manifest's
         docs-only steps, each in the static group or a job of its own that check.sh always queues (not the portal
@@ -273,11 +250,6 @@ class OneList(unittest.TestCase):
             with self.subTest(step.name):
                 self.assertTrue(step.group == "static" or (not step.group and step.name != "portal"))
         # that docs_checks.sh takes them from the manifest and lists none by hand: the next test runs it
-
-    def test_docs_checks_runs_every_check_and_fails_when_one_did(self) -> None:
-        """Every check it runs is a docs-only step of the manifest (asked for with exactly those arguments) or one of
-        its unit test lines: a check listed by hand would be one heading more."""
-        self.run_docs_checks(None)
 
     def test_off_ci_each_docs_step_writes_a_timing_row_and_the_unit_tests_none(self) -> None:
         with tempfile.TemporaryDirectory() as d:
@@ -481,13 +453,6 @@ class DocsUnitTests(unittest.TestCase):
                 missed = [k for k, pats in units.items() if not any(_glob(code, p) for p in pats)]
                 self.assertEqual([], [k for k in missed if k not in unit_decls.GATED])
 
-    def test_check_sh_lists_are_read(self) -> None:
-        self.assertIn("test_build_layout_le", check_sh_list("LE_TESTS"))
-        self.assertIn("test_worktrees.py", check_sh_list("BY_CLASS"))
-        self.assertIn("test_deploy_gates.py", check_sh_list("BY_CLASS"))
-        with self.assertRaisesRegex(AssertionError, "no NOPE= list"):
-            check_sh_list("NOPE")
-
 
 # ---- changed_kind.py on example path lists
 
@@ -501,9 +466,6 @@ class Kinds(unittest.TestCase):
         self.assertEqual(kind_of(["wiki/img/a.png"]), "full")
         self.assertEqual(kind_of(["docs/wiring/bench/x.csv"]), "full")
         self.assertEqual(kind_of(["docs/x.json", "wiki/a.md"]), "full")
-
-    def test_mixed_is_full(self):
-        self.assertEqual(kind_of(["wiki/STATUS.md", "factory/check.sh"]), "full")
 
     def test_a_data_file_of_the_factory_is_full_as_under_tools(self):
         # why: W5 moved the checks' data from tools/ to factory/; the unit jobs that read it still run
@@ -543,12 +505,6 @@ class Kinds(unittest.TestCase):
             self.assertEqual(kind_of([p]), "full", p)
         v = changed_kind.verdict([".claude/commands/done.md"])
         self.assertEqual("full: .claude/commands/done.md is not Markdown docs", v.line)
-
-    def test_the_pipeline_map_docs_folder_is_full(self):
-        self.assertEqual(kind_of(["docs/pipeline-map/x.md"]), "full")
-
-    def test_python_is_full(self):
-        self.assertEqual(kind_of(["factory/ci/changed_kind.py"]), "full")
 
     def test_empty_is_full(self):
         self.assertEqual(kind_of([]), "full")

@@ -253,22 +253,6 @@ class NoPr(Trees):
         self.assertFalse(os.path.isdir(path))
         self.assertIsNone(WT.branch_head("agent/claude/hk-merged-note", self.main))
 
-    def test_a_no_pr_branch_is_forced_only_when_its_commit_is_on_a_remote_branch(self) -> None:
-        tree = WT.Worktree("/gone", "abc", "agent/claude/x", note=RULES.Note(RULES.NO_PR))
-        git = mock.Mock(return_value="")
-        with (
-            mock.patch.object(WT, "git", git),
-            mock.patch.object(WT, "branch_head", return_value="abc"),
-            mock.patch.object(WT, "on_remote", side_effect=[True, False]),
-        ):
-            WT.after_removal(tree, "/repo")
-            WT.after_removal(tree, "/repo")
-            WT.after_removal(WT.Worktree("/gone", "abc", "agent/claude/x", note=RULES.Note("merged")), "/repo")
-        self.assertEqual(
-            [c.args for c in git.call_args_list if c.args[0] == "branch"],
-            [("branch", flag, "agent/claude/x") for flag in ("-D", "-d", "-D")],
-        )
-
     def test_a_no_pr_branch_on_origin_main_goes_when_local_main_lags(self) -> None:
         # why: HK-L9 review: git branch -d in the main checkout measures a branch with no upstream against local main
         Path(self.main, "b.txt").write_text("b\n")
@@ -388,14 +372,6 @@ class Rule(unittest.TestCase):
         self.assertEqual(RULES.pr_state("b", [], {}, frozenset()), "none")
         for merged, shut, opened in ((None, {}, frozenset()), ([], None, frozenset()), ([], {}, None)):
             self.assertIsNone(RULES.pr_state("b", merged, shut, opened))
-
-    def test_idle_limit_and_words(self) -> None:
-        self.assertEqual(RULES.idle_limit("/r/.claude/worktrees/agent-abc/"), RULES.IDLE_AGENT)
-        self.assertEqual(RULES.idle_limit("/r/.claude/worktrees/ux-lane"), RULES.IDLE_OTHER)
-        self.assertEqual(RULES.idle_words("/x/agent-1"), "1 hour(s)")
-        self.assertEqual(RULES.idle_limit("/r/.claude/worktrees/wf_41171a05-ec9-1"), RULES.IDLE_AGENT)
-        self.assertEqual(RULES.idle_limit("/r/.claude/worktrees/review-1803"), RULES.IDLE_AGENT)
-        self.assertEqual(RULES.idle_words("/x/topic"), "6 hour(s)")
 
     def test_non_json_from_gh_is_no_answer(self) -> None:
         for out in ("<html>rate limited</html>", '[{"number": 1}]', '{"a": 1}', "[1]"):

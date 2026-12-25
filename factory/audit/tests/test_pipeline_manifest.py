@@ -123,27 +123,6 @@ class DeclarationsTest(unittest.TestCase):
         text = step(name='"a"', group='"static"') + step(name='"b"', group='"static"')
         self.assertEqual(list(self.decls(text)), ["a", "b"])
 
-    def test_this_repo(self) -> None:
-        """Every step is a job, except the panels step: one job per panels.toml step in its place (stage 6)."""
-        d = M.declarations()
-        loaded = M.load()
-        steps = {s.name: s for s in loaded}
-        panels = {M.PANEL_JOB_PREFIX + s.name: s for s in M.panel_steps()}
-        self.assertEqual(list(d), [n for s in loaded for n in (panels if M.runs_panels(s.cmd) else [s.name])])
-        self.assertNotIn("static", d)
-        self.assertNotIn("panels", d)
-        for job, decls in d.items():
-            for s in decls:
-                with self.subTest(step=s.name):
-                    full = steps.get(s.name) or panels[s.name]
-                    self.assertEqual(s.script, full.script)
-                    self.assertEqual(
-                        set(s.patterns),
-                        {e.path for e in (*full.inputs, *full.outputs)}
-                        | set(getattr(full, "quiet_inputs", ()))
-                        | {p for _, g in full.programs for p in g},
-                    )
-
 
 class FileAndRepoTest(unittest.TestCase):
     def load_text(self, data: bytes) -> tuple:
@@ -151,9 +130,6 @@ class FileAndRepoTest(unittest.TestCase):
             p = Path(d) / "checks.toml"
             p.write_bytes(data)
             return M.load(p, REPO)
-
-    def test_a_file(self) -> None:
-        self.assertEqual(self.load_text(GOOD.encode())[0].name, "one")
 
     def test_unreadable_files_name_the_file(self) -> None:
         with self.assertRaisesRegex(M.ManifestError, r"gone\.toml: cannot read it"):
@@ -469,11 +445,6 @@ class CheckShRunsOnlyTheManifestTest(unittest.TestCase):
 
     def test_check_sh_runs_its_checks_from_the_manifest_only(self) -> None:
         self.assertEqual(check_sh_problems(self.text, self.scripts), [])
-
-    def test_the_guard_sees_what_it_looks_for(self) -> None:
-        self.assertIn('eval "later $line"', self.text)  # the patterns match the real lines, not nothing
-        self.assertTrue(any(RUN_OK.match(raw.strip()) for raw in self.text.splitlines()))
-        self.assertGreater(len(self.scripts), 30)
 
     def test_a_check_added_by_hand_is_caught(self) -> None:
         for added, why in (

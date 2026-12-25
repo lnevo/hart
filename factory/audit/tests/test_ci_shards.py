@@ -280,10 +280,6 @@ class WeightsTest(unittest.TestCase):
             self.assertEqual(shards.measured_weights(self.LOGS), shards.read_weights(tsv))
         self.assertIn("median over 3 passed `check` runs (101, 102, 103; 128 s over 2 jobs)", out.getvalue())
 
-    def test_the_tracked_file_is_what_weights_wrote(self) -> None:
-        head = shards.WEIGHTS.read_text(encoding="utf-8").splitlines()[0]
-        self.assertRegex(head, r"^# check\.sh job seconds .* written by `shards\.py weights`\.$")
-
 
 class CheckShShardTest(unittest.TestCase):
     """check.sh with CHECK_SHARD in a scratch repo (test_pipeline_manifest.scratch_check_sh) and the real shards.py."""

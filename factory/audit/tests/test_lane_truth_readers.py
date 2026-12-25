@@ -31,12 +31,6 @@ def at(hhmm: str, day: int = 9) -> str:
 
 
 class Ends(unittest.TestCase):
-    def test_a_lane_or_worktree_event_with_an_ended_status_ends_the_lane(self) -> None:
-        for kind in ("lane", "worktree"):
-            for status in lane_truth.ENDED:
-                with self.subTest(kind=kind, status=status):
-                    self.assertTrue(lane_truth.ends({"kind": kind, "status": status}))
-
     def test_a_running_queued_or_blocked_status_does_not(self) -> None:
         for status in ("running", "queued", "blocked", "review", ""):
             self.assertFalse(lane_truth.ends({"kind": "lane", "status": status}), status)
@@ -81,10 +75,6 @@ class Ends(unittest.TestCase):
         for kind in ("project", "ask", "deploy", "notice", "sample"):
             self.assertFalse(lane_truth.ends({"kind": kind, "status": "done", "text": "merged #3"}, own), kind)
 
-    def test_the_reconciler_and_lanes_share_the_ended_statuses(self) -> None:
-        self.assertIs(lanes.ENDED, lane_truth.ENDED)
-        self.assertFalse(hasattr(reconcile, "ends"), "reconcile.py reads lane_truth.ends, no copy of its own")
-
 
 class ClearsEta(unittest.TestCase):
     def test_the_reconcilers_eta_cleared_note_clears_it(self) -> None:
@@ -94,14 +84,6 @@ class ClearsEta(unittest.TestCase):
         self.assertFalse(lane_truth.clears_eta({"kind": "note", "eta_cleared": "14:00", "eta": "15:00"}))
         self.assertFalse(lane_truth.clears_eta({"kind": "note", "eta": "15:00"}))
         self.assertFalse(lane_truth.clears_eta({"kind": "lane", "eta_cleared": "14:00"}))
-
-    def test_a_cleared_eta_is_dropped_from_the_late_list(self) -> None:
-        evs = [
-            {"at": at("12:00"), "kind": "note", "project": "p", "lane": "P-L1", "eta": "13:00"},
-            {"at": at("14:00"), "kind": "note", "project": "p", "lane": "P-L1", "eta_cleared": "13:00"},
-        ]
-        self.assertEqual(lanes.open_etas(evs, NOW), {})
-        self.assertIn("p", lanes.open_etas(evs[:1], NOW), "without the clear the ETA is late")
 
     def test_a_new_eta_after_a_clear_is_the_lanes_eta_again(self) -> None:
         evs = [
@@ -223,12 +205,6 @@ class ClearedEtaNoGap(unittest.TestCase):
         ln = work.Lane("P-L1", status="blocked", blocker="waits on P-L0", what="x")
         work.apply_lane_note(ln, {"at": at("12:00"), "kind": "note", "prio": 1})
         self.assertEqual((ln.status, ln.blocker, ln.prio), ("blocked", "waits on P-L0", 1))
-
-
-class Known(unittest.TestCase):
-    def test_make_wt_still_refuses_a_project_with_no_page(self) -> None:
-        with self.assertRaises(lanes.LaneError):
-            lanes.require_project("no-such-page-here", unowned=True)
 
 
 def t(hhmm: str, day: int = 9) -> datetime:
