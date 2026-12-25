@@ -234,6 +234,11 @@ class Worker(unittest.TestCase):
         self.assertEqual(self.jmri.fetches, [])
         self.assertEqual(self.jmri.events, [])
 
+    def test_script_only_starts_itself_under_jython(self):
+        # plain Python is the tests: loading the file must not need Java
+        self.assertFalse(sys.platform.startswith("java"))
+        self.assertIn('if sys.platform.startswith("java"):', base.SCRIPT.read_text(encoding="utf-8"))
+
     # --- the listener, on JMRI's thread -----------------------------------------------
 
     def test_a_request_is_only_queued_on_the_thread_that_set_the_memory(self):

@@ -24,6 +24,18 @@ devices = check_bean_comments.devices
 
 
 class RefreshWritesNothingTest(unittest.TestCase):
+    def test_main_writes_no_file(self) -> None:
+        with (
+            mock.patch.object(check_bean_comments, "stale_head_comments", return_value=[]) as stale,
+            mock.patch.object(Path, "write_text") as write_text,
+            mock.patch.object(Path, "write_bytes") as write_bytes,
+        ):
+            self.assertEqual(0, check_bean_comments.main())
+        stale.assert_called_once_with()
+        write_text.assert_not_called()
+        write_bytes.assert_not_called()
+        self.assertFalse(hasattr(check_bean_comments, "TARGETS"))
+
     def test_a_bad_master_stops_with_its_message(self) -> None:
         err = devices.DevicesError("devices.csv: line 3 broken")
         with mock.patch.object(check_bean_comments, "stale_head_comments", side_effect=err):

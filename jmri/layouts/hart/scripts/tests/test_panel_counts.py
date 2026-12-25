@@ -96,7 +96,7 @@ class AuditReader(Files):
 
 class FirstUse(Files):
     """The audit reads the counts file on first use, not on import: a broken file stops the audit with
-    PanelCountsError naming the file."""
+    PanelCountsError naming the file, and the counts are read once."""
 
     def setUp(self) -> None:
         panel_counts.cache_clear()
@@ -124,6 +124,13 @@ class FirstUse(Files):
         self.assertIn("ERROR: ", out.getvalue())
         self.assertIn(path.name, out.getvalue())
         self.assertIn("cannot read the panel counts", out.getvalue())
+
+    def test_the_file_is_read_once(self) -> None:
+        path = self.write(GOOD)
+        with mock.patch.object(apg, "PANEL_COUNTS", path):
+            self.assertEqual(apc.expected_traininfo(), 10)
+            path.write_text("{", encoding="utf-8")
+            self.assertEqual(apc.expected_sml(True), 7)
 
 
 class SmokeReader(Files):
