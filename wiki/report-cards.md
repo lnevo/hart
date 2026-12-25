@@ -106,7 +106,7 @@ Held back on 2026-12-08:
 - Why the 2 CI runs failed, why 2 lane PRs were re-landed and the 17 turn-limit stops: looked into after the rescore, in [code-sweep](projects/code-sweep.md), "Loose ends". Both failures were caught on their PRs; both re-lands are a lane's second PR; no stops since 12-06.
 - Workflow: 3 commit subjects match "revert" since 11-27: 1 real revert (`cc7887fd2`), 1 "revert the cancel probe" review commit and 1 TEMPORARY probe commit. The count is a grep of commit subjects. The lane PR counts come from the agent experience proposal.
 - The test count of 9,754 is a `git grep` sum and differs from the rubric's 9,722; the score uses the rubric's figure. The 0 files over 1,000 lines was not re-checked by hand, nor were the Python file count and the 11-27 baselines.
-- `agent_launch_count.py` is at `factory/repo/agent_launch_count.py`; it read 4,119 transcripts in 5 project folders.
+- `agent_launch_count.py` (removed on 2026-12-25) read 4,119 transcripts in 5 project folders.
 - The "Pages that describe the repo" check from `www/README.md` was not run.
 - Slippage: no SLIP line (9.2 against 9.2 on 12-07).
 
@@ -122,7 +122,7 @@ Measured on 2026-12-07 at `05b351e0`:
 | Subagents | 6.5 | 7.5 | 8.5 | 9 | Judged. `general-purpose` was 180 of 1,087 chosen launches for 11-27 to 12-07 (16.6%, 27% before, target under 50%), and 433 of 1,340 with skill forks (32.3%). Leaders: `finding-verifier` 573, `general-purpose` 180, `tool-fixer` 126. 18 turn-limit stops last week held it at 9. |
 
 Held back on 2026-12-07:
-- Knowledge and decisions, AI instructions, Verification and Organization are scored from the computed proposal (`make report-cards`, v1 command, removed); Workflow and Subagents are judged from git, `gh` and `agent_launch_count.py`.
+- Knowledge and decisions, AI instructions, Verification and Organization are scored from the computed proposal (`make report-cards`, v1 command, removed); Workflow and Subagents are judged from git, `gh` and `agent_launch_count.py` (removed on 2026-12-25).
 - The CI median rests on the 46 green runs of the last 100; 49 were skipped.
 - Session logs were read only for the launch count. Why 4 PRs were re-landed and the 18 turn-limit stops were not looked into.
 - The Python file count, the two largest-file claims and the 11-27 baselines were not re-checked against the old tables.
@@ -136,7 +136,7 @@ How to measure again:
 - Count commits since the last rescore with `git rev-list --count --since=…` and `--merges`.
 - Count test functions with `git grep -c "def test_"`, outside `archive/`, `external/` and `reference/`.
 - Get CI outcomes from `gh run list --limit 100`.
-- Run `agent_launch_count.py --since … --until …` and use its first count.
+- Count the Agent calls sessions chose in the session logs; `agent_launch_count.py` did this until it was removed on 2026-12-25.
 
 ## Code quality
 

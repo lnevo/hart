@@ -367,13 +367,6 @@ def waiting(evs: Iterable[dict[str, Any]], check: NameCheck | None = None) -> li
     return [public(q) for q in questions(evs, check)]
 
 
-def waiting_questions(
-    now: datetime | None = None, folder: Path | None = None, check: NameCheck | None = None
-) -> list[Waiting]:
-    when = now or events.now()
-    return waiting(events.read((when - timedelta(days=LOOKBACK_DAYS)).date(), folder), check)
-
-
 class PageItem(NamedTuple):
     project: str
     text: str

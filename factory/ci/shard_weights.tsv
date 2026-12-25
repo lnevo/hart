@@ -46,7 +46,6 @@ unit-anyrail	1
 unit-cats	10
 unit-guards ci	8
 unit-guards layout-editor (test_build_layout_le test_le_cutover test_le_mast_parity)	4
-unit-guards test_agent_launch_count	0
 unit-guards test_ai_css_print	0
 unit-guards test_ai_speak	0
 unit-guards test_api_job_launcher	1
@@ -298,7 +297,6 @@ unit-guards test_worktrees.SweepGoesOn	0
 unit-guards test_worktrees_rescue	3
 unit-guards test_worktrees_submodule	3
 unit-guards test_write_inventory	1
-unit-guards test_wt_place	0
 unit-hart-ops	11
 unit-hartlib	0
 unit-hartlib layout	17
