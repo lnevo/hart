@@ -218,6 +218,15 @@ class TidyCase(unittest.TestCase):
     def rm(self) -> str:
         return TIDY.rm(self.main, "topic")
 
+    def test_warm_golden_starts_with_the_golden_gate_python(self) -> None:
+        script = self.main / "factory/agent/golden_warm.py"
+        script.parent.mkdir(parents=True)
+        script.write_text("")
+        with unittest.mock.patch.object(TIDY, "run", return_value="golden warm: started") as run:
+            self.assertEqual(TIDY.warm_golden(self.main), "golden warm: started")
+        run.assert_called_once_with(self.main, SHIP.GOLDEN_GATE[0], str(script), "start", timeout=120)
+        self.assertNotEqual(SHIP.GOLDEN_GATE[0], "python3")
+
     def test_rm_refuses_an_open_pr(self) -> None:
         self.gh({"open": [{"number": 4}]})
         with self.assertRaisesRegex(SHIP.ShipError, "open PR #4"):
