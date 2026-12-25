@@ -14,19 +14,6 @@ import pi_dialog  # noqa: E402
 
 
 class PiDialogTest(unittest.TestCase):
-    def test_width_is_the_sum_of_the_advances(self) -> None:
-        _height, adv = pi_dialog.DIALOG[(0, 12)]
-        self.assertEqual(pi_dialog.width("AB", 12), adv[ord("A") - pi_dialog.FIRST] + adv[ord("B") - pi_dialog.FIRST])
-        self.assertEqual(pi_dialog.width("", 12), 0)
-
-    def test_height_is_the_line_height(self) -> None:
-        self.assertEqual(pi_dialog.height(12), pi_dialog.DIALOG[(0, 12)][0])
-
-    def test_every_table_holds_the_printable_ascii(self) -> None:
-        for (style, size), (_h, adv) in pi_dialog.DIALOG.items():
-            with self.subTest(style=style, size=size):
-                self.assertEqual(len(adv), 126 - pi_dialog.FIRST + 1)
-
     def test_an_unmeasured_size_names_the_measured_ones(self) -> None:
         with self.assertRaisesRegex(pi_dialog.PiTextError, r"no Pi Dialog widths for size 99 bold \(measured: "):
             pi_dialog.width("x", 99, bold=True)

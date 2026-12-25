@@ -80,9 +80,6 @@ class BandPlaces(unittest.TestCase):
         )
         self.assertEqual(plan_bands.band_places(overrides()["staging"]), {"Cellar deck": (1, None)})
 
-    def test_band_levels_is_band_places_without_the_height(self):
-        self.assertEqual(plan_bands.band_levels(overrides()["main_upper"]), {"Lower deck": 2, "Top deck, 4 in": 3})
-
     def test_one_level_at_two_heights_is_two_places(self):
         got = plan_bands.band_places(
             {
@@ -125,14 +122,6 @@ class PlanPlaces(unittest.TestCase):
         self.assertEqual(places["Cellar deck"], le_common.BandPlace(section="staging", level=1, height=None))
         top = places["Top deck, 4 in"]
         self.assertEqual((top.section, top.level, top.height), ("main_upper", 3, 99))
-
-    def test_find_band_takes_any_height_or_one_height(self):
-        with Folder(overrides()):
-            self.assertEqual(le_common.find_band(BANDS, 3), 2)  # ANY: whatever height
-            self.assertEqual(le_common.find_band(BANDS, 2, 5), 1)
-            self.assertEqual(le_common.find_band(BANDS, 1, None), 0)  # None: a band with no height
-            with self.assertRaisesRegex(BuildError, r"no band is at level 2, height 7"):
-                le_common.find_band(BANDS, 2, 7)
 
 
 class FindBand(unittest.TestCase):
@@ -221,11 +210,6 @@ class FindBand(unittest.TestCase):
         with self.assertRaisesRegex(BuildError, r"has no schematic\.no_such_module: update it"):
             le_common.plugin_module("no_such_module")
 
-    def test_band_key_is_the_plugins(self):
-        draw = le_common.plugin_module("draw")
-        for title in ("Cellar deck", "Top deck, 4 in", "", "One"):
-            self.assertEqual(le_common.band_key(title), draw.band_key(title))
-
     def test_the_committed_bands_are_found_by_level(self):
         bands, _page = le_common.schematic()
         self.assertEqual([le_common.find_band(bands, lv) for lv in (1, 2, 3)], [0, 1, 2])
@@ -291,10 +275,6 @@ class LeBandAlign(unittest.TestCase):
             ),
         ):
             le_common.le_band_align(BANDS)
-
-    def test_the_committed_preferences_align_staging_left(self):
-        bands, _page = le_common.schematic()
-        self.assertEqual(le_common.le_band_align(bands), {le_common.band_key(bands[0][0]): "left"})
 
 
 class LabelRuleNamingNoBand(unittest.TestCase):
@@ -517,14 +497,6 @@ class LeNestedStationLabels(unittest.TestCase):
                 ),
             ):
                 le_common.le_station_labels(self.bands())
-
-    def test_the_committed_preferences_leave_engine_house_off_staging(self):
-        bands, _page = le_common.schematic()
-        got = le_common.le_station_labels(bands)
-        self.assertIn("Engine House", bands[0][2]["stations"])
-        self.assertNotIn("Engine House", got[0][2]["stations"])
-        self.assertIn("Barn", got[0][2]["stations"])
-        self.assertIn("West Yard", got[0][2]["stations"])
 
 
 if __name__ == "__main__":

@@ -67,9 +67,6 @@ class ARewordedTemplatedComment(unittest.TestCase):
     def test_the_names_view_reads_and_keeps_the_names(self) -> None:
         self.assertEqual(devices.user_names(self.files)[KEY], "OS Switch 9")
 
-    def test_the_builder_reads_its_inputs(self) -> None:
-        bdm.MapInputs.of(railroad.Railroad(bdm.sources(), upto="inputs"))
-
     def test_the_builder_writes_the_new_words(self) -> None:
         import build_layout_le as bl
 

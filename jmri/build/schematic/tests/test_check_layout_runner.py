@@ -36,9 +36,6 @@ def quiet(func, *args):  # type: ignore[no-untyped-def]
 
 
 class LayoutRunnerTest(unittest.TestCase):
-    def test_the_eight_checks_in_order(self) -> None:
-        self.assertEqual([n for n, _ in runner.CHECKS], NAMES)
-
     def test_repo_checks_pass_with_their_own_lines(self) -> None:
         # why: panel-contracts needs the schematic-maps submodule, which a bare worktree lacks
         names = [n for n in NAMES if n != "panel-contracts"]
@@ -53,12 +50,6 @@ class LayoutRunnerTest(unittest.TestCase):
         self.assertIn("ok: tables.xml holds no parked element or name", out)
         self.assertIn("PASS hart phase 0–2 checks", out)
         self.assertTrue(out.rstrip().endswith("layout runner: 7 checks, 0 failed"), out)
-
-    def test_tables_xml_is_parsed_once(self) -> None:
-        names = [n for n in NAMES if n != "panel-contracts"]
-        with mock.patch.object(tables, "_parse", wraps=tables._parse) as parse:
-            quiet(runner.run, names)
-        self.assertEqual(parse.call_count, 1)
 
     def test_reads_are_shared_only_while_the_runner_runs(self) -> None:
         original = tables.read

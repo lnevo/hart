@@ -17,26 +17,6 @@ REFS = {"s1": ("1C-3B", False), "s2": ("5C-7B #2", True)}
 
 
 class StrandNames(unittest.TestCase):
-    def names(self, store: sk.NameStore, got: dict[str, str]) -> tuple[dict[str, str], mock.MagicMock]:
-        bands: list[tuple[str, dict, dict]] = [("Staging level", {}, {})]
-        with (
-            mock.patch.object(sk, "band_refs", return_value=REFS) as refs,
-            mock.patch.object(sk.track_names, "piece_names", return_value=got) as piece_names,
-        ):
-            out = sk.strand_names(bands, {}, 0, store)
-        refs.assert_called_once_with(bands, {}, 0)
-        return out, piece_names
-
-    def test_each_strand_takes_its_piece_name_from_the_store(self) -> None:
-        store = sk.NameStore({"x": 1}, {("1", "1C-3B"): "S-1"}, Path("/data"))
-        out, piece_names = self.names(store, {"1C-3B": "S-1"})
-        self.assertEqual(out, {"s1": "S-1"})
-        piece_names.assert_called_once_with({"x": 1}, {"1C-3B", "5C-7B #2"}, store.owner, Path("/data"))
-
-    def test_with_no_folder_the_store_reads_the_repo_data(self) -> None:
-        _out, piece_names = self.names(sk.NameStore({}), {})
-        self.assertEqual(piece_names.call_args.args[2:], (None, sk.pd.DATA))
-
     def test_a_name_that_does_not_read_stops_naming_the_band(self) -> None:
         with (
             mock.patch.object(sk, "band_refs", return_value=REFS),

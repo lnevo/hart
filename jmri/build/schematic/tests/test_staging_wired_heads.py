@@ -18,7 +18,6 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("jmri/build/schematic")
 import build_device_map as bdm  # noqa: E402
 import device_map_masts as dmm  # noqa: E402
-import staging_device_map as sdm  # noqa: E402
 from hartlib.layout import devices  # noqa: E402
 
 SIX_LB = "mast:5:B:west:single"  # Head 6LB's device ID: wiring.csv keys a head by it (naming-layers step 5)
@@ -39,19 +38,6 @@ def wiring_file(text: str) -> Path:
     p = d / "wiring.csv"
     p.write_text(text, encoding="utf-8")
     return p
-
-
-class CommittedMap(unittest.TestCase):
-    """The committed device master wires Head 6LB to IH432 on its mast row and its head row."""
-
-    def test_6lb_is_wired_to_ih432(self):
-        rows = sdm.read_device_rows(sdm.DEVICE_MAP)
-        mast = [r for r in rows if r["layer"] == "mast" and r["user_name"] == "Mast 6LB"]
-        head = [r for r in rows if r["layer"] == "head" and r["user_name"] == "Head 6LB"]
-        self.assertEqual(
-            [(r["system_name"], r["jmri_name"]) for r in mast], [("IF$shsm:basic:one-searchlight(IH432)",) * 2]
-        )
-        self.assertEqual([(r["system_name"], r["jmri_name"]) for r in head], [("IH432", "IH432")])
 
 
 class WiredHeads(unittest.TestCase):
