@@ -19,7 +19,6 @@ ROOT = Path(__file__).resolve().parents[2]
 MANIFEST = ROOT / "factory" / "pipeline" / "checks.toml"
 NAME_RE = re.compile(r"[a-z0-9][a-z0-9-]*")
 PROGRAM_RE = re.compile(r"[a-z0-9][a-z0-9_.-]*")
-# The paths a manifest may name that git does not track: files the site build and the website deploy write
 LOCAL = (
     ".deploy-manifest.json",
     "www/data/layout-index-cats.json",
@@ -68,8 +67,7 @@ class Repo:
 
 
 def repo_from(tracked: frozenset[str] | set[str], graph: dict | None = None, local: tuple[str, ...] = LOCAL) -> Repo:
-    """A Repo from tracked file paths (folders are derived) and the untracked paths a manifest may name. `graph` is
-    not read: map_lane.py, beside this file, passes the map's data until plan D's lane D2 deletes it."""
+    """A Repo from tracked file paths (folders are derived) and the untracked paths a manifest may name."""
     files = frozenset(tracked)
     folders = frozenset(p.rsplit("/", k)[0] for p in files for k in range(1, p.count("/") + 1))
     overlap = files & folders
