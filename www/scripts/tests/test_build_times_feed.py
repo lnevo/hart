@@ -191,6 +191,12 @@ class BuildTimesFeed(unittest.TestCase):
             [["2026-12-19T01:04:00Z", 95, "built"], ["2026-12-19T01:04:30Z", None, "hit"]],
         )
 
+    def test_land_time_is_gone_from_the_feed_and_ci_time_replaces_it(self) -> None:
+        self.assertFalse(hasattr(feed, "land_series"))
+        self.assertNotIn("land-time", feed.SERIES_IDS)
+        self.assertTrue({"ci-time", "ready-attempts", "ci-pr-wall"} <= set(feed.SERIES_IDS))
+        self.assertEqual(feed.describe("ci-time")[1], "CI and local log")
+
     def test_a_run_is_tagged_full_docs_or_light_from_its_jobs_and_full_runs_cold_or_warm(self) -> None:
         def shard(warm: str | None, state: str = "success") -> list:
             steps = [] if warm is None else [["Warm the schematic cache when its exact key missed", warm]]

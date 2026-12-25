@@ -126,6 +126,24 @@ def page(**over: Any) -> dict[str, Any]:
 
 
 class Rubric4(unittest.TestCase):
+    def test_ux_4_is_ux_3_with_dark_contrast_in_accessibility_only(self) -> None:
+        self.assertEqual(("ux-4", "ux-3"), (UX4["version"], UX3["version"]))
+        self.assertEqual(
+            {k: v for k, v in UX3.items() if k not in ("version", "areas")},
+            {k: v for k, v in UX4.items() if k not in ("version", "areas", "exempt_requests")},
+        )
+        # why: the sign-in probe's 401 exemption (project ux-aa, 2026-12-12) is ux-4's only other key
+        self.assertEqual([401], [r["status"] for r in UX4["exempt_requests"]])
+        self.assertEqual(
+            {k: v for k, v in UX3["areas"].items() if k != "accessibility"},
+            {k: v for k, v in UX4["areas"].items() if k != "accessibility"},
+        )
+        old, new = UX3["areas"]["accessibility"], UX4["areas"]["accessibility"]
+        self.assertEqual({**old, "dark": True}, {**new, "why": old["why"]})
+        self.assertIn("project ux-aa, 2026-12-12", " ".join(new["why"].split()))
+        for rubric in ("ux-1", "ux-2", "ux-3"):
+            self.assertNotIn("dark", ux_measure.rubric_for(rubric)["areas"]["accessibility"])
+
     def test_a_page_that_passes_light_and_fails_dark_fails_accessibility_under_ux_4_only(self) -> None:
         d = page(dark={"theme": {"375": "dark", "1280": "dark"}, "contrast": DIM})
         self.assertEqual([], ux_measure.faults("/p/", d, LINKED, UX3)["accessibility"])

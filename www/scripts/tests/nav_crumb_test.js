@@ -87,5 +87,10 @@ for (const id of ["ai", "home"]) {
   assert.strictEqual(head.children.length, 0);
 }
 
+// The menu has its lines below Home and above About.
+{
+  const site = JSON.parse(fs.readFileSync(path.join(WWW, "data", "site.json"), "utf8"));
+  assert.deepStrictEqual(site.nav.filter((n) => n.rule).map((n) => n.id), ["history", "about"]);
+}
 
 console.log("nav_crumb_test: ok");
