@@ -23,11 +23,6 @@ def ruling(rid: str, scope: str, kind: str = "owner", enforcer: str = '"check:de
 
 
 class Scope(Repo):
-    def setUp(self) -> None:
-        super().setUp()
-        self.write("archive/old.md", "old\n")
-        git(self.root, "add", ".")
-
     def found(self, *rows: str) -> list[str]:
         self.write(CR.REGISTRY, "".join(rows))
         return self.problems()
@@ -49,16 +44,6 @@ class Scope(Repo):
     def test_a_glob_that_matches_no_tracked_file_fails(self) -> None:
         found = self.found(ruling("R1", '["www/**"]'))
         self.assertTrue(any("R1: scope glob www/** matches no tracked file" in p for p in found), found)
-
-    def test_a_glob_across_two_domains_fails_naming_them(self) -> None:
-        found = self.found(ruling("R1", '["**/*.md"]'))
-        self.assertTrue(
-            any("R1: scope glob **/*.md spans" in p and "agents" in p and "wiring" in p for p in found), found
-        )
-
-    def test_a_glob_on_files_in_no_domain_fails(self) -> None:
-        found = self.found(ruling("R1", '["archive/**"]'))
-        self.assertTrue(any("R1: scope glob archive/** spans no_domain" in p for p in found), found)
 
 
 class Dormant(Repo):
@@ -113,13 +98,13 @@ class Submodules(Repo):
         super().setUp()
         git(self.root, "update-index", "--add", "--cacheinfo", f"160000,{self.base},external/sub")
 
-    def test_a_glob_inside_a_gitlink_is_in_the_gitlinks_domain(self) -> None:
-        where = CR.Domains(self.root)
+    def test_a_glob_inside_a_gitlink_matches_the_gitlink(self) -> None:
+        where = CR.Tracked(self.root)
         self.assertEqual(["external/sub"], where.gitlinks)
         for glob in ("external/sub", "external/sub/**", "external/su*/**", "external/sub/lcos/**"):
             with self.subTest(glob=glob):
-                self.assertEqual({"agents"}, where.of(glob))
-        self.assertEqual(set(), where.of("external/other/**"))
+                self.assertEqual(["external/sub"], where.hits(glob))
+        self.assertEqual([], where.hits("external/other/**"))
         self.assertTrue(where.known("external/sub/lcos/a.c"))
         self.assertFalse(where.known("external/subway"))
 

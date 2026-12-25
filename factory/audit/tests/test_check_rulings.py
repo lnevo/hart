@@ -29,21 +29,6 @@ motive = "owner"
 {extra}
 """
 
-DOMAINS = """no_domain = ["archive/**"]
-
-[[domain]]
-id = "wiring"
-label = "Documents: docs"
-paths = ["docs/**"]
-publishes = []
-
-[[domain]]
-id = "agents"
-label = "Factory: the rest"
-paths = ["factory/**", "tests/**", ".claude/**", "wiki/**", "jmri/**", "external/**"]
-publishes = []
-"""
-
 
 def row(rid: str = "R1", text: str = "A rule.", enforcer: str = '"check:demo"', extra: str = "") -> str:
     return ROW.format(id=rid, text=text, enforcer=enforcer, extra=extra)
@@ -66,7 +51,6 @@ class Repo(unittest.TestCase):
         self.write(".claude/hooks/guard.py", 'RULES = (("x", "push to main"),)\nPUBLISH = 1\n')
         self.write("wiki/decisions/ADR-001-demo.md", "# ADR\n")
         self.write("docs/page.md", "plain\n")
-        self.write(CR.DOMAINS, DOMAINS)
         self.write(CR.REGISTRY, row())
         git(self.root, "add", ".")
         git(self.root, "commit", "-q", "-m", "base")

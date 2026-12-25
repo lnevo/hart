@@ -10,7 +10,7 @@ from typing import Any
 import hartlib.root
 
 hartlib.root.use("www/scripts", "factory/pipeline")
-import manifest
+import manifest_base
 import repo_guide_page as rg
 
 EXPLAINED = "counts explain:"  # why: the note prefix the golden check counts and lists
@@ -142,7 +142,7 @@ class Explain:
 
     def sourced(self, globs: Iterable[str]) -> str:
         # why: the first file of the diff a glob matches, named in the note; "" when none does
-        regexes = [manifest.glob_regex(g) for g in globs]
+        regexes = [manifest_base.glob_regex(g) for g in globs]
         return next((p for p in self.changed if any(r.fullmatch(p) for r in regexes)), "")
 
     def __bool__(self) -> bool:

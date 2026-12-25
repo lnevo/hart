@@ -9,7 +9,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-import manifest
+import manifest_base
 
 Rules = tuple[tuple[str, tuple[str, ...]], ...]  # why: (entry name glob, the globs of the files it follows), in order
 Sourced = Callable[[tuple[str, ...]], str]  # why: golden_counts.Explain.sourced: the first diff path a glob matches
@@ -30,7 +30,7 @@ def rules(kind: dict[str, Any], where: str, error: type[Exception]) -> Rules:
 
 def followed_by(follow: Rules, key: str) -> tuple[str, ...]:
     # why: the first entry glob that matches wins; a key no rule names follows nothing, so it may not differ
-    hit = next((globs for pat, globs in follow if manifest.glob_regex(pat).fullmatch(key)), ())
+    hit = next((globs for pat, globs in follow if manifest_base.glob_regex(pat).fullmatch(key)), ())
     return tuple(g.replace("{key}", key) for g in hit)
 
 
