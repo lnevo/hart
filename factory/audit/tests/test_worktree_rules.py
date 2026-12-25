@@ -389,6 +389,14 @@ class Rule(unittest.TestCase):
         for merged, shut, opened in ((None, {}, frozenset()), ([], None, frozenset()), ([], {}, None)):
             self.assertIsNone(RULES.pr_state("b", merged, shut, opened))
 
+    def test_idle_limit_and_words(self) -> None:
+        self.assertEqual(RULES.idle_limit("/r/.claude/worktrees/agent-abc/"), RULES.IDLE_AGENT)
+        self.assertEqual(RULES.idle_limit("/r/.claude/worktrees/ux-lane"), RULES.IDLE_OTHER)
+        self.assertEqual(RULES.idle_words("/x/agent-1"), "1 hour(s)")
+        self.assertEqual(RULES.idle_limit("/r/.claude/worktrees/wf_41171a05-ec9-1"), RULES.IDLE_AGENT)
+        self.assertEqual(RULES.idle_limit("/r/.claude/worktrees/review-1803"), RULES.IDLE_AGENT)
+        self.assertEqual(RULES.idle_words("/x/topic"), "6 hour(s)")
+
     def test_non_json_from_gh_is_no_answer(self) -> None:
         for out in ("<html>rate limited</html>", '[{"number": 1}]', '{"a": 1}', "[1]"):
             done = subprocess.CompletedProcess([], 0, out, "")

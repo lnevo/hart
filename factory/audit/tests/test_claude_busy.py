@@ -103,6 +103,16 @@ class Ceiling(unittest.TestCase):
         self.assertTrue(go, line)
         self.assertIn("1 of 8 Claude busy (8 running)", line)
 
+    def test_eight_busy_sessions_hold_at_the_ceiling(self) -> None:
+        go, line = snapshot(Count(busy=8, running=9)).can("light")
+        self.assertFalse(go)
+        self.assertIn("8 busy Claude processes at the ceiling of 8", line)
+
+    def test_the_load_limit_holds_with_no_session_busy(self) -> None:
+        go, line = snapshot(Count(busy=0, running=8), load1=7.8).can("edit")
+        self.assertFalse(go)
+        self.assertIn("load leaves 0.2 of 8 cores", line)
+
     def test_an_unread_process_list_holds_at_the_ceiling(self) -> None:
         snap = snapshot(None)
         self.assertEqual((snap.free_light, snap.claude), (0, 8))

@@ -367,6 +367,12 @@ class Lane(unittest.TestCase):
                 self.assertFalse(out["result"][0]["ready"])
                 self.assertIn(words, out["result"][0]["stop"])
 
+    def test_every_editing_prompt_asks_for_the_full_head(self) -> None:
+        out = self.fix_round(None)
+        for call in out["calls"]:
+            if call["label"].startswith(("build", "fix")):
+                self.assertIn("the full 40-character headRefOid", call["prompt"])
+
     def test_a_failed_review_or_verifier_stops_the_lane(self) -> None:
         out = self.run_flow("lane", {"build": self.built(["wiki/x.md"])}, {"lanes": [self.LANE]})
         self.assertFalse(out["result"][0]["ready"])

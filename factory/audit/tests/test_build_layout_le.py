@@ -157,6 +157,15 @@ class Built(unittest.TestCase):
         cls.live_le = tables.layout_editor(tables.read(paths.REPO_TABLES_XML), LIVE_PANEL)  # the live generated one
         cls.items = {el.get("ident"): el for el in tables.elements(cls.le) if el.get("ident")}
 
+    def test_the_build_returns_its_parts_by_name(self) -> None:
+        out = built()
+        self.assertIsInstance(out, B.LeBuild)
+        data, P, names, bands = out
+        self.assertIsInstance(out.data, bytes)
+        self.assertIs(out.panel, P)
+        self.assertEqual(set(out.names), {B.band_key(t) for t, _b, _o in bands})
+        self.assertEqual((out.data, out.names, out.bands), (data, names, bands))
+
     def test_the_staging_device_map_is_read_once_and_staging_is_not_drawn_alone(self) -> None:
         self.assertEqual(STAGING_MAP_LOADS, [1])
         self.assertFalse(hasattr(self.P, "staging_fit"))

@@ -20,7 +20,10 @@ hartlib.root.use("factory/agent")
 import unit_timings as U  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
+# why: the file a run with HART_TEST_TIMINGS_LOG unset writes: the owner's log
+REAL_LOG = U.paths.cache_dir("test-timings.tsv")
 _MODULE: dict[str, Any] = {"tmp": None, "saved": None}
+SCRIPT = ROOT / "factory/agent/unit_timings.py"
 SAMPLE = """
 import unittest
 
@@ -193,6 +196,11 @@ class Recording(unittest.TestCase):
 
 
 class RealLogIsLeftAlone(unittest.TestCase):
+    def test_the_module_sets_a_log_that_is_not_the_real_one(self) -> None:
+        self.assertIn(U.LOG_ENV, os.environ)
+        self.assertEqual(U.store(), Path(os.environ[U.LOG_ENV]))
+        self.assertNotEqual(U.store().resolve(), REAL_LOG.resolve())
+
     def test_a_run_with_no_log_set_writes_under_the_cache_folder_it_is_given_and_not_to_the_real_log(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             (Path(tmp) / "test_sample.py").write_text(textwrap.dedent(SAMPLE), encoding="utf-8")
@@ -216,6 +224,11 @@ class RealLogIsLeftAlone(unittest.TestCase):
 
 
 class Swap(unittest.TestCase):
+    def test_make_ready_runs_the_test_files_through_the_recorder_when_the_checkout_has_it(self) -> None:
+        got = U.unittest_command("py", ROOT)
+        self.assertEqual(got[:2], ["py", "-c"])
+        self.assertIn(str(SCRIPT), got[2])
+
     def test_a_checkout_without_the_recorder_runs_plain_unittest(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             self.assertEqual(U.unittest_command("py", Path(tmp)), ["py", "-m", "unittest"])

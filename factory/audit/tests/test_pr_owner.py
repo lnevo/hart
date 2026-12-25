@@ -184,6 +184,10 @@ class Stop(Folders):
         (self.land / "7.result").write_text("{}")
         self.assertTrue(P.landing(7, job=lambda n, folder: 99))
 
+    def test_landing_asks_land_for_its_job(self) -> None:
+        self.assertTrue(P.landing(7, job=lambda n, folder: 99 if (n, folder) == (7, self.land) else None))
+        self.assertFalse(P.landing(8, job=lambda n, folder: None))
+
     def test_a_pid_running_land_py_is_the_land_job(self) -> None:
         proc = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)", "land.py"])
         self.addCleanup(proc.wait)

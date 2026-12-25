@@ -43,6 +43,16 @@ def sign(since: str, t: int, seed: str = FEED_SEED) -> str:
     return hmac.new(seed.encode(), f"feed\n{since}\n{t}".encode(), hashlib.sha256).hexdigest()
 
 
+class Signature(unittest.TestCase):
+    def test_python_signs_the_text_the_feed_checks(self) -> None:
+        self.assertEqual(decisions_feed.feed_signature(FEED_SEED, 7, 1_800_000_000), sign("7", 1_800_000_000))
+
+    def test_php_checks_the_same_text_and_window(self) -> None:
+        lib = (WWW / "admin/api/decisions_lib.php").read_text()
+        self.assertIn('"feed\\n$since\\n$t"', lib)
+        self.assertIn("const FEED_WINDOW_S = 300;", lib)
+
+
 CONTAINER = f"hart-gm-answers-test-{os.getpid()}"
 
 
@@ -259,6 +269,14 @@ class Php(unittest.TestCase):
         self.chat_line({"id": "D1218-cccc", "pick": "A", "note": "chat"})
         self.post({"id": "D1218-aaaa", "pick": "B", "note": "tray"})
         self.assertEqual([a["id"] for a in self.history()[1]["answers"]], ["D1218-aaaa"])
+
+    def test_a_signed_post_to_the_feed_is_refused(self) -> None:
+        t = int(time.time())
+        raw = json.dumps({"id": "D1218-cccc", "pick": "B"}).encode()
+        sig = hmac.new(FEED_SEED.encode(), b"post\n" + str(t).encode() + b"\n" + raw, hashlib.sha256).hexdigest()
+        headers = {"X-Hart-Time": str(t), "X-Hart-Sig": sig, "Content-Type": "application/json"}
+        self.assertEqual(self.call("POST", "/admin-feed/decisions.php", raw, headers)[0], 405)
+        self.assertEqual((self.private / "answers.jsonl").read_text().count("chat"), 0)
 
     def test_an_info_request_is_a_line_for_a_waiting_decision(self) -> None:
         status, body = self.post({"type": "info", "id": "D1218-aaaa", "text": "Which yard?"})

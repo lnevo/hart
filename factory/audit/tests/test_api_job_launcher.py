@@ -92,6 +92,14 @@ class LaunchLogEnd(Base):
         (jobdir / "result.json").write_text(json.dumps(body))
         return jobdir / "result.json"
 
+    def test_the_end_call_names_the_result_pool_cap_and_brief(self) -> None:
+        cmd = job.launch_log_end(Path("/r/result.json"), 4.0, "L2")
+        self.assertEqual(cmd[1], str(hartlib.root.REPO_ROOT / "factory/agent/launch_log.py"))
+        self.assertEqual(
+            cmd[2:], ["end", "--result", "/r/result.json", "--pool", "api", "--cap", "4.00", "--brief", "L2"]
+        )
+        self.assertNotIn("--brief", job.launch_log_end(Path("/r/result.json"), 4.0, None))
+
     def test_record_spend_appends_the_real_spend_to_the_launch_log(self) -> None:
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(job.record_spend(self.result(), 4.0, "L2"), 0)

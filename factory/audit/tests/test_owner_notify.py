@@ -455,6 +455,9 @@ class Stamp(unittest.TestCase):
             self.assertEqual(N.after_build(False, NOW, path), [])
             self.assertEqual(json.loads(path.read_text(encoding="utf-8"))["github"], False)
 
+    def test_notice_is_an_event_kind(self) -> None:
+        self.assertIn("notice", events.KINDS)
+
 
 if __name__ == "__main__":
     unittest.main()
