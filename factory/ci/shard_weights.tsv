@@ -66,7 +66,6 @@ unit-guards test_check_data	1
 unit-guards test_check_data_readers	0
 unit-guards test_check_devices_one_path	0
 unit-guards test_check_docs_only	6
-unit-guards test_check_docs_only_declarations	8
 unit-guards test_check_fleet_gallery	0
 unit-guards test_check_goal_lines	0
 unit-guards test_check_hartlib_not_installed	0

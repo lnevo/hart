@@ -1,13 +1,9 @@
 """The unit jobs' declarations (factory/ci/unit_decls.py BY_KIND and EXTRA) name the files each suite reads,
-not whole folders, so a data edit no suite reads is light (factory/ci/changed_kind.py). For each narrowed declaration:
-a file the suite reads is still covered and makes the change full, and a file beside it that the suite does not read
-is not covered. With that job's declaration the only one loaded, an edit to the file beside it is not full because of
-that job. With the real declarations, the data files in LIGHT are light and the files in FULL are full for the reason
-given, and the master lists the data checks' tests declare are the ones their sources name."""
+not whole folders. For each narrowed declaration: a file the suite reads is covered, and a file beside it that the
+suite does not read is not covered. The master lists the data checks' tests declare are the ones their sources name."""
 
 from __future__ import annotations
 
-import dataclasses
 import importlib.util
 import sys
 import unittest
@@ -112,19 +108,6 @@ CASES: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     ),
 }
 
-# Data files that the real declarations call light: no unit job reads them, and only make static's checks do.
-LIGHT = (f"{PROFILE_13}/profile.csv", f"{PROFILE_13}/site_labels.json", f"{PROFILE_08}/block_summary.csv")
-# Files the real declarations call full, with the reason's words: code, a master a unit job reads (trains.csv by the
-# data check's test, no longer by the ops suites), and www/, which the portal job reads whole.
-FULL = {
-    "factory/ci/changed_kind.py": "is code or configuration",
-    LCOS_LOGIC: "may be read by unit-guards test_check_data",
-    f"{PROFILE_08}/results.csv": "may be read by unit-jmri test_speedmatch_speed_table",
-    TRAINS: "may be read by unit-guards test_check_data",
-    CREW: "may be read by unit-portal",
-    "www/data/site.json": "is read by check.sh job portal",
-}
-
 
 def load(name: str, rel: str):
     spec = importlib.util.spec_from_file_location(name, ROOT / rel)
@@ -135,11 +118,11 @@ def load(name: str, rel: str):
 
 
 class NarrowedDeclarations(unittest.TestCase):
-    d: changed_kind.Declarations
+    d: changed_kind.Units
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.d = changed_kind.load_declarations()
+        cls.d = changed_kind.load_units()
 
     def declared(self, job: str) -> tuple[str, ...]:
         pats = unit_decls.declared(job)
@@ -149,22 +132,14 @@ class NarrowedDeclarations(unittest.TestCase):
     def covered(self, job: str, path: str) -> bool:
         return any(self.d.covers(pat, path) for pat in self.declared(job))
 
-    def only(self, job: str) -> changed_kind.Declarations:
-        """The real declarations with this one unit job's as the only unit declaration."""
-        return dataclasses.replace(self.d, units={job: self.declared(job)})
-
-    def verdict(self, path: str, d: changed_kind.Declarations | None = None) -> changed_kind.Verdict:
-        decl = d or self.d
-        return changed_kind.verdict([path], load=lambda _root: decl)
-
     def test_the_examples_are_tracked_files(self) -> None:
-        examples = (*(p for reads, unread in CASES.values() for p in (*reads, *unread)), *LIGHT, *FULL)
+        examples = tuple(p for reads, unread in CASES.values() for p in (*reads, *unread))
         for path in examples:
             with self.subTest(path=path):
                 self.assertTrue((ROOT / path).is_file(), path)
 
     def test_each_hart_ops_data_name_is_a_file(self) -> None:
-        """A renamed or removed master left in UNIT_HART_OPS_DATA would match nothing, and its replacement go light."""
+        """A renamed or removed master left in UNIT_HART_OPS_DATA would match nothing."""
         for name in unit_decls.UNIT_HART_OPS_DATA:
             with self.subTest(name=name):
                 self.assertTrue((ROOT / "ops/hart-ops/data" / name).is_file(), name)
@@ -175,62 +150,14 @@ class NarrowedDeclarations(unittest.TestCase):
                 self.assertEqual([], [p for p in reads if not self.covered(job, p)], "read but not declared")
                 self.assertEqual([], [p for p in unread if self.covered(job, p)], "declared but not read")
 
-    def test_its_reads_are_full_and_the_files_beside_them_are_not_its_doing(self) -> None:
-        """With only that job declared, a data file it reads is full and names it, and a data file beside it is
-        light: the narrowed declaration alone no longer makes that edit full."""
-        for job, (reads, unread) in CASES.items():
-            d = self.only(job)
-            no_units = dataclasses.replace(self.d, units={})
-            # data files only: code is full by its suffix, Markdown takes the docs path
-            data = [p for p in reads if not p.endswith(changed_kind.CODE_SUFFIXES) and not changed_kind.is_docs(p)]
-            for path in data:
-                with self.subTest(job=job, path=path):
-                    v = self.verdict(path, d)
-                    self.assertEqual("full", v.kind, v.why)
-                    # a file full before any unit declaration is read (its suffix, the map, a built file) is full
-                    # for that reason; any other is full because this job reads it
-                    if self.verdict(path, no_units).kind == "light":
-                        self.assertIn(f"may be read by {job}", v.why)
-            for path in unread:
-                with self.subTest(job=job, path=path):
-                    self.assertNotIn("may be read by", self.verdict(path, d).why)
-
-    def test_with_the_real_declarations_the_light_examples_are_light(self) -> None:
-        for path in LIGHT:
-            with self.subTest(path):
-                v = self.verdict(path)
-                self.assertEqual("light", v.kind, v.why)
-        for path, why in FULL.items():
-            with self.subTest(path):
-                v = self.verdict(path)
-                self.assertEqual("full", v.kind, v.why)
-                self.assertIn(why, v.why)
-
-    def test_with_the_real_declarations_the_plan_readers_send_their_inputs_to_the_remote(self) -> None:
-        # the AnyRail plan is on the remote box and the Mac, never in CI: make ready runs make remote for these
-        for path, what, job in (
-            (
-                "jmri/build/anyrail/levels_svg.py",
-                "jmri/build/anyrail/levels_svg.py feeds jmri/build/anyrail/levels_page.py, which",
-                "levels-page",
-            ),
-            ("jmri/build/schematic/plan_lengths.py", "jmri/build/schematic/plan_lengths.py", "panels-plan-lengths"),
-        ):
-            with self.subTest(path):
-                line = changed_kind.private_line([path])
-                self.assertTrue(line.startswith(f"remote: {what} reads ext:anyrail-plan (check {job}"), line)
-        line = changed_kind.private_line(["factory/agent/ready.py", "wiki/home.md"])
-        self.assertTrue(line.startswith("github: "), line)
-        self.assertIn("ext:anyrail-plan", line)
-
 
 class MasterLists(unittest.TestCase):
     """unit_decls.SIDECAR_MASTERS are the masters outside the unit jobs' code that the data
-    checks' sources name: a new master there must join the declaration, or an edit to it would be called light."""
+    checks' sources name: a new master there must join the declaration."""
 
     @staticmethod
     def outside_code(paths: list[str]) -> list[str]:
-        cover = changed_kind.load_declarations().covers
+        cover = changed_kind.load_units().covers
         return sorted(p for p in set(paths) if not any(cover(pat, p) for pat in unit_decls.CODE))
 
     def test_the_sidecar_masters_are_check_data_s(self) -> None:

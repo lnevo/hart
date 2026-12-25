@@ -50,7 +50,7 @@ def unknown_jobs(folders: dict[str, str], check_sh: str) -> list[str]:
 class UnitImportsTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.d = changed_kind.load_declarations()
+        cls.d = changed_kind.load_units()
         cls.unit_decls = sys.modules["unit_decls"]
 
     def undeclared(self, root: Path) -> list[str]:

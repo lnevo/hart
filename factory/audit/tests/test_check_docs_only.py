@@ -1,7 +1,6 @@
-"""factory/check.sh's docs-only and light paths: a checkout that changes only Markdown docs (factory/ci/changed_kind.py --git)
-runs the quick docs checks (factory/ci/docs_checks.sh, CI's list) and stops; a light one (docs, or data only static
-checks read) runs factory/ci/light_checks.sh; anything else, or no merge base, runs in full. changed_kind.py is run on
-example path lists, on the real declarations and on stand-ins, and light_checks.sh on stand-in scripts."""
+"""factory/check.sh's docs-only path: a checkout that changes only Markdown docs (factory/ci/changed_kind.py --git)
+runs the quick docs checks (factory/ci/docs_checks.sh, CI's list) and stops; anything else, or no merge base, runs in
+full. changed_kind.py is run on example path lists."""
 
 from __future__ import annotations
 
@@ -143,7 +142,7 @@ class Verdict(unittest.TestCase):
         self.assertEqual("docs: 2 changed paths, all Markdown docs", self.s.verdict())
         # an untracked file that is not docs makes it full, just as a committed one would
         self.s.write("wiki/new.png", "png")
-        self.assertEqual("full: wiki/new.png is not a data file (.json, .csv, .tsv, .txt, .md)", self.s.verdict())
+        self.assertEqual("full: wiki/new.png is not Markdown docs", self.s.verdict())
 
     def test_skill_docs_and_the_docs_index_get_one_verdict_before_and_after_commit(self) -> None:
         self.s.write("docs/INDEX.md", "# Index\n")
@@ -165,13 +164,11 @@ class Verdict(unittest.TestCase):
         self.assertEqual("docs: 1 changed path, all Markdown docs", self.s.verdict())
 
     def test_one_non_docs_path_makes_it_full(self) -> None:
-        # a Markdown file under docs/pipeline-map/ is data to the light rule, whose declarations this scratch repo
-        # does not hold: full, with that reason
-        for rel, text, why in (
-            ("tools/x.py", "x = 2\n", "tools/x.py is code"),
-            (".claude/commands/s.md", "# S\n", ".claude/commands/s.md is under .claude/"),
-            ("ops/AGENTS.md", "# A2\n", "ops/AGENTS.md is code or agent rules"),
-            ("docs/pipeline-map/notes.md", "# Map\n", "the declarations cannot be read"),
+        for rel, text in (
+            ("tools/x.py", "x = 2\n"),
+            (".claude/commands/s.md", "# S\n"),
+            ("ops/AGENTS.md", "# A2\n"),
+            ("docs/pipeline-map/notes.md", "# Map\n"),
         ):
             with self.subTest(rel):
                 git(self.s.repo, "reset", "-q", "--hard", "origin/main")
@@ -180,7 +177,7 @@ class Verdict(unittest.TestCase):
                 self.s.write(rel, text)
                 self.s.commit(f"change {rel}")
                 verdict = self.s.verdict()
-                self.assertTrue(verdict.startswith(f"full: {why}"), verdict)
+                self.assertEqual(f"full: {rel} is not Markdown docs", verdict)
 
     def test_no_changed_paths_is_full(self) -> None:
         self.assertEqual("full: no changed paths", self.s.verdict())
@@ -210,7 +207,7 @@ class Verdict(unittest.TestCase):
         sha = git(self.s.repo, "rev-parse", "HEAD").strip()
         git(self.s.repo, "update-index", "--add", "--cacheinfo", f"160000,{sha},external/plugin")
         self.s.write("wiki/a.md", "# A, edited\n")
-        self.assertEqual("full: external/plugin is not a data file (.json, .csv, .tsv, .txt, .md)", self.s.verdict())
+        self.assertEqual("full: external/plugin is not Markdown docs", self.s.verdict())
 
 
 class Paths(unittest.TestCase):
@@ -219,9 +216,9 @@ class Paths(unittest.TestCase):
             self.assertEqual("full", kind_of([p]), p)
         self.assertEqual("docs", kind_of(["./wiki/a.md"]))
 
-    def test_describe_names_the_first_path_that_is_not_light_and_why(self) -> None:
+    def test_describe_names_the_first_path_that_is_not_docs(self) -> None:
         self.assertEqual(
-            "full: tools/x.py is code or configuration (.py)",
+            "full: tools/x.py is not Markdown docs",
             changed_kind.verdict(["wiki/a.md", "tools/x.py", "AGENTS.md"]).line,
         )
 
@@ -245,7 +242,7 @@ class Cli(unittest.TestCase):
     def test_git_mode_prints_one_verdict_line(self) -> None:
         done = self.cli("--git")
         self.assertEqual(0, done.returncode, done.stderr)
-        self.assertRegex(done.stdout, r"\A(docs|light|full|unknown): [^\n]+\n\Z")
+        self.assertRegex(done.stdout, r"\A(docs|full|unknown): [^\n]+\n\Z")
 
 
 class OneList(unittest.TestCase):
@@ -492,7 +489,7 @@ class DocsUnitTests(unittest.TestCase):
             check_sh_list("NOPE")
 
 
-# ---- changed_kind.py on example path lists, and the light path (light_checks.sh)
+# ---- changed_kind.py on example path lists
 
 
 class Kinds(unittest.TestCase):
@@ -500,11 +497,10 @@ class Kinds(unittest.TestCase):
         self.assertEqual(kind_of(["wiki/STATUS.md", "docs/INDEX.md", "tools/README.md", "www/notes.md"]), "docs")
 
     def test_only_markdown_counts(self):
-        # other file types under wiki/ or docs/ are not docs: an image is full, and a data file no unit job declares is
-        # light, as make static's checks (tracked-policy among them) read it
+        # other file types under wiki/ or docs/ are not docs: an image and a data file are full
         self.assertEqual(kind_of(["wiki/img/a.png"]), "full")
-        self.assertEqual(kind_of(["docs/wiring/bench/x.csv"]), "light")
-        self.assertEqual(kind_of(["docs/x.json", "wiki/a.md"]), "light")
+        self.assertEqual(kind_of(["docs/wiring/bench/x.csv"]), "full")
+        self.assertEqual(kind_of(["docs/x.json", "wiki/a.md"]), "full")
 
     def test_mixed_is_full(self):
         self.assertEqual(kind_of(["wiki/STATUS.md", "factory/check.sh"]), "full")
@@ -546,11 +542,7 @@ class Kinds(unittest.TestCase):
         ):
             self.assertEqual(kind_of([p]), "full", p)
         v = changed_kind.verdict([".claude/commands/done.md"])
-        self.assertEqual(
-            "full: .claude/commands/done.md is under .claude/, where every file is code, JMRI or CATS "
-            "data, or agent rules",
-            v.line,
-        )
+        self.assertEqual("full: .claude/commands/done.md is not Markdown docs", v.line)
 
     def test_the_pipeline_map_docs_folder_is_full(self):
         self.assertEqual(kind_of(["docs/pipeline-map/x.md"]), "full")
@@ -577,9 +569,6 @@ class Kinds(unittest.TestCase):
 
 def _glob(path: str, pattern: str) -> bool:
     return docs_unit_tests.glob_match(path, pattern)
-
-
-# light_checks.sh in a scratch tree, beside stand-ins for what it runs
 
 
 if __name__ == "__main__":
