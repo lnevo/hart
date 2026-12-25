@@ -383,6 +383,38 @@ class WorkTest(unittest.TestCase):
             (got["thu"], got["bad"]), ("2026-12-03T19:00:00.000Z", None)
         )  # the page reads weekdays as work.py does
 
+    @unittest.skipUnless(shutil.which("node"), "node not installed")
+    def test_home_shows_a_running_project_whose_lane_has_no_timeline_yet(self):
+        site = ROOT / "factory/status/site"
+        home = (site / "index.html").read_text().split("<script>\n", 1)[1].split("</script>", 1)[0]
+        lane = {"id": "U-1", "status": "review", "updated": at("10:40"), "prs": [1], "eta": "", "eta_at": ""}
+        p = {"id": "one-off-x", "title": "One-off x", "status": "running", "started": at("10:38"), "lanes": [lane], "timeline": []}  # fmt: skip
+        data = {
+            "built": at("10:41"),
+            "projects": [p],
+            "merged": [],
+            "merged_today": 0,
+            "samples": [],
+            "last_deploy": {},
+        }
+        script = (
+            "const vm=require('vm'),els={},el=s=>els[s]??={innerHTML:'',hidden:false,setAttribute(){}},errs=[];"
+            "global.window=global;global.setInterval=()=>0;global.localStorage={getItem:()=>null,setItem(){}};"
+            "global.document={currentScript:{src:'https://h.invalid/status/shared/portal.js'},querySelector:el,"
+            "getElementById:i=>el('#'+i),addEventListener(){}};console.error=(...a)=>errs.push(a.map(String).join(' '));"
+            f"global.fetch=async u=>u.endsWith('/work.json')?{{ok:true,json:async()=>({json.dumps(data)})}}:{{ok:false,status:404,statusText:'x'}};"
+            + "".join(
+                f"vm.runInThisContext({json.dumps(t)});"
+                for t in [(site / "shared/portal.js").read_text(), (site / "work/projects.js").read_text(), home]
+            )
+            + "setTimeout(()=>console.log(JSON.stringify({projs:el('#projs').innerHTML,errs})),50)"
+        )
+        got = json.loads(subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True).stdout)
+        self.assertIn("One-off x", got["projs"])
+        self.assertIn('class="strip"', got["projs"])
+        self.assertNotIn("could not be shown", got["projs"])
+        self.assertEqual([e for e in got["errs"] if e.startswith("The work data")], [])
+
     def test_the_extracted_code_paths_hold_everything_the_build_imports(self):
         with tempfile.TemporaryDirectory() as d:
             copy = Path(d).resolve()
