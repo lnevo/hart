@@ -19,7 +19,7 @@ Scope: `wiki/`, `docs/`, `README.md` files and `archive/`, as the brief names th
 
 Rules:
 - Write plain facts. To fix one fact in existing text, change only those words; do not rewrite the paragraph around it.
-- A project page keeps its `Goal:` line: two short sentences, about 30 to 45 words (`python3 factory/audit/check_goal_lines.py`). Lane rows and status lines say what was done, by which PR, and what is left.
+- A project page keeps its `Goal:` line: two short sentences, about 30 to 45 words. Lane rows and status lines say what was done, by which PR, and what is left.
 - A new ADR takes the next free number and a row in `wiki/decisions/README.md`. An ADR that is replaced keeps its text; its status says by what and when.
 - `wiki/rulings.toml` holds only rulings the owner said stand ("always", "from now on", "never"), each with its enforcer. Do not add one from a correction or from your own reading.
 - Archive a finished page into `archive/history/` (`archive/README.md`) with `python3 factory/repo/move_path.py OLD NEW`. It rewrites the old path in every tracked file, so run it without `--apply` first. Apply only when every edit it lists is inside `wiki/`, `docs/`, `archive/` or a `README.md`; otherwise move nothing and name the other files in the report, since their owners change them. Then fix every link to the page.
