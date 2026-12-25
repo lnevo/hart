@@ -58,7 +58,7 @@ def page_lanes(text: str) -> set[str]:
 
 
 def known_lanes(slug: str, evs: list[dict[str, Any]], root: Path) -> dict[str, str]:
-    # why: casefolded id to the spelling shown; a page's Lanes table, or unowned's worktree folders, plus logged lanes as orient prints them (T1)
+    # why: casefolded id to the spelling shown; a page's Lanes table, or unowned's worktree folders, plus logged lanes (T1)
     if slug == events.UNOWNED:
         found = worktree_lanes(root) | event_lanes(slug, evs)
     else:
