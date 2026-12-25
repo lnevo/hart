@@ -1217,6 +1217,9 @@ kind = "generator"
 status = "live"
 path = ".claude/hooks/eta_nudge.py"
 desc = "UserPromptSubmit hook: first prints the clock line (clock_line, 'Now: Mon 2026-12-14 02:07 EST', local time), the session's only clock (owner D1214-67c2); Claude Code runs UserPromptSubmit on typed prompts and also on a scheduled task, a background subagent's report and a message from another session, and worktree_sweep.py imports clock_line for the same line at session start."
+links = [
+  { to = ".claude/hooks/worktree_sweep.py", label = "clock_line, at session start" },
+]
 
 [[node]]
 id = ".claude/hooks/owner_questions.py"
