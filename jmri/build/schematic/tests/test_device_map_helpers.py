@@ -25,6 +25,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("jmri/build/schematic")
 import build_device_map as bdm  # noqa: E402
 import device_map_inputs as inputs  # noqa: E402
+import device_map_schematic as schematic  # noqa: E402
 import device_map_staging as staging  # noqa: E402
 from hartlib.layout import railroad  # noqa: E402
 from hartlib.layout import devices, wiring  # noqa: E402
@@ -313,6 +314,31 @@ class TheSplit(TempFiles):
                 code = f"import sys; import {mod}; sys.exit('build_device_map' in sys.modules)"
                 got = subprocess.run([sys.executable, "-c", code], cwd=HERE.parent, capture_output=True, text=True)
                 self.assertEqual(got.returncode, 0, got.stderr)
+
+    def test_run_as_a_script_the_builder_is_the_running_module(self):
+        """python3 build_device_map.py: builder() gets the running module, not a second copy loaded by name."""
+        code = (
+            "import runpy, sys\n"
+            "sys.argv = ['build_device_map.py', '--check']\n"
+            "try:\n"
+            "    runpy.run_path('build_device_map.py', run_name='__main__')\n"
+            "except SystemExit:\n"
+            "    pass\n"
+            "import device_map_schematic\n"
+            "print(device_map_schematic.builder().__name__)\n"
+        )
+        got = subprocess.run([sys.executable, "-c", code], cwd=HERE.parent, capture_output=True, text=True)
+        self.assertEqual(got.returncode, 0, got.stderr)
+        self.assertEqual(got.stdout.strip().splitlines()[-1], "__main__")
+
+    def test_the_staging_layer_reads_the_builders_paths_when_called(self):
+        """builder() is the builder as it is then: a patched OUT reaches staging_field, as it did in one module."""
+        self.assertIs(staging.builder(), bdm)
+        with tempfile.TemporaryDirectory() as d, unittest.mock.patch.object(bdm, "OUT", Path(d) / devices.MASTER_FILE):
+            with self.assertRaises(railroad.FactsError):  # no field file there: read from the patched folder
+                staging.staging_field()
+        with unittest.mock.patch.object(bdm, "OVERRIDES", Path("/nonexistent/plan_overrides.json")):
+            self.assertEqual(schematic.block_overrides(), Path("/nonexistent") / "block_overrides.csv")
 
     def test_read_pins_needs_its_tracks(self):
         """The reader takes the tracks it resolves against; the builder's read_pins gives the solved schematic's."""
