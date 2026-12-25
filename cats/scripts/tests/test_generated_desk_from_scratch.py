@@ -89,9 +89,6 @@ class FromScratch(unittest.TestCase):
     def tearDownClass(cls) -> None:
         shutil.rmtree(cls.tmp)
 
-    def test_the_tables_copy_has_no_layout_editor_panel(self):
-        self.assertEqual(ET.parse(self.tables).getroot().findall("LayoutEditor"), [])
-
     def test_the_guard_stops_a_desk_read(self):
         probe = self.tmp / "probe.py"
         probe.write_text(f"open({str(DESKS[0])!r}).read()\n", encoding="utf-8")

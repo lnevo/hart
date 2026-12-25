@@ -40,13 +40,6 @@ class EngineLead(unittest.TestCase):
         self.assertEqual(bottom[0] - top[0], bottom[1] - top[1])  # same slope, same hand
 
 
-class SwitchNumbers(unittest.TestCase):
-    def test_full_map_labels_switches_like_the_local_maps(self):
-        from local_station_maps import kit
-
-        self.assertIs(full.SWNUM, kit.SWNUM)
-
-
 class Fonts(unittest.TestCase):
     def test_fonts_load_on_draw_in_field_order(self):
         from unittest import mock

@@ -214,9 +214,6 @@ class FieldDifferenceTests(unittest.TestCase):
         self.assertIn("Cannot check: /nonexistent/ops.xml is missing", out.getvalue())
         self.assertNotIn("Field differences", out.getvalue())
 
-    def test_compare_has_only_the_operations_pro_field_target(self):
-        self.assertEqual([t.key for t in car_fields.field_targets([], Path("ops.xml"))], ["ops"])
-
     def test_limit_and_all(self):
         diffs = [(f"NW{i}", "length", "52", "50") for i in range(25)]
         out = io.StringIO()

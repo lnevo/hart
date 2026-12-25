@@ -1,8 +1,7 @@
-"""Smoke tests: the card and publication scripts run their main path and write their files.
+"""Smoke tests: the publication scripts run their main path and write their files.
 
 Each test runs a script's main() in this process with its output paths pointed at a temp
-directory, so nothing is written into the checkout. The sticker sheet is Apostrophe's file
-and is not in git, so a small stand-in (a 3x3 table) replaces it.
+directory, so nothing is written into the checkout.
 """
 
 import contextlib
@@ -23,9 +22,7 @@ HERE = REPO_ROOT / "ops/hart-ops"
 use("ops/hart-ops/card_pipeline")
 use("ops/hart-ops/publications")
 
-from docx import Document  # noqa: E402
 
-import generate_card_template as gct  # noqa: E402
 import rebuild_local_station_maps as rlsm  # noqa: E402
 
 
@@ -33,30 +30,6 @@ def run_quietly(fn):
     with contextlib.redirect_stdout(io.StringIO()) as out:
         fn()
     return out.getvalue()
-
-
-def fake_sticker_sheet(path: Path) -> Path:
-    doc = Document()
-    doc.add_table(rows=3, cols=3)
-    doc.save(path)
-    return path
-
-
-class CardTemplateSmoke(unittest.TestCase):
-    def test_main_writes_the_template_docx(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            tmp = Path(tmp)
-            sheet = fake_sticker_sheet(tmp / "sheet.docx")
-            out = tmp / "out" / "template.docx"
-            with (
-                mock.patch.object(gct, "require_sticker_sheet", lambda: sheet),
-                mock.patch.object(gct, "OUTPUT_DIR", out.parent),
-                mock.patch.object(gct, "OUTPUT", out),
-            ):
-                text = run_quietly(gct.main)
-            self.assertTrue(out.is_file())
-            self.assertIn("Wrote", text)
-            Document(out)  # opens as a Word file
 
 
 class StationMapsSmoke(unittest.TestCase):

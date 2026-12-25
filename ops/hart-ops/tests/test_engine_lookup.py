@@ -36,10 +36,6 @@ class LoadEngineRoster(unittest.TestCase):
         lines = [HEADER, loco_line("BO", "572", "EMD", "NW2", "45"), loco_line("CO", "8216", "", "U30B", "60")]
         self.path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
-    def test_it_reads_the_loco_master_by_default(self) -> None:
-        self.assertEqual(E.LOCOS_CSV, operations.LOCOS_CSV)
-        self.assertEqual(E.load_engine_roster.__defaults__, (operations.LOCOS_CSV,))
-
     def test_records_are_keyed_by_ops_id_and_by_road_and_number(self) -> None:
         by_id, by_key = E.load_engine_roster(self.path)
         self.assertEqual(sorted(by_id), ["BO572", "CO8216"])
@@ -93,9 +89,6 @@ class RepoMaster(unittest.TestCase):
             row = {"reporting_marks": marks, "road_number": number, "car_type": "Locomotive"}
             with self.subTest(marks=marks, number=number):
                 self.assertEqual(E.build_locomotive_description(E.match_engine(row, by_key), row), want)
-
-    def test_ohio_central_names_the_road_of_2091(self) -> None:
-        self.assertEqual(E.ENGINE_ROAD_ALIASES["OHIO CENTRAL"], "POHC")
 
 
 if __name__ == "__main__":

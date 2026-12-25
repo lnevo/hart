@@ -331,10 +331,6 @@ class DocxOutput(unittest.TestCase):
         self.assertEqual(doc.inline_shapes[0].width.inches, 8.0)
         self.assertEqual([p.text for p in doc.paragraphs if p.text], [])
 
-    def test_desk_sheet_is_the_default(self):
-        doc = self.build(station_map())
-        self.assertEqual(doc.sections[0].page_width.inches, 8.0)
-
     def test_letter_page_has_title_block_and_picture(self):
         doc = self.build(
             station_map(

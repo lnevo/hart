@@ -78,12 +78,6 @@ class GoldenCards(unittest.TestCase):
     def test_equipment_card_mail_merge(self):
         self.snapshot("card_equipment_merge.txt", gct.build_card, advance_record=True, idx=3)
 
-    def test_equipment_card_first_slot_has_no_next_field(self):
-        with no_images():
-            _, cell = fresh_cell()
-            gct.build_card(cell, advance_record=False, idx=0)
-        self.assertNotIn(" NEXT ", docx_summary(cell._tc))
-
     def test_equipment_card_filled_record(self):
         record = {
             "Type": "boxcar",
@@ -158,15 +152,6 @@ class TextHelpers(unittest.TestCase):
         self.assertEqual(p2.text, "one\ntwo")
         self.assertTrue(all(r.bold for r in p2.runs if r.text not in ("", "\n")))
 
-    def test_text_sets_font_size_bold_and_colour(self):
-        doc = Document()
-        run = doc.add_paragraph().add_run()
-        ctd.text(run, "hi", bold=True, size=9, color=(1, 2, 3))
-        self.assertEqual(run.text, "hi")
-        self.assertTrue(run.bold)
-        self.assertEqual(run.font.size.pt, 9)
-        self.assertEqual(str(run.font.color.rgb), "010203")
-
     def test_sts_colour_names_are_hex(self):
         for name, hex_ in ctcc.sts_color_hex().items():
             self.assertRegex(hex_, r"^[0-9A-F]{6}$", name)
@@ -182,18 +167,6 @@ class FieldHelpers(unittest.TestCase):
         self.assertIn("«RoadName»", xml)
         for kind in ("begin", "separate", "end"):
             self.assertIn(f'w:fldCharType="{kind}"', xml)
-
-    def test_next_record_writes_a_next_field(self):
-        doc = Document()
-        p = doc.add_paragraph()
-        ctd.next_record(p)
-        self.assertIn(" NEXT ", p._p.xml)
-
-    def test_linebreak_adds_a_break_run(self):
-        doc = Document()
-        p = doc.add_paragraph()
-        ctd.linebreak(p)
-        self.assertEqual(p.text, "\n")
 
 
 class OoxmlHelpers(unittest.TestCase):

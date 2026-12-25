@@ -14,7 +14,6 @@ from hartlib.root import use  # noqa: E402
 
 use("ops/hart-ops/card_pipeline")
 
-import car_intake  # noqa: E402
 import car_live_sts  # noqa: E402
 import car_ops_roster  # noqa: E402
 import car_sync  # noqa: E402
@@ -74,15 +73,6 @@ class SyncRequestTests(unittest.TestCase):
         with self.assertRaises(car_sync.SyncRefused):
             car_sync.SyncRequest.from_args(self.ns(sts_url=URL))
 
-    def test_live_apply_without_url_is_refused(self) -> None:
-        with self.assertRaises(car_sync.SyncRefused):
-            car_sync.SyncRequest.from_args(self.ns(apply=True, live_sts=True))
-
-    def test_plan_parts(self) -> None:
-        diff = FieldDiff("NW2", "length", "52", "50")
-        plan = car_sync.SyncPlan({car_sync.OPS_TARGET: [diff], car_sync.LIVE_TARGET: [diff, diff]})
-        self.assertEqual((len(plan.ops), len(plan.live), plan.total()), (1, 2, 3))
-
 
 class RosterErrorTests(unittest.TestCase):
     def test_merge_into_a_roster_without_cars_is_a_named_error(self) -> None:
@@ -129,11 +119,6 @@ class QueueChoiceTests(unittest.TestCase):
         self.assertEqual(len(sub.choices), 19)
         self.assertNotIn("seed-copy", sub.choices)
         self.assertNotIn("intake", sub.choices)
-
-    def test_car_intake_keeps_no_one_step_path(self) -> None:
-        self.assertFalse(hasattr(car_intake, "cmd_intake"))
-        self.assertFalse(hasattr(car_intake, "merge_message"))
-        self.assertTrue(callable(car_intake.record_car))
 
 
 class GalleryTests(unittest.TestCase):

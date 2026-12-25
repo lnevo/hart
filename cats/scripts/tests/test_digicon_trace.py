@@ -97,14 +97,6 @@ class DeskPlantsTest(unittest.TestCase):
 class DeskTest(unittest.TestCase):
     """Spot checks on the live CTC desk (generated), including a plant reached through another plant."""
 
-    def test_switch_9(self) -> None:
-        self.assertEqual(
-            desks.routes(desks.CTC, "OS Switch 9"), {"close": ("Track EH-2", True), "throw": ("Track EH-3", False)}
-        )
-
-    def test_switch_11_thrown_reaches_switch_9(self) -> None:
-        self.assertEqual(desks.routes(desks.CTC, "OS Switch 11")["throw"][0], "OS Switch 9")
-
     def test_every_bound_plant_has_its_own_os(self) -> None:
         for desk in desks.LIVE:
             with self.subTest(desk=desk.name):

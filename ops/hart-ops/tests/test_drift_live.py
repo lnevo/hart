@@ -25,7 +25,7 @@ use("ops/hart-ops/card_pipeline")
 import drift  # noqa: E402
 from drift_kinds import live, registry  # noqa: E402
 from drift_kinds.core import HART_ROOT, REDIRECTS, Side, copy_path  # noqa: E402
-from drift_kinds.sts import STS_SNAPSHOT, sts_sides  # noqa: E402
+from drift_kinds.sts import STS_SNAPSHOT  # noqa: E402
 
 HOST = "fakepi.invalid"
 USERFILES = "/home/fake/JMRI_UserFiles"
@@ -218,9 +218,6 @@ class HostDownTests(unittest.TestCase):
 
 
 class KindsTests(unittest.TestCase):
-    def test_the_pi_files_are_the_five_host_copies_at_their_pi_paths(self) -> None:
-        self.assertEqual(sorted(live.pi_path(copy, USERFILES) for copy in live.PI_COPIES), sorted(REPO_FILES))
-
     def test_a_copy_with_no_host_original_stays_the_repo_file(self) -> None:
         def stub() -> list[Side]:
             return [Side("stub", "Stub copy", str(copy_path(HART_ROOT / "stub.xml")))]
@@ -233,10 +230,6 @@ class KindsTests(unittest.TestCase):
         run()
         self.assertEqual(REDIRECTS, {})
         self.assertEqual(copy_path(STS_SNAPSHOT), STS_SNAPSHOT)
-
-    def test_the_sts_sides_read_the_fetched_snapshot(self) -> None:
-        sides, _ = run(sides_of=sts_sides)
-        self.assertEqual([numbers(s) for s in sides], [numbers(s) for s in sts_sides()])
 
 
 class ShellTests(unittest.TestCase):

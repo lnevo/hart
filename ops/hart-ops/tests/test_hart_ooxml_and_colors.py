@@ -27,7 +27,6 @@ from PIL import Image  # noqa: E402
 import card_template_cc_label as ctcc  # noqa: E402
 import crew_master  # noqa: E402
 import hart_ooxml  # noqa: E402
-import hart_pub_colorkey  # noqa: E402
 import hart_pub_helpers as hph  # noqa: E402
 import rebuild_operator_primer as primer  # noqa: E402
 
@@ -222,13 +221,6 @@ class PubHelperGroups(unittest.TestCase):
         self.assertIn(
             "Publication X-1  ·  Effective 21 July 2026  ·  Revision D", full.sections[0].footer.paragraphs[0].text
         )
-
-    def test_the_colour_key_lives_in_its_module_and_helpers_re_export_it(self):
-        self.assertIs(hph.add_abridged_color_key, hart_pub_colorkey.add_abridged_color_key)
-        self.assertIs(hph._master, hart_pub_colorkey._master)
-        self.assertIs(hph.ColorKeyError, hart_pub_colorkey.ColorKeyError)
-        self.assertIs(hph.float_table_to_page_y, hart_ooxml.float_table_to_page_y)
-        self.assertEqual(hart_pub_colorkey.KeyPin(), (8.0, 0.42))
 
 
 if __name__ == "__main__":

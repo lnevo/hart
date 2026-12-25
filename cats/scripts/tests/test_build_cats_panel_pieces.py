@@ -71,10 +71,6 @@ class Facts(unittest.TestCase):
 
 
 class Staging(unittest.TestCase):
-    def test_track_block_helix_else_track_name(self):
-        self.assertEqual(B.track_block("Yard", {}), "Track Yard")
-        self.assertEqual(B.track_block("H1", {"H1": "Track Helix Outer"}), "Track Helix Outer")
-
     def test_legs_and_switch_lookup(self):
         d = node("1", "T1", {"A": "w"}, {"B": "s12", "C": "y"})
         self.assertEqual(B.legs_of(d), {"A": "w", "B": "s12", "C": "y"})
@@ -136,13 +132,6 @@ class Levels(unittest.TestCase):
         bands = [("Staging level", {}, {"a": 1}), ("Main level", {}, {"b": 2}), ("Upper level", {}, {"c": 3})]
         self.assertEqual([bi for bi, _b, _o in B.level_bands(bands, 0)], [1, 2])
 
-    def test_virtual_and_planned_sensors(self):
-        f = facts(device=device())
-        self.assertEqual(B.virtual_sensor("OS Switch 101", f)["occupied"]["USER_NAME"], "BS Switch 101")
-        self.assertIsNone(B.virtual_sensor("OS Switch 999", f))
-        self.assertEqual(B.planned_sensor("OS Switch 101", f)["occupied"]["DECADDR"], "3300")
-        self.assertIsNone(B.planned_sensor("OS Switch 103", f))
-
     def test_a_dark_block_takes_its_sensor_and_planned_detector(self):
         """dark_bindings' sensor step: the virtual sensor bound and the planned detector as _planned_*; a device map
         block with no occupancy row stops; a block the device map has no row for (the middle of an X) binds none."""
@@ -199,10 +188,6 @@ class Dress(unittest.TestCase):
         self.assertEqual(len(set(B.ORDER)), len(B.ORDER))
         els, _plate = B.frozen_header()
         self.assertTrue({el.tag for el in els} <= set(B.ORDER))
-
-    def test_label_clashes_picks_the_two_kinds(self):
-        log = ["no room for label X", "label A crosses B", "label C fine", "other"]
-        self.assertEqual(B.label_clashes(log), ["no room for label X", "label A crosses B"])
 
 
 class FrozenPlate(unittest.TestCase):

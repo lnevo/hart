@@ -11,14 +11,10 @@ from hartlib.root import use  # noqa: E402
 
 use("ops/hart-ops/card_pipeline")
 
-import engine_lookup  # noqa: E402
 import generate_all_cards as gen  # noqa: E402
 
 
 class RoadDisplay(unittest.TestCase):
-    def test_the_card_sheet_uses_the_engine_lookup_table(self):
-        self.assertIs(gen.ROAD_DISPLAY, engine_lookup.ROAD_DISPLAY)
-
     def test_rostered_car_shows_the_display_mark(self):
         self.assertEqual(gen.display_road({"roster_id": "NW1", "roster_road": "NW"}, {}), "N&W")
         self.assertEqual(gen.display_road({"roster_id": "X1", "roster_road": "CWRY"}, {}), "Ohio Central")

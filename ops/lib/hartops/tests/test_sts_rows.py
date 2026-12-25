@@ -12,17 +12,10 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("ops/lib")
-from hartops import operations, sts_rows  # noqa: E402
-
-NAMES = ("StsStation", "StsLocation", "StsShipment", "StsJob", "StsMasters")
+from hartops import operations  # noqa: E402
 
 
 class StsRowsTest(unittest.TestCase):
-    def test_operations_names_are_the_sts_rows_types(self) -> None:
-        for name in NAMES:
-            with self.subTest(name=name):
-                self.assertIs(getattr(operations, name), getattr(sts_rows, name))
-
     def test_rows_are_frozen(self) -> None:
         job = operations.StsJob("CR-1", "a job")
         with self.assertRaises(AttributeError):

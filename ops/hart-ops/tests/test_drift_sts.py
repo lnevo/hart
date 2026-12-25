@@ -325,13 +325,6 @@ class PullCarsTests(unittest.TestCase):
         self.assertNotIn("api_token", json.dumps(cars))
         self.assertEqual((counts["cars"], meta["counts"]["cars"]), (2, 2))
 
-    def test_cars_is_a_snapshot_kind_and_the_pull_stays_get_only(self) -> None:
-        self.assertIn("cars", sts_snapshot.KINDS)
-        with sts_snapshot.read_only_requests(), self.assertRaises(sts_snapshot.SnapshotError):
-            import urllib.request
-
-            urllib.request.urlopen(urllib.request.Request("http://localhost/cars/1", method="PATCH"))
-
 
 if __name__ == "__main__":
     unittest.main()

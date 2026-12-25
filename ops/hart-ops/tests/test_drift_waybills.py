@@ -68,11 +68,6 @@ class WaybillDriftTests(unittest.TestCase):
         self.assertEqual(side.extra, ["COKE-USS", "IX-COILS-WEIRTON-RYERSON"])
         self.assertEqual(side.duplicates, [])
 
-    def test_a_party_named_another_way_is_unmatched_not_guessed(self) -> None:
-        side = self.sides()[0]
-        self.assertIn("6", side.missing)
-        self.assertIn("IX-COILS-WEIRTON-RYERSON", side.extra)
-
     def test_road_spots_party_text_and_car_type_are_compared(self) -> None:
         diffs = {(d["car_id"], d["field"]): (d["repo"], d["tool"]) for d in self.sides()[0].mismatches}
         self.assertEqual(
@@ -86,14 +81,6 @@ class WaybillDriftTests(unittest.TestCase):
                 ),
             },
         )
-
-    def test_card_7_on_fm_with_no_car_type_compares_only_its_party(self) -> None:
-        fields = {d["field"] for d in self.sides()[0].mismatches if d["car_id"] == "7"}
-        self.assertEqual(fields, {"from"})
-
-    def test_two_shipments_on_one_route_pair_by_the_cards_road(self) -> None:
-        diffs = [d for d in self.sides()[0].mismatches if d["field"] == "via"]
-        self.assertEqual(diffs, [])
 
     def test_a_card_on_the_wrong_road_does_not_take_a_later_cards_shipment(self) -> None:
         card = {

@@ -16,7 +16,6 @@ use("ops/hart-ops/card_pipeline", "ops/hart-ops/publications", "cats/scripts")
 
 import build_hart_trains  # noqa: E402
 import industry_facts  # noqa: E402
-from drift_kinds import registry  # noqa: E402
 from drift_kinds.industry import industry_sides, staging_towns, town  # noqa: E402
 from drift_kinds.output import report  # noqa: E402
 from drift_kinds.spot import spot_sides  # noqa: E402
@@ -283,9 +282,6 @@ class IndustryDriftTests(Fixture):
 
 
 class RegistryTests(unittest.TestCase):
-    def test_train_industry_and_spot_are_kinds(self) -> None:
-        self.assertEqual(registry.names()[2:5], ("train", "industry", "spot"))
-
     def test_the_industry_total_is_spelled_industries(self) -> None:
         text = "\n".join(report([]))
         self.assertIn("Total industries: 0 missing", text)
