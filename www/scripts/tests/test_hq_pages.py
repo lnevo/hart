@@ -126,6 +126,10 @@ class HeadquartersPages(unittest.TestCase):
                     missing.append(f"{rel}: {ref}")
         self.assertEqual(missing, [])
 
+    def test_site_deploy_leaves_status_data_in_place(self) -> None:
+        script = (WWW / "scripts/deploy_hartrailroad.sh").read_text(encoding="utf-8")
+        self.assertIn("--filter='P /status/'", script)
+
 
 if __name__ == "__main__":
     unittest.main()
