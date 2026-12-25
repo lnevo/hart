@@ -2,7 +2,7 @@
 
 Status: done (2026-12-12)
 
-Goal: More merged PRs land clean, with no change to how the owner works: the tools absorb it. A merged PR is clean when no collision, repeat, main or tooling break carries its number (`factory/status/merge_flow.py`, `LAND_KINDS` and the day rows). The definition stays (owner).
+Goal: More merged PRs land clean, with no change to how the owner works: the tools absorb it. A merged PR is clean when no collision, repeat, main or tooling break carries its number (`factory/status/merge_flow.py`, `LAND_KINDS` and the day rows). The definition stays (owner). The count and its code were removed on 2026-12-25 (plan E, #3211, owner D1225-1d2b).
 
 ## Why
 

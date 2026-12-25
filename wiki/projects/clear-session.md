@@ -32,7 +32,7 @@ Goal: Let the owner clear a session's context with one command and have it start
 
 ## 12-24 review (D1214-7ad9 trial)
 
-Baseline before the trial, `python3 factory/agent/ctx_measure.py --since 2026-12-10 --until 2026-12-14` (4 full days, main sessions):
+Baseline before the trial, `python3 factory/agent/ctx_measure.py --since 2026-12-10 --until 2026-12-14` (that command line was removed later; the module stays) (4 full days, main sessions):
 
 | Measure | Baseline |
 |---------|----------|
