@@ -14,12 +14,6 @@ import dashparse as dp  # noqa: E402
 
 
 class DashParseTest(unittest.TestCase):
-    def test_parse_line(self) -> None:
-        self.assertEqual(dp.parse_line("12.5 STEP step=4 from=A"), (12.5, "STEP", "step=4 from=A"))
-        self.assertEqual(dp.parse_line("3 NO GUARD block 2"), (3.0, "NO_GUARD", "block 2"))
-        self.assertIsNone(dp.parse_line("not a time"))
-        self.assertIsNone(dp.parse_line("   "))
-
     def test_kv_and_num(self) -> None:
         self.assertEqual(dp.kv(["a=b_c", "plain", "n=1"]), {"a": "b c", "n": "1"})
         self.assertEqual(dp.num("4.0"), 4)

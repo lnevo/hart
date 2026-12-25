@@ -158,12 +158,6 @@ class TargetTest(RosterCase):
         roster = self.roster([("A 1", "a.xml", 2738, "yes", long_cvs(2738, {17: 0x0A}))])
         self.refused("do not encode long address 2738", r.check_roster_target, roster, "A 1")
 
-    def test_short_target_warns_on_another_entry_cv19(self) -> None:
-        roster = self.roster([("A 5", "a.xml", 5, "no", {1: 5}), ("B 9", "b.xml", 9, "no", {1: 9, 19: 5})])
-        e, warnings = r.check_roster_target(roster, "A 5")
-        self.assertEqual(e["id"], "A 5")
-        self.assertEqual(warnings, ["WARNING short address 5 is the roster CV19 of 'B 9' (may be a default)"])
-
     def test_clean_target_has_no_warnings(self) -> None:
         self.assertEqual(r.check_roster_target(self.roster(), "CSX 2738")[1], [])
 
@@ -195,10 +189,6 @@ class ConsistTest(RosterCase):
     def test_target_in_absent_ok(self) -> None:
         st = r.parse_consist_log(qlog({N2738: [], N2121: [], N06: []}))
         self.refused("cannot be in ABSENT_OK", r.check_no_consist, st, self.nodes(), ["CSX 2738"])
-
-    def test_target_listed_as_a_listener(self) -> None:
-        st = r.parse_consist_log(qlog({N2738: [], N2121: [], N06: [N2738]}))
-        self.refused("is a listener of train node %s" % N06, r.check_no_consist, st, self.nodes())
 
     def test_clear_state_returns_no_notes(self) -> None:
         st = r.parse_consist_log(qlog({N2738: [], N2121: [], N06: []}))

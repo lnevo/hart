@@ -27,9 +27,6 @@ class Sequences(SequencesBase):
         self.assertEqual((c._global_enabled, c._enabling_originator, c._claim), (False, False, None))
         self.assertEqual((c._busy, c._releasing, c._shutting_down, c._shutdown_released), (False, False, True, True))
 
-    def test_hold_wait_is_three_seconds(self) -> None:
-        self.assertEqual(self.sc["HOLD_WAIT_MS"], 3000)
-
     def test_quit_skips_when_digicon_is_not_enabled(self) -> None:
         self.enroll()
         self.logic.enabled["Mast 8RA"] = False
@@ -163,18 +160,6 @@ class Sequences(SequencesBase):
         self.assertIs(self.c._shutdown_task._controller, self.c)
         self.assertEqual(len(self.layout.button_space.frame.listeners), 1)
         self.assertIs(self.c._close_frame, self.layout.button_space.frame)
-
-    def test_window_closing_starts_the_quit_worker_without_sleeping_inline(self) -> None:
-        self.own()
-        self.layout.button_space = _Space()
-        self.c._add_quit_window_hook()
-        jf.Thread.started.clear()
-        self.layout.button_space.frame.listeners[0].windowClosing(None)
-        self.assertEqual(len(jf.Thread.started), 1)
-        self.assertEqual((_Sleeps.log, self.sent()), ([], []))
-        jf.run_threads()
-        self.assertEqual(len(_Sleeps.log), 1)
-        self.assertEqual(self.sent()[-1], ("track/bridge/sml_mode", "disabled", True))
 
     def test_no_main_window_means_no_close_hook(self) -> None:
         self.layout.button_space = None

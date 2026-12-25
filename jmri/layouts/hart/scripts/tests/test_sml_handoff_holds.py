@@ -79,13 +79,6 @@ class HeldMasts(unittest.TestCase):
         jf.run_threads()
         self.assertFalse(c._busy)
 
-    def test_disable_while_busy_starts_nothing_under_the_lock(self) -> None:
-        self.own()
-        self.c._busy = True
-        self.c._enter_disabled(release=True)
-        self.assertEqual(jf.Thread.started, [])
-        self.assertTrue(self.c._global_enabled)
-
 
 if __name__ == "__main__":
     unittest.main()

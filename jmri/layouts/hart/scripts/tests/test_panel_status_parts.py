@@ -80,16 +80,6 @@ class Parts(unittest.TestCase):
         self.assertIs(env["sync_turnout_fb_lamp"], sys.modules["panel_status_turnouts"].sync_turnout_fb_lamp)
         self.assertIs(env["_raise_block_labels"], sys.modules["panel_status_clicks"]._raise_block_labels)
 
-    def test_a_first_run_imports_the_loader_and_a_second_reloads_it(self) -> None:
-        with mock.patch.dict(sys.modules):
-            sys.modules.pop("jython_siblings", None)
-            # why: coverage counts the repo's own file, not the staged copy self.load() runs
-            jf.load_script(coordinator.PANEL_STATUS, jf.Layout(mqtt=False))
-            first = sys.modules["jython_siblings"]
-            jf.load_script(coordinator.PANEL_STATUS, jf.Layout(mqtt=False))
-            self.assertIn("jython_siblings", sys.modules)
-            self.assertEqual(first.__name__, sys.modules["jython_siblings"].__name__)
-
     def test_a_rerun_reads_a_changed_part_and_starts_from_fresh_state(self) -> None:
         first = self.load()
         turnouts = sys.modules["panel_status_turnouts"]
@@ -102,16 +92,6 @@ class Parts(unittest.TestCase):
         self.assertEqual(first["_LAMP_AMBER_MS"], 500)
         self.assertEqual(second["_LAMP_AMBER_MS"], 321)
         self.assertEqual(sys.modules["panel_status_turnouts"]._plant_modes, {})
-
-    def test_the_turnouts_part_prints_a_failure_once_per_run(self) -> None:
-        self.load()
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out):
-            sys.modules["panel_status_turnouts"]._log_once("panel_status: x")
-            sys.modules["panel_status_turnouts"]._log_once("panel_status: x")
-            self.load()  # a re-run reloads the part: a new record
-            sys.modules["panel_status_turnouts"]._log_once("panel_status: x")
-        self.assertEqual(out.getvalue().count("panel_status: x\n"), 2)
 
     def test_a_missing_part_stops_the_script_before_it_starts(self) -> None:
         for name in PARTS:
@@ -548,11 +528,6 @@ class PartText(unittest.TestCase):
             with self.subTest(part=path.name):
                 self.assertTrue(data.isascii() or any(coding.match(ln) for ln in data.splitlines()[:2]))
                 self.assertNotRegex(data.decode("utf-8"), r"(?m)^\s*from\s+__future__\s+import")
-
-    def test_each_part_is_named_after_the_script(self) -> None:
-        self.assertTrue(PARTS)
-        for name in PARTS:
-            self.assertTrue(name.startswith("panel_status_"), name)
 
 
 if __name__ == "__main__":

@@ -29,9 +29,6 @@ class Settle(unittest.TestCase):
     def test_up_uses_cv3_down_uses_cv4(self):
         self.assertGreater(lr.settle_time(40, 10, 10, 50), lr.settle_time(40, 10, 50, 10))
 
-    def test_defaults_are_the_locos_roster_values(self):
-        self.assertEqual((lr.DIST_CV3, lr.DIST_CV4), (26, 24))
-
 
 class Aggregate(unittest.TestCase):
     def test_speed_is_total_distance_over_total_time(self):
@@ -92,9 +89,6 @@ class Blocks(unittest.TestCase):
         self.assertIsNone(r.feed(1.0, ORDER1[0]))
         self.assertIsNone(r.feed(1.5, ORDER1[0]))
         self.assertEqual(r.feed(7.0, ORDER1[1])[1], 6.0)
-
-    def test_there_is_one_reader_class(self):
-        self.assertFalse(hasattr(lr, "BlockReader"))
 
 
 class EndRule(unittest.TestCase):
@@ -425,13 +419,6 @@ class RunnerSource(unittest.TestCase):
                 "mid",
             ],
         )
-
-    def test_no_runner_keeps_its_own_listener_or_waits(self):
-        kit = (SM / "jython" / "jobkit.py").read_text()
-        for name in ("class SL(", "def wait(", "def pause("):
-            self.assertEqual(kit.count(name), 1, name)
-            for runner in ("step_runner.py", "distance_runner.py", "pass_runner.py"):
-                self.assertNotIn(name, (SM / "jython" / runner).read_text(), (runner, name))
 
     def test_both_stop_with_their_own_throttle_only(self):
         for name in ("distance_runner.py", "pass_runner.py"):

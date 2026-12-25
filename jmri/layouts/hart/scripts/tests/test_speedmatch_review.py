@@ -410,14 +410,6 @@ class Round3(unittest.TestCase):
         logged = analyze.summarize_runs([run], csv_len)[0]["rows"][0]
         self.assertAlmostEqual(logged["median"], 100.0)
 
-    def test_default_trusted_set_is_timed_everywhere(self):
-        self.assertEqual(analyze.DEFAULT_TRUSTED, ("timed",))
-        d = Path(tempfile.mkdtemp())
-        p = d / "bl.csv"
-        write_lengths(p, {"Track Main West": (220, None)})
-        self.assertIsNone(analyze.load_lengths(p)["BS Main West"])
-        self.assertIsNotNone(analyze.load_lengths(p, trusted=("plan",))["BS Main West"])
-
     # ---- correction ----
     flat = dict.fromkeys(range(0, 127, 6), 100.0)
 

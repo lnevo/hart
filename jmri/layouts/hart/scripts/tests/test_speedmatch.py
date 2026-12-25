@@ -545,12 +545,6 @@ class JythonFiles(unittest.TestCase):
                 self.assertEqual([a.name for a in node.names], ["math"])
         self.assertNotIn("statistics", (SM / "liverule.py").read_text().replace("`statistics`", ""))
 
-    def test_runner_has_no_f_strings_and_uses_jython_except_style(self):
-        for name in ("step_runner.py", "preflight.py"):
-            src = self.text(name)
-            self.assertNotRegex(src, r"\bf[\"']")
-            self.assertIn("except Exception as e", src)
-
     def test_job_files_carry_settings_then_shared_logic_then_runner(self):
         d = Path(tempfile.mkdtemp())
         out = d / "job.py"

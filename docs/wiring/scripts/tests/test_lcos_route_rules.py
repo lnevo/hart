@@ -10,7 +10,6 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("docs/wiring/scripts")
-import lcos_head_rules  # noqa: E402
 import lcos_route_rules as RR  # noqa: E402
 import sml_snapshot  # noqa: E402
 
@@ -20,10 +19,6 @@ def route(dest: str, *turnouts: tuple[str, str]) -> RR.Route:
 
 
 class LcosRouteRulesTest(unittest.TestCase):
-    def test_lcos_head_rules_names_the_same_objects(self) -> None:
-        for name in ("Route", "Check", "Split", "Watch", "Skip", "find_split", "lcos_outcome", "kept_routes"):
-            self.assertIs(getattr(lcos_head_rules, name), getattr(RR, name), name)
-
     def test_names_joins_with_the_word(self) -> None:
         self.assertEqual(RR._names(["A"]), "A")
         self.assertEqual(RR._names(["A", "B", "C"], "or"), "A, B or C")

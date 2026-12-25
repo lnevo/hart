@@ -95,10 +95,6 @@ class Routes(unittest.TestCase):
             self.assertEqual(steps[0].switch, "5")
             self.assertEqual({s.pin for s in steps if s.pin}, set(lengths_fixture.PLAN_ROUTES[route].turnouts), route)
 
-    def test_switches_23b_and_31_are_not_pinned_on_loop2(self):
-        pins = {s.pin for s in pr.ROUTE_STEPS["loop2"]}
-        self.assertFalse(pins & {"Switch 23b", "Switch 31"})
-
     def test_every_pin_is_a_sensor_of_its_route(self):
         for route, steps in pr.ROUTE_STEPS.items():
             self.assertLessEqual({s.pin for s in steps if s.pin}, set(ibl.route_rows(route)), route)

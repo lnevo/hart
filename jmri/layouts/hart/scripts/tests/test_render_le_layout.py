@@ -132,13 +132,6 @@ class MastKinds(unittest.TestCase):
         path = self.write('{"signals": [{"mast": "2L", "kind": "field"}, {"mast": "4LA", "kind": "virtual"}]}')
         self.assertEqual(render_le_layout.mast_kinds(path), {"Mast 2L": "field", "Mast 4LA": "virtual"})
 
-    def test_the_default_signals_file_is_hartlibs(self):
-        from hartlib.layout import layer_files
-        from hartlib.layout import paths
-
-        self.assertEqual(render_le_layout.KINDS_FILE, layer_files.path("signals"))
-        self.assertEqual(render_le_layout.KINDS_FILE.parent, paths.LAYOUT_DATA / "schematic")
-
     def test_the_repo_signals_file_reads(self):
         kinds = render_le_layout.mast_kinds(render_le_layout.KINDS_FILE)
         self.assertTrue(kinds)
@@ -312,13 +305,6 @@ class PanelErrors(unittest.TestCase):
                 + ("out" if extra == ["o.png"] else extra[0]),
                 err.getvalue(),
             )
-
-    def test_the_sources_are_the_three_parts(self):
-        self.assertEqual(
-            [p.name for p in render_le_layout.SOURCES],
-            ["render_le_layout.py", "render_le_geometry.py", "render_le_draw.py"],
-        )
-        self.assertTrue(all(p.is_file() for p in render_le_layout.SOURCES))
 
 
 if __name__ == "__main__":

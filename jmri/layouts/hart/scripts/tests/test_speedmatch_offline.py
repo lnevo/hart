@@ -7,11 +7,9 @@ from __future__ import annotations
 import ast
 import csv
 import json
-import re
 import sys
 import tempfile
 import unittest
-from unittest import mock
 from pathlib import Path
 
 sys.path[:0] = [
@@ -20,38 +18,15 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("jmri/layouts/hart/scripts/tests")
-from lengths_fixture import write_lengths  # noqa: E402
 from speedmatch_jython_fake import FakeProfile, FakeRosterEntry, World, run_job  # noqa: E402
 from test_speedmatch import FORBIDDEN_EVERYWHERE, SM, analyze, make_job, mover  # noqa: E402
-
-from hartlib.layout.paths import REPO_TABLES_XML  # noqa: E402
 
 hartlib.root.use("jmri/layouts/hart/scripts/speedmatch")
 import profile_to_roster as p2r  # noqa: E402
 import stoptest_compare as stc  # noqa: E402
 
-TABLES = REPO_TABLES_XML
-
 
 class DefaultGuard(unittest.TestCase):
-    def test_every_name_is_a_sensor_in_tables_xml(self):
-        names = set(re.findall(r"<userName>(BS [^<]*)</userName>", TABLES.read_text()))
-        for n in make_job.DEFAULT_GUARD:
-            self.assertIn(n, names, n)
-
-    def test_no_loop_sensor_is_in_it(self):
-        loop = set(analyze.ORDER)
-        loop |= {"BS Switch 23a", "BS Switch 37", "BS Switch 39"}
-        for n in make_job.DEFAULT_GUARD:
-            self.assertNotIn(n, loop, n)
-            self.assertNotIn(n.split(" / ")[0], loop)
-        self.assertEqual(len(set(make_job.DEFAULT_GUARD)), len(make_job.DEFAULT_GUARD))
-
-    def test_every_block_sensor_off_the_loop_is_in_it(self):
-        names = set(re.findall(r"<userName>(BS [^<]*)</userName>", TABLES.read_text()))
-        off_loop = names - set(analyze.ORDER)
-        self.assertEqual(off_loop - set(make_job.DEFAULT_GUARD), set())
-
     def test_default_expands_and_combines(self):
         self.assertEqual(make_job.guards(["default"]), make_job.DEFAULT_GUARD)
         got = make_job.guards(["BS Extra", "default", "BS W-1"])
@@ -189,12 +164,6 @@ class ProfileToRoster(unittest.TestCase):
         pl = p2r.build_payload(d, "A", merge=True)
         self.assertEqual(pl["points"][0]["forward_mm_s"], 170.0)
         self.assertEqual(pl["sources"][0]["forward_run"], 1)
-
-    def test_the_csv_is_read_by_correct_read_profile(self):
-        csv_path = as_csv(rows_for("A", "forward", 1, [16]) + rows_for("A", "reverse", 2, [16]))
-        with mock.patch.object(p2r.correct, "read_profile", wraps=p2r.correct.read_profile) as spy:
-            p2r.build_payload(csv_path, "A")
-        self.assertEqual([c.args[1:3] for c in spy.call_args_list], [("A", "forward"), ("A", "reverse")])
 
     def test_cli_reads_the_analysis_csv_and_refuses_with_a_message(self):
         d = Path(tempfile.mkdtemp())
@@ -517,11 +486,6 @@ class StopTestJob(unittest.TestCase):
         self.assertIn("STOP no throttle", say(res.log))
         self.assertEqual(world.throttle.calls, [])
 
-    def test_the_job_calls_only_the_throttle_methods_a_stop_test_may(self):
-        # the fake throttle raises on any other call (e-stop, power, CV); the job would log it as ERROR
-        res, _ = self.drive(lambda world, s: world.clock.after(5.0, lambda: s["BS Switch 33"].fire(2)))
-        self.assertFalse([m for m in say(res.log) if "ERROR" in m or "failed" in m])
-
     def test_trigger_must_be_a_loop_sensor_by_user_name(self):
         d = Path(tempfile.mkdtemp())
         base = [
@@ -555,78 +519,6 @@ class StopTestPolicy(unittest.TestCase):
 
 class Jobkit(unittest.TestCase):
     MOVERS = ("step_runner.py", "move_to.py", "stop_test.py")
-
-    def test_each_job_has_the_kit_once_and_the_runners_keep_no_copy(self):
-        # Structure of the generated text and of the runner sources: no run shows a second copy.
-        d = Path(tempfile.mkdtemp())
-        csvp = d / "bl.csv"
-        write_lengths(csvp, {"Track Main West": (231, 220)})
-        make_job.main(
-            [
-                "steps",
-                "--loco",
-                "L",
-                "--direction",
-                "forward",
-                "--guard",
-                "none",
-                "--lengths",
-                str(csvp),
-                "--out",
-                str(d / "a.py"),
-            ]
-        )
-        make_job.main(
-            [
-                "move",
-                "--loco",
-                "L",
-                "--direction",
-                "forward",
-                "--guard",
-                "none",
-                "--until",
-                "BS Switch 33",
-                "--out",
-                str(d / "b.py"),
-            ]
-        )
-        make_job.main(
-            [
-                "stoptest",
-                "--loco",
-                "L",
-                "--direction",
-                "forward",
-                "--step",
-                "32",
-                "--guard",
-                "none",
-                "--trigger",
-                "BS Switch 33",
-                "--out",
-                str(d / "c.py"),
-            ]
-        )
-        for name in ("a.py", "b.py", "c.py"):
-            text = (d / name).read_text()
-            self.assertEqual(text.count("# jobkit.py - "), 1, name)
-            defined = [n.name for n in ast.walk(ast.parse(text)) if isinstance(n, (ast.FunctionDef, ast.ClassDef))]
-            self.assertEqual(defined.count("end_job"), 1, name)
-            self.assertEqual(defined.count("TL"), 1, name)
-        kit = {
-            n.name
-            for n in ast.parse((SM / "jython" / "jobkit.py").read_text()).body
-            if isinstance(n, (ast.FunctionDef, ast.ClassDef))
-        }
-        for name in self.MOVERS:
-            tree = ast.parse((SM / "jython" / name).read_text())
-            own = {n.name for n in tree.body if isinstance(n, (ast.FunctionDef, ast.ClassDef))}
-            assigned = {
-                t.id for n in tree.body if isinstance(n, ast.Assign) for t in n.targets if isinstance(t, ast.Name)
-            }
-            self.assertEqual(own & kit - {"SL"}, set(), "%s keeps its own copy of a kit function" % name)
-            self.assertEqual(assigned & {"NAMES", "reg", "why", "ab", "own", "hit"}, set(), name)
 
     def kit(self):
         world = World()

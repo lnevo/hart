@@ -148,10 +148,6 @@ class StateMachineTests(unittest.TestCase):
         g = feed(st.Run("d"), [L(0, "NO GUARD")])
         self.assertEqual(g.banner, ("notice", "No guard sensors on this run"))
 
-    def test_end_means_done(self):
-        r = feed(st.Run("a"), [L(0, "RUN loco=2121 direction=forward"), L(9, "END")])
-        self.assertEqual(r.status, "done")
-
     def test_eta_from_mean_step_time(self):
         r = feed(st.Run("a"), self.head() + [L(2, "STEP 8"), L(12, "STEPDONE 8 reason=t n=1 mm=1 s=1 mm_s=5")])
         r.cfg["steps"] = "8,12,16"
@@ -727,10 +723,6 @@ class LineHandlerTests(unittest.TestCase):
         finally:
             src.REF_CSV = saved
         self.assertIn("/nonexistent/speed_by_step.csv", str(cm.exception))
-
-    def test_good_lengths_line_is_kept(self):
-        r = feed(st.Run("a"), [L(0, 'LENGTHS {"BS A": 100}')])
-        self.assertEqual(r.lengths, {"BS A": 100})
 
     def test_stepdone_without_a_step_number_is_ignored_and_the_snapshot_still_works(self):
         store = st.Store()

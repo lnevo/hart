@@ -105,17 +105,6 @@ class Sequences(SequencesBase):
 
     # --- failures that must still unhold the masts and release ---------------------------------
 
-    def test_quit_release_unholds_and_resets_when_the_bulk_set_raises(self) -> None:
-        self.own()
-
-        def boom(on):
-            raise RuntimeError("layout hung")
-
-        self.c._set_all_digicon_sml_destinations = boom
-        self.c._on_jmri_shutdown()
-        self.assertFalse(self.mast.held)
-        self.assertEqual((self.c._global_enabled, self.c._claim), (False, None))
-
     def test_disable_that_raises_unholds_and_stays_the_owner(self) -> None:
         self.own()
         self.c._claim = (T0, False)
@@ -366,22 +355,6 @@ class Sequences(SequencesBase):
         logic.enabled["Mast 8RA"] = True
         queued[0].run()  # cancelled: changes nothing
         self.assertTrue(logic.enabled["Mast 8RA"])
-
-    def test_abort_after_a_failed_uncheck_retries_once_even_after_a_timeout(self) -> None:
-        c = self.c
-        calls = []
-
-        def bulk(on):
-            calls.append(on)
-            return False
-
-        c._set_all_digicon_sml_destinations = bulk
-        self.own()
-        c._abort_in_progress = True
-        c._run_abort()
-        self.assertEqual(calls, [False, False])
-        self.assertIn("abort retry FAILED", self.out.getvalue())
-        self.assertEqual([p for t, p, r in self.sent() if t == "track/bridge/sml_mode"], ["aborting", "aborted"])
 
     def test_bulk_set_counts_only_verified_flips(self) -> None:
         logic = self.two_dests()

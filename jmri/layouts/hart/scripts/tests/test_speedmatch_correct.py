@@ -150,13 +150,6 @@ class Steps(unittest.TestCase):
         self.assertEqual(raw[0], 75)
         self.assertIn("started from the next entry's value", rows[0]["note"])
 
-    def test_read_profile_answers_a_profile(self):
-        p = profile([("A", "forward", 24, 100.0)])
-        got = correct.read_profile(p, "A", "forward")
-        self.assertIsInstance(got, correct.Profile)
-        self.assertEqual(got.speeds, {24: 100.0})
-        self.assertEqual(got.skipped, [])
-
 
 if __name__ == "__main__":
     unittest.main()

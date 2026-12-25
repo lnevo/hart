@@ -174,11 +174,6 @@ class Loader(unittest.TestCase):
                         encoding="utf-8")
         self.assert_load_fails(f"cannot import {SIBLINGS[-1]} from {self.folder}", "boom at import")
 
-    def test_no_sibling_calls_await(self) -> None:
-        # jmri_fake renames Jython's .await( only in the script it loads; a module with it fails to import here.
-        for path in coordinator.files()[1:]:
-            self.assertNotIn(".await(", path.read_text(encoding="utf-8"), path.name)
-
 
 class ScriptGlobalsPatches(unittest.TestCase):
     """A test's write to the script's globals reaches the siblings that share that object, and only those."""

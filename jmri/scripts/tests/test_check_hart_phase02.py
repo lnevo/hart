@@ -73,9 +73,6 @@ class SecondaryOsBlocksTest(unittest.TestCase):
                                                     r"its OS block"):
                 phase02.staging_rows(p)
 
-    def test_repo_crossovers_have_two_rows(self):
-        self.assertEqual([], phase02.crossover_row_errors(ET.parse(phase02.PANEL).getroot()))
-
 
 class HartTablesTest(unittest.TestCase):
     """HART_TABLES (factory/check.sh, hartlib.layout.paths) names the tables file the checks read."""

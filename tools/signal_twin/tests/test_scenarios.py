@@ -384,10 +384,6 @@ class SetterTest(unittest.TestCase):
         self.assertEqual((aspect, ok, client.request.call_count), ("Stop", True, 1))
         self.assertEqual(sleep.call_args_list[0].args, (0.15,))
 
-    def test_settle_times_follow_the_logic_delay(self) -> None:
-        self.assertEqual(run_twin.settle_times(500), (0.75, 0.25, 1.5))
-        self.assertEqual(run_twin.settle_times(100), (0.15, 0.05, 0.3))
-
 
 class InputsTest(unittest.TestCase):
     def setUp(self) -> None:

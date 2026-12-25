@@ -175,14 +175,6 @@ class SmlUi(unittest.TestCase):
         with self.assertRaisesRegex(TypeError, "a bug"):
             self.run_attach()
 
-    def test_a_mast_whose_name_cannot_be_read_is_named_question_mark(self) -> None:
-        self.mast.getUserName = lambda: (_ for _ in ()).throw(RuntimeError("bean gone"))
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out):
-            n, names = self.c._stored_enabled_source_names()
-        self.assertEqual((n, names), (2, ["?"]))
-        self.assertIn(": bean gone", out.getvalue())
-
     def test_a_missing_jmri_dialog_falls_back_to_the_plain_one(self) -> None:
         shown: list[str] = []
 

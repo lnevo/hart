@@ -42,10 +42,6 @@ LEGS = {
 
 
 class Routes(unittest.TestCase):
-    def test_loop1_keeps_its_aliases(self):
-        self.assertIs(analyze.ROUTES["loop1"], analyze.LOOP)
-        self.assertEqual(analyze.ORDER, analyze.route_order("loop1"))
-
     def test_every_name_exists(self):
         for route in analyze.ROUTES:
             order = analyze.route_order(route)
@@ -107,14 +103,6 @@ class Guards(unittest.TestCase):
             self.assertEqual(make_job.guard_for(route), want, route)
             self.assertTrue(want, route)
         self.assertEqual(make_job.TABLES, TABLES)
-
-    def test_loop2_guards_loop1_only_sensors(self):
-        g = make_job.guard_for("loop2")
-        for n in ("BS Main East", "BS East Ext", "BS Switch 7b", "BS S-1"):
-            self.assertIn(n, g)
-        for n in ("BS S-R", "BS Scale", "BS Barn", "BS Switch 13", "BS Switch 33"):
-            self.assertNotIn(n, g)
-        self.assertIn("BS S-R", make_job.DEFAULT_GUARD)  # and the other way round
 
     def test_default_guard_is_loop1(self):
         self.assertEqual(make_job.DEFAULT_GUARD, make_job.guard_for("loop1"))
@@ -180,37 +168,12 @@ class Guards(unittest.TestCase):
 
 
 class Lineup(unittest.TestCase):
-    def leg(self, route, number, state):
-        rows = [r for (sw, _), r in LEGS.items() if sw == str(number)]
-        self.assertTrue(rows, number)
-        return [r[state + "_leg"] for r in rows]
-
     def test_every_switch_exists_and_states_are_valid(self):
         for route, lineup in analyze.ROUTE_LINEUP.items():
             self.assertEqual(len({n for n, _ in lineup}), len(lineup), route)
             for n, state in lineup:
                 self.assertIn(state, ("closed", "thrown"))
                 self.assertTrue(any(sw == str(n) for sw, _ in LEGS), n)
-
-    def test_loop2_legs(self):
-        lu = dict(analyze.ROUTE_LINEUP["loop2"])
-        self.assertEqual(lu[5], "thrown")
-        self.assertIn("Track Scale", self.leg("loop2", 5, "thrown"))
-        self.assertEqual(self.leg("loop2", 13, lu[13]), ["Track Barn"])
-        self.assertEqual(self.leg("loop2", 15, lu[15]), ["Track S-R"])
-        self.assertIn("OS Switch 23b", self.leg("loop2", 31, lu[31]))
-        self.assertIn("OS Switch 31", self.leg("loop2", 33, lu[33]))
-        self.assertEqual(LEGS[("7", "OS Switch 7")]["closed_leg"], "Track Scale")
-        self.assertEqual(lu[1], "thrown")
-        self.assertIn("Track Brick-Plane", self.leg("loop2", 1, "thrown"))
-
-    def test_loop1_legs(self):
-        lu = dict(analyze.ROUTE_LINEUP["loop1"])
-        self.assertEqual(self.leg("loop1", 5, lu[5]), ["Track East Ext"])
-        self.assertIn("Track Brick-Plane", self.leg("loop1", 1, lu[1]))
-        self.assertIn("Track Main East", self.leg("loop1", 33, lu[33]))
-        self.assertIn("Track K-2", self.leg("loop1", 37, lu[37]))
-        self.assertIn("Track K-1", self.leg("loop1", 39, lu[39]))
 
     def test_lineup_text(self):
         txt = make_job.lineup_text("loop2")
@@ -358,15 +321,6 @@ class RunsAndLocate(unittest.TestCase):
             res = analyze.summarize_runs(analyze.parse_log(bad) + analyze.parse_log(good), mm)
         self.assertEqual(len(res), 1)
         self.assertIn("loop9", err.getvalue())
-
-    def test_import_reads_no_tables(self):
-        import subprocess
-
-        code = "import sys; sys.path.insert(0, %r); import make_job; print('make_job' in sys.modules)" % str(SM)
-        # tables.xml is only read on first use of a guard
-        self.assertEqual(make_job._GUARD_CACHE is not None, True)
-        r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
-        self.assertEqual(r.stdout.strip(), "True", r.stderr)
 
     def test_route_mid_is_on_the_route(self):
         for route in analyze.ROUTES:

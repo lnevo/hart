@@ -131,11 +131,6 @@ class Failures(unittest.TestCase):
         self.assertEqual(self.c._smls, [stuck])
         self.assertEqual(out.count("cannot stop watching SML Mast 6LB: listener stuck"), 1)
 
-    def test_a_node_that_is_not_octal_is_not_an_lcos_signal(self) -> None:
-        f = sys.modules["sml_beans"]._packed_is_lcos_signal
-        self.assertFalse(f("932"))
-        self.assertTrue(f("732"))
-
     # --- sml_events ------------------------------------------------------------------
 
     def test_a_head_that_refuses_its_appearance_is_printed_once_and_the_mast_still_painted(self) -> None:

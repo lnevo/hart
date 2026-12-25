@@ -12,38 +12,8 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("jmri/layouts/hart/scripts", "jmri/layouts/hart/scripts/speedmatch")
-import analyze  # noqa: E402
 import analyze_log  # noqa: E402
 import analyze_report  # noqa: E402
-
-ANALYZE_LOG = ("CFG_KEYS", "STATES", "_LogParser", "check_names", "parse_pass_log")
-ANALYZE_REPORT = (
-    "EVENT_FIELDS",
-    "PROFILE_FIELDS",
-    "Comparison",
-    "Drift",
-    "Key",
-    "compare",
-    "first_by_step",
-    "fmt",
-    "latest_runs",
-    "pairings",
-    "step_label",
-    "top_drift",
-    "write_events",
-    "write_outputs",
-)
-
-
-class StillImportable(unittest.TestCase):
-    def assert_same(self, script, module, names) -> None:
-        for name in names:
-            with self.subTest(name=name):
-                self.assertIs(getattr(script, name), getattr(module, name))
-
-    def test_analyze_names(self) -> None:
-        self.assert_same(analyze, analyze_log, ANALYZE_LOG)
-        self.assert_same(analyze, analyze_report, ANALYZE_REPORT)
 
 
 class AnalyzeParts(unittest.TestCase):

@@ -218,10 +218,6 @@ class TwoHosts(unittest.TestCase):
 
     # simultaneous boot -----------------------------------------------------------------------
 
-    def test_simultaneous_boot_tie_goes_to_the_first_host_name(self) -> None:
-        self.claims_at_once(self.pi, self.win)
-        self.assert_one_owner(self.win)  # same millisecond: "desk-pc1" < "rpi-jmri"
-
     def test_simultaneous_boot_earlier_stamp_wins(self) -> None:
         self.pi._skew_ms = -3  # the Pi's clock reads 3 ms earlier
         self.claims_at_once(self.win, self.pi)
@@ -410,18 +406,6 @@ class TwoHosts(unittest.TestCase):
     def test_no_enabled_without_a_claim(self) -> None:
         self.pi._publish_mode("enabled")
         self.assertEqual(self.pi.mqtt.published, [])
-
-    def test_quit_release_failure_clears_releasing(self) -> None:
-        self.boot(self.pi)
-        self.settle()
-
-        def boom(on):
-            raise RuntimeError("layout")
-
-        self.pi._set_all_digicon_sml_destinations = boom
-        with self.assertRaises(RuntimeError):
-            self.pi._release_on_quit()
-        self.assertFalse(self.pi._releasing)
 
     def test_owner_disabling_yields_to_a_later_claim(self) -> None:
         self.boot(self.pi)

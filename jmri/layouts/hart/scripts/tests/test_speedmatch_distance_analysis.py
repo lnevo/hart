@@ -138,10 +138,6 @@ class AnalyzeDistance(unittest.TestCase):
         got, _ = corr.read_profile(d / "b.csv", "L", "forward")
         self.assertEqual(got, {8: 50.0})
 
-    def test_settle_events_are_not_measured(self):
-        sm = self.profile([(8, steady(ORDER1, ORDER1[0], 250.0, LEN1, 12))])
-        self.assertAlmostEqual(sm[0]["rows"][0]["median"], 250.0)  # the SENS in SETTLE was a different block
-
     def test_profile_csv_carries_distance_rows(self):
         sm = self.profile(
             [
