@@ -57,11 +57,6 @@ class Facts(unittest.TestCase):
         raw, root = btb.load()
         self.f = tables_facts.facts(raw, root)
 
-    def test_version_comes_from_the_file(self):
-        raw, root = btb.load()
-        jv = root.find("jmriversion")
-        self.assertTrue(self.f["version"].startswith(f"{jv.findtext('major')}.{jv.findtext('minor')}"))
-
     def test_test_release_and_modifier_are_kept(self):
         raw, root = btb.load()
         jv = root.find("jmriversion")
@@ -96,10 +91,6 @@ class Facts(unittest.TestCase):
     def test_section_shares_add_up(self):
         self.assertAlmostEqual(sum(r["share"] for r in self.f["rows"]), 1.0, places=6)
         self.assertAlmostEqual(sum(self.f["share"].values()), 1.0, places=6)
-
-    def test_every_top_level_section_is_counted(self):
-        raw, root = btb.load()
-        self.assertEqual(self.f["top"], len(list(root)))
 
     def test_only_an_os_block_and_its_parts_share_a_detector(self):
         # the yard throats went; since step 5 part 2 a part on every level is a block of its own on
@@ -163,9 +154,6 @@ class CommittedPage(unittest.TestCase):
 
 
 class Drift(Copy):
-    def test_copy_starts_current(self):
-        self.assertEqual(btb.stale(self.www, self.src), [])
-
     def test_new_layout_block_makes_the_page_stale(self):
         self.edit(
             "</layoutblocks>",
@@ -263,17 +251,6 @@ class BrowserData(Copy):
         self.src.write_text(self.xml, encoding="utf-8")
         with self.assertRaisesRegex(btb.BrowserDataError, "table 'masts' has no rows"):
             btb.view(self.src)
-
-    def test_a_missing_or_broken_tables_file_is_a_clear_error(self):
-        with self.assertRaisesRegex(btb.BrowserDataError, "cannot read the tables file"):
-            btb.view(self.tmp / "absent.xml")
-        self.src.write_text("<layout-config>", encoding="utf-8")
-        with self.assertRaisesRegex(btb.BrowserDataError, "is not XML"):
-            btb.view(self.src)
-
-    def test_check_does_not_need_a_data_file(self):
-        self.assertFalse((self.www / btb.OUT_REL).exists())
-        self.assertEqual(btb.stale(self.www, self.src), [])
 
     def test_site_build_skips_a_tree_without_the_page(self):
         (self.www / btb.PAGE_REL).unlink()

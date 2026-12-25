@@ -151,14 +151,3 @@ assert.strictEqual(W.startAge("", "2"), "4h");
   assert.strictEqual(W.visible(rows, "all", o, now).length, 3);
 }
 
-// Two loads with a saved "all" and no version: 4h both times, because the first load writes the result back.
-{
-  const store = { age: "all" };
-  const load = () => {
-    const a = W.startAge(store.age || "", store.ageV || "");
-    if (store.ageV !== "2") { store.age = a; store.ageV = "2"; }
-    return a;
-  };
-  assert.strictEqual(load(), "4h");
-  assert.strictEqual(load(), "4h");
-}

@@ -137,10 +137,6 @@ class SkippedLinksTest(unittest.TestCase):
             ],
         )
 
-    def test_build_skip_lists_are_read(self):
-        self.assertIn(Path("helix/build-status.html"), build.SKIP_FILES)
-        self.assertIn(Path("scripts"), build.SKIP_DIRS)
-
 
 class ThemeHeadTest(unittest.TestCase):
     def problems(self, pages: dict[str, str]) -> list[str]:

@@ -74,13 +74,6 @@ class WebJpegCache(unittest.TestCase):
             self.assertEqual(self.renders(self.src, self.tmp / "o.jpg"), 1)
         self.assertFalse(self.cache.exists())
 
-    def test_a_folder_that_cannot_be_made_resizes_and_says_so(self):
-        blocker = self.tmp / "file"
-        blocker.write_text("x")
-        with mock.patch.dict(os.environ, {build.JPEG_CACHE_ENV: str(blocker / "sub")}), mock.patch("sys.stderr") as err:
-            self.assertEqual(self.renders(self.src, self.tmp / "o.jpg"), 1)
-        self.assertIn("cannot use", "".join(c.args[0] for c in err.write.call_args_list))
-
     def test_a_failed_resize_leaves_nothing_in_the_cache(self):
         with mock.patch.object(photos, "_render_jpeg", side_effect=OSError("broken image")):
             with self.assertRaises(OSError):

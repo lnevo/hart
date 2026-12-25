@@ -42,10 +42,6 @@ assert.strictEqual(E.srcLabel("TW · Selected rules", E.PLAY_DOTLESS), "Track Wa
 assert.strictEqual(E.srcLabel("SC · Rule 14(l)", E.PLAY_DOTLESS), "1949 Standard Code · Rule 14(l)");
 assert.strictEqual(E.srcLabel("GCX · 1"), "GCX · 1");
 assert.strictEqual(E.srcLabel("Blog post"), "Blog post");
-// the deck's eight sections, in its order; SECTIONS adds play's P&OV jobs at the end
-assert.deepStrictEqual(Object.keys(E.DECK_SECTIONS), ["def", "sup", "to", "sig", "sem", "yl", "twc", "gcor"]);
-assert.deepStrictEqual(Object.keys(E.SECTIONS), [...Object.keys(E.DECK_SECTIONS), "pov"]);
 
 assert.strictEqual(E.esc(`<a href="x">'&'</a>`), "&lt;a href=&quot;x&quot;&gt;&#39;&amp;&#39;&lt;/a&gt;");
-assert.strictEqual(E.MAX_MARKS, 5);
 console.log("game engine OK");

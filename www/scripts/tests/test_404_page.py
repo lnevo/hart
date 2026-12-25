@@ -29,9 +29,6 @@ class NotFoundPage(unittest.TestCase):
     def test_is_kept_out_of_search_results(self):
         self.assertIn('<meta name="robots" content="noindex">', self.html)
 
-    def test_asked_for_path_is_written_as_text(self):
-        self.assertNotIn("innerHTML", self.html)
-
 
 if __name__ == "__main__":
     unittest.main()

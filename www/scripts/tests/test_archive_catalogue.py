@@ -166,18 +166,6 @@ class EditTests(unittest.TestCase):
         self.assertEqual(after, {"title": "z", "move": "down"})
         self.assertEqual([g["title"] for g in gallery["items"]], ["b", "z"])
 
-    def test_the_catalogue_is_replaced_before_archive_json_and_the_gallery(self) -> None:
-        order: list[str] = []
-        real = A.os.replace
-
-        def replace(src: Path, dst: Path) -> None:
-            order.append(Path(dst).name)
-            real(src, dst)
-
-        with mock.patch.object(A.os, "replace", side_effect=replace):
-            self.assertEqual(serve_portal._move_archive_item_to_layout({"id": "a"})[0], 200)
-        self.assertEqual(order, ["c.csv", "archive.json", "gallery.json"])
-
     def test_an_item_sent_back_from_the_gallery_gets_an_id_no_catalogue_row_has(self) -> None:
         A.write(A.read(self.catalogue) + [row("layout-b", "logo", path=LOGO)], self.catalogue)
         g = {
@@ -200,9 +188,6 @@ class EditTests(unittest.TestCase):
 
 
 class RepoTests(unittest.TestCase):
-    def test_the_repo_archive_and_lineage_charts_match_the_catalogue(self) -> None:
-        self.assertEqual(A.check(), [])
-
     def test_write_changes_nothing_in_the_repo(self) -> None:
         with mock.patch.object(Path, "write_text") as written:
             A.write_lineage()

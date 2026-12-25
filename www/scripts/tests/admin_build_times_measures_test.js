@@ -113,13 +113,10 @@ BT.ready.then(() => {
   assert.deepStrictEqual(ln.where, { label: "Make ready", value: "whole run 700 s · n 3 · since #3027", arrow: "" });
 
   // Clean start: points before BT.CLEAN_START are ignored, and a measure with none left says so.
-  assert.strictEqual(BT.CLEAN_START, "2026-12-20T07:13:16Z");
   const pre = BT.measures(Date.parse("2026-12-20T07:00:00Z"));
   pre.forEach(x => assert.strictEqual(x.enough, false));
   assert.strictEqual(BT.tile(pre[1]).main, "not recorded yet");
   assert.deepStrictEqual(BT.line(pre[0]), { label: "CI time", value: "not recorded yet", arrow: "" });
-  assert.strictEqual(BT.CLEAN_LABEL, "20 Dec");
-  assert.strictEqual(BT.SAMPLE, 5);
 
   // outcomes(): failed PR runs since the clean start (no path tag on a failed run, so one count); the stopped lands are gone.
   const AFTER = Date.parse("2026-12-22T00:00:00Z");

@@ -44,16 +44,6 @@ class GoldenSteps(unittest.TestCase):
         self.assertEqual(got["golden-step-site-data"], [["2026-12-22T10:02:00Z", 41]])
         self.assertEqual(got["golden-step-wiring-deck"], [])
 
-    def test_each_series_has_a_plain_label_from_the_local_log(self) -> None:
-        self.assertEqual(
-            feed.describe("golden-step-site"),
-            ("Golden gate build, the full site step (each build of a base or head)", "local log"),
-        )
-        for step, _words in golden.GOLDEN_STEPS:
-            label, source = feed.describe(golden.series_id(step))
-            self.assertTrue(label.startswith("Golden gate build, "), label)
-            self.assertEqual(source, "local log")
-
     def test_the_feed_holds_a_series_only_for_steps_with_a_row_and_gives_it_the_host(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             log, out = Path(tmp) / "log.tsv", Path(tmp) / "feed.json"

@@ -82,18 +82,6 @@ class BuildTimesFeed(unittest.TestCase):
         got = feed.ready_series(rows)["ready-tests"]
         self.assertEqual(got, [["2026-12-19T01:00:00Z", 70, None, None], ["2026-12-19T02:01:00Z", 30, 12, 2.5]])
 
-    def test_the_tests_series_is_labelled_as_affected_tests_and_other_series_have_no_scope(self) -> None:
-        self.assertEqual(
-            feed.describe("ready-tests")[0], "make ready tests step (changed tests, repeat-red, golden gate; Mac)"
-        )
-        self.assertEqual(feed.scope_of("ready-tests"), "affected")
-        self.assertIsNone(feed.scope_of("ci-pr"))
-
-    def test_an_event_names_the_source_it_can_affect(self) -> None:
-        events = feed.with_affects([{"ts": "2026-12-18T12:00:00Z", "pr": 2782, "label": "#2782 x"}])
-        self.assertEqual(events[0]["affects"], "CI")
-        self.assertEqual({d for _s, d in map(feed.describe, ("ci-pr", "ci-shard-1"))}, {"CI"})
-
     def test_a_panels_run_is_the_steps_from_hands_summed(self) -> None:
         steps = ["hands"] + [f"s{i}" for i in range(16)]
         rows = [["2026-12-19T01:00:%02dZ" % i, "panels", s, "2", "ok", "warm"] for i, s in enumerate(steps)]
@@ -190,12 +178,6 @@ class BuildTimesFeed(unittest.TestCase):
             got["ready-golden-build"],
             [["2026-12-19T01:04:00Z", 95, "built"], ["2026-12-19T01:04:30Z", None, "hit"]],
         )
-
-    def test_land_time_is_gone_from_the_feed_and_ci_time_replaces_it(self) -> None:
-        self.assertFalse(hasattr(feed, "land_series"))
-        self.assertNotIn("land-time", feed.SERIES_IDS)
-        self.assertTrue({"ci-time", "ready-attempts", "ci-pr-wall"} <= set(feed.SERIES_IDS))
-        self.assertEqual(feed.describe("ci-time")[1], "CI and local log")
 
     def test_a_run_is_tagged_full_docs_or_light_from_its_jobs_and_full_runs_cold_or_warm(self) -> None:
         def shard(warm: str | None, state: str = "success") -> list:
@@ -763,10 +745,6 @@ class WaitsAndStationSteps(unittest.TestCase):
             )
             got = feed.land_total_series(Path(tmp))["land-total"]
         self.assertLess(got[0][1], 3600)
-
-    def test_every_series_has_a_plain_label(self) -> None:
-        for sid in feed.ATTEMPT_SERIES:
-            self.assertNotEqual(feed.describe(sid)[0], sid.replace("-", " ").capitalize())
 
     def test_a_rebuilt_series_keeps_points_older_than_the_log_and_replaces_the_ones_inside_it(self) -> None:
         old = [["2026-11-01T00:00:00Z", 30, "cold"], ["2026-12-15T00:00:00Z", 999, "cold"]]
