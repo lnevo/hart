@@ -57,7 +57,7 @@ class Host(unittest.TestCase):
         self.assertEqual(R.host({"HART_TIMINGS_HOST": "linux"}, platform="darwin", release=""), "")
 
     def test_every_row_ends_its_detail_with_the_host(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"HART_TIMINGS_HOST": "cloud"}):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"HART_TIMINGS_HOST": "cloud", "HART_RUN_ID": ""}):
             log = Path(tmp) / "t.tsv"
             R.record("review", "start", 0, "ok", log)
             with mock.patch.object(R, "ready_path", return_value="full"):

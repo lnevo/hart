@@ -35,7 +35,7 @@ def stamp(ago: float) -> str:
 
 def setUpModule() -> None:
     # why: rows end with host=<this machine> otherwise (run_progress.host); these tests compare whole rows and details
-    pin = mock.patch.dict(os.environ, {"HART_TIMINGS_HOST": ""})
+    pin = mock.patch.dict(os.environ, {"HART_TIMINGS_HOST": "", "HART_RUN_ID": ""})
     pin.start()
     unittest.addModuleCleanup(pin.stop)
 
