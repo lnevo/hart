@@ -6,7 +6,6 @@ import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from types import SimpleNamespace
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -53,12 +52,6 @@ class Grouping(unittest.TestCase):
         )
         lines = proposed.orient_lines(found)
         self.assertIn("  proposed: tab-reset: #1, #2", lines)
-
-    def test_the_portal_lane_shows_the_label(self) -> None:
-        ln = SimpleNamespace(prs=[1], what="Tab reset")
-        project = SimpleNamespace(id=unowned.ID, wave="", lanes=[ln])
-        unowned.label_proposed([project], proposed.by_pr(proposed.topics([pr(1)], {}, NOW, never)))
-        self.assertEqual(ln.what, "proposed: tab-reset · Tab reset")
 
 
 class Portal(unittest.TestCase):

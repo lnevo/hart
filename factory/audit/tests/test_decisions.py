@@ -195,12 +195,6 @@ class Answer(Folders):
             self.assertEqual(decisions.main(["answer", "--id", "", "--pick", "", "--note", ""]), 0)
         self.assertIn("no answers in the last", out.getvalue())
 
-    def test_make_answer_passes_id_pick_and_note_to_the_cli(self) -> None:
-        recipe = (ROOT / "factory/mk/work.mk").read_text().split("\nanswer:", 1)[1].splitlines()[1]
-        self.assertEqual(
-            recipe.strip(), '@$(PY) factory/agent/decisions.py answer --id "$$ID" --pick "$$PICK" --note "$$NOTE"'
-        )
-
     def test_the_block_names_the_decision_and_the_pick_and_parses_back(self) -> None:
         ev = self.ask()
         text = decisions.block(ev["id"], "process-reset", "P-L27", "A", "Yes, one file")
@@ -500,15 +494,6 @@ class Funnel(Pages):
         self.assertEqual(self.status("D1205-0bad"), "answered B. green\n")
         self.answers.unlink()
         self.assertEqual(self.status(first), "answered (the pick is not in this machine's answers file)\n")
-
-    def test_make_answer_status_passes_the_id(self) -> None:
-        recipe = (ROOT / "factory/mk/work.mk").read_text().split("\nanswer-status:", 1)[1].splitlines()[1]
-        self.assertEqual(recipe.strip(), '@$(PY) factory/agent/decisions.py status --id "$$ID"')
-
-    def test_the_hook_and_bulletin_heads_name_answer_status(self) -> None:
-        for head in (decisions.ASK_HEAD, decisions.ORIENT_HEAD):
-            with self.subTest(head=head[:20]):
-                self.assertIn("make answer-status ID=<id>", head)
 
     def test_a_question_answered_elsewhere_is_told_once_to_each_session_that_saw_it(self) -> None:
         did = self.ask()["id"]

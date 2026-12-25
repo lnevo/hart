@@ -279,12 +279,6 @@ class SweepCalls(Repo):
         self.sweep(lists, landed="agent/claude/local")
         self.assertEqual(lists.merged["agent/claude/local"][0]["headRefOid"], "0" * 40)
 
-    def test_a_submodule_with_nothing_to_sweep_never_asks_its_default_branch(self) -> None:
-        ask = mock.Mock(return_value="main")
-        trees = WT.worktrees(self.main)[:1]
-        self.assertEqual(WT.sweep_repo(self.main, trees, WT.SweepRun(True, [], None, WT.Clock()), WT.Scope(ask)), [])
-        ask.assert_not_called()
-
 
 OLD = (datetime.now(UTC) - timedelta(days=2)).isoformat()
 

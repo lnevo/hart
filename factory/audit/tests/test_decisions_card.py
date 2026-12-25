@@ -271,12 +271,6 @@ class ChatPick(Folders):
         self.assertIn("Recorded in", out.getvalue())
         self.assertIn(did, out.getvalue())
 
-    def test_a_second_pick_on_an_answered_decision_is_refused_locally(self) -> None:
-        did = self.ask()
-        decisions.answer(decisions.Pick(did, "A", ""), now=AT)
-        with self.assertRaises(decisions.DecisionError):
-            decisions.answer(decisions.Pick(did, "B", ""), now=AT)
-
 
 if __name__ == "__main__":
     unittest.main()

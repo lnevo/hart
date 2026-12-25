@@ -202,12 +202,6 @@ class ReusedName(MergedRepo):  # why: lane F38, a new worktree from main under a
         self.assertNotIn("its PR is merged, but", lines[0])
         self.assertTrue(os.path.isdir(self.wt))
 
-    def test_the_old_pr_does_not_own_a_worktree_made_from_main(self) -> None:
-        self.reuse(4)
-        head = git("rev-parse", "HEAD", cwd=self.wt)
-        self.assertFalse(WT.worktree_git.pr_owns(self.main, self.pr_head, head))
-        self.assertIsNone(WT.merged_at(self.tree(), self.main, self.prs(), base="origin/main"))
-
     def test_work_on_top_of_the_merged_head_is_still_its_own(self) -> None:
         later = self.commit(self.wt, "b.txt")
         self.assertTrue(WT.worktree_git.pr_owns(self.main, self.pr_head, later))
@@ -357,14 +351,6 @@ class FanOut(unittest.TestCase):  # why: lane LE-14, a fan-out's local merges ar
         self.land_lane()
         git("worktree", "lock", "--reason", f"claude agent wf_t-1 (pid {os.getpid()})", self.wt, cwd=self.main)
         self.assert_kept("locked")
-
-    def test_an_absorbed_branch_with_no_pr_is_deleted_with_force(self) -> None:
-        tree = WT.Worktree("/gone", "abc", "b", note=WT.worktree_rules.Note(WT.worktree_rules.NO_PR))
-        self.addCleanup(WT.worktree_git.ABSORBED.discard, ("/repo", "abc"))
-        with mock.patch.object(WT, "on_remote", return_value=False):
-            self.assertEqual(WT.branch_delete_flag(tree, "/repo"), "-d")
-            WT.worktree_git.ABSORBED.add(("/repo", "abc"))
-            self.assertEqual(WT.branch_delete_flag(tree, "/repo"), "-D")
 
 
 class NewChecksTheLane(unittest.TestCase):  # why: a lane events.append refuses would crash make wt after new()

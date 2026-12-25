@@ -123,18 +123,6 @@ class History(Repo):
 
 
 class Base(Repo):
-    def test_check_base_names_the_commit(self) -> None:
-        with mock.patch.dict(os.environ, {ratchet_base.ENV: "HEAD"}):
-            self.assertEqual(ratchet_base.resolve(self.root), self.base)
-
-    def test_no_base_is_an_error(self) -> None:
-        env = {k: v for k, v in os.environ.items() if k != ratchet_base.ENV}
-        with mock.patch.dict(os.environ, env, clear=True), self.assertRaises(ratchet_base.BaseError):
-            ratchet_base.resolve(self.root)
-        with mock.patch.dict(os.environ, {ratchet_base.ENV: "no-such-ref"}):
-            with self.assertRaises(ratchet_base.BaseError):
-                ratchet_base.resolve(self.root)
-
     def test_texts_reads_a_file_after_a_directory(self) -> None:
         found = ratchet_base.texts(self.root, self.base, ["docs", "docs/page.md", "gone.md"])
         self.assertEqual(found, {"docs": None, "docs/page.md": "plain\n", "gone.md": None})

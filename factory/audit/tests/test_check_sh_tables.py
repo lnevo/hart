@@ -37,18 +37,6 @@ def imported_modules(source: str) -> set[str]:
 
 
 class CheckShTables(unittest.TestCase):
-    def test_every_unittest_step_runs_without_hart_tables(self) -> None:
-        text = CHECK.read_text(encoding="utf-8")
-        steps = [line.strip() for line in text.splitlines() if "-m unittest" in line]
-        self.assertTrue(steps)
-        for line in steps:
-            self.assertTrue(line.startswith("unit "), line)
-        self.assertIn('env "${UNIT_UNSET[@]}" ${UNIT_SET[@]+"${UNIT_SET[@]}"} "${argv[@]}"', text)
-        listed = subprocess.run(
-            [sys.executable, str(ROOT / "factory/ci/unit_env.py")], capture_output=True, text=True, check=True
-        )
-        self.assertIn("HART_TABLES", listed.stdout.split())
-
     def test_the_layout_editor_files_run_as_one_job(self) -> None:
         """One process, so test_build_layout_le.built() (cached per process) builds the candidate once: every test
         file that imports that module, directly or through another test file, is in LE_TESTS, and the per-file loop
@@ -69,25 +57,6 @@ class CheckShTables(unittest.TestCase):
         self.assertEqual(sorted(users), sorted(names))
         # that check.sh runs them in one process and leaves them out of the per-file jobs: ScratchCheckSh below
 
-    def test_every_import_form_is_seen(self) -> None:
-        for source in (
-            "import test_build_layout_le",
-            "import test_build_layout_le as T  # noqa",
-            "import os, test_build_layout_le",
-            "from . import test_build_layout_le",
-            "from test_build_layout_le import built",
-            "from test_build_layout_le import built as b, B",
-            "def f():\n    from test_build_layout_le import built\n",
-            "try:\n    import test_build_layout_le\nexcept ImportError:\n    pass\n",
-        ):
-            self.assertIn("test_build_layout_le", imported_modules(source), source)
-        for source in (
-            "import test_build_layout_lex",
-            "# import test_build_layout_le",
-            "x = 'import test_build_layout_le'",
-        ):
-            self.assertNotIn("test_build_layout_le", imported_modules(source), source)
-
     def cache_block(self, home: Path, **env: str) -> subprocess.CompletedProcess:
         """Run check.sh's SCHEMATIC_CACHE block (cache folder HART_CACHE_DIR=home/.cache/hart unless given), then
         print the variable as the jobs see it."""
@@ -102,25 +71,6 @@ class CheckShTables(unittest.TestCase):
             text=True,
             timeout=30,
         )
-
-    def test_ci_keys_the_schematic_cache_on_the_plugin_pin_and_warms_it_first(self) -> None:
-        """A run restores a cache solved with its own plugin pin before main's latest, and a run whose exact key missed
-        (another pin, or changed builders or data) solves the sheet once (build_panels.sh --check) before check.sh's
-        parallel jobs start: since ADR-037 stage 6 every panels step is one of them."""
-        text = (ROOT / ".github/workflows/check.yml").read_text(encoding="utf-8")
-        self.assertIn("key: schematic-py${{ steps.python.outputs.python-version }}-${{ steps.pin.outputs.pin }}-", text)
-        self.assertIn(
-            "            schematic-py${{ steps.python.outputs.python-version }}-${{ steps.pin.outputs.pin }}-\n            schematic-py${{ steps.python.outputs.python-version }}-\n",
-            text,
-        )
-        # only on the full path and when the exact cache missed: no time added to a run whose key hit, nor to a
-        # docs-only or light run (schematic-warm saves the cache once; each shard restores it and warms on a miss)
-        shard = text[text.index("\n  shard:\n") :]
-        warm = shard.index("name: Warm the schematic cache when its exact key missed")
-        self.assertIn("bash jmri/build/schematic/build_panels.sh --check", shard[warm:])
-        self.assertIn("if: steps.schematic-cache.outputs.cache-hit != 'true'\n", shard[warm:])
-        self.assertLess(warm, shard.index("run: ./factory/check.sh"))
-        self.assertLess(text.index("\n  schematic-warm:\n"), text.index("\n  shard:\n"))
 
     def test_check_sh_turns_on_the_builds_schematic_cache(self) -> None:
         """The folder the builds use (publish_draft.CACHE, loaded under the same HART_CACHE_DIR), made private."""

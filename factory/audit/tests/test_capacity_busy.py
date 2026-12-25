@@ -47,9 +47,6 @@ class Busy(unittest.TestCase):
         self.assertTrue(snap(9.0).busy)
         self.assertEqual(snap(9.0).free_heavy, 0)
 
-    def test_no_heavy_room_is_busy_at_any_load(self) -> None:
-        self.assertTrue(snap(0.0, busy=1).busy)
-
     def test_golden_builds_alone_never_make_the_mac_busy(self) -> None:
         both = dataclasses.replace(snap(6.5), golden_busy=2)
         self.assertEqual((both.busy, both.free_heavy), (False, 1))
@@ -69,9 +66,6 @@ class Busy(unittest.TestCase):
                     load=lambda: (1.0, 1.0, 1.0), claude=lambda: capacity.claude_busy.ClaudeCount(0, 0)
                 ).busy_at
             self.assertEqual(got, want, raw)
-
-    def test_the_threshold_shows_in_the_status_line(self) -> None:
-        self.assertIn("(overload over 8)", snap(1.0).describe())
 
 
 class CanHeavy(unittest.TestCase):

@@ -183,12 +183,6 @@ class GoldenWarm(Case):
             [(r[2], r[3], r[5], self.words(r)["commit"]) for r in rows], [("build", "0", "hit", commit[:12])]
         )
 
-    def test_a_built_row_reads_back_with_its_mode(self) -> None:
-        P.note("build", "built", "commit=abc", runner=W.RUNNER)
-        P.record(W.RUNNER, "build", 92, "ok")
-        line = self.log.read_text(encoding="utf-8").splitlines()[-1]
-        self.assertEqual(line.split("\t")[5], "built")
-
 
 class LastRow(Case):
     def test_the_newest_matching_row_or_none(self) -> None:

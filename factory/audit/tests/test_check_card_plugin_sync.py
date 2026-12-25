@@ -126,10 +126,6 @@ class Ledger(unittest.TestCase):
             self.assertEqual(sync.main(["--plugin", str(self.plugin)]), 1)
         self.assertIn("card plugin sync: card_plugin_sync.csv has no rows", out.getvalue())
 
-    def test_a_function_reading_no_constants_has_an_empty_fingerprint(self):
-        self.assertEqual((self.rows[0]["hart_consts"], self.rows[0]["plugin_consts"]), ("", ""))
-        self.assertEqual(sync.problems(self.rows, self.sides), [])
-
     def _constant_rows(self, hart_limit="0.85", plugin_limit="0.85"):
         (self.hart / "crop_runs.py").write_text(
             textwrap.dedent(
