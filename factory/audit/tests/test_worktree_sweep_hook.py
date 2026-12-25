@@ -14,6 +14,7 @@ import sys
 import tempfile
 import time
 import unittest
+from datetime import datetime, timezone
 from unittest import mock
 from pathlib import Path
 from types import ModuleType
@@ -387,6 +388,23 @@ class SessionLineAtStart(unittest.TestCase):
         got = HOOK.clock_line()
         self.assertEqual(len(got), 1)
         self.assertRegex(got[0], r"^Now: [A-Z][a-z]{2} \d{4}-\d{2}-\d{2} \d{2}:\d{2} \S+$")
+
+    def test_every_prompt_gets_the_clock_line_alone(self) -> None:
+        done = subprocess.run(
+            [sys.executable, str(ROOT / ".claude/hooks/eta_nudge.py")],
+            input='{"prompt": "x"}',
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        self.assertEqual((done.returncode, done.stderr), (0, ""))
+        self.assertRegex(done.stdout, r"\ANow: [A-Z][a-z]{2} \d{4}-\d{2}-\d{2} \d{2}:\d{2} \S+\n\Z")
+        at = datetime(2026, 12, 14, 7, 7, tzinfo=timezone.utc)
+        nudge = _load("eta_nudge_clock_test", ROOT / ".claude/hooks/eta_nudge.py")
+        self.addCleanup(time.tzset)  # why: runs after patch.dict puts TZ back, so later tests see the real zone
+        with mock.patch.dict(os.environ, {"TZ": "America/New_York"}):
+            time.tzset()
+            self.assertEqual("Now: Mon 2026-12-14 02:07 EST", nudge.clock_line(at))
 
 
 class ReconcileAtSessionStart(unittest.TestCase):

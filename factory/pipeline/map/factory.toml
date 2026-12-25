@@ -898,8 +898,6 @@ path = "factory/agent/lanes.py"
 desc = "Project lanes from the PRs whose body starts 'Lane <id> of <slug>' (open = draft, in review, merged, with PR numbers) plus lanes that worktree or lane events of the last day start; the lead is the newer of the page's Lead line and the last coordinator event. Warns, for active projects, on open lanes with no coordinator, a coordinator whose Claude Code session (~/.claude/sessions, matched by the session id its takeover event logs, else by name) is not running, and a running lane with no ETA; project_idle.py adds the close-project warning for these and for in progress and watching pages. make takeover (tab title '<slug> lead' by tab_title.py; Lead line in place in a worktree; coordinator event, Next list, open lane PRs), make note (one ETA note per lane), and make note (the PROJECT check, a slug with a page in wiki/projects/, and ETA=+Nm resolved to a time). The one ETA reader (eta_at: HH:MM is its first time from an hour before the note on, 'Thu 14:00' the first such weekday, a date and time as given) and open_etas: each project's ETAs from the notes of the last day, a lane's ended by a merge or lane-done event naming it (a 'merged #N' note alone does not: the reconciler's lane event follows), or merged_lanes (every PR with its Lane line merged, by mergedAt or a merge event, and no ETA note since; from ~/.cache/hart/lanes/prs.json, which lanes.py status and make takeover write after each PR read); a project shows its own ETA while ahead, else its latest open lane ETA."
 links = [
   { to = "factory/agent/events.py", label = "coordinator and note events" },
-  { to = "factory/repo/orient.py", label = "lane lines" },
-  { to = "factory/agent/eta.py", label = "open_etas" },
   { to = "factory/agent/project_idle.py", label = "open pages, close warnings" },
 ]
 
@@ -1047,22 +1045,10 @@ label = "project_close.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/project_close.py"
-desc = "make close-project PROJECT=<slug>, in a worktree (lane S-L17): sets the page's Status line to done (a done line is kept as written), removes the Lead line under it, and logs a project done event, which ends every ETA of the project in lanes.open_etas. eta.late_lines also skips a project whose page's Status is done. A page not yet done closes only with a ## Retro section: What worked with a bullet, and What to fix with bullets that each name a lane id, a PR (#N) or none (owner, 2026-12-09; R42). Without one it prints a template and changes nothing."
+desc = "make close-project PROJECT=<slug>, in a worktree (lane S-L17): sets the page's Status line to done (a done line is kept as written), removes the Lead line under it, and logs a project done event, which ends every ETA of the project in lanes.open_etas. A page not yet done closes only with a ## Retro section: What worked with a bullet, and What to fix with bullets that each name a lane id, a PR (#N) or none (owner, 2026-12-09; R42). Without one it prints a template and changes nothing."
 links = [
   { to = "factory/agent/events.py", label = "project done event" },
   { to = "factory/agent/lanes.py", label = "open_etas ends the ETAs" },
-]
-
-[[node]]
-id = "factory/agent/eta.py"
-label = "eta.py"
-kind = "generator"
-status = "live"
-path = "factory/agent/eta.py"
-desc = "Rule R56, the dashboard's ETAs are always current (lane P-L42). make ready and make land post ETA=HH:MM or ETA=+Nm for the PR's lane (its body's Lane line) and, without ETA=, move that lane's or its project's passed shown ETA forward (now plus the typical land or ready time from the step-timings log, else 30 minutes), print one line and go on; only a bad ETA= stops the command. Reads the event log and the lane PR list lanes.py last saved (~/.cache/hart/lanes/prs.json), on disk only, so a merged lane's ETA is not moved. Also orient's one warning line per late project and the UserPromptSubmit reminder to the session on a project's Lead line, at most every 30 minutes per project (~/.cache/hart/eta-nudge)."
-links = [
-  { to = "factory/agent/events.py", label = "ETA notes" },
-  { to = "factory/repo/orient.py", label = "late lines" },
 ]
 
 [[node]]
@@ -1206,9 +1192,9 @@ label = "eta_nudge.py"
 kind = "generator"
 status = "live"
 path = ".claude/hooks/eta_nudge.py"
-desc = "UserPromptSubmit hook: first prints the clock line (clock_line, 'Now: Mon 2026-12-14 02:07 EST', local time), the session's only clock (owner D1214-67c2); Claude Code runs UserPromptSubmit on typed prompts and also on a scheduled task, a background subagent's report and a message from another session, and worktree_sweep.py prints the same line at session start. Then runs eta.py's reminder for this session (its name from CLAUDE_PID and ~/.claude/sessions); any error prints to stderr and lets the prompt through."
+desc = "UserPromptSubmit hook: first prints the clock line (clock_line, 'Now: Mon 2026-12-14 02:07 EST', local time), the session's only clock (owner D1214-67c2); Claude Code runs UserPromptSubmit on typed prompts and also on a scheduled task, a background subagent's report and a message from another session, and worktree_sweep.py imports clock_line for the same line at session start."
 links = [
-  { to = "factory/agent/eta.py", label = "imports" },
+  { to = ".claude/hooks/worktree_sweep.py", label = "clock_line, at session start" },
 ]
 
 [[node]]
@@ -1361,18 +1347,6 @@ path = "factory/agent/worktree_closed.py"
 desc = "The sweep's rule for a worktree whose PR closed unmerged (one gh call lists those PRs, git ls-remote reads origin): it goes when no merged or open PR has its branch, it is clean with nothing stopped part way, its branch is gone from origin and its commit is on a remote-tracking branch or at or behind refs/pull/<N>/head; otherwise it is kept and listed as needing a look, or waits when GitHub or origin cannot be read."
 
 [[node]]
-id = "factory/agent/closed_branches.py"
-label = "closed_branches.py"
-kind = "generator"
-status = "live"
-path = "factory/agent/closed_branches.py"
-desc = "Report only, it deletes nothing: origin branches under agent/ (git ls-remote) with a PR closed unmerged, no open PR and no worktree here. Each is 'safe to delete' when its head is a closed PR's refs/pull/<N>/head or behind one, since GitHub keeps that ref; otherwise it is kept ('commits on no PR ref', or 'not fetched here' when the commits cannot be compared). The worktree sweep judges branches a worktree holds. The run saves the list to closed-branches.json in the shared cache; --summary prints make orient's one count line from it and reads origin and GitHub again only when it is over 6 hours old."
-links = [
-  { to = "factory/agent/worktree_closed.py", label = "closed_by_branch" },
-  { to = "factory/repo/orient.py", label = "closed-PR branches line" },
-]
-
-[[node]]
 id = "factory/repo/orient.py"
 label = "orient.py"
 kind = "generator"
@@ -1400,20 +1374,9 @@ label = "orient_claims.py"
 kind = "generator"
 status = "live"
 path = "factory/repo/orient_claims.py"
-desc = "orient.py's claim and unclaim writes to a project page, the page lookup, and the active pages' Dashboard links that scores.json does not list."
+desc = "orient.py's claim and unclaim writes to a project page and the page lookup."
 links = [
   { to = "factory/repo/orient.py", label = "re-exported" },
-]
-
-[[node]]
-id = "factory/repo/orient_branches.py"
-label = "orient_branches.py"
-kind = "generator"
-status = "live"
-path = "factory/repo/orient_branches.py"
-desc = "Lane LE-16: make orient's lines for pushed lane branches (origin/agent/claude/*, as the last fetch left them) that no worktree here holds and that have commits not on origin/main, after a sweep removed the worktree or a lane ran on another machine: branch, commits ahead, last commit, open PR (full view), newest first, 10 at most. A landed branch is left out; a git failure is one line."
-links = [
-  { to = "factory/repo/orient.py", label = "lane branches with no worktree" },
 ]
 
 [[node]]
@@ -1584,7 +1547,7 @@ label = "owner_notify.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/owner_notify.py"
-desc = "Owner alarms (lane P-L29, then decision 5 of housekeeping-rest, HK-L5): nothing goes to GitHub; the Owner notices issue and its workflow are retired. check (make housekeeping, hourly; DRY=1 names them only) raises three alarms, each once per key as a `notice` event: main's check failed twice in a row (gh run list, cancelled runs skipped; once per streak), the status portal stale (the minute build's stamp ~/.cache/hart/status/last-build.json, which after_build writes, older than 10 minutes on two readings 10 minutes apart: one stale reading can be a Mac wake), and a worktree the sweep kept over 24 hours (worktrees_kept, from the sweep report housekeeping saved within the last 3 hours; key worktree-kept:<folder>:<since>; the text names the folder, never a local path). hook, run by the owner_questions UserPromptSubmit hook, shows each alarm raised in the last day once per session as plain lines. Guard repeats are not alarms; a lane past its ETA goes to its coordinator through eta.py's nudge; an owner question is asked by decisions.py's hook. A fourth alarm, pr-unlanded:<N>, is raised by pr_unlanded.py sweep at session start; still_holds drops it through pr_owner.still_unlanded (a land result or a later open-PR list, no GitHub call)."
+desc = "Owner alarms (lane P-L29, then decision 5 of housekeeping-rest, HK-L5): nothing goes to GitHub; the Owner notices issue and its workflow are retired. check (make housekeeping, hourly; DRY=1 names them only) raises three alarms, each once per key as a `notice` event: main's check failed twice in a row (gh run list, cancelled runs skipped; once per streak), the status portal stale (the minute build's stamp ~/.cache/hart/status/last-build.json, which after_build writes, older than 10 minutes on two readings 10 minutes apart: one stale reading can be a Mac wake), and a worktree the sweep kept over 24 hours (worktrees_kept, from the sweep report housekeeping saved within the last 3 hours; key worktree-kept:<folder>:<since>; the text names the folder, never a local path). hook, run by the owner_questions UserPromptSubmit hook, shows each alarm raised in the last day once per session as plain lines. Guard repeats are not alarms; an owner question is asked by decisions.py's hook. A fourth alarm, pr-unlanded:<N>, is raised by pr_unlanded.py sweep at session start; still_holds drops it through pr_owner.still_unlanded (a land result or a later open-PR list, no GitHub call)."
 links = [
   { to = "factory/agent/events.py", label = "notice events" },
 ]

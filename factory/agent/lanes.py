@@ -162,7 +162,7 @@ def status_lines(snap: Snapshot, limit: int | None = None) -> list[str]:
         room, total = max(0, limit - 2), len(out) + len(warnings)  # why: the heading and the "and N more" line count
         warnings = warnings[:room]
         kept = out[: room - len(warnings)]
-        out = [*kept, f"  and {total - len(kept) - len(warnings)} more: make orient"]
+        out = [*kept, f"  and {total - len(kept) - len(warnings)} more: python3 factory/agent/lanes.py status"]
     body = out + warnings
     return ["Lanes (from the PRs' Lane lines):", *body] if body else []
 

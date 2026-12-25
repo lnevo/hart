@@ -20,7 +20,6 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent", "factory/repo")
-import eta  # noqa: E402
 import events  # noqa: E402
 import lanes  # noqa: E402
 import project_close  # noqa: E402
@@ -229,16 +228,6 @@ class DoneProjectEtas(unittest.TestCase):
     def test_a_done_event_ends_the_project_and_lane_etas(self) -> None:
         evs = [note("09:19"), note("10:00", "P-L1"), ev("project", 100, project="process-reset", status="done")]
         self.assertEqual({}, lanes.open_etas(evs, NOW, {}))
-        self.assertEqual([], eta.late_lines(NOW, evs))
-
-    def test_an_eta_noted_after_the_done_event_still_counts(self) -> None:
-        evs = [ev("project", 300, project="process-reset", status="done"), note("09:19")]
-        self.assertEqual(1, len(eta.late_lines(NOW, evs)))
-
-    def test_orient_skips_a_project_whose_page_is_done(self) -> None:
-        evs = [note("09:19")]
-        self.assertIn("process-reset: ETA passed (project 09:19)", eta.late_lines(NOW, evs)[0])
-        self.assertEqual([], eta.late_lines(NOW, evs, done={"process-reset"}))
 
     def test_done_slugs_reads_each_pages_status(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
