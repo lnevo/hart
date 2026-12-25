@@ -81,7 +81,7 @@ GROUPS = {
 PANELS = {
     "USS CTC": "The lever machine, a Panel Editor screen.",
     "HART Railroad": "The track diagram, a Layout Editor panel.",
-    "Staging Level": "The staging level alone, a copy of the track diagram; hidden when the file loads.",
+    "Staging Level": "The lower level alone, a copy of the track diagram; hidden when the file loads.",
     "Main Level": "The main level alone, a copy of the track diagram; hidden when the file loads.",
     "Upper Level": "The upper level alone, a copy of the track diagram; hidden when the file loads.",
     "Dispatcher System": "A Layout Editor panel drawn by the Dispatcher System package.",

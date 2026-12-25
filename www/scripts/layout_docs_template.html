@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Layout documentation — HART</title>
-  <meta name="description" content="Wiring and layout documentation for the staging level and helix: power districts, track sections, detection, turnouts, reversing sections and radio nodes.">
+  <meta name="description" content="Wiring and layout documentation for the lower level and helix: power districts, track sections, detection, turnouts, reversing sections and radio nodes.">
   <link rel="stylesheet" href="../css/ops.css">
   <script src="../js/theme.js"></script>
   <style>
@@ -35,7 +35,7 @@
   <main>
     <div class="page-head">
       <h1>Layout documentation</h1>
-      <p class="section-note">How the staging level and the helix are wired: power districts, track sections and detection, turnouts and crossovers, the reversing sections, and the link to the computer. The two upper levels are still being built.</p>
+      <p class="section-note">How the lower level and the helix are wired: power districts, track sections and detection, turnouts and crossovers, the reversing sections, and the link to the computer. The two upper levels are still being built.</p>
       <nav class="jump" id="page-jump" aria-label="On this page">
         <p class="jump-label">On this page</p>
         <ul>
@@ -56,7 +56,7 @@
 
     <article class="explainer prose">
       <h2 id="overview">Overview</h2>
-      <p>The layout has three levels joined by a two-track helix. The lowest, the staging level, is finished, wired and used for operating sessions. Everything on this page is on the staging level and the helix.</p>
+      <p>The layout has three levels joined by a two-track helix. The lower level, at the bottom, is finished, wired and used for operating sessions. Everything on this page is on the lower level and the helix.</p>
       <p>The layout runs on DCC. The main parts of the electrical system are:</p>
       <ul>
         <li>a TCS CS-105 command station and a TCS B-106 booster;</li>
@@ -69,7 +69,7 @@
 
       <figure class="plan" id="fig-p1">
         <a href="../assets/behind/layout-docs/drawings/P1-staging-plan.svg"><img width="1000" height="352" src="../assets/behind/layout-docs/drawings/P1-staging-plan.svg" alt="Track diagram of the staging level with labels for the main line, the two reversing sections, the passing siding, the yard, the yard lead and the engine storage tracks." loading="lazy"></a>
-        <figcaption>Plan P1: the staging level, not to scale. Switch numbers match the fascia. The <a href="#section-list">section list</a> has the same track drawn to scale.</figcaption>
+        <figcaption>Plan P1: the lower level, not to scale. Switch numbers match the fascia. The <a href="#section-list">section list</a> has the same track drawn to scale.</figcaption>
       </figure>
       <p>The drawings on this page use short labels. This table matches them to the names on the layout, the panels and the <a href="wiring.html">wiring viewer</a>.</p>
       <div class="table-wrap">
@@ -114,7 +114,7 @@
       <p>The six power districts are split again into {{SECTION_COUNT}} sections. Each section has gaps in both rails at both ends and its own pair of feeders from the district bus (drawing D2). To find a fault, one section's feeders can be disconnected at its terminal strip. The <a href="#section-list">section list</a> has every one.</p>
       <figure class="drawing" id="fig-d2">
         <a href="../assets/behind/layout-docs/drawings/D2-propulsion-sections.svg"><img width="920" height="376" src="../assets/behind/layout-docs/drawings/D2-propulsion-sections.svg" alt="Drawing D2: the district bus feeding a DNCT2B detector's rail input; its two outputs feeding the feeders of two sections, each gapped in both rails at both ends; and the DNCT2B's network cable to a DNCTA and the LCOS client node." loading="lazy"></a>
-        <figcaption>Drawing D2: a typical section. Every section on the staging level and the helix is wired this way.</figcaption>
+        <figcaption>Drawing D2: a typical section. Every section on the lower level and the helix is wired this way.</figcaption>
       </figure>
       <div class="photo-row">
         <figure class="photo" id="photo-bus">
@@ -152,13 +152,13 @@
           <figcaption>A DNCT2B detector: rail input from the bus, two outputs to the track, and the network cable to its DNCTA.</figcaption>
         </figure>
         <figure class="photo" id="photo-occ">
-          <a href="../assets/behind/layout-docs/photos/occupancy-panel.png"><img width="787" height="305" data-webp-widths="360,640" data-sizes="(max-width: 40rem) calc(100vw - 4rem), 20rem" src="../assets/behind/layout-docs/photos/occupancy-panel.png" alt="Part of the dispatcher panel for the west end of the staging level, with occupied sections shown in red." loading="lazy"></a>
+          <a href="../assets/behind/layout-docs/photos/occupancy-panel.png"><img width="787" height="305" data-webp-widths="360,640" data-sizes="(max-width: 40rem) calc(100vw - 4rem), 20rem" src="../assets/behind/layout-docs/photos/occupancy-panel.png" alt="Part of the dispatcher panel for the west end of the lower level, with occupied sections shown in red." loading="lazy"></a>
           <figcaption>The dispatcher panel, with occupied sections in red.</figcaption>
         </figure>
       </div>
 
       <h2 id="turnouts">Turnouts and crossovers</h2>
-      <p>Every turnout on the staging level is a Peco turnout with a powered frog, thrown by an MTB MP4 slow-motion switch machine under the layout. The MP4 has two built-in SPDT contacts that move with the points (drawing D3):</p>
+      <p>Every turnout on the lower level is a Peco turnout with a powered frog, thrown by an MTB MP4 slow-motion switch machine under the layout. The MP4 has two built-in SPDT contacts that move with the points (drawing D3):</p>
       <ul>
         <li>Contact 1 powers the frog. It connects the frog to whichever stock rail the points are against, so the frog always has the right polarity. Both frog rails are gapped past the frog.</li>
         <li>Contact 2 reports which way the turnout is set.</li>
@@ -212,7 +212,7 @@
         </figure>
         <figure class="photo" id="photo-turnouts">
           <a href="../assets/behind/layout-docs/photos/staging-turnouts.jpg"><img width="672" height="896" data-webp-widths="360,640" data-sizes="(max-width: 40rem) calc(100vw - 4rem), 20rem" src="../assets/behind/layout-docs/photos/staging-turnouts.jpg" alt="Peco turnouts on cork roadbed." loading="lazy"></a>
-          <figcaption>Peco turnouts on the staging level.</figcaption>
+          <figcaption>Peco turnouts on the lower level.</figcaption>
         </figure>
       </div>
 
@@ -331,9 +331,9 @@ TX -&gt; track/sensor/1368 INACTIVE</pre>
       <h2 id="section-list">Section list</h2>
       <figure class="small" id="fig-p0">
         <a href="../assets/behind/layout-docs/drawings/P0-staging-to-scale.svg"><img width="600" height="684" src="../assets/behind/layout-docs/drawings/P0-staging-to-scale.svg" alt="To-scale track plan of the staging level, with switch numbers and a 100 cm scale bar." loading="lazy"></a>
-        <figcaption>Plan P0: the staging level to scale. Switch numbers match plan P1. Scale bar 100 cm.</figcaption>
+        <figcaption>Plan P0: the lower level to scale. Switch numbers match plan P1. Scale bar 100 cm.</figcaption>
       </figure>
-      <p>Every detected section on the staging level and the helix, wired as in drawing D2. "Node · ch" is the LCOS node and detector channel. Lengths marked ≈ are estimates.</p>
+      <p>Every detected section on the lower level and the helix, wired as in drawing D2. "Node · ch" is the LCOS node and detector channel. Lengths marked ≈ are estimates.</p>
       {{SECTIONS_TABLE}}
 
       <h2 id="parts">Parts</h2>

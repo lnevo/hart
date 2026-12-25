@@ -1,12 +1,12 @@
-# Lower-deck lighting plan (Rev. 3, 21 Dec 2026)
+# HART lower level lighting plan (Rev. 3, 21 Dec 2026)
 
-Pittsburgh & Chartiers Valley Division. Made with Astra. This file holds the text and tables of the 7-page source PDF. The PDF is not in the repo: it names the WLED factory password and the owner's first name, and the repo has no tool to redact a PDF. The owner keeps it; it carries the diagrams (controller and run layout, wiring, peninsula plan view).
+HART. Made with Astra. This file holds the text and tables of the 7-page source PDF. The PDF is not in the repo: it names the WLED factory password and the owner's first name, and the repo has no tool to redact a PDF. The owner keeps it; it carries the diagrams (controller and run layout, wiring, peninsula plan view).
 
-Redacted from the PDF: the WLED factory password and the broker address. The controllers and the broker hold them. The PDF named the controllers pcv-ll-*, with a pcv topic prefix; they are now hart-lower-north and hart-lower-south, topic prefix hart (D1222-8977).
+Redacted from the PDF: the WLED factory password and the broker address. The controllers and the broker hold them. The PDF used older controller names and topic prefix; they are now hart-lower-north and hart-lower-south, topic prefix hart (D1222-8977).
 
 ## 1. Summary
 
-Final two-controller design for dimmable, color-tunable lower-deck task lighting.
+Final two-controller design for dimmable, color-tunable task lighting on the lower level.
 
 | Item | Value |
 |------|-------|
@@ -156,7 +156,7 @@ Branches on one controller share brightness, color and CCT. Use WLED Sync Interf
 
 Use the railroad Wi-Fi and a local MQTT broker for individual zones or synchronized lighting scenes.
 
-How control flows: PC&V applications (JMRI / layout software, automation / MQTT client) publish to the local MQTT broker (the existing broker if available, TCP port 1883). The WLED controllers C1 North and C2 South (Wi-Fi, 1 PWM zone each) connect to it.
+How control flows: HART applications (JMRI / layout software, automation / MQTT client) publish to the local MQTT broker (the existing broker if available, TCP port 1883). The WLED controllers C1 North and C2 South (Wi-Fi, 1 PWM zone each) connect to it.
 
 A publisher sends commands by topic. Both controllers maintain connections to the same broker and subscribe to their unique device topic and optional common group topic. Status returns to the broker.
 

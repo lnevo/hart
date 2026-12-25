@@ -109,7 +109,7 @@ visitor-room,18 by 21 foot corner of the basement,/build/,visitor-size,site-buil
 visitor-area,about 280 square feet of layout,/build/,visitor-size,site-build,Page does not list source yet: /build/.
 build-helix-turns,about three and a half turns,/build/,modeller-build,site-build,Page does not list source yet: /build/.
 build-helix-loops,four inches between loops,/build/,modeller-build,site-build,Page does not list source yet: /build/.
-build-main-height,The main level sits 15 inches above staging,/build/;/ai/construction.html,modeller-build,site-build,"Page does not list source yet: /build/, /ai/construction.html."
+build-main-height,The main level sits 15 inches above the lower level,/build/;/ai/construction.html,modeller-build,site-build,"Page does not list source yet: /build/, /ai/construction.html."
 crew-first-primer,First session? Read the New Operator Primer first.,/crew/,crew-first,site-crew,Page does not list source yet: /crew/.
 crew-first-sheet,Start with your crew sheet.,/operators/cards/,crew-first,site-cards,"The page cites itself. /briefing/ says ""you get a crew sheet for your job"" only in its <noscript> copy, which the scorer does not read."
 crew-first-home,"Read the primer, car cards and station maps before a first session.",/,crew-first,site-home,Page does not list source yet: /.
