@@ -352,6 +352,12 @@ class TheRepo(unittest.TestCase):
                 D.DevicesError, "the header is column,file,description", D.read_dictionary, Path(d) / "x.csv"
             )
 
+    def test_the_switch_dictionary_names_the_columns_in_order(self) -> None:
+        with (ROOT / "jmri/layouts/hart/data/switches.columns.csv").open(newline="", encoding="utf-8") as fh:
+            names = [r["column"] for r in csv.DictReader(fh)]
+        with (ROOT / "jmri/layouts/hart/data/switches.csv").open(newline="", encoding="utf-8") as fh:
+            self.assertEqual(names, next(csv.reader(fh)))
+
     def test_a_switch_area_is_an_lcos_node_area(self) -> None:
         """switches.csv's area refers to lcos_nodes.csv's: every area used is there, and one that is not fails."""
         data = ROOT / "jmri/layouts/hart/data"

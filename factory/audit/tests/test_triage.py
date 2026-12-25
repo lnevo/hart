@@ -130,6 +130,13 @@ class Verdicts(StubPath):
         result = triage.verify(finding("STUB-CWD"), HEAD, timeout=20, tree=tree)
         self.assertEqual(Path(result.text.split("cwd ", 1)[1]).resolve(), tree.resolve())
 
+    def test_timeout_kills_the_run(self) -> None:
+        began = time.monotonic()
+        result = triage.verify(finding("STUB-SLEEP"), HEAD, timeout=1)
+        self.assertLess(time.monotonic() - began, 10)
+        self.assertEqual(result.verdict, triage.NOT_VERIFIED)
+        self.assertIn("timed out after 1 s", result.reason)
+
     def test_the_prompt_names_the_branch_the_sha_and_the_answer_form(self) -> None:
         prompt = triage.prompt_for(finding("summary text"), HEAD)
         for part in (

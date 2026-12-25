@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -121,6 +122,12 @@ class LaneLine(unittest.TestCase):
         ):
             self.assertEqual(lanes.pr_lane(pr(1, body)), want, body)
         self.assertIsNone(lanes.pr_lane(pr(1, "Lane-based routing of unowned")))
+
+    def test_every_lane_id_is_a_plain_lane_for_the_event_log(self) -> None:
+        # why: events.LANE_ID checks a stored lane name and also takes names make note logs (1-L4, guard-fp)
+        for lid in ("U-fix-forward", "U-growth-test-push", "P-L2b", "U-2004", "G6b"):
+            self.assertTrue(re.fullmatch(lanes.ID, lid), lid)
+            self.assertTrue(lanes.LANE_ID.match(lid), lid)
 
     def test_the_slug_and_the_page_path_forms(self) -> None:
         self.assertEqual(lanes.pr_lane(pr(1, "Lane P-L28 of process-reset\n\nBody")), ("process-reset", "P-L28"))
@@ -295,6 +302,9 @@ class States(unittest.TestCase):
         line = lanes.late_line(p, NOW)
         self.assertIn('"Lane <id> of unowned"', line)
         self.assertNotIn("wiki/projects/unowned.md", line)
+
+    def test_make_wt_takes_project_unowned(self) -> None:
+        self.assertEqual(lanes.main(["known", "unowned"]), 0)
 
     def test_a_merge_event_leaves_a_lane_the_pr_list_shows(self) -> None:
         prs = [pr(41, "Lane S8 of code-sweep")]

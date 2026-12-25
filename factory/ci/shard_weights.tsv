@@ -68,6 +68,7 @@ unit-guards test_check_docs_only	6
 unit-guards test_check_fleet_gallery	0
 unit-guards test_check_hartlib_not_installed	0
 unit-guards test_check_json	0
+unit-guards test_check_json_rules	0
 unit-guards test_check_locos	0
 unit-guards test_check_mypy	2
 unit-guards test_check_operations_settings	0
@@ -96,6 +97,7 @@ unit-guards test_decisions_pick	0
 unit-guards test_dependabot_config	0
 unit-guards test_docs_index	0
 unit-guards test_events_project	0
+unit-guards test_factory_paths	0
 unit-guards test_film_common	0
 unit-guards test_film_compose	0
 unit-guards test_films_cli	0
@@ -126,6 +128,7 @@ unit-guards test_guards_subagent	2
 unit-guards test_guards_takeover	2
 unit-guards test_guards_yardmaster	2
 unit-guards test_handoff	1
+unit-guards test_hart_hosts	0
 unit-guards test_hart_tables_writers	2
 unit-guards test_helix_stl_index	0
 unit-guards test_holds	1

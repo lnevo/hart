@@ -356,6 +356,11 @@ class Queue(unittest.TestCase):
         self.assertTrue((self.base / "queue" / "launched" / "01-a.json").exists())
         self.assertEqual(launch_log.parse(lines[-1]).name, "a")
 
+    def test_a_launcher_that_exits_0_within_the_wait_is_logged_as_launched(self):
+        d, lines = self.tick_with("pass")
+        self.assertEqual(d.action, api_pace.LAUNCH)
+        self.assertEqual(launch_log.parse(lines[-1]).pool, "api")
+
     def test_a_hand_launch_is_refused_while_another_job_runs_but_not_for_its_own_queue_file(self):
         now = datetime.now().astimezone()
         for running in ("j1", "j2"):

@@ -76,6 +76,12 @@ class RepoTests(unittest.TestCase):
         with (data / "loco_queue.csv").open(newline="", encoding="utf-8") as fh:  # bin/cars cards: the same queue
             self.assertEqual([q["roster_id"] for q in csv.DictReader(fh) if not q["card_printed"]], [])
 
+    def test_the_master_is_keyed_on_roster_id(self) -> None:
+        with (ROOT / "ops/hart-ops/data/locos.columns.csv").open(newline="", encoding="utf-8") as fh:
+            keys = [r["column"] for r in csv.DictReader(fh) if r["key"] == "yes"]
+        self.assertEqual(keys, ["roster_id"])
+        self.assertEqual((locos.loco_roster_id("CSX", "2121"), locos.ops_id("CSX", "2121")), ("CSX 2121", "CSX2121"))
+
     def test_each_system_formats_the_roster_id(self) -> None:
         self.assertEqual(
             [locos.cats_engine(v) for v in ("PRC 4678", "NWR 06", " CR 1993 ", "")], ["4678", "06", "1993", ""]

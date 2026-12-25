@@ -119,6 +119,11 @@ class Preview(unittest.TestCase):
             self.assertEqual(PD.page_prefs().path.read_text(), prefs)
             self.assertEqual((PD.OUT / "schematic-system-draft.svg").read_text(), target)
 
+    def test_graphs_are_in_the_repo(self) -> None:
+        for graph, _ in PD.INPUTS:
+            self.assertTrue((PD.GRAPHS / graph).is_file(), graph)
+        self.assertTrue(PD.GRAPHS.is_relative_to(PD.REPO))
+
 
 class Calls(unittest.TestCase):
     def test_an_unknown_option_publishes_nothing(self) -> None:
@@ -192,6 +197,11 @@ class SignalsCheck(unittest.TestCase):
         plain = dict(u="S", up="B", v="T", vp="A")
         self.assertEqual(self.bs.leg_problems(row, plain), [])
         self.assertRegex(self.bs.leg_problems(dict(row, leg="B"), plain)[0], "is no loop")
+
+    def test_the_committed_loop_masts_name_their_legs(self) -> None:
+        rows = PD.layer_files.read("signals", "main_upper")["signals"]
+        legs = {r["mast"]: r.get("leg") for r in rows if r["_edge"] == "e33"}
+        self.assertEqual(legs, {"A83": "C", "A84": "B", "108LA": "B", "108LB": "C"})
 
     def test_skips_without_the_plugin(self) -> None:
         self.assertEqual(self.without_plugin(), 0)
@@ -301,6 +311,13 @@ class SignalsCheck(unittest.TestCase):
         self.assertIn("signals.json, which this script writes", str(e.exception))
         self.assertIn("git checkout --", str(e.exception))
         self.assertIsInstance(e.exception.__cause__, ValueError)
+
+    def test_written_from_the_staging_masts(self) -> None:
+        masts = self.bs.sdm.load_signal_masts()
+        self.assertEqual(len(masts), 30)
+        got = PD.layer_files.read("signals", "staging", self.bs.pd.DATA)
+        self.assertEqual(got["signals"], self.bs.sdm.signal_rows(masts))
+        self.assertEqual((got["source"], got["unplaced"]), (self.bs.sdm.SIGNALS_SOURCE, []))
 
     def test_a_run_not_in_the_plan_fails(self) -> None:
         masts = self.bs.sdm.load_signal_masts()

@@ -515,6 +515,10 @@ class Cli(unittest.TestCase):
             self.assertEqual(remote.call_count, 1)
             self.assertIn("windows: 2 of 2", out.getvalue())
 
+    def test_can_exits_one_on_hold(self) -> None:
+        with mock.patch.object(capacity, "snapshot", return_value=snap(load1=8.0)):
+            self.assertEqual(capacity.main(["--can", "edit"], io.StringIO()), capacity.EXIT_HOLD)
+
     def test_heavy_without_a_command_is_a_usage_error(self) -> None:
         self.assertEqual(capacity.main(["heavy", "--"]), capacity.EXIT_USAGE)
 

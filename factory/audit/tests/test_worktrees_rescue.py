@@ -175,6 +175,10 @@ class Rescue(Merged):
         self.assertTrue(lines[0].startswith(f"kept {self.wt} ({BRANCH}): its ignored files could not be read:"), lines)
         self.assertEqual([(e["action"], e["reason"]) for e in report], [("kept", "ignored")])
 
+    def test_a_folder_read_error_at_removal_keeps_it(self) -> None:
+        with mock.patch.object(worktree_git, "ignored_files", side_effect=FileNotFoundError("gone mid-sweep")):
+            self.assertEqual(worktree_git.ignored_why(self.wt), "its ignored files could not be read: gone mid-sweep")
+
     def test_a_taken_rescue_ref_gets_a_stamped_one(self) -> None:
         sh("git", "update-ref", "refs/rescue/hk-x", "HEAD", cwd=self.main)
         self.leave_changes()

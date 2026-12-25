@@ -188,6 +188,25 @@ class Problems(unittest.TestCase):
                 with self.subTest(path=path, name=name):
                     self.assertTrue(why.strip())
 
+    def test_the_moved_readers_are_not_allowed(self):
+        """naming-layers step 6 moved these onto hartlib; none may name a data file again."""
+        for path in (
+            "jmri/layouts/hart/scripts/layout_facts.py",
+            "docs/wiring/scripts/write_inventory.py",
+            "jmri/scripts/check_hart_phase02.py",
+            "jmri/build/schematic/mast_rule.py",
+            # data review R7b moved these onto hartops.operations' readers and paths
+            "ops/hart-ops/bin/check_train_symbols.py",
+            "www/scripts/check_fleet_gallery.py",
+            "ops/hart-ops/bin/check_locos.py",
+            "cats/scripts/build_hart_trains.py",
+            "ops/hart-ops/publications/crew_master.py",
+        ):
+            with self.subTest(path):
+                self.assertNotIn(path, CDR.ALLOWED)
+        self.assertEqual(set(CDR.ALLOWED["jmri/layouts/hart/scripts/speedmatch/analyze.py"]), {"block_lengths.csv"})
+        self.assertEqual(set(CDR.ALLOWED["jmri/build/schematic/build_main_route.py"]), {"main.json", "staging.json"})
+
 
 class TheJobAlsoRunsDevicesOnePathOnTests(unittest.TestCase):
     def run_main(self, one_path: list[str]) -> tuple[int, str]:
