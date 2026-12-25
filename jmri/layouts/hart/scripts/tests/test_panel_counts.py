@@ -96,7 +96,7 @@ class AuditReader(Files):
 
 class FirstUse(Files):
     """The audit reads the counts file on first use, not on import: a broken file stops the audit with
-    PanelCountsError naming the file, and the counts are read once."""
+    PanelCountsError naming the file."""
 
     def setUp(self) -> None:
         panel_counts.cache_clear()

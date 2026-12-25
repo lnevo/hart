@@ -485,6 +485,28 @@ class PanelStatus(unittest.TestCase):
             listener.propertyChange(jf._ValueEvent(name, None, None, to))
         jf.fire_timers()
 
+    def count_scans(self):
+        scans = []
+        real = self.layout.turnouts.getNamedBeanSet
+
+        def counted():
+            scans.append(1)
+            return real()
+
+        self.layout.turnouts.getNamedBeanSet = counted
+        return scans
+
+    def test_a_turnout_event_does_not_rescan_every_turnout(self) -> None:
+        self.boot()
+        self.assertEqual(self.head().appearance, jf.SignalHead.GREEN)
+        scans = self.count_scans()
+        self.turnout_event("M2T308", "KnownState")
+        self.assertEqual(self.head().appearance, jf.SignalHead.GREEN)
+        self.layout.turnouts.getTurnout("M2T309").mode = T.DIRECT
+        self.turnout_event("M2T309", "FeedbackMode")
+        self.assertEqual(self.head().appearance, jf.SignalHead.YELLOW)
+        self.assertEqual(scans, [])
+
     def test_a_turnout_event_still_follows_mode_and_sensor_changes(self) -> None:
         self.boot()
         for sn in PLANTS[1:]:

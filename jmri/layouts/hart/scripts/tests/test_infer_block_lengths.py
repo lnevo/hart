@@ -121,6 +121,10 @@ class RecordedRuns(unittest.TestCase):
 class PassOptions(unittest.TestCase):
     PINS = {"Switch 5": 0.0, "Switch 15": 1000.0}
 
+    def test_an_unknown_keyword_is_refused(self):
+        with self.assertRaises(TypeError):
+            m.pass_centres([], "loop2", self.PINS, form="Switch 5")
+
     def test_the_ends_take_the_bs_prefix_and_must_be_pins(self):
         with self.assertRaisesRegex(ValueError, "the pass never lit BS Switch 5"):
             m.pass_centres([], "loop2", self.PINS, frm="BS Switch 5", to="BS Switch 15")

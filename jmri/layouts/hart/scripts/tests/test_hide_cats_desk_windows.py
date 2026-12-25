@@ -502,6 +502,24 @@ class NoCatsWindows(unittest.TestCase):
         self.assertEqual([ms for _, ms in desk.delayed], [500])
         self.assertEqual(desk.script["_state"]["tries"], 1)
 
+    def test_a_java_exception_in_a_panel_escapes_and_stops_the_retries(self):
+        """Fault, not fixed here: `except Exception` in _pass does not catch a Java exception in
+        Jython, so it leaves _pass on the GUI thread before the next pass is scheduled."""
+        desk = cats_desk()
+        desk.space = None
+        desk.load(self)
+        desk.space, desk.space_error = JPanel(), JavaException("IllegalStateException")
+        with self.assertRaises(JavaException):
+            desk.tick()
+        self.assertEqual(desk.delayed, [])
+
+    def test_a_java_exception_at_load_escapes_the_script(self):
+        """Fault, not fixed here: the script's last `except Exception` does not catch it either."""
+        desk = Desk(command=CATS)
+        desk.props = types.SimpleNamespace(get=mock.Mock(side_effect=JavaException("SecurityException")))
+        with self.assertRaises(JavaException):
+            desk.load(self)
+
 
 class Chrome(unittest.TestCase):
     """Help and Quit on the CTC Panel button strip; nothing on the Dispatcher Panel."""

@@ -473,6 +473,16 @@ class Worker(unittest.TestCase):
         self.assertEqual([r["id"] for r in self.jmri.replies], ["e3"])
         self.assertEqual(Queue.made[0].items, [batch("never")])
 
+    def test_ready_still_shows_the_version_after_the_thread_has_ended(self):
+        """Fault, not fixed here: STS reads READY to know the script listens; a dead thread leaves it set."""
+        self.jmri.fetch_error = JavaError("OutOfMemoryError")
+        self.request.setValue(batch("e4"))
+        with self.assertRaises(JavaError):
+            Thread.made[0].target()
+        self.assertEqual(self.jmri.memories.getMemory(sync.READY).getValue(), sync.VERSION)
+        self.request.setValue(batch("later"))  # still accepted, never answered
+        self.assertEqual(Queue.made[0].items, [batch("later")])
+
     # --- the script run a second time (JMRI reloads it) --------------------------------
 
     def test_a_second_start_swaps_the_listener_and_keeps_other_listeners(self):
