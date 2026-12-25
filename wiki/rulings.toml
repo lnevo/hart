@@ -8,7 +8,7 @@
 #
 # Row: id, date, kind (safety | owner), text (one plain sentence or two), scope ("all" on safety rows and R21; "session"
 # for the session's own work; or a list of globs, each matching tracked files of one domain in
-# factory/pipeline/map/domains.toml), enforcer (a list of
+# wiki/platform.md), enforcer (a list of
 # "hook:<file>:<rule>", "check:<checks.toml step>", "test:<path>::<class or test>[::<test>]", "tool:<path>", or
 # "judgment" with `why`; keep only what stops the act, at most two tests), motive (a PR, an incident or "owner"), and
 # optionally adr, gap, superseded_by, state = "dormant" and carried_by. Ids are never renumbered or reused.
