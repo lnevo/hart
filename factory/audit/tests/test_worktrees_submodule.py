@@ -274,6 +274,12 @@ class SubmoduleSweepTest(unittest.TestCase):
         self.assertFalse((self.wts / "merged").exists())
         self.assertTrue((self.wts / "open").is_dir())
 
+    def test_uncommitted_work_keeps_a_merged_submodule_worktree(self):
+        (self.wts / "merged" / "new.txt").write_text("x")
+        lines = self.sweep()
+        self.assertTrue(any("worktrees/merged" in l and "uncommitted" in l for l in lines), lines)
+        self.assertTrue((self.wts / "merged").is_dir())
+
 
 if __name__ == "__main__":
     unittest.main()
