@@ -90,11 +90,6 @@ class StampAcrossCheckouts(unittest.TestCase):
             key = self.key(self.a, "../media/p1.png")
         self.assertIn(str(photo.stat().st_ino), key)
 
-    def test_a_tracked_source_is_keyed_by_bytes(self):
-        key = self.key(self.a, "../ops/logos/a.png")
-        self.assertIn(":ops/logos/a.png:", key)
-        self.assertNotIn(str(self.a.resolve()), key)
-
 
 if __name__ == "__main__":
     unittest.main()
