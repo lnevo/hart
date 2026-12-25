@@ -272,7 +272,6 @@ unit-guards test_statusline_context	0
 unit-guards test_step_timings	1
 unit-guards test_tab_names	0
 unit-guards test_tab_title	0
-unit-guards test_takeover_ship	2
 unit-guards test_test_classes	1
 unit-guards test_timed_run	2
 unit-guards test_timing_rows	0

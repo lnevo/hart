@@ -9,7 +9,7 @@ from typing import Any, Protocol
 ENDED = ("merged", "done", "failed")
 KEEPS = (*ENDED, "review")
 TAKEOVER = re.compile(r"\ATakeover-\d{8,14}\Z")
-# why: factory/agent/takeover_ship.py names its branch f"{BRANCH_PREFIX}{slug}-{at:{STAMP}}"; a test holds the two equal
+# why: the retired make takeover job named its branch agent/claude/takeover-<slug>-<YYYYmmdd-HHMMSS>; a test holds it
 TAKEOVER_BRANCH = re.compile(r"\Aagent/claude/takeover-(?P<slug>.+)-\d{8}-\d{6}\Z")
 WAITS = re.compile(r"\b(?:waits?|waiting|blocked)\s+(?:on|for)\b", re.I)
 SENTENCE = re.compile(r"[^.!?]*[.!?](?=\s|\Z)")

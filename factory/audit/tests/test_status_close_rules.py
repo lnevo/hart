@@ -24,7 +24,6 @@ import build  # noqa: E402
 import close_rules  # noqa: E402
 import owner_notify  # noqa: E402
 import summary  # noqa: E402
-import takeover_ship  # noqa: E402
 import unowned  # noqa: E402
 import work  # noqa: E402
 import work_check  # noqa: E402
@@ -433,7 +432,7 @@ class UnownedProject(unittest.TestCase):
 
     def test_a_takeover_worktree_is_its_projects_work_not_an_unowned_lane(self) -> None:
         # why: W5 of wiki/projects/platform-modularity.md; make takeover's job runs make wt with no PROJECT=
-        branch = f"{takeover_ship.BRANCH_PREFIX}p-{datetime(2026, 12, 7, 9, 32, 33):{takeover_ship.STAMP}}"
+        branch = "agent/claude/takeover-p-20261207-093233"
         tree = unowned.Tree(branch.removeprefix("agent/claude/"), branch)
         made = {"at": at("09:32"), "kind": "worktree", "branch": branch, "topic": tree.folder, "text": "w"}
         body = "Lane Takeover-20261207093233 of wiki/projects/p.md: hart-b1 takes over as coordinator."
@@ -450,16 +449,14 @@ class UnownedProject(unittest.TestCase):
                 self.assertEqual(p["lanes"], [], "a takeover is no lane row")
 
     def test_a_takeover_branch_of_a_project_with_no_page_stays_unowned(self) -> None:
-        branch = f"{takeover_ship.BRANCH_PREFIX}gone-20261207-093233"
+        branch = "agent/claude/takeover-gone-20261207-093233"
         tree = unowned.Tree(branch.removeprefix("agent/claude/"), branch)
         data = self.built(work.Logs([], [], {}, [], trees=[tree]))
         self.assertEqual([ln["id"] for ln in self.unowned(data)["lanes"]], [f"U-{tree.folder}"])
 
-    def test_the_takeover_branch_rule_reads_the_branch_takeover_ship_makes(self) -> None:
-        when = datetime(2026, 12, 7, 9, 32, 33)
+    def test_the_takeover_branch_rule_reads_the_slug_of_a_takeover_branch(self) -> None:
         for slug in ("p", "platform-modularity"):
-            branch = f"{takeover_ship.BRANCH_PREFIX}{slug}-{when:{takeover_ship.STAMP}}"
-            self.assertEqual(takeover_ship.stamp_of(branch, slug), "20261207-093233")
+            branch = f"agent/claude/takeover-{slug}-20261207-093233"
             self.assertEqual(close_rules.takeover_project(branch, {slug}), slug)
         self.assertEqual(close_rules.takeover_project("agent/claude/takeover-p", {"p"}), "")
 
