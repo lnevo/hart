@@ -102,7 +102,6 @@ unit-guards test_claude_busy	0
 unit-guards test_clear_mqtt_retain	0
 unit-guards test_clear_self	0
 unit-guards test_clear_session	1
-unit-guards test_closed_branches	2
 unit-guards test_context_monitor	0
 unit-guards test_cost_report	0
 unit-guards test_csv_rows_merge	0
@@ -113,7 +112,6 @@ unit-guards test_decisions_pick	0
 unit-guards test_dependabot_config	0
 unit-guards test_docs_index	0
 unit-guards test_domains	1
-unit-guards test_eta	1
 unit-guards test_events_project	0
 unit-guards test_factory_paths	0
 unit-guards test_film_common	0

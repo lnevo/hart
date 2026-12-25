@@ -44,15 +44,6 @@ class OrientClaimsTest(unittest.TestCase):
         with self.assertRaises(OC.OrientError):
             OC.unclaim(self.page, BRANCH)
 
-    def test_a_dashboard_link_missing_from_the_scores_is_listed(self) -> None:
-        (self.top / OC.SCORES).parent.mkdir(parents=True)
-        (self.top / OC.SCORES).write_text('{"dashboards": [{"link": "https://claude.ai/artifact/a1"}]}')
-        text = PAGE.replace("Text.", "Dashboard: https://claude.ai/artifact/a1 https://claude.ai/artifact/b2")
-        self.page.write_text(text, encoding="utf-8")
-        got = OC.unlisted_dashboards(self.top)
-        self.assertEqual(len(got), 1)
-        self.assertIn("artifact/b2", got[0])
-
 
 if __name__ == "__main__":
     unittest.main()

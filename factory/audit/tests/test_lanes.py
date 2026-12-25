@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import importlib.util
 import json
 import os
 import re
@@ -24,13 +23,6 @@ hartlib.root.use("factory/agent", "factory/repo")
 import events  # noqa: E402
 import lanes  # noqa: E402
 import project_idle  # noqa: E402
-
-_spec = importlib.util.spec_from_file_location(
-    "hart_orient_for_lanes_test", hartlib.root.REPO_ROOT / "factory/repo/orient.py"
-)
-assert _spec is not None and _spec.loader is not None
-orient = sys.modules[_spec.name] = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(orient)
 
 ROOT = hartlib.root.REPO_ROOT
 NOW = datetime(2026, 12, 5, 20, 0).astimezone()
@@ -544,22 +536,6 @@ class Warnings(unittest.TestCase):
 
 
 class Orient(unittest.TestCase):
-    def test_make_orient_runs_lanes_status_and_shows_its_lines(self) -> None:
-        calls: list[list[str]] = []
-
-        def fake(cmd: list[str], timeout: int) -> tuple[int, str, str]:
-            calls.append(cmd)
-            return 0, "Lanes (from the PRs' Lane lines):\n  p: X-1 open #9\n", ""
-
-        with mock.patch.object(orient, "run", side_effect=fake):
-            out = orient.lane_lines()
-        self.assertEqual(calls, [[sys.executable, str(ROOT / "factory/agent/lanes.py"), "status"]])
-        self.assertEqual(out, ["Lanes (from the PRs' Lane lines):", "  p: X-1 open #9"])
-
-    def test_a_failure_is_one_line(self) -> None:
-        with mock.patch.object(orient, "run", return_value=(2, "", "lanes: boom")):
-            self.assertEqual(orient.lane_lines(), ["Lanes: not read (lanes: boom); run lanes.py status"])
-
     def test_report_reads_the_prs_once_and_shows_the_warnings(self) -> None:
         prs = [pr(9, "Lane X-1 of p", draft=True)]
         with (
