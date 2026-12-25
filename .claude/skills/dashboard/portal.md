@@ -28,8 +28,6 @@ A break is the process failing so that someone had to do unexpected work; routin
 
 A merge is clean when no break names its PR, or its branch before it merged. Stuck and tooling breaks with no PR count in the day's breaks but mark no merge. Merges and check runs come from GitHub one day per call (its search returns at most 1000) through `~/.cache/hart/status/github-cache.json`: the first build reads 14 days, later builds today and yesterday. The merge counts (Merged today, in 14 days) come from the same reads, so they are no longer capped at the newest 100 PRs.
 
-`factory/agent/friction.py` is the older command-line report of guard blocks, land results and subagent turn limits; it counts every block, where the gauge counts only breaks.
-
 ## How it is built and deployed
 
 - `factory/agent/events.py`: the log, `~/.cache/hart/events/YYYY-MM-DD.jsonl`, one JSON line per event, the time stamped by the helper. Shell: `python3 factory/agent/events.py KIND "TEXT" key=value ...`.
@@ -58,7 +56,7 @@ Every project's close lands at least one item from the [tighten backlog](../../.
 - "What worked:" with at least one bullet.
 - "What to fix" with bullets that each name a lane id (such as `P-L45`), a PR (`#N`) or `none`. A lesson becomes work, not a new prose rule.
 
-Without them it changes nothing. It prints the agent outcomes from `factory/agent/agent_outcomes.py` (land success, guard blocks by rule, review findings confirmed by finding-verifier, turn-limit stops) for the project's span, from the day git added the page to today, or the last 7 days when git cannot say. The tool counts by time, not by project. It then prints a template to paste at the end of the page. A page already done is left as it is. The retros in `wiki/projects/process-reset.md` and `ux-eight.md` show the form.
+Without them it changes nothing and prints a template to paste at the end of the page. A page already done is left as it is. The retros in `wiki/projects/process-reset.md` and `ux-eight.md` show the form.
 
 ## When the page is wrong or stale
 

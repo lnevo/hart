@@ -20,7 +20,6 @@ import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("factory/status", "factory/agent", "factory/repo")
-import agent_outcomes  # noqa: E402
 import orient_grabs  # noqa: E402
 import unowned  # noqa: E402
 import work  # noqa: E402
@@ -294,17 +293,6 @@ class Unchanged(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             self.assertIsNotNone(unowned.when(unowned.born(d)))
             self.assertEqual(unowned.born(f"{d}/gone"), "")
-
-    def test_two_projects_page_prs_are_not_a_reland(self) -> None:
-        def page_pr(n: int, slug: str, merged: str | None, closed: str) -> dict[str, Any]:
-            body = f"Lane P0 of wiki/projects/{slug}.md\n\nx"
-            return {"number": n, "body": body, "mergedAt": merged, "closedAt": closed, "state": "MERGED"}
-
-        failed = page_pr(1, "a", None, "2026-12-02T10:00:00Z")
-        other = page_pr(2, "b", "2026-12-03T10:00:00Z", "2026-12-03T10:00:00Z")
-        same = page_pr(3, "a", "2026-12-04T10:00:00Z", "2026-12-04T10:00:00Z")
-        self.assertEqual(agent_outcomes.land_outcomes([failed, other], "2026-11-30")["relanded"], 0)
-        self.assertEqual(agent_outcomes.land_outcomes([failed, same], "2026-11-30")["relanded_prs"], [3])
 
     def test_orient_up_for_grabs_still_lists_a_pr_opened_yesterday(self) -> None:
         opened = pr(5, at(10, "10:00"))

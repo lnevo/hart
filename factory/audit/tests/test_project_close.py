@@ -31,13 +31,6 @@ RETRO = (
     "\n## Retro\n\nWhat worked:\n\n- Lanes through the workflow.\n\n"
     "What to fix, each a lane:\n\n- Stale ETAs: P-L45.\n- Dependabot stalls: #1900.\n- Nothing else: none.\n"
 )
-OUTCOMES = "Agent outcomes for process-reset's span: 18 lane PRs closed."
-
-
-def no_outcomes(slug: str, root: Path, today: date) -> str:
-    return OUTCOMES
-
-
 NO_CACHE = mock.patch.dict(os.environ, {"HART_LANE_PRS": str(Path(tempfile.gettempdir()) / "hart-no-lane-prs.json")})
 
 
@@ -144,16 +137,14 @@ class RetroRequired(unittest.TestCase):
 
     def refused(self, page: str) -> str:
         (self.root / lanes.PROJECTS / "process-reset.md").write_text(page, encoding="utf-8")
-        err = io.StringIO()
-        with contextlib.redirect_stderr(err), self.assertRaises(lanes.LaneError) as caught:
-            project_close.close("process-reset", self.root, NOW, outcomes=no_outcomes, retro="miss")
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(lanes.LaneError) as caught:
+            project_close.close("process-reset", self.root, NOW, retro="miss")
         self.assertEqual(page, (self.root / lanes.PROJECTS / "process-reset.md").read_text(encoding="utf-8"))
         self.assertEqual([], list(events.read(date.min, self.root / "events")))
-        self.assertIn(OUTCOMES, err.getvalue())  # why: the retro starts from the numbers
         self.assertIn(project_close.TEMPLATE, str(caught.exception))
         return str(caught.exception)
 
-    def test_a_page_with_no_retro_is_refused_and_the_outcomes_print(self) -> None:
+    def test_a_page_with_no_retro_is_refused(self) -> None:
         self.assertIn("no ## Retro section", self.refused(PAGE))
 
     def test_a_retro_with_no_worked_bullet_is_refused(self) -> None:
@@ -198,7 +189,7 @@ class RetroRequired(unittest.TestCase):
     def test_with_no_miss_incident_or_owner_ask_a_page_without_a_retro_closes(self) -> None:
         # why: owner D1213-8412: a retro only on a miss; other lessons go to wiki/lessons.md
         (self.root / lanes.PROJECTS / "process-reset.md").write_text(PAGE, encoding="utf-8")
-        out = project_close.close("process-reset", self.root, NOW, outcomes=no_outcomes)
+        out = project_close.close("process-reset", self.root, NOW)
         self.assertIn("process-reset: done; its ETAs ended", out)
         self.assertTrue(any("lessons go in wiki/lessons.md" in line for line in out), out)
 
@@ -206,7 +197,7 @@ class RetroRequired(unittest.TestCase):
         page = PAGE + "\n## Retro\n\nWhat worked:\n\n- lanes\n\nWhat to fix:\n\n- Agents should ask sooner.\n"
         (self.root / lanes.PROJECTS / "process-reset.md").write_text(page, encoding="utf-8")
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(lanes.LaneError):
-            project_close.close("process-reset", self.root, NOW, outcomes=no_outcomes)
+            project_close.close("process-reset", self.root, NOW)
 
     def test_more_than_three_fixes_are_refused_and_none_does_not_count(self) -> None:
         four = "".join(f"- fix {n}: #{n}\n" for n in range(1, 5))
@@ -230,34 +221,8 @@ class RetroRequired(unittest.TestCase):
     def test_a_page_already_done_is_not_held_to_the_retro(self) -> None:
         page = "# P\n\nStatus: done (2026-12-06)\n\nGoal: x\n"
         (self.root / lanes.PROJECTS / "process-reset.md").write_text(page, encoding="utf-8")
-        project_close.close("process-reset", self.root, NOW, outcomes=no_outcomes)
+        project_close.close("process-reset", self.root, NOW)
         self.assertEqual(page, (self.root / lanes.PROJECTS / "process-reset.md").read_text(encoding="utf-8"))
-
-
-class OutcomesText(unittest.TestCase):
-    def test_the_span_runs_from_the_page_added_day(self) -> None:
-        seen: dict[str, Any] = {}
-
-        def collect(**kw: Any) -> dict[str, Any]:
-            seen.update(kw)
-            return {"days": kw["days"], "turn_limits": {"total": 3}}
-
-        with (
-            mock.patch.object(project_close, "first_day", return_value=date(2026, 12, 4)),
-            mock.patch.object(project_close.agent_outcomes, "collect", collect),
-        ):
-            text = project_close.outcomes_text("process-reset", Path("."), NOW.date())
-        self.assertEqual(4, seen["days"])
-        self.assertIn("process-reset's span, 2026-12-04 (page added) to 2026-12-07", text)
-        self.assertIn("3 turn-limit stops", text)
-
-    def test_with_no_start_day_it_counts_the_last_seven_days_and_says_so(self) -> None:
-        with (
-            mock.patch.object(project_close, "first_day", return_value=None),
-            mock.patch.object(project_close.agent_outcomes, "collect", lambda **kw: {"days": kw["days"]}),
-        ):
-            text = project_close.outcomes_text("process-reset", Path("."), NOW.date())
-        self.assertIn("the last 7 days; the page's start is not in git", text)
 
 
 class DoneProjectEtas(unittest.TestCase):
