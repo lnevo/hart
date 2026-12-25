@@ -1,7 +1,3 @@
 # Merged by TOML [[table]] entry where git config sets merge.toml-entries (factory/agent/toml_entry_merge.py, set by
 # .claude/hooks/worktree_sweep.py); GitHub and a clone without the setting merge these by line.
 wiki/rulings.toml merge=toml-entries
-factory/pipeline/map/*.toml merge=toml-entries
-# Merged by CSV row (both sides' rows, sorted, header first) where git config sets merge.csv-rows
-# (factory/agent/csv_rows_merge.py, set by the same hook).
-factory/audit/boundaries_baseline.csv merge=csv-rows

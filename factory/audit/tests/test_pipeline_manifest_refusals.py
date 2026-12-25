@@ -29,7 +29,7 @@ class LoadTest(Refusing):
         (s,) = parse(GOOD)
         self.assertEqual((s.name, s.group, s.script, s.docs_only), ("one", "static", "tools/a.py", True))
         self.assertEqual(s.cmd, ("python3", "tools/a.py", "--check"))
-        self.assertEqual(s.inputs, (M.Edge("data/x.csv"), M.Edge("data/sub", "reads", "check")))
+        self.assertEqual(s.inputs, (M.Edge("data/x.csv"), M.Edge("data/sub")))
         self.assertEqual(s.outputs, (M.Edge("www/index.html"),))
 
     def test_the_file_order_is_kept(self) -> None:
@@ -52,14 +52,11 @@ class LoadTest(Refusing):
 
     def test_fields(self) -> None:
         self.assertRefused(step(colour='"red"'), "step 'one': colour: not a field")
-        self.assertRefused(step(desc=None), "step 'one': desc: missing")
-        self.assertRefused(step(label=None), "step 'one': label: missing")
-        self.assertRefused(step(label='""'), "label: must be a str with text")
-        self.assertEqual(parse(step())[0].label, "a.py")
+        for gone in ("domain", "label", "desc"):
+            self.assertRefused(step(**{gone: '"x"'}), f"step 'one': {gone}: not a field")
         self.assertRefused(step(name=None), "step 1: name: missing")
         self.assertRefused(step(docs_only='"yes"'), "docs_only: must be true or false")
         self.assertRefused(step(cmd='"python3 tools/a.py"'), "cmd: must be a list")
-        self.assertRefused(step(desc='"  "'), "desc: must be a str with text")
         self.assertRefused(step(runner='"panels"'), "runner: 'panels' is not one of check")
         self.assertRefused(step(group='"fast"'), "group: 'fast'")
         self.assertRefused(step(git="[]"), "step 'one': git: not a field")
@@ -149,10 +146,10 @@ class EdgesTest(Refusing):
 
     def test_edge_tables(self) -> None:
         self.assertRefused(step(inputs='[{ label = "x" }]'), "no path")
-        self.assertRefused(step(inputs='[{ path = "data/x.csv", label = "" }]'), "label must be text")
+        self.assertRefused(step(inputs='[{ path = "data/x.csv", label = "x" }]'), "label not allowed")
         self.assertRefused(step(inputs='[{ path = "data/x.csv", why = "x" }]'), "why not allowed")
         self.assertRefused(step(outputs='[{ path = "data/x.csv", side = "check" }]'), "outputs:", "side not allowed")
-        self.assertRefused(step(inputs='["data/x.csv", { path = "data/x.csv", label = "x" }]'), "listed twice")
+        self.assertRefused(step(inputs='["data/x.csv", { path = "data/x.csv" }]'), "listed twice")
         self.assertRefused(step(inputs="[1]"), "1 is not a path")
 
     def test_programs(self) -> None:
@@ -171,7 +168,7 @@ class EdgesTest(Refusing):
         self.assertRefused(step(quiet_inputs='["./data/x.csv"]'), "quiet_inputs: ./data/x.csv has an empty")
         self.assertRefused(step(quiet_inputs='"data/x.csv"'), "quiet_inputs: must be a list")
         self.assertRefused(
-            step(inputs='[{ path = "data/x.csv", label = "l" }]', quiet_inputs='["data/x.csv"]'),
+            step(inputs='[{ path = "data/x.csv" }]', quiet_inputs='["data/x.csv"]'),
             "quiet_inputs: data/x.csv also in inputs",
         )
         # an input whose path is no text is named as such, beside quiet_inputs, not a TypeError

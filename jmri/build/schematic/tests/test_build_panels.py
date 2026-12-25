@@ -61,9 +61,6 @@ GOOD = {
     "mode": "step",
     "cmd": ["python3", "jmri/build/schematic/build_hands.py"],
     "check_args": ["--check"],
-    "domain": "layout",
-    "label": "a",
-    "desc": "A.",
 }
 
 
@@ -115,7 +112,7 @@ class Manifest(unittest.TestCase):
         with self.assertRaisesRegex(M.ManifestError, pattern):
             parse(*entries, where=where)
 
-    def test_the_repo_manifest_loads_against_git_and_the_map_and_alone(self):
+    def test_the_repo_manifest_loads_against_git_and_alone(self):
         full = M.load_panels()
         self.assertEqual(full, M.panel_steps())
         self.assertEqual(len(full), 16)
@@ -157,45 +154,26 @@ class Manifest(unittest.TestCase):
             [entry(outputs=[{"path": "a.csv", "written_later": ["b"]}])], r"outputs: .*written_later not allowed here"
         )
 
-    def test_a_box_takes_its_text_from_its_first_step(self):
-        self.assertRefused([entry(desc=None)], r"step 'a': desc: missing \(the first step drawn in box")
-        self.assertRefused([entry(), entry(name="b", domain=None, desc=None)], r"step 'b': label: step 'a' gives box")
-        two = parse(entry(), entry(name="b", domain=None, label=None, desc=None))
-        self.assertEqual([s.box for s in two], ["jmri/build/schematic/build_hands.py"] * 2)
-        self.assertRefused(
-            [
-                entry(),
-                entry(
-                    name="b",
-                    cmd=["python3", "jmri/build/schematic/build_masts.py"],
-                    box="jmri/build/schematic/build_hands.py",
-                    domain=None,
-                    label=None,
-                    desc=None,
-                ),
-            ],
-            r"step 'b': box: jmri/build/schematic/build_hands.py is the box of step 'a', which runs",
-        )
-        self.assertRefused(
-            [entry(box="jmri/build/schematic/build_hands.py")], r"box: .* is the script cmd runs; drop box"
-        )
+    def test_the_map_box_fields_are_gone(self):
+        for gone in ("box", "domain", "label", "desc"):
+            self.assertRefused([entry(**{gone: "x"})], rf"step 'a': {gone}: not a field")
+        self.assertRefused([entry(inputs=[{"path": "d/f.csv", "label": "x"}])], r"inputs: .*label not allowed here")
 
     def test_a_writer_comes_before_its_readers(self):
-        later = {"domain": None, "label": None, "desc": None}  # a second step in one box takes the first's text
-        parse(entry(name="w", outputs=["d/f.csv"]), entry(name="r", inputs=["d/f.csv"], **later))
+        parse(entry(name="w", outputs=["d/f.csv"]), entry(name="r", inputs=["d/f.csv"]))
         self.assertRefused(
             [
-                entry(name="r", inputs=[{"path": "d/f.csv", "label": "reads"}]),
-                entry(name="w", outputs=["d/f.csv"], **later),
+                entry(name="r", inputs=["d/f.csv"]),
+                entry(name="w", outputs=["d/f.csv"]),
             ],
             r"t.toml: step 'r' \(step 1\) reads d/f.csv, which 'w' writes later \(step 2\); run the "
             r"writer first, or name it in the input's written_later",
         )
         late = {"path": "d/f.csv", "written_later": ["w"]}
-        parse(entry(name="r", inputs=[late]), entry(name="w", outputs=["d/f.csv"], **later))
+        parse(entry(name="r", inputs=[late]), entry(name="w", outputs=["d/f.csv"]))
         # a written_later name must be a step that writes the file after this one
         self.assertRefused(
-            [entry(name="w", outputs=["d/f.csv"]), entry(name="r", inputs=[late], domain=None, label=None, desc=None)],
+            [entry(name="w", outputs=["d/f.csv"]), entry(name="r", inputs=[late])],
             r"step 'r': inputs: d/f.csv: written_later names 'w', which does not write it after",
         )
         self.assertRefused(
@@ -208,7 +186,7 @@ class Manifest(unittest.TestCase):
 
     def test_two_writers_of_one_file_both_list_it_in_updates(self):
         a = entry(name="a", outputs=["d/f.csv"])
-        b = entry(name="b", outputs=["d/*.csv"], domain=None, label=None, desc=None)
+        b = entry(name="b", outputs=["d/*.csv"])
         self.assertRefused([a, b], r"steps 'a' and 'b' both write d/\*.csv; list it in both steps' updates")
         self.assertRefused([a | {"updates": ["d/f.csv"]}, b | {"outputs": ["d/f.csv"]}], r"'a' and 'b' both write")
         parse(a | {"updates": ["d/f.csv"]}, b | {"outputs": ["d/f.csv"], "updates": ["d/f.csv"]})
@@ -227,9 +205,6 @@ class Manifest(unittest.TestCase):
                 name="g",
                 mode="guard",
                 check_args=[],
-                domain=None,
-                label=None,
-                desc=None,
                 cmd=["python3", "jmri/build/schematic/build_hands.py", "--x"],
             ),
         )

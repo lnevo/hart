@@ -48,11 +48,8 @@ name = "one"
 runner = "check"
 group = "static"
 cmd = ["python3", "tools/a.py", "--check"]
-domain = "layout"
-label = "a.py"
-desc = "First."
 docs_only = true
-inputs = ["data/x.csv", { path = "data/sub", label = "reads", side = "check" }]
+inputs = ["data/x.csv", { path = "data/sub" }]
 outputs = ["www/index.html"]
 """
 
@@ -67,9 +64,6 @@ def step(**fields) -> str:
         "name": '"one"',
         "runner": '"check"',
         "cmd": '["python3", "tools/a.py"]',
-        "domain": '"layout"',
-        "label": '"a.py"',
-        "desc": '"First."',
     }
     base.update(fields)
     return "[[step]]\n" + "".join(f"{k} = {v}\n" for k, v in base.items() if v is not None)
@@ -82,7 +76,7 @@ class DeclarationsTest(unittest.TestCase):
         step(
             name='"a"',
             group='"static"',
-            inputs='["data/sub", { path = "data/x.csv", label = "l" }]',
+            inputs='["data/sub", { path = "data/x.csv" }]',
             outputs='["www/index.html"]',
             quiet_inputs='["lib/*.txt"]',
         )
@@ -188,7 +182,7 @@ class FileAndRepoTest(unittest.TestCase):
         self.assertEqual(where.files, {"factory/check.sh"})
         with self.assertRaisesRegex(M.ManifestError, "deleted_not_staged.py is not a tracked file"):
             M.parse(
-                tomllib.loads(step(cmd='["python3", "tools/deleted_not_staged.py"]', domain='"extras"')),
+                tomllib.loads(step(cmd='["python3", "tools/deleted_not_staged.py"]')),
                 "t.toml",
                 where,
             )

@@ -6,7 +6,6 @@ import ast
 import subprocess
 import sys
 import tempfile
-import tomllib
 import unittest
 import unittest.mock
 from pathlib import Path
@@ -59,10 +58,6 @@ GROUPS = {
     "www/build/track-plan.html": {LEVELS},
     **dict.fromkeys(changed_kind.STEP_FILES, BOTH),
 }
-
-
-def toml(path: Path) -> dict:
-    return tomllib.loads(path.read_text(encoding="utf-8"))
 
 
 def used_folders(rel: str) -> set[str]:
@@ -177,14 +172,6 @@ class PrivateReads(unittest.TestCase):
             for f in closure:
                 with self.subTest(job=job, script=script, file=f):
                     self.assertIn((f, job), hits)
-
-    def test_every_check_sh_job_whose_script_the_map_links_from_the_plan_is_a_plan_reader(self) -> None:
-        nodes = [n for f in sorted((ROOT / "factory/pipeline/map").glob("*.toml")) for n in toml(f).get("node", [])]
-        plan = next(n for n in nodes if n.get("id") == changed_kind.PLAN)
-        linked = {link["to"] for link in plan.get("links", []) if link.get("side") != "pointer"}
-        readers = {job for job, (d, *_rest) in manifest.declarations().items() if d.script in linked}
-        self.assertTrue(readers)
-        self.assertEqual(set(), readers - set(changed_kind.PLAN_READERS))
 
     def test_every_path_a_plan_reader_declares_feeds_its_job(self) -> None:
         declared = manifest.declarations()

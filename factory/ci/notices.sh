@@ -4,7 +4,7 @@
 #                                 and no failed hartlib start; exit 2 or more, or a crash, still fails (a guard fails
 #                                 closed). The notice steps exit 2 on their own errors
 #   notice_warnings NAME LOG ALL  in GitHub Actions, one ::warning per finding: ALL=1 the log's first lines (a notice
-#                                 step), else its "NOTICE: " lines (check_mypy.py, check_boundaries.py); at most 10.
+#                                 step), else its "NOTICE: " lines (check_mypy.py); at most 10.
 #                                 Each message is escaped, so no line of the log becomes a workflow command
 NOTICE_MAX=10
 is_notice() {

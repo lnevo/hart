@@ -1,4 +1,4 @@
-"""The csv-rows merge driver for factory/audit/boundaries_baseline.csv (wiki/projects/clean-merges.md, CM-3)."""
+"""The csv-rows merge driver (wiki/projects/clean-merges.md, CM-3)."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
-BASELINE = "factory/audit/boundaries_baseline.csv"
+BASELINE = "factory/audit/rows.csv"
 
 
 def load(path: Path, name: str) -> ModuleType:
@@ -77,8 +77,8 @@ class MergeRows(unittest.TestCase):
     def test_a_header_changed_on_one_side_is_no_row_merge(self) -> None:
         self.assertIsNone(MERGE.merge_rows(csv(), csv(), "from,to,kind\n"))
 
-    def test_the_order_is_check_boundaries_order(self) -> None:
-        # why: by fields, so "a,..." sorts before "a-b,..." as write_list's sorted tuples do
+    def test_the_order_is_by_fields(self) -> None:
+        # why: by fields, so "a,..." sorts before "a-b,..."
         got = MERGE.merge_rows(csv(), csv("a-b.py,x,path,"), csv("a,x,path,"))
         self.assertEqual(got, csv("a,x,path,", "a-b.py,x,path,"))
 
@@ -103,7 +103,7 @@ class Driver(unittest.TestCase):
         (self.tmp / "factory/agent").mkdir(parents=True)
         (self.tmp / "factory/audit").mkdir(parents=True)
         shutil.copy(ROOT / "factory/agent/csv_rows_merge.py", self.tmp / "factory/agent/csv_rows_merge.py")
-        shutil.copy(ROOT / ".gitattributes", self.tmp / ".gitattributes")
+        (self.tmp / ".gitattributes").write_text(f"{BASELINE} merge=csv-rows\n", encoding="utf-8")
         if driver:
             self.git("config", f"merge.{HOOK.CSV_DRIVER_NAME}.driver", HOOK.CSV_DRIVER)
         self.put(csv("a.py,b.py,import,", "m.py,n.py,path,"), "base")
@@ -123,12 +123,6 @@ class Driver(unittest.TestCase):
         self.repo(driver=False)
         self.assertNotEqual(self.git("merge", "-q", "--no-edit", "one").returncode, 0)
 
-    def test_gitattributes_names_the_baseline(self) -> None:
-        got = subprocess.run(
-            ["git", "-C", str(ROOT), "check-attr", "merge", "--", BASELINE], capture_output=True, text=True, check=True
-        )
-        self.assertTrue(got.stdout.rstrip().endswith(": merge: csv-rows"), got.stdout)
-
     def test_the_session_start_hook_sets_both_drivers_once(self) -> None:
         self.git("init", "-q")
         self.assertEqual(
@@ -140,10 +134,6 @@ class Driver(unittest.TestCase):
         )
         self.assertEqual(HOOK.driver_line(str(self.tmp)), [])
         self.assertEqual(self.git("config", "--get", "merge.csv-rows.driver").stdout.rstrip("\n"), HOOK.CSV_DRIVER)
-
-    def test_the_real_baseline_reads_as_one_row_per_line(self) -> None:
-        text = (ROOT / BASELINE).read_text(encoding="utf-8")
-        self.assertEqual(MERGE.merge_rows(text, text, text), text)
 
 
 if __name__ == "__main__":

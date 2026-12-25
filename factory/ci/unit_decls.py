@@ -115,7 +115,6 @@ BY_KIND: dict[str, tuple[str, ...]] = {
         *CODE,
         *LAYOUT_READS,
         "docs/ops/**/*",
-        "factory/pipeline/map/**/*",
         "wiki/pipelines/**/*",
         "www/crew/maps/**/*",
         "www/data/crew.json",
@@ -184,65 +183,23 @@ SIDECAR_MASTERS = (
 EXTRA: dict[str, tuple[str, ...]] = {
     # cs105_roster_sync.sh (bash) refuses when the submodule is not checked out, and the test skips on that answer
     "unit-hosts test_pi_ssh_scripts": ("external/jmri-cs105-roster-sync/**/*",),
-    # build_layout_index.py --check (the PNG stamp of the schematic) and check.sh's start, whose verdict
-    # (factory/ci/changed_kind.py) reads the pipeline map
-    "unit-guards test_check_sh_tables": ("www/scripts/**/*", "www/assets/layout/*.png", "factory/pipeline/map/**/*"),
+    # build_layout_index.py --check (the PNG stamp of the schematic) and check.sh's start
+    "unit-guards test_check_sh_tables": ("www/scripts/**/*", "www/assets/layout/*.png"),
     # the www/scripts table writers it runs are .py files
     "unit-guards test_hart_tables_writers": ("www/scripts/*.py",),
     # it lists the STL folder to check every file there is classified
     "unit-guards test_helix_stl_index": ("www/scripts/*.py", "docs/benchwork/helix/stl/**/*"),
     # git ls-files "*.sh" "*.ps1" "*.py": those files anywhere in the checkout, nothing else
     "unit-guards test_jmri_process_patterns": ("**/*.sh", "**/*.ps1", "**/*.py"),
-    # the map build draws the agent-doc lane from the wiki and docs/INDEX.md too (factory/repo/agent_docs_map.py)
-    # the map build also reads .gitmodules (the submodule nodes) and lists ops/hart-ops/card_pipeline (a folder node
-    # of the map, declared in factory/pipeline/map/)
-    "unit-guards test_pipeline_map": (
-        "docs/pipeline-map/**/*",
-        "www/scripts/**/*",
-        "wiki/**/*",
-        "docs/INDEX.md",
-        "ops/hart-ops/AGENTS.md",
-        ".gitmodules",
-        "ops/hart-ops/card_pipeline/**/*",
-        *AGENT_DOCS,
-    ),
-    # the step manifest's loader checks domains, edge sides and local nodes against the map (manifest.repo())
-    "unit-guards test_pipeline_manifest": ("factory/pipeline/map/**/*",),
-    # and its DocsUnitTests list every tracked file under .claude/ (CLAUDE_CODE or AGENT_DOCS, never neither)
-    "unit-guards test_check_docs_only": ("factory/pipeline/map/**/*", ".claude/**/*"),
-    # check_sh_problems takes the steps' scripts from manifest.repo(), which reads the map
-    # it loads changed_kind's declarations, the map's boxes among them
-    "unit-guards test_unit_declarations": ("factory/pipeline/map/**/*",),
-    "unit-guards test_unit_imports": ("factory/pipeline/map/**/*", "**/*.py"),
-    # the scanners' scan lists against the manifest: the map (manifest.repo()), the site build's sources and imports
+    # its DocsUnitTests list every tracked file under .claude/ (CLAUDE_CODE or AGENT_DOCS, never neither)
+    "unit-guards test_check_docs_only": (".claude/**/*",),
+    "unit-guards test_unit_imports": ("**/*.py",),
+    # the scanners' scan lists against the manifest: the site build's sources and imports
     "unit-guards test_manifest_scans": (
-        "factory/pipeline/map/**/*",
         "www/scripts/**/*",
         "ops/hart-ops/card_pipeline/**/*",
         *AGENT_DOCS,
     ),
-    "unit-guards test_agent_docs_map": (
-        "docs/pipeline-map/**/*",
-        "www/scripts/**/*",
-        "wiki/**/*",
-        "docs/INDEX.md",
-        "ops/hart-ops/AGENTS.md",
-        ".gitmodules",
-        *AGENT_DOCS,
-    ),
-    # it builds the committed map with both lanes, as test_agent_docs_map does
-    "unit-guards test_map_lane": (
-        "docs/pipeline-map/**/*",
-        "www/scripts/**/*",
-        "wiki/**/*",
-        "docs/INDEX.md",
-        "ops/hart-ops/AGENTS.md",
-        ".gitmodules",
-        *AGENT_DOCS,
-    ),
-    # the agent-doc cells it checks are in the wiki (home.md, the decisions, pipelines, projects)
-    # and check_agent_docs.py's PATTERNS hold .claude/**, the skills and subagents included
-    "unit-guards test_agent_docs_cells": ("wiki/**/*", *AGENT_DOCS),
     # check_ai_speak.DEFAULT_GLOBS (a test keeps the two the same): it lists their folders and fails a glob that
     # matches nothing
     "unit-guards test_ai_speak": (
@@ -267,8 +224,8 @@ EXTRA: dict[str, tuple[str, ...]] = {
     ),
     "unit-guards test_site_device_names": ("www/assets/layout/*.png", "www/scripts/**/*"),  # the PNG stamp, ADR-036
     "unit-guards test_write_inventory": ("docs/wiring/LCOS_Layout_Inventory_v*.xlsx",),  # write_inventory.OUT
-    # TheRepo lists the sidecars git finds (check_data.SCAN_GLOBS) and their masters against the map's step
-    "unit-guards test_check_data": ("**/*.columns.csv", *SIDECAR_MASTERS, "factory/pipeline/map/**/*"),
+    # TheRepo lists the sidecars git finds (check_data.SCAN_GLOBS) and their masters
+    "unit-guards test_check_data": ("**/*.columns.csv", *SIDECAR_MASTERS),
     # the gallery against the loco master and the photo metadata
     "unit-guards test_check_fleet_gallery": (
         "ops/hart-ops/data/locos.csv",
@@ -290,8 +247,6 @@ EXTRA: dict[str, tuple[str, ...]] = {
         "www/scripts/published-files.json",
         "www/scripts/share-cards.json",
     ),
-    # the step manifest's writers against the map's boxes (manifest.repo())
-    "unit-guards test_manifest_writers": ("factory/pipeline/map/**/*",),
     # its run of orient.py's short form on the checkout lists wiki/projects/ and reads each page's status, and the
     # dashboard check reads the report cards' master beside them
     "unit-guards test_orient": ("wiki/projects/*.md", "docs/report-cards/scores.json"),
@@ -322,7 +277,6 @@ for _row in csv.DictReader((Path(__file__).with_name("unit_extra.csv")).read_tex
 DOCS_K: dict[str, str] = {
     "unit-jmri test_speedmatch_distance": "RunnerSource.",
     "unit-guards test_check_docs_only": "DocsUnitTests.",
-    "unit-guards test_agent_docs_map": "AgentFrontMatter.",
 }  # RUNBOOK.md's log tags
 
 

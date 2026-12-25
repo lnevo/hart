@@ -16,7 +16,7 @@ argv = ["{python}", "www/scripts/prepare_site.py", "{snapshot}/site", "--require
 keep = "site"
 inputs = [
   "www/**", "docs/benchwork/**", "docs/ops/**", "docs/wiring/**", "jmri/build/**", "jmri/layouts/**", "jmri/scripts/**",
-  "ops/**", "factory/repo/build_pipeline_map.py", "tools/hartlib/**", "tools/env/**", "external/crew-call",
+  "ops/**", "tools/hartlib/**", "tools/env/**", "external/crew-call",
   "external/sts-docker-data", ".deploy-manifest.json",
 ]
 # isolated: files whose edit changes only their own copy in the site (measured: build the site with one of them changed,
@@ -54,7 +54,7 @@ inputs = ["ops/hart-ops/**", "ops/car-cards/**", "ops/intake/**", "ops/packages/
 publications = ["ops/**", "docs/ops/**", "tools/hartlib/**", "tools/env/**"]
 site-data = [
   "www/scripts/**", "www/data/**", "www/build/**", "www/assets/behind/**", "www/crew/**", "jmri/**", "cats/**",
-  "docs/wiring/**", "docs/benchwork/**", "docs/ops/**", "docs/pipeline-map/**", "ops/**", "factory/pipeline/**",
+  "docs/wiring/**", "docs/benchwork/**", "docs/ops/**", "ops/**", "factory/pipeline/**",
   "factory/repo/**", "tools/hartlib/**", "tools/env/**", "external/crew-call", "external/lcos-bridge",
   "external/model-railroad-skills", "external/sts-docker-data",
 ]
@@ -150,18 +150,7 @@ name = "source-names"
 paths = ["site/assets/gallery/thumbs/**", "site/assets/search/assets-gallery-thumbs-*"]
 source = ["www/data/gallery.json"]
 
-# source: the pipeline map page and its share card left the site (D1224-4213): their removal follows site_views.py and
-# the card image; the sitemap lists every page, so it may differ when the PR's diff touches any www page.
-[[kind]]
-name = "source"
-paths = ["site/library/pipeline-map.html", "outputs/www/library/pipeline-map.html"]
-source = ["www/scripts/site_views.py"]
-
-[[kind]]
-name = "source"
-paths = ["site/assets/share/thumbs/library-pipeline-map.jpg"]
-source = ["www/assets/share/library-pipeline-map.jpg"]
-
+# source: the sitemap lists every page, so it may differ when the PR's diff touches any www page.
 [[kind]]
 name = "source"
 paths = ["site/sitemap.xml", "site/sitemap/index.html"]

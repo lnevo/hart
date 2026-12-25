@@ -5,7 +5,6 @@ example path lists, on the real declarations and on stand-ins, and light_checks.
 
 from __future__ import annotations
 
-import importlib.util
 import os
 import re
 import shutil
@@ -30,11 +29,6 @@ import unit_decls  # noqa: E402
 
 hartlib.root.use("jmri/build/schematic")
 from hartlib.layout import devices  # noqa: E402
-
-_spec = importlib.util.spec_from_file_location("agent_docs_map", ROOT / "factory/repo/agent_docs_map.py")
-assert _spec is not None and _spec.loader is not None
-AGENT_DOCS_MAP = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(AGENT_DOCS_MAP)
 
 FIELD_MASTER = devices.field_path().relative_to(ROOT).as_posix()  # a CSV master, by the one path
 
@@ -361,8 +355,6 @@ class DocsUnitTests(unittest.TestCase):
 
     def test_the_real_list_runs_as_check_sh_names_its_tests(self) -> None:
         tests = docs_unit_tests.tests()
-        stamps = [stamp for stamp, *_ in tests]
-        self.assertIn("unit-guards test_agent_docs_map", stamps)
         self.assertIn(
             (
                 "unit-jmri test_speedmatch_distance",
@@ -458,7 +450,7 @@ class DocsUnitTests(unittest.TestCase):
         # a skill or subagent Markdown change is docs (changed_kind.CLAUDE_DOCS): every test declared on those files
         # runs on the docs path or is left out with its reason
         readers = {k for k, v in unit_decls.EXTRA.items() if set(unit_decls.AGENT_DOCS) <= set(v)}
-        self.assertIn("unit-guards test_agent_docs_map", readers)
+        self.assertIn("unit-guards test_manifest_scans", readers)
         run = {stamp for stamp, *_ in docs_unit_tests.tests()}
         self.assertEqual(set(), readers - run - set(docs_unit_tests.LEFT_OUT))
 
@@ -520,7 +512,7 @@ class Kinds(unittest.TestCase):
     def test_a_data_file_of_the_factory_is_full_as_under_tools(self):
         # why: W5 moved the checks' data from tools/ to factory/; the unit jobs that read it still run
         for p in (
-            "factory/audit/boundaries_baseline.csv",
+            "factory/audit/retired_paths.csv",
             "factory/ci/unit_folders.csv",
             "factory/ci/shard_weights.tsv",
         ):
@@ -560,8 +552,7 @@ class Kinds(unittest.TestCase):
             v.line,
         )
 
-    def test_the_map_declarations_and_its_folder_are_full(self):
-        self.assertEqual(kind_of(["factory/pipeline/map/layout.toml"]), "full")
+    def test_the_pipeline_map_docs_folder_is_full(self):
         self.assertEqual(kind_of(["docs/pipeline-map/x.md"]), "full")
 
     def test_python_is_full(self):

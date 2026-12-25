@@ -36,7 +36,6 @@ CASES = [
     ("triage", "OUT", ONE, {"PR": "1", "FINDINGS": "f.json"}),
     ("wt", "TOPIC", ONE, {}),
     ("wt", "AGENT", ONE, {"TOPIC": "t"}),
-    ("whois", "FILE", ONE, {}),
     ("claim", "PID", ONE, {"FILE": "f"}),
     ("unclaim", "PID", ONE, {"FILE": "f"}),
     ("ux-measure", "COMMIT", ONE, {}),

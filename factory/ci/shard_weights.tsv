@@ -33,7 +33,6 @@ panels-signals	1
 panels-sml-current	2
 panels-staging-sets	1
 panels-tables	2
-pipeline-map	8
 portal skipped in CI	0
 public-text	12
 repo-guide	0
@@ -47,20 +46,12 @@ unit-anyrail	1
 unit-cats	10
 unit-guards ci	8
 unit-guards layout-editor (test_build_layout_le test_le_cutover test_le_mast_parity)	4
-unit-guards test_agent_docs_cells	0
-unit-guards test_agent_docs_descriptions	0
-unit-guards test_agent_docs_growth	0
-unit-guards test_agent_docs_land	0
-unit-guards test_agent_docs_map	3
-unit-guards test_agent_docs_roster	0
-unit-guards test_agent_docs_skill_words	0
 unit-guards test_agent_launch_count	0
 unit-guards test_ai_css_print	0
 unit-guards test_ai_speak	0
 unit-guards test_api_job_launcher	1
 unit-guards test_api_pace	2
 unit-guards test_api_spend	0
-unit-guards test_boundary_writes	0
 unit-guards test_budget_forecast	0
 unit-guards test_build_device_map	1
 unit-guards test_build_device_map_masts	0
@@ -70,7 +61,6 @@ unit-guards test_build_lcos_node_pages	1
 unit-guards test_capacity	2
 unit-guards test_capacity_busy	0
 unit-guards test_check_action_pins	0
-unit-guards test_check_boundaries	0
 unit-guards test_check_card_plugin_sync	0
 unit-guards test_check_data	1
 unit-guards test_check_data_readers	0
@@ -95,7 +85,6 @@ unit-guards test_check_sh_guards	20
 unit-guards test_check_sh_job_status	1
 unit-guards test_check_sh_paths	1
 unit-guards test_check_sh_tables	6
-unit-guards test_check_skill_triggers	0
 unit-guards test_check_token_contrast	0
 unit-guards test_ci_shards	5
 unit-guards test_claude_busy	0
@@ -111,7 +100,6 @@ unit-guards test_decisions_card	0
 unit-guards test_decisions_pick	0
 unit-guards test_dependabot_config	0
 unit-guards test_docs_index	0
-unit-guards test_domains	1
 unit-guards test_events_project	0
 unit-guards test_factory_paths	0
 unit-guards test_film_common	0
@@ -175,10 +163,6 @@ unit-guards test_makefile_domains	0
 unit-guards test_makefile_quoting	3
 unit-guards test_manifest_scans	1
 unit-guards test_manifest_writers	0
-unit-guards test_map_imports_cache	0
-unit-guards test_map_imports_stale	8
-unit-guards test_map_lane	14
-unit-guards test_map_sources	0
 unit-guards test_mosquitto_cli	0
 unit-guards test_move_path	2
 unit-guards test_name_copies	1
@@ -197,8 +181,6 @@ unit-guards test_passkey_sign_out	0
 unit-guards test_pipeline_manifest	4
 unit-guards test_pipeline_manifest_check_sh	8
 unit-guards test_pipeline_manifest_refusals	0
-unit-guards test_pipeline_map	4
-unit-guards test_pipeline_map_presets	1
 unit-guards test_plan_usage	0
 unit-guards test_portal_inputs	1
 unit-guards test_portal_skip	0
@@ -285,7 +267,6 @@ unit-guards test_ux_changed	0
 unit-guards test_ux_facts	0
 unit-guards test_ux_remote	1
 unit-guards test_watch_discard	1
-unit-guards test_whois	1
 unit-guards test_work_check	0
 unit-guards test_work_load	0
 unit-guards test_work_state	0

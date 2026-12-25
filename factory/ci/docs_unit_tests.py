@@ -48,8 +48,6 @@ LEFT_OUT = {
     "unit-hart-ops": "whole suite (car cards, publications); reads docs only in part",
     "unit-schematic": "whole suite; reads wiki/pipelines/ only in part",
     "unit-jmri-scripts": "whole suite; reads docs/wiring/README.md only in part",
-    "unit-guards test_agent_docs_cells": "its runs of check_agent_docs.py on the real wiki and AGENTS.md are full-run "
-    "tests; no docs check step runs that script now",
     "unit-guards test_helix_stl_index": "lists the docs/benchwork/helix/stl/ models, no Markdown",
     "unit-guards test_publish_draft": "reads docs/ops/ drawings and JSON, no Markdown",
 }
