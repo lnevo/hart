@@ -16,7 +16,6 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent", "factory/status")
-import agent_outcomes  # noqa: E402
 import work_state  # noqa: E402
 
 NOW = datetime.datetime(2026, 12, 21, 12, 0, tzinfo=datetime.UTC)
@@ -77,48 +76,6 @@ class PullRequestsFromCache(unittest.TestCase):
         self.read()
         states = [c[c.index("--state") + 1] for c in self.calls]
         self.assertEqual(states, ["open", "merged"])
-
-
-class AttemptCache(unittest.TestCase):
-    RUN = {
-        "id": 7,
-        "sha": "abc",
-        "status": "completed",
-        "conclusion": "failure",
-        "attempt": 2,
-        "at": "2026-12-20T10:00:00Z",
-    }
-
-    def chunks(self) -> list[list[dict[str, Any]]]:
-        # why: the first chunk of the window holds the failed run; the others are empty
-        return [[self.RUN], [], [], []]
-
-    def test_a_finished_attempt_is_read_once(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            kept = Path(tmp) / "attempts.json"
-            ended = ("2026-12-20T10:05:00Z", {"step:build/lint": False})
-            with (
-                mock.patch.object(agent_outcomes, "gh_lines", side_effect=[*self.chunks(), []]) as lines,
-                mock.patch.object(agent_outcomes, "attempt_failed", return_value=ended) as failed,
-            ):
-                first = agent_outcomes.main_seen(Path(tmp), NOW.date(), kept)
-                reads = failed.call_count
-                second = agent_outcomes.main_seen(Path(tmp), NOW.date(), kept)
-            self.assertEqual(reads, 2)
-            self.assertEqual(failed.call_count, 2)
-            self.assertEqual(lines.call_count, 4 + 1)
-            self.assertEqual(first, second)
-            self.assertEqual(sorted(json.loads(kept.read_text())["attempts"]), ["7/1", "7/2"])
-
-    def test_a_failed_read_is_not_cached(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            kept = Path(tmp) / "attempts.json"
-            with (
-                mock.patch.object(agent_outcomes, "gh_lines", side_effect=self.chunks()),
-                mock.patch.object(agent_outcomes, "attempt_failed", return_value=None),
-            ):
-                self.assertIsNone(agent_outcomes.main_seen(Path(tmp), NOW.date(), kept))
-            self.assertFalse(kept.exists())
 
 
 if __name__ == "__main__":

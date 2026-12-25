@@ -17,7 +17,6 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("factory/audit", "factory/pipeline")
 from ratchet_base import BaseError, resolve, texts  # noqa: E402
 from portal_inputs import ChangedFilesError, git_paths  # noqa: E402
-import domains  # noqa: E402
 import manifest_base  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -26,7 +25,6 @@ CHECKS = "factory/pipeline/checks.toml"
 KINDS = ("safety", "owner")
 REQUIRED = ("id", "date", "kind", "text", "scope", "enforcer", "motive")
 OPTIONAL = ("why", "adr", "gap", "superseded_by", "state", "carried_by")
-DOMAINS = "factory/pipeline/map/domains.toml"
 WIDE = ("all", "session")
 # why: R21 binds every agent in every folder; other owner rows name the folders they rule
 ALL_OWNER = ("R21",)
@@ -124,22 +122,15 @@ def dormancy(root: Path, row: dict) -> list[str]:
     return out
 
 
-class Domains:
+class Tracked:
     def __init__(self, root: Path) -> None:
         try:
-            self.manifest = domains.load(root / DOMAINS)
             self.tracked = sorted(git_paths(root, "ls-files"))
             staged = git_paths(root, "ls-files", "-s")
-        except (domains.DomainsError, ChangedFilesError) as err:
-            raise RulingsError(f"cannot read the domains: {err}") from err
+        except ChangedFilesError as err:
+            raise RulingsError(f"cannot read the tracked files: {err}") from err
         # why: a submodule is one gitlink in git ls-files; a glob such as external/sts-*/** names files inside it
         self.gitlinks = sorted(e.split("\t", 1)[1] for e in staged if e.startswith("160000 ") and "\t" in e)
-        self._owner: dict[str, str] = {}
-
-    def owner(self, path: str) -> str:
-        if path not in self._owner:
-            self._owner[path] = self.manifest.owner(path) or "?"
-        return self._owner[path]
 
     def hits(self, glob: str) -> list[str]:
         rx = manifest_base.glob_regex(glob)
@@ -152,31 +143,14 @@ class Domains:
             return True
         return any(path == g or path.startswith(f"{g}/") for g in self.gitlinks)
 
-    def of(self, glob: str) -> set[str]:
-        return {self.owner(p) for p in self.hits(glob)}
 
-    def ids(self) -> list[str]:
-        return [d.id for d in self.manifest.domains]
-
-    def named(self, name: str) -> str | None:
-        name = name.strip().lower()
-        for d in self.manifest.domains:
-            if name in (d.id.lower(), d.label.split(":")[0].strip().lower()):
-                return str(d.id)
-        return None
-
-
-def scopes(rows: list[dict], where: Domains) -> list[str]:
-    out = []
-    for row in rows:
-        rid = row.get("id", "?")
-        for glob in globs(row):
-            owners = where.of(glob)
-            if not owners:
-                out.append(f"{rid}: scope glob {glob} matches no tracked file")
-            elif len(owners) > 1 or "?" in owners or domains.NO_DOMAIN in owners:
-                out.append(f"{rid}: scope glob {glob} spans {', '.join(sorted(owners))}; give one glob per domain")
-    return out
+def scopes(rows: list[dict], where: Tracked) -> list[str]:
+    return [
+        f"{row.get('id', '?')}: scope glob {glob} matches no tracked file"
+        for row in rows
+        for glob in globs(row)
+        if not where.hits(glob)
+    ]
 
 
 def step_names(root: Path) -> set[str]:
@@ -271,7 +245,7 @@ def report(root: Path, base: str) -> tuple[list[str], list[str]]:
     out = schema(*now) + enforcers(root, now[0]) + history(before, now)
     out += [p for row in now[0] for p in scope_shape(row) + dormancy(root, row)]
     # why: a PR that deletes or moves files can empty a scope glob; only a PR that edits the registry must fix it
-    found = scopes(now[0], Domains(root))
+    found = scopes(now[0], Tracked(root))
     warned = [] if old_text != text else found
     out += found if old_text != text else []
     return out, warned

@@ -9,11 +9,6 @@ import unittest
 
 from test_workflows import FLOWS, HARNESS
 
-import hartlib.root
-
-hartlib.root.use("factory/agent")
-import agent_outcomes  # noqa: E402
-
 LANE = {
     "id": "P-L98",
     "title": "t",
@@ -157,14 +152,11 @@ class LaneFindings(unittest.TestCase):
             "3 finding(s): 1 confirmed, 1 plausible, 1 wrong by finding-verifier, 1 fixed after finding-verifier",
             lane["reviewed"],
         )
-        # why: the PLAUSIBLE nit is verified but not fixed; agent_outcomes reads 2 of 3, not 1
-        self.assertEqual((3, 2), agent_outcomes.review_counts(lane["reviewed"]))
 
     def test_a_review_with_no_findings_reads_as_zero_of_zero(self) -> None:
         out = self.run_lane({"review": {"findings": [], "head": "a" * 40}}, RISKY)
         line = out["result"][0]["reviewed"]
         self.assertIn("0 finding(s): 0 confirmed, 0 plausible, 0 wrong by finding-verifier", line)
-        self.assertEqual((0, 0), agent_outcomes.review_counts(line))
 
     # why: lane F43: on F1c, F3 and F1b the builder's own findings were never verified and the line said 0 findings
     BUILD_LANE = {k: v for k, v in RISKY.items() if k not in ("pr", "head")}
@@ -229,7 +221,6 @@ class LaneFindings(unittest.TestCase):
         self.assertIn(
             "2 finding(s): 0 confirmed, 0 plausible, 0 wrong by finding-verifier, 2 nits not verified", lane["reviewed"]
         )
-        self.assertEqual((2, 0), agent_outcomes.review_counts(lane["reviewed"]))
 
     # why: lane LE-10: an empty review that never ran (H-A, #2483) read as 0 findings; its head tells the two apart
     NOT_RUN: tuple[dict, ...] = (
@@ -259,7 +250,6 @@ class LaneFindings(unittest.TestCase):
                 got = self.run_lane({"review": {"findings": [], "head": "a" * 40}}, lane)["result"][0]
                 self.assertTrue(got["ready"], got)
                 self.assertIn("0 finding(s)", got["reviewed"])
-                self.assertEqual((0, 0), agent_outcomes.review_counts(got["reviewed"]))
 
     def test_a_review_with_findings_is_output_without_a_head(self) -> None:
         out = self.run_lane({"review": {"findings": [FINDING]}, "verify": verdict("WRONG")}, RISKY)

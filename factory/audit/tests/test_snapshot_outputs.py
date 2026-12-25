@@ -494,7 +494,7 @@ class PublicPageSources(unittest.TestCase):
                 return {}
 
             def sourced(self, globs: Iterable[str]) -> str:
-                found = [g for g in globs if any(S.manifest.glob_regex(g).fullmatch(c) for c in changed)]
+                found = [g for g in globs if any(S.manifest_base.glob_regex(g).fullmatch(c) for c in changed)]
                 return changed[0] if found else ""
 
             def recheck(self, pair: object, kind: str, same: bool, note: str) -> tuple[bool, str]:

@@ -36,7 +36,7 @@ from hartlib.core.paths import cache_dir, main_checkout
 hartlib.root.use("factory/pipeline", "factory/agent")
 import git_cmd
 import golden_fingerprint as gf
-import manifest
+import manifest_base
 
 ROOT = hartlib.root.REPO_ROOT
 MANIFEST_NAME = "snapshot.json"
@@ -104,7 +104,7 @@ class Contract:
     inputs: tuple[tuple[str, tuple[str, ...]], ...] = ()  # why: [inputs]: the globs of each built-in step
 
     def kind_of(self, path: str) -> Kind:
-        return next((k for k in self.kinds if any(manifest.glob_regex(g).fullmatch(path) for g in k.paths)), BYTES)
+        return next((k for k in self.kinds if any(manifest_base.glob_regex(g).fullmatch(path) for g in k.paths)), BYTES)
 
 
 BYTES = Kind("bytes")
@@ -129,8 +129,8 @@ def _strings(table: dict[str, Any], key: str, where: str) -> tuple[str, ...]:
 
 def read_contract(path: Path) -> Contract:
     try:
-        data, shown = manifest.read(path)
-    except manifest.ManifestError as err:
+        data, shown = manifest_base.read(path)
+    except manifest_base.ManifestError as err:
         raise SnapshotError(str(err)) from err
     steps, kinds = [], []
     for i, s in enumerate(data.get("step", [])):
@@ -238,9 +238,9 @@ def _kept(rel: str) -> bool:
 
 
 def files_under(root: Path, rel: str) -> list[str]:
-    if manifest.is_glob(rel):
+    if manifest_base.is_glob(rel):
         head = rel[: min(rel.index(c) for c in "*?" if c in rel)].rpartition("/")[0]
-        pattern = manifest.glob_regex(rel)
+        pattern = manifest_base.glob_regex(rel)
         return [p for p in files_under(root, head) if pattern.fullmatch(p)]
     base = root / rel
     if base.is_file():

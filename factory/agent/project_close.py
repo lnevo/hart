@@ -5,9 +5,7 @@ from __future__ import annotations
 
 import argparse
 import re
-import subprocess
 import sys
-from collections.abc import Callable
 from datetime import date, datetime
 from pathlib import Path
 
@@ -17,7 +15,6 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent", "factory/repo", root=hartlib.root.find_root(__file__))
-import agent_outcomes  # noqa: E402
 import events  # noqa: E402
 import home_projects  # noqa: E402
 import lanes  # noqa: E402
@@ -38,8 +35,6 @@ FIX_IDS = re.compile(r"\b[A-Z][A-Z0-9]*-L\d+[a-z]?\b|#\d+\b", re.I)
 FIX_NONE = re.compile(r"^(?:[^:]*:\s*)?none\.?$", re.I)
 PLACEHOLDER = re.compile(r"<[^<>\n]+>")
 TEMPLATE = """## Retro
-
-Agent outcomes: <the outcomes line above>
 
 What worked:
 
@@ -97,34 +92,6 @@ def retro_problems(text: str) -> list[str]:
     return problems
 
 
-def first_day(slug: str, root: Path) -> date | None:
-    page = (lanes.PROJECTS / f"{slug}.md").as_posix()
-    argv = ["git", "-C", str(root), "log", "--diff-filter=A", "--format=%as", "--", page]
-    try:
-        done = subprocess.run(argv, capture_output=True, text=True, check=False, timeout=30)
-        return date.fromisoformat(done.stdout.split()[-1]) if done.returncode == 0 and done.stdout.split() else None
-    except (OSError, subprocess.TimeoutExpired, ValueError):
-        return None
-
-
-def outcomes_text(slug: str, root: Path, today: date) -> str:
-    start = first_day(slug, root)
-    days = (today - start).days + 1 if start and start <= today else agent_outcomes.DAYS
-    span = (
-        f"{slug}'s span, {start:%Y-%m-%d} (page added) to {today:%Y-%m-%d}"
-        if start and start <= today
-        else f"the last {days} days; the page's start is not in git, and the outcomes count every project"
-    )
-    out = agent_outcomes.collect(today=today, days=days)
-    return (
-        f"Agent outcomes for {span} (factory/agent/agent_outcomes.py counts by time, not by project):\n"
-        f"  {agent_outcomes.measured_text(out)}"
-    )
-
-
-Outcomes = Callable[[str, Path, date], str]
-
-
 def closed_text(text: str, day: date) -> str:
     page = orient_pages.parse_page("page.md", text)
     if page.status_line is None:
@@ -152,7 +119,6 @@ def close(
     slug: str,
     root: Path = lanes.ROOT,
     now: datetime | None = None,
-    outcomes: Outcomes = outcomes_text,
     retro: str = "",
 ) -> list[str]:
     if lanes.is_main_checkout(root):
@@ -166,12 +132,11 @@ def close(
     # why: with no RETRO= reason, a retro the page holds anyway is still checked; a page without one closes
     asked = bool(retro) or retro_parts(text) is not None
     if orient_pages.parse_page("page.md", text).status != "done" and asked and (problems := retro_problems(text)):
-        print(outcomes(slug, root, now.date()), file=sys.stderr)
         raise lanes.LaneError(
             f"{lanes.PROJECTS}/{slug}.md needs a retro before it closes: "
             + "; ".join(problems)
             + ".\nEach fix names a lane id, a PR (#N) or none, so a lesson becomes work rather than a rule (R42). "
-            + "Paste this at the end of the page, fill it in from the outcomes above, and run make close-project again:\n\n"
+            + "Paste this at the end of the page, fill it in, and run make close-project again:\n\n"
             + TEMPLATE
         )
     new = closed_text(text, now.date())

@@ -55,13 +55,11 @@ unit-guards test_agent_docs_map	3
 unit-guards test_agent_docs_roster	0
 unit-guards test_agent_docs_skill_words	0
 unit-guards test_agent_launch_count	0
-unit-guards test_agent_outcomes	0
 unit-guards test_ai_css_print	0
 unit-guards test_ai_speak	0
 unit-guards test_api_job_launcher	1
 unit-guards test_api_pace	2
 unit-guards test_api_spend	0
-unit-guards test_block_split	0
 unit-guards test_boundary_writes	0
 unit-guards test_budget_forecast	0
 unit-guards test_build_device_map	1
@@ -123,7 +121,6 @@ unit-guards test_film_common	0
 unit-guards test_film_compose	0
 unit-guards test_films_cli	0
 unit-guards test_flow_rows	0
-unit-guards test_friction	0
 unit-guards test_gh_cache_reads	0
 unit-guards test_git_cmd	0
 unit-guards test_gm_answers	1
