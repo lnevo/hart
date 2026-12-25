@@ -1,6 +1,7 @@
 """The unit jobs' declarations: the files each check.sh unit job may read. factory/ci/changed_kind.py (load_units)
-gathers them, factory/ci/path_gate.py uses them to pick the layout and deploy unit jobs a pull request skips, and
-factory/ci/docs_unit_tests.py to pick the unit tests the docs-only path runs. A job is named "<kind>" or "<kind> <test file>[.Class]", as factory/check.sh queues it."""
+gathers them, factory/ci/path_gate.py uses them to pick the GATED unit jobs a pull request skips, and
+factory/ci/docs_unit_tests.py to pick the unit tests the docs-only path runs. A job is named "<kind>" or
+"<kind> <test file>[.Class]", as factory/check.sh queues it."""
 
 from __future__ import annotations
 
