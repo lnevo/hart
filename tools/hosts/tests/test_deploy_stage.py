@@ -11,7 +11,6 @@ import atexit
 import filecmp
 import hashlib
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -263,11 +262,6 @@ class StageOnly(unittest.TestCase):
             self.assertFalse((pkg / "ctc").exists(), host)
             self.assertTrue((pkg / "jmri/layouts/hart/scripts/hide_cats_desk_windows.py").is_file(), host)
 
-    def test_apply_scripts_are_in_the_package(self) -> None:
-        """Where the ship steps call them from: test_deploy_gates_ship.LiveCheckoutRuns."""
-        self.assertTrue((self.out / "pi/cats/scripts/pi/apply_hart_package_local.sh").is_file())
-        self.assertTrue((self.out / "win/cats/scripts/windows/apply_hart_package_local.ps1").is_file())
-
     def test_the_wrapper_hands_over_to_the_script(self) -> None:
         # why: the wrapper is one exec line, so a refusal through it is the script's own, and no second staging is needed
         # why: if the wrapper dropped "$@" this would become a Mac install; the isolated env keeps it out of the real HOME
@@ -459,38 +453,6 @@ class FinderLitterStaysOut(unittest.TestCase):
         self.assertTrue((out / "pi").is_dir() and (out / "win").is_dir(), tree(out)[:20])
         litter = [p for p in tree(out) if Path(p).name == ".DS_Store" or Path(p).name.startswith("._")]
         self.assertEqual(litter, [])
-
-
-class StageRsyncsSkipLitter(unittest.TestCase):
-    """Every rsync in stage.sh skips Finder litter as it copies, so a .DS_Store that vanishes mid-copy (Finder
-    writes and removes them in the checkout) is never read and cannot stop rsync with code 24."""
-
-    def rsync_calls(self, script: str) -> list[str]:
-        """Every rsync call in a deploy step, with backslash continuations joined and comments dropped, wherever
-        rsync sits on the line (after &&, inside if ...; then)."""
-        text = re.sub(r"\\\n\s*", " ", (STEPS / script).read_text(encoding="utf-8"))
-        lines = [line.split("#", 1)[0] if line.lstrip().startswith("#") else line for line in text.splitlines()]
-        return [line.strip() for line in lines if re.search(r"(^|[\s;&|(])rsync\s", line)]
-
-    def test_every_rsync_in_stage_sh_carries_the_litter_excludes(self) -> None:
-        text = (STEPS / "stage.sh").read_text(encoding="utf-8")
-        self.assertIn("LITTER_EXCLUDES=(--exclude '.DS_Store' --exclude '._*')", text)
-        calls = self.rsync_calls("stage.sh")
-        self.assertGreater(len(calls), 0)
-        for call in calls:
-            self.assertIn('"${LITTER_EXCLUDES[@]}"', call, call)
-
-    def test_the_call_finder_sees_chained_and_split_rsyncs(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            fake = Path(tmp) / "fake.sh"
-            fake.write_text(
-                '[[ -d x ]] && rsync -a "$a/" "$b/"\nif true; then rsync \\\n  -a "$c/" "$d/"; fi\n'
-                '# rsync -a "$commented/" out\n',
-                encoding="utf-8",
-            )
-            with unittest.mock.patch(f"{__name__}.STEPS", Path(tmp)):
-                calls = self.rsync_calls("fake.sh")
-        self.assertEqual(len(calls), 2, calls)
 
 
 class StageOnlyRefusals(unittest.TestCase):

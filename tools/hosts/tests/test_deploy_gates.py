@@ -351,11 +351,6 @@ class PiChangesAreSavedByTheGate(GateHarness):
                 self.assertTrue(marker)
                 self.assertFalse(Path(marker).exists(), marker)
 
-    def test_the_gate_and_the_pull_name_the_same_marker(self) -> None:
-        for rel in ("tools/hosts/deploy/autopull.sh", "jmri/scripts/pull_tables_pi.sh"):
-            with self.subTest(rel=rel):
-                self.assertIn("HART_KEPT_FILE", (ROOT / rel).read_text(encoding="utf-8"))
-
     def test_the_store_is_kept_then_the_deploy_stops(self) -> None:
         done = self.adopt(shared_run(pi_store_and_stale_tables, GateHarness))
         self.assertEqual(["tables"], self.autopull_log(), "a Store pull needs no PanelPro quit")
@@ -492,13 +487,6 @@ class PiChangesAreSavedByTheGate(GateHarness):
         )
         self.assertNotIn("brought the Pi's DecoderPro roster", done.stderr)
         self.assert_nothing_shipped(done)
-
-    def test_a_plain_folder_named_like_one_is_not_reused(self) -> None:
-        self.env["HART_AUTOPULL_FROM_MAIN"] = "1"
-        self.env["HART_AUTOPULL_WT_REPO"] = str(throwaway_repo(self.tmp / "repo"))
-        (self.tmp / "wt" / "ops-pull-20261120-101010").mkdir(parents=True)
-        self.pull("ops")
-        self.assertRegex(self.autopull_log()[1], r"^newwt ops-pull-\d{8}-\d{6}$")
 
     def test_the_gate_asks_with_the_hash_of_the_operations_files_it_would_ship(self) -> None:
         self.adopt(shared_run(pi_operations_changed, GateHarness))

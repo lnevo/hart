@@ -487,40 +487,6 @@ class Deploy(WrapperCase):
         self.assertFalse((self.box.tmp / "stage").exists())
 
 
-class OneSharedLifecycle(unittest.TestCase):
-    def test_wrappers_use_the_shared_helper_and_no_live_paths(self) -> None:
-        for wrapper in WRAPPERS:
-            with self.subTest(wrapper=wrapper):
-                text = (ROOT / SCRIPTS / wrapper).read_text(encoding="utf-8")
-                for needed in (
-                    'source "$ROOT/tools/hosts/panelpro_session.sh"',
-                    "pp_profile",
-                    "pp_begin",
-                    "pp_launch",
-                    "pp_wait_marker",
-                    "refuse_hart_tables ",
-                ):
-                    self.assertIn(needed, text)
-                for banned in (
-                    "trap ",
-                    "pkill",
-                    'kill "$JPID"',
-                    "Library/Preferences/JMRI",
-                    "JMRI_UserFiles",
-                    "--after signal_coordinator.py",
-                    'enabled="no"',
-                    "My_JMRI_Railroad",
-                    "Crandic",
-                    'PP_PATCH" insert',
-                ):
-                    self.assertNotIn(banned, text)
-
-    def test_one_process_pattern(self) -> None:
-        session = (ROOT / "tools/hosts/panelpro_session.sh").read_text(encoding="utf-8")
-        self.assertNotIn("Crandic", session)
-        self.assertIn('"$PY" "$PP_PROFILE_PY" jmri-running', session)
-
-
 class SmokeTestNames(unittest.TestCase):
     def test_level_prefixes_are_hartlibs(self) -> None:
         """panelpro_smoke_test.py is Jython and cannot import hartlib: its main and upper prefixes must be

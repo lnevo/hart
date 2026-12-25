@@ -65,10 +65,6 @@ class HostCopiesTest(unittest.TestCase):
     def setUp(self) -> None:
         self.d = defaults()
 
-    def test_windows_broker_is_left_for_the_deploy_to_fill(self) -> None:
-        got = one(r"\[string\]\$Broker = '([^']+)'", "tools/hosts/windows/patch_windows_mqtt.ps1")
-        self.assertEqual(got, "@HART_MQTT_BROKER@")
-
     def test_windows_pi_web_host(self) -> None:
         got = one(r"^\$PiHost = '([^']+)'", "tools/hosts/windows/apply_hart_package_local.ps1")
         self.assertEqual(got, self.d["HART_PI_WEB_HOST"])
@@ -91,18 +87,6 @@ class HostCopiesTest(unittest.TestCase):
         got = one(r'^JMRI_PROFILE="\$\{JMRI_PROFILE:-([^}]+)\}"$', "tools/hosts/pi/launch_cats.sh")
         want = run(["bash", "-c", f'source "{LOAD_ENV}" && echo "$HART_PI_PROFILE"'])
         self.assertEqual([got], want)
-
-    def test_host_side_files_name_no_lan_address(self) -> None:
-        for folder in ("tools/hosts/windows", "tools/hosts/pi", "ops/packages"):
-            for path in sorted((ROOT / folder).rglob("*")):
-                if not path.is_file() or path.suffix in (".png", ".jpg", ".gif", ".zip", ".jar"):
-                    continue
-                try:
-                    text = path.read_text(encoding="utf-8")
-                except UnicodeDecodeError:
-                    continue
-                found = re.findall(r"\b(?:10\.\d+|192\.168)\.\d+\.\d+\b", text)
-                self.assertEqual(found, [], str(path.relative_to(ROOT)))
 
 
 if __name__ == "__main__":

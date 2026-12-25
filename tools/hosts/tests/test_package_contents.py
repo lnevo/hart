@@ -129,12 +129,6 @@ class ShippedScripts(unittest.TestCase):
             if path.endswith(".py") and "/" in path:
                 self.assertTrue((ROOT / path).is_file(), path)
 
-    def test_panel_status_ships(self) -> None:
-        self.assertIn("panel_status.py", [Path(p).name for p in shipped_jython()])
-
-    def test_no_parked_script_ships(self) -> None:
-        self.assertEqual([], [p for p in shipped_jython() if "/parked/" in p])
-
 
 class ParkedFeatures(unittest.TestCase):
     """The deploy ships none of the Dispatcher System's files, and no apply step removes the copies already

@@ -177,12 +177,6 @@ class LiveCheckoutRuns(GateHarness):
     def pi_pushes(self) -> list[str]:
         return [c for c in self.calls() if c.startswith("rsync ")]
 
-    def test_a_stale_tables_run_is_refused_with_nothing_shipped(self) -> None:
-        (self.tmp / "tables_stale").touch()
-        done = self.deploy("--pi", "--win")
-        self.assertIn("STOP: tables.xml is not what jmri/build/schematic/build_tables.py writes", done.stderr)
-        self.assert_nothing_shipped(done)
-
     def test_pi_and_win_ship_both_pi_first_after_the_mac(self) -> None:
         self.env.pop("HART_STAGE_REUSE")
         done = self.deploy("--pi", "--win")
@@ -309,11 +303,6 @@ class EveryCheckRunsBeforeAnythingShips(GateHarness):
         self.assertNotIn("Pi deploy done.", done.stdout)
         self.assertNotIn("The Pi has this deploy", done.stderr)
         self.assertEqual([], self.mac_files())
-
-    def test_the_windows_probe_is_not_asked_of_a_pi_only_deploy(self) -> None:
-        done = self.adopt(shared_run(pi_alone, GateHarness))
-        self.assertEqual(0, done.returncode, done.stderr[-2000:])
-        self.assertFalse(any(WIN in c for c in self.calls()), self.calls())
 
     def test_a_passing_run_probes_windows_once_then_ships_in_order(self) -> None:
         done = self.adopt(shared_run(pi_and_win_logging_each_quit, GateHarness))

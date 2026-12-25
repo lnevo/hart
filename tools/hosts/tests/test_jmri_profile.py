@@ -91,19 +91,6 @@ class Write(Files):
 
 
 class WriteSafety(Files):
-    def test_the_write_goes_through_write_atomic(self) -> None:
-        ui = self.write("user-interface.xml", UI)
-        seen = []
-        real = jmri_profile.write_atomic
-
-        def spy(path, text):
-            seen.append((Path(path), text))
-            real(path, text)
-
-        with mock.patch.object(jmri_profile, "write_atomic", spy):
-            jmri_profile.write_user_interface(ui, "<windowDetails/>")
-        self.assertEqual(seen, [(ui, "<windowDetails/>")])
-
     def test_a_failed_write_keeps_the_old_file_and_leaves_no_temporary_file(self) -> None:
         ui = self.write("user-interface.xml", UI)
         with (

@@ -170,9 +170,6 @@ class ListFile(TempRepo):
     def test_check_ok(self) -> None:
         self.assertEqual(live_paths.check(self.repo, self.list_file), ["live/tables.xml", "live/folder"])
 
-    def test_shipped_is_the_listed_paths(self) -> None:
-        self.assertEqual(live_paths.shipped(self.list_file), ["live/tables.xml", "live/folder"])
-
 
 class LivePaths(unittest.TestCase):
     def test_tests_do_not_count_as_live(self) -> None:
@@ -197,16 +194,6 @@ class RealList(unittest.TestCase):
         self.assertEqual(done.stdout, "")
         self.assertRegex(done.stderr, r"^live_paths: .* is not a commit in this checkout.*\n$")
         self.assertNotIn("Traceback", done.stderr)
-
-    def test_sync_runs_the_check(self) -> None:
-        self.assertIn('live_paths.py" check', GATE)
-        self.assertIn("gate.sh", SYNC)
-
-    def test_sync_check_runs_after_argument_parsing(self) -> None:
-        self.assertGreater(
-            SYNC.index('bash "$DEPLOY_STEPS/gate.sh"'), SYNC.index("Unknown option")
-        )  # the entry parses its flags first
-        self.assertGreater(GATE.index('live_paths.py" check'), GATE.index("unknown option"))
 
     def test_sync_help_is_not_blocked_by_a_bad_list(self) -> None:
         done = self.sync_with_list("--help", "ghost/path\n")

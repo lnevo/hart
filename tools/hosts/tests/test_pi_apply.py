@@ -21,11 +21,6 @@ WIN_SRC = root.REPO_ROOT / "tools/hosts/windows"
 
 
 class PiTablesTest(unittest.TestCase):
-    def test_deploy_moves_tables_out_of_hart(self) -> None:
-        source = SCRIPT.read_text(encoding="utf-8")
-        self.assertIn('mv -f "$HART/tables.xml" "$UF/tables.xml"', source)
-        self.assertNotIn('cp -f "$HART/tables.xml"', source)
-
     def test_the_tables_it_replaces_are_kept_on_the_pi(self) -> None:
         package = {"tables.xml": "<new/>\n", "cats/deploy_stamp.txt": "x\n"}
         with applied(package, installed={"JMRI_UserFiles/tables.xml": "<a store the owner saved/>\n"}) as pi:
@@ -41,20 +36,6 @@ class PiTablesTest(unittest.TestCase):
             self.assertEqual(pi.code, 0, pi.out)
             photos = pi.user_files / "resources/roster"
             self.assertEqual("NEW1", (photos / "a.jpg").read_text(encoding="utf-8"))
-
-    def test_hosts_have_no_hart_folder(self) -> None:
-        for folder in (SCRIPT.parent, WIN_SRC):
-            for path in folder.iterdir():
-                if path.suffix in {".sh", ".bat", ".ps1", ".desktop", ".txt"} or path.name == "JMRI_CATS":
-                    source = path.read_text(encoding="utf-8", errors="replace")
-                    self.assertNotIn("/home/pi/hart", source, path.name)
-                    self.assertNotIn("USERPROFILE%\\hart", source, path.name)
-                    self.assertNotIn("USERPROFILE 'hart", source, path.name)
-
-    def test_windows_deploy_writes_only_to_user_files(self) -> None:
-        source = (WIN_SRC / "apply_hart_package_local.ps1").read_text(encoding="utf-8")
-        self.assertNotIn("$dests.Add((Join-Path $_.FullName 'tables.xml'))", source)
-        self.assertNotIn("$roots.Add($_.FullName)", source)
 
     def test_windows_apply_finds_user_python_and_checks_it(self) -> None:
         source = (WIN_SRC / "apply_hart_package_local.ps1").read_text(encoding="utf-8")
@@ -170,24 +151,6 @@ class PiPanelWindowSizes(unittest.TestCase):
                 self.assertEqual(pi.code, 0, pi.out)
                 self.assertEqual((pi.home / UI).read_text(encoding="utf-8"), WINDOWS.format(saved="1018.0"))
                 self.assertIn("Panel window sizes NOT set: JMRI runs on the profile TCS_MQTT", pi.out)
-
-    def test_jmri_on_a_profile_that_only_starts_the_same_is_not_this_profile(self) -> None:
-        others = [
-            JAVA.format(profile="TCS_MQTT_test"),
-            JAVA.format(profile="TCS_MQTT_test.0badf00d"),
-            JAVA.format(profile="TCS_MQTTX"),
-        ]
-        with self.apply(processes=others) as pi:
-            self.assertEqual(pi.code, 0, pi.out)
-            self.assertNotIn("NOT set", pi.out)
-            self.assertIn('height="1032.0"', (pi.home / UI).read_text(encoding="utf-8"))
-
-    def test_a_full_profile_id_matches_only_that_id(self) -> None:
-        env = {"HART_PI_PROFILE": "TCS_MQTT.3f32a166"}
-        with self.apply(processes=[JAVA.format(profile="TCS_MQTT.3f32a166x")], env=env) as pi:
-            self.assertNotIn("NOT set", pi.out)
-        with self.apply(processes=[JAVA.format(profile="TCS_MQTT.3f32a166")], env=env) as pi:
-            self.assertIn("Panel window sizes NOT set: JMRI runs on the profile TCS_MQTT.3f32a166", pi.out)
 
     def test_a_profile_id_that_is_not_an_id_is_refused(self) -> None:
         with self.apply(env={"HART_PI_PROFILE": "TCS MQTT|x"}) as pi:

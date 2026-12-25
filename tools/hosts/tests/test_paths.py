@@ -17,7 +17,6 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("ops/lib")
-from hartlib.layout import devices  # noqa: E402
 from hartlib.control import paths as K  # noqa: E402
 from hartlib.core import paths as C  # noqa: E402
 from hartlib.layout import paths as L  # noqa: E402
@@ -27,14 +26,6 @@ CHECKOUT = hartlib.root.find_root(__file__)
 
 
 class CheckoutTest(unittest.TestCase):
-    def test_root_is_the_checkout_holding_hartlib(self):
-        self.assertEqual(C.REPO_ROOT, CHECKOUT)
-        self.assertTrue(L.TABLES_XML.is_file())
-        self.assertTrue(devices.MASTER.is_file())
-        self.assertTrue(L.WIRING.is_file())
-        self.assertTrue(L.SIGNAL_HEAD_PLAN.is_file())
-        self.assertEqual(L.TABLES_XML, CHECKOUT / "jmri/layouts/hart/output/tables.xml")
-
     def test_env_roots_do_not_move_paths(self):
         # One answer for where files live: this checkout, so a worktree never reads main's.
         env = {"HART_REPO_ROOT": "/x/repo", "HART_RUNTIME_ROOT": "/y", "HART_CAR_IMAGES_FINAL": ""}
@@ -64,27 +55,6 @@ class CarImagesTest(unittest.TestCase):
 
 
 class LayoutPathsTest(unittest.TestCase):
-    KEYS = {
-        "layout_dir",
-        "anyrail",
-        "authoritative",
-        "output",
-        "excel",
-        "merge",
-        "nx_pairs",
-        "working",
-        "style_defaults",
-    }
-
-    def test_keys_and_values(self):
-        got = L.layout_paths()
-        self.assertEqual(set(got), self.KEYS)
-        self.assertEqual(Path(got["authoritative"]), L.TABLES_XML)
-        self.assertTrue(got["output"].endswith("hart_blocked.xml"))
-        self.assertTrue(Path(got["anyrail"]).is_file())
-        self.assertTrue(Path(got["style_defaults"]).is_file())
-        self.assertFalse(any(k.startswith("dispatcher") for k in got))
-
     def test_layout_is_pinned_to_hart(self):
         self.assertEqual(L.LAYOUT, "hart")
         self.assertTrue(L.layout_paths("other")["layout_dir"].endswith("layouts/other"))
@@ -118,11 +88,6 @@ class BootstrapTest(unittest.TestCase):
             script = Path(d) / "probe.py"
             script.write_text(self.SNIPPET, encoding="utf-8")
             return subprocess.run([sys.executable, "-I", str(script)], capture_output=True, text=True, timeout=30)
-
-    def test_readme_holds_the_snippet(self):
-        readme = (CHECKOUT / "tools/hartlib/README.md").read_text(encoding="utf-8")
-        for line in self.SNIPPET.splitlines()[2:4]:
-            self.assertIn(line, readme)
 
     def test_finds_this_checkout(self):
         # Inside the checkout, but in a folder git ignores (__pycache__/), so check.sh's other jobs

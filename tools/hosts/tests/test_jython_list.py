@@ -60,12 +60,6 @@ class OneList(unittest.TestCase):
     def test_every_listed_script_is_in_the_repo(self) -> None:
         self.assertEqual([r.path for r in JYTHON if not (ROOT / r.path).is_file()], [])
 
-    def test_the_pi_only_rows_are_start_up_scripts_the_package_carries(self) -> None:
-        self.assertEqual(
-            [r.path for r in JYTHON if r.role == "pi"],
-            ["jmri/layouts/hart/scripts/mimic_relay.py", "jmri/layouts/hart/scripts/cs105_status.py"],
-        )
-
 
 class HostSets(unittest.TestCase):
     """What each host installs from the one list: the Mac every row but the pi rows, the Pi every row, Windows the

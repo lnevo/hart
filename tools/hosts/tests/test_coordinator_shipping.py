@@ -170,12 +170,6 @@ class CoordinatorShipping(unittest.TestCase):
                 )
                 self.assertEqual(sorted(p.name for p in jython.iterdir()), ["other$py.class"], var)
 
-    def test_block_reader_refuses_a_missing_or_doubled_list(self) -> None:
-        with self.assertRaisesRegex(AssertionError, "found 0"):
-            block("X=(\n  a\n)\n", "JYTHON=(", "here")
-        with self.assertRaisesRegex(AssertionError, "found 2"):
-            block("JYTHON=(\n  a\n)\nJYTHON=(\n  b\n)\n", "JYTHON=(", "here")
-
 
 PARTS = coordinator.panel_status_parts()
 

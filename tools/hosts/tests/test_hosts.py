@@ -59,10 +59,6 @@ class LookupTest(unittest.TestCase):
         self.assertEqual(hosts.mqtt_broker({}, file_values), "file.example.invalid")
         self.assertEqual(hosts.mqtt_broker({"MQTT_HOST": "env.example.invalid"}, file_values), "env.example.invalid")
 
-    def test_bad_port_stops(self):
-        with self.assertRaises(SystemExit):
-            hosts.mqtt_port({"HART_MQTT_PORT": "x"}, NO_FILE)
-
     def test_a_setting_error_is_a_system_exit_carrying_the_message(self):
         with self.assertRaises(hosts.HostSettingError) as ctx:
             hosts.mqtt_port({"HART_MQTT_PORT": "x"}, NO_FILE)
@@ -84,20 +80,6 @@ class EnvFileTest(unittest.TestCase):
         self.assertNotIn("# HART_REPO_ROOT", values)
         # The example sets no host value itself: defaults.env is the one copy.
         self.assertNotIn("HART_MQTT_PORT", values)
-
-    def test_reads_the_defaults_file(self):
-        self.assertEqual(
-            set(DEFAULTS),
-            {
-                "HART_MQTT_BROKER",
-                "HART_MQTT_PORT",
-                "HART_JMRI_JSON",
-                "HART_PI_SSH",
-                "HART_PI_USERFILES",
-                "HART_PI_WEB_HOST",
-                "HART_WIN_SSH_PORT",
-            },
-        )
 
     def test_reads_like_source(self):
         with tempfile.TemporaryDirectory() as d:

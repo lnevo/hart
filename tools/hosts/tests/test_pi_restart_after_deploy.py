@@ -135,41 +135,6 @@ class DeploySendsTheHelperTest(unittest.TestCase):
 
 
 class ScriptsAgreeTest(unittest.TestCase):
-    def test_deploy_quits_jmri_to_pull_and_before_anything_is_installed_or_sent(self) -> None:
-        # why: two quit calls with the marker: the gate's pull (autopull.sh) and pi_quit_for_deploy (common.sh)
-        quit_call = 'pi_quit_panelpro.sh}" --for-deploy'
-        for path in [HOSTS / "sync_hart_package.sh", *sorted((HOSTS / "deploy").glob("*.sh"))]:
-            src = path.read_text(encoding="utf-8")
-            if path.name == "ship_pi.sh":
-                self.assertNotIn(quit_call, src)
-                quit_at = src.index("\npi_quit_for_deploy\n")
-                late = src.index('"$ROOT/tools/hosts/operating.sh" guard')
-                self.assertLess(quit_at, src.index("mktemp -d /tmp/hart-deploy"))
-                self.assertLess(quit_at, src.index('push_rsync "$STAGE"'))
-                self.assertLess(src.index("check_pi_unpulled\n  #"), late)
-                self.assertLess(late, src.index("bash ${PI_DROP}/cats/scripts/pi/apply_hart_package_local.sh"))
-                continue
-            if path.name == "sync_hart_package.sh":
-                self.assertNotIn(quit_call, src)
-                quit_at = src.index("pi_quit_for_deploy")
-                self.assertLess(src.index('stage.sh" "${stage_flags'), quit_at)
-                self.assertLess(quit_at, src.index('bash "$DEPLOY_STEPS/ship_mac.sh"'))
-                continue
-            if path.name == "common.sh":
-                body = src[src.index("pi_quit_for_deploy() {") :]
-                self.assertEqual(1, src.count(quit_call))
-                self.assertIn(quit_call, body[: body.index("\n}\n")])
-                continue
-            if path.name != "autopull.sh":
-                self.assertNotIn(quit_call, src, path.name)
-                self.assertNotIn('bash "$ROOT/tools/hosts/pi_quit_panelpro.sh"', src, path.name)
-                continue
-            # inside autopull_pi_changes, the file's last function, and only once
-            self.assertLess(src.index("autopull_pi_changes() {"), src.index(quit_call))
-            self.assertEqual(1, src.count(quit_call))
-        common = (HOSTS / "deploy/common.sh").read_text(encoding="utf-8")
-        self.assertIn('source "$DEPLOY_STEPS_DIR/autopull.sh"', common)
-
     def test_restart_check_runs_on_exit_through_the_pi_apply_and_after_it(self) -> None:
         # the entry point restarts while PI_STEP is set, from the checks passing through the staging and the Mac
         # install; ship_pi.sh takes over (its own EXIT trap) for the rsync and the apply

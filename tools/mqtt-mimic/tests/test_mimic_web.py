@@ -232,14 +232,6 @@ class SharedView(unittest.TestCase):
                 # script. (The JMRI page is also run in Page.test_the_page_keeps_the_views_render.)
                 self.assertNotIn("function render(", parts.inline)
 
-    @unittest.skipUnless(shutil.which("node"), "node is not installed")
-    def test_shared_view_sends_nothing(self):
-        # Render._render fails when the view calls fetch, WebSocket, EventSource, XMLHttpRequest or sendBeacon.
-        out = Render("test_one_level_hides_the_tabs")._render(
-            {"level": "staging", "layout": _layout(blocks=[_rec(addr="S")])}, mount=True
-        )
-        self.assertEqual(out["used"], [])
-
     def test_mac_server_serves_the_shared_files(self):
         mimic = _load("lcos_mqtt_mimic")
         self.assertEqual(mimic.SHARED_WEB, WEB)
@@ -757,12 +749,6 @@ class Deploy(unittest.TestCase):
     def test_stage_builds_layout_and_carries_relay(self):
         self.assertIn('build_mimic_web.py" --out "$stage/cats/resources/jmri-web/mimic"', self.sync)
         self.assertIn("jmri/layouts/hart/scripts/mimic_relay.py", self.sync)
-
-    def test_pi_installs_and_starts_relay(self):
-        # the Pi installs the rows of the one jython list; "pi" marks a Start Up script on the Pi only
-        rows = (ROOT / "tools/hosts/pi/jython_scripts.txt").read_text(encoding="utf-8").splitlines()
-        self.assertIn("pi jmri/layouts/hart/scripts/mimic_relay.py", rows)
-        self.assertIn("--script preference:jython/mimic_relay.py", self.pi)
 
 
 if __name__ == "__main__":

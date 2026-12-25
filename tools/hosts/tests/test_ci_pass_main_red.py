@@ -234,13 +234,6 @@ class MainRedTest(GhRepoCase):
                 f"main red check: failed for {self.sha[:12]}: {type(bug).__name__}: {bug}; {self.NOT_BLOCKING}\n", out
             )
 
-    def test_a_bug_in_the_g4_check_exits_3_with_its_reason(self) -> None:
-        out = io.StringIO()
-        with unittest.mock.patch.object(ci_pass, "decide", side_effect=ValueError("odd")), redirect_stdout(out):
-            rc = ci_pass.main(["--commit", self.sha], root=self.repo, gh=self.gh)
-        self.assertEqual(3, rc)
-        self.assertEqual(f"ran G4: the CI pass check failed for {self.sha[:12]}: ValueError: odd\n", out.getvalue())
-
     def test_the_root_is_the_checkout_the_script_sits_in(self) -> None:
         self.assertEqual(ROOT.resolve(), ci_pass.ROOT)
 

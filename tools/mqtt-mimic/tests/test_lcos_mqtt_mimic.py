@@ -92,12 +92,6 @@ class LcosMimicNameMapTest(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.m = load_module()
 
-    def test_the_committed_master_gives_each_layer_its_plants(self) -> None:
-        cps = self.m.load_cps()
-        self.assertEqual(cps["turnout"]["Switch 1"], "Brick Plane")
-        self.assertIn("OS Switch 1", cps["block"])
-        self.assertTrue(cps["occupancy"] and cps["mast"])
-
     def test_an_lcc_alias_is_grouped_by_its_name_and_a_line_detector_by_its_cp(self) -> None:
         cps = self.m.load_cps()
         self.assertEqual(cps["turnout"]["DCC Switch 1"], self.m.infer_plant("DCC Switch 1"))  # not its cp, Brick

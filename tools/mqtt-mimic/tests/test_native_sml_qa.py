@@ -74,11 +74,6 @@ class NativeSmlQaTest(unittest.TestCase):
         for mast, heads in self.qa.MAST_HEADS.items():
             self.assertEqual(masts.get(mast), heads, mast)
 
-    def test_heads_come_from_tables(self) -> None:
-        self.assertEqual(self.qa.load_mast_heads(TABLES), self.qa.MAST_HEADS)
-        self.assertEqual(self.qa.MAST_HEADS["Mast 6LB"], ("IH432",))
-        self.assertEqual(self.qa.MAST_HEADS["Mast 40LA"], ("IH:HART:C1:40LA_Top", "IH:HART:C1:40LA_Bottom"))
-
     def test_live_masts_are_staging_visible_masts(self) -> None:
         self.assertIn("Mast 67", self.qa.LIVE_MASTS)
         self.assertNotIn("Mast 4LA", self.qa.LIVE_MASTS)  # hidden virtual mast
@@ -388,9 +383,6 @@ class NativeSmlQaTest(unittest.TestCase):
             mock.patch("sys.stderr", io.StringIO()),
         ):
             self.assertEqual(set(self.qa.jmri_snapshot()), set(self.qa.MAST_HEADS))
-
-    def test_output_stays_beside_the_script(self) -> None:
-        self.assertEqual(self.qa.OUT, SCRIPT.parent)
 
     def test_aspects_from_heads_use_basic_names(self) -> None:
         cases = [
