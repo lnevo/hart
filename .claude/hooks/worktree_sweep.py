@@ -60,16 +60,7 @@ DRIVER = (
     'f=factory/agent/toml_entry_merge.py; if [ -f "$f" ]; then python3 "$f" %O %A %B %L %P; '
     "else git merge-file --marker-size=%L %A %O %B; fi"
 )
-# why: merge by CSV row (union, sorted, header first) for the files .gitattributes names; same fallback as above
-CSV_DRIVER_NAME = "csv-rows"
-CSV_DRIVER = (
-    'f=factory/agent/csv_rows_merge.py; if [ -f "$f" ]; then python3 "$f" %O %A %B %L %P; '
-    "else git merge-file --marker-size=%L %A %O %B; fi"
-)
-DRIVERS = (
-    (DRIVER_NAME, "merge by TOML [[table]] entry", DRIVER, "factory/agent/toml_entry_merge.py"),
-    (CSV_DRIVER_NAME, "merge by CSV row, sorted", CSV_DRIVER, "factory/agent/csv_rows_merge.py"),
-)
+DRIVERS = ((DRIVER_NAME, "merge by TOML [[table]] entry", DRIVER, "factory/agent/toml_entry_merge.py"),)
 CONFIG_TIMEOUT = 5  # seconds for each git config call
 MAIN_CHECKOUT = "The main checkout is read-only: start work with make wt TOPIC=<topic>"
 

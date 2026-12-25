@@ -68,7 +68,6 @@ unit-guards test_check_devices_one_path	0
 unit-guards test_check_docs_only	6
 unit-guards test_check_docs_only_declarations	8
 unit-guards test_check_fleet_gallery	0
-unit-guards test_check_goal_lines	0
 unit-guards test_check_hartlib_not_installed	0
 unit-guards test_check_json	0
 unit-guards test_check_json_rules	0
@@ -93,7 +92,6 @@ unit-guards test_clear_self	0
 unit-guards test_clear_session	1
 unit-guards test_context_monitor	0
 unit-guards test_cost_report	0
-unit-guards test_csv_rows_merge	0
 unit-guards test_ctx_measure	0
 unit-guards test_decisions	1
 unit-guards test_decisions_card	0
