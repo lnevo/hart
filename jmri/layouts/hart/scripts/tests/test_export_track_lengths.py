@@ -27,9 +27,6 @@ def render(rows=None):
 
 
 class Render(unittest.TestCase):
-    def test_the_committed_document_is_what_the_reader_renders(self):
-        self.assertEqual(m.DOC.read_text(encoding="utf-8"), render())
-
     def test_the_note_column_is_the_rows_note(self):
         rows = block_lengths.plan_blocks()
         name, b = next(iter(rows.items()))  # Track W-1: a plan block

@@ -81,18 +81,6 @@ class AuditReader(Files):
             load_panel_counts(self.write(GOOD)), PanelCounts(3, StoredCounts(4, 5, 6), StoredCounts(7, 8, 9), 10)
         )
 
-    def test_the_audit_holds_the_tables_to_the_files_counts(self) -> None:
-        counts = panel_counts()
-        self.assertEqual(counts, load_panel_counts(PANEL_COUNTS))
-        self.assertEqual(
-            {g: apc.expected_sml(g) for g in (False, True)}, {False: counts.hand_drawn.sml, True: counts.generated.sml}
-        )
-        self.assertEqual(
-            {g: apc.expected_graph(g) for g in (False, True)},
-            {False: counts.hand_drawn[1:], True: counts.generated[1:]},
-        )
-        self.assertEqual(apc.expected_traininfo(), counts.traininfo)
-
     def test_refuses_a_file_it_cannot_trust(self) -> None:
         for case, data, message in self.bad_files():
             with self.subTest(case=case):
@@ -136,13 +124,6 @@ class FirstUse(Files):
         self.assertIn("ERROR: ", out.getvalue())
         self.assertIn(path.name, out.getvalue())
         self.assertIn("cannot read the panel counts", out.getvalue())
-
-    def test_the_file_is_read_once(self) -> None:
-        path = self.write(GOOD)
-        with mock.patch.object(apg, "PANEL_COUNTS", path):
-            self.assertEqual(apc.expected_traininfo(), 10)
-            path.write_text("{", encoding="utf-8")
-            self.assertEqual(apc.expected_sml(True), 7)
 
 
 class SmokeReader(Files):

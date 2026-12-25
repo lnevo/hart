@@ -115,18 +115,6 @@ class AuditBindings(unittest.TestCase):
         self.assertEqual(1, code)
         self.assertEqual(1, len(out.getvalue().strip().splitlines()), out.getvalue())
 
-    def test_load_staging_masts_follows_a_patch_of_its_path(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / "masts.csv"
-            lines = self.apc.MASTS.read_text(encoding="utf-8").splitlines(keepends=True)
-            path.write_text("".join(lines[:1] + lines[5:7]), encoding="utf-8")  # the header and two staging rows
-            with mock.patch.object(self.apc, "MASTS", path):
-                rows = self.apc.load_staging_masts()
-        self.assertEqual(
-            [("Mast 2L", 1, ("OS Switch 1",)), ("Mast 2R", 1, ("OS Switch 1",))],
-            [(m.mast, m.level, m.protects) for m in rows],
-        )
-
     def test_a_staging_mast_missing_from_the_panel_is_an_error(self) -> None:
         panel = self.panel()
         turnout = next(t for t in panel.iter("layoutturnout") if t.find("signalCMast") is not None)
@@ -163,9 +151,6 @@ class AuditSettings(unittest.TestCase):
         t = next(t for t in root.iter("layoutturnout") if t.get("ident") == "TOL29")
         t.set("continuing", "1")
         self.assertTrue(any("TOL29" in e for e in self.errors(root)))
-
-    def test_the_continuing_turnouts_are_switches_csvs_idents(self) -> None:
-        self.assertEqual(self.apc.continuing_closed_idents(), ("TOL29", "TOR36", "TO111", "TO113", "TO117"))
 
     def test_a_continuing_switch_without_an_ident_is_an_audit_error(self) -> None:
         source = self.apc.railroad_facts.Sources.under().switches

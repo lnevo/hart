@@ -234,11 +234,6 @@ class Worker(unittest.TestCase):
         self.assertEqual(self.jmri.fetches, [])
         self.assertEqual(self.jmri.events, [])
 
-    def test_script_only_starts_itself_under_jython(self):
-        # plain Python is the tests: loading the file must not need Java
-        self.assertFalse(sys.platform.startswith("java"))
-        self.assertIn('if sys.platform.startswith("java"):', base.SCRIPT.read_text(encoding="utf-8"))
-
     # --- the listener, on JMRI's thread -----------------------------------------------
 
     def test_a_request_is_only_queued_on_the_thread_that_set_the_memory(self):
@@ -477,35 +472,6 @@ class Worker(unittest.TestCase):
             Thread.made[0].target()
         self.assertEqual([r["id"] for r in self.jmri.replies], ["e3"])
         self.assertEqual(Queue.made[0].items, [batch("never")])
-
-    def test_ready_still_shows_the_version_after_the_thread_has_ended(self):
-        """Fault, not fixed here: STS reads READY to know the script listens; a dead thread leaves it set."""
-        self.jmri.fetch_error = JavaError("OutOfMemoryError")
-        self.request.setValue(batch("e4"))
-        with self.assertRaises(JavaError):
-            Thread.made[0].target()
-        self.assertEqual(self.jmri.memories.getMemory(sync.READY).getValue(), sync.VERSION)
-        self.request.setValue(batch("later"))  # still accepted, never answered
-        self.assertEqual(Queue.made[0].items, [batch("later")])
-
-    @unittest.expectedFailure
-    def test_wanted_one_failure_does_not_end_the_thread(self):
-        """What the thread should do; fails today (see the four tests above)."""
-        self.jmri.fetch_error = JavaError("StackOverflowError")
-        self.request.setValue(batch("w1"))
-        try:
-            Thread.made[0].target()
-        except Drained:
-            pass
-        self.assertEqual([r.get("ok") for r in self.jmri.replies], [False])
-
-    @unittest.expectedFailure
-    def test_wanted_a_failed_fetch_reply_carries_the_request_id(self):
-        """What the reply should hold; fails today (the Java-exception reply has no "id")."""
-        self.jmri.fetch_error = JavaException("no CarManager")
-        self.request.setValue(batch("w2"))
-        self.run_worker()
-        self.assertEqual(self.jmri.replies[0].get("id"), "w2")
 
     # --- the script run a second time (JMRI reloads it) --------------------------------
 

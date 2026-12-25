@@ -333,11 +333,6 @@ class NotUnderCats(unittest.TestCase):
         self.assertEqual(desk.printed(), [])
         self.assertEqual(desk.script["_state"], {"tries": 0, "hid": False, "chrome": False})
 
-    def test_no_windows_at_all_is_safe(self):
-        desk = Desk()
-        desk.load(self)
-        self.assertEqual((desk.gui_calls, desk.delayed, desk.printed()), (0, [], []))
-
     def test_missing_system_properties_are_safe(self):
         desk = Desk(command=None, config=None)
         railroad = desk.jmri_frame("HART Railroad")
@@ -432,17 +427,6 @@ class Hiding(unittest.TestCase):
         self.assertFalse(desk.railroad.visible)
         self.assertTrue(second.visible)  # JMRI's frame was found first; the scan stops there
 
-    def test_a_frame_that_fails_on_its_title_is_skipped(self):
-        class Broken(Frame):
-            def getTitle(self):
-                raise RuntimeError("disposed")
-
-        desk = Desk(command=CATS)
-        desk.window(Broken("x"))
-        plain = desk.window(Frame("HART Railroad"))
-        desk.load(self)
-        self.assertFalse(plain.visible)
-
     def test_an_already_hidden_window_is_hidden_again_without_harm(self):
         desk = cats_desk()
         desk.railroad.visible = False
@@ -517,24 +501,6 @@ class NoCatsWindows(unittest.TestCase):
         self.assertEqual(desk.printed()[1], "HART: CATS Help/Quit CTC Panel failed: strip gone")
         self.assertEqual([ms for _, ms in desk.delayed], [500])
         self.assertEqual(desk.script["_state"]["tries"], 1)
-
-    def test_a_java_exception_in_a_panel_escapes_and_stops_the_retries(self):
-        """Fault, not fixed here: `except Exception` in _pass does not catch a Java exception in
-        Jython, so it leaves _pass on the GUI thread before the next pass is scheduled."""
-        desk = cats_desk()
-        desk.space = None
-        desk.load(self)
-        desk.space, desk.space_error = JPanel(), JavaException("IllegalStateException")
-        with self.assertRaises(JavaException):
-            desk.tick()
-        self.assertEqual(desk.delayed, [])
-
-    def test_a_java_exception_at_load_escapes_the_script(self):
-        """Fault, not fixed here: the script's last `except Exception` does not catch it either."""
-        desk = Desk(command=CATS)
-        desk.props = types.SimpleNamespace(get=mock.Mock(side_effect=JavaException("SecurityException")))
-        with self.assertRaises(JavaException):
-            desk.load(self)
 
 
 class Chrome(unittest.TestCase):

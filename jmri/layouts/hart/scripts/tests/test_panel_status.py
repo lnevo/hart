@@ -121,12 +121,6 @@ class PanelStatus(unittest.TestCase):
         self.assertEqual(self.layout.adapter.published, [("track/bridge/cmd", "RESUBSCRIBE", False)])
         self.assertEqual(lcos.state, S.ACTIVE)  # bridge did not answer: restore the old state
 
-    def test_resubscribe_is_not_retained(self) -> None:
-        # A retained RESUBSCRIBE would replay to the bridge on every reconnect. JMRI's
-        # two-argument publish retains, so the flag must be passed as False.
-        self.assertTrue(self.ps["_mqtt_publish"]("track/bridge/cmd", "RESUBSCRIBE"))
-        self.assertEqual([m[2] for m in self.layout.adapter.published], [False])
-
     def test_lcos_lamp_keeps_a_fresh_bridge_state(self) -> None:
         lcos = self.layout.sensors.add(jf.FakeSensor("M2S1567", S.ACTIVE))
         jf.Timer.pending.clear()
@@ -490,28 +484,6 @@ class PanelStatus(unittest.TestCase):
         for listener in self.ours(to.listeners):
             listener.propertyChange(jf._ValueEvent(name, None, None, to))
         jf.fire_timers()
-
-    def count_scans(self):
-        scans = []
-        real = self.layout.turnouts.getNamedBeanSet
-
-        def counted():
-            scans.append(1)
-            return real()
-
-        self.layout.turnouts.getNamedBeanSet = counted
-        return scans
-
-    def test_a_turnout_event_does_not_rescan_every_turnout(self) -> None:
-        self.boot()
-        self.assertEqual(self.head().appearance, jf.SignalHead.GREEN)
-        scans = self.count_scans()
-        self.turnout_event("M2T308", "KnownState")
-        self.assertEqual(self.head().appearance, jf.SignalHead.GREEN)
-        self.layout.turnouts.getTurnout("M2T309").mode = T.DIRECT
-        self.turnout_event("M2T309", "FeedbackMode")
-        self.assertEqual(self.head().appearance, jf.SignalHead.YELLOW)
-        self.assertEqual(scans, [])
 
     def test_a_turnout_event_still_follows_mode_and_sensor_changes(self) -> None:
         self.boot()

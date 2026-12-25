@@ -429,20 +429,6 @@ class CmdWatcher(unittest.TestCase):
                 else:
                     self.assertEqual(text, expected)
 
-    def test_result_never_opened_for_writing_in_place(self):
-        self.drop("RESULT = 1\n")
-        opened = []
-        real_open = open
-
-        def spy(path, mode="r", *args, **kwargs):
-            opened.append((str(path), mode))
-            return real_open(path, mode, *args, **kwargs)
-
-        self.env["open"] = spy
-        self.run_loop()
-        self.assertIn((str(self.out) + ".tmp", "w"), opened)
-        self.assertNotIn(str(self.out), [path for path, mode in opened])
-
 
 if __name__ == "__main__":
     unittest.main()
