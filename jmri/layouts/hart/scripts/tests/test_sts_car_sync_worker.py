@@ -488,6 +488,25 @@ class Worker(unittest.TestCase):
         self.request.setValue(batch("later"))  # still accepted, never answered
         self.assertEqual(Queue.made[0].items, [batch("later")])
 
+    @unittest.expectedFailure
+    def test_wanted_one_failure_does_not_end_the_thread(self):
+        """What the thread should do; fails today (see the four tests above)."""
+        self.jmri.fetch_error = JavaError("StackOverflowError")
+        self.request.setValue(batch("w1"))
+        try:
+            Thread.made[0].target()
+        except Drained:
+            pass
+        self.assertEqual([r.get("ok") for r in self.jmri.replies], [False])
+
+    @unittest.expectedFailure
+    def test_wanted_a_failed_fetch_reply_carries_the_request_id(self):
+        """What the reply should hold; fails today (the Java-exception reply has no "id")."""
+        self.jmri.fetch_error = JavaException("no CarManager")
+        self.request.setValue(batch("w2"))
+        self.run_worker()
+        self.assertEqual(self.jmri.replies[0].get("id"), "w2")
+
     # --- the script run a second time (JMRI reloads it) --------------------------------
 
     def test_a_second_start_swaps_the_listener_and_keeps_other_listeners(self):

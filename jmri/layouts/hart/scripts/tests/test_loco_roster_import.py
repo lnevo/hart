@@ -52,6 +52,9 @@ class PlanTests(unittest.TestCase):
         text = imp.describe(imp.plan([ENTRY], set())[0])
         self.assertIn("1776 (long)", text)
 
+    def test_cpython_run_does_not_touch_jmri(self):
+        self.assertFalse(imp._jmri_available())
+
 
 if __name__ == "__main__":
     unittest.main()
