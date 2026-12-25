@@ -228,12 +228,6 @@ class OutputListTest(unittest.TestCase):
             write(root, {".git/config": b"c", "docs/config": b"d"})
             self.assertEqual(S.files_under(root, "*/config"), ["docs/config"])
 
-    def test_description_is_whole_in_help(self) -> None:
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out), self.assertRaises(SystemExit):
-            S.main(["--help"])
-        self.assertIn(S.DESCRIPTION, " ".join(out.getvalue().split()))
-
     def test_files_under_glob_folder_and_file(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

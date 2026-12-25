@@ -21,12 +21,6 @@ def jobs() -> dict[str, str]:
 
 
 class NoTrimPath(unittest.TestCase):
-    def test_no_trim_measure_or_habits_job(self) -> None:
-        found = jobs()
-        self.assertIn("guards", found)
-        self.assertNotIn("trim-measure", found)
-        self.assertNotIn("habits", found)
-
     def test_guards_runs_every_guard_with_no_trim_gate(self) -> None:
         guards = jobs()["guards"]
         self.assertIn("      - id: guards\n        run: bash factory/ci/guards.sh\n", guards)

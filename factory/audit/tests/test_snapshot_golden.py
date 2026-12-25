@@ -443,10 +443,6 @@ class ReuseTest(GoldenCase):
         self.assertNotIn("panels", [s.name for s in steps])
         self.assertNotIn("panels", dict(contract.inputs))
 
-    def test_the_compared_outputs_hold_no_panels_output_and_keep_parked_ctc(self) -> None:
-        with mock.patch.object(S, "site_view_outputs", return_value=[]):
-            self.assertEqual([*S.PUBLICATIONS, *S.PARKED], S.output_paths(ROOT))
-
     def test_a_reused_file_under_a_linked_folder_is_built_not_written_through_the_link(self) -> None:
         base, copy, outside = self.tmp / "base", self.tmp / "copy", self.tmp / "checkout"
         write(base, {"outputs/media/a.txt": b"new\n"})

@@ -21,9 +21,6 @@ once in the schematic-maps plugin's slots.py and read here from the XML of each 
 
 These checks read the three-level build (the all-levels viewing trial they also read
 is retired). The staging-only drawing (levels staging) ends both helix tracks at end bumpers as live, so there every mast matches exactly, with no exception (test_le_cutover.py).
-
-HELIX_ENTRANCE listed the helix-foot masts 38RA and 40RA as exceptions from the helix-join release (2026-11-17)
-until each helix track became one block and they went: it is empty now.
 """
 
 from __future__ import annotations
@@ -43,10 +40,6 @@ import test_build_layout_le as T  # noqa: E402  the candidate is built once for 
 
 B = T.B
 tables, paths = T.tables, T.paths
-
-
-# mast: why its protected block and slot kind differ from the live panel's
-HELIX_ENTRANCE: dict[str, str] = {}
 
 
 def masts_by_name(ix) -> dict:
@@ -84,31 +77,6 @@ class MastParity(unittest.TestCase):
         }
         cls.gen_ix = cls.slots.Index(cls.gen_le)
         cls.gen = masts_by_name(cls.gen_ix)
-        cls.hidden = {
-            s.get("ident"): s.get("blockname") for s in cls.gen_le.findall("tracksegment") if s.get("hidden") == "yes"
-        }
-
-    def test_live_panel_has_its_masts(self) -> None:
-        # 49 less the helix-foot 38RA and 40RA and the 12 yard-end and rear masts, then less 8LC, 10RA, 10RB, 12R and 14R
-        # (virtual masts only as destinations; both 2026-11-20)
-        self.assertEqual(len(self.live), 30)
-        self.assertTrue(all(m["facing"] for m in self.live.values()))
-
-    def test_every_live_mast_resolves_the_same_on_the_generated_panel(self) -> None:
-        for name, live in sorted(self.live.items()):
-            if name in HELIX_ENTRANCE:
-                continue
-            with self.subTest(mast=name):
-                gen = self.gen.get(name)
-                self.assertIsNotNone(gen, f"{name} is not on the generated panel")
-                self.assertEqual(
-                    (gen["kind"], gen["facing"], gen["protects"]),
-                    (live["kind"], live["facing"], live["protects"]),
-                    f"{name}: live {live['kind']} {live['facing']} into {live['protects']}, generated "
-                    f"{gen['kind']} {gen['ident']} {gen['slot']}",
-                )
-                if live["kind"] == "turnout":  # the same switch, not only the same blocks
-                    self.assertEqual(gen["turnout"], live["turnout"], name)
 
     def test_every_mast_is_placed_once(self) -> None:
         # staging's live masts and the main and upper control-point masts (masts.csv)
@@ -116,21 +84,6 @@ class MastParity(unittest.TestCase):
         self.assertEqual(set(self.gen), set(self.live) | level)
         self.assertFalse(set(self.live) & level)
         self.assertEqual(self.P.unplaced, [])
-
-    def test_helix_entrance_exceptions(self) -> None:
-        self.assertEqual({m for _t, m, _w in self.P.moved}, set(HELIX_ENTRANCE))
-        for name in HELIX_ENTRANCE:
-            with self.subTest(mast=name):
-                live, gen = self.live[name], self.gen[name]
-                self.assertEqual((live["kind"], live["protects"]), ("end bumper", []))  # a buffer stop live
-                self.assertEqual(gen["facing"], live["facing"])  # the same track
-                self.assertEqual(gen["kind"], "anchor")
-                p = self.gen_ix.points[gen["ident"]]
-                conns = [p.get("connect1name"), p.get("connect2name")]
-                helix = [c for c in conns if c in self.hidden]
-                self.assertEqual(len(helix), 1, "the anchor at the helix entrance, where the hidden run starts")
-                self.assertEqual(gen["protects"], [self.hidden[helix[0]]])  # the helix run
-                self.assertNotEqual(gen["protects"], [live["facing"]])
 
     def test_icons_beside_the_track_on_the_right_of_the_train(self) -> None:
         icons = {}

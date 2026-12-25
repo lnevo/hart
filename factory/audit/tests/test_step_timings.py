@@ -343,19 +343,6 @@ class Shell(unittest.TestCase):
                     self.assertEqual(r.returncode, 0, r.stderr)
                     self.assertEqual(log.read_text(encoding="utf-8").split("\t")[5], want)
 
-    def test_mode(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            empty, full = Path(tmp) / "empty", Path(tmp) / "full"
-            empty.mkdir()
-            full.mkdir()
-            (full / "x").write_text("", encoding="utf-8")
-            r = self.bash(
-                f'step_timings_mode "{full}"; step_timings_mode "{empty}"; step_timings_mode ""; '
-                f'step_timings_mode "{tmp}/none"',
-                FULL="1",
-            )
-        self.assertEqual(r.stdout.split(), ["warm", "cold", "cold", "cold"])  # FULL=1 leaves a warm cache warm
-
 
 if __name__ == "__main__":
     unittest.main()

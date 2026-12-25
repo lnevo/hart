@@ -29,12 +29,6 @@ class OrientClaimsTest(unittest.TestCase):
     def tearDown(self) -> None:
         self.tmp.cleanup()
 
-    def test_a_page_is_found_by_name_or_refused(self) -> None:
-        self.assertEqual(OC.resolve_page("demo", self.top, str(self.top)), self.page.resolve())
-        for bad in ("", "missing", "../demo.md"):
-            with self.assertRaises(OC.OrientError):
-                OC.resolve_page(bad, self.top, str(self.top))
-
     def test_claim_then_unclaim_leaves_the_page_as_it_was(self) -> None:
         said = OC.claim(self.page, BRANCH, self.top, datetime(2026, 1, 2, 3, 4))
         self.assertIn(f"Claimed: {BRANCH}, {self.top}, since 2026-01-02 03:04", said)

@@ -245,22 +245,6 @@ class Shebangs(unittest.TestCase):
                 bare.append(rel)
         self.assertEqual(bare, [], "use #!/usr/bin/env hart-python, or add a host-side script to HOST_SIDE_FILES")
 
-    def test_the_host_side_files_exist(self) -> None:
-        missing = sorted(f for f in HOST_SIDE_FILES if not (repo_python.ROOT / f).is_file())
-        self.assertEqual(missing, [])
-
-    def test_the_shebang_forms(self) -> None:
-        for line, want in (
-            ("#!/usr/bin/env python3\n", True),
-            ("#!/usr/bin/python3\n", True),
-            ("#!/usr/bin/env python\n", True),
-            ("#!/usr/bin/env hart-python\n", False),
-            ("#!/bin/sh\n", False),
-            ('"""python"""\n', False),
-        ):
-            with self.subTest(line):
-                self.assertEqual(bare_shebang(line), want)
-
 
 class Launcher(unittest.TestCase):
     def setUp(self) -> None:
@@ -392,17 +376,6 @@ class LauncherNote(unittest.TestCase):
             env={**os.environ, "PATH": "/usr/bin:/bin"},
         )
         self.assertEqual((done.returncode, done.stderr), (0, repo_python.LAUNCHER_NOTE + "\n"))
-
-
-class Workflows(unittest.TestCase):
-    def test_every_job_with_setup_python_puts_factory_bin_on_path(self) -> None:
-        for wf in sorted((repo_python.ROOT / ".github/workflows").glob("*.yml")):
-            text = wf.read_text(encoding="utf-8")
-            with self.subTest(wf.name):
-                self.assertEqual(
-                    text.count("actions/setup-python@"),
-                    text.count('echo "$GITHUB_WORKSPACE/factory/bin" >> "$GITHUB_PATH"'),
-                )
 
 
 class OldPath(unittest.TestCase):

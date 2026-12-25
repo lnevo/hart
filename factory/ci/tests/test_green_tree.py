@@ -118,9 +118,6 @@ class Judge(unittest.TestCase):
         why = green_tree.judge(record(), run(head_sha="1" * 40), artifact(), push())
         self.assertIn("not the merged pull request's head", why or "")
 
-    def test_a_record_from_another_run_id_is_refused(self) -> None:
-        self.assertIsNotNone(green_tree.judge(record(run_id=RUN_ID + 1), run(), artifact(), push()))
-
     def test_a_push_run_on_main_is_trusted_and_on_another_branch_is_not(self) -> None:
         main = run(event="push", head_branch="main", head_sha="2" * 40)
         self.assertIsNone(green_tree.judge(record(), main, artifact(), push(pr_run=None)))

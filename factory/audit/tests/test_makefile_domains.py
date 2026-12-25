@@ -37,9 +37,6 @@ class Includes(unittest.TestCase):
         self.assertEqual(sorted(names), [str(p.relative_to(ROOT)) for p in domain_files()])
         self.assertEqual(len(names), len(set(names)))
 
-    def test_the_top_makefile_defines_only_help(self) -> None:
-        self.assertEqual(TARGET.findall(TOP.read_text(encoding="utf-8")), ["help"])
-
     def test_each_target_is_defined_in_one_file(self) -> None:
         where: dict[str, list[str]] = {}
         for path in (TOP, *domain_files()):

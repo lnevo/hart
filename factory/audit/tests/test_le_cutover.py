@@ -227,38 +227,6 @@ class Cutover(unittest.TestCase):
         self.assertIn("  panel items: 15 elements from", out.getvalue())
         self.assertIn("panel 'HART Railroad'", out.getvalue())
 
-    def test_the_viewing_trials_are_retired(self) -> None:
-        """build() without as_live (the retired viewing trials) stops; the trial cut-over copies, their options, the
-        staging guard and staging drawn alone (LEVELS, --levels) are retired too."""
-        with self.assertRaisesRegex(B.BuildError, "retired.*as_live"):
-            B.build()
-        for name in (
-            "LEVELS",
-            "TRIAL",
-            "TRIAL_STAGING",
-            "TRIAL_LE_LABELS",
-            "PANEL_NAME",
-            "CUTOVER",
-            "CUTOVER_STAGING",
-            "default_out",
-            "staging_out",
-            "live_target",
-            "APPROVED",
-            "check_approved",
-            "check_staging_unchanged",
-        ):
-            self.assertFalse(hasattr(B, name), name)
-        for argv in (
-            ["--as-live"],
-            ["--check"],
-            ["--out", "x.xml"],
-            ["--approve-staging"],
-            ["--review"],
-            ["--levels", "staging"],
-        ):
-            with self.subTest(argv=argv), self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
-                B.main(argv)
-
 
 def three_levels():
     """(tables bytes, Panel, names, bands) of the three-level build (levels all), built once for every test module

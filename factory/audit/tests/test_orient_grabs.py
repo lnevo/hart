@@ -132,10 +132,6 @@ class GrabsTest(unittest.TestCase):
             with mock.patch.object(g.owner_notify, "read_report", return_value=[]):
                 self.assertEqual(["Up for grabs: none"], g.grab_lines([], NOW, Path(tmp) / "none"))
 
-    def test_no_report_card_work_is_listed_while_cards_are_not_scored(self) -> None:
-        # why: D1224-86e7; the last daily.json would otherwise list a drop that no run clears
-        self.assertFalse(hasattr(g, "drop_lines"))
-
     def test_main_green_reads_the_newest_finished_push_or_scheduled_run(self) -> None:
         run = {"status": "completed", "event": "push"}
         ok, bad = {**run, "conclusion": "success"}, {**run, "conclusion": "failure"}

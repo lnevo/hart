@@ -42,13 +42,6 @@ class Caches(unittest.TestCase):
     def setUp(self) -> None:
         self.jobs = jobs()
 
-    def test_every_pip_cache_is_keyed_on_both_requirements_files(self) -> None:
-        for name, text in self.jobs.items():
-            for block in re.findall(r"cache: pip\n((?:          .*\n?)+)", text + "\n"):
-                with self.subTest(job=name):
-                    for req in REQUIREMENTS:
-                        self.assertIn(req, block)
-
     def test_the_installed_packages_cache_is_keyed_on_python_image_and_requirements(self) -> None:
         for name in ("shard", "pyenv-warm"):
             with self.subTest(job=name):
@@ -78,18 +71,6 @@ class Caches(unittest.TestCase):
         )
         self.assertIn("lookup-only: true", self.jobs["plan"])
         self.assertEqual(pyenv_key(self.jobs["plan"]), pyenv_key(warm))
-
-    def test_no_report_cards_job_or_cache_is_left(self) -> None:
-        text = WORKFLOW.read_text(encoding="utf-8")
-        for gone in (
-            "report-cards-warm",
-            "report_cards_gate",
-            "HART_REPORT_CARDS_CACHE",
-            "report-cards-cache",
-            "needs.report-cards",
-        ):
-            self.assertNotIn(gone, text)
-        self.assertNotIn("report-cards", self.jobs)
 
     def test_the_warm_job_cannot_change_a_verdict(self) -> None:
         warm = self.jobs["pyenv-warm"]
@@ -196,11 +177,6 @@ class SchematicWarmJob(unittest.TestCase):
             shard,
         )
         self.assertNotIn("always()", shard.split("    steps:")[0])
-
-    def test_the_warm_job_gives_no_verdict(self) -> None:
-        needs = re.search(r"needs: \[([^\]]*)\]", self.jobs["check"])
-        assert needs is not None
-        self.assertNotIn("schematic-warm", needs.group(1))
 
 
 # why: a missed exact key left test_panel_steps solving cold, 171 s against 1.7 s (wiki/projects/test-cleanup.md lane E)

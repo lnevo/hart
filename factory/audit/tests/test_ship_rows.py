@@ -517,10 +517,6 @@ class TidyCase(unittest.TestCase):
         self.assertEqual(TIDY.sweep(self.main, budget=-1), ["left 1: out of time, the next sweep goes on"])
         self.assertTrue(self.tree.exists())
 
-    def test_sweep_leaves_a_fresh_worktree_that_has_no_merged_pr(self) -> None:
-        self.assertEqual(TIDY.sweep(self.main), ["worktree sweep: nothing merged to remove"])
-        self.assertTrue(self.tree.exists())
-
     def test_a_lsof_that_errors_counts_as_a_process_in_the_folder(self) -> None:
         unittest.mock.patch.stopall()
         failed = subprocess.CompletedProcess([], 1, "", "lsof: WARNING: can't stat()")

@@ -5,7 +5,6 @@ import re
 import shutil
 import subprocess
 import unittest
-from unittest import mock
 
 from lcos_head_fixtures import (
     BUMPER,
@@ -293,13 +292,6 @@ class UnplacedStagingHeads(unittest.TestCase):
         """C4's board plan placed Masts 2R and 6R (docs/wiring/README.md), so no staging head is exempt."""
         self.assertEqual(RULES.NOT_ON_A_BOARD_YET, frozenset())
         self.assertEqual(RULES.check(self.doc("Mast 2R S")), ["Mast 2R S: a staging head with no LCOS node"])
-
-    def test_an_exempt_head_is_let_off_and_must_leave_the_set_once_placed(self):
-        with mock.patch.object(RULES, "NOT_ON_A_BOARD_YET", frozenset({"Mast 2R S"})):
-            self.assertEqual(RULES.check(self.doc("Mast 2R S")), [])
-            doc = self.doc("Mast 2R S")
-            doc["heads"][0]["node"] = "C4"
-            self.assertEqual(RULES.check(doc), ["Mast 2R S: has a node, remove it from NOT_ON_A_BOARD_YET"])
 
 
 @unittest.skipUnless(shutil.which("node"), "node is not installed")

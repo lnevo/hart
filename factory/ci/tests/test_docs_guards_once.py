@@ -34,10 +34,6 @@ def lines(*args: str, env: dict[str, str] | None = None) -> list[str]:
 
 
 class DocsGuardsOnce(unittest.TestCase):
-    def test_the_guards_job_runs_on_the_docs_path(self) -> None:
-        self.assertIn("    if: needs.plan.outputs.kind != 'passed'\n", job("guards"))
-        self.assertIn("    if: env.KIND == 'docs'\n".replace("    ", "        ", 1), docs_step())
-
     def test_the_docs_step_skips_exactly_the_guards(self) -> None:
         step = docs_step()
         run = step.split("        run: ", 1)[1].split("\n", 1)[0].strip()

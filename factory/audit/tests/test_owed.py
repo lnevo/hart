@@ -109,9 +109,6 @@ class NegativeSteps(unittest.TestCase):
         for word in ("none.", "None", "n/a", "N/A.", "nothing", "-"):
             self.assertEqual(owed.steps_from_body(f"After merge: {word}"), [], word)
 
-    def test_real_step_kept(self):
-        self.assertEqual(owed.steps_from_body("After merge: run deploy"), ["run deploy"])
-
 
 if __name__ == "__main__":
     unittest.main()

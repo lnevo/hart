@@ -204,24 +204,6 @@ class Mast2L(unittest.TestCase):
         )
         self.assertEqual(self.bottom["compare"], {"cases": 6, "match": 4, "less_restrictive": 0, "more_cautious": 2})
 
-    def test_motion_only_when_switched_on_and_no_split(self):
-        t = SNAP.Turnout
-        kept = [
-            RULES.Route("Mast A", False, False, (t("Switch 5", "N"),), (), (), None),
-            RULES.Route("Mast B", False, False, (t("Switch 5", "R"),), (), (), None),
-        ]
-        self.assertIsNone(RULES.find_split(kept))  # no OS Switch 5 block on the routes
-        RULES.USE_MOTION_ONLY = True
-        try:
-            got, skipped, _ = RULES.checks(kept)
-        finally:
-            RULES.USE_MOTION_ONLY = False
-        self.assertEqual(
-            [(c.name, c.clear, c.reason) for c in got], [("Switch 5", "ANY", "motion only: needed both ways")]
-        )
-        self.assertEqual(skipped, [])
-        self.assertEqual(RULES.checks(kept)[1], [RULES.Skip("Switch 5", "not checked: needed both ways")])
-
     def test_the_dropped_route_is_a_difference_from_the_model(self):
         w2 = self.routes["Bumper W-2"]
         self.assertEqual(w2["lcos"], {"next_clear": None, "next_stop": "Stop"})

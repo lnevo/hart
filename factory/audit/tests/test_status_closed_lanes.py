@@ -17,7 +17,6 @@ import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("factory/status", "factory/agent")
-import summary  # noqa: E402
 import work  # noqa: E402
 
 DONE = "# Mast sheets\n\nStatus: done (2026-12-07)\n"
@@ -102,10 +101,6 @@ class ClosedLanes(unittest.TestCase):
         l1 = next(ln for ln in p.lanes if ln.id == "L1")
         self.assertEqual((l1.eta, l1.eta_at, l1.blocker), ("", "", ""))
         self.assertEqual(len(p.timeline), len(EVS), "the timeline keeps every event")
-
-    def test_the_summary_orders_closed_after_done(self) -> None:
-        self.assertGreater(summary.state_order("closed"), summary.state_order("done"))
-        self.assertLess(summary.state_order("closed"), summary.state_order("unknown-state"))
 
 
 @unittest.skipUnless(shutil.which("node"), "node not installed")

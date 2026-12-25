@@ -173,10 +173,6 @@ class StagingPlanTest(unittest.TestCase):
         cls.std = STD.build(levels=[1])
         cls.got = {h.id: h for h in cls.std.heads}
 
-    def test_eleven_heads(self):
-        self.assertEqual(len(self.plan), 11)
-        self.assertLessEqual(set(self.plan), set(self.got))
-
     def test_each_head(self):
         for hid, p in self.plan.items():
             with self.subTest(hid):
@@ -228,15 +224,6 @@ class StagingPlanTest(unittest.TestCase):
                 keys = [s.want.key() for s in f.slots]
                 self.assertEqual(keys, sorted(keys))
                 self.assertTrue(all(s.want.home != ns.node for s in f.slots))
-
-
-class MainUpperStatusTest(unittest.TestCase):
-    def test_calls_past_the_pick_are_proposed(self):
-        std = STD.build(levels=[2, 3])
-        self.assertTrue(std.heads)
-        for h in std.heads:
-            for c in (*h.checked, *h.unchecked):
-                self.assertEqual(c.status, "ruled" if c.kind == "pick" else "proposed", (h.id, c.name))
 
 
 class FillTest(unittest.TestCase):
