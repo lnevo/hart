@@ -182,6 +182,17 @@ class Strict(Scratch):
         with self.assertRaisesRegex(cm.MypySetupError, "disallow_untyped_defs"):
             cm.strict_scope(self.root)
 
+    def test_repo_scope(self) -> None:
+        scope = cm.strict_scope(ROOT)
+        for path in ("tools/hartlib/src/hartlib/layout/paths.py", "factory/audit/check_mypy.py"):
+            self.assertTrue(scope.holds(path), path)
+        for path in (
+            "tools/hosts/tests/test_paths.py",
+            "factory/audit/tests/test_check_mypy.py",
+            "jmri/build/schematic/build.py",
+        ):
+            self.assertFalse(scope.holds(path), path)
+
 
 class Pin(Scratch):
     def test_pin_found_once(self) -> None:

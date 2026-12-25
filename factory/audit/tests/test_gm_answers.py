@@ -6,6 +6,7 @@ import http.client
 import io
 import json
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -565,6 +566,14 @@ console.log(JSON.stringify({
         self.assertFalse(got["gone"]["signin"])
         self.assertEqual(got["refused"]["msg"], "Not sent: admins only.")
         self.assertEqual(got["offline"]["msg"], "Not sent: no connection.")
+
+    def test_page_keeps_the_confirmation_and_drops_the_draft_banner(self) -> None:
+        html = (WWW / "admin/index.html").read_text()
+        self.assertIn("to the crew? It is recorded and acted on.", html)
+        self.assertIn("sent; recorded (no longer waiting).", html)
+        self.assertNotIn("Nothing sent", html)
+        self.assertNotIn("Draft only", html)
+        self.assertTrue(re.search(r"hartPicksPrune\(before, waitingIds, now\)", html))
 
 
 if __name__ == "__main__":

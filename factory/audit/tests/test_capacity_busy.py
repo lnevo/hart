@@ -67,6 +67,9 @@ class Busy(unittest.TestCase):
                 ).busy_at
             self.assertEqual(got, want, raw)
 
+    def test_the_threshold_shows_in_the_status_line(self) -> None:
+        self.assertIn("(overload over 8)", snap(1.0).describe())
+
 
 class CanHeavy(unittest.TestCase):
     def test_a_quiet_mac_says_go_on_the_mac_without_probing_the_box(self) -> None:

@@ -82,6 +82,19 @@ class LaneFindings(unittest.TestCase):
         self.assertIn("not in the file at the head (ignoring whitespace and a truncated end) is WRONG", verify)
         self.assertIn("and work the project page on the base branch gives a later lane, is WRONG", verify)
 
+    def test_intent_the_pr_adds_itself_does_not_count(self) -> None:
+        # why: a comment, test or PR-body line the PR adds is the PR's own claim, not base-branch intent
+        out = self.run_lane(
+            {"review": {"findings": [FINDING]}, "verify": verdict("WRONG")}, RISKY, "wiki/projects/x.md"
+        )
+        verify = next(c for c in out["calls"] if c["label"].startswith("verify"))["prompt"]
+        for prompt in (out["calls"][0]["prompt"], verify):
+            self.assertIn(
+                "Only intent already on the base branch counts: an ADR, a ruling in wiki/rulings.toml,", prompt
+            )
+            self.assertIn("a comment or test this PR does not add or change.", prompt)
+            self.assertIn("never grounds on its own to leave a finding out or to call it WRONG", prompt)
+
     def test_a_one_off_lane_names_no_project_page(self) -> None:
         out = self.run_lane({"review": {"findings": [FINDING]}, "verify": verdict("WRONG")}, RISKY)
         review = out["calls"][0]["prompt"]
@@ -127,6 +140,19 @@ class LaneFindings(unittest.TestCase):
 
     def built(self, own: object) -> dict:
         return {"pr": 5, "head": "a" * 40, "files": RISKY["files"], "summary": "s", "left": "", "review_findings": own}
+
+    def test_the_builder_is_told_the_workflow_reviews_and_verifies(self) -> None:
+        out = self.run_lane({"build": self.built([]), "review": {"findings": [], "head": "a" * 40}}, self.BUILD_LANE)
+        build = out["calls"][0]
+        self.assertIn("Do not run /code-review or make triage", build["prompt"])
+        self.assertIn("review_findings", build["schema"]["properties"])
+        fix = self.run_lane(
+            {"review": {"findings": [FINDING]}, "verify": verdict("CONFIRMED"), "fix": None, "read": None}, RISKY
+        )
+        self.assertIn(
+            "Do not run /code-review or make triage",
+            next(c for c in fix["calls"] if c["label"].startswith("fix"))["prompt"],
+        )
 
     def test_builder_findings_a_verifier_did_not_judge_stop_the_lane(self) -> None:
         out = self.run_lane(

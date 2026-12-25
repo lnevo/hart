@@ -3,6 +3,7 @@ from __future__ import annotations
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -36,6 +37,10 @@ class Budget(unittest.TestCase):
         late = clock(1e6, 1e6)
         self.assertFalse(T.SweepRun(True, [], 5.0, late).out_of_time())
         self.assertFalse(T.SweepRun(False, [], None, late).out_of_time())
+
+    def test_elapsed_reads_the_monotonic_clock(self) -> None:
+        with mock.patch.object(T.time, "monotonic", side_effect=[100.0, 130.0]):
+            self.assertEqual(T.Clock().elapsed(), 30.0)
 
 
 if __name__ == "__main__":

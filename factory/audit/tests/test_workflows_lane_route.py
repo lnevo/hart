@@ -170,6 +170,10 @@ class FixRoute(LaneRun):
                 else:
                     self.assertTrue(got["ready"])
 
+    def test_the_review_is_asked_for_the_branch(self) -> None:
+        out = self.run_lane({"review": EMPTY}, CHECK)
+        self.assertIn("Return branch: the PR's headRefName", out["calls"][0]["prompt"])
+
     def test_a_lane_the_workflow_built_needs_no_branch_read(self) -> None:
         lane = {**LANE, "checkOnly": True}
         out = self.run_lane({"build": pr(OLD), **found(), "fix": pr(NEW), "re-review": EMPTY | {"head": NEW}}, lane)
