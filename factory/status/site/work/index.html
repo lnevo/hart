@@ -11,7 +11,7 @@
 <style>
 /* The overview (owner, 2026-11-30): four tabs, Runs first; each project's detail is on its own page (project.html).
    Runs: tiles, the last 5 runs, one row per project. Report cards. Timeline: the milestones, short. Activity: PRs,
-   deploys, events, hook blocks, host load. Each tab draws from data/work.json, history.json and cards.json. */
+   deploys, events, hook blocks, host load. Each tab draws from data/work.json and cards.json. */
 nav.tabs{display:flex;gap:4px;flex-wrap:wrap}
 nav.tabs a{font-family:var(--f-head);font-weight:600;font-size:1rem;text-decoration:none;color:var(--mute);padding:6px 14px;border:1px solid var(--line);border-radius:4px}
 nav.tabs a[aria-current="page"]{color:var(--fg);border-color:var(--accent)}
@@ -154,7 +154,7 @@ const {prLink,pill,dur,exitCls,runSummary,projectLink,contextGauge}=Work;
 const SCHEMA=1;  // the work.json schema this page reads (factory/status/work.py)
 const REPO=Portal.REPO;
 const PROJECTS_SHOWN=5, RECENT_DAYS=3, FEED_SHOWN=10, MERGED_SHOWN=5, UPDATES_SHOWN=40;  // owner and site-reviewer, 2026-11-30
-const S={work:null,hist:null,cards:null,summary:null};
+const S={work:null,cards:null,summary:null};
 const ago=m=>m<60?`${Math.round(m)} min`:m<48*60?`${Math.round(m/60)} h`:`${Math.round(m/1440)} d`;
 
 // ---- tabs ----
@@ -275,9 +275,7 @@ function tiles(D){
 }
 function allRuns(){
   const built=S.work?.built||new Date().toISOString();
-  const live=(S.work?.projects||[]).filter(p=>p.timeline.length).map(p=>({...p,hist:false}));
-  const old=(S.hist?.projects||[]).filter(p=>p.started).map(p=>({...p,hist:true}));
-  return [...live,...old].map(p=>({...p,...runSummary(p,built),href:projectLink(p,p.hist)})).sort((x,y)=>x.a<y.a?-1:1);
+  return (S.work?.projects||[]).filter(p=>p.timeline.length).map(p=>({...p,...runSummary(p,built),href:projectLink(p)})).sort((x,y)=>x.a<y.a?-1:1);
 }
 let allProjects=false;
 /** A running project's ETA (the latest among its unfinished lanes), or a warning when none was logged. */
@@ -460,6 +458,5 @@ Portal.bar($('#portal'),'work');
 route();
 Portal.every(async()=>{const D=await Portal.data('work'); if(D.schema!==SCHEMA) throw new Error(`work.json is schema ${D.schema}, this page reads schema ${SCHEMA}`); S.work=D; drawWork(); drawRuns(); if(S.summary) run('exec',()=>execSummary(S.summary));},e=>Portal.fail($('#tiles'),'The work data',e));
 Portal.every(async()=>{const X=await Portal.data('summary'); if(X.schema!==SUMMARY_SCHEMA) throw new Error(`summary.json is schema ${X.schema}, this page reads schema ${SUMMARY_SCHEMA}`); S.summary=X; run('exec',()=>execSummary(X));},e=>Portal.fail($('#execrows'),'The executive summary',e));
-Portal.every(async()=>{S.hist=await Portal.data('history'); drawRuns();},e=>Portal.fail($('#mlog'),'The earlier runs',e),10);
 Portal.every(async()=>{const C=await Portal.data('cards'); S.cards=C; cards(C); drawRuns(); route();},e=>Portal.fail($('#cardlist'),'The report cards',e),10);
 </script>

@@ -1,7 +1,6 @@
 import json
 import subprocess
 import sys
-import tempfile
 import unittest
 import unittest.mock
 from datetime import datetime
@@ -13,7 +12,6 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/status", "factory/agent")
-import history  # noqa: E402
 import layout  # noqa: E402
 import work  # noqa: E402
 from test_status_portal import ROOT, TZ, at  # noqa: E402
@@ -83,51 +81,6 @@ class ProjectSamplesTest(unittest.TestCase):
             got = work.project_samples(p, samples, datetime(2026, 11, 30, 14, 0, tzinfo=TZ))
         self.assertLessEqual(len(got), 20)
         self.assertTrue(all(at("12:00") <= s["at"] <= at("13:00") for s in got))
-
-
-class HistoryTest(unittest.TestCase):
-    def test_a_saved_dashboard_becomes_a_project_and_times_past_midnight_move_to_the_next_day(self):
-        with tempfile.TemporaryDirectory() as d:
-            store = Path(d) / "w9"
-            for sub, name, doc in (
-                (
-                    "lanes",
-                    "w9-L1",
-                    {
-                        "lane": "Fix",
-                        "status": "merged",
-                        "stage": "merged #12",
-                        "pr": 12,
-                        "updated": "00:30",
-                        "order": 1,
-                    },
-                ),
-                ("events", "e1", {"at": "23:10", "text": "Merged #12 (fix): abc"}),
-                ("events", "e2", {"at": "00:20", "text": "Site deployed 00:20"}),
-                ("samples", "s1", {"at": "23:30", "mac_load1": 2.0, "mac_cpus": 8, "sessions": 1, "subagents": 2}),
-            ):
-                (store / sub).mkdir(parents=True, exist_ok=True)
-                (store / sub / f"{name}.json").write_text(json.dumps(doc))
-            scores = {
-                "dashboards": [
-                    {
-                        "id": "w9",
-                        "title": "Wave 9",
-                        "start": "2026-11-27T22:00",
-                        "store": "data/w9",
-                        "link": "https://example.invalid/a",
-                    },
-                    {"id": "jfn", "title": "Build", "kind": "build", "start": "2026-11-02T13:50"},
-                ]
-            }
-            (p,) = history.build(scores, Path(d))["projects"]
-        self.assertEqual((p["id"], p["status"], p["copied"]), ("w9", "done", True))
-        self.assertEqual([e["kind"] for e in p["timeline"]], ["merge", "deploy"])
-        self.assertEqual(p["timeline"][0]["pr"], 12)
-        self.assertTrue(p["timeline"][1]["at"].startswith("2026-11-28T00:20"))
-        self.assertEqual((p["lanes"][0]["name"], p["lanes"][0]["prs"]), ("Fix", [12]))
-        self.assertTrue(p["ended"].startswith("2026-11-28T00:30"))
-        self.assertEqual(len(p["samples"]), 1)
 
 
 class LayoutTest(unittest.TestCase):

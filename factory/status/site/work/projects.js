@@ -1,5 +1,5 @@
 /* Shared by the Work page and the project pages: a project's timeline, its lanes table and small helpers.
-   A project has the shape factory/status/work.py (and history.py for the earlier dashboards) writes. */
+   A project has the shape factory/status/work.py writes. */
 (function () {
 'use strict';
 const {esc,short,hm,ms,when}=Portal;
@@ -245,7 +245,7 @@ function contextGauge(p, built, what="Lead's own context estimate"){
     stays on the Activity tab and its own page only (owner, F31). */
 const listed=p=>!(p.wave&&p.status!=='running');
 /** The link to a project's own page; `h` marks an earlier (claude.ai) dashboard. */
-const projectLink=(p,h)=>`project.html?id=${encodeURIComponent(p.id)}${h?'&h=1':''}`;
+const projectLink=p=>`project.html?id=${encodeURIComponent(p.id)}`;
 // Mac load is sampled every minute and Windows every fifth, so the hover box takes each host's nearest sample within 6 minutes
 // Host load as % of cores, so the Mac and Windows share one scale; the raw load and core count ride along for the tooltip.
 const LOAD_TOP=200;  // the load charts' y cap in % of cores; a host above it is off scale

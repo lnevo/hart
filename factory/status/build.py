@@ -6,7 +6,6 @@
   OUT/data/cards.json                    docs/report-cards/scores.json on origin/main, with the letter-grade cutoffs; cards-detail.json: cards_frozen.py
   OUT/data/netdata.json                  the network project's file, as it wrote it ($HART_NETDATA, default below)
   OUT/data/layout.json                   factory/status/layout.py: the panel lamps (LCOS link, track power), read from JMRI
-  OUT/data/history.json                  factory/status/history.py: the earlier claude.ai wave dashboards, from their saved copies
 
 The network data holds LAN addresses and device names: it is never committed here, only copied into OUT.
 origin/main is fetched when `git ls-remote` shows a commit this checkout lacks; a failed fetch builds from the last one.
@@ -48,7 +47,6 @@ import gh_gate
 import git_batch
 import git_cmd
 import headquarters
-import history
 import merge_local
 import news
 import step_timer
@@ -227,9 +225,8 @@ def cards_and_history(data: Path, built: str, from_checkout: bool) -> tuple[Any,
         scores_text = read(SCORES, from_checkout)
         write(data / "cards.json", cards(scores_text, built))
         scores = json.loads(scores_text)
-        write(data / "history.json", history.build(scores))
     except (subprocess.SubprocessError, OSError, ValueError) as e:
-        return scores, [f"cards.json or history.json not built: {e}"]
+        return scores, [f"cards.json not built: {e}"]
     try:
         write(data / "cards-detail.json", detail(scores, from_checkout))
     except (subprocess.SubprocessError, OSError, ValueError, KeyError) as e:

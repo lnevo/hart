@@ -12,8 +12,7 @@
 /* One project: an executive summary on top (owner, 2026-12-05): the wiki page's Goal line and the project in one
    status line. The wave-dashboard detail (owner, 2026-11-27: tiles, timeline, two charts and the updates feed, the lanes
    table) stays open under a plain Details heading, never folded (owner, 2026-12-05). Between them the Open now panel
-   lists each open lane and what it waits on (factory/status/lane_waits.py). ?id=<project> reads data/work.json and data/samples.json;
-   ?id=<id>&h=1 reads data/history.json, the earlier claude.ai dashboards rebuilt from their saved data. */
+   lists each open lane and what it waits on (factory/status/lane_waits.py). ?id=<project> reads data/work.json and data/samples.json. */
 .row3{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:18px;align-items:stretch}
 .row3>.panel{display:flex;flex-direction:column;min-height:300px}
 .row3 .feed{max-height:300px;flex:1}
@@ -79,7 +78,7 @@
 <script>
 const {$,esc,short,hm,ms,when}=Portal;
 const {pill,dur,prLink,chronologyBlock,lanesTable,statusLine,openTable,OPEN}=Work;
-const Q=new URLSearchParams(location.search), ID=Q.get('id')||'', HIST=Q.get('h')==='1';
+const Q=new URLSearchParams(location.search), ID=Q.get('id')||'';
 
 function header(p,D){
   document.title=`${p.title} · HART`;
@@ -88,10 +87,9 @@ function header(p,D){
   const page=p.page?`${Portal.REPO}/blob/main/${p.page}`:'';
   $('#meta').innerHTML=(a?`${esc(when(a.slice(0,16)))} → ${p.status==='running'?'now':esc(when((z||'').slice(0,16)))} · ${dur((ms(z||a)-ms(a))/60000)}`:'no events logged')+
     (p.coordinator?` · Lead: ${esc(p.coordinator)}`:'')+(p.status==='running'?Work.contextGauge(p,D.built):'')+
-    (page?`<a href="${esc(page)}"${Portal.out(page)}>wiki page</a>`:'')+(p.link?`<a href="${esc(p.link)}"${Portal.out(p.link)}>claude.ai original</a>`:'');
+    (page?`<a href="${esc(page)}"${Portal.out(page)}>wiki page</a>`:'');
   $('#state').innerHTML=pill(p.status);
-  if(HIST) $('#fresh').textContent=`Rebuilt from the dashboard's saved data${p.copied?'':' (no saved copy: only its link is kept)'}.${p.summary?' '+p.summary:''}`;
-  else Portal.freshness($('#fresh'),D.built,'Built');
+  Portal.freshness($('#fresh'),D.built,'Built');
 }
 
 function about(p,D){
@@ -135,15 +133,14 @@ function feed(p){
 
 
 Portal.bar($('#portal'),'work');
-$('#foot').innerHTML=HIST?'From the earlier dashboard\'s saved data (<span class="mono">factory/status/history.py</span>).':'From the HART event log and GitHub (<span class="mono">factory/status/work.py</span>); the page reloads its data every minute.';
+$('#foot').innerHTML='From the HART event log and GitHub (<span class="mono">factory/status/work.py</span>); the page reloads its data every minute.';
 Portal.every(async()=>{
-  const D=await Portal.data(HIST?'history':'work');
+  const D=await Portal.data('work');
   const p=D.projects.find(x=>x.id===ID);
-  if(!p) throw new Error(`no project "${ID}" in data/${HIST?'history':'work'}.json`);
-  // why: a project of the earlier dashboards carries its own samples; the others take theirs from data/samples.json
-  if(!p.samples){const SM=await Portal.data('samples'); p.samples=Work.spanSamples(SM.samples,SM.shown,p.samples_span)}
+  if(!p) throw new Error(`no project "${ID}" in data/work.json`);
+  const SM=await Portal.data('samples'); p.samples=Work.spanSamples(SM.samples,SM.shown,p.samples_span);
   header(p,D);
   Portal.sections([{id:'about',render:x=>about(x,D)},{id:'open',render:x=>openNow(x,D)},{id:'now',render:tiles},{id:'chronology',render:x=>chronologyBlock($('#chron'),x,ms(D.built||x.ended||x.started))},
     {id:'load',render:x=>charts(x,D)},{id:'updates',render:feed},{id:'lanes',render:x=>{$('#lanenote').textContent=`${x.lanes.length} lanes`;$('#lanetable').innerHTML=lanesTable(x)||'<p class="note">No lanes logged.</p>'}}],p,null);
-},e=>Portal.fail($('#tiles'),'This project',e),HIST?60:1);
+},e=>Portal.fail($('#tiles'),'This project',e),1);
 </script>
