@@ -72,13 +72,6 @@ class HeadquartersPages(unittest.TestCase):
             self.assertEqual(PRIVATE_ADDRESS.findall(text), [], rel)
             self.assertNotRegex(text, r'netdata\.json"\s*:\s*\{')
 
-    def test_superintendent_summary_shows_the_clean_merge_percent_beside_merges(self) -> None:
-        text = (WWW / "admin/super/index.html").read_text(encoding="utf-8")
-        self.assertRegex(
-            text, r'id="ribbon-merges" href="#activity">[^<]*</a><a class="rtile" id="ribbon-clean" href="#activity">'
-        )
-        self.assertIn("flow.rate_today", text)
-
     def test_signals_tiles_keep_their_chart_when_live_figures_fill_them(self) -> None:
         text = (WWW / "admin/signals/index.html").read_text(encoding="utf-8")
         body = text[text.index("function hartFillStat(") : text.index("function hartWasLive(")]

@@ -21,7 +21,6 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent", "factory/status")
 import events  # noqa: E402
-import merge_flow  # noqa: E402
 
 
 def friction(folder: Path) -> list[dict[str, Any]]:
@@ -62,20 +61,6 @@ class FrictionSeries(unittest.TestCase):
         with contextlib.redirect_stderr(err):
             self.assertIsNone(events.friction("conflict", "x", folder=self.tmp / "file"))
         self.assertIn("friction not written", err.getvalue())
-
-    def test_friction_events_leave_the_clean_merge_rows_unchanged(self) -> None:
-        day = date(2026, 12, 8)
-        merged = [{"number": n, "title": "w", "headRefName": f"b{n}", "mergedAt": "2026-12-08T15:00:00Z",
-                   "url": "u", "mergeCommit": {"oid": f"{n:040x}"}} for n in (1, 2)]  # fmt: skip
-        land = {"at": "2026-12-08T10:00:00-05:00", "kind": "land", "pr": 1, "exit": 1,
-                "text": "STOP: PR #1 conflicts with main: merge origin/main"}  # fmt: skip
-        for sub in events.FRICTION_KINDS:
-            events.friction(sub, f"STOP: PR #2 conflicts with main ({sub})", pr=2, folder=self.tmp)
-        noisy = [land, *friction(self.tmp)]
-        _, plain = merge_flow.build([land], [], merged, [], day, 14)
-        _, with_friction = merge_flow.build(noisy, [], merged, [], day, 14)
-        self.assertEqual(with_friction["days"], plain["days"])
-        self.assertEqual((plain["days"][-1]["merges"], plain["days"][-1]["clean"]), (2, 1))
 
 
 if __name__ == "__main__":

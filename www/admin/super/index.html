@@ -635,8 +635,8 @@ html.night header:not(.mast)>div:first-child h1,html.night header:not(.mast)>div
 })();
 </script>
 <main><noscript><p class="noscript-lede">This is the Superintendent’s Office, the overview of the HART Railroad’s projects, lanes and news. It needs JavaScript to load the live status data into its boards: the up-next list, the lanes by project, the news strip and the clock. With scripts off you get the page’s frame and menu only. The same data is also built into the status portal under /status/, which you can open from the menu on a device that runs scripts.</p></noscript>
-<div class=switch role="navigation" aria-label="Office reports"><a href="#projects">Projects</a><a href="#cards">Report cards</a><a href="#news">News</a><a href="#activity">Activity</a><a href="#prs">Pull requests</a><a href="#sessions">Sessions</a><a href="#lanes">Lanes</a><a href="#hostload">Host load</a><a href="#deploys">Deploys</a><a href="#breaks">Process breaks</a><a href="#events">Events</a></div>
-<div hidden data-view data-parent="" id="projects" class=spread><div class="ribbon full"><b>Executive summary</b><span id="ribbon-main">…</span><span id="ribbon-active">…</span><a class="rtile" id="ribbon-merges" href="#activity">…</a><a class="rtile" id="ribbon-clean" href="#activity">…</a><a id="ribbon-lanes" href="#lanes">…</a><a id="ribbon-prs" href="#prs">…</a><a id="ribbon-handoff" href="#sessions">…</a><strong class="count" id="ribbon-wait">…</strong></div>
+<div class=switch role="navigation" aria-label="Office reports"><a href="#projects">Projects</a><a href="#cards">Report cards</a><a href="#news">News</a><a href="#activity">Activity</a><a href="#prs">Pull requests</a><a href="#sessions">Sessions</a><a href="#lanes">Lanes</a><a href="#hostload">Host load</a><a href="#deploys">Deploys</a><a href="#events">Events</a></div>
+<div hidden data-view data-parent="" id="projects" class=spread><div class="ribbon full"><b>Executive summary</b><span id="ribbon-main">…</span><span id="ribbon-active">…</span><a class="rtile" id="ribbon-merges" href="#activity">…</a><a id="ribbon-lanes" href="#lanes">…</a><a id="ribbon-prs" href="#prs">…</a><a id="ribbon-handoff" href="#sessions">…</a><strong class="count" id="ribbon-wait">…</strong></div>
 <div class="band busy full" id="owner-wait" hidden></div>
 <div class="full cards" id="report-cards"><span class=cap>Report cards</span>
 <a href="#card-overall">Overall <b>…</b></a>
@@ -709,11 +709,6 @@ html.night header:not(.mast)>div:first-child h1,html.night header:not(.mast)>div
 <tr><td colspan="4">…</td></tr></tbody></table></div></section>
 <section class="box "><h2>Hook blocks · last 24 hours</h2>
 <div id="block-rows"><p>…</p></div></section></div>
-<div hidden data-view data-parent="" id="breaks" class=spread>
-<section class="box full"><h2>Process breaks · last 14 days</h2><div class="scroll">
-<table><thead>
-<tr><th>Date</th><th>PR</th><th>Break</th></tr></thead><tbody id="break-body">
-<tr><td colspan="3">…</td></tr></tbody></table></div></section></div>
 <div hidden data-view data-parent="" id="events" class=spread>
 <section class="box full"><h2>Sample · Events · excluding merges</h2><div class="scroll">
 <table><thead>
@@ -727,31 +722,17 @@ html.night header:not(.mast)>div:first-child h1,html.night header:not(.mast)>div
 <tr><td>10:02</td><td>Deploy</td><td>Pi update verified</td></tr>
 <tr><td>09:00</td><td>Sessions</td><td>Conductors started</td></tr></tbody></table></div></section></div>
 <div hidden data-view data-parent="" id="activity" class=spread>
-<section class="box full"><h2>Sample · Merge measures</h2><div class="scroll">
-<table><thead>
-<tr><th>Period</th><th>Merges</th><th>Clean</th><th>Median to merge</th><th>Repeated checks</th><th>Main broken</th><th>Friction events</th></tr></thead><tbody>
-<tr><td>Today</td><td>4</td><td>100%</td><td>11 min</td><td>0</td><td>0</td><td>0</td></tr>
-<tr><td>7 days</td><td>32</td><td>91%</td><td>14 min</td><td>2</td><td>0</td><td>3</td></tr></tbody></table></div></section>
-<section class="box "><h2>Sample · Clean merges · 29 of 32</h2><p>December · clean / broken by first break. Dec 16 is partial.</p><div style="display:flex;text-align:center"><div style="flex:1"><small>3/0</small><div style="height:120px;display:flex;flex-direction:column-reverse;margin:6px 15%"><div style="background:var(--ok);height:48%"></div><div style="background:var(--rust);height:0%"></div><div style="background:var(--brand);height:0%"></div></div>10<small>100%</small></div><div style="flex:1"><small>4/1</small><div style="height:120px;display:flex;flex-direction:column-reverse;margin:6px 15%"><div style="background:var(--ok);height:64%"></div><div style="background:var(--rust);height:16%"></div><div style="background:var(--brand);height:0%"></div></div>11<small>80%</small></div><div style="flex:1"><small>6/0</small><div style="height:120px;display:flex;flex-direction:column-reverse;margin:6px 15%"><div style="background:var(--ok);height:96%"></div><div style="background:var(--rust);height:0%"></div><div style="background:var(--brand);height:0%"></div></div>12<small>100%</small></div><div style="flex:1"><small>2/1</small><div style="height:120px;display:flex;flex-direction:column-reverse;margin:6px 15%"><div style="background:var(--ok);height:32%"></div><div style="background:var(--rust);height:0%"></div><div style="background:var(--brand);height:16%"></div></div>13<small>67%</small></div><div style="flex:1"><small>5/0</small><div style="height:120px;display:flex;flex-direction:column-reverse;margin:6px 15%"><div style="background:var(--ok);height:80%"></div><div style="background:var(--rust);height:0%"></div><div style="background:var(--brand);height:0%"></div></div>14<small>100%</small></div><div style="flex:1"><small>5/1</small><div style="height:120px;display:flex;flex-direction:column-reverse;margin:6px 15%"><div style="background:var(--ok);height:80%"></div><div style="background:var(--rust);height:16%"></div><div style="background:var(--brand);height:0%"></div></div>15<small>83%</small></div><div style="flex:1"><small>4/0</small><div style="height:120px;display:flex;flex-direction:column-reverse;margin:6px 15%"><div style="background:var(--ok);height:64%"></div><div style="background:var(--rust);height:0%"></div><div style="background:var(--brand);height:0%"></div></div>16<small>100%</small></div></div>
-<figure><figcaption><b>Clean share</b><span>Sample · Peak 100% · Latest 100%</span></figcaption><svg data-readings="Dec 10 · 100%%|Dec 11 · 80%%|Dec 12 · 100%%|Dec 13 · 67%%|Dec 14 · 100%%|Dec 15 · 83%%|Dec 16 · 100%%" tabindex="0" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Clean share · 100, 80, 100, 67, 100, 83, 100 %"><polyline fill="none" stroke="var(--ok)" stroke-width="3" vector-effect="non-scaling-stroke" points="2,5 18,23 34,5 50,34.7 66,5 82,20.299999999999997 98,5"/><rect x="1.55" y="2" width=".9" height="6" fill="var(--brand)"><title>100%</title></rect><rect x="17.55" y="20" width=".9" height="6" fill="var(--brand)"><title>80%</title></rect><rect x="33.55" y="2" width=".9" height="6" fill="var(--brand)"><title>100%</title></rect><rect x="49.55" y="31.700000000000003" width=".9" height="6" fill="var(--brand)"><title>67%</title></rect><rect x="65.55" y="2" width=".9" height="6" fill="var(--brand)"><title>100%</title></rect><rect x="81.55" y="17.299999999999997" width=".9" height="6" fill="var(--brand)"><title>83%</title></rect><rect x="97.55" y="2" width=".9" height="6" fill="var(--brand)"><title>100%</title></rect></svg><div class=scale><span>Dec 10</span><output>Dec 16 · 100%%</output><span>Dec 16</span></div></figure><div class="scroll">
-<table><thead>
-<tr><th>First break</th><th>10</th><th>11</th><th>12</th><th>13</th><th>14</th><th>15</th><th>16</th></tr></thead><tbody>
-<tr><td>Checks</td><td>0</td><td>1</td><td>0</td><td>0</td><td>0</td><td>1</td><td>0</td></tr>
-<tr><td>Review</td><td>0</td><td>0</td><td>0</td><td>1</td><td>0</td><td>0</td><td>0</td></tr></tbody></table></div></section>
 <section class="box "><h2>Sample · Latest work</h2><div class="scroll">
 <table><thead>
 <tr><th>ET</th><th>Project</th><th>Update</th></tr></thead><tbody>
 <tr><td>11:59</td><td>Golden V3</td><td>Fixture inventory reduced by 12 files</td></tr>
 <tr><td>11:54</td><td>Roster log</td><td>Log writer captured three failed runs</td></tr>
 <tr><td>11:51</td><td>Signal mast audit</td><td>Route replay paused for panel review</td></tr>
-<tr><td>08:30</td><td>Site index</td><td>Station index published</td></tr></tbody></table></div><p><a href="#events">Event feed →</a> · <a href="#breaks">Process breaks →</a></p></section></div>
+<tr><td>08:30</td><td>Site index</td><td>Station index published</td></tr></tbody></table></div><p><a href="#events">Event feed →</a></p></section></div>
 <div hidden data-view data-parent="" id="news" class=spread>
 <section class="box full"><h2>News</h2>
 <div id="news-feed">
 <p>…</p>
-<h3 id="news-facts-head">Sample · Facts</h3>
-<table id="news-facts"><thead><tr><th>Measure</th><th>Today</th><th>7 days</th></tr></thead>
-<tbody><tr><td>Merges</td><td>4</td><td>32</td></tr><tr><td>Clean merges</td><td>100%</td><td>91%</td></tr></tbody></table>
 <div id="news-lessons"><h3>Sample · Decisions and lessons</h3>
 <p>Dec 15 · #2136 · Restoring the fixture resolved a repeated check failure after 23 minutes.</p>
 <p>Dec 13 · #2128 · The panel was corrected after review reopened.</p>
@@ -1168,7 +1149,6 @@ function hartPaintSuperWork(got, summary, now) {
     hartSet("ribbon-main", got.error);
     hartSet("ribbon-active", got.error);
     hartSet("ribbon-merges", got.error);
-    hartSet("ribbon-clean", got.error);
     hartSet("ribbon-lanes", got.error);
     hartSet("ribbon-handoff", got.error);
     hartSet("ribbon-prs", got.error);
@@ -1185,9 +1165,6 @@ function hartPaintSuperWork(got, summary, now) {
   else hartSet("ribbon-main", hartMainText(work.main, "ribbon"));
   const merges = hartNum(work, "merged_today");
   hartSet("ribbon-merges", merges == null ? "Missing merged_today" : hartNword(merges, "merge today", "merges today"));
-  // Clean merges: the status page's own figure (merge_flow.py rate_today; a merge is clean when no collision, repeat, main or tooling break carries its number).
-  const flow = work.friction && typeof work.friction === "object" ? work.friction : null;
-  hartSet("ribbon-clean", !flow || !("rate_today" in flow) ? "Missing rate_today" : typeof flow.rate_today === "number" ? flow.rate_today + "% clean" : "No merges yet");
   if (work.github === false) hartSet("ribbon-prs", "Could not read open PRs");
   else if (!Array.isArray(work.open_prs)) hartSet("ribbon-prs", "Missing open_prs");
   else hartSet("ribbon-prs", hartNword(work.open_prs.length, "open PR", "open PRs"));
@@ -1296,8 +1273,6 @@ function hqPaintContext(work, now) {
 
 function hartPaintFeed(got) {
   const feed = document.getElementById("news-feed");
-  const factsHead = document.getElementById("news-facts-head");
-  const facts = document.getElementById("news-facts");
   const lessons = document.getElementById("news-lessons");
   feed.replaceChildren();
   if (!got.ok) feed.append(hartEl("p", got.error));
@@ -1307,8 +1282,6 @@ function hartPaintFeed(got) {
     else if (!entries.length) feed.append(hartEmpty());
     else entries.forEach(item => feed.append(hartEl("p", hartNewsLine(item))));
   }
-  if (factsHead) feed.append(factsHead);
-  if (facts) feed.append(facts);
   if (lessons) feed.append(lessons);
 }
 
@@ -1412,21 +1385,6 @@ function hartChecksLabel(pr) {
   return parts.join(" · ");
 }
 
-const HART_BREAK_KIND = {
-  main: "Main broken",
-  collision: "Collision",
-  repeat: "Repeated check",
-  tooling: "Tooling",
-  stuck: "Stuck on guard"
-};
-
-function hartBreakLabel(item) {
-  if (!item || typeof item !== "object" || typeof item.kind !== "string" || !item.kind) return "Missing kind";
-  const kind = HART_BREAK_KIND[item.kind] || "Break";
-  if (typeof item.text !== "string") return kind + " · Missing text";
-  return item.text ? kind + " · " + item.text : kind;
-}
-
 function hartPrRow(pr) {
   const row = document.createElement("tr");
   const num = pr && typeof pr.number === "number" && Number.isFinite(pr.number) ? "#" + pr.number : "Missing number";
@@ -1450,16 +1408,6 @@ function hartBlockRow(block) {
   const hook = hartOptString(block, "hook");
   const rule = hartOptString(block, "rule");
   row.append(hartEl("span", hartAt(block && block.at)), hartEl("b", (hook == null ? "Missing hook" : hook) + " · " + (rule == null ? "Missing rule" : rule)));
-  return row;
-}
-
-function hartBreakRow(item) {
-  const row = document.createElement("tr");
-  let pr = "";
-  if (item && typeof item === "object" && "pr" in item && item.pr != null) {
-    pr = typeof item.pr === "number" && Number.isFinite(item.pr) ? "#" + item.pr : "Missing pr";
-  }
-  row.append(hartEl("td", hartAt(item && item.at)), hartEl("td", pr), hartEl("td", hartBreakLabel(item)));
   return row;
 }
 
@@ -1497,43 +1445,23 @@ function hartPaintBlocks(work, slot) {
   slot.replaceChildren(...(work.blocks.length ? work.blocks.map(hartBlockRow) : [hartEmpty()]));
 }
 
-function hartPaintBreaks(work, body) {
-  if (!body) return;
-  if (!work || typeof work !== "object" || !("friction" in work)) {
-    body.replaceChildren(hartMessageRow("Missing friction", 3));
-    return;
-  }
-  if (work.friction == null) {
-    body.replaceChildren(hartMessageRow("Could not read process breaks", 3));
-    return;
-  }
-  if (typeof work.friction !== "object" || !Array.isArray(work.friction.breaks)) {
-    body.replaceChildren(hartMessageRow("Missing breaks", 3));
-    return;
-  }
-  body.replaceChildren(...(work.friction.breaks.length ? work.friction.breaks.map(hartBreakRow) : [hartBlank(3)]));
-}
-
 function hartPaintLedger(got) {
   const prHead = document.getElementById("pr-heading");
   const prBody = document.getElementById("pr-body");
   const deployBody = document.getElementById("deploy-body");
   const blocks = document.getElementById("block-rows");
-  const breakBody = document.getElementById("break-body");
   if (!got || !got.ok) {
     const error = got && got.error ? got.error : "Could not read work.json";
     if (prHead) prHead.textContent = "Pull requests";
     if (prBody) prBody.replaceChildren(hartMessageRow(error, 4));
     if (deployBody) deployBody.replaceChildren(hartMessageRow(error, 4));
     if (blocks) blocks.replaceChildren(hartEl("p", error));
-    if (breakBody) breakBody.replaceChildren(hartMessageRow(error, 3));
     return;
   }
   const work = got.data;
   hartPaintPrs(work, prHead, prBody);
   hartPaintDeploys(work, deployBody);
   hartPaintBlocks(work, blocks);
-  hartPaintBreaks(work, breakBody);
 }
 
 /* hq-office: fill the live office sections from work.json and news.json.
@@ -1657,32 +1585,6 @@ function hqEventRows(events, now, limit, withProject, byId) {
     row.push(e.text);
     return row;
   });
-}
-function hqBars(days) {
-  const wk = days.slice(-7);
-  const max = Math.max(1, ...wk.map(d => d.merges || 0));
-  const wrap = hqH("div", { style: "display:flex;text-align:center" });
-  wk.forEach(d => {
-    const merges = d.merges || 0;
-    const clean = d.clean || 0;
-    const other = Math.max(0, merges - clean);
-    const col = hqH("div", { style: "flex:1" });
-    const stack = hqH("div", { style: "height:120px;display:flex;flex-direction:column-reverse;margin:6px 15%" });
-    stack.append(hqH("div", { style: "background:var(--ok);height:" + (clean / max * 100) + "%" }));
-    stack.append(hqH("div", { style: "background:var(--rust);height:" + (other / max * 100) + "%" }));
-    const day = String(d.day || "").slice(8);
-    const pct = merges ? Math.round(clean / merges * 100) + "%" : "no merges";
-    col.append(hqH("small", null, clean + "/" + other), stack, document.createTextNode(day), hqH("small", null, pct));
-    wrap.append(col);
-  });
-  return wrap;
-}
-function hqBreakTable(days) {
-  const wk = days.slice(-7);
-  const kinds = ["main", "collision", "repeat", "tooling", "stuck"];
-  const heads = ["First break"].concat(wk.map(d => String(d.day || "").slice(8)));
-  const rows = kinds.map(k => [hqCap(k)].concat(wk.map(d => String((d.broken_by || {})[k] || 0))));
-  return hqTable(heads, rows);
 }
 function hqClearSampleHeadings() {
   document.querySelectorAll("main h2").forEach(h => {
@@ -1880,8 +1782,6 @@ function hqPaintOffice(work, news) {
   const events = Array.isArray(w.events) ? w.events : [];
   const samples = Array.isArray(w.samples) ? w.samples : [];
   const sessions = Array.isArray(w.sessions) ? w.sessions : [];
-  const fr = w.friction && typeof w.friction === "object" ? w.friction : null;
-  const days = fr && Array.isArray(fr.days) ? fr.days : null;
   const prLink = document.getElementById("ribbon-prs");
   if (prLink) prLink.textContent = prs.length + (prs.length === 1 ? " open PR" : " open PRs");
   const last = samples.length ? samples[samples.length - 1] : null;
@@ -1906,44 +1806,10 @@ function hqPaintOffice(work, news) {
   hqFill("lanes", "Sample · Lanes", "Lanes by project", [hqH("p", null, "Running projects · start to ETA or merge · dashed line is now · amber indicates a block."), hqLanesHost]);
   hqPaintLanes();
   hqFill("events", "Sample · Events", "Events", [hqTable(["Time ET", "Source", "Event"], hqEventRows(events, now, 60, false, byId))]);
-  const med = v => typeof v === "number" ? v + " min" : HQ_NR;
-  const rate = v => typeof v === "number" ? v + "%" : "no merges";
-  if (fr) {
-    hqFill("mm", "Sample · Merge measures", "Merge measures", [hqTable(["Period", "Merges", "Clean", "Median to merge", "Repeated checks", "Main broken", "Friction events"], [
-      ["Today", String(fr.merges_today), rate(fr.rate_today), med(fr.median_today), String(fr.repeat_today), String(fr.main_today), String(fr.friction_today)],
-      ["7 days", String(fr.merges_week), rate(fr.rate_week), med(fr.median_week), String(fr.repeat_week), String(fr.main_week), String(fr.friction_week)]
-    ])]);
-  } else hqFill("mm", "Sample · Merge measures", "Merge measures", [hqNote(HQ_NR)]);
-  if (days) {
-    const wk = days.slice(-7);
-    const wm = wk.reduce((a, d) => a + (d.merges || 0), 0);
-    const wc = wk.reduce((a, d) => a + (d.clean || 0), 0);
-    hqFill("cm", "Sample · Clean merges", "Clean merges · " + wc + " of " + wm, [
-      hqH("p", null, "Clean and the rest, last " + wk.length + " days."),
-      hqBars(days),
-      hqChart("Clean share", days.map(d => ({ label: hqDay(d.day + "T12:00:00-05:00"), v: d.merges ? d.clean / d.merges * 100 : null })), "%"),
-      hqBreakTable(days)
-    ]);
-  } else hqFill("cm", "Sample · Clean merges", "Clean merges", [hqNote(HQ_NR)]);
   hqFill("lw", "Sample · Latest work", "Latest work", [
     hqTable(["ET", "Project", "Update"], hqEventRows(events.filter(e => e.project), now, 6, true, byId)),
-    hqH("p", null, hqH("a", { href: "#events" }, "Event feed →"), " · ", hqH("a", { href: "#breaks" }, "Process breaks →"))
+    hqH("p", null, hqH("a", { href: "#events" }, "Event feed →"))
   ]);
-  const factsHead = document.getElementById("news-facts-head");
-  if (factsHead) factsHead.textContent = "Facts";
-  const facts = document.getElementById("news-facts");
-  if (facts) {
-    let body = facts.querySelector("tbody");
-    if (!body) { body = document.createElement("tbody"); facts.append(body); }
-    body.replaceChildren();
-    if (!fr) body.append(hqH("tr", null, hqH("td", { colspan: "3" }, HQ_NR)));
-    else {
-      const add = (name, today, week) => body.append(hqH("tr", null, hqH("td", null, name), hqH("td", null, today), hqH("td", null, week)));
-      add("Merges", String(fr.merges_today), String(fr.merges_week));
-      add("Clean merges", rate(fr.rate_today), rate(fr.rate_week));
-      add("Friction events", String(fr.friction_today), String(fr.friction_week));
-    }
-  }
   const lessons = document.getElementById("news-lessons");
   if (lessons) {
     const h3 = lessons.querySelector("h3");

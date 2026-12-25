@@ -170,8 +170,8 @@ class Merges(unittest.TestCase):
         self.assertFalse(merge_local.remote_moved("/r", run=fails))
 
 
-class Runs(unittest.TestCase):
-    def test_warm_read_with_local_merges_asks_for_runs_since_the_last_read_only(self) -> None:
+class LocalMerges(unittest.TestCase):
+    def test_local_merges_ask_github_for_nothing(self) -> None:
         calls: list[list[str]] = []
 
         def gh(cmd: list[str], **_kw: Any) -> subprocess.CompletedProcess[str]:
@@ -183,25 +183,10 @@ class Runs(unittest.TestCase):
             path = Path(tmp) / "c.json"
             local = [{"number": 5, "mergedAt": "2026-12-10T08:00:00Z"}]
             merge_flow.github_with(gh, (today, 3), local, path, 100000.0)
-            self.assertEqual(len([c for c in calls if c[1] == "pr"]), 0, "no merged-PR search")
-            self.assertEqual(len(calls), 4, "cold: a call per day")
-            calls.clear()
-            merged, _runs, ok = merge_flow.github_with(gh, (today, 3), local, path, 100000.0 + merge_flow.TTL)
+            merged, ok = merge_flow.github_with(gh, (today, 3), local, path, 100000.0 + merge_flow.TTL)
             self.assertTrue(ok)
             self.assertEqual(merged, local)
-            self.assertEqual(len(calls), 1)
-            self.assertEqual(calls[0][calls[0].index("--created") + 1], ">=1970-01-01T00:00:00Z")
-
-    def test_a_cached_run_still_running_pulls_the_start_back(self) -> None:
-        cache = {"read_at": 1000000.0, "runs": [{"status": "in_progress", "createdAt": "1970-01-05T00:10:00Z"}]}
-        self.assertEqual(merge_flow.runs_from(cache), "1970-01-05T00:10:00Z")
-        cache["runs"] = []
-        self.assertEqual(merge_flow.runs_from(cache), "1970-01-11T00:00:00Z")
-
-    def test_the_start_is_midnight_of_the_previous_day(self) -> None:
-        # why: a finished run that is re-run keeps its createdAt, so it must stay inside the window
-        cache = {"read_at": 86400.0 * 10 + 3600.0, "runs": []}
-        self.assertEqual(merge_flow.runs_from(cache), "1970-01-10T00:00:00Z")
+            self.assertEqual(calls, [])
 
 
 def pr_row(number: int, updated: str, state: str = "OPEN", checks: str = "COMPLETED") -> dict[str, Any]:

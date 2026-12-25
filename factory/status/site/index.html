@@ -145,9 +145,7 @@ function rail(){ if(!W) return; Portal.freshness($('#fw'),W.built,'Work');
   const days=[...Array(14)].map((_,i)=>{const d=new Date(nowMs-(13-i)*864e5);return d.toISOString().slice(0,10)});
   const per=days.map(d=>W.merged.filter(m=>m.at.slice(0,10)===d).length);
   const S=W.samples, LR=carry(Work.loadRows(S).filter(r=>ms(r.t)>=nowMs-3600e3)), lastOf=k=>{for(let i=LR.length-1;i>=0;i--) if(LR[i][k]!=null) return LR[i][k]; return null}, lr={mac:lastOf('mac'),win:lastOf('win')}, la=avg2(lr);
-  const fl=Work.flow(W);
-  $('#railg').innerHTML=(fl?g(fl.cls,'Clean merges',fl.rate??'—','%',esc(fl.short),spark(fl.rates),'work/#activity')
-    :g('good','Merged today',W.merged_today,'PRs',`${W.merged.length} in 14 days`,bars(per,'bar','bar today'),'work/#activity'))
+  $('#railg').innerHTML=g('good','Merged today',W.merged_today,'PRs',`${W.merged.length} in 14 days`,bars(per,'bar','bar today'),'work/#activity')
     // owner, 2026-12-11: the host load chart replaces the Claude sessions tile (the full chart is on the Projects page)
     +g(la>100?'warn':'run','Host load',la??'—','% avg',`<span style="color:var(--s1)">Mac ${lr.mac??'—'}%</span> · <span style="color:var(--s2)">Windows ${lr.win??'—'}%</span> · last hour`,loadSpark(LR),'work/#runs');
   const dep=h=>{const d=W.last_deploy[h];return `<span class="light ${d?(+d.exit===0?'good':'bad'):''}" title="${d?esc(d.text):'no deploy recorded yet'}"><i></i><b>${h==='website'?'site':h}</b> ${d?Portal.ageText((nowMs-ms(d.at))/60000):'—'}</span>`};
