@@ -5,7 +5,6 @@
   OUT/data/work.json                     factory/status/work.py: projects, lanes, PRs, deploys, host load
   OUT/data/cards.json                    docs/report-cards/scores.json on origin/main, with the letter-grade cutoffs; cards-detail.json: cards_frozen.py
   OUT/data/netdata.json                  the network project's file, as it wrote it ($HART_NETDATA, default below)
-  OUT/data/shelf.json                    factory/status/shelf.json
   OUT/data/layout.json                   factory/status/layout.py: the panel lamps (LCOS link, track power), read from JMRI
   OUT/data/history.json                  factory/status/history.py: the earlier claude.ai wave dashboards, from their saved copies
 
@@ -61,7 +60,6 @@ FETCH_TIMEOUT = 20  # why: a fetch that hangs must not take the cron's whole min
 FETCHED_ENV = "HART_STATUS_FETCHED"  # why: set for the re-run from origin/main's code, which then does not fetch again
 GH_DOWN_ENV = "HART_STATUS_GH_DOWN"  # why: the outer run's GitHub verdict, so the re-run does not probe again
 SITE = "factory/status/site"
-SHELF = "factory/status/shelf.json"
 LESSONS = "wiki/lessons.md"
 SCORES = "docs/report-cards/scores.json"
 # why: lanes needs hartlib and orient_pages; run_progress.py imports timing_rows from factory/pipeline
@@ -181,8 +179,6 @@ def build(out: Path, from_checkout: bool = False, sample: bool = True, netdata: 
     warnings += warnings_cards
     with steps.step("summary"):
         warnings += summary_json(data, scores)
-    with steps.step("shelf"):
-        warnings += shelf_json(data, from_checkout)
     with steps.step("news"):
         warnings += news_json(data, from_checkout)
     with steps.step("headquarters"):
@@ -257,14 +253,6 @@ def summary_json(data: Path, scores: Any) -> list[str]:
     return []
 
 
-def shelf_json(data: Path, from_checkout: bool) -> list[str]:
-    try:
-        write(data / "shelf.json", json.loads(read(SHELF, from_checkout)))
-    except (subprocess.SubprocessError, OSError, ValueError) as e:
-        return [f"shelf.json not built: {e}"]
-    return []
-
-
 def news_json(data: Path, from_checkout: bool) -> list[str]:
     now = work.events.now()
     tags, warnings = news.fetch_tags(now)
@@ -335,7 +323,7 @@ def main_code() -> Path | None:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Build the status portal (ADR-040 amendment of 2026-11-30).")
     ap.add_argument("out", type=Path)
-    ap.add_argument("--from-checkout", action="store_true", help="pages and shelf from this checkout, not origin/main")
+    ap.add_argument("--from-checkout", action="store_true", help="pages from this checkout, not origin/main")
     ap.add_argument("--no-sample", action="store_true", help="do not take and log a host-load sample")
     ap.add_argument(
         "--this-code", action="store_true", help="run this copy's code, not origin/main's (set by the re-run)"
