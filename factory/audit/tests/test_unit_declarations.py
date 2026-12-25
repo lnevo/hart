@@ -217,9 +217,9 @@ class NarrowedDeclarations(unittest.TestCase):
             ("jmri/build/schematic/plan_lengths.py", "jmri/build/schematic/plan_lengths.py", "panels-plan-lengths"),
         ):
             with self.subTest(path):
-                line = changed_kind.private_line([path], load=lambda _root: self.d)
-                self.assertEqual(f"remote: {what} reads ext:anyrail-plan (check {job})", line)
-        line = changed_kind.private_line(["factory/agent/ready.py", "wiki/home.md"], load=lambda _root: self.d)
+                line = changed_kind.private_line([path])
+                self.assertTrue(line.startswith(f"remote: {what} reads ext:anyrail-plan (check {job}"), line)
+        line = changed_kind.private_line(["factory/agent/ready.py", "wiki/home.md"])
         self.assertTrue(line.startswith("github: "), line)
         self.assertIn("ext:anyrail-plan", line)
 

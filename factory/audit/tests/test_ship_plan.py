@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -9,7 +10,13 @@ import unittest.mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-sys.path[:0] = [str(ROOT / "tools/hartlib/src"), str(ROOT / "factory/pipeline"), str(ROOT / "factory")]
+sys.path[:0] = [
+    str(ROOT / "tools/hartlib/src"),
+    str(ROOT / "factory/pipeline"),
+    str(ROOT / "factory"),
+    str(ROOT / "factory/ci"),
+]
+import changed_kind  # noqa: E402
 import ship_plan as P  # noqa: E402
 from ship_base import ShipError  # noqa: E402
 
@@ -28,9 +35,21 @@ class ShipPlanCase(unittest.TestCase):
         with self.assertRaisesRegex(ShipError, "skipped a check"):
             self.check("print('SKIPPED: no plan file')")
 
-    def test_no_private_job_found_refuses(self) -> None:
-        with unittest.mock.patch.object(P, "run", return_value=""), self.assertRaisesRegex(ShipError, "names no job"):
-            P.steps(Path("."))
+    def test_a_plan_job_missing_from_check_sh_refuses(self) -> None:
+        lines = "levels-page python3 jmri/build/anyrail/levels_page.py\n"
+        with unittest.mock.patch.object(P, "run", return_value=lines):
+            with self.assertRaisesRegex(ShipError, "check.sh has no job panels-plan-lengths"):
+                P.steps(Path("."))
+
+    def test_the_plan_jobs_are_changed_kinds_plan_readers(self) -> None:
+        self.assertEqual(sorted(changed_kind.PLAN_READERS), sorted(P.JOBS))
+
+    def test_the_plan_tests_are_the_files_that_skip_without_the_plan(self) -> None:
+        tracked = subprocess.run(
+            ["git", "ls-files", "-z", "--", "*test_*.py"], cwd=ROOT, capture_output=True, text=True, check=True
+        ).stdout.split("\0")
+        found = [f for f in tracked if f and P.PLAN_SKIP.search((ROOT / f).read_text(encoding="utf-8"))]
+        self.assertEqual(sorted(changed_kind.PLAN_TESTS), sorted(found))
 
     def test_pass_returns(self) -> None:
         self.assertIsNone(self.check("print('ok')"))

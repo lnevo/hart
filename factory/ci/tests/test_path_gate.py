@@ -25,12 +25,12 @@ LAYOUT_AND_DEPLOY = set(unit_decls.GATED)
 
 
 class RealDeclarations(unittest.TestCase):
-    d: changed_kind.Declarations
+    d: changed_kind.Units
     enforcers: list[str]
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.d = changed_kind.load_declarations()
+        cls.d = changed_kind.load_units()
         cls.enforcers = path_gate.enforcer_tests()
 
     def gate(self, paths: list[str], event: str = "pull_request") -> path_gate.Gate:

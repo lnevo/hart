@@ -43,7 +43,7 @@ label = "noqa_hold.py"
 kind = "generator"
 status = "live"
 path = "factory/audit/noqa_hold.py"
-desc = "Before ruff format and the fixes run (check_ruff.fix, check_py_sizes' formatted base), puts the noqa codes of an import the formatter will lay out over several lines on its first line, where ruff reads them for the whole statement; otherwise the formatter leaves a noqa on one name and the F401 fix would delete re-exported imports."
+desc = "Before ruff format and the fixes run (check_ruff.fix), puts the noqa codes of an import the formatter will lay out over several lines on its first line, where ruff reads them for the whole statement; otherwise the formatter leaves a noqa on one name and the F401 fix would delete re-exported imports."
 links = [
   { to = "factory/audit/check_ruff.py", label = "imported" },
 ]
@@ -66,7 +66,7 @@ label = "ratchet_base.py"
 kind = "generator"
 status = "live"
 path = "factory/audit/ratchet_base.py"
-desc = "The base commit the ratchets measure against (CHECK_BASE, else the merge base with origin/main, else exit 2), base file text and rename sources, and the count rule; check_py_sizes, check_habits, check_mypy, check_agent_docs, check_rulings and check_hand_tables import it."
+desc = "The base commit the ratchets measure against (CHECK_BASE, else the merge base with origin/main, else exit 2), base file text and rename sources, and the count rule; check_habits, check_mypy, check_agent_docs, check_rulings and check_hand_tables import it."
 links = [
   { to = "factory/check.sh", label = "imported by the ratchets", side = "check" },
   { to = "factory/repo/retired_keys.py", label = "imported" },
@@ -82,17 +82,6 @@ desc = "The per-file result cache of check_habits and check_boundaries: entries 
 links = [
   { to = "factory/audit/check_habits.py", label = "imported" },
   { to = "factory/audit/check_boundaries.py", label = "imported" },
-]
-
-[[node]]
-id = "factory/audit/factory_since_f0.csv"
-label = "factory_since_f0.csv"
-kind = "structured"
-status = "live"
-path = "factory/audit/factory_since_f0.csv"
-desc = "One row per Factory non-test .py file that is new or grew since F0 (the repo-trim page commit 03ab1888c): path, lines_at_f0, lines_now, project and a one-line reason. trim_score's criterion 12 subtracts the rows' growth, capped at each file's real growth, to get the F0-scope count against 45,000, and reports a row whose file is gone or whose claim exceeds the real growth; test_trim_score checks that every row names a Factory non-test .py file."
-links = [
-  { to = "factory/audit/trim_since_f0.py", label = "reason rows since F0" },
 ]
 
 [[node]]
@@ -171,7 +160,6 @@ path = "factory/pipeline/map"
 desc = "This map's declarations: one TOML file per lane with its hand-kept boxes and the links out of them, plus the lanes and the Start presets; build_pipeline_map.py derives the graph from them and the generated lanes at run time."
 links = [
   { to = "factory/pipeline/manifest.py", label = "domains, edge sides, local nodes", side = "check" },
-  { to = "factory/ci/changed_kind.py", label = "boxes and writers" },
   { to = "factory/pipeline/map_sources.py", label = "read" },
   { to = "factory/pipeline/domains.py", label = "domain manifest", side = "check" },
 ]
@@ -1519,25 +1507,6 @@ path = "factory/repo/whois.py"
 desc = "make whois FILE=<path>: for one file or folder, the claims and worktrees on it (orient.py), the open PRs touching it (one gh pr list), the nearest AGENTS.md and the named agent whose description names its folder (.claude/agents), and the checks.toml steps that run or read it with the guards among them, so where a new check on it goes; writes nothing."
 
 [[node]]
-id = "factory/audit/trim_score.py"
-label = "trim_score.py"
-kind = "generator"
-status = "live"
-path = "factory/audit/trim_score.py"
-desc = "make trim-score: the 16 definition-of-done criteria (14, checks earn their place, retired with Q10 of the audit) of wiki/projects/repo-trim.md, each with today's value and its target. Reads the tracked Python's line counts by domains.toml domain, wiki/rulings.toml, checks.toml, boundaries_baseline.csv, the AGENTS.md files, the code report card, git log, factory_since_f0.csv with the F0 commit's line counts (criterion 12); and the T0 measurements in ~/.cache/hart/trim/t0/ (coverage.md, redundant.csv). A criterion with no data prints not measured; writes nothing."
-
-[[node]]
-id = "factory/audit/trim_since_f0.py"
-label = "trim_since_f0.py"
-kind = "generator"
-status = "live"
-path = "factory/audit/trim_since_f0.py"
-desc = "Criterion 12 of make trim-score (repo-trim E1): reads factory_since_f0.csv and the F0 commit's line counts, sums each row's growth capped at the file's real growth, and reports a row whose file is gone, is not Factory non-test code, has a bad number or claims more than the real growth."
-links = [
-  { to = "factory/audit/trim_score.py", label = "imported" },
-]
-
-[[node]]
 id = "factory/pipeline/panels_job.py"
 label = "panels_job.py"
 kind = "generator"
@@ -1884,22 +1853,12 @@ links = [
 ]
 
 [[node]]
-id = "factory/audit/check_py_sizes.py"
-label = "check_py_sizes.py"
-kind = "generator"
-status = "live"
-path = "factory/audit/check_py_sizes.py"
-desc = "The line limits (.py and .js 800, .sh 500) and their scope; run by hand it fails when a file over its limit grew against the base commit. Not a CI or make ready step (D1222-21ac): the code card's size measure divides a file's lines by its limit."
-links = [
-]
-
-[[node]]
 id = "factory/audit/check_boundaries.py"
 label = "check_boundaries.py"
 kind = "generator"
 status = "live"
 path = "factory/audit/check_boundaries.py"
-desc = "The domain boundaries of ADR-044: imports and repo path strings that reach into another domain's unpublished files, against boundaries_baseline.csv. Not a CI or make ready step; trim_score.py imports it and make timed-run times it."
+desc = "The domain boundaries of ADR-044: imports and repo path strings that reach into another domain's unpublished files, against boundaries_baseline.csv. Not a CI or make ready step; make timed-run times it."
 links = [
   { to = "factory/audit/boundaries_baseline.csv", label = "starting list" },
 ]

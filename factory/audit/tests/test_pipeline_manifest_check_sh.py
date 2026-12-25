@@ -3,7 +3,7 @@ manifest that fails or lists nothing stops it, each step is a job of its own, an
 panels jobs first, when the portal job runs) still apply.
 
 Split out of test_pipeline_manifest.py on 2026-11-26 with no change in the tests, so each file stays under the size
-limit (factory/audit/check_py_sizes.py). The scratch repo and the stand-in lines come from that file, which other tests
+limit. The scratch repo and the stand-in lines come from that file, which other tests
 import them from too; docs_checks.sh and the guard on check.sh's own lines stay there, as they read the map.
 """
 
