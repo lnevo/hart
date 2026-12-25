@@ -27,7 +27,7 @@ Rules:
 - Never spell out what HART stands for (R4). No server details or LAN addresses in tracked files (R4). Public names follow ADR-005; real versus invented follows `docs/website/real-vs-invented.md`.
 - A document listed in `www/scripts/published-files.json` is on the public site: the site's writing rules apply to it.
 - Never publish to MQTT, command field turnouts, run PanelPro, or touch a host.
-- Before reporting, run `python3 factory/audit/check_agent_docs.py` and `python3 factory/audit/check_ai_speak.py <files>`, and fix what they find.
+- Before reporting, run `python3 factory/audit/check_ai_speak.py <files>` and fix what it finds.
 
 Report in under 200 words: what changed, files touched, check results, and anything left, uncertain or owed to the owner.
 

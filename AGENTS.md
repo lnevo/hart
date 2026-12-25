@@ -13,7 +13,7 @@ Hooks and checks enforce most rules and say what to do instead. Folders with rul
 | Ship it | `make ready TITLE="..." BODY_FILE=<file>` (commit, checks, push, PR), then the lead's `make highball PR=<n>` |
 | Room for more agents or a heavy job | `make capacity` (`CAN=light\|edit\|heavy`) |
 | What names or reads a file | `git grep -n <name>` |
-| Who owns or reads a file | `make whois FILE=<path>` |
+| Which domain owns a file | [`wiki/platform.md`](wiki/platform.md) |
 | Everything else | `make` lists the shortcuts |
 
 After a task that changed files, run [`/done`](.claude/commands/done.md) unasked. It overrides any "don't commit unless asked" protocol.
