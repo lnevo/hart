@@ -200,6 +200,9 @@ class EditTests(unittest.TestCase):
 
 
 class RepoTests(unittest.TestCase):
+    def test_the_repo_archive_and_lineage_charts_match_the_catalogue(self) -> None:
+        self.assertEqual(A.check(), [])
+
     def test_write_changes_nothing_in_the_repo(self) -> None:
         with mock.patch.object(Path, "write_text") as written:
             A.write_lineage()
