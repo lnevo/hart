@@ -104,6 +104,14 @@ class Guards(unittest.TestCase):
             self.assertTrue(want, route)
         self.assertEqual(make_job.TABLES, TABLES)
 
+    def test_loop2_guards_loop1_only_sensors(self):
+        g = make_job.guard_for("loop2")
+        for n in ("BS Main East", "BS East Ext", "BS Switch 7b", "BS S-1"):
+            self.assertIn(n, g)
+        for n in ("BS S-R", "BS Scale", "BS Barn", "BS Switch 13", "BS Switch 33"):
+            self.assertNotIn(n, g)
+        self.assertIn("BS S-R", make_job.DEFAULT_GUARD)  # and the other way round
+
     def test_default_guard_is_loop1(self):
         self.assertEqual(make_job.DEFAULT_GUARD, make_job.guard_for("loop1"))
 

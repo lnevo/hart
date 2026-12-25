@@ -61,6 +61,10 @@ class Coordinator(CoordinatorBase):
         self.c.notifyMqttMessage("track/signalmast/432", "Flashing Yellow")
         self.assertEqual(self.head.appearance, H.FLASHYELLOW)
 
+    def test_loading_without_mqtt_sends_nothing(self) -> None:
+        self.assertIsNone(self.sc["controller"].mqtt)
+        self.assertEqual(self.layout.adapter.published, [])
+
     # --- enrolment from field reports -----------------------------------------------
 
     def test_signalmast_report_enrols_the_head(self) -> None:

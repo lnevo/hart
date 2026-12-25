@@ -420,6 +420,13 @@ class RunnerSource(unittest.TestCase):
             ],
         )
 
+    def test_no_runner_keeps_its_own_listener_or_waits(self):
+        kit = (SM / "jython" / "jobkit.py").read_text()
+        for name in ("class SL(", "def wait(", "def pause("):
+            self.assertEqual(kit.count(name), 1, name)
+            for runner in ("step_runner.py", "distance_runner.py", "pass_runner.py"):
+                self.assertNotIn(name, (SM / "jython" / runner).read_text(), (runner, name))
+
     def test_both_stop_with_their_own_throttle_only(self):
         for name in ("distance_runner.py", "pass_runner.py"):
             src = mover(name)

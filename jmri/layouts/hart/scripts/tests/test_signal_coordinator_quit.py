@@ -161,6 +161,18 @@ class Sequences(SequencesBase):
         self.assertEqual(len(self.layout.button_space.frame.listeners), 1)
         self.assertIs(self.c._close_frame, self.layout.button_space.frame)
 
+    def test_window_closing_starts_the_quit_worker_without_sleeping_inline(self) -> None:
+        self.own()
+        self.layout.button_space = _Space()
+        self.c._add_quit_window_hook()
+        jf.Thread.started.clear()
+        self.layout.button_space.frame.listeners[0].windowClosing(None)
+        self.assertEqual(len(jf.Thread.started), 1)
+        self.assertEqual((_Sleeps.log, self.sent()), ([], []))
+        jf.run_threads()
+        self.assertEqual(len(_Sleeps.log), 1)
+        self.assertEqual(self.sent()[-1], ("track/bridge/sml_mode", "disabled", True))
+
     def test_no_main_window_means_no_close_hook(self) -> None:
         self.layout.button_space = None
         self.c._add_quit_window_hook()

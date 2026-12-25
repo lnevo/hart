@@ -18,6 +18,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("jmri/layouts/hart/scripts/tests")
+from lengths_fixture import write_lengths  # noqa: E402
 from speedmatch_jython_fake import FakeProfile, FakeRosterEntry, World, run_job  # noqa: E402
 from test_speedmatch import FORBIDDEN_EVERYWHERE, SM, analyze, make_job, mover  # noqa: E402
 
@@ -486,6 +487,11 @@ class StopTestJob(unittest.TestCase):
         self.assertIn("STOP no throttle", say(res.log))
         self.assertEqual(world.throttle.calls, [])
 
+    def test_the_job_calls_only_the_throttle_methods_a_stop_test_may(self):
+        # the fake throttle raises on any other call (e-stop, power, CV); the job would log it as ERROR
+        res, _ = self.drive(lambda world, s: world.clock.after(5.0, lambda: s["BS Switch 33"].fire(2)))
+        self.assertFalse([m for m in say(res.log) if "ERROR" in m or "failed" in m])
+
     def test_trigger_must_be_a_loop_sensor_by_user_name(self):
         d = Path(tempfile.mkdtemp())
         base = [
@@ -519,6 +525,78 @@ class StopTestPolicy(unittest.TestCase):
 
 class Jobkit(unittest.TestCase):
     MOVERS = ("step_runner.py", "move_to.py", "stop_test.py")
+
+    def test_each_job_has_the_kit_once_and_the_runners_keep_no_copy(self):
+        # Structure of the generated text and of the runner sources: no run shows a second copy.
+        d = Path(tempfile.mkdtemp())
+        csvp = d / "bl.csv"
+        write_lengths(csvp, {"Track Main West": (231, 220)})
+        make_job.main(
+            [
+                "steps",
+                "--loco",
+                "L",
+                "--direction",
+                "forward",
+                "--guard",
+                "none",
+                "--lengths",
+                str(csvp),
+                "--out",
+                str(d / "a.py"),
+            ]
+        )
+        make_job.main(
+            [
+                "move",
+                "--loco",
+                "L",
+                "--direction",
+                "forward",
+                "--guard",
+                "none",
+                "--until",
+                "BS Switch 33",
+                "--out",
+                str(d / "b.py"),
+            ]
+        )
+        make_job.main(
+            [
+                "stoptest",
+                "--loco",
+                "L",
+                "--direction",
+                "forward",
+                "--step",
+                "32",
+                "--guard",
+                "none",
+                "--trigger",
+                "BS Switch 33",
+                "--out",
+                str(d / "c.py"),
+            ]
+        )
+        for name in ("a.py", "b.py", "c.py"):
+            text = (d / name).read_text()
+            self.assertEqual(text.count("# jobkit.py - "), 1, name)
+            defined = [n.name for n in ast.walk(ast.parse(text)) if isinstance(n, (ast.FunctionDef, ast.ClassDef))]
+            self.assertEqual(defined.count("end_job"), 1, name)
+            self.assertEqual(defined.count("TL"), 1, name)
+        kit = {
+            n.name
+            for n in ast.parse((SM / "jython" / "jobkit.py").read_text()).body
+            if isinstance(n, (ast.FunctionDef, ast.ClassDef))
+        }
+        for name in self.MOVERS:
+            tree = ast.parse((SM / "jython" / name).read_text())
+            own = {n.name for n in tree.body if isinstance(n, (ast.FunctionDef, ast.ClassDef))}
+            assigned = {
+                t.id for n in tree.body if isinstance(n, ast.Assign) for t in n.targets if isinstance(t, ast.Name)
+            }
+            self.assertEqual(own & kit - {"SL"}, set(), "%s keeps its own copy of a kit function" % name)
+            self.assertEqual(assigned & {"NAMES", "reg", "why", "ab", "own", "hit"}, set(), name)
 
     def kit(self):
         world = World()
