@@ -22,6 +22,11 @@ from ship_base import ShipError  # noqa: E402
 
 
 class ShipPlanCase(unittest.TestCase):
+    def setUp(self) -> None:
+        patch = unittest.mock.patch.dict("os.environ", {"HART_STEP_TIMINGS_LOG": ""})
+        patch.start()
+        self.addCleanup(patch.stop)
+
     def check(self, command: str) -> None:
         step = [("job", [sys.executable, "-c", command], P.SKIPPED_JOB)]
         with unittest.mock.patch.object(P, "steps", return_value=step), unittest.mock.patch.object(P, "say"):
@@ -33,7 +38,7 @@ class ShipPlanCase(unittest.TestCase):
 
     def test_skipped_job_refuses(self) -> None:
         with self.assertRaisesRegex(ShipError, "skipped a check"):
-            self.check("print('SKIPPED: no plan file')")
+            self.check("print('SKIPPED: no plan file'); print('x' * 5000)")
 
     def test_a_plan_job_missing_from_check_sh_refuses(self) -> None:
         lines = "levels-page python3 jmri/build/anyrail/levels_page.py\n"

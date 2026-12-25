@@ -19,8 +19,6 @@ Every open PR has one lander: the lead on its project page's `Lead:` line, or Re
 
 `make ready` merges `origin/main` only when main changed a file the branch also changes: `git diff --name-only --no-renames` from the merge base to `origin/main` and to `HEAD` share a path (D1214-636a). A file with a merge driver counts like any other, since GitHub merges it by line and can call the PR conflicting. Otherwise it prints `main moved, no shared file, no merge` and checks the branch against its own merge base, the golden compare included; GitHub's `check` still runs on the branch merged with main. A conflict aborts and stops. Past that, a lane merges by hand only on a conflict. Merge locally (never rebase; force-push is blocked), regenerate what the branch owns, push, and say in the PR or to the lead why. After an update-branch the lane's worktree is behind its own branch on origin; the next `make ready` merges that tip first (a fast-forward when the worktree has no commits of its own), so the push never needs force.
 
-Friction events: `make ready` and `make sync-main` stopping on a conflict, a PR's `check` failing (once per PR), `make highball` seeing main red, the merged-tree guards refusing, and `make land` resyncing a PR or stopping on a conflict each write one line, kind `friction` with a `sub` of `conflict`, `check_failed`, `main_red`, `merged_tree` or `resync`, to `~/.cache/hart/events/friction/` (`events.friction`). They are kept apart from the event log the status portal reads, so the clean-merge rate does not count them; nothing shows them yet.
-
 ## Bringing main in
 
 `.gitattributes` names one merge driver, which the session-start hook sets in the shared git config: `toml-entries` (`wiki/rulings.toml`, by entry). GitHub's update-branch (`gh pr update-branch N`) merges by line without it, so a local merge (`make sync-main` in the lane's worktree, or `make land`'s resync) can be clean where GitHub reports a conflict; a real conflict needs the local merge. A branch that still changes the old `pipeline_map.json` or a file under `factory/pipeline/map/` gets a modify/delete conflict when it merges main: `git rm` it (the map is gone, D1224-4213). A branch that still edits the hand-tables ledger (`hand_tables.csv` under `factory/audit/`, now gone) drops those edits and deletes the file when it merges main. A branch from before ADR-036 that still changes `docs/pipeline-map/index.html` or `www/library/pipeline-map.html` gets a modify/delete conflict on them when it merges main: `git rm` them.
@@ -54,7 +52,7 @@ A branch becomes a PR only after these pass on it, in order. A lane runs steps 1
 
 Dev and the remote box hold private files GitHub CI lacks (the AnyRail plan), so a pass there does not prove CI will pass: run plan-reading tests without the plan too.
 
-The owner's decisions on the gates (docs-only and light PRs, when the full remote run applies, batching lanes into fewer PRs) are in [`pr-gates.md`](pr-gates.md).
+The owner's decisions on the gates (docs-only PRs, when the full remote run applies, batching lanes into fewer PRs) are in [`pr-gates.md`](pr-gates.md).
 
 ## What a PR ships
 
