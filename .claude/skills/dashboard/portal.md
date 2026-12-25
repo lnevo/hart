@@ -14,25 +14,15 @@ An `ETA` is placed from the note that gives it: `HH:MM` is the first such time f
 
 A merge ends the lane's ETA when the lane has no other open PR, even an ETA noted after the merge; a lane with another open PR keeps it. A lane merged outside `make land`, or a review lane whose id differs from its PR's Lane line, takes `make note PROJECT=<page> LANE=<id> TEXT="merged #N"`; it ends the ETA once #N shows merged.
 
-## Clean merges
+## Merges
 
-How easily the work merges, not how much. Home's first Railroad gauge and a Work tile show the clean-merge rate: the share of today's merged PRs that no process break touched, with the 7-day rate and the daily rates as a line; the Activity tab lists the breaks. `factory/status/merge_flow.py` builds it into work.json's `friction`.
-
-A break is the process failing so that someone had to do unexpected work; routine is not one (a guard that redirects once, a lint fix, a missing review line, a passed ETA). Kinds:
-
-- **main broken:** main's `check` failed on a push, or a revert merged.
-- **collision:** another agent's merge got in the way: a land stopped on a conflict with main, or the head moved under `make land`.
-- **repeated check:** a long check had to run again past the first try: a PR's second or later failed check (CI `check`, `make land`'s wait or `make remote`; one failure per commit), or a run re-run. `make ready` runs no unit tests, so CI is where they run first: a PR's first failure is the designed test loop and stays routine.
-- **tooling:** the tools broke: a GitHub error, a `check` that never registered, a land killed by a signal.
-- **stuck on guard:** one session hit the same guard rule 3 or more times in a row, 30 minutes or less apart. The Activity chart lists these by rule, to show which guard messages do not steer.
-
-A merge is clean when no break names its PR, or its branch before it merged. Stuck and tooling breaks with no PR count in the day's breaks but mark no merge. Merges and check runs come from GitHub one day per call (its search returns at most 1000) through `~/.cache/hart/status/github-cache.json`: the first build reads 14 days, later builds today and yesterday. The merge counts (Merged today, in 14 days) come from the same reads, so they are no longer capped at the newest 100 PRs.
+Home's first Railroad gauge and a Work tile show the merged PRs of today. The list comes from `factory/status/merge_local.py`, which reads origin/main's first-parent merge commits; only when git cannot answer does `factory/status/merge_flow.py` ask GitHub, one day per call, through `~/.cache/hart/status/github-cache.json`.
 
 ## How it is built and deployed
 
 - `factory/agent/events.py`: the log, `~/.cache/hart/events/YYYY-MM-DD.jsonl`, one JSON line per event, the time stamped by the helper. Shell: `python3 factory/agent/events.py KIND "TEXT" key=value ...`.
 - `build.py` runs its data code (`factory/status`, `factory/agent`) from origin/main, extracted to `~/.cache/hart/status-code/<sha>`, so the data is built from one commit (the live pages change only with `--portal-pages`); cron's main checkout need not be pulled. A failure there builds with the checkout's code and says so on stderr.
-- `factory/status/work.py` writes `data/work.json`; `factory/status/build.py OUT` builds the folder (pages from origin/main's `factory/status/site/`, `work.json`, `cards.json`, `history.json`, `layout.json` from `factory/status/layout.py`, the network project's `netdata.json`).
+- `factory/status/work.py` writes `data/work.json`; `factory/status/build.py OUT` builds the folder (pages from origin/main's `factory/status/site/`, `work.json`, `cards.json`, `layout.json` from `factory/status/layout.py`, the network project's `netdata.json`).
 - `www/scripts/deploy_hartrailroad.sh --portal` builds and copies only `status/data/*.json` to the web server (the pages go up by hand with `--portal-pages` after `factory/status/site/` changes on origin/main); cron runs it every minute from the main checkout, under its own lock, and copies nothing unless `/status/` asks for a login (401, or the passkey redirect to `/oauth2/start` that hands over to the provider's `/authorize`). A site deploy never deletes `status/`.
 - Cron reads GitHub with `gh`'s file login (`~/.config/gh/hosts.yml`), not the keychain, which cron cannot open (owner, 2026-11-30). With the login back in the keychain, PRs vanish from the portal: `gh auth token | gh auth login --with-token --insecure-storage`, run by the owner.
 - `/status/` is behind the passkey login ([ADR-045](../../../wiki/decisions/ADR-045-passkey-login.md)) and `noindex`: the network page shows LAN addresses and device names. Its data is never committed. nginx checks the oauth2-proxy cookie (7 days, renewed while used) on `/status/`, `/admin/vpn/` and `/sessions/admin/`; the portal bar's Sign out ends the site's and Pocket ID's sessions, and a page whose cookie ran out says "Signed out: reload the page to sign in again".

@@ -181,39 +181,6 @@ function statusLine(p, built){
   return parts.join(' · ');
 }
 
-/** Clean merges (work.json friction, factory/status/friction.py): today's and the week's rate, breaks by kind, the daily rates. */
-const BREAK_KINDS={main:'main broken',collision:'collision',repeat:'repeated check',tooling:'tooling',stuck:'stuck on guard'};
-/** Each kind's chart colour, fixed whatever the counts (portal.css --mk1 to --mk5: the --s hues, darkened on the light theme to 3:1 against the panel). */
-const BREAK_COLORS={repeat:'var(--mk1)',stuck:'var(--mk2)',tooling:'var(--mk3)',collision:'var(--mk4)',main:'var(--mk5)'};
-/** Median minutes from make land to merged, or a dash when no merge that day went through make land. */
-const mins=m=>m==null?'—':`${m} min`;
-function flow(D){
-  const F=D.friction; if(!F) return null;
-  const t=F.days[F.days.length-1], r=F.rate_today, ref=r??F.rate_week;
-  const kinds=Object.entries(t.breaks).filter(([,n])=>n).sort((a,b)=>b[1]-a[1]).map(([k,n])=>`${BREAK_KINDS[k]||k} ${n}`);
-  return {rate:r, week:F.rate_week, cls:ref==null?'':ref>=85?'good':ref>=70?'warn':'bad',
-    rates:F.days.map(d=>d.merges?Math.round(100*d.clean/d.merges):null),
-    short:`${t.clean} of ${t.merges} today · 7-day ${F.rate_week??'—'}%`,
-    sub:`${t.clean} of ${t.merges} merges today · 7-day ${F.rate_week??'—'}%${kinds.length?' · '+kinds.join(' · '):' · no breaks'} · all the numbers on the activity page`};
-}
-/** The merges-per-day chart's bottom segment: clean merges in the neutral text-mute grey. Broken merges stack above it, one segment per BREAK_COLORS kind. */
-const CLEAN_SERIES={key:'clean',label:'Clean',color:'var(--mute)'};
-/** The tiles above the clean-merges charts: each leads with today's value (v, u), then a smaller line `wk` with the 7-day
- *  figure, then `sub` for any extra context. The colour class follows today's value. Dropped: median CI duration
- *  (the github cache keeps no run durations for past days) and first-pass CI % (it needs per-PR run history). */
-function flowTiles(F){
-  const rt=F.rate_today, cls=rt==null?'':rt>=85?'good':rt>=70?'warn':'bad';
-  const zero=(n,c)=>n?c:'good';
-  return [
-    {k:'Merges',v:F.merges_today,u:'today',wk:`7 days: ${F.merges_week}`,sub:`broken ${F.broken_week} in 7 days`,cls:''},
-    {k:'Clean merges',v:rt??'—',u:rt==null?'':'%',wk:`7 days: ${F.rate_week==null?'—':F.rate_week+'%'}`,sub:'',cls:cls},
-    {k:'Median to merge',v:F.median_today==null?'—':F.median_today,u:F.median_today==null?'':'min',wk:`7 days: ${mins(F.median_week)}`,sub:'make land to merged',cls:''},
-    {k:'Repeated checks',v:F.repeat_today,u:'today',wk:`7 days: ${F.repeat_week}`,sub:'',cls:zero(F.repeat_today,'warn')},
-    {k:'Main broken',v:F.main_today,u:'today',wk:`7 days: ${F.main_week}`,sub:'',cls:zero(F.main_today,'bad')},
-    {k:'Friction events',v:F.friction_today,u:'today',wk:`7 days: ${F.friction_week}`,sub:'the process logged a snag',cls:''},
-  ];
-}
-
 // The lead's context gauge (F19b): an arc filled to the lead's own estimate, a tick at the 70% hand-off line.
 const GAUGE_FADE=45*60e3, GAUGE_HIDE=3*3600e3, GAUGE_R=11;
 /** A lead's live context reading, or null: the gauge, the Lead context row and the Claude now average share these rules
@@ -244,7 +211,7 @@ function contextGauge(p, built, what="Lead's own context estimate"){
 /** Whether the Projects list shows a project: a closed Unowned or Dependabot wave (work.json `wave`, factory/status/waves.py)
     stays on the Activity tab and its own page only (owner, F31). */
 const listed=p=>!(p.wave&&p.status!=='running');
-/** The link to a project's own page; `h` marks an earlier (claude.ai) dashboard. */
+/** The link to a project's own page. */
 const projectLink=p=>`project.html?id=${encodeURIComponent(p.id)}`;
 // Mac load is sampled every minute and Windows every fifth, so the hover box takes each host's nearest sample within 6 minutes
 // Host load as % of cores, so the Mac and Windows share one scale; the raw load and core count ride along for the tooltip.
@@ -267,5 +234,5 @@ function loadTip(S,r){
     return `<i class="sw" style="background:${c}"></i>${n} <b>${x?x[k]+'%':'—'}</b>${raw?` (load ${Portal.f1?Portal.f1(raw.load):raw.load} of ${raw.cpus})`:''}${x&&x[k]>LOAD_TOP?', off scale':''}`};
   return `${Portal.esc(Portal.when(r.t))}<br>${v('mac','Mac','var(--s1)')}<br>${v('win','Windows','var(--s2)')}`;
 }
-window.Work={listed,LOAD_TOP,loadRows,spanSamples,loadTip,flow,flowTiles,CLEAN_SERIES,BREAK_KINDS,BREAK_COLORS,axis,etaAt,prLink,STATUS,pill,dur,exitCls,projectLink,contextGauge,contextReading,chronology,chronologyBlock,runSummary,statusLine,lanesTable,laneWhat,openTable,OPEN,NO_ETA};
+window.Work={listed,LOAD_TOP,loadRows,spanSamples,loadTip,axis,etaAt,prLink,STATUS,pill,dur,exitCls,projectLink,contextGauge,contextReading,chronology,chronologyBlock,runSummary,statusLine,lanesTable,laneWhat,openTable,OPEN,NO_ETA};
 })();

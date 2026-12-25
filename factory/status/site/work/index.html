@@ -103,13 +103,6 @@ ul.decide pre.block{font-family:var(--f-mono);font-size:.8rem;white-space:pre-wr
 
 
     <div class="view" id="v-activity" hidden>
-      <section class="panel" id="flowwrap" hidden>
-        <div class="head"><h2>Clean merges</h2><span class="note" id="flownote"></span></div>
-        <div class="tiles flowtiles" id="flowtiles"></div>
-        <div style="margin-top:14px"><h3>Merges per day: clean, and broken by the kind of their first break</h3><div class="key" id="mergekey"></div><div class="chart" id="c-merges"></div></div>
-        <p class="note" id="eventnote"></p>
-        <p class="note" id="stucknote" hidden></p>
-      </section>
       <div class="grid2">
         <section class="panel" id="prs">
           <div class="head"><h2>Pull requests</h2><span class="note" id="prnote"></span></div>
@@ -121,10 +114,6 @@ ul.decide pre.block{font-family:var(--f-mono);font-size:.8rem;white-space:pre-wr
           <div id="blockwrap" hidden><h3 style="margin-top:14px">Hook blocks, last 24 hours</h3><ul class="feed" id="blocklist"></ul></div>
         </section>
       </div>
-      <section class="panel" id="breakwrap" hidden>
-        <div class="head"><h2>Process breaks</h2><span class="note">What made a merge harder than routine, last 14 days; newest first. A single guard redirect and a PR's first failed check are routine, not breaks.</span></div>
-        <ul class="feed" id="breaklist"></ul>
-      </section>
       <section class="panel">
         <div class="head"><h2>Milestones</h2><span class="note">Runs ended, merges per run and day, report card scores; newest first.</span></div>
         <div class="mlog" id="mlog"></div>
@@ -258,12 +247,11 @@ function ctxAvg(D){
 }
 function tiles(D){
   const run=D.projects.filter(p=>p.status==='running'), lanes=run.flatMap(p=>p.lanes), blocked=lanes.filter(l=>l.status==='blocked');
-  const s=D.samples[D.samples.length-1]||{}, deps=D.deploys, last=deps[0], fl=Work.flow(D);
+  const s=D.samples[D.samples.length-1]||{}, deps=D.deploys, last=deps[0];
   const T=[
     {k:'Running',v:run.length,u:'projects',sub:`${lanes.length} lanes${blocked.length?` · ${blocked.length} blocked: ${blocked.map(l=>esc(l.id)).join(', ')}`:''}`,cls:blocked.length?'warn':'',href:'#runs-lanes',to:'the lanes'},
     {k:'Open PRs',v:D.open_prs.length,u:'',sub:D.open_prs.slice(0,3).map(p=>'#'+p.number).join(' · ')||'none',cls:'',href:'#activity-prs',to:'the pull requests'},
-    fl?{k:'Clean merges',v:fl.rate??'—',u:'%',sub:`${esc(fl.sub)} · ${D.merged.length} merges in 14 days`,cls:fl.cls,href:'#activity',to:'the activity page'}
-      :{k:'Merged today',v:D.merged_today,u:'PRs',sub:`${D.merged.length} in 14 days`,cls:''},
+    {k:'Merged today',v:D.merged_today,u:'PRs',sub:`${D.merged.length} in 14 days`,cls:''},
     {k:'Last deploy',v:last?ago((ms(D.built)-ms(last.at))/60000):'—',u:last?'ago':'',sub:last?`${esc(last.host)} · ${+last.exit===0?'ok':'exit '+esc(last.exit)}`:'No deploys logged yet',cls:last?(+last.exit===0?'good':'bad'):'',href:'#activity-deploys',to:'the deploys'},
     {k:'Claude now',v:s.sessions??'—',u:'sessions',sub:`${s.subagents??'—'} subagents · Mac load ${s.mac_load1!=null?Math.round(100*s.mac_load1/s.mac_cpus)+'%':'—'}${ctxAvg(D)}`,cls:'',href:'#runs-hostload',to:'the host load'},
   ];
@@ -378,30 +366,6 @@ function deploys(D){
   $('#blockwrap').hidden=!D.blocks.length;
   $('#blocklist').innerHTML=D.blocks.slice(0,FEED_SHOWN).map(b=>`<li><span class="t">${esc(hm(b.at))}</span><span class="k">${esc(b.hook)}</span><span>${esc(b.rule)}</span></li>`).join('');
 }
-function flowCharts(D){
-  const F=D.friction; $('#flowwrap').hidden=!F; if(!F) return;
-  const day=d=>new Date(d+'T00:00:00'), K=Object.keys(Work.BREAK_COLORS);
-  const x0=day(F.days[0].day).getTime(), x1=day(F.days[F.days.length-1].day).getTime()+864e5;
-  const iso=(d,h)=>{const t=day(d); t.setHours(h); return t.toISOString();};
-  const total=r=>K.reduce((a,k)=>a+(r[k]||0),0);
-  $('#flowtiles').innerHTML=Work.flowTiles(F).map(t=>`<div class="tile ${t.cls}"><span class="eyebrow">${esc(t.k)}</span><div class="v mono">${esc(t.v)}<small>${esc(t.u)}</small></div><span class="sub wk">${esc(t.wk)}</span>${t.sub?`<span class="sub">${esc(t.sub)}</span>`:''}</div>`).join('');
-  const CLEAN_LINE={key:'pct',color:'var(--accent)',text:'var(--fg)',label:'Clean %',top:100,unit:'%',labels:true,lift:true};  // why: D1214-1f9a, the clean share per day on its right axis; the owner asked for its % labels (2026-12-14). lift holds the line above the bars.
-  const SEG=[Work.CLEAN_SERIES,...K.map(k=>({key:'b_'+k,color:Work.BREAK_COLORS[k],label:Work.BREAK_KINDS[k]}))];
-  $('#mergekey').innerHTML=SEG.map(m=>`<span><i style="background:${m.color}"></i>${esc(m.label)}</span>`).join('')+`<span><i style="background:${CLEAN_LINE.color};height:3px;vertical-align:3px"></i>${esc(CLEAN_LINE.label)} (right axis)</span>`;
-  Portal.chart($('#c-merges'),{rows:F.days.map(d=>({t:iso(d.day,0),day:d.day,clean:d.clean,broken:d.broken,m:d.merges,pct:d.merges?Math.round(100*d.clean/d.merges):null,ev:d.breaks,...Object.fromEntries(K.map(k=>['b_'+k,(d.broken_by||{})[k]||0]))})),
-    x0,x1,height:210,unit:'merges',kind:'bars',step:864e5,label:'Merges per day. Clean merges in grey; broken merges stacked above by the kind of their first break. Each bar is labelled with its clean and broken counts.',empty:'No merges yet.',
-    series:SEG,line:CLEAN_LINE,barLabel:r=>`${r.clean}/${r.broken}`,
-    tip:r=>`${esc(dayLabel(r.day))} · <b>${r.m}</b> merges: ${r.clean} clean, ${r.broken} broken${r.pct==null?'':` · <b>${r.pct}%</b> clean`}<br>`+SEG.filter(m=>r[m.key]).map(m=>`<i class="sw" style="background:${m.color}"></i>${esc(m.label)} ${r[m.key]}`).join('<br>')+(total(r.ev)?`<br><span class="note">Break events: ${K.filter(k=>r.ev[k]).map(k=>`${esc(Work.BREAK_KINDS[k])} ${r.ev[k]}`).join(', ')}</span>`:'')});
-  $('#flownote').textContent=`Last ${F.days.length} days. A break is the process failing; a single guard redirect and a PR's first failed check are routine. Label over each bar: clean/broken merges. A broken merge is counted once, under its first break; break events (many to a merge, some tied to no merge) are listed in the hover.`;
-  const EV=K.map(k=>[k,F.days.reduce((a,d)=>a+(d.breaks[k]||0),0)]).filter(x=>x[1]);
-  $('#eventnote').innerHTML=`<b>Break events, not merges</b> (${F.days.length} days): `+(EV.map(([k,n])=>`<i class="sw" style="background:${Work.BREAK_COLORS[k]}"></i>${esc(Work.BREAK_KINDS[k])} ${n}`).join(' · ')||'none');
-  const SR=F.stuck_rules||[]; $('#stucknote').hidden=!SR.length;
-  $('#stucknote').innerHTML=`<b>Stuck on guard, by rule</b> (14 days): `+SR.map(x=>`${esc(x.rule)} ${x.n}`).join(' · ');
-}
-function breaks(D){
-  const B=D.friction?.breaks||[]; $('#breakwrap').hidden=!B.length;
-  $('#breaklist').innerHTML=B.slice(0,FEED_SHOWN).map(b=>`<li><span class="t">${esc(short(b.at.slice(0,10)))} ${esc(hm(b.at))}</span><span class="k">${esc(Work.BREAK_KINDS[b.kind]||b.kind)}</span><span>${b.pr?prLink(b.pr)+' ':''}${b.url?`<a href="${esc(b.url)}"${Portal.out(REPO)}>${esc(b.text)}</a>`:esc(b.text)}</span></li>`).join('');
-}
 let feedAll=false;
 function feed(D){
   const E=D.events.filter(e=>e.kind!=='merge'), shown=feedAll?E:E.slice(0,FEED_SHOWN);
@@ -416,7 +380,7 @@ Gantt.bind($('#gantt'),()=>S.work&&Gantt.draw($('#gantt'),$('#runkey'),S.work));
 function drawWork(){const D=S.work; if(!D) return;
   Portal.freshness($('#fresh'),D.built,'Built');
   if(!D.github) $('#fresh').insertAdjacentHTML('beforeend',' <b>GitHub was not read this time</b>: PR states may be behind.');
-  run('tiles',()=>tiles(D)); run('projects',()=>projects(D)); run('prs',()=>prs(D)); run('sessions',()=>sessionsTable(D)); run('deploys',()=>deploys(D)); run('feed',()=>feed(D)); run('breaks',()=>breaks(D)); run('flow',()=>flowCharts(D)); run('load',()=>load(D));
+  run('tiles',()=>tiles(D)); run('projects',()=>projects(D)); run('prs',()=>prs(D)); run('sessions',()=>sessionsTable(D)); run('deploys',()=>deploys(D)); run('feed',()=>feed(D)); run('load',()=>load(D));
 }
 function drawRuns(){run('runs',()=>S.work&&Gantt.draw($('#gantt'),$('#runkey'),S.work)); run('milestones',milestones);}
 Portal.bar($('#portal'),'work');

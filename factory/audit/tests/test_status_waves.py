@@ -247,15 +247,13 @@ class WorkPage(unittest.TestCase):
         self.assertEqual((closed["status"], lanes(closed)), ("done", [("U-1", "merged")]))
         self.assertEqual([e["text"] for e in closed["timeline"]], ["reviewed"], "the Activity milestones read it")
 
-    def test_closed_waves_keep_their_merges_in_the_clean_merge_counts(self) -> None:
+    def test_closed_waves_keep_their_merges_in_the_merge_counts(self) -> None:
         prs = [pr(1, at(11, "08:00"), at(11, "09:00")), pr(2, at(11, "10:00"), at(11, "11:00")), pr(3, at(11, "12:00"))]
         merged = [p for p in prs if p["state"] == "MERGED"]
-        data = built([], prs, flow=work.Flow(merged, [], [], {}))
+        data = built([], prs, flow=work.Flow(merged))
         self.assertTrue(all(w["status"] == "done" for w in waves(data)[:2]))
         self.assertEqual(sorted(m["number"] for m in data["merged"]), [1, 2])
         self.assertEqual(data["merged_today"], 2)
-        today = data["friction"]["days"][-1]
-        self.assertEqual((today["day"], today["merges"], today["clean"]), ("2026-12-11", 2, 2))
 
 
 class DependabotWaves(unittest.TestCase):
