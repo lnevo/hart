@@ -156,6 +156,11 @@ class LayoutIndexCheckTest(unittest.TestCase):
             "counts.mapped is 0", "\n".join(le_index.problems({**good, "counts": {**good["counts"], "mapped": 0}}))
         )
 
+    def test_the_built_text_is_what_the_site_publishes(self) -> None:
+        # index_text is the one builder of the JSON text: the site build, the preview and --write all use it
+        self.assertEqual(json.loads(le_index.index_text()), le_index.build())
+        self.assertEqual(json.loads(cats_index.index_text()), cats_index.build())
+
 
 class Steps(unittest.TestCase):
     """The layout index's named steps: control points, kinds of unplaced devices, the overview window."""
