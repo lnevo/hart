@@ -82,6 +82,18 @@ class BuildTimesFeed(unittest.TestCase):
         got = feed.ready_series(rows)["ready-tests"]
         self.assertEqual(got, [["2026-12-19T01:00:00Z", 70, None, None], ["2026-12-19T02:01:00Z", 30, 12, 2.5]])
 
+    def test_the_tests_series_is_labelled_as_affected_tests_and_other_series_have_no_scope(self) -> None:
+        self.assertEqual(
+            feed.describe("ready-tests")[0], "make ready tests step (changed tests, repeat-red, golden gate; Mac)"
+        )
+        self.assertEqual(feed.scope_of("ready-tests"), "affected")
+        self.assertIsNone(feed.scope_of("ci-pr"))
+
+    def test_an_event_names_the_source_it_can_affect(self) -> None:
+        events = feed.with_affects([{"ts": "2026-12-18T12:00:00Z", "pr": 2782, "label": "#2782 x"}])
+        self.assertEqual(events[0]["affects"], "CI")
+        self.assertEqual({d for _s, d in map(feed.describe, ("ci-pr", "ci-shard-1"))}, {"CI"})
+
     def test_a_panels_run_is_the_steps_from_hands_summed(self) -> None:
         steps = ["hands"] + [f"s{i}" for i in range(16)]
         rows = [["2026-12-19T01:00:%02dZ" % i, "panels", s, "2", "ok", "warm"] for i, s in enumerate(steps)]

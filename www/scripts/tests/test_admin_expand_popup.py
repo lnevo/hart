@@ -27,5 +27,28 @@ class ExpandPopup(unittest.TestCase):
             self.assertIn('src="/admin/expand-popup.js"', page, url)
 
 
+    def test_script_keeps_the_dialog_rules(self):
+        js = (ADMIN / "expand-popup.js").read_text(encoding="utf-8")
+        for needle in (
+            "showModal",
+            "aria-modal",
+            "aria-labelledby",
+            "Open in new tab",
+            '"Escape"',
+            "e.target === dlg",
+            "opener.focus",
+            "frame.hidden = true",
+        ):
+            self.assertIn(needle, js)
+
+    def test_a_frame_that_cannot_show_the_view_is_hidden_with_a_message(self):
+        # why: the frame covers the "Loading" message, so both failure paths must go through fail(), which hides the frame
+        js = (ADMIN / "expand-popup.js").read_text(encoding="utf-8")
+        self.assertIn('fail("Section not found.");', js)
+        self.assertRegex(js, r'catch \(err\) \{ fail\("[^"]+", true\); return; \}')
+        self.assertRegex(js, r"function fail\(text, probe\) \{[^}]*?frame\.hidden = true;")
+        self.assertNotRegex(js, r"catch \(err\) \{ wait\.textContent")
+
+
 if __name__ == "__main__":
     unittest.main()
