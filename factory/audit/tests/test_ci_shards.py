@@ -100,7 +100,7 @@ class LabelTest(unittest.TestCase):
         for name, group in (
             ("panels-schematic", "panels"),
             ("unit-hosts test_deploy_gates.WhatShipsWhere", "hosts tests"),
-            ("unit-guards test_pipeline_map", "audit tests"),
+            ("unit-guards test_orient", "audit tests"),
             ("unit-guards layout-editor (test_build_layout_le test_le_cutover)", "audit tests"),
             ("unit-schematic test_build_panels", "schematic tests"),
             ("unit-portal", "portal tests"),

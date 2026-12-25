@@ -41,18 +41,13 @@ PANEL_FIELDS: dict[str, tuple[type, bool]] = {
     "mode": (str, True),
     "cmd": (list, True),
     "check_args": (list, True),
-    "box": (str, False),
-    "domain": (str, False),
-    "label": (str, False),
-    "desc": (str, False),
     "inputs": (list, False),
     "outputs": (list, False),
     "updates": (list, False),
     "programs": (dict, False),
     "publishes": (bool, False),
 }
-PANEL_BOX_TEXT = ("domain", "label", "desc")
-PANEL_EDGE_KEYS = {"inputs": ("path", "label", "side", "written_later"), "outputs": ("path", "label", "drawn")}
+PANEL_EDGE_KEYS = {"inputs": ("path", "written_later"), "outputs": ("path", "drawn")}
 
 
 @dataclass(frozen=True)
@@ -62,10 +57,6 @@ class PanelStep:
     cmd: tuple[str, ...]
     check_args: tuple[str, ...]  # what --check adds to cmd
     script: str  # the file cmd runs
-    box: str  # the map box it is drawn in: the script's, unless the step names another
-    domain: str = ""  # the box's text: set on the first step of each box only
-    label: str = ""
-    desc: str = ""
     inputs: tuple[Edge, ...] = ()
     outputs: tuple[Edge, ...] = ()
     updates: tuple[str, ...] = ()
@@ -76,7 +67,7 @@ class PanelStep:
 
 
 def load_panels(path: Path = PANELS, where: Repo | None = None) -> tuple[PanelStep, ...]:
-    """panels.toml's steps in file order, checked against git as well (tracked paths); ManifestError listing every problem. manifest.py check and the map lane load it this way."""
+    """panels.toml's steps in file order, checked against git as well (tracked paths); ManifestError listing every problem. manifest.py check loads it this way."""
     data, shown = read(path)
     return parse_panels(data, shown, repo() if where is None else where)
 
@@ -95,7 +86,6 @@ def parse_panels(data: dict, shown: str, where: Repo | None) -> tuple[PanelStep,
     problems: list[str] = []
     steps: list[PanelStep] = []
     seen: dict[str, int] = {}
-    boxes: dict[str, PanelStep] = {}  # box -> its first step, which carries the box's text
     for i, entry in enumerate(raw, 1):
         name = entry.get("name")
         who = f"{shown}: step {name!r}" if isinstance(name, str) and name else f"{shown}: step {i}"
@@ -105,10 +95,7 @@ def parse_panels(data: dict, shown: str, where: Repo | None) -> tuple[PanelStep,
         if isinstance(name, str):
             seen.setdefault(name, i)
         if not bad:
-            step = _panel_step(entry)
-            first = boxes.setdefault(step.box, step)
-            bad += [f"{who}: {msg}" for msg in _box_problems(entry, step, first)]
-            steps.append(step)
+            steps.append(_panel_step(entry))
         problems += bad
     if problems:
         raise ManifestError("\n".join(problems))
@@ -118,21 +105,6 @@ def parse_panels(data: dict, shown: str, where: Repo | None) -> tuple[PanelStep,
     if len(steps) != len(raw) or len({s.name for s in steps}) != len(raw):
         raise ManifestError(f"{shown}: {len(raw)} [[step]] tables gave {len({s.name for s in steps})} distinct steps")
     return tuple(steps)
-
-
-def _box_problems(entry: dict, step: PanelStep, first: PanelStep) -> list[str]:
-    out = []
-    text = [k for k in PANEL_BOX_TEXT if k in entry]
-    if first is step and len(text) != len(PANEL_BOX_TEXT):
-        out.append(
-            f"{', '.join(k for k in PANEL_BOX_TEXT if k not in entry)}: missing (the first "
-            f"step drawn in box {step.box} gives its {', '.join(PANEL_BOX_TEXT)})"
-        )
-    elif first is not step and text:
-        out.append(f"{', '.join(text)}: step {first.name!r} gives box {step.box}'s text; drop it here")
-    if first.script != step.script:
-        out.append(f"box: {step.box} is the box of step {first.name!r}, which runs {first.script}, not {step.script}")
-    return out
 
 
 def _panel_problems(entry: dict, where: Repo | None) -> list[str]:
@@ -171,13 +143,6 @@ def _panel_cmd_problems(entry: dict, where: Repo | None) -> list[str]:
             out.append(f"cmd: {script} is not a file in {ROOT}")
         elif where is not None and script not in where.files:
             out.append(f"cmd: {script} is not a tracked file (a new script needs git add; a deleted one is gone)")
-        if "box" in entry:
-            box = entry["box"]
-            why = path_problem(box)
-            if why or box == script:
-                out.append(f"box: {why or f'{box} is the script cmd runs; drop box'}")
-            elif where is not None and box not in where.files:
-                out.append(f"box: {box} is not a tracked file")
     return out
 
 
@@ -220,11 +185,6 @@ def _panel_edge_problems(items: list, field: str, where: Repo | None) -> list[st
         extra = sorted(set(item) - set(keys))
         if extra:
             out.append(f"{item!r}: {', '.join(extra)} not allowed here (keys: {', '.join(keys)})")
-        out.extend(
-            f"{item!r}: {key} must be text"
-            for key in ("label", "side")
-            if key in item and (not isinstance(item[key], str) or not item[key].strip())
-        )
         later = item.get("written_later")
         if "written_later" in item and (
             not isinstance(later, list) or not later or not all(isinstance(n, str) and n for n in later)
@@ -248,10 +208,6 @@ def _panel_step(entry: dict) -> PanelStep:
         cmd=cmd,
         check_args=tuple(entry["check_args"]),
         script=cmd[1],
-        box=entry.get("box", cmd[1]),
-        domain=entry.get("domain", ""),
-        label=entry.get("label", ""),
-        desc=entry.get("desc", ""),
         inputs=_edges(inputs),
         outputs=_edges(entry.get("outputs", [])),
         updates=tuple(entry.get("updates", [])),

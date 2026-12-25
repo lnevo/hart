@@ -1,6 +1,2 @@
 job,pattern
-unit-guards test_pipeline_map,docs/**/*.py
-unit-guards test_pipeline_map,ops/**/*.py
-unit-guards test_pipeline_map,external/**/*.py
-unit-guards test_pipeline_map,**/AGENTS.md
 unit-hosts test_operating,wiki/decisions/ADR-025-operating-flag.md

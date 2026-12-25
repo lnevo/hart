@@ -18,7 +18,6 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("factory/agent", "factory/audit", "factory/pipeline")
 import run_progress  # noqa: E402
 import timing_rows  # noqa: E402
-import scan_cache  # noqa: E402
 import timed_run  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -31,17 +30,8 @@ class TimedRun(unittest.TestCase):
         self.dir = Path(tmp.name)
         self.log = self.dir / "log.tsv"
 
-    def fill(self, base: Path, *checks: str) -> Path:
-        # why: each check's cache file as check_boundaries.py saves it, so a key that drifts from
-        # why: scan_cache.ScanCache fails here
-        for name in checks:
-            cache = scan_cache.ScanCache(name, ROOT / f"factory/audit/check_{name}.py", folder=base / f"scan-{name}")
-            cache.used = {"some/file.py": {"n": 1}}
-            cache.save()
-        return base
-
     def run_script(self, *cmd: str, cache: str | None = None, **extra: str) -> subprocess.CompletedProcess[str]:
-        # why: cache is HART_CACHE_DIR, the shared cache folder whose scan caches make static's mode reads
+        # why: cache is HART_CACHE_DIR, the shared cache folder, kept apart from the real one
         env = {**os.environ, "HART_STEP_TIMINGS_LOG": str(self.log), **extra}
         env.pop("SCHEMATIC_CACHE", None)
         env["HART_CACHE_DIR"] = cache if cache is not None else str(self.dir / "no-cache")
@@ -54,8 +44,7 @@ class TimedRun(unittest.TestCase):
         )
 
     def test_a_run_adds_one_row_with_its_mode_and_passes_the_exit_code(self) -> None:
-        full = self.fill(self.dir / "cache", "boundaries")
-        self.assertEqual(self.run_script(sys.executable, "-c", "pass", cache=str(full)).returncode, 0)
+        self.assertEqual(self.run_script(sys.executable, "-c", "pass").returncode, 0)
         self.assertEqual(self.run_script(sys.executable, "-c", "raise SystemExit(3)").returncode, 3)
         rows = [line.split("\t") for line in self.log.read_text(encoding="utf-8").splitlines()]
         self.assertEqual(
@@ -101,9 +90,8 @@ class TimedRun(unittest.TestCase):
         self.assertEqual(self.mode(self.dir / "none"), "warm")
 
     def test_the_command_gets_the_rows_mode_for_its_step_rows(self) -> None:
-        full = self.fill(self.dir / "cache", "boundaries")
         show = "import os; print(os.environ['HART_RUN_MODE'])"
-        self.assertEqual(self.run_script(sys.executable, "-c", show, cache=str(full)).stdout.strip(), "warm")
+        self.assertEqual(self.run_script(sys.executable, "-c", show).stdout.strip(), "warm")
 
     def test_check_sh_step_rows_take_the_runs_mode_and_its_jobs_do_not_see_it(self) -> None:
         from test_pipeline_manifest import OWN, scratch_check_sh  # noqa: PLC0415 - its folder is on sys.path under discover

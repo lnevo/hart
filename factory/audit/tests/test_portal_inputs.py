@@ -123,12 +123,10 @@ class SiteInputs(unittest.TestCase):
         self.assertTrue(outside, "expected manifest sources outside the prefixes (jmri/)")
         self.assertEqual([outside[0]], portal_inputs.site_inputs([outside[0]], sources))
 
-    def test_the_site_tools_are_site_inputs_and_the_map_is_not(self) -> None:
+    def test_the_site_tools_are_site_inputs(self) -> None:
         for path in portal_inputs.SITE_TOOLS:
             self.assertTrue((ROOT / path).is_file(), path)
             self.assertEqual([path], portal_inputs.site_inputs([path], set()))
-        for path in ("factory/repo/build_pipeline_map.py",):
-            self.assertEqual([], portal_inputs.site_inputs([path], set()), path)
 
     def test_every_renderer_part_is_a_site_input(self) -> None:
         # the schematic PNG on the site is drawn by render_le_layout.py and the parts it imports

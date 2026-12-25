@@ -35,8 +35,6 @@ class ManifestError(Exception):
 @dataclass(frozen=True)
 class Edge:
     path: str
-    label: str = ""
-    side: str = ""
 
 
 @dataclass(frozen=True)
@@ -66,7 +64,7 @@ class Repo:
         return any(rx.fullmatch(p) for p in self.files)
 
 
-def repo_from(tracked: frozenset[str] | set[str], graph: dict | None = None, local: tuple[str, ...] = LOCAL) -> Repo:
+def repo_from(tracked: frozenset[str] | set[str], local: tuple[str, ...] = LOCAL) -> Repo:
     """A Repo from tracked file paths (folders are derived) and the untracked paths a manifest may name."""
     files = frozenset(tracked)
     folders = frozenset(p.rsplit("/", k)[0] for p in files for k in range(1, p.count("/") + 1))
@@ -206,6 +204,4 @@ def field_problems(entry: dict, fields: dict[str, tuple[type, bool]]) -> list[st
 
 
 def _edges(items: list) -> tuple[Edge, ...]:
-    return tuple(
-        Edge(i, "", "") if isinstance(i, str) else Edge(i["path"], i.get("label", ""), i.get("side", "")) for i in items
-    )
+    return tuple(Edge(i if isinstance(i, str) else i["path"]) for i in items)

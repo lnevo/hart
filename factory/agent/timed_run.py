@@ -13,7 +13,6 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
-from hartlib.core import fingerprint, paths  # noqa: E402
 
 hartlib.root.use("factory/pipeline", root=hartlib.root.find_root(__file__))
 import timing_rows  # noqa: E402
@@ -21,22 +20,10 @@ import timing_rows  # noqa: E402
 # why: the row is the one make ready and make panels write (timing_rows.record): wall seconds, ok or failed, mode
 # why: (static_mode), then the CPU seconds of the command and what it ran; the command's exit code is passed on
 USAGE = "usage: timed_run.py RUNNER STEP -- COMMAND [ARGS...]"
-AUDIT = Path(__file__).resolve().parents[2] / "factory/audit"
-# why: no check of make static keeps a scan cache any more (boundaries left it), so a static run is always logged warm
-STATIC_SCANS: tuple[tuple[str, str], ...] = ()
 
 
 def static_mode() -> str:
-    # why: warm only when each check's file under its current key is there: scan_cache.ScanCache names it from the
-    # why: Python version, scan_cache.py and the check's own file, so an edit to one starts that check cold; an older
-    # why: key's file in the folder does not count. timed_run runs on the Python make static's checks run on (PY).
-    try:
-        for name, rule in STATIC_SCANS:
-            current = fingerprint.key(sys.version, AUDIT / "scan_cache.py", AUDIT / rule)
-            if not (paths.cache_dir(f"scan-{name}") / current).is_file():
-                return "cold"
-    except OSError:
-        return "cold"
+    # why: no check of make static keeps a scan cache any more, so a static run is always logged warm
     return "warm"
 
 

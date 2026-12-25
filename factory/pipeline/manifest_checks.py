@@ -43,9 +43,6 @@ FIELDS: dict[str, tuple[type, bool]] = {
     "name": (str, True),
     "runner": (str, True),
     "cmd": (list, True),
-    "domain": (str, True),
-    "label": (str, True),
-    "desc": (str, True),
     "group": (str, False),
     "docs_only": (bool, False),
     "inputs": (list, False),
@@ -58,7 +55,7 @@ FIELDS: dict[str, tuple[type, bool]] = {
 }
 # The globs that name every file of the repo: a scan glob a step may hold only with reads_all (_scan_problems)
 WHOLE_REPO = ("**", "**/*")
-EDGE_KEYS = {"inputs": ("path", "label", "side"), "outputs": ("path", "label")}
+EDGE_KEYS = {"inputs": ("path",), "outputs": ("path",)}
 
 
 @dataclass(frozen=True)
@@ -66,9 +63,6 @@ class Step:
     name: str
     runner: str
     cmd: tuple[str, ...]
-    domain: str
-    label: str  # the map box's name
-    desc: str
     script: str  # the file the command runs: the script, or the -m module's file
     group: str = ""
     docs_only: bool = False
@@ -140,7 +134,7 @@ def _quiet_problems(entry: dict, where: Repo) -> list[str]:
     out = []
     quiet = entry.get("quiet_inputs", [])
     if not all(isinstance(p, str) for p in quiet):
-        out.append("quiet_inputs: must be a list of paths (no label or side: they are not drawn)")
+        out.append("quiet_inputs: must be a list of paths")
     else:
         out += [f"quiet_inputs: {msg}" for msg in _path_list_problems(quiet, where)]
         out += [f"quiet_inputs: {msg}" for msg in _scan_problems(quiet, entry.get("reads_all"), where)]
@@ -200,11 +194,6 @@ def _edge_problems(items: list, keys: tuple[str, ...], where: Repo) -> list[str]
             extra = sorted(set(item) - set(keys))
             if extra:
                 out.append(f"{item!r}: {', '.join(extra)} not allowed here (keys: {', '.join(keys)})")
-            out.extend(
-                f"{item!r}: {key} must be text"
-                for key in ("label", "side")
-                if key in item and (not isinstance(item[key], str) or not item[key].strip())
-            )
             if "path" not in item:
                 out.append(f"{item!r}: no path")
                 continue
@@ -328,9 +317,6 @@ def _step(entry: dict) -> Step:
         name=entry["name"],
         runner=entry["runner"],
         cmd=cmd,
-        domain=entry["domain"],
-        label=entry["label"],
-        desc=entry["desc"],
         script=_script(cmd),
         group=entry.get("group", ""),
         docs_only=entry.get("docs_only", False),

@@ -1,6 +1,6 @@
 # Who works on what and how the repo is doing: orient, inflight, capacity, housekeeping, measures.
 # The top-level Makefile includes this file and holds the shared variables (PY, sh_arg, ready_arg).
-.PHONY: job jobs status-preview capacity orient inflight whois launch-log budget-forecast usage api-pace
+.PHONY: job jobs status-preview capacity orient inflight launch-log budget-forecast usage api-pace
 
 .PHONY: housekeeping session-watch inbox-wait handoff-send handoff-status
 housekeeping:  ## Worktree sweep, progress prune and merged local branches deleted (git branch -d), then the lane-row reconcile (its failure does not change the exit code) and the owner alarms (main red twice, portal stale, a worktree kept over 24 h); DRY=1 names them only. The launchd agent runs it hourly
@@ -50,10 +50,6 @@ usage:  ## The plan's 5-hour and weekly use as the last statusline refresh saw i
 
 inflight:  ## What other open PRs and live worktrees change, with their owners (R54; lane briefs run it before the first edit); OFFLINE=1 prints the last list
 	@$(PY) factory/agent/inflight.py show $(if $(value OFFLINE),--offline)
-
-whois:  ## Who owns or reads a path: claims, worktrees and open PRs on it, the pipeline steps that read or write it, its AGENTS.md and agent, where a new check on it goes: make whois FILE=<path> [OFFLINE=1]
-	@$(if $(value FILE),:,echo 'make whois: set FILE=<path>' >&2; exit 2)
-	@$(PY) factory/repo/whois.py $(call sh_arg,FILE) $(if $(value OFFLINE),--offline)
 
 status-preview:  ## The status portal as it will look once branches merge: make status-preview BRANCHES="topic-or-branch-or-PR ..." [OUT=dir]; origin/main with each merged, built to a temp folder (printed); nothing pushed
 	@$(if $(strip $(value BRANCHES)),:,echo 'make status-preview: set BRANCHES="a b"' >&2; exit 2)

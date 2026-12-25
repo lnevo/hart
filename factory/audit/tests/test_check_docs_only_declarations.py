@@ -155,11 +155,6 @@ class MapFiles(unittest.TestCase):
     def verdict(self, *paths: str) -> changed_kind.Verdict:
         return changed_kind.verdict(list(paths), load=lambda _r: self.d)
 
-    def test_a_lane_or_the_lanes_file_is_full(self) -> None:
-        for p in ("factory/pipeline/map/layout.toml", "factory/pipeline/map/domains.toml"):
-            with self.subTest(p):
-                self.assertEqual(f"full: {p} is code or configuration (.toml)", self.verdict(p).line)
-
     def test_an_agent_doc_edit_alone_is_docs(self) -> None:
         self.assertEqual("docs", self.verdict(".claude/skills/coordinate/SKILL.md", "AGENTS.md").kind)
 

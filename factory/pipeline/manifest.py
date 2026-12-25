@@ -31,7 +31,7 @@ or a -m module that is a tracked file under its PYTHONPATH; every input, output 
 untracked paths a step builds). Every problem is reported, each naming the file, the step and the field. load_both loads checks.toml and
 panels.toml and then checks them against each other: no file is an output of a step in each, unless SHARED_OUTPUTS
 (manifest_panels.py) lists it with the two steps and why (writer_problems; #1187 found crew.json with two writers).
-`check` and the map lane load them this way.
+`check` loads them this way.
 
 factory/ci/changed_kind.py reads the manifest through declarations(): each job's step with every path it declares
 (inputs, quiet_inputs, outputs, programs), to say whether a data change is light.
@@ -100,7 +100,6 @@ from manifest_checks import (  # noqa: F401
 )
 from manifest_jobs import Declared, covers, declarations, panel_jobs  # noqa: F401
 from manifest_panels import (  # noqa: F401
-    PANEL_BOX_TEXT,
     PANEL_EDGE_KEYS,
     PANEL_FIELDS,
     PANEL_JOB_PREFIX,
@@ -148,7 +147,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--panels", type=Path, default=PANELS, help=f"default {_shown(PANELS)}")
     sub = ap.add_subparsers(dest="command", required=True)
     sub.add_parser("check", help="check both manifests; exit 1 naming each problem")
-    sub.add_parser("list", help="one line per step: name, runner, group, docs-only, domain, script, edge counts")
+    sub.add_parser("list", help="one line per step: name, runner, group, docs-only, script, edge counts")
     sub.add_parser("notices", help="the names of the notice steps (a ratchet's exit 1 is a notice), one per line")
     jobs = sub.add_parser("jobs", help="one shell line per step of RUNNER: its name, then its command")
     jobs.add_argument("runner", choices=(*RUNNERS, "panels"))
@@ -194,7 +193,6 @@ def main(argv: list[str] | None = None) -> int:
                         s.runner,
                         s.group or "-",
                         "docs" if s.docs_only else "-",
-                        s.domain,
                         s.script,
                         f"{len(s.inputs)} in",
                         f"{len(s.outputs)} out",

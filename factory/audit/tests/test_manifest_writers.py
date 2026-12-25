@@ -29,17 +29,14 @@ REPO = M.repo_from(TRACKED)
 
 def check_step(name: str, *outputs: str) -> str:
     outs = ", ".join(f'"{o}"' for o in outputs)
-    return (
-        f'[[step]]\nname = "{name}"\nrunner = "check"\ncmd = ["python3", "tools/a.py"]\n'
-        f'domain = "layout"\nlabel = "a.py"\ndesc = "A check."\noutputs = [{outs}]\n'
-    )
+    return f'[[step]]\nname = "{name}"\nrunner = "check"\ncmd = ["python3", "tools/a.py"]\noutputs = [{outs}]\n'
 
 
 def panel_step(name: str, *outputs: str, script: str = "tools/p.py") -> str:
     outs = ", ".join(f'"{o}"' for o in outputs)
     return (
         f'[[step]]\nname = "{name}"\nmode = "step"\ncmd = ["python3", "{script}"]\ncheck_args = ["--check"]\n'
-        f'domain = "layout"\nlabel = "p.py"\ndesc = "A panels step."\noutputs = [{outs}]\n'
+        f"outputs = [{outs}]\n"
     )
 
 

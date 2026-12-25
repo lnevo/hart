@@ -159,7 +159,6 @@ class ScanListsTest(unittest.TestCase):
 
 
 TRACKED = {"tools/a.py", "data/x.csv", "data/sub/y.csv", "www/index.html"}
-GRAPH = {"domains": [{"id": "layout"}], "nodes": [], "edges": []}
 
 
 def refused(**fields) -> str:
@@ -167,14 +166,11 @@ def refused(**fields) -> str:
         "name": '"one"',
         "runner": '"check"',
         "cmd": '["python3", "tools/a.py"]',
-        "domain": '"layout"',
-        "label": '"a.py"',
-        "desc": '"First."',
         **fields,
     }
     text = "[[step]]\n" + "".join(f"{k} = {v}\n" for k, v in base.items())
     try:
-        M.parse(tomllib.loads(text), "t.toml", M.repo_from(TRACKED, GRAPH))
+        M.parse(tomllib.loads(text), "t.toml", M.repo_from(TRACKED))
     except M.ManifestError as err:
         return str(err)
     return ""
