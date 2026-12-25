@@ -38,7 +38,20 @@ def plan_body(text: str) -> str:
     start = text.find(FIRST)
     if start < 0:
         raise LightingPageError(f"{PLAN.name}: no '{FIRST}' heading")
-    return markdown.markdown(text[start:], extensions=["tables", "sane_lists"])
+    return markdown.markdown(text[start:], extensions=["tables", "sane_lists", "toc"])
+
+
+def jump_list(body: str) -> str:
+    """The 'On this page' list: one link per h2 of the rendered plan."""
+    items = "".join(
+        f'\n          <li><a href="#{hid}">{re.sub(r"^\d+\.\s*", "", title)}</a></li>'
+        for hid, title in re.findall(r'<h2 id="([^"]+)">(.*?)</h2>', body)
+    )
+    return f"""<nav class="jump" id="page-jump" aria-label="On this page">
+        <p class="jump-label">On this page</p>
+        <ul>{items}
+        </ul>
+      </nav>"""
 
 
 def revision(text: str) -> str:
@@ -50,6 +63,7 @@ def revision(text: str) -> str:
 def page(head: str, text: str) -> str:
     rev = revision(text)
     note = f"{rev}. Planned, not yet built." if rev else "Planned, not yet built."
+    body = plan_body(text)
     return (
         head.replace("{{DESC}}", DESC)
         .replace("{{TITLE}}", "Lower level lighting plan")
@@ -65,9 +79,10 @@ def page(head: str, text: str) -> str:
         The diagrams are in the source PDF and are not reproduced here.
       </p>
       <p><a href="index.html#lower-level">Back to the lower level</a></p>
+      {jump_list(body)}
     </div>
     <div class="guide-body helix-wrap prose">
-{plan_body(text)}
+{body}
     </div>""",
         )
     )
