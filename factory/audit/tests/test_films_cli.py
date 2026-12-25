@@ -24,6 +24,15 @@ import films  # noqa: E402
 
 
 class Dispatch(unittest.TestCase):
+    def test_each_film_runs_its_own_builder(self) -> None:
+        for name, module in films.FILMS.items():
+            calls: list[str] = []
+            fake = types.SimpleNamespace(main=lambda m=module: calls.append(m))
+            with mock.patch.object(films.importlib, "import_module", return_value=fake) as imp:
+                self.assertEqual(films.main([name]), 0)
+            imp.assert_called_once_with(module)
+            self.assertEqual(calls, [module])
+
     def test_every_builder_is_a_module_with_main(self) -> None:
         self.assertEqual(sorted(films.FILMS), ["cats", "ctc", "le"])
         for module in films.FILMS.values():

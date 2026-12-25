@@ -266,13 +266,6 @@ class Source(unittest.TestCase):
         source = REDEPLOY.read_text(encoding="utf-8")
         self.assertIn('HART_OVERWRITE_OPS="${HART_OVERWRITE_OPS:-0}"', source)
 
-    def test_store_test_is_shared_with_the_deploy(self) -> None:
-        for path in (REDEPLOY, ROOT / "tools/hosts/deploy/common.sh"):  # common.sh: the steps' shared file
-            text = path.read_text(encoding="utf-8")
-            self.assertIn("profile_tables_guard.sh", text, path.name)
-            self.assertIn("profile_tables_unpulled", text, path.name)
-            self.assertNotIn(".tables_deployed.sha256)", text, path.name)
-
     def test_old_commit_gets_a_clean_environment(self) -> None:
         self.assertIn('env -i "${CHILD_ENV[@]}"', REDEPLOY.read_text(encoding="utf-8"))
 

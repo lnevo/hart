@@ -36,6 +36,13 @@ G_PY = (
 
 
 class GuardsShTest(unittest.TestCase):
+    def test_the_list_holds_the_cheap_guards_and_not_mypy(self) -> None:
+        for name in ("ruff", "name-copies", "data-readers", "rulings", "tracked-policy", "docs-index", "action-pins"):
+            self.assertIn(name, NAMES)
+        self.assertNotIn("mypy", NAMES)
+        for name in ("agent-docs", "hand-tables", "colour-literals", "boundaries"):
+            self.assertNotIn(name, NAMES)
+
     def test_names_by_mode(self) -> None:
         def names(*args: str, **env: str) -> subprocess.CompletedProcess:
             return subprocess.run(

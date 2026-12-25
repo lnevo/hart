@@ -107,6 +107,21 @@ class Names(unittest.TestCase):
         with self.assertRaisesRegex(MapError, "a mast faces Track 5-7, which has 2 block rows"):
             lm.facing_id(st, 1, "Track 5-7")
 
+    def test_a_home_mast_is_keyed_by_its_switch_leg_and_the_others_by_their_block(self):
+        bands = [("Main", {"nodes": {"n1": {"label": "201A"}}}, {})]
+        st = state(bands=bands, block_ids={("2", "Track 1-3"): "block:a"})
+        mast = dict(band=0, node="n1", leg="B", dir="west", level=2, facing="Track 1-3")
+        self.assertEqual(lm.home_mast_id(st, mast), device_ids.home_mast_id("201A", "B", "west"))
+        self.assertEqual(lm.block_mast_id(st, mast), device_ids.block_mast_id("block:a", "west"))
+        home, line, virtual = dict(mast), dict(mast), dict(mast)
+        got = list(lm.mast_ids(st, [home], [line], [virtual]))
+        self.assertEqual(
+            [ident for _m, ident in got],
+            [device_ids.home_mast_id("201A", "B", "west")] + [device_ids.block_mast_id("block:a", "west")] * 2,
+        )
+        for (m, _ident), given in zip(got, (home, line, virtual)):
+            self.assertIs(m, given)
+
     def test_a_mast_id_is_worked_out_as_its_mast_is_reached(self):
         bands = [("Main", {"nodes": {"n1": {"label": "201"}}}, {})]
         home = dict(band=0, node="n1", leg="B", dir="west")

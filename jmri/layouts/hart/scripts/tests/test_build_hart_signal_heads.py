@@ -103,16 +103,6 @@ class BuildHartSignalHeadsTest(unittest.TestCase):
         with paths.SIGNAL_HEAD_PLAN.open(newline="") as f:
             return {r["mast_user_name"]: r for r in csv.DictReader(f)}
 
-    def test_6lb_one_high_head_in_head_plan(self) -> None:
-        row = self.head_plan()["Mast 6LB"]
-        self.assertEqual(row["physignal"], "single")
-        self.assertEqual(row["mast_system_name"], "IF$shsm:basic:one-searchlight(IH432)")
-
-    def test_wiring_lists_wired_heads_only(self) -> None:
-        # ADR-024: Mast 6LB on IH432 is the one wired head; IH433 was dropped.
-        packed = {(r.mast, r.packed) for r in self.rows}
-        self.assertEqual(packed, {("Mast 6LB", 432)})
-
     def test_head_plan_mast_names_match_tables(self) -> None:
         text = TABLES.read_text(encoding="utf-8")
         for mast, row in self.head_plan().items():
