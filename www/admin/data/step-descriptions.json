@@ -108,7 +108,7 @@
   "golden": "The golden check inside the tests step: builds the change's outputs and compares them with the merge base's cached snapshot (snapshot_golden.py)."
  },
  "jobs": {
-  "plan": "Says which path the change takes (docs, light, full or passed), the shard labels, and whether the schematic cache exists.",
+  "plan": "Says which path the change takes (docs, full or passed), the shard labels, and whether the schematic cache exists.",
   "guards": "Runs the cheap static checks (factory/ci/guards.sh) beside the shards. A guard that fails cancels the run.",
   "report-cards": "Runs the report cards gate (factory/agent/report_cards_gate.py) on a pull request, and hands its cache to the push run of the merge.",
   "check": "The required status check. It passes only when the guards and every shard passed.",

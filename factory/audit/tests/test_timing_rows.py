@@ -22,9 +22,9 @@ class ReadyPath(unittest.TestCase):
         self.addCleanup(R.KIND.clear)
 
     def test_the_path_is_the_word_before_the_colon_of_changed_kinds_line_and_is_asked_once(self) -> None:
-        done = mock.Mock(returncode=0, stdout="light: data only\n")
+        done = mock.Mock(returncode=0, stdout="docs: 1 changed path, all Markdown docs\n")
         with mock.patch.object(R.subprocess, "run", return_value=done) as run:
-            self.assertEqual((R.ready_path(), R.ready_path()), ("light", "light"))
+            self.assertEqual((R.ready_path(), R.ready_path()), ("docs", "docs"))
         run.assert_called_once()
 
     def test_an_unreadable_or_unknown_answer_is_no_path(self) -> None:

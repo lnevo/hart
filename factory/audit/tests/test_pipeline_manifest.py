@@ -70,7 +70,7 @@ def step(**fields) -> str:
 
 
 class DeclarationsTest(unittest.TestCase):
-    """manifest.declarations and covers: what factory/ci/changed_kind.py reads of each job."""
+    """manifest.declarations and covers: what each job declares it reads."""
 
     TEXT = (
         step(
@@ -400,12 +400,11 @@ class DocsChecksShTest(unittest.TestCase):
 
 
 # The scripts factory/check.sh may name itself: its own machinery (what changed, submodules, the manifest's lines,
-# test classes, whether the portal runs, the docs-only and guards lists, the light checks, the profile guard, the timings log,
+# test classes, whether the portal runs, the docs-only and guards lists, the profile guard, the timings log,
 # the CI run page's job table) and the unit test folders.
 # A read-only check goes in factory/pipeline/checks.toml, where the map lane sees it, not here.
 CHECK_SH_MACHINERY = {
     "factory/ci/changed_kind.py",
-    "factory/ci/light_checks.sh",
     "tools/hosts/profile_tables_guard.sh",
     "factory/ship.py",
     "factory/ci/docs_checks.sh",

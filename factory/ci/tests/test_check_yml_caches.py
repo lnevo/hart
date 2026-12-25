@@ -114,7 +114,7 @@ class SchematicCacheKeys(unittest.TestCase):
             for fallback in re.findall(r"^\s+(schematic-[^\n]*-)$", text, re.M):
                 with self.subTest(job=name, restore=fallback):
                     self.assertTrue(fallback.startswith("schematic-py${{ steps.python.outputs.python-version }}-"))
-        self.assertEqual(4, seen)  # why: the trim-measure job and its key went with the trim gate (PR #2958)
+        self.assertEqual(3, seen)  # why: the trim-measure and light-path keys went with their jobs (PR #2958, plan E)
 
     def test_every_schematic_cache_key_in_check_yml_is_the_same(self) -> None:
         found = set(re.findall(r"key: (schematic-[^\n]+)", WORKFLOW.read_text(encoding="utf-8")))
@@ -158,7 +158,7 @@ class SchematicWarmJob(unittest.TestCase):
         self.assertIn("actions/cache/save@", save)
         self.assertIn("key: ${{ steps.schematic-cache.outputs.cache-primary-key }}", save)
         for name in self.jobs:
-            if name not in ("schematic-warm", "docs-light"):  # why: docs-light saves on the light path only
+            if name != "schematic-warm":
                 with self.subTest(job=name):
                     for step in SCHEMATIC_STEP.findall(self.jobs[name]):
                         self.assertNotRegex(step, r"actions/cache(/save)?@")
@@ -231,18 +231,17 @@ class SchematicCacheWarm(unittest.TestCase):
 
 
 class DocsLightJob(unittest.TestCase):
-    # why: the docs and light checks run beside guards, not after them (lane JOB16-2 of wiki/projects/test-cleanup.md)
+    # why: the docs checks run beside guards, not after them (lane JOB16-2 of wiki/projects/test-cleanup.md)
     def setUp(self) -> None:
         self.jobs = jobs()
 
-    def test_it_starts_after_plan_alone_and_only_on_the_docs_and_light_paths(self) -> None:
+    def test_it_starts_after_plan_alone_and_only_on_the_docs_path(self) -> None:
         job = self.jobs["docs-light"]
         self.assertIn("    needs: plan\n", job)
-        self.assertIn("    if: needs.plan.outputs.kind == 'docs' || needs.plan.outputs.kind == 'light'\n", job)
+        self.assertIn("    if: needs.plan.outputs.kind == 'docs'\n", job)
         self.assertIn("bash factory/ci/docs_checks.sh", job)
-        self.assertIn("bash factory/ci/light_checks.sh", job)
 
-    def test_check_waits_for_it_and_requires_its_pass_on_those_paths_only(self) -> None:
+    def test_check_waits_for_it_and_requires_its_pass_on_the_docs_path_only(self) -> None:
         check = self.jobs["check"]
         needs = re.search(r"needs: \[([^\]]*)\]", check)
         assert needs is not None
@@ -250,9 +249,8 @@ class DocsLightJob(unittest.TestCase):
         self.assertIn("    if: always()\n", check)
         self.assertIn("DOCS_LIGHT: ${{ needs.docs-light.result }}", check)
         self.assertIn("full:success:success:skipped)", check)
-        self.assertIn("docs:success:skipped:success|light:success:skipped:success)", check)
+        self.assertIn("            docs:success:skipped:success)", check)
         self.assertNotIn("docs_checks.sh", check)
-        self.assertNotIn("light_checks.sh", check)
 
 
 if __name__ == "__main__":

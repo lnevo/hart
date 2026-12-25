@@ -48,7 +48,6 @@ CREDENTIAL_LIKE = re.compile(
 )
 BODY_SUFFIXES = (".md", ".txt")
 FOOTER_MARKER = "<!-- ready-footer -->"
-LIGHT_NOTE = "`make pr-kind` printed `light`."
 DRAFT_NOTE = (
     "GitHub's check is the gate: `make ready` ran no `make remote` (any check step that reads private files "
     "ran on the Mac first) and opened this PR as a draft; `make highball` marks it ready once `check` "
@@ -344,7 +343,7 @@ def gate(repo: Path, base: str, touched: set[str]) -> tuple[str, bool]:
             say(run(repo, *GOLDEN_GATE, base) or "golden contract: ok")
     kind = run(repo, "make", "-s", "pr-kind")
     process = [p for p in touched if p.startswith(PROCESS_DIRS) and not p.endswith((".md", ".txt"))]
-    if kind.startswith(("docs", "light")) and not process:
+    if kind.startswith("docs") and not process:
         return kind, False
     verdict = ""
     try:
@@ -385,7 +384,6 @@ def lock(repo: Path, branch: str) -> None:
 def pr_body(body: str, kind: str, draft: bool, pr_lines: list[str], before: str = "") -> str:
     text = body.rstrip() if before else body.rstrip()
     out = before + text + "\n\n" + FOOTER_MARKER + "\n"
-    out += f"\n{LIGHT_NOTE}\n" if kind.startswith("light") else ""
     out += f"\n{DRAFT_NOTE}\n" if draft else ""
     return out + "\n" + "\n".join(pr_lines) + "\n"
 
