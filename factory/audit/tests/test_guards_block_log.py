@@ -1,6 +1,5 @@
 """The guard hooks' refusals (.claude/hooks/block_log.py): rule id, why and Do instead, and one log line per
-refusal (hook, rule, session, redacted command) when Claude Code started them (a session_id in the payload).
-factory/agent/friction.py counts the lines."""
+refusal (hook, rule, session, redacted command) when Claude Code started them (a session_id in the payload)."""
 
 from __future__ import annotations
 

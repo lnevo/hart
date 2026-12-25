@@ -17,7 +17,7 @@ Goal: Four gaps found on the night of 2026-12-10 to 11 are closed, each with a t
 |---|---|---|---|---|---|
 | F1 | Windows by default: `make ready` runs its checks on Windows when the Mac's load is over the limit and a remote slot is free, and on the Mac when Windows cannot be reached ([detail](#f1)) | process-engineer, high review | RP-L1 (Makefile), PMR-L7 | #2244 | Done 2026-12-11 14:08; leftovers are F17, F18 |
 | F2 | Remote results reach the shared cache: a `ux-measure` run on Windows writes where the rescore reads; the `rescore` workflow runs `make ux-measure` and records with `report_cards_v2.py record`, never `make remote` and a typed value ([detail](#f2)) | process-engineer | | #2213 | Done 2026-12-11 |
-| F3 | `make takeover` twice gives one PR: a second run finds the open takeover PR and updates or leaves it ([detail](#f3)) | process-engineer | | #2199 | Done 2026-12-11 (4 findings, 2 plausible fixed) |
+| F3 | `make takeover` twice gives one PR: a second run finds the open takeover PR and updates or leaves it ([detail](#f3)) | process-engineer | | #2199 | Done 2026-12-11 (4 findings, 2 plausible fixed); closed: retired, files removed by D4b (#3200) |
 | F4 | End a lane that has no PR: `make lane-end PROJECT= LANE=` closes its ETA in orient and on the portal ([detail](#f4)) | process-engineer | | #2206 | Done 2026-12-11 |
 | F5 | Briefs carry the reproduction of a lead-only failure (`brief-reference.md`) | lead | | #2198 | Done 2026-12-11 |
 | F6 | Lane lines on page and takeover PRs, and a portal that files them ([detail](#f6)) | process-engineer | | #2216 | Done 2026-12-11; 14 merged page PRs back-filled with P0 lines |

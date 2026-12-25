@@ -25,7 +25,7 @@ Goal: Several projects run at once, each led by its own session. No session hold
 - The page line becomes `Lead: <session name>, since YYYY-MM-DD HH:MM`. Readers take both `Lead:` and `Coordinator:` until no active page carries the old one; writers write `Lead:`.
 - `make orient` prints one `Leads:` line per active project and no `Queue:` line. No lead on an active page is a warning for that page, not "ask every session before merging".
 - `make takeover PROJECT=` sets that page's `Lead:` line only. `make close-project` removes either line.
-- Reword messages and docstrings that send work to "the coordinator" (subagent guard hints, `eta_nudge.py`, `ready.py`'s attribution message, `land.py`, `lane.js`, the Makefile help) to "the lead" or "the session that launched you". No guard allows or refuses anything new.
+- Reword messages and docstrings that send work to "the coordinator" (subagent guard hints, `ready.py`'s attribution message, `land.py`, `lane.js`, the Makefile help) to "the lead" or "the session that launched you". No guard allows or refuses anything new.
 - Tests: two active pages with two leads; a page with an old `Coordinator:` line; takeover writing `Lead:`.
 
 ### ML-L2

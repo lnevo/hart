@@ -1,6 +1,6 @@
 # Pipelines
 
-One page per **source → generated artifact** flow, plus the tools and references beside them. The index follows the presets in [`factory/pipeline/map/presets.toml`](../../factory/pipeline/map/presets.toml), the single record of a pipeline: each preset has a page and each page a preset (`build_pipeline_map.py --check`). Pipelines are cited by name. Runtime desks (PanelPro, CATS, USS, MQTT broker) and host deploy (`sync_hart_package.sh`) are not pipelines.
+One page per **source → generated artifact** flow, plus the tools and references beside them. Pipelines are cited by name. Runtime desks (PanelPro, CATS, USS, MQTT broker) and host deploy (`sync_hart_package.sh`) are not pipelines.
 
 NextTrain / Google Sheets is **not** on this list (abandoned for hart).
 

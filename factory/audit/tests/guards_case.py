@@ -37,7 +37,7 @@ HOOK_PATH = _HOOK_BIN.name
 # The guard reads the Mac's operating flag (tools/hosts/operating.sh); these tests never see the real one.
 os.environ["HART_OPERATING_FLAG"] = "/nonexistent/hart-test-operating-flag"
 os.environ.pop("HART_GUARD_OPERATING", None)
-# why: a block with a session_id goes to the log friction.py counts; the hooks these tests start write here instead
+# why: a block with a session_id goes to the block log; the hooks these tests start write here instead
 _LOG_DIR = tempfile.TemporaryDirectory()
 BLOCK_LOG = os.path.join(_LOG_DIR.name, "blocks.jsonl")
 os.environ["HART_BLOCK_LOG"] = BLOCK_LOG

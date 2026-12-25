@@ -1,5 +1,5 @@
 #!/usr/bin/env hart-python
-"""make wt, make ready, make sync-main and make highball: the small ship script (factory/pipeline/map/factory.toml)."""
+"""make wt, make ready, make sync-main and make highball: the small ship script."""
 
 from __future__ import annotations
 

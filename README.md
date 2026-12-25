@@ -12,7 +12,7 @@ The Neville Island model railroad. This repo builds and runs it as seven domains
 | Core | `hartlib`, the shared library, and the environment settings |
 | Factory | The checks, agent tooling, CI and the wiki |
 
-[`factory/pipeline/map/domains.toml`](factory/pipeline/map/domains.toml) names the folders and files each domain owns and the files it publishes to the others.
+[`wiki/platform.md`](wiki/platform.md) names the folders and files each domain owns and the files it publishes to the others.
 
 **Start here:** [`wiki/home.md`](wiki/home.md) · [`AGENTS.md`](AGENTS.md)
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env hart-python
-"""Merge driver by TOML [[table]] entry (wiki/projects/platform-modularity-retro.md, PMR-L2); see its map node."""
+"""Merge driver by TOML [[table]] entry (wiki/projects/platform-modularity-retro.md, PMR-L2)."""
 
 from __future__ import annotations
 
@@ -78,7 +78,7 @@ def merge_entries(base: str, ours: str, theirs: str) -> str | None:
         return None
     (b_head, b), (o_head, o), (t_head, t) = (side for side in sides if side is not None)
     shared = {key for key, _ in o} & {key for key, _ in t}
-    # why: order() keeps ours' order, so a move made on one side alone would be lost; domains.toml order matters
+    # why: order() keeps ours' order, so a move made on one side alone would be lost; entry order matters
     if [k for k, _ in o if k in shared] != [k for k, _ in t if k in shared]:
         return None
     head = pick(b_head, o_head, t_head)

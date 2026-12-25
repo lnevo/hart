@@ -1,5 +1,5 @@
 #!/usr/bin/env hart-python
-# why: lane L3 of wiki/projects/budget-controls.md; the file, the fields and the pace line are in the pipeline map desc
+# why: lane L3 of wiki/projects/budget-controls.md
 from __future__ import annotations
 
 import json

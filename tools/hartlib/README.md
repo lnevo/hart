@@ -59,7 +59,7 @@ Why not `pip install -e`:
 
 `hartops` is Operations' package, in `ops/lib/hartops/` and not in this folder (ADR-044 amendment of 2026-12-12). Its
 modules are `operations`, `sts_rows`, `sts_car_codes`, `spot_waybills`, `waybill_inventory`, `paths` and `map_revision`,
-and its tests are in `ops/lib/hartops/tests/`. Operations owns and publishes them in `factory/pipeline/map/domains.toml`.
+and its tests are in `ops/lib/hartops/tests/`. Operations owns and publishes them.
 Code imports `hartops`, after the script has put `ops/lib` on `sys.path` (next section).
 
 ### Domain libraries beside hartlib
@@ -75,12 +75,12 @@ from hartops import operations  # noqa: E402
 
 The folder comes from the checkout `hartlib.root` sits in, so a worktree's script loads that worktree's copy. A
 module that imports the library inside a function needs the `use` call at module level too. The library imports
-`hartlib.core` and the other domains it reads (`hartlib.layout` for `map_revision`) with absolute imports. The checks that
-read imports (`check_boundaries.py`, `map_imports.py`, `changed_kind.py`) follow `use(...)` folders and `ops/lib`. H2 of
+`hartlib.core` and the other domains it reads (`hartlib.layout` for `map_revision`) with absolute imports. `changed_kind.py`,
+which reads imports, follows `use(...)` folders and `ops/lib`. H2 of
 `wiki/projects/repo-trim.md` adds `jmri/lib` for `hartlayout` the same way.
 
-`hartlib.control` holds Control's modules (ADR-044): `hosts`, `jmri_profile` and `sml_qa`. Control (`hosts` in
-`domains.toml`) owns and publishes them; `jmri_profile` ships in the host packages (`HARTLIB_HOST_MODULES`). Each
+`hartlib.control` holds Control's modules (ADR-044): `hosts`, `jmri_profile` and `sml_qa`. Control owns and
+publishes them; `jmri_profile` ships in the host packages (`HARTLIB_HOST_MODULES`). Each
 owner has its own `paths` module (D12, below).
 
 `hartlib.layout` holds Layout's modules (ADR-044, amended 2026-12-09: four subpackages). The first cluster is

@@ -1,4 +1,4 @@
-# why: the alert bell's overdue grace (www/admin/alert-bell.js); the pipeline map entry for this file says how it is worked out
+# why: the alert bell's overdue grace (www/admin/alert-bell.js)
 
 from __future__ import annotations
 
