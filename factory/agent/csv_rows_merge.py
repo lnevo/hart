@@ -1,5 +1,5 @@
 #!/usr/bin/env hart-python
-"""Merge driver by CSV row (wiki/projects/clean-merges.md, CM-3); see its map node."""
+"""Merge driver by CSV row (wiki/projects/clean-merges.md, CM-3)."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 TIMEOUT = 60
-KEY_FIELDS = 3  # why: boundaries_baseline.csv's key is from, to and kind; its reason may differ per side
+KEY_FIELDS = 3  # why: a row's key is its first three fields; the rest may differ per side
 
 
 def rows(text: str) -> tuple[str, dict[str, list[str]]] | None:

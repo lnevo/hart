@@ -23,7 +23,7 @@ from hartlib.core.paths import main_checkout  # noqa: E402
 import lane_truth  # noqa: E402
 import lanes  # noqa: E402
 
-LOOKBACK = timedelta(days=14)  # why: the span make orient's lane list reads (lanes.report)
+LOOKBACK = timedelta(days=14)  # why: the span lanes.report reads
 UNOWNED_PREFIX = "U-"
 
 
@@ -137,7 +137,7 @@ def end_lane(project: str, lane: str, note: str = "", src: Sources = Sources()) 
     refuse_open_pr(slug, lane, open_prs() if prs is None else prs)
     text = f"lane ended with no PR: {note.strip()}" if note.strip() else "lane ended with no PR"
     events.append("lane", text, project=slug, lane=lane, status=lane_truth.DONE, folder=folder)
-    return f"ended {slug} {lane}: its ETA leaves make orient and the status portal"
+    return f"ended {slug} {lane}: its ETA leaves the status portal"
 
 
 def main(argv: list[str] | None = None) -> int:

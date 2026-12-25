@@ -58,7 +58,7 @@ ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("factory/audit")
 from portal_inputs import ChangedFilesError, changed_files, git_lines
 
-# Rules for agents: factory/audit/check_agent_docs.py reads these and the rest of check.sh follows from them.
+# Rules for agents.
 AGENT_FILES = {"AGENTS.md", "CLAUDE.md"}
 # The root AGENTS.md is docs. A folder's AGENTS.md stays full: jmri/ and cats/ are code, and unit jobs declare the others.
 ROOT_AGENTS = "AGENTS.md"

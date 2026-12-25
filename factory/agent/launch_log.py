@@ -1,5 +1,5 @@
 #!/usr/bin/env hart-python
-# why: lane L1 of wiki/projects/budget-controls.md; columns and paths are in the pipeline map desc
+# why: lane L1 of wiki/projects/budget-controls.md
 from __future__ import annotations
 
 import argparse

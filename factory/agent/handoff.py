@@ -1,5 +1,5 @@
 #!/usr/bin/env hart-python
-"""Session hand-off record: see factory/pipeline/map/factory.toml (L9 of wiki/projects/factory-features.md)."""
+"""Session hand-off record (L9 of wiki/projects/factory-features.md)."""
 
 from __future__ import annotations
 

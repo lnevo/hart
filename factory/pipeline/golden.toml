@@ -8,8 +8,8 @@
 
 # Builds run after publications and site data. In argv, {python} is the interpreter running the build and
 # {snapshot} the folder the outputs go to; keep names a folder under it whose files the build writes; outputs names
-# the files in the copy it writes, kept even when unchanged; inputs are the files it reads (globs, taken from the
-# pipeline map's readers). A step with no inputs is always built.
+# the files in the copy it writes, kept even when unchanged; inputs are the files it reads (globs). A step with no
+# inputs is always built.
 [[step]]
 name = "site"
 argv = ["{python}", "www/scripts/prepare_site.py", "{snapshot}/site", "--require-mirrors"]
@@ -49,7 +49,7 @@ argv = ["ops/hart-ops/.venv/bin/python", "ops/hart-ops/card_pipeline/generate_ca
 outputs = ["ops/hart-ops/card_pipeline/output/HART_Equipment_Card_Template.docx"]
 inputs = ["ops/hart-ops/**", "ops/car-cards/**", "ops/intake/**", "ops/packages/**", "tools/hartlib/**"]
 
-# The files each built-in step of snapshot_outputs.py reads (globs, taken from the pipeline map's readers).
+# The files each built-in step of snapshot_outputs.py reads (globs).
 [inputs]
 publications = ["ops/**", "docs/ops/**", "tools/hartlib/**", "tools/env/**"]
 site-data = [
