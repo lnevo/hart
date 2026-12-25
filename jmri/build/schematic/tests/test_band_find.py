@@ -276,6 +276,10 @@ class LeBandAlign(unittest.TestCase):
         ):
             le_common.le_band_align(BANDS)
 
+    def test_the_committed_preferences_align_staging_left(self):
+        bands, _page = le_common.schematic()
+        self.assertEqual(le_common.le_band_align(bands), {le_common.band_key(bands[0][0]): "left"})
+
 
 class LabelRuleNamingNoBand(unittest.TestCase):
     """A sheet's label rule for one band (preferences.json[main_upper]'s le_band_labels) naming no band stops: the
@@ -497,6 +501,14 @@ class LeNestedStationLabels(unittest.TestCase):
                 ),
             ):
                 le_common.le_station_labels(self.bands())
+
+    def test_the_committed_preferences_leave_engine_house_off_staging(self):
+        bands, _page = le_common.schematic()
+        got = le_common.le_station_labels(bands)
+        self.assertIn("Engine House", bands[0][2]["stations"])
+        self.assertNotIn("Engine House", got[0][2]["stations"])
+        self.assertIn("Barn", got[0][2]["stations"])
+        self.assertIn("West Yard", got[0][2]["stations"])
 
 
 if __name__ == "__main__":

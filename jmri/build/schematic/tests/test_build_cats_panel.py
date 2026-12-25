@@ -101,6 +101,16 @@ class DeskSteps(unittest.TestCase):
             made=panel,
         )
 
+    def test_the_panel_is_built_in_the_fit_columns_and_held_to_the_window(self):
+        cats = self.cats()
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertIs(b.desk_panel(cats, [], OPTIONS, {"switches": {}}), cats.made)
+        (_, kw), fit = cats.calls
+        self.assertEqual(
+            (kw["max_cols"], kw["scale"], kw["helix_blocks"], kw["bindings"]), (90, 2, "one", {"switches": {}})
+        )
+        self.assertEqual(fit, ("check_fit", (90, 40)))
+
     def test_a_desk_fault_stops_before_the_fit_backstop(self):
         cats = self.cats(found=["two blocks in cell 3,4"])
         with contextlib.redirect_stdout(io.StringIO()), self.assertRaisesRegex(b.CatsPanelError, "1 fault"):
