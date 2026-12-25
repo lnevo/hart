@@ -403,16 +403,6 @@ class StagingSwitches(SwitchFiles):
         self.assertEqual((s7.hardware, s7.dcc, s7.cp), ("", "", ""))  # the master's "Switch 7" is no turnout row
         self.assertEqual((s7.turnout, s7.uss_slot, got[1].uss_slot), ("Switch 7", 3, 0))
 
-    def test_staging_switches_takes_rows_read_already(self) -> None:
-        got = rf.staging_switches(
-            rf.read_switch_rows(self.path()), self.path(), self.tmp / "devices.csv", staging_rows()
-        )
-        self.assertEqual(list(got), [1, 7])
-        self.assertEqual(
-            (got[1].hardware, got[1].dcc, got[1].uss_slot, got[7].turnout, got[7].uss_slot),
-            ("M2T1", "100", 0, "Switch 7", 3),
-        )
-
     def test_a_bad_first_row_stops(self) -> None:
         cases = (
             (

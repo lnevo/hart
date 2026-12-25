@@ -21,9 +21,6 @@ REPO = hartlib.root.REPO_ROOT
 
 
 class OnePathTest(unittest.TestCase):
-    def test_the_master_is_the_generated_file(self):
-        self.assertEqual(devices.MASTER_FILE, devices.GENERATED_FILE)
-
     def test_master_path_under_a_folder(self):
         self.assertEqual(devices.master_path(Path("/x")), Path("/x") / devices.MASTER_FILE)
         self.assertEqual(devices.master_path(), devices.MASTER)

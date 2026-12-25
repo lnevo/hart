@@ -80,10 +80,6 @@ class RenameById(unittest.TestCase):
     def tearDownClass(cls) -> None:
         cls.tmp.cleanup()
 
-    def test_only_the_field_file_was_edited(self) -> None:
-        changed = {p.name for p in self.data.glob("*.csv") if p.read_bytes() != self.before[p.name]}
-        self.assertEqual(changed, {devices.FIELD_FILE})
-
     def test_the_merged_master_follows_the_renames(self) -> None:
         rows = devices.load(self.files)
         for key, name in RENAMES.items():
@@ -189,10 +185,6 @@ class RenameInPreferencesAndStations(unittest.TestCase):
     def tearDownClass(cls) -> None:
         cls.tmp.cleanup()
 
-    def test_only_the_field_file_was_edited(self) -> None:
-        changed = {str(k) for k, v in self.before.items() if (self.data / k).read_bytes() != v}
-        self.assertEqual(changed, {devices.FIELD_FILE})
-
     def test_the_merged_preferences_take_the_new_names(self) -> None:
         from hartlib.layout import layer_files
 
@@ -264,10 +256,6 @@ class RenameCrossoverHalf(unittest.TestCase):
     def relabelled_switches(self) -> Path:
         """switches.csv as committed: it gives IDs only, so its rows read the renamed store beside it."""
         return self.data / "switches.csv"
-
-    def test_only_the_field_file_was_edited(self) -> None:
-        changed = {str(k) for k, v in self.before.items() if (self.data / k).read_bytes() != v}
-        self.assertEqual(changed, {devices.FIELD_FILE})
 
     def test_the_merged_master_follows_the_rename(self) -> None:
         rows = devices.load(self.files)

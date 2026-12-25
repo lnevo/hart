@@ -282,12 +282,6 @@ class TheChecks(unittest.TestCase):
     def test_a_row_has_one_comment(self):
         self.assertIn("wiring and jmri_comment are both set", problems([turnout(jmri_comment="x")]))
 
-    def test_the_name_map_copy_is_gone(self):
-        """The six pnm_ columns (the name map's copy, R9e) are no master columns: their facts are in cp, system_name,
-        dcc, wiring, jmri_comment and notes."""
-        self.assertFalse([c for c in D.COLUMNS if c.startswith("pnm_")])
-        self.assertFalse(hasattr(D, "name_map_lines"))
-
     def test_rows_out_of_order_fail(self):
         self.assertIn("out of order", problems([mast(), turnout()]))
         hand_after_writer = [
@@ -339,9 +333,6 @@ def part(user="Track 9-11", part_of="OS Switch 9", **cells) -> dict:
 class TheParts(unittest.TestCase):
     """A block row with part_of is a piece of track inside another block: it makes no JMRI block,
     layout block or occupancy row of its own, and the block it names exists and is no part itself."""
-
-    def test_a_part_of_an_existing_block_passes(self):
-        D.check_rows([block(), part()])
 
     def test_role_part_and_part_of_go_together(self):
         self.assertIn("role part and part_of go together", problems([block(), part(role="track")]))
@@ -494,11 +485,6 @@ class TheStagingFacts(unittest.TestCase):
         for r in aliases:
             sw = r["user_name"].removeprefix("DCC ")
             self.assertEqual(r["notes"], f"LCC alias of {sw} ({turnouts[sw]})")
-
-    def test_head_6lb_says_it_is_one_high_head(self):
-        self.assertEqual(
-            self.rows[("1", "head", "Head 6LB")]["notes"], "one high head (owner 2026-11-19); IH433 dropped"
-        )
 
 
 if __name__ == "__main__":

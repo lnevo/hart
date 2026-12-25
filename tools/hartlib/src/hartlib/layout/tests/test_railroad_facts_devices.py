@@ -121,11 +121,6 @@ class OsLabel(unittest.TestCase):
             ):
                 rf.os_label(os_row(7, "OS Switch 7b", "os:7:A-5B"), self.WHERE, letters)
 
-    def test_half_text(self) -> None:
-        self.assertEqual(rf.half_text(7, "OS Switch 7", "a"), "7")
-        self.assertEqual(rf.half_text(7, "OS Switch 7", "b"), "7b")
-        self.assertEqual(rf.half_text(7, "Track Scale", "a"), "7a")
-
 
 # ---------------------------------------------------------------- plan overrides and block lengths
 

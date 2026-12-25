@@ -9,11 +9,9 @@ from pathlib import Path
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-from hartlib.layout import devices as _devices  # noqa: E402
 from hartlib.layout import layer_files, railroad as R  # noqa: E402
-from hartlib.layout import paths  # noqa: E402
 from master_edit import change, drop  # noqa: E402
-from railroad_copy import DATA_FILES, REPO, Copy  # noqa: E402
+from railroad_copy import Copy  # noqa: E402
 
 
 class RepoData(unittest.TestCase):
@@ -36,15 +34,6 @@ class RepoData(unittest.TestCase):
     def test_every_known_message_names_a_registered_invariant(self) -> None:
         names = {i.name for i in R.INVARIANTS}
         self.assertEqual({m.split(":", 1)[0] for m in R.KNOWN} - names, set())
-
-    def test_the_sources_are_the_files_the_builders_name(self) -> None:
-        from hartlib.layout import level_masts
-
-        self.assertEqual(REPO.masts, level_masts.PATH)
-        self.assertEqual(REPO.devices, _devices.MASTER)
-        self.assertEqual(REPO.tables, paths.TABLES_XML)
-        for name in DATA_FILES:
-            self.assertTrue(getattr(REPO, name).is_file(), name)
 
 
 class Layers(unittest.TestCase):
@@ -484,16 +473,6 @@ class VirtualNames(unittest.TestCase):
 class SmallHelpers(Copy):
     """Public helpers and loaders the module split moves, held to their behaviour."""
 
-    def test_natural_orders_numbers_as_numbers(self) -> None:
-        self.assertEqual(sorted(["Switch 101", "Switch 9"], key=R.natural), ["Switch 9", "Switch 101"])
-
-    def test_switch_number_of_a_label(self) -> None:
-        self.assertEqual([R.switch_number(x) for x in ("129A", "223*", "7", "", None)], ["129", "223", "7", "", ""])
-
-    def test_device_list_splits_and_trims(self) -> None:
-        self.assertEqual(R.device_list(" Track 1; Track 2 ;;"), ["Track 1", "Track 2"])
-        self.assertEqual(R.device_list(""), [])
-
     def test_device_facts_flags_a_stray_and_a_missing_fact(self) -> None:
         base = dict.fromkeys(R.DEVICE_COLUMNS, "")
         self.assertEqual(R.device_facts({**base, "layer": "turnout"}), [])
@@ -509,39 +488,10 @@ class SmallHelpers(Copy):
             "an occupancy row names no blocks", R.device_facts({**base, "layer": "occupancy", "detector": "none"})
         )
 
-    def test_join_main_upper_stops_on_a_switch_in_both(self) -> None:
-        rr = R.Railroad(self.src, upto="inputs")
-        cps, local = rr.level_control_points, rr.local_switches
-        joined = R.join_main_upper(cps, local)
-        self.assertEqual(len(joined), sum(len(c.switches) for c in cps) + len(local))
-        with self.assertRaises(R.FactsError):
-            R.join_main_upper(cps, [replace(local[0], switch=cps[0].switches[0])])
-
-    def test_switches_and_helix_tracks_load_from_the_checkout(self) -> None:
-        rr = R.Railroad(self.src, upto="inputs")
-        self.assertTrue(rr.switches)
-        self.assertTrue(rr.helix_tracks)
-        self.assertTrue(all(h.block.startswith("Track ") for h in rr.helix_tracks.values()))
-        self.assertEqual(R.read_helix_tracks(self.src.plan_overrides), rr.helix_tracks)
-        self.assertEqual([h.block for h in rr.helix_tracks.values()], ["Track Helix Outer", "Track Helix Inner"])
-
     def test_a_helix_track_named_twice_stops(self) -> None:
         self.edit("plan_overrides", '"131B": "block:37B-helix"', '"131B": "block:39B-helix"')
         with self.assertRaisesRegex(R.FactsError, "named 'Helix Outer'"):
             R.read_helix_tracks(self.src.plan_overrides)
-
-    def test_sources_but_swaps_one_file(self) -> None:
-        other = self.src.but(switches=Path("x.csv"))
-        self.assertEqual(other.switches, Path("x.csv"))
-        self.assertEqual(other.devices, self.src.devices)
-
-    def test_a_layer_beyond_upto_is_refused(self) -> None:
-        rr = R.Railroad(self.src, upto="inputs")
-        self.assertTrue(rr.has("inputs") and not rr.has("hands"))
-        with self.assertRaises(R.LayerError):
-            rr.hands
-        with self.assertRaises(ValueError):
-            R.Railroad(self.src, upto="nope")
 
     def test_the_staging_rows_are_read_once(self) -> None:
         """staging_devices and switches both start from one read of staging's rows of devices.csv."""

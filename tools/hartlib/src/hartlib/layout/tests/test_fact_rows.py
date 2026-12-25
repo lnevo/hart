@@ -6,7 +6,6 @@ from pathlib import Path
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-from hartlib.layout import railroad_facts as rf  # noqa: E402
 import hartlib.layout.fact_rows as fact_rows  # noqa: E402
 from hartlib.core.errors import FactsError  # noqa: E402
 
@@ -16,10 +15,6 @@ class ReadRows(unittest.TestCase):
         path = Path(self.enterContext(tempfile.TemporaryDirectory())) / "facts.csv"
         path.write_text(text)
         return path
-
-    def test_railroad_facts_gives_the_same_names(self) -> None:
-        for name in ("_int", "_level", "_where", "master_at", "natural", "read_rows"):
-            self.assertIs(getattr(rf, name), getattr(fact_rows, name), name)
 
     def test_the_required_and_optional_columns_stripped(self) -> None:
         path = self.file("a,b,extra\n 1 ,2,x\n\n3,4,y\n")

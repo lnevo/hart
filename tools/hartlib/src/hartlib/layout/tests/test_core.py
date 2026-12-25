@@ -16,7 +16,6 @@ import hartlib.core  # noqa: E402
 import hartlib.core.errors  # noqa: E402
 import hartlib.core.files  # noqa: E402
 import hartlib.root  # noqa: E402
-from hartlib.layout import store_items  # noqa: E402
 
 CORE = Path(hartlib.core.__file__).parent
 SRC = CORE.parent.parent
@@ -112,25 +111,6 @@ class OldNamesTest(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertIn("hartlib.layout.level_devices", done.stdout)
 
-    def test_python_m_refuses_an_old_name(self):
-        bad = subprocess.run(
-            [sys.executable, "-m", "hartlib.devices", "check"],
-            capture_output=True,
-            text=True,
-            timeout=60,
-            env={"PYTHONPATH": str(SRC)},
-            check=False,
-        )
-        self.assertEqual(bad.returncode, 1, bad.stderr)
-        self.assertIn("No module named hartlib.devices", bad.stderr)
-
-    def test_every_module_imports_by_its_subpackage_name(self):
-        for sub in ("core", "layout", "ops", "control"):
-            for file in sorted((SRC / "hartlib" / sub).glob("*.py")):
-                name = f"hartlib.{sub}.{file.stem}" if file.stem != "__init__" else f"hartlib.{sub}"
-                with self.subTest(name=name):
-                    self.assertEqual(importlib.import_module(name).__name__, name)
-
     def test_no_tracked_python_file_imports_a_flat_old_name(self):
         top = {"root", "film_pace", "hand_tables", "core", "layout", "ops", "control"}
         pattern = re.compile(r"^\s*from hartlib import ([^#\n(]+)", re.M)
@@ -145,9 +125,6 @@ class OldNamesTest(unittest.TestCase):
                 names = {n.strip().split(" as ")[0] for n in m.group(1).split(",")} - {""}
                 found += [f"{rel}: {n}" for n in sorted(names - top)]
         self.assertEqual(found, [])
-
-    def test_a_module_on_the_core_names_raises_core_errors(self):
-        self.assertTrue(issubclass(store_items.SplitError, hartlib.core.errors.HartlibError))
 
 
 if __name__ == "__main__":

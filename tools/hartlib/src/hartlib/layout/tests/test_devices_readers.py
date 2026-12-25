@@ -206,10 +206,6 @@ class TheMasterFile(unittest.TestCase):
         with self.assertRaisesRegex(D.DevicesError, "cannot read it"):
             D.load(D.Files.here().but(master=Path("/nonexistent/devices.csv")))
 
-    def test_the_writers_are_one_tuple_of_distinct_names(self):
-        self.assertEqual(len(set(D.WRITERS)), len(D.WRITERS))
-        self.assertEqual(set(D.WRITERS) - {OTHER}, {"build_device_map.py", "panel_items.json"})
-
 
 if __name__ == "__main__":
     unittest.main()

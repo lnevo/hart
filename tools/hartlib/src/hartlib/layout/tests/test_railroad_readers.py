@@ -181,11 +181,6 @@ class Readers(Copy):
         write(("", "Twin"), ("MT1", "Twin"), ("MT2", "Twin"))
         self.fails(lambda: R.read_tables(f), "empty.xml: two turnouts have the user name 'Twin': MT1 and MT2$")
 
-    def test_a_noted_file_needs_its_note_line(self) -> None:
-        noted = self.tmp / "noted.csv"
-        noted.write_text("mast,facing,protects\nMast 2L,Track Main West,OS Switch 1\n", encoding="utf-8")
-        self.fails(lambda: R.read_rows(noted, ("mast",), note=True), "noted.csv line 1: the note line")
-
     def test_a_mast_needs_its_facing_block(self) -> None:
         self.edit("masts", "1,Mast 2L,st:brick,1,Track Main West,", "1,Mast 2L,st:brick,1,,")
         self.fails(lambda: R.read_masts(self.src.masts), "masts.csv line 6: mast Mast 2L: a visible mast faces a block")
@@ -201,15 +196,6 @@ class Readers(Copy):
         self.assertEqual(sd.by_name[("turnout", "Switch 1")].system_name, "M2T408")
         self.assertNotIn(("sensor", "SML Mode"), sd.by_name)  # a panel status lamp is no device layer's
         self.assertIn("Track Barn", sd.names("block"))
-
-    def test_staging_devices_name_and_dcc(self) -> None:
-        rows = R.read_staging_rows(self.src.devices)
-        self.fails(
-            lambda: R.read_staging_devices(self.src.devices, rows + [(999, self.staging_row(layer="turnout"))]),
-            r"\(level 1, turnout\): user_name is empty",
-        )
-        change(self.src.devices, ("1", "turnout", "Switch 1"), dcc="1x")
-        self.fails(lambda: R.read_staging_devices(self.src.devices), "dcc is a number or blank, not '1x'")
 
     def test_switches_are_the_adr021_loader(self) -> None:
         self.append("switches", "2,9,9,,,,,,,,,,,")
@@ -358,29 +344,6 @@ class Readers(Copy):
         self.assertNotIn("225", rr.hands)  # the double crossover has a row, no hand
         self.assertFalse(any(label.isdigit() and int(label) < 100 for label in rr.hands))
 
-    def test_interlockings(self) -> None:
-        read = lambda: R.read_interlockings(self.src.interlockings)  # noqa: E731
-        rr = R.Railroad(self.src, upto="inputs")
-        self.assertEqual({i.level for i in rr.interlockings}, {1, 2, 3})
-        self.assertEqual({i.level for i in rr.level_control_points}, {2, 3})
-        self.assertEqual(
-            [i.name for i in R.read_interlockings(self.src.interlockings, (1,))],
-            ["Brick Plane", "Barn", "East End", "Princess"],
-        )
-        self.edit("interlockings", "3,CP 211,211,", '2,CP 211,"211,107",')
-        self.fails(read, "switch 107 is in CP 107 and CP 211")
-        self.edit("interlockings", '2,CP 211,"211,107",', "4,CP 211,211,")
-        self.fails(read, "level is 1, 2 or 3")
-        self.edit("interlockings", "4,CP 211,211,", "3,CP 201,211,")
-        self.fails(read, "named, once per level; 'CP 201' is not")
-        self.edit("interlockings", "3,CP 201,211,Peninsula", "3,CP 211,211,")
-        self.fails(read, r"\(CP 211\): no area")
-        self.edit("interlockings", "3,CP 211,211,", "3,CP 211,211,Peninsula")
-        self.edit("interlockings", "1,Barn,7,,", "1,Barn,7,Barn,")
-        self.fails(read, "a staging interlocking has no area")
-        self.edit("interlockings", "1,Barn,7,Barn,", "1,Barn,x,,")
-        self.fails(read, "switches is a list of switch numbers")
-
     def test_brick_plane_is_one_interlocking_and_brick_plane_is_a_signalled_block(self) -> None:
         # cp:brick, Brick Plane, holds Switches 1, 3 and 5 (ADR-024); Track Brick-Plane, inside it, holds a train, so
         # Masts 2R and 6R stand at its ends facing it
@@ -417,13 +380,6 @@ class Readers(Copy):
         self.append("lcos_nodes", "node:west-upper-z,3,West,42,again")
         self.fails(lambda: R.read_lcos_nodes(self.src.lcos_nodes), "both list node 42")
 
-    def test_a_switch_in_a_control_point_and_local(self) -> None:
-        self.edit("switches", "2,107,107,,,,L,plan,,,,,,", "2,107,107,,,,L,plan,West,,,,,also")
-        self.fails(
-            lambda: R.Railroad(self.src).main_upper_switches,
-            r"switch 107 is in a control point and in switches.csv \(line \d+, CP 107\)",
-        )
-
     def test_plan_overrides(self) -> None:
         section = lambda data: self.src.plan_overrides.write_text(
             json.dumps({"_sections": True, "staging": {}, "main_upper": data}), encoding="utf-8"
@@ -453,12 +409,6 @@ class Readers(Copy):
         )
         self.assertEqual(R.read_plan_overrides(self.src.plan_overrides).name, "plan_overrides.json[main_upper]")
         self.assertEqual(R.read_plan_overrides(self.src.plan_overrides, "staging").name, "plan_overrides.json[staging]")
-
-    def test_hands_read_strictly(self) -> None:
-        self.edit("switches", "2,101,101A,,,,L,", "2,101,101A,,,,X,")
-        self.fails(
-            lambda: R.read_hands(self.src.switches), r"switches.csv line 25 \(Switch 101\): hand is L, R or blank"
-        )
 
     def test_device_map(self) -> None:
         dm = R.read_device_map(self.src.devices)

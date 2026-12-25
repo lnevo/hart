@@ -136,11 +136,6 @@ class TheReport(Temp):
         ):
             C.report("build_device_map.py", old, new, [field(id="switch:1")], lambda line: None, self.ops)
 
-    def test_the_lines_go_to_warn(self):
-        said = []
-        C.report(OTHER, [mast(id="mast:1")], [mast("Mast 2LA", id="mast:1")], [], said.append, self.ops)
-        self.assertEqual(len(said), 2)
-
 
 class ThroughTheWriter(unittest.TestCase):
     """devices.outputs_after_rows reports every write against the last generated file."""

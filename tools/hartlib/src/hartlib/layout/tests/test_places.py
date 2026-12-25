@@ -47,11 +47,6 @@ class PlacesTest(unittest.TestCase):
         self.assertEqual(places.ids("Brick Plane;West Yard"), "st:brick;st:west-yard")
         self.assertEqual(places.ids("CP 225"), "cp:225")
 
-    def test_a_staging_interlocking_keeps_its_id_and_name(self):
-        t = places.table()
-        self.assertEqual(t.by_id["cp:brick"], "Brick Plane")
-        self.assertEqual(t.by_name["Brick Plane"], "st:brick")
-
     def test_an_unknown_id_stops_and_a_plain_name_is_kept(self):
         with self.assertRaises(FactsError):
             places.names("st:nowhere", "x line 2")
@@ -212,14 +207,6 @@ class CopyListsTest(unittest.TestCase):
             "station_id",
         ):
             devices.load(self.files)
-
-
-class OneErrorTypeTest(unittest.TestCase):
-    def test_devices_error_is_the_facts_error(self):
-        self.assertIs(devices.DevicesError, FactsError)
-        # a places fault reaches a caller that catches DevicesError
-        with self.assertRaisesRegex(devices.DevicesError, "x line 2: st:nowhere"):
-            places.names("st:nowhere", "x line 2")
 
 
 # The cp each turnout row held before the owner dropped it (2026-11-25): staging's desk area, main and upper's

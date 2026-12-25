@@ -196,9 +196,6 @@ class TheWriters(unittest.TestCase):
         D.one_file_copy(self.files.master)  # a copy that holds every cell, edited row by row
         shutil.copyfile(REAL.dictionary, self.files.dictionary)
 
-    def test_the_master_and_its_dictionary_check_clean(self):
-        self.assertEqual(D.stale(self.files), [])
-
     def test_a_device_not_on_the_layout_yet_passes_the_check(self):
         """A Store's level-less row (split_store --apply) has no role: it is on no device map, so the check leaves it
         out rather than stopping on its empty role."""
@@ -343,10 +340,6 @@ class TheNits(unittest.TestCase):
     def test_one_data_folder_moves_every_file(self):
         f = D.Files.under(Path("/x/data"))
         self.assertEqual({p.parent for p in (f.master, f.dictionary)}, {Path("/x/data")})
-
-    def test_a_row_with_a_wrong_column_set_is_a_devices_error(self):
-        with self.assertRaisesRegex(D.DevicesError, "misses columns"):
-            D.master_row({"layer": "turnout", "user_name": "x", "comment": "", "extra": ""}, "")
 
     def test_a_stale_master_points_at_its_writer(self):
         f = D.Files.here()

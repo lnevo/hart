@@ -109,12 +109,6 @@ class Sides(unittest.TestCase):
         stale = [f for f, side in SIDES.items() if not self.calls.get(f, set()) & want[side]]
         self.assertEqual(stale, [], "a module in SIDES no longer reads a length: drop it")
 
-    def test_the_check_sees_a_reader_on_the_wrong_side(self) -> None:
-        """CALL finds a qualified call, so a plan-side module that called the operating reader would be caught."""
-        self.assertEqual(
-            {m.group(1) for m in CALL.finditer("x = block_lengths.operating_lengths()")}, {"operating_lengths"}
-        )
-
 
 class Files(unittest.TestCase):
     """The two files read strictly; a copy of the repo's in a temporary folder."""

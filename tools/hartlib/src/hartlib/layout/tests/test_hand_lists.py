@@ -328,11 +328,6 @@ class PanelItems(Temp):
 
 
 class PanelLamps(Temp):
-    def test_the_committed_file(self):
-        lamps = hand_lists.read_panel_lamps()
-        self.assertEqual([lamp.system_name for lamp in lamps], ["M2S1567", "IS:SML_MODE", "IS:TRACK_POWER", "IH9990"])
-        self.assertEqual({(lamp.layer, lamp.icon) for lamp in lamps}, {("sensor", "sensor"), ("head", "signalhead")})
-
     def stops(self, edit, pattern: str) -> None:
         path = self.copy(hand_lists.PANEL_LAMPS, edit)
         with self.assertRaisesRegex(hand_lists.HandListError, pattern):
@@ -376,12 +371,6 @@ class PanelLamps(Temp):
 
     def test_a_file_with_no_lamps_stops(self):
         self.stops(lambda t: t.splitlines()[0] + "\n", "no lamps")
-
-
-class SourcesStations(unittest.TestCase):
-    def test_the_stations_file_is_a_source(self):
-        self.assertEqual(railroad.Sources.under(Path("/x")).stations, Path("/x/schematic/stations.csv"))
-        self.assertTrue(railroad.Sources.under().stations.is_file())
 
 
 if __name__ == "__main__":

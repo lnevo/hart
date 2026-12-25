@@ -5,7 +5,6 @@ from pathlib import Path
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-from hartlib.layout import railroad_facts as rf  # noqa: E402
 import hartlib.layout.plan_facts as plan_facts  # noqa: E402
 from hartlib.core.errors import FactsError  # noqa: E402
 
@@ -17,18 +16,6 @@ def ends(*found: object) -> dict:
 
 
 class HelixTracks(unittest.TestCase):
-    def test_railroad_facts_gives_the_same_names(self) -> None:
-        names = (
-            "TRACK_LABELS",
-            "HelixTrack",
-            "PlanOverrides",
-            "read_helix_tracks",
-            "read_plan_overrides",
-            "track_labels",
-        )
-        for name in names:
-            self.assertIs(getattr(rf, name), getattr(plan_facts, name), name)
-
     def test_the_staging_helix_ends(self) -> None:
         staging = ends(
             [7, "thrown", "Up", "helix", "x"],

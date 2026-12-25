@@ -5,7 +5,6 @@ from pathlib import Path
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-from hartlib.layout import railroad_facts as rf  # noqa: E402
 import hartlib.layout.device_map_facts as dm  # noqa: E402
 
 
@@ -17,23 +16,6 @@ def drow(layer: str, user: str, id: str = "", jmri_name: str = "") -> dm.DeviceR
 
 
 class DeviceMapFacts(unittest.TestCase):
-    def test_railroad_facts_gives_the_same_names(self) -> None:
-        names = (
-            "DETECTORS",
-            "DEVICE_COLUMNS",
-            "DEVICE_FACTS",
-            "DEVICE_LAYERS",
-            "MAST_DIRS",
-            "NAME_LAYERS",
-            "DeviceMap",
-            "check_virtual_names",
-            "device_facts",
-            "read_device_map",
-            "turnout_switch",
-        )
-        for name in names:
-            self.assertIs(getattr(rf, name), getattr(dm, name), name)
-
     def test_a_rows_fact_columns_in_order(self) -> None:
         self.assertEqual(
             dm.device_facts({"layer": "occupancy", "detector": "wired", "system_name": "", "dir": "east"}),

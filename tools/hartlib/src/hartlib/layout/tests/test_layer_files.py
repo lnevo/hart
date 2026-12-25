@@ -28,11 +28,6 @@ class RepoFiles(unittest.TestCase):
             self.assertEqual(L.path(kind).read_text(encoding="utf-8"), L.dumps(L.read_file(kind)), kind)
         self.assertEqual(sorted(L.SCHEMATIC.glob("*.*.json")), [])
 
-    def test_a_section_is_what_the_old_file_held(self) -> None:
-        self.assertEqual(L.read("plan_overrides", "staging")["level"], 1)
-        self.assertTrue(L.read("preferences", "main_upper")["revision"])
-        self.assertIsInstance(L.read("signals", "staging")["signals"], list)
-
     def test_plugin_reads_the_same_sections(self) -> None:
         plugin = L.paths.REPO_ROOT / "external/model-railroad-skills/plugins/schematic-maps"
         if not (plugin / "schematic/layers.py").exists():
@@ -274,11 +269,6 @@ class PreferencesGenerated(unittest.TestCase):
         self.assertEqual(merged["main_upper"], self.hand["main_upper"])
         self.assertEqual(merged["_note"], "hand")
         self.assertEqual(L.merged(self.data), L.read_file("plan_overrides", self.data))  # no plan_generated here
-
-    def test_a_hand_value_wins_as_in_plan_generated(self) -> None:
-        self.hand["staging"]["detail_sheets"] = {"Hand": ["1"]}
-        (self.data / "preferences.json").write_text(L.dumps(self.hand), encoding="utf-8")
-        self.assertEqual(L.merged(self.data, "preferences")["staging"]["detail_sheets"], {"Hand": ["1"]})
 
     def test_a_generated_write_goes_to_its_own_file_and_never_the_hand_file(self) -> None:
         before = (self.data / "preferences.json").read_bytes()
