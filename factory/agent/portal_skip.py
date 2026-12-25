@@ -42,8 +42,8 @@ Run = Callable[..., "subprocess.CompletedProcess[str]"]
 
 def watched(repo: Path) -> dict[str, Path]:
     # why: the local files the work page reads that change with agent work: events, progress notes,
-    # why: the network data, the API jobs and ledger, the hook blocks, the report cards' daily run and the rc dumps,
-    # why: each from the env name the status build reads it by (headquarters.py, history.py)
+    # why: the network data, the API jobs and ledger and the hook blocks,
+    # why: each from the env name the status build reads it by (build.py, headquarters.py)
     # why: step-timings.tsv is no input: the status build never reads it and make ready appends to it about every minute
     home = Path.home() / ".cache/hart"
     env = os.environ.get
@@ -54,12 +54,10 @@ def watched(repo: Path) -> dict[str, Path]:
         "api-jobs": Path(env("HART_API_JOBS_DIR") or home / "api-jobs"),
         "api-ledger": Path(env("HART_API_LEDGER") or home / "api-jobs/ledger.tsv"),
         "hook-blocks": home / "hooks/blocks.jsonl",
-        "report-cards": Path(env("HART_CARDS_DAILY") or home / "report-cards"),
-        "rc-dumps": Path(env("HART_RC_DUMPS") or home / "rc/dumps/data"),
     }
 
 
-# why: the report cards' daily.log takes a "not due" line every minute and no page reads it
+# why: a .log file in a watched folder (an API job's launch log, an archived progress log) is read by no page
 SKIPPED_SUFFIXES = (".log",)
 # why: work.py logs a host-load sample each minute (check() logs it on a skip), so sample lines are no input
 SAMPLE = '"kind": "sample"'
@@ -73,28 +71,12 @@ def one_stat(path: Path) -> str:
     return f"{s.st_size} {s.st_mtime_ns}"
 
 
-# why: report-cards/files/ holds the per-file ruff measure cache (about 100000 files); no page reads it, and walking it cost 2.4 s a minute
-SKIPPED_TOP = {"report-cards": "files"}
-
-
-def _walk(path: Path, skip_top: str) -> list[Path]:
-    # why: every file under path, as rglob gave them, without the top folder skip_top
-    if not skip_top:
-        return [p for p in path.rglob("*") if not p.is_dir()]
-    found: list[Path] = []
-    for top, dirs, names in os.walk(path):
-        if top == str(path):
-            dirs[:] = [d for d in dirs if d != skip_top]
-        found += [Path(top, n) for n in names]
-    return found
-
-
-def stat_line(path: Path, skip_top: str = "") -> str:
-    # why: a folder by every file under it (names, sizes and times), less SKIPPED_SUFFIXES and its top folder skip_top; a missing path is a line
+def stat_line(path: Path) -> str:
+    # why: a folder by every file under it (names, sizes and times), less SKIPPED_SUFFIXES; a missing path is a line
     if not path.is_dir():
         return one_stat(path) if path.exists() or path.is_symlink() else "missing"
     try:
-        found = sorted(p for p in _walk(path, skip_top) if p.suffix not in SKIPPED_SUFFIXES)
+        found = sorted(p for p in path.rglob("*") if not p.is_dir() and p.suffix not in SKIPPED_SUFFIXES)
     except OSError as err:
         return f"unreadable {err}"
     return "\n".join(f"{p.relative_to(path)} {one_stat(p)}" for p in found)
@@ -111,8 +93,7 @@ def events_line(folder: Path) -> str:
         return f"unreadable {err}"
     kept = "\n".join(line for line in text.splitlines() if SAMPLE not in line)
     older = "\n".join(f"{p.name} {one_stat(p)}" for p in days[:-1])
-    friction = stat_line(events.friction_dir(folder))
-    return f"{days[-1].name}\n{kept}\n{older}\n{friction}"
+    return f"{days[-1].name}\n{kept}\n{older}"
 
 
 def run_git(repo: Path, args: Sequence[str]) -> subprocess.CompletedProcess[str]:
@@ -128,7 +109,7 @@ def fingerprint(repo: Path, files: dict[str, Path], git: Run = run_git) -> dict[
             raise OSError(f"git {args[0]} failed: {done.stderr.strip()[:200]}")
         found[name] = hashlib.sha256(done.stdout.encode()).hexdigest()
     for name, path in files.items():
-        line = events_line(path) if name == "events" else stat_line(path, SKIPPED_TOP.get(name, ""))
+        line = events_line(path) if name == "events" else stat_line(path)
         found[name] = hashlib.sha256(line.encode()).hexdigest()
     return found
 

@@ -296,7 +296,6 @@ def merge(repo: Path, ref: str) -> None:
         files = paths(repo, "diff", "--name-only", "--diff-filter=U")
         subprocess.run(["git", "merge", "--abort"], cwd=repo, capture_output=True)
         text = f"merging {ref} failed and was aborted; conflicts in: {' '.join(files) or done.stdout + done.stderr}"
-        ship_rows.friction(repo, f"make ready: {text}", "ready", ref)
         raise ShipError(text)
 
 
@@ -381,7 +380,7 @@ def lock(repo: Path, branch: str) -> None:
                 say(f"warning: Claude Code's lock not restored: {again}")
 
 
-def pr_body(body: str, kind: str, draft: bool, pr_lines: list[str], before: str = "") -> str:
+def pr_body(body: str, draft: bool, pr_lines: list[str], before: str = "") -> str:
     text = body.rstrip() if before else body.rstrip()
     out = before + text + "\n\n" + FOOTER_MARKER + "\n"
     out += f"\n{DRAFT_NOTE}\n" if draft else ""
@@ -405,7 +404,6 @@ def body_edit(repo: Path, number: int, body: str) -> None:
 class Text(NamedTuple):
     title: str
     body: str
-    kind: str
     draft: bool
     pr_lines: list[str]
     replace: bool
@@ -442,7 +440,7 @@ def begin(repo: Path, args: argparse.Namespace) -> Start:
     if any(check(t) for t in (msg, title, body)):
         raise ShipError("the title, message or body holds the private name")
     commit_lines, pr_lines = attribution(repo)
-    return Start(target, view, Text(title, body, "", False, pr_lines, args.replace_body, check), msg, commit_lines)
+    return Start(target, view, Text(title, body, False, pr_lines, args.replace_body, check), msg, commit_lines)
 
 
 def change_files(repo: Path, args: argparse.Namespace) -> list[str]:
@@ -521,12 +519,12 @@ def ship_steps(repo: Path, args: argparse.Namespace) -> None:
     with step("named-tests"):
         ship_tests.run_tests(repo, base)
     with step("tests"):
-        kind, draft = gate(repo, base, touched)
+        _, draft = gate(repo, base, touched)
     head = git(repo, "rev-parse", "HEAD")
     with step("push"):
         push(repo, begun.target)
     with step("pr"):
-        number, url = open_or_update(repo, begun.view, begun.target, head, begun.text._replace(kind=kind, draft=draft))
+        number, url = open_or_update(repo, begun.view, begun.target, head, begun.text._replace(draft=draft))
         ship_rows.pr_row(number, repo.name)
     drop_body_file(repo, args.body_file)
     say(f"PR #{number} {url}{' (draft)' if draft else ''}")
@@ -536,7 +534,7 @@ def ship_steps(repo: Path, args: argparse.Namespace) -> None:
 
 
 def open_or_update(repo: Path, view: dict, branch: str, head: str, t: Text) -> tuple[int, str]:
-    title, body, kind, draft, pr_lines, replace, check = t
+    title, body, draft, pr_lines, replace, check = t
     if view:
         if body.strip():
             kept = "" if replace else kept_description(view.get("body", ""))
@@ -545,10 +543,10 @@ def open_or_update(repo: Path, view: dict, branch: str, head: str, t: Text) -> t
                     f"the description of open PR #{view['number']} holds the private name; REPLACE_BODY=1 replaces it"
                 )
             before = f"{kept}\n\n## Update {time.strftime('%Y-%m-%d %H:%M')} ({head[:12]})\n\n" if kept else ""
-            body_edit(repo, view["number"], pr_body(body, kind, view.get("isDraft", False), pr_lines, before))
+            body_edit(repo, view["number"], pr_body(body, view.get("isDraft", False), pr_lines, before))
             say(f"PR #{view['number']}: description {'added to' if kept else 'replaced'} with BODY_FILE")
         return view["number"], view["url"]
-    text = pr_body(body, kind, draft, pr_lines)
+    text = pr_body(body, draft, pr_lines)
     if check(text):
         raise ShipError("the PR body holds the private name")
     with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False, encoding="utf-8") as f:
@@ -638,9 +636,6 @@ def start_merge(repo: Path, pr: int, branch: str, record: Path) -> int:
         return 0
     if found := paths(repo, "diff", "--name-only", "--diff-filter=U"):
         record.write_text(json.dumps(digests(repo, found)))
-        ship_rows.friction(
-            repo, f"make sync-main: merge of {upstream} stopped on {len(found)} file(s)", "sync-main", upstream
-        )
         say(f"merge of {upstream} stopped on {len(found)} conflicted file(s):\n  " + "\n  ".join(found))
         say("edit them, then run make sync-main CONTINUE=1 (or ABORT=1 to give up the merge)")
         return 1

@@ -74,35 +74,7 @@ class RowsCase(unittest.TestCase):
     def test_row_1_events_off_writes_nothing(self) -> None:
         with unittest.mock.patch.dict(os.environ, {"HART_EVENTS_DIR": "off"}):
             ROWS.ready_event(self.repo, None)
-            ROWS.friction(self.repo, "x", "ready", "origin/main")
         self.assertFalse(self.events.exists())
-
-    def test_row_2_friction_line_lands_in_the_friction_folder(self) -> None:
-        ROWS.friction(self.repo, "make ready: merging origin/main failed", "ready", "origin/main")
-        (line,) = self.lines(f"friction/{self.day()}.jsonl")
-        self.assertEqual(
-            (line["kind"], line["sub"], line["tool"], line["ref"]), ("friction", "conflict", "ready", "origin/main")
-        )
-        self.assertEqual(line["branch"], "agent/claude/topic")
-        self.assertFalse((self.events / f"{self.day()}.jsonl").exists())
-
-    def test_row_2_a_merge_conflict_in_ready_writes_the_line_before_it_refuses(self) -> None:
-        git(self.repo, "config", "user.email", "t@example.com")
-        git(self.repo, "config", "user.name", "t")
-        (self.repo / "a.txt").write_text("one\n")
-        git(self.repo, "add", "-A")
-        git(self.repo, "commit", "-qm", "base")
-        git(self.repo, "branch", "other")
-        (self.repo / "a.txt").write_text("two\n")
-        git(self.repo, "commit", "-qam", "mine")
-        git(self.repo, "checkout", "-q", "other")
-        (self.repo / "a.txt").write_text("three\n")
-        git(self.repo, "commit", "-qam", "theirs")
-        git(self.repo, "checkout", "-q", "agent/claude/topic")
-        with self.assertRaises(SHIP.ShipError):
-            SHIP.merge(self.repo, "other")
-        (line,) = self.lines(f"friction/{self.day()}.jsonl")
-        self.assertIn("conflicts in: a.txt", line["text"])
 
     def test_row_5_wt_created_row_has_the_topic(self) -> None:
         with ROWS.wt_row("my-topic"):

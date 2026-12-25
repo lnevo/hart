@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import functools
-import json
 import os
 import re
 import subprocess
@@ -85,27 +84,6 @@ def ready_event(repo: Path, error: Exception | None) -> None:
     done = subprocess.run(argv, capture_output=True, text=True, timeout=60)
     if done.returncode:
         print(f"make ready: run not logged in the event log: {done.stderr.strip()[-120:]}", file=sys.stderr)
-
-
-@recorded
-def friction(repo: Path, text: str, tool: str, ref: str) -> None:
-    folder = events_dir()
-    if folder is None:
-        return
-    now = datetime.now().astimezone()
-    event = {"at": now.isoformat(timespec="seconds"), "kind": "friction", "text": text, "sub": "conflict"}
-    event |= {"tool": tool, "ref": ref, "branch": branch_of(repo)}
-    try:
-        (folder / "friction").mkdir(parents=True, exist_ok=True)
-        fd = os.open(
-            folder / "friction" / f"{now.date().isoformat()}.jsonl", os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o644
-        )
-        try:
-            os.write(fd, (json.dumps(event, ensure_ascii=False) + "\n").encode())
-        finally:
-            os.close(fd)
-    except OSError as exc:
-        print(f"{tool}: friction event not written: {exc}", file=sys.stderr)
 
 
 def log_rows() -> list[list[str]]:

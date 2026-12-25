@@ -73,14 +73,14 @@ class Skip(unittest.TestCase):
             out.write('{"kind": "land"}\n')
         self.assertEqual((0, ""), P.check(self.repo, self.state, NOW + 60))
 
-    def test_the_daily_log_does_not_count_and_a_file_in_a_nested_folder_does(self) -> None:
-        cards = self.tmp / "home/.cache/hart/report-cards"
-        (cards / "nested").mkdir(parents=True)
-        (cards / "nested/a.json").write_text("1", encoding="utf-8")
+    def test_a_log_file_does_not_count_and_a_file_in_a_nested_folder_does(self) -> None:
+        jobs = self.tmp / "home/.cache/hart/api-jobs"
+        (jobs / "nested").mkdir(parents=True)
+        (jobs / "nested/a.json").write_text("1", encoding="utf-8")
         self.built()
-        (cards / "daily.log").write_text("daily: not due\n", encoding="utf-8")
+        (jobs / "job.launch.log").write_text("launched\n", encoding="utf-8")
         self.assertEqual(P.SKIP, P.check(self.repo, self.state, NOW + 60)[0])
-        (cards / "nested/a.json").write_text("22", encoding="utf-8")
+        (jobs / "nested/a.json").write_text("22", encoding="utf-8")
         self.assertEqual((0, ""), P.check(self.repo, self.state, NOW + 60))
 
     def test_a_run_whose_inputs_were_not_read_leaves_no_older_inputs_to_record(self) -> None:
