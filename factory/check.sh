@@ -503,7 +503,7 @@ if (( ${#names[@]} == 0 )); then
 fi
 start_jobs
 collect
-# Each step-manifest job's run goes to the local timings log (factory/pipeline/step_timings.sh; make timings), not from CI;
+# Each step-manifest job's run goes to the local timings log (factory/pipeline/step_timings.sh), not from CI;
 # a helper that fails leaves one line in step-timings.err beside the log, and the run is unchanged.
 [[ -n "${CI:-}" ]] || { if source factory/pipeline/step_timings.sh; then step_timings_jobs "$ROOT" "$JOBS" "$MANIFEST_JOBS" ${names[@]+"${names[@]}"}
   else printf '%s\tcheck\tsource factory/pipeline/step_timings.sh failed\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >>"$(hart_main_checkout "$ROOT")/.cache/hart/step-timings.err"; fi; } 2>/dev/null

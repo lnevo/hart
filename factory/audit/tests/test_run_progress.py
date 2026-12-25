@@ -2,10 +2,8 @@
 
 from __future__ import annotations
 
-import io
 import os
 import subprocess
-from contextlib import redirect_stderr, redirect_stdout
 import sys
 import tempfile
 import time
@@ -22,7 +20,6 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("factory/agent", "factory/pipeline")
 import run_progress as P  # noqa: E402
 import timing_rows as R  # noqa: E402
-import timings  # noqa: E402
 
 NOW = datetime(2026, 12, 13, 7, 0)
 NAMES = ("start", "checks", "open pr")
@@ -119,8 +116,6 @@ class Store(unittest.TestCase):
             P.record("ready", "pr", 3, "ok", self.log)
         row = self.log.read_text(encoding="utf-8").splitlines()[0].split("\t")
         self.assertEqual(row[10], "path=docs")
-        runs, bad = timings.parse_log(self.log.read_text(encoding="utf-8"))
-        self.assertEqual((bad, len(runs)), (0, 1))
 
     def test_a_start_that_went_on_is_ran_and_one_that_stopped_is_refused(self) -> None:
         P.record("ready", "start", 3, "ok", self.log)
@@ -128,22 +123,19 @@ class Store(unittest.TestCase):
         P.record("ready", "commit", 9, "failed", self.log)
         cols = [line.split("\t") for line in self.log.read_text(encoding="utf-8").splitlines()]
         self.assertEqual([c[5] for c in cols], ["ran", "refused", ""])
-        self.assertEqual(timings.parse_log(self.log.read_text(encoding="utf-8"))[1], 0)
 
     def test_a_log_that_cannot_be_written_fails_nothing(self) -> None:
         bad = Path(self.log.parent, "a-file")
         bad.write_text("x", encoding="utf-8")
         P.record("land", "landed", 1, "ok", bad / "log.tsv")
 
-    def test_a_record_reads_back_as_a_timings_run_and_the_median_of_ok_runs(self) -> None:
+    def test_the_median_of_ok_runs(self) -> None:
         for secs, result in ((10, "ok"), (30, "ok"), (20, "ok"), (999, "failed")):
             P.record("ready", "Open PR", secs, result, self.log)
         P.record("unit", "factory/audit/tests", 50, "ok", self.log)
-        runs, bad = timings.parse_log(self.log.read_text(encoding="utf-8"))
-        self.assertEqual((bad, {r.key for r in runs}), (0, {"ready:open-pr", "unit:factory-audit-tests"}))
         self.assertEqual(P.past("ready", self.log), {"open-pr": 20.0})
 
-    def test_a_ready_tests_row_carries_the_load_and_still_parses(self) -> None:
+    def test_a_ready_tests_row_carries_the_load(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             ran = Path(tmp) / "ran"
             ran.write_text("42", encoding="utf-8")
@@ -155,10 +147,8 @@ class Store(unittest.TestCase):
         tests, start = (line.split("\t") for line in self.log.read_text(encoding="utf-8").splitlines())
         self.assertEqual((len(tests), tests[8], start[8]), (10, "", ""))
         self.assertNotEqual(tests[9], "")
-        runs, bad = timings.parse_log(self.log.read_text(encoding="utf-8"))
-        self.assertEqual((bad, len(runs)), (0, 2))
 
-    def test_a_cpu_figure_is_the_last_column_of_a_ready_or_other_row_and_still_parses(self) -> None:
+    def test_a_cpu_figure_is_the_last_column_of_a_ready_or_other_row(self) -> None:
         P.write_row("ready", "checks", P.Took(12, 3.26), "ok", self.log)
         P.write_row("unit", "factory/ci/tests", P.Took(20, 7.0), "ok", self.log)
         P.record("unit", "factory/audit/tests", 21, "ok", self.log)
@@ -167,8 +157,6 @@ class Store(unittest.TestCase):
         self.assertEqual((len(ready), ready[10], ready[11]), (12, "", "3.3"))
         self.assertEqual((len(unit), unit[7:11], unit[11]), (12, ["", "", "", ""], "7.0"))
         self.assertEqual(len(plain), 7)
-        runs, bad = timings.parse_log(self.log.read_text(encoding="utf-8"))
-        self.assertEqual((bad, len(runs)), (0, 3))
 
     def test_cpu_since_counts_the_children_and_is_none_without_resource(self) -> None:
         before = P.children_cpu()
@@ -201,14 +189,6 @@ class Store(unittest.TestCase):
             self.assertIsNone(P.store())
             P.record("ready", "start", 1, "ok")
             self.assertEqual(P.past("ready"), {})
-
-    def test_the_summary_leaves_the_progress_runners_out(self) -> None:
-        P.record("ready", "start", 1, "ok", self.log)
-        out = self.log.with_name("timings.json")
-        with mock.patch.object(timings, "known_steps", return_value=set()):
-            with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
-                timings.cmd_summarize(self.log, out)
-        self.assertNotIn("ready:", out.read_text(encoding="utf-8") if out.exists() else "")
 
 
 class Counts(unittest.TestCase):
@@ -273,8 +253,6 @@ class RunLog(unittest.TestCase):
         self.assertEqual(got[("ready", "push")][10], f"run={run}")
         self.assertFalse(waits.exists(), "finish removes the waits file")
         self.assertNotIn(P.RUN_ENV, os.environ)
-        runs, bad = timings.parse_log(self.log.read_text(encoding="utf-8"))
-        self.assertEqual((len(runs), bad), (2, 3), "ready rows parse; wait and ready-step rows are not timings runs")
 
     def test_a_failed_part_is_recorded_failed_and_a_tests_steps_part_has_no_row(self) -> None:
         P.begin_run()
