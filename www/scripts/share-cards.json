@@ -425,6 +425,11 @@
         {"kind": "occupancy", "name": "OS Switch 3"}
       ]
     },
+    "build/lighting-plan.html": {
+      "image": "assets/share/link-build-staging.jpg",
+      "alt": "A camera-car view along the lower level tracks with a train of passenger cars beside the backdrop.",
+      "from": "YouTube thumbnail of the Staging level FPV video (K7ahrL7Bb34, maxresdefault), centre crop; the lower level card's picture"
+    },
     "build/roadbed.html": {
       "image": "assets/share/build-roadbed.jpg",
       "alt": "Cork roadbed sheet laid along the plywood edge of the main level, with the printed backdrop of a plant and hills behind it.",
@@ -442,9 +447,9 @@
       "alt": "The Extra East title screen in pixel art: Kestrel Valley Railroad, Extra East, Ashby to Ironton, 46 miles, with the steam freight and its red caboose on the line below the tan hills.",
       "from": "make_share_cards.py link-exam-run-title (the title canvas on exam/run.html)"
     },
-    "build/index.html#staging": {
+    "build/index.html#lower-level": {
       "image": "assets/share/link-build-staging.jpg",
-      "alt": "A camera-car view along the staging level tracks with a train of passenger cars beside the backdrop.",
+      "alt": "A camera-car view along the lower level tracks with a train of passenger cars beside the backdrop.",
       "from": "YouTube thumbnail of the Staging level FPV video (K7ahrL7Bb34, maxresdefault), centre crop"
     },
     "build/index.html#main-level": {
