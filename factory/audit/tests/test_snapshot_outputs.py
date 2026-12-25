@@ -214,6 +214,14 @@ class OutputListTest(unittest.TestCase):
         with mock.patch.object(S, "site_view_outputs", return_value=["site"]):
             self.assertEqual(S.output_paths(ROOT), ["docs/ops", "ops/hart-ops/publications/assets", "site", *S.PARKED])
 
+    def test_every_office_step_names_its_python(self) -> None:
+        contract = S.read_contract(ROOT / S.GOLDEN_TOML)
+        office = [s for s in contract.steps if any(contract.kind_of(o).name == "zip" for o in s.outputs)]
+        self.assertEqual({s.name for s in office}, {"wiring-deck", "lcos-signal-plan", "card-template"})
+        for step in office:
+            self.assertEqual(step.argv[0], "ops/hart-ops/.venv/bin/python", step.name)
+            self.assertNotIn("{python}", step.argv, step.name)
+
     def test_a_glob_never_walks_into_git(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

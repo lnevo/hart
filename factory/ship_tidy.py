@@ -11,7 +11,7 @@ from typing import NamedTuple
 
 from hartlib.core.paths import main_checkout
 import ship_locks
-from ship_base import ShipError, gh, git, run, say
+from ship_base import PY, ShipError, gh, git, run, say
 
 RESCUE = "refs/rescue/"
 SUBMODULES = ("external/model-railroad-skills",)
@@ -274,7 +274,7 @@ def warm_golden(main: Path) -> str:
     if not script.is_file():
         return "golden warm: skipped, golden_warm.py is missing"
     try:
-        out = run(main, "python3", str(script), "start", timeout=120)
+        out = run(main, PY, str(script), "start", timeout=120)
     except ShipError as exc:
         return f"golden warm: not started ({str(exc).splitlines()[0]})"
     return (out.splitlines() or ["golden warm: started"])[-1]
