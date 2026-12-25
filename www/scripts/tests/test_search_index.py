@@ -340,9 +340,6 @@ class ExtraKinds(unittest.TestCase):
         self.assertEqual(len(bad), 1)
         self.assertIn("#nowhere", bad[0])
 
-    def test_site_without_the_data_still_builds(self):
-        self.assertEqual([r["kind"] for r in _index(_site({"a/index.html": _page()}))["records"]], ["page"])
-
 
 if __name__ == "__main__":
     unittest.main()

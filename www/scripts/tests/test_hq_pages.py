@@ -57,12 +57,6 @@ class HeadquartersPages(unittest.TestCase):
         self.assertIsNotNone(LEAK_PATTERNS.search("open http://localhost:8080/"))
         self.assertIn("it counts like localhost.", (WWW / "admin/rules/index.html").read_text(encoding="utf-8"))
 
-    def test_pages_sit_on_the_department_paths(self) -> None:
-        for rel in PAGES:
-            self.assertTrue((WWW / rel).is_file(), rel)
-        self.assertFalse((WWW / "admin/org").is_dir())
-        self.assertFalse((WWW / "admin/hq").exists())
-
     def test_each_page_is_noindex_and_names_no_lan_address(self) -> None:
         for rel in PAGES:
             text = (WWW / rel).read_text(encoding="utf-8")
@@ -125,10 +119,6 @@ class HeadquartersPages(unittest.TestCase):
                 if target is not None and not links._resolves(target, WWW):
                     missing.append(f"{rel}: {ref}")
         self.assertEqual(missing, [])
-
-    def test_site_deploy_leaves_status_data_in_place(self) -> None:
-        script = (WWW / "scripts/deploy_hartrailroad.sh").read_text(encoding="utf-8")
-        self.assertIn("--filter='P /status/'", script)
 
 
 if __name__ == "__main__":

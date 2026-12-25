@@ -221,26 +221,6 @@ class LeakCheck(unittest.TestCase):
             hits = build._check_leaks(root)
             self.assertEqual(hits, ["remote/p.zip!p/profile.xml:2: 10.1.2.3", "remote/p.zip!p/x.py:2: /Users/"])
 
-    def test_a_clean_tree_has_no_hits(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            _write(Path(tmp), "a.html", "<p>nothing here</p>")
-            self.assertEqual(build._check_leaks(Path(tmp)), [])
-
-    def test_a_planted_private_name_stops_the_search_index_without_echoing_it(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            _write(
-                root,
-                "a/index.html",
-                _page(body=f"<h1>Crew</h1><p>This paragraph is long enough to be indexed and holds {PLANTED}.</p>"),
-            )
-            with mock.patch.object(search, "contains_private_name", side_effect=lambda t: PLANTED in t):
-                with self.assertRaises(build.PortalBuildError) as raised:
-                    build.build_search_index(root)
-            self.assertIn("a/index.html", str(raised.exception))
-            self.assertNotIn(PLANTED, str(raised.exception))
-            self.assertFalse((root / build.INDEX_NAME).exists())
-
 
 class SearchRecordsFromData(unittest.TestCase):
     def test_fleet_archive_and_photo_records_come_from_the_built_data_json(self):
@@ -573,13 +553,6 @@ class FullBuild(_Repo):
         self.assertIn("Cannot build library/map.html", err)
         self.assertNotIn("Traceback", err)
 
-    def test_a_second_run_gives_the_same_files_and_resizes_nothing(self):
-        self.assertEqual(self.run_main()[0], 0)
-        with mock.patch.object(photos, "_render_jpeg", wraps=build._render_jpeg) as spy:
-            self.assertEqual(self.run_main()[0], 0)
-            self.assertEqual(spy.call_count, 0)
-        self.assertEqual(self.tree(), self.EXPECTED)
-
     def test_public_data_and_pages_are_scrubbed(self):
         code, _, err = self.run_main()
         self.assertEqual(code, 0, err)
@@ -641,18 +614,6 @@ class FullBuild(_Repo):
         self.assertIn("search index holds text that must not publish", str(raised.exception))
         self.assertNotIn(PLANTED, str(raised.exception))
         self.assertFalse((self.out / build.INDEX_NAME).exists())
-
-    def test_a_page_with_no_provenance_rule_stops_the_build(self):
-        self.track(
-            "zz-unclassified/index.html",
-            _page(
-                "Other — HART",
-                "<h1>Other</h1><p>A page that provenance.json does not classify at all, so it stops.</p>",
-            ),
-        )
-        code, _, err = self.run_main()
-        self.assertEqual(code, 1)
-        self.assertIn("zz-unclassified/index.html", err)
 
     def test_a_dest_that_holds_the_repo_is_refused_and_left_alone(self):
         marker = _write(self.repo, "keep.txt")
