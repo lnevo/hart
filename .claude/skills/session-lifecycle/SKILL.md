@@ -21,7 +21,7 @@ On "hand off to hart-xx":
 
 A hand-off names its successor: run `ListAgents`, ask the idle sessions, hand to the first that says yes, and send it the start-up. Ask the owner only when none answers.
 
-1. Put what only a person can write on the project page: decisions, owner allows, what was learned and the Next list (what is left, with the agent or owner part of each). Lane status needs nothing: `make orient` and the session-start hook compute it from the PRs whose body starts `Lane P-Lx of <slug>`. There is no separate hand-off file.
+1. Put what only a person can write on the project page: decisions, owner allows, what was learned and the Next list (what is left, with the agent or owner part of each). Lane status needs nothing: `python3 factory/agent/lanes.py status` and the session-start hook compute it from the PRs whose body starts `Lane P-Lx of <slug>`. There is no separate hand-off file.
 2. A standing ruling the owner gave goes in `wiki/rulings.toml` with its enforcer first; corrections are already in the work.
 3. `SendMessage` the target: one line with the project slug, `make takeover PROJECT=<slug>`, and any running job with its log. Tell Dispatch the new lead's name when a Dispatch session runs. Wait for its reply before you stand down.
 4. Clear yourself: `make clear-self HANDOVER=<file> TASKS=closed` as the last action of the turn ([`clear-session.md`](clear-session.md)).

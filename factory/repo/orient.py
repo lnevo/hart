@@ -5,8 +5,8 @@
                                              flag, open PRs, files changed in two places or more (orient_overlap.py),
                                              what each layout host last got, and what a host holds that is waiting
                                              to come into the repo
-    python3 factory/repo/orient.py --short      claims, worktrees in progress, passed ETAs (factory/agent/eta.py) and one
-                                             Overlap line, no network (the session-start hook)
+    python3 factory/repo/orient.py --short      claims, worktrees in progress and one Overlap line, no network (the
+                                             session-start hook)
     python3 factory/repo/orient.py claim PAGE   write this worktree's Claimed line under PAGE's Status line
     python3 factory/repo/orient.py unclaim PAGE [--branch B]   remove it (this branch's, or B's)
     python3 factory/repo/orient.py drop-stale   remove the Claimed lines whose worktree is gone (housekeeping runs it)
@@ -35,10 +35,6 @@ checks the pulls and the deploy gate already make, read-only: tools/hosts/deploy
 a Store, Operations Pro files, the DecoderPro roster) and jmri/scripts/pull_tables.sh --status (the Mac's Store). The
 live STS is not checked: its database keeps no change marker, so only a dump (make sts-pull) shows a change; the
 line gives the last dump's time. A Pi that does not answer is one line per source ("Pi unreachable, not checked").
-
-Both views warn when an active page in this checkout's wiki/projects/ has a `Dashboard:` link that is not a
-dashboard's `link` in docs/report-cards/scores.json, so the master report-card page does not miss a new wave
-(dashboard skill, report-cards.md, Refresh step 1).
 """
 
 from __future__ import annotations
@@ -47,7 +43,6 @@ import argparse
 import functools
 import importlib.util
 import os
-import re
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -73,14 +68,12 @@ import git_cmd  # noqa: E402
 import tab_title  # noqa: E402
 import work_state  # noqa: E402
 from orient_grabs import desk_lines, grab_lines  # noqa: E402
-from orient_branches import lone_section  # noqa: E402
 from decisions import orient_lines as answer_lines  # noqa: E402
 from housekeeping import main_state  # noqa: E402
 from quiet_log import log_path, quiet_report  # noqa: E402
-from eta import late_lines as eta_lines  # noqa: E402
 from progress_keep import notes as progress_notes  # noqa: E402
 
-from orient_claims import PROJECTS, OrientError, claim, resolve_page, same_path, unclaim, unlisted_dashboards  # noqa: E402,F401
+from orient_claims import PROJECTS, OrientError, claim, resolve_page, same_path, unclaim  # noqa: E402,F401
 
 ROOT = hartlib.root.REPO_ROOT
 WORKTREES = Path(".claude/worktrees")  # under the main checkout: where make wt and Claude Code put worktrees
@@ -321,14 +314,6 @@ def queue_lines(trees: list[Tree]) -> list[str]:
     return ["Leads: " + "; ".join(shown), *warnings]
 
 
-LANES_NO_LEAD = re.compile(r"^  warning: (\S+) has \d+ open lane\(s\) and no Lead line;")
-
-
-def unled_twice(line: str, leads: list[str]) -> bool:
-    slug = m.group(1) if (m := LANES_NO_LEAD.match(line)) else ""
-    return bool(slug) and any(f"wiki/projects/{slug}.md is active with no Lead line" in x for x in leads)
-
-
 def claim_state(c: Claim, trees: list[Tree], found_in: list[str]) -> str:
     """The claim's worktree lock state, or STALE with why and the worktree copies that hold the line."""
     tree = next((t for t in trees if same_path(t.path, c.path)), None)
@@ -384,17 +369,6 @@ PR_FIELDS = "number,title,headRefName,isDraft,updatedAt,files,body"
 def open_prs() -> list[dict] | str:
     code, out, err = run(work_state.gh_list("open", PR_LIMIT, PR_FIELDS), NET_TIMEOUT)
     return f"gh pr list failed ({first_line(err or out)})" if code != 0 else work_state.pr_json(out)
-
-
-def lane_lines() -> list[str]:
-    code, out, err = run([sys.executable, str(ROOT / "factory/agent/lanes.py"), "status"], NET_TIMEOUT)
-    return out.splitlines() if code == 0 else [f"Lanes: not read ({first_line(err or out)}); run lanes.py status"]
-
-
-def closed_branch_lines() -> list[str]:
-    # why: --summary reads its cache and asks origin and GitHub only when the cache is over 6 hours old
-    code, out, err = run([sys.executable, str(ROOT / "factory/agent/closed_branches.py"), "--summary"], NET_TIMEOUT)
-    return out.splitlines() if code == 0 else [f"Closed-PR branches on origin: not read ({first_line(err or out)})"]
 
 
 def deploy_summary() -> list[str]:
@@ -475,23 +449,15 @@ def report(short: bool, here: str) -> list[str]:
         out.append(BASE_MISSING)
     out += [note] if (note := main_job.result()) else []
     out += answer_lines(branch=next((t.branch or "" for t in trees if same_path(t.path, here)), ""), short=short)
-    leads = queue_lines(queue_trees(trees))
-    out += eta_lines() + leads + desk_lines()
-    unlisted = unlisted_dashboards(ROOT)
-    if unlisted:
-        out.append(f"Dashboards missing from the master page ({len(unlisted)}):")
-        out += capped(["  " + line for line in unlisted], limit)
+    out += queue_lines(queue_trees(trees)) + desk_lines()
     out += claim_section(claims, problems, limit)
     out += busy_section(trees, busy, prs, here, limit)
-    out += lone_section(functools.partial(git, cwd=ROOT), trees, None if short else prs, OrientError)
-    out += net.closed
     pr_files = parse_prs(prs)
     overlap = overlap_report(ROOT_MAIN, trees[:1] + [t for t in trees[1:] if at_home(t)], pr_files)
     if short:
         out += grab_lines("open PRs not read in --short") + short_line(overlap)  # why: Overlap is the last line
         return out
     out += open_pr_lines(prs) + grab_lines(prs)
-    out += [ln for ln in net.lanes if not unled_twice(ln, leads)]
     out += full_lines(overlap, "no open PRs read" if isinstance(prs, str) else f"{len(prs)} open PRs")
     out.append("Last deploys (compared with this checkout):")
     out += ["  " + line for line in net.deploys]
@@ -506,24 +472,21 @@ class Network(NamedTuple):
     deploys: list[str]
     flag: str
     ingest: list[str]
-    lanes: list[str]
-    closed: list[str]
 
 
-NO_NETWORK = Network([], [], "", [], [], [])
+NO_NETWORK = Network([], [], "", [])
 
 
 def ask_network() -> Network:
-    with ThreadPoolExecutor(max_workers=7) as pool:
+    with ThreadPoolExecutor(max_workers=5) as pool:
         prs_job, deploys_job, flag_job = pool.submit(open_prs), pool.submit(deploy_summary), pool.submit(operating)
-        pi_job, mac_job, lanes_job = pool.submit(pi_unpulled), pool.submit(mac_tables), pool.submit(lane_lines)
-        closed_job = pool.submit(closed_branch_lines)
+        pi_job, mac_job = pool.submit(pi_unpulled), pool.submit(mac_tables)
         prs, deploys, flag = prs_job.result(), deploys_job.result(), flag_job.result()
-        pi, mac, lanes = pi_job.result(), mac_job.result(), lanes_job.result()
+        pi, mac = pi_job.result(), mac_job.result()
     ingest = ingest_lines(pi, mac)
     note = ingest_base_note()
     ingest += [note] if note else []
-    return Network(prs, deploys, flag, ingest, lanes, closed_job.result())
+    return Network(prs, deploys, flag, ingest)
 
 
 def claim_section(claims: list[tuple[Claim, str]], problems: list[str], limit: int | None) -> list[str]:

@@ -3,9 +3,7 @@
 from __future__ import annotations
 
 import io
-import json
 import os
-import subprocess
 import sys
 import unittest
 from datetime import datetime
@@ -20,7 +18,6 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("factory/audit/tests")
 from orient_case import OR, WT, sh  # noqa: E402
 from repo_template import fresh_trees  # noqa: E402
-import orient_branches as OB  # noqa: E402  # why: on the path once orient_case has loaded orient.py
 
 
 class Repo(unittest.TestCase):
@@ -414,67 +411,8 @@ class ReportTest(Repo):
         self.assertIn("origin/main NOT fetched (fatal: unable to access", text)
         self.assertIn("Operating flag: cannot read the operating flag (operating.sh: cannot read the flag)", text)
         self.assertIn("Open PRs: gh pr list failed (To get started with GitHub CLI", text)
-        self.assertIn("Closed-PR branches on origin: not read (timed out after 40 s)", text)
         self.assertIn("deploy status unavailable (timed out after 40 s)", text)
         self.assertIn("Waiting to ingest (what a host holds that the repo lacks):", text)
         self.assertIn("  JMRI tables, Pi: Pi check timed out after 40 s, not checked (make tables-pull-pi)", text)
         self.assertIn("  STS, Pi: not checked: ", text)
         self.assertNotIn("Traceback", text)
-
-
-class LoneBranchTest(Repo):  # why: LE-16, pushed lane branches with no worktree here
-    def pushed(self, name: str, commits: int, when: str = "2026-12-13T05:00:00") -> str:
-        sha = sh("git", "rev-parse", "origin/main", cwd=self.main)
-        env = os.environ | {"GIT_COMMITTER_DATE": when, "GIT_AUTHOR_DATE": when}
-        for i in range(commits):
-            sha = subprocess.run(
-                ["git", "commit-tree", f"{sha}^{{tree}}", "-p", sha, "-m", f"{name} {i}"],
-                cwd=self.main,
-                env=env,
-                check=True,
-                capture_output=True,
-                text=True,
-            ).stdout.strip()
-        sh("git", "update-ref", f"refs/remotes/origin/agent/claude/{name}", sha, cwd=self.main)
-        return sha
-
-    def test_short_lists_a_lone_branch_and_leaves_out_landed_and_held_ones(self):
-        self.pushed("gone", 2, "2026-12-13T05:00:00")
-        self.pushed("landed", 0)  # why: its head is origin/main itself, so nothing is ahead
-        held = self.worktree("held", commits=1)
-        sh("git", "update-ref", "refs/remotes/origin/agent/claude/held", "HEAD", cwd=held)
-        out = OR.report(short=True, here=str(self.main))
-        self.assertIn("Lane branches with no worktree (1; pushed, commits not on origin/main):", out)
-        self.assertIn("  agent/claude/gone, 2 ahead, last commit 2026-12-13 05:00", out)
-        text = "\n".join(out)
-        self.assertNotIn("agent/claude/landed", text)
-        self.assertNotIn("PR #", text)  # why: --short reads no PRs, so it names none and none missing
-        self.assertEqual(text.count("agent/claude/held,"), 1, "the held branch is a worktree line only")
-
-    def test_full_view_names_the_open_pr_caps_the_list_and_ends_with_the_closed_pr_branch_count(self):
-        for n in range(OB.LIMIT + 1):
-            self.pushed(f"b{n:02}", 1, f"2026-12-{n + 1:02}T08:00:00")
-        prs = [{"number": 77, "title": "t", "headRefName": "agent/claude/b10", "isDraft": False}]
-        closed = "Closed-PR branches on origin, no worktree: 2 safe to delete, 0 kept (as of 2026-12-22 14:00): x"
-
-        def fake(cmd, timeout):
-            return 0, json.dumps(prs) if cmd[0] == "gh" else closed + "\n" if cmd[-1] == "--summary" else "", ""
-
-        with mock.patch.object(OR, "run", side_effect=fake):
-            out = OR.report(short=False, here="/")
-        at = out.index("Lane branches with no worktree (11; pushed, commits not on origin/main):")
-        self.assertEqual(out[at + 1], "  agent/claude/b10, 1 ahead, last commit 2026-12-11 08:00, PR #77")
-        self.assertEqual(out[at + 2], "  agent/claude/b09, 1 ahead, last commit 2026-12-10 08:00, no open PR")
-        self.assertEqual(out[at + 11], "  and 1 more, older: git branch -r --list 'origin/agent/claude/*'")
-        self.assertEqual(out[at + 12], closed)
-        self.assertNotIn("agent/claude/b00,", "\n".join(out))
-
-    def test_a_git_failure_is_one_line_not_a_stop(self):
-        def broken(*args, **kw):
-            raise OR.OrientError("git for-each-ref failed")
-
-        trees = OR.read_trees(WT)
-        self.assertEqual(
-            OB.lone_section(broken, trees, None, OR.OrientError),
-            ["Lane branches with no worktree: not read (git for-each-ref failed)"],
-        )

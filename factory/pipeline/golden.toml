@@ -36,7 +36,7 @@ inputs = ["docs/wiring/**", "jmri/layouts/hart/data/**", "jmri/layouts/hart/outp
 
 [[step]]
 name = "lcos-signal-plan"
-argv = ["{python}", "docs/wiring/scripts/build_lcos_signal_manager_plan.py"]
+argv = ["ops/hart-ops/.venv/bin/python", "docs/wiring/scripts/build_lcos_signal_manager_plan.py"]
 outputs = ["docs/wiring/lcos/lcos_signal_manager_config_plan.xlsx"]
 inputs = [
   "docs/wiring/**", "jmri/build/schematic/**", "jmri/layouts/hart/data/**", "jmri/layouts/hart/scripts/**",

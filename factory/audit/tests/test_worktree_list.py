@@ -19,8 +19,6 @@ KEPT = (
     "reconcile",
     "progress_prune",
     "orient_grabs",
-    "takeover_ship",
-    "takeover_resync",
 )
 LOAD = """
 import importlib, sys

@@ -1,8 +1,6 @@
 from __future__ import annotations
 
-import json
 import os
-import re
 from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
@@ -10,9 +8,6 @@ from pathlib import Path
 from orient_pages import BRANCH, Claim, parse_page
 
 PROJECTS = Path("wiki/projects")
-SCORES = Path("docs/report-cards/scores.json")  # the report cards' master; its `dashboards` feed the master page
-DASHBOARD_LINE = re.compile(r"^Dashboard:(.*)$")
-ARTIFACT_LINK = re.compile(r"https://claude\.ai/(?:code/)?artifact/[\w-]+")
 
 
 class OrientError(Exception):
@@ -21,33 +16,6 @@ class OrientError(Exception):
 
 def same_path(a: str, b: str) -> bool:
     return os.path.realpath(os.path.normpath(a)) == os.path.realpath(os.path.normpath(b))
-
-
-def unlisted_dashboards(root: Path) -> list[str]:
-    """One line per `Dashboard:` link on an active project page that scores.json's dashboards do not list."""
-    try:
-        listed = {
-            str(d.get("link", "")).rstrip("/").rsplit("/", 1)[-1]
-            for d in json.loads((root / SCORES).read_text(encoding="utf-8")).get("dashboards", [])
-        }
-    except (OSError, ValueError, AttributeError) as err:
-        return [f"{SCORES}: not read ({err}); dashboards on active pages not checked"]
-    out = []
-    for path in sorted((root / PROJECTS).glob("*.md")):
-        text = path.read_text(encoding="utf-8", errors="replace")
-        if parse_page(path.name, text).status != "active":
-            continue
-        for line in text.splitlines():
-            m = DASHBOARD_LINE.match(line)
-            if m:
-                out += [
-                    f"{PROJECTS / path.name}: dashboard {url} is not in {SCORES} dashboards; add it "
-                    "(dashboard skill, report-cards.md)"
-                    for url in ARTIFACT_LINK.findall(m.group(1))
-                    if url.rsplit("/", 1)[-1] not in listed
-                ]  # by id: either link form names it
-                break  # the page's own line, under its Status line; later mentions are prose
-    return out
 
 
 def resolve_page(arg: str, top: Path, cwd: str) -> Path:

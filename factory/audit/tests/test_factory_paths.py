@@ -14,7 +14,7 @@ import hartlib.root  # noqa: E402
 ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("factory/pipeline", "factory/agent")
 import manifest_base  # noqa: E402
-import takeover_ship  # noqa: E402
+import lanes  # noqa: E402
 
 
 def loaded_from(module: object) -> Path:
@@ -28,9 +28,9 @@ class ManifestBase(unittest.TestCase):
         self.assertTrue(data.get("step"), "checks.toml read with no [[step]] tables")
 
 
-class TakeoverShip(unittest.TestCase):
-    def test_it_loads_lanes_and_lanes_reads_orient_pages_from_factory_repo(self) -> None:
-        self.assertEqual(loaded_from(takeover_ship.lanes), ROOT / "factory/agent/lanes.py")
+class Lanes(unittest.TestCase):
+    def test_lanes_loads_from_factory_agent_and_reads_orient_pages_from_factory_repo(self) -> None:
+        self.assertEqual(loaded_from(lanes), ROOT / "factory/agent/lanes.py")
         self.assertEqual(loaded_from(sys.modules["orient_pages"]), ROOT / "factory/repo/orient_pages.py")
 
 

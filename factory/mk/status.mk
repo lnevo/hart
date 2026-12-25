@@ -29,7 +29,7 @@ job:  ## The job list (~/.cache/hart/jobs.tsv, factory/jobs.py): add a row with 
 jobs:  ## Jobs in progress by department, done and dropped as a count (the job list, factory/jobs.py)
 	@$(PY) factory/jobs.py list
 
-orient:  ## Who works on what: claims, worktrees in progress, lanes from the PR bodies with lead and ETA warnings, the Leads line, operating flag, last deploys, open PRs, what waits to be pulled in, launches by pool from the launch log; refreshes the in-flight list the edit guard reads. The hosts' detail lines and overlap past 5 files go to the full report (~/.cache/hart/logs/orient-<folder>.log); VERBOSE=1 prints it all
+orient:  ## Who works on what: claims, worktrees in progress, the Leads line, operating flag, last deploys, open PRs, what waits to be pulled in, launches by pool from the launch log; refreshes the in-flight list the edit guard reads. The hosts' detail lines and overlap past 5 files go to the full report (~/.cache/hart/logs/orient-<folder>.log); VERBOSE=1 prints it all
 	@$(PY) factory/repo/orient.py $(verbose_flag)
 	@$(PY) factory/agent/inflight.py refresh --quiet || true
 	@$(PY) factory/agent/launch_log.py totals --quiet || true
