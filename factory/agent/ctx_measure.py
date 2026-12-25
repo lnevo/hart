@@ -1,4 +1,3 @@
-#!/usr/bin/env hart-python
 """Context measures for the D1214-7ad9 trial (wiki/projects/clear-session.md, 12-24 review)."""
 
 from __future__ import annotations
