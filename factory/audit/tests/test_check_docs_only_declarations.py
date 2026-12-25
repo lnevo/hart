@@ -41,7 +41,7 @@ class RealDeclarations(unittest.TestCase):
             (["factory/pipeline/checks.toml"], "is code or configuration (.toml)"),
             (["factory/mk/work.mk"], "is code or configuration (.mk)"),
             (["wiki/a.md", "media/photo.jpg"], "is not a data file"),
-            (["notes/x.txt"], "is in no box of"),
+            (["notes/x.txt"], "is declared by no check step and no unit job"),
         ):
             with self.subTest(paths):
                 v = self.why(paths)
@@ -89,23 +89,11 @@ class StandIns(unittest.TestCase):
                 "panels-x": changed_kind.JobDecl(("data/a.csv",), True),
                 "public-text": changed_kind.JobDecl(("**/*",), True),
                 "portal": changed_kind.JobDecl(("site/**",), False),
+                "make": changed_kind.JobDecl(("feed.csv", "built.csv"), True, ("built.csv",)),
             },
             static=("lint", "other"),
             units={"unit-guards": ("tools/**/*",)},
             live=("ship",),
-            nodes=[
-                {"id": "data", "path": "data", "kind": "structured"},
-                {"id": "site", "path": "site", "kind": "output"},
-                {"id": "built.csv", "path": "built.csv", "kind": "output"},
-                {"id": "make.py", "path": "make.py", "kind": "generator"},
-                {"id": "ship", "path": "ship", "kind": "structured"},
-                {"id": "tools", "path": "tools", "kind": "unstructured"},
-            ],
-            edges=[
-                {"from": "make.py", "to": "built.csv"},
-                {"from": "data", "to": "make.py"},
-                {"from": "make.py", "to": "data", "side": "pointer"},
-            ],
             covers=_covers,
         )
         base.update(over)
@@ -119,15 +107,22 @@ class StandIns(unittest.TestCase):
     def test_each_rule_makes_it_full(self) -> None:
         for path, reason in (
             ("ship/a.json", "ships to the layout hosts"),
-            ("built.csv", "is written by make.py"),
+            ("built.csv", "is written by check.sh job make"),
+            ("feed.csv", "is read by check.sh job make, which writes files"),
             ("site/a.json", "is read by check.sh job portal"),
             ("tools/a.json", "unit-guards"),
-            ("elsewhere/a.json", "is in no box of"),
         ):
             with self.subTest(path):
                 v = changed_kind.verdict([path], load=lambda _r: self.decl())
                 self.assertEqual("full", v.kind)
                 self.assertIn(reason, v.why)
+
+    def test_a_file_no_step_declares_is_full_though_a_catch_all_glob_covers_it(self) -> None:
+        v = changed_kind.verdict(["elsewhere/a.json"], load=lambda _r: self.decl())
+        self.assertEqual(
+            "full: elsewhere/a.json is declared by no check step and no unit job, so what reads or writes it is unknown",
+            v.line,
+        )
 
     def test_declarations_that_cannot_be_read_make_it_full(self) -> None:
         def broken(_root):
@@ -150,11 +145,7 @@ def _covers(pattern: str, path: str) -> bool:
     return manifest.covers(pattern, path)
 
 
-class PipelineMap(unittest.TestCase):
-    # why: The map is derived at run time from factory/pipeline/map/ (ADR-037, 2026-11-29 amendment): its declarations are
-    # why: full, but for the Start presets alone, which are light with the map check; agent docs stay docs, since no
-    # why: committed lane changes beside them.
-
+class MapFiles(unittest.TestCase):
     d: changed_kind.Declarations
 
     @classmethod
@@ -172,16 +163,22 @@ class PipelineMap(unittest.TestCase):
     def test_an_agent_doc_edit_alone_is_docs(self) -> None:
         self.assertEqual("docs", self.verdict(".claude/skills/coordinate/SKILL.md", "AGENTS.md").kind)
 
-    def test_a_data_file_a_generator_writes_is_full_and_names_the_writer(self) -> None:
+    def test_a_data_file_a_step_writes_is_full_and_names_the_writer(self) -> None:
         v = self.verdict("www/data/crew.json")
         self.assertEqual("full", v.kind)
-        self.assertIn("is written by", v.why)
+        self.assertIn("is written by check.sh job panels-", v.why)
 
-    def test_a_data_file_in_no_box_is_full(self) -> None:
+    def test_a_data_file_no_step_declares_is_full(self) -> None:
         v = self.verdict("nowhere/new.csv")
         self.assertEqual(
-            f"full: nowhere/new.csv is in no box of {changed_kind.MAP}, so whether a build writes it is unknown", v.line
+            "full: nowhere/new.csv is declared by no check step and no unit job, so what reads or writes it is unknown",
+            v.line,
         )
+
+    def test_a_data_file_a_writing_step_reads_is_full(self) -> None:
+        v = self.verdict("ops/hart-ops/data/sts_snapshot/jobs.json")
+        self.assertEqual("full", v.kind)
+        self.assertIn("which writes files", v.why)
 
     def test_the_old_graph_file_is_full(self) -> None:
         # why: A branch from before the amendment that still edits it gets the full checks (and the map check's refusal of a

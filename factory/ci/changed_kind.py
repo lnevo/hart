@@ -14,8 +14,8 @@ checks (factory/ci/docs_checks.sh).
                                       the check.sh jobs a light change runs, one per line; exit 1 when it is not light
     changed_kind.py --private (--git [--base B] | [-z] < paths)
                                       make ready's gate for a full change: "remote: <why>" when a changed path feeds
-                                      a check step whose script reads a private box of the map (PRIVATE_PREFIX), else
-                                      "github: <why>"
+                                      a check step that reads the owner's plan (PLAN_READERS, PLAN_TESTS; make
+                                      ready then runs the plan checks on the Mac), else "github: <why>"
 
 "docs" only when every path is prose that the quick docs checks cover: Markdown outside the agent rules (CLAUDE.md
 and the folders' AGENTS.md; the root AGENTS.md is docs, ROOT_AGENTS) and the generated map folder, and under .claude/
@@ -26,9 +26,9 @@ empty list, is "full". The paths are
 repo-relative with "/" separators (git diff --name-only).
 
 Which checks read a data file comes from the declarations, never a list here: each check.sh job's step in
-factory/pipeline/checks.toml (inputs, quiet_inputs, outputs, programs; manifest.declarations), the unit jobs'
-declarations in factory/ci/unit_decls.py (BY_KIND, EXTRA: unit_decls.declared), and the writers of
-each box of the pipeline map (derived from factory/pipeline/map/ at run time). A path those cannot settle is full, with the reason.
+factory/pipeline/checks.toml and panels.toml (inputs, quiet_inputs, outputs, programs; manifest.declarations) and the
+unit jobs' declarations in factory/ci/unit_decls.py (BY_KIND, EXTRA: unit_decls.declared). A path those cannot settle
+is full, with the reason.
 
 With --git the paths are the branch against its merge base with --base, plus uncommitted and untracked files, read
 the way the portal job reads them (factory/audit/portal_inputs.changed_files). "unknown" means git could not say what
@@ -39,6 +39,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import csv
 import functools
 import importlib.util
 import sys
@@ -46,7 +47,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from types import ModuleType
-from typing import Literal, NamedTuple, TypedDict
+from typing import Literal, NamedTuple
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -76,19 +77,41 @@ CODE_FILES = {"Makefile"}
 # Data files a light change may hold; any other suffix (a page, an image, a binary) is full.
 DATA_SUFFIXES = (".json", ".csv", ".tsv", ".txt", ".md")
 LIVE_PATHS = "tools/hosts/live_paths.txt"
-# The pipeline map is derived at run time from its declarations (factory/repo/build_pipeline_map.py graph(); ADR-037,
-# 2026-11-29 amendment). MAP names the declarations in messages; they are .toml, so a change to them is full, since
-# this file reads them to choose the checks.
-MAP = "factory/pipeline/map"
-# The private-reads rule (private_line, make ready's gate): a box of the map with no repo path whose id starts
-# "ext:" holds data from outside the repo (the owner's AnyRail plan, a host's roster), unless its kind is "output":
-# a cache or built tree the repo's own tools write, which a clean clone builds or does without.
-PRIVATE_PREFIX = "ext:"
-OUTPUT_KINDS = ("output",)
+# A pattern from the repo root's "**" matches files anywhere (a scanner's scan list), so it declares no file.
+CATCH_ALL = "**"
 # The files that say what every check step runs: a change to one can change what a private-reading step does.
 STEP_FILES = ("factory/pipeline/checks.toml", "factory/pipeline/panels.toml", "factory/check.sh")
+PLAN = "ext:anyrail-plan"
+# The check.sh jobs whose script reads the plan: job -> script. Its script, import_closure and PLAN_READS rows feed it:
+# a "code" folder by prefix (a new module is covered at once) less its tests and Markdown (NOT_READ_*), which no plan
+# job reads; a "data" path as a file or a folder by prefix (a submodule's pin included).
+PLAN_READERS = {
+    "panels-plan-lengths": "jmri/build/schematic/plan_lengths.py",
+    "levels-page": "jmri/build/anyrail/levels_page.py",
+}
+PLAN_READS = ROOT / "factory/ci/plan_reads.csv"
+NOT_READ_DIRS = ("tests",)  # a folder of this name under a code folder holds tests, which no plan job imports
+NOT_READ_SUFFIXES = (".md",)  # README, AGENTS.md and other prose under a code folder
+# The test files that skip where the plan is absent (factory/ship_plan.py PLAN_SKIP finds them by that skip; a test
+# checks the two agree): make ready runs them with the plan jobs and GitHub only skips them.
+PLAN_TESTS = (
+    "jmri/build/anyrail/tests/test_anyplan.py",
+    "jmri/build/anyrail/tests/test_levels_svg.py",
+    "jmri/layouts/hart/scripts/tests/test_plan_routes.py",
+)
+PLAN_TEST_JOB = "plan tests"
 # Where a step script's imports resolve, besides the importing file's own folder (the scripts' sys.path entries).
 IMPORT_ROOTS = ("tools/hartlib/src", "ops/lib", "jmri/build/schematic", "tools", "factory/audit/tests", ".")
+# The plan rule's roots: also each folder a plan script, a plan test or a file they import passes to hartlib.root.use
+# (test_private_reads finds those and fails on one missing here). Unit jobs keep IMPORT_ROOTS.
+PLAN_IMPORT_ROOTS = (
+    *IMPORT_ROOTS,
+    "jmri/layouts/hart/scripts",
+    "jmri/layouts/hart/scripts/speedmatch",
+    "jmri/build/anyrail",
+    "docs/wiring/scripts",
+    "www/scripts",
+)
 
 Kind = Literal["docs", "light", "full"]
 
@@ -106,36 +129,27 @@ class Verdict:
 
 
 class JobDecl(NamedTuple):
-    """A check.sh manifest job as the light rule and the private-reads rule read it."""
+    """A check.sh manifest job as the light rule reads it."""
 
     patterns: tuple[str, ...]  # its declared inputs, quiet inputs, outputs and programs
     on_light_path: bool  # in the static group or on the docs-only path
-    script: str = ""  # the file its command runs (a box of the map)
+    outputs: tuple[str, ...] = ()
 
 
-class MapNode(TypedDict, total=False):
-    """A box of the pipeline map (the keys the light rule reads)."""
-
-    id: str
-    path: str
-    kind: str
-
-
-# A link of the pipeline map (the keys the light rule reads); "from" is a Python keyword, hence the functional form
-MapEdge = TypedDict("MapEdge", {"from": str, "to": str, "side": str}, total=False)
+class Units(NamedTuple):
+    units: dict[str, tuple[str, ...]]
+    covers: Callable[[str, str], bool]
 
 
 @dataclass
 class Declarations:
-    """What the light rule reads, loaded once: check.sh's manifest jobs, the unit jobs' stamp declarations, the
-    paths the deploy ships, and the pipeline map's boxes and links."""
+    """What the light rule reads, loaded once: check.sh's manifest jobs, the unit jobs' stamp declarations and the
+    paths the deploy ships."""
 
     jobs: dict[str, JobDecl]
     static: tuple[str, ...]  # make static's jobs: the static group less the panels-* jobs
     units: dict[str, tuple[str, ...]]
     live: tuple[str, ...]
-    nodes: list[MapNode]
-    edges: list[MapEdge]
     # manifest.covers(pattern, path): a declared path or glob. The unit jobs' stamp declarations are matched by it
     # too: on a plain path (plain()) it agrees with docs_unit_tests.glob_match, which a test checks on every
     # declared pattern
@@ -178,15 +192,17 @@ def _by_path(name: str, rel: str) -> ModuleType:
     return module
 
 
-@functools.cache
-def _map_module() -> ModuleType:
-    """factory/repo/build_pipeline_map.py, loaded once: it derives the map (graph())."""
-    spec = importlib.util.spec_from_file_location("build_pipeline_map", ROOT / "factory/repo/build_pipeline_map.py")
-    if spec is None or spec.loader is None:
-        raise ImportError("cannot load factory/repo/build_pipeline_map.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+def load_units() -> Units:
+    pm = _by_path("pipeline_manifest", "factory/pipeline/manifest.py")
+    unit_decls = _by_path("unit_decls", "factory/ci/unit_decls.py")
+    units: dict[str, tuple[str, ...]] = {}
+    for name in (*unit_decls.BY_KIND, *unit_decls.EXTRA):
+        units[name] = tuple(p for p in (unit_decls.declared(name) or ()) if p != "factory/check.sh")
+    return Units(units, pm.covers)
+
+
+def _paths(items: list) -> tuple[str, ...]:
+    return tuple(i.get("path") if isinstance(i, dict) else i for i in items)
 
 
 def load_declarations(root: Path = ROOT) -> Declarations:
@@ -196,27 +212,38 @@ def load_declarations(root: Path = ROOT) -> Declarations:
     if root.resolve() != ROOT:
         raise ValueError(f"the declarations are read from {ROOT}, not {root}")
     pm = _by_path("pipeline_manifest", "factory/pipeline/manifest.py")
-    unit_decls = _by_path("unit_decls", "factory/ci/unit_decls.py")
-    steps = pm.load()
-    by_name = {s.name: s for s in steps}
-    panels = next((s for s in steps if pm.runs_panels(s.cmd)), None)
+    declared = pm.declarations()
+    steps = {e["name"]: e for e in pm.read(pm.MANIFEST)[0]["step"]}
+    panels = next((e for e in steps.values() if pm.runs_panels(e["cmd"])), None)
+    outputs = {name: _paths(e.get("outputs", [])) for name, e in steps.items()}
+    if panels is not None:
+        outputs |= {
+            j: tuple(o.path for o in s.outputs) for j, (_, s) in pm.panel_jobs(panels, pm.PANELS, steps).items()
+        }
     jobs: dict[str, JobDecl] = {}
-    for job, (decl,) in pm.declarations().items():
-        step = by_name.get(job) or (panels if job.startswith(pm.PANEL_JOB_PREFIX) else None)
+    for job, (decl,) in declared.items():
+        step = steps.get(job) or (panels if job.startswith(pm.PANEL_JOB_PREFIX) else None)
         if step is None:
             raise ValueError(f"check.sh job {job!r} has no step in {pm.MANIFEST.as_posix()}")
-        jobs[job] = JobDecl(tuple(decl.patterns), step.group == "static" or step.docs_only, decl.script)
-    static = tuple(s.name for s in pm.select(steps, "check", group="static") if not pm.runs_panels(s.cmd))
-    units: dict[str, tuple[str, ...]] = {}
-    for name in (*unit_decls.BY_KIND, *unit_decls.EXTRA):
-        units[name] = tuple(p for p in (unit_decls.declared(name) or ()) if p != "factory/check.sh")
+        light = step.get("group") == "static" or step.get("docs_only", False)
+        jobs[job] = JobDecl(tuple(decl.patterns), light, outputs[job])
+    static = tuple(
+        name
+        for name, e in steps.items()
+        if e.get("runner") == "check"
+        and e.get("runs_in", "ci") == "ci"
+        and e.get("group") == "static"
+        and not pm.runs_panels(e["cmd"])
+    )
+    if not static:
+        raise ValueError(f"{pm.MANIFEST.as_posix()} has no static check step")
+    units = load_units().units
     live = tuple(
         line.strip()
         for line in (root / LIVE_PATHS).read_text(encoding="utf-8").splitlines()
         if line.strip() and not line.lstrip().startswith("#")
     )
-    graph = _map_module().graph()
-    return Declarations(jobs, static, units, live, graph["nodes"], graph["edges"], pm.covers)
+    return Declarations(jobs, static, units, live, pm.covers)
 
 
 def first_rule(p: str) -> str | None:
@@ -235,36 +262,30 @@ def first_rule(p: str) -> str | None:
 
 def light_problem(p: str, d: Declarations) -> tuple[str | None, tuple[str, ...]]:
     """(why data path `p` is not light, or None; the panels-* jobs that read it, which make static leaves out).
-    Light needs: no host gets it, a box of the map covers it and no generator writes that box, every check.sh job
-    that declares it is in the static group or on the docs path, and no unit job's stamp declaration covers it."""
+    Light needs: no host gets it, a job names it by a pattern not CATCH_ALL, no job writes it or names it and writes
+    files, every job that declares it is static or on the docs path, and no unit job's declaration covers it."""
     shipped = [lp for lp in d.live if p == lp or p.startswith(lp.rstrip("/") + "/")]
     if shipped:
         return f"ships to the layout hosts ({LIVE_PATHS}: {shipped[0]})", ()
-    ids = {
-        n["id"]
-        for n in d.nodes
-        if isinstance(n.get("path"), str) and (p == n["path"] or p.startswith(n["path"].rstrip("/") + "/"))
-    }
-    if not ids:
-        return f"is in no box of {MAP}, so whether a build writes it is unknown", ()
-    generators = {n["id"] for n in d.nodes if n.get("kind") == "generator"}
-    writers = sorted(
-        {
-            e["from"]
-            for e in d.edges
-            if e.get("to") in ids and e.get("from") in generators and e.get("side") != "pointer"
-        }
-    )
+    named = [
+        j for j, job in d.jobs.items() if any(not t.startswith(CATCH_ALL) and d.covers(t, p) for t in job.patterns)
+    ]
+    units = [u for u, pats in d.units.items() if any(d.covers(pat, p) for pat in pats)]
+    if not named and not units:
+        return "is declared by no check step and no unit job, so what reads or writes it is unknown", ()
+    writers = [j for j, job in d.jobs.items() if any(d.covers(pat, p) for pat in job.outputs)]
     if writers:
-        return f"is written by {writers[0]} ({MAP}): a built file, which full-only tests compare", ()
+        return f"is written by check.sh job {writers[0]}: a built file, which full-only tests compare", ()
     readers = [j for j, job in d.jobs.items() if any(d.covers(pat, p) for pat in job.patterns)]
     heavy = [j for j in readers if not d.jobs[j].on_light_path]
     if heavy:
         return f"is read by check.sh job {', '.join(heavy)}, outside the static group and the docs path", ()
-    units = [u for u, pats in d.units.items() if any(d.covers(pat, p) for pat in pats)]
     if units:
         more = f" and {len(units) - 1} more" if len(units) > 1 else ""
         return f"may be read by {units[0]}{more} (factory/ci/unit_decls.py), which only the full run runs", ()
+    builds = [j for j in named if d.jobs[j].outputs]
+    if builds:
+        return f"is read by check.sh job {builds[0]}, which writes files: whether a build writes it is unknown", ()
     # a docs-only step in no group (public-text) runs from docs_checks.sh's list
     return None, tuple(j for j in readers if j.startswith("panels-"))
 
@@ -309,29 +330,12 @@ def verdict(
 
 
 class PrivateRead(NamedTuple):
-    """A changed path that feeds a check step whose script reads a private box of the map."""
+    """A changed path that feeds a check step that reads the owner's plan."""
 
     path: str
-    job: str  # the check.sh job of that step
+    job: str  # the check.sh job of that step, or PLAN_TEST_JOB
     script: str
-    source: str  # the private box, "ext:anyrail-plan" for one
-
-
-def private_sources(d: Declarations) -> dict[str, tuple[str, ...]]:
-    """Script path -> the private boxes linked into it. A box is private when its id starts PRIVATE_PREFIX, it has
-    no repo path and its kind is not in OUTPUT_KINDS (the caches and built trees the repo's own tools write)."""
-    private = {
-        n["id"]
-        for n in d.nodes
-        if n.get("id", "").startswith(PRIVATE_PREFIX) and not n.get("path") and n.get("kind") not in OUTPUT_KINDS
-    }
-    path_of = {n["id"]: n["path"] for n in d.nodes if n.get("path")}
-    found: dict[str, set[str]] = {}
-    for e in d.edges:
-        target = path_of.get(e.get("to", ""))
-        if e.get("from") in private and target and e.get("side") != "pointer":
-            found.setdefault(target, set()).add(e["from"])
-    return {script: tuple(sorted(boxes)) for script, boxes in found.items()}
+    folder: str = ""  # set when the path only lies in one of the job's code folders (the script may not import it)
 
 
 def _under(path: str, box: str) -> bool:
@@ -369,9 +373,9 @@ def _module_file(folder: Path, dotted: str) -> Path | None:
     return None
 
 
-def import_closure(script: str, root: Path = ROOT) -> set[str]:
+def import_closure(script: str, root: Path = ROOT, roots: tuple[str, ...] = IMPORT_ROOTS) -> set[str]:
     """The repo files `script` imports, directly or through the files it imports, by parsing each with ast. A name is
-    looked up in the importing file's folder, then IMPORT_ROOTS; one found in none (the standard library, a package
+    looked up in the importing file's folder, then `roots`; one found in none (the standard library, a package
     from pip) is left out."""
     seen: set[str] = set()
     todo = [root / script]
@@ -388,13 +392,13 @@ def import_closure(script: str, root: Path = ROOT) -> set[str]:
             mtime = path.stat().st_mtime_ns
         except OSError:
             continue
-        todo += _direct_imports(path, root, mtime)
+        todo += _direct_imports(path, root, mtime, roots)
     seen.discard(script)
     return seen
 
 
 @functools.cache
-def _direct_imports(path: Path, root: Path, mtime_ns: int) -> list[Path]:
+def _direct_imports(path: Path, root: Path, mtime_ns: int, roots: tuple[str, ...]) -> list[Path]:
     try:
         tree = ast.parse(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, SyntaxError, ValueError):
@@ -407,60 +411,87 @@ def _direct_imports(path: Path, root: Path, mtime_ns: int) -> list[Path]:
                 folder = folder.parent
             folders = [folder]
         else:
-            folders = [path.parent, *(root / r for r in IMPORT_ROOTS)]
+            folders = [path.parent, *(root / r for r in roots)]
         hit = next((f for f in (_module_file(d, name) for d in folders) if f is not None), None)
         if hit is not None:
             found.append(hit)
     return found
 
 
-def private_reads(paths: list[str], d: Declarations, root: Path = ROOT) -> list[PrivateRead]:
-    """The changed paths that feed a check step whose script reads a private box: the script itself, a file it
-    imports (import_closure), a path its step declares (manifest.declarations: inputs, quiet_inputs, outputs,
-    programs), a repo box the map links into the script (a submodule's pin included) or one of STEP_FILES."""
-    sources = private_sources(d)
-    path_of = {n["id"]: n["path"] for n in d.nodes if n.get("path")}
-    found: list[PrivateRead] = []
-    for job, decl in d.jobs.items():
-        boxes = sources.get(decl.script)
-        if not boxes:
-            continue
-        feeders = [
-            path_of[e["from"]]
-            for e in d.edges
-            if path_of.get(e.get("to", "")) == decl.script and e.get("from") in path_of
-        ]
-        imports = import_closure(decl.script, root)
-        for raw in paths:
-            p = plain(raw) or raw.strip()
-            if p and (
-                p == decl.script
-                or p in imports
-                or p in STEP_FILES
-                or any(d.covers(pat, p) for pat in decl.patterns)
-                or any(_under(p, f) or f.startswith(p.rstrip("/") + "/") for f in feeders)
-            ):
-                found.append(PrivateRead(p, job, decl.script, boxes[0]))
+def _names(p: str, box: str) -> bool:
+    """True when `p` is `box`, lies under it, or is a folder above it (a submodule's pin)."""
+    return _under(p, box) or box.startswith(p.rstrip("/") + "/")
+
+
+def _code_folder(p: str, folders: tuple[str, ...]) -> str:
+    """The code folder `p` lies in, or "" when none, or when it is a tests folder or Markdown there (NOT_READ_*)."""
+    for folder in folders:
+        if _under(p, folder):
+            inside = p[len(folder.rstrip("/")) + 1 :].split("/")
+            if p.endswith(NOT_READ_SUFFIXES) or any(d in NOT_READ_DIRS for d in inside[:-1]):
+                return ""
+            return folder
+    return ""
+
+
+def plan_reads(path: Path | None = None) -> dict[str, dict[str, tuple[str, ...]]]:
+    """PLAN_READS (or `path`) as job -> {"code": folders, "data": paths}; ValueError when a row names another job or
+    kind, or a job has no code or no data row."""
+    path = path or PLAN_READS
+    found: dict[str, dict[str, tuple[str, ...]]] = {job: {"code": (), "data": ()} for job in PLAN_READERS}
+    with path.open(encoding="utf-8", newline="") as f:
+        for n, row in enumerate(csv.DictReader(f), 2):
+            job, kind, where = row.get("job"), row.get("kind"), (row.get("path") or "").strip()
+            if job not in found or kind not in ("code", "data") or not where:
+                raise ValueError(f"{path.name}:{n}: want a job of PLAN_READERS, code or data, and a path: {row}")
+            found[job][kind] += (where,)
+    if empty := [job for job, kinds in found.items() if not kinds["code"] or not kinds["data"]]:
+        raise ValueError(f"{path.name}: no code or data row for {', '.join(empty)}")
     return found
 
 
-def private_line(paths: list[str], root: Path = ROOT, load: Callable[[Path], Declarations] = load_declarations) -> str:
-    """make ready's gate for a full change: "remote: <why>" when a changed path feeds a check step that reads a
-    private file (only the remote box has it), else "github: <why>" (GitHub's check covers every step)."""
-    paths = [p for p in paths if p.strip()]
+def private_reads(paths: list[str]) -> list[PrivateRead]:
+    """The changed paths that feed a check step that reads the owner's plan: its script, a file the script imports
+    (import_closure), one of its data paths (a submodule's pin included), one of STEP_FILES or one of PLAN_TESTS with
+    its imports; then a path that only lies in one of its code folders (PrivateRead.folder set), listed last."""
+    sure: list[PrivateRead] = []
+    near: list[PrivateRead] = []
+    reads = plan_reads()
+    rows = [
+        (job, script, reads[job]["code"], (*reads[job]["data"], *STEP_FILES)) for job, script in PLAN_READERS.items()
+    ]
+    rows += [(PLAN_TEST_JOB, test, (), ()) for test in PLAN_TESTS]
+    for job, script, folders, data in rows:
+        feeds = {script, *import_closure(script, roots=PLAN_IMPORT_ROOTS)}
+        for raw in paths:
+            p = plain(raw) or raw.strip()
+            if not p:
+                continue
+            if p in feeds or any(_names(p, f) for f in data):
+                sure.append(PrivateRead(p, job, script))
+            elif folder := _code_folder(p, folders):
+                near.append(PrivateRead(p, job, script, folder))
+    return sure + near
+
+
+def private_line(paths: list[str]) -> str:
+    """make ready's gate for a full change: "remote: <why>" (a job the first path really feeds, when one does) when a
+    changed path feeds a plan check, which make ready runs on the Mac (ship_plan.py), else "github: <why>"."""
     try:
-        d = load(root)
-    except Exception as err:  # why: declarations that cannot be read send the branch to the remote box
-        return f"remote: the declarations cannot be read ({type(err).__name__}: {err})"
-    hits = private_reads(paths, d, root)
+        hits = private_reads([p for p in paths if p.strip()])
+    except (OSError, ValueError) as err:  # why: a list that cannot be read runs the plan checks, never skips them
+        return f"remote: the plan-reads list cannot be read ({type(err).__name__}: {err})"
     if hits:
         h = hits[0]
-        what = h.path if h.path == h.script else f"{h.path} feeds {h.script}, which"
+        if h.path == h.script:
+            what = h.path
+        elif h.folder:
+            what = f"{h.path} is in {h.folder}, a code folder of {h.script}, which"
+        else:
+            what = f"{h.path} feeds {h.script}, which"
         more = f"; {len(hits) - 1} more" if len(hits) > 1 else ""
-        return f"remote: {what} reads {h.source} (check {h.job}{more})"
-    sources = private_sources(d)
-    boxes = sorted({b for decl in d.jobs.values() for b in sources.get(decl.script, ())})
-    return f"github: no changed path feeds a check step that reads private files ({', '.join(boxes) or 'none'})"
+        return f"remote: {what} reads {PLAN} (check {h.job}{more})"
+    return f"github: no changed path feeds a check step that reads private files ({PLAN})"
 
 
 def merge_base(root: Path, base: str) -> str | None:
@@ -486,7 +517,7 @@ def checkout_private(root: Path, base: str) -> str:
         paths = changed_files(root, base)
     except ChangedFilesError as e:
         return f"remote: git cannot say what changed ({e})"
-    return private_line(paths, root)
+    return private_line(paths)
 
 
 def main(argv: list[str] | None = None) -> int:
