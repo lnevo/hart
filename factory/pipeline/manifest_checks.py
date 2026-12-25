@@ -1,7 +1,7 @@
 """manifest_checks.py
 
 The check runner's manifest, factory/pipeline/checks.toml (ADR-037): its fields, Step, the loader that checks every
-entry against git and the map, and what check.sh's `jobs` lines are made from (shell_line, select).
+entry against git, and what check.sh's `jobs` lines are made from (shell_line, select).
 factory/pipeline/manifest.py is the entry point and re-exports every name here (its docstring says what is checked).
 """
 
@@ -130,8 +130,6 @@ def _step_problems(entry: dict, where: Repo) -> list[str]:
         out.append(f"runs_in: {entry['runs_in']!r} is not one of {', '.join(RUNS_IN)}")
     if entry.get("notice") is True and entry.get("runs_in", "ci") != "ci":
         out.append("notice: only a step that runs in ci is a notice (make ready and the hooks print their own)")
-    if entry["domain"] not in where.domains:
-        out.append(f"domain: {entry['domain']!r} is not a map domain ({', '.join(sorted(where.domains))})")
     out += [f"cmd: {msg}" for msg in _cmd_problems(entry["cmd"], "group" in entry, where)]
     for key in EDGE_KEYS:
         out += [f"{key}: {msg}" for msg in _edge_problems(entry.get(key, []), EDGE_KEYS[key], where)]
@@ -207,8 +205,6 @@ def _edge_problems(items: list, keys: tuple[str, ...], where: Repo) -> list[str]
                 for key in ("label", "side")
                 if key in item and (not isinstance(item[key], str) or not item[key].strip())
             )
-            if isinstance(item.get("side"), str) and item["side"] not in where.sides:
-                out.append(f"{item!r}: side {item['side']!r} is not a map edge side ({', '.join(sorted(where.sides))})")
             if "path" not in item:
                 out.append(f"{item!r}: no path")
                 continue

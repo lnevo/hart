@@ -1,15 +1,15 @@
 """manifest_base.py
 
 What both step manifests (factory/pipeline/checks.toml and panels.toml) are read and checked with: ManifestError, the
-Edge every input and output becomes, the Repo of tracked files and map facts the paths are checked against, the glob
-and path rules, and reading a manifest file's [[step]] tables. factory/pipeline/manifest.py is the entry point and
+Edge every input and output becomes, the Repo of tracked files the paths are checked against, the glob and path
+rules, and reading a manifest file's [[step]] tables. factory/pipeline/manifest.py is the entry point and
 re-exports every name here; load it, not this module (its docstring says what the loader checks).
 """
 
 from __future__ import annotations
 
 import functools
-import importlib.util
+import importlib
 import re
 import subprocess
 from dataclasses import dataclass
@@ -19,20 +19,18 @@ ROOT = Path(__file__).resolve().parents[2]
 MANIFEST = ROOT / "factory" / "pipeline" / "checks.toml"
 NAME_RE = re.compile(r"[a-z0-9][a-z0-9-]*")
 PROGRAM_RE = re.compile(r"[a-z0-9][a-z0-9_.-]*")
+# The paths a manifest may name that git does not track: files the site build and the website deploy write
+LOCAL = (
+    ".deploy-manifest.json",
+    "www/data/layout-index-cats.json",
+    "www/data/layout-index.json",
+    "www/data/tables-browser.json",
+    "www/data/wiring-inventory.json",
+)
 
 
 class ManifestError(Exception):
-    """A manifest, or the map or git it is checked against, that cannot be used; the message says where."""
-
-
-@functools.cache
-def pipeline_map():
-    """factory/repo/build_pipeline_map.py, loaded on first use: only the checks against the map need it, not
-    declarations() (factory/ci/changed_kind.py)."""
-    spec = importlib.util.spec_from_file_location("build_pipeline_map", ROOT / "factory/repo/build_pipeline_map.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+    """A manifest, or the git it is checked against, that cannot be used; the message says where."""
 
 
 @dataclass(frozen=True)
@@ -44,13 +42,10 @@ class Edge:
 
 @dataclass(frozen=True)
 class Repo:
-    """What a manifest is checked against: the tracked files and folders, the map's domains, edge sides and the paths
-    of its nodes marked local."""
+    """What a manifest is checked against: the tracked files and folders, and the untracked paths it may name (LOCAL)."""
 
     files: frozenset[str]
     folders: frozenset[str]
-    domains: frozenset[str]
-    sides: frozenset[str]
     local: frozenset[str]
 
     @functools.cached_property
@@ -58,7 +53,7 @@ class Repo:
         return tuple(sorted(self.files | self.folders))
 
     def matches(self, pattern: str) -> bool:
-        """Whether a path or glob names a tracked file or folder, or is a local map node's path."""
+        """Whether a path or glob names a tracked file or folder, or is one of the untracked paths in `local`."""
         if pattern in self.local:
             return True
         if not is_glob(pattern):
@@ -72,18 +67,15 @@ class Repo:
         return any(rx.fullmatch(p) for p in self.files)
 
 
-def repo_from(tracked: frozenset[str] | set[str], graph: dict) -> Repo:
-    """A Repo from tracked file paths (folders are derived) and the map's data as build_pipeline_map.read gives it."""
+def repo_from(tracked: frozenset[str] | set[str], graph: dict | None = None, local: tuple[str, ...] = LOCAL) -> Repo:
+    """A Repo from tracked file paths (folders are derived) and the untracked paths a manifest may name. `graph` is
+    not read: map_lane.py, beside this file, passes the map's data until plan D's lane D2 deletes it."""
     files = frozenset(tracked)
     folders = frozenset(p.rsplit("/", k)[0] for p in files for k in range(1, p.count("/") + 1))
-    domains = frozenset(d.get("id") for d in graph["domains"] if isinstance(d.get("id"), str))
-    if not domains:
-        raise ManifestError("the map lists no domains")
-    local = frozenset(n["path"] for n in graph["nodes"] if n.get("local") is True and n.get("path"))
     overlap = files & folders
     if overlap:
         raise ManifestError(f"git lists {sorted(overlap)[0]} as a file and as a folder")
-    return Repo(files, folders, domains, frozenset(pipeline_map().SIDES), local)
+    return Repo(files, folders, frozenset(local))
 
 
 def tracked_files() -> frozenset[str]:
@@ -104,14 +96,8 @@ def tracked_files() -> frozenset[str]:
 
 
 def repo() -> Repo:
-    """This checkout: its tracked files (tracked_files) and the map's hand-kept declarations (factory/pipeline/map/), without the lanes built from the manifest."""
-    tracked = tracked_files()
-    graph_map = pipeline_map()
-    try:
-        graph = graph_map.hand_kept()
-    except graph_map.GraphError as err:
-        raise ManifestError(f"{_shown(graph_map.GRAPH)}: {err}") from err
-    return repo_from(tracked, graph)
+    """This checkout: its tracked files (tracked_files) and LOCAL."""
+    return repo_from(tracked_files())
 
 
 @functools.cache
@@ -200,7 +186,7 @@ def _path_list_problems(paths: list, where: Repo) -> list[str]:
         if why:
             out.append(why)
         elif not where.matches(p):
-            out.append(f"{p} names no tracked file or folder and no map node marked local")
+            out.append(f"{p} names no tracked file or folder and is not in LOCAL (factory/pipeline/manifest_base.py)")
     dup = sorted({p for p in paths if isinstance(p, str) and paths.count(p) > 1})
     if dup:
         out.append(f"{', '.join(dup)} listed twice")

@@ -159,7 +159,6 @@ status = "live"
 path = "factory/pipeline/map"
 desc = "This map's declarations: one TOML file per lane with its hand-kept boxes and the links out of them, plus the lanes and the Start presets; build_pipeline_map.py derives the graph from them and the generated lanes at run time."
 links = [
-  { to = "factory/pipeline/manifest.py", label = "domains, edge sides, local nodes", side = "check" },
   { to = "factory/pipeline/map_sources.py", label = "read" },
   { to = "factory/pipeline/domains.py", label = "domain manifest", side = "check" },
 ]

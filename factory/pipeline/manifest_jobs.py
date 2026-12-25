@@ -1,6 +1,6 @@
 """manifest_jobs.py
 
-What factory/ci/changed_kind.py reads of checks.toml per job, without the checks against git and the map: each job's
+What factory/ci/changed_kind.py reads of checks.toml per job, without the checks against git: each job's
 declared reads (declarations) and whether a declared path covers a file (covers). The panels step stands for one job
 per step of panels.toml, panels-<step> (ADR-037 stage 6; manifest_panels.panel_check_lines).
 factory/pipeline/manifest.py is the entry point and re-exports every name here.
@@ -59,7 +59,7 @@ class Declared:
 
 def declarations(path: Path = MANIFEST, panels: Path | None = None) -> dict[str, tuple[Declared, ...]]:
     """check.sh's job name -> its step's declarations (Declared), as a tuple of one: every step is a job of its own
-    (ADR-037 stage 4b). Read without the checks against git and the map (check.sh ran `jobs` before any job started),
+    (ADR-037 stage 4b). Read without the checks against git (check.sh ran `jobs` before any job started),
     but each field read here must have its type: otherwise a ManifestError, never a declaration that quietly covers
     less. An entry with no name, a name that is not text, or two steps of one name is a ManifestError too. The panels
     step's jobs (panel_jobs) declare their panels.toml step's inputs, outputs and programs."""

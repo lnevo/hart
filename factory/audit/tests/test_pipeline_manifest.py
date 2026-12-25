@@ -4,8 +4,7 @@ scratch repos with a stand-in manifest.py): a manifest that fails or lists nothi
 its own, and check.sh's own conditions (the panels jobs first, when the portal job runs) still apply.
 
 Split for size on 2026-11-26: the loader's refusals of a step are in test_pipeline_manifest_refusals.py and check.sh
-on the stand-in manifest in test_pipeline_manifest_check_sh.py. Both import their helpers from here. The tests that
-read this repo's map stay here, as this file's job declares the map as an input (factory/ci/unit_decls.py EXTRA)."""
+on the stand-in manifest in test_pipeline_manifest_check_sh.py. Both import their helpers from here."""
 
 from __future__ import annotations
 
@@ -42,12 +41,7 @@ TRACKED = {
     "data/sub/y.csv",
     "www/index.html",
 }
-GRAPH = {
-    "domains": [{"id": "layout"}, {"id": "website"}],
-    "nodes": [{"id": "media", "path": "media", "local": True}, {"id": "ext:x", "path": ""}],
-    "edges": [],
-}
-REPO = M.repo_from(TRACKED, GRAPH)
+REPO = M.repo_from(TRACKED, local=("media",))
 GOOD = """
 [[step]]
 name = "one"
@@ -199,21 +193,10 @@ class FileAndRepoTest(unittest.TestCase):
                 where,
             )
 
-    def test_a_broken_map_is_an_error(self) -> None:
-        graph_map = M.pipeline_map()
-        with (
-            mock.patch.object(
-                graph_map, "hand_kept", side_effect=graph_map.GraphError("domains.toml is not valid TOML")
-            ),
-            self.assertRaisesRegex(M.ManifestError, "factory/pipeline/map: domains.toml is not valid TOML"),
-        ):
-            M.repo()
-        with self.assertRaisesRegex(M.ManifestError, "no domains"):
-            M.repo_from(TRACKED, {"domains": [], "nodes": []})
-
     def test_folders_come_from_the_files(self) -> None:
         self.assertEqual(REPO.folders, {"tools", "lib", "lib/src", "lib/src/pkg", "data", "data/sub", "www"})
         self.assertEqual(REPO.local, {"media"})
+        self.assertEqual(M.repo_from(TRACKED).local, set(M.LOCAL))
 
 
 class OutputTest(unittest.TestCase):
@@ -249,12 +232,12 @@ class OutputTest(unittest.TestCase):
     def test_the_command_line_reports_a_bad_manifest_without_a_traceback(self) -> None:
         with tempfile.TemporaryDirectory() as d:
             p = Path(d) / "bad.toml"
-            p.write_text(step(domain='"nowhere"'))
+            p.write_text(step(runner='"nowhere"'))
             for argv in (("check",), ("list",), ("jobs", "check")):
                 with self.subTest(argv=argv):
                     rc, out, err = self.run_main("--manifest", str(p), *argv)
                     self.assertEqual((rc, out), (1, ""))
-                    self.assertIn("bad.toml: step 'one': domain: 'nowhere' is not a map domain", err)
+                    self.assertIn("bad.toml: step 'one': runner: 'nowhere' is not one of check", err)
                     self.assertNotIn("Traceback", err)
 
     def test_the_command_line_on_this_repo(self) -> None:
