@@ -25,6 +25,7 @@ import events  # noqa: E402
 import owner_notify as N  # noqa: E402
 
 NOW = datetime.fromisoformat("2026-12-05T22:00:00-05:00")
+MAIN_ENTRY = "worktree /hart\nHEAD 0000\nbranch refs/heads/main\n"
 
 
 def done(stdout: str = "", code: int = 0, stderr: str = "") -> subprocess.CompletedProcess[str]:
@@ -194,7 +195,7 @@ class SessionLines(unittest.TestCase):
     @staticmethod
     def porcelain(*paths: Path, branch: str = "") -> str:
         blocks = [f"worktree {p}\nHEAD 0000\nbranch refs/heads/{branch or p.name}\n" for p in paths]
-        return "\n".join(blocks)
+        return "\n".join([MAIN_ENTRY, *blocks])
 
     def listing(self, answer: subprocess.CompletedProcess[str]) -> None:
         self.git.answers["worktree list"] = answer
@@ -308,7 +309,14 @@ class SessionLines(unittest.TestCase):
             "worktree /r\nHEAD 1\nbranch refs/heads/main\n\nworktree /r/w/x/\nHEAD 2\ndetached\n\n"
             "worktree /r/w/gone\nHEAD 3\nbranch refs/heads/agent/claude/gone-b\nprunable gitdir file points to non-existent location\n"
         )
-        self.assertEqual(N.tree_names(text), {"r", "main", "x"})
+        self.assertEqual(N.tree_names(text), {"x"}, "the main checkout's folder and branch are left out")
+
+    def test_a_pathless_alarm_named_after_the_main_checkouts_branch_is_resolved(self) -> None:
+        self.listing(done(self.porcelain(Path("/elsewhere/real"))))
+        self.raise_one("worktree-kept", "worktree-kept:main:t", where="")
+        self.raise_one("worktree-kept", "worktree-kept:real:t", where="")
+        self.assertEqual(self.lines("s1"), [N.SHOWN_HEAD, "  text of worktree-kept:real:t"])
+        self.assertEqual(N.read_keys(N.resolved_file(self.shown)), {"worktree-kept:main:t"})
 
     def test_the_worktree_list_runs_with_a_short_timeout_and_other_calls_keep_the_long_one(self) -> None:
         list_run = mock.Mock(return_value=done())
