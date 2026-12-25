@@ -32,6 +32,14 @@ def block(name: str) -> dict[str, str]:
 
 
 class KeyGrammar(unittest.TestCase):
+    def test_a_strand_run_against_its_piece_counts_from_the_piece_end(self):
+        self.assertEqual(sdm.strand_placeholders(("5C-7B", True), 2), ["Track 5C-7B 2/2", "Track 5C-7B 1/2"])
+        self.assertEqual(sdm.strand_placeholders(("5C-7B", False)), ["Track 5C-7B"])
+        self.assertEqual(len(sdm.strand_ids(("5C-7B", True), 2)), 2)
+        for f in (sdm.strand_placeholders, sdm.strand_ids):
+            with self.subTest(f=f.__name__), self.assertRaises(ValueError):
+                f(("5C-7B", False), 0)
+
     def test_split_names_drops_empty_items(self):
         self.assertEqual(sdm.split_names(" A, ,B ,"), ["A", "B"])
         self.assertEqual(sdm.split_names(""), [])
