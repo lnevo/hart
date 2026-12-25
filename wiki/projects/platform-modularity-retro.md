@@ -33,7 +33,7 @@ In `land_outcomes`, count a lane PR as re-landed only when an earlier PR on the 
 
 Measure first: which lines conflicted in the land logs (`~/.cache/hart/land/*.log`, `factory/agent/land_conflict.py`) and PRs #1978–#1982. Then pick the smallest change that stops neighbouring-entry conflicts: one file per entry, a `.gitattributes` merge driver that is safe for appended TOML tables, or a sorted layout with blank-line separators. Argue the choice in the PR body.
 
-Every reader keeps working: `check_rulings.py`, `check_agent_docs.py`, `eta.py`, `report_cards_v2_measures.py`, `lane.js`, `check_boundaries.py`, `changed_kind.py`, the map loaders and their tests. If a path changes, update `AGENTS.md`, the rulings' own references and the retired-paths list (`factory/audit/retired_paths.csv`). Add a test that two branches adding neighbouring entries merge cleanly.
+Every reader keeps working: `check_rulings.py`, `check_agent_docs.py`, `eta.py`, `report_cards_v2_measures.py`, `lane.js`, `check_boundaries.py`, `changed_kind.py`, the map loaders and their tests. If a path changes, update `AGENTS.md`, the rulings' own references and the retired-paths list (`factory/audit/retired_paths.csv`). Add a test that two branches adding neighbouring entries merge cleanly. (Removed by plan D, 2026-12-24: `check_agent_docs.py`, `eta.py`, `check_boundaries.py` and the map loaders.)
 
 ### PMR-L4
 

@@ -21,7 +21,7 @@ The project's lead session writes `Lead: <tab title>, since YYYY-MM-DD HH:MM` (`
 
 ## Shared files
 
-A lane edits its own steps in `factory/pipeline/checks.toml` (each step's label, tracked inputs and `quiet_inputs` as `test_manifest_scans.py` checks; `make site-data` and the three map checks). A change to `checks.toml`, `factory/check.sh` or `factory/ci/unit_decls.py` is claimed first with `make claim FILE=<path>` and given back with `make unclaim FILE=<path>` once it lands; the PR that carries it also carries the move and its declaration, so they land together.
+A lane edits its own steps in `factory/pipeline/checks.toml` (each step's tracked inputs and `quiet_inputs` as `test_manifest_scans.py` checks). A change to `checks.toml`, `factory/check.sh` or `factory/ci/unit_decls.py` is claimed first with `make claim FILE=<path>` and given back with `make unclaim FILE=<path>` once it lands; the PR that carries it also carries the move and its declaration, so they land together.
 
 ## Model
 

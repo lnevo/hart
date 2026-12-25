@@ -33,8 +33,8 @@ tools/env/hart.env
 .pages-dist/
 .deploy-manifest.json
 
-# Views built where they are used, not committed (ADR-036): `make site-data` builds both pipeline map pages, the website
-# build writes its own copy, and check.sh and CI build them in memory (build_pipeline_map.py --check)
+# Views built where they are used, not committed (ADR-036); the two pipeline map pages are no longer built (D1224-4213)
+# and stay ignored for checkouts that still hold a copy
 /docs/pipeline-map/index.html
 /www/library/pipeline-map.html
 /docs/INDEX.md
