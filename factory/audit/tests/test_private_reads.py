@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import ast
 import subprocess
-import tempfile
 import sys
+import tempfile
+import tomllib
 import unittest
 import unittest.mock
 from pathlib import Path
@@ -18,7 +20,6 @@ ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("factory/pipeline", "factory/ci")
 import changed_kind  # noqa: E402
 import manifest  # noqa: E402
-from changed_kind import PrivateRead  # noqa: E402
 
 LENGTHS = "panels-plan-lengths"
 LEVELS = "levels-page"
@@ -31,11 +32,13 @@ GROUPS = {
     "tools/hartlib/src/hartlib/layout/railroad.py": BOTH | {TESTS},
     "tools/hartlib/src/hartlib/a_new_module.py": BOTH,
     "ops/lib/hartops/map_revision.py": BOTH | {TESTS},
-    "jmri/build/anyrail/levels_svg.py": {LEVELS},
+    "jmri/build/anyrail/levels_svg.py": {LEVELS, TESTS},
     "jmri/build/anyrail/a_new_module.py": {LEVELS},
     "jmri/build/anyrail/tests/test_anyplan.py": {TESTS},
     "jmri/layouts/hart/scripts/tests/test_plan_routes.py": {TESTS},
     "jmri/layouts/hart/scripts/tests/lengths_fixture.py": {TESTS},
+    "jmri/layouts/hart/scripts/plan_routes.py": {TESTS},
+    "jmri/layouts/hart/scripts/infer_block_lengths.py": {TESTS},
     "jmri/build/anyrail/levels/x.py": {LEVELS},
     "external/model-railroad-skills/plugins/schematic-maps/x.py": {LENGTHS},
     "external/model-railroad-skills": {LENGTHS},
@@ -56,6 +59,36 @@ GROUPS = {
     "www/build/track-plan.html": {LEVELS},
     **dict.fromkeys(changed_kind.STEP_FILES, BOTH),
 }
+
+
+def toml(path: Path) -> dict:
+    return tomllib.loads(path.read_text(encoding="utf-8"))
+
+
+def used_folders(rel: str) -> set[str]:
+    """The constant folders a file passes to hartlib.root.use (its sys.path entries)."""
+    try:
+        tree = ast.parse((ROOT / rel).read_text(encoding="utf-8"))
+    except (OSError, SyntaxError, UnicodeDecodeError):
+        return set()
+    return {
+        a.value
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "use"
+        for a in node.args
+        if isinstance(a, ast.Constant) and isinstance(a.value, str)
+    }
+
+
+def wide_closure(script: str) -> set[str]:
+    """The plan rule's import closure of `script` with every folder the reached files pass to hartlib.root.use added."""
+    roots = changed_kind.PLAN_IMPORT_ROOTS
+    while True:
+        closure = changed_kind.import_closure(script, roots=roots)
+        more = {f for rel in (script, *closure) for f in used_folders(rel)} - set(roots)
+        if not more:
+            return closure
+        roots += tuple(sorted(more))
 
 
 def jobs(path: str) -> set[str]:
@@ -114,10 +147,10 @@ class PrivateReads(unittest.TestCase):
                     self.assertTrue(line.startswith("remote: "), line)
 
     def test_the_line_names_a_job_the_path_really_feeds(self) -> None:
-        # build_device_map.py is imported by plan_lengths.py only; it also lies in levels-page's code folder
+        # build_device_map.py: plan_lengths.py and a plan test import it; it also lies in levels-page's code folder
         self.assertEqual(
             "remote: jmri/build/schematic/build_device_map.py feeds jmri/build/schematic/plan_lengths.py, which reads "
-            "ext:anyrail-plan (check panels-plan-lengths; 1 more)",
+            "ext:anyrail-plan (check panels-plan-lengths; 2 more)",
             changed_kind.private_line(["jmri/build/schematic/build_device_map.py"]),
         )
         self.assertEqual(
@@ -133,14 +166,25 @@ class PrivateReads(unittest.TestCase):
                 self.assertEqual(script, declared[job][0].script)
                 self.assertTrue((ROOT / script).is_file(), script)
 
-    def test_every_file_a_plan_reader_imports_feeds_its_job(self) -> None:
-        for job, script in changed_kind.PLAN_READERS.items():
-            closure = sorted(changed_kind.import_closure(script))
+    def test_every_file_a_plan_reader_or_plan_test_reaches_feeds_its_job(self) -> None:
+        # the closure here also follows each hartlib.root.use("<folder>") the files make, so a module reached through a
+        # folder that PLAN_IMPORT_ROOTS lacks fails this test, not only the ones known today
+        rows = [*changed_kind.PLAN_READERS.items(), *((changed_kind.PLAN_TEST_JOB, t) for t in changed_kind.PLAN_TESTS)]
+        for job, script in rows:
+            closure = sorted(wide_closure(script))
             self.assertTrue(closure, script)
-            hits = set(changed_kind.private_reads(closure))
+            hits = {(h.path, h.job) for h in changed_kind.private_reads(closure)}
             for f in closure:
-                with self.subTest(job=job, file=f):
-                    self.assertIn(PrivateRead(f, job, script), hits)
+                with self.subTest(job=job, script=script, file=f):
+                    self.assertIn((f, job), hits)
+
+    def test_every_check_sh_job_whose_script_the_map_links_from_the_plan_is_a_plan_reader(self) -> None:
+        nodes = [n for f in sorted((ROOT / "factory/pipeline/map").glob("*.toml")) for n in toml(f).get("node", [])]
+        plan = next(n for n in nodes if n.get("id") == changed_kind.PLAN)
+        linked = {link["to"] for link in plan.get("links", []) if link.get("side") != "pointer"}
+        readers = {job for job, (d, *_rest) in manifest.declarations().items() if d.script in linked}
+        self.assertTrue(readers)
+        self.assertEqual(set(), readers - set(changed_kind.PLAN_READERS))
 
     def test_every_path_a_plan_reader_declares_feeds_its_job(self) -> None:
         declared = manifest.declarations()

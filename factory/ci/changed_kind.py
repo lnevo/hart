@@ -82,10 +82,9 @@ CATCH_ALL = "**"
 # The files that say what every check step runs: a change to one can change what a private-reading step does.
 STEP_FILES = ("factory/pipeline/checks.toml", "factory/pipeline/panels.toml", "factory/check.sh")
 PLAN = "ext:anyrail-plan"
-# The check.sh jobs whose script reads the plan: job -> script. What feeds each is the script, its import_closure and
-# the rows of PLAN_READS (job, kind, path): a "code" folder is matched by prefix, so a module added there is covered
-# the day it is added, less its tests folders and Markdown (NOT_READ_*), which neither job imports or reads; a "data"
-# path is a file, or a folder matched by prefix (a submodule's pin included).
+# The check.sh jobs whose script reads the plan: job -> script. Its script, import_closure and PLAN_READS rows feed it:
+# a "code" folder by prefix (a new module is covered at once) less its tests and Markdown (NOT_READ_*), which no plan
+# job reads; a "data" path as a file or a folder by prefix (a submodule's pin included).
 PLAN_READERS = {
     "panels-plan-lengths": "jmri/build/schematic/plan_lengths.py",
     "levels-page": "jmri/build/anyrail/levels_page.py",
@@ -103,6 +102,16 @@ PLAN_TESTS = (
 PLAN_TEST_JOB = "plan tests"
 # Where a step script's imports resolve, besides the importing file's own folder (the scripts' sys.path entries).
 IMPORT_ROOTS = ("tools/hartlib/src", "ops/lib", "jmri/build/schematic", "tools", "factory/audit/tests", ".")
+# The plan rule's roots: also each folder a plan script, a plan test or a file they import passes to hartlib.root.use
+# (test_private_reads finds those and fails on one missing here). Unit jobs keep IMPORT_ROOTS.
+PLAN_IMPORT_ROOTS = (
+    *IMPORT_ROOTS,
+    "jmri/layouts/hart/scripts",
+    "jmri/layouts/hart/scripts/speedmatch",
+    "jmri/build/anyrail",
+    "docs/wiring/scripts",
+    "www/scripts",
+)
 
 Kind = Literal["docs", "light", "full"]
 
@@ -364,9 +373,9 @@ def _module_file(folder: Path, dotted: str) -> Path | None:
     return None
 
 
-def import_closure(script: str, root: Path = ROOT) -> set[str]:
+def import_closure(script: str, root: Path = ROOT, roots: tuple[str, ...] = IMPORT_ROOTS) -> set[str]:
     """The repo files `script` imports, directly or through the files it imports, by parsing each with ast. A name is
-    looked up in the importing file's folder, then IMPORT_ROOTS; one found in none (the standard library, a package
+    looked up in the importing file's folder, then `roots`; one found in none (the standard library, a package
     from pip) is left out."""
     seen: set[str] = set()
     todo = [root / script]
@@ -383,13 +392,13 @@ def import_closure(script: str, root: Path = ROOT) -> set[str]:
             mtime = path.stat().st_mtime_ns
         except OSError:
             continue
-        todo += _direct_imports(path, root, mtime)
+        todo += _direct_imports(path, root, mtime, roots)
     seen.discard(script)
     return seen
 
 
 @functools.cache
-def _direct_imports(path: Path, root: Path, mtime_ns: int) -> list[Path]:
+def _direct_imports(path: Path, root: Path, mtime_ns: int, roots: tuple[str, ...]) -> list[Path]:
     try:
         tree = ast.parse(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, SyntaxError, ValueError):
@@ -402,7 +411,7 @@ def _direct_imports(path: Path, root: Path, mtime_ns: int) -> list[Path]:
                 folder = folder.parent
             folders = [folder]
         else:
-            folders = [path.parent, *(root / r for r in IMPORT_ROOTS)]
+            folders = [path.parent, *(root / r for r in roots)]
         hit = next((f for f in (_module_file(d, name) for d in folders) if f is not None), None)
         if hit is not None:
             found.append(hit)
@@ -453,7 +462,7 @@ def private_reads(paths: list[str]) -> list[PrivateRead]:
     ]
     rows += [(PLAN_TEST_JOB, test, (), ()) for test in PLAN_TESTS]
     for job, script, folders, data in rows:
-        feeds = {script, *import_closure(script)}
+        feeds = {script, *import_closure(script, roots=PLAN_IMPORT_ROOTS)}
         for raw in paths:
             p = plain(raw) or raw.strip()
             if not p:
@@ -466,9 +475,8 @@ def private_reads(paths: list[str]) -> list[PrivateRead]:
 
 
 def private_line(paths: list[str]) -> str:
-    """make ready's gate for a full change: "remote: <why>" when a changed path feeds a check step that reads the
-    owner's plan (make ready then runs the plan checks on the Mac, factory/ship_plan.py), else "github: <why>"
-    (GitHub's check covers every other step). The reason names a job the first path really feeds, when one does."""
+    """make ready's gate for a full change: "remote: <why>" (a job the first path really feeds, when one does) when a
+    changed path feeds a plan check, which make ready runs on the Mac (ship_plan.py), else "github: <why>"."""
     try:
         hits = private_reads([p for p in paths if p.strip()])
     except (OSError, ValueError) as err:  # why: a list that cannot be read runs the plan checks, never skips them
