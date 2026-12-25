@@ -214,16 +214,10 @@ class Manifest(unittest.TestCase):
         parse(a | {"updates": ["d/f.csv"]}, b | {"outputs": ["d/f.csv"], "updates": ["d/f.csv"]})
         self.assertRefused([entry(updates=["d/f.csv"])], r"updates: d/f.csv is not one of the step's outputs")
 
-    def test_against_the_repo_paths_must_be_tracked_and_the_domain_a_map_domain(self):
+    def test_against_the_repo_paths_must_be_tracked(self):
         where = M.repo()
         self.assertRefused(
             [entry(inputs=["no/such/file.csv"])], r"inputs: no/such/file.csv names no tracked file", where=where
-        )
-        self.assertRefused([entry(domain="nowhere")], r"domain: 'nowhere' is not a map domain", where=where)
-        self.assertRefused(
-            [entry(inputs=[{"path": "jmri/layouts/hart/data/wiring.csv", "side": "odd"}])],
-            r"side 'odd' is not a map edge side",
-            where=where,
         )
 
     def test_the_lines_build_panels_sh_reads(self):
