@@ -237,7 +237,7 @@ Listed = Callable[[], "frozenset[str] | None"]
 def tree_names(porcelain: str) -> set[str]:
     # why: a worktree is known by its folder's name or its branch's last part (agent/claude/<topic>)
     names = set()
-    for block in porcelain.split("\n\n"):
+    for block in porcelain.split("\n\n")[1:]:
         fields = dict(line.partition(" ")[::2] for line in block.splitlines())
         if "prunable" in fields:
             continue  # why: git lists a worktree whose folder is gone as prunable until it is pruned
