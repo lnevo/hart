@@ -17,7 +17,7 @@
 #   outputs     what the step writes when run without --check
 #   programs    a program other than Python that the step runs, and the files it reads
 #   quiet_inputs  more paths or globs the step reads (tables.xml or the device master read
-#               through hartlib by many scripts, or the files a scanner walks); factory/ci/changed_kind.py reads them. A
+#               through hartlib by many scripts, or the files a scanner walks); manifest.declarations reads them. A
 #               path is in inputs or here, not both. A glob must match a tracked file. A scanner's globs are its
 #               script's own scan list (its SCAN_GLOBS; factory/audit/tests/test_manifest_scans.py keeps the two equal)
 #   reads_all   why the script reads every tracked file: only then may quiet_inputs hold "**/*" (public-text)

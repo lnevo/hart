@@ -18,7 +18,7 @@ test:  ## Unit test folders or files in a heavy slot: make test TESTS="tools/hos
 	@$(if $(strip $(value TESTS)),:,echo 'make test: set TESTS="<tests folder or file> ..."' >&2; exit 2)
 	@$(PY) factory/agent/run_tests.py $(if $(filter 1 yes true,$(value LOCAL)),--local) $(call sh_args,TESTS)
 
-pr-kind:  ## Does this branch need make remote? Prints docs, light (make static and the light checks, no make remote) or full, with the reason
+pr-kind:  ## Does this branch need make remote? Prints docs or full, with the reason
 	@$(PY) factory/ci/changed_kind.py --git
 
 remote:  ## Run a command on the Windows box's WSL (this commit; one origin lacks goes as a git bundle and is refused while files here are uncommitted or untracked): make remote CMD="./factory/check.sh"

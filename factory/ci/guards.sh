@@ -21,7 +21,7 @@
 # fail the run (owner 12-20 Q5; factory/ci/notices.sh).
 set -uo pipefail
 GUARDS=(ruff name-copies data-readers rulings tracked-policy retired-paths docs-index token-contrast action-pins)
-# CHECK_ONLY=<regex> (check.sh's, the light path's) keeps the guards whose name it matches, for both modes.
+# CHECK_ONLY=<regex> (check.sh's) keeps the guards whose name it matches, for both modes.
 if [[ -n "${CHECK_ONLY:-}" ]]; then
   only=()
   for name in "${GUARDS[@]}"; do [[ ! "$name" =~ $CHECK_ONLY ]] || only+=("$name"); done

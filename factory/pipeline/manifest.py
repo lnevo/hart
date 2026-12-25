@@ -33,8 +33,7 @@ panels.toml and then checks them against each other: no file is an output of a s
 (manifest_panels.py) lists it with the two steps and why (writer_problems; #1187 found crew.json with two writers).
 `check` loads them this way.
 
-factory/ci/changed_kind.py reads the manifest through declarations(): each job's step with every path it declares
-(inputs, quiet_inputs, outputs, programs), to say whether a data change is light.
+declarations() gives each job's step with every path it declares (inputs, quiet_inputs, outputs, programs).
 
 The code is in four modules beside this one, which this file imports and re-exports, so a caller loads this file by
 path (under any name; put the module in sys.modules before it runs) and finds every name here: manifest_base.py (the
