@@ -10,7 +10,7 @@ Rules for CPython code under `tools/`, on top of the root [`AGENTS.md`](../AGENT
 - `check_habits.py` ratchets comments; `# why:` marks one that gives a reason the code cannot show. A change adds no comment lines to Python and grows no docstring: the why goes in a test, an ADR or the commit.
 - Avoid: copied helpers, `from None`, `sys.exit` in library code, dates in comments, tests that search source, bare dicts for records, `exec` or `globals()` parts. The background page lists the habits.
 - Fix the cause, not the symptom: a check that fails stays failing until the code or data it checks is right; never loosen a check or add an exclusion to make it pass unless the brief says so.
-- A file over its line limit may not grow against the base commit; new files go under it (`python3 factory/audit/check_py_sizes.py`).
+- A file over its line limit may not grow against the base commit; new files go under it. The limits are 800 lines for `.py` and `.js` files and 500 for `.sh` files.
 
 ## Shared skills plugin
 

@@ -55,9 +55,6 @@ whois:  ## Who owns or reads a path: claims, worktrees and open PRs on it, the p
 	@$(if $(value FILE),:,echo 'make whois: set FILE=<path>' >&2; exit 2)
 	@$(PY) factory/repo/whois.py $(call sh_arg,FILE) $(if $(value OFFLINE),--offline)
 
-trim-score:  ## The repo-trim definition of done (wiki/projects/repo-trim.md): each criterion's value today and its target, from the repo and ~/.cache/hart/trim/t0/
-	@$(PY) factory/audit/trim_score.py
-
 status-preview:  ## The status portal as it will look once branches merge: make status-preview BRANCHES="topic-or-branch-or-PR ..." [OUT=dir]; origin/main with each merged, built to a temp folder (printed); nothing pushed
 	@$(if $(strip $(value BRANCHES)),:,echo 'make status-preview: set BRANCHES="a b"' >&2; exit 2)
 	@$(PY) factory/status/preview.py $(call sh_args,BRANCHES) $(if $(value OUT),--out $(call sh_arg,OUT))
