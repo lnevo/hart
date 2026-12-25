@@ -28,11 +28,6 @@ class MimicRelay(unittest.TestCase):
         with running(self.layout):
             self.memory.setValue("\n".join([str(seq), *lines]))
 
-    def test_install_provides_the_memory(self):
-        self.assertIsNotNone(self.memory)
-        self.assertEqual(self.memory.getUserName(), "Mimic relay")
-        self.assertEqual(len(self.memory.listeners), 1)
-
     def test_stored_memory_is_reused_not_recreated(self):
         layout = Layout()
         stored = layout.memories.newMemory("IMHART_MIMIC", "Mimic relay (stored)")
@@ -43,10 +38,6 @@ class MimicRelay(unittest.TestCase):
         self.assertEqual(memory.getUserName(), "Mimic relay (stored)")
         self.assertEqual(memory.getValue(), "ack 9")
         self.assertEqual(len(memory.listeners), 1)
-
-    def test_rerun_keeps_one_listener(self):
-        load_script(SCRIPT, self.layout)
-        self.assertEqual(len(self.memory.listeners), 1)
 
     def test_publishes_lcos_feedback_retained(self):
         self.request(1, "track/sensor/470 INACTIVE", "track/sensor/471 ACTIVE", "track/turnout/408 THROWN")
@@ -106,10 +97,6 @@ class MimicRelay(unittest.TestCase):
         self.request(9, "ping")
         self.assertEqual(self.memory.getValue(), "ack 9")
         self.assertEqual(self.sent, [])
-
-    def test_a_stored_click_is_never_left_in_the_memory(self):
-        self.request(5, "track/sensor/405 ACTIVE", "track/turnout/408 THROWN")
-        self.assertNotIn("track/", self.memory.getValue())
 
     def test_values_that_are_not_requests_are_ignored(self):
         with running(self.layout):

@@ -163,6 +163,10 @@ class Cli(unittest.TestCase):
         self.assertEqual(self.stale.read_text(encoding="utf-8"), "mast\nold\n")
         self.assertFalse(self.missing.exists())
 
+    def test_check_and_show_do_not_go_together(self):
+        with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+            bsm.main(["--check", "--show"])
+
     def test_a_rule_error_is_exit_2(self):
         def stop(check=False):
             raise bsm.RuleError("the rule names a mast twice: ['Mast 2L']")

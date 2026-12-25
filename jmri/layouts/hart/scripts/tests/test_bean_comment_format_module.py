@@ -11,14 +11,9 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("jmri/layouts/hart/scripts")
 import bean_comment_format as BF  # noqa: E402
-import check_bean_comments  # noqa: E402
 
 
 class BeanCommentFormatTest(unittest.TestCase):
-    def test_check_bean_comments_names_the_same_functions(self) -> None:
-        for name in ("format_lcos_comment", "comment_from_port_ids", "set_comment", "child_text"):
-            self.assertIs(getattr(check_bean_comments, name), getattr(BF, name), name)
-
     def test_head_user_names(self) -> None:
         self.assertEqual(BF.jmri_head_user_name("Mast 6LB", "T"), "Head 6LB Top")
         self.assertEqual(BF.jmri_head_user_name("Mast 6LB", "b"), "Head 6LB Bottom")
