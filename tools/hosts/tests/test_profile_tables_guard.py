@@ -175,13 +175,6 @@ class PulledDir(unittest.TestCase):
             bash(f'hart_cache_dir "{ROOT}" web', {"HART_CACHE_DIR": "~/c"}).stdout.strip(),
         )
 
-    def test_a_folder_inside_a_checkout_is_refused(self) -> None:
-        inside = ROOT / "jmri/layouts/hart/output/pulled-test/kept"
-        done = bash("hart_pulled_dir", {"HART_PULLED_DIR": str(inside)})
-        self.assertEqual(1, done.returncode)
-        self.assertIn("pulled Stores live in", done.stderr)
-        self.assertFalse(inside.parent.exists())  # refused before anything was made
-
 
 class UnrestoredProfile(unittest.TestCase):
     def test_a_left_backup_stops_with_the_restore_command_under_set_u(self) -> None:

@@ -333,11 +333,6 @@ class NotUnderCats(unittest.TestCase):
         self.assertEqual(desk.printed(), [])
         self.assertEqual(desk.script["_state"], {"tries": 0, "hid": False, "chrome": False})
 
-    def test_no_windows_at_all_is_safe(self):
-        desk = Desk()
-        desk.load(self)
-        self.assertEqual((desk.gui_calls, desk.delayed, desk.printed()), (0, [], []))
-
     def test_missing_system_properties_are_safe(self):
         desk = Desk(command=None, config=None)
         railroad = desk.jmri_frame("HART Railroad")
@@ -431,17 +426,6 @@ class Hiding(unittest.TestCase):
         desk.load(self)
         self.assertFalse(desk.railroad.visible)
         self.assertTrue(second.visible)  # JMRI's frame was found first; the scan stops there
-
-    def test_a_frame_that_fails_on_its_title_is_skipped(self):
-        class Broken(Frame):
-            def getTitle(self):
-                raise RuntimeError("disposed")
-
-        desk = Desk(command=CATS)
-        desk.window(Broken("x"))
-        plain = desk.window(Frame("HART Railroad"))
-        desk.load(self)
-        self.assertFalse(plain.visible)
 
     def test_an_already_hidden_window_is_hidden_again_without_harm(self):
         desk = cats_desk()

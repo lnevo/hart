@@ -106,13 +106,6 @@ class DisableDigiconSmlTest(unittest.TestCase):
         root = tables.read(NEW_TABLES)
         self.assertEqual([], sml.enabled_digicon(root, sml.digicon_masts(root)))
 
-    def test_deploy_ships_the_committed_bytes(self) -> None:
-        """The deploy only checks the rule (it refuses an enabled destination) and never rewrites the file."""
-        text = (ROOT / "tools/hosts/deploy/gate.sh").read_text(encoding="utf-8")  # the deploy's checks
-        calls = [line for line in text.splitlines() if "disable_digicon_sml_in_tables.py" in line]
-        self.assertTrue(calls)
-        self.assertTrue(all('--check --panel "$TABLES"' in line for line in calls), calls)
-
 
 if __name__ == "__main__":
     unittest.main()

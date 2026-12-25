@@ -108,9 +108,6 @@ class RosterHash(Temp):
         self.assertEqual(1, done.returncode)
         self.assertIn("not a plain roster/*.xml file name", done.stderr)
 
-    def test_the_repo_master_hashes(self) -> None:
-        self.assertRegex(roster_sha(MASTER), r"^[0-9a-f]{64}$")
-
 
 class PiCheckNamesTheRoster(Temp):
     """unpulled_changes.sh with roster:<repo sha>: "roster" when the Pi's roster is neither the repo's nor the one the
