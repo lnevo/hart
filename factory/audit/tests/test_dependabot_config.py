@@ -18,6 +18,17 @@ def blocks() -> list[str]:
 
 
 class DependabotConfig(unittest.TestCase):
+    def test_ecosystems_weekly_limited_grouped(self):
+        found = blocks()
+        self.assertEqual(len(found), 2)
+        for block in found:
+            self.assertIn("interval: weekly", block)
+            limit = int(re.search(r"open-pull-requests-limit: (\d+)", block).group(1))
+            self.assertLessEqual(limit, 5)
+            group = block.split("groups:")[1]
+            self.assertRegex(group, r"update-types:\s*\n\s*- minor\s*\n\s*- patch")
+            self.assertNotIn("major", group)
+
     def test_torch_family_one_group_first(self):
         pip = next(b for b in blocks() if b.lstrip().startswith("pip"))
         groups = pip.split("groups:")[1]
@@ -30,6 +41,10 @@ class DependabotConfig(unittest.TestCase):
         rest = groups.split("pip-minor-patch:")[1].split("update-types:")[0]
         for name in ("torch", "torchvision", "torchaudio"):
             self.assertRegex(rest, rf"(?m)^          - {name}$", "pip-minor-patch must exclude the torch family")
+
+    def test_directories_kept(self):
+        self.assertIn("- /ops/hart-ops", CONFIG)
+        self.assertRegex(CONFIG, r"(?m)^      - /$")
 
 
 class AutomergeWorkflow(unittest.TestCase):

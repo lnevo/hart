@@ -145,6 +145,18 @@ class Lane(unittest.TestCase):
         self.assertTrue(out["result"][0]["ready"])
         self.assertEqual(1, out["result"][0]["fixed"])
 
+    def test_a_build_works_in_the_harness_worktree_and_makes_one_only_from_the_main_checkout(self) -> None:
+        out = self.run_flow("lane", {}, {"lanes": [self.LANE]})
+        build = out["calls"][0]["prompt"]
+        self.assertIn("work in place there and do not run make wt", build)
+        self.assertIn("make ready renames the worktree-wf_ branch to agent/claude/<your worktree folder>", build)
+        self.assertIn("Only when you start in the main checkout, which is read-only, run make wt TOPIC=p-l99", build)
+        self.assertIn("cd <main checkout>/.claude/worktrees/p-l99 &&", build)
+        self.assertIn("BODY_FILE=<file>. Never merge.", build)
+        self.assertNotIn("TOPIC=p-l99.", build)
+        self.assertIn("Put nothing in front of make ready", build)
+        self.assertIn("make ready takes the session from your environment", build)
+
     def test_the_first_note_logs_the_lane_description_safe_in_double_quotes(self) -> None:
         cases = (
             ({**self.LANE, "title": 'Portal "lane" `data` $HOME \\ check'}, 'WHAT="Portal lane data HOME check"'),
@@ -171,6 +183,11 @@ class Lane(unittest.TestCase):
         (got,) = out["result"]
         self.assertEqual((got["ready"], got["pr"]), (False, None))
         self.assertIn("P-L99 has no description", got["stop"])
+
+    def test_the_progress_note_stays_in_the_worktree(self) -> None:
+        build = self.run_flow("lane", {}, {"lanes": [self.LANE]})["calls"][0]["prompt"]
+        self.assertIn("make orient lists it under your worktree", build)
+        self.assertIn("Do not copy it yourself.", build)
 
     def test_each_round_posts_the_lane_eta_as_minutes_from_now(self) -> None:
         finding = {"file": "factory/agent/x.py", "line": 3, "severity": "important", "summary": "bad", "scenario": "s"}

@@ -20,6 +20,43 @@ from hartlib.layout import tables  # noqa: E402
 from le_build_fixtures import AUDIT, B, anchor_panel  # noqa: E402
 
 
+class FinalReview(unittest.TestCase):
+    """The 2026-11-16 code review's findings on the cut-over build."""
+
+    def test_staging_le_labels_from_its_preferences(self) -> None:
+        own = B.schematic()[0][0][2]["le_labels"]  # preferences.json[staging]: buttons that step, yard columns
+        self.assertEqual(own["extra_steps"], [["Track EH-1", "Track EH-2", "Track EH-3"]])
+        self.assertEqual(own["extra_follow"], [["Track W-1", "Track W-2"]])
+        south = [["S-R", "S-1", "S-2", "S-3", "S-4"]]
+        self.assertEqual(own["name_columns"], south)
+        self.assertNotIn("lamp_columns", own)  # the lamps are parked and off every panel (2026-11-21)
+
+    def test_level_le_labels_from_main_upper_preferences(self) -> None:
+        # preferences.json[main_upper] sets the page and both levels: its flat le_labels reach every band (staging
+        # through the page), and each level's own keys are band-keyed (le_band_labels), as the plugin combines them
+        bands, page = B.schematic()
+        _sheet, le_mod, _core = B.plugin()
+        self.assertEqual(
+            page["le_labels"], {"switch_prefix": "SW-", "switch_size": 12, "station_size": 14, "station_gap": 10}
+        )
+        # a copy of the page, as the build passes it (dict(page, band_align=...)): a band-only key in the flat
+        # le_labels would stop there
+        opts = dict(zip((B.band_key(t) for t, _b, _o in bands), le_mod.le_labels.options(bands, dict(page))))
+        for key in ("Staging", "Main", "Upper"):
+            self.assertEqual((opts[key]["switch_prefix"], opts[key]["switch_size"]), ("SW-", 12), key)
+            # station and CP names at 14, 10 px apart
+            self.assertEqual((opts[key]["station_size"], opts[key]["station_gap"]), (14, 10), key)
+        self.assertEqual((opts["Staging"]["names_last"], opts["Staging"]["block_contents_size"]), (False, 11))
+        for key in ("Main", "Upper"):
+            self.assertEqual((opts[key]["names_last"], opts[key]["block_contents_size"]), (True, 11), key)
+        self.assertEqual((opts["Main"]["numbers_below"], opts["Upper"]["numbers_below"]), (["101"], []))
+        self.assertEqual((opts["Main"]["hidden_names"], opts["Upper"]["hidden_names"]), (["101-103"], []))
+        # every part's icon is optional on every level: the level's parts in devices.csv
+        self.assertIn("Track 227-231", opts["Upper"]["optional_block_contents"])
+        self.assertIn("Track 115-117", opts["Main"]["optional_block_contents"])
+        self.assertIn("Track 11-13", opts["Staging"]["optional_block_contents"])
+
+
 class LoopAndCrossover(unittest.TestCase):
     """The 107 Loop as two blocks, double crossover 225 as four and each main and upper single crossover as two
     (the owner's rule), on appended numbers."""

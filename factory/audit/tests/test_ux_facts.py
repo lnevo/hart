@@ -204,6 +204,9 @@ class Tiers(unittest.TestCase):
         reg = register(facts, sources)
         return ux_facts.judge(reg, {p: ux_facts.read_page(h, p) for p, h in pages.items()}, UX6)
 
+    def test_ux6_rates_each_tier_by_its_toml_weight(self) -> None:
+        self.assertEqual((1.0, 1.0, 0.85, 0.5), (UX6["ICC"], UX6["layout"], UX6["press"], UX6["wikipedia"]))
+
     def test_every_kind_the_register_defines_has_a_tier(self) -> None:
         cols = (ROOT / ux_facts.SOURCES.replace(".csv", ".columns.csv")).read_text(encoding="utf-8")
         row = next(r for r in csv.DictReader(io.StringIO(cols)) if r["column"] == "kind")

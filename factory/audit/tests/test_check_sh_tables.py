@@ -72,6 +72,25 @@ class CheckShTables(unittest.TestCase):
             timeout=30,
         )
 
+    def test_ci_keys_the_schematic_cache_on_the_plugin_pin_and_warms_it_first(self) -> None:
+        """A run restores a cache solved with its own plugin pin before main's latest, and a run whose exact key missed
+        (another pin, or changed builders or data) solves the sheet once (build_panels.sh --check) before check.sh's
+        parallel jobs start: since ADR-037 stage 6 every panels step is one of them."""
+        text = (ROOT / ".github/workflows/check.yml").read_text(encoding="utf-8")
+        self.assertIn("key: schematic-py${{ steps.python.outputs.python-version }}-${{ steps.pin.outputs.pin }}-", text)
+        self.assertIn(
+            "            schematic-py${{ steps.python.outputs.python-version }}-${{ steps.pin.outputs.pin }}-\n            schematic-py${{ steps.python.outputs.python-version }}-\n",
+            text,
+        )
+        # only on the full path and when the exact cache missed: no time added to a run whose key hit, nor to a
+        # docs-only or light run (schematic-warm saves the cache once; each shard restores it and warms on a miss)
+        shard = text[text.index("\n  shard:\n") :]
+        warm = shard.index("name: Warm the schematic cache when its exact key missed")
+        self.assertIn("bash jmri/build/schematic/build_panels.sh --check", shard[warm:])
+        self.assertIn("if: steps.schematic-cache.outputs.cache-hit != 'true'\n", shard[warm:])
+        self.assertLess(warm, shard.index("run: ./factory/check.sh"))
+        self.assertLess(text.index("\n  schematic-warm:\n"), text.index("\n  shard:\n"))
+
     def test_check_sh_turns_on_the_builds_schematic_cache(self) -> None:
         """The folder the builds use (publish_draft.CACHE, loaded under the same HART_CACHE_DIR), made private."""
         self.assertIn("path: .cache/hart/schematic", (ROOT / ".github/workflows/check.yml").read_text(encoding="utf-8"))

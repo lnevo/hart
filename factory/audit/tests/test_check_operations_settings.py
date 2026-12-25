@@ -63,6 +63,9 @@ class OperationsSettings(unittest.TestCase):
     def test_a_missing_file_fails(self):
         self.assertTrue(C.problems(Path("/no/such/Operations.xml")))
 
+    def test_it_reads_the_file_a_deploy_installs(self):
+        self.assertEqual(C.FILES, ("jmri/layouts/hart/operations/Operations.xml",))
+
 
 if __name__ == "__main__":
     unittest.main()
