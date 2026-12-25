@@ -1,15 +1,9 @@
-"""factory/pipeline/timings.py and factory/pipeline/step_timings.sh: the log lines the runners append, the summary made
-from them (medians, skip rate, the steps the manifests no longer name), its bytes, the seed and --check."""
+"""factory/pipeline/step_timings.sh: the log lines the runners append, its log and error files and the mode it reads."""
 
 from __future__ import annotations
 
-import contextlib
 import datetime
-import importlib.util
-import io
-import json
 import os
-import random
 import re
 import subprocess
 import sys
@@ -24,190 +18,12 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
-_spec = importlib.util.spec_from_file_location("pipeline_timings", ROOT / "factory/pipeline/timings.py")
-assert _spec is not None and _spec.loader is not None
-T = importlib.util.module_from_spec(_spec)
-sys.modules["pipeline_timings"] = T  # its dataclasses look the module up by name
-_spec.loader.exec_module(T)
 HELPER = ROOT / "factory/pipeline/step_timings.sh"
+TIME_RE = re.compile(r"(\d{4}-\d{2}-\d{2})T\d{2}:\d{2}:\d{2}Z?")
 
 
 def line(step="hands", secs="4", result="ok", mode="warm", runner="panels", when="2026-11-25T10:00:00Z"):
     return "\t".join((when, runner, step, secs, result, mode))
-
-
-class Parse(unittest.TestCase):
-    def test_a_line_reads_as_a_run(self):
-        self.assertEqual(T.parse_line(line() + "\n"), T.Run("2026-11-25", "panels", "hands", 4.0, "ok", "warm"))
-        self.assertEqual(
-            T.parse_line(line(secs="", mode="", result="failed", runner="check")),
-            T.Run("2026-11-25", "check", "hands", None, "failed", ""),
-        )
-
-    def test_a_make_static_row_reads_as_a_run_and_is_progress_only(self):
-        row = line(step="run", secs="30", mode="", runner="static") + "\t/tmp/wt"
-        self.assertEqual(T.parse_line(row), T.Run("2026-11-25", "static", "run", 30.0, "ok", ""))
-        self.assertIn("static", T.PROGRESS_ONLY)
-
-    def test_a_line_with_the_worktree_column_reads_as_the_same_run(self):
-        self.assertEqual(T.parse_line(line() + "\trepo-trim-f2\n"), T.parse_line(line()))
-        self.assertEqual(T.parse_line(line() + "\t"), T.parse_line(line()))
-
-    def test_a_line_with_the_via_column_reads_as_the_same_run(self):
-        self.assertEqual(T.parse_line(line() + "\trepo-trim-f2\tready\n"), T.parse_line(line()))
-
-    def test_bad_lines_are_counted_not_read(self):
-        bad = [
-            line(runner="make"),
-            line(result="passed"),
-            line(mode="hot"),
-            line(secs="x"),
-            line(secs="-1"),
-            line(step="Has Space"),
-            line(step="/Users/me/x"),
-            line(when="yesterday"),
-            "a\tb",
-            line() + "\tworktree\tready\textra",
-        ]
-        runs, n = T.parse_log("\n".join([line(), "", *bad, line(step="cats")]) + "\n")
-        self.assertEqual(([r.step for r in runs], n), (["hands", "cats"], len(bad)))
-
-
-class Summarize(unittest.TestCase):
-    def runs(self, *lines):
-        return T.parse_log("\n".join(lines))[0]
-
-    def test_medians_per_mode_from_ok_runs_only(self):
-        runs = self.runs(
-            line(secs="4"),
-            line(secs="6"),
-            line(secs="100"),
-            line(secs="9", result="failed"),
-            line(secs="0", result="skipped"),
-            line(secs="30", mode="cold"),
-            line(secs="41", mode="cold"),
-            line(secs="7", mode=""),
-        )
-        s = T.summarize(runs)["steps"]["panels:hands"]
-        self.assertEqual((s["warm_s"], s["cold_s"], s["runs"]), (6.0, 35.5, 8))
-
-    def test_no_run_in_a_mode_is_null(self):
-        s = T.summarize(self.runs(line(mode="cold", secs="3.14159")))["steps"]["panels:hands"]
-        self.assertEqual((s["warm_s"], s["cold_s"]), (None, 3.1))
-
-    def test_skip_rate_and_last_day(self):
-        runs = self.runs(line(result="skipped", when="2026-11-26T01:00:00Z"), line(), line(result="skipped"))
-        s = T.summarize(runs)["steps"]["panels:hands"]
-        self.assertEqual((s["skip_rate"], s["last"]), (0.67, "2026-11-26"))
-
-    def test_runners_are_kept_apart_and_unknown_steps_left_out(self):
-        runs = self.runs(
-            line(), line(runner="check", step="panels-hands", when="2026-11-24T00:00:00Z"), line(step="gone")
-        )
-        out = T.summarize(runs, known={"panels:hands", "check:panels-hands"})
-        self.assertEqual(sorted(out["steps"]), ["check:panels-hands", "panels:hands"])
-        self.assertEqual((out["updated"], out["source"]), ("2026-11-25", "step-timings log"))
-
-    def test_same_runs_in_any_order_give_the_same_bytes(self):
-        lines = [
-            line(step=s, secs=str(i), mode=m, when=f"2026-11-2{i % 6}T00:00:00Z")
-            for i, (s, m) in enumerate([(s, m) for s in ("a", "b", "c") for m in ("warm", "cold")] * 3)
-        ]
-        first = T.render(T.summarize(self.runs(*lines)))
-        random.Random(1).shuffle(lines)
-        self.assertEqual(T.render(T.summarize(self.runs(*lines))), first)
-        self.assertEqual(list(json.loads(first)), ["source", "steps", "updated"])  # sorted keys
-
-    def test_the_summary_holds_no_path_or_name_beyond_steps(self):
-        text = T.render(T.summarize(self.runs(line(), line(runner="check", step="ruff"))))
-        self.assertNotIn("/", text.replace('"source": "step-timings log"', ""))
-
-
-class Seed(unittest.TestCase):
-    def test_the_seed_is_the_timed_cold_rebuild_and_names_real_steps(self):
-        s = T.seed()
-        self.assertEqual(
-            {k: v["cold_s"] for k, v in s["steps"].items()},
-            {
-                "panels:plan-lengths": 37.0,
-                "panels:schematic": 38.0,
-                "panels:sml-current": 343.0,
-                "panels:cats": 4.0,
-                "panels:tables": 2.0,
-            },
-        )
-        self.assertTrue(all(v["warm_s"] is None and v["runs"] == 1 for v in s["steps"].values()))
-        self.assertEqual(T.unknown_steps(s, T.known_steps()), [])
-
-    def test_summarize_seeds_only_when_there_is_no_summary(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            log, out = Path(tmp) / "log.tsv", Path(tmp) / "t.json"
-            log.write_text("", encoding="utf-8")
-            with contextlib.redirect_stdout(io.StringIO()):
-                self.assertEqual(T.main(["summarize", "--log", str(log), "--out", str(out)]), 0)
-                self.assertEqual(json.loads(out.read_text())["source"], "efficiency-plan.md")
-                out.write_text("{}\n", encoding="utf-8")
-                T.main(["summarize", "--log", str(log), "--out", str(out)])
-                self.assertEqual(out.read_text(), "{}\n")  # an empty log keeps what is there
-                log.write_text(line(step="schematic") + "\n", encoding="utf-8")
-                T.main(["summarize", "--log", str(log), "--out", str(out)])
-                self.assertEqual(list(json.loads(out.read_text())["steps"]), ["panels:schematic"])
-                kept = out.read_text()
-                log.write_text(line(step="renamed-away") + "\n", encoding="utf-8")
-                T.main(["summarize", "--log", str(log), "--out", str(out)])
-            self.assertEqual(out.read_text(), kept)  # no run of a manifest step: kept, as for an empty log
-
-
-class Check(unittest.TestCase):
-    def run_check(self, summary):
-        with tempfile.TemporaryDirectory() as tmp:
-            out = Path(tmp) / "t.json"
-            out.write_text(json.dumps(summary), encoding="utf-8")
-            err = io.StringIO()
-            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
-                return T.main(["--check", "--out", str(out)]), err.getvalue()
-
-    def test_known_steps_follow_both_manifests(self):
-        known = T.known_steps()
-        self.assertTrue({"panels:sml-current", "check:ruff", "check:panels-schematic"} <= known)
-        self.assertNotIn("check:panels", known)  # the panels step runs as one job per panels step
-
-    def test_known_from_expands_the_step_that_runs_make_panels(self):
-        known = T.known_from(
-            [{"name": "ruff", "cmd": ["python3", "x"]}, {"name": "panels", "cmd": ["bash", "p"]}],
-            [{"name": "hands"}],
-            lambda cmd: cmd[:1] == ["bash"],
-            "panels-",
-        )
-        self.assertEqual(known, {"panels:hands", "check:ruff", "check:panels-hands"})
-
-    def test_a_docs_only_step_also_runs_as_runner_docs_apart_from_check(self):
-        known = T.known_from(
-            [{"name": "docs-index", "cmd": ["python3", "x"], "docs_only": True}], [], lambda c: False, ""
-        )
-        self.assertEqual(known, {"check:docs-index", "docs:docs-index"})
-        self.assertIn("docs:docs-index", T.known_steps())
-        s = T.summarize(
-            T.parse_log(
-                "\n".join([line(runner="docs", step="docs-index", secs="2"), line(runner="check", step="docs-index")])
-            )[0]
-        )["steps"]
-        self.assertEqual((s["docs:docs-index"]["warm_s"], s["check:docs-index"]["warm_s"]), (2.0, 4.0))
-
-    def test_a_step_no_manifest_names_fails(self):
-        entry = {"runner": "panels", "step": "renamed-away"}
-        rc, err = self.run_check({"steps": {"panels:renamed-away": entry}})
-        self.assertEqual(rc, 1)
-        self.assertIn("panels:renamed-away: no such step", err)
-
-    def test_a_key_that_does_not_match_its_entry_fails(self):
-        rc, err = self.run_check({"steps": {"panels:cats": {"runner": "check", "step": "cats"}}})
-        self.assertEqual(rc, 1)
-        self.assertIn("do not match", err)
-
-    def test_the_committed_summary_passes(self):
-        with contextlib.redirect_stdout(io.StringIO()):
-            self.assertEqual(T.main(["--check"]), 0)
 
 
 class Shell(unittest.TestCase):
@@ -229,11 +45,9 @@ class Shell(unittest.TestCase):
             )
             self.assertEqual(r.returncode, 0, r.stderr)
             text = log.read_text(encoding="utf-8")
-            runs, bad = T.parse_log(text)
-        self.assertEqual(bad, 0)
         self.assertEqual(
-            [(r.runner, r.step, r.seconds, r.result, r.mode) for r in runs],
-            [("panels", "hands", 3.0, "ok", "warm"), ("check", "ruff", None, "failed", "")],
+            [tuple(row.split("\t")[1:6]) for row in text.splitlines()],
+            [("panels", "hands", "3", "ok", "warm"), ("check", "ruff", "", "failed", "")],
         )
         self.assertEqual([ROOT.name] * 2, [row.split("\t")[6] for row in text.splitlines()])
 
@@ -247,12 +61,10 @@ class Shell(unittest.TestCase):
             )
             self.assertEqual(r.returncode, 0, r.stderr)
             text = log.read_text(encoding="utf-8")
-            runs, bad = T.parse_log(text)
         rows = [row.split("\t") for row in text.splitlines()]
         self.assertEqual(
             [(len(c), c[7], c[10]) for c in rows], [(11, "", "host=windows"), (11, "static", "host=windows")]
         )
-        self.assertEqual((len(runs), bad), (2, 0))
 
     def test_an_unknown_host_ends_the_line_at_via_as_before(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -313,12 +125,15 @@ class Shell(unittest.TestCase):
                 HART_CACHE_DIR=f"{tmp}/cache",
             )
             self.assertEqual((r.returncode, r.stderr), (0, ""))
-            runs, _ = T.parse_log((Path(tmp) / "logs/t.tsv").read_text(encoding="utf-8"))
+            text = (Path(tmp) / "logs/t.tsv").read_text(encoding="utf-8")
+            hartlib.root.use("factory/agent")
+            import run_progress
+
             with mock.patch.dict(os.environ, {"HART_STEP_TIMINGS_LOG": "  ~/logs/t.tsv ", "HOME": tmp}):
-                self.assertEqual(T.default_log(), Path(tmp) / "logs/t.tsv")
+                self.assertEqual(run_progress.store(), Path(tmp) / "logs/t.tsv")
             with mock.patch.dict(os.environ, {"HART_STEP_TIMINGS_LOG": "   "}):
-                self.assertIsNone(T.default_log())
-        self.assertEqual([r.step for r in runs], ["hands"])
+                self.assertIsNone(run_progress.store())
+        self.assertEqual([row.split("\t")[2] for row in text.splitlines()], ["hands"])
 
     def test_check_sh_jobs_are_read_from_its_job_files(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -336,15 +151,15 @@ class Shell(unittest.TestCase):
             )
             self.assertEqual(r.returncode, 0, r.stderr)
             text = log.read_text(encoding="utf-8")
-            runs, bad = T.parse_log(text)
-        self.assertEqual({ln.split("\t")[7] for ln in text.splitlines()}, {"check.sh"})
-        self.assertEqual((bad, len({r.day for r in runs})), (0, 1))
+        rows = [ln.split("\t") for ln in text.splitlines()]
+        self.assertEqual({c[7] for c in rows}, {"check.sh"})
+        self.assertEqual(len({c[0][:10] for c in rows}), 1)
         self.assertEqual(
-            [(r.step, r.seconds, r.result, r.mode) for r in runs],
+            [tuple(c[2:6]) for c in rows],
             [
-                ("mypy", 12.0, "ok", "cold"),
-                ("panels-cats", 3.0, "failed", "cold"),
-                ("layout-docs", 2.0, "skipped", "cold"),
+                ("mypy", "12", "ok", "cold"),
+                ("panels-cats", "3", "failed", "cold"),
+                ("layout-docs", "2", "skipped", "cold"),
             ],
         )
 
@@ -378,7 +193,7 @@ class Shell(unittest.TestCase):
                         lines = err.read_text(encoding="utf-8").splitlines()
                         self.assertEqual(len(lines), 1, lines)  # once per run, not once per job
                         when, runner, what = lines[0].split("\t")
-                        self.assertRegex(when, T.TIME_RE)
+                        self.assertRegex(when, TIME_RE)
                         self.assertEqual(runner, "check")
                         self.assertIn(said, what)
             finally:
@@ -490,7 +305,7 @@ class Shell(unittest.TestCase):
             with mock.patch.dict(os.environ, {"HART_CACHE_DIR": str(cache)}):
                 os.environ.pop("HART_STEP_TIMINGS_LOG", None)
                 want = timing_rows.paths.main_checkout() / ".cache/hart/step-timings.tsv"
-                self.assertEqual((run_progress.store(), T.default_log()), (want, want))
+                self.assertEqual(run_progress.store(), want)
                 self.assertEqual(timing_rows.paths.timings_log(wt), home / "step-timings.tsv")
 
     def test_the_mode_is_the_real_schematic_cache_of_the_checkout(self):

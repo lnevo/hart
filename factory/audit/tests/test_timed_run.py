@@ -32,7 +32,7 @@ class TimedRun(unittest.TestCase):
         self.log = self.dir / "log.tsv"
 
     def fill(self, base: Path, *checks: str) -> Path:
-        # why: each check's cache file as check_habits.py and check_boundaries.py save it, so a key that drifts from
+        # why: each check's cache file as check_boundaries.py saves it, so a key that drifts from
         # why: scan_cache.ScanCache fails here
         for name in checks:
             cache = scan_cache.ScanCache(name, ROOT / f"factory/audit/check_{name}.py", folder=base / f"scan-{name}")
@@ -54,7 +54,7 @@ class TimedRun(unittest.TestCase):
         )
 
     def test_a_run_adds_one_row_with_its_mode_and_passes_the_exit_code(self) -> None:
-        full = self.fill(self.dir / "cache", "habits", "boundaries")
+        full = self.fill(self.dir / "cache", "boundaries")
         self.assertEqual(self.run_script(sys.executable, "-c", "pass", cache=str(full)).returncode, 0)
         self.assertEqual(self.run_script(sys.executable, "-c", "raise SystemExit(3)").returncode, 3)
         rows = [line.split("\t") for line in self.log.read_text(encoding="utf-8").splitlines()]
@@ -101,7 +101,7 @@ class TimedRun(unittest.TestCase):
         self.assertEqual(self.mode(self.dir / "none"), "warm")
 
     def test_the_command_gets_the_rows_mode_for_its_step_rows(self) -> None:
-        full = self.fill(self.dir / "cache", "habits", "boundaries")
+        full = self.fill(self.dir / "cache", "boundaries")
         show = "import os; print(os.environ['HART_RUN_MODE'])"
         self.assertEqual(self.run_script(sys.executable, "-c", show, cache=str(full)).stdout.strip(), "warm")
 

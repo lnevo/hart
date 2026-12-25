@@ -66,7 +66,7 @@ label = "ratchet_base.py"
 kind = "generator"
 status = "live"
 path = "factory/audit/ratchet_base.py"
-desc = "The base commit the ratchets measure against (CHECK_BASE, else the merge base with origin/main, else exit 2), base file text and rename sources, and the count rule; check_habits, check_mypy, check_agent_docs, check_rulings and check_hand_tables import it."
+desc = "The base commit the ratchets measure against (CHECK_BASE, else the merge base with origin/main, else exit 2), base file text and rename sources, and the count rule; check_mypy, check_agent_docs, check_rulings and check_hand_tables import it."
 links = [
   { to = "factory/check.sh", label = "imported by the ratchets", side = "check" },
   { to = "factory/repo/retired_keys.py", label = "imported" },
@@ -78,9 +78,8 @@ label = "scan_cache.py"
 kind = "generator"
 status = "live"
 path = "factory/audit/scan_cache.py"
-desc = "The per-file result cache of check_habits and check_boundaries: entries keyed by file content, in a file named by a hash of the check's source and the Python version, under the build cache dir (HART_CACHE_DIR honoured); a changed rule starts empty."
+desc = "The per-file result cache of check_boundaries: entries keyed by file content, in a file named by a hash of the check's source and the Python version, under the build cache dir (HART_CACHE_DIR honoured); a changed rule starts empty."
 links = [
-  { to = "factory/audit/check_habits.py", label = "imported" },
   { to = "factory/audit/check_boundaries.py", label = "imported" },
 ]
 
@@ -238,7 +237,6 @@ links = [
   { to = "factory/ci/changed_kind.py", label = "what each check reads" },
   { to = "factory/ci/docs_checks.sh", label = "docs_only steps" },
   { to = "factory/ci/guards.sh", label = "the guards' lines" },
-  { to = "factory/pipeline/timings.py", label = "step names" },
   { to = "factory/repo/whois.py", label = "steps that read a path" },
 ]
 
@@ -252,7 +250,6 @@ desc = "The panels manifest (ADR-037 stage 5): one [[step]] per make panels step
 links = [
   { to = "factory/pipeline/manifest.py", label = "loads" },
   { to = "factory/pipeline/manifest_panels.py", label = "reads" },
-  { to = "factory/pipeline/timings.py", label = "step names" },
   { to = "factory/pipeline/snapshot_outputs.py", label = "outputs to keep" },
 ]
 
@@ -482,28 +479,7 @@ status = "live"
 domain = "factory"
 path = ""
 desc = "The local step-timings log in the shared cache (gitignored): one line per make panels, check.sh, guard or docs check step run."
-links = [
-  { to = "factory/pipeline/timings.py", label = "reads" },
-]
-
-[[node]]
-id = "factory/pipeline/timings.py"
-label = "timings.py"
-kind = "generator"
-status = "live"
-path = "factory/pipeline/timings.py"
-desc = "make timings: summarizes the step-timings log into timings.json (median warm and cold seconds, skip rate, last run per step); --check fails on a step the manifests no longer name."
-links = [
-  { to = "docs/pipeline-map/timings.json", label = "make timings" },
-]
-
-[[node]]
-id = "docs/pipeline-map/timings.json"
-label = "timings.json"
-kind = "output"
-status = "live"
-path = "docs/pipeline-map/timings.json"
-desc = "Step timings for the pipeline map: per step, runs, median warm and cold seconds, skip rate and last run day; step names and numbers only. Written by make timings."
+links = []
 
 [[node]]
 id = "factory/pipeline/snapshot_outputs.py"
@@ -1713,7 +1689,7 @@ label = "run_progress.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/run_progress.py"
-desc = "Progress lines for long runs (repo-trim lane P1): make ready's step N of M, make test's tests run of the total, each with percent done and an ETA from the median past seconds in the step-timings log, under runners ready and unit (ETA unknown with no past run). It appends each finished step's seconds to that log; timings.py's summary leaves those runners out."
+desc = "Progress lines for long runs (repo-trim lane P1): make ready's step N of M, make test's tests run of the total, each with percent done and an ETA from the median past seconds in the step-timings log, under runners ready and unit (ETA unknown with no past run). It appends each finished step's seconds to that log."
 links = [
   { to = "factory/pipeline/timing_rows.py", label = "row writer" },
 ]
@@ -1829,16 +1805,6 @@ path = "docs/report-cards/scores.json"
 desc = "Every report card score by category, the unscored cards and the earlier wave dashboards; hand-kept by the dashboard skill, shown on the status portal's Home and Work pages."
 links = [
   { to = "factory/status/build.py", label = "cards.json" },
-]
-
-[[node]]
-id = "factory/audit/check_habits.py"
-label = "check_habits.py"
-kind = "generator"
-status = "live"
-path = "factory/audit/check_habits.py"
-desc = "Counts seven code habits and the comments of each tracked .py file; run by hand it fails when a count rose against the base commit. Not a CI or make ready step (D1222-21ac): the code card reads its counts and imported stems, tests_held.py and lint_ratchet.py its file scope."
-links = [
 ]
 
 [[node]]

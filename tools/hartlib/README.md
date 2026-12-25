@@ -26,7 +26,7 @@ They walk up from the script, so moving a script to another folder needs no edit
 a checkout the script stops with `no tools/hartlib/src above <script>`.
 
 The repo root and other folders come from `hartlib.root`, not from counting parent folders
-or editing `sys.path` (`check_habits.py` counts both as `root-climb` and `path-edit`):
+or editing `sys.path`:
 
 ```python
 from hartlib.root import REPO_ROOT, use  # noqa: E402

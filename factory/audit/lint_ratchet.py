@@ -11,7 +11,6 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-import check_habits
 import python_scope
 import ratchet_base
 
@@ -26,6 +25,7 @@ FIXES = {
     "S110": "except that passes: handle or re-raise the error",
 }
 TIMEOUT = 120
+EXCLUDED = ("archive/", "external/", "reference/", "tools/cats/src-repo/")
 
 
 class LintError(Exception):
@@ -47,7 +47,9 @@ class Rise:
 
 
 def graded(path: str) -> bool:
-    return check_habits.in_scope(path) and not check_habits.is_test(path)
+    name = path.rsplit("/", 1)[-1]
+    is_test = name.startswith("test_") or "/tests/" in f"/{path}"
+    return path.endswith(".py") and not path.startswith(EXCLUDED) and not is_test
 
 
 def lintable(text: str) -> bool:

@@ -79,7 +79,6 @@ unit-guards test_check_docs_only	6
 unit-guards test_check_docs_only_declarations	8
 unit-guards test_check_fleet_gallery	0
 unit-guards test_check_goal_lines	0
-unit-guards test_check_habits	1
 unit-guards test_check_hartlib_not_installed	0
 unit-guards test_check_json	0
 unit-guards test_check_json_rules	0
@@ -275,7 +274,6 @@ unit-guards test_tab_names	0
 unit-guards test_tab_title	0
 unit-guards test_takeover_ship	2
 unit-guards test_test_classes	1
-unit-guards test_tests_held	0
 unit-guards test_timed_run	2
 unit-guards test_timing_rows	0
 unit-guards test_panels_job	0

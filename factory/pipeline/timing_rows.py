@@ -44,7 +44,7 @@ def cpu_since(before: float | None) -> float | None:
 
 
 def slug(name: str) -> str:
-    # why: timings.py reads a step name only as [a-z0-9][a-z0-9-]*
+    # why: a step name in the log is [a-z0-9][a-z0-9-]*
     return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "step"
 
 
