@@ -896,7 +896,7 @@ label = "lanes.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/lanes.py"
-desc = "Project lanes from the PRs whose body starts 'Lane <id> of <slug>' (open = draft, in review, merged, with PR numbers) plus lanes that worktree or lane events of the last day start; the lead is the newer of the page's Lead line and the last coordinator event. Warns, for active projects, on open lanes with no coordinator, a coordinator whose Claude Code session (~/.claude/sessions, matched by the session id its takeover event logs, else by name) is not running, and a running lane with no ETA; project_idle.py adds the close-project warning for these and for in progress and watching pages. make takeover (tab title '<slug> lead' by tab_title.py; Lead line in place in a worktree, or from the main checkout by takeover_ship.py's background job; coordinator event, Next list, open lane PRs), make note (one ETA note per lane), and make note (the PROJECT check, a slug with a page in wiki/projects/, and ETA=+Nm resolved to a time). The one ETA reader (eta_at: HH:MM is its first time from an hour before the note on, 'Thu 14:00' the first such weekday, a date and time as given) and open_etas: each project's ETAs from the notes of the last day, a lane's ended by a merge or lane-done event naming it (a 'merged #N' note alone does not: the reconciler's lane event follows), or merged_lanes (every PR with its Lane line merged, by mergedAt or a merge event, and no ETA note since; from ~/.cache/hart/lanes/prs.json, which lanes.py status and make takeover write after each PR read); a project shows its own ETA while ahead, else its latest open lane ETA."
+desc = "Project lanes from the PRs whose body starts 'Lane <id> of <slug>' (open = draft, in review, merged, with PR numbers) plus lanes that worktree or lane events of the last day start; the lead is the newer of the page's Lead line and the last coordinator event. Warns, for active projects, on open lanes with no coordinator, a coordinator whose Claude Code session (~/.claude/sessions, matched by the session id its takeover event logs, else by name) is not running, and a running lane with no ETA; project_idle.py adds the close-project warning for these and for in progress and watching pages. make takeover (tab title '<slug> lead' by tab_title.py; Lead line in place in a worktree; coordinator event, Next list, open lane PRs), make note (one ETA note per lane), and make note (the PROJECT check, a slug with a page in wiki/projects/, and ETA=+Nm resolved to a time). The one ETA reader (eta_at: HH:MM is its first time from an hour before the note on, 'Thu 14:00' the first such weekday, a date and time as given) and open_etas: each project's ETAs from the notes of the last day, a lane's ended by a merge or lane-done event naming it (a 'merged #N' note alone does not: the reconciler's lane event follows), or merged_lanes (every PR with its Lane line merged, by mergedAt or a merge event, and no ETA note since; from ~/.cache/hart/lanes/prs.json, which lanes.py status and make takeover write after each PR read); a project shows its own ETA while ahead, else its latest open lane ETA."
 links = [
   { to = "factory/agent/events.py", label = "coordinator and note events" },
   { to = "factory/agent/project_idle.py", label = "open pages, close warnings" },
@@ -924,10 +924,9 @@ label = "lead_takeover.py"
 kind = "generator"
 status = "live"
 path = "factory/agent/lead_takeover.py"
-desc = "make takeover: checks the session name and the page's Status, logs the coordinator event, then writes the Lead line in the page (and wiki/home.md's Active projects line) in a worktree, or from the main checkout starts takeover_ship.py's job; prints the page's Next list and the lane PRs still open."
+desc = "make takeover: checks the session name and the page's Status, logs the coordinator event, then writes the Lead line in the page (and wiki/home.md's Active projects line) in a worktree (from the main checkout it says to run make wt first); prints the page's Next list and the lane PRs still open."
 links = [
   { to = "factory/agent/lanes.py", label = "imported by (make takeover)" },
-  { to = "factory/agent/takeover_ship.py", label = "starts from the main checkout" },
   { to = "factory/agent/events.py", label = "coordinator event" },
 ]
 
@@ -1051,28 +1050,6 @@ desc = "make close-project PROJECT=<slug>, in a worktree (lane S-L17): sets the 
 links = [
   { to = "factory/agent/events.py", label = "project done event" },
   { to = "factory/agent/lanes.py", label = "open_etas ends the ETAs" },
-]
-
-[[node]]
-id = "factory/agent/takeover_ship.py"
-label = "takeover_ship.py"
-kind = "generator"
-status = "live"
-path = "factory/agent/takeover_ship.py"
-desc = "make takeover's ship step, retired: start() returns the line 'page line of <slug>: not shipped from the main checkout; retired: use make ready and make highball from the worktree', and `takeover_ship.py run` prints the same and exits 2. The Lead line is shipped from a worktree with make ready (factory/ship.py) and make highball. The subagent guard refuses make takeover, lanes.py takeover and this script to subagents."
-links = [
-  { to = "factory/agent/worktrees.py", label = "new worktree" },
-  { to = "factory/agent/takeover_resync.py", label = "merges main, keeps the line" },
-]
-
-[[node]]
-id = "factory/agent/takeover_resync.py"
-label = "takeover_resync.py"
-kind = "generator"
-status = "live"
-path = "factory/agent/takeover_resync.py"
-desc = "The takeover branch's resync step, retired with takeover_ship.py's ship step: it prints takeover_ship.RETIRED and exits 2."
-links = [
 ]
 
 [[node]]
@@ -2105,7 +2082,7 @@ label = "close_rules.py"
 kind = "generator"
 status = "live"
 path = "factory/status/close_rules.py"
-desc = "The portal states that close by rule (ux-eight lane U-L13), applied by work.py: a done project drops its Lead and ETA and closes each lane with no open PR; a paused project pauses them; a project with no lanes carries what it waits on (the page's first prose sentence that says waits on, else its Status note, else its first Next item); a Takeover-<stamp> lane id (takeover_ship.py's Lane line) is no lane row; open Dependabot PRs wait for the next Monday 09:00 batch (waves.py makes their weekly lanes); the open PRs no lane lists go in work.json's unowned list, shown as their own group on the work page."
+desc = "The portal states that close by rule (ux-eight lane U-L13), applied by work.py: a done project drops its Lead and ETA and closes each lane with no open PR; a paused project pauses them; a project with no lanes carries what it waits on (the page's first prose sentence that says waits on, else its Status note, else its first Next item); a Takeover-<stamp> lane id (the Lane line of an old takeover PR) is no lane row; open Dependabot PRs wait for the next Monday 09:00 batch (waves.py makes their weekly lanes); the open PRs no lane lists go in work.json's unowned list, shown as their own group on the work page."
 links = [
 ]
 
