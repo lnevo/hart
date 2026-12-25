@@ -1,17 +1,14 @@
 #!/usr/bin/env hart-python
-"""Say whether a change needs the full checks, the light checks (factory/ci/light_checks.sh) or only the quick docs
-checks (factory/ci/docs_checks.sh).
+"""Say whether a change needs the full checks or only the quick docs checks (factory/ci/docs_checks.sh).
 
     git diff -z --name-only A B | changed_kind.py -z [--compare A] [--why]
-                                      print "docs", "light" or "full" for the paths on stdin (CI; -z: NUL-separated,
-                                      as git prints a name outside printable ASCII unquoted only with -z); --why
-                                      prints the verdict with its reason; --compare is the ref the changed files are
-                                      compared with (accepted; no rule reads it now)
+                                      print "docs" or "full" for the paths on stdin (CI; -z: NUL-separated, as git
+                                      prints a name outside printable ASCII unquoted only with -z); --why prints the
+                                      verdict with its reason; --compare is the ref the changed files are compared
+                                      with (accepted; no rule reads it now)
     changed_kind.py --git [--base origin/main]
                                       the same for this checkout's changes (factory/check.sh, make pr-kind): print
-                                      "docs: <why>", "light: <why>", "full: <why>" or "unknown: <why>"
-    changed_kind.py --jobs (--git [--base B] | --compare A)
-                                      the check.sh jobs a light change runs, one per line; exit 1 when it is not light
+                                      "docs: <why>", "full: <why>" or "unknown: <why>"
     changed_kind.py --private (--git [--base B] | [-z] < paths)
                                       make ready's gate for a full change: "remote: <why>" when a changed path feeds
                                       a check step that reads the owner's plan (PLAN_READERS, PLAN_TESTS; make
@@ -19,16 +16,8 @@ checks (factory/ci/docs_checks.sh).
 
 "docs" only when every path is prose that the quick docs checks cover: Markdown outside the agent rules (CLAUDE.md
 and the folders' AGENTS.md; the root AGENTS.md is docs, ROOT_AGENTS) and the generated map folder, and under .claude/
-only the skills' and subagents' (CLAUDE_DOCS). "light"
-when every path is docs, or a data file that no code, host or full-only test depends on (light_problem says each
-rule), so make static, the static checks that read it and the quick docs checks cover it. Anything else, and an
-empty list, is "full". The paths are
+only the skills' and subagents' (CLAUDE_DOCS). Anything else, and an empty list, is "full". The paths are
 repo-relative with "/" separators (git diff --name-only).
-
-Which checks read a data file comes from the declarations, never a list here: each check.sh job's step in
-factory/pipeline/checks.toml and panels.toml (inputs, quiet_inputs, outputs, programs; manifest.declarations) and the
-unit jobs' declarations in factory/ci/unit_decls.py (BY_KIND, EXTRA: unit_decls.declared). A path those cannot settle
-is full, with the reason.
 
 With --git the paths are the branch against its merge base with --base, plus uncommitted and untracked files, read
 the way the portal job reads them (factory/audit/portal_inputs.changed_files). "unknown" means git could not say what
@@ -68,17 +57,6 @@ GENERATED = ("docs/pipeline-map/",)
 # declare them (factory/ci/unit_decls.py AGENT_DOCS) and the docs path runs those (factory/ci/docs_unit_tests.py).
 # Every other file under .claude/ (hooks, settings, commands) is code or agent rules.
 CLAUDE_DOCS = (".claude/skills/", ".claude/agents/")
-# Code, for the light rule: the suffixes of programs, configuration and JMRI or CATS files, and the folders whose every
-# file is code or rules (the JMRI and CATS trees, CI, git hooks, the agent rules). check.sh and checks.toml are .sh
-# and .toml files.
-CODE_SUFFIXES = (".py", ".js", ".mjs", ".sh", ".ps1", ".php", ".toml", ".xml", ".mk")
-CODE_PREFIXES = ("jmri/", "cats/", ".github/", ".githooks/", ".claude/")
-CODE_FILES = {"Makefile"}
-# Data files a light change may hold; any other suffix (a page, an image, a binary) is full.
-DATA_SUFFIXES = (".json", ".csv", ".tsv", ".txt", ".md")
-LIVE_PATHS = "tools/hosts/live_paths.txt"
-# A pattern from the repo root's "**" matches files anywhere (a scanner's scan list), so it declares no file.
-CATCH_ALL = "**"
 # The files that say what every check step runs: a change to one can change what a private-reading step does.
 STEP_FILES = ("factory/pipeline/checks.toml", "factory/pipeline/panels.toml", "factory/check.sh")
 PLAN = "ext:anyrail-plan"
@@ -113,46 +91,22 @@ PLAN_IMPORT_ROOTS = (
     "www/scripts",
 )
 
-Kind = Literal["docs", "light", "full"]
+Kind = Literal["docs", "full"]
 
 
 @dataclass(frozen=True)
 class Verdict:
     kind: Kind
     why: str
-    jobs: tuple[str, ...] = ()  # light: the check.sh jobs to run, make static's first
 
     @property
     def line(self) -> str:
-        """The verdict with its reason: "docs: ...", "light: ..." or "full: ..."."""
+        """The verdict with its reason: "docs: ..." or "full: ..."."""
         return f"{self.kind}: {self.why}"
-
-
-class JobDecl(NamedTuple):
-    """A check.sh manifest job as the light rule reads it."""
-
-    patterns: tuple[str, ...]  # its declared inputs, quiet inputs, outputs and programs
-    on_light_path: bool  # in the static group or on the docs-only path
-    outputs: tuple[str, ...] = ()
 
 
 class Units(NamedTuple):
     units: dict[str, tuple[str, ...]]
-    covers: Callable[[str, str], bool]
-
-
-@dataclass
-class Declarations:
-    """What the light rule reads, loaded once: check.sh's manifest jobs, the unit jobs' stamp declarations and the
-    paths the deploy ships."""
-
-    jobs: dict[str, JobDecl]
-    static: tuple[str, ...]  # make static's jobs: the static group less the panels-* jobs
-    units: dict[str, tuple[str, ...]]
-    live: tuple[str, ...]
-    # manifest.covers(pattern, path): a declared path or glob. The unit jobs' stamp declarations are matched by it
-    # too: on a plain path (plain()) it agrees with docs_unit_tests.glob_match, which a test checks on every
-    # declared pattern
     covers: Callable[[str, str], bool]
 
 
@@ -201,132 +155,20 @@ def load_units() -> Units:
     return Units(units, pm.covers)
 
 
-def _paths(items: list) -> tuple[str, ...]:
-    return tuple(i.get("path") if isinstance(i, dict) else i for i in items)
-
-
-def load_declarations(root: Path = ROOT) -> Declarations:
-    """The declarations from the files themselves. Raises (ImportError, OSError, ValueError, the manifest's error)
-    when one cannot be read: the caller makes that a full verdict with the reason. They are this checkout's (ROOT):
-    another `root` (a scratch repo) is refused rather than read half from each."""
-    if root.resolve() != ROOT:
-        raise ValueError(f"the declarations are read from {ROOT}, not {root}")
-    pm = _by_path("pipeline_manifest", "factory/pipeline/manifest.py")
-    declared = pm.declarations()
-    steps = {e["name"]: e for e in pm.read(pm.MANIFEST)[0]["step"]}
-    panels = next((e for e in steps.values() if pm.runs_panels(e["cmd"])), None)
-    outputs = {name: _paths(e.get("outputs", [])) for name, e in steps.items()}
-    if panels is not None:
-        outputs |= {
-            j: tuple(o.path for o in s.outputs) for j, (_, s) in pm.panel_jobs(panels, pm.PANELS, steps).items()
-        }
-    jobs: dict[str, JobDecl] = {}
-    for job, (decl,) in declared.items():
-        step = steps.get(job) or (panels if job.startswith(pm.PANEL_JOB_PREFIX) else None)
-        if step is None:
-            raise ValueError(f"check.sh job {job!r} has no step in {pm.MANIFEST.as_posix()}")
-        light = step.get("group") == "static" or step.get("docs_only", False)
-        jobs[job] = JobDecl(tuple(decl.patterns), light, outputs[job])
-    static = tuple(
-        name
-        for name, e in steps.items()
-        if e.get("runner") == "check"
-        and e.get("runs_in", "ci") == "ci"
-        and e.get("group") == "static"
-        and not pm.runs_panels(e["cmd"])
-    )
-    if not static:
-        raise ValueError(f"{pm.MANIFEST.as_posix()} has no static check step")
-    units = load_units().units
-    live = tuple(
-        line.strip()
-        for line in (root / LIVE_PATHS).read_text(encoding="utf-8").splitlines()
-        if line.strip() and not line.lstrip().startswith("#")
-    )
-    return Declarations(jobs, static, units, live, pm.covers)
-
-
-def first_rule(p: str) -> str | None:
-    """Why plain path `p` is not light by its name alone (code, or not a data file), or None."""
-    name = p.split("/")[-1]
-    if p.endswith(CODE_SUFFIXES):
-        return f"is code or configuration ({'.' + name.rsplit('.', 1)[-1]})"
-    if p.startswith(CODE_PREFIXES):
-        return f"is under {p.split('/')[0]}/, where every file is code, JMRI or CATS data, or agent rules"
-    if name in CODE_FILES or name in AGENT_FILES:
-        return "is code or agent rules"
-    if not p.endswith(DATA_SUFFIXES):
-        return f"is not a data file ({', '.join(DATA_SUFFIXES)})"
-    return None
-
-
-def light_problem(p: str, d: Declarations) -> tuple[str | None, tuple[str, ...]]:
-    """(why data path `p` is not light, or None; the panels-* jobs that read it, which make static leaves out).
-    Light needs: no host gets it, a job names it by a pattern not CATCH_ALL, no job writes it or names it and writes
-    files, every job that declares it is static or on the docs path, and no unit job's declaration covers it."""
-    shipped = [lp for lp in d.live if p == lp or p.startswith(lp.rstrip("/") + "/")]
-    if shipped:
-        return f"ships to the layout hosts ({LIVE_PATHS}: {shipped[0]})", ()
-    named = [
-        j for j, job in d.jobs.items() if any(not t.startswith(CATCH_ALL) and d.covers(t, p) for t in job.patterns)
-    ]
-    units = [u for u, pats in d.units.items() if any(d.covers(pat, p) for pat in pats)]
-    if not named and not units:
-        return "is declared by no check step and no unit job, so what reads or writes it is unknown", ()
-    writers = [j for j, job in d.jobs.items() if any(d.covers(pat, p) for pat in job.outputs)]
-    if writers:
-        return f"is written by check.sh job {writers[0]}: a built file, which full-only tests compare", ()
-    readers = [j for j, job in d.jobs.items() if any(d.covers(pat, p) for pat in job.patterns)]
-    heavy = [j for j in readers if not d.jobs[j].on_light_path]
-    if heavy:
-        return f"is read by check.sh job {', '.join(heavy)}, outside the static group and the docs path", ()
-    if units:
-        more = f" and {len(units) - 1} more" if len(units) > 1 else ""
-        return f"may be read by {units[0]}{more} (factory/ci/unit_decls.py), which only the full run runs", ()
-    builds = [j for j in named if d.jobs[j].outputs]
-    if builds:
-        return f"is read by check.sh job {builds[0]}, which writes files: whether a build writes it is unknown", ()
-    # a docs-only step in no group (public-text) runs from docs_checks.sh's list
-    return None, tuple(j for j in readers if j.startswith("panels-"))
-
-
-def verdict(
-    paths: list[str],
-    root: Path = ROOT,
-    compare: str | None = None,
-    load: Callable[[Path], Declarations] = load_declarations,
-) -> Verdict:
+def verdict(paths: list[str], compare: str | None = None) -> Verdict:
     """The verdict for `paths`. `compare` (the base ref) is accepted for the callers that pass it; no rule reads a
     base copy since the map is no longer committed."""
     paths = [p for p in paths if p.strip()]
     if not paths:
         return Verdict("full", "no changed paths")
     n = f"{len(paths)} changed path{'s' if len(paths) != 1 else ''}"
-    if all(is_docs(p) for p in paths):
+    raw = next((p for p in paths if not is_docs(p)), None)
+    if raw is None:
         return Verdict("docs", f"{n}, all Markdown docs")
-    data: list[str] = []
-    extra: list[str] = []
-    for raw in (p for p in paths if not is_docs(p)):
-        p = plain(raw)
-        if p is None:
-            return Verdict("full", f"{raw.strip()} is not a plain repo path")
-        why = first_rule(p)
-        if why:
-            return Verdict("full", f"{p} {why}")
-        data.append(p)
-    try:
-        d = load(root)
-    except Exception as err:  # why: a declaration that cannot be read makes the run full, with the reason
-        return Verdict("full", f"the declarations cannot be read ({type(err).__name__}: {err})")
-    for p in data:
-        why, jobs = light_problem(p, d)
-        if why:
-            return Verdict("full", f"{p} {why}")
-        extra += jobs
-    shown = ", ".join(data[:3]) + (f" and {len(data) - 3} more" if len(data) > 3 else "")
-    return Verdict(
-        "light", f"{n}, docs or data that only static checks read: {shown}", tuple(dict.fromkeys((*d.static, *extra)))
-    )
+    p = plain(raw)
+    if p is None:
+        return Verdict("full", f"{raw.strip()} is not a plain repo path")
+    return Verdict("full", f"{p} is not Markdown docs")
 
 
 class PrivateRead(NamedTuple):
@@ -508,7 +350,7 @@ def checkout(root: Path, base: str) -> Verdict | str:
         paths = changed_files(root, base)
     except ChangedFilesError as e:
         return f"unknown: {e}"
-    return verdict(paths, root, merge_base(root, base))
+    return verdict(paths, merge_base(root, base))
 
 
 def checkout_private(root: Path, base: str) -> str:
@@ -526,7 +368,6 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--base", help="with --git: the branch to diff against (default origin/main)")
     parser.add_argument("--compare", help="without --git: the ref holding the base copies of the changed files")
     parser.add_argument("--why", action="store_true", help="without --git: print the verdict with its reason")
-    parser.add_argument("--jobs", action="store_true", help="print the check.sh jobs of a light change")
     parser.add_argument(
         "--private",
         action="store_true",
@@ -544,8 +385,6 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--base goes with --git")
     if args.git and (args.compare is not None or args.why or args.nul):
         parser.error("--compare, --why and -z go without --git")
-    if args.private and args.jobs:
-        parser.error("--private and --jobs are two questions; ask one")
     for ref in (args.base, args.compare):
         if ref is not None and (not ref.strip() or ref.startswith("-")):
             parser.error(f"--base and --compare must name a branch or commit, not {ref!r}")
@@ -559,13 +398,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     v: Verdict | str = checkout(ROOT, base) if args.git else verdict(stdin_paths, compare=args.compare)
     line = v if isinstance(v, str) else v.line
-    if args.jobs:
-        if isinstance(v, str) or v.kind != "light":
-            print(f"changed_kind.py: not a light change: {line}", file=sys.stderr)
-            return 1
-        print("\n".join(v.jobs))
-    else:
-        print(line if args.git or args.why or isinstance(v, str) else v.kind)
+    print(line if args.git or args.why or isinstance(v, str) else v.kind)
     return 0
 
 
