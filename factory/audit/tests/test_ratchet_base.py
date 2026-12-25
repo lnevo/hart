@@ -77,7 +77,6 @@ class Scratch(unittest.TestCase):
         (self.root / "a.py").write_text("changed\n")
         got = RB.texts(self.root, base, ["a.py", "gone.py", "e.py", "a.py"])
         self.assertEqual(got, {"a.py": "x\ny", "gone.py": None, "e.py": ""})
-        self.assertEqual(RB.line_count(got["a.py"] or ""), 2)
 
     def test_sources_pairs_renames_and_changed_lists_paths(self) -> None:
         (self.root / "old.py").write_text("".join(f"line {i}\n" for i in range(50)))

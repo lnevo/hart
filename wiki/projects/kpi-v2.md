@@ -16,7 +16,7 @@ Built so far (this PR; `scores.json` is not changed):
 - A measure that did not run leaves its card **incomplete**, with no score. In v1, an area that was not measured dropped out of the mean and lifted the card. An area is left out only when the rubric does not list it: data areas 6 and 7 are not in the rubric.
 - Measures come in three kinds:
   - **Tree:** read from the files at one commit, so they can be repeated at any commit.
-  - **Window:** the last 7 days from `gh` and the logs the tools already write (`friction.py`, `agent_outcomes.py`, `agent_launch_count.py`).
+  - **Window:** the last 7 days from `gh` and the logs the tools already write (`friction.py`, `agent_outcomes.py`, and `agent_launch_count.py` until it was removed on 2026-12-25).
   - **Machine:** worktrees, memory and orient timing on this Mac, recorded as measured.
 - The one area that still needs an agent is UX Content and value. Its answers would live in `tools/agent/ux_content_answers.csv`, and only a claim whose page or source changed would be looked up again.
 

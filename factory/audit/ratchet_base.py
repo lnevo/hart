@@ -106,7 +106,3 @@ def rises(head: Mapping[str, int], base: Mapping[str, int]) -> dict[str, tuple[i
     if sum(head.values()) <= sum(base.values()):
         return {}
     return {k: (base.get(k, 0), n) for k, n in sorted(head.items()) if n > base.get(k, 0)}
-
-
-def line_count(text: str) -> int:
-    return text.count("\n") + (1 if text and not text.endswith("\n") else 0)

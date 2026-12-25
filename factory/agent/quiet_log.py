@@ -4,10 +4,8 @@ from __future__ import annotations
 
 import os
 import re
-import sys
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from pathlib import Path
-from typing import TextIO
 
 LOG_ENV = "HART_QUIET_LOGS"  # why: read at each call, so a test points it at a temporary folder
 SWEEP_NOISE = "waiting "
@@ -16,45 +14,6 @@ SWEEP_NOISE = "waiting "
 def log_path(command: str, key: str, log_dir: Path | None = None) -> Path:
     log_dir = log_dir or Path(os.environ.get(LOG_ENV) or Path.home() / ".cache/hart/logs")
     return log_dir / f"{command}-{re.sub(r'[^A-Za-z0-9._-]+', '-', key).strip('-') or 'main'}.log"
-
-
-class Tee:
-    def __init__(self, path: Path, verbose: bool = False, echo: Callable[[str], None] | None = None) -> None:
-        self.verbose = verbose
-        self.echo = echo or (lambda text: print(text, flush=True))
-        self.out: TextIO | None = None
-        self.path: Path | None = path
-        try:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            self.out = path.open("w", encoding="utf-8")
-        except OSError as err:
-            self.path = None
-            print(f"log {path} not written ({err}); every line prints here", file=sys.stderr)
-
-    def write(self, text: str) -> None:
-        if self.out is not None:
-            self.out.write(text + "\n")
-            self.out.flush()
-
-    def say(self, text: str) -> None:
-        self.write(text)
-        self.echo(text)
-
-    def detail(self, text: str) -> None:
-        self.write(text)
-        if self.verbose or self.out is None:
-            self.echo(text)
-
-    def close(self) -> None:
-        if self.out is not None:
-            self.out.close()
-            self.out = None
-
-    def __enter__(self) -> Tee:
-        return self
-
-    def __exit__(self, *_exc: object) -> None:
-        self.close()
 
 
 def sweep_reason(line: str) -> str:
