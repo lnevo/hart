@@ -282,6 +282,15 @@ class StagingRowSteps(unittest.TestCase):
         self.assertIn("line 2: H is a helix block", s.bad[0])
         self.assertIn("line 3: staging has no block X (block:x)", s.bad[1])
 
+    def test_block_role_by_id_then_by_track_ends(self):
+        lay = SimpleNamespace(tracks={"Track T": ({"ends": []}, None)})
+        self.assertEqual(staging._block_role(lay, "OS Switch 5", "os:5"), "os")
+        self.assertEqual(staging._block_role(lay, "OS Switch 5", "os:5:A-B"), "xover_corner")
+        with unittest.mock.patch.object(staging, "line_role", side_effect=bdm.MapError("no role")):
+            self.assertEqual(staging._block_role(lay, "Track T", "block:t"), "track")
+        with unittest.mock.patch.object(staging, "line_role", return_value="siding"):
+            self.assertEqual(staging._block_role(lay, "Track T", "block:t"), "siding")
+
     def test_drop_takes_field_rows_by_id_or_by_name(self):
         prior = {
             ("block", "block:a"): self.field(user_name="Owner A"),
@@ -307,6 +316,16 @@ class StagingRowSteps(unittest.TestCase):
 
 class TheSplit(TempFiles):
     """The readers live in device_map_inputs.py, which never loads the builder; build_device_map re-exports them."""
+
+    def test_map_inputs_come_from_the_railroad(self):
+        rr = SimpleNamespace(
+            plan_overrides=SimpleNamespace(data={"edits": []}),
+            level_control_points=["cp"],
+            lcos_nodes=["node"],
+            local_switches=["local"],
+        )
+        self.assertEqual(bdm.MapInputs.of(rr), bdm.MapInputs({"edits": []}, ["cp"], ["node"], ["local"]))
+        self.assertEqual(bdm.MapInputs({}, [], []).local, ())
 
     def test_no_module_loads_the_builder_at_import(self):
         for mod in ("device_map_inputs", "device_map_staging", "device_map_schematic", "device_map_nodes"):
@@ -408,6 +427,10 @@ class TheRun(TempFiles):
         self.assertEqual(calls, [(drawing, "the inputs"), (drawing, out, [])])
         self.assertEqual(got.counts, Counter({"turnout": 1}))
         return calls, said
+
+    def test_wanted_gives_build_and_master_outputs_the_one_drawing(self):
+        _calls, said = self.wanted_with(check=False)
+        self.assertEqual(said, [])
 
     def test_wanted_under_check_marks_each_warning_check_only(self):
         _calls, said = self.wanted_with(check=True)

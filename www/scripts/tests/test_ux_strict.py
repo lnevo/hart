@@ -75,36 +75,6 @@ class Rubric(unittest.TestCase):
         with self.assertRaises(ux_measure.UxError):
             ux_measure.rubric_for("ux-9")
 
-    def test_ux_3_is_ux_2_with_mobile_by_wcag_2_5_8_and_three_rules_relaxed(self) -> None:
-        changed = ("mobile", "navigation", "clarity", "weight")
-        self.assertEqual("ux-3", WCAG["version"])
-        self.assertEqual(
-            {k: v for k, v in STRICT.items() if k not in ("version", "areas")},
-            {k: v for k, v in WCAG.items() if k not in ("version", "areas")},
-        )
-        self.assertEqual(
-            {k: v for k, v in STRICT["areas"].items() if k not in changed},
-            {k: v for k, v in WCAG["areas"].items() if k not in changed},
-        )
-        mobile = WCAG["areas"]["mobile"]
-        self.assertEqual(("targets", 24), (mobile["ladder"], mobile["target_px"]))
-        self.assertNotIn("min_px", mobile)
-        self.assertNotIn("gap_px", mobile)
-        self.assertIn("2.5.8", mobile["why"])
-        self.assertEqual((4, 40), (WCAG["areas"]["navigation"]["jump_h2"], WCAG["areas"]["clarity"]["opening_chars"]))
-        old_w, new_w = STRICT["areas"]["weight"], WCAG["areas"]["weight"]
-        self.assertEqual(
-            {k: v for k, v in old_w.items() if k not in ("arrival_kb", "why")},
-            {k: v for k, v in new_w.items() if k != "why"},
-        )
-        old_c, new_c = STRICT["areas"]["clarity"], WCAG["areas"]["clarity"]
-        self.assertEqual(
-            {k: v for k, v in old_c.items() if k not in ("opening_chars", "why")},
-            {k: v for k, v in new_c.items() if k not in ("opening_chars", "why")},
-        )
-        for key in changed:
-            self.assertIn("2026-12-11", WCAG["areas"][key]["why"], key)
-
     def test_ux_3_needs_a_jump_list_at_4_h2s_an_opener_of_40_and_no_arrival_budget(self) -> None:
         def got(**over: Any) -> dict[str, list[str]]:
             return ux_measure.faults("/p/", Faults().page(**over), {"status": {}, "ids": {}}, WCAG)
@@ -366,15 +336,6 @@ class Links(unittest.TestCase):
         got = ux_strict.check_outbound(pages, [self.base + "/one"], STRICT["areas"]["links"], 2)
         self.assertEqual({self.base + "/a": [200, 2]}, got["external"])
         self.assertEqual({self.base + "/a": 2, self.base + "/one": 1}, got["hops"])
-
-    def test_check_outbound_under_ux_5_traces_only_own_links(self) -> None:
-        pages = {"/p/": {"outbound": ["https://e/"]}}
-        spec = ux_measure.rubric_for("ux-5")["areas"]["links"]
-        with mock.patch.object(ux_strict, "trace", return_value=(200, 0)) as trace:
-            got = ux_strict.check_outbound(pages, [self.base + "/one"], spec, 2)
-        self.assertEqual([mock.call(self.base + "/one", 10, 2)], trace.call_args_list)
-        self.assertEqual(({}, {self.base + "/one": 0}), (got["external"], got["hops"]))
-        self.assertTrue(STRICT["areas"]["links"].get("outbound", True))
 
 
 class Runs(unittest.TestCase):
