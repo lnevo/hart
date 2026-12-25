@@ -14,7 +14,6 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent", "factory/status")
-import ctx_trial  # noqa: E402
 import session_line  # noqa: E402
 
 HOOK = hartlib.root.REPO_ROOT / ".claude/hooks/session_end.py"
@@ -61,8 +60,6 @@ class Ended(unittest.TestCase):
         session_line.ended(SID, "clear", self.env, Path(self.env["HART_SESSIONS_DIR"]))
         since = datetime.now().astimezone() - timedelta(minutes=1)
         self.assertEqual(session_line.idle_since(since, self.env), [])
-        counts, _ = ctx_trial.clear_days(self.log)
-        self.assertEqual(counts, {})
 
     def test_the_hook_logs_and_never_fails(self) -> None:
         self.state(63)

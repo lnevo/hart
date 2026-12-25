@@ -189,7 +189,6 @@ class LocalData(unittest.TestCase):
                 "pages": None,
                 "cards_and_history": (None, []),
                 "summary_json": [],
-                "shelf_json": [],
                 "news_json": [],
                 "network_and_layout": [],
                 "headquarters_json": ["from headquarters"],

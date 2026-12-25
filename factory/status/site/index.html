@@ -10,7 +10,7 @@
 <style>
 /* Home (owner, 2026-11-30): an instrument panel. Railroad: running projects as progress rings with a timeline strip, merges and
    host load as big numbers over small charts, deploy lights, the five report-card chips. Network: internet, usage and RPi-JMRI
-   tiles, the alerts bell with its drop-down, and the whole network as a simple map. Then Latest and the archive. */
+   tiles, the alerts bell with its drop-down, and the whole network as a simple map. Then Latest. */
 header.top{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap;padding-block:22px 12px;border-bottom:1px solid var(--line)}
 .fresh{font-size:.8rem;color:var(--mute);text-align:right}
 main{display:grid;gap:18px;margin-top:18px}
@@ -76,7 +76,6 @@ main{display:grid;gap:18px;margin-top:18px}
 .news .aw{font-family:var(--f-mono);font-size:.64rem;text-transform:uppercase;letter-spacing:.06em;color:var(--warn);border:1px solid var(--warn);border-radius:3px;padding:0 4px}
 .news .facts{width:100%;border-collapse:collapse;font-size:.8rem;margin:10px 0} .news .facts td,.news .facts th{padding:3px 6px;border-top:1px solid var(--line);text-align:right;font-weight:400}
 .news .facts td:first-child{text-align:left} .news .facts th{color:var(--mute);font-family:var(--f-mono);font-size:.7rem;border-top:0}
-details.archive summary{cursor:pointer;font-family:var(--f-head);font-weight:600}
 footer a{margin-right:12px}
 .meshwrap svg{min-width:0}
 .chankey{display:flex;gap:12px;flex-wrap:wrap;font-size:.76rem;color:var(--mute)}
@@ -102,7 +101,6 @@ footer a{margin-right:12px}
     </div>
     <section class="panel latest"><div class="head"><h2>Latest</h2><span class="note"><a href="work/#activity">Work</a> · <a href="net/#milestones">Network</a></span></div><div id="latest"></div></section>
     <section class="panel news"><div class="head"><h2>News</h2><span class="note" id="newsat"></span></div><div id="news"></div></section>
-    <details class="panel archive"><summary>Archive: the claude.ai pages</summary><div id="shelf"></div></details>
   </main>
   <footer><a href="https://www.hartrailroad.com/">HART site</a><a href="http://RPi-JMRI.local:12080/">JMRI</a><a href="https://github.com/lnevo/hart">Repo</a></footer>
 </div>
@@ -259,6 +257,4 @@ Portal.every(async()=>{const D=await Portal.data('news'), T=D.tagged||[], F=D.fa
   $('#news').innerHTML=(T.length?T.map(i=>`<div class="item"><span><span class="t">${esc(short(i.date))} ${esc(hm(i.at))}</span> <span class="lbl">${esc(i.kind)}</span> <span class="aw">agent-written</span> ${esc(i.author)}</span>${i.url?`<a href="${esc(i.url)}">${esc(i.title)}</a>`:`<span>${esc(i.title)}</span>`}</div>`).join(''):'<p class="note">No Brief: or Decision: lines in the last 7 days.</p>')
   +(F.length?`<table class="facts"><tr><th></th><th>24 h</th><th>7 days</th></tr>${F.map(f=>`<tr><td>${esc(f.what)}</td><td>${esc(String(f.day??'—'))}</td><td>${esc(String(f.week??'—'))}</td></tr>`).join('')}</table>`:'')
   +(D.items.length?D.items.map(i=>`<div class="item"><span><span class="t">${esc(short(i.date))} ${esc(hm(i.at))}</span> <span class="lbl">${esc(i.kind)}</span> ${esc(i.project)}</span><b>${esc(i.title)}</b>${i.decided?`<span>Decided: ${esc(i.decided)}</span>`:''}${i.why?`<span class="why">Why: ${esc(i.why)}</span>`:''}</div>`).join(''):'<p class="note">No decisions or lessons yet.</p>')},e=>Portal.fail($('#news'),'The news',e),10);
-document.querySelector('details.archive').addEventListener('toggle',async ev=>{if(!ev.target.open||$('#shelf').dataset.done)return;const S=await Portal.data('shelf');$('#shelf').dataset.done=1;
-  $('#shelf').innerHTML=S.groups.map(g=>`<p class="lbl">${esc(g.group)}</p>`+g.items.map(([t,id])=>`<div><a href="https://claude.ai/artifact/${esc(id)}">${esc(t)}</a></div>`).join('')).join('')});
 </script>
