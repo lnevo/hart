@@ -80,7 +80,7 @@ KIND: dict[str, str] = {}  # why: the CI path of this checkout's change, asked o
 
 
 def ready_path() -> str:
-    # why: JOB 23: full, docs or light, the path check.yml would take for this change ("full: no changed paths" is full); empty when it cannot be read
+    # why: JOB 23: full or docs, the path check.yml would take for this change ("full: no changed paths" is full); empty when it cannot be read
     if "path" not in KIND:
         script = paths.REPO_ROOT / "factory/ci/changed_kind.py"
         try:
@@ -90,7 +90,7 @@ def ready_path() -> str:
             word = done.stdout.split(":", 1)[0].strip() if done.returncode == 0 else ""
         except (OSError, subprocess.SubprocessError):
             word = ""
-        KIND["path"] = word if word in ("full", "docs", "light") else ""
+        KIND["path"] = word if word in ("full", "docs") else ""
     return KIND["path"]
 
 

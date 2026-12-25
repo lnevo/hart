@@ -22,7 +22,7 @@ concurrency:
 # each with CHECK_SHARD=<i>/3 (factory/ci/shards.py: every job on exactly one shard, the panels jobs on shard 1, the rest
 # balanced by their measured seconds); `check`, the
 # required status check, passes only when the guards and every shard passed. A
-# docs-only or light change starts no shard: the `docs-light` job runs its quick checks beside guards,
+# docs-only change starts no shard: the `docs-light` job runs its quick checks beside guards,
 # and `check` joins its result. One check.sh run took 306 s of
 # wall time for 1,136 s of job time on one 4-CPU runner (PR #1448's run): CPU-bound, so three runners share it.
 # `schematic-warm` (full path, when plan found no schematic cache under the exact key) solves the schematic once
@@ -36,9 +36,7 @@ concurrency:
 # request's run, or a direct push) takes the path changed_kind.py gives, as a pull request does.
 jobs:
   # Docs-only changes (factory/ci/changed_kind.py) run the quick docs checks and skip the full check.sh, the
-  # schematic cache and its hand-off. Light changes (docs, or data that only static checks read) run
-  # factory/ci/light_checks.sh instead of the full check.sh, with the schematic cache restored but not warmed. Every
-  # other change takes the full path, which runs every check.sh job, less the deploy and layout unit jobs a pull
+  # schematic cache and its hand-off. Every other change takes the full path, which runs every check.sh job, less the deploy and layout unit jobs a pull
   # request's path gate skips. A push to main is judged on its diff from HEAD^1 the same way, unless it is `passed`.
   plan:
     runs-on: ubuntu-latest
@@ -282,7 +280,7 @@ jobs:
           key: ${{ steps.schematic-cache.outputs.cache-primary-key }}
   # The guards: 8 of 11 sampled failed runs failed on one of them, in 1-5 s, yet the run turned red only after the
   # shards (3-4 min). A guard that fails here cancels a pull request's run, and `check` (always()) reports red at
-  # once. Push and scheduled runs are not cancelled: they save main's schematic cache. The shards and the light path
+  # once. Push and scheduled runs are not cancelled: they save main's schematic cache. The shards
   # leave the guards out (CHECK_GUARDS=elsewhere). A fork's pull request has a read-only token: its cancel fails and
   # the run goes on to the same red. All but ruff run on the runner's own Python. A `passed` push skips them.
   guards:
@@ -551,12 +549,12 @@ jobs:
           retention-days: 7
           overwrite: true       # a re-run of the job uploads it again
           if-no-files-found: warn
-  # The docs and light paths' checks, in a job of their own that starts beside guards instead of after
+  # The docs path's checks, in a job of their own that starts beside guards instead of after
   # them (the old `check` job waited for all of them, then ran these). It gives its verdict to `check`, which fails
-  # unless this job passed on those two paths and was skipped on the full path.
+  # unless this job passed on the docs path and was skipped on the full path.
   docs-light:
     needs: plan
-    if: needs.plan.outputs.kind == 'docs' || needs.plan.outputs.kind == 'light'
+    if: needs.plan.outputs.kind == 'docs'
     runs-on: ubuntu-latest
     env:
       KIND: ${{ needs.plan.outputs.kind }}
@@ -586,37 +584,6 @@ jobs:
         # the guards job runs on this path too, so the guards in the docs list (rulings, retired-paths,
         # docs-index) run there only, once per tree (JOB 57 on #2780; lane L19 of ci-trim)
         run: DOCS_SKIP="$(bash factory/ci/guards.sh --names elsewhere | paste -sd' ' -)" bash factory/ci/docs_checks.sh
-      # The light path: the schematic cache restored (and saved for its key), not warmed (the full path's
-      # schematic-warm job does not run for it).
-      - name: Plugin pin
-        id: pin
-        if: env.KIND == 'light'
-        run: echo "pin=$(git rev-parse HEAD:external/model-railroad-skills)" >> "$GITHUB_OUTPUT"
-      - if: env.KIND == 'light'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .cache/hart/schematic
-          key: schematic-py${{ steps.python.outputs.python-version }}-${{ steps.pin.outputs.pin }}-${{ hashFiles('external/model-railroad-skills/plugins/schematic-maps/schematic/**', 'jmri/build/schematic/**', 'jmri/layouts/hart/data/**', 'jmri/layouts/hart/output/tables.xml') }}
-          restore-keys: |
-            schematic-py${{ steps.python.outputs.python-version }}-${{ steps.pin.outputs.pin }}-
-            schematic-py${{ steps.python.outputs.python-version }}-
-      - name: Light checks
-        if: env.KIND == 'light'
-        env:
-          SCHEMATIC_REQUIRED: "1"
-          CHECK_GUARDS: elsewhere     # the guards job ran them
-        # with the restored cache (no warm-up); the script factory/check.sh's light path runs, on the changed paths above
-        run: git diff -z --no-renames --name-only HEAD^1 HEAD | bash factory/ci/light_checks.sh -z --compare HEAD^1
-      - name: Hand the schematic cache to the push run of the merge
-        if: env.KIND == 'light' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: schematic-cache-light
-          path: .cache/hart/schematic/*.pickle
-          include-hidden-files: true
-          retention-days: 7
-          overwrite: true
-          if-no-files-found: warn
   # The required status check. It runs whatever happened before it (always()), so a cancelled, failed or wrongly
   # skipped shard, docs-light or plan is a failed `check`, never a skipped one (which a required check would let through).
   check:
@@ -668,7 +635,7 @@ jobs:
           fi
           case "$KIND:$PLAN:$SHARDS:$DOCS_LIGHT" in
             full:success:success:skipped) echo "the full path: all three shards passed" ;;
-            docs:success:skipped:success|light:success:skipped:success) echo "the $KIND path: no shard needed, the docs-light job passed" ;;
+            docs:success:skipped:success) echo "the $KIND path: no shard needed, the docs-light job passed" ;;
             *) echo "::error::not a pass: path '$KIND', plan $PLAN, shards $SHARDS, docs-light $DOCS_LIGHT"; exit 1 ;;
           esac
       # The green record (factory/ci/green_tree.py record): this tree passed on this base, and on which path. A push of

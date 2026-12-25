@@ -1,6 +1,6 @@
 """manifest_jobs.py
 
-What factory/ci/changed_kind.py reads of checks.toml per job, without the checks against git: each job's
+What checks.toml says per job, without the checks against git: each job's
 declared reads (declarations) and whether a declared path covers a file (covers). The panels step stands for one job
 per step of panels.toml, panels-<step> (ADR-037 stage 6; manifest_panels.panel_check_lines).
 factory/pipeline/manifest.py is the entry point and re-exports every name here.

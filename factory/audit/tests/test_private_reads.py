@@ -154,6 +154,23 @@ class PrivateReads(unittest.TestCase):
             changed_kind.private_line(["jmri/build/schematic/a_new_module.py"]),
         )
 
+    def test_the_plan_readers_send_their_inputs_to_the_remote(self) -> None:
+        # the AnyRail plan is on the remote box and the Mac, never in CI: make ready runs make remote for these
+        for path, what, job in (
+            (
+                "jmri/build/anyrail/levels_svg.py",
+                "jmri/build/anyrail/levels_svg.py feeds jmri/build/anyrail/levels_page.py, which",
+                "levels-page",
+            ),
+            ("jmri/build/schematic/plan_lengths.py", "jmri/build/schematic/plan_lengths.py", "panels-plan-lengths"),
+        ):
+            with self.subTest(path):
+                line = changed_kind.private_line([path])
+                self.assertTrue(line.startswith(f"remote: {what} reads ext:anyrail-plan (check {job}"), line)
+        line = changed_kind.private_line(["factory/agent/ready.py", "wiki/home.md"])
+        self.assertTrue(line.startswith("github: "), line)
+        self.assertIn("ext:anyrail-plan", line)
+
     def test_each_plan_reader_is_a_check_sh_job_running_its_script(self) -> None:
         declared = manifest.declarations()
         for job, script in changed_kind.PLAN_READERS.items():
