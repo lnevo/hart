@@ -120,6 +120,11 @@ class SheetKitLoadFont(unittest.TestCase):
         ):
             self.assertIs(sheet_kit.load_font("/x/Arial Bold.ttf", 14), regular)
 
+    def test_regular_is_looked_up_once(self) -> None:
+        with mock.patch.object(sheet_kit, "find_font", return_value=None) as find, quiet():
+            sheet_kit.load_font("/x/Arial.ttf", 14)
+        self.assertEqual(find.call_args.args[0], ["Arial.ttf"])
+
     def test_missing_font_warns_with_the_name(self) -> None:
         err = io.StringIO()
         with mock.patch.object(sheet_kit, "SANS_DIRS", ()), mock.patch.object(sys, "stderr", err):

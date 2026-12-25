@@ -14,6 +14,15 @@ import sts_push  # noqa: E402
 
 
 class OneKind(unittest.TestCase):
+    def state(self):
+        ref = {"location_ids": {"OLD": 4}, "station_ids": {"Scully": 2}}
+        return sts_push.PlanState(ref, {"Scully"})
+
+    def test_a_station_or_job_create_is_not_sent(self):
+        for kind, why in (("stations", "station create"), ("jobs", "job create; jobs are made in STS")):
+            change = sts_push.create_change(kind, "X", {}, self.state())
+            self.assertEqual(change.blocked, f"{sts_push.NO_ROUTE} ({why})")
+
     def test_skip_write_names_what_was_not_created_and_a_no(self):
         change = sts_push.Change("shipments", "S1", "create", needs=[("commodities", "COKE")])
         change.send("POST", "/shipments", "/shipments", {})
