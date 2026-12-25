@@ -219,7 +219,6 @@ unit-guards test_status_close_rules	0
 unit-guards test_status_closed_lanes	0
 unit-guards test_status_cron_speed	0
 unit-guards test_status_cs_cache	0
-unit-guards test_status_ctx_trial	0
 unit-guards test_status_engineer	0
 unit-guards test_status_eta_grace	0
 unit-guards test_status_github_prs	0

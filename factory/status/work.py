@@ -40,7 +40,6 @@ import work_model
 work_model.REPO = REPO
 ARCHIVED = work_model.ARCHIVED = "archive/history/wiki/projects/"
 from work_model import DAYS as DAYS, PROJECTS as PROJECTS, REF as REF, Lane as Lane, Project as Project, Run as Run
-import ctx_trial
 import decisions
 import engineer
 import eta_grace
@@ -52,7 +51,6 @@ import merge_flow
 import merge_local
 import owners
 import proposed
-import session_line
 import sessions
 import step_timer
 import summary
@@ -332,7 +330,7 @@ def build(logs: Logs, now: datetime, name_check: decisions.NameCheck | None = No
         "decisions": waiting,
         # why: the alert bell counts a lane overdue only past this many minutes (eta_grace.py)
         "eta_grace": eta_grace.build(evs, eta_at),
-        # why: make ready logs every run (the context trial counts them); dozens a day would push the rest out
+        # why: make ready logs every run; dozens a day would push the rest out
         "events": [e for e in evs if e["kind"] not in ("sample", "ready")][-EVENTS_SHOWN:][::-1],
     }
 
@@ -408,11 +406,6 @@ def main(argv: list[str] | None = None) -> int:
     )  # fmt: skip
     with steps.step("work.build"):
         data = build(logs, now)
-    with steps.step("work.ctx_trial"):
-        data["ctx_trial"] = ctx_trial.block(now, sample=not args.no_sample)
-        trial_from = date.fromisoformat(ctx_trial.BASELINE_FROM)
-        ran = evs if since <= trial_from else list(events.read(trial_from, kinds=("ready",)))
-        data["ctx_trial"]["process"] = ctx_trial.process_rows(ran, session_line.events_log(), now.date())
     with steps.step("work.write"):
         shared = {"schema": 1, "built": data["built"], "shown": SAMPLES_SHOWN, "samples": data.pop("project_samples")}
         for path, doc in ((str(Path(args.out).with_name("samples.json")), shared), (args.out, data)):
