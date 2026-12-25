@@ -24,8 +24,7 @@ sys.modules[SPEC.name] = M  # its dataclasses look their module up while the cla
 SPEC.loader.exec_module(M)
 
 TRACKED = {"tools/a.py", "tools/b.py", "tools/p.py", "www/x.json", "www/y.json", "docs/maps/one.svg"}
-GRAPH = {"domains": [{"id": "layout"}], "nodes": [], "edges": []}
-REPO = M.repo_from(TRACKED, GRAPH)
+REPO = M.repo_from(TRACKED)
 
 
 def check_step(name: str, *outputs: str) -> str:

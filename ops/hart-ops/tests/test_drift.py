@@ -141,11 +141,15 @@ class LocoDriftTests(unittest.TestCase):
         self.assertEqual(drift.ENGINE_ROSTERS, (drift.operations.ROSTERS["engines"],))
         self.assertFalse((drift.operations.HART_OPS_DATA / "OperationsEngineRoster.xml").exists())
 
-    def test_the_writer_each_snapshot_note_names_matches_the_pipeline_map(self) -> None:
-        maps = "".join(p.read_text(encoding="utf-8") for p in (drift.HART_ROOT / "factory/pipeline/map").glob("*.toml"))
-        for path, note in drift.COPY_NOTES.items():
-            written = f'to = "{path}"' in maps
-            self.assertEqual(written, "no step writes" not in note, f"update the COPY_NOTES entry of {path}")
+    def test_the_writer_each_snapshot_note_names_writes_that_copy(self) -> None:
+        writers = {
+            "ops/hart-ops/data/OperationsCarRoster.xml": "ops/hart-ops/card_pipeline/export_operations_roster.py"
+        }
+        named = {path for path, note in drift.COPY_NOTES.items() if "no step writes" not in note}
+        self.assertEqual(named, set(writers), "a COPY_NOTES entry that names a writer is listed in writers")
+        for path, script in writers.items():
+            self.assertIn(Path(script).name, drift.COPY_NOTES[path], f"update the COPY_NOTES entry of {path}")
+            self.assertIn(Path(path).name, (drift.HART_ROOT / script).read_text(encoding="utf-8"), script)
 
     def test_a_missing_copy_is_listed_as_not_compared(self) -> None:
         side = drift.loco_sides(self.master, self.dir / "none.xml", ())[0]

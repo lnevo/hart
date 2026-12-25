@@ -1,7 +1,7 @@
 """manifest_panels.py
 
 make panels' manifest, factory/pipeline/panels.toml (ADR-037 stage 5): its fields, PanelStep, the loaders with and
-without the checks against git and the map, the order rule (writers before readers) and build_panels.sh's lines.
+without the checks against git, the order rule (writers before readers) and build_panels.sh's lines.
 factory/pipeline/manifest.py is the entry point and re-exports every name here.
 """
 
@@ -76,16 +76,15 @@ class PanelStep:
 
 
 def load_panels(path: Path = PANELS, where: Repo | None = None) -> tuple[PanelStep, ...]:
-    """panels.toml's steps in file order, checked against git and the map as well (tracked paths, domains, edge
-    sides); ManifestError listing every problem. manifest.py check and the map lane load it this way."""
+    """panels.toml's steps in file order, checked against git as well (tracked paths); ManifestError listing every problem. manifest.py check and the map lane load it this way."""
     data, shown = read(path)
     return parse_panels(data, shown, repo() if where is None else where)
 
 
 def panel_steps(path: Path = PANELS) -> tuple[PanelStep, ...]:
-    """panels.toml's steps in file order, checked without git or the map: every field, the order (writers before
+    """panels.toml's steps in file order, checked without git: every field, the order (writers before
     readers), and each command's script on disk. build_panels.sh (through `jobs panels`) reads it
-    this way, so a scratch checkout with stub scripts runs; the full checks run in check.sh's map and manifest checks."""
+    this way, so a scratch checkout with stub scripts runs; the full checks run in check.sh's manifest check."""
     data, shown = read(path)
     return parse_panels(data, shown, None)
 
@@ -108,7 +107,7 @@ def parse_panels(data: dict, shown: str, where: Repo | None) -> tuple[PanelStep,
         if not bad:
             step = _panel_step(entry)
             first = boxes.setdefault(step.box, step)
-            bad += [f"{who}: {msg}" for msg in _box_problems(entry, step, first, where)]
+            bad += [f"{who}: {msg}" for msg in _box_problems(entry, step, first)]
             steps.append(step)
         problems += bad
     if problems:
@@ -121,7 +120,7 @@ def parse_panels(data: dict, shown: str, where: Repo | None) -> tuple[PanelStep,
     return tuple(steps)
 
 
-def _box_problems(entry: dict, step: PanelStep, first: PanelStep, where: Repo | None) -> list[str]:
+def _box_problems(entry: dict, step: PanelStep, first: PanelStep) -> list[str]:
     out = []
     text = [k for k in PANEL_BOX_TEXT if k in entry]
     if first is step and len(text) != len(PANEL_BOX_TEXT):
@@ -133,8 +132,6 @@ def _box_problems(entry: dict, step: PanelStep, first: PanelStep, where: Repo | 
         out.append(f"{', '.join(text)}: step {first.name!r} gives box {step.box}'s text; drop it here")
     if first.script != step.script:
         out.append(f"box: {step.box} is the box of step {first.name!r}, which runs {first.script}, not {step.script}")
-    if where is not None and first is step and step.domain not in where.domains:
-        out.append(f"domain: {step.domain!r} is not a map domain ({', '.join(sorted(where.domains))})")
     return out
 
 
@@ -228,8 +225,6 @@ def _panel_edge_problems(items: list, field: str, where: Repo | None) -> list[st
             for key in ("label", "side")
             if key in item and (not isinstance(item[key], str) or not item[key].strip())
         )
-        if where is not None and isinstance(item.get("side"), str) and item["side"] not in where.sides:
-            out.append(f"{item!r}: side {item['side']!r} is not a map edge side ({', '.join(sorted(where.sides))})")
         later = item.get("written_later")
         if "written_later" in item and (
             not isinstance(later, list) or not later or not all(isinstance(n, str) and n for n in later)

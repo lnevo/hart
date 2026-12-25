@@ -27,8 +27,8 @@ What the loader checks (the file's header lists the fields): the file is TOML wi
 step; each field has its type and no other field is set; names are unique; the command is one check.sh takes
 (python3, env PYTHONPATH=dir python3, or bash; "{python}" only for a step in no group) and names a tracked script,
 or a -m module that is a tracked file under its PYTHONPATH; every input, output and program glob is a plain repo path
-(no ./, ../, leading / or backslash) that names a tracked file or folder, or a map node marked "local"; the domain
-and every edge side are the map's (factory/pipeline/map/). Every problem is reported, each naming the file, the step and the field. load_both loads checks.toml and
+(no ./, ../, leading / or backslash) that names a tracked file or folder, or a path in LOCAL (manifest_base.py, the
+untracked paths a step builds). Every problem is reported, each naming the file, the step and the field. load_both loads checks.toml and
 panels.toml and then checks them against each other: no file is an output of a step in each, unless SHARED_OUTPUTS
 (manifest_panels.py) lists it with the two steps and why (writer_problems; #1187 found crew.json with two writers).
 `check` and the map lane load them this way.
@@ -65,6 +65,7 @@ finally:
     if _added:
         sys.path.remove(str(HERE))
 from manifest_base import (  # noqa: F401
+    LOCAL,
     MANIFEST,
     NAME_RE,
     PROGRAM_RE,
@@ -76,7 +77,6 @@ from manifest_base import (  # noqa: F401
     glob_regex,
     is_glob,
     path_problem,
-    pipeline_map,
     read,
     repo,
     repo_from,
@@ -131,7 +131,7 @@ FILES = tuple(Path(f).resolve().relative_to(ROOT).as_posix() for f in (__file__,
 def load_both(
     manifest: Path = MANIFEST, panels: Path = PANELS, where: Repo | None = None
 ) -> tuple[tuple[Step, ...], tuple[PanelStep, ...]]:
-    """checks.toml's and panels.toml's steps, each checked against git and the map (load, load_panels), and then
+    """checks.toml's and panels.toml's steps, each checked against git (load, load_panels), and then
     against each other: no file is an output of a step in each (writer_problems). ManifestError listing every
     problem."""
     where = repo() if where is None else where

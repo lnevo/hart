@@ -62,15 +62,14 @@ class LoadTest(Refusing):
         self.assertRefused(step(desc='"  "'), "desc: must be a str with text")
         self.assertRefused(step(runner='"panels"'), "runner: 'panels' is not one of check")
         self.assertRefused(step(group='"fast"'), "group: 'fast'")
-        self.assertRefused(step(domain='"ops"'), "domain: 'ops' is not a map domain (layout, website)")
         self.assertRefused(step(git="[]"), "step 'one': git: not a field")
 
     def test_every_problem_is_listed_with_its_file_step_and_field(self) -> None:
-        msg = self.assertRefused(step(domain='"ops"') + step(name='"two"', cmd='["python3", "tools/none.py"]'))
+        msg = self.assertRefused(step(group='"fast"') + step(name='"two"', cmd='["python3", "tools/none.py"]'))
         self.assertEqual(
             msg.splitlines(),
             [
-                "t.toml: step 'one': domain: 'ops' is not a map domain (layout, website)",
+                "t.toml: step 'one': group: 'fast' is not one of static",
                 "t.toml: step 'two': cmd: tools/none.py is not a tracked file (a new script needs git add; a deleted one is gone)",
             ],
         )
@@ -150,7 +149,6 @@ class EdgesTest(Refusing):
 
     def test_edge_tables(self) -> None:
         self.assertRefused(step(inputs='[{ label = "x" }]'), "no path")
-        self.assertRefused(step(inputs='[{ path = "data/x.csv", side = "sideways" }]'), "not a map edge side")
         self.assertRefused(step(inputs='[{ path = "data/x.csv", label = "" }]'), "label must be text")
         self.assertRefused(step(inputs='[{ path = "data/x.csv", why = "x" }]'), "why not allowed")
         self.assertRefused(step(outputs='[{ path = "data/x.csv", side = "check" }]'), "outputs:", "side not allowed")

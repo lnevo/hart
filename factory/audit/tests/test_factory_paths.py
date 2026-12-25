@@ -27,9 +27,6 @@ class ManifestBase(unittest.TestCase):
         data, _shown = manifest_base.read()
         self.assertTrue(data.get("step"), "checks.toml read with no [[step]] tables")
 
-    def test_the_map_builder_loads_from_factory_repo(self) -> None:
-        self.assertEqual(loaded_from(manifest_base.pipeline_map()), ROOT / "factory/repo/build_pipeline_map.py")
-
 
 class Lanes(unittest.TestCase):
     def test_lanes_loads_from_factory_agent_and_reads_orient_pages_from_factory_repo(self) -> None:
