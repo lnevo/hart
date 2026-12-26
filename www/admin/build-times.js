@@ -591,25 +591,32 @@
     return out.sort((x, y) => x.at - y.at);
   }
 
-  /* make ready counted every push as a try before this minute; since then only failed tries (time_to_land.py). */
-  const ATTEMPT_CUT_MS = Date.parse("2026-12-22T18:36:59Z");
-
-  /* One merged pull request each: seconds from the PR's first make ready start to its merge (landMerges), and its tries.
-     The first start is the "first" value of the PR's passed tries in ready-attempts, which the make ready log writes as first=
-     (failed tries and waits are inside it). A PR whose tries carry none (older rows) is left out and counted in skipped.
-     Tries come only from rows since ATTEMPT_CUT_MS; a PR with none of those has tries null (its older counts were pushes). */
-  function prJourneys(from, to) {
-    const tries = series("ready-attempts");
-    const out = { rows: [], skipped: 0 };
-    landMerges().forEach(({ pr, at: end }) => {
-      if (end < from || end > to) return;
-      const mine = (tries ? tries.points : []).filter(p => p[3] === pr && Date.parse(p[0]) <= end);
-      const firsts = mine.map(p => Date.parse(p[5])).filter(t => !Number.isNaN(t));
-      if (!firsts.length) { if (mine.length) out.skipped++; return; }
-      const n = Math.max(0, ...mine.filter(p => Date.parse(p[0]) >= ATTEMPT_CUT_MS).map(p => (p[4] == null ? 0 : p[4])));
-      out.rows.push({ pr, secs: (end - Math.min(...firsts)) / 1000, tries: n || null });
-    });
-    return out;
+  /* A landing is a pull request from opened to merged, on GitHub's clock, over the last 7 days (feed series "landing",
+     www/scripts/build_times_landing.py). The parts below add up to one landing, so the figure is the middle landing (the
+     lower of two), and the parts shown are that landing's own. Medians of the parts would not add up to it.
+     [feed key, name, what it is, true when the feed writes 0 for a job that did not run] */
+  const LANDING_PARTS = [
+    ["before_push", "Before the last push", "From the pull request opened to the last push: earlier tries and the fixes between them."],
+    ["push", "Push", "From the last push's checks being asked for to their start."],
+    ["plan", "Plan job", "The job that says what kind of change it is."],
+    ["schematic_warm", "Schematic warm job", "The job that draws the schematic ahead of the tests.", true],
+    ["wait", "Wait for machines", "The time in the checks when no job of the run was counted, added into one."],
+    ["group", "Slowest test group", "The longest of the test jobs, which run at the same time.", true],
+    ["docs", "Docs job", "The short job a documents change runs in place of the test groups.", true],
+    ["gate", "Gate job", "The last job, which passes only when the others pass."],
+    ["merge", "Merge after green", "From the checks passing to the merge. A review still open is inside it."]
+  ];
+  function landing(now) {
+    const s = series("landing"), b = bounds("7d", now == null ? Date.now() : now);
+    const pts = s ? inside(s, b).filter(p => typeof p[1] === "number").sort((x, y) => x[1] - y[1] || x[0].localeCompare(y[0])) : [];
+    if (!pts.length) return null;
+    const mid = pts[(pts.length - 1) >> 1], split = mid[3] || {};
+    const num = v => (typeof v === "number" ? v : null);
+    return {
+      n: pts.length, median: mid[1], low: pts[0][1], high: pts[pts.length - 1][1], pr: mid[2],
+      parts: LANDING_PARTS.map(([key, name, what, optional]) => ({ key, name, what, optional: !!optional, secs: num(split[key]) })),
+      main: num(split.main), mainTag: split.main_tag || null, mains: spread(pts.map(p => (p[3] || {}).main))
+    };
   }
 
   /* Per UTC day of one population: [{day (ms), n, median, q1, q3, p90}], oldest first, over the points from one time to another.
@@ -709,7 +716,7 @@
 
   window.HartBuildTimes = {
     GOLDEN_STEPS, goldenSteps, PLATFORMS, setPlatform, platformLabel, noData, hostOf, platform: () => state.platform, RANGES, ROWS, MIN_N, SAMPLE, CLEAN_START, CHECKS_CHANGE, CLEAN_LABEL, load, series, stat, steps, cpuStat, measures, tile, line, wall, sec, prSplit, recorded, outcomes, rows, event, fmt, dateLabel,
-    MARKS, CUTS, cutFor, figure, landMerges, prJourneys, BASE_LABEL, MAIN_MIXED, mainStopped, span, spread, dailySpread, comparisons,
+    MARKS, CUTS, cutFor, figure, landMerges, landing, BASE_LABEL, MAIN_MIXED, mainStopped, span, spread, dailySpread, comparisons,
     feed: () => state.feed,
     onLoad: fn => { state.listeners.push(fn); },
     ready: load()
