@@ -16,7 +16,7 @@ from hartlib.core.paths import main_checkout
 import job_record
 import ship_locks
 from ship_base import PY, ShipError, gh, git, run, say
-from ship_report import HOLD_AFTER, NO_PR, PARTLY, QUIET, WAITING, verdict
+from ship_report import HOLD_AFTER, NO_PR, PARTLY, QUIET, WAITING, doubt, DOUBTS, verdict
 
 RESCUE = "refs/rescue/"
 SUBMODULES = ("external/model-railroad-skills",)
@@ -115,8 +115,8 @@ def holds(main: Path, pr_head: str, tree: Tree, fetch: bool = True) -> bool | No
         if code == 128 and fetch:  # why: git cannot read the commit: this clone never fetched the PR's branch
             ask_git("fetch", "-q", "origin", pr_head)
             code = ask_git(*ancestor)
-    except (OSError, subprocess.SubprocessError):
-        return None
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise ShipError(f"cannot tell if its PR merged ({exc})") from exc
     return None if code == 128 else code == 0
 
 
@@ -188,6 +188,13 @@ def published(work: Path, rel: str, pin: str) -> bool:
     return any(row.split()[1] == "160000" and row.split()[3] == pin for row in rows.splitlines() if row[:1] == ":")
 
 
+def backed_up(sub: Path, clone: Path, pin: str) -> bool:
+    """Whether a remote branch of the submodule, or the main checkout's own clone of it, holds the pin."""
+    if ship_locks.read_git(sub, "for-each-ref", "--count=1", "--contains", pin, "refs/remotes/origin/"):
+        return True
+    return (clone / ".git").exists() and git_in(clone, "cat-file", "-e", f"{pin}^{{commit}}") != "?"
+
+
 def own_work(sub: Path, repo: Path, pin: str) -> str:
     """What the submodule's repository holds that its remote does not."""
     status = ("status", "--porcelain", "-z", "--untracked-files=normal", "--ignored=matching")
@@ -241,6 +248,9 @@ def submodule_risk(tree: Tree) -> str:
                 return f"{name} {risk}"
             if head != pin or not published(top, name, pin):
                 return f"{name} is at {head[:12]}, not at a pin that origin/main recorded"
+            if not backed_up(sub, git_dir(tree).parents[2] / name, pin):
+                lacks = "which no remote branch of it holds and the main checkout's clone lacks"
+                return f"{name} is at its pin {pin[:12]}, {lacks}"
         if stored:
             name = os.path.relpath(min(stored), home)
             return f"submodule {name} is deinitialized or cannot be read (its git directory has no checkout)"
@@ -283,7 +293,7 @@ def stopped_in(tree: Tree) -> str:
     try:
         found = STOPPED.intersection(os.listdir(git_dir(tree)))
     except OSError as exc:
-        return f"cannot tell if a git operation is stopped in it ({exc})"
+        return doubt(f"cannot tell if a git operation is stopped in it ({exc})")
     return f"a git operation is under way or stopped part way in it ({min(found)})" if found else ""
 
 
@@ -328,7 +338,8 @@ def changed(tree: Tree, late: bool = False) -> str:
     try:
         changes = ship_locks.changes(tree.path, tree.deadline)
     except (OSError, subprocess.SubprocessError) as exc:
-        raise ShipError(f"git status failed ({cause(exc)})") from exc
+        how = "did not finish" if isinstance(exc, subprocess.SubprocessError) else "failed"
+        raise ShipError(f"git status {how} ({cause(exc)})") from exc
     return next((f"changes: {line}" for line in changes if late or not ship_locks.LEFTOVER.fullmatch(line)), "")
 
 
@@ -350,7 +361,7 @@ def inner_repository(tree: Tree) -> str:
     except TimeoutError as exc:
         raise OutOfTime(f"{tree.path.name} is kept: {exc}") from exc
     except (OSError, subprocess.SubprocessError) as exc:
-        return f"cannot tell if it holds a repository ({cause(exc)})"
+        return doubt(f"cannot tell if it holds a repository ({cause(exc)})")
     return f"changes: {found} holds a repository of its own" if found else ""
 
 
@@ -402,7 +413,7 @@ def unsettled(tree: Tree, gitdir: Path) -> str:
     except TimeoutError as exc:
         raise OutOfTime(str(exc)) from exc
     except OSError as exc:
-        return f"cannot tell when it last changed ({exc})"
+        return doubt(f"cannot tell when it last changed ({exc})")
     except ValueError as exc:
         return str(exc)
     return QUIET if time.time() - last < HOLD_AFTER else ""
@@ -561,7 +572,7 @@ def stopped_on(main: Path, branch: str) -> str:
         except FileNotFoundError:
             continue
         except (OSError, ValueError) as exc:
-            return f"cannot tell if a rebase or bisect uses it ({exc})"
+            return doubt(f"cannot tell if a rebase or bisect uses it ({exc})")
     return ""
 
 
@@ -648,23 +659,45 @@ def entry(main: Path, tree: Tree, line: str, stamp: str, merged: bool = True) ->
     return {"action": action, "path": str(tree.path), "branch": label, "reason": code, "since": since}
 
 
+def stray(main: Path, path: Path) -> tuple[str, str]:
+    """(action, the sweep's words) for a thing in a worktrees folder that git does not list; no link is followed."""
+    if why := linked(path):
+        return "kept", f"{why}; look at it"
+    try:
+        names = os.listdir(path) if path.is_dir() else []
+    except OSError as exc:
+        return "kept", f"it cannot be read ({exc}); look at it"
+    if ".git" not in names:
+        return "kept", "not a worktree git knows; look at it, then delete it by hand"
+    if linked(path / ".git") or git_in(main, "-C", str(path), "rev-parse", "--git-dir") == "?":
+        return "kept", "git cannot read it; look at it"
+    return "waiting", "a checkout of another repository; this sweep leaves it alone"
+
+
 def strays(main: Path, listed: list[Tree], report: list[dict] | None) -> list[str]:
     """A line for each thing in a worktrees folder, here or in a submodule, that git does not list here; it stays."""
-    known, lines = {t.path.resolve() for t in listed}, []
+    known, found, lines = {t.path for t in listed}, [], []
     for home in (main / rel / ".claude/worktrees" for rel in ("", *SUBMODULES)):
-        with contextlib.suppress(OSError):
-            for path in (p for p in sorted(home.iterdir()) if p.name[0] != "." and p.resolve() not in known):
-                if time.time() - (made := path.lstat().st_mtime) < GRACE:  # why: git may list it by now
-                    continue
-                other = (path / ".git").exists() and git_in(path, "rev-parse", "--git-dir") != "?"
-                action, code = ("waiting", "submodule") if other else ("kept", "stray")
-                what = "a checkout of another repository; this sweep leaves it alone"
-                if not other:
-                    what = "not a worktree git knows; look at it, then delete it by hand"
-                lines.append(f"{action} {path.name}: {what}")
-                since = datetime.fromtimestamp(made, UTC).isoformat()
-                if report is not None:
-                    report.append({"action": action, "path": str(path), "branch": "", "reason": code, "since": since})
+        try:
+            inside = [home] * os.path.lexists(home) if linked(home) else sorted(home.iterdir())
+            found += [p for p in inside if p.name[0] != "."]
+        except FileNotFoundError:
+            continue
+        except OSError:
+            found.append(home)  # why: it then has the line of a thing that cannot be read
+    for path in (p for p in found if p not in known):
+        try:
+            if time.time() - (made := path.lstat().st_mtime) < GRACE:  # why: git may list it by now
+                continue
+            since, (action, what) = datetime.fromtimestamp(made, UTC).isoformat(), stray(main, path)
+        except FileNotFoundError:
+            continue
+        except OSError as exc:
+            since, action, what = None, "kept", f"it cannot be read ({exc}); look at it"
+        lines.append(f"{action} {path.name}: {what}")
+        if report is not None:
+            code = "stray" if action == "kept" else "submodule"
+            report.append({"action": action, "path": str(path), "branch": "", "reason": code, "since": since})
     return lines
 
 
@@ -722,6 +755,7 @@ def sweep(
         online = False  # why: no PR head is fetched either
         lines.append("fetch failed, using last-fetched refs")  # why: as the old sweep did, offline it still sweeps
     end = started + budget
+    DOUBTS.clear()
     listed = [t._replace(deadline=end) for t in registered(main, max(1.0, end - time.monotonic()))]
     lines += mend(main, listed, dry)
     mine = [t for t in listed if in_place(main, t) and not astray(t)]
@@ -731,7 +765,7 @@ def sweep(
     for i, tree in enumerate(todo):
         stamps: list[str] = []
         if time.monotonic() - started > budget:
-            lines.append(f"left {len(todo) - i}: out of time, the next sweep goes on")
+            lines.append(doubt(f"left {len(todo) - i}: out of time, the next sweep goes on"))
             break
         try:
             fetch = online and time.monotonic() - started < budget
@@ -740,7 +774,7 @@ def sweep(
             text = str(exc).splitlines()[0]
             late = isinstance(exc, OutOfTime) or time.monotonic() - started > budget
             if late and not text.startswith(PARTLY):  # why: the checks ran long; no removal starts past the budget
-                lines.append(f"left {len(todo) - i}: out of time, the next sweep goes on")
+                lines.append(doubt(f"left {len(todo) - i}: out of time, the next sweep goes on"))
                 break
             line = text if text.startswith(PARTLY) else f"kept {tree.path.name}: {text}"
         if report is not None:

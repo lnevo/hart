@@ -101,25 +101,31 @@ def tidy(root: Path, dry_run: bool, run: Run = run_cmd, entries: list[dict] | No
     """Step 1 of `run`: the sweep."""
     cmd = [sys.executable, str(root / "factory/ship.py"), "sweep", "--json", "--budget", str(SWEEP_BUDGET)]
     ok, swept = step("worktree sweep", cmd + ["--dry-run"] * dry_run, root, SWEEP_TIMEOUT, run)
-    swept = swept[:1] + unpack_sweep(swept[1:], [] if entries is None else entries)
+    lines, complete = unpack_sweep(swept[1:], [] if entries is None else entries)
+    if ok and complete is None:
+        return False, ["worktree sweep: printed no valid JSON", *lines]
     if ok:
-        swept[0] = f"worktree sweep: {len(swept) - 1} line(s)"
-    return ok, swept
+        part = "" if complete else ", incomplete: some worktrees were not judged"
+        swept[0] = f"worktree sweep: {len(lines)} line(s){part}"
+    return ok, [swept[0], *lines]
 
 
-def unpack_sweep(lines: list[str], entries: list[dict]) -> list[str]:
+def unpack_sweep(lines: list[str], entries: list[dict]) -> tuple[list[str], bool | None]:
+    """The sweep's lines, and whether it judged every worktree; None when it printed no report."""
     out: list[str] = []
+    complete = None
     for line in lines:
         try:
             data = json.loads(line) if line.startswith("{") else None
         except ValueError:
             data = None
-        if isinstance(data, dict) and isinstance(data.get("lines"), list):
+        if isinstance(data, dict) and all(isinstance(data.get(key), list) for key in ("lines", "entries")):
             out += [str(text) for text in data["lines"]]
-            entries += [e for e in data.get("entries") or [] if isinstance(e, dict)]
+            entries += [e for e in data["entries"] if isinstance(e, dict)]
+            complete = data.get("complete") is True
         else:
             out.append(line)
-    return out
+    return out, complete
 
 
 def save_report(entries: Sequence[dict], path: Path) -> list[str]:
@@ -430,7 +436,7 @@ class Job:
 def sweep_step(job: Job) -> tuple[bool, list[str]]:
     entries: list[dict] = []
     ok, lines = tidy(job.root, job.dry_run, job.run, entries=entries)
-    return ok, lines + ([] if job.dry_run else save_report(entries, job.log.with_name(SWEEP_REPORT)))
+    return ok, lines + ([] if job.dry_run or not ok else save_report(entries, job.log.with_name(SWEEP_REPORT)))
 
 
 def main_step(job: Job) -> tuple[bool, list[str]]:

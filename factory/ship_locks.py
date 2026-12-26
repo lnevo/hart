@@ -19,6 +19,8 @@ from collections.abc import Iterable, Iterator
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from ship_report import doubt
+
 HART_LOCK, WAS = "hart:", "; was: "  # why: make ready's lane lock, whose "was" part is Claude Code's earlier lock
 LOCK_IDLE = timedelta(hours=1)  # why: a worktree of a dead session must also be untouched this long
 IDLE_SHORT, IDLE_OTHER = timedelta(hours=1), timedelta(hours=6)
@@ -65,12 +67,12 @@ def gate(main: Path, dry: bool = False) -> Iterator[None]:
         if dry and isinstance(exc, FileNotFoundError):
             yield
             return
-        raise GateShut(f"the sweep's gate cannot be opened: {exc}") from exc
+        raise GateShut(doubt(f"the sweep's gate cannot be opened: {exc}")) from exc
     try:
         try:
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError as exc:
-            raise GateShut(f"another sweep runs: {exc}") from exc
+            raise GateShut(doubt(f"another sweep runs: {exc}")) from exc
         if dry:
             fcntl.flock(fd, fcntl.LOCK_UN)
         yield
@@ -135,8 +137,8 @@ def idle_stamp(path: Path, gitdir: Path) -> str:
 def lock_check(lock: str, last: datetime | None) -> tuple[str, str]:
     """(why the lock keeps a merged worktree, or an empty string; the rule that released it, or an empty string).
 
-    The lane lock "hart: lane branch ..." does not when its "was" part is missing or names a dead session. Any other lock
-    does unless it names a dead session and nothing in the worktree changed since `last` (touched()) for LOCK_IDLE."""
+    The lane lock "hart: lane branch ..." does not when its "was" part is missing. That part, or any other lock, does
+    unless it names a dead session and nothing in the worktree changed since `last` (touched()) for LOCK_IDLE."""
     hart = lock.startswith(HART_LOCK)
     text = lock.partition(WAS)[2] if hart else lock
     seen, kept = session(text), f"locked ({lock[:80]})"
@@ -145,7 +147,7 @@ def lock_check(lock: str, last: datetime | None) -> tuple[str, str]:
     pid, alive = seen
     if alive:
         return kept, ""
-    if not hart and (last is None or datetime.now(timezone.utc) - last < LOCK_IDLE):
+    if last is None or datetime.now(timezone.utc) - last < LOCK_IDLE:
         return f"{kept}; its session is gone but the worktree changed in the last hour", ""
     return "", f"its session pid {pid} is gone"
 
@@ -185,6 +187,9 @@ def read_git(path: Path, *args: str, deadline: float = math.inf) -> str:
     try:
         done = subprocess.run(argv, cwd=path, capture_output=True, timeout=limit)
         out, err = done.stdout.decode(), done.stderr.decode(errors="replace")  # why: text=True turns \r into \n
+    except subprocess.TimeoutExpired as exc:
+        doubt(str(exc))
+        raise
     except ValueError as exc:
         raise OSError(f"git {args[0]}: {exc}") from exc
     if done.returncode or err.strip():

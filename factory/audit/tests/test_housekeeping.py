@@ -121,9 +121,13 @@ STUB = """import sys
 from pathlib import Path
 with open(Path(__file__).resolve().parents[1] / "calls.txt", "a") as out:
     out.write(Path(__file__).name + " " + " ".join(sys.argv[1:]) + "\\n")
-print("stub line from " + Path(__file__).name)
+print('{{"lines": ["stub line from ' + Path(__file__).name + '"], "entries": [], "complete": true}}')
 sys.exit({code})
 """
+
+
+def swept(complete: bool = True, lines: tuple[str, ...] = (), entries: tuple[dict, ...] = ()) -> str:
+    return json.dumps({"lines": lines, "entries": entries, "complete": complete}) + "\n"
 
 
 REAL = """import os, sys
@@ -305,7 +309,7 @@ class BranchFailures(unittest.TestCase):
         def run(cmd: list[str], cwd: object, timeout: float) -> subprocess.CompletedProcess[str]:
             if cmd[:2] == ["git", "fetch"]:
                 raise subprocess.TimeoutExpired(cmd, timeout)
-            return subprocess.CompletedProcess(cmd, 0, "swept\n", "")
+            return subprocess.CompletedProcess(cmd, 0, swept(lines=("x",)) if "--json" in cmd else "swept\n", "")
 
         base = shared(cloned_repo).fresh()
         out = io.StringIO()
@@ -320,7 +324,7 @@ class BranchFailures(unittest.TestCase):
 
     def test_the_sweeps_entries_are_saved_and_the_owner_notices_run_last_and_a_dry_run_sends_none(self) -> None:
         entry = {"action": "kept", "path": "/w/x", "reason": "stray", "since": "2026-12-01T00:00:00+00:00"}
-        report = json.dumps({"lines": ["kept /w/x (stray): look", "removed /w/y (b, PR merged)"], "entries": [entry]})
+        report = swept(lines=("kept /w/x (stray): look", "removed /w/y (b, PR merged)"), entries=(entry,))
         calls: list[list[str]] = []
 
         def run(cmd: list[str], cwd: object, timeout: float) -> subprocess.CompletedProcess[str]:
@@ -347,10 +351,36 @@ class BranchFailures(unittest.TestCase):
             self.assertEqual(f"would delete {day.relative_to(repo)}" in lines, dry)
         self.assertEqual(json.loads((base / "sweep.json").read_text(encoding="utf-8")), [entry])
 
-    def test_sweep_output_that_is_no_json_is_kept_as_lines(self) -> None:
-        entries: list[dict] = []
-        self.assertEqual(HK.unpack_sweep(["{broken", "plain line"], entries), ["{broken", "plain line"])
-        self.assertEqual(entries, [])
+    def test_a_sweep_with_no_report_fails_its_step_and_leaves_the_last_report(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            saved, entry = Path(tmp) / "sweep.json", {"action": "kept", "path": "/w/x"}
+            answers = {
+                "good": (0, swept(entries=(entry,))),
+                "part": (0, swept(False, ("left 3: out of time",), (entry, entry))),
+                "broken": (0, "{broken\nplain line\n"),
+                "empty": (0, ""),
+                "no entries": (0, '{"lines": []}\n'),
+                "odd entries": (0, '{"lines": [], "entries": 3}\n'),
+                "failed": (1, swept(False)),
+                "late": (None, ""),
+            }
+            for name, (code, out) in answers.items():
+
+                def run(
+                    cmd: list[str], cwd: object, timeout: float, code=code, out=out
+                ) -> subprocess.CompletedProcess[str]:
+                    if code is None:
+                        raise subprocess.TimeoutExpired(cmd, timeout)
+                    return subprocess.CompletedProcess(cmd, code, out, "")
+
+                with self.subTest(name):
+                    ok, lines = HK.sweep_step(HK.Job(Path(tmp), False, run, saved.with_name("x.log")))
+                    self.assertEqual(ok, name in ("good", "part"), lines)
+                    count = 1 if name == "good" else 2
+                    self.assertEqual(json.loads(saved.read_text(encoding="utf-8")), [entry] * count)
+                    self.assertEqual("incomplete" in lines[0], name == "part", lines)
+                    if name == "broken":
+                        self.assertEqual(lines, ["worktree sweep: printed no valid JSON", "{broken", "plain line"])
 
     def test_branches_subcommand_exits_1_when_git_cannot_run(self) -> None:
         def run(cmd: list[str], cwd: object, timeout: float) -> subprocess.CompletedProcess[str]:

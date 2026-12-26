@@ -8,7 +8,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 
-# why: git's background maintenance takes and drops .git/objects/maintenance.lock while a fresh test repo is copied; a vanished lock made copytree raise (CI 2026-12-21, test_worktrees.Plan)
+# why: git's background maintenance takes and drops .git/objects/maintenance.lock while a fresh test repo is copied; a vanished lock made copytree raise
 SKIP = shutil.ignore_patterns("maintenance.lock")
 
 

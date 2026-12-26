@@ -12,21 +12,17 @@ REASONS = (
     ("it is the current folder", "in-use"),
     (r"open PR #", "open-pr"),
     (r"PR head not local", "not-fetched"),
-    (r"open PR unreadable|cannot tell if its (PR merged|HEAD moved)|gh |git worktree list |git .*timed out", "unknown"),
+    (r"open PR unreadable|cannot tell if (its (PR merged|HEAD moved)|a process)|gh |git worktree list ", "unknown"),
+    (r"git( \S+){1,2} did not finish.{1,2}Command ", "unknown"),  # why: a timeout's own words; no other error has them
     (r"a git operation is|cannot tell if a git operation", "stopped"),
     (rf"changes: |{QUIET}", "dirty"),
     (r"it has gitignored files|its gitignored files", "ignored"),
     (r"locked \(", "locked"),
-    (r"its (HEAD moved|lock changed) after|process \d+ uses it|cannot tell if a process", "busy"),
+    (r"its (HEAD moved|lock changed) after|process \d+ uses it", "busy"),
     (r"(it could not be moved .*\()?another sweep runs", "busy"),
     (r"it could not be moved", "rescue-failed"),
 )
-UNJUDGED = re.compile(
-    r"^left \d|^held worktrees: not looked at|another sweep runs|gate cannot be opened|git worktree list "
-    r"|cannot tell|TimeoutExpired|timed out"
-)
-# why: what follows in a line is a lock's text or a file's name, not the sweep's own words
-QUOTED = re.compile(r"(locked \(|changes: |would delete: |is inside it \().*", re.S)
+DOUBTS: list[str] = []  # why: the checks of this sweep that failed; a line can hold a file's name, so none is searched
 # why: the sweep takes such a tree later by itself; who hears of one that waits long is in factory/agent/owner_notify.py
 WAITING = frozenset({"in-use", "open-pr", "unknown", "not-fetched", "locked", "busy", "idle", "fresh"})
 
@@ -41,8 +37,12 @@ def verdict(name: str, line: str) -> tuple[str, str]:
     return "waiting" if code in WAITING or (code == "dirty" and text.endswith(QUIET)) else "kept", code
 
 
-def complete(lines: list[str], report: list[dict]) -> bool:
+def doubt(text: str) -> str:
+    """The text of a check that failed or ran out of time, or of a shut gate; complete() then says no."""
+    DOUBTS.append(text)
+    return text
+
+
+def complete(report: list[dict]) -> bool:
     """Whether the sweep could judge every worktree: no check failed or ran out of time, no gate was shut."""
-    return not any(UNJUDGED.search(QUOTED.sub("", line)) for line in lines) and all(
-        entry["reason"] != "unknown" for entry in report
-    )
+    return not DOUBTS and all(entry["reason"] != "unknown" for entry in report)

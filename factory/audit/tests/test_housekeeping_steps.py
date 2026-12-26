@@ -43,7 +43,7 @@ class Steps(unittest.TestCase):
                 return HK.run_cmd(cmd, cwd, timeout)  # type: ignore[arg-type]
             if bad and bad in " ".join(cmd):
                 return subprocess.CompletedProcess(cmd, 1, f"{bad} first\nsecond\n", "")
-            return subprocess.CompletedProcess(cmd, 0, "ok\n", "")
+            return subprocess.CompletedProcess(cmd, 0, T.swept() if "--json" in cmd else "ok\n", "")
 
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
@@ -175,6 +175,10 @@ class Reader(unittest.TestCase):
             (last.with_name("sweep.json")).write_text(json.dumps([waits]), encoding="utf-8")
             os.utime(last.with_name("sweep.json"), (now.timestamp(), now.timestamp()))
             self.assertRegex(HK.failed_steps(last, now)[-1], "^For the lead: 1 worktree.* agent-a .busy.; ")
+            for more in ({"reason": "reused", "action": "kept"}, {"reason": "stray", "action": "kept", "since": None}):
+                last.with_name("sweep.json").write_text(json.dumps([waits | more]), encoding="utf-8")
+                os.utime(last.with_name("sweep.json"), (now.timestamp(), now.timestamp()))
+                self.assertIn(f"agent-a ({more['reason']})", HK.failed_steps(last, now)[-1])
             last.with_name("sweep.json").unlink()
             write({"sweep": ok, "nope": bad})
             self.assertEqual(HK.failed_steps(last, now), [])

@@ -14,6 +14,7 @@ import unittest
 import unittest.mock
 from datetime import datetime, timedelta, UTC
 from pathlib import Path
+from typing import NoReturn
 
 from test_ship_rows import SHIP, TIDY, git
 from test_ship_tidy import SubmoduleBase
@@ -87,6 +88,9 @@ class HoldBase(SubmoduleBase):
     def dirty(self) -> None:
         self.put("work.txt", "mine\n")
         self.age()
+
+    def refuse(self) -> NoReturn:
+        raise PermissionError(errno.EACCES, "no")
 
     def held(self) -> list[Path]:
         return sorted(self.hold.glob("*-*"))
@@ -200,12 +204,15 @@ class MoveCase(HoldBase):
         @contextlib.contextmanager
         def late(main: Path, dry: bool = False):
             with unittest.mock.patch.object(LOCKS, "gate", real):
+                time.sleep(1.1)  # why: the hold folder has the second in its name, and both sweeps would take one
                 self.moved()
                 with real(main):
                     yield
 
         with unittest.mock.patch.object(LOCKS, "gate", late):
-            self.assertRegex(self.sweep(), "^kept topic: ")
+            self.assertRegex(
+                self.sweep(), "^kept topic: git rev-parse --absolute-git-dir did not finish: .Errno 2. No such file"
+            )
         self.prune_and_gc()
         self.intact(self.held()[0] / "tree", lost)
         self.assertIn("agent/claude/topic", git(self.main, "branch", "--list", "agent/claude/topic"))
@@ -350,9 +357,6 @@ class KeepCase(HoldBase):
         self.dirty()
         (self.tree / "notes/gone.txt").unlink()
         self.kept("it changed in the last 24 hours")
-
-    def refuse(self) -> bytes:
-        raise PermissionError(errno.EACCES, "no")
 
     def test_only_a_merged_pr_starts_a_move_and_wt_rm_never_does(self) -> None:
         self.dirty()

@@ -18,7 +18,7 @@ SECRET = re.compile(
     r"|\.(?:" + "|".join(KEY_SUFFIXES) + r")(?![\w-])",
     re.IGNORECASE,
 )
-# why: a make wt topic (worktrees.TOPIC: no dot, so no file suffix) names a folder or a branch, not a secret file
+# why: a make wt topic (TOPIC in factory/ship.py: no dot, so no file suffix) names a folder or a branch, not a secret file
 TOPIC = r"[a-z0-9]+(?:[-_][a-z0-9]+)*(?![\w.-])"
 WORK_NAMES = re.compile(
     rf"(\.claude/worktrees/|(?:^|(?<=[\s'\"=:])|(?<=\.\.))(?:refs/(?:heads|remotes)/)?(?:origin/)?agent/[a-z0-9_-]+/"

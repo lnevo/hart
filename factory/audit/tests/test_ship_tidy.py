@@ -176,6 +176,26 @@ class SubmoduleCase(SubmoduleBase):
         self.assertEqual(git(sub, "rev-parse", "HEAD"), pin)
         self.kept(f"external/other has commit {new[:12]}")
 
+    def test_a_pin_that_only_the_tree_holds_keeps_it_until_a_remote_branch_or_the_main_checkouts_clone_has_it(
+        self,
+    ) -> None:
+        for where in ("remote", "clone"):
+            rel = f"external/{where}"
+            sub, twin = self.module(rel), self.main / rel
+            git(sub, "commit", "-q", "--allow-empty", "-m", "only here")
+            pin = git(sub, "rev-parse", "HEAD")
+            self.publish("bump")
+            with self.subTest(where):
+                self.kept(f"{rel} is at its pin {pin[:12]}, which no remote branch of it holds and the main checkout")
+                git(self.main, "clone", "-q", str(self.main.parent / f"{where}.git"), str(twin))
+                self.kept(f"{rel} is at its pin {pin[:12]}")
+                if where == "remote":
+                    self.send(sub, "HEAD", "side")
+                else:
+                    git(twin, "fetch", "-q", str(sub), "HEAD")
+                self.assertEqual(TIDY.submodule_risk(TIDY.Tree(self.tree, "agent/claude/topic", "")), "")
+        self.removed()
+
     def test_an_annotated_tag_keeps_the_tree_and_a_plain_one_does_not(self) -> None:
         sub = self.module()
         git(sub, "tag", "plain")

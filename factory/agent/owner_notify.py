@@ -39,8 +39,9 @@ PORTAL_SEEN = PORTAL_STAMP.with_name("stale-seen.json")  # why: the stale stamp 
 PORTAL_STALE = timedelta(minutes=10)  # why: cron builds every minute; ten missed runs is a stopped build
 SWEEP_REPORT = Path.home() / ".cache" / "hart" / "housekeeping" / "sweep.json"  # why: housekeeping.save_report
 KEPT_AFTER = timedelta(hours=24)  # why: wiki/projects/housekeeping-rest.md: a leftover over a day raises a notice
-# why: who hears of a worktree the sweep left (its codes are in factory/ship_report.py). Nobody: live work. The owner,
-# why: after KEPT_AFTER: any other "kept" one, which the sweep cannot clear by itself. The lead, after WAITED: "waiting"
+MOVED_AFTER = timedelta(hours=26)  # why: a merged tree with changes is moved by the first hourly sweep after 24 hours
+# why: who hears of a worktree the sweep left (its codes are in factory/ship_report.py). Nobody: an open PR. The owner,
+# why: after KEPT_AFTER: a "kept" one that is no live work. The lead: any other after WAITED, or at once with no time
 LIVE_WORK = frozenset({"open-pr", "no-pr-ahead", "no-pr-dirty", "reused"})  # why: the report card counts none either
 WAITED = timedelta(days=7)
 REPORT_FRESH = timedelta(hours=3)  # why: hourly runs; an older report names worktrees that may be gone
@@ -164,18 +165,19 @@ def under(path: str, checkout: Path) -> str:
         return ""
 
 
-def overdue(
-    entries: Iterable[Any], now: datetime, action: str, limit: timedelta
-) -> list[tuple[str, Mapping[str, Any]]]:
+def overdue(entries: Iterable[Any], now: datetime, who: str) -> list[tuple[str, Mapping[str, Any]]]:
     found = []
     for e in entries:
-        if not isinstance(e, Mapping) or e.get("action") != action or e.get("reason") in LIVE_WORK:
+        if not isinstance(e, Mapping) or e.get("action") not in ("kept", "waiting") or e.get("reason") == "open-pr":
             continue
+        hears, limit = "lead", WAITED
+        if e["action"] == "kept" and e.get("reason") not in LIVE_WORK:
+            hears, limit = "owner", MOVED_AFTER if e.get("reason") == "dirty" else KEPT_AFTER
         try:
             late = now - datetime.fromisoformat(str(e.get("since"))) >= limit
         except (TypeError, ValueError):
-            continue
-        if late:
+            hears, late = "lead", True
+        if late and hears == who:
             found.append((os.path.basename(str(e.get("path", "")).rstrip("/")), e))
     return found
 
@@ -183,7 +185,7 @@ def overdue(
 def worktrees_kept(entries: Iterable[Any], now: datetime, checkout: Path | None = None) -> list[Notice]:
     found = []
     base = checkout or main_checkout()
-    for name, e in overdue(entries, now, "kept", KEPT_AFTER):  # why: a name, no path; the portal reads the event log
+    for name, e in overdue(entries, now, "owner"):  # why: a name, no path; the portal reads the event log
         text = f"Worktree {name} has been kept over 24 hours ({e.get('reason')}); the sweep's kept line says why."
         where = under(str(e.get("path", "")), base)
         found.append(Notice("worktree-kept", f"worktree-kept:{name}:{e.get('since')}", text, where))
@@ -191,9 +193,9 @@ def worktrees_kept(entries: Iterable[Any], now: datetime, checkout: Path | None 
 
 
 def lead_lines(entries: Iterable[Any], now: datetime) -> list[str]:
-    names = [f"{name} ({e.get('reason')})" for name, e in overdue(entries, now, "waiting", WAITED)]
-    said = f"{len(names)} worktree(s) wait over {WAITED.days} days for the sweep: {', '.join(names)}"
-    return [f"For the lead: {said}; ~/.cache/hart/housekeeping/housekeeping.log says why"] if names else []
+    names = [f"{name} ({e.get('reason')})" for name, e in overdue(entries, now, "lead")]
+    said = f"{len(names)} worktree(s) stay over {WAITED.days} days or have no readable time: {', '.join(names)}"
+    return [f"For the lead: {said}; see ~/.cache/hart/housekeeping/housekeeping.log"] if names else []
 
 
 def recent_events(now: datetime, folder: Path | None = None) -> list[dict[str, Any]]:
