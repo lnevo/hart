@@ -1,5 +1,5 @@
 #!/usr/bin/env hart-python
-# why: lane L5 of wiki/projects/budget-controls.md; reads the launch log through launch_log, no second reader
+# why: lane L5 of archive/history/wiki/projects/budget-controls.md; reads the launch log through launch_log, no second reader
 from __future__ import annotations
 
 import argparse

@@ -1,5 +1,5 @@
 #!/usr/bin/env hart-python
-# why: lane L3 of wiki/projects/budget-controls.md
+# why: lane L3 of archive/history/wiki/projects/budget-controls.md
 from __future__ import annotations
 
 import json

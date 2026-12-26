@@ -1,4 +1,4 @@
-"""Orient's Desk line and Up-for-grabs list (wiki/projects/multi-lead.md, ML-L2)."""
+"""Orient's Desk line and Up-for-grabs list (archive/history/wiki/projects/multi-lead.md, ML-L2)."""
 
 from __future__ import annotations
 

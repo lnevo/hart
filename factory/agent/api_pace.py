@@ -1,5 +1,5 @@
 #!/usr/bin/env hart-python
-# why: lane L4 of wiki/projects/budget-controls.md; the API pool only, the plan pool is never read or held here
+# why: lane L4 of archive/history/wiki/projects/budget-controls.md; the API pool only, the plan pool is never read or held here
 # why: the one API-job queue; lane QM of wiki/projects/test-cleanup.md merged job_queue.py (after, hold, capacity) into it
 from __future__ import annotations
 

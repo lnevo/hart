@@ -1,4 +1,4 @@
-"""Quiet command output: a full log and the result lines (wiki/projects/platform-modularity-retro.md, PMR-L4)."""
+"""Quiet command output: a full log and the result lines (archive/history/wiki/projects/platform-modularity-retro.md, PMR-L4)."""
 
 from __future__ import annotations
 
