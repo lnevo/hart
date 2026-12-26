@@ -283,7 +283,19 @@ class LandLogs(unittest.TestCase):
         self.assertEqual([], HK.prune_land_logs(self.logs / "none", False))
         self.put("5.log", 31)
         with mock.patch.object(Path, "unlink", side_effect=PermissionError("no")):
-            self.assertIn("prune stopped", HK.prune_land_logs(self.logs, False)[0])
+            self.assertIn("prune stopped after 0:", HK.prune_land_logs(self.logs, False)[0])
+
+    def test_a_run_prunes_the_folder_it_is_given(self) -> None:
+        def run(cmd: list[str], cwd: object, timeout: float) -> subprocess.CompletedProcess[str]:
+            return subprocess.CompletedProcess(cmd, 0, "", "")
+
+        self.put("5.log", 31)
+        base = shared(cloned_repo).fresh()
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            HK.run_all(base / "repo", False, run, lock=base / "lock", log=base / "none.log", lands=self.logs)
+        self.assertEqual(set(), self.names())
+        self.assertIn("land logs: deleted 1 older than 30 days", out.getvalue().splitlines())
 
     def test_make_housekeeping_prunes_the_land_folder(self) -> None:
         with (

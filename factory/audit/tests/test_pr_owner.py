@@ -83,7 +83,7 @@ class Record(Folders):
         owner = P.read(7)
         assert owner is not None
         self.assertEqual((SESSION, 4242, "agent/claude/t"), (owner.session, owner.pid, owner.branch))
-        self.assertIn("make highball PR=7", line)
+        self.assertIn("make land PR=7", line)
 
     def test_a_second_ready_by_the_same_session_keeps_the_reminder_spent(self) -> None:
         self.own(reminded="2026-12-09T16:00:00-05:00")
@@ -106,7 +106,7 @@ class Stop(Folders):
         self.own()
         gh = Gh(done({"state": "OPEN", "statusCheckRollup": PASSED}))
         why = self.reason(gh)
-        self.assertIn("make highball PR=7", why)
+        self.assertIn("make land PR=7", why)
         self.assertIn("hand it off", why)
         self.assertEqual("", self.reason(gh), "the second stop goes: once per PR")
         self.assertEqual(1, len(gh.calls))
@@ -156,19 +156,19 @@ class Stop(Folders):
         self.assertEqual("", self.reason(gh))
         self.assertEqual([], gh.calls)
 
-    def test_a_highball_log_without_a_result_is_landing(self) -> None:
+    def test_a_land_log_without_a_result_is_landing(self) -> None:
         self.land.mkdir()
         (self.land / "7.log").write_text("x")
         self.assertTrue(P.landing(7))
 
-    def test_a_highball_log_nobody_wrote_to_for_hours_is_not_landing(self) -> None:
+    def test_a_land_log_nobody_wrote_to_for_hours_is_not_landing(self) -> None:
         self.land.mkdir()
         (self.land / "7.log").write_text("x")
         old = time.time() - P.LOG_FRESH - 60
         os.utime(self.land / "7.log", (old, old))
         self.assertFalse(P.landing(7))
 
-    def test_a_highball_log_with_a_result_is_not_landing(self) -> None:
+    def test_a_land_log_with_a_result_is_not_landing(self) -> None:
         self.land.mkdir()
         (self.land / "7.log").write_text("x")
         (self.land / "7.result").write_text("{}")
@@ -177,6 +177,21 @@ class Stop(Folders):
     def test_no_log_is_not_landing(self) -> None:
         self.land.mkdir()
         self.assertFalse(P.landing(7))
+
+    def test_a_log_pruned_between_the_two_reads_is_not_landing(self) -> None:
+        self.land.mkdir()
+        log = self.land / "7.log"
+        log.write_text("x")
+        exists = Path.exists
+
+        def pruned(path: Path) -> bool:
+            if path.suffix == ".result":
+                log.unlink()
+            return exists(path)
+
+        with mock.patch.object(Path, "exists", pruned):
+            self.assertFalse(P.landing(7))
+        self.assertFalse(log.exists())
 
 
 class StopHook(Folders):

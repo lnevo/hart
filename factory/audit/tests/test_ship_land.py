@@ -211,6 +211,18 @@ class LandCase(unittest.TestCase):
         self.assertEqual(git(self.main, "rev-parse", "HEAD"), sha)
         self.assertIn("main green", (self.root / "land/5.log").read_text())
 
+    def test_after_green_moves_the_pins_before_the_golden_warm_build(self) -> None:
+        calls = unittest.mock.Mock()
+        calls.update_pins.return_value = calls.warm_golden.return_value = "done"
+        with (
+            unittest.mock.patch.object(MERGE.ship_tidy, "update_pins", calls.update_pins),
+            unittest.mock.patch.object(MERGE.ship_tidy, "warm_golden", calls.warm_golden),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            MERGE.after_green(self.main, 5, SHA)
+        call = unittest.mock.call
+        self.assertEqual(calls.mock_calls, [call.update_pins(self.main), call.warm_golden(self.main)])
+
     def test_wait_red_main_ends_four(self) -> None:
         sha = self.land_a_change()
         self.set(run_list=[{**RED[0], "headSha": sha}])

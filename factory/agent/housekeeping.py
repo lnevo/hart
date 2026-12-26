@@ -466,9 +466,9 @@ def prune_land_logs(folder: Path, dry_run: bool) -> list[str]:
     try:
         for path in folder.iterdir() if folder.is_dir() else []:
             if LAND_LOG.fullmatch(path.name) and path.is_file() and path.lstat().st_mtime < before:
-                gone += 1
                 if not dry_run:
                     path.unlink()
+                gone += 1
     except OSError as err:
         return [f"land logs: prune stopped after {gone}: {err}"]
     return [f"land logs: {'would delete' if dry_run else 'deleted'} {gone} older than 30 days"] if gone else []
