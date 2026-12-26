@@ -421,6 +421,18 @@ class SnapshotTest(unittest.TestCase):
             os.environ["HART_CACHE_DIR"] = str(self.tmp / "cache")
             self.assertEqual(Path(S.step_env()["HART_CACHE_DIR"]), self.tmp / "cache")
 
+    def test_a_build_step_never_places_the_live_build_times_feed(self) -> None:
+        # why: the kept feed changes after each landing, so a base and a head built at two times would differ
+        kept = self.tmp / ".cache/hart/build-times"
+        write(kept, {"last-feed.json": b'{"series": []}\n'})
+        code = "import sys, pathlib, build_times_last as b; b.place(*map(pathlib.Path, sys.argv[1:]))"
+        feed = self.tmp / "site/admin/data/build-times.json"
+        for name, value in (("HOME", self.tmp), ("HART_BUILD_TIMES_CACHE", kept)):
+            with self.subTest(name), mock.patch.dict(os.environ, {name: str(value)}):
+                argv = [sys.executable, "-c", code, str(self.tmp / "site"), str(self.tmp / "www")]
+                subprocess.run(argv, cwd=ROOT / "www/scripts", env=S.step_env(), capture_output=True, check=True)
+                self.assertFalse(feed.exists())
+
     def test_keep_names_no_copy_when_the_copy_failed(self) -> None:
         out = io.StringIO()
         with (

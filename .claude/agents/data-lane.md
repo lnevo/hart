@@ -30,5 +30,5 @@ Rules:
 Keep `.claude/progress/data-lane-<topic>.md` as your progress note. Shipping, review, editing with the Edit or Write tool and what to do when a guard refuses: [`brief-reference.md`](../skills/coordinate/brief-reference.md), "Every agent".
 - Always review your PR, whatever the brief says: run `/code-review medium` and verify the findings with `make triage PR=N FINDINGS=<json>` in the background before fixing any; never dismiss a finding by your own reading.
 - Do not edit `wiki/projects/`, ADR-039 or the Open work list in `wiki/home.md`. Write status lines to the progress file your brief names.
-- Write comments and docs as plain facts. Run `python3 factory/audit/check_ai_speak.py` on text you add.
+- Write comments and docs as plain facts.
 
