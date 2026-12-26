@@ -1,15 +1,17 @@
 #!/usr/bin/env hart-python
-"""Deletes a worktree the sweep moved to ship_tidy.HELD once it is KEEP_DAYS old by the date in its folder's name."""
+"""Deletes a worktree in ship_tidy.HELD at KEEP_DAYS by its folder's date, and a clean scratch_tree.py leftover at a day."""
 
 from __future__ import annotations
 
 import argparse
+import contextlib
 import os
 import re
 import shutil
 import stat
 import subprocess
 import sys
+import tempfile
 from datetime import datetime, timedelta, UTC
 from pathlib import Path
 
@@ -23,6 +25,7 @@ hartlib.root.use("factory", "factory/repo", "factory/agent")
 import ship_locks  # noqa: E402
 import ship_tidy  # noqa: E402
 from age_prune import KEEP_DAYS  # noqa: E402
+from scratch_tree import PREFIXES  # noqa: E402
 from ship_base import ShipError, say  # noqa: E402
 
 STAMP = re.compile(r"(.+)-(\d{8}-\d{6})", re.ASCII)
@@ -123,10 +126,55 @@ def prune(main: Path, now: datetime, dry: bool) -> bool:
     return ok
 
 
+def temp_folders() -> set[Path]:
+    mac = os.confstr(65537) if sys.platform == "darwin" else None  # why: its user temp folder; cron sets no TMPDIR
+    return {Path(p).resolve() for p in (tempfile.gettempdir(), mac) if p}
+
+
+def why_scratch_stays(main: Path, tree: ship_tidy.Tree, gitdir: Path) -> str:
+    if tree.branch or ship_tidy.lock_now(tree) is not None or not ship_tidy.owns(tree.path, gitdir):
+        return "it has a branch or a lock, or its .git file does not name git's record"
+    if why := ship_tidy.stopped_in(tree) or ship_tidy.content_why(tree, late=True):
+        return why
+    if ship_tidy.entries(tree.path / ship_locks.PROGRESS):
+        return "it has progress notes"
+    ancestor = ["git", "merge-base", "--is-ancestor", tree.head, "origin/main"]
+    if code := subprocess.run(ancestor, cwd=main, capture_output=True, timeout=60).returncode:
+        return f"{'commit' if code == 1 else 'cannot tell if commit'} {tree.head[:12]} is not on origin/main"
+    if why := ship_tidy.process_in(tree.path) or ship_tidy.process_in(gitdir, mine="HEAD"):
+        return why
+    return "" if tree in ship_tidy.registered(main) else "it changed after the check"
+
+
+def prune_scratch(main: Path, now: datetime, dry: bool) -> None:
+    roots, ours = temp_folders(), re.compile(rf"({'|'.join(PREFIXES)})[a-z0-9_]{{8}}")
+    for tree in ship_tidy.registered(main)[1:]:
+        spot = tree.path.parent
+        if spot.parent not in roots or not ours.fullmatch(spot.name) or tree.path.name != "tree":
+            continue
+        try:
+            gitdir = ship_tidy.git_dir(tree)
+            made = max(spot.stat().st_mtime, (gitdir / "HEAD").stat().st_mtime)
+            if now.timestamp() - made <= ship_tidy.HOLD_AFTER:
+                continue
+            with ship_locks.gate(main, dry):
+                if why := why_scratch_stays(main, tree, gitdir):
+                    raise ShipError(why)
+                if not dry:
+                    ship_tidy.worktree_git(main, tree, "remove", str(tree.path))
+                    with contextlib.suppress(OSError):
+                        spot.rmdir()
+            say(f"{'would delete' if dry else 'deleted'} leftover worktree {tree.path}")
+        except BAD as exc:
+            say(f"kept leftover worktree {tree.path}: {ship_tidy.cause(exc)}")
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--dry-run", action="store_true", help="name what would go, change nothing")
-    return 0 if prune(main_checkout(Path.cwd()), datetime.now(UTC), ap.parse_args(argv).dry_run) else 1
+    dry, top, now = ap.parse_args(argv).dry_run, main_checkout(Path.cwd()), datetime.now(UTC)
+    prune_scratch(top, now, dry)
+    return 0 if prune(top, now, dry) else 1
 
 
 if __name__ == "__main__":
