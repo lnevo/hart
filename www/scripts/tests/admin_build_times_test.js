@@ -14,7 +14,7 @@ const feed = {
     // main: one baseline push after #2935 is untagged and left out, one tagged "ran" is kept
     { id: "ci-main", label: "main", source: "CI", points: before.concat([[at(21, 15), 50], [at(21, 16), 280, "ran"]]) },
     { id: "ready-checks", label: "Local checks", source: "local log", points: [[at(20, 8), 60], [at(21, 8), 60], [at(21, 20), 14]] },
-    { id: "golden-step-site", label: "site", source: "local log", points: [[at(21, 9), 150, "mac"], [at(21, 10), 170, "mac"]] }
+    { id: "golden-step-site", label: "site", source: "local log", points: [[at(24, 9), 150, "mac"], [at(24, 10), 170, "mac"]] }
   ]
 };
 global.window = {};
@@ -51,7 +51,7 @@ BT.ready.then(() => {
   assert.strictEqual(mac.b.median, 14);
 
   // Lane T6a: a row per golden gate build step, in build order; a step with no point is empty, not left out.
-  const gold = BT.goldenSteps("all", Date.parse("2026-12-22T00:00:00Z"));
+  const gold = BT.goldenSteps("all", Date.parse("2026-12-25T00:00:00Z"));
   assert.deepStrictEqual(gold.map(g => g.step), ["publications", "site-data", "site", "wiring-deck", "lcos-signal-plan", "card-template"]);
   assert.deepStrictEqual(gold[2], { id: "golden-step-site", step: "site", label: "Golden gate build, the full site", median: 160, low: 150, high: 170, n: 2 });
   assert.deepStrictEqual(gold[0], { id: "golden-step-publications", step: "publications", label: "Golden gate build, publications", median: null, low: null, high: null, n: 0 });
