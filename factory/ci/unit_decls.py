@@ -1,7 +1,6 @@
-"""The unit jobs' declarations: the files each check.sh unit job may read. factory/ci/changed_kind.py (load_units)
-gathers them, factory/ci/select_checks.py uses them to pick the unit jobs a pull request runs, and
-factory/ci/docs_unit_tests.py to pick the unit tests the docs-only path runs. A job is named "<kind>" or
-"<kind> <test file>[.Class]", as factory/check.sh queues it."""
+"""The unit jobs' declarations: the files each check.sh unit job may read. factory/ci/select_checks.py uses them to pick
+the unit jobs a pull request runs, and factory/ci/docs_unit_tests.py to pick the unit tests the docs-only path runs. A
+job is named "<kind>" or "<kind> <test file>[.Class]", as factory/check.sh queues it."""
 
 from __future__ import annotations
 
@@ -36,7 +35,7 @@ REPO_FILES = (
 CODE = (*TOOLS, *LAYOUT, "ops/lib/**/*", *REPO_FILES)  # what a unit job reads unless it says more
 SITE = ("www/**/*", "ops/**/*", "docs/**/*", "wiki/**/*", "media/**/*", "archive/**/*", "external/**/*")
 # why: the unit kinds' traced reads and their groups, rows in unit_reads.csv (check_hand_tables): "@NAME" is a group
-READS: dict[str, tuple[str, ...]] = {"CODE": CODE, "LAYOUT": LAYOUT}
+READS: dict[str, tuple[str, ...]] = {"CODE": CODE, "LAYOUT": LAYOUT, "REPO_FILES": REPO_FILES}
 for _row in csv.DictReader(Path(__file__).with_name("unit_reads.csv").read_text(encoding="utf-8").splitlines()):
     _p = _row["pattern"]
     READS[_row["name"]] = (*READS.get(_row["name"], ()), *(READS[_p[1:]] if _p.startswith("@") else (_p,)))
@@ -181,8 +180,6 @@ SIDECAR_MASTERS = (
 
 # "kind test" (the test file, before any ".Class") -> patterns added to its kind's: the files that read the site.
 EXTRA: dict[str, tuple[str, ...]] = {
-    # cs105_roster_sync.sh (bash) refuses when the submodule is not checked out, and the test skips on that answer
-    "unit-hosts test_pi_ssh_scripts": ("external/jmri-cs105-roster-sync/**/*",),
     # build_layout_index.py --check (the PNG stamp of the schematic) and check.sh's start
     "unit-guards test_check_sh_tables": ("www/scripts/**/*", "www/assets/layout/*.png"),
     # the www/scripts table writers it runs are .py files
@@ -252,10 +249,8 @@ EXTRA: dict[str, tuple[str, ...]] = {
     "unit-guards test_orient": ("wiki/projects/*.md", "docs/report-cards/scores.json"),
     # it runs check_data_readers.py over every tracked .py (docs/, ops/ and www/ included)
     "unit-guards test_check_data_readers": ("**/*.py",),
-    # the card pipeline's car tools and the host packages' files it compares with the hosts' copies
-    "unit-hosts test_host_copies": ("ops/hart-ops/card_pipeline/**/*", "ops/packages/**/*"),
-    # the roster master's link to the loco master
-    "unit-hosts test_roster_master": ("ops/hart-ops/data/locos.csv",),
+    # the card pipeline's car tools it compares with the hosts' copies
+    "unit-hosts test_host_copies": ("ops/hart-ops/card_pipeline/**/*",),
     # test_docs_index, test_live_paths and test_pull_tables run their tools in scratch trees only: no line here
     "unit-jmri test_infer_block_lengths": ("docs/jmri/speedmatching/profile-2026-11-08/block_events.csv",),
     "unit-jmri test_speedmatch": ("docs/jmri/speedmatching/profile-2026-11-08/block_events.csv",),
@@ -267,8 +262,6 @@ EXTRA: dict[str, tuple[str, ...]] = {
     ),
     # the committed track-length page it compares
     "unit-jmri test_export_track_lengths": ("docs/jmri/TRACK_LENGTHS.md",),
-    # the website page shares the live page's ids; its node run reads stdin only
-    "unit-jmri test_speedmatch_site_export": ("www/ai/speed-runs.html",),
 }
 # why: rows of EXTRA kept in a CSV, a table in code may not grow (check_hand_tables): job, pattern
 for _row in csv.DictReader((Path(__file__).with_name("unit_extra.csv")).read_text(encoding="utf-8").splitlines()):
