@@ -15,6 +15,7 @@ a row for its id; an unlisted id prints one line and passes; an unreadable regis
 
 from __future__ import annotations
 
+import contextlib
 import datetime
 import functools
 import json
@@ -97,9 +98,10 @@ def prune(now: datetime.datetime) -> None:
     folder = os.path.dirname(log_path(now))
     for name in os.listdir(folder):
         path, day = os.path.join(folder, name), re.fullmatch(r"blocks-(\d{4}-\d\d-\d\d)\.jsonl", name)
-        single = name == "blocks.jsonl" and os.path.getmtime(path) < oldest.timestamp()
-        if single or (day and day[1] < f"{oldest:%Y-%m-%d}"):
-            os.unlink(path)
+        with contextlib.suppress(FileNotFoundError):  # why: another session's prune may have deleted it just now
+            single = name == "blocks.jsonl" and os.path.getmtime(path) < oldest.timestamp()
+            if single or (day and day[1] < f"{oldest:%Y-%m-%d}"):
+                os.unlink(path)
 
 
 def last_block_age(session: str, hook: str, rule: str, now: datetime.datetime) -> int | None:
