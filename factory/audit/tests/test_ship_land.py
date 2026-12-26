@@ -654,7 +654,9 @@ class LandCase(unittest.TestCase):
                 self.set(api_repos=[raw(f) if isinstance(f, str) else f for f in files])
                 self.set(run_list=[{**RED[0], "headSha": sha}] if code == 4 else [])
                 with unittest.mock.patch.object(MERGE, "REGISTER_WAIT", 0):
-                    self.assertEqual("site deploy: skipped" in self.wait(code), held)
+                    said = self.wait(code)
+                self.assertEqual("site deploy: skipped" in said, held)
+                self.assertNotIn("site deploy: deployed", said)
                 self.assertEqual(pending.exists() and pending.read_text(), held and sha + "\n")
                 git(self.main, "merge", "-q", "--ff-only", "origin/main")
                 sha = self.land_a_change()
