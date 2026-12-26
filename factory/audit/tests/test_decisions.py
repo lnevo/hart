@@ -25,6 +25,7 @@ hartlib.root.use("factory/status")
 hartlib.root.use("factory/repo")
 import decisions  # noqa: E402
 import decisions_ask  # noqa: E402
+import decisions_pick  # noqa: E402
 import events  # noqa: E402
 import summary  # noqa: E402
 import work  # noqa: E402
@@ -241,7 +242,7 @@ class Portal(Folders):
         self.assertNotIn("Secret Words", json.dumps(shown))
         [real] = decisions.questions(self.logged(), private_if_secret)
         self.assertEqual((real["text"], real["flag"]), ("Rename the Secret Words page?", "it holds the private name"))
-        lines = decisions.question_lines([real], decisions.ASK_HEAD)
+        lines = decisions.question_lines([real], decisions.ORIENT_HEAD)
         self.assertIn(f"{did} (process-reset P-L27): Rename the Secret Words page? [flagged", lines[1])
         self.assertEqual(lines[2], "    A. Yes, one file | B. One per project")
 
@@ -384,18 +385,19 @@ class Pages(Folders):
 
 
 class Nudge(Pages):
-    def test_the_session_gets_each_waiting_question_once_and_an_answered_one_drops(self) -> None:
+    def test_a_waiting_question_prints_nothing_at_a_prompt_but_waits_in_the_list_and_the_count(self) -> None:
         did = self.ask("Keep one answers file?")["id"]
-        first = decisions.nudge("session-1", now=AT, repo=self.repo)
-        self.assertIn("AskUserQuestion", first[0])
-        self.assertEqual(sum(ln.startswith("  D") for ln in first), 3)
-        self.assertEqual(decisions.nudge("session-1", now=AT + timedelta(minutes=1), repo=self.repo), [])
-        decisions.answer(decisions.Pick(did, "A"), now=AT + timedelta(minutes=2))
-        other = decisions.nudge("session-2", now=AT + timedelta(minutes=3), repo=self.repo)
-        self.assertEqual(sum(ln.startswith("  D") for ln in other), 2)
-        self.assertFalse(any(did in ln for ln in other), other)
+        self.assertEqual(decisions.nudge("session-1", now=AT, repo=self.repo), [])
+        self.assertIn(did, (self.answers.parent / "shown/session-1").read_text().split())
+        short = decisions.orient_lines(now=AT + timedelta(minutes=1), short=True)
+        self.assertEqual(short, ["Owner questions waiting: 3; make decisions-waiting lists them"])
+        with mock.patch.object(decisions.events, "now", return_value=AT + timedelta(minutes=1)):
+            with mock.patch.object(decisions, "sync_pages"), contextlib.redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(decisions.main(["waiting"]), 0)
+        self.assertIn(f"  {did} (process-reset P-L27): Keep one answers file?\n    A. ", out.getvalue())
 
-    def test_a_shown_file_another_session_removes_mid_cleanup_still_prints_the_questions(self) -> None:
+    def test_a_shown_file_another_session_removes_mid_cleanup_does_not_stop_the_hook(self) -> None:
+        self.ask("Keep one answers file?")
         shown = self.answers.parent / "shown"
         shown.mkdir(parents=True)
         gone = shown / "old-session"
@@ -408,8 +410,7 @@ class Nudge(Pages):
             return real_stat(path, follow_symlinks=follow_symlinks)
 
         with mock.patch.object(Path, "stat", racing_stat):
-            lines = decisions.nudge("session-1", now=AT, repo=self.repo)
-        self.assertEqual(sum(ln.startswith("  D") for ln in lines), 2, lines)
+            self.assertEqual(decisions.nudge("session-1", now=AT, repo=self.repo), [])
         self.assertFalse(gone.exists())
 
     def test_orient_lists_the_waiting_questions_and_not_an_answered_one(self) -> None:
@@ -421,14 +422,48 @@ class Nudge(Pages):
         lines = decisions.orient_lines(now=AT + timedelta(minutes=3))
         self.assertTrue(lines[0].startswith("Owner answers"), lines)
 
-    def test_the_hook_payload_names_the_session_and_a_bad_payload_still_lists(self) -> None:
+    def test_the_hook_payload_names_the_session_and_a_bad_payload_is_taken(self) -> None:
         self.ask("Keep one answers file?")
         with mock.patch.dict(os.environ, {"HART_REPO": str(self.repo)}):
             for raw in ('{"session_id": "abc/../x"}', "not json"):
                 with self.subTest(raw=raw), contextlib.redirect_stdout(io.StringIO()) as out:
                     self.assertEqual(decisions.hook(raw), 0)
-                self.assertIn("AskUserQuestion", out.getvalue())
+                self.assertEqual(out.getvalue(), "")
         self.assertEqual(sorted(p.name for p in (self.answers.parent / "shown").iterdir()), ["abc_.._x", "unknown"])
+
+
+class ChatDecision(Folders):
+    def run_decided(self, *argv: str) -> tuple[int, str]:
+        with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()):
+            code = decisions_pick.main(list(argv))
+        return code, out.getvalue()
+
+    def test_decided_is_recorded_on_this_machine_and_reaches_no_event_and_no_news(self) -> None:
+        code, out = self.run_decided("--project", "rerail", "--question", "Which desk?", "--decision", "The left")
+        self.assertEqual(code, 0)
+        self.assertRegex(out, r"^Recorded D\d{4}-[0-9a-f]{4} \(rerail\): The left")
+        self.assertEqual(list(self.events.glob("**/*.jsonl")), [])
+        self.assertEqual(decisions.recorded(), [])  # why: news.py reads this file
+        [rec] = decisions.all_recorded()
+        self.assertEqual((rec["project"], rec["question"], rec["option"]), ("rerail", "Which desk?", "The left"))
+
+    def test_decided_without_a_question_or_a_decision_is_refused(self) -> None:
+        for q, d in (("", "The left"), ("Which desk?", "  ")):
+            with self.subTest(q=q, d=d):
+                self.assertEqual(self.run_decided("--question", q, "--decision", d)[0], 2)
+        self.assertEqual(decisions.all_recorded(), [])
+
+    def test_the_search_finds_an_old_pick_an_answer_and_a_ruling(self) -> None:
+        old = decisions_pick.Context(AT - timedelta(days=400), "hart-1", "b")
+        pick = decisions_pick.decided("rerail", "Old zebra question?", "keep it", old)
+        did = self.ask()["id"]
+        decisions.answer(decisions.Pick(did, "A"), now=AT)
+        rulings = self.answers.parent / "rulings.toml"
+        rulings.write_text('[[ruling]]\nid = "R9999"\ndate = "2026-01-02"\ntext = "No zebra on the layout."\n')
+        got = decisions.find_lines("ZEBRA", rulings)
+        self.assertEqual([x.split()[0] for x in got], [pick["id"], "R9999"])
+        self.assertEqual(decisions.find_lines(did, rulings)[0].split()[:2], [did, AT.date().isoformat()])
+        self.assertTrue(decisions.find_lines("R74"), "the real rulings file is searched")
 
 
 class Funnel(Pages):
@@ -505,10 +540,8 @@ class Funnel(Pages):
         recipe = (ROOT / "factory/mk/work.mk").read_text().split("\nanswer-status:", 1)[1].splitlines()[1]
         self.assertEqual(recipe.strip(), '@$(PY) factory/agent/decisions.py status --id "$$ID"')
 
-    def test_the_hook_and_bulletin_heads_name_answer_status(self) -> None:
-        for head in (decisions.ASK_HEAD, decisions.ORIENT_HEAD):
-            with self.subTest(head=head[:20]):
-                self.assertIn("make answer-status ID=<id>", head)
+    def test_the_list_head_names_answer_status(self) -> None:
+        self.assertIn("make answer-status ID=<id>", decisions.ORIENT_HEAD)
 
     def test_a_question_answered_elsewhere_is_told_once_to_each_session_that_saw_it(self) -> None:
         did = self.ask()["id"]

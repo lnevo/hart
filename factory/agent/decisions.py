@@ -52,15 +52,6 @@ PAGE_OPTIONS = re.compile(r"\s*\bOptions?:\s*(?P<options>[^|]+(?:\|[^|]+)+)$", r
 PAGE_DEFAULT = ["Answer it now (the owner's words go in NOTE)", "Not now: leave it on the page"]
 CARD_URL = "https://www.hartrailroad.com/admin/#decisions"
 HELD_BACK = "A question held back from the public page ({flag}); the session the owner talks to asks it."
-ASK_HEAD = (
-    "Owner questions waiting ({n}; decision 4 of wiki/projects/housekeeping-rest.md). Ask each now with "
-    "AskUserQuestion: the question starting with its id (<id>: ...), multiple choice, the options in this order, the "
-    "first marked recommended (AskUserQuestion takes 4 options; with more, ask that one in chat). The AskUserQuestion "
-    "hook records a pick it can match and says so; only when it says the id stays waiting, record the reply: "
-    'make answer ID=<id> PICK=<letter> [NOTE="the owner\'s words"]. This list shows once in this session. '
-    "Before asking one again, or acting on a reply, once a few minutes have passed: make answer-status ID=<id>. "
-    "Each one's card, with its context: " + CARD_URL.format(id="<id>")
-)
 ORIENT_HEAD = (
     "Owner questions waiting ({n}; the session the owner talks to asks them, make answer records the pick; "
     "make answer-status ID=<id> before re-asking one older than a few minutes):"
@@ -586,12 +577,33 @@ def orient_lines(
     import decisions_ask  # why: it imports this module, so it loads when the lines are built
 
     items = recent_questions(when)
-    return (
-        question_lines(items, ORIENT_HEAD)
-        + decisions_ask.info_lines(items)
-        + owner
-        + (tail if short else answer_lines(path, when, branch))
-    )
+    waiting = question_lines(items, ORIENT_HEAD)
+    if short and items:
+        waiting = [f"Owner questions waiting: {len(items)}; make decisions-waiting lists them"]
+    return waiting + decisions_ask.info_lines(items) + owner + (tail if short else answer_lines(path, when, branch))
+
+
+def find_lines(word: str, rulings: Path | None = None) -> list[str]:
+    # why: one search over every decision, with no date limit: both decision files and the standing rulings
+    import tomllib  # why: only this command needs it, and the hooks load this module
+
+    rows = [
+        (r["id"], r["at"][:10], r["project"], f"{r['option']} (asked: {r['question']}) {r['note']}".rstrip())
+        for r in all_recorded()
+    ]
+    with (rulings or Path(__file__).resolve().parents[2] / "wiki/rulings.toml").open("rb") as fh:
+        rows += [(r["id"], str(r["date"]), "ruling", r["text"]) for r in tomllib.load(fh).get("ruling", [])]
+    want = word.casefold()
+    return [
+        f"{i} {at} {project}: {text}" for i, at, project, text in rows if want in f"{i} {project} {text}".casefold()
+    ]
+
+
+def run_find(args: argparse.Namespace) -> None:
+    word = args.word.strip()
+    if not word:
+        raise DecisionError("FIND= is missing")
+    print("\n".join(find_lines(word)) or f"no decision names {word!r}")
 
 
 def shown_file(session: str) -> Path:
@@ -628,7 +640,7 @@ def nudge(
             except OSError:  # why: another session's hook may remove the file first; the ids above still print
                 continue
     closed = [CLOSED_HEAD, *(f"  closed elsewhere: {s.id} = {s.pick}" for s in shut)] if shut else []
-    return closed + question_lines(new, ASK_HEAD)
+    return closed
 
 
 def hook(raw: str) -> int:
@@ -660,7 +672,10 @@ def run_status(args: argparse.Namespace) -> None:
     print(" ".join(x for x in (st.state, st.pick) if x))
 
 
-RUNNERS: dict[str, Callable[[argparse.Namespace], None]] = {"status": run_status}
+RUNNERS: dict[str, Callable[[argparse.Namespace], None]] = {
+    "status": run_status,
+    "find": run_find,
+}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -675,6 +690,8 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("pull", help="fetch the GM page answers from the signed feed and record each, as answer does")
     sub.add_parser("waiting", help="turn the pages' waiting items into asks, then list the decisions with no answer")
     sub.add_parser("answers", help="list the answers of the last days, as orient --short does")
+    f = sub.add_parser("find", help="search every recorded decision and the standing rulings")
+    f.add_argument("--word", default="")
     s = sub.add_parser("status", help="one line for a decision: waiting, answered <pick> or none")
     s.add_argument("--id", default="")
     args = ap.parse_args(argv)

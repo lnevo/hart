@@ -86,7 +86,7 @@ Rows are in execution order.
 | W1f | The golden gate no longer reads the live build-times feed | Done | #3247 | process-engineer |
 | W2f | `make ready` drops the named tests and the portal build; it keeps the quick text checks and what needs the private plan (high review) | Queued | | process-engineer |
 | W3a | One record per job, written by the launch command | Queued | | process-engineer |
-| W3b | The portal's lanes come from the record and GitHub; the old lane machinery goes | Queued | | tool-fixer |
+| W3b | The portal's lanes come from the record and GitHub; the old lane machinery goes, in four steps (the first after #3257, the rest once W3a has run a day) | Queued | | tool-fixer |
 | W3c | The five views show ETAs, states and who, and the portal gets a one-week count per guard rule (preview to the owner first) | Queued | | site-builder |
 | W3d | Dashboard and coordinate skills cut to what is true | Queued | | docs-keeper |
 | W3e | One set of portal pages, the set the owner reads; the second set goes (preview to the owner first) | Queued | | site-builder |
@@ -97,16 +97,16 @@ Rows are in execution order.
 | W4d | Hourly job split into named jobs; docs index, old notes and old rows trimmed | Queued | | tool-fixer |
 | W5a | Hand-off start and unread session records go; start block shortened | Queued | | tool-fixer |
 | W5b | The clear command caps the file a recap names | Queued | | process-engineer |
-| W5c | One command records a chat decision; one search; questions wait in the tray | Queued | | tool-fixer |
+| W5c | One command records a chat decision; one search; questions wait in the tray | Running | #3261 | Cloud Engineer 3 |
 | W5d | One short desk file, open orders only | Queued | | Dispatcher |
 | W6a | Withdrawn rulings to the archive; merge driver goes; rule page built from rulings.toml (high review) | Queued | | process-engineer |
-| W6b | Stale text fixed; idle features' text and done pages go | Running, first part landed | #3256 | Cloud Engineer 2 |
+| W6b | Stale text fixed; idle features' text and done pages go | Running, two parts landed; the ids in code and `www/` are left | #3256, #3260 | Cloud Engineer 2 |
 | W7a | Engineering page shows what is inside a landing, from GitHub's clock | Queued | | site-builder, tool-fixer |
 | W7b | Hand-kept timing files and the per-test log go | Queued | | tool-fixer |
 | W8a | Report cards scored nightly by one script | Queued | | tool-fixer |
 | W8b | The portal's report card views read the nightly results | Queued | | site-builder |
 | W8c | Report card pages rewritten short and archived | Queued | | docs-keeper |
-| W9a | `make capacity` prints one line per pool | Queued | | tool-fixer |
+| W9a | `make capacity` prints one line per pool | Running, command line first | | Cloud Engineer 3 |
 | W9b | API hold from real spend; Grok meter fixed; Codex launch path | Queued | | tool-fixer |
 
 ## What was decided
@@ -463,6 +463,24 @@ Code lines, test lines, PR check time and landing time, each as before and after
 | 7 Timing | not measured yet | not measured yet | not measured yet | not measured yet |
 | 8 Report cards | not measured yet | not measured yet | not measured yet | not measured yet |
 | 9 Capacity | not measured yet | not measured yet | not measured yet | not measured yet |
+
+### Expected at the end
+
+Estimates of 2026-12-26 by the lead, by the same counting rule, from the checks of each lane and from pull requests already built. Each row is the size expected when that wave has ended.
+
+| Wave | Code lines | Test lines | Basis |
+|------|------------|------------|-------|
+| 1 Shipping | about 46,200 | about 59,900 | Landed so far: -516 and -320. The review gate and the main checkout guard add most of it back |
+| 2 Checks | 45,900 | 59,800 | Built: W2a and W2d, about -200. W2b replaces about as much as it adds; W2f drops the named tests |
+| 3 Job record and views | 44,100 | 57,900 | W3a adds about 400 and 350; W3b removes about 2,250 of each |
+| 4 Workspaces and housekeeping | 41,700 | 54,200 | The old worktree tool is 2,200 code and 3,600 test lines; claims about 600 and 650; the new safety rules add about 450 and 570 |
+| 5 Sessions and decisions | 41,200 | 53,900 | W5a removes about 550 and 340 |
+| 6 Rules and text | 40,900 | 53,500 | The merge driver and a smaller rulings check |
+| 7 Timing | 40,700 | 53,300 | The per-test log and its reader |
+| 8 Report cards | 41,100 | 53,600 | The nightly scorer comes back small: a guess, nothing is designed yet |
+| 9 Capacity | 41,200 | 53,600 | W9a removes about 90; W9b adds a little: a guess |
+
+So rerail ends at about 41,000 code lines and 54,000 test lines, 11% and 10% under the start. A follow-up in `factory/status` after W3b could take another 1,000 code lines. Not counted: `www/`, workflows, skills and wiki text. The lanes were planned to make what stays reliable, not to reach a size.
 
 ## Not verified
 

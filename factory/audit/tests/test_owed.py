@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import importlib.util
+import json
+import os
 import sys
 import tempfile
 import unittest
 from datetime import datetime, timedelta, UTC
 from pathlib import Path
+from unittest import mock
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -66,33 +69,38 @@ class AfterMerge(unittest.TestCase):
 
 
 class Inbox(unittest.TestCase):
-    def test_recommended_first_age_and_oldest_first(self):
-        q = {
-            "id": "D1",
-            "at": (NOW - timedelta(days=2)).isoformat(),
-            "project": "p",
-            "lane": "L1",
-            "text": "Allow strict=false?",
-            "options": ["Yes", "No"],
-        }
-        t = {"id": "T9", "sent": (NOW - timedelta(minutes=5)).isoformat(), "text": "Check the page"}
-        lines = owed.inbox_lines([q], [t], NOW)
-        self.assertEqual(lines[0], "Waiting on the owner (2; recommended option first):")
-        self.assertEqual(lines[1], "  D1 (2d, p L1): Allow strict=false? -> recommend: Yes")
-        self.assertEqual(lines[2], "  ticket T9 (5m): Check the page")
+    def test_a_waiting_question_prints_nothing_in_the_block_and_a_ticket_still_does(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            env = {"HART_EVENTS_DIR": f"{tmp}/events", "HART_DECISIONS_FILE": f"{tmp}/decisions/answers.jsonl"}
+            with mock.patch.dict(os.environ, env), mock.patch.object(owed, "owed_lines", return_value=[]):
+                hartlib.root.use("factory/agent")
+                import decisions
+                import events
+
+                events.append("ask", "Keep it?", at=NOW, id="D1205-aaaa", options=["Yes", "No"])
+                self.assertEqual([q["id"] for q in decisions.recent_questions(NOW)], ["D1205-aaaa"])
+                self.assertEqual(owed.bulletin_lines(NOW), [])
+                path = decisions.side_file("tickets.jsonl")
+                path.parent.mkdir(parents=True)
+                path.write_text(json.dumps({"id": "T9", "at": NOW.isoformat(), "text": "Check the page"}) + "\n")
+                self.assertEqual(
+                    owed.bulletin_lines(NOW), ["Owner tickets waiting (1):", "  ticket T9 (0m): Check the page"]
+                )
 
     def test_empty(self):
-        self.assertEqual(owed.inbox_lines([], [], NOW), [])
+        self.assertEqual(owed.inbox_lines([], NOW), [])
 
     def test_long_text_clipped(self):
-        q = {"id": "D2", "at": NOW.isoformat(), "text": "x" * 300, "options": []}
-        self.assertLessEqual(len(owed.inbox_lines([q], [], NOW)[1]), 160)
+        t = {"id": "T2", "at": NOW.isoformat(), "text": "x" * 300}
+        self.assertLessEqual(len(owed.inbox_lines([t], NOW)[1]), 160)
 
-    def test_overflow_line(self):
-        qs = [{"id": f"D{n}", "at": NOW.isoformat(), "text": "q"} for n in range(owed.CAP + 2)]
-        lines = owed.inbox_lines(qs, [], NOW)
+    def test_oldest_first_and_overflow_line(self):
+        ts = [{"id": f"T{n}", "at": NOW.isoformat(), "text": "t"} for n in range(owed.CAP + 2)]
+        ts.append({"id": "Told", "sent": (NOW - timedelta(days=1)).isoformat(), "text": "old"})
+        lines = owed.inbox_lines(ts, NOW)
         self.assertEqual(len(lines), owed.CAP + 2)
-        self.assertEqual(lines[-1], "  ... 2 more")
+        self.assertEqual(lines[1], "  ticket Told (1d): old")
+        self.assertEqual(lines[-1], "  ... 3 more")
 
     def test_stale_tickets_dropped(self):
         old = {"id": "T1", "at": (NOW - timedelta(days=9)).isoformat(), "text": "old"}
