@@ -19,11 +19,14 @@ from collections.abc import Iterable, Iterator
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from ship_report import doubt
+
 HART_LOCK, WAS = "hart:", "; was: "  # why: make ready's lane lock, whose "was" part is Claude Code's earlier lock
 LOCK_IDLE = timedelta(hours=1)  # why: a worktree of a dead session must also be untouched this long
 IDLE_SHORT, IDLE_OTHER = timedelta(hours=1), timedelta(hours=6)
 SHORT_LIVED = ("agent-", "wf_", "review-")  # why: a subagent's, a workflow's and a lane review's folder
 PROGRESS = ".claude/progress"
+HELD = ".cache/hart/held-worktrees"  # why: where the sweep moves a merged tree with changes; nothing lists or counts it
 MIRRORS = (
     "media",
     "ops/car-cards",
@@ -46,13 +49,17 @@ LOCK_START = re.compile(r"\bstart (\w{3} \w{3} +\d{1,2} \d{2}:\d{2}:\d{2} \d{4})
 STAMP = "%a %b %d %H:%M:%S %Y"
 
 
+def held(path: str | Path) -> bool:
+    return Path.home() / HELD in Path(path).parents
+
+
 class GateShut(OSError):
     """The sweep's gate was not taken: another sweep holds it, or its file cannot be opened."""
 
 
 @contextlib.contextmanager
 def gate(main: Path, dry: bool = False) -> Iterator[None]:
-    """One sweep at a time, this or factory/agent/worktrees.py's; a killed one frees it. A dry run only looks if it is free."""
+    """One sweep at a time; a killed one frees it. A dry run only looks if it is free."""
     how = os.O_NOFOLLOW | (os.O_RDONLY if dry else os.O_RDWR | os.O_CREAT)
     try:
         fd = os.open(main / ".git/worktree-sweep.lock", how, 0o600)
@@ -60,12 +67,12 @@ def gate(main: Path, dry: bool = False) -> Iterator[None]:
         if dry and isinstance(exc, FileNotFoundError):
             yield
             return
-        raise GateShut(f"the sweep's gate cannot be opened: {exc}") from exc
+        raise GateShut(doubt(f"the sweep's gate cannot be opened: {exc}")) from exc
     try:
         try:
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError as exc:
-            raise GateShut(f"another sweep runs: {exc}") from exc
+            raise GateShut(doubt(f"another sweep runs: {exc}")) from exc
         if dry:
             fcntl.flock(fd, fcntl.LOCK_UN)
         yield
@@ -130,8 +137,8 @@ def idle_stamp(path: Path, gitdir: Path) -> str:
 def lock_check(lock: str, last: datetime | None) -> tuple[str, str]:
     """(why the lock keeps a merged worktree, or an empty string; the rule that released it, or an empty string).
 
-    The lane lock "hart: lane branch ..." does not when its "was" part is missing or names a dead session. Any other lock
-    does unless it names a dead session and nothing in the worktree changed since `last` (touched()) for LOCK_IDLE."""
+    The lane lock "hart: lane branch ..." does not when its "was" part is missing. That part, or any other lock, does
+    unless it names a dead session and nothing in the worktree changed since `last` (touched()) for LOCK_IDLE."""
     hart = lock.startswith(HART_LOCK)
     text = lock.partition(WAS)[2] if hart else lock
     seen, kept = session(text), f"locked ({lock[:80]})"
@@ -140,7 +147,7 @@ def lock_check(lock: str, last: datetime | None) -> tuple[str, str]:
     pid, alive = seen
     if alive:
         return kept, ""
-    if not hart and (last is None or datetime.now(timezone.utc) - last < LOCK_IDLE):
+    if last is None or datetime.now(timezone.utc) - last < LOCK_IDLE:
         return f"{kept}; its session is gone but the worktree changed in the last hour", ""
     return "", f"its session pid {pid} is gone"
 
@@ -180,11 +187,41 @@ def read_git(path: Path, *args: str, deadline: float = math.inf) -> str:
     try:
         done = subprocess.run(argv, cwd=path, capture_output=True, timeout=limit)
         out, err = done.stdout.decode(), done.stderr.decode(errors="replace")  # why: text=True turns \r into \n
+    except subprocess.TimeoutExpired as exc:
+        doubt(str(exc))
+        raise
     except ValueError as exc:
         raise OSError(f"git {args[0]}: {exc}") from exc
     if done.returncode or err.strip():
         raise OSError(f"git {args[0]}: {' '.join(err.split())[:200] or f'exit {done.returncode}'}")
     return out
+
+
+def git_in(path: Path, *args: str) -> str:
+    try:
+        done = subprocess.run(["git", *args], cwd=path, capture_output=True, text=True, timeout=10)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return "?"
+    return done.stdout.strip() if done.returncode == 0 else "?"
+
+
+def linked(folder: Path) -> str:
+    return f"{folder} has a symbolic link in it" if folder.resolve() != folder else ""
+
+
+def stray(main: Path, path: Path) -> tuple[str, str]:
+    """(action, the sweep's words) for a thing in a worktrees folder that git does not list; no link is followed."""
+    if why := linked(path):
+        return "kept", f"{why}; look at it"
+    try:
+        names = os.listdir(path) if path.is_dir() else []
+    except OSError as exc:
+        return "kept", f"it cannot be read ({exc}); look at it"
+    if ".git" not in names:
+        return "kept", "not a worktree git knows; look at it, then delete it by hand"
+    if linked(path / ".git") or git_in(main, "-C", str(path), "rev-parse", "--git-dir") == "?":
+        return "kept", "git cannot read it; look at it"
+    return "waiting", "a checkout of another repository; this sweep leaves it alone"
 
 
 def hidden(path: Path, deadline: float = math.inf) -> list[str]:

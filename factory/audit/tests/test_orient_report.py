@@ -19,7 +19,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/audit/tests")
 from orient_case import OR, WT, sh  # noqa: E402
-from repo_template import fresh_trees  # noqa: E402
+from repo_template import shared  # noqa: E402
 
 
 class Repo(unittest.TestCase):
@@ -39,7 +39,7 @@ class Repo(unittest.TestCase):
         sh("git", "update-ref", "refs/remotes/origin/main", "HEAD", cwd=main)
 
     def setUp(self):
-        self.base = fresh_trees(self.build, WT)
+        self.base = shared(self.build).fresh()
         self.main = self.base / "main"
         for patch in (
             mock.patch.object(OR, "ROOT", self.main),
@@ -101,7 +101,7 @@ class MainRedTest(unittest.TestCase):
         pr_run = {"status": "completed", "event": "pull_request", "conclusion": "success"}
         self.assertTrue(OR.main_green(lambda: [going, pr_run, ok, bad]))
         self.assertFalse(OR.main_green(lambda: [bad, ok]))
-        self.assertFalse(OR.main_green(lambda: []))
+        self.assertFalse(OR.main_green(list))
         self.assertFalse(OR.main_green(mock.Mock(side_effect=RuntimeError("gh run list: 1"))))
 
 

@@ -5,14 +5,10 @@
   housekeeping.py branches [--dry-run]  delete local branches merged into origin/main that no worktree has checked out
 
 `run` works on the repository of the folder it runs from, judged from its main checkout:
-1. `factory/agent/worktrees.py sweep` with `--keep` for the folder it runs from and for every worktree whose lock
-   still binds (worktrees.lock_held: its session runs, or it changed within LOCK_IDLE; of the repo and of each
-   checked-out submodule), so a worktree a live session holds is never touched; a dead session's lock is judged by
-   the sweep's own rule. A Claude Code agent worktree (worktree_busy.is_agent_lock) is left to the sweep's rule even
-   under a live lock: the sweep removes it once its PR is merged, it is clean and nothing runs in it, and keeps it
-   otherwise. The sweep also keeps any worktree a live process uses (worktree_busy.py). It never removes the main
-   checkout or a worktree with changes, and keeps a just-merged one for its 30-minute grace (a later hourly run takes
-   it).
+1. `factory/ship.py sweep` (ship_tidy.py), the one sweep, which session start and make land run too. It never touches
+   the main checkout, the folder it runs from, or a worktree that a live session's lock or a live process holds, and
+   keeps a just-merged one for its 30-minute grace (a later hourly run takes it). A merged worktree with changes is
+   moved aside whole a day after the merge. Its entries go to SWEEP_REPORT; owner_notify.py says who hears of which.
 2. The branch prune: `git fetch -q origin main` (it moves only origin/main), then `git branch -d` for each local
    branch that `git for-each-ref --merged origin/main` lists, except main and any branch checked out in a worktree.
    `git branch -d` refuses a branch not merged into its upstream (or the main checkout's HEAD when it has none), so a
@@ -50,8 +46,8 @@ from hartlib.core.paths import main_checkout  # noqa: E402
 
 hartlib.root.use("factory/agent")
 import age_prune  # noqa: E402
-from worktrees import GitCommandError, Worktree, lock_held, submodule_repos, worktrees  # noqa: E402
-from worktree_busy import is_agent_lock  # noqa: E402
+import owner_notify  # noqa: E402
+from worktree_list import GitCommandError, worktrees  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 GIT_FAILED = (
@@ -64,6 +60,7 @@ LOG_DIR = Path.home() / ".cache/hart/housekeeping"
 LOG_MAX = 1_000_000
 LOCK = LOG_DIR / "housekeeping.lock"
 SWEEP_TIMEOUT = 600
+SWEEP_BUDGET = 480  # why: seconds; no removal starts after it, so the last one ends before SWEEP_TIMEOUT
 NOTIFY_TIMEOUT = 180
 GIT_TIMEOUT = 120
 FEED_TIMEOUT = 300  # why: a warm feed run asks GitHub for new runs only (about 3 s); a cold cache saves the run list before it reads jobs, so a timed-out first run still leaves the next hour a warm start
@@ -86,30 +83,6 @@ class BranchPlan:
     in_worktree: list[str]  # merged, but some worktree has it checked out
 
 
-def locked_paths(repo: Path) -> list[str]:
-    """Every worktree of `repo` and of its checked-out submodules whose lock still binds (lock_held), agent
-    worktrees left out (the sweep judges their locks)."""
-
-    def held(t: Worktree) -> bool:
-        return lock_held(t) and not is_agent_lock(t.path, t.lock_reason)
-
-    trees: list[Worktree] = worktrees(repo)
-    found = [t.path for t in trees if held(t)]
-    for sub in submodule_repos(trees[0].path) if trees else []:
-        try:
-            found += [t.path for t in worktrees(sub) if held(t)]
-        except GitCommandError:
-            continue  # the sweep reports a broken submodule and leaves it alone
-    return found
-
-
-def sweep_command(root: Path, keep: Sequence[str]) -> list[str]:
-    cmd = [sys.executable, str(root / "factory/agent/worktrees.py"), "sweep", "--keep", str(root)]
-    for path in keep:
-        cmd += ["--keep", path]
-    return cmd
-
-
 def step(name: str, cmd: list[str], root: Path, timeout: float, run: Run) -> tuple[bool, list[str]]:
     """Run one step; its output lines under a heading, and whether it ended 0."""
     try:
@@ -125,32 +98,34 @@ def step(name: str, cmd: list[str], root: Path, timeout: float, run: Run) -> tup
 
 
 def tidy(root: Path, dry_run: bool, run: Run = run_cmd, entries: list[dict] | None = None) -> tuple[bool, list[str]]:
-    """Step 1 of `run`: the sweep, with locked worktrees kept."""
-    try:
-        keep = locked_paths(root)
-    except GitCommandError as err:
-        return False, [f"worktree sweep: not run, the worktrees cannot be listed: {err}"]
-    extra = ["--dry-run"] if dry_run else []
-    ok, swept = step("worktree sweep", sweep_command(root, keep) + extra + ["--json"], root, SWEEP_TIMEOUT, run)
-    swept = swept[:1] + unpack_sweep(swept[1:], [] if entries is None else entries)
+    """Step 1 of `run`: the sweep."""
+    cmd = [sys.executable, str(root / "factory/ship.py"), "sweep", "--json", "--budget", str(SWEEP_BUDGET)]
+    ok, swept = step("worktree sweep", cmd + ["--dry-run"] * dry_run, root, SWEEP_TIMEOUT, run)
+    lines, complete = unpack_sweep(swept[1:], [] if entries is None else entries)
+    if ok and complete is None:
+        return False, ["worktree sweep: printed no valid JSON", *lines]
     if ok:
-        swept[0] = f"worktree sweep: {len(swept) - 1} line(s)"
-    return ok, swept
+        part = "" if complete else ", incomplete: some worktrees were not judged"
+        swept[0] = f"worktree sweep: {len(lines)} line(s){part}"
+    return ok, [swept[0], *lines]
 
 
-def unpack_sweep(lines: list[str], entries: list[dict]) -> list[str]:
+def unpack_sweep(lines: list[str], entries: list[dict]) -> tuple[list[str], bool | None]:
+    """The sweep's lines, and whether it judged every worktree; None when it printed no report."""
     out: list[str] = []
+    complete = None
     for line in lines:
         try:
             data = json.loads(line) if line.startswith("{") else None
         except ValueError:
             data = None
-        if isinstance(data, dict) and isinstance(data.get("lines"), list):
+        if isinstance(data, dict) and all(isinstance(data.get(key), list) for key in ("lines", "entries")):
             out += [str(text) for text in data["lines"]]
-            entries += [e for e in data.get("entries") or [] if isinstance(e, dict)]
+            entries += [e for e in data["entries"] if isinstance(e, dict)]
+            complete = data.get("complete") is True
         else:
             out.append(line)
-    return out
+    return out, complete
 
 
 def save_report(entries: Sequence[dict], path: Path) -> list[str]:
@@ -174,7 +149,7 @@ def plan_branches(repo: Path, run: Run = run_cmd) -> BranchPlan:
     )
     if listed.returncode != 0:
         raise GitCommandError(f"git for-each-ref failed: {listed.stderr.strip()}")
-    out = {t.branch for t in worktrees(repo) if t.branch}
+    out = {t.branch for t in worktrees(repo, held=True) if t.branch}
     merged = [b for b in listed.stdout.splitlines() if b and b != BASE]
     return BranchPlan([b for b in merged if b not in out], [b for b in merged if b in out])
 
@@ -461,7 +436,7 @@ class Job:
 def sweep_step(job: Job) -> tuple[bool, list[str]]:
     entries: list[dict] = []
     ok, lines = tidy(job.root, job.dry_run, job.run, entries=entries)
-    return ok, lines + ([] if job.dry_run else save_report(entries, job.log.with_name(SWEEP_REPORT)))
+    return ok, lines + ([] if job.dry_run or not ok else save_report(entries, job.log.with_name(SWEEP_REPORT)))
 
 
 def main_step(job: Job) -> tuple[bool, list[str]]:
@@ -552,7 +527,8 @@ def save_last(path: Path, records: dict[str, dict], keep: bool) -> list[str]:
 
 
 def failed_steps(last: Path | None = None, now: datetime | None = None) -> list[str]:
-    """Orient's lines: the failed steps with their times, an unreadable file, a newest record over 24 hours old."""
+    """Orient's lines: the failed steps with their times, an unreadable file, a newest record over 24 hours old, the
+    worktrees that wait long for the sweep."""
     path = last or LOG_DIR / LAST
     try:
         steps = read_last(path)
@@ -565,7 +541,8 @@ def failed_steps(last: Path | None = None, now: datetime | None = None) -> list[
     newest = max(datetime.fromisoformat(rec["time"]).astimezone() for rec in steps.values())
     if (now or datetime.now().astimezone()) - newest > timedelta(hours=24):
         out.append(f"housekeeping: the newest record in {path} is from {newest:%Y-%m-%d %H:%M}, over 24 hours ago")
-    return out
+    at = now or datetime.now().astimezone()
+    return out + owner_notify.lead_lines(owner_notify.read_report(path.with_name(SWEEP_REPORT), at), at)
 
 
 def run_all(

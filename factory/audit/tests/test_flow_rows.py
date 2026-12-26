@@ -1,4 +1,4 @@
-"""The change-path rows (factory/agent/flow_rows.py, worktrees.py new, golden_warm.py): wiki/pipelines/factory-status.md."""
+"""The change-path rows (factory/agent/flow_rows.py, golden_warm.py): wiki/pipelines/factory-status.md."""
 
 from __future__ import annotations
 
@@ -9,7 +9,6 @@ import sys
 import tempfile
 import time
 import unittest
-from contextlib import redirect_stdout
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
@@ -26,7 +25,6 @@ import golden_warm as W  # noqa: E402
 import holds  # noqa: E402
 import lanes  # noqa: E402
 import run_progress as P  # noqa: E402
-import worktrees as WT  # noqa: E402
 
 
 def stamp(ago: float) -> str:
@@ -151,24 +149,6 @@ class Deploy(Case):
             with F.timed("wt", "created", "topic=t"):
                 pass
         self.assertFalse(self.log.exists())
-
-
-class Worktree(Case):
-    def test_make_wt_writes_a_created_row_with_topic_and_lane(self) -> None:
-        with (
-            mock.patch.object(WT, "new", return_value="/x/t"),
-            mock.patch.object(WT, "record_new"),
-            redirect_stdout(io.StringIO()),
-        ):
-            self.assertEqual(WT.main(["new", "t", "--project", "code-sweep", "--lane", "S6"]), 0)
-        row = self.rows("wt")[-1]
-        self.assertEqual((row[2], row[4]), ("created", "ok"))
-        self.assertEqual(self.words(row), {"topic": "t", "project": "code-sweep", "lane": "S6"})
-
-    def test_a_worktree_that_could_not_be_made_writes_a_failed_row(self) -> None:
-        with mock.patch.object(WT, "new", side_effect=WT.WorktreeError("there")), mock.patch("sys.stderr"):
-            self.assertEqual(WT.main(["new", "t"]), 1)
-        self.assertEqual([(r[4], self.words(r)) for r in self.rows("wt")], [("failed", {"topic": "t"})])
 
 
 class GoldenWarm(Case):

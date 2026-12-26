@@ -8,17 +8,17 @@ import shutil
 import subprocess
 import sys
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/agent", "factory/status")
+hartlib.root.use("factory/agent", "factory/status", "factory")
+import ship_locks  # noqa: E402
 from git_cmd import GitCommandError, git  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -41,11 +41,10 @@ class Worktree:
     branch: str | None  # None when detached
     locked: bool = False
     lock_reason: str = ""  # git's lock text; Claude Code's agent locks name the session's "pid N"
-    note: Any = field(default=None, compare=False)  # the sweep's verdict (worktree_rules.Note)
 
 
-def worktrees(cwd: str | Path | None = None) -> list[Worktree]:
-    """Every worktree of the repo; the first is the main checkout."""
+def worktrees(cwd: str | Path | None = None, held: bool = False) -> list[Worktree]:
+    """Every worktree of the repo; the first is the main checkout. One in the sweep's hold folder only with `held`."""
     found, cur = [], None
     for line in git("worktree", "list", "--porcelain", cwd=cwd or ROOT).splitlines() + [""]:
         if line.startswith("worktree "):
@@ -60,7 +59,7 @@ def worktrees(cwd: str | Path | None = None) -> list[Worktree]:
         elif not line and cur:
             found.append(cur)
             cur = None
-    return found
+    return [t for t in found if held or not ship_locks.held(t.path)]
 
 
 def claude_text(reason: str) -> str:

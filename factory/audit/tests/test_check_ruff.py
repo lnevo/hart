@@ -417,7 +417,7 @@ class TargetVersionTests(unittest.TestCase):
         targets = tomllib.loads((ROOT / "ruff.toml").read_text(encoding="utf-8"))["per-file-target-version"]
         hooks = sorted(str(p.relative_to(ROOT)) for p in (ROOT / ".claude/hooks").glob("*.py"))
         hook_text = "".join((ROOT / h).read_text(encoding="utf-8") for h in hooks)
-        run = ["factory/agent/worktrees.py", "factory/repo/orient.py"]
+        run = ["factory/agent/worktree_mirrors.py", "factory/repo/orient.py"]
         run += ["ops/hart-ops/card_pipeline/private_name.py"]
         for path in run:
             self.assertIn(Path(path).stem, hook_text)
@@ -426,6 +426,7 @@ class TargetVersionTests(unittest.TestCase):
             "tools/hartlib/src",
             "factory/agent",
             "tools/ops",
+            "factory",
             "factory/pipeline",
             ".claude/hooks",
         ]
@@ -457,7 +458,7 @@ class TargetVersionTests(unittest.TestCase):
                         ):
                             if (ROOT / cand).is_file():
                                 todo.append(cand)
-        self.assertIn("factory/agent/worktree_rules.py", seen)
+        self.assertIn("factory/agent/worktree_list.py", seen)
         for rel in sorted(seen):
             with self.subTest(path=rel):
                 self.assertTrue(any(fnmatch.fnmatch(rel, g) and v == "py39" for g, v in targets.items()))

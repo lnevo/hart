@@ -15,16 +15,18 @@ from typing import Any, NamedTuple
 
 import hartlib.root
 
-hartlib.root.use("factory/agent", "factory/audit", "factory/status")
+hartlib.root.use("factory/agent", "factory/audit", "factory/status", "factory")
 
 import check_action_pins  # noqa: E402
 import decisions  # noqa: E402
 import events  # noqa: E402
+import ship_locks  # noqa: E402
+from owner_notify import LIVE_WORK  # noqa: E402
 from report_cards_code import MeasureError, Measures, Tree, gather, run  # noqa: E402
-from worktree_rules import LIVE_WORK  # noqa: E402
 
 WINDOW = timedelta(days=7)
 LEFTOVER_AFTER = timedelta(hours=24)
+SWEEP_BUDGET = "480"  # why: seconds; run() stops a command at 600
 UNPROMPTED_AFTER = timedelta(hours=1)
 PAGE_CAP = 1000  # why: GitHub gives at most this many results of one search, with no error past it
 RED = ("failure", "timed_out", "startup_failure")
@@ -166,11 +168,11 @@ def is_leftover(entry: Mapping[str, Any], now: datetime) -> bool:
 
 def worktree_leftovers(repo: Path, now: datetime) -> Measures:
     _, trees = main_checkout(repo)
-    sweep = [sys.executable, "factory/agent/worktrees.py", "sweep", "--dry-run", "--json", "--keep", str(repo)]
+    sweep = [sys.executable, "factory/ship.py", "sweep", "--dry-run", "--json", "--budget", SWEEP_BUDGET]
     report = json.loads(run(sweep, repo))
     if report["complete"] is not True:
         raise MeasureError("the sweep did not read every worktree")
-    named = {os.path.realpath(e["path"]) for e in report["entries"]}
+    named = {os.path.realpath(e["path"]) for e in report["entries"]} | {t for t in trees if ship_locks.held(t)}
     return {"worktree_leftovers": sum(is_leftover(e, now) for e in report["entries"]) + len(trees - named)}
 
 

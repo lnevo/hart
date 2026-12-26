@@ -295,9 +295,9 @@ class GateCase(HoldBase):
                 report: list[dict] = []
                 with self.subTest(dirty=dirty, dry=dry), LOCKS.gate(self.main):
                     lines = TIDY.sweep(self.main, report=report, dry=dry)
-                    self.assertRegex(lines[0], "^kept topic: .*another sweep runs")
+                    self.assertRegex(lines[0], "^waiting topic: .*another sweep runs")
                     self.assertEqual([(e["action"], e["reason"]) for e in report], [("waiting", "busy")])
-                    self.assertIs(TIDY.complete(lines, report), False)
+                    self.assertIs(SHIP.ship_report.complete(report), False)
                     self.assertTrue(self.tree.exists())
 
     def test_a_dry_run_with_a_shut_gate_does_not_look_for_a_half_moved_tree(self) -> None:
@@ -398,6 +398,182 @@ class ReportCase(HoldBase):
         found = TIDY.entry(self.main, tree, "would remove re", ago(2))
         self.assertEqual((found["action"], found["reason"]), ("would remove", "merged"))
 
+    def test_an_idle_tree_with_changes_and_no_merged_pr_is_live_work_and_no_leftover(self) -> None:
+        self.gh({})
+        self.dirty()
+        self.assertEqual(self.entry(), ("kept", "no-pr-dirty"))
+        self.assertRegex(self.report()["lines"][0], "^kept topic: changes: .. work.txt")
+        self.gh({"all": [{"state": "CLOSED"}]})
+        self.assertEqual(self.entry(), ("kept", "reused"))
+
+    def test_a_lock_that_comes_after_the_check_is_a_wait(self) -> None:
+        late = lambda *a: (self.gitdir / "locked").write_text("late\n") and ()  # noqa: E731
+        with unittest.mock.patch.object(LOCKS, "save_progress", late):
+            self.assertEqual(self.entry(), ("waiting", "busy"))
+
+    def test_a_dry_run_that_lacks_one_pr_head_still_judges_the_rest(self) -> None:
+        self.gh({"merged": [{"number": 4, "headRefOid": "1" * 40}]})
+        self.assertEqual(self.entry("--dry-run"), ("waiting", "not-fetched"))
+        self.assertIsNotNone(self.since)
+        git(self.main, "worktree", "add", "-q", "--detach", str(self.tree.with_name("zz-next")), "origin/main")
+        data = self.report("--dry-run")
+        self.assertEqual([e["reason"] for e in data["entries"]], ["not-fetched", "idle"])
+        self.assertIs(data["complete"], True)
+        git(self.main, "worktree", "remove", str(self.tree.with_name("zz-next")))
+        (self.main.parent / "bin/gh").write_text("#!/bin/sh\nexit 1\n")
+        self.assertEqual(self.entry("--dry-run", complete=False), ("waiting", "unknown"))
+
+    def test_an_ancestry_check_that_runs_out_of_time_is_unknown_and_not_a_missing_pr_head(self) -> None:
+        self.gh({"merged": [{"number": 4, "headRefOid": "1" * 40}]})
+        real = subprocess.run
+
+        def run(argv, *a, **kw):
+            if argv[:2] == ["git", "merge-base"] and argv[-1] == "1" * 40:
+                raise subprocess.TimeoutExpired(argv, 10)
+            return real(argv, *a, **kw)
+
+        with unittest.mock.patch.object(subprocess, "run", run):
+            self.assertEqual(self.entry(complete=False), ("waiting", "unknown"))
+
+    def test_a_failed_check_behind_a_file_name_or_in_a_folder_with_an_odd_name_is_not_complete(self) -> None:
+        self.dirty()
+        with unittest.mock.patch.object(LOCKS, "newest", side_effect=OSError("shut")):
+            self.assertEqual(self.entry(complete=False), ("kept", "dirty"))
+        odd = self.tree.with_name("blocked (old)")
+        git(self.main, "worktree", "move", str(self.tree), str(odd))
+        self.tree = odd
+        self.age()
+        with LOCKS.gate(self.main):
+            self.assertEqual(self.entry(complete=False), ("waiting", "busy"))
+
+    def test_a_status_that_times_out_is_unknown_and_one_that_fails_on_a_name_like_that_is_not(self) -> None:
+        cut = subprocess.TimeoutExpired(["git", "status"], 1)
+        with unittest.mock.patch.object(LOCKS, "changes", side_effect=cut):
+            self.assertEqual(self.entry(complete=False), ("waiting", "unknown"))
+        named = OSError("git status: warning: could not open directory 'timed out/'")
+        with unittest.mock.patch.object(LOCKS, "changes", side_effect=named):
+            self.assertEqual(self.entry(), ("kept", "refused"))
+
+    def test_a_git_call_that_times_out_in_any_check_is_not_complete(self) -> None:
+        self.merge(2)
+        real = subprocess.run
+        for word in ("--ignored=matching", "-v"):
+
+            def run(argv, *a, word=word, **kw):
+                if word in argv:
+                    raise subprocess.TimeoutExpired(argv, 10)
+                return real(argv, *a, **kw)
+
+            with self.subTest(word), unittest.mock.patch.object(subprocess, "run", run):
+                self.assertIs(self.report()["complete"], False)
+
+    def test_other_peoples_words_in_a_line_do_not_make_the_sweep_incomplete(self) -> None:
+        words = "git worktree list timed out, cannot tell"
+        self.lock(words)
+        self.assertEqual(self.entry(), ("waiting", "locked"))
+        self.assertRegex(self.report()["lines"][0], f"^waiting topic: locked .{words}")
+        git(self.main, "worktree", "unlock", str(self.tree))
+        self.merge(2)
+        self.put("cannot tell another sweep runs", "x\n")
+        self.assertEqual(self.entry(), ("kept", "dirty"))
+        self.exclude("*runs")
+        self.assertEqual(self.entry(), ("kept", "ignored"))
+
+    def test_what_git_does_not_list_in_a_worktrees_folder_has_a_line_and_stays(self) -> None:
+        trees, other = self.tree.parent, self.main.parent / "other"
+        plugin = self.main / TIDY.SUBMODULES[0] / ".claude/worktrees/agent-b"
+        (trees / "left-over").mkdir()
+        (trees / "notes.log").write_text("x\n")
+        (trees / ".hidden").mkdir()
+        git(self.main, "clone", "-q", str(self.main.parent / "origin.git"), str(other))
+        for path in (trees / "agent-a", plugin):
+            git(other, "worktree", "add", "-q", "--detach", str(path))
+        for name in ("left-over", ".hidden"):
+            os.utime(trees / name, (time.time() - 3600,) * 2)
+        self.assertEqual(len(TIDY.strays(self.main, TIDY.registered(self.main), None)), 1)  # why: the rest are new
+        for path in (trees / "agent-a", trees / "notes.log", plugin):
+            os.utime(path, (time.time() - 3600,) * 2)
+        self.assertEqual(len(TIDY.sweep(self.main, "agent/claude/topic", dry=True)), 1)  # why: a land's own sweep
+        data = self.report()
+        found = {e["path"]: (e["action"], e["reason"]) for e in data["entries"]}
+        mine, stray = ("waiting", "submodule"), ("kept", "stray")
+        wanted = {trees / "agent-a": mine, plugin: mine, trees / "left-over": stray, trees / "notes.log": stray}
+        self.assertEqual(found, {str(self.tree): ("removed", "merged")} | {str(p): e for p, e in wanted.items()})
+        said = [line.split(":")[0] for line in data["lines"][1:]]
+        self.assertEqual(said, ["waiting agent-a", "kept left-over", "kept notes.log", "waiting agent-b"])
+        self.assertIs(data["complete"], True)
+        self.assertTrue(all(path.exists() for path in wanted))
+
+    def looked(self) -> dict[str, tuple[str, str]]:
+        """Name to (the sweep's words, reason) of each stray, an hour after it came."""
+        report: list[dict] = []
+        lines = TIDY.strays(self.main, TIDY.registered(self.main), report)
+        return {Path(e["path"]).name: (line, e["reason"]) for line, e in zip(lines, report, strict=True)}
+
+    def old_link(self, link: Path, target: Path) -> None:
+        link.parent.mkdir(parents=True, exist_ok=True)
+        link.symlink_to(target)
+        os.utime(link, (time.time() - 3600,) * 2, follow_symlinks=False)
+
+    def test_a_link_in_a_worktrees_folder_is_named_and_neither_followed_nor_asked(self) -> None:
+        trees, other = self.tree.parent, self.main.parent / "other"
+        git(self.main, "clone", "-q", str(self.main.parent / "origin.git"), str(other))
+        self.old_link(trees / "to-other", other)
+        self.old_link(trees / "to-topic", self.tree)
+        self.old_link(self.main / TIDY.SUBMODULES[0] / ".claude/worktrees", other)
+        self.old_link(trees / "half/.git", other / ".git")
+        os.utime(trees / "half", (time.time() - 3600,) * 2)
+        with unittest.mock.patch.object(LOCKS, "git_in", side_effect=AssertionError("git ran")):
+            found = self.looked()
+        self.assertEqual(found.pop("half"), ("kept half: git cannot read it; look at it", "stray"))
+        self.assertEqual(set(found), {"to-other", "to-topic", "worktrees"})
+        for line, reason in found.values():
+            self.assertRegex(line, "^kept .* has a symbolic link in it; look at it$")
+            self.assertEqual(reason, "stray")
+
+    def test_a_program_in_a_stray_folder_is_not_run_and_a_checkout_git_cannot_read_is_not_for_deletion(self) -> None:
+        folder, marker = self.tree.with_name("broken"), self.main.parent / "ran"
+        folder.mkdir()
+        (folder / ".git").write_text("gitdir: /nowhere/.git/worktrees/broken\n")
+        (folder / "git").write_text(f"#!/bin/sh\ntouch {marker}\n")
+        (folder / "git").chmod(0o755)
+        os.utime(folder, (time.time() - 3600,) * 2)
+        with unittest.mock.patch.dict(os.environ, {"PATH": f".{os.pathsep}{os.environ['PATH']}"}):
+            found = self.looked()
+        self.assertFalse(marker.exists())
+        self.assertEqual(found, {"broken": ("kept broken: git cannot read it; look at it", "stray")})
+
+    def test_a_stray_that_cannot_be_read_hides_no_other_and_is_not_for_deletion(self) -> None:
+        trees, real, listdir = self.tree.parent, Path.lstat, os.listdir
+        for name in ("a-gone", "b-shut", "c-plain"):
+            (trees / name).mkdir()
+            os.utime(trees / name, (time.time() - 3600,) * 2)
+
+        def lstat(path: Path) -> os.stat_result:
+            return self.refuse() if path.name == "a-gone" else real(path)
+
+        def names(path: Path) -> list[str]:
+            return self.refuse() if Path(path).name == "b-shut" else listdir(path)
+
+        with (
+            unittest.mock.patch.object(Path, "lstat", lstat),
+            unittest.mock.patch.object(os, "listdir", names),
+        ):
+            found = self.looked()
+        self.assertEqual(list(found), ["a-gone", "b-shut", "c-plain"])
+        for name in ("a-gone", "b-shut"):
+            self.assertRegex(found[name][0], f"^kept {name}: it cannot be read .*; look at it$")
+        self.assertEqual(
+            found["c-plain"][0], "kept c-plain: not a worktree git knows; look at it, then delete it by hand"
+        )
+
+    def test_a_worktrees_folder_that_cannot_be_read_has_a_line(self) -> None:
+        home, real = self.tree.parent, Path.iterdir
+        os.utime(home, (time.time() - 3600,) * 2)
+        shut = lambda path: self.refuse() if path == home else real(path)  # noqa: E731
+        with unittest.mock.patch.object(Path, "iterdir", shut):
+            self.assertIn("worktrees", self.looked())
+
     def test_detached_and_outside_trees_have_entries_and_a_held_one_has_none(self) -> None:
         self.dirty()
         self.assertEqual(self.entry(), ("removed", "rescue"))
@@ -418,9 +594,15 @@ class ReportCase(HoldBase):
         self.assertEqual(self.entry(complete=False), ("waiting", "unknown"))
 
     def test_a_sweep_out_of_time_or_shut_out_is_not_complete(self) -> None:
-        self.assertIs(self.report("--budget", "-1")["complete"], False)
-        for line in ("left 3: out of time, the next sweep goes on", "held worktrees: not looked at (x)"):
-            self.assertFalse(TIDY.complete(["kept topic: x", line], []))
+        self.assertIs(SHIP.ship_report.complete(self.report("--budget", "-1")["entries"]), False)
+        self.dirty()
+        with unittest.mock.patch.object(TIDY, "point", side_effect=KeyboardInterrupt):
+            self.assertRaises(KeyboardInterrupt, self.sweep)
+        with LOCKS.gate(self.main):
+            data = self.report()
+        self.assertRegex(data["lines"][0], "^held worktrees: not looked at")
+        self.assertIs(data["complete"], False)
+        self.assertIs(self.report()["complete"], True)
 
     def test_a_worktree_list_that_fails_or_is_empty_is_valid_json_and_not_complete(self) -> None:
         real = TIDY.run
@@ -451,7 +633,8 @@ class ReportCase(HoldBase):
 
             with self.subTest(str(answer)), unittest.mock.patch.object(TIDY, "run", run):
                 data = self.report()
-                self.assertRegex(data["lines"][0], "^kept topic: git worktree list ")
+                self.assertRegex(data["lines"][0], "^waiting topic: git worktree list ")
+                self.assertEqual(data["entries"][0]["reason"], "unknown")
                 self.assertIs(data["complete"], False)
 
     def test_a_last_head_check_that_runs_out_of_time_keeps_the_tree_and_is_not_complete(self) -> None:
@@ -464,7 +647,7 @@ class ReportCase(HoldBase):
 
         with unittest.mock.patch.object(subprocess, "run", run):
             data = self.report()
-        self.assertRegex(data["lines"][0], "^kept topic: .*cannot tell if its HEAD moved")
+        self.assertRegex(data["lines"][0], "^waiting topic: .*cannot tell if its HEAD moved")
         self.assertIs(data["complete"], False)
 
     def test_a_check_that_runs_out_of_time_is_not_complete(self) -> None:
