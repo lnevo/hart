@@ -28,8 +28,6 @@ class Takeover(unittest.TestCase):
             "./factory/agent/lanes.py takeover process-reset",
             "env python3 factory/agent/lanes.py takeover process-reset",
             "bash -c 'python3 factory/agent/lanes.py takeover p'",
-            "python3 factory/agent/takeover_ship.py run --project p --name n --at 2026-12-06T22:00:00",
-            "nohup python3 factory/agent/takeover_ship.py run --project p --name n --at x &",
             "python3 factory/agent/takeover_resync.py . wiki/projects/p.md --name n --at 2026-12-06T22:00:00",
             f"python3 {MAIN}/factory/agent/takeover_resync.py /tmp/t wiki/projects/p.md --name n --at x",
         ):
@@ -44,7 +42,6 @@ class Takeover(unittest.TestCase):
             "python3 factory/agent/lanes.py status --short",
             "python3 factory/agent/lanes.py note 'takeover started' --project process-reset",
             "grep -n takeover factory/agent/lanes.py",
-            "python3 -m unittest factory/audit/tests/test_takeover_ship.py",
         ):
             with self.subTest(command=command):
                 done = run(SUBAGENT_GUARD, command, str(ROOT))

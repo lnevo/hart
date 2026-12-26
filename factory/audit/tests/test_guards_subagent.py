@@ -56,7 +56,7 @@ class SubagentGuard(unittest.TestCase):
         for command in ("make highball PR=12", "make highball-wait PR=12", "python3 factory/ship.py highball 12"):
             with self.subTest(command=command):
                 self.assertEqual(start(command), 2)
-        for command in ("make ready2 TITLE=x BODY_FILE=b.md", "make wt2 TOPIC=x"):
+        for command in ("make ready TITLE=x BODY_FILE=b.md", "make wt TOPIC=x", "python3 factory/ship.py wt land-x"):
             with self.subTest(command=command):
                 self.assertEqual(start(command), 0)
 
@@ -73,29 +73,30 @@ class SubagentGuard(unittest.TestCase):
         self.assertEqual(start("grep -n clear factory/agent/clear_self.py"), 0)
         self.assertEqual(start("make check"), 0)
 
-    def test_land_py_run_directly_is_blocked(self) -> None:  # make land's script, called without make
-        self.assertEqual(start("grep -n merge factory/agent/land.py"), 0)
-        self.assertEqual(start("python3 factory/agent/land.py 12"), 2)
+    def test_ship_py_land_run_directly_is_blocked(self) -> None:  # make land's script, called without make
+        self.assertEqual(start("grep -n merge factory/ship.py"), 0)
+        self.assertEqual(start("python3 factory/ship.py land --pr 12"), 2)
         for command in (
-            "python3 factory/agent/land.py 12",
-            "factory/agent/land.py 12",
-            "./factory/agent/land.py --pr 12",
-            "python3 -u factory/agent/land.py 12",
+            "python3 factory/ship.py land --pr 12",
+            "python3 factory/ship.py land-wait --pr 12",
+            "factory/ship.py land --pr 12",
+            "./factory/ship.py land --pr 12",
+            "python3 -u factory/ship.py land --pr 12",
             "bash tools/hosts/pi_quit_panelpro.sh",
-            "env python3 factory/agent/land.py 12",
-            "cd factory/agent && python3 land.py 12",
+            "env python3 factory/ship.py land --pr 12",
+            "cd factory && python3 ship.py land --pr 12",
         ):
             with self.subTest(command=command):
                 self.assertNotEqual(problem(command), "")
         for command in (
-            "grep -n merge factory/agent/land.py",
-            "python3 -m unittest factory/audit/tests/test_land.py",
-            "python3 -m mypy factory/agent/land.py",
-            "ruff check factory/agent/land.py",
-            "python3 -m py_compile factory/agent/land.py",
-            "python3 -m ruff check factory/agent/land.py",
-            "python3 -c 'import ast' factory/agent/land.py",
-            "python3 factory/audit/check_x.py factory/agent/land.py",
+            "grep -n land factory/ship.py",
+            "python3 -m unittest factory/audit/tests/test_ship_land.py",
+            "python3 -m mypy factory/ship.py",
+            "ruff check factory/ship.py",
+            "python3 -m py_compile factory/ship.py",
+            "python3 -m ruff check factory/ship.py",
+            "python3 -c 'import ast' factory/ship.py",
+            "python3 factory/audit/check_x.py factory/ship.py land",
         ):
             with self.subTest(command=command):
                 self.assertEqual(problem(command), "")

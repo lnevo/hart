@@ -1,4 +1,4 @@
-# why: the refusals of factory/ship_merge.py (make highball, highball-wait) and ship.py's sync-main2: git in a temporary repo, gh faked
+# why: the refusals of factory/ship_merge.py (make land, land-wait) and ship.py's sync-main: git in a temporary repo, gh faked
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-_spec = importlib.util.spec_from_file_location("hart_ship_hb_under_test", hartlib.root.REPO_ROOT / "factory/ship.py")
+_spec = importlib.util.spec_from_file_location("hart_ship_land_under_test", hartlib.root.REPO_ROOT / "factory/ship.py")
 SHIP = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(SHIP)
 MERGE = SHIP.ship_merge
@@ -45,7 +45,7 @@ def git(cwd: Path, *args: str) -> str:
     return subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, check=True).stdout.strip()
 
 
-class HighballCase(unittest.TestCase):
+class LandCase(unittest.TestCase):
     def setUp(self) -> None:
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -117,22 +117,22 @@ class HighballCase(unittest.TestCase):
 
     def test_closed_pr_and_other_base_refused(self) -> None:
         self.pr(state="CLOSED")
-        self.fails(MERGE.highball, 5, text="only an open PR into main")
+        self.fails(MERGE.land, 5, text="only an open PR into main")
         self.pr(baseRefName="other")
-        self.fails(MERGE.highball, 5, text="only an open PR into main")
+        self.fails(MERGE.land, 5, text="only an open PR into main")
 
     def test_red_main_refused_unless_the_title_fixes_it(self) -> None:
         self.set(run_list=RED)
-        self.fails(MERGE.highball, 5, text="main is red")
+        self.fails(MERGE.land, 5, text="main is red")
         self.pr(title="Fixes main red: tweak")
-        self.fails(MERGE.highball, 5, text="main is red")
+        self.fails(MERGE.land, 5, text="main is red")
         self.pr(title="Fixes main red: tweak", body="Fixes main red: 9")
         with contextlib.redirect_stdout(io.StringIO()):
-            self.assertEqual(MERGE.highball(self.main, 5), 0)
+            self.assertEqual(MERGE.land(self.main, 5), 0)
         self.assertEqual(self.merged(), [["pr", "merge", "5", "--auto", "--merge", "--match-head-commit", SHA]])
         self.pr(number=6, title="Fixes main red: tweak", body="Fixes main red: 9")
         with self.assertRaisesRegex(SHIP.ShipError, "already used by #5"):
-            MERGE.highball(self.main, 6)
+            MERGE.land(self.main, 6)
         self.assertEqual(len(self.merged()), 1)
 
     def test_unreadable_or_in_progress_main_runs(self) -> None:
@@ -141,30 +141,30 @@ class HighballCase(unittest.TestCase):
             MERGE.check_main_red(self.main, PR)
         running = [{"databaseId": 10, "status": "in_progress", "conclusion": "", "headSha": SHA}]
         self.set(run_list=[*running, *RED])
-        self.fails(MERGE.highball, 5, text="main is red")
+        self.fails(MERGE.land, 5, text="main is red")
 
     def test_wait_gives_five_when_the_pr_cannot_be_read(self) -> None:
         self.set(pr_view="not json")
         with contextlib.redirect_stdout(io.StringIO()):
-            self.assertEqual(MERGE.highball_wait(self.main, 5), 5)
+            self.assertEqual(MERGE.land_wait(self.main, 5), 5)
 
     def test_mixed_pr_refused(self) -> None:
         commit = {"oid": "b" * 40, "messageHeadline": "work"}
         own = {"number": 5, "author": {"login": "me"}, "commits": {"nodes": [{"commit": commit}]}}
         self.set(api_graphql=[own, {**own, "number": 6}])
-        self.fails(MERGE.highball, 5, text="another open PR")
+        self.fails(MERGE.land, 5, text="another open PR")
 
     def test_behind_branch_is_updated_and_stops(self) -> None:
         self.pr(mergeStateStatus="BEHIND")
-        self.fails(MERGE.highball, 5, text="make highball again when the check is green")
+        self.fails(MERGE.land, 5, text="make land again when the check is green")
         self.assertIn(["pr", "update-branch", "5"], map(json.loads, self.calls.read_text().splitlines()))
 
     def test_draft_waits_for_its_check_then_is_marked_ready(self) -> None:
         self.pr(isDraft=True)
-        self.fails(MERGE.highball, 5, text="draft and its check has not passed")
+        self.fails(MERGE.land, 5, text="draft and its check has not passed")
         self.pr(isDraft=True, statusCheckRollup=GREEN)
         with contextlib.redirect_stdout(io.StringIO()):
-            self.assertEqual(MERGE.highball(self.main, 5), 0)
+            self.assertEqual(MERGE.land(self.main, 5), 0)
         self.assertEqual(len(self.merged()), 1)
         self.assertIn('["pr", "ready", "5"]', self.calls.read_text())
 
@@ -172,7 +172,7 @@ class HighballCase(unittest.TestCase):
         self.set(api_repos=".claude/hooks/x_guard.py")
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            self.assertEqual(MERGE.highball(self.main, 5), 0)
+            self.assertEqual(MERGE.land(self.main, 5), 0)
         self.assertIn("WARNING: risky path", out.getvalue())
 
     def test_gh_never_merges_with_admin_or_squash_or_unmatched(self) -> None:
@@ -188,7 +188,7 @@ class HighballCase(unittest.TestCase):
     def test_wait_ends_one_when_nothing_merged(self) -> None:
         self.pr(state="CLOSED")
         with contextlib.redirect_stdout(io.StringIO()):
-            self.assertEqual(MERGE.highball_wait(self.main, 5), 1)
+            self.assertEqual(MERGE.land_wait(self.main, 5), 1)
         self.assertEqual(json.loads((self.root / "land/5.result").read_text())["code"], 1)
 
     def land_a_change(self, name: str = "a.txt") -> str:
@@ -207,15 +207,27 @@ class HighballCase(unittest.TestCase):
     def test_wait_green_fast_forwards_main_and_ends_zero(self) -> None:
         sha = self.land_a_change()
         with contextlib.redirect_stdout(io.StringIO()):
-            self.assertEqual(MERGE.highball_wait(self.main, 5), 0)
+            self.assertEqual(MERGE.land_wait(self.main, 5), 0)
         self.assertEqual(git(self.main, "rev-parse", "HEAD"), sha)
         self.assertIn("main green", (self.root / "land/5.log").read_text())
+
+    def test_after_green_moves_the_pins_before_the_golden_warm_build(self) -> None:
+        calls = unittest.mock.Mock()
+        calls.update_pins.return_value = calls.warm_golden.return_value = "done"
+        with (
+            unittest.mock.patch.object(MERGE.ship_tidy, "update_pins", calls.update_pins),
+            unittest.mock.patch.object(MERGE.ship_tidy, "warm_golden", calls.warm_golden),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            MERGE.after_green(self.main, 5, SHA)
+        call = unittest.mock.call
+        self.assertEqual(calls.mock_calls, [call.update_pins(self.main), call.warm_golden(self.main)])
 
     def test_wait_red_main_ends_four(self) -> None:
         sha = self.land_a_change()
         self.set(run_list=[{**RED[0], "headSha": sha}])
         with contextlib.redirect_stdout(io.StringIO()):
-            self.assertEqual(MERGE.highball_wait(self.main, 5), 4)
+            self.assertEqual(MERGE.land_wait(self.main, 5), 4)
 
     def test_site_deploy_failure_or_held_lock_keeps_the_change_pending(self) -> None:
         sha = self.land_a_change("www/x.html")
@@ -228,29 +240,12 @@ class HighballCase(unittest.TestCase):
         self.assertIn("deployed", MERGE.deploy_site(self.main, 5, sha, []))
         self.assertFalse((self.root / "deploy/pending").exists())
 
-    def dirty_feed_behind_origin(self) -> Path:
-        # why: the feed is gitignored, as in the repo's .gitignore; the last refresh left a copy in the checkout
-        (self.main / ".gitignore").write_text("/www/admin/data/build-times.json\n")
-        git(self.main, "add", "-A")
-        git(self.main, "commit", "-qm", "ignore the feed")
-        git(self.main, "push", "-q", "origin", "HEAD:main")
+    def test_fast_forward_refuses_a_dirty_file_and_names_its_full_path(self) -> None:
         self.land_a_change("b.txt")
-        feed = self.main / "www/admin/data/build-times.json"
-        feed.parent.mkdir(parents=True)
-        feed.write_text('{"x": 1}\n')
-        return feed
-
-    def test_fast_forward_passes_the_gitignored_build_times_feed_and_keeps_it(self) -> None:
-        feed = self.dirty_feed_behind_origin()
-        self.assertIn("fast-forwarded 1", MERGE.fast_forward(self.main))
-        self.assertEqual(feed.read_text(), '{"x": 1}\n')
-
-    def test_fast_forward_refuses_another_dirty_file_and_names_its_full_path(self) -> None:
-        self.dirty_feed_behind_origin()
         (self.main / "a.txt").write_text("dirty\n")
         self.assertIn("changes ['a.txt']", MERGE.fast_forward(self.main))
 
-    def test_ready2_default_file_list_keeps_the_first_unstaged_path(self) -> None:
+    def test_ready_default_file_list_keeps_the_first_unstaged_path(self) -> None:
         (self.tree / "a.txt").write_text("two\n")
         (self.tree / "n.txt").write_text("new\n")
         args = argparse.Namespace(files="", body_file="", msg_file="")
@@ -268,7 +263,7 @@ class HighballCase(unittest.TestCase):
         os.chdir(self.tree)
         out = io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
-            return SHIP.main(["sync-main2", *args]), out.getvalue()
+            return SHIP.main(["sync-main", *args]), out.getvalue()
 
     def diverge(self) -> None:
         (self.tree / "a.txt").write_text("tree\n")
@@ -277,15 +272,15 @@ class HighballCase(unittest.TestCase):
         git(self.main, "commit", "-qam", "main side")
         git(self.main, "push", "-q", "origin", "HEAD:main")
 
-    def test_sync_main2_refuses_the_main_checkout_and_main(self) -> None:
+    def test_sync_main_refuses_the_main_checkout_and_main(self) -> None:
         os.chdir(self.main)
-        self.assertEqual(SHIP.main(["sync-main2"]), 1)
+        self.assertEqual(SHIP.main(["sync-main"]), 1)
         git(self.tree, "checkout", "-q", "--detach")
         code, text = self.sync()
         self.assertEqual(code, 1)
         self.assertIn("merges into a lane's branch only", text)
 
-    def test_sync_main2_conflict_continue_and_abort(self) -> None:
+    def test_sync_main_conflict_continue_and_abort(self) -> None:
         self.diverge()
         code, text = self.sync()
         self.assertEqual((code, "a.txt" in text), (1, True))
@@ -298,12 +293,12 @@ class HighballCase(unittest.TestCase):
         (self.tree / "a.txt").write_text("both\n")
         self.assertEqual(self.sync("--continue")[0], 0)
 
-    def test_sync_main2_refuses_uncommitted_changes(self) -> None:
+    def test_sync_main_refuses_uncommitted_changes(self) -> None:
         (self.tree / "a.txt").write_text("edited\n")
         code, text = self.sync()
         self.assertEqual((code, "commit them first" in text), (1, True))
 
-    def test_sync_main2_continue_refuses_a_file_left_as_the_merge_stopped(self) -> None:
+    def test_sync_main_continue_refuses_a_file_left_as_the_merge_stopped(self) -> None:
         git(self.main, "rm", "-q", "a.txt")
         git(self.main, "commit", "-qm", "main deletes it")
         git(self.main, "push", "-q", "origin", "HEAD:main")
@@ -314,7 +309,7 @@ class HighballCase(unittest.TestCase):
         self.assertEqual((code, "unchanged since the merge stopped" in text), (1, True))
         self.assertEqual(self.sync("--continue", "--keep", "a.txt")[0], 0)
 
-    def test_sync_main2_clean_merge(self) -> None:
+    def test_sync_main_clean_merge(self) -> None:
         (self.main / "b.txt").write_text("b\n")
         git(self.main, "add", "b.txt")
         git(self.main, "commit", "-qm", "b")

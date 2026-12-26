@@ -1,7 +1,7 @@
 # Rerail: cut the factory down (2026-12-25)
 
 Status: active (2026-12-25)
-Lead: lees-mac-mini-4-local-gleaming-glacier, since 2026-12-25 23:01
+Lead: Chief Engineer, since 2026-12-25 23:01
 Goal: Cut the factory down to what earns its keep, in ten waves, without losing a safety guard. What stays must be reliable, so agents need no chores and the owner can trust the portal.
 
 The owner planned this section by section on 2026-12-25, approved the plan as final and gave the go for the whole order. This page is the project's state. A fresh session or a cloud agent works from this page alone. It replaces the old lanes R1 to R5 and C1; PR #3243 is now lane W0b.
@@ -69,19 +69,21 @@ Rows are in execution order.
 
 | Lane | What | State | PR | Agent |
 |------|------|-------|----|-------|
-| W0a | The final plan and its lanes on this page | Running | #3244 | docs-keeper |
+| W0a | The final plan and its lanes on this page | Done | #3244 | docs-keeper |
 | W0b | Department budgets dropped | Done | #3243 | lead |
-| W1a | Back to `make land` and `land-wait`, no alias; retired stubs, old aliases and dead landing code go | Running | | process-engineer |
-| W4a-fix | `ship.py`'s sweep rechecks before it removes, keeps earlier rescue refs, deletes only an unmoved branch (high review) | Queued | | process-engineer |
-| W1b | Landing guard narrowed to commands that land; main-checkout edit block back; block log trimmed to 30 days (high review) | Queued | | process-engineer |
-| W1c | Risky paths become a real gate on one short list (high review) | Queued | | process-engineer |
-| W1d | The PR-owner stop reminder goes; the session-start list of unlanded PRs stays | Queued | | tool-fixer |
-| W1e | Every `make highball` and stale `make land` line reworded; merging.md describes what exists | Queued | | docs-keeper, site-builder |
-| W2a | Tiny test files batched by folder; shard weights go | Queued | | process-engineer |
-| W2b | Checks chosen by kind of change, from the folder (high review) | Queued | | process-engineer |
+| W1a | Back to `make land` and `land-wait`, no alias; retired stubs, old aliases and dead landing code go | Done | #3246 | process-engineer |
+| W4a-fix | `ship.py`'s sweep rechecks before it removes, keeps earlier rescue refs, deletes only an unmoved branch (high review) | Running | #3248 | process-engineer |
+| W1b | Landing guard narrowed to commands that land; main-checkout edit block back; block log trimmed to 30 days (high review) | Running | | process-engineer |
+| W1c | Risky paths become a real gate on one short list (high review) | Running | | process-engineer |
+| W1d | The PR-owner stop reminder goes; the session-start list of unlanded PRs stays | Running | #3251 | Cloud Engineer 2 |
+| W1e | Every `make highball` and stale `make land` line reworded; merging.md describes what exists | Done | #3250 | Cloud Engineer 3 |
+| W2a | Tiny test files batched by folder; shard weights go | Running | | Cloud Engineer 1 |
+| W2b | Checks chosen by kind of change: the folder sets the base list, the declared reads add to it (high review) | Queued | | process-engineer |
+| W2b-2 | Main accepts the PR's run for the same tree, after W2b (high review) | Queued | | process-engineer |
 | W2c | Four test groups, after W2b; kept only if the run is about 30 s shorter | Queued | | process-engineer |
 | W2d | Lint ratchet stops failing PRs; notice machinery, repeated CI steps and stale rows go | Queued | | tool-fixer |
-| W2e | ai-speak leaves the general briefs; named only for a new website page | Queued | | tool-fixer |
+| W2e | ai-speak leaves the general briefs; named only for a new website page | Done | #3245 | tool-fixer |
+| W1f | The golden gate no longer reads the live build-times feed | Done | #3247 | process-engineer |
 | W2f | `make ready` drops the named tests and the portal build; it keeps the quick text checks and what needs the private plan (high review) | Queued | | process-engineer |
 | W3a | One record per job, written by the launch command | Queued | | process-engineer |
 | W3b | The portal's lanes come from the record and GitHub; the old lane machinery goes | Queued | | tool-fixer |
@@ -89,7 +91,8 @@ Rows are in execution order.
 | W3d | Dashboard and coordinate skills cut to what is true | Queued | | docs-keeper |
 | W3e | One set of portal pages, the set the owner reads; the second set goes (preview to the owner first) | Queued | | site-builder |
 | W4a | Parity check of the two worktree sweeps (read-only) | Done | | repo-auditor |
-| W4b | The hourly job uses `ship.py`'s sweep; `worktrees.py` goes (after W4a-fix) | Queued | | tool-fixer |
+| W4b-0 | `ship.py`'s sweep saves and removes a dirty merged worktree after 24 hours, and works under cron (high review; after W4a-fix) | Queued | | process-engineer |
+| W4b | The hourly job uses `ship.py`'s sweep; `worktrees.py` goes (after W4b-0) | Queued | | tool-fixer |
 | W4c | Claims and "Up for grabs" go; the deploy lock stays | Queued | | tool-fixer |
 | W4d | Hourly job split into named jobs; docs index, old notes and old rows trimmed | Queued | | tool-fixer |
 | W5a | Hand-off start and unread session records go; start block shortened | Queued | | tool-fixer |
@@ -220,7 +223,7 @@ PR #3243 merged on 2026-12-25 and `main` is green.
 - Remove the stubs `land`, `land-wait`, `ready-wait`, `dependabot-batch`, the aliases `wt2`, `ready2`, `sync-main2`, `wt-rm2`, `wt-sweep2`, and `factory/ship_names.py`.
 - Dead landing code: `after_land`, `at_merge` and the `landed` subcommand in `factory/agent/housekeeping.py`; `land_merged.py`; `land_job.py`.
 - Dead guard names `land.py`, `takeover_ship.py`, `dependabot_batch.py` in `subagent_land.py`, `subagent_guard.py` and `guards.json`.
-- Prune `~/.cache/hart/land` (4,627 files, none pruned).
+- The prune of `~/.cache/hart/land` moved to W4d: the review showed it could delete a file a retry was writing.
 
 ### W4a-fix
 
@@ -268,6 +271,14 @@ Today any path that is not Markdown docs takes the full path, and main repeats t
 4. Main accepts the PR's run only when the merged tree is the tested tree, the base tree is the push's parent, and the run is a completed success from this repo. Otherwise main runs in full. `factory/ci/green_tree.py` writes the record; it must write one for a kinded run too.
 5. One test fails when a tracked folder has no kind.
 
+Changed on 2026-12-26 after a design check, which found that folders alone skip real checks: `www/data/crew.json` is compared by the `crew-json` step and by two ops tests, and a website change would have run neither.
+
+- The kind sets the base list; the declared reads add to it. `unit_decls.py`, `unit_reads.csv` and `unit_extra.csv` stay. `path_gate.py` goes.
+- Code runs everything wherever it sits: scripts, `tests/` folders and requirements files under `www/`, `ops/`, `jmri/` and `cats/` too. So do agent Markdown, `archive/`, `external/`, an unmatched path and a failed classification. Both sides of a rename count.
+- The guards and every ruling's enforcer run for every kind, and `CHECK_ONLY` can never drop a guard.
+- Two PRs. W2b chooses the checks. W2b-2 comes last: main accepts a PR's run only when tree, first-parent tree, PR, head, run, attempt, completed success and the list of what ran are all proved, and runs in full otherwise.
+- The aim is a faster check. Fewer lines go than the review estimated.
+
 What each kind must run:
 
 | Kind | Runs |
@@ -279,7 +290,7 @@ What each kind must run:
 | Layout | The panels jobs, layout-index, layout-docs, layout-runner, wiring checks, track-lengths, speedmatch-routes, tables-browser, unit-jmri, unit-jmri-scripts, unit-schematic, unit-cats, unit-wiring, unit-anyrail, schematic-warm |
 | Code | Everything |
 
-It replaces `factory/ci/path_gate.py`, the trace-based reads in `factory/ci/unit_decls.py` and `unit_reads.csv`, `unit_extra.csv`, `unit_folders.csv`. `green_tree.py` and `docs_unit_tests.py` stay. Owner pick D1222-f722 (main runs gated PRs in full) is replaced by this plan.
+It replaces `factory/ci/path_gate.py`. `unit_decls.py` with its three CSV files, `green_tree.py` and `docs_unit_tests.py` stay. W2b also settles code scanning alert 35 (`green_tree.py`): fixed, or shown to be false. Owner pick D1222-f722 (main runs gated PRs in full) is replaced by this plan.
 
 ### W2c
 
@@ -335,6 +346,11 @@ Why: no ETA has been posted since 2026-12-23, an ETA is a guess typed once, a sw
 
 - Old: `factory/agent/worktrees.py` and the `worktree_*.py` modules, run hourly by `factory/agent/housekeeping.py`. New: `factory/ship.py sweep` with `ship_tidy.py` and `ship_locks.py`.
 - W4a (done) compared the keep and rescue rules line by line. The gaps it found are W4a-fix, which lands before W4b. The rules compared: live locks and processes, dirty trees, open PRs, unpushed submodule commits, `refs/rescue` and saved patches.
+- W4b-0, on the owner's order of 2026-12-25 23:56: a merged worktree left dirty is taken care of with no alarm to him.
+  - 24 hours after the merge the sweep saves uncommitted and untracked work as a rescue ref and a patch, removes the folder and prints one line. The rule to port is `RESCUE_AFTER` in `factory/agent/worktree_rules.py`.
+  - A tree it still cannot clear (failed rescue, live process) reaches the owner by the alarm or the portal. That reader is settled before `sweep.json` goes.
+  - `lsof` is found without relying on PATH, with a test under cron's PATH. Today every hourly process scan fails, since cron's PATH lacks `/usr/sbin`, so such trees are always kept. A silent `lsof` failure keeps the tree, and so does a stopped git operation.
+  - Proof before `worktrees.py` goes: `agent-a06428acbf684c681` (PR #2802) goes through the new sweep with its files saved. Nobody clears it by hand, and the old sweep is not repaired first.
 - W4b keeps the modules that orient, reconcile and `progress_prune.py` still import (`worktree_list.py`) until they stop. A comment in `main_guard.py` names `worktrees.py`.
 
 ### W4c
@@ -346,6 +362,7 @@ Why: no ETA has been posted since 2026-12-23, an ETA is a guess typed once, a sw
 - Split `factory/agent/housekeeping.py` into named jobs with the same behaviour (sweep, main fast-forward, pin moves, feed refresh, golden warm).
 - Remove the index writer in `build_docs_index.py`; keep the `--check` step.
 - Cap `.claude/progress/archive` at 30 days; age out rows of `retired_paths.csv` at 60 days; prune unread `reconcile-land-*.log` and `orient-agent-*.log` files.
+- Prune the per-PR files in `~/.cache/hart/land` after 30 days (4,627 files, none pruned). From the review of #3246: hold a lock with the writers in `factory/ship_merge.py` from the age check to the delete, so a retry's fresh file is never deleted; pin the folder so a swapped link cannot redirect the delete; skip a file that has already gone instead of stopping.
 - Close [housekeeping-rest](housekeeping-rest.md).
 
 ### W5a

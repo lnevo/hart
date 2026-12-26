@@ -192,10 +192,10 @@ class ItemThreeEventLanes(unittest.TestCase):
 
 
 class ItemFourDependabotAndUnowned(unittest.TestCase):
-    def test_the_lane_text_names_the_automerge_and_a_leads_highball_and_no_monday_batch(self) -> None:
+    def test_the_lane_text_names_the_automerge_and_a_leads_land_and_no_monday_batch(self) -> None:
         what = close_rules.DEPENDABOT_WHAT
         self.assertIn("dependabot-automerge", what)
-        self.assertIn("make highball", what)
+        self.assertIn("make land", what)
         self.assertNotIn("Monday", what)
         self.assertNotIn("dependabot-batch", what)
 

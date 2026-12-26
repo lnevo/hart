@@ -12,7 +12,7 @@
    under a live lock: the sweep removes it once its PR is merged, it is clean and nothing runs in it, and keeps it
    otherwise. The sweep also keeps any worktree a live process uses (worktree_busy.py). It never removes the main
    checkout or a worktree with changes, and keeps a just-merged one for its 30-minute grace (a later hourly run takes
-   it), except the one a land just merged with main green, when unlocked and its commit is on origin/main (`landed`).
+   it).
 2. `factory/agent/progress_prune.py`.
 3. The branch prune: `git fetch -q origin main` (it moves only origin/main), then `git branch -d` for each local
    branch that `git for-each-ref --merged origin/main` lists, except main and any branch checked out in a worktree.
@@ -20,13 +20,8 @@
    refusal is one line and the branch stays. Remote branches are never touched. A git call that fails to run or
    times out ends the step with one "branches: did not run" line.
 Only fast_forward_main changes a working tree (a dry run still fetches). A step that fails is one line and the next
-still runs; the exit is 1 when one failed, a failed fetch or fast-forward included. Runs that overlap (the hourly agent and a land job) take LOCK; the second one prints a line and exits 0.
+still runs; the exit is 1 when one failed, a failed fetch or fast-forward included. Runs that overlap take LOCK; the second one prints a line and exits 0.
 The log trim (below) runs under that lock.
-
-`after_land` is the land job's half (land.py runs it after a merge): steps 1 and 2 as land log lines, never an
-exception; the job writes its result after it (make land-wait waits up to SWEEP_TIMEOUT plus PRUNE_TIMEOUT). It keeps
-the job's own checkout, the landing session's worktree, so `landed N` (after_wait; make land-wait runs it once
-land.py --wait exits 0, and skips while a live job still watches main's run) sweeps from the main checkout.
 
 The owner's cron runs `make -C <main checkout> housekeeping` hourly, logging to LOG_DIR/housekeeping.log, which a run
 trims to its last half once it passes LOG_MAX bytes (a new file put in place with os.replace; the run's own output
@@ -55,9 +50,7 @@ from hartlib.core.paths import main_checkout  # noqa: E402
 
 hartlib.root.use("factory/agent")
 from worktrees import GitCommandError, Worktree, lock_held, submodule_repos, worktrees  # noqa: E402
-from worktree_busy import at_or_under, is_agent_lock  # noqa: E402
-from quiet_log import log_path, quiet_sweep  # noqa: E402
-import land_merged  # noqa: E402
+from worktree_busy import is_agent_lock  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 GIT_FAILED = (
@@ -130,18 +123,14 @@ def step(name: str, cmd: list[str], root: Path, timeout: float, run: Run) -> tup
     return True, [f"{name}: {len(lines)} line(s)", *lines]
 
 
-def tidy(
-    root: Path, dry_run: bool, run: Run = run_cmd, landed: str = "", entries: list[dict] | None = None
-) -> tuple[bool, list[str]]:
-    """Steps 1 and 2 of `run`: the sweep (locked worktrees kept; `landed`: worktrees.py sweep --landed) and the
-    progress prune."""
+def tidy(root: Path, dry_run: bool, run: Run = run_cmd, entries: list[dict] | None = None) -> tuple[bool, list[str]]:
+    """Steps 1 and 2 of `run`: the sweep (locked worktrees kept) and the progress prune."""
     try:
         keep = locked_paths(root)
     except GitCommandError as err:
         return False, [f"worktree sweep: not run, the worktrees cannot be listed: {err}"]
     extra = ["--dry-run"] if dry_run else []
-    landing = ["--landed", landed, "--json"] if landed else ["--json"]
-    ok1, swept = step("worktree sweep", sweep_command(root, keep) + extra + landing, root, SWEEP_TIMEOUT, run)
+    ok1, swept = step("worktree sweep", sweep_command(root, keep) + extra + ["--json"], root, SWEEP_TIMEOUT, run)
     swept = swept[:1] + unpack_sweep(swept[1:], [] if entries is None else entries)
     if ok1:
         swept[0] = f"worktree sweep: {len(swept) - 1} line(s)"
@@ -184,62 +173,6 @@ def save_report(entries: Sequence[dict], path: Path) -> list[str]:
     except OSError as err:
         return [f"worktree sweep: report not saved for the owner notices: {err}"]
     return []
-
-
-def after_land(
-    root: Path = ROOT, run: Run = run_cmd, lock: Path = LOCK, landed: str = "", quiet: Path | None = None
-) -> list[str]:
-    """The land job's housekeeping after a merge: the sweep and the progress prune, as lines; never raises.
-    `landed` is the merged branch once main's push run is green: its worktree goes without the grace wait."""
-    ff = fast_forward_main(root, run=run)[1] + refresh_feed(root, run)
-    try:
-        with held(lock) as got:
-            if not got:
-                return [*ff, "housekeeping: another run holds the lock; the hourly run takes the rest"]
-            lines = tidy(root, False, run, landed)[1]
-            lines = lines if quiet is None else quiet_sweep(lines, quiet)
-            return [*ff, "housekeeping after the merge:", *lines]
-    except Exception as err:  # the merge stands whatever happens here
-        return [f"housekeeping after the merge not run ({type(err).__name__}: {err})"]
-
-
-def at_merge(root: Path = ROOT, run: Run = run_cmd) -> list[str]:
-    # why: ADR-042 decision 5; main's golden snapshot starts building at the merge, not after main's push run
-    # why: the build-times feed is gitignored; it is rebuilt here after the fast-forward, before a site deploy reads it
-    return fast_forward_main(root, run=run)[1] + refresh_feed(root, run) + warm_golden(root, run)
-
-
-def kept_for_the_shell(lines: Sequence[str], path: str) -> bool:
-    # why: a lock, changes or a refused removal keep it after the shell leaves too; the sweep's line says which
-    starts = tuple(f"{word} {path}{end}" for word in ("kept", "waiting") for end in (" (", ":"))
-    return all("in use by this session" in line for line in lines if line.startswith(starts))
-
-
-def after_wait(number: int, here: Sequence[str], root: Path = ROOT, run: Run = run_cmd, lock: Path = LOCK) -> list[str]:
-    if land_merged.mid_watch(number):  # why: the sweep stays tied to a green main; land-wait returned at the merge
-        return [f"landed sweep: main's push run for #{number} is still going; the land job sweeps it once it passes"]
-    try:
-        main = main_checkout(root)
-        done = run(["gh", "pr", "view", str(number), "--json", "state,headRefName"], cwd=main, timeout=GIT_TIMEOUT)
-        pr = json.loads(done.stdout) if done.returncode == 0 else {}
-        if not isinstance(pr, dict) or pr.get("state") != "MERGED" or not pr.get("headRefName"):
-            return [f"landed sweep: #{number} is not merged on GitHub (or gh could not say); nothing swept"]
-        branch = str(pr["headRefName"])
-        with held(lock) as got:
-            if not got:
-                return ["landed sweep: another housekeeping run holds the lock; the hourly run takes the worktree"]
-            cmd = sweep_command(main, [*here, *locked_paths(main)]) + ["--landed", branch]
-            lines = step("landed sweep", cmd, main, SWEEP_TIMEOUT, run)[1]
-        own = [
-            t.path
-            for t in worktrees(main)[1:]
-            if t.branch == branch and any(at_or_under(h, t.path) for h in here) and kept_for_the_shell(lines, t.path)
-        ]
-    except Exception as err:  # why: the merge stands; a failed sweep is one line and the hourly run takes it
-        return [f"landed sweep not run ({type(err).__name__}: {err})"]
-    return lines + [
-        f"landed sweep: this shell is inside {p}: cd out of it; make housekeeping then removes it" for p in own
-    ]
 
 
 def plan_branches(repo: Path, run: Run = run_cmd) -> BranchPlan:
@@ -553,18 +486,10 @@ def main(argv: list[str] | None = None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     for name in ("run", "branches"):
         sub.add_parser(name).add_argument("--dry-run", action="store_true", help="name what would go, change nothing")
-    landed = sub.add_parser("landed", help="the sweep once make land-wait saw PR N merged")
-    landed.add_argument("pr", type=int)
-    landed.add_argument("--verbose", action="store_true", help="print every waiting and kept line (VERBOSE=1)")
     a = ap.parse_args(argv)
     root = ROOT
     if a.cmd == "run":
         return run_all(root, a.dry_run)
-    if a.cmd == "landed":
-        here = [os.getcwd()] + [os.environ["PWD"]] * bool(os.environ.get("PWD"))
-        lines = after_wait(a.pr, here, root)
-        print("\n".join(lines if a.verbose else quiet_sweep(lines, log_path("landed-sweep", str(a.pr)))))
-        return 0
     ok, lines = prune_branches(main_checkout(root), a.dry_run)  # why: "branches" is the one command left
     print("\n".join(lines))
     return 0 if ok else 1

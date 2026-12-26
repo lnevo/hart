@@ -9,19 +9,14 @@ import subagent_git
 import subagent_interp
 from shell_parse import SimpleCommand
 
-LAND_SCRIPTS = {"land.py", "takeover_ship.py"}  # why: takeover_ship.py runs land.py
-LAND_MAKE = (
-    "land",
-    "takeover",
-    "housekeeping",
-    "highball",
-)  # why: takeover runs lanes.py takeover; housekeeping runs the batch --land
+# why: highball is what a worktree from before the rename still calls make land
+LAND_MAKE = ("land", "takeover", "housekeeping", "highball")
 # why: matched only on the text of a program the guard cannot read, never on a whole readable line
 LAND_WORD = re.compile(
-    r"\b(land|takeover|takeover_ship|housekeeping|highball)\b|--la(?:n|nd)?(?![\w-])"
+    r"\b(land|land_wait|takeover|housekeeping|highball)\b|--la(?:n|nd)?(?![\w-])"
     r"|gh\s+pr\s+merge|['\"]merge['\"]|/merge\b"
 )
-SCRIPT_WORDS = {"lanes.py": "takeover", "housekeeping.py": "run"}  # why: housekeeping.py run runs the batch --land
+SCRIPT_WORDS = {"lanes.py": "takeover", "housekeeping.py": "run"}
 ASSIGNMENT = re.compile(r"[A-Za-z_]\w*=")
 GOAL_VAR = re.compile(r"\.[\w.]*\s*[:+?!]*=(.*)", re.S)
 FILE_JOINED = re.compile(r"(?:--file=|--makefile=|-[^-\s]*?f)(.+)")
@@ -164,14 +159,14 @@ def make_lands(found: Sequence[SimpleCommand], cmd: SimpleCommand, ops: list[str
 
 
 def ship_lands(found: Sequence[SimpleCommand], cmd: SimpleCommand, ops: list[str]) -> bool:
-    if ops and ops[0].startswith("highball"):
+    if ops and ops[0].startswith(("land", "highball")):
         return True
     hidden = cmd.from_input or cmd.input_unseen or any(re.search(r"[$`]", a) for a in ops)
     return bool(hidden) and unseen_lands(found, cmd, " ".join(cmd.words))
 
 
 def lands(found: Sequence[SimpleCommand], cmd: SimpleCommand) -> bool:
-    # why: make land, land-wait and takeover run factory/agent/land.py, which merges; a direct run counts the same
+    # why: make land runs factory/ship.py land, which arms the merge; a direct run counts the same
     if not cmd.words:
         return False
     head, ops = acts.program(cmd), shell_parse.operands(list(cmd.words[1:]))[0]
@@ -186,13 +181,11 @@ def lands(found: Sequence[SimpleCommand], cmd: SimpleCommand) -> bool:
         head, ops = ran
     if head in ("make", "gmake"):
         return make_lands(found, cmd, ops)
-    if head == "dependabot_batch.py":
-        return any(a.startswith("--la") for a in ops)
     if head == "gh":
         return gh_merges(ops)
     if head == "ship.py":
         return ship_lands(found, cmd, ops)
-    return head in LAND_SCRIPTS or (head in SCRIPT_WORDS and SCRIPT_WORDS[head] in ops)
+    return head in SCRIPT_WORDS and SCRIPT_WORDS[head] in ops
 
 
 def land_problems(command: str, agent: str) -> Iterator[tuple[str, str]]:

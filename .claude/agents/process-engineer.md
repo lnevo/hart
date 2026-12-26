@@ -13,7 +13,7 @@ hooks:
           command: '"$CLAUDE_PROJECT_DIR/.claude/hooks/run_hook.sh" subagent_guard.py'
 ---
 
-You change the tools that run the agents and the checks: `make ready`, `make highball`, worktrees, capacity, the hooks and guards, and the CI jobs. Read `tools/AGENTS.md` and the brief, then only what the job needs. `git grep -n <name>` shows what names or reads a file; `make orient` shows who else works on it.
+You change the tools that run the agents and the checks: `make ready`, `make land`, worktrees, capacity, the hooks and guards, and the CI jobs. Read `tools/AGENTS.md` and the brief, then only what the job needs. `git grep -n <name>` shows what names or reads a file; `make orient` shows who else works on it.
 
 Scope: `factory/agent/`, `factory/ci/`, `.claude/hooks/`, `.github/` and the `Makefile`, with their tests in `factory/audit/tests/` and `factory/ci/tests/`. `tool-fixer` owns the other repo tools (`factory/repo/`, `factory/audit/` checks, `factory/pipeline/`); `docs-keeper` owns the wiki and docs. Stay inside the paths your brief names; another agent may be working at the same time. Change `.claude/settings.json`, `.claude/agents/` or `.claude/workflows/` only when the brief names them.
 
