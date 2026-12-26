@@ -2,7 +2,7 @@
 
 A model railroad run by JMRI and CATS, with its panels, data and public site built from this repo. **Layout:** `hart` (`export JMRI_LAYOUT=hart`); `jmri/layouts/hart/output/tables.xml` is the one tables file (ADR-008, ADR-014).
 
-Hooks and checks enforce most rules and say what to do instead. Folders with rules of their own have an `AGENTS.md`: `jmri/`, `cats/`, `tools/`, `jmri/build/schematic/`, `ops/hart-ops/`. Standing owner and safety rulings are in [`wiki/rulings.toml`](wiki/rulings.toml), each with what enforces it.
+Hooks and checks enforce most rules and say what to do instead. Folders with rules of their own have an `AGENTS.md`: `jmri/`, `cats/`, `tools/`, `jmri/build/schematic/`, `ops/hart-ops/`, `www/`, `factory/`, `docs/wiring/`, `tools/hosts/`. Standing owner and safety rulings are in [`wiki/rulings.toml`](wiki/rulings.toml), each with what enforces it.
 
 ## Work
 
