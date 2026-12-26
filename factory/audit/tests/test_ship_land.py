@@ -125,7 +125,7 @@ class LandCase(unittest.TestCase):
         self.pr(**{"changedFiles": len(records), **fields})
         self.set(api_repos=records)
 
-    def elsewhere(self, ref: str, name: str, text: str, merge: str = "") -> str:
+    def elsewhere(self, ref: str, name: str, text: str | None, merge: str = "") -> str:
         other = self.root / "other"
         if not other.exists():
             git(self.root, "clone", "-q", str(self.root / "origin.git"), str(other))
@@ -136,8 +136,11 @@ class LandCase(unittest.TestCase):
         git(other, "checkout", "-q", "--detach", "FETCH_HEAD")
         if merge:
             git(other, "fetch", "-q", "origin", merge)
-            git(other, "merge", "-q", "--no-commit", "-X", "ours", "FETCH_HEAD")
-        if name:
+            merge_main = ["git", "merge", "-q", "--no-commit", "-X", "ours", "FETCH_HEAD"]
+            subprocess.run(merge_main, cwd=other, capture_output=True)
+        if text is None:
+            (other / name).unlink()
+        elif name:
             (other / name).parent.mkdir(parents=True, exist_ok=True)
             (other / name).write_text(text)
         git(other, "add", "-A")
@@ -261,6 +264,20 @@ class LandCase(unittest.TestCase):
         head = self.elsewhere(PULL, HOOK, HOOK_TEXT.replace("line 0\n", "both\n"), merge="refs/heads/main")
         self.refused(HOOK, body=body, headRefOid=head, text=f"changed after the reviewed commit {reviewed}")
 
+    def test_a_hook_deleted_on_main_and_kept_by_hand_is_refused(self) -> None:
+        kept = HOOK_TEXT.replace("line 0\n", "ours\n")
+        body = MERGE.REVIEWED_EXAMPLE.format(self.elsewhere(PULL, HOOK, kept))
+        self.elsewhere("refs/heads/main", HOOK, None)
+        head = self.elsewhere(PULL, HOOK, kept, merge="refs/heads/main")
+        self.refused(HOOK, body=body, headRefOid=head, text=f"{HOOK} changed after the reviewed commit")
+
+    def test_a_conflict_on_a_path_that_is_not_risky_keeps_the_review(self) -> None:
+        self.elsewhere(PULL, HOOK, "new\n")
+        body = MERGE.REVIEWED_EXAMPLE.format(self.elsewhere(PULL, "a.txt", "ours\n"))
+        self.elsewhere("refs/heads/main", "a.txt", None)
+        head = self.elsewhere(PULL, "a.txt", "ours\n", merge="refs/heads/main")
+        self.lands(HOOK, "a.txt", body=body, headRefOid=head)
+
     def test_a_review_line_that_names_no_single_commit_is_refused(self) -> None:
         head = self.elsewhere(PULL, HOOK, "new\n")
         for named, text in (("no commit", "names 0 commits"), (f"{SHA}, {head}", "names 2 commits"), (SHA, "not a commit")):  # fmt: skip
@@ -323,6 +340,10 @@ class LandCase(unittest.TestCase):
             with self.subTest(text=text):
                 self.elsewhere("refs/heads/main", MERGE.RISKY_CSV, text)
                 self.refused("www/a.html", text="on origin/main cannot be read")
+        for path in ('.claude/hooks/"', "'.claude/hooks/'"):
+            with self.subTest(path=path):
+                self.elsewhere("refs/heads/main", MERGE.RISKY_CSV, f"prefix,why\nb/,x\n{path},hooks\n")
+                self.refused("www/a.html", text="line 3")
         git(self.root / "other", "rm", "-q", MERGE.RISKY_CSV)
         git(self.root / "other", "commit", "-qm", "gone")
         git(self.root / "other", "push", "-q", "origin", "HEAD:main")
@@ -346,7 +367,11 @@ class LandCase(unittest.TestCase):
             prefixes = [r["prefix"] for r in csv.DictReader(f)]
         tracked = git(root, "ls-files").splitlines()
         self.assertEqual([], [p for p in prefixes if not any(t.startswith(p) for t in tracked)])
-        self.assertIn(MERGE.RISKY_CSV, prefixes)
+        pi_scripts = {
+            "jmri/layouts/hart/scripts/speedmatch/drop_job.sh", "jmri/scripts/pull_tables_pi.sh",
+            "ops/hart-ops/bin/pull_ops.sh", "ops/hart-ops/bin/pull_roster.sh",
+        }  # fmt: skip
+        self.assertLessEqual({MERGE.RISKY_CSV, *pi_scripts}, set(prefixes))
 
     def test_gh_never_merges_with_admin_or_squash_or_unmatched(self) -> None:
         for bad in (("--admin",), ("--squash",), ()):

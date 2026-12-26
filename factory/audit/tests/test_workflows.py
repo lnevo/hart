@@ -71,7 +71,10 @@ class Lane(unittest.TestCase):
             "lane",
             {
                 "build": self.built(["wiki/projects/x.md"]),
-                "review": {"findings": [{"file": "a", "severity": "nit", "summary": "n", "scenario": "s"}]},
+                "review": {
+                    "findings": [{"file": "a", "severity": "nit", "summary": "n", "scenario": "s"}],
+                    "head": "a" * 40,
+                },
             },
             {"project": "wiki/projects/x.md", "lanes": [self.LANE]},
         )
@@ -320,7 +323,7 @@ class Lane(unittest.TestCase):
             "lane",
             {
                 "build": self.built(["wiki/x.md"]),
-                "review": {"findings": [finding]},
+                "review": {"findings": [finding], "head": "a" * 40},
                 "verify": {"verdict": "CONFIRMED", "evidence": "x.md:3"},
                 "fix": {**self.built(["wiki/x.md"]), "head": self.NEW},
             },

@@ -167,8 +167,8 @@ def risky_prefixes(repo: Path) -> tuple[str, ...]:
     try:
         lines = git(repo, "show", f"{MAIN_REF}:{RISKY_CSV}").splitlines()
         head, *rows = [[f.strip() for f in next(csv.reader([line], strict=True))] for line in lines]
-        if bad := [r for r in rows if len(r) != 2 or not all(r)]:
-            raise ValueError(f"a row needs a path and a reason: {bad[0]}")
+        if bad := [n for n, r in enumerate(rows, 2) if len(r) != 2 or not all(r) or set(r[0]) & set("\"'")]:
+            raise ValueError(f"line {bad[0]} needs a path without a quote mark, and a reason")
         if head != ["prefix", "why"] or not rows:
             raise ValueError("it needs the header prefix,why and at least one row")
     except (ShipError, ValueError, csv.Error) as exc:
@@ -219,12 +219,14 @@ def since_review(repo: Path, pr: dict, line: str) -> str:
     full = done.stdout.strip()
     if done.returncode or not full.startswith(sha):
         return f"its review line names {sha}, which is not a commit of this PR"
-    merge = ["git", "merge-tree", "--write-tree", full, git(repo, "merge-base", MAIN_REF, head)]
-    done = subprocess.run(merge, cwd=repo, capture_output=True, text=True)
+    merge = ["git", "merge-tree", "--write-tree", "-z", "--name-only", "--no-messages"]
+    onto = git(repo, "merge-base", MAIN_REF, head)
+    done = subprocess.run([*merge, full, onto], cwd=repo, capture_output=True, text=True)
     if done.returncode not in (0, 1):
         raise ShipError(f"{sha} cannot be compared with the head of PR #{pr['number']}: {done.stderr.strip()[-200:]}")
-    changed = paths(repo, "diff-tree", "-r", "--no-renames", "--name-only", done.stdout.split()[0], head)
-    late = risky_among(repo, pr, changed)
+    tree, *clashes = done.stdout.strip("\0").split("\0")
+    changed = paths(repo, "diff-tree", "-r", "--no-renames", "--name-only", tree, head)
+    late = risky_among(repo, pr, sorted({*changed, *clashes}))
     return f"{' '.join(late)} changed after the reviewed commit {sha}" if late else ""
 
 

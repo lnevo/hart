@@ -24,7 +24,7 @@ def pr(head: str, branch: str | None = None) -> dict:
 
 
 def found(verdict: str = "CONFIRMED", branch: str | None = None) -> dict:
-    review = {"findings": [FINDING]} if branch is None else {"findings": [FINDING], "branch": branch}
+    review = {"findings": [FINDING], "head": OLD, **({} if branch is None else {"branch": branch})}
     return {"review": review, "verify": {"verdict": verdict, "evidence": "x.csv:2"}}
 
 

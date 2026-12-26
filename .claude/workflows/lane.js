@@ -376,14 +376,14 @@ const notApplied = (s) => applies(s.l) && !s.applied ? `The brief's work was not
 const verdictCounts = (v = {}) => `${v.CONFIRMED || 0} confirmed, ${v.PLAUSIBLE || 0} plausible, ${v.WRONG || 0} wrong by finding-verifier`
 // The count is what the review reported (lane F43), so a low review's nits, which are not verified, never read as 0.
 const nitsOut = (s) => s.reported > s.findings.length ? `, ${s.reported - s.findings.length} nits not verified (low review)` : ''
-// make land compares the PR's head with the commit the line names: the head the last review read.
-const reviewedAt = (s) => { const at = [s.read, s.r.head].find(isSha); return at ? ` at ${sha(at)}` : '' }
 // A start head that is not a SHA (a pr lane given no head is not read from GitHub) proves nothing, so it is not unchanged.
 const sameAsStart = (s) => !!s.l.pr && isSha(s.start) && isSha(s.r.head) && sameHead(s.r.head, s.start)
 // Every finding sent to Verify must hold a verdict before the lane is ready (lane F43); a gap stops it here too.
 const unjudged = (s) => s.findings.length - Object.values(s.verdicts || {}).reduce((a, b) => a + b, 0)
 const laneResult = (s) => {
   if (!s.stop && unjudged(s)) s = { ...s, stop: `review incomplete: ${unjudged(s)} finding(s) not verified`, open: s.findings }
+  // make land compares the PR's head with the commit the line names, so only the head the last review read will do.
+  if (!s.stop && !fullSha(s.read)) s = { ...s, stop: 'review: the last review gave no full commit SHA, so what it read is not known' }
   if (s.stop) {
     const left = [notApplied(s), (s.r && s.r.left) || ''].filter(Boolean).join(' ')
     const ask = s.stop === LIMIT_STOP ? LIMIT_ASK : undefined
@@ -398,7 +398,7 @@ const laneResult = (s) => {
     findings: s.reported, fixed: (s.real || []).length, dropped: s.dropped || 0,
     ...(noChange ? { noChange: true } : {}),
     left: [noChange ? 'Reviewed, no change needed.' : '', said, s.r.left || ''].filter(Boolean).join(' '),
-    reviewed: `Reviewed: ${s.deep ? 'high' : 'low'} review in the lane workflow${reviewedAt(s)}, ${s.reported} finding(s): ${verdictCounts(s.verdicts)}${nitsOut(s)}, ${(s.real || []).length} fixed after finding-verifier${s.applied ? ', brief applied' : ''}${noChange ? ', no change needed' : ''}`,
+    reviewed: `Reviewed: ${s.deep ? 'high' : 'low'} review in the lane workflow at ${sha(s.read)}, ${s.reported} finding(s): ${verdictCounts(s.verdicts)}${nitsOut(s)}, ${(s.real || []).length} fixed after finding-verifier${s.applied ? ', brief applied' : ''}${noChange ? ', no change needed' : ''}`,
   }
 }
 
