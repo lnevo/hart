@@ -70,8 +70,9 @@ Rows are in execution order.
 | Lane | What | State | PR | Agent |
 |------|------|-------|----|-------|
 | 0a | The final plan and its lanes on this page | Running | | docs-keeper |
-| 0b | Department budgets dropped | Merged | #3243 | lead |
+| 0b | Department budgets dropped | Done | #3243 | lead |
 | 1a | Back to `make land` and `land-wait`, no alias; retired stubs, old aliases and dead landing code go | Queued | | process-engineer |
+| 4a-fix | `ship.py`'s sweep rechecks before it removes, keeps earlier rescue refs, deletes only an unmoved branch (high review) | Queued | | process-engineer |
 | 1b | Landing guard narrowed to commands that land; main-checkout edit block back (high review) | Queued | | process-engineer |
 | 1c | Risky paths become a real gate on one short list (high review) | Queued | | process-engineer |
 | 1d | The PR-owner stop reminder goes; the session-start list of unlanded PRs stays | Queued | | tool-fixer |
@@ -85,8 +86,8 @@ Rows are in execution order.
 | 3b | The portal's lanes come from the record and GitHub; the old lane machinery goes | Queued | | tool-fixer |
 | 3c | The five views show ETAs, states and who (preview to the owner first) | Queued | | site-builder |
 | 3d | Dashboard and coordinate skills cut to what is true | Queued | | docs-keeper |
-| 4a | Parity check of the two worktree sweeps (read-only) | Queued | | repo-auditor |
-| 4b | The hourly job uses `ship.py`'s sweep; `worktrees.py` goes | Queued | | tool-fixer |
+| 4a | Parity check of the two worktree sweeps (read-only) | Done | | repo-auditor |
+| 4b | The hourly job uses `ship.py`'s sweep; `worktrees.py` goes (after 4a-fix) | Queued | | tool-fixer |
 | 4c | Claims and "Up for grabs" go; the deploy lock stays | Queued | | tool-fixer |
 | 4d | Hourly job split into named jobs; docs index, old notes and old rows trimmed | Queued | | tool-fixer |
 | 5a | Hand-off start and unread session records go; start block shortened | Queued | | tool-fixer |
@@ -216,7 +217,7 @@ The lead places these:
 
 ### 0b
 
-PR #3243 merged on 2026-12-25.
+PR #3243 merged on 2026-12-25 and `main` is green.
 
 ### 1a
 
@@ -225,6 +226,14 @@ PR #3243 merged on 2026-12-25.
 - Dead landing code: `after_land`, `at_merge` and the `landed` subcommand in `factory/agent/housekeeping.py`; `land_merged.py`; `land_job.py`.
 - Dead guard names `land.py`, `takeover_ship.py`, `dependabot_batch.py` in `subagent_land.py`, `subagent_guard.py` and `guards.json`.
 - Prune `~/.cache/hart/land` (4,627 files, none pruned).
+
+### 4a-fix
+
+4a found gaps in `ship.py`'s sweep, so 4b waits for this fix. It runs right after 1a.
+
+- Check again for edits and locks just before a worktree is removed.
+- Never overwrite an earlier rescue ref.
+- Delete a branch only if it has not moved.
 
 ### 1b
 
@@ -330,7 +339,7 @@ Why: no ETA has been posted since 2026-12-23, an ETA is a guess typed once, a sw
 ### 4a and 4b
 
 - Old: `factory/agent/worktrees.py` and the `worktree_*.py` modules, run hourly by `factory/agent/housekeeping.py`. New: `factory/ship.py sweep` with `ship_tidy.py` and `ship_locks.py`.
-- 4a compares the keep and rescue rules line by line: live locks and processes, dirty trees, open PRs, unpushed submodule commits, `refs/rescue` and saved patches.
+- 4a (done) compared the keep and rescue rules line by line. The gaps it found are 4a-fix, which lands before 4b. The rules compared: live locks and processes, dirty trees, open PRs, unpushed submodule commits, `refs/rescue` and saved patches.
 - 4b keeps the modules that orient, reconcile and `progress_prune.py` still import (`worktree_list.py`) until they stop. A comment in `main_guard.py` names `worktrees.py`.
 
 ### 4c
