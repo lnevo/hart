@@ -93,6 +93,15 @@ class Balance(Hold):
         self.ended(ago(days=2), 4.0, name="logged")
         self.assertEqual(self.ask().balance, 85.0)
 
+    def test_a_logged_job_with_no_spend_counts_its_folders_figure_once(self) -> None:
+        self.reading(100, ago(days=5))
+        for name in ("late", "twice"):
+            self.folder(name, status="success", budget=9, cost_usd=2.0)
+        self.ended(ago(days=2), None, cap=9.0, name="late")
+        self.ended(ago(days=2), None, cap=9.0, name="twice")
+        self.ended(ago(days=2), 3.0, cap=9.0, name="twice")
+        self.assertEqual(self.ask().balance, 95.0)
+
     def test_a_live_job_is_held_against_the_day_and_not_counted_twice(self) -> None:
         self.reading(100, ago(days=5))
         self.folder("live", status="running", started=ago(hours=1).isoformat(), budget=9)
@@ -141,6 +150,14 @@ class Refusals(Hold):
             self.refused("1 line(s) of the launch log")
         self.log.write_bytes(b"\xff\xfe\n")
         self.refused("the launch log cannot be read")
+
+    def test_an_empty_money_field_is_a_damaged_row(self) -> None:
+        self.reading(100, ago(days=2))
+        at = ago(days=1).isoformat()
+        for cap, cost in (("5", ""), ("", "1"), ("5", "$"), (" ", "1")):
+            with self.subTest(cap=cap, cost=cost):
+                self.log.write_text(f"{at}\tend\tapi\t{cap}\tL\tjob\t{cost}\t1\t1\tok\n")
+                self.refused("1 line(s) of the launch log")
 
     def test_the_queue_holds_on_the_same_log(self) -> None:
         self.reading(100, ago(days=2))

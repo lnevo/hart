@@ -306,6 +306,22 @@ def unlogged(base: Path, rows: Rows, now: datetime) -> Rows:
     return found
 
 
+def priced(base: Path, rows: Rows) -> Rows:
+    # why: a row with no spend takes the figure in the job's result.json; a job is charged once
+    known = {e.name for e in rows if isinstance(e, launch_log.End) and e.cost is not None}
+    out: Rows = []
+    for row in rows:
+        if isinstance(row, launch_log.End) and row.pool == "api" and row.cost is None:
+            data, _ = launch_log.read_result(base / row.name / "result.json")
+            if (spent := launch_log._number(data.get("cost_usd"))) is not None:
+                if row.name in known:
+                    continue
+                known.add(row.name)
+                row = replace(row, cost=spent)
+        out.append(row)
+    return out
+
+
 def books(now: datetime, reading: Reading | str, log: Path, base: Path) -> tuple[Reading | str, Rows]:
     if isinstance(reading, str):
         return reading, []
@@ -313,7 +329,7 @@ def books(now: datetime, reading: Reading | str, log: Path, base: Path) -> tuple
         rows, bad = launch_log.read(log, reading.at)
         if bad:
             return f"{bad} line(s) of the launch log {log} cannot be read; fix or remove them", []
-        return reading, rows + unlogged(base, rows, now)
+        return reading, priced(base, rows) + unlogged(base, rows, now)
     except (OSError, ValueError) as exc:
         return f"the launch log cannot be read: {exc}", []
 

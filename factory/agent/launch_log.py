@@ -221,6 +221,8 @@ def parse_end(text: str) -> End | None:
         return None
     if when.tzinfo is None or pool not in POOLS or not name:
         return None
+    if (cap != NONE and amount is None) or (cost != NONE and spent is None):  # why: only NONE means unknown
+        return None
     return End(when, pool, amount, brief, name, spent, t_in, t_out, status)
 
 
