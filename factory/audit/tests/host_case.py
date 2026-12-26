@@ -62,17 +62,11 @@ def no_host(worktree_list: bool = False) -> Iterator[list[str]]:
 def fake_worktrees(
     orient: ModuleType, trees: Sequence[tuple], gone: Callable[[str], bool] = lambda reason: False, main: str = ""
 ) -> Iterator[None]:
-    real = orient.load_worktrees_module
-
-    def load() -> ModuleType:
-        wt = real()
-        wt.worktrees = lambda cwd=None: [wt.Worktree(*t) for t in trees]
-        wt.lock_session_gone = gone
-        return wt
-
+    wt = orient.worktree_list
     # why: main_state reads the host's main checkout (its worktree list, how far behind origin/main it is)
     with (
-        mock.patch.object(orient, "load_worktrees_module", load),
+        mock.patch.object(wt, "worktrees", lambda cwd=None: [wt.Worktree(*t) for t in trees]),
+        mock.patch.object(wt, "lock_session_gone", gone),
         mock.patch.object(orient, "main_state", lambda root: main),
         mock.patch.object(orient, "failed_steps", lambda last: []),
         no_host(),
