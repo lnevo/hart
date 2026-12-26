@@ -232,15 +232,17 @@ class Marks(Repo):
         self.write(CR.REGISTRY, self.old + row("R2").replace("00aa", "00AA"))
         self.assertEqual(self.problems(), ["R2: mark is D0000-0000 in form"])
 
-    def test_the_mark_is_looked_up_where_the_records_are(self) -> None:
+    def test_the_mark_is_looked_up_where_the_answers_are(self) -> None:
         self.write(CR.REGISTRY, self.old + row("R2"))
-        for name, text, want in (
-            (None, "", []),
-            ("answers.jsonl", '{"id": "D1226-00bb"}\n', ["R2: no decision D1226-00aa in the records"]),
-            ("picks.jsonl", '{"id": "D1226-00aa"}\n', []),
+        missing = ["R2: no decision D1226-00aa in the records"]
+        for step, name, text, want in (
+            ("no records", None, "", []),
+            ("picks only", "picks.jsonl", '{"id": "D1226-00bb"}\n', []),
+            ("answers without it", "answers.jsonl", '{torn\n{"id": 7}\n', missing),
+            ("torn line beside it", "answers.jsonl", '{torn\n{"id": "D1226-00aa"}\n', []),
         ):
             with (
-                self.subTest(name),
+                self.subTest(step),
                 mock.patch.object(CR, "ROOT", self.root),
                 mock.patch.object(CR, "resolve", return_value=self.base),
                 mock.patch("sys.stdout", io.StringIO()) as out,
@@ -249,10 +251,7 @@ class Marks(Repo):
                     self.write(f".git/decisions/{name}", text)
                 self.assertEqual(self.problems(), want)
                 self.assertEqual(CR.main(), 1 if want else 0)
-                self.assertEqual("the mark was not looked up" in out.getvalue(), name is None)
-        self.write(".git/decisions/answers.jsonl", "{torn\n")
-        with self.assertRaisesRegex(CR.RulingsError, "cannot read the decision records in answers.jsonl"):
-            self.problems()
+                self.assertEqual("the mark was not looked up" in out.getvalue(), name != "answers.jsonl" and not want)
 
 
 class Archive(Repo):

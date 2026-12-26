@@ -3,8 +3,6 @@
 
 from __future__ import annotations
 
-import json
-import os
 import re
 import sys
 import tomllib
@@ -239,17 +237,12 @@ def history(was: tuple[list[dict], list[dict]], now: tuple[list[dict], list[dict
     return out
 
 
-def decided() -> list[str] | None:
-    found: list[list[str]] = []
-    for path in (decisions_side.answers_file(), decisions_side.picks_file()):
-        try:
-            lines = path.read_text(encoding="utf-8").split("\n")
-            found.append([json.loads(line)["id"] for line in lines if line.strip()])
-        except FileNotFoundError:
-            continue
-        except (OSError, ValueError, KeyError, TypeError) as err:
-            raise RulingsError(f"cannot read the decision records in {path.name}: {err!r}") from err
-    return sum(found, []) if found else None
+def decided() -> set[str] | None:
+    answers = decisions_side.answers_file()
+    if not answers.exists():
+        return None
+    records = decisions_side.read_jsonl(answers) + decisions_side.read_jsonl(decisions_side.picks_file())
+    return {r["id"] for r in records if isinstance(r.get("id"), str)}
 
 
 def eased(row: dict, old: dict) -> bool:
@@ -257,26 +250,25 @@ def eased(row: dict, old: dict) -> bool:
     return fewer or judged(row) and not judged(old) or any(row.get(k) != old.get(k) for k in ("kind", "text", "scope"))
 
 
-def marks(was: tuple[list[dict], list[dict]], now: tuple[list[dict], list[dict]]) -> list[str]:
+def marks(was: tuple[list[dict], list[dict]], now: tuple[list[dict], list[dict]], ids: set[str] | None) -> list[str]:
     old, old_gone = ({r.get("id"): r for r in part} for part in was)
     changed = [r for r in now[0] if r.get("id") not in old or eased(r, old[r.get("id")])]
     changed += [w for w in now[1] if w.get("id") not in old_gone]
     pairs = [(r.get("id"), r.get("mark"), old.get(r.get("id"), {}).get("mark")) for r in changed]
     out = [f"{i}: needs a new mark, the id of the owner's decision" for i, m, before in pairs if not m or m == before]
-    ids = decided() if pairs else None
     return out + [f"{i}: no decision {m} in the records" for i, m, _ in pairs if m and ids is not None and m not in ids]
 
 
 def problems(root: Path, base: str) -> list[str]:
-    return report(root, base)[0]
+    return report(root, base, decided())[0]
 
 
-def report(root: Path, base: str) -> tuple[list[str], list[str]]:
+def report(root: Path, base: str, ids: set[str] | None = None) -> tuple[list[str], list[str]]:
     data = current(root, REGISTRY)
     rows, gone = parse(data, REGISTRY, "ruling")[0], parse(current(root, ARCHIVE), ARCHIVE, "withdrawn")[0]
     old_data, old_rows, old_gone = before(root, base)
     out = schema(rows, gone) + enforcers(root, rows) + history((old_rows, old_gone), (rows, gone))
-    out += marks((old_rows, old_gone), (rows, gone)) + [p for row in rows for p in scope_shape(row)]
+    out += marks((old_rows, old_gone), (rows, gone), ids) + [p for row in rows for p in scope_shape(row)]
     # why: a PR that deletes or moves files can empty a scope glob; only a PR that edits the registry must fix it
     found = scopes(rows, Tracked(root))
     edited = (old_data or b"").splitlines() != data.splitlines()
@@ -291,8 +283,9 @@ def main() -> int:
     except BaseError as err:
         print(f"FAIL {err}")
         return 2
+    ids = decided()
     try:
-        found, warned = report(ROOT, base)
+        found, warned = report(ROOT, base, ids)
     except RulingsError as err:
         print(f"FAIL {err}")
         return 1
@@ -301,8 +294,7 @@ def main() -> int:
     for line in found:
         print(f"FAIL {line}")
     if not found:
-        here = any(os.path.exists(p) for p in (decisions_side.answers_file(), decisions_side.picks_file()))
-        note = "" if here else "; no decision records here, so the mark was not looked up"
+        note = "" if ids is not None else "; no decision records here, so the mark was not looked up"
         print(f"OK: {REGISTRY} and {ARCHIVE} are well formed and each enforcer exists (base {base[:12]}){note}")
     return 1 if found else 0
 
