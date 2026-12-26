@@ -8,8 +8,8 @@ folder's name, or a file's without .dash.jsonl or else its last extension. A fol
 it and all inside it; it never goes early (TOUCHED). One untouched for WEEK goes whatever uses its topic. Another
 goes when untouched for STALE (LONG_STALE for a dashboard, .dash.jsonl, or a name holding one of LONG_WORDS, which a
 later session reads back) and no name in use matches its topic. The names in use are each worktree's folder name and
-branch (last part after /), each open PR's head branch (last part), each page in wiki/projects/ whose Status is
-active (the main checkout's and every worktree's copy) and the branch of each Claimed line on one. A name matches a
+branch (last part after /), each open PR's head branch (last part) and each page in wiki/projects/ whose Status is
+active (the main checkout's and every worktree's copy). A name matches a
 topic when they are equal, or one is the other followed by "-" and more (active data-masters keeps data-masters-L3).
 
 An active page keeps a lane's file (its topic is the page's name, "-" and the lane, such as data-masters-L3) only
@@ -51,7 +51,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
-PAGES = ROOT / "factory/repo/orient_pages.py"  # reads a project page's Status and Claimed lines
+PAGES = ROOT / "factory/repo/orient_pages.py"  # reads a project page's Status line
 PROGRESS = Path(".claude/progress")
 ARCHIVE = "archive"
 DASH = ".dash.jsonl"
@@ -158,12 +158,11 @@ class Merged:
 @dataclass
 class Pages:
     texts: dict[str, list[str]]  # each active page's name -> its text in every checkout that has it active
-    claims: set[str]  # the branch (last part) of each claim on an active page
 
 
 def active_pages(checkouts: list[Path], pages: ModuleType) -> Pages:
-    """The active project pages and their claims, from every checkout's wiki/projects/."""
-    found = Pages({}, set())
+    """The active project pages, from every checkout's wiki/projects/."""
+    found = Pages({})
     for checkout in checkouts:
         folder = checkout / "wiki/projects"
         for path in sorted(folder.glob("*.md")) if folder.is_dir() else []:
@@ -174,7 +173,6 @@ def active_pages(checkouts: list[Path], pages: ModuleType) -> Pages:
                 continue  # a page being written or removed by another session; the others still count
             if page.status == "active":
                 found.texts.setdefault(path.stem, []).append(text)
-                found.claims.update(last_part(c.branch) for c in page.claims)
     return found
 
 
@@ -253,10 +251,10 @@ def open_pr_branches(main: str) -> set[str]:
         raise PruneError(f"gh pr list gave unreadable output: {err}") from err
 
 
-def names_in_use(main: str, checkouts: list[Path], branches: list[str], pages: Pages) -> set[str]:
+def names_in_use(main: str, checkouts: list[Path], branches: list[str]) -> set[str]:
     """Every name that keeps a matching file, the active pages' own names left out (kept_by_page judges those)."""
     names = {p.name for p in checkouts[1:]} | {last_part(b) for b in branches}
-    return names | pages.claims | open_pr_branches(main)
+    return names | open_pr_branches(main)
 
 
 def archive(files: list[ProgressFile], folder: Path, dry_run: bool) -> list[str]:
@@ -349,7 +347,7 @@ def prune_recent(files: list[ProgressFile], trees: list[Worktree], now: datetime
         return []
     checkouts = [Path(t.path) for t in trees if os.path.isdir(t.path)]
     pages = active_pages(checkouts, load_orient_pages())
-    names = names_in_use(main, checkouts, [t.branch for t in trees if t.branch], pages)
+    names = names_in_use(main, checkouts, [t.branch for t in trees if t.branch])
     merged = functools.cache(lambda: merged_prs(main))
     finished = [f for f in done(stale, names, now) if not kept_by_page(f.topic, pages, merged)]
     finished += [

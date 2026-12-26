@@ -23,7 +23,8 @@ import pool_lines  # noqa: E402
 NOW = datetime(2026, 12, 26, 12, 0, tzinfo=timezone(timedelta(hours=-5)))
 RESET = int((NOW + timedelta(days=3)).timestamp())
 PAST = int((NOW - timedelta(hours=1)).timestamp())
-JOBS = "Documents/Railroad org/jobs"
+USAGE = ".cache/hart/usage"
+OLD = "Documents/Railroad org/jobs"
 
 
 def stamp(hours: float) -> str:
@@ -164,7 +165,7 @@ class Meters(Home):
 
     def grok(self, percent: float, hours: float) -> None:
         saved = {"used_percent": percent, "checked_at": stamp(hours), "resets_on": "2027-01-10"}
-        self.put(f"{JOBS}/cursor-usage/usage.json", json.dumps(saved))
+        self.put(f"{USAGE}/cursor.json", json.dumps(saved))
 
     def test_codex_missing_fresh_stale_full_and_past_its_reset(self) -> None:
         self.starts("codex", "no reading: no Codex session log")
@@ -180,7 +181,7 @@ class Meters(Home):
     def test_codex_shows_the_newer_of_the_log_and_the_owners_reading(self) -> None:
         self.codex(20, 60)
         saved = {"weekly_used_percent": 31, "weekly_resets_at": RESET, "checked_at": stamp(2)}
-        self.put(f"{JOBS}/codex-usage/usage.json", json.dumps(saved))
+        self.put(f"{USAGE}/codex.json", json.dumps(saved))
         self.assertTrue(self.starts("codex", "free: 31% used").endswith("read 2 h ago"))
 
     def test_grok_missing_fresh_stale_and_full(self) -> None:
@@ -192,13 +193,34 @@ class Meters(Home):
         self.grok(100, 5)
         self.starts("grok", "blocked: 100% used")
 
+    def test_a_usage_file_only_in_the_old_place_is_not_read(self) -> None:
+        saved = {"used_percent": 40, "checked_at": stamp(5), "resets_on": "2027-01-10"}
+        self.put(f"{OLD}/cursor-usage/usage.json", json.dumps(saved))
+        saved = {"weekly_used_percent": 31, "weekly_resets_at": RESET, "checked_at": stamp(2)}
+        self.put(f"{OLD}/codex-usage/usage.json", json.dumps(saved))
+        self.starts("grok", "no reading: no usage file")
+        self.starts("codex", "no reading: no Codex session log")
+
+    def test_the_portal_reads_both_usage_files_from_the_cache_folder(self) -> None:
+        saved = {"used_percent": 40, "checked_at": stamp(5), "resets_on": "2027-01-10"}
+        self.put(f"{USAGE}/cursor.json", json.dumps(saved))
+        self.put(f"{OLD}/codex-usage/usage.json", "{}")
+        with (
+            mock.patch.object(pool_lines.headquarters, "cursor_pool") as grok,
+            mock.patch.object(pool_lines.headquarters, "codex_pool") as codex,
+        ):
+            grok.return_value = codex.return_value = None
+            pool_lines.headquarters.build(NOW, "HEAD", lambda *a: "", lambda p: "", lambda p: False)
+        self.assertEqual(grok.call_args.args[0], self.home / USAGE / "cursor.json")
+        self.assertEqual(codex.call_args.args[2], self.home / USAGE / "codex.json")
+
     def test_cloud_never_has_a_reading(self) -> None:
         self.starts("cloud", "no reading: no source a script can read")
 
 
 class Failures(Home):
     def test_one_failing_pool_does_not_stop_the_others(self) -> None:
-        self.put(f"{JOBS}/cursor-usage/usage.json", "not json")
+        self.put(f"{USAGE}/cursor.json", "not json")
         self.put(".cache/hart/statusline/plan-usage.json", '{"five_hour": {"percent": "x"}}')
 
         def broken() -> capacity.Snapshot:

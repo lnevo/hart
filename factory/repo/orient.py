@@ -1,28 +1,16 @@
 #!/usr/bin/env hart-python
 """Who is working on what: one screen to read at the start of a session, so two agents do not work on top of each other.
 
-    python3 factory/repo/orient.py              the full view (make orient): claims, worktrees in progress, the operating
-                                             flag, open PRs, files changed in two places or more (orient_overlap.py),
-                                             what each layout host last got, and what a host holds that is waiting
-                                             to come into the repo
-    python3 factory/repo/orient.py --short      claims, worktrees in progress and one Overlap line, no network (the
+    python3 factory/repo/orient.py              the full view (make orient): worktrees in progress, the operating flag,
+                                             open PRs, a red main no PR fixes, files changed in two places or more
+                                             (orient_overlap.py), what each layout host last got, and what a host
+                                             holds that is waiting to come into the repo
+    python3 factory/repo/orient.py --short      worktrees in progress and one Overlap line, no network (the
                                              session-start hook)
-    python3 factory/repo/orient.py claim PAGE   write this worktree's Claimed line under PAGE's Status line
-    python3 factory/repo/orient.py unclaim PAGE [--branch B]   remove it (this branch's, or B's)
-    python3 factory/repo/orient.py drop-stale   remove the Claimed lines whose worktree is gone (housekeeping runs it)
 
-A claim is one line directly under the `Status:` line of a page in wiki/projects/ (more claims follow each other):
-
-    Claimed: <branch>, <absolute worktree path>, since YYYY-MM-DD HH:MM
-
-An agent writes it in its own worktree when it starts work on that project and removes it in the commit that ends
-the work, so main never carries one. Claims are read from every worktree's copy of wiki/projects/ (committed or
-not), so another session sees one as soon as it is written. A claim whose worktree is gone, or holds another branch,
-is shown as stale; a malformed or misplaced Claimed line, or a claim on a page that is not active, is shown as a
-problem. Code fences and HTML comments are not read. The projects' Lead lines and the Overlap list read
-fewer places: the leads the main checkout's pages and those of live worktrees only (queue_trees), and both leave out
-a worktree outside .claude/worktrees/ unless a running session holds it (at_home), so a stale copy in an old or
-another session's worktree gives no warning.
+The projects' Lead lines are read from the main checkout's pages and those of live worktrees only (queue_trees); they
+and the Overlap list leave out a worktree outside .claude/worktrees/ unless a running session holds it (at_home), so
+a stale copy in an old or another session's worktree gives no warning.
 
 A worktree is in progress when its commit has commits not on origin/main, or a running Claude Code session holds
 its lock (factory/agent/worktree_list.py reads the lock). The full view fetches origin/main first (a failed fetch says so
@@ -43,14 +31,16 @@ import argparse
 import functools
 import importlib.util
 import os
+import re
 import subprocess
 import sys
+from collections.abc import Callable, Iterable, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from types import ModuleType
-from typing import TYPE_CHECKING, NamedTuple
+from typing import TYPE_CHECKING, Any, NamedTuple
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -60,28 +50,36 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("factory/repo", "factory/agent")
 from orient_overlap import OverlapError, ahead_counts, full_lines, overlap_report, parse_prs  # noqa: E402
 from orient_overlap import short_line, statuses_cached, worktree_status  # noqa: E402
-from orient_pages import BRANCH, Claim, Coordinator, closed_pages, parse_page, queue_holders  # noqa: E402
-import orient_claims  # noqa: E402
+from orient_pages import Coordinator, closed_pages, queue_holders  # noqa: E402
 import orient_deploy  # noqa: E402
 from orient_deploy import BASE, GIT_TIMEOUT, first_line, summarize_deploy  # noqa: E402
+import events  # noqa: E402
 import git_cmd  # noqa: E402
+import owner_notify  # noqa: E402
 import tab_title  # noqa: E402
 import work_state  # noqa: E402
-from orient_grabs import desk_lines, grab_lines  # noqa: E402
+import orient_desk  # noqa: E402
 from decisions import orient_lines as answer_lines  # noqa: E402
 from housekeeping import main_state  # noqa: E402
 from quiet_log import log_path, quiet_report  # noqa: E402
 from progress_keep import notes as progress_notes  # noqa: E402
 
-from orient_claims import PROJECTS, OrientError, claim, resolve_page, same_path, unclaim  # noqa: E402,F401
-
 ROOT = hartlib.root.REPO_ROOT
+PROJECTS = Path("wiki/projects")
 WORKTREES = Path(".claude/worktrees")  # under the main checkout: where make wt and Claude Code put worktrees
 FETCH_TIMEOUT = 20
 NET_TIMEOUT = 40  # gh, the deploy stamps and the ingest checks (their ssh ConnectTimeout is 10 s per host)
 SHORT_LIMIT = 10  # lines per section in --short, then "and N more"
 if TYPE_CHECKING:
     from factory.agent.worktree_list import Worktree
+
+
+class OrientError(Exception):
+    pass
+
+
+def same_path(a: str, b: str) -> bool:
+    return os.path.realpath(os.path.normpath(a)) == os.path.realpath(os.path.normpath(b))
 
 
 @dataclass
@@ -181,33 +179,25 @@ def in_progress(trees: list[Tree]) -> list[Tree]:
     return sorted(busy, key=lambda t: t.last or datetime.min, reverse=True)
 
 
-def read_claims(trees: list[Tree], wt: ModuleType) -> tuple[list[tuple[Claim, str]], list[str]]:
-    """Every claim in any worktree's wiki/projects/, each once, with its state against the worktree list; and the
-    problem lines. A worktree folder that is gone is a problem unless git no longer lists it (the session-start
-    sweep may remove one while orient reads); one without wiki/projects/ has nothing to read."""
-    claims: dict[tuple, Claim] = {}
-    sources: dict[tuple, list[str]] = {}
-    problems: dict[tuple, list[str]] = {}
-    listed: set[str] | None = None
+def missing_lines(trees: list[Tree], wt: ModuleType) -> list[str]:
+    gone = [t.path for t in trees if not os.path.isdir(t.path)]
+    # why: the session-start sweep may remove one while orient reads, so git is asked again
+    listed = listed_worktrees(wt) if gone else set()
+    return [
+        f"Worktree {path} is missing on disk (git worktree prune)" for path in gone if os.path.realpath(path) in listed
+    ]
+
+
+def unread_lines(trees: list[Tree]) -> list[str]:
+    """One line per project page that cannot be read, however many worktrees hold the same copy."""
+    found: dict[tuple[str, str], list[str]] = {}
     for t in trees:
-        if not os.path.isdir(t.path):
-            if listed is None:
-                listed = listed_worktrees(wt)
-            if os.path.realpath(t.path) in listed:
-                problems.setdefault(("", t.path), []).append(
-                    f"worktree {t.path} is missing on disk (git worktree prune)"
-                )
-            continue
-        folder = Path(t.path) / PROJECTS
-        if not folder.is_dir():
-            continue
-        for page_path in sorted(folder.glob("*.md")):
-            read_claim_page(page_path, t.path, ClaimsFound(claims, sources, problems))
-    out = []
-    for key, c in sorted(claims.items(), key=lambda kv: (kv[1].page, kv[1].since)):
-        out.append((c, claim_state(c, trees, sources[key])))
-    lines = [p[0] + (f" (and {len(p) - 1} more copies)" if len(p) > 1 else "") for p in problems.values()]
-    return out, lines
+        for page in sorted((Path(t.path) / PROJECTS).glob("*.md")):
+            try:
+                page.read_text(encoding="utf-8")
+            except (OSError, UnicodeDecodeError) as err:
+                found.setdefault((page.name, str(err)), []).append(f"{page}: cannot read ({err})")
+    return [p[0] + (f" (and {len(p) - 1} more copies)" if len(p) > 1 else "") for p in found.values()]
 
 
 def listed_worktrees(wt: ModuleType) -> set[str]:
@@ -215,31 +205,6 @@ def listed_worktrees(wt: ModuleType) -> set[str]:
         return {os.path.realpath(w.path) for w in wt.worktrees(ROOT)}
     except wt.GitCommandError as err:
         raise OrientError(str(err)) from err
-
-
-class ClaimsFound(NamedTuple):
-    claims: dict[tuple, Claim]
-    sources: dict[tuple, list[str]]
-    problems: dict[tuple, list[str]]
-
-
-def read_claim_page(page_path: Path, tree: str, found: ClaimsFound) -> None:
-    try:
-        text = page_path.read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError) as err:
-        found.problems.setdefault((page_path.name, str(err)), []).append(f"{page_path}: cannot read ({err})")
-        return
-    page = parse_page(page_path.name, text)
-    for c in page.claims:
-        key = (c.page, c.branch, os.path.normpath(c.path), c.since)
-        found.claims.setdefault(key, c)
-        found.sources.setdefault(key, []).append(tree)
-    raw = text.splitlines()
-    for no, msg in page.problems:
-        line = raw[no - 1] if 0 < no <= len(raw) else ""
-        found.problems.setdefault((page_path.name, no, msg, line), []).append(
-            f"{PROJECTS / page_path.name}:{no} in {short_path(tree)}: {msg}"
-        )
 
 
 LEADS_NONE = "Leads: none named"
@@ -312,16 +277,6 @@ def queue_lines(trees: list[Tree]) -> list[str]:
     live = tab_title.live_records()  # why: D1214-7363; the title the owner reads, with the [ref] the desk addresses
     shown = [f"{Path(c.page).stem} {tab_title.label(c.name, True, live)}, since {c.since}" for c in holders]
     return ["Leads: " + "; ".join(shown), *warnings]
-
-
-def claim_state(c: Claim, trees: list[Tree], found_in: list[str]) -> str:
-    """The claim's worktree lock state, or STALE with why and the worktree copies that hold the line."""
-    tree = next((t for t in trees if same_path(t.path, c.path)), None)
-    if tree is not None and tree.branch == c.branch:
-        return tree.lock or "worktree present"
-    why = "no worktree at that path" if tree is None else f"that worktree is on {tree.branch or 'a detached HEAD'}"
-    where = short_path(found_in[0]) + (f" and {len(found_in) - 1} more" if len(found_in) > 1 else "")
-    return f"STALE: {why}; remove the line in {where}"
 
 
 def short_path(path: str) -> str:
@@ -418,10 +373,6 @@ def tree_line(t: Tree, prs: dict[str, int], here: str) -> str:
     return "  " + ", ".join(bits)
 
 
-def claim_line(c: Claim, state: str) -> str:
-    return f"  {c.page}: {c.branch}, {short_path(c.path)}, since {c.since} [{state}]"
-
-
 def capped(lines: list[str], limit: int | None) -> list[str]:
     if limit is None or len(lines) <= limit:
         return lines
@@ -439,7 +390,7 @@ def report(short: bool, here: str) -> list[str]:
         main_job = side.submit(main_state, ROOT)
         trees = read_trees(wt)
         ROOT_MAIN = Path(trees[0].path)
-        claims, problems = read_claims(trees, wt)
+        missing = missing_lines(trees, wt) + unread_lines(trees)
     busy = in_progress(trees)
     net = NO_NETWORK if short else ask_network()
     prs = net.prs
@@ -449,15 +400,15 @@ def report(short: bool, here: str) -> list[str]:
         out.append(BASE_MISSING)
     out += [note] if (note := main_job.result()) else []
     out += answer_lines(branch=next((t.branch or "" for t in trees if same_path(t.path, here)), ""), short=short)
-    out += queue_lines(queue_trees(trees)) + desk_lines()
-    out += claim_section(claims, problems, limit)
+    out += queue_lines(queue_trees(trees)) + orient_desk.desk_lines()
+    out += capped(missing, limit)
     out += busy_section(trees, busy, prs, here, limit)
     pr_files = parse_prs(prs)
     overlap = overlap_report(ROOT_MAIN, trees[:1] + [t for t in trees[1:] if at_home(t)], pr_files)
     if short:
-        out += grab_lines("open PRs not read in --short") + short_line(overlap)  # why: Overlap is the last line
+        out += short_line(overlap)  # why: Overlap is the last line
         return out
-    out += open_pr_lines(prs) + grab_lines(prs)
+    out += open_pr_lines(prs) + main_red_lines(prs)
     out += full_lines(overlap, "no open PRs read" if isinstance(prs, str) else f"{len(prs)} open PRs")
     out.append("Last deploys (compared with this checkout):")
     out += ["  " + line for line in net.deploys]
@@ -489,15 +440,6 @@ def ask_network() -> Network:
     return Network(prs, deploys, flag, ingest)
 
 
-def claim_section(claims: list[tuple[Claim, str]], problems: list[str], limit: int | None) -> list[str]:
-    out = [f"Claims ({len(claims)})" + (":" if claims else ": none")]
-    out += capped([claim_line(c, state) for c, state in claims], limit)
-    if problems:
-        out.append(f"Claim problems ({len(problems)}):")
-        out += capped(["  " + p for p in problems], limit)
-    return out
-
-
 def busy_section(trees: list[Tree], busy: list[Tree], prs: list[dict] | str, here: str, limit: int | None) -> list[str]:
     by_branch = {p["headRefName"]: p["number"] for p in prs} if isinstance(prs, list) else {}
     rule = (
@@ -520,45 +462,60 @@ def open_pr_lines(prs: list[dict] | str) -> list[str]:
     ]
 
 
-def current_branch(top: Path) -> str:
-    return str(orient_claims.current_branch(top, git))
+FIX_LINE = re.compile(r"^[ \t]*Fixes main red:[ \t]*(.*?)[ \t]*$", re.M)
+MAIN_RED_EXIT = 4  # why: the exit a land job logged when main stayed red after its merge
+EVENTS_BACK = timedelta(days=2)
 
 
-def drop_stale(trees: list[Tree], wt: ModuleType) -> list[str]:
-    """Remove each Claimed line whose worktree is gone from the worktree copies of its page (orient_claims)."""
-    return list(orient_claims.drop_stale([t.path for t in trees], read_claims(trees, wt)[0], git))
+def main_red(evs: Iterable[Mapping[str, Any]]) -> str:
+    state = ""
+    for ev in sorted(evs, key=lambda e: str(e.get("at"))):
+        if ev.get("kind") == "land" and ev.get("exit") in (0, MAIN_RED_EXIT):
+            state = "" if ev.get("exit") == 0 else f"land of #{ev.get('pr')} at {str(ev.get('at'))[11:16]}"
+        elif ev.get("kind") == "notice" and ev.get("trigger") == "main-red":
+            state = f"{ev.get('text') or 'main-red notice'}"
+    return state
+
+
+def main_green(runs: Callable[[], list[dict[str, Any]]] = owner_notify.check_runs) -> bool:
+    try:
+        done = [r for r in runs() if r.get("status") == "completed" and r.get("event") in ("push", "schedule")]
+    except (OSError, RuntimeError, ValueError):
+        return False
+    return bool(done) and done[0].get("conclusion") == "success"
+
+
+def main_red_lines(
+    prs: list[dict] | str,
+    now: datetime | None = None,
+    folder: Path | None = None,
+    green: Callable[[], bool] = main_green,
+) -> list[str]:
+    if isinstance(prs, str) or any(FIX_LINE.search(str(p.get("body") or "")) for p in prs):
+        return []
+    try:
+        evs = list(
+            events.read(((now or datetime.now().astimezone()) - EVENTS_BACK).date(), folder, kinds=("land", "notice"))
+        )
+    except (OSError, ValueError):
+        return []
+    red = main_red(evs)
+    # why: main can turn green with no land event (a re-run, a merge outside make land); gh is asked only then
+    if not red or green():
+        return []
+    return [
+        f"Main is red ({orient_desk.short(red, 80)}) and no open PR says so: fix it in a PR whose body has "
+        "Fixes main red: <run URL>"
+    ]
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--short", action="store_true", help="claims, worktrees in progress and overlap only, no network")
+    ap.add_argument("--short", action="store_true", help="worktrees in progress and overlap only, no network")
     ap.add_argument("--verbose", action="store_true", help="the full report, every deploy and overlap line (VERBOSE=1)")
-    sub = ap.add_subparsers(dest="cmd")
-    sub.add_parser("claim", help="write this worktree's Claimed line under PAGE's Status line").add_argument("page")
-    u = sub.add_parser("unclaim", help="remove a Claimed line from PAGE")
-    u.add_argument("page")
-    u.add_argument("--branch", help="whose claim to remove (default: this worktree's branch)")
-    sub.add_parser("drop-stale", help="remove Claimed lines whose worktree is gone (the sweep runs it)")
     args = ap.parse_args(argv)
     cwd = os.getcwd()
     try:
-        if args.cmd == "drop-stale":
-            wt = load_worktrees_module()
-            print("\n".join(drop_stale(read_trees(wt), wt)) or "no stale claim line")
-            return 0
-        if args.cmd in ("claim", "unclaim"):
-            if args.short:
-                raise OrientError("--short is for the report, not for claim or unclaim")
-            top = Path(git("rev-parse", "--show-toplevel", cwd=cwd))
-            page = resolve_page(args.page, top, cwd)
-            if args.cmd == "claim":
-                print(claim(page, current_branch(top), top, datetime.now()))
-            else:
-                branch = args.branch or current_branch(top)
-                if not BRANCH.match(branch):
-                    raise OrientError(f"invalid branch {branch!r}")
-                print(unclaim(page, branch))
-            return 0
         lines = report(args.short, cwd)
         quiet = not (args.short or args.verbose)
         print("\n".join(quiet_report(lines, log_path("orient", Path(cwd).name)) if quiet else lines))

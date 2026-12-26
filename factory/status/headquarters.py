@@ -322,6 +322,11 @@ def launch_pools(path: Path, now: datetime) -> dict[str, Any] | None:
     return launch_log.as_json(result) if result else None
 
 
+def usage_file(env: str, name: str) -> Path:
+    # why: outside Documents, which macOS guards and may hold a program until someone answers on the screen
+    return Path(os.environ.get(env) or Path.home() / ".cache/hart/usage" / name)
+
+
 def build(
     now: datetime,
     ref: str,
@@ -332,19 +337,11 @@ def build(
     backups: dict[str, Any] = dict.fromkeys((*BACKUPS, "pi_tables"))
     pools: dict[str, Any] = {
         "claude": None,
-        "grok": cursor_pool(
-            Path(
-                os.environ.get("HART_CURSOR_USAGE")
-                or Path.home() / "Documents/Railroad org/jobs/cursor-usage/usage.json"
-            ),
-            now,
-        ),
+        "grok": cursor_pool(usage_file("HART_CURSOR_USAGE", "cursor.json"), now),
         "codex": codex_pool(
             Path(os.environ.get("HART_CODEX_DIR") or Path.home() / ".codex/sessions"),
             now,
-            Path(
-                os.environ.get("HART_CODEX_USAGE") or Path.home() / "Documents/Railroad org/jobs/codex-usage/usage.json"
-            ),
+            usage_file("HART_CODEX_USAGE", "codex.json"),
         ),
     }
     data: dict[str, Any] = {

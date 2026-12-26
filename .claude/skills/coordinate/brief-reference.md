@@ -75,8 +75,6 @@ Write the attribution file first ([`handoff-notes.md`](handoff-notes.md), Ship).
 Repo: <path>. Read AGENTS.md first and follow it.
 Worktree: your isolation worktree; its branch becomes agent/claude/<topic>
   when make ready renames it to agent/claude/<worktree folder>.
-Claim: <page in wiki/projects/, or none>. First, in your worktree:
-  python3 factory/repo/orient.py claim <page>; in your last commit, orient.py unclaim <page>.
 Goal: <one or two sentences>. Already ruled out: <...>.
 Practices: follow the brief practices in .claude/skills/coordinate/lead-and-workers.md.
 Run budget: about <N> tool calls of this agent's <maxTurns>-turn limit (split the lane

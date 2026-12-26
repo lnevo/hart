@@ -1,5 +1,5 @@
-"""factory/repo/orient.py: claims under a project page's Status line, worktrees in progress, the parts that need the
-network, and the session-start hook's short form.
+"""factory/repo/orient.py: the Lead line under a project page's Status line, worktrees in progress, the parts that need
+the network, and the session-start hook's short form.
 
 Temporary repos stand in for hart; gh, the hosts and the operating flag are replaced, so nothing here touches the
 network or the real worktrees.
@@ -22,159 +22,60 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/audit/tests")
-from orient_case import CLAIM, OR, ROOT, load, page  # noqa: E402
+from orient_case import OR, ROOT, load, page  # noqa: E402
 from host_case import fake_worktrees  # noqa: E402
 import orient_pages as PAGES  # noqa: E402  # why: on the path once orient_case has loaded orient.py
 
 HOOK = load(ROOT / ".claude/hooks/worktree_sweep.py", "hart_sweep_hook_for_orient_test")
+LEAD = "Lead: hart-4e, since 2026-11-27 22:20"
 
 
 class ParsePageTest(unittest.TestCase):
-    def problems(self, text: str) -> list[str]:
-        return [msg for _, msg in OR.parse_page("p.md", page(text)).problems]
-
-    def test_claims_directly_under_the_status_line(self):
-        got = OR.parse_page(
-            "p.md",
-            page(f"""
-            # Title
-
-            Status: active
-            {CLAIM}
-            Claimed: agent/claude/y, /r/wt/y, since 2026-11-25 09:30
-
-            Text.
-            """),
-        )
-        self.assertEqual(got.status, "active")
-        self.assertEqual(
-            [(c.branch, c.path, c.since, c.line) for c in got.claims],
-            [
-                ("agent/claude/x", "/r/wt/x", "2026-11-25 08:00", 4),
-                ("agent/claude/y", "/r/wt/y", "2026-11-25 09:30", 5),
-            ],
-        )
-        self.assertEqual(got.problems, [])
-
-    def test_a_blank_line_between_makes_it_misplaced(self):
-        self.assertEqual(
-            self.problems(f"""
-            Status: active
-
-            {CLAIM}
-            """),
-            ["Claimed line not directly under the Status line"],
-        )
-
-    def test_a_claim_later_in_the_page_is_misplaced(self):
-        got = OR.parse_page(
-            "p.md",
-            page(f"""
-            Status: active
-            {CLAIM}
-
-            ## Steps
-
-            {CLAIM.replace("/x,", "/z,")}
-            """),
-        )
-        self.assertEqual(len(got.claims), 1)
-        self.assertEqual(got.problems, [(6, "Claimed line not directly under the Status line")])
-
-    def test_near_misses_are_reported_not_skipped(self):
-        for line in (
-            "**Claimed:** agent/claude/x, /r/wt/x, since 2026-11-25 08:00",
-            "**Claimed**: agent/claude/x, /r/wt/x, since 2026-11-25 08:00",
-            "- Claimed: agent/claude/x, /r/wt/x, since 2026-11-25 08:00",
-            "> Claimed: agent/claude/x, /r/wt/x, since 2026-11-25 08:00",
-            "Claimed: agent/claude/x /r/wt/x since 2026-11-25 08:00",
-            "Claimed: agent/claude/x, /r/wt/x, since 2026-11-25",
-        ):
-            with self.subTest(line=line):
-                got = self.problems(f"Status: active\n{line}\n")
-                self.assertEqual(len(got), 1)
-                self.assertIn("malformed Claimed line", got[0])
-
-    def test_a_wrapped_claim_is_malformed(self):
-        got = OR.parse_page("p.md", "Status: active\nClaimed: agent/claude/x, /r/wt/x, since\n2026-11-25 08:00\n")
-        self.assertEqual(got.claims, [])
-        self.assertEqual(len(got.problems), 1)
-
-    def test_bad_fields(self):
-        self.assertIn(
-            "not absolute",
-            self.problems("Status: active\nClaimed: agent/claude/x, ./wt/x, since 2026-11-25 08:00\n")[0],
-        )
-        self.assertIn(
-            "not absolute",
-            self.problems("Status: active\nClaimed: agent/claude/x, ../wt/x, since 2026-11-25 08:00\n")[0],
-        )
-        self.assertIn(
-            "not a real date",
-            self.problems("Status: active\nClaimed: agent/claude/x, /r/x, since 2026-13-01 08:00\n")[0],
-        )
-        self.assertIn(
-            "invalid branch", self.problems("Status: active\nClaimed: agent/../x, /r/x, since 2026-11-25 08:00\n")[0]
-        )
-
     def test_fences_and_comments_are_not_read(self):
-        got = OR.parse_page(
+        got = PAGES.parse_page(
             "p.md",
             page(f"""
             ```
             Status: done
-            {CLAIM}
+            {LEAD}
             ```
             Status: active
-            <!-- {CLAIM} -->
+            <!-- {LEAD} -->
             <!--
-            {CLAIM}
+            {LEAD}
             -->
             ~~~~
-            {CLAIM}
+            {LEAD}
             ```
-            still fenced: {CLAIM}
+            still fenced: {LEAD}
             ~~~~
             """),
         )
-        self.assertEqual((got.status, got.claims, got.problems), ("active", [], []))
+        self.assertEqual((got.status, got.coordinators, got.queue_problems), ("active", [], []))
 
     def test_a_comment_marker_in_inline_code_opens_no_comment(self):
-        got = OR.parse_page("p.md", f"Wrap it in `<!--` and ``a ` <!-- b``; an open ` tick.\nStatus: active\n{CLAIM}\n")
-        self.assertEqual((got.status, len(got.claims), got.problems), ("active", 1, []))
+        got = PAGES.parse_page(
+            "p.md", f"Wrap it in `<!--` and ``a ` <!-- b``; an open ` tick.\nStatus: active\n{LEAD}\n"
+        )
+        self.assertEqual((got.status, len(got.coordinators), got.queue_problems), ("active", 1, []))
         self.assertEqual(PAGES.comment_start("`x` <!-- y"), 4)
         self.assertEqual(PAGES.comment_start("` <!-- y"), 2)  # an unclosed backtick is literal
 
-    def test_a_claim_on_a_page_that_is_not_active(self):
-        self.assertEqual(
-            self.problems(f"Status: done (2026-11-24)\n{CLAIM}\n"),
-            ["claimed, but the page's Status is done, not active"],
-        )
-        self.assertEqual(self.problems(f"# T\n{CLAIM}\n"), ["Claimed line not directly under the Status line"])
-
     def test_bold_status_bullets_are_not_the_status_line(self):
-        got = OR.parse_page("p.md", "# T\n\n- **Status:** Active\n\nStatus: parked\n")
+        got = PAGES.parse_page("p.md", "# T\n\n- **Status:** Active\n\nStatus: parked\n")
         self.assertEqual(got.status, "parked")
 
 
 class CoordinatorLineTest(unittest.TestCase):
     """The project's lead: a Lead line in the run directly under an active Status line."""
 
-    def test_a_lead_line_under_an_active_status_with_a_claim(self):
-        got = OR.parse_page(
-            "p.md",
-            page(f"""
-            Status: active
-            Lead: hart-4e, since 2026-11-27 22:20
-            {CLAIM}
-            """),
-        )
+    def test_a_lead_line_under_an_active_status(self):
+        got = PAGES.parse_page("p.md", f"Status: active\n{LEAD}\n")
         self.assertEqual([PAGES.Coordinator("p.md", 2, "hart-4e", "2026-11-27 22:20")], got.coordinators)
-        self.assertEqual(1, len(got.claims))
-        self.assertEqual(([], []), (got.problems, got.queue_problems))
+        self.assertEqual([], got.queue_problems)
 
     def test_an_old_coordinator_line_names_no_lead(self):
-        got = OR.parse_page("p.md", "Status: active\nCoordinator: hart-4e, since 2026-11-27 22:20\n")
+        got = PAGES.parse_page("p.md", "Status: active\nCoordinator: hart-4e, since 2026-11-27 22:20\n")
         self.assertEqual(([], []), (got.coordinators, got.queue_problems))
 
     def test_each_line_that_names_no_lead_is_a_warning(self):
@@ -189,11 +90,10 @@ class CoordinatorLineTest(unittest.TestCase):
             ("Status: active\nLead: hart-4e, since 2026-13-40 22:20\n", "not a real date and time"),
         ):
             with self.subTest(text):
-                got = OR.parse_page("p.md", text)
+                got = PAGES.parse_page("p.md", text)
                 self.assertEqual([], got.coordinators)
                 self.assertEqual(1, len(got.queue_problems), got.queue_problems)
                 self.assertIn(words, got.queue_problems[0][1])
-                self.assertEqual([], got.problems)
 
 
 class NetworkPartsTest(unittest.TestCase):
@@ -424,8 +324,8 @@ class HookTest(unittest.TestCase):
     def test_lines_failure_and_timeout(self):
         import time
 
-        got = HOOK.orient_lines(self.proc("print('Claims (0): none')"), time.monotonic())
-        self.assertEqual(got[1:], ["Claims (0): none"])
+        got = HOOK.orient_lines(self.proc("print('Leads: none named')"), time.monotonic())
+        self.assertEqual(got[1:], ["Leads: none named"])
         got = HOOK.orient_lines(
             self.proc("import sys; print('orient: git broke', file=sys.stderr); sys.exit(2)"), time.monotonic()
         )

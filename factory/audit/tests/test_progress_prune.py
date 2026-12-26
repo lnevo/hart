@@ -295,15 +295,6 @@ class Prune(unittest.TestCase):
         self.assertFalse(week.exists())
         self.assertTrue(day.exists())
 
-    def test_a_claim_on_an_active_page_keeps_its_branch_topic(self) -> None:
-        Path(self.main, "wiki/projects/big-project.md").write_text(
-            "# Big\n\nStatus: active\nClaimed: agent/claude/claimed-lane, /x, since 2026-11-27 10:00\n",
-            encoding="utf-8",
-        )
-        path = self.file("claimed-lane.md")
-        self.assertEqual(self.prune(), [])
-        self.assertTrue(path.exists())
-
     def test_nothing_old_makes_no_github_call(self) -> None:
         self.file("fresh.md", old=False)
         with mock.patch.object(PP, "open_pr_branches", side_effect=AssertionError("network call")):
