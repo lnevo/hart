@@ -1,5 +1,5 @@
 # Rubric for factory/agent/report_cards_nightly.py. A change is a new rubric: its hash is kept with every score.
-# Code: per-file penalties and weights. Data and UX: [measure, score] points, an area the mean of its measures,
+# Code: per-file penalties and weights. Data, project and UX: [measure, score] points, an area the mean of its measures,
 # a card the mean of its areas.
 
 [code]
@@ -48,6 +48,32 @@ retired_key_problems = [[0, 10], [1, 8], [5, 5]]
 
 [data."5 No spreadsheet as an input"]
 spreadsheet_readers = [[0, 10], [1, 9], [3, 7], [6, 5]]
+
+[project.Workflow]
+ci_fail_share = [[0, 10], [0.05, 9], [0.15, 7.5], [0.3, 5]]
+ci_median_green_minutes = [[3, 10], [5, 9], [10, 7.5], [20, 5]]
+reverts_per_100_merges = [[0, 10], [1, 9], [3, 8], [10, 5]]
+
+[project."CI feedback, pull request runs only"]
+pr_only_median_green_minutes = [[3, 10], [5, 9], [10, 7.5], [20, 5]]
+
+[project."Privacy and security"]
+# the checks of the live website and its login (passkey_checks_failed, passkey_repo_checks_failed) are left out
+dependabot_open_alerts = [[0, 10], [1, 9], [3, 8], [8, 6]]
+secret_scanning_open_alerts = [[0, 10], [1, 6]]
+codeql_high_alerts = [[0, 10], [1, 6], [2, 4], [4, 2]]
+codeql_other_alerts = [[0, 10], [3, 9], [10, 7]]
+actions_unpinned = [[0, 10], [1, 8], [3, 6]]
+private_text_fails = [[0, 10], [1, 4]]
+private_hosts_fails = [[0, 10], [1, 4]]
+
+[project.Housekeeping]
+# the state of the computer the script runs on
+worktree_leftovers = [[0, 10], [1, 9], [3, 7], [6, 5]]
+progress_leftovers = [[0, 10], [3, 9], [10, 7]]
+stale_rows = [[0, 10], [1, 9], [3, 7], [6, 5]]
+passed_etas = [[0, 10], [1, 9], [3, 7], [6, 5]]
+questions_unprompted = [[0, 10], [1, 8], [3, 5]]
 
 [ux."Navigation and wayfinding"]
 ux_navigation = [[0, 0], [10, 10]]
