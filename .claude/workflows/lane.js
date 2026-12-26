@@ -28,7 +28,7 @@ export const meta = {
 // the lane returns ready: false with a `left` that says the brief's work was not applied; a moved head gets the
 // second review. Without `apply` a `pr` lane's brief is not work: the lane is a plain review, as before.
 // A `pr` lane that returns ready with the head it started from carries unchanged: true and says so in `left`.
-// `checkOnly: true` on a `pr` lane (lane X2 of wiki/projects/ax-friction.md): the brief asks for a review or a check,
+// `checkOnly: true` on a `pr` lane (lane X2 of archive/history/wiki/projects/ax-friction.md): the brief asks for a review or a check,
 // not for something to build. U-2948 (#2948, 2026-12-20) ran with apply: true and a review-and-fix brief; the review
 // verified no finding, and an apply agent plus a read agent (about 160k tokens) still ran, pushed nothing, and the lane
 // stopped "head did not move". A checkOnly lane is a plain review whose fix round runs only on verified findings (and
