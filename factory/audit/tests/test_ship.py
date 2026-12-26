@@ -35,10 +35,10 @@ sys.exit(name == os.environ.get("FAIL"))
 PLAN_TEST = """import unittest
 from pathlib import Path
 PLAN = Path(".")
-@unittest.skipUnless(PLAN.exists(), "the owner's plan")
+@unittest.skipUnless(SKIP)
 class A(unittest.TestCase):
     def test_a(self): self.assertTrue("a.txt")
-"""
+""".replace("SKIP", 'PLAN.exists(), "the owner\'s plan"')  # why: whole, the line would make this file a plan test
 SCRATCH = {
     "factory/audit/check_public_text.py": STEP,
     "factory/pipeline/snapshot_golden.py": STEP,
