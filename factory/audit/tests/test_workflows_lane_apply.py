@@ -12,7 +12,7 @@ NEW = "b" * 40
 FILES = ["data/x.csv"]
 LANE = {"id": "D-L3", "title": "t", "brief": "Apply the owner's decisions to data/x.csv.", "agentType": "data-keeper"}
 BRANCH = "agent/claude/d-l3"
-APPLY = {**LANE, "pr": 7, "head": OLD, "files": FILES, "apply": True, "branch": BRANCH}
+APPLY = {**LANE, "pr": 7, "head": OLD, "files": FILES, "apply": True, "branch": BRANCH, "risky": False}
 FINDING = {"file": "data/x.csv", "line": 2, "severity": "important", "summary": "bad", "scenario": "s"}
 
 
@@ -144,7 +144,8 @@ class ApplyLane(unittest.TestCase):
 
     def test_a_pr_lane_given_no_head_is_not_called_unchanged_after_a_fix_push(self) -> None:
         lane = {**APPLY, "apply": None, "head": ""}
-        answers = {"review": {"findings": [FINDING]}, "verify": {"verdict": "CONFIRMED", "evidence": "x.csv:2"}}
+        review = {"findings": [FINDING], "head": OLD}
+        answers = {"review": review, "verify": {"verdict": "CONFIRMED", "evidence": "x.csv:2"}}
         out = self.run_lane({**answers, "head PR": pr(OLD), "fix": pr(NEW)}, lane)
         self.assertEqual(["review", "verify", "head", "fix"], self.labels(out))
         result = out["result"][0]
