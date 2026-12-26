@@ -118,6 +118,13 @@ def helper_texts(nodes: Sequence[ast.AST]) -> Iterator[str]:
             yield command(node)
 
 
+def hidden_start(nodes: Sequence[ast.AST]) -> bool:
+    # why: run([c, "land"]) starts a command whose first word is not shown; the rest of the list shows what it lands
+    given = [v for n in nodes if isinstance(n, ast.Call) for v in (*n.args, *(k.value for k in n.keywords))]
+    lists = [v for v in given if isinstance(v, (ast.List, ast.Tuple))]
+    return any(command(v).startswith(UNSEEN) and land_words.named(ast.unparse(v)) for v in lists)
+
+
 def lands(program: Program, judge: Judge) -> bool | None:
     """True when the code lands or may land, False when it does not, None when it does not parse as Python."""
     nodes = parsed(program.code)
@@ -148,6 +155,8 @@ def lands(program: Program, judge: Judge) -> bool | None:
         if name in ("os", "subprocess", "builtins", "importlib", "runpy") and id(node) not in inside:
             return True
     foreign = any(full.split(".")[0] not in STDLIB for full in names.values())
+    if foreign and hidden_start(nodes):
+        return True
     texts = [*helper_texts(nodes), shlex.join(program.argv)] if foreign else []
     # why: a text that starts with an unknown word says nothing by itself; one that names no landing may still get one
     shown = [t for t in texts if not t.startswith(UNSEEN) and (UNSEEN in t or land_words.named(t))]
