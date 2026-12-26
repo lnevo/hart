@@ -14,6 +14,7 @@ permissions:
 # never share (a branch name could repeat across forks). A push to main has no PR number, so each of its runs gets
 # a group of its own and is never cancelled (it saves the schematic cache). A cancelled run saves no cache, pip or
 # schematic: both save in a post step that runs only when the job succeeded.
+# rerail W2j: the three-machine side of the comparison; one comment line, not to be landed.
 concurrency:
   group: ${{ github.event_name == 'pull_request' && format('check-pr-{0}', github.event.pull_request.number) || format('check-push-{0}', github.run_id) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
