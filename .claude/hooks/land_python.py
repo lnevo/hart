@@ -118,22 +118,11 @@ def helper_texts(nodes: Sequence[ast.AST]) -> Iterator[str]:
             yield command(node)
 
 
-def unnamed(node: ast.AST) -> str:
-    # why: a variable called land is no landing; its text and the signs that join texts ("la" + "nd") stay
-    copy = ast.parse(ast.unparse(node))
-    for part in ast.walk(copy):
-        if isinstance(part, ast.Name):
-            part.id = "_"
-        elif isinstance(part, ast.Attribute):
-            part.attr = "_"
-    return ast.unparse(copy)
-
-
 def hidden_start(nodes: Sequence[ast.AST]) -> bool:
     # why: run([c, "land"]) starts a command whose first word is not shown; the rest of the list shows what it lands
     given = [v for n in nodes if isinstance(n, ast.Call) for v in (*n.args, *(k.value for k in n.keywords))]
     lists = [v for v in given if isinstance(v, (ast.List, ast.Tuple))]
-    return any(command(v).startswith(UNSEEN) and land_words.named(unnamed(v)) for v in lists)
+    return any(command(v).startswith(UNSEEN) and land_words.named(ast.unparse(v)) for v in lists)
 
 
 def lands(program: Program, judge: Judge) -> bool | None:
