@@ -86,13 +86,13 @@ Rows are in execution order.
 | W1f | The golden gate no longer reads the live build-times feed | Done | #3247 | process-engineer |
 | W2f | `make ready` drops the named tests and the portal build; it keeps the quick text checks and what needs the private plan (high review) | Done | #3294 | process-engineer |
 | W3a | One record per job, written by the launch command | Done | #3274 | process-engineer |
-| W3b | The portal's lanes come from the record and GitHub; the old lane machinery goes, in four steps (the first after #3257, the rest once W3a has run a day) | Running, the first step | | Cloud Engineer 1, then tool-fixer |
+| W3b | The portal's lanes come from the record and GitHub; the old lane machinery goes, in four steps (the first after #3257, the rest once W3a has run a day) | Running: step 1 done, step 2 being built as a draft for the owner's preview | #3308 (replaces #3305) | Cloud Engineer 1, process-engineer, then tool-fixer |
 | W3c | The five views show ETAs, states and who, and the portal gets a one-week count per guard rule (preview to the owner first) | Queued | | site-builder |
 | W3d | Dashboard and coordinate skills cut to what is true | Done | #3288 | Windows Engineer |
 | W3e | One set of portal pages, the set the owner reads; the second set goes (preview to the owner first) | Queued | | site-builder |
 | W4a | Parity check of the two worktree sweeps (read-only) | Done | | repo-auditor |
 | W4b-0 | `ship.py`'s sweep moves a dirty merged worktree aside whole after 24 hours, and works under cron (high review; after W4a-fix) | Done; proved on a real old worktree | #3297 (replaces #3282, #3285 and #3293) | process-engineer |
-| W4b-1 | `ship.py`'s sweep can report each worktree and do a dry run; nothing calls it yet (high review) | Running | | process-engineer |
+| W4b-1 | `ship.py`'s sweep can report each worktree and do a dry run; nothing calls it yet (high review) | Running, the review's fix round | #3306 | process-engineer |
 | W4b-2 | The hourly job uses `ship.py`'s sweep; `worktrees.py` goes (after W4b-1 and W3b step 1; high review) | Queued | | tool-fixer |
 | W4c | Claims and "Up for grabs" go; the deploy lock stays | Done | #3283 | Cloud Engineer 2 |
 | W4d | Hourly job split into named jobs; docs index, old notes and old rows trimmed | Done; the switch to one sweep is W4b-2 | #3275, #3292 | Windows Engineer, then Cloud Engineer 1 |
@@ -110,7 +110,7 @@ Rows are in execution order.
 | W8c | Report card pages rewritten short and archived | Read and green; lands after #3296 | #3301 | Cloud Engineer 3 |
 | W9a | `make capacity` prints one line per pool | Running, the command line is done, the portal is left | #3263 | Cloud Engineer 3 |
 | W9a-fix | The portal and `make capacity` read the usage files from `~/.cache/hart/usage`, outside Documents, which macOS guards | Done | #3286 | Windows Engineer |
-| W9b | API hold from real spend; Grok meter fixed; Codex launch path | Running, the API hold done | #3273 | Cloud Engineer 2, then tool-fixer |
+| W9b | API hold from real spend; Grok meter fixed; Codex launch path | Running: the API hold and `make codex-review` done, the Grok meter waits for the owner | #3273, #3307 | Cloud Engineer 2, then tool-fixer |
 | W10a | Each section of the factory code read for what can be simpler or used twice (read-only); every section is read again after wave 9 | Running, four first reads done; every section is read again after wave 9 | | crew, Cloud Engineers |
 | W10b | One check over all sections for code and methods they can share (read-only) | Queued | | repo-auditor |
 | W10c | Fix lanes from the checked findings of W10a and W10b, one PR per section | Queued | | by section |
@@ -359,6 +359,8 @@ Why: no ETA has been posted since 2026-12-23, an ETA is a guess typed once, a sw
 
 W3b step 1 (the progress-file demand) also takes what W4d left in `factory/agent/housekeeping.py`: `read_last` treats a time it cannot convert as a wrong shape, with a test; one more test for `age_prune.has_series`; the docstring no longer says that a dry run fetches. It also takes the progress notes out of the Project report card, which gets a new label. `wiki/report-cards.md` names both, so the later of this step and #3301 carries that edit.
 
+Step 1 landed on 2026-12-26 (#3308): 646 code lines and 784 test lines less. Step 2 builds the portal's lanes from the record as a draft. The old and the new are compared until about 02:45 on 2026-12-27, when the record is a day old; then the owner sees the preview. Steps 3 and 4 remove the old code.
+
 A later W3b step, when the lanes come from the record, fixes this: a lane name typed once with and once without a capital keeps a job "running". Its order names the point, with a test.
 
 **W3c, what the owner sees** (preview first):
@@ -433,7 +435,7 @@ A later W3b step, when the lanes come from the record, fixes this: a lane name t
 - Remove the merge driver: `.gitattributes`, `factory/agent/toml_entry_merge.py` and its test, its setup in `worktree_sweep.py`.
 - `factory/audit/check_rulings.py` does two jobs: no rule changes or leaves without the owner's mark, and every rule names its enforcer.
 - The Rule Manager page is generated from `rulings.toml` at each build. `www/behind/agents.html` types its rule and skill counts by hand today and they are wrong (site-builder).
-- That last point is lane W6c. It also corrects the sentence on the affected tests in `agents.html`.
+- That last point is lane W6c. It also takes out the lines in `agents.html` on progress notes, which ended with #3308. It also corrects the sentence on the affected tests in `agents.html`.
 
 ### W6b
 
@@ -485,6 +487,8 @@ Ordered by the owner on 2026-12-26.
 - W10d: after W4d. Timed or repeated upkeep that still runs elsewhere (session start, `make` targets, the landing sweep) moves into the named jobs where that is safe. What must happen at its own moment stays, with the reason.
 - For W10c, found on 2026-12-26: `make land` runs the review gate of the checkout it is started in, so an old checkout can land a PR without it (#3270 did). It should run the gate from `origin/main`.
 - For W10c, found on 2026-12-26: nothing runs `tools/signal_twin/twin_warning.py` since the old `make ready` left on 2026-12-24. Call it again from `make ready` or remove it with its test.
+- For W10c, found on 2026-12-26: two small fixes, in `age_prune.py` and `progress_keep.py`; the lead has the details.
+- For W10d, found on 2026-12-26: old notes and drafts in `.claude/progress`, old folders in `~/.cache/hart/codex-jobs` and old review worktrees in the Mac's temporary folder have no cleaner.
 - For W10c, found on 2026-12-26: `make land` does not run `py_guard`, the check for the right Python, though the `Makefile` says it does.
 - W10e: the list under [Close-out](#close-out).
 
