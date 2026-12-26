@@ -22,7 +22,15 @@ DAY = 86400
 NOW = 1_800_000_000.0  # 2027-01-15
 OLD = NOW - 31 * DAY
 EDGE = NOW - 30 * DAY
-COUNTS = ["old progress notes", "old land logs", "old reconcile logs", "old orient logs"]
+COUNTS = [
+    "old progress notes",
+    "old land logs",
+    "old reconcile logs",
+    "old orient logs",
+    "old context readings",
+    "old context trends",
+]
+SID = "aaaa1111-bbbb-2222-cccc-333333333333"
 
 
 class AgePrune(unittest.TestCase):
@@ -33,7 +41,7 @@ class AgePrune(unittest.TestCase):
         self.main, self.cache = self.base / "main", self.base / "cache"
         self.archive = self.main / age_prune.ARCHIVE
         self.archive.mkdir(parents=True)
-        for name in ("land", "housekeeping", "logs"):
+        for name in ("land", "housekeeping", "logs", "statusline", "context-monitor"):
             (self.cache / name).mkdir(parents=True)
         self.write(self.cache / age_prune.FEED, NOW, '{"series": [{"id": "land-total"}]}')
 
@@ -69,6 +77,8 @@ class AgePrune(unittest.TestCase):
         self.pair(7)
         self.write(self.cache / "housekeeping/reconcile-land-7.log", OLD)
         self.write(self.cache / "logs/orient-agent-a1.log", OLD)
+        for folder in ("statusline", "context-monitor"):
+            self.write(self.cache / folder / f"{SID}.json", OLD)
         before = self.left()
         ok, lines = self.prune(dry_run=True)
         self.assertTrue(ok)
@@ -80,6 +90,8 @@ class AgePrune(unittest.TestCase):
                 "land/7.result 7.log",
                 "housekeeping/reconcile-land-7.log",
                 "logs/orient-agent-a1.log",
+                f"statusline/{SID}.json",
+                f"context-monitor/{SID}.json",
             ],
         )
         self.assertEqual(self.prune(), (True, [f"{name}: deleted 1 over 30 days old" for name in COUNTS]))
@@ -129,6 +141,14 @@ class AgePrune(unittest.TestCase):
         self.write(self.cache / "logs/orient-agent-new.log", EDGE)
         self.write(self.cache / "logs/reconcile-land-1.log", OLD)
         self.assertEqual(self.gone(), set())
+
+    def test_the_session_folders_lose_only_old_files_named_by_a_session_id(self) -> None:
+        for folder in ("statusline", "context-monitor"):
+            for name in ("plan-usage.json", "claude-weekly.json", f"{SID}.json.tmp", f"x{SID}.json", "aaaa1111.json"):
+                self.write(self.cache / folder / name, OLD)
+            self.write(self.cache / folder / f"{SID}.json", OLD)
+            self.write(self.cache / folder / f"b{SID[1:]}.json", EDGE)
+        self.assertEqual(self.gone(), {f"cache/statusline/{SID}.json", f"cache/context-monitor/{SID}.json"})
 
     def test_land_logs_wait_for_a_feed_that_has_read_them(self) -> None:
         self.pair(1)
@@ -245,7 +265,7 @@ class AgePrune(unittest.TestCase):
     def test_a_missing_folder_is_no_failure(self) -> None:
         ok, lines = age_prune.prune(self.base / "none", self.base / "none", NOW, False)
         self.assertTrue(ok)
-        self.assertEqual(len(lines), 4)
+        self.assertEqual(len(lines), len(COUNTS))
 
 
 if __name__ == "__main__":
