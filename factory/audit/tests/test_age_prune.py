@@ -35,11 +35,11 @@ class AgePrune(unittest.TestCase):
         self.archive.mkdir(parents=True)
         for name in ("land", "housekeeping", "logs"):
             (self.cache / name).mkdir(parents=True)
-        self.write(self.cache / age_prune.FEED, NOW)
+        self.write(self.cache / age_prune.FEED, NOW, '{"series": [{"id": "land-total"}]}')
 
-    def write(self, path: Path, at: float) -> Path:
+    def write(self, path: Path, at: float, text: str = "x") -> Path:
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text("x", encoding="utf-8")
+        path.write_text(text, encoding="utf-8")
         os.utime(path, (at, at))
         return path
 
@@ -86,10 +86,9 @@ class AgePrune(unittest.TestCase):
         self.assertEqual(self.left(), {f"cache/{age_prune.FEED}"})
         self.assertFalse((self.archive / "2026-12-01").exists())
 
-    def test_the_archive_loses_only_old_dated_folders_and_never_a_rescue_patch(self) -> None:
+    def test_the_archive_loses_only_old_dated_folders(self) -> None:
         for name in ("rescue-x-20260101-010101.patch", "2026-01-01", "note.md"):
             self.write(self.archive / name, OLD)
-        self.day("2026-11-01", note="rescue-y-20261101-010101.patch")
         self.day("2026-11-02", at=EDGE)
         self.day("2027-01-10")  # why: the name is fresh though the files' times are not
         self.day("2026-11-03-more")
@@ -97,6 +96,24 @@ class AgePrune(unittest.TestCase):
         os.utime(self.write(self.archive / "2026-11-04/deep/new.md", NOW).parents[1], (OLD, OLD))
         self.day("2026-11-05")
         self.assertEqual(self.gone(), {f"main/{age_prune.ARCHIVE}/2026-11-05/note.md"})
+
+    def test_a_dated_folder_goes_only_when_every_file_in_it_is_a_note_or_a_log(self) -> None:
+        for n, name in enumerate(("a.patch", "deep/b.tar.gz", "deep/er/rescue-c.patch", "noext", "d.md.bak"), 10):
+            self.day(f"2026-10-{n}")
+            self.day(f"2026-10-{n}", note=name)
+            for part in (self.archive / f"2026-10-{n}").rglob("*"):
+                os.utime(part, (OLD, OLD))
+        self.day("2026-10-20")
+        (self.archive / "2026-10-20/linked").symlink_to(self.base)
+        os.utime(self.archive / "2026-10-20/linked", (OLD, OLD), follow_symlinks=False)
+        os.utime(self.archive / "2026-10-20", (OLD, OLD))
+        for name in ("a.md", "B.MD", "c.Log", "d.txt", "deep/e.JSON"):
+            self.day("2026-10-21", note=name)
+        os.utime(self.archive / "2026-10-21/deep", (OLD, OLD))
+        os.utime(self.archive / "2026-10-21", (OLD, OLD))
+        gone = self.gone()
+        self.assertEqual({path.split("/")[4] for path in gone}, {"2026-10-21"})
+        self.assertEqual(len(gone), 5)
 
     def test_the_land_folder_loses_only_whole_old_pairs(self) -> None:
         self.pair(1)
@@ -121,6 +138,15 @@ class AgePrune(unittest.TestCase):
         feed.unlink()
         self.assertEqual(self.gone(), set())
         self.assertTrue(self.prune()[1][1].startswith("old land logs: left alone: no build-times feed"))
+
+    def test_a_fresh_feed_that_holds_no_series_keeps_the_land_logs(self) -> None:
+        self.pair(1)
+        for text in ("", "{broken", "[]", "{}", '{"series": []}', '{"series": "x"}'):
+            with self.subTest(text=text):
+                self.write(self.cache / age_prune.FEED, NOW, text)
+                self.assertEqual(self.gone(), set())
+        (self.cache / age_prune.FEED).write_bytes(b"\xff")
+        self.assertEqual(self.gone(), set())
 
     def test_a_pair_written_or_gone_after_the_look_is_skipped(self) -> None:
         for number in (1, 2, 3):
@@ -202,6 +228,19 @@ class AgePrune(unittest.TestCase):
             ok, lines = self.prune()
         self.assertFalse(ok)
         self.assertEqual(lines[1:], [f"{name}: stopped: bad disk" for name in COUNTS[1:]])
+
+    def test_a_bad_time_stops_only_its_own_prune(self) -> None:
+        for error in (OverflowError("bad time"), ValueError("bad time")):
+            self.pair(1)
+            with self.subTest(error=error), mock.patch.object(age_prune.time, "localtime", side_effect=error):
+                ok, lines = self.prune()
+                self.assertFalse(ok)
+                self.assertEqual(
+                    lines[:2], ["old progress notes: stopped: bad time", "old land logs: deleted 1 over 30 days old"]
+                )
+        self.day("2026-11-01")
+        with mock.patch.object(age_prune, "drop_folder", side_effect=OverflowError("bad time")):
+            self.assertEqual(self.prune()[1][0], f"old progress notes: kept {age_prune.ARCHIVE}/2026-11-01: bad time")
 
     def test_a_missing_folder_is_no_failure(self) -> None:
         ok, lines = age_prune.prune(self.base / "none", self.base / "none", NOW, False)

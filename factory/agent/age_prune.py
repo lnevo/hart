@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import functools
+import json
 import math
 import os
 import re
@@ -17,6 +18,8 @@ from pathlib import Path
 KEEP_DAYS = 30
 ARCHIVE = ".claude/progress/archive"
 FEED = "build-times/last-feed.json"  # why: build_times_last.LAST holds the lands of every pair older than it
+NOTES = (".md", ".log", ".txt", ".json")  # why: any other file in a dated folder may be saved work
+BAD = (OSError, OverflowError, ValueError)  # why: one bad time or file must not stop the other prunes
 Items = Iterator[tuple[str, Callable[[], bool]]]
 Groups = Callable[[list[str]], list[tuple[str, ...]]]
 
@@ -41,8 +44,9 @@ def newest(folder: Path) -> float:
     try:
         found = [folder.lstat().st_mtime]
         for top, dirs, names in os.walk(folder, onerror=stop):
-            if any(fnmatch(name, "rescue-*.patch") for name in names):
-                return math.inf  # why: saved work, wherever it stands
+            links = [name for name in dirs if os.path.islink(os.path.join(top, name))]
+            if any(not name.lower().endswith(NOTES) for name in names + links):
+                return math.inf
             found += [os.lstat(os.path.join(top, name)).st_mtime for name in dirs + names]
     except OSError:
         return math.inf  # why: a part that cannot be read keeps the folder
@@ -109,9 +113,17 @@ def named(pattern: str, names: list[str]) -> list[tuple[str, ...]]:
     return [(name,) for name in names if fnmatch(name, pattern)]
 
 
+def has_series(feed: Path) -> bool:
+    try:
+        data = json.loads(feed.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    return isinstance(data, dict) and isinstance(data.get("series"), list) and bool(data["series"])
+
+
 def land_pairs(cache: Path, cutoff: float) -> Items:
     feed = cache / FEED
-    if not feed.is_file() or feed.stat().st_mtime < cutoff:
+    if not feed.is_file() or feed.stat().st_mtime < cutoff or not has_series(feed):
         raise LeftAlone(f"no build-times feed built in the last {KEEP_DAYS} days holds their times")
     yield from files(cache, "land", pairs, cutoff)
 
@@ -136,11 +148,11 @@ def run_job(name: str, items: Items, dry_run: bool) -> tuple[bool, list[str]]:
                 lines.append(f"would delete {label}")
             try:
                 count += dry_run or delete()
-            except OSError as err:
+            except BAD as err:
                 ok = False
                 lines.append(f"{name}: kept {label}: {err}")
     except LeftAlone as why:
         return ok, [f"{name}: left alone: {why}"]
-    except OSError as err:
+    except BAD as err:
         return False, [*lines, f"{name}: stopped: {err}"]
     return ok, [*lines, f"{name}: {'would delete' if dry_run else 'deleted'} {count} over {KEEP_DAYS} days old"]
