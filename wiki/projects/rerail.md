@@ -71,14 +71,15 @@ Rows are in execution order.
 |------|------|-------|----|-------|
 | W0a | The final plan and its lanes on this page | Done | #3244 | docs-keeper |
 | W0b | Department budgets dropped | Done | #3243 | lead |
-| W1a | Back to `make land` and `land-wait`, no alias; retired stubs, old aliases and dead landing code go | Running | #3246 | process-engineer |
+| W1a | Back to `make land` and `land-wait`, no alias; retired stubs, old aliases and dead landing code go | Done | #3246 | process-engineer |
 | W4a-fix | `ship.py`'s sweep rechecks before it removes, keeps earlier rescue refs, deletes only an unmoved branch (high review) | Running | #3248 | process-engineer |
-| W1b | Landing guard narrowed to commands that land; main-checkout edit block back; block log trimmed to 30 days (high review) | Queued | | process-engineer |
-| W1c | Risky paths become a real gate on one short list (high review) | Queued | | process-engineer |
-| W1d | The PR-owner stop reminder goes; the session-start list of unlanded PRs stays | Running | | Cloud Engineer 2 |
-| W1e | Every `make highball` and stale `make land` line reworded; merging.md describes what exists | Running | | Cloud Engineer 3 |
+| W1b | Landing guard narrowed to commands that land; main-checkout edit block back; block log trimmed to 30 days (high review) | Running | | process-engineer |
+| W1c | Risky paths become a real gate on one short list (high review) | Running | | process-engineer |
+| W1d | The PR-owner stop reminder goes; the session-start list of unlanded PRs stays | Running | #3251 | Cloud Engineer 2 |
+| W1e | Every `make highball` and stale `make land` line reworded; merging.md describes what exists | Done | #3250 | Cloud Engineer 3 |
 | W2a | Tiny test files batched by folder; shard weights go | Running | | Cloud Engineer 1 |
-| W2b | Checks chosen by kind of change, from the folder (high review) | Queued | | process-engineer |
+| W2b | Checks chosen by kind of change: the folder sets the base list, the declared reads add to it (high review) | Queued | | process-engineer |
+| W2b-2 | Main accepts the PR's run for the same tree, after W2b (high review) | Queued | | process-engineer |
 | W2c | Four test groups, after W2b; kept only if the run is about 30 s shorter | Queued | | process-engineer |
 | W2d | Lint ratchet stops failing PRs; notice machinery, repeated CI steps and stale rows go | Queued | | tool-fixer |
 | W2e | ai-speak leaves the general briefs; named only for a new website page | Done | #3245 | tool-fixer |
@@ -270,6 +271,14 @@ Today any path that is not Markdown docs takes the full path, and main repeats t
 4. Main accepts the PR's run only when the merged tree is the tested tree, the base tree is the push's parent, and the run is a completed success from this repo. Otherwise main runs in full. `factory/ci/green_tree.py` writes the record; it must write one for a kinded run too.
 5. One test fails when a tracked folder has no kind.
 
+Changed on 2026-12-26 after a design check, which found that folders alone skip real checks: `www/data/crew.json` is compared by the `crew-json` step and by two ops tests, and a website change would have run neither.
+
+- The kind sets the base list; the declared reads add to it. `unit_decls.py`, `unit_reads.csv` and `unit_extra.csv` stay. `path_gate.py` goes.
+- Code runs everything wherever it sits: scripts, `tests/` folders and requirements files under `www/`, `ops/`, `jmri/` and `cats/` too. So do agent Markdown, `archive/`, `external/`, an unmatched path and a failed classification. Both sides of a rename count.
+- The guards and every ruling's enforcer run for every kind, and `CHECK_ONLY` can never drop a guard.
+- Two PRs. W2b chooses the checks. W2b-2 comes last: main accepts a PR's run only when tree, first-parent tree, PR, head, run, attempt, completed success and the list of what ran are all proved, and runs in full otherwise.
+- The aim is a faster check. Fewer lines go than the review estimated.
+
 What each kind must run:
 
 | Kind | Runs |
@@ -281,7 +290,7 @@ What each kind must run:
 | Layout | The panels jobs, layout-index, layout-docs, layout-runner, wiring checks, track-lengths, speedmatch-routes, tables-browser, unit-jmri, unit-jmri-scripts, unit-schematic, unit-cats, unit-wiring, unit-anyrail, schematic-warm |
 | Code | Everything |
 
-It replaces `factory/ci/path_gate.py`, the trace-based reads in `factory/ci/unit_decls.py` and `unit_reads.csv`, `unit_extra.csv`, `unit_folders.csv`. `green_tree.py` and `docs_unit_tests.py` stay. Owner pick D1222-f722 (main runs gated PRs in full) is replaced by this plan.
+It replaces `factory/ci/path_gate.py`. `unit_decls.py` with its three CSV files, `green_tree.py` and `docs_unit_tests.py` stay. W2b also settles code scanning alert 35 (`green_tree.py`): fixed, or shown to be false. Owner pick D1222-f722 (main runs gated PRs in full) is replaced by this plan.
 
 ### W2c
 
