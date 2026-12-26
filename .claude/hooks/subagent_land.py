@@ -15,7 +15,6 @@ from collections.abc import Iterator, Mapping, Sequence
 from typing import NamedTuple
 
 import acts
-import land_python
 import land_words
 import shell_parse
 import subagent_git
@@ -37,6 +36,7 @@ STARTS = re.compile(
     r"|import|do|load|open|use|shell)\b|%x|\|\s*(?:getline|&|\"|')",
     re.I,
 )
+SAYS = ("echo", "printf", "grep", "rg", "#")
 TEXT_PROGRAMS = {"awk", "gawk", "mawk", "nawk", "osascript"}
 ASSIGNMENT = re.compile(r"([A-Za-z_]\w*)\s*[:+?!]*=(.*)", re.S)
 GOAL_VAR = re.compile(r"\.[\w.]*\s*[:+?!]*=(.*)", re.S)
@@ -107,13 +107,19 @@ def python_code(cmd: SimpleCommand, ops: list[str]) -> tuple[str, list[str]]:
     return code, argv
 
 
+def code_lands(code: str, argv: Sequence[str], fed: str, line: Line) -> bool | None:
+    import land_python  # why: not at load, few calls need it and a hook compiles what it imports each time
+
+    return land_python.lands(land_python.Program(code, argv, fed), line.judge)
+
+
 def python_lands(line: Line, cmd: SimpleCommand, ops: list[str]) -> bool:
     code, argv = python_code(cmd, ops)
     if not code or cmd.from_input:
         return line.unread(cmd)
     # why: a bare $ or $(...) leaves text in the code that the shell puts there
     fed = line.fed(cmd) + (line.around if UNSEEN.search(code) else "")
-    found = land_python.lands(land_python.Program(code, argv, fed), line.judge)
+    found = code_lands(code, argv, fed, line)
     return line.unread(cmd) if found is None else found
 
 
@@ -158,10 +164,20 @@ def subcommand_lands(line: Line, cmd: SimpleCommand, names: Sequence[str], ops: 
     return lands_as(sub, names)
 
 
+def only_says(text: str) -> bool:
+    # why: a script that prints a landing or searches for one runs none; a comment reads as a command named #
+    found, rough = acts.parse(text)
+    loud = [c for c in found if named("\n".join([*c.words, " ".join(c.words), *c.assigned.values(), c.stdin]))]
+    runs = any(c.from_input or (c.words and program(c) in shell_parse.SHELLS) for c in found)
+    return not (rough or runs) and all(c.words and program(c).startswith(SAYS) for c in loud)
+
+
 def interpreter_lands(line: Line, cmd: SimpleCommand, head: str, ops: list[str]) -> bool:
     name = "python" if head == "hart-python" else head
     if name in shell_parse.SHELLS:
-        # why: the text a shell shows on the line is read as commands of its own; the rest comes from elsewhere
+        # why: a -c text is read as commands of its own; a heredoc that names a landing may only say it
+        if named(cmd.stdin) and not only_says(cmd.stdin):
+            return True
         return (cmd.input_unseen or cmd.from_input) and line.unread(cmd)
     at = subagent_interp.script_index(name, ops)
     if at is not None and at >= 0:
@@ -200,7 +216,7 @@ def make_vars_land(line: Line, cmd: SimpleCommand, ops: Sequence[str]) -> bool:
 
 def make_lands(line: Line, cmd: SimpleCommand, ops: list[str]) -> bool:
     # why: the words are dequoted, so a quoted '>' or '<<<' value (make -o '>' land) looks like a redirect
-    if any(w in GOALS or w == "land-wait" for w in cmd.words) or make_vars_land(line, cmd, ops):
+    if any(w.removesuffix("-wait") in GOALS for w in cmd.words) or make_vars_land(line, cmd, ops):
         return True
     targets = goals(ops)
     for reading in (r for goal in targets for r in land_words.readings(goal, line.values)):
@@ -285,7 +301,7 @@ def written_then_run(line: Line) -> bool:
         writers = [c for c in line.found if c is not cmd and re.search(r"[./]", script) and writes(c, name)]
         for text in (t for c in writers for t in contents(c) if named("\n".join([t, *argv]))):
             if head.startswith(("python", "hart-python")) or name.endswith(".py"):
-                found = land_python.lands(land_python.Program(text, argv), line.judge)
+                found = code_lands(text, argv, "", line)
             else:
                 other = interprets(head) and head not in shell_parse.SHELLS
                 found = bool(STARTS.search(text)) if other else None
@@ -303,6 +319,8 @@ def writes(cmd: SimpleCommand, name: str) -> bool:
 
 def contents(cmd: SimpleCommand) -> list[str]:
     if program(cmd).startswith("python"):
+        import land_python
+
         code = python_code(cmd, shell_parse.operands(list(cmd.words[1:]))[0])[0]
         return land_python.strings(code)
     return [cmd.stdin, *cmd.words[1:]]

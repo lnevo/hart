@@ -21,22 +21,20 @@ UNSEEN = "$UNSEEN"
 # why: Judge(command text, the text that decides a word nobody can read)
 Judge = Callable[[str, str], bool]
 STARTS = re.compile(
-    r"subprocess\.(run|call|check_call|check_output|Popen|getoutput|getstatusoutput)|os\.(system|popen)"
+    r"(?:.*\.)?subprocess\.(run|call|check_call|check_output|Popen|getoutput|getstatusoutput)|(?:.*\.)?os\.(system|popen)"
 )
 # why: these run code or reach the network in ways no one call shows; `*` is what a star import may bring in
 RUNS = re.compile(
     r"os\.(exec|spawn|posix_spawn)|(pty|runpy|importlib|imp|ctypes|code|codeop|pdb|bdb|pickle|marshal|multiprocessing"
     r"|socket|http|webbrowser|posix|timeit|cProfile|profile|trace|doctest|xmlrpc|_posixsubprocess|shelve)\."
-    r"|(urllib\.request|urllib3|requests|httpx|aiohttp)\b|asyncio\.(create_)?subprocess|sys\.modules"
+    r"|(urllib\.request|urllib3|requests|httpx|aiohttp)\b|asyncio\.(create_)?subprocess|.*\.subprocess_(exec|shell)$|sys\.modules"
     r"|builtins\.(exec|eval|compile|__import__|globals|locals|vars|breakpoint|__builtins__)\b"
     r"|.*\.(\*|__dict__|__getattribute__)$"
 )
-MODULES = re.compile(
-    r"os|subprocess|importlib|runpy|builtins|(?!builtins\.)(.*\.)?(ship|ship_merge|lanes|lead_takeover|housekeeping)"
-)
-LANDING = re.compile(
-    r"(.*\.)?((ship|lanes|housekeeping)\.main|housekeeping\.run|merge_command|land|land_wait|after_green|await_merge|takeover|run_all"
-    r"|tidy|prune_branches)"
+# why: the modules that land, whatever is taken from them, and a landing function of any other module
+LANDS = re.compile(
+    r"(?!builtins\.)(.*\.)?((ship(_\w+)?|lanes|lead_takeover|housekeeping)(\..*)?"
+    r"|land|land_wait|takeover|merge_command|after_green|await_merge)"
 )
 STDLIB = frozenset(sys.stdlib_module_names)
 
@@ -69,22 +67,29 @@ def word(node: ast.AST) -> str:
     return "python3" if isinstance(node, ast.Attribute) and ast.unparse(node) == "sys.executable" else UNSEEN
 
 
+def joined(nodes: Sequence[ast.AST]) -> str:
+    return shlex.join(word(n) for n in nodes).replace(f"'{UNSEEN}'", UNSEEN)
+
+
 def command(node: ast.AST) -> str:
-    if isinstance(node, (ast.List, ast.Tuple)):
-        return shlex.join(word(n) for n in node.elts).replace(f"'{UNSEEN}'", UNSEEN)
-    return word(node)
+    return joined(node.elts) if isinstance(node, (ast.List, ast.Tuple)) else word(node)
 
 
-def imported(nodes: Sequence[ast.AST]) -> dict[str, str]:
-    names: dict[str, str] = {}
+def imported(nodes: Sequence[ast.AST]) -> list[tuple[str, str]]:
+    names: set[tuple[str, str]] = set()
     for node in nodes:
         if isinstance(node, ast.Import):
-            names.update(
-                (a.asname or a.name.split(".")[0], a.name if a.asname else a.name.split(".")[0]) for a in node.names
-            )
+            names |= {(a.asname, a.name) if a.asname else (a.name.split(".")[0],) * 2 for a in node.names}
         elif isinstance(node, ast.ImportFrom):
-            names.update((a.asname or a.name, f"{node.module or ''}.{a.name}") for a in node.names)
-    return names
+            names |= {(a.asname or a.name, f"{node.module or ''}.{a.name}") for a in node.names}
+    return sorted(names)
+
+
+def bound(node: ast.AST) -> str | None:
+    # why: a name set, deleted, given as an argument, or defined; an import is in `imported`
+    if isinstance(node, ast.Name):
+        return None if isinstance(node.ctx, ast.Load) else node.id
+    return node.arg if isinstance(node, ast.arg) else getattr(node, "name", None)
 
 
 def dotted(node: ast.AST, names: dict[str, str]) -> str:
@@ -96,18 +101,19 @@ def dotted(node: ast.AST, names: dict[str, str]) -> str:
 def start_lands(call: ast.Call, judge: Judge, around: str) -> bool:
     given = {k.arg or "**": k.value for k in call.keywords}
     first = call.args[0] if call.args else given.get("args", given.get("cmd"))
+    if "executable" in given or len(call.args) > 2:
+        return True
     text = command(first) if first else UNSEEN
     # why: a shell or interpreter given an input runs what it reads there
     return judge(f"echo {UNSEEN} | {text}" if {"stdin", "input", "**"} & given.keys() else text, around)
 
 
 def helper_texts(nodes: Sequence[ast.AST]) -> Iterator[str]:
-    # why: a repo helper may run what it is given: sh("make land"), gh(r, "pr", "merge", "5")
+    # why: a repo helper may run what it is given, from any argument on: sh("make land"), gh(r, "pr", "merge", "5")
     for node in nodes:
         if isinstance(node, ast.Call):
-            shown = [w for a in node.args if (w := word(a)) != UNSEEN]
-            yield shlex.join(shown)
-            yield shlex.join([ast.unparse(node.func).rsplit(".", 1)[-1], *shown])
+            yield f"{ast.unparse(node.func).rsplit('.', 1)[-1]} {joined(node.args)}"
+            yield from (joined(node.args[i:]) for i, a in enumerate(node.args) if word(a) not in (UNSEEN, ""))
         elif isinstance(node, (ast.Constant, ast.JoinedStr, ast.List, ast.Tuple)):
             yield command(node)
 
@@ -120,23 +126,29 @@ def lands(program: Program, judge: Judge) -> bool | None:
     around = "\n".join([program.code, program.fed, *program.argv, " ".join(program.argv)])
     if not land_words.named(around):
         return False
-    names = imported(nodes)
-    called = {id(n.func): n for n in nodes if isinstance(n, ast.Call)}
-    inside = {id(n.value) for n in nodes if isinstance(n, ast.Attribute)}
+    imports = imported(nodes)
+    names = dict(imports)
+    # why: which of two things a name means depends on where the call stands
+    if len(imports) > len(names) or any(bound(n) in names for n in nodes if not isinstance(n, ast.alias)):
+        return True
     if any(RUNS.match(full) for full in names.values()):
         return True
+    called = {id(n.func): n for n in nodes if isinstance(n, ast.Call)}
+    inside = {id(n.value) for n in nodes if isinstance(n, ast.Attribute)}
     for node in nodes:
         name = dotted(node, names)
         if not name or not isinstance(getattr(node, "ctx", None), ast.Load):
             continue
-        call = called.get(id(node))
-        # why: a local variable may be called land; a repo module's land is the function, called or handed on
-        if RUNS.match(name) or (LANDING.fullmatch(name) and (call or not name.startswith("builtins."))):
+        if RUNS.match(name) or LANDS.fullmatch(name):
             return True
+        call = called.get(id(node))
         if STARTS.fullmatch(name) and (call is None or start_lands(call, judge, around)):
             return True
         # why: a whole module used as a value (getattr(os, x)) may run any of its names
-        if MODULES.fullmatch(name) and id(node) not in inside:
+        if name in ("os", "subprocess", "builtins") and id(node) not in inside:
             return True
     foreign = any(full.split(".")[0] not in STDLIB for full in names.values())
-    return foreign and any(judge(t, t) for t in [*helper_texts(nodes), shlex.join(program.argv)] if land_words.named(t))
+    texts = [*helper_texts(nodes), shlex.join(program.argv)] if foreign else []
+    # why: a text that starts with an unknown word says nothing by itself; one that names no landing may still get one
+    shown = [t for t in texts if not t.startswith(UNSEEN) and (UNSEEN in t or land_words.named(t))]
+    return any(judge(t, around if UNSEEN in t else t) for t in shown)

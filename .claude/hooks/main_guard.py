@@ -48,7 +48,6 @@ hartlib.root.use(".claude/hooks")  # loaded by path from edit_guard.py, worktree
 HERE = os.path.dirname(os.path.abspath(__file__))
 import acts  # noqa: E402
 import block_log  # noqa: E402
-import checkout_moves  # noqa: E402
 import hook_git  # noqa: E402
 import private_paths  # noqa: E402
 import shell_parse  # noqa: E402
@@ -632,7 +631,14 @@ def main_of(cwd: str) -> str:
     return os.path.dirname(common) if common else ""
 
 
+MOVE_WORDS = {"commit", "checkout", "switch", "co"}
+
+
 def checkout_problems(command: str, cwd: str, project: str) -> Iterator[Found]:
+    if not any(MOVE_WORDS & set(c.words) for c in acts.commands(command)):
+        return
+    import checkout_moves  # why: not at load, few calls need it and a hook compiles what it imports each time
+
     for words, wheres in [] if checkout_moves.own_clone() else checkout_moves.placed(command, cwd):
         for where in wheres:
             what, target = checkout_moves.problem(where, words, git_call(words), (project, main_of))

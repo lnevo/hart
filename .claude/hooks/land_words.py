@@ -20,6 +20,9 @@ WORD = re.compile(
 # why: "la"+"nd", l""and, l\and and l$@and all run as land
 JOINED = re.compile(r"['\"]\s*\+\s*['\"]|['\"\\]|\$[@*]")
 SIMPLE_ECHO = re.compile(r"(?:\$\(|`)\s*(?:echo|printf)\s+([\w\s./=:'\"-]*?)(?:\\n)?['\"]?\s*(?:\)|`)")
+READERS = {"read", "readarray", "mapfile", "getopts", "unset", "printf"}
+READ_NAME = re.compile(r"(?:-\w*v)?([A-Za-z_]\w*)")
+APPENDED = re.compile(r"([A-Za-z_]\w*)(?:\[.*?\])?\+=")
 VARIABLE = re.compile(r"\$(?:\{(\w+)\}|(\w+))")
 UNSEEN = re.compile(r"[$`]")
 WILD = re.compile(r"\$\(.*\)|`[^`]*`|\$\{[^}]*\}|\$\w+|\$[@*#?!-]|\*|\?|\[[^\]]+\]|\{[^{}]*,[^{}]*\}", re.S)
@@ -32,14 +35,27 @@ def named(text: str) -> bool:
 
 def assigned(found: Iterable[SimpleCommand]) -> dict[str, list[str]]:
     out: dict[str, list[str]] = {}
+    lists: dict[str, set[tuple[str, ...]]] = {}
+    loops: list[str] = []
+    unknown: set[str] = set()
     for cmd in found:
-        sets = [w.split("=", 1) for w in cmd.words[1:] if ASSIGNMENT.fullmatch(w)] if cmd.words[:1] else []
-        pairs = [*cmd.assigned.items(), *(sets if cmd.words[:1] and cmd.words[0] in SETTERS else [])]
-        for name, value in pairs:
+        head, words = cmd.words[0] if cmd.words else "", cmd.words[1:]
+        sets = [w.split("=", 1) for w in words if ASSIGNMENT.fullmatch(w)] if head in SETTERS else []
+        for name, value in [*cmd.assigned.items(), *sets]:
             out.setdefault(name, []).append(value)
         for name, values in cmd.loops.items():
-            out.setdefault(name, []).extend(values)
-    return out
+            lists.setdefault(name, set()).add(values)
+        loops.append(cmd.loop_name)
+        # why: read C, printf -vC and C+=x set a variable to what the text does not show
+        changed = words if head in READERS else [head, *(words if head in SETTERS else ())]
+        unknown |= {m[1] for w in changed if (m := (READ_NAME if head in READERS else APPENDED).match(w))}
+    unknown |= {n for n, values in out.items() if n in lists or len(set(values)) > 1}
+    # why: a loop whose list the text does not show has a header and no list
+    unknown |= {n for n in loops if loops.count(n) != len(lists.get(n, ()))}
+    for name, given in lists.items():
+        out.setdefault(name, []).extend(v for values in sorted(given) for v in values)
+    # why: a variable set twice may hold either value or neither: the word as it stands comes first
+    return {n: [f"${{{n}}}", *dict.fromkeys(v)] if n in unknown else [*dict.fromkeys(v)] for n, v in out.items()}
 
 
 def readings(word: str, values: Mapping[str, Sequence[str]]) -> list[str]:

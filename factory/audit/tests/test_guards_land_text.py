@@ -59,6 +59,11 @@ TEXT = {
     "a git variable the line sets": 'G="git -C /x"; $G grep -n "^land:" origin/main -- Makefile',
     "a git variable in a loop": 'G="git -C /x"; for t in wt land takeover; do n=$($G grep -c "^$t:" main); done',
     "a shell script that only says it": "bash <<'EOF'\necho 'the lead runs make land'\nEOF",
+    "a shell script that says it and greps for it": (
+        "bash <<'EOF'\n# the lead runs make land\necho 'make land'; grep -n 'gh pr merge' f.md | head -3\ngit log -1\nEOF"
+    ),
+    "a variable set twice beside the word": "S=a; cat $S; S=b; cat $S; grep -n 'make land' $S",
+    "a python edit that binds a plain name twice": python("s = 'make land'\ns = s.upper()\nprint(s)"),
     "help": "python3 factory/ship.py land --help",
     "a ready title beside a variable": 'python3 factory/ship.py ready --title "say land_wait" --body-file $S/body.md',
     "a wrapper that runs a test": "python3 factory/agent/capacity.py heavy -- make test TESTS=factory/audit/tests",
@@ -147,6 +152,48 @@ PLACEHOLDERS = (
     "echo land | xargs -I{} python3 -m factory.ship {} --pr 5",
 )
 COMMENTS = ("python3 factory/ship.py land --pr 5 # see --help", "python3 -m factory.ship land --pr 5 # -h")
+SET_AGAIN = (
+    "C=echo; read C <<< make; $C land PR=5",
+    "bash -c 'C=echo; read C <<< make; $C land PR=5'",
+    "S=x.py; read -r S < f; python3 $S land --pr 5",
+    "P=echo; read P <<< python3; $P -m factory.ship land --pr 5",
+    "P=echo; read P <<< python3; $P factory/agent/lanes.py takeover x",
+    "P=echo; read P <<< python3; $P factory/agent/housekeeping.py run",
+    "V=view; read V <<< merge; gh pr $V 5 # gh pr merge",
+    "G=echo; read G <<< gh; $G api -X PUT repos/o/r/pulls/5/merge",
+    "C=echo; C=make; $C land PR=5",
+    "C=ma; C+=ke; $C land PR=5",
+    "C=echo; printf -v C make; $C land PR=5",
+    "C=echo; for C in $(cat f); do $C land PR=5; done",
+    "PY=python3; PY='make land PR=5 #'; make wt TOPIC=x",
+    "for C in echo; do $C x; done; for C in $(cat f); do $C land PR=5; done",
+    "for C in echo; do $C x; done; C=make; $C land PR=5",
+)
+SHELL_HEREDOCS = (
+    "bash <<'EOF'\nmake PR=5 land>out\nEOF",
+    "bash <<'EOF'\nprintf 'make land PR=5' | xargs -I% bash -c %\nEOF",
+    "sh <<'EOF'\nprintf 'make land PR=5' | xargs -I% sh -c %\nEOF",
+    "bash <<'EOF'\nshopt -s expand_aliases\nalias go='make land PR=5'\ngo\nEOF",
+    "bash <<< 'make PR=5 land>out'",
+)
+BOUND_TWICE = (
+    python('import subprocess as sp\nsp.run(["make", "land", "PR=5"])\nimport sys as sp'),
+    python('import sys as sp\ndef go():\n    import subprocess as sp\n    sp.run(["make", "land"])\ngo()'),
+    "python3 -c 'import os as o; o.system(\"make land PR=5\"); import sys as o'",
+    python('import subprocess as print\nprint.run(["make", "land"])\ndef print(x): pass'),
+)
+UNCLEAR_CALLS = (
+    python('import subprocess\nsubprocess.run(["echo", "land", "PR=5"], executable="make")'),
+    python('import subprocess\nsubprocess.Popen(["echo", "land", "PR=5"], 0, "/usr/bin/make")'),
+    'python3 -c \'import subprocess; subprocess.run(["echo", "land"], executable="/usr/bin/make")\'',
+    python('import asyncio\nl = asyncio.new_event_loop()\nl.subprocess_exec(P, "make", "land", "PR=5")'),
+    python('from factory import ship_base\nship_base.run("/repo", "make", "land", "PR=5")'),
+    python('import factory.ship_base\nfactory.ship_base.run("/repo", "gh", "pr", "merge", "5")'),
+    python('from pathlib import Path\nfrom ship_base import run\ngoal = "land"\nrun(Path.cwd(), "make", goal, "PR=5")'),
+    python('from ship_base import run\nx = [run]\nx[0](r, "make", "land")'),
+    python('import subprocess\ngoal = "land"\nsubprocess.run(["make", goal, "PR=5"])'),
+    python('import pathlib\npathlib.os.system("make land PR=5")'),
+)
 PYTHON_LANDS = (
     python("from subprocess import run as r\nr(['gh', 'pr', 'merge', '5'])"),
     python("import subprocess as s\nf = s.run\nf('make land PR=5', shell=True)"),
@@ -219,6 +266,18 @@ class ReadsTheCommand(unittest.TestCase):
 
     def test_a_runner_from_a_star_import_is_refused(self) -> None:
         self.assert_lands(*STAR_IMPORTS)
+
+    def test_a_variable_set_again_or_by_read_is_unknown(self) -> None:
+        self.assert_lands(*SET_AGAIN)
+
+    def test_a_heredoc_that_names_a_landing_to_a_shell_is_refused_unless_it_only_says_it(self) -> None:
+        self.assert_lands(*SHELL_HEREDOCS)
+
+    def test_a_python_name_imported_and_bound_again_is_refused(self) -> None:
+        self.assert_lands(*BOUND_TWICE)
+
+    def test_a_python_runner_or_helper_the_guard_does_not_know_is_refused(self) -> None:
+        self.assert_lands(*UNCLEAR_CALLS)
 
     def test_a_subcommand_xargs_puts_in_a_placeholder_is_refused(self) -> None:
         self.assert_lands(*PLACEHOLDERS)
