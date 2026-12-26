@@ -19,6 +19,7 @@ KEEP_DAYS = 30
 ARCHIVE = ".claude/progress/archive"
 FEED = "build-times/last-feed.json"  # why: build_times_last.LAST holds the lands of every pair older than it
 NOTES = (".md", ".log", ".txt", ".json")  # why: any other file in a dated folder may be saved work
+SESSION_FILE = re.compile(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\.json")
 BAD = (OSError, OverflowError, ValueError)  # why: one bad time or file must not stop the other prunes
 Items = Iterator[tuple[str, Callable[[], bool]]]
 Groups = Callable[[list[str]], list[tuple[str, ...]]]
@@ -113,6 +114,11 @@ def named(pattern: str, names: list[str]) -> list[tuple[str, ...]]:
     return [(name,) for name in names if fnmatch(name, pattern)]
 
 
+def sessions(names: list[str]) -> list[tuple[str, ...]]:
+    # why: plan-usage.json and claude-weekly.json lie beside them; only a name that is a session id may go
+    return [(name,) for name in names if SESSION_FILE.fullmatch(name)]
+
+
 def has_series(feed: Path) -> bool:
     try:
         data = json.loads(feed.read_text(encoding="utf-8"))
@@ -135,6 +141,8 @@ def prune(main: Path, cache: Path, now: float, dry_run: bool) -> tuple[bool, lis
         ("old land logs", land_pairs(cache, cutoff)),
         ("old reconcile logs", files(cache, "housekeeping", functools.partial(named, "reconcile-land-*.log"), cutoff)),
         ("old orient logs", files(cache, "logs", functools.partial(named, "orient-agent-*.log"), cutoff)),
+        ("old context readings", files(cache, "statusline", sessions, cutoff)),
+        ("old context trends", files(cache, "context-monitor", sessions, cutoff)),
     )
     results = [run_job(name, items, dry_run) for name, items in jobs]
     return all(ok for ok, _ in results), [line for _, lines in results for line in lines]

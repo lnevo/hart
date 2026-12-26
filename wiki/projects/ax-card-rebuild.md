@@ -36,6 +36,8 @@ All in `factory/agent/report_cards_v2.toml`.
 
 "Exists" means logged today but without a reader or a table. "Missing" means nothing logs it yet.
 
+Lane W5a of [`rerail.md`](rerail.md) removed `ctx_measure.py`, and the usage record and week spend of `session_watch.py`. The rows below that name them have no reader now; the transcripts still hold the data.
+
 | Area | Measure | Data source | Status |
 |---|---|---|---|
 | Context | Compactions in the window (target 0) | `compact_boundary` rows, `ctx_measure.py` | Exists. 2, 7, 3, 4 on 12-18 to 12-21 |
