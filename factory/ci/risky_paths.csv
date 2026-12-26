@@ -2,6 +2,7 @@ prefix,why
 .claude/hooks/,hooks and guards that stop unsafe commands
 .claude/settings.json,hook wiring and permissions every session runs with
 .github/workflows/,CI workflows and the merge gate
+archive/rulings-withdrawn.toml,the withdrawn rulings and the list of used rule ids
 factory/ci/guards.sh,the guard checks CI runs first
 factory/ci/risky_paths.csv,this list
 factory/mk/work.mk,the make targets that ship and land
