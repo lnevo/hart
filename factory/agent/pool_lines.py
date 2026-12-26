@@ -76,11 +76,12 @@ def plan(now: datetime) -> Pool:
 
 
 def api(now: datetime) -> Pool:
-    reading, launches = api_pace.reading_now(now), launch_log.read(launch_log.log_path())[0]
+    reading = api_pace.reading_now(now)
     if isinstance(reading, str):
         return Pool("no reading", reading)
     read = _ago(reading.at.timestamp(), now)
-    if why := api_pace.unusable(now, reading, launches):
+    checked, launches = api_pace.books(now, reading, launch_log.log_path(), api_pace.jobs_dir())
+    if why := api_pace.unusable(now, checked):
         return Pool("blocked", why, read)
     day = budget_forecast.daily(launches, now, reading)
     running = api_pace._running(api_pace.jobs_dir(), now)
