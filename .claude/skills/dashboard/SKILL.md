@@ -22,7 +22,7 @@ These log themselves: `make land-wait` (merge), `sync_hart_package.sh` and `depl
 
 ## How it is built and deployed
 
-The log helper, the build from origin/main, the minute cron deploy, the `gh` login cron needs, the network project's data contract and how to change a page: [`portal.md`](portal.md). `/status/` stays behind its login, and its data is never committed. HART never edits the network project's files. Show a page change to the owner on the real page after the merge and a `deploy_hartrailroad.sh --portal-pages` run (cron copies data only).
+The log helper, the build from origin/main, the minute cron deploy, the `gh` login cron needs, the network project's data contract and how to change a page: [`portal.md`](portal.md). `/status/` stays behind its login, and its data is never committed. HART never edits the network project's files. Show a page change to the owner on the real page after the merge, once the minute cron run has sent it (normally within about 3 minutes).
 
 ## Report cards
 

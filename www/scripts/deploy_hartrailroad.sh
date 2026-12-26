@@ -9,14 +9,14 @@
 # (make orient shows them; --status prints them). It stops before the build when main's push run of check.yml for
 # HEAD ended red, and waits for a run still going when the changes need it (tools/hosts/deploy/ci_wait.py --site).
 # robots.txt, llms.txt and sitemap.xml come from the build (they replace the panel's robots.txt).
-# --portal builds the status portal (factory/status/build.py, ADR-040 amendment of 2026-11-30) and copies only its data,
-# status/data/*.json, never the pages; cron runs it every minute, under its own lock (a run still going skips the minute),
+# --portal builds the status portal (factory/status/build.py, ADR-040 amendment of 2026-11-30) and copies its data,
+# status/data/*.json, and first the pages when they changed; cron runs it every minute, under its own lock (a run still going skips the minute),
 # and it builds nothing while factory/agent/portal_skip.py finds its inputs unchanged within 3 minutes (D1220-2b96 A).
-# It copies nothing unless status/ asks for a login, nothing when the built data is unchanged since the last upload (D1215-b904),
+# It copies nothing unless status/ asks for a login, nothing when the built data and pages are unchanged since the last upload (D1215-b904),
 # and the site deploy never deletes status/.
 # Only top-level *.json files in data/ go up; any other file there needs the script changed.
-# --portal-pages copies only the pages (the build without data/) to status/ and leaves status/data/ alone. Run it by hand
-# after factory/status/site changed on origin/main, never from cron. It takes the portal lock and checks the login first.
+# --portal-pages copies only the pages (the build without data/) to status/ and leaves status/data/ alone. Nothing starts it:
+# for the owner only (the build reads the Pi). An agent finding cron stopped or pages wrong reads the log, tells the owner. Locks, checks login.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 REPO="$(git -C "$ROOT" rev-parse --show-toplevel)"
