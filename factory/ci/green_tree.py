@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -17,6 +18,9 @@ FILE = "green-tree.json"
 WORKFLOW = ".github/workflows/check.yml"
 KINDS = ("full", "gated", "narrowed", "docs", "light")
 LOOKED_AT = 5
+CHAIN = 20
+SHARD_JOB = re.compile(r"check shard ([1-9][0-9]*)/([1-9][0-9]*)(?:: \S.*)?")
+CHECK_PATHS = ("factory/ci/", ".github/", "factory/check.sh")
 
 
 class Facts(NamedTuple):
@@ -109,8 +113,15 @@ def needed_names(selection: Path | None) -> frozenset[str]:
     except (OSError, ValueError) as e:
         print(f"no selection for this push: {e}", file=sys.stderr)
         return frozenset()
-    names = [line.removeprefix("names=") for line in lines if line.startswith("names=")]
-    return frozenset(names[0].split("\t")) if len(names) == 1 and names[0] else frozenset()
+    said = {key: value for key, _, value in (line.partition("=") for line in lines)}
+    if len(said) != len(lines) or said.get("shards") != "1" or not said.get("only") or not said.get("names"):
+        return frozenset()
+    return frozenset(said["names"].split("\t"))
+
+
+def edits_the_checks() -> bool:
+    paths = git("diff", "-z", "--no-renames", "--name-only", "HEAD^1", "HEAD").split("\0")
+    return any(path.startswith(CHECK_PATHS) for path in paths)
 
 
 def judge_run(run: dict, artifact: dict, push: Push) -> str | None:
@@ -157,7 +168,7 @@ def judge_narrowed(record: dict, run: dict, push: Push) -> str | None:
     if not isinstance(ran, list) or not ran or not all(isinstance(name, str) and name for name in ran):
         return "a narrowed record with no list of the checks that ran"
     if not push.needed:
-        return "a narrowed record, and this push's own selection failed or needs every check"
+        return "a narrowed record, and this push changes the checks, or its own selection failed or needs every check"
     if missing := sorted(push.needed.difference(ran)):
         return f"a narrowed record without {len(missing)} check(s) this push needs: {', '.join(missing)}"
     return None
@@ -188,15 +199,56 @@ def download(repo: str, run_id: int, name: str) -> object:
             raise LookupFailed(f"run {run_id}'s {name}: {e}") from e
 
 
-def judge_parent(push: Push) -> str | None:
-    # why: a narrowed run shows only what its diff can break; the rest rests on the parent's own pass on main
-    query = f"head_sha={push.parent_sha}&event=push&branch=main&per_page=100"
-    runs = gh_json(f"repos/{push.repo}/actions/workflows/check.yml/runs?{query}").get("workflow_runs") or []
-    newest = max((r for r in runs if r.get("head_sha") == push.parent_sha), key=lambda r: r["run_number"], default={})
-    if (newest.get("status"), newest.get("conclusion")) == ("completed", "success"):
-        return None
-    state = f"{newest.get('status')}/{newest.get('conclusion')}" if newest else "missing"
-    return f"a narrowed record, and main's own run for the parent {push.parent_sha} is {state}"
+def listed(path: str, key: str) -> list[dict]:
+    data = gh_json(path)
+    rows, total = data.get(key), data.get("total_count")
+    if not isinstance(rows, list) or not isinstance(total, int) or total > len(rows):
+        raise LookupFailed(f"gh api {path}: not the whole list of {key} (total_count {total})")
+    return rows
+
+
+def main_run(repo: str, sha: str) -> dict:
+    query = f"head_sha={sha}&event=push&branch=main&per_page=100"
+    runs = listed(f"repos/{repo}/actions/workflows/check.yml/runs?{query}", "workflow_runs")
+    asked = (sha, "push", "main", WORKFLOW)
+    mine = [r for r in runs if (r.get("head_sha"), r.get("event"), r.get("head_branch"), r.get("path")) == asked]
+    return max(mine, key=lambda r: r["run_number"], default={})
+
+
+def ran_every_shard(repo: str, run_id: int, sha: str) -> bool:
+    jobs = listed(f"repos/{repo}/actions/runs/{run_id}/jobs?filter=latest&per_page=100", "jobs")
+    shards = [(m, job) for job in jobs if (m := SHARD_JOB.fullmatch(str(job.get("name"))))]
+    passed = (run_id, sha, "completed", "success")
+    for _, job in shards:
+        if (job.get("run_id"), job.get("head_sha"), job.get("status"), job.get("conclusion")) != passed:
+            raise LookupFailed(f"run {run_id}'s job {job.get('name')!r} is no pass of {sha}")
+    at = sorted((int(m[1]), int(m[2])) for m, _ in shards)
+    if at != [(i, len(at)) for i in range(1, len(at) + 1)]:
+        raise LookupFailed(f"run {run_id} holds the shards {at}")
+    return bool(at)
+
+
+def first_parent(repo: str, sha: str) -> str:
+    commit = gh_json(f"repos/{repo}/commits/{sha}")
+    parents = [parent["sha"] for parent in commit.get("parents") or []]
+    if commit.get("sha") != sha or not parents or not is_tree(parents[0]):
+        raise LookupFailed(f"no first parent of {sha}")
+    return parents[0]
+
+
+def judge_chain(push: Push) -> str | None:
+    # why: a narrowed run shows only what its diff can break, and so may the runs before it, back to a full one
+    sha = push.parent_sha
+    for behind in range(CHAIN):
+        if behind:
+            sha = first_parent(push.repo, sha)
+        run = main_run(push.repo, sha)
+        if (run.get("status"), run.get("conclusion")) != ("completed", "success"):
+            state = f"{run.get('status')}/{run.get('conclusion')}" if run else "missing"
+            return f"a narrowed record, and main's own run for {sha} is {state}"
+        if ran_every_shard(push.repo, run["id"], sha):
+            return None
+    return f"a narrowed record, and no full run on main in the {CHAIN} commits before this push"
 
 
 def lookup(push: Push) -> tuple[dict | None, list[str]]:
@@ -212,7 +264,7 @@ def lookup(push: Push) -> tuple[dict | None, list[str]]:
             record = download(push.repo, run_id, name) if reason is None else None
             reason = reason or judge(record, run, artifact, push)
             if reason is None and isinstance(record, dict) and record["kind"] == "narrowed":
-                reason = judge_parent(push)
+                reason = judge_chain(push)
         except (LookupFailed, AttributeError, KeyError, TypeError, ValueError) as e:
             why.append(f"artifact {artifact.get('id')}: {e}")
             continue
@@ -254,7 +306,8 @@ def cmd_lookup(a: argparse.Namespace) -> int:
         parent_sha = a.parent_sha or git("rev-parse", "HEAD^1")
         pr_run = int(a.pr_run) if a.pr_run else None
         merged = Push(a.repo, tree, parent, pr_run, a.pr_head, int(a.pr_number or 0))
-        rec, why = lookup(merged._replace(needed=needed_names(a.needed), parent_sha=parent_sha))
+        needed = frozenset() if a.needed and edits_the_checks() else needed_names(a.needed)
+        rec, why = lookup(merged._replace(needed=needed, parent_sha=parent_sha))
     except LookupFailed as e:
         print(f"::warning::the passed-tree lookup failed, the push takes its path: {e}", file=sys.stderr)
         return 0

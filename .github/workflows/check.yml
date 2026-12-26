@@ -34,8 +34,8 @@ concurrency:
 # A passing run records what it checked (`check` uploads green-tree-v1-<tree>, factory/ci/green_tree.py). A push to
 # main whose tree the merged pull request's run or a push run on main checked on the same base takes the `passed`
 # path: no guards, no shard, only the cache jobs whose keys are missing. A narrowed run records the list of checks that
-# ran, and counts only when main's own selection for the push's diff is all on that list and the parent commit's own
-# push run passed. A push whose tree no run proved (main moved after the pull request's run, or a direct push) takes
+# ran, and counts only when main's own selection for the push's diff is all on that list, the push changes no file of
+# the checks, and main's own runs before it passed, back to one that ran every shard. A push whose tree no run proved (main moved after the pull request's run, or a direct push) takes
 # the path changed_kind.py gives and runs every job, on three shards.
 jobs:
   # Docs-only changes (factory/ci/changed_kind.py) run the quick docs checks and skip the full check.sh, the
@@ -90,7 +90,8 @@ jobs:
       # trusts a record from the merged pull request's run above or from a push run on main, no other run (a branch's
       # run runs that branch's own check.yml); no record, an untrusted one or a failed lookup takes the push's path.
       # --needed is the selection for the push's own diff, by the same call as `Which checks` below: a narrowed record
-      # must hold every name in it. A selection that fails leaves no file, and a narrowed record then never counts.
+      # must hold every name in it. A selection that fails leaves no file, and a narrowed record then never counts; nor
+      # does it on a push that changes factory/ci/, .github/ or factory/check.sh, whatever the selection says.
       - name: What changed
         id: kind
         env:
