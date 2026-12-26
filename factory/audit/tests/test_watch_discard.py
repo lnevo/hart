@@ -4,7 +4,6 @@ operating sessions."""
 
 from __future__ import annotations
 
-import importlib.util
 import sys
 import unittest
 from pathlib import Path
@@ -15,18 +14,11 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
+hartlib.root.use("factory/audit/tests")
+from repo_template import load_module  # noqa: E402
+
 ROOT = hartlib.root.REPO_ROOT
-
-
-def load(name: str, rel: str):
-    spec = importlib.util.spec_from_file_location(name, ROOT / rel)
-    mod = importlib.util.module_from_spec(spec)
-    sys.modules[name] = mod
-    spec.loader.exec_module(mod)
-    return mod
-
-
-WD = load("watch_discard", "tools/mqtt/watch_discard.py")
+WD = load_module("watch_discard", ROOT / "tools/mqtt/watch_discard.py")
 
 
 class WatchDiscard(unittest.TestCase):
@@ -58,11 +50,11 @@ class WatchDiscard(unittest.TestCase):
 
 class CleanIsGuarded(unittest.TestCase):
     def test_subagents_may_not_run_it(self) -> None:
-        guard = load("subagent_guard", ".claude/hooks/subagent_guard.py")
+        guard = load_module("subagent_guard", ROOT / ".claude/hooks/subagent_guard.py")
         self.assertIn("mqtt-clean", guard.BLOCKED_MAKE)
 
     def test_it_is_a_host_action_while_operating(self) -> None:
-        guard = load("main_guard", ".claude/hooks/main_guard.py")
+        guard = load_module("main_guard", ROOT / ".claude/hooks/main_guard.py")
         flag, env = guard.OperatingFlag(by="owner"), guard.LayoutEnv(frozenset(), {})
         self.assertIn("broker", guard.host_problem("make mqtt-clean", flag, env) or "")
         self.assertIsNone(guard.host_problem("make mqtt-watch", flag, env))
