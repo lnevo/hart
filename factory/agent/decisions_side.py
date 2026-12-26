@@ -95,7 +95,7 @@ def ticket_lines(now: datetime | None = None) -> list[str]:
     found = open_tickets(now)
     if not found:
         return []
-    out = [f"Owner tickets for the front desk, last {ANSWER_DAYS} days ({len(found)}):"]
+    out = [f"Owner tickets for the Dispatcher desk, last {ANSWER_DAYS} days ({len(found)}):"]
     out += [f"  {t.get('id')} {str(t.get('sent') or t.get('at'))[:16]}: {t.get('text')}" for t in found]
     return out
 
