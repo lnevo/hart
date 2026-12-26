@@ -344,6 +344,16 @@ class SubagentGuard(unittest.TestCase):
                 self.assertTrue(problem(command).startswith("[host-program]"), command)
         self.assertTrue(problem("P=ssh; $P pi 'rm x'").startswith("[ssh-not-read-only]"))
 
+    def test_a_value_set_after_a_leading_cd_is_read_in_later_commands(self) -> None:
+        for command, rule in (
+            ("cd /d && M=make && true; $M land PR=1", "[host-program]"),
+            ("cd /d && S=land && true; make $S PR=1", "[host-program]"),
+            ("cd /d && V=merge && true; gh pr $V 1", "[gh-write]"),
+        ):
+            with self.subTest(command=command):
+                self.assertTrue(problem(command).startswith(rule))
+        self.assertEqual(problem("cd /d && V=view && true; gh pr $V 1"), "")
+
     def test_repo_and_release_changes_block_and_other_gh_edits_pass(self) -> None:
         for command in ("gh repo edit --visibility private", "gh release edit v1"):
             with self.subTest(command=command):
