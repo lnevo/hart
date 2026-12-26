@@ -32,9 +32,10 @@ GH_FAKE = (
     f"#!{sys.executable}\nimport json, os, sys\n"
     "calls = open(os.environ['GH_CALLS'], 'a')\ncalls.write(json.dumps(sys.argv[1:]) + '\\n')\n"
     "os.system(os.environ.get('GH_MEANWHILE', ''))\n"
-    "key = sys.argv[1] + ' ' + (sys.argv[2] if sys.argv[1] != 'api' or sys.argv[2] == 'graphql' else 'repos')\n"
+    "rest = 'commits' if sys.argv[2].endswith('/commits') else 'repos'\n"
+    "key = sys.argv[1] + ' ' + (sys.argv[2] if sys.argv[1] != 'api' or sys.argv[2] == 'graphql' else rest)\n"
     "said = json.load(open(os.environ['GH_FAKE'])).get(key, '')\n"
-    "if key != 'api repos':\n    sys.exit(print(said))\n"
+    "if key not in ('api repos', 'api commits'):\n    sys.exit(print(said))\n"
     "sys.argv[-1] == '.[]' or sys.exit('this fake knows only the filter .[]')\n"
     "for record in json.loads(said):\n    print(json.dumps(record))\n"
 )
@@ -378,9 +379,18 @@ class LandCase(unittest.TestCase):
         git(self.main, "commit", "-qam", "list")
         git(self.main, "push", "-q", "origin", "HEAD:main")
         self.lands(".claude/hooks/a b.md")
-        self.lands(".claude/hooks/x.py", author={"login": "app/dependabot"})
-        bot = {"login": "app/dependabot"}
+        bot, its = {"login": "app/dependabot"}, {"sha": SHA, "author": {"login": "dependabot[bot]"}}
+        self.set(api_commits=[its])
+        self.lands(".claude/hooks/x.py", author=bot)
         self.refused(".github/workflows/check.yml", author=bot, text="risky path(s) .github/workflows/check.yml")
+        mine = {"sha": "b" * 40, "author": {"login": "me"}}
+        for name, commits in (
+            ("a person's commit", [mine, its]), ("no login", [{**mine, "author": None}, its]), ("no commit", []),
+            ("not the head", [{**its, "sha": "b" * 40}]), ("no list", "not json"),
+        ):  # fmt: skip
+            with self.subTest(name=name):
+                self.set(api_commits=commits)
+                self.refused(".claude/hooks/x.py", author=bot, text="risky path(s) .claude/hooks/x.py")
 
     def test_an_incomplete_file_list_from_github_is_refused(self) -> None:
         moved = raw("www/b.html", old="www/a.html")

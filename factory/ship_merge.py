@@ -193,11 +193,23 @@ def risky_prefixes(repo: Path) -> tuple[str, ...]:
     return tuple(prefix for prefix, _ in rows)
 
 
+def by_bot(repo: Path, pr: dict) -> bool:
+    """Whether Dependabot opened the PR and wrote every commit up to its head; no when GitHub does not say so."""
+    if (pr.get("author") or {}).get("login") not in BOTS:
+        return False
+    url = f"repos/{{owner}}/{{repo}}/pulls/{pr['number']}/commits"
+    done = gh(repo, "api", url, "--paginate", "--jq", ".[]", check=False)
+    try:
+        wrote = {c["sha"]: c["author"]["login"] for c in map(json.loads, done.stdout.splitlines())}
+    except (ValueError, KeyError, TypeError):
+        return False
+    return done.returncode == 0 and pr["headRefOid"] in wrote and set(wrote.values()) <= set(BOTS)
+
+
 def risky_among(repo: Path, pr: dict, files: list[str]) -> list[str]:
     prefixes = risky_prefixes(repo)
-    bot = (pr.get("author") or {}).get("login") in BOTS
-    return [f for f in files if f.startswith(prefixes) and not f.endswith(".md")
-            and (not bot or f.startswith(".github/"))]  # fmt: skip
+    risky = [f for f in files if f.startswith(prefixes) and not f.endswith(".md")]
+    return [f for f in risky if f.startswith(".github/")] if risky and by_bot(repo, pr) else risky
 
 
 def risky_files(repo: Path, pr: dict) -> list[str]:
