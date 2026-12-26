@@ -1,0 +1,9 @@
+kind,job
+website,portal
+website,unit-portal tiny
+ops,data-schemas
+ops,unit-hart-ops
+ops,unit-hartlib ops
+layout,data-schemas
+layout,panels-tables
+layout,repo-guide

@@ -525,6 +525,7 @@ inputs = [
   "ops/hart-ops/data/spot_usages.csv",
   "ops/hart-ops/data/sts_snapshot",
   "jmri/layouts/hart/data/schematic/preferences.json",
+  "www/data/crew.json",
 ]
 
 [[step]]

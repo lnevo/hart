@@ -1,2 +1,19 @@
 job,pattern
 unit-hosts test_operating,wiki/decisions/ADR-025-operating-flag.md
+unit-guards test_check_locos,ops/hart-ops/data/trains.csv
+unit-guards test_check_locos,ops/hart-ops/data/trains.columns.csv
+unit-guards test_ai_css_print,www/css/ai.css
+unit-guards test_passkey_sign_out,www/admin/vpn/index.html
+unit-guards test_remote_portal,www/remote/index.html
+unit-guards test_remote_portal,www/remote/jobs.json
+unit-guards test_lcos_head_rules_repo,www/library/lcos-sheets.html
+unit-guards test_ux_facts,www/briefing/index.html
+unit-guards test_static_page_share_image,www/agents/index.html
+unit-guards test_static_page_share_image,www/option/index.html
+unit-guards test_static_page_share_image,www/assets/share/behind-agents.jpg
+unit-guards test_static_page_share_image,www/option/assets/images/peninsula-plan.jpg
+unit-guards test_golden_renames,www/library/repository-guide.html
+unit-guards test_status_close_rules,wiki/projects/remote-dispatch.md
+unit-guards test_build_lcos_node_pages,docs/wiring/lcos/nodes/*.md
+unit-guards test_build_lcos_node_pages,docs/wiring/README.md
+unit-portal test_timing_cuts,wiki/projects/timings.md
