@@ -1,6 +1,6 @@
 # Who works on what and how the repo is doing: orient, inflight, capacity, housekeeping, measures.
 # The top-level Makefile includes this file and holds the shared variables (PY, sh_arg, ready_arg).
-.PHONY: jobs status-preview capacity orient inflight launch-log api-pace
+.PHONY: jobs status-preview capacity orient inflight launch-log codex-review api-pace
 
 .PHONY: housekeeping session-watch inbox-wait
 housekeeping:  ## Worktree sweep, progress prune, notes, logs and per-session context files over 30 days old deleted (age_prune.py) and merged local branches deleted (git branch -d), then the lane-row reconcile (its failure does not change the exit code) and the owner alarms (main red twice, portal stale, a worktree kept over 24 h); DRY=1 names them only. Cron runs it hourly
@@ -26,6 +26,9 @@ orient:  ## Who works on what: worktrees in progress, the Leads line, operating 
 
 launch-log:  ## The launch log (archive/history/wiki/projects/budget-controls.md, L1; ~/.cache/hart/launch-log.tsv): make launch-log POOL=plan|api|cloud|codex|grok NAME=<agent or job> [CAP=<dollars, required for api>] [BRIEF=<brief id>] records one launch; with no POOL, launches and caps by pool for the last DAYS (7)
 	@$(PY) factory/agent/launch_log.py $(if $(value POOL),add --pool $(call sh_arg,POOL) --name $(call sh_arg,NAME) --cap $(call sh_arg,CAP) --brief $(call sh_arg,BRIEF),totals $(if $(value DAYS),--days $(call sh_arg,DAYS)))
+
+codex-review:  ## One Codex review of a PR (factory/agent/codex_review.py), run it in the background, its end is the notice: make codex-review NAME=<job> PR=<n> HEAD=<sha> BRIEF=<file> [LANE=<lane brief>] [OLD=<last reviewed sha> LAST=<last review>] [CHECKED=<file>]; makes ~/.cache/hart/codex-jobs/NAME, logs the launch, runs Codex there (at most 30 minutes) and prints the path of findings.md; OLD with LAST is a second round; refuses from 70% of the Codex week
+	@$(PY) factory/agent/codex_review.py --name=$(call sh_arg,NAME) --pr=$(call sh_arg,PR) --head=$(call sh_arg,HEAD) --brief=$(call sh_arg,BRIEF) --lane=$(call sh_arg,LANE) --old=$(call sh_arg,OLD) --last=$(call sh_arg,LAST) --checked=$(call sh_arg,CHECKED)
 
 api-pace:  ## API pace guard (archive/history/wiki/projects/budget-controls.md, L4): the API balance against the target line (to the $15 reserve at Thu 12:00, then 0 by 19:00); under it hold, over it launch the first job in ~/.cache/hart/api-jobs/queue/ that is not held, has its after PRs merged and make capacity CAN=edit says go for; TICK=1 (the desk's 30-minute brief) logs one pace line in the launch log and acts; it also holds when today's spend plus the job's cap would pass today's budget; BALANCE=<dollars> [AT=<ISO local time>] sets the reading in ~/.config/hart/api-balance.toml; HOLD=<name> and RELEASE=<name> hold or release a queued job; plan pool untouched
 	@$(PY) factory/agent/api_pace.py $(if $(filter 1 yes true,$(value TICK)),--tick) $(if $(value BALANCE),--balance $(call sh_arg,BALANCE)) $(if $(value AT),--at $(call sh_arg,AT)) $(if $(value HOLD),--hold $(call sh_arg,HOLD)) $(if $(value RELEASE),--release $(call sh_arg,RELEASE))
