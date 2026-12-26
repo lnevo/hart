@@ -264,6 +264,16 @@ class Life(JobCase):
         jr.from_github([facts | {"body": "Lane: w3A of Rerail"}])
         self.assertEqual((self.one()["state"], self.one()["pr"]), ("closed", 5))
 
+    def test_a_pr_is_read_as_the_portal_reads_it(self) -> None:
+        late = (jr.now() + timedelta(hours=1)).isoformat()
+        facts = {"number": 5, "state": "CLOSED", "headRefName": "agent/claude/topic", "createdAt": late}
+        jr.start("agent/claude/topic", ("rerail", "W3"))
+        jr.from_github([facts | {"body": "Lane: rerail W2"}])
+        self.assertEqual((self.one()["state"], self.one()["pr"]), ("running", 0))
+        jr.start("", ("rerail", "W2"))
+        jr.from_github([facts | {"body": "Lane: rerail W2"}])
+        self.assertEqual(self.states(), {"rerail--w3": ("running", 0), "rerail--w2": ("closed", 5)})
+
     def test_a_second_pr_of_a_lane_gets_its_own_record(self) -> None:
         tree = self.tree(self.repo(), "topic", "agent/claude/topic")
         self.ready(tree, 8, "Lane: W3a of rerail", "agent/claude/first")

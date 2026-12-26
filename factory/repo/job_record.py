@@ -324,9 +324,19 @@ def finish(job: Job, state: str, when: datetime) -> Job:
     return job | {"state": state, "ended": when.isoformat(), "blocked_on": {}}
 
 
+def pr_lane(pr: Job) -> tuple[str, str]:
+    """The project and lane a PR's body names, for the records and the portal: its first line in either form, then any
+    line of its own."""
+    import work_state  # noqa: PLC0415  # why: the Agent hook starts a job and does not need it
+
+    body = str(pr.get("body") or "").strip()
+    first = lane_of(body.partition("\n")[0])
+    return first if all(first) else work_state.pr_lane({"body": body}) or lane_of(body)
+
+
 def names_other(pr: Job, job: Job) -> bool:
     """The PR's Lane line names another lane than the job's, so the branch does not make it the job's."""
-    lane = tuple(x.lower() for x in lane_of(pr.get("body") or ""))
+    lane = tuple(x.lower() for x in pr_lane(pr))
     return all(lane) and all(lane_key(job)) and lane != lane_key(job)
 
 
@@ -341,7 +351,7 @@ def pr_of(job: Job, prs: list[Job], held: Collection[int]) -> Job | None:
             return False
         if job["branch"]:
             return link(p["headRefName"]) == link(job["branch"]) and not names_other(p, job)
-        lane = tuple(x.lower() for x in lane_of(p.get("body") or ""))
+        lane = tuple(x.lower() for x in pr_lane(p))
         return all(lane) and lane == lane_key(job)
 
     return max((p for p in prs if same(p)), key=lambda p: p["number"], default=None)

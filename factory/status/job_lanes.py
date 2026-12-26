@@ -23,7 +23,7 @@ from lane_table import lane_states, lane_whats, multi_id, state_kind
 import session_registry
 import unowned
 from work_model import DAYS, Lane, Project
-from work_projects import ProjectBuilder, lane_of
+from work_projects import ProjectBuilder
 
 OTHER = "Other"
 GOAL = "Jobs and PRs that name no project page."
@@ -75,7 +75,7 @@ def grouped(rows: list[Job], prs: list[Pr], known: Collection[str]) -> dict[Key,
     out: dict[Key, Group] = {}
     holder: dict[int, Key] = {}
     on_branch: dict[str, list[tuple[Key, Job]]] = {}
-    named = {p["number"]: None if fork(p) else lane_of({**p, "state": "OPEN"}) for p in prs}
+    named = {p["number"]: ("", "") if fork(p) else job_record.pr_lane(p) for p in prs}
     spelled = {p.casefold(): p for p in [*(j["project"] for j in rows if j["project"]), *known]}
 
     def key_of(named_lane: Key, loose: str) -> tuple[Key, str]:
@@ -95,13 +95,14 @@ def grouped(rows: list[Job], prs: list[Pr], known: Collection[str]) -> dict[Key,
         number, branch = pr["number"], str(pr.get("headRefName") or "")
         if branch.startswith(close_rules.DEPENDABOT_BRANCH):
             continue
-        loose = f"#{number}" if fork(pr) or not branch else link(branch)
-        key, name = key_of(named[number] or ("", ""), loose)
+        alone = f"pr {number}"  # why: no branch name holds a space
+        loose = alone if fork(pr) or not branch else link(branch)
+        key, name = key_of(named[number], loose)
         if pr["state"] == "CLOSED" and key not in out:
             key, name = (unowned.ID, loose), ""  # why: a closed PR alone does not start a page row
         if key[0] == unowned.ID and not fork(pr) and loose in on_branch:
             its = (k for k, j in on_branch[loose] if in_time(pr, j) and not job_record.names_other(pr, j))
-            key = next(its, (unowned.ID, f"#{number}"))
+            key = next(its, (unowned.ID, alone))
         key = holder.get(number, key)
         out.setdefault(key, Group(name)).prs.append(pr)
     return out
@@ -123,8 +124,10 @@ def fill(ln: Lane, group: Group, jobs: Jobs, now: datetime) -> bool:
         ln.status, ln.blocker = "blocked", job["blocked_on"].get("why") or job["blocked_on"]["kind"]
     elif in_review or job:
         ln.status = "review" if in_review else "running"
+        # why: a job that names no session does not know whether the lane is alive, when another job does
+        told = [j for j in still if j["who"].get("session")] or still
         # why: the lane's open PR may be on another branch, and one live job of several keeps the lane alive
-        found = [condition(j | {"pr": j["pr"] or int(in_review)}, jobs.live, jobs.places, now) for j in still]
+        found = [condition(j | {"pr": j["pr"] or int(in_review)}, jobs.live, jobs.places, now) for j in told]
         ln.blocker = "" if "" in found or not found else found[-1]
     else:
         ln.status = "merged" if "merged" in {str(x["state"]).lower() for x in group.jobs + group.prs} else "done"

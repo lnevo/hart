@@ -189,6 +189,13 @@ class FromRecords(unittest.TestCase):
             with self.subTest(want=want):
                 self.assertEqual(lanes(built(jobs, [pr(5)]))["W3"]["blocker"], want)
 
+    def test_a_job_that_names_no_session_does_not_speak_for_the_lane(self) -> None:
+        unknown = job("a", "W3", pr=5, state="review", who={})
+        dead = job("b", "W3", pr=6, state="review", started=at(10))
+        for jobs, want in (([unknown, dead], "no lander"), ([unknown], "")):
+            with self.subTest(want=want):
+                self.assertEqual(lanes(built(jobs, [pr(5)], live=()))["W3"]["blocker"], want)
+
     def test_old_work_shows_only_when_it_ended_in_the_window(self) -> None:
         old = (NOW - timedelta(days=work.DAYS + 1)).isoformat()
         mine = job("a", "W3", pr=5, state="review", started=old, updated=old)
@@ -223,6 +230,23 @@ class WhosePr(unittest.TestCase):
     def test_an_old_pr_and_a_new_job_on_its_branch_are_two_rows_in_other(self) -> None:
         got = lanes(built([job("a")], [pr(6, headRefName="a", createdAt=at(7))]), "unowned")
         self.assertEqual({k: (v["status"], v["eta"], v["prs"]) for k, v in got.items()}, {"U-a": ("running", "12:30", []), "U-6": ("review", "", [6])})  # fmt: skip
+
+    def test_every_form_of_the_lane_line_keeps_a_pr_off_another_lanes_branch(self) -> None:
+        mine = [job("a", "W3", pr=5, state="review")]
+        for line in ("Lane: rerail W2", "Lane: W2 of rerail, the checks", "Lane: W2 (part 1) of rerail"):
+            with self.subTest(line=line):
+                closed = pr(6, "CLOSED", headRefName="a", body=line)
+                self.assertEqual(lanes(built(mine, [pr(5), closed]))["W3"]["prs"], [5])
+                self.assertEqual(lanes(built([job("a", "W3")], [closed]))["W3"]["status"], "running")
+
+    def test_a_lane_line_finds_its_project_whatever_the_capitals(self) -> None:
+        got = lanes(built([job("a", "W3")], [pr(5, body="Lane: W3 of Rerail")]))
+        self.assertEqual((got["W3"]["status"], got["W3"]["prs"]), ("review", [5]))
+
+    def test_an_old_prs_row_is_no_branch_of_that_name(self) -> None:
+        jobs = [job("a", "W3"), job("x", branch="agent/claude/#6")]
+        got = lanes(built(jobs, [pr(6, headRefName="a", createdAt=at(7))]), "unowned")
+        self.assertEqual({k: (v["eta"], v["prs"]) for k, v in got.items()}, {"U-6": ("", [6]), "U-#6": ("12:30", [])})
 
     def test_a_project_name_with_and_without_a_capital_is_one_project(self) -> None:
         data = built([job("a", "W3", project="Rerail")], [pr(5, lane="W3")])
