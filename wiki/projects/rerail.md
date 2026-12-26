@@ -124,7 +124,7 @@ Rows are in execution order.
 | W9b | API hold from real spend; Grok meter fixed; Codex launch path | Running: the API hold and `make codex-review` done; the Grok meter is on trial as a login job (D1226-6bcb) | #3273, #3307 | Cloud Engineer 2, then tool-fixer |
 | W10a | Each section of the factory code read for what can be simpler or used twice (read-only); every section is read again after wave 9 | Running: first reads and second looks done for `factory/agent/`, the `ship` files, `factory/repo/` with `factory/mk/`, `factory/audit/`, `factory/ci/`, `factory/pipeline/` and the hooks; `factory/status/` waits for #3318; every section is read again after wave 9 | | crew, Cloud Engineers |
 | W10b | One check over all sections for code and methods they can share (read-only), including what both page sets can share | Running: first reads and both second looks are in; W10c-11, -12, -13 and -15 are built from them. Left: an Eastern-time test helper (`new_york` in `host_case.py`) after #3318; the reader, atomic text, "at" parsers and `owed.py` items after #3315 and #3318. The `.mk` flag macro and the other small items are dropped. `factory/status/` and the hooks are out for now | | Cloud Engineers 3 and 1 |
-| W10c | Fix lanes from the checked findings of W10a and W10b, one PR per section | Running: W10c-2 to W10c-15 done; W10c-1 dropped; the rest waits for W10a and W10b | #3313 | by section |
+| W10c | Fix lanes from the checked findings of W10a and W10b, one PR per section | Running: W10c-2 to W10c-19 done, W10c-20 running; W10c-1 dropped; the rest waits for W10a and W10b | #3313 | by section |
 | W10c-3 | The command guards read more ways of writing a git or Python command (high review; the owner's yes: D1226-58cc) | Done | #3337 | process-engineer |
 | W10c-4 | `factory/pipeline/` loses what nothing uses; no check changes what it does | Done | #3344 | Cloud Engineer 3 |
 | W10c-5 | Session and notice hooks lose what nothing uses; the bulletin board goes | Done | #3345 | Cloud Engineer 3 |
@@ -138,6 +138,11 @@ Rows are in execution order.
 | W10c-12 | The ship tests share one setup | Done | #3353 | |
 | W10c-13 | Three repo checks run git through one shared helper | Done | #3352 | Cloud Engineer 3 |
 | W10c-15 | The tests share one module loader | Done | #3354 | |
+| W10c-16 | No unlanded-PR alarm while a lane's ETA is ahead; the triage give-up text says when the process list was unreadable | Done | #3361 | Cloud Engineer 1 |
+| W10c-17 | `make land` checks its Python first; a warning's words and two lock tests (high review) | Done | #3362 | Cloud Engineer 2 |
+| W10c-18 | Small fixes in the repo tools | Done | #3363 | Cloud Engineer 3 |
+| W10c-19 | The golden engine list names every file it uses (high review) | Done | #3364 | Cloud Engineer 1 |
+| W10c-20 | The golden contract names the rulings files (high review) | Running | | Cloud Engineer 2 |
 | W10d | What belongs in housekeeping moves into W4d's named jobs | Running: W10d-1 to W10d-4 done | | tool-fixer |
 | W10d-1 | Housekeeping deletes a held worktree 30 days after it was moved (high review) | Done | #3328 | process-engineer |
 | W10d-2 | `make codex-review` keeps a report given as Codex's last message; `make answer-status` shows a decision recorded in chat | Done | #3330 | Cloud Engineer 2 |
@@ -556,29 +561,21 @@ Ordered by the owner on 2026-12-26.
   3. Done in W10d-2 (#3330): `make answer-status` says "recorded in chat" and gives the words, where it printed "none".
 - W10d: after W4d. Timed or repeated upkeep that still runs elsewhere (session start, `make` targets, the landing sweep) moves into the named jobs where that is safe. What must happen at its own moment stays, with the reason.
 - For W10c, found on 2026-12-26: `make land` runs the review gate of the checkout it is started in, so an old checkout can land a PR without it (#3270 did). Done in W10c-2 (#3313): the gate runs from one fetched commit of `origin/main`. A checkout from before that keeps its old gate, so land from the main checkout.
-- For W10c, found on 2026-12-26: nothing runs `tools/signal_twin/twin_warning.py` since the old `make ready` left on 2026-12-24. Call it again from `make ready` or remove it with its test.
 - For W10c, found on 2026-12-26: two small fixes, in `age_prune.py` and `progress_keep.py`. They were W10c-1, which is dropped: `progress_keep.py` went in W10c-6 (#3346), and `age_prune.py` is in W10d-3 (#3341).
 - For W10d, found on 2026-12-26: old notes and drafts in `.claude/progress`, old folders in `~/.cache/hart/codex-jobs` and old review worktrees in the Mac's temporary folder had no cleaner. W10d-4 (#3343) covers the worktrees; W10d-3 (#3341) the notes and job folders.
-- For W10c, found on 2026-12-26: `make land` does not run `py_guard`, the check for the right Python, though the `Makefile` says it does.
 - For W10c, left by W10c-3 on 2026-12-26: points 6, 7 and 8 of its review and the known limits it lists. The detail is in the lead's private notes. Each fix takes a high review. The order (D1226-58cc):
   1. Point 8 and the known limits that touch the layout-command guard. If W10c is more than a day away, these become a small lane of their own.
   2. Point 6.
   3. The other known limits.
   4. Point 7, which is too strict and does no harm.
-- For W10c, found on 2026-12-26: `unlanded()` in `factory/agent/pr_unlanded.py` reads neither the draft mark nor an ETA, so the owner is alarmed about PRs that are held on purpose. It should skip a PR whose lane's ETA is still ahead.
+- For W10c, after #3318: `orient.py` on Python 3.9 still stops on `datetime.UTC` in `factory/status/` and `hartlib`.
 - For W10c, found on 2026-12-26: the `plan` job and its hand-off take about 20 s of each check, two waits for a machine included.
 - For W10c, found on 2026-12-26: two comments are not exact. `checks.toml` says "on every host" for a check that reads the one `Operations.xml` that is deployed, and `lane.js` names the rule `make-target` where it is `host-program`.
 - W10c-4 starts before the second read of `factory/pipeline/` (the Dispatcher's go): its findings were checked one by one. The second read after wave 9 stays.
 - For W10c, small, later:
-  - One `report()`-level test for the four `orient_deploy` calls in `orient.py`.
-  - The docs-index check still says "docs/INDEX.md builds".
   - `_by_path` in `changed_kind.py` is used by two tests only.
   - The comment at `check.yml` line 66 is stale.
-  - The give-up text of `triage.py` (in `triage_gate.py`) says "capacity ceiling" also when the process list could not be read.
-  - The `ux_changed.py` warning in `factory/ship.py` says "GitHub's check will fail too", which is not so.
-  - #3341 dropped two test assertions: a bad time during an action, and the wrong checkout in `test_housekeeping`.
   - `ARCHIVE` in `age_prune.py` has only the test as a user.
-  - From #3351: add a test where the second idle-time read gives None, so the lock stays held (the code is right). The second read is a plain "not equal", and no test covers a time that goes backwards.
 - For W10c, later, from #3348 (the Superintendent's conditions):
   - The push stop's message names the way out of limit A: run the push as its own command.
   - The private-name stop's message names limit B: an option's value that is also a local file name is read as a file. The way out is another description or file name.
@@ -608,7 +605,8 @@ Ordered by the owner on 2026-12-26.
 
 **One list for the owner at the close-out:**
 
-- `ux_changed.py`, the early website warning in `make ready` (about 400 code lines and 240 test lines): keep or drop? Its line "GitHub's check will fail too" is wrong either way.
+- `ux_changed.py`, the early website warning in `make ready` (about 400 code lines and 240 test lines): keep or drop?
+- `tools/signal_twin/twin_warning.py`, which `make ready` has not run since 2026-12-24: remove it with its test (the lead's pick) or call it again from `make ready`?
 - `make cost` and `make snapshot`: no user but a hand. Keep or drop?
 - Agent list part 1: item 1 (stored after-merge steps; the file does not exist on the Mac) and item 3 (`decisions.py` pull, answers, `--block`).
 - `www/admin/orgchart.html` still gives the General Manager and Chief Dispatcher "Bulletins".
