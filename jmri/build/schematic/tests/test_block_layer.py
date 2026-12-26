@@ -187,6 +187,17 @@ class OnTheDrawing(RepoReadOnly, unittest.TestCase):
             self.assertNotIn(name, lay.tracks)
         self.assertIn("Track 127-131 1", lay.tracks)  # 73.6 cm: over LINK_CM, a block of its own
 
+    def test_a_mast_at_a_links_end_puts_the_boundary_at_the_mast(self):
+        ends = {"125": "OS Switch 125", "129": "OS Switch 129"}
+        t = {"name": "Track 125-129"}
+        bad = []
+        self.assertEqual(BL.masted_block(t, ends, {}, BL.Problems(2, "x.csv", bad))[0], "OS Switch 125")
+        block, why = BL.masted_block(t, ends, {"125": "126RB"}, BL.Problems(2, "x.csv", bad))
+        self.assertEqual(block, "OS Switch 129")
+        self.assertIn("Mast 126RB", why)
+        self.assertEqual(BL.masted_block(t, ends, {"129": "130L"}, BL.Problems(2, "x.csv", bad))[0], "OS Switch 125")
+        self.assertEqual(bad, [])
+
     def test_a_link_with_a_mast_facing_it_at_both_ends_stops(self):
         bad = []
         got = BL.masted_block(
@@ -214,6 +225,12 @@ class OnTheDrawing(RepoReadOnly, unittest.TestCase):
         finally:
             self.posts = None
         self.assertIn("Track 125-129", lay.parts)
+
+    def test_a_link_drawn_to_a_connector_takes_the_os_block_at_its_end_on_the_band(self):
+        # {end switch: its OS block on the link's band, None for a switch across a connector}
+        self.assertEqual(BL.link_block({"121": None, "127": "OS Switch 127"}), "OS Switch 127")
+        self.assertEqual(BL.link_block({"121": "OS Switch 121", "127": "OS Switch 127"}), "OS Switch 121")
+        self.assertIsNone(BL.link_block({"121": None, "127": None}))
 
     # ---------------------------------------------------------------- the stops
 
