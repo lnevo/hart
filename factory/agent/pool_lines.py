@@ -26,7 +26,6 @@ if TYPE_CHECKING:
     from capacity import Remote, Snapshot
 
 FRESH = headquarters.CURSOR_FRESH
-JOBS = "Documents/Railroad org/jobs"
 # why: what a missing, damaged or locked source raises; that pool then says so and the others still print
 UNREADABLE = (OSError, ValueError, LookupError, TypeError, AttributeError, ArithmeticError, RuntimeError)
 UNREADABLE += (subprocess.SubprocessError,)
@@ -105,7 +104,7 @@ def _metered(pool: dict[str, int | float], at: float | None, now: datetime) -> P
 
 def codex(now: datetime) -> Pool:
     folder = _env_path("HART_CODEX_DIR", ".codex/sessions")
-    usage = _env_path("HART_CODEX_USAGE", f"{JOBS}/codex-usage/usage.json")
+    usage = headquarters.usage_file("HART_CODEX_USAGE", "codex.json")
     found = [r for r in (headquarters._session_reading(folder), headquarters._owner_reading(usage, now)) if r]
     if not found:
         return Pool("no reading", "no Codex session log or usage file with a weekly limit in it")
@@ -117,7 +116,7 @@ def codex(now: datetime) -> Pool:
 
 
 def grok(now: datetime) -> Pool:
-    usage = _env_path("HART_CURSOR_USAGE", f"{JOBS}/cursor-usage/usage.json")
+    usage = headquarters.usage_file("HART_CURSOR_USAGE", "cursor.json")
     if not usage.is_file():
         return Pool("no reading", "no usage file from the Grok meter")
     at = headquarters._stamp(json.loads(usage.read_text(encoding="utf-8"))["checked_at"])
