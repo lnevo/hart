@@ -31,7 +31,7 @@ import ship_plan  # noqa: E402
 import ship_rows  # noqa: E402
 import ship_tests  # noqa: E402
 import ship_tidy  # noqa: E402
-from ship_base import PY, ShipError, gh, git, paths, run, say  # noqa: E402,F401
+from ship_base import PY, ShipError, gh, git, paths, run, say  # noqa: E402
 
 HOPS_PY = "ops/hart-ops/.venv/bin/python"  # check.sh's {python}: pypdf for the PDFs is in this venv only
 BRANCH = re.compile(r"agent/claude/[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*")
@@ -706,9 +706,10 @@ def main(argv: list[str] | None = None) -> int:
                 setattr(args, k, re.sub(r"\\([\\n])", lambda m: "\n" if m.group(1) == "n" else "\\", v))
     try:
         if args.cmd == "wt":
+            lane = job_record.plain_lane(args.project, args.lane)
             with ship_rows.wt_row(args.topic):
                 path = make_worktree(args.topic, args.agent)
-            job_record.start(f"agent/{args.agent}/{args.topic}", (args.project, args.lane), args.what or args.topic)
+            job_record.start(f"agent/{args.agent}/{args.topic}", lane, args.what or args.topic)
             say(str(path))
         elif args.cmd in ("rm", "sweep", "submodules"):
             tidy(args)
@@ -716,7 +717,7 @@ def main(argv: list[str] | None = None) -> int:
             ready(Path.cwd(), args)
         else:
             return ship_names.command(args) if args.cmd == "refuse" else merge_command(args)
-    except ShipError as exc:
+    except (ShipError, job_record.JobError) as exc:
         print(f"make {args.cmd}: {exc}", file=sys.stderr)
         return 1
     return 0
