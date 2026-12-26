@@ -165,6 +165,23 @@ class Report(unittest.TestCase):
         (line,) = HOOK.report(HOOK.Lines(["waiting /w/c (agent/claude/c): locked"], []), HOOK.Lines([], []), log)
         self.assertIn("removed 0, kept 1", line)
 
+    def test_a_removed_line_that_says_more_shows_the_summary(self) -> None:
+        for more in (
+            "removed a; unpushed commits saved as refs/rescue/a",
+            "removed /w/a (agent/claude/a, PR merged; its changes are saved to refs/rescue/a and /p/a.patch)",
+            "removed a; branch agent/claude/a kept: it moved to 0123456789ab",
+        ):
+            with self.subTest(more):
+                log = self.log()
+                (line,) = HOOK.report(HOOK.Lines(["removed b", more], []), HOOK.Lines([], []), log)
+                self.assertTrue(line.endswith(f"removed 2, kept 0; details: {log}"), line)
+
+    def test_a_log_that_was_not_written_shows_the_summary(self) -> None:
+        log = self.log()
+        log.mkdir(parents=True)
+        (line,) = HOOK.report(HOOK.Lines(["removed a"], []), HOOK.Lines([], []), log)
+        self.assertIn("removed 1, kept 0; details not saved (", line)
+
 
 class PruneLines(unittest.TestCase):
     def run_prune(self, body: str) -> Any:  # a HOOK.Lines; HOOK is loaded by path, so mypy cannot name it
