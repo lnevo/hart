@@ -12,7 +12,7 @@ Pillow==13.0.0
 
 # iTerm2 Python API: factory/agent/iterm_cells.py reads text style for make clear-session
 iterm2==2.33
-protobuf==7.37.0
+protobuf==7.37.1
 websockets==17.4
 
 # MQTT train simulator (tools/mqtt-mimic)
@@ -20,25 +20,25 @@ paho-mqtt==2.2.0
 
 # Benchwork drawings and helix parts. trimesh needs earcut, scipy, rtree and
 # networkx at run time even though no script imports them.
-reportlab==5.1.3
+reportlab==5.2.0
 shapely==2.2.0
 numpy==2.5.5
-trimesh==5.2.2
+trimesh==5.2.6
 matplotlib==3.11.2
 manifold3d==4.0.0
 mapbox_earcut==2.1.0
 scipy==1.18.1
 rtree==1.4.1
 networkx==3.7
-PyMuPDF==2.2
-pypdf==7.3.1
+PyMuPDF==2.3
+pypdf==7.4.2
 
 # Website helix page
 Markdown==3.11.4
 
 # ruff lint and format (ruff.toml): factory/audit/check_ruff.py in factory/check.sh.
 # CI and tools/hosts/win_run.sh install this exact pin.
-ruff==0.17.6
+ruff==0.17.8
 
 # Type checks: factory/audit/check_mypy.py (settings in mypy.ini, per-file counts against the base commit).
-mypy==2.4.1
+mypy==2.5.0
