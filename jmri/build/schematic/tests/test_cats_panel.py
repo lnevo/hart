@@ -373,6 +373,19 @@ class TestDeskErrors(unittest.TestCase):
 
         self.assertIsInstance(caught.exception, HartlibError)
 
+    def test_a_rewritten_master_is_read_again(self):
+        import tempfile
+
+        import cats_panel_naming as cp
+
+        with tempfile.TemporaryDirectory() as tmp:
+            field = Path(tmp) / devices.FIELD_FILE
+            field.write_text("a\n", encoding="utf-8")
+            before = cp._master_state(field)
+            self.assertEqual(before, cp._master_state(field))
+            field.write_text("a,b\n", encoding="utf-8")
+            self.assertNotEqual(before, cp._master_state(field))
+
     def test_same_size_and_time_new_content_is_read_again_and_only_the_latest_is_kept(self):
         import os
         import tempfile

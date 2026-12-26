@@ -81,6 +81,9 @@ class CsvText(unittest.TestCase):
                 bsm.csv_text(row, ("cp",), level_masts.PATH), "cp\nst:barn;Roundhouse\n"
             )  # the repo has no Roundhouse
 
+    def test_the_rule_error_is_device_map_masts(self):
+        self.assertIs(bsm.RuleError, dmm.RuleError)
+
 
 class Cli(unittest.TestCase):
     """main() on temporary files (build() stubbed): --check and --show write nothing; a rule error is exit 2."""
@@ -252,6 +255,11 @@ class CommittedData(RepoReadOnly, unittest.TestCase):
                 self.assertEqual(r["system_name"].startswith("IF$vsm:"), r["mast"] in virtual, r["mast"])
         kinds = {m["mast"]: m["signal_kind"] for m in self.gen + self.virtual}
         self.assertEqual({r["mast"]: level_masts.signal_kind(r) for r in mine}, kinds)
+
+    def test_no_hand_kept_virtual_files_are_left(self):
+        """The helix-foot masts were the last hand-kept ones (2026-11-20): the files that held them are gone."""
+        self.assertFalse((bsm.DATA / "staging_masts_virtual.csv").exists())
+        self.assertFalse((bsm.DATA / "staging_signals_virtual.csv").exists())
 
     def test_the_masters_staging_masts_are_the_rules(self):
         """build() stops when build_device_map.py's rows are not the rule's now (current)."""

@@ -124,6 +124,10 @@ class EveryLevelBeans(unittest.TestCase):
                 self.assertTrue(want, name)
                 self.assertEqual(want, got, diff(want, got))
 
+    def test_base_makes_the_fixtures_main_and_upper_beans(self) -> None:
+        got = golden_lines(self.base)
+        self.assertEqual(read_fixture(), got, diff(read_fixture(), got))
+
     def test_master_beans_makes_every_levels_beans(self) -> None:
         """No level is left to another process (GENERATED_LEVELS went in step 11): every main and upper row's names
         are among master_beans' beans."""
@@ -161,6 +165,20 @@ class MainUpperBeans(unittest.TestCase):
             got,
             f"main and upper beans changed; if the PR means it, run {WRITE}\n" + diff(self.golden, got),
         )
+
+    def test_the_fixture_holds_every_kind(self) -> None:
+        kinds = Counter(line.split("\t", 1)[0] for line in self.golden)
+        for kind in (
+            "turnouts InternalTurnoutManagerXml",
+            "sensors InternalSensorManagerXml",
+            "blocks BlockManagerXml",
+            "layoutblocks LayoutBlockManagerXml",
+            "signalheads AbstractSignalHeadManagerXml",
+            "signalmasts DefaultSignalMastManagerXml",
+            "LogixNGs DefaultLogixNGManagerXml",
+            "detector",
+        ):
+            self.assertIn(kind, kinds)
 
     def test_every_main_and_upper_row_has_its_beans_and_every_bean_its_row(self) -> None:
         """The row-to-bean map: a switch one internal turnout, its LCC alias and feedback rows

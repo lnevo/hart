@@ -30,6 +30,9 @@ STEPS = {s.name: tuple(o.path for o in s.outputs) for s in MANIFEST.panel_steps(
 
 
 class DeclarationTest(unittest.TestCase):
+    def test_every_step_is_declared_and_only_steps(self) -> None:
+        self.assertEqual([n for k, n, _ in LINES if k == "step"], list(STEPS))
+
     def test_the_steps_run_in_the_order_the_pipeline_needs(self) -> None:
         order = [n for _, n, _ in LINES]
         for before, after in [

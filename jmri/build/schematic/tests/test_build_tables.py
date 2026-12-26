@@ -210,6 +210,11 @@ class Skipped(unittest.TestCase):
 class ReviewFlagRetired(unittest.TestCase):
     """--review skipped the staging fingerprint, retired with the staging guard."""
 
+    def test_review_is_no_option(self):
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as stop:
+            bt.main(["--review"])
+        self.assertEqual(stop.exception.code, 2)
+
     def test_the_discovery_wrapper_passes_no_review(self):
         """build_tables.py has no --review any more; HART_TABLES_REVIEW only lets the wrapper skip its own approval
         check (check_approved.py le-panel), never passed to build_tables.py.

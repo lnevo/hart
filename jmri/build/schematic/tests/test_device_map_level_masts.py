@@ -219,6 +219,11 @@ class VirtualMemory(unittest.TestCase):
         with self.assertRaisesRegex(MapError, "the rule no longer places Mast 4LA: add each to"):
             mast_plan.virtual_system_names(["Bumper W-1"], 1, {"Mast 4LA": "IF$vsm:basic:one-low($1001)"}, {})
 
+    def test_master_virtual_names_are_records(self):
+        old = rec.OldVirtual("Mast 208R", self.OLD)
+        self.assertEqual((old.user, old.system), ("Mast 208R", self.OLD))
+        self.assertEqual(lm.virtual_memory([], {"mast:block:x:east": old}), {2: {"Mast 208R": self.OLD}})
+
 
 class OwnerName(unittest.TestCase):
     """owner_name: every level's rule for the owner's mast name (device_map_masts.owner_names uses it too)."""

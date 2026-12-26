@@ -14,6 +14,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import tomllib
 import unittest
 from collections.abc import Mapping
 from pathlib import Path
@@ -111,6 +112,27 @@ class Manifest(unittest.TestCase):
         with self.assertRaisesRegex(M.ManifestError, pattern):
             parse(*entries, where=where)
 
+    def test_the_repo_manifest_loads_against_git_and_alone(self):
+        full = M.load_panels()
+        self.assertEqual(full, M.panel_steps())
+        self.assertEqual(len(full), 16)
+        self.assertEqual(full[0].name, "hands")
+        self.assertEqual(full[-1].name, "approved-live")
+
+    def test_the_masts_step_only_reads_the_device_master(self):
+        # build_masts.py writes masts.csv alone (hartlib.layout.devices.WRITERS)
+        from hartlib.layout import devices
+
+        masts = next(s for s in M.panel_steps() if s.name == "masts")
+        self.assertEqual([o.path for o in masts.outputs], ["jmri/layouts/hart/data/schematic/masts.csv"])
+        writers = [
+            s.name
+            for s in M.panel_steps()
+            if f"jmri/layouts/hart/data/{devices.MASTER_FILE}" in [o.path for o in s.outputs]
+        ]
+        self.assertEqual(writers, ["device-map", "panel-items"])
+        self.assertNotIn("build_masts.py", devices.WRITERS)
+
     def test_no_step_and_bad_fields(self):
         with self.assertRaisesRegex(M.ManifestError, r"t.toml: no \[\[step\]\] in it"):
             M.parse_panels({}, "t.toml", None)
@@ -131,6 +153,11 @@ class Manifest(unittest.TestCase):
         self.assertRefused(
             [entry(outputs=[{"path": "a.csv", "written_later": ["b"]}])], r"outputs: .*written_later not allowed here"
         )
+
+    def test_the_map_box_fields_are_gone(self):
+        for gone in ("box", "domain", "label", "desc"):
+            self.assertRefused([entry(**{gone: "x"})], rf"step 'a': {gone}: not a field")
+        self.assertRefused([entry(inputs=[{"path": "d/f.csv", "label": "x"}])], r"inputs: .*label not allowed here")
 
     def test_a_writer_comes_before_its_readers(self):
         parse(entry(name="w", outputs=["d/f.csv"]), entry(name="r", inputs=["d/f.csv"]))
@@ -202,6 +229,13 @@ class Manifest(unittest.TestCase):
                     self.assertIn("bad.toml: step 'a': cmd: missing", err.getvalue())
                     self.assertNotIn("Traceback", err.getvalue())
 
+    def test_the_file_is_toml_with_its_header_naming_every_field(self):
+        text = M.PANELS.read_text(encoding="utf-8")
+        tomllib.loads(text)
+        header = text.split("\n[[step]]")[0]
+        for key in M.PANEL_FIELDS:
+            self.assertRegex(header, rf"(?m)^#   (?:\w+, )*{key}\b", key)
+
     def test_the_wiki_table_lists_the_steps_in_the_same_order(self):
         rows = re.findall(r"^\| ([a-z][a-z-]+) \| `([^`]+)` \|", WIKI.read_text(encoding="utf-8"), re.M)
         self.assertEqual(rows, [(name, cmd.rsplit("/", 1)[-1]) for name, cmd, _check, _only in STEPS])
@@ -268,6 +302,10 @@ class DryRun(unittest.TestCase):
         self.assertEqual(len(ran), NAMES.index("sml-current") + 1)
         self.assertIn("stopped: sml-current only checks and it failed; later steps read the files it checks", out)
         self.assertNotIn("writes", out)
+
+    def test_an_unknown_argument_is_refused(self):
+        code, out, ran = self.run_script("--chek")
+        self.assertEqual((code, ran), (2, []), out)
 
     def test_a_manifest_that_fails_lists_nothing_or_prints_junk_stops_before_any_step(self):
         for stub, said in (
