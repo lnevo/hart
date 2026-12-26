@@ -651,11 +651,14 @@ def merge_parsers(sub) -> None:
     sm.add_argument("--keep", action="append", default=[])
     for name in ("land", "land-wait"):
         sub.add_parser(name, usage=f"make {name} PR=N").add_argument("--pr", type=int, required=True)
+    sub.add_parser("risky", usage="factory/ship.py risky --pr N").add_argument("--pr", type=int, required=True)
 
 
 def merge_command(args: argparse.Namespace) -> int:
     if args.cmd == "sync-main":
         return sync_main(Path.cwd(), args.pr, args.resume, args.abort, tuple(args.keep))
+    if args.cmd == "risky":
+        return ship_merge.print_risky(Path.cwd(), args.pr)
     wait = args.cmd.endswith("-wait")
     return (ship_merge.land_wait if wait else ship_merge.land)(Path.cwd(), args.pr)
 

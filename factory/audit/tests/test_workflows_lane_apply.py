@@ -12,7 +12,7 @@ NEW = "b" * 40
 FILES = ["data/x.csv"]
 LANE = {"id": "D-L3", "title": "t", "brief": "Apply the owner's decisions to data/x.csv.", "agentType": "data-keeper"}
 BRANCH = "agent/claude/d-l3"
-APPLY = {**LANE, "pr": 7, "head": OLD, "files": FILES, "apply": True, "branch": BRANCH}
+APPLY = {**LANE, "pr": 7, "head": OLD, "files": FILES, "apply": True, "branch": BRANCH, "risky": False}
 FINDING = {"file": "data/x.csv", "line": 2, "severity": "important", "summary": "bad", "scenario": "s"}
 
 
