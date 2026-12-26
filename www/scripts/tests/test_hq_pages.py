@@ -55,7 +55,8 @@ class HeadquartersPages(unittest.TestCase):
     def test_leak_check_allows_only_the_withdrawn_rule_phrase(self) -> None:
         self.assertIsNone(LEAK_PATTERNS.search("it counts like localhost."))
         self.assertIsNotNone(LEAK_PATTERNS.search("open http://localhost:8080/"))
-        self.assertIn("it counts like localhost.", (WWW / "admin/rules/index.html").read_text(encoding="utf-8"))
+        withdrawn = (ROOT / "archive/rulings-withdrawn.toml").read_text(encoding="utf-8")
+        self.assertIn("it counts like localhost.", withdrawn)
 
     def test_pages_sit_on_the_department_paths(self) -> None:
         for rel in PAGES:

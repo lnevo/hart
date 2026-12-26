@@ -41,6 +41,7 @@ hartlib.root.use("www/scripts")
 import build_tables_browser  # noqa: E402
 import repo_guide_page  # noqa: E402
 import jmri_additions_page  # noqa: E402
+import agents_page  # noqa: E402
 import page_facts  # noqa: E402
 import portal_common  # noqa: E402
 import portal_nojs  # noqa: E402
@@ -273,6 +274,15 @@ def _leaks_in(suffix: str):
     return scan
 
 
+def _fill_agents_page(dest_root: Path) -> None:
+    # why: the committed page holds no counts, so a count that cannot be read stops the build
+    if (dest_root / agents_page.PAGE_REL).is_file():
+        try:
+            agents_page.write(dest_root)
+        except agents_page.PageError as exc:
+            raise PortalBuildError(str(exc)) from exc
+
+
 def _refresh_tables_page(dest_root: Path) -> None:
     """Fill the tables file page from tables.xml (its browser data is a built page, _build_pages), and fill the
     repository guide's lists and counts from the checkout, so the published copies always describe
@@ -282,6 +292,7 @@ def _refresh_tables_page(dest_root: Path) -> None:
             build_tables_browser.write_page(dest_root)
         except build_tables_browser.BrowserDataError as exc:  # the page and tables.xml disagree: stop the build
             raise PortalBuildError(str(exc)) from exc
+    _fill_agents_page(dest_root)
     if (dest_root / repo_guide_page.PAGE_REL).is_file():
         # A repo change the guide does not describe yet must not stop a website deploy: keep the committed page and
         # say why. factory/check.sh (repo-guide) fails on the same thing, so it is fixed before the next merge.
@@ -487,6 +498,7 @@ def _prepare_pages(args: argparse.Namespace) -> int:
         # why: what they change; the marks are the late photo stage's own tests for a page it rewrites
         print(f"--pages: {', '.join(grid)} shows a picture, video or card grid; build the whole site", file=sys.stderr)
         return 3
+    _fill_agents_page(dest)
     _strip_local_only_pages(dest)
     portal_nojs.nojs_stage(dest)
     _add_head_tags(dest)
