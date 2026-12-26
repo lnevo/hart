@@ -187,5 +187,6 @@ def build_projects(
 def other(p: Project) -> None:
     busy = any(ln.status in unowned.OPEN for ln in p.lanes)
     p.title, p.page, p.goal, p.wave, p.status = OTHER, "", GOAL, unowned.ID, "running" if busy else "done"
+    p.eta, p.eta_at = "", ""
     p.started = min((ln.started for ln in p.lanes if ln.started), default="")
     p.ended = "" if busy else unowned.latest(ln.updated for ln in p.lanes)

@@ -162,6 +162,12 @@ class FromGithub(unittest.TestCase):
         self.assertEqual({p["title"] for p in data["projects"] if p["wave"] == "unowned"}, {"Other"})
         self.assertIn("dependabot", {p["wave"] for p in data["projects"]})
 
+    def test_other_takes_no_eta_from_an_old_note(self) -> None:
+        note = {"kind": "note", "project": "unowned", "eta": "09:30", "at": at(9)}
+        by_id = {p["id"]: p for p in built([], [pr(6)], evs=[note, note | {"project": "rerail"}])["projects"]}
+        self.assertEqual((by_id["unowned"]["eta"], by_id["unowned"]["eta_at"]), ("", ""))
+        self.assertEqual(by_id["rerail"]["eta_at"], at(9, 30), "a lead's own project ETA stays")
+
     def test_a_forks_pr_neither_shows_on_a_lane_nor_ends_one(self) -> None:
         fork = pr(5, "CLOSED", "W3", headRefName="a", isCrossRepository=True)
         data = built([job("a", "W3")], [fork])
