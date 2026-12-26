@@ -10,6 +10,7 @@ import os
 import re
 import shutil
 import subprocess
+from collections.abc import Iterable
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -105,7 +106,7 @@ def lock_check(lock: str, last: datetime | None) -> tuple[str, str]:
     return "", f"its session pid {pid} is gone"
 
 
-def save_progress(path: Path, main: Path, drafts: list[Path]) -> list[Path]:
+def save_progress(path: Path, main: Path, drafts: Iterable[Path]) -> list[Path]:
     """Copy the worktree's .claude/progress/*.md notes and `drafts` to the main checkout's progress folder (a changed
     one of the same name goes beside it as name-<worktree>.md, then -2, -3). OSError when a copy fails: the worktree stays."""
     src_dir, dest_dir, written = path / PROGRESS, main / PROGRESS, []
@@ -149,14 +150,16 @@ def changes(path: Path) -> list[str]:
     return read_git(path, "status", "--porcelain", "--untracked-files=normal").splitlines()
 
 
-def drafts(path: Path) -> list[Path]:
-    """The untracked pr-body*.md files left by make ready."""
-    return [path / m.group(1) for line in changes(path) if (m := LEFTOVER.fullmatch(line))]
+def drafts(path: Path) -> dict[Path, bytes]:
+    """The untracked pr-body*.md files left by make ready, with their content."""
+    found = [path / m.group(1) for line in changes(path) if (m := LEFTOVER.fullmatch(line))]
+    return {file: file.read_bytes() for file in found}
 
 
-def drop_leftovers(files: list[Path]) -> None:
-    for file in files:
-        file.unlink(missing_ok=True)
+def drop_leftovers(files: dict[Path, bytes]) -> None:
+    for file, text in files.items():
+        if file.read_bytes() == text:
+            file.unlink()
 
 
 def unsaved(rel: str, full: str) -> list[str]:

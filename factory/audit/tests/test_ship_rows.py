@@ -283,10 +283,15 @@ class TidyCase(TidyBase):
 
     def test_a_slow_fetch_counts_in_the_budget(self) -> None:
         self.gh({"merged": [{"number": 4}]})
-        clock = [0.0]
+        clock, real = [0.0], TIDY.ship_locks.read_git
+
+        def slow(path: Path, *args: str) -> str:
+            clock[0] += TIDY.BUDGET + 1 if args[0] == "fetch" else 0
+            return real(path, *args)
+
         with (
             unittest.mock.patch.object(TIDY.time, "monotonic", lambda: clock[0]),
-            self.before_git("fetch", act=lambda: clock.__setitem__(0, TIDY.BUDGET + 1)),
+            unittest.mock.patch.object(TIDY.ship_locks, "read_git", slow),
         ):
             self.assertEqual(TIDY.sweep(self.main), ["left 1: out of time, the next sweep goes on"])
         self.assertTrue(self.tree.exists())
@@ -601,7 +606,7 @@ class TidyCase(TidyBase):
         self.gh({"merged": [{"number": 4}]})
         with unittest.mock.patch.object(TIDY.ship_locks, "save_progress", side_effect=OSError("disk full")):
             (line,) = TIDY.sweep(self.main)
-        self.assertIn("kept topic: topic is kept: its progress notes were not copied (disk full)", line)
+        self.assertIn("kept topic: topic is kept: its notes or commits were not saved (disk full)", line)
         self.assertTrue(self.tree.exists())
 
     def test_an_idle_clean_tree_on_origin_main_with_no_pr_is_removed_and_says_why(self) -> None:

@@ -173,6 +173,9 @@ def own_work(sub: Path, repo: Path, pin: str) -> str:
         return "has a submodule of its own in use"
     if ship_locks.read_git(sub, "config", "--get-regexp", r"^remote\..*\.fetch$").splitlines() != [FETCH]:
         return "has a remote or a fetch rule that is not the standard origin"
+    urls = [row.split("\t", 1)[1] for row in ship_locks.read_git(sub, "remote", "-v").splitlines()]
+    if local := [u for u in urls if u.startswith("file:") or ":" not in u.split("/", 1)[0]]:
+        return f"has a local origin: {local[0]}"
     for row in ship_locks.read_git(sub, "for-each-ref", "--format=%(objecttype) %(refname)").splitlines():
         kind, ref = row.split(" ", 1)
         if kind != "commit" or not ref.startswith(PLAIN_REFS):
@@ -187,7 +190,11 @@ def submodule_risk(tree: Tree) -> str:
     try:
         home = git_dir(tree) / "modules"
         stored = stored_repos(home)
-        for name, pin in gitlinks(top).items():
+        links = gitlinks(top)
+        for name in SUBMODULES:
+            if name not in links and entries(top / name):
+                return f"{name} has files but is not a submodule"
+        for name, pin in links.items():
             sub = top / name
             files = entries(sub)
             if not files:
@@ -359,11 +366,11 @@ def remove(main: Path, tree: Tree, rule: str = "", lock: str | None = None, dead
     try:
         drafts = ship_locks.drafts(tree.path)
         notes = ship_locks.save_progress(tree.path, main, drafts)
-        on_remote = git(main, "branch", "-r", "--contains", tree.head) if tree.head else ""
+        on_remote = ship_locks.read_git(main, "branch", "-r", "--contains", tree.head) if tree.head else ""
         saved = f"; unpushed commits saved as {rescue(main, tree)}" if tree.head and not on_remote else ""
         ship_locks.drop_leftovers(drafts)
     except (OSError, subprocess.SubprocessError) as exc:
-        raise ShipError(f"{tree.path.name} is kept: its progress notes were not copied ({exc})") from exc
+        raise ShipError(f"{tree.path.name} is kept: its notes or commits were not saved ({exc})") from exc
     take_down(main, tree, lock, deadline)
     git(main, "worktree", "prune")
     branch = drop_branch(main, tree)
@@ -406,9 +413,9 @@ def sweep(repo: Path, only: str = "", budget: float = BUDGET) -> list[str]:
     main = main_checkout(repo)
     lines, started = [], time.monotonic()
     try:
-        git(main, "fetch", "-q", "origin", "main")
+        ship_locks.read_git(main, "fetch", "-q", "origin", "main")
         online = True
-    except ShipError:
+    except (OSError, subprocess.SubprocessError):
         online = False  # why: no PR head is fetched either
         lines.append("fetch failed, using last-fetched refs")  # why: as the old sweep did, offline it still sweeps
     todo = [t for t in trees(main) if t.branch and (not only or t.branch == only)]

@@ -11,6 +11,7 @@ from pathlib import Path
 from test_ship_rows import SHIP, TIDY, TidyBase, git
 
 REL = "external/other"
+ORIGIN = "git@example.com:owner/other.git"
 
 
 class SubmoduleBase(TidyBase):
@@ -21,7 +22,14 @@ class SubmoduleBase(TidyBase):
         git(self.main, "push", "-q", str(bare), f"{seed}:refs/heads/main", f"{seed}:refs/heads/older")
         git(self.tree, "-c", "protocol.file.allow=always", "submodule", "add", "-q", str(bare), rel)
         self.publish(f"add {rel}")
-        return self.tree / rel
+        sub = self.tree / rel
+        for k, v in (("user.email", "t@example.com"), ("user.name", "t"), ("remote.origin.url", ORIGIN)):
+            git(sub, "config", k, v)
+        return sub
+
+    def send(self, sub: Path, source: str, branch: str) -> None:
+        git(sub, "push", "-q", str(self.main.parent / f"{sub.name}.git"), f"{source}:refs/heads/{branch}")
+        git(sub, "update-ref", f"refs/remotes/origin/{branch}", source)
 
     def publish(self, message: str, branch: str = "main") -> None:
         git(self.tree, "commit", "-qam", message)
@@ -66,8 +74,37 @@ class SubmoduleCase(SubmoduleBase):
         sub = self.module(TIDY.SUBMODULES[0])
         new = self.side_commit(sub)
         self.kept(f"{TIDY.SUBMODULES[0]} has commit {new[:12]}")
-        git(sub, "push", "-q", "origin", "side")
+        self.send(sub, "side", "side")
         self.removed()
+
+    def test_tracked_files_at_the_plugins_path_without_a_gitlink_keep_the_tree(self) -> None:
+        plugin = self.tree / TIDY.SUBMODULES[0]
+        plugin.mkdir(parents=True)
+        (plugin / "a.txt").write_text("a\n")
+        git(self.tree, "add", "-A")
+        self.publish("plain files")
+        git(self.main, "clone", "-q", "--bare", str(self.main), str(plugin / ".git"))
+        for k, v in (("core.bare", "false"), ("user.email", "t@example.com"), ("user.name", "t")):
+            git(plugin, "config", k, v)
+        self.side_commit(plugin)
+        self.kept(f"{TIDY.SUBMODULES[0]} has files but is not a submodule")
+
+    def test_a_local_origin_in_a_submodule_keeps_the_tree(self) -> None:
+        sub = self.module()
+        for url in (".", "../other.git", str(self.main), f"file://{self.main}"):
+            for key in ("remote.origin.url", "remote.origin.pushurl"):
+                with self.subTest(url=url, key=key):
+                    git(sub, "config", key, url)
+                    self.kept("external/other has a local origin")
+                    git(sub, "config", "remote.origin.url", ORIGIN)
+                    git(sub, "config", "remote.origin.pushurl", ORIGIN)
+        git(sub, "config", f"url.{self.main}/.insteadOf", "git@example.com:")
+        self.kept("external/other has a local origin")
+        git(sub, "config", "--unset", f"url.{self.main}/.insteadOf")
+        for url in ("https://example.com/owner/other.git", "ssh://git@example.com/owner/other.git"):
+            git(sub, "config", "remote.origin.url", url)
+            tree = TIDY.Tree(self.tree, "agent/claude/topic", "")
+            self.assertEqual(TIDY.submodule_risk(tree), "")
 
     def test_a_stash_changes_and_gitignored_files_in_a_submodule_keep_the_tree(self) -> None:
         sub = self.module()
@@ -158,7 +195,7 @@ class SubmoduleCase(SubmoduleBase):
     def test_an_unpublished_pin_or_another_commit_keeps_the_tree(self) -> None:
         sub = self.module()
         self.side_commit(sub)
-        git(sub, "push", "-q", "origin", "side")
+        self.send(sub, "side", "side")
         git(sub, "checkout", "-q", "side")
         git(self.tree, "config", f"submodule.{REL}.ignore", "all")
         self.kept("external/other is at .*, not at a pin that origin/main recorded")
@@ -171,11 +208,9 @@ class SubmoduleCase(SubmoduleBase):
     def test_a_nested_submodule_in_use_keeps_the_tree_and_an_uninitialized_one_does_not(self) -> None:
         sub = self.module()
         bare = str(self.main.parent / "other.git")
-        for k, v in (("user.email", "t@example.com"), ("user.name", "t"), ("protocol.file.allow", "always")):
-            git(sub, "config", k, v)
         git(sub, "-c", "protocol.file.allow=always", "submodule", "add", "-q", bare, "deep/inner")
         git(sub, "commit", "-qm", "inner")
-        git(sub, "push", "-q", "origin", "HEAD:main")
+        self.send(sub, "HEAD", "main")
         self.publish("bump")
         self.kept("external/other has a submodule of its own in use")
         git(sub, "submodule", "deinit", "-q", "deep/inner")
@@ -226,13 +261,36 @@ class DraftLockAndDeadlineCase(TidyBase):
     def test_a_draft_that_cannot_be_copied_stays(self) -> None:
         self.draft.write_text("mine\n")
         with unittest.mock.patch.object(TIDY.ship_locks.shutil, "copy2", side_effect=OSError("disk full")):
-            self.assertIn("were not copied (disk full)", TIDY.sweep(self.main)[0])
+            self.assertIn("were not saved (disk full)", TIDY.sweep(self.main)[0])
         self.assertEqual(self.draft.read_text(), "mine\n")
 
     def test_a_draft_written_after_the_copy_keeps_the_tree(self) -> None:
         with self.after_the_check(lambda: self.draft.write_text("late\n")):
             self.assertIn("changes: ?? pr-body.md", TIDY.sweep(self.main)[0])
         self.assertEqual(self.draft.read_text(), "late\n")
+
+    def test_a_draft_edited_after_its_copy_stays(self) -> None:
+        self.draft.write_text("first\n")
+        real = TIDY.ship_locks.save_progress
+
+        def copy_then_edit(*args):
+            done = real(*args)
+            self.draft.write_text("later\n")
+            return done
+
+        with unittest.mock.patch.object(TIDY.ship_locks, "save_progress", copy_then_edit):
+            self.assertIn("changes: ?? pr-body.md", TIDY.sweep(self.main)[0])
+        self.assertEqual(self.draft.read_text(), "later\n")
+        self.assertEqual((self.notes / "pr-body.md").read_text(), "first\n")
+
+    def test_a_git_warning_about_a_remote_ref_keeps_a_tree_with_no_submodules(self) -> None:
+        self.commit()
+        self.gh({"merged": [{"number": 4}]})
+        (self.main / ".git/refs/remotes/origin/bad").write_text("not a commit\n")
+        fetched, kept = TIDY.sweep(self.main)
+        self.assertEqual(fetched, "fetch failed, using last-fetched refs")
+        self.assertRegex(kept, "^kept topic: .*ignoring broken ref")
+        self.assertTrue(self.tree.exists())
 
     def test_the_lock_goes_back_when_the_worktree_list_hangs_after_a_failed_removal(self) -> None:
         lane = "hart: lane branch agent/claude/topic"
