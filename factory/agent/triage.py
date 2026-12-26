@@ -35,19 +35,16 @@ import argparse
 import json
 import os
 import re
-import shutil
 import signal
 import subprocess
 import sys
 import threading
-import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Literal
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -56,6 +53,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent")
 import capacity  # noqa: E402
+from scratch_tree import scratch_tree  # noqa: E402
 from triage_gate import DEFAULT_MAX_WAIT, CapWaits, SessionCap  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -66,6 +64,8 @@ MAX_TURNS = 12
 MAX_BUDGET_USD = 0.75
 GH_TIMEOUT = 60
 KILL_GRACE = 10
+STOPPED = threading.Event()
+RUNNING: set[int] = set()  # why: the verifiers' process groups, which a terminal's Ctrl-C does not reach
 # No Bash: the prompt holds finding text from the PR, and `git show --output=` or `git grep -O` would write or run.
 VERIFIER_TOOLS = ["Read", "Grep", "Glob"]
 Verdict = Literal["CONFIRMED", "PLAUSIBLE", "WRONG", "NOT VERIFIED"]
@@ -150,6 +150,19 @@ def claude_command(prompt: str) -> list[str]:
     return ["claude", "-p", prompt, *agent, "--allowedTools", *VERIFIER_TOOLS, *limits]
 
 
+def kill_group(pid: int) -> None:
+    try:
+        os.killpg(pid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
+
+
+def kill_verifiers() -> None:
+    STOPPED.set()
+    for pid in list(RUNNING):
+        kill_group(pid)
+
+
 def run_process(argv: list[str], timeout: float, cwd: Path = ROOT) -> Run:
     """Run argv from cwd in its own process group; kill the whole group at the timeout, so a child holding the pipes
     open cannot keep the run waiting. macOS has no `timeout` command."""
@@ -165,18 +178,20 @@ def run_process(argv: list[str], timeout: float, cwd: Path = ROOT) -> Run:
         )
     except OSError as exc:
         return Run(code=127, out="", err=f"could not start {argv[0]}: {exc}")
+    RUNNING.add(proc.pid)
+    if STOPPED.is_set():
+        kill_group(proc.pid)  # why: started after kill_verifiers() read RUNNING
     try:
         out, err = proc.communicate(timeout=timeout)
     except subprocess.TimeoutExpired:
-        try:
-            os.killpg(proc.pid, signal.SIGKILL)
-        except ProcessLookupError:
-            pass
+        kill_group(proc.pid)
         try:
             out, err = proc.communicate(timeout=KILL_GRACE)
         except subprocess.TimeoutExpired:
             out, err = "", ""
         return Run(code=proc.returncode if proc.returncode is not None else -9, out=out, err=err, timed_out=True)
+    finally:
+        RUNNING.discard(proc.pid)
     return Run(code=proc.returncode, out=out, err=err)
 
 
@@ -260,8 +275,11 @@ def run_all(findings: list[Finding], work: Callable[[Finding], Result], jobs: in
         print(f"triage: {label}: {result.verdict}{' - ' + result.reason if result.reason else ''}", flush=True)
         return result
 
-    with ThreadPoolExecutor(max_workers=max(1, jobs)) as pool:
+    pool = ThreadPoolExecutor(max_workers=max(1, jobs))
+    try:
         return list(pool.map(lambda pair: one(*pair), enumerate(findings, 1)))
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)  # why: a stop must not wait for the verifiers
 
 
 def evidence(result: Result) -> str:
@@ -397,30 +415,6 @@ def fetch(head: Head, repo: Path = ROOT) -> None:
         )
 
 
-@contextmanager
-def verifier_tree(sha: str, repo: Path = ROOT) -> Iterator[Path]:
-    """A detached worktree of `repo` at `sha` in a temporary folder, removed (with `git worktree prune`) on exit."""
-    parent = Path(tempfile.mkdtemp(prefix="hart-triage-"))
-    tree = parent / "tree"
-    try:
-        done = subprocess.run(
-            ["git", "worktree", "add", "--detach", str(tree), sha],
-            cwd=repo,
-            capture_output=True,
-            text=True,
-            timeout=GH_TIMEOUT,
-        )
-        if done.returncode != 0:
-            raise TriageError(f"git worktree add --detach at {sha} failed: {first_line(done.stderr)}")
-        yield tree
-    finally:
-        subprocess.run(
-            ["git", "worktree", "remove", "--force", str(tree)], cwd=repo, capture_output=True, timeout=GH_TIMEOUT
-        )
-        shutil.rmtree(parent, ignore_errors=True)
-        subprocess.run(["git", "worktree", "prune"], cwd=repo, capture_output=True, timeout=GH_TIMEOUT)
-
-
 def env_int(name: str, default: int) -> int:
     try:
         return int(os.environ.get(name, "") or default)
@@ -453,11 +447,19 @@ def main(argv: list[str] | None = None) -> int:
     )
     print(f"triage: PR #{args.pr}, {len(findings)} findings, {args.jobs} at once, head {head.sha}", flush=True)
     try:
-        with verifier_tree(head.sha) as tree:
-            results = run_all(findings, lambda f: verify(f, head, args.timeout, tree), args.jobs, cap)
+        with scratch_tree(ROOT, "hart-triage-", head.sha, TriageError) as tree:
+            try:
+                results = run_all(findings, lambda f: verify(f, head, args.timeout, tree), args.jobs, cap)
+            except BaseException:
+                kill_verifiers()  # why: before the worktree goes, which can take a while
+                raise
     except TriageError as exc:
         print(f"triage: {exc}", file=sys.stderr)
         return 2
+    except (KeyboardInterrupt, SystemExit) as stop:
+        kill_verifiers()  # why: a waiting one may have started during the clean-up
+        print("triage: stopped, no brief written", file=sys.stderr, flush=True)
+        os._exit(stop.code if isinstance(stop, SystemExit) else 130)  # why: a thread may wait 30 minutes for a slot
     path = write_outputs(args.out or DEFAULT_OUT / str(args.pr), args.pr, head, results)
     counts = {v: sum(1 for r in results if r.verdict == v) for v in ("CONFIRMED", "PLAUSIBLE", "WRONG", NOT_VERIFIED)}
     print(f"triage: {path}")
