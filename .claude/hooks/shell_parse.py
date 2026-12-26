@@ -139,6 +139,16 @@ RUNNERS: dict[str, frozenset[str]] = {
     "pdm": frozenset(),
     "pipx": frozenset({"--spec", "--python"}),
 }
+# The other options of `uv --help` and `uv run --help` that take the next word as a value.
+UV_MORE = frozenset(
+    "-C -P -f -i --allow-insecure-host --cache-dir --color --config-file --config-setting --config-settings"
+    " --config-settings-package --default-index --exclude-newer --exclude-newer-package --extra-index-url --find-links"
+    " --fork-strategy --index-strategy --keyring-provider --link-mode --max-recursion-depth --no-binary-package"
+    " --no-build-isolation-package --no-build-package --no-editable-package --no-extra --no-group --no-sources-package"
+    " --only-group --prerelease --prerelease-package --preview-features --python-fetch --python-platform"
+    " --python-preference --refresh-package --reinstall-package --resolution --trusted-host --upgrade-group"
+    " --upgrade-package --with-editable".split()
+)
 STDIN_PATHS = {"-", "/dev/stdin", "/dev/fd/0", "/proc/self/fd/0"}  # a shell given one reads its stdin
 FIND_EXEC = {"-exec", "-execdir", "-ok", "-okdir"}
 FLOCK_VALUE = frozenset({"-w", "--timeout", "-E", "--conflict-exit-code"})
@@ -147,23 +157,22 @@ REDIRECT = re.compile(r"\d*(&>>?|>&|<&|>>|>\||<>|<<<|>|<)(.*)", re.S)
 NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
 
-# why: a command behind a launcher may only add stops: a guard reads the line once with what that command sets (folder,
-# why: variables) and once without, and what either reading stops is stopped
-READINGS = ("follow", "apart")
+# why: a command behind a launcher may only add stops, so what any reading stops is stopped. What that command sets (its
+# why: folder, variables) holds in "follow" and not in "apart"; "known" follows too, without the options in UV_MORE
+READINGS = ("follow", "apart", "known")
 Found = TypeVar("Found")
 _reading = READINGS[0]
-_launcher_met = False
+_differ: set[str] = set()  # the readings that may read this line another way
 
 
 def readings(check: Callable[[], Iterator[Found]]) -> Iterator[Found]:
     """What `check` finds in each reading of the line it parses; one reading when the line has no launcher."""
-    global _reading, _launcher_met
-    _launcher_met = False
+    global _reading
+    _differ.clear()
     try:
         for _reading in READINGS:
-            yield from check()
-            if not _launcher_met:
-                return
+            if _reading == READINGS[0] or _reading in _differ:
+                yield from check()
     finally:
         _reading = READINGS[0]
 
@@ -303,11 +312,12 @@ def _wrapper(
         rest = rest[: next((i for i, w in enumerate(rest) if w in (":::", "::::")), len(rest))]
         return _again(" ".join(rest), reading, from_input or head == "parallel", assigned) if rest else []
     if head in RUNNERS and len(words) > 1:
-        global _launcher_met
-        _launcher_met = True
-        rest = _options(words[1:], RUNNERS[head])
+        more = UV_MORE if head == "uv" else frozenset()
+        _differ.update({"apart", "known"} if more & set(words) else {"apart"})
+        takes_value = RUNNERS[head] if _reading == "known" else RUNNERS[head] | more
+        rest = _options(words[1:], takes_value)
         if rest[:1] == ["run"]:
-            rest = _options(rest[1:], RUNNERS[head])
+            rest = _options(rest[1:], takes_value)
             rest = ["python", *rest] if head == "uv" and rest[:1] == ["-"] else rest
             found = _unwrap(rest, assigned, from_input, stdin, reading.deeper())
             return [replace(c, elsewhere=True) for c in found]
