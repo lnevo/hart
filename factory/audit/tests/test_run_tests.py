@@ -15,9 +15,9 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent", "factory/pipeline")
 import capacity  # noqa: E402
+import run_progress  # noqa: E402
 import run_tests  # noqa: E402
 import timing_rows  # noqa: E402
-import unit_timings  # noqa: E402
 
 PATHS = ["tools/hosts/tests", "factory/audit/tests/test_capacity.py"]
 
@@ -94,11 +94,7 @@ class Paths(unittest.TestCase):
         (self.root / "t/tests/test_a.py").write_text("")
         (self.root / "t/notes.md").write_text("")
         self.log = self.root / "timings.tsv"  # why: run_here records each path's seconds; never the shared log
-        self.unit_log = self.root / "unit.tsv"  # why: the child's per-test recorder inherits this; never the real log
-        self.outer_log = unit_timings.store()  # why: the log this run would write, resolved before the override
-        env = mock.patch.dict(
-            os.environ, {timing_rows.LOG_ENV: str(self.log), unit_timings.LOG_ENV: str(self.unit_log)}
-        )
+        env = mock.patch.dict(os.environ, {timing_rows.LOG_ENV: str(self.log)})
         env.start()
         self.addCleanup(env.stop)
 
@@ -112,7 +108,7 @@ class Paths(unittest.TestCase):
                 run_tests.repo_paths([bad], self.root, self.root)
 
     def test_a_folder_runs_every_test_and_a_file_is_discovered_in_its_folder(self) -> None:
-        head = ["py", "-c", unit_timings.UNIT_CODE, "unit"]
+        head = ["py", "-c", run_progress.UNIT_CODE, "unit"]
         self.assertEqual(run_tests.unittest_argv("t/tests", "py", self.root), [*head, "t/tests", "test_*.py"])
         self.assertEqual(
             run_tests.unittest_argv("t/tests/test_a.py", "py", self.root, past=41.6),
@@ -135,17 +131,6 @@ class Paths(unittest.TestCase):
         quiet = lambda argv: subprocess.run(argv, cwd=self.root, capture_output=True).returncode  # noqa: E731
         self.assertEqual(run_tests.run_here(["t/tests"], quiet, self.root), 0)
         self.assertFalse(self.log.exists())  # why: a tree outside this checkout records no seconds
-
-    def test_fixture_runs_write_per_test_rows_to_the_test_log_not_the_outer_one(self) -> None:
-        probe = "test_leak_probe_9f3c1d"  # why: a name no other run writes, so another process cannot make this fail
-        (self.root / "t/tests/test_a.py").write_text(
-            f"import unittest\n\n\nclass A(unittest.TestCase):\n    def {probe}(self):\n        pass\n"
-        )
-        self.assertEqual(run_tests.run_here(["t/tests"], root=self.root), 0)
-        self.assertTrue(self.unit_log.exists(), "the child's recorder wrote nothing to the test's own log")
-        self.assertIn(probe, self.unit_log.read_text())
-        if self.outer_log is not None and self.outer_log.exists():
-            self.assertNotIn(probe, self.outer_log.read_text())  # why: the inherited log must not gain fixture rows
 
     def test_a_run_here_records_its_seconds_for_the_next_eta(self) -> None:
         self.assertEqual(run_tests.run_here(["factory/audit/tests/test_run_tests.py"], lambda argv: 0), 0)
