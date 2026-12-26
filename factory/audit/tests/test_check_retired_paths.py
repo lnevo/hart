@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from datetime import date
 from pathlib import Path
 
 sys.path[:0] = [
@@ -90,7 +91,6 @@ class RetiredPathsTest(unittest.TestCase):
     def test_a_bad_list_is_one_fail_line(self) -> None:
         for text, why in (
             ("path,new\nold/go.sh,new/go.sh\n", "header must start old,new"),
-            ("old,new\n", "lists no path"),
             ("old,new\nold/go.sh,\n", "line 2: old and new must both be set"),
             ("old,new\nold/go.sh,a\nold/go.sh,b\n", "line 3: .* old given once"),
         ):
@@ -99,6 +99,20 @@ class RetiredPathsTest(unittest.TestCase):
                 code, out = self.run_main()
                 self.assertEqual(code, 1)
                 self.assertRegex(out, rf"^FAIL .*{why}")
+
+    def test_an_empty_list_passes_whatever_is_tracked(self) -> None:
+        self.write(RP.LIST, "old,new,retired\n")
+        self.write("old/go.sh", "run old/dir/run.sh\n")
+        self.assertEqual(self.run_main(), (0, "OK: no tracked file names a retired path\n"))
+
+    def test_a_row_is_read_for_60_days_and_one_with_no_date_for_good(self) -> None:
+        self.write(RP.LIST, "old,new,retired\na/x.py,b/x.py,W7 2026-12-10\nc/y.py,d/y.py,W7\n")
+        self.write("doc.md", "a/x.py\nc/y.py\n")
+        both = ["doc.md:1: names a/x.py (now b/x.py)", "doc.md:2: names c/y.py (now d/y.py)"]
+        self.assertEqual(RP.problems(self.repo, date(2027, 2, 8)), both)
+        self.assertEqual(RP.problems(self.repo, date(2027, 2, 9)), both[1:])
+        self.write(RP.LIST, "old,new,retired\na/x.py,b/x.py,W7 2026-12-10\n")
+        self.assertEqual(RP.problems(self.repo, date(2027, 2, 9)), [])
 
     def test_a_missing_list_fails(self) -> None:
         (self.repo / RP.LIST).unlink()
