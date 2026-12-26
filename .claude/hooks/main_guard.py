@@ -128,14 +128,17 @@ RULES = {
         "A force-push rewrites history others may have fetched.",
         "git push -u origin HEAD (add a new commit instead of replacing one)",
     ),
-    "push-to-main": Rule("A push to main skips the PR and its required check.", AGENT_PUSH),
+    "push-to-main": Rule(
+        "A push to main skips the PR and its required check.", f"{AGENT_PUSH} (run the push as its own command)"
+    ),
     "admin-merge": Rule(
         "An admin merge skips the required check; that override is the owner's.",
         "gh pr checks N --watch, then gh pr merge N --merge",
     ),
     "private-name": Rule(
         "The repo is public and the text holds the railroad's private name.",
-        "the same command with the private name taken out of its text and body file",
+        "the same command with the private name taken out of its text and body file "
+        "(an option's value that is also a local file name is read as a file)",
     ),
     "operating-flag": Rule(
         "The Yardmaster flag is set: the layout has a holder, and this session is not its task.",
