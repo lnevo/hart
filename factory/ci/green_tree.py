@@ -20,7 +20,14 @@ KINDS = ("full", "gated", "narrowed", "docs", "light")
 LOOKED_AT = 5
 CHAIN = 20
 SHARD_JOB = re.compile(r"check shard ([1-9][0-9]*)/([1-9][0-9]*)(?:: \S.*)?")
-CHECK_PATHS = ("factory/ci/", ".github/", "factory/check.sh")
+CHECK_PATHS = (
+    "factory/ci/",
+    ".github/",
+    "factory/check.sh",
+    "factory/pipeline/",
+    "factory/audit/test_classes.py",
+    "tools/hartlib/",
+)
 
 
 class Facts(NamedTuple):
