@@ -322,7 +322,8 @@ def strip_harmless_redirects(command: str) -> str:
 
 def find(command: str, cwd: str = "") -> Found | None:
     # why: an id with no registry row is noted and skipped, so the checks after it still run
-    return next((f for f in finds(command, cwd) if block_log.listed(f[0], GUARD.hook)), None)
+    found = shell_parse.readings(lambda: finds(command, cwd))
+    return next((f for f in found if block_log.listed(f[0], GUARD.hook)), None)
 
 
 def finds(command: str, cwd: str = "") -> Iterator[Found]:

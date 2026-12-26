@@ -335,12 +335,19 @@ class SubagentGuard(unittest.TestCase):
             "hart-python -c 'import paho.mqtt.client'",
             "hart-python - <<'X'\nimport paho.mqtt.client\nX",
             "uv run - <<'X'\nimport paho.mqtt.client\nX",
+            "uv run --cache-dir .cache - <<'X'\nimport paho.mqtt.client\nX",
+            "uv run --cache-dir .cache hart-python -c 'import paho.mqtt.client'",
             "node -e \"require('child_process').exec('scp a pi:b')\"",
             "perl -e 'system(\"tools/hosts/pi_quit_panelpro.sh\")'",
         ):
             with self.subTest(command=command):
                 self.assertTrue(problem(command).startswith("[host-program]"), command)
         self.assertTrue(problem("P=ssh; $P pi 'rm x'").startswith("[ssh-not-read-only]"))
+
+    def test_a_launcher_option_with_a_value_does_not_hide_the_launcher_line(self) -> None:
+        line = "uv --color never run coverage run mimic_bus.py"
+        self.assertTrue(problem(line).startswith("[layout-command]"))
+        self.assertTrue(problem(f"uv --color never run gh pr merge 5; {line}").startswith("[layout-command]"))
 
     def test_a_value_set_after_a_leading_cd_is_read_in_later_commands(self) -> None:
         for command, rule in (

@@ -22,9 +22,9 @@ from __future__ import annotations
 
 import itertools
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
-from typing import NamedTuple
+from typing import NamedTuple, TypeVar
 
 import shell_loops
 from shell_scan import ANSI_C as ANSI_C
@@ -139,12 +139,38 @@ RUNNERS: dict[str, frozenset[str]] = {
     "pdm": frozenset(),
     "pipx": frozenset({"--spec", "--python"}),
 }
+UV_MORE = frozenset(
+    "-C -P -f -i --allow-insecure-host --cache-dir --color --config-file --config-setting --config-settings"
+    " --config-settings-package --default-index --exclude-newer --exclude-newer-package --extra-index-url --find-links"
+    " --fork-strategy --index-strategy --keyring-provider --link-mode --max-recursion-depth --no-binary-package"
+    " --no-build-isolation-package --no-build-package --no-editable-package --no-extra --no-group --no-sources-package"
+    " --only-group --prerelease --prerelease-package --preview-features --python-fetch --python-platform"
+    " --python-preference --refresh-package --reinstall-package --resolution --trusted-host --upgrade-group"
+    " --upgrade-package --with-editable".split()
+)
 STDIN_PATHS = {"-", "/dev/stdin", "/dev/fd/0", "/proc/self/fd/0"}  # a shell given one reads its stdin
 FIND_EXEC = {"-exec", "-execdir", "-ok", "-okdir"}
 FLOCK_VALUE = frozenset({"-w", "--timeout", "-E", "--conflict-exit-code"})
 # A redirection word: its operator, then its target joined (2>/dev/null, 2>&1, <f) or in the next word (> f).
 REDIRECT = re.compile(r"\d*(&>>?|>&|<&|>>|>\||<>|<<<|>|<)(.*)", re.S)
 NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+
+
+READINGS = ("known", "follow", "apart")  # "known": without UV_MORE; a guard stops what any of them stops
+Found = TypeVar("Found")
+_reading = "follow"
+_differ: set[str] = set()
+
+
+def readings(check: Callable[[], Iterator[Found]]) -> Iterator[Found]:
+    global _reading
+    _differ.clear()
+    try:
+        for _reading in READINGS:
+            if _reading == "known" or _reading in _differ:
+                yield from check()
+    finally:
+        _reading = "follow"
 
 
 class TooDeep(ParseError):
@@ -171,6 +197,10 @@ class SimpleCommand:
     part: int = -1
     # why: a launcher may run its command in another checkout, so main_guard never counts a new branch made there
     elsewhere: bool = False
+
+
+def apart(cmd: SimpleCommand) -> bool:
+    return cmd.elsewhere and _reading == "apart"
 
 
 def base(word: str) -> str:
@@ -277,9 +307,12 @@ def _wrapper(
         rest = rest[: next((i for i, w in enumerate(rest) if w in (":::", "::::")), len(rest))]
         return _again(" ".join(rest), reading, from_input or head == "parallel", assigned) if rest else []
     if head in RUNNERS and len(words) > 1:
-        rest = _options(words[1:], RUNNERS[head])
+        more = UV_MORE if head == "uv" else frozenset()
+        _differ.update({"apart", "follow"} if more & set(words) else {"apart"})
+        takes_value = RUNNERS[head] if _reading == "known" else RUNNERS[head] | more
+        rest = _options(words[1:], takes_value)
         if rest[:1] == ["run"]:
-            rest = _options(rest[1:], RUNNERS[head])
+            rest = _options(rest[1:], takes_value)
             rest = ["python", *rest] if head == "uv" and rest[:1] == ["-"] else rest
             found = _unwrap(rest, assigned, from_input, stdin, reading.deeper())
             return [replace(c, elsewhere=True) for c in found]

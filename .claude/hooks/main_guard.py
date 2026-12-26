@@ -128,14 +128,17 @@ RULES = {
         "A force-push rewrites history others may have fetched.",
         "git push -u origin HEAD (add a new commit instead of replacing one)",
     ),
-    "push-to-main": Rule("A push to main skips the PR and its required check.", AGENT_PUSH),
+    "push-to-main": Rule(
+        "A push to main skips the PR and its required check.", f"{AGENT_PUSH} (run the push as its own command)"
+    ),
     "admin-merge": Rule(
         "An admin merge skips the required check; that override is the owner's.",
         "gh pr checks N --watch, then gh pr merge N --merge",
     ),
     "private-name": Rule(
         "The repo is public and the text holds the railroad's private name.",
-        "the same command with the private name taken out of its text and body file",
+        "the same command with the private name taken out of its text and body file "
+        "(an option's value that is also a local file name is read as a file)",
     ),
     "operating-flag": Rule(
         "The Yardmaster flag is set: the layout has a holder, and this session is not its task.",
@@ -512,10 +515,8 @@ def host_problem(command: str, flag: OperatingFlag, env: LayoutEnv) -> str | Non
         commands = shell_parse.rough_commands(command)
     exported: dict[str, str] = {}  # VAR=value and export VAR=value commands seen so far (make redeploy's HOSTS)
     for cmd in commands:
-        if not cmd.words:
-            exported.update(cmd.assigned)
-        elif cmd.words[0] == "export":
-            exported.update(assignments(cmd.words[1:]))
+        if cmd.words[:1] in ((), ("export",)) and not shell_parse.apart(cmd):
+            exported.update(assignments(cmd.words[1:]) if cmd.words else cmd.assigned)
         found = host_control(cmd, flag, exported, env, command)
         if found:
             return found
@@ -693,7 +694,8 @@ def repo_problems(command: str, cwd: str, project: str) -> Iterator[Found]:
     for cmd, branched in zip(commands, left):
         words = list(cmd.words)
         # why: a cd target the text does not show ($(git rev-parse --show-toplevel)) keeps the cwd: it may be main
-        if acts.program(cmd) == "cd" and len(words) == 2 and not cmd.scope and not re.search(r"[$`]", words[1]):
+        moves = acts.program(cmd) == "cd" and len(words) == 2 and not cmd.scope and not shell_parse.apart(cmd)
+        if moves and not re.search(r"[$`]", words[1]):
             cwd = os.path.join(cwd, os.path.expanduser(words[1]))
             continue
         if found := git_problem(words, cwd, project, branched):
@@ -766,7 +768,7 @@ def decide(data: dict) -> int:
     cwd = data.get("cwd") or os.getcwd()
     project = os.environ.get("CLAUDE_PROJECT_DIR", cwd)
     session, agent = str(data.get("session_id") or ""), str(data.get("agent_id") or "")
-    for rule, why in findings(command, cwd, project, session, agent):
+    for rule, why in shell_parse.readings(lambda: findings(command, cwd, project, session, agent)):
         # why: an id with no registry row is noted and skipped, so the checks after it still run
         if block_log.listed(rule, GUARD.hook):
             return refuse(data, GUARD, rule, "" if rule == "private-name" else command, why)

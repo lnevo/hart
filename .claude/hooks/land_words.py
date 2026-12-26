@@ -8,7 +8,7 @@ from collections.abc import Iterable, Iterator, Mapping, Sequence
 from fnmatch import fnmatchcase
 from itertools import islice
 
-from shell_parse import ASSIGNMENT, SETTERS, SimpleCommand
+from shell_parse import ASSIGNMENT, SETTERS, SimpleCommand, apart
 
 # why: highball is what a worktree from before the rename still calls make land
 GOALS = ("land", "takeover", "housekeeping", "highball")
@@ -38,7 +38,7 @@ def assigned(found: Iterable[SimpleCommand]) -> dict[str, list[str]]:
     lists: dict[str, set[tuple[str, ...]]] = {}
     loops: list[str] = []
     unknown: set[str] = set()
-    for cmd in found:
+    for cmd in (c for c in found if not apart(c)):
         head, words = cmd.words[0] if cmd.words else "", cmd.words[1:]
         sets = [w.split("=", 1) for w in words if ASSIGNMENT.fullmatch(w)] if head in SETTERS else []
         for name, value in [*cmd.assigned.items(), *sets]:

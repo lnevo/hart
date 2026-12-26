@@ -135,6 +135,8 @@ class Commands(MainCheckout):
             "git commit -m x",
             "git add f.txt && git commit -qm x",
             "git -C . commit -m x",
+            f"uv run cd {self.wt} && git commit -m x",
+            f"poetry run pushd {self.wt} && git commit -m x",
             "git checkout FETCH_HEAD",
             "git fetch -q origin; git checkout -q FETCH_HEAD 2>&1 | tail -1",
             "git checkout FETCH_HEAD --",
