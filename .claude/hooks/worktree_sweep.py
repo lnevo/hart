@@ -87,6 +87,7 @@ def main() -> int:
         return 0
     # why: first, so make clear-session sees the cleared line and the recap before a slow sweep (its wait is 30 s)
     named = session_line(project, data)
+    trim_block_log()
     context = linked + driver_line(project)
     orient = start_orient(project, cwd)
     prune = start_prune(project)
@@ -119,6 +120,15 @@ def main() -> int:
             )
         )
     return 0
+
+
+def trim_block_log() -> None:
+    try:
+        import block_log
+
+        block_log.prune(datetime.now().astimezone())
+    except Exception:  # noqa: BLE001  # why: a log that cannot be trimmed must never break start-up
+        return
 
 
 def bulletin_lines(now: datetime | None = None) -> list[str]:

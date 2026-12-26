@@ -221,13 +221,11 @@ class ParsedCheck(unittest.TestCase):
             'make note TEXT="land soon" WHEN=`date`',
         ):
             with self.subTest(command=command):
-                found = LAND.acts.commands(command)
-                self.assertFalse(any(LAND.lands(found, c) for c in found))
+                self.assertFalse(LAND.text_lands(command))
 
     def test_a_shell_variable_as_a_make_target_still_hides_it(self) -> None:
         command = "make $(echo PR=5 land)"
-        found = LAND.acts.commands(command)
-        self.assertTrue(any(LAND.lands(found, c) for c in found))
+        self.assertTrue(LAND.text_lands(command))
 
     def test_a_land_word_in_a_readable_command_that_does_not_land_is_not_read(self) -> None:
         for command in NOT_LANDS + NAMES_LAND + HARMLESS_STDIN:

@@ -4,6 +4,7 @@ refusal (hook, rule, session, redacted command) when Claude Code started them (a
 from __future__ import annotations
 
 import contextlib
+import datetime
 import io
 import json
 import os
@@ -210,10 +211,101 @@ class Hooks(LogCase):
         self.assertEqual(self.rules(), [("h", "r")])
 
 
+WRITER = """
+import sys
+sys.path.insert(0, sys.argv[1])
+import block_log
+for i in range(60):
+    assert block_log.log_block({"session_id": f"{sys.argv[2]}-{i}"}, "h", lambda: "r", "x" * 900)
+"""
+PRUNER = """
+import datetime, sys, time
+sys.path.insert(0, sys.argv[1])
+import block_log
+until = time.monotonic() + 1.5
+while time.monotonic() < until:
+    block_log.prune(datetime.datetime.now().astimezone())
+"""
+
+
+class OneFileADay(LogCase):
+    NOW = BLOCK_LOG.datetime.datetime(2026, 12, 26, 0, 3).astimezone()
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.log = Path(self.tmp.name) / ".cache/hart/hooks/blocks.jsonl"
+        self.log.parent.mkdir(parents=True)
+        self.enterContext(mock_env(HOME=self.tmp.name, HART_BLOCK_LOG=""))
+
+    def day(self, days: float, now: datetime.datetime | None = None) -> Path:
+        at = (now or datetime.datetime.now()) - datetime.timedelta(days=days)
+        return self.log.with_name(f"blocks-{at:%Y-%m-%d}.jsonl")
+
+    def names(self) -> set[str]:
+        return {p.name for p in self.log.parent.iterdir()}
+
+    def test_a_row_goes_to_its_day_and_the_old_file_is_left_alone(self) -> None:
+        self.log.write_text("before\n", "utf-8")
+        with mock.patch.object(BLOCK_LOG.datetime, "datetime", mock.Mock(now=lambda: self.NOW)):
+            self.assertTrue(BLOCK_LOG.log_block({"session_id": "s"}, "h", lambda: "r"))
+        self.assertEqual(self.names(), {"blocks.jsonl", "blocks-2026-12-26.jsonl"})
+        self.assertEqual(self.log.read_text("utf-8"), "before\n")
+
+    def test_a_repeat_just_after_midnight_finds_the_block_of_the_day_before(self) -> None:
+        at = (self.NOW - datetime.timedelta(minutes=5)).isoformat()
+        row = {"at": at, "hook": "h", "rule": "r", "session": "s"}
+        self.day(1, self.NOW).write_text(json.dumps(row) + "\n", "utf-8")
+        self.assertEqual(BLOCK_LOG.last_block_age("s", "h", "r", self.NOW), 300)
+
+    def test_files_older_than_thirty_days_go_and_every_other_file_stays_as_it_is(self) -> None:
+        kept = [self.day(30, self.NOW), self.day(0, self.NOW), self.log, self.log.with_name("notes-2020-01-01.jsonl")]
+        for path in [self.day(31, self.NOW), self.day(400, self.NOW), *kept]:
+            path.write_text("row\n", "utf-8")
+        os.utime(self.log, times=(self.NOW.timestamp() - 29 * 86400,) * 2)
+        before = [p.stat() for p in kept]
+        BLOCK_LOG.prune(self.NOW)
+        self.assertEqual(self.names(), {p.name for p in kept})
+        self.assertEqual([p.stat() for p in kept], before)
+
+    def test_the_old_file_goes_once_its_last_row_is_thirty_days_old(self) -> None:
+        self.log.write_text("row\n", "utf-8")
+        os.utime(self.log, times=(self.NOW.timestamp() - 31 * 86400,) * 2)
+        BLOCK_LOG.prune(self.NOW)
+        self.assertEqual(self.names(), set())
+
+    def test_no_row_is_lost_or_torn_while_many_sessions_write_and_prune(self) -> None:
+        self.day(40).write_text("row\n", "utf-8")
+        jobs = [(WRITER, f"w{n}") for n in range(6)] + [(PRUNER, "")] * 2
+        started = [subprocess.Popen([sys.executable, "-c", code, str(HOOKS), arg]) for code, arg in jobs]
+        self.assertEqual([p.wait(timeout=60) for p in started], [0] * len(jobs))
+        self.assertNotIn(self.day(40).name, self.names())
+        # why: midnight may fall inside the run
+        rows = [json.loads(line) for p in self.log.parent.iterdir() for line in p.read_text("utf-8").splitlines()]
+        self.assertEqual(sorted(r["session"] for r in rows), sorted(f"w{n}-{i}" for n in range(6) for i in range(60)))
+
+    def test_the_session_start_sweep_prunes_and_a_tool_call_does_not(self) -> None:
+        old = self.day(40)
+        old.write_text("row\n", "utf-8")
+        payload = {"tool_input": {"command": "killall x"}, "cwd": self.tmp.name, "session_id": "s1"}
+        for hook, event, code, left in (
+            ("main_guard.py", "PreToolUse", 2, True),
+            ("worktree_sweep.py", "PostToolUse", 0, True),
+            ("worktree_sweep.py", "SessionStart", 0, False),
+        ):
+            done = subprocess.run(
+                [sys.executable, str(HOOKS / hook)],
+                input=json.dumps({**payload, "hook_event_name": event}),
+                capture_output=True,
+                text=True,
+                env={**os.environ, "CLAUDE_PROJECT_DIR": self.tmp.name},
+            )
+            self.assertEqual((done.returncode, old.exists()), (code, left), done.stderr)
+
+
 class TestsKeepTheRealLog(unittest.TestCase):
     def test_every_guard_test_module_points_the_log_at_a_temporary_file(self) -> None:
         tests = Path(__file__).parent
-        real = os.path.realpath(os.path.expanduser(BLOCK_LOG.DEFAULT_LOG))
+        real = os.path.dirname(os.path.realpath(os.path.expanduser(BLOCK_LOG.DEFAULT_LOG)))
         env = {k: v for k, v in os.environ.items() if k != BLOCK_LOG.LOG_ENV}
         for path in sorted(tests.glob("test_guards*.py")):
             with self.subTest(path.name):
@@ -225,11 +317,11 @@ class TestsKeepTheRealLog(unittest.TestCase):
                 self.assertEqual(done.returncode, 0, done.stderr)
                 self.assertTrue(done.stdout.strip(), "the module leaves the block log at its default")
                 got = os.path.realpath(done.stdout.strip())
-                self.assertNotEqual(got, real)
+                self.assertNotEqual(os.path.dirname(got), real)
                 self.assertTrue(got.startswith(os.path.realpath(tempfile.gettempdir())), got)
 
     def test_a_hook_started_with_a_session_writes_the_temporary_log(self) -> None:
-        self.assertNotEqual(os.path.realpath(TEST_LOG), os.path.realpath(os.path.expanduser(BLOCK_LOG.DEFAULT_LOG)))
+        self.assertFalse(TEST_LOG.startswith(os.path.dirname(os.path.expanduser(BLOCK_LOG.DEFAULT_LOG))))
         before = Path(TEST_LOG).read_text(encoding="utf-8") if Path(TEST_LOG).exists() else ""
         with tempfile.TemporaryDirectory() as cwd:
             payload = json.dumps({"tool_input": {"command": "scp a host:b"}, "cwd": cwd, "session_id": "fixture"})

@@ -1,11 +1,10 @@
 #!/usr/bin/env hart-python
 """build_docs_index.py
 
-Write docs/INDEX.md: every document under docs/ grouped by folder, each Markdown file with a one-line summary.
-docs/INDEX.md is not committed (.gitignore); `make docs-index` writes it.
+Check that an index of docs/ builds in memory: every document grouped by folder, each Markdown file with a one-line
+summary. Nothing writes docs/INDEX.md any more; a copy left in a checkout is gitignored and skipped.
 
-    python3 factory/repo/build_docs_index.py            write it
-    python3 factory/repo/build_docs_index.py --check    build it in memory, write nothing; no summary is a warning
+    python3 factory/repo/build_docs_index.py --check    no summary is a warning
     python3 factory/repo/build_docs_index.py --check --strict    the missing summaries fail too
 
 Summary of a Markdown file: a `summary: ...` line in its first 10 lines, else the first plain prose line after the
@@ -37,7 +36,7 @@ SKIP = ("docs/INDEX.md",)
 MAX_SUMMARY = 160
 SKIP_PREFIXES = ("|", "`", "<", "#", "![")
 OVERRIDE_LINES = 10
-USAGE = "build_docs_index.py [--check [--strict]]"
+USAGE = "build_docs_index.py --check [--strict]"
 
 
 def doc_files() -> list[str]:
@@ -228,23 +227,18 @@ def main(argv: list[str]) -> int:
         return 0
     if argv in (["--check"], ["--check", "--strict"]):
         return check(strict="--strict" in argv)
-    if argv:  # a typo must not fall through to a rewrite
-        bad = next((a for a in argv if a not in ("--check", "--strict")), None)
-        if bad is None:
-            print(
-                f"build_docs_index.py: {' '.join(argv)!r} is not a valid combination; use --check, or --check --strict ({USAGE})",
-                file=sys.stderr,
-            )
-        else:
-            print(
-                f"build_docs_index.py: unknown argument {bad!r}; options are --check and --check --strict (--help for more)",
-                file=sys.stderr,
-            )
-        return 2
-    paths = doc_files()
-    (ROOT / "docs/INDEX.md").write_text(render(paths), encoding="utf-8")
-    print(f"wrote docs/INDEX.md: {len(paths)} files")
-    return 0
+    bad = next((a for a in argv if a not in ("--check", "--strict")), None)
+    if bad is None:
+        print(
+            f"build_docs_index.py: {' '.join(argv)!r} is not a valid combination; use --check, or --check --strict ({USAGE})",
+            file=sys.stderr,
+        )
+    else:
+        print(
+            f"build_docs_index.py: unknown argument {bad!r}; options are --check and --check --strict (--help for more)",
+            file=sys.stderr,
+        )
+    return 2
 
 
 if __name__ == "__main__":

@@ -50,7 +50,7 @@ Host in the feed: a point carries `"mac"`, `"windows"` or `"cloud"` as a trailin
 | make static, cold | `static-cold` | 3 | the 3 lane T5 runs are cache off (`SCHEMATIC_CACHE=`), NOT a baseline; a real cold run is an empty `HART_CACHE_DIR` with the cache on |
 | make panels, warm | `panels-warm`, `panel_steps` table | 35 | yes |
 | make panels, cold | `panels-cold` | 4 | the 3 lane T5 runs are cache off (`SCHEMATIC_CACHE=`), NOT a baseline; a real cold run is an empty `HART_CACHE_DIR` with the cache on |
-| unit test suites and each test | `test-timings.json` (local only: no page reads it, so it is not published) | 10,465 tests | yes |
+| unit test suites and each test | per suite: `unit-run` and the step log. Per test: a local file, removed by rerail W7b | 10,465 tests on 2026-12-22 | per suite |
 | GitHub PR checks | `ci-pr`, `ci-pr-runs`, `ci-pr-wall`, `ci-pr-slowest-shard`, `ci-pr-queue-wait` | 5039 to 5370, 2105, 1646 | yes |
 | GitHub main pushes | `ci-main` | 2319 | yes |
 | GitHub jobs | `ci-shard-1..3`, `ci-guards`, `ci-plan` (new), `ci-report-cards` (new), `ci-habits` (new), `ci-docs-light` (new), `ci-schematic-warm` (new), `ci-trim` (new) | 22 to 3259 (jobs are read for 14 days) | yes |

@@ -5,7 +5,7 @@ Nothing here is typed by a coordinator. Sources:
   the event log         factory/agent/events.py (~/.cache/hart/events/*.jsonl)
   GitHub                one `gh pr list` call: open and recent PRs, their branches and merges
   wiki/projects/*.md    on origin/main: each project's title, Status line and Lead line (or old Coordinator line)
-  hook blocks           ~/.cache/hart/hooks/blocks.jsonl
+  hook blocks           ~/.cache/hart/hooks/blocks*.jsonl
 
 A branch belongs to a project lane when a `worktree` or `lane` event named them (make wt PROJECT= LANE=); its PRs follow.
 A lane's state is its latest `lane` event, moved on by its PRs: an open PR is review, a merged one merged.
@@ -98,7 +98,7 @@ SAMPLE_HOURS = 24  # host load chart
 BLOCKS_SHOWN = 30
 EVENTS_SHOWN = 200
 SAMPLES_SHOWN = 720  # per project page: thinned evenly when the project ran longer than 12 hours
-HOOK_BLOCKS = Path.home() / ".cache" / "hart" / "hooks" / "blocks.jsonl"
+HOOK_BLOCKS = Path.home() / ".cache" / "hart" / "hooks"
 
 
 def build_projects(
@@ -128,19 +128,17 @@ def build_projects(
 # ---- hook blocks ----
 
 
-def hook_blocks(path: Path = HOOK_BLOCKS, since: datetime | None = None) -> list[dict[str, Any]]:
-    if not path.is_file():
-        return []
+def hook_blocks(folder: Path = HOOK_BLOCKS, since: datetime | None = None) -> list[dict[str, Any]]:
     out = []
-    with path.open(encoding="utf-8") as f:
-        for line in f:
+    for path in folder.glob("blocks*.jsonl"):
+        for line in path.read_text(encoding="utf-8").splitlines():
             try:
                 b = json.loads(line)
             except ValueError:
                 continue
             if isinstance(b, dict) and b.get("at") and (since is None or ms(b["at"]) >= since.timestamp()):
                 out.append({"at": b["at"], "hook": b.get("hook", ""), "rule": b.get("rule", "")})
-    return out[-BLOCKS_SHOWN:][::-1]
+    return sorted(out, key=lambda b: ms(b["at"]), reverse=True)[:BLOCKS_SHOWN]
 
 
 # ---- the whole file ----
