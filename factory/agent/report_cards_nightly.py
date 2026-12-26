@@ -222,7 +222,7 @@ def record(folder: Path, line: dict[str, Any]) -> Path:
     for text in old:
         try:
             was = json.loads(text)
-            same = was["date"] == line["date"]
+            same = was["date"] == line["date"] and isinstance(was["cards"], dict)
         except (ValueError, KeyError, TypeError):
             same = False
         if same:

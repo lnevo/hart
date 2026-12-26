@@ -108,6 +108,16 @@ class Record(unittest.TestCase):
             path = nightly.record(Path(tmp), self.line("2026-01-01", code=1.0))
             self.assertEqual(path.read_text().splitlines()[0], "not json")
 
+    def test_a_line_of_that_night_without_a_cards_table_is_damaged_and_the_night_is_written_new(self) -> None:
+        for damaged in ('{"date": "2026-01-01"}', '{"date": "2026-01-01", "cards": null}'):
+            with self.subTest(damaged), tempfile.TemporaryDirectory() as tmp:
+                (Path(tmp) / nightly.FILE).write_text(f"{damaged}\n")
+                for value in (1.0, 2.0):
+                    path = nightly.record(Path(tmp), self.line("2026-01-01", code=value))
+                got = path.read_text().splitlines()
+                self.assertEqual((got[0], len(got)), (damaged, 2))
+                self.assertEqual(json.loads(got[1])["cards"], {"code": {"value": 2.0}})
+
     def test_the_old_points_are_not_written(self) -> None:
         kept = [ROOT / "docs/report-cards" / name for name in KEPT_FILES]
         before = [p.read_bytes() for p in kept]
