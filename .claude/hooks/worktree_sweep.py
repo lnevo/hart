@@ -534,7 +534,8 @@ def summary(swept: list[str], pruned: list[str]) -> str:
 
 
 def report(swept: Lines, pruned: Lines, log: Path) -> list[str]:
-    """The summary line, naming `log` (which gets every line), then the problem lines; none when all is quiet."""
+    """The summary line, naming `log` (which gets every line), then the problem lines; no summary when nothing was
+    kept or left."""
     details = swept.details + pruned.details
     if not details:
         return swept.problems + pruned.problems
@@ -544,7 +545,9 @@ def report(swept: Lines, pruned: Lines, log: Path) -> list[str]:
         saved = f"details: {log}"
     except OSError as err:
         saved = f"details not saved ({err})"
-    return [f"{summary(swept.details, pruned.details)}; {saved}", *swept.problems, *pruned.problems]
+    stayed = any(not l.startswith(("removed ", "archived ")) for l in details)
+    line = [f"{summary(swept.details, pruned.details)}; {saved}"] if stayed else []
+    return [*line, *swept.problems, *pruned.problems]
 
 
 MEMORY_CAP = 40  # memory files (MEMORY.md aside) before the warning asks for rulings to move out

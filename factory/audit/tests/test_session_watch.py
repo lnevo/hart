@@ -203,9 +203,7 @@ class Housekeeping(Fixture):
         }
         c = self.ctx(gh=lambda: [red], state={"open_prs": [5, 6]})
         self.assertEqual(sw.run_once(c), ["desk: PR #5 went red: look at its checks."])
-        self.assertEqual(
-            inbox.unread("desk", self.base), ["[session-watch 10:00] PR #5 went red: look at its checks."]
-        )
+        self.assertEqual(inbox.unread("desk", self.base), ["[session-watch 10:00] PR #5 went red: look at its checks."])
 
     def test_run_once_one_failing_check_does_not_stop_others(self) -> None:
         def boom(ctx: sw.Ctx) -> list[sw.Alert]:

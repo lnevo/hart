@@ -156,6 +156,15 @@ class Report(unittest.TestCase):
     def test_a_quiet_run_says_nothing(self) -> None:
         self.assertEqual(HOOK.report(HOOK.Lines([], []), HOOK.Lines([], []), self.log()), [])
 
+    def test_a_run_that_kept_nothing_goes_to_the_log_only(self) -> None:
+        log, problem = self.log(), "Progress files not pruned: x"
+        swept = HOOK.Lines(["removed /w/a (agent/claude/a, PR merged)"], [])
+        pruned = HOOK.Lines(["archived /p/x.md to /p/archive/2026-11-25"], [problem])
+        self.assertEqual(HOOK.report(swept, pruned, log), [problem])
+        self.assertEqual(log.read_text(encoding="utf-8").splitlines()[1:], swept.details + pruned.details)
+        (line,) = HOOK.report(HOOK.Lines(["waiting /w/c (agent/claude/c): locked"], []), HOOK.Lines([], []), log)
+        self.assertIn("removed 0, kept 1", line)
+
 
 class PruneLines(unittest.TestCase):
     def run_prune(self, body: str) -> Any:  # a HOOK.Lines; HOOK is loaded by path, so mypy cannot name it
