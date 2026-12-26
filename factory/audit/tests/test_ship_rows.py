@@ -283,6 +283,118 @@ class TidyCase(unittest.TestCase):
         self.assertEqual(TIDY.submodule_risk(self.main, tree), "")
         self.assertTrue(self.tree.exists())
 
+    def module(self, rel: str) -> Path:
+        bare = self.main.parent / f"{Path(rel).name}.git"
+        seed = git(self.main, "rev-parse", "HEAD")
+        git(self.main, "init", "-q", "--bare", "-b", "main", str(bare))
+        git(self.main, "push", "-q", str(bare), f"{seed}:refs/heads/main")
+        git(self.tree, "-c", "protocol.file.allow=always", "submodule", "add", "-q", str(bare), rel)
+        git(self.tree, "commit", "-qm", f"add {rel}")
+        git(self.tree, "push", "-q", "origin", "HEAD:refs/heads/side")
+        self.gh({"merged": [{"number": 4}]})
+        return self.tree / rel
+
+    def side_commit(self, sub: Path) -> str:
+        new = git(sub, "commit-tree", "-p", "HEAD", "-m", "private", "HEAD^{tree}")
+        git(sub, "update-ref", "refs/heads/side", new)
+        return new
+
+    def test_a_side_branch_in_the_plugin_submodule_keeps_the_tree(self) -> None:
+        rel = TIDY.SUBMODULES[0]
+        sub = self.module(rel)
+        new = self.side_commit(sub)
+        self.assertEqual(git(sub, "status", "--porcelain"), "")
+        self.assertIn(f"kept topic: {rel} has commit {new[:12]}", TIDY.sweep(self.main)[0])
+        self.assertEqual(git(sub, "rev-parse", "side"), new)
+        git(sub, "push", "-q", "origin", "side")
+        self.assertRegex(TIDY.sweep(self.main)[0], "^removed topic")
+        self.assertFalse(self.tree.exists())
+
+    def test_work_in_a_submodule_off_the_list_or_nested_in_one_keeps_the_tree(self) -> None:
+        sub = self.module("external/other")
+        self.side_commit(sub)
+        self.assertIn("kept topic: external/other has commit", TIDY.sweep(self.main)[0])
+        git(sub, "branch", "-qD", "side")
+        (sub / "a.txt").write_text("stashed\n")
+        git(sub, "stash", "-q")
+        self.assertIn("kept topic: external/other has a stash", TIDY.sweep(self.main)[0])
+        git(sub, "stash", "drop", "-q")
+        (Path(git(sub, "rev-parse", "--absolute-git-dir")) / "info/exclude").write_text("*.out\n")
+        for name, words in (("late.txt", "changes: "), ("late.out", "has gitignored files")):
+            (sub / name).write_text("mine\n")
+            self.assertIn(words, TIDY.sweep(self.main)[0])
+            (sub / name).unlink()
+        bare = str(self.main.parent / "other.git")
+        git(sub, "-c", "protocol.file.allow=always", "submodule", "add", "-q", bare, "deep/inner")
+        git(sub, "commit", "-qm", "inner")
+        git(sub, "push", "-q", "origin", "HEAD:main")
+        git(self.tree, "commit", "-qam", "bump")
+        self.gh({"merged": [{"number": 4}]})
+        self.side_commit(sub / "deep/inner")
+        self.assertIn("kept topic: external/other/deep/inner has commit", TIDY.sweep(self.main)[0])
+        git(sub / "deep/inner", "branch", "-qD", "side")
+        self.assertRegex(TIDY.sweep(self.main)[0], "^removed topic")
+
+    def test_a_deinitialized_or_broken_submodule_keeps_the_tree(self) -> None:
+        sub = self.module("external/other")
+        home = Path(git(sub, "rev-parse", "--absolute-git-dir"))
+        new = self.side_commit(sub)
+        git(self.tree, "submodule", "deinit", "-q", "external/other")
+        said = "kept topic: submodule external/other is deinitialized or cannot be read"
+        self.assertIn(said, TIDY.sweep(self.main)[0])
+        self.assertEqual(git(self.main, f"--git-dir={home}", "rev-parse", "side"), new)
+        (home / "HEAD").unlink()
+        self.assertIn(said, TIDY.sweep(self.main)[0])
+
+    def test_a_draft_is_kept_when_the_rescue_fails(self) -> None:
+        git(self.main, "update-ref", "refs/rescue/agent", self.commit())
+        (self.tree / "pr-body-x.md").write_text("body\n")
+        with self.assertRaisesRegex(SHIP.ShipError, "could not be saved"):
+            self.rm()
+        self.assertEqual((self.tree / "pr-body-x.md").read_text(), "body\n")
+
+    def test_a_slow_fetch_counts_in_the_budget(self) -> None:
+        self.gh({"merged": [{"number": 4}]})
+        clock = [0.0]
+        with (
+            unittest.mock.patch.object(TIDY.time, "monotonic", lambda: clock[0]),
+            self.before_git("fetch", act=lambda: clock.__setitem__(0, TIDY.BUDGET + 1)),
+        ):
+            self.assertEqual(TIDY.sweep(self.main), ["left 1: out of time, the next sweep goes on"])
+        self.assertTrue(self.tree.exists())
+
+    def test_a_half_done_removal_says_partly_removed_and_names_the_folder(self) -> None:
+        (self.tree / "held").mkdir()
+        (self.tree / "held/x.txt").write_text("x\n")
+        git(self.tree, "add", "-A")
+        self.commit()
+        self.gh({"merged": [{"number": 4}]})
+        self.lock("hart: lane branch agent/claude/topic")
+        (self.tree / "held").chmod(0o555)
+        self.addCleanup((self.tree / "held").chmod, 0o755)
+        (line,) = TIDY.sweep(self.main)
+        self.assertRegex(line, f"^partly removed topic: {self.tree} is no longer a worktree")
+        self.assertNotIn("lock", line)
+        self.assertTrue((self.tree / "held/x.txt").exists())
+
+    def test_a_branch_another_worktree_rebases_or_bisects_is_kept(self) -> None:
+        other = self.main.parent / "other"
+        ref = "agent/claude/topic"
+        (self.tree / "a.txt").write_text("two\n")
+        git(self.tree, "add", "-A")
+        self.commit()
+        self.commit("one more, so the bisect has a step")
+        empty = git(self.main, "hash-object", "-w", "-t", "tree", "/dev/null")
+        clash = git(self.main, "commit-tree", "-p", "HEAD", "-m", "clash", empty)
+        for command in (("rebase", clash), ("bisect", "start", ref, "main")):
+            with self.subTest(command[0]):
+                git(self.main, "worktree", "add", "-q", "--force", str(other), ref)
+                subprocess.run(["git", *command], cwd=other, capture_output=True)
+                self.assertIn(f"branch {ref} kept: a rebase or bisect uses it", self.rm())
+                self.assertTrue(git(self.main, "branch", "--list", ref))
+                git(self.main, "worktree", "remove", "--force", str(other))
+                git(self.main, "worktree", "add", "-q", str(self.tree), ref)
+
     def lock(self, reason: str) -> None:
         git(self.main, "worktree", "lock", "--reason", reason, str(self.tree))
 
@@ -332,8 +444,130 @@ class TidyCase(unittest.TestCase):
         self.addCleanup(setattr, TIDY, "git", real)
         TIDY.sweep(self.main)
         self.assertIn(("worktree", "unlock", str(self.tree)), calls)
-        self.assertIn(("worktree", "remove", "--force", str(self.tree)), calls)
+        self.assertIn(("worktree", "remove", str(self.tree)), calls)
         self.assertFalse(self.tree.exists())
+
+    def after_the_check(self, act):
+        real = TIDY.ship_locks.drop_leftovers
+        return unittest.mock.patch.object(TIDY.ship_locks, "drop_leftovers", lambda path: (real(path), act())[0])
+
+    def before_git(self, *words: str, act, skip: bool = False):
+        real = TIDY.git
+
+        def fake(repo: Path, *args: str) -> str:
+            if args[: len(words)] != words:
+                return real(repo, *args)
+            act()
+            return "" if skip else real(repo, *args)
+
+        return unittest.mock.patch.object(TIDY, "git", fake)
+
+    def lock_text(self) -> str:
+        return (Path(git(self.tree, "rev-parse", "--absolute-git-dir")) / "locked").read_text().strip()
+
+    def commit(self, message: str = "unpushed") -> str:
+        git(self.tree, "commit", "-q", "--allow-empty", "-m", message)
+        return git(self.tree, "rev-parse", "HEAD")
+
+    def test_a_file_written_after_the_check_keeps_the_tree(self) -> None:
+        self.gh({"merged": [{"number": 4}]})
+        (self.main / ".git/info/exclude").write_text("*.out\n")
+        for name, words in (("late.txt", "changes: ?? late.txt"), ("late.out", "gitignored files")):
+            with self.subTest(name), self.after_the_check(lambda: (self.tree / name).write_text("mine\n")):
+                self.assertIn(words, TIDY.sweep(self.main)[0])
+                self.assertEqual((self.tree / name).read_text(), "mine\n")
+                (self.tree / name).unlink()
+
+    def test_a_commit_or_a_branch_switch_after_the_check_keeps_the_tree(self) -> None:
+        self.gh({"merged": [{"number": 4}]})
+        with self.after_the_check(lambda: git(self.tree, "checkout", "-q", "--detach")):
+            self.assertIn("its HEAD moved after the check", TIDY.sweep(self.main)[0])
+        git(self.tree, "checkout", "-q", "agent/claude/topic")
+        with self.after_the_check(self.commit):
+            self.assertIn("its HEAD moved after the check", TIDY.sweep(self.main)[0])
+        self.assertTrue(self.tree.exists())
+
+    def test_a_lock_taken_or_changed_after_the_check_keeps_the_tree_and_the_lock(self) -> None:
+        self.gh({"merged": [{"number": 4}]})
+        with self.after_the_check(lambda: self.lock("claude agent new")):
+            self.assertIn("its lock changed after the check", TIDY.sweep(self.main)[0])
+        self.assertEqual(self.lock_text(), "claude agent new")
+        git(self.main, "worktree", "unlock", str(self.tree))
+        self.lock("hart: lane branch agent/claude/topic")
+        with self.after_the_check(lambda: (git(self.main, "worktree", "unlock", str(self.tree)), self.lock("other"))):
+            self.assertIn("its lock changed after the check", TIDY.sweep(self.main)[0])
+        self.assertEqual(self.lock_text(), "other")
+
+    def test_a_refused_removal_puts_the_released_lock_back(self) -> None:
+        self.gh({"merged": [{"number": 4}]})
+        self.lock("hart: lane branch agent/claude/topic")
+        with self.before_git("worktree", "remove", act=lambda: (self.tree / "late.txt").write_text("mine\n")):
+            self.assertRegex(TIDY.sweep(self.main)[0], "^kept topic: topic is kept: .*modified or untracked files")
+        self.assertEqual(self.lock_text(), "hart: lane branch agent/claude/topic")
+        self.assertEqual((self.tree / "late.txt").read_text(), "mine\n")
+
+    def test_a_lock_taken_just_before_the_removal_is_not_replaced(self) -> None:
+        self.gh({"merged": [{"number": 4}]})
+        self.lock("hart: lane branch agent/claude/topic")
+        with self.before_git("worktree", "remove", act=lambda: self.lock("claude agent new")):
+            self.assertIn("its lock was not put back", TIDY.sweep(self.main)[0])
+        self.assertEqual(self.lock_text(), "claude agent new")
+
+    def test_a_tree_with_an_initialized_submodule_is_removed_and_one_with_late_work_is_kept(self) -> None:
+        rel = TIDY.SUBMODULES[0]
+        self.submodule()
+        git(self.tree, "submodule", "add", "-q", str(self.main.parent / "sub.git"), rel)
+        git(self.tree, "commit", "-qm", "submodule")
+        self.gh({"merged": [{"number": 4}]})
+        work = self.tree / rel / "late.txt"
+        with self.after_the_check(lambda: work.write_text("mine\n")):
+            self.assertIn(f"changes:  M {rel}", TIDY.sweep(self.main)[0])
+        self.assertEqual(work.read_text(), "mine\n")
+        work.unlink()
+        self.assertRegex(TIDY.sweep(self.main)[0], "^removed topic")
+        self.assertFalse(self.tree.exists())
+
+    def test_a_taken_rescue_ref_is_not_overwritten(self) -> None:
+        base, head = git(self.main, "rev-parse", "HEAD"), self.commit()
+        ref = "refs/rescue/agent/claude/topic"
+        git(self.main, "update-ref", ref, base)
+        self.assertRegex(self.rm(), rf"saved as {ref}-\d{{8}}-\d{{6}}$")
+        self.assertEqual(git(self.main, "rev-parse", ref), base)
+        self.assertIn(head, git(self.main, "for-each-ref", "--format=%(objectname)", f"{ref}-*"))
+
+    def test_a_rescue_ref_that_already_holds_the_head_is_used(self) -> None:
+        git(self.main, "update-ref", "refs/rescue/agent/claude/topic", self.commit())
+        self.assertRegex(self.rm(), "saved as refs/rescue/agent/claude/topic$")
+
+    def test_a_rescue_ref_that_cannot_be_written_or_read_back_keeps_the_tree(self) -> None:
+        head = self.commit()
+        git(self.main, "update-ref", "refs/rescue/agent", head)
+        with self.assertRaisesRegex(SHIP.ShipError, "topic is kept: its unpushed commits could not be saved .*rescue"):
+            self.rm()
+        git(self.main, "update-ref", "-d", "refs/rescue/agent")
+        with self.before_git("update-ref", act=lambda: None, skip=True):
+            with self.assertRaisesRegex(SHIP.ShipError, "could not be saved .*does not hold"):
+                self.rm()
+        self.assertEqual(git(self.tree, "rev-parse", "agent/claude/topic"), head)
+
+    def test_a_branch_that_moved_or_is_checked_out_elsewhere_is_kept_and_named(self) -> None:
+        new = git(self.main, "commit-tree", "-p", "HEAD", "-m", "late", "HEAD^{tree}")
+        ref = "refs/heads/agent/claude/topic"
+        for command in (("worktree", "prune"), ("update-ref", "-d")):
+            with self.subTest(command), self.before_git(*command, act=lambda: git(self.main, "update-ref", ref, new)):
+                self.assertRegex(self.rm(), "^removed topic; branch agent/claude/topic kept: .+")
+                self.assertEqual(git(self.main, "rev-parse", ref), new)
+                git(self.main, "update-ref", ref, "main")
+                git(self.main, "worktree", "add", "-q", str(self.tree), "agent/claude/topic")
+        other = self.main.parent / "other"
+        git(self.main, "worktree", "add", "-q", "--force", str(other), "agent/claude/topic")
+        self.assertIn(f"kept: it is checked out in {other}", self.rm())
+
+    def test_the_branch_goes_with_its_config(self) -> None:
+        git(self.main, "config", "branch.agent/claude/topic.remote", "origin")
+        self.assertEqual(self.rm(), "removed topic")
+        self.assertEqual(git(self.main, "branch", "--list", "agent/claude/topic"), "")
+        self.assertNotIn("claude/topic", git(self.main, "config", "--list", "--local"))
 
     def test_rm_refuses_a_lane_lock_that_a_sweep_would_release(self) -> None:
         self.lock("hart: lane branch agent/claude/topic")
