@@ -565,7 +565,7 @@ def private_name_problem(words: Sequence[str], text: str, cwd: str) -> str | Non
             return "the private name in a commit, tag, PR, issue or release text"
     except Exception as err:  # noqa: BLE001 - any failure to load the check blocks publishing
         return f"the private-name check could not load ({err})"
-    for value in words[1:] if gh_words(list(words[1:]), 1) == ["gist"] else file_values(words):
+    for value in words[1:] if not git_call(words) and gh_words(list(words[1:]), 1) == ["gist"] else file_values(words):
         if value == "-":
             continue
         try:

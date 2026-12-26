@@ -132,6 +132,7 @@ RUNNERS: dict[str, frozenset[str]] = {
     "pdm": frozenset(),
     "pipx": frozenset({"--spec", "--python"}),
 }
+RUNNER_FOLDER = ("--directory", "--env-file", "UV_WORKING_DIR", "UV_ENV_FILE")
 STDIN_PATHS = {"-", "/dev/stdin", "/dev/fd/0", "/proc/self/fd/0"}  # a shell given one reads its stdin
 FIND_EXEC = {"-exec", "-execdir", "-ok", "-okdir"}
 FLOCK_VALUE = frozenset({"-w", "--timeout", "-E", "--conflict-exit-code"})
@@ -162,6 +163,7 @@ class SimpleCommand:
     scope: tuple[str, ...] = ()
     # why: line_values gives each top-level part the NAME=value parts that surely ran before it; -1 is none
     part: int = -1
+    elsewhere: bool = False
 
 
 def base(word: str) -> str:
@@ -271,8 +273,10 @@ def _wrapper(
         rest = _options(words[1:], RUNNERS[head])
         if rest[:1] == ["run"]:
             rest = _options(rest[1:], RUNNERS[head])
+            moved = any(w.startswith(RUNNER_FOLDER) for w in [*words[1 : len(words) - len(rest)], *assigned])
             rest = ["python", *rest] if head == "uv" and rest[:1] == ["-"] else rest
-            return _unwrap(rest, assigned, from_input, stdin, reading.deeper())
+            found = _unwrap(rest, assigned, from_input, stdin, reading.deeper())
+            return [replace(c, elsewhere=c.elsewhere or moved) for c in found]
     return None
 
 

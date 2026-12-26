@@ -82,18 +82,23 @@ def placed(command: str, cwd: str) -> list[tuple[list[str], set[str | None]]]:
 
 def left_branch(commands: Sequence[SimpleCommand], cwd: str, git_call: Callable[[Sequence[str]], Call]) -> list[bool]:
     left: set[str] = set()
-    cds: list[tuple[tuple[str, ...], str]] = []
+    cds: list[tuple[tuple[str, ...], list[str]]] = []
     out: list[bool] = []
     for cmd in commands:
         place, where, call = cwd, "", git_call(cmd.words)
-        for scope, dest in cds:
-            place = os.path.join(place, dest) if cmd.scope[: len(scope)] == scope else place
+        for scope, cd in cds:
+            place = os.path.join(place, cd_dest(cd) or " ".join(cd)) if cmd.scope[: len(scope)] == scope else place
         if cmd.words and shell_parse.base(cmd.words[0]) in MOVES:
             words = shell_parse.operands(list(cmd.words))[0]
-            cds.append((cmd.scope, cd_dest(words) or " ".join(words)))
+            back = [i for i, (scope, cd) in enumerate(cds) if scope == cmd.scope and cd[0] == "pushd"][-1:]
+            if words == ["popd"] and back and cd_dest(cds[back[0]][1]):
+                del cds[back[0] :]
+            else:
+                cds.append((cmd.scope, words))
         if call and (call[1] == "push" or call[1] in NEW_BRANCH):
             where = checkout_of(os.path.join(place, call[0] or "."), cmd, len(call[2]) + 1)
-            if any(a[:1] == "-" and a[1:] in tuple(NEW_BRANCH.get(call[1], "")) for a in call[2]):
+            made = any(a[:1] == "-" and a[1:] in tuple(NEW_BRANCH.get(call[1], "")) for a in call[2])
+            if made and not cmd.elsewhere:
                 left.add(where)
         out.append(where in left)
     return out
