@@ -5,7 +5,7 @@ from pathlib import Path
 
 MIRRORS = ("media", "ops/car-cards", "ops/hart-ops/.venv")
 WORKTREES = os.sep + os.path.join(".claude", "worktrees") + os.sep
-EXCLUDE_HEADER = "# agent worktree mirror links (factory/agent/worktrees.py)"
+EXCLUDE_HEADER = "# agent worktree mirror links (factory/ship.py)"
 
 
 def worktree_of(cwd: str | Path) -> tuple[Path, Path] | None:

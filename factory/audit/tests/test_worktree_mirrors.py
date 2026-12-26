@@ -35,7 +35,6 @@ def _load(name: str, path: Path) -> ModuleType:
 
 
 MIR = _load("hart_worktree_mirrors_test", ROOT / "factory/agent/worktree_mirrors.py")
-WT = _load("hart_worktrees_mirrors_test", ROOT / "factory/agent/worktrees.py")
 HOOK = _load("worktree_sweep_hook_mirrors_test", ROOT / ".claude/hooks/worktree_sweep.py")
 
 
@@ -114,13 +113,6 @@ class LinkMirrors(Checkout):
 
 
 class Removal(Checkout):
-    def test_remove_deletes_the_links_not_the_originals(self) -> None:
-        MIR.link_mirrors(self.tree, self.main)
-        self.assertIsNone(WT.remove_worktree(str(self.tree), str(self.main)))
-        self.assertFalse(self.tree.exists())
-        self.assertEqual(self.photo.read_bytes(), b"jpeg")
-        self.assertEqual(self.card.read_bytes(), b"jpeg")
-
     def test_a_forced_remove_deletes_the_links_not_the_originals(self) -> None:
         MIR.link_mirrors(self.tree, self.main)
         (self.tree / "untracked.txt").write_text("x\n")
@@ -128,14 +120,6 @@ class Removal(Checkout):
         self.assertFalse(self.tree.exists())
         self.assertEqual(self.photo.read_bytes(), b"jpeg")
         self.assertEqual(sorted(p.name for p in (self.main / "media").rglob("*")), ["a.jpg", "photos-layout"])
-
-
-class Submodules(Checkout):
-    def test_the_submodules_command_links_the_mirrors(self) -> None:
-        with mock.patch.object(WT, "init_check_submodules", return_value=True):
-            self.assertEqual(WT.main(["submodules", str(self.tree)]), 0)
-        self.assertTrue((self.tree / "media").is_symlink())
-        self.assertEqual(self.status(), "")
 
 
 class Hook(Checkout):

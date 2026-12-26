@@ -88,7 +88,7 @@ ready:  ## Ship a lane's work from its worktree with factory/ship.py: make ready
 sync-main:  ## Merge origin/main (or open PR N's branch) into this worktree with factory/ship.py: make sync-main [PR=N] [CONTINUE=1 [KEEP="path ..."] | ABORT=1]; refuses uncommitted changes; never pushes
 	@$(PY) factory/ship.py sync-main $(foreach k,$(value KEEP),--keep $(call sh_quote,$(k))) $(if $(filter 1 yes true,$(value CONTINUE)),--continue) $(if $(filter 1 yes true,$(value ABORT)),--abort) $(if $(value PR),--pr $(call ready_arg,PR))
 
-wt-sweep2:  ## Remove every worktree that is merged, idle, clean and unlocked, with factory/ship.py; says why each other merged one is kept
+wt-sweep:  ## Run the worktree sweep now, the one session start and make housekeeping run, with factory/ship.py: a merged or idle, clean, unlocked worktree goes, one with changes is moved to ~/.cache/hart/held-worktrees a day after its merge; says why each other merged one is kept
 	@$(PY) factory/ship.py sweep
 
 land:  ## The lead arms GitHub's auto-merge on one PR and returns, with origin/main's factory/ship.py (factory/land/ship.py fetches it): make land PR=N; refuses a red main (unless 'Fixes main red:'), a mixed PR, a draft whose check has not passed; never --admin or --squash; make land-wait waits for the merge

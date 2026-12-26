@@ -81,7 +81,7 @@ def fake_worktrees(
 
 
 def fake_scan(test: unittest.TestCase, cwds: Sequence[tuple[int, str]] = ()) -> None:
-    busy = sys.modules["worktree_list"]  # why: Busy.scan() calls this module's process_cwds; worktrees.py imports it
+    busy = sys.modules["worktree_list"]  # why: Busy.scan() calls this module's process_cwds
     patcher = mock.patch.object(busy, "process_cwds", return_value=list(cwds))
     patcher.start()
     test.addCleanup(patcher.stop)

@@ -9,6 +9,10 @@ from pathlib import Path
 from typing import Any, Protocol
 
 import events
+import hartlib.root
+
+hartlib.root.use("factory")
+import ship_locks
 
 ID = events.UNOWNED
 TITLE = "Unowned"
@@ -16,7 +20,7 @@ GOAL = (
     "Agent work no project page takes: one-off requests, audits, reviews and fixes. "
     "Shown while any of it is open; review one with the lane workflow (lane U-<pr>)."
 )
-# why: the sweep's rule (factory/agent/worktrees.py): only agent/* is agent work; harness worktrees add their own two
+# why: only agent/* is agent work; harness worktrees add their own two
 AGENT_BRANCHES = ("agent/", "worktree-agent-", "worktree-wf_")
 OPEN = ("queued", "running", "remote", "review", "ci", "blocked")
 STALE_DAYS = 2  # why: an open lane with no sign of life for this long no longer keeps its wave open (waves.lane_span)
@@ -89,6 +93,8 @@ def parse_trees(
     for block in porcelain.strip().split("\n\n")[1:]:  # why: the first entry is the main checkout
         fields = dict(line.split(" ", 1) for line in block.splitlines() if " " in line)
         if "prunable" in fields:  # why: its folder is gone (deleted by hand); git keeps the entry until a prune
+            continue
+        if ship_locks.held(fields.get("worktree", "")):
             continue
         branch = fields.get("branch", "").removeprefix("refs/heads/")
         if branch:  # why: a detached worktree names no branch to match a PR or event against

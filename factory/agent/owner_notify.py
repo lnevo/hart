@@ -19,10 +19,11 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/agent")
+hartlib.root.use("factory/agent", "factory")
 import events  # noqa: E402
 from hartlib.core.paths import main_checkout  # noqa: E402
 import pr_owner  # noqa: E402
+import ship_locks  # noqa: E402
 
 CHECK_WORKFLOW = "check"
 NOT_RECHECKED = ("main-red", "api-balance-old")
@@ -38,7 +39,11 @@ PORTAL_SEEN = PORTAL_STAMP.with_name("stale-seen.json")  # why: the stale stamp 
 PORTAL_STALE = timedelta(minutes=10)  # why: cron builds every minute; ten missed runs is a stopped build
 SWEEP_REPORT = Path.home() / ".cache" / "hart" / "housekeeping" / "sweep.json"  # why: housekeeping.save_report
 KEPT_AFTER = timedelta(hours=24)  # why: wiki/projects/housekeeping-rest.md: a leftover over a day raises a notice
-LIVE_WORK = frozenset({"open-pr", "no-pr-ahead", "no-pr-dirty"})  # why: worktree_rules.LIVE_WORK; a test matches them
+MOVED_AFTER = timedelta(hours=26)  # why: a merged tree with changes is moved by the first hourly sweep after 24 hours
+# why: who hears of a worktree the sweep left (its codes are in factory/ship_report.py). Nobody: an open PR. The owner,
+# why: after KEPT_AFTER: a "kept" one that is no live work. The lead: any other after WAITED, or at once with no time
+LIVE_WORK = frozenset({"open-pr", "no-pr-ahead", "no-pr-dirty", "reused"})  # why: the report card counts none either
+WAITED = timedelta(days=7)
 REPORT_FRESH = timedelta(hours=3)  # why: hourly runs; an older report names worktrees that may be gone
 LIST_TIMEOUT = 3  # why: git worktree list runs in the UserPromptSubmit hook; a slower answer keeps the alarm shown
 SHOWN_HEAD = "Owner alarms (shown once in this session; tell the owner, they are not questions):"
@@ -160,23 +165,37 @@ def under(path: str, checkout: Path) -> str:
         return ""
 
 
+def overdue(entries: Iterable[Any], now: datetime, who: str) -> list[tuple[str, Mapping[str, Any]]]:
+    found = []
+    for e in entries:
+        if not isinstance(e, Mapping) or e.get("action") not in ("kept", "waiting") or e.get("reason") == "open-pr":
+            continue
+        hears, limit = "lead", WAITED
+        if e["action"] == "kept" and e.get("reason") not in LIVE_WORK:
+            hears, limit = "owner", MOVED_AFTER if e.get("reason") == "dirty" else KEPT_AFTER
+        try:
+            late = now - datetime.fromisoformat(str(e.get("since"))) >= limit
+        except (TypeError, ValueError):
+            hears, late = "lead", True
+        if late and hears == who:
+            found.append((os.path.basename(str(e.get("path", "")).rstrip("/")), e))
+    return found
+
+
 def worktrees_kept(entries: Iterable[Any], now: datetime, checkout: Path | None = None) -> list[Notice]:
     found = []
     base = checkout or main_checkout()
-    for e in entries:
-        if not isinstance(e, Mapping) or e.get("action") != "kept" or e.get("reason") in LIVE_WORK:
-            continue
-        try:
-            since = datetime.fromisoformat(str(e.get("since")))
-            late = now - since >= KEPT_AFTER
-        except (TypeError, ValueError):
-            continue
-        if late:
-            name = os.path.basename(str(e.get("path", "")).rstrip("/"))  # why: the event log is read on the portal
-            text = f"Worktree {name} has been kept over 24 hours ({e.get('reason')}); the sweep's kept line says why."
-            where = under(str(e.get("path", "")), base)
-            found.append(Notice("worktree-kept", f"worktree-kept:{name}:{e.get('since')}", text, where))
+    for name, e in overdue(entries, now, "owner"):  # why: a name, no path; the portal reads the event log
+        text = f"Worktree {name} has been kept over 24 hours ({e.get('reason')}); the sweep's kept line says why."
+        where = under(str(e.get("path", "")), base)
+        found.append(Notice("worktree-kept", f"worktree-kept:{name}:{e.get('since')}", text, where))
     return found
+
+
+def lead_lines(entries: Iterable[Any], now: datetime) -> list[str]:
+    names = [f"{name} ({e.get('reason')})" for name, e in overdue(entries, now, "lead")]
+    said = f"{len(names)} worktree(s) stay over {WAITED.days} days or have no readable time: {', '.join(names)}"
+    return [f"For the lead: {said}; see ~/.cache/hart/housekeeping/housekeeping.log"] if names else []
 
 
 def recent_events(now: datetime, folder: Path | None = None) -> list[dict[str, Any]]:
@@ -241,7 +260,7 @@ def tree_names(porcelain: str) -> set[str]:
     names = set()
     for block in porcelain.split("\n\n")[1:]:
         fields = dict(line.partition(" ")[::2] for line in block.splitlines())
-        if "prunable" in fields:
+        if "prunable" in fields or ship_locks.held(fields.get("worktree", "")):
             continue  # why: git lists a worktree whose folder is gone as prunable until it is pruned
         names.add(os.path.basename(fields.get("worktree", "").rstrip("/")))
         names.add(fields.get("branch", "").rsplit("/", 1)[-1])

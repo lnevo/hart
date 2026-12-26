@@ -13,9 +13,9 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/audit/tests")
+hartlib.root.use("factory/audit/tests", "factory/agent")
 from host_case import HostTouched, fake_scan, host_call, no_host  # noqa: E402
-from worktrees_case import WT  # noqa: E402  (loads worktrees.py, which imports worktree_busy)
+import worktree_list  # noqa: E402
 
 
 class NoHost(unittest.TestCase):
@@ -44,7 +44,7 @@ class NoHost(unittest.TestCase):
     def test_fake_scan_replaces_the_process_scan(self) -> None:
         fake_scan(self, [(7, "/w/x/sub")])
         with no_host():
-            busy = WT.Busy.scan()
+            busy = worktree_list.Busy.scan()
             self.assertIn("process 7", busy.why("/w/x") or "")
 
 
