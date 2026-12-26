@@ -15,7 +15,7 @@ every job runs). Every shard gets the same queue, so each computes the same spli
 merge-results refuses a missing or empty shard file, a job named twice and, with P (a shard's CHECK_PLANNED_TO file), a
 planned job with no result or a result nobody planned, and with S (the names the selection wrote) a name no job ran.
 
-    shards.py weights                    rewrite shard_weights.tsv from the newest three green four-shard runs
+    shards.py weights                    rewrite shard_weights.tsv from the newest three green three-shard runs
     shards.py stale RUN                  one line: whether run RUN ran too many seconds of jobs the list does not name
 """
 
@@ -31,7 +31,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 WEIGHTS = Path(__file__).resolve().with_name("shard_weights.tsv")
-MAX_SHARDS = 4  # each runner costs about a minute of setup
+MAX_SHARDS = 3  # each runner costs about a minute of setup
 PANELS_PREFIX = "panels-"
 STALE_SECONDS, LISTED_SECONDS = 60, 4  # unnamed job seconds that make the list stale; the shortest job listed
 GROUP = re.compile(r"(?m)^\S+ ##\[group\](.+) \(([0-9]+)s, passed\)\r?$")  # check.sh's fold title of a passed job
@@ -159,7 +159,7 @@ def gh(*args: str) -> str:
 
 
 def shard_times(run: str) -> list[dict[str, int]]:
-    pick_ids = f'.jobs[]|select((.name|test("^check shard ./{MAX_SHARDS}$")) and .conclusion=="success").id'
+    pick_ids = '.jobs[]|select((.name|test("^check shard ./3$")) and .conclusion=="success").id'
     ids = gh(f"repos/{{owner}}/{{repo}}/actions/runs/{run}/jobs", "--jq", pick_ids).split()
     if len(ids) != MAX_SHARDS:
         return []
@@ -181,7 +181,7 @@ def newest_weights() -> str:
         if len(used) == 3:
             break
     if len(used) < 3:
-        raise ShardError(f"only {len(used)} green four-shard runs among the newest: {WEIGHTS.name} is unchanged")
+        raise ShardError(f"only {len(used)} green three-shard runs among the newest: {WEIGHTS.name} is unchanged")
     head = (
         f"# Written by `factory/ci/shards.py weights` from runs {', '.join(used)}: each job's middle seconds, "
         f"{LISTED_SECONDS} s or more (others count 1). <job name><TAB><seconds>\n"
@@ -201,7 +201,7 @@ def stale_line(run: str) -> str:
         why = str(getattr(e, "stderr", None) or e).strip().splitlines()[-1:]
         return f"shard weights: not looked at ({type(e).__name__}: {''.join(why)})"
     if not times:
-        return "shard weights: not looked at (not four passed shards with job times)"
+        return "shard weights: not looked at (not three passed shards with job times)"
     unnamed = sum(s for shard in times for name, s in shard.items() if s >= LISTED_SECONDS and name not in listed)
     said = f"shard weights: {unnamed} s of jobs the list does not name (stale from {STALE_SECONDS} s)"
     if unnamed < STALE_SECONDS:
