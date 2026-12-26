@@ -166,7 +166,6 @@ def rewrite_links(text: str, here: Here, plan: Plan, known: set[str], root: Path
         pre, target, post = (m.group(1), m.group(2), m.group(3)) if m.group(1) else (m.group(4), m.group(5), m.group(6))
         cut = min([i for i in (target.find("#"), target.find("?")) if i >= 0], default=len(target))
         path, frag = target[:cut], target[cut:]
-        sep = ""
         if not path or re.match(r"^[a-z][a-z0-9+.-]*:", path, re.I) or path.startswith(("/", "<", "{", "$")):
             return m.group(0)
         resolved = posixpath.normpath(posixpath.join(dir_old, path))
@@ -180,7 +179,7 @@ def rewrite_links(text: str, here: Here, plan: Plan, known: set[str], root: Path
         rel = posixpath.relpath(moved, dir_new or ".")
         if path.endswith("/") and not rel.endswith("/"):
             rel += "/"
-        return pre + rel + sep + frag + post
+        return pre + rel + frag + post
 
     return LINK_RE.sub(fix, text)
 
