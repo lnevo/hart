@@ -11,12 +11,13 @@ from typing import NamedTuple
 
 from hartlib.core.paths import main_checkout
 import ship_locks
-from ship_base import PY, ShipError, gh, git, run, say
+from ship_base import PY, ShipError, gh, git, paths, run, say
 
 RESCUE = "refs/rescue/"
 SUBMODULES = ("external/model-railroad-skills",)
 GRACE = 30 * 60  # why: the session that merged may still read the worktree
 GH_TIMEOUT = 10  # why: each tree costs up to two gh calls, and the hook stops the sweep at 45 s
+PARTLY = "partly removed"
 BUDGET = 20  # why: the session-start hook stops the sweep at 45 s, and one removal can take 10 s
 
 
@@ -116,22 +117,66 @@ def git_in(path: Path, *args: str) -> str:
     return done.stdout.strip() if done.returncode == 0 else "?"
 
 
+def submodule_repos(work: Path, home: Path) -> dict[Path, Path | None]:
+    found: dict[Path, Path | None] = {}
+
+    def fail(exc: OSError) -> None:
+        if not isinstance(exc, FileNotFoundError):
+            raise exc
+
+    for folder, dirs, files in os.walk(home / "modules", onerror=fail):
+        if files:  # why: a git dir always has files, and a broken one must be found too
+            found[Path(folder)] = None
+            dirs.clear()
+    links = [entry.split("\t", 1)[1] for entry in paths(work, "ls-files", "-s") if entry.startswith("160000 ")]
+    for sub in (work / rel for rel in {*links, *SUBMODULES}):
+        if (sub / ".git").exists():
+            found[Path(git(sub, "rev-parse", "--absolute-git-dir"))] = sub
+    return found
+
+
+def unheld(work: Path, twin: Path) -> str:
+    loose = git(work, "rev-list", "--all", "--not", "--remotes").split()
+    if not loose:
+        return ""
+    # why: an empty folder there would answer for the main checkout's own repository
+    own = twin.is_dir() and git_in(twin, "rev-parse", "--show-toplevel") == str(twin.resolve())
+    left = git_in(twin, "rev-list", "-n1", *loose, "--not", "--branches", "--remotes", "--tags") if own else "?"
+    return loose[0] if left == "?" else left
+
+
+def repo_risk(repo: Path, work: Path, twin: Path) -> str:
+    if git(work, "rev-parse", "--absolute-git-dir", "--show-toplevel").splitlines() != [str(repo), str(work)]:
+        return f"is not the checkout of {repo}"
+    status = ("--no-optional-locks", "status", "--porcelain", "--untracked-files=normal", "--ignore-submodules=none")
+    if git(work, *status):
+        return "has changes"
+    if git(work, "stash", "list") or git(work, "for-each-ref", "refs/stash"):
+        return "has a stash"
+    if (repo / "worktrees").is_dir():
+        return "has worktrees of its own"
+    if commit := unheld(work, twin):
+        return f"has commit {commit[:12]} that no remote or the main checkout's copy holds"
+    return ship_locks.ignored_why(work)
+
+
 def submodule_risk(main: Path, tree: Tree) -> str:
-    for rel in SUBMODULES:
-        sub = tree.path / rel
-        if not (sub / ".git").exists():
-            continue
-        if git_in(sub, "status", "--porcelain", "--untracked-files=normal"):
-            return f"{rel} has changes"
-        if git_in(sub, "stash", "list"):
-            return f"{rel} has a stash"
-        for commit in git_in(sub, "rev-list", "HEAD", "--not", "--remotes").split():
-            twin = main / rel
-            held = git_in(twin, "branch", "-a", "--contains", commit) not in ("", "?") or git_in(
-                twin, "tag", "--contains", commit
-            ) not in ("", "?")
-            if not held:
-                return f"{rel} has commit {commit[:12]} that no remote or the main checkout's copy holds"
+    # why: a forced removal deletes each submodule's git dir, with its branches and stash
+    top, name, seen = tree.path.resolve(), "its submodules", set()
+    try:
+        home = git_dir(tree)
+        todo = submodule_repos(top, home)
+        while todo:
+            repo, work = todo.popitem()
+            seen.add(repo)
+            name = os.path.relpath(repo, home / "modules")
+            work = work or Path(git(repo, "rev-parse", "--show-toplevel"))
+            name = os.path.relpath(work, top)
+            if risk := repo_risk(repo, work, main / name):
+                return f"{name} {risk}"
+            todo |= {r: w for r, w in submodule_repos(work, repo).items() if r not in seen}
+    except (OSError, ValueError, subprocess.SubprocessError, ShipError) as exc:
+        return f"submodule {name} is deinitialized or cannot be read ({cause(exc)})"
     return ""
 
 
@@ -192,7 +237,7 @@ def lock_why(lock: str | None, last: datetime | None, rules: list[str] | None, a
     return kept
 
 
-def cause(exc: ShipError) -> str:
+def cause(exc: Exception) -> str:
     return " ".join(str(exc).splitlines()[1:]) or str(exc)
 
 
@@ -232,12 +277,29 @@ def take_down(main: Path, tree: Tree, lock: str | None) -> None:
         git(main, "worktree", "remove", *(["--force"] if submodule else []), str(tree.path))
     except ShipError as exc:
         why = cause(exc)
+        listed = git_in(main, "worktree", "list", "--porcelain")
+        if listed != "?" and f"worktree {tree.path}" not in listed.splitlines():
+            raise ShipError(f"{PARTLY} {tree.path.name}: {tree.path} is no longer a worktree ({why})") from exc
         if lock is not None:
             try:
                 git(main, "worktree", "lock", "--reason", lock, str(tree.path))
             except ShipError as again:
                 why += f"; its lock was not put back ({cause(again)})"
         raise ShipError(f"{tree.path.name} is kept: {why}") from exc
+
+
+def stopped_on(main: Path, branch: str) -> str:
+    home = Path(git(main, "rev-parse", "--absolute-git-dir"))
+    names = ("rebase-merge/head-name", "rebase-merge/update-refs", "rebase-apply/head-name", "BISECT_START")
+    for path in (base / name for base in (home, *home.glob("worktrees/*")) for name in names):
+        try:
+            if {branch, f"refs/heads/{branch}"} & set(path.read_text().splitlines()):
+                return f"a rebase or bisect uses it ({path})"
+        except FileNotFoundError:
+            continue
+        except (OSError, ValueError) as exc:
+            return f"cannot tell if a rebase or bisect uses it ({exc})"
+    return ""
 
 
 def drop_branch(main: Path, tree: Tree) -> str:
@@ -247,6 +309,7 @@ def drop_branch(main: Path, tree: Tree) -> str:
     if not now:
         return ""
     why = f"it is checked out in {used}" if used else f"it moved to {now[:12]}" if now != tree.head else ""
+    why = why or stopped_on(main, tree.branch)
     if not why:
         try:
             git(main, "update-ref", "-d", ref, tree.head)
@@ -263,11 +326,11 @@ def remove(main: Path, tree: Tree, rule: str = "", lock: str | None = None) -> s
         raise ShipError(f"{tree.path.name} is kept: {risk}")
     try:
         notes = ship_locks.save_progress(tree.path, main)
+        on_remote = git(main, "branch", "-r", "--contains", tree.head) if tree.head else ""
+        saved = f"; unpushed commits saved as {rescue(main, tree)}" if tree.head and not on_remote else ""
         ship_locks.drop_leftovers(tree.path)
     except (OSError, subprocess.SubprocessError) as exc:
         raise ShipError(f"{tree.path.name} is kept: its progress notes were not copied ({exc})") from exc
-    on_remote = git(main, "branch", "-r", "--contains", tree.head) if tree.head else ""
-    saved = f"; unpushed commits saved as {rescue(main, tree)}" if tree.head and not on_remote else ""
     take_down(main, tree, lock)
     git(main, "worktree", "prune")
     branch = drop_branch(main, tree)
@@ -306,14 +369,14 @@ def judge(main: Path, tree: Tree, only: str, fetch: bool, deadline: Callable[[],
 
 def sweep(repo: Path, only: str = "", budget: float = BUDGET) -> list[str]:
     main = main_checkout(repo)
-    lines = []
+    lines, started = [], time.monotonic()
     try:
         git(main, "fetch", "-q", "origin", "main")
         online = True
     except ShipError:
         online = False  # why: no PR head is fetched either
         lines.append("fetch failed, using last-fetched refs")  # why: as the old sweep did, offline it still sweeps
-    started, todo = time.monotonic(), [t for t in trees(main) if t.branch and (not only or t.branch == only)]
+    todo = [t for t in trees(main) if t.branch and (not only or t.branch == only)]
     for i, tree in enumerate(todo):
         if time.monotonic() - started > budget:
             lines.append(f"left {len(todo) - i}: out of time, the next sweep goes on")
@@ -321,7 +384,8 @@ def sweep(repo: Path, only: str = "", budget: float = BUDGET) -> list[str]:
         try:
             line = judge(main, tree, only, online and time.monotonic() - started < budget, lambda: started + budget)
         except ShipError as exc:
-            line = f"kept {tree.path.name}: {str(exc).splitlines()[0]}"
+            text = str(exc).splitlines()[0]
+            line = text if text.startswith(PARTLY) else f"kept {tree.path.name}: {text}"
         if line is None:  # why: the checks ran long; no removal starts past the budget
             lines.append(f"left {len(todo) - i}: out of time, the next sweep goes on")
             break
