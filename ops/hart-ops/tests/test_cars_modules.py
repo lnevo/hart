@@ -73,6 +73,10 @@ class SyncRequestTests(unittest.TestCase):
         with self.assertRaises(car_sync.SyncRefused):
             car_sync.SyncRequest.from_args(self.ns(sts_url=URL))
 
+    def test_live_apply_without_url_is_refused(self) -> None:
+        with self.assertRaises(car_sync.SyncRefused):
+            car_sync.SyncRequest.from_args(self.ns(apply=True, live_sts=True))
+
 
 class RosterErrorTests(unittest.TestCase):
     def test_merge_into_a_roster_without_cars_is_a_named_error(self) -> None:

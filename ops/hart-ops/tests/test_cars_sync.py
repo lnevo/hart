@@ -207,6 +207,12 @@ class SyncTests(unittest.TestCase):
         self.assertIn("Nothing to do", out)
         self.assertEqual(self.api.calls, [])
 
+    def test_the_sts_seed_copies_are_not_a_sync_target(self):
+        rc, out, _ = self.run_sync(live_sts=True, sts_url=LIVE_URL)
+        self.assertEqual(rc, 0)
+        self.assertNotIn("seed", out)
+        self.assertFalse(hasattr(car_sync, "SEED_INPUTS"))
+
     def test_a_descriptive_live_remark_is_never_overwritten(self):
         self.ops.write_text(OPS_OLD.replace('length="50"', 'length="52"'))
         self.live[0]["remarks"] = "MOW crane car"

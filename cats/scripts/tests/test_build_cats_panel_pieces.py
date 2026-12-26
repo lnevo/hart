@@ -189,6 +189,10 @@ class Dress(unittest.TestCase):
         els, _plate = B.frozen_header()
         self.assertTrue({el.tag for el in els} <= set(B.ORDER))
 
+    def test_label_clashes_picks_the_two_kinds(self):
+        log = ["no room for label X", "label A crosses B", "label C fine", "other"]
+        self.assertEqual(B.label_clashes(log), ["no room for label X", "label A crosses B"])
+
 
 class FrozenPlate(unittest.TestCase):
     """dress's plate and restack steps: a plate cell holds its name alone and keeps inside the window; a cell held

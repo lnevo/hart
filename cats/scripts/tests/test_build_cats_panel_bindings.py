@@ -390,6 +390,10 @@ class MainAndUpper(unittest.TestCase):
         )
         self.assertFalse([k for k in got["_main_upper_not_on_desk"] if k.startswith("OS Switch 225")])
 
+    def test_main_and_upper_are_ctc(self):
+        # CTC: CATS holds their signals and releases them
+        self.assertEqual(B.MAIN_UPPER_DISCIPLINE, "CTC")
+
     def test_label_clashes_stop_the_desk(self):
         log = [
             "label 'S-1' at (4, 5) UPCENT crosses 1 track lines, signals or labels",
