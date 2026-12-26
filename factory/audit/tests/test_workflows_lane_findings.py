@@ -152,10 +152,12 @@ class LaneFindings(unittest.TestCase):
             "3 finding(s): 1 confirmed, 1 plausible, 1 wrong by finding-verifier, 1 fixed after finding-verifier",
             lane["reviewed"],
         )
+        self.assertIn(f"Reviewed: high review in the lane workflow at {'b' * 40}, 3 finding(s)", lane["reviewed"])
 
     def test_a_review_with_no_findings_reads_as_zero_of_zero(self) -> None:
         out = self.run_lane({"review": {"findings": [], "head": "a" * 40}}, RISKY)
         line = out["result"][0]["reviewed"]
+        self.assertIn(f"at {'a' * 40}, 0 finding(s)", line)
         self.assertIn("0 finding(s): 0 confirmed, 0 plausible, 0 wrong by finding-verifier", line)
 
     # why: lane F43: on F1c, F3 and F1b the builder's own findings were never verified and the line said 0 findings

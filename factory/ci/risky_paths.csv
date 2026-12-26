@@ -7,6 +7,10 @@ factory/ci/risky_paths.csv,this list
 factory/mk/work.mk,the make targets that ship and land
 factory/ship.py,make ready and make land
 factory/ship_,the modules of make ready and make land
+jmri/layouts/hart/scripts/speedmatch/drop_job.sh,puts a speed-match job on the Pi
+jmri/scripts/pull_tables_pi.sh,takes a live PanelPro Store off the Pi
+ops/hart-ops/bin/pull_ops.sh,copies the Pi's live Operations files into the repo
+ops/hart-ops/bin/pull_roster.sh,copies the Pi's live roster into the repo
 tools/hosts/,layout host deploy and live paths
 wiki/rulings.toml,the owner's standing rulings and their enforcers
 www/scripts/deploy,the site deploy scripts

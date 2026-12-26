@@ -328,7 +328,7 @@ const prebuilt = async (l) => {
   const r = { pr: l.pr, head: l.head || '', files: l.files || [], summary: 'built before this run', left: l.left || '' }
   if (!applies(l) || isSha(r.head)) return r
   const got = await readPr(startHeadPrompt(l), `head PR ${l.id}`)
-  return shipped(got) && got.pr === l.pr && isSha(got.head) ? { ...r, head: got.head, branch: got.branch, risky: got.risky } : { ...r, nohead: true }
+  return shipped(got) && got.pr === l.pr && isSha(got.head) ? { ...r, head: got.head, branch: got.branch, files: got.files || r.files, risky: got.risky } : { ...r, nohead: true }
 }
 
 // A review counts only with a findings list (lane P-L52): a review agent that returned null, {} or findings that are
@@ -376,6 +376,8 @@ const notApplied = (s) => applies(s.l) && !s.applied ? `The brief's work was not
 const verdictCounts = (v = {}) => `${v.CONFIRMED || 0} confirmed, ${v.PLAUSIBLE || 0} plausible, ${v.WRONG || 0} wrong by finding-verifier`
 // The count is what the review reported (lane F43), so a low review's nits, which are not verified, never read as 0.
 const nitsOut = (s) => s.reported > s.findings.length ? `, ${s.reported - s.findings.length} nits not verified (low review)` : ''
+// make land compares the PR's head with the commit the line names: the head the last review read.
+const reviewedAt = (s) => { const at = [s.read, s.r.head].find(isSha); return at ? ` at ${sha(at)}` : '' }
 // A start head that is not a SHA (a pr lane given no head is not read from GitHub) proves nothing, so it is not unchanged.
 const sameAsStart = (s) => !!s.l.pr && isSha(s.start) && isSha(s.r.head) && sameHead(s.r.head, s.start)
 // Every finding sent to Verify must hold a verdict before the lane is ready (lane F43); a gap stops it here too.
@@ -396,7 +398,7 @@ const laneResult = (s) => {
     findings: s.reported, fixed: (s.real || []).length, dropped: s.dropped || 0,
     ...(noChange ? { noChange: true } : {}),
     left: [noChange ? 'Reviewed, no change needed.' : '', said, s.r.left || ''].filter(Boolean).join(' '),
-    reviewed: `Reviewed: ${s.deep ? 'high' : 'low'} review in the lane workflow, ${s.reported} finding(s): ${verdictCounts(s.verdicts)}${nitsOut(s)}, ${(s.real || []).length} fixed after finding-verifier${s.applied ? ', brief applied' : ''}${noChange ? ', no change needed' : ''}`,
+    reviewed: `Reviewed: ${s.deep ? 'high' : 'low'} review in the lane workflow${reviewedAt(s)}, ${s.reported} finding(s): ${verdictCounts(s.verdicts)}${nitsOut(s)}, ${(s.real || []).length} fixed after finding-verifier${s.applied ? ', brief applied' : ''}${noChange ? ', no change needed' : ''}`,
   }
 }
 
@@ -419,7 +421,7 @@ const results = await pipeline(
     const own = { findings: r.review_findings === undefined ? [] : r.review_findings }
     if (!reviewed(own)) return { l, r, stop: 'review incomplete: the build agent\'s review_findings is not a list of findings' }
     const all = [...rev.findings, ...own.findings]
-    return { l, r, start: r.head, deep, reported: all.length, findings: all.filter((f) => deep || f.severity === 'important'), branches: [l.branch, r.branch, rev.branch] }
+    return { l, r, start: r.head, read: rev.head, deep, reported: all.length, findings: all.filter((f) => deep || f.severity === 'important'), branches: [l.branch, r.branch, rev.branch] }
   },
   async (s) => {
     if (s.stop) return s
@@ -473,7 +475,7 @@ const results = await pipeline(
       (apply ? checkApplied : '') + (out.fromGithub && s.real.length ? checkFixed(s.real) : ''), {
       label: `re-review ${s.l.id}`, phase: 'Review', schema: FINDINGS, effort: 'high',
     })
-    const s2 = { ...s, r: r2, deep, applied: apply }
+    const s2 = { ...s, r: r2, read: again && again.head, deep, applied: apply }
     const none = noReview(again, r2.head)
     if (none) return { ...s2, stop: `second review: ${none}` }
     const open = again.findings.filter((f) => f.severity === 'important')

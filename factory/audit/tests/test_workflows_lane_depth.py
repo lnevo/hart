@@ -19,8 +19,8 @@ SAFE, RISKY, NONE = {"risky": False}, {"risky": True}, {}
 
 @unittest.skipUnless(shutil.which("node"), "node is not installed")
 class LaneDepth(unittest.TestCase):
-    def effort(self, files: list[str], verdict: dict = SAFE, **fields: object) -> str:
-        read = built(files, verdict)
+    def effort(self, paths: list[str], verdict: dict = SAFE, **fields: object) -> str:
+        read = built(paths, verdict)
         answers = {"build": read, "head PR": read, "review": {"findings": [], "head": "b" * 40}}
         done = subprocess.run(
             [
@@ -29,7 +29,7 @@ class LaneDepth(unittest.TestCase):
                 HARNESS,
                 str(FLOWS / "lane.js"),
                 json.dumps(answers),
-                json.dumps({"lanes": [{**LANE, "files": files, **fields}]}),
+                json.dumps({"lanes": [{**LANE, "files": paths, **fields}]}),
             ],
             capture_output=True,
             text=True,
@@ -80,6 +80,10 @@ class LaneDepth(unittest.TestCase):
         for verdict, depth in ((SAFE, "low"), (NONE, "high")):
             with self.subTest(verdict=verdict):
                 self.assertEqual(depth, self.effort(["www/a.html"], verdict, pr=9, apply=True))
+
+    def test_an_apply_lane_checks_the_guards_on_the_paths_read_now(self) -> None:
+        old = {"pr": 9, "apply": True, "risky": False, "files": ["www/a.html"]}
+        self.assertEqual("high", self.effort([".claude/hooks/subagent_guard.py"], **old))
 
 
 if __name__ == "__main__":
