@@ -191,9 +191,8 @@ def submodule_risk(tree: Tree) -> str:
         home = git_dir(tree) / "modules"
         stored = stored_repos(home)
         links = gitlinks(top)
-        for name in SUBMODULES:
-            if name not in links and entries(top / name):
-                return f"{name} has files but is not a submodule"
+        if plain := [rel for rel in SUBMODULES if rel not in links and entries(top / rel)]:
+            return f"{plain[0]} has files but is not a submodule"
         for name, pin in links.items():
             sub = top / name
             files = entries(sub)
