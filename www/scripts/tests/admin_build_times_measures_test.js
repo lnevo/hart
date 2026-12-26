@@ -5,7 +5,10 @@ const path = require("path");
 const NOW = Date.parse("2027-01-10T12:00:00Z");
 const ago = d => new Date(NOW - d * 86400000).toISOString().replace(".000", "");
 const T = h => "2026-12-" + h;  // a time in Dec 2026
-// PR runs: 7 to 10 Dec (the baseline) to the clean start (20 Dec 07:13Z) and after it. Full runs carry a slowest-shard point at the same time.
+// Waits and a station's steps: 5 slow ones before the clean start (end of ci-trim), 6 fast ones after.
+const early = [1, 2, 3, 4, 5].map(h => [T("22T0" + h + ":00:00Z"), 100]);
+const late = [1, 2, 3, 4, 5, 6].map(h => [T("24T0" + h + ":00:00Z"), 20]);
+// PR runs: 7 to 10 Dec (the baseline) to the clean start (23 Dec 01:11Z) and after it. Full runs carry a slowest-shard point at the same time.
 const fullBefore = [1, 2, 3, 4, 5].map(h => [T("08T0" + h + ":00:00Z"), 400]);            // inside the 7 to 10 Dec baseline
 const docsBefore = [6, 7].map(h => [T("08T0" + h + ":00:00Z"), 120]);
 const oldRuns = [[T("05T10:00:00Z"), 999], [T("06T10:00:00Z"), 999]];         // before the first shard point: not split
@@ -15,7 +18,9 @@ const docsNow = [[hourAgo(1), 90], [hourAgo(2), 100], [hourAgo(3), 110]];
 const feed = {
   built: ago(0),
   events: [],
+  station_steps: { unit: { golden: early.concat(late) } },
   series: [
+    { id: "waits", source: "local log", points: early.map(p => [p[0], 50, "land"]).concat(late.map(p => [p[0], 5, "land"]), late.map(p => [p[0], 900, "golden"])) },
     { id: "ci-pr", source: "CI", points: oldRuns.concat(fullBefore, docsBefore, fullNow, docsNow).sort((a, b) => a[0] < b[0] ? -1 : 1) },
     { id: "ci-pr-slowest-shard", source: "CI", points: fullBefore.concat(fullNow).map(p => [p[0], 200]) },
     { id: "ci-pr-queue-wait", source: "CI", points: [1, 2].map(d => [ago(d), 20]) },
@@ -34,7 +39,7 @@ const feed = {
       [ago(1), 90, "built"], [ago(2), null, "hit"], [ago(3), 110, "built"], [ago(4), null, "hit"], [ago(5), null, "hit"]
     ] },
     { id: "ci-pr-runs", source: "CI", points: [
-      ["2026-12-19T10:00:00Z", 100, "failure"], ["2026-12-20T10:00:00Z", 100, "success"], ["2026-12-21T10:00:00Z", 100, "failure"]
+      ["2026-12-22T10:00:00Z", 100, "failure"], ["2026-12-24T10:00:00Z", 100, "success"], ["2026-12-25T10:00:00Z", 100, "failure"]
     ] }
   ]
 };
@@ -113,16 +118,16 @@ BT.ready.then(() => {
   assert.deepStrictEqual(ln.where, { label: "Make ready", value: "whole run 700 s · n 3", arrow: "" });
 
   // Clean start: points before BT.CLEAN_START are ignored, and a measure with none left says so.
-  assert.strictEqual(BT.CLEAN_START, "2026-12-20T07:13:16Z");
-  const pre = BT.measures(Date.parse("2026-12-20T07:00:00Z"));
+  assert.strictEqual(BT.CLEAN_START, "2026-12-23T01:11:43Z");
+  const pre = BT.measures(Date.parse("2026-12-23T01:00:00Z"));
   pre.forEach(x => assert.strictEqual(x.enough, false));
   assert.strictEqual(BT.tile(pre[1]).main, "not recorded yet");
   assert.deepStrictEqual(BT.line(pre[0]), { label: "CI time", value: "not recorded yet", arrow: "" });
-  assert.strictEqual(BT.CLEAN_LABEL, "20 Dec");
+  assert.strictEqual(BT.CLEAN_LABEL, "23 Dec");
   assert.strictEqual(BT.SAMPLE, 5);
 
   // outcomes(): failed PR runs since the clean start (no path tag on a failed run, so one count); the stopped lands are gone.
-  const AFTER = Date.parse("2026-12-22T00:00:00Z");
+  const AFTER = Date.parse("2026-12-26T00:00:00Z");
   const oc = BT.outcomes(AFTER);
   assert.deepStrictEqual(oc, { ciRuns: 2, ciFailed: 1 });
 
@@ -130,5 +135,18 @@ BT.ready.then(() => {
   const r = BT.recorded(["ci-main", "panels-cold", "static-warm"], "30d", NOW);
   assert.deepStrictEqual(r.have, ["ci-main"]);
   assert.deepStrictEqual(r.missing, ["panels-cold", "static-warm"]);
+  // A run before the start is not in a figure for "all"; a caller's own window and span() still reach it.
+  const all = BT.stat("waits", "all", NOW);
+  assert.deepStrictEqual([all.n, all.first], [12, late[0][0]]);
+  assert.strictEqual(BT.stat("waits", "30d", NOW).prior, null);
+  assert.strictEqual(BT.stat("waits", "all", NOW, [null, null]).n, 17);
+  assert.strictEqual(BT.span("waits", -Infinity, Infinity).n, 17);
+
+  // figure(): one kind of a series. steps(): a station's table.
+  const land = BT.figure("waits", "land");
+  assert.deepStrictEqual([land.n, land.median], [6, 5]);
+  assert.strictEqual(BT.figure("waits", "golden").n, 6);
+  const u = BT.steps("unit", "all", NOW)[0];
+  assert.deepStrictEqual([u.n, u.median], [6, 20]);
   console.log("ok");
 });

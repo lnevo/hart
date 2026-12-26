@@ -15,26 +15,28 @@
   ];
   /* Fewer samples than this in a range are not enough to compare two ranges. */
   const MIN_N = 5;
-  /* Clean start (owner, moved 2026-12-20): the top-row measures ignore every point before this. It is the merge of
-     JOB19-5 (PR 2902), the later of JOB19-4 (PR 2901) and JOB19-5. Change it here only. */
-  const CLEAN_START = "2026-12-20T07:13:16Z";
-  const CLEAN_MS = Date.parse(CLEAN_START);
-  /* "20 Dec": the clean start as the pages print it (UTC date, so it reads the same everywhere). */
-  const CLEAN_LABEL = new Date(CLEAN_MS).getUTCDate() + " " + ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][new Date(CLEAN_MS).getUTCMonth()];
+  const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   /* How many of the latest samples a top-row value averages, and the arrow compares. */
   const SAMPLE = 5;
-  const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   /* The CI baseline (owner, 2026-12-21): 7 to 10 Dec, before the optimising, for PR runs (path-tagged from 7 Dec, when the
      slowest-shard points start) and for main pushes alike. "Now" is CLEAN_START onward. */
   const BASE_FROM = Date.parse("2026-12-07T00:00:00Z");
   const BASE_TO = Date.parse("2026-12-10T23:59:59Z");
   const BASE_LABEL = "7 to 10 Dec";
-  /* When the changes the fixed comparisons cut at merged (UTC). */
+  /* When the changes the fixed comparisons cut at merged (UTC). 2902 is JOB19-5, the earlier clean start. 2958 is not its
+     merge (18:36:56Z) but the first run after it. */
   const MARKS = {
     2607: "2026-12-14T18:41:24Z", 2626: "2026-12-14T19:50:19Z", 2726: "2026-12-18T08:30:29Z", 2773: "2026-12-19T04:54:56Z",
-    2782: "2026-12-19T06:20:39Z", 2887: "2026-12-20T05:29:35Z", 2935: "2026-12-21T14:26:18Z", 2941: "2026-12-21T16:39:48Z",
+    2782: "2026-12-19T06:20:39Z", 2887: "2026-12-20T05:29:35Z", 2902: "2026-12-20T07:13:16Z", 2935: "2026-12-21T14:26:18Z", 2941: "2026-12-21T16:39:48Z",
     2958: "2026-12-21T18:46:00Z", 3120: "2026-12-23T01:11:43Z"
   };
+  /* Clean start (owner, moved 2026-12-26): every figure that counts "since" a date ignores the points before this, the end of
+     ci-trim (#3120), after the fixes that moved the times. History, the stringline and the fixed comparisons keep the older
+     runs. Change it here only. */
+  const CLEAN_START = MARKS[3120];
+  const CLEAN_MS = Date.parse(CLEAN_START);
+  /* "23 Dec": the clean start as the pages print it (UTC date, so it reads the same everywhere). */
+  const CLEAN_LABEL = new Date(CLEAN_MS).getUTCDate() + " " + MONTHS[new Date(CLEAN_MS).getUTCMonth()];
   /* #2958 split the checks step into two populations; the page code names it. */
   const CHECKS_CHANGE = { pr: 2958, ts: MARKS[2958] };
   /* From #2935 on, main pushes mix runs that ran the checks with runs that reused an earlier pass (76 to 147 s), so a main
@@ -201,17 +203,20 @@
     return b && cut ? [Math.max(b[0], cut[0] == null ? -Infinity : cut[0]), Math.min(b[1], cut[1] == null ? Infinity : cut[1])] : b;
   }
 
+  /* A figure with no window of its own counts from the clean start, "all" and the prior window included. */
+  const CLEAN_WINDOW = [CLEAN_MS, null];
   /* cut: a [from, to] window in ms for a figure taken on one side of a change. */
   function stat(id, range, now, cut) {
     const s = series(id);
-    const b = clip(bounds(range, now == null ? Date.now() : now), cut);
+    const whole = bounds(range, now == null ? Date.now() : now);
+    const b = clip(whole, cut || CLEAN_WINDOW);
     if (!s || !b) return null;
     const pts = inside(s, b);
     if (!pts.length) return null;
     const v = pts.map(p => p[1]).sort((x, y) => x - y);
     const rates = pts.filter(p => p[2] > 0).map(p => p[1] / p[2]);
     const loads = pts.filter(p => typeof p[3] === "number").map(p => p[3]);
-    const pb = priorBounds(range, b);
+    const pb = clip(priorBounds(range, whole), cut || CLEAN_WINDOW);
     return {
       median: median(v), p90: p90Of(v),
       n: v.length, low: v[0], high: v[v.length - 1], first: pts[0][0], last: pts[pts.length - 1][0],
@@ -226,7 +231,7 @@
      taken where both were logged at the same time: how many cores were busy on average. */
   function cpuStat(id, range, now) {
     const s = series(id);
-    const b = bounds(range, now == null ? Date.now() : now);
+    const b = clip(bounds(range, now == null ? Date.now() : now), CLEAN_WINDOW);
     if (!s || !b || !Array.isArray(s.cpu)) return null;
     const pts = inside({ points: s.cpu }, b);
     if (!pts.length) return null;
@@ -566,9 +571,9 @@
       fixed: win("" + PRN(2607) + " to " + PRN(2726) + " (14 to 18 Dec)", m(2607), m(2726) - 1),
       fault: win("" + PRN(2726) + " to " + PRN(2773) + " (18 to 19 Dec)", m(2726), m(2773) - 1),
       fixed2: win("" + PRN(2782) + " to " + PRN(2887) + " (19 to 20 Dec)", m(2782), m(2887) - 1),
-      macChecks: win(CLEAN_LABEL + " to #" + CHECKS_CHANGE.pr, CLEAN_MS, Date.parse(CHECKS_CHANGE.ts) - 1),
+      macChecks: win("20 Dec to #" + CHECKS_CHANGE.pr, m(2902), Date.parse(CHECKS_CHANGE.ts) - 1),
       macChecksNow: win("since #" + CHECKS_CHANGE.pr, Date.parse(CHECKS_CHANGE.ts), at),
-      macTotal: win(CLEAN_LABEL + " to " + PRN(2941) + "", CLEAN_MS, m(2941) - 1),
+      macTotal: win("20 Dec to " + PRN(2941), m(2902), m(2941) - 1),
       macTotalNow: win("" + PRN(2941) + " to #" + CHECKS_CHANGE.pr, m(2941), Date.parse(CHECKS_CHANGE.ts) - 1)
     };
     const gh = [
@@ -606,7 +611,7 @@
      slowest median first; a step with no point in the range is left out. */
   function steps(station, range, now, cut) {
     const all = state.feed && state.feed.station_steps ? state.feed.station_steps[station] : null;
-    const b = clip(bounds(range, now == null ? Date.now() : now), cut);
+    const b = clip(bounds(range, now == null ? Date.now() : now), cut || CLEAN_WINDOW);
     if (!all || !b) return [];
     return Object.keys(all).map(id => {
       const pts = inside({ points: all[id] }, b);

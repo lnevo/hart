@@ -1731,7 +1731,7 @@ function gaps() {
   out.push("A figure with few runs says so beside its n.");
   if (steps) out.push(`The panel step chart reads the local log: warm runs only, latest ${BT.dateLabel(steps)}.`);
   out.push("Local log series hold only the runs made on that Mac. The feed adds to them on each build and never fills a past run in.");
-  out.push("The step tables for make static, local checks and the tests step read each step's own log rows: static steps from 15 Dec, checks steps from 15 Dec (the ratchets from 20 Dec), tests-step parts from 20 Dec. A cold make static has no run and no step on record; a make static run total is logged only from 20 Dec.");
+  out.push(`The step tables for make static, local checks and the tests step read each step's own log rows since ${BT.CLEAN_LABEL}. Their History charts go back further.`);
   out.push("GitHub series are the successful check runs and jobs; failed and cancelled runs are left out, except in the failed-run count.");
   out.push("A landing comes from GitHub's clock. It counts when its pull request is among the last 100 closed and the checks on its last commit passed and were read; others are left out of the median.");
   out.push("CPU time is read from the CPU column of the local step-timings log; runs from before that column have none, and CI runs have no CPU figure.");
@@ -1890,7 +1890,7 @@ function stationDefs() {
 /* The trace panel: one period's typical journey (each step at the period's median, one after another), on one clock from the
    first check. An earlier period also draws Current as a thin overlay on the same clock. Nothing is made up: a step without
    data is a row that adds no time, and the total is marked partial. */
-/* "20 Dec": a time as the pages print a day (UTC). */
+/* "23 Dec": a time as the pages print a day (UTC). */
 const dayLabel = ms => { const d = new Date(ms); return d.getUTCDate() + " " + ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][d.getUTCMonth()]; };
 const hhmm = ms => { const d = new Date(ms); return String(d.getUTCHours()).padStart(2, "0") + ":" + String(d.getUTCMinutes()).padStart(2, "0"); };
 const mss = s => { const r = Math.round(s); return Math.floor(r / 60) + ":" + String(r % 60).padStart(2, "0"); };
@@ -1907,7 +1907,6 @@ function tracePeriods() {
   const P = (name, from, to, prs, when) => ({ name, from, to, info: (when || dates(from, to)) + (prs ? " · " + prs : "") });
   return [
     P("Current", CLEAN_MS, Infinity, "", "the latest runs, since " + BT.CLEAN_LABEL),
-    P("After ci-trim", M(3120), Date.now(), "", "runs from 23 Dec, from #3120 on"),
     P("Before ci-trim", M(2941), M(3120) - 1, "", "runs from 21 to 23 Dec, from #2941 to just before #3120"),
     P("After solving the drawing once per run", M(2887), M(2935) - 1, "", "runs from 20 to 21 Dec"),
     P("After saving setup between runs and splitting the work three ways", M(2626), M(2782) - 1, "", "runs from 14 to 19 Dec"),
@@ -2200,7 +2199,7 @@ function historyRuns(station) {
     return { runs: pts.map(([t, n, c]) => ({ t, total: n, tag: c, lines: [{ name: "make panels, " + c + (c === "cold" && t >= COLD_CACHE_OFF_FROM && t < COLD_CACHE_OFF_TO ? ", cache off" : ""), v: n, color: c === "cold" ? 1 : 0 }] })), keys: ["make panels, warm", "make panels, cold"] };
   }
   if (!sets) return { runs: [], keys: [] };
-  const from = station === "checks" ? CC_MS : CLEAN_MS, pts = [];
+  const from = station === "checks" ? CC_MS : Date.parse(BT.MARKS[2902]), pts = [];
   Object.keys(sets).forEach(k => sets[k].forEach(p => { if (Date.parse(p[0]) >= from) pts.push([p[0], k, p[1]]); }));
   pts.sort((a, b) => a[0].localeCompare(b[0]));
   const groups = [];
@@ -2390,7 +2389,7 @@ function renderInspector() {
     bodyEl.innerHTML = `
       <p class="insp-blurb">${have.length ? "Wall clock from the feed for the range chosen above." : "Nothing in the feed for this range."}</p>
       ${buildStepTable(rows, Math.max(...rows.map(r => r[2] || 0), 1))}
-      <p class="range-note">${inner.shown.length ? `${STEP_NOTE[id]} ${inner.shown.length < inner.total ? `The ${inner.shown.length} slowest of ${inner.total} steps with a time in this range.` : `${inner.total === 1 ? "The one step" : "All " + inner.total + " steps"} with a time in this range.`} ${id === "static" ? "" : "The step medians do not add up to the run."}` : "No step has a time in this range."}${id === "static" ? " make static logs its own run total only from 20 Dec; its steps are logged from 15 Dec." : ""}</p>
+      <p class="range-note">${inner.shown.length ? `${STEP_NOTE[id]} ${inner.shown.length < inner.total ? `The ${inner.shown.length} slowest of ${inner.total} steps with a time in this range.` : `${inner.total === 1 ? "The one step" : "All " + inner.total + " steps"} with a time in this range.`} ${id === "static" ? "" : "The step medians do not add up to the run."}` : "No step has a time in this range."} Counts the runs since ${BT.CLEAN_LABEL}.</p>
     `;
   } else if (stationDefs().some(d => d.id === id && d.rows.length)) {
     const d = stationDefs().find(x => x.id === id), have = d.rows.filter(r => r[2] != null);
@@ -2686,7 +2685,7 @@ function renderRange() {
   if (!pf.options.length) pf.innerHTML = BT.PLATFORMS.map(x => `<option value="${x[0]}">${x[1]}</option>`).join("");
   pf.value = BT.platform();
   document.getElementById("range-note").textContent = feed
-    ? "Medians over the runs in the range." + (BT.platform() === "all" ? "" : " Only " + BT.platformLabel() + " points; a figure with none says no data on " + BT.platformLabel() + ".")
+    ? `Medians over the runs in the range, since ${BT.CLEAN_LABEL} at the earliest.` + (BT.platform() === "all" ? "" : " Only " + BT.platformLabel() + " points; a figure with none says no data on " + BT.platformLabel() + ".")
     : "The build-times feed could not be read.";
   renderTimeline();
   renderCompare();
