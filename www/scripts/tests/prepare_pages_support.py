@@ -72,6 +72,9 @@ class _Repo(unittest.TestCase):
             mock.patch.object(build, "PORTAL", self.portal),
             mock.patch.object(portal_common, "PORTAL", self.portal),
             mock.patch.object(portal_common, "SITE_URL", "https://example.invalid/"),
+            mock.patch.object(
+                build.build_times_last, "LAST", Path(self._tmp.name) / "last-feed.json"
+            ),  # never the real copy
             mock.patch.dict(
                 os.environ,
                 {

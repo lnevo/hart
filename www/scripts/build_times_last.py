@@ -21,15 +21,16 @@ CACHE = Path(os.environ.get("HART_BUILD_TIMES_CACHE") or Path.home() / ".cache" 
 LAST = CACHE / "last-feed.json"
 
 
-def keep(text: str, last: Path = LAST) -> None:
+def keep(text: str, last: Path | None = None) -> None:
     # why: written whole, then renamed, so a reader never sees half a feed
+    last = last or LAST
     last.parent.mkdir(parents=True, exist_ok=True)
     tmp = last.with_name(last.name + ".tmp")
     tmp.write_text(text, encoding="utf-8")
     os.replace(tmp, last)
 
 
-def seed_from_git(repo: Path, last: Path = LAST) -> bool:
+def seed_from_git(repo: Path, last: Path | None = None) -> bool:
     # why: the first build after the feed left git finds no file and no copy; the last committed feed is its start
     def git(*args: str) -> subprocess.CompletedProcess[str]:
         return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, timeout=60)
@@ -48,9 +49,10 @@ def seed_from_git(repo: Path, last: Path = LAST) -> bool:
     return False
 
 
-def prior(out: Path, repo: Path, last: Path = LAST) -> Path:
+def prior(out: Path, repo: Path, last: Path | None = None) -> Path:
     """The feed a build reads its older points from: the later written of `out` and the kept copy, the copy seeded
     from git when neither is there. The path returned may not exist: a build then starts with no older points."""
+    last = last or LAST
     if not out.is_file() and not last.is_file():
         seed_from_git(repo, last)
     return later(out, last) or last
@@ -62,13 +64,14 @@ def later(*paths: Path) -> Path | None:
     return max(found, key=lambda path: path.stat().st_mtime) if found else None
 
 
-def newest(portal: Path, last: Path = LAST) -> Path | None:
+def newest(portal: Path, last: Path | None = None) -> Path | None:
     # why: the checkout's own feed (the main checkout's is rebuilt after each landing) or the kept copy
-    return later(portal / REL, last)
+    return later(portal / REL, last or LAST)
 
 
-def place(dest: Path, portal: Path, last: Path = LAST) -> str:
+def place(dest: Path, portal: Path, last: Path | None = None) -> str:
     """Copy the newest feed to `dest`/REL; one line saying what was done."""
+    last = last or LAST
     src = newest(portal, last)
     if src is None:
         return f"build-times feed: none here (no {portal / REL}, no {last}); the site keeps its copy"
