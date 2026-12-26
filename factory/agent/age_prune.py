@@ -10,13 +10,18 @@ import os
 import re
 import shutil
 import stat
+import subprocess
 import time
 from collections.abc import Callable, Iterator
 from fnmatch import fnmatch
 from pathlib import Path
 
+from session_registry import running_sessions
+from worktree_list import GitCommandError, worktrees
+
 KEEP_DAYS = 30
-ARCHIVE = ".claude/progress/archive"
+PROGRESS = ".claude/progress"
+ARCHIVE = f"{PROGRESS}/archive"
 FEED = "build-times/last-feed.json"  # why: build_times_last.LAST holds the lands of every pair older than it
 NOTES = (".md", ".log", ".txt", ".json")  # why: any other file in a dated folder may be saved work
 SESSION_FILE = re.compile(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\.json")
@@ -67,6 +72,51 @@ def day_folders(main: Path, cutoff: float) -> Items:
         dated = re.fullmatch(r"\d{4}-\d\d-\d\d", path.name) and path.name < last
         if dated and path.is_dir() and not path.is_symlink() and newest(path) < cutoff:
             yield f"{ARCHIVE}/{path.name}", functools.partial(drop_folder, path, cutoff)
+
+
+def in_use(main: Path) -> Callable[[Path], bool]:
+    # why: a live session or worktree name in the note's name, or its note of that name, is use; no listing: all stay
+    try:
+        others = worktrees(main)[1:]
+        running = running_sessions()
+    except (GitCommandError, OSError, subprocess.SubprocessError, ValueError) as err:
+        raise LeftAlone(f"cannot list the worktrees: {err}") from err
+    if running is None:
+        raise LeftAlone("cannot tell which sessions run")
+    names = {
+        *running,
+        *(Path(tree.path).name for tree in others),
+        *(str(tree.branch).rsplit("/")[-1] for tree in others),
+    }
+    return lambda note: (
+        any(len(name) >= 4 and name in note.name for name in names)
+        or any((Path(tree.path) / PROGRESS / note.name).exists() for tree in others)
+    )
+
+
+def move_note(note: Path, day: Path, cutoff: float) -> bool:
+    if note.is_symlink() or not note.is_file() or note.lstat().st_mtime >= cutoff:
+        return False
+    day.mkdir(parents=True, exist_ok=True)
+    if day.is_symlink() or day.parent.is_symlink():
+        raise OSError(f"{day.name} is a link")
+    for tail in ("", *(f"-{n}" for n in range(1, 100))):
+        try:
+            os.link(note, day / f"{note.stem}{tail}{note.suffix}", follow_symlinks=False)
+        except FileExistsError:  # why: link never replaces a file: a name taken is skipped for the next free one
+            continue
+        note.unlink()
+        return True
+    raise OSError(f"no free name for {note.name} in {day.name}")
+
+
+def loose_notes(main: Path, cutoff: float) -> Items:
+    folder = checked(main, PROGRESS)
+    used = in_use(main)
+    day = folder / "archive" / time.strftime("%Y-%m-%d", time.localtime(cutoff + KEEP_DAYS * 86400))
+    for note in sorted(folder.iterdir()):
+        if note.is_file() and not note.is_symlink() and note.lstat().st_mtime < cutoff and not used(note):
+            yield f"{PROGRESS}/{note.name}", functools.partial(move_note, note, day, cutoff)
 
 
 def changed(name: str, folder: int) -> float:
@@ -158,17 +208,18 @@ def prune(main: Path, cache: Path, now: float, dry_run: bool) -> tuple[bool, lis
         ("old orient logs", files(cache, "logs", functools.partial(named, "orient-agent-*.log"), cutoff)),
         ("old context readings", files(cache, "statusline", sessions, cutoff)),
         ("old context trends", files(cache, "context-monitor", sessions, cutoff)),
+        ("old loose notes", loose_notes(main, cutoff), "move"),
     )
-    results = [run_job(name, items, dry_run) for name, items in jobs]
+    results = [run_job(name, items, dry_run, *verb) for name, items, *verb in jobs]
     return all(ok for ok, _ in results), [line for _, lines in results for line in lines]
 
 
-def run_job(name: str, items: Items, dry_run: bool) -> tuple[bool, list[str]]:
+def run_job(name: str, items: Items, dry_run: bool, verb: str = "delete") -> tuple[bool, list[str]]:
     ok, count, lines = True, 0, list[str]()
     try:
         for label, delete in items:
             if dry_run:
-                lines.append(f"would delete {label}")
+                lines.append(f"would {verb} {label}")
             try:
                 count += dry_run or delete()
             except BAD as err:
@@ -178,4 +229,5 @@ def run_job(name: str, items: Items, dry_run: bool) -> tuple[bool, list[str]]:
         return ok, [f"{name}: left alone: {why}"]
     except BAD as err:
         return False, [*lines, f"{name}: stopped: {err}"]
-    return ok, [*lines, f"{name}: {'would delete' if dry_run else 'deleted'} {count} over {KEEP_DAYS} days old"]
+    done = f"would {verb}" if dry_run else f"{verb}d"
+    return ok, [*lines, f"{name}: {done} {count} over {KEEP_DAYS} days old"]

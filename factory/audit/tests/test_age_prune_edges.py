@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import os
 import sys
+import time
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 sys.path[:0] = [
@@ -87,6 +89,69 @@ class Edges(unittest.TestCase):
             self.assertTrue(ok, lines)
         self.assertEqual([p for p in saved if not p.exists()], [])
         self.assertFalse((self.cache / "land/1.log").exists())
+
+    def note(self, name: str, at: float = T.OLD, text: str = "x") -> Path:
+        return self.write(self.main / ".claude/progress" / name, at, text)
+
+    def test_a_note_goes_to_the_dated_archive_at_31_days_and_stays_at_29(self) -> None:
+        old, edge = self.note("old.md", text="old"), self.note("edge.md", T.NOW - 29 * T.DAY)
+        self.note("fresh.md", T.NOW)
+        ok, lines = self.prune()
+        self.assertTrue(ok, lines)
+        today = self.archive / time.strftime("%Y-%m-%d", time.localtime(T.NOW))
+        self.assertEqual(((today / "old.md").read_text(), (today / "old.md").stat().st_mtime), ("old", T.OLD))
+        self.assertEqual((old.exists(), edge.exists()), (False, True))
+        self.assertEqual([p.name for p in old.parent.iterdir() if p.is_file()], ["edge.md", "fresh.md"])
+        self.assertIn("old loose notes: moved 1 over 30 days old", lines)
+
+    def test_a_note_a_worktree_or_a_running_session_uses_stays_and_so_does_one_nobody_can_tell_about(self) -> None:
+        for name in ("lane-wt-one.md", "same.md", "sess-name.md", "plain.md"):
+            self.note(name)
+        self.trees = [SimpleNamespace(path=str(self.base / "wt-one"), branch="agent/x/wt-two")]
+        self.write(self.base / "wt-one/.claude/progress/same.md", T.NOW)
+        self.live = {"sess-name": 7}
+        ok, lines = self.prune()
+        self.assertTrue(ok, lines)
+        self.assertEqual(
+            sorted(p.name for p in (self.main / ".claude/progress").iterdir() if p.is_file()),
+            sorted(["lane-wt-one.md", "same.md", "sess-name.md"]),
+        )
+        self.note("lost.md")
+        for self.live in (None, {}):
+            if self.live is None:
+                ok, lines = self.prune()
+            else:
+                with mock.patch.object(age_prune, "worktrees", side_effect=age_prune.GitCommandError("no git")):
+                    ok, lines = self.prune()
+            self.assertIn("lost.md", [p.name for p in (self.main / ".claude/progress").iterdir()])
+            self.assertTrue(any(line.startswith("old loose notes: left alone: ") for line in lines), lines)
+
+    def test_the_same_note_name_twice_overwrites_nothing(self) -> None:
+        today = self.archive / time.strftime("%Y-%m-%d", time.localtime(T.NOW))
+        self.write(today / "n.md", T.OLD, "first")
+        for text in ("second", "third"):
+            self.note("n.md", text=text)
+            self.assertTrue(self.prune()[0])
+        self.assertEqual(sorted(p.read_text() for p in today.iterdir()), ["first", "second", "third"])
+
+    def test_a_dry_run_changes_no_note(self) -> None:
+        self.note("old.md")
+        before = self.left()
+        ok, lines = self.prune(dry_run=True)
+        self.assertTrue(ok, lines)
+        self.assertEqual(self.left(), before)
+        self.assertFalse((self.archive / time.strftime("%Y-%m-%d", time.localtime(T.NOW))).exists())
+        self.assertIn("would move .claude/progress/old.md", lines)
+
+    def test_a_failure_in_the_notes_leaves_the_other_prunes(self) -> None:
+        self.note("old.md")
+        self.pair(1)
+        with mock.patch.object(age_prune.os, "link", side_effect=PermissionError("no")):
+            ok, lines = self.prune()
+        self.assertFalse(ok)
+        self.assertIn("old loose notes: kept .claude/progress/old.md: no", lines)
+        self.assertIn("old land logs: deleted 1 over 30 days old", lines)
+        self.assertTrue((self.main / ".claude/progress/old.md").exists())
 
 
 if __name__ == "__main__":

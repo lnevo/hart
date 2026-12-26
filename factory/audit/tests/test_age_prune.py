@@ -8,6 +8,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 sys.path[:0] = [
@@ -30,6 +31,7 @@ COUNTS = [
     "old context readings",
     "old context trends",
 ]
+LATER = ["old loose notes: moved 0 over 30 days old"]
 SID = "aaaa1111-bbbb-2222-cccc-333333333333"
 
 
@@ -46,6 +48,15 @@ class AgePrune(unittest.TestCase):
         self.write(
             self.cache / age_prune.FEED, NOW, '{"series": [{"id": "land-total", "points": [["2026-12-01", 5]]}]}'
         )
+        self.trees: list[SimpleNamespace] = []
+        self.live: dict[str, int] | None = {}
+        for name, fake in (
+            ("worktrees", lambda cwd=None: [SimpleNamespace(path=str(self.main), branch="main"), *self.trees]),
+            ("running_sessions", lambda: self.live),
+        ):
+            patch = mock.patch.object(age_prune, name, fake, create=True)
+            patch.start()
+            self.addCleanup(patch.stop)
 
     def write(self, path: Path, at: float, text: str = "x") -> Path:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -96,7 +107,7 @@ class AgePrune(unittest.TestCase):
                 f"context-monitor/{SID}.json",
             ],
         )
-        self.assertEqual(self.prune(), (True, [f"{name}: deleted 1 over 30 days old" for name in COUNTS]))
+        self.assertEqual(self.prune(), (True, [f"{name}: deleted 1 over 30 days old" for name in COUNTS] + LATER))
         self.assertEqual(self.left(), {f"cache/{age_prune.FEED}"})
         self.assertFalse((self.archive / "2026-12-01").exists())
 
@@ -249,7 +260,7 @@ class AgePrune(unittest.TestCase):
         with mock.patch.object(age_prune.os, "listdir", side_effect=OSError("bad disk")):
             ok, lines = self.prune()
         self.assertFalse(ok)
-        self.assertEqual(lines[1:], [f"{name}: stopped: bad disk" for name in COUNTS[1:]])
+        self.assertEqual(lines[1:], [f"{name}: stopped: bad disk" for name in COUNTS[1:]] + LATER)
 
     def test_a_bad_time_stops_only_its_own_prune(self) -> None:
         for error in (OverflowError("bad time"), ValueError("bad time")):
@@ -267,7 +278,7 @@ class AgePrune(unittest.TestCase):
     def test_a_missing_folder_is_no_failure(self) -> None:
         ok, lines = age_prune.prune(self.base / "none", self.base / "none", NOW, False)
         self.assertTrue(ok)
-        self.assertEqual(len(lines), len(COUNTS))
+        self.assertEqual(len(lines), len(COUNTS) + 1)
 
 
 if __name__ == "__main__":
