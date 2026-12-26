@@ -179,6 +179,23 @@ class MoveCase(HoldBase):
         self.put_back(spot, self.tree)
         self.intact(self.tree, lost)
 
+    def test_no_other_sweep_gets_the_gate_while_git_is_told_the_new_place(self) -> None:
+        self.dirty()
+        real, told = TIDY.point, []
+
+        def point(*args) -> None:
+            with self.assertRaises(LOCKS.GateShut), LOCKS.gate(self.main):
+                pass
+            told.append(args)
+            if len(told) == 1:
+                raise OSError("the disk is full")  # why: the tree then waits for the next sweep's mend()
+            real(*args)
+
+        with unittest.mock.patch.object(TIDY, "point", point):
+            self.assertRegex(self.sweep(), "^moved topic whole to .*the next sweep tells it")
+            self.assertEqual(self.sweep(), f"held worktree {self.tree}: git knows its new place again")
+        self.assertEqual(told, [(self.gitdir, self.held()[0] / "tree")] * 2)
+
     def test_a_sweep_that_ends_just_before_the_hourly_one_starts_loses_nothing_to_it(self) -> None:
         lost, real = self.loose_work(), LOCKS.gate
         self.lock("claude agent x (pid 999999)")

@@ -464,13 +464,13 @@ def hold(main: Path, tree: Tree, lock: str | None, gitdir: Path) -> str:
                 with contextlib.suppress(ShipError):  # why: a lock that stays is taken over by the next sweep
                     relock(main, tree, mine, lock)
                 raise
+            said = f"moved {tree.path.name} whole to {spot}; {NOTE} there says how to put it back"
+            try:  # why: inside the gate, as in mend(); a failure undoes no move
+                point(gitdir, spot / "tree")
+            except OSError as exc:
+                said += f"; git does not know its new place yet, the next sweep tells it ({exc})"
     except OSError as exc:
         raise ShipError(f"it could not be moved to {spot} ({exc})") from exc
-    said = f"moved {tree.path.name} whole to {spot}; {NOTE} there says how to put it back"
-    try:
-        point(gitdir, spot / "tree")
-    except OSError as exc:
-        said += f"; git does not know its new place yet, the next sweep tells it ({exc})"
     job_record.end(tree.branch, tree.path.name)
     return said
 
