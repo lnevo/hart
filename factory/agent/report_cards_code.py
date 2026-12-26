@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import ast
+import subprocess
+import sys
 import tomllib
 import warnings
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 import hartlib.root
 
@@ -24,10 +26,41 @@ from git_cmd import git  # noqa: E402
 RUBRIC = hartlib.root.REPO_ROOT / "factory/agent/report_cards_rubric.toml"
 COMPONENTS = ("size", "habits", "untested", "longest_def", "untyped", "complex", "args", "swallowed")
 Table = Sequence[Sequence[float]]
+Measures = dict[str, float]
 
 
 class MeasureError(Exception):
     pass
+
+
+class Tree(NamedTuple):
+    repo: Path  # why: holds the objects and the script's own ruff pin
+    checkout: Path
+    commit: str
+
+
+def run(cmd: list[str], cwd: Path, timeout: int = 600) -> str:
+    done = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=timeout, check=False)
+    if done.returncode != 0:
+        raise MeasureError(f"{' '.join(cmd[:3])}: exit {done.returncode}: {done.stderr.strip()[-200:]}")
+    return done.stdout
+
+
+def no_value(name: str, err: Exception) -> str:
+    # why: the kept line may be shown on a page, and an error's text can hold a path or a host
+    print(f"report cards: {name}: {err!r}", file=sys.stderr)
+    return type(err).__name__
+
+
+def gather(parts: Mapping[str, Callable[[], Measures]]) -> tuple[Measures, dict[str, Any]]:
+    got: Measures = {}
+    errors = {}
+    for name, part in parts.items():
+        try:
+            got.update(part())
+        except Exception as err:  # noqa: BLE001  # why: any failure of one measure leaves the others
+            errors[name] = no_value(name, err)
+    return got, {"errors": errors} if errors else {}
 
 
 @dataclass(frozen=True)
