@@ -4,13 +4,13 @@
 main_guard.py, edit_guard.py and subagent_guard.py refuse through `refuse`: each hook's RULES table maps a rule id to
 a Rule (why it blocks, the command to run instead). The message is `BLOCKED [id] <command>`, the why, `Do instead:
 ...` and VARIANT; a second block on the same rule in the same session within REPEAT_WINDOW seconds leads with a
-line saying to stop. The log line goes to ~/.cache/hart/hooks/blocks.jsonl (HART_BLOCK_LOG names another file) and
-holds the local time with its offset, the hook, the rule id, the session id and the command's first COMMAND_CHARS
+line saying to stop. The log line goes to the day's file in ~/.cache/hart/hooks, blocks-YYYY-MM-DD.jsonl
+(HART_BLOCK_LOG names one file instead), and holds the local time with its offset, the hook, the rule id, the session id and the command's first COMMAND_CHARS
 characters with secrets redacted.
 
-Only a call Claude Code started (a session_id) is logged. A session start (worktree_sweep.py) calls `prune`, which drops
-the rows older than KEEP_DAYS; no append waits for it and none is lost (`append`). A rule blocks only when guards.json
-has a row for its id; an unlisted id prints one line and passes; an unreadable registry blocks.
+Only a call Claude Code started (a session_id) is logged; a file is appended to, never rewritten. A session start
+(worktree_sweep.py) calls `prune`, which deletes the files older than KEEP_DAYS. A rule blocks only when guards.json has
+a row for its id; an unlisted id prints one line and passes; an unreadable registry blocks.
 """
 
 from __future__ import annotations
@@ -21,12 +21,11 @@ import json
 import os
 import re
 import sys
-import tempfile
 from collections.abc import Callable, Mapping
 from typing import NamedTuple
 
 LOG_ENV = "HART_BLOCK_LOG"
-DEFAULT_LOG = os.path.join("~", ".cache", "hart", "hooks", "blocks.jsonl")
+DEFAULT_LOG = os.path.join("~", ".cache", "hart", "hooks", "blocks-%Y-%m-%d.jsonl")
 REGISTRY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "guards.json")
 COMMAND_CHARS = 1000
 SHOWN_CHARS = 120
@@ -58,8 +57,8 @@ class Guard(NamedTuple):
     rules: Mapping[str, Rule]
 
 
-def log_path() -> str:
-    return os.path.expanduser(os.environ.get(LOG_ENV) or DEFAULT_LOG)
+def log_path(at: datetime.datetime) -> str:
+    return os.path.expanduser(os.environ.get(LOG_ENV) or at.strftime(DEFAULT_LOG))
 
 
 def redact(text: str) -> str:
@@ -92,61 +91,21 @@ def age_of(row: Mapping[str, object], now: datetime.datetime) -> float | None:
         return None
 
 
-def append(path: str, rows: bytes) -> None:
-    # why: prune replaces the file, then carries over what the old one got meanwhile; a row that may have come after
-    # why: that is written again to the new file, so a row can stand twice but is never lost
-    while True:
-        with open(path, "ab") as f:
-            f.write(rows)
-            f.flush()
-            if os.path.samestat(os.fstat(f.fileno()), os.stat(path)):
-                return
-
-
-def age_in(line: bytes, now: datetime.datetime) -> float | None:
-    try:
-        row = json.loads(line)
-    except ValueError:
-        return None
-    return age_of(row, now) if isinstance(row, dict) else None
-
-
-def prune(now: datetime.datetime | None = None) -> int:
-    """Drop the rows older than KEEP_DAYS and return how many went; a row that cannot be dated stays. The first dated
-    row is the oldest, so a log with nothing to drop costs one line's read. One prune runs at a time."""
-    now = now or datetime.datetime.now().astimezone()
-    path = os.path.realpath(log_path())
-    if not os.path.isfile(path):
-        return 0
-    with open(path, "rb") as f:
-        try:
-            import fcntl  # why: native Windows has no fcntl; the log is not trimmed there
-
-            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except (ImportError, OSError):
-            return 0
-        oldest = next((age for line in f if (age := age_in(line, now)) is not None), 0)
-        if oldest <= KEEP_DAYS * 86400 or not os.path.samestat(os.fstat(f.fileno()), os.stat(path)):
-            return 0
-        f.seek(0)
-        rows = f.read().splitlines(keepends=True)
-        kept = [row for row in rows if (age_in(row, now) or 0) <= KEEP_DAYS * 86400]
-        handle, new = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".blocks-")
-        try:
-            with open(handle, "wb") as out:
-                out.writelines(kept)
-            os.chmod(new, os.fstat(f.fileno()).st_mode & 0o777)
-            os.replace(new, path)
-        except BaseException:
-            os.unlink(new)
-            raise
-        if late := f.read():
-            append(path, late)
-    return len(rows) - len(kept)
+def prune(now: datetime.datetime) -> None:
+    """Delete the day files older than KEEP_DAYS, and blocks.jsonl, the one file of before, once its last row is."""
+    oldest = now - datetime.timedelta(days=KEEP_DAYS)
+    folder = os.path.dirname(log_path(now))
+    for name in os.listdir(folder):
+        path, day = os.path.join(folder, name), re.fullmatch(r"blocks-(\d{4}-\d\d-\d\d)\.jsonl", name)
+        single = name == "blocks.jsonl" and os.path.getmtime(path) < oldest.timestamp()
+        if single or (day and day[1] < f"{oldest:%Y-%m-%d}"):
+            os.unlink(path)
 
 
 def last_block_age(session: str, hook: str, rule: str, now: datetime.datetime) -> int | None:
-    for row in reversed(tail_rows(log_path(), TAIL_BYTES)):
+    # why: just after midnight the block before may stand in the file of the day before
+    paths = {log_path(at): None for at in (now - datetime.timedelta(seconds=REPEAT_WINDOW), now)}
+    for row in reversed([row for path in paths for row in tail_rows(path, TAIL_BYTES)]):
         if (row.get("session"), row.get("hook"), row.get("rule")) != (session, hook, rule):
             continue
         age = age_of(row, now)
@@ -177,16 +136,18 @@ def log_block(payload: object, hook: str, rule: Callable[[], str], command: str 
         session = session_of(payload)
         if not session:
             return False
+        now = datetime.datetime.now().astimezone()
         line = {
-            "at": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
+            "at": now.isoformat(timespec="seconds"),
             "hook": hook,
             "rule": rule(),
             "session": session,
             "command": redact(command)[:COMMAND_CHARS],
         }
-        path = log_path()
+        path = log_path(now)
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        append(path, (json.dumps(line) + "\n").encode())
+        with open(path, "ab", buffering=0) as f:  # why: one write, so rows of two sessions never mix
+            f.write((json.dumps(line) + "\n").encode())
     except Exception:  # noqa: BLE001 - a broken log must never turn a block into an allow
         return False
     return True

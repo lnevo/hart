@@ -52,7 +52,7 @@ def watched(repo: Path) -> dict[str, Path]:
         "netdata": Path(env("HART_NETDATA") or Path.home() / "dev/net/out/netdata.json"),
         "api-jobs": Path(env("HART_API_JOBS_DIR") or home / "api-jobs"),
         "api-ledger": Path(env("HART_API_LEDGER") or home / "api-jobs/ledger.tsv"),
-        "hook-blocks": home / "hooks/blocks.jsonl",
+        "hook-blocks": home / "hooks",
     }
 
 

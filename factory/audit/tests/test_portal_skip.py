@@ -56,6 +56,14 @@ class Skip(unittest.TestCase):
         self.assertEqual(P.SKIP, code)
         self.assertEqual("portal: inputs unchanged since the build 60 s ago, build skipped this minute", line)
 
+    def test_a_hook_block_in_a_new_day_file_builds(self) -> None:
+        folder = self.tmp / ".cache/hart/hooks"
+        folder.mkdir(parents=True)
+        with mock.patch.object(P.Path, "home", return_value=self.tmp):
+            self.built()
+            (folder / "blocks-2026-12-26.jsonl").write_text("row\n", encoding="utf-8")
+            self.assertEqual(0, P.check(self.repo, self.state, NOW + 60)[0])
+
     def test_a_skip_logs_the_minute_s_host_load_sample(self) -> None:
         self.built()
         self.assertEqual([], self.samples)

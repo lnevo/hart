@@ -126,7 +126,7 @@ def trim_block_log() -> None:
     try:
         import block_log
 
-        block_log.prune()
+        block_log.prune(datetime.now().astimezone())
     except Exception:  # noqa: BLE001  # why: a log that cannot be trimmed must never break start-up
         return
 
