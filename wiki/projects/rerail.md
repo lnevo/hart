@@ -113,25 +113,25 @@ Rows are in execution order.
 | W6a | Withdrawn rulings to the archive; merge driver goes; rule page built from rulings.toml (high review) | Done but for the rule page, now W6c | #3266, #3277, #3290 | Windows Engineer, then Cloud Engineer 3 |
 | W6c | The rule page is built from `rulings.toml`, and the Agents page stops typing counts by hand (after W8b and #3268; preview to the owner first) | Done; the owner said yes (D1226-1ca7) and has seen it live | #3324 | site-builder, then Cloud Engineer 3 |
 | W6d | A changed rule must name the owner's decision, and `check_rulings.py` looks the id up in the records (D1226-4791; high review) | Done | #3329 | Cloud Engineer 2 |
-| W6b | Stale text fixed; idle features' text and done pages go | Running: four parts, all merged; ids in two pages the owner reads are left | #3256, #3260, #3270, #3338 | Cloud Engineers 2 and 3 |
+| W6b | Stale text fixed; idle features' text and done pages go | Running: five parts merged; the sixth, #3359 (two org chart sections and the repository guide's words), waits for the owner's look | #3256, #3260, #3270, #3338, #3357, #3359 | Cloud Engineers 2 and 3 |
 | W7a | Engineering page shows what is inside a landing, from GitHub's clock | Done | #3265, #3287 | Cloud Engineer 2, then site-builder |
 | W7b | Hand-kept timing files and the per-test log go | Done; the owner said yes (D1226-7431) | #3276, #3323 | Cloud Engineers 2 and 3 |
 | W8a | Report cards scored nightly by one script | Done; the first nightly run with all five cards is 2026-12-27 | #3269, #3278, #3316 | Windows Engineer |
 | W8b | The portal's report card views read the nightly results | Done | #3296 | Cloud Engineer 3 |
 | W8c | Report card pages rewritten short and archived | Done | #3321 (replaces #3301) | Cloud Engineer 3 |
-| W9a | `make capacity` prints one line per pool | Running, the command line is done, the portal is left | #3263 | Cloud Engineer 3 |
+| W9a | `make capacity` prints one line per pool | Running: the command line is done; the portal part waits for #3315 and #3318 and goes with W3c | #3263 | Cloud Engineer 3 |
 | W9a-fix | The portal and `make capacity` read the usage files from `~/.cache/hart/usage`, outside Documents, which macOS guards | Done | #3286 | Windows Engineer |
 | W9b | API hold from real spend; Grok meter fixed; Codex launch path | Running: the API hold and `make codex-review` done; the Grok meter is on trial as a login job (D1226-6bcb) | #3273, #3307 | Cloud Engineer 2, then tool-fixer |
 | W10a | Each section of the factory code read for what can be simpler or used twice (read-only); every section is read again after wave 9 | Running: first reads and second looks done for `factory/agent/`, the `ship` files, `factory/repo/` with `factory/mk/`, `factory/audit/`, `factory/ci/`, `factory/pipeline/` and the hooks; `factory/status/` waits for #3318; every section is read again after wave 9 | | crew, Cloud Engineers |
 | W10b | One check over all sections for code and methods they can share (read-only), including what both page sets can share | Running: first reads and both second looks are in; W10c-11, -12, -13 and -15 are built from them. Left: an Eastern-time test helper (`new_york` in `host_case.py`) after #3318; the reader, atomic text, "at" parsers and `owed.py` items after #3315 and #3318. The `.mk` flag macro and the other small items are dropped. `factory/status/` and the hooks are out for now | | Cloud Engineers 3 and 1 |
-| W10c | Fix lanes from the checked findings of W10a and W10b, one PR per section | Running: W10c-2 to W10c-7, W10c-9 to W10c-13 and W10c-15 done; W10c-14 being built, W10c-8 queued after it; W10c-1 dropped; the rest waits for W10a and W10b | #3313 | by section |
+| W10c | Fix lanes from the checked findings of W10a and W10b, one PR per section | Running: W10c-2 to W10c-15 done; W10c-1 dropped; the rest waits for W10a and W10b | #3313 | by section |
 | W10c-3 | The command guards read more ways of writing a git or Python command (high review; the owner's yes: D1226-58cc) | Done | #3337 | process-engineer |
 | W10c-4 | `factory/pipeline/` loses what nothing uses; no check changes what it does | Done | #3344 | Cloud Engineer 3 |
 | W10c-5 | Session and notice hooks lose what nothing uses; the bulletin board goes | Done | #3345 | Cloud Engineer 3 |
 | W10c-6 | Agent and ship code loses what nothing uses (high review) | Done | #3346 | Cloud Engineer 2 |
 | W10c-7 | The command guards read more command forms; some hook tidying (high review) | Done | #3348 | process-engineer |
-| W10c-14 | The command guards read more launcher options | Being built | | |
-| W10c-8 | The landing checks stay true until the merge | Queued: after W10c-14 | | |
+| W10c-14 | The command guards read more launcher options | Done | #3356 | process-engineer |
+| W10c-8 | The landing checks stay true until the merge | Done | #3358 | process-engineer |
 | W10c-9 | Repo tools lose what nothing uses | Done | #3347 | Cloud Engineer 3 |
 | W10c-10 | `factory/ci/` and `factory/audit/` lose what nothing uses | Done | #3349 | Cloud Engineer 3 |
 | W10c-11 | One lock rule for worktrees (high review) | Done | #3351 | |
