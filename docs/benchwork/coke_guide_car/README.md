@@ -48,7 +48,7 @@ The owner ruled on 2026-12-26 that the kit and quench car measurements are not n
 
 ## Prototype
 
-The shape follows the Koppers "Coke Guide Fume Hood" put on the 45-oven A battery at Ford's Rouge plant in 1972: *Coke Oven Smokeless Pushing System Design Manual*, EPA-650/2-74-076, September 1974 (NEPIS document 9101MV0F). It is a US government report. Figures 6 to 8 and 10 carry the dimensions. It is Ford's battery, not Shenango's; Shenango's hood is not documented here.
+The shape follows the Koppers "Coke Guide Fume Hood" put on the 45-oven A battery at Ford's Rouge plant in 1972: *Coke Oven Smokeless Pushing System Design Manual*, EPA-650/2-74-076, September 1974 (NEPIS document 9101MV0F), kept here as [`EPA-650-2-74-076_smokeless_pushing_design_manual.pdf`](EPA-650-2-74-076_smokeless_pushing_design_manual.pdf). It is a US government report and a scan with no text layer. Figures 6 to 8 and 10 carry the dimensions. It is Ford's battery, not Shenango's; Shenango's hood is not documented here.
 
 | Item | Prototype | HO (1:87.1) |
 |------|-----------|-------------|
