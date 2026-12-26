@@ -39,7 +39,7 @@ A lead that leaves, or one at 70% of its context, puts what only a person can wr
 
 ## Owner decisions
 
-The record (`make answer`) is the only channel for owner decisions (D1214-ebe7).
+The record (`make answer`; `make decided` for a chat decision; `make decisions FIND=<word>` searches both) is the only channel for owner decisions (D1214-ebe7).
 
 - The owner answers in the session that asked. The desk only alerts the owner that a session has a question; it may take the answer itself.
 - The session that hears an answer records it with `make answer` before acting on it.
