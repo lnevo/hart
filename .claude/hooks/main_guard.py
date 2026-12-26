@@ -633,9 +633,9 @@ def main_of(cwd: str) -> str:
 
 
 def checkout_problems(command: str, cwd: str, project: str) -> Iterator[Found]:
-    for words, wheres in [] if checkout_moves.own_clone() else checkout_moves.placed(acts.commands(command), cwd):
+    for words, wheres in [] if checkout_moves.own_clone() else checkout_moves.placed(command, cwd):
         for where in wheres:
-            what, target = checkout_moves.problem(where, words, git_call(words), (cwd, main_of))
+            what, target = checkout_moves.problem(where, words, git_call(words), (project, main_of))
             if what and target and main_checkout(target) and in_project(target, project):
                 yield "main-checkout", f"{what[0].upper()}{what[1:]} in the main checkout, which stays on main (R6)."
 

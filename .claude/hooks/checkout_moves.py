@@ -5,7 +5,9 @@ from __future__ import annotations
 import os
 import re
 from collections.abc import Callable, Sequence
+from typing import NamedTuple
 
+import acts
 import shell_parse
 from hook_git import git
 from shell_parse import SimpleCommand
@@ -13,6 +15,7 @@ from shell_parse import SimpleCommand
 UNSHOWN = re.compile(r"[$`{}*?\[]")
 CD_OPTION = re.compile(r"-[LPe@]+")
 NEW_BRANCH = {"checkout": "bB", "switch": "cC"}
+MOVES = ("cd", "pushd", "popd")
 
 
 # why: the shell drops a comment, shell_parse keeps it as words
@@ -32,37 +35,56 @@ def cd_dest(words: Sequence[str]) -> str | None:
     return None if dest.startswith(("-", "+")) or UNSHOWN.search(dest) else os.path.expanduser(dest)
 
 
+class Cd(NamedTuple):
+    scope: tuple[str, ...]
+    part: int
+    dest: str | None
+
+
+# why: a cd surely moves a later part when `&&` alone leads from it there, or when it is no part of a pipe, a chain or
+# why: an `if` and its folder is there; any other cd may fail or not run, so the shell may still be where it was
+def surely(parts: Sequence[tuple[str, str]], cd: int, at: int, there: bool) -> bool:
+    if not 0 <= cd < at or parts[cd][0] not in ("", ";", "&&"):
+        return False
+    joins = {join for join, _ in parts[cd + 1 : at + 1]}
+    alone = parts[cd][0] != "&&" and parts[cd][1] in MOVES and parts[cd + 1][0] not in ("|", "|&", "&")
+    return joins == {"&&"} or (alone and there)
+
+
 # why: a cd in a subshell or substitution that ended does not move later commands; one in text read again may (eval)
-def places(
-    start: str, cds: Sequence[tuple[tuple[str, ...], str | None, bool]], scope: tuple[str, ...]
-) -> set[str | None]:
+def places(start: str, cds: Sequence[Cd], cmd: SimpleCommand, parts: Sequence[tuple[str, str]]) -> set[str | None]:
     found: set[str | None] = {start}
-    for at, dest, made in cds:
-        same = next((i for i, (a, b) in enumerate(zip(at, scope)) if a != b), min(len(at), len(scope)))
-        if same < len(at) and not at[same].startswith("-"):
+    for cd in cds:
+        same = next(
+            (i for i, (a, b) in enumerate(zip(cd.scope, cmd.scope)) if a != b), min(len(cd.scope), len(cmd.scope))
+        )
+        if same < len(cd.scope) and not cd.scope[same].startswith("-"):
             continue
+        dest = cd.dest
         moved = {
             None if dest is None or (p is None and not os.path.isabs(dest)) else os.path.join(p or "", dest)
             for p in found
         }
-        # why: a cd to a folder that is not there may fail, and `;` then runs the rest where the shell was; one an
-        # why: earlier command of the line names (git clone, mkdir) is there by then
-        sure = same == len(at) and (made or all(p is None or os.path.isdir(p) for p in moved))
-        found = moved if sure else found | moved
+        there = all(p is None or os.path.isdir(p) for p in moved)
+        found = moved if surely(parts, cd.part, cmd.part, there) else found | moved
     return found
 
 
-def placed(commands: Sequence[SimpleCommand], cwd: str) -> list[tuple[list[str], set[str | None]]]:
-    out, cds, named = [], [], set()
+def placed(command: str, cwd: str) -> list[tuple[list[str], set[str | None]]]:
+    commands, rough = acts.parse(command)
+    out: list[tuple[list[str], set[str | None]]] = []
+    cds: list[Cd] = []
+    parts: list[tuple[str, str]] = []
     for cmd in commands:
         words = shell_parse.operands(list(cmd.words))[0]
         head = shell_parse.base(words[0]) if words else ""
-        if head in ("cd", "pushd", "popd"):
-            cds.append((cmd.scope, cd_dest(words), not named.isdisjoint(words[1:])))
-            continue
-        if head in ("git", "gh"):
-            out.append((words, places(cwd, cds, cmd.scope)))
-        named.update(w for w in words[1:] if not w.startswith("-"))
+        if head in MOVES:
+            if not cds and not rough:
+                split = shell_parse._Scanner(command).scan()[0]
+                parts = [(re.sub(r"[()\s]", "", p.before), p.words[0] if p.words else "") for p in split]
+            cds.append(Cd(cmd.scope, cmd.part, cd_dest(words)))
+        elif head in ("git", "gh"):
+            out.append((words, places(cwd, cds, cmd, parts)))
     return out
 
 
@@ -125,15 +147,13 @@ def problem(
     call: tuple[str | None, str, list[str]] | None,
     at: tuple[str, Callable[[str], str]],
 ) -> tuple[str, str]:
-    # why: a folder the text does not show may be the main checkout; a commit there is judged by the shell's cwd
-    cwd, main_of = at
+    # why: a folder the text does not show may be the main checkout
+    project, main_of = at
     if not call:
-        return ("a gh pr checkout", where or main_of(cwd)) if gh_pr_checkout(words) else ("", "")
+        return ("a gh pr checkout", where or main_of(project)) if gh_pr_checkout(words) else ("", "")
     folder, sub, args = call[0] or "", call[1], call[2]
-    hidden = bool(UNSHOWN.search(folder))
-    if sub == "commit":
-        return "a commit", os.path.join(where or cwd, "" if hidden else folder)
-    if sub not in NEW_BRANCH:
+    if sub != "commit" and sub not in NEW_BRANCH:
         return "", ""
-    target = main_of(cwd) if hidden or where is None else os.path.join(where, folder)
-    return switch_problem(target, sub, args) or "", target
+    shown = not UNSHOWN.search(folder) and (where is not None or os.path.isabs(folder))
+    target = os.path.join(where or "", folder) if shown else main_of(project)
+    return "a commit" if sub == "commit" else switch_problem(target, sub, args) or "", target

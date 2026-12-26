@@ -211,14 +211,44 @@ class Commands(MainCheckout):
             "git -C $HOME checkout other",
         )
 
-    def test_a_commit_in_a_folder_the_text_does_not_show_is_judged_by_the_shells_folder(self) -> None:
-        self.assert_commands(2, self.main, 'git -C "$PWD" commit -m x', "git -C $(pwd) commit -m x")
-        self.assert_commands(0, self.wt, 'git -C "$PWD" commit -m x')
+    def test_a_folder_the_text_does_not_show_is_refused_from_a_worktree_too(self) -> None:
+        commands = (
+            'cd "$MAIN" && git commit -m x',
+            'git -C "$MAIN" commit -m x',
+            'cd "$MAIN" && git switch other',
+            'git -C "$MAIN" checkout --detach',
+            "cd $(cat place) && git commit -m x",
+            "cd - && git commit -m x",
+        )
+        self.assert_commands(2, self.main, *commands)
+        self.assert_commands(2, self.wt, *commands)
+        self.assert_commands(0, self.wt, 'git -C "$MAIN" log', 'cd "$MAIN" && git checkout -- f.txt')
+        self.assert_commands(0, self.main, f'WT={self.wt}; cd "$WT" && git commit -m x')
 
     def test_a_cd_that_fails_leaves_the_rest_where_the_shell_was(self) -> None:
         self.assert_commands(2, self.main, "cd missing; git switch other", "cd missing; git commit -m x")
         self.assert_commands(0, self.wt, "cd missing; git switch other")
         self.assert_commands(0, self.main, "mkdir -p /x/new && cd /x/new && git init -q && git commit -m x")
+
+    def test_a_folder_only_named_or_a_cd_that_may_not_run_counts_for_nothing(self) -> None:
+        self.assert_commands(
+            2,
+            self.main,
+            "echo missing; cd missing; git switch other",
+            f"echo {self.wt}; git commit -m x",
+            f"false && cd {self.wt}; git commit -m x",
+            f"true || cd {self.wt} && git commit -m x",
+            f"cd {self.wt} | cat; git commit -m x",
+            f"cd {self.wt} & git commit -m x",
+            f"if false; then cd {self.wt}; fi; git commit -m x",
+        )
+        self.assert_commands(
+            0,
+            self.main,
+            f"cd {self.wt} || exit 1; git commit -m x",
+            f"true && cd {self.wt} && git commit -m x",
+            f"cd {self.wt}\ngit add f.txt && git commit -m x",
+        )
 
     def test_a_short_or_attached_option_that_moves_head_is_refused(self) -> None:
         self.assert_commands(
