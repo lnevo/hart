@@ -484,7 +484,7 @@ Code lines, test lines, PR check time and landing time, each as before and after
 |------|------------|------------|---------------|--------------|
 | Start, 2026-12-25 (`ae9640ebf`) | 46,125 | 59,536 | about 3 minutes (median 179 s) | about 10 minutes, PR open to merge (median) |
 | 0 Page and parked PR, 2026-12-25 (`c3b4fcb8a`) | 46,125 → 46,108 | 59,536 → 59,523 | about 3 minutes → #3243 took 3 min 2 s; #3244, docs only, 1 min 24 s | about 10 minutes → #3244 took 9 minutes; #3243 was parked for the kick-off, so it does not count |
-| 1 Shipping, 2026-12-26 (sum of its five PRs) | 46,108 → 46,340 | 59,523 → 60,123 | not measured yet | not measured yet |
+| 1 Shipping, 2026-12-26 (sum of its five PRs) | 46,108 → 46,340 | 59,523 → 60,123 | about 3 minutes → 3 min 19 s (median of the five; 2 min 47 s to 4 min 3 s) | about 10 minutes → 39 minutes (median; 4 minutes to 1 h 36 min); the longest two, #3255 and #3257, had high reviews and fix rounds while open |
 | 2 Checks | not measured yet | not measured yet | not measured yet | not measured yet |
 | 3 Job record and views | not measured yet | not measured yet | not measured yet | not measured yet |
 | 4 Workspaces and housekeeping | not measured yet | not measured yet | not measured yet | not measured yet |
