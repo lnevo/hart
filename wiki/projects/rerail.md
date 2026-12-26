@@ -78,35 +78,36 @@ Rows are in execution order.
 | W1d | The PR-owner stop reminder goes; the session-start list of unlanded PRs stays | Done | #3251 | Cloud Engineer 2 |
 | W1e | Every `make highball` and stale `make land` line reworded; merging.md describes what exists | Done | #3250 | Cloud Engineer 3 |
 | W2a | Tiny test files batched by folder; shard weights go | Done | #3253, landed inside #3258 | Cloud Engineer 1 |
-| W2b | Checks chosen by kind of change: the folder sets the base list, the declared reads add to it (high review) | Running, the first two steps built | | Cloud Engineer 1 |
+| W2b | Checks chosen by kind of change: the folder sets the base list, the declared reads add to it (high review) | Running, in its fix round | #3280 | Cloud Engineer 1, then 3 |
 | W2b-2 | Main accepts the PR's run for the same tree, after W2b (high review) | Queued | | process-engineer |
 | W2c | Four test groups, after W2b; kept only if the run is about 30 s shorter | Queued | | process-engineer |
 | W2d | Lint ratchet stops failing PRs; notice machinery, repeated CI steps and stale rows go | Done | #3258 | Cloud Engineer 1 |
 | W2e | ai-speak leaves the general briefs; named only for a new website page | Done | #3245 | tool-fixer |
 | W1f | The golden gate no longer reads the live build-times feed | Done | #3247 | process-engineer |
 | W2f | `make ready` drops the named tests and the portal build; it keeps the quick text checks and what needs the private plan (high review) | Queued | | process-engineer |
-| W3a | One record per job, written by the launch command | Running | #3274 | process-engineer |
+| W3a | One record per job, written by the launch command | Done | #3274 | process-engineer |
 | W3b | The portal's lanes come from the record and GitHub; the old lane machinery goes, in four steps (the first after #3257, the rest once W3a has run a day) | Queued | | tool-fixer |
 | W3c | The five views show ETAs, states and who, and the portal gets a one-week count per guard rule (preview to the owner first) | Queued | | site-builder |
-| W3d | Dashboard and coordinate skills cut to what is true | Queued | | docs-keeper |
+| W3d | Dashboard and coordinate skills cut to what is true | Running | | Windows Engineer |
 | W3e | One set of portal pages, the set the owner reads; the second set goes (preview to the owner first) | Queued | | site-builder |
 | W4a | Parity check of the two worktree sweeps (read-only) | Done | | repo-auditor |
-| W4b-0 | `ship.py`'s sweep saves and removes a dirty merged worktree after 24 hours, and works under cron (high review; after W4a-fix) | Running | | process-engineer |
+| W4b-0 | `ship.py`'s sweep moves a dirty merged worktree aside whole after 24 hours, and works under cron (high review; after W4a-fix) | Running, in its fix round | #3285 (replaces #3282) | process-engineer |
 | W4b | The hourly job uses `ship.py`'s sweep; `worktrees.py` goes (after W4b-0) | Queued | | tool-fixer |
-| W4c | Claims and "Up for grabs" go; the deploy lock stays | Queued | | tool-fixer |
+| W4c | Claims and "Up for grabs" go; the deploy lock stays | Done | #3283 | Cloud Engineer 2 |
 | W4d | Hourly job split into named jobs; docs index, old notes and old rows trimmed | Running, the trims done | #3275 | Windows Engineer, then tool-fixer |
-| W5a | Hand-off start and unread session records go; start block shortened | Queued | | tool-fixer |
+| W5a | Hand-off start and unread session records go; start block shortened | Done | #3284 | process-engineer |
 | W5b | The clear command caps the file a recap names | Done | #3267 | Cloud Engineer 3 |
 | W5c | One command records a chat decision; one search; questions wait in the tray | Done | #3261 | Cloud Engineer 3 |
 | W5d | One short desk file, open orders only | Queued | | Dispatcher |
 | W6a | Withdrawn rulings to the archive; merge driver goes; rule page built from rulings.toml (high review) | Running, the archive part done | #3266, #3277 | Windows Engineer |
 | W6b | Stale text fixed; idle features' text and done pages go | Running, three parts landed; ids in files that open PRs hold, and in two pages the owner reads, are left | #3256, #3260, #3270 | Cloud Engineers 2 and 3 |
-| W7a | Engineering page shows what is inside a landing, from GitHub's clock | Running, the feed is done, the page is left | #3265 | Cloud Engineer 2, then site-builder |
+| W7a | Engineering page shows what is inside a landing, from GitHub's clock | Running, the feed is done, the page is a draft for the owner's preview | #3265, #3287 | Cloud Engineer 2, then site-builder |
 | W7b | Hand-kept timing files and the per-test log go | Running, the per-test log gone; three held files are left | #3276 | Cloud Engineer 2 |
-| W8a | Report cards scored nightly by one script | Running, part 1 landed, part 2 in its fix round | #3269, #3278 | Windows Engineer |
+| W8a | Report cards scored nightly by one script | Running, four cards run nightly, the UX card is left | #3269, #3278 | Windows Engineer |
 | W8b | The portal's report card views read the nightly results | Queued | | site-builder |
 | W8c | Report card pages rewritten short and archived | Queued | | docs-keeper |
 | W9a | `make capacity` prints one line per pool | Running, the command line is done, the portal is left | #3263 | Cloud Engineer 3 |
+| W9a-fix | The portal and `make capacity` read the usage files from `~/.cache/hart/usage`, outside Documents, which macOS guards | Done | #3286 | Windows Engineer |
 | W9b | API hold from real spend; Grok meter fixed; Codex launch path | Running, the API hold done | #3273 | Cloud Engineer 2, then tool-fixer |
 | W10a | Each section of the factory code read for what can be simpler or used twice (read-only); every section is read again after wave 9 | Running, first reads of two sections | | crew, Cloud Engineers |
 | W10b | One check over all sections for code and methods they can share (read-only) | Queued | | repo-auditor |
@@ -268,6 +269,8 @@ W4a found gaps in `ship.py`'s sweep, so W4b waits for this fix. It runs right af
 
 ### W2b
 
+Changed after the review of 2026-12-26, against the table below: only an edit of a known content file of the website or of ops gets the narrow run. Layout, a new or deleted file and an unknown type run everything.
+
 Today any path that is not Markdown docs takes the full path, and main repeats the run when the PR skipped some tests. The design:
 
 1. One small CSV, path prefix to kind: website (`www/**`), docs and wiki Markdown, ops data (`ops/**`), layout (`jmri/**`, `cats/**`), code (`factory/**`, `tools/**`, `.github/**`, `.claude` code, `Makefile`). A mixed change runs the union. A path in no row runs everything.
@@ -309,7 +312,7 @@ Part A (the lint and notice items; #3253 is its base):
 - Notice machinery: the `notice` field of `checks.toml`, the `notices` subcommand of `manifest.py`, `is_notice` and the dead NOTICE headings go. `factory/ci/notices.sh` keeps `notice_warnings`: the mypy notice uses it. `tools/hosts/deploy/ci_pass.py` keeps accepting the `notice` word in old log folds.
 - Stale, done: the dead `tools/audit` fallback in `.githooks/pre-commit`, the two pipeline-map lines in `.gitignore`, `GENERATED` in `factory/ci/changed_kind.py`.
 
-Left for W2b: the build-times step in `check.yml`, `factory/ci/ci_wall.py` and its test (`www/scripts/build_times_feed.py` stays: it feeds the admin page and is not the same number).
+Done in W2b: the build-times step in `check.yml`, `factory/ci/ci_wall.py` and its test are gone (`www/scripts/build_times_feed.py` stays: it feeds the admin page and is not the same number).
 
 Decided not to build: the composite action for the repeated `check.yml` steps (1 to 3 seconds a run is not worth a new place to pin). CodeQL stays as it is: it runs on the pull request and again on the push when it merges, plus weekly.
 
@@ -367,10 +370,10 @@ Why: no ETA has been posted since 2026-12-23, an ETA is a guess typed once, a sw
 - Old: `factory/agent/worktrees.py` and the `worktree_*.py` modules, run hourly by `factory/agent/housekeeping.py`. New: `factory/ship.py sweep` with `ship_tidy.py` and `ship_locks.py`.
 - W4a (done) compared the keep and rescue rules line by line. The gaps it found are W4a-fix, which lands before W4b. The rules compared: live locks and processes, dirty trees, open PRs, unpushed submodule commits, `refs/rescue` and saved patches.
 - W4b-0, on the owner's order of 2026-12-25 23:56: a merged worktree left dirty is taken care of with no alarm to him.
-  - 24 hours after the merge the sweep saves uncommitted and untracked work as a rescue ref and a patch, removes the folder and prints one line. The rule to port is `RESCUE_AFTER` in `factory/agent/worktree_rules.py`.
+  - 24 hours after the merge the sweep moves the folder aside, whole, to `~/.cache/hart/held-worktrees` and prints one line. It deletes nothing, and git keeps the worktree registered and locked. Who empties that folder, and when, is the owner's to decide; until then nothing does. The rule to port is `RESCUE_AFTER` in `factory/agent/worktree_rules.py`.
   - A tree it still cannot clear (failed rescue, live process) reaches the owner by the alarm or the portal. That reader is settled before `sweep.json` goes.
   - `lsof` is found without relying on PATH, with a test under cron's PATH. Today every hourly process scan fails, since cron's PATH lacks `/usr/sbin`, so such trees are always kept. A silent `lsof` failure keeps the tree, and so does a stopped git operation.
-  - Proof before `worktrees.py` goes: `agent-a06428acbf684c681` (PR #2802) goes through the new sweep with its files saved. Nobody clears it by hand, and the old sweep is not repaired first.
+  - Proof before `worktrees.py` goes: `agent-a06428acbf684c681` (PR #2802) goes through the new sweep and can be put back. Nobody clears it by hand, and the old sweep is not repaired first.
 - W4b keeps the modules that orient, reconcile and `progress_prune.py` still import (`worktree_list.py`) until they stop. A comment in `main_guard.py` names `worktrees.py`.
 
 ### W4c
@@ -442,6 +445,11 @@ Why: no ETA has been posted since 2026-12-23, an ETA is a guess typed once, a sw
 - Code grader: read `factory/agent/report_cards_code.py` and `report_cards_rubric.toml` back from `91d292562^`. Other old measure code: `report_cards_v2_measures.py` and `report_cards_v2.toml` at `933d2a565^`.
 - Results outside git (for example one JSON line a night under `~/.cache/hart`) with a second copy. No tracked file, no PR.
 - The owner decided on 2026-12-26 (D1226-bd60) that Shipping and merging, Subagents and Reusable seams do not come back; their source is gone.
+- On the Mac since 2026-12-26, a crontab line at 04:37 runs four cards; UX joins after a good run by hand:
+
+  ```
+  37 4 * * * cd /Users/lnevo/hart && export PATH=/Users/lnevo/.local/bin:/opt/homebrew/bin:/usr/bin:/bin && for c in project lean data code; do hart-python factory/agent/report_cards_nightly.py --only $c; done >> /Users/lnevo/.cache/hart/report-cards/cron.log 2>&1; cp /Users/lnevo/.cache/hart/report-cards/nightly.jsonl "/Users/lnevo/Documents/Railroad org/report-cards/nightly.jsonl"
+  ```
 - W8b: the report card tile, strip and views read the nightly results; `factory/status/cards_frozen.py` is replaced by that reader (used by `factory/status/build.py` and `summary.py`).
 - W8c: rewrite [report-cards](../report-cards.md) short. ax-card-rebuild is replaced by this; archive ax-friction, report-card-ratchet and kpi-v2 (all done).
 

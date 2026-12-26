@@ -27,6 +27,8 @@ class Facts(NamedTuple):
     head_sha: str
     run_id: str
     event: str
+    run_attempt: str
+    pr_number: str
 
 
 class Push(NamedTuple):
@@ -35,6 +37,7 @@ class Push(NamedTuple):
     parent_tree: str
     pr_run: int | None = None
     pr_head: str = ""
+    pr_number: int = 0
 
 
 def trusted_writer(run: dict, push: Push) -> str | None:
@@ -80,6 +83,8 @@ def make_record(f: Facts) -> dict:
         "head_sha": f.head_sha,
         "run_id": int(f.run_id),
         "event": f.event,
+        "run_attempt": int(f.run_attempt),
+        "pr_number": int(f.pr_number),
     }
 
 
@@ -103,13 +108,18 @@ def judge(record: object, run: dict, artifact: dict, push: Push) -> str | None:
         return f"the record is not a schema {SCHEMA} record"
     if record.get("tree") != push.tree or record.get("run_id") != run.get("id"):
         return f"the record names tree {record.get('tree')} of run {record.get('run_id')}"
+    if record.get("run_attempt") != run.get("run_attempt"):
+        return f"the record is of attempt {record.get('run_attempt')}, the run is on attempt {run.get('run_attempt')}"
+    pr_number = push.pr_number if run.get("event") == "pull_request" else 0
+    if record.get("pr_number") != pr_number:
+        return f"the record names pull request {record.get('pr_number')}, not {pr_number}"
     kind = record.get("kind")
     if kind not in KINDS:
         return f"the record's kind is {kind!r}"
-    # why: path choice, path gate and ratchets all judge the diff from base_tree, so the push's parent must match
+    # why: path choice, selection and ratchets all judge the diff from base_tree, so the push's parent must match
     if record.get("base_tree") != push.parent_tree:
         return f"the record's base {record.get('base_tree')} is not this push's parent tree {push.parent_tree}"
-    # why: the path gate skipped jobs; main's push run is the net behind a gated pull request run (D1222-f722)
+    # why: a gated run left jobs out; main's push run is the net behind a narrowed pull request run (D1222-f722)
     if kind == "gated":
         return f"a gated record (skipped {' '.join(record.get('skipped') or [])}); gated records never count"
     return None
@@ -173,6 +183,8 @@ def cmd_record(a: argparse.Namespace) -> int:
             head_sha=a.head_sha or git("rev-parse", "HEAD"),
             run_id=a.run_id,
             event=a.event,
+            run_attempt=a.run_attempt,
+            pr_number=a.pr_number,
         )
     )
     a.out.write_text(json.dumps(rec, indent=1, sort_keys=True) + "\n", encoding="utf-8")
@@ -188,7 +200,7 @@ def cmd_lookup(a: argparse.Namespace) -> int:
         tree = a.tree or git("rev-parse", "HEAD^{tree}")
         parent = a.parent_tree or git("rev-parse", "HEAD^1^{tree}")
         pr_run = int(a.pr_run) if a.pr_run else None
-        rec, why = lookup(Push(a.repo, tree, parent, pr_run, a.pr_head))
+        rec, why = lookup(Push(a.repo, tree, parent, pr_run, a.pr_head, int(a.pr_number or 0)))
     except LookupFailed as e:
         print(f"::warning::the passed-tree lookup failed, the push takes its path: {e}", file=sys.stderr)
         return 0
@@ -208,9 +220,11 @@ def main(argv: list[str] | None = None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("record", help="write this run's record")
     r.add_argument("--kind", required=True, help="plan's path kind: full, docs or light")
-    r.add_argument("--skip", default="", help="the path gate's skipped job kinds (plan's gate_skip)")
+    r.add_argument("--skip", default="", help="the job kinds a run left out; a narrowed run records nothing")
     r.add_argument("--run-id", required=True)
     r.add_argument("--event", required=True)
+    r.add_argument("--run-attempt", required=True)
+    r.add_argument("--pr-number", default="0", help="the pull request run's number; 0 for a push")
     r.add_argument("--out", type=Path, required=True)
     r.add_argument("--tree", default="")
     r.add_argument("--base-tree", default="")
@@ -222,6 +236,7 @@ def main(argv: list[str] | None = None) -> int:
     k.add_argument("--parent-tree", default="")
     k.add_argument("--pr-run", default="", help="the merged pull request's passing run (plan's merged step)")
     k.add_argument("--pr-head", default="", help="the merged pull request's head SHA")
+    k.add_argument("--pr-number", default="", help="the merged pull request's number")
     k.add_argument("--github-output", type=Path)
     a = ap.parse_args(argv)
     return cmd_record(a) if a.cmd == "record" else cmd_lookup(a)

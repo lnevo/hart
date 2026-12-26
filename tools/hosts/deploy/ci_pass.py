@@ -530,7 +530,7 @@ def check_env(block: list[str], shard: str) -> None:
             env[k] = v.strip()
     if env.get("CHECK_SHARD") != shard:
         raise NoPass(f"its check.sh shard {shard} ran with CHECK_SHARD {env.get('CHECK_SHARD')!r}, not {shard!r}")
-    if "CHECK_ONLY" in env:
+    if "CHECK_ONLY" in env or env.get("CHECK_PLAN_ONLY"):
         raise NoPass("its check.sh run had CHECK_ONLY: a partial run")
     if env.get("SCHEMATIC_REQUIRED") != "1":
         raise NoPass(

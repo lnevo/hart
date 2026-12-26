@@ -4,7 +4,7 @@ Detail for the `dashboard` skill. Not a skill: it loads when the skill links her
 
 ## Lane descriptions
 
-A lane's description on the portal is the first sentence of its What or Work cell in the project page's Lanes table (any table whose first column is Lane; a column named "Work and files" counts as Work); a part such as `P-L23b` uses `P-L23`'s row when it has none. The first `what` logged for a lane is used only when the page has no row for it (an Unowned lane, a page with no Lanes table), so a side branch's `WHAT=` does not replace a lane's row. The lane workflow logs each lane's title (else its `what`, else its brief's first sentence) with the build's first `make note ... WHAT="..."`, and does not build a lane that has none of them. `make wt PROJECT= LANE=` stops, making no worktree, when the page on origin/main has no row for the lane and no `WHAT="<one line>"` is given; `WHAT=` is logged on the worktree event.
+A lane's description on the portal is the first sentence of its What or Work cell in the project page's Lanes table (any table whose first column is Lane; a column named "Work and files" counts as Work); a part such as `P-L23b` uses `P-L23`'s row when it has none. The first `what` logged for a lane is used only when the page has no row for it (an Unowned lane, a page with no Lanes table), so a side branch's `WHAT=` does not replace a lane's row. The lane workflow logs each lane's title (else its `what`, else its brief's first sentence) with the build's first `make note ... WHAT="..."`, and does not build a lane that has none of them.
 
 The minute portal build counts the lanes missing data (`factory/status/work_check.py`: no description, running with no ETA, an unknown status; projects running with every lane merged) and shows "lanes missing data: N" under "Agents are handling". `python3 factory/status/work_check.py <scratchpad>/st/data/work.json --list` names them.
 
@@ -41,15 +41,15 @@ The project timeline cuts out any gap of more than 90 minutes with no lane on it
 
 Every project's close lands at least one item from the [tighten backlog](../../../wiki/projects/repo-trim.md#tighten-backlog-owner-d1214-fb2a), or another CI-time or Lean-factory gain, measured against the `clean-baseline-20261214` numbers; the close says which and by how much (owner D1214-fb2a).
 
-`make close-project PROJECT=<page>` (`factory/agent/project_close.py`) closes a page that is not yet done only when it has a `## Retro` section with two parts:
+`make close-project PROJECT=<page>` (`factory/agent/project_close.py`) asks for a retro only with `RETRO=miss|incident|owner` (a missed definition of done, an incident or the owner's ask) or when the page already has one (owner D1213-8412). It then checks the `## Retro` section's two parts:
 
 - "What worked:" with at least one bullet.
-- "What to fix" with bullets that each name a lane id (such as `P-L45`), a PR (`#N`) or `none`. A lesson becomes work, not a new prose rule.
+- "What to fix" with at most 3 bullets, each naming a lane id (such as `P-L45`), a PR (`#N`) or `none`. A lesson becomes work, not a new prose rule; other lessons go in [`wiki/lessons.md`](../../../wiki/lessons.md).
 
-Without them it changes nothing and prints a template to paste at the end of the page. A page already done is left as it is. The retros in `wiki/projects/process-reset.md` and `ux-eight.md` show the form.
+When a part is missing it changes nothing and prints a template to paste at the end of the page. A page already done is left as it is.
 
 ## When the page is wrong or stale
 
 - "Old data" on a page: the Mac is asleep, or a cron line stopped. Check `crontab -l` for the `--portal` line and the network project's netmon line, and the cron log.
-- A lane missing: its worktree was made without `PROJECT` and `LANE`. Add a lane event for it, naming its branch: `python3 factory/agent/events.py lane "..." project=<page> lane=<id> branch=<branch> status=running`.
+- A lane missing: no note or lane event named it. Add one, naming its branch: `python3 factory/agent/events.py lane "..." project=<page> lane=<id> branch=<branch> status=running`.
 - A wrong state: find the event in the day's file, then fix the tool that wrote it. Never edit or delete lines in the log by hand, except lines a test wrote by mistake.
