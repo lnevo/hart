@@ -34,7 +34,6 @@ from shell_scan import QUOTED_DOLLAR, UNMARK, ParseError, _Part, _Scanner
 
 MAX_DEPTH = 8  # nested substitutions, shells and wrappers
 _IDS = itertools.count(1)
-ROUGH_SPLIT = re.compile(r"&&|\|\||[;|\n]")
 ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=.*", re.S)
 SHELLS = {"sh", "bash", "zsh", "dash", "ksh", "fish"}
 KEYWORDS = {"if", "then", "else", "elif", "do", "while", "until", "!", "{"}
@@ -459,25 +458,19 @@ SHELL_SET = frozenset(
 )
 
 
-def _lead(single: str) -> re.Pattern[str]:
-    return re.compile(
-        rf"[ \t]*(?:cd +{LITERAL_WORD}+|(?P<name>[A-Za-z_]\w*)=(?:(?P<bare>{LITERAL_WORD}*)|'(?P<single>{single})'"
-        rf"|\"(?P<double>[\w./@+,%:=~ -]*)\"))[ \t]*(?:;|&&|\n)"
-    )
+LEAD = re.compile(
+    rf"[ \t]*(?:cd +{LITERAL_WORD}+|(?P<name>[A-Za-z_]\w*)=(?:(?P<bare>{LITERAL_WORD}*)|'(?P<single>[\w./@+,%:=~ -]*)'"
+    rf"|\"(?P<double>[\w./@+,%:=~ -]*)\"))[ \t]*(?:;|&&|\n)"
+)
 
 
-LEAD = _lead(r"[\w./@+,%:=~ -]*")
-# why: a single-quoted value is literal whatever it holds; only the gh api filters and queries take it (subagent_git)
-LEAD_QUOTED = _lead(r"[^']*")
-
-
-def lead_values(text: str, quoted: bool = False) -> dict[str, str]:
+def lead_values(text: str) -> dict[str, str]:
     # why: a later set, unset, read, export, printf -vNAME or loop changes NAME; source and eval run unseen text
     if UNSEEN_CODE.search(text):
         return {}
     values: dict[str, str] = {}
     at = 0
-    while found := (LEAD_QUOTED if quoted else LEAD).match(text, at):
+    while found := LEAD.match(text, at):
         if found["name"]:
             values[found["name"]] = next(v for v in found.group("bare", "single", "double") if v is not None)
         at = found.end()
