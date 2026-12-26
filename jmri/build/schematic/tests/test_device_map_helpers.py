@@ -119,6 +119,11 @@ class Readers(TempFiles):
         self.assertEqual(bdm.loop_placeholder("Track 107 Loop", 2), "Track 107 Loop 2")
         self.assertEqual(bdm.loop_placeholder("Track 107-109", None), "Track 107-109")
 
+    def test_staging_nodes_are_lcos_nodes_level_1(self):
+        want = {n.node for n in railroad.read_lcos_nodes(railroad.Sources.under().lcos_nodes) if n.level == 1}
+        self.assertEqual(bdm.staging_nodes(), want)
+        self.assertTrue(want)
+
 
 class Places(unittest.TestCase):
     PLACES = bdm.Places(
@@ -317,6 +322,122 @@ class StagingRowSteps(unittest.TestCase):
 class TheSplit(TempFiles):
     """The readers live in device_map_inputs.py, which never loads the builder; build_device_map re-exports them."""
 
+    READERS = (
+        "CPS",
+        "NODES",
+        "OS_BLOCK",
+        "PINS",
+        "STATIONS",
+        "UID",
+        "WIRING",
+        "Places",
+        "StagingPin",
+        "frozen_wires",
+        "helix_pins",
+        "loop_placeholder",
+        "read_places",
+        "read_staging_pins",
+        "staging_nodes",
+        "wiring_rows",
+    )
+
+    def test_the_builder_re_exports_the_readers(self):
+        for name in self.READERS:
+            with self.subTest(name=name):
+                self.assertIs(getattr(bdm, name), getattr(inputs, name))
+        self.assertIs(bdm.SOURCES, inputs.SOURCES)
+
+    STAGING = (
+        "BEAN_NAME",
+        "FIELD_LAYERS",
+        "PART_BLOCK_FIRST",
+        "STAGING_SHEET",
+        "WIRED_LAYERS",
+        "alias_note",
+        "field_row",
+        "helix_ends",
+        "level_trials",
+        "line_cp",
+        "new_spare",
+        "part_bean_names",
+        "part_row",
+        "piece_trials",
+        "staging_cps",
+        "staging_field",
+        "staging_layer",
+        "staging_part_names",
+        "staging_rows",
+        "staging_switches",
+        "staging_trials",
+        "staging_wired_rows",
+        "taken_bean_names",
+        "wire_block",
+        "wire_occupancy",
+    )
+
+    def test_the_builder_re_exports_the_staging_layer(self):
+        for name in self.STAGING:
+            with self.subTest(name=name):
+                self.assertIs(getattr(bdm, name), getattr(staging, name))
+
+    SCHEMATIC = (
+        "block_overrides",
+        "check_helix_ends",
+        "corner_blocks_of",
+        "dx_corners",
+        "helix_tracks",
+        "home_and_posts",
+        "labels_by_level",
+        "line_role",
+        "loop_halves",
+        "main_upper_layer",
+        "named_tracks",
+        "overrides_keys",
+        "read_pins",
+        "split_edges",
+        "split_tracks",
+        "xover_corners",
+    )
+
+    def test_the_builder_re_exports_the_node_allocator(self):
+        import device_map_nodes as nodes
+
+        for name in ("CAP", "MAX_OU", "STAGING_LEVEL", "NoBoardRoom", "Nodes"):
+            with self.subTest(name=name):
+                self.assertIs(getattr(bdm, name), getattr(nodes, name))
+
+    def test_the_builder_re_exports_the_row_stages(self):
+        import device_map_level_masts as level_masts
+        import device_map_master as master
+        import device_map_plant as plant
+
+        for module, names in (
+            (plant, ("NOT_WIRED", "NO_DETECTOR", "block_sensor", "occupancy_user", "assign_ports")),
+            (level_masts, ("HEAD_NOT_WIRED", "head_name", "virtual_memory")),
+            (master, ("WRITER", "block_beans", "check_virtual", "startup_thrown")),
+        ):
+            for name in names:
+                with self.subTest(name=name):
+                    self.assertIs(getattr(bdm, name), getattr(module, name))
+
+    def test_the_build_records_are_device_map_records(self):
+        import device_map_records as rec
+
+        for name in (
+            "Corners",
+            "DeviceMapRow",
+            "Drawing",
+            "LineMast",
+            "MapBuild",
+            "MapInputs",
+            "MapOutput",
+            "PlacedMast",
+            "Runs",
+            "VisibleMast",
+        ):
+            with self.subTest(name=name):
+                self.assertIs(getattr(bdm, name), getattr(rec, name))
+
     def test_map_inputs_come_from_the_railroad(self):
         rr = SimpleNamespace(
             plan_overrides=SimpleNamespace(data={"edits": []}),
@@ -327,12 +448,31 @@ class TheSplit(TempFiles):
         self.assertEqual(bdm.MapInputs.of(rr), bdm.MapInputs({"edits": []}, ["cp"], ["node"], ["local"]))
         self.assertEqual(bdm.MapInputs({}, [], []).local, ())
 
+    def test_build_returns_its_named_parts(self):
+        """build() returns MapOutput; a caller unpacks it as (control points, rows, parts) or reads it by name."""
+        self.assertEqual(bdm.MapOutput._fields, ("control_points", "rows", "parts"))
+        self.assertEqual(bdm.Drawing._fields, ("bands", "joined", "runs", "corners"))
+
+    def test_the_builder_re_exports_the_schematic_helpers(self):
+        for name in self.SCHEMATIC:
+            with self.subTest(name=name):
+                self.assertIs(getattr(bdm, name), getattr(schematic, name))
+        self.assertIs(staging.builder, schematic.builder)
+
     def test_no_module_loads_the_builder_at_import(self):
         for mod in ("device_map_inputs", "device_map_staging", "device_map_schematic", "device_map_nodes"):
             with self.subTest(mod=mod):
                 code = f"import sys; import {mod}; sys.exit('build_device_map' in sys.modules)"
                 got = subprocess.run([sys.executable, "-c", code], cwd=HERE.parent, capture_output=True, text=True)
                 self.assertEqual(got.returncode, 0, got.stderr)
+
+    def test_a_patched_reader_path_reaches_the_builders_readers(self):
+        """The readers' default paths are device_map_inputs' (its docstring): patched there, the builder reads it."""
+        p = self.file(
+            "wiring.csv", WIRING_HEAD + "2,detector,det:block:131AA-helix,,,,,,node:helix-upper-b,3,,,planned,\n"
+        )
+        with unittest.mock.patch.object(inputs, "WIRING", p):
+            self.assertEqual(bdm.helix_pins(), {"block:39B-helix": (31, 2)})
 
     def test_run_as_a_script_the_builder_is_the_running_module(self):
         """python3 build_device_map.py: builder() gets the running module, not a second copy loaded by name."""
@@ -451,6 +591,11 @@ class TheRun(TempFiles):
             status, _out, err = self.run_step(bdm.main, ["--check"])
         self.assertEqual(status, 2)
         self.assertIn("gone.csv", err)
+
+    def test_held_wiring_reads_the_given_pins_and_frozen_wires(self):
+        held = bdm._held([], bdm.Supplied(pins={}, frozen=[]), [], set(), {})
+        self.assertEqual((held.os_pin_level, held.cps, held.devices, held.blocks), ({}, frozenset(), set(), set()))
+        self.assertIsInstance(held.nodes, bdm.Nodes)
 
     def test_a_pin_on_a_node_the_node_list_lacks_stops(self):
         with self.assertRaisesRegex(bdm.MapError, "Track 1-3 is pinned to node 4, which lcos_nodes.csv does not list"):

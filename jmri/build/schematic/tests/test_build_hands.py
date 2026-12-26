@@ -48,6 +48,9 @@ class BuildHands(unittest.TestCase):
             opposite = "L" if drawn == "R" else "R"
             self.assertEqual(h[s], opposite if s in FLIPPED else drawn, s)
 
+    def test_t300_is_223_right(self):
+        self.assertEqual(hands()["223"], "R")
+
     def test_double_crossover_has_no_hand(self):
         self.assertNotIn("225", hands())
         self.assertEqual(len(hands()), len(DRAWN_R) + len(DRAWN_L))
