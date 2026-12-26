@@ -14,6 +14,7 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from typing import Any, ClassVar
+from unittest import mock
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -73,6 +74,69 @@ class AssignTest(unittest.TestCase):
     def test_every_job_counts_one_and_ties_go_by_name_then_to_the_lowest_shard(self) -> None:
         self.assertEqual([1, 2, 1], shards.assign(["a", "b", "c"], 2))
         self.assertEqual([2, 1], shards.assign(["b", "a"], 2))
+
+    def test_listed_seconds_spread_the_jobs_and_every_job_still_runs_once(self) -> None:
+        self.assertEqual([1, 2, 2, 2], shards.assign(["a", "b", "c", "d"], 2, {"a": 30, "b": 20, "c": 5}))
+        weights = shards.read_weights(shards.WEIGHTS)
+        self.assertTrue(weights)
+        a = shards.assign(queue(), 3, weights)
+        self.assertEqual(len(queue()), len(a))
+        self.assertLessEqual(set(a), {1, 2, 3})
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "w.tsv"
+            for text in (None, "# only a header\n"):
+                if text:
+                    f.write_text(text, encoding="utf-8")
+                with mock.patch.object(shards, "WEIGHTS", f), self.assertRaisesRegex(shards.ShardError, "no job"):
+                    shards.pick("1/3", ["a"])
+            f.write_text("a\t5\na\t6\n", encoding="utf-8")
+            with self.assertRaisesRegex(shards.ShardError, "twice"):
+                shards.read_weights(f)
+            f.write_text("a job\n", encoding="utf-8")
+            with self.assertRaises(shards.ShardError):
+                shards.read_weights(f)
+
+    def test_weights_takes_the_middle_of_three_green_runs_and_names_them(self) -> None:
+        runs = {"9": [{"a": 10, "b": 50}], "8": [], "7": [{"a": 30}], "6": [{"a": 20}]}
+        with (
+            mock.patch.object(shards, "gh", return_value="9 8 7 6"),
+            mock.patch.object(shards, "shard_times", runs.get),
+        ):
+            head, *rows = shards.newest_weights().splitlines()
+        self.assertIn("`factory/ci/shards.py weights` from runs 9, 7, 6:", head)
+        self.assertEqual(["a\t20"], rows)
+
+    def test_the_stale_line_warns_past_the_limit_and_never_fails(self) -> None:
+        for times, said in (([{"new": 59, "a": 900, "quick": 3}], False), ([{"new": 30}, {"other": 30}], True)):
+            with (
+                mock.patch.object(shards, "shard_times", return_value=times),
+                mock.patch.object(shards, "read_weights", return_value={"a": 900}),
+            ):
+                self.assertEqual(said, shards.stale_line("1").startswith("::warning::"))
+        out = io.StringIO()
+        with mock.patch.object(shards, "gh", side_effect=OSError), redirect_stdout(out):
+            self.assertEqual(0, shards.main(["stale", "1"]))
+        self.assertIn("not looked at", out.getvalue())
+
+    def test_a_run_with_a_shard_that_names_no_job_is_not_looked_at(self) -> None:
+        log = "2026-12-26T00:00:00Z ##[group]a (5s, passed)\n"
+
+        def gh(*args: str) -> str:
+            return "1 2 3" if "--jq" in args else "" if "/2/" in args[0] else log
+
+        with mock.patch.object(shards, "gh", gh):
+            self.assertEqual([], shards.shard_times("9"))
+            self.assertIn("not looked at", shards.stale_line("9"))
+
+    def test_a_gh_that_refuses_colour_codes_is_asked_again_with_the_flag(self) -> None:
+        def run(cmd: list[str], **_: object) -> subprocess.CompletedProcess:
+            ok = "--allow-escape-sequences" in cmd
+            return subprocess.CompletedProcess(
+                cmd, 0 if ok else 1, "log" if ok else "", "pass --allow-escape-sequences"
+            )
+
+        with mock.patch.object(shards.subprocess, "run", run):
+            self.assertEqual("log", shards.gh("x"))
 
     def test_names_that_would_shift_the_places_are_refused(self) -> None:
         """Line k of the names file is job k: a name with a line break makes more lines than jobs, a tab is the
@@ -214,6 +278,7 @@ class CheckShShardTest(unittest.TestCase):
         cls.s = scratch_check_sh(Path(cls.tmp.name))
         for rel in (
             "factory/ci/shards.py",
+            "factory/ci/shard_weights.tsv",
             "factory/ci/unit_solo.txt",
             "factory/ci/unit_batch.py",
             "factory/ci/unit_order.py",

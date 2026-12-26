@@ -1,0 +1,89 @@
+# Written by `factory/ci/shards.py weights` from runs 51964480502, 51964387338, 51964324930: each job's middle seconds, 4 s or more (others count 1). <job name><TAB><seconds>
+mypy	24
+panels-cats	6
+public-text	14
+unit-cats	11
+unit-guards ci	26
+unit-guards layout-editor (test_build_layout_le test_le_cutover test_le_mast_parity)	6
+unit-guards test_check_sh_guards	7
+unit-guards test_check_sh_tables	6
+unit-guards test_ci_shards	14
+unit-guards test_golden_warm	4
+unit-guards test_guards_block_log	7
+unit-guards test_guards_land	30
+unit-guards test_guards_main_checkout	10
+unit-guards test_guards_rules	13
+unit-guards test_job_summary	8
+unit-guards test_no_real_remote	4
+unit-guards test_pipeline_manifest_check_sh	8
+unit-guards test_private_hosts	5
+unit-guards test_private_reads	34
+unit-guards test_ship	6
+unit-guards test_ship_land	23
+unit-guards test_ship_report	21
+unit-guards test_ship_rescue	16
+unit-guards test_ship_rows	14
+unit-guards test_ship_tidy	20
+unit-guards test_triage	5
+unit-guards test_unit_imports	16
+unit-guards test_worktree_sweep_hook	4
+unit-guards tiny	37
+unit-hart-ops	10
+unit-hartlib layout	17
+unit-hosts test_backups	5
+unit-hosts test_coordinator_shipping	7
+unit-hosts test_deploy_gates.EveryGateStopsBeforeAnythingShips	9
+unit-hosts test_deploy_gates.PiChangedSinceLastDeploy	5
+unit-hosts test_deploy_gates.PiChangesAreSavedByTheGate	5
+unit-hosts test_deploy_gates_ship.EveryCheckRunsBeforeAnythingShips	6
+unit-hosts test_deploy_gates_ship.LiveCheckoutRuns	10
+unit-hosts test_deploy_gates_ship.OperatingFlagRefusal	9
+unit-hosts test_deploy_gates_ship.RealMacInstall	5
+unit-hosts test_deploy_gates_ship.StepsRunAlone	4
+unit-hosts test_deploy_gates_ship.WhatShipsWhere	11
+unit-hosts test_deploy_main_red	6
+unit-hosts test_deploy_preflight.PreflightTest	10
+unit-hosts test_deploy_preflight.SshReuseTest	12
+unit-hosts test_deploy_stage	20
+unit-hosts test_deploy_timing	6
+unit-hosts test_jython_list	10
+unit-hosts test_mac_launch	5
+unit-hosts test_panelpro_wrappers	8
+unit-hosts test_panelpro_wrappers_cleanup	19
+unit-hosts test_patch_windows_mqtt	6
+unit-hosts test_pi_apply	11
+unit-hosts test_pi_unpulled_changes	6
+unit-hosts test_redeploy_commit	10
+unit-hosts test_roster_master	14
+unit-hosts test_win_run	28
+unit-hosts test_win_run_log	5
+unit-hosts tiny	15
+unit-jmri	30
+unit-jmri-scripts	5
+unit-mimic	4
+unit-portal test_admin_contrast	9
+unit-portal test_deploy_script	14
+unit-portal test_exam_answers	4
+unit-portal test_inline_scripts	7
+unit-portal test_play_through	11
+unit-portal test_prepare_pages_photo_skip	19
+unit-portal test_prepare_pages_stages	7
+unit-portal test_site_probe	7
+unit-portal test_tables_page	5
+unit-portal test_thumb_webp	4
+unit-portal test_ux_dark	6
+unit-portal test_ux_fragments	12
+unit-portal test_ux_measure	14
+unit-portal test_ux_page_cache	10
+unit-portal test_ux_strict	8
+unit-portal test_webp_pictures_kept	10
+unit-portal tiny	18
+unit-schematic test_block_layer_staging	4
+unit-schematic test_build_panels	4
+unit-schematic test_build_tables	8
+unit-schematic test_cats_panel	5
+unit-schematic test_layout_facts	6
+unit-schematic test_one_row_path	4
+unit-schematic test_swap_by_row	6
+unit-schematic test_swap_head_by_row	5
+unit-schematic tiny	10

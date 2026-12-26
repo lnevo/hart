@@ -453,7 +453,7 @@ for line in "${OWN_LINES[@]}"; do
   fi
 done
 # CHECK_SHARD=I/N (.github/workflows/check.yml, one shard per runner): keep only shard I's share of the queued jobs,
-# in queue order (factory/ci/shards.py pick: the panels jobs together on shard 1, the rest balanced by job count; every
+# in queue order (factory/ci/shards.py pick: the panels jobs together on shard 1, the rest balanced by measured seconds; every
 # job on exactly one shard). Unset, every queued job runs, as on the Mac, make remote and win_run.sh.
 if [[ -n "$SHARD" ]] && (( ${#names[@]} > 0 )); then
   printf '%s\n' "${names[@]}" >"$JOBS/all-names"
