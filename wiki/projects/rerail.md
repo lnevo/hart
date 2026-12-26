@@ -86,14 +86,15 @@ Rows are in execution order.
 | W1f | The golden gate no longer reads the live build-times feed | Done | #3247 | process-engineer |
 | W2f | `make ready` drops the named tests and the portal build; it keeps the quick text checks and what needs the private plan (high review) | Done | #3294 | process-engineer |
 | W3a | One record per job, written by the launch command | Done | #3274 | process-engineer |
-| W3b | The portal's lanes come from the record and GitHub; the old lane machinery goes, in four steps (the first after #3257, the rest once W3a has run a day) | Running: step 1 done, step 2 is a draft in final review; it lands after the compare day and the owner's yes | #3308 (replaces #3305), #3311 | Cloud Engineer 1, process-engineer, then tool-fixer |
+| W3b | The portal's lanes come from the record and GitHub; the old lane machinery goes, in four steps (the first after #3257, the rest once W3a has run a day) | Running: step 1 done, step 2 is reviewed and green; it lands with W3b-2b, after the compare day and the owner's yes | #3308 (replaces #3305), #3315 (replaces #3311) | Cloud Engineer 1, process-engineer, then tool-fixer |
+| W3b-2b | Five small faults on the status pages that step 2's data brings out: two different lane counts, overlapping labels (on top of W3b step 2, lands with it) | Running since 07:20 on 2026-12-26 | | site-builder |
 | W3c | The five views show ETAs, states and who, and the portal gets a one-week count per guard rule (preview to the owner first) | Queued | | site-builder |
 | W3d | Dashboard and coordinate skills cut to what is true | Done | #3288 | Windows Engineer |
 | W3e | One set of portal pages, the set the owner reads; the second set goes (preview to the owner first) | Queued | | site-builder |
 | W4a | Parity check of the two worktree sweeps (read-only) | Done | | repo-auditor |
 | W4b-0 | `ship.py`'s sweep moves a dirty merged worktree aside whole after 24 hours, and works under cron (high review; after W4a-fix) | Done; proved on a real old worktree | #3297 (replaces #3282, #3285 and #3293) | process-engineer |
 | W4b-1 | `ship.py`'s sweep can report each worktree and do a dry run; nothing calls it yet (high review) | Done | #3310 (replaces #3306) | process-engineer |
-| W4b-2 | The hourly job uses `ship.py`'s sweep; `worktrees.py` goes (after W4b-1 and W3b step 1; high review) | Running since 06:42 on 2026-12-26 | | tool-fixer |
+| W4b-2 | The hourly job uses `ship.py`'s sweep; `worktrees.py` goes (after W4b-1 and W3b step 1; high review) | Running: a draft, in its fix round after the review; a new PR will replace it | #3314 | tool-fixer |
 | W4c | Claims and "Up for grabs" go; the deploy lock stays | Done | #3283 | Cloud Engineer 2 |
 | W4d | Hourly job split into named jobs; docs index, old notes and old rows trimmed | Done; the switch to one sweep is W4b-2 | #3275, #3292 | Windows Engineer, then Cloud Engineer 1 |
 | W5a | Hand-off start and unread session records go; start block shortened | Done | #3284 | process-engineer |
@@ -105,7 +106,7 @@ Rows are in execution order.
 | W6b | Stale text fixed; idle features' text and done pages go | Running, three parts landed; ids in files that open PRs hold, and in two pages the owner reads, are left | #3256, #3260, #3270 | Cloud Engineers 2 and 3 |
 | W7a | Engineering page shows what is inside a landing, from GitHub's clock | Running, the page is a draft for the owner's yes | #3265, #3287 | Cloud Engineer 2, then site-builder |
 | W7b | Hand-kept timing files and the per-test log go | Running, the per-test log gone; three held files are left | #3276 | Cloud Engineer 2 |
-| W8a | Report cards scored nightly by one script | Running, four cards run nightly, the UX card is left | #3269, #3278 | Windows Engineer |
+| W8a | Report cards scored nightly by one script | Done; the first nightly run with all five cards is 2026-12-27 | #3269, #3278, #3316 | Windows Engineer |
 | W8b | The portal's report card views read the nightly results | Running, a draft for the owner's yes | #3296 | Cloud Engineer 3 |
 | W8c | Report card pages rewritten short and archived | Read and green; lands after #3296 | #3301 | Cloud Engineer 3 |
 | W9a | `make capacity` prints one line per pool | Running, the command line is done, the portal is left | #3263 | Cloud Engineer 3 |
@@ -113,7 +114,7 @@ Rows are in execution order.
 | W9b | API hold from real spend; Grok meter fixed; Codex launch path | Running: the API hold and `make codex-review` done, the Grok meter waits for the owner | #3273, #3307 | Cloud Engineer 2, then tool-fixer |
 | W10a | Each section of the factory code read for what can be simpler or used twice (read-only); every section is read again after wave 9 | Running, four first reads done; every section is read again after wave 9 | | crew, Cloud Engineers |
 | W10b | One check over all sections for code and methods they can share (read-only) | Queued | | repo-auditor |
-| W10c | Fix lanes from the checked findings of W10a and W10b, one PR per section | Running: W10c-2 (`make land` and forks' PRs); W10c-1 dropped | | by section |
+| W10c | Fix lanes from the checked findings of W10a and W10b, one PR per section | Running: W10c-2 done (`make land` and forks' PRs); W10c-1 dropped; the rest waits for W10a and W10b | #3313 | by section |
 | W10d | What belongs in housekeeping moves into W4d's named jobs | Queued | | tool-fixer |
 | W10e | Close-out: no loose ends, final numbers against the expected ones | Queued | | lead |
 
@@ -359,7 +360,7 @@ Why: no ETA has been posted since 2026-12-23, an ETA is a guess typed once, a sw
 
 W3b step 1 (the progress-file demand) also takes what W4d left in `factory/agent/housekeeping.py`: `read_last` treats a time it cannot convert as a wrong shape, with a test; one more test for `age_prune.has_series`; the docstring no longer says that a dry run fetches. It also takes the progress notes out of the Project report card, which gets a new label. `wiki/report-cards.md` names both, so the later of this step and #3301 carries that edit.
 
-Step 1 landed on 2026-12-26 (#3308): 646 code lines and 784 test lines less. Step 2 (#3311, a draft) builds the portal's lanes from the record. The old and the new are compared until about 02:45 on 2026-12-27, when the record is a day old; then the owner sees the preview. Steps 3 and 4 remove the old code.
+Step 1 landed on 2026-12-26 (#3308): 646 code lines and 784 test lines less. Step 2 (#3315, a draft that replaces #3311) builds the portal's lanes from the record. The old and the new are compared until about 02:45 on 2026-12-27, when the record is a day old; then the owner sees the preview. Steps 3 and 4 remove the old code.
 
 A later W3b step, when the lanes come from the record, fixes this: a lane name typed once with and once without a capital keeps a job "running". Its order names the point, with a test.
 
@@ -485,7 +486,7 @@ Ordered by the owner on 2026-12-26.
 - W10b, read-only, after W10a: which helpers and methods the sections can share, and where a shared one exists that a section does not use. A shared helper is proposed only when at least two callers get simpler by it.
 - W10c: each finding goes through `finding-verifier` first. One PR per section, no change of behavior, the MUST STAY lists hold, and a test leaves only with its code. A guard, hook or landing file takes a high review. The ids are W10c-1 and on, set when the findings are in.
 - W10d: after W4d. Timed or repeated upkeep that still runs elsewhere (session start, `make` targets, the landing sweep) moves into the named jobs where that is safe. What must happen at its own moment stays, with the reason.
-- For W10c, found on 2026-12-26: `make land` runs the review gate of the checkout it is started in, so an old checkout can land a PR without it (#3270 did). It should run the gate from `origin/main`. Lane W10c-2 does this.
+- For W10c, found on 2026-12-26: `make land` runs the review gate of the checkout it is started in, so an old checkout can land a PR without it (#3270 did). Done in W10c-2 (#3313): the gate runs from one fetched commit of `origin/main`. A checkout from before that keeps its old gate, so land from the main checkout.
 - For W10c, found on 2026-12-26: nothing runs `tools/signal_twin/twin_warning.py` since the old `make ready` left on 2026-12-24. Call it again from `make ready` or remove it with its test.
 - For W10c, found on 2026-12-26: two small fixes, in `age_prune.py` and `progress_keep.py`. They were W10c-1, which is dropped: `progress_keep.py` goes with W4b-2, and `age_prune.py` waits for a later W10c lane on `factory/agent/`.
 - For W10d, found on 2026-12-26: old notes and drafts in `.claude/progress`, old folders in `~/.cache/hart/codex-jobs` and old review worktrees in the Mac's temporary folder have no cleaner.

@@ -333,7 +333,7 @@ class Life(JobCase):
             with self.subTest(state=state):
                 jr.start("agent/claude/topic", ("p", want))
                 self.put(f"p--{want}", {"pr": 5})
-                pr = {"number": 5, "state": state, "headRefName": "agent/claude/topic", "body": "", "mergedAt": None}
+                pr = {"number": 5, "state": state, "headRefName": "agent/claude/topic", "isCrossRepository": False}
                 with (
                     mock.patch.object(MERGE, "await_merge", return_value=(pr, int(state == "CLOSED"), "why")),
                     mock.patch.multiple(MERGE, watch_main=mock.Mock(return_value=(5, {})), ship_rows=mock.Mock()),
@@ -484,7 +484,7 @@ class NothingStops(JobCase):
         for name in ("topic", "idle"):
             self.tree(main, name, f"agent/claude/{name}")
         os.chdir(main)
-        pr = {"number": 5, "state": "MERGED", "headRefName": "x", "body": "", "mergedAt": None}
+        pr = {"number": 5, "state": "MERGED", "headRefName": "x", "body": "", "isCrossRepository": False}
         fakes: dict = {"why_kept": lambda *args, **kw: "", "merged_at": lambda *args: "2026-12-01T00:00:00Z"}
         merge: dict = {
             "await_merge": mock.Mock(return_value=(pr, 0, "")),
