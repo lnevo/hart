@@ -169,7 +169,7 @@ def read_all() -> tuple[list[Job], list[str]]:
             jobs.append(read(path))
         except FileNotFoundError:
             continue
-        except (OSError, ValueError, RecursionError) as exc:
+        except (OSError, ValueError, OverflowError, RecursionError) as exc:
             bad.append(f"{path.name}: {exc}")
     return jobs, bad
 
@@ -204,7 +204,7 @@ def load(ident: str) -> Job | None:
         return None
     try:
         return read(path)
-    except (ValueError, RecursionError):
+    except (ValueError, OverflowError, RecursionError):
         os.replace(path, path.with_suffix(".bad"))
         return None
 
@@ -290,10 +290,14 @@ def ready(repo: Path, pr: Shipped) -> None:
     rows = [r.split("\t") for r in git(repo, "diff", "--numstat", base, "HEAD").splitlines()]
     size, kind, who = sum(int(n) for r in rows for n in r[:2] if n.isdigit()), kind_of(paths), own_who()
     with locked():
-        hits = matching(read_all()[0], pr=number, branches=links, lane=lane)
+        jobs = read_all()[0]
+        if any(j["pr"] == number and j["state"] in ENDED for j in jobs):
+            return  # why: a late repeat must not hand a merged PR to the next job of its lane
+        hits = matching(jobs, pr=number, branches=links, lane=lane)
         job = filled(hits[0] if hits else fresh(job_id(*lane, branch)), project=lane[0], lane=lane[1], title=title)
-        # why: a second record of this worktree is the same job; one of the lane in another worktree is not
-        double = [j for j in hits[1:] if link(j["branch"]) in links]
+        # why: a second record of this worktree is the same job, unless it names another lane
+        own = [("", ""), (job["project"], job["lane"])]
+        double = [j for j in hits[1:] if link(j["branch"]) in links and (j["project"], j["lane"]) in own]
         due = job["due"] if job["pr"] else (now() + usual(kind, size)).isoformat()
         began = min([job["started"], *(j["started"] for j in double)], key=local)
         new = {"pr": number, "branch": branch, "state": "review", "kind": kind, "size": size, "due": due}
