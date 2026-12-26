@@ -842,7 +842,7 @@ function hartLaneTotal(projects) {
   let n = 0;
   for (const p of projects) {
     if (!Array.isArray(p.lanes)) return null;
-    n += p.lanes.length;
+    n += p.total ?? p.lanes.length;  // work.json's total, as the status page's rings count
   }
   return n;
 }
@@ -1052,7 +1052,7 @@ function hartActiveRow(project, now, built) {
   const statusWord = hartField(project, "status");
   status.textContent = statusWord.startsWith("Missing") ? statusWord : statusWord.charAt(0).toUpperCase() + statusWord.slice(1);
   const lanes = document.createElement("td");
-  lanes.textContent = Array.isArray(project.lanes) ? String(project.lanes.length) : "Missing lanes";
+  lanes.textContent = Array.isArray(project.lanes) ? String(project.total ?? project.lanes.length) : "Missing lanes";
   const context = document.createElement("td");
   if (typeof built !== "string" || !built) context.textContent = "Missing built";
   else {

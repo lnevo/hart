@@ -188,8 +188,10 @@ def status_text(finished: int, total: int, blocked: int) -> str:
 def lane_counts(p: dict[str, Any]) -> tuple[int, int]:
     """A project's finished lanes and all it counts: work.py writes both, so every page shows these."""
     states = [ln["status"] for ln in p["lanes"]]
-    finished = states.count("merged") + states.count("done") + p.get("page_done", 0)
-    return finished, len(states) - states.count("closed") + p.get("unstarted", 0)
+    finished, total = states.count("merged") + states.count("done"), len(states) - states.count("closed")
+    if p.get("status") == "done":  # why: the page rows a done project never started are not waited on
+        return finished, total
+    return finished + p.get("page_done", 0), total + p.get("unstarted", 0)
 
 
 def merged_today_lanes(p: dict[str, Any], merged_at: dict[int, str], today: str) -> list[str]:

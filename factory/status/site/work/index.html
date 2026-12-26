@@ -249,7 +249,7 @@ function tiles(D){
   const run=D.projects.filter(p=>p.status==='running'), lanes=run.flatMap(p=>p.lanes), blocked=lanes.filter(l=>l.status==='blocked');
   const s=D.samples[D.samples.length-1]||{}, deps=D.deploys, last=deps[0];
   const T=[
-    {k:'Running',v:run.length,u:'projects',sub:`${lanes.length} lanes${blocked.length?` · ${blocked.length} blocked: ${blocked.map(l=>esc(l.id)).join(', ')}`:''}`,cls:blocked.length?'warn':'',href:'#runs-lanes',to:'the lanes'},
+    {k:'Running',v:run.length,u:'projects',sub:`${run.reduce((n,p)=>n+(p.total??p.lanes.length),0)} lanes${blocked.length?` · ${blocked.length} blocked: ${blocked.map(l=>esc(l.id)).join(', ')}`:''}`,cls:blocked.length?'warn':'',href:'#runs-lanes',to:'the lanes'},
     {k:'Open PRs',v:D.open_prs.length,u:'',sub:D.open_prs.slice(0,3).map(p=>'#'+p.number).join(' · ')||'none',cls:'',href:'#activity-prs',to:'the pull requests'},
     {k:'Merged today',vh:mergedToday(D)[0],u:mergedToday(D)[1],sub:`${D.merged.length} in 14 days`,cls:''},
     {k:'Last deploy',v:last?ago((ms(D.built)-ms(last.at))/60000):'—',u:last?'ago':'',sub:last?`${esc(last.host)} · ${+last.exit===0?'ok':'exit '+esc(last.exit)}`:'No deploys logged yet',cls:last?(+last.exit===0?'good':'bad'):'',href:'#activity-deploys',to:'the deploys'},
