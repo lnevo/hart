@@ -542,6 +542,8 @@ def take_down(main: Path, tree: Tree, lock: str | None, deadline: float) -> None
         for path in (tree.path, *map(tree.path.joinpath, gitlinks(tree.path, deadline))) if submodule else ():
             if time.monotonic() <= deadline and entries(path) and (why := changed(tree._replace(path=path), late=True)):
                 raise ShipError(why)
+        if late := ship_locks.save_progress(tree.path, main, ()):
+            raise ShipError(f"its notes changed after the check: {late[0].name}")
         if lock_now(tree) != lock:
             raise ShipError("its lock changed after the check")
     except (OSError, subprocess.SubprocessError, ShipError) as exc:
@@ -773,14 +775,6 @@ def sweep(
             lines.append(line)
     lines += [] if only else strays(main, listed, report)
     return lines or ["worktree sweep: nothing merged to remove"]
-
-
-def update_pins(main: Path) -> str:
-    try:
-        run(main, "git", "submodule", "update", "--init", "-q", "--", *SUBMODULES, timeout=120)
-    except ShipError as exc:
-        return f"submodule pins: not updated ({str(exc).splitlines()[0]}); run make wt-submodules"
-    return "submodule pins: updated"
 
 
 def warm_golden(main: Path) -> str:

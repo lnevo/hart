@@ -95,6 +95,6 @@ land:  ## The lead arms GitHub's auto-merge on one PR and returns, with origin/m
 	@test -n $(call sh_arg,PR) || { echo 'make land: set PR=N' >&2; exit 2; }
 	@$(PY) -I factory/land/ship.py land --pr $(call sh_arg,PR)
 
-land-wait:  ## Wait for make land PR=N's merge and main's push run: 0 merged and main green (main checkout fast-forwarded, job done, website deployed), 1 nothing merged, 4 main red, 5 not watched to the end
+land-wait:  ## Wait for make land PR=N's merge and main's push run: 0 merged and main green (main checkout fast-forwarded, job done, website deployed), 1 nothing merged, 4 main red, 5 not watched to the end, 6 as 0 but merged with a head or a hold label make land did not pass
 	@test -n $(call sh_arg,PR) || { echo 'make land-wait: set PR=N' >&2; exit 2; }
 	@$(PY) factory/ship.py land-wait --pr $(call sh_arg,PR)

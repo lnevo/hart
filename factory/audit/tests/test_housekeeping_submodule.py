@@ -15,7 +15,8 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/audit/tests")
+hartlib.root.use("factory/audit/tests", "factory")
+import ship_merge as MERGE  # noqa: E402
 import test_housekeeping as T  # noqa: E402
 from repo_template import cloned_repo, shared  # noqa: E402
 
@@ -129,6 +130,31 @@ class SubmodulePin(unittest.TestCase):
         self.assert_blocked()
         self.assertEqual(self.old, self.sub_head())
 
+    def refs(self) -> list[str]:
+        listed = git("-C", SUB, "for-each-ref", "--format=%(refname:lstrip=2)", "refs/remotes", cwd=self.repo)
+        return listed.splitlines()
+
+    def test_a_landing_leaves_a_submodule_with_work_of_its_own_alone_and_names_why(self) -> None:
+        def in_sub(*args: str) -> None:
+            git("-C", SUB, *args, cwd=self.repo)
+
+        left = f"submodule pins: left alone, {SUB} "
+        for work, said in (
+            (lambda: in_sub("checkout", "-q", "-b", "trial"), f"{left}is on the branch trial"),
+            (lambda: (self.repo / SUB / "a").write_text("edited", encoding="utf-8"), f"{left}has edits"),
+            (lambda: commit(self.repo / SUB, "local"), f"{left}is at a commit no remote branch holds"),
+            (lambda: None, "submodule pins: updated"),
+            (lambda: in_sub("branch", "-q", "-r", "-d", *self.refs()), "submodule pins: updated"),
+            (lambda: commit(self.repo / SUB, "more"), f"{left}is at a commit no remote branch holds"),
+            (lambda: git("submodule", "deinit", "-q", "-f", SUB, cwd=self.repo), "submodule pins: updated"),
+        ):
+            with self.subTest(said=said), mock.patch.object(MERGE.ship_tidy, "SUBMODULES", (SUB,)):
+                in_sub("checkout", "-q", "-f", "--detach", self.old)
+                work()
+                before = self.sub_head() if (self.repo / SUB / ".git").exists() else ""
+                self.assertEqual(said, MERGE.update_pins(self.repo))
+                self.assertEqual(self.new if "updated" in said else before, self.sub_head())
+
     def bump(self, name: str) -> str:
         # why: a new submodule commit, pushed, and origin/main of the repo pinned to it
         sub_work, other = self.base / "sub", self.base / "other"
@@ -140,6 +166,32 @@ class SubmodulePin(unittest.TestCase):
         git("commit", "-q", "-am", f"pin {name}", cwd=other)
         git("push", "-q", "origin", "main", cwd=other)
         return sha
+
+    def test_a_commit_that_only_a_merged_branch_pinned_stays_and_a_landing_moves_an_old_pin_of_main(self) -> None:
+        lost, other = commit(self.repo / SUB, "lost"), self.base / "other"
+        third = commit(self.base / "sub", "c")
+        git("push", "-q", "origin", "main", cwd=self.base / "sub")
+        git("checkout", "-q", "-b", "lane", cwd=other)
+        for sha in (lost, third):
+            git("update-index", "--cacheinfo", f"160000,{sha},{SUB}", cwd=other)
+            git("commit", "-q", "-m", f"pin {sha}", cwd=other)
+        git("checkout", "-q", "main", cwd=other)
+        git("merge", "-q", "--no-ff", "-m", "merge lane", "lane", cwd=other)
+        git("push", "-q", "origin", "main", cwd=other)
+        git("fetch", "-q", "origin", cwd=self.repo)
+        git("merge", "-q", "--ff-only", "origin/main", cwd=self.repo)
+        self.assert_blocked()
+        with mock.patch.object(MERGE.ship_tidy, "SUBMODULES", (SUB,)):
+            left = f"submodule pins: left alone, {SUB} is at a commit no remote branch holds"
+            self.assertEqual((left, lost), (MERGE.update_pins(self.repo), self.sub_head()))
+            fourth = self.bump("d")
+            git("fetch", "-q", "origin", cwd=self.repo)
+            git("merge", "-q", "--ff-only", "origin/main", cwd=self.repo)
+            git("-C", SUB, "fetch", "-q", "origin", cwd=self.repo)
+            git("-C", SUB, "checkout", "-q", "--detach", third, cwd=self.repo)
+            git("-C", SUB, "branch", "-q", "-r", "-d", *self.refs(), cwd=self.repo)
+            self.assert_blocked()  # why: housekeeping moves only a commit that a remote branch holds
+            self.assertEqual(("submodule pins: updated", fourth), (MERGE.update_pins(self.repo), self.sub_head()))
 
     def test_a_second_pin_move_finds_the_first_one_on_a_remote_branch(self) -> None:
         third = self.bump("c")  # why: the submodule's remote branches end before it; only the pin's fetch moves them
