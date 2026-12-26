@@ -1,4 +1,4 @@
-"""Restore and save of the STS jmri_ops settings copy (docs/ops/STS_TO_JMRI.md, ruling R26)."""
+"""Restore and save of the STS jmri_ops settings copy (docs/ops/STS_TO_JMRI.md, ruling R4)."""
 
 from __future__ import annotations
 

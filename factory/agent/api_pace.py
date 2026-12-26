@@ -505,14 +505,13 @@ def set_hold(base: Path, name: str, hold: bool) -> str:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="API pace: hold or launch the next queued api-job against today's budget")
     ap.add_argument("--tick", action="store_true", help="record the decision in the launch log and act on it")
-    ap.add_argument("--usage", action="store_true", help="print one line: today's API spend, budget and what is left")
     ap.add_argument("--balance", type=float, help="set the API balance reading in dollars (rebases today's budget)")
     ap.add_argument("--at", help="local ISO time of --balance (default now)")
     ap.add_argument("--hold", metavar="NAME", help="hold the queued job NAME (sets hold in its file); goes alone")
     ap.add_argument("--release", metavar="NAME", help="release the queued job NAME (clears hold); goes alone")
     args = ap.parse_args(argv)
     if (args.hold or args.release) and (
-        args.tick or args.usage or args.balance is not None or args.at or (args.hold and args.release)
+        args.tick or args.balance is not None or args.at or (args.hold and args.release)
     ):
         ap.error("--hold and --release go alone")
     now = datetime.now().astimezone()
@@ -530,9 +529,6 @@ def main(argv: list[str] | None = None) -> int:
             at = budget_forecast._at(args.at, now) if args.at else now
             budget_forecast.save_balance(budget_forecast.balance_path(), Reading(args.balance, at))
         reading, base = reading_now(now), jobs_dir()
-        if args.usage:
-            print(usage_line(now, reading, launch_log.read(log)[0]))
-            return 0
         if args.tick:
             d = tick(now, log, base, reading, deps)
         else:

@@ -1,0 +1,209 @@
+from __future__ import annotations
+
+import json
+import os
+import sys
+import tempfile
+import unittest
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from unittest import mock
+
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("factory/agent")
+import budget_forecast  # noqa: E402
+import capacity  # noqa: E402
+import launch_log  # noqa: E402
+import pool_lines  # noqa: E402
+
+NOW = datetime(2026, 12, 26, 12, 0, tzinfo=timezone(timedelta(hours=-5)))
+RESET = int((NOW + timedelta(days=3)).timestamp())
+PAST = int((NOW - timedelta(hours=1)).timestamp())
+JOBS = "Documents/Railroad org/jobs"
+
+
+def stamp(hours: float) -> str:
+    return (NOW - timedelta(hours=hours)).isoformat()
+
+
+def mac(load1: float = 1.0) -> capacity.Snapshot:
+    return capacity.Snapshot(8, load1, load1, 0, 8, 1, 0)
+
+
+def box(state: str = "up", busy: int = 0) -> capacity.Remote:
+    return capacity.Remote(state, 2, busy, 16, "box.example")
+
+
+class Home(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.home = Path(tmp.name)
+        # why: only the made-up HOME is read, so no HART_ path of this host counts
+        kept = {k: v for k, v in os.environ.items() if not k.startswith(("HART_", "WIN_RUN_", "API_JOBS_"))}
+        env = mock.patch.dict(os.environ, kept | {"HOME": str(self.home)}, clear=True)
+        env.start()
+        self.addCleanup(env.stop)
+        for name, value in (("RESERVE_UNTIL", "2027-01-20T12:00"), ("USE_ALL_BY", "2027-01-20T19:00")):
+            pinned = mock.patch.object(budget_forecast, name, value)
+            pinned.start()
+            self.addCleanup(pinned.stop)
+
+    def put(self, rel: str, text: str) -> None:
+        path = self.home / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+
+    def lines(self, snapshot=mac, remote=box) -> dict[str, str]:
+        return dict(line.split(": ", 1) for line in pool_lines.lines(snapshot, remote, NOW))
+
+    def starts(self, pool: str, *starts: str) -> str:
+        line = self.lines()[pool]
+        self.assertTrue(line.startswith(starts), line)
+        return line
+
+
+class Slots(Home):
+    def test_the_mac_and_windows_say_free_or_busy_with_their_own_reasons(self) -> None:
+        got = self.lines()
+        self.assertTrue(got["mac"].startswith("free: agents: 8 light or 7 editing free"), got["mac"])
+        self.assertTrue(got["windows"].startswith("free: 2 of 2 remote slot(s) free"), got["windows"])
+        got = self.lines(lambda: mac(9.0), lambda: box(busy=2))
+        self.assertTrue(got["mac"].startswith("busy: ") and got["windows"].startswith("busy: "), got)
+
+    def test_a_box_that_cannot_be_used_is_blocked_and_an_unset_one_has_no_reading(self) -> None:
+        for state, want in (("operating", "blocked: the operating flag"), ("unreachable", "blocked: box.example did")):
+            line = self.lines(remote=lambda state=state: box(state))["windows"]
+            self.assertTrue(line.startswith(want), line)
+        self.assertTrue(self.lines(remote=lambda: box("unset"))["windows"].startswith("no reading: HART_WIN_SSH"))
+
+    def test_the_windows_line_gives_the_editing_places_and_the_last_line_of_can_heavy_does_not(self) -> None:
+        for state in ("up", "operating"):
+            line = self.lines(remote=lambda state=state: box(state))["windows"]
+            self.assertIn("; 2 editing places, use not known; read ", line)
+            self.assertNotIn("editing places", box(state).line())
+
+    def test_nothing_probes_windows_while_the_flag_is_set(self) -> None:
+        self.put(".hart_operating", "by=agent\ntask=x\n")
+        with (
+            mock.patch.object(capacity, "host_setting", return_value="22"),
+            mock.patch.object(capacity.socket, "create_connection") as connect,
+        ):
+            line = self.lines(remote=capacity.remote_snapshot)["windows"]
+        connect.assert_not_called()
+        self.assertTrue(line.startswith("blocked: ") and line.endswith("not probed"), line)
+
+
+class Plan(Home):
+    def save(self, percent: float, hours: float, reset: int = RESET) -> None:
+        seen = int((NOW - timedelta(hours=hours)).timestamp())
+        window = {"percent": percent, "resets_at": reset, "observed_at": seen}
+        self.put(".cache/hart/statusline/plan-usage.json", json.dumps({"seven_day": window}))
+
+    def test_missing_fresh_stale_full_and_past_its_reset(self) -> None:
+        self.starts("claude plan", "no reading: no session has reported")
+        self.save(20, 0.1)
+        self.assertIn("seen 6 min ago", self.starts("claude plan", "free: week 20%"))
+        self.save(20, 3)
+        self.assertIn("seen 3 h ago", self.starts("claude plan", "no reading: week 20%"))
+        self.save(100, 3)
+        self.starts("claude plan", "blocked: week 100%")
+        self.save(100, 3, PAST)
+        self.starts("claude plan", "no reading: ")
+
+
+class Api(Home):
+    def balance(self, dollars: float, hours: float) -> None:
+        at = NOW - timedelta(hours=hours)
+        budget_forecast.save_balance(budget_forecast.balance_path(), budget_forecast.Reading(dollars, at))
+
+    def running(self, name: str, budget: float) -> None:
+        job = {"name": name, "status": "running", "started": stamp(0.5), "budget": budget}
+        self.put(f".cache/hart/api-jobs/{name}/result.json", json.dumps(job))
+
+    def test_missing_fresh_and_stale(self) -> None:
+        self.starts("api", "no reading: no API balance set")
+        self.balance(60, 3)
+        self.assertTrue(self.starts("api", "free: $0.00 today of $25.00 · $60.00 left").endswith("read 3 h ago"))
+        self.balance(60, 25)
+        self.assertTrue(self.starts("api", "blocked: balance reading of").endswith("read 25 h ago"))
+
+    def test_the_daily_budget_and_the_reserve_block_it(self) -> None:
+        self.balance(15, 1)
+        self.starts("api", "blocked: no room in today's budget")
+        self.balance(60, 3)
+        spent = launch_log.End(NOW - timedelta(hours=1), "api", 25.0, "L", "job", 25.0, 1, 1, "ok")
+        launch_log.append(launch_log.log_path(), spent)
+        self.starts("api", "blocked: no room in today's budget")
+
+    def test_two_running_jobs_make_it_busy_and_their_caps_count(self) -> None:
+        self.balance(60, 3)
+        self.running("a", 5)
+        self.starts("api", "free: ")
+        self.running("b", 5)
+        self.assertIn("2 job(s) running", self.starts("api", "busy: "))
+        self.running("b", 20)
+        self.starts("api", "blocked: no room")
+
+
+class Meters(Home):
+    def codex(self, percent: float, hours: float, reset: int = RESET) -> None:
+        limits = {"secondary": {"used_percent": percent, "resets_at": reset}}
+        self.put(".codex/sessions/a.jsonl", json.dumps({"timestamp": stamp(hours), "rate_limits": limits}) + "\n")
+
+    def grok(self, percent: float, hours: float) -> None:
+        saved = {"used_percent": percent, "checked_at": stamp(hours), "resets_on": "2027-01-10"}
+        self.put(f"{JOBS}/cursor-usage/usage.json", json.dumps(saved))
+
+    def test_codex_missing_fresh_stale_full_and_past_its_reset(self) -> None:
+        self.starts("codex", "no reading: no Codex session log")
+        self.codex(20, 5)
+        self.assertTrue(self.starts("codex", "free: 20% used").endswith("read 5 h ago"))
+        self.codex(20, 49)
+        self.starts("codex", "no reading: the last one is over 48 h old")
+        self.codex(100, 49)
+        self.starts("codex", "blocked: 100% used")
+        self.codex(20, 5, PAST)
+        self.starts("codex", "no reading: the last one is past its weekly reset")
+
+    def test_codex_shows_the_newer_of_the_log_and_the_owners_reading(self) -> None:
+        self.codex(20, 60)
+        saved = {"weekly_used_percent": 31, "weekly_resets_at": RESET, "checked_at": stamp(2)}
+        self.put(f"{JOBS}/codex-usage/usage.json", json.dumps(saved))
+        self.assertTrue(self.starts("codex", "free: 31% used").endswith("read 2 h ago"))
+
+    def test_grok_missing_fresh_stale_and_full(self) -> None:
+        self.starts("grok", "no reading: no usage file")
+        self.grok(40, 5)
+        self.assertTrue(self.starts("grok", "free: 40% used").endswith("read 5 h ago"))
+        self.grok(40, 49)
+        self.assertTrue(self.starts("grok", "no reading: the last one is over 48 h old").endswith("read 49 h ago"))
+        self.grok(100, 5)
+        self.starts("grok", "blocked: 100% used")
+
+    def test_cloud_never_has_a_reading(self) -> None:
+        self.starts("cloud", "no reading: no source a script can read")
+
+
+class Failures(Home):
+    def test_one_failing_pool_does_not_stop_the_others(self) -> None:
+        self.put(f"{JOBS}/cursor-usage/usage.json", "not json")
+        self.put(".cache/hart/statusline/plan-usage.json", '{"five_hour": {"percent": "x"}}')
+
+        def broken() -> capacity.Snapshot:
+            raise OSError("no load average")
+
+        got = self.lines(broken)
+        self.assertEqual(list(got), ["mac", "windows", "claude plan", "api", "codex", "grok", "cloud"])
+        self.assertEqual(got["mac"], "no reading: its source could not be read (OSError)")
+        for pool in ("claude plan", "grok"):
+            self.assertTrue(got[pool].startswith("no reading: its source could not be read"), got[pool])
+        self.assertTrue(got["windows"].startswith("free: "), got["windows"])
+
+
+if __name__ == "__main__":
+    unittest.main()

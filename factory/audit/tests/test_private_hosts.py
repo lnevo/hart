@@ -1,4 +1,4 @@
-"""No house LAN address or private mDNS host in tracked files outside archive/ (R26; docs/hosts/DEPLOY.md)."""
+"""No house LAN address or private mDNS host in tracked files outside archive/ (R4; docs/hosts/DEPLOY.md)."""
 
 from __future__ import annotations
 
@@ -113,7 +113,7 @@ def problems(files: list[str], read=lambda rel: (ROOT / rel).read_bytes()) -> li
 class PrivateHostsTest(unittest.TestCase):
     def test_no_lan_address_or_private_mdns_host_in_tracked_files(self) -> None:
         found = problems(tracked_files())
-        self.assertEqual(found, [], "R26: move each value into tools/env/hart.env, or name the file in ALLOWED")
+        self.assertEqual(found, [], "R4: move each value into tools/env/hart.env, or name the file in ALLOWED")
 
     def test_finds_private_addresses_and_hosts_outside_the_allowlist(self) -> None:
         files = {

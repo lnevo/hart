@@ -21,7 +21,7 @@ from hartlib.root import REPO_ROOT  # noqa: E402
 
 PORTAL = REPO_ROOT / "www"
 # Strings that mean a local host, port, or workspace path leaked into the public tree.
-# why: R26 says the Pi hostname "counts like localhost" and the rules page shows it verbatim; only that phrase is exempt.
+# why: the rules page shows verbatim a withdrawn rule saying the Pi hostname "counts like localhost"; only that phrase is exempt.
 LEAK_PATTERNS = re.compile(
     r"(?<!counts like )localhost|127\.0\.0\.1|/Users/|external/sts-docker-data|\.\./media/|media/archive/|media/hart-research|media/photos-layout|media/dj-trains|ops/car-cards"
 )
