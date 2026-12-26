@@ -92,6 +92,9 @@ class AssignTest(unittest.TestCase):
             f.write_text("a\t5\na\t6\n", encoding="utf-8")
             with self.assertRaisesRegex(shards.ShardError, "twice"):
                 shards.read_weights(f)
+            f.write_text("a\tb\t5\n", encoding="utf-8")
+            with self.assertRaises(shards.ShardError):
+                shards.read_weights(f)
             f.write_text("a job\n", encoding="utf-8")
             with self.assertRaises(shards.ShardError):
                 shards.read_weights(f)
@@ -105,6 +108,15 @@ class AssignTest(unittest.TestCase):
             head, *rows = shards.newest_weights().splitlines()
         self.assertIn("`factory/ci/shards.py weights` from runs 9, 7, 6:", head)
         self.assertEqual(["a\t20"], rows)
+
+    def test_weights_drops_a_name_two_shards_ran_and_refuses_an_empty_list(self) -> None:
+        twice = [{"a": 10, "b": 9}, {"b": 9}]
+        with mock.patch.object(shards, "gh", return_value="3 2 1"):
+            with mock.patch.object(shards, "shard_times", return_value=twice):
+                self.assertEqual(["a\t10"], shards.newest_weights().splitlines()[1:])
+            with mock.patch.object(shards, "shard_times", return_value=[{"quick": 1}]):
+                with self.assertRaisesRegex(shards.ShardError, "no job"):
+                    shards.newest_weights()
 
     def test_the_stale_line_warns_past_the_limit_and_never_fails(self) -> None:
         for times, said in (([{"new": 59, "a": 900, "quick": 3}], False), ([{"new": 30}, {"other": 30}], True)):
