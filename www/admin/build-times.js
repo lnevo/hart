@@ -30,7 +30,7 @@
     2782: "2026-12-19T06:20:39Z", 2887: "2026-12-20T05:29:35Z", 2902: "2026-12-20T07:13:16Z", 2935: "2026-12-21T14:26:18Z", 2941: "2026-12-21T16:39:48Z",
     2958: "2026-12-21T18:46:00Z", 3120: "2026-12-23T01:11:43Z"
   };
-  /* Clean start (owner, moved 2026-12-26): every figure that counts "since" a date ignores the points before this, the end of
+  /* Clean start (the owner set one; rerail W7b moved it on 2026-12-26, owner preview pending): every figure that counts "since" a date ignores the points before this, the end of
      ci-trim (#3120), after the fixes that moved the times. History, the stringline and the fixed comparisons keep the older
      runs. Change it here only. */
   const CLEAN_START = MARKS[3120];
