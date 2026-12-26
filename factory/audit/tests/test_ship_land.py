@@ -9,6 +9,7 @@ import importlib.util
 import io
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -29,6 +30,7 @@ MERGE = SHIP.ship_merge
 GH_FAKE = (
     f"#!{sys.executable}\nimport json, os, sys\n"
     "calls = open(os.environ['GH_CALLS'], 'a')\ncalls.write(json.dumps(sys.argv[1:]) + '\\n')\n"
+    "os.system(os.environ.get('GH_MEANWHILE', ''))\n"
     "key = sys.argv[1] + ' ' + (sys.argv[2] if sys.argv[1] != 'api' or sys.argv[2] == 'graphql' else 'repos')\n"
     "said = json.load(open(os.environ['GH_FAKE'])).get(key, '')\n"
     "if key != 'api repos':\n    sys.exit(print(said))\n"
@@ -157,24 +159,29 @@ class LandCase(unittest.TestCase):
         self.assertIn(text, str(ctx.exception))
         self.assertEqual(self.merged(), [])
 
+    def land(self, repo: Path, number: int) -> int:
+        MERGE.fetch_main(repo)
+        with unittest.mock.patch.dict(os.environ, HART_LAND_COMMIT=git(repo, "rev-parse", MERGE.MAIN_REF)):
+            return MERGE.land(repo, number)
+
     def test_closed_pr_and_other_base_refused(self) -> None:
         self.pr(state="CLOSED")
-        self.fails(MERGE.land, 5, text="only an open PR into main")
+        self.fails(self.land, 5, text="only an open PR into main")
         self.pr(baseRefName="other")
-        self.fails(MERGE.land, 5, text="only an open PR into main")
+        self.fails(self.land, 5, text="only an open PR into main")
 
     def test_red_main_refused_unless_the_title_fixes_it(self) -> None:
         self.set(run_list=RED)
-        self.fails(MERGE.land, 5, text="main is red")
+        self.fails(self.land, 5, text="main is red")
         self.pr(title="Fixes main red: tweak")
-        self.fails(MERGE.land, 5, text="main is red")
+        self.fails(self.land, 5, text="main is red")
         self.pr(title="Fixes main red: tweak", body="Fixes main red: 9")
         with contextlib.redirect_stdout(io.StringIO()):
-            self.assertEqual(MERGE.land(self.main, 5), 0)
+            self.assertEqual(self.land(self.main, 5), 0)
         self.assertEqual(self.merged(), [["pr", "merge", "5", "--auto", "--merge", "--match-head-commit", SHA]])
         self.pr(number=6, title="Fixes main red: tweak", body="Fixes main red: 9")
         with self.assertRaisesRegex(SHIP.ShipError, "already used by #5"):
-            MERGE.land(self.main, 6)
+            self.land(self.main, 6)
         self.assertEqual(len(self.merged()), 1)
 
     def test_unreadable_or_in_progress_main_runs(self) -> None:
@@ -183,7 +190,7 @@ class LandCase(unittest.TestCase):
             MERGE.check_main_red(self.main, PR)
         running = [{"databaseId": 10, "status": "in_progress", "conclusion": "", "headSha": SHA}]
         self.set(run_list=[*running, *RED])
-        self.fails(MERGE.land, 5, text="main is red")
+        self.fails(self.land, 5, text="main is red")
 
     def test_wait_gives_five_when_the_pr_cannot_be_read(self) -> None:
         self.set(pr_view="not json")
@@ -194,19 +201,19 @@ class LandCase(unittest.TestCase):
         commit = {"oid": "b" * 40, "messageHeadline": "work"}
         own = {"number": 5, "author": {"login": "me"}, "commits": {"nodes": [{"commit": commit}]}}
         self.set(api_graphql=[own, {**own, "number": 6}])
-        self.fails(MERGE.land, 5, text="another open PR")
+        self.fails(self.land, 5, text="another open PR")
 
     def test_behind_branch_is_updated_and_stops(self) -> None:
         self.pr(mergeStateStatus="BEHIND")
-        self.fails(MERGE.land, 5, text="make land again when the check is green")
+        self.fails(self.land, 5, text="make land again when the check is green")
         self.assertIn(["pr", "update-branch", "5"], map(json.loads, self.calls.read_text().splitlines()))
 
     def test_draft_waits_for_its_check_then_is_marked_ready(self) -> None:
         self.pr(isDraft=True)
-        self.fails(MERGE.land, 5, text="draft and its check has not passed")
+        self.fails(self.land, 5, text="draft and its check has not passed")
         self.pr(isDraft=True, statusCheckRollup=GREEN)
         with contextlib.redirect_stdout(io.StringIO()):
-            self.assertEqual(MERGE.land(self.main, 5), 0)
+            self.assertEqual(self.land(self.main, 5), 0)
         self.assertEqual(len(self.merged()), 1)
         self.assertIn('["pr", "ready", "5"]', self.calls.read_text())
 
@@ -214,13 +221,13 @@ class LandCase(unittest.TestCase):
         self.calls.write_text("")
         self.changes(*files, **fields)
         with contextlib.redirect_stdout(io.StringIO()):
-            self.assertEqual(MERGE.land(self.main, 5), 0)
+            self.assertEqual(self.land(self.main, 5), 0)
         self.assertEqual(len(self.merged()), 1)
         self.calls.write_text("")
 
     def refused(self, *files: str | dict, text: str, **fields: object) -> None:
         self.changes(*files, **fields)
-        self.fails(MERGE.land, 5, text=text)
+        self.fails(self.land, 5, text=text)
 
     def test_risky_path_without_a_high_review_line_is_refused(self) -> None:
         head = self.elsewhere(PULL, HOOK, "new\n")
@@ -297,6 +304,88 @@ class LandCase(unittest.TestCase):
         around = f"<!-- a -->\n```\ncode\n```\n> said\n\n{line}\n<!-- b -->"
         self.lands(HOOK, body=around, headRefOid=head)
 
+    def lands_from_the_checkout(self, **env: str) -> subprocess.CompletedProcess[str]:
+        argv = [sys.executable, "-I", "factory/land/ship.py", "land", "--pr", "5"]
+        return subprocess.run(argv, cwd=self.main, capture_output=True, text=True, env={**os.environ, **env})
+
+    def main_holds_the_real_code(self) -> None:
+        for part in ("factory/repo", "factory/agent", "factory/pipeline", "factory/land", "tools/hartlib"):
+            skip = shutil.ignore_patterns("tests", "__pycache__")
+            shutil.copytree(hartlib.root.REPO_ROOT / part, self.main / part, ignore=skip, dirs_exist_ok=True)
+        for part in (hartlib.root.REPO_ROOT / "factory").glob("ship*.py"):
+            shutil.copy2(part, self.main / "factory")
+        git(self.main, "add", "-A")
+        git(self.main, "commit", "-qm", "code")
+        git(self.main, "push", "-q", "origin", "HEAD:main")
+
+    def refuses_the_hook(self, **env: str) -> None:
+        self.changes(HOOK)
+        done = self.lands_from_the_checkout(**env)
+        self.assertEqual((done.returncode, self.merged()), (1, []), done.stdout + done.stderr)
+        self.assertIn("its description has no review line", done.stderr)
+
+    def test_the_code_of_origins_main_lands(self) -> None:
+        self.main_holds_the_real_code()
+        own = "import sys\nsys.exit('not the code of main')\n"
+        for name in ("ship.py", "ship_merge.py", "repo/job_record.py", "agent/ship_merge.py", "land/json.py"):
+            (self.main / "factory" / name).write_text(own)
+        for name in ("subprocess.py", "ship_merge.py", "job_record.py", "main.tar"):
+            (self.main / name).write_text(own)
+        self.refuses_the_hook(PYTHONPATH=str(self.main))
+        self.changes("www/a.html")
+        done = self.lands_from_the_checkout(PYTHONPATH=str(self.main))
+        self.assertEqual((done.returncode, len(self.merged())), (0, 1), done.stdout + done.stderr)
+
+    def test_a_landing_reads_main_as_one_commit(self) -> None:
+        self.main_holds_the_real_code()
+        self.elsewhere("refs/heads/newer", MERGE.RISKY_CSV, "prefix,why\nother/,x\n")
+        self.refuses_the_hook(GH_MEANWHILE="git fetch -q origin && git push -q origin origin/newer:main")
+
+    def test_every_comparison_reads_the_commit_of_the_landing(self) -> None:
+        began = git(self.main, "rev-parse", "HEAD")
+        reviewed = self.elsewhere(PULL, "a.txt", "ours\n")
+        newer = self.elsewhere("refs/heads/main", HOOK, "main's\n")
+        head = self.elsewhere(PULL, "", "", merge="refs/heads/main")
+        git(self.main, "fetch", "-q", "origin", f"+refs/heads/main:{MERGE.MAIN_REF}", PULL)
+        commit = {"oid": newer, "messageHeadline": "work"}
+        own = {"number": 5, "author": {"login": "me"}, "commits": {"nodes": [{"commit": commit}]}}
+        self.set(api_graphql=[own, {**own, "number": 6}])
+        for at, shared, late in ((began, [newer], f"{HOOK} changed after"), (newer, [], "")):
+            with self.subTest(at=at), unittest.mock.patch.dict(os.environ, HART_LAND_COMMIT=at):
+                self.assertEqual(MERGE.mixed(self.main, 5), shared)
+                said = MERGE.since_review(self.main, {**PR, "headRefOid": head}, reviewed)
+                self.assertEqual(said[: len(late) or None], late)
+
+    def test_a_landing_reads_this_repository(self) -> None:
+        self.main_holds_the_real_code()
+        mirror, stale = self.root / "mirror.git", self.root / "stale"
+        git(self.root, "clone", "-q", "--bare", str(self.root / "origin.git"), str(mirror))
+        git(self.root, "clone", "-q", str(mirror), str(stale))
+        (stale / MERGE.RISKY_CSV).write_text("prefix,why\nother/,x\n")
+        git(stale, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qam", "other list")
+        git(stale, "push", "-q", "origin", "HEAD:main")
+        self.refuses_the_hook(GIT_DIR=str(stale / ".git"))
+
+    def test_a_landing_reads_the_objects_as_committed(self) -> None:
+        self.main_holds_the_real_code()
+        other = self.root / "other.py"
+        other.write_text("import sys\nsys.exit('not the code of main')\n")
+        blob = git(self.main, "hash-object", "-w", str(other))
+        git(self.main, "replace", git(self.main, "rev-parse", "HEAD:factory/ship_merge.py"), blob)
+        self.refuses_the_hook()
+
+    def test_the_copy_of_main_is_exact_and_its_exit_code_is_passed_on(self) -> None:
+        self.main_holds_the_real_code()
+        said = "import os, sys\nraw = open(__file__, 'rb').read()\n"
+        said += "print(os.environ['HART_LAND_COMMIT'], sys.argv[1:], sys.flags.isolated, raw.count(b'\\r'), os.environ.get('GH_REPO'))\nsys.exit(7)\n"
+        commit = self.elsewhere("refs/heads/main", "factory/ship.py", said)
+        git(self.main, "config", "core.autocrlf", "true")
+        done = self.lands_from_the_checkout(GH_REPO="o/other")
+        self.assertEqual((done.returncode, done.stdout), (7, f"{commit} ['land', '--pr', '5'] 1 0 None\n"), done.stderr)
+
+    def test_a_landing_not_started_by_make_land_is_refused(self) -> None:
+        self.fails(MERGE.land, 5, text="start it with make land PR=N")
+
     def test_markdown_and_dependabot_outside_github_need_no_review_line(self) -> None:
         (self.main / MERGE.RISKY_CSV).write_text("prefix,why\n.claude/hooks/,hooks\n.github/workflows/,ci\n")
         git(self.main, "commit", "-qam", "list")
@@ -324,7 +413,7 @@ class LandCase(unittest.TestCase):
         self.refused(HOOK, text="risky path(s)")
 
     def test_a_row_added_to_main_since_the_last_fetch_counts(self) -> None:
-        for prefix, call in (("b/", lambda: self.fails(MERGE.land, 5, text="risky path(s) b/x.py")),
+        for prefix, call in (("b/", lambda: self.fails(self.land, 5, text="risky path(s) b/x.py")),
                              ("c/", lambda: self.assertEqual("risky: true c/x.py\n", self.risky()))):  # fmt: skip
             self.elsewhere("refs/heads/main", MERGE.RISKY_CSV, f"prefix,why\n{prefix},new\n")
             self.changes(f"{prefix}x.py")
@@ -408,6 +497,30 @@ class LandCase(unittest.TestCase):
             self.assertEqual(MERGE.land_wait(self.main, 5), 0)
         self.assertEqual(git(self.main, "rev-parse", "HEAD"), sha)
         self.assertIn("main green", (self.root / "land/5.log").read_text())
+
+    def test_the_merge_of_a_forks_pr_ends_no_lane_and_removes_no_worktree(self) -> None:
+        jobs = MERGE.job_record
+        self.land_a_change()
+        pr = json.loads(json.loads(self.fake.read_text())["pr view"])
+        body, at = "Lane: W1 of rerail\n", "2099-01-01T00:00:00Z"
+        jobs.start("agent/claude/topic", ("rerail", "W1"), "t", {})
+        jobs.save(jobs.read_all()[0][0] | {"pr": 5, "state": "review"})
+        for field, state in (({}, "review"), ({"isCrossRepository": None}, "review"),
+                             ({"isCrossRepository": True}, "review"), ({"isCrossRepository": False}, "merged")):  # fmt: skip
+            ours = state == "merged"
+            with self.subTest(field=field):
+                named = {"body": body, "headRefName": "agent/claude/topic", "createdAt": at, "mergedAt": at}
+                self.set(pr={**pr, **named, **field})
+                with (
+                    unittest.mock.patch.object(MERGE.ship_tidy, "sweep", return_value=[]) as sweep,
+                    unittest.mock.patch.object(MERGE.ship_rows, "merge_event") as merged,
+                    contextlib.redirect_stdout(io.StringIO()),
+                ):
+                    self.assertEqual(MERGE.land_wait(self.main, 5), 0)
+                self.assertEqual([j["state"] for j in jobs.read_all()[0]], [state])
+                self.assertEqual([c.args[1] for c in sweep.call_args_list], ["agent/claude/topic"] if ours else [])
+                self.assertEqual(merged.call_args.args[2], body if ours else "")
+        self.assertIn("isCrossRepository", MERGE.PR_FIELDS)
 
     def test_after_green_moves_the_pins_before_the_golden_warm_build(self) -> None:
         calls = unittest.mock.Mock()
