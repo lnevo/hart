@@ -7,8 +7,8 @@ housekeeping:  ## Worktree sweep, progress prune, notes and logs over 30 days ol
 	@rc=0; $(PY) factory/agent/housekeeping.py run $(if $(filter 1 yes true,$(value DRY)),--dry-run) || rc=$$?; \
 	$(PY) factory/agent/reconcile.py $(if $(filter 1 yes true,$(value DRY)),--dry-run) || echo 'make housekeeping: reconcile failed; run make housekeeping again' >&2; exit $$rc
 
-session-watch:  ## One pass of the session watch (launchd runs it every few minutes; plist: session_watch.py plist; not installed by a target): context alerts at 50% and 60%, PR, API job, budget and desk-state alerts into ~/.cache/hart/inbox, one usage line; DRY=1 prints the alerts and writes nothing; TYPE=1 types a pointer into the tab of a role with no inbox-wait; make session-watch USAGE=1 [SINCE=YYYY-MM-DD] prints the usage summary
-	@$(PY) factory/agent/session_watch.py $(if $(filter 1 yes true,$(value USAGE)),usage $(if $(value SINCE),--since "$$SINCE"),run $(if $(filter 1 yes true,$(value DRY)),--dry-run) $(if $(filter 1 yes true,$(value TYPE)),--type-into-tabs))
+session-watch:  ## One pass of the session watch (launchd runs it every few minutes; plist: session_watch.py plist; not installed by a target): context alerts at 50% and at each 10 points more (firmer from 70%), a red or unlanded agent PR and a stale desk-state.md into ~/.cache/hart/inbox; DRY=1 prints the alerts and writes nothing; TYPE=1 types a pointer into the tab of a role with no inbox-wait
+	@$(PY) factory/agent/session_watch.py run $(if $(filter 1 yes true,$(value DRY)),--dry-run) $(if $(filter 1 yes true,$(value TYPE)),--type-into-tabs)
 
 inbox-wait:  ## Block (a sleep-loop, no tokens) until the inbox of ROLE (desk, superintendent or a session name) holds unread alerts, print them and exit; run it as a background shell and start it again after handling the alert: make inbox-wait ROLE=<role>
 	@$(PY) factory/agent/session_inbox.py --role "$$ROLE"

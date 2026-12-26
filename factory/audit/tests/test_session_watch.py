@@ -6,7 +6,7 @@ import plistlib
 import sys
 import tempfile
 import unittest
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 from unittest import mock
@@ -313,23 +313,6 @@ class Delivery(Fixture):
             with self.subTest(age=age, extra=extra):
                 write(path, json.dumps({"pid": PID, "at": (NOW - age).isoformat(), "tasks": "closed", **extra}))
                 self.assertEqual(sw.clearing_itself(PID, w), clearing)
-
-
-class Usage(Fixture):
-    def test_record_and_summary(self) -> None:
-        self.statusline(SID, 62)
-        self.register(SID, "hart-5e")
-        write(self.base / "api-jobs/ledger.tsv", "h\n20261218-090000-b\tx\tsuccess\t2.5\t1\t1\n")
-        c = self.ctx()
-        line = sw.record_usage(c, plan=False)
-        self.assertEqual(line["sessions"], [{"name": "hart-5e", "role": "other", "pct": 62}])
-        self.assertEqual(line["week"]["jobs"], 1)
-        self.statusline(SID, 8)
-        sw.record_usage(self.ctx(), plan=False)
-        text = "\n".join(sw.usage_summary(self.base, date(2026, 12, 18)))
-        self.assertIn("other: peak context 62%, hand-offs 1", text)
-        self.assertIn("API 2026-12-18: $2.50", text)
-        self.assertEqual(sw.usage_summary(self.base / "none", None), ["no usage recorded"])
 
 
 class Plist(unittest.TestCase):
