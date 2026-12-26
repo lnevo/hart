@@ -133,14 +133,10 @@ def find_mypy(pin: str, places: Sequence[Path]) -> Path:
 
 def read_config(root: Path) -> configparser.ConfigParser:
     """root's mypy.ini, parsed; MypySetupError when it cannot be read or has no [mypy] section."""
-    cfg = configparser.ConfigParser()
     try:
-        with open(root / CONFIG, encoding="utf-8") as fh:
-            cfg.read_file(fh)
-    except (OSError, configparser.Error) as err:
-        raise MypySetupError(f"cannot read {root / CONFIG}: {err}") from err
-    if not cfg.has_section("mypy"):
-        raise MypySetupError(f"{root / CONFIG} has no [mypy] section")
+        cfg: configparser.ConfigParser = python_scope.read_mypy_config(root)
+    except python_scope.ScopeError as err:
+        raise MypySetupError(str(err)) from err
     return cfg
 
 
