@@ -154,9 +154,22 @@ def why_kept(main: Path, tree: Tree, here: Path | None, rules: list[str] | None 
         return "detached HEAD; remove it by hand"
     if numbers := open_pr(main, tree.branch):
         return f"open PR {numbers}"
-    gitdir = Path(run(tree.path, "git", "rev-parse", "--absolute-git-dir"))
-    last = ship_locks.touched(gitdir)  # why: git status below may refresh the index time this reads
-    return content_why(main, tree) or lock_why(gitdir, last, rules, any_lock) or process_in(tree.path)
+    last = ship_locks.touched(git_dir(tree))  # why: git status below may refresh the index time this reads
+    return content_why(main, tree) or lock_why(lock_now(tree), last, rules, any_lock) or process_in(tree.path)
+
+
+def git_dir(tree: Tree) -> Path:
+    return Path(run(tree.path, "git", "rev-parse", "--absolute-git-dir"))
+
+
+def lock_now(tree: Tree) -> str | None:
+    """The worktree's lock text (it may be empty), or None when it has no lock."""
+    try:
+        return (git_dir(tree) / "locked").read_text().strip()
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError) as exc:
+        raise ShipError(f"lock unreadable ({exc})") from exc
 
 
 def content_why(main: Path, tree: Tree) -> str:
@@ -170,11 +183,7 @@ def content_why(main: Path, tree: Tree) -> str:
     return submodule_risk(main, tree) or ship_locks.ignored_why(tree.path)
 
 
-def lock_why(gitdir: Path, last: datetime | None, rules: list[str] | None, any_lock: bool) -> str:
-    try:
-        lock = (gitdir / "locked").read_text().strip() if (gitdir / "locked").exists() else None
-    except OSError as exc:
-        return f"lock unreadable ({exc})"
+def lock_why(lock: str | None, last: datetime | None, rules: list[str] | None, any_lock: bool) -> str:
     if lock is None:
         return ""
     kept, rule = (f"locked ({lock[:80]})", "") if any_lock else ship_locks.lock_check(lock, last)
@@ -183,7 +192,73 @@ def lock_why(gitdir: Path, last: datetime | None, rules: list[str] | None, any_l
     return kept
 
 
-def remove(main: Path, tree: Tree, rule: str = "") -> str:
+def cause(exc: ShipError) -> str:
+    return " ".join(str(exc).splitlines()[1:]) or str(exc)
+
+
+def rescue(main: Path, tree: Tree) -> str:
+    """The new or matching rescue ref that holds the worktree's head; a ref that holds another commit is never moved."""
+    name, why = RESCUE + tree.branch, ""
+    for ref in (name, f"{name}-{datetime.now(timezone.utc):%Y%m%d-%H%M%S}"):
+        try:
+            if git_in(main, "rev-parse", "--verify", "-q", ref) != tree.head:
+                git(main, "update-ref", ref, tree.head, "")
+        except ShipError as exc:
+            why = cause(exc)
+            continue
+        if git_in(main, "rev-parse", "--verify", "-q", ref) == tree.head:
+            return ref
+        why = f"{ref} does not hold {tree.head[:12]}"
+    raise ShipError(f"{tree.path.name} is kept: its unpushed commits could not be saved ({why})")
+
+
+def late_why(main: Path, tree: Tree, lock: str | None) -> str:
+    """Why the worktree is no longer the one the checks passed: new work, another HEAD or branch, or another lock."""
+    if why := content_why(main, tree):
+        return why
+    now = git_in(tree.path, "rev-parse", "HEAD", "--symbolic-full-name", "HEAD").split()
+    if now != [tree.head, f"refs/heads/{tree.branch}"]:
+        return "its HEAD moved after the check"
+    return "" if lock_now(tree) == lock else "its lock changed after the check"
+
+
+def take_down(main: Path, tree: Tree, lock: str | None) -> None:
+    submodule = (git_dir(tree) / "modules").is_dir() or any((tree.path / rel / ".git").exists() for rel in SUBMODULES)
+    if why := late_why(main, tree, lock):
+        raise ShipError(f"{tree.path.name} is kept: {why}")
+    if lock is not None:
+        git(main, "worktree", "unlock", str(tree.path))
+    try:
+        git(main, "worktree", "remove", *(["--force"] if submodule else []), str(tree.path))
+    except ShipError as exc:
+        why = cause(exc)
+        if lock is not None:
+            try:
+                git(main, "worktree", "lock", "--reason", lock, str(tree.path))
+            except ShipError as again:
+                why += f"; its lock was not put back ({cause(again)})"
+        raise ShipError(f"{tree.path.name} is kept: {why}") from exc
+
+
+def drop_branch(main: Path, tree: Tree) -> str:
+    """Delete the branch if it still points at the listed head and no worktree uses it; else the words that say why not."""
+    ref = f"refs/heads/{tree.branch}"
+    now, _, used = git(main, "for-each-ref", "--format=%(objectname) %(worktreepath)", ref).partition(" ")
+    if not now:
+        return ""
+    why = f"it is checked out in {used}" if used else f"it moved to {now[:12]}" if now != tree.head else ""
+    if not why:
+        try:
+            git(main, "update-ref", "-d", ref, tree.head)
+        except ShipError as exc:
+            why = cause(exc)
+    if why:
+        return f"; branch {tree.branch} kept: {why}"
+    git_in(main, "config", "--local", "--remove-section", f"branch.{tree.branch}")
+    return ""
+
+
+def remove(main: Path, tree: Tree, rule: str = "", lock: str | None = None) -> str:
     if risk := submodule_risk(main, tree):
         raise ShipError(f"{tree.path.name} is kept: {risk}")
     try:
@@ -192,19 +267,13 @@ def remove(main: Path, tree: Tree, rule: str = "") -> str:
     except (OSError, subprocess.SubprocessError) as exc:
         raise ShipError(f"{tree.path.name} is kept: its progress notes were not copied ({exc})") from exc
     on_remote = git(main, "branch", "-r", "--contains", tree.head) if tree.head else ""
-    saved = ""
-    if tree.head and not on_remote:
-        git(main, "update-ref", RESCUE + tree.branch, tree.head)
-        saved = f"; unpushed commits saved as {RESCUE}{tree.branch}"
-    if (Path(run(tree.path, "git", "rev-parse", "--absolute-git-dir")) / "locked").exists():
-        git(main, "worktree", "unlock", str(tree.path))  # why: why_kept released this lock; a held one never gets here
-    git(main, "worktree", "remove", "--force", str(tree.path))
+    saved = f"; unpushed commits saved as {rescue(main, tree)}" if tree.head and not on_remote else ""
+    take_down(main, tree, lock)
     git(main, "worktree", "prune")
-    if git(main, "branch", "--list", tree.branch):
-        git(main, "branch", "-D", tree.branch)
+    branch = drop_branch(main, tree)
     why = f" ({rule})" if rule else ""
     kept = f"; progress notes copied: {', '.join(n.name for n in notes)}" if notes else ""
-    return f"removed {tree.path.name}{why}{kept}{saved}"
+    return f"removed {tree.path.name}{why}{kept}{saved}{branch}"
 
 
 def rm(repo: Path, target: str) -> str:
@@ -229,9 +298,10 @@ def judge(main: Path, tree: Tree, only: str, fetch: bool, deadline: Callable[[],
         return ""
     if why := waiting(stamp):
         return f"waiting {tree.path.name}: {why}"
+    lock = lock_now(tree)
     if why := why_kept(main, tree, Path.cwd().resolve(), rules):
         return f"kept {tree.path.name}: {why}"
-    return None if time.monotonic() > deadline() else remove(main, tree, "; ".join(rules))
+    return None if time.monotonic() > deadline() else remove(main, tree, "; ".join(rules), lock)
 
 
 def sweep(repo: Path, only: str = "", budget: float = BUDGET) -> list[str]:
