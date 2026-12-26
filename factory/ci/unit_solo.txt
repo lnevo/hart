@@ -1,6 +1,7 @@
-# The test files that keep a unit job of their own in factory/check.sh: over 1 s in the last measured CI runs (shard_weights.tsv,
-# 2026-12-19), or named by their job in factory/ci/unit_decls.py (their declared reads and the docs-only path go by that name).
-# Every other test file of those four folders runs in the folder's one "tiny" job. One line: <unit kind> <test file, no .py>.
+# The test files that keep a unit job of their own in factory/check.sh: slow in a measured CI run (over 1 s on 2026-12-19;
+# nine more on 2026-12-26, from the time of their shared job), or named by their job in factory/ci/unit_decls.py (their
+# declared reads and the docs-only path go by that name). Every other test file of those four folders runs in the folder's one
+# "tiny" job, which names each of its files that took over 5 s. One line: <unit kind> <test file, no .py>.
 unit-guards test_ai_speak
 unit-guards test_api_pace
 unit-guards test_build_layout_le_names
@@ -26,6 +27,8 @@ unit-guards test_guards
 unit-guards test_guards_block_log
 unit-guards test_guards_clear_self
 unit-guards test_guards_inflight
+unit-guards test_guards_land
+unit-guards test_guards_main_checkout
 unit-guards test_guards_private
 unit-guards test_guards_rules
 unit-guards test_guards_shell_parse
@@ -49,9 +52,16 @@ unit-guards test_pipeline_manifest
 unit-guards test_pipeline_manifest_check_sh
 unit-guards test_portal_inputs
 unit-guards test_private_hosts
+unit-guards test_private_reads
 unit-guards test_public_text
 unit-guards test_publish_draft
 unit-guards test_repo_python
+unit-guards test_ship
+unit-guards test_ship_land
+unit-guards test_ship_report
+unit-guards test_ship_rescue
+unit-guards test_ship_rows
+unit-guards test_ship_tidy
 unit-guards test_site_device_names
 unit-guards test_snapshot_golden
 unit-guards test_snapshot_outputs

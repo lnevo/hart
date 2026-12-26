@@ -134,6 +134,16 @@ class Batch(unittest.TestCase):
         self.assertIn("unit batch: test_a has a load_tests hook; list it in factory/ci/unit_solo.txt", done.stdout)
         self.assertIn("unit batch: test_b", done.stdout)
 
+    def test_a_slow_file_is_named_and_the_job_still_passes(self) -> None:
+        slow = (
+            "import time\nimport unittest\nclass T(unittest.TestCase):\n    def test_x(self):\n"
+            "        real = time.monotonic\n        time.monotonic = lambda: real() + 60\n"
+        )
+        done = self.run_batch(self.files(test_a=PASS, test_b=slow))
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        line = [x for x in done.stdout.splitlines() if "unit_solo.txt" in x]
+        self.assertEqual(["unit batch: over 5 s, list in factory/ci/unit_solo.txt: test_b (60 s)"], line)
+
     def test_a_skipped_class_still_passes(self) -> None:
         skipped = (
             "import unittest\nclass T(unittest.TestCase):\n    @classmethod\n    def setUpClass(cls):\n"
