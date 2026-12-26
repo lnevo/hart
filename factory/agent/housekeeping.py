@@ -87,8 +87,9 @@ def step(name: str, cmd: list[str], root: Path, timeout: float, run: Run) -> tup
     """Run one step; its output lines under a heading, and whether it ended 0."""
     try:
         done = run(cmd, cwd=root, timeout=timeout)
-    except subprocess.TimeoutExpired:
-        return False, [f"{name}: stopped after {timeout:g} s; the next run goes on"]
+    except subprocess.TimeoutExpired as err:
+        said = (err.stdout or b"").decode(errors="replace").splitlines()
+        return False, [f"{name}: stopped after {timeout:g} s; the next run goes on", *said]
     except OSError as err:
         return False, [f"{name}: did not run: {err}"]
     lines = [line for line in (done.stdout + done.stderr).splitlines() if line.strip()]

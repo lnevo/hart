@@ -258,13 +258,13 @@ def submodule_risk(tree: Tree) -> str:
     return ""
 
 
-def process_in(path: Path, most: float = 10) -> str:
+def process_in(path: Path, most: float = 10, mine: str = ".git") -> str:
     # why: fail closed; a lsof that cannot run or finish leaves the worktree in place
     unsure, me = "cannot tell if a process uses it", str(os.getpid())
     if (lsof := shutil.which("lsof", path=LSOF_PATH)) is None:
         return f"{unsure} (no lsof)"
     try:
-        with (path / ".git").open("rb"):  # why: lsof exits 1 with no words on "none" and on failure; it must list this
+        with (path / mine).open("rb"):  # why: lsof exits 1 with no words on "none" and on failure; it must list this
             done = subprocess.run([lsof, "-t", "+D", str(path)], capture_output=True, text=True, timeout=most)
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         return f"{unsure} ({type(exc).__name__})"
@@ -456,14 +456,14 @@ def checked_again(main: Path, tree: Tree, gitdir: Path) -> str:
 
 
 def how_back(main: Path, tree: Tree, spot: Path) -> str:
-    old = str(tree.path)
-    again = ("git", "-C", str(main), "worktree")
+    old, again = str(tree.path), ("git", "-C", str(main), "worktree")
     steps = (("mv", str(spot / "tree"), old), (*again, "repair", old), (*again, "unlock", old))
     return (
         f"The worktree sweep moved {tree.path.name} here whole: its PR merged {tree.hold} and it had uncommitted work.\n"
         f"Branch: {tree.branch}\nHEAD: {tree.head}\nOld path: {old}\n"
-        "It is still a worktree of the repository, locked, and deleted 30 days after the move; its branch is kept. With\n"
-        "a submodule in it, git status fails here and works at the old path. To put it back, run the three commands. If\n"
+        "It is still a worktree of the repository, locked. 30 days after the move it is deleted, with its unsaved and\n"
+        "ignored files, commits on no branch and its submodules' own commits; an unmerged branch is kept. With a\n"
+        "submodule in it, git status fails here and works at the old path. To put it back, run the three commands. If\n"
         "that path is taken, use another free path in all three; with a submodule in the tree, free the old path instead.\n"
         + "".join(f"{shlex.join(step)}\n" for step in steps)
     )
