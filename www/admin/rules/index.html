@@ -1944,7 +1944,7 @@ function renderContent() {
     const standing = ALL_ROWS.filter(r => !r.isRetired).length;
     const retired = ALL_ROWS.filter(r => r.isRetired).length;
     crumbEl.innerHTML = `
-      <div class="crumb-trail"><span class="crumb-here">All 9 Categories</span></div>
+      <div class="crumb-trail"><span class="crumb-here">All ${CATEGORIES.length} Categories</span></div>
       <span class="crumb-count">${standing} standing · ${retired} retired · choose a category or topic</span>
     `;
 

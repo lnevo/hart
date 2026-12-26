@@ -17,6 +17,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("www/scripts")
 import agents_page  # noqa: E402
+import prepare_site  # noqa: E402
 import site_views  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -36,6 +37,10 @@ class RulePageData(unittest.TestCase):
         data = json.loads(site_views.build(DATA))
         rows, gone = toml("wiki/rulings.toml")["ruling"], toml("archive/rulings-withdrawn.toml")["withdrawn"]
         self.assertEqual(data, {"ruling": rows, "withdrawn": gone})
+
+    def test_no_rule_text_would_stop_the_site_build_as_a_leak(self) -> None:
+        # why: CI skips the site build, so a rule text that matches a leak pattern would first stop the deploy
+        self.assertEqual(prepare_site._leaks_in(".json")(site_views.build(DATA)), [])
 
     @unittest.skipUnless(shutil.which("node"), "node not installed")
     def test_each_list_line_is_the_rules_text_and_a_rule_under_no_heading_shows_under_other(self) -> None:
