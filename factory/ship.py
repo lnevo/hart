@@ -32,6 +32,8 @@ import ship_report  # noqa: E402
 import ship_rows  # noqa: E402
 import ship_tidy  # noqa: E402
 from ship_base import PY, ShipError, gh, git, paths, run, say  # noqa: E402
+from ship_locks import HART_LOCK, MIRRORS, WAS  # noqa: E402
+from ship_tidy import SUBMODULES  # noqa: E402
 
 HOPS_PY = "ops/hart-ops/.venv/bin/python"  # check.sh's {python}: pypdf for the PDFs is in this venv only
 BRANCH = re.compile(r"agent/claude/[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*")
@@ -59,7 +61,7 @@ LANE_FIRST = re.compile(r"\s*Lane(?::|[ \t]+\S+\b)")
 SESSION_ENV, ATTRIBUTION_ENV = "CLAUDE_CODE_BRIDGE_SESSION_ID", "HART_READY_ATTRIBUTION"
 SESSION_ID = re.compile(r"session_[A-Za-z0-9]+")
 TRAILER = re.compile(r"([A-Za-z][A-Za-z-]*):\s")
-HART_LOCK, AGENT_LOCK, WAS = "hart:", "claude agent", "; was: "  # why: ship_locks.py reads them
+AGENT_LOCK = "claude agent"
 GOLDEN_GATE = (
     PY,
     "factory/agent/capacity.py",
@@ -72,8 +74,6 @@ GOLDEN_GATE = (
     "--base",
 )
 MARKERS = re.compile(r"^(<{7}|>{7})( |$)|^\|{7} \S", re.M)
-MIRRORS = ("media", "ops/car-cards", "ops/hart-ops/.venv")
-SUBMODULES = ("external/model-railroad-skills",)
 
 
 step = ship_rows.step
@@ -359,7 +359,6 @@ def gate(repo: Path, base: str, touched: set[str]) -> tuple[str, bool]:
     process = [p for p in touched if p.startswith(PROCESS_DIRS) and not p.endswith((".md", ".txt"))]
     if kind.startswith("docs") and not process:
         return kind, False
-    verdict = ""
     try:
         verdict = run(repo, PY, "factory/ci/changed_kind.py", "--git", "--private")
     except ShipError as exc:
@@ -394,8 +393,7 @@ def lock(repo: Path, branch: str) -> None:
 
 
 def pr_body(body: str, draft: bool, pr_lines: list[str], before: str = "") -> str:
-    text = body.rstrip() if before else body.rstrip()
-    out = before + text + "\n\n" + FOOTER_MARKER + "\n"
+    out = before + body.rstrip() + "\n\n" + FOOTER_MARKER + "\n"
     out += f"\n{DRAFT_NOTE}\n" if draft else ""
     return out + "\n" + "\n".join(pr_lines) + "\n"
 

@@ -22,10 +22,9 @@ import changed_kind  # noqa: E402
 M = changed_kind._by_path("pipeline_manifest", "factory/pipeline/manifest.py")
 REAL_PANELS = M.PANELS.read_text(encoding="utf-8")
 ANCHOR = (
-    '[[step]]\nname = "panels"\nrunner = "check"\ngroup = "static"\n'
-    'cmd = ["bash", "jmri/build/schematic/build_panels.sh", "--check"]\n'
+    '[[step]]\nname = "panels"\ngroup = "static"\ncmd = ["bash", "jmri/build/schematic/build_panels.sh", "--check"]\n'
 )
-OTHER = '[[step]]\nname = "a"\nrunner = "check"\ngroup = "static"\ncmd = ["python3", "tools/a.py"]\n'
+OTHER = '[[step]]\nname = "a"\ngroup = "static"\ncmd = ["python3", "tools/a.py"]\n'
 
 
 class ManifestTest(unittest.TestCase):

@@ -286,10 +286,6 @@ def fix_passes() -> tuple[tuple[str, ...], ...]:
     )
 
 
-def format_passes() -> tuple[tuple[str, ...], ...]:
-    return (("format", "-q"),)
-
-
 def fixed_text(
     root: Path, rel: str, text: str, config: Path | None = None, passes: tuple[tuple[str, ...], ...] | None = None
 ) -> str:

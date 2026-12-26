@@ -83,12 +83,6 @@ class Slots(unittest.TestCase):
         self.assertTrue(snap().can("edit")[0])
 
 
-class Counting(unittest.TestCase):
-    def test_the_caller_and_its_ancestors_are_not_counted(self) -> None:
-        ps = "100 1 claude\n200 100 python3\n500 100 claude\n600 1 /usr/local/bin/claude\n"
-        self.assertEqual(capacity.count_claude(ps, 200), 2)
-
-
 class HeavyLocks(unittest.TestCase):
     def setUp(self) -> None:
         self.dir = Path(tempfile.mkdtemp())

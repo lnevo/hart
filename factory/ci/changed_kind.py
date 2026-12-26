@@ -32,7 +32,6 @@ import csv
 import functools
 import importlib.util
 import sys
-from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from types import ModuleType
@@ -45,7 +44,7 @@ import hartlib.root
 
 ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("factory/audit")
-from portal_inputs import ChangedFilesError, changed_files, git_lines
+from portal_inputs import ChangedFilesError, changed_files
 
 # Rules for agents.
 AGENT_FILES = {"AGENTS.md", "CLAUDE.md"}
@@ -103,11 +102,6 @@ class Verdict:
         return f"{self.kind}: {self.why}"
 
 
-class Units(NamedTuple):
-    units: dict[str, tuple[str, ...]]
-    covers: Callable[[str, str], bool]
-
-
 def plain(path: str) -> str | None:
     """The path as a plain repo path, or None: git quotes a path with odd bytes in double quotes, and a "..", "." or
     empty segment could step out of the folders checked here."""
@@ -142,15 +136,6 @@ def _by_path(name: str, rel: str) -> ModuleType:
         del sys.modules[name]
         raise
     return module
-
-
-def load_units() -> Units:
-    pm = _by_path("pipeline_manifest", "factory/pipeline/manifest.py")
-    unit_decls = _by_path("unit_decls", "factory/ci/unit_decls.py")
-    units: dict[str, tuple[str, ...]] = {}
-    for name in (*unit_decls.BY_KIND, *unit_decls.EXTRA):
-        units[name] = tuple(p for p in (unit_decls.declared(name) or ()) if p != "factory/check.sh")
-    return Units(units, pm.covers)
 
 
 def verdict(paths: list[str], compare: str | None = None) -> Verdict:
@@ -334,21 +319,13 @@ def private_line(paths: list[str]) -> str:
     return f"github: no changed path feeds a check step that reads private files ({PLAN})"
 
 
-def merge_base(root: Path, base: str) -> str | None:
-    try:
-        found = git_lines(root, "merge-base", base, "HEAD")
-    except ChangedFilesError:
-        return None
-    return found[0] if len(found) == 1 else None
-
-
 def checkout(root: Path, base: str) -> Verdict | str:
     """This checkout's Verdict, or the "unknown: ..." line when git cannot say what changed."""
     try:
         paths = changed_files(root, base)
     except ChangedFilesError as e:
         return f"unknown: {e}"
-    return verdict(paths, merge_base(root, base))
+    return verdict(paths)
 
 
 def checkout_private(root: Path, base: str) -> str:

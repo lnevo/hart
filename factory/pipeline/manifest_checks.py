@@ -30,7 +30,6 @@ from manifest_base import (
     repo,
 )
 
-RUNNERS = ("check",)  # panels and manual steps come with stage 5 (panels.toml)
 GROUPS = ("static",)  # the read-only checks check.sh queues ahead of the unit tests, each a job of its own
 # The one place a step runs (owner 12-20 Q4): check.sh and CI's guards take only "ci"; make ready runs "ready" itself
 RUNS_IN = ("hook", "ready", "ci", "land")
@@ -41,7 +40,6 @@ SHELL_PYTHON = '"$HOPS_PY"'
 # field -> (type, required); the item lists are checked further below
 FIELDS: dict[str, tuple[type, bool]] = {
     "name": (str, True),
-    "runner": (str, True),
     "cmd": (list, True),
     "group": (str, False),
     "docs_only": (bool, False),
@@ -60,7 +58,6 @@ EDGE_KEYS = {"inputs": ("path",), "outputs": ("path",)}
 @dataclass(frozen=True)
 class Step:
     name: str
-    runner: str
     cmd: tuple[str, ...]
     script: str  # the file the command runs: the script, or the -m module's file
     group: str = ""
@@ -114,8 +111,6 @@ def _step_problems(entry: dict, where: Repo) -> list[str]:
         out.append(
             f"name: {entry['name']!r} is a group's name (and the job the static group ran as until ADR-037 stage 4b)"
         )
-    if entry["runner"] not in RUNNERS:
-        out.append(f"runner: {entry['runner']!r} is not one of {', '.join(RUNNERS)}")
     if "group" in entry and entry["group"] not in GROUPS:
         out.append(f"group: {entry['group']!r} is not one of {', '.join(GROUPS)}")
     if "runs_in" in entry and entry["runs_in"] not in RUNS_IN:
@@ -311,7 +306,6 @@ def _step(entry: dict) -> Step:
     cmd = tuple(entry["cmd"])
     return Step(
         name=entry["name"],
-        runner=entry["runner"],
         cmd=cmd,
         script=_script(cmd),
         group=entry.get("group", ""),
@@ -335,23 +329,20 @@ def shell_line(step: Step) -> str:
 
 
 def select(
-    steps: tuple[Step, ...], runner: str, group: str | None = None, ungrouped: bool = False, docs_only: bool = False
+    steps: tuple[Step, ...], group: str | None = None, ungrouped: bool = False, docs_only: bool = False
 ) -> tuple[Step, ...]:
-    """The steps of `runner` that run in ci, in file order: those of `group`, those in no group, or those on the
+    """The steps that run in ci, in file order: those of `group`, those in no group, or those on the
     docs-only path. ManifestError when none is left, so a runner reading the list cannot pass having run nothing."""
-    if runner not in RUNNERS:
-        raise ManifestError(f"runner {runner!r} is not one of {', '.join(RUNNERS)}")
     if group is not None and group not in GROUPS:
         raise ManifestError(f"group {group!r} is not one of {', '.join(GROUPS)}")
     chosen = tuple(
         s
         for s in steps
-        if s.runner == runner
-        and s.runs_in == "ci"
+        if s.runs_in == "ci"
         and (group is None or s.group == group)
         and (not ungrouped or not s.group)
         and (not docs_only or s.docs_only)
     )
     if not chosen:
-        raise ManifestError(f"no {runner} step matches (group {group}, ungrouped {ungrouped}, docs-only {docs_only})")
+        raise ManifestError(f"no check step matches (group {group}, ungrouped {ungrouped}, docs-only {docs_only})")
     return chosen

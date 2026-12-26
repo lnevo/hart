@@ -25,9 +25,6 @@ def load(path: Path, name: str):
     return module
 
 
-KEEP = load(ROOT / "factory/agent/progress_keep.py", "hart_progress_keep_test")
-
-
 def write(path: Path, text: str, age: float = 0) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text)
@@ -54,7 +51,6 @@ class OrientLine(unittest.TestCase):
         line = self.line()
         self.assertIn("worktree-wf_abc-3, 2 ahead, no commit, progress note process-engineer-p-l49.md,", line)
         self.assertNotIn("lane.log", line)
-        self.assertEqual(KEEP.notes(self.tree), [self.tree / ".claude/progress/process-engineer-p-l49.md"])
 
     def test_a_worktree_without_notes_gets_no_progress_part(self) -> None:
         self.tree.mkdir(parents=True)

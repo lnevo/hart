@@ -78,7 +78,6 @@ class SnapshotError(Exception):
 class BuildStep:
     name: str
     argv: tuple[str, ...]
-    needs_plugin: bool = False
     keep: str = ""  # why: a folder under the snapshot the step writes into ({snapshot}/<keep>), kept file by file
     outputs: tuple[str, ...] = ()  # why: kept even when the build leaves them unchanged against the commit
     inputs: tuple[str, ...] = ()  # why: globs of the files it reads; none means it is never reused from a base
@@ -375,10 +374,6 @@ def clone_submodule(source: Path, commit: str, copy: Path, rel: str) -> None:
         target.mkdir()
 
 
-def has_plugin(copy: Path) -> bool:
-    return (copy / PLUGIN / "plugins/schematic-maps/bin/schematic").exists()
-
-
 def step_env() -> dict[str, str]:
     env = {k: v for k, v in clean_env().items() if k not in ("HART_TABLES", "SCHEMATIC_PLUGIN")}
     env.update(DEPLOY_FACTS, HART_SML_AUTO_DISCOVER="0", SCHEMATIC_REQUIRED="1")
@@ -390,10 +385,6 @@ def step_env() -> dict[str, str]:
 
 
 def run_step(step: BuildStep, copy: Path, dest: Path) -> StepResult:
-    if step.needs_plugin and not has_plugin(copy):
-        why = f"no schematic-maps plugin: {PLUGIN} is not checked out at the commit's pin in the checkout"
-        print(f"== {step.name}: skipped ({why})", flush=True)
-        return StepResult(step.name, "skipped", why=why)
     fill = {"{package}": str(dest / PACKAGE), "{snapshot}": str(dest), "{python}": sys.executable}
     argv = [functools.reduce(lambda a, kv: a.replace(*kv), fill.items(), arg) for arg in step.argv]
     (dest / LOGS).mkdir(parents=True, exist_ok=True)

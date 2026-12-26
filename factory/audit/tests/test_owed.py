@@ -102,14 +102,28 @@ class Inbox(unittest.TestCase):
         self.assertEqual(lines[1], "  ticket Told (1d): old")
         self.assertEqual(lines[-1], "  ... 3 more")
 
-    def test_stale_tickets_dropped(self):
-        old = {"id": "T1", "at": (NOW - timedelta(days=9)).isoformat(), "text": "old"}
-        new = {"id": "T2", "at": (NOW - timedelta(hours=1)).isoformat(), "text": "new"}
-        self.assertEqual(owed.fresh_tickets([old, new], NOW), [new])
+    def test_stale_and_closed_tickets_dropped(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ages = {"T1": timedelta(days=9), "T2": timedelta(hours=1), "T3": timedelta(hours=1)}
+            rows = [{"id": tid, "at": (NOW - age).isoformat(), "text": "t"} for tid, age in ages.items()]
+            Path(tmp, "tickets.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+            Path(tmp, "ticket-closed.jsonl").write_text(json.dumps({"id": "T3"}) + "\n")
+            with mock.patch.dict(os.environ, {"HART_DECISIONS_FILE": f"{tmp}/answers.jsonl"}):
+                self.assertEqual(owed.owner_items(NOW), [rows[1]])
 
-    def test_closed_tickets_dropped(self):
-        new = {"id": "T2", "at": (NOW - timedelta(hours=1)).isoformat(), "text": "new"}
-        self.assertEqual(owed.fresh_tickets([new], NOW, {"T2"}), [])
+    def test_a_ticket_with_only_sent_is_timed_by_it(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ages = {"Old": timedelta(days=9), "New": timedelta(hours=1), "Shut": timedelta(hours=1)}
+            rows = [{"id": tid, "sent": (NOW - age).isoformat(), "text": tid} for tid, age in ages.items()]
+            Path(tmp, "tickets.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+            Path(tmp, "ticket-closed.jsonl").write_text(json.dumps({"id": "Shut"}) + "\n")
+            with mock.patch.dict(os.environ, {"HART_DECISIONS_FILE": f"{tmp}/answers.jsonl"}):
+                sys.path.insert(0, str(ROOT / "factory/agent"))
+                self.addCleanup(sys.path.remove, str(ROOT / "factory/agent"))
+                import decisions_side
+
+                self.assertEqual(decisions_side.open_tickets(NOW), [rows[1]])
+                self.assertEqual(owed.inbox_lines(owed.owner_items(NOW), NOW)[1:], ["  ticket New (1h): New"])
 
 
 class NegativeSteps(unittest.TestCase):

@@ -9,7 +9,6 @@ import importlib.util
 import json
 import os
 import re
-import subprocess
 import sys
 from collections.abc import Callable, Iterable
 from datetime import datetime, timedelta
@@ -496,22 +495,15 @@ def as_answer(rec: dict[str, Any]) -> Answer:
 
 def recorded(path: Path | None = None, since: datetime | None = None) -> list[Answer]:
     latest: dict[str, tuple[datetime, Answer]] = {}
-    try:
-        with (path or answers_file()).open(encoding="utf-8") as fh:
-            for line in fh:
-                try:
-                    rec = json.loads(line)
-                    if not isinstance(rec, dict) or not all(
-                        isinstance(rec.get(k), str) for k in ("id", "at", "pick", "option")
-                    ):
-                        continue
-                    at = datetime.fromisoformat(rec["at"])
-                except ValueError:
-                    continue
-                if at.tzinfo is not None:
-                    latest[rec["id"]] = (at, as_answer(rec))
-    except OSError:
-        return []
+    for rec in read_jsonl(path or answers_file()):
+        if not all(isinstance(rec.get(k), str) for k in ("id", "at", "pick", "option")):
+            continue
+        try:
+            at = datetime.fromisoformat(rec["at"])
+        except ValueError:
+            continue
+        if at.tzinfo is not None:
+            latest[rec["id"]] = (at, as_answer(rec))
     out = [r for at, r in latest.values() if since is None or at >= since]
     return sorted(out, key=lambda r: r["at"])
 
@@ -655,12 +647,8 @@ def hook(raw: str) -> int:
 
 
 def current_branch() -> str:
-    try:
-        return subprocess.run(
-            ["git", "branch", "--show-current"], capture_output=True, text=True, timeout=10, check=False
-        ).stdout.strip()
-    except (OSError, subprocess.SubprocessError):
-        return ""
+    done = git_cmd.git_try("branch", "--show-current", cwd=".", timeout=10)
+    return done.stdout.strip() if done else ""
 
 
 def run_status(args: argparse.Namespace) -> None:

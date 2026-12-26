@@ -175,7 +175,6 @@ TRACKED = {"tools/a.py", "data/x.csv", "data/sub/y.csv", "www/index.html"}
 def refused(**fields) -> str:
     base = {
         "name": '"one"',
-        "runner": '"check"',
         "cmd": '["python3", "tools/a.py"]',
         **fields,
     }

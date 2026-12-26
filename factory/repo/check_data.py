@@ -44,7 +44,6 @@ SUFFIX = ".columns.csv"
 SCAN_GLOBS = (f"**/*{SUFFIX}",)  # what find_sidecars lists, as git :(glob) pathspecs (checks.toml quiet_inputs)
 SKIP = ("archive", "external", "reference", "node_modules", "tools/cats/src-repo")  # from the repo root
 SIDECAR_COLUMNS = ("column", "file", "description", "type", "required", "key", "refs", "values")
-RULE_COLUMNS = ("type", "required", "key", "refs", "values")
 TYPES = ("str", "int", "float", "bool", "enum", "id-list")
 LIST = ";"
 PAIR = ("generated", "field")  # a pair master's files: <name>_generated.csv, then <name>_field.csv over it
