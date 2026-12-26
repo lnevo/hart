@@ -506,6 +506,61 @@ class LandCase(unittest.TestCase):
         said = [ln for ln in out.getvalue().splitlines() if not ln.startswith("submodule pins: ")]  # why: none here
         self.assertEqual(said, lines)
 
+    def armed(self, text: str = SHA) -> None:
+        (self.root / "land").mkdir(exist_ok=True)
+        (self.root / "land/5.armed").write_text(text + "\n")
+
+    def test_an_armed_pr_that_changed_is_disarmed_and_does_not_merge(self) -> None:
+        pushed, off = PR | {"headRefOid": "b" * 40}, {"autoMergeRequest": None}
+        held = PR | {"labels": [{"name": "hold"}]}
+        cases = (
+            ("a push", SHA, [PR, pushed, pushed | off, pushed | off], 1, 1, "its head is bbbbbbbbbbbb"),
+            ("a hold label", SHA, [PR, held, held | off, held | off], 1, 1, "it has the hold label"),
+            ("a push, no record", "", [PR, pushed, pushed | off, pushed | off], 1, 1, "its head is bbbbbbbbbbbb"),
+            ("a record that cannot be read", "\udcff", [PR, PR | off, PR | off], 1, 1, "unknown"),
+            ("gh does not turn it off", SHA, [pushed] * 5, 5, 5, "gh pr merge 5 --disable-auto"),
+            ("no change", SHA, [PR, PR | off, PR | off], 1, 0, "nothing merged: auto-merge is off\n"),
+        )
+        for name, record, reads, code, disarmed, text in cases:
+            with self.subTest(name=name):
+                self.calls.write_text("")
+                self.armed(record) if record.isascii() else (self.root / "land/5.armed").write_bytes(b"\xff")
+                if not record:
+                    (self.root / "land/5.armed").unlink()
+                with unittest.mock.patch.object(MERGE, "pr_data", side_effect=[dict(r) for r in reads]):
+                    self.assertIn(text, self.wait(code))
+                self.assertEqual(self.merged(), [["pr", "merge", "5", "--disable-auto"]] * disarmed)
+
+    def test_a_new_make_land_during_the_wait_is_not_disarmed(self) -> None:
+        pushed = PR | {"headRefOid": "b" * 40}
+        self.armed()
+
+        def read(*_: object) -> dict:
+            self.armed("b" * 40)
+            return dict(pushed) if reads.pop() else pushed | {"state": "CLOSED"}
+
+        reads = [0, 1, 1]
+        with unittest.mock.patch.object(MERGE, "pr_data", side_effect=read):
+            self.assertIn("nothing merged: it is closed\n", self.wait(1))
+        self.assertEqual(self.merged(), [])
+
+    def test_a_merge_of_what_make_land_did_not_check_is_said_and_the_rest_still_runs(self) -> None:
+        for field, green in (({"headRefOid": "b" * 40}, True), ({"labels": [{"name": "hold"}]}, True), ({"headRefOid": "b" * 40}, False)):  # fmt: skip
+            with self.subTest(field=field, green=green):
+                self.armed()
+                sha = self.land_a_change()
+                self.set(pr=json.loads(json.loads(self.fake.read_text())["pr view"]) | field)
+                if not green:
+                    self.set(run_list=[{**RED[0], "headSha": sha}])
+                said = self.wait(6 if green else 4)
+                self.assertIn("PR #5 merged, but it", said)
+                self.assertEqual("site deploy:" in said, green)
+                git(self.main, "merge", "-q", "--ff-only", "origin/main")
+
+    def test_a_head_that_cannot_be_written_down_is_not_armed(self) -> None:
+        with unittest.mock.patch.object(MERGE, "put", side_effect=OSError("full")):
+            self.fails(self.land, 5, text="its head could not be written down (full)")
+
     def test_the_merge_of_a_forks_pr_ends_no_lane_and_removes_no_worktree(self) -> None:
         jobs = MERGE.job_record
         self.land_a_change()

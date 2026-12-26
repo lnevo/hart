@@ -119,9 +119,10 @@ class AgePrune(unittest.TestCase):
         self.pair(1)
         self.pair(2, log=EDGE)
         self.pair(3, result=NOW)
-        for name in ("fix_forward.json", "4.log", "5.result", "x.log", "x.result", "6.log.bak"):
+        self.write(self.cache / "land/1.armed", OLD)
+        for name in ("fix_forward.json", "4.armed", "4.log", "5.result", "x.log", "x.result", "6.log.bak"):
             self.write(self.cache / "land" / name, OLD)
-        self.assertEqual(self.gone(), {"cache/land/1.log", "cache/land/1.result"})
+        self.assertEqual(self.gone(), {"cache/land/1.armed", "cache/land/1.log", "cache/land/1.result"})
 
     def test_the_log_folders_lose_only_the_two_names(self) -> None:
         for name in ("housekeeping/housekeeping.log", "housekeeping/sweep.json", "logs/orient-main.log"):

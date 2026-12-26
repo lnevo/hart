@@ -100,6 +100,10 @@ def pr_files(repo: Path, number: int) -> list[str]:
     return [name for record in pr_records(repo, number) for name in record]
 
 
+def held(pr: dict) -> bool:
+    return "hold" in {label.get("name") for label in pr.get("labels") or []}
+
+
 def check_state(pr: dict) -> tuple[str, str]:
     runs = [r for r in pr.get("statusCheckRollup") or [] if r.get("name") == "check"]
     newest = max(runs, key=lambda r: str(r.get("completedAt") or r.get("startedAt") or ""), default={})
@@ -273,7 +277,7 @@ def land(repo: Path, number: int) -> int:
     sha = pr.get("headRefOid", "")
     if pr.get("state") != "OPEN" or pr.get("baseRefName") != "main" or not re.fullmatch(r"[0-9a-f]{40}", sha):
         raise ShipError(f"PR #{number} is {pr.get('state')} into {pr.get('baseRefName')}: only an open PR into main")
-    if "hold" in {label.get("name") for label in pr.get("labels") or []}:
+    if held(pr):
         raise ShipError(f"PR #{number} is held: remove the label only on a recorded owner decision")
     if pr.get("mergeable") == "CONFLICTING" or pr.get("mergeStateStatus") == "DIRTY":
         raise ShipError(
@@ -293,6 +297,10 @@ def land(repo: Path, number: int) -> int:
     if pr.get("isDraft"):
         gh(repo, "pr", "ready", str(number))
         note(number, f"PR #{number} marked ready")
+    try:
+        put(land_dir() / f"{number}.armed", sha + "\n")
+    except OSError as exc:
+        raise ShipError(f"PR #{number} is not armed: its head could not be written down ({exc})") from exc
     gh(repo, "pr", "merge", str(number), "--auto", "--merge", "--match-head-commit", sha)
     if fixes:
         record_fix(fixes, number)
@@ -422,8 +430,26 @@ def deploy_site(main: Path, number: int, sha: str, files: list[str] | None) -> s
     return f"site deploy: FAILED; {event('notice', text, trigger='site-deploy-failed', key=f'site-deploy-failed:{sha}', pr=number)}"
 
 
+def armed_head(number: int) -> str:
+    try:
+        return (land_dir() / f"{number}.armed").read_text(encoding="utf-8").strip()
+    except FileNotFoundError:
+        return ""
+    except (OSError, ValueError) as exc:
+        return f"unknown ({exc})"
+
+
+def strayed(pr: dict, armed: str) -> str:
+    """How an armed PR differs from the one make land checked, or an empty string."""
+    head = str(pr.get("headRefOid") or "")
+    if held(pr):
+        return "it has the hold label"
+    return f"its head is {head[:12]}, and make land checked {armed[:12]}" if head != armed else ""
+
+
 def await_merge(repo: Path, number: int) -> tuple[dict, int, str]:
-    began, off, fails = time.monotonic(), 0, 0
+    """(the PR, 0 merged or the exit code, why); a merge of something make land did not check is 0 with a why."""
+    began, off, fails, tries, first = time.monotonic(), 0, 0, 0, ""
     while True:
         try:
             pr, fails = pr_data(repo, number), 0
@@ -437,8 +463,20 @@ def await_merge(repo: Path, number: int) -> tuple[dict, int, str]:
                 )
             time.sleep(POLL)
             continue
+        if not first and not armed_head(number):
+            note(number, f"make land wrote down no head of #{number} here: a push from now on counts as a change")
+        first = first or str(pr.get("headRefOid") or "")
+        stray = strayed(pr, armed_head(number) or first)  # why: read each time, make land may arm a new head meanwhile
         if pr["state"] == "MERGED":
-            return pr, 0, ""
+            return pr, 0, stray
+        if stray and pr["state"] == "OPEN" and pr.get("autoMergeRequest"):
+            done = gh(repo, "pr", "merge", str(number), "--disable-auto", check=False)
+            tries += 1
+            if tries >= 5:
+                said = f"auto-merge is still on ({done.stderr.strip()[-120:]}): run gh pr merge {number} --disable-auto"
+                return pr, 5, f"{stray}; {said}"
+            time.sleep(POLL)
+            continue
         conclusion = check_state(pr)[1]
         off = off + 1 if pr["state"] == "OPEN" and not pr.get("autoMergeRequest") else 0
         why = (
@@ -446,7 +484,7 @@ def await_merge(repo: Path, number: int) -> tuple[dict, int, str]:
             else f"its check ended {conclusion}" if conclusion in ("FAILURE", "TIMED_OUT") else ""
         )  # fmt: skip
         if why:
-            return pr, 1, f"nothing merged: {why}"
+            return pr, 1, f"nothing merged: {why}" + (f"; {stray}: run make land again" if stray else "")
         if time.monotonic() - began > MERGE_WAIT:
             return pr, 5, "not merged within the hour; auto-merge may still be armed"
         time.sleep(POLL)
@@ -483,6 +521,8 @@ def land_wait(repo: Path, number: int) -> int:
         return finish(number, code, why)
     sha = (pr.get("mergeCommit") or {}).get("oid", "")
     note(number, f"Merged #{number}: {sha}")
+    if why:
+        note(number, f"PR #{number} merged, but {why}: look at what make land did not check")
     ship_rows.landed(number)
     ship_rows.merge_event(number, sha, pr.get("body", ""))
     code, red = watch_main(repo, sha)
@@ -501,4 +541,4 @@ def land_wait(repo: Path, number: int) -> int:
             )
         return finish(number, 4, f"merged {sha}, main red")
     after_green(repo, number, sha, pr.get("headRefName", ""))
-    return finish(number, 0, f"merged {sha}, main green")
+    return finish(number, 6 if why else 0, f"merged {sha}, main green" + (f", but {why}" if why else ""))

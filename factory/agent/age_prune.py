@@ -173,7 +173,8 @@ def files(base: Path, rel: str, groups: Groups, cutoff: float) -> Items:
 def pairs(names: list[str]) -> list[tuple[str, ...]]:
     # why: the result goes first: a retry of make land drops it anyway, and the second look then keeps its fresh log
     numbers = [name[: -len(".result")] for name in names if re.fullmatch(r"\d+\.result", name)]
-    return [(f"{n}.result", f"{n}.log") for n in numbers if f"{n}.log" in names]
+    armed = {n: (f"{n}.armed",) if f"{n}.armed" in names else () for n in numbers}
+    return [(f"{n}.result", *armed[n], f"{n}.log") for n in numbers if f"{n}.log" in names]
 
 
 def named(pattern: str, names: list[str]) -> list[tuple[str, ...]]:

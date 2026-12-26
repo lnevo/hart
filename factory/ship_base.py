@@ -67,6 +67,8 @@ def gh_allowed(args: tuple[str, ...]) -> bool:
     if (kind, sub) == ("pr", "edit"):
         return args[2].isdigit() and "--body-file" in args
     if (kind, sub) == ("pr", "merge"):
+        if args[2].isdigit() and args[3:] == ("--disable-auto",):
+            return True
         return {"--auto", "--merge", "--match-head-commit"} <= given and not {"--admin", "--squash"} & given
     return (kind, sub) in GH_ALLOWED | {("run", "list")}
 
