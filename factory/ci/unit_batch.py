@@ -61,8 +61,8 @@ def child(seed: int | None, folder: Path, names: list[str], status: Path) -> int
     for name in order:
         try:
             failed |= not run_file(name, folder, seed, status)
-        except BaseException as err:
-            print(f"unit batch: {name} ended with {type(err).__name__}: {err}", flush=True)
+        except SystemExit as err:
+            print(f"unit batch: {name} ended with SystemExit: {err}", flush=True)
             failed = True
     return 1 if failed else 0
 
