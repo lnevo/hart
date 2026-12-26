@@ -1,7 +1,8 @@
 # The test files that keep a unit job of their own in factory/check.sh: slow in a measured CI run (over 1 s on 2026-12-19;
 # nine more on 2026-12-26, from the time of their shared job), or named by their job in factory/ci/unit_decls.py (their
-# declared reads and the docs-only path go by that name). Every other test file of those four folders runs in the folder's one
-# "tiny" job, which names each of its files that took over 5 s. One line: <unit kind> <test file, no .py>.
+# declared reads and the docs-only path go by that name). check.sh's SLOW list names more. Every other test file of those
+# four folders runs in the folder's one "tiny" job, which names each of its files that took over 5 s.
+# One line: <unit kind> <test file, no .py>.
 unit-guards test_ai_speak
 unit-guards test_api_pace
 unit-guards test_build_layout_le_names
@@ -82,14 +83,12 @@ unit-hosts test_cs105_cli
 unit-hosts test_deploy_gate_functions
 unit-hosts test_deploy_lock
 unit-hosts test_deploy_main_red
-unit-hosts test_deploy_stage
 unit-hosts test_deploy_timing
 unit-hosts test_host_copies
 unit-hosts test_jython_list
 unit-hosts test_live_paths
 unit-hosts test_mac_launch
 unit-hosts test_operating
-unit-hosts test_panelpro_wrappers
 unit-hosts test_panelpro_wrappers_cleanup
 unit-hosts test_patch_windows_mqtt
 unit-hosts test_pi_apply
@@ -97,7 +96,6 @@ unit-hosts test_pi_quit_panelpro
 unit-hosts test_pi_ssh_scripts
 unit-hosts test_pi_unpulled_changes
 unit-hosts test_pull_tables
-unit-hosts test_redeploy_commit
 unit-hosts test_roster_master
 unit-hosts test_win_run
 unit-hosts test_win_run_log
@@ -127,8 +125,6 @@ unit-portal test_wiring_json_check
 unit-schematic test_band_panels
 unit-schematic test_block_layer
 unit-schematic test_block_layer_staging
-unit-schematic test_build_panels
-unit-schematic test_build_tables
 unit-schematic test_cats_panel
 unit-schematic test_check_device_master
 unit-schematic test_device_map_helpers

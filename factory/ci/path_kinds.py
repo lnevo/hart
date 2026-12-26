@@ -1,7 +1,5 @@
 """The kind of each changed path, from factory/ci/path_kinds.csv (rerail W2b): full, docs, website or ops.
 
-    path_kinds.py [-z] < paths     the kinds the paths fall in, one per line (NUL-separated paths with -z)
-
 A row is a glob and a kind; the first row that matches wins. A pattern with no slash matches the file's name, one with a
 slash the whole path (a star also crosses slashes), so `tests/*` and `*/tests/*` are every tests folder. A path no row
 matches, an empty list, and a path that is not a plain repo path are all `full`: the classifier only narrows what a row
@@ -12,7 +10,6 @@ from __future__ import annotations
 
 import csv
 import fnmatch
-import sys
 from collections.abc import Iterable
 from pathlib import Path
 
@@ -62,22 +59,3 @@ def classify(paths: Iterable[str], rows: list[tuple[str, str]] | None = None) ->
 def unmapped(paths: Iterable[str], rows: list[tuple[str, str]] | None = None) -> list[str]:
     rows = rows or load()
     return [p for p in paths if (q := plain(p)) is None or row_of(q, rows) is None]
-
-
-def main(argv: list[str] | None = None) -> int:
-    args = list(sys.argv[1:] if argv is None else argv)
-    if args not in ([], ["-z"]):
-        print("usage: path_kinds.py [-z] < paths", file=sys.stderr)
-        return 2
-    text = sys.stdin.read()
-    paths = text.split("\0") if args else text.splitlines()
-    try:
-        print("\n".join(sorted(classify(paths))))
-    except (KindError, OSError) as err:
-        print(f"path_kinds.py: {err}", file=sys.stderr)
-        return 2
-    return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())

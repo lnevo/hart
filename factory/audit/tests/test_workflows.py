@@ -57,6 +57,19 @@ run(agent, pipeline, parallel, (m) => logs.push(m), () => {}, JSON.parse(argsJso
 """
 
 
+class LaneCase(unittest.TestCase):
+    def run_lane(self, answers: dict, lane: dict, project: str | None = None) -> dict:
+        args = {"lanes": [lane], **({"project": project} if project else {})}
+        done = subprocess.run(
+            ["node", "-e", HARNESS, str(FLOWS / "lane.js"), json.dumps(answers), json.dumps(args)],
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        self.assertEqual(0, done.returncode, done.stderr)
+        return json.loads(done.stdout)
+
+
 @unittest.skipUnless(shutil.which("node"), "node is not installed")
 class Lane(unittest.TestCase):
     def run_flow(self, name: str, answers: dict, args: dict) -> dict:

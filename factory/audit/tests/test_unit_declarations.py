@@ -15,9 +15,9 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
-hartlib.root.use("factory/audit", "factory/ci")
-import changed_kind  # noqa: E402
+hartlib.root.use("factory/audit", "factory/ci", "factory/pipeline")
 import unit_decls  # noqa: E402
+from manifest import covers  # noqa: E402
 from hartlib import hand_tables  # noqa: E402
 
 ENTITIES = hand_tables.ENTITIES.relative_to(ROOT).as_posix()
@@ -118,19 +118,13 @@ def load(name: str, rel: str):
 
 
 class NarrowedDeclarations(unittest.TestCase):
-    d: changed_kind.Units
-
-    @classmethod
-    def setUpClass(cls) -> None:
-        cls.d = changed_kind.load_units()
-
     def declared(self, job: str) -> tuple[str, ...]:
         pats = unit_decls.declared(job)
         assert pats is not None, job
         return pats
 
     def covered(self, job: str, path: str) -> bool:
-        return any(self.d.covers(pat, path) for pat in self.declared(job))
+        return any(covers(pat, path) for pat in self.declared(job))
 
     def test_the_examples_are_tracked_files(self) -> None:
         examples = tuple(p for reads, unread in CASES.values() for p in (*reads, *unread))
@@ -157,8 +151,7 @@ class MasterLists(unittest.TestCase):
 
     @staticmethod
     def outside_code(paths: list[str]) -> list[str]:
-        cover = changed_kind.load_units().covers
-        return sorted(p for p in set(paths) if not any(cover(pat, p) for pat in unit_decls.CODE))
+        return sorted(p for p in set(paths) if not any(covers(pat, p) for pat in unit_decls.CODE))
 
     def test_the_sidecar_masters_are_check_data_s(self) -> None:
         check_data = load("check_data_for_declarations", "factory/repo/check_data.py")
