@@ -18,15 +18,15 @@ concurrency:
   group: ${{ github.event_name == 'pull_request' && format('check-pr-{0}', github.event.pull_request.number) || format('check-push-{0}', github.run_id) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 # The jobs: `guards` runs the cheap static checks (factory/ci/guards.sh) beside `plan` and cancels a pull request's run
-# when one fails; `plan` says which path the change takes; on the full path `shard` runs factory/check.sh on three runners,
-# each with CHECK_SHARD=<i>/3 (factory/ci/shards.py: every job on exactly one shard, the panels jobs on shard 1, the rest
+# when one fails; `plan` says which path the change takes; on the full path `shard` runs factory/check.sh on four runners,
+# each with CHECK_SHARD=<i>/4 (factory/ci/shards.py: every job on exactly one shard, the panels jobs on shard 1, the rest
 # balanced by the seconds in shard_weights.tsv), or, for a pull request whose changed paths factory/ci/select_checks.py can narrow (a website or
 # ops data content edit), on one runner with CHECK_SHARD=1/1 and CHECK_ONLY the exact names it selected; `check`, the
 # required status check, passes only when the guards and every planned shard passed, and every job the shards planned
 # has a result. A
 # docs-only change starts no shard: the `docs-light` job runs its quick checks beside guards,
 # and `check` joins its result. One check.sh run took 306 s of
-# wall time for 1,136 s of job time on one 4-CPU runner (PR #1448's run): CPU-bound, so three runners share it.
+# wall time for 1,136 s of job time on one 4-CPU runner (PR #1448's run): CPU-bound, so several runners share it.
 # `schematic-warm` (full path, when plan found no schematic cache under the exact key) solves the schematic once
 # before the shards and saves the cache they restore; it gives no verdict.
 # No job checks the test count: habits is no guard (D1222-21ac). Report cards are no longer scored (D1224-86e7). `pyenv-warm` (a push to main only)
@@ -36,10 +36,10 @@ concurrency:
 # path: no guards, no shard, only the cache jobs whose keys are missing. A narrowed run records the list of checks that
 # ran, and counts only when main's own selection for the push's diff is all on that list, the push changes no file of
 # the checks, and main's own runs before it passed, back to one that ran every shard. A push whose tree no run proved (main moved after the pull request's run, or a direct push) takes
-# the path changed_kind.py gives and runs every job, on three shards.
+# the path changed_kind.py gives and runs every job, on four shards.
 jobs:
   # Docs-only changes (factory/ci/changed_kind.py) run the quick docs checks and skip the full check.sh, the
-  # schematic cache and its hand-off. Every other change takes the full path: every check.sh job on three shards, or on
+  # schematic cache and its hand-off. Every other change takes the full path: every check.sh job on four shards, or on
   # a pull request the one shard of the jobs select_checks.py says the change can break. A push to main is judged on
   # its diff from HEAD^1 the same way, unless it is `passed`, and always runs every job.
   plan:
@@ -125,7 +125,7 @@ jobs:
       # The narrow plan (factory/ci/select_checks.py, rerail W2b): on a full-path pull request whose changed files are all
       # edits (status M; an added, deleted, type-changed, renamed or copied path runs everything), the checks they can
       # break. The outputs are written only after the whole step passed: a
-      # failure, or a path no kind narrows, leaves them empty, and every job runs on three shards.
+      # failure, or a path no kind narrows, leaves them empty, and every job runs on four shards.
       - name: Which checks
         id: select
         if: github.event_name == 'pull_request' && steps.kind.outputs.kind == 'full'
@@ -391,7 +391,7 @@ jobs:
           pip install "mypy==$v"
   shard:
     # "check shard <i>/<n>", n the plan's shard count; tools/hosts/deploy/ci_pass.py matches the prefix
-    name: "check shard ${{ matrix.shard }}/${{ needs.plan.outputs.shards || 3 }}"
+    name: "check shard ${{ matrix.shard }}/${{ needs.plan.outputs.shards || 4 }}"
     # after schematic-warm, and also when it was skipped or failed (!cancelled()); a cancelled run (a failed guard)
     # starts no shard
     needs: [plan, schematic-warm]
@@ -400,7 +400,7 @@ jobs:
     strategy:
       fail-fast: false        # each shard reports all its jobs; `check` fails unless every planned shard passed
       matrix:
-        shard: ${{ fromJSON(needs.plan.outputs.matrix || '[1,2,3]') }}
+        shard: ${{ fromJSON(needs.plan.outputs.matrix || '[1,2,3,4]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         env:                    # a fetch that stands still fails and is tried again
@@ -500,7 +500,7 @@ jobs:
       - id: checks
         run: ./factory/check.sh
         env:
-          CHECK_SHARD: ${{ matrix.shard }}/${{ needs.plan.outputs.shards || 3 }}
+          CHECK_SHARD: ${{ matrix.shard }}/${{ needs.plan.outputs.shards || 4 }}
           CHECK_BASE: HEAD^1
           SCHEMATIC_REQUIRED: "1"
           CHECK_RESULTS_TO: ${{ runner.temp }}/check-results.tsv
@@ -619,7 +619,7 @@ jobs:
         id: results
         if: ${{ !cancelled() && env.KIND == 'full' && needs.shard.result != 'cancelled' }}
         env:
-          SHARD_COUNT: ${{ needs.plan.outputs.shards || 3 }}
+          SHARD_COUNT: ${{ needs.plan.outputs.shards || 4 }}
           SELECTED: ${{ needs.plan.outputs.names }}
         run: |
           d="$RUNNER_TEMP/shard-results"
@@ -639,7 +639,7 @@ jobs:
           SHARDS: ${{ needs.shard.result }}
           DOCS_LIGHT: ${{ needs.docs-light.result }}
           GUARDS: ${{ needs.guards.result }}
-          SHARD_COUNT: ${{ needs.plan.outputs.shards || 3 }}
+          SHARD_COUNT: ${{ needs.plan.outputs.shards || 4 }}
         run: |
           if [ "$KIND" = passed ]; then
             echo "the passed path: run ${{ needs.plan.outputs.green_run }} passed this tree on this base; plan $PLAN"

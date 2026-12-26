@@ -169,7 +169,7 @@ class AssignTest(unittest.TestCase):
         self.assertIn("2 job names for 3 queued jobs", err.getvalue())
 
     def test_a_bad_spec_is_refused(self) -> None:
-        for spec in ("", "1", "0/3", "4/3", "1/4", "a/b", "1/3 "):
+        for spec in ("", "1", "0/3", "4/3", "1/5", "a/b", "1/3 "):
             with self.subTest(spec=spec), self.assertRaises(shards.ShardError):
                 shards.parse_spec(spec)
 
