@@ -1,6 +1,6 @@
 {
   "about": [
-    "The guards that may block a call (jobs/guard-cut/DESIGN.md, section 1). block_log.refuse looks each rule id up here:",
+    "The guards that may block a call. block_log.refuse looks each rule id up here:",
     "an id with no row prints one line and the call goes on, so a rule blocks only when it has a row.",
     "A row: id (the hook's rule id; rulings.toml names it as hook:<file>:<id>), decision (the act it stops), ruling (the",
     "rulings.toml ids it enforces, empty when no kept rule names it, or owner-q1-2026-12-20 for the owner's answer to Q1 that publish acts stay blocked),",
@@ -49,7 +49,7 @@
       "decision": "a subagent deploys, pulls from a host, copies to a host, publishes to the broker, runs the serial bridge, lands a PR or clears the main session (make clear-self, clear-ready, clear-session: it carries its parent's CLAUDE_PID)",
       "ruling": ["R74", "R1", "owner-q1-2026-12-20"],
       "runs": "hook",
-      "programs": ["deploy_hartrailroad.sh", "sync_hart_package.sh", "redeploy_commit.sh", "ship_pi.sh", "ship_win.sh", "ship_mac.sh", "gate.sh", "pi_*.sh", "mosquitto_pub", "serial_to_mqtt.py", "flash_nano.py", "pull_ops.sh", "pull_roster.sh", "scp", "rsync", "land.py", "takeover_ship.py", "takeover_resync.py", "clear_self.py", "clear_session.py", "mac_launch.sh", "make"]
+      "programs": ["deploy_hartrailroad.sh", "sync_hart_package.sh", "redeploy_commit.sh", "ship_pi.sh", "ship_win.sh", "ship_mac.sh", "gate.sh", "pi_*.sh", "mosquitto_pub", "serial_to_mqtt.py", "flash_nano.py", "pull_ops.sh", "pull_roster.sh", "scp", "rsync", "takeover_resync.py", "clear_self.py", "clear_session.py", "mac_launch.sh", "make"]
     },
     {
       "id": "owner-only",
@@ -60,8 +60,8 @@
     },
     {
       "id": "subagent-land",
-      "decision": "a subagent, named or unnamed (the payload carries an agent_id), runs make land, make land-wait, make highball, make highball-wait, ship.py land, ship.py land-wait, ship.py highball, ship.py highball-wait, make takeover, make housekeeping, lanes.py takeover or housekeeping.py run (each as a script or a -m module), a make goal set on the command line (.DEFAULT_GOAL=land), gh pr merge or a gh api write to a /merge endpoint, or runs a program the guard cannot read (-c code, a stdin program, a makefile read from stdin, $MAKE, eval, a shell, interpreter or make reading a /dev/fd, /proc/self/fd or <(...) operand) whose own text, heredoc or herestring after the script operand, <(...) body or piped input names land (open: a heredoc or here-string redirect written before the script operand or on a { } or ( ) group, for example bash 3<<<... /dev/fd/3, and other spellings that hide inline input from the parser); the lead lands",
-      "ruling": [],
+      "decision": "a subagent, named or unnamed (the payload carries an agent_id), lands a PR or does another of the lead's jobs (AGENTS.md, Agents): make land, land-wait, highball, highball-wait, takeover or housekeeping; the same subcommands of ship.py, lanes.py takeover, housekeeping.py run; gh pr merge, auto-merge or a gh api write to a merge endpoint; each run directly, by a shell, an interpreter, python code (parsed, not matched), a python module, a make variable a recipe runs, or a repo wrapper that runs its arguments. A script that only holds the words as text passes. A command the guard cannot read (a variable the line does not set, code from a pipe, a goal some program prints) is refused when the text around it names a landing (open: a script file already on disk, and a repo helper that lands by a name the guard does not list); the lead lands",
+      "ruling": ["R6"],
       "runs": "hook",
       "programs": ["make", "ship.py", "lanes.py", "housekeeping.py", "gh"]
     },
@@ -106,6 +106,20 @@
       "ruling": ["R4"],
       "runs": "hook",
       "programs": ["gh", "curl", "wget", "scp", "sftp", "ftp", "rsync", "nc", "ncat", "ssh", "http", "https", "mosquitto_pub", "git"]
+    },
+    {
+      "id": "main-checkout",
+      "decision": "commits in this repo's main checkout, or moves it off main (git checkout, git switch or gh pr checkout; restoring files passes); a cloud session's own clone is not one",
+      "ruling": ["R6"],
+      "runs": "hook",
+      "programs": ["git", "gh"]
+    },
+    {
+      "id": "edit-main-checkout",
+      "decision": "edits a file git tracks or would track in this repo's main checkout, by its own path or through a link; gitignored files and a cloud session's own clone pass",
+      "ruling": ["R6"],
+      "runs": "hook",
+      "programs": ["Edit", "Write", "MultiEdit", "NotebookEdit"]
     },
     {
       "id": "edit-vendor",

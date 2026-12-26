@@ -210,6 +210,91 @@ class Hooks(LogCase):
         self.assertEqual(self.rules(), [("h", "r")])
 
 
+def aged(days: float, name: str) -> str:
+    at = BLOCK_LOG.datetime.datetime.now().astimezone() - BLOCK_LOG.datetime.timedelta(days=days)
+    return json.dumps({"at": at.isoformat(timespec="seconds"), "hook": "h", "rule": "r", "session": name}) + "\n"
+
+
+WRITER = """
+import json, sys
+sys.path.insert(0, sys.argv[1])
+import block_log
+for i in range(60):
+    assert block_log.log_block({"session_id": f"{sys.argv[2]}-{i}"}, "h", lambda: "r")
+"""
+PRUNER = """
+import sys, time
+sys.path.insert(0, sys.argv[1])
+import block_log
+# why: the first row counts as old each time, so every round replaces the file under the writers
+real, first = block_log.is_old, []
+block_log.is_old = lambda line, now: bool(first and first.pop()) or real(line, now)
+until = time.monotonic() + 1.5
+while time.monotonic() < until:
+    first[:] = [True]
+    with block_log.held_log(block_log.log_path()) as (f, locked):
+        f.write(sys.argv[2].encode())
+    block_log.prune()
+"""
+
+
+class KeepsThirtyDays(LogCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.log.parent.mkdir(parents=True)
+        self.enterContext(mock_env(HART_BLOCK_LOG=str(self.log)))
+
+    def sessions(self) -> list[str]:
+        return [row["session"] for row in self.lines()]
+
+    def test_rows_older_than_thirty_days_go_and_the_rest_stay_in_order(self) -> None:
+        undated = '{"session": "undated"}\n'
+        self.log.write_text(aged(40, "a") + aged(30.1, "b") + undated + aged(29.9, "c") + aged(0, "d"), "utf-8")
+        self.log.chmod(0o600)
+        self.assertEqual(BLOCK_LOG.prune(), 2)
+        self.assertEqual(self.sessions(), ["undated", "c", "d"])
+        self.assertEqual(self.log.stat().st_mode & 0o777, 0o600)
+        self.assertEqual([p.name for p in self.log.parent.iterdir()], ["blocks.jsonl"])
+
+    def test_a_log_with_nothing_old_or_no_log_is_left_alone(self) -> None:
+        self.assertEqual(BLOCK_LOG.prune(), 0)
+        self.assertFalse(self.log.exists())
+        self.log.write_text(aged(1, "a") + aged(40, "out of order"), "utf-8")
+        before = self.log.stat()
+        self.assertEqual(BLOCK_LOG.prune(), 0)
+        self.assertTrue(os.path.samestat(before, self.log.stat()))
+
+    def test_a_replace_that_fails_keeps_the_log_whole(self) -> None:
+        self.log.write_text(aged(40, "a") + aged(0, "b"), "utf-8")
+        with mock.patch.object(BLOCK_LOG.os, "replace", side_effect=OSError("full")), self.assertRaises(OSError):
+            BLOCK_LOG.prune()
+        self.assertEqual(self.sessions(), ["a", "b"])
+        self.assertEqual([p.name for p in self.log.parent.iterdir()], ["blocks.jsonl"])
+
+    def test_no_row_is_lost_while_many_sessions_write_and_prune(self) -> None:
+        self.log.write_text(aged(40, "old"), "utf-8")
+        jobs = [(WRITER, f"w{n}") for n in range(4)] + [(PRUNER, aged(40, "old"))] * 2
+        started = [subprocess.Popen([sys.executable, "-c", code, str(HOOKS), arg]) for code, arg in jobs]
+        self.assertEqual([p.wait(timeout=60) for p in started], [0] * len(jobs))
+        BLOCK_LOG.prune()
+        written = [s for s in self.sessions() if s != "old"]
+        self.assertEqual(sorted(written), sorted(f"w{n}-{i}" for n in range(4) for i in range(60)))
+
+    def test_a_block_is_written_when_the_lock_is_never_free(self) -> None:
+        self.log.write_text(aged(40, "old"), "utf-8")
+        with BLOCK_LOG.held_log(str(self.log)), mock.patch.object(BLOCK_LOG, "LOCK_WAIT", 0.05):
+            self.assertTrue(BLOCK_LOG.log_block({"session_id": "s"}, "h", lambda: "r"))
+            self.assertEqual(BLOCK_LOG.prune(), 0)
+        self.assertEqual(self.sessions(), ["old", "s"])
+
+    def test_the_session_start_hook_prunes_and_a_tool_call_does_not(self) -> None:
+        self.log.write_text(aged(40, "old") + aged(0, "new"), "utf-8")
+        self.assertEqual(self.hook("main_guard.py", {"command": "killall x"}, self.tmp.name), 2)
+        self.assertEqual(self.sessions(), ["old", "new", "s1"])
+        self.assertEqual(self.hook("handoff_start.py", {}, self.tmp.name), 0)
+        self.assertEqual(self.sessions(), ["new", "s1"])
+
+
 class TestsKeepTheRealLog(unittest.TestCase):
     def test_every_guard_test_module_points_the_log_at_a_temporary_file(self) -> None:
         tests = Path(__file__).parent
