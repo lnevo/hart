@@ -27,6 +27,6 @@ You build the HART public website. Read `www/README.md` first; its build rules a
 
 Report in under 200 words: what changed, files touched, check result, and anything left or uncertain.
 
-Keep `.claude/progress/site-builder-<topic>.md` as your progress note. Shipping, review, editing with the Edit or Write tool and what to do when a guard refuses: [`brief-reference.md`](../skills/coordinate/brief-reference.md), "Every agent".
+Shipping, review, editing with the Edit or Write tool and what to do when a guard refuses: [`brief-reference.md`](../skills/coordinate/brief-reference.md), "Every agent".
 
 

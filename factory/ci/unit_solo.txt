@@ -27,7 +27,6 @@ unit-guards test_guards_block_log
 unit-guards test_guards_clear_self
 unit-guards test_guards_inflight
 unit-guards test_guards_private
-unit-guards test_guards_progress_stop
 unit-guards test_guards_rules
 unit-guards test_guards_shell_parse
 unit-guards test_guards_subagent
@@ -50,7 +49,6 @@ unit-guards test_pipeline_manifest
 unit-guards test_pipeline_manifest_check_sh
 unit-guards test_portal_inputs
 unit-guards test_private_hosts
-unit-guards test_progress_prune
 unit-guards test_public_text
 unit-guards test_publish_draft
 unit-guards test_repo_python

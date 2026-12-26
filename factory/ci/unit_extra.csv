@@ -20,5 +20,4 @@ unit-portal test_timing_cuts,wiki/projects/timings.md
 unit-guards test_check_fleet_gallery,ops/hart-ops/data/roads.csv
 unit-guards test_private_hosts,docs/**/*.md
 unit-guards test_workflows,.claude/agents/*.md
-unit-guards test_progress_stop,.claude/agents/*.md
 unit-guards test_guards_run_hook,.claude/agents/*.md

@@ -95,7 +95,7 @@ class ClosedUnmerged(unittest.TestCase):
         self.assertTrue(lines[0].startswith(f"removed {self.wt} ({BRANCH}, its PR #7 closed unmerged"), lines)
         self.assertFalse(os.path.exists(self.wt))
         self.assertEqual(git("branch", "--list", BRANCH, cwd=self.main), "")
-        self.assertIn("removed 1, kept 0", HOOK.summary(lines, []))
+        self.assertIn("removed 1, kept 0", HOOK.summary(lines))
 
     def test_a_branch_still_on_origin_needs_a_look(self) -> None:
         lines = self.sweep()
@@ -107,7 +107,7 @@ class ClosedUnmerged(unittest.TestCase):
             ],
         )
         self.assertTrue(os.path.exists(self.wt))
-        self.assertIn("1 need a look: wt", HOOK.summary(lines, []))
+        self.assertIn("1 need a look: wt", HOOK.summary(lines))
 
     def test_uncommitted_changes_keep_it(self) -> None:
         self.delete_remote_branch()

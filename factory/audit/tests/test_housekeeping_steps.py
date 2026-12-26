@@ -120,17 +120,17 @@ class Steps(unittest.TestCase):
             HK.main(["run", "--only", "no-such-step"])
         self.assertEqual(stop.exception.code, 2)
 
-    def test_golden_warm_records_a_non_zero_exit_and_a_failed_prune_shows_its_own_line(self) -> None:
+    def test_golden_warm_records_a_non_zero_exit_and_a_failed_sweep_shows_its_own_line(self) -> None:
         (self.root / HK.WARM).parent.mkdir(parents=True, exist_ok=True)
         (self.root / HK.WARM).write_text("", encoding="utf-8")
         code, lines = self.go(bad="golden_warm.py")
         self.assertEqual(code, 0, lines)
         warm = self.last()["steps"]["golden-warm"]
         self.assertEqual((warm["ok"], warm["line"]), (False, "golden_warm.py first"))
-        code, lines = self.go(bad="progress_prune.py")
+        code, lines = self.go(bad="worktrees.py")
         self.assertEqual(code, 1, lines)
         sweep = self.last()["steps"]["sweep"]
-        self.assertEqual((sweep["ok"], sweep["line"]), (False, "progress prune: exit 1"))
+        self.assertEqual((sweep["ok"], sweep["line"]), (False, "worktree sweep: exit 1"))
 
     def test_a_dry_run_changes_nothing_no_trim_no_fetch_no_record(self) -> None:
         self.log.write_text("x" * (HK.LOG_MAX + 10), encoding="utf-8")
@@ -184,6 +184,8 @@ class Reader(unittest.TestCase):
                 write(wrong)
                 self.assertEqual(len(HK.failed_steps(last, now)), 1, wrong)
                 self.assertIn("cannot be read", HK.failed_steps(last, now)[0])
+            write({"sweep": dict(ok, time="9999-12-31T23:59:59-12:00")})
+            self.assertIn("cannot be read", HK.failed_steps(last, now)[0])
             last.write_text("{broken", encoding="utf-8")
             self.assertIn("cannot be read", HK.failed_steps(last, now)[0])
             write({"sweep": ok})

@@ -49,10 +49,10 @@ After `make ready` opens the PR, run `/code-review medium` (high for the code `/
 - Before `make ready`, run the existing unit tests of every module you touched; CI runs them later and a red costs a re-push. The guards run in CI. Report "pre-ready checks run: yes/no and what they caught" in your hand-back, so the desk can count it.
 - Site code names no factory or wiki path and no data file, and no table grows in code (use a CSV); the data-readers guard stops the data-file reads.
 - When the brief asks for a review, follow "Review (code only)" below, then stop at `make ready` and report `ready #N <head>`.
-- Keep `.claude/progress/<agent>-<topic>.md` in your worktree: each stage with the time (`date +%H:%M`), what is left, and your report at the end, so a stop loses nothing (a stop hook asks for it). The sweep and make land-wait keep it; before you remove your own worktree, copy it to the main checkout. If the job is bigger than the brief, stop at a clean point and say what is left.
+- What you hand back is your report: what you did and what is left. If the job is bigger than the brief, stop at a clean point and say what is left.
 - When a guard refuses a command, stop and report the guard, the command and the reason; never wrap it or loosen the guard.
 
-**Read-only agents** (advisor, archive-researcher, finding-verifier, panel-tracer, repo-auditor, site-reviewer, voice-reviewer): change no tracked file, leave no scratch output in the repo, never commit, push or deploy, and act on no host (the guard allows only the read-only `ssh` commands it lists). Keep no progress file (you have no Edit or Write tool, and the stop hook asks a read-only agent for none): your final report is the note, with what you did, what you found and what is left; the launching session writes `.claude/progress/<agent>-<topic>.md` when it must outlive that session. If the job is bigger than the brief, stop at a clean point and say what is left.
+**Read-only agents** (advisor, archive-researcher, finding-verifier, panel-tracer, repo-auditor, site-reviewer, voice-reviewer): change no tracked file, leave no scratch output in the repo, never commit, push or deploy, and act on no host (the guard allows only the read-only `ssh` commands it lists). What you hand back is your final report, with what you did, what you found and what is left. If the job is bigger than the brief, stop at a clean point and say what is left.
 
 ## Traps every code brief names
 

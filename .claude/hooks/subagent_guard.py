@@ -367,18 +367,6 @@ def problem(command: str, cwd: str = "") -> str:
     return f"[{found[0]}] {found[1] or RULES[found[0]].why}" if found else ""
 
 
-def stop_answer(payload: dict[str, object]) -> int:
-    try:
-        import progress_stop
-
-        why = progress_stop.reason(payload)
-        if why:
-            print(json.dumps({"decision": "block", "reason": why}))
-    except Exception:
-        pass
-    return 0
-
-
 def main() -> int:
     payload: object = {}
     command = ""
@@ -386,7 +374,7 @@ def main() -> int:
         loaded = json.load(sys.stdin)
         payload = loaded
         if isinstance(loaded, dict) and loaded.get("hook_event_name") == "SubagentStop":
-            return stop_answer(loaded)
+            return 0
         command = loaded.get("tool_input", {}).get("command", "")
         found = find(command, str(loaded.get("cwd") or ""))
     except Exception as exc:  # a broken guard must block, not wave the command through

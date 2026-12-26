@@ -174,13 +174,6 @@ def worktree_leftovers(repo: Path, now: datetime) -> Measures:
     return {"worktree_leftovers": sum(is_leftover(e, now) for e in report["entries"]) + len(trees - named)}
 
 
-def progress_leftovers(repo: Path) -> Measures:
-    if not (main_checkout(repo)[0] / ".claude/progress").is_dir():
-        raise MeasureError("no progress folder on this computer")
-    lines = run([sys.executable, "factory/agent/progress_prune.py", "--dry-run"], repo).splitlines()
-    return {"progress_leftovers": sum(line.startswith(("would archive ", "left ")) for line in lines)}
-
-
 def need_events() -> None:
     folder = events.events_dir()
     if not folder.is_dir() or not any(folder.glob("*.jsonl")):
@@ -228,7 +221,6 @@ def project_measures(tree: Tree, _rubric: Mapping[str, Any]) -> tuple[Measures, 
                 root, "private_hosts_fails", host_check, r"^FAILED \(failures=\d+\)"
             ),
             "worktree_leftovers": lambda: worktree_leftovers(repo, now),
-            "progress_leftovers": lambda: progress_leftovers(repo),
             "stale_rows": lambda: stale_rows(repo),
             "questions_unprompted": lambda: questions_unprompted(now),
         }

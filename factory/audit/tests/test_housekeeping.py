@@ -237,7 +237,6 @@ class Locks(unittest.TestCase):
         for rel in scripts_and_their_folders_modules("factory/agent/worktrees.py"):
             (self.repo / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(ROOT / rel, self.repo / rel)
-        (self.repo / "factory/agent/progress_prune.py").write_text("", encoding="utf-8")  # nothing to prune here
         shutil.copy(ROOT / "factory/agent/housekeeping.py", self.repo / "factory/agent/housekeeping.py")
         bin_dir = self.base / "bin"
         bin_dir.mkdir()
@@ -264,7 +263,7 @@ class Tidy(unittest.TestCase):
         self.stubs(0)
 
     def stubs(self, code: int) -> None:
-        for name in ("factory/agent/worktrees.py", "factory/agent/progress_prune.py"):
+        for name in ("factory/agent/worktrees.py",):
             (self.root / name).parent.mkdir(parents=True, exist_ok=True)
             (self.root / name).write_text(STUB.format(code=code), encoding="utf-8")
 
@@ -272,14 +271,13 @@ class Tidy(unittest.TestCase):
         path = self.root / "calls.txt"
         return path.read_text(encoding="utf-8").splitlines() if path.exists() else []
 
-    def test_runs_the_sweep_keeping_locked_worktrees_then_the_prune(self) -> None:
+    def test_runs_the_sweep_keeping_locked_worktrees(self) -> None:
         ok, lines = HK.tidy(self.root, False)
         self.assertTrue(ok)
         self.assertEqual(
             self.calls(),
             [
                 f"worktrees.py sweep --keep {self.root} --keep {self.locked} --json",
-                "progress_prune.py ",
             ],
         )
         self.assertEqual(
@@ -287,8 +285,6 @@ class Tidy(unittest.TestCase):
             [
                 "worktree sweep: 1 line(s)",
                 "stub line from worktrees.py",
-                "progress prune: 1 line(s)",
-                "stub line from progress_prune.py",
             ],
         )
 
@@ -306,8 +302,7 @@ class Tidy(unittest.TestCase):
         ok, lines = HK.tidy(self.root, False)
         self.assertFalse(ok)
         self.assertIn("worktree sweep: exit 3", lines)
-        self.assertIn("progress prune: exit 3", lines)
-        self.assertEqual(len(self.calls()), 2)
+        self.assertEqual(len(self.calls()), 1)
 
 
 class FastForward(unittest.TestCase):
@@ -437,7 +432,6 @@ class BranchFailures(unittest.TestCase):
         lines = out.getvalue().splitlines()
         self.assertEqual(code, 1)
         self.assertIn("worktree sweep: 1 line(s)", lines)
-        self.assertIn("progress prune: 1 line(s)", lines)
         self.assertTrue(lines[-3].startswith("branches: did not run: Command '['git', 'fetch'"), lines)
         self.assertEqual(lines[-2:], ["owner notices: 1 line(s)", "swept"])
         self.assertNotIn("dependabot batch: 1 line(s)", lines)

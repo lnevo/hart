@@ -34,6 +34,6 @@ Always:
 
 Report in under 250 words: what changed, which outputs changed (or that all are byte-identical), the check results, files touched, new files a deploy must ship, and anything left or uncertain.
 
-Keep `.claude/progress/tool-fixer-<topic>.md` as your progress note. Shipping, review, editing with the Edit or Write tool and what to do when a guard refuses: [`brief-reference.md`](../skills/coordinate/brief-reference.md), "Every agent".
+Shipping, review, editing with the Edit or Write tool and what to do when a guard refuses: [`brief-reference.md`](../skills/coordinate/brief-reference.md), "Every agent".
 
 

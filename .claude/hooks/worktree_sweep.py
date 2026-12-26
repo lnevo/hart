@@ -8,13 +8,12 @@ on GitHub is caught at the next session start. The sweep runs under TIMEOUT (kee
 backlog waits for the next sweep, or `make housekeeping`, instead of being cut off mid-delete. At session start it
 starts factory/repo/orient.py --short (claims and worktrees in progress, no network) and factory/agent/lanes.py status
 --short (lanes from PR bodies, coordinator and ETA warnings) beside the sweep. Their lines come first in the
-session context; it reads the worktrees while the sweep runs, so it may list one the sweep then removes. At session
-start factory/agent/progress_prune.py also runs beside the sweep, under PRUNE_TIMEOUT: it archives the progress files of
-lanes that are done. The sweep and the prune reach the session context as one summary line (what was removed, kept
-and archived, naming only the worktrees that need a look); their full lines go to LOG in the project, which the
-summary names. At session start it also checks the project's Claude Code auto-memory folder (memory_folder; file
-reads only) and adds at most one warning line (memory_line). Before the sweep it gives the session line and, after a
-/clear of a session that ran make clear-ready, its recap (clear_recap). A failure is one line; it never exits 2.
+session context; it reads the worktrees while the sweep runs, so it may list one the sweep then removes. The sweep
+reaches the session context as one summary line (what was removed and kept, naming only the worktrees that need a
+look); its full lines go to LOG in the project, which the summary names. At session start it also checks the
+project's Claude Code auto-memory folder (memory_folder; file reads only) and adds at most one warning line
+(memory_line). Before the sweep it gives the session line and, after a /clear of a session that ran make clear-ready,
+its recap (clear_recap). A failure is one line; it never exits 2.
 """
 
 from __future__ import annotations
@@ -34,11 +33,9 @@ from typing import NamedTuple
 TIMEOUT = 45  # seconds for the whole sweep, under the hook's 60 s
 BUDGET = TIMEOUT - 25  # no removal starts after this many seconds of removing
 ORIENT_TIMEOUT = 10  # seconds orient may take; it runs beside the sweep, so the hook's total stays under 60 s
-PRUNE_TIMEOUT = 25  # seconds the progress prune may take (one GitHub call); it runs beside the sweep
 BULLETIN_ENV = "HART_BULLETINS"  # why: tests point this at a sample board
 BULLETIN_CAP = 1500  # why: a session's preview shows only the first ~2 KB of the start-up text
 BULLETIN_HEAD = "BULLETIN BOARD (Timetable = wiki/rulings.toml; SI = special instruction; BO = bulletin order. Ack new ones to the desk.)"
-PRUNE_SCRIPT = "factory/agent/progress_prune.py"
 LANES_TIMEOUT = 25
 LANES_SCRIPT = "factory/agent/lanes.py"
 RECONCILE_SCRIPT = "factory/agent/reconcile.py"
@@ -82,13 +79,11 @@ def main() -> int:
     trim_block_log()
     context = linked
     orient = start_orient(project, cwd)
-    prune = start_prune(project)
     lanes = start_lanes(project)
     reconciled = start_reconcile(project)
     unlanded = start_unlanded(project)
     context += start_inflight(project)
     swept = sweep_lines(project, cwd)
-    pruned = prune_lines(*prune) if prune is not None else Lines([], [])
     if reconciled is not None:
         context += reconcile_lines(*reconciled)
     if unlanded is not None:
@@ -97,7 +92,7 @@ def main() -> int:
         context = lanes_lines(*lanes) + context
     if orient is not None:
         context = orient_lines(*orient) + context
-    context += report(swept, pruned, Path(project) / LOG)
+    context += report(swept, Path(project) / LOG)
     context = bulletin_lines() + owed_lines(project) + named + clock_line() + main_checkout_line(cwd) + context
     context += memory_line(memory_folder(project))
     if context:
@@ -446,46 +441,9 @@ def sweep_lines(project: str, cwd: str) -> Lines:
     return Lines(lines, [])
 
 
-def start_prune(project: str) -> tuple[subprocess.Popen | str, float] | None:
-    """Start the progress prune, or the line saying why it could not start; None for a checkout from before it."""
-    script = agent_script(project, PRUNE_SCRIPT)
-    if not script.exists():
-        return None
-    try:
-        proc = subprocess.Popen(
-            [sys.executable, str(script)], cwd=project, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
-        )
-    except OSError as err:
-        return f"Progress files not pruned ({err}); run python3 {PRUNE_SCRIPT}", time.monotonic()
-    return proc, time.monotonic()
-
-
-def prune_lines(proc: subprocess.Popen | str, started: float) -> Lines:
-    """The prune's archived/left lines, and one problem line when it failed or ran past PRUNE_TIMEOUT."""
-    if isinstance(proc, str):
-        return Lines([], [proc])
-    try:
-        out, err = proc.communicate(timeout=max(0.1, PRUNE_TIMEOUT - (time.monotonic() - started)))
-    except subprocess.TimeoutExpired:
-        proc.kill()
-        proc.communicate()
-        return Lines([], [f"Progress prune took over {PRUNE_TIMEOUT} s and was stopped; run python3 {PRUNE_SCRIPT}"])
-    lines = [l for l in out.splitlines() if l.startswith(("archived", "left"))]
-    if proc.returncode != 0:
-        errors = [l.strip() for l in err.splitlines() if l.strip()]
-        return Lines(
-            lines,
-            [
-                f"Progress files not pruned: {errors[-1] if errors else f'exit {proc.returncode}'}; "
-                f"run python3 {PRUNE_SCRIPT}"
-            ],
-        )
-    return Lines(lines, [])
-
-
-def summary(swept: list[str], pruned: list[str]) -> str:
+def summary(swept: list[str]) -> str:
     """One line: how many worktrees were removed and kept, naming those kept for a look (not the ones a later sweep
-    removes by itself), and how many progress files were archived."""
+    removes by itself)."""
 
     def count(lines: list[str], word: str) -> int:
         return sum(1 for l in lines if l.startswith(word + " "))
@@ -499,29 +457,25 @@ def summary(swept: list[str], pruned: list[str]) -> str:
             text += f"; {word}: {', '.join(names)}"
     if count(swept, "left"):
         text += "; some left for the next sweep (make housekeeping)"
-    if pruned:
-        text += f"; progress files archived {count(pruned, 'archived')}"
-        if count(pruned, "left"):
-            text += f", {count(pruned, 'left')} left (could not move)"
     return text
 
 
-def report(swept: Lines, pruned: Lines, log: Path) -> list[str]:
+def report(swept: Lines, log: Path) -> list[str]:
     """The summary line, naming `log` (which gets every line), then the problem lines; no summary when the log holds
-    only plain removed and archived lines."""
-    details = swept.details + pruned.details
+    only plain removed lines."""
+    details = swept.details
     if not details:
-        return swept.problems + pruned.problems
+        return swept.problems
     # why: the sweep adds after a ";" what it saved, copied or could not delete
-    quiet = all(l.startswith(("removed ", "archived ")) and ";" not in l for l in details)
+    quiet = all(l.startswith("removed ") and ";" not in l for l in details)
     try:
         log.parent.mkdir(parents=True, exist_ok=True)
         log.write_text("".join(f"{l}\n" for l in [f"{datetime.now():%Y-%m-%d %H:%M:%S}", *details]), encoding="utf-8")
         saved = f"details: {log}"
     except OSError as err:
         saved, quiet = f"details not saved ({err})", False
-    line = [] if quiet else [f"{summary(swept.details, pruned.details)}; {saved}"]
-    return [*line, *swept.problems, *pruned.problems]
+    line = [] if quiet else [f"{summary(swept.details)}; {saved}"]
+    return [*line, *swept.problems]
 
 
 MEMORY_CAP = 40  # memory files (MEMORY.md aside) before the warning asks for rulings to move out

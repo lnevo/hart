@@ -196,10 +196,9 @@ class Lane(unittest.TestCase):
         self.assertEqual((got["ready"], got["pr"]), (False, None))
         self.assertIn("P-L99 has no description", got["stop"])
 
-    def test_the_progress_note_stays_in_the_worktree(self) -> None:
+    def test_a_worker_is_asked_for_no_progress_note(self) -> None:
         build = self.run_flow("lane", {}, {"lanes": [self.LANE]})["calls"][0]["prompt"]
-        self.assertIn("make orient lists it under your worktree", build)
-        self.assertIn("Do not copy it yourself.", build)
+        self.assertNotIn(".claude/progress", build)
 
     def test_each_round_posts_the_lane_eta_as_minutes_from_now(self) -> None:
         finding = {"file": "factory/agent/x.py", "line": 3, "severity": "important", "summary": "bad", "scenario": "s"}

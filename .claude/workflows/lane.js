@@ -214,7 +214,6 @@ Standing for this lane:
 ${WORKTREE(l.id.toLowerCase())}
 ${RULES(l)}
 - The note in this prompt's first line is your first command. Post no other note: the PR body's Lane line ties the PR to its lane. If the lane's ETA passed, run make note again with a new ETA=+Nm; make ready takes no ETA=.
-- Keep .claude/progress/${l.agentType}-${l.id.toLowerCase()}.md in your worktree current after each step. It stays there: make orient lists it under your worktree, and the sweep copies it to the main checkout when it removes the worktree. Do not copy it yourself.
 - A guard that blocks legitimate work: name it in "left" and stop that step; never rebuild a command around a guard.
 - ${RISKY_VERDICT('<pr>')}
 - Return pr, head (the full 40-character headRefOid), every changed path (gh pr diff <pr> --name-only), risky, a short summary, and what is left or not checked.`
