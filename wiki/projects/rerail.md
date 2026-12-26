@@ -1,31 +1,441 @@
-# Rerail: status portal cleanup (2026-12-25)
+# Rerail: cut the factory down (2026-12-25)
 
 Status: active (2026-12-25)
-Lead: Superintendent, since 2026-12-25 21:03
-Goal: The status portal (`/admin`) should keep itself current from what git and GitHub already know. This project only removes and merges. It adds no tool, no check and no new page.
+Lead: lees-mac-mini-4-local-gleaming-glacier, since 2026-12-25 23:01
+Goal: Cut the factory down to what earns its keep, in ten waves, without losing a safety guard. What stays must be reliable, so agents need no chores and the owner can trust the portal.
 
-Owner: asked for a cleanup plan on 2026-12-25 at 21:03, through the Superintendent.
+The owner planned this section by section on 2026-12-25, approved the plan as final and gave the go for the whole order. This page is the project's state. A fresh session or a cloud agent works from this page alone. It replaces the old lanes R1 to R5 and C1; PR #3243 is now lane W0b.
 
-## Before a lane acts
+The plan comes from read-only audits. Line numbers are from `main` on 2026-12-25 and will drift. A lane checks each claim it acts on before it changes anything.
 
-Only some claims from the findings were checked against the code. A lane verifies each claim it acts on before it changes anything. The sizes, the byte-identical `shade` function, the unread `test-timings.json`, `hartLoad` and the 20 `os.replace` calls were checked; the rest were not.
+## How it runs
+
+### Roles
+
+| Role | Does | Tells the owner |
+|------|------|-----------------|
+| Chief Engineer | Leads rerail: runs the order, briefs and launches lanes on a go from the Dispatcher, lands their PRs, keeps this page current. Builds nothing in the main checkout | Projects and ETAs: what landed, what runs, what is next and when. One line per milestone; at each wave's end, the before and after numbers |
+| Dispatcher | The desk: decides where and when each lane runs, keeps every asset busy, keeps one short desk file, tells the lead what is free | Who is running, on what, and who is stuck. One short update on a change, and when he asks |
+| Superintendent | The owner's assistant: plans with him and answers him. Launches and builds nothing; a go that means work goes to the Dispatcher as an order | Only what departs from the plan, is skipped or goes quiet. Spot-checks what landed. Does not repeat the other reports |
+
+Each role starts with `make tab TITLE="<role>"`, ReadNotifications and `make orient`. Until wave 3 makes the portal reliable, these reports are how the owner knows. After it, the reports shrink to what the page cannot show.
+
+### Rules for every lane
+
+- One lane, one PR, in a worktree. The lead launches on `make capacity` and a go from the Dispatcher.
+- History check first: look in git for an earlier version before building new.
+- A change to a guard, a hook that refuses, the landing code, `check.yml` or `wiki/rulings.toml` takes a test and a high review with a `Reviewed:` line.
+- Nothing here touches the layout, the Pi or the Windows box. Each section's MUST STAY list holds.
+- No test cut waves. A test leaves only with the code it tests.
+- A test file that leaves also loses its row in `factory/ci/shard_weights.tsv`, while that file exists.
+- Done means used: one real job went through it and it showed where the owner reads.
+- Every wave records before and after in [Before and after](#before-and-after).
+- A change the owner sees on the portal goes to him as a preview before it is live. No cut on the portal beyond what is decided.
+- Machinery choices are the lead's. The owner gets only what he sees, uses or does by hand.
+- Two lanes never hold the same file: check with `git grep` before a launch.
+- Lane ids start with W, since the PR reader takes only ids that start with a letter. A PR body opens with `Lane: W1a of rerail`.
+
+### When work stops for the owner
+
+- Only at three things: a safety matter, a preview of a portal change, and a deletion of something he uses.
+- A question goes to the decisions tray. The lane goes on with what does not depend on it, and the lead moves the next lane up.
+- Overnight the order keeps running. What needs him waits as a draft PR or a tray question and is listed for the morning.
+- Talking to him: short plain sentences, no tables, no jargon, no unasked offers, never a choice between two internals. Bring him every cut on the portal with what the tile shows today. The report cards stay. Never call them frozen or dead. Say the plan and an ETA at the start, a line per milestone, and at the end what was skipped, failed or not checked.
+
+### Keep the work going
+
+- The go covers the whole order. When a lane lands, the next one launches. Nobody waits for the owner between lanes.
+- A blocked or failed lane never holds the others. The lead notes the blocker in its State cell and launches the next lane whose files are free.
+- Heartbeat: the Dispatcher checks every 20 minutes. If no lane runs and the order is not done, it launches the next or wakes the lead. If the lead does not answer in two checks, it starts a fresh lead from this page.
+- Sessions clear themselves at a milestone past 30% with a recap under 1,400 characters that names this page.
+- When the Mac plan nears its limit, the cloud Engineers, the API lanes and the crew carry on, and the Dispatcher tells the Superintendent.
+
+### Use every asset
+
+- Mac: the lead, the desk and local lane agents, by `make capacity`.
+- Windows box: heavy check and test runs (`make remote`) and the Windows Engineer session, only while no layout holder is set (R74).
+- Cloud Engineers 1 to 3: lanes that need only the repo. Their briefs name repo paths only. They report on PR #2780.
+- API lanes through the API launcher, within its daily budget and cap. This is code-cleaning work.
+- The Codex and Grok crew (read-only): high reviews, the W4a parity check, finding checks and second opinions. The Grok meter is broken until W9b, so count its use by hand.
+- A lane goes to the cheapest asset that can do it. A review never waits for the Mac when the crew or a cloud Engineer is free. The Dispatcher reads `make capacity` and the usage meters each hour until W9a.
+
+### What runs beside what
+
+Waves 0, 1 and 2 go in order. After wave 2, waves 3, 4 and 5 can run side by side: 3 holds `factory/status` and the page scripts, 4 holds the worktree and housekeeping tools, 5 holds the session tools and hooks. Waves 6 to 9 follow as slots free up.
 
 ## Lanes
 
-Smallest first. Each lane ships on its own PR.
+Rows are in execution order.
 
-| Lane | What | Files | Owner |
-|------|------|-------|-------|
-| R1 | Remove the unread outputs and the stale instruction lines. Unread: the `.claude/progress` watch in `portal_skip.py`, the `Claimed:` read (0 of 39 pages use it), `jobs.tsv`, the `eta_nudge.py` clock line, `test-timings.json` and its writer. Stale: `ETA=` for `make ready` and `make land` (R56 was withdrawn 2026-12-23), then the other portal-only lines, about 54 at most. The `test-timings.json` writer waits on the open point below. | `factory/agent/portal_skip.py`, `factory/status/work_projects.py:191`, `.claude/hooks/eta_nudge.py`, `.claude/skills/dashboard/SKILL.md:16`, `.claude/workflows/lane.js:141`, `www/scripts/build_times_feed.py:33,937-942`, `factory/agent/housekeeping.py:77`, `factory/ship_merge.py:39` | process-engineer; site-builder for the `www/` writer |
-| R2 | When the portal drops a row, show that on the page: a table with no What or Work column, the second row of a duplicate lane id, a project page whose status is not `active`, and a news line that does not start with `Brief:` or `Decision:` or that `clean()` removes. | `factory/status/lane_table.py:49,58`, `factory/status/work_projects.py:39`, `factory/status/news.py:26,77` | process-engineer |
-| R3 | Move the copied page code into the shared files that exist and keep one set of pages. The seven admin pages copy the theme and chrome functions into each page (`shade` in all seven); index, signals and super copy the `hart*` fetch helpers, which `factory/status/site/shared/portal.js` already does; `factory/status/site/` and `www/admin/` show the same `/status/data/*.json` feeds. Shared files: `admin-theme.js`, `admin-tokens.css`, `admin-shell.css`. | `www/admin/*.html`, `www/admin/admin-theme.js`, `www/admin/admin-shell.css`, `factory/status/site/shared/portal.js` | site-builder |
-| R4 | Cut agent chores to three facts: an ETA, a blocker, a question for the owner. Today's chores: `make note`, `make lane-end`, `make tab`, `make takeover`, `make launch-log`, the PR `Lane:` line, the `Brief:` and `Decision:` lines, the Retro section of `make close-project`. Free sources replace the rest. | `.claude/skills/dashboard/`, `.claude/skills/coordinate/handoff-notes.md`, `.claude/skills/session-lifecycle/`, `wiki/AGENTS_GIT.md`, `AGENTS.md`, `factory/mk/work.mk` | process-engineer for `factory/` and the skills; docs-keeper for the wiki and `AGENTS.md` text |
-| R5 | Lane state from the branch, the PR and the merge. The project tables and the `Lane:` line are no longer parsed, and the repair sweep has nothing to repair. | `factory/status/work_projects.py:100-130,187,262-264`, `factory/agent/reconcile.py`, `factory/agent/work_state.py:39-43,165-166`, `factory/ship.py:57,574-575` | process-engineer |
+| Lane | What | State | PR | Agent |
+|------|------|-------|----|-------|
+| W0a | The final plan and its lanes on this page | Running | #3244 | docs-keeper |
+| W0b | Department budgets dropped | Done | #3243 | lead |
+| W1a | Back to `make land` and `land-wait`, no alias; retired stubs, old aliases and dead landing code go | Running | | process-engineer |
+| W4a-fix | `ship.py`'s sweep rechecks before it removes, keeps earlier rescue refs, deletes only an unmoved branch (high review) | Queued | | process-engineer |
+| W1b | Landing guard narrowed to commands that land; main-checkout edit block back; block log trimmed to 30 days (high review) | Queued | | process-engineer |
+| W1c | Risky paths become a real gate on one short list (high review) | Queued | | process-engineer |
+| W1d | The PR-owner stop reminder goes; the session-start list of unlanded PRs stays | Queued | | tool-fixer |
+| W1e | Every `make highball` and stale `make land` line reworded; merging.md describes what exists | Queued | | docs-keeper, site-builder |
+| W2a | Tiny test files batched by folder; shard weights go | Queued | | process-engineer |
+| W2b | Checks chosen by kind of change, from the folder (high review) | Queued | | process-engineer |
+| W2c | Four test groups, after W2b; kept only if the run is about 30 s shorter | Queued | | process-engineer |
+| W2d | Lint ratchet stops failing PRs; notice machinery, repeated CI steps and stale rows go | Queued | | tool-fixer |
+| W2e | ai-speak leaves the general briefs; named only for a new website page | Queued | | tool-fixer |
+| W2f | `make ready` drops the named tests and the portal build; it keeps the quick text checks and what needs the private plan (high review) | Queued | | process-engineer |
+| W3a | One record per job, written by the launch command | Queued | | process-engineer |
+| W3b | The portal's lanes come from the record and GitHub; the old lane machinery goes | Queued | | tool-fixer |
+| W3c | The five views show ETAs, states and who, and the portal gets a one-week count per guard rule (preview to the owner first) | Queued | | site-builder |
+| W3d | Dashboard and coordinate skills cut to what is true | Queued | | docs-keeper |
+| W3e | One set of portal pages, the set the owner reads; the second set goes (preview to the owner first) | Queued | | site-builder |
+| W4a | Parity check of the two worktree sweeps (read-only) | Done | | repo-auditor |
+| W4b | The hourly job uses `ship.py`'s sweep; `worktrees.py` goes (after W4a-fix) | Queued | | tool-fixer |
+| W4c | Claims and "Up for grabs" go; the deploy lock stays | Queued | | tool-fixer |
+| W4d | Hourly job split into named jobs; docs index, old notes and old rows trimmed | Queued | | tool-fixer |
+| W5a | Hand-off start and unread session records go; start block shortened | Queued | | tool-fixer |
+| W5b | The clear command caps the file a recap names | Queued | | process-engineer |
+| W5c | One command records a chat decision; one search; questions wait in the tray | Queued | | tool-fixer |
+| W5d | One short desk file, open orders only | Queued | | Dispatcher |
+| W6a | Withdrawn rulings to the archive; merge driver goes; rule page built from rulings.toml (high review) | Queued | | process-engineer |
+| W6b | Stale text fixed; idle features' text and done pages go | Queued | | docs-keeper |
+| W7a | Engineering page shows what is inside a landing, from GitHub's clock | Queued | | site-builder, tool-fixer |
+| W7b | Hand-kept timing files and the per-test log go | Queued | | tool-fixer |
+| W8a | Report cards scored nightly by one script | Queued | | tool-fixer |
+| W8b | The portal's report card views read the nightly results | Queued | | site-builder |
+| W8c | Report card pages rewritten short and archived | Queued | | docs-keeper |
+| W9a | `make capacity` prints one line per pool | Queued | | tool-fixer |
+| W9b | API hold from real spend; Grok meter fixed; Codex launch path | Queued | | tool-fixer |
 
-## Open point
+## What was decided
 
-An open, held PR takes the build-times feed files out of git ([the held PR](https://github.com/lnevo/hart/pull/3238)). It overlaps R1: the unread `www/admin/data/test-timings.json` writer in `www/scripts/build_times_feed.py` and the feed refresh in `factory/agent/housekeeping.py` and `factory/ship_merge.py`. That part of R1 waits on the owner's decision on that PR.
+By section of the owner's review. MUST STAY items hold in every lane.
 
-## Known conflict
+### 1. Rules for agents (W6a, W6b, W8c)
 
-A PR is tied to a lane only when its body opens with `Lane: <id> of <slug>`. `AGENTS.md` says to open with `Brief:`, and `make ready` adds `Lane: U-N of unowned` when the body does not open with `Lane`. R5 removes this. Until then no lane adds a chore around it.
+The 74 withdrawn rows leave `wiki/rulings.toml` for the archive and the merge driver goes. The bulletin board, the Cursor section and the skill size cap claim go. Done project pages move to the archive. Stale text is fixed. The report card pages stay until W8c.
+
+MUST STAY:
+- The R74 hooks (operating flag, Yardmaster grant, field command, layout command, host program, read-only ssh), `tools/hosts/operating.sh` and the deploy `gate.sh`.
+- Private name and folder (R4), vendor edits (R10), push to main, force-push, admin merge (R6), the secrets checks.
+- The "rulings" CI step. ADR-025's path while `factory/ci/unit_extra.csv` uses it as a trigger.
+
+### 2. Guards (W1b)
+
+The main-checkout edit block comes back. The landing guard is narrowed to commands that land. The portal shows a one-week count per guard rule. The block log is trimmed to 30 days.
+
+MUST STAY:
+- Every other guard with its test: kill, stage-everything, gh-write, subagent-land and nested shells included.
+- `run_hook.sh` failing closed, the guard registry check, `shell_parse.py` and `shell_scan.py`, `test_guards_rules.py`, and the Windows and flag cases in `test_guards_yardmaster.py`.
+
+### 3. Workspaces (W4a to W4c)
+
+The switch to `factory/ship.py` is finished and the old worktree tool goes after a line-by-line parity check. Claims and "Up for grabs" go. The deploy lock stays.
+
+MUST STAY:
+- The deploy lock (`factory/agent/holds.py`), the operating flag, `private_paths.py`, `edit_guard.py`.
+- `refs/rescue`, the lock and process checks that keep a live session's tree, unpushed submodule commits.
+- Rulings enforcers that name `orient_overlap`, `inflight_warn` and `inflight.py`.
+
+### 4. Shipping (W1a, W1c, W1d, W1e)
+
+The name goes back to `make land` and `make land-wait`, with no alias. The PR-owner stop reminder goes. Risky paths become a real gate on one short list. GitHub is the gate for tests; `make ready` keeps the quick text checks and what needs the private plan. Stubs and aliases go now.
+
+MUST STAY:
+- The `gh` allowlist with no `--admin` and no `--squash`; refusal in the main checkout or a subagent worktree; credential and private-name file checks; red-main refusal.
+- The site deploy lock and failed-commit guard; the subagent-land guard; worktree removal refusals.
+- The golden gate and plan checks (the plan is only on the Mac); the required `check` status; host and deploy rules.
+
+### 5. Checks (W2a to W2e)
+
+The lint ratchet stops failing PRs (its counts may feed the nightly cards) and the notice machinery goes. ai-speak is a tool for a new website page. No more test cut waves. Tiny tests are batched by folder and hand-kept shard weights go. The rulings check is trimmed to two jobs. Checks go by kind of change. Main accepts the PR's run for the same tree. No nightly full run. Four test groups are tried after that.
+
+MUST STAY:
+- The required `check` job and its failure on skipped jobs.
+- `check.sh`'s stop rules for missing panels-tables and portal steps, and its heading lines that the deploy scripts parse.
+- `guards.sh`, the public-text check, the tracked-files policy and `.githooks/pre-commit`, hartlib-not-installed, action pins.
+- Plan checks and the golden gate in `make ready`; the CI variable scrub that keeps tests off the Pi and the Windows box.
+- Dependabot auto-merge for minor and patch only; the schematic cache permissions; `make remote` under R74.
+
+### 6. Sessions and people (W5a to W5d)
+
+The context gauge, a shorter start block, the clock line and the silent pick recorder stay. Hand-off start goes. 30% clears stay, and the clear command caps the file a recap names. The Superintendent plans; at launch the Dispatcher brings on a lead or uses the Chief Engineer. The decisions tray and owner tickets stay. A chat decision is recorded in one step, one search finds it, and questions wait in the tray and reach the owner in batches. One short desk file. The budget watch leaves the session watch.
+
+MUST STAY:
+- The block on subagents clearing sessions, and the clear command's refusals (busy, open shell, land job, typed input, spent marker).
+- `make takeover` refusing on the main checkout; the privacy filters on decisions and questions; the feed's signing secret and private-file check; the deploy lock.
+
+### 7. Lanes and projects (W3a to W3d)
+
+One source for a job's state: its branch and PR. The `Lane: U-N of unowned` line and the unowned bucket go. The progress-file demand goes. Stale skill text is fixed. ETAs stay and must be reliable.
+
+MUST STAY:
+- The subagent guards; `make ready`'s checks and attribution; red-main refusal; `wt-rm` refusing an open PR or uncommitted work.
+- The operating flag, `guards.json`, the main-checkout read-only rule.
+
+### 8. Capacity and cost (W0b, W9a, W9b)
+
+One line per pool. API limits stay. The owner gets a reminder about the balance, and nothing is gated on a typed figure. Department budgets are dropped. The Codex launch path is next, Grok after its meter is fixed, cloud by hand.
+
+### 9. Portal (W3c, W6a, W6b)
+
+| Stays | Goes |
+|-------|------|
+| The report cards tile, strip and five views | The organization chart's "Still needed" section |
+| The five views the owner reads: Active projects, Next up, Gantt, Duty board, Lanes | The organization chart's "Owner decisions" section |
+| The four tiles with typed-in figures, for now: Next session, Crew replies, Unsaved on Pi, Locomotive health | The second set of pages: one set stays, the set he reads |
+| The Transportation page | The unowned bucket (its work sits in a plain group "Other") |
+| The Rule Manager page, its rule book generated from `rulings.toml` at each build | |
+
+Every other cut on the portal is the owner's, and he has made none.
+
+### 10. Timing (W7a, W7b)
+
+UX scoring is one of the report cards. All hand-kept timing data goes. The steps inside a landing show from GitHub's clock on the Engineering page. Test runs show as ordinary runs. The per-test log goes. Everything stays timed, so the factory cannot creep back.
+
+### 11. Housekeeping (W4d)
+
+The unread docs index goes and the summary check stays. Old agent notes are capped at 30 days. Retired-path rows age out at 60 days. The hourly job is split into named jobs.
+
+MUST STAY:
+- The hourly job never touches a dirty or locked worktree and never deletes an unmerged branch; it keeps its dry run and lock file; rescue refs.
+- The retired-paths, retired-keys and docs-summary CI gates; the narrow permissions of the Dependabot auto-merge job; the pip torch pin.
+
+### 12. Report cards (W8a to W8c)
+
+The report cards stay. Scripts only score them, in one nightly run on the Mac, with no gate. Results live outside git and the portal reads them. Data and UX continue, the code grader is read back from git, and Lean factory returns as a few plain counts.
+
+MUST STAY:
+- The old points stay as they are. A changed measure is labelled.
+- A live-host measure (drift) never runs while a layout holder is set.
+
+## Lane details
+
+### W0b
+
+PR #3243 merged on 2026-12-25 and `main` is green.
+
+### W1a
+
+- Rename `make highball` and `highball-wait` to `make land` and `land-wait` in `factory/mk/work.mk` and `factory/ship*.py`. The guards that name these goals change with them.
+- Remove the stubs `land`, `land-wait`, `ready-wait`, `dependabot-batch`, the aliases `wt2`, `ready2`, `sync-main2`, `wt-rm2`, `wt-sweep2`, and `factory/ship_names.py`.
+- Dead landing code: `after_land`, `at_merge` and the `landed` subcommand in `factory/agent/housekeeping.py`; `land_merged.py`; `land_job.py`.
+- Dead guard names `land.py`, `takeover_ship.py`, `dependabot_batch.py` in `subagent_land.py`, `subagent_guard.py` and `guards.json`.
+- Prune `~/.cache/hart/land` (4,627 files, none pruned).
+
+### W4a-fix
+
+W4a found gaps in `ship.py`'s sweep, so W4b waits for this fix. It runs right after W1a.
+
+- Check again for edits and locks just before a worktree is removed.
+- Never overwrite an earlier rescue ref.
+- Delete a branch only if it has not moved.
+
+### W1b
+
+- Commit `9299a537c` cut the rules `edit-main-checkout` and `main-checkout`; restore from it. The restore meets tools that write `www/admin/data/` in the main checkout.
+- `.claude/hooks/subagent_land.py` (`LAND_WORD`) blocks read-only scripts that only mention land, merge, highball or takeover.
+- The subagent-land row in `guards.json` cites no live ruling; the `(R81)` text is stale. Name a live source.
+
+### W1c
+
+- The list is `factory/ci/risky_paths.csv`, copied as `RISKY` in `.claude/workflows/lane.js`; `test_risky_paths_agree.py` holds them equal. Keep one copy.
+- The gate covers guards, host and deploy scripts, `rulings.toml` and the landing code. Four rows name deleted files (`factory/pipeline/map/`, `domains.py`, `boundaries_baseline.csv`, `boundary_writes.py`).
+- Today `factory/ship_merge.py` (`warn_unreviewed`) only warns.
+
+### W1d
+
+- `factory/agent/pr_owner.py` (`record`, `stop_lines`), `.claude/hooks/pr_owner_stop.py`, its entry in `.claude/settings.json`, the same empty read in `factory/agent/clear_session.py`, and `test_pr_owner`.
+- `pr_owner.landing` is still used. The reminder has been silent since commit `404332eee` removed its only caller.
+
+### W1e
+
+- About 120 files. The skills that name `make land` include dashboard, deploy, dispatch-desk, session-lifecycle and coordinate. `/done` (`.claude/commands/done.md`) still tells an agent to merge its own PR.
+- `.claude/skills/coordinate/merging.md` describes a queue and a land job that do not exist.
+- Website pages with the old words (site-builder): `www/library/repository-guide.html`, `www/behind/agents.html`.
+
+### W2a
+
+- Each run queues 538 test jobs; 388 weigh 1 s or less. Batch the tiny ones by folder.
+- Remove `factory/ci/shard_weights.tsv` and the `shard-weights` job in `.github/workflows/check.yml`; `factory/ci/shards.py` balances without them.
+
+### W2b
+
+Today any path that is not Markdown docs takes the full path, and main repeats the run when the PR skipped some tests. The design:
+
+1. One small CSV, path prefix to kind: website (`www/**`), docs and wiki Markdown, ops data (`ops/**`), layout (`jmri/**`, `cats/**`), code (`factory/**`, `tools/**`, `.github/**`, `.claude` code, `Makefile`). A mixed change runs the union. A path in no row runs everything.
+2. Each kind hands `check.sh` a `CHECK_ONLY` pattern (`check.sh` and `guards.sh` honour it). Read the lists out of `factory/pipeline/checks.toml`.
+3. A small kind runs on one shard, so a website change takes one runner.
+4. Main accepts the PR's run only when the merged tree is the tested tree, the base tree is the push's parent, and the run is a completed success from this repo. Otherwise main runs in full. `factory/ci/green_tree.py` writes the record; it must write one for a kinded run too.
+5. One test fails when a tracked folder has no kind.
+
+What each kind must run:
+
+| Kind | Runs |
+|------|------|
+| Every kind | The guards (`guards.sh --names`), public-text, the plan and gate jobs |
+| Website | unit-portal, fleet-gallery, archive-catalogue, repo-guide, layout-docs, levels-page, data-schemas |
+| Docs and wiki | The quick docs checks and docs unit tests (`docs_checks.sh`, `docs_unit_tests.py`) |
+| Ops data | unit-hart-ops, roster-locos, loco-refs, train-symbols, crew-json, hart-trains, fleet-gallery, archive-catalogue, card-plugin-sync, data-schemas |
+| Layout | The panels jobs, layout-index, layout-docs, layout-runner, wiring checks, track-lengths, speedmatch-routes, tables-browser, unit-jmri, unit-jmri-scripts, unit-schematic, unit-cats, unit-wiring, unit-anyrail, schematic-warm |
+| Code | Everything |
+
+It replaces `factory/ci/path_gate.py`, the trace-based reads in `factory/ci/unit_decls.py` and `unit_reads.csv`, `unit_extra.csv`, `unit_folders.csv`. `green_tree.py` and `docs_unit_tests.py` stay. Owner pick D1222-f722 (main runs gated PRs in full) is replaced by this plan.
+
+### W2c
+
+- Change the matrix in `check.yml`, the "shard i/3" text and merge-results line there, and `MAX_SHARDS` in `factory/ci/shards.py`.
+- The audit expects about 24 s off a 3-minute run for under one more billed runner minute. Keep it only if the Engineering page shows about 30 s over a week.
+
+### W2d
+
+- Lint ratchet: `factory/audit/check_ruff.py` returns 1 when a `lint_ratchet.py` count rose.
+- Notice machinery (no step uses it): `factory/pipeline/manifest_checks.py`, `manifest.py`, `factory/ci/notices.sh`, the notice calls in `check.sh` and `guards.sh`.
+- Merge the repeated checkout, submodule, Python and cache steps in `check.yml`. CodeQL runs once per change. `factory/ci/ci_wall.py` and its test go (`www/scripts/build_times_feed.py` computes the same).
+- Stale: the four risky rows (with W1c); `GENERATED` in `factory/ci/changed_kind.py` and the pipeline-map leftovers (`.gitignore`, `unit_decls.py`, its test; `docs/pipeline-map/checks-and-remote.md` is still the only guide to the checks); the R31 comments in `checks.toml` and `check_operations_settings.py`; the `check_hand_tables` mentions in `unit_decls.py` and [test-cleanup](test-cleanup.md); the cache key `pyenv-report-cards-mypy-` in `check.yml`; `changed_kind.py --compare` and the dead fallback path in `.githooks/pre-commit`.
+
+### W3a to W3c: the job record and five views
+
+Why: no ETA has been posted since 2026-12-23, an ETA is a guess typed once, a sweep closes jobs late, and most merged PRs are "unowned". The page reads four sources that can disagree. Over the last 200 merged PRs the median job took about 10 minutes from PR open to merge.
+
+**The record.** One per job: job id, project, lane, title, who (session or agent and model), state, queued_at, started, due, due_source (usual or agent), blocked_on (text and kind: owner, CI, review, other), PR, branch, updated. All five views read it and nothing else.
+
+| Field | Written by |
+|-------|------------|
+| project, lane, title, who, branch, started | The launch command, the same one that makes the worktree (`make wt` stops ignoring them) |
+| PR; review, CI, merged, closed | GitHub facts read at each portal build |
+| due | The usual time for that kind and size of job, corrected at PR open; for a long job the lead gives it at launch |
+| blocked_on | One agent command, or a fact: checks red, draft held, a question open |
+| lost | Worked out: no session, no worktree, no PR |
+| queued rows, order, expected start | The project page's lane table: row order, each starting at the previous row's due |
+
+- A lead runs one command per job, a worker none, plus one only when stuck. No sweep, no notes, no page-table parse for state.
+- The PR carries the project with no hand line: the launch records it (worktree config, or branch `agent/claude/<project>/<lane>`) and `make ready` writes it into the PR.
+- A job ends itself when its PR merges or closes, or its worktree and session are gone.
+- Late: due has passed and the PR is not merged. Waiting on owner: an open question with no answer.
+- Project ETA: the latest due of its running lanes plus the usual time of what is queued.
+- Estimate: 1,000 to 1,500 code lines against 7,100 today (not built).
+
+**W3b** then removes `factory/agent/work_state.py`, `reconcile.py`, `factory/status/lane_truth.py`, most of `factory/agent/lanes.py`, `eta_grace.py`, `lane_end.py`, the progress-file demand (`.claude/hooks/progress_stop.py`) and `progress_prune.py`. `.claude/workflows/lane.js` keeps its review and fix job without the `make note` lines. Three regexes read the `Lane:` line today (`work_state.py`, `proposed.py`, `ship_rows.py`); `factory/ship.py` adds the unowned line. `www/admin/alert-bell.js` and `factory/status/work.py` read the grace.
+
+**W3c, what the owner sees** (preview first):
+- Active projects shows each project's ETA.
+- A running lane shows started, due and state (running, in review, in checks, blocked on what, late by how much, waiting on him).
+- A late job stays on the Duty board marked late. The Duty board says who is on what.
+- Next up is in the project page's order with an expected start.
+- Lanes hides done and merged by default with one remembered checkbox; blocked is its own state; sort by ETA, project, state, start or who.
+- One coding of "state" and of "ETA" in the page scripts.
+- Files: `www/admin/index.html` (Duty board, Gantt, Up next; it drops a late lane from the board today), `www/admin/super/index.html`, `www/admin/filters.js` (`stateOf` folds blocked into queued), `factory/status/site/work/gantt.js` and `projects.js`, `factory/status/up_next.py` (today it sorts by a hand priority, then ETA, then name).
+
+### W3d
+
+- `.claude/skills/dashboard/SKILL.md` tells leads to run `make wt PROJECT= LANE=` (ignored), says `make ready` posts an ETA, asks for a retro and names `make land`. `coordinate/handoff-notes.md` tells a lead to post ETAs by hand.
+- Leave one launch command and one command when stuck. `AGENTS.md`'s `Brief:` line is true again once the unowned line is gone.
+
+### W4a and W4b
+
+- Old: `factory/agent/worktrees.py` and the `worktree_*.py` modules, run hourly by `factory/agent/housekeeping.py`. New: `factory/ship.py sweep` with `ship_tidy.py` and `ship_locks.py`.
+- W4a (done) compared the keep and rescue rules line by line. The gaps it found are W4a-fix, which lands before W4b. The rules compared: live locks and processes, dirty trees, open PRs, unpushed submodule commits, `refs/rescue` and saved patches.
+- W4b keeps the modules that orient, reconcile and `progress_prune.py` still import (`worktree_list.py`) until they stop. A comment in `main_guard.py` names `worktrees.py`.
+
+### W4c
+
+- `make claim` and `unclaim` (`factory/mk/work.mk`), `factory/repo/orient_claims.py`, `orient_grabs.py`, the claim half of `factory/agent/holds.py`, and the claim steps in the coordinate and session-lifecycle skills.
+
+### W4d
+
+- Split `factory/agent/housekeeping.py` into named jobs with the same behaviour (sweep, main fast-forward, pin moves, feed refresh, golden warm).
+- Remove the index writer in `build_docs_index.py`; keep the `--check` step.
+- Cap `.claude/progress/archive` at 30 days; age out rows of `retired_paths.csv` at 60 days; prune unread `reconcile-land-*.log` and `orient-agent-*.log` files.
+- Close [housekeeping-rest](housekeeping-rest.md).
+
+### W5a
+
+- `factory/agent/handoff.py`, `.claude/hooks/handoff_start.py`, `make handoff-send` and `handoff-status`, `test_handoff`; fix `dispatch-desk/handoff.md`.
+- The usage record and `plan_tokens` in `factory/agent/session_watch.py`, `ctx_measure.py`, the recap draft writer in `context_monitor.py`.
+- Prune old statusline and context-monitor files. Shorten the start block (`.claude/hooks/worktree_sweep.py`) and orient.
+- The session watch keeps context and desk alerts only. Fix its help text in `factory/mk/status.mk` ("50% and 60%").
+
+### W5b
+
+- `make clear-ready` also checks the size of the file a recap names and refuses over the cap. The "trial" wording on the 30% clear goes (`ladder.md`, `milestone-clear.md`).
+
+### W5c
+
+- One command records a decision made in chat, with no card and no second ask; one search over all decisions.
+- Waiting questions live in the tray and are not printed into every session at every prompt.
+- Then record the 2026-12-25 chat decisions from the planning log (on the Mac only; this page holds what they decided).
+
+### W5d
+
+- Finished lines leave the desk file when it is written. `session_watch.py` reads the desk holder from that file, so keep that line.
+
+### W6a
+
+- The 74 `[[withdrawn]]` rows of `wiki/rulings.toml` move to the archive. Keep one list of used ids, which the check needs to keep ids unique.
+- Remove the merge driver: `.gitattributes`, `factory/agent/toml_entry_merge.py` and its test, its setup in `worktree_sweep.py`.
+- `factory/audit/check_rulings.py` does two jobs: no rule changes or leaves without the owner's mark, and every rule names its enforcer.
+- The Rule Manager page is generated from `rulings.toml` at each build. `www/behind/agents.html` types its rule and skill counts by hand today and they are wrong (site-builder).
+
+### W6b
+
+- `make land` wording is W1e's.
+- Rule ids withdrawn and still cited as live, in 14 files (for example `jmri/build/schematic/AGENTS.md`, `www/AGENTS.md`, `docs/wiring/AGENTS.md`, `.claude/hooks/main_guard.py`).
+- `wiki/decisions/README.md` lists ADR-041 and ADR-043 as Accepted; they are superseded and retired.
+- `AGENTS.md` names five folders with an `AGENTS.md`; `www/`, `factory/`, `docs/wiring/` and `tools/hosts/` have one too.
+- `.claude/agents/repo-auditor.md` points at the replaced ADR-007. `coordinate/brief-reference.md` points at a "Scripts" section `AGENTS.md` does not have.
+- The bulletin board (its code is in `worktree_sweep.py`: a code lane), the Cursor section of `wiki/AGENTS_GIT.md`, the 1,500-word skill cap claim.
+- Done project pages move with `factory/repo/move_path.py`. Not the report card pages before wave 8.
+- The organization chart (`www/admin/orgchart.html`, site-builder) loses "Still needed" and "Owner decisions".
+- `www/library/repository-guide.html` prose: who lands, who takes requests, the check count and report card scoring (site-builder).
+
+### W7a and W7b
+
+- W7a: the Merge stop shows push, plan job, wait for machines, slowest test group, gate job, merge after green and main's run. Only `make ready` stays on the local stopwatch. One definition of a landing.
+- W7b: remove `www/admin/data/step-descriptions.json`, `sw1-flip.json`, `change-trace.json`, the CUTS list and `www/scripts/tests/test_timing_cuts.py`, the per-test log, `test-timings.json` and `factory/agent/unit_timings.py`. Windows and host deploys write timing rows. One watch line tells the owner when a median is a quarter worse than its baseline.
+
+### W8a to W8c
+
+- First check that `make ux-measure` and the GitHub alert counts still run.
+- W8a measures, those with a source: Workflow (CI fail share, minutes to green, reverts), Privacy and security (GitHub alerts, unpinned actions, private text and hosts), Data (`check_data.py`; drift left out), UX on rubric ux-6 only, CI feedback, Housekeeping. Lean factory: factory lines against railroad lines, test lines against code lines, CI minutes, landing time.
+- Code grader: read `factory/agent/report_cards_code.py` and `report_cards_rubric.toml` back from `91d292562^`. Other old measure code: `report_cards_v2_measures.py` and `report_cards_v2.toml` at `933d2a565^`.
+- Results outside git (for example one JSON line a night under `~/.cache/hart`) with a second copy. No tracked file, no PR.
+- W8b: the report card tile, strip and views read the nightly results; `factory/status/cards_frozen.py` is replaced by that reader (used by `factory/status/build.py` and `summary.py`).
+- W8c: rewrite [report-cards](../report-cards.md) short. ax-card-rebuild is replaced by this; archive ax-friction, report-card-ratchet and kpi-v2 (all done).
+
+### W9a and W9b
+
+- W9a: one line per pool (Mac, Windows, API, Codex, Grok, cloud): free, busy or blocked and why, and the age of the reading. It replaces `make usage`, `make budget-forecast` and the orient budget line; the portal's spend and pools reads the same.
+- W9b: the API 24-hour hold becomes last reading minus launcher spend, with a reminder to the owner when the reading is old. The daily budget and cap stay. Fix the Grok meter's cron. Add a Codex launch path. Cloud stays by hand.
+
+## After rerail
+
+The Transportation page becomes the front of the `/sessions` app and the VPN invite front end. It is a site job of its own, not factory work; the Dispatcher queues it. A new look goes to the owner first.
+
+## Before and after
+
+Code lines, test lines, PR check time and landing time, each as before and after. A wave fills its line when it ends. Lines count the py, sh, mk, js, yml and toml files under `factory/` and `.claude/hooks/`; test lines are those in a `tests/` folder.
+
+| Wave | Code lines | Test lines | PR check time | Landing time |
+|------|------------|------------|---------------|--------------|
+| Start, 2026-12-25 (`ae9640ebf`) | 46,125 | 59,536 | about 3 minutes (median 179 s) | about 10 minutes, PR open to merge (median) |
+| 0 Page and parked PR | not measured yet | not measured yet | not measured yet | not measured yet |
+| 1 Shipping | not measured yet | not measured yet | not measured yet | not measured yet |
+| 2 Checks | not measured yet | not measured yet | not measured yet | not measured yet |
+| 3 Job record and views | not measured yet | not measured yet | not measured yet | not measured yet |
+| 4 Workspaces and housekeeping | not measured yet | not measured yet | not measured yet | not measured yet |
+| 5 Sessions and decisions | not measured yet | not measured yet | not measured yet | not measured yet |
+| 6 Rules and text | not measured yet | not measured yet | not measured yet | not measured yet |
+| 7 Timing | not measured yet | not measured yet | not measured yet | not measured yet |
+| 8 Report cards | not measured yet | not measured yet | not measured yet | not measured yet |
+| 9 Capacity | not measured yet | not measured yet | not measured yet | not measured yet |
+
+## Not verified
+
+Settle each in the lane that meets it.
+
+- That `make ux-measure` and the GitHub alert counts run today (W8a).
+- A second home for the nightly card results (W8a).
+- Whether a subagent's worktree can carry its project with no step by the lead (W3a).
+- The live portal pages: the audits read the code, not the pages (W3c).
+- Whether the owner answers from the portal tray (W5c).
+- Every size and saving estimate in the reviews.
