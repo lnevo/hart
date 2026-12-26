@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import io
 import os
 import subprocess
 import sys
@@ -34,6 +35,13 @@ def row(rid: str = "R1", text: str = "A rule.", enforcer: str = '"check:demo"', 
     return ROW.format(id=rid, text=text, enforcer=enforcer, extra=extra)
 
 
+def gone(rid: str = "R90", text: str = "An old rule.", why: str = "dropped") -> str:
+    return (
+        f'[[withdrawn]]\nid = "{rid}"\ndate = "2026-12-01"\nwithdrawn = "2026-12-04"\n'
+        f'text = "{text}"\nwhy = "{why}"\n\n'
+    )
+
+
 def git(root: Path, *args: str) -> str:
     return subprocess.run(["git", "-C", str(root), *args], check=True, capture_output=True, text=True).stdout.strip()
 
@@ -52,8 +60,12 @@ class Repo(unittest.TestCase):
         self.write("wiki/decisions/ADR-001-demo.md", "# ADR\n")
         self.write("docs/page.md", "plain\n")
         self.write(CR.REGISTRY, row())
+        self.write(CR.ARCHIVE, gone())
+        self.commit("base")
+
+    def commit(self, message: str) -> None:
         git(self.root, "add", ".")
-        git(self.root, "commit", "-q", "-m", "base")
+        git(self.root, "commit", "-q", "-m", message)
         self.base = git(self.root, "rev-parse", "HEAD")
 
     def write(self, rel: str, text: str) -> None:
@@ -102,15 +114,15 @@ class Enforcers(Repo):
 
 
 class History(Repo):
-    def test_a_removed_row_fails_unless_withdrawn(self) -> None:
+    def test_a_removed_row_fails_unless_archived_with_its_date_and_where_it_went(self) -> None:
         self.write(CR.REGISTRY, row("R2"))
-        self.assertTrue(any("R1: removed" in p for p in self.problems()))
-        self.write(
-            CR.REGISTRY,
-            row("R2") + '\n[[withdrawn]]\nid = "R1"\ndate = "2026-12-01"\n'
-            'withdrawn = "2026-12-04"\ntext = "A rule."\nwhy = "gone"\n',
-        )
+        self.assertEqual(self.problems(), [f"R1: removed; move it to {CR.ARCHIVE} with the date"])
+        self.write(CR.ARCHIVE, gone() + gone("R1"))
         self.assertEqual(self.problems(), [])
+        self.write(CR.ARCHIVE, gone() + '[[withdrawn]]\nid = "R1"\ndate = "2026-12-01"\ntext = "A rule."\n')
+        found = self.problems()
+        for want in ("no withdrawn", "no why", "withdrawn is the date, YYYY-MM-DD"):
+            self.assertIn(f"withdrawn R1: {want}", found)
 
     def test_an_enforcer_turned_to_judgment_fails(self) -> None:
         self.write(CR.REGISTRY, row(enforcer='"judgment"', extra='why = "no check"'))
@@ -120,6 +132,65 @@ class History(Repo):
         self.write(CR.REGISTRY, row() + row("R2", "At most 3 things.", '"judgment"', 'why = "w"'))
         self.write("docs/page.md", "plain\nthe owner said so\n")
         self.assertEqual(self.problems(), [])
+
+
+class Archive(Repo):
+    def test_the_move_passes_against_a_base_with_the_rows_in_the_registry(self) -> None:
+        git(self.root, "rm", "-q", CR.ARCHIVE)
+        self.write(CR.REGISTRY, row() + gone("R90") + gone("R91"))
+        self.commit("before the move")
+        self.write(CR.REGISTRY, row())
+        self.write(CR.ARCHIVE, gone("R90") + gone("R91"))
+        self.assertEqual(self.problems(), [])
+        self.write(CR.ARCHIVE, gone("R91", "Another rule."))
+        want = [f"withdrawn R90: removed from {CR.ARCHIVE}", f"withdrawn R91: changed in {CR.ARCHIVE}"]
+        self.assertEqual(self.problems(), want)
+
+    def test_an_id_is_used_once_across_both_files(self) -> None:
+        self.write(CR.REGISTRY, row() + row("R90"))
+        self.assertEqual(self.problems(), ["R90: used more than once"])
+        self.write(CR.REGISTRY, row())
+        self.write(CR.ARCHIVE, gone() + gone("R1"))
+        self.assertEqual(self.problems(), ["R1: used more than once"])
+
+    def test_an_archived_row_never_changes_or_goes(self) -> None:
+        for text, want in (
+            (gone(text="A new text."), "changed in"),
+            (gone(why="merged into R1"), "changed in"),
+            (gone("R91"), "removed from"),
+            ("", "removed from"),
+        ):
+            with self.subTest(text=text):
+                self.write(CR.ARCHIVE, text)
+                self.assertEqual(self.problems(), [f"withdrawn R90: {want} {CR.ARCHIVE}"])
+
+    def test_an_archived_rule_does_not_come_back(self) -> None:
+        self.write(CR.REGISTRY, row() + row("R90"))
+        self.write(CR.ARCHIVE, gone("R91"))
+        self.assertEqual(self.problems(), [f"withdrawn R90: removed from {CR.ARCHIVE}"])
+
+    def test_a_missing_or_broken_archive_fails(self) -> None:
+        path = self.root / CR.ARCHIVE
+        for data in (None, b"[[withdrawn]\n", b"\xff\n", row("R2").encode()):
+            with self.subTest(data=data):
+                path.unlink(missing_ok=True)
+                if data is not None:
+                    path.write_bytes(data)
+                with self.assertRaisesRegex(CR.RulingsError, CR.ARCHIVE):
+                    self.problems()
+                with (
+                    mock.patch.object(CR, "ROOT", self.root),
+                    mock.patch.dict(os.environ, {ratchet_base.ENV: self.base}),
+                    mock.patch("sys.stdout", io.StringIO()) as out,
+                ):
+                    self.assertEqual(CR.main(), 1)
+                self.assertIn("FAIL ", out.getvalue())
+                self.assertIn(CR.ARCHIVE, out.getvalue())
+
+    def test_the_registry_takes_no_withdrawn_row(self) -> None:
+        self.write(CR.REGISTRY, row() + gone("R91"))
+        with self.assertRaisesRegex(CR.RulingsError, r"unknown tables \['withdrawn'\]"):
+            self.problems()
 
 
 class Base(Repo):

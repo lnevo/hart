@@ -21,6 +21,7 @@ import manifest_base  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 REGISTRY = "wiki/rulings.toml"
+ARCHIVE = "archive/rulings-withdrawn.toml"
 CHECKS = "factory/pipeline/checks.toml"
 KINDS = ("safety", "owner")
 REQUIRED = ("id", "date", "kind", "text", "scope", "enforcer", "motive")
@@ -40,15 +41,34 @@ class RulingsError(Exception):
     pass
 
 
-def parse(text: str, where: str) -> tuple[list[dict], list[dict]]:
+def parse(text: str, where: str, *tables: str) -> list[list[dict]]:
     try:
         data = tomllib.loads(text)
     except tomllib.TOMLDecodeError as err:
         raise RulingsError(f"{where}: {err}") from err
-    extra = set(data) - {"ruling", "withdrawn"}
+    extra = set(data) - set(tables)
     if extra:
-        raise RulingsError(f"{where}: unknown tables {sorted(extra)}")
-    return list(data.get("ruling", [])), list(data.get("withdrawn", []))
+        raise RulingsError(f"{where}: unknown tables {sorted(extra)}; it holds {', '.join(tables)}")
+    return [list(data.get(name, [])) for name in tables]
+
+
+def archived(root: Path) -> list[dict]:
+    try:
+        text = (root / ARCHIVE).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as err:
+        raise RulingsError(f"cannot read {ARCHIVE}: {err}") from err
+    return parse(text, ARCHIVE, "withdrawn")[0]
+
+
+def committed(root: Path, base: str) -> tuple[str | None, list[dict], list[dict]]:
+    try:
+        old = texts(root, base, [REGISTRY, ARCHIVE])
+    except BaseError as err:
+        raise RulingsError(str(err)) from err
+    at = base[:12]
+    # why: a base from before the move holds its withdrawn rows in the registry
+    rows, gone = parse(old[REGISTRY] or "", f"{REGISTRY} at {at}", "ruling", "withdrawn")
+    return old[REGISTRY], rows, gone + parse(old[ARCHIVE] or "", f"{ARCHIVE} at {at}", "withdrawn")[0]
 
 
 def schema(rows: list[dict], withdrawn: list[dict]) -> list[str]:
@@ -215,16 +235,21 @@ def judged(row: dict) -> bool:
 def history(before: tuple[list[dict], list[dict]], now: tuple[list[dict], list[dict]]) -> list[str]:
     (old_rows, old_gone), (rows, gone) = before, now
     current = {r.get("id"): r for r in rows}
-    withdrawn = {w.get("id") for w in gone}
+    withdrawn = {w.get("id"): w for w in gone}
     out = []
     for old in old_rows:
         rid = old.get("id")
         row = current.get(rid)
         if row is None and rid not in withdrawn:
-            out.append(f"{rid}: removed; move it to [[withdrawn]] with the date")
+            out.append(f"{rid}: removed; move it to {ARCHIVE} with the date")
         elif row is not None and judged(row) and not judged(old):
-            out.append(f"{rid}: its enforcer became judgment; move it to [[withdrawn]] with the date")
-    out += [f"withdrawn {w.get('id')}: removed from [[withdrawn]]" for w in old_gone if w.get("id") not in withdrawn]
+            out.append(f"{rid}: its enforcer became judgment; move it to {ARCHIVE} with the date")
+    for old in old_gone:
+        rid = old.get("id")
+        if rid not in withdrawn:
+            out.append(f"withdrawn {rid}: removed from {ARCHIVE}")
+        elif withdrawn[rid] != old:
+            out.append(f"withdrawn {rid}: changed in {ARCHIVE}")
     return out
 
 
@@ -236,16 +261,12 @@ def report(root: Path, base: str) -> tuple[list[str], list[str]]:
     text = _read(root, REGISTRY)
     if text is None:
         return [f"{REGISTRY} is missing"], []
-    now = parse(text, REGISTRY)
-    try:
-        old_text = texts(root, base, [REGISTRY])[REGISTRY]
-    except BaseError as err:
-        raise RulingsError(str(err)) from err
-    before = parse(old_text, f"{REGISTRY} at {base[:12]}") if old_text is not None else ([], [])
-    out = schema(*now) + enforcers(root, now[0]) + history(before, now)
-    out += [p for row in now[0] for p in scope_shape(row) + dormancy(root, row)]
+    rows, gone = parse(text, REGISTRY, "ruling")[0], archived(root)
+    old_text, old_rows, old_gone = committed(root, base)
+    out = schema(rows, gone) + enforcers(root, rows) + history((old_rows, old_gone), (rows, gone))
+    out += [p for row in rows for p in scope_shape(row) + dormancy(root, row)]
     # why: a PR that deletes or moves files can empty a scope glob; only a PR that edits the registry must fix it
-    found = scopes(now[0], Tracked(root))
+    found = scopes(rows, Tracked(root))
     warned = [] if old_text != text else found
     out += found if old_text != text else []
     return out, warned
@@ -267,7 +288,7 @@ def main() -> int:
     for line in found:
         print(f"FAIL {line}")
     if not found:
-        print(f"OK: {REGISTRY} rows are well formed and each enforcer names a real file or rule (base {base[:12]})")
+        print(f"OK: {REGISTRY} and {ARCHIVE} are well formed and each enforcer exists (base {base[:12]})")
     return 1 if found else 0
 
 
