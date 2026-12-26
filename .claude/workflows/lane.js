@@ -143,6 +143,10 @@ const LARGE = 'opus'
 const UNOWNED = 'unowned'
 const project = (args && args.project) || UNOWNED
 const slug = String(project).replace(/^.*\//, '').replace(/\.md$/, '')
+// The project and the lane ids go into shell commands, branch names and the PR's Lane line as they are.
+const names = [String(project).replace(/\//g, ''), ...((args && args.lanes) || []).map((l) => String(l.id))]
+const oddName = names.find((n) => !/^[\w.-]+$/.test(n))
+if (oddName !== undefined) throw new Error(`the project and every lane id may hold only letters, digits, _ . and -, not "${oddName}"`)
 const etaNote = (l, minutes, text, what = '') => `make note PROJECT=${slug} LANE=${l.id} ETA=+${minutes}m TEXT="${text}"${what ? ` WHAT="${what}"` : ''}`
 // A lane's one line on the status portal (lane U-L12): the build's first note logs it, ahead of the page's Lanes table
 // row. The title comes first because a brief's first sentence is often what to read ("Read wiki/projects/...").

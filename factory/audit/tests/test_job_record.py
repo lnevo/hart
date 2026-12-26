@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import contextlib
-import functools
+import fcntl
 import importlib.util
 import io
 import json
@@ -65,10 +65,11 @@ class JobCase(unittest.TestCase):
         (self.root / "sessions/77.json").write_text(json.dumps({"pid": 77, "sessionId": "s-1", "name": "lead"}))
 
     def put(self, ident: str, values: dict) -> None:
-        jr.change(ident, lambda job: (job or {}) | values)
+        with jr.locked():
+            jr.save((jr.load(ident) or {}) | values)
 
     def merge(self, ident: str) -> None:
-        jr.change(ident, functools.partial(jr.finish, state="merged", when=jr.now()))
+        self.put(ident, jr.finish({}, "merged", jr.now()))
 
     def one(self) -> dict:
         jobs, bad = jr.read_all()
@@ -111,7 +112,7 @@ class Store(JobCase):
     def test_many_processes_on_one_job_lose_no_change(self) -> None:
         jr.start("b", LANE)
         self.children(
-            "for _ in range(20): jr.change('rerail--w3a', lambda j: j | {'size': j['size'] + 1})",
+            "for _ in range(20):\n with jr.locked():\n  j = jr.load('rerail--w3a'); jr.save(j | {'size': j['size'] + 1})",
             8,
         )
         self.assertEqual(self.one()["size"], 160)
@@ -123,7 +124,7 @@ class Store(JobCase):
     def test_a_killed_writer_leaves_the_old_file_and_no_lock(self) -> None:
         jr.start("b", LANE)
         old = (self.jobs / "rerail--w3a.json").read_bytes()
-        kill = "os.replace = lambda *a: os.kill(os.getpid(), 9)\njr.change('rerail--w3a', lambda j: j | {'size': 5})"
+        kill = "os.replace = lambda *a: os.kill(os.getpid(), 9)\njr.start('b', title='new', who={'name': 'x'})"
         self.assertEqual(subprocess.run([sys.executable, "-c", PRELUDE + kill]).returncode, -9)
         self.assertEqual((self.jobs / "rerail--w3a.json").read_bytes(), old)
         self.put("rerail--w3a", {"size": 6})
@@ -133,22 +134,63 @@ class Store(JobCase):
         jr.start("good")
         good = json.loads((self.jobs / "good.json").read_text())
         cases = {"cut": "{", "list": "[]", "stranger": "{}", "bytes": "\udcff", "pr": json.dumps(good | {"id": "pr", "pr": "x"}),
-                 "time": json.dumps(good | {"id": "time", "due": "soon"})}  # fmt: skip
+                 "time": json.dumps(good | {"id": "time", "due": "soon"}), "deep": "[" * 100_000,
+                 "why": json.dumps(good | {"id": "why", "blocked_on": {"why": "x"}})}  # fmt: skip
         for name, text in cases.items():
             (self.jobs / f"{name}.json").write_text(text, errors="surrogateescape")
+        os.mkfifo(self.jobs / "pipe.json")
         jobs, bad = jr.read_all()
         self.assertEqual([j["id"] for j in jobs], ["good"])
         self.assertEqual([b.split(":")[0] for b in bad], sorted(f"{n}.json" for n in cases))
         jr.start("cut")
         self.assertEqual((self.jobs / "cut.bad").read_text(), "{")
+        self.assertEqual(self.warnings(lambda: jr.start("deep")), [])
         self.assertIn("cut", [j["id"] for j in jr.read_all()[0]])
 
     def test_a_lock_that_never_frees_is_one_warning(self) -> None:
         self.jobs.mkdir(parents=True)
-        with open(self.jobs / ".b.lock", "w") as held, mock.patch.object(jr, "LOCK_WAIT", 0.05):
+        with open(self.jobs / ".lock", "w") as held, mock.patch.object(jr, "LOCK_WAIT", 0.05):
             jr.fcntl.flock(held, jr.fcntl.LOCK_EX)
             (line,) = self.warnings(lambda: jr.start("b"))
-        self.assertIn("b stayed locked", line)
+        self.assertIn("stayed locked", line)
+
+    def test_every_writer_looks_its_job_up_inside_the_lock(self) -> None:
+        tree = self.tree(self.repo(), "topic", "agent/claude/topic")
+        real, free = jr.read_all, []
+
+        def look() -> tuple[list, list]:
+            with open(self.jobs / ".lock", "w") as mine:
+                try:
+                    fcntl.flock(mine, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    free.append(True)
+                except BlockingIOError:
+                    free.append(False)
+            return real()
+
+        self.jobs.mkdir(parents=True)
+        os.chdir(tree)
+        writers = {
+            "start": lambda: jr.start("agent/claude/topic", LANE),
+            "block": lambda: jr.block("x", "ci"),
+            "ready": lambda: self.ready(tree),
+            "from_github": lambda: jr.from_github([]),
+            "end": lambda: jr.end("agent/claude/topic"),
+        }
+        for name, act in writers.items():
+            with self.subTest(name), mock.patch.object(jr, "read_all", look):
+                free.clear()
+                self.assertEqual(self.warnings(act), [])
+                self.assertEqual(free, [False])
+
+    def test_different_names_never_share_an_id(self) -> None:
+        names = [("", "", "agent/claude/a/b"), ("", "", "agent/claude/a-b"), ("a", "b", ""), ("", "", "agent/claude/a--b"),
+                 ("a--b", "c", ""), ("a", "b--c", ""), ("", "", "x" * 121), ("", "", "x" * 122)]  # fmt: skip
+        ids = [jr.job_id(*n) for n in names]
+        self.assertEqual(len(set(ids)), len(names), ids)
+        self.assertEqual((ids[1], ids[2]), ("a-b", "a--b"))
+        self.assertEqual(jr.job_id("rerail", "W3a", ""), jr.job_id("Rerail", "w3a", ""))
+        for same in ("worktree-agent-x", "agent/claude/agent-x"):
+            self.assertEqual(jr.job_id("", "", same), "agent-x")
 
 
 class Life(JobCase):
@@ -188,7 +230,85 @@ class Life(JobCase):
         tree = self.tree(self.repo(), "topic", "agent/claude/topic")
         self.ready(tree, 8, "Lane: W3a of rerail", "agent/claude/first")
         self.ready(tree, 9, "Lane: W3a of rerail")
-        self.assertEqual({j["id"]: j["pr"] for j in jr.read_all()[0]}, {"rerail--w3a": 8, "topic": 9})
+        self.assertEqual({j["id"]: j["pr"] for j in jr.read_all()[0]}, {"rerail--w3a.pr8": 8, "rerail--w3a": 9})
+
+    def states(self) -> dict[str, tuple]:
+        return {j["id"]: (j["state"], j["pr"]) for j in jr.read_all()[0]}
+
+    def test_a_lane_started_again_while_its_pr_is_open_keeps_both_jobs_apart(self) -> None:
+        jr.start("agent/claude/first", LANE)
+        self.put("rerail--w3a", {"pr": 8, "state": "review"})
+        jr.start("agent/claude/second", LANE)
+        self.assertEqual(self.states(), {"rerail--w3a.pr8": ("review", 8), "rerail--w3a": ("running", 0)})
+        late = (jr.now() + timedelta(hours=1)).isoformat()
+        merged = {"number": 8, "state": "MERGED", "headRefName": "agent/claude/first", "body": "Lane: W3a of rerail"}
+        for facts in (merged, merged | {"createdAt": late}):
+            jr.from_github([facts])
+            self.assertEqual(self.states(), {"rerail--w3a.pr8": ("merged", 8), "rerail--w3a": ("running", 0)})
+        jr.from_github([merged | {"number": 7, "createdAt": late}])
+        self.assertEqual(self.states()["rerail--w3a"], ("running", 0), "a PR of the lane on another branch")
+
+    def test_ready_ends_no_other_worktrees_job_and_a_pr_keeps_its_record(self) -> None:
+        tree = self.tree(self.repo(), "topic", "agent/claude/topic")
+        self.ready(tree, 9, "Lane: W3a of rerail")
+        jr.start("agent/claude/other", LANE)
+        self.ready(tree, 9, "Lane: W3a of rerail")
+        self.assertEqual(self.states(), {"rerail--w3a.pr9": ("review", 9), "rerail--w3a": ("running", 0)})
+
+    def test_a_removed_worktree_ends_no_job_that_has_a_pr_by_now(self) -> None:
+        jr.start("agent/claude/topic", LANE)
+        self.put("rerail--w3a", {"pr": 8, "state": "review"})
+        jr.end("agent/claude/topic", "topic")
+        self.assertEqual(self.states(), {"rerail--w3a": ("review", 8)})
+
+    def test_two_runs_that_end_in_one_second_are_both_kept(self) -> None:
+        at = jr.now()
+        with mock.patch.object(jr, "now", return_value=at):
+            for branch in ("one", "two", "three"):
+                jr.start(branch, LANE)
+                self.merge("rerail--w3a")
+            jr.start("four", LANE)
+        self.assertEqual(sorted(j["branch"] for j in jr.read_all()[0]), ["four", "one", "three", "two"])
+
+    def test_a_late_start_of_an_ended_branch_writes_nothing(self) -> None:
+        jr.start("worktree-agent-x")
+        self.put("agent-x", {"project": "rerail", "lane": "W3a", "pr": 8})
+        self.merge("agent-x")
+        jr.start("worktree-agent-x", LANE, restart=False)
+        self.assertEqual(self.states(), {"agent-x": ("merged", 8)})
+
+    def test_blocked_marks_the_job_in_review_or_the_newer_run_beside_it(self) -> None:
+        tree = self.tree(self.repo(), "topic", "agent/claude/topic")
+        os.chdir(tree)
+        self.ready(tree, 9, "Lane: W3a of rerail")
+        jr.block("checks", "ci")
+        self.assertEqual((self.one()["pr"], self.one()["blocked_on"]["kind"]), (9, "ci"))
+        jr.block("", "ci")
+        jr.start("agent/claude/topic", LANE)
+        jr.block("a look", "owner")
+        self.assertEqual(
+            {j["id"]: bool(j["blocked_on"]) for j in jr.read_all()[0]}, {"rerail--w3a": True, "rerail--w3a.pr9": False}
+        )
+
+    def test_the_sync_asks_for_the_prs_updated_last(self) -> None:
+        jr.start("b")
+        with mock.patch.object(jr.subprocess, "run", return_value=mock.Mock(stdout="[]")) as run:
+            self.assertEqual(self.warnings(jr.sync), [])
+        self.assertIn("sort:updated-desc", run.call_args.args[0])
+
+    def test_wt_refuses_a_project_or_lane_that_is_no_plain_id(self) -> None:
+        main = self.repo()
+        os.chdir(main)
+        for number, (project, lane) in enumerate((("a b", "W1"), ("rerail", "W1;x"), ("rerail", ""))):
+            argv = ["wt", f"t{number}", "--project", project, "--lane", lane]
+            self.assertIn("plain ids", self.warnings(lambda a=argv: self.assertEqual(SHIP.main(a), 1))[0])
+        self.assertFalse((main / ".claude/worktrees").exists())
+        self.warnings(
+            lambda: self.assertEqual(
+                SHIP.main(["wt", "ok", "--project", "wiki/projects/rerail.md", "--lane", "W3a"]), 0
+            )
+        )
+        self.assertEqual((self.one()["project"], self.one()["lane"]), LANE)
 
     def test_land_wait_ends_the_job_merged_or_closed(self) -> None:
         for state, want in (("MERGED", "merged"), ("CLOSED", "closed")):
@@ -278,7 +398,13 @@ class Life(JobCase):
             "Lane W3a of rerail.",
         ):
             self.assertEqual(jr.lane_of(text), LANE, text)
-        for text in ("", "x\nLane W3a of the yard", "no Lane: W3a of rerail", "Lane: W3a"):
+        for text in (
+            "",
+            "x\nLane W3a of the yard",
+            "no Lane: W3a of rerail",
+            "Lane: W3a",
+            "Lane: W3a of rerail landed it.",
+        ):
             self.assertEqual(jr.lane_of(text), ("", ""), text)
 
 
@@ -334,6 +460,31 @@ class NothingStops(JobCase):
         with mock.patch.multiple(SHIP, **fakes), mock.patch.object(SHIP.ship_tests, "run_tests"):
             lines = self.warnings(lambda: SHIP.ship_steps(tree, args))
         self.assertEqual([ln.split(" (")[0] for ln in lines], ["warning: the job record was not written"])
+
+    def test_land_wait_wt_rm_and_the_sweep_go_on_whatever_the_record_raises(self) -> None:
+        main = self.repo()
+        for name in ("topic", "idle"):
+            self.tree(main, name, f"agent/claude/{name}")
+        os.chdir(main)
+        pr = {"number": 5, "state": "MERGED", "headRefName": "x", "body": "", "mergedAt": None}
+        fakes: dict = {"why_kept": lambda *args, **kw: "", "merged_at": lambda *args: "2026-12-01T00:00:00Z"}
+        merge: dict = {
+            "await_merge": mock.Mock(return_value=(pr, 0, "")),
+            "watch_main": mock.Mock(return_value=(5, {})),
+            "ship_rows": mock.Mock(),
+        }
+        with (
+            mock.patch.object(jr, "locked", side_effect=RuntimeError("anything")),
+            mock.patch.multiple(SHIP.ship_tidy, **fakes),
+            mock.patch.multiple(MERGE, **merge),
+        ):
+            for argv in (["rm", "topic"], ["sweep"]):
+                lines = self.warnings(lambda a=argv: self.assertEqual(SHIP.main(a), 0))
+                self.assertIn("warning: the job record was not written (RuntimeError: anything)", lines)
+            lines = self.warnings(lambda: MERGE.land_wait(self.root, 5))
+        self.assertIn("warning: the job record was not written (RuntimeError: anything)", lines)
+        merge["watch_main"].assert_called_once()
+        self.assertEqual(list((main / ".claude/worktrees").iterdir()), [])
 
     def test_the_command_warns_and_exits_0(self) -> None:
         argv = ["start", "--project", "p", "--lane", "L", "--what", "w", "--where", "windows"]

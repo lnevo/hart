@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import fcntl
 import functools
+import hashlib
 import json
 import os
 import re
@@ -13,7 +14,8 @@ import subprocess
 import sys
 import time
 from collections import Counter
-from collections.abc import Callable, Collection, Iterable
+from collections.abc import Callable, Collection, Iterable, Iterator
+from contextlib import contextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, NamedTuple, ParamSpec
@@ -54,8 +56,12 @@ PR_OPEN_TO_MERGE_MINUTES = {
 }
 DOCS, SITE, RAILROAD = ("docs/", "wiki/", "archive/"), ("www/",), ("jmri/", "cats/", "ops/")
 NAME = r"([A-Za-z0-9][\w-]*(?:\.[\w-]+)*)"
-LANE_LINE = re.compile(rf"(?:\A\s*Lane:?|^[ \t]*Lane:)[ \t]+{NAME}[ \t]+of[ \t]+(?:wiki/projects/)?([\w-]+)", re.M)
-GH_LIST = ("gh", "pr", "list", "--state", "all", "--limit", "100", "--json")
+# why: the line holds nothing else, so prose such as "Lane: W2 of rerail landed" names no lane
+LANE_LINE = re.compile(
+    rf"(?:\A\s*Lane:?|^[ \t]*Lane:)[ \t]+{NAME}[ \t]+of[ \t]+(?:wiki/projects/)?([\w-]+)(?:\.md)?\.?[ \t\r]*$", re.M
+)
+# why: an old PR that ends today is among the last updated, not among the last opened
+GH_LIST = ("gh", "pr", "list", "--state", "all", "--search", "sort:updated-desc", "--limit", "100", "--json")
 GH_FIELDS = "number,state,headRefName,body,createdAt,mergedAt,closedAt,additions,deletions"
 
 
@@ -77,7 +83,9 @@ def quiet(fn: Callable[P, None]) -> Callable[P, None]:
     def safe(*args: P.args, **kwargs: P.kwargs) -> None:
         try:
             fn(*args, **kwargs)
-        except (OSError, ValueError, LookupError, TypeError, AttributeError, subprocess.SubprocessError) as exc:
+        except JobError:
+            raise
+        except Exception as exc:  # noqa: BLE001  # why: a record never stops the command that ships or tidies
             text = " ".join(str(exc).split())[:200]
             print(f"warning: the job record was not written ({type(exc).__name__}: {text})", file=sys.stderr)
 
@@ -102,16 +110,28 @@ def link(branch: str) -> str:
 
 
 def job_id(project: str, lane: str, branch: str) -> str:
-    name = f"{project}--{lane}" if project and lane else link(branch)
-    ident = re.sub(r"[^a-z0-9._-]+", "-", name.lower()).strip(".-")[:120]
+    parts = [project, lane] if project and lane else [link(branch)]
+    name = "--".join(parts).lower()
+    ident = re.sub(r"[^a-z0-9._-]+", "-", name).strip(".-")
     if not ident:
         raise ValueError("a job needs a project and lane, or a branch")
+    if ident != name or len(ident) > 120 or any("--" in part for part in parts):
+        # why: a/b and a-b, or a branch a--b and the lane b of a, are different jobs
+        ident = f"{ident[:100]}-{hashlib.sha256(chr(0).join(parts).lower().encode()).hexdigest()[:8]}"
     return ident
 
 
 def lane_of(text: str) -> tuple[str, str]:
     found = LANE_LINE.search(text or "")
     return (found.group(2), found.group(1)) if found else ("", "")
+
+
+def plain_lane(project: str, lane: str) -> tuple[str, str]:
+    """The project and lane someone typed, as a Lane line gives them; both empty is fine for make wt."""
+    got = lane_of(f"Lane: {lane} of {project}")
+    if (project or lane) and got != (project.removeprefix("wiki/projects/").removesuffix(".md"), lane):
+        raise JobError(f"PROJECT and LANE are plain ids, not {project!r} and {lane!r}")
+    return got
 
 
 def usual(kind: str, size: int) -> timedelta:
@@ -135,6 +155,8 @@ def read(path: Path) -> Job:
         raise ValueError("not a job record")
     if wrong := [k for k, v in BLANK.items() if k in job and type(job[k]) is not type(v)]:
         raise ValueError(f"not a job record: bad {', '.join(wrong)}")
+    if job.get("blocked_on") and job["blocked_on"].get("kind") not in BLOCKS:
+        raise ValueError("not a job record: bad blocked_on")
     for key in ("started", "due", "updated"):
         local(job.get(key, ""))
     return BLANK | job
@@ -142,12 +164,12 @@ def read(path: Path) -> Job:
 
 def read_all() -> tuple[list[Job], list[str]]:
     jobs, bad = [], []
-    for path in sorted(folder().glob("*.json")):
+    for path in sorted(p for p in folder().glob("*.json") if p.is_file()):
         try:
             jobs.append(read(path))
         except FileNotFoundError:
             continue
-        except (OSError, ValueError) as exc:
+        except (OSError, ValueError, RecursionError) as exc:
             bad.append(f"{path.name}: {exc}")
     return jobs, bad
 
@@ -159,39 +181,52 @@ def write(job: Job) -> None:
     os.replace(tmp, path)
 
 
-def change(ident: str, edit: Callable[[Job | None], Job | None]) -> None:
+@contextmanager
+def locked() -> Iterator[None]:
+    """The one lock of the folder: which record a job has is looked up and written inside it. Slow work stays outside."""
     folder().mkdir(parents=True, exist_ok=True)
-    path, until = folder() / f"{ident}.json", time.monotonic() + LOCK_WAIT
-    with open(folder() / f".{ident}.lock", "w") as lock:
+    until = time.monotonic() + LOCK_WAIT
+    with open(folder() / ".lock", "w") as lock:
         while True:
             try:
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
                 break
             except BlockingIOError as exc:
                 if time.monotonic() > until:
-                    raise TimeoutError(f"{ident} stayed locked for {LOCK_WAIT:.0f} s") from exc
+                    raise TimeoutError(f"the job records stayed locked for {LOCK_WAIT:.0f} s") from exc
                 time.sleep(0.02)
-        try:
-            old = read(path)
-        except FileNotFoundError:
-            old = None
-        except ValueError:
-            os.replace(path, path.with_suffix(".bad"))
-            old = None
-        new = edit(old)
-        if new is None and old is not None:
-            path.unlink()
-        elif new is not None and new != old:
-            write(new | {"updated": now().isoformat()})
+        yield
 
 
-def fresh(ident: str, old: Job | None) -> Job:
-    """The open record to change: `old`, or a new one after an ended `old` is kept under its end time."""
-    if old and old["state"] in OPEN:
+def load(ident: str) -> Job | None:
+    path = folder() / f"{ident}.json"
+    if not path.is_file():
+        return None
+    try:
+        return read(path)
+    except (ValueError, RecursionError):
+        os.replace(path, path.with_suffix(".bad"))
+        return None
+
+
+def save(job: Job) -> None:
+    if job != load(job["id"]):
+        write(job | {"updated": now().isoformat()})
+
+
+def fresh(ident: str) -> Job:
+    """The open record `ident` to change, or a new one. An ended record, or one that holds a PR, is kept beside it."""
+    old = load(ident)
+    if old and old["state"] in OPEN and not old["pr"]:
         return old
     if old:
-        digits = re.sub(r"\D", "", old["ended"] or old["updated"])
-        write(old | {"id": f"{ident}.{digits[:14]}"})
+        ended = re.sub(r"\D", "", old["ended"] or old["updated"])[:14]
+        name = f"{ident}.{ended}" if old["state"] in ENDED else f"{ident}.pr{old['pr']}"
+        kept, n = old | {"id": name}, 1
+        while load(kept["id"]) not in (None, kept):
+            n += 1
+            kept["id"] = f"{name}-{n}"
+        write(kept)
     began = now()
     due = (began + usual("", 0)).isoformat()
     return BLANK | {"id": ident, "state": "running", "started": began.isoformat(), "due": due}
@@ -200,12 +235,12 @@ def fresh(ident: str, old: Job | None) -> Job:
 def matching(
     jobs: list[Job], *, pr: int = 0, branches: Iterable[str] = (), lane: tuple[str, str] = ("", "")
 ) -> list[Job]:
-    """The open jobs of this PR, then of this project and lane, then of these branches or worktree folders."""
+    """The open job of this PR, then those without a PR: of this project and lane, then of these branches or folders."""
     links, key = {link(b) for b in branches if b}, tuple(x.lower() for x in lane)
     tests: tuple[Callable[[Job], bool], ...] = (
         lambda j: bool(pr) and j["pr"] == pr,
-        lambda j: all(key) and (j["project"].lower(), j["lane"].lower()) == key,
-        lambda j: bool(j["branch"]) and link(j["branch"]) in links,
+        lambda j: not j["pr"] and all(key) and (j["project"].lower(), j["lane"].lower()) == key,
+        lambda j: not j["pr"] and bool(j["branch"]) and link(j["branch"]) in links,
     )
     found: list[Job] = []
     for test in tests:
@@ -234,67 +269,64 @@ def start(
     restart: bool = True,
 ) -> None:
     """A job is launched, or launched again. restart=False: the news is late, so an ended job stays ended."""
-    hits = matching(read_all()[0], branches=[branch], lane=lane)
-    ident = hits[0]["id"] if hits else job_id(*lane, branch)
-
-    def edit(old: Job | None) -> Job:
-        if old and not restart and (old["pr"] or old["state"] in ENDED):
-            return old
-        job = filled(fresh(ident, old), project=lane[0], lane=lane[1], title=" ".join(title.split()))
-        who_now = job["who"] | (own_who() if who is None else who)
-        return job | {"who": who_now, "branch": branch or job["branch"], "state": "running", "blocked_on": {}}
-
-    change(ident, edit)
+    who_now = own_who() if who is None else who
+    with locked():
+        jobs = read_all()[0]
+        same = [j for j in jobs if branch and link(j["branch"]) == link(branch)]
+        if not restart and any(j["pr"] or j["state"] in ENDED for j in same):
+            return
+        hits = matching(jobs, branches=[branch], lane=lane)
+        job = hits[0] if hits else fresh(job_id(*lane, branch))
+        job = filled(job, project=lane[0], lane=lane[1], title=" ".join(title.split()))
+        new = {"who": job["who"] | who_now, "branch": branch or job["branch"], "state": "running", "blocked_on": {}}
+        save(job | new)
 
 
 @quiet
 def ready(repo: Path, pr: Shipped) -> None:
     """make ready pushed: the job has a PR and is in review."""
     number, branch, title, body, base, paths = pr
-    lane, jobs = lane_of(body), read_all()[0]
-    hits = [j for j in matching(jobs, pr=number, branches=[branch, repo.name], lane=lane) if j["pr"] in (0, number)]
-    ident = hits[0]["id"] if hits else job_id(*lane, branch)
-    if not hits and any(j["id"] == ident and j["state"] in OPEN for j in jobs):
-        ident = job_id("", "", branch)  # why: another open PR of the same lane holds that record
+    lane, links = lane_of(body), {link(branch), link(repo.name)}
     rows = [r.split("\t") for r in git(repo, "diff", "--numstat", base, "HEAD").splitlines()]
-    size, kind = sum(int(n) for r in rows for n in r[:2] if n.isdigit()), kind_of(paths)
-
-    def edit(old: Job | None) -> Job:
-        job = filled(fresh(ident, old), project=lane[0], lane=lane[1], title=title)
+    size, kind, who = sum(int(n) for r in rows for n in r[:2] if n.isdigit()), kind_of(paths), own_who()
+    with locked():
+        hits = matching(read_all()[0], pr=number, branches=links, lane=lane)
+        job = filled(hits[0] if hits else fresh(job_id(*lane, branch)), project=lane[0], lane=lane[1], title=title)
+        # why: a second record of this worktree is the same job; one of the lane in another worktree is not
+        double = [j for j in hits[1:] if link(j["branch"]) in links]
         due = job["due"] if job["pr"] else (now() + usual(kind, size)).isoformat()
-        began = min([job["started"], *(j["started"] for j in hits)], key=local)
+        began = min([job["started"], *(j["started"] for j in double)], key=local)
         new = {"pr": number, "branch": branch, "state": "review", "kind": kind, "size": size, "due": due}
-        return job | new | {"who": own_who() | job["who"], "started": began, "blocked_on": {}}
-
-    change(ident, edit)
-    for other in hits[1:]:
-        if not other["lane"]:
-            change(other["id"], lambda old: None)
+        save(job | new | {"who": who | job["who"], "started": began, "blocked_on": {}})
+        for other in double:
+            (folder() / f"{other['id']}.json").unlink()
 
 
 @quiet
 def end(*branches: str) -> None:
     """The worktree of this branch or folder is gone. A job with a PR goes on: GitHub says when that ends."""
-    for job in matching(read_all()[0], branches=branches):
-        if not job["pr"]:
-            change(job["id"], functools.partial(finish, state="ended", when=now()))
+    with locked():
+        for job in matching(read_all()[0], branches=branches):
+            save(finish(job, "ended", now()))
 
 
-def finish(old: Job | None, *, state: str, when: datetime) -> Job | None:
-    if old is None or old["state"] in ENDED:
-        return old
-    return old | {"state": state, "ended": when.isoformat(), "blocked_on": {}}
+def finish(job: Job, state: str, when: datetime) -> Job:
+    return job | {"state": state, "ended": when.isoformat(), "blocked_on": {}}
 
 
-def pr_of(job: Job, prs: list[Job]) -> Job | None:
+def pr_of(job: Job, prs: list[Job], held: Collection[int]) -> Job | None:
+    """The job's PR by its number. A job without one takes a PR opened after its start that no record holds: that of
+    its branch, or of its lane while it has no branch."""
+
     def same(p: Job) -> bool:
         if job["pr"]:
             return bool(p["number"] == job["pr"])
-        if p.get("createdAt") and local(p["createdAt"]) < local(job["started"]):
+        if p["number"] in held or not p.get("createdAt") or local(p["createdAt"]) < local(job["started"]):
             return False
+        if job["branch"]:
+            return link(p["headRefName"]) == link(job["branch"])
         lane = tuple(x.lower() for x in lane_of(p.get("body") or ""))
-        ours = (job["project"].lower(), job["lane"].lower())
-        return (all(ours) and lane == ours) or (bool(job["branch"]) and link(p["headRefName"]) == link(job["branch"]))
+        return all(lane) and lane == (job["project"].lower(), job["lane"].lower())
 
     return max((p for p in prs if same(p)), key=lambda p: p["number"], default=None)
 
@@ -302,24 +334,21 @@ def pr_of(job: Job, prs: list[Job]) -> Job | None:
 @quiet
 def from_github(prs: list[Job]) -> None:
     """Fill each open job's PR, and its merged or closed end, from GitHub's facts."""
-    for job in read_all()[0]:
-        if job["state"] not in OPEN or not (pr := pr_of(job, prs)):
-            continue
-
-        def edit(old: Job | None, pr: Job = pr) -> Job | None:
-            if old is None or old["state"] in ENDED:
-                return old
-            size = old["size"] or pr.get("additions", 0) + pr.get("deletions", 0)
-            new = old | {"pr": pr["number"], "branch": old["branch"] or pr["headRefName"], "size": size}
-            if not old["pr"]:
-                opened = local(pr["createdAt"]) if pr.get("createdAt") else now()
-                new |= {"state": "review", "due": (opened + usual(old["kind"], size)).isoformat()}
-            if pr["state"] not in ("MERGED", "CLOSED"):
-                return new
-            at = pr.get("mergedAt") or pr.get("closedAt")
-            return finish(new, state=pr["state"].lower(), when=local(at) if at else now())
-
-        change(job["id"], edit)
+    with locked():
+        jobs = read_all()[0]
+        held = {j["pr"] for j in jobs}
+        for job in jobs:
+            if job["state"] not in OPEN or not (pr := pr_of(job, prs, held)):
+                continue
+            held.add(pr["number"])
+            size = job["size"] or pr.get("additions", 0) + pr.get("deletions", 0)
+            new = job | {"pr": pr["number"], "branch": job["branch"] or pr["headRefName"], "size": size}
+            if not job["pr"]:
+                new |= {"state": "review", "due": (local(pr["createdAt"]) + usual(job["kind"], size)).isoformat()}
+            if pr["state"] in ("MERGED", "CLOSED"):
+                at = pr.get("mergedAt") or pr.get("closedAt")
+                new = finish(new, pr["state"].lower(), local(at) if at else now())
+            save(new)
 
 
 @quiet
@@ -376,10 +405,13 @@ def here() -> tuple[str, str]:
 @quiet
 def block(why: str, kind: str) -> None:
     branch, name = here()
-    hits = matching(read_all()[0], branches=[branch, name])
-    ident = hits[0]["id"] if hits else job_id("", "", branch)
     reason = {"why": " ".join(why.split()), "kind": kind} if why.strip() else {}
-    change(ident, lambda old: filled(fresh(ident, old), branch=branch) | {"blocked_on": reason})
+    with locked():
+        links = {link(branch), link(name)}
+        hits = [j for j in read_all()[0] if j["state"] in OPEN and link(j["branch"]) in links]
+        # why: a job in review is the usual one to be blocked; beside a newer run of its lane, the newer run is meant
+        job = min(hits, key=lambda j: bool(j["pr"])) if hits else fresh(job_id("", "", branch))
+        save(filled(job, branch=branch) | {"blocked_on": reason})
 
 
 def show() -> None:
@@ -410,9 +442,7 @@ def main(argv: list[str] | None = None) -> int:
     args = top.parse_args(argv)
     try:
         if args.cmd == "start":
-            lane = lane_of(f"Lane: {args.lane} of {args.project}")
-            if lane != (args.project.removeprefix("wiki/projects/"), args.lane):
-                raise JobError(f"PROJECT and LANE are plain ids, not {args.project!r} and {args.lane!r}")
+            lane = plain_lane(args.project, args.lane)
             branch = "" if args.where else here()[0]
             who = {"agent": args.where} if args.where else None
             start(branch, lane, args.what, who)
