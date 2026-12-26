@@ -114,17 +114,14 @@ class CheckShGuardsTest(unittest.TestCase):
     def headings(done: subprocess.CompletedProcess) -> list[str]:
         return [line.split(" (")[0] for line in done.stdout.splitlines() if line.startswith("--- ")]
 
-    def test_the_guards_run_first_and_a_notice_guard_that_exits_1_does_not_stop_the_jobs(self) -> None:
-        # why: owner 12-20 Q5; the ratchets print their findings and never stop the run
-        done = self.run_check(FAIL_GUARDS="rulings", STUB_NOTICES="rulings\n")
+    def test_the_guards_run_first_and_every_one_passes_before_the_jobs(self) -> None:
+        done = self.run_check()
         self.assertEqual(0, done.returncode, done.stdout + done.stderr)
-        guards = ["--- rulings NOTICE" if n == "rulings" else f"--- {n}" for n in NAMES]
-        self.assertEqual([*guards, "--- panels-tables", "--- one"], self.headings(done))
-        self.assertIn("notices (do not block): rulings", done.stdout)
+        self.assertEqual([*(f"--- {n}" for n in NAMES), "--- panels-tables", "--- one"], self.headings(done))
         self.assertEqual("ALL PASSED", done.stdout.splitlines()[-1])
 
-    def test_a_failed_guard_not_listed_as_a_notice_stops_the_run_before_any_job_after_every_guard_ran(self) -> None:
-        done = self.run_check(FAIL_GUARDS="ruff", STUB_NOTICES="rulings")
+    def test_a_failed_guard_stops_the_run_before_any_job_after_every_guard_ran(self) -> None:
+        done = self.run_check(FAIL_GUARDS="ruff")
         self.assertEqual(1, done.returncode, done.stdout + done.stderr)
         self.assertIn("--- ruff FAILED (", done.stdout)
         self.assertIn("guards FAILED: ruff", done.stdout)
@@ -133,8 +130,8 @@ class CheckShGuardsTest(unittest.TestCase):
         self.assertTrue(done.stdout.splitlines()[-1].startswith("FAILED"))
         self.assertEqual(len(NAMES), done.stdout.count("\nguard "))
 
-    def test_a_notice_guard_that_crashes_or_exits_2_still_fails(self) -> None:
-        # why: a guard fails closed; only a ratchet's own exit 1 is a notice
+    def test_a_guard_that_crashes_or_exits_2_fails(self) -> None:
+        # why: a guard fails closed
         # why: KILL_GUARDS kills run_guard's subshell, so no rc is written (#2958 round-2 review)
         for env in (
             {"CRASH_GUARDS": "rulings"},
@@ -143,24 +140,22 @@ class CheckShGuardsTest(unittest.TestCase):
             {"KILL_GUARDS": "rulings"},
         ):
             with self.subTest(env=env):
-                done = self.run_guards(STUB_NOTICES="rulings", CHECK_ONLY="^rulings$", **env)
+                done = self.run_guards(CHECK_ONLY="^rulings$", **env)
                 self.assertEqual(1, done.returncode, done.stdout + done.stderr)
                 self.assertIn("--- rulings FAILED (", done.stdout)
 
-    def test_in_github_a_notice_is_a_warning_outside_the_stopped_log(self) -> None:
-        done = self.run_guards(
-            FAIL_GUARDS="rulings", NOTICE_LINES="ruff", STUB_NOTICES="rulings", GITHUB_ACTIONS="true", CI="true"
-        )
+    def test_in_github_a_notice_line_of_a_passing_guard_is_a_warning_outside_the_stopped_log(self) -> None:
+        done = self.run_guards(NOTICE_LINES="ruff", GITHUB_ACTIONS="true", CI="true")
         self.assertEqual(0, done.returncode, done.stdout + done.stderr)
         lines = done.stdout.splitlines()
-        self.assertIn("::warning title=rulings (notice, does not block)::guard rulings", lines)
-        self.assertIn("::warning title=ruff (notice, does not block)::NOTICE: rose in ruff", lines)
+        warning = "::warning title=ruff (notice, does not block)::NOTICE: rose in ruff"
+        self.assertIn(warning, lines)
         self.assertNotIn("::warning title=ruff (notice, does not block)::guard ruff", lines)
+        self.assertNotIn("::warning title=rulings (notice, does not block)::guard rulings", lines)
         resumed = [
             i for i, line in enumerate(lines) if line.startswith("::") and line.endswith("::") and "stop" not in line
         ]
-        first = lines.index("::warning title=rulings (notice, does not block)::guard rulings")
-        self.assertTrue(any(i < first for i in resumed), "the warning comes after the log's resume line")
+        self.assertTrue(any(i < lines.index(warning) for i in resumed), "the warning comes after the log's resume line")
 
     def test_a_guard_line_naming_python3_runs_on_py(self) -> None:
         with tempfile.TemporaryDirectory() as d:
@@ -186,16 +181,14 @@ class CheckShGuardsTest(unittest.TestCase):
         self.assertEqual(0, done.returncode, done.stdout + done.stderr)
         self.assertEqual(["--- panels-tables", "--- one"], self.headings(done))
 
-    def test_pool_queues_the_guards_as_jobs_behind_the_panels_jobs_and_a_notice_is_no_failure(self) -> None:
+    def test_pool_queues_the_guards_as_jobs_behind_the_panels_jobs(self) -> None:
         done = self.run_check(
             CHECK_GUARDS="pool",
             FAIL_GUARDS="rulings ruff",
-            STUB_NOTICES="rulings",
             CHECK_ONLY="^(rulings|ruff|one|panels-tables)$",
         )
         self.assertEqual(1, done.returncode, done.stdout + done.stderr)
-        self.assertEqual(["--- panels-tables", "--- ruff FAILED", "--- rulings NOTICE", "--- one"], self.headings(done))
-        self.assertNotIn("EARLY FAILURE: rulings", done.stdout)
+        self.assertEqual(["--- panels-tables", "--- ruff FAILED", "--- rulings FAILED", "--- one"], self.headings(done))
         self.assertNotIn("guards FAILED", done.stdout)
 
     def test_an_unknown_mode_stops_the_run(self) -> None:

@@ -1,6 +1,6 @@
-# Rebuild generated panels, desks, docs and site data; the signal twin.
+# Rebuild generated panels, desks and site data; the signal twin.
 # The top-level Makefile includes this file and holds the shared variables (PY, sh_arg, ready_arg).
-.PHONY: panels desks panelpro-test docs-index site-data publications submodules
+.PHONY: panels desks panelpro-test site-data publications submodules
 
 panels:  ## Rebuild every panel drawn from the schematic, in order (CHECK=1 only checks, on Windows when the Mac is busy, as make test); holds a heavy slot; BG=1 runs it in the background (make panels-wait for the result)
 	$(PY) factory/pipeline/panels_job.py $(if $(filter 1 yes true,$(value BG)),start,run) $(if $(filter 1 yes true,$(value CHECK)),--check)
@@ -30,9 +30,6 @@ twin:  ## The signal twin's scenario run, by hand only (a twin PanelPro window o
 sml-snapshot:  ## Store a twin run's resolved SML in jmri/layouts/hart/data/schematic/sml_resolved.json, the LCOS mast sheets' source: make sml-snapshot RUN=.cache/hart/twin/<date-time>
 	@test -n $(call sh_arg,RUN) || { echo 'make sml-snapshot: set RUN=<twin run folder>' >&2; exit 2; }
 	@$(PY) docs/wiring/scripts/sml_snapshot.py extract $(call sh_arg,RUN)
-
-docs-index:  ## Rebuild docs/INDEX.md
-	$(PY) factory/repo/build_docs_index.py
 
 site-data:  ## Build every file the site build makes instead of committing (ADR-036) for the local preview: the generated JSON and the build-times feed in www/ (serve_portal.py does it at start)
 	$(PY) www/scripts/site_views.py

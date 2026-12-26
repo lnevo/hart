@@ -15,6 +15,7 @@ DAILY_CEILING = 25.0  # why: unused credit is lost at renewal, so the spend may 
 RESERVE = 15.0
 RESERVE_UNTIL = "2027-01-20T12:00"
 USE_ALL_BY = "2027-01-20T19:00"
+UNKNOWN_CAP = 50.0  # why: a job whose budget cannot be read counts at the most a job may be given
 
 
 @dataclass(frozen=True)
@@ -63,12 +64,16 @@ def save_balance(path: Path, reading: Reading) -> None:
     tmp.replace(path)
 
 
+def cost(end: launch_log.End) -> float:
+    return next((c for c in (end.cost, end.cap) if c is not None), UNKNOWN_CAP)
+
+
 def daily(launches: list[launch_log.Launch | launch_log.End], now: datetime, reading: Reading) -> Daily:
     # why: today's real spend (local calendar day) against the daily ceiling, the reserve held until RESERVE_UNTIL
     day_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
-    api = [e for e in launches if isinstance(e, launch_log.End) and e.pool == "api" and e.cost is not None]
-    today = sum(e.cost for e in api if e.at >= day_start)
-    left = reading.balance - sum(e.cost for e in api if e.at >= reading.at)
+    api = [e for e in launches if isinstance(e, launch_log.End) and e.pool == "api"]
+    today = sum(cost(e) for e in api if e.at >= day_start)
+    left = reading.balance - sum(cost(e) for e in api if e.at >= reading.at)
     # why: the reading already holds today's spend before it, so left + today is the balance at midnight
     at_midnight = left + today
     reserve = RESERVE if now < _at(RESERVE_UNTIL, now) else 0.0
