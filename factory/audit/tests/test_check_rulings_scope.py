@@ -88,6 +88,11 @@ class ScopeDrift(Repo):
         self.assertIn("R1: scope glob docs/only.md matches no tracked file", found)
         self.assertEqual([], warned)
 
+    def test_other_line_endings_are_no_edit_of_the_registry(self) -> None:
+        path = self.root / CR.REGISTRY
+        path.write_bytes(path.read_bytes().replace(b"\n", b"\r\n"))
+        self.assertEqual(([], ["R1: scope glob docs/only.md matches no tracked file"]), CR.report(self.root, self.base))
+
     def test_main_prints_the_warning_and_passes(self) -> None:
         out = io.StringIO()
         with (

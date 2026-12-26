@@ -215,16 +215,25 @@ class Archive(Repo):
         self.write(CR.REGISTRY, row())
         self.write(CR.ARCHIVE, gone() + gone("R1"))
         self.assertEqual(self.problems(), ["R1: used more than once"])
+        self.write(CR.ARCHIVE, gone() + gone())
+        self.assertEqual(self.problems(), ["R90: used more than once"])
 
     def test_an_archived_row_never_changes_or_goes(self) -> None:
         for text, want in (
             (gone(text="A new text."), "changed in"),
             (gone(why="merged into R1"), "changed in"),
+            (gone().replace("2026-12-01", "2026-12-02"), "changed in"),
+            (gone().replace("2026-12-04", "2026-12-05"), "changed in"),
             (gone("R91"), "removed from"),
         ):
             with self.subTest(text=text):
                 self.write(CR.ARCHIVE, text)
                 self.assertEqual(self.problems(), [f"withdrawn R90: {want} {CR.ARCHIVE}"])
+
+    def test_a_row_that_moves_in_does_not_cover_one_that_goes(self) -> None:
+        self.write(CR.REGISTRY, row("R2"))
+        self.write(CR.ARCHIVE, gone("R1"))
+        self.assertEqual(self.problems(), [f"withdrawn R90: removed from {CR.ARCHIVE}"])
 
     def test_an_archived_rule_does_not_come_back(self) -> None:
         self.write(CR.REGISTRY, row() + row("R90"))

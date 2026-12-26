@@ -245,8 +245,9 @@ def report(root: Path, base: str) -> tuple[list[str], list[str]]:
     out += [p for row in rows for p in scope_shape(row)]
     # why: a PR that deletes or moves files can empty a scope glob; only a PR that edits the registry must fix it
     found = scopes(rows, Tracked(root))
-    warned = [] if old_data != data else found
-    out += found if old_data != data else []
+    edited = (old_data or b"").splitlines() != data.splitlines()
+    warned = [] if edited else found
+    out += found if edited else []
     return out, warned
 
 
