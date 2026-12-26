@@ -26,6 +26,7 @@ hartlib.root.use("factory/repo")
 import job_record as jr  # noqa: E402
 
 _spec = importlib.util.spec_from_file_location("hart_ship_for_jobs", ROOT / "factory/ship.py")
+assert _spec and _spec.loader
 SHIP = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(SHIP)
 MERGE = SHIP.ship_merge
@@ -62,6 +63,9 @@ class JobCase(unittest.TestCase):
         self.addCleanup(os.chdir, os.getcwd())
         (self.root / "sessions").mkdir()
         (self.root / "sessions/77.json").write_text(json.dumps({"pid": 77, "sessionId": "s-1", "name": "lead"}))
+
+    def put(self, ident: str, values: dict) -> None:
+        jr.change(ident, lambda job: (job or {}) | values)
 
     def merge(self, ident: str) -> None:
         jr.change(ident, functools.partial(jr.finish, state="merged", when=jr.now()))
@@ -122,7 +126,7 @@ class Store(JobCase):
         kill = "os.replace = lambda *a: os.kill(os.getpid(), 9)\njr.change('rerail--w3a', lambda j: j | {'size': 5})"
         self.assertEqual(subprocess.run([sys.executable, "-c", PRELUDE + kill]).returncode, -9)
         self.assertEqual((self.jobs / "rerail--w3a.json").read_bytes(), old)
-        jr.change("rerail--w3a", lambda j: j | {"size": 6})
+        self.put("rerail--w3a", {"size": 6})
         self.assertEqual(self.one()["size"], 6)
 
     def test_bad_files_are_skipped_and_named_and_a_writer_puts_one_aside(self) -> None:
@@ -155,7 +159,7 @@ class Life(JobCase):
         self.assertEqual((job["id"], job["title"], job["state"]), ("rerail--w3a", "one record", "running"))
         self.assertEqual(job["who"], {"session": "s-1", "name": "lead"})
         self.assertEqual(jr.local(job["due"]) - jr.local(job["started"]), timedelta(minutes=10))
-        jr.change(job["id"], lambda j: j | {"started": "2026-12-01T00:00:00-05:00"})
+        self.put(job["id"], {"started": "2026-12-01T00:00:00-05:00"})
         jr.start("worktree-agent-x", LANE, "other", {"agent": "fixer"})
         again = self.one()
         self.assertEqual((again["title"], again["started"][:10]), ("one record", "2026-12-01"))
@@ -190,7 +194,7 @@ class Life(JobCase):
         for state, want in (("MERGED", "merged"), ("CLOSED", "closed")):
             with self.subTest(state=state):
                 jr.start("agent/claude/topic", ("p", want))
-                jr.change(f"p--{want}", lambda j: j | {"pr": 5})
+                self.put(f"p--{want}", {"pr": 5})
                 pr = {"number": 5, "state": state, "headRefName": "agent/claude/topic", "body": "", "mergedAt": None}
                 with (
                     mock.patch.object(MERGE, "await_merge", return_value=(pr, int(state == "CLOSED"), "why")),
@@ -205,9 +209,9 @@ class Life(JobCase):
         for name in ("topic", "idle", "kept", "shipped"):
             self.tree(main, name, f"agent/claude/{name}")
             jr.start(f"agent/claude/{name}")
-        jr.change("shipped", lambda j: j | {"pr": 4})
+        self.put("shipped", {"pr": 4})
         os.chdir(main)
-        fakes = {
+        fakes: dict = {
             "why_kept": lambda main, tree, *args, **kw: "a process uses it" if tree.path.name == "kept" else "",
             "merged_at": lambda main, tree, fetch: "2026-12-01T00:00:00Z",
         }
@@ -222,7 +226,7 @@ class Life(JobCase):
         jr.start("agent/claude/topic", LANE)
         self.merge("rerail--w3a")
         jr.start("agent/claude/again", LANE)
-        states = {j["id"].partition(".")[0]: [] for j in jr.read_all()[0]}
+        states: dict = {j["id"].partition(".")[0]: [] for j in jr.read_all()[0]}
         for j in jr.read_all()[0]:
             states[j["id"].partition(".")[0]].append((j["state"], j["branch"]))
         want = [("merged", "agent/claude/topic"), ("running", "agent/claude/again")]

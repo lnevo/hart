@@ -16,7 +16,7 @@ from collections import Counter
 from collections.abc import Callable, Collection, Iterable
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Any, NamedTuple
+from typing import Any, NamedTuple, ParamSpec
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -28,6 +28,7 @@ hartlib.root.use("factory/agent")
 import session_registry  # noqa: E402
 
 Job = dict[str, Any]
+P = ParamSpec("P")
 BLANK: Job = {
     **dict.fromkeys(("id", "project", "lane", "title"), ""),
     "who": {},
@@ -71,15 +72,14 @@ class Shipped(NamedTuple):
     paths: Collection[str]
 
 
-def quiet(fn):
+def quiet(fn: Callable[P, None]) -> Callable[P, None]:
     @functools.wraps(fn)
-    def safe(*args, **kwargs):
+    def safe(*args: P.args, **kwargs: P.kwargs) -> None:
         try:
-            return fn(*args, **kwargs)
+            fn(*args, **kwargs)
         except (OSError, ValueError, LookupError, TypeError, AttributeError, subprocess.SubprocessError) as exc:
             text = " ".join(str(exc).split())[:200]
             print(f"warning: the job record was not written ({type(exc).__name__}: {text})", file=sys.stderr)
-            return None
 
     return safe
 
@@ -197,16 +197,20 @@ def fresh(ident: str, old: Job | None) -> Job:
     return BLANK | {"id": ident, "state": "running", "started": began.isoformat(), "due": due}
 
 
-def matching(jobs: list[Job], *, pr: int = 0, branches: Iterable[str] = (), lane: tuple[str, str] = ("", "")) -> list:
+def matching(
+    jobs: list[Job], *, pr: int = 0, branches: Iterable[str] = (), lane: tuple[str, str] = ("", "")
+) -> list[Job]:
     """The open jobs of this PR, then of this project and lane, then of these branches or worktree folders."""
     links, key = {link(b) for b in branches if b}, tuple(x.lower() for x in lane)
-    tests = (
+    tests: tuple[Callable[[Job], bool], ...] = (
         lambda j: bool(pr) and j["pr"] == pr,
         lambda j: all(key) and (j["project"].lower(), j["lane"].lower()) == key,
         lambda j: bool(j["branch"]) and link(j["branch"]) in links,
     )
-    ranked = [(next((n for n, t in enumerate(tests) if t(j)), None), j) for j in jobs if j["state"] in OPEN]
-    return [j for rank, j in sorted((r for r in ranked if r[0] is not None), key=lambda r: r[0])]
+    found: list[Job] = []
+    for test in tests:
+        found += [j for j in jobs if j["state"] in OPEN and j not in found and test(j)]
+    return found
 
 
 def own_who() -> dict[str, str]:
@@ -223,7 +227,11 @@ def filled(job: Job, **values: str) -> Job:
 
 @quiet
 def start(
-    branch: str, lane: tuple[str, str] = ("", ""), title: str = "", who: dict | None = None, restart: bool = True
+    branch: str,
+    lane: tuple[str, str] = ("", ""),
+    title: str = "",
+    who: dict[str, str] | None = None,
+    restart: bool = True,
 ) -> None:
     """A job is launched, or launched again. restart=False: the news is late, so an ended job stays ended."""
     hits = matching(read_all()[0], branches=[branch], lane=lane)
@@ -278,10 +286,10 @@ def finish(old: Job | None, *, state: str, when: datetime) -> Job | None:
     return old | {"state": state, "ended": when.isoformat(), "blocked_on": {}}
 
 
-def pr_of(job: Job, prs: list[dict]) -> dict | None:
-    def same(p: dict) -> bool:
+def pr_of(job: Job, prs: list[Job]) -> Job | None:
+    def same(p: Job) -> bool:
         if job["pr"]:
-            return p["number"] == job["pr"]
+            return bool(p["number"] == job["pr"])
         if p.get("createdAt") and local(p["createdAt"]) < local(job["started"]):
             return False
         lane = tuple(x.lower() for x in lane_of(p.get("body") or ""))
@@ -292,13 +300,13 @@ def pr_of(job: Job, prs: list[dict]) -> dict | None:
 
 
 @quiet
-def from_github(prs: list[dict]) -> None:
+def from_github(prs: list[Job]) -> None:
     """Fill each open job's PR, and its merged or closed end, from GitHub's facts."""
     for job in read_all()[0]:
         if job["state"] not in OPEN or not (pr := pr_of(job, prs)):
             continue
 
-        def edit(old: Job | None, pr: dict = pr) -> Job | None:
+        def edit(old: Job | None, pr: Job = pr) -> Job | None:
             if old is None or old["state"] in ENDED:
                 return old
             size = old["size"] or pr.get("additions", 0) + pr.get("deletions", 0)
