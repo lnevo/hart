@@ -30,7 +30,7 @@ class Admission(NamedTuple):
 @dataclass
 class SessionCap:
     cap: int
-    count: Callable[[], int]
+    count: Callable[[], int | None]  # why: None is an unreadable process list; it counts as at the cap
     clock: capacity.Clock = capacity.Clock()
     waits: CapWaits = CapWaits()
     room: Callable[[], bool] = lambda: True
@@ -46,9 +46,10 @@ class SessionCap:
         while True:
             now = self.count()
             waited = self.clock.now() - began
-            if (free := now < self.cap and self.room()) or waited >= allowance:
+            if (free := now is not None and now < self.cap and self.room()) or waited >= allowance:
                 return free, waited
-            print(f"triage: {now} Claude processes running, cap {self.cap}; {label} waits", flush=True)
+            seen = "the process list cannot be read" if now is None else f"{now} Claude processes running"
+            print(f"triage: {seen}, cap {self.cap}; {label} waits", flush=True)
             # why: a full poll past the allowance overran the budget and held start.lock that long
             self.clock.sleep(min(self.waits.poll, allowance - waited))
 

@@ -7,8 +7,7 @@ import subprocess
 import sys
 import tomllib
 import warnings
-from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, NamedTuple
 
@@ -20,6 +19,7 @@ import cards_read  # noqa: E402
 import check_ruff  # noqa: E402
 import lint_ratchet  # noqa: E402
 import python_scope  # noqa: E402
+import ratchet_base  # noqa: E402
 import report_cards_checks as checks  # noqa: E402
 from git_cmd import git  # noqa: E402
 
@@ -63,12 +63,6 @@ def gather(parts: Mapping[str, Callable[[], Measures]]) -> tuple[Measures, dict[
     return got, {"errors": errors} if errors else {}
 
 
-@dataclass(frozen=True)
-class Entry:
-    path: str
-    blob: str
-
-
 def resolve(root: Path, ref: str) -> str:
     return (
         git("rev-parse", "--verify", f"{ref}^{{commit}}", cwd=root, error=MeasureError, binary=True, timeout=None)
@@ -77,47 +71,10 @@ def resolve(root: Path, ref: str) -> str:
     )
 
 
-def tree(root: Path, commit: str) -> list[Entry]:
+def tree(root: Path, commit: str) -> list[str]:
     out = git("ls-tree", "-r", "-z", "--full-tree", commit, cwd=root, error=MeasureError, binary=True, timeout=None)
-    entries = []
-    for rec in out.split(b"\0"):
-        if not rec:
-            continue
-        meta, path = rec.split(b"\t", 1)
-        mode, kind, blob = meta.decode().split(" ")
-        if kind == "blob" and mode in ("100644", "100755"):
-            entries.append(Entry(path.decode(errors="replace"), blob))
-    return entries
-
-
-def read_blobs(root: Path, blobs: Iterable[str]) -> dict[str, str]:
-    wanted = sorted(set(blobs))
-    if not wanted:
-        return {}
-    out = git(
-        "cat-file",
-        "--batch",
-        data="".join(f"{b}\n" for b in wanted).encode(),
-        cwd=root,
-        error=MeasureError,
-        binary=True,
-        timeout=None,
-    )
-    texts: dict[str, str] = {}
-    pos = 0
-    for blob in wanted:
-        end = out.index(b"\n", pos)
-        header = out[pos:end].decode().split(" ")
-        if len(header) != 3:
-            raise MeasureError(f"git cat-file answered {header!r} for {blob}")
-        size = int(header[2])
-        texts[blob] = out[end + 1 : end + 1 + size].decode("utf-8", errors="replace")
-        pos = end + 1 + size + 1
-    return texts
-
-
-def in_scope(path: str) -> bool:
-    return path.endswith(tuple(checks.LIMITS)) and checks.in_scope(path)
+    recs = (rec.split(b"\t", 1) for rec in out.split(b"\0") if rec)
+    return [path.decode(errors="replace") for meta, path in recs if meta.startswith((b"100644 ", b"100755 "))]
 
 
 def line_count(text: str) -> int:
@@ -163,12 +120,15 @@ def ruff_binary(root: Path) -> Path:
 
 
 def commit_files(root: Path, ref: str, ruff: Path) -> dict[str, dict[str, Any]]:
-    wanted = [e for e in tree(root, resolve(root, ref)) if in_scope(e.path)]
-    texts = read_blobs(root, (e.blob for e in wanted))
+    commit = resolve(root, ref)
+    blobs = ratchet_base.texts(root, commit, filter(checks.in_scope, tree(root, commit)))
+    texts = {path: text for path, text in blobs.items() if text is not None}
+    if gone := sorted(blobs.keys() - texts.keys()):
+        raise MeasureError(f"git cat-file has no blob for {gone[0]}")
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", SyntaxWarning)
-        meas = {e.path: measure_text(e.path, texts[e.blob]) for e in wanted}
-    lintable = {e.path: texts[e.blob] for e in wanted if meas[e.path].get("parsed") and not meas[e.path]["jython"]}
+        meas = {path: measure_text(path, text) for path, text in texts.items()}
+    lintable = {p: text for p, text in texts.items() if meas[p].get("parsed") and not meas[p]["jython"]}
     try:
         for path, found in lint_ratchet.counts(ruff, lintable, lint_ratchet.RULES).items():
             meas[path]["ruff"] = found

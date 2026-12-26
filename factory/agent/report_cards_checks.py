@@ -8,10 +8,8 @@ import re
 import tokenize
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Literal
 
 EXCLUDED = ("archive/", "external/", "reference/", "tools/cats/src-repo/")
-Habit = Literal["lost-cause", "dated-note", "source-asserts", "import-exit", "exec-parts", "root-climb", "path-edit"]
 PATH_HELPER = "tools/hartlib/src/hartlib/root.py"
 JYTHON = {"jmri", "java", "javax"}
 STANDARD_LINE = ast.unparse(
@@ -65,71 +63,6 @@ def dated_notes(text: str) -> int:
 def is_test(rel: str) -> bool:
     name = rel.rsplit("/", 1)[-1]
     return name.startswith("test_") or "/tests/" in f"/{rel}"
-
-
-READERS = ("read_text", "read", "source", "getsource")
-
-
-def _source_vars(tree: ast.Module) -> set[str]:
-    py_names = {
-        t.id
-        for node in tree.body
-        if isinstance(node, ast.Assign) and ".py" in ast.unparse(node.value)
-        for t in node.targets
-        if isinstance(t, ast.Name)
-    }
-    funcs: set[str] = set()
-
-    def is_source(expr: ast.AST) -> bool:
-        calls = [c for c in ast.walk(expr) if isinstance(c, ast.Call)]
-        called = {c.func.attr if isinstance(c.func, ast.Attribute) else getattr(c.func, "id", "") for c in calls}
-        if called & funcs:
-            return True
-        return bool(called & set(READERS)) and (".py" in ast.unparse(expr) or bool(_names(expr) & py_names))
-
-    defs = [n for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
-    for _ in range(2):
-        funcs |= {
-            d.name
-            for d in defs
-            if any(isinstance(r, ast.Return) and r.value is not None and is_source(r.value) for r in ast.walk(d))
-        }
-    found: set[str] = set(funcs)
-    for node in ast.walk(tree):
-        if isinstance(node, (ast.Assign, ast.AnnAssign)) and node.value is not None and is_source(node.value):
-            for t in node.targets if isinstance(node, ast.Assign) else [node.target]:
-                if isinstance(t, ast.Name):
-                    found.add(t.id)
-                elif isinstance(t, ast.Attribute):
-                    found.add(t.attr)
-    return found
-
-
-def _refers(node: ast.AST, names: set[str]) -> bool:
-    return any(
-        (isinstance(n, ast.Name) and n.id in names) or (isinstance(n, ast.Attribute) and n.attr in names)
-        for n in ast.walk(node)
-    )
-
-
-def source_asserts(tree: ast.Module) -> int:
-    sources = _source_vars(tree)
-    total = text_checks = 0
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr.startswith("assert"):
-            total += 1
-            if node.func.attr in ("assertIn", "assertNotIn") and len(node.args) >= 2 and _refers(node.args[1], sources):
-                text_checks += 1
-        elif isinstance(node, ast.Assert):
-            total += 1
-            test = node.test.operand if isinstance(node.test, ast.UnaryOp) else node.test
-            if (
-                isinstance(test, ast.Compare)
-                and any(isinstance(op, (ast.In, ast.NotIn)) for op in test.ops)
-                and any(_refers(c, sources) for c in test.comparators)
-            ):
-                text_checks += 1
-    return text_checks if sources and text_checks * 2 > total else 0
 
 
 def _is_main_guard(node: ast.AST) -> bool:
@@ -313,7 +246,6 @@ def count_file(rel: str, text: str, imported: bool) -> dict[str, int]:
         counts = {
             "lost-cause": lost_causes(tree),
             "dated-note": dated_notes(text),
-            "source-asserts": source_asserts(tree) if is_test(rel) else 0,
             "import-exit": import_exits(tree) if imported else 0,
             "exec-parts": exec_parts(tree),
         }

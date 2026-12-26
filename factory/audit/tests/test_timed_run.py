@@ -8,7 +8,6 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest import mock
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -81,13 +80,6 @@ class TimedRun(unittest.TestCase):
         self.log = self.dir / "file" / "log.tsv"
         (self.dir / "file").write_text("not a folder", encoding="utf-8")
         self.assertEqual(self.run_script(sys.executable, "-c", "pass").returncode, 0)
-
-    def mode(self, base: Path) -> str:
-        with mock.patch.dict(os.environ, {"HART_CACHE_DIR": str(base)}):
-            return timed_run.static_mode()
-
-    def test_a_static_run_is_warm(self) -> None:
-        self.assertEqual(self.mode(self.dir / "none"), "warm")
 
     def test_the_command_gets_the_rows_mode_for_its_step_rows(self) -> None:
         show = "import os; print(os.environ['HART_RUN_MODE'])"

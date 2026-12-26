@@ -32,6 +32,7 @@ a free slot (step 2); a lane agent may run it, since lane agents cannot launch f
 from __future__ import annotations
 
 import argparse
+import functools
 import json
 import os
 import re
@@ -53,6 +54,8 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent")
 import capacity  # noqa: E402
+import claude_busy  # noqa: E402
+import git_cmd  # noqa: E402
 from scratch_tree import scratch_tree  # noqa: E402
 from triage_gate import DEFAULT_MAX_WAIT, CapWaits, SessionCap  # noqa: E402
 
@@ -237,17 +240,11 @@ def verify(
     return parse_verdict(finding, run, time.monotonic() - began, timeout)
 
 
-count_claude = capacity.count_claude
-
-
-def running_claude() -> int:
+def running_claude() -> int | None:
     """How many `claude` processes run on this machine (sessions, subagent hosts and headless runs), leaving out
-    the session that started this run."""
-    try:
-        out = subprocess.run(["ps", "-axo", "pid=,ppid=,comm="], capture_output=True, text=True, timeout=30).stdout
-    except (OSError, subprocess.SubprocessError):
-        return 0
-    return count_claude(out, os.getpid())
+    the session that started this run; None when the process list cannot be read."""
+    rows = claude_busy.parse(claude_busy.read_ps() or "")
+    return len(claude_busy.claude_pids(rows, os.getpid())) if rows else None
 
 
 def run_all(findings: list[Finding], work: Callable[[Finding], Result], jobs: int, cap: SessionCap) -> list[Result]:
@@ -384,25 +381,13 @@ def pr_head(pr: int) -> Head:
 
 def fetch(head: Head, repo: Path = ROOT) -> None:
     """Fetch the PR's branch and check that its head SHA is a commit here; TriageError when it is not."""
+    git = functools.partial(git_cmd.git_proc, cwd=repo, timeout=GH_TIMEOUT)
     try:
-        done = subprocess.run(
-            ["git", "fetch", "origin", head.branch], cwd=repo, capture_output=True, text=True, timeout=GH_TIMEOUT
-        )
+        done = git("fetch", "origin", head.branch)
         if done.returncode != 0:
             raise TriageError(f"git fetch origin {head.branch} failed: {first_line(done.stderr)}")
-        got = subprocess.run(
-            ["git", "rev-parse", f"origin/{head.branch}"], cwd=repo, capture_output=True, text=True, timeout=GH_TIMEOUT
-        ).stdout.strip()
-        known = (
-            subprocess.run(
-                ["git", "cat-file", "-e", f"{head.sha}^{{commit}}"],
-                cwd=repo,
-                capture_output=True,
-                text=True,
-                timeout=GH_TIMEOUT,
-            ).returncode
-            == 0
-        )
+        got = git("rev-parse", f"origin/{head.branch}").stdout.strip()
+        known = git("cat-file", "-e", f"{head.sha}^{{commit}}").returncode == 0
     except (OSError, subprocess.SubprocessError) as exc:
         raise TriageError(f"git fetch origin {head.branch} failed: {exc}") from exc
     if not known:

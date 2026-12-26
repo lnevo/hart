@@ -63,7 +63,6 @@ from decisions import orient_lines as answer_lines  # noqa: E402
 import housekeeping  # noqa: E402
 from housekeeping import failed_steps, main_state  # noqa: E402
 from quiet_log import log_path, quiet_report  # noqa: E402
-from progress_keep import notes as progress_notes  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 PROJECTS = Path("wiki/projects")
@@ -366,7 +365,8 @@ def last_sts_pull() -> str:
 def tree_line(t: Tree, prs: dict[str, int], here: str) -> str:
     bits = [t.branch or "(detached)", "commits ahead unknown" if t.ahead is None else f"{t.ahead} ahead"]
     bits.append(f"last commit {t.last:%Y-%m-%d %H:%M}" if t.last else "no commit")
-    bits += [f"progress note {note.name}" for note in progress_notes(t.path)]
+    notes = Path(t.path, ".claude/progress").glob("*.md")
+    bits += [f"progress note {note.name}" for note in sorted(notes) if note.is_file()]
     if t.lock:
         bits.append(t.lock if t.lock.startswith("locked") else f"locked, {t.lock}")
     if t.branch in prs:
