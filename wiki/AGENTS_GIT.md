@@ -82,14 +82,3 @@ Each rule has one home, at the lowest layer that holds it: a hook or check, then
 ```bash
 export JMRI_LAYOUT=hart
 ```
-
-## Cursor Cloud Agents (secondary tool)
-
-Cloud agents clone **GitHub**, not your dev disk. Uncommitted local work is invisible until push.
-
-1. Confirm GitHub + **hart** are linked: [cursor.com/dashboard/cloud-agents](https://cursor.com/dashboard/cloud-agents) (Environments → select `lnevo/hart`).  
-2. Integrations: [cursor.com/dashboard/integrations](https://cursor.com/dashboard/integrations).  
-3. Prefer Agents Window → env dropdown **Cloud**, or `/in-cloud` for a cloud subagent.  
-4. Before handoff: commit + `git push -u origin HEAD` on an `agent/...` branch (never push to `main` from agents).
-
-GUI CATS / JMRI on dev stays **local**. Cloud work = XML/scripts/docs + static verify; human launches CATS on the layout host.

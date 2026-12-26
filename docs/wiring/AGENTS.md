@@ -8,5 +8,5 @@ Rules for the LCOS wiring documents and the benchwork records, on top of the roo
 - A node address is an octal radio route, and a zone is an area on any level.
 - A switch is named by its switch number, never by its DCC address. A mast keeps its name; a rename is the owner's call.
 - Public names follow [ADR-005](../../wiki/decisions/ADR-005-public-equipment-names.md). Never spell out what HART stands for (R4).
-- The submitted MRE Electrical SOQ in `docs/ap/electrical/` is the record: it is no longer updated or checked (R49 withdrawn 2026-12-15).
+- The submitted MRE Electrical SOQ in `docs/ap/electrical/` is the record: it is no longer updated or checked.
 - Benchwork: one STL per colour, authored in mm, checked with `check_stl.py` after each build. A regenerated file keeps its name. A fixture counts as verified in software only until the owner reports a physical test. The helix status file wins over the plan PDF and the handoff; update it in place.
