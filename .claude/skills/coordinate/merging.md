@@ -33,7 +33,7 @@ A PR GitHub reports as behind main gets `gh pr update-branch N` and a stop: run 
 
 ## Bringing main in
 
-`.gitattributes` names one merge driver, which the session-start hook sets in the shared git config: `toml-entries` (`wiki/rulings.toml`, by entry). GitHub merges by line without it, so a local merge (`make sync-main`) can be clean where GitHub reports a conflict; a real conflict needs the local merge. A branch that still changes the old `pipeline_map.json` or a file under `factory/pipeline/map/` gets a modify/delete conflict when it merges main: `git rm` it (the map is gone, D1224-4213). A branch that still edits the hand-tables ledger (`hand_tables.csv` under `factory/audit/`, now gone) drops those edits and deletes the file when it merges main. A branch from before ADR-036 that still changes `docs/pipeline-map/index.html` or `www/library/pipeline-map.html` gets a modify/delete conflict on them when it merges main: `git rm` them.
+A branch that still changes the old `pipeline_map.json` or a file under `factory/pipeline/map/` gets a modify/delete conflict when it merges main: `git rm` it (the map is gone, D1224-4213). A branch that still edits the hand-tables ledger (`hand_tables.csv` under `factory/audit/`, now gone) drops those edits and deletes the file when it merges main. A branch from before ADR-036 that still changes `docs/pipeline-map/index.html` or `www/library/pipeline-map.html` gets a modify/delete conflict on them when it merges main: `git rm` them.
 
 Generated files that several PRs regenerate: each branch regenerates its own; on a conflict, take main's copy and run the generator again, never merge one by hand.
 
