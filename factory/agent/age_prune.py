@@ -137,13 +137,17 @@ def move_note(note: Path, day: Path, cutoff: float) -> bool:
     raise OSError(f"no free name for {note.name} in {day.name}")
 
 
+def move_unused(main: Path, note: Path, day: Path, cutoff: float) -> bool:
+    return not in_use(main)(note) and move_note(note, day, cutoff)
+
+
 def loose_notes(main: Path, cutoff: float) -> Items:
     folder = checked(main, PROGRESS)
     used = in_use(main)
     day = folder / "archive" / time.strftime("%Y-%m-%d", time.localtime(cutoff + KEEP_DAYS * 86400))
     for note in sorted(folder.iterdir()):
         if note.is_file() and not note.is_symlink() and note.lstat().st_mtime < cutoff and not used(note):
-            yield f"{PROGRESS}/{note.name}", functools.partial(move_note, note, day, cutoff)
+            yield f"{PROGRESS}/{note.name}", functools.partial(move_unused, main, note, day, cutoff)
 
 
 def codex_jobs(cache: Path, cutoff: float) -> Items:

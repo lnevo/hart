@@ -203,6 +203,17 @@ class Edges(unittest.TestCase):
             age_prune.move_note(note, self.archive / "day", T.EDGE)
         self.assertEqual((note.exists(), list((self.base / "away").iterdir())), (True, []))
 
+    def test_a_note_a_session_claims_after_the_listing_and_before_the_move_is_kept(self) -> None:
+        note = self.note("plain.md")
+        _, move = next(age_prune.loose_notes(self.main, T.EDGE))
+        self.live = {"plain": 7}
+        self.assertFalse(move())
+        self.assertTrue(note.exists())
+        self.live = None
+        with self.assertRaises(age_prune.LeftAlone):
+            move()
+        self.assertTrue(note.exists())
+
     def test_a_note_made_fresh_after_the_listing_is_kept(self) -> None:
         note = self.note("n.md")
         _, move = next(age_prune.loose_notes(self.main, T.EDGE))
