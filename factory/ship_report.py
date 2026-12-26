@@ -18,7 +18,7 @@ REASONS = (
     (rf"changes: |{QUIET}", "dirty"),
     (r"it has gitignored files|its gitignored files", "ignored"),
     (r"locked \(", "locked"),
-    (r"its (HEAD moved|lock changed) after|process \d+ uses it", "busy"),
+    (r"its (HEAD moved|lock changed|notes changed) after|process \d+ uses it", "busy"),
     (r"(it could not be moved .*\()?another sweep runs", "busy"),
     (r"it could not be moved", "rescue-failed"),
 )

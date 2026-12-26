@@ -662,6 +662,19 @@ class TidyCase(TidyBase):
         self.assertEqual((self.main / ".claude/progress/p-topic.md").read_text(), "note\n")
         self.assertFalse(self.tree.exists())
 
+    def test_a_note_written_after_the_copy_keeps_the_tree_until_the_next_sweep(self) -> None:
+        self.gh({"merged": [{"number": 4}]})
+        (self.main / ".git/info/exclude").write_text(".claude/progress/\n")
+        note = self.tree / ".claude/progress/p-topic.md"
+        note.parent.mkdir(parents=True)
+        note.write_text("one\n")
+        for act, name in ((lambda: note.write_text("two\n"), "p-topic-topic.md"),
+                          (lambda: note.with_name("new.md").write_text("new\n"), "new.md")):  # fmt: skip
+            with self.subTest(name), self.after_the_check(act):
+                self.assertIn(f"waiting topic: topic is kept: its notes changed after the check: {name}", TIDY.sweep(self.main))
+                self.assertTrue((self.main / ".claude/progress" / name).is_file())
+        self.assertTrue(TIDY.sweep(self.main)[0].startswith("removed topic"))
+
     def test_a_failed_progress_copy_keeps_the_tree(self) -> None:
         self.gh({"merged": [{"number": 4}]})
         with unittest.mock.patch.object(TIDY.ship_locks, "save_progress", side_effect=OSError("disk full")):

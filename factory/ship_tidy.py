@@ -542,6 +542,8 @@ def take_down(main: Path, tree: Tree, lock: str | None, deadline: float) -> None
         for path in (tree.path, *map(tree.path.joinpath, gitlinks(tree.path, deadline))) if submodule else ():
             if time.monotonic() <= deadline and entries(path) and (why := changed(tree._replace(path=path), late=True)):
                 raise ShipError(why)
+        if late := ship_locks.save_progress(tree.path, main, ()):
+            raise ShipError(f"its notes changed after the check: {late[0].name}")
         if lock_now(tree) != lock:
             raise ShipError("its lock changed after the check")
     except (OSError, subprocess.SubprocessError, ShipError) as exc:
