@@ -1,5 +1,5 @@
 path,generator
-docs/INDEX.md,make docs-index (factory/repo/build_docs_index.py)
+docs/INDEX.md,none any more (an old copy in a checkout may go)
 www/data/tables-browser.json,make site-data (www/scripts/build_tables_browser.py)
 www/data/layout-index.json,make site-data (www/scripts/build_layout_index.py)
 www/data/layout-index-cats.json,make site-data (www/scripts/build_cats_layout_index.py)

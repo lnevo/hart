@@ -4,7 +4,6 @@
     python3 factory/repo/move_path.py OLD NEW              show what would change; change nothing
     python3 factory/repo/move_path.py OLD NEW --apply      move it (git mv) and rewrite the references
         [--include-history]   also rewrite archive/ (it keeps the old name by default)
-        [--no-rebuild]        skip rebuilding the docs index afterwards
 
 OLD and NEW are paths from the repo root. OLD is a tracked file or a folder of tracked files; NEW must not exist.
 Run it from the checkout to change (a task worktree), then ./factory/check.sh.
@@ -28,7 +27,6 @@ import argparse
 import os
 import posixpath
 import re
-import subprocess
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -294,27 +292,12 @@ def apply_plan(root: Path, plan: Plan) -> None:
         (root / plan.moves.get(f, f)).write_bytes(text.encode("utf-8"))  # line endings as read
 
 
-def rebuild(root: Path) -> None:
-    """The generated files that list paths: the docs index."""
-    steps = []
-    if (root / "factory/repo/build_docs_index.py").is_file():
-        steps.append([sys.executable, "factory/repo/build_docs_index.py"])
-    for cmd in steps:
-        done = subprocess.run(cmd, cwd=root, capture_output=True, text=True)
-        print(
-            f"rebuilt: {' '.join(cmd[1:2])}"
-            if done.returncode == 0
-            else f"REBUILD FAILED: {' '.join(cmd)}\n{done.stdout}{done.stderr}"
-        )
-
-
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("old")
     ap.add_argument("new")
     ap.add_argument("--apply", action="store_true", help="move it and write the edits")
     ap.add_argument("--include-history", action="store_true", help="also rewrite archive/")
-    ap.add_argument("--no-rebuild", action="store_true", help="skip the docs index rebuild")
     args = ap.parse_args(argv)
     try:
         root = repo_root(Path.cwd())
@@ -322,8 +305,6 @@ def main(argv: list[str] | None = None) -> int:
         show(plan, args.apply)
         if args.apply:
             apply_plan(root, plan)
-            if not args.no_rebuild:
-                rebuild(root)
             print("moved; now run ./factory/check.sh")
     except MoveError as exc:
         print(f"move_path.py: {exc}", file=sys.stderr)
