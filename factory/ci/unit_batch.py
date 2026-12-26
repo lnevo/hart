@@ -46,8 +46,9 @@ def run_file(name: str, folder: Path, seed: int | None, status: Path) -> bool:
     note(status, "tests", name, tests)
     if seed is not None:
         suite = unit_order.shuffled(suite, seed)
-    ok = unittest.TextTestRunner(buffer=True, verbosity=0).run(suite).wasSuccessful()
-    note(status, "end", name)
+    result = unittest.TextTestRunner(buffer=True, verbosity=0).run(suite)
+    ok = result.wasSuccessful() and not result.shouldStop and (result.testsRun > 0 or bool(result.skipped))
+    note(status, "end", name, int(ok))
     return ok
 
 
@@ -85,6 +86,8 @@ def problems(status: Path, names: list[str]) -> list[str]:
             out.append(f"{name}: no test")
         elif "end" not in got:
             out.append(f"{name}: did not finish")
+        elif not got["end"]:
+            out.append(f"{name}: did not pass")
     return out
 
 
@@ -101,7 +104,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     folder, names = Path(args[0]), args[1:]
     if os.environ.get(STATUS_ENV):
-        return child(seed, folder, names, Path(os.environ[STATUS_ENV]))
+        return child(seed, folder, names, Path(os.environ.pop(STATUS_ENV)))
     if seed is not None:
         env = f"PYTHONPATH={shlex.quote(os.environ['PYTHONPATH'])} " if os.environ.get("PYTHONPATH") else ""
         replay = shlex.join(["python3", "factory/ci/unit_batch.py", "--seed", str(seed), *args])
