@@ -145,9 +145,9 @@ def owed_lines(project: str) -> list[str]:
 def mirror_lines(project: str, cwd: str) -> list[str]:
     # why: harness worktrees (isolation: "worktree") are made without make wt, so the first Bash call links media/
     script = agent_script(project, MIRROR_SCRIPT)
-    if not script.is_file():
-        return []
     try:
+        if not script.is_file():
+            return []
         return load("hart_worktree_mirrors", script).link_for(cwd)
     except Exception as err:  # why: this hook never blocks; a failed link is one line and the next call retries
         return [f"Mirror links (media/) not made in {cwd}: {err}"]
