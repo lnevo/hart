@@ -150,7 +150,13 @@ def merge_results(out: Path, files: Sequence[Path], planned: Sequence[Path] = ()
 
 
 def gh(*args: str) -> str:
-    return subprocess.run(["gh", "api", *args], capture_output=True, text=True, check=True, timeout=60).stdout
+    for extra in ((), ("--allow-escape-sequences",)):
+        done = subprocess.run(["gh", "api", *extra, *args], capture_output=True, text=True, check=False, timeout=60)
+        # why: a newer gh refuses to print a log with colour codes without the flag, and an older one does not know it
+        if done.returncode == 0 or "--allow-escape-sequences" not in done.stderr:
+            break
+    done.check_returncode()
+    return done.stdout
 
 
 def shard_times(run: str) -> list[dict[str, int]]:

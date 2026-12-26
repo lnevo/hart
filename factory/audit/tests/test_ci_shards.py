@@ -111,6 +111,16 @@ class AssignTest(unittest.TestCase):
             self.assertEqual(0, shards.main(["stale", "1"]))
         self.assertIn("not looked at", out.getvalue())
 
+    def test_a_gh_that_refuses_colour_codes_is_asked_again_with_the_flag(self) -> None:
+        def run(cmd: list[str], **_: object) -> subprocess.CompletedProcess:
+            ok = "--allow-escape-sequences" in cmd
+            return subprocess.CompletedProcess(
+                cmd, 0 if ok else 1, "log" if ok else "", "pass --allow-escape-sequences"
+            )
+
+        with mock.patch.object(shards.subprocess, "run", run):
+            self.assertEqual("log", shards.gh("x"))
+
     def test_names_that_would_shift_the_places_are_refused(self) -> None:
         """Line k of the names file is job k: a name with a line break makes more lines than jobs, a tab is the
         results files' separator."""
