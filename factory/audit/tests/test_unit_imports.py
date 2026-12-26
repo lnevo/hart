@@ -39,12 +39,8 @@ def unknown_jobs(folders: dict[str, str], check_sh: str) -> list[str]:
     run = set(re.findall(r'^\s*unit "?(unit-[\w-]+(?: \w+)?)["\s]', check_sh, re.M))
     run |= set(re.findall(r"^\s*unit_folder (unit-[\w-]+) ", check_sh, re.M))
     run |= {m.split(" ", 1)[0] for m in run}
-    kinds = set(re.findall(r"\bkind=(unit-[\w-]+)$", check_sh, re.M))
-    return [
-        f"{folder}: {job}"
-        for folder, job in folders.items()
-        if job not in run and not (folder in PER_FILE and job in kinds)
-    ]
+    kinds = set(re.findall(r"^\s*unit_files (unit-[\w-]+) ", check_sh, re.M))
+    return [f"{folder}: {job}" for folder, job in folders.items() if job not in run and job not in kinds]
 
 
 class UnitImportsTest(unittest.TestCase):
@@ -78,7 +74,7 @@ class UnitImportsTest(unittest.TestCase):
     def test_check_sh_runs_no_test_folder_this_does_not_know(self) -> None:
         text = (ROOT / "factory/check.sh").read_text(encoding="utf-8")
         run = set(re.findall(r"discover -b -q -s (\S+)", text)) - {'"$d"', '"$JMRI_TESTS"', '"$dir"'}
-        run |= set(re.findall(r"^\s*unit_folder unit-[\w-]+ (\S+)$", text, re.M)) - {'"$JMRI_TESTS"'}
+        run |= set(re.findall(r"^\s*unit_(?:folder|files) unit-[\w-]+ (\S+)", text, re.M)) - {'"$JMRI_TESTS"'}
         run |= set(PER_FILE)
         self.assertEqual(set(FOLDERS), run, "a test folder is a row of factory/ci/unit_folders.csv and run by check.sh")
 
