@@ -24,7 +24,7 @@ import test_housekeeping as T  # noqa: E402
 from repo_template import cloned_repo, shared  # noqa: E402
 
 HK = T.HK
-NAMES = ["sweep", "main-checkout", "feed", "golden-warm", "age-prune", "branches", "owner-notices"]
+NAMES = ["sweep", "main-checkout", "feed", "golden-warm", "age-prune", "held-worktrees", "branches", "owner-notices"]
 
 
 class Steps(unittest.TestCase):
@@ -142,6 +142,8 @@ class Steps(unittest.TestCase):
         self.assertEqual([c for c in self.calls if "fetch" in c], [])
         self.assertFalse((self.base / "last.json").exists())
         self.assertFalse((self.base / "sweep.json").exists())
+        code, lines = self.go(dry=True, only="held-worktrees")
+        self.assertEqual((code, lines[:-1], self.calls[-1][-1]), (0, ["ok"], "--dry-run"))
 
     def test_the_help_says_cron_runs_it_not_launchd(self) -> None:
         help_text = (HK.__doc__ or "") + T.recipe_of("housekeeping")

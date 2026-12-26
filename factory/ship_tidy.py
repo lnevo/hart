@@ -462,9 +462,9 @@ def how_back(main: Path, tree: Tree, spot: Path) -> str:
     return (
         f"The worktree sweep moved {tree.path.name} here whole: its PR merged {tree.hold} and it had uncommitted work.\n"
         f"Branch: {tree.branch}\nHEAD: {tree.head}\nOld path: {old}\n"
-        "It is still a worktree of the repository, locked, and its branch is kept. With a submodule in it, git status\n"
-        "fails here and works again at the old path. To put it back, run the three commands. If something is at the old\n"
-        "path, use another free path in all three; with a submodule in the tree, free the old path instead.\n"
+        "It is still a worktree of the repository, locked, and deleted 30 days after the move; its branch is kept. With\n"
+        "a submodule in it, git status fails here and works at the old path. To put it back, run the three commands. If\n"
+        "that path is taken, use another free path in all three; with a submodule in the tree, free the old path instead.\n"
         + "".join(f"{shlex.join(step)}\n" for step in steps)
     )
 
