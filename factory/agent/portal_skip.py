@@ -41,7 +41,7 @@ Run = Callable[..., "subprocess.CompletedProcess[str]"]
 
 
 def watched(repo: Path) -> dict[str, Path]:
-    # why: the local files the work page reads that change with agent work: events, progress notes,
+    # why: the local files the work page reads that change with agent work: events,
     # why: the network data, the API jobs and ledger and the hook blocks,
     # why: each from the env name the status build reads it by (build.py, headquarters.py)
     # why: step-timings.tsv is no input: the status build never reads it and make ready appends to it about every minute
@@ -49,7 +49,6 @@ def watched(repo: Path) -> dict[str, Path]:
     env = os.environ.get
     return {
         "events": events.events_dir(),
-        "progress": repo / ".claude/progress",
         "netdata": Path(env("HART_NETDATA") or Path.home() / "dev/net/out/netdata.json"),
         "api-jobs": Path(env("HART_API_JOBS_DIR") or home / "api-jobs"),
         "api-ledger": Path(env("HART_API_LEDGER") or home / "api-jobs/ledger.tsv"),
@@ -57,7 +56,7 @@ def watched(repo: Path) -> dict[str, Path]:
     }
 
 
-# why: a .log file in a watched folder (an API job's launch log, an archived progress log) is read by no page
+# why: a .log file in a watched folder (an API job's launch log) is read by no page
 SKIPPED_SUFFIXES = (".log",)
 # why: work.py logs a host-load sample each minute (check() logs it on a skip), so sample lines are no input
 SAMPLE = '"kind": "sample"'
