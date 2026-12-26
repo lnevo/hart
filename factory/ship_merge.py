@@ -124,13 +124,26 @@ def main_runs(repo: Path, *extra: str, strict: bool = False) -> list[dict]:
         return []
 
 
-def record_fix(run_id: int, number: int) -> None:
+def fix_uses() -> dict:
     path = land_dir() / "fix_forward.json"
     try:
-        data = json.loads(path.read_text()) if path.exists() else {}
-        data[str(run_id)] = number
-        path.write_text(json.dumps(data, indent=1, sort_keys=True) + "\n")
+        return dict(json.loads(path.read_text(encoding="utf-8")).items())
+    except FileNotFoundError:
+        return {}
     except (OSError, ValueError, AttributeError) as exc:
+        raise ShipError(f"{path} cannot be read ({exc}), so a red run counts as used: mend that file first") from exc
+
+
+def refuse_used(run_id: int, number: int) -> None:
+    if (taken := fix_uses().get(str(run_id), number)) != number:
+        raise ShipError(f"run {run_id} was already used by #{taken}; wait for main's next push run")
+
+
+def record_fix(run_id: int, number: int) -> None:
+    try:
+        uses = fix_uses() | {str(run_id): number}
+        put(land_dir() / "fix_forward.json", json.dumps(uses, indent=1, sort_keys=True) + "\n")
+    except (OSError, ShipError) as exc:
         say(f"fix-forward use of run {run_id} not recorded: {exc}")
 
 
@@ -140,18 +153,12 @@ def check_main_red(repo: Path, pr: dict) -> int:
     if last.get("conclusion") not in RED:
         return 0
     named = [m.group(0) for ref in FIX_LINE.findall(pr.get("body") or "") for m in re.finditer(r"\d+$", ref)]
-    used = land_dir() / "fix_forward.json"
-    try:
-        taken = json.loads(used.read_text()).get(str(last.get("databaseId")))
-    except (OSError, ValueError, AttributeError):
-        taken = None
     if not pr["title"].startswith(FIX_TITLE) or str(last.get("databaseId")) not in named:
         raise ShipError(
             f"main is red (run {last.get('databaseId')}, {last.get('url')}): only a PR titled '{FIX_TITLE} ...' whose "
             f"description has the line '{FIX_TITLE} {last.get('databaseId')}' merges"
         )
-    if taken not in (None, pr["number"]):
-        raise ShipError(f"run {last.get('databaseId')} was already used by #{taken}; wait for main's next push run")
+    refuse_used(last["databaseId"], pr["number"])
     return int(last["databaseId"])
 
 
@@ -311,6 +318,8 @@ def land(repo: Path, number: int) -> int:
     if pr.get("isDraft"):
         gh(repo, "pr", "ready", str(number))
         note(number, f"PR #{number} marked ready")
+    if fixes:
+        refuse_used(fixes, number)  # why: another landing may have used the run since check_main_red
     try:
         put(land_dir() / f"{number}.armed", sha + "\n")
     except OSError as exc:
@@ -327,7 +336,10 @@ def land(repo: Path, number: int) -> int:
 
 def event(kind: str, text: str, **fields: object) -> str:
     argv = [PY, str(HERE / "agent/events.py"), kind, text, *(f"{k}={v}" for k, v in fields.items())]
-    done = subprocess.run(argv, capture_output=True, text=True)
+    try:
+        done = subprocess.run(argv, capture_output=True, text=True, timeout=60)
+    except subprocess.TimeoutExpired as exc:  # why: a hung events.py must not hold a landing
+        done = subprocess.CompletedProcess(argv, 1, "", f"no answer in {exc.timeout:.0f} s")
     return text if done.returncode == 0 else f"{text} (event not written: {done.stderr.strip()[-120:]})"
 
 

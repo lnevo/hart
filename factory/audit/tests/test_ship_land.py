@@ -163,8 +163,30 @@ class LandCase(unittest.TestCase):
             self.land(self.main, 6)
         self.assertEqual(len(self.merged()), 1)
 
+    def test_a_use_of_a_red_run_that_cannot_be_read_counts_and_is_looked_up_again_before_arming(self) -> None:
+        self.set(run_list=RED)
+        self.pr(title="Fixes main red: tweak", body="Fixes main red: 9")
+        uses = self.root / "land/fix_forward.json"
+        uses.parent.mkdir()
+        for text in ("", "[]", '{"9": 4', "\udcff"):
+            with self.subTest(text=text):
+                uses.write_bytes(text.encode(errors="surrogateescape"))
+                self.fails(self.land, 5, text=f"{uses} cannot be read")
+        uses.write_text("{}")
+        late = unittest.mock.patch.object(MERGE, "mixed", side_effect=lambda *_: uses.write_text('{"9": 6}') and [])
+        with late, contextlib.redirect_stdout(io.StringIO()):
+            self.fails(self.land, 5, text="already used by #6")
+
+    def test_an_event_that_does_not_end_is_reported_and_holds_nothing(self) -> None:
+        hung = subprocess.TimeoutExpired("events.py", 60)
+        with unittest.mock.patch.object(MERGE.subprocess, "run", side_effect=hung) as ran:
+            self.assertEqual(MERGE.event("notice", "x"), "x (event not written: no answer in 60 s)")
+        self.assertEqual(ran.call_args.kwargs["timeout"], 60)
+
     def test_only_a_run_of_main_that_ended_green_lets_a_pr_through(self) -> None:
-        waits, green = ({**RED[0], "status": s, "conclusion": c} for s, c in (("waiting", ""), ("completed", "success")))
+        waits, green = (
+            {**RED[0], "status": s, "conclusion": c} for s, c in (("waiting", ""), ("completed", "success"))
+        )
         for ended in ("failure", "cancelled", "timed_out", "startup_failure", "action_required"):
             with self.subTest(ended=ended):
                 self.set(run_list=[waits, {**RED[0], "conclusion": ended}, green])

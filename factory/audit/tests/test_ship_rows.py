@@ -671,7 +671,9 @@ class TidyCase(TidyBase):
         for act, name in ((lambda: note.write_text("two\n"), "p-topic-topic.md"),
                           (lambda: note.with_name("new.md").write_text("new\n"), "new.md")):  # fmt: skip
             with self.subTest(name), self.after_the_check(act):
-                self.assertIn(f"waiting topic: topic is kept: its notes changed after the check: {name}", TIDY.sweep(self.main))
+                self.assertIn(
+                    f"waiting topic: topic is kept: its notes changed after the check: {name}", TIDY.sweep(self.main)
+                )
                 self.assertTrue((self.main / ".claude/progress" / name).is_file())
         self.assertTrue(TIDY.sweep(self.main)[0].startswith("removed topic"))
 
