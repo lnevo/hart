@@ -51,22 +51,15 @@ class Hook(unittest.TestCase):
         at = events.now() - timedelta(hours=1)
         events.append("ask", "Keep it?", at=at, folder=self.folder / "events", id=did, options=["Yes", "No"])
 
-    def test_each_waiting_question_prints_once_per_session(self) -> None:
+    def test_a_waiting_question_prints_nothing_at_a_prompt(self) -> None:
         self.ask("D1209-aaaa")
-        first = self.run_hook("s-1")
-        self.assertEqual(first.returncode, 0, first.stderr)
-        self.assertIn("AskUserQuestion", first.stdout)
-        self.assertIn("D1209-aaaa (no project): Keep it?", first.stdout)
-        self.assertEqual(self.run_hook("s-1").stdout, "")
-        self.ask("D1209-bbbb")
-        again = self.run_hook("s-1")
-        self.assertIn("D1209-bbbb", again.stdout)
-        self.assertNotIn("D1209-aaaa", again.stdout)
-        self.assertIn("D1209-aaaa", self.run_hook("s-2").stdout)
+        for session in ("s-1", "s-1", "s-2"):
+            done = self.run_hook(session)
+            self.assertEqual((done.returncode, done.stdout), (0, ""), done.stderr)
 
     def test_an_answer_recorded_elsewhere_prints_closed_elsewhere_once(self) -> None:
         self.ask("D1209-cccc")
-        self.assertIn("D1209-cccc", self.run_hook("s-1").stdout)
+        self.assertEqual(self.run_hook("s-1").stdout, "")
         events.append("answer", "D1209-cccc answered", at=events.now(), folder=self.folder / "events", id="D1209-cccc")
         told = self.run_hook("s-1")
         self.assertEqual(told.returncode, 0, told.stderr)
