@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import fnmatch
 import os
-import subprocess
 import sys
 from pathlib import Path
 
@@ -17,7 +16,7 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
-from hartlib.core.files import GitError, tracked_files  # noqa: E402
+from hartlib.core.files import GitError, git_stdout, tracked_files  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 FORBIDDEN = ("CATS_Signals.doc", ".env", ".env.*", "*.pem", "credentials*.json", "*.log", "~$*")
@@ -27,17 +26,9 @@ SYMLINK_MODE = "120000"
 
 
 def _ls_files(root: Path, *args: str) -> list[str]:
-    """NUL-separated `git ls-files -z <args>` entries; for the ignored and staged-mode listings tracked_files
-    does not give. GitError with git's stderr when git cannot run or fails."""
-    cmd = ["git", "-C", str(root), "ls-files", "-z", *args]
-    try:
-        done = subprocess.run(cmd, capture_output=True, timeout=60)
-    except (OSError, subprocess.SubprocessError) as err:
-        raise GitError(f"git ls-files {' '.join(args)} could not run in {root}: {err}") from err
-    if done.returncode != 0:
-        detail = done.stderr.decode("utf-8", "replace").strip() or f"exit {done.returncode}"
-        raise GitError(f"git ls-files {' '.join(args)} failed in {root}: {detail}")
-    return [e for e in os.fsdecode(done.stdout).split("\0") if e]
+    """The entries of `git ls-files -z <args>`: the ignored and staged-mode listings tracked_files does not give."""
+    listed = git_stdout(root, "ls-files", "-z", *args, label=f"git ls-files {' '.join(args)}")
+    return [e for e in os.fsdecode(listed).split("\0") if e]
 
 
 def problems(root: Path) -> list[str]:
