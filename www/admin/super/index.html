@@ -1000,12 +1000,26 @@ function hartPaintLetterNode(node, got, id) {
   node.textContent = hartLetter(card) || "Missing letter";
 }
 
+// The date beside a letter in the strip, from summary.json: "Dec 26", with "old" or "late" when so.
+function hartCardDay(card) {
+  if (!card || typeof card.date !== "string" || !card.date) return "";
+  const day = new Date(card.date + "T12:00:00-05:00").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/New_York" });
+  return card.mark ? day + " " + card.mark : day;
+}
+
+function hartPaintWhen(link, got, id) {
+  const card = got.ok && Array.isArray(got.data.cards) ? hartCard(got.data.cards, id) : undefined;
+  let note = link.querySelector("small.when");
+  if (!note) { note = document.createElement("small"); note.className = "when"; link.append(" ", note); }
+  note.textContent = hartCardDay(card);
+}
+
 function hartPaintSuperLetters(got) {
   // The chips in #report-cards are links holding one <b>; keep this selector in step with that markup.
   document.querySelectorAll("#report-cards a[href^='#card-']").forEach(link => {
     const id = HART_HREF[link.getAttribute("href")];
     const mark = link.querySelector("b");
-    if (id && mark) hartPaintLetterNode(mark, got, id);
+    if (id && mark) { hartPaintLetterNode(mark, got, id); hartPaintWhen(link, got, id); }
   });
   document.querySelectorAll(".tiles a[href^='#card-']").forEach(link => {
     const id = HART_HREF[link.getAttribute("href")];
@@ -1607,7 +1621,18 @@ function hqCardLetter(G, v, scale) {
 }
 function hqCardNum(c, v) { return c.scale === 4 ? Number(v).toFixed(2) : v + " / " + c.scale; }
 function hqCardPrev(c, now) {
-  return c.scores.filter(s => s.date < now.date).pop();
+  const prev = c.scores.filter(s => s.date < now.date).pop();
+  return prev && prev.line === now.line ? prev : undefined;
+}
+// The date of a card's score, with "old" (no nightly result) or "late" (the newest is over two days old).
+function hqCardWhen(now) {
+  return hqDay(now.date + "T12:00:00-05:00") + (now.mark ? " · " + now.mark : "");
+}
+// One line for each comparable run of points, so no line joins two labels.
+function hqCardRuns(s) {
+  const runs = [];
+  s.forEach((q, i) => { if (!i || q.line !== s[i - 1].line) runs.push([]); runs[runs.length - 1].push(i); });
+  return runs.map(r => r.length > 1 ? r : [r[0], r[0]]); // a run of one point draws as a dot
 }
 function hqCardTile(G, c, active) {
   const now = hqCardNow(c), prev = hqCardPrev(c, now);
@@ -1615,10 +1640,10 @@ function hqCardTile(G, c, active) {
   const x = i => s.length < 2 ? 64 : 4 + i * 120 / (s.length - 1);
   const y = v => hi === lo ? 13 : 24 - (v - lo) / (hi - lo) * 20;
   const svg = hqSvg("svg", { viewBox: "0 0 128 26", width: "100%", height: "32", "aria-hidden": "true" });
-  svg.append(hqSvg("polyline", { points: s.map((q, i) => x(i) + "," + y(q.value)).join(" "), stroke: "currentColor", "stroke-width": "2", fill: "none" }));
+  hqCardRuns(s).forEach(run => svg.append(hqSvg("polyline", { points: run.map(i => x(i) + "," + y(s[i].value)).join(" "), stroke: "currentColor", "stroke-width": "2", "stroke-linecap": "round", fill: "none" })));
   const a = hqH("a", { href: "#card-" + HQ_CARD_VIEW[c.id].slice(5) }, hqH("span", null, c.title),
     hqH("strong", null, hqCardLetter(G, now.value, c.scale) || hqCardNum(c, now.value)), svg,
-    hqH("small", null, hqCardNum(c, now.value) + (prev ? " · was " + prev.value : "")));
+    hqH("small", null, hqCardNum(c, now.value) + (prev ? " · was " + prev.value : "") + " · " + hqCardWhen(now)));
   if (active) a.setAttribute("aria-current", "page");
   return a;
 }
@@ -1631,7 +1656,7 @@ function hqCardHistory(G, c) {
   const readings = s.map(q => hqDay(q.date + "T12:00:00-05:00") + " · " + q.value);
   svg.setAttribute("data-readings", readings.join("|"));
   svg.setAttribute("aria-label", "Score history · " + vs.join(", "));
-  svg.append(hqSvg("polyline", { fill: "none", stroke: "var(--ok)", "stroke-width": "3", "vector-effect": "non-scaling-stroke", points: s.map((q, i) => x(i) + "," + y(q.value)).join(" ") }));
+  hqCardRuns(s).forEach(run => svg.append(hqSvg("polyline", { fill: "none", stroke: "var(--ok)", "stroke-width": "3", "vector-effect": "non-scaling-stroke", points: run.map(i => x(i) + "," + y(s[i].value)).join(" ") })));
   s.forEach((q, i) => {
     const r = hqSvg("rect", { x: x(i) - 0.45, y: y(q.value) - 3, width: ".9", height: "6", fill: "var(--brand)" });
     r.append(hqSvg("title", {}));
@@ -1670,7 +1695,7 @@ function hqCardOverview(G, cats) {
   const rows = cats.map(c => {
     const now = hqCardNow(c), prev = hqCardPrev(c, now);
     const link = hqH("a", { href: "#" + HQ_CARD_VIEW[c.id] }, c.title);
-    return [link, hqCardLetter(G, now.value, c.scale) || "—", hqCardNum(c, now.value), hqDay(now.date + "T12:00:00-05:00"),
+    return [link, hqCardLetter(G, now.value, c.scale) || "—", hqCardNum(c, now.value), hqCardWhen(now),
       (prev ? "was " + prev.value : "first score") + hqCardDir(c, now)];
   });
   const box = hqH("section", { class: "box full" }, hqH("h2", null, "Report cards"), hqTable(["Card", "Grade", "Score", "Date", "Trend"], rows));
@@ -1681,16 +1706,24 @@ function hqCardAreas(c, d, G) {
   const b = d && d.breakdown;
   if (!b || !Array.isArray(b.areas) || !b.areas.length) return [hqH("section", { class: "box" }, hqH("h2", null, "Area scores"),
     hqCardTableNode(c), d && d.why ? hqH("p", { class: "sub" }, "Measure detail: " + d.why) : null)];
+  const weighted = b.areas.some(a => typeof a.weight === "number");
   const out = [hqH("section", { class: "box" }, hqH("h2", null, "Area scores"),
-    hqTable(["Area", "Weight", "Score", "Grade"], b.areas.map(a => [a.area, hqNum(a.weight), hqNum(a.score), a.grade || "—"])),
+    b.date ? hqH("p", { class: "sub" }, "Nightly run of " + hqDay(b.date + "T12:00:00-05:00")) : null,
+    hqTable(weighted ? ["Area", "Weight", "Score", "Grade"] : ["Area", "Score", "Grade"], b.areas.map(a => [a.area, ...(weighted ? [hqNum(a.weight)] : []), hqNum(a.score), a.grade || "—"])),
     b.lift ? hqH("p", { class: "sub" }, "Card lift " + hqNum(b.lift) + ": added to the weighted mean of the areas (raw " + hqNum(b.raw) + ").") : null,
     b.incomplete && b.incomplete.length ? hqH("p", { class: "sub" }, "Not measured: " + b.incomplete.join(", ")) : null)];
   b.areas.forEach(a => {
     out.push(hqH("section", { class: "box" }, hqH("h2", null, a.area + " · " + (a.grade || "—")),
-      hqH("p", { class: "sub" }, "Weight " + hqNum(a.weight) + " · score " + hqNum(a.score) + " / 10"),
+      hqH("p", { class: "sub" }, (weighted ? "Weight " + hqNum(a.weight) + " · score " : "Score ") + hqNum(a.score) + " / 10"),
       hqTable(["Measure", "Value", "Target", "Points"], a.measures.map(m => [m.name, m.shown == null ? "not measured" : m.shown, m.target == null ? "—" : m.target, hqNum(m.points)]))));
   });
   return out;
+}
+// Cards that are counts with no score (Lean factory).
+function hqCardCounts(C) {
+  return (C.counts || []).map(k => hqH("section", { class: "box full" }, hqH("h2", null, k.title),
+    hqH("p", { class: "sub" }, "Counts, not scored · " + hqDay(k.date + "T12:00:00-05:00") + (k.late ? " · late" : "")),
+    hqTable(["Count", "Value"], k.rows.map(r => [r.name, r.shown == null ? "not measured" : r.shown]))));
 }
 function hqCardUnscored(C) {
   const un = (C.unscored || []).filter(u => u && u.title);
@@ -1714,7 +1747,7 @@ function hqPaintCards(got, detail) {
   const G = C.grades;
   const D = (detail && detail.ok && detail.data && detail.data.cards) || {};
   const tiles = active => hqH("div", { class: "tiles full" }, ...cats.map(c => hqCardTile(G, c, active === c.id)));
-  root.replaceChildren(tiles(""), hqCardOverview(G, cats), ...hqCardUnscored(C));
+  root.replaceChildren(tiles(""), hqCardOverview(G, cats), ...hqCardCounts(C), ...hqCardUnscored(C));
   cats.forEach(c => {
     const view = document.getElementById(HQ_CARD_VIEW[c.id]);
     if (!view) return;
@@ -1726,7 +1759,7 @@ function hqPaintCards(got, detail) {
     view.replaceChildren(tiles(c.id),
       hqH("section", { class: "box" }, hqH("h2", null, c.title + " · " + (hqCardLetter(G, now.value, c.scale) || hqCardNum(c, now.value)) + dir),
         hqH("p", { class: "sub" }, c.what || ""), hqCardHistory(G, c), hist,
-        hqH("p", { class: "sub" }, hqCardNum(c, now.value) + " · " + (now.measured ? "measured " : "scored ") + hqDay(now.date + "T12:00:00-05:00"))),
+        hqH("p", { class: "sub" }, hqCardNum(c, now.value) + " · " + (now.measured ? "measured " : "scored ") + hqCardWhen(now) + (now.unscored ? " · no score on " + hqDay(now.unscored + "T12:00:00-05:00") : ""))),
       ...hqCardAreas(c, D[c.id], G), hqH("section", { class: "box" }, ...notes, links));
   });
 }

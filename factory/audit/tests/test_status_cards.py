@@ -22,13 +22,17 @@ class CardsTest(unittest.TestCase):
         self.assertEqual(got["grades"]["letters"][0], "A+")
         self.assertEqual(set(got["grades"]["cutoffs"]), {"4", "10"})
         self.assertEqual(got["built"], "2026-11-30T12:00:00-05:00")
+        self.assertEqual(got["counts"], [])
 
     def test_the_headline_is_the_recorded_score(self):
         scores = json.dumps(
             {"categories": [{"id": "ax", "scale": 10, "scores": [{"date": "2026-12-11", "value": 9.645}]}]}
         )
-        got = build.cards(scores, "t")
-        self.assertEqual(got["categories"][0]["current"], {"value": 9.645, "date": "2026-12-11", "measured": False})
+        got = build.cards(scores, "2026-12-12T08:00:00-05:00")
+        self.assertEqual(
+            got["categories"][0]["current"],
+            {"value": 9.645, "date": "2026-12-11", "measured": False, "line": "", "mark": "old"},
+        )
         self.assertIsNone(got["daily"])
 
 
