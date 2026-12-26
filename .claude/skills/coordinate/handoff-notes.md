@@ -4,7 +4,7 @@ Detail for the `coordinate` skill. Not a skill: it loads when that section links
 
 ## Lead line
 
-The project's lead session writes `Lead: <tab title>, since YYYY-MM-DD HH:MM` (`make takeover` sets the title `<slug> lead`; with no title, the session name) under the `Status:` line of its active project page and removes it when it hands over; `make orient` prints one `Leads:` line per project. Nothing reads the old `Coordinator:` line.
+The project's lead session writes `Lead: <tab title>, since YYYY-MM-DD HH:MM` (`make takeover` sets the title to the session's name, or `<slug> lead` for a session with none) under the `Status:` line of its active project page and removes it when it hands over; `make orient` prints one `Leads:` line per project. Nothing reads the old `Coordinator:` line.
 
 ## Split
 
@@ -69,7 +69,7 @@ The main session keeps the briefs' progress-line intervals in its own reports, a
 Watch the progress folder with a Monitor that polls every `*.log` in it, tracks each file's line count (`tail -F *.log` misses files created after it starts) and prefixes each new line with the file's topic.
 ## Workflows
 
-When the owner has asked for workflows, run lanes with the saved `lane` workflow (`.claude/workflows/lane.js`; args: project page and lanes with brief and agent; a lane's `review: "high"` gives the high review on any paths, `review: "low"` counts only where no risky path is touched, and a guard path always gets the high review). It builds, reviews by the paths touched and the lane's `review`, sends each finding to `finding-verifier`, and has the fix agent continue the same PR (`make sync-main PR=N`, then `make ready PR=N`). It returns the PRs to land; subagents may not run `make land`. Report cards are not scored (D1224-86e7). Preview a portal change before it lands: `make status-preview BRANCHES=`.
+When the owner has asked for workflows, run lanes with the saved `lane` workflow (`.claude/workflows/lane.js`; args: project page and lanes with brief and agent; a lane's `review: "high"` gives the high review on any paths, `review: "low"` counts only where no risky path is touched, and a guard path always gets the high review). It builds, reviews by the paths touched and the lane's `review`, sends each finding to `finding-verifier`, and has the fix agent continue the same PR (`make sync-main PR=N`, then `make ready PR=N`). It returns the PRs to land; subagents may not run `make land`. Preview a portal change before it lands: `make status-preview BRANCHES=`.
 
 ## Messages
 
