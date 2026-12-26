@@ -24,7 +24,7 @@
 | [020](ADR-020-live-sts-on-the-pi.md) | Live STS runs on the Pi | Accepted, amended 2026-11-11 and 2026-11-12 |
 | [021](ADR-021-shared-library-and-switch-facts.md) | Shared library and switch facts | Replaced by 030 and 044 (2026-12-15) |
 | [022](ADR-022-timetable-direction-follows-route.md) | Timetable direction follows the route | Accepted, amended 2026-11-14 |
-| [023](ADR-023-generated-outputs-side-by-side.md) | Generated panels and pages sit beside the ones they replace | Replaced by ruling R9 (2026-12-15) |
+| [023](ADR-023-generated-outputs-side-by-side.md) | Generated panels and pages sit beside the ones they replace | Replaced by ruling R9 (2026-12-15), since merged into R21 |
 | [024](ADR-024-signals-by-rule.md) | Signal masts are placed by rule on every level | Accepted |
 | [025](ADR-025-operating-flag.md) | An operating flag guards the Pi and Windows while the layout is in use | Superseded by R74 (the Yardmaster) |
 | [026](ADR-026-anyrail-5-3c-master-plan.md) | AnyRail plan 5.3c is the master plan | Accepted |
@@ -43,7 +43,7 @@
 | [039](ADR-039-data-masters-in-git.md) | One master per kind of record, kept in git | Accepted |
 | [040](ADR-040-site-deploys-recorded-current-one-at-a-time.md) | Website deploys are recorded, current and one at a time | Accepted, amended 2026-11-30 (the status portal) |
 | [041](ADR-041-baselines-lowered-at-wave-end.md) | Baselines are lowered at the end of each wave | Superseded 2026-12-04: the ratchets measure against the base commit |
-| [042](ADR-042-strict-off-main-push-run-watched.md) | Main does not require up-to-date branches (strict off, R52; on 2026-12-05 to 2026-12-18); main's push run is watched | Accepted, amended 2026-12-18 (strict off) |
+| [042](ADR-042-strict-off-main-push-run-watched.md) | Main does not require up-to-date branches (strict off; on 2026-12-05 to 2026-12-18); main's push run is watched | Accepted, amended 2026-12-18 (strict off) |
 | [043](ADR-043-cursor-mirror.md) | Cursor's files are generated from the Claude Code files | Retired 2026-12-22: the Cursor mirror is gone |
 | [044](ADR-044-platform-domains.md) | The platform is seven domains, each with its own home | Accepted, amends 007 and 021, amended 2026-12-09, 2026-12-12 and 2026-12-22 |
 | [045](ADR-045-passkey-login.md) | The site's admin pages use a self-hosted passkey login (Pocket ID, oauth2-proxy) | Accepted |
