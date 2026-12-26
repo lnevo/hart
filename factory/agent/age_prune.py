@@ -94,7 +94,7 @@ def in_use(main: Path) -> Callable[[Path], bool]:
     # why: a live session or worktree name in the note's name, or its note of that name, is use; no listing: all stay
     try:
         others = worktrees(main)[1:]
-        running = running_sessions()
+        running = running_sessions(strict=True)
     except (GitCommandError, OSError, subprocess.SubprocessError, ValueError) as err:
         raise LeftAlone(f"cannot list the worktrees: {err}") from err
     if running is None:
@@ -103,11 +103,17 @@ def in_use(main: Path) -> Callable[[Path], bool]:
         *running,
         *(Path(tree.path).name for tree in others),
         *(str(tree.branch).rsplit("/")[-1] for tree in others),
-    }
+    } - {""}
     return lambda note: (
-        any(len(name) >= 4 and name in note.name for name in names)
+        any(holds(note.name, name) for name in names)
         or any((Path(tree.path) / PROGRESS / note.name).exists() for tree in others)
     )
+
+
+def holds(text: str, name: str) -> bool:
+    if len(name) >= 4:
+        return name in text
+    return re.search(rf"(?<![A-Za-z0-9]){re.escape(name)}(?![A-Za-z0-9])", text) is not None
 
 
 def move_note(note: Path, day: Path, cutoff: float) -> bool:
@@ -116,11 +122,16 @@ def move_note(note: Path, day: Path, cutoff: float) -> bool:
     day.mkdir(parents=True, exist_ok=True)
     if day.is_symlink() or day.parent.is_symlink():
         raise OSError(f"{day.name} is a link")
+    seen = note.lstat()
     for tail in ("", *(f"-{n}" for n in range(1, 100))):
+        kept = day / f"{note.stem}{tail}{note.suffix}"
         try:
-            os.link(note, day / f"{note.stem}{tail}{note.suffix}", follow_symlinks=False)
+            os.link(note, kept, follow_symlinks=False)
         except FileExistsError:  # why: link never replaces a file: a name taken is skipped for the next free one
             continue
+        if note.lstat().st_mtime_ns != seen.st_mtime_ns or not os.path.samestat(note.lstat(), kept.lstat()):
+            kept.unlink()
+            return False
         note.unlink()
         return True
     raise OSError(f"no free name for {note.name} in {day.name}")

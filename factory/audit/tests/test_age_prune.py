@@ -52,7 +52,7 @@ class AgePrune(unittest.TestCase):
         self.live: dict[str, int] | None = {}
         for name, fake in (
             ("worktrees", lambda cwd=None: [SimpleNamespace(path=str(self.main), branch="main"), *self.trees]),
-            ("running_sessions", lambda: self.live),
+            ("running_sessions", lambda strict=False: self.live),
         ):
             patch = mock.patch.object(age_prune, name, fake, create=True)
             patch.start()

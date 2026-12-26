@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import sys
 import time
@@ -17,6 +18,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent", "factory/audit/tests")
 import age_prune  # noqa: E402
+import session_registry  # noqa: E402
 import test_age_prune as T  # noqa: E402
 
 DEEP = '{"series": ' + "[" * 100_000 + "]" * 100_000 + "}"
@@ -133,6 +135,82 @@ class Edges(unittest.TestCase):
                     ok, lines = self.prune()
             self.assertIn("lost.md", [p.name for p in (self.main / ".claude/progress").iterdir()])
             self.assertTrue(any(line.startswith("old loose notes: left alone: ") for line in lines), lines)
+
+    def test_a_note_changed_between_the_link_and_the_unlink_is_kept(self) -> None:
+        day, real = self.archive / "day", os.link
+        for how in ("replace", "edit"):
+            note = self.note(f"{how}.md", text="old")
+
+            def change(src: Path, dst: Path, how: str = how, note: Path = note, **kw: bool) -> None:
+                real(src, dst, **kw)
+                if how == "replace":
+                    self.write(note.with_name("new.tmp"), T.NOW, "new")
+                    os.replace(note.with_name("new.tmp"), note)
+                else:
+                    self.write(note, T.NOW, "new")
+
+            with mock.patch.object(age_prune.os, "link", change):
+                self.assertFalse(age_prune.move_note(note, day, T.EDGE))
+            self.assertEqual(note.read_text(), "new")
+        self.assertEqual(list(day.iterdir()), [])
+
+    def test_a_short_name_keeps_a_note_that_holds_it_as_a_whole_word_and_a_longer_name_anywhere(self) -> None:
+        names = ("abc-1.md", "a-xy.md", "xy.md", "abcd.md", "xyz.md", "plain.md", "my-longname-x.md")
+        for name in names:
+            self.note(name)
+        self.trees = [SimpleNamespace(path=str(self.base / "abc"), branch="agent/x/longname")]
+        self.live = {"xy": 3, "": 4}
+        self.prune()
+        left = sorted(p.name for p in (self.main / ".claude/progress").iterdir() if p.is_file())
+        self.assertEqual(left, ["a-xy.md", "abc-1.md", "my-longname-x.md", "xy.md"])
+
+    def test_a_branch_tail_alone_keeps_a_note(self) -> None:
+        self.note("lane-wt-two.md")
+        self.note("plain.md")
+        self.trees = [SimpleNamespace(path=str(self.base / "wt-one"), branch="agent/x/wt-two")]
+        self.prune()
+        self.assertEqual(
+            [p.name for p in (self.main / ".claude/progress").iterdir() if p.is_file()], ["lane-wt-two.md"]
+        )
+
+    def test_a_registry_entry_that_cannot_be_read_leaves_all_notes(self) -> None:
+        reg = self.base / "sessions"
+        self.write(reg / "1.json", T.NOW, json.dumps({"pid": os.getpid(), "name": "other"}))
+        self.write(reg / "2.json", T.NOW, '{"pid": 7, "na')
+        self.note("lost.md")
+        with (
+            mock.patch.dict(os.environ, {"HART_SESSIONS_DIR": str(reg)}),
+            mock.patch.object(age_prune, "running_sessions", session_registry.running_sessions),
+        ):
+            ok, lines = self.prune()
+        self.assertIn("old loose notes: left alone: cannot tell which sessions run", lines)
+        self.assertTrue((self.main / ".claude/progress/lost.md").exists())
+
+    def test_a_note_that_is_a_link_is_never_moved_and_neither_is_one_into_a_linked_folder(self) -> None:
+        real = self.write(self.base / "elsewhere/real.md", T.OLD)
+        link = self.main / ".claude/progress/link.md"
+        link.symlink_to(real)
+        os.utime(link, (T.OLD, T.OLD), follow_symlinks=False)
+        self.assertEqual(list(age_prune.loose_notes(self.main, T.EDGE)), [])
+        self.assertFalse(age_prune.move_note(link, self.archive / "day", T.EDGE))
+        self.assertTrue(link.is_symlink() and real.exists())
+        note = self.note("n.md")
+        (self.base / "away").mkdir()
+        (self.archive / "linked").symlink_to(self.base / "away")
+        with self.assertRaises(OSError):
+            age_prune.move_note(note, self.archive / "linked", T.EDGE)
+        self.archive.rename(self.base / "arch")
+        self.archive.symlink_to(self.base / "arch")
+        with self.assertRaises(OSError):
+            age_prune.move_note(note, self.archive / "day", T.EDGE)
+        self.assertEqual((note.exists(), list((self.base / "away").iterdir())), (True, []))
+
+    def test_a_note_made_fresh_after_the_listing_is_kept(self) -> None:
+        note = self.note("n.md")
+        _, move = next(age_prune.loose_notes(self.main, T.EDGE))
+        os.utime(note, (T.NOW, T.NOW))
+        self.assertFalse(move())
+        self.assertTrue(note.exists())
 
     def test_the_same_note_name_twice_overwrites_nothing(self) -> None:
         today = self.archive / time.strftime("%Y-%m-%d", time.localtime(T.NOW))

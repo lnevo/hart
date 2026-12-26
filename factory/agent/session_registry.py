@@ -81,7 +81,7 @@ def alive(pid: int) -> bool:
     return True
 
 
-def running_sessions(folder: Path | None = None) -> dict[str, int] | None:
+def running_sessions(folder: Path | None = None, strict: bool = False) -> dict[str, int] | None:
     # why: keyed by name and by session id, so a lead renamed after its takeover is found by its event's id
     folder = folder or sessions_dir()
     if not folder.is_dir():
@@ -92,6 +92,8 @@ def running_sessions(folder: Path | None = None) -> dict[str, int] | None:
             data = json.loads(f.read_text(encoding="utf-8"))
             pid, name, sid = int(data["pid"]), str(data.get("name") or ""), str(data.get("sessionId") or "")
         except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            if strict:
+                return None
             continue
         if alive(pid):
             # why: and by the ids it had before each /clear, so a takeover logged under one finds it (F40)
