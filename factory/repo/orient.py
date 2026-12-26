@@ -188,6 +188,18 @@ def missing_lines(trees: list[Tree], wt: ModuleType) -> list[str]:
     ]
 
 
+def unread_lines(trees: list[Tree]) -> list[str]:
+    """One line per project page that cannot be read, however many worktrees hold the same copy."""
+    found: dict[tuple[str, str], list[str]] = {}
+    for t in trees:
+        for page in sorted((Path(t.path) / PROJECTS).glob("*.md")):
+            try:
+                page.read_text(encoding="utf-8")
+            except (OSError, UnicodeDecodeError) as err:
+                found.setdefault((page.name, str(err)), []).append(f"{page}: cannot read ({err})")
+    return [p[0] + (f" (and {len(p) - 1} more copies)" if len(p) > 1 else "") for p in found.values()]
+
+
 def listed_worktrees(wt: ModuleType) -> set[str]:
     try:
         return {os.path.realpath(w.path) for w in wt.worktrees(ROOT)}
@@ -378,7 +390,7 @@ def report(short: bool, here: str) -> list[str]:
         main_job = side.submit(main_state, ROOT)
         trees = read_trees(wt)
         ROOT_MAIN = Path(trees[0].path)
-        missing = missing_lines(trees, wt)
+        missing = missing_lines(trees, wt) + unread_lines(trees)
     busy = in_progress(trees)
     net = NO_NETWORK if short else ask_network()
     prs = net.prs

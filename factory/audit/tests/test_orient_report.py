@@ -276,6 +276,14 @@ class ReportTest(Repo):
         with mock.patch.object(WT, "lock_session_gone", return_value=True):
             self.assertEqual(OR.in_progress(OR.read_trees(WT)), [])
 
+    def test_a_page_that_is_not_utf8_is_named_in_both_reports(self):
+        page = self.main / "wiki/projects/bad.md"
+        page.write_bytes(b"# Bad\n\n\xff\n")
+        for short in (True, False):
+            with self.subTest(short=short), mock.patch.object(OR, "ask_network", return_value=OR.NO_NETWORK):
+                lines = OR.report(short, str(self.main))
+                self.assertEqual(1, sum(f"{page}: cannot read (" in line for line in lines), lines)
+
     def test_a_missing_worktree_folder_is_one_line_of_the_report(self):
         wt = self.worktree("vanished")
         os.rename(wt, self.base / "elsewhere")
