@@ -393,14 +393,10 @@ def on_site(files: list[str]) -> bool:
     return any(f.startswith("www/") and "/tests/" not in f for f in files)
 
 
-def deploy_state(name: str) -> Path:
+def hold_site(sha: str, why: str) -> str:
     state = Path(os.environ.get("HART_DEPLOY_STATE") or Path.home() / ".cache/hart/auto-deploy")
     state.mkdir(parents=True, exist_ok=True)
-    return state / name
-
-
-def hold_site(sha: str, why: str) -> str:
-    deploy_state("pending").write_text(sha + "\n")
+    (state / "pending").write_text(sha + "\n")
     return f"site deploy: skipped, {why}; the next green merge deploys it, or run make deploy-site"
 
 
@@ -416,27 +412,23 @@ def leave_site(repo: Path, number: int, sha: str) -> None:
         note(number, f"site deploy: not kept for the next merge ({exc}); deploy www/ by hand if it changed")
 
 
-def site_behind(main: Path, sha: str) -> bool:
-    """Whether www/ changed since the last commit a site deploy ran on: also by a merge that no land-wait saw."""
-    seen = deploy_state("seen")
-    try:
-        if not seen.exists():
-            put(seen, git(main, "rev-parse", f"{sha}^1") + "\n")
-        return on_site(paths(main, "diff", "--name-only", "--no-renames", f"{seen.read_text().strip()}...{sha}"))
-    except (ShipError, OSError, ValueError):
-        return True
-
-
 def deploy_site(main: Path, number: int, sha: str, files: list[str] | None) -> str:
-    pending, failed = deploy_state("pending"), deploy_state("failed")
+    state = Path(os.environ.get("HART_DEPLOY_STATE") or Path.home() / ".cache/hart/auto-deploy")
+    pending, failed = state / "pending", state / "failed"
+
+    def hold(why: str) -> str:
+        state.mkdir(parents=True, exist_ok=True)
+        pending.write_text(sha + "\n")
+        return f"site deploy: skipped, {why}; the next green merge deploys it, or run make deploy-site"
+
     if files is None:
-        return hold_site(sha, "the PR's changed files could not be read")
-    if not site_behind(main, sha) and not on_site(files) and not pending.exists():
+        return hold("the PR's changed files could not be read")
+    if not [f for f in files if f.startswith("www/") and "/tests/" not in f] and not pending.exists():
         return "site deploy: nothing under www/ changed"
 
     head = git(main, "rev-parse", "HEAD")
     if head != sha or git(main, "rev-parse", "origin/main") != sha:
-        return hold_site(sha, f"the main checkout is at {head[:12]}, not {sha[:12]}")
+        return hold(f"the main checkout is at {head[:12]}, not {sha[:12]}")
     if failed.exists() and failed.read_text().strip() == sha:
         return f"site deploy: skipped, it already failed on {sha[:12]} (owner notice sent); not retried"
     try:
@@ -445,23 +437,18 @@ def deploy_site(main: Path, number: int, sha: str, files: list[str] | None) -> s
     except (OSError, subprocess.SubprocessError) as exc:
         code, tail = -1, str(exc)
     if code == 0:
-        put(deploy_state("seen"), sha + "\n")
         pending.unlink(missing_ok=True)
         return f"site deploy: deployed {sha[:12]} (owner decision D1222-2def)"
     if code == LOCK_HELD:
-        return hold_site(sha, f"another deploy holds the lock ({tail})")
+        return hold(f"another deploy holds the lock ({tail})")
     subprocess.run(["git", "fetch", "-q", "origin", "main"], cwd=main, capture_output=True)
     if git(main, "rev-parse", "origin/main") != sha:
-        return hold_site(sha, f"origin/main moved past {sha[:12]} during the deploy (exit {code}: {tail})")
+        return hold(f"origin/main moved past {sha[:12]} during the deploy (exit {code}: {tail})")
+    pending.unlink(missing_ok=True)
+    state.mkdir(parents=True, exist_ok=True)
+    failed.write_text(sha + "\n")
     text = f"The website deploy after PR #{number} failed on {sha[:12]} (exit {code}: {tail[-200:]}). It is not retried on that commit: run {SITE_SCRIPT} by hand once the cause is fixed."
-    said = f"site deploy: FAILED; {event('notice', text, trigger='site-deploy-failed', key=f'site-deploy-failed:{sha}', pr=number)}"
-    try:
-        failed.write_text(sha + "\n")
-        pending.unlink(missing_ok=True)
-        put(deploy_state("seen"), sha + "\n")
-    except OSError as exc:
-        said += f"; not all of it could be written down ({exc})"
-    return said
+    return f"site deploy: FAILED; {event('notice', text, trigger='site-deploy-failed', key=f'site-deploy-failed:{sha}', pr=number)}"
 
 
 def armed_head(number: int) -> str:

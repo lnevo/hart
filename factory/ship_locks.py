@@ -213,9 +213,9 @@ def pin_kept(ask: Callable[..., str], sub: str) -> str:
         return f"{sub} has edits"
     if ask("-C", sub, "for-each-ref", "--contains", "HEAD", "--count=1", "refs/remotes"):
         return ""
-    # why: git fetches a pin by its id and leaves the submodule's remote refs behind; main's history knows the pin
+    # why: git fetches a pin by its id and leaves the remote refs behind; main's first-parent line knows the pin
     pinned = f"--find-object={ask('-C', sub, 'rev-parse', 'HEAD')}"
-    was_pin = ask("log", "-1", "--format=%H", pinned, "refs/remotes/origin/main", "--", sub)
+    was_pin = ask("log", "-1", "--first-parent", "--format=%H", pinned, "refs/remotes/origin/main", "--", sub)
     return "" if was_pin else f"{sub} is at a commit no remote branch holds"
 
 

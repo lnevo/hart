@@ -677,35 +677,6 @@ class LandCase(unittest.TestCase):
         self.assertEqual(ran.call_args.kwargs["timeout"], 120)
         self.assertEqual(json.loads((self.root / "land/5.result").read_text())["code"], 4)
 
-    def test_the_first_look_for_a_missed_site_change_starts_before_this_merge(self) -> None:
-        first = self.land_a_change("www/x.html")
-        git(self.main, "merge", "-q", "--ff-only", "origin/main")
-        self.assertTrue(MERGE.site_behind(self.main, first))
-        self.assertTrue(MERGE.site_behind(self.main, self.land_a_change()))
-
-    def test_a_failed_deploy_is_told_when_its_marks_cannot_be_written(self) -> None:
-        sha = git(self.main, "rev-parse", "HEAD")
-        (self.root / "deploy").mkdir()
-        (self.root / "deploy/seen").write_text(sha + "\n")
-        with (
-            unittest.mock.patch.dict(os.environ, {"DEPLOY_EXIT": "1"}),
-            unittest.mock.patch.object(MERGE, "put", side_effect=OSError("full")),
-            unittest.mock.patch.object(MERGE, "event", return_value="told") as told,
-        ):
-            said = MERGE.deploy_site(self.main, 5, sha, ["www/x.html"])
-        self.assertEqual(said, "site deploy: FAILED; told; not all of it could be written down (full)")
-        told.assert_called_once()
-        self.assertEqual((self.root / "deploy/failed").read_text(), sha + "\n")
-
-    def test_a_site_change_whose_merge_no_wait_saw_goes_out_with_the_next_green_merge(self) -> None:
-        for name, unseen, deployed in (("a.txt", "a.txt", False), ("b.txt", "www/x.html", True), ("c.txt", "a.txt", False)):  # fmt: skip
-            with self.subTest(unseen=unseen):
-                self.land_a_change(unseen)
-                git(self.main, "merge", "-q", "--ff-only", "origin/main")
-                sha = self.land_a_change(name)
-                self.set(api_repos=[raw(name)])
-                self.assertEqual(f"site deploy: deployed {sha[:12]}" in self.wait(0), deployed)
-
     def test_site_deploy_failure_or_held_lock_keeps_the_change_pending(self) -> None:
         sha = self.land_a_change("www/x.html")
         self.set(api_repos=[raw("www/x.html")])
