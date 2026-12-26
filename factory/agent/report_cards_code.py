@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import ast
+import subprocess
 import tomllib
 import warnings
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 import hartlib.root
 
@@ -24,10 +25,35 @@ from git_cmd import git  # noqa: E402
 RUBRIC = hartlib.root.REPO_ROOT / "factory/agent/report_cards_rubric.toml"
 COMPONENTS = ("size", "habits", "untested", "longest_def", "untyped", "complex", "args", "swallowed")
 Table = Sequence[Sequence[float]]
+Measures = dict[str, float]
 
 
 class MeasureError(Exception):
     pass
+
+
+class Tree(NamedTuple):
+    repo: Path  # why: holds the objects and the script's own ruff pin
+    checkout: Path
+    commit: str
+
+
+def run(cmd: list[str], cwd: Path, timeout: int = 600) -> str:
+    done = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=timeout, check=False)
+    if done.returncode != 0:
+        raise MeasureError(f"{' '.join(cmd[:3])}: exit {done.returncode}: {done.stderr.strip()[-200:]}")
+    return done.stdout
+
+
+def gather(parts: Iterable[Callable[[], Measures]]) -> tuple[Measures, dict[str, Any]]:
+    got: Measures = {}
+    errors = []
+    for part in parts:
+        try:
+            got.update(part())
+        except Exception as err:  # noqa: BLE001  # why: any failure of one measure leaves the others
+            errors.append(repr(err)[:200])
+    return got, {"errors": errors} if errors else {}
 
 
 @dataclass(frozen=True)

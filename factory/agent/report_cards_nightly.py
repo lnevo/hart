@@ -14,10 +14,10 @@ import signal
 import subprocess
 import sys
 import tempfile
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 from datetime import date
 from pathlib import Path
-from typing import Any, NamedTuple
+from typing import Any
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -27,6 +27,8 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("factory/agent")
 
 import report_cards_code as cc  # noqa: E402
+import report_cards_project as project  # noqa: E402
+from report_cards_code import Measures, Tree, gather, run  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 REF = "origin/main"
@@ -34,22 +36,10 @@ FILE = "nightly.jsonl"
 UX_RUBRIC = "ux-6"
 UX_LIMIT_S = 90 * 60
 # why: a label names one comparable line of points; data lost drift and reads the repo only, so it starts a new one
-LABELS = {"code": "v2", "data": "v2-repo", "ux": "v2"}
+# why: the project card holds other areas than before; lean is shown and gets no score
+LABELS = {"code": "v2", "data": "v2-repo", "project": "v3", "lean": "counts", "ux": "v2"}
+UNSCORED = ("lean",)
 READERS = re.compile(r"load_workbook|read_excel")
-Measures = dict[str, float]
-
-
-class Tree(NamedTuple):
-    repo: Path  # why: holds the objects and the script's own ruff pin
-    checkout: Path
-    commit: str
-
-
-def run(cmd: list[str], cwd: Path, timeout: int = 600) -> str:
-    done = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=timeout, check=False)
-    if done.returncode != 0:
-        raise cc.MeasureError(f"{' '.join(cmd[:3])}: exit {done.returncode}: {done.stderr.strip()[-200:]}")
-    return done.stdout
 
 
 def code_measures(tree: Tree, rubric: Mapping[str, Any]) -> tuple[Measures, dict[str, Any]]:
@@ -108,19 +98,13 @@ def reader_measures(root: Path, left_out: list[str]) -> Measures:
 
 
 def data_measures(tree: Tree, rubric: Mapping[str, Any]) -> tuple[Measures, dict[str, Any]]:
-    parts: list[Callable[[], Measures]] = [
-        lambda: catalogue_measures(tree.checkout),
-        lambda: sidecar_measures(tree.checkout),
-        lambda: reader_measures(tree.checkout, rubric["data_options"]["spreadsheet_readers_left_out"]),
-    ]
-    got: Measures = {}
-    errors = []
-    for part in parts:
-        try:
-            got.update(part())
-        except (OSError, ValueError, KeyError, subprocess.SubprocessError, cc.MeasureError) as err:
-            errors.append(repr(err)[:200])
-    return got, {"errors": errors} if errors else {}
+    return gather(
+        [
+            lambda: catalogue_measures(tree.checkout),
+            lambda: sidecar_measures(tree.checkout),
+            lambda: reader_measures(tree.checkout, rubric["data_options"]["spreadsheet_readers_left_out"]),
+        ]
+    )
 
 
 def ux_areas(got: Mapping[str, Any]) -> Measures:
@@ -164,7 +148,13 @@ def ux_measures(tree: Tree, rubric: Mapping[str, Any]) -> tuple[Measures, dict[s
     return ux_areas(json.loads(Path(wrote[-1]).read_text(encoding="utf-8"))), {}
 
 
-COLLECT = {"code": code_measures, "data": data_measures, "ux": ux_measures}
+COLLECT = {
+    "code": code_measures,
+    "data": data_measures,
+    "project": project.project_measures,
+    "lean": project.lean_counts,
+    "ux": ux_measures,
+}
 
 
 def table_score(x: float, points: cc.Table) -> float:
@@ -190,7 +180,7 @@ def score_card(card: str, tree: Tree, rubric: Mapping[str, Any]) -> dict[str, An
     extra: dict[str, Any] = {}
     try:
         measures, extra = COLLECT[card](tree, rubric)
-        areas = areas_of(card, measures, rubric)
+        areas = [] if card in UNSCORED else areas_of(card, measures, rubric)
     except Exception as err:  # noqa: BLE001  # why: any failure of one card leaves the others
         print(f"report cards: {card}: {err!r}", file=sys.stderr)
         areas, extra = [], {"errors": [repr(err)[:300]]}
@@ -252,6 +242,16 @@ def checkout_at(repo: Path, ref: str, into: Path) -> Tree:
     return Tree(repo, into, commit)
 
 
+def shown(card: str, got: Mapping[str, Any]) -> str:
+    if card in UNSCORED:
+        return ", ".join(f"{k} {round(v, 3)}" for k, v in got["measures"].items()) or "no value"
+    return "no value" if got["value"] is None else str(got["value"])
+
+
+def complete(card: str, got: Mapping[str, Any]) -> bool:
+    return "errors" not in got["breakdown"] if card in UNSCORED else got["value"] is not None
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Score origin/main; ONLY=<card> or --only runs one card.")
     ap.add_argument("--only", default=os.environ.get("ONLY") or None, choices=list(COLLECT))
@@ -266,9 +266,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"report cards: {err}", file=sys.stderr)
         return 2
     for card, got in line["cards"].items():
-        print(f"{card}: {'no value' if got['value'] is None else got['value']} ({got['label']})")
+        print(f"{card}: {shown(card, got)} ({got['label']})")
     print(f"wrote {cache_folder() / FILE} for {line['commit'][:12]}")
-    return 1 if any(got["value"] is None for got in line["cards"].values()) else 0
+    return 0 if all(complete(card, got) for card, got in line["cards"].items()) else 1
 
 
 if __name__ == "__main__":
