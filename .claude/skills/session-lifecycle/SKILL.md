@@ -13,7 +13,7 @@ The owner should never have to chase a session's leftovers. This covers one sess
 
 ## What is running
 
-Answer "are you done", "what are you running" or "you have shells" from the state, not from memory: background shells and tasks this session started, subagents still running, servers it started (a preview `http.server`, `serve_portal.py`), Monitors, and open PRs or `make land` tickets it holds. Name each one with what it waits for and its ETA.
+Answer "are you done", "what are you running" or "you have shells" from the state, not from memory: background shells and tasks this session started, subagents still running, servers it started (a preview `http.server`, `serve_portal.py`), Monitors, and open PRs it holds. Name each one with what it waits for and its ETA.
 
 ## Hand-off to another session
 
