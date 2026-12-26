@@ -1,4 +1,4 @@
-"""W5 of wiki/projects/platform-modularity.md: code that names a path moved to factory/ finds and loads it there."""
+"""W5 of archive/history/wiki/projects/platform-modularity.md: code that names a path moved to factory/ finds and loads it there."""
 
 from __future__ import annotations
 

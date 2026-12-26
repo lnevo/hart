@@ -3,7 +3,7 @@
 - **Status:** Accepted 2026-12-09, amended 2026-12-09 (Factory's free reads; the package's `hartlib` copy; packaging: no; four subpackages), amended 2026-12-12 (Layout and Operations libraries become own packages), amended 2026-12-22 (a row moves with its code)
 - **Date:** 2026-12-09
 - **Deciders:** lnevo
-- **Related:** amends [ADR-007](ADR-007-repository-layout.md) (target root) and [ADR-021](ADR-021-shared-library-and-switch-facts.md) (shape of `hartlib`); project [platform-modularity](../projects/platform-modularity.md)
+- **Related:** amends [ADR-007](ADR-007-repository-layout.md) (target root) and [ADR-021](ADR-021-shared-library-and-switch-facts.md) (shape of `hartlib`); project [platform-modularity](../../archive/history/wiki/projects/platform-modularity.md)
 
 ## Context
 
@@ -60,7 +60,7 @@ Splitting into more repositories was considered and not chosen: ADR-019 brought 
 - A new cross-domain dependency is added to `domains.toml` and shows up in review.
 - Moving a script still needs no edit to its bootstrap lines (they walk up to `tools/hartlib/src`). Old script paths keep thin wrappers for one release, as `cats/scripts/sync_hart_package.sh` does.
 - ADR-007's target root gains `factory/`. ADR-021's "CPython tools use `hartlib`" holds; its modules now sit in subpackages.
-- The work, its lanes and its gates are in [platform-modularity](../projects/platform-modularity.md).
+- The work, its lanes and its gates are in [platform-modularity](../../archive/history/wiki/projects/platform-modularity.md).
 
 ## Amendment 2026-12-09: Factory's free reads
 

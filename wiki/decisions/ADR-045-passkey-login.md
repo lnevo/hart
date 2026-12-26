@@ -3,7 +3,7 @@
 - **Status:** Accepted 2026-12-11
 - **Date:** 2026-12-11
 - **Deciders:** lnevo
-- **Related:** replaces the login of the [ADR-040 amendment of 2026-11-30](ADR-040-site-deploys-recorded-current-one-at-a-time.md) (basic auth, then the remembered-device login of 2026-12-09); project [passkey-login](../projects/passkey-login.md); [session-host](../projects/session-host.md) (Crew Call)
+- **Related:** replaces the login of the [ADR-040 amendment of 2026-11-30](ADR-040-site-deploys-recorded-current-one-at-a-time.md) (basic auth, then the remembered-device login of 2026-12-09); project [passkey-login](../../archive/history/wiki/projects/passkey-login.md); [session-host](../projects/session-host.md) (Crew Call)
 
 ## Context
 
@@ -23,5 +23,5 @@ Options weighed on 2026-12-11: Authelia (built around a password per user), Auth
 
 - No passwords: passkeys sync through the owner's iCloud Keychain; a lost device is fixed with a new setup link, made in the admin page or on the server.
 - Two small services to keep up (pinned versions; back up Pocket ID's data and its encryption key before an upgrade).
-- The remembered-device login (`www/device-login/`) was retired on 2026-12-11 (lane PK-3 of the [project page](../projects/passkey-login.md)); old links to `/device-login/` land on `/status/`.
+- The remembered-device login (`www/device-login/`) was retired on 2026-12-11 (lane PK-3 of the [project page](../../archive/history/wiki/projects/passkey-login.md)); old links to `/device-login/` land on `/status/`.
 - Server specifics (paths, files, rollback) are in the owner's private server notes, not here (R26).

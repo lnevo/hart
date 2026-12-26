@@ -1,5 +1,5 @@
 #!/usr/bin/env hart-python
-"""Merge driver by TOML [[table]] entry (wiki/projects/platform-modularity-retro.md, PMR-L2)."""
+"""Merge driver by TOML [[table]] entry (archive/history/wiki/projects/platform-modularity-retro.md, PMR-L2)."""
 
 from __future__ import annotations
 

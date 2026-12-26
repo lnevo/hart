@@ -1,4 +1,4 @@
-"""Orient's Desk line and Up-for-grabs list (wiki/projects/multi-lead.md, ML-L2)."""
+"""Orient's Desk line and Up-for-grabs list (archive/history/wiki/projects/multi-lead.md, ML-L2)."""
 
 from __future__ import annotations
 
@@ -12,7 +12,6 @@ from typing import Any
 import events
 import owner_notify
 import pr_owner
-import pr_unlanded
 
 FIX_LINE = re.compile(r"^[ \t]*Fixes main red:[ \t]*(.*?)[ \t]*$", re.M)
 MAIN_RED_EXIT = 4  # why: the exit a land job logged when main stayed red after its merge
@@ -76,7 +75,6 @@ def unlanded(
     evs: Iterable[Mapping[str, Any]],
     prs: list[dict],
     now: datetime,
-    gone: Callable[[pr_owner.Owner | None, datetime], str] = pr_unlanded.owner_gone,
     is_landing: Callable[[int], bool] = pr_owner.landing,
 ) -> list[str]:
     open_prs = {p.get("number"): p for p in prs}
@@ -89,9 +87,7 @@ def unlanded(
         if n in seen or n not in open_prs or is_landing(n):
             continue
         seen.add(n)
-        why = gone(pr_owner.read(n), now)
-        if why:
-            out.append(f"  PR #{n} {open_prs[n].get('headRefName', '?')}: {why}: make land PR={n}, or hand it off")
+        out.append(f"  PR #{n} {open_prs[n].get('headRefName', '?')}: no land job: make land PR={n}, or hand it off")
     return out
 
 

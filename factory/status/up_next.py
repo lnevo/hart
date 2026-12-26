@@ -1,4 +1,4 @@
-"""The GM page's Up next list (lane L12 of wiki/projects/gm-pages.md): open lanes in the desk's order, as work.json rows."""
+"""The GM page's Up next list (lane L12 of archive/history/wiki/projects/gm-pages.md): open lanes in the desk's order, as work.json rows."""
 
 from __future__ import annotations
 
