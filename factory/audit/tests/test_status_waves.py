@@ -20,7 +20,6 @@ import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("factory/status", "factory/agent", "factory/repo")
-import orient_grabs  # noqa: E402
 import unowned  # noqa: E402
 import work  # noqa: E402
 import work_check  # noqa: E402
@@ -292,12 +291,8 @@ class Unchanged(unittest.TestCase):
             self.assertIsNotNone(unowned.when(unowned.born(d)))
             self.assertEqual(unowned.born(f"{d}/gone"), "")
 
-    def test_orient_up_for_grabs_still_lists_a_pr_opened_yesterday(self) -> None:
+    def test_a_pr_opened_yesterday_stays_in_that_days_wave(self) -> None:
         opened = pr(5, at(10, "10:00"))
-        notice = {"at": at(10, "18:00"), "kind": "notice", "trigger": "pr-unlanded", "key": "pr-unlanded:5"}
-        lines = orient_grabs.unlanded([notice], [opened], NOW, lambda _n: False)
-        self.assertEqual(len(lines), 1)
-        self.assertIn("PR #5", lines[0])
         w = running(built([], [opened]))
         assert w is not None
         self.assertEqual((w["title"], lanes(w)), ("Unowned · 10 Dec #1", [("U-5", "review")]))

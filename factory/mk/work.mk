@@ -1,6 +1,6 @@
-# Start, ship and land a lane: worktrees, notes, make ready, make land, triage and shared-file claims.
+# Start, ship and land a lane: worktrees, notes, make ready, make land and triage.
 # The top-level Makefile includes this file and holds the shared variables (PY, sh_arg, ready_arg).
-.PHONY: wt note tab takeover close-project home-projects ask ask-context answer answer-status wt-rm wt-submodules ready sync-main claim unclaim
+.PHONY: wt note tab takeover close-project home-projects ask ask-context answer answer-status wt-rm wt-submodules ready sync-main
 
 wt:  ## Start a task in its own worktree with factory/ship.py: make wt TOPIC=short-topic [AGENT=claude] [PROJECT=<slug> LANE=<id> WHAT="<one line>"]; writes the job record (make jobs) and prints the path; refuses inside a subagent's own worktree; PATHS is ignored
 	@$(if $(value PATHS),echo 'make wt: PATHS is ignored' >&2;)
@@ -75,12 +75,6 @@ wt-rm:  ## Remove one worktree with factory/ship.py: make wt-rm WT=<path or fold
 triage:  ## Verify /code-review findings (lane or lead): make triage PR=N FINDINGS=<json> [OUT=dir]; one headless finding-verifier each, fix-brief.md in ~/.cache/hart/triage/<N>/
 	@test -n $(call sh_arg,PR) -a -n $(call sh_arg,FINDINGS) || { echo 'make triage: set PR=N FINDINGS=<file>' >&2; exit 2; }
 	@$(PY) factory/agent/triage.py $(call sh_arg,PR) --findings $(call sh_arg,FINDINGS) $(if $(value OUT),--out $(call sh_arg,OUT))
-
-claim:  ## Claim a file every lane shares (factory/pipeline/checks.toml, factory/check.sh, factory/ci/unit_decls.py) for this session: make claim FILE=<path> [PID=<session pid>]; a live claim by another session stops it and names the holder
-	@$(PY) factory/agent/holds.py claim "$$FILE" $(if $(value PID),--pid $(call sh_arg,PID))
-
-unclaim:  ## Give a shared-file claim back: make unclaim FILE=<path> [PID=<session pid>]; a dead session's claim goes too
-	@$(PY) factory/agent/holds.py unclaim "$$FILE" $(if $(value PID),--pid $(call sh_arg,PID))
 
 # $(value V): make does not expand $(shell ...) or other references inside the values; the guard refuses them too.
 ready:  ## Ship a lane's work from its worktree with factory/ship.py: make ready TITLE="..." BODY_FILE=path [FILES="a b" (default: every changed file)] [MSG="..." | MSG_FILE=path (default: TITLE)] [PR=N (push to open PR N's branch, after make sync-main PR=N)] [REPLACE_BODY=1]; commit, public-text, golden and portal checks, push, PR (a full change opens a draft GitHub's check gates); stops for a change that feeds a private-reads check; REMOTE, BG, NEW_PR, ETA, BRANCH, TOPIC, ONEOFF and BODY are refused with a line each; never merges (make land does)

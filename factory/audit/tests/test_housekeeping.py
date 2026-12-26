@@ -180,6 +180,8 @@ def scripts_and_their_folders_modules(*rels: str) -> set[str]:
                 if isinstance(node, ast.ImportFrom) and node.module and not node.level
                 else []
             )
+            if isinstance(node, ast.ImportFrom):  # why: from hartlib.core import paths names a module, not a value
+                todo += [f for n in names for a in node.names for f in resolve(rel, f"{n}.{a.name}", path)]
             for name in names:
                 if files := resolve(rel, name, path):
                     todo += files
@@ -232,7 +234,7 @@ class Locks(unittest.TestCase):
         self.assertEqual(set(HK.locked_paths(self.repo)), {str(live), str(fresh)})
 
     def test_the_real_sweep_removes_a_dead_idle_locked_worktree_and_keeps_a_live_one(self) -> None:
-        for rel in scripts_and_their_folders_modules("factory/agent/worktrees.py", "factory/repo/orient.py"):
+        for rel in scripts_and_their_folders_modules("factory/agent/worktrees.py"):
             (self.repo / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(ROOT / rel, self.repo / rel)
         (self.repo / "factory/agent/progress_prune.py").write_text("", encoding="utf-8")  # nothing to prune here
@@ -250,7 +252,6 @@ class Locks(unittest.TestCase):
         self.assertTrue(ok, lines)
         self.assertFalse(dead.exists(), lines)
         self.assertTrue(live.exists(), lines)
-        self.assertIn("no stale claim line", lines)  # the drop-stale step ran from the copied orient.py
 
 
 class Tidy(unittest.TestCase):
@@ -263,7 +264,7 @@ class Tidy(unittest.TestCase):
         self.stubs(0)
 
     def stubs(self, code: int) -> None:
-        for name in ("factory/agent/worktrees.py", "factory/agent/progress_prune.py", "factory/repo/orient.py"):
+        for name in ("factory/agent/worktrees.py", "factory/agent/progress_prune.py"):
             (self.root / name).parent.mkdir(parents=True, exist_ok=True)
             (self.root / name).write_text(STUB.format(code=code), encoding="utf-8")
 
@@ -278,7 +279,6 @@ class Tidy(unittest.TestCase):
             self.calls(),
             [
                 f"worktrees.py sweep --keep {self.root} --keep {self.locked} --json",
-                "orient.py drop-stale",
                 "progress_prune.py ",
             ],
         )
@@ -287,8 +287,6 @@ class Tidy(unittest.TestCase):
             [
                 "worktree sweep: 1 line(s)",
                 "stub line from worktrees.py",
-                "stale claims: 1 line(s)",
-                "stub line from orient.py",
                 "progress prune: 1 line(s)",
                 "stub line from progress_prune.py",
             ],
@@ -309,7 +307,7 @@ class Tidy(unittest.TestCase):
         self.assertFalse(ok)
         self.assertIn("worktree sweep: exit 3", lines)
         self.assertIn("progress prune: exit 3", lines)
-        self.assertEqual(len(self.calls()), 3)
+        self.assertEqual(len(self.calls()), 2)
 
 
 class FastForward(unittest.TestCase):

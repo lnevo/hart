@@ -1,10 +1,9 @@
-"""The Markdown half of factory/repo/orient.py: the Claimed and Lead lines' forms, and reading a project page's
-Status, Claimed and Lead lines outside code fences and HTML comments (parse_page). orient.py imports it from their shared folder;
+"""The Markdown half of factory/repo/orient.py: the Lead line's form, and reading a project page's Status and Lead
+lines outside code fences and HTML comments (parse_page). orient.py imports it from their shared folder;
 it imports nothing of the repo."""
 
 from __future__ import annotations
 
-import os
 import re
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
@@ -12,27 +11,11 @@ from datetime import datetime
 from pathlib import Path
 
 STATUS = re.compile(r"^Status:\s*(\S.*)$")
-CLAIM = re.compile(
-    r"^Claimed: (?P<branch>[^,\s]+), (?P<path>[^,]+?), since (?P<since>\d{4}-\d{2}-\d{2} \d{2}:\d{2})\s*$"
-)
-# Anything that looks like a Claimed line, in a list, a quote or bold, so a near miss is reported, not skipped.
-CLAIM_LIKE = re.compile(r"^\s*(?:[-*+>]\s*)*(?:\*\*|__)?Claimed\s*(?::|(?:\*\*|__)\s*:)")
-BRANCH = re.compile(r"^(?!/)(?!.*\.\.)(?!.*//)[A-Za-z0-9._/-]+(?<![/.])$")
 FENCE = re.compile(r"^\s{0,3}(`{3,}|~{3,})")
-FORMAT = "Claimed: <branch>, <absolute worktree path>, since YYYY-MM-DD HH:MM"
 # why: one lead per project (multi-lead.md); the old Coordinator form is not read
 LEAD = re.compile(r"^Lead: (?P<name>[^,]+?), since (?P<since>\d{4}-\d{2}-\d{2} \d{2}:\d{2})\s*$")
 LEAD_LIKE = re.compile(r"^\s*(?:[-*+>]\s*)*(?:\*\*|__)?Lead\s*(?::|(?:\*\*|__)\s*:)")
 LEAD_FORMAT = "Lead: <session name>, since YYYY-MM-DD HH:MM"
-
-
-@dataclass(frozen=True)
-class Claim:
-    page: str  # file name in wiki/projects/
-    line: int
-    branch: str
-    path: str  # as written
-    since: str
 
 
 @dataclass(frozen=True)
@@ -47,8 +30,6 @@ class Coordinator:
 class Page:
     status: str | None  # first word of the Status line, lower case; None when the page has none
     status_line: int | None  # 1-based
-    claims: list[Claim] = field(default_factory=list)
-    problems: list[tuple[int, str]] = field(default_factory=list)
     coordinators: list[Coordinator] = field(default_factory=list)
     queue_problems: list[tuple[int, str]] = field(default_factory=list)  # Lead lines that name no lead
 
@@ -111,46 +92,22 @@ def comment_start(text: str) -> int:
 
 
 def parse_page(name: str, text: str) -> Page:
-    """The page's Status, its Claimed lines and its Lead lines, with a problem for each Claimed line that is
-    malformed or not directly under the Status line, and for claims on a page that is not active; Lead lines
-    get the same checks, in queue_problems."""
+    """The page's Status and its Lead lines, with a problem in queue_problems for each Lead line that is malformed or
+    not directly under the Status line, and for a lead on a page that is not active."""
     lines = list(readable_lines(text))
     page = Page(None, None)
-    under = set()  # line numbers directly under the Status line (the run of Claimed lines that follows it)
+    under = set()  # line numbers directly under the Status line (the run of Lead lines that follows it)
     for i, (no, line) in enumerate(lines):
         m = STATUS.match(line)
         if m and page.status is None:
             page.status, page.status_line = m.group(1).split()[0].lower(), no
             j = i + 1
-            while (
-                j < len(lines)
-                and lines[j][0] == lines[j - 1][0] + 1
-                and (CLAIM_LIKE.match(lines[j][1]) or LEAD_LIKE.match(lines[j][1]))
-            ):
+            while j < len(lines) and lines[j][0] == lines[j - 1][0] + 1 and LEAD_LIKE.match(lines[j][1]):
                 under.add(lines[j][0])
                 j += 1
     for no, line in lines:
         if LEAD_LIKE.match(line):
             coordinator_line(page, name, no, line, no in under)
-            continue
-        if not CLAIM_LIKE.match(line):
-            continue
-        if no not in under:
-            page.problems.append((no, "Claimed line not directly under the Status line"))
-            continue
-        m = CLAIM.match(line)
-        if not m:
-            page.problems.append((no, f"malformed Claimed line; the form is: {FORMAT}"))
-            continue
-        problem = claim_problem(m.group("branch"), m.group("path"), m.group("since"))
-        if problem:
-            page.problems.append((no, problem))
-            continue
-        page.claims.append(Claim(name, no, m.group("branch"), m.group("path"), m.group("since")))
-    if page.claims and page.status != "active":
-        page.problems.append(
-            (page.status_line or 0, f"claimed, but the page's Status is {page.status or 'missing'}, not active")
-        )
     if page.coordinators and page.status != "active":
         for c in page.coordinators:
             page.queue_problems.append(
@@ -179,19 +136,6 @@ def coordinator_line(page: Page, name: str, no: int, line: str, under_status: bo
         page.queue_problems.append((no, f"Lead's time {m.group('since')!r} is not a real date and time"))
         return
     page.coordinators.append(Coordinator(name, no, m.group("name").strip(), m.group("since")))
-
-
-def claim_problem(branch: str, path: str, since: str) -> str | None:
-    """Why a parsed claim is not valid, or None."""
-    if not BRANCH.match(branch):
-        return f"claim names an invalid branch {branch!r}"
-    if not os.path.isabs(path):
-        return f"claim's worktree path {path!r} is not absolute"
-    try:
-        datetime.strptime(since, "%Y-%m-%d %H:%M")
-    except ValueError:
-        return f"claim's time {since!r} is not a real date and time"
-    return None
 
 
 def queue_holders(
