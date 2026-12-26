@@ -25,9 +25,9 @@ REPORT_ONLY = (
     "factory/pipeline/timing_rows.py",
     "tools/hartlib/src/hartlib/__init__.py",
     "tools/hartlib/src/hartlib/core/__init__.py",
-    "tools/hartlib/src/hartlib/core/files.py",
+    "tools/hartlib/src/hartlib/core/errors.py",
     "tools/hartlib/src/hartlib/root.py",
-)  # why: they explain or compare a build, or name a constant; none writes a byte of a cached output
+)  # why: they explain or compare a build, find the repo or define exceptions; none writes a byte of a cached output
 
 
 def module_file(name: str) -> str | None:
@@ -41,11 +41,14 @@ def module_file(name: str) -> str | None:
 
 def imports(rel: str) -> set[str]:
     found: set[str] = set()
+    package = next(Path(rel).relative_to(f) for f in SEARCH if rel.startswith(f"{f}/")).parents
     for node in ast.walk(ast.parse((ROOT / rel).read_text())):
         if isinstance(node, ast.Import):
             names = [a.name for a in node.names]
-        elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
-            names = [node.module, *(f"{node.module}.{a.name}" for a in node.names)]
+        elif isinstance(node, ast.ImportFrom):
+            above = package[node.level - 1].parts if node.level else ()
+            module = ".".join((*above, *filter(None, [node.module])))
+            names = [f"{module}.{a.name}" for a in node.names]
         else:
             continue
         for name in names:
@@ -69,6 +72,7 @@ class GoldenEngineTest(unittest.TestCase):
     def test_every_imported_file_is_in_engine(self) -> None:
         missing = sorted(closure() - set(S.ENGINE) - set(REPORT_ONLY))
         self.assertEqual([], missing, "imported by the golden build, so add to ENGINE in snapshot_outputs.py")
+        self.assertIn(S.GOLDEN_TOML, S.ENGINE)
 
     def test_engine_and_report_only_name_real_files(self) -> None:
         self.assertEqual([], [p for p in (*S.ENGINE, *REPORT_ONLY) if not (ROOT / p).is_file()])

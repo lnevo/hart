@@ -116,6 +116,7 @@ ENGINE = (
     "factory/pipeline/snapshot_golden.py",
     "factory/pipeline/manifest_base.py",
     "factory/agent/git_cmd.py",
+    "tools/hartlib/src/hartlib/core/files.py",
     "tools/hartlib/src/hartlib/core/paths.py",
     GOLDEN_TOML,
 )
