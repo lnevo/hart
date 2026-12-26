@@ -345,7 +345,9 @@ class SubagentGuard(unittest.TestCase):
         self.assertTrue(problem("P=ssh; $P pi 'rm x'").startswith("[ssh-not-read-only]"))
 
     def test_a_launcher_option_with_a_value_does_not_hide_the_launcher_line(self) -> None:
-        self.assertTrue(problem("uv --color never run coverage run mimic_bus.py").startswith("[layout-command]"))
+        line = "uv --color never run coverage run mimic_bus.py"
+        self.assertTrue(problem(line).startswith("[layout-command]"))
+        self.assertTrue(problem(f"uv --color never run gh pr merge 5; {line}").startswith("[layout-command]"))
 
     def test_a_value_set_after_a_leading_cd_is_read_in_later_commands(self) -> None:
         for command, rule in (

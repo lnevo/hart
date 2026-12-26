@@ -156,9 +156,9 @@ REDIRECT = re.compile(r"\d*(&>>?|>&|<&|>>|>\||<>|<<<|>|<)(.*)", re.S)
 NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
 
-READINGS = ("follow", "apart", "known")  # "known": without UV_MORE; a guard stops what any of them stops
+READINGS = ("known", "follow", "apart")  # "known": without UV_MORE; a guard stops what any of them stops
 Found = TypeVar("Found")
-_reading = READINGS[0]
+_reading = "follow"
 _differ: set[str] = set()
 
 
@@ -167,10 +167,10 @@ def readings(check: Callable[[], Iterator[Found]]) -> Iterator[Found]:
     _differ.clear()
     try:
         for _reading in READINGS:
-            if _reading == READINGS[0] or _reading in _differ:
+            if _reading == "known" or _reading in _differ:
                 yield from check()
     finally:
-        _reading = READINGS[0]
+        _reading = "follow"
 
 
 class TooDeep(ParseError):
@@ -308,7 +308,7 @@ def _wrapper(
         return _again(" ".join(rest), reading, from_input or head == "parallel", assigned) if rest else []
     if head in RUNNERS and len(words) > 1:
         more = UV_MORE if head == "uv" else frozenset()
-        _differ.update({"apart", "known"} if more & set(words) else {"apart"})
+        _differ.update({"apart", "follow"} if more & set(words) else {"apart"})
         takes_value = RUNNERS[head] if _reading == "known" else RUNNERS[head] | more
         rest = _options(words[1:], takes_value)
         if rest[:1] == ["run"]:
