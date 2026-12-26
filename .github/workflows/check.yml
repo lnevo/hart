@@ -576,7 +576,10 @@ jobs:
           results=() planned=() selected=()
           [ -z "$SELECTED" ] || { printf "%s" "$SELECTED" | tr "\t" "\n" > "$RUNNER_TEMP/selected.txt"; selected=(--selected "$RUNNER_TEMP/selected.txt"); }
           for i in $(seq 1 "$SHARD_COUNT"); do
-            results+=("$d/check-results-$i/check-results.tsv") planned+=("$d/check-results-$i/check-planned.txt")
+            from="$d/check-results-$i"
+            # why: download-artifact puts a lone artifact straight into its path, with no folder of its own
+            if [ "$SHARD_COUNT" = 1 ]; then from="$d"; fi
+            results+=("$from/check-results.tsv") planned+=("$from/check-planned.txt")
           done
           python3 factory/ci/shards.py merge-results "$RUNNER_TEMP/check-results.tsv" "${selected[@]}" --planned "${planned[@]}" -- "${results[@]}"
       - name: The guards and every shard passed

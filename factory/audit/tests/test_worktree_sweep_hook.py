@@ -389,7 +389,6 @@ class SessionLineAtStart(unittest.TestCase):
         with (
             mock.patch.dict(os.environ, {"CLAUDE_PROJECT_DIR": "/nowhere"}),
             mock.patch.object(HOOK, "sweep_lines", return_value=HOOK.Lines([], [])),
-            mock.patch.object(HOOK, "driver_line", return_value=[]),
             mock.patch.object(HOOK, "start_orient", return_value=None),
             mock.patch.object(HOOK, "start_prune", return_value=None),
             mock.patch.object(HOOK, "start_lanes", return_value=None),
@@ -520,7 +519,6 @@ class BulletinBoard(unittest.TestCase):
         with (
             mock.patch.dict(os.environ, {"CLAUDE_PROJECT_DIR": "/nowhere"}),
             mock.patch.object(HOOK, "sweep_lines", return_value=HOOK.Lines([], [])),
-            mock.patch.object(HOOK, "driver_line", return_value=[]),
             mock.patch.object(HOOK, "start_orient", return_value=None),
             mock.patch.object(HOOK, "start_prune", return_value=None),
             mock.patch.object(HOOK, "start_lanes", return_value=None),
