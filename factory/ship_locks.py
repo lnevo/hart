@@ -2,17 +2,22 @@
 
 from __future__ import annotations
 
+import contextlib
 import csv
+import fcntl
 import filecmp
 import functools
 import itertools
+import math
 import os
 import re
 import shutil
+import stat
 import subprocess
-from collections.abc import Iterable
+import time
+from collections.abc import Iterable, Iterator
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
+from pathlib import Path, PurePath
 
 HART_LOCK, WAS = "hart:", "; was: "  # why: make ready's lane lock, whose "was" part is Claude Code's earlier lock
 LOCK_IDLE = timedelta(hours=1)  # why: a worktree of a dead session must also be untouched this long
@@ -29,9 +34,36 @@ TOOL_OUTPUT = frozenset({".cache", ".claude/logs"})
 REGENERABLE_CSV = Path(__file__).parent / "agent" / "regenerable_outputs.csv"
 # why: make ready's BODY_FILE, left untracked at the top of a lane's worktree; copied with the progress notes
 LEFTOVER = re.compile(r"\?\? (pr-body[^/\"]*\.md)")
+# why: the date is the one behind the address, never one from the message
+REFLOG = re.compile(
+    rb"(?:[0-9a-f]{40} [0-9a-f]{40}|[0-9a-f]{64} [0-9a-f]{64}) [^<>\n]*<[^<>\n]*> (\d{1,12}) [+-]\d{4}(?:\t[^\n]*)?\n"
+)
+# why: git's own reflogs in a worktree's git folder, or in a submodule's inside it
+GIT_LOG = re.compile(r"(?:modules/.+/)?logs/(?:HEAD|refs/.+)")
 LOCK_PID = re.compile(r"\bpid (\d{1,9})\b")
 LOCK_START = re.compile(r"\bstart (\w{3} \w{3} +\d{1,2} \d{2}:\d{2}:\d{2} \d{4})\b")
 STAMP = "%a %b %d %H:%M:%S %Y"
+
+
+class GateShut(OSError):
+    """The sweep's gate was not taken: another sweep holds it, or its file cannot be opened."""
+
+
+@contextlib.contextmanager
+def gate(main: Path) -> Iterator[None]:
+    """One sweep at a time, this one or factory/agent/worktrees.py's; the kernel frees it when a sweep is killed."""
+    try:
+        fd = os.open(main / ".git/worktree-sweep.lock", os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+    except OSError as exc:
+        raise GateShut(f"the sweep's gate cannot be opened: {exc}") from exc
+    try:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as exc:
+            raise GateShut(f"another sweep runs: {exc}") from exc
+        yield
+    finally:
+        os.close(fd)
 
 
 def pid_alive(pid: int) -> bool:
@@ -134,11 +166,12 @@ def regenerable() -> frozenset[str]:
         raise OSError(f"{REGENERABLE_CSV.name} is malformed: {err}") from err
 
 
-def read_git(path: Path, *args: str) -> str:
+def read_git(path: Path, *args: str, deadline: float = math.inf) -> str:
     """git's output; OSError when it fails or warns, since a warning means it could not read everything."""
     argv = ["git", "--no-optional-locks", *args]
+    limit = max(1.0, min(120.0, deadline - time.monotonic()))
     try:
-        done = subprocess.run(argv, cwd=path, capture_output=True, text=True, timeout=120)
+        done = subprocess.run(argv, cwd=path, capture_output=True, text=True, timeout=limit)
     except ValueError as exc:
         raise OSError(f"git {args[0]}: {exc}") from exc
     if done.returncode or done.stderr.strip():
@@ -146,8 +179,48 @@ def read_git(path: Path, *args: str) -> str:
     return done.stdout
 
 
-def changes(path: Path) -> list[str]:
-    return read_git(path, "status", "--porcelain", "--untracked-files=normal").splitlines()
+def changes(path: Path, deadline: float = math.inf) -> list[str]:
+    """git status, and what it never shows: a file it was told not to look at, a repository inside a tracked folder."""
+    rows = [r for r in read_git(path, "ls-files", "-v", "-z", deadline=deadline).split("\0") if r]
+    marked = [f"{r[2:]} is marked assume-unchanged or skip-worktree" for r in rows if r[0] == "S" or r[0].islower()]
+    folders = {folder for r in rows for folder in PurePath(r[2:]).parents if folder.name}
+    inner = [f"{f} holds a repository of its own" for f in sorted(folders) if os.path.lexists(path / f / ".git")]
+    status = read_git(path, "status", "--porcelain", "--untracked-files=normal", deadline=deadline)
+    return status.splitlines() + marked + inner
+
+
+def changed_at(file: str, gitdir: Path) -> float:
+    """A file's change time; git gc rewrites every reflog, so one counts by its lines, or when in doubt by its file."""
+    info = os.lstat(file)
+    inside = Path(file).relative_to(gitdir).as_posix() if gitdir in Path(file).parents else ""
+    if stat.S_ISREG(info.st_mode) and GIT_LOG.fullmatch(inside):
+        with contextlib.suppress(OSError):
+            rows = [REFLOG.fullmatch(line) for line in Path(file).read_bytes().splitlines(keepends=True)]
+            if rows and all(rows):
+                return max(float(row[1]) for row in rows if row)
+    return info.st_mtime
+
+
+def newest(path: Path, gitdir: Path, deadline: float) -> float:
+    """The latest change time of anything in a worktree and of the files in its git folder, whose lock is not counted;
+    OSError when a part cannot be read or the time runs out, ValueError when it holds a linked checkout of another
+    repository."""
+    last, lock = 0.0, os.path.join(gitdir, "locked")
+
+    def fail(exc: OSError) -> None:
+        raise exc
+
+    for top, (folder, _, files) in ((top, row) for top in (path, gitdir) for row in os.walk(top, onerror=fail)):
+        if time.monotonic() > deadline:
+            raise TimeoutError("out of time")
+        if ".git" in files and folder != str(path):
+            named = Path(folder, ".git").read_text(encoding="utf-8").partition("gitdir:")[2].strip()
+            if gitdir not in Path(folder, named).resolve().parents:
+                raise ValueError(f"{os.path.relpath(folder, path)} is a checkout of another repository")
+        # why: git status makes and drops a lock file, which touches the folders in the git folder
+        seen = {os.path.join(folder, name) for name in (files if top == gitdir else (".", *files))} - {lock}
+        last = max([last, *(changed_at(file, gitdir) for file in seen)])
+    return last
 
 
 def drafts(path: Path) -> dict[Path, bytes]:

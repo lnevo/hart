@@ -277,9 +277,9 @@ class TidyCase(TidyBase):
         self.gh({"merged": [{"number": 4}]})
         clock, real = [0.0], TIDY.ship_locks.read_git
 
-        def slow(path: Path, *args: str) -> str:
+        def slow(path: Path, *args: str, **kw: float) -> str:
             clock[0] += TIDY.BUDGET + 1 if args[0] == "fetch" else 0
-            return real(path, *args)
+            return real(path, *args, **kw)
 
         with (
             unittest.mock.patch.object(TIDY.time, "monotonic", lambda: clock[0]),

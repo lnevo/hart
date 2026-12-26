@@ -409,13 +409,17 @@ def reconcile_lines(proc: subprocess.Popen | str, started: float) -> list[str]:
     return [text + (f"; {project[-1].split(':', 1)[0]}" if project else "")]
 
 
+ASIDE = ("moved", "partly removed")
+SWEEP_WORDS = ("removed", "kept", "waiting", "left", *ASIDE)
+
+
 class Lines(NamedTuple):
     details: list[str]  # the script's own lines, for LOG and the summary
     problems: list[str]  # why it failed, did not run or was stopped: shown as they are
 
 
 def sweep_lines(project: str, cwd: str) -> Lines:
-    """Run the sweep, keeping `cwd` and `project`: its removed/kept/waiting/left lines, and one problem line when it
+    """Run the sweep, keeping `cwd` and `project`: its SWEEP_WORDS lines, and one problem line when it
     failed or ran past TIMEOUT; nothing when the checkout predates it."""
     script = agent_script(project, WORKTREES_SCRIPT)
     if not script.exists():
@@ -432,7 +436,7 @@ def sweep_lines(project: str, cwd: str) -> Lines:
         return Lines([], [f"Worktree sweep took over {TIMEOUT} s and was stopped; run make housekeeping"])
     except (OSError, subprocess.SubprocessError) as err:
         return Lines([], [f"Worktree sweep did not run ({err}); run make housekeeping"])
-    lines = [l for l in done.stdout.splitlines() if l.startswith(("removed", "kept", "waiting", "left"))]
+    lines = [l for l in done.stdout.splitlines() if l.startswith(SWEEP_WORDS)]
     if done.returncode != 0:
         errors = [l.strip() for l in done.stderr.splitlines() if l.strip()]
         return Lines(
@@ -490,6 +494,9 @@ def summary(swept: list[str], pruned: list[str]) -> str:
     text = f"Worktree sweep: removed {count(swept, 'removed')}, kept {len(look) + count(swept, 'waiting')}"
     if look:
         text += f" ({len(look)} need a look: {', '.join(look)})"
+    for word in ASIDE:
+        if names := [l[len(word) :].split()[0].rstrip(":") for l in swept if l.startswith(word + " ")]:
+            text += f"; {word}: {', '.join(names)}"
     if count(swept, "left"):
         text += "; some left for the next sweep (make housekeeping)"
     if pruned:
