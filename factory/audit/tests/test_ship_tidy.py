@@ -263,6 +263,95 @@ class SubmoduleCase(SubmoduleBase):
                 shutil.rmtree(folder)
 
 
+class LastLookCase(SubmoduleBase):
+    LANE = "hart: lane branch agent/claude/topic"
+
+    def in_the_second_backup_check(self, act):
+        real, calls = TIDY.backed_up, []
+
+        def fake(*args):
+            calls.append(args)
+            if len(calls) == 2:
+                act()
+            return real(*args)
+
+        return unittest.mock.patch.object(TIDY, "backed_up", fake)
+
+    def cut(self, words: tuple[str, ...], answer, begun=(True,)):
+        real = subprocess.run
+
+        def run(argv, *a, **kw):
+            if begun and set(words) <= set(argv):
+                return answer(argv)
+            return real(argv, *a, **kw)
+
+        return unittest.mock.patch.object(subprocess, "run", run)
+
+    def hang(self, argv):
+        raise subprocess.TimeoutExpired(argv, 10)
+
+    def edit_after_the_last_status(self, name: str, words: str) -> None:
+        sub, file = self.module(), self.tree / name
+        git(self.tree, "config", f"submodule.{REL}.ignore", "dirty")
+        git(sub, "config", "status.showUntrackedFiles", "no")
+        self.lock(self.LANE)
+        with self.in_the_second_backup_check(lambda: file.write_text("mine\n")):
+            self.kept(f"changes: {words}$")
+        self.assertEqual(file.read_text(), "mine\n")
+        self.assertEqual(self.lock_text(), self.LANE)
+
+    def test_a_late_edit_of_a_tracked_file_keeps_the_tree_and_its_lock(self) -> None:
+        self.edit_after_the_last_status("a.txt", " M a.txt")
+
+    def test_a_late_untracked_file_keeps_the_tree_and_its_lock(self) -> None:
+        self.edit_after_the_last_status("new.txt", r"\?\? new.txt")
+
+    def test_a_late_edit_in_a_submodule_keeps_the_tree_and_its_lock(self) -> None:
+        self.edit_after_the_last_status(f"{REL}/a.txt", " M a.txt")
+
+    def test_a_late_untracked_file_in_a_submodule_keeps_the_tree_and_its_lock(self) -> None:
+        self.edit_after_the_last_status(f"{REL}/new.txt", r"\?\? new.txt")
+
+    def test_a_last_look_that_fails_or_times_out_keeps_the_tree_and_its_lock(self) -> None:
+        self.module()
+        self.lock(self.LANE)
+        failed = subprocess.CompletedProcess([], 128, b"", b"fatal: shut")
+        cases = (
+            (("status", "--untracked-files=normal"), self.hang, "git status did not finish", 1),
+            (("status", "--untracked-files=normal"), lambda _: failed, "git status failed .*fatal: shut", 0),
+            (("ls-files", "-s"), self.hang, "ls-files.* timed out", 1),
+            (("ls-files", "-s"), lambda _: failed, "git ls-files: fatal: shut", 0),
+        )
+        for words, answer, said, doubts in cases:
+            begun: list[bool] = []
+            start = self.before_git("worktree", "unlock", act=lambda b=begun: b.append(True))
+            with self.subTest(said), start, self.cut(words, answer, begun):
+                self.kept(said)
+                self.assertEqual(len(TIDY.DOUBTS), doubts)
+                self.assertEqual(self.lock_text(), self.LANE)
+        self.removed()
+
+    def test_a_clone_probe_that_times_out_is_a_doubt_and_not_a_missing_pin(self) -> None:
+        sub, twin = self.module(), self.main / REL
+        git(sub, "commit", "-q", "--allow-empty", "-m", "only here")
+        self.publish("bump")
+        git(self.main, "clone", "-q", str(self.main.parent / "other.git"), str(twin))
+        self.kept("and the main checkout's clone lacks")
+        self.assertEqual(TIDY.DOUBTS, [])
+        git(twin, "fetch", "-q", str(sub), "HEAD")
+        with self.cut(("cat-file",), self.hang):
+            self.kept("cannot tell if the main checkout's clone holds")
+        self.assertEqual(len(TIDY.DOUBTS), 1)
+        self.removed()
+
+    def test_a_first_fetch_that_times_out_leaves_the_sweep_incomplete(self) -> None:
+        with self.cut(("fetch", "main"), self.hang):
+            self.assertEqual(TIDY.sweep(self.main)[0], "fetch failed, using last-fetched refs")
+        self.assertIs(SHIP.ship_report.complete([]), False)
+        TIDY.sweep(self.main)
+        self.assertIs(SHIP.ship_report.complete([]), True)
+
+
 class DraftLockAndDeadlineCase(TidyBase):
     def setUp(self) -> None:
         super().setUp()

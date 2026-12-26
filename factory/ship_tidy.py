@@ -185,7 +185,13 @@ def backed_up(sub: Path, clone: Path, pin: str) -> bool:
     """Whether a remote branch of the submodule, or the main checkout's own clone of it, holds the pin."""
     if ship_locks.read_git(sub, "for-each-ref", "--count=1", "--contains", pin, "refs/remotes/origin/"):
         return True
-    return (clone / ".git").exists() and git_in(clone, "cat-file", "-e", f"{pin}^{{commit}}") != "?"
+    probe = ("git", "cat-file", "-e", f"{pin}^{{commit}}")
+    try:
+        return (clone / ".git").exists() and not subprocess.run(
+            probe, cwd=clone, capture_output=True, timeout=10
+        ).returncode
+    except subprocess.TimeoutExpired as exc:
+        raise ShipError(doubt(f"cannot tell if the main checkout's clone holds {pin[:12]}")) from exc
 
 
 def own_work(sub: Path, repo: Path, pin: str) -> str:
@@ -537,8 +543,11 @@ def take_down(main: Path, tree: Tree, lock: str | None, deadline: float) -> None
     if lock is not None:
         git(main, "worktree", "unlock", str(tree.path))
     try:
+        for place in (tree.path, *map(tree.path.joinpath, gitlinks(tree.path))) if submodule else ():
+            if why := changed(tree._replace(path=place), late=True):
+                raise ShipError(why)
         git(main, "worktree", "remove", *(["--force"] if submodule else []), str(tree.path))
-    except ShipError as exc:
+    except (OSError, subprocess.SubprocessError, ShipError) as exc:
         why = cause(exc)
         listed = git_in(main, "worktree", "list", "--porcelain")
         if listed != "?" and f"worktree {tree.path}" not in listed.splitlines():
@@ -721,6 +730,7 @@ def sweep(
     """One line per worktree it acts on or keeps; `report` gets an entry() for every worktree but a held one."""
     main = main_checkout(repo)
     lines, started = [], time.monotonic()
+    DOUBTS.clear()
     try:
         if not dry:
             ship_locks.read_git(main, "fetch", "-q", "origin", "main", deadline=started + budget)
@@ -729,7 +739,6 @@ def sweep(
         online = False  # why: no PR head is fetched either
         lines.append("fetch failed, using last-fetched refs")  # why: as the old sweep did, offline it still sweeps
     end = started + budget
-    DOUBTS.clear()
     listed = [t._replace(deadline=end) for t in registered(main, max(1.0, end - time.monotonic()))]
     lines += mend(main, listed, dry)
     mine = [t for t in listed if in_place(main, t) and not astray(t)]
