@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 import re
 import sys
@@ -131,7 +132,7 @@ def on_ask(ev: dict[str, Any], item: Picked, when: datetime, folder: Path | None
     asked = [str(o) for o in ev["options"]]
     hit = letters_for(item.answer, asked)
     if not hit and by_position(asked, item.options):
-        # why: ASK_HEAD tells the session to offer the options in the ask's order, often with shorter labels
+        # why: a session offers the options in the ask's order, often with shorter labels
         hit = letters_for(item.answer, item.options)
     if len(hit) != 1:
         return None
@@ -169,6 +170,17 @@ def new_decision(item: Picked, ctx: Context) -> Result:
         session=ctx.session, branch=ctx.branch, via=TOOL,
     )  # fmt: skip
     return Result(did, "new decision", pick, option)
+
+
+def decided(project: str, question: str, decision: str, ctx: Context) -> decisions.Answer:
+    """A decision made in chat: one line in the picks file. No event, so nothing of it reaches the portal or News."""
+    did = decisions.decision_id(ctx.when.isoformat(), project, question)
+    rec = decisions.Answer(
+        at=ctx.when.isoformat(), id=did, project=project, lane="", session=ctx.session, branch=ctx.branch,
+        question=question, pick="A", option=decision, note="",
+    )  # fmt: skip
+    append_once(ctx.path or picks_file(), dict(rec), lambda old: old.get("id") == did)
+    return rec
 
 
 def record(items: list[Picked], ctx: Context) -> list[Result]:
@@ -220,6 +232,25 @@ def branch_of(payload: dict[str, Any]) -> str:
         return ""
 
 
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description="record a decision the owner made in chat, on this machine only")
+    for flag in ("--project", "--question", "--decision"):
+        ap.add_argument(flag, default="")
+    args = ap.parse_args(argv)
+    question, decision = clean(args.question), clean(args.decision)
+    if not question or not decision:
+        print("decisions: Q= and D= are both needed; nothing recorded", file=sys.stderr)
+        return 2
+    ctx = Context(events.now(), session_name({}), branch_of({"cwd": str(Path.cwd())}))
+    try:
+        rec = decided(clean(args.project) or events.UNOWNED, question, decision, ctx)
+    except OSError as err:
+        print(f"decisions: not written: {err}", file=sys.stderr)
+        return 1
+    print(f"Recorded {rec['id']} ({rec['project']}): {rec['option']}")
+    return 0
+
+
 def hook(raw: str) -> int:
     try:
         payload = json.loads(raw or "{}")
@@ -233,3 +264,7 @@ def hook(raw: str) -> int:
     text = "\n".join(lines(record(items, ctx)))
     print(json.dumps({"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": text}}))
     return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

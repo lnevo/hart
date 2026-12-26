@@ -13,6 +13,7 @@ from pathlib import Path, PurePosixPath
 from ship_base import MAKE_VARS, PY, ShipError, paths, say
 
 FOLDERS = "factory/ci/unit_folders.csv"
+SOLO = "factory/ci/unit_solo.txt"
 GENERIC = frozenset({"README.md", "__init__.py", "index.html"})
 TIMEOUT = 900
 FAILED = re.compile(r"^--- (.+) FAILED \(", re.M)
@@ -83,23 +84,37 @@ def folder_jobs(repo: Path) -> dict[str, str]:
     return rows
 
 
+def solo_jobs(repo: Path) -> frozenset[str]:
+    try:
+        lines = (repo / SOLO).read_text(encoding="utf-8").splitlines()
+    except FileNotFoundError:
+        return frozenset()
+    except OSError as exc:
+        raise ShipError(f"named tests: cannot read {SOLO}: {exc}") from exc
+    return frozenset(line for line in lines if line and not line.startswith("#"))
+
+
 def ere(text: str) -> str:
     return re.sub(r"([][.*+?(){}|^$\\])", r"\\\1", text)
 
 
-def only(tests: list[str], jobs: dict[str, str]) -> tuple[str, list[str]]:
+def only(tests: list[str], jobs: dict[str, str], solo: frozenset[str] = frozenset()) -> tuple[str, list[str]]:
     by_job: dict[str, set[str]] = {}
+    tiny: set[str] = set()
     lost = []
     for t in tests:
         p = PurePosixPath(t)
         if (job := jobs.get(str(p.parent))) is None:
             lost.append(t)
-        else:
-            by_job.setdefault(job, set()).add(p.stem)
-    parts = [
-        f"^{ere(j)}( (.*[ (])?({'|'.join(ere(s) for s in sorted(stems))})([ .)].*)?| skipped \\(.*\\))?$"
-        for j, stems in sorted(by_job.items())
-    ]
+            continue
+        by_job.setdefault(job, set()).add(p.stem)
+        if f"{job} {p.stem}" not in solo:
+            tiny.add(job)
+    parts = []
+    for j, stems in sorted(by_job.items()):
+        alts = [f" (.*[ (])?({'|'.join(ere(s) for s in sorted(stems))})([ .)].*)?"]
+        alts += [" tiny"] if j in tiny else []
+        parts.append(f"^{ere(j)}({'|'.join([*alts, ' skipped \\(.*\\)'])})?$")
     return "|".join(parts), lost
 
 
@@ -109,7 +124,7 @@ def run_tests(repo: Path, base: str) -> None:
     if not tests:
         say(f"named tests: no test file names any of the {len(touched)} changed file(s)")
         return
-    regex, lost = only(tests, folder_jobs(repo))
+    regex, lost = only(tests, folder_jobs(repo), solo_jobs(repo))
     if lost:
         say(f"named tests: no CI job runs {' '.join(lost)}")
     if not regex:

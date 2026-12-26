@@ -54,7 +54,7 @@ JOB 8 RESULT and JOB 6 RESULT, comments on PR #2780. The job files are kept in t
 
 ## Left out
 
-Moving the LE tests to `jmri/build/schematic/tests` is its own lane. It needs changes to the `check.sh` layout-editor job, `github_parity.py` and `shard_weights.tsv`, and saves no time now.
+Moving the LE tests to `jmri/build/schematic/tests` is its own lane. It needs changes to the `check.sh` layout-editor job, `github_parity.py` and `factory/ci/unit_solo.txt` (`shard_weights.tsv` went in rerail W2a), and saves no time now.
 
 ## Close-out
 

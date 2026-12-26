@@ -37,7 +37,7 @@ The desk issues, acks and retires bulletins in `~/.cache/hart/bulletins.toml`: [
 
 ## Owner decisions
 
-The record (`make answer`) is the only channel for owner decisions (D1214-ebe7). Who records an answer, how to cite it and how to confirm a reversal: [owner-decisions.md](owner-decisions.md).
+The record (`make answer`; `make decided` for a chat decision) is the only channel for owner decisions (D1214-ebe7). Who records an answer, how to cite it and how to confirm a reversal: [owner-decisions.md](owner-decisions.md).
 
 ## Hand-off
 

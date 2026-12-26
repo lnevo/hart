@@ -12,11 +12,12 @@ export const meta = {
 
 // args: { project: 'wiki/projects/<page>.md', lanes: [{ id, title, brief, agentType, pr?, head?, files?, apply?, checkOnly?, branch?, domain?, rules?, review?, risky?, rounds? }] }
 // A lane's review depth (lane F34): `review: 'high'` gives the high review whatever the paths; `review: 'low'` gives
-// the low review only when the PR touches no RISKY path (on a RISKY path it is high all the same). Any other value of
-// `review` is taken as high. `risky: true|false` sets the depth as before (so `risky: false` still lowers a RISKY path
+// the low review only when the PR touches no risky path (on a risky path it is high all the same). Any other value of
+// `review` is taken as high. `risky: true|false` sets the depth as before (so `risky: false` still lowers a risky path
 // that is not a guard); `review: 'high'` wins over `risky: false`.
 // A PR that touches a GUARDS path always gets the high review, whatever review or risky says. With neither field the
-// paths decide (RISKY), and a PR whose paths are not known gets the high review.
+// verdict of the agent that read the PR decides (RISKY_VERDICT); a PR with no verdict or no known paths gets the high
+// review. A `pr` lane given its head has no such agent: run the command yourself and pass `risky`.
 // With no project the lanes are one-off work: the project is unowned (the status page's Unowned group, make note
 // PROJECT=unowned), each PR body starts "Lane <id> of unowned" and a lane's id is U-<pr number>.
 // A lane with `pr` skips Build and is reviewed as it stands (a PR built by hand or by an earlier run).
@@ -55,23 +56,10 @@ export const meta = {
 // decides', and `ask` holds the question for the lead. A workflow script cannot ask the owner: the lead asks it with
 // make ask (the repo's owner-question path, which the session puts to the owner with AskUserQuestion), recommended first.
 
-// Paths where a bug costs most (lane P-L16): the PR gets a high-effort review and a second review after fixes.
-// factory/ci/risky_paths.csv holds the same set with a reason per path (test_risky_paths_agree.py checks they agree).
-// Lane F34 added the files a check reads its rules from, where a wrong edit weakens the check without failing it:
-//   factory/pipeline/map/                 domains.toml (who owns which path, what each domain publishes, free_reads) and
-//                                         the lane files whose write edges check_boundaries' writer-owns rule reads; a
-//                                         dropped edge hides a crossing, and no check finds a missing edge
-//   factory/pipeline/domains.py           reads domains.toml for check_boundaries and the map graph check
-//   factory/audit/boundaries_baseline.csv the crossings check_boundaries accepts; a row added there silences one
-//   factory/audit/boundary_writes.py      check_boundaries' writer-owns rule (not under the check_ prefix)
-//   factory/audit/ux_changed.py           the ux rules make ready runs on changed pages; a loosened rule lets a worse page through
-//   factory/pipeline/checks.toml          the steps factory/check.sh and CI run; a step taken out is a check gone
-//   factory/check.sh                      the check every PR and make ready runs
-const RISKY = ['.claude/hooks/', '.claude/agents/', '.github/', 'Makefile', 'factory/mk/', 'factory/agent/', 'factory/ci/', 'tools/hosts/',
-  'tools/hartlib/', 'jmri/build/schematic/', 'www/scripts/deploy', 'jmri/', 'cats/', '.claude/settings.json',
-  '.claude/workflows/', 'wiki/rulings.toml', 'factory/audit/check_', 'factory/status/', 'factory/pipeline/map/',
-  'factory/pipeline/domains.py', 'factory/audit/boundaries_baseline.csv', 'factory/audit/boundary_writes.py', 'factory/audit/ux_changed.py',
-  'factory/pipeline/checks.toml', 'factory/check.sh']
+// A PR on a risky path (factory/ci/risky_paths.csv, the one list) gets a high-effort review and a second review after
+// fixes, and make land refuses it without the high review's Reviewed: line. A workflow script cannot read the list, so
+// the agent that reads the PR runs this command and returns its verdict.
+const RISKY_VERDICT = (pr) => `Run python3 factory/ship.py risky --pr ${pr} and return risky: true or false as it prints. When it prints neither, leave risky out.`
 // The guards (tools/AGENTS.md, .claude/hooks/ and factory/ci/guards.sh): a PR that touches one gets the high review,
 // whatever the lane's review or risky field says.
 const GUARDS = ['.claude/hooks/', 'factory/ci/guards.sh']
@@ -90,6 +78,7 @@ const PR_SCHEMA = {
     head: { type: 'string', description: 'the full 40-character headRefOid (gh pr view N --json headRefOid)' },
     branch: { type: 'string', description: 'the PR\'s headRefName (gh pr view N --json headRefName)' },
     files: { type: 'array', items: { type: 'string' }, description: 'every path the PR changes (gh pr diff N --name-only)' },
+    risky: { type: 'boolean', description: 'what python3 factory/ship.py risky --pr N printed; left out when it printed no verdict' },
     summary: { type: 'string' },
     left: { type: 'string', description: 'what is left, skipped or not checked; guard blocks named here' },
   },
@@ -174,14 +163,14 @@ const FIX_ROUTE = 'agent/claude/'
 const onRoute = (b) => typeof b === 'string' && b.startsWith(FIX_ROUTE) && b.length > FIX_ROUTE.length
 // A PR whose paths are not known (a pre-built lane without files) gets the deep review.
 const under = (files, prefixes) => (files || []).some((f) => prefixes.some((p) => f === p || f.startsWith(p)))
-const risky = (files) => !(files && files.length) || under(files, RISKY)
-// The review depth (see the header). `review: 'low'` lowers nothing on its own: with no RISKY path the paths already
-// give the low review, and on a RISKY path it is high.
-const deepReview = (l, files) => {
-  if (under(files, GUARDS)) return true
+const risky = (r) => !(r.files && r.files.length) || r.risky !== false
+// The review depth (see the header). `review: 'low'` lowers nothing on its own: with no risky path the verdict already
+// gives the low review, and on a risky path it is high.
+const deepReview = (l, r) => {
+  if (under(r.files, GUARDS)) return true
   if (l.review !== undefined && l.review !== 'low') return true
   if (l.risky !== undefined) return !!l.risky
-  return risky(files)
+  return risky(r)
 }
 
 // In flight elsewhere (rule R6, lane P-L41): a workflow script cannot run commands, so the brief names the one that
@@ -223,7 +212,8 @@ ${RULES(l)}
 - The note in this prompt's first line is your first command. Post no other note: the PR body's Lane line ties the PR to its lane. If the lane's ETA passed, run make note again with a new ETA=+Nm; make ready takes no ETA=.
 - Keep .claude/progress/${l.agentType}-${l.id.toLowerCase()}.md in your worktree current after each step. It stays there: make orient lists it under your worktree, and the sweep copies it to the main checkout when it removes the worktree. Do not copy it yourself.
 - A guard that blocks legitimate work: name it in "left" and stop that step; never rebuild a command around a guard.
-- Return pr, head (the full 40-character headRefOid), every changed path (gh pr diff <pr> --name-only), a short summary, and what is left or not checked.`
+- ${RISKY_VERDICT('<pr>')}
+- Return pr, head (the full 40-character headRefOid), every changed path (gh pr diff <pr> --name-only), risky, a short summary, and what is left or not checked.`
 
 // Review and verify agents run without a worktree, in the main checkout, which stays on main (main_guard.py, rule
 // main-checkout): a checkout there once left it on a detached HEAD and stopped make land and a deploy.
@@ -301,11 +291,11 @@ const READ_ONLY = 'Read only: run gh pr list and gh pr view, change nothing.'
 const findPrPrompt = (l) => `Lane ${l.id}'s build agent ended without returning its result. Find the lane's open PR. ${READ_ONLY}
 Try gh pr list --state open --search '"Lane ${l.id} of" in:body' --json number,headRefName,headRefOid,body, then gh pr list --state open --head agent/claude/${l.id.toLowerCase()} --json number,headRefOid,body.
 Take a PR only if its body's first line starts "Lane ${l.id} of" (a longer id such as ${l.id}0 is another lane) or its branch is agent/claude/${l.id.toLowerCase()}.
-Return pr, head (the full headRefOid), branch (its headRefName), every changed path (gh pr diff <pr> --name-only), the summary from its body and left. No such PR: return pr 0 and head "".`
+Return pr, head (the full headRefOid), branch (its headRefName), every changed path (gh pr diff <pr> --name-only), the summary from its body and left. ${RISKY_VERDICT('<pr>')} No such PR: return pr 0 and head "".`
 const headPrompt = (l, pr) => `Lane ${l.id}'s fix agent on PR #${pr} ended without returning its result. ${READ_ONLY}
 Run gh pr view ${pr} --json number,headRefOid,state,body and gh pr diff ${pr} --name-only. Return pr ${pr}, head (the full headRefOid), every changed path, a short summary of the last Update in its body, and left.`
 const startHeadPrompt = (l, pr = l.pr) => `Lane ${l.id} ${applies(l) ? 'applies its brief' : 'fixes verified findings'} on PR #${pr}; the workflow needs the PR's head before any change. ${READ_ONLY}
-Run gh pr view ${pr} --json number,headRefOid,headRefName,state and gh pr diff ${pr} --name-only. Return pr ${pr}, head (the full headRefOid), branch (the headRefName), every changed path, a one-line summary and left.`
+Run gh pr view ${pr} --json number,headRefOid,headRefName,state and gh pr diff ${pr} --name-only. Return pr ${pr}, head (the full headRefOid), branch (the headRefName), every changed path, a one-line summary and left. ${RISKY_VERDICT(pr)}`
 const readPr = (prompt, label) => agent(prompt, { label, phase: 'Build', schema: PR_SCHEMA })
 
 // The launch note comes first, ahead of the brief (lane HK-L5): it records the project and lane with the harness
@@ -338,7 +328,7 @@ const prebuilt = async (l) => {
   const r = { pr: l.pr, head: l.head || '', files: l.files || [], summary: 'built before this run', left: l.left || '' }
   if (!applies(l) || isSha(r.head)) return r
   const got = await readPr(startHeadPrompt(l), `head PR ${l.id}`)
-  return shipped(got) && got.pr === l.pr && isSha(got.head) ? { ...r, head: got.head, branch: got.branch } : { ...r, nohead: true }
+  return shipped(got) && got.pr === l.pr && isSha(got.head) ? { ...r, head: got.head, branch: got.branch, files: got.files || r.files, risky: got.risky } : { ...r, nohead: true }
 }
 
 // A review counts only with a findings list (lane P-L52): a review agent that returned null, {} or findings that are
@@ -392,6 +382,8 @@ const sameAsStart = (s) => !!s.l.pr && isSha(s.start) && isSha(s.r.head) && same
 const unjudged = (s) => s.findings.length - Object.values(s.verdicts || {}).reduce((a, b) => a + b, 0)
 const laneResult = (s) => {
   if (!s.stop && unjudged(s)) s = { ...s, stop: `review incomplete: ${unjudged(s)} finding(s) not verified`, open: s.findings }
+  // make land compares the PR's head with the commit the line names, so only the head the last review read will do.
+  if (!s.stop && !fullSha(s.read)) s = { ...s, stop: 'review: the last review gave no full commit SHA, so what it read is not known' }
   if (s.stop) {
     const left = [notApplied(s), (s.r && s.r.left) || ''].filter(Boolean).join(' ')
     const ask = s.stop === LIMIT_STOP ? LIMIT_ASK : undefined
@@ -406,7 +398,7 @@ const laneResult = (s) => {
     findings: s.reported, fixed: (s.real || []).length, dropped: s.dropped || 0,
     ...(noChange ? { noChange: true } : {}),
     left: [noChange ? 'Reviewed, no change needed.' : '', said, s.r.left || ''].filter(Boolean).join(' '),
-    reviewed: `Reviewed: ${s.deep ? 'high' : 'low'} review in the lane workflow, ${s.reported} finding(s): ${verdictCounts(s.verdicts)}${nitsOut(s)}, ${(s.real || []).length} fixed after finding-verifier${s.applied ? ', brief applied' : ''}${noChange ? ', no change needed' : ''}`,
+    reviewed: `Reviewed: ${s.deep ? 'high' : 'low'} review in the lane workflow at ${sha(s.read)}, ${s.reported} finding(s): ${verdictCounts(s.verdicts)}${nitsOut(s)}, ${(s.real || []).length} fixed after finding-verifier${s.applied ? ', brief applied' : ''}${noChange ? ', no change needed' : ''}`,
   }
 }
 
@@ -419,7 +411,7 @@ const results = await pipeline(
     if (!r || !r.pr) return { l, r, stop: `build returned no result and no PR found for lane ${l.id}` }
     if (applies(l) && !String(l.brief || '').trim()) return { l, r, stop: `lane ${l.id} has apply: true and no brief to apply` }
     if (r.nohead) return { l, r, stop: `PR #${r.pr}'s head could not be read, so a move could not be checked` }
-    const deep = deepReview(l, r.files)
+    const deep = deepReview(l, r)
     const rev = await agent(reviewPrompt(l, r, deep), {
       label: `review ${l.id}`, phase: 'Review', schema: FINDINGS, effort: deep ? 'high' : 'low', ...(deep ? {} : { model: SMALL }),
     })
@@ -429,7 +421,7 @@ const results = await pipeline(
     const own = { findings: r.review_findings === undefined ? [] : r.review_findings }
     if (!reviewed(own)) return { l, r, stop: 'review incomplete: the build agent\'s review_findings is not a list of findings' }
     const all = [...rev.findings, ...own.findings]
-    return { l, r, start: r.head, deep, reported: all.length, findings: all.filter((f) => deep || f.severity === 'important'), branches: [l.branch, r.branch, rev.branch] }
+    return { l, r, start: r.head, read: rev.head, deep, reported: all.length, findings: all.filter((f) => deep || f.severity === 'important'), branches: [l.branch, r.branch, rev.branch] }
   },
   async (s) => {
     if (s.stop) return s
@@ -483,7 +475,7 @@ const results = await pipeline(
       (apply ? checkApplied : '') + (out.fromGithub && s.real.length ? checkFixed(s.real) : ''), {
       label: `re-review ${s.l.id}`, phase: 'Review', schema: FINDINGS, effort: 'high',
     })
-    const s2 = { ...s, r: r2, deep, applied: apply }
+    const s2 = { ...s, r: r2, read: again && again.head, deep, applied: apply }
     const none = noReview(again, r2.head)
     if (none) return { ...s2, stop: `second review: ${none}` }
     const open = again.findings.filter((f) => f.severity === 'important')

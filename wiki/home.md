@@ -9,7 +9,7 @@ Chat is a scratchpad. Decisions that count live here.
 | Decisions (ADRs) | [`decisions/README.md`](decisions/README.md) |
 | Agent / git conventions | [`AGENTS_GIT.md`](AGENTS_GIT.md) |
 | Repo layout | [ADR-007](decisions/ADR-007-repository-layout.md) |
-| All documents | [`../docs/`](../docs/); `make docs-index` writes the index there (not committed) |
+| All documents | [`../docs/`](../docs/) |
 | Website | [`../www/README.md`](../www/README.md) |
 | Pipelines | [`pipelines/README.md`](pipelines/README.md) |
 | Report cards (project, code, data, website UX, agent experience); the status portal shows them (ADR-040 amendment of 2026-11-30) | [`report-cards.md`](report-cards.md) |

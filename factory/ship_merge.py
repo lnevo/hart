@@ -18,7 +18,13 @@ import ship_rows  # noqa: E402
 import ship_tidy  # noqa: E402
 
 RISKY_CSV = "factory/ci/risky_paths.csv"
-REVIEWED = re.compile(r"^[ \t]*Reviewed:.*?\b\d+[ \t]+findings?\b", re.I | re.M)
+MAIN_REF = "refs/remotes/origin/main"
+FILE_CAP = 3000
+REVIEWED = re.compile(r" {0,3}Reviewed:[ \t]*high\b.*?\b\d+[ \t]+findings?\b", re.I)
+REVIEWED_EXAMPLE = "Reviewed: high (Codex, {}), 3 findings, all fixed"
+COMMIT = re.compile(r"\b[0-9a-f]{7,40}\b")
+HIDDEN = re.compile(r"<!--.*?(?:-->|\Z)|<pre\b.*?(?:</pre>|\Z)", re.I | re.S)
+FENCE = re.compile(r"\s*(?:(?:[-*+]|\d+[.)])\s+)*(`{3,}(?!.*`)|~{3,})")
 BOTS = ("app/dependabot", "dependabot[bot]")
 FIX_TITLE = "Fixes main red:"
 FIX_LINE = re.compile(r"^[ \t]*Fixes main red:[ \t]*(.*?)[ \t]*$", re.M)
@@ -31,7 +37,7 @@ MIX_QUERY = (
 FROM_MAIN = re.compile(r"^Merge (?:remote-tracking )?branch '(?:origin/)?main'|^Merge origin/main\b")
 PR_FIELDS = (
     "number,title,headRefName,state,baseRefName,headRefOid,isDraft,body,mergeable,mergeStateStatus,statusCheckRollup,labels,"
-    "author,mergeCommit,autoMergeRequest"
+    "author,mergeCommit,autoMergeRequest,changedFiles"
 )
 RUNS = ("run", "list", "--workflow", "check.yml", "--branch", "main", "--event", "push")
 RUN_FIELDS = "databaseId,status,conclusion,url,headSha"
@@ -74,9 +80,17 @@ def pr_data(repo: Path, number: int) -> dict:
         raise ShipError(f"PR #{number} cannot be read: {exc}") from exc
 
 
+def pr_records(repo: Path, number: int) -> list[list[str]]:
+    done = gh(repo, "api", f"repos/{{owner}}/{{repo}}/pulls/{number}/files", "--paginate", "--jq", ".[]")
+    try:
+        found = [json.loads(line) for line in done.stdout.split("\n") if line.strip()]
+        return [[r["filename"], *filter(None, [r.get("previous_filename")])] for r in found]
+    except (ValueError, KeyError, TypeError, AttributeError) as exc:
+        raise ShipError(f"the files of PR #{number} cannot be read from GitHub: {exc!r}") from exc
+
+
 def pr_files(repo: Path, number: int) -> list[str]:
-    jq = ".[] | .filename, (.previous_filename // empty)"
-    return gh(repo, "api", f"repos/{{owner}}/{{repo}}/pulls/{number}/files", "--paginate", "--jq", jq).stdout.split()
+    return [name for record in pr_records(repo, number) for name in record]
 
 
 def check_state(pr: dict) -> tuple[str, str]:
@@ -141,26 +155,104 @@ def mixed(repo: Path, number: int) -> list[str]:
         raise ShipError(f"gh does not list PR #{number} among the open PRs")
     others = [p for p in nodes if p is not own and (p.get("author") or {}).get("login") not in BOTS]
     shared = sorted({oid for p in others for oid in commits(p) & commits(own)})
-    git(repo, "fetch", "-q", "origin", "main")
     onto = ["git", "merge-base", "--is-ancestor"]
-    return [o for o in shared if subprocess.run([*onto, o, "origin/main"], cwd=repo, capture_output=True).returncode]
+    return [o for o in shared if subprocess.run([*onto, o, MAIN_REF], cwd=repo, capture_output=True).returncode]
 
 
-def warn_unreviewed(repo: Path, pr: dict) -> None:
+def fetch_main(repo: Path) -> None:
+    git(repo, "fetch", "-q", "origin", f"+refs/heads/main:{MAIN_REF}")
+
+
+def risky_prefixes(repo: Path) -> tuple[str, ...]:
     try:
-        with (repo / RISKY_CSV).open(encoding="utf-8", newline="") as f:
-            prefixes = tuple(r["prefix"].strip() for r in csv.DictReader(f) if (r.get("prefix") or "").strip())
-    except (OSError, KeyError, csv.Error) as exc:
-        raise ShipError(f"{RISKY_CSV} cannot be read ({exc}): no PR merges until it can") from exc
+        lines = git(repo, "show", f"{MAIN_REF}:{RISKY_CSV}").splitlines()
+        head, *rows = [[f.strip() for f in next(csv.reader([line], strict=True))] for line in lines]
+        if bad := [n for n, r in enumerate(rows, 2) if len(r) != 2 or not all(r) or set(r[0]) & set("\"'")]:
+            raise ValueError(f"line {bad[0]} needs a path without a quote mark, and a reason")
+        if head != ["prefix", "why"] or not rows:
+            raise ValueError("it needs the header prefix,why and at least one row")
+    except (ShipError, ValueError, csv.Error) as exc:
+        raise ShipError(f"{RISKY_CSV} on origin/main cannot be read ({exc}): no PR merges until it can") from exc
+    return tuple(prefix for prefix, _ in rows)
+
+
+def risky_among(repo: Path, pr: dict, files: list[str]) -> list[str]:
+    prefixes = risky_prefixes(repo)
     bot = (pr.get("author") or {}).get("login") in BOTS
-    risky = [
-        f
-        for f in pr_files(repo, pr["number"])
-        if f.startswith(prefixes) and (not f.endswith(".md") or f.startswith(".claude/agents/"))
-        and (not bot or f.startswith(".github/"))
-    ]  # fmt: skip
-    if risky and not REVIEWED.search(pr.get("body") or ""):
-        say(f"WARNING: risky path(s) {' '.join(risky[:5])} and no 'Reviewed: ... N findings' line in the PR body")
+    return [f for f in files if f.startswith(prefixes) and not f.endswith(".md")
+            and (not bot or f.startswith(".github/"))]  # fmt: skip
+
+
+def risky_files(repo: Path, pr: dict) -> list[str]:
+    number, total = pr["number"], pr.get("changedFiles")
+    if type(total) is not int:
+        raise ShipError(f"GitHub gave no file count for PR #{number}, so its file list cannot be checked: try again")
+    if total > FILE_CAP:
+        raise ShipError(f"PR #{number} changes {total} files and GitHub lists at most {FILE_CAP}: split the PR")
+    records = pr_records(repo, number)
+    if len(records) != total:
+        raise ShipError(f"GitHub listed {len(records)} of the {total} files PR #{number} changes: try again")
+    return risky_among(repo, pr, [name for record in records for name in record])
+
+
+def review_lines(body: str) -> list[str]:
+    found, fence, quote = [], "", False
+    for line in HIDDEN.sub("<!---->", body).splitlines():
+        if fence:
+            fence = "" if re.fullmatch(rf"\s*{fence[0]}{{{len(fence)},}}\s*", line) else fence
+        elif opened := FENCE.match(line):
+            fence = opened[1]
+        else:
+            quote = bool(line.strip()) and (quote or line.lstrip().startswith(">"))
+            found += [line] if not quote and REVIEWED.match(line) else []
+    return found
+
+
+def since_review(repo: Path, pr: dict, line: str) -> str:
+    named, head = set(COMMIT.findall(line)), pr["headRefOid"]
+    if len(named) != 1:
+        return f"its review line names {len(named)} commits, not the one that was reviewed"
+    sha = named.pop()
+    done = subprocess.run(
+        ["git", "rev-parse", "-q", "--verify", f"{sha}^{{commit}}"], cwd=repo, capture_output=True, text=True
+    )
+    full = done.stdout.strip()
+    if done.returncode or not full.startswith(sha):
+        return f"its review line names {sha}, which is not a commit of this PR"
+    merge = ["git", "merge-tree", "--write-tree", "-z", "--name-only", "--no-messages"]
+    onto = git(repo, "merge-base", MAIN_REF, head)
+    done = subprocess.run([*merge, full, onto], cwd=repo, capture_output=True, text=True)
+    if done.returncode not in (0, 1):
+        raise ShipError(f"{sha} cannot be compared with the head of PR #{pr['number']}: {done.stderr.strip()[-200:]}")
+    tree, *clashes = done.stdout.strip("\0").split("\0")
+    changed = paths(repo, "diff-tree", "-r", "--no-renames", "--name-only", tree, head)
+    late = risky_among(repo, pr, sorted({*changed, *clashes}))
+    return f"{' '.join(late)} changed after the reviewed commit {sha}" if late else ""
+
+
+def refuse_unreviewed(repo: Path, pr: dict) -> None:
+    risky = risky_files(repo, pr)
+    if not risky:
+        return
+    why = "its description has no review line (one in a comment, a code block or a quote does not count)"
+    if lines := review_lines(pr.get("body") or ""):
+        git(repo, "fetch", "-q", "origin", f"refs/pull/{pr['number']}/head")
+        gaps = [since_review(repo, pr, line) for line in lines]
+        if "" in gaps:
+            return
+        why = gaps[-1]
+    raise ShipError(
+        f"PR #{pr['number']} changes risky path(s) {' '.join(risky)} and {why}: have the head checked by a high review "
+        "(the lane workflow, /code-review high or Codex; after fixes, a check of the fixes), then the description needs "
+        f"a line that names the commit checked last, like '{REVIEWED_EXAMPLE.format(pr['headRefOid'][:12])}'"
+    )
+
+
+def print_risky(repo: Path, number: int) -> int:
+    fetch_main(repo)
+    risky = risky_files(repo, pr_data(repo, number))
+    say(f"risky: {'true' if risky else 'false'} {' '.join(risky)}".rstrip())
+    return 0
 
 
 def land(repo: Path, number: int) -> int:
@@ -175,9 +267,10 @@ def land(repo: Path, number: int) -> int:
             f"PR #{number} conflicts with main; run make sync-main PR={number}, then make ready PR={number}"
         )
     fixes = check_main_red(repo, pr)
+    fetch_main(repo)
     if shared := mixed(repo, number):
         raise ShipError(f"PR #{number} carries commits of another open PR: {', '.join(o[:12] for o in shared)}")
-    warn_unreviewed(repo, pr)
+    refuse_unreviewed(repo, pr)
     if pr.get("mergeStateStatus") == "BEHIND":
         gh(repo, "pr", "update-branch", str(number))
         raise ShipError(f"PR #{number} was behind main and is updated: run make land again when the check is green")

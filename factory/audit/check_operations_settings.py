@@ -1,5 +1,5 @@
 #!/usr/bin/env hart-python
-"""R31's check (Operations.xml mainMenu, closeOnSave): wiki/projects/repo-trim.md, lane R3."""
+"""The Operations.xml mainMenu and closeOnSave check: wiki/projects/repo-trim.md, lane R3."""
 
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ def problems(path: Path) -> list[str]:
     if len(found) != 1:
         return [f"{path}: {len(found)} <operations><settings> elements, expected 1"]
     return [
-        f'{path}: settings {name}={found[0].get(name)!r}, R31 needs "true" (set it in Operations Pro, then make ops-pull)'
+        f'{path}: settings {name}={found[0].get(name)!r}, must be "true" (set it in Operations Pro, then make ops-pull)'
         for name in SETTINGS
         if found[0].get(name) != "true"
     ]
