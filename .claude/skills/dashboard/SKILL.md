@@ -21,7 +21,7 @@ The owner follows the work on one page: **https://www.hartrailroad.com/status/wo
 
 Agent work with no project shows as the Unowned project while any of it is open ([`portal.md`](portal.md), "Unowned").
 
-Everything else logs itself: `make wt` (worktree), `make land` (merge or land), `sync_hart_package.sh` and `deploy_hartrailroad.sh` (deploy, with host, exit code and commit), `make remote` (remote, with exit code), and the portal build (a host-load sample a minute). Claims come from the `Claimed:` lines of the wiki pages, the hook blocks from the day files `~/.cache/hart/hooks/blocks-YYYY-MM-DD.jsonl`. PR states come from GitHub at each build.
+Everything else logs itself: `make wt` (worktree), `make land` (merge or land), `sync_hart_package.sh` and `deploy_hartrailroad.sh` (deploy, with host, exit code and commit), `make remote` (remote, with exit code), and the portal build (a host-load sample a minute). The hook blocks come from the day files `~/.cache/hart/hooks/blocks-YYYY-MM-DD.jsonl`. PR states come from GitHub at each build.
 
 ## How it is built and deployed
 

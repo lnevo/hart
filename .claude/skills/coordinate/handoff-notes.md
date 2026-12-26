@@ -8,7 +8,7 @@ The project's lead session writes `Lead: <tab title>, since YYYY-MM-DD HH:MM` (`
 
 ## Split
 
-- An item on a project page another branch has claimed (`make orient`), or in files a worktree in progress changes, waits or goes to that agent.
+- An item in files a worktree in progress changes (`make orient`) waits or goes to that agent.
 - Up to 5 agents, launched in one message, one item each. Items that edit the same files go to one agent, or run one after another.
 - `isolation: "worktree"` branches from main, so an item that needs an unmerged branch waits for that merge.
 - Layout-host deploys run as needed through the deploy skill (R1); a lane session does not deploy. Live hosts, signal logic and LE geometry decisions stay with the owner and the main session; a website deploy takes the deploy lock itself (`make deploy-site`), and a held lock stops it and names the holder.
@@ -16,12 +16,12 @@ The project's lead session writes `Lead: <tab title>, since YYYY-MM-DD HH:MM` (`
 
 ## Lead and desk
 
-- A lead is its own session, started by the desk, and owns its project end to end: plan, lanes, reviews, landing and its own owner questions; Relief leads unowned PRs, one-off lanes, cloud Engineer drafts and Dependabot. The Dispatch desk takes the Superintendent's and the owner's orders, decides where, when and in what order work runs, launches sessions, and owns what projects share: slots, the order between projects, the order of PRs on the same files and the launch queue; it also decides the best pool for each job and may move a lane or part of one to another pool or session when a lead waits on Mac capacity or is overloaded, and the lead stays the lander of its PRs. Claims and the deploy lock are tools; the desk orders who waits, and never holds or grants one by hand.
-- With no live desk (`make orient` prints `Desk: none`), leads go first-come on `make capacity`, shared files go by `make claim` and deploys by the deploy lock.
+- A lead is its own session, started by the desk, and owns its project end to end: plan, lanes, reviews, landing and its own owner questions; Relief leads unowned PRs, one-off lanes, cloud Engineer drafts and Dependabot. The Dispatch desk takes the Superintendent's and the owner's orders, decides where, when and in what order work runs, launches sessions, and owns what projects share: slots, the order between projects, the order of PRs on the same files and the launch queue; it also decides the best pool for each job and may move a lane or part of one to another pool or session when a lead waits on Mac capacity or is overloaded, and the lead stays the lander of its PRs. The deploy lock is a tool; the desk orders who waits, and never holds or grants it by hand.
+- With no live desk (`make orient` prints `Desk: none`), leads go first-come on `make capacity`, and deploys go by the deploy lock.
 
 ## Shared files
 
-A lane edits its own steps in `factory/pipeline/checks.toml` (each step's tracked inputs and `quiet_inputs` as `test_manifest_scans.py` checks). A change to `checks.toml`, `factory/check.sh` or `factory/ci/unit_decls.py` is claimed first with `make claim FILE=<path>` and given back with `make unclaim FILE=<path>` once it lands; the PR that carries it also carries the move and its declaration, so they land together.
+A lane edits its own steps in `factory/pipeline/checks.toml` (each step's tracked inputs and `quiet_inputs` as `test_manifest_scans.py` checks). A change to `checks.toml`, `factory/check.sh` or `factory/ci/unit_decls.py` waits for the earlier open work on that file (`make inflight`); the PR that carries it also carries the move and its declaration, so they land together.
 
 ## Model
 
@@ -88,4 +88,4 @@ When the owner has asked for workflows, run lanes with the saved `lane` workflow
 
 ## Finish
 
-End with what is done (PR, agent, model), then "nothing left in progress" or what is and why, then loose ends grouped as waiting on the owner, parked, and outside our control; drop anything `wiki/not-pending.md` lists. Owner decisions and where a ruling lives follow `AGENTS.md`, "Working with the owner". When your last PR merges beside other sessions, tell Dispatch (or the owner) what is left in your lanes and what waits on the owner. Remove your claims in the last commit (`orient.py unclaim`).
+End with what is done (PR, agent, model), then "nothing left in progress" or what is and why, then loose ends grouped as waiting on the owner, parked, and outside our control; drop anything `wiki/not-pending.md` lists. Owner decisions and where a ruling lives follow `AGENTS.md`, "Working with the owner". When your last PR merges beside other sessions, tell Dispatch (or the owner) what is left in your lanes and what waits on the owner.

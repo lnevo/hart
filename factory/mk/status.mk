@@ -19,7 +19,7 @@ ux-measure:  ## Website UX areas scored by fixed rules (rubric ux-5, factory/age
 jobs:  ## Jobs in progress, one record each (factory/repo/job_record.py, ~/.cache/hart/jobs/<id>.json): state, lost or no lander, due, title and PR; a bad record is named and skipped
 	@$(PY) factory/repo/job_record.py show
 
-orient:  ## Who works on what: claims, worktrees in progress, the Leads line, operating flag, last deploys, open PRs, what waits to be pulled in, launches by pool from the launch log; refreshes the in-flight list the edit guard reads. The hosts' detail lines and overlap past 5 files go to the full report (~/.cache/hart/logs/orient-<folder>.log); VERBOSE=1 prints it all
+orient:  ## Who works on what: worktrees in progress, the Leads line, operating flag, last deploys, open PRs, what waits to be pulled in, launches by pool from the launch log; refreshes the in-flight list the edit guard reads. The hosts' detail lines and overlap past 5 files go to the full report (~/.cache/hart/logs/orient-<folder>.log); VERBOSE=1 prints it all
 	@$(PY) factory/repo/orient.py $(verbose_flag)
 	@$(PY) factory/agent/inflight.py refresh --quiet || true
 	@$(PY) factory/agent/launch_log.py totals --quiet || true

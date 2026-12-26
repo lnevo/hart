@@ -39,7 +39,7 @@ Before saying "ready to /clear" (or `/exit`), each must hold:
 - No background shell, task, Monitor or server of this session runs: stop each by its id or PID (never `pkill -f` on a shared name).
 - Each subagent has finished and reported, or was handed off by name.
 - Work in a worktree is committed and pushed (`/done`), or its state is in the hand-off.
-- Claims released (`python3 factory/repo/orient.py unclaim <page>`), lanes on the portal show their state.
+- Lanes on the portal show their state.
 - Standing rulings from this session are rows in `wiki/rulings.toml`.
 
 Then clear yourself with a recap: `make clear-self HANDOVER=<file> TASKS=closed` as the last tool call of the turn ([`clear-session.md`](clear-session.md)), and answer in one line: "Clearing: nothing running, recap written" or what is left and why. No owner action is needed.
