@@ -2,7 +2,7 @@
 # The top-level Makefile includes this file and holds the shared variables (PY, sh_arg, ready_arg).
 .PHONY: jobs status-preview capacity orient inflight launch-log api-pace
 
-.PHONY: housekeeping session-watch inbox-wait handoff-send handoff-status
+.PHONY: housekeeping session-watch inbox-wait
 housekeeping:  ## Worktree sweep, progress prune, notes and logs over 30 days old deleted (age_prune.py) and merged local branches deleted (git branch -d), then the lane-row reconcile (its failure does not change the exit code) and the owner alarms (main red twice, portal stale, a worktree kept over 24 h); DRY=1 names them only. Cron runs it hourly
 	@rc=0; $(PY) factory/agent/housekeeping.py run $(if $(filter 1 yes true,$(value DRY)),--dry-run) || rc=$$?; \
 	$(PY) factory/agent/reconcile.py $(if $(filter 1 yes true,$(value DRY)),--dry-run) || echo 'make housekeeping: reconcile failed; run make housekeeping again' >&2; exit $$rc
@@ -12,13 +12,6 @@ session-watch:  ## One pass of the session watch (launchd runs it every few minu
 
 inbox-wait:  ## Block (a sleep-loop, no tokens) until the inbox of ROLE (desk, superintendent or a session name) holds unread alerts, print them and exit; run it as a background shell and start it again after handling the alert: make inbox-wait ROLE=<role>
 	@$(PY) factory/agent/session_inbox.py --role "$$ROLE"
-
-handoff-send:  ## File the hand-off text for the successor session (the SessionStart hook gives it to the session of that name and marks it read); then SendMessage to it with notify_when_idle: make handoff-send TO=<session name> FROM=<your name> FILE=<text file>
-	@$(PY) factory/agent/handoff.py send --to "$$TO" --from "$$FROM" --file "$$FILE"
-
-handoff-status:  ## Whether the hand-off for session TO is waiting or read, and whether that session is live: make handoff-status TO=<session name>
-	@$(PY) factory/agent/handoff.py status --to "$$TO"
-
 
 ux-measure:  ## Website UX areas scored by fixed rules (rubric ux-5, factory/agent/ux_rubric_5.toml, written to ux5-*.json: the eight measured areas and Facts sourced and Value to readers from the facts register, factory/agent/ux_facts.py) on the slices' pages of the live site, headless Chrome; Chrome measurements cached by commit and the served pages in ~/.cache/hart/ux-measure, links checked each run (the last line names the file): make ux-measure [COMMIT=HEAD] [BASE=url] [PAGES="/a/ /b/"] [FRESH=1] [JSON=1] [RUBRIC=ux-1] (ux-6: factory/agent/ux_rubric_6.toml, Facts sourced weighted by source tier, written to ux6-*.json; ux-2: factory/agent/ux_rubric_2.toml, written to ux2-*.json; ux-1: the earlier rules of factory/agent/ux_rubric.toml, written to ux-*.json); [LOCAL=1]; without BASE, when the Mac is busy (its heavy slot is taken, or the load is over HART_BUSY_LOAD, default the core count) and a Windows slot is free, a checkout with no uncommitted or untracked files runs it on the Windows box, pushed or not, and the result JSON is written into the Mac's cache under the same name (factory/agent/ux_remote.py); LOCAL=1 or BASE keeps it on the Mac
 	@$(PY) factory/agent/ux_remote.py $(if $(filter 1 yes true,$(value LOCAL)),--local) -- --commit $(if $(value COMMIT),$(call sh_arg,COMMIT),HEAD) $(if $(value BASE),--base $(call sh_arg,BASE)) $(if $(value PAGES),--pages $(call sh_args,PAGES)) $(if $(filter 1 yes true,$(value FRESH)),--fresh) $(if $(filter 1 yes true,$(value JSON)),--json) $(if $(value RUBRIC),--rubric $(call sh_arg,RUBRIC))
