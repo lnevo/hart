@@ -13,18 +13,18 @@ FILES = ["data/x.csv"]
 MINE = "agent/claude/u-7"
 CLOUD = "agent/cloud/u-7"
 LANE = {"id": "U-7", "title": "t", "brief": "Review the PR and fix what is wrong.", "agentType": "process-engineer"}
-CHECK = {**LANE, "pr": 7, "head": OLD, "files": FILES, "apply": True, "checkOnly": True, "branch": MINE}
+CHECK = {**LANE, "pr": 7, "head": OLD, "files": FILES, "apply": True, "checkOnly": True, "branch": MINE, "risky": False}
 FINDING = {"file": "data/x.csv", "line": 2, "severity": "important", "summary": "bad", "scenario": "s"}
 EMPTY = {"findings": [], "head": OLD}
 
 
 def pr(head: str, branch: str | None = None) -> dict:
-    out = {"pr": 7, "head": head, "files": FILES, "summary": "s", "left": ""}
+    out = {"pr": 7, "head": head, "files": FILES, "risky": False, "summary": "s", "left": ""}
     return out if branch is None else {**out, "branch": branch}
 
 
 def found(verdict: str = "CONFIRMED", branch: str | None = None) -> dict:
-    review = {"findings": [FINDING]} if branch is None else {"findings": [FINDING], "branch": branch}
+    review = {"findings": [FINDING], "head": OLD, **({} if branch is None else {"branch": branch})}
     return {"review": review, "verify": {"verdict": verdict, "evidence": "x.csv:2"}}
 
 
