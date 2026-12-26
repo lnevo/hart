@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import os
 import re
 import subprocess
 import sys
@@ -156,8 +157,8 @@ JYTHON_ALLOWED: dict[str, dict[str, str]] = {
 
 
 def tracked(pattern: str) -> list[str]:
-    out = subprocess.run(["git", "ls-files", pattern], cwd=REPO, capture_output=True, text=True, check=True).stdout
-    return [p for p in out.splitlines() if (REPO / p).is_file()]
+    out = subprocess.run(["git", "ls-files", "-z", pattern], cwd=REPO, capture_output=True, check=True).stdout
+    return [p for p in os.fsdecode(out).split("\0") if (REPO / p).is_file()]
 
 
 def data_names() -> set[str]:

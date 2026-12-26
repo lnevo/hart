@@ -323,11 +323,16 @@ class BranchFailures(unittest.TestCase):
         old = base.parent / "logs/orient-agent-x.log"
         old.parent.mkdir(exist_ok=True)
         old.write_text("x", encoding="utf-8")
-        os.utime(old, (0, 0))
+        note = repo / ".claude/progress/old.md"
+        note.parent.mkdir(parents=True)
+        note.write_text("x", encoding="utf-8")
+        for path in (old, note):
+            os.utime(path, (0, 0))
         for dry in (True, False):
             calls.clear()
             out = io.StringIO()
-            with contextlib.redirect_stdout(out):
+            idle = mock.patch.object(HK.age_prune, "running_sessions", return_value={})
+            with contextlib.redirect_stdout(out), idle:
                 HK.run_all(repo, dry, run, lock=base / "lock", log=base / "none.log")
             tail = ["--dry-run"] if dry else []
             self.assertEqual(calls[-1][1:], [str(repo / "factory/agent/owner_notify.py"), "check", *tail])
@@ -337,6 +342,8 @@ class BranchFailures(unittest.TestCase):
             self.assertEqual((base / "sweep.json").exists(), not dry, "a dry run saves no report")
             self.assertEqual(old.exists(), dry, lines)
             self.assertEqual("would delete logs/orient-agent-x.log" in lines, dry)
+            self.assertEqual(note.exists(), dry, "the notes are those of the checkout it runs for")
+            self.assertEqual("would move .claude/progress/old.md" in lines, dry)
         self.assertEqual(json.loads((base / "sweep.json").read_text(encoding="utf-8")), [entry])
 
     def test_a_sweep_with_no_report_fails_its_step_and_leaves_the_last_report(self) -> None:

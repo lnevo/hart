@@ -244,6 +244,9 @@ class AgePrune(unittest.TestCase):
                 self.assertFalse(ok)
                 self.assertEqual(lines[0], "old land logs: deleted 1 over 30 days old")
                 self.assertIn("old loose notes: stopped: bad time", lines)
+        self.pair(1)
+        with mock.patch.object(age_prune, "drop_files", side_effect=OverflowError("bad time")):
+            self.assertEqual(self.prune()[1][0], "old land logs: kept land/1.result 1.log: bad time")
 
     def test_a_missing_folder_is_no_failure(self) -> None:
         ok, lines = age_prune.prune(self.base / "none", self.base / "none", NOW, False)
