@@ -30,8 +30,9 @@ sys.path[:0] = [
 import hartlib.root
 
 ROOT = hartlib.root.REPO_ROOT
-hartlib.root.use("factory/ci")
+hartlib.root.use("factory/ci", "factory/pipeline")
 import unit_decls
+from manifest_base import glob_regex
 
 # check.sh's unit job kinds by test folder (factory/check.sh), for the job names of the tests this runs.
 KIND_DIRS = {
@@ -81,7 +82,7 @@ DOCS_ROOTS = ("docs/", "wiki/", ".claude/skills/", ".claude/agents/")
 
 
 def covers_markdown_docs(patterns: tuple[str, ...]) -> bool:
-    """Whether a declaration covers a Markdown doc (DOCS_ROOTS), matched by glob_match. Each pattern under DOCS_ROOTS is probed with a path made from its own segments, a
+    """Whether a declaration covers a Markdown doc (DOCS_ROOTS), matched by glob_regex. Each pattern under DOCS_ROOTS is probed with a path made from its own segments, a
     wildcard segment named "x" and the last one "x.md"."""
     probes = {"docs/x.md", "wiki/x.md", ".claude/skills/x/SKILL.md", ".claude/agents/x.md"}
     for p in patterns:
@@ -90,30 +91,7 @@ def covers_markdown_docs(patterns: tuple[str, ...]) -> bool:
             if not parts[-1].endswith(".md"):
                 parts[-1] = "x.md"
             probes.add("/".join(parts))
-    return any(glob_match(probe, p) for p in patterns for probe in probes)
-
-
-def glob_match(rel: str, pat: str) -> bool:
-    """Whether the repo path `rel` matches the glob `pat` as Path.glob reads it: ** crosses folders, * and ? stay in
-    one folder."""
-    out, i = "", 0
-    while i < len(pat):
-        if pat.startswith("**/", i):
-            out += "(?:.*/)?"
-            i += 3
-        elif pat.startswith("**", i):
-            out += ".*"
-            i += 2
-        elif pat[i] == "*":
-            out += "[^/]*"
-            i += 1
-        elif pat[i] == "?":
-            out += "[^/]"
-            i += 1
-        else:
-            out += re.escape(pat[i])
-            i += 1
-    return re.fullmatch(out, rel) is not None
+    return any(glob_regex(p).fullmatch(probe) for p in patterns for probe in probes)
 
 
 def on_docs(stamps: StampDecls = unit_decls) -> set[str]:

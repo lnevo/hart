@@ -136,13 +136,7 @@ class Store(unittest.TestCase):
         self.assertEqual(P.past("ready", self.log), {"open-pr": 20.0})
 
     def test_a_ready_tests_row_carries_the_load(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            ran = Path(tmp) / "ran"
-            ran.write_text("42", encoding="utf-8")
-            with mock.patch.dict(os.environ, {P.TESTS_ENV: str(ran)}):
-                P.record("ready", "tests", 30, "ok", self.log)
-                self.assertNotIn(P.TESTS_ENV, os.environ)
-            self.assertFalse(ran.exists())
+        P.record("ready", "tests", 30, "ok", self.log)
         P.record("ready", "start", 1, "ok", self.log)
         tests, start = (line.split("\t") for line in self.log.read_text(encoding="utf-8").splitlines())
         self.assertEqual((len(tests), tests[8], start[8]), (10, "", ""))

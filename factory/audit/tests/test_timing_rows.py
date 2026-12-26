@@ -59,7 +59,7 @@ class Host(unittest.TestCase):
     def test_every_row_ends_its_detail_with_the_host(self) -> None:
         with (
             tempfile.TemporaryDirectory() as tmp,
-            # why: no caller's HART_* value (HART_TESTS_RAN_FILE would be deleted) and no note left by another test
+            # why: no caller's HART_* value and no note left by another test
             mock.patch.dict(os.environ, {"HART_TIMINGS_HOST": "cloud"}, clear=True),
             mock.patch.dict(R.PENDING, clear=True),
         ):

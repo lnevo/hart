@@ -5,7 +5,6 @@ Load and check the step manifest, factory/pipeline/checks.toml (ADR-037; archive
 print the lists its runners will read.
 
     python3 factory/pipeline/manifest.py check                       exit 1 and name each problem in the manifest
-    python3 factory/pipeline/manifest.py list                        one line per step: name, group, script, edges
     python3 factory/pipeline/manifest.py jobs check [--group static | --ungrouped | --docs-only]
                                                                    one shell line per step: its name, then its command
 
@@ -28,17 +27,15 @@ step; each field has its type and no other field is set; names are unique; the c
 or a -m module that is a tracked file under its PYTHONPATH; every input, output and program glob is a plain repo path
 (no ./, ../, leading / or backslash) that names a tracked file or folder, or a path in LOCAL (manifest_base.py, the
 untracked paths a step builds). Every problem is reported, each naming the file, the step and the field. load_both loads checks.toml and
-panels.toml and then checks them against each other: no file is an output of a step in each, unless SHARED_OUTPUTS
-(manifest_panels.py) lists it with the two steps and why (writer_problems; #1187 found crew.json with two writers).
-`check` loads them this way.
+panels.toml and then checks them against each other: no file is an output of a step in each
+(writer_problems; #1187 found crew.json with two writers). `check` loads them this way.
 
 declarations() gives each job's step with every path it declares (inputs, quiet_inputs, outputs, programs).
 
 The code is in four modules beside this one, which this file imports and re-exports, so a caller loads this file by
 path (under any name; put the module in sys.modules before it runs) and finds every name here: manifest_base.py (the
 error, Edge, Repo, the path and glob rules, reading a manifest), manifest_checks.py (checks.toml: Step, load, the
-`jobs` lines), manifest_jobs.py (each job's declarations) and manifest_panels.py
-(panels.toml). FILES lists all five, for what must rerun or be copied when one of them changes.
+`jobs` lines), manifest_jobs.py (each job's declarations) and manifest_panels.py (panels.toml).
 """
 
 from __future__ import annotations
@@ -87,7 +84,6 @@ from manifest_checks import (  # noqa: F401
     MODULE_RE,
     PLAIN_DIR_RE,
     PYTHON,
-    RUNNERS,
     SHELL_PYTHON,
     WHOLE_REPO,
     Step,
@@ -105,7 +101,6 @@ from manifest_panels import (  # noqa: F401
     PANEL_WORD_RE,
     PANELS,
     PANELS_RUNNER,
-    SHARED_OUTPUTS,
     PanelStep,
     load_panels,
     panel_check_lines,
@@ -121,8 +116,6 @@ PARTS = (manifest_base, manifest_checks, manifest_jobs, manifest_panels)
 _stray = [f"{m.__name__} from {m.__file__}" for m in PARTS if Path(m.__file__).resolve().parent != HERE]
 if _stray:  # a part already imported from another folder (a second checkout in one process): never mix the two
     raise ImportError(f"manifest.py: its parts must be the files beside it in {HERE}, not {', '.join(_stray)}")
-# This file and its parts, from the repo root
-FILES = tuple(Path(f).resolve().relative_to(ROOT).as_posix() for f in (__file__, *(m.__file__ for m in PARTS)))
 
 
 def load_both(
@@ -145,9 +138,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--panels", type=Path, default=PANELS, help=f"default {_shown(PANELS)}")
     sub = ap.add_subparsers(dest="command", required=True)
     sub.add_parser("check", help="check both manifests; exit 1 naming each problem")
-    sub.add_parser("list", help="one line per step: name, runner, group, docs-only, script, edge counts")
     jobs = sub.add_parser("jobs", help="one shell line per step of RUNNER: its name, then its command")
-    jobs.add_argument("runner", choices=(*RUNNERS, "panels"))
+    jobs.add_argument("runner", choices=("check", "panels"))
     which = jobs.add_mutually_exclusive_group()
     which.add_argument("--group", choices=GROUPS)
     which.add_argument("--ungrouped", action="store_true", help="the steps that are jobs of their own")
@@ -172,29 +164,14 @@ def main(argv: list[str] | None = None) -> int:
             )
             return 0
         steps = load(args.manifest)
-        if args.command == "jobs":  # the panels step is one job per panels step (stage 6), panels-<step>
-            lines = []
-            for s in select(steps, args.runner, args.group, args.ungrouped, args.docs_only):
-                if not runs_panels(s.cmd):
-                    lines.append(shell_line(s))
-                    continue
-                jobs = panel_jobs({}, args.panels, {t.name for t in steps})
-                lines += panel_check_lines([step for _raw, step in jobs.values()])
-        else:
-            lines = [
-                "\t".join(
-                    (
-                        s.name,
-                        s.runner,
-                        s.group or "-",
-                        "docs" if s.docs_only else "-",
-                        s.script,
-                        f"{len(s.inputs)} in",
-                        f"{len(s.outputs)} out",
-                    )
-                )
-                for s in steps
-            ]
+        lines = []
+        for s in select(steps, args.group, args.ungrouped, args.docs_only):
+            if not runs_panels(s.cmd):
+                lines.append(shell_line(s))
+                continue
+            # the panels step is one job per panels step (stage 6), panels-<step>
+            jobs = panel_jobs({}, args.panels, {t.name for t in steps})
+            lines += panel_check_lines([step for _raw, step in jobs.values()])
     except ManifestError as err:
         print(f"manifest.py: {err}", file=sys.stderr)
         return 1

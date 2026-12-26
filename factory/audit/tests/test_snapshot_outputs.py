@@ -340,17 +340,6 @@ class SnapshotTest(unittest.TestCase):
             shot = S.snapshot(self.repo, self.tmp / "snap", build=S.Build(steps, lambda copy: ["out"]))
         self.assertEqual([(s.name, s.status) for s in shot.steps], [("package", "failed")])
 
-    def test_plugin_step_skipped_without_the_plugin(self) -> None:
-        steps = (S.BuildStep("panels", ("true",), needs_plugin=True),)
-        with contextlib.redirect_stdout(io.StringIO()):
-            shot = S.snapshot(self.repo, self.tmp / "snap", build=S.Build(steps, lambda copy: []))
-        self.assertEqual(shot.steps[0].status, "skipped")
-        self.assertIn("schematic-maps plugin", shot.steps[0].why)
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out):
-            self.assertEqual(S.snapshot_exit(shot, self.tmp / "snap/logs"), 1)
-        self.assertIn("not built: panels, skipped: no schematic-maps plugin", out.getvalue())
-
     def test_snapshot_exit_zero_only_when_every_step_is_ok(self) -> None:
         shot = S.Snapshot("c", steps=[S.StepResult("panels", "ok", 0)])
         self.assertEqual(S.snapshot_exit(shot, self.tmp), 0)

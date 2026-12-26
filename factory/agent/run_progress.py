@@ -27,7 +27,6 @@ from timing_rows import (  # noqa: E402
     PENDING,
     PREFIX,
     RUN_ENV,
-    TESTS_ENV,
     WAITS_ENV,
     Took,
     children_cpu,
@@ -133,9 +132,6 @@ class Steps:
     def step(self, name: str) -> None:
         # why: ends the step before (recorded ok) and prints the new one's line; an unlisted name counts as the last
         self._close("ok")
-        if name == "tests" and self.log is record:
-            handle, os.environ[TESTS_ENV] = tempfile.mkstemp(prefix="hart-tests-ran-")
-            os.close(handle)
         keys = [slug(n) for n in self.names]
         index = list(self.names).index(name) if name in self.names else len(keys) - 1
         known = all(k in self.history for k in keys)
