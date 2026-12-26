@@ -54,14 +54,6 @@ WORKTREES_SCRIPT = "factory/ship.py"
 SESSION_SCRIPT = "factory/agent/session_line.py"
 OWED_SCRIPT = "factory/agent/owed.py"
 LOG = ".claude/logs/worktree-sweep.log"  # the last sweep's full lines (gitignored), overwritten each run
-# why: merge by TOML entry for the files .gitattributes names; a branch without the script merges by line
-DRIVER_NAME = "toml-entries"
-DRIVER = (
-    'f=factory/agent/toml_entry_merge.py; if [ -f "$f" ]; then python3 "$f" %O %A %B %L %P; '
-    "else git merge-file --marker-size=%L %A %O %B; fi"
-)
-DRIVERS = ((DRIVER_NAME, "merge by TOML [[table]] entry", DRIVER, "factory/agent/toml_entry_merge.py"),)
-CONFIG_TIMEOUT = 5  # seconds for each git config call
 MAIN_CHECKOUT = "The main checkout is read-only: start work with make wt TOPIC=<topic>"
 
 
@@ -88,7 +80,7 @@ def main() -> int:
     # why: first, so make clear-session sees the cleared line and the recap before a slow sweep (its wait is 30 s)
     named = session_line(project, data)
     trim_block_log()
-    context = linked + driver_line(project)
+    context = linked
     orient = start_orient(project, cwd)
     prune = start_prune(project)
     lanes = start_lanes(project)
@@ -200,32 +192,6 @@ def mirror_lines(project: str, cwd: str) -> list[str]:
         return mirrors.link_for(cwd)
     except Exception as err:  # why: this hook never blocks; a failed link is one line and the next call retries
         return [f"Mirror links (media/) not made in {cwd}: {err}"]
-
-
-def driver_line(project: str) -> list[str]:
-    return [
-        line for name, label, command, script in DRIVERS for line in set_driver(project, name, label, command, script)
-    ]
-
-
-def set_driver(project: str, driver: str, label: str, command: str, script: str) -> list[str]:
-    want = {"name": label, "driver": command}
-    changed = False
-    for key, value in want.items():
-        name = f"merge.{driver}.{key}"
-        try:
-            have = subprocess.run(
-                ["git", "-C", project, "config", "--get", name], capture_output=True, text=True, timeout=CONFIG_TIMEOUT
-            )
-            if have.returncode not in (0, 1) or have.stdout.rstrip("\n") == value:
-                continue
-            done = subprocess.run(
-                ["git", "-C", project, "config", name, value], capture_output=True, text=True, timeout=CONFIG_TIMEOUT
-            )
-        except (OSError, subprocess.SubprocessError):
-            continue
-        changed = changed or done.returncode == 0
-    return [f"Set merge.{driver} in git config ({script})"] if changed else []
 
 
 def session_line(project: str, data: dict) -> list[str]:
