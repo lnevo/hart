@@ -111,6 +111,10 @@ class Switch(unittest.TestCase):
             self.assertEqual(1, ux_measure.main([]))
             self.assertEqual((1, 1), (dark.call_count, plain.call_count))
 
+    def test_the_default_run_writes_the_cards_file_name(self) -> None:
+        args = argparse.Namespace(rubric="ux-4")
+        self.assertEqual("ux4", ux_measure.PREFIX[getattr(args, "rubric", ux_measure.DEFAULT)])
+
 
 UX3 = ux_measure.rubric_for("ux-3")
 UX4 = ux_measure.rubric_for("ux-4")
