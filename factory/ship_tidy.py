@@ -539,10 +539,11 @@ def take_down(main: Path, tree: Tree, lock: str | None, deadline: float) -> None
     if why := late_why(tree, lock):
         raise ShipError(f"{tree.path.name} is kept: {why}")
     try:
-        for place in (tree.path, *map(tree.path.joinpath, gitlinks(tree.path, deadline))) if submodule else ():
-            in_time = time.monotonic() <= deadline
-            if in_time and entries(place) and (why := changed(tree._replace(path=place), late=True)):
+        for path in (tree.path, *map(tree.path.joinpath, gitlinks(tree.path, deadline))) if submodule else ():
+            if time.monotonic() <= deadline and entries(path) and (why := changed(tree._replace(path=path), late=True)):
                 raise ShipError(why)
+        if lock_now(tree) != lock:
+            raise ShipError("its lock changed after the check")
     except (OSError, subprocess.SubprocessError, ShipError) as exc:
         raise ShipError(f"{tree.path.name} is kept: {cause(exc)}") from exc
     if time.monotonic() > deadline:

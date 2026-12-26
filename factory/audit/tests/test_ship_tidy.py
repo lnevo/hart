@@ -360,6 +360,31 @@ class LastLookCase(SubmoduleBase):
                     TIDY.sweep(self.main)
                 self.assertEqual(self.lock_text(), self.LANE)
 
+    def lock_in_the_last_look(self, before: str | None, after: bytes, words: str) -> None:
+        file = self.module() / "a.txt"
+        if before is not None:
+            self.lock(before)
+        lock, real = Path(git(self.tree, "rev-parse", "--absolute-git-dir")) / "locked", subprocess.run
+
+        def run(argv, *a, **kw):
+            if begun and {"ls-files", "-s"} <= set(argv):
+                lock.write_bytes(after)
+            return real(argv, *a, **kw)
+
+        with self.last_look() as begun, unittest.mock.patch.object(subprocess, "run", run):
+            self.kept(words)
+        self.assertEqual(lock.read_bytes(), after)
+        self.assertEqual(file.read_text(), "one\n")
+
+    def test_a_lock_taken_in_the_last_look_keeps_the_tree_that_had_none(self) -> None:
+        self.lock_in_the_last_look(None, b"another session\n", "its lock changed after the check$")
+
+    def test_a_lock_changed_in_the_last_look_keeps_the_tree_and_the_new_lock(self) -> None:
+        self.lock_in_the_last_look(self.LANE, b"another session\n", "its lock changed after the check$")
+
+    def test_a_lock_that_cannot_be_read_after_the_last_look_keeps_the_tree(self) -> None:
+        self.lock_in_the_last_look(self.LANE, b"\xff\n", "lock unreadable")
+
     def out_of_time_in(self, *words: str) -> None:
         self.module()
         self.lock(self.LANE)
