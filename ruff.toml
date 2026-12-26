@@ -64,6 +64,7 @@ target-version = "py313"
 "factory/agent/worktree_events.py" = "py39"
 "factory/agent/git_cmd.py" = "py39"
 "factory/agent/clear_session.py" = "py39"
+"factory/agent/context_monitor.py" = "py39"
 "factory/agent/session_line.py" = "py39"
 "factory/pipeline/timing_rows.py" = "py39"  # why: run_progress.py imports it
 "factory/agent/worktree_mirrors.py" = "py39"
