@@ -525,6 +525,13 @@ class Funnel(Pages):
         with contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(decisions.main(["status", "--id", "nope"]), 2)
 
+    def test_answer_status_gives_the_words_of_a_decision_recorded_in_chat(self) -> None:
+        ctx = decisions_pick.Context(AT, "hart-9", "")
+        did = decisions_pick.decided("unowned", "Which made-up color?", "paint it plaid", ctx)["id"]
+        self.assertEqual(self.logged(), [])
+        self.assertEqual(self.status(did), "recorded in chat: paint it plaid\n")
+        self.assertEqual(self.status("D1205-ffff"), "none\n")
+
     def test_answer_status_follows_a_twin_of_the_same_key_and_a_pick_kept_on_another_machine(self) -> None:
         first, _ = decisions.sync_pages(repo=self.repo, now=AT)
         [twin] = [e for e in self.logged() if e["id"] == first]
