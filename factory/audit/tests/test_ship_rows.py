@@ -164,7 +164,7 @@ class TidyBase(unittest.TestCase):
         (shim / "gh").chmod(0o755)
         self.out = root / "gh.out"
         self.gh({})
-        env = {"PATH": f"{shim}:{os.environ['PATH']}", "GH_OUT": str(self.out)}
+        env = {"PATH": f"{shim}:{os.environ['PATH']}", "GH_OUT": str(self.out), "HART_JOBS_DIR": str(root / "jobs")}
         patch = unittest.mock.patch.dict(os.environ, env)
         patch.start()
         self.addCleanup(patch.stop)

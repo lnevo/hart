@@ -667,12 +667,12 @@ def merge_command(args: argparse.Namespace) -> int:
 
 def tidy(args: argparse.Namespace) -> None:
     here = Path.cwd()
-    if args.cmd == "submodules":
-        return link_and_init(Path(git(here, "rev-parse", "--show-toplevel")), main_checkout(here))
-    removing = args.cmd == "rm"
-    lines = [ship_tidy.rm(here, args.target)] if removing else ship_tidy.sweep(here, budget=args.budget)
-    ship_tidy.say_all(lines)
-    job_record.end(*(ln.split()[1].rstrip(";") for ln in lines if ln.startswith("removed ")))
+    if args.cmd == "rm":
+        say(ship_tidy.rm(here, args.target))
+    elif args.cmd == "sweep":
+        ship_tidy.say_all(ship_tidy.sweep(here, budget=args.budget))
+    else:
+        link_and_init(Path(git(here, "rev-parse", "--show-toplevel")), main_checkout(here))
 
 
 def main(argv: list[str] | None = None) -> int:

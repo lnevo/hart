@@ -202,17 +202,19 @@ class Life(JobCase):
 
     def test_wt_rm_and_the_sweep_end_the_jobs_of_removed_worktrees_with_no_pr(self) -> None:
         main = self.repo()
-        self.tree(main, "topic", "agent/claude/topic")
         for name in ("topic", "idle", "kept", "shipped"):
+            self.tree(main, name, f"agent/claude/{name}")
             jr.start(f"agent/claude/{name}")
         jr.change("shipped", lambda j: j | {"pr": 4})
         os.chdir(main)
-        swept = ["removed idle (idle)", "removed shipped", "kept kept: open PR #3", "worktree sweep: nothing merged"]
-        fakes = {"why_kept": mock.Mock(return_value=""), "sweep": mock.Mock(return_value=swept)}
+        fakes = {
+            "why_kept": lambda main, tree, *args, **kw: "a process uses it" if tree.path.name == "kept" else "",
+            "merged_at": lambda main, tree, fetch: "2026-12-01T00:00:00Z",
+        }
         with mock.patch.multiple(SHIP.ship_tidy, **fakes):
             self.warnings(lambda: self.assertEqual(SHIP.main(["rm", "topic"]), 0))
             self.warnings(lambda: self.assertEqual(SHIP.main(["sweep"]), 0))
-        self.assertFalse((main / ".claude/worktrees/topic").exists())
+        self.assertEqual([p.name for p in (main / ".claude/worktrees").iterdir()], ["kept"])
         states = {j["id"]: j["state"] for j in jr.read_all()[0]}
         self.assertEqual(states, {"topic": "ended", "idle": "ended", "kept": "running", "shipped": "running"})
 

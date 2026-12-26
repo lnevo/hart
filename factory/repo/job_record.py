@@ -255,9 +255,9 @@ def ready(repo: Path, number: int, branch: str, title: str, body: str, base: str
 
 
 @quiet
-def end(*folders: str) -> None:
-    """These worktrees are gone. A job with a PR goes on: GitHub says when that ends."""
-    for job in matching(read_all()[0], branches=folders):
+def end(*branches: str) -> None:
+    """The worktree of this branch or folder is gone. A job with a PR goes on: GitHub says when that ends."""
+    for job in matching(read_all()[0], branches=branches):
         if not job["pr"]:
             change(job["id"], functools.partial(finish, state="ended", when=now()))
 
