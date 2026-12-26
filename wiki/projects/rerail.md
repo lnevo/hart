@@ -73,15 +73,15 @@ Rows are in execution order.
 | W0b | Department budgets dropped | Done | #3243 | lead |
 | W1a | Back to `make land` and `land-wait`, no alias; retired stubs, old aliases and dead landing code go | Done | #3246 | process-engineer |
 | W4a-fix | `ship.py`'s sweep rechecks before it removes, keeps earlier rescue refs, deletes only an unmoved branch (high review) | Running | #3248 | process-engineer |
-| W1b | Landing guard narrowed to commands that land; main-checkout edit block back; block log trimmed to 30 days (high review) | Running | | process-engineer |
-| W1c | Risky paths become a real gate on one short list (high review) | Running | | process-engineer |
-| W1d | The PR-owner stop reminder goes; the session-start list of unlanded PRs stays | Running | #3251 | Cloud Engineer 2 |
+| W1b | Landing guard narrowed to commands that land; main-checkout edit block back; block log trimmed to 30 days (high review) | Running | #3257 | process-engineer |
+| W1c | Risky paths become a real gate on one short list (high review) | Running | #3255 | process-engineer |
+| W1d | The PR-owner stop reminder goes; the session-start list of unlanded PRs stays | Done | #3251 | Cloud Engineer 2 |
 | W1e | Every `make highball` and stale `make land` line reworded; merging.md describes what exists | Done | #3250 | Cloud Engineer 3 |
 | W2a | Tiny test files batched by folder; shard weights go | Running | #3253 | Cloud Engineer 1 |
 | W2b | Checks chosen by kind of change: the folder sets the base list, the declared reads add to it (high review) | Queued | | process-engineer |
 | W2b-2 | Main accepts the PR's run for the same tree, after W2b (high review) | Queued | | process-engineer |
 | W2c | Four test groups, after W2b; kept only if the run is about 30 s shorter | Queued | | process-engineer |
-| W2d | Lint ratchet stops failing PRs; notice machinery, repeated CI steps and stale rows go | Queued | | tool-fixer |
+| W2d | Lint ratchet stops failing PRs; notice machinery, repeated CI steps and stale rows go | Running | #3258 | Cloud Engineer 1 |
 | W2e | ai-speak leaves the general briefs; named only for a new website page | Done | #3245 | tool-fixer |
 | W1f | The golden gate no longer reads the live build-times feed | Done | #3247 | process-engineer |
 | W2f | `make ready` drops the named tests and the portal build; it keeps the quick text checks and what needs the private plan (high review) | Queued | | process-engineer |
@@ -100,7 +100,7 @@ Rows are in execution order.
 | W5c | One command records a chat decision; one search; questions wait in the tray | Queued | | tool-fixer |
 | W5d | One short desk file, open orders only | Queued | | Dispatcher |
 | W6a | Withdrawn rulings to the archive; merge driver goes; rule page built from rulings.toml (high review) | Queued | | process-engineer |
-| W6b | Stale text fixed; idle features' text and done pages go | Running | | docs-keeper |
+| W6b | Stale text fixed; idle features' text and done pages go | Running, first part landed | #3256 | Cloud Engineer 2 |
 | W7a | Engineering page shows what is inside a landing, from GitHub's clock | Queued | | site-builder, tool-fixer |
 | W7b | Hand-kept timing files and the per-test log go | Queued | | tool-fixer |
 | W8a | Report cards scored nightly by one script | Queued | | tool-fixer |
@@ -365,12 +365,15 @@ Why: no ETA has been posted since 2026-12-23, an ETA is a guess typed once, a sw
 ### W4c
 
 - `make claim` and `unclaim` (`factory/mk/work.mk`), `factory/repo/orient_claims.py`, `orient_grabs.py`, the claim half of `factory/agent/holds.py`, and the claim steps in the coordinate and session-lifecycle skills.
+- Three lines that live in those files are kept and move into orient's report: the Desk line, "main is red and no PR fixes it" and "worktree missing on disk". `holds.py` keeps its two deploy commands.
 
 ### W4d
 
 - Split `factory/agent/housekeeping.py` into named jobs with the same behaviour (sweep, main fast-forward, pin moves, feed refresh, golden warm).
 - Remove the index writer in `build_docs_index.py`; keep the `--check` step.
-- Cap `.claude/progress/archive` at 30 days; age out rows of `retired_paths.csv` at 60 days; prune unread `reconcile-land-*.log` and `orient-agent-*.log` files.
+- Cap the dated folders in `.claude/progress/archive` at 30 days. The `rescue-*.patch` files in it are saved work and are never pruned.
+- Age out rows of `retired_paths.csv` at 60 days, after `check_retired_paths.py` accepts an empty list (today it fails on one).
+- Keep `fix_forward.json` when the land files are pruned; prune unread `reconcile-land-*.log` and `orient-agent-*.log` files.
 - Prune the per-PR files in `~/.cache/hart/land` after 30 days (4,627 files, none pruned). From the review of #3246: hold a lock with the writers in `factory/ship_merge.py` from the age check to the delete, so a retry's fresh file is never deleted; pin the folder so a swapped link cannot redirect the delete; skip a file that has already gone instead of stopping.
 - Close [housekeeping-rest](housekeeping-rest.md).
 
@@ -380,6 +383,8 @@ Why: no ETA has been posted since 2026-12-23, an ETA is a guess typed once, a sw
 - The usage record and `plan_tokens` in `factory/agent/session_watch.py`, `ctx_measure.py`, the recap draft writer in `context_monitor.py`.
 - Prune old statusline and context-monitor files. Shorten the start block (`.claude/hooks/worktree_sweep.py`) and orient.
 - The session watch keeps context and desk alerts only. Fix its help text in `factory/mk/status.mk` ("50% and 60%").
+- `.claude/skills/cloud-engineer/SKILL.md`: the line about a clear at 60% by the owner goes; a session that has compacted reads the skill again before its next job. The Context line in the body of #2780 goes once `factory/status/engineer.py` no longer needs it.
+- `.claude/hooks/pr_owner_stop.py` does nothing since W1d and stays only for sessions started before it. Delete it once they have all restarted.
 
 ### W5b
 
@@ -437,6 +442,10 @@ Why: no ETA has been posted since 2026-12-23, an ETA is a guess typed once, a sw
 
 The Transportation page becomes the front of the `/sessions` app and the VPN invite front end. It is a site job of its own, not factory work; the Dispatcher queues it. A new look goes to the owner first.
 
+## Close-out
+
+- Delete the rerail monitor page and its refresh. It is a private page the owner reads during rerail, and nothing of it may remain.
+
 ## Before and after
 
 Code lines, test lines, PR check time and landing time, each as before and after. A wave fills its line when it ends. Lines count the py, sh, mk, js, yml and toml files under `factory/` and `.claude/hooks/`; test lines are those in a `tests/` folder.
@@ -444,7 +453,7 @@ Code lines, test lines, PR check time and landing time, each as before and after
 | Wave | Code lines | Test lines | PR check time | Landing time |
 |------|------------|------------|---------------|--------------|
 | Start, 2026-12-25 (`ae9640ebf`) | 46,125 | 59,536 | about 3 minutes (median 179 s) | about 10 minutes, PR open to merge (median) |
-| 0 Page and parked PR | not measured yet | not measured yet | not measured yet | not measured yet |
+| 0 Page and parked PR, 2026-12-25 (`c3b4fcb8a`) | 46,125 → 46,108 | 59,536 → 59,523 | about 3 minutes → #3243 took 3 min 2 s; #3244, docs only, 1 min 24 s | about 10 minutes → #3244 took 9 minutes; #3243 was parked for the kick-off, so it does not count |
 | 1 Shipping | not measured yet | not measured yet | not measured yet | not measured yet |
 | 2 Checks | not measured yet | not measured yet | not measured yet | not measured yet |
 | 3 Job record and views | not measured yet | not measured yet | not measured yet | not measured yet |
