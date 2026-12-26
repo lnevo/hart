@@ -69,9 +69,9 @@ Wave dashboards, the report-card master page and the network pages were claude.a
 
 ## Amendment 2026-12-26: the status pages go live by themselves
 
-This replaces "Portal cron = data only, pages with deploys (2026-12-18)" above. Commit 2f3948b36, of the same day, changed the code.
+This replaces "Portal cron = data only, pages with deploys (2026-12-18)" above. Commit 2f3948b36 of 2026-12-18 changed the code.
 
 - **Who and when:** the minute cron run of `deploy_hartrailroad.sh --portal` on the Mac sends the pages too, when they differ from its last upload. It builds them from `origin/main`, so a page change normally goes live within about 3 minutes of the merge while the Mac is awake. The landing itself starts no portal upload.
 - **Order:** the pages go up before the data, so a page that reads a new data field is live before the data that has it. The login check comes before both.
-- **When it fails:** the next minute run that is not skipped tries again. If the page stays old, read the cron log and fix the cause it names (the login check, the host key file or the copy).
-- **By hand:** `--portal-pages` sends the pages alone, with the same checks. Nothing starts it. It is for when cron is stopped, or the live pages are wrong though the log shows no error. Not while a holder has the layout (R74), because the build reads the layout computers.
+- **When it fails:** it is tried again at the next eligible run if the page is still changed. If the page stays old, read the cron log and fix the cause it names (the login check, the host key file or the copy).
+- **By hand:** `--portal-pages` sends the pages alone, with the same checks. Nothing starts it. It is for when cron is stopped, or the live pages are wrong though the log shows no error. Agents leave it to the owner, at all times, because its build reads the Pi over ssh (and sometimes the Windows box); an agent that finds either case reads the cron log and tells the owner.
