@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import importlib.util
 import io
 import json
 import os
@@ -10,7 +9,6 @@ import sys
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
-from types import ModuleType
 from unittest import mock
 
 sys.path[:0] = [
@@ -19,23 +17,11 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/audit/tests")
-from repo_template import plain_repo, shared  # noqa: E402
+from repo_template import load_module, plain_repo, shared  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
-
-
-def _load(name: str, path: Path) -> ModuleType:
-    spec = importlib.util.spec_from_file_location(name, path)
-    if spec is None or spec.loader is None:
-        raise ImportError(f"cannot load {path}")
-    mod = importlib.util.module_from_spec(spec)
-    sys.modules[name] = mod
-    spec.loader.exec_module(mod)
-    return mod
-
-
-MIR = _load("hart_worktree_mirrors_test", ROOT / "factory/agent/worktree_mirrors.py")
-HOOK = _load("worktree_sweep_hook_mirrors_test", ROOT / ".claude/hooks/worktree_sweep.py")
+MIR = load_module("hart_worktree_mirrors_test", ROOT / "factory/agent/worktree_mirrors.py")
+HOOK = load_module("worktree_sweep_hook_mirrors_test", ROOT / ".claude/hooks/worktree_sweep.py")
 
 
 def sh(*args: str, cwd: str | Path) -> str:

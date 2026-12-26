@@ -1,13 +1,16 @@
 from __future__ import annotations
 
 import atexit
+import importlib.util
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 from unittest import mock
 
 
@@ -42,6 +45,16 @@ def shared(build: Callable[[Path], None]) -> RepoTemplate:
         _SHARED[build] = RepoTemplate(build)
         atexit.register(_SHARED[build].close)
     return _SHARED[build]
+
+
+def load_module(name: str, path: Path) -> Any:
+    spec = importlib.util.spec_from_file_location(name, path)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"cannot load {path}")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module  # why: dataclasses look the module up by name while it loads
+    spec.loader.exec_module(module)
+    return module
 
 
 def git(*args: str, cwd: str | Path) -> str:
