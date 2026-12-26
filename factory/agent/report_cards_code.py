@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ast
 import subprocess
+import sys
 import tomllib
 import warnings
 from collections.abc import Callable, Iterable, Mapping, Sequence
@@ -45,14 +46,20 @@ def run(cmd: list[str], cwd: Path, timeout: int = 600) -> str:
     return done.stdout
 
 
-def gather(parts: Iterable[Callable[[], Measures]]) -> tuple[Measures, dict[str, Any]]:
+def no_value(name: str, err: Exception) -> str:
+    # why: the kept line may be shown on a page, and an error's text can hold a path or a host
+    print(f"report cards: {name}: {err!r}", file=sys.stderr)
+    return type(err).__name__
+
+
+def gather(parts: Mapping[str, Callable[[], Measures]]) -> tuple[Measures, dict[str, Any]]:
     got: Measures = {}
-    errors = []
-    for part in parts:
+    errors = {}
+    for name, part in parts.items():
         try:
             got.update(part())
         except Exception as err:  # noqa: BLE001  # why: any failure of one measure leaves the others
-            errors.append(repr(err)[:200])
+            errors[name] = no_value(name, err)
     return got, {"errors": errors} if errors else {}
 
 

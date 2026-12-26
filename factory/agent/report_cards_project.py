@@ -37,7 +37,7 @@ RAILROAD = ("jmri/", "cats/", "ops/", "tools/", "www/")
 class CheckRun(NamedTuple):
     pull_request: bool
     branch: str
-    conclusion: str
+    conclusion: str  # why: empty while the run is pending; it then counts only as a newer push
     attempt: int
     created: datetime
     minutes: float
@@ -70,9 +70,11 @@ def check_runs(repo: Path, now: datetime) -> list[CheckRun]:
         url = f"repos/{{owner}}/{{repo}}/actions/workflows/check.yml/runs?created={day}&per_page=100"
         out = run(["gh", "api", "--paginate", url, "--jq", "{total_count, workflow_runs}"], repo)
         pages = [json.loads(page) for page in out.splitlines()]
-        if any(page["total_count"] > PAGE_CAP for page in pages):
-            raise MeasureError(f"more than {PAGE_CAP} check runs on {day}")
-        got += [check_run(r) for page in pages for r in page["workflow_runs"] if r["status"] == "completed"]
+        rows = {r["id"]: r for page in pages for r in page["workflow_runs"]}
+        total = max(page["total_count"] for page in pages)
+        if total > PAGE_CAP or len(rows) < total:
+            raise MeasureError(f"{len(rows)} of {total} check runs read for {day}")
+        got += [check_run(r) for r in rows.values()]
     return [r for r in got if r.created >= now - WINDOW]
 
 
@@ -198,7 +200,8 @@ def questions_unprompted(now: datetime) -> Measures:
     if not place.is_dir():
         raise MeasureError("no record of shown questions on this computer")
     seen = {word for file in place.iterdir() for word in file.read_text(encoding="utf-8").split()}
-    late = [q for q in decisions.recent_questions(now) if now - when(q["at"]) > UNPROMPTED_AFTER]
+    # why: the event files are named by local date
+    late = [q for q in decisions.recent_questions(now.astimezone()) if now - when(q["at"]) > UNPROMPTED_AFTER]
     return {"questions_unprompted": sum(q["id"] not in seen for q in late)}
 
 
@@ -208,20 +211,26 @@ def project_measures(tree: Tree, _rubric: Mapping[str, Any]) -> tuple[Measures, 
     text_check = ["factory/audit/check_public_text.py"]
     host_check = ["-m", "unittest", "factory/audit/tests/test_private_hosts.py"]
     return gather(
-        [
-            lambda: ci_measures(repo, now),
-            lambda: reverts(tree, now),
-            lambda: {"dependabot_open_alerts": len(open_alerts(repo, "dependabot", ".number"))},
-            lambda: {"secret_scanning_open_alerts": len(open_alerts(repo, "secret-scanning", ".number"))},
-            lambda: codeql_alerts(repo),
-            lambda: actions_unpinned(root),
-            lambda: check_verdict(root, "private_text_fails", text_check, r"^FAIL "),
-            lambda: check_verdict(root, "private_hosts_fails", host_check, r"^FAILED \(failures=\d+\)"),
-            lambda: worktree_leftovers(repo, now),
-            lambda: progress_leftovers(repo),
-            lambda: stale_rows(repo),
-            lambda: questions_unprompted(now),
-        ]
+        {
+            "ci_runs": lambda: ci_measures(repo, now),
+            "reverts_per_100_merges": lambda: reverts(tree, now),
+            "dependabot_open_alerts": lambda: {
+                "dependabot_open_alerts": len(open_alerts(repo, "dependabot", ".number"))
+            },
+            "secret_scanning_open_alerts": lambda: {
+                "secret_scanning_open_alerts": len(open_alerts(repo, "secret-scanning", ".number"))
+            },
+            "codeql_alerts": lambda: codeql_alerts(repo),
+            "actions_unpinned": lambda: actions_unpinned(root),
+            "private_text_fails": lambda: check_verdict(root, "private_text_fails", text_check, r"^FAIL "),
+            "private_hosts_fails": lambda: check_verdict(
+                root, "private_hosts_fails", host_check, r"^FAILED \(failures=\d+\)"
+            ),
+            "worktree_leftovers": lambda: worktree_leftovers(repo, now),
+            "progress_leftovers": lambda: progress_leftovers(repo),
+            "stale_rows": lambda: stale_rows(repo),
+            "questions_unprompted": lambda: questions_unprompted(now),
+        }
     )
 
 
@@ -243,7 +252,7 @@ def line_shares(tree: Tree) -> Measures:
 
 
 def ci_minutes(repo: Path, now: datetime) -> Measures:
-    runs = check_runs(repo, now)
+    runs = [r for r in check_runs(repo, now) if r.conclusion]
     if not runs:
         raise MeasureError("no check run in the window")
     return {"ci_minutes_7_days": sum(r.minutes for r in runs)}
@@ -261,7 +270,8 @@ def hours_to_merge(repo: Path, now: datetime) -> Measures:
 
 def factory_only_share(tree: Tree, now: datetime) -> Measures:
     since = f"--since={(now - WINDOW).isoformat()}"
-    cmd = ["git", "log", "-m", "--first-parent", "--merges", since, "--no-renames", "--name-only", "--format=%x00"]
+    log = ["git", "-c", "core.quotePath=false", "log", "-m", "--first-parent", "--merges", since]
+    cmd = [*log, "--no-renames", "--name-only", "--format=%x00"]
     merges = [part.split("\n") for part in run([*cmd, tree.commit], tree.repo).split("\0")[1:]]
     if not merges:
         raise MeasureError("no merge in the window")
@@ -274,10 +284,10 @@ def factory_only_share(tree: Tree, now: datetime) -> Measures:
 def lean_counts(tree: Tree, _rubric: Mapping[str, Any]) -> tuple[Measures, dict[str, Any]]:
     now = datetime.now(UTC)
     return gather(
-        [
-            lambda: line_shares(tree),
-            lambda: ci_minutes(tree.repo, now),
-            lambda: hours_to_merge(tree.repo, now),
-            lambda: factory_only_share(tree, now),
-        ]
+        {
+            "line_shares": lambda: line_shares(tree),
+            "ci_minutes_7_days": lambda: ci_minutes(tree.repo, now),
+            "median_hours_to_merge": lambda: hours_to_merge(tree.repo, now),
+            "factory_only_merge_share": lambda: factory_only_share(tree, now),
+        }
     )

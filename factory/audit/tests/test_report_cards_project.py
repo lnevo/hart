@@ -64,6 +64,12 @@ class Ci(unittest.TestCase):
         self.assertEqual([project.was_red(r, runs) for r in runs], [True, False, False])
         self.assertEqual(project.fail_share(runs), {"ci_runs_decided": 2, "ci_fail_share": 0.5})
 
+    def test_a_replacement_that_still_runs_is_a_newer_push_and_nothing_more(self) -> None:
+        runs = [check("cancelled", 0, 2), check("", 1, 9), check("success", 0, 4, branch="b")]
+        self.assertEqual(project.fail_share(runs), {"ci_runs_decided": 1, "ci_fail_share": 0})
+        with mock.patch.object(project, "check_runs", return_value=runs):
+            self.assertEqual(project.ci_minutes(ROOT, NOW), {"ci_minutes_7_days": 6})
+
     def test_a_run_that_went_green_on_a_second_try_counts_as_failed(self) -> None:
         runs = [check("success", 0, 3, attempt=2), check("success", 9, 3)]
         self.assertEqual(project.fail_share(runs)["ci_fail_share"], 0.5)
@@ -85,16 +91,25 @@ class Ci(unittest.TestCase):
         with mock.patch.object(project, "run", return_value=page), self.assertRaises(MeasureError):
             project.check_runs(ROOT, NOW)
 
-    def test_runs_come_from_every_page_and_only_the_window(self) -> None:
-        def raw(at: datetime, status: str = "completed") -> dict:
+    def runs_of(self, total: int) -> list[project.CheckRun]:
+        def raw(number: int, at: datetime, conclusion: str | None) -> dict:
             text = at.isoformat()
             times = {"created_at": text, "run_started_at": text, "updated_at": text}
-            return {**times, "event": "push", "head_branch": None, "status": status, "conclusion": "", "run_attempt": 1}
+            status = "completed" if conclusion else "in_progress"
+            more = {"event": "push", "head_branch": None, "status": status, "run_attempt": 1}
+            return {**times, **more, "id": number, "conclusion": conclusion}
 
-        rows = [raw(NOW), raw(NOW, "in_progress"), raw(NOW - timedelta(days=8))]
-        pages = "\n".join(json.dumps({"total_count": 3, "workflow_runs": [row]}) for row in rows)
-        with mock.patch.object(project, "run", side_effect=[pages, *[""] * 7]):
-            self.assertEqual(len(project.check_runs(ROOT, NOW)), 1)
+        rows = [raw(1, NOW, "success"), raw(2, NOW, None), raw(3, NOW - timedelta(days=8), "success")]
+        pages = "\n".join(json.dumps({"total_count": total, "workflow_runs": [row]}) for row in rows)
+        empty = json.dumps({"total_count": 0, "workflow_runs": []})
+        with mock.patch.object(project, "run", side_effect=[pages, *[empty] * 7]):
+            return project.check_runs(ROOT, NOW)
+
+    def test_runs_come_from_every_page_and_only_the_window(self) -> None:
+        self.assertEqual([r.conclusion for r in self.runs_of(3)], ["success", ""])
+
+    def test_fewer_runs_than_github_counts_is_no_figure(self) -> None:
+        self.assertRaises(MeasureError, self.runs_of, 4)
 
 
 class Privacy(unittest.TestCase):
@@ -162,7 +177,12 @@ class Counts(unittest.TestCase):
             repo = Path(tmp)
             git(repo, "init", "-q", "-b", "main")
             git(repo, "commit", "-q", "--allow-empty", "-m", "start")
-            factory = {"factory/a.py": "1\n2\n", "factory/tests/t.py": "1\n2\n3\n", ".claude/hooks/h.sh": "1\n"}
+            factory = {
+                "factory/a.py": "1\n2\n",
+                "factory/tests/t.py": "1\n2\n3\n",
+                "factory/é.md": "",
+                ".claude/hooks/h.sh": "1\n",
+            }
             merge(repo, "one", "factory only", factory)
             merge(repo, "two", 'Revert "x"', {"www/a.js": "1\n" * 6, "www/a.md": "1\n", "www/tests/b.js": "1\n"})
             tree = Tree(repo, repo, git(repo, "rev-parse", "HEAD"))
@@ -204,6 +224,8 @@ class Cards(unittest.TestCase):
         self.assertIsNone(got["value"])
         self.assertEqual(got["measures"], {"private_text_fails": 0, "private_hosts_fails": 0})
         self.assertIn("secret_scanning_open_alerts", got["breakdown"]["areas"][2]["not_measured"])
+        self.assertEqual(got["breakdown"]["errors"]["secret_scanning_open_alerts"], "MeasureError")
+        self.assertNotIn("403", json.dumps(got))
 
     def test_the_lean_counts_are_shown_and_not_scored(self) -> None:
         got = self.score("lean", lambda t, r: ({"ci_minutes_7_days": 12.0}, {}))

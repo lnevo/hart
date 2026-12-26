@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import fcntl
 import hashlib
 import io
 import json
@@ -48,14 +49,25 @@ def code_measures(tree: Tree, rubric: Mapping[str, Any]) -> tuple[Measures, dict
     return meas, {"costs": card["costs"]}
 
 
+def has_sidecar(path: Path) -> bool:
+    if path.with_name(f"{path.stem}.columns.csv").is_file():
+        return True
+    base = path.stem.removesuffix("_generated").removesuffix("_field")
+    names = [f"{base}_generated.csv", f"{base}_field.csv", f"{base}.columns.csv"]
+    alone = path.with_name(f"{base}.csv").is_file()  # why: check_data.py reads it before the pair
+    return path.name in names and not alone and all(path.with_name(n).is_file() for n in names)
+
+
 def catalogue_measures(root: Path) -> Measures:
     text = (root / "factory/data/entities.csv").read_text(encoding="utf-8")
     rows = list(csv.DictReader(io.StringIO(text)))
+    if not rows:
+        raise cc.MeasureError("the catalogue has no rows")
     masters = {r["master"].split(" ")[0]: r["master"] for r in rows}
     in_repo = [p for p in (r["master"].split(" ")[0] for r in rows) if "/" in p and not p.startswith("the ")]
     exists = [p for p in in_repo if (root / p).exists()]
     csvs = [p for p in exists if p.endswith(".csv")]
-    sidecar = [p for p in csvs if (root / p.replace(".csv", ".columns.csv")).exists()]
+    sidecar = [p for p in csvs if has_sidecar(root / p)]
     out = {
         "kinds": len(rows),
         "catalogue_master_exists_share": len(exists) / max(len(in_repo), 1),
@@ -82,11 +94,11 @@ def sidecar_measures(root: Path) -> Measures:
         check=False,
     ).stdout
     passed = re.search(r"(\d+) of (\d+) sidecars pass", out)
-    retired = re.search(r"retired keys: (\d+) problem", out)
+    retired = re.search(r"retired keys: (\d+) problem(.*)", out)
     got = {}
     if passed and int(passed[2]):
         got["sidecars_pass_share"] = int(passed[1]) / int(passed[2])
-    if retired:
+    if retired and "not checked" not in retired[2]:
         got["retired_key_problems"] = int(retired[1])
     return got
 
@@ -99,16 +111,18 @@ def reader_measures(root: Path, left_out: list[str]) -> Measures:
 
 def data_measures(tree: Tree, rubric: Mapping[str, Any]) -> tuple[Measures, dict[str, Any]]:
     return gather(
-        [
-            lambda: catalogue_measures(tree.checkout),
-            lambda: sidecar_measures(tree.checkout),
-            lambda: reader_measures(tree.checkout, rubric["data_options"]["spreadsheet_readers_left_out"]),
-        ]
+        {
+            "catalogue": lambda: catalogue_measures(tree.checkout),
+            "sidecars": lambda: sidecar_measures(tree.checkout),
+            "spreadsheet_readers": lambda: reader_measures(
+                tree.checkout, rubric["data_options"]["spreadsheet_readers_left_out"]
+            ),
+        }
     )
 
 
 def ux_areas(got: Mapping[str, Any]) -> Measures:
-    if got.get("rubric") != UX_RUBRIC or "0" in got.get("slices", {"0": []}):
+    if got.get("rubric") != UX_RUBRIC or "0" in (got.get("slices") or "0") or not got["pages"]:
         raise cc.MeasureError(f"not a full {UX_RUBRIC} run")
     facts = got["facts"]
     out = {f"ux_{a['key']}": float(a["score"]) for a in got["areas"] if a["key"] not in ("facts", "value")}
@@ -182,8 +196,7 @@ def score_card(card: str, tree: Tree, rubric: Mapping[str, Any]) -> dict[str, An
         measures, extra = COLLECT[card](tree, rubric)
         areas = [] if card in UNSCORED else areas_of(card, measures, rubric)
     except Exception as err:  # noqa: BLE001  # why: any failure of one card leaves the others
-        print(f"report cards: {card}: {err!r}", file=sys.stderr)
-        areas, extra = [], {"errors": [repr(err)[:300]]}
+        areas, extra = [], {"errors": {card: cc.no_value(card, err)}}
     scores = [a["score"] for a in areas]
     value = None if not scores or None in scores else round(sum(scores) / len(scores), 3)
     return {
@@ -207,9 +220,10 @@ def cache_folder() -> Path:
 def record(folder: Path, line: dict[str, Any]) -> Path:
     # why: one line per date; a second run that night replaces its own cards and keeps the others
     path = folder / FILE
-    old = path.read_text(encoding="utf-8").splitlines() if path.is_file() else []
+    # why: a damaged line goes back byte for byte, so only a line feed ends a line
+    old = path.read_bytes().decode("utf-8", "surrogateescape").split("\n") if path.is_file() else []
     kept = []
-    for text in old:
+    for text in filter(None, old):
         try:
             was = json.loads(text)
             same = was["date"] == line["date"] and isinstance(was["cards"], dict)
@@ -221,7 +235,8 @@ def record(folder: Path, line: dict[str, Any]) -> Path:
             kept.append(text)
     folder.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(f".{os.getpid()}.tmp")
-    tmp.write_text("".join(f"{t}\n" for t in [*kept, json.dumps(line, sort_keys=True)]), encoding="utf-8")
+    out = "".join(f"{t}\n" for t in [*kept, json.dumps(line, sort_keys=True)])
+    tmp.write_bytes(out.encode("utf-8", "surrogateescape"))
     os.replace(tmp, path)
     return path
 
@@ -257,6 +272,20 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--only", default=os.environ.get("ONLY") or None, choices=list(COLLECT))
     args = ap.parse_args(argv)
     cards = [args.only] if args.only else list(COLLECT)
+    for name in [n for n in os.environ if n.startswith("GIT_")]:
+        del os.environ[name]
+    signal.signal(signal.SIGTERM, signal.default_int_handler)
+    cache_folder().mkdir(parents=True, exist_ok=True)
+    with open(cache_folder() / "nightly.lock", "a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            print("report cards: another run is going; this one ends", file=sys.stderr)
+            return 2
+        return score_main(cards)
+
+
+def score_main(cards: list[str]) -> int:
     day = date.today().isoformat()
     try:
         run(["git", "fetch", "-q", "origin", "main"], ROOT)
