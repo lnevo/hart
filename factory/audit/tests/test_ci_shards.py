@@ -74,6 +74,20 @@ class AssignTest(unittest.TestCase):
         self.assertEqual([1, 2, 1], shards.assign(["a", "b", "c"], 2))
         self.assertEqual([2, 1], shards.assign(["b", "a"], 2))
 
+    def test_listed_seconds_spread_the_jobs_and_every_job_still_runs_once(self) -> None:
+        self.assertEqual([1, 2, 2, 2], shards.assign(["a", "b", "c", "d"], 2, {"a": 30, "b": 20, "c": 5}))
+        weights = shards.read_weights(shards.WEIGHTS)
+        self.assertTrue(weights)
+        a = shards.assign(queue(), 3, weights)
+        self.assertEqual(len(queue()), len(a))
+        self.assertLessEqual(set(a), {1, 2, 3})
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "w.tsv"
+            self.assertEqual({}, shards.read_weights(f))
+            f.write_text("a job\n", encoding="utf-8")
+            with self.assertRaises(shards.ShardError):
+                shards.read_weights(f)
+
     def test_names_that_would_shift_the_places_are_refused(self) -> None:
         """Line k of the names file is job k: a name with a line break makes more lines than jobs, a tab is the
         results files' separator."""

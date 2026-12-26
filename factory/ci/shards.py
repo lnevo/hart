@@ -9,8 +9,8 @@ check.sh calls `pick` when CHECK_SHARD=I/N is set (.github/workflows/check.yml r
 every job runs). Every shard gets the same queue, so each computes the same split and every job is on one shard:
 
 - the panels-* jobs (the panels steps, which share the schematic cache warm-up) are one unit, always on shard 1;
-- every other job is a unit of its own, and counts one;
-- the units go, biggest first (ties by name), to the shard with the fewest jobs so far (ties to the lowest shard).
+- every other job is a unit of its own, weighed by its seconds in shard_weights.tsv (1 when it is not listed);
+- the units go, heaviest first (ties by name), to the shard with the least weight so far (ties to the lowest shard).
 
 merge-results refuses a missing or empty shard file, a job named twice and, with P (a shard's CHECK_PLANNED_TO file), a
 planned job with no result or a result nobody planned, and with S (the names the selection wrote) a name no job ran.
@@ -21,9 +21,10 @@ from __future__ import annotations
 import argparse
 import re
 import sys
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
+WEIGHTS = Path(__file__).resolve().with_name("shard_weights.tsv")
 MAX_SHARDS = 3  # each runner costs about a minute of setup
 PANELS_PREFIX = "panels-"
 SPEC = re.compile(r"(?P<i>[1-9][0-9]*)/(?P<n>[1-9][0-9]*)")
@@ -43,18 +44,36 @@ def parse_spec(spec: str) -> tuple[int, int]:
     return i, n
 
 
-def assign(names: Sequence[str], n: int) -> list[int]:
+def read_weights(path: Path) -> dict[str, float]:
+    """Each listed job's seconds; no file, no weights (every job counts 1)."""
+    out: dict[str, float] = {}
+    if not path.is_file():
+        return out
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line or line.startswith("#"):
+            continue
+        name, sep, seconds = line.rpartition("\t")
+        if not sep or not name or not re.fullmatch(r"[0-9]+(\.[0-9]+)?", seconds):
+            raise ShardError(f"{path}: {line!r} is not '<job name>\\t<seconds>'")
+        out[name] = float(seconds)
+    return out
+
+
+def assign(names: Sequence[str], n: int, weights: Mapping[str, float] | None = None) -> list[int]:
     """The shard (1..n) of each queued job, in queue order."""
     units: dict[str, list[int]] = {}
     for k, name in enumerate(names):
         units.setdefault("panels" if name.startswith(PANELS_PREFIX) else f"job {name}", []).append(k)
 
-    load = [0] * (n + 1)
+    def weigh(unit: str) -> float:
+        return sum((weights or {}).get(names[k], 1) for k in units[unit])
+
+    load = [0.0] * (n + 1)
     shard = [0] * len(names)
-    rest = sorted((u for u in units if u != "panels"), key=lambda u: (-len(units[u]), u))
+    rest = sorted((u for u in units if u != "panels"), key=lambda u: (-weigh(u), u))
     for u in (["panels"] if "panels" in units else []) + rest:
         to = 1 if u == "panels" else min(range(1, n + 1), key=lambda s: (load[s], s))
-        load[to] += len(units[u])
+        load[to] += weigh(u)
         for k in units[u]:
             shard[k] = to
     return shard
@@ -71,7 +90,7 @@ def pick(spec: str, names: Sequence[str], count: int | None = None) -> list[int]
     for k, name in enumerate(names):
         if not name or "\t" in name or "\n" in name or "\r" in name:
             raise ShardError(f"job {k}: name {name!r} is empty or holds a tab or a line break")
-    return [k for k, s in enumerate(assign(names, n)) if s == i]
+    return [k for k, s in enumerate(assign(names, n, read_weights(WEIGHTS))) if s == i]
 
 
 def read_lines(f: Path, what: str) -> list[str]:
