@@ -273,6 +273,14 @@ class OneFileADay(LogCase):
         BLOCK_LOG.prune(self.NOW)
         self.assertEqual(self.names(), set())
 
+    def test_a_file_that_another_session_deleted_first_does_not_stop_the_prune(self) -> None:
+        old = self.day(40, self.NOW)
+        for gone in (self.log, self.day(41, self.NOW)):
+            with self.subTest(gone.name), mock.patch.object(BLOCK_LOG.os, "listdir", lambda _: [gone.name, old.name]):
+                old.write_text("row\n", "utf-8")
+                BLOCK_LOG.prune(self.NOW)
+                self.assertFalse(old.exists())
+
     def test_no_row_is_lost_or_torn_while_many_sessions_write_and_prune(self) -> None:
         self.day(40).write_text("row\n", "utf-8")
         jobs = [(WRITER, f"w{n}") for n in range(6)] + [(PRUNER, "")] * 2
