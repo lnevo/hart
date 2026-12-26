@@ -119,10 +119,14 @@ def sessions(names: list[str]) -> list[tuple[str, ...]]:
     return [(name,) for name in names if SESSION_FILE.fullmatch(name)]
 
 
+def refuse_constant(name: str) -> None:
+    raise ValueError(f"{name} is no number in the feed")
+
+
 def has_series(feed: Path) -> bool:
     try:
-        data = json.loads(feed.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+        data = json.loads(feed.read_text(encoding="utf-8"), parse_constant=refuse_constant)
+    except (OSError, ValueError, RecursionError):
         return False
     return isinstance(data, dict) and isinstance(data.get("series"), list) and bool(data["series"])
 

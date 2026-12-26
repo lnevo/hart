@@ -44,6 +44,7 @@ class Repo(unittest.TestCase):
         for patch in (
             mock.patch.object(OR, "ROOT", self.main),
             mock.patch.object(OR, "ROOT_MAIN", self.main),
+            mock.patch.object(OR, "HOUSEKEEPING_LAST", self.base / "last.json"),
             mock.patch.object(OR, "load_worktrees_module", return_value=WT),
             mock.patch.dict(os.environ, {"HART_TITLES_DIR": str(self.base / "titles")}),  # why: no real tab titles
             mock.patch.dict(os.environ, {"HART_DESK_QUEUE": str(self.base / "desk.md")}),  # why: no real desk queue
@@ -124,6 +125,16 @@ class ReportTest(Repo):
             red.assert_not_called()
             self.assertIn("Main is red (x)", OR.report(short=False, here="/"))
         red.assert_called_once_with([])
+
+    def test_a_failed_housekeeping_step_is_one_line_and_all_well_is_none(self):
+        last = self.base / "last.json"
+        step = {"ok": True, "time": "2026-12-26T09:00:00+00:00", "line": "fine"}
+        last.write_text(json.dumps({"steps": {"sweep": step}}), encoding="utf-8")
+        self.assertEqual([line for line in OR.report(short=True, here="/") if line.startswith("housekeeping")], [])
+        last.write_text(json.dumps({"steps": {"sweep": step, "branches": dict(step, ok=False)}}), encoding="utf-8")
+        lines = [line for line in OR.report(short=True, here="/") if line.startswith("housekeeping")]
+        self.assertEqual(len(lines), 1)
+        self.assertIn("branches failed at 2026-12-26T09:00:00+00:00", lines[0])
 
     def test_the_short_report_ends_with_its_overlap_line(self):
         for name in ("one", "two"):

@@ -60,13 +60,15 @@ import tab_title  # noqa: E402
 import work_state  # noqa: E402
 import orient_desk  # noqa: E402
 from decisions import orient_lines as answer_lines  # noqa: E402
-from housekeeping import main_state  # noqa: E402
+import housekeeping  # noqa: E402
+from housekeeping import failed_steps, main_state  # noqa: E402
 from quiet_log import log_path, quiet_report  # noqa: E402
 from progress_keep import notes as progress_notes  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 PROJECTS = Path("wiki/projects")
 WORKTREES = Path(".claude/worktrees")  # under the main checkout: where make wt and Claude Code put worktrees
+HOUSEKEEPING_LAST = housekeeping.LOG_DIR / housekeeping.LAST
 FETCH_TIMEOUT = 20
 NET_TIMEOUT = 40  # gh, the deploy stamps and the ingest checks (their ssh ConnectTimeout is 10 s per host)
 SHORT_LIMIT = 10  # lines per section in --short, then "and N more"
@@ -399,6 +401,7 @@ def report(short: bool, here: str) -> list[str]:
     if any(t.ahead is None for t in trees):
         out.append(BASE_MISSING)
     out += [note] if (note := main_job.result()) else []
+    out += [line] if (line := failed_steps(HOUSEKEEPING_LAST)) else []
     out += answer_lines(branch=next((t.branch or "" for t in trees if same_path(t.path, here)), ""), short=short)
     out += queue_lines(queue_trees(trees)) + orient_desk.desk_lines()
     out += capped(missing, limit)
