@@ -92,6 +92,11 @@ class RosterPicks(unittest.TestCase):
     def cards(self, rows) -> dict[str, dict]:
         return {ROSTER_PAGE: {"image": "assets/share/roster-index.jpg", "rows": rows}}
 
+    def test_the_repo_entry_has_rows(self) -> None:
+        picks = roster_picks()
+        self.assertTrue(picks)
+        self.assertTrue(all(isinstance(p, RosterRow) for p in picks))
+
     def test_rows_come_back_in_file_order(self) -> None:
         rows = [{"kind": "signal", "name": "Mast 2L"}, {"kind": "turnout", "name": "Switch 1"}]
         self.assertEqual(

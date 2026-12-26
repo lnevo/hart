@@ -339,6 +339,10 @@ class Runs(unittest.TestCase):
         self.assertEqual(["http://site/b/"], result["unreached"])
         self.assertEqual([], files)
 
+    def test_a_target_whose_ids_were_not_read_is_unreached(self) -> None:
+        linked = {"status": {"http://site/b/": 200}, "ids": {"http://site/b/": None, "http://site/a/": set()}}
+        self.assertEqual(["http://site/b/"], ux_measure.unreached(linked))
+
     def test_a_full_run_is_cached(self) -> None:
         path, result, files = self.run_with({"/a/": Rules().page_data()}, {"http://site/b/": 200})
         self.assertIsNotNone(path)

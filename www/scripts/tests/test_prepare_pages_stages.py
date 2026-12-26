@@ -573,6 +573,13 @@ class FullBuild(_Repo):
         self.assertIn("Cannot build library/map.html", err)
         self.assertNotIn("Traceback", err)
 
+    def test_a_second_run_gives_the_same_files_and_resizes_nothing(self):
+        self.assertEqual(self.run_main()[0], 0)
+        with mock.patch.object(photos, "_render_jpeg", wraps=build._render_jpeg) as spy:
+            self.assertEqual(self.run_main()[0], 0)
+            self.assertEqual(spy.call_count, 0)
+        self.assertEqual(self.tree(), self.EXPECTED)
+
     def test_public_data_and_pages_are_scrubbed(self):
         code, _, err = self.run_main()
         self.assertEqual(code, 0, err)
