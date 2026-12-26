@@ -19,6 +19,7 @@ import argparse
 from collections.abc import Callable
 import functools
 import importlib.util
+import json
 import sys
 from pathlib import Path
 
@@ -27,7 +28,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("ops/lib")
+hartlib.root.use("ops/lib", "factory/audit")
 
 HERE = Path(__file__).resolve().parent
 hartlib.root.use("www/scripts")
@@ -67,8 +68,23 @@ def _cats_index_text() -> str:
     return build_cats_layout_index.index_text(le_index=_layout_index())
 
 
+# why: the rule page's data carries rule text, so it sits under admin/, which the site serves only after sign-in
+def _rulings_text() -> str:
+    import check_rulings
+
+    root = PORTAL.parent
+    registry, archive = check_rulings.REGISTRY, check_rulings.ARCHIVE
+    try:
+        rows = check_rulings.parse(check_rulings.current(root, registry), registry, "ruling")[0]
+        gone = check_rulings.parse(check_rulings.current(root, archive), archive, "withdrawn")[0]
+    except check_rulings.RulingsError as err:
+        raise ViewError(str(err)) from err
+    return json.dumps({"ruling": rows, "withdrawn": gone}, ensure_ascii=False) + "\n"
+
+
 # site path -> builder of its checked text
 VIEWS = {
+    "admin/data/rulings.json": _rulings_text,
     build_tables_browser.OUT_REL.as_posix(): build_tables_browser.view,
     build_layout_index.OUT_JSON.relative_to(PORTAL).as_posix(): _layout_index_text,
     build_cats_layout_index.OUT_JSON.relative_to(PORTAL).as_posix(): _cats_index_text,

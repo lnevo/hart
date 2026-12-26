@@ -68,6 +68,17 @@ PORTAL_VENDORED = ("ops/hart-ops/operator_logos/**", "external/sts-docker-data/R
 PORTAL_VIEWS = tuple(
     p.relative_to(paths.REPO_ROOT).as_posix()
     for p in (level_masts.PATH, level_masts.SML_SNAPSHOT, paths.REPO_ROOT / "docs/wiring/lcos-staging-plan.json")
+) + (
+    # why: the rule page's data (site_views) and the counts on behind/agents.html (agents_page)
+    "wiki/rulings.toml",
+    "archive/rulings-withdrawn.toml",
+    ".claude/agents/*.md",
+    ".claude/skills/*/SKILL.md",
+    ".claude/commands/done.md",
+    ".claude/workflows/*.js",
+    ".claude/settings.json",
+    "factory/pipeline/checks.toml",
+    "factory/ci/guards.sh",
 )
 
 
