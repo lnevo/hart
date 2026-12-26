@@ -29,6 +29,7 @@ import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("factory/agent")
+import claude_busy  # noqa: E402
 import triage  # noqa: E402
 import triage_gate as gate  # noqa: E402
 from capacity import Clock  # noqa: E402
@@ -373,19 +374,48 @@ class Concurrency(unittest.TestCase):
     def test_the_count_leaves_out_this_run_and_its_ancestors(self) -> None:
         ps = "\n".join(
             (
-                "    1     0 /sbin/launchd",
-                "  100     1 /usr/local/bin/claude",
-                "  200   100 /bin/zsh",
-                "  300   200 make",
-                "  400   300 python3",
-                "  500   400 claude",
-                "  600     1 claude",
-                "  700   600 node",
+                "    1     0 0:09.00 /sbin/launchd",
+                "  100     1 0:01.00 /usr/local/bin/claude",
+                "  200   100 0:00.01 /bin/zsh",
+                "  300   200 0:00.01 make",
+                "  400   300 0:00.01 python3",
+                "  500   400 0:01.00 claude",
+                "  600     1 1-02:03:04.50 claude",
+                "  700   600 0:00.01 node",
                 "junk line",
             )
         )
-        self.assertEqual(triage.count_claude(ps, 400), 2)  # 500 (a verifier) and 600; 100 started this run
-        self.assertEqual(triage.count_claude(ps, 999), 3)  # an unknown pid leaves all three in
+        with mock.patch.object(claude_busy, "read_ps", return_value=ps):
+            with mock.patch.object(os, "getpid", return_value=400):
+                self.assertEqual(triage.running_claude(), 2)  # 500 (a verifier) and 600; 100 started this run
+            with mock.patch.object(os, "getpid", return_value=999):
+                self.assertEqual(triage.running_claude(), 3)  # an unknown pid leaves all three in
+
+    def test_an_unreadable_process_list_counts_as_at_the_cap(self) -> None:
+        slept, ran, out = list[float](), list[str](), io.StringIO()
+        clock = [0.0]
+
+        def sleep(s: float) -> None:
+            slept.append(s)
+            clock[0] += s
+
+        def verify(f: triage.Finding) -> triage.Result:
+            ran.append(f.summary)
+            return triage.Result(f, "WRONG")
+
+        for got in (None, "", "junk line"):
+            self.assertIsNone(self.count_of(got), got)
+        cap = gate.SessionCap(
+            10, count=lambda: self.count_of(None), clock=Clock(sleep, lambda: clock[0]), waits=gate.CapWaits(15, 0, 30)
+        )
+        with contextlib.redirect_stdout(out):
+            results = triage.run_all([finding("a")], verify, jobs=1, cap=cap)
+        self.assertEqual((ran, slept, results[0].verdict), ([], [15, 15], triage.NOT_VERIFIED))
+        self.assertIn("the process list cannot be read, cap 10; finding 1 (tools/x.py:3) waits", out.getvalue())
+
+    def count_of(self, ps: str | None) -> int | None:
+        with mock.patch.object(claude_busy, "read_ps", return_value=ps):
+            return triage.running_claude()
 
     def test_a_worker_that_raises_is_not_verified(self) -> None:
         def work(f: triage.Finding) -> triage.Result:

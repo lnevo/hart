@@ -229,22 +229,6 @@ def heavy_dir() -> Path:
     return Path(os.environ.get("HART_HEAVY_DIR") or Path.home() / ".cache/hart/heavy")
 
 
-def count_claude(ps_out: str, me: int) -> int:
-    parent: dict[int, int] = {}
-    names: dict[int, str] = {}
-    for line in ps_out.splitlines():
-        parts = line.split(None, 2)
-        if len(parts) == 3 and parts[0].isdigit() and parts[1].isdigit():
-            pid = int(parts[0])
-            parent[pid], names[pid] = int(parts[1]), os.path.basename(parts[2].strip())
-    mine: set[int] = set()
-    pid = me
-    while pid and pid not in mine:
-        mine.add(pid)
-        pid = parent.get(pid, 0)
-    return sum(1 for pid, name in names.items() if name == "claude" and pid not in mine)
-
-
 def lock_free(path: Path) -> bool:
     try:
         with open(path, "a+") as handle:
