@@ -2,7 +2,7 @@
 
 Rules for `www/`, the public site at www.hartrailroad.com, on top of the root [`AGENTS.md`](../AGENTS.md). Build, deploy and layout details: [`www/README.md`](README.md).
 
-- Page text follows the Writing section of [`www/README.md`](README.md). Run `python3 factory/audit/check_ai_speak.py <files>` on a page you change and fix what it finds. Its `warning:` lines are shapes to read and do not fail the check.
+- Page text follows the Writing section of [`www/README.md`](README.md). Run `python3 factory/audit/check_ai_speak.py <files>` on a new page or new page text and fix what it finds. Its `warning:` lines are shapes to read and do not fail the check.
 - The P&OV is real history; HART and its P&CV Division are invented (R25). Which is which: [`docs/website/real-vs-invented.md`](../docs/website/real-vs-invented.md). P&CV and P&OV are different names on purpose and are never normalized to each other.
 - Public equipment names follow [ADR-005](../wiki/decisions/ADR-005-public-equipment-names.md). Industries carry their accurate corporate names.
 - Never spell out what HART stands for (R4). No server details or LAN addresses in a page or a published file (R26); the build fails on `localhost`, `/Users/` or `external` in its output.
