@@ -245,6 +245,30 @@ class KindsTest(unittest.TestCase):
         self.assertEqual("names", self.contract.kind_of("site/crew/maps/barn/photo.png").name)
         self.assertIn(tables, self.contract.kind_of("site/search-index.json").source)
 
+    def test_the_hart_contract_lets_rulings_and_agent_outputs_differ_only_with_their_source(self) -> None:
+        self.contract = S.read_contract(ROOT / S.GOLDEN_TOML)
+        data = ("outputs/www/admin/data/rulings.json", "site/admin/data/rulings.json")
+        page = ("site/behind/agents.html", "site/search-index.json")
+        cases = {
+            "wiki/rulings.toml": (*data, *page),
+            "archive/rulings-withdrawn.toml": data,
+            ".claude/agents/new.md": page,
+            ".claude/skills/new/SKILL.md": page,
+            ".claude/commands/done.md": page,
+            ".claude/workflows/new.js": page,
+            ".claude/settings.json": page,
+            "factory/pipeline/checks.toml": page,
+            "factory/ci/guards.sh": page,
+            "factory/audit/check_rulings.py": (),
+            "www/admin/site.css": (),
+        }
+        old, new = ({p: text for p in (*data, *page)} for text in (b"1", b"2"))
+        for source, passes in cases.items():
+            with self.subTest(source=source):
+                lines, notes = self.diffed(old, new, (source,))
+                self.assertEqual([f"changed {p} (source)" for p in sorted({*data, *page} - {*passes})], lines)
+                self.assertEqual([f"the PR changes {source}: {p} (source)" for p in sorted(passes)], notes)
+
     def diffed(self, a: dict[str, bytes], b: dict[str, bytes], changed: tuple[str, ...]) -> tuple[list[str], list[str]]:
         # why: compares with self.contract and the PR's diff, as snapshot_golden.golden does
         for side in (self.a, self.b):

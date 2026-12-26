@@ -18,6 +18,21 @@ inputs = [
   "www/**", "docs/benchwork/**", "docs/ops/**", "docs/wiring/**", "jmri/build/**", "jmri/layouts/**", "jmri/scripts/**",
   "ops/**", "tools/hartlib/**", "tools/env/**", "external/crew-call",
   "external/sts-docker-data", ".deploy-manifest.json",
+  # the rule page's data and the counts on behind/agents.html (agents_page.py)
+  "wiki/rulings.toml", "archive/rulings-withdrawn.toml", ".claude/agents/*.md", ".claude/skills/*/SKILL.md",
+  ".claude/commands/done.md", ".claude/workflows/*.js", ".claude/settings.json", "factory/pipeline/checks.toml",
+  "factory/ci/guards.sh",
+  # check_rulings.py, the files it imports, and the step-timings module (site_timing.py)
+  "factory/audit/check_rulings.py", "factory/audit/portal_inputs.py", "factory/audit/ratchet_base.py",
+  "factory/agent/decisions_side.py", "factory/agent/events.py", "factory/agent/git_cmd.py",
+  "factory/pipeline/manifest_base.py", "factory/pipeline/timing_rows.py",
+  # the CATS layout index, the repository guide, the JMRI additions page and the remote profile zip; the three
+  # jmri/resources files are the ones tables.xml names
+  "cats/panels/HART_CTC.xml", "cats/scripts/render_cats_panel.py", ".gitmodules", "tools/hosts/pi/jython_list.sh",
+  "tools/hosts/pi/jython_scripts.txt", "tools/hosts/remote/build_remote_profile.py",
+  "tools/hosts/remote/mqtt-fix-README.txt", "tools/hosts/remote/profile/profile.properties",
+  "tools/hosts/remote/profile/profile.xml", "jmri/resources/icons/USS/sensor/yellow-on.gif",
+  "jmri/resources/misc/hart_panel_bg_plain.jpg", "jmri/resources/misc/hart_panel_compass.png",
 ]
 # isolated: files whose edit changes only their own copy in the site (measured: build the site with one of them changed,
 # and no other output differs, the search index included). One of them changed in place, and nothing else this step
@@ -57,6 +72,11 @@ site-data = [
   "docs/wiring/**", "docs/benchwork/**", "docs/ops/**", "ops/**", "factory/pipeline/**",
   "factory/repo/**", "tools/hartlib/**", "tools/env/**", "external/crew-call", "external/lcos-bridge",
   "external/model-railroad-skills", "external/sts-docker-data",
+  # the two images the layout indexes measure; the rule page's data, check_rulings.py and the files it imports
+  "www/assets/layout/HART_cats_digicon.png", "www/assets/layout/HART_le_schematic.png",
+  "wiki/rulings.toml", "archive/rulings-withdrawn.toml", "factory/audit/check_rulings.py",
+  "factory/audit/portal_inputs.py", "factory/audit/ratchet_base.py", "factory/agent/decisions_side.py",
+  "factory/agent/events.py", "factory/agent/git_cmd.py",
 ]
 package = [
   "tools/hosts/**", "tools/env/**", "tools/mqtt-mimic/**", "tools/hartlib/**", "jmri/**", "cats/**", "docs/jmri/**",
@@ -76,6 +96,13 @@ paths = ["external/crew-call"]
 # How each kind of file is compared; the first kind whose glob matches a path wins, else byte for byte. A source kind
 # compares an Office file (.docx, .pptx, .xlsx) by its zip members, as the zip kind does.
 # Whatever its kind, site/X may also differ when the PR's diff touches www/X (snapshot_outputs._sourced).
+# source: the rule page's data holds the rows of the two rulings files, in the site and as site-data builds it. Ahead of
+# the admin kind, since the first kind whose glob matches wins.
+[[kind]]
+name = "source"
+paths = ["site/admin/data/rulings.json", "outputs/www/admin/data/rulings.json"]
+source = ["wiki/rulings.toml", "archive/rulings-withdrawn.toml"]
+
 # source: the admin pages, byte for byte unless the PR's diff touches any file under www/admin/; then every admin page
 # may differ, be added or be removed, whatever else the PR changes. A PR with no www/admin/ file that alters them
 # (through portal_head.py, say) fails.
@@ -90,22 +117,28 @@ name = "source"
 paths = ["site/agents/**", "site/option/**"]
 source = ["www/agents/**", "www/option/**"]
 
-# source: the agents page lists the rulings, so it may differ only when the PR's diff touches the page or
-# wiki/rulings.toml (R52 reword, 2026-12-18).
+# source: the agents page counts the rulings, agent files, skills, workflows, hooks, checks and guards (agents_page.py),
+# so it may differ only when the PR's diff touches the page or a file it counts from.
 [[kind]]
 name = "source"
 paths = ["site/behind/agents.html"]
-source = ["www/behind/agents.html", "wiki/rulings.toml"]
+source = [
+  "www/behind/agents.html", "wiki/rulings.toml",
+  ".claude/agents/*.md", ".claude/skills/*/SKILL.md", ".claude/commands/done.md",
+  ".claude/workflows/*.js", ".claude/settings.json", "factory/pipeline/checks.toml", "factory/ci/guards.sh",
+]
 
 # source: the search index holds the text of every built page, so it may differ when the diff touches any www page
-# (site/X follows www/X), wiki/rulings.toml (the agents page) or the tables file. One kind, since the first kind whose
-# glob matches a path wins. data/gallery.json is listed too: its titles and captions are in the index.
+# (site/X follows www/X), a file the agents page counts from (its kind above) or the tables file. One kind, since the
+# first kind whose glob matches a path wins. data/gallery.json is listed too: its titles and captions are in the index.
 [[kind]]
 name = "source"
 paths = ["site/search-index.json"]
 source = [
   "www/**/*.html", "www/data/gallery.json", "www/data/chartiers-lineage.json", "www/data/plants-lineage.json",
   "wiki/rulings.toml", "jmri/layouts/hart/output/tables.xml",
+  ".claude/agents/*.md", ".claude/skills/*/SKILL.md", ".claude/commands/done.md",
+  ".claude/workflows/*.js", ".claude/settings.json", "factory/pipeline/checks.toml", "factory/ci/guards.sh",
 ]
 
 # source: llms.txt lists each page's meta description, so it may differ when the PR's diff touches any www page.

@@ -22,7 +22,9 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
-hartlib.root.use("factory/audit")
+hartlib.root.use("factory/audit", "factory/pipeline", "factory/agent")
+import snapshot_golden as G  # noqa: E402
+import snapshot_outputs as S  # noqa: E402
 from hartlib.layout import level_masts  # noqa: E402
 from hartlib.core import paths  # noqa: E402
 
@@ -80,6 +82,21 @@ PORTAL_VIEWS = tuple(
     "factory/pipeline/checks.toml",
     "factory/ci/guards.sh",
 )
+
+
+# what each golden step reads of PORTAL_VIEWS: site_views.py builds the site data, prepare_site.py all of it
+GOLDEN_VIEWS = {
+    "site": PORTAL_VIEWS,
+    "site-data": tuple(p for p in PORTAL_VIEWS if not p.startswith((".claude/", "factory/"))),
+}
+# the modules each golden step's script imports, check_rulings.py included, which the builders import when called
+GOLDEN_SCRIPTS = {"site": "prepare_site", "site-data": "site_views"}
+LOADED = """import sys, hartlib.root
+hartlib.root.use("www/scripts", "factory/audit")
+import {script}, check_rulings
+files = (getattr(m, "__file__", None) or "" for m in list(sys.modules.values()))
+print("\\n".join(sorted(f for f in files if f.startswith(str(hartlib.root.REPO_ROOT)))))
+"""
 
 
 def declared_scan(step, scan) -> set[str]:
@@ -167,6 +184,32 @@ class ScanListsTest(unittest.TestCase):
             name for name, s in STEPS.items() if s.script.startswith("www/scripts/") and Path(s.script).stem in imported
         }
         self.assertEqual(made, set(PORTAL_PAGES))
+
+
+class GoldenInputsTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.inputs = {s.name: s.inputs for s in S.contract_build(S.default_contract()).steps}
+
+    def uncovered(self, step: str, files: set[str]) -> list[str]:
+        return sorted(p for p in files if not G.covers(self.inputs[step], p))
+
+    def test_each_golden_step_declares_the_portal_views_it_reads(self) -> None:
+        for step, globs in GOLDEN_VIEWS.items():
+            for g in globs:
+                with self.subTest(step=step, glob=g):
+                    files = git_list(g)
+                    self.assertTrue(files, g)
+                    self.assertEqual([], self.uncovered(step, files), f"add to the inputs of {step} in {S.GOLDEN_TOML}")
+
+    def test_each_golden_step_declares_the_modules_it_loads(self) -> None:
+        env = {**os.environ, "PYTHONPATH": str(ROOT / "tools/hartlib/src")}
+        for step, script in GOLDEN_SCRIPTS.items():
+            with self.subTest(step=step):
+                code = [sys.executable, "-c", LOADED.format(script=script)]
+                out = subprocess.run(code, cwd=ROOT, env=env, capture_output=True, text=True, check=True).stdout
+                files = {Path(p).relative_to(ROOT).as_posix() for p in out.split("\n") if p}
+                self.assertIn("factory/audit/check_rulings.py", files)
+                self.assertEqual([], self.uncovered(step, files), f"add to the inputs of {step} in {S.GOLDEN_TOML}")
 
 
 TRACKED = {"tools/a.py", "data/x.csv", "data/sub/y.csv", "www/index.html"}
