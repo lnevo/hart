@@ -2027,7 +2027,7 @@ function renderTrace() {
   /* The thin overlay: Current's rows, by station, on the same clock. */
   const ovOf = id => (!cmp ? [] : ovView.rows.filter(r => r.step === id && r.x).map(r => ({ s0: r.s0, l: r.x.median, name: r.name })));
   document.getElementById("trace-period-info").textContent = !cmp
-    ? "Current: the typical time of each step in the latest runs, since " + BT.CLEAN_LABEL + ". Nothing is compared. Cache: " + traceState.cache + ". Stops 0, 1 and 5 count " + traceState.cache + " runs only. The other stops are not split."
+    ? "Current: the typical time of each step in the latest runs, since " + BT.CLEAN_LABEL + "; the landing counts the last 7 days. Nothing is compared. Cache: " + traceState.cache + ". Stops 0, 1 and 5 count " + traceState.cache + " runs only. The other stops are not split."
     : `Dark bars: ${per.name} (${per.info.replace("runs from ", "")}). Grey bars: Current. The tiles and rows say how much longer or shorter each step was than Current. The landing has a figure for the last 7 days only.`;
   tag.textContent = "typical times";
   document.getElementById("trace-title").textContent = cmp ? per.name : "Current · to merged, then to live";
@@ -2389,7 +2389,7 @@ function renderInspector() {
     bodyEl.innerHTML = `
       <p class="insp-blurb">${have.length ? "Wall clock from the feed for the range chosen above." : "Nothing in the feed for this range."}</p>
       ${buildStepTable(rows, Math.max(...rows.map(r => r[2] || 0), 1))}
-      <p class="range-note">${inner.shown.length ? `${STEP_NOTE[id]} ${inner.shown.length < inner.total ? `The ${inner.shown.length} slowest of ${inner.total} steps with a time in this range.` : `${inner.total === 1 ? "The one step" : "All " + inner.total + " steps"} with a time in this range.`} ${id === "static" ? "" : "The step medians do not add up to the run."}` : "No step has a time in this range."} Counts the runs since ${BT.CLEAN_LABEL}.</p>
+      <p class="range-note">${inner.shown.length ? `${STEP_NOTE[id]} ${inner.shown.length < inner.total ? `The ${inner.shown.length} slowest of ${inner.total} steps with a time in this range.` : `${inner.total === 1 ? "The one step" : "All " + inner.total + " steps"} with a time in this range.`} ${id === "static" ? "" : "The step medians do not add up to the run."}` : "No step has a time in this range."} The steps count the runs since ${BT.CLEAN_LABEL}.</p>
     `;
   } else if (stationDefs().some(d => d.id === id && d.rows.length)) {
     const d = stationDefs().find(x => x.id === id), have = d.rows.filter(r => r[2] != null);
