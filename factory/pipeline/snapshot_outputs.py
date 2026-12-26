@@ -385,6 +385,7 @@ def step_env() -> dict[str, str]:
     env[BUILD_TIME_ENV] = FIXED_TIME  # why: every dated build writes the same stamp (hartlib.core.files.build_time)
     # why: a copy is its own main checkout, so its cache would start empty; the main checkout's keeps photo runs warm
     env["HART_CACHE_DIR"] = str(cache_dir(""))
+    env["HART_BUILD_TIMES_CACHE"] = os.devnull  # why: holds no feed; the kept one changes after each landing
     return env
 
 
