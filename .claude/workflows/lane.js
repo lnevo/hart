@@ -138,7 +138,7 @@ const VERDICT = {
   required: ['verdict', 'evidence'],
 }
 
-// Lane ETAs (lane P-L42, rule R56): each agent posts its lane's ETA as minutes from now (make note ETA=+Nm resolves
+// Lane ETAs (lane P-L42): each agent posts its lane's ETA as minutes from now (make note ETA=+Nm resolves
 // them; a workflow script has no clock). Why these numbers: a build plus one review round took about 35 minutes in
 // the process-reset lanes, and GitHub's `check` about 15 more before make highball can merge.
 const REVIEW_ROUND_MIN = 35
