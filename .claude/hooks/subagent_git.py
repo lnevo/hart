@@ -19,6 +19,12 @@ GRAPHQL_WRITE = re.compile(r"(?<![\w$])(mutation|subscription)(?!\w)", re.I)
 Problem = Literal["", "gh-write"]
 
 
+def asks_help(args: list[str]) -> bool:
+    # why: --help prints a script's usage and runs nothing; after `--` or in a comment it is no option
+    end = next((i for i, a in enumerate(args) if a == "--" or a.startswith("#")), len(args))
+    return bool({"-h", "--help"} & set(args[:end]))
+
+
 def gh_words(args: list[str], count: int = 2) -> list[str]:
     words: list[str] = []
     i = 0

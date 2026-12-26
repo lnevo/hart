@@ -110,6 +110,19 @@ class Launcher(unittest.TestCase):
                 self.assertIn(f"{hook} needs Python 3.11 or newer: install it or put it first on PATH", done.stderr)
                 self.assertEqual(done.stdout, "")
 
+    def test_a_guard_that_cannot_import_a_module_blocks_and_another_hook_does_not(self) -> None:
+        hooks = self.bin / "hooks"
+        hooks.mkdir()
+        launcher = hooks / "run_hook.sh"
+        launcher.write_bytes(LAUNCHER.read_bytes())
+        for name, code in (("main_guard.py", 2), ("edit_guard.py", 2), ("subagent_guard.py", 2), ("eta_nudge.py", 1)):
+            (hooks / name).write_text("import a_module_that_is_gone\n", encoding="utf-8")
+            with self.subTest(name):
+                done = subprocess.run(["/bin/sh", str(launcher), name], input="{}", capture_output=True, text=True)
+                self.assertEqual(done.returncode, code)
+                self.assertIn("a_module_that_is_gone", done.stderr)
+                self.assertEqual("BLOCKED: " in done.stderr, code == 2)
+
     def test_another_hook_reports_and_lets_the_call_go(self) -> None:
         self.fake("python3", False)
         for hook in ("worktree_sweep.py", "context_gauge.py"):

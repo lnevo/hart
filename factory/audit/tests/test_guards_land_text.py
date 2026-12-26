@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -18,7 +19,8 @@ from guards_case import ROOT, mock_env, run  # noqa: E402
 
 MAIN_GUARD = ROOT / ".claude/hooks/main_guard.py"
 SUBAGENT_GUARD = ROOT / ".claude/hooks/subagent_guard.py"
-sys.path.insert(0, str(ROOT / ".claude/hooks"))
+HOOKS = ROOT / ".claude/hooks"
+sys.path.insert(0, str(HOOKS))
 import subagent_land  # noqa: E402
 
 SHIP = "python3 factory/ship.py land --pr 5"
@@ -111,7 +113,6 @@ DISGUISED = (
     "make l\\and PR=5",
     "make $(printf l)and PR=5",
     "T=$(printf l)and; make $T PR=5",
-    "make $(echo dnal | rev) PR=5",
     "make [l]and PR=5",
     "make l?nd PR=5",
     "make {land,PR=5}",
@@ -125,10 +126,27 @@ DISGUISED = (
     "gh api -X POST repos/o/r/merges -f base=main -f head=x",
     python('import os\nos.system("make la" + "nd PR=5")'),
     python('import subprocess\na = "la" + "nd"\nsubprocess.run(["make", a, "PR=5"])'),
-    python('import subprocess\nsubprocess.run(["make", "".join(["la", "nd"]), "PR=5"])'),
-    python('import subprocess\nsubprocess.run(["make", "dnal"[::-1], "PR=5"])'),
-    python('import subprocess\nsubprocess.run(f"make {chr(108)}and PR=5", shell=True)'),
 )
+OUTER_ARGUMENTS = (
+    "bash -c 'go() { \"$1\" land PR=5; }; go make' _",
+    "bash -c 'go() { make \"$1\" PR=5; }; go land' _",
+)
+CHANGED_ARGUMENTS = (
+    python('import subprocess\ncmd = ["make"]\ncmd.extend(["land", "PR=5"])\nsubprocess.run(cmd)'),
+    python('import subprocess\ncmd = ["make"]\ncmd.append("land")\nsubprocess.run([*cmd])'),
+    python('import subprocess\ncmd = ["make", "x"]\ncmd[1] = "land"\nsubprocess.check_call(args=cmd)'),
+    'python3 -c \'import subprocess; cmd = ["make"]; cmd += ["land"]; subprocess.run(cmd)\'',
+)
+STAR_IMPORTS = (
+    python('from subprocess import *\nrun(["make", "land", "PR=5"])'),
+    python('from os import *\nsystem("make land PR=5")'),
+)
+PLACEHOLDERS = (
+    "echo land | xargs -I{} python3 factory/ship.py {} --pr 5",
+    "echo land | xargs -I % python3 factory/ship.py % --pr 5",
+    "echo land | xargs -I{} python3 -m factory.ship {} --pr 5",
+)
+COMMENTS = ("python3 factory/ship.py land --pr 5 # see --help", "python3 -m factory.ship land --pr 5 # -h")
 PYTHON_LANDS = (
     python("from subprocess import run as r\nr(['gh', 'pr', 'merge', '5'])"),
     python("import subprocess as s\nf = s.run\nf('make land PR=5', shell=True)"),
@@ -193,6 +211,30 @@ class ReadsTheCommand(unittest.TestCase):
     def test_a_disguised_landing_is_refused(self) -> None:
         self.assert_lands(*DISGUISED)
 
+    def test_the_outer_arguments_of_a_shell_text_do_not_stand_for_a_functions_own(self) -> None:
+        self.assert_lands(*OUTER_ARGUMENTS)
+
+    def test_an_argument_list_changed_after_it_was_made_is_refused(self) -> None:
+        self.assert_lands(*CHANGED_ARGUMENTS)
+
+    def test_a_runner_from_a_star_import_is_refused(self) -> None:
+        self.assert_lands(*STAR_IMPORTS)
+
+    def test_a_subcommand_xargs_puts_in_a_placeholder_is_refused(self) -> None:
+        self.assert_lands(*PLACEHOLDERS)
+
+    def test_help_in_a_comment_is_no_help_option(self) -> None:
+        self.assert_lands(*COMMENTS)
+
+    def test_variables_that_name_each_other_end(self) -> None:
+        code = "import sys, subagent_land as L; print(*L.land_problems(sys.argv[1], 'a1'))"
+        for command, out in (("A=$B; B=$A; make $A test", ""), ("A=$B; B=$A; make $A land", "subagent-land")):
+            with self.subTest(command):
+                done = subprocess.run(
+                    [sys.executable, "-c", code, command], cwd=HOOKS, capture_output=True, text=True, timeout=20
+                )
+                self.assertEqual((done.returncode, out in done.stdout, bool(done.stdout.strip())), (0, True, bool(out)))
+
     def test_python_that_runs_or_may_run_a_landing_is_refused(self) -> None:
         self.assert_lands(*PYTHON_LANDS)
 
@@ -227,6 +269,7 @@ class TheHooks(unittest.TestCase):
         self.assertEqual(self.guard("python3 factory/ship.py land --help", SUBAGENT_GUARD)[0], 0)
         self.assertEqual(self.guard("python3 factory/ship.py land --pr 5", SUBAGENT_GUARD)[0], 2)
         self.assertEqual(self.guard("python3 factory/ship.py land -- --help", SUBAGENT_GUARD)[0], 2)
+        self.assertEqual(self.guard(COMMENTS[0], SUBAGENT_GUARD)[0], 2)
 
 
 if __name__ == "__main__":

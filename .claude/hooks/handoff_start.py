@@ -29,13 +29,9 @@ def run() -> int:
 
 def main() -> int:
     try:
-        run()
-        import block_log  # why: the log is trimmed once per session start, never on a tool call
-
-        block_log.prune()
+        return run()
     except Exception:  # noqa: BLE001  # why: a start-up hook never stops a session and prints nothing on failure
         return 0
-    return 0
 
 
 if __name__ == "__main__":

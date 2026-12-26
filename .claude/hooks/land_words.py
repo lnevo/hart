@@ -1,27 +1,24 @@
-"""The names of a landing, for subagent_land.py: the words themselves, words joined from pieces, and shell words that
-may become one of them (a glob, a brace list, a variable, a substitution)."""
+"""The names of a landing, for subagent_land.py: the words themselves, and shell words that may become one of them (a
+glob, a brace list, a variable, a substitution)."""
 
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
+from fnmatch import fnmatchcase
+from itertools import islice
 
 from shell_parse import ASSIGNMENT, SETTERS, SimpleCommand
 
 # why: highball is what a worktree from before the rename still calls make land
-GOALS = ("land", "land-wait", "takeover", "housekeeping", "highball", "highball-wait")
+GOALS = ("land", "takeover", "housekeeping", "highball")
 # why: matched only on the text of a program the guard cannot read, never on a whole readable line
 WORD = re.compile(
     r"\b(land|land_wait|takeover|housekeeping|highball)\b|--la(?:n|nd)?(?![\w-])"
     r"|gh\s+pr\s+merge|['\"]merge['\"]|/merges?\b|mergePullRequest|enablePullRequestAutoMerge"
 )
-# why: "la"+"nd", l""and, l\and, l[a]nd and l$@and all run as land
-JOINED = (
-    (re.compile(r"(['\"])\s*\+\s*(['\"])"), ""),
-    (re.compile(r"\$(?:[@*]|\{\w*\})|['\"\\]"), ""),
-    (re.compile(r"\[(\w)\]"), r"\1"),
-)
-SUBSTITUTION = re.compile(r"\$\(.*\)|`[^`]*`", re.S)
+# why: "la"+"nd", l""and, l\and and l$@and all run as land
+JOINED = re.compile(r"['\"]\s*\+\s*['\"]|['\"\\]|\$[@*]")
 SIMPLE_ECHO = re.compile(r"(?:\$\(|`)\s*(?:echo|printf)\s+([\w\s./=:'\"-]*?)(?:\\n)?['\"]?\s*(?:\)|`)")
 VARIABLE = re.compile(r"\$(?:\{(\w+)\}|(\w+))")
 UNSEEN = re.compile(r"[$`]")
@@ -29,14 +26,8 @@ WILD = re.compile(r"\$\(.*\)|`[^`]*`|\$\{[^}]*\}|\$\w+|\$[@*#?!-]|\*|\?|\[[^\]]+
 MAX_READINGS = 32
 
 
-def plain(text: str) -> str:
-    for pattern, by in JOINED:
-        text = pattern.sub(by, text)
-    return text
-
-
 def named(text: str) -> bool:
-    return bool(WORD.search(text) or WORD.search(plain(text)))
+    return bool(WORD.search(text) or WORD.search(JOINED.sub("", text)))
 
 
 def assigned(found: Iterable[SimpleCommand]) -> dict[str, list[str]]:
@@ -51,47 +42,19 @@ def assigned(found: Iterable[SimpleCommand]) -> dict[str, list[str]]:
     return out
 
 
-def spoken(word: str) -> str:
-    # why: $(echo test) and `printf land` print the words they show
-    return SIMPLE_ECHO.sub(lambda m: re.sub(r"['\"]", "", m.group(1)).strip(), word)
-
-
 def readings(word: str, values: Mapping[str, Sequence[str]]) -> list[str]:
-    # why: what the word may read as, with each variable the line sets filled in; one it does not set stays
-    out, todo = [], [spoken(word)]
-    while todo and len(out) < MAX_READINGS:
-        text = todo.pop()
-        name = next((n for m in VARIABLE.finditer(text) if (n := m.group(1) or m.group(2)) in values), "")
-        if not name:
-            out.append(text)
-            continue
-        use = re.compile(rf"\$(?:\{{{name}\}}|{name}(?!\w))")
-        # why: a value that names its own variable (X=$X:y) is filled in once
-        kept = [use.sub("", v) for v in values[name][:MAX_READINGS]]
-        todo += [spoken(use.sub(lambda _m, v=v: v, text)) for v in kept]
-    return out
+    # why: what the word may read as, with the variables the line sets filled in, each once (A=$B; B=$A has no end)
+    def expand(text: str, used: frozenset[str]) -> Iterator[str]:
+        for m in VARIABLE.finditer(text):
+            name = m[1] or m[2]
+            if name in values and name not in used:
+                for value in values[name]:
+                    yield from expand(text[: m.start()] + value + text[m.end() :], used | {name})
+                return
+        # why: $(echo test) and `printf land` print the words they show
+        yield SIMPLE_ECHO.sub(lambda m: re.sub(r"['\"]", "", m[1]).strip(), text)
 
-
-def literal(word: str) -> bool:
-    return bool(re.search(r"\w", WILD.sub("", word)))
-
-
-def pattern_of(word: str) -> str:
-    out, at = "", 0
-    for m in WILD.finditer(word):
-        out += re.escape(word[at : m.start()])
-        at, part = m.end(), m.group()
-        if part == "?":
-            out += "."
-        elif part[0] == "[":
-            out += (
-                "[" + re.sub(r"^!", "^", part[1:-1]).replace("\\", "\\\\").replace("[", "\\[").replace("--", "-") + "]"
-            )
-        elif part[0] == "{":
-            out += "(?:" + "|".join(re.escape(p) for p in part[1:-1].split(",")) + ")"
-        else:
-            out += ".*"
-    return out + re.escape(word[at:])
+    return list(islice(expand(word, frozenset()), MAX_READINGS))
 
 
 def may_be(word: str, names: Iterable[str]) -> bool:
@@ -99,10 +62,8 @@ def may_be(word: str, names: Iterable[str]) -> bool:
     nothing about its value: False, and the caller decides on the text around it."""
     if not WILD.search(word):
         return word in names
-    if not literal(word) and not re.search(r"[\[{]", WILD.sub(lambda m: m.group()[0], word)):
-        return False
-    try:
-        shape = re.compile(pattern_of(word), re.S)
-    except re.error:
+    if "{" in WILD.sub(lambda m: m[0][0], word) and named(word):
         return True
-    return any(shape.fullmatch(name) for name in names)
+    if not re.search(r"\w|\[", WILD.sub(lambda m: m[0][0], word)):
+        return False
+    return any(fnmatchcase(name, WILD.sub(lambda m: "*" if m[0][0] in "$`" else m[0], word)) for name in names)

@@ -115,7 +115,7 @@ class Edits(MainCheckout):
         }.items():
             os.symlink(target, f"{progress}/{name}")
             self.addCleanup(os.unlink, f"{progress}/{name}")
-        self.assert_edits(2, f"{progress}/tracked.md", f"{progress}/folder/new.py")
+        self.assert_edits(2, f"{progress}/tracked.md", f"{progress}/folder/new.py", f"{progress}/folder/../f.txt")
         self.assert_edits(0, f"{progress}/ignored.md")
 
     def test_a_cloud_session_edits_and_commits_in_its_own_clone(self) -> None:
@@ -209,6 +209,27 @@ class Commands(MainCheckout):
             'cd "$WT" && git checkout other',
             f"cd {self.wt} && popd && git checkout other",
             "git -C $HOME checkout other",
+        )
+
+    def test_a_commit_in_a_folder_the_text_does_not_show_is_judged_by_the_shells_folder(self) -> None:
+        self.assert_commands(2, self.main, 'git -C "$PWD" commit -m x', "git -C $(pwd) commit -m x")
+        self.assert_commands(0, self.wt, 'git -C "$PWD" commit -m x')
+
+    def test_a_cd_that_fails_leaves_the_rest_where_the_shell_was(self) -> None:
+        self.assert_commands(2, self.main, "cd missing; git switch other", "cd missing; git commit -m x")
+        self.assert_commands(0, self.wt, "cd missing; git switch other")
+        self.assert_commands(0, self.main, "mkdir -p /x/new && cd /x/new && git init -q && git commit -m x")
+
+    def test_a_short_or_attached_option_that_moves_head_is_refused(self) -> None:
+        self.assert_commands(
+            2,
+            self.main,
+            "git checkout -d main",
+            "git switch --create=new",
+            "git switch --force-create=new main",
+            "git switch -cfix-x",
+            "git checkout -bfix/x main",
+            "git checkout -qBnew-1 main",
         )
 
     def test_the_message_says_how_to_review_a_pr(self) -> None:

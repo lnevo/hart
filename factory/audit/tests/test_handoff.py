@@ -104,7 +104,7 @@ class Hook(unittest.TestCase):
         self.assertEqual(self.run_hook().stdout, "")
 
     def test_failing_child_is_silent(self) -> None:
-        env = {**os.environ, "CLAUDE_PROJECT_DIR": str(self.base / "nowhere"), "HOME": str(self.base / "home")}
+        env = {**os.environ, "CLAUDE_PROJECT_DIR": str(self.base / "nowhere")}
         out = subprocess.run(
             [sys.executable, str(HOOK)], input="{}", capture_output=True, text=True, env=env, check=False
         )

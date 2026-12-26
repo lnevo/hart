@@ -118,11 +118,13 @@ def decide(data: dict) -> int:
     if not isinstance(path, str) or not path:
         why = "The edit names no file path, so the guard cannot tell whether it is vendor source; retry with its path."
         return refuse(data, GUARD, "guard-error", f"{data.get('tool_name', 'edit')} with no path", why)
-    path = os.path.normpath(os.path.join(data.get("cwd") or os.getcwd(), os.path.expanduser(path)))
+    given = os.path.join(data.get("cwd") or os.getcwd(), os.path.expanduser(path))
+    path = os.path.normpath(given)
     vendor = VENDOR.search(path.replace(os.sep, "/"))
     if vendor and not os.path.exists(os.path.join(path[: vendor.start()] or os.sep, ALLOW_VENDOR)):
         return refuse(data, GUARD, "edit-vendor", f"edit {path}")
-    if in_main_checkout(path, str(data.get("cwd") or os.getcwd())):
+    # why: link/../f is another file when the link is followed before the `..`
+    if any(in_main_checkout(p, str(data.get("cwd") or os.getcwd())) for p in (path, given)):
         return refuse(data, GUARD, "edit-main-checkout", f"edit {path}")
     return 0
 

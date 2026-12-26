@@ -33,9 +33,11 @@ def cd_dest(words: Sequence[str]) -> str | None:
 
 
 # why: a cd in a subshell or substitution that ended does not move later commands; one in text read again may (eval)
-def places(start: str, cds: Sequence[tuple[tuple[str, ...], str | None]], scope: tuple[str, ...]) -> set[str | None]:
+def places(
+    start: str, cds: Sequence[tuple[tuple[str, ...], str | None, bool]], scope: tuple[str, ...]
+) -> set[str | None]:
     found: set[str | None] = {start}
-    for at, dest in cds:
+    for at, dest, made in cds:
         same = next((i for i, (a, b) in enumerate(zip(at, scope)) if a != b), min(len(at), len(scope)))
         if same < len(at) and not at[same].startswith("-"):
             continue
@@ -43,27 +45,35 @@ def places(start: str, cds: Sequence[tuple[tuple[str, ...], str | None]], scope:
             None if dest is None or (p is None and not os.path.isabs(dest)) else os.path.join(p or "", dest)
             for p in found
         }
-        found = moved if same == len(at) else found | moved
+        # why: a cd to a folder that is not there may fail, and `;` then runs the rest where the shell was; one an
+        # why: earlier command of the line names (git clone, mkdir) is there by then
+        sure = same == len(at) and (made or all(p is None or os.path.isdir(p) for p in moved))
+        found = moved if sure else found | moved
     return found
 
 
 def placed(commands: Sequence[SimpleCommand], cwd: str) -> list[tuple[list[str], set[str | None]]]:
-    out, cds = [], []
+    out, cds, named = [], [], set()
     for cmd in commands:
         words = shell_parse.operands(list(cmd.words))[0]
         head = shell_parse.base(words[0]) if words else ""
         if head in ("cd", "pushd", "popd"):
-            cds.append((cmd.scope, cd_dest(words)))
-        elif head in ("git", "gh"):
+            cds.append((cmd.scope, cd_dest(words), not named.isdisjoint(words[1:])))
+            continue
+        if head in ("git", "gh"):
             out.append((words, places(cwd, cds, cmd.scope)))
+        named.update(w for w in words[1:] if not w.startswith("-"))
     return out
 
 
 def new_head(sub: str, args: Sequence[str]) -> str:
-    clusters = "".join(a[1:] for a in args if re.fullmatch(r"-[A-Za-z]+", a))
-    if {"--create", "--force-create", "--orphan"} & set(args) or set(clusters) & set(NEW_BRANCH[sub]):
+    # why: git takes a value attached to its option too: -cnew, -bfix/x, --create=new
+    clusters = "".join(m[1] for a in args if (m := re.match(r"-([A-Za-z]+)", a)))
+    if {"--create", "--force-create", "--orphan"} & {a.split("=")[0] for a in args} or set(clusters) & set(
+        NEW_BRANCH[sub]
+    ):
         return "a new branch"
-    if "--detach" in args or (sub == "switch" and "d" in clusters):
+    if "--detach" in args or "d" in clusters:
         return "a detached HEAD"
     return ""
 
@@ -122,7 +132,7 @@ def problem(
     folder, sub, args = call[0] or "", call[1], call[2]
     hidden = bool(UNSHOWN.search(folder))
     if sub == "commit":
-        return ("", "") if hidden else ("a commit", os.path.join(where or cwd, folder))
+        return "a commit", os.path.join(where or cwd, "" if hidden else folder)
     if sub not in NEW_BRANCH:
         return "", ""
     target = main_of(cwd) if hidden or where is None else os.path.join(where, folder)

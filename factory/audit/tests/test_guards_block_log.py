@@ -227,13 +227,12 @@ import sys, time
 sys.path.insert(0, sys.argv[1])
 import block_log
 # why: the first row counts as old each time, so every round replaces the file under the writers
-real, first = block_log.is_old, []
-block_log.is_old = lambda line, now: bool(first and first.pop()) or real(line, now)
+real, first = block_log.age_in, []
+block_log.age_in = lambda line, now: 1e9 if first and first.pop() else real(line, now)
 until = time.monotonic() + 1.5
 while time.monotonic() < until:
     first[:] = [True]
-    with block_log.held_log(block_log.log_path()) as (f, locked):
-        f.write(sys.argv[2].encode())
+    block_log.append(block_log.log_path(), sys.argv[2].encode())
     block_log.prune()
 """
 
@@ -277,22 +276,36 @@ class KeepsThirtyDays(LogCase):
         started = [subprocess.Popen([sys.executable, "-c", code, str(HOOKS), arg]) for code, arg in jobs]
         self.assertEqual([p.wait(timeout=60) for p in started], [0] * len(jobs))
         BLOCK_LOG.prune()
-        written = [s for s in self.sessions() if s != "old"]
-        self.assertEqual(sorted(written), sorted(f"w{n}-{i}" for n in range(4) for i in range(60)))
+        self.assertEqual(set(self.sessions()) - {"old"}, {f"w{n}-{i}" for n in range(4) for i in range(60)})
 
-    def test_a_block_is_written_when_the_lock_is_never_free(self) -> None:
-        self.log.write_text(aged(40, "old"), "utf-8")
-        with BLOCK_LOG.held_log(str(self.log)), mock.patch.object(BLOCK_LOG, "LOCK_WAIT", 0.05):
-            self.assertTrue(BLOCK_LOG.log_block({"session_id": "s"}, "h", lambda: "r"))
+    def test_a_row_written_while_a_prune_replaces_the_log_is_kept(self) -> None:
+        self.log.write_text(aged(40, "old") + aged(0, "new"), "utf-8")
+        replace = os.replace
+
+        def late(new: str, path: str) -> None:
+            self.assertTrue(BLOCK_LOG.log_block({"session_id": "late"}, "h", lambda: "r"))
             self.assertEqual(BLOCK_LOG.prune(), 0)
-        self.assertEqual(self.sessions(), ["old", "s"])
+            replace(new, path)
 
-    def test_the_session_start_hook_prunes_and_a_tool_call_does_not(self) -> None:
+        with mock.patch.object(BLOCK_LOG.os, "replace", late):
+            self.assertEqual(BLOCK_LOG.prune(), 1)
+        self.assertEqual(self.sessions(), ["new", "late"])
+
+    def test_an_undated_first_row_does_not_keep_the_old_rows(self) -> None:
+        self.log.write_text('{"session": "undated"}\n' + aged(40, "old") + aged(0, "new"), "utf-8")
+        self.assertEqual(BLOCK_LOG.prune(), 1)
+        self.assertEqual(self.sessions(), ["undated", "new"])
+
+    def test_the_session_start_sweep_prunes_and_a_tool_call_does_not(self) -> None:
         self.log.write_text(aged(40, "old") + aged(0, "new"), "utf-8")
         self.assertEqual(self.hook("main_guard.py", {"command": "killall x"}, self.tmp.name), 2)
         self.assertEqual(self.sessions(), ["old", "new", "s1"])
-        self.assertEqual(self.hook("handoff_start.py", {}, self.tmp.name), 0)
-        self.assertEqual(self.sessions(), ["new", "s1"])
+        sweep = [sys.executable, str(HOOKS / "worktree_sweep.py")]
+        env = {**os.environ, "CLAUDE_PROJECT_DIR": self.tmp.name, "HOME": self.tmp.name}
+        for event, left in (("PostToolUse", ["old", "new", "s1"]), ("SessionStart", ["new", "s1"])):
+            payload = json.dumps({"hook_event_name": event, "cwd": self.tmp.name})
+            done = subprocess.run(sweep, input=payload, capture_output=True, text=True, env=env)
+            self.assertEqual((done.returncode, self.sessions()), (0, left), done.stderr)
 
 
 class TestsKeepTheRealLog(unittest.TestCase):

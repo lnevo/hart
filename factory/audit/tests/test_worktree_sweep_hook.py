@@ -40,6 +40,7 @@ def _load(name: str, path: Path) -> ModuleType:
 
 
 os.environ["HART_BULLETINS"] = "/nonexistent/bulletins.toml"  # why: the desk's real board must not reach these tests
+os.environ["HART_BLOCK_LOG"] = "/nonexistent/blocks.jsonl"  # why: a session start here must not trim the real log
 HOOK = _load("worktree_sweep_hook_test", ROOT / ".claude/hooks/worktree_sweep.py")
 
 

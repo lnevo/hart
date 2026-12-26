@@ -8,9 +8,9 @@ line saying to stop. The log line goes to ~/.cache/hart/hooks/blocks.jsonl (HART
 holds the local time with its offset, the hook, the rule id, the session id and the command's first COMMAND_CHARS
 characters with secrets redacted.
 
-Only a call Claude Code started (a session_id) is logged. A session start (handoff_start.py) calls `prune`, which drops
-the rows older than KEEP_DAYS; it and every append hold a lock on the file, so no row is lost. A rule blocks only
-when guards.json has a row for its id; an unlisted id prints one line and passes; an unreadable registry blocks.
+Only a call Claude Code started (a session_id) is logged. A session start (worktree_sweep.py) calls `prune`, which drops
+the rows older than KEEP_DAYS; no append waits for it and none is lost (`append`). A rule blocks only when guards.json
+has a row for its id; an unlisted id prints one line and passes; an unreadable registry blocks.
 """
 
 from __future__ import annotations
@@ -22,10 +22,8 @@ import os
 import re
 import sys
 import tempfile
-import time
-from collections.abc import Callable, Iterator, Mapping
-from contextlib import contextmanager
-from typing import BinaryIO, NamedTuple
+from collections.abc import Callable, Mapping
+from typing import NamedTuple
 
 LOG_ENV = "HART_BLOCK_LOG"
 DEFAULT_LOG = os.path.join("~", ".cache", "hart", "hooks", "blocks.jsonl")
@@ -34,7 +32,6 @@ COMMAND_CHARS = 1000
 SHOWN_CHARS = 120
 REPEAT_WINDOW = 600
 KEEP_DAYS = 30
-LOCK_WAIT = 2.0  # why: a hook that waits past its own timeout lets the call through
 TAIL_BYTES = 262144  # why: a row holds up to COMMAND_CHARS of command; the tail must reach back REPEAT_WINDOW
 VARIANT = "A variant of this command is blocked the same way."
 NO_WORKAROUND = (
@@ -95,64 +92,45 @@ def age_of(row: Mapping[str, object], now: datetime.datetime) -> float | None:
         return None
 
 
-def lock(f: BinaryIO, until: float) -> bool:
-    try:
-        import fcntl
-    except ImportError:  # why: native Windows has no fcntl
-        return False
+def append(path: str, rows: bytes) -> None:
+    # why: prune replaces the file, then carries over what the old one got meanwhile; a row that may have come after
+    # why: that is written again to the new file, so a row can stand twice but is never lost
     while True:
-        try:
-            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except OSError:
-            if time.monotonic() >= until:
-                return False
-            time.sleep(0.01)
-        else:
-            return True
-
-
-@contextmanager
-def held_log(path: str) -> Iterator[tuple[BinaryIO, bool]]:
-    # why: prune replaces the file, so a lock taken on the file that was just replaced is taken again on the new one
-    until = time.monotonic() + LOCK_WAIT
-    while True:
-        with open(path, "ab+") as f:
-            locked = lock(f, until)
-            try:
-                current = os.path.samestat(os.fstat(f.fileno()), os.stat(path))
-            except FileNotFoundError:
-                current = False
-            if current or time.monotonic() >= until:
-                yield f, locked and current
+        with open(path, "ab") as f:
+            f.write(rows)
+            f.flush()
+            if os.path.samestat(os.fstat(f.fileno()), os.stat(path)):
                 return
 
 
-def is_old(line: bytes, now: datetime.datetime) -> bool:
-    # why: a row that cannot be dated stays
+def age_in(line: bytes, now: datetime.datetime) -> float | None:
     try:
         row = json.loads(line)
     except ValueError:
-        return False
-    age = age_of(row, now) if isinstance(row, dict) else None
-    return age is not None and age > KEEP_DAYS * 86400
+        return None
+    return age_of(row, now) if isinstance(row, dict) else None
 
 
 def prune(now: datetime.datetime | None = None) -> int:
-    """Drop the rows older than KEEP_DAYS and return how many went. The first row is the oldest, so a log with nothing
-    to drop costs one line's read. The rest goes to a new file that replaces the log while appends wait."""
+    """Drop the rows older than KEEP_DAYS and return how many went; a row that cannot be dated stays. The first dated
+    row is the oldest, so a log with nothing to drop costs one line's read. One prune runs at a time."""
     now = now or datetime.datetime.now().astimezone()
     path = os.path.realpath(log_path())
     if not os.path.isfile(path):
         return 0
     with open(path, "rb") as f:
-        if not is_old(f.readline(), now):
+        try:
+            import fcntl  # why: native Windows has no fcntl; the log is not trimmed there
+
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except (ImportError, OSError):
             return 0
-    with held_log(path) as (f, locked):
-        if not locked:
+        oldest = next((age for line in f if (age := age_in(line, now)) is not None), 0)
+        if oldest <= KEEP_DAYS * 86400 or not os.path.samestat(os.fstat(f.fileno()), os.stat(path)):
             return 0
         f.seek(0)
         rows = f.read().splitlines(keepends=True)
-        kept = [row for row in rows if not is_old(row, now)]
+        kept = [row for row in rows if (age_in(row, now) or 0) <= KEEP_DAYS * 86400]
         handle, new = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".blocks-")
         try:
             with open(handle, "wb") as out:
@@ -162,6 +140,8 @@ def prune(now: datetime.datetime | None = None) -> int:
         except BaseException:
             os.unlink(new)
             raise
+        if late := f.read():
+            append(path, late)
     return len(rows) - len(kept)
 
 
@@ -206,8 +186,7 @@ def log_block(payload: object, hook: str, rule: Callable[[], str], command: str 
         }
         path = log_path()
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        with held_log(path) as (f, _locked):
-            f.write((json.dumps(line) + "\n").encode())
+        append(path, (json.dumps(line) + "\n").encode())
     except Exception:  # noqa: BLE001 - a broken log must never turn a block into an allow
         return False
     return True

@@ -7,7 +7,8 @@
 # (HART_VENV, default ~/.cache/hart/venv-<version>, from make venv) and python<version> on PATH, <version> read from
 # .python-version; then python3 on PATH, /opt/homebrew/bin/python3 (HART_HOOK_BREW_PYTHON names another path, for
 # the tests), python3.13, python3.12 and python3.11 on PATH, and runs the hook with the first that is 3.11 or newer.
-# With none found a guard (GUARDS) exits 2, which blocks the call; any other hook reports it and exits 0.
+# With none found a guard (GUARDS) exits 2, which blocks the call; any other hook reports it and exits 0. A guard that
+# ends with anything but 0 or 2 (a module it cannot import) also exits 2.
 
 GUARDS="main_guard.py edit_guard.py subagent_guard.py"
 hook=$1
@@ -37,7 +38,18 @@ try() {   # try PYTHON ARG...: runs the hook with PYTHON and ARG... when PYTHON 
     py=$1
     shift
     if command -v "$py" >/dev/null 2>&1 && new_enough "$py"; then
-        exec "$py" "$here/$hook" "$@"
+        case " $GUARDS " in
+        *" $hook "*) ;;
+        *) exec "$py" "$here/$hook" "$@" ;;
+        esac
+        "$py" "$here/$hook" "$@"
+        status=$?
+        if [ "$status" -ne 0 ] && [ "$status" -ne 2 ]; then
+            echo "BLOCKED: $hook failed (exit $status), so every call it checks is blocked. The owner repairs it" \
+                "from a terminal: git restore the file the error names under .claude/hooks" >&2
+            status=2
+        fi
+        exit "$status"
     fi
 }
 
