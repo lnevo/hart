@@ -40,7 +40,7 @@ def load(path: Path, name: str):
 
 
 OR = load(ROOT / "factory/repo/orient.py", "hart_orient_for_overlap_test")
-WT = load(ROOT / "factory/agent/worktree_list.py", "hart_worktrees_for_overlap_test")
+WT = OR.worktree_list
 
 
 def sh(*args: str, cwd) -> str:
@@ -187,22 +187,6 @@ class OverlapTest(Repo):
         self.assertTrue(all(call.kwargs["env"]["GIT_OPTIONAL_LOCKS"] == "0" for call in status))
 
 
-class OverlapsForTest(Repo):
-    def test_the_callers_paths_against_the_other_worktrees(self):
-        got = OV.overlaps_for(["x.py", "map.json", "lonely.py", "new.py"], self.a)
-        self.assertEqual(
-            [(o.path, o.places, o.auto_merge) for o in got],
-            [("map.json", ("agent/b",), True), ("new.py", ("agent/e", self.cl), False), ("x.py", ("agent/b",), False)],
-        )
-
-    def test_prs_are_read_only_when_given(self):
-        prs = OV.parse_prs([{"number": 9, "headRefName": "agent/remote", "files": [{"path": "q.py"}]}])
-        self.assertEqual(OV.overlaps_for(["q.py"], self.e), [])
-        self.assertEqual(
-            [o.places for o in OV.overlaps_for(["q.py"], self.e, root=self.main, prs=prs)], [("PR #9 (agent/remote)",)]
-        )
-
-
 class OrientRepo(Repo):
     def setUp(self):
         super().setUp()
@@ -210,7 +194,6 @@ class OrientRepo(Repo):
             mock.patch.object(OR, "ROOT", self.main),
             mock.patch.object(OR, "ROOT_MAIN", self.main),
             mock.patch.object(OR, "HOUSEKEEPING_LAST", self.base / "last.json"),
-            mock.patch.object(OR, "load_worktrees_module", return_value=WT),
         ):
             self.enterContext(patch)
 

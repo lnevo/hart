@@ -29,7 +29,6 @@ from __future__ import annotations
 
 import argparse
 import functools
-import importlib.util
 import os
 import re
 import subprocess
@@ -40,7 +39,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
 from types import ModuleType
-from typing import TYPE_CHECKING, Any, NamedTuple
+from typing import Any, NamedTuple
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -63,6 +62,7 @@ from decisions import orient_lines as answer_lines  # noqa: E402
 import housekeeping  # noqa: E402
 from housekeeping import failed_steps, main_state  # noqa: E402
 from quiet_log import log_path, quiet_report  # noqa: E402
+import worktree_list  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 PROJECTS = Path("wiki/projects")
@@ -71,8 +71,6 @@ HOUSEKEEPING_LAST = housekeeping.LOG_DIR / housekeeping.LAST
 FETCH_TIMEOUT = 20
 NET_TIMEOUT = 40  # gh, the deploy stamps and the ingest checks (their ssh ConnectTimeout is 10 s per host)
 SHORT_LIMIT = 10  # lines per section in --short, then "and N more"
-if TYPE_CHECKING:
-    from factory.agent.worktree_list import Worktree
 
 
 class OrientError(Exception):
@@ -105,20 +103,7 @@ def _said(f: git_cmd.GitFailure) -> str | BaseException:
 git = functools.partial(git_cmd.git, error=OrientError, say=_said, timeout=GIT_TIMEOUT)
 
 
-def load_worktrees_module() -> ModuleType:
-    path = ROOT / "factory/agent/worktree_list.py"
-    if not path.is_file():
-        raise OrientError(f"{path} is missing; orient reads worktree locks with it")
-    spec = importlib.util.spec_from_file_location("hart_agent_worktree_list", path)
-    if spec is None or spec.loader is None:
-        raise OrientError(f"cannot load {path}")
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module  # its dataclass looks the module up by name
-    spec.loader.exec_module(module)
-    return module
-
-
-def lock_state(wt: ModuleType, tree: Worktree) -> str:
+def lock_state(wt: ModuleType, tree: worktree_list.Worktree) -> str:
     if not tree.locked:
         return ""
     if not wt.LOCK_PID.search(tree.lock_reason):
@@ -333,10 +318,6 @@ def deploy_summary() -> list[str]:
     return [f"deploy status unavailable ({err})"] if code is None else summarize_deploy(out, code, err)
 
 
-def site_deploy_lines() -> list[str]:
-    return list(orient_deploy.site_deploy_lines(run, ROOT_MAIN, short_path))
-
-
 PI_UNPULLED = "tools/hosts/deploy/pi_unpulled.sh"
 MAC_TABLES = "jmri/scripts/pull_tables.sh"
 
@@ -347,19 +328,6 @@ def pi_unpulled() -> tuple[int | None, str, str]:
 
 def mac_tables() -> tuple[int | None, str, str]:
     return run([str(ROOT / MAC_TABLES), "--status"], NET_TIMEOUT)
-
-
-def ingest_base_note() -> str | None:
-    note: str | None = orient_deploy.ingest_base_note(run)
-    return note
-
-
-def ingest_lines(pi: tuple[int | None, str, str], mac: tuple[int | None, str, str]) -> list[str]:
-    return list(orient_deploy.ingest_lines(pi, mac, last_sts_pull()))
-
-
-def last_sts_pull() -> str:
-    return str(orient_deploy.last_sts_pull(ROOT_MAIN))
 
 
 def tree_line(t: Tree, prs: dict[str, int], here: str) -> str:
@@ -386,13 +354,12 @@ def report(short: bool, here: str) -> list[str]:
     """The report's lines. The local parts come first, so a failure to read the worktrees stops the run before any
     network call starts; the full view then asks gh, the hosts and the flag side by side."""
     global ROOT_MAIN
-    wt = load_worktrees_module()
     fetched = None if short else fetch_base()
     with ThreadPoolExecutor(max_workers=1) as side:  # why: the main checkout's git reads run beside the worktrees'
         main_job = side.submit(main_state, ROOT)
-        trees = read_trees(wt)
+        trees = read_trees(worktree_list)
         ROOT_MAIN = Path(trees[0].path)
-        missing = missing_lines(trees, wt) + unread_lines(trees)
+        missing = missing_lines(trees, worktree_list) + unread_lines(trees)
     busy = in_progress(trees)
     net = NO_NETWORK if short else ask_network()
     prs = net.prs
@@ -415,7 +382,7 @@ def report(short: bool, here: str) -> list[str]:
     out += full_lines(overlap, "no open PRs read" if isinstance(prs, str) else f"{len(prs)} open PRs")
     out.append("Last deploys (compared with this checkout):")
     out += ["  " + line for line in net.deploys]
-    out += ["  " + line for line in site_deploy_lines()]
+    out += ["  " + line for line in orient_deploy.site_deploy_lines(run, ROOT_MAIN, short_path)]
     out.append("Waiting to ingest (what a host holds that the repo lacks):")
     out += ["  " + line for line in net.ingest]
     return out
@@ -437,8 +404,8 @@ def ask_network() -> Network:
         pi_job, mac_job = pool.submit(pi_unpulled), pool.submit(mac_tables)
         prs, deploys, flag = prs_job.result(), deploys_job.result(), flag_job.result()
         pi, mac = pi_job.result(), mac_job.result()
-    ingest = ingest_lines(pi, mac)
-    note = ingest_base_note()
+    ingest = orient_deploy.ingest_lines(pi, mac, orient_deploy.last_sts_pull(ROOT_MAIN))
+    note = orient_deploy.ingest_base_note(run)
     ingest += [note] if note else []
     return Network(prs, deploys, flag, ingest)
 

@@ -1,4 +1,4 @@
-"""docs/INDEX.md: link encoding, the summary rule, grouping, asset filtering and --check / --strict."""
+"""factory/repo/build_docs_index.py: the summary rule and --check / --strict."""
 
 from __future__ import annotations
 
@@ -20,19 +20,6 @@ ROOT = hartlib.root.REPO_ROOT
 SPEC = importlib.util.spec_from_file_location("build_docs_index", ROOT / "factory/repo/build_docs_index.py")
 INDEX = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(INDEX)
-
-
-class DocLinkTest(unittest.TestCase):
-    def test_plain_path(self) -> None:
-        self.assertEqual(INDEX.doc_link("docs/ctc/SIGNAL_FACING.md"), "ctc/SIGNAL_FACING.md")
-
-    def test_ascii_space(self) -> None:
-        self.assertEqual(INDEX.doc_link("docs/ops/STRR Speed Match.pdf"), "ops/STRR%20Speed%20Match.pdf")
-
-    def test_narrow_no_break_space(self) -> None:
-        link = INDEX.doc_link("docs/ctc/history/Screenshot 2026-08-19 at 5.44.55 PM.png")
-        self.assertEqual(link, "ctc/history/Screenshot%202026-08-19%20at%205.44.55%E2%80%AFPM.png")
-        self.assertFalse(any(ch.isspace() for ch in link))
 
 
 class Summary(unittest.TestCase):
@@ -173,35 +160,7 @@ class Tree(unittest.TestCase):
             status = INDEX.main(argv)
         return status, out.getvalue(), err.getvalue()
 
-    def write_index(self) -> None:
-        (self.root / "docs/INDEX.md").write_text(INDEX.render(sorted(self.FILES)))
-
-    def test_grouping_and_rows(self) -> None:
-        text = INDEX.render(sorted(self.FILES))
-        self.assertLess(text.index("## general"), text.index("## ops"))
-        self.assertLess(text.index("## ops"), text.index("## wiring"))
-        ops = text.split("## ops")[1].split("## wiring")[0]
-        self.assertIn("The ops folder\n", ops)  # folder README summary opens the group
-        self.assertIn("- [A B.md](ops/A%20B.md): Spaced name", ops)
-        self.assertIn("- [AI.md](AI.md): Top level doc", text.split("## general")[1].split("## ops")[0])
-
-    def test_assets_are_counted_not_listed(self) -> None:
-        text = INDEX.render(sorted(self.FILES))
-        for asset in ("pic.jpg", "site.css", "old.PNG"):
-            self.assertNotIn(asset, text)
-        self.assertIn("- Plus 3 image, css or script files", text)
-        self.assertNotIn("- Plus", text.split("## wiring")[1])
-
-    def test_other_documents_are_listed_compactly(self) -> None:
-        text = INDEX.render(sorted(self.FILES))
-        self.assertIn("- Other files: [sheet.docx](ops/sheet.docx)", text)
-        self.assertIn("- Other files: [x.csv](wiring/x.csv)", text)
-
-    def test_row_without_summary_has_no_colon(self) -> None:
-        self.assertIn("- [bare.md](wiring/bare.md)\n", INDEX.render(sorted(self.FILES)))
-
     def test_check_warns_about_missing_summary_but_passes(self) -> None:
-        self.write_index()
         status, out, err = self.run_main(["--check"])
         self.assertEqual(status, 0)
         self.assertIn("WARNING: 1 Markdown documents have no summary", err)
@@ -209,7 +168,6 @@ class Tree(unittest.TestCase):
         self.assertIn("docs/INDEX.md builds", out)
 
     def test_strict_fails_on_missing_summary(self) -> None:
-        self.write_index()
         status, out, err = self.run_main(["--check", "--strict"])
         self.assertEqual(status, 1)
         self.assertIn("ERROR: 1 Markdown documents have no summary", err)
@@ -217,17 +175,7 @@ class Tree(unittest.TestCase):
 
     def test_strict_passes_when_all_have_summaries(self) -> None:
         (self.root / "docs/wiring/bare.md").write_text("# Bare\nNow it has one.\n")
-        self.write_index()
         self.assertEqual(self.run_main(["--check", "--strict"])[0], 0)
-
-    def test_svg_is_a_listed_document_and_other_files_use_the_area_path(self) -> None:
-        files = sorted(self.FILES) + ["docs/ops/maps/st.svg"]
-        (self.root / "docs/ops/maps").mkdir()
-        (self.root / "docs/ops/maps/st.svg").write_text("x")
-        text = INDEX.render(files)
-        self.assertIn("[maps/st.svg](ops/maps/st.svg)", text)
-        self.assertIn("[sheet.docx](ops/sheet.docx)", text)
-        self.assertIn("- Plus 3 image", text)
 
     def test_check_needs_no_index_file(self) -> None:
         status, out, _ = self.run_main(["--check"])

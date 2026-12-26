@@ -24,6 +24,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("factory/audit/tests")
 from orient_case import OR, ROOT, load, page  # noqa: E402
 from host_case import fake_worktrees  # noqa: E402
+import orient_deploy as OD  # noqa: E402
 import orient_pages as PAGES  # noqa: E402  # why: on the path once orient_case has loaded orient.py
 
 HOOK = load(ROOT / ".claude/hooks/worktree_sweep.py", "hart_sweep_hook_for_orient_test")
@@ -162,7 +163,8 @@ class IngestTest(unittest.TestCase):
 
     def lines(self, pi=OK, mac=(0, "nothing\n", "")):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"STS_PI_COPY": tmp}):
-            return dict(line.split(": ", 1) for line in OR.ingest_lines(pi, mac))
+            sts = OD.last_sts_pull(OR.ROOT_MAIN)
+            return dict(line.split(": ", 1) for line in OD.ingest_lines(pi, mac, sts))
 
     def test_nothing_waiting(self):
         got = self.lines()
@@ -233,16 +235,15 @@ class IngestTest(unittest.TestCase):
                 "sts_db3_20261126-000000.sql.gz.part",
             ):
                 (Path(tmp) / "db" / name).write_text("")
-            self.assertEqual(OR.last_sts_pull(), "last dump 2026-11-25 10:27")
+            self.assertEqual(OD.last_sts_pull(OR.ROOT_MAIN), "last dump 2026-11-25 10:27")
 
     def test_a_checkout_unlike_origin_main_says_so(self):
-        with mock.patch.object(OR, "run", return_value=(0, "", "")):
-            self.assertIsNone(OR.ingest_base_note())
-        with mock.patch.object(OR, "run", return_value=(1, "", "")) as run:
-            self.assertIn("differ from origin/main; merge it in", OR.ingest_base_note())
+        self.assertIsNone(OD.ingest_base_note(mock.Mock(return_value=(0, "", ""))))
+        run = mock.Mock(return_value=(1, "", ""))
+        self.assertIn("differ from origin/main; merge it in", OD.ingest_base_note(run))
         self.assertEqual(run.call_args[0][0][:4], ["git", "diff", "--quiet", "origin/main"])
-        with mock.patch.object(OR, "run", return_value=(128, "", "fatal: bad revision\n")):
-            self.assertIn("cannot tell whether it matches origin/main (fatal: bad revision)", OR.ingest_base_note())
+        bad = mock.Mock(return_value=(128, "", "fatal: bad revision\n"))
+        self.assertIn("cannot tell whether it matches origin/main (fatal: bad revision)", OD.ingest_base_note(bad))
 
     def test_the_checks_are_the_reused_read_only_ones(self):
         calls = []
@@ -270,8 +271,8 @@ class SiteDeployTest(unittest.TestCase):
             root = Path(tmp)
             if record is not None:
                 (root / ".deploy-manifest.json").write_text(json.dumps(record), encoding="utf-8")
-            with mock.patch.object(OR, "ROOT_MAIN", root), mock.patch.object(OR, "run", side_effect=list(git_results)):
-                return OR.site_deploy_lines()
+            with mock.patch.object(OR, "ROOT_MAIN", root):
+                return OD.site_deploy_lines(mock.Mock(side_effect=list(git_results)), root, OR.short_path)
 
     def test_no_record_and_counts_only(self):
         self.assertEqual(self.lines(None), ["website: no deploy record"])
