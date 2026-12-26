@@ -395,7 +395,7 @@ def deploy_problem(head: str, args: list[str], assigned: Mapping[str, str]) -> s
 def speedmatch_call(head: str, args: list[str], assigned: Mapping[str, str]) -> tuple[str, list[str]]:
     """(program, its words) with `python3 [opts] [-m] speedmatch...` and `make speedmatch ARGS=...` read as
     speedmatch.py, which runs drop_job.sh itself; any other command comes back as it is."""
-    if re.fullmatch(r"python[\d.]*", head):
+    if re.fullmatch(r"(hart-)?python[\d.]*", head):
         while args and args[0].startswith("-") and args[0] not in ("-c", "-m", "-"):
             # -W and -X take the next word as their value unless it is joined (-Wignore)
             args = args[2:] if args[0] in ("-W", "-X") else args[1:]
@@ -578,6 +578,9 @@ def private_name_problem(words: Sequence[str], text: str, cwd: str) -> str | Non
     return None
 
 
+GIT_VALUES = set("-c --git-dir --work-tree --namespace --config-env --attr-source --shallow-file".split())
+
+
 def git_call(words: Sequence[str]) -> tuple[str | None, str, list[str]] | None:
     """Return (extra -C dir, subcommand, args after it), or None for anything but git."""
     if not words or shell_parse.base(words[0]) != "git":
@@ -587,7 +590,7 @@ def git_call(words: Sequence[str]) -> tuple[str | None, str, list[str]] | None:
         if words[i] == "-C" and i + 1 < len(words):
             where = os.path.join(where or "", os.path.expanduser(words[i + 1]))
             i += 2
-        elif words[i] == "-c":
+        elif words[i] in GIT_VALUES:
             i += 2
         else:
             i += 1

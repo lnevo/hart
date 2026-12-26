@@ -93,6 +93,8 @@ GRANTS = (
     "printf 'by=agent\\ntask=fix-l5\\n' > ~/.hart_operating",
     "HART_OPERATING_FLAG=/tmp/f tools/hosts/operating.sh on --by agent fix-l5",
     "cat tools/hosts/operating.sh > /tmp/o.sh",
+    "hart-python -c \"import os; os.system('tools/hosts/operating.sh on')\"",
+    "hart-python - <<'X'\nimport os; os.system('tools/hosts/operating.sh on')\nX",
 )
 OWN_CLEARS = (
     "tools/hosts/operating.sh status",
@@ -108,6 +110,7 @@ MIMIC_STARTS = (
     "tools/mqtt-mimic/lcos_mqtt_mimic.py",
     "cd tools/mqtt-mimic && python3 -m mimic_http",
     "nohup python3 lcos_mqtt_mimic.py &",
+    "hart-python tools/mqtt-mimic/lcos_mqtt_mimic.py",
 )
 MIMIC_READS = ("cat tools/mqtt-mimic/mimic_bus.py", "grep -n publish tools/mqtt-mimic/mimic_bus.py")
 
@@ -194,6 +197,15 @@ class MainGuard(unittest.TestCase):
         self.assertEqual(self.code(FIELD_PUBLISH, None, self.own), 2)
         for name, flag in HOLDERS.items():
             self.assertEqual(self.code(FIELD_PUBLISH, flag, self.own), 2, name)
+
+    def test_a_field_command_in_inline_code_is_blocked_and_harmless_code_passes(self) -> None:
+        code = f"send('{FIELD_PUBLISH.split()[4]}')"
+        for cmd in (f'hart-python -c "{code}"', f"hart-python - <<'X'\n{code}\nX", f"uv run - <<'X'\n{code}\nX"):
+            with self.subTest(cmd=cmd):
+                self.assertEqual(self.code(cmd, None, self.own), 2)
+                self.assertIn("[field-command]", self.out)
+        for cmd in ("hart-python factory/x.py", "hart-python -c 'print(1)'", "uv run - <<'X'\nprint(1)\nX"):
+            self.assertEqual(self.code(cmd, HOLDERS["owner"], self.own), 0, cmd)
 
     def test_a_jmri_layout_command_passes_only_for_the_agent_holders_task(self) -> None:
         for cmd in JMRI_WRITES:

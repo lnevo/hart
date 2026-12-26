@@ -226,6 +226,7 @@ class OperatingFlag(unittest.TestCase):
             "python3 -X dev -W ignore -u jmri/layouts/hart/scripts/speedmatch/speedmatch.py drop /tmp/j.py",
             "python3 -Wignore jmri/layouts/hart/scripts/speedmatch/speedmatch.py drop /tmp/j.py",
             "cd jmri/layouts/hart/scripts/speedmatch && python3 -m speedmatch pom p.json --send",
+            "hart-python jmri/layouts/hart/scripts/speedmatch/speedmatch.py pom p.json --send",
             'make speedmatch ARGS="pom p.json --apply --consists-broken --send"',
             "make speedmatch ARGS='drop /tmp/job.py'",
         )

@@ -169,6 +169,20 @@ class Commands(MainCheckout):
             f"pushd {self.main} && git checkout other",
         )
 
+    def test_a_git_option_and_its_value_come_before_the_subcommand(self) -> None:
+        acts = {
+            "stage-everything": "add -A",
+            "push-to-main": "push origin main",
+            "main-checkout": "commit -m x",
+        }
+        options = "--git-dir --work-tree --namespace --config-env --attr-source --shallow-file"
+        for option in options.split():
+            for rule, act in acts.items():
+                with self.subTest(option=option, act=act), mock_env(CLAUDE_CODE_REMOTE=""):
+                    done = run(MAIN_GUARD, f"git {option} v {act}", self.main)
+                    self.assertIn(f"BLOCKED [{rule}]", done.stderr)
+            self.assert_commands(0, self.main, f"git {option}", f"git {option} v status")
+
     def test_staying_on_main_and_restoring_files_pass(self) -> None:
         self.assert_commands(
             0,

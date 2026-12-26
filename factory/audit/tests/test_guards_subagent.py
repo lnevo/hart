@@ -322,6 +322,8 @@ class SubagentGuard(unittest.TestCase):
             "gh pr comment 5 --body x",
             "python3 - <<'X'\nprint('git push is only text here')\nX",
             "python3 -c 'import json; print(1)'",
+            "hart-python -c 'print(1)'",
+            "hart-python factory/x.py",
         ):
             with self.subTest(command=command):
                 self.assertEqual(problem(command), "")
@@ -330,6 +332,9 @@ class SubagentGuard(unittest.TestCase):
         for command in (
             "python3 -c \"import subprocess; subprocess.run(['ssh', 'pi', 'reboot'])\"",
             "python3 - <<'X'\nimport paho.mqtt.client\nX",
+            "hart-python -c 'import paho.mqtt.client'",
+            "hart-python - <<'X'\nimport paho.mqtt.client\nX",
+            "uv run - <<'X'\nimport paho.mqtt.client\nX",
             "node -e \"require('child_process').exec('scp a pi:b')\"",
             "perl -e 'system(\"tools/hosts/pi_quit_panelpro.sh\")'",
         ):

@@ -120,7 +120,7 @@ Rows are in execution order.
 | W9b | API hold from real spend; Grok meter fixed; Codex launch path | Running: the API hold and `make codex-review` done; the Grok meter is on trial as a login job (D1226-6bcb) | #3273, #3307 | Cloud Engineer 2, then tool-fixer |
 | W10a | Each section of the factory code read for what can be simpler or used twice (read-only); every section is read again after wave 9 | Running, four first reads done; every section is read again after wave 9 | | crew, Cloud Engineers |
 | W10b | One check over all sections for code and methods they can share (read-only), including what both page sets can share | Queued | | repo-auditor |
-| W10c | Fix lanes from the checked findings of W10a and W10b, one PR per section | Running: W10c-2 done (`make land` and forks' PRs); W10c-1 dropped; the rest waits for W10a and W10b | #3313 | by section |
+| W10c | Fix lanes from the checked findings of W10a and W10b, one PR per section | Running: W10c-2 done (`make land` and forks' PRs); W10c-3, the command guards; W10c-1 dropped; the rest waits for W10a and W10b | #3313 | by section |
 | W10d | What belongs in housekeeping moves into W4d's named jobs | Running: W10d-1 and W10d-2 done, the rest is queued | | tool-fixer |
 | W10d-1 | Housekeeping deletes a held worktree 30 days after it was moved (high review) | Done | #3328 | process-engineer |
 | W10d-2 | `make codex-review` keeps a report given as Codex's last message; `make answer-status` shows a decision recorded in chat | Done | #3330 | Cloud Engineer 2 |
@@ -528,6 +528,11 @@ Ordered by the owner on 2026-12-26.
 - For W10c, found on 2026-12-26: two small fixes, in `age_prune.py` and `progress_keep.py`. They were W10c-1, which is dropped: `progress_keep.py` goes with W4b-2, and `age_prune.py` waits for a later W10c lane on `factory/agent/`.
 - For W10d, found on 2026-12-26: old notes and drafts in `.claude/progress`, old folders in `~/.cache/hart/codex-jobs` and old review worktrees in the Mac's temporary folder have no cleaner.
 - For W10c, found on 2026-12-26: `make land` does not run `py_guard`, the check for the right Python, though the `Makefile` says it does.
+- For W10c, left by W10c-3 on 2026-12-26: points 6, 7 and 8 of its review and the known limits it lists. The detail is in the lead's private notes. Each fix takes a high review. The order (D1226-58cc):
+  1. Point 8 and the known limits that touch the layout-command guard. If W10c is more than a day away, these become a small lane of their own.
+  2. Point 6.
+  3. The other known limits.
+  4. Point 7, which is too strict and does no harm.
 - W10e: the list under [Close-out](#close-out).
 - W10f (#3320, done): schematic tests that fail in some shuffled orders.
 
