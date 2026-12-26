@@ -20,10 +20,9 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 from hartlib.core import paths  # noqa: E402
-from hartlib.core.paths import land_dir  # noqa: E402
 from build_times_tests import TEST_CAP, TEST_DAYS, tests_summary  # noqa: E402,F401
 from build_times_util import detail, iso, number, parse, seconds_between  # noqa: E402
-from build_times_waits import earlier, floor_day, scrub, station_steps, wait_points  # noqa: E402
+from build_times_waits import earlier, floor_day, land_dir, scrub, station_steps, wait_points  # noqa: E402
 from build_times_phases import LABELS as PHASE_LABELS, land_total_series, phase_series  # noqa: E402
 import build_times_steps as steps_ci  # noqa: E402
 import build_times_golden as golden_steps  # noqa: E402

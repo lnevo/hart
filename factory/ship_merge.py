@@ -12,7 +12,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(p / "tools/hartlib/src") for p in HERE.parents if (p / "tools/hartlib/src").is_dir()][:1]
 sys.path.insert(0, str(HERE))
-from hartlib.core.paths import land_dir, main_checkout  # noqa: E402
+from hartlib.core.paths import main_checkout  # noqa: E402
 from ship_base import PY, ShipError, gh, git, job_line, paths, run, say  # noqa: E402
 import ship_rows  # noqa: E402
 import ship_tidy  # noqa: E402
@@ -39,6 +39,10 @@ FEED_SCRIPT = "www/scripts/build_times_feed.py"
 SITE_SCRIPT = "www/scripts/deploy_hartrailroad.sh"
 LOCK_HELD = 3
 POLL, MERGE_WAIT, REGISTER_WAIT, RUN_WAIT = 15, 3600, 600, 3600
+
+
+def land_dir() -> Path:
+    return Path(os.environ.get("HART_LAND_LOGS") or Path.home() / ".cache/hart/land")
 
 
 def note(number: int, text: str, stamp: bool = False) -> None:

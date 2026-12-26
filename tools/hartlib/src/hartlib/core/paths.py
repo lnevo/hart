@@ -43,11 +43,6 @@ def timings_log(root: Path | None = None) -> Path:
     return main_checkout(root) / ".cache" / "hart" / "step-timings.tsv"
 
 
-def land_dir() -> Path:
-    """Where make land keeps a PR's .log and .result: ``HART_LAND_LOGS``, else ~/.cache/hart/land."""
-    return Path(os.environ.get("HART_LAND_LOGS") or Path.home() / ".cache/hart/land")
-
-
 def rel(path: Path | str, root: Path | None = None) -> str:
     """``path`` relative to the checkout (or ``root``) for messages; absolute when outside it."""
     p = Path(path)

@@ -47,9 +47,10 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
-from hartlib.core.paths import land_dir, main_checkout  # noqa: E402
+from hartlib.core.paths import main_checkout  # noqa: E402
 
 hartlib.root.use("factory/agent")
+from pr_owner import land_dir  # noqa: E402
 from worktrees import GitCommandError, Worktree, lock_held, submodule_repos, worktrees  # noqa: E402
 from worktree_busy import is_agent_lock  # noqa: E402
 

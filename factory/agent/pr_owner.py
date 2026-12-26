@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 import os
 import subprocess
-import sys
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass, replace
@@ -13,12 +12,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-sys.path[:0] = [
-    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
-][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-from hartlib.core.paths import land_dir  # noqa: E402
-
 OWNERS_ENV = "HART_PR_OWNERS_DIR"
+LAND_ENV = "HART_LAND_LOGS"  # why: ship_merge.land_dir(): <N>.log and <N>.result of make land
 OPEN_FILE = "open.json"
 LOG_FRESH = (
     7200  # why: make highball-wait gives up after 1 h on the checks and 1 h on the merge, and writes the log as it goes
@@ -50,6 +45,10 @@ class PrState:
 
 def owners_dir() -> Path:
     return Path(os.environ.get(OWNERS_ENV) or Path.home() / ".cache" / "hart" / "pr-owners")
+
+
+def land_dir() -> Path:
+    return Path(os.environ.get(LAND_ENV) or Path.home() / ".cache" / "hart" / "land")
 
 
 def now() -> datetime:

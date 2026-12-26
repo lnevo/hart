@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import time
 from datetime import UTC, datetime
@@ -20,6 +21,10 @@ VIA_STATION = {"static": "static", "ready": "checks"}
 # why: merge-main sits in the merge step, in no station; its own series is ready-merge-main (build_times_phases.py)
 READY_STEP_STATION = {"changed-tests": "unit", "repeat-red": "unit", "golden": "unit", "merge-main": ""}
 VIA_COL = 7
+
+
+def land_dir() -> Path:
+    return Path(os.environ.get("HART_LAND_LOGS") or Path.home() / ".cache/hart/land")
 
 
 def land_runs(folder: Path) -> list[list]:
