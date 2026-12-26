@@ -17,31 +17,10 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("factory/pipeline", root=hartlib.root.find_root(__file__))
 import timing_rows  # noqa: E402
 
-# why: the row is the one make ready and make panels write (timing_rows.record): wall seconds, ok or failed, mode
-# why: (static_mode), then the CPU seconds of the command and what it ran; the command's exit code is passed on
+# why: the row is the one make ready and make panels write (timing_rows.write_row): wall seconds, ok or failed, mode,
+# why: then the CPU seconds of the command and what it ran; the command's exit code is passed on
 USAGE = "usage: timed_run.py RUNNER STEP -- COMMAND [ARGS...]"
-
-
-def static_mode() -> str:
-    # why: no check of make static keeps a scan cache any more, so a static run is always logged warm
-    return "warm"
-
-
-def add_row(runner: str, step: str, took: timing_rows.Took, result: str, mode: str) -> None:
-    # why: the line timing_rows.record writes, with the mode column filled; a log that is off or unwritable is left alone
-    log = timing_rows.store()
-    if log is None:
-        return
-    stamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-    try:
-        log.parent.mkdir(parents=True, exist_ok=True)
-        with log.open("a", encoding="utf-8") as out:
-            out.write(
-                f"{stamp}\t{runner}\t{timing_rows.slug(step)}\t{took.seconds:.0f}\t{result}\t{mode}\t{Path.cwd().name}"
-                f"{timing_rows.extras(runner, step, cpu=took.cpu)}\n"
-            )
-    except OSError:
-        return
+MODE = "warm"  # why: no check of make static keeps a scan cache any more, so a static run is always logged warm
 
 
 def main(argv: list[str]) -> int:
@@ -49,16 +28,12 @@ def main(argv: list[str]) -> int:
         print(USAGE, file=sys.stderr)
         return 2
     runner, step, command = argv[0], argv[1], argv[3:]
-    mode, began, cpu0 = static_mode(), time.monotonic(), timing_rows.children_cpu()
+    began, cpu0 = time.monotonic(), timing_rows.children_cpu()
     # why: check.sh labels its step rows with this run's mode; make static never writes the cache it would read
-    code = subprocess.run(command, check=False, env={**os.environ, "HART_RUN_MODE": mode}).returncode
-    add_row(
-        runner,
-        step,
-        timing_rows.Took(time.monotonic() - began, timing_rows.cpu_since(cpu0)),
-        "failed" if code else "ok",
-        mode,
-    )
+    code = subprocess.run(command, check=False, env={**os.environ, "HART_RUN_MODE": MODE}).returncode
+    took = timing_rows.Took(time.monotonic() - began, timing_rows.cpu_since(cpu0))
+    timing_rows.note(step, MODE, runner=runner)
+    timing_rows.write_row(runner, step, took, "failed" if code else "ok")
     return code
 
 
