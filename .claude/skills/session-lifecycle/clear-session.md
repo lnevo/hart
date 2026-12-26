@@ -10,7 +10,7 @@ The waiter types nothing, logs why and leaves the session alone when:
 - the session does not go idle within 2 minutes (the turn went on after `make clear-self`, so the handover is out of date);
 - the session ran a tool call after `make clear-self` (the marker is spent; the handover misses that work);
 - the session goes idle and then busy again (a new prompt or message came);
-- a check still fails 20 seconds after the session went idle (an open shell, Monitor or land job, a used or changed marker, or text on the input line);
+- a check still fails 20 seconds after the session went idle (an open shell, Monitor or `make land-wait`, a used or changed marker, or text on the input line);
 - another clear runs.
 
 Its log is `~/.cache/hart/clear/<pid>-self.log`. After a refusal the session runs `make clear-self` again at its next quiet point. `DRY=1` writes the marker and starts no waiter.
