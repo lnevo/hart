@@ -16,7 +16,7 @@ import hartlib.root
 
 hartlib.root.use("factory/audit", "factory/agent", "factory/status")
 
-import cards_frozen  # noqa: E402
+import cards_read  # noqa: E402
 import check_ruff  # noqa: E402
 import lint_ratchet  # noqa: E402
 import python_scope  # noqa: E402
@@ -252,7 +252,7 @@ def code_card(meas: Mapping[str, Mapping[str, Any]], rubric: Mapping[str, Any]) 
     if not total:
         raise MeasureError("no file to grade")
     value = sum(grades[p] * lines[p] for p in grades) / total
-    a_minus, b_minus = (cards_frozen.CUTOFFS[4][cards_frozen.LETTERS.index(g)] for g in ("A-", "B-"))
+    a_minus, b_minus = (cards_read.CUTOFFS[4][cards_read.LETTERS.index(g)] for g in ("A-", "B-"))
     return {
         "grade_point": round(value, 3),
         "measurements": {

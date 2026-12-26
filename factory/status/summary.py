@@ -7,7 +7,7 @@ import re
 from datetime import datetime
 from typing import Any, Literal, TypedDict
 
-import cards_frozen
+import cards_read
 import work_check
 
 SCHEMA = 1
@@ -37,6 +37,8 @@ class Card(TypedDict):
     scale: int
     trend: Trend
     before: str
+    date: str
+    mark: str
 
 
 class Question(TypedDict):
@@ -140,33 +142,31 @@ def main_state(main: dict[str, Any] | None) -> dict[str, Any]:
     }
 
 
-def card_now(cat: dict[str, Any]) -> dict[str, Any]:
-    last = (cat.get("scores") or [{}])[-1]
-    return {"value": last.get("value"), "date": last.get("date", ""), "measured": False}
-
-
 def card_grades(scores: dict[str, Any] | None) -> list[Card]:
     out: list[Card] = []
     for cat in (scores or {}).get("categories", []):
         s, scale = cat.get("scores") or [], cat.get("scale")
-        if not s or scale not in cards_frozen.CUTOFFS:
+        if not s or scale not in cards_read.CUTOFFS or "current" not in cat:
             continue
-        head = card_now(cat)
+        head = cat["current"]
         now = head["value"]
         # why: a change is counted over at least a day, so a second score the same day is not a trend of its own
-        earlier = [x["value"] for x in s if x.get("date", "") < head["date"]]
-        before = earlier[-1] if earlier else None
+        earlier = [x for x in s if x.get("date", "") < head["date"]]
+        # why: a change is never worked out between two lines; the first point of a new one is "first"
+        before = earlier[-1]["value"] if earlier and earlier[-1]["line"] == head["line"] else None
         d = 0.0 if before is None else round(now - before, 3)
         trend: Trend = "first" if before is None else "up" if d > 0 else "down" if d < 0 else "flat"
         out.append(
             Card(
                 id=cat["id"],
                 title=cat["title"],
-                letter=cards_frozen.letter(now, scale),
+                letter=cards_read.letter(now, scale),
                 value=now,
                 scale=scale,
                 trend=trend,
-                before="" if before is None else cards_frozen.letter(before, scale),
+                before="" if before is None else cards_read.letter(before, scale),
+                date=head["date"],
+                mark=head["mark"],
             )
         )
     return out

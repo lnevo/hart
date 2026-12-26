@@ -2119,6 +2119,13 @@ function hartPaintLetters(got) {
     if (!card) { put("Missing card " + id, true); return; }
     const letter = hartLetter(card);
     put(letter || "Missing letter", !letter);
+    // The date of the score goes under the name: the letter sits in a round stamp with no room for it.
+    const name = node.previousElementSibling;
+    if (!name || !card.date) return;
+    let note = name.querySelector("small");
+    if (!note) { note = document.createElement("small"); name.append(" ", note); }
+    const day = new Date(card.date + "T12:00:00-05:00").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/New_York" });
+    note.textContent = card.mark ? day + " · " + card.mark : day;
   });
 }
 

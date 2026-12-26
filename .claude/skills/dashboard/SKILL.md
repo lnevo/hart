@@ -26,7 +26,7 @@ The log helper, the build from origin/main, the minute cron deploy, the `gh` log
 
 ## Report cards
 
-Four cards are scored nightly on the Mac; the portal still shows the old scores: [`report-cards.md`](report-cards.md). Every score shows as a letter with + or -, the number beside it (owner, 2026-11-28). The portal's Home and Work pages read `docs/report-cards/scores.json` from origin/main.
+Four cards are scored nightly on the Mac: [`report-cards.md`](report-cards.md). Every score shows as a letter with + or -, the number beside it (owner, 2026-11-28). The portal shows `docs/report-cards/scores.json` from origin/main and then the nightly results.
 
 ## When the page is wrong or stale
 

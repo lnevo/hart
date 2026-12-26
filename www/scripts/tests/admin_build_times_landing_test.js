@@ -1,0 +1,91 @@
+// The Merge stop: BT.landing() and the Engineering page's own script, on a made-up feed (run: node admin_build_times_landing_test.js).
+const assert = require("assert");
+const fs = require("fs");
+const path = require("path");
+const vm = require("vm");
+
+const ADMIN = path.join(__dirname, "..", "..", "admin");
+const SCRIPT = fs.readFileSync(path.join(ADMIN, "eng", "index.html"), "utf8")
+  .split("<script>").map(s => s.split("</script>")[0]).find(s => s.includes("const BT = window.HartBuildTimes"));
+const KEYS = ["before_push", "push", "plan", "schematic_warm", "wait", "group", "docs", "gate", "merge"];
+const split = (secs, extra) => Object.assign(Object.fromEntries(KEYS.map((k, i) => [k, secs[i]])), extra);
+const at = h => new Date(Date.now() - h * 3600000).toISOString();
+const LANDINGS = [
+  [at(30), 900, 1, split([100, 5, 20, 0, 30, 400, 0, 25, 320], { main: 200, main_tag: "ran" })],
+  [at(20), 600, 2, split([50, 5, 20, 0, 30, 300, 0, 25, 170], { main: 100, main_tag: "reused" })],
+  [at(10), 1500, 3, split([700, 5, 20, 0, 30, 400, 0, 25, 320])],
+  [at(5), 2000, 4, split([1200, 5, 20, 0, 30, 400, 0, 25, 320])],
+  [at(24 * 9), 9999, 5, split([9999, 0, 0, 0, 0, 0, 0, 0, 0])]
+];
+
+/* Any element: takes every write and answers every read with something harmless. */
+function element() {
+  const own = { innerHTML: "", textContent: "", value: "", options: [], dataset: {}, style: { setProperty() {} }, classList: { add() {}, remove() {}, toggle() {} },
+    parentElement: { clientWidth: 1000 }, on: {}, addEventListener(type, fn) { own.on[type] = fn; }, setAttribute() {}, getAttribute: () => null, querySelectorAll: () => [], querySelector: () => null, prepend() {}, appendChild() {} };
+  return own;
+}
+
+/* late: the feed arrives this many ms after change-trace.json. */
+async function page(series, late) {
+  const els = new Map();
+  const byId = id => els.get(id) || els.set(id, element()).get(id);
+  const feed = { built: at(0), events: [], series };
+  const trace = { changes: [{}] };
+  const ctx = {
+    console, ResizeObserver: class { observe() {} }, window: { addEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {} }) },
+    document: { getElementById: byId, querySelectorAll: () => [], querySelector: () => null, createElement: element, addEventListener() {} },
+    fetch: url => new Promise(r => setTimeout(r, late && url.includes("build-times") ? late : 0)).then(() => ({ ok: true, json: () => Promise.resolve(url.includes("build-times") ? feed : url.includes("change-trace") ? trace : {}) }))
+  };
+  ctx.window.window = ctx.window;
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(ADMIN, "build-times.js"), "utf8"), ctx);
+  vm.runInContext(SCRIPT, ctx);
+  await ctx.window.HartBuildTimes.ready;
+  await new Promise(r => setTimeout(r, 20));
+  const run = code => vm.runInContext(code, ctx);
+  return { BT: ctx.window.HartBuildTimes, run, el: byId, html: id => byId(id).innerHTML };
+}
+
+(async () => {
+  const p = await page([{ id: "landing", source: "CI", points: LANDINGS }]);
+  const x = p.BT.landing();
+  /* Four in the last 7 days; the lower of the two middle ones, and its own parts add up to it. */
+  assert.deepStrictEqual([x.n, x.median, x.pr], [4, 900, 1]);
+  assert.strictEqual(x.parts.reduce((t, q) => t + q.secs, 0), 900);
+  p.run('selectStage("land")');
+  assert.ok(p.html("trace-head").includes("15:00") && p.html("trace-head").includes("median of 4 landings, last 7 days"));
+  assert.ok(p.html("trace-head").includes("waiting for a review is inside the total"));
+  const chart = p.html("trace-chart");
+  ["Before the last push", "Wait for machines", "Slowest test group", "Merge after green", "Docs job · did not run", "not counted"].forEach(w => assert.ok(chart.includes(w), w));
+
+  /* A missing part and a missing main run say so and carry no 0. */
+  const holed = split([50, 5, 20, 0, 30, 300, 0, 25, 170]);
+  delete holed.gate;
+  const h = await page([{ id: "landing", source: "CI", points: [[at(1), 600, 7, holed]] }]);
+  assert.strictEqual(h.BT.landing().parts.find(q => q.key === "gate").secs, null);
+  const rows = h.run("landingZoom().rows");
+  const gate = rows.find(r => r.key === "landing-gate"), main = rows.find(r => r.key === "landing-main");
+  assert.deepStrictEqual([gate.l, gate.note, main.l, main.note], [null, "missing", null, "missing"]);
+  assert.ok(h.run("landingZoom().note").includes("1 part is missing"));
+
+  /* An older feed with no landing series still draws the page, and the frozen land rows are not read. */
+  const old = await page([{ id: "land-merged-tree", source: "local log", points: [[at(1), 77, "ran"]] }, { id: "ready-checks", source: "local log", points: [[at(1), 14]] }]);
+  assert.strictEqual(old.BT.landing(), null);
+  assert.ok(old.html("station-strip").includes("no landings in the last 7 days"));
+  assert.ok(old.html("trace-head").includes("no landings in the last 7 days"));
+  assert.ok(old.html("trace-chart").includes("Merge"));
+  assert.ok(!old.html("trace-chart").includes("1:17"));
+  old.run('selectStage("land")');
+  assert.ok(old.html("trace-chart").includes("no landings"));
+
+  /* A feed that arrives after change-trace.json: the chart is drawn again with its figures. */
+  const slow = await page([{ id: "landing", source: "CI", points: LANDINGS }], 5);
+  assert.ok(slow.html("station-strip").includes("15:00") && slow.html("trace-chart").includes("15:00"), "chart drawn before the feed");
+
+  /* A platform change with a close-up open draws the close-up again. */
+  slow.run('selectStage("land")');
+  slow.el("trace-chart").innerHTML = "old bars";
+  slow.el("platform-select").on.change({ target: { value: "mac" } });
+  assert.ok(slow.html("trace-chart").includes("no landings"), "close-up keeps old bars");
+  console.log("ok");
+})().catch(e => { console.error(e); process.exit(1); });
