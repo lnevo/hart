@@ -272,7 +272,8 @@ chmod -R u+rwX,go+rX,go-w "$DIST"
 SHIPPING=1
 deploy_phase rsync
 # status/ is the status portal (ADR-040 amendment of 2026-11-30), deployed by --portal from its own build: the site's --delete leaves it alone.
-"$RSYNC" -az --delete --filter='P /status/' "$DIST/" "$DEST"
+# The build-times feed is gitignored (prepare_site.py copies the newest one in); a build that has none keeps the live copy.
+"$RSYNC" -az --delete --filter='P /status/' --filter='P /admin/data/build-times.json' "$DIST/" "$DEST"
 # The counts plus what was deployed (ADR-040); make orient reads this record.
 deploy_phase record
 COMMIT="$COMMIT" BRANCH="$BRANCH" DIRTY="$DIRTY" WORKTREE="$REPO" STARTED="$STARTED" \

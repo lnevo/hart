@@ -623,6 +623,7 @@ exit 1
         self.assertEqual(done.returncode, 0, done.stderr)
         (sent,) = self.rsyncs()
         self.assertIn("--delete --filter=P /status/ ", sent)  # why: the site copy leaves the portal alone
+        self.assertIn(" --filter=P /admin/data/build-times.json ", sent)  # why: a build with no feed keeps the live one
         phases = ("gate-main", "gate-ci-wait", "build", "check", "rsync", "record")
         self.assertEqual(
             [("deploy", "start", "ok"), *[("deploy-site", p, "ok") for p in phases], ("deploy", "site", "ok")],

@@ -50,6 +50,7 @@ import provenance  # noqa: E402  (re-exported, as below)
 import site_timing  # noqa: E402
 import share_cards  # noqa: E402,F401
 import site_views  # noqa: E402
+import build_times_last  # noqa: E402
 
 # The build's parts live in portal_*.py beside this file. The names below are re-exported, so importers and tests
 # keep reading them here; a test that patches one patches it in the module that holds it.
@@ -528,6 +529,7 @@ def _prepare_stages(args: argparse.Namespace, dest: Path) -> int:
     part = site_timing.part
     with part("copy"):
         _copy_published(dest)
+        print(build_times_last.place(dest, PORTAL))  # why: the feed is gitignored (wiki/projects/timings.md)
     with part("build-pages", always=True) as stage:
         if not stage.ok(_build_pages(dest)):
             return 1

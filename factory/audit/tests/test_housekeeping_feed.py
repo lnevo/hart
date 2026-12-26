@@ -17,6 +17,7 @@ hartlib.root.use("factory/audit/tests")
 import test_housekeeping as T  # noqa: E402
 
 HK = T.HK
+FEED = "www/admin/data/build-times.json"
 git = T.git
 
 
@@ -28,23 +29,20 @@ class Feed(unittest.TestCase):
     def setUp(self) -> None:
         T.FastForward.setUp(cast(Any, self))
 
-    def test_a_refreshed_feed_does_not_stop_the_fast_forward_and_is_rebuilt_after_it(self) -> None:
+    def test_a_gitignored_feed_does_not_stop_the_fast_forward_and_is_rebuilt_after_it(self) -> None:
         other = self.base / "other"
-        feed = other / HK.FEED
+        (other / ".gitignore").write_text(f"/{FEED}\n", encoding="utf-8")
+        git("add", ".gitignore", cwd=other)
+        git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "ignore", cwd=other)
+        git("push", "-q", "origin", "main", cwd=other)
+        feed = self.repo / FEED
         feed.parent.mkdir(parents=True)
-        for text in ("old\n", "newer\n"):
-            feed.write_text(text, encoding="utf-8")
-            git("add", "-f", HK.FEED, cwd=other)
-            git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "feed", cwd=other)
-            git("push", "-q", "origin", "main", cwd=other)
-            if text == "old\n":
-                git("fetch", "-q", "origin", cwd=self.repo)
-                git("merge", "-q", "--ff-only", "origin/main", cwd=self.repo)
-        (self.repo / HK.FEED).write_text("refreshed\n", encoding="utf-8")  # why: the feed as the last refresh left it
+        feed.write_text("refreshed\n", encoding="utf-8")  # why: the feed as the last refresh left it
         self.assertEqual(
-            HK.fast_forward_main(self.tree)[1], ["main checkout: fast-forwarded 1 commit(s) to origin/main"]
+            HK.fast_forward_main(self.tree)[1], ["main checkout: fast-forwarded 3 commit(s) to origin/main"]
         )
-        self.assertEqual((self.repo / HK.FEED).read_text(encoding="utf-8"), "newer\n")
+        self.assertEqual(git("check-ignore", FEED, cwd=self.repo), FEED)
+        self.assertEqual(feed.read_text(encoding="utf-8"), "refreshed\n")
         script = self.repo / "www/scripts/build_times_feed.py"
         script.parent.mkdir(parents=True, exist_ok=True)
         script.write_text("", encoding="utf-8")
@@ -57,7 +55,7 @@ class Feed(unittest.TestCase):
         self.assertEqual(HK.refresh_feed(self.tree, run), ["build-times feed: refreshed in the main checkout"])
         self.assertEqual(calls[-1][1], str(script))
 
-    def test_a_feed_that_fails_or_a_checkout_that_is_not_clean_main_is_one_line_and_never_raises(self) -> None:
+    def test_a_feed_that_fails_is_one_line_and_never_raises_and_any_branch_refreshes(self) -> None:
         script = self.repo / "www/scripts/build_times_feed.py"
         script.parent.mkdir(parents=True, exist_ok=True)
         script.write_text("", encoding="utf-8")
@@ -76,4 +74,5 @@ class Feed(unittest.TestCase):
             HK.refresh_feed(self.tree, raises)[0].startswith("build-times feed: not refreshed (TimeoutExpired")
         )
         git("checkout", "-q", "-b", "side", cwd=self.repo)
-        self.assertEqual(HK.refresh_feed(self.tree), ["build-times feed: not refreshed: on side, not main"])
+        (self.repo / "a.txt").write_text("edit\n", encoding="utf-8")  # why: the feed is gitignored, so neither stops it
+        self.assertEqual(HK.refresh_feed(self.tree), ["build-times feed: refreshed in the main checkout"])

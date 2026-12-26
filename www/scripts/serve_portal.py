@@ -3,6 +3,7 @@
 
 The files the site build makes instead of committing (site_views.VIEWS, ADR-036: the generated JSON) are built
 into www/ at start, so the preview never shows a missing or stale one; one that cannot be built is removed and named, with the command that says why (make site-data).
+The gitignored build-times feed is copied in at start too (build_times_last.place).
 """
 
 from __future__ import annotations
@@ -27,6 +28,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("www/scripts")
 import archive_catalogue  # noqa: E402  (the master that archive.json copies credits and paths from, ADR-039)
 import site_views  # noqa: E402
+import build_times_last  # noqa: E402
 from hartlib.core import paths  # noqa: E402
 
 ROOT = paths.REPO_ROOT
@@ -397,6 +399,7 @@ def main() -> int:
         )
     else:
         print(f"built {len(site_views.VIEWS)} files the site build makes: " + ", ".join(site_views.VIEWS), flush=True)
+    print(build_times_last.place(build_times_last.PORTAL, build_times_last.PORTAL), flush=True)
     server = HTTPServer(("127.0.0.1", port), PortalHandler)
     print(f"HART portal → http://127.0.0.1:{port}/www/", flush=True)
     print(

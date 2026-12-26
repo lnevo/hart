@@ -36,7 +36,6 @@ PR_FIELDS = (
 )
 RUNS = ("run", "list", "--workflow", "check.yml", "--branch", "main", "--event", "push")
 RUN_FIELDS = "databaseId,status,conclusion,url,headSha"
-FEED = "www/admin/data/build-times.json"
 FEED_SCRIPT = "www/scripts/build_times_feed.py"
 SITE_SCRIPT = "www/scripts/deploy_hartrailroad.sh"
 LOCK_HELD = 3
@@ -234,7 +233,7 @@ def watch_main(repo: Path, sha: str) -> tuple[int, dict]:
 def fast_forward(main: Path) -> str:
     try:
         branch = git(main, "branch", "--show-current")
-        changed = [e[3:] for e in paths(main, "status", "--porcelain", "--untracked-files=no") if e[3:] != FEED]
+        changed = [e[3:] for e in paths(main, "status", "--porcelain", "--untracked-files=no")]
         busy = [n for n in ("MERGE_HEAD", "rebase-merge", "rebase-apply", "CHERRY_PICK_HEAD", "REVERT_HEAD")
                 if (main / git(main, "rev-parse", "--git-path", n)).exists()]  # fmt: skip
         if branch != "main" or changed or busy:
@@ -244,10 +243,8 @@ def fast_forward(main: Path) -> str:
         if int(ahead):
             return f"main checkout: not fast-forwarded: it has {ahead} commit(s) not on origin/main"
         if int(behind):
-            if git(main, "status", "--porcelain", "--untracked-files=no", "--", FEED):
-                git(main, "checkout", "-q", "--", FEED)
             git(main, "merge", "-q", "--ff-only", "origin/main")
-        if (main / FEED_SCRIPT).is_file():
+        if (main / FEED_SCRIPT).is_file():  # why: the feed is gitignored, so its rebuild leaves the checkout clean
             run(main, PY, FEED_SCRIPT, timeout=300)
         return f"main checkout: fast-forwarded {behind} commit(s) to origin/main; build-times feed refreshed"
     except ShipError as exc:

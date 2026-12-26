@@ -74,7 +74,6 @@ PRUNE_TIMEOUT = 120
 NOTIFY_TIMEOUT = 180
 GIT_TIMEOUT = 120
 FEED_TIMEOUT = 300  # why: a warm feed run asks GitHub for new runs only (about 3 s); a cold cache saves the run list before it reads jobs, so a timed-out first run still leaves the next hour a warm start
-FEED = "www/admin/data/build-times.json"  # why: refreshed in the main checkout after each fast-forward, never committed here
 BASE = "main"
 WARM = "factory/agent/golden_warm.py"  # why: started after each fast-forward (warm_golden)
 WARM_LOG = Path.home() / ".cache/hart/golden-warm.log"  # why: golden_warm.LOG, where a warm that did not start says why
@@ -339,7 +338,7 @@ class MainCheckout:
         if self.branch != BASE:
             return f"on {self.branch or 'a detached HEAD'}, not {BASE}"
         pins = set(self.moved_pins())
-        if any(path != FEED and path not in pins for path, _ in self.changes()):
+        if any(path not in pins for path, _ in self.changes()):
             return "has changes to tracked files"
         for name in ("MERGE_HEAD", "rebase-merge", "rebase-apply", "CHERRY_PICK_HEAD", "REVERT_HEAD"):
             if (self.path / self.git("rev-parse", "--git-path", name)).exists():
@@ -369,10 +368,6 @@ def _fast_forward_main(main: MainCheckout, dry_run: bool) -> str:
     if dry_run:
         return f"would fast-forward {behind} commit(s) to origin/{BASE}" if behind else f"up to date with origin/{BASE}"
     if behind:
-        if main.git("status", "--porcelain", "--untracked-files=no", "--", FEED):
-            main.git(
-                "checkout", "-q", "--", FEED
-            )  # why: the feed is rebuilt after the merge; a changed one could block it
         main.git("merge", "-q", "--ff-only", f"origin/{BASE}")
     done = f"fast-forwarded {behind} commit(s) to origin/{BASE}" if behind else f"up to date with origin/{BASE}"
     return done + update_pins(main)
@@ -431,11 +426,9 @@ def update_pins(main: MainCheckout) -> str:
 
 def refresh_feed(root: Path, run: Run = run_cmd) -> list[str]:
     # why: rebuilds the build-times feed in the main checkout after a fast-forward so the next deploy carries new points
-    # why: with no job of its own; one line, never raises, left alone unless the main checkout is a clean main
+    # why: with no job of its own; one line, never raises; the feed is gitignored, so a rebuild never dirties the checkout
     try:
         main = MainCheckout.of(root, run)
-        if why := main.blocker():
-            return [f"build-times feed: not refreshed: {why}"]
         script = main.path / "www/scripts/build_times_feed.py"
         if not script.is_file():
             return []  # why: a checkout from before the feed (and a test repo) has nothing to refresh

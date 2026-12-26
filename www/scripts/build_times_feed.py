@@ -26,6 +26,7 @@ from build_times_waits import earlier, floor_day, land_dir, scrub, station_steps
 from build_times_phases import LABELS as PHASE_LABELS, land_total_series, phase_series  # noqa: E402
 import build_times_steps as steps_ci  # noqa: E402
 import build_times_golden as golden_steps  # noqa: E402
+import build_times_last  # noqa: E402
 
 
 REPO = "lnevo/hart"
@@ -883,6 +884,7 @@ def series_entry(
 
 
 def build(out: Path, days: int, github: bool, log: Path | None, land: Path | None = None) -> dict:
+    # why: out is the earlier feed, only read here (build_times_last.prior picks it); main() writes the new one
     previous, previous_cpu = earlier_points(out)
     rows = log_rows(log)
     ci = safe_ci_series(days, github)
@@ -931,9 +933,13 @@ def main() -> int:
     parser.add_argument("--no-github", action="store_true")
     args = parser.parse_args()
     log = paths.timings_log()
-    feed = build(args.out, args.days, not args.no_github, log, land_dir())
+    # why: the feed file is gitignored; where it is missing, the copy the last build kept carries the older points
+    prior = build_times_last.prior(args.out, hartlib.root.REPO_ROOT)
+    feed = build(prior, args.days, not args.no_github, log, land_dir())
+    text = json.dumps(feed, separators=(",", ":")) + "\n"
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text(json.dumps(feed, separators=(",", ":")) + "\n", encoding="utf-8")
+    args.out.write_text(text, encoding="utf-8")
+    build_times_last.keep(text)
     summary = tests_summary(log_rows(paths.cache_dir("test-timings.tsv")), datetime.now(UTC))
     if summary["tests"]:
         args.tests_out.parent.mkdir(parents=True, exist_ok=True)
