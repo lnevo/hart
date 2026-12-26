@@ -309,7 +309,7 @@ Part A (the lint and notice items; #3253 is its base):
 - Notice machinery: the `notice` field of `checks.toml`, the `notices` subcommand of `manifest.py`, `is_notice` and the dead NOTICE headings go. `factory/ci/notices.sh` keeps `notice_warnings`: the mypy notice uses it. `tools/hosts/deploy/ci_pass.py` keeps accepting the `notice` word in old log folds.
 - Stale, done: the dead `tools/audit` fallback in `.githooks/pre-commit`, the two pipeline-map lines in `.gitignore`, `GENERATED` in `factory/ci/changed_kind.py`.
 
-Left for W2b: the build-times step in `check.yml`, `factory/ci/ci_wall.py` and its test (`www/scripts/build_times_feed.py` stays: it feeds the admin page and is not the same number).
+Done in W2b: the build-times step in `check.yml`, `factory/ci/ci_wall.py` and its test are gone (`www/scripts/build_times_feed.py` stays: it feeds the admin page and is not the same number).
 
 Decided not to build: the composite action for the repeated `check.yml` steps (1 to 3 seconds a run is not worth a new place to pin). CodeQL stays as it is: it runs on the pull request and again on the push when it merges, plus weekly.
 

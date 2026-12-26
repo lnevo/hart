@@ -78,7 +78,6 @@ BY_KIND: dict[str, tuple[str, ...]] = {
         "package.json",
         "docs/ops/**/*",
         "docs/benchwork/**/*",
-        "docs/pipeline-map/**/*",
         "docs/wiring/*.xlsx",
         "ops/hart-ops/AGENTS.md",
         "ops/hart-ops/card_pipeline/**/*",

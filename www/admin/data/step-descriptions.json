@@ -127,7 +127,6 @@
   "python3 factory/agent/report_cards_gate.py --ci": "Runs the report cards gate: a card or area that falls under the cutoff of its letter fails unless the drops file accepts it.",
   "pip install -r ops/hart-ops/requirements-test.txt": "Installs the packages the hart-ops tests need.",
   "Hand the schematic cache to the push run of the merge": "Uploads the schematic cache so the push run on main can reuse it.",
-  "Hand the report cards cache to the push run of the merge": "Uploads the report cards cache so the push run on main can reuse it.",
-  "Build-times line": "Writes one summary line: the run's wall time, the slowest shard and the queue wait (factory/ci/ci_wall.py). It never fails the job."
+  "Hand the report cards cache to the push run of the merge": "Uploads the report cards cache so the push run on main can reuse it."
  }
 }
