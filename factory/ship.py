@@ -679,10 +679,13 @@ def tidy(args: argparse.Namespace) -> None:
     if args.cmd == "rm":
         say(ship_tidy.rm(here, args.target))
     elif args.cmd == "sweep":
-        report: list[dict] | None = [] if args.json else None
-        lines = ship_tidy.sweep(here, budget=args.budget, report=report, dry=args.dry_run)
-        found = {"lines": lines, "entries": report, "complete": ship_tidy.complete(lines)}
-        ship_tidy.say_all([json.dumps(found)] if args.json else lines)
+        report: list[dict] = []
+        found, end = {"lines": [], "entries": report, "complete": False}, time.monotonic() + args.budget
+        try:
+            lines = ship_tidy.sweep(here, budget=args.budget, report=report if args.json else None, dry=args.dry_run)
+            found |= {"lines": lines, "complete": time.monotonic() <= end and ship_tidy.complete(lines, report)}
+        finally:  # why: the caller gets valid JSON from a sweep that fails too
+            ship_tidy.say_all([json.dumps(found)] if args.json else found["lines"])
     else:
         link_and_init(Path(git(here, "rev-parse", "--show-toplevel")), main_checkout(here))
 

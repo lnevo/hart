@@ -42,7 +42,13 @@ class ReflogCase(HoldBase):
         copy = self.gitdir / "modules/x/backup/logs/HEAD"
         copy.parent.mkdir(parents=True)
         copy.write_bytes(text)
-        self.kept("changes: .. work.txt; it changed in the last 24 hours")
+        backup = copy.parents[1]
+        parts = (backup / "HEAD").touch, (backup / "objects").mkdir
+        for part in (lambda: None, *parts):  # why: a git folder has HEAD, objects and refs; one or two make none
+            part()
+            self.age()
+            os.utime(copy)
+            self.kept("changes: .. work.txt; it changed in the last 24 hours")
 
 
 class InnerRepositoryCase(HoldBase):
@@ -84,12 +90,76 @@ class InnerRepositoryCase(HoldBase):
             self.publish("a tracked folder")
             self.inner(self.tree / name)
             with self.subTest(name):
-                self.merge(2)
-                self.assertEqual(git(self.tree, "status", "--porcelain"), "")
-                self.kept(f"changes: {name[:3]}")
-                self.merge(25)
-                self.kept("(?s:.*)it changed in the last 24 hours")
+                self.stays(self.tree / name, f"changes: {name} holds a repository of its own")
             subprocess.run(["rm", "-rf", str(self.tree / name / ".git")], check=True)
+
+    def test_beside_a_tracked_folder_whose_name_differs_only_in_the_line_end(self) -> None:
+        self.exclude("__pycache__/")
+        self.put("lib/__pycache__/a\rname/t", "outer\n")
+        git(self.tree, "add", "-f", "lib/__pycache__/a\rname/t")
+        self.publish("a tracked folder")
+        folder = self.tree / "lib/__pycache__/a\nname"
+        folder.mkdir()
+        self.inner(folder)
+        self.stays(folder, "changes: lib/__pycache__/a\nname holds a repository of its own")
+
+    def test_below_an_ignored_folder_that_removal_may_drop_an_ordinary_and_a_bare_one(self) -> None:
+        self.exclude(".cache/", ".claude/logs/", "__pycache__/")
+        for rel in (".cache/deep/x", ".claude/logs/x", "lib/__pycache__/x"):
+            folder = self.tree / rel
+            for bare in (False, True):
+                folder.mkdir(parents=True)
+                self.inner(folder)
+                if bare:
+                    git(self.main, "clone", "-q", "--bare", str(folder), f"{folder}.git")
+                    subprocess.run(["rm", "-rf", str(folder)], check=True)
+                    folder = folder.with_name("x.git")
+                with self.subTest(rel, bare=bare):
+                    self.stays(folder, f"changes: {folder.relative_to(self.tree)} holds a repository of its own")
+                subprocess.run(["rm", "-rf", str(folder)], check=True)
+
+    def test_one_that_comes_after_the_check_keeps_the_tree(self) -> None:
+        self.exclude(".cache/")
+        late = self.tree / ".cache/x"
+        with self.after_the_check(lambda: (late.mkdir(parents=True), self.inner(late))):
+            self.kept("changes: .cache/x holds a repository of its own")
+
+    def test_a_folder_that_cannot_be_read_keeps_the_tree_and_a_link_is_not_followed(self) -> None:
+        self.exclude(".cache/")
+        other = self.main.parent / "other"
+        other.mkdir()
+        self.inner(other)
+        shut = self.put(".cache/shut/x", "x\n").parent
+        (self.tree / ".cache/link").symlink_to(other)
+        real = os.scandir
+        refuse = lambda top: real(top) if str(top) != str(shut) else (_ for _ in ()).throw(PermissionError("shut"))  # noqa: E731
+        with unittest.mock.patch.object(os, "scandir", refuse):
+            self.kept("cannot tell if it holds a repository .shut")
+        self.removed()
+        self.assertEqual(git(other, "log", "-1", "--format=%s"), "mine")
+
+    def test_a_submodule_that_has_its_git_folder_in_it_goes_with_the_tree(self) -> None:
+        sub = self.module()
+        home = self.repo(sub)
+        git(sub, "config", "--unset", "core.worktree")
+        (sub / ".git").unlink()
+        home.rename(sub / ".git")
+        self.assertEqual(self.repo(sub), sub / ".git")
+        self.merge(2)
+        self.removed()
+
+    def test_a_git_folder_in_capitals_counts_and_a_folder_with_a_part_of_one_does_not(self) -> None:
+        top = self.main.parent / "top"
+        (top / "x/objects").mkdir(parents=True)
+        (top / "x/HEAD").touch()
+        self.assertEqual(LOCKS.inner_repository(top, set(), time.monotonic() + 60), "")
+        (top / "y/.GIT").mkdir(parents=True)
+        self.assertEqual(LOCKS.inner_repository(top, set(), time.monotonic() + 60), "y")
+
+    def test_a_search_that_runs_out_of_time_starts_no_removal(self) -> None:
+        tree = TIDY.registered(self.main)[1]._replace(deadline=0)
+        with self.assertRaises(TIDY.OutOfTime):
+            TIDY.inner_repository(tree)
 
 
 class InUseCase(HoldBase):
@@ -109,8 +179,14 @@ class InUseCase(HoldBase):
         self.lock(f"hart: lane branch agent/claude/topic; was: claude agent x (pid {os.getpid()})")
         self.each("locked .hart: lane branch")
 
+    def test_a_lane_lock_whose_was_part_names_no_process(self) -> None:
+        self.lock("hart: lane branch agent/claude/topic; was: the owner still reads it")
+        self.each("locked .hart: lane branch")
+
     @unittest.skipUnless(LSOF, "this host has no lsof")
     def test_a_process_with_its_folder_open(self) -> None:
+        if subprocess.run([LSOF, "-t", str(self.out)], capture_output=True).stderr:
+            self.skipTest("lsof warns about a file system of this host, which keeps every tree")
         folder = self.put("a/b/x.txt", "x\n").parent
         git(self.tree, "add", "a/b/x.txt")
         self.publish("a folder")
@@ -119,7 +195,7 @@ class InUseCase(HoldBase):
             busy = subprocess.Popen([sys.executable, "-c", "input()"], cwd=folder, stdin=subprocess.PIPE)
             try:
                 with unittest.mock.patch.object(TIDY, "process_in", PROCESS_IN):
-                    self.each(f"process {busy.pid} uses it|cannot tell if a process uses it")
+                    self.each(f"process {busy.pid} uses it")
             finally:
                 busy.communicate(b"\n")
 
@@ -130,16 +206,107 @@ class InUseCase(HoldBase):
             self.each("it is the current folder")
 
 
+@unittest.skipUnless(LSOF and sys.platform == "darwin", "git's file watcher and lsof as on the Mac")
+class WatcherCase(HoldBase):
+    """git's own file watcher, as a Claude Code session starts one for each worktree, holds a finished tree open."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        Path.home().mkdir()  # why: the watcher goes there when it starts
+        patch = unittest.mock.patch.object(TIDY, "process_in", PROCESS_IN)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def watch(self) -> subprocess.Popen:
+        argv = ["git", "-C", str(self.tree), "-c", "core.fsmonitor=", "fsmonitor--daemon", "run"]
+        quiet, said = subprocess.DEVNULL, self.main.parent / "watcher.txt"
+        with said.open("w") as err:
+            watcher = subprocess.Popen(argv, cwd=self.main.parent, stdin=quiet, stdout=quiet, stderr=err)
+        self.addCleanup(watcher.wait)
+        self.addCleanup(watcher.kill)
+        for _ in range(100):
+            held = subprocess.run([LSOF, "-t", "+D", str(self.tree)], capture_output=True, text=True).stdout.split()
+            if str(watcher.pid) in held:
+                return watcher
+            time.sleep(0.1)
+        self.fail(f"the watcher never opened the tree: {said.read_text()}")
+
+    def ends_by_itself(self, watcher: subprocess.Popen) -> None:
+        self.assertEqual(watcher.wait(20), 0)
+        self.assertFalse(self.tree.exists())
+
+    def test_a_clean_tree_goes_and_its_watcher_ends_and_brings_nothing_back(self) -> None:
+        watcher = self.watch()
+        self.removed()
+        self.ends_by_itself(watcher)
+        self.assertFalse(self.gitdir.exists())
+
+    def test_a_dirty_tree_moves_and_its_watcher_ends_and_brings_nothing_back(self) -> None:
+        self.put("work.txt", "mine\n")
+        watcher = self.watch()
+        self.age()
+        self.assertRegex(self.sweep(), "^moved topic whole to ")
+        self.ends_by_itself(watcher)
+        self.assertEqual((self.held()[0] / "tree/work.txt").read_text(), "mine\n")
+
+    def test_a_second_process_still_keeps_the_tree_and_the_watcher_is_never_stopped(self) -> None:
+        watcher = self.watch()
+        busy = subprocess.Popen([sys.executable, "-c", "input()"], cwd=self.tree, stdin=subprocess.PIPE)
+        try:
+            self.kept(f"process {busy.pid} uses it")
+            self.assertIsNone(watcher.poll())
+        finally:
+            busy.communicate(b"\n")
+        self.removed()
+
+
+class GateCase(HoldBase):
+    def test_the_last_check_and_the_removal_of_a_clean_tree_run_inside_the_gate(self) -> None:
+        shut = []
+
+        def look() -> None:
+            with self.assertRaises(LOCKS.GateShut), LOCKS.gate(self.main):
+                pass
+            shut.append(1)
+
+        real = TIDY.why_kept
+        check = lambda *a, **kw: (look(), real(*a, **kw))[1]  # noqa: E731
+        with unittest.mock.patch.object(TIDY, "why_kept", check):
+            with self.before_git("worktree", "remove", act=look):
+                self.removed()
+        self.assertEqual(len(shut), 2)
+
+    def test_a_shut_gate_keeps_every_tree_and_the_dry_run_says_the_same(self) -> None:
+        for dirty in (False, True):
+            self.dirty() if dirty else None
+            for dry in (True, False):
+                report: list[dict] = []
+                with self.subTest(dirty=dirty, dry=dry), LOCKS.gate(self.main):
+                    lines = TIDY.sweep(self.main, report=report, dry=dry)
+                    self.assertRegex(lines[0], "^kept topic: .*another sweep runs")
+                    self.assertEqual([(e["action"], e["reason"]) for e in report], [("waiting", "busy")])
+                    self.assertIs(TIDY.complete(lines, report), False)
+                    self.assertTrue(self.tree.exists())
+
+    def test_a_dry_run_with_a_shut_gate_does_not_look_for_a_half_moved_tree(self) -> None:
+        self.dirty()
+        with unittest.mock.patch.object(TIDY, "point", side_effect=KeyboardInterrupt):
+            self.assertRaises(KeyboardInterrupt, self.sweep)
+        with LOCKS.gate(self.main):
+            (line,) = TIDY.sweep(self.main, dry=True)
+        self.assertRegex(line, "^held worktrees: not looked at .another sweep runs")
+
+
 class ReportCase(HoldBase):
-    def report(self, *more: str) -> dict:
+    def report(self, *more: str, code: int = 0) -> dict:
         out = io.StringIO()
-        with contextlib.redirect_stdout(out):
-            self.assertEqual(SHIP.main(["sweep", "--json", *more]), 0)
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(SHIP.main(["sweep", "--json", *more]), code)
         return json.loads(out.getvalue())
 
-    def entry(self, *more: str) -> tuple[str, str]:
+    def entry(self, *more: str, complete: bool = True) -> tuple[str, str]:
         data = self.report(*more)
-        self.assertIs(data["complete"], True)
+        self.assertIs(data["complete"], complete)
         (entry,) = data["entries"]
         self.assertEqual(set(entry), {"action", "path", "branch", "reason", "since"})
         self.assertEqual((entry["path"], entry["branch"]), (str(self.tree), "agent/claude/topic"))
@@ -190,7 +357,7 @@ class ReportCase(HoldBase):
         self.assertEqual(self.entry(), ("waiting", "dirty"))  # why: the sweep moves it later, so no owner alarm
         self.age()
         with LOCKS.gate(self.main):
-            self.assertEqual(self.entry(), ("waiting", "busy"))
+            self.assertEqual(self.entry(complete=False), ("waiting", "busy"))
         with unittest.mock.patch.object(os, "rename", side_effect=OSError("no")):
             self.assertEqual(self.entry(), ("kept", "rescue-failed"))
         self.assertEqual(self.entry(), ("removed", "rescue"))
@@ -236,12 +403,41 @@ class ReportCase(HoldBase):
 
     def test_a_failed_lookup_is_unknown_and_never_live_work(self) -> None:
         (self.main.parent / "bin/gh").write_text("#!/bin/sh\nexit 1\n")
-        self.assertEqual(self.entry(), ("waiting", "unknown"))
+        self.assertEqual(self.entry(complete=False), ("waiting", "unknown"))
 
     def test_a_sweep_out_of_time_or_shut_out_is_not_complete(self) -> None:
         self.assertIs(self.report("--budget", "-1")["complete"], False)
         for line in ("left 3: out of time, the next sweep goes on", "held worktrees: not looked at (x)"):
-            self.assertFalse(TIDY.complete(["kept topic: x", line]))
+            self.assertFalse(TIDY.complete(["kept topic: x", line], []))
+
+    def test_a_worktree_list_that_fails_or_is_empty_is_valid_json_and_not_complete(self) -> None:
+        real = TIDY.run
+        for answer in (SHIP.ShipError("git worktree list failed"), ""):
+
+            def run(repo: Path, *argv: str, answer=answer, **kw) -> str:
+                if argv[:3] != ("git", "worktree", "list"):
+                    return real(repo, *argv, **kw)
+                if answer:
+                    raise answer
+                return ""
+
+            with self.subTest(str(answer)), unittest.mock.patch.object(TIDY, "run", run):
+                self.assertEqual(self.report(code=1), {"lines": [], "entries": [], "complete": False})
+
+    def test_a_check_that_runs_out_of_time_is_not_complete(self) -> None:
+        with unittest.mock.patch.object(TIDY, "process_in", return_value="process 9 uses it"):
+            self.assertIs(self.report()["complete"], True)
+        cut = SHIP.ShipError(f"git rev-parse did not finish: {subprocess.TimeoutExpired(['git'], 1)}")
+        unsure = "cannot tell if a process uses it (TimeoutExpired)"
+        for name, how in (("process_in", {"return_value": unsure}), ("git_dir", {"side_effect": cut})):
+            with self.subTest(name), unittest.mock.patch.object(TIDY, name, **how):
+                self.assertIs(self.report()["complete"], False)
+
+    def test_a_sweep_that_ends_past_its_budget_is_not_complete(self) -> None:
+        slow = lambda *a: time.sleep(4) or "process 9 uses it"  # noqa: E731
+        with unittest.mock.patch.object(TIDY, "process_in", slow):
+            data = self.report("--budget", "4")
+        self.assertEqual((len(data["entries"]), data["complete"]), (1, False))
 
 
 class DryRunCase(HoldBase):

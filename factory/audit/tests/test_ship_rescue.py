@@ -231,7 +231,7 @@ class MoveCase(HoldBase):
         self.put("a.txt", "one\nprivate\n")
         self.there_and_back()
 
-    def test_a_repository_inside_a_tracked_folder_makes_a_clean_tree_dirty_and_comes_back(self) -> None:
+    def test_a_repository_inside_a_tracked_folder_keeps_a_clean_tree_and_goes_along_with_a_dirty_one(self) -> None:
         self.put("sub/x.txt", "outer\n")
         git(self.tree, "add", "sub")
         self.publish("a tracked folder")
@@ -241,6 +241,10 @@ class MoveCase(HoldBase):
         self.assertEqual(git(self.tree, "status", "--porcelain"), "")
         with self.assertRaisesRegex(SHIP.ShipError, "sub holds a repository of its own"):
             self.rm()
+        self.merge(25)
+        self.age()
+        self.kept("changes: sub holds a repository of its own")
+        self.put("work.txt", "mine\n")
         self.there_and_back()
 
     def test_a_submodule_with_its_own_commit_and_staged_work_comes_back(self) -> None:
@@ -628,6 +632,26 @@ class CronCase(HoldBase):
     def test_an_lsof_that_lists_only_the_sweep_itself_finds_no_process(self) -> None:
         self.fake_lsof(f"echo {os.getpid()}; exit 1")
         self.assertEqual(self.sweep(), "removed topic")
+
+    def test_only_gits_own_file_watcher_does_not_count_as_a_process(self) -> None:
+        self.fake_lsof(f"echo {os.getpid()}; echo 4242")
+        ps, end = self.main.parent / "bin/ps", "fsmonitor--daemon run"
+        for command, code, watcher in (
+            (f"/usr/bin/git -C /x {end}", 0, True),
+            (f'/bin/sh -c "$@" & wait sh /usr/bin/git -c a=b {end}', 0, True),
+            (f"grep {end}", 0, False),
+            ("grep fsmonitor--daemon", 0, False),
+            (f"/usr/bin/git {end} --more", 0, False),
+            ("/usr/bin/git fsmonitor--daemon start", 0, False),
+            (f"/usr/bin/git x{end}", 0, False),
+            (f"/usr/bin/python3 /x/git {end}", 0, False),
+            (f"/usr/bin/git -C /x {end}", 1, False),
+            ("", 0, False),
+        ):
+            ps.write_text(f"#!/bin/sh\ncat <<'END'\n{command}\nEND\nexit {code}\n")
+            ps.chmod(0o755)
+            with self.subTest(command, code=code):
+                self.assertEqual(TIDY.process_in(self.tree), "" if watcher else "process 4242 uses it")
 
     def test_a_gh_that_cron_cannot_find_is_a_kept_line_and_no_traceback(self) -> None:
         (self.main.parent / "bin/gh").unlink()

@@ -17,7 +17,7 @@ import subprocess
 import time
 from collections.abc import Iterable, Iterator
 from datetime import datetime, timedelta, timezone
-from pathlib import Path, PurePath
+from pathlib import Path
 
 HART_LOCK, WAS = "hart:", "; was: "  # why: make ready's lane lock, whose "was" part is Claude Code's earlier lock
 LOCK_IDLE = timedelta(hours=1)  # why: a worktree of a dead session must also be untouched this long
@@ -51,17 +51,23 @@ class GateShut(OSError):
 
 
 @contextlib.contextmanager
-def gate(main: Path) -> Iterator[None]:
-    """One sweep at a time, this one or factory/agent/worktrees.py's; the kernel frees it when a sweep is killed."""
+def gate(main: Path, dry: bool = False) -> Iterator[None]:
+    """One sweep at a time, this or factory/agent/worktrees.py's; a killed one frees it. A dry run only looks if it is free."""
+    how = os.O_NOFOLLOW | (os.O_RDONLY if dry else os.O_RDWR | os.O_CREAT)
     try:
-        fd = os.open(main / ".git/worktree-sweep.lock", os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+        fd = os.open(main / ".git/worktree-sweep.lock", how, 0o600)
     except OSError as exc:
+        if dry and isinstance(exc, FileNotFoundError):
+            yield
+            return
         raise GateShut(f"the sweep's gate cannot be opened: {exc}") from exc
     try:
         try:
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError as exc:
             raise GateShut(f"another sweep runs: {exc}") from exc
+        if dry:
+            fcntl.flock(fd, fcntl.LOCK_UN)
         yield
     finally:
         os.close(fd)
@@ -124,13 +130,13 @@ def idle_stamp(path: Path, gitdir: Path) -> str:
 def lock_check(lock: str, last: datetime | None) -> tuple[str, str]:
     """(why the lock keeps a merged worktree, or an empty string; the rule that released it, or an empty string).
 
-    The lane lock "hart: lane branch ..." keeps it only when its "was" part names a session that runs. Any other
-    lock keeps it unless it names a dead session and nothing in the worktree changed since `last` (touched()) for LOCK_IDLE."""
+    The lane lock "hart: lane branch ..." does not when its "was" part is missing or names a dead session. Any other lock
+    does unless it names a dead session and nothing in the worktree changed since `last` (touched()) for LOCK_IDLE."""
     hart = lock.startswith(HART_LOCK)
-    seen = session(lock.partition(WAS)[2] if hart else lock)
-    kept = f"locked ({lock[:80]})"
+    text = lock.partition(WAS)[2] if hart else lock
+    seen, kept = session(text), f"locked ({lock[:80]})"
     if seen is None:
-        return ("", "") if hart else (kept, "")
+        return ("", "") if hart and not text else (kept, "")
     pid, alive = seen
     if alive:
         return kept, ""
@@ -182,13 +188,25 @@ def read_git(path: Path, *args: str, deadline: float = math.inf) -> str:
 
 
 def hidden(path: Path, deadline: float = math.inf) -> list[str]:
-    """What git status never shows: a file it was told not to look at, a repository inside a tracked folder."""
+    """What git status never shows: a file it was told not to look at."""
     rows = [r for r in read_git(path, "ls-files", "-v", "-z", deadline=deadline).split("\0") if r]
-    marked = [f"{r[2:]} is marked assume-unchanged or skip-worktree" for r in rows if r[0] == "S" or r[0].islower()]
-    folders = {folder for r in rows for folder in PurePath(r[2:]).parents if folder.name}
-    return marked + [
-        f"{f} holds a repository of its own" for f in sorted(folders) if os.path.lexists(path / f / ".git")
-    ]
+    return [f"{r[2:]} is marked assume-unchanged or skip-worktree" for r in rows if r[0] == "S" or r[0].islower()]
+
+
+def inner_repository(path: Path, own: set[str], deadline: float) -> str:
+    """The first folder under `path` with a .git, or a bare repository, that is not in `own`; no link is followed."""
+
+    def fail(exc: OSError) -> None:
+        raise exc
+
+    for folder, dirs, files in os.walk(path, onerror=fail):
+        if time.monotonic() > deadline:
+            raise TimeoutError("out of time")
+        names = {name.lower() for name in (*dirs, *files)}  # why: on the Mac, git takes .GIT for a .git
+        inner = ".git" in names and os.path.join(folder, ".git") not in own
+        if inner or (names >= {"head", "objects", "refs"} and folder not in own):
+            return os.fsencode(os.path.relpath(folder, path)).decode(errors="backslashreplace")
+    return ""
 
 
 def changes(path: Path, deadline: float = math.inf) -> list[str]:

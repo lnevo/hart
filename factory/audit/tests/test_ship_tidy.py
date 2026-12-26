@@ -87,7 +87,7 @@ class SubmoduleCase(SubmoduleBase):
         for k, v in (("core.bare", "false"), ("user.email", "t@example.com"), ("user.name", "t")):
             git(plugin, "config", k, v)
         self.side_commit(plugin)
-        self.kept(f"{TIDY.SUBMODULES[0]} holds a repository of its own")
+        self.kept(f"{TIDY.SUBMODULES[0]} has files but is not a submodule")
         shutil.rmtree(plugin / ".git")
         self.kept(f"{TIDY.SUBMODULES[0]} has files but is not a submodule")
 
