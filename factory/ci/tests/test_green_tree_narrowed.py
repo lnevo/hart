@@ -321,7 +321,14 @@ class WorkflowSteps(unittest.TestCase):
         self.assertIn("take the full path", self.lookup("A"), "an added file needs everything")
         self.assertIn("take the full path", self.lookup(""), "the diff failed")
         self.assertIn("take the full path", self.lookup("X"), "the selection errors")
-        for path in ("factory/ci/shards.py", ".github/dependabot.yml", "factory/check.sh"):
+        for path in (
+            "factory/ci/shards.py",
+            ".github/dependabot.yml",
+            "factory/check.sh",
+            "factory/pipeline/manifest.py",
+            "factory/audit/test_classes.py",
+            "tools/hartlib/src/hartlib/root.py",
+        ):
             with self.subTest(path):
                 self.assertIn("this push changes the checks", self.lookup("M", path))
         self.write_record(names[1:])

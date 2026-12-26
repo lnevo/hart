@@ -13,6 +13,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -35,6 +36,7 @@ NAMES = (
 )
 DEFAULTS_ENV = ROOT / "tools/env/defaults.env"
 NO_DEFAULT = ("HART_WIN_SSH", "HART_WIN_USERFILES")
+LOOPBACK = ("127.0.0.1", "localhost")
 
 
 def read_defaults() -> dict[str, str]:
@@ -298,7 +300,7 @@ class NoHardCodedHosts(unittest.TestCase):
         )  # why: unit runs force an .invalid value in the environment
         win_host = values["HART_WIN_SSH"].rpartition("@")[2].split(".")[0]
         win_home = values["HART_WIN_USERFILES"].rpartition("/")[0]
-        return [v for v in (values["HART_MQTT_BROKER"], win_host, win_home) if len(v) > 4]
+        return [v for v in (values["HART_MQTT_BROKER"], win_host, win_home) if len(v) > 4 and v not in LOOPBACK]
 
     def test_scripts_source_load_env(self) -> None:
         for path in self.MAC_SIDE:
@@ -333,6 +335,18 @@ class NoHardCodedHosts(unittest.TestCase):
             if any(literal in line for literal in literals)
         ]
         self.assertFalse(hits, "a private host value (tools/env/hart.env) is in these lines")
+
+    def test_a_loopback_broker_is_no_private_value_and_any_other_is(self) -> None:
+        settings = {"HART_WIN_SSH": "me@made-up-box.example.invalid", "HART_WIN_USERFILES": "/made/up/home/JMRI"}
+        hosts = mock.Mock(**{"read_env_file.return_value": settings})
+        for broker, found in (("127.0.0.1", []), ("localhost", []), ("192.0.2.1", ["192.0.2.1"])):
+            env = {**settings, "HART_MQTT_BROKER": broker}
+            with (
+                self.subTest(broker),
+                mock.patch.dict(os.environ, env),
+                mock.patch.object(sys.modules[__name__], "load_hartlib_hosts", return_value=hosts),
+            ):
+                self.assertEqual([*found, "made-up-box", "/made/up/home"], self.private_literals())
 
     def test_a_private_host_value_is_named_by_file_and_line_only(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
