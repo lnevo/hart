@@ -208,20 +208,30 @@ def _newest_sessions(folder: Path) -> list[Path]:
 
 
 # why: the newest session log holding rate_limits, as (reading time, weekly limit); the time is the event's, else the file's
+def _weekly(limits: dict[str, Any]) -> dict[str, Any] | None:
+    # why: the weekly limit is the one with a 10080-minute window, in either slot; a log that gives no window length
+    # why: keeps it in secondary. Any other window length (the 5-hour one) is never read as the week
+    for key in ("secondary", "primary"):
+        if isinstance(found := limits.get(key), dict) and found.get("window_minutes") == 10080:
+            return found
+    found = limits.get("secondary")
+    return found if isinstance(found, dict) and found.get("window_minutes") is None else None
+
+
 def _session_reading(folder: Path) -> tuple[float, Any] | None:
     if not folder.is_dir():
         return None
     for path in _newest_sessions(folder):
         got = _limits(path)
-        if not got:
+        if not got or (weekly := _weekly(got[0])) is None:
             continue
-        limits, at = got
+        at = got[1]
         if at is None:
             try:
                 at = path.stat().st_mtime
             except OSError:
                 continue
-        return at, limits.get("secondary")
+        return at, weekly
     return None
 
 

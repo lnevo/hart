@@ -103,10 +103,10 @@ class PlanUsageTest(unittest.TestCase):
         week = {"used_percentage": 20, "resets_at": WEEK_RESET}
         plan_usage.save(self.path, {"rate_limits": {"seven_day": week}}, None, later)
         line = plan_usage.usage_line(plan_usage.load(self.path), later + timedelta(minutes=1))
-        self.assertIn("5h 23% (resets 12:40) STALE", line)
-        self.assertNotIn("week 20% (resets Thu 19:00) STALE", line)
-        self.assertIn("seen 24 h ago", line)
-        self.assertIn("STALE (a window older", line)
+        self.assertIn("5h: reset since the last reading", line)
+        self.assertIn("week 20% (resets Thu 19:00) ·", line)
+        self.assertIn("seen 1 min ago", line)
+        self.assertNotIn("STALE", line)
 
     def test_a_missing_or_damaged_file_loads_empty_and_a_bad_window_says_stale(self) -> None:
         self.assertEqual(plan_usage.load(self.path), {})

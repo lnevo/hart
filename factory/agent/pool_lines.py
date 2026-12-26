@@ -107,7 +107,7 @@ def codex(now: datetime) -> Pool:
     usage = _env_path("HART_CODEX_USAGE", f"{JOBS}/codex-usage/usage.json")
     found = [r for r in (headquarters._session_reading(folder), headquarters._owner_reading(usage, now)) if r]
     if not found:
-        return Pool("no reading", "no Codex session log or usage file with a limit in it")
+        return Pool("no reading", "no Codex session log or usage file with a weekly limit in it")
     at = max(r[0] for r in found)
     pool = headquarters.codex_pool(folder, now, usage)
     if pool is None:
