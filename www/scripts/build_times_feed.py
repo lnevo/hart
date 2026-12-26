@@ -21,11 +21,12 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 from hartlib.core import paths  # noqa: E402
 from build_times_tests import TEST_CAP, TEST_DAYS, tests_summary  # noqa: E402,F401
-from build_times_util import detail, iso, number, parse, seconds_between  # noqa: E402
+from build_times_util import SHARD, detail, iso, number, parse, seconds_between  # noqa: E402
 from build_times_waits import earlier, floor_day, land_dir, scrub, station_steps, wait_points  # noqa: E402
 from build_times_phases import LABELS as PHASE_LABELS, land_total_series, phase_series  # noqa: E402
 import build_times_steps as steps_ci  # noqa: E402
 import build_times_golden as golden_steps  # noqa: E402
+import build_times_landing as landing  # noqa: E402
 import build_times_last  # noqa: E402
 
 
@@ -55,7 +56,7 @@ JOB_DAYS = 14
 EVENT_PRS = {2773: "CI", 2782: "CI", 3120: "CI"}
 # why: a marker the owner named; its chart label is this, not the PR title
 EVENT_LABELS = {3120: "ci-trim done"}
-JOB_NAME = re.compile(r"check shard (\d)/3|guards$")
+JOB_NAME = re.compile(rf"{SHARD.pattern}|guards$")
 # why: the other jobs of check.yml, by exact name, each its own series (the shards and guards keep their own ids above)
 CI_JOBS: dict[
     str, tuple[str, str]
@@ -64,18 +65,20 @@ CI_JOBS: dict[
 REBUILT = ("docs-checks",)
 # why: the values of the host= word in a row's detail column; rows without it are unknown
 HOSTS = ("mac", "windows", "cloud")
-READY_TOTAL_STEPS = ("start", "commit", "merge", "checks", "tests", "push", "gate", "pr")
+READY_TOTAL_STEPS = ("start", "commit", "merge", "checks", "named-tests", "tests", "push", "gate", "pr")
 # why: the waits a make ready run spends (capacity.py's slot and load waits, win_run.sh's Windows slot),
 # why: left out of ready-total and ready-tests and shown as ready-wait. Rows with a run= word are already net of them
 READY_WAITS = ("heavy-slot", "heavy-load", "golden-slot", "win-slot")
 NET_SERIES = (
     "ready-total",
     "ready-tests",
+    "ready-attempts",
+    "ci-time",
 )  # why: their old points held waits; a rebuilt point replaces the one at its time
 LOCAL_STEPS = (
     ("ready-tests", "make ready tests step (changed tests, repeat-red, golden gate; Mac)", "tests"),
     ("ready-checks", "Local checks (make ready, checks step)", "checks"),
-    ("ready-golden", "Golden gate (make ready, gate step)", "gate"),
+    ("ready-golden", "Golden gate (make ready, golden step)", "gate"),
 )
 SCOPE_AFFECTED = (
     "affected"  # why: a series whose size depends on what the change touched; compare per test, not in total
@@ -134,10 +137,10 @@ def run_points(runs: list[dict], tags: dict[int, tuple[str | None, str | None]] 
 
 
 def tag_run(jobs: list[list]) -> tuple[str | None, str | None]:
-    # why: a "check shard n/3" job ran = full; the docs-light job's step "Quick docs checks" = docs, "Light checks" = light
+    # why: a "check shard n/N" job ran = full; the docs-light job's step "Quick docs checks" = docs, "Light checks" = light
     # why: cache, full path only, from the jobs' steps: a shard's "Warm the schematic cache when its exact key missed" or the schematic-warm job ran = cold, all skipped = warm
     ran = ("success", "failure")
-    shards = [j for j in jobs if re.match(r"check shard \d/3", j[0]) and j[3] in ran]
+    shards = [j for j in jobs if SHARD.match(j[0]) and j[3] in ran]
     if shards:
         warm = [
             step[1] for j in shards for step in (j[4] if len(j) > 4 else []) if step[0].startswith("Warm the schematic")
@@ -165,7 +168,7 @@ def run_tag(run: dict, jobs: list[list]) -> tuple[str | None, str | None]:
 def main_tag(jobs: list[list]) -> str | None:
     # why: a main push takes the `passed` path (check.yml, plan job) when a pull request run already passed its tree: the shard jobs are skipped and the run only saves caches; "ran" = a shard job ran, "reused" = shards skipped
     # why: a skipped matrix job keeps its unexpanded name (`matrix.label && format('check shard...`), so shards are not matched by name when skipped: reused = the `guards` job skipped and no shard job ran
-    if any(re.match(r"check shard \d/3", j[0]) and j[3] in ("success", "failure") for j in jobs):
+    if any(SHARD.match(j[0]) and j[3] in ("success", "failure") for j in jobs):
         return "ran"
     guards = [j for j in jobs if j[0] == "guards"]
     return "reused" if guards and all(j[3] == "skipped" for j in guards) else None
@@ -284,7 +287,7 @@ def pr_measures(run: dict, jobs: list[list]) -> dict[str, list[list]]:
     found = {"ci-pr-wall": seconds_between(begin, end)}
     starts = [j[1] for j in jobs if j[1]]
     found["ci-pr-queue-wait"] = max(0, seconds_between(begin, min(starts)) or 0) if starts else None
-    shards = [seconds_between(j[1], j[2]) for j in jobs if re.match(r"check shard \d/3", j[0]) and j[3] == "success"]
+    shards = [seconds_between(j[1], j[2]) for j in jobs if SHARD.match(j[0]) and j[3] == "success"]
     found["ci-pr-slowest-shard"] = max((x for x in shards if x), default=None)
     return {sid: [[end, secs]] for sid, secs in found.items() if secs is not None}
 
@@ -310,6 +313,7 @@ def ci_series(days: int, github: bool) -> dict[str, list[list]]:
         budget -= 0 if known else 1
         jobs = cached_jobs(run["id"], attempt, True) or []
         tags[run["id"]] = run_tag(run, jobs)
+        found.setdefault("_runs", []).append((run, jobs, tags[run["id"]][0]))
         if run.get("event") == "pull_request":
             if table := steps_ci.run_table(run, jobs):
                 found.setdefault("_steps", []).append(table)  # why: not a series; build() takes it out
@@ -405,8 +409,9 @@ def ready_series(rows: list[list[str]]) -> dict[str, list[list]]:
     found: dict[str, list[list]] = {sid: [] for sid, _l, _s in LOCAL_STEPS}
     found["ready-total"], found["ready-wait"] = [], []
     waits = [c for c in rows if c[1] == "wait" and c[2] in READY_WAITS]
+    golden = golden_steps.ready_rows(rows)
     for group in ready_runs(rows):
-        steps = {c[2]: c for c in group if c[4] == "ok"}
+        steps = golden_steps.run_steps(group, golden)
         if "pr" not in steps or "tests" not in steps:
             continue  # why: a run that stopped early is not a make ready time
         waited, off, tests_off = waits_of(group, waits)
@@ -431,27 +436,6 @@ def ready_tags(group: list[list[str]]) -> tuple[str | None, str | None]:
     path = next((detail(c)["path"] for c in group if detail(c).get("path")), None)
     gate = next((c[5] for c in group if c[2] == "gate" and len(c) > 5 and c[5] in ("built", "hit")), None)
     return path, gate
-
-
-def pr_heads(numbers: set[int], github: bool) -> dict[int, tuple[str | None, str | None]]:
-    # why: a landed PR's head branch and sha, from GitHub (the make ready log has neither); a merged PR's head never changes, so it is cached
-    found: dict[int, tuple[str | None, str | None]] = {}
-    for num in sorted(numbers):
-        path = CACHE / f"pr-head-{num}.json"
-        info: dict | None = None
-        if path.is_file():
-            info = json.loads(path.read_text(encoding="utf-8"))
-        elif github:
-            try:
-                head = gh([f"repos/{REPO}/pulls/{num}"]).get("head") or {}
-            except (RuntimeError, subprocess.TimeoutExpired):
-                continue
-            info = {"branch": head.get("ref"), "sha": (head.get("sha") or "")[:9] or None}
-            CACHE.mkdir(parents=True, exist_ok=True)
-            path.write_text(json.dumps(info), encoding="utf-8")
-        if info:
-            found[num] = (info.get("branch"), info.get("sha"))
-    return found
 
 
 def landed_prs(rows: list[list[str]]) -> set[int]:
@@ -537,8 +521,9 @@ def tag_counts(series: list[dict], steps_rows: list[list[str]]) -> dict:
 def cpu_series(rows: list[list[str]]) -> dict[str, list[list]]:
     # why: a series' CPU seconds, one [time, seconds] per point the series has a row for; a run counts only when every step has the column
     found: dict[str, list[list]] = {}
+    golden = golden_steps.ready_rows(rows)
     for group in ready_runs(rows):
-        steps = {c[2]: c for c in group if c[4] == "ok"}
+        steps = golden_steps.run_steps(group, golden)
         if "pr" not in steps or "tests" not in steps:
             continue
         spent = [number(c, CPU_COL) for c in group if c[2] in READY_TOTAL_STEPS]
@@ -777,7 +762,7 @@ def with_affects(events: list[dict]) -> list[dict]:
 ATTEMPT_LABELS = {
     "ci-pr-runs": "PR check runs, passed and failed (every run, with its result)",
     "ci-pr-wall": "PR checks, whole run (first queued to last job done)",
-    "ci-pr-slowest-shard": "PR checks, slowest of the three shards",
+    "ci-pr-slowest-shard": "PR checks, slowest test group",
     "ci-pr-queue-wait": "PR checks, wait for a runner before the first job",
     "ready-attempts": "Make ready, every try (passed or stopped; passed ones carry the PR's first try)",
     "ready-golden-build": "Golden gate, the build itself (built or hit)",
@@ -815,13 +800,14 @@ def describe(sid: str) -> tuple[str, str]:
         **{sid_: label for sid_, label, _step in LOCAL_STEPS},
         **FLOW_LABELS,
         **PHASE_LABELS,
+        **landing.LABELS,
         **ATTEMPT_LABELS,
         **dict(CI_JOBS.values()),
     }
     if sid in known:
-        return known[sid], "CI" if sid.startswith("ci-") else "local log"
+        return known[sid], "CI" if sid.startswith("ci-") or sid in landing.LABELS else "local log"
     if sid.startswith("ci-shard-"):
-        return f"CI shard {sid[-1]}/3", "CI"
+        return f"CI test group {sid.removeprefix('ci-shard-')}", "CI"
     if sid == "ci-guards":
         return "CI guards job", "CI"
     if sid == "ci-time":
@@ -889,15 +875,18 @@ def build(out: Path, days: int, github: bool, log: Path | None, land: Path | Non
     previous, previous_cpu = earlier_points(out)
     rows = log_rows(log)
     ci = safe_ci_series(days, github)
-    step_runs = ci.pop("_steps", [])
-    heads = pr_heads(landed_prs(rows), github)
+    step_runs, read = ci.pop("_steps", []), ci.pop("_runs", [])
+    prs = landing.closed_prs(gh, REPO, github)
+    heads = landing.pr_heads(landed_prs(rows), prs, CACHE)
     fresh = {**ci, **local_series(rows), "ci-time": ci_time_series(rows, ci, heads)}
     fresh["waits"] = wait_points(rows, ci.get("ci-pr-queue-wait", []), land)
     fresh.update(land_total_series(land))
+    fresh["landing"] = landing.landing_series(prs, read)
     cpu = cpu_series(rows)
     hosts = host_index(rows)
     # why: the flow series come from FLOW_ROWS, not a second list
-    ids = (*SERIES_IDS, *(row[0] for row in FLOW_ROWS))
+    groups = sorted({s for s in (*previous, *fresh) if s.startswith("ci-shard-")} - set(SERIES_IDS))
+    ids = (*SERIES_IDS, *groups, *(row[0] for row in FLOW_ROWS))
     entries = (
         series_entry(sid, (previous, previous_cpu), (fresh, cpu), hosts, rows[0][0] if rows else None) for sid in ids
     )
