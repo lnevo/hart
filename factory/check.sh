@@ -68,7 +68,7 @@ STEP_TIMINGS_START_MODE=""
 [[ -n "${CI:-}" ]] || STEP_TIMINGS_START_MODE="${HART_RUN_MODE:-$( { source factory/pipeline/step_timings.sh && step_timings_cache_mode "$ROOT"; } 2>/dev/null)}"
 unset HART_RUN_MODE   # why: a job's test runs check.sh, which reads its own
 # A worktree not made by make wt (a subagent's isolation worktree, an older one) may lack the submodules the checks
-# import (CHECK_SUBMODULES in factory/agent/worktrees.py); check them out the way make wt does. Only in a worktree
+# import (SUBMODULES in factory/ship_tidy.py); check them out the way make wt does. Only in a worktree
 # (.git is a file there): the main checkout is not changed, and CI checks them out itself (.github/workflows/check.yml).
 if [[ -z "${CI:-}" && -f .git ]]; then
   "$PY" factory/ship.py submodules || echo "checks that need a missing submodule will fail (SCHEMATIC_REQUIRED=0 lets the schematic ones skip)"
@@ -353,7 +353,7 @@ for pass in slow rest; do
 done
 # The longest jobs start first, none waiting behind the quick ones: the Layout Editor job, unit-jmri, then the tiny jobs
 # and the per-file portal, guard and host jobs, the files in SLOW of each folder (10-20 s each) first.
-SLOW=" test_worktrees.py test_panelpro_wrappers.py test_deploy_stage.py test_deploy_gates.py test_deploy_preflight.py test_redeploy_commit.py test_deploy_gates_ship.py test_main_panel_names_copies.py test_build_tables.py test_build_panels.py "
+SLOW=" test_panelpro_wrappers.py test_deploy_stage.py test_deploy_gates.py test_deploy_preflight.py test_redeploy_commit.py test_deploy_gates_ship.py test_main_panel_names_copies.py test_build_tables.py test_build_panels.py "
 # The Layout Editor test files run as one job in one process: each builds the three-level candidate through
 # test_build_layout_le.built(), cached per process, so three jobs solved the sheet three times side by side (5 minutes each).
 LE_TESTS="test_build_layout_le test_le_cutover test_le_mast_parity"
@@ -368,7 +368,7 @@ unit "unit-guards layout-editor ($LE_TESTS)" env PYTHONPATH="factory/audit/tests
 # Host, guard, schematic and portal tests: one job per file in SLOW, BY_CLASS or factory/ci/unit_solo.txt (over 1 s, or
 # named by their job in unit_decls.py), the rest of a folder in its one "<kind> tiny" job, queued first. A BY_CLASS file
 # runs one job per class (the deploy tests took 456 s per file in scratch repos, 94 s per class; unsharded CI keeps files).
-BY_CLASS=" test_worktrees.py "
+BY_CLASS=" "
 [[ -n "${CI:-}" && -z "$SHARD" ]] || BY_CLASS+=" test_deploy_gates.py test_deploy_gates_ship.py test_deploy_preflight.py "
 SOLO=$'\n'"$(grep -v '^#' factory/ci/unit_solo.txt)"$'\n'
 unit_files() {   # unit_files KIND DIR FILE...

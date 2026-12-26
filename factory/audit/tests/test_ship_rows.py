@@ -11,7 +11,7 @@ import tempfile
 import time
 import unittest
 import unittest.mock
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, UTC
 from pathlib import Path
 
 sys.path[:0] = [
@@ -257,10 +257,10 @@ class TidyCase(TidyBase):
         self.gh({"open": [{"number": 4}], "merged": [{"number": 4}]})
         git(self.main, "worktree", "lock", "--reason", "live", str(self.tree))
         (kept,) = TIDY.sweep(self.main)
-        self.assertIn("kept topic: open PR #4", kept)
+        self.assertIn("waiting topic: open PR #4", kept)
         self.gh({"merged": [{"number": 4}]})
         (line,) = TIDY.sweep(self.main)
-        self.assertEqual(line, "kept topic: locked (live)")
+        self.assertEqual(line, "waiting topic: locked (live)")
         git(self.main, "worktree", "unlock", str(self.tree))
         (line,) = TIDY.sweep(self.main)
         self.assertEqual(line, "removed topic")
@@ -329,7 +329,7 @@ class TidyCase(TidyBase):
         self.gh({"merged": [{"number": 4}]})
         self.lock(f"hart: lane branch agent/claude/topic; was: claude agent x (pid {os.getpid()})")
         (line,) = TIDY.sweep(self.main)
-        self.assertRegex(line, r"^kept topic: locked \(hart: lane branch")
+        self.assertRegex(line, r"^waiting topic: locked \(hart: lane branch")
         self.assertTrue(self.tree.exists())
 
     def test_the_lane_lock_with_a_dead_pid_in_its_was_part_does_not_keep_a_tree(self) -> None:
@@ -354,7 +354,7 @@ class TidyCase(TidyBase):
         self.gh({"merged": [{"number": 4}]})
         self.old(self.tree)
         self.lock(f"claude agent x (pid {os.getpid()})")
-        self.assertIn("kept topic: locked (claude agent x (pid", TIDY.sweep(self.main)[0])
+        self.assertIn("waiting topic: locked (claude agent x (pid", TIDY.sweep(self.main)[0])
         self.assertTrue(self.tree.exists())
 
     def test_a_released_lock_is_unlocked_and_a_held_one_is_never_forced(self) -> None:
@@ -491,7 +491,7 @@ class TidyCase(TidyBase):
 
     def test_a_pr_head_that_is_not_local_keeps_the_tree_with_a_line(self) -> None:
         self.gh({"merged": [{"number": 4, "headRefOid": "1" * 40}]})
-        self.assertEqual(TIDY.sweep(self.main), ["kept topic: PR head not local"])
+        self.assertEqual(TIDY.sweep(self.main), ["waiting topic: PR head not local"])
         self.assertTrue(self.tree.exists())
 
     def test_a_pr_head_missing_locally_is_fetched_once_and_then_judged(self) -> None:
@@ -545,9 +545,15 @@ class TidyCase(TidyBase):
                 seen.assert_not_called()
             git(self.main, "remote", "set-url", "origin", str(self.main.parent / "nowhere.git"))
             self.assertEqual(
-                TIDY.sweep(self.main), ["fetch failed, using last-fetched refs", "kept topic: PR head not local"]
+                TIDY.sweep(self.main), ["fetch failed, using last-fetched refs", "waiting topic: PR head not local"]
             )
             self.assertEqual(calls, [])
+
+    def test_every_regenerable_output_is_a_gitignore_line_of_the_repo(self) -> None:
+        lines = (Path(__file__).resolve().parents[3] / ".gitignore").read_text().splitlines()
+        found = TIDY.ship_locks.regenerable()
+        self.assertIn("www/admin/data/build-times.json", found)
+        self.assertEqual([rel for rel in found if f"/{rel}" not in lines], [])
 
     def test_a_regenerable_ignored_file_does_not_keep_a_tree(self) -> None:
         self.gh({"merged": [{"number": 4}]})
@@ -620,7 +626,7 @@ class TidyCase(TidyBase):
         self.assertEqual(TIDY.sweep(self.main), ["worktree sweep: nothing merged to remove"])
 
     def test_a_tree_merged_inside_the_grace_waits_and_one_merged_long_ago_goes(self) -> None:
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         self.gh({"merged": [{"number": 4, "mergedAt": now.isoformat()}]})
         (line,) = TIDY.sweep(self.main)
         self.assertRegex(line, r"waiting topic: merged 0 minutes ago, the 30-minute grace")
@@ -628,7 +634,7 @@ class TidyCase(TidyBase):
         self.assertEqual(TIDY.sweep(self.main), ["removed topic"])
 
     def test_the_grace_applies_to_the_sweep_of_one_branch_too(self) -> None:
-        self.gh({"merged": [{"number": 4, "mergedAt": datetime.now(timezone.utc).isoformat()}]})
+        self.gh({"merged": [{"number": 4, "mergedAt": datetime.now(UTC).isoformat()}]})
         (line,) = TIDY.sweep(self.main, "agent/claude/topic")
         self.assertRegex(line, r"^waiting topic: merged 0 minutes ago")
 

@@ -62,15 +62,7 @@ unit-guards test_unit_declarations
 unit-guards test_unit_imports
 unit-guards test_workflows
 unit-guards test_workflows_lane_findings
-unit-guards test_worktree_batch
-unit-guards test_worktree_busy
-unit-guards test_worktree_closed
-unit-guards test_worktree_extras
-unit-guards test_worktree_remove
-unit-guards test_worktree_rules
 unit-guards test_worktree_sweep_hook
-unit-guards test_worktrees_rescue
-unit-guards test_worktrees_submodule
 unit-guards test_write_inventory
 unit-hosts test_backups
 unit-hosts test_ci_pass

@@ -295,9 +295,9 @@ class GateCase(HoldBase):
                 report: list[dict] = []
                 with self.subTest(dirty=dirty, dry=dry), LOCKS.gate(self.main):
                     lines = TIDY.sweep(self.main, report=report, dry=dry)
-                    self.assertRegex(lines[0], "^kept topic: .*another sweep runs")
+                    self.assertRegex(lines[0], "^waiting topic: .*another sweep runs")
                     self.assertEqual([(e["action"], e["reason"]) for e in report], [("waiting", "busy")])
-                    self.assertIs(TIDY.complete(lines, report), False)
+                    self.assertIs(SHIP.ship_report.complete(lines, report), False)
                     self.assertTrue(self.tree.exists())
 
     def test_a_dry_run_with_a_shut_gate_does_not_look_for_a_half_moved_tree(self) -> None:
@@ -398,6 +398,62 @@ class ReportCase(HoldBase):
         found = TIDY.entry(self.main, tree, "would remove re", ago(2))
         self.assertEqual((found["action"], found["reason"]), ("would remove", "merged"))
 
+    def test_an_idle_tree_with_changes_and_no_merged_pr_is_live_work_and_no_leftover(self) -> None:
+        self.gh({})
+        self.dirty()
+        self.assertEqual(self.entry(), ("kept", "no-pr-dirty"))
+        self.assertRegex(self.report()["lines"][0], "^kept topic: changes: .. work.txt")
+        self.gh({"all": [{"state": "CLOSED"}]})
+        self.assertEqual(self.entry(), ("kept", "reused"))
+
+    def test_a_lock_that_comes_after_the_check_is_a_wait(self) -> None:
+        late = lambda *a: (self.gitdir / "locked").write_text("late\n") and ()  # noqa: E731
+        with unittest.mock.patch.object(LOCKS, "save_progress", late):
+            self.assertEqual(self.entry(), ("waiting", "busy"))
+
+    def test_a_dry_run_that_lacks_one_pr_head_still_judges_the_rest(self) -> None:
+        self.gh({"merged": [{"number": 4, "headRefOid": "1" * 40}]})
+        self.assertEqual(self.entry("--dry-run"), ("waiting", "not-fetched"))
+        self.assertIsNotNone(self.since)
+        (self.main.parent / "bin/gh").write_text("#!/bin/sh\nexit 1\n")
+        self.assertEqual(self.entry("--dry-run", complete=False), ("waiting", "unknown"))
+
+    def test_other_peoples_words_in_a_line_do_not_make_the_sweep_incomplete(self) -> None:
+        words = "git worktree list timed out, cannot tell"
+        self.lock(words)
+        self.assertEqual(self.entry(), ("waiting", "locked"))
+        self.assertRegex(self.report()["lines"][0], f"^waiting topic: locked .{words}")
+        git(self.main, "worktree", "unlock", str(self.tree))
+        self.merge(2)
+        self.put("cannot tell another sweep runs", "x\n")
+        self.assertEqual(self.entry(), ("kept", "dirty"))
+        self.exclude("*runs")
+        self.assertEqual(self.entry(), ("kept", "ignored"))
+
+    def test_what_git_does_not_list_in_a_worktrees_folder_has_a_line_and_stays(self) -> None:
+        trees, other = self.tree.parent, self.main.parent / "other"
+        plugin = self.main / TIDY.SUBMODULES[0] / ".claude/worktrees/agent-b"
+        (trees / "left-over").mkdir()
+        (trees / "notes.log").write_text("x\n")
+        (trees / ".hidden").mkdir()
+        git(self.main, "clone", "-q", str(self.main.parent / "origin.git"), str(other))
+        for path in (trees / "agent-a", plugin):
+            git(other, "worktree", "add", "-q", "--detach", str(path))
+        os.utime(trees / "left-over", (time.time() - 3600,) * 2)
+        self.assertEqual(len(TIDY.strays(self.main, TIDY.registered(self.main), None)), 1)  # why: the rest are new
+        for path in (trees / "agent-a", trees / "notes.log", plugin):
+            os.utime(path, (time.time() - 3600,) * 2)
+        self.assertEqual(len(TIDY.sweep(self.main, "agent/claude/topic", dry=True)), 1)  # why: a land's own sweep
+        data = self.report()
+        found = {e["path"]: (e["action"], e["reason"]) for e in data["entries"]}
+        mine, stray = ("waiting", "submodule"), ("kept", "stray")
+        wanted = {trees / "agent-a": mine, plugin: mine, trees / "left-over": stray, trees / "notes.log": stray}
+        self.assertEqual(found, {str(self.tree): ("removed", "merged")} | {str(p): e for p, e in wanted.items()})
+        said = [line.split(":")[0] for line in data["lines"][1:]]
+        self.assertEqual(said, ["waiting agent-a", "kept left-over", "kept notes.log", "waiting agent-b"])
+        self.assertIs(data["complete"], True)
+        self.assertTrue(all(path.exists() for path in wanted))
+
     def test_detached_and_outside_trees_have_entries_and_a_held_one_has_none(self) -> None:
         self.dirty()
         self.assertEqual(self.entry(), ("removed", "rescue"))
@@ -420,7 +476,7 @@ class ReportCase(HoldBase):
     def test_a_sweep_out_of_time_or_shut_out_is_not_complete(self) -> None:
         self.assertIs(self.report("--budget", "-1")["complete"], False)
         for line in ("left 3: out of time, the next sweep goes on", "held worktrees: not looked at (x)"):
-            self.assertFalse(TIDY.complete(["kept topic: x", line], []))
+            self.assertFalse(SHIP.ship_report.complete(["kept topic: x", line], []))
 
     def test_a_worktree_list_that_fails_or_is_empty_is_valid_json_and_not_complete(self) -> None:
         real = TIDY.run
@@ -451,7 +507,8 @@ class ReportCase(HoldBase):
 
             with self.subTest(str(answer)), unittest.mock.patch.object(TIDY, "run", run):
                 data = self.report()
-                self.assertRegex(data["lines"][0], "^kept topic: git worktree list ")
+                self.assertRegex(data["lines"][0], "^waiting topic: git worktree list ")
+                self.assertEqual(data["entries"][0]["reason"], "unknown")
                 self.assertIs(data["complete"], False)
 
     def test_a_last_head_check_that_runs_out_of_time_keeps_the_tree_and_is_not_complete(self) -> None:
@@ -464,7 +521,7 @@ class ReportCase(HoldBase):
 
         with unittest.mock.patch.object(subprocess, "run", run):
             data = self.report()
-        self.assertRegex(data["lines"][0], "^kept topic: .*cannot tell if its HEAD moved")
+        self.assertRegex(data["lines"][0], "^waiting topic: .*cannot tell if its HEAD moved")
         self.assertIs(data["complete"], False)
 
     def test_a_check_that_runs_out_of_time_is_not_complete(self) -> None:

@@ -490,7 +490,6 @@ class DocsUnitTests(unittest.TestCase):
 
     def test_check_sh_lists_are_read(self) -> None:
         self.assertIn("test_build_layout_le", check_sh_list("LE_TESTS"))
-        self.assertIn("test_worktrees.py", check_sh_list("BY_CLASS"))
         self.assertIn("test_deploy_gates.py", check_sh_list("BY_CLASS"))
         with self.assertRaisesRegex(AssertionError, "no NOPE= list"):
             check_sh_list("NOPE")

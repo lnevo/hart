@@ -22,7 +22,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/audit/tests")
-from repo_template import fresh_trees  # noqa: E402
+from repo_template import shared  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("factory/repo", "factory/agent")  # orient.py's halves, and git_cmd, as when it runs
@@ -40,7 +40,7 @@ def load(path: Path, name: str):
 
 
 OR = load(ROOT / "factory/repo/orient.py", "hart_orient_for_overlap_test")
-WT = load(ROOT / "factory/agent/worktrees.py", "hart_worktrees_for_overlap_test")
+WT = load(ROOT / "factory/agent/worktree_list.py", "hart_worktrees_for_overlap_test")
 
 
 def sh(*args: str, cwd) -> str:
@@ -101,7 +101,7 @@ class Repo(unittest.TestCase):
         (e / "skip.log").write_text("ignored\n")
 
     def setUp(self):
-        self.base = fresh_trees(Repo.build, WT)
+        self.base = shared(Repo.build).fresh()
         self.main = self.base / "main"
         self.d = self.base / "d"
         self.a = self.base / "a"

@@ -1,4 +1,4 @@
-"""orient.py (OR) and worktrees.py loaded for the orient tests, no tests (wiki/projects/code-sweep.md)."""
+"""orient.py (OR) and worktree_list.py (WT) loaded for the orient tests, no tests (wiki/projects/code-sweep.md)."""
 
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ def load(path: Path, name: str):
 hartlib.root.use("factory/repo")  # orient.py imports orient_pages from its own folder, as when it runs
 OR = load(ROOT / "factory/repo/orient.py", "hart_orient_test")
 
-WT = load(ROOT / "factory/agent/worktrees.py", "hart_worktrees_for_orient_test")
+WT = load(ROOT / "factory/agent/worktree_list.py", "hart_worktrees_for_orient_test")
 
 
 def sh(*args: str, cwd) -> str:
