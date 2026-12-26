@@ -149,6 +149,34 @@ class PickCase(unittest.TestCase):
                 hit, subprocess.run(["bash", "-c", '[[ "$1" =~ $2 ]]', "_", job, only]).returncode == 0, job
             )
 
+    @staticmethod
+    def matches(regex: str, job: str) -> bool:
+        return subprocess.run(["bash", "-c", '[[ "$1" =~ $2 ]]', "_", job, regex]).returncode == 0
+
+    def test_a_picked_tiny_file_runs_in_its_folders_tiny_job_alone_and_beside_a_solo_file(self) -> None:
+        folders = {"pkg/tests": "unit-pkg"}
+        solo = frozenset({"unit-pkg test_eta"})
+        alone, _ = T.only(["pkg/tests/test_mover.py"], folders, solo)
+        self.assertTrue(self.matches(alone, "unit-pkg tiny"))
+        self.assertFalse(self.matches(alone, "unit-pkg test_eta"))
+        beside, _ = T.only(["pkg/tests/test_eta.py", "pkg/tests/test_mover.py"], folders, solo)
+        for job in ("unit-pkg tiny", "unit-pkg test_eta", "unit-pkg test_mover", "unit-pkg skipped (no venv)"):
+            self.assertTrue(self.matches(beside, job), job)
+
+    def test_a_picked_solo_file_does_not_run_the_tiny_job(self) -> None:
+        only, _ = T.only(["pkg/tests/test_eta.py"], {"pkg/tests": "unit-pkg"}, frozenset({"unit-pkg test_eta"}))
+        self.assertTrue(self.matches(only, "unit-pkg test_eta"))
+        self.assertFalse(self.matches(only, "unit-pkg tiny"))
+
+    def test_the_solo_list_of_the_checkout_decides_which_picked_file_is_tiny(self) -> None:
+        self.write("factory/ci/unit_solo.txt", "# a comment\nunit-pkg test_eta\n")
+        self.assertEqual(frozenset({"unit-pkg test_eta"}), T.solo_jobs(self.repo))
+        self.write("pkg/mover.py", "x = 2\n")
+        self.commit()
+        with contextlib.redirect_stdout(io.StringIO()):
+            T.run_tests(self.repo, self.base)
+        self.assertTrue(self.matches((self.repo / "only.txt").read_text(), "unit-pkg tiny"))
+
     def run_eta(self, **env: str) -> str:
         self.write("pkg/eta.py", "x = 2\n")
         self.commit()

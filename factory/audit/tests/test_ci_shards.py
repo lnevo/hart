@@ -145,7 +145,12 @@ class CheckShShardTest(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.tmp = tempfile.TemporaryDirectory()
         cls.s = scratch_check_sh(Path(cls.tmp.name))
-        for rel in ("factory/ci/shards.py", "factory/ci/unit_solo.txt"):
+        for rel in (
+            "factory/ci/shards.py",
+            "factory/ci/unit_solo.txt",
+            "factory/ci/unit_batch.py",
+            "factory/ci/unit_order.py",
+        ):
             cls.s.write(rel, (ROOT / rel).read_text(encoding="utf-8"))
 
     @classmethod
@@ -244,7 +249,6 @@ class CheckShShardTest(unittest.TestCase):
         self.assertEqual(["test_a", "test_b", "test_slow"], sorted(ran.read_text(encoding="utf-8").split()))
 
     def test_a_seed_runs_each_unit_job_in_its_order_and_a_failure_names_the_replay(self) -> None:
-        self.s.write("factory/ci/unit_order.py", (ROOT / "factory/ci/unit_order.py").read_text(encoding="utf-8"))
         bad = "import unittest\nclass T(unittest.TestCase):\n    def test_x(self):\n        self.fail('order')\n"
         self.s.write("www/scripts/tests/test_order_bad.py", bad)
         self.addCleanup((self.s.repo / "www/scripts/tests/test_order_bad.py").unlink)
@@ -252,13 +256,29 @@ class CheckShShardTest(unittest.TestCase):
         done = self.run_check(CHECK_ONLY=only, CHECK_TEST_SEED="7")
         self.assertEqual(1, done.returncode, done.stdout + done.stderr)
         self.assertIn(
-            "unit order: seed 7; replay: PYTHONPATH=www/scripts/tests python3 factory/ci/unit_order.py --seed 7 -b -q",
-            done.stdout,
+            "unit order: seed 7; replay: python3 factory/ci/unit_batch.py --seed 7 www/scripts/tests", done.stdout
         )
         self.assertIn("test_order_bad.T.test_x", done.stdout, "a failure in a shared job names its test file")
         plain = self.run_check(CHECK_ONLY=only, CHECK_TEST_SEED="x7")
         self.assertIn("CHECK_TEST_SEED=x7 is not a number", plain.stdout)
         self.assertNotIn("unit order:", plain.stdout)
+
+    def test_a_tiny_file_that_ends_the_process_with_0_fails_the_job_and_names_the_files_it_hid(self) -> None:
+        quit_early = (
+            "import os\nimport unittest\nclass T(unittest.TestCase):\n    def test_x(self):\n        os._exit(0)\n"
+        )
+        fine = "import unittest\nclass T(unittest.TestCase):\n    def test_x(self):\n        pass\n"
+        self.s.write("www/scripts/tests/test_a_early.py", quit_early)
+        self.s.write("www/scripts/tests/test_b_late.py", fine)
+        for name in ("test_a_early", "test_b_late"):
+            self.addCleanup((self.s.repo / f"www/scripts/tests/{name}.py").unlink)
+        for seed in ("", "3"):
+            with self.subTest(seed=seed):
+                done = self.run_check(CHECK_ONLY="^unit-portal tiny$", CHECK_TEST_SEED=seed)
+                self.assertEqual(1, done.returncode, done.stdout + done.stderr)
+                self.assertIn("unit batch: FAILED: test_a_early: did not finish", done.stdout)
+                if not seed:
+                    self.assertIn("unit batch: FAILED: test_b_late: never started", done.stdout)
 
     def test_a_bad_shard_stops_the_run_before_any_job(self) -> None:
         done = self.run_check(CHECK_SHARD="4/2")

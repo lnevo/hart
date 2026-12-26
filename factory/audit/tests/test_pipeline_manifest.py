@@ -419,6 +419,7 @@ CHECK_SH_MACHINERY = {
     "factory/ci/unit_env.sh",
     "factory/ci/notices.sh",  # why: which failed jobs are notices (owner 12-20 Q5); it runs no check
     "factory/ci/unit_order.py",  # why: runs a unit job's own unittest arguments in a seeded order; it adds no check
+    "factory/ci/unit_batch.py",  # why: runs a folder's tiny test files as one job, each named; it adds no check
 }
 SCRIPT_RE = re.compile(r"[\w$\"{}./*-]*/[\w*.-]*\.(?:py|sh)\b")
 TEST_GLOB_RE = re.compile(r'(?:"\$JMRI_TESTS"|"\$dir"|[\w/]+/tests)/test\*\.py')
@@ -450,7 +451,7 @@ def check_sh_problems(text: str, manifest_scripts) -> list[str]:
             out.append(f"line {n}: a run line outside the manifest's static loop: {line}")
         if re.match(r"(eval\s+\"?)?later\s", line) and not LATER_OK.match(line):
             out.append(f"line {n}: a later line with a command of its own: {line}")
-        if re.match(r"unit\s", line) and "-m unittest" not in line:
+        if re.match(r"unit\s", line) and "-m unittest" not in line and "factory/ci/unit_batch.py" not in line:
             out.append(f"line {n}: a unit job that is not a unittest run: {line}")
         for script in manifest_scripts:
             if script in line:

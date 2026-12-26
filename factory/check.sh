@@ -393,7 +393,7 @@ unit_files() {   # unit_files KIND DIR FILE...
     if [[ "$BY_CLASS$SLOW" == *" $f "* || "$SOLO" == *$'\n'"$kind ${f%.py}"$'\n'* ]]; then own+=("$f"); else tiny+=("${f%.py}"); fi
   done
   if (( ${#tiny[@]} )); then
-    unit "$kind tiny" env PYTHONPATH="$d${PYTHONPATH:+:$PYTHONPATH}" "$PY" -m unittest -b -q "${tiny[@]}"
+    unit "$kind tiny" "$PY" factory/ci/unit_batch.py ${TEST_SEED:+--seed "$TEST_SEED"} "$d" "${tiny[@]}"
   fi
   for f in ${own[@]+"${own[@]}"}; do
     if [[ "$BY_CLASS" == *" $f "* ]]; then
