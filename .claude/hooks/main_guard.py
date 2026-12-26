@@ -515,12 +515,8 @@ def host_problem(command: str, flag: OperatingFlag, env: LayoutEnv) -> str | Non
         commands = shell_parse.rough_commands(command)
     exported: dict[str, str] = {}  # VAR=value and export VAR=value commands seen so far (make redeploy's HOSTS)
     for cmd in commands:
-        if shell_parse.apart(cmd):
-            pass
-        elif not cmd.words:
-            exported.update(cmd.assigned)
-        elif cmd.words[0] == "export":
-            exported.update(assignments(cmd.words[1:]))
+        if cmd.words[:1] in ((), ("export",)) and not shell_parse.apart(cmd):
+            exported.update(assignments(cmd.words[1:]) if cmd.words else cmd.assigned)
         found = host_control(cmd, flag, exported, env, command)
         if found:
             return found
@@ -772,7 +768,7 @@ def decide(data: dict) -> int:
     cwd = data.get("cwd") or os.getcwd()
     project = os.environ.get("CLAUDE_PROJECT_DIR", cwd)
     session, agent = str(data.get("session_id") or ""), str(data.get("agent_id") or "")
-    for rule, why in findings(command, cwd, project, session, agent):
+    for rule, why in shell_parse.readings(lambda: findings(command, cwd, project, session, agent)):
         # why: an id with no registry row is noted and skipped, so the checks after it still run
         if block_log.listed(rule, GUARD.hook):
             return refuse(data, GUARD, rule, "" if rule == "private-name" else command, why)
@@ -780,10 +776,6 @@ def decide(data: dict) -> int:
 
 
 def findings(command: str, cwd: str, project: str, session: str, agent: str = "") -> Iterator[Found]:
-    return shell_parse.readings(lambda: reading_findings(command, cwd, project, session, agent))
-
-
-def reading_findings(command: str, cwd: str, project: str, session: str, agent: str) -> Iterator[Found]:
     yield from line_problems(command, cwd)
     yield from subagent_land.land_problems(command, agent)
     yield from repo_problems(command, cwd, project)

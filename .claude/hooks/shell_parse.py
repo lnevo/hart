@@ -139,7 +139,6 @@ RUNNERS: dict[str, frozenset[str]] = {
     "pdm": frozenset(),
     "pipx": frozenset({"--spec", "--python"}),
 }
-# The other options of `uv --help` and `uv run --help` that take the next word as a value.
 UV_MORE = frozenset(
     "-C -P -f -i --allow-insecure-host --cache-dir --color --config-file --config-setting --config-settings"
     " --config-settings-package --default-index --exclude-newer --exclude-newer-package --extra-index-url --find-links"
@@ -157,16 +156,13 @@ REDIRECT = re.compile(r"\d*(&>>?|>&|<&|>>|>\||<>|<<<|>|<)(.*)", re.S)
 NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
 
-# why: a command behind a launcher may only add stops, so what any reading stops is stopped. What that command sets (its
-# why: folder, variables) holds in "follow" and not in "apart"; "known" follows too, without the options in UV_MORE
-READINGS = ("follow", "apart", "known")
+READINGS = ("follow", "apart", "known")  # "known": without UV_MORE; a guard stops what any of them stops
 Found = TypeVar("Found")
 _reading = READINGS[0]
-_differ: set[str] = set()  # the readings that may read this line another way
+_differ: set[str] = set()
 
 
 def readings(check: Callable[[], Iterator[Found]]) -> Iterator[Found]:
-    """What `check` finds in each reading of the line it parses; one reading when the line has no launcher."""
     global _reading
     _differ.clear()
     try:
@@ -204,7 +200,6 @@ class SimpleCommand:
 
 
 def apart(cmd: SimpleCommand) -> bool:
-    """True when what `cmd` sets (its folder, variables) does not hold for the commands after it in this reading."""
     return cmd.elsewhere and _reading == "apart"
 
 
