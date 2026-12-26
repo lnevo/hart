@@ -20,7 +20,8 @@ Run = Callable[..., Any]
 CACHE = Path.home() / ".cache" / "hart" / "status" / "prs-cache.json"
 REPO_SLUG = "lnevo/hart"
 FIELDS = (
-    "number,title,state,headRefName,createdAt,updatedAt,mergedAt,closedAt,url,isDraft,body,statusCheckRollup,headRefOid"
+    "number,title,state,headRefName,createdAt,updatedAt,mergedAt,closedAt,url,isDraft,body,statusCheckRollup,headRefOid,"
+    "isCrossRepository"
 )
 SEARCH_CAP = 1000  # why: GitHub's search API answers at most this many results per query
 RAW = "Accept: application/vnd.github.raw"

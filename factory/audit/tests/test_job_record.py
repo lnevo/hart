@@ -228,6 +228,13 @@ class Life(JobCase):
         self.ready(tree, body="Lane: W3a of rerail")
         self.assertEqual((self.one()["id"], self.one()["pr"]), ("rerail--w3a", 9))
 
+    def test_a_lane_typed_with_and_without_a_capital_is_one_job_at_ready(self) -> None:
+        tree = self.tree(self.repo(), "topic", "agent/claude/topic")
+        jr.start("", ("rerail", "w3a"))
+        self.put("second", self.one() | {"id": "second", "lane": "W3a", "branch": "agent/claude/topic"})
+        self.ready(tree, body="Lane: W3a of rerail")
+        self.assertEqual(self.one()["pr"], 9)
+
     def test_a_second_pr_of_a_lane_gets_its_own_record(self) -> None:
         tree = self.tree(self.repo(), "topic", "agent/claude/topic")
         self.ready(tree, 8, "Lane: W3a of rerail", "agent/claude/first")
@@ -406,6 +413,16 @@ class Life(JobCase):
         merged = (start + timedelta(hours=2)).isoformat()
         jr.from_github([opened | {"state": "MERGED", "mergedAt": merged}])
         self.assertEqual((self.one()["state"], jr.local(self.one()["ended"])), ("merged", jr.local(merged)))
+
+    def test_a_forks_pr_changes_no_job(self) -> None:
+        jr.start("", LANE)
+        before, late = self.one(), (jr.now() + timedelta(hours=1)).isoformat()
+        named = {"number": 5, "state": "CLOSED", "headRefName": "x", "body": "Lane: W3a of rerail", "createdAt": late}
+        jr.from_github([named | {"isCrossRepository": True}])
+        self.assertEqual(self.one(), before)
+        jr.from_github([named | {"isCrossRepository": False}])
+        self.assertEqual(self.one()["state"], "closed")
+        self.assertIn("isCrossRepository", jr.GH_FIELDS)
 
     def test_kind_and_lane_line(self) -> None:
         self.assertEqual(jr.kind_of(["wiki/a.md", "www/x.js"]), "site")
