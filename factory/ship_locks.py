@@ -12,6 +12,7 @@ import math
 import os
 import re
 import shutil
+import stat
 import subprocess
 import time
 from collections.abc import Iterable, Iterator
@@ -33,6 +34,7 @@ TOOL_OUTPUT = frozenset({".cache", ".claude/logs"})
 REGENERABLE_CSV = Path(__file__).parent / "agent" / "regenerable_outputs.csv"
 # why: make ready's BODY_FILE, left untracked at the top of a lane's worktree; copied with the progress notes
 LEFTOVER = re.compile(r"\?\? (pr-body[^/\"]*\.md)")
+REFLOG = re.compile(rb"[0-9a-f]{40,64} [0-9a-f]{40,64} [^\n]*> (\d{1,12}) [+-]\d{4}(?:\t[^\n]*)?\n")
 LOCK_PID = re.compile(r"\bpid (\d{1,9})\b")
 LOCK_START = re.compile(r"\bstart (\w{3} \w{3} +\d{1,2} \d{2}:\d{2}:\d{2} \d{4})\b")
 STAMP = "%a %b %d %H:%M:%S %Y"
@@ -182,23 +184,36 @@ def changes(path: Path, deadline: float = math.inf) -> list[str]:
     return status.splitlines() + marked + inner
 
 
+def changed_at(file: str, gitdir: Path) -> float:
+    """A file's change time; git gc rewrites every reflog, so one counts by its lines, or when in doubt by its file."""
+    info = os.lstat(file)
+    if stat.S_ISREG(info.st_mode) and gitdir in Path(file).parents and "logs" in Path(file).relative_to(gitdir).parts:
+        with contextlib.suppress(OSError):
+            rows = [REFLOG.fullmatch(line) for line in Path(file).read_bytes().splitlines(keepends=True)]
+            if rows and all(rows):
+                return max(float(row[1]) for row in rows if row)
+    return info.st_mtime
+
+
 def newest(path: Path, gitdir: Path, deadline: float) -> float:
-    """The latest change time of anything in a worktree and its git folder, whose lock is not counted; OSError when a
-    part cannot be read or the time runs out, ValueError when it holds a linked checkout of another repository."""
-    last, skip = 0.0, {os.path.join(gitdir, "."), os.path.join(gitdir, "locked")}
+    """The latest change time of anything in a worktree and of the files in its git folder, whose lock is not counted;
+    OSError when a part cannot be read or the time runs out, ValueError when it holds a linked checkout of another
+    repository."""
+    last, lock = 0.0, os.path.join(gitdir, "locked")
 
     def fail(exc: OSError) -> None:
         raise exc
 
-    for folder, _, files in itertools.chain(os.walk(path, onerror=fail), os.walk(gitdir, onerror=fail)):
+    for top, (folder, _, files) in ((top, row) for top in (path, gitdir) for row in os.walk(top, onerror=fail)):
         if time.monotonic() > deadline:
             raise TimeoutError("out of time")
         if ".git" in files and folder != str(path):
             named = Path(folder, ".git").read_text(encoding="utf-8").partition("gitdir:")[2].strip()
             if gitdir not in Path(folder, named).resolve().parents:
                 raise ValueError(f"{os.path.relpath(folder, path)} is a checkout of another repository")
-        seen = {os.path.join(folder, name) for name in (".", *files)} - skip
-        last = max([last, *(os.lstat(file).st_mtime for file in seen)])
+        # why: git status makes and drops a lock file, which touches the folders in the git folder
+        seen = {os.path.join(folder, name) for name in (files if top == gitdir else (".", *files))} - {lock}
+        last = max([last, *(changed_at(file, gitdir) for file in seen)])
     return last
 
 

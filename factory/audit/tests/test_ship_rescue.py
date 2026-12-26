@@ -49,6 +49,10 @@ def snapshot(*tops: Path) -> dict[tuple[int, str], tuple[int, bytes]]:
 
 class HoldBase(SubmoduleBase):
     def setUp(self) -> None:
+        # why: the reflog lines of the commits a test makes are then as old as age() makes the files
+        dated = unittest.mock.patch.dict(os.environ, {"GIT_COMMITTER_DATE": ago(48)})
+        dated.start()
+        self.addCleanup(dated.stop)
         super().setUp()
         home = self.main.parent / "home"
         patch = unittest.mock.patch.dict(os.environ, {"HOME": str(home)})
@@ -280,6 +284,39 @@ class KeepCase(HoldBase):
                 self.age(23, top)
                 self.kept("changes: .. work.txt; it changed in the last 24 hours")
                 self.age()
+
+    def test_a_rewritten_reflog_and_a_dropped_lock_file_are_no_change_but_a_new_reflog_line_is(self) -> None:
+        self.module()
+        self.merge(25)
+        self.dirty()
+        logs = [file for file in self.gitdir.rglob("logs/**/*") if file.is_file()]
+        self.assertIn(self.gitdir / "logs/HEAD", logs)
+        for log in logs:
+            log.write_bytes(log.read_bytes())  # why: what git gc does to every worktree's log
+        for folder in (self.gitdir, *(f for f in self.gitdir.rglob("*") if f.is_dir())):
+            os.utime(folder)
+        log, before = self.gitdir / "logs/HEAD", (self.gitdir / "logs/HEAD").read_bytes()
+        newer = f"{'1' * 40} {'2' * 40} t <t@example.com> {int(time.time()) - 60} +0000\treset: moving to HEAD\n"
+        log.write_bytes(before + newer.encode())
+        self.age(25, self.tree)
+        self.kept("changes: .. work.txt; it changed in the last 24 hours")
+        log.write_bytes(before)
+        self.assertRegex(self.sweep(), "^moved topic whole to ")
+
+    def test_an_empty_or_oddly_shaped_or_unreadable_reflog_counts_by_its_file_time(self) -> None:
+        self.dirty()
+        log, real = self.gitdir / "logs/HEAD", Path.read_bytes
+        good = log.read_bytes()
+        for name, text in (("empty", b""), ("odd", good + b"x\n"), ("cut", good[:-1]), ("unreadable", good)):
+            log.write_bytes(text)
+            shut = lambda f, bad=name == "unreadable": self.refuse() if bad and f == log else real(f)  # noqa: E731
+            with self.subTest(name), unittest.mock.patch.object(Path, "read_bytes", shut):
+                self.kept("changes: .. work.txt; it changed in the last 24 hours")
+                self.age(25, self.gitdir)
+                self.assertLess(LOCKS.newest(self.tree, self.gitdir, time.monotonic() + 60), time.time() - 24 * 3600)
+
+    def refuse(self) -> bytes:
+        raise PermissionError(errno.EACCES, "no")
 
     def test_only_a_merged_pr_starts_a_move_and_wt_rm_never_does(self) -> None:
         self.dirty()
