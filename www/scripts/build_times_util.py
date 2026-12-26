@@ -1,8 +1,12 @@
 from __future__ import annotations
 
+import re
 from datetime import UTC, datetime
 
 DETAIL_COL = 10  # why: lane H2; the k=v detail of a make ready pr row and a land landed row (time_to_land.py)
+
+
+SHARD = re.compile(r"check shard (\d+)/\d+")
 
 
 def detail(cols: list[str]) -> dict[str, str]:

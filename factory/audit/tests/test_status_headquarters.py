@@ -315,6 +315,24 @@ class LocalData(unittest.TestCase):
             self.assertIsNone(headquarters.codex_pool(sessions, now))
             self.assertIsNone(headquarters.codex_pool(root / "absent", now))
 
+    def test_codex_weekly_limit_is_the_week_long_window_in_either_slot(self):
+        now = datetime(2026, 12, 21, 17, 50, tzinfo=UTC)
+        reset = int((now + timedelta(days=3)).timestamp())
+        week = {"used_percent": 5.0, "window_minutes": 10080, "resets_at": reset}
+        five = {"used_percent": 70.0, "window_minutes": 300, "resets_at": reset}
+        bare = {"used_percent": 22, "resets_at": reset}
+        for limits, want in (
+            ({"primary": week, "secondary": None}, 5.0),
+            ({"primary": five, "secondary": week}, 5.0),
+            ({"primary": five, "secondary": bare}, 22),
+            ({"primary": five, "secondary": None}, None),
+            ({"primary": None, "secondary": five}, None),
+        ):
+            with self.subTest(limits=limits), tempfile.TemporaryDirectory() as tmp:
+                (Path(tmp) / "log.jsonl").write_text(json.dumps({"rate_limits": limits}) + "\n", encoding="utf-8")
+                got = headquarters.codex_pool(Path(tmp), now)
+                self.assertEqual(got and got["used_percentage"], want)
+
     def test_codex_pool_takes_the_newer_of_the_session_log_and_the_owners_reading(self):
         now = datetime(2026, 12, 21, 17, 50, tzinfo=UTC)
         reset = int((now + timedelta(days=3)).timestamp())

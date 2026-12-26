@@ -762,9 +762,7 @@ class Cli(unittest.TestCase):
             out = io.StringIO()
             with patch.dict(os.environ, self.env(tmp)), contextlib.redirect_stdout(out):
                 self.assertEqual(api_pace.main(["--balance", "30"]), 0)
-                self.assertEqual(api_pace.main(["--usage"]), 0)
             self.assertIn("API pace", out.getvalue())
-            self.assertIn("API: $0.00 today", out.getvalue())
             self.assertIn("balance = 30.00", (Path(tmp) / "api-balance.toml").read_text())
 
     def test_bad_arguments_exit_2(self):

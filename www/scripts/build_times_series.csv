@@ -1,6 +1,7 @@
 id,ci_job,label
 ci-pr,,
 ci-time,,
+landing,,
 ci-main,,
 ci-shard-1,,
 ci-shard-2,,

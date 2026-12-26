@@ -1,7 +1,7 @@
 # Point Windows My JMRI Railroad MQTT at the Pi broker (its address on the home LAN; no ICS since 2026-11-11).
 # Patches the shared profile\profile.xml and each per-computer profile\<node id>\profile.xml (JMRI reads that first).
 # Only the MQTT <connection> start tag is changed. -Root is for tests; it replaces the usual JMRI settings folders.
-# The deploy's stage step writes HART_MQTT_BROKER over the -Broker default (the repo keeps no LAN address, ruling R26).
+# The deploy's stage step writes HART_MQTT_BROKER over the -Broker default (the repo keeps no LAN address, ruling R4).
 param([string[]]$Root, [string]$Broker = '@HART_MQTT_BROKER@')
 $ErrorActionPreference = 'Continue'
 if ($Broker -like '@*@') {

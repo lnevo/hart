@@ -32,7 +32,7 @@ class RequirementsTest(unittest.TestCase):
         )
 
     def test_third_party_pins_and_comments_pass(self) -> None:
-        text = "# hartlib is not installed here (R60)\nruff==0.8.0  # not hartlib\nmypy==1.13\n"
+        text = "# hartlib is not installed here\nruff==0.8.0  # not hartlib\nmypy==1.13\n"
         self.assertEqual(CHECK.problems("ops/hart-ops/requirements-test.txt", text), [])
 
     def test_setup_py_and_pth_lines_fail(self) -> None:
@@ -125,7 +125,7 @@ class MainTest(unittest.TestCase):
         code, out = self.run_main({"requirements.txt": "ruff==0.8.0\n-e tools/hartlib\n"})
         self.assertEqual(code, 1)
         self.assertIn("requirements.txt: -e tools/hartlib", out)
-        self.assertIn("R60", out)
+        self.assertIn("tools/AGENTS.md", out)
         self.assertNotIn("untracked", out)
 
     def test_third_party_pins_pass(self) -> None:
