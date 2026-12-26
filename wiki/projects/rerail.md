@@ -92,13 +92,14 @@ Rows are in execution order.
 | W3e | One set of portal pages, the set the owner reads; the second set goes (preview to the owner first) | Queued | | site-builder |
 | W4a | Parity check of the two worktree sweeps (read-only) | Done | | repo-auditor |
 | W4b-0 | `ship.py`'s sweep moves a dirty merged worktree aside whole after 24 hours, and works under cron (high review; after W4a-fix) | Done; proved on a real old worktree | #3297 (replaces #3282, #3285 and #3293) | process-engineer |
-| W4b | The hourly job uses `ship.py`'s sweep; `worktrees.py` goes (after W4b-0 and W3b step 1; high review) | Queued | | tool-fixer |
+| W4b-1 | `ship.py`'s sweep can report each worktree and do a dry run; nothing calls it yet (high review) | Running | | process-engineer |
+| W4b-2 | The hourly job uses `ship.py`'s sweep; `worktrees.py` goes (after W4b-1 and W3b step 1; high review) | Queued | | tool-fixer |
 | W4c | Claims and "Up for grabs" go; the deploy lock stays | Done | #3283 | Cloud Engineer 2 |
-| W4d | Hourly job split into named jobs; docs index, old notes and old rows trimmed | Done; the switch to one sweep is W4b | #3275, #3292 | Windows Engineer, then Cloud Engineer 1 |
+| W4d | Hourly job split into named jobs; docs index, old notes and old rows trimmed | Done; the switch to one sweep is W4b-2 | #3275, #3292 | Windows Engineer, then Cloud Engineer 1 |
 | W5a | Hand-off start and unread session records go; start block shortened | Done | #3284 | process-engineer |
 | W5b | The clear command caps the file a recap names | Done | #3267 | Cloud Engineer 3 |
 | W5c | One command records a chat decision; one search; questions wait in the tray | Done | #3261 | Cloud Engineer 3 |
-| W5d | One short desk file, open orders only | Queued | | Dispatcher |
+| W5d | One short desk file, open orders only | Done; no code changed | | Dispatcher |
 | W6a | Withdrawn rulings to the archive; merge driver goes; rule page built from rulings.toml (high review) | Done but for the rule page, now W6c | #3266, #3277, #3290 | Windows Engineer, then Cloud Engineer 3 |
 | W6c | The rule page is built from `rulings.toml`, and the Agents page stops typing counts by hand (after W8b and #3268; preview to the owner first) | Queued | | site-builder |
 | W6b | Stale text fixed; idle features' text and done pages go | Running, three parts landed; ids in files that open PRs hold, and in two pages the owner reads, are left | #3256, #3260, #3270 | Cloud Engineers 2 and 3 |
@@ -110,7 +111,7 @@ Rows are in execution order.
 | W9a | `make capacity` prints one line per pool | Running, the command line is done, the portal is left | #3263 | Cloud Engineer 3 |
 | W9a-fix | The portal and `make capacity` read the usage files from `~/.cache/hart/usage`, outside Documents, which macOS guards | Done | #3286 | Windows Engineer |
 | W9b | API hold from real spend; Grok meter fixed; Codex launch path | Running, the API hold done | #3273 | Cloud Engineer 2, then tool-fixer |
-| W10a | Each section of the factory code read for what can be simpler or used twice (read-only); every section is read again after wave 9 | Running, three first reads done, a fourth runs | | crew, Cloud Engineers |
+| W10a | Each section of the factory code read for what can be simpler or used twice (read-only); every section is read again after wave 9 | Running, four first reads done; every section is read again after wave 9 | | crew, Cloud Engineers |
 | W10b | One check over all sections for code and methods they can share (read-only) | Queued | | repo-auditor |
 | W10c | Fix lanes from the checked findings of W10a and W10b, one PR per section | Queued | | by section |
 | W10d | What belongs in housekeeping moves into W4d's named jobs | Queued | | tool-fixer |
@@ -478,7 +479,7 @@ A later W3b step, when the lanes come from the record, fixes this: a lane name t
 Ordered by the owner on 2026-12-26.
 
 - W10a, read-only, one report per section: `.claude/hooks/`; `factory/agent/` in three parts (sessions and decisions, jobs and projects, capacity and money); `factory/audit/`; `factory/ci/` with `check.sh`; `factory/pipeline/`; `factory/repo/`; `factory/status/`; the `ship` files with `factory/mk/`. It looks for code nothing runs, the same thing done twice, and a longer way where a short one exists. Each finding names the file, the line, what uses it, the lines it saves and what could break.
-- W10a reads every section again after wave 9, as the code then stands. The first reads of 2026-12-26 (`factory/pipeline/`, `factory/audit/`, `factory/repo/` with `factory/mk/`, and `factory/ci/`) only prepare it, and no W10c fix starts from them alone.
+- W10a reads every section again after wave 9, as the code then stands. The first reads of 2026-12-26 (`factory/pipeline/`, `factory/audit/`, `factory/repo/` with `factory/mk/`, and `factory/ci/`) only prepare it, and no W10c fix starts from them alone. The later reads start with the tests that the fix rounds added: `test_ship_rescue.py`, `test_ship_land.py`, `test_ship_tidy.py` and `test_guards_land_text.py`.
 - W10b, read-only, after W10a: which helpers and methods the sections can share, and where a shared one exists that a section does not use. A shared helper is proposed only when at least two callers get simpler by it.
 - W10c: each finding goes through `finding-verifier` first. One PR per section, no change of behavior, the MUST STAY lists hold, and a test leaves only with its code. A guard, hook or landing file takes a high review. The ids are W10c-1 and on, set when the findings are in.
 - W10d: after W4d. Timed or repeated upkeep that still runs elsewhere (session start, `make` targets, the landing sweep) moves into the named jobs where that is safe. What must happen at its own moment stays, with the reason.
@@ -510,7 +511,7 @@ Code lines, test lines, PR check time and landing time, each as before and after
 | Start, 2026-12-25 (`ae9640ebf`) | 46,125 | 59,536 | about 3 minutes (median 179 s) | about 10 minutes, PR open to merge (median) |
 | 0 Page and parked PR, 2026-12-25 (`c3b4fcb8a`) | 46,125 → 46,108 | 59,536 → 59,523 | about 3 minutes → #3243 took 3 min 2 s; #3244, docs only, 1 min 24 s | about 10 minutes → #3244 took 9 minutes; #3243 was parked for the kick-off, so it does not count |
 | 1 Shipping, 2026-12-26 (sum of its five PRs) | 46,108 → 46,340 | 59,523 → 60,123 | about 3 minutes → 3 min 19 s (median of the five; 2 min 47 s to 4 min 3 s) | about 10 minutes → 39 minutes (median; 4 minutes to 1 h 36 min); the longest two, #3255 and #3257, had high reviews and fix rounds while open |
-| 2 Checks | not measured yet | not measured yet | not measured yet | not measured yet |
+| 2 Checks, 2026-12-26 (sum of its six PRs) | 46,340 → 46,355 | 60,123 → 61,057 | 3 min 19 s → 4 min 1 s (median of the six; 3 min 11 s to 4 min 46 s) | 39 minutes → 31 minutes (median; 4 minutes to 1 h 21 min) |
 | 3 Job record and views | not measured yet | not measured yet | not measured yet | not measured yet |
 | 4 Workspaces and housekeeping | not measured yet | not measured yet | not measured yet | not measured yet |
 | 5 Sessions and decisions | not measured yet | not measured yet | not measured yet | not measured yet |
@@ -522,7 +523,7 @@ Code lines, test lines, PR check time and landing time, each as before and after
 
 ### Expected at the end
 
-Estimates of 2026-12-26 by the lead, by the same counting rule, from the checks of each lane and from pull requests already built. Each row is the size expected when that wave has ended.
+Estimates of 2026-12-26 by the lead, by the same counting rule, from the checks of each lane and from pull requests already built. Each row is the size expected when that wave has ended. These are the first estimates; the corrected ones are in the second table.
 
 | Wave | Code lines | Test lines | Basis |
 |------|------------|------------|-------|
@@ -537,7 +538,15 @@ Estimates of 2026-12-26 by the lead, by the same counting rule, from the checks 
 | 9 Capacity | 41,800 | 53,700 | Built: W9a, +10 and +82. W9b adds a little: a guess |
 | 10 Closing sweep | no figure yet | no figure yet | Set when W10a and W10b have reported |
 
-So rerail stands at about 42,000 code lines and 54,000 test lines after wave 9, 9% and 10% under the start, before the closing sweep. A follow-up in `factory/status` after W3b could take another 1,000 code lines; it belongs to W10c. Not counted: `www/`, workflows, skills and wiki text. The lanes were planned to make what stays reliable, not to reach a size.
+**Corrected on 2026-12-26.** The factory is larger than at the start, not smaller. Main at `17a7014a5` was counted by the same rule; the later rows are estimates.
+
+| Point | Code lines | Test lines | Basis |
+|-------|------------|------------|-------|
+| Main at `17a7014a5` | 47,520 | 62,987 | Counted: 1,395 and 3,451 over the start, with parts of waves 3 to 9 already in |
+| After W3b | about 45,300 | about 60,700 | The old lane machinery goes, about 2,250 of each |
+| After W4b, and so after wave 9 | about 43,100 | about 57,100 | The old worktree tool goes, about 2,200 and 3,600. The other open lanes are small and not counted |
+
+So the estimate after wave 9 is about 43,100 code lines and 57,100 test lines, 7% and 4% under the start, before the closing sweep. That is about 1,100 and 3,100 more than the first estimate of 42,000 and 54,000. The growth is mostly the tests from the review fix rounds. A follow-up in `factory/status` after W3b could take another 1,000 code lines; it belongs to W10c. Not counted: `www/`, workflows, skills and wiki text. The lanes were planned to make what stays reliable, not to reach a size.
 
 ## Not verified
 
