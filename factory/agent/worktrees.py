@@ -58,7 +58,8 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/agent", "factory/status")
+hartlib.root.use("factory/agent", "factory/status", "factory")
+import ship_locks
 from worktree_rules import (
     Probe,
     idle_limit,
@@ -291,7 +292,16 @@ def sweep(
     main = trees[0].path  # run from the main checkout, which is never removed
     if not shutil.which("gh"):
         return ["worktree sweep skipped: gh is not installed"]
-    run = SweepRun(dry_run, keep, budget, Clock(), Busy.scan(), [] if report is None else report)
+    try:
+        with ship_locks.gate(Path(main)):  # why: ship_tidy.hold moves a tree under the same gate
+            run = SweepRun(dry_run, keep, budget, Clock(), Busy.scan(), [] if report is None else report)
+            return sweep_all(main, run, landed)
+    except ship_locks.GateShut as err:
+        return [f"worktree sweep skipped: {err}"]
+
+
+def sweep_all(main: str, run: SweepRun, landed: str) -> list[str]:
+    trees = worktrees()
     lines = sweep_repo(main, trees, run, Scope("main", landed=landed))
     for path, since in worktree_rules.strays(os.path.join(main, ".claude", "worktrees"), [t.path for t in trees]):
         lines.append(f"kept {path} (stray): {STRAY}")
@@ -304,7 +314,7 @@ def sweep(
         tag = f" [submodule {os.path.relpath(sub, main)}]"
         if run.out_of_time():
             lines.append(
-                f"left the remaining submodules for the next sweep (time budget {budget:g}s; "
+                f"left the remaining submodules for the next sweep (time budget {run.budget:g}s; "
                 f"make housekeeping sweeps them now){tag}"
             )
             break

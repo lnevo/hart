@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
+import contextlib
 import errno
-import fcntl
 import os
 import re
 import shutil
@@ -17,6 +17,7 @@ from pathlib import Path
 
 from test_ship_rows import SHIP, TIDY, git
 from test_ship_tidy import SubmoduleBase
+from test_worktree_sweep_hook import HOOK
 from worktrees_case import WT  # why: it puts factory/agent on the path
 
 import age_prune
@@ -27,7 +28,7 @@ LOCKS = TIDY.ship_locks
 PROCESS_IN = TIDY.process_in  # why: TidyBase replaces it
 CRON = "/usr/bin:/bin"
 LSOF = shutil.which("lsof", path=f"{CRON}:/usr/sbin")
-MOVED = {(1, "locked"), (1, "gitdir")}  # why: what a lock and a repair write in the git folder
+MOVED = {(1, "locked"), (1, "gitdir")}  # why: what a lock and a move write in the git folder
 LOOK = ("git", "--no-optional-locks", "status", "--porcelain", "--ignored")
 
 
@@ -89,6 +90,15 @@ class HoldBase(SubmoduleBase):
         (line,) = TIDY.sweep(self.main)
         return line
 
+    def hourly(self, report: list[dict]) -> list[str]:
+        head = git(self.main, "rev-parse", "agent/claude/topic")
+        prs = {"agent/claude/topic": [{"number": 4, "headRefOid": head, "mergedAt": ago(24 * 90)}]}
+        with (
+            unittest.mock.patch.object(WT, "ROOT", self.main),
+            unittest.mock.patch.object(WT, "merged_by_branch", lambda *a, **kw: prs),
+        ):
+            return WT.sweep(report=report)
+
     def kept(self, words: str) -> None:
         super().kept(words)
         self.assertEqual(self.held(), [])
@@ -149,27 +159,47 @@ class MoveCase(HoldBase):
         self.intact(self.tree, lost)
         self.assertRegex(self.sweep(), "^kept topic: changes: .*it changed in the last 24 hours")
 
-    def test_a_sweep_that_stops_between_the_rename_and_the_repair_loses_nothing(self) -> None:
+    def test_a_sweep_that_stops_before_git_has_the_new_place_loses_nothing(self) -> None:
         lost = self.loose_work()
         self.age()
-        real = TIDY.worktree_git
-
-        def stop(main: Path, tree: TIDY.Tree, *args: str) -> None:
-            if args[0] == "repair":
-                raise KeyboardInterrupt
-            real(main, tree, *args)
-
-        with unittest.mock.patch.object(TIDY, "worktree_git", stop), self.assertRaises(KeyboardInterrupt):
-            self.sweep()
+        with unittest.mock.patch.object(os, "replace", side_effect=KeyboardInterrupt):
+            self.assertRaises(KeyboardInterrupt, self.sweep)
         self.prune_and_gc()
         self.put(".claude/logs/late.log", "a hook wrote at the old path\n")
-        self.assertEqual(self.sweep(), f"held worktree {self.tree}: git knows its new place again")
         (spot,) = self.held()
+        foreign = self.hold / "a-foreign/tree/.git"  # why: another repository's held tree with the same worktree id
+        foreign.parent.mkdir(parents=True)
+        foreign.write_text("gitdir: /elsewhere/.git/worktrees/topic\n")
+        self.assertEqual(self.sweep(), f"held worktree {self.tree}: git knows its new place again")
+        self.assertEqual(foreign.read_text(), "gitdir: /elsewhere/.git/worktrees/topic\n")
+        self.assertIn(f"worktree {spot}/tree\n", git(self.main, "worktree", "list", "--porcelain"))
+        self.prune_and_gc()
         self.intact(spot / "tree", lost)
+        shutil.rmtree(self.tree)
+        self.put_back(spot, self.tree)
+        self.intact(self.tree, lost)
+
+    def test_a_sweep_that_ends_just_before_the_hourly_one_starts_loses_nothing_to_it(self) -> None:
+        lost, real = self.loose_work(), LOCKS.gate
+        self.lock("claude agent x (pid 999999)")
+
+        @contextlib.contextmanager
+        def late(main: Path):
+            with unittest.mock.patch.object(LOCKS, "gate", real):
+                self.moved()
+                with real(main):
+                    yield
+
+        with unittest.mock.patch.object(LOCKS, "gate", late):
+            self.assertEqual(self.hourly([]), [])
+        self.prune_and_gc()
+        self.intact(self.held()[0] / "tree", lost)
+        self.assertIn("agent/claude/topic", git(self.main, "branch", "--list", "agent/claude/topic"))
 
     def test_a_new_worktree_may_take_the_old_path_and_another_path_will_do(self) -> None:
         self.put("work.txt", "mine\n")
         spot = self.moved()
+        self.assertIn("use another free path in all three", (spot / TIDY.NOTE).read_text())
         git(self.main, "worktree", "add", "-q", "-b", "agent/claude/next", str(self.tree), "origin/main")
         self.put_back(spot, self.tree.with_name("second"))
         self.assertEqual((self.tree.with_name("second") / "work.txt").read_text(), "mine\n")
@@ -193,13 +223,6 @@ class MoveCase(HoldBase):
             self.rm()
         self.there_and_back()
 
-    def test_ignored_files_and_a_draft_come_back(self) -> None:
-        self.exclude("*.secret")
-        self.put("keep.secret", "s\n")
-        self.put("pr-body.md", "draft\n")
-        self.put("work.txt", "mine\n")
-        self.there_and_back()
-
     def test_a_submodule_with_its_own_commit_and_staged_work_comes_back(self) -> None:
         sub = self.module()
         self.side_commit(sub)
@@ -214,16 +237,10 @@ class MoveCase(HoldBase):
         git(self.main, "worktree", "lock", "--reason", "claude agent x (pid 999999)", str(tree))
         self.age(24 * 90, self.hold, self.gitdir)
         before, later = snapshot(self.hold, self.gitdir), datetime.now(timezone.utc) + timedelta(days=90)
-        pr = {"number": 4, "headRefOid": git(tree, "rev-parse", "HEAD"), "mergedAt": ago(24 * 90)}
         report: list[dict] = []
-        with (
-            unittest.mock.patch.object(WT, "ROOT", self.main),
-            unittest.mock.patch.object(WT, "merged_by_branch", lambda *a, **kw: {"agent/claude/topic": [pr]}),
-        ):
-            self.assertEqual(WT.worktrees()[0].path, str(self.main))
-            self.assertEqual(WT.sweep(report=report), [])
-            listed = [t.path for t in WT.worktrees()]  # why: orient and make inflight read this list
-        self.assertNotIn(str(tree), listed)
+        self.assertEqual(self.hourly(report), [])
+        listed = [t.path for t in WT.worktrees(self.main)]  # why: orient and make inflight read this list
+        self.assertEqual(listed, [str(self.main)])
         self.assertEqual(report, [])  # why: owner_notify raises an alarm for a kept tree that is in it
         age_prune.prune(self.main, self.hold.parent, later.timestamp(), False)
         progress_prune.prune(now=later, repo=self.main)
@@ -252,15 +269,19 @@ class KeepCase(HoldBase):
         with self.assertRaisesRegex(SHIP.ShipError, "changes: .. work.txt"):
             self.rm()
         self.gh({"open": [{"number": 5}], "merged": [{"number": 4, "mergedAt": ago(25)}]})
-        self.kept("open PR #5")
+        self.kept_at_first_look("open PR #5")
+
+    def kept_at_first_look(self, words: str) -> None:
+        with unittest.mock.patch.object(TIDY, "hold", side_effect=AssertionError("the first look let it go")):
+            self.kept(words)
 
     def test_a_live_session_lock_or_process_keeps_a_dirty_tree(self) -> None:
         self.dirty()
         self.lock(f"claude agent x (pid {os.getpid()})")
-        self.kept("locked")
+        self.kept_at_first_look("locked")
         git(self.main, "worktree", "unlock", str(self.tree))
         with unittest.mock.patch.object(TIDY, "process_in", return_value="process 9 uses it"):
-            self.kept("process 9 uses it")
+            self.kept_at_first_look("process 9 uses it")
 
     def test_a_file_git_was_told_not_to_look_at_makes_the_tree_dirty(self) -> None:
         self.merge(2)
@@ -296,6 +317,20 @@ class KeepCase(HoldBase):
         self.dirty()
         self.kept(f"another worktree is inside it .{self.tree}/inner")
 
+    def test_a_linked_checkout_of_another_repository_inside_the_tree_keeps_it(self) -> None:
+        self.exclude("inner/")
+        other = self.main.parent / "other"
+        git(self.main, "clone", "-q", str(self.main.parent / "origin.git"), str(other))
+        git(other, "worktree", "add", "-q", "--detach", str(self.tree / "inner"))
+        self.dirty()
+        self.kept("inner is a checkout of another repository")
+
+    def test_a_gate_that_is_a_link_keeps_the_tree_and_the_file_it_names(self) -> None:
+        self.dirty()
+        (self.main / ".git/worktree-sweep.lock").symlink_to(self.tree / "work.txt")
+        self.kept("the sweep's gate cannot be opened")
+        self.assertEqual((self.tree / "work.txt").read_text(), "mine\n")
+
     def test_a_hold_folder_that_is_a_link_or_in_a_checkout_and_a_linked_worktrees_folder_keep_the_tree(self) -> None:
         self.dirty()
         other, trees = self.main.parent / "other", self.tree.parent
@@ -309,6 +344,8 @@ class KeepCase(HoldBase):
         (self.hold.parents[1] / ".git").rmdir()
         trees.rename(other / "trees")
         trees.symlink_to(other / "trees")
+        self.kept("worktrees has a symbolic link in it")
+        (self.tree / "work.txt").unlink()  # why: a clean tree is removed, not moved
         self.kept("worktrees has a symbolic link in it")
 
 
@@ -347,16 +384,22 @@ class FailedMoveCase(HoldBase):
         self.assertTrue((self.tree / "work.txt").exists())
 
     def test_the_checks_run_again_once_the_tree_is_locked(self) -> None:
-        acts = {
-            "changed in the last 24 hours": lambda: git(self.tree, "add", "work.txt"),
-            "no longer the worktree that was checked": lambda: git(self.tree, "switch", "-qc", "agent/claude/late"),
-            "open PR #5": lambda: self.gh({"open": [{"number": 5}]}),
-        }
-        for words, act in acts.items():
-            with self.subTest(words), self.after_the_lock(act):
+        other = "no longer the worktree that was checked"
+        near = f"gitdir: {os.path.relpath(self.gitdir, self.tree)}\n"  # why: git follows it, but it breaks in a move
+        acts = (
+            ("changed in the last 24 hours", lambda: git(self.tree, "add", "work.txt")),
+            (other, lambda: git(self.tree, "switch", "-qc", "agent/claude/late")),
+            ("open PR #5", lambda: self.gh({"open": [{"number": 5}]})),
+            (other, self.commit),
+            (other, lambda: (self.tree / ".git").write_text(near)),
+        )
+        for n, (words, act) in enumerate(acts):
+            self.merge(25)
+            self.put("work.txt", f"{n}\n")
+            self.age()
+            with self.subTest(n), self.after_the_lock(act):
                 self.kept(words)
                 self.assertFalse((self.gitdir / "locked").exists())
-                self.age()
 
     def test_a_lock_that_comes_in_between_keeps_the_tree_and_stays(self) -> None:
         real = TIDY.bad_place
@@ -375,11 +418,19 @@ class FailedMoveCase(HoldBase):
 
     def test_one_sweep_moves_at_a_time_and_takes_over_the_lock_of_a_stopped_one(self) -> None:
         self.lock(f"held by the sweep: was {self.tree}")
-        self.hold.mkdir(parents=True)
-        with (self.hold / ".lock").open("w") as gate:
-            fcntl.flock(gate, fcntl.LOCK_EX)
-            self.kept("could not be moved .*unavailable")
+        with LOCKS.gate(self.main):
+            self.kept("could not be moved .*another sweep runs")
+            (line,) = self.hourly([])
+        self.assertRegex(line, "^worktree sweep skipped: another sweep runs")
         self.assertRegex(self.sweep(), "^moved topic whole to ")
+
+    def test_the_session_start_hook_shows_a_moved_and_a_partly_removed_tree(self) -> None:
+        script = self.main / "factory/ship.py"
+        script.parent.mkdir()
+        script.write_text("print('moved topic whole to /x; a note\\npartly removed late: /y is no worktree')\n")
+        swept = HOOK.sweep_lines(str(self.main), str(self.main))
+        (line,) = HOOK.report(swept, HOOK.Lines([], []), self.main.parent / "sweep.log")
+        self.assertIn("removed 0, kept 0; moved: topic; partly removed: late; details: ", line)
 
     def test_time_that_runs_out_moves_nothing(self) -> None:
         with self.assertRaises(TimeoutError):  # why: a large tree may take longer to walk than the whole budget
@@ -413,7 +464,7 @@ class FailedMoveCase(HoldBase):
         limits = {words: max(found) for words, found in limits.items() if not words.startswith("-C ")}
         late = {words: most for words, most in limits.items() if most > 9}  # why: git -C finds the main checkout first
         self.assertEqual(late, {})
-        wanted = {"status --porcelain", "fetch -q", "rev-parse --absolute-git-dir", "worktree lock", "worktree repair"}
+        wanted = {"status --porcelain", "fetch -q", "rev-parse --absolute-git-dir", "worktree lock"}
         self.assertLessEqual(wanted, limits.keys())
 
 

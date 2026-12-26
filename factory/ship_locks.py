@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import contextlib
 import csv
+import fcntl
 import filecmp
 import functools
 import itertools
@@ -12,7 +14,7 @@ import re
 import shutil
 import subprocess
 import time
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from datetime import datetime, timedelta, timezone
 from pathlib import Path, PurePath
 
@@ -34,6 +36,27 @@ LEFTOVER = re.compile(r"\?\? (pr-body[^/\"]*\.md)")
 LOCK_PID = re.compile(r"\bpid (\d{1,9})\b")
 LOCK_START = re.compile(r"\bstart (\w{3} \w{3} +\d{1,2} \d{2}:\d{2}:\d{2} \d{4})\b")
 STAMP = "%a %b %d %H:%M:%S %Y"
+
+
+class GateShut(OSError):
+    """The sweep's gate was not taken: another sweep holds it, or its file cannot be opened."""
+
+
+@contextlib.contextmanager
+def gate(main: Path) -> Iterator[None]:
+    """One sweep at a time, this one or factory/agent/worktrees.py's; the kernel frees it when a sweep is killed."""
+    try:
+        fd = os.open(main / ".git/worktree-sweep.lock", os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+    except OSError as exc:
+        raise GateShut(f"the sweep's gate cannot be opened: {exc}") from exc
+    try:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as exc:
+            raise GateShut(f"another sweep runs: {exc}") from exc
+        yield
+    finally:
+        os.close(fd)
 
 
 def pid_alive(pid: int) -> bool:
@@ -161,7 +184,7 @@ def changes(path: Path, deadline: float = math.inf) -> list[str]:
 
 def newest(path: Path, gitdir: Path, deadline: float) -> float:
     """The latest change time of anything in a worktree and its git folder, whose lock is not counted; OSError when a
-    part cannot be read or the time runs out."""
+    part cannot be read or the time runs out, ValueError when it holds a linked checkout of another repository."""
     last, skip = 0.0, {os.path.join(gitdir, "."), os.path.join(gitdir, "locked")}
 
     def fail(exc: OSError) -> None:
@@ -170,6 +193,10 @@ def newest(path: Path, gitdir: Path, deadline: float) -> float:
     for folder, _, files in itertools.chain(os.walk(path, onerror=fail), os.walk(gitdir, onerror=fail)):
         if time.monotonic() > deadline:
             raise TimeoutError("out of time")
+        if ".git" in files and folder != str(path):
+            named = Path(folder, ".git").read_text(encoding="utf-8").partition("gitdir:")[2].strip()
+            if gitdir not in Path(folder, named).resolve().parents:
+                raise ValueError(f"{os.path.relpath(folder, path)} is a checkout of another repository")
         seen = {os.path.join(folder, name) for name in (".", *files)} - skip
         last = max([last, *(os.lstat(file).st_mtime for file in seen)])
     return last

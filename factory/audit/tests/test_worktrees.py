@@ -100,6 +100,7 @@ class SweepGoesOn(unittest.TestCase):
 
         with (
             mock.patch.object(WT, "worktrees", side_effect=trees),
+            mock.patch.object(WT.ship_locks, "gate"),
             mock.patch.object(WT.shutil, "which", return_value="/bin/gh"),
             mock.patch.object(WT, "submodule_repos", return_value=["/repo/sub/a", "/repo/sub/b"]),
             mock.patch.object(WT, "default_branch", return_value="main"),

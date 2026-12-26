@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import contextlib
-import fcntl
 import json
 import math
 import os
@@ -118,10 +117,6 @@ def holds(main: Path, pr_head: str, tree: Tree, fetch: bool = True) -> bool | No
     except (OSError, subprocess.SubprocessError):
         return None
     return None if code == 128 else code == 0
-
-
-def merged(main: Path, tree: Tree) -> bool:
-    return bool(merged_at(main, tree))
 
 
 def idle_on_main(main: Path, tree: Tree) -> str:
@@ -284,6 +279,8 @@ def why_kept(main: Path, tree: Tree, here: Path | None, rules: list[str] | None 
         return "it is the current folder"
     if tree.path.is_symlink():
         return "its path is a symbolic link"
+    if why := linked(tree.path.parent):
+        return why
     if not tree.branch:
         return "detached HEAD; remove it by hand"
     if inner := [t.path for t in registered(main, left(tree)) if tree.path in t.path.parents]:
@@ -379,15 +376,29 @@ def unsettled(tree: Tree, gitdir: Path) -> str:
         raise OutOfTime(str(exc)) from exc
     except OSError as exc:
         return f"cannot tell when it last changed ({exc})"
+    except ValueError as exc:
+        return str(exc)
     return f"it changed in the last {HOLD_AFTER // 3600} hours" if time.time() - last < HOLD_AFTER else ""
 
 
-def bad_place(tree: Tree, root: Path) -> str:
-    for folder in (root, tree.path.parent):
-        if folder.resolve() != folder:
-            return f"{folder} has a symbolic link in it"
+def linked(folder: Path) -> str:
+    return f"{folder} has a symbolic link in it" if folder.resolve() != folder else ""
+
+
+def bad_place(root: Path) -> str:
     outer = next((p for p in (root, *root.parents) if (p / ".git").exists()), None)
-    return f"the hold folder {root} is inside the checkout {outer}" if outer else ""
+    return linked(root) or (f"the hold folder {root} is inside the checkout {outer}" if outer else "")
+
+
+def owns(work: Path, gitdir: Path) -> bool:
+    return (work / ".git").read_bytes().rstrip(b"\n") == os.fsencode(f"gitdir: {gitdir}")
+
+
+def point(gitdir: Path, work: Path) -> None:
+    """Tell git the worktree's new place; one rename, so a stop leaves the old place or the new one, never a part."""
+    part = gitdir / "gitdir.part"
+    part.write_bytes(os.fsencode(f"{work}/.git\n"))
+    os.replace(part, gitdir / "gitdir")
 
 
 def worktree_git(main: Path, tree: Tree, *args: str) -> None:
@@ -406,8 +417,8 @@ def relock(main: Path, tree: Tree, old: str | None, new: str | None) -> None:
 
 def checked_again(main: Path, tree: Tree, gitdir: Path) -> str:
     now = next((t for t in registered(main, left(tree)) if t.path == tree.path), None)
-    if now is None or now[:3] != tree[:3] or git_dir(tree) != gitdir:
-        return "it is no longer the worktree that was checked"
+    if now is None or now[:3] != tree[:3] or not owns(tree.path, gitdir):
+        return f"it is no longer the worktree that was checked, or its .git file does not name {gitdir}"
     return why_kept(main, tree, Path.cwd().resolve()) or unsettled(tree, gitdir)
 
 
@@ -429,12 +440,11 @@ def hold(main: Path, tree: Tree, lock: str | None, gitdir: Path) -> str:
     """Lock the worktree, check it again, move it whole under HELD with one rename and tell git its new place."""
     root, mine = Path.home() / HELD, f"{HELD_LOCK} was {tree.path}"
     spot = root / f"{tree.path.name}-{datetime.now(timezone.utc):%Y%m%d-%H%M%S}"
-    if why := bad_place(tree, root):
+    if why := bad_place(root):
         raise ShipError(why)
     try:
         root.mkdir(parents=True, exist_ok=True)
-        with (root / ".lock").open("w") as gate:
-            fcntl.flock(gate, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        with ship_locks.gate(main):
             spot.mkdir()
             try:
                 relock(main, tree, lock, mine)
@@ -458,9 +468,9 @@ def hold(main: Path, tree: Tree, lock: str | None, gitdir: Path) -> str:
         raise ShipError(f"it could not be moved to {spot} ({exc})") from exc
     said = f"moved {tree.path.name} whole to {spot}; {NOTE} there says how to put it back"
     try:
-        worktree_git(main, tree, "repair", str(spot / "tree"))
-    except ShipError as exc:
-        said += f"; git does not know its new place yet, the next sweep tells it ({cause(exc)})"
+        point(gitdir, spot / "tree")
+    except OSError as exc:
+        said += f"; git does not know its new place yet, the next sweep tells it ({exc})"
     job_record.end(tree.branch, tree.path.name)
     return said
 
@@ -470,16 +480,24 @@ def astray(tree: Tree) -> bool:
 
 
 def mend(main: Path, listed: list[Tree]) -> list[str]:
-    """Tell git the place of each held worktree whose sweep stopped between the rename and the repair."""
-    lost = [t for t in listed if astray(t)]
-    if not lost:
+    """Tell git the place of each held worktree whose sweep stopped right after the rename."""
+    if not any(map(astray, listed)):
         return []
-    held = sorted(map(str, (Path.home() / HELD).glob("*/tree")))
-    with contextlib.suppress(ShipError):
-        worktree_git(main, lost[0], "repair", *held)
-    still = {t.path for t in registered(main, left(lost[0]))}
-    done = {True: "not found under the hold folder", False: "git knows its new place again"}
-    return [f"held worktree {t.path}: {done[t.path in still]}" for t in lost]
+    lines = []
+    try:
+        with ship_locks.gate(main):
+            lost = {f"{t.path}/.git": t.path for t in registered(main, left(listed[0])) if astray(t)}
+            for work in sorted((Path.home() / HELD).glob("*/tree")):
+                with contextlib.suppress(OSError):  # why: the tree stays in `lost` and gets the line below
+                    named = Path(os.fsdecode((work / ".git").read_bytes()).strip())
+                    gitdir = main / ".git/worktrees" / named.name
+                    old = os.fsdecode((gitdir / "gitdir").read_bytes()).strip()
+                    if old in lost and owns(work, gitdir):
+                        point(gitdir, work)
+                        lines.append(f"held worktree {lost.pop(old)}: git knows its new place again")
+    except ship_locks.GateShut as exc:
+        return [f"held worktrees: not looked at ({exc})"]
+    return lines + [f"held worktree {path}: not found under the hold folder" for path in lost.values()]
 
 
 def take_down(main: Path, tree: Tree, lock: str | None, deadline: float) -> None:
