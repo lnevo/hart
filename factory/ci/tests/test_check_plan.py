@@ -297,8 +297,9 @@ class CheckVerdict(unittest.TestCase):
         selected: list[str] | None = None,
     ) -> int:
         with tempfile.TemporaryDirectory() as tmp:
-            for i in range(1, count + 1):
-                d = Path(tmp, "shard-results", f"check-results-{i}")
+            for i in results:
+                # why: as actions/download-artifact does: a folder per artifact, but none for a lone one
+                d = Path(tmp, "shard-results", *([f"check-results-{i}"] if len(results) > 1 else []))
                 d.mkdir(parents=True)
                 (d / "check-planned.txt").write_text("".join(f"{n}\n" for n in planned[i]), encoding="utf-8")
                 (d / "check-results.tsv").write_text("".join(f"{n}\tpassed\n" for n in results[i]), encoding="utf-8")
@@ -319,6 +320,7 @@ class CheckVerdict(unittest.TestCase):
         three = {1: ["a", "b"], 2: ["c"], 3: ["d", "e"]}
         self.assertEqual(0, self.merge(3, three, three))
         self.assertNotEqual(0, self.merge(3, three, {**three, 3: ["d"]}))
+        self.assertNotEqual(0, self.merge(3, one, one), "two of three shards left no results")
 
     def test_the_join_holds_a_narrowed_run_to_the_names_the_selection_wrote(self) -> None:
         one = {1: ["a", "b"]}
