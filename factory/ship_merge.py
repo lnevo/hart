@@ -52,6 +52,12 @@ def land_dir() -> Path:
     return Path(os.environ.get("HART_LAND_LOGS") or Path.home() / ".cache/hart/land")
 
 
+def put(path: Path, text: str) -> None:
+    part = path.with_name(f"{path.name}.{os.getpid()}.part")
+    part.write_text(text, encoding="utf-8")
+    os.replace(part, path)
+
+
 def note(number: int, text: str, stamp: bool = False) -> None:
     say(text)
     try:
@@ -349,23 +355,50 @@ def fast_forward(main: Path) -> str:
         return f"main checkout: not fast-forwarded ({str(exc).splitlines()[0]})"
 
 
-def deploy_site(main: Path, number: int, sha: str, files: list[str] | None) -> str:
+def on_site(files: list[str]) -> bool:
+    return any(f.startswith("www/") and "/tests/" not in f for f in files)
+
+
+def deploy_state(name: str) -> Path:
     state = Path(os.environ.get("HART_DEPLOY_STATE") or Path.home() / ".cache/hart/auto-deploy")
-    pending, failed = state / "pending", state / "failed"
+    state.mkdir(parents=True, exist_ok=True)
+    return state / name
 
-    def hold(why: str) -> str:
-        state.mkdir(parents=True, exist_ok=True)
-        pending.write_text(sha + "\n")
-        return f"site deploy: skipped, {why}; the next green merge deploys it, or run make deploy-site"
 
+def hold_site(sha: str, why: str) -> str:
+    deploy_state("pending").write_text(sha + "\n")
+    return f"site deploy: skipped, {why}; the next green merge deploys it, or run make deploy-site"
+
+
+def leave_site(repo: Path, number: int, sha: str) -> None:
+    try:
+        if on_site(pr_files(repo, number)):
+            note(number, hold_site(sha, "main's run did not end green"))
+    except (ShipError, OSError):
+        note(number, hold_site(sha, "the PR's changed files could not be read"))
+
+
+def site_behind(main: Path, sha: str) -> bool:
+    """Whether www/ changed since the last commit a site deploy ran on: also by a merge that no land-wait saw."""
+    seen = deploy_state("seen")
+    if not seen.exists():
+        put(seen, sha + "\n")
+    try:
+        return on_site(paths(main, "diff", "--name-only", "--no-renames", f"{seen.read_text().strip()}...{sha}"))
+    except (ShipError, OSError, ValueError):
+        return True
+
+
+def deploy_site(main: Path, number: int, sha: str, files: list[str] | None) -> str:
+    pending, failed = deploy_state("pending"), deploy_state("failed")
     if files is None:
-        return hold("the PR's changed files could not be read")
-    if not [f for f in files if f.startswith("www/") and "/tests/" not in f] and not pending.exists():
+        return hold_site(sha, "the PR's changed files could not be read")
+    if not site_behind(main, sha) and not on_site(files) and not pending.exists():
         return "site deploy: nothing under www/ changed"
 
     head = git(main, "rev-parse", "HEAD")
     if head != sha or git(main, "rev-parse", "origin/main") != sha:
-        return hold(f"the main checkout is at {head[:12]}, not {sha[:12]}")
+        return hold_site(sha, f"the main checkout is at {head[:12]}, not {sha[:12]}")
     if failed.exists() and failed.read_text().strip() == sha:
         return f"site deploy: skipped, it already failed on {sha[:12]} (owner notice sent); not retried"
     try:
@@ -374,15 +407,16 @@ def deploy_site(main: Path, number: int, sha: str, files: list[str] | None) -> s
     except (OSError, subprocess.SubprocessError) as exc:
         code, tail = -1, str(exc)
     if code == 0:
+        put(deploy_state("seen"), sha + "\n")
         pending.unlink(missing_ok=True)
         return f"site deploy: deployed {sha[:12]} (owner decision D1222-2def)"
     if code == LOCK_HELD:
-        return hold(f"another deploy holds the lock ({tail})")
+        return hold_site(sha, f"another deploy holds the lock ({tail})")
     subprocess.run(["git", "fetch", "-q", "origin", "main"], cwd=main, capture_output=True)
     if git(main, "rev-parse", "origin/main") != sha:
-        return hold(f"origin/main moved past {sha[:12]} during the deploy (exit {code}: {tail})")
+        return hold_site(sha, f"origin/main moved past {sha[:12]} during the deploy (exit {code}: {tail})")
+    put(deploy_state("seen"), sha + "\n")
     pending.unlink(missing_ok=True)
-    state.mkdir(parents=True, exist_ok=True)
     failed.write_text(sha + "\n")
     text = f"The website deploy after PR #{number} failed on {sha[:12]} (exit {code}: {tail[-200:]}). It is not retried on that commit: run {SITE_SCRIPT} by hand once the cause is fixed."
     return f"site deploy: FAILED; {event('notice', text, trigger='site-deploy-failed', key=f'site-deploy-failed:{sha}', pr=number)}"
@@ -452,6 +486,8 @@ def land_wait(repo: Path, number: int) -> int:
     ship_rows.landed(number)
     ship_rows.merge_event(number, sha, pr.get("body", ""))
     code, red = watch_main(repo, sha)
+    if code:
+        leave_site(repo, number, sha)
     if code == 5:
         return finish(number, 5, f"merged {sha}, main's push run not watched to the end")
     if code == 4:

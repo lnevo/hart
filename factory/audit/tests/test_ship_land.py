@@ -466,7 +466,8 @@ class LandCase(unittest.TestCase):
         self.assertEqual(json.loads((self.root / "land/5.result").read_text())["code"], 1)
 
     def land_a_change(self, name: str = "a.txt") -> str:
-        (self.main / name).write_text("two\n")
+        with (self.main / name).open("a") as file:
+            file.write("two\n")
         git(self.main, "add", "-A")
         git(self.main, "commit", "-qm", "merged work")
         git(self.main, "push", "-q", "origin", "HEAD:main")
@@ -546,6 +547,40 @@ class LandCase(unittest.TestCase):
         self.set(run_list=[{**RED[0], "headSha": sha}])
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(MERGE.land_wait(self.main, 5), 4)
+
+    def wait(self, code: int) -> str:
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(MERGE.land_wait(self.main, 5), code)
+        return out.getvalue()
+
+    def test_a_site_change_whose_merge_did_not_end_green_goes_out_with_the_next_green_merge(self) -> None:
+        pending = self.root / "deploy/pending"
+        for code, files, held in (
+            (4, ["www/x.html"], True), (5, ["www/x.html"], True), (4, [{"message": "Not Found"}], True),
+            (4, ["a.txt", "www/tests/x.py"], False), (5, ["a.txt"], False),
+        ):  # fmt: skip
+            with self.subTest(code=code, files=files):
+                sha = self.land_a_change()
+                self.set(api_repos=[raw(f) if isinstance(f, str) else f for f in files])
+                self.set(run_list=[{**RED[0], "headSha": sha}] if code == 4 else [])
+                with unittest.mock.patch.object(MERGE, "REGISTER_WAIT", 0):
+                    self.assertEqual("site deploy: skipped" in self.wait(code), held)
+                self.assertEqual(pending.exists() and pending.read_text(), held and sha + "\n")
+                git(self.main, "merge", "-q", "--ff-only", "origin/main")
+                sha = self.land_a_change()
+                self.set(api_repos=[raw("a.txt")])
+                self.assertEqual(f"site deploy: deployed {sha[:12]}" in self.wait(0), held)
+                self.assertFalse(pending.exists())
+
+    def test_a_site_change_whose_merge_no_wait_saw_goes_out_with_the_next_green_merge(self) -> None:
+        for name, unseen, deployed in (("a.txt", "a.txt", False), ("b.txt", "www/x.html", True), ("c.txt", "a.txt", False)):  # fmt: skip
+            with self.subTest(unseen=unseen):
+                self.land_a_change(unseen)
+                git(self.main, "merge", "-q", "--ff-only", "origin/main")
+                sha = self.land_a_change(name)
+                self.set(api_repos=[raw(name)])
+                self.assertEqual(f"site deploy: deployed {sha[:12]}" in self.wait(0), deployed)
 
     def test_site_deploy_failure_or_held_lock_keeps_the_change_pending(self) -> None:
         sha = self.land_a_change("www/x.html")
