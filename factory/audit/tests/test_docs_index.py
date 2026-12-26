@@ -165,7 +165,7 @@ class Tree(unittest.TestCase):
         self.assertEqual(status, 0)
         self.assertIn("WARNING: 1 Markdown documents have no summary", err)
         self.assertIn("docs/wiring/bare.md", err)
-        self.assertIn("docs/INDEX.md builds", out)
+        self.assertEqual("docs/ checked: 9 files (1 Markdown documents without a summary)\n", out)
 
     def test_strict_fails_on_missing_summary(self) -> None:
         status, out, err = self.run_main(["--check", "--strict"])
@@ -180,7 +180,7 @@ class Tree(unittest.TestCase):
     def test_check_needs_no_index_file(self) -> None:
         status, out, _ = self.run_main(["--check"])
         self.assertEqual(status, 0)
-        self.assertIn("docs/INDEX.md builds", out)
+        self.assertEqual("docs/ checked: 9 files (1 Markdown documents without a summary)\n", out)
 
     def test_check_writes_nothing(self) -> None:
         self.run_main(["--check"])

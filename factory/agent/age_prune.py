@@ -194,7 +194,7 @@ def timed(point: object) -> bool:
     # why: a point is [time, seconds, ...] (build_times_feed.py): the timing is its second item
     secs = point[1] if isinstance(point, list) and len(point) > 1 else None
     return (
-        isinstance(secs, int | float) and not isinstance(secs, bool) and (isinstance(secs, int) or math.isfinite(secs))
+        isinstance(secs, (int, float)) and not isinstance(secs, bool) and (isinstance(secs, int) or math.isfinite(secs))
     )
 
 

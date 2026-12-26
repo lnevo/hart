@@ -161,7 +161,7 @@ def check(strict: bool = False) -> int:
         if strict:
             status = 1
     if status == 0:
-        print(f"docs/INDEX.md builds: {len(paths)} files ({len(missing)} Markdown documents without a summary)")
+        print(f"docs/ checked: {len(paths)} files ({len(missing)} Markdown documents without a summary)")
     return status
 
 

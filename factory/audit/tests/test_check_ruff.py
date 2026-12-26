@@ -463,6 +463,24 @@ class TargetVersionTests(unittest.TestCase):
             with self.subTest(path=rel):
                 self.assertTrue(any(fnmatch.fnmatch(rel, g) and v == "py39" for g, v in targets.items()))
 
+    def test_no_factory_file_for_python_39_works_out_a_type_union_at_run_time(self) -> None:
+        import ast
+        import tomllib
+
+        targets = tomllib.loads((ROOT / "ruff.toml").read_text(encoding="utf-8"))["per-file-target-version"]
+        globs = [g for g, v in targets.items() if v == "py39" and g.startswith("factory/")]
+        types = {"None", "bool", "bytes", "dict", "float", "int", "list", "set", "str", "tuple"}
+        for path in sorted({p for g in globs for p in ROOT.glob(g)}):
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+            nodes = list(ast.walk(tree))
+            notes = [n for node in nodes for n in (getattr(node, "annotation", None), getattr(node, "returns", None))]
+            lazy = {id(n) for note in notes if note for n in ast.walk(note)}
+            unions = [
+                n for n in nodes if isinstance(n, ast.BinOp) and isinstance(n.op, ast.BitOr) and id(n) not in lazy
+            ]
+            with self.subTest(path=str(path.relative_to(ROOT))):
+                self.assertEqual([], [n.lineno for n in unions if {ast.unparse(n.left), ast.unparse(n.right)} & types])
+
 
 if __name__ == "__main__":
     unittest.main()
