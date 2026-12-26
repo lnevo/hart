@@ -40,6 +40,7 @@ import time
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
+from datetime import datetime, timedelta
 from pathlib import Path
 
 sys.path[:0] = [
@@ -143,7 +144,7 @@ def tidy(root: Path, dry_run: bool, run: Run = run_cmd, entries: list[dict] | No
         PRUNE_TIMEOUT,
         run,
     )
-    return ok1 and ok2, swept + pruned
+    return ok1 and ok2, pruned + swept if ok1 and not ok2 else swept + pruned
 
 
 def unpack_sweep(lines: list[str], entries: list[dict]) -> list[str]:
@@ -372,29 +373,31 @@ def refresh_feed(root: Path, run: Run = run_cmd) -> list[str]:
         return [f"build-times feed: not refreshed ({type(err).__name__}: {err})"]
 
 
-def warm_golden(root: Path, run: Run = run_cmd, log: Path = WARM_LOG) -> list[str]:
+def warm_golden(root: Path, run: Run = run_cmd, log: Path = WARM_LOG) -> tuple[bool, list[str]]:
     # why: D1220-2b96 A item 4; main's golden snapshot is built in the background once the main checkout holds main's
     # why: tip, so a PR's make ready finds its base cached; one line, never raises, only from a clean main checkout
     try:
         main = MainCheckout.of(root, run)
     except GIT_FAILED:
-        return []  # why: no main checkout found; the fast-forward's line already says why
+        return True, []  # why: no main checkout found; the fast-forward's line already says why
     try:
         script = main.path / WARM
         if not script.is_file():
-            return []  # why: a checkout from before golden_warm.py (and a test repo) has nothing to start
+            return True, []  # why: a checkout from before golden_warm.py (and a test repo) has nothing to start
         if why := main.blocker():
-            return [f"golden warm: not started: {why}"]
+            return True, [f"golden warm: not started: {why}"]
         if pins := main.moved_pins():  # why: a build would clone the plugin at a pin this checkout cannot check out
             line = f"golden warm: not started: submodule(s) {', '.join(pins)} not at their pins (see the fast-forward)"
             log.parent.mkdir(parents=True, exist_ok=True)
             with log.open("a", encoding="utf-8") as out:
                 out.write(f"{time.strftime('%Y-%m-%dT%H:%M:%S%z')} {line}\n")
-            return [line]
+            return True, [line]
         done = run([sys.executable, str(script), "start"], cwd=main.path, timeout=GIT_TIMEOUT)
-        return [(done.stdout + done.stderr).strip() or f"golden warm: start exit {done.returncode}"]
+        return not done.returncode, [
+            (done.stdout + done.stderr).strip() or f"golden warm: start exit {done.returncode}"
+        ]
     except GIT_FAILED as err:  # why: the flow it rides on must not fail for a warm build
-        return [f"golden warm: not started ({type(err).__name__}: {err})"]
+        return False, [f"golden warm: not started ({type(err).__name__}: {err})"]
 
 
 def main_state(root: Path, run: Run = run_cmd) -> str:
@@ -480,8 +483,7 @@ def feed_step(job: Job) -> tuple[bool, list[str]]:
 
 
 def warm_step(job: Job) -> tuple[bool, list[str]]:
-    lines = [] if job.dry_run else warm_golden(job.root, job.run)
-    return not any("not started (" in line for line in lines), lines
+    return (True, []) if job.dry_run else warm_golden(job.root, job.run)
 
 
 def age_step(job: Job) -> tuple[bool, list[str]]:
@@ -501,10 +503,11 @@ class Step:
     name: str
     do: Callable[[Job], tuple[bool, list[str]]]
     exits: bool = True  # why: the feed and the warm build never changed the exit code
+    stops: bool = False  # why: main's run died on a sweep that raised, and no later step ran
 
 
 STEPS = (
-    Step("sweep", sweep_step),
+    Step("sweep", sweep_step, stops=True),
     Step("main-checkout", main_step),
     Step("feed", feed_step, exits=False),
     Step("golden-warm", warm_step, exits=False),
@@ -514,43 +517,64 @@ STEPS = (
 )
 
 
-def attempt(item: Step, job: Job) -> tuple[bool, list[str]]:
+def attempt(item: Step, job: Job) -> tuple[bool, list[str], bool]:
     try:
-        return item.do(job)
-    except GIT_FAILED as err:
-        return False, [f"{item.name}: stopped ({type(err).__name__}: {err})"]
+        return *item.do(job), False
+    except Exception as err:
+        return False, [f"{item.name}: stopped ({type(err).__name__}: {err})"], True
 
 
-def save_last(path: Path, records: dict[str, dict]) -> None:
+def read_last(path: Path) -> dict[str, dict]:
     try:
-        old = json.loads(path.read_text(encoding="utf-8"))["steps"]
-    except (OSError, ValueError, KeyError, TypeError):
-        old = {}
-    merged = (old if isinstance(old, dict) else {}) | records
+        steps = json.loads(path.read_text(encoding="utf-8"))["steps"]
+        found = dict((s.name, steps[s.name]) for s in STEPS if s.name in steps)
+        for rec in found.values():
+            datetime.fromisoformat(rec["time"])
+            if not isinstance(rec["ok"], bool):
+                raise TypeError("ok is not true or false")
+    except (KeyError, TypeError, RecursionError) as err:
+        raise ValueError(f"wrong shape: {type(err).__name__}") from err
+    if not found:
+        raise ValueError("no step in it")
+    return found
+
+
+def save_last(path: Path, records: dict[str, dict], keep: bool) -> list[str]:
+    old: dict[str, dict] = {}
+    said: list[str] = []
+    if keep:
+        try:
+            old = read_last(path)
+        except FileNotFoundError:
+            pass
+        except (OSError, ValueError) as err:
+            said = [f"housekeeping: {path.name} cannot be read ({err}); starting a fresh one"]
+    merged = old | records
     steps = dict((s.name, merged[s.name]) for s in STEPS if s.name in merged)
     try:
         part = path.with_name(path.name + ".part")
         part.write_text(json.dumps({"steps": steps}, indent=1), encoding="utf-8")
         os.replace(part, path)
     except OSError as err:
-        print(f"housekeeping: {path.name} not saved: {err}")
+        said.append(f"housekeeping: {path.name} not saved: {err}")
+    return said
 
 
-def failed_steps(last: Path | None = None) -> str:
-    """One line for orient naming the steps the last run failed, "" when none did or the file is not there."""
+def failed_steps(last: Path | None = None, now: datetime | None = None) -> list[str]:
+    """Orient's lines: the failed steps with their times, an unreadable file, a newest record over 24 hours old."""
     path = last or LOG_DIR / LAST
     try:
-        steps = json.loads(path.read_text(encoding="utf-8"))["steps"]
-        failed = sorted(name for name, rec in steps.items() if not rec["ok"])
-        when = max((steps[name]["time"] for name in failed), default="")
+        steps = read_last(path)
     except FileNotFoundError:
-        return ""
-    except (OSError, ValueError, KeyError, TypeError, AttributeError):
-        return f"housekeeping: {path} is unreadable; make housekeeping DRY=1 shows the steps"
-    if not failed:
-        return ""
-    order = [s.name for s in STEPS if s.name in failed] + [n for n in failed if n not in [s.name for s in STEPS]]
-    return f"housekeeping: {', '.join(order)} failed at {when}; see ~/.cache/hart/housekeeping/housekeeping.log"
+        return []
+    except (OSError, ValueError):
+        return [f"housekeeping: {path} cannot be read or has a wrong shape; the next hourly run writes it again"]
+    out = [f"{name} failed at {rec['time']}" for name, rec in steps.items() if not rec["ok"]]
+    out = [f"housekeeping: {', '.join(out)}; see ~/.cache/hart/housekeeping/housekeeping.log"] if out else []
+    newest = max(datetime.fromisoformat(rec["time"]).astimezone() for rec in steps.values())
+    if (now or datetime.now().astimezone()) - newest > timedelta(hours=24):
+        out.append(f"housekeeping: the newest record in {path} is from {newest:%Y-%m-%d %H:%M}, over 24 hours ago")
+    return out
 
 
 def run_all(
@@ -573,12 +597,20 @@ def run_all(
         if not dry_run:
             trim(log)
         for item in chosen:
-            ok, lines = attempt(item, job)
+            ok, lines, raised = attempt(item, job)
             printed += lines
             ok_all = ok_all and (ok or not item.exits)
-            records[item.name] = {"ok": ok, "time": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "line": (lines or [""])[0]}
+            first = "\n".join(lines).splitlines()[:1]
+            records[item.name] = {
+                "ok": ok,
+                "time": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+                "line": first[0] if first else "",
+            }
+            if raised and item.stops:
+                break
         if not dry_run:
-            save_last(log.with_name(LAST), records)
+            printed += save_last(log.with_name(LAST), records, keep=only is not None)
+        printed += [f"housekeeping: dry run; origin/{BASE} is as last fetched, nothing is fetched"] * dry_run
     for line in printed:
         print(line)
     return 0 if ok_all else 1

@@ -401,7 +401,7 @@ def report(short: bool, here: str) -> list[str]:
     if any(t.ahead is None for t in trees):
         out.append(BASE_MISSING)
     out += [note] if (note := main_job.result()) else []
-    out += [line] if (line := failed_steps(HOUSEKEEPING_LAST)) else []
+    out += failed_steps(HOUSEKEEPING_LAST)
     out += answer_lines(branch=next((t.branch or "" for t in trees if same_path(t.path, here)), ""), short=short)
     out += queue_lines(queue_trees(trees)) + orient_desk.desk_lines()
     out += capped(missing, limit)

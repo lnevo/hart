@@ -123,12 +123,23 @@ def refuse_constant(name: str) -> None:
     raise ValueError(f"{name} is no number in the feed")
 
 
+def timed(point: object) -> bool:
+    # why: a point is [time, seconds, ...] (build_times_feed.py): the timing is its second item
+    secs = point[1] if isinstance(point, list) and len(point) > 1 else None
+    return (
+        isinstance(secs, int | float) and not isinstance(secs, bool) and (isinstance(secs, int) or math.isfinite(secs))
+    )
+
+
 def has_series(feed: Path) -> bool:
     try:
         data = json.loads(feed.read_text(encoding="utf-8"), parse_constant=refuse_constant)
     except (OSError, ValueError, RecursionError):
         return False
-    return isinstance(data, dict) and isinstance(data.get("series"), list) and bool(data["series"])
+    series = data.get("series") if isinstance(data, dict) else None
+    return isinstance(series, list) and any(
+        isinstance(s, dict) and isinstance(s.get("points"), list) and any(map(timed, s["points"])) for s in series
+    )
 
 
 def land_pairs(cache: Path, cutoff: float) -> Items:

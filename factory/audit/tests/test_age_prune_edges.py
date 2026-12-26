@@ -34,11 +34,26 @@ class Edges(unittest.TestCase):
     left = T.AgePrune.left
     gone = T.AgePrune.gone
 
-    def test_has_series_refuses_nan_and_infinity(self) -> None:
+    def test_has_series_wants_a_finite_number_where_the_feed_puts_the_timing(self) -> None:
         feed = self.cache / age_prune.FEED
-        for text in ('{"series": [NaN]}', '{"series": [Infinity]}', '{"series": [-Infinity]}', '{"series": [1.5]}'):
+        one = '{"series": [{"id": "a", "points": [["2026-12-01T00:00:00Z", %s, "full"]]}]}'
+        texts = {
+            one % "5.5": True,
+            one % "7": True,
+            '{"series": [{"id": "a", "points": []}, {"id": "b", "points": [["t", 2]]}]}': True,
+            one % "1e999": False,
+            one % "null": False,
+            one % "true": False,
+            one % '"5"': False,
+            one % "NaN": False,
+            one % "-Infinity": False,
+            '{"series": [{"id": "a", "points": [["t"]]}]}': False,
+            '{"series": [{"id": "a"}]}': False,
+            '{"series": [1.5]}': False,
+        }
+        for text, want in texts.items():
             self.write(feed, T.NOW, text)
-            self.assertEqual(age_prune.has_series(feed), text == '{"series": [1.5]}', text)
+            self.assertEqual(age_prune.has_series(feed), want, text)
 
     def test_a_feed_too_deep_to_parse_is_a_failed_read_and_the_other_prunes_go_on(self) -> None:
         self.write(self.cache / age_prune.FEED, T.NOW, DEEP)

@@ -128,13 +128,13 @@ class ReportTest(Repo):
 
     def test_a_failed_housekeeping_step_is_one_line_and_all_well_is_none(self):
         last = self.base / "last.json"
-        step = {"ok": True, "time": "2026-12-26T09:00:00+00:00", "line": "fine"}
+        step = {"ok": True, "time": datetime.now().astimezone().isoformat(), "line": "fine"}
         last.write_text(json.dumps({"steps": {"sweep": step}}), encoding="utf-8")
         self.assertEqual([line for line in OR.report(short=True, here="/") if line.startswith("housekeeping")], [])
         last.write_text(json.dumps({"steps": {"sweep": step, "branches": dict(step, ok=False)}}), encoding="utf-8")
         lines = [line for line in OR.report(short=True, here="/") if line.startswith("housekeeping")]
         self.assertEqual(len(lines), 1)
-        self.assertIn("branches failed at 2026-12-26T09:00:00+00:00", lines[0])
+        self.assertIn(f"branches failed at {step['time']}", lines[0])
 
     def test_the_short_report_ends_with_its_overlap_line(self):
         for name in ("one", "two"):
