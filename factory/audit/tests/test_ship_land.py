@@ -476,6 +476,26 @@ class LandCase(unittest.TestCase):
         self.assertEqual(git(self.main, "rev-parse", "HEAD"), sha)
         self.assertIn("main green", (self.root / "land/5.log").read_text())
 
+    def test_an_ordinary_landing_of_a_site_change_keeps_its_lines_and_exit_codes(self) -> None:
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(self.land(self.main, 5), 0)
+            sha = self.land_a_change("www/x.html")
+            self.set(api_repos=[raw("www/x.html")])
+            self.assertEqual(MERGE.land_wait(self.main, 5), 0)
+        lines = [
+            "make land PR=5",
+            f"auto-merge armed on #5 at {SHA[:12]}; GitHub merges once `check` passes: make land-wait PR=5",
+            f"Merged #5: {sha}",
+            "main checkout: fast-forwarded 1 commit(s) to origin/main; build-times feed refreshed",
+            "worktree: PR branch unknown, none removed",
+            "golden warm: skipped, golden_warm.py is missing",
+            f"site deploy: deployed {sha[:12]} (owner decision D1222-2def)",
+            f"land of #5 ended with exit 0: merged {sha}, main green",
+        ]
+        said = [ln for ln in out.getvalue().splitlines() if not ln.startswith("submodule pins: ")]  # why: none here
+        self.assertEqual(said, lines)
+
     def test_the_merge_of_a_forks_pr_ends_no_lane_and_removes_no_worktree(self) -> None:
         jobs = MERGE.job_record
         self.land_a_change()
