@@ -6,6 +6,7 @@ import os
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -43,7 +44,8 @@ class Edges(unittest.TestCase):
         self.write(self.cache / age_prune.FEED, T.NOW, DEEP)
         self.pair(1)
         self.write(self.cache / "housekeeping/reconcile-land-7.log", T.OLD)
-        ok, lines = self.prune()
+        with mock.patch.object(age_prune.json, "loads", side_effect=RecursionError):
+            ok, lines = self.prune()
         self.assertTrue(ok, lines)
         self.assertIn(
             "old land logs: left alone: no build-times feed built in the last 30 days holds their times", lines
