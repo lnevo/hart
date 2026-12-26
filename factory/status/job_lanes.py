@@ -124,8 +124,8 @@ def fill(ln: Lane, group: Group, jobs: Jobs, now: datetime) -> bool:
         ln.status, ln.blocker = "blocked", job["blocked_on"].get("why") or job["blocked_on"]["kind"]
     elif in_review or job:
         ln.status = "review" if in_review else "running"
-        # why: a job that names no session does not know whether the lane is alive, when another job does
-        told = [j for j in still if j["who"].get("session")] or still
+        # why: a job of this Mac that names no session does not know whether the lane is alive, when another job does
+        told = [j for j in still if j["who"].get("session") or j["who"].get("agent") in job_record.REMOTE] or still
         # why: the lane's open PR may be on another branch, and one live job of several keeps the lane alive
         found = [condition(j | {"pr": j["pr"] or int(in_review)}, jobs.live, jobs.places, now) for j in told]
         ln.blocker = "" if "" in found or not found else found[-1]

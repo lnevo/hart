@@ -196,6 +196,13 @@ class FromRecords(unittest.TestCase):
             with self.subTest(want=want):
                 self.assertEqual(lanes(built(jobs, [pr(5)], live=()))["W3"]["blocker"], want)
 
+    def test_a_cloud_or_windows_job_keeps_its_lane_alive_beside_a_dead_one(self) -> None:
+        dead = job("a", "W3", pr=5, state="review")
+        for agent in job_record.REMOTE:
+            with self.subTest(agent=agent):
+                away = job("b", "W3", started=at(10), who={"agent": agent})
+                self.assertEqual(lanes(built([dead, away], [pr(5)], live=()))["W3"]["blocker"], "")
+
     def test_old_work_shows_only_when_it_ended_in_the_window(self) -> None:
         old = (NOW - timedelta(days=work.DAYS + 1)).isoformat()
         mine = job("a", "W3", pr=5, state="review", started=old, updated=old)
