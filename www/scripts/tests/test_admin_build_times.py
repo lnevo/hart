@@ -7,7 +7,7 @@ JS = Path(__file__).with_name("admin_build_times_test.js")
 MEASURES_JS = Path(__file__).with_name("admin_build_times_measures_test.js")
 PLATFORM_JS = Path(__file__).with_name("admin_build_times_platform_test.js")
 CUTS_JS = Path(__file__).with_name("admin_build_times_cuts_test.js")
-JOURNEY_JS = Path(__file__).with_name("admin_build_times_journey_test.js")
+LANDING_JS = Path(__file__).with_name("admin_build_times_landing_test.js")
 
 
 @unittest.skipUnless(shutil.which("node"), "node not installed")
@@ -28,8 +28,8 @@ class BuildTimesCompare(unittest.TestCase):
         r = subprocess.run(["node", str(CUTS_JS)], capture_output=True, text=True, timeout=60)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
-    def test_request_to_merged_starts_at_the_first_try(self):
-        r = subprocess.run(["node", str(JOURNEY_JS)], capture_output=True, text=True, timeout=60)
+    def test_landing_on_the_engineering_page(self):
+        r = subprocess.run(["node", str(LANDING_JS)], capture_output=True, text=True, timeout=60)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
 

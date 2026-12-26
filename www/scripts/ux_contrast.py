@@ -1,4 +1,4 @@
-"""Contrast from rendered pixels where axe-core cannot decide, rubric ux-2: wiki/projects/kpi-v2.md."""
+"""Contrast from rendered pixels where axe-core cannot decide, rubric ux-2: archive/history/wiki/projects/kpi-v2.md."""
 
 from __future__ import annotations
 

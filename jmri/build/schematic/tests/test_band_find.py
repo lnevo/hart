@@ -10,6 +10,7 @@ The bands here carry made-up titles, so a lookup that matched a title word ("Sta
 import json
 import sys
 import tempfile
+import types
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -21,6 +22,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("jmri/build/schematic")
 
+import build_device_map  # noqa: E402,F401  le_names imports it late: not first inside a Folder
 import le_common  # noqa: E402
 import le_names  # noqa: E402
 from map_error import MapError  # noqa: E402
@@ -46,6 +48,11 @@ def overrides(staging=None, levels=None) -> dict:
     }
 
 
+def builder_modules() -> set[str]:
+    here = Path(le_common.__file__).parent
+    return {n for n, m in list(sys.modules.items()) if Path(getattr(m, "__file__", None) or "/").parent == here}
+
+
 class Folder:
     """A data folder holding `plan` as plan_overrides.json and `prefs` as preferences.json, made publish_draft's DATA
     (which le_common reads) while the block runs."""
@@ -60,15 +67,33 @@ class Folder:
         (folder / "plan_overrides.json").write_text(json.dumps(self.plan), encoding="utf-8")
         (folder / "preferences.json").write_text(json.dumps(self.prefs), encoding="utf-8")
         self.patch = mock.patch.object(le_common.pd, "DATA", folder)
+        self.before = builder_modules()
         self.patch.start()
         return folder
 
     def __exit__(self, *exc):
         self.patch.stop()
         self.tmp.cleanup()
+        if late := sorted(builder_modules() - self.before):
+            raise AssertionError(
+                f"{', '.join(late)} first imported while DATA was a temporary folder: a path it made from DATA stays "
+                "there for every later test; import it at the top of this file"
+            )
 
 
 BANDS = [("Cellar deck", {}, {}), ("Lower deck", {}, {}), ("Top deck, 4 in", {}, {})]
+
+
+class FolderLeavesNoPathBehind(unittest.TestCase):
+    def test_a_builder_module_first_imported_inside_stops(self):
+        late = types.ModuleType("late_reader")
+        late.__file__ = str(Path(le_common.__file__).with_name("late_reader.py"))
+        with (
+            mock.patch.dict(sys.modules),
+            self.assertRaisesRegex(AssertionError, "late_reader first imported while DATA was a temporary folder"),
+            Folder(overrides()),
+        ):
+            sys.modules["late_reader"] = late
 
 
 class BandPlaces(unittest.TestCase):
