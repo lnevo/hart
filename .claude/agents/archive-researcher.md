@@ -23,5 +23,5 @@ You research history and curate material for the HART site. The current data is 
 
 Report at most 15 proposals, best first. For each give the item, the target file and field, the source and the credit. The main session applies them.
 
-Keep no progress file. The close-out and no writes: [`brief-reference.md`](../skills/coordinate/brief-reference.md), "Every agent", read-only agents.
+The close-out and no writes: [`brief-reference.md`](../skills/coordinate/brief-reference.md), "Every agent", read-only agents.
 

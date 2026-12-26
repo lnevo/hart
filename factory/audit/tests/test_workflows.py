@@ -16,6 +16,15 @@ import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 FLOWS = ROOT / ".claude/workflows"
+READ_ONLY_AGENTS = (
+    "advisor",
+    "archive-researcher",
+    "finding-verifier",
+    "panel-tracer",
+    "repo-auditor",
+    "site-reviewer",
+    "voice-reviewer",
+)
 
 HARNESS = r"""
 const fs = require('fs')
@@ -196,10 +205,9 @@ class Lane(unittest.TestCase):
         self.assertEqual((got["ready"], got["pr"]), (False, None))
         self.assertIn("P-L99 has no description", got["stop"])
 
-    def test_the_progress_note_stays_in_the_worktree(self) -> None:
+    def test_a_worker_is_asked_for_no_progress_note(self) -> None:
         build = self.run_flow("lane", {}, {"lanes": [self.LANE]})["calls"][0]["prompt"]
-        self.assertIn("make orient lists it under your worktree", build)
-        self.assertIn("Do not copy it yourself.", build)
+        self.assertNotIn(".claude/progress", build)
 
     def test_each_round_posts_the_lane_eta_as_minutes_from_now(self) -> None:
         finding = {"file": "factory/agent/x.py", "line": 3, "severity": "important", "summary": "bad", "scenario": "s"}
@@ -467,6 +475,13 @@ class Lane(unittest.TestCase):
         self.assertEqual("", verify["model"])
         front = (ROOT / ".claude/agents/finding-verifier.md").read_text().split("---")[1]
         self.assertIn("\nmodel: sonnet\n", front)
+
+    def test_the_read_only_agents_have_no_edit_or_write_tool(self) -> None:
+        for name in READ_ONLY_AGENTS:
+            with self.subTest(agent=name):
+                front = (ROOT / f".claude/agents/{name}.md").read_text(encoding="utf-8").split("---")[1]
+                rows = dict(line.split(": ", 1) for line in front.splitlines() if ": " in line)
+                self.assertLessEqual({"Edit", "Write"}, set(rows.get("disallowedTools", "").split(", ")))
 
 
 if __name__ == "__main__":

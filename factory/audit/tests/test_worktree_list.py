@@ -17,7 +17,6 @@ GONE = ("worktrees", "worktree_busy", "worktree_mirrors", "land_main_red", "land
 KEPT = (
     "worktree_list",
     "reconcile",
-    "progress_prune",
     "orient_desk",
 )
 LOAD = """

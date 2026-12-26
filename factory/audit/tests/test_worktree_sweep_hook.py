@@ -1,7 +1,6 @@
-""".claude/hooks/worktree_sweep.py: the sweep's and the progress prune's lines become one summary line in the
+""".claude/hooks/worktree_sweep.py: the sweep's lines become one summary line in the
 session context and go in full to a log; a sweep that fails, cannot start or runs out of time is one line too, and
-the memory folder check gives at most one warning line. Fake factory/agent/ scripts stand in for the sweep and the
-prune."""
+the memory folder check gives at most one warning line. A fake factory/ship.py stands in for the sweep."""
 
 from __future__ import annotations
 
@@ -18,7 +17,6 @@ from datetime import datetime, timezone
 from unittest import mock
 from pathlib import Path
 from types import ModuleType
-from typing import Any
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -107,17 +105,17 @@ class SweepLines(unittest.TestCase):
             (lines,) = HOOK.sweep_lines(project, gone).details
             self.assertTrue(lines.endswith(f" in {os.path.realpath(project)}"))
 
-    def test_a_checkout_from_before_the_factory_move_still_finds_the_prune(self) -> None:
+    def test_a_checkout_from_before_the_factory_move_still_finds_its_scripts(self) -> None:
         # why: W5 moved the agent scripts from tools/agent to factory/agent; an older checkout still has them there
         project = self.project('print("removed a")')
         Path(project, "factory").rename(Path(project, "tools"))
         Path(project, "tools/agent").mkdir()
-        Path(project, "tools/agent/progress_prune.py").write_text("", encoding="utf-8")
-        self.assertEqual(HOOK.agent_script(project, HOOK.PRUNE_SCRIPT), Path(project, "tools/agent/progress_prune.py"))
+        Path(project, "tools/agent/lanes.py").write_text("", encoding="utf-8")
+        self.assertEqual(HOOK.agent_script(project, HOOK.LANES_SCRIPT), Path(project, "tools/agent/lanes.py"))
 
 
 class Report(unittest.TestCase):
-    """The sweep and prune lines become one summary line that names only the worktrees needing a look."""
+    """The sweep lines become one summary line that names only the worktrees needing a look."""
 
     def log(self) -> Path:
         tmp = tempfile.TemporaryDirectory()
@@ -134,35 +132,31 @@ class Report(unittest.TestCase):
             ],
             [],
         )
-        pruned = HOOK.Lines(["archived /p/x.md to /p/archive/2026-11-25"], [])
         log = self.log()
-        lines = HOOK.report(swept, pruned, log)
+        lines = HOOK.report(swept, log)
         self.assertEqual(
             lines,
-            [f"Worktree sweep: removed 1, kept 3 (2 need a look: b, d); progress files archived 1; details: {log}"],
+            [f"Worktree sweep: removed 1, kept 3 (2 need a look: b, d); details: {log}"],
         )
-        self.assertEqual(log.read_text(encoding="utf-8").splitlines()[1:], swept.details + pruned.details)
+        self.assertEqual(log.read_text(encoding="utf-8").splitlines()[1:], swept.details)
 
     def test_problems_follow_the_summary_and_stand_alone_when_nothing_else_was_said(self) -> None:
         problem = "Worktree sweep failed: exit 3; run make housekeeping"
-        self.assertEqual(HOOK.report(HOOK.Lines([], [problem]), HOOK.Lines([], []), self.log()), [problem])
-        lines = HOOK.report(
-            HOOK.Lines(["left 2 merged worktree(s) for the next sweep"], [problem]), HOOK.Lines([], []), self.log()
-        )
+        self.assertEqual(HOOK.report(HOOK.Lines([], [problem]), self.log()), [problem])
+        lines = HOOK.report(HOOK.Lines(["left 2 merged worktree(s) for the next sweep"], [problem]), self.log())
         self.assertEqual(len(lines), 2)
         self.assertIn("some left for the next sweep", lines[0])
         self.assertEqual(lines[1], problem)
 
     def test_a_quiet_run_says_nothing(self) -> None:
-        self.assertEqual(HOOK.report(HOOK.Lines([], []), HOOK.Lines([], []), self.log()), [])
+        self.assertEqual(HOOK.report(HOOK.Lines([], []), self.log()), [])
 
     def test_a_run_that_kept_nothing_goes_to_the_log_only(self) -> None:
-        log, problem = self.log(), "Progress files not pruned: x"
+        log = self.log()
         swept = HOOK.Lines(["removed /w/a (agent/claude/a, PR merged)"], [])
-        pruned = HOOK.Lines(["archived /p/x.md to /p/archive/2026-11-25"], [problem])
-        self.assertEqual(HOOK.report(swept, pruned, log), [problem])
-        self.assertEqual(log.read_text(encoding="utf-8").splitlines()[1:], swept.details + pruned.details)
-        (line,) = HOOK.report(HOOK.Lines(["waiting /w/c (agent/claude/c): locked"], []), HOOK.Lines([], []), log)
+        self.assertEqual(HOOK.report(swept, log), [])
+        self.assertEqual(log.read_text(encoding="utf-8").splitlines()[1:], swept.details)
+        (line,) = HOOK.report(HOOK.Lines(["waiting /w/c (agent/claude/c): locked"], []), log)
         self.assertIn("removed 0, kept 1", line)
 
     def test_a_removed_line_that_says_more_shows_the_summary(self) -> None:
@@ -173,44 +167,14 @@ class Report(unittest.TestCase):
         ):
             with self.subTest(more):
                 log = self.log()
-                (line,) = HOOK.report(HOOK.Lines(["removed b", more], []), HOOK.Lines([], []), log)
+                (line,) = HOOK.report(HOOK.Lines(["removed b", more], []), log)
                 self.assertTrue(line.endswith(f"removed 2, kept 0; details: {log}"), line)
 
     def test_a_log_that_was_not_written_shows_the_summary(self) -> None:
         log = self.log()
         log.mkdir(parents=True)
-        (line,) = HOOK.report(HOOK.Lines(["removed a"], []), HOOK.Lines([], []), log)
+        (line,) = HOOK.report(HOOK.Lines(["removed a"], []), log)
         self.assertIn("removed 1, kept 0; details not saved (", line)
-
-
-class PruneLines(unittest.TestCase):
-    def run_prune(self, body: str) -> Any:  # a HOOK.Lines; HOOK is loaded by path, so mypy cannot name it
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        script = Path(tmp.name) / HOOK.PRUNE_SCRIPT
-        script.parent.mkdir(parents=True)
-        script.write_text(f"import sys, time\n{body}\n", encoding="utf-8")
-        started = HOOK.start_prune(tmp.name)
-        assert started is not None
-        return HOOK.prune_lines(*started)
-
-    def test_archived_lines_are_kept(self) -> None:
-        self.assertEqual(self.run_prune('print("archived x"); print("noise")'), HOOK.Lines(["archived x"], []))
-
-    def test_a_failure_and_a_timeout_are_one_line(self) -> None:
-        failed = self.run_prune('sys.stderr.write("error: gh pr list failed\\n"); sys.exit(1)')
-        self.assertEqual(
-            failed.problems, [f"Progress files not pruned: error: gh pr list failed; run python3 {HOOK.PRUNE_SCRIPT}"]
-        )
-        with mock.patch.object(HOOK, "PRUNE_TIMEOUT", 0.5):
-            slow = self.run_prune("time.sleep(5)")
-        self.assertEqual(
-            slow.problems, [f"Progress prune took over 0.5 s and was stopped; run python3 {HOOK.PRUNE_SCRIPT}"]
-        )
-
-    def test_a_checkout_without_the_script_starts_nothing(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            self.assertIsNone(HOOK.start_prune(tmp))
 
 
 class Memory(unittest.TestCase):
@@ -353,7 +317,6 @@ class LanesAtSessionStart(unittest.TestCase):
             mock.patch.dict(os.environ, {"CLAUDE_PROJECT_DIR": project}),
             mock.patch.object(HOOK, "sweep_lines", return_value=HOOK.Lines([], [])),
             mock.patch.object(HOOK, "start_orient", return_value=None),
-            mock.patch.object(HOOK, "start_prune", return_value=None),
             mock.patch.object(HOOK, "main_checkout_line", return_value=[]),
             mock.patch.object(HOOK, "session_line", return_value=[]),
             mock.patch.object(HOOK, "clock_line", return_value=[]),
@@ -390,7 +353,6 @@ class SessionLineAtStart(unittest.TestCase):
             mock.patch.dict(os.environ, {"CLAUDE_PROJECT_DIR": "/nowhere"}),
             mock.patch.object(HOOK, "sweep_lines", return_value=HOOK.Lines([], [])),
             mock.patch.object(HOOK, "start_orient", return_value=None),
-            mock.patch.object(HOOK, "start_prune", return_value=None),
             mock.patch.object(HOOK, "start_lanes", return_value=None),
             mock.patch.object(HOOK, "start_reconcile", return_value=None),
             mock.patch.object(HOOK, "start_unlanded", return_value=None),
@@ -520,7 +482,6 @@ class BulletinBoard(unittest.TestCase):
             mock.patch.dict(os.environ, {"CLAUDE_PROJECT_DIR": "/nowhere"}),
             mock.patch.object(HOOK, "sweep_lines", return_value=HOOK.Lines([], [])),
             mock.patch.object(HOOK, "start_orient", return_value=None),
-            mock.patch.object(HOOK, "start_prune", return_value=None),
             mock.patch.object(HOOK, "start_lanes", return_value=None),
             mock.patch.object(HOOK, "start_reconcile", return_value=None),
             mock.patch.object(HOOK, "start_unlanded", return_value=None),

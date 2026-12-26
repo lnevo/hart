@@ -22,7 +22,6 @@ from worktrees_case import WT  # why: it puts factory/agent on the path
 
 import age_prune
 import housekeeping
-import progress_prune
 
 LOCKS = TIDY.ship_locks
 PROCESS_IN = TIDY.process_in  # why: TidyBase replaces it
@@ -264,7 +263,6 @@ class MoveCase(HoldBase):
         self.assertEqual(listed, [str(self.main)])
         self.assertEqual(report, [])  # why: owner_notify raises an alarm for a kept tree that is in it
         age_prune.prune(self.main, self.hold.parent, later.timestamp(), False)
-        progress_prune.prune(now=later, repo=self.main)
         self.assertTrue(housekeeping.prune_branches(self.main, False)[0])
         self.assertEqual(self.sweep(), "worktree sweep: nothing merged to remove")
         self.assertEqual(snapshot(self.hold, self.gitdir), before)
@@ -521,7 +519,7 @@ class FailedMoveCase(HoldBase):
         script.parent.mkdir()
         script.write_text("print('moved topic whole to /x; a note\\npartly removed late: /y is no worktree')\n")
         swept = HOOK.sweep_lines(str(self.main), str(self.main))
-        (line,) = HOOK.report(swept, HOOK.Lines([], []), self.main.parent / "sweep.log")
+        (line,) = HOOK.report(swept, self.main.parent / "sweep.log")
         self.assertIn("removed 0, kept 0; moved: topic; partly removed: late; details: ", line)
 
     def test_time_that_runs_out_moves_nothing(self) -> None:

@@ -172,7 +172,6 @@ class Housekeeping(unittest.TestCase):
             env = {"HART_EVENTS_DIR": f"{tmp}/events", "HART_DECISIONS_FILE": f"{tmp}/decisions/answers.jsonl"}
             listed = mock.patch.object(project, "run", return_value=f"worktree {tmp}\n")
             with mock.patch.dict(os.environ, env), listed:
-                self.assertRaises(MeasureError, project.progress_leftovers, ROOT)
                 self.assertRaises(MeasureError, project.stale_rows, ROOT)
                 Path(tmp, "events").mkdir()
                 Path(tmp, "events/2026-01-08.jsonl").write_text("")
@@ -232,7 +231,9 @@ class Cards(unittest.TestCase):
 
     def test_the_project_card_has_a_new_label_and_the_four_areas(self) -> None:
         got = self.score("project", lambda t, r: (FULL, {}))
-        self.assertEqual((got["value"], got["label"], len(got["breakdown"]["areas"])), (10.0, "v3", 4))
+        self.assertEqual((got["value"], got["label"], len(got["breakdown"]["areas"])), (10.0, "v4", 4))
+        parts = {"worktree_leftovers", "stale_rows", "passed_etas", "questions_unprompted"}
+        self.assertEqual(set(RUBRIC["project"]["Housekeeping"]), parts)
 
     def test_without_a_login_the_alerts_have_no_value_and_the_others_stay(self) -> None:
         with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"HART_EVENTS_DIR": f"{tmp}/none"}):

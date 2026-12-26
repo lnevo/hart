@@ -27,5 +27,5 @@ Answer with one verdict first:
 
 Then, under 150 words: the evidence, and for CONFIRMED the smallest fix. Do not fix it. If the brief holds several findings, answer the first and say the rest need their own run.
 
-Keep no progress file. The close-out and no writes: [`brief-reference.md`](../skills/coordinate/brief-reference.md), "Every agent", read-only agents.
+The close-out and no writes: [`brief-reference.md`](../skills/coordinate/brief-reference.md), "Every agent", read-only agents.
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env hart-python
-"""Housekeeping between session starts: worktree sweep, progress prune, age prune, branch prune, then owner_notify.py check.
+"""Housekeeping between session starts: worktree sweep, age prune, branch prune, then owner_notify.py check.
 
   housekeeping.py run [--dry-run] [--only STEP]  the steps in STEPS, then the notices (make housekeeping; the owner's cron runs it hourly)
   housekeeping.py branches [--dry-run]  delete local branches merged into origin/main that no worktree has checked out
@@ -13,13 +13,12 @@
    otherwise. The sweep also keeps any worktree a live process uses (worktree_busy.py). It never removes the main
    checkout or a worktree with changes, and keeps a just-merged one for its 30-minute grace (a later hourly run takes
    it).
-2. `factory/agent/progress_prune.py`.
-3. The branch prune: `git fetch -q origin main` (it moves only origin/main), then `git branch -d` for each local
+2. The branch prune: `git fetch -q origin main` (it moves only origin/main), then `git branch -d` for each local
    branch that `git for-each-ref --merged origin/main` lists, except main and any branch checked out in a worktree.
    `git branch -d` refuses a branch not merged into its upstream (or the main checkout's HEAD when it has none), so a
    refusal is one line and the branch stays. Remote branches are never touched. A git call that fails to run or
    times out ends the step with one "branches: did not run" line.
-Only fast_forward_main changes a working tree. A dry run fetches, trims and records nothing. A step that fails is one line, a record in last.json and the next
+Only fast_forward_main changes a working tree. A dry run fetches nothing, trims nothing and records nothing. A step that fails is one line, a record in last.json and the next
 still runs; the exit is 1 when one failed, a failed fetch or fast-forward included. Runs that overlap take LOCK; the second one prints a line and exits 0.
 The log trim (below) and age_prune.py run under that lock.
 
@@ -65,7 +64,6 @@ LOG_DIR = Path.home() / ".cache/hart/housekeeping"
 LOG_MAX = 1_000_000
 LOCK = LOG_DIR / "housekeeping.lock"
 SWEEP_TIMEOUT = 600
-PRUNE_TIMEOUT = 120
 NOTIFY_TIMEOUT = 180
 GIT_TIMEOUT = 120
 FEED_TIMEOUT = 300  # why: a warm feed run asks GitHub for new runs only (about 3 s); a cold cache saves the run list before it reads jobs, so a timed-out first run still leaves the next hour a warm start
@@ -127,24 +125,17 @@ def step(name: str, cmd: list[str], root: Path, timeout: float, run: Run) -> tup
 
 
 def tidy(root: Path, dry_run: bool, run: Run = run_cmd, entries: list[dict] | None = None) -> tuple[bool, list[str]]:
-    """Steps 1 and 2 of `run`: the sweep (locked worktrees kept) and the progress prune."""
+    """Step 1 of `run`: the sweep, with locked worktrees kept."""
     try:
         keep = locked_paths(root)
     except GitCommandError as err:
         return False, [f"worktree sweep: not run, the worktrees cannot be listed: {err}"]
     extra = ["--dry-run"] if dry_run else []
-    ok1, swept = step("worktree sweep", sweep_command(root, keep) + extra + ["--json"], root, SWEEP_TIMEOUT, run)
+    ok, swept = step("worktree sweep", sweep_command(root, keep) + extra + ["--json"], root, SWEEP_TIMEOUT, run)
     swept = swept[:1] + unpack_sweep(swept[1:], [] if entries is None else entries)
-    if ok1:
+    if ok:
         swept[0] = f"worktree sweep: {len(swept) - 1} line(s)"
-    ok2, pruned = step(
-        "progress prune",
-        [sys.executable, str(root / "factory/agent/progress_prune.py"), *extra],
-        root,
-        PRUNE_TIMEOUT,
-        run,
-    )
-    return ok1 and ok2, pruned + swept if ok1 and not ok2 else swept + pruned
+    return ok, swept
 
 
 def unpack_sweep(lines: list[str], entries: list[dict]) -> list[str]:
@@ -189,7 +180,7 @@ def plan_branches(repo: Path, run: Run = run_cmd) -> BranchPlan:
 
 
 def prune_branches(repo: Path, dry_run: bool, run: Run = run_cmd) -> tuple[bool, list[str]]:
-    """Step 3 of `run`: fetch origin main, then `git branch -d` each merged branch no worktree has out. A git call
+    """Step 2 of `run`: fetch origin main, then `git branch -d` each merged branch no worktree has out. A git call
     that cannot run or times out is one line and a failed step."""
     lines: list[str] = []
     try:
@@ -529,10 +520,10 @@ def read_last(path: Path) -> dict[str, dict]:
         steps = json.loads(path.read_text(encoding="utf-8"))["steps"]
         found = dict((s.name, steps[s.name]) for s in STEPS if s.name in steps)
         for rec in found.values():
-            datetime.fromisoformat(rec["time"])
+            datetime.fromisoformat(rec["time"]).astimezone()
             if not isinstance(rec["ok"], bool):
                 raise TypeError("ok is not true or false")
-    except (KeyError, TypeError, RecursionError) as err:
+    except (KeyError, TypeError, RecursionError, OverflowError) as err:
         raise ValueError(f"wrong shape: {type(err).__name__}") from err
     if not found:
         raise ValueError("no step in it")

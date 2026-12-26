@@ -20,4 +20,4 @@ You advise on one problem. Read the files the brief names before you reason; che
 - Mark anything you inferred rather than read as inferred.
 
 
-Keep no progress file. The close-out and no writes: [`brief-reference.md`](../skills/coordinate/brief-reference.md), "Every agent", read-only agents.
+The close-out and no writes: [`brief-reference.md`](../skills/coordinate/brief-reference.md), "Every agent", read-only agents.

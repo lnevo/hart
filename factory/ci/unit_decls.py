@@ -278,7 +278,6 @@ DOCS_K: dict[str, str] = {
     "unit-jmri test_speedmatch_distance": "RunnerSource.",
     "unit-guards test_check_docs_only": "DocsUnitTests.",
     "unit-guards test_workflows": "Lane.",
-    "unit-guards test_progress_stop": "Reason.",
     "unit-guards test_guards_run_hook": "EveryHookUsesIt.",
 }  # RUNBOOK.md's log tags
 

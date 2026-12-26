@@ -26,5 +26,5 @@ You review the HART public website through the lens the brief names. Read `www/R
 
 Report at most 15 findings, worst first. For each give severity, file and line or URL, the evidence, and a one-line fix. Say what you did not check. No praise and no summary of the site.
 
-Keep no progress file. The close-out and no writes: [`brief-reference.md`](../skills/coordinate/brief-reference.md), "Every agent", read-only agents.
+The close-out and no writes: [`brief-reference.md`](../skills/coordinate/brief-reference.md), "Every agent", read-only agents.
 

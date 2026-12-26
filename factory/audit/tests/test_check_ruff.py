@@ -417,7 +417,7 @@ class TargetVersionTests(unittest.TestCase):
         targets = tomllib.loads((ROOT / "ruff.toml").read_text(encoding="utf-8"))["per-file-target-version"]
         hooks = sorted(str(p.relative_to(ROOT)) for p in (ROOT / ".claude/hooks").glob("*.py"))
         hook_text = "".join((ROOT / h).read_text(encoding="utf-8") for h in hooks)
-        run = ["factory/agent/worktrees.py", "factory/agent/progress_prune.py", "factory/repo/orient.py"]
+        run = ["factory/agent/worktrees.py", "factory/repo/orient.py"]
         run += ["ops/hart-ops/card_pipeline/private_name.py"]
         for path in run:
             self.assertIn(Path(path).stem, hook_text)

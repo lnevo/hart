@@ -70,7 +70,6 @@ private_hosts_fails = [[0, 10], [1, 4]]
 [project.Housekeeping]
 # the state of the computer the script runs on
 worktree_leftovers = [[0, 10], [1, 9], [3, 7], [6, 5]]
-progress_leftovers = [[0, 10], [3, 9], [10, 7]]
 stale_rows = [[0, 10], [1, 9], [3, 7], [6, 5]]
 passed_etas = [[0, 10], [1, 9], [3, 7], [6, 5]]
 questions_unprompted = [[0, 10], [1, 8], [3, 5]]

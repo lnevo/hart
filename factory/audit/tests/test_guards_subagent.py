@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import json
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -342,6 +344,30 @@ class SubagentGuard(unittest.TestCase):
         for command in ("gh pr edit 5 --title t", "gh pr comment 5 --body x", "gh issue edit 5", "gh label edit x"):
             with self.subTest(command=command):
                 self.assertEqual(problem(command), "")
+
+    def test_a_stopping_subagent_is_let_go_with_no_demand_and_its_commands_are_still_judged(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            main = Path(tmp, "main")
+            subprocess.run(["git", "init", "-q", str(main)], check=True)
+            agents = main / ".claude/agents"
+            agents.mkdir(parents=True)
+            (agents / "tool-fixer.md").write_text("---\nname: tool-fixer\n---\n", encoding="utf-8")
+            lines = [{"type": "assistant", "message": {"id": f"m{i}"}} for i in range(12)]
+            transcript = Path(tmp, "agent.jsonl")
+            transcript.write_text("".join(json.dumps(line) + "\n" for line in lines), encoding="utf-8")
+            payload = {
+                "hook_event_name": "SubagentStop",
+                "agent_type": "tool-fixer",
+                "cwd": str(main),
+                "agent_transcript_path": str(transcript),
+            }
+            for changed in ({}, {"cwd": 5}, {"tool_input": None}):
+                text = json.dumps({**payload, **changed})
+                done = subprocess.run(
+                    [sys.executable, str(SUBAGENT_GUARD)], input=text, capture_output=True, text=True, timeout=60
+                )
+                self.assertEqual((done.returncode, done.stdout), (0, ""), text)
+        self.assertEqual(start("make land PR=12"), 2)
 
 
 if __name__ == "__main__":

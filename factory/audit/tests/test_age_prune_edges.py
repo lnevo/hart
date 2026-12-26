@@ -55,6 +55,11 @@ class Edges(unittest.TestCase):
             self.write(feed, T.NOW, text)
             self.assertEqual(age_prune.has_series(feed), want, text)
 
+    def test_a_feed_with_nan_beside_a_finite_point_allows_no_pruning(self) -> None:
+        feed = self.cache / age_prune.FEED
+        self.write(feed, T.NOW, '{"series": [{"id": "a", "points": [["t", NaN], ["t", 2]]}]}')
+        self.assertFalse(age_prune.has_series(feed))
+
     def test_a_feed_too_deep_to_parse_is_a_failed_read_and_the_other_prunes_go_on(self) -> None:
         self.write(self.cache / age_prune.FEED, T.NOW, DEEP)
         self.pair(1)
