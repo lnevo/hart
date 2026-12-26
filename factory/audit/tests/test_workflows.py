@@ -82,7 +82,7 @@ class Lane(unittest.TestCase):
             [{"lane": "P-L99", "pr": 5, "ready": True}],
             [{k: r[k] for k in ("lane", "pr", "ready")} for r in out["result"]],
         )
-        self.assertIn("make highball PR=5", out["logs"][-1])
+        self.assertIn("make land PR=5", out["logs"][-1])
         self.assertIn("make close-project PROJECT=x in a worktree", out["logs"][-1])
 
     def test_with_no_project_the_lanes_are_unowned_in_every_command(self) -> None:
@@ -105,8 +105,7 @@ class Lane(unittest.TestCase):
         self.assertNotRegex(prompts, r"PROJECT=(?!unowned\b)")
         self.assertTrue(reviewed["result"][0]["ready"])
         logs = "\n".join(reviewed["logs"])
-        self.assertIn("make highball PR=7", logs)
-        self.assertNotIn("make land", logs)
+        self.assertIn("make land PR=7", logs)
         self.assertNotIn("close-project", logs)
 
     def test_a_risky_lane_fixes_on_the_same_pr_and_is_reviewed_again(self) -> None:

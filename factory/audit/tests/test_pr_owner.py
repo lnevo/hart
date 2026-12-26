@@ -23,7 +23,6 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("factory/agent")
 hartlib.root.use("factory/audit/tests")
 import events  # noqa: E402
-import land_job  # noqa: E402
 import owner_notify  # noqa: E402
 import pr_owner as P  # noqa: E402
 import pr_unlanded as U  # noqa: E402
@@ -64,7 +63,7 @@ class Folders(unittest.TestCase):
         self.owners, self.land, self.projects = self.tmp / "owners", self.tmp / "land", self.tmp / "projects"
         env = {
             P.OWNERS_ENV: str(self.owners),
-            P.LAND_ENV: str(self.land),
+            "HART_LAND_LOGS": str(self.land),
             U.PROJECTS_ENV: str(self.projects),
             "HART_EVENTS_DIR": str(self.tmp / "events"),
         }
@@ -160,48 +159,23 @@ class Stop(Folders):
     def test_a_highball_log_without_a_result_is_landing(self) -> None:
         self.land.mkdir()
         (self.land / "7.log").write_text("x")
-        self.assertTrue(P.landing(7, job=lambda n, folder: None))
+        self.assertTrue(P.landing(7))
 
     def test_a_highball_log_nobody_wrote_to_for_hours_is_not_landing(self) -> None:
         self.land.mkdir()
         (self.land / "7.log").write_text("x")
         old = time.time() - P.LOG_FRESH - 60
         os.utime(self.land / "7.log", (old, old))
-        self.assertFalse(P.landing(7, job=lambda n, folder: None))
+        self.assertFalse(P.landing(7))
 
     def test_a_highball_log_with_a_result_is_not_landing(self) -> None:
         self.land.mkdir()
         (self.land / "7.log").write_text("x")
         (self.land / "7.result").write_text("{}")
-        self.assertFalse(P.landing(7, job=lambda n, folder: None))
-
-    def test_no_log_and_no_pid_is_not_landing(self) -> None:
-        self.land.mkdir()
-        self.assertFalse(P.landing(7, job=lambda n, folder: None))
-
-    def test_the_old_pid_file_is_landing_even_with_a_result(self) -> None:
-        self.land.mkdir()
-        (self.land / "7.result").write_text("{}")
-        self.assertTrue(P.landing(7, job=lambda n, folder: 99))
-
-    def test_landing_asks_land_for_its_job(self) -> None:
-        self.assertTrue(P.landing(7, job=lambda n, folder: 99 if (n, folder) == (7, self.land) else None))
-        self.assertFalse(P.landing(8, job=lambda n, folder: None))
-
-    def test_a_pid_running_land_py_is_the_land_job(self) -> None:
-        proc = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)", "land.py"])
-        self.addCleanup(proc.wait)
-        self.addCleanup(proc.kill)
-        self.land.mkdir()
-        (self.land / "7.pid").write_text(str(proc.pid))
-        self.assertEqual(proc.pid, land_job.job_pid(7, self.land))
-        self.assertTrue(P.landing(7))
-
-    def test_a_reused_pid_in_the_land_pid_file_is_not_a_land_job(self) -> None:
-        self.land.mkdir()
-        (self.land / "7.pid").write_text(str(os.getpid()))  # why: a live process that is not land.py
         self.assertFalse(P.landing(7))
-        (self.land / "7.pid").write_text("not a pid")
+
+    def test_no_log_is_not_landing(self) -> None:
+        self.land.mkdir()
         self.assertFalse(P.landing(7))
 
 
@@ -244,7 +218,7 @@ class Sweep(Folders):
     def test_an_old_passing_pr_with_no_owner_is_listed(self) -> None:
         found = U.unlanded([listed(2025, 6, PASSED)], NOW, is_landing=lambda _n: False)
         self.assertEqual([2025], [n for n, _ in found])
-        self.assertIn("no owner recorded: make highball PR=2025", found[0][1])
+        self.assertIn("no owner recorded: make land PR=2025", found[0][1])
 
     def test_young_failing_landing_or_non_agent_prs_are_not_listed(self) -> None:
         prs = [listed(1, 1, PASSED), listed(2, 6, RED), listed(3, 6, PASSED), listed(4, 6, PASSED, "dependabot/x")]
@@ -293,7 +267,7 @@ class Sweep(Folders):
         gh = Gh(done([listed(2025, 6, PASSED)]))
         lines, again = U.sweep(NOW, 8, gh), U.sweep(NOW, 8, gh)
         self.assertTrue(lines[0].startswith("Unlanded PRs"))
-        self.assertIn("make highball PR=2025", lines[1])
+        self.assertIn("make land PR=2025", lines[1])
         self.assertEqual(lines, again)
         notices = [e for e in events.read(NOW.date(), kinds=("notice",)) if e.get("trigger") == "pr-unlanded"]
         self.assertEqual(["pr-unlanded:2025"], [e["key"] for e in notices])
@@ -306,7 +280,7 @@ class Sweep(Folders):
         gh = Gh(done([listed(2025, 6, PASSED), listed(2026, 6, cancelled)]))
         lines = U.sweep(NOW, 8, gh, dry_run=True)
         self.assertEqual(2, len(lines), "the cancelled PR is not listed as unlanded")
-        self.assertIn("make highball PR=2025", lines[1])
+        self.assertIn("make land PR=2025", lines[1])
         self.assertIsNotNone(P.read(99))
         self.assertIsNone(P.open_numbers())
         self.assertEqual([], list(events.read(NOW.date(), kinds=("notice",))))

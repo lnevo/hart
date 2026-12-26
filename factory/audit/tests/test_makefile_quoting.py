@@ -30,7 +30,7 @@ STUB = "import json, os, sys\nwith open(os.environ['STUB_LOG'], 'a') as f:\n    
 ONE, WORDS = "one", "words"
 CASES = [
     ("test", "TESTS", WORDS, {}),
-    ("highball", "PR", ONE, {}),
+    ("land", "PR", ONE, {}),
     ("triage", "PR", ONE, {"FINDINGS": "f.json"}),
     ("triage", "FINDINGS", ONE, {"PR": "1"}),
     ("triage", "OUT", ONE, {"PR": "1", "FINDINGS": "f.json"}),

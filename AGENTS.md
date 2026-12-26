@@ -10,7 +10,7 @@ Hooks and checks enforce most rules and say what to do instead. Folders with rul
 |----|---------|
 | See who works on what | `make orient` |
 | Start a task | `make wt TOPIC=<topic>` and work in `.claude/worktrees/<topic>/`; the main checkout is read-only |
-| Ship it | `make ready TITLE="..." BODY_FILE=<file>` (commit, checks, push, PR), then the lead's `make highball PR=<n>` |
+| Ship it | `make ready TITLE="..." BODY_FILE=<file>` (commit, checks, push, PR), then the lead's `make land PR=<n>` |
 | Room for more agents or a heavy job | `make capacity` (`CAN=light\|edit\|heavy`) |
 | What names or reads a file | `git grep -n <name>` |
 | Which domain owns a file | [`wiki/platform.md`](wiki/platform.md) |
@@ -38,7 +38,7 @@ After a task that changed files, run [`/done`](.claude/commands/done.md) unasked
 
 ## Agents
 
-- Pick the named agent whose description fits; editing agents run in a worktree. A project's lead launches its lanes on `make capacity` and a go from Dispatch when one runs, and lands its PRs with `make highball`.
+- Pick the named agent whose description fits; editing agents run in a worktree. A project's lead launches its lanes on `make capacity` and a go from Dispatch when one runs, and lands its PRs with `make land`.
 - A lead plans with the owner, answers questions, launches background workers and lands their PRs; workers build, review and measure; the lead keeps its project page's hand-off current.
 - A `/code-review` finding goes through `finding-verifier` before it is fixed.
 - Code rules are in [`tools/AGENTS.md`](tools/AGENTS.md).

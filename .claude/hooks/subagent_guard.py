@@ -51,12 +51,12 @@ BLOCKED_PROGRAMS = {
     "mosquitto_pub",
     "pull_ops.sh",
     "pull_roster.sh",
-    "land.py",  # factory/agent/land.py merges a PR: the lead's, never a subagent's
 }
-BLOCKED_PROGRAMS |= {"takeover_ship.py", "lanes.py takeover"}  # why: they run land.py; "name operand" (P-L46)
+BLOCKED_PROGRAMS |= {"lanes.py takeover"}  # why: "name operand" (P-L46); a lead's command
 BLOCKED_PROGRAMS |= {"takeover_resync.py"}  # why: it merges and pushes outside make ready (S-L2)
 BLOCKED_PROGRAMS |= {"mac_launch.sh"}  # why: make mac-launch's script, owner only (main_guard owner-only)
-BLOCKED_PROGRAMS |= {"ship.py highball", "ship.py highball-wait"}
+BLOCKED_PROGRAMS |= {"ship.py land", "ship.py land-wait"}  # why: it merges a PR: the lead's, never a subagent's
+BLOCKED_PROGRAMS |= {"ship.py highball", "ship.py highball-wait"}  # why: a worktree from before the rename has these
 BLOCKED_PROGRAMS |= {"clear_self.py", "clear_session.py"}  # why: run in a subagent, they clear its parent
 BLOCKED_PREFIXES = ("run_serial_mqtt", "pi_")  # pi_*.sh in tools/hosts act on the Pi
 COPIES_TO_HOST = {"scp", "rsync"}

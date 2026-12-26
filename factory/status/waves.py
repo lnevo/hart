@@ -148,7 +148,7 @@ def split_dependabot(
         ln = new_lane(close_rules.DEPENDABOT_LANE, what=close_rules.DEPENDABOT_WHAT, started=stamp(w.start))
         ln.prs = sorted(int(pr["number"]) for pr in w.items)
         if running:
-            ln.status = "queued"  # why: an open Dependabot PR waits for its check or a lead's make highball; no ETA
+            ln.status = "queued"  # why: an open Dependabot PR waits for its check or a lead's make land; no ETA
         else:
             merged = any(pr.get("state") == "MERGED" for pr in w.items)
             ln.status, ln.updated = "merged" if merged else "done", stamp(w.end)

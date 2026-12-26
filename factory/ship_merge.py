@@ -12,12 +12,11 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(p / "tools/hartlib/src") for p in HERE.parents if (p / "tools/hartlib/src").is_dir()][:1]
 sys.path.insert(0, str(HERE))
-from hartlib.core.paths import main_checkout  # noqa: E402
+from hartlib.core.paths import land_dir, main_checkout  # noqa: E402
 from ship_base import PY, ShipError, gh, git, job_line, paths, run, say  # noqa: E402
 import ship_rows  # noqa: E402
 import ship_tidy  # noqa: E402
 
-WORD = "highball"
 RISKY_CSV = "factory/ci/risky_paths.csv"
 REVIEWED = re.compile(r"^[ \t]*Reviewed:.*?\b\d+[ \t]+findings?\b", re.I | re.M)
 BOTS = ("app/dependabot", "dependabot[bot]")
@@ -42,10 +41,6 @@ LOCK_HELD = 3
 POLL, MERGE_WAIT, REGISTER_WAIT, RUN_WAIT = 15, 3600, 600, 3600
 
 
-def land_dir() -> Path:
-    return Path(os.environ.get("HART_LAND_LOGS") or Path.home() / ".cache/hart/land")
-
-
 def note(number: int, text: str, stamp: bool = False) -> None:
     say(text)
     try:
@@ -57,7 +52,7 @@ def note(number: int, text: str, stamp: bool = False) -> None:
 
 
 def finish(number: int, code: int, text: str) -> int:
-    note(number, f"{WORD} of #{number} ended with exit {code}: {text}")
+    note(number, f"land of #{number} ended with exit {code}: {text}")
     try:
         (land_dir() / f"{number}.result").write_text(json.dumps({"code": code, "at": time.time()}), encoding="utf-8")
     except OSError as exc:
@@ -164,7 +159,7 @@ def warn_unreviewed(repo: Path, pr: dict) -> None:
         say(f"WARNING: risky path(s) {' '.join(risky[:5])} and no 'Reviewed: ... N findings' line in the PR body")
 
 
-def highball(repo: Path, number: int) -> int:
+def land(repo: Path, number: int) -> int:
     pr = pr_data(repo, number)
     sha = pr.get("headRefOid", "")
     if pr.get("state") != "OPEN" or pr.get("baseRefName") != "main" or not re.fullmatch(r"[0-9a-f]{40}", sha):
@@ -181,11 +176,11 @@ def highball(repo: Path, number: int) -> int:
     warn_unreviewed(repo, pr)
     if pr.get("mergeStateStatus") == "BEHIND":
         gh(repo, "pr", "update-branch", str(number))
-        raise ShipError(f"PR #{number} was behind main and is updated: run make {WORD} again when the check is green")
+        raise ShipError(f"PR #{number} was behind main and is updated: run make land again when the check is green")
     if pr.get("isDraft") and check_state(pr) != ("COMPLETED", "SUCCESS"):
-        raise ShipError(f"PR #{number} is a draft and its check has not passed; run make {WORD} again once it has")
+        raise ShipError(f"PR #{number} is a draft and its check has not passed; run make land again once it has")
     (land_dir() / f"{number}.result").unlink(missing_ok=True)
-    note(number, f"make land PR={number} (make {WORD})", stamp=True)
+    note(number, f"make land PR={number}", stamp=True)
     if pr.get("isDraft"):
         gh(repo, "pr", "ready", str(number))
         note(number, f"PR #{number} marked ready")
@@ -194,7 +189,7 @@ def highball(repo: Path, number: int) -> int:
         record_fix(fixes, number)
     note(
         number,
-        f"auto-merge armed on #{number} at {sha[:12]}; GitHub merges once `check` passes: make {WORD}-wait PR={number}",
+        f"auto-merge armed on #{number} at {sha[:12]}; GitHub merges once `check` passes: make land-wait PR={number}",
     )
     return 0
 
@@ -342,7 +337,7 @@ def after_green(repo: Path, number: int, sha: str, branch: str = "") -> None:
         note(number, f"site deploy: not run ({str(exc).splitlines()[0]}); deploy www/ by hand if it changed")
 
 
-def highball_wait(repo: Path, number: int) -> int:
+def land_wait(repo: Path, number: int) -> int:
     pr, code, why = await_merge(repo, number)
     if code:
         return finish(number, code, why)

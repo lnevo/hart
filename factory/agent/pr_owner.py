@@ -16,20 +16,15 @@ from typing import Any
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-import hartlib.root  # noqa: E402
-
-hartlib.root.use("factory/agent")
-import land_job  # noqa: E402
+from hartlib.core.paths import land_dir  # noqa: E402
 
 OWNERS_ENV = "HART_PR_OWNERS_DIR"
-LAND_ENV = "HART_LAND_LOGS"  # why: ship_merge.land_dir(): <N>.log and <N>.result of make highball, <N>.pid of land.py
 OPEN_FILE = "open.json"
 LOG_FRESH = (
     7200  # why: make highball-wait gives up after 1 h on the checks and 1 h on the merge, and writes the log as it goes
 )
 STOP_GH_TIMEOUT = 5  # why: the Stop hook stays quiet rather than hold a session's stop on a slow GitHub
 STOP_BUDGET = 12.0  # why: every gh call of one Stop hook run starts within this many seconds (hook timeout 30 s)
-PS_TIMEOUT = 3
 # why: CANCELLED and STALE never pass on their own, and land_wait.py would wait on them until it stalls
 FAILING = frozenset({"FAILURE", "TIMED_OUT", "STARTUP_FAILURE", "ACTION_REQUIRED", "ERROR", "CANCELLED", "STALE"})
 Run = Callable[..., "subprocess.CompletedProcess[str]"]
@@ -55,10 +50,6 @@ class PrState:
 
 def owners_dir() -> Path:
     return Path(os.environ.get(OWNERS_ENV) or Path.home() / ".cache" / "hart" / "pr-owners")
-
-
-def land_dir() -> Path:
-    return Path(os.environ.get(LAND_ENV) or Path.home() / ".cache" / "hart" / "land")
 
 
 def now() -> datetime:
@@ -116,19 +107,11 @@ def record(pr: int, branch: str, head: str, worktree: Path, env: Mapping[str, st
     return f"PR #{pr} owner: {who}; land it with make highball PR={pr} (then make highball-wait PR={pr}) or hand it off before you stop"
 
 
-def land_running(pr: int, folder: Path) -> int | None:
-    return land_job.job_pid(pr, folder, PS_TIMEOUT)
-
-
-def landing(pr: int, job: Callable[[int, Path], int | None] = land_running) -> bool:
-    # why: make highball writes <N>.log at its start, <N>.result at its end and no pid file
-    # why: the old land.py pid file still counts; job_pid checks the process is land.py, so a reused pid does not
+def landing(pr: int) -> bool:
+    # why: make land writes <N>.log at its start and <N>.result at its end
     # why: a log nobody wrote to for LOG_FRESH seconds is a killed or abandoned job, not a landing PR
-    folder = land_dir()
-    log = folder / f"{pr}.log"
-    if log.exists() and not (folder / f"{pr}.result").exists() and time.time() - log.stat().st_mtime < LOG_FRESH:
-        return True
-    return job(pr, folder) is not None
+    log = land_dir() / f"{pr}.log"
+    return log.exists() and not log.with_suffix(".result").exists() and time.time() - log.stat().st_mtime < LOG_FRESH
 
 
 def failing(rollup: Any) -> bool:

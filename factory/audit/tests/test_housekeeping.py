@@ -48,7 +48,6 @@ HK = _load("hart_housekeeping_test", ROOT / "factory/agent/housekeeping.py")
 PYTHON3_SHIM = """#!/bin/sh
 echo "$*" >> "$SHIM_LOG"
 case "$1" in
-  factory/agent/land.py) exit "${RC_land:-0}" ;;
   factory/agent/housekeeping.py) exit "${RC_housekeeping:-0}" ;;
   factory/agent/reconcile.py) exit "${RC_reconcile:-0}" ;;
 esac
@@ -254,18 +253,55 @@ class Locks(unittest.TestCase):
         self.assertIn("no stale claim line", lines)  # the drop-stale step ran from the copied orient.py
 
 
-class AfterLand(unittest.TestCase):
+class LandLogs(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.logs = Path(tmp.name) / "land"
+        self.logs.mkdir()
+
+    def put(self, name: str, days: float) -> None:
+        (self.logs / name).write_text("x", encoding="utf-8")
+        at = time.time() - days * 86400
+        os.utime(self.logs / name, (at, at))
+
+    def names(self) -> set[str]:
+        return {p.name for p in self.logs.iterdir()}
+
+    def test_only_per_pr_files_over_thirty_days_go_and_a_dry_run_deletes_none(self) -> None:
+        for name in ("5.log", "5.result", "5.merged", "5.pid", "5-t2.log", "fix_forward.json", "events.log"):
+            self.put(name, 31)
+        self.put("6.log", 29)
+        (self.logs / "7.log").mkdir()
+        self.assertEqual(["land logs: would delete 5 older than 30 days"], HK.prune_land_logs(self.logs, True))
+        self.assertIn("5.log", self.names())
+        self.assertEqual(["land logs: deleted 5 older than 30 days"], HK.prune_land_logs(self.logs, False))
+        self.assertEqual({"fix_forward.json", "events.log", "6.log", "7.log"}, self.names())
+        self.assertEqual([], HK.prune_land_logs(self.logs, False))
+
+    def test_no_folder_is_silent_and_a_failed_delete_is_one_line(self) -> None:
+        self.assertEqual([], HK.prune_land_logs(self.logs / "none", False))
+        self.put("5.log", 31)
+        with mock.patch.object(Path, "unlink", side_effect=PermissionError("no")):
+            self.assertIn("prune stopped", HK.prune_land_logs(self.logs, False)[0])
+
+    def test_make_housekeeping_prunes_the_land_folder(self) -> None:
+        with (
+            mock.patch.dict(os.environ, {"HART_LAND_LOGS": str(self.logs)}),
+            mock.patch.object(HK, "run_all", return_value=0) as run_all,
+        ):
+            HK.main(["run"])
+        self.assertEqual(self.logs, run_all.call_args.kwargs["lands"])
+
+
+class Tidy(unittest.TestCase):
     def setUp(self) -> None:
         self.base = shared(cloned_repo).fresh()
         self.root = self.base / "repo"
         self.locked = self.base / "wt-held"  # not agent-*: an agent lock is the sweep's to judge
         git("worktree", "add", "-q", "-b", "agent/claude/held", str(self.locked), cwd=self.root)
         git("worktree", "lock", "--reason", "claude agent wt-held (pid 1)", str(self.locked), cwd=self.root)
-        self.lock = self.base / "cache/housekeeping.lock"
         self.stubs(0)
-        patch = mock.patch.object(HK, "fast_forward_main", return_value=(True, []))
-        patch.start()
-        self.addCleanup(patch.stop)
 
     def stubs(self, code: int) -> None:
         for name in ("factory/agent/worktrees.py", "factory/agent/progress_prune.py", "factory/repo/orient.py"):
@@ -277,11 +313,12 @@ class AfterLand(unittest.TestCase):
         return path.read_text(encoding="utf-8").splitlines() if path.exists() else []
 
     def test_runs_the_sweep_keeping_locked_worktrees_then_the_prune(self) -> None:
-        lines = HK.after_land(self.root, lock=self.lock, landed="agent/claude/x")
+        ok, lines = HK.tidy(self.root, False)
+        self.assertTrue(ok)
         self.assertEqual(
             self.calls(),
             [
-                f"worktrees.py sweep --keep {self.root} --keep {self.locked} --landed agent/claude/x --json",
+                f"worktrees.py sweep --keep {self.root} --keep {self.locked} --json",
                 "orient.py drop-stale",
                 "progress_prune.py ",
             ],
@@ -289,7 +326,6 @@ class AfterLand(unittest.TestCase):
         self.assertEqual(
             lines,
             [
-                "housekeeping after the merge:",
                 "worktree sweep: 1 line(s)",
                 "stub line from worktrees.py",
                 "stale claims: 1 line(s)",
@@ -300,105 +336,21 @@ class AfterLand(unittest.TestCase):
         )
 
     def test_a_held_lock_skips_the_run_no_repo_never_raises_and_a_failing_step_does_not_stop_the_next(self) -> None:
-        with HK.held(self.lock) as got:
+        lock, out = self.base / "lock", io.StringIO()
+        with HK.held(lock) as got, contextlib.redirect_stdout(out):
             self.assertTrue(got)
-            lines = HK.after_land(self.root, lock=self.lock)
-        self.assertEqual(lines, ["housekeeping: another run holds the lock; the hourly run takes the rest"])
-        lines = HK.after_land(self.base / "not-a-repo", lock=self.lock)
+            self.assertEqual(HK.run_all(self.root, False, lock=lock, log=self.base / "none.log"), 0)
+        self.assertEqual(out.getvalue(), "housekeeping: another run holds the lock; nothing done\n")
+        ok, lines = HK.tidy(self.base / "not-a-repo", False)
+        self.assertFalse(ok)
         self.assertIn("not run", lines[-1], lines)
         self.assertEqual(self.calls(), [])
         self.stubs(3)
-        lines = HK.after_land(self.root, lock=self.lock)
+        ok, lines = HK.tidy(self.root, False)
+        self.assertFalse(ok)
         self.assertIn("worktree sweep: exit 3", lines)
         self.assertIn("progress prune: exit 3", lines)
         self.assertEqual(len(self.calls()), 3)
-
-
-class AfterWait(unittest.TestCase):
-    def setUp(self) -> None:
-        self.base = shared(cloned_repo).fresh()
-        self.root = self.base / "repo"
-        self.landed = self.base / "wt-landed"  # why: the landing session's own worktree, as make land's ROOT
-        git("worktree", "add", "-q", "-b", "agent/claude/x", str(self.landed), cwd=self.root)
-        self.lock = self.base / "cache/housekeeping.lock"
-        (self.root / "factory/agent").mkdir(parents=True)
-        (self.root / "factory/agent/worktrees.py").write_text(STUB.format(code=0), encoding="utf-8")
-        self.state = "MERGED"
-        self.gh: list[list[str]] = []
-        self.sweep_out: str | None = None  # why: when set, the sweep prints this in place of the stub's line
-
-    def run_fake(self, args, cwd, timeout):
-        if args[0] == "gh":
-            self.gh.append(list(args))
-            out = f'{{"state": "{self.state}", "headRefName": "agent/claude/x"}}'
-            return subprocess.CompletedProcess(args, 0, out, "")
-        if self.sweep_out is not None and str(args[1]).endswith("worktrees.py"):
-            return subprocess.CompletedProcess(args, 0, self.sweep_out, "")
-        return HK.run_cmd(args, cwd, timeout)
-
-    def calls(self) -> list[str]:
-        path = self.root / "calls.txt"
-        return path.read_text(encoding="utf-8").splitlines() if path.exists() else []
-
-    def test_the_landing_worktree_is_not_kept_when_the_caller_has_left_it(self) -> None:
-        lines = HK.after_wait(5, [str(self.root)], root=self.landed, run=self.run_fake, lock=self.lock)
-        self.assertEqual(self.gh, [["gh", "pr", "view", "5", "--json", "state,headRefName"]])
-        self.assertEqual(
-            self.calls(), [f"worktrees.py sweep --keep {self.root} --keep {self.root} --landed agent/claude/x"]
-        )
-        self.assertEqual(lines, ["landed sweep: 1 line(s)", "stub line from worktrees.py"])
-
-    def test_a_caller_inside_the_landed_worktree_keeps_it_and_is_told(self) -> None:
-        here = str(self.landed / "sub")
-        lines = HK.after_wait(5, [here], root=self.landed, run=self.run_fake, lock=self.lock)
-        self.assertEqual(self.calls(), [f"worktrees.py sweep --keep {self.root} --keep {here} --landed agent/claude/x"])
-        self.assertIn(
-            f"landed sweep: this shell is inside {self.landed}: cd out of it; make housekeeping then removes it", lines
-        )
-
-    def test_a_worktree_kept_for_another_reason_gets_no_cd_out_line(self) -> None:
-        self.sweep_out = f"waiting {self.landed} (agent/claude/x): locked"
-        here = str(self.landed / "sub")
-        lines = HK.after_wait(5, [here], root=self.landed, run=self.run_fake, lock=self.lock)
-        self.assertEqual(lines, ["landed sweep: 1 line(s)", self.sweep_out])
-
-    def test_a_held_lock_no_repo_or_a_pr_not_merged_sweeps_nothing_and_never_raises(self) -> None:
-        with HK.held(self.lock):
-            lines = HK.after_wait(5, [str(self.root)], root=self.root, run=self.run_fake, lock=self.lock)
-        self.assertIn("holds the lock", lines[0])
-        lines = HK.after_wait(5, [str(self.root)], root=self.base / "not-a-repo", run=self.run_fake, lock=self.lock)
-        self.assertIn("not run", lines[-1], lines)
-        self.state = "CLOSED"
-        lines = HK.after_wait(5, [str(self.root)], root=self.root, run=self.run_fake, lock=self.lock)
-        self.assertIn("not merged", lines[0])
-        self.assertEqual(self.calls(), [])
-
-    def test_the_landed_sweep_waits_while_a_live_job_watches_main(self) -> None:
-        logs = self.base / "land"
-        logs.mkdir()
-        (logs / "12.merged").write_text("{}", encoding="utf-8")
-        with (
-            mock.patch.object(HK.land_merged, "log_dir", lambda: logs),
-            mock.patch("land_job.job_pid", lambda n, d: 4242),
-        ):
-            lines = HK.after_wait(
-                12, [], root=self.root, run=lambda *a, **k: self.fail("the sweep ran before main passed")
-            )
-        self.assertEqual(
-            ["landed sweep: main's push run for #12 is still going; the land job sweeps it once it passes"], lines
-        )
-
-    def test_with_no_live_job_the_sweep_is_not_held(self) -> None:
-        logs = self.base / "land"
-        logs.mkdir()
-        (logs / "12.merged").write_text("{}", encoding="utf-8")
-        with (
-            mock.patch.object(HK.land_merged, "log_dir", lambda: logs),
-            mock.patch("land_job.job_pid", lambda n, d: None),
-        ):
-            lines = HK.after_wait(12, [str(self.root)], root=self.landed, run=self.run_fake, lock=self.lock)
-        self.assertEqual(lines, ["landed sweep: 1 line(s)", "stub line from worktrees.py"])
-        self.assertEqual(self.gh, [["gh", "pr", "view", "12", "--json", "state,headRefName"]])
 
 
 class FastForward(unittest.TestCase):
@@ -509,17 +461,6 @@ class FastForward(unittest.TestCase):
             out.getvalue().splitlines(),
         )
         self.assertEqual(self.head(), self.start)
-
-    def test_after_land_fast_forwards_first(self) -> None:
-        lines = HK.after_land(
-            self.tree,
-            lock=self.base / "cache/housekeeping.lock",
-            run=lambda args, cwd, timeout: (
-                HK.run_cmd(args, cwd, timeout) if args[0] == "git" else subprocess.CompletedProcess(args, 0, "", "")
-            ),
-        )
-        self.assertEqual(lines[0], "main checkout: fast-forwarded 2 commit(s) to origin/main")
-        self.assertEqual(self.head(), self.origin_head)
 
 
 class BranchFailures(unittest.TestCase):
