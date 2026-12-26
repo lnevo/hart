@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import csv
 import importlib.util
 import io
 import json
@@ -168,12 +169,74 @@ class LandCase(unittest.TestCase):
         self.assertEqual(len(self.merged()), 1)
         self.assertIn('["pr", "ready", "5"]', self.calls.read_text())
 
-    def test_risky_path_without_a_reviewed_line_warns_and_still_arms(self) -> None:
-        self.set(api_repos=".claude/hooks/x_guard.py")
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out):
+    def lands(self, files: str, **fields: object) -> None:
+        self.calls.write_text("")
+        self.pr(**fields)
+        self.set(api_repos=files)
+        with contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(MERGE.land(self.main, 5), 0)
-        self.assertIn("WARNING: risky path", out.getvalue())
+        self.assertEqual(len(self.merged()), 1)
+
+    def test_risky_path_without_a_high_review_line_is_refused(self) -> None:
+        moved_from = ".claude/hooks/x_guard.py"
+        self.set(api_repos=f"factory/x_guard.py\n{moved_from}\nwww/a.html")
+        self.fails(MERGE.land, 5, text="risky path(s) .claude/hooks/x_guard.py and")
+        for body in (
+            "Reviewed: low review in the lane workflow, 0 finding(s)", "Reviewed: high", "Reviewed: high, no findings",
+            "Reviewed: 3 findings, high", "Not Reviewed: high, 3 findings", "Reviewed: high\n3 findings",
+        ):  # fmt: skip
+            with self.subTest(body=body):
+                self.pr(body=body)
+                self.fails(MERGE.land, 5, text=MERGE.REVIEWED_EXAMPLE)
+
+    def test_risky_path_with_a_high_review_line_lands(self) -> None:
+        lane = "Reviewed: high review in the lane workflow, 0 finding(s): 0 confirmed"
+        for line in (MERGE.REVIEWED_EXAMPLE, lane):
+            with self.subTest(line=line):
+                self.lands(".claude/hooks/x_guard.py", body=f"Lane: W1c of rerail\r\n\r\n{line}\r\n")
+
+    def test_markdown_and_dependabot_outside_github_need_no_review_line(self) -> None:
+        (self.main / MERGE.RISKY_CSV).write_text("prefix,why\n.claude/hooks/,hooks\n.github/workflows/,ci\n")
+        git(self.main, "commit", "-qam", "list")
+        git(self.main, "push", "-q", "origin", "HEAD:main")
+        self.lands(".claude/hooks/a b.md")
+        self.lands(".claude/hooks/x.py", author={"login": "app/dependabot"})
+        self.calls.write_text("")
+        self.set(api_repos=".github/workflows/check.yml")
+        self.fails(MERGE.land, 5, text="risky path(s) .github/workflows/check.yml")
+
+    def test_a_short_file_list_from_github_is_refused(self) -> None:
+        self.pr(changedFiles=2)
+        self.set(api_repos="www/a.html")
+        self.fails(MERGE.land, 5, text="GitHub listed 1 of the 2 files")
+
+    def test_the_risky_list_is_mains_and_an_empty_or_missing_one_is_refused(self) -> None:
+        self.set(api_repos=".claude/hooks/x_guard.py")
+        listed = self.main / MERGE.RISKY_CSV
+        listed.write_text("prefix,why\nother/,x\n")
+        self.fails(MERGE.land, 5, text="risky path(s)")
+        for change, text in ((lambda: listed.write_text("prefix,why\n"), "lists no prefix"), (listed.unlink, "cannot be read")):  # fmt: skip
+            change()
+            git(self.main, "commit", "-qam", "list")
+            git(self.main, "push", "-q", "origin", "HEAD:main")
+            self.fails(MERGE.land, 5, text=text)
+
+    def test_the_risky_command_prints_the_verdict_for_the_lane_workflow(self) -> None:
+        for files, said in ((".claude/hooks/x.py", "risky: true .claude/hooks/x.py\n"), ("www/a.html", "risky: false\n")):  # fmt: skip
+            self.set(api_repos=files)
+            out = io.StringIO()
+            os.chdir(self.main)
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(SHIP.main(["risky", "--pr", "5"]), 0)
+            self.assertEqual(out.getvalue(), said)
+
+    def test_every_risky_prefix_matches_a_tracked_file(self) -> None:
+        root = hartlib.root.REPO_ROOT
+        with (root / MERGE.RISKY_CSV).open(encoding="utf-8", newline="") as f:
+            prefixes = [r["prefix"] for r in csv.DictReader(f)]
+        tracked = git(root, "ls-files").splitlines()
+        self.assertEqual([], [p for p in prefixes if not any(t.startswith(p) for t in tracked)])
+        self.assertIn(MERGE.RISKY_CSV, prefixes)
 
     def test_gh_never_merges_with_admin_or_squash_or_unmatched(self) -> None:
         for bad in (("--admin",), ("--squash",), ()):

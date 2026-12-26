@@ -63,7 +63,8 @@ class Lane(unittest.TestCase):
     LANE = {"id": "P-L99", "title": "t", "brief": "Do it.", "agentType": "tool-fixer"}
 
     def built(self, files: list[str]) -> dict:
-        return {"pr": 5, "head": "a" * 40, "files": files, "summary": "s", "left": ""}
+        risky = any(not f.endswith(".md") for f in files)
+        return {"pr": 5, "head": "a" * 40, "files": files, "risky": risky, "summary": "s", "left": ""}
 
     def test_a_low_risk_lane_gets_a_low_review_and_nits_are_dropped(self) -> None:
         out = self.run_flow(

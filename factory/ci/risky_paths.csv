@@ -1,26 +1,12 @@
 prefix,why
 .claude/hooks/,hooks and guards that stop unsafe commands
-.claude/agents/,agent definitions agents run by
-.github/,CI workflows and the merge gate
-Makefile,the make targets every session runs
-factory/mk/,the make targets every session runs (one file per domain the Makefile includes)
-factory/agent/,make ready and make land
-factory/ci/,the checks CI runs
-tools/hosts/,layout host deploy and live paths
-tools/hartlib/,the shared library every tool imports
-jmri/build/schematic/,panel and schematic builders
-www/scripts/deploy,the site deploy scripts
 .claude/settings.json,hook wiring and permissions every session runs with
-.claude/workflows/,the workflows that run and review lanes
+.github/workflows/,CI workflows and the merge gate
+factory/ci/guards.sh,the guard checks CI runs first
+factory/ci/risky_paths.csv,this list
+factory/mk/work.mk,the make targets that ship and land
+factory/ship.py,make ready and make land
+factory/ship_,the modules of make ready and make land
+tools/hosts/,layout host deploy and live paths
 wiki/rulings.toml,the owner's standing rulings and their enforcers
-jmri/,JMRI panels and tables the layout runs
-cats/,CATS panels the dispatcher runs
-factory/audit/check_,the checks that gate every PR
-factory/status/,the status portal build and pages the owner watches
-factory/pipeline/map/,domains.toml and the map edges check_boundaries reads its rules from
-factory/pipeline/domains.py,the domains.toml reader check_boundaries and the map check use
-factory/audit/boundaries_baseline.csv,the crossings check_boundaries accepts
-factory/audit/boundary_writes.py,the writer-owns rule of check_boundaries
-factory/audit/ux_changed.py,the ux rules make ready runs on changed pages
-factory/pipeline/checks.toml,the steps factory/check.sh and CI run
-factory/check.sh,the check every PR runs
+www/scripts/deploy,the site deploy scripts

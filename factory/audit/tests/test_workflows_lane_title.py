@@ -40,6 +40,7 @@ class LaneTitle(unittest.TestCase):
             "branch": "agent/claude/u-7",
             "head": OLD,
             "files": FILES,
+            "risky": False,
             "brief": "Review it.",
             "agentType": "process-engineer",
         }

@@ -18,7 +18,8 @@ import ship_rows  # noqa: E402
 import ship_tidy  # noqa: E402
 
 RISKY_CSV = "factory/ci/risky_paths.csv"
-REVIEWED = re.compile(r"^[ \t]*Reviewed:.*?\b\d+[ \t]+findings?\b", re.I | re.M)
+REVIEWED = re.compile(r"^[ \t]*Reviewed:[ \t]*high\b.*?\b\d+[ \t]+findings?\b", re.I | re.M)
+REVIEWED_EXAMPLE = "Reviewed: high, /code-review, 3 findings, 2 confirmed and fixed"
 BOTS = ("app/dependabot", "dependabot[bot]")
 FIX_TITLE = "Fixes main red:"
 FIX_LINE = re.compile(r"^[ \t]*Fixes main red:[ \t]*(.*?)[ \t]*$", re.M)
@@ -31,7 +32,7 @@ MIX_QUERY = (
 FROM_MAIN = re.compile(r"^Merge (?:remote-tracking )?branch '(?:origin/)?main'|^Merge origin/main\b")
 PR_FIELDS = (
     "number,title,headRefName,state,baseRefName,headRefOid,isDraft,body,mergeable,mergeStateStatus,statusCheckRollup,labels,"
-    "author,mergeCommit,autoMergeRequest"
+    "author,mergeCommit,autoMergeRequest,changedFiles"
 )
 RUNS = ("run", "list", "--workflow", "check.yml", "--branch", "main", "--event", "push")
 RUN_FIELDS = "databaseId,status,conclusion,url,headSha"
@@ -76,7 +77,8 @@ def pr_data(repo: Path, number: int) -> dict:
 
 def pr_files(repo: Path, number: int) -> list[str]:
     jq = ".[] | .filename, (.previous_filename // empty)"
-    return gh(repo, "api", f"repos/{{owner}}/{{repo}}/pulls/{number}/files", "--paginate", "--jq", jq).stdout.split()
+    done = gh(repo, "api", f"repos/{{owner}}/{{repo}}/pulls/{number}/files", "--paginate", "--jq", jq)
+    return done.stdout.splitlines()
 
 
 def check_state(pr: dict) -> tuple[str, str]:
@@ -146,21 +148,39 @@ def mixed(repo: Path, number: int) -> list[str]:
     return [o for o in shared if subprocess.run([*onto, o, "origin/main"], cwd=repo, capture_output=True).returncode]
 
 
-def warn_unreviewed(repo: Path, pr: dict) -> None:
+def risky_prefixes(repo: Path) -> tuple[str, ...]:
     try:
-        with (repo / RISKY_CSV).open(encoding="utf-8", newline="") as f:
-            prefixes = tuple(r["prefix"].strip() for r in csv.DictReader(f) if (r.get("prefix") or "").strip())
-    except (OSError, KeyError, csv.Error) as exc:
-        raise ShipError(f"{RISKY_CSV} cannot be read ({exc}): no PR merges until it can") from exc
+        rows = list(csv.DictReader(git(repo, "show", f"origin/main:{RISKY_CSV}").splitlines()))
+    except (ShipError, ValueError, csv.Error) as exc:
+        raise ShipError(f"{RISKY_CSV} on origin/main cannot be read ({exc}): no PR merges until it can") from exc
+    prefixes = tuple(p for r in rows if (p := (r.get("prefix") or "").strip()))
+    if not prefixes:
+        raise ShipError(f"{RISKY_CSV} on origin/main lists no prefix: no PR merges until it does")
+    return prefixes
+
+
+def risky_files(repo: Path, pr: dict) -> list[str]:
+    prefixes, files = risky_prefixes(repo), pr_files(repo, pr["number"])
+    if len(files) < int(pr.get("changedFiles") or 0):
+        raise ShipError(f"GitHub listed {len(files)} of the {pr['changedFiles']} files PR #{pr['number']} changes")
     bot = (pr.get("author") or {}).get("login") in BOTS
-    risky = [
-        f
-        for f in pr_files(repo, pr["number"])
-        if f.startswith(prefixes) and (not f.endswith(".md") or f.startswith(".claude/agents/"))
-        and (not bot or f.startswith(".github/"))
-    ]  # fmt: skip
+    return [f for f in files if f.startswith(prefixes) and not f.endswith(".md")
+            and (not bot or f.startswith(".github/"))]  # fmt: skip
+
+
+def refuse_unreviewed(repo: Path, pr: dict) -> None:
+    risky = risky_files(repo, pr)
     if risky and not REVIEWED.search(pr.get("body") or ""):
-        say(f"WARNING: risky path(s) {' '.join(risky[:5])} and no 'Reviewed: ... N findings' line in the PR body")
+        raise ShipError(
+            f"PR #{pr['number']} changes risky path(s) {' '.join(risky)} and its description has no review line: "
+            f"do a high review (the lane workflow, /code-review high or Codex), then add a line like '{REVIEWED_EXAMPLE}'"
+        )
+
+
+def print_risky(repo: Path, number: int) -> int:
+    risky = risky_files(repo, pr_data(repo, number))
+    say(f"risky: {'true' if risky else 'false'} {' '.join(risky)}".rstrip())
+    return 0
 
 
 def land(repo: Path, number: int) -> int:
@@ -177,7 +197,7 @@ def land(repo: Path, number: int) -> int:
     fixes = check_main_red(repo, pr)
     if shared := mixed(repo, number):
         raise ShipError(f"PR #{number} carries commits of another open PR: {', '.join(o[:12] for o in shared)}")
-    warn_unreviewed(repo, pr)
+    refuse_unreviewed(repo, pr)
     if pr.get("mergeStateStatus") == "BEHIND":
         gh(repo, "pr", "update-branch", str(number))
         raise ShipError(f"PR #{number} was behind main and is updated: run make land again when the check is green")

@@ -215,7 +215,7 @@ class LaneFindings(unittest.TestCase):
 
     def test_a_low_review_counts_the_nits_it_did_not_verify(self) -> None:
         nit = {**FINDING, "severity": "nit"}
-        low = {**LANE, "files": ["wiki/x.md"]}
+        low = {**LANE, "files": ["wiki/x.md"], "risky": False}
         lane = self.run_lane({"review": {"findings": [nit, nit]}}, low)["result"][0]
         self.assertTrue(lane["ready"], lane)
         self.assertIn(
