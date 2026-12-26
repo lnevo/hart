@@ -320,7 +320,7 @@ class TidyCase(unittest.TestCase):
         self.assertIn("kept topic: external/other has a stash", TIDY.sweep(self.main)[0])
         git(sub, "stash", "drop", "-q")
         (Path(git(sub, "rev-parse", "--absolute-git-dir")) / "info/exclude").write_text("*.out\n")
-        for name, words in (("late.txt", "changes: "),("late.out", "has gitignored files")):
+        for name, words in (("late.txt", "changes: "), ("late.out", "has gitignored files")):
             (sub / name).write_text("mine\n")
             self.assertIn(words, TIDY.sweep(self.main)[0])
             (sub / name).unlink()
