@@ -92,6 +92,7 @@ wt-sweep:  ## Run the worktree sweep now, the one session start and make houseke
 	@$(PY) factory/ship.py sweep
 
 land:  ## The lead arms GitHub's auto-merge on one PR and returns, with origin/main's factory/ship.py (factory/land/ship.py fetches it): make land PR=N; refuses a red main (unless 'Fixes main red:'), a mixed PR, a draft whose check has not passed; never --admin or --squash; make land-wait waits for the merge
+	@$(py_guard)
 	@test -n $(call sh_arg,PR) || { echo 'make land: set PR=N' >&2; exit 2; }
 	@$(PY) -I factory/land/ship.py land --pr $(call sh_arg,PR)
 
