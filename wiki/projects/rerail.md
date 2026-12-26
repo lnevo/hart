@@ -1,7 +1,7 @@
 # Rerail: status portal cleanup (2026-12-25)
 
 Status: active (2026-12-25)
-Lead: rerail lead, since 2026-12-25 21:03
+Lead: Superintendent, since 2026-12-25 21:03
 Goal: The status portal (`/admin`) should keep itself current from what git and GitHub already know. This project only removes and merges. It adds no tool, no check and no new page.
 
 Owner: asked for a cleanup plan on 2026-12-25 at 21:03, through the Superintendent.
