@@ -19,7 +19,8 @@ and wrappers such as env, timeout or sudo. An ssh target the text does not show 
 variable) counts as a layout host. A line shell_parse.py cannot split that names a layout host is
 blocked. HART_GUARD_OPERATING=1 or 0 overrides the flag file, for tests.
 
-main_checkout() tells the main checkout for worktree_sweep.py's warning line; nothing here blocks there.
+In this repo's main checkout it blocks a commit and any checkout, switch or gh pr checkout that moves HEAD off main
+(checkout_moves.py; file restores pass): agents work in their own worktree, and edit_guard.py blocks edits there.
 
 This is a guardrail against mistakes, not a security boundary: it reads the command text,
 so a script that publishes is not seen.
@@ -168,9 +169,16 @@ RULES = {
         "Staging everything can take in another session's files, .env.local or credentials (R19).",
         "stage files by name: git add <file> <file>, or make ready (it stages by name)",
     ),
+    "main-checkout": Rule(
+        "The main checkout stays on main (R6); agents commit, switch branches and check out PRs in their own worktree.",
+        "make wt TOPIC=<topic>, then work in .claude/worktrees/<topic>/; to review a PR, gh pr diff N, or "
+        "make wt TOPIC=review-N and gh pr checkout N there",
+    ),
     "subagent-land": Rule(
-        "A subagent, named or not, never lands a PR: its lead is the one lander (R81).",
-        "report `ready #N <head>` to your lead, which runs make land",
+        "A subagent, named or not, never lands a PR: its lead lands it (AGENTS.md, Agents; R6).",
+        "to land, report `ready #N <head>` to your lead, which runs make land; to change a file whose text names a "
+        "landing, use the Edit or Write tool. Do not reword a refused command to get past this guard; if neither "
+        "fits, stop and report the command to your lead",
     ),
 }
 GUARD = Guard("main_guard", RULES | private_paths.RULES)
@@ -618,6 +626,26 @@ def in_project(target: str, project: str) -> bool:
     return not (project and (mine := common_dir(target)) and (theirs := common_dir(project)) and mine != theirs)
 
 
+def main_of(cwd: str) -> str:
+    common = common_dir(cwd)
+    return os.path.dirname(common) if common else ""
+
+
+MOVE_WORDS = {"commit", "checkout", "switch", "co"}
+
+
+def checkout_problems(command: str, cwd: str, project: str) -> Iterator[Found]:
+    if not any(MOVE_WORDS & set(c.words) for c in acts.commands(command)):
+        return
+    import checkout_moves  # why: not at load, few calls need it and a hook compiles what it imports each time
+
+    for words, wheres in [] if checkout_moves.own_clone() else checkout_moves.placed(command, cwd):
+        for where in wheres:
+            what, target = checkout_moves.problem(where, words, git_call(words), (project, main_of))
+            if what and target and main_checkout(target) and in_project(target, project):
+                yield "main-checkout", f"{what[0].upper()}{what[1:]} in the main checkout, which stays on main (R6)."
+
+
 def on_main(target: str, branched: bool) -> bool:
     """True when `target` is on main and no earlier step of the command left it."""
     return not branched and git(target, "symbolic-ref", "--short", "HEAD") == "main"
@@ -748,6 +776,7 @@ def findings(command: str, cwd: str, project: str, session: str, agent: str = ""
     yield from line_problems(command, cwd)
     yield from subagent_land.land_problems(command, agent)
     yield from repo_problems(command, cwd, project)
+    yield from checkout_problems(command, cwd, project)
     if field_publish(command):
         yield "field-command", f"This publishes to {FIELD_TOPIC}, which commands field turnouts."
     if grant := yardmaster.grant_problem(command, cwd):

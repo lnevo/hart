@@ -1,6 +1,6 @@
 ---
 name: coordinate
-description: Use when the owner says go on a hand-off or a plan with several independent items, when a job is split across parallel subagents, when briefing, tracking, landing or closing out agents' work, when setting progress-line cadence, when several sessions work on the repo, before landing a PR, or on an overlap or claim with another session.
+description: Use when the owner says go on a hand-off or a plan with several independent items, when a job is split across parallel subagents, when briefing, tracking, landing or closing out agents' work, when setting progress-line cadence, when several sessions work on the repo, before landing a PR, or on an overlap with another session.
 ---
 
 # Hand-offs, lanes and other sessions
@@ -9,7 +9,7 @@ Sessions on this Mac share `main`, its capacity and the layout hosts. Each proje
 
 ## Start
 
-1. `ListAgents` and `make orient`: who runs, who leads each project (`Leads:`), what is claimed, which worktrees have unmerged commits. `make inflight` names the files other lanes are changing (R6).
+1. `ListAgents` and `make orient`: who runs, who leads each project (`Leads:`), which worktrees have unmerged commits. `make inflight` names the files other lanes are changing (R6).
 2. Find your project's lead: the `Lead:` line of its active page ([`handoff-notes.md`](handoff-notes.md), "Lead line"). If you start a project, you are its lead. A page with no lead is a warning from `make orient`: take it over with `make takeover`.
 3. An overlap with another session's open work (`make orient`, `make inflight`): the earlier work goes first, and the later lane waits or merges main in after it. Message that session's lead only when the order is not clear.
 4. Before launching a lane, `make capacity CAN=light` (or `edit`) and wait for a go from Dispatch, even when a slot is free; running lanes go on. With no Dispatch session, launch on `make capacity` alone. To wait for a free slot, see `handoff-notes.md`, "Capacity".
@@ -35,7 +35,7 @@ A lane starts with `make wt TOPIC=<topic>` and its PR body carries the `Lane:` l
 ## Files other sessions own
 
 - The lead lists the files each of its open lanes owns, and `make inflight` shows other projects' files. A lane edits only its own; a file two lanes need goes to the earlier one, and the later lane waits or merges main in after it.
-- For a file every lane shares (`checks.toml`, `check.sh`, `unit_decls.py`): `make claim FILE=<path>` before the edit, `make unclaim FILE=<path>` after it lands. Their rules: [`handoff-notes.md`](handoff-notes.md), "Shared files".
+- For a file every lane shares (`checks.toml`, `check.sh`, `unit_decls.py`): `make inflight` before the edit; the earlier work goes first. Their rules: [`handoff-notes.md`](handoff-notes.md), "Shared files".
 - Lead versus desk: [`handoff-notes.md`](handoff-notes.md), "Lead and desk".
 - A large diff to a file many branches touch (`checks.toml`) goes after the other open PRs that touch it, never between them.
 - Every hand-written brief carries the template's "In flight" line (R6, `make inflight` before the first edit). ([`brief-reference.md`](brief-reference.md), "In flight").
@@ -50,4 +50,4 @@ The rules for a message's first line, replies, a peer's request and what to rela
 
 ## Finish
 
-End with what is done (PR, agent, model), then what is still in progress, then the loose ends, in the order and groups of [`handoff-notes.md`](handoff-notes.md), "Finish". When your last PR merges beside other sessions, tell Dispatch (or the owner) what is left in your lanes and what waits on the owner. Remove your claims in the last commit (`orient.py unclaim`).
+End with what is done (PR, agent, model), then what is still in progress, then the loose ends, in the order and groups of [`handoff-notes.md`](handoff-notes.md), "Finish". When your last PR merges beside other sessions, tell Dispatch (or the owner) what is left in your lanes and what waits on the owner.

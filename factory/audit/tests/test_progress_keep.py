@@ -29,7 +29,6 @@ def load(path: Path, name: str):
 
 KEEP = load(ROOT / "factory/agent/progress_keep.py", "hart_progress_keep_test")
 WT = load(ROOT / "factory/agent/worktrees.py", "hart_worktrees_progress_test")
-mock.patch.object(WT, "PrSearch", return_value=mock.Mock(result=lambda: None)).start()  # why: GitHub is mocked
 
 
 def write(path: Path, text: str, age: float = 0) -> Path:
@@ -42,6 +41,11 @@ def write(path: Path, text: str, age: float = 0) -> Path:
 
 def sh(*args: str, cwd: str) -> str:
     return subprocess.run(args, cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
+
+
+class PrSearchMock(unittest.TestCase):
+    def test_the_github_mock_is_started_by_the_sweep_tests_only(self) -> None:
+        self.assertNotIsInstance(WT.PrSearch, mock.Mock)
 
 
 class Save(unittest.TestCase):
@@ -128,6 +132,11 @@ class OrientLine(unittest.TestCase):
 
 class Sweep(unittest.TestCase):
     def setUp(self) -> None:
+        pr_search = mock.patch.object(
+            WT, "PrSearch", return_value=mock.Mock(result=lambda: None)
+        )  # why: GitHub is mocked
+        pr_search.start()
+        self.addCleanup(pr_search.stop)
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.main = os.path.realpath(tmp.name) + "/repo"

@@ -36,6 +36,3 @@ def sh(*args: str, cwd) -> str:
 
 def page(body: str) -> str:
     return textwrap.dedent(body).lstrip("\n")
-
-
-CLAIM = "Claimed: agent/claude/x, /r/wt/x, since 2026-11-25 08:00"

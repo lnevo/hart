@@ -87,6 +87,7 @@ def main() -> int:
         return 0
     # why: first, so make clear-session sees the cleared line and the recap before a slow sweep (its wait is 30 s)
     named = session_line(project, data)
+    trim_block_log()
     context = linked + driver_line(project)
     orient = start_orient(project, cwd)
     prune = start_prune(project)
@@ -119,6 +120,15 @@ def main() -> int:
             )
         )
     return 0
+
+
+def trim_block_log() -> None:
+    try:
+        import block_log
+
+        block_log.prune(datetime.now().astimezone())
+    except Exception:  # noqa: BLE001  # why: a log that cannot be trimmed must never break start-up
+        return
 
 
 def bulletin_lines(now: datetime | None = None) -> list[str]:
@@ -524,17 +534,21 @@ def summary(swept: list[str], pruned: list[str]) -> str:
 
 
 def report(swept: Lines, pruned: Lines, log: Path) -> list[str]:
-    """The summary line, naming `log` (which gets every line), then the problem lines; none when all is quiet."""
+    """The summary line, naming `log` (which gets every line), then the problem lines; no summary when the log holds
+    only plain removed and archived lines."""
     details = swept.details + pruned.details
     if not details:
         return swept.problems + pruned.problems
+    # why: the sweep adds after a ";" what it saved, copied or could not delete
+    quiet = all(l.startswith(("removed ", "archived ")) and ";" not in l for l in details)
     try:
         log.parent.mkdir(parents=True, exist_ok=True)
         log.write_text("".join(f"{l}\n" for l in [f"{datetime.now():%Y-%m-%d %H:%M:%S}", *details]), encoding="utf-8")
         saved = f"details: {log}"
     except OSError as err:
-        saved = f"details not saved ({err})"
-    return [f"{summary(swept.details, pruned.details)}; {saved}", *swept.problems, *pruned.problems]
+        saved, quiet = f"details not saved ({err})", False
+    line = [] if quiet else [f"{summary(swept.details, pruned.details)}; {saved}"]
+    return [*line, *swept.problems, *pruned.problems]
 
 
 MEMORY_CAP = 40  # memory files (MEMORY.md aside) before the warning asks for rulings to move out

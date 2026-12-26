@@ -36,8 +36,10 @@ CASES = [
     ("triage", "OUT", ONE, {"PR": "1", "FINDINGS": "f.json"}),
     ("wt", "TOPIC", ONE, {}),
     ("wt", "AGENT", ONE, {"TOPIC": "t"}),
-    ("claim", "PID", ONE, {"FILE": "f"}),
-    ("unclaim", "PID", ONE, {"FILE": "f"}),
+    ("wt", "WHAT", "--what", {"TOPIC": "t"}),
+    ("job-start", "WHAT", "--what", {"PROJECT": "p", "LANE": "l"}),
+    ("job-start", "WHERE", "--where", {"PROJECT": "p", "LANE": "l", "WHAT": "w"}),
+    ("blocked", "WHY", "--why", {"KIND": "ci"}),
     ("ux-measure", "COMMIT", ONE, {}),
     ("ux-measure", "BASE", ONE, {}),
     ("ux-measure", "PAGES", WORDS, {}),
@@ -135,7 +137,8 @@ class CallerValues(Recipes):
                     calls = self.run_recipe(target, {**others, name: value})
                     self.assert_nothing_ran()
                     flat = value.replace("\n", " ")
-                    self.assert_received(calls, [flat] if kind == ONE else flat.split())
+                    want = [flat] if kind == ONE else flat.split() if kind == WORDS else [f"{kind}={flat}"]
+                    self.assert_received(calls, want)
 
     def test_sync_main_gives_each_keep_path_its_own_option(self) -> None:
         calls = self.run_recipe("sync-main", {"CONTINUE": "1", "KEEP": self.evil})

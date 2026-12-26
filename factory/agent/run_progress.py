@@ -8,6 +8,7 @@ import re
 import sys
 import tempfile
 import time
+import unittest
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -19,7 +20,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/pipeline", "factory/agent", root=hartlib.root.find_root(__file__))
+hartlib.root.use("factory/pipeline", root=hartlib.root.find_root(__file__))
 from timing_rows import (  # noqa: E402
     LOG_ENV as LOG_ENV,
     NO_HISTORY as NO_HISTORY,
@@ -48,7 +49,6 @@ from timing_rows import (  # noqa: E402
     timed as timed,
     write_row,
 )
-from unit_timings import UNIT_CODE as UNIT_CODE, Tenths as Tenths, TenthsResult as TenthsResult, unit_main as unit_main  # noqa: E402, F401
 
 TEST_DEF = re.compile(r"^\s*(?:async\s+)?def test", re.M)
 RAN = re.compile(r"^Ran (\d+) tests?", re.M)
@@ -56,6 +56,8 @@ USAGE = "usage: run_progress.py unit FOLDER PATTERN [PAST_SECONDS]"
 SUB_RUNNER = (
     "ready-step"  # why: the parts of a make ready step (each check, the tests, golden, plan checks, repeat-red)
 )
+# why: -c keeps the working folder first on sys.path, where a script run would put factory/agent
+UNIT_CODE = f"import runpy; runpy.run_path({str(Path(__file__).resolve())!r}, run_name='__main__')"
 
 
 def begin_run() -> str:
@@ -166,6 +168,58 @@ def estimate_tests(folder: Path) -> int:
 def tests_ran(output: str) -> int | None:
     found = RAN.findall(output)
     return int(found[-1]) if found else None
+
+
+@dataclass
+class Tenths:
+    what: str
+    total: int
+    past_seconds: float | None
+    say: Callable[[str], None]
+    clock: Callable[[], float] = time.monotonic
+    shown: int = -1
+    started: float = 0.0
+
+    def __post_init__(self) -> None:
+        self.started = self.clock()
+
+    def ran(self, done: int) -> None:
+        # why: one line each time the tests run cross another tenth of the total
+        tenth = 10 * done // self.total if self.total else 10
+        if tenth <= self.shown:
+            return
+        self.shown = tenth
+        left = None if self.past_seconds is None else self.past_seconds - (self.clock() - self.started)
+        share = pct(done, self.total) if self.total else 100
+        self.say(f"{PREFIX} {self.what} {count(done, self.total, 'tests')} ({share}%); {eta(left)}")
+
+
+class TenthsResult(unittest.TextTestResult):
+    tenths: Tenths | None = None  # why: one run per process; unit_main's runner sets it before the tests run
+
+    def stopTest(self, test: unittest.TestCase) -> None:
+        super().stopTest(test)
+        if self.tenths is not None:
+            self.tenths.ran(self.testsRun)
+
+
+def unit_main(folder: str, pattern: str, past_seconds: float | None) -> None:
+    # why: make test's run; run_tests.py starts it with -c (UNIT_CODE), so the working folder is first on sys.path,
+    # why: as `python -m unittest` has it, not this script's folder
+    def say(text: str) -> None:
+        print(f"\n{text}", file=sys.stderr, flush=True)  # why: after the dots of the tests run so far
+
+    class Runner(unittest.TextTestRunner):
+        def _makeResult(self) -> unittest.TextTestResult:
+            return TenthsResult(self.stream, self.descriptions, self.verbosity)
+
+        def run(self, test: unittest.TestSuite | unittest.TestCase) -> unittest.TextTestResult:
+            what = folder if pattern == "test_*.py" else f"{folder}/{pattern}"
+            TenthsResult.tenths = Tenths(f"make test {what}", test.countTestCases(), past_seconds, say)
+            TenthsResult.tenths.ran(0)
+            return super().run(test)
+
+    unittest.main(module=None, argv=["python -m unittest", "discover", "-s", folder, "-p", pattern], testRunner=Runner)
 
 
 if __name__ == "__main__":

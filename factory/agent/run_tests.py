@@ -17,8 +17,8 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent", "factory/ci", "factory/pipeline")
 import capacity  # noqa: E402
+import run_progress  # noqa: E402
 import timing_rows  # noqa: E402
-import unit_timings  # noqa: E402
 from unit_env import unit_env  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -52,7 +52,7 @@ def repo_paths(paths: Sequence[str], root: Path = ROOT, cwd: Path | None = None)
 
 def unittest_argv(path: str, python: str = sys.executable, root: Path = ROOT, past: float | None = None) -> list[str]:
     # why: lane P1; unittest discover -s -p as `python -m unittest` runs it, with a progress line at each tenth
-    head = [python, "-c", unit_timings.UNIT_CODE, "unit"]
+    head = [python, "-c", run_progress.UNIT_CODE, "unit"]
     tail = [] if past is None else [f"{past:.0f}"]
     if (root / path).is_dir():
         return [*head, path, "test_*.py", *tail]

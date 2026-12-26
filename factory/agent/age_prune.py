@@ -1,0 +1,166 @@
+"""What housekeeping deletes once it is KEEP_DAYS old: lane W4d of wiki/projects/rerail.md."""
+
+from __future__ import annotations
+
+import contextlib
+import functools
+import json
+import math
+import os
+import re
+import shutil
+import stat
+import time
+from collections.abc import Callable, Iterator
+from fnmatch import fnmatch
+from pathlib import Path
+
+KEEP_DAYS = 30
+ARCHIVE = ".claude/progress/archive"
+FEED = "build-times/last-feed.json"  # why: build_times_last.LAST holds the lands of every pair older than it
+NOTES = (".md", ".log", ".txt", ".json")  # why: any other file in a dated folder may be saved work
+SESSION_FILE = re.compile(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\.json")
+BAD = (OSError, OverflowError, ValueError)  # why: one bad time or file must not stop the other prunes
+Items = Iterator[tuple[str, Callable[[], bool]]]
+Groups = Callable[[list[str]], list[tuple[str, ...]]]
+
+
+class LeftAlone(Exception):
+    pass
+
+
+def checked(base: Path, rel: str) -> Path:
+    folder = base / rel
+    if not os.path.lexists(folder):
+        raise LeftAlone(f"no {rel} folder")
+    if folder.resolve() != base.resolve() / rel or not folder.is_dir():
+        raise LeftAlone(f"{rel} is a link, lies elsewhere or is no folder")
+    return folder
+
+
+def newest(folder: Path) -> float:
+    def stop(err: OSError) -> None:
+        raise err
+
+    try:
+        found = [folder.lstat().st_mtime]
+        for top, dirs, names in os.walk(folder, onerror=stop):
+            links = [name for name in dirs if os.path.islink(os.path.join(top, name))]
+            if any(not name.lower().endswith(NOTES) for name in names + links):
+                return math.inf
+            found += [os.lstat(os.path.join(top, name)).st_mtime for name in dirs + names]
+    except OSError:
+        return math.inf  # why: a part that cannot be read keeps the folder
+    return max(found)
+
+
+def drop_folder(path: Path, cutoff: float) -> bool:
+    if path.is_symlink() or newest(path) >= cutoff:
+        return False
+    shutil.rmtree(path)
+    return True
+
+
+def day_folders(main: Path, cutoff: float) -> Items:
+    last = time.strftime("%Y-%m-%d", time.localtime(cutoff))
+    for path in sorted(checked(main, ARCHIVE).iterdir()):
+        dated = re.fullmatch(r"\d{4}-\d\d-\d\d", path.name) and path.name < last
+        if dated and path.is_dir() and not path.is_symlink() and newest(path) < cutoff:
+            yield f"{ARCHIVE}/{path.name}", functools.partial(drop_folder, path, cutoff)
+
+
+def changed(name: str, folder: int) -> float:
+    try:
+        handle = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=folder)
+    except FileNotFoundError:
+        return 0.0
+    except OSError:
+        return math.inf  # why: a link, or a file this user cannot read, is never old
+    try:
+        found = os.fstat(handle)
+    finally:
+        os.close(handle)
+    return found.st_mtime if stat.S_ISREG(found.st_mode) else math.inf
+
+
+def drop_files(group: tuple[str, ...], folder: int, cutoff: float) -> bool:
+    gone = False
+    for name in group:
+        if any(changed(each, folder) >= cutoff for each in group):  # why: make land takes no lock and may write now
+            break
+        with contextlib.suppress(FileNotFoundError):
+            os.unlink(name, dir_fd=folder)
+            gone = True
+    return gone
+
+
+def files(base: Path, rel: str, groups: Groups, cutoff: float) -> Items:
+    folder = os.open(checked(base, rel), os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        for group in groups(sorted(os.listdir(folder))):
+            if all(changed(name, folder) < cutoff for name in group):
+                yield f"{rel}/{' '.join(group)}", functools.partial(drop_files, group, folder, cutoff)
+    finally:
+        os.close(folder)
+
+
+def pairs(names: list[str]) -> list[tuple[str, ...]]:
+    # why: the result goes first: a retry of make land drops it anyway, and the second look then keeps its fresh log
+    numbers = [name[: -len(".result")] for name in names if re.fullmatch(r"\d+\.result", name)]
+    return [(f"{n}.result", f"{n}.log") for n in numbers if f"{n}.log" in names]
+
+
+def named(pattern: str, names: list[str]) -> list[tuple[str, ...]]:
+    return [(name,) for name in names if fnmatch(name, pattern)]
+
+
+def sessions(names: list[str]) -> list[tuple[str, ...]]:
+    # why: plan-usage.json and claude-weekly.json lie beside them; only a name that is a session id may go
+    return [(name,) for name in names if SESSION_FILE.fullmatch(name)]
+
+
+def has_series(feed: Path) -> bool:
+    try:
+        data = json.loads(feed.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    return isinstance(data, dict) and isinstance(data.get("series"), list) and bool(data["series"])
+
+
+def land_pairs(cache: Path, cutoff: float) -> Items:
+    feed = cache / FEED
+    if not feed.is_file() or feed.stat().st_mtime < cutoff or not has_series(feed):
+        raise LeftAlone(f"no build-times feed built in the last {KEEP_DAYS} days holds their times")
+    yield from files(cache, "land", pairs, cutoff)
+
+
+def prune(main: Path, cache: Path, now: float, dry_run: bool) -> tuple[bool, list[str]]:
+    cutoff = now - KEEP_DAYS * 86400
+    jobs = (
+        ("old progress notes", day_folders(main, cutoff)),
+        ("old land logs", land_pairs(cache, cutoff)),
+        ("old reconcile logs", files(cache, "housekeeping", functools.partial(named, "reconcile-land-*.log"), cutoff)),
+        ("old orient logs", files(cache, "logs", functools.partial(named, "orient-agent-*.log"), cutoff)),
+        ("old context readings", files(cache, "statusline", sessions, cutoff)),
+        ("old context trends", files(cache, "context-monitor", sessions, cutoff)),
+    )
+    results = [run_job(name, items, dry_run) for name, items in jobs]
+    return all(ok for ok, _ in results), [line for _, lines in results for line in lines]
+
+
+def run_job(name: str, items: Items, dry_run: bool) -> tuple[bool, list[str]]:
+    ok, count, lines = True, 0, list[str]()
+    try:
+        for label, delete in items:
+            if dry_run:
+                lines.append(f"would delete {label}")
+            try:
+                count += dry_run or delete()
+            except BAD as err:
+                ok = False
+                lines.append(f"{name}: kept {label}: {err}")
+    except LeftAlone as why:
+        return ok, [f"{name}: left alone: {why}"]
+    except BAD as err:
+        return False, [*lines, f"{name}: stopped: {err}"]
+    return ok, [*lines, f"{name}: {'would delete' if dry_run else 'deleted'} {count} over {KEEP_DAYS} days old"]

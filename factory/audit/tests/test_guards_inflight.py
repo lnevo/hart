@@ -1,4 +1,4 @@
-"""The edit guard's in-flight warning, rule R54 (wiki/projects/process-reset.md, lane P-L41)."""
+"""The edit guard's in-flight warning, rule R6 (wiki/projects/process-reset.md, lane P-L41)."""
 
 from __future__ import annotations
 
@@ -68,62 +68,16 @@ class Repo(unittest.TestCase):
     OTHER_PR = {"branch": "agent/claude/other", "pr": 7, "what": "Other work", "worktree": None, "files": ["a.py"]}
 
 
-class ClaimWarns(Repo):
-    def setUp(self) -> None:
-        super().setUp()
-        self.holds = os.path.join(self.main, "holds")
-        os.makedirs(os.path.join(self.holds, "claims"))
-
-    def claim(self, pid: int, what: str = "factory/check.sh", **more: str) -> None:
-        since = time.strftime("%Y-%m-%dT%H:%M:%S")
-        record = dict(what=what, session="hart-99", pid=pid, started="", since=since, **more)
-        name = what.replace("/", "%") + ".json"
-        Path(self.holds, "claims", name).write_text(json.dumps(record), encoding="utf-8")
-
-    def live(self) -> int:
-        p = subprocess.Popen(["sleep", "60"])
-        self.addCleanup(p.wait)
-        self.addCleanup(p.kill)
-        return p.pid
-
-    def edit_as(self, pid: str) -> subprocess.CompletedProcess[str]:
-        return self.edit("factory/check.sh", env={"HART_HOLDS_DIR": self.holds, "CLAUDE_PID": pid})
-
-    def test_an_edit_of_a_file_another_session_claimed_names_it_once_and_passes(self) -> None:
-        self.claim(self.live())
-        done = self.edit_as("1")
-        self.assertEqual(0, done.returncode, done.stderr)
-        text = json.loads(done.stdout)["hookSpecificOutput"]["additionalContext"]
-        self.assertIn("Claimed (ML-L2): factory/check.sh by hart-99 (process", text)
-        self.assertNotIn("permissionDecision", done.stdout)
-        self.assertEqual("", self.edit_as("1").stdout)
-
-    def test_the_claiming_session_and_a_dead_claim_get_no_warning(self) -> None:
-        pid = self.live()
-        self.claim(pid)
-        self.assertEqual("", self.edit_as(str(pid)).stdout)
-        dead = subprocess.Popen(["true"])
-        dead.wait()
-        self.claim(dead.pid)
-        self.assertEqual("", self.edit("factory/check.sh", session="s2", env={"HART_HOLDS_DIR": self.holds}).stdout)
-
-    def test_a_claim_on_any_file_names_its_holder(self) -> None:
-        self.claim(self.live(), ".claude/hooks/subagent_guard.py", worktree=self.tree)
-        env = {"HART_HOLDS_DIR": self.holds, "CLAUDE_PID": "1"}
-        done = self.edit(".claude/hooks/subagent_guard.py", env=env)
-        self.assertEqual(0, done.returncode, done.stderr)
-        self.assertIn("Claimed (ML-L2): .claude/hooks/subagent_guard.py by hart-99 (process", done.stdout)
-        self.assertNotIn("permissionDecision", done.stdout)
-
-    def test_a_claim_whose_checkout_is_gone_or_that_expired_is_not_named(self) -> None:
-        self.claim(self.live(), "a.py", worktree=os.path.join(self.main, "gone"))
-        self.claim(self.live(), "b.py", until="2026-01-01T00:00:00+00:00")
-        env = {"HART_HOLDS_DIR": self.holds, "CLAUDE_PID": "1"}
-        self.assertNotIn("Claimed", self.edit("a.py", env=env).stdout)
-        self.assertNotIn("Claimed", self.edit("b.py", env=env).stdout)
-
-
 class Warns(Repo):
+    def test_a_claim_record_an_older_checkout_left_gives_no_line(self) -> None:
+        claims = Path(self.main, "holds/claims")
+        claims.mkdir(parents=True)
+        since = time.strftime("%Y-%m-%dT%H:%M:%S")
+        record = {"what": "a.py", "session": "hart-99", "pid": os.getpid(), "started": "", "since": since}
+        (claims / "a.py.json").write_text(json.dumps(record), encoding="utf-8")
+        done = self.edit("a.py", env={"HART_HOLDS_DIR": str(claims.parent), "CLAUDE_PID": "1"})
+        self.assertEqual((0, ""), (done.returncode, done.stdout), done.stderr)
+
     def test_an_edit_of_a_file_another_pr_changes_warns_and_passes(self) -> None:
         self.write_list([self.OTHER_PR])
         done = self.edit("a.py")

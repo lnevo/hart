@@ -1,5 +1,5 @@
 #!/usr/bin/env hart-python
-"""Housekeeping between session starts: worktree sweep, progress prune, branch prune, then owner_notify.py check.
+"""Housekeeping between session starts: worktree sweep, progress prune, age prune, branch prune, then owner_notify.py check.
 
   housekeeping.py run [--dry-run]       the three below, then the notices (make housekeeping; the owner's cron runs it hourly)
   housekeeping.py branches [--dry-run]  delete local branches merged into origin/main that no worktree has checked out
@@ -21,7 +21,7 @@
    times out ends the step with one "branches: did not run" line.
 Only fast_forward_main changes a working tree (a dry run still fetches). A step that fails is one line and the next
 still runs; the exit is 1 when one failed, a failed fetch or fast-forward included. Runs that overlap take LOCK; the second one prints a line and exits 0.
-The log trim (below) runs under that lock.
+The log trim (below) and age_prune.py run under that lock.
 
 The owner's cron runs `make -C <main checkout> housekeeping` hourly, logging to LOG_DIR/housekeeping.log, which a run
 trims to its last half once it passes LOG_MAX bytes (a new file put in place with os.replace; the run's own output
@@ -49,6 +49,7 @@ import hartlib.root  # noqa: E402
 from hartlib.core.paths import main_checkout  # noqa: E402
 
 hartlib.root.use("factory/agent")
+import age_prune  # noqa: E402
 from worktrees import GitCommandError, Worktree, lock_held, submodule_repos, worktrees  # noqa: E402
 from worktree_busy import is_agent_lock  # noqa: E402
 
@@ -134,10 +135,6 @@ def tidy(root: Path, dry_run: bool, run: Run = run_cmd, entries: list[dict] | No
     swept = swept[:1] + unpack_sweep(swept[1:], [] if entries is None else entries)
     if ok1:
         swept[0] = f"worktree sweep: {len(swept) - 1} line(s)"
-    if not dry_run:  # the claim lines of worktrees the sweep removed, or that were gone before
-        swept += step(
-            "stale claims", [sys.executable, str(root / "factory/repo/orient.py"), "drop-stale"], root, GIT_TIMEOUT, run
-        )[1]
     ok2, pruned = step(
         "progress prune",
         [sys.executable, str(root / "factory/agent/progress_prune.py"), *extra],
@@ -470,11 +467,13 @@ def run_all(
         lines += [] if dry_run else save_report(entries, log.with_name(SWEEP_REPORT))
         ok_f, ff_lines = fast_forward_main(root, dry_run, run)
         ff_lines += [] if dry_run else refresh_feed(root, run) + warm_golden(root, run)
+        # why: after the feed, which reads the land logs it deletes
+        ok_a, age_lines = age_prune.prune(main_checkout(root), log.parent.parent, time.time(), dry_run)
         ok_b, branch_lines = prune_branches(main_checkout(root), dry_run, run)
         ok_n, notice_lines = step("owner notices", notify_command(root, dry_run), root, NOTIFY_TIMEOUT, run)
-    for line in lines + ff_lines + branch_lines + notice_lines:
+    for line in lines + ff_lines + age_lines + branch_lines + notice_lines:
         print(line)
-    return 0 if ok and ok_f and ok_b and ok_n else 1
+    return 0 if ok and ok_f and ok_a and ok_b and ok_n else 1
 
 
 def notify_command(root: Path, dry_run: bool) -> list[str]:

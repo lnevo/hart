@@ -20,7 +20,6 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 from hartlib.core import paths  # noqa: E402
-from build_times_tests import TEST_CAP, TEST_DAYS, tests_summary  # noqa: E402,F401
 from build_times_util import SHARD, detail, iso, number, parse, seconds_between  # noqa: E402
 from build_times_waits import earlier, floor_day, land_dir, scrub, station_steps, wait_points  # noqa: E402
 from build_times_phases import LABELS as PHASE_LABELS, land_total_series, phase_series  # noqa: E402
@@ -32,7 +31,6 @@ import build_times_last  # noqa: E402
 
 REPO = "lnevo/hart"
 OUT = hartlib.root.REPO_ROOT / "www" / "admin" / "data" / "build-times.json"
-TESTS_OUT = OUT.with_name("test-timings.json")
 CACHE = Path(os.environ.get("HART_BUILD_TIMES_CACHE") or Path.home() / ".cache" / "hart" / "build-times")
 RUNS_CACHE = "runs3.json"  # why: every run the feed has read, by id, with only the fields the feed uses; a warm build asks GitHub for newer runs only
 RUN_FIELDS = (
@@ -279,7 +277,7 @@ def cached_jobs(run_id: int, attempt: int, fetch: bool) -> list[list] | None:
 
 
 def pr_measures(run: dict, jobs: list[list]) -> dict[str, list[list]]:
-    # why: PR checks from run created: the wall, the slowest shard and the queue wait (the same numbers factory/ci/ci_wall.py writes to the step summary)
+    # why: PR checks from run created: the wall, the slowest shard and the queue wait
     if run.get("event") != "pull_request" or not run.get("created_at"):
         return {}
     end = run["updated_at"]
@@ -918,7 +916,6 @@ def build(out: Path, days: int, github: bool, log: Path | None, land: Path | Non
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--out", type=Path, default=OUT)
-    parser.add_argument("--tests-out", type=Path, default=TESTS_OUT)
     parser.add_argument("--days", type=int, default=DAYS)
     parser.add_argument("--no-github", action="store_true")
     args = parser.parse_args()
@@ -933,11 +930,6 @@ def main() -> int:
     text = json.dumps(feed, separators=(",", ":")) + "\n"
     build_times_last.write_whole(args.out, text)
     build_times_last.keep(text)
-    summary = tests_summary(log_rows(paths.cache_dir("test-timings.tsv")), datetime.now(UTC))
-    if summary["tests"]:
-        args.tests_out.parent.mkdir(parents=True, exist_ok=True)
-        args.tests_out.write_text(json.dumps(summary, separators=(",", ":")) + "\n", encoding="utf-8")
-        print(f"test timings: {summary['tests_seen']} tests, {summary['rows_read']} rows ({args.tests_out.name})")
     for s in feed["series"]:
         print(f"{s['id']}: {len(s['points'])} points, {s['points'][0][0]} to {s['points'][-1][0]} ({s['source']})")
     return 0

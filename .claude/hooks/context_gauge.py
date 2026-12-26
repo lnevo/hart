@@ -1,4 +1,4 @@
-"""Hook for the context gauge, forecast push and recap draft: lane L1 of archive/history/wiki/projects/factory-features.md."""
+"""Hook for the context gauge, forecast and clear orders: lane L1 of archive/history/wiki/projects/factory-features.md."""
 
 from __future__ import annotations
 
@@ -34,12 +34,8 @@ def respond(data: dict[str, Any], now: datetime, mod: Any) -> dict[str, Any] | N
         line = mod.gauge_line(mod.reading(session, now))
         return {"hookSpecificOutput": {"hookEventName": event, "additionalContext": line}}
     if event == "PostToolUse":
-        text = mod.check_forecast(session, now, cwd=Path(str(data.get("cwd") or ".")))
+        text = mod.check_forecast(session, now)
         return {"hookSpecificOutput": {"hookEventName": event, "additionalContext": text}} if text else None
-    if event in ("PreCompact", "Stop"):
-        pct = mod.reading(session, now)
-        if pct is not None and pct >= mod.NAME_HANDOFF:
-            mod.write_draft(Path(str(data.get("cwd") or ".")), session, rebuild=event == "PreCompact")
     return None
 
 

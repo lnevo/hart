@@ -21,16 +21,17 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(p / "tools/hartlib/src") for p in HERE.parents if (p / "tools/hartlib/src").is_dir()][
     :1
 ] or sys.exit(f"no tools/hartlib/src above {__file__}")
-sys.path.insert(0, str(HERE / "pipeline"))
+sys.path[:0] = [str(HERE / "repo"), str(HERE / "pipeline")]
 sys.path.insert(0, str(HERE))
 from hartlib.core.paths import main_checkout  # noqa: E402
+import job_record  # noqa: E402
 import ship_merge  # noqa: E402
 import ship_names  # noqa: E402
 import ship_plan  # noqa: E402
 import ship_rows  # noqa: E402
 import ship_tests  # noqa: E402
 import ship_tidy  # noqa: E402
-from ship_base import PY, ShipError, gh, git, job_line, paths, run, say  # noqa: E402,F401
+from ship_base import PY, ShipError, gh, git, paths, run, say  # noqa: E402
 
 HOPS_PY = "ops/hart-ops/.venv/bin/python"  # check.sh's {python}: pypdf for the PDFs is in this venv only
 BRANCH = re.compile(r"agent/claude/[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*")
@@ -530,7 +531,8 @@ def ship_steps(repo: Path, args: argparse.Namespace) -> None:
     say(f"PR #{number} {url}{' (draft)' if draft else ''}")
     say(f"head {head}")
     say(f"ready #{number} {head}")
-    job_line(number, title=begun.text.title)
+    lane_text = next((t for t in (begun.text.body, begun.view.get("body", "")) if all(job_record.lane_of(t))), "")
+    job_record.ready(repo, job_record.Shipped(number, begun.target, begun.text.title, lane_text, base, touched))
 
 
 def open_or_update(repo: Path, view: dict, branch: str, head: str, t: Text) -> tuple[int, str]:
@@ -651,11 +653,14 @@ def merge_parsers(sub) -> None:
     sm.add_argument("--keep", action="append", default=[])
     for name in ("land", "land-wait"):
         sub.add_parser(name, usage=f"make {name} PR=N").add_argument("--pr", type=int, required=True)
+    sub.add_parser("risky", usage="factory/ship.py risky --pr N").add_argument("--pr", type=int, required=True)
 
 
 def merge_command(args: argparse.Namespace) -> int:
     if args.cmd == "sync-main":
         return sync_main(Path.cwd(), args.pr, args.resume, args.abort, tuple(args.keep))
+    if args.cmd == "risky":
+        return ship_merge.print_risky(Path.cwd(), args.pr)
     wait = args.cmd.endswith("-wait")
     return (ship_merge.land_wait if wait else ship_merge.land)(Path.cwd(), args.pr)
 
@@ -674,11 +679,13 @@ def main(argv: list[str] | None = None) -> int:
     top = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     sub = top.add_subparsers(dest="cmd", required=True)
     wt = sub.add_parser(
-        "wt", aliases=["wt2"], usage="make wt TOPIC=<topic> [AGENT=claude]  (no PROJECT, LANE, WHAT or PATHS)"
+        "wt", aliases=["wt2"], usage="make wt TOPIC=<topic> [AGENT=claude] [PROJECT=<slug> LANE=<id> WHAT=...]"
     )
     wt.set_defaults(cmd="wt")  # why: tools/hosts/deploy/autopull.sh still calls wt2
     wt.add_argument("topic")
     wt.add_argument("--agent", default="claude")
+    for name in ("project", "lane", "what"):
+        wt.add_argument(f"--{name}", default="")
     sub.add_parser("rm", usage="make wt-rm WT=<path or folder>").add_argument("target")
     sub.add_parser("sweep", usage="make wt-sweep2").add_argument("--budget", type=float, default=ship_tidy.BUDGET)
     sub.add_parser("submodules", usage="make wt-submodules")
@@ -699,8 +706,10 @@ def main(argv: list[str] | None = None) -> int:
                 setattr(args, k, re.sub(r"\\([\\n])", lambda m: "\n" if m.group(1) == "n" else "\\", v))
     try:
         if args.cmd == "wt":
+            lane = job_record.plain_lane(args.project, args.lane)
             with ship_rows.wt_row(args.topic):
                 path = make_worktree(args.topic, args.agent)
+            job_record.start(f"agent/{args.agent}/{args.topic}", lane, args.what or args.topic)
             say(str(path))
         elif args.cmd in ("rm", "sweep", "submodules"):
             tidy(args)
@@ -708,7 +717,7 @@ def main(argv: list[str] | None = None) -> int:
             ready(Path.cwd(), args)
         else:
             return ship_names.command(args) if args.cmd == "refuse" else merge_command(args)
-    except ShipError as exc:
+    except (ShipError, job_record.JobError) as exc:
         print(f"make {args.cmd}: {exc}", file=sys.stderr)
         return 1
     return 0

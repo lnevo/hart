@@ -2,7 +2,7 @@
 # run what is listed here, through `factory/pipeline/manifest.py jobs check`; a file that does not load stops them.
 # To add a check, add a [[step]] and run `python3 factory/pipeline/manifest.py check`. Every step is a job of its own
 # under its name, and every queued job runs each time (ADR-037, amendment of 2026-12-04); on a pull
-# request the path gate leaves out the deploy and layout unit jobs whose inputs did not change (amendment of 2026-12-15).
+# request whose changed paths a kind narrows, factory/ci/select_checks.py picks the jobs to run (rerail W2b).
 #
 # Fields (manifest.py checks each one and refuses any other):
 #   name        the job name as check.sh prints it
@@ -23,8 +23,6 @@
 #   reads_all   why the script reads every tracked file: only then may quiet_inputs hold "**/*" (public-text)
 #   runs_in     the one place the step runs (owner 12-20 Q4): hook, ready, ci or land; default ci. check.sh, CI's
 #               guards and make land's merged-tree guards take ci steps only; "ready" is make ready's own
-#   notice      a ratchet (owner 12-20 Q5): exit 1 prints the findings as a notice (a ::warning in CI) and passes;
-#               exit 2 or a traceback still fails. ci steps only
 # Every path is from the repo root and names a tracked file or folder, or a path in LOCAL (manifest_base.py). Code
 # the script imports or is called by is left out of inputs, and a read with no repo path is named in a comment.
 
@@ -527,6 +525,7 @@ inputs = [
   "ops/hart-ops/data/spot_usages.csv",
   "ops/hart-ops/data/sts_snapshot",
   "jmri/layouts/hart/data/schematic/preferences.json",
+  "www/data/crew.json",
 ]
 
 [[step]]
@@ -582,6 +581,7 @@ cmd = ["python3", "factory/audit/check_rulings.py"]
 docs_only = true
 inputs = [
   "wiki/rulings.toml",
+  "archive/rulings-withdrawn.toml",
   "factory/pipeline/checks.toml",
 ]
 # the files the rows name as enforcers, and the project pages it reads for their Status line

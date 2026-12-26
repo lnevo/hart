@@ -1,5 +1,6 @@
 #!/usr/bin/env hart-python
-"""Block an Edit or Write of vendor source (R10); reads pass.
+"""Block an Edit or Write of vendor source (R10) or of a file git tracks or would track in this repo's main checkout
+(R6); reads pass. Gitignored files there pass, as does anything outside this repo; a link is judged by its target.
 
 An edit that names no path is blocked, as is one the guard fails on. Edits pass the in-flight warning (R6).
 """
@@ -9,6 +10,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -18,6 +20,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use(".claude/hooks")  # loaded by path from the tests
+import checkout_moves  # noqa: E402
 import inflight_warn  # noqa: E402
 from block_log import Guard, Rule, refuse  # noqa: E402
 
@@ -29,6 +32,10 @@ RULES = {
         "on the owner's instruction.",
         "report the change the vendor code needs; when the owner instructs a vendor edit they create "
         ".claude/allow-vendor-edit (gitignored) in the checkout, and the edit passes",
+    ),
+    "edit-main-checkout": Rule(
+        "The main checkout is read-only (R6): another session's half-done edit there ends up in someone else's commit.",
+        "make wt TOPIC=<topic>, then edit the same path under .claude/worktrees/<topic>/",
     ),
     "guard-error": Rule("The edit guard failed on this edit.", "report the edit and this message to the main session"),
 }
@@ -44,6 +51,27 @@ def lexical_top(path: str) -> str | None:
             return folder
         folder = os.path.dirname(folder)
     return None
+
+
+def ignored(top: str, path: str) -> bool:
+    # why: without --no-index git calls a tracked file not ignored, whatever .gitignore says
+    done = subprocess.run(["git", "-C", top, "check-ignore", "-q", "--", path], capture_output=True, timeout=10)
+    return done.returncode == 0
+
+
+def in_main_checkout(path: str, cwd: str) -> bool:
+    # why: a write follows links, so the real path is the file that changes
+    real = os.path.realpath(path)
+    top = lexical_top(real)
+    if not top or not os.path.isdir(os.path.join(top, ".git")):
+        return False
+    import main_guard  # why: loaded only for an edit under a checkout whose .git is a folder
+
+    # why: .git is a folder here, so the marker files tell; main_checkout() reads git's silence as "no main checkout"
+    marked = any(os.path.exists(os.path.join(top, tool)) for tool in main_guard.WORKTREE_TOOLS)
+    if not marked or checkout_moves.own_clone():
+        return False
+    return main_guard.in_project(top, os.environ.get("CLAUDE_PROJECT_DIR") or cwd) and not ignored(top, real)
 
 
 def main() -> int:
@@ -90,10 +118,14 @@ def decide(data: dict) -> int:
     if not isinstance(path, str) or not path:
         why = "The edit names no file path, so the guard cannot tell whether it is vendor source; retry with its path."
         return refuse(data, GUARD, "guard-error", f"{data.get('tool_name', 'edit')} with no path", why)
-    path = os.path.normpath(os.path.join(data.get("cwd") or os.getcwd(), os.path.expanduser(path)))
+    given = os.path.join(data.get("cwd") or os.getcwd(), os.path.expanduser(path))
+    path = os.path.normpath(given)
     vendor = VENDOR.search(path.replace(os.sep, "/"))
     if vendor and not os.path.exists(os.path.join(path[: vendor.start()] or os.sep, ALLOW_VENDOR)):
         return refuse(data, GUARD, "edit-vendor", f"edit {path}")
+    # why: link/../f is another file when the link is followed before the `..`
+    if any(in_main_checkout(p, str(data.get("cwd") or os.getcwd())) for p in (path, given)):
+        return refuse(data, GUARD, "edit-main-checkout", f"edit {path}")
     return 0
 
 

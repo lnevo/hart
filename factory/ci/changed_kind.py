@@ -15,7 +15,7 @@
                                       ready then runs the plan checks on the Mac), else "github: <why>"
 
 "docs" only when every path is prose that the quick docs checks cover: Markdown outside the agent rules (CLAUDE.md
-and the folders' AGENTS.md; the root AGENTS.md is docs, ROOT_AGENTS) and the generated map folder, and under .claude/
+and the folders' AGENTS.md; the root AGENTS.md is docs, ROOT_AGENTS), and under .claude/
 only the skills' and subagents' (CLAUDE_DOCS). Anything else, and an empty list, is "full". The paths are
 repo-relative with "/" separators (git diff --name-only).
 
@@ -51,8 +51,6 @@ from portal_inputs import ChangedFilesError, changed_files, git_lines
 AGENT_FILES = {"AGENTS.md", "CLAUDE.md"}
 # The root AGENTS.md is docs. A folder's AGENTS.md stays full: jmri/ and cats/ are code, and unit jobs declare the others.
 ROOT_AGENTS = "AGENTS.md"
-# Generated from the repo and compared by tests that only the full run executes.
-GENERATED = ("docs/pipeline-map/",)
 # The folders under .claude/ whose Markdown is docs: the skills and the subagents. The unit suites that read them
 # declare them (factory/ci/unit_decls.py AGENT_DOCS) and the docs path runs those (factory/ci/docs_unit_tests.py).
 # Every other file under .claude/ (hooks, settings, commands) is code or agent rules.
@@ -121,7 +119,7 @@ def plain(path: str) -> str | None:
 
 def is_docs(path: str) -> bool:
     p = plain(path)
-    if p is None or (p.split("/")[-1] in AGENT_FILES and p != ROOT_AGENTS) or p.startswith(GENERATED):
+    if p is None or (p.split("/")[-1] in AGENT_FILES and p != ROOT_AGENTS):
         return False
     if p.startswith(".claude/") and not p.startswith(CLAUDE_DOCS):
         return False

@@ -5,10 +5,12 @@ from __future__ import annotations
 import csv
 import filecmp
 import functools
+import itertools
 import os
 import re
 import shutil
 import subprocess
+from collections.abc import Iterable
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -25,7 +27,7 @@ MIRRORS = (
 CACHES = frozenset({"__pycache__", ".pytest_cache", ".ruff_cache", ".mypy_cache"})
 TOOL_OUTPUT = frozenset({".cache", ".claude/logs"})
 REGENERABLE_CSV = Path(__file__).parent / "agent" / "regenerable_outputs.csv"
-# why: make ready's BODY_FILE, left untracked at the top of a lane's worktree; the PR body holds its text
+# why: make ready's BODY_FILE, left untracked at the top of a lane's worktree; copied with the progress notes
 LEFTOVER = re.compile(r"\?\? (pr-body[^/\"]*\.md)")
 LOCK_PID = re.compile(r"\bpid (\d{1,9})\b")
 LOCK_START = re.compile(r"\bstart (\w{3} \w{3} +\d{1,2} \d{2}:\d{2}:\d{2} \d{4})\b")
@@ -104,18 +106,18 @@ def lock_check(lock: str, last: datetime | None) -> tuple[str, str]:
     return "", f"its session pid {pid} is gone"
 
 
-def save_progress(path: Path, main: Path) -> list[Path]:
-    """Copy the worktree's .claude/progress/*.md notes to the main checkout (a changed note of the same name goes
-    beside it as name-<worktree>.md). OSError when a copy fails: the worktree stays."""
+def save_progress(path: Path, main: Path, drafts: Iterable[Path]) -> list[Path]:
+    """Copy the worktree's .claude/progress/*.md notes and `drafts` to the main checkout's progress folder (a changed
+    one of the same name goes beside it as name-<worktree>.md, then -2, -3). OSError when a copy fails: the worktree stays."""
     src_dir, dest_dir, written = path / PROGRESS, main / PROGRESS, []
-    for src in sorted(src_dir.glob("*.md")) if src_dir.is_dir() else []:
-        dest = dest_dir / src.name
+    for src in [*(sorted(src_dir.glob("*.md")) if src_dir.is_dir() else []), *drafts]:
+        dest, beside = dest_dir / src.name, f"{src.stem}-{path.name}"
+        for n in itertools.count(2):
+            if not dest.exists() or filecmp.cmp(src, dest, shallow=False):
+                break
+            dest, beside = dest_dir / f"{beside}{src.suffix}", f"{src.stem}-{path.name}-{n}"
         if dest.exists():
-            if filecmp.cmp(src, dest, shallow=False):
-                continue
-            dest = dest_dir / f"{src.stem}-{path.name}{src.suffix}"
-            if dest.exists() and filecmp.cmp(src, dest, shallow=False):
-                continue
+            continue
         dest_dir.mkdir(parents=True, exist_ok=True)
         shutil.copy2(src, dest)
         written.append(dest)
@@ -132,30 +134,32 @@ def regenerable() -> frozenset[str]:
         raise OSError(f"{REGENERABLE_CSV.name} is malformed: {err}") from err
 
 
+def read_git(path: Path, *args: str) -> str:
+    """git's output; OSError when it fails or warns, since a warning means it could not read everything."""
+    argv = ["git", "--no-optional-locks", *args]
+    try:
+        done = subprocess.run(argv, cwd=path, capture_output=True, text=True, timeout=120)
+    except ValueError as exc:
+        raise OSError(f"git {args[0]}: {exc}") from exc
+    if done.returncode or done.stderr.strip():
+        raise OSError(f"git {args[0]}: {' '.join(done.stderr.split())[:200] or f'exit {done.returncode}'}")
+    return done.stdout
+
+
 def changes(path: Path) -> list[str]:
-    """The worktree's `git status --porcelain` lines, less the untracked pr-body*.md files left by make ready."""
-    out = subprocess.run(
-        ["git", "--no-optional-locks", "status", "--porcelain", "--untracked-files=normal"],
-        cwd=path,
-        capture_output=True,
-        text=True,
-        timeout=120,
-        check=True,
-    ).stdout
-    return [line for line in out.splitlines() if not LEFTOVER.fullmatch(line)]
+    return read_git(path, "status", "--porcelain", "--untracked-files=normal").splitlines()
 
 
-def drop_leftovers(path: Path) -> None:
-    out = subprocess.run(
-        ["git", "--no-optional-locks", "status", "--porcelain", "--untracked-files=normal"],
-        cwd=path,
-        capture_output=True,
-        text=True,
-        timeout=120,
-    ).stdout
-    for line in out.splitlines():
-        if m := LEFTOVER.fullmatch(line):
-            (path / m.group(1)).unlink(missing_ok=True)
+def drafts(path: Path) -> dict[Path, bytes]:
+    """The untracked pr-body*.md files left by make ready, with their content."""
+    found = [path / m.group(1) for line in changes(path) if (m := LEFTOVER.fullmatch(line))]
+    return {file: file.read_bytes() for file in found}
+
+
+def drop_leftovers(files: dict[Path, bytes]) -> None:
+    for file, text in files.items():
+        if file.read_bytes() == text:
+            file.unlink()
 
 
 def unsaved(rel: str, full: str) -> list[str]:
@@ -176,14 +180,7 @@ def ignored_why(path: Path) -> str:
     if not path.is_dir():
         return ""
     try:
-        out = subprocess.run(
-            ["git", "--no-optional-locks", "status", "--porcelain", "-z", "--ignored=matching"],
-            cwd=path,
-            capture_output=True,
-            text=True,
-            timeout=120,
-            check=True,
-        ).stdout
+        out = read_git(path, "status", "--porcelain", "-z", "--ignored=matching")
         rels = [e[3:].rstrip("/") for e in out.split("\0") if e.startswith("!! ")]
         found = [n for rel in rels for n in unsaved(rel, str(path / rel))]
     except (OSError, subprocess.SubprocessError) as exc:

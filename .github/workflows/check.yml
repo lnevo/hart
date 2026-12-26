@@ -20,8 +20,10 @@ concurrency:
 # The jobs: `guards` runs the cheap static checks (factory/ci/guards.sh) beside `plan` and cancels a pull request's run
 # when one fails; `plan` says which path the change takes; on the full path `shard` runs factory/check.sh on three runners,
 # each with CHECK_SHARD=<i>/3 (factory/ci/shards.py: every job on exactly one shard, the panels jobs on shard 1, the rest
-# balanced by their measured seconds); `check`, the
-# required status check, passes only when the guards and every shard passed. A
+# balanced by job count), or, for a pull request whose changed paths factory/ci/select_checks.py can narrow (a website or
+# ops data content edit), on one runner with CHECK_SHARD=1/1 and CHECK_ONLY the exact names it selected; `check`, the
+# required status check, passes only when the guards and every planned shard passed, and every job the shards planned
+# has a result. A
 # docs-only change starts no shard: the `docs-light` job runs its quick checks beside guards,
 # and `check` joins its result. One check.sh run took 306 s of
 # wall time for 1,136 s of job time on one 4-CPU runner (PR #1448's run): CPU-bound, so three runners share it.
@@ -31,20 +33,22 @@ concurrency:
 # saves the installed packages pull requests restore; it is outside `check`'s needs and gives no verdict.
 # A passing run records what it checked (`check` uploads green-tree-v1-<tree>, factory/ci/green_tree.py). A push to
 # main whose tree the merged pull request's run or a push run on main checked on the same base takes the `passed`
-# path: no guards, no shard, only the cache jobs whose keys are missing. A gated record never counts: main's push
-# run is the net behind a gated pull request run (ADR-042, D1222-f722). A push whose tree no run checked (main moved after the pull
-# request's run, or a direct push) takes the path changed_kind.py gives, as a pull request does.
+# path: no guards, no shard, only the cache jobs whose keys are missing. A narrowed run records nothing: main's push
+# run is the net behind it (ADR-042, D1222-f722). A push whose tree no run checked (main moved after the pull
+# request's run, or a direct push) takes the path changed_kind.py gives and runs every job, on three shards.
 jobs:
   # Docs-only changes (factory/ci/changed_kind.py) run the quick docs checks and skip the full check.sh, the
-  # schematic cache and its hand-off. Every other change takes the full path, which runs every check.sh job, less the deploy and layout unit jobs a pull
-  # request's path gate skips. A push to main is judged on its diff from HEAD^1 the same way, unless it is `passed`.
+  # schematic cache and its hand-off. Every other change takes the full path: every check.sh job on three shards, or on
+  # a pull request the one shard of the jobs select_checks.py says the change can break. A push to main is judged on
+  # its diff from HEAD^1 the same way, unless it is `passed`, and always runs every job.
   plan:
     runs-on: ubuntu-latest
     outputs:
       kind: ${{ steps.kind.outputs.kind }}
-      shards: ${{ steps.labels.outputs.shards }}
-      gate_skip: ${{ steps.gate.outputs.skip }}
-      gate_keep: ${{ steps.gate.outputs.keep }}
+      shards: ${{ steps.select.outputs.shards }}
+      matrix: ${{ steps.select.outputs.matrix }}
+      only: ${{ steps.select.outputs.only }}
+      names: ${{ steps.select.outputs.names }}
       schematic_hit: ${{ steps.schematic.outputs.cache-hit }}
       pr_run: ${{ steps.merged.outputs.run }}
       green_run: ${{ steps.kind.outputs.green_run }}
@@ -80,6 +84,7 @@ jobs:
           echo "pull request #$number: run $run"
           echo "run=$run" >> "$GITHUB_OUTPUT"
           echo "head=$head" >> "$GITHUB_OUTPUT"
+          echo "number=$number" >> "$GITHUB_OUTPUT"
       # A push looks its tree up (factory/ci/green_tree.py lookup): only a `passed:` line takes the passed path. It
       # trusts a record from the merged pull request's run above or from a push run on main, no other run (a branch's
       # run runs that branch's own check.yml); no record, an untrusted one or a failed lookup takes the push's path.
@@ -89,13 +94,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR_RUN: ${{ steps.merged.outputs.run }}
           PR_HEAD: ${{ steps.merged.outputs.head }}
+          PR_NUMBER: ${{ steps.merged.outputs.number }}
         run: |
           set -euo pipefail
           echo "tree=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
           hit=""
           if [ "$GITHUB_EVENT_NAME" = push ]; then
             hit="$(python3 factory/ci/green_tree.py lookup --repo "$GITHUB_REPOSITORY" --pr-run "${PR_RUN:-}" \
-              --pr-head "${PR_HEAD:-}" --github-output "$GITHUB_OUTPUT")" || hit=""
+              --pr-head "${PR_HEAD:-}" --pr-number "${PR_NUMBER:-}" --github-output "$GITHUB_OUTPUT")" || hit=""
           fi
           case "$hit" in
             passed:*) line="$hit" ;;
@@ -104,20 +110,23 @@ jobs:
           kind="${line%%:*}"
           echo "kind=$kind" >> "$GITHUB_OUTPUT"
           echo "changed paths take the $kind path (${line#*: })"
-      # The path gate (factory/ci/path_gate.py, D1214-12a6, ADR-037 amendment of 2026-12-15): on a full-path pull
-      # request, the deploy and layout unit job kinds none of whose declared inputs changed, and the ruling-enforcer
-      # test files among them, which run anyway. Its verdict per kind goes to the log and the job summary. The outputs
-      # are written only after the whole step passed: a failure leaves them empty, and every job runs.
-      - name: Path gate
-        id: gate
+      # The narrow plan (factory/ci/select_checks.py, rerail W2b): on a full-path pull request whose changed files are all
+      # edits (status M; an added, deleted, type-changed, renamed or copied path runs everything), the checks they can
+      # break. The outputs are written only after the whole step passed: a
+      # failure, or a path no kind narrows, leaves them empty, and every job runs on three shards.
+      - name: Which checks
+        id: select
         if: github.event_name == 'pull_request' && steps.kind.outputs.kind == 'full'
         continue-on-error: true
         run: |
           set -euo pipefail
-          git diff -z --no-renames --name-only HEAD^1 HEAD > "$RUNNER_TEMP/changed-paths"
-          python3 factory/ci/path_gate.py -z --event "$GITHUB_EVENT_NAME" --github-output "$RUNNER_TEMP/gate.out" \
-            --summary "$GITHUB_STEP_SUMMARY" < "$RUNNER_TEMP/changed-paths"
-          cat "$RUNNER_TEMP/gate.out" >> "$GITHUB_OUTPUT"
+          git diff -z --name-status HEAD^1 HEAD > "$RUNNER_TEMP/changed-paths"
+          python3 factory/ci/select_checks.py -z --name-status --ci --github-output "$RUNNER_TEMP/select.out" \
+            < "$RUNNER_TEMP/changed-paths" > "$RUNNER_TEMP/selected"
+          [ -s "$RUNNER_TEMP/selected" ]
+          cat "$RUNNER_TEMP/select.out" >> "$GITHUB_OUTPUT"
+          grep '^shards=' "$RUNNER_TEMP/select.out"
+          { echo "### Selected checks ($(wc -l < "$RUNNER_TEMP/selected") names)"; echo; sed 's/^/- /' "$RUNNER_TEMP/selected"; } >> "$GITHUB_STEP_SUMMARY"
       # A pull request's unit tests run in a shuffled order (factory/ci/unit_order.py, CHECK_TEST_SEED), so a test that
       # passes only after another shows up in normal runs. One seed for the run: a re-run of a failed shard keeps it,
       # and a failed job's log has the replay line.
@@ -128,16 +137,6 @@ jobs:
           seed=$(( (RANDOM << 15) | RANDOM ))
           echo "seed=$seed" >> "$GITHUB_OUTPUT"
           echo "unit tests in the order of seed $seed: check.sh with CHECK_TEST_SEED=$seed replays it" | tee -a "$GITHUB_STEP_SUMMARY"
-      # Each shard's label for its job name (factory/ci/shards.py labels: the groups of jobs it runs, from the measured
-      # seconds). The label only names the job: without one (a failed step) the shards keep the plain names.
-      - name: Shard labels
-        id: labels
-        continue-on-error: true
-        run: |
-          set -euo pipefail
-          shards="$(python3 factory/ci/shards.py labels 3)"
-          echo "shards=$shards" >> "$GITHUB_OUTPUT"
-          echo "shard labels: $shards"
       # Whether the schematic cache's exact key exists, looked up without a download: schematic-warm runs on the full
       # path only when it does not, whatever made it miss (the plugin, the builders or their data changed, the
       # runner's Python moved, or GitHub evicted the cache). The setup comes after the steps above, so they keep the
@@ -369,63 +368,18 @@ jobs:
           set -euo pipefail
           v="$(python3 -c 'import sys; sys.path.insert(0, "factory/audit"); from pathlib import Path; import check_mypy; print(check_mypy.pinned_version(Path(".")))')"
           pip install "mypy==$v"
-  # The shard weights (factory/ci/shard_weights.tsv) against the last five passed main runs that ran the shards: a
-  # table older than 30 days, or a job off by more than half (and 10 s), is a warning on a push run, never a red run
-  # (`shards.py stale`; nightly.yml ran it until ci-trim L4a). A job of its own beside the others, outside `check`'s
-  # needs, so its log downloads (about 11 s) delay no other job. The five logs download side by side.
-  shard-weights:
-    if: github.event_name == 'push'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    continue-on-error: true
-    steps:
-      # why: shards.py is a stdlib script on the runner's own python3, and it reads factory/ci alone
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          filter: blob:none
-          sparse-checkout: factory/ci
-      - name: Shard weights current
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          logs="$RUNNER_TEMP/weights-logs"
-          mkdir -p "$logs"
-          ids="$(gh run list -R "$GITHUB_REPOSITORY" --workflow check.yml --branch main --event push --status success \
-            -L 30 --json databaseId --jq '.[].databaseId')"
-          : > "$logs/ids"
-          for id in $ids; do
-            n="$(gh run view "$id" -R "$GITHUB_REPOSITORY" --json jobs \
-              --jq '[.jobs[] | select(.name | startswith("check shard")) | select(.conclusion == "success")] | length')" || continue
-            [ "$n" = 3 ] || continue
-            echo "$id" >> "$logs/ids"
-            [ "$(wc -l < "$logs/ids")" -lt 5 ] || break
-          done
-          while read -r id; do gh run view "$id" -R "$GITHUB_REPOSITORY" --log > "$logs/$id.log" & done < "$logs/ids"
-          wait
-          find "$logs" -name '*.log' -size 0 -delete
-          if ! ls "$logs"/*.log > /dev/null 2>&1; then
-            echo "::warning::no main run log with three passed shards; shard weights not checked"
-            exit 0
-          fi
-          if ! python3 factory/ci/shards.py stale "$logs"/*.log | tee "$logs/stale.txt"; then
-            while IFS= read -r line; do echo "::warning title=shard weights stale::$line"; done < "$logs/stale.txt"
-            echo "regenerate: gh run view <id> --log > <id>.log for five passed main runs with shards, then python3 factory/ci/shards.py weights <logs> > factory/ci/shard_weights.tsv" >> "$GITHUB_STEP_SUMMARY"
-          fi
   shard:
-    # "check shard <i>/3", then ": <label>" when plan gave one; tools/hosts/deploy/ci_pass.py matches the prefix
-    name: "${{ matrix.label && format('check shard {0}/3: {1}', matrix.shard, matrix.label) || format('check shard {0}/3', matrix.shard) }}"
+    # "check shard <i>/<n>", n the plan's shard count; tools/hosts/deploy/ci_pass.py matches the prefix
+    name: "check shard ${{ matrix.shard }}/${{ needs.plan.outputs.shards || 3 }}"
     # after schematic-warm, and also when it was skipped or failed (!cancelled()); a cancelled run (a failed guard)
     # starts no shard
     needs: [plan, schematic-warm]
     if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.kind == 'full' }}
     runs-on: ubuntu-latest
     strategy:
-      fail-fast: false        # each shard reports all its jobs; `check` fails unless all three passed
+      fail-fast: false        # each shard reports all its jobs; `check` fails unless every planned shard passed
       matrix:
-        shard: [1, 2, 3]
-        # {shard, label} entries add a label to their shard; an empty list (no labels) leaves the three shards plain
-        include: ${{ fromJSON(needs.plan.outputs.shards || '[]') }}
+        shard: ${{ fromJSON(needs.plan.outputs.matrix || '[1,2,3]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -516,26 +470,28 @@ jobs:
           grep -E '^== |: (ok|FAILED)' /tmp/warm.log || true
           echo "cache warmed in $((SECONDS - start)) s: $(find .cache/hart/schematic -name '*.pickle' | wc -l) entries"
       # Every queued job of this shard runs (no state from another run). CHECK_RESULTS_TO: each job's result (passed
-      # or failed), which `check` joins to show every job ran on exactly one shard. Each shard writes its own job
-      # table to the run page.
+      # or failed), and CHECK_PLANNED_TO the names it kept, which `check` joins to show every planned job ran on
+      # exactly one shard. Each shard writes its own job table to the run page. CHECK_PLAN_ONLY is check.sh's CHECK_ONLY
+      # from the plan job, empty on the full path (a CHECK_ONLY here would be a partial run to ci_pass.py).
       - id: checks
         run: ./factory/check.sh
         env:
-          CHECK_SHARD: ${{ matrix.shard }}/3
+          CHECK_SHARD: ${{ matrix.shard }}/${{ needs.plan.outputs.shards || 3 }}
           CHECK_BASE: HEAD^1
           SCHEMATIC_REQUIRED: "1"
           CHECK_RESULTS_TO: ${{ runner.temp }}/check-results.tsv
+          CHECK_PLANNED_TO: ${{ runner.temp }}/check-planned.txt
           CHECK_GUARDS: elsewhere     # the guards job ran them
-          CHECK_SHARD_LABEL: ${{ matrix.label }}   # shards.py pick warns when the queue's split gives another label
-          CHECK_GATE_SKIP: ${{ needs.plan.outputs.gate_skip }}   # empty but on a gated pull request: every job runs
-          CHECK_GATE_KEEP: ${{ needs.plan.outputs.gate_keep }}
+          CHECK_PLAN_ONLY: ${{ needs.plan.outputs.only }}   # empty but on a narrowed pull request: every job runs
           CHECK_TEST_SEED: ${{ needs.plan.outputs.test_seed }}   # a pull request's shuffled order; empty on a push
       # after a failed check.sh too, not when check.sh never ran
       - if: ${{ !cancelled() && (steps.checks.conclusion == 'success' || steps.checks.conclusion == 'failure') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: check-results-${{ matrix.shard }}
-          path: ${{ runner.temp }}/check-results.tsv
+          path: |
+            ${{ runner.temp }}/check-results.tsv
+            ${{ runner.temp }}/check-planned.txt
           retention-days: 3
           overwrite: true       # a re-run of the job uploads it again
           if-no-files-found: error
@@ -593,7 +549,7 @@ jobs:
     env:
       KIND: ${{ needs.plan.outputs.kind }}
     steps:
-      # why: the job runs three stdlib scripts of factory/ci (shards.py, green_tree.py, ci_wall.py) on the runner's own
+      # why: the job runs two stdlib scripts of factory/ci (shards.py, green_tree.py) on the runner's own
       # python3, so it checks out that folder alone, with no file contents outside it (5-7 s for the whole checkout),
       # and sets up no Python; green_tree.py reads the trees of HEAD and HEAD^1, which the two commits hold
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -602,7 +558,7 @@ jobs:
           filter: blob:none
           sparse-checkout: factory/ci
       # The full path: the shards' job results as one list, every job once (factory/ci/shards.py merge-results refuses a
-      # missing shard and a job on two).
+      # missing shard, a job on two, a planned job with no result and a result nobody planned).
       # not after a cancelled shard (a failed guard cancels the run): no shard left results to merge
       - if: ${{ !cancelled() && env.KIND == 'full' && needs.shard.result != 'cancelled' }}
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -612,10 +568,17 @@ jobs:
       - name: The shards' job results
         id: results
         if: ${{ !cancelled() && env.KIND == 'full' && needs.shard.result != 'cancelled' }}
+        env:
+          SHARD_COUNT: ${{ needs.plan.outputs.shards || 3 }}
+          SELECTED: ${{ needs.plan.outputs.names }}
         run: |
           d="$RUNNER_TEMP/shard-results"
-          python3 factory/ci/shards.py merge-results "$RUNNER_TEMP/check-results.tsv" \
-            "$d/check-results-1/check-results.tsv" "$d/check-results-2/check-results.tsv" "$d/check-results-3/check-results.tsv"
+          results=() planned=() selected=()
+          [ -z "$SELECTED" ] || { printf "%s" "$SELECTED" | tr "\t" "\n" > "$RUNNER_TEMP/selected.txt"; selected=(--selected "$RUNNER_TEMP/selected.txt"); }
+          for i in $(seq 1 "$SHARD_COUNT"); do
+            results+=("$d/check-results-$i/check-results.tsv") planned+=("$d/check-results-$i/check-planned.txt")
+          done
+          python3 factory/ci/shards.py merge-results "$RUNNER_TEMP/check-results.tsv" "${selected[@]}" --planned "${planned[@]}" -- "${results[@]}"
       - name: The guards and every shard passed
         if: always()
         env:
@@ -623,6 +586,7 @@ jobs:
           SHARDS: ${{ needs.shard.result }}
           DOCS_LIGHT: ${{ needs.docs-light.result }}
           GUARDS: ${{ needs.guards.result }}
+          SHARD_COUNT: ${{ needs.plan.outputs.shards || 3 }}
         run: |
           if [ "$KIND" = passed ]; then
             echo "the passed path: run ${{ needs.plan.outputs.green_run }} passed this tree on this base; plan $PLAN"
@@ -634,22 +598,23 @@ jobs:
             exit 1
           fi
           case "$KIND:$PLAN:$SHARDS:$DOCS_LIGHT" in
-            full:success:success:skipped) echo "the full path: all three shards passed" ;;
+            full:success:success:skipped) echo "the full path: all $SHARD_COUNT planned shard(s) passed" ;;
             docs:success:skipped:success) echo "the $KIND path: no shard needed, the docs-light job passed" ;;
             *) echo "::error::not a pass: path '$KIND', plan $PLAN, shards $SHARDS, docs-light $DOCS_LIGHT"; exit 1 ;;
           esac
       # The green record (factory/ci/green_tree.py record): this tree passed on this base, and on which path. A push of
       # the same tree on the same base reads it and runs no checks. After the verdict step, so a red or cancelled run
-      # never records; a run on the passed path, a fork's run and a full run the path gate cut (gated) record nothing:
-      # main's push run is the net behind a gated pull request run (D1222-f722).
+      # never records; a run on the passed path, a fork's run and a narrowed run (one shard of selected jobs) record
+      # nothing: main's push run is the net behind a narrowed pull request run (D1222-f722).
       - name: Record this tree as passed
         id: green
-        if: success() && env.KIND != 'passed' && (env.KIND != 'full' || needs.plan.outputs.gate_skip == '') && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
+        if: success() && env.KIND != 'passed' && (env.KIND != 'full' || needs.plan.outputs.only == '') && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
         env:
-          GATE_SKIP: ${{ needs.plan.outputs.gate_skip }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
-          python3 factory/ci/green_tree.py record --kind "$KIND" --skip "$GATE_SKIP" --run-id "$GITHUB_RUN_ID" \
-            --event "$GITHUB_EVENT_NAME" --out "$RUNNER_TEMP/green-tree.json" --github-output "$GITHUB_OUTPUT"
+          python3 factory/ci/green_tree.py record --kind "$KIND" --run-id "$GITHUB_RUN_ID" \
+            --event "$GITHUB_EVENT_NAME" --run-attempt "$GITHUB_RUN_ATTEMPT" --pr-number "${PR_NUMBER:-0}" \
+            --out "$RUNNER_TEMP/green-tree.json" --github-output "$GITHUB_OUTPUT"
       - if: steps.green.outcome == 'success'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -657,14 +622,6 @@ jobs:
           path: ${{ runner.temp }}/green-tree.json
           retention-days: 7
           overwrite: true
-      # Build-times recorder (lane H2 of wiki/projects/test-cleanup.md): the run's wall from its creation, the slowest
-      # shard and the queue wait, one line in this step's summary. It never fails the job.
-      - name: Build-times line
-        if: always()
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: python3 factory/ci/ci_wall.py
 
   # Turns on auto-merge for Dependabot PRs that are minor or patch updates; the merge happens once `check` passes.
   # Major updates are left for a reviewed PR each. This job never checks out or runs PR code. It was its own workflow

@@ -1,11 +1,9 @@
-#!/usr/bin/env hart-python
 # why: lane L3 of archive/history/wiki/projects/budget-controls.md
 from __future__ import annotations
 
 import json
 import math
 import os
-import sys
 from datetime import datetime, timedelta
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -80,35 +78,25 @@ def usage_line(saved: dict[str, Any], now: datetime) -> str:
     try:
         now_ts = now.timestamp()
         shown = [w for w in (five, week) if w]
-        seen = min(w["observed_at"] for w in shown)
-        # why: a kept window can be days old; each is stale on its own age or a passed reset
-        old = {id(w) for w in shown if now_ts - w["observed_at"] > STALE.total_seconds() or w["resets_at"] <= now_ts}
+        # why: a kept window can be days old; each is stale on its own age. A window past its reset says nothing about
+        # why: the current one, so it shows no percent and neither ages the line nor marks it, unless none is left
+        live = [w for w in shown if w["resets_at"] > now_ts]
+        old = {id(w) for w in live if now_ts - w["observed_at"] > STALE.total_seconds()}
         parts = []
         for label, w, fmt in (("5h", five, "%H:%M"), ("week", week, "%a %H:%M")):
-            if w:
+            if w and w not in live:
+                parts.append(f"{label}: reset since the last reading")
+            elif w:
                 reset = datetime.fromtimestamp(w["resets_at"], now.tzinfo).strftime(fmt)
                 parts.append(f"{label} {w['percent']:g}% (resets {reset}){' STALE' if id(w) in old else ''}")
-        age = now_ts - seen
-        parts.append(f"seen {ago(age)} ago")
+        seen = week if week in live else max(live or shown, key=lambda w: w["observed_at"])
+        parts.append(f"seen {ago(now_ts - seen['observed_at'])} ago")
         if week and week["resets_at"] > now_ts:
             line, used = pace(week["resets_at"], now), week["percent"]
             over = f"OVER the line by {used - line:.1f} points" if used > line else f"under by {line - used:.1f} points"
             parts.append(f"pace: 12%/day line = {line:.1f}% by now, week {over}")
-        if old:
+        if old or not live:
             parts.append("STALE (a window older than 30 min; the next session refresh updates it)")
     except (KeyError, TypeError, ValueError, OverflowError, OSError):
         return "plan: stale, the usage file is unreadable; it is rewritten at the next statusline refresh"
     return "plan: " + " · ".join(parts)
-
-
-def main() -> int:
-    saved = load(usage_path())
-    if not saved:
-        print("plan: stale, no session has reported yet (the statusline writes it on each refresh)")
-        return 0
-    print(usage_line(saved, datetime.now().astimezone()))
-    return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())

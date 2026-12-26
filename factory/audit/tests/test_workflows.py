@@ -63,14 +63,18 @@ class Lane(unittest.TestCase):
     LANE = {"id": "P-L99", "title": "t", "brief": "Do it.", "agentType": "tool-fixer"}
 
     def built(self, files: list[str]) -> dict:
-        return {"pr": 5, "head": "a" * 40, "files": files, "summary": "s", "left": ""}
+        risky = any(not f.endswith(".md") for f in files)
+        return {"pr": 5, "head": "a" * 40, "files": files, "risky": risky, "summary": "s", "left": ""}
 
     def test_a_low_risk_lane_gets_a_low_review_and_nits_are_dropped(self) -> None:
         out = self.run_flow(
             "lane",
             {
                 "build": self.built(["wiki/projects/x.md"]),
-                "review": {"findings": [{"file": "a", "severity": "nit", "summary": "n", "scenario": "s"}]},
+                "review": {
+                    "findings": [{"file": "a", "severity": "nit", "summary": "n", "scenario": "s"}],
+                    "head": "a" * 40,
+                },
             },
             {"project": "wiki/projects/x.md", "lanes": [self.LANE]},
         )
@@ -173,7 +177,16 @@ class Lane(unittest.TestCase):
         first = build["prompt"].splitlines()[0]
         self.assertTrue(first.startswith("Before anything else, in the folder you start in, run make note PROJECT=x"))
         self.assertIn(f"LANE={self.LANE['id']} ETA=+50m", first)
+        self.assertIn(f"Then run make job-start PROJECT=x LANE={self.LANE['id']} WHAT=", first)
         self.assertEqual(build["prompt"].count('TEXT="build started"'), 1, "one note, not a second in the standing")
+
+    def test_an_odd_project_or_lane_name_stops_the_workflow_before_any_agent(self) -> None:
+        for project, lane in (("x$(id)&y", "P-L99"), ("wiki/projects/x.md", "P-L99;id"), ("x", "")):
+            with (
+                self.subTest(project=project, lane=lane),
+                self.assertRaisesRegex(AssertionError, "only letters, digits"),
+            ):
+                self.run_flow("lane", {}, {"project": project, "lanes": [{**self.LANE, "id": lane}]})
 
     def test_a_lane_with_no_description_is_not_built(self) -> None:
         lane = {**self.LANE, "title": "", "brief": "  "}
@@ -319,7 +332,7 @@ class Lane(unittest.TestCase):
             "lane",
             {
                 "build": self.built(["wiki/x.md"]),
-                "review": {"findings": [finding]},
+                "review": {"findings": [finding], "head": "a" * 40},
                 "verify": {"verdict": "CONFIRMED", "evidence": "x.md:3"},
                 "fix": {**self.built(["wiki/x.md"]), "head": self.NEW},
             },

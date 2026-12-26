@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import csv
 import importlib.util
 import io
 import json
@@ -29,13 +30,19 @@ GH_FAKE = (
     f"#!{sys.executable}\nimport json, os, sys\n"
     "calls = open(os.environ['GH_CALLS'], 'a')\ncalls.write(json.dumps(sys.argv[1:]) + '\\n')\n"
     "key = sys.argv[1] + ' ' + (sys.argv[2] if sys.argv[1] != 'api' or sys.argv[2] == 'graphql' else 'repos')\n"
-    "print(json.load(open(os.environ['GH_FAKE'])).get(key, ''))\n"
+    "said = json.load(open(os.environ['GH_FAKE'])).get(key, '')\n"
+    "if key != 'api repos':\n    sys.exit(print(said))\n"
+    "sys.argv[-1] == '.[]' or sys.exit('this fake knows only the filter .[]')\n"
+    "for record in json.loads(said):\n    print(json.dumps(record))\n"
 )
+HOOK = ".claude/hooks/x_guard.py"
+HOOK_TEXT = "".join(f"line {n}\n" for n in range(20))
+PULL = "refs/pull/5/head"
 SHA = "a" * 40
 PR = {
     "number": 5, "title": "t", "state": "OPEN", "baseRefName": "main", "headRefOid": SHA, "isDraft": False,
     "body": "", "mergeable": "MERGEABLE", "mergeStateStatus": "CLEAN", "statusCheckRollup": [], "labels": [],
-    "author": {"login": "me"}, "autoMergeRequest": {"mergeMethod": "MERGE"},
+    "author": {"login": "me"}, "autoMergeRequest": {"mergeMethod": "MERGE"}, "changedFiles": 0,
 }  # fmt: skip
 GREEN = [{"name": "check", "status": "COMPLETED", "conclusion": "SUCCESS", "completedAt": "1"}]
 RED = [{"databaseId": 9, "status": "completed", "conclusion": "failure", "url": "u", "headSha": SHA}]
@@ -43,6 +50,11 @@ RED = [{"databaseId": 9, "status": "completed", "conclusion": "failure", "url": 
 
 def git(cwd: Path, *args: str) -> str:
     return subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, check=True).stdout.strip()
+
+
+def raw(name: str, old: str = "") -> dict:
+    record = {"sha": SHA, "filename": name, "status": "modified", "changes": 2, "patch": "@@ -1 +1 @@\n-a\n+b"}
+    return {**record, "status": "renamed", "previous_filename": old} if old else record
 
 
 class LandCase(unittest.TestCase):
@@ -58,6 +70,8 @@ class LandCase(unittest.TestCase):
         (self.main / "factory/agent").mkdir(parents=True)
         (self.main / "factory/ci").mkdir(parents=True)
         (self.main / "factory/ci/risky_paths.csv").write_text("prefix,why\n.claude/hooks/,hooks\n")
+        (self.main / HOOK).parent.mkdir(parents=True)
+        (self.main / HOOK).write_text(HOOK_TEXT)
         (self.main / "www/scripts").mkdir(parents=True)
         (self.main / "www/scripts/deploy_hartrailroad.sh").write_text("exit ${DEPLOY_EXIT:-0}\n")
         (self.main / "a.txt").write_text("one\n")
@@ -75,7 +89,7 @@ class LandCase(unittest.TestCase):
         env = {
             "PATH": f"{shim}:{os.environ['PATH']}", "GH_FAKE": str(self.fake), "GH_CALLS": str(self.calls),
             "HART_LAND_LOGS": str(root / "land"), "HART_DEPLOY_STATE": str(root / "deploy"),
-            "HART_EVENTS_DIR": "off", "HART_STEP_TIMINGS_LOG": "", "HART_JOBS_FILE": str(root / "jobs.tsv"),
+            "HART_EVENTS_DIR": "off", "HART_STEP_TIMINGS_LOG": "", "HART_JOBS_DIR": str(root / "jobs"),
         }  # fmt: skip
         patch = unittest.mock.patch.dict(os.environ, env)
         patch.start()
@@ -93,7 +107,7 @@ class LandCase(unittest.TestCase):
                 "pr view": json.dumps(pr if pr is not None else json.loads(self.fake.read_text())["pr view"]),
                 "run list": json.dumps([]),
                 "api graphql": json.dumps([{"number": 5, "author": {"login": "me"}, "commits": {"nodes": []}}]),
-                "api repos": "",
+                "api repos": "[]",
             }
             if not self.fake.exists()
             else json.loads(self.fake.read_text())
@@ -105,6 +119,34 @@ class LandCase(unittest.TestCase):
 
     def pr(self, **fields: object) -> None:
         self.set(pr={**PR, **fields})
+
+    def changes(self, *files: str | dict, **fields: object) -> None:
+        records = [raw(f) if isinstance(f, str) else f for f in files]
+        self.pr(**{"changedFiles": len(records), **fields})
+        self.set(api_repos=records)
+
+    def elsewhere(self, ref: str, name: str, text: str | None, merge: str = "") -> str:
+        other = self.root / "other"
+        if not other.exists():
+            git(self.root, "clone", "-q", str(self.root / "origin.git"), str(other))
+            for k, v in (("user.email", "t@example.com"), ("user.name", "t")):
+                git(other, "config", k, v)
+        there = git(other, "ls-remote", "origin", ref)
+        git(other, "fetch", "-q", "origin", ref if there else "refs/heads/main")
+        git(other, "checkout", "-q", "--detach", "FETCH_HEAD")
+        if merge:
+            git(other, "fetch", "-q", "origin", merge)
+            merge_main = ["git", "merge", "-q", "--no-commit", "-X", "ours", "FETCH_HEAD"]
+            subprocess.run(merge_main, cwd=other, capture_output=True)
+        if text is None:
+            (other / name).unlink()
+        elif name:
+            (other / name).parent.mkdir(parents=True, exist_ok=True)
+            (other / name).write_text(text)
+        git(other, "add", "-A")
+        git(other, "commit", "-qm", "work elsewhere")
+        git(other, "push", "-q", "origin", f"HEAD:{ref}")
+        return git(other, "rev-parse", "HEAD")
 
     def merged(self) -> list[list[str]]:
         return [c for c in map(json.loads, self.calls.read_text().splitlines()) if c[:2] == ["pr", "merge"]]
@@ -168,12 +210,168 @@ class LandCase(unittest.TestCase):
         self.assertEqual(len(self.merged()), 1)
         self.assertIn('["pr", "ready", "5"]', self.calls.read_text())
 
-    def test_risky_path_without_a_reviewed_line_warns_and_still_arms(self) -> None:
-        self.set(api_repos=".claude/hooks/x_guard.py")
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out):
+    def lands(self, *files: str | dict, **fields: object) -> None:
+        self.calls.write_text("")
+        self.changes(*files, **fields)
+        with contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(MERGE.land(self.main, 5), 0)
-        self.assertIn("WARNING: risky path", out.getvalue())
+        self.assertEqual(len(self.merged()), 1)
+        self.calls.write_text("")
+
+    def refused(self, *files: str | dict, text: str, **fields: object) -> None:
+        self.changes(*files, **fields)
+        self.fails(MERGE.land, 5, text=text)
+
+    def test_risky_path_without_a_high_review_line_is_refused(self) -> None:
+        head = self.elsewhere(PULL, HOOK, "new\n")
+        moved = (raw("factory/x_guard.py", old=HOOK), "www/a.html")
+        self.refused(*moved, text=f"risky path(s) {HOOK} and its description has no review line")
+        for body in (
+            f"Reviewed: low review in the lane workflow at {head}, 0 finding(s)", f"Reviewed: high {head}",
+            f"Reviewed: high {head}, no findings", f"Reviewed: 3 findings, high {head}",
+            f"Not Reviewed: high {head}, 3 findings", f"Reviewed: high {head}\n3 findings",
+        ):  # fmt: skip
+            with self.subTest(body=body):
+                self.refused(*moved, body=body, headRefOid=head, text=MERGE.REVIEWED_EXAMPLE.format(head[:12]))
+
+    def test_risky_path_with_a_high_review_line_lands(self) -> None:
+        head = self.elsewhere(PULL, HOOK, "new\n")
+        lane = f"Reviewed: high review in the lane workflow at {head}, 0 finding(s): 0 confirmed"
+        for line in (MERGE.REVIEWED_EXAMPLE.format(head[:12]), lane):
+            with self.subTest(line=line):
+                self.lands(HOOK, headRefOid=head, body=f"Lane: W1c of rerail\r\n\r\n{line}\r\n")
+
+    def test_a_risky_change_after_the_reviewed_commit_is_refused_until_the_line_names_it(self) -> None:
+        first = self.elsewhere(PULL, HOOK, "if a:\n    b()\nc()\n")
+        old, late = MERGE.REVIEWED_EXAMPLE.format(first), f"changed after the reviewed commit {first}"
+        self.lands(HOOK, "a.txt", body=old, headRefOid=self.elsewhere(PULL, "a.txt", "not risky\n"))
+        head = self.elsewhere(PULL, HOOK, "if a:\n    b()\n    c()\n")
+        self.refused(HOOK, body=old, headRefOid=head, text=f"{HOOK} {late}")
+        self.lands(HOOK, body=f"{old}\n\n{MERGE.REVIEWED_EXAMPLE.format(head)}", headRefOid=head)
+        added = self.elsewhere(PULL, ".claude/hooks/new.py", "new\n")
+        text = f".claude/hooks/new.py changed after the reviewed commit {head}"
+        self.refused(HOOK, body=MERGE.REVIEWED_EXAMPLE.format(head), headRefOid=added, text=text)
+
+    def test_a_merge_of_main_alone_keeps_the_review_and_a_conflict_settled_by_hand_does_not(self) -> None:
+        reviewed = self.elsewhere(PULL, HOOK, HOOK_TEXT.replace("line 0\n", "ours\n"))
+        body = MERGE.REVIEWED_EXAMPLE.format(reviewed)
+        self.elsewhere("refs/heads/main", HOOK, HOOK_TEXT.replace("line 19\n", "main's\n"))
+        self.elsewhere("refs/heads/main", ".claude/hooks/other.py", "main's\n")
+        head = self.elsewhere(PULL, "", "", merge="refs/heads/main")
+        self.assertIn("main's", git(self.root / "other", "show", f"{head}:{HOOK}"))
+        self.lands(HOOK, body=body, headRefOid=head)
+        self.elsewhere("refs/heads/main", HOOK, HOOK_TEXT.replace("line 0\n", "theirs\n"))
+        head = self.elsewhere(PULL, HOOK, HOOK_TEXT.replace("line 0\n", "both\n"), merge="refs/heads/main")
+        self.refused(HOOK, body=body, headRefOid=head, text=f"changed after the reviewed commit {reviewed}")
+
+    def test_a_hook_deleted_on_main_and_kept_by_hand_is_refused(self) -> None:
+        kept = HOOK_TEXT.replace("line 0\n", "ours\n")
+        body = MERGE.REVIEWED_EXAMPLE.format(self.elsewhere(PULL, HOOK, kept))
+        self.elsewhere("refs/heads/main", HOOK, None)
+        head = self.elsewhere(PULL, HOOK, kept, merge="refs/heads/main")
+        self.refused(HOOK, body=body, headRefOid=head, text=f"{HOOK} changed after the reviewed commit")
+
+    def test_a_conflict_on_a_path_that_is_not_risky_keeps_the_review(self) -> None:
+        self.elsewhere(PULL, HOOK, "new\n")
+        body = MERGE.REVIEWED_EXAMPLE.format(self.elsewhere(PULL, "a.txt", "ours\n"))
+        self.elsewhere("refs/heads/main", "a.txt", None)
+        head = self.elsewhere(PULL, "a.txt", "ours\n", merge="refs/heads/main")
+        self.lands(HOOK, "a.txt", body=body, headRefOid=head)
+
+    def test_a_review_line_that_names_no_single_commit_is_refused(self) -> None:
+        head = self.elsewhere(PULL, HOOK, "new\n")
+        for named, text in (("no commit", "names 0 commits"), (f"{SHA}, {head}", "names 2 commits"), (SHA, "not a commit")):  # fmt: skip
+            with self.subTest(named=named):
+                self.refused(HOOK, body=MERGE.REVIEWED_EXAMPLE.format(named), headRefOid=head, text=text)
+
+    def test_a_review_line_in_a_comment_a_code_block_or_a_quote_does_not_count(self) -> None:
+        head = self.elsewhere(PULL, HOOK, "new\n")
+        line = MERGE.REVIEWED_EXAMPLE.format(head)
+        for body in (
+            f"<!--\n{line}\n-->", f"<!-- open\n{line}", f"```\n{line}\n```", f"~~~~ text\n~~~\n{line}\n~~~~",
+            f"````\n```\n{line}\n````", f"```\n{line}", f"- ```\n  {line}\n  ```", f"    {line}", f"\t{line}",
+            f"<pre>\n{line}\n</pre>", f"> {line}", f"> said\n{line}",
+        ):  # fmt: skip
+            with self.subTest(body=body):
+                self.refused(HOOK, body=body, headRefOid=head, text="its description has no review line")
+        around = f"<!-- a -->\n```\ncode\n```\n> said\n\n{line}\n<!-- b -->"
+        self.lands(HOOK, body=around, headRefOid=head)
+
+    def test_markdown_and_dependabot_outside_github_need_no_review_line(self) -> None:
+        (self.main / MERGE.RISKY_CSV).write_text("prefix,why\n.claude/hooks/,hooks\n.github/workflows/,ci\n")
+        git(self.main, "commit", "-qam", "list")
+        git(self.main, "push", "-q", "origin", "HEAD:main")
+        self.lands(".claude/hooks/a b.md")
+        self.lands(".claude/hooks/x.py", author={"login": "app/dependabot"})
+        bot = {"login": "app/dependabot"}
+        self.refused(".github/workflows/check.yml", author=bot, text="risky path(s) .github/workflows/check.yml")
+
+    def test_an_incomplete_file_list_from_github_is_refused(self) -> None:
+        moved = raw("www/b.html", old="www/a.html")
+        self.lands(moved)
+        self.refused(moved, changedFiles=2, text="GitHub listed 1 of the 2 files")
+        for total in (None, "1", True):
+            with self.subTest(total=total):
+                self.refused(moved, changedFiles=total, text="GitHub gave no file count")
+        self.refused(moved, changedFiles=3001, text="split the PR")
+        self.refused({"message": "Not Found"}, text="cannot be read from GitHub")
+
+    def test_the_risky_list_is_the_one_on_origins_main(self) -> None:
+        listed = self.main / MERGE.RISKY_CSV
+        listed.write_text("prefix,why\nother/,x\n")
+        git(self.main, "commit", "-qam", "a list without the hooks")
+        git(self.main, "branch", "origin/main")
+        self.refused(HOOK, text="risky path(s)")
+
+    def test_a_row_added_to_main_since_the_last_fetch_counts(self) -> None:
+        for prefix, call in (("b/", lambda: self.fails(MERGE.land, 5, text="risky path(s) b/x.py")),
+                             ("c/", lambda: self.assertEqual("risky: true c/x.py\n", self.risky()))):  # fmt: skip
+            self.elsewhere("refs/heads/main", MERGE.RISKY_CSV, f"prefix,why\n{prefix},new\n")
+            self.changes(f"{prefix}x.py")
+            call()
+
+    def test_a_broken_risky_list_is_refused(self) -> None:
+        hooks = ".claude/hooks/,hooks\n"
+        for text in (
+            "", "prefix,why\n", hooks, f'prefix,why\nb/,"open\n{hooks}', f'prefix,why\n"b/,x\n{hooks}c/",y\n',
+            f"prefix,why\nb/\n{hooks}", f"prefix,why\nb/,\n{hooks}", f"prefix,why\n,x\n{hooks}",
+            f"prefix,why\nb/,x,y\n{hooks}", f"prefix,why\n\n{hooks}",
+        ):  # fmt: skip
+            with self.subTest(text=text):
+                self.elsewhere("refs/heads/main", MERGE.RISKY_CSV, text)
+                self.refused("www/a.html", text="on origin/main cannot be read")
+        for path in ('.claude/hooks/"', "'.claude/hooks/'"):
+            with self.subTest(path=path):
+                self.elsewhere("refs/heads/main", MERGE.RISKY_CSV, f"prefix,why\nb/,x\n{path},hooks\n")
+                self.refused("www/a.html", text="line 3")
+        git(self.root / "other", "rm", "-q", MERGE.RISKY_CSV)
+        git(self.root / "other", "commit", "-qm", "gone")
+        git(self.root / "other", "push", "-q", "origin", "HEAD:main")
+        self.refused("www/a.html", text="on origin/main cannot be read")
+
+    def risky(self) -> str:
+        out = io.StringIO()
+        os.chdir(self.main)
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(SHIP.main(["risky", "--pr", "5"]), 0)
+        return out.getvalue()
+
+    def test_the_risky_command_prints_the_verdict_for_the_lane_workflow(self) -> None:
+        for name, said in ((HOOK, f"risky: true {HOOK}\n"), ("www/a.html", "risky: false\n")):
+            self.changes(name)
+            self.assertEqual(self.risky(), said)
+
+    def test_every_risky_prefix_matches_a_tracked_file(self) -> None:
+        root = hartlib.root.REPO_ROOT
+        with (root / MERGE.RISKY_CSV).open(encoding="utf-8", newline="") as f:
+            prefixes = [r["prefix"] for r in csv.DictReader(f)]
+        tracked = git(root, "ls-files").splitlines()
+        self.assertEqual([], [p for p in prefixes if not any(t.startswith(p) for t in tracked)])
+        pi_scripts = {
+            "jmri/layouts/hart/scripts/speedmatch/drop_job.sh", "jmri/scripts/pull_tables_pi.sh",
+            "ops/hart-ops/bin/pull_ops.sh", "ops/hart-ops/bin/pull_roster.sh",
+        }  # fmt: skip
+        self.assertLessEqual({MERGE.RISKY_CSV, *pi_scripts}, set(prefixes))
 
     def test_gh_never_merges_with_admin_or_squash_or_unmatched(self) -> None:
         for bad in (("--admin",), ("--squash",), ()):
@@ -231,7 +429,7 @@ class LandCase(unittest.TestCase):
 
     def test_site_deploy_failure_or_held_lock_keeps_the_change_pending(self) -> None:
         sha = self.land_a_change("www/x.html")
-        self.set(api_repos="www/x.html")
+        self.set(api_repos=[raw("www/x.html")])
         git(self.main, "fetch", "-q", "origin", "main")
         git(self.main, "merge", "-q", "--ff-only", "origin/main")
         with unittest.mock.patch.dict(os.environ, {"DEPLOY_EXIT": "3"}):

@@ -11,7 +11,7 @@ OLD = "a" * 40
 NEW = "b" * 40
 FILES = ["wiki/x.md"]
 FINDING = {"file": "wiki/x.md", "line": 2, "severity": "important", "summary": "bad", "scenario": "s"}
-FOUND = {"review": {"findings": [FINDING]}, "verify": {"verdict": "CONFIRMED", "evidence": "x.md:2"}}
+FOUND = {"review": {"findings": [FINDING], "head": "a" * 40}, "verify": {"verdict": "CONFIRMED", "evidence": "x.md:2"}}
 
 
 def pr(head: str, number: int = 7) -> dict:
@@ -40,6 +40,7 @@ class LaneTitle(unittest.TestCase):
             "branch": "agent/claude/u-7",
             "head": OLD,
             "files": FILES,
+            "risky": False,
             "brief": "Review it.",
             "agentType": "process-engineer",
         }

@@ -1,4 +1,4 @@
-# Milestones (owner D1214-7ad9, trial until the 12-24 review)
+# Milestones (owner D1214-7ad9)
 
 The context ladder (30%, 50%, 70%) is in [`ladder.md`](ladder.md), "Context". A milestone means all four hold:
 

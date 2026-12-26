@@ -27,7 +27,6 @@ Each role starts with `make tab TITLE="<role>"`, ReadNotifications and `make ori
 - A change to a guard, a hook that refuses, the landing code, `check.yml` or `wiki/rulings.toml` takes a test and a high review with a `Reviewed:` line.
 - Nothing here touches the layout, the Pi or the Windows box. Each section's MUST STAY list holds.
 - No test cut waves. A test leaves only with the code it tests.
-- A test file that leaves also loses its row in `factory/ci/shard_weights.tsv`, while that file exists.
 - Done means used: one real job went through it and it showed where the owner reads.
 - Every wave records before and after in [Before and after](#before-and-after).
 - A change the owner sees on the portal goes to him as a preview before it is live. No cut on the portal beyond what is decided.
@@ -73,47 +72,47 @@ Rows are in execution order.
 | W0a | The final plan and its lanes on this page | Done | #3244 | docs-keeper |
 | W0b | Department budgets dropped | Done | #3243 | lead |
 | W1a | Back to `make land` and `land-wait`, no alias; retired stubs, old aliases and dead landing code go | Done | #3246 | process-engineer |
-| W4a-fix | `ship.py`'s sweep rechecks before it removes, keeps earlier rescue refs, deletes only an unmoved branch (high review) | Running | #3248 | process-engineer |
-| W1b | Landing guard narrowed to commands that land; main-checkout edit block back; block log trimmed to 30 days (high review) | Running | #3257 | process-engineer |
-| W1c | Risky paths become a real gate on one short list (high review) | Running | #3255 | process-engineer |
+| W4a-fix | `ship.py`'s sweep rechecks before it removes, keeps earlier rescue refs, deletes only an unmoved branch (high review) | Done | #3248 | process-engineer |
+| W1b | Landing guard narrowed to commands that land; main-checkout edit block back; block log trimmed to 30 days (high review) | Done | #3257 | process-engineer |
+| W1c | Risky paths become a real gate on one short list (high review) | Done | #3255 | process-engineer |
 | W1d | The PR-owner stop reminder goes; the session-start list of unlanded PRs stays | Done | #3251 | Cloud Engineer 2 |
 | W1e | Every `make highball` and stale `make land` line reworded; merging.md describes what exists | Done | #3250 | Cloud Engineer 3 |
-| W2a | Tiny test files batched by folder; shard weights go | Running | #3253 | Cloud Engineer 1 |
-| W2b | Checks chosen by kind of change: the folder sets the base list, the declared reads add to it (high review) | Queued | | process-engineer |
+| W2a | Tiny test files batched by folder; shard weights go | Done | #3253, landed inside #3258 | Cloud Engineer 1 |
+| W2b | Checks chosen by kind of change: the folder sets the base list, the declared reads add to it (high review) | Running, the first two steps built | | Cloud Engineer 1 |
 | W2b-2 | Main accepts the PR's run for the same tree, after W2b (high review) | Queued | | process-engineer |
 | W2c | Four test groups, after W2b; kept only if the run is about 30 s shorter | Queued | | process-engineer |
-| W2d | Lint ratchet stops failing PRs; notice machinery, repeated CI steps and stale rows go | Running | #3258 | Cloud Engineer 1 |
+| W2d | Lint ratchet stops failing PRs; notice machinery, repeated CI steps and stale rows go | Done | #3258 | Cloud Engineer 1 |
 | W2e | ai-speak leaves the general briefs; named only for a new website page | Done | #3245 | tool-fixer |
 | W1f | The golden gate no longer reads the live build-times feed | Done | #3247 | process-engineer |
 | W2f | `make ready` drops the named tests and the portal build; it keeps the quick text checks and what needs the private plan (high review) | Queued | | process-engineer |
-| W3a | One record per job, written by the launch command | Queued | | process-engineer |
+| W3a | One record per job, written by the launch command | Running | #3274 | process-engineer |
 | W3b | The portal's lanes come from the record and GitHub; the old lane machinery goes, in four steps (the first after #3257, the rest once W3a has run a day) | Queued | | tool-fixer |
 | W3c | The five views show ETAs, states and who, and the portal gets a one-week count per guard rule (preview to the owner first) | Queued | | site-builder |
 | W3d | Dashboard and coordinate skills cut to what is true | Queued | | docs-keeper |
 | W3e | One set of portal pages, the set the owner reads; the second set goes (preview to the owner first) | Queued | | site-builder |
 | W4a | Parity check of the two worktree sweeps (read-only) | Done | | repo-auditor |
-| W4b-0 | `ship.py`'s sweep saves and removes a dirty merged worktree after 24 hours, and works under cron (high review; after W4a-fix) | Queued | | process-engineer |
+| W4b-0 | `ship.py`'s sweep saves and removes a dirty merged worktree after 24 hours, and works under cron (high review; after W4a-fix) | Running | | process-engineer |
 | W4b | The hourly job uses `ship.py`'s sweep; `worktrees.py` goes (after W4b-0) | Queued | | tool-fixer |
 | W4c | Claims and "Up for grabs" go; the deploy lock stays | Queued | | tool-fixer |
-| W4d | Hourly job split into named jobs; docs index, old notes and old rows trimmed | Queued | | tool-fixer |
+| W4d | Hourly job split into named jobs; docs index, old notes and old rows trimmed | Running, the trims done | #3275 | Windows Engineer, then tool-fixer |
 | W5a | Hand-off start and unread session records go; start block shortened | Queued | | tool-fixer |
-| W5b | The clear command caps the file a recap names | Queued | | process-engineer |
+| W5b | The clear command caps the file a recap names | Done | #3267 | Cloud Engineer 3 |
 | W5c | One command records a chat decision; one search; questions wait in the tray | Done | #3261 | Cloud Engineer 3 |
 | W5d | One short desk file, open orders only | Queued | | Dispatcher |
-| W6a | Withdrawn rulings to the archive; merge driver goes; rule page built from rulings.toml (high review) | Running, the archive part first | | Windows Engineer |
-| W6b | Stale text fixed; idle features' text and done pages go | Running, two parts landed; the ids in code and `www/` are left | #3256, #3260 | Cloud Engineer 2 |
-| W7a | Engineering page shows what is inside a landing, from GitHub's clock | Running, the feed first | | Cloud Engineer 2, then site-builder |
-| W7b | Hand-kept timing files and the per-test log go | Queued | | tool-fixer |
-| W8a | Report cards scored nightly by one script | Running, in two parts | | Windows Engineer |
+| W6a | Withdrawn rulings to the archive; merge driver goes; rule page built from rulings.toml (high review) | Running, the archive part done | #3266, #3277 | Windows Engineer |
+| W6b | Stale text fixed; idle features' text and done pages go | Running, three parts landed; ids in files that open PRs hold, and in two pages the owner reads, are left | #3256, #3260, #3270 | Cloud Engineers 2 and 3 |
+| W7a | Engineering page shows what is inside a landing, from GitHub's clock | Running, the feed is done, the page is left | #3265 | Cloud Engineer 2, then site-builder |
+| W7b | Hand-kept timing files and the per-test log go | Running, the per-test log gone; three held files are left | #3276 | Cloud Engineer 2 |
+| W8a | Report cards scored nightly by one script | Running, part 1 landed, part 2 in its fix round | #3269, #3278 | Windows Engineer |
 | W8b | The portal's report card views read the nightly results | Queued | | site-builder |
 | W8c | Report card pages rewritten short and archived | Queued | | docs-keeper |
-| W9a | `make capacity` prints one line per pool | Running, command line first | #3263 | Cloud Engineer 3 |
-| W9b | API hold from real spend; Grok meter fixed; Codex launch path | Queued | | tool-fixer |
-| W10a | Each section of the factory code read for what can be simpler or used twice (read-only) | Queued | | crew, Cloud Engineers |
+| W9a | `make capacity` prints one line per pool | Running, the command line is done, the portal is left | #3263 | Cloud Engineer 3 |
+| W9b | API hold from real spend; Grok meter fixed; Codex launch path | Running, the API hold done | #3273 | Cloud Engineer 2, then tool-fixer |
+| W10a | Each section of the factory code read for what can be simpler or used twice (read-only); every section is read again after wave 9 | Running, first reads of two sections | | crew, Cloud Engineers |
 | W10b | One check over all sections for code and methods they can share (read-only) | Queued | | repo-auditor |
 | W10c | Fix lanes from the checked findings of W10a and W10b, one PR per section | Queued | | by section |
 | W10d | What belongs in housekeeping moves into W4d's named jobs | Queued | | tool-fixer |
-| W10e | Close-out: no loose ends, final numbers against the expected ones, the monitor page goes | Queued | | lead |
+| W10e | Close-out: no loose ends, final numbers against the expected ones | Queued | | lead |
 
 ## What was decided
 
@@ -305,10 +304,16 @@ It replaces `factory/ci/path_gate.py`. `unit_decls.py` with its three CSV files,
 
 ### W2d
 
-- Lint ratchet: `factory/audit/check_ruff.py` returns 1 when a `lint_ratchet.py` count rose.
-- Notice machinery (no step uses it): `factory/pipeline/manifest_checks.py`, `manifest.py`, `factory/ci/notices.sh`, the notice calls in `check.sh` and `guards.sh`.
-- Merge the repeated checkout, submodule, Python and cache steps in `check.yml`. CodeQL runs once per change. `factory/ci/ci_wall.py` and its test go (`www/scripts/build_times_feed.py` computes the same).
-- Stale: the four risky rows (with W1c); `GENERATED` in `factory/ci/changed_kind.py` and the pipeline-map leftovers (`.gitignore`, `unit_decls.py`, its test; `docs/pipeline-map/checks-and-remote.md` is still the only guide to the checks); the R31 comments in `checks.toml` and `check_operations_settings.py`; the `check_hand_tables` mentions in `unit_decls.py` and [test-cleanup](test-cleanup.md); the cache key `pyenv-report-cards-mypy-` in `check.yml`; `changed_kind.py --compare` and the dead fallback path in `.githooks/pre-commit`.
+Part A (the lint and notice items; #3253 is its base):
+- Lint: a rise in a lint count prints nothing and fails nothing. `factory/audit/check_ruff.py` drops the rise gate (`risen`, `held_to_base`, `held_to_head`) and `lint_ratchet.py` drops `Rise`, `rises`, `held` and `check`. Plain ruff findings, unformatted files and setup errors keep failing. `lint_ratchet.RULES`, `counts()`, `tally()`, `graded`, `lintable` and `ratchet_base.py` stay for the nightly cards (W8a).
+- Notice machinery: the `notice` field of `checks.toml`, the `notices` subcommand of `manifest.py`, `is_notice` and the dead NOTICE headings go. `factory/ci/notices.sh` keeps `notice_warnings`: the mypy notice uses it. `tools/hosts/deploy/ci_pass.py` keeps accepting the `notice` word in old log folds.
+- Stale, done: the dead `tools/audit` fallback in `.githooks/pre-commit`, the two pipeline-map lines in `.gitignore`, `GENERATED` in `factory/ci/changed_kind.py`.
+
+Done in W2b: the build-times step in `check.yml`, `factory/ci/ci_wall.py` and its test are gone (`www/scripts/build_times_feed.py` stays: it feeds the admin page and is not the same number).
+
+Decided not to build: the composite action for the repeated `check.yml` steps (1 to 3 seconds a run is not worth a new place to pin). CodeQL stays as it is: it runs on the pull request and again on the push when it merges, plus weekly.
+
+Not stale, kept: the four risky rows and `lane.js` (W1c); the cache key `pyenv-report-cards-mypy-` (kept so no cache goes cold); `changed_kind.py --compare` (`check.yml` uses it); the R31 comments (their page, repo-trim, exists); the `check_hand_tables` mentions; the `unit_decls.py` read of `docs/pipeline-map/`, since `checks-and-remote.md` is still the only guide to the checks.
 
 ### W3a to W3c: the job record and five views
 
@@ -450,9 +455,11 @@ Why: no ETA has been posted since 2026-12-23, an ETA is a guess typed once, a sw
 Ordered by the owner on 2026-12-26.
 
 - W10a, read-only, one report per section: `.claude/hooks/`; `factory/agent/` in three parts (sessions and decisions, jobs and projects, capacity and money); `factory/audit/`; `factory/ci/` with `check.sh`; `factory/pipeline/`; `factory/repo/`; `factory/status/`; the `ship` files with `factory/mk/`. It looks for code nothing runs, the same thing done twice, and a longer way where a short one exists. Each finding names the file, the line, what uses it, the lines it saves and what could break.
+- W10a reads every section again after wave 9, as the code then stands. The first reads of 2026-12-26 (`factory/pipeline/`, `factory/audit/`) only prepare it, and no W10c fix starts from them alone.
 - W10b, read-only, after W10a: which helpers and methods the sections can share, and where a shared one exists that a section does not use. A shared helper is proposed only when at least two callers get simpler by it.
 - W10c: each finding goes through `finding-verifier` first. One PR per section, no change of behavior, the MUST STAY lists hold, and a test leaves only with its code. A guard, hook or landing file takes a high review. The ids are W10c-1 and on, set when the findings are in.
 - W10d: after W4d. Timed or repeated upkeep that still runs elsewhere (session start, `make` targets, the landing sweep) moves into the named jobs where that is safe. What must happen at its own moment stays, with the reason.
+- For W10c, found on 2026-12-26: `make land` runs the review gate of the checkout it is started in, so an old checkout can land a PR without it (#3270 did). It should run the gate from `origin/main`.
 - W10e: the list under [Close-out](#close-out).
 
 ## After rerail
@@ -467,7 +474,7 @@ The Transportation page becomes the front of the `/sessions` app and the VPN inv
 - The final numbers stand beside the expected ones, with a sentence on each difference.
 - What was decided while the owner was away is listed for his review.
 - The project pages rerail replaced are archived, and this page last.
-- Once the owner says so, since he reads it: delete the rerail monitor page and its refresh. It is a private page the owner reads during rerail, and nothing of it may remain.
+- The rerail monitor page is not part of the close-out: it stays until the owner says it goes (owner, 2026-12-26).
 
 ## Before and after
 
@@ -477,7 +484,7 @@ Code lines, test lines, PR check time and landing time, each as before and after
 |------|------------|------------|---------------|--------------|
 | Start, 2026-12-25 (`ae9640ebf`) | 46,125 | 59,536 | about 3 minutes (median 179 s) | about 10 minutes, PR open to merge (median) |
 | 0 Page and parked PR, 2026-12-25 (`c3b4fcb8a`) | 46,125 → 46,108 | 59,536 → 59,523 | about 3 minutes → #3243 took 3 min 2 s; #3244, docs only, 1 min 24 s | about 10 minutes → #3244 took 9 minutes; #3243 was parked for the kick-off, so it does not count |
-| 1 Shipping | not measured yet | not measured yet | not measured yet | not measured yet |
+| 1 Shipping, 2026-12-26 (sum of its five PRs) | 46,108 → 46,340 | 59,523 → 60,123 | about 3 minutes → 3 min 19 s (median of the five; 2 min 47 s to 4 min 3 s) | about 10 minutes → 39 minutes (median; 4 minutes to 1 h 36 min); the longest two, #3255 and #3257, had high reviews and fix rounds while open |
 | 2 Checks | not measured yet | not measured yet | not measured yet | not measured yet |
 | 3 Job record and views | not measured yet | not measured yet | not measured yet | not measured yet |
 | 4 Workspaces and housekeeping | not measured yet | not measured yet | not measured yet | not measured yet |

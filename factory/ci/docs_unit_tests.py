@@ -39,6 +39,7 @@ KIND_DIRS = {
     "unit-hosts": "tools/hosts/tests",
     "unit-schematic": "jmri/build/schematic/tests",
     "unit-jmri": "jmri/layouts/hart/scripts/tests",
+    "unit-portal": "www/scripts/tests",
 }
 # The declarations that cover Markdown under docs/ or wiki/ but whose tests the docs-only path leaves out, each with
 # why. A new or changed declaration on docs/ or wiki/ runs on the docs-only path unless it is listed here.

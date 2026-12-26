@@ -20,7 +20,7 @@ import home_projects  # noqa: E402
 import lanes  # noqa: E402
 import orient_pages  # noqa: E402
 
-# why: a lesson becomes a lane or a PR, not a new prose rule (R42; wiki/projects/process-reset.md, "each fix a lane")
+# why: a lesson becomes a lane or a PR, not a new prose rule (wiki/projects/process-reset.md, "each fix a lane")
 # why: owner D1213-8412: a retro only on a missed definition of done, an incident or an owner ask; at most 3 fixes
 # why: every other lesson is a line in wiki/lessons.md, reviewed monthly (D1213-6e87), never a loose end
 RETRO_WHY = ("miss", "incident", "owner")
@@ -102,14 +102,9 @@ def closed_text(text: str, day: date) -> str:
         lines[page.status_line - 1] = f"Status: done ({day:%Y-%m-%d}){end}"
     # why: a done page has no lead (orient_pages); the lines directly under Status hold its Lead line
     under = page.status_line
-    while under < len(lines) and (
-        orient_pages.CLAIM_LIKE.match(lines[under]) or orient_pages.LEAD_LIKE.match(lines[under])
-    ):
+    while under < len(lines) and orient_pages.LEAD_LIKE.match(lines[under]):
         under += 1
-    keep = lines[: page.status_line] + [
-        ln for ln in lines[page.status_line : under] if not orient_pages.LEAD_LIKE.match(ln)
-    ]
-    return "".join(keep + lines[under:])
+    return "".join(lines[: page.status_line] + lines[under:])
 
 
 HOME = home_projects.HOME
@@ -135,7 +130,7 @@ def close(
         raise lanes.LaneError(
             f"{lanes.PROJECTS}/{slug}.md needs a retro before it closes: "
             + "; ".join(problems)
-            + ".\nEach fix names a lane id, a PR (#N) or none, so a lesson becomes work rather than a rule (R42). "
+            + ".\nEach fix names a lane id, a PR (#N) or none, so a lesson becomes work rather than a rule. "
             + "Paste this at the end of the page, fill it in, and run make close-project again:\n\n"
             + TEMPLATE
         )

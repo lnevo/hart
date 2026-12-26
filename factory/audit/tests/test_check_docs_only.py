@@ -45,10 +45,7 @@ def checkout_line(root: Path, base: str) -> str:
 
 
 # check.sh's variables that pick a path; the tests start each run without them.
-PATH_VARS = (
-    *("CI", "FULL", "CHECK_ONLY", "HART_TABLES", "PORTAL_CHECK", "CHECK_SHARD", "PYTHONPATH", "CHECK_GUARDS"),
-    "CHECK_SHARD_LABEL",
-)
+PATH_VARS = ("CI", "FULL", "CHECK_ONLY", "HART_TABLES", "PORTAL_CHECK", "CHECK_SHARD", "PYTHONPATH", "CHECK_GUARDS")
 # Stand-ins for what check.sh calls before and on the docs path: the plugin pin guard (STUB_PIN stops the run there,
 # before any job, so a full-path run ends at once) and the docs checks (they print what they were given).
 GUARD_STUB = 'hart_plugin_pin_problem() { echo "${STUB_PIN:-}"; }\n'
@@ -81,6 +78,9 @@ class Scratch:
                 "factory/agent/git_cmd.py",
                 "factory/ci/unit_env.py",
                 "factory/ci/unit_env.sh",
+                "factory/ci/unit_batch.py",
+                "factory/ci/unit_order.py",
+                "factory/ci/unit_solo.txt",
                 "factory/ci/notices.sh",
                 "tools/hartlib/src/hartlib/__init__.py",
                 "tools/hartlib/src/hartlib/root.py",
@@ -168,7 +168,6 @@ class Verdict(unittest.TestCase):
             ("tools/x.py", "x = 2\n"),
             (".claude/commands/s.md", "# S\n"),
             ("ops/AGENTS.md", "# A2\n"),
-            ("docs/pipeline-map/notes.md", "# Map\n"),
         ):
             with self.subTest(rel):
                 git(self.s.repo, "reset", "-q", "--hard", "origin/main")
@@ -300,7 +299,6 @@ class OneList(unittest.TestCase):
                 (repo / "factory/pipeline").mkdir(parents=True)
                 shutil.copy(ROOT / "factory/pipeline/step_timings.sh", repo / "factory/pipeline/step_timings.sh")
             shutil.copy(ROOT / "factory/ci/docs_checks.sh", repo / "factory/ci/docs_checks.sh")
-            shutil.copy(ROOT / "factory/ci/notices.sh", repo / "factory/ci/notices.sh")
             shutil.copy(ROOT / "factory/ci/unit_env.sh", repo / "factory/ci/unit_env.sh")
             (repo / "tools/env").mkdir(parents=True)
             shutil.copy(ROOT / "tools/env/repo_python.sh", repo / "tools/env/repo_python.sh")
@@ -315,7 +313,6 @@ class OneList(unittest.TestCase):
                 "#!/usr/bin/env bash\n"
                 f'if [[ "$*" == "factory/pipeline/manifest.py jobs check --docs-only" ]]; then cat "{repo}/lines"; exit 0; fi\n'
                 f'if [[ "$1" == factory/ci/docs_unit_tests.py ]]; then cat "{repo}/units"; exit 0; fi\n'
-                'if [[ "$*" == "factory/pipeline/manifest.py notices" ]]; then exit 0; fi\n'
                 'if [[ "$1" == factory/ci/unit_env.py ]]; then case "${2:-}" in --defaults) echo HART_EVENTS_DIR=off; exit 0;; --forced) echo HART_WIN_SSH=unit@x.invalid; exit 0;; esac; fi\n'
                 'if [[ "$1" == factory/ci/unit_env.py ]]; then echo GITHUB_REF; exit 0; fi\n'
                 'if [[ "$1" == factory/pipeline/manifest.py ]]; then echo "manifest.py: not the docs-only list: $*" >&2; exit 1; fi\n'
@@ -350,6 +347,10 @@ def check_sh_list(name: str) -> set[str]:
 class DocsUnitTests(unittest.TestCase):
     """The unit tests docs_checks.sh runs: factory/ci/docs_unit_tests.py makes them from the unit-job declarations of
     what reads docs (factory/ci/unit_decls.py), so every declaration on docs is run or left out with a reason."""
+
+    def test_the_private_hosts_scan_runs_on_the_docs_path(self) -> None:
+        stamps = {t.stamp for t in docs_unit_tests.tests()}
+        self.assertIn("unit-guards test_private_hosts", stamps)
 
     def test_the_real_list_runs_as_check_sh_names_its_tests(self) -> None:
         tests = docs_unit_tests.tests()
@@ -478,7 +479,7 @@ class DocsUnitTests(unittest.TestCase):
                 self.assertEqual([], [k for k, pats in units.items() if any(_glob(doc, p) for p in pats)])
         for code in (".claude/hooks/main_guard.py", ".claude/settings.json", "factory/agent/events.py"):
             with self.subTest(code):
-                # why: the path-gated kinds declare their traced reads only (ADR-037, amendment of 2026-12-15)
+                # why: the traced kinds declare their traced reads only (ADR-037, amendment of 2026-12-15)
                 missed = [k for k, pats in units.items() if not any(_glob(code, p) for p in pats)]
                 self.assertEqual([], [k for k in missed if k not in unit_decls.GATED])
 
@@ -511,7 +512,7 @@ class Kinds(unittest.TestCase):
         for p in (
             "factory/audit/retired_paths.csv",
             "factory/ci/unit_folders.csv",
-            "factory/ci/shard_weights.tsv",
+            "factory/ci/unit_solo.txt",
         ):
             self.assertEqual(kind_of([p]), "full", p)
 
@@ -545,8 +546,8 @@ class Kinds(unittest.TestCase):
         v = changed_kind.verdict([".claude/commands/done.md"])
         self.assertEqual("full: .claude/commands/done.md is not Markdown docs", v.line)
 
-    def test_the_pipeline_map_docs_folder_is_full(self):
-        self.assertEqual(kind_of(["docs/pipeline-map/x.md"]), "full")
+    def test_the_pipeline_map_docs_folder_is_docs(self):
+        self.assertEqual(kind_of(["docs/pipeline-map/x.md"]), "docs")
 
     def test_python_is_full(self):
         self.assertEqual(kind_of(["factory/ci/changed_kind.py"]), "full")

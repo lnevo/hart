@@ -5,9 +5,11 @@ from __future__ import annotations
 import contextlib
 import importlib.util
 import io
+import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -44,8 +46,11 @@ class Refused(unittest.TestCase):
 
 class Subcommands(unittest.TestCase):
     def test_wt2_still_makes_a_worktree_for_the_deploy_script_that_calls_it(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        jobs = mock.patch.dict(os.environ, {"HART_JOBS_DIR": tmp.name})
         for name in ("wt", "wt2"):
-            with self.subTest(name=name), mock.patch.object(SHIP, "make_worktree", return_value="/w") as made:
+            with self.subTest(name=name), jobs, mock.patch.object(SHIP, "make_worktree", return_value="/w") as made:
                 with contextlib.redirect_stdout(io.StringIO()), mock.patch.object(SHIP.ship_rows, "wt_row"):
                     self.assertEqual(main(name, "topic"), (0, ""))
                 made.assert_called_once_with("topic", "claude")
