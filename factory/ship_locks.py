@@ -24,6 +24,7 @@ LOCK_IDLE = timedelta(hours=1)  # why: a worktree of a dead session must also be
 IDLE_SHORT, IDLE_OTHER = timedelta(hours=1), timedelta(hours=6)
 SHORT_LIVED = ("agent-", "wf_", "review-")  # why: a subagent's, a workflow's and a lane review's folder
 PROGRESS = ".claude/progress"
+HELD = ".cache/hart/held-worktrees"  # why: where the sweep moves a merged tree with changes; nothing lists or counts it
 MIRRORS = (
     "media",
     "ops/car-cards",
@@ -46,13 +47,17 @@ LOCK_START = re.compile(r"\bstart (\w{3} \w{3} +\d{1,2} \d{2}:\d{2}:\d{2} \d{4})
 STAMP = "%a %b %d %H:%M:%S %Y"
 
 
+def held(path: str | Path) -> bool:
+    return Path.home() / HELD in Path(path).parents
+
+
 class GateShut(OSError):
     """The sweep's gate was not taken: another sweep holds it, or its file cannot be opened."""
 
 
 @contextlib.contextmanager
 def gate(main: Path, dry: bool = False) -> Iterator[None]:
-    """One sweep at a time, this or factory/agent/worktrees.py's; a killed one frees it. A dry run only looks if it is free."""
+    """One sweep at a time; a killed one frees it. A dry run only looks if it is free."""
     how = os.O_NOFOLLOW | (os.O_RDONLY if dry else os.O_RDWR | os.O_CREAT)
     try:
         fd = os.open(main / ".git/worktree-sweep.lock", how, 0o600)

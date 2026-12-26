@@ -46,7 +46,7 @@ class SubmoduleBase(TidyBase):
 
     def kept(self, words: str) -> None:
         (line,) = TIDY.sweep(self.main)
-        self.assertRegex(line, f"^kept topic: .*{words}")
+        self.assertRegex(line, f"^(kept|waiting) topic: .*{words}")
         self.assertTrue(self.tree.exists())
 
     def removed(self) -> None:

@@ -6,7 +6,6 @@ import subprocess
 import tempfile
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
 
 
 # why: git's background maintenance takes and drops .git/objects/maintenance.lock while a fresh test repo is copied; a vanished lock made copytree raise (CI 2026-12-21, test_worktrees.Plan)
@@ -66,21 +65,3 @@ def cloned_repo(base: Path) -> None:
     git("checkout", "-q", "-b", "main", cwd=repo)
     git("commit", "-q", "--allow-empty", "-m", "init", cwd=repo)
     git("push", "-q", "origin", "main", cwd=repo)
-
-
-def fresh_trees(build: Callable[[Path], None], worktrees: Any) -> Path:
-    worktrees._ON_BASE.clear()
-    worktrees._ON_REMOTE.clear()
-    forget_cached_git(worktrees.worktree_git)
-    return shared(build).fresh()
-
-
-def forget_cached_git(module: object) -> None:
-    # why: a copied repo has the same path and commit ids in every test, so a cached answer would carry over
-    for value in vars(module).values():
-        clear = getattr(value, "cache_clear", None)
-        if callable(clear):
-            clear()
-    absorbed = getattr(module, "ABSORBED", None)
-    if isinstance(absorbed, set):
-        absorbed.clear()

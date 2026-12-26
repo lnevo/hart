@@ -549,6 +549,10 @@ class UnownedProject(unittest.TestCase):
         gone = "\nworktree /repo/.claude/worktrees/gone\nHEAD 4444\nbranch refs/heads/agent/claude/gone\n"
         gone += "prunable gitdir file points to non-existent location\n"
         self.assertEqual(unowned.parse_trees(PORCELAIN + gone), [unowned.Tree("agent-a1", "worktree-agent-a1")])
+        held = (
+            f"\nworktree {Path.home()}/.cache/hart/held-worktrees/h-1/tree\nHEAD 5\nbranch refs/heads/agent/claude/h\n"
+        )
+        self.assertEqual(unowned.parse_trees(PORCELAIN + held), [unowned.Tree("agent-a1", "worktree-agent-a1")])
         ok = unittest.mock.Mock(return_value=subprocess.CompletedProcess([], 0, PORCELAIN, ""))
         self.assertEqual(len(unowned.live_trees(Path("/repo"), ok) or []), 1)
         failed = unittest.mock.Mock(side_effect=subprocess.CalledProcessError(128, ["git"]))

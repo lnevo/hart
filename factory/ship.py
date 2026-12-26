@@ -28,6 +28,7 @@ import job_record  # noqa: E402
 import ship_merge  # noqa: E402
 import ship_names  # noqa: E402
 import ship_plan  # noqa: E402
+import ship_report  # noqa: E402
 import ship_rows  # noqa: E402
 import ship_tidy  # noqa: E402
 from ship_base import PY, ShipError, gh, git, paths, run, say  # noqa: E402
@@ -58,7 +59,7 @@ LANE_FIRST = re.compile(r"\s*Lane(?::|[ \t]+\S+\b)")
 SESSION_ENV, ATTRIBUTION_ENV = "CLAUDE_CODE_BRIDGE_SESSION_ID", "HART_READY_ATTRIBUTION"
 SESSION_ID = re.compile(r"session_[A-Za-z0-9]+")
 TRAILER = re.compile(r"([A-Za-z][A-Za-z-]*):\s")
-HART_LOCK, AGENT_LOCK, WAS = "hart:", "claude agent", "; was: "  # worktree_busy.py's texts
+HART_LOCK, AGENT_LOCK, WAS = "hart:", "claude agent", "; was: "  # why: ship_locks.py reads them
 GOLDEN_GATE = (
     PY,
     "factory/agent/capacity.py",
@@ -683,7 +684,7 @@ def tidy(args: argparse.Namespace) -> None:
         found, end = {"lines": [], "entries": report, "complete": False}, time.monotonic() + args.budget
         try:
             lines = ship_tidy.sweep(here, budget=args.budget, report=report if args.json else None, dry=args.dry_run)
-            found |= {"lines": lines, "complete": time.monotonic() <= end and ship_tidy.complete(lines, report)}
+            found |= {"lines": lines, "complete": time.monotonic() <= end and ship_report.complete(lines, report)}
         finally:  # why: the caller gets valid JSON from a sweep that fails too
             ship_tidy.say_all([json.dumps(found)] if args.json else found["lines"])
     else:
@@ -702,7 +703,7 @@ def main(argv: list[str] | None = None) -> int:
     for name in ("project", "lane", "what"):
         wt.add_argument(f"--{name}", default="")
     sub.add_parser("rm", usage="make wt-rm WT=<path or folder>").add_argument("target")
-    sw = sub.add_parser("sweep", usage="make wt-sweep2")
+    sw = sub.add_parser("sweep", usage="make wt-sweep")
     sw.add_argument("--budget", type=float, default=ship_tidy.BUDGET)
     sw.add_argument("--json", action="store_true", help="print the lines, the entries and complete as JSON")
     sw.add_argument("--dry-run", action="store_true", help="say what it would do; change nothing")

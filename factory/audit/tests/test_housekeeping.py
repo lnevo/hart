@@ -1,21 +1,18 @@
-"""factory/agent/housekeeping.py: the branch prune, the land job's sweep call and make housekeeping.
+"""factory/agent/housekeeping.py: the branch prune and the sweep step of make housekeeping.
 
 Temporary repos stand in for hart; the sweep and prune scripts are stubs that write down how they were called."""
 
 from __future__ import annotations
 
-import ast
 import contextlib
 import functools
 import importlib.util
 import io
 import json
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
-import time
 import unittest
 from pathlib import Path
 from types import ModuleType
@@ -122,171 +119,56 @@ class Branches(unittest.TestCase):
 
 STUB = """import sys
 from pathlib import Path
-with open(Path(__file__).resolve().parents[2] / "calls.txt", "a") as out:
+with open(Path(__file__).resolve().parents[1] / "calls.txt", "a") as out:
     out.write(Path(__file__).name + " " + " ".join(sys.argv[1:]) + "\\n")
 print("stub line from " + Path(__file__).name)
 sys.exit({code})
 """
 
 
-HARTLIB = "tools/hartlib/src"  # why: a script finds its checkout through hartlib (tools/AGENTS.md)
-
-
-def module_files(folder: str, name: str) -> list[str]:
-    parts = name.split(".")
-    leaf = next(
-        (f for f in (f"{'/'.join(parts)}.py", f"{'/'.join(parts)}/__init__.py") if (ROOT / folder / f).is_file()), ""
-    )
-    if not leaf:
-        return []
-    packages = [f"{'/'.join(parts[:i])}/__init__.py" for i in range(1, len(parts))]
-    return [f"{folder}/{f}".removeprefix("./") for f in [leaf, *packages] if (ROOT / folder / f).is_file()]
-
-
-def scripts_and_their_folders_modules(*rels: str) -> set[str]:
-    # why: sys.path is one list for the process, so a folder any walked file passes to hartlib.root.use serves all
-    path = [*(Path(r).parent.as_posix() for r in rels), ".", HARTLIB]
-    todo, found = list(rels), set()
-    waiting: list[tuple[str, str]] = []
-    while todo or waiting:
-        if not todo:
-            retry = [(rel, name, files) for rel, name in waiting if (files := resolve(rel, name, path))]
-            if not retry:
-                rel, name = waiting[0]
-                raise ImportError(
-                    f"{rel} imports {name}: no module of the scripts' folders, a folder a walked script passes to "
-                    f"hartlib.root.use, the repo root, {HARTLIB} or the standard library"
-                )
-            waiting = [w for w in waiting if w not in [(r, n) for r, n, _ in retry]]
-            todo += [f for _, _, files in retry for f in files]
-            continue
-        rel = todo.pop()
-        if rel in found:
-            continue
-        found.add(rel)
-        tree = ast.parse((ROOT / rel).read_text(encoding="utf-8"))
-        path += [
-            arg.value
-            for node in ast.walk(tree)
-            if isinstance(node, ast.Call) and ast.unparse(node.func) == "hartlib.root.use"
-            for arg in node.args
-            if isinstance(arg, ast.Constant) and isinstance(arg.value, str) and arg.value not in path
-        ]  # why: hartlib.root.use("factory/status") is how a script reaches another folder (tools/AGENTS.md)
-        for node in ast.walk(tree):
-            names = (
-                [a.name for a in node.names]
-                if isinstance(node, ast.Import)
-                else [node.module]
-                if isinstance(node, ast.ImportFrom) and node.module and not node.level
-                else []
-            )
-            if isinstance(node, ast.ImportFrom):  # why: from hartlib.core import paths names a module, not a value
-                todo += [f for n in names for a in node.names for f in resolve(rel, f"{n}.{a.name}", path)]
-            for name in names:
-                if files := resolve(rel, name, path):
-                    todo += files
-                elif name.split(".")[0] not in sys.stdlib_module_names | {"__future__"}:
-                    waiting.append((rel, name))  # why: a file walked later may pass the folder that holds it
-    return found
-
-
-def resolve(rel: str, name: str, path: list[str]) -> list[str]:
-    for folder in [Path(rel).parent.as_posix(), *path]:
-        if files := module_files(folder, name):
-            return files
-    return []
-
-
-def dead_pid() -> int:
-    proc = subprocess.Popen([sys.executable, "-c", "pass"])
-    proc.wait()
-    return proc.pid
-
-
-def age(worktree: Path, seconds: float) -> None:
-    """Make the worktree look untouched for `seconds`: its git files (HEAD, index) and its folder."""
-    gitdir = Path(git("rev-parse", "--path-format=absolute", "--git-dir", cwd=worktree))
-    then = time.time() - seconds
-    for path in (gitdir / "HEAD", gitdir / "index", worktree):
-        if path.exists():
-            os.utime(path, (then, then))
-
-
-class Locks(unittest.TestCase):
-    """Only a lock that still binds goes to the sweep as --keep; a dead session's lock is the sweep's to judge."""
-
-    def setUp(self) -> None:
-        self.base = shared(cloned_repo).fresh()
-        self.repo = self.base / "repo"
-
-    def tree(self, name: str, pid: int) -> Path:
-        path = self.base / ".claude-worktrees" / name
-        git("worktree", "add", "-q", "--detach", str(path), "main", cwd=self.repo)
-        git("worktree", "lock", "--reason", f"claude agent {name} (pid {pid})", str(path), cwd=self.repo)
-        return path
-
-    def test_a_live_lock_and_a_dead_one_still_in_use_are_kept_and_a_dead_idle_or_agent_one_is_not(self) -> None:
-        live = self.tree("wt-live", os.getpid())
-        dead = self.tree("wt-dead", dead_pid())
-        age(dead, 2 * 3600)
-        fresh = self.tree("wt-fresh", dead_pid())  # touched now: inside LOCK_IDLE
-        self.tree("agent-live", os.getpid())  # the sweep keeps it unless merged, clean and unused (worktree_busy)
-        self.assertEqual(set(HK.locked_paths(self.repo)), {str(live), str(fresh)})
-
-    def test_the_real_sweep_removes_a_dead_idle_locked_worktree_and_keeps_a_live_one(self) -> None:
-        for rel in scripts_and_their_folders_modules("factory/agent/worktrees.py"):
-            (self.repo / rel).parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy(ROOT / rel, self.repo / rel)
-        shutil.copy(ROOT / "factory/agent/housekeeping.py", self.repo / "factory/agent/housekeeping.py")
-        bin_dir = self.base / "bin"
-        bin_dir.mkdir()
-        (bin_dir / "gh").write_text("#!/bin/sh\necho '[]'\n", encoding="utf-8")  # no PRs, open or merged
-        (bin_dir / "gh").chmod(0o755)
-        live = self.tree("agent-live", os.getpid())
-        dead = self.tree("agent-dead", dead_pid())
-        age(dead, 2 * 3600)
-        age(live, 2 * 3600)
-        with mock.patch.dict(os.environ, {"PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}"}):
-            ok, lines = HK.tidy(self.repo, False)
-        self.assertTrue(ok, lines)
-        self.assertFalse(dead.exists(), lines)
-        self.assertTrue(live.exists(), lines)
+REAL = """import os, sys
+os.execv(sys.executable, [sys.executable, {ship!r}, *sys.argv[1:]])
+"""
 
 
 class Tidy(unittest.TestCase):
     def setUp(self) -> None:
         self.base = shared(cloned_repo).fresh()
         self.root = self.base / "repo"
-        self.locked = self.base / "wt-held"  # not agent-*: an agent lock is the sweep's to judge
-        git("worktree", "add", "-q", "-b", "agent/claude/held", str(self.locked), cwd=self.root)
-        git("worktree", "lock", "--reason", "claude agent wt-held (pid 1)", str(self.locked), cwd=self.root)
         self.stubs(0)
 
-    def stubs(self, code: int) -> None:
-        for name in ("factory/agent/worktrees.py",):
-            (self.root / name).parent.mkdir(parents=True, exist_ok=True)
-            (self.root / name).write_text(STUB.format(code=code), encoding="utf-8")
+    def stubs(self, code: int, text: str = STUB) -> None:
+        (self.root / "factory").mkdir(exist_ok=True)
+        (self.root / "factory/ship.py").write_text(text.format(code=code, ship=str(ROOT / "factory/ship.py")))
 
     def calls(self) -> list[str]:
         path = self.root / "calls.txt"
         return path.read_text(encoding="utf-8").splitlines() if path.exists() else []
 
-    def test_runs_the_sweep_keeping_locked_worktrees(self) -> None:
-        ok, lines = HK.tidy(self.root, False)
-        self.assertTrue(ok)
-        self.assertEqual(
-            self.calls(),
-            [
-                f"worktrees.py sweep --keep {self.root} --keep {self.locked} --json",
-            ],
-        )
-        self.assertEqual(
-            lines,
-            [
-                "worktree sweep: 1 line(s)",
-                "stub line from worktrees.py",
-            ],
-        )
+    def test_it_runs_the_one_sweep_with_a_budget_under_the_steps_timeout(self) -> None:
+        for dry in (False, True):
+            self.assertEqual(HK.tidy(self.root, dry), (True, ["worktree sweep: 1 line(s)", "stub line from ship.py"]))
+        self.assertEqual(self.calls(), [f"ship.py sweep --json --budget 480{more}" for more in ("", " --dry-run")])
+        self.assertLess(HK.SWEEP_BUDGET, HK.SWEEP_TIMEOUT)
+
+    def test_the_real_sweep_leaves_a_live_sessions_tree_and_its_entry_reaches_the_report(self) -> None:
+        self.stubs(0, REAL)
+        (self.base / "bin").mkdir()
+        (self.base / "bin/gh").write_text("#!/bin/sh\necho '[]'\n")
+        (self.base / "bin/gh").chmod(0o755)
+        tree = self.root / ".claude/worktrees/agent-live"
+        git("worktree", "add", "-q", "-b", "worktree-agent-live", str(tree), "main", cwd=self.root)
+        git("worktree", "lock", "--reason", f"claude agent agent-live (pid {os.getpid()})", str(tree), cwd=self.root)
+        gitdir = Path(git("rev-parse", "--absolute-git-dir", cwd=tree))
+        for name in ("HEAD", "index"):
+            os.utime(gitdir / name, (0, 0))
+        env = {"PATH": f"{self.base / 'bin'}{os.pathsep}{os.environ['PATH']}", "HOME": str(self.base / "home")}
+        entries: list[dict] = []
+        with mock.patch.dict(os.environ, env):
+            ok, lines = HK.tidy(self.root, False, entries=entries)
+        self.assertTrue(ok, lines)
+        self.assertTrue(tree.is_dir(), lines)
+        self.assertEqual([(e["path"], e["action"], e["reason"]) for e in entries], [(str(tree), "waiting", "locked")])
 
     def test_a_held_lock_skips_the_run_no_repo_never_raises_and_a_failing_step_does_not_stop_the_next(self) -> None:
         lock, out = self.base / "lock", io.StringIO()
@@ -296,7 +178,7 @@ class Tidy(unittest.TestCase):
         self.assertEqual(out.getvalue(), "housekeeping: another run holds the lock; nothing done\n")
         ok, lines = HK.tidy(self.base / "not-a-repo", False)
         self.assertFalse(ok)
-        self.assertIn("not run", lines[-1], lines)
+        self.assertIn("did not run", lines[-1], lines)
         self.assertEqual(self.calls(), [])
         self.stubs(3)
         ok, lines = HK.tidy(self.root, False)

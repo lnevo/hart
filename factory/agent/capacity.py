@@ -67,8 +67,9 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/agent", "factory/pipeline")
+hartlib.root.use("factory/agent", "factory/pipeline", "factory")
 import claude_busy  # noqa: E402
+import ship_locks  # noqa: E402
 import timing_rows  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -606,7 +607,8 @@ def worktrees_live(git: Callable[..., tuple[int, str]] = git_out) -> int | None:
     code, out = git("worktree", "list", "--porcelain")
     if code != 0:
         return None
-    return max(sum(1 for line in out.splitlines() if line.startswith("worktree ")) - 1, 0)
+    paths = [line.removeprefix("worktree ") for line in out.splitlines() if line.startswith("worktree ")]
+    return sum(not ship_locks.held(path) for path in paths[1:])
 
 
 def worktrees_line(live: int | None) -> str:

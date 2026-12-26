@@ -13,7 +13,7 @@ import sys
 import tempfile
 import time
 import unittest
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from unittest import mock
 from pathlib import Path
 from types import ModuleType
@@ -220,7 +220,7 @@ class MainCheckoutLine(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             main = os.path.realpath(os.path.join(tmp, "main"))
             os.makedirs(os.path.join(main, "factory", "agent"))
-            Path(main, "factory", "agent", "worktrees.py").write_text("", encoding="utf-8")
+            Path(main, "factory", "ship.py").write_text("", encoding="utf-8")
             git = ["git", "-C", main, "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
             subprocess.run(["git", "init", "-q", "-b", "main", main], check=True)
             subprocess.run([*git, "add", "factory"], check=True)
@@ -387,7 +387,7 @@ class SessionLineAtStart(unittest.TestCase):
         )
         self.assertEqual((done.returncode, done.stderr), (0, ""))
         self.assertRegex(done.stdout, r"\ANow: [A-Z][a-z]{2} \d{4}-\d{2}-\d{2} \d{2}:\d{2} \S+\n\Z")
-        at = datetime(2026, 12, 14, 7, 7, tzinfo=timezone.utc)
+        at = datetime(2026, 12, 14, 7, 7, tzinfo=UTC)
         nudge = _load("eta_nudge_clock_test", ROOT / ".claude/hooks/eta_nudge.py")
         self.addCleanup(time.tzset)  # why: runs after patch.dict puts TZ back, so later tests see the real zone
         with mock.patch.dict(os.environ, {"TZ": "America/New_York"}):

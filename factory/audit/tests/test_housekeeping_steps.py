@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -86,7 +87,7 @@ class Steps(unittest.TestCase):
         self.assertFalse(steps["sweep"]["ok"])
         self.assertIn("RuntimeError: bad sweep output", steps["sweep"]["line"])
         self.assertEqual([c for c in self.calls if "owner_notify.py" in " ".join(c) or "fetch" in c], [])
-        code, lines = self.go(bad="worktrees.py")
+        code, lines = self.go(bad="ship.py")
         self.assertEqual(code, 1, lines)
         self.assertEqual(list(self.last()["steps"]), NAMES)
         self.assertFalse(self.last()["steps"]["sweep"]["ok"])
@@ -127,7 +128,7 @@ class Steps(unittest.TestCase):
         self.assertEqual(code, 0, lines)
         warm = self.last()["steps"]["golden-warm"]
         self.assertEqual((warm["ok"], warm["line"]), (False, "golden_warm.py first"))
-        code, lines = self.go(bad="worktrees.py")
+        code, lines = self.go(bad="ship.py")
         self.assertEqual(code, 1, lines)
         sweep = self.last()["steps"]["sweep"]
         self.assertEqual((sweep["ok"], sweep["line"]), (False, "worktree sweep: exit 1"))
@@ -170,6 +171,11 @@ class Reader(unittest.TestCase):
                 "feed failed at 2026-12-26T09:00:00+00:00, branches failed at 2026-12-26T10:00:00+00:00", line
             )
             self.assertNotIn("nope", line)
+            waits = {"action": "waiting", "path": "/w/agent-a", "reason": "busy", "since": "2026-12-19T11:00:00+00:00"}
+            (last.with_name("sweep.json")).write_text(json.dumps([waits]), encoding="utf-8")
+            os.utime(last.with_name("sweep.json"), (now.timestamp(), now.timestamp()))
+            self.assertRegex(HK.failed_steps(last, now)[-1], "^For the lead: 1 worktree.* agent-a .busy.; ")
+            last.with_name("sweep.json").unlink()
             write({"sweep": ok, "nope": bad})
             self.assertEqual(HK.failed_steps(last, now), [])
             (line,) = HK.failed_steps(last, now + timedelta(hours=22))

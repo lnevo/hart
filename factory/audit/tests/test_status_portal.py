@@ -120,11 +120,11 @@ class EventsTest(unittest.TestCase):
 
 class WorktreeEventTest(unittest.TestCase):
     def test_make_wt_names_the_branch_project_and_lane(self):
-        import worktrees
+        import worktree_events
 
         with tempfile.TemporaryDirectory() as d, unittest.mock.patch.dict(os.environ, {"HART_EVENTS_DIR": d}):
-            worktrees.record_new("sp-4", "agent/claude/sp-4", "status-portal", "SP-4")
-            worktrees.record_new("misc", "agent/claude/misc", "", "")
+            worktree_events.record_new("sp-4", "agent/claude/sp-4", "status-portal", "SP-4")
+            worktree_events.record_new("misc", "agent/claude/misc", "", "")
             got = [json.loads(line) for f in Path(d).glob("*.jsonl") for line in f.read_text().splitlines()]
         self.assertEqual(
             [(e["kind"], e["branch"], e.get("project"), e.get("lane")) for e in got],
