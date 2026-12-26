@@ -29,7 +29,6 @@ import ship_merge  # noqa: E402
 import ship_names  # noqa: E402
 import ship_plan  # noqa: E402
 import ship_rows  # noqa: E402
-import ship_tests  # noqa: E402
 import ship_tidy  # noqa: E402
 from ship_base import PY, ShipError, gh, git, paths, run, say  # noqa: E402
 
@@ -71,7 +70,6 @@ GOLDEN_GATE = (
     "factory/pipeline/snapshot_golden.py",
     "--base",
 )
-PORTAL = ("env", "CHECK_GUARDS=elsewhere", "CHECK_ONLY=^portal( |$)", "./factory/check.sh")
 MARKERS = re.compile(r"^(<{7}|>{7})( |$)|^\|{7} \S", re.M)
 MIRRORS = ("media", "ops/car-cards", "ops/hart-ops/.venv")
 SUBMODULES = ("external/model-railroad-skills",)
@@ -320,7 +318,22 @@ def merge_up(repo: Path, branch: str) -> None:
             merge(repo, "origin/main")
 
 
+def private_hosts(repo: Path) -> None:
+    argv = [PY, "-m", "unittest", "discover", "-b", "-v", "-s", "tools/hosts/tests", "-p", "test_load_env.py"]
+    argv += ["-k", "test_no_private_host_values"]
+    try:
+        done = subprocess.run(argv, cwd=repo, capture_output=True, text=True, env=ship_plan.clean_env(), timeout=120)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise ShipError(f"private host values: the test did not finish: {exc}") from exc
+    if done.returncode != 0:
+        raise ShipError(f"private host values: failed, so nothing was pushed:\n{done.stderr.strip()[-2000:]}")
+    skipped = "... skipped " in done.stderr
+    say("private host values: " + ("skipped, no tools/env/hart.env settings here" if skipped else "passed"))
+
+
 def checks(repo: Path, touched: set[str]) -> None:
+    with ship_rows.sub("private-hosts"):
+        private_hosts(repo)
     if any(p.startswith("www/") for p in touched):
         with ship_rows.sub("ux-changed-pages"):
             ux = subprocess.run([PY, "factory/audit/ux_changed.py"], cwd=repo, capture_output=True, text=True)
@@ -353,8 +366,6 @@ def gate(repo: Path, base: str, touched: set[str]) -> tuple[str, bool]:
     if not verdict.startswith("github:"):
         say(f"this change feeds a check that reads private files ({verdict})")
         ship_plan.plan_checks(repo, lambda: link_and_init(repo, main_checkout()))
-    if kind.startswith("full"):
-        say(run(repo, *PORTAL, timeout=900)[-400:] or "portal build: passed")
     return kind, True
 
 
@@ -517,8 +528,6 @@ def ship_steps(repo: Path, args: argparse.Namespace) -> None:
             raise ShipError("the branch has no change against origin/main; nothing to ship")
     with step("checks"):
         checks(repo, touched)
-    with step("named-tests"):
-        ship_tests.run_tests(repo, base)
     with step("tests"):
         _, draft = gate(repo, base, touched)
     head = git(repo, "rev-parse", "HEAD")
