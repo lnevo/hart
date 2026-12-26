@@ -36,6 +36,10 @@ dl.exec .spread.cards{grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));ga
 dl.exec .spread.cards .grade{display:flex;align-items:baseline;gap:8px;padding:0 12px;border-left:1px solid var(--line)}
 dl.exec .spread.cards .grade:first-child{padding-left:0;border-left:0}
 dl.exec .spread.cards .grade b{margin-left:auto}
+/* a card too long for its cell breaks inside it: the grade and arrow move down together, then the name wraps */
+dl.exec .spread.cards .grade{flex-wrap:wrap;white-space:normal;row-gap:0}
+dl.exec .spread.cards .nm{min-width:0} dl.exec .spread.cards .nm small,dl.exec .spread.cards .gr{white-space:nowrap}
+dl.exec .spread.cards .gr{margin-left:auto}
 dl.exec ul.cols li{display:grid;grid-template-columns:minmax(0,1fr) 9.5rem repeat(4,4.4rem);gap:4px 6px;align-items:baseline}
 dl.exec ul.cols li .n{text-align:right} dl.exec ul.cols li.h span:not(:first-child){text-align:right}
 dl.exec ul.cols .n.st .blk{color:var(--bad)} dl.exec ul.cols .n.run{color:var(--warn)} dl.exec ul.cols .n.rev{color:var(--blue)} dl.exec ul.cols .n.blk{color:var(--bad)} dl.exec ul.cols .n.mrg{color:var(--good)} dl.exec ul.cols .n.zero{color:var(--mute);opacity:.45}
@@ -196,7 +200,7 @@ function execSummary(X){
   const mainTxt=m.state==='unknown'?'<span class="pill">unknown</span> <span class="note">GitHub was not read</span>'
     :`<span class="pill ${m.state==='green'?'good':'bad'}">${esc(m.state)}</span><span class="mono">last check run ${m.url?`<a href="${esc(m.url)}"${Portal.out(m.url)}>${esc(when(m.at.slice(0,16)))}</a>`:esc(when(m.at.slice(0,16)))}</span>${m.running?'<span class="note">a newer run is going</span>':''}`;
   rows.push(['Main',mainTxt]);
-  rows.push(['Report cards','<div class="spread cards">'+X.cards.map(c=>`<a class="grade" href="#card-${esc(c.id)}">${esc(c.title)}${c.date?` <small>${esc(short(c.date))}${c.mark?' '+esc(c.mark):''}</small>`:''}<b>${esc(c.letter)}</b><span class="trend ${esc(c.trend)}" title="${c.before?`was ${esc(c.before)}`:'first score'}">${ARROW[c.trend]??''}</span></a>`).join('')+'</div>'||'<span class="note">No scores.</span>']);
+  rows.push(['Report cards','<div class="spread cards">'+X.cards.map(c=>`<a class="grade" href="#card-${esc(c.id)}"><span class="nm">${esc(c.title)}${c.date?` <small>${esc(short(c.date))}${c.mark?' '+esc(c.mark):''}</small>`:''}</span><span class="gr"><b>${esc(c.letter)}</b><span class="trend ${esc(c.trend)}" title="${c.before?`was ${esc(c.before)}`:'first score'}">${ARROW[c.trend]??''}</span></span></a>`).join('')+'</div>'||'<span class="note">No scores.</span>']);
   const T=X.totals, parts=[`${X.projects.length} project${X.projects.length===1?'':'s'}`,`${T.running} lane${T.running===1?'':'s'} running`];
   if(T.review) parts.push(`${T.review} in review`);
   if(T.blocked) parts.push(`<span class="bad">${T.blocked} blocked</span>`);

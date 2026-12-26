@@ -51,34 +51,56 @@ def line(day: str, **cards: tuple) -> dict:
     }
 
 
+def write(folder: Path, *texts: str) -> None:
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "nightly.jsonl").write_text("".join(f"{t}\n" for t in texts), encoding="utf-8")
+
+
 def load(*texts: str) -> tuple:
     with tempfile.TemporaryDirectory() as tmp:
-        (Path(tmp) / "nightly.jsonl").write_text("".join(f"{t}\n" for t in texts), encoding="utf-8")
-        return cards_read.nightly_lines(Path(tmp))
+        write(Path(tmp), *texts)
+        return cards_read.nightly_lines(Path(tmp), TODAY)
 
 
 def cards(lines: list, *ids: str, today: date = TODAY) -> dict:
     return {c["id"]: c for c in cards_read.join(scores(*ids), lines, today)["categories"]}
 
 
+def built_with(tmp: str, built: str, **env: str) -> tuple:
+    data = Path(tmp) / "data"
+    data.mkdir(exist_ok=True)
+    with mock.patch.dict(os.environ, env):
+        got, warnings = build.cards_and_history(data, built, True)
+    written = {n: json.loads((data / f"{n}.json").read_text(encoding="utf-8")) for n in ("cards", "cards-detail")}
+    return got, warnings, written
+
+
+def area(name: str, score: float) -> dict:
+    return {"area": name, "not_measured": [], "parts": {"x": score}, "score": score}
+
+
 class NightlyTest(unittest.TestCase):
     def test_a_real_line_is_the_headline_breakdown_and_counts(self):
-        lines, warnings = load(REAL)
+        # why: through the build, so a build that skips the nightly file fails here
+        with tempfile.TemporaryDirectory() as tmp:
+            write(Path(tmp) / "cache", REAL)
+            env = {"HART_REPORT_CARDS_CACHE": str(Path(tmp) / "cache")}
+            _, warnings, out = built_with(tmp, "2026-12-27T08:00:00-05:00", **env)
         self.assertEqual(warnings, [])
-        joined = cards_read.join(scores("code", "data", "project"), lines, TODAY)
+        joined = out["cards"]
         got = {c["id"]: c["current"] for c in joined["categories"]}
         self.assertEqual([got[i]["value"] for i in ("code", "data", "project")], [9.723, 9.75, 9.3])
         self.assertEqual(
             got["data"], {"value": 9.75, "date": "2026-12-26", "measured": True, "line": "v2-repo", "mark": ""}
         )
-        detail = cards_read.detail(joined, lines, "r", reader({}))["cards"]
+        detail = out["cards-detail"]["cards"]
         readers = detail["data"]["breakdown"]["areas"][-1]["measures"]
         self.assertEqual(readers, [{"name": "Spreadsheet readers", "shown": "1", "points": 9.0}])
         counts = joined["counts"][0]
         self.assertEqual(counts["date"], "2026-12-26")
         self.assertIn({"name": "Factory lines per railroad line", "shown": "0.349"}, counts["rows"])
         self.assertNotIn("lean", got)
-        table = joined["categories"][1]["table"]
+        table = next(c for c in joined["categories"] if c["id"] == "data")["table"]
         self.assertEqual(table["rows"][0], ["1 Catalogue", 10.0, "A+"])
 
     def test_no_change_is_worked_out_across_two_labels(self):
@@ -106,7 +128,6 @@ class NightlyTest(unittest.TestCase):
     def test_a_measure_without_a_value_is_not_measured_never_zero(self):
         one = json.loads(REAL)
         data = one["cards"]["data"]
-        data["value"] = None
         del data["measures"]["spreadsheet_readers"]
         data["breakdown"]["areas"][-1] = {
             "area": "5 No spreadsheet as an input",
@@ -114,15 +135,96 @@ class NightlyTest(unittest.TestCase):
             "parts": {},
             "score": None,
         }
-        del one["cards"]["lean"]["measures"]["ci_minutes_7_days"]
         joined = cards_read.join(scores("data"), [one], TODAY)
-        got = joined["categories"][0]["current"]
-        self.assertEqual((got["value"], got["mark"], got["unscored"]), (8.0, "old", "2026-12-26"))
-        area = cards_read.detail(joined, [one], "r", reader({}))["cards"]["data"]["breakdown"]["areas"][-1]
-        self.assertEqual((area["score"], area["grade"]), (None, None))
-        self.assertEqual(area["measures"], [{"name": "Spreadsheet readers", "shown": None, "points": None}])
-        rows = {r["name"]: r["shown"] for r in joined["counts"][0]["rows"]}
-        self.assertIsNone(rows["CI minutes, last 7 days"])
+        got = cards_read.detail(joined, [one], "r", reader({}))["cards"]["data"]["breakdown"]["areas"][-1]
+        self.assertEqual((got["score"], got["grade"]), (None, None))
+        self.assertEqual(got["measures"], [{"name": "Spreadsheet readers", "shown": None, "points": None}])
+        self.assertEqual(joined["categories"][0]["table"]["rows"][-1][1:], ["not measured", ""])
+        data["value"] = None
+        joined = cards_read.join(scores("data"), [one], TODAY)
+        now = joined["categories"][0]["current"]
+        self.assertEqual((now["value"], now["mark"], now["unscored"]), (8.0, "old", "2026-12-26"))
+        self.assertEqual([p["value"] for p in joined["categories"][0]["scores"]], [8.0])
+
+    def test_one_card_shows_one_night(self):
+        lines = [line("2026-12-25", data=(9.0, "v2")), line("2026-12-26", data=(None, "v2"))]
+        lines[0]["cards"]["data"]["breakdown"]["areas"] = [area("Scored", 9.0)]
+        lines[1]["cards"]["data"]["breakdown"]["areas"] = [area("Unscored", 1.0)]
+        joined = cards_read.join(scores("data"), lines, TODAY)
+        got = joined["categories"][0]
+        self.assertEqual((got["current"]["date"], got["current"]["unscored"]), ("2026-12-25", "2026-12-26"))
+        self.assertEqual([r[0] for r in got["table"]["rows"]], ["Scored"])
+        self.assertIn("(Scored)", got["what"])
+        detail = cards_read.detail(joined, lines, "r", reader({}))["cards"]["data"]
+        self.assertEqual(detail["breakdown"]["date"], "2026-12-25")
+
+    def test_a_newer_kept_breakdown_wins_over_an_older_night(self):
+        old = scores("data")
+        old["categories"][0]["scores"][0]["date"] = "2026-12-27"
+        lines, _ = load(REAL)
+        joined = cards_read.join(old, lines, TODAY)
+        kept = {"data": {"areas": [], "value": 8.0}}
+        detail = cards_read.detail(joined, lines, "r", reader(kept))["cards"]["data"]
+        self.assertEqual(detail["breakdown"], kept["data"])
+
+    def test_a_line_that_breaks_a_rule_is_left_out_whole(self):
+        def card(**change: object) -> dict:
+            one = json.loads(REAL)
+            one["cards"]["data"].update(change)
+            return one
+
+        def first_area(**change: object) -> dict:
+            one = json.loads(REAL)
+            one["cards"]["data"]["breakdown"]["areas"][0].update(change)
+            return one
+
+        no_value = json.loads(REAL)
+        del no_value["cards"]["data"]["value"]
+        not_an_object = card()
+        not_an_object["cards"]["data"]["breakdown"]["areas"] = ["Catalogue"]
+        nan, inf = float("nan"), float("inf")
+        bad = {
+            "short date": {**json.loads(REAL), "date": "20261226"},
+            "no such day": {**json.loads(REAL), "date": "2026-12-32"},
+            "after tomorrow": {**json.loads(REAL), "date": "2026-12-29"},
+            "no value key": no_value,
+            "value over 10": card(value=10.5),
+            "value under 0": card(value=-1),
+            "value nan": card(value=nan),
+            "value infinite": card(value=inf),
+            "value text": card(value="9"),
+            "value true": card(value=True),
+            "area not an object": not_an_object,
+            "area with no name": first_area(area=None),
+            "area score over 10": first_area(score=11),
+            "area score nan": first_area(score=nan),
+            "parts a list": first_area(parts=[]),
+            "a part nan": first_area(parts={"x": nan}),
+            "not_measured a text": first_area(not_measured="x"),
+            "not_measured a number": first_area(not_measured=[1]),
+            "measure text": card(measures={"kinds": "50"}),
+            "measure huge": card(measures={"kinds": 1e300}),
+            "measure nan": card(measures={"kinds": nan}),
+            "text no utf-8 can write": card(label="\ud800"),
+        }
+        for name, one in bad.items():
+            with self.subTest(name):
+                lines, warnings = load(json.dumps(one))
+                self.assertEqual((lines, len(warnings)), ([], 1))
+        edges = [card(value=0), card(value=10), card(value=None), {**json.loads(REAL), "date": "2026-12-28"}]
+        lines, warnings = load(*map(json.dumps, edges))
+        self.assertEqual((len(lines), warnings), (4, []))
+
+    def test_late_and_the_future_go_by_the_new_york_day(self):
+        # why: from 20:00 to midnight in New York the UTC date is already the next day
+        with tempfile.TemporaryDirectory() as tmp:
+            write(Path(tmp) / "cache", REAL, json.dumps(line("2026-12-28", code=(9.0, "v2"))))
+            env = {"HART_REPORT_CARDS_CACHE": str(Path(tmp) / "cache")}
+            _, warnings, _ = built_with(tmp, "2026-12-27T01:00:00+00:00", **env)
+            self.assertEqual(len(warnings), 1)
+            write(Path(tmp) / "cache", REAL)
+            got, _, _ = built_with(tmp, "2026-12-29T01:00:00+00:00", **env)
+        self.assertEqual(next(c for c in got["categories"] if c["id"] == "code")["current"]["mark"], "")
 
     def test_a_damaged_line_is_left_out_with_a_warning(self):
         bad = ['{"date": "2026-12-27", "cards"', '{"date": "2026-12-27"}', '{"date": "soon", "cards": {}}', "[1]"]
@@ -133,14 +235,13 @@ class NightlyTest(unittest.TestCase):
 
     def test_no_file_is_a_warning_and_the_portal_cards_still_build(self):
         with tempfile.TemporaryDirectory() as tmp:
-            data = Path(tmp) / "data"
-            data.mkdir()
-            with mock.patch.dict(os.environ, {"HART_REPORT_CARDS_CACHE": str(Path(tmp) / "none")}):
-                got, warnings = build.cards_and_history(data, "2026-12-27T08:00:00-05:00", True)
-            self.assertEqual(len(warnings), 1)
-            self.assertIn("no nightly results", warnings[0])
-            self.assertTrue((data / "cards.json").exists() and (data / "cards-detail.json").exists())
-            self.assertEqual({c["current"]["mark"] for c in got["categories"]}, {"old"})
+            # why: a file at the default place, so a build that ignores the variable reads it
+            write(Path(tmp) / ".cache/hart/report-cards", REAL)
+            env = {"HOME": tmp, "HART_REPORT_CARDS_CACHE": str(Path(tmp) / "none")}
+            got, warnings, _ = built_with(tmp, "2026-12-27T08:00:00-05:00", **env)
+        self.assertEqual(len(warnings), 1)
+        self.assertIn("no nightly results", warnings[0])
+        self.assertEqual({c["current"]["mark"] for c in got["categories"]}, {"old"})
 
     def test_a_line_older_than_two_days_is_late(self):
         lines, _ = load(REAL)

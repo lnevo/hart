@@ -28,7 +28,6 @@ import subprocess
 import sys
 import tarfile
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -118,7 +117,7 @@ def read(path: str, from_checkout: bool) -> str:
 
 def cards(scores_text: str, built: str, lines: cards_read.Lines = ()) -> dict[str, Any]:
     # why: cards.json: cards_read.join with the grade cutoffs and the build time
-    data = cards_read.join(json.loads(scores_text), lines, date.fromisoformat(built[:10]))
+    data = cards_read.join(json.loads(scores_text), lines, cards_read.day(built))
     data["grades"] = {
         "letters": list(cards_read.LETTERS),
         "cutoffs": {str(k): v for k, v in cards_read.CUTOFFS.items()},
@@ -219,7 +218,7 @@ def detail(scores: Any, lines: cards_read.Lines, from_checkout: bool) -> dict[st
 
 
 def cards_and_history(data: Path, built: str, from_checkout: bool) -> tuple[Any, list[str]]:
-    lines, warnings = cards_read.nightly_lines()
+    lines, warnings = cards_read.nightly_lines(today=cards_read.day(built))
     try:
         scores = cards(read(SCORES, from_checkout), built, lines)
         write(data / "cards.json", scores)

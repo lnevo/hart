@@ -5,11 +5,16 @@ from __future__ import annotations
 import copy
 import json
 import os
+import re
 from collections.abc import Callable, Mapping, Sequence
-from datetime import date
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
+NEW_YORK = ZoneInfo("America/New_York")
+DAY = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+SANE = 1e12  # why: far above any count of lines, minutes or files
 KEPT = "docs/report-cards"
 NIGHTLY = "nightly.jsonl"  # why: factory/agent/report_cards_nightly.py writes it, outside git
 LATE_DAYS = 2
@@ -48,25 +53,80 @@ def cache_folder() -> Path:
     return Path(os.environ.get("HART_REPORT_CARDS_CACHE") or Path.home() / ".cache/hart/report-cards")
 
 
-def usable(line: Any) -> bool:
-    if not isinstance(line, dict) or not isinstance(line.get("cards"), dict):
-        return False
-    try:
-        date.fromisoformat(line["date"])
-    except (KeyError, TypeError, ValueError):
-        return False
-    return all(
-        isinstance(c, dict)
-        and isinstance(c.get("label"), str)
-        and isinstance(c.get("measures"), dict)
-        and isinstance(c.get("breakdown"), dict)
-        and isinstance(c["breakdown"].get("areas"), list)
-        and (c.get("value") is None or number(c.get("value")))
-        for c in line["cards"].values()
+def day(built: str | None = None) -> date:
+    # why: the owner's day: an evening build is already tomorrow in UTC
+    when = datetime.fromisoformat(built) if built else datetime.now(NEW_YORK)
+    return when.astimezone(NEW_YORK).date()
+
+
+def score(x: Any) -> bool:
+    # why: NaN and infinity fail the comparison
+    return x is None or (number(x) and 0 <= x <= 10)
+
+
+def measure(x: Any) -> bool:
+    return x is None or (number(x) and abs(x) <= SANE)
+
+
+def writable(value: Any) -> bool:
+    # why: a lone surrogate reads as JSON and then stops the portal's UTF-8 write
+    todo = [value]
+    while todo:
+        x = todo.pop()
+        if isinstance(x, str):
+            try:
+                x.encode("utf-8")
+            except UnicodeEncodeError:
+                return False
+        elif isinstance(x, dict):
+            todo += [*x.keys(), *x.values()]
+        elif isinstance(x, list):
+            todo += x
+    return True
+
+
+def usable_area(a: Any) -> bool:
+    return (
+        isinstance(a, dict)
+        and isinstance(a.get("area"), str)
+        and score(a.get("score"))
+        and isinstance(a.get("parts"), dict)
+        and all(score(p) for p in a["parts"].values())
+        and isinstance(a.get("not_measured"), list)
+        and all(isinstance(k, str) for k in a["not_measured"])
     )
 
 
-def nightly_lines(folder: Path | None = None) -> tuple[list[dict[str, Any]], list[str]]:
+def usable_card(c: Any) -> bool:
+    return (
+        isinstance(c, dict)
+        and isinstance(c.get("label"), str)
+        and "value" in c
+        and score(c["value"])
+        and isinstance(c.get("measures"), dict)
+        and all(measure(m) for m in c["measures"].values())
+        and isinstance(c.get("breakdown"), dict)
+        and isinstance(c["breakdown"].get("areas"), list)
+        and all(usable_area(a) for a in c["breakdown"]["areas"])
+    )
+
+
+def usable(line: Any, today: date) -> bool:
+    if not isinstance(line, dict) or not isinstance(line.get("cards"), dict):
+        return False
+    text = line.get("date")
+    if not isinstance(text, str) or not DAY.fullmatch(text):
+        return False
+    try:
+        if date.fromisoformat(text) > today + timedelta(days=1):
+            return False
+    except ValueError:
+        return False
+    return all(usable_card(c) for c in line["cards"].values()) and writable(line)
+
+
+def nightly_lines(folder: Path | None = None, today: date | None = None) -> tuple[list[dict[str, Any]], list[str]]:
+    today = today or day()
     path = (folder or cache_folder()) / NIGHTLY
     try:
         texts = path.read_bytes().decode("utf-8", "replace").split("\n")
@@ -80,7 +140,7 @@ def nightly_lines(folder: Path | None = None) -> tuple[list[dict[str, Any]], lis
             line = json.loads(text)
         except (ValueError, RecursionError):
             line = None
-        if usable(line):
+        if usable(line, today):
             lines.append(line)
         else:
             warnings.append(f"report cards: {NIGHTLY} line {n} left out: not a nightly result")
@@ -90,6 +150,11 @@ def nightly_lines(folder: Path | None = None) -> tuple[list[dict[str, Any]], lis
 def results(lines: Lines, card: str) -> list[tuple[str, Mapping[str, Any]]]:
     by_day = {x["date"]: x["cards"][card] for x in lines if card in x["cards"]}
     return sorted(by_day.items())
+
+
+def scored(lines: Lines, card: str) -> list[tuple[str, Mapping[str, Any]]]:
+    # why: the score, its area table, its text and its detail are of one night
+    return [(d, c) for d, c in results(lines, card) if c["value"] is not None]
 
 
 def late(day: str, today: date) -> bool:
@@ -152,11 +217,10 @@ def join(scores: Mapping[str, Any], lines: Lines, today: date) -> dict[str, Any]
     data = copy.deepcopy(dict(scores))
     for cat in data.get("categories", []):
         points = [{**p, "line": p.get("method", "")} for p in cat.get("scores") or []]
-        got = results(lines, cat["id"])
+        got, nights = results(lines, cat["id"]), scored(lines, cat["id"])
         points += [
-            {"date": day, "value": c["value"], "label": c["label"], "line": c["label"], "nightly": True}
-            for day, c in got
-            if c["value"] is not None
+            {"date": d, "value": c["value"], "label": c["label"], "line": c["label"], "nightly": True}
+            for d, c in nights
         ]
         cat["scores"] = sorted(points, key=lambda p: p.get("date", ""))
         if not cat["scores"]:
@@ -171,10 +235,10 @@ def join(scores: Mapping[str, Any], lines: Lines, today: date) -> dict[str, Any]
             "line": last["line"],
             "mark": mark,
         }
-        if got and got[-1][1]["value"] is None:
+        if got and got[-1][1]["value"] is None and got[-1][0] > last.get("date", ""):
             cat["current"]["unscored"] = got[-1][0]
         # why: the old area table and card text are about the old scoring
-        newest = breakdown(*got[-1]) if nightly and got else None
+        newest = breakdown(*nights[-1]) if nightly else None
         if newest:
             cat["table"] = area_table(newest)
             if cat["id"] != "code":  # why: the code card's text still says what its one area is
@@ -194,13 +258,14 @@ def detail(scores: Mapping[str, Any], lines: Lines, ref: str, read: Reader) -> d
     for cat in scores.get("categories", []):
         points = cat.get("scores") or []
         latest = points[-1] if points else {}
-        newer = results(lines, cat["id"])
-        got = breakdown(*newer[-1]) if newer else kept.get(cat["id"])
+        # why: the kept breakdown is of the last old point, so it wins when that point is the newest
+        nights = scored(lines, cat["id"]) if latest.get("nightly") else []
+        got = breakdown(*nights[-1]) if nights else kept.get(cat["id"])
         why = None
         if not got:
             why = "no score yet" if not latest else "scored by hand, with no kept measures"
-            if newer:
-                why = f"the nightly run of {newer[-1][0]} measured no area"
+            if nights:
+                why = f"the nightly run of {nights[-1][0]} kept no areas"
         cards[cat["id"]] = {
             "latest": {
                 **{k: latest.get(k) for k in ("date", "value", "label", "provenance")},
