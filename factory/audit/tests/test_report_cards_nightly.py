@@ -88,7 +88,7 @@ class Scoring(unittest.TestCase):
     def test_a_ux_run_that_kept_no_result_is_no_score(self) -> None:
         with mock.patch.object(nightly, "run_group", return_value="not cached: a page was not read\n"):
             got = self.score("ux", nightly.ux_measures)
-        self.assertIsNone(got["value"])
+        self.assertEqual((got["value"], got["label"]), (None, "v2-nightly"))
 
     def test_a_ux_run_without_pages_or_slices_is_no_score(self) -> None:
         facts = {"content_answered_share": 1, "audience_answered_share": 1}
