@@ -120,21 +120,14 @@ LINE_WRAPPERS: dict[str, frozenset[str]] = {
 # Launchers that run a command after their subcommand: uv run, poetry run, pdm run, pipx run.
 RUNNERS: dict[str, frozenset[str]] = {
     "uv": frozenset(
-        {
-            "--with",
-            "--with-requirements",
-            "--python",
-            "-p",
-            "--project",
-            "--directory",
-            "--package",
-            "--extra",
-            "--group",
-            "--env-file",
-            "--index",
-            "--index-url",
-            "-w",
-        }
+        "-C -P -f -i -p -w --allow-insecure-host --cache-dir --color --config-file --config-setting --config-settings"
+        " --config-settings-package --default-index --directory --env-file --exclude-newer --exclude-newer-package"
+        " --extra --extra-index-url --find-links --fork-strategy --group --index --index-strategy --index-url"
+        " --keyring-provider --link-mode --max-recursion-depth --no-binary-package --no-build-isolation-package"
+        " --no-build-package --no-editable-package --no-extra --no-group --no-sources-package --only-group --package"
+        " --prerelease --prerelease-package --preview-features --project --python --python-fetch --python-platform"
+        " --python-preference --refresh-package --reinstall-package --resolution --trusted-host --upgrade-group"
+        " --upgrade-package --with --with-editable --with-requirements".split()
     ),
     "poetry": frozenset(),
     "pdm": frozenset(),

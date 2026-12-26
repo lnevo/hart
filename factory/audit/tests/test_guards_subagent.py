@@ -335,6 +335,8 @@ class SubagentGuard(unittest.TestCase):
             "hart-python -c 'import paho.mqtt.client'",
             "hart-python - <<'X'\nimport paho.mqtt.client\nX",
             "uv run - <<'X'\nimport paho.mqtt.client\nX",
+            "uv run --cache-dir .cache - <<'X'\nimport paho.mqtt.client\nX",
+            "uv run --cache-dir .cache hart-python -c 'import paho.mqtt.client'",
             "node -e \"require('child_process').exec('scp a pi:b')\"",
             "perl -e 'system(\"tools/hosts/pi_quit_panelpro.sh\")'",
         ):
