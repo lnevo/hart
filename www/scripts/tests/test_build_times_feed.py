@@ -18,7 +18,6 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("www/scripts")
 import build_times_feed as feed  # noqa: E402
-import build_times_tests  # noqa: E402
 import build_times_util  # noqa: E402
 
 
@@ -382,30 +381,6 @@ class BuildTimesFeed(unittest.TestCase):
         # why: the first build's points stay on the page when the log has been cleared, cpu with them
         self.assertEqual({s["id"]: s.get("cpu") for s in second["series"]}.get("ready-total"), by["ready-total"]["cpu"])
 
-    def test_the_test_summary_is_per_test_medians_slowest_first_and_capped(self) -> None:
-        now = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
-
-        def t(stamp: str, name: str, wall: str, cpu: str, outcome: str = "pass") -> list[str]:
-            return [stamp, "ready", name, wall, cpu, outcome, "wt"]
-
-        rows = [
-            t("2026-12-20T01:00:00Z", "a.py::A.slow", "4.000", "1.000"),
-            t("2026-12-20T02:00:00Z", "a.py::A.slow", "6.000", "3.000", "fail"),
-            t("2026-12-20T02:00:00Z", "a.py::A.fast", "0.100", ""),
-            t("2026-10-01T02:00:00Z", "a.py::A.old", "99.000", "99.000"),
-        ]
-        got = build_times_tests.tests_summary(rows, now)
-        self.assertEqual(
-            got["tests"],
-            [
-                ["a.py::A.slow", 2, 5.0, 2.0, 1, "2026-12-20T02:00:00Z"],
-                ["a.py::A.fast", 1, 0.1, None, 0, "2026-12-20T02:00:00Z"],
-            ],
-        )
-        self.assertEqual((got["tests_seen"], got["rows_read"], got["wall_s_total"]), (2, 3, 10.1))
-        self.assertEqual([x[0] for x in build_times_tests.tests_summary(rows, now, cap=1)["tests"]], ["a.py::A.slow"])
-        self.assertEqual(build_times_tests.tests_summary([], now)["tests"], [])
-
     def test_the_runs_are_asked_for_one_day_at_a_time_newest_first_and_stop_at_the_start(self) -> None:
         asked: list[str] = []
 
@@ -694,7 +669,7 @@ class EarlierFeed(unittest.TestCase):
 
     def main(self, built: dict | None = None) -> tuple[int, str]:
         err = io.StringIO()
-        argv = ["build_times_feed.py", "--out", str(self.out), "--tests-out", str(self.root / "t.json"), "--no-github"]
+        argv = ["build_times_feed.py", "--out", str(self.out), "--no-github"]
         with (
             mock.patch.object(sys, "argv", argv),
             mock.patch.object(feed.build_times_last, "LAST", self.copy),
@@ -702,7 +677,6 @@ class EarlierFeed(unittest.TestCase):
             mock.patch.object(feed.paths, "timings_log", return_value=None),
             mock.patch.object(feed, "land_dir", return_value=self.root / "runs"),
             mock.patch.object(feed, "build", return_value=built or {"series": []}),
-            mock.patch.object(feed, "tests_summary", return_value={"tests": 0}),
             contextlib.redirect_stderr(err),
             contextlib.redirect_stdout(io.StringIO()),
         ):

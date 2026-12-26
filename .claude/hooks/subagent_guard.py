@@ -32,7 +32,7 @@ import acts  # noqa: E402
 import block_log  # noqa: E402
 import shell_parse  # noqa: E402
 import yardmaster  # noqa: E402
-from subagent_git import gh_problem  # noqa: E402
+from subagent_git import asks_help, gh_problem  # noqa: E402
 from subagent_interp import script_index  # noqa: E402
 from block_log import Guard, Rule, refuse  # noqa: E402
 from shell_parse import base  # noqa: E402
@@ -186,7 +186,8 @@ GUARD = Guard("subagent_guard", RULES)
 
 
 def blocked_name(word: str, args: list[str]) -> bool:
-    name, first = base(word), next((w for w in shell_parse.operands(args)[0] if not w.startswith("-")), "")
+    name, ops = base(word), shell_parse.operands(args)[0]
+    first = "" if name.endswith(".py") and asks_help(ops) else next((w for w in ops if not w.startswith("-")), "")
     return name in BLOCKED_PROGRAMS or f"{name} {first}" in BLOCKED_PROGRAMS or name.startswith(BLOCKED_PREFIXES)
 
 

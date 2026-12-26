@@ -3,7 +3,7 @@ from __future__ import annotations
 import re
 from typing import Literal
 
-# why: owner Q1 (jobs/guard-cut/DESIGN.md): merges, approvals, repo and release changes publish; other gh writes pass
+# why: owner Q1, 2026-12-20: merges, approvals, repo and release changes publish; other gh writes pass
 GH_PUBLISH = {("pr", "merge")} | {("repo", v) for v in ("create", "edit", "delete", "archive", "rename", "transfer")}
 GH_PUBLISH |= {("release", v) for v in ("create", "edit", "delete", "delete-asset", "upload")}
 GH_PUBLISH |= {(kind, v) for kind in ("secret", "variable") for v in ("set", "delete", "remove")}
@@ -17,6 +17,12 @@ GH_API_SENDS = {"-X", "--method", "--input"}
 GH_API_VALUES = {"-H", "--header", "-p", "--preview", "--hostname", "--cache"} | GH_API_FILTERS
 GRAPHQL_WRITE = re.compile(r"(?<![\w$])(mutation|subscription)(?!\w)", re.I)
 Problem = Literal["", "gh-write"]
+
+
+def asks_help(args: list[str]) -> bool:
+    # why: --help prints a script's usage and runs nothing; after `--` or in a comment it is no option
+    end = next((i for i, a in enumerate(args) if a == "--" or a.startswith("#")), len(args))
+    return bool({"-h", "--help"} & set(args[:end]))
 
 
 def gh_words(args: list[str], count: int = 2) -> list[str]:

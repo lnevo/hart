@@ -580,6 +580,7 @@ cmd = ["python3", "factory/audit/check_rulings.py"]
 docs_only = true
 inputs = [
   "wiki/rulings.toml",
+  "archive/rulings-withdrawn.toml",
   "factory/pipeline/checks.toml",
 ]
 # the files the rows name as enforcers, and the project pages it reads for their Status line
