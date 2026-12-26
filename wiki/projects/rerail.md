@@ -24,7 +24,7 @@ Smallest first. Each lane ships on its own PR.
 
 ## Open point
 
-An open, held PR takes the build-times feed files out of git ([#3238](https://github.com/lnevo/hart/pull/3238)). It overlaps R1: the unread `www/admin/data/test-timings.json` writer in `www/scripts/build_times_feed.py` and the feed refresh in `factory/agent/housekeeping.py` and `factory/ship_merge.py`. That part of R1 waits on the owner's decision on that PR.
+An open, held PR takes the build-times feed files out of git ([the held PR](https://github.com/lnevo/hart/pull/3238)). It overlaps R1: the unread `www/admin/data/test-timings.json` writer in `www/scripts/build_times_feed.py` and the feed refresh in `factory/agent/housekeeping.py` and `factory/ship_merge.py`. That part of R1 waits on the owner's decision on that PR.
 
 ## Known conflict
 
