@@ -532,7 +532,7 @@ def ship_steps(repo: Path, args: argparse.Namespace) -> None:
     say(f"head {head}")
     say(f"ready #{number} {head}")
     lane_text = next((t for t in (begun.text.body, begun.view.get("body", "")) if all(job_record.lane_of(t))), "")
-    job_record.ready(repo, number, begun.target, begun.text.title, lane_text, base, touched)
+    job_record.ready(repo, job_record.Shipped(number, begun.target, begun.text.title, lane_text, base, touched))
 
 
 def open_or_update(repo: Path, view: dict, branch: str, head: str, t: Text) -> tuple[int, str]:

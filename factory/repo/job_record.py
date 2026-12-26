@@ -16,7 +16,7 @@ from collections import Counter
 from collections.abc import Callable, Collection, Iterable
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -60,6 +60,15 @@ GH_FIELDS = "number,state,headRefName,body,createdAt,mergedAt,closedAt,additions
 
 class JobError(Exception):
     pass
+
+
+class Shipped(NamedTuple):
+    number: int
+    branch: str
+    title: str
+    body: str
+    base: str
+    paths: Collection[str]
 
 
 def quiet(fn):
@@ -231,8 +240,9 @@ def start(
 
 
 @quiet
-def ready(repo: Path, number: int, branch: str, title: str, body: str, base: str, paths: Collection[str]) -> None:
+def ready(repo: Path, pr: Shipped) -> None:
     """make ready pushed: the job has a PR and is in review."""
+    number, branch, title, body, base, paths = pr
     lane, jobs = lane_of(body), read_all()[0]
     hits = [j for j in matching(jobs, pr=number, branches=[branch, repo.name], lane=lane) if j["pr"] in (0, number)]
     ident = hits[0]["id"] if hits else job_id(*lane, branch)

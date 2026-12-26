@@ -90,7 +90,7 @@ class JobCase(unittest.TestCase):
         return path
 
     def ready(self, tree: Path, number: int = 9, body: str = "text", branch: str = "agent/claude/topic") -> None:
-        jr.ready(tree, number, branch, "PR title", body, "origin/main", ["tool.py"])
+        jr.ready(tree, jr.Shipped(number, branch, "PR title", body, "origin/main", ["tool.py"]))
 
     def warnings(self, act) -> list[str]:
         err = io.StringIO()
