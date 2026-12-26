@@ -25,12 +25,14 @@ from hartlib.core.paths import main_checkout  # noqa: E402
 import pr_owner  # noqa: E402
 
 CHECK_WORKFLOW = "check"
+NOT_RECHECKED = ("main-red", "api-balance-old")
 SEEN_DAYS = 7
 SHOW_FOR = timedelta(days=1)  # why: a session started later is told of an alarm raised within the last day only
 GH_TIMEOUT = 60
 FAILED = ("failure", "timed_out", "startup_failure")
 # why: the alarms left once the GitHub issue was retired (decision 5); old guard-repeat or lane-late events stay unshown
-ALARMS = ("main-red", "portal-stale", "worktree-kept", "pr-unlanded", "site-deploy-failed")  # why: land_site.TRIGGER
+SITE_FAILED = "site-deploy-failed"  # why: land_site.TRIGGER
+ALARMS = ("main-red", "portal-stale", "worktree-kept", "pr-unlanded", SITE_FAILED, "api-balance-old")
 PORTAL_STAMP = Path.home() / ".cache" / "hart" / "status" / "last-build.json"
 PORTAL_SEEN = PORTAL_STAMP.with_name("stale-seen.json")  # why: the stale stamp the last hourly check read
 PORTAL_STALE = timedelta(minutes=10)  # why: cron builds every minute; ten missed runs is a stopped build
@@ -315,13 +317,13 @@ def still_holds(ev: Mapping[str, Any], where: Recheck, now: datetime, listed: Li
         now_stamp = read_stamp(stamp)
         # why: an unreadable stamp cannot clear the alarm; a newer build or a fresh one does
         return now_stamp is None or (now_stamp["built"] == built and stale(now_stamp, now))
-    # why: main-red needs GitHub to recheck; its text says when it was seen
+    # why: main-red needs GitHub to recheck, api-balance-old a TOML reader; their text says when it was seen
     return True
 
 
 def shown_text(ev: Mapping[str, Any], at: datetime) -> str:
     text = str(ev.get("text") or "")
-    return f"{text} (seen {at:%Y-%m-%d %H:%M}, not rechecked)" if ev.get("trigger") == "main-red" else text
+    return f"{text} (seen {at:%Y-%m-%d %H:%M}, not rechecked)" if ev.get("trigger") in NOT_RECHECKED else text
 
 
 def read_keys(path: Path) -> set[str]:

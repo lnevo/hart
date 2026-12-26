@@ -155,7 +155,9 @@ class Cli(unittest.TestCase):
 
     def test_the_workflow_copies_the_outputs_only_after_the_gate_passed(self) -> None:
         text = (ROOT / ".github/workflows/check.yml").read_text(encoding="utf-8")
-        step = text[text.index("- name: Path gate") : text.index("# Each shard's label")]
+        step = text[
+            text.index("- name: Path gate") : text.index("# A pull request's unit tests run in a shuffled order")
+        ]
         self.assertIn("continue-on-error: true", step)
         self.assertIn("set -euo pipefail", step)
         self.assertLess(step.index("path_gate.py"), step.index('cat "$RUNNER_TEMP/gate.out" >> "$GITHUB_OUTPUT"'))

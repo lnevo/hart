@@ -16,7 +16,7 @@ import time
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Literal, NamedTuple, TextIO
+from typing import ClassVar, Literal, NamedTuple, TextIO
 from collections.abc import Callable, Iterator
 
 Kind = Literal["light", "edit", "heavy"]
@@ -52,6 +52,7 @@ EXIT_GO, EXIT_HOLD, EXIT_USAGE = 0, 1, 2
 EXIT_BOX_DOWN = 3
 REMOTE_PROBE = 3.0
 REMOTE_SLOTS = 2
+REMOTE_EDIT_PLACES = 2
 # why: all of the box's 16 threads (Ryzen 7 5825U); no reserve for CATS (R74, owner 16:16 2026-12-21)
 REMOTE_CORES = 16
 REMOTE_STALE = 2700
@@ -180,6 +181,7 @@ class Remote:
     busy: int
     cores: int
     host: str = ""
+    edit_places: ClassVar[int] = REMOTE_EDIT_PLACES
 
     @property
     def free(self) -> int:
@@ -613,9 +615,9 @@ def worktrees_line(live: int | None) -> str:
 
 
 def print_slots(opts: argparse.Namespace, out: TextIO) -> int:
-    snap = snapshot()
     live = worktrees_live()
     if opts.json:
+        snap = snapshot()
         data = asdict(snap) | {
             "headroom": round(snap.headroom, 2),
             "free_light": snap.free_light,
@@ -628,9 +630,9 @@ def print_slots(opts: argparse.Namespace, out: TextIO) -> int:
             data["remote"] = asdict(box) | {"free": box.free, "jobs": box.jobs}
         print(json.dumps(data), file=out)
     else:
-        print(f"mac: {snap.line()}", file=out)
-        print(remote_snapshot().line(), file=out)
-        print(worktrees_line(live), file=out)
+        import pool_lines
+
+        print(*pool_lines.lines(snapshot, remote_snapshot), worktrees_line(live), sep="\n", file=out)
     return EXIT_GO
 
 

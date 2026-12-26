@@ -1,4 +1,4 @@
-"""check_operations_settings on fixture files (R31): wiki/projects/repo-trim.md, lane R3."""
+"""check_operations_settings on fixture files: wiki/projects/repo-trim.md, lane R3."""
 
 from __future__ import annotations
 

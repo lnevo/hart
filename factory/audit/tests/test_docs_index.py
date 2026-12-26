@@ -234,11 +234,6 @@ class Tree(unittest.TestCase):
         self.assertEqual(status, 0)
         self.assertIn("docs/INDEX.md builds", out)
 
-    def test_no_argument_writes_the_index(self) -> None:
-        status, _, _ = self.run_main([])
-        self.assertEqual(status, 0)
-        self.assertIn("- [A B.md](ops/A%20B.md): Spaced name", (self.root / "docs/INDEX.md").read_text())
-
     def test_check_writes_nothing(self) -> None:
         self.run_main(["--check"])
         self.assertFalse((self.root / "docs/INDEX.md").exists())
@@ -275,10 +270,11 @@ class Arguments(unittest.TestCase):
             self.assertIn(repr(bad), err)
             self.assertEqual(out, "")
 
-    def test_strict_alone_is_refused(self) -> None:
-        status, _, err = self.run_main(["--strict"])
-        self.assertEqual(status, 2)
-        self.assertIn("not a valid combination", err)
+    def test_strict_alone_or_no_argument_is_refused(self) -> None:
+        for argv in (["--strict"], []):
+            status, _, err = self.run_main(argv)
+            self.assertEqual(status, 2)
+            self.assertIn("not a valid combination", err)
 
     def test_help_prints_the_usage(self) -> None:
         for argv in (["--help"], ["-h"], ["--check", "--help"], ["-h", "docs"]):
