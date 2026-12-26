@@ -275,7 +275,8 @@ def run_job(name: str, items: Items, dry_run: bool, verb: str = "delete") -> tup
                 ok = False
                 lines.append(f"{name}: kept {label}: {err}")
     except LeftAlone as why:
-        return ok, [f"{name}: left alone: {why}"]
+        after = f" after {count}" if count and not dry_run else ""
+        return ok, [*lines, f"{name}: left alone{after}: {why}"]
     except BAD as err:
         return False, [*lines, f"{name}: stopped: {err}"]
     done = f"would {verb}" if dry_run else f"{verb}d"

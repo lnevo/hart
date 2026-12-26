@@ -214,6 +214,18 @@ class Edges(unittest.TestCase):
             move()
         self.assertTrue(note.exists())
 
+    def test_a_left_alone_in_the_middle_of_a_run_keeps_the_report_of_what_was_done(self) -> None:
+        def items() -> age_prune.Items:
+            yield "a", lambda: True
+            yield "b", lambda: (_ for _ in ()).throw(OSError("bad"))
+            raise age_prune.LeftAlone("no list")
+
+        self.assertEqual(
+            age_prune.run_job("kind", items(), False),
+            (False, ["kind: kept b: bad", "kind: left alone after 1: no list"]),
+        )
+        self.assertEqual(age_prune.run_job("kind", iter(()), False)[1], ["kind: deleted 0 over 30 days old"])
+
     def test_a_note_made_fresh_after_the_listing_is_kept(self) -> None:
         note = self.note("n.md")
         _, move = next(age_prune.loose_notes(self.main, T.EDGE))
