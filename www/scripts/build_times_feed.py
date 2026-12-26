@@ -850,13 +850,14 @@ SERIES_IDS = _series_table()
 
 def earlier_points(out: Path) -> tuple[dict[str, list], dict[str, list]]:
     # why: the points and the CPU points each series had in the last feed, kept when the local log is not here
-    if out.is_file():
-        try:
-            old = json.loads(out.read_text(encoding="utf-8")).get("series", [])
-            return {s["id"]: s["points"] for s in old}, {s["id"]: s.get("cpu", []) for s in old}
-        except (ValueError, KeyError):
-            pass
-    return {}, {}
+    if not out.is_file():
+        return {}, {}
+    # why: a feed that is there but cannot be read stops the build; read as "no history" it would drop every older point
+    try:
+        old = json.loads(out.read_text(encoding="utf-8"))["series"]
+        return {s["id"]: s["points"] for s in old}, {s["id"]: s.get("cpu", []) for s in old}
+    except (OSError, ValueError, KeyError, TypeError) as err:
+        raise build_times_last.FeedError(f"the earlier build-times feed {out} cannot be read ({err})") from err
 
 
 def series_entry(
@@ -934,11 +935,14 @@ def main() -> int:
     args = parser.parse_args()
     log = paths.timings_log()
     # why: the feed file is gitignored; where it is missing, the copy the last build kept carries the older points
-    prior = build_times_last.prior(args.out, hartlib.root.REPO_ROOT)
-    feed = build(prior, args.days, not args.no_github, log, land_dir())
+    try:
+        prior = build_times_last.prior(args.out, hartlib.root.REPO_ROOT)
+        feed = build(prior, args.days, not args.no_github, log, land_dir())
+    except build_times_last.FeedError as err:
+        print(f"build-times feed not built: {err}", file=sys.stderr)
+        return 1
     text = json.dumps(feed, separators=(",", ":")) + "\n"
-    args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text(text, encoding="utf-8")
+    build_times_last.write_whole(args.out, text)
     build_times_last.keep(text)
     summary = tests_summary(log_rows(paths.cache_dir("test-timings.tsv")), datetime.now(UTC))
     if summary["tests"]:

@@ -205,7 +205,7 @@ def after_land(
 
 def at_merge(root: Path = ROOT, run: Run = run_cmd) -> list[str]:
     # why: ADR-042 decision 5; main's golden snapshot starts building at the merge, not after main's push run
-    # why: the fast-forward restores the committed build-times feed, so it is rebuilt here before a site deploy reads it
+    # why: the build-times feed is gitignored; it is rebuilt here after the fast-forward, before a site deploy reads it
     return fast_forward_main(root, run=run)[1] + refresh_feed(root, run) + warm_golden(root, run)
 
 

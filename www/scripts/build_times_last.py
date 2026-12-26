@@ -9,9 +9,11 @@ local preview place the newest feed into their tree with place().
 
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 
 PORTAL = Path(__file__).resolve().parents[1]  # www/
@@ -21,13 +23,43 @@ CACHE = Path(os.environ.get("HART_BUILD_TIMES_CACHE") or Path.home() / ".cache" 
 LAST = CACHE / "last-feed.json"
 
 
+class FeedError(Exception):
+    """A feed file is there but no feed could be read from it or from git."""
+
+
+def write_whole(path: Path, text: str) -> None:
+    # why: written to a temp file of its own in the same folder, then renamed, so a reader never sees half a feed
+    # and two builds at once never write the same temp file
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(prefix=path.name + ".", suffix=".tmp", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(text)
+        os.chmod(tmp, 0o644)  # why: mkstemp makes it owner-only; the site build copies the feed for the web server
+        os.replace(tmp, path)
+    except BaseException:
+        Path(tmp).unlink(missing_ok=True)
+        raise
+
+
 def keep(text: str, last: Path | None = None) -> None:
-    # why: written whole, then renamed, so a reader never sees half a feed
-    last = last or LAST
-    last.parent.mkdir(parents=True, exist_ok=True)
-    tmp = last.with_name(last.name + ".tmp")
-    tmp.write_text(text, encoding="utf-8")
-    os.replace(tmp, last)
+    write_whole(last or LAST, text)
+
+
+def is_feed(text: str) -> bool:
+    # why: a feed is a JSON object with a "series" list; anything else gives no older points
+    try:
+        data = json.loads(text)
+    except ValueError:
+        return False
+    return isinstance(data, dict) and isinstance(data.get("series"), list)
+
+
+def parses(path: Path) -> bool:
+    try:
+        return path.is_file() and is_feed(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError):
+        return False
 
 
 def seed_from_git(repo: Path, last: Path | None = None) -> bool:
@@ -41,7 +73,7 @@ def seed_from_git(repo: Path, last: Path | None = None) -> bool:
             return False
         for rev in (sha, sha + "^"):  # why: the newest commit that names it is the one that removed it
             shown = git("show", f"{rev}:{TRACKED}")
-            if shown.returncode == 0 and shown.stdout.strip():
+            if shown.returncode == 0 and is_feed(shown.stdout):
                 keep(shown.stdout, last)
                 return True
     except (OSError, subprocess.SubprocessError):
@@ -50,12 +82,22 @@ def seed_from_git(repo: Path, last: Path | None = None) -> bool:
 
 
 def prior(out: Path, repo: Path, last: Path | None = None) -> Path:
-    """The feed a build reads its older points from: the later written of `out` and the kept copy, the copy seeded
-    from git when neither is there. The path returned may not exist: a build then starts with no older points."""
+    """The feed a build reads its older points from: the later written of `out` and the kept copy that reads as a
+    feed, the copy seeded from git when neither does. The path returned may not exist: a build then starts with no
+    older points. FeedError when a file is there, none reads as a feed and git has none either."""
     last = last or LAST
-    if not out.is_file() and not last.is_file():
-        seed_from_git(repo, last)
-    return later(out, last) or last
+    found = later(*(path for path in (out, last) if parses(path)))
+    if found:
+        return found
+    if seed_from_git(repo, last) and parses(last):
+        return last
+    there = [str(path) for path in (out, last) if path.is_file()]
+    if there:
+        raise FeedError(
+            f"no build-times feed could be read from {' or '.join(there)}, and git has no committed feed to start "
+            "from; the feed was not rebuilt, so its older points are not lost. Fix or remove the file, then build again."
+        )
+    return last
 
 
 def later(*paths: Path) -> Path | None:
