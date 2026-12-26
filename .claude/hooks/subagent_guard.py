@@ -15,7 +15,6 @@ copies pass; Windows: open with the flag clear, closed while set (R74). No git h
 from __future__ import annotations
 
 import json
-import os
 import re
 import shlex
 import sys
@@ -255,27 +254,13 @@ def remote_part_problem(program: str, args: list[str]) -> str:
     return ""
 
 
-def operating() -> bool:
-    # why: as main_guard.operating(), read on each call: a flag file that exists or cannot be checked counts as set
-    forced = os.environ.get("HART_GUARD_OPERATING")
-    if forced in ("0", "1"):
-        return forced == "1"
-    try:
-        os.stat(os.environ.get("HART_OPERATING_FLAG") or os.path.expanduser("~/.hart_operating"))
-    except FileNotFoundError:
-        return False
-    except OSError:
-        return True
-    return True
-
-
 def windows_act(program: str, args: list[str], stdin: str) -> Found | None:
     # why: R74 (owner, 16:16 2026-12-21): with the flag clear a subagent does on the Windows box what it does on the
     # why: Mac; with any holder it does nothing there. None: the command is not aimed at the Windows box alone.
     import main_guard  # why: it reads hart.env; loaded only for an ssh, scp or rsync line
 
     env = main_guard.layout_env()
-    win, clear = env.win, not operating()
+    win, clear = env.win, main_guard.operating() is None
     if program == "ssh":
         target, remote, wrong = remote_command(args)
         host = re.sub(r"^ssh://|:\d+$", "", main_guard.expand_vars(target, env.values)).split("@")[-1].lower()
