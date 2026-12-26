@@ -87,6 +87,8 @@ class SubmoduleCase(SubmoduleBase):
         for k, v in (("core.bare", "false"), ("user.email", "t@example.com"), ("user.name", "t")):
             git(plugin, "config", k, v)
         self.side_commit(plugin)
+        self.kept(f"{TIDY.SUBMODULES[0]} holds a repository of its own")
+        shutil.rmtree(plugin / ".git")
         self.kept(f"{TIDY.SUBMODULES[0]} has files but is not a submodule")
 
     def test_a_local_origin_in_a_submodule_keeps_the_tree(self) -> None:
