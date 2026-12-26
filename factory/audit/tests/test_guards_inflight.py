@@ -1,4 +1,4 @@
-"""The edit guard's in-flight warning, rule R54 (wiki/projects/process-reset.md, lane P-L41)."""
+"""The edit guard's in-flight warning, rule R6 (wiki/projects/process-reset.md, lane P-L41)."""
 
 from __future__ import annotations
 
