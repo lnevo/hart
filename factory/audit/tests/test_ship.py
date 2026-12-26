@@ -104,7 +104,6 @@ class ShipCase(unittest.TestCase):
             "GH_VIEW": str(self.view),
             "HART_STEP_TIMINGS_LOG": "",
             "HART_EVENTS_DIR": "off",
-            "HART_TESTS_RAN_FILE": str(root / "ran.txt"),
         }
         patch = unittest.mock.patch.dict(os.environ, env)
         patch.start()
@@ -241,11 +240,8 @@ class ShipCase(unittest.TestCase):
         )
 
     def test_ready_starts_neither_the_named_tests_nor_the_portal_build(self) -> None:
-        ran_file = self.main.parent / "ran.txt"
-        ran_file.write_text("")
         ran, pushed, err = self.shipped()
         self.assertTrue(pushed, err)
-        self.assertFalse(ran_file.exists(), "make ready takes the count file of the scratch run, not the caller's")
         want = ["host-values", "check_public_text.py", "snapshot_golden.py", "changed_kind.py"]
         self.assertEqual([*want, "plan.py", "plan.py", "plan-test"], ran, err)
         self.assertIn("private host values: passed\n", self.out.getvalue())

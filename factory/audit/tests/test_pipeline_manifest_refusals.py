@@ -57,7 +57,6 @@ class LoadTest(Refusing):
         self.assertRefused(step(name=None), "step 1: name: missing")
         self.assertRefused(step(docs_only='"yes"'), "docs_only: must be true or false")
         self.assertRefused(step(cmd='"python3 tools/a.py"'), "cmd: must be a list")
-        self.assertRefused(step(runner='"panels"'), "runner: 'panels' is not one of check")
         self.assertRefused(step(group='"fast"'), "group: 'fast'")
         self.assertRefused(step(git="[]"), "step 'one': git: not a field")
 

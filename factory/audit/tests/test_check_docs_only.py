@@ -266,7 +266,7 @@ class OneList(unittest.TestCase):
         """The docs path skips the full run, so its checks must be ones the full run makes too: the manifest's
         docs-only steps, each in the static group or a job of its own that check.sh always queues (not the portal
         build, which check.sh runs only where its inputs are)."""
-        docs = manifest.select(manifest.load(), "check", docs_only=True)
+        docs = manifest.select(manifest.load(), docs_only=True)
         self.assertGreaterEqual(len(docs), 6)
         for step in docs:
             with self.subTest(step.name):
@@ -291,7 +291,7 @@ class OneList(unittest.TestCase):
         self.assertEqual({"ok", "failed"}, {r[4] for r in rows})
 
     def run_docs_checks(self, timings: Path | None) -> tuple[list[Any], Path]:
-        docs = manifest.select(manifest.load(), "check", docs_only=True)
+        docs = manifest.select(manifest.load(), docs_only=True)
         with tempfile.TemporaryDirectory() as d:
             repo = Path(d)
             (repo / "factory/ci").mkdir(parents=True)
@@ -574,7 +574,7 @@ class Kinds(unittest.TestCase):
 
 
 def _glob(path: str, pattern: str) -> bool:
-    return docs_unit_tests.glob_match(path, pattern)
+    return docs_unit_tests.glob_regex(pattern).fullmatch(path) is not None
 
 
 if __name__ == "__main__":
