@@ -4,7 +4,6 @@ the memory folder check gives at most one warning line. A fake factory/ship.py s
 
 from __future__ import annotations
 
-import importlib.util
 import io
 import json
 import os
@@ -16,29 +15,18 @@ import unittest
 from datetime import datetime, UTC
 from unittest import mock
 from pathlib import Path
-from types import ModuleType
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
+hartlib.root.use("factory/audit/tests")
+from repo_template import load_module  # noqa: E402
+
 ROOT = hartlib.root.REPO_ROOT
-
-
-def _load(name: str, path: Path) -> ModuleType:
-    """The module at `path`, loaded by path under `name`."""
-    spec = importlib.util.spec_from_file_location(name, path)
-    if spec is None or spec.loader is None:
-        raise ImportError(f"cannot load {path}")
-    mod = importlib.util.module_from_spec(spec)
-    sys.modules[name] = mod
-    spec.loader.exec_module(mod)
-    return mod
-
-
 os.environ["HART_BLOCK_LOG"] = "/nonexistent/blocks.jsonl"  # why: a session start here must not trim the real log
-HOOK = _load("worktree_sweep_hook_test", ROOT / ".claude/hooks/worktree_sweep.py")
+HOOK = load_module("worktree_sweep_hook_test", ROOT / ".claude/hooks/worktree_sweep.py")
 
 
 def run_start(case: unittest.TestCase, cwd: str, source: str, **said: list[str]) -> list[str]:
@@ -378,7 +366,7 @@ class SessionLineAtStart(unittest.TestCase):
         self.assertEqual((done.returncode, done.stderr), (0, ""))
         self.assertRegex(done.stdout, r"\ANow: [A-Z][a-z]{2} \d{4}-\d{2}-\d{2} \d{2}:\d{2} \S+\n\Z")
         at = datetime(2026, 12, 14, 7, 7, tzinfo=UTC)
-        nudge = _load("eta_nudge_clock_test", ROOT / ".claude/hooks/eta_nudge.py")
+        nudge = load_module("eta_nudge_clock_test", ROOT / ".claude/hooks/eta_nudge.py")
         self.addCleanup(time.tzset)  # why: runs after patch.dict puts TZ back, so later tests see the real zone
         with mock.patch.dict(os.environ, {"TZ": "America/New_York"}):
             time.tzset()

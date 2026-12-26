@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import importlib.util
 import os
 import sys
 import tempfile
@@ -13,16 +12,10 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
+hartlib.root.use("factory/audit/tests")
+from repo_template import load_module  # noqa: E402
+
 ROOT = hartlib.root.REPO_ROOT
-
-
-def load(path: Path, name: str):
-    spec = importlib.util.spec_from_file_location(name, path)
-    assert spec is not None and spec.loader is not None, path
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[name] = module
-    spec.loader.exec_module(module)
-    return module
 
 
 def write(path: Path, text: str, age: float = 0) -> Path:
@@ -39,7 +32,7 @@ class OrientLine(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.tree = Path(os.path.realpath(tmp.name)) / ".claude/worktrees/wf_abc-3"
         hartlib.root.use("factory/repo")
-        self.orient = load(ROOT / "factory/repo/orient.py", "hart_orient_progress_test")
+        self.orient = load_module("hart_orient_progress_test", ROOT / "factory/repo/orient.py")
 
     def line(self) -> str:
         tree = self.orient.Tree(str(self.tree), "worktree-wf_abc-3", "a" * 40, "", 2)

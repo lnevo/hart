@@ -2,14 +2,12 @@
 
 from __future__ import annotations
 
-import importlib.util
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
-from typing import Any
 from unittest import mock
 
 sys.path[:0] = [
@@ -17,19 +15,11 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
+hartlib.root.use("factory/audit/tests")
+from repo_template import load_module  # noqa: E402
+
 ROOT = hartlib.root.REPO_ROOT
-
-
-def load(path: Path, name: str) -> Any:
-    spec = importlib.util.spec_from_file_location(name, path)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[name] = module
-    spec.loader.exec_module(module)
-    return module
-
-
-P = load(ROOT / "factory/status/preview.py", "hart_status_preview_test")
+P = load_module("hart_status_preview_test", ROOT / "factory/status/preview.py")
 
 
 def sh(*args: str, cwd: Path) -> str:
