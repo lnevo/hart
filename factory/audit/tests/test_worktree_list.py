@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -18,12 +19,12 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
-hartlib.root.use("factory/agent", "factory/audit/tests")
+hartlib.root.use("factory/agent", "factory/audit/tests", "factory")
 import capacity  # noqa: E402
+import ship_locks  # noqa: E402
 import worktree_list as WL  # noqa: E402
 from host_case import no_host  # noqa: E402
 
-SWEEP_NOW = datetime(2026, 11, 17, 12, 0, tzinfo=UTC)
 GONE = ("worktree_mirrors", "land_main_red", "land_wait", "ready", "land")
 KEPT = (
     "worktree_list",
@@ -80,23 +81,91 @@ class Listing(unittest.TestCase):
 class Locks(unittest.TestCase):
     def test_a_dead_sessions_worktree_waits_until_it_is_idle(self):
         dead = WL.Worktree("/r/dead", "abc", "b", True, "claude agent agent-x (pid 111 start Sat Nov 21 14:25:32 2026)")
-        with mock.patch.object(WL, "pid_running", return_value=False):
-            with mock.patch.object(WL, "idle_since", return_value=SWEEP_NOW - timedelta(minutes=20)):
-                self.assertTrue(WL.lock_held(dead, SWEEP_NOW))
+        with mock.patch.object(ship_locks, "pid_alive", return_value=False):
+            with mock.patch.object(WL, "idle_since", return_value=datetime.now(UTC) - timedelta(minutes=20)):
+                self.assertTrue(WL.lock_held(dead))
             with mock.patch.object(WL, "idle_since", return_value=None):
-                self.assertTrue(WL.lock_held(dead, SWEEP_NOW))
-            with mock.patch.object(WL, "idle_since", return_value=SWEEP_NOW - timedelta(hours=2)):
-                self.assertFalse(WL.lock_held(dead, SWEEP_NOW))
+                self.assertTrue(WL.lock_held(dead))
+            with mock.patch.object(WL, "idle_since", return_value=datetime.now(UTC) - timedelta(hours=2)):
+                self.assertFalse(WL.lock_held(dead))
+
+    def test_a_worktree_touched_while_ps_runs_is_held(self):
+        reason = "claude agent agent-x (pid 333 start Sat Nov 21 14:25:32 2026)"
+        for touch_at, held in ((0, False), (1, True), (2, True)):
+            with self.subTest(touch_at=touch_at), tempfile.TemporaryDirectory() as tmp:
+                index, calls = Path(tmp, ".git/index"), []
+                index.parent.mkdir()
+                index.touch()
+                os.utime(index, (time.time() - 7200,) * 2)
+
+                def ps(argv, **_):
+                    calls.append(argv)
+                    if len(calls) == touch_at:
+                        os.utime(index)
+                    return subprocess.CompletedProcess(argv, 0, stdout="Sun Nov 22 09:00:00 2026\n", stderr="")
+
+                with (
+                    mock.patch.object(ship_locks, "pid_alive", return_value=True),
+                    mock.patch.object(ship_locks.subprocess, "run", ps),
+                ):
+                    self.assertEqual(WL.lock_held(WL.Worktree(tmp, "abc", "b", True, reason)), held)
+                self.assertGreaterEqual(len(calls), touch_at)
+
+    def test_a_lane_lock_binds_through_its_was_part_or_a_live_session_it_names(self):
+        old = datetime.now(UTC) - timedelta(hours=2)
+        rows = (
+            (False, "", True),
+            (True, "hart: lane branch b", False),
+            (True, "hart: lane branch b (pid 1)", False),
+            (True, "hart: lane branch b; was: claude agent x (pid 2)", False),
+            (True, "hart: lane branch b; was: claude agent x (pid 1)", True),
+            (True, "hart: lane branch b; was: the owner reads it", True),
+            (True, "hart: lane pid 2; was: claude agent x (pid 1)", True),
+            (True, "hart: lane pid 1; was: claude agent x (pid 2)", True),
+            (True, "", True),
+        )
+        with (
+            mock.patch.object(ship_locks, "pid_alive", lambda pid: pid == 1),
+            mock.patch.object(WL, "idle_since", return_value=old),
+        ):
+            for locked, reason, held in rows:
+                with self.subTest(reason=reason, locked=locked):
+                    tree = WL.Worktree("/r/x", "abc", "b", locked, reason)
+                    self.assertEqual(WL.lock_held(tree), held and locked)
+
+    def test_the_idle_time_is_read_through_the_git_file_and_an_unreadable_one_is_none(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tree, gitdir = Path(tmp, "tree"), Path(tmp, "gitdir")
+            tree.mkdir()
+            gitdir.mkdir()
+            self.assertIsNone(WL.idle_since(str(tree)))
+            (tree / ".git").write_text(f"gitdir: {gitdir}\n")
+            self.assertIsNone(WL.idle_since(str(tree)))
+            for name, stamp in (("HEAD", 1_000), ("index", 2_000)):
+                (gitdir / name).touch()
+                os.utime(gitdir / name, (stamp, stamp))
+            self.assertEqual(WL.idle_since(str(tree)), datetime.fromtimestamp(2_000, UTC))
+            for bad in (b"no folder named", b"gitdir: \xff\n"):
+                (tree / ".git").write_bytes(bad)
+                self.assertIsNone(WL.idle_since(str(tree)))
+
+    def gone(self, reason: str, ps: str | Exception) -> bool:
+        said = ps if isinstance(ps, Exception) else [subprocess.CompletedProcess([], 0, stdout=ps, stderr="")]
+        with (
+            mock.patch.object(ship_locks, "pid_alive", return_value=True),
+            mock.patch.object(ship_locks.subprocess, "run", side_effect=said) as run,
+        ):
+            answer = WL.lock_session_gone(reason)
+        self.assertEqual(run.call_args.args[0], ["ps", "-o", "lstart=", "-p", "333"])
+        return answer
 
     def test_a_reused_pid_counts_as_a_gone_session(self):
         reason = "claude agent agent-x (pid 333 start Sat Nov 21 14:25:32 2026)"
-        with mock.patch.object(WL, "pid_running", return_value=True):
-            with mock.patch.object(WL, "process_start", return_value=datetime(2026, 11, 22, 9, 0, 0)):
-                self.assertTrue(WL.lock_session_gone(reason))
-            with mock.patch.object(WL, "process_start", return_value=datetime(2026, 11, 21, 14, 25, 33)):
-                self.assertFalse(WL.lock_session_gone(reason))
-            with mock.patch.object(WL, "process_start", return_value=None):
-                self.assertFalse(WL.lock_session_gone(reason))
+        self.assertTrue(self.gone(reason, "Sun Nov 22 09:00:00 2026\n"))
+        self.assertFalse(self.gone(reason, "Sat Nov 21 14:25:33 2026\n"))
+        for unsaid in ("", OSError("no ps"), subprocess.TimeoutExpired("ps", 10)):
+            with self.subTest(unsaid=unsaid):
+                self.assertFalse(self.gone(reason, unsaid))
 
     def test_a_lock_written_in_utc_matches_a_local_ps_time(self):
         """Claude Code records the session start in UTC; ps prints local time. The same moment is the same
@@ -104,42 +173,22 @@ class Locks(unittest.TestCase):
         local = datetime(2026, 11, 24, 23, 8, 5)
         utc = local.astimezone(UTC).replace(tzinfo=None)
         reason = f"claude agent agent-x (pid 333 start {utc:%a %b %d %H:%M:%S %Y})"
-        with (
-            mock.patch.object(WL, "pid_running", return_value=True),
-            mock.patch.object(WL, "process_start", return_value=local),
-        ):
-            self.assertFalse(WL.lock_session_gone(reason))
-        with (
-            mock.patch.object(WL, "pid_running", return_value=True),
-            mock.patch.object(WL, "process_start", return_value=local + timedelta(minutes=7)),
-        ):
-            self.assertTrue(WL.lock_session_gone(reason))
+        self.assertFalse(self.gone(reason, f"{local:%a %b %d %H:%M:%S %Y}\n"))
+        self.assertTrue(self.gone(reason, f"{local + timedelta(minutes=7):%a %b %d %H:%M:%S %Y}\n"))
 
     def test_odd_pids_never_count_as_gone(self):
         self.assertFalse(WL.lock_session_gone("pid 99999999999999999999 start x"))  # too long for the pattern
-        with mock.patch.object(WL.os, "kill", side_effect=OverflowError):
-            self.assertTrue(WL.pid_running(2**40))
-        with mock.patch.object(WL.os, "kill", side_effect=ProcessLookupError):
-            self.assertFalse(WL.pid_running(12345))
-        self.assertTrue(WL.pid_running(os.getpid()))
+        with mock.patch.object(ship_locks.os, "kill", side_effect=OverflowError):
+            self.assertFalse(WL.lock_session_gone("pid 12345"))
+        with mock.patch.object(ship_locks.os, "kill", side_effect=ProcessLookupError):
+            self.assertTrue(WL.lock_session_gone("pid 12345"))
+        self.assertFalse(WL.lock_session_gone(f"pid {os.getpid()}"))
 
     @unittest.skipUnless(shutil.which("ps"), "ps not installed")
-    def test_process_start_of_this_process_is_a_time_before_now(self):
-        started = WL.process_start(os.getpid())
-        self.assertIsInstance(started, datetime)
-        self.assertLessEqual(started, datetime.now())
-
-    def test_process_start_reads_ps_and_a_failing_or_blank_ps_is_none(self):
-        said = subprocess.CompletedProcess([], 0, stdout="Sat Nov 21 14:25:32 2026\n", stderr="")
-        with mock.patch.object(WL.subprocess, "run", return_value=said) as run:
-            self.assertEqual(WL.process_start(4242), datetime(2026, 11, 21, 14, 25, 32))
-        self.assertEqual(run.call_args.args[0], ["ps", "-o", "lstart=", "-p", "4242"])
-        for failure in (OSError("no ps"), subprocess.TimeoutExpired("ps", 10)):
-            with self.subTest(failure=failure), mock.patch.object(WL.subprocess, "run", side_effect=failure):
-                self.assertIsNone(WL.process_start(4242))
-        gone = subprocess.CompletedProcess([], 1, stdout="", stderr="")
-        with mock.patch.object(WL.subprocess, "run", return_value=gone):
-            self.assertIsNone(WL.process_start(4242))
+    def test_the_real_ps_tells_this_process_from_an_earlier_one_with_its_pid(self):
+        self.assertTrue(WL.lock_session_gone(f"pid {os.getpid()} start Mon Jan  1 00:00:00 2001"))
+        ahead = datetime.now() + timedelta(days=2)
+        self.assertTrue(WL.lock_session_gone(f"pid {os.getpid()} start {ahead:%a %b %d %H:%M:%S %Y}"))
 
 
 class Parse(unittest.TestCase):

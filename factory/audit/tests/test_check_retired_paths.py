@@ -11,6 +11,7 @@ import tempfile
 import unittest
 from datetime import date
 from pathlib import Path
+from unittest import mock
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -128,6 +129,22 @@ class RetiredPathsTest(unittest.TestCase):
             with contextlib.redirect_stdout(out):
                 self.assertEqual(RP.main(Path(plain)), 1)
         self.assertRegex(out.getvalue(), r"^FAIL git ls-files failed in .*not a git repository")
+
+    def test_only_git_grep_may_exit_1(self) -> None:
+        for command, code, want in (
+            ("grep", 1, (0, "OK: no tracked file names a retired path\n")),
+            ("grep", 2, (1, f"FAIL git grep failed in {self.repo}: exit 2\n")),
+            ("ls-files", 1, (1, f"FAIL git ls-files failed in {self.repo}: exit 1\n")),
+        ):
+            fake = self.repo / "bin/git"
+            fake.parent.mkdir(exist_ok=True)
+            fake.write_text(f'#!/bin/sh\n[ "$3" != {command} ] || exit {code}\n')
+            fake.chmod(0o755)
+            with (
+                self.subTest(command, code=code),
+                mock.patch.dict("os.environ", {"PATH": f"{fake.parent}:/usr/bin:/bin"}),
+            ):
+                self.assertEqual(self.run_main(), want)
 
 
 class RepoListTest(unittest.TestCase):

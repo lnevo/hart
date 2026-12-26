@@ -7,7 +7,6 @@ network or the real worktrees.
 
 from __future__ import annotations
 
-import importlib.util
 import json
 import os
 import subprocess
@@ -22,24 +21,13 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/audit/tests")
-from repo_template import shared  # noqa: E402
+from repo_template import load_module, shared  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("factory/repo", "factory/agent")  # orient.py's halves, and git_cmd, as when it runs
 import orient_overlap as OV  # noqa: E402
 
-
-def load(path: Path, name: str):
-    spec = importlib.util.spec_from_file_location(name, path)
-    if spec is None or spec.loader is None:
-        raise ImportError(f"cannot load {path}")
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[name] = module  # dataclasses look the module up by name
-    spec.loader.exec_module(module)
-    return module
-
-
-OR = load(ROOT / "factory/repo/orient.py", "hart_orient_for_overlap_test")
+OR = load_module("hart_orient_for_overlap_test", ROOT / "factory/repo/orient.py")
 WT = OR.worktree_list
 
 

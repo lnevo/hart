@@ -3,13 +3,12 @@
 from __future__ import annotations
 
 import os
-import re
 import shutil
 import subprocess
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
 from pathlib import Path
 
 sys.path[:0] = [
@@ -22,12 +21,8 @@ import ship_locks  # noqa: E402
 from git_cmd import GitCommandError, git  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
-HART_LOCK, WAS = "hart:", "; was: "
 LSOF_TIMEOUT = 20
-LOCK_PID = re.compile(r"\bpid (\d{1,9})\b")
-LOCK_START = re.compile(r"\bstart (\w{3} \w{3} +\d{1,2} \d{2}:\d{2}:\d{2} \d{4})\b")
-LOCK_IDLE = timedelta(hours=1)  # a dead session's worktree must also be untouched this long
-LEFTOVER = re.compile(r"\?\? (pr-body[^/\"]*\.md)")  # make ready's BODY_FILE, left untracked at the top of a worktree
+LOCK_PID = ship_locks.LOCK_PID
 
 Run = Callable[..., "subprocess.CompletedProcess[str]"]
 Procs = dict[int, tuple[int, str]]
@@ -62,54 +57,10 @@ def worktrees(cwd: str | Path | None = None, held: bool = False) -> list[Worktre
     return [t for t in found if held or not ship_locks.held(t.path)]
 
 
-def claude_text(reason: str) -> str:
-    return reason.partition(WAS)[2] if reason.startswith(HART_LOCK) else reason
-
-
-def pid_running(pid: int) -> bool:
-    """Whether a process with this id exists. Anything but a clear "no such process" counts as running, so an
-    odd answer keeps the worktree."""
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except (OSError, OverflowError, ValueError):
-        return True
-    return True
-
-
-def process_start(pid: int) -> datetime | None:
-    """When the process started (local time, as ps prints it), or None when ps cannot say."""
-    try:
-        out = subprocess.run(["ps", "-o", "lstart=", "-p", str(pid)], capture_output=True, text=True, timeout=10)
-        return datetime.strptime(" ".join(out.stdout.split()), "%a %b %d %H:%M:%S %Y")
-    except (OSError, subprocess.SubprocessError, ValueError):
-        return None
-
-
 def lock_session_gone(reason: str) -> bool:
-    """Whether the lock text names a session that has exited: its pid runs no process, or runs one that started
-    at another time than the lock records (the pid was reused), read as local time or as UTC. Unparseable text
-    never counts as gone."""
-    m = LOCK_PID.search(reason)
-    if m is None:
-        return False
-    pid = int(m.group(1))
-    if not pid_running(pid):
-        return True
-    s = LOCK_START.search(reason)
-    if s is None:
-        return False
-    try:
-        recorded = datetime.strptime(" ".join(s.group(1).split()), "%a %b %d %H:%M:%S %Y")
-    except ValueError:
-        return False
-    started = process_start(pid)
-    if started is None:
-        return False
-    # Claude Code writes the start time in UTC, ps prints local time; either reading of the same moment matches.
-    started_utc = started.astimezone(timezone.utc).replace(tzinfo=None)
-    return min(abs((t - recorded).total_seconds()) for t in (started, started_utc)) > 2
+    """Whether the lock text names a session that has exited; text that names none never counts as gone."""
+    seen = ship_locks.session(reason)
+    return seen is not None and not seen[1]
 
 
 def idle_since(path: str) -> datetime | None:
@@ -117,31 +68,24 @@ def idle_since(path: str) -> datetime | None:
     try:
         gitdir = Path(path) / ".git"
         base = Path(gitdir.read_text().split("gitdir:", 1)[1].strip()) if gitdir.is_file() else gitdir
-        stamps = [f.stat().st_mtime for f in (base / "HEAD", base / "index") if f.exists()]
-        return datetime.fromtimestamp(max(stamps), timezone.utc) if stamps else None
-    except (OSError, IndexError):
+        return ship_locks.touched(base)
+    except (OSError, IndexError, ValueError):
         return None
 
 
-def lock_held(tree: Worktree, now: datetime | None = None) -> bool:
-    """Whether the worktree's lock still binds.
-
-    Claude Code locks each agent worktree to its session's pid so the agent can be resumed. Once that session has
-    exited the lock no longer binds when nothing in the worktree changed for LOCK_IDLE (a guard for a sweep that
-    cannot see the session's process, such as one in another pid namespace). A live session's lock, or one with no
-    pid, still binds; make ready's "hart:" lock binds only through the Claude Code text it keeps (claude_text)."""
-    if not tree.locked or (tree.lock_reason.startswith(HART_LOCK) and not claude_text(tree.lock_reason)):
+def lock_held(tree: Worktree) -> bool:
+    """Whether the worktree's lock still binds: by the sweep's rule (ship_locks.lock_check), or through a live session
+    that a released lock names first."""
+    if not tree.locked:
         return False
-    if not lock_session_gone(tree.lock_reason):
-        return True
     last = idle_since(tree.path)
-    now = now or datetime.now(timezone.utc)
-    return last is None or now - last < LOCK_IDLE
+    kept, released = ship_locks.lock_check(tree.lock_reason, last)
+    return bool(kept or (released and (not lock_session_gone(tree.lock_reason) or idle_since(tree.path) != last)))
 
 
 def leftovers(path: str) -> list[str] | None:
     lines = git("--no-optional-locks", "status", "--porcelain", "--untracked-files=normal", cwd=path).splitlines()
-    names = [m.group(1) for line in lines if (m := LEFTOVER.fullmatch(line))]
+    names = [m.group(1) for line in lines if (m := ship_locks.LEFTOVER.fullmatch(line))]
     return names if len(names) == len(lines) else None
 
 

@@ -30,7 +30,6 @@ from __future__ import annotations
 import argparse
 import csv
 import re
-import subprocess
 import sys
 from pathlib import Path
 
@@ -38,6 +37,7 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib.core import paths  # noqa: E402
+from hartlib.core.files import GitError, git_stdout  # noqa: E402
 
 ROOT = paths.REPO_ROOT
 SUFFIX = ".columns.csv"
@@ -59,27 +59,12 @@ class DataError(Exception):
 def find_sidecars(root: Path = ROOT) -> list[Path]:
     """Every sidecar git lists under root (SCAN_GLOBS, tracked or untracked and not ignored), sorted, outside SKIP and
     dot folders. DataError when git cannot list them."""
+    globs = (f":(glob){g}" for g in SCAN_GLOBS)
     try:
-        done = subprocess.run(
-            [
-                "git",
-                "ls-files",
-                "-z",
-                "--cached",
-                "--others",
-                "--exclude-standard",
-                "--",
-                *(f":(glob){g}" for g in SCAN_GLOBS),
-            ],
-            cwd=root,
-            capture_output=True,
-            text=True,
-        )
-    except OSError as exc:
-        raise DataError(f"git ls-files could not run: {exc}") from exc
-    if done.returncode:
-        raise DataError(f"git ls-files failed: {done.stderr.strip() or f'exit {done.returncode}'}")
-    rels = sorted({p for p in done.stdout.split("\0") if p and (root / p).is_file()})  # not one deleted, unstaged
+        listed = git_stdout(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", *globs).decode()
+    except (GitError, UnicodeDecodeError) as exc:
+        raise DataError(str(exc)) from exc
+    rels = sorted({p for p in listed.split("\0") if p and (root / p).is_file()})  # not one deleted, unstaged
     return [
         root / p
         for p in rels
