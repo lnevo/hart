@@ -177,6 +177,7 @@ class Lane(unittest.TestCase):
         first = build["prompt"].splitlines()[0]
         self.assertTrue(first.startswith("Before anything else, in the folder you start in, run make note PROJECT=x"))
         self.assertIn(f"LANE={self.LANE['id']} ETA=+50m", first)
+        self.assertIn(f"Then run make job-start PROJECT=x LANE={self.LANE['id']} WHAT=", first)
         self.assertEqual(build["prompt"].count('TEXT="build started"'), 1, "one note, not a second in the standing")
 
     def test_a_lane_with_no_description_is_not_built(self) -> None:

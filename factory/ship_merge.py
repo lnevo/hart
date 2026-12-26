@@ -11,9 +11,10 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(p / "tools/hartlib/src") for p in HERE.parents if (p / "tools/hartlib/src").is_dir()][:1]
-sys.path.insert(0, str(HERE))
+sys.path[:0] = [str(HERE), str(HERE / "repo")]
 from hartlib.core.paths import main_checkout  # noqa: E402
-from ship_base import PY, ShipError, gh, git, job_line, paths, run, say  # noqa: E402
+from ship_base import PY, ShipError, gh, git, paths, run, say  # noqa: E402
+import job_record  # noqa: E402
 import ship_rows  # noqa: E402
 import ship_tidy  # noqa: E402
 
@@ -37,7 +38,7 @@ MIX_QUERY = (
 FROM_MAIN = re.compile(r"^Merge (?:remote-tracking )?branch '(?:origin/)?main'|^Merge origin/main\b")
 PR_FIELDS = (
     "number,title,headRefName,state,baseRefName,headRefOid,isDraft,body,mergeable,mergeStateStatus,statusCheckRollup,labels,"
-    "author,mergeCommit,autoMergeRequest,changedFiles"
+    "author,mergeCommit,autoMergeRequest,changedFiles,createdAt,mergedAt,closedAt"
 )
 RUNS = ("run", "list", "--workflow", "check.yml", "--branch", "main", "--event", "push")
 RUN_FIELDS = "databaseId,status,conclusion,url,headSha"
@@ -415,7 +416,6 @@ def await_merge(repo: Path, number: int) -> tuple[dict, int, str]:
 def after_green(repo: Path, number: int, sha: str, branch: str = "") -> None:
     main = main_checkout(repo)
     note(number, fast_forward(main))
-    job_line(number, "done")
     try:
         note(number, ship_tidy.update_pins(main))
         note(
@@ -436,6 +436,7 @@ def after_green(repo: Path, number: int, sha: str, branch: str = "") -> None:
 
 def land_wait(repo: Path, number: int) -> int:
     pr, code, why = await_merge(repo, number)
+    job_record.from_github([pr] if pr else [])
     if code:
         return finish(number, code, why)
     sha = (pr.get("mergeCommit") or {}).get("oid", "")

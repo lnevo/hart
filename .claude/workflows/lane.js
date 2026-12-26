@@ -301,7 +301,7 @@ const readPr = (prompt, label) => agent(prompt, { label, phase: 'Build', schema:
 // The launch note comes first, ahead of the brief (lane HK-L5): it records the project and lane with the harness
 // worktree's folder (make note logs worktree=), so the portal and the reconciler never take the worktree for an
 // unowned lane. A build agent once read the brief first and posted no note, and its worktree showed as U-wf_<run>-<n>.
-const launchNote = (l) => `Before anything else, in the folder you start in, run ${etaNote(l, REVIEW_ROUND_MIN + CHECK_MIN, 'build started', laneWhat(l))} (the lane's ETA and description on the status portal; it ties this worktree to project ${slug}, lane ${l.id}). When you start in the main checkout, run it in your new worktree once make wt made it.
+const launchNote = (l) => `Before anything else, in the folder you start in, run ${etaNote(l, REVIEW_ROUND_MIN + CHECK_MIN, 'build started', laneWhat(l))} (the lane's ETA and description on the status portal; it ties this worktree to project ${slug}, lane ${l.id}). Then run make job-start PROJECT=${slug} LANE=${l.id} WHAT="${laneWhat(l)}" (the job's record). When you start in the main checkout, run both in your new worktree once make wt made it.
 
 `
 const build = async (l) => {

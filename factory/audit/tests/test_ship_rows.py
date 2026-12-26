@@ -141,14 +141,6 @@ class RowsCase(unittest.TestCase):
         self.assertTrue(ROWS.noticed("main-red:4"))
         self.assertFalse(ROWS.noticed("main-red:5"))
 
-    def test_a_ready_pr_with_no_job_row_adds_one_and_sets_it_done_later(self) -> None:
-        jobs = self.root / "jobs.tsv"
-        with unittest.mock.patch.dict(os.environ, {"HART_JOBS_FILE": str(jobs)}):
-            SHIP.job_line(12, title="Add the thing")
-            SHIP.job_line(12, "done")
-        (row,) = [ln.split("\t") for ln in jobs.read_text().splitlines()]
-        self.assertEqual((row[3], row[5], row[6]), ("done", "Add the thing", "12"))
-
 
 class TidyCase(unittest.TestCase):
     def setUp(self) -> None:
