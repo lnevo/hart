@@ -5,6 +5,7 @@ prefix,why
 archive/rulings-withdrawn.toml,the withdrawn rulings and the list of used rule ids
 factory/ci/guards.sh,the guard checks CI runs first
 factory/ci/risky_paths.csv,this list
+factory/land/,the starter of make land
 factory/mk/work.mk,the make targets that ship and land
 factory/ship.py,make ready and make land
 factory/ship_,the modules of make ready and make land

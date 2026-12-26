@@ -35,6 +35,8 @@ LANDS = (
     'bash -c "make land PR=5"',
     "python3 factory/ship.py land --pr 5",
     "python3 factory/ship.py land-wait --pr 5",
+    "python3 -I factory/land/ship.py land --pr 5",
+    "/usr/bin/python3 -I /Users/x/hart/factory/land/ship.py land --pr 5",
     "./factory/ship.py land --pr 5",
     "make ready TITLE=x && make land PR=5",
     "$MAKE land PR=5",
