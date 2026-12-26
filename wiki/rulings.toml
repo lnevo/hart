@@ -15,6 +15,9 @@
 # A row leaves only by moving to the end of archive/rulings-withdrawn.toml, as a [[withdrawn]] row with the date and where
 # it went; that file is also the list of used ids (check_rulings.py checks both files and that each enforcer names a real
 # file or rule).
+# A new or withdrawn row, a changed kind, text or scope, or fewer enforcers needs a new `mark`: the id of the owner's
+# recorded decision. A rule left with judgment alone is withdrawn, with a new mark. Agents write those records too, so
+# the check only stops a forgotten mark, and the review reads the decision's words. This check comes from D1226-4791.
 
 [[ruling]]
 id = "R74"
