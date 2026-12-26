@@ -77,7 +77,7 @@ Rows are in execution order.
 | W1c | Risky paths become a real gate on one short list (high review) | Running | | process-engineer |
 | W1d | The PR-owner stop reminder goes; the session-start list of unlanded PRs stays | Running | #3251 | Cloud Engineer 2 |
 | W1e | Every `make highball` and stale `make land` line reworded; merging.md describes what exists | Done | #3250 | Cloud Engineer 3 |
-| W2a | Tiny test files batched by folder; shard weights go | Running | | Cloud Engineer 1 |
+| W2a | Tiny test files batched by folder; shard weights go | Running | #3253 | Cloud Engineer 1 |
 | W2b | Checks chosen by kind of change: the folder sets the base list, the declared reads add to it (high review) | Queued | | process-engineer |
 | W2b-2 | Main accepts the PR's run for the same tree, after W2b (high review) | Queued | | process-engineer |
 | W2c | Four test groups, after W2b; kept only if the run is about 30 s shorter | Queued | | process-engineer |
@@ -100,7 +100,7 @@ Rows are in execution order.
 | W5c | One command records a chat decision; one search; questions wait in the tray | Queued | | tool-fixer |
 | W5d | One short desk file, open orders only | Queued | | Dispatcher |
 | W6a | Withdrawn rulings to the archive; merge driver goes; rule page built from rulings.toml (high review) | Queued | | process-engineer |
-| W6b | Stale text fixed; idle features' text and done pages go | Queued | | docs-keeper |
+| W6b | Stale text fixed; idle features' text and done pages go | Running | | docs-keeper |
 | W7a | Engineering page shows what is inside a landing, from GitHub's clock | Queued | | site-builder, tool-fixer |
 | W7b | Hand-kept timing files and the per-test log go | Queued | | tool-fixer |
 | W8a | Report cards scored nightly by one script | Queued | | tool-fixer |
@@ -326,6 +326,15 @@ Why: no ETA has been posted since 2026-12-23, an ETA is a guess typed once, a sw
 - Project ETA: the latest due of its running lanes plus the usual time of what is queued.
 - Estimate: 1,000 to 1,500 code lines against 7,100 today (not built).
 
+**Corrected on 2026-12-26** after a history and design check:
+
+- `factory/jobs.py` already keeps one row per job (`jobs.tsv`, written by `make ready`, `land-wait` and the site deploy), and no page reads it. W3a replaces it; there is never a second one beside it. Its locked write is worth keeping.
+- One file per job. A reader skips a bad file and names it.
+- The record also holds `ended`, `kind` and `size`. `queued_at` and `due_source` go unless a view needs them.
+- A subagent's worktree gets its lane from the `Lane:` line in its brief, through a hook on the Agent tool, with no step by the lead. `make ready` fills it in as a fallback. For a cloud or Windows job the lead writes the row at dispatch and GitHub fills the rest.
+- A dead session with an open PR is "no lander", not lost.
+- `due` starts from the usual time by kind and size. Over the last 200 merges, PR open to merge took 10 minutes at the median and 31 at the 80th percentile: 5 and 13 for up to 50 lines, 19 and 53 for over 300. Build time before the PR is not recorded today, so `started` and `ended` are written from day one.
+
 **W3b** then removes `factory/agent/work_state.py`, `reconcile.py`, `factory/status/lane_truth.py`, most of `factory/agent/lanes.py`, `eta_grace.py`, `lane_end.py`, the progress-file demand (`.claude/hooks/progress_stop.py`) and `progress_prune.py`. `.claude/workflows/lane.js` keeps its review and fix job without the `make note` lines. Three regexes read the `Lane:` line today (`work_state.py`, `proposed.py`, `ship_rows.py`); `factory/ship.py` adds the unowned line. `www/admin/alert-bell.js` and `factory/status/work.py` read the grace.
 
 **W3c, what the owner sees** (preview first):
@@ -452,7 +461,7 @@ Settle each in the lane that meets it.
 
 - That `make ux-measure` and the GitHub alert counts run today (W8a).
 - A second home for the nightly card results (W8a).
-- Whether a subagent's worktree can carry its project with no step by the lead (W3a).
+- That a hook on the Agent tool gets the brief and the worktree's id together: read in the documentation, not tried (W3a).
 - The live portal pages: the audits read the code, not the pages (W3c).
 - Whether the owner answers from the portal tray (W5c).
 - Every size and saving estimate in the reviews.
