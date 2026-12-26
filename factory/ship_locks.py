@@ -6,10 +6,13 @@ import csv
 import filecmp
 import functools
 import itertools
+import math
 import os
 import re
 import shutil
 import subprocess
+import tempfile
+import time
 from collections.abc import Iterable
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -134,11 +137,12 @@ def regenerable() -> frozenset[str]:
         raise OSError(f"{REGENERABLE_CSV.name} is malformed: {err}") from err
 
 
-def read_git(path: Path, *args: str) -> str:
+def read_git(path: Path, *args: str, env: dict[str, str] | None = None, deadline: float = math.inf) -> str:
     """git's output; OSError when it fails or warns, since a warning means it could not read everything."""
     argv = ["git", "--no-optional-locks", *args]
+    limit = max(0.0, min(120.0, deadline - time.monotonic()))
     try:
-        done = subprocess.run(argv, cwd=path, capture_output=True, text=True, timeout=120)
+        done = subprocess.run(argv, cwd=path, capture_output=True, text=True, timeout=limit, env=env)
     except ValueError as exc:
         raise OSError(f"git {args[0]}: {exc}") from exc
     if done.returncode or done.stderr.strip():
@@ -147,7 +151,37 @@ def read_git(path: Path, *args: str) -> str:
 
 
 def changes(path: Path) -> list[str]:
-    return read_git(path, "status", "--porcelain", "--untracked-files=normal").splitlines()
+    """git status, and the files git was told not to look at: an edit of one never shows in git status."""
+    rows = read_git(path, "ls-files", "-v", "-z").split("\0")
+    marked = [f"{r[2:]} is marked assume-unchanged or skip-worktree" for r in rows if r[:1] == "S" or r[:1].islower()]
+    return read_git(path, "status", "--porcelain", "--untracked-files=normal").splitlines() + marked
+
+
+def newest(folders: Iterable[Path], deadline: float) -> float:
+    """The latest change time of anything in the folders; OSError when a part cannot be read or the time runs out."""
+    last = 0.0
+
+    def fail(exc: OSError) -> None:
+        raise exc
+
+    for top in folders:
+        for folder, _, files in os.walk(top, onerror=fail):
+            if time.monotonic() > deadline:
+                raise TimeoutError("out of time")
+            last = max(last, *(os.lstat(os.path.join(folder, name)).st_mtime for name in (".", *files)))
+    return last
+
+
+def staged_commit(path: Path, index: Path, date: str, deadline: float) -> str:
+    """A commit on the worktree's HEAD that holds its staged files, the same one each time; its index is only read."""
+    who = {f"GIT_{role}_{key}": "worktree-sweep" for role in ("AUTHOR", "COMMITTER") for key in ("NAME", "EMAIL")}
+    with tempfile.TemporaryDirectory() as tmp:
+        shutil.copy2(index, f"{tmp}/index")
+        dates = {"GIT_AUTHOR_DATE": date, "GIT_COMMITTER_DATE": date}
+        env = {**os.environ, **who, **dates, "GIT_INDEX_FILE": f"{tmp}/index"}
+        tree = read_git(path, "write-tree", env=env, deadline=deadline).strip()
+        said = f"staged files of {path.name}"
+        return read_git(path, "commit-tree", tree, "-p", "HEAD", "-m", said, env=env, deadline=deadline).strip()
 
 
 def drafts(path: Path) -> dict[Path, bytes]:
