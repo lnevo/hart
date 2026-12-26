@@ -9,7 +9,9 @@
 //
 // The guide car rolls on N-gauge track laid on the bench; the hood's outer
 // side rolls on a second N-gauge track on the ground beyond the quench track.
-// Wheels are bought N-scale wheelsets dropped into open axle notches.
+// Wheels are bought N-scale wheelsets (InterMountain 60050). Each axle point
+// rides in a blind notch in the side of its pocket and a wire glued in a groove
+// under the notch keeps the wheelset in when the car is lifted.
 //
 // Filament print, no supports. Every part is a flat plate, an upright block
 // or an extrusion printed on end:
@@ -39,9 +41,14 @@ bench_gap = 2;       // ESTIMATE: bench edge to the car side
 
 /* [N-gauge track and wheelsets] */
 track_h = 3.5;       // rail top above the surface the track lies on
-wheel_d = 5.3;       // 33 in wheel
-axle_len = 14.05;    // over the points
-axle_slot = 1.2;     // width of the open axle notch
+wheel_d = 5.23;      // InterMountain 60050: 33 in wheel, 0.206 in
+axle_len = 14.07;    // InterMountain 60050: 0.554 in axle
+wheels_over = 11.4;  // ESTIMATE: across the outer faces of the two wheels
+axle_slot = 1.2;     // width of the axle notch
+cup_in = 0.9;        // how far each axle point reaches into the side of the pocket
+axle_play = 0.3;     // end float of the axle, total
+frame_t = 1.8;       // side of the pocket
+keeper_d = 0.8;      // keeper wire, 0.032 in brass
 
 /* [Print] */
 wall = 1.6;          // four 0.4 mm lines
@@ -69,7 +76,8 @@ z_b = track_h + 1.0;                       // underside of the car
 car_y0 = 1.5;
 car_y1 = bench_w - 3.5;
 y_c = (car_y0 + car_y1) / 2;               // bench track centre line
-house_w = axle_len + 0.4 + 2 * 1.8;        // wheel housing, across the track
+pocket_w = axle_len - 2 * cup_in + axle_play;  // between the sides of the pocket
+house_w = pocket_w + 2 * frame_t;          // wheel housing, across the track
 house_l = wheel_d + 1.6 + 2 * wall;        // along the track
 house_h = wheel_d - 1.0 + 0.6 + 1.0;       // above the car underside
 qt_y = bench_w + bench_gap + quench_w / 2; // quench track centre line
@@ -97,17 +105,19 @@ module housing_solid() {
   translate([-house_l / 2, -house_w / 2, 0]) cube([house_l, house_w, house_h]);
 }
 
-// Well and axle notches, cut from the underside (z = 0).
+// Pocket, axle notches and keeper grooves, cut from the underside (z = 0).
 module housing_cut() {
   well_l = wheel_d + 1.6;
-  well_w = axle_len + 0.4 - 2 * 0.9;       // the axle points reach into the notches
-  translate([-well_l / 2, -well_w / 2, -eps]) cube([well_l, well_w, house_h - 1.0 + eps]);
+  notch = cup_in + axle_play;              // blind: the outer skin hides the axle point
   axle_z = wheel_d / 2 - 1.0;              // axle centre above the underside
-  for (s = [-1, 1])
-    translate([0, s * (house_w / 2 - 0.9), 0]) {
-      translate([-axle_slot / 2, -1.0, -eps]) cube([axle_slot, 2.0, axle_z + eps]);
-      translate([0, 1.0, axle_z]) rotate([90, 0, 0]) cylinder(d = axle_slot, h = 2.0);
-    }
+  translate([-well_l / 2, -pocket_w / 2, -eps]) cube([well_l, pocket_w, house_h - 1.0 + eps]);
+  for (s = [0, 1]) mirror([0, s, 0]) {
+    translate([-axle_slot / 2, pocket_w / 2 - eps, -eps]) cube([axle_slot, notch + eps, axle_z + eps]);
+    translate([0, pocket_w / 2 - eps, axle_z]) rotate([-90, 0, 0]) cylinder(d = axle_slot, h = notch + eps);
+    // keeper wire, under the axle point
+    translate([-house_l / 2 - 3, pocket_w / 2, -eps])
+      cube([house_l + 6, keeper_d + 0.2, keeper_d + 0.1 + eps]);
+  }
 }
 
 // ---- guide car ----
@@ -263,7 +273,7 @@ module wheels() {
     for (p = [[y_c, track_h], [y_ot, z_g + track_h]], s = [-1, 1])
       translate([s * wheelbase / 2, p[0], p[1] + wheel_d / 2]) rotate([90, 0, 0]) {
         cylinder(d = 1.0, h = axle_len, center = true);
-        for (t = [-1, 1]) translate([0, 0, t * 4.5]) cylinder(d = wheel_d, h = 1.6, center = true);
+        for (t = [-1, 1]) translate([0, 0, t * (wheels_over / 2 - 0.9)]) cylinder(d = wheel_d, h = 1.8, center = true);
       }
 }
 
@@ -276,6 +286,9 @@ module assembled() {
   color("black") truck();
   wheels();
 }
+
+assert(pocket_w > wheels_over + 0.6, "the wheels do not fit between the sides of the pocket");
+assert(wheel_d / 2 - 1.0 - axle_slot / 2 > keeper_d + 0.2, "the keeper wire touches the axle");
 
 // ---- output: single parts come out in print orientation ----
 if (part == "all") { assembled(); if (show_kit) ghost(); }

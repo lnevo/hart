@@ -8,7 +8,7 @@ State: first draft, checked in software only. The owner has not approved the pre
 ./docs/benchwork/coke_guide_car/build.sh   # writes stl/coke_guide_*.stl and preview/*.png
 ```
 
-Previews: [from the quench side](preview/view_quench.png), [without the kit](preview/view_bare.png), [end view](preview/view_end.png).
+Previews: [from the quench side](preview/view_quench.png), [without the kit](preview/view_bare.png), [end view](preview/view_end.png), [the truck from below](preview/view_truck_under.png).
 
 ## Parts
 
@@ -23,7 +23,16 @@ Six STLs, eight pieces, no supports. Each comes out of `build.sh` already in pri
 | `leg` | 1 | Flat. Outer support frame, glued to the outside of the outer wall |
 | `truck` | 1 | Upright. Outer truck; the leg's bottom bar sits in its slot |
 
-Four N-scale 33 in wheelsets drop into open axle notches, two under the car and two under the truck. Gravity holds them, so the wheels stay on the rail when the car is lifted.
+## Wheels
+
+Four InterMountain 60050 wheelsets (N scale, 33 in, nickel silver plated brass, 0.554 in axle; a pack holds 12), two under the car and two under the truck. Part 60053 is the 0.537 in axle for Micro-Trains trucks and is too short here.
+
+There are no separate trucks and nothing swivels. Each wheelset sits in a pocket in the underside:
+
+1. Turn the part over and lower a wheelset into its pocket. Each axle point goes down a notch in the side of the pocket and stops at the notch's round top, which is the bearing.
+2. Lay a piece of 0.8 mm (0.032 in) brass wire in the groove that crosses under each notch and fix it with a drop of glue at its ends, away from the axle. The wire keeps the wheelset in when the car is lifted.
+
+Eight wires, each about 14 mm long; the groove runs 3 mm past the pocket at each end to seat them. Test the roll before gluing; if an axle binds, open the notch with a 1.2 mm drill.
 
 Handrails, ladders and grating are styrene or brass wire, not printed.
 
@@ -42,7 +51,9 @@ Everything to confirm is at the top of `coke_guide_car.scad`.
 | Quench car top, loco top above the ground | 39 mm, 52 mm | Estimate |
 | Hood to car and loco | 2.5 mm | Design choice |
 | Walls | 1.6 mm | Four lines of a 0.4 mm nozzle |
-| Axle length, wheel diameter | 14.05 mm, 5.3 mm | Typical N wheelset; check the ones bought |
+| Axle length, wheel diameter | 14.07 mm, 5.23 mm | InterMountain's published figures for 60050 (0.554 in, 0.206 in) |
+| Across the two wheels | 11.4 mm | Estimate; the pocket is 12.6 mm |
+| Axle notch | 1.2 mm wide, 1.2 mm deep into the side | Design choice; the axle's own diameter is not published |
 
 The owner ruled on 2026-12-26 that the kit and quench car measurements are not needed up front. The estimates are placeholders; the first test fit corrects them.
 

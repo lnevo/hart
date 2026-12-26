@@ -18,3 +18,4 @@ python3 "$HERE/../../../archive/code/benchwork-tools/station_maps_3d/check_stl.p
 "$OPENSCAD" -o "$HERE/preview/view_quench.png" --imgsize=1500,1000 --camera=10,40,5,68,0,205,430 "$SCAD"
 "$OPENSCAD" -o "$HERE/preview/view_bare.png" -D show_kit=false --imgsize=1500,1000 --camera=0,40,5,60,0,150,330 "$SCAD"
 "$OPENSCAD" -o "$HERE/preview/view_end.png" --imgsize=1500,1000 --camera=0,35,5,90,0,90,380 --projection=ortho "$SCAD"
+"$OPENSCAD" -o "$HERE/preview/view_truck_under.png" -D 'part="truck"' --imgsize=1500,1000 --camera=0,0,0,125,0,25,0 --viewall --autocenter "$SCAD"
