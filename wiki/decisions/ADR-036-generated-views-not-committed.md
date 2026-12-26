@@ -36,3 +36,9 @@ Nothing reads the map pages from git. People open `docs/pipeline-map/index.html`
 ## Amendment 2026-11-29
 
 The graph is now a view too: `pipeline_map.json` and its `pipeline-map` merge driver are gone, and the map is derived at run time from `tools/pipeline/map/` ([ADR-037](ADR-037-one-step-manifest.md), 2026-11-29 amendment). Points 3 and 4 no longer name it.
+
+## Amendment 2026-12-25: the build-times feed
+
+- **Owner, 2026-12-25:** the main checkout must not show the feed files as changed. `www/admin/data/build-times.json` is untracked and gitignored, and `www/admin/data/test-timings.json` (never committed) is gitignored. `www/scripts/build_times_feed.py` rebuilds both in the main checkout after each landing (`factory/ship_merge.py`, `factory/agent/housekeeping.py`), so the fast-forward no longer needs a rule for a changed feed.
+- The feed is not a `site_views.py` view: it is built from GitHub runs and the local logs, and its older points come from the feed before it. Each build keeps a copy in `~/.cache/hart/build-times/last-feed.json` (`www/scripts/build_times_last.py`) and reads it when the feed file is missing; the first build with no file and no copy starts from the last committed feed in git.
+- The site build copies the newer of the checkout's feed and the kept copy into the build; with neither, the deploy's `rsync --delete` keeps the live copy (`--filter='P /admin/data/build-times.json'`). `serve_portal.py` and `make site-data` copy it into `www/` for the local preview. No page reads `test-timings.json`, so it is not published.
