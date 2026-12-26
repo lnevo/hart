@@ -111,7 +111,7 @@ class Edges(unittest.TestCase):
         today = self.archive / time.strftime("%Y-%m-%d", time.localtime(T.NOW))
         self.assertEqual(((today / "old.md").read_text(), (today / "old.md").stat().st_mtime), ("old", T.OLD))
         self.assertEqual((old.exists(), edge.exists()), (False, True))
-        self.assertEqual([p.name for p in old.parent.iterdir() if p.is_file()], ["edge.md", "fresh.md"])
+        self.assertEqual(sorted(p.name for p in old.parent.iterdir() if p.is_file()), ["edge.md", "fresh.md"])
         self.assertIn("old loose notes: moved 1 over 30 days old", lines)
 
     def test_a_note_a_worktree_or_a_running_session_uses_stays_and_so_does_one_nobody_can_tell_about(self) -> None:
