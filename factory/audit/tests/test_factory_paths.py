@@ -1,0 +1,38 @@
+"""W5 of wiki/projects/platform-modularity.md: code that names a path moved to factory/ finds and loads it there."""
+
+from __future__ import annotations
+
+import sys
+import unittest
+from pathlib import Path
+
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+ROOT = hartlib.root.REPO_ROOT
+hartlib.root.use("factory/pipeline", "factory/agent")
+import manifest_base  # noqa: E402
+import lanes  # noqa: E402
+
+
+def loaded_from(module: object) -> Path:
+    return Path(str(getattr(module, "__file__", ""))).resolve()
+
+
+class ManifestBase(unittest.TestCase):
+    def test_the_checks_manifest_is_read_from_factory_pipeline(self) -> None:
+        self.assertEqual(manifest_base.MANIFEST, ROOT / "factory/pipeline/checks.toml")
+        data, _shown = manifest_base.read()
+        self.assertTrue(data.get("step"), "checks.toml read with no [[step]] tables")
+
+
+class Lanes(unittest.TestCase):
+    def test_lanes_loads_from_factory_agent_and_reads_orient_pages_from_factory_repo(self) -> None:
+        self.assertEqual(loaded_from(lanes), ROOT / "factory/agent/lanes.py")
+        self.assertEqual(loaded_from(sys.modules["orient_pages"]), ROOT / "factory/repo/orient_pages.py")
+
+
+if __name__ == "__main__":
+    unittest.main()

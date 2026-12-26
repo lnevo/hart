@@ -139,6 +139,19 @@ class SubmodulePlanTest(unittest.TestCase):
         with mock.patch.object(WT.subprocess, "run", return_value=gone):
             self.assertIsNone(WT.process_start(4242))
 
+    def test_a_merged_worktree_outside_the_home_folder_is_kept(self):
+        inside, outside = fake_tree("main/.claude/worktrees/a"), fake_tree("elsewhere/b")
+        when = {t.path: SWEEP_NOW - timedelta(days=1) for t in (inside, outside)}
+        remove, kept = WT.plan(
+            [fake_tree("main", "main"), inside, outside],
+            WT.Rules(lambda t: when.get(t.path), lambda p: False),
+            [],
+            now=SWEEP_NOW,
+            home="/r/main/.claude/worktrees",
+        )
+        self.assertEqual(remove, [inside])
+        self.assertEqual([(t, why.split(",")[0]) for t, why in kept], [(outside, "outside")])
+
 
 def git_in(*args, cwd):
     subprocess.run(
@@ -279,6 +292,13 @@ class SubmoduleSweepTest(unittest.TestCase):
         lines = self.sweep()
         self.assertTrue(any("worktrees/merged" in l and "uncommitted" in l for l in lines), lines)
         self.assertTrue((self.wts / "merged").is_dir())
+
+    def test_a_commit_after_the_merge_keeps_it(self):
+        (self.wts / "merged" / "g").write_text("2")
+        git_in("add", "g", cwd=self.wts / "merged")
+        git_in("commit", "-q", "-m", "later", cwd=self.wts / "merged")
+        lines = self.sweep(dry_run=True)
+        self.assertEqual([l for l in lines if l.startswith("would remove")], [])
 
 
 if __name__ == "__main__":

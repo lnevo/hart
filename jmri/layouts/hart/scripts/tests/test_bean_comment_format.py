@@ -108,6 +108,11 @@ class BeanCommentFormatTest(unittest.TestCase):
             "Node: 4 Turnout: 0 | DCC: 100 | OU: 1 Ports: 1,2",
         )
 
+    def test_wiring_head_comments_match_live_user_names(self) -> None:
+        # The wiring plan lists wired heads only (ADR-024): Mast 6LB's one head IH432 is `Head 6LB`.
+        comments = self.m.load_wiring_head_comments()
+        self.assertEqual(comments, {"Head 6LB": "Node: 4 Signal: 0 | OU: 2 Ports: 1,2,3"})
+
     def test_wiring_head_comments_from_wiring_csv(self) -> None:
         """A head's comment is its node, LCOS signal and ports as wiring.csv gives them, grouped by board when its
         pins span two."""

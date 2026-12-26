@@ -24,6 +24,13 @@ def at(minutes: int) -> str:
 
 
 class PrLists(unittest.TestCase):
+    def test_gh_list_is_one_argv_for_orient_and_lanes(self) -> None:
+        self.assertEqual(
+            WS.gh_list("open", 200, "number,files"),
+            ["gh", "pr", "list", "--state", "open", "--limit", "200", "--json", "number,files"],
+        )
+        self.assertEqual(WS.gh_list("merged", 5)[-1], WS.PR_FIELDS)
+
     def test_pr_json_says_why_a_list_is_not_prs(self) -> None:
         self.assertEqual(WS.pr_json(""), [])
         self.assertEqual(WS.pr_json('[{"number": 1}]'), [{"number": 1}])

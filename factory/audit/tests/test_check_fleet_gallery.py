@@ -205,6 +205,12 @@ class CarRoads(unittest.TestCase):
         self.assertEqual(F.ROAD_GAPS, {})
         self.assertEqual(F.road_problems(operations.read_cars(F.CARS), operations.read_roads(F.ROADS)), [])
 
+    def test_the_car_master_has_no_road_name_column(self) -> None:
+        with F.CARS.open(newline="", encoding="utf-8") as fh:
+            header = fh.readline().strip().split(",")
+        self.assertNotIn("road_name", header)
+        self.assertIn("reporting_marks", header)
+
 
 class Main(unittest.TestCase):
     def test_a_master_row_out_of_shape_is_one_line_and_exit_1(self) -> None:

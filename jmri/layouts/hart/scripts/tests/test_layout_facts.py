@@ -55,6 +55,11 @@ class LoaderTest(unittest.TestCase):
         with (self.data / name).open("a", encoding="utf-8") as fh:
             fh.write(line + "\n")
 
+    def test_repo_data_loads(self) -> None:
+        switches = facts.load_switches()
+        self.assertEqual(switches[9].legs[0].closed, "Track EH-2")
+        self.assertEqual((switches[9].hardware, switches[9].dcc), ("M2T1310", "119"))
+
     def test_a_number_reused_on_another_level_names_both_rows(self) -> None:
         self.append("switches.csv", "2,9,9,,,,,,,,,,,")
         with self.assertRaisesRegex(ValueError, r"lines 7 \(level 1\) and \d+ \(level 2\) both use Switch 9"):

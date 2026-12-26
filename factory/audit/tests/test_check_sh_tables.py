@@ -37,6 +37,18 @@ def imported_modules(source: str) -> set[str]:
 
 
 class CheckShTables(unittest.TestCase):
+    def test_every_unittest_step_runs_without_hart_tables(self) -> None:
+        text = CHECK.read_text(encoding="utf-8")
+        steps = [line.strip() for line in text.splitlines() if "-m unittest" in line]
+        self.assertTrue(steps)
+        for line in steps:
+            self.assertTrue(line.startswith("unit "), line)
+        self.assertIn('env "${UNIT_UNSET[@]}" ${UNIT_SET[@]+"${UNIT_SET[@]}"} "${argv[@]}"', text)
+        listed = subprocess.run(
+            [sys.executable, str(ROOT / "factory/ci/unit_env.py")], capture_output=True, text=True, check=True
+        )
+        self.assertIn("HART_TABLES", listed.stdout.split())
+
     def test_the_layout_editor_files_run_as_one_job(self) -> None:
         """One process, so test_build_layout_le.built() (cached per process) builds the candidate once: every test
         file that imports that module, directly or through another test file, is in LE_TESTS, and the per-file loop
@@ -55,6 +67,26 @@ class CheckShTables(unittest.TestCase):
                 break
             users |= more
         self.assertEqual(sorted(users), sorted(names))
+        # that check.sh runs them in one process and leaves them out of the per-file jobs: ScratchCheckSh below
+
+    def test_every_import_form_is_seen(self) -> None:
+        for source in (
+            "import test_build_layout_le",
+            "import test_build_layout_le as T  # noqa",
+            "import os, test_build_layout_le",
+            "from . import test_build_layout_le",
+            "from test_build_layout_le import built",
+            "from test_build_layout_le import built as b, B",
+            "def f():\n    from test_build_layout_le import built\n",
+            "try:\n    import test_build_layout_le\nexcept ImportError:\n    pass\n",
+        ):
+            self.assertIn("test_build_layout_le", imported_modules(source), source)
+        for source in (
+            "import test_build_layout_lex",
+            "# import test_build_layout_le",
+            "x = 'import test_build_layout_le'",
+        ):
+            self.assertNotIn("test_build_layout_le", imported_modules(source), source)
         # that check.sh runs them in one process and leaves them out of the per-file jobs: ScratchCheckSh below
 
     def cache_block(self, home: Path, **env: str) -> subprocess.CompletedProcess:

@@ -43,6 +43,17 @@ class GuardsShTest(unittest.TestCase):
         for name in ("agent-docs", "hand-tables", "colour-literals", "boundaries"):
             self.assertNotIn(name, NAMES)
 
+    def test_habits_and_py_sizes_are_no_guard_and_no_step(self) -> None:
+        # why: owner D1222-21ac; the two notice ratchets live only in the report cards
+        for name in ("habits", "py-sizes"):
+            self.assertNotIn(name, NAMES)
+        listed = subprocess.run(
+            ["python3", "factory/pipeline/manifest.py", "list"], cwd=ROOT, check=True, capture_output=True, text=True
+        )
+        steps = {line.split()[0] for line in listed.stdout.splitlines() if line.strip()}
+        self.assertTrue(steps)
+        self.assertEqual(set(), steps & {"habits", "py-sizes"})
+
     def test_names_by_mode(self) -> None:
         def names(*args: str, **env: str) -> subprocess.CompletedProcess:
             return subprocess.run(

@@ -309,6 +309,13 @@ class Prune(unittest.TestCase):
         with mock.patch.object(PP, "open_pr_branches", side_effect=AssertionError("network call")):
             self.assertEqual(self.prune(), [])
 
+    def test_no_open_pr_list_archives_nothing(self) -> None:
+        path = self.file("finished.md")
+        with mock.patch.object(PP, "open_pr_branches", side_effect=PP.PruneError("gh pr list failed: offline")):
+            with self.assertRaises(PP.PruneError):
+                self.prune()
+        self.assertTrue(path.exists())
+
     def lane_page(self) -> None:
         Path(self.main, "wiki/projects/big-project.md").write_text(
             "# Big\n\nStatus: active\n\n| Lane | Job |\n|---|---|\n| L3 Wiring | **Done** 2026-11-25 (#1145) |\n"
@@ -391,6 +398,12 @@ class Prune(unittest.TestCase):
         l4 = frozenset({"s-l4"})
         self.assertTrue(PP.merged_topic(f("s-l4-fix"), l4, set(), now, agents))
         self.assertFalse(PP.merged_topic(f("tool-fixer-s-l4-fix"), l4, {"s-l4-fix"}, now, agents))
+
+    def test_a_topic_that_only_ends_in_a_short_merged_head_stays(self) -> None:
+        self.merged = PP.Merged(frozenset({"fix"}), frozenset())
+        kept = self.file("x-fix.md", when=HOURS_AGO)
+        self.assertEqual(self.prune(), [])
+        self.assertTrue(kept.exists())
 
     def test_a_fix_lane_file_goes_when_a_closed_pr_head_starts_its_topic(self) -> None:
         self.merged = PP.Merged(frozenset({"s-l4", "s-l3", "s-l1"}), frozenset())

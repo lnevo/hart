@@ -153,6 +153,11 @@ class LaneFindings(unittest.TestCase):
             lane["reviewed"],
         )
 
+    def test_a_review_with_no_findings_reads_as_zero_of_zero(self) -> None:
+        out = self.run_lane({"review": {"findings": [], "head": "a" * 40}}, RISKY)
+        line = out["result"][0]["reviewed"]
+        self.assertIn("0 finding(s): 0 confirmed, 0 plausible, 0 wrong by finding-verifier", line)
+
     # why: lane F43: on F1c, F3 and F1b the builder's own findings were never verified and the line said 0 findings
     BUILD_LANE = {k: v for k, v in RISKY.items() if k not in ("pr", "head")}
 
