@@ -483,6 +483,9 @@ class Tree(unittest.TestCase):
         with self.tree(self.sha):
             self.assertEqual(signal.getsignal(signal.SIGHUP), signal.SIG_IGN)
             self.assertNotEqual(signal.getsignal(signal.SIGTERM), before[1])
+        with mock.patch("scratch_tree.tempfile.mkdtemp", side_effect=SystemExit), self.assertRaises(SystemExit):
+            with self.tree(self.sha):
+                self.fail("no tree was made")
         self.assertEqual([signal.getsignal(s) for s in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)], before)
 
     def test_the_tree_is_the_sha_and_is_removed_after(self) -> None:

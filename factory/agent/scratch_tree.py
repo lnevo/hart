@@ -21,20 +21,25 @@ def _stop(signum: int, _frame: object) -> None:
 
 @contextmanager
 def scratch_tree(repo: Path, prefix: str, commit: str, error: type[Exception] = GitCommandError) -> Iterator[Path]:
-    old = {s: signal.signal(s, _stop) for s in STOPS if signal.getsignal(s) != signal.SIG_IGN}
-    old[signal.SIGINT] = signal.getsignal(signal.SIGINT)
-    parent = Path(tempfile.mkdtemp(prefix=prefix))
-    tree = parent / "tree"
+    old = {s: signal.getsignal(s) for s in (*STOPS, signal.SIGINT)}
+    parent: Path | None = None
     try:
+        for s in STOPS:
+            if old[s] != signal.SIG_IGN:
+                signal.signal(s, _stop)
+        parent = Path(tempfile.mkdtemp(prefix=prefix))
+        tree = parent / "tree"
         git("worktree", "add", "--detach", str(tree), commit, cwd=repo, error=error, timeout=120)
         yield tree
     finally:
         for s in old:
             signal.signal(s, signal.SIG_IGN)
-        git_try("worktree", "remove", "--force", "--force", str(tree), cwd=repo)
-        shutil.rmtree(parent, ignore_errors=True)
-        git_try("worktree", "prune", cwd=repo)
-        if parent.exists():
-            print(f"the temporary worktree {tree} could not be removed", file=sys.stderr)
+        if parent:
+            done = git_try("worktree", "remove", "--force", "--force", str(parent / "tree"), cwd=repo)
+            shutil.rmtree(parent, ignore_errors=True)
+            if done is None or done.returncode:
+                git_try("worktree", "prune", cwd=repo)  # why: git still lists a tree it could not remove
+            if parent.exists():
+                print(f"the temporary worktree {tree} could not be removed", file=sys.stderr)
         for s, handler in old.items():
             signal.signal(s, handler)

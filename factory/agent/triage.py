@@ -156,6 +156,11 @@ def kill_group(pid: int) -> None:
         pass
 
 
+def kill_verifiers() -> None:
+    for pid in list(RUNNING):
+        kill_group(pid)
+
+
 def run_process(argv: list[str], timeout: float, cwd: Path = ROOT) -> Run:
     """Run argv from cwd in its own process group; kill the whole group at the timeout, so a child holding the pipes
     open cannot keep the run waiting. macOS has no `timeout` command."""
@@ -439,13 +444,15 @@ def main(argv: list[str] | None = None) -> int:
     print(f"triage: PR #{args.pr}, {len(findings)} findings, {args.jobs} at once, head {head.sha}", flush=True)
     try:
         with scratch_tree(ROOT, "hart-triage-", head.sha, TriageError) as tree:
-            results = run_all(findings, lambda f: verify(f, head, args.timeout, tree), args.jobs, cap)
+            try:
+                results = run_all(findings, lambda f: verify(f, head, args.timeout, tree), args.jobs, cap)
+            finally:
+                kill_verifiers()  # why: before the worktree goes, which can take a while
     except TriageError as exc:
         print(f"triage: {exc}", file=sys.stderr)
         return 2
     except (KeyboardInterrupt, SystemExit) as stop:
-        for pid in list(RUNNING):
-            kill_group(pid)
+        kill_verifiers()  # why: one may have started during the clean-up
         print("triage: stopped, no brief written", file=sys.stderr, flush=True)
         os._exit(stop.code if isinstance(stop, SystemExit) else 130)  # why: a thread may wait 30 minutes for a slot
     path = write_outputs(args.out or DEFAULT_OUT / str(args.pr), args.pr, head, results)
