@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import importlib.util
 import json
 import os
 import sys
@@ -15,14 +14,14 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-LIB = Path(os.environ.get("CLAUDE_PROJECT_DIR") or Path.cwd()) / "factory/agent/context_monitor.py"
+PROJECT = Path(os.environ.get("CLAUDE_PROJECT_DIR") or Path.cwd())
 
 
 def load() -> Any:
-    spec = importlib.util.spec_from_file_location("hart_context_monitor", LIB)
-    module = importlib.util.module_from_spec(spec)  # type: ignore[arg-type]
-    spec.loader.exec_module(module)  # type: ignore[union-attr]
-    return module
+    hartlib.root.use("factory/agent", root=PROJECT)
+    import context_monitor
+
+    return context_monitor
 
 
 def respond(data: dict[str, Any], now: datetime, mod: Any) -> dict[str, Any] | None:
@@ -41,7 +40,7 @@ def respond(data: dict[str, Any], now: datetime, mod: Any) -> dict[str, Any] | N
 
 def spend_ready(data: dict[str, Any]) -> dict[str, Any] | None:
     # why: a tool call after make clear-self spends its ready marker, so the waiter and the recap refuse it (D1214-a2b3)
-    hartlib.root.use("factory/agent", root=LIB.parents[2])
+    hartlib.root.use("factory/agent", root=PROJECT)
     import clear_session
 
     text = clear_session.spend(str(data.get("tool_name") or "a tool"), clear_session.World())

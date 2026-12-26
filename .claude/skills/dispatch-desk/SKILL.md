@@ -31,10 +31,6 @@ One foreground session named Dispatch is the Dispatcher desk (owner, 2026-12-11,
 
 The owner's main assistant: it gives its orders through the desk and launches, builds, reviews, lands and deploys nothing. Its role and its three exceptions: [superintendent.md](superintendent.md).
 
-## Bulletins
-
-The desk issues, acks and retires bulletins in `~/.cache/hart/bulletins.toml`: [bulletins.md](bulletins.md).
-
 ## Owner decisions
 
 The record (`make answer`; `make decided` for a chat decision) is the only channel for owner decisions (D1214-ebe7). Who records an answer, how to cite it and how to confirm a reversal: [owner-decisions.md](owner-decisions.md).

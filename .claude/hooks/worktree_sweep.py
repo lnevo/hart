@@ -28,14 +28,12 @@ import sys
 import time
 from datetime import datetime
 from pathlib import Path
+from types import ModuleType
 from typing import NamedTuple
 
 TIMEOUT = 45  # seconds for the whole sweep, under the hook's 60 s
 BUDGET = TIMEOUT - 25  # no removal starts after this many seconds of removing
 ORIENT_TIMEOUT = 10  # seconds orient may take; it runs beside the sweep, so the hook's total stays under 60 s
-BULLETIN_ENV = "HART_BULLETINS"  # why: tests point this at a sample board
-BULLETIN_CAP = 1500  # why: a session's preview shows only the first ~2 KB of the start-up text
-BULLETIN_HEAD = "BULLETIN BOARD (Timetable = wiki/rulings.toml; SI = special instruction; BO = bulletin order. Ack new ones to the desk.)"
 LANES_TIMEOUT = 25
 LANES_SCRIPT = "factory/agent/lanes.py"
 RECONCILE_SCRIPT = "factory/agent/reconcile.py"
@@ -93,7 +91,7 @@ def main() -> int:
     if orient is not None:
         context = orient_lines(*orient) + context
     context += report(swept, Path(project) / LOG)
-    context = bulletin_lines() + owed_lines(project) + named + clock_line() + main_checkout_line(cwd) + context
+    context = owed_lines(project) + named + clock_line() + main_checkout_line(cwd) + context
     context += memory_line(memory_folder(project))
     if context:
         print(
@@ -118,51 +116,20 @@ def trim_block_log() -> None:
         return
 
 
-def bulletin_lines(now: datetime | None = None) -> list[str]:
-    import tomllib  # why: not at load, so a Python without it still starts the hook
-
-    try:
-        path = Path(os.environ.get(BULLETIN_ENV) or Path.home() / ".cache/hart/bulletins.toml")
-        entries = tomllib.loads(path.read_text(encoding="utf-8")).get("bulletin", [])
-        today = (now or datetime.now()).date()
-        out: list[str] = []
-        used = len(BULLETIN_HEAD) + 1
-        for e in entries:
-            expires = str(e.get("expires", ""))
-            try:
-                if datetime.fromisoformat(expires).date() < today:
-                    continue
-            except ValueError:
-                pass  # why: free text such as "when written into the agents" stays active
-            line = f"{e['no']} ({e['decision']}, expires {expires}): {e['text']}"
-            if used + len(line) + 1 > BULLETIN_CAP:
-                line = line[: max(0, BULLETIN_CAP - used - 4)].rstrip() + "..."
-                if len(line) > 3:
-                    out.append(line)
-                break
-            out.append(line)
-            used += len(line) + 1
-        return [BULLETIN_HEAD, *out] if out else []
-    except (
-        OSError,
-        ValueError,
-        KeyError,
-        TypeError,
-        AttributeError,
-    ):  # why: a missing or bad board must never break start-up
-        return []
+def load(name: str, path: Path) -> ModuleType:
+    spec = importlib.util.spec_from_file_location(name, path)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"cannot load {path}")
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[name] = mod  # why: main_guard's frozen dataclasses look up the module by name (PEP 563)
+    spec.loader.exec_module(mod)
+    return mod
 
 
 def owed_lines(project: str) -> list[str]:
     # why: factory-features L10 and L3: steps owed after a merge, and what waits on the owner
-    script = agent_script(project, OWED_SCRIPT)
     try:
-        spec = importlib.util.spec_from_file_location("hart_owed", script)
-        if spec is None or spec.loader is None or not script.is_file():
-            return []
-        owed = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(owed)
-        return owed.bulletin_lines()
+        return load("hart_owed", agent_script(project, OWED_SCRIPT)).bulletin_lines()
     except (
         ImportError,
         OSError,
@@ -179,12 +146,9 @@ def mirror_lines(project: str, cwd: str) -> list[str]:
     # why: harness worktrees (isolation: "worktree") are made without make wt, so the first Bash call links media/
     script = agent_script(project, MIRROR_SCRIPT)
     try:
-        spec = importlib.util.spec_from_file_location("hart_worktree_mirrors", script)
-        if spec is None or spec.loader is None or not script.is_file():
+        if not script.is_file():
             return []
-        mirrors = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(mirrors)
-        return mirrors.link_for(cwd)
+        return load("hart_worktree_mirrors", script).link_for(cwd)
     except Exception as err:  # why: this hook never blocks; a failed link is one line and the next call retries
         return [f"Mirror links (media/) not made in {cwd}: {err}"]
 
@@ -195,11 +159,7 @@ def session_line(project: str, data: dict) -> list[str]:
     if not script.exists():
         return []
     try:
-        spec = importlib.util.spec_from_file_location("hart_session_line_for_sweep", script)
-        if spec is None or spec.loader is None:
-            raise ImportError(f"cannot load {script}")
-        mod = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(mod)
+        mod = load("hart_session_line_for_sweep", script)
         sid = str(data.get("session_id") or "")
         if hasattr(mod, "started"):  # why: resets the tab title and logs a /clear for the desk
             mod.started(sid, str(data.get("source") or ""))
@@ -225,28 +185,14 @@ def clear_recap(data: dict) -> list[str]:
 def clock_line() -> list[str]:
     # why: the session has no clock until its first prompt; eta_nudge.py prints the same line every turn (D1214-67c2)
     try:
-        spec = importlib.util.spec_from_file_location(
-            "hart_eta_nudge_for_sweep", Path(__file__).with_name("eta_nudge.py")
-        )
-        if spec is None or spec.loader is None:
-            return []
-        nudge = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(nudge)
-        return [nudge.clock_line()]
+        return [load("hart_eta_nudge_for_sweep", Path(__file__).with_name("eta_nudge.py")).clock_line()]
     except Exception:  # noqa: BLE001 - the session start never fails on this line
         return []
 
 
 def main_checkout_line(cwd: str) -> list[str]:
     try:
-        spec = importlib.util.spec_from_file_location(
-            "hart_main_guard_for_sweep", Path(__file__).with_name("main_guard.py")
-        )
-        if spec is None or spec.loader is None:
-            return []
-        guard = importlib.util.module_from_spec(spec)
-        sys.modules[spec.name] = guard  # why: its frozen dataclasses look up the module by name (PEP 563)
-        spec.loader.exec_module(guard)
+        guard = load("hart_main_guard_for_sweep", Path(__file__).with_name("main_guard.py"))
         return [MAIN_CHECKOUT] if guard.main_checkout(cwd) else []
     except Exception:  # noqa: BLE001 - the session start never fails on this line
         return []
