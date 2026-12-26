@@ -40,10 +40,10 @@ def moved_at(name: str) -> datetime:
     return datetime.strptime(stamp[2], "%Y%m%d-%H%M%S").replace(tzinfo=UTC)
 
 
-def record(main: Path, spot: Path) -> tuple[ship_tidy.Tree, Path]:
-    """The held tree and git's folder for it, whole as hold() left them; an error says what is not."""
-    work, note, was = spot / "tree", spot / ship_tidy.NOTE, STAMP.sub(r"\1", spot.name)
-    if why := ship_locks.linked(work):
+def record(main: Path, spot: Path) -> tuple[ship_tidy.Tree, Path, str | None]:
+    """The held tree, git's folder for it and its lock, as hold() left them; an error says what is not."""
+    work, note = spot / "tree", spot / ship_tidy.NOTE
+    if why := ship_tidy.bad_place(spot) or ship_locks.linked(work):
         raise ShipError(why)
     if set(os.listdir(spot)) != {work.name, note.name}:
         raise ShipError(f"it does not hold just {note.name} and {work.name}")
@@ -57,9 +57,7 @@ def record(main: Path, spot: Path) -> tuple[ship_tidy.Tree, Path]:
     named = (gitdir / "gitdir").read_bytes().rstrip(b"\n") == os.fsencode(work / ".git")
     if not named or not ship_tidy.owns(work, gitdir) or gitdir.parent != main.resolve() / ".git/worktrees":
         raise ShipError("its .git file and git's record do not name each other")
-    if ship_tidy.lock_now(trees[0]) != f"{ship_tidy.HELD_LOCK} was {main / '.claude/worktrees' / was}":
-        raise ShipError("its lock is not the sweep's own")
-    return trees[0], gitdir
+    return trees[0], gitdir, ship_tidy.lock_now(trees[0])
 
 
 def inside(tree: ship_tidy.Tree, gitdir: Path) -> str:
@@ -75,35 +73,32 @@ def inside(tree: ship_tidy.Tree, gitdir: Path) -> str:
     return ship_tidy.inner_repository(tree)
 
 
-def look(main: Path, spot: Path) -> ship_tidy.Tree | None:
-    """The tree that may go, or None when no tree is left; Stuck when it is neither whole nor gone."""
+def look(main: Path, spot: Path) -> tuple[ship_tidy.Tree, Path]:
     try:
-        if why := ship_tidy.bad_place(spot):
-            raise ShipError(why)
-        listed = any(t.path == spot / "tree" for t in ship_tidy.registered(main))
-        if not listed and set(os.listdir(spot)) <= {ship_tidy.NOTE}:
-            return None
-        tree, gitdir = found = record(main, spot)
+        tree, gitdir, lock = found = record(main, spot)
     except BAD as exc:
         raise Stuck(exc) from exc
+    if lock != f"{ship_tidy.HELD_LOCK} was {main / '.claude/worktrees' / STAMP.sub(r'\1', spot.name)}":
+        raise ShipError(f"locked ({(lock or '')[:80]})")
     held = tree._replace(hold=spot.name)
     why = ship_tidy.why_kept(main, held, Path.cwd().resolve()) or ship_tidy.process_in(gitdir, mine="HEAD")
     if why := why or inside(held, gitdir):
         raise ShipError(why)
-    if record(main, spot) != found:
-        raise ShipError("it changed after the check")
-    if why := ship_tidy.late_why(held, tree.lock):
+    if why := "it changed after the check" if record(main, spot) != found else ship_tidy.late_why(held, lock):
         raise ShipError(why)
-    return tree
+    return tree, gitdir
 
 
-def delete(main: Path, spot: Path, tree: ship_tidy.Tree | None) -> None:
+def delete(main: Path, spot: Path, tree: ship_tidy.Tree, gitdir: Path) -> None:
+    pointer = spot / "removing"  # why: git's record keeps the name until the files are gone, and no .git file names it
     try:
-        if tree:  # why: git drops its record even when a file stays, so .git goes last
-            for entry in [e for e in os.scandir(tree.path) if e.name != ".git"]:
-                shutil.rmtree(entry.path) if entry.is_dir(follow_symlinks=False) else os.unlink(entry.path)
-            ship_tidy.worktree_git(main, tree, "remove", "--force", "--force", str(tree.path))
-        (spot / ship_tidy.NOTE).unlink(missing_ok=True)
+        os.rename(tree.path / ".git", pointer)
+        shutil.rmtree(tree.path)
+        ship_tidy.worktree_git(main, tree, "remove", "--force", "--force", str(tree.path))
+        if os.path.lexists(gitdir):
+            raise ShipError(f"git left its record {gitdir}")
+        (spot / ship_tidy.NOTE).unlink()
+        pointer.unlink()
         spot.rmdir()
     except BAD as exc:
         raise Stuck(f"its deletion stopped: {exc}") from exc
@@ -116,11 +111,10 @@ def prune(main: Path, now: datetime, dry: bool) -> bool:
             if now - (when := moved_at(name)) < timedelta(days=KEEP_DAYS):
                 continue
             with ship_locks.gate(main, dry):
-                tree = look(main, root / name)
+                found = look(main, root / name)
                 if not dry:
-                    delete(main, root / name, tree)
-            what = f"{'would delete' if dry else 'deleted'} {'' if tree else 'what was left of '}"
-            say(f"{what}held worktree {name}, moved {when:%Y-%m-%d %H:%M} UTC")
+                    delete(main, root / name, *found)
+            say(f"{'would delete' if dry else 'deleted'} held worktree {name}, moved {when:%Y-%m-%d %H:%M} UTC")
         except (*BAD, Stuck) as exc:
             stuck = isinstance(exc, Stuck)
             ok = ok and not stuck

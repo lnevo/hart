@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import io
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -82,11 +83,11 @@ class HeldPrune(R.HoldBase):
             spot = self.hold / name
             spot.mkdir(parents=True)
             os.utime(spot, (mtime.timestamp(),) * 2)
-            with self.subTest(name):
+            with self.subTest(name), mock.patch.multiple(held_prune, look=lambda *_: (), delete=mock.DEFAULT) as fakes:
                 ok, lines = self.run_at(NOW)
                 self.assertEqual((ok, [line.split()[0] for line in lines]), (True, [want] if want else []))
-                self.assertEqual(spot.exists(), want != gone)
-            shutil.rmtree(spot, ignore_errors=True)
+                self.assertEqual(fakes["delete"].call_count, want == gone)
+            spot.rmdir()
 
     def test_at_30_days_the_tree_goes_with_its_submodule_and_nothing_else_does(self) -> None:
         self.side_commit(self.module())
@@ -114,8 +115,6 @@ class HeldPrune(R.HoldBase):
         spot, away = self.hold_one(), self.main.parent / "away"
         near = f"gitdir: {os.path.relpath(self.gitdir, spot / 'tree')}\n"
         for file, text, words in (
-            (self.lock_file, "claude agent x (pid 999999)", "lock is not the sweep's own"),
-            (self.lock_file, "held by the sweep: someone else", "lock is not the sweep's own"),
             (self.lock_file, None, "No such file"),
             (self.gitdir / "gitdir", f"{away}/.git\n", "git has 0 records"),
             (self.dot, near, "do not name each other"),
@@ -150,6 +149,9 @@ class HeldPrune(R.HoldBase):
         for file in (stop, repo / "MERGE_HEAD", repo / "worktrees"):
             with self.subTest(file), swapped(file, "x\n"):
                 self.stays("stopped part way" if file == stop else f"submodule's repository .* has {file.name}")
+        for text in ("claude agent x (pid 999999)", "held by the sweep: someone else", ""):
+            with self.subTest(text), swapped(self.lock_file, text):
+                self.stays(re.escape(f"locked ({text})"))
         git(self.main, "clone", "-q", str(self.main.parent / "origin.git"), str(other))
         pin = spot / "tree" / REL / ".git"
         with swapped(pin, f"gitdir: {other}/.git/worktrees/x\n"):
@@ -164,7 +166,7 @@ class HeldPrune(R.HoldBase):
             busy = lambda path, *_, at=scanned, **__: "process 9 uses it" if path == at else ""  # noqa: E731
             with self.subTest(scanned), mock.patch.object(TIDY, "process_in", busy):
                 self.stays("process 9 uses it")
-        for file, words in ((self.lock_file, "lock is not the sweep's own"), (stop, "stopped part way")):
+        for file, words in ((self.lock_file, "it changed after the check"), (stop, "stopped part way")):
             with swapped(file, file.read_text() if file.exists() else None):
                 scan = lambda *_, at=file, **__: at.write_text("late") and ""  # noqa: E731
                 with self.subTest(late=file.name), mock.patch.object(TIDY, "process_in", scan):
@@ -173,28 +175,46 @@ class HeldPrune(R.HoldBase):
             self.stays("another sweep runs")
         self.assertEqual(self.prune(), (True, [f"deleted {self.said}"]))
 
-    def test_a_deletion_that_stopped_goes_on_while_git_knows_the_tree_and_else_waits_for_a_person(self) -> None:
-        self.put("shut/a.txt", "mine\n")
-        spot = self.hold_one()
-        shut = spot / "tree/shut"
-        shut.chmod(0o555)
-        ok, (line,) = self.prune()
-        shut.chmod(0o755)
-        self.assertEqual((ok, line.split(": ")[1]), (False, "its deletion stopped"))
-        self.assertTrue(self.dot.exists() and self.lock_file.exists() and (shut / "a.txt").exists())
-        self.assertEqual(self.prune(dry=True), (True, [f"would delete {self.said}"]))
-        with mock.patch.object(TIDY, "worktree_git", side_effect=lambda *_: self.dot.unlink() or self.refuse()):
-            self.assertFalse(self.prune()[0])
-        self.stays("not a git repository", ok=False)
-        before = R.snapshot(self.hold, self.gitdir)
-        self.assertIn("not found under the hold folder", TIDY.sweep(self.main)[0])  # why: mend() changes nothing
-        self.assertEqual(R.snapshot(self.hold, self.gitdir), before)
-        (spot / "tree").rmdir()
-        self.stays("does not hold just", ok=False)
-        TIDY.worktree_git(self.main, TIDY.Tree(spot / "tree", "", ""), "remove", "-f", "-f", str(spot / "tree"))
-        self.assertEqual(self.prune(), (True, [f"deleted what was left of {self.said}"]))
-        self.assertEqual(self.held(), [])
-        self.assertIn("agent/claude/topic", git(self.main, "branch", "--list", "agent/claude/topic"))
+    def test_a_deletion_that_stopped_waits_for_a_person_and_no_new_worktree_meets_the_old_one(self) -> None:
+        spot, saved, cut = self.hold_one(), self.main.parent / "saved", OSError("cut")
+        for top in (spot, self.gitdir):
+            shutil.copytree(top, saved / top.name, symlinks=True)
+        for n, (stop, words, name) in enumerate(
+            (
+                (mock.patch.object(shutil, "rmtree", side_effect=cut), "cut", "topic1"),
+                (mock.patch.object(TIDY, "worktree_git", side_effect=cut), "cut", "topic1"),
+                (mock.patch.object(TIDY, "worktree_git"), "git left its record", "topic1"),
+                (mock.patch.object(Path, "unlink", side_effect=cut), "cut", "topic"),
+            )
+        ):
+            with self.subTest(n):
+                with stop:
+                    ok, (line,) = self.prune()
+                self.assertFalse(ok)
+                self.assertRegex(line, f"^a person must look at .*: its deletion stopped: {words}")
+                new = self.main.parent / f"new{n}/topic"
+                git(self.main, "worktree", "prune", "--expire=now")
+                git(self.main, "worktree", "add", "-q", "-b", f"new{n}", str(new), "origin/main")
+                self.assertEqual(Path(git(new, "rev-parse", "--absolute-git-dir")).name, name)
+                self.assertEqual((spot / "tree").exists(), n == 0)
+                if n == 0:
+                    self.assertRaises(subprocess.CalledProcessError, git, spot / "tree", "rev-parse", "HEAD")
+                before = R.snapshot(self.hold, self.main / ".git/worktrees")
+                TIDY.sweep(self.main)  # why: its mend() must leave the folder alone
+                self.assertEqual(R.snapshot(self.hold, self.main / ".git/worktrees"), before)
+                self.stays("does not hold just", ok=False)
+                git(self.main, "worktree", "remove", str(new))
+            for top in (spot, self.gitdir):
+                shutil.rmtree(top, ignore_errors=True)
+                shutil.copytree(saved / top.name, top, symlinks=True)
+        self.assertEqual(self.prune(), (True, [f"deleted {self.said}"]))
+
+    def test_a_git_file_that_cannot_be_moved_leaves_the_tree_whole(self) -> None:
+        tree = self.hold_one() / "tree"
+        tree.chmod(0o555)
+        self.stays("its deletion stopped", ok=False)
+        tree.chmod(0o755)
+        self.assertEqual(self.prune(), (True, [f"deleted {self.said}"]))
 
 
 if __name__ == "__main__":
