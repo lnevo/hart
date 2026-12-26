@@ -49,7 +49,7 @@ class ApiSpendLists(unittest.TestCase):
             )
         self.assertEqual(got["by_model"], [{"name": "unknown", "spent": 3.0}])
 
-    def test_departments_models_and_total(self):
+    def test_models_and_total(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             job(root, "20261212-100000-a", '{"type":"system"}\n{"model":"claude-opus-4-7"}\n')
@@ -70,17 +70,6 @@ class ApiSpendLists(unittest.TestCase):
             spend = self.run_it(root, rows)
             self.assertEqual(spend["spent"], 12.0)
             self.assertEqual(
-                spend["by_department"],
-                [
-                    {"name": "Engineering", "spent": 3.0, "budget": 90},
-                    {"name": "Safety and Training", "spent": 0.0, "budget": 40},
-                    {"name": "Reviews", "spent": 4.0, "budget": 40},
-                    {"name": "Pages and HQ", "spent": 3.0, "budget": 20},
-                    {"name": "Reserve", "spent": 0.0, "budget": 10},
-                    {"name": "unknown", "spent": 2.0, "budget": 0},
-                ],
-            )
-            self.assertEqual(
                 spend["by_model"],
                 [
                     {"name": "opus", "spent": 4.0},
@@ -90,13 +79,11 @@ class ApiSpendLists(unittest.TestCase):
                     {"name": "unknown", "spent": 1.5},
                 ],
             )
-            for key in ("by_department", "by_model"):
-                self.assertAlmostEqual(sum(r["spent"] for r in spend[key]), spend["spent"])
+            self.assertAlmostEqual(sum(r["spent"] for r in spend["by_model"]), spend["spent"])
 
     def test_no_unknown_row_without_spend(self):
         with tempfile.TemporaryDirectory() as tmp:
             spend = self.run_it(Path(tmp), "20261212-100000-a\tadvisor\tok\t1\t1\t1\n")
-            self.assertEqual([r["name"] for r in spend["by_department"]][-1], "Reserve")
             self.assertEqual(spend["by_model"], [{"name": "unknown", "spent": 1.0}])
 
     def test_first_line_scan_stops_at_bound(self):

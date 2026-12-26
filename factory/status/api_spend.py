@@ -1,22 +1,11 @@
 from __future__ import annotations
 
-import csv
 import json
 import math
 import re
 from datetime import datetime
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-
-
-def _table(name: str) -> list[dict[str, str]]:
-    with (HERE / name).open(encoding="utf-8", newline="") as handle:
-        return list(csv.DictReader(handle))
-
-
-DEPARTMENTS = {r["agent"]: r["department"] for r in _table("api_departments.csv")}
-BUDGETS = {r["department"]: int(r["budget"]) for r in _table("api_budgets.csv")}
 MODELS = ("sonnet", "opus", "fable")
 SCAN_BYTES = 64 * 1024
 
@@ -46,7 +35,6 @@ def summarize(path: Path, jobs: Path, opened: datetime, local: datetime) -> dict
     except OSError:
         return None
     total = 0.0
-    by_dept: dict[str, float] = {}
     by_model: dict[str, float] = {}
     for line in lines:
         parts = line.split("\t")
@@ -60,13 +48,8 @@ def summarize(path: Path, jobs: Path, opened: datetime, local: datetime) -> dict
         if not math.isfinite(cost) or cost < 0 or not opened <= when <= local:
             continue
         total += cost
-        dept = DEPARTMENTS.get(parts[1], "unknown")
-        by_dept[dept] = by_dept.get(dept, 0.0) + cost
         # why: the id names a folder; one with a slash or a dot-dot would read outside the jobs folder
         model = model_of(jobs / parts[0]) if re.fullmatch(r"[\w.-]+", parts[0]) and ".." not in parts[0] else "unknown"
         by_model[model] = by_model.get(model, 0.0) + cost
-    rows = [{"name": n, "spent": round(by_dept.get(n, 0.0), 2), "budget": b} for n, b in BUDGETS.items()]
-    if by_dept.get("unknown"):
-        rows.append({"name": "unknown", "spent": round(by_dept["unknown"], 2), "budget": 0})
     models = [{"name": n, "spent": round(v, 2)} for n, v in sorted(by_model.items(), key=lambda kv: -kv[1]) if v]
-    return {"spent": round(total, 2), "by_department": rows, "by_model": models}
+    return {"spent": round(total, 2), "by_model": models}
