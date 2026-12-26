@@ -5,14 +5,19 @@ from __future__ import annotations
 import csv
 import filecmp
 import functools
+import hashlib
 import itertools
+import math
 import os
 import re
 import shutil
 import subprocess
-from collections.abc import Iterable
+import tempfile
+import time
+from collections.abc import Callable, Iterable
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from typing import NamedTuple
 
 HART_LOCK, WAS = "hart:", "; was: "  # why: make ready's lane lock, whose "was" part is Claude Code's earlier lock
 LOCK_IDLE = timedelta(hours=1)  # why: a worktree of a dead session must also be untouched this long
@@ -32,6 +37,17 @@ LEFTOVER = re.compile(r"\?\? (pr-body[^/\"]*\.md)")
 LOCK_PID = re.compile(r"\bpid (\d{1,9})\b")
 LOCK_START = re.compile(r"\bstart (\w{3} \w{3} +\d{1,2} \d{2}:\d{2}:\d{2} \d{4})\b")
 STAMP = "%a %b %d %H:%M:%S %Y"
+SAVE_IDLE = 3600  # why: a session may still write in a worktree whose branch merged long ago
+SAVE_CAP = 5 * 1024 * 1024
+# why: a patch that git apply reads, whatever the user's git config says
+PATCH = ("-r", "-p", "--binary", "--full-index", "--no-renames", "--no-ext-diff", "--no-textconv", "--no-color")
+PREFIXES = ("--src-prefix=a/", "--dst-prefix=b/")
+WHO = {f"GIT_{who}_{key}": "worktree-sweep" for who in ("AUTHOR", "COMMITTER") for key in ("NAME", "EMAIL")}
+
+
+class Saved(NamedTuple):
+    state: tuple[str, str]
+    where: str
 
 
 def pid_alive(pid: int) -> bool:
@@ -134,11 +150,12 @@ def regenerable() -> frozenset[str]:
         raise OSError(f"{REGENERABLE_CSV.name} is malformed: {err}") from err
 
 
-def read_git(path: Path, *args: str) -> str:
+def read_git(path: Path, *args: str, env: dict[str, str] | None = None, deadline: float = math.inf) -> str:
     """git's output; OSError when it fails or warns, since a warning means it could not read everything."""
     argv = ["git", "--no-optional-locks", *args]
+    limit = 120.0 if deadline == math.inf else max(0.0, min(120.0, deadline - time.monotonic()))
     try:
-        done = subprocess.run(argv, cwd=path, capture_output=True, text=True, timeout=120)
+        done = subprocess.run(argv, cwd=path, capture_output=True, text=True, timeout=limit, env=env)
     except ValueError as exc:
         raise OSError(f"git {args[0]}: {exc}") from exc
     if done.returncode or done.stderr.strip():
@@ -189,3 +206,104 @@ def ignored_why(path: Path) -> str:
         return ""
     more = f" and {len(found) - 5} more" if len(found) > 5 else ""
     return f"it has gitignored files that removal would delete: {', '.join(found[:5])}{more}"
+
+
+def fits(file: Path, name: str) -> None:
+    """OSError when a changed file is too large to save or changed in the last hour; a deleted one passes."""
+    try:
+        stat = file.lstat()
+    except (FileNotFoundError, NotADirectoryError):
+        return
+    if stat.st_size > SAVE_CAP and not file.is_dir():
+        raise OSError(f"{name} is over {SAVE_CAP // 2**20} MB")
+    if time.time() - stat.st_mtime < SAVE_IDLE:
+        raise OSError(f"{name} changed in the last hour")
+
+
+def tree_state(path: Path, deadline: float = math.inf) -> tuple[str, str]:
+    """(the tree staged in the index, the tree of every file as it is now), stored as git objects; the worktree's own
+    index is not touched. OSError when git would leave something out."""
+    git = functools.partial(read_git, path, deadline=deadline)
+    for row in filter(None, git("ls-files", "-v", "-z").split("\0")):
+        if row[0] != "H":
+            how = "unmerged" if row[0] == "M" else "marked assume-unchanged or skip-worktree"
+            raise OSError(f"{row[2:]} is {how}")
+
+    def fail(exc: OSError) -> None:
+        raise exc
+
+    others = ("ls-files", "-z", "--others", "--exclude-standard")
+    for name in (n for n in git(*others, "--directory").split("\0") if n.endswith("/")):
+        for folder, dirs, files in os.walk(path / name, onerror=fail):
+            if ".git" in [*dirs, *files]:
+                raise OSError(f"{os.path.relpath(folder, path)}/ holds a repository")
+    for name in filter(None, git(*others, "--modified").split("\0")):
+        fits(path / name, name)
+    with tempfile.TemporaryDirectory() as tmp:
+        shutil.copy2(Path(git("rev-parse", "--absolute-git-dir").rstrip("\n")) / "index", f"{tmp}/index")
+        env = {**os.environ, "GIT_INDEX_FILE": f"{tmp}/index"}
+        staged = git("write-tree", env=env).strip()
+        git("add", "-A", env=env)
+        return staged, git("write-tree", env=env).strip()
+
+
+def check_held(path: Path, git: Callable[..., str], base: str, trees: tuple[str, str]) -> None:
+    """OSError unless the last tree holds each changed file byte for byte, and a patch can hold both trees."""
+    for tree in trees:
+        out = git("diff-tree", "-r", "-z", "--raw", "--no-abbrev", "--no-renames", base, tree).split("\0")
+        for meta, name in zip(out[::2], out[1::2]):
+            old, mode, _, blob, kind = meta.split()
+            if "160000" in (old[1:], mode):
+                raise OSError(f"{name} is a submodule change")
+            if kind == "D":
+                continue
+            if int(git("cat-file", "-s", blob)) > SAVE_CAP:
+                raise OSError(f"{name} is over {SAVE_CAP // 2**20} MB")
+            if tree == trees[-1]:
+                file = path / name
+                fits(file, name)
+                data = os.fsencode(os.readlink(file)) if file.is_symlink() else file.read_bytes()
+                if hashlib.sha1(b"blob %d\0" % len(data) + data, usedforsecurity=False).hexdigest() != blob:
+                    raise OSError(f"git does not store {name} as it is on disk")
+
+
+def save_patch(git: Callable[..., str], patch: Path, base: str, tree: str) -> None:
+    """Write the patch from `base` to `tree`, never over a file that exists, and check that it gives `tree`."""
+    patch.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=patch.parent) as tmp:
+        if not patch.exists():
+            git("diff-tree", *PATCH, *PREFIXES, f"--output={tmp}/patch", base, tree)
+            os.link(f"{tmp}/patch", patch)
+        env = {**os.environ, "GIT_INDEX_FILE": f"{tmp}/index"}
+        git("read-tree", base, env=env)
+        git("apply", "--cached", "--whitespace=nowarn", str(patch), env=env)
+        if git("write-tree", env=env).strip() != tree:
+            raise OSError(f"{patch} does not hold the changes")
+
+
+def save_work(path: Path, main: Path, branch: str, merged: str, deadline: float) -> Saved:
+    """Save a worktree's staged, changed and untracked files as a commit under refs/rescue/ and as patches in the main
+    checkout's progress archive. The names come from the content, so a repeated save finds its own. OSError or
+    SubprocessError when any part fails."""
+    git = functools.partial(read_git, path, deadline=deadline)
+    fits(path, "its folder")
+    state = staged, work = tree_state(path, deadline)
+    base, base_tree = git("rev-parse", "HEAD", "HEAD^{tree}").split()
+    apart = staged not in (work, base_tree)
+    check_held(path, git, base, state)
+    env = {**os.environ, **WHO, "GIT_AUTHOR_DATE": merged, "GIT_COMMITTER_DATE": merged}
+    index = git("commit-tree", staged, "-p", base, "-m", f"rescue {branch}: staged", env=env).strip() if apart else ""
+    parents = ("-p", base, *(("-p", index) if index else ()))
+    commit = git("commit-tree", work, *parents, "-m", f"rescue {branch}: merged {merged}", env=env).strip()
+    ref = f"refs/rescue/{branch}-{commit[:12]}"
+    find = ("for-each-ref", "--format=%(objectname)", ref)
+    if not git(*find).strip():
+        git("update-ref", ref, commit, "")
+    if git(*find).strip() != commit:
+        raise OSError(f"{ref} does not hold the changes")
+    stem = main / PROGRESS / "archive" / f"rescue-{path.name}-{commit[:12]}"
+    patches = {Path(f"{stem}.patch"): work} if work != base_tree else {}
+    patches |= {Path(f"{stem}-staged.patch"): staged} if apart else {}
+    for patch, tree in patches.items():
+        save_patch(git, patch, base, tree)
+    return Saved(state, " and ".join([ref, *map(str, patches)]))
