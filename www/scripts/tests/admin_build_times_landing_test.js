@@ -21,11 +21,12 @@ const LANDINGS = [
 /* Any element: takes every write and answers every read with something harmless. */
 function element() {
   const own = { innerHTML: "", textContent: "", value: "", options: [], dataset: {}, style: { setProperty() {} }, classList: { add() {}, remove() {}, toggle() {} },
-    parentElement: { clientWidth: 1000 }, addEventListener() {}, setAttribute() {}, getAttribute: () => null, querySelectorAll: () => [], querySelector: () => null, prepend() {}, appendChild() {} };
+    parentElement: { clientWidth: 1000 }, on: {}, addEventListener(type, fn) { own.on[type] = fn; }, setAttribute() {}, getAttribute: () => null, querySelectorAll: () => [], querySelector: () => null, prepend() {}, appendChild() {} };
   return own;
 }
 
-async function page(series) {
+/* late: the feed arrives this many ms after change-trace.json. */
+async function page(series, late) {
   const els = new Map();
   const byId = id => els.get(id) || els.set(id, element()).get(id);
   const feed = { built: at(0), events: [], series };
@@ -33,7 +34,7 @@ async function page(series) {
   const ctx = {
     console, ResizeObserver: class { observe() {} }, window: { addEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {} }) },
     document: { getElementById: byId, querySelectorAll: () => [], querySelector: () => null, createElement: element, addEventListener() {} },
-    fetch: url => Promise.resolve({ ok: true, json: () => Promise.resolve(url.includes("build-times") ? feed : url.includes("change-trace") ? trace : {}) })
+    fetch: url => new Promise(r => setTimeout(r, late && url.includes("build-times") ? late : 0)).then(() => ({ ok: true, json: () => Promise.resolve(url.includes("build-times") ? feed : url.includes("change-trace") ? trace : {}) }))
   };
   ctx.window.window = ctx.window;
   vm.createContext(ctx);
@@ -42,7 +43,7 @@ async function page(series) {
   await ctx.window.HartBuildTimes.ready;
   await new Promise(r => setTimeout(r, 20));
   const run = code => vm.runInContext(code, ctx);
-  return { BT: ctx.window.HartBuildTimes, run, html: id => byId(id).innerHTML };
+  return { BT: ctx.window.HartBuildTimes, run, el: byId, html: id => byId(id).innerHTML };
 }
 
 (async () => {
@@ -76,5 +77,15 @@ async function page(series) {
   assert.ok(!old.html("trace-chart").includes("1:17"));
   old.run('selectStage("land")');
   assert.ok(old.html("trace-chart").includes("no landings"));
+
+  /* A feed that arrives after change-trace.json: the chart is drawn again with its figures. */
+  const slow = await page([{ id: "landing", source: "CI", points: LANDINGS }], 5);
+  assert.ok(slow.html("station-strip").includes("15:00") && slow.html("trace-chart").includes("15:00"), "chart drawn before the feed");
+
+  /* A platform change with a close-up open draws the close-up again. */
+  slow.run('selectStage("land")');
+  slow.el("trace-chart").innerHTML = "old bars";
+  slow.el("platform-select").on.change({ target: { value: "mac" } });
+  assert.ok(slow.html("trace-chart").includes("no landings"), "close-up keeps old bars");
   console.log("ok");
 })().catch(e => { console.error(e); process.exit(1); });

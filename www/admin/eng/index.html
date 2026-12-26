@@ -2815,7 +2815,8 @@ document.getElementById("range-select").addEventListener("change", e => {
 function renderAll() {
   renderRange();
   renderInstruments();
-  renderStationControls();
+  if (traceFile) renderTrace();
+  else renderStationControls();
   renderInspector();
   renderDeck();
 }
