@@ -70,7 +70,7 @@ def placed(command: str, cwd: str) -> list[tuple[list[str], set[str | None]]]:
     for cmd in commands:
         words = shell_parse.operands(list(cmd.words))[0]
         head = shell_parse.base(words[0]) if words else ""
-        if head in MOVES:
+        if head in MOVES and not shell_parse.apart(cmd):
             if not cds and not rough:
                 split = shell_parse._Scanner(command).scan()[0]
                 parts = [(re.sub(r"[()\s]", "", p.before), p.words[0] if p.words else "") for p in split]
@@ -88,7 +88,7 @@ def left_branch(commands: Sequence[SimpleCommand], cwd: str, git_call: Callable[
         place, where, call = cwd, "", git_call(cmd.words)
         for scope, cd in cds:
             place = os.path.join(place, cd_dest(cd) or " ".join(cd)) if cmd.scope[: len(scope)] == scope else place
-        if cmd.words and shell_parse.base(cmd.words[0]) in MOVES:
+        if cmd.words and shell_parse.base(cmd.words[0]) in MOVES and not shell_parse.apart(cmd):
             cds.append((cmd.scope, shell_parse.operands(list(cmd.words))[0]))
         if call and (call[1] == "push" or call[1] in NEW_BRANCH):
             where = checkout_of(os.path.join(place, call[0] or "."), cmd, len(call[2]) + 1)

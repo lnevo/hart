@@ -512,7 +512,9 @@ def host_problem(command: str, flag: OperatingFlag, env: LayoutEnv) -> str | Non
         commands = shell_parse.rough_commands(command)
     exported: dict[str, str] = {}  # VAR=value and export VAR=value commands seen so far (make redeploy's HOSTS)
     for cmd in commands:
-        if not cmd.words:
+        if shell_parse.apart(cmd):
+            pass
+        elif not cmd.words:
             exported.update(cmd.assigned)
         elif cmd.words[0] == "export":
             exported.update(assignments(cmd.words[1:]))
@@ -693,7 +695,8 @@ def repo_problems(command: str, cwd: str, project: str) -> Iterator[Found]:
     for cmd, branched in zip(commands, left):
         words = list(cmd.words)
         # why: a cd target the text does not show ($(git rev-parse --show-toplevel)) keeps the cwd: it may be main
-        if acts.program(cmd) == "cd" and len(words) == 2 and not cmd.scope and not re.search(r"[$`]", words[1]):
+        moves = acts.program(cmd) == "cd" and len(words) == 2 and not cmd.scope and not shell_parse.apart(cmd)
+        if moves and not re.search(r"[$`]", words[1]):
             cwd = os.path.join(cwd, os.path.expanduser(words[1]))
             continue
         if found := git_problem(words, cwd, project, branched):
@@ -774,6 +777,10 @@ def decide(data: dict) -> int:
 
 
 def findings(command: str, cwd: str, project: str, session: str, agent: str = "") -> Iterator[Found]:
+    return shell_parse.readings(lambda: reading_findings(command, cwd, project, session, agent))
+
+
+def reading_findings(command: str, cwd: str, project: str, session: str, agent: str) -> Iterator[Found]:
     yield from line_problems(command, cwd)
     yield from subagent_land.land_problems(command, agent)
     yield from repo_problems(command, cwd, project)

@@ -22,9 +22,9 @@ from __future__ import annotations
 
 import itertools
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
-from typing import NamedTuple
+from typing import NamedTuple, TypeVar
 
 import shell_loops
 from shell_scan import ANSI_C as ANSI_C
@@ -147,6 +147,27 @@ REDIRECT = re.compile(r"\d*(&>>?|>&|<&|>>|>\||<>|<<<|>|<)(.*)", re.S)
 NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
 
+# why: a command behind a launcher may only add stops: a guard reads the line once with what that command sets (folder,
+# why: variables) and once without, and what either reading stops is stopped
+READINGS = ("follow", "apart")
+Found = TypeVar("Found")
+_reading = READINGS[0]
+_launcher_met = False
+
+
+def readings(check: Callable[[], Iterator[Found]]) -> Iterator[Found]:
+    """What `check` finds in each reading of the line it parses; one reading when the line has no launcher."""
+    global _reading, _launcher_met
+    _launcher_met = False
+    try:
+        for _reading in READINGS:
+            yield from check()
+            if not _launcher_met:
+                return
+    finally:
+        _reading = READINGS[0]
+
+
 class TooDeep(ParseError):
     """Substitutions, shells or wrappers nest deeper than MAX_DEPTH."""
 
@@ -171,6 +192,11 @@ class SimpleCommand:
     part: int = -1
     # why: a launcher may run its command in another checkout, so main_guard never counts a new branch made there
     elsewhere: bool = False
+
+
+def apart(cmd: SimpleCommand) -> bool:
+    """True when what `cmd` sets (its folder, variables) does not hold for the commands after it in this reading."""
+    return cmd.elsewhere and _reading == "apart"
 
 
 def base(word: str) -> str:
@@ -277,6 +303,8 @@ def _wrapper(
         rest = rest[: next((i for i, w in enumerate(rest) if w in (":::", "::::")), len(rest))]
         return _again(" ".join(rest), reading, from_input or head == "parallel", assigned) if rest else []
     if head in RUNNERS and len(words) > 1:
+        global _launcher_met
+        _launcher_met = True
         rest = _options(words[1:], RUNNERS[head])
         if rest[:1] == ["run"]:
             rest = _options(rest[1:], RUNNERS[head])
