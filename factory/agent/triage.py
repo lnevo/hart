@@ -450,13 +450,14 @@ def main(argv: list[str] | None = None) -> int:
         with scratch_tree(ROOT, "hart-triage-", head.sha, TriageError) as tree:
             try:
                 results = run_all(findings, lambda f: verify(f, head, args.timeout, tree), args.jobs, cap)
-            except (KeyboardInterrupt, SystemExit):
+            except BaseException:
                 kill_verifiers()  # why: before the worktree goes, which can take a while
                 raise
     except TriageError as exc:
         print(f"triage: {exc}", file=sys.stderr)
         return 2
     except (KeyboardInterrupt, SystemExit) as stop:
+        kill_verifiers()  # why: a waiting one may have started during the clean-up
         print("triage: stopped, no brief written", file=sys.stderr, flush=True)
         os._exit(stop.code if isinstance(stop, SystemExit) else 130)  # why: a thread may wait 30 minutes for a slot
     path = write_outputs(args.out or DEFAULT_OUT / str(args.pr), args.pr, head, results)
