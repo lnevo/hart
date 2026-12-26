@@ -88,7 +88,7 @@ class Targets(unittest.TestCase):
             (("sync-main", "PR=3"), "factory/ship.py sync-main "),
             (("wt-rm", "WT=x"), "factory/ship.py rm 'x'"),
             (("wt-submodules",), "factory/ship.py submodules"),
-            (("land", "PR=3"), "factory/ship.py land --pr '3'"),
+            (("land", "PR=3"), " -I factory/land/ship.py land --pr '3'"),
             (("land-wait", "PR=3"), "factory/ship.py land-wait --pr '3'"),
         ):
             with self.subTest(args=args):
