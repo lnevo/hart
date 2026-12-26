@@ -97,9 +97,11 @@ unset CHECK_SHARD CHECK_GUARDS
 # CHECK_RESULTS_TO=<file>: once every job is done, "<name><TAB>passed|failed" per queued job, which
 # .github/workflows/check.yml joins over the shards (factory/ci/shards.py merge-results). Emptied here, so a run that
 # stops early leaves it empty (which the merge refuses); unset, so a job never inherits it.
-RESULTS_TO="${CHECK_RESULTS_TO:-}"
-unset CHECK_RESULTS_TO
-if [[ -n "$RESULTS_TO" ]] && ! : >"$RESULTS_TO"; then echo "CHECK_RESULTS_TO=$RESULTS_TO: cannot write it" >&2; exit 2; fi
+RESULTS_TO="${CHECK_RESULTS_TO:-}" PLANNED_TO="${CHECK_PLANNED_TO:-}"
+unset CHECK_RESULTS_TO CHECK_PLANNED_TO
+for f in "$RESULTS_TO" "$PLANNED_TO"; do
+  if [[ -n "$f" ]] && ! : >"$f"; then echo "CHECK_RESULTS_TO or CHECK_PLANNED_TO=$f: cannot write it" >&2; exit 2; fi
+done
 MANIFEST_JOBS=" "      # the step-manifest jobs' names, each between spaces, for the timings log at the end
 # The read-only checks come from the step manifest, factory/pipeline/checks.toml (ADR-037): each step is a job of its own,
 # named after it (stage 4b), the "static" group's queued ahead of the unit tests and the steps in no group after them. A
@@ -467,6 +469,10 @@ if [[ -n "$SHARD" ]] && (( ${#names[@]} > 0 )); then
   echo "shard $SHARD: ${#keep_names[@]} of ${#names[@]} queued jobs"
   names=(${keep_names[@]+"${keep_names[@]}"})
   cmds=(${keep_cmds[@]+"${keep_cmds[@]}"})
+fi
+# CHECK_PLANNED_TO=<file>: the names this run keeps, one per line, which check.yml's `check` job holds the results against
+if [[ -n "$PLANNED_TO" ]] && (( ${#names[@]} > 0 )) && ! printf '%s\n' "${names[@]}" >"$PLANNED_TO"; then
+  echo "CHECK_PLANNED_TO=$PLANNED_TO: cannot write the planned names" >&2; exit 2
 fi
 if (( ${#names[@]} == 0 )); then
   echo "--- no job to run${CHECK_ONLY:+: CHECK_ONLY=$CHECK_ONLY matches none}"

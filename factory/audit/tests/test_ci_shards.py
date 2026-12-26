@@ -11,7 +11,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from contextlib import redirect_stderr
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from typing import Any, ClassVar
 
@@ -127,6 +127,54 @@ class MergeTest(unittest.TestCase):
         ):
             with self.subTest(why=why), self.assertRaisesRegex(shards.ShardError, why):
                 shards.merge_results(self.tmp / "all.tsv", files)
+
+    def test_a_dropped_result_in_a_non_empty_shard_fails_and_a_whole_set_passes(self) -> None:
+        plan1 = self.write("p1.txt", "one\ntwo\nthree\n")
+        plan2 = self.write("p2.txt", "four\nfive\n")
+        res2 = self.write("r2.tsv", "four\tpassed\nfive\tfailed\n")
+        whole = self.write("r1.tsv", "one\tpassed\ntwo\tpassed\nthree\tpassed\n")
+        self.assertEqual(5, shards.merge_results(self.tmp / "all.tsv", [whole, res2], [plan1, plan2]))
+        for results, plans, why in (
+            ("one\tpassed\nthree\tpassed\n", [plan1, plan2], r"no result for \['two'\]"),
+            ("one\tpassed\ntwo\tpassed\nthree\tpassed\nsix\tpassed\n", [plan1, plan2], r"no plan for \['six'\]"),
+            ("one\tpassed\ntwo\tpassed\nfour\tpassed\n", [plan1, plan2], r"no result for \['three'\]"),
+            ("one\tpassed\ntwo\tpassed\nthree\tpassed\n", [plan2, plan1], "planned and passed differ"),
+        ):
+            with self.subTest(why=why):
+                f = self.write("drop.tsv", results)
+                with self.assertRaisesRegex(shards.ShardError, why):
+                    shards.merge_results(self.tmp / "all.tsv", [f, res2], plans)
+        for plans, why in (
+            ([plan1], "2 results files"),
+            ([self.write("e.txt", ""), plan2], "no job in the shard's planned"),
+        ):
+            with (
+                self.subTest(why=why),
+                self.assertRaisesRegex(shards.ShardError, why.replace("2 results", "for 2 results")),
+            ):
+                shards.merge_results(self.tmp / "all.tsv", [whole, res2], plans)
+        twice = self.write("t.txt", "one\none\ntwo\nthree\n")
+        with self.assertRaisesRegex(shards.ShardError, "planned twice"):
+            shards.merge_results(self.tmp / "all.tsv", [whole, res2], [twice, plan2])
+
+    def test_the_command_line_takes_the_planned_files_before_a_double_dash(self) -> None:
+        plan = self.write("p.txt", "one\n")
+        res = self.write("r.tsv", "one\tpassed\n")
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(
+                0, shards.main(["merge-results", str(self.tmp / "o.tsv"), "--planned", str(plan), "--", str(res)])
+            )
+        self.assertIn("merged 1 job results from 1 shards", out.getvalue())
+        err = io.StringIO()
+        with redirect_stderr(err):
+            self.assertEqual(
+                2,
+                shards.main(
+                    ["merge-results", str(self.tmp / "o.tsv"), "--planned", str(plan), str(plan), "--", str(res)]
+                ),
+            )
+        self.assertIn("2 planned files for 1 results files", err.getvalue())
 
     def test_the_command_line_says_why_and_exits_2(self) -> None:
         err = io.StringIO()
@@ -251,6 +299,24 @@ class CheckShShardTest(unittest.TestCase):
         self.assertEqual(["unit-portal test_slow"], self.portal_jobs(plan))
         none = self.run_check(CHECK_ONLY="", CHECK_PLAN_ONLY="^unit-portal tiny$")
         self.assertEqual(["unit-portal tiny"], self.portal_jobs(none))
+
+    def test_a_shard_writes_the_names_it_kept_and_a_job_never_sees_the_plan_variables(self) -> None:
+        planned = self.s.repo / "planned.txt"
+        done = self.run_check(CHECK_SHARD="1/2", CHECK_PLANNED_TO=str(planned))
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertEqual(self.jobs(done), planned.read_text(encoding="utf-8").splitlines())
+        self.assertTrue(self.jobs(done))
+        self.s.write("tools/e.py", "import os\nprint('sees', [k for k in os.environ if k.startswith('CHECK_P')])\n")
+        envy = self.run_check(
+            CHECK_ONLY="",
+            CHECK_PLAN_ONLY="^envy$",
+            CHECK_PLANNED_TO=str(planned),
+            STUB_STATIC=STATIC + "envy python3 tools/e.py\n",
+        )
+        self.assertIn("sees []\n", envy.stdout)
+        self.assertEqual(["envy"], planned.read_text(encoding="utf-8").splitlines())
+        bad = self.run_check(CHECK_PLANNED_TO=str(self.s.repo / "no/such/dir/p.txt"))
+        self.assertEqual(2, bad.returncode)
 
     def test_a_seed_runs_each_unit_job_in_its_order_and_a_failure_names_the_replay(self) -> None:
         bad = "import unittest\nclass T(unittest.TestCase):\n    def test_x(self):\n        self.fail('order')\n"

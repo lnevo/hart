@@ -3,7 +3,7 @@
 
     shards.py pick I/N NAMES [--count N] the 0-based places in NAMES (one queued job name per line, in queue order)
                                          of the jobs shard I of N runs, one per line, in queue order
-    shards.py merge-results OUT FILE...  join the shards' CHECK_RESULTS_TO files into OUT, one line per job
+    shards.py merge-results OUT --planned P... -- FILE...   join the shards' CHECK_RESULTS_TO files into OUT, one line per job
 
 check.sh calls `pick` when CHECK_SHARD=I/N is set (.github/workflows/check.yml runs one shard per runner; without it
 every job runs). Every shard gets the same queue, so each computes the same split and every job is on one shard:
@@ -12,8 +12,8 @@ every job runs). Every shard gets the same queue, so each computes the same spli
 - every other job is a unit of its own, and counts one;
 - the units go, biggest first (ties by name), to the shard with the fewest jobs so far (ties to the lowest shard).
 
-merge-results refuses a missing or empty shard file and a job named twice: either is a split that went wrong, never
-a merge to keep. Exit 0 done, 2 a bad call or input, with the reason on stderr.
+merge-results refuses a missing or empty shard file, a job named twice and, with P (a shard's CHECK_PLANNED_TO file), a
+planned job with no result or a result nobody planned. Exit 0 done, 2 a bad call or input, with the reason on stderr.
 """
 
 from __future__ import annotations
@@ -74,16 +74,35 @@ def pick(spec: str, names: Sequence[str], count: int | None = None) -> list[int]
     return [k for k, s in enumerate(assign(names, n)) if s == i]
 
 
-def merge_results(out: Path, files: Sequence[Path]) -> int:
+def read_lines(f: Path, what: str) -> list[str]:
+    try:
+        got = [line for line in f.read_text(encoding="utf-8").splitlines() if line]
+    except OSError as e:
+        raise ShardError(f"{f}: cannot read the shard's {what} ({e})") from e
+    if not got:
+        raise ShardError(f"{f}: no job in the shard's {what} (its check.sh stopped before the end)")
+    return got
+
+
+def hold_to_plan(planned: Path, got: Sequence[str], results: Path) -> None:
+    plan = read_lines(planned, "planned jobs")
+    if len(set(plan)) != len(plan):
+        raise ShardError(f"{planned}: a job is planned twice")
+    ran = [line.rpartition("\t")[0] for line in got]
+    dropped, unplanned = [n for n in plan if n not in ran], [n for n in ran if n not in plan]
+    if dropped or unplanned:
+        raise ShardError(
+            f"{results}: planned and passed differ: no result for {dropped or 'none'}, no plan for {unplanned or 'none'}"
+        )
+
+
+def merge_results(out: Path, files: Sequence[Path], planned: Sequence[Path] = ()) -> int:
+    if planned and len(planned) != len(files):
+        raise ShardError(f"{len(planned)} planned files for {len(files)} results files: one of each per shard")
     lines: list[str] = []
     names: set[str] = set()
-    for f in files:
-        try:
-            got = [line for line in f.read_text(encoding="utf-8").splitlines() if line]
-        except OSError as e:
-            raise ShardError(f"{f}: cannot read the shard's results ({e})") from e
-        if not got:
-            raise ShardError(f"{f}: no job in the shard's results (its check.sh stopped before the end)")
+    for k, f in enumerate(files):
+        got = read_lines(f, "results")
         for line in got:
             name, sep, status = line.rpartition("\t")
             if not sep or not name or status not in ("passed", "failed"):
@@ -91,6 +110,8 @@ def merge_results(out: Path, files: Sequence[Path]) -> int:
             if name in names:
                 raise ShardError(f"{f}: job {name!r} is in two shards' results")
             names.add(name)
+        if planned:
+            hold_to_plan(planned[k], got, f)
         lines += got
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("".join(f"{line}\n" for line in lines), encoding="utf-8")
@@ -106,6 +127,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--count", type=int, help="how many jobs check.sh queued: the names must be as many")
     r = sub.add_parser("merge-results")
     r.add_argument("out", type=Path)
+    r.add_argument("--planned", type=Path, nargs="+", default=[], help="each shard's planned names, as many as FILE")
     r.add_argument("files", type=Path, nargs="+")
     a = ap.parse_args(argv)
     try:
@@ -114,7 +136,9 @@ def main(argv: list[str] | None = None) -> int:
             for k in pick(a.spec, names, a.count):
                 print(k)
         else:
-            print(f"merged {merge_results(a.out, a.files)} job results from {len(a.files)} shards into {a.out}")
+            print(
+                f"merged {merge_results(a.out, a.files, a.planned)} job results from {len(a.files)} shards into {a.out}"
+            )
     except (ShardError, OSError) as e:
         print(f"shards.py {a.cmd}: {e}", file=sys.stderr)
         return 2

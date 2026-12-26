@@ -296,11 +296,12 @@ class CheckVerdict(unittest.TestCase):
         self.assertEqual(0, self.verdict("passed", "success", "skipped", "skipped", 3, guards="skipped"))
         self.assertEqual(1, self.verdict("passed", "failure", "skipped", "skipped", 3, guards="skipped"))
 
-    def merge(self, count: int, results: dict[int, list[str]]) -> int:
+    def merge(self, count: int, planned: dict[int, list[str]], results: dict[int, list[str]]) -> int:
         with tempfile.TemporaryDirectory() as tmp:
             for i in range(1, count + 1):
                 d = Path(tmp, "shard-results", f"check-results-{i}")
                 d.mkdir(parents=True)
+                (d / "check-planned.txt").write_text("".join(f"{n}\n" for n in planned[i]), encoding="utf-8")
                 (d / "check-results.tsv").write_text("".join(f"{n}\tpassed\n" for n in results[i]), encoding="utf-8")
             env = {"PATH": "/usr/bin:/bin", "RUNNER_TEMP": tmp, "SHARD_COUNT": str(count)}
             script = merge_script().replace("python3 factory/ci/shards.py", f"python3 {ROOT}/factory/ci/shards.py")
@@ -311,11 +312,13 @@ class CheckVerdict(unittest.TestCase):
                 )
             return done.returncode
 
-    def test_the_join_reads_as_many_shards_as_the_plan_says(self) -> None:
-        self.assertEqual(0, self.merge(1, {1: ["a", "b", "c"]}))
-        self.assertEqual(0, self.merge(3, {1: ["a", "b"], 2: ["c"], 3: ["d", "e"]}))
-        self.assertNotEqual(0, self.merge(3, {1: ["a"], 2: ["a"], 3: ["d"]}), "a job on two shards")
-        self.assertNotEqual(0, self.merge(1, {1: []}), "an empty shard")
+    def test_the_join_reads_as_many_shards_as_the_plan_says_and_holds_them_to_their_plan(self) -> None:
+        one = {1: ["a", "b", "c"]}
+        self.assertEqual(0, self.merge(1, one, one))
+        self.assertNotEqual(0, self.merge(1, one, {1: ["a", "c"]}), "a dropped result in a non-empty shard")
+        three = {1: ["a", "b"], 2: ["c"], 3: ["d", "e"]}
+        self.assertEqual(0, self.merge(3, three, three))
+        self.assertNotEqual(0, self.merge(3, three, {**three, 3: ["d"]}))
 
 
 if __name__ == "__main__":
