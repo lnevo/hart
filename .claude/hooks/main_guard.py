@@ -681,23 +681,20 @@ def git_problem(words: Sequence[str], cwd: str, project: str, branched: bool) ->
     return (found, "A push of every branch also pushes main and stale branches." if every else "") if found else None
 
 
-def branches(words: Sequence[str]) -> bool:
-    call = git_call(words)
-    flags = {"checkout": ("-b", "-B"), "switch": ("-c", "-C")}
-    return bool(call) and any(a in flags.get(call[1], ()) for a in call[2])
-
-
 def repo_problems(command: str, cwd: str, project: str) -> Iterator[Found]:
     # why: every finding, not the first: decide skips one whose id has no registry row and goes on
-    branched = False
     commands = acts.commands(command)
-    for cmd in commands:
+    left = [False] * len(commands)
+    if any(MOVE_WORDS & set(c.words) for c in commands):
+        import checkout_moves
+
+        left = checkout_moves.left_branch(commands, cwd, git_call)
+    for cmd, branched in zip(commands, left):
         words = list(cmd.words)
         # why: a cd target the text does not show ($(git rev-parse --show-toplevel)) keeps the cwd: it may be main
         if acts.program(cmd) == "cd" and len(words) == 2 and not cmd.scope and not re.search(r"[$`]", words[1]):
             cwd = os.path.join(cwd, os.path.expanduser(words[1]))
             continue
-        branched = branched or branches(words)
         if found := git_problem(words, cwd, project, branched):
             yield found
         if found_name := private_name_problem(words, acts.part_text(commands, cmd, command), cwd):
