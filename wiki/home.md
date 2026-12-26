@@ -14,7 +14,7 @@ Chat is a scratchpad. Decisions that count live here.
 | Pipelines | [`pipelines/README.md`](pipelines/README.md) |
 | Report cards (project, code, data, website UX, agent experience); the status portal shows them (ADR-040 amendment of 2026-11-30) | [`report-cards.md`](report-cards.md) |
 
-**Active projects:** none
+**Active projects:** [rerail](projects/rerail.md), the status portal cleanup (2026-12-25)
 **Open work** (one line each; history is in `git log` and the PRs; the owner's items first):
 - Main and upper station maps (owner): name the stations in PanelPro, add their rows to `stations.csv` and `sheets.csv`, drop the hand-kept sheet lists in `preferences.json`'s `main_upper` section, then a map per control point at minimum. Level unification step 7 ([hand-off](../archive/history/wiki/projects/level-unification-handoff.md)).
 - AX and Overall report card rebuild: move four measures, add context, self-sufficiency, feature and work-done-once measures, make Overall a composite; waits for the audit fixes and five owner decisions ([project](projects/ax-card-rebuild.md)).
