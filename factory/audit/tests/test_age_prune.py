@@ -43,7 +43,9 @@ class AgePrune(unittest.TestCase):
         self.archive.mkdir(parents=True)
         for name in ("land", "housekeeping", "logs", "statusline", "context-monitor"):
             (self.cache / name).mkdir(parents=True)
-        self.write(self.cache / age_prune.FEED, NOW, '{"series": [{"id": "land-total"}]}')
+        self.write(
+            self.cache / age_prune.FEED, NOW, '{"series": [{"id": "land-total", "points": [["2026-12-01", 5]]}]}'
+        )
 
     def write(self, path: Path, at: float, text: str = "x") -> Path:
         path.parent.mkdir(parents=True, exist_ok=True)

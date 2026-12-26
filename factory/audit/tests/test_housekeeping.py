@@ -345,11 +345,14 @@ class FastForward(unittest.TestCase):
         (self.repo / "note.txt").write_text("untracked files do not stop it", encoding="utf-8")
         self.assertEqual(HK.main_state(self.tree), "")
         self.assertEqual(
+            HK.fast_forward_main(self.tree, dry_run=True)[1], ["main checkout: up to date with origin/main"]
+        )  # why: a dry run fetches nothing, so it judges origin/main as last fetched
+        git("fetch", "-q", "origin", "main", cwd=self.repo)
+        self.assertEqual(
             HK.fast_forward_main(self.tree, dry_run=True)[1],
             ["main checkout: would fast-forward 2 commit(s) to origin/main"],
         )
         self.assertEqual(self.head(), self.start)
-        git("fetch", "-q", "origin", "main", cwd=self.repo)
         self.assertEqual(
             HK.main_state(self.tree),
             "main checkout is 2 behind origin/main; hooks run from it (make land and housekeeping fast-forward it)",

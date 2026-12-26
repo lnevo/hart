@@ -209,6 +209,7 @@ class OrientRepo(Repo):
         for patch in (
             mock.patch.object(OR, "ROOT", self.main),
             mock.patch.object(OR, "ROOT_MAIN", self.main),
+            mock.patch.object(OR, "HOUSEKEEPING_LAST", self.base / "last.json"),
             mock.patch.object(OR, "load_worktrees_module", return_value=WT),
         ):
             self.enterContext(patch)
@@ -230,6 +231,7 @@ class OrientWiringTest(OrientRepo):
     def test_short_report_ends_with_the_overlap_line_and_runs_no_network(self):
         with mock.patch.object(OR, "run", side_effect=AssertionError("network part called")):
             out = OR.report(short=True, here=str(self.a))
+        self.assertEqual([line for line in out if line.startswith("housekeeping")], [])
         self.assertTrue(
             out[-1].startswith(f"Overlap: 3 files changed in two or more places (new.py: agent/e, {self.cl}; ")
         )
