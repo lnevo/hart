@@ -1564,98 +1564,98 @@ host.addEventListener("focusout",e=>{if(!panel.hidden&&e.relatedTarget&&!host.co
    ========================================================================== */
 const RAW_DATA = await fetch("/admin/data/rulings.json", { cache: "no-cache", credentials: "same-origin" }).then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json(); }).catch(e => { document.getElementById("coverage").textContent = "Could not read rulings.json"; throw e; });
 
-/* Astra's plain-English Category → Topic → Rule mapping */
+/* Category → topic → rule numbers; each line's text is the rule's own */
 const GUIDE_TEXT = `
 #The eight rules
 :Safety
-74 One holder at a time has the layout. Only the holder commands it, only through JMRI, and only the holder touches the layout computers while it is held. Nothing automated ever commands the layout.
-1 A deploy first saves what the Pi wrote live, and only the owner discards Pi changes. Pi, Windows and website deploys by the defined process need no owner go; Pi and Windows deploys stop while the layout is held.
-12 PanelPro alone writes the tables file: never Store from a CATS session. Exactly one signal bridge runs: never stopped, never started twice.
-4 Nothing tracked or published spells out what the initials stand for, or holds secrets, logins, server details or addresses. Operating session dates, times and places stay private unless the owner publishes them.
-10 JMRI, CATS and vendor source stay as shipped: fix our data or templates, never patch or wrap them. Signal logic comes from stock JMRI discovery.
-6 Changes reach main only through a pull request whose check passed: no work in the main checkout, no force-push, no admin merge. Don't change a file another live task is changing without saying so.
+74
+1
+12
+4
+10
+6
 :The owner
-21 Agents carry out plans without asking. Safety, live writes, deletions and new looks go to the owner. A visible change is shown on the real host or page.
-71 Running the railroad is done in its own tools; only building goes through the repo.
+21
+71
 #Retired
 :Merged into a kept rule (2026-12-23)
-5 merged into R6 (owner 2026-12-23).
-7 merged into R6 (owner 2026-12-23).
-8 merged into R6 (owner 2026-12-23).
-9 merged into R21 (owner 2026-12-23).
-16 merged into R12 (owner 2026-12-23).
-17 merged into R10 (owner 2026-12-23).
-18 merged into R4 (owner 2026-12-23).
-22 merged into R21 (owner 2026-12-23).
-26 merged into R4 (owner 2026-12-23).
-30 merged into R10 (owner 2026-12-23).
-47 merged into R4 (owner 2026-12-23).
-54 merged into R6 (owner 2026-12-23).
-62 merged into R64 (owner 2026-12-23).
-63 merged into R21 (owner 2026-12-23).
-65 merged into R64 (owner 2026-12-23).
-72 merged into R4 (owner 2026-12-23).
-73 merged into R64 (owner 2026-12-23).
-78 merged into R1 (owner 2026-12-23).
+5
+7
+8
+9
+16
+17
+18
+22
+26
+30
+47
+54
+62
+63
+65
+72
+73
+78
 :Moved to a guide, skill or record (2026-12-23)
-14 moved to wiki/AGENTS_GIT.md (owner 2026-12-23).
-19 moved to wiki/AGENTS_GIT.md (owner 2026-12-23).
-23 moved to .claude/skills/dispatch-desk/SKILL.md (owner 2026-12-23).
-25 moved to docs/website/real-vs-invented.md (owner 2026-12-23).
-27 moved to tools/AGENTS.md (owner 2026-12-23).
-31 moved to factory/audit/check_operations_settings.py (the check alone) (owner 2026-12-23).
-35 moved to wiki/decisions/ADR-024-signals-by-rule.md (owner 2026-12-23).
-37 moved to wiki/decisions/ADR-024-signals-by-rule.md (owner 2026-12-23).
-38 moved to wiki/decisions/ADR-024-signals-by-rule.md (owner 2026-12-23).
-46 moved to wiki/decisions/ADR-024-signals-by-rule.md (owner 2026-12-23).
-51 moved to wiki/decisions/ADR-039-data-masters-in-git.md (owner 2026-12-23).
-52 moved to .claude/skills/coordinate/merging.md (owner 2026-12-23).
-55 moved to .claude/skills/owner-preview/SKILL.md (owner 2026-12-23).
-58 moved to .claude/skills/dispatch-desk/SKILL.md (owner 2026-12-23).
-60 moved to tools/AGENTS.md (owner 2026-12-23).
-61 moved to .claude/skills/dispatch-desk/SKILL.md (owner 2026-12-23).
-66 moved to .claude/skills/panel-approval/SKILL.md (owner 2026-12-23).
-67 moved to docs/agent/folder-rules-background.md (owner 2026-12-23).
-69 moved to docs/agent/folder-rules-background.md (owner 2026-12-23).
-80 moved to .claude/skills/dispatch-desk/SKILL.md (owner 2026-12-23).
-81 moved to .claude/skills/dispatch-desk/SKILL.md (owner 2026-12-23).
-82 moved to .claude/skills/panel-approval/SKILL.md (owner 2026-12-23).
+14
+19
+23
+25
+27
+31
+35
+37
+38
+46
+51
+52
+55
+58
+60
+61
+66
+67
+69
+80
+81
+82
 :Dropped (2026-12-23)
-13 dropped (owner 2026-12-23).
-15 dropped (owner 2026-12-23).
-24 dropped (owner 2026-12-23).
-28 dropped (owner 2026-12-23).
-29 dropped (owner 2026-12-23).
-32 dropped (owner 2026-12-23).
-34 dropped (owner 2026-12-23).
-40 dropped (owner 2026-12-23).
-41 dropped (owner 2026-12-23).
-42 dropped (owner 2026-12-23).
-50 dropped (owner 2026-12-23).
-56 dropped (owner 2026-12-23).
-59 dropped (owner 2026-12-23).
-68 dropped (owner 2026-12-23).
-75 dropped (owner 2026-12-23).
-76 dropped (owner 2026-12-23).
-77 dropped (owner 2026-12-23).
-79 dropped (owner 2026-12-23).
+13
+15
+24
+28
+29
+32
+34
+40
+41
+42
+50
+56
+59
+68
+75
+76
+77
+79
 :Retired earlier
-49 The submitted electrical qualification PDFs remain on file. The old restrictions on updating the submission have been retired.
-44 The overall process budget gave way to individual description limits.
-45 The old file size limits have been withdrawn.
-53 Generate Cursor commands and safeguards from Claude Code so both follow the same process.
-43 The old fixed session limit has been replaced by measured load.
-11 The note about access to source code now lives in the CATS documentation.
-20 The owner-only upload rule ended when the Google Sheets workflow closed.
-33 The naming requirement now lives with the rules for features set aside.
-36 The original eight-block limit is now part of the full block priority rule.
-39 The old panel geometry rule is covered by the approval rule.
-57 The code grading rule now falls under the general scoring rule.
-2 The old limits on turnout and radio commands have been replaced by the Yardmaster rule.
-3 The Yardmaster now controls access to layout computers in place of the operating flag.
-48 Occupancy lights only show whether a block is occupied. Clicking one must never change its state.
-70 After a merge, wait for checks on the main branch before updating the layout computer. The test computer can update immediately. The website waits only for code or data changes.
-64 Report cards are scrapped for now (owner D1224-86e7); the pages show the last recorded scores.
+49
+44
+45
+53
+43
+11
+20
+33
+36
+39
+57
+2
+3
+48
+70
+64
 `;
 
 /* ==========================================================================
@@ -1683,20 +1683,25 @@ for (const rawLine of GUIDE_TEXT.trim().split("\n")) {
     _top = { id, name, categoryId: _cat.id, categoryName: _cat.name, items: [] };
     _cat.topics.push(_top);
   } else {
-    const sp = line.indexOf(" ");
-    const num = line.slice(0, sp);
-    const summary = line.slice(sp + 1).trim();
-    const rule = BY_ID.get("R" + num);
-    if (rule) {
-      rule.summary = summary;
-      rule.categoryId = _cat.id;
-      rule.categoryName = _cat.name;
-      rule.topicId = _top.id;
-      rule.topicName = _top.name;
-      rule.isJudgment = !rule.isRetired && Array.isArray(rule.enforcer) && rule.enforcer.length === 1 && rule.enforcer[0] === "judgment";
-      _top.items.push(rule);
-    }
+    const rule = BY_ID.get("R" + line);
+    if (rule) place(rule, _top);
   }
+}
+const unplaced = ALL_ROWS.filter(r => !r.categoryId);
+if (unplaced.length) {
+  const id = "cat-" + CATEGORIES.length;
+  _top = { id: id + "-top-0", name: "Other", categoryId: id, categoryName: "Other", items: [] };
+  CATEGORIES.push({ id, name: "Other", topics: [_top] });
+  unplaced.forEach(r => place(r, _top));
+}
+function place(rule, topic) {
+  rule.summary = rule.text;
+  rule.categoryId = topic.categoryId;
+  rule.categoryName = topic.categoryName;
+  rule.topicId = topic.id;
+  rule.topicName = topic.name;
+  rule.isJudgment = !rule.isRetired && Array.isArray(rule.enforcer) && rule.enforcer.length === 1 && rule.enforcer[0] === "judgment";
+  topic.items.push(rule);
 }
 
 /* ==========================================================================

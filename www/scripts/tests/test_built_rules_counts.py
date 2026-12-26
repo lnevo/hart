@@ -2,6 +2,8 @@
 
 import json
 import re
+import shutil
+import subprocess
 import sys
 import tempfile
 import tomllib
@@ -34,10 +36,27 @@ class RulePageData(unittest.TestCase):
         data = json.loads(site_views.build(DATA))
         rows, gone = toml("wiki/rulings.toml")["ruling"], toml("archive/rulings-withdrawn.toml")["withdrawn"]
         self.assertEqual(data, {"ruling": rows, "withdrawn": gone})
-        # why: a rule with no line in the page's own category list is in the data and never drawn
+
+    @unittest.skipUnless(shutil.which("node"), "node not installed")
+    def test_each_list_line_is_the_rules_text_and_a_rule_under_no_heading_shows_under_other(self) -> None:
+        page = (WWW / "admin/rules/index.html").read_text(encoding="utf-8")
         guide = page.split("const GUIDE_TEXT = `", 1)[1].split("`", 1)[0]
-        listed = {f"R{n}" for n in re.findall(r"^(\d+) ", guide, re.M)}
-        self.assertEqual({r["id"] for r in rows + gone} - listed, set())
+        # why: the page holds headings and ids only, so no typed copy of a rule can drift from the files
+        self.assertEqual([x for x in guide.split("\n") if x and not re.fullmatch(r"[#:].+|\d+", x)], [])
+        tree = page[page.index("const ALL_ROWS = [") : page.index("   STATE\n")].rsplit("/*", 1)[0]
+        data = json.loads(site_views.build(DATA))
+        data["ruling"].append({"id": "R999", "text": "a rule no heading lists", "enforcer": ["judgment"]})
+        script = (
+            f"const RAW_DATA = {json.dumps(data)};\nconst GUIDE_TEXT = `{guide}`;\n{tree}\n"
+            "console.log(JSON.stringify(CATEGORIES.map(c => [c.name, "
+            "c.topics.flatMap(t => t.items.map(r => [r.id, r.summary]))])));"
+        )
+        done = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=60)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        drawn = json.loads(done.stdout)
+        self.assertEqual(drawn[-1], ["Other", [["R999", "a rule no heading lists"]]])
+        lines = [line for _, items in drawn for line in items]
+        self.assertEqual(sorted(lines), sorted([r["id"], r["text"]] for r in data["ruling"] + data["withdrawn"]))
 
 
 class AgentsPageCounts(unittest.TestCase):
@@ -69,6 +88,17 @@ class AgentsPageCounts(unittest.TestCase):
             f"Agents keep the other {judged} by",
         ):
             self.assertIn(text, page)
+
+    def test_the_hooks_tables_list_the_hooks_that_are_counted(self) -> None:
+        source = (WWW / agents_page.PAGE_REL).read_text(encoding="utf-8")
+        settings = (ROOT / ".claude/settings.json").read_text(encoding="utf-8")
+        counted = set(re.findall(r"run_hook\.sh\\\" (\w+)\.py", settings))
+        tables = re.findall(r'<table class="ag-stack ag-hk">.*?</table>', source, re.S)
+        self.assertEqual(len(tables), 2)
+        for table in tables:
+            cells = re.findall(r'<td data-l="Hook">(.*?)</td>', table)
+            listed = [re.search(r"<(?:code|small[^>]*)>([\w-]+)<", c)[1] for c in cells]
+            self.assertEqual(sorted(listed), sorted(counted))
 
     def test_an_unknown_count_stops_the_build(self) -> None:
         with self.assertRaisesRegex(agents_page.PageError, "nothing"):
