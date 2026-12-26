@@ -24,7 +24,7 @@ CHECK_PATHS = (
     "factory/ci/",
     ".github/",
     "factory/check.sh",
-    "factory/pipeline/manifest.py",
+    "factory/pipeline/",
     "factory/audit/test_classes.py",
     "tools/hartlib/",
 )

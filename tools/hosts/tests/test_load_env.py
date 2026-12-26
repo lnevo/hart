@@ -300,7 +300,8 @@ class NoHardCodedHosts(unittest.TestCase):
         )  # why: unit runs force an .invalid value in the environment
         win_host = values["HART_WIN_SSH"].rpartition("@")[2].split(".")[0]
         win_home = values["HART_WIN_USERFILES"].rpartition("/")[0]
-        return [v for v in (values["HART_MQTT_BROKER"], win_host, win_home) if len(v) > 4 and v not in LOOPBACK]
+        broker = "" if values["HART_MQTT_BROKER"] in LOOPBACK else values["HART_MQTT_BROKER"]
+        return [v for v in (broker, win_host, win_home) if len(v) > 4]
 
     def test_scripts_source_load_env(self) -> None:
         for path in self.MAC_SIDE:
@@ -347,6 +348,15 @@ class NoHardCodedHosts(unittest.TestCase):
                 mock.patch.object(sys.modules[__name__], "load_hartlib_hosts", return_value=hosts),
             ):
                 self.assertEqual([*found, "made-up-box", "/made/up/home"], self.private_literals())
+
+    def test_a_windows_host_or_home_named_like_loopback_is_still_private(self) -> None:
+        settings = {"HART_WIN_SSH": "me@localhost.example.invalid", "HART_WIN_USERFILES": "localhost/JMRI"}
+        hosts = mock.Mock(**{"read_env_file.return_value": settings})
+        with (
+            mock.patch.dict(os.environ, {**settings, "HART_MQTT_BROKER": "localhost"}),
+            mock.patch.object(sys.modules[__name__], "load_hartlib_hosts", return_value=hosts),
+        ):
+            self.assertEqual(["localhost", "localhost"], self.private_literals())
 
     def test_a_private_host_value_is_named_by_file_and_line_only(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

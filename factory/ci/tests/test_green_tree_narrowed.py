@@ -326,6 +326,7 @@ class WorkflowSteps(unittest.TestCase):
             ".github/dependabot.yml",
             "factory/check.sh",
             "factory/pipeline/manifest.py",
+            "factory/pipeline/checks.toml",
             "factory/audit/test_classes.py",
             "tools/hartlib/src/hartlib/root.py",
         ):
