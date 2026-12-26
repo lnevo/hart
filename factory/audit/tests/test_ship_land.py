@@ -341,16 +341,47 @@ class LandCase(unittest.TestCase):
         self.elsewhere("refs/heads/newer", MERGE.RISKY_CSV, "prefix,why\nother/,x\n")
         self.refuses_the_hook(GH_MEANWHILE="git fetch -q origin && git push -q origin origin/newer:main")
 
+    def test_every_comparison_reads_the_commit_of_the_landing(self) -> None:
+        began = git(self.main, "rev-parse", "HEAD")
+        reviewed = self.elsewhere(PULL, "a.txt", "ours\n")
+        newer = self.elsewhere("refs/heads/main", HOOK, "main's\n")
+        head = self.elsewhere(PULL, "", "", merge="refs/heads/main")
+        git(self.main, "fetch", "-q", "origin", f"+refs/heads/main:{MERGE.MAIN_REF}", PULL)
+        commit = {"oid": newer, "messageHeadline": "work"}
+        own = {"number": 5, "author": {"login": "me"}, "commits": {"nodes": [{"commit": commit}]}}
+        self.set(api_graphql=[own, {**own, "number": 6}])
+        for at, shared, late in ((began, [newer], f"{HOOK} changed after"), (newer, [], "")):
+            with self.subTest(at=at), unittest.mock.patch.dict(os.environ, HART_LAND_COMMIT=at):
+                self.assertEqual(MERGE.mixed(self.main, 5), shared)
+                said = MERGE.since_review(self.main, {**PR, "headRefOid": head}, reviewed)
+                self.assertEqual(said[: len(late) or None], late)
+
+    def test_a_landing_reads_this_repository(self) -> None:
+        self.main_holds_the_real_code()
+        mirror, stale = self.root / "mirror.git", self.root / "stale"
+        git(self.root, "clone", "-q", "--bare", str(self.root / "origin.git"), str(mirror))
+        git(self.root, "clone", "-q", str(mirror), str(stale))
+        (stale / MERGE.RISKY_CSV).write_text("prefix,why\nother/,x\n")
+        git(stale, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qam", "other list")
+        git(stale, "push", "-q", "origin", "HEAD:main")
+        self.refuses_the_hook(GIT_DIR=str(stale / ".git"))
+
+    def test_a_landing_reads_the_objects_as_committed(self) -> None:
+        self.main_holds_the_real_code()
+        other = self.root / "other.py"
+        other.write_text("import sys\nsys.exit('not the code of main')\n")
+        blob = git(self.main, "hash-object", "-w", str(other))
+        git(self.main, "replace", git(self.main, "rev-parse", "HEAD:factory/ship_merge.py"), blob)
+        self.refuses_the_hook()
+
     def test_the_copy_of_main_is_exact_and_its_exit_code_is_passed_on(self) -> None:
         self.main_holds_the_real_code()
         said = "import os, sys\nraw = open(__file__, 'rb').read()\n"
-        said += (
-            "print(os.environ['HART_LAND_COMMIT'], sys.argv[1:], sys.flags.isolated, raw.count(b'\\r'))\nsys.exit(7)\n"
-        )
+        said += "print(os.environ['HART_LAND_COMMIT'], sys.argv[1:], sys.flags.isolated, raw.count(b'\\r'), os.environ.get('GH_REPO'))\nsys.exit(7)\n"
         commit = self.elsewhere("refs/heads/main", "factory/ship.py", said)
         git(self.main, "config", "core.autocrlf", "true")
-        done = self.lands_from_the_checkout()
-        self.assertEqual((done.returncode, done.stdout), (7, f"{commit} ['land', '--pr', '5'] 1 0\n"), done.stderr)
+        done = self.lands_from_the_checkout(GH_REPO="o/other")
+        self.assertEqual((done.returncode, done.stdout), (7, f"{commit} ['land', '--pr', '5'] 1 0 None\n"), done.stderr)
 
     def test_a_landing_not_started_by_make_land_is_refused(self) -> None:
         self.fails(MERGE.land, 5, text="start it with make land PR=N")
@@ -474,10 +505,12 @@ class LandCase(unittest.TestCase):
         body, at = "Lane: W1 of rerail\n", "2099-01-01T00:00:00Z"
         jobs.start("agent/claude/topic", ("rerail", "W1"), "t", {})
         jobs.save(jobs.read_all()[0][0] | {"pr": 5, "state": "review"})
-        for fork, state in ((True, "review"), (None, "review"), (False, "merged")):
-            with self.subTest(fork=fork):
+        for field, state in (({}, "review"), ({"isCrossRepository": None}, "review"),
+                             ({"isCrossRepository": True}, "review"), ({"isCrossRepository": False}, "merged")):  # fmt: skip
+            ours = state == "merged"
+            with self.subTest(field=field):
                 named = {"body": body, "headRefName": "agent/claude/topic", "createdAt": at, "mergedAt": at}
-                self.set(pr={**pr, **named, "isCrossRepository": fork})
+                self.set(pr={**pr, **named, **field})
                 with (
                     unittest.mock.patch.object(MERGE.ship_tidy, "sweep", return_value=[]) as sweep,
                     unittest.mock.patch.object(MERGE.ship_rows, "merge_event") as merged,
@@ -485,10 +518,8 @@ class LandCase(unittest.TestCase):
                 ):
                     self.assertEqual(MERGE.land_wait(self.main, 5), 0)
                 self.assertEqual([j["state"] for j in jobs.read_all()[0]], [state])
-                self.assertEqual(
-                    [c.args[1] for c in sweep.call_args_list], [] if fork is not False else ["agent/claude/topic"]
-                )
-                self.assertEqual(merged.call_args.args[2], body if fork is False else "")
+                self.assertEqual([c.args[1] for c in sweep.call_args_list], ["agent/claude/topic"] if ours else [])
+                self.assertEqual(merged.call_args.args[2], body if ours else "")
         self.assertIn("isCrossRepository", MERGE.PR_FIELDS)
 
     def test_after_green_moves_the_pins_before_the_golden_warm_build(self) -> None:
