@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -24,7 +25,6 @@ import ship_locks  # noqa: E402
 import worktree_list as WL  # noqa: E402
 from host_case import no_host  # noqa: E402
 
-SWEEP_NOW = datetime(2026, 11, 17, 12, 0, tzinfo=UTC)
 GONE = ("worktree_mirrors", "land_main_red", "land_wait", "ready", "land")
 KEPT = (
     "worktree_list",
@@ -82,15 +82,37 @@ class Locks(unittest.TestCase):
     def test_a_dead_sessions_worktree_waits_until_it_is_idle(self):
         dead = WL.Worktree("/r/dead", "abc", "b", True, "claude agent agent-x (pid 111 start Sat Nov 21 14:25:32 2026)")
         with mock.patch.object(ship_locks, "pid_alive", return_value=False):
-            with mock.patch.object(WL, "idle_since", return_value=SWEEP_NOW - timedelta(minutes=20)):
-                self.assertTrue(WL.lock_held(dead, SWEEP_NOW))
+            with mock.patch.object(WL, "idle_since", return_value=datetime.now(UTC) - timedelta(minutes=20)):
+                self.assertTrue(WL.lock_held(dead))
             with mock.patch.object(WL, "idle_since", return_value=None):
-                self.assertTrue(WL.lock_held(dead, SWEEP_NOW))
-            with mock.patch.object(WL, "idle_since", return_value=SWEEP_NOW - timedelta(hours=2)):
-                self.assertFalse(WL.lock_held(dead, SWEEP_NOW))
+                self.assertTrue(WL.lock_held(dead))
+            with mock.patch.object(WL, "idle_since", return_value=datetime.now(UTC) - timedelta(hours=2)):
+                self.assertFalse(WL.lock_held(dead))
+
+    def test_a_worktree_touched_while_ps_runs_is_held(self):
+        reason = "claude agent agent-x (pid 333 start Sat Nov 21 14:25:32 2026)"
+        for touch_at, held in ((0, False), (1, True), (2, True)):
+            with self.subTest(touch_at=touch_at), tempfile.TemporaryDirectory() as tmp:
+                index, calls = Path(tmp, ".git/index"), []
+                index.parent.mkdir()
+                index.touch()
+                os.utime(index, (time.time() - 7200,) * 2)
+
+                def ps(argv, **_):
+                    calls.append(argv)
+                    if len(calls) == touch_at:
+                        os.utime(index)
+                    return subprocess.CompletedProcess(argv, 0, stdout="Sun Nov 22 09:00:00 2026\n", stderr="")
+
+                with (
+                    mock.patch.object(ship_locks, "pid_alive", return_value=True),
+                    mock.patch.object(ship_locks.subprocess, "run", ps),
+                ):
+                    self.assertEqual(WL.lock_held(WL.Worktree(tmp, "abc", "b", True, reason)), held)
+                self.assertGreaterEqual(len(calls), touch_at)
 
     def test_a_lane_lock_binds_through_its_was_part_or_a_live_session_it_names(self):
-        old = SWEEP_NOW - timedelta(hours=2)
+        old = datetime.now(UTC) - timedelta(hours=2)
         rows = (
             (False, "", True),
             (True, "hart: lane branch b", False),
@@ -109,7 +131,7 @@ class Locks(unittest.TestCase):
             for locked, reason, held in rows:
                 with self.subTest(reason=reason, locked=locked):
                     tree = WL.Worktree("/r/x", "abc", "b", locked, reason)
-                    self.assertEqual(WL.lock_held(tree, SWEEP_NOW), held and locked)
+                    self.assertEqual(WL.lock_held(tree), held and locked)
 
     def test_the_idle_time_is_read_through_the_git_file_and_an_unreadable_one_is_none(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -165,6 +187,8 @@ class Locks(unittest.TestCase):
     @unittest.skipUnless(shutil.which("ps"), "ps not installed")
     def test_the_real_ps_tells_this_process_from_an_earlier_one_with_its_pid(self):
         self.assertTrue(WL.lock_session_gone(f"pid {os.getpid()} start Mon Jan  1 00:00:00 2001"))
+        ahead = datetime.now() + timedelta(days=2)
+        self.assertTrue(WL.lock_session_gone(f"pid {os.getpid()} start {ahead:%a %b %d %H:%M:%S %Y}"))
 
 
 class Parse(unittest.TestCase):

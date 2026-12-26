@@ -8,7 +8,7 @@ import subprocess
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime
 from pathlib import Path
 
 sys.path[:0] = [
@@ -73,16 +73,14 @@ def idle_since(path: str) -> datetime | None:
         return None
 
 
-def lock_held(tree: Worktree, now: datetime | None = None) -> bool:
+def lock_held(tree: Worktree) -> bool:
     """Whether the worktree's lock still binds: by the sweep's rule (ship_locks.lock_check), or through a live session
     that a released lock names first."""
     if not tree.locked:
         return False
     last = idle_since(tree.path)
-    if last and now:
-        last += datetime.now(timezone.utc) - now
     kept, released = ship_locks.lock_check(tree.lock_reason, last)
-    return bool(kept or (released and not lock_session_gone(tree.lock_reason)))
+    return bool(kept or (released and (not lock_session_gone(tree.lock_reason) or idle_since(tree.path) != last)))
 
 
 def leftovers(path: str) -> list[str] | None:
