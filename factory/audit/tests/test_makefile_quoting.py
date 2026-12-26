@@ -40,8 +40,6 @@ CASES = [
     ("job-start", "WHAT", "--what", {"PROJECT": "p", "LANE": "l"}),
     ("job-start", "WHERE", "--where", {"PROJECT": "p", "LANE": "l", "WHAT": "w"}),
     ("blocked", "WHY", "--why", {"KIND": "ci"}),
-    ("claim", "PID", ONE, {"FILE": "f"}),
-    ("unclaim", "PID", ONE, {"FILE": "f"}),
     ("ux-measure", "COMMIT", ONE, {}),
     ("ux-measure", "BASE", ONE, {}),
     ("ux-measure", "PAGES", WORDS, {}),

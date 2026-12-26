@@ -135,10 +135,6 @@ def tidy(root: Path, dry_run: bool, run: Run = run_cmd, entries: list[dict] | No
     swept = swept[:1] + unpack_sweep(swept[1:], [] if entries is None else entries)
     if ok1:
         swept[0] = f"worktree sweep: {len(swept) - 1} line(s)"
-    if not dry_run:  # the claim lines of worktrees the sweep removed, or that were gone before
-        swept += step(
-            "stale claims", [sys.executable, str(root / "factory/repo/orient.py"), "drop-stale"], root, GIT_TIMEOUT, run
-        )[1]
     ok2, pruned = step(
         "progress prune",
         [sys.executable, str(root / "factory/agent/progress_prune.py"), *extra],

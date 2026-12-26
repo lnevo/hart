@@ -1,12 +1,14 @@
-"""factory/repo/orient.py: claims and the report over worktrees in scratch repos (wiki/projects/code-sweep.md)."""
+"""factory/repo/orient.py: the report over worktrees in scratch repos (wiki/projects/code-sweep.md)."""
 
 from __future__ import annotations
 
 import io
+import json
 import os
 import sys
+import tempfile
 import unittest
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from unittest import mock
 
@@ -59,97 +61,77 @@ class Repo(unittest.TestCase):
         return path
 
 
-class ClaimTest(Repo):
-    def test_claim_then_unclaim(self):
-        wt = self.worktree("t1")
-        page_path = OR.resolve_page("work", wt, str(wt))
-        when = datetime(2026, 11, 25, 8, 5)
-        msg = OR.claim(page_path, OR.current_branch(wt), wt, when)
-        self.assertIn("claimed work.md", msg)
-        text = page_path.read_text()
-        self.assertEqual(text.splitlines()[3], f"Claimed: agent/claude/t1, {wt}, since 2026-11-25 08:05")
-        self.assertIn("already claimed", OR.claim(page_path, "agent/claude/t1", wt, when))
-        self.assertEqual(page_path.read_text(), text)
-        OR.claim(page_path, "agent/claude/other", Path("/r/other"), when)
-        self.assertEqual(len(OR.parse_page("work.md", page_path.read_text()).claims), 2)
-        self.assertIn("unclaimed work.md", OR.unclaim(page_path, "agent/claude/t1"))
-        claims = OR.parse_page("work.md", page_path.read_text()).claims
-        self.assertEqual([c.branch for c in claims], ["agent/claude/other"])
-        with self.assertRaisesRegex(OR.OrientError, "no claim by agent/claude/t1"):
-            OR.unclaim(page_path, "agent/claude/t1")
+class MainRedTest(unittest.TestCase):
+    NOW = datetime(2026, 12, 11, 3, 0).astimezone()
 
-    def test_drop_stale_removes_a_gone_worktrees_line_and_names_the_file(self):
-        live = self.worktree("live")
-        page_path = live / "wiki/projects/work.md"
-        OR.claim(page_path, "agent/claude/gone", Path("/nowhere/gone"), datetime(2026, 11, 24, 10, 0))
-        OR.claim(page_path, "agent/claude/live", live, datetime(2026, 11, 24, 10, 5))
-        main_page = self.main / "wiki/projects/work.md"
-        OR.claim(main_page, "agent/claude/gone", Path("/nowhere/gone"), datetime(2026, 11, 24, 10, 0))
-        before_main = main_page.read_text()
-        lines = OR.drop_stale(OR.read_trees(WT), WT)
-        gone = "Claimed: agent/claude/gone, /nowhere/gone, since 2026-11-24 10:00"
-        self.assertIn(f"removed the stale claim line '{gone}' from {page_path}", lines)
-        self.assertIn(f"action: remove the stale claim line '{gone}' from {main_page} and commit it", lines)
-        self.assertEqual(
-            [c.branch for c in OR.parse_page("work.md", page_path.read_text()).claims], ["agent/claude/live"]
-        )
-        self.assertEqual(main_page.read_text(), before_main)
-        self.assertEqual(
-            OR.drop_stale(OR.read_trees(WT), WT),
-            [lines[0]] if lines[0].startswith("action") else [x for x in lines if x.startswith("action")],
-        )
+    def ev(self, kind: str, minute: int, **fields: object) -> dict:
+        return {"kind": kind, "at": (self.NOW - timedelta(minutes=60 - minute)).isoformat(), **fields}
 
-    def test_claim_refuses_what_it_cannot_write(self):
-        wt = self.worktree("t2")
-        with self.assertRaisesRegex(OR.OrientError, "not active"):
-            OR.claim(OR.resolve_page("old.md", wt, str(wt)), "agent/claude/t2", wt, datetime.now())
-        broken = wt / "wiki/projects/broken.md"
-        broken.write_text("Status: active\n**Claimed:** x\n")
-        with self.assertRaisesRegex(OR.OrientError, "fix it first"):
-            OR.claim(broken, "agent/claude/t2", wt, datetime.now())
-        bare = wt / "wiki/projects/bare.md"
-        bare.write_text("# No status\n")
-        with self.assertRaisesRegex(OR.OrientError, "no Status line"):
-            OR.claim(bare, "agent/claude/t2", wt, datetime.now())
-        with self.assertRaisesRegex(OR.OrientError, "comma"):
-            OR.claim(OR.resolve_page("work", wt, str(wt)), "agent/claude/t2", Path("/r/a,b"), datetime.now())
+    def test_main_red_follows_the_latest_land_or_notice(self) -> None:
+        red = self.ev("land", 10, pr=5, exit=OR.MAIN_RED_EXIT)
+        self.assertIn("land of #5", OR.main_red([red]))
+        self.assertEqual("", OR.main_red([red, self.ev("land", 20, pr=6, exit=0)]))
+        failed = self.ev("notice", 30, trigger="main-red", text="failed")
+        self.assertIn("failed", OR.main_red([self.ev("land", 5, exit=0), failed]))
+        self.assertEqual("", OR.main_red([self.ev("land", 40, exit=1)]))
 
-    def test_pages_resolve_inside_this_worktrees_projects_only(self):
-        wt = self.worktree("t3")
-        folder = wt / "wiki/projects"
-        self.assertEqual(OR.resolve_page("work", wt, "/"), folder / "work.md")
-        self.assertEqual(OR.resolve_page("work.md", wt, "/"), folder / "work.md")
-        self.assertEqual(OR.resolve_page("./projects/../projects/work.md", wt, str(wt / "wiki")), folder / "work.md")
-        self.assertEqual(OR.resolve_page("wiki/projects/work.md", wt, str(wt)), folder / "work.md")
-        for bad, cwd in (
-            ("../work.md", folder),
-            ("wiki/home.md", wt),
-            (str(self.main / "wiki/projects/work.md"), wt),
-            ("", wt),
-        ):
-            with self.subTest(bad=bad), self.assertRaises(OR.OrientError):
-                OR.resolve_page(bad, wt, str(cwd))
-        with self.assertRaisesRegex(OR.OrientError, "does not exist"):
-            OR.resolve_page("nope", wt, str(wt))
+    def test_a_red_main_is_one_line_until_a_pr_says_it_fixes_it_or_main_is_green(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            red = json.dumps(self.ev("land", 60, pr=3, exit=OR.MAIN_RED_EXIT))
+            (folder / f"{self.NOW.date().isoformat()}.jsonl").write_text(red + "\n")
 
-    def test_branch_checks(self):
-        with self.assertRaisesRegex(OR.OrientError, "not main"):
-            OR.current_branch(self.main)
-        wt = self.worktree("t4")
-        sh("git", "checkout", "-q", "--detach", cwd=wt)
-        with self.assertRaisesRegex(OR.OrientError, "detached HEAD"):
-            OR.current_branch(wt)
+            def lines(prs: list[dict] | str, green: bool = False) -> list[str]:
+                return OR.main_red_lines(prs, self.NOW, folder, green=lambda: green)
 
-    def test_main_reports_domain_errors_without_a_traceback(self):
-        wt = self.worktree("t5")
-        err = mock.patch("sys.stderr", new_callable=lambda: __import__("io").StringIO())
-        with err as stderr, mock.patch("os.getcwd", return_value=str(wt)):
-            self.assertEqual(OR.main(["claim", "old"]), 2)
-        self.assertIn("orient: ", stderr.getvalue())
-        self.assertNotIn("Traceback", stderr.getvalue())
+            (line,) = lines([{"body": "no such line"}, {}])
+            self.assertTrue(line.startswith("Main is red (land of #3 at "), line)
+            self.assertIn("and no open PR says so", line)
+            self.assertEqual([], lines([{"body": "x\nFixes main red: https://github.com/o/r/actions/runs/1\n"}]))
+            self.assertEqual([], lines("not read"))
+            # why: a re-run or a merge outside make land turns main green with no land event
+            self.assertEqual([], lines([], green=True))
+            self.assertEqual([], OR.main_red_lines([], self.NOW, folder / "none", green=lambda: False))
+
+    def test_main_green_reads_the_newest_finished_push_or_scheduled_run(self) -> None:
+        run = {"status": "completed", "event": "push"}
+        ok, bad = {**run, "conclusion": "success"}, {**run, "conclusion": "failure"}
+        going = {"status": "in_progress", "event": "push", "conclusion": ""}
+        pr_run = {"status": "completed", "event": "pull_request", "conclusion": "success"}
+        self.assertTrue(OR.main_green(lambda: [going, pr_run, ok, bad]))
+        self.assertFalse(OR.main_green(lambda: [bad, ok]))
+        self.assertFalse(OR.main_green(lambda: []))
+        self.assertFalse(OR.main_green(mock.Mock(side_effect=RuntimeError("gh run list: 1"))))
 
 
 class ReportTest(Repo):
+    def test_main_reports_domain_errors_without_a_traceback(self):
+        with (
+            mock.patch.object(WT, "worktrees", return_value=[]),
+            mock.patch("sys.stderr", new_callable=io.StringIO) as err,
+        ):
+            self.assertEqual(OR.main(["--short"]), 2)
+        self.assertEqual(err.getvalue(), "orient: git worktree list printed no worktree\n")
+
+    def test_the_full_report_says_main_is_red_and_the_short_one_asks_nothing(self):
+        net = OR.Network([], [], "not operating", [])
+        with (
+            mock.patch.object(OR, "ask_network", return_value=net),
+            mock.patch.object(OR, "fetch_base", return_value="x"),
+            mock.patch.object(OR, "main_red_lines", return_value=["Main is red (x)"]) as red,
+        ):
+            self.assertNotIn("Main is red (x)", OR.report(short=True, here="/"))
+            red.assert_not_called()
+            self.assertIn("Main is red (x)", OR.report(short=False, here="/"))
+        red.assert_called_once_with([])
+
+    def test_the_short_report_ends_with_its_overlap_line(self):
+        for name in ("one", "two"):
+            path = self.main / ".claude/worktrees" / name
+            self.add_at(path, f"agent/claude/{name}")
+            (path / "wiki/projects/work.md").write_text(f"# Work\n\nStatus: active\n\n{name}\n")
+        self.assertTrue(OR.report(short=True, here="/")[-1].startswith("Overlap"))
+
     def test_a_main_checkout_behind_origin_main_gets_one_line(self):
         ahead = self.worktree("ahead", commits=2)
         sh("git", "update-ref", "refs/remotes/origin/main", sh("git", "rev-parse", "HEAD", cwd=ahead), cwd=self.main)
@@ -158,23 +140,13 @@ class ReportTest(Repo):
             OR.report(short=True, here=str(self.main)),
         )
 
-    def test_short_report_shows_claims_and_work_in_progress(self):
+    def test_short_report_shows_work_in_progress(self):
         busy = self.worktree("busy", commits=2)
         self.worktree("idle")
-        page_path = busy / "wiki/projects/work.md"
-        OR.claim(page_path, "agent/claude/busy", busy, datetime(2026, 11, 25, 8, 0))
-        (self.main / "wiki/projects/work.md").write_text(
-            "Status: active\nClaimed: agent/claude/gone, /nowhere/gone, since 2026-11-24 10:00\n"
-            f"Claimed: agent/claude/wrong, {busy}, since 2026-11-24 11:00\n"
-        )
         with mock.patch.object(OR, "ask_network", side_effect=AssertionError("--short asks no network")):
             out = "\n".join(OR.report(short=True, here=str(busy)))
         self.assertIn(OR.LEADS_NONE, out)
         self.assertNotIn("main checkout is", out)
-        self.assertIn("Claims (3):", out)
-        self.assertIn(f"work.md: agent/claude/busy, {busy}, since 2026-11-25 08:00 [worktree present]", out)
-        self.assertIn("agent/claude/gone, /nowhere/gone, since 2026-11-24 10:00 [STALE: no worktree", out)
-        self.assertIn("[STALE: that worktree is on agent/claude/busy; remove the line in the main checkout]", out)
         self.assertIn("Worktrees in progress (1;", out)
         self.assertIn("agent/claude/busy, 2 ahead", out)
         self.assertIn(f"{busy} (this session)", out)
@@ -287,16 +259,6 @@ class ReportTest(Repo):
     def add_at(self, path: Path, branch: str) -> None:
         sh("git", "worktree", "add", "-q", "-b", branch, str(path), "origin/main", cwd=self.main)
 
-    def test_the_same_claim_in_many_worktrees_is_listed_once(self):
-        first = self.worktree("a1", commits=1)
-        OR.claim(first / "wiki/projects/work.md", "agent/claude/a1", first, datetime(2026, 11, 25, 8, 0))
-        sh("git", "commit", "-q", "-am", "claim", cwd=first)
-        sh("git", "update-ref", "refs/remotes/origin/main", "agent/claude/a1", cwd=self.main)
-        self.worktree("a2")  # carries the same claim, from origin/main
-        claims, problems = OR.read_claims(OR.read_trees(WT), WT)
-        self.assertEqual(len(claims), 1)
-        self.assertEqual(problems, [])
-
     def test_a_live_lock_counts_as_in_progress(self):
         wt = self.worktree("locked")
         sh(
@@ -314,18 +276,18 @@ class ReportTest(Repo):
         with mock.patch.object(WT, "lock_session_gone", return_value=True):
             self.assertEqual(OR.in_progress(OR.read_trees(WT)), [])
 
-    def test_a_missing_worktree_folder_is_a_problem(self):
+    def test_a_missing_worktree_folder_is_one_line_of_the_report(self):
         wt = self.worktree("vanished")
         os.rename(wt, self.base / "elsewhere")
-        _, problems = OR.read_claims(OR.read_trees(WT), WT)
-        self.assertTrue(any("missing on disk" in p for p in problems), problems)
+        self.assertIn(
+            f"Worktree {wt} is missing on disk (git worktree prune)", OR.report(short=True, here=str(self.main))
+        )
 
     def test_a_worktree_the_sweep_removes_while_orient_reads_is_no_problem(self):
         wt = self.worktree("swept")
         trees = OR.read_trees(WT)
         sh("git", "worktree", "remove", "--force", str(wt), cwd=self.main)
-        _, problems = OR.read_claims(trees, WT)
-        self.assertEqual(problems, [])
+        self.assertEqual(OR.missing_lines(trees, WT), [])
 
     def test_a_worktree_with_no_commit_yet_does_not_stop_orient(self):
         real = WT.worktrees
@@ -345,21 +307,6 @@ class ReportTest(Repo):
         tree = trees[-1]
         self.assertEqual((tree.ahead, tree.last), (0, None))
         self.assertIn("agent/claude/orphan, 0 ahead, no commit", line)
-
-    def test_different_bad_lines_in_two_worktrees_are_two_problems(self):
-        for name, text in (("b1", "Claimed: one"), ("b2", "Claimed: two")):
-            wt = self.worktree(name)
-            (wt / "wiki/projects/work.md").write_text(f"Status: active\n{text}\n")
-        _, problems = OR.read_claims(OR.read_trees(WT), WT)
-        self.assertEqual(len(problems), 2, problems)
-
-    def test_a_stale_claim_names_the_worktree_that_holds_it(self):
-        wt = self.worktree("holder")
-        (wt / "wiki/projects/work.md").write_text(
-            "Status: active\nClaimed: agent/claude/gone, /nowhere, since 2026-11-24 10:00\n"
-        )
-        ((claim, state),) = OR.read_claims(OR.read_trees(WT), WT)[0]
-        self.assertEqual(state, f"STALE: no worktree at that path; remove the line in {wt}")
 
     def test_no_origin_main_is_a_stated_case(self):
         """A fresh or CI clone has no origin/main: one line says so, the count is unknown (never 0), and every

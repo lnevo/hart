@@ -102,14 +102,9 @@ def closed_text(text: str, day: date) -> str:
         lines[page.status_line - 1] = f"Status: done ({day:%Y-%m-%d}){end}"
     # why: a done page has no lead (orient_pages); the lines directly under Status hold its Lead line
     under = page.status_line
-    while under < len(lines) and (
-        orient_pages.CLAIM_LIKE.match(lines[under]) or orient_pages.LEAD_LIKE.match(lines[under])
-    ):
+    while under < len(lines) and orient_pages.LEAD_LIKE.match(lines[under]):
         under += 1
-    keep = lines[: page.status_line] + [
-        ln for ln in lines[page.status_line : under] if not orient_pages.LEAD_LIKE.match(ln)
-    ]
-    return "".join(keep + lines[under:])
+    return "".join(lines[: page.status_line] + lines[under:])
 
 
 HOME = home_projects.HOME
