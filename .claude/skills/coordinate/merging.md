@@ -63,7 +63,7 @@ A lane ships with one `make ready TITLE=... BODY_FILE=...` (`FILES=` and `MSG=` 
 4. for a change that is not docs only: when a changed path feeds a check step that reads a private file (`factory/ci/changed_kind.py --private`; today the AnyRail plan), runs the plan checks on dev (`factory/ship_plan.py`, D1220-9fd5 A);
 5. pushes, and opens or updates the PR. A change that is not docs only opens as a draft until GitHub's `check` passes.
 
-The ratchets (`check_mypy.py`, `check_ruff.py`) and the static jobs run in CI (owner 12-20 Q4). The lane regenerates what its change owns and fixes any rise CI reports; `make static` (about 20 s) is an optional local run. To force a remote run, run `make remote CMD="./factory/check.sh"` first, with the log saved, and run `make ready` only on ALL PASSED.
+Ruff and the mypy ratchet (`check_ruff.py`, `check_mypy.py`) and the static jobs run in CI (owner 12-20 Q4). The lane regenerates what its change owns and fixes any finding CI reports (a rise in a mypy count is a warning, a rise in a lint count prints nothing); `make static` (about 20 s) is an optional local run. To force a remote run, run `make remote CMD="./factory/check.sh"` first, with the log saved, and run `make ready` only on ALL PASSED.
 
 Dev and the remote box hold private files GitHub CI lacks (the AnyRail plan), so a pass there does not prove CI will pass: run plan-reading tests without the plan too.
 

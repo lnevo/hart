@@ -14,48 +14,78 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/audit", "factory/pipeline")
-from ratchet_base import BaseError, resolve, texts  # noqa: E402
+hartlib.root.use("factory/audit", "factory/pipeline", "factory/agent")
+from ratchet_base import BaseError, resolve  # noqa: E402
 from portal_inputs import ChangedFilesError, git_paths  # noqa: E402
+import git_cmd  # noqa: E402
 import manifest_base  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 REGISTRY = "wiki/rulings.toml"
+ARCHIVE = "archive/rulings-withdrawn.toml"
 CHECKS = "factory/pipeline/checks.toml"
 KINDS = ("safety", "owner")
 REQUIRED = ("id", "date", "kind", "text", "scope", "enforcer", "motive")
-OPTIONAL = ("why", "adr", "gap", "superseded_by", "state", "carried_by")
+OPTIONAL = ("why", "adr", "gap")
 WIDE = ("all", "session")
 # why: R21 binds every agent in every folder; other owner rows name the folders they rule
 ALL_OWNER = ("R21",)
-DORMANT = "dormant"
 WITHDRAWN_KEYS = ("id", "date", "withdrawn", "text", "why")
 ID = re.compile(r"R[1-9]\d*")
 DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 ADR = re.compile(r"ADR-\d{3}")
-CITE = re.compile(r"(?<![\w-])R[1-9]\d*(?!\w)")
 
 
 class RulingsError(Exception):
     pass
 
 
-def parse(text: str, where: str) -> tuple[list[dict], list[dict]]:
+def parse(data: bytes, where: str, *tables: str) -> list[list[dict]]:
     try:
-        data = tomllib.loads(text)
-    except tomllib.TOMLDecodeError as err:
-        raise RulingsError(f"{where}: {err}") from err
-    extra = set(data) - {"ruling", "withdrawn"}
+        found = tomllib.loads(data.decode("utf-8"))
+    except (UnicodeDecodeError, tomllib.TOMLDecodeError) as err:
+        raise RulingsError(f"cannot read {where}: {err}") from err
+    extra = set(found) - set(tables)
     if extra:
-        raise RulingsError(f"{where}: unknown tables {sorted(extra)}")
-    return list(data.get("ruling", [])), list(data.get("withdrawn", []))
+        raise RulingsError(f"{where}: unknown tables {sorted(extra)}; it holds {', '.join(tables)}")
+    if not found.get(tables[0]):
+        raise RulingsError(f"{where}: no [[{tables[0]}]] row")
+    return [list(found.get(name, [])) for name in tables]
+
+
+def current(root: Path, rel: str) -> bytes:
+    try:
+        return (root / rel).read_bytes()
+    except OSError as err:
+        raise RulingsError(f"cannot read {rel}: {err}") from err
+
+
+def committed(root: Path, base: str, rel: str) -> bytes | None:
+    # why: only a path the base's tree does not list is absent; one that is listed and cannot be read stops the check
+    try:
+        listed = git_paths(root, "ls-tree", base, "--", rel)
+    except ChangedFilesError as err:
+        raise RulingsError(f"cannot list {rel} at {base[:12]}: {err}") from err
+    if not listed:
+        return None
+    data: bytes = git_cmd.git("cat-file", "blob", f"{base}:{rel}", cwd=root, error=RulingsError, binary=True)
+    return data
+
+
+def before(root: Path, base: str) -> tuple[bytes | None, list[dict], list[dict]]:
+    registry, archive = committed(root, base, REGISTRY), committed(root, base, ARCHIVE)
+    at = f"at {base[:12]}"
+    # why: a base from before the move holds its withdrawn rows in the registry
+    rows, gone = parse(registry, f"{REGISTRY} {at}", "ruling", "withdrawn") if registry is not None else ([], [])
+    if archive is not None:
+        gone = gone + parse(archive, f"{ARCHIVE} {at}", "withdrawn")[0]
+    return registry, rows, gone
 
 
 def schema(rows: list[dict], withdrawn: list[dict]) -> list[str]:
     out = []
     ids = [r.get("id") for r in rows] + [w.get("id") for w in withdrawn]
     out += [f"{i}: used more than once" for i, n in Counter(ids).items() if n > 1]
-    live = {r.get("id") for r in rows}
     for row in rows:
         rid = row.get("id", "?")
         out += [f"{rid}: no {k}" for k in REQUIRED if not row.get(k)]
@@ -72,9 +102,6 @@ def schema(rows: list[dict], withdrawn: list[dict]) -> list[str]:
             out.append(f"{rid}: a judgment enforcer needs why")
         if "adr" in row and not ADR.fullmatch(str(row["adr"])):
             out.append(f"{rid}: adr is ADR-NNN")
-        sup = row.get("superseded_by")
-        if sup is not None and (sup not in live or sup == rid):
-            out.append(f"{rid}: superseded_by {sup} is no other ruling")
     for w in withdrawn:
         wid = w.get("id", "?")
         out += [f"withdrawn {wid}: no {k}" for k in WITHDRAWN_KEYS if not w.get(k)]
@@ -88,10 +115,6 @@ def globs(row: dict) -> list[str]:
     return [str(g) for g in scope] if isinstance(scope, list) else []
 
 
-def active(row: dict) -> bool:
-    return row.get("state") != DORMANT
-
-
 def scope_shape(row: dict) -> list[str]:
     rid, scope = row.get("id", "?"), row.get("scope")
     if scope == "all":
@@ -102,24 +125,6 @@ def scope_shape(row: dict) -> list[str]:
     if isinstance(scope, list) and scope and all(isinstance(g, str) and g for g in scope):
         return []
     return [f'{rid}: scope is "all", "session" or a list of globs']
-
-
-def dormancy(root: Path, row: dict) -> list[str]:
-    rid, state, carried = row.get("id", "?"), row.get("state"), row.get("carried_by")
-    out = []
-    if state is not None and state != DORMANT:
-        out.append(f'{rid}: state is "{DORMANT}" or left out')
-    if carried is not None and not (isinstance(carried, list) and carried and all(isinstance(c, str) for c in carried)):
-        return [*out, f"{rid}: carried_by is a list of repo paths"]
-    if state == DORMANT and judged(row) and not carried:
-        out.append(f"{rid}: dormant needs an enforcer that stops the act or a carried_by file; it has neither")
-    for rel in carried or []:
-        text = _read(root, rel)
-        if text is None:
-            out.append(f"{rid}: carried_by {rel} is no file")
-        elif rid not in CITE.findall(text):
-            out.append(f"{rid}: carried_by {rel} does not name {rid}")
-    return out
 
 
 class Tracked:
@@ -137,11 +142,6 @@ class Tracked:
         literal = re.split(r"[*?]", glob, maxsplit=1)[0]
         inside = [g for g in self.gitlinks if rx.fullmatch(f"{g}/x") or literal.startswith(f"{g}/")]
         return sorted({*(p for p in self.tracked if rx.fullmatch(p)), *inside})
-
-    def known(self, path: str) -> bool:
-        if path in self.tracked or any(p.startswith(f"{path}/") for p in self.tracked):
-            return True
-        return any(path == g or path.startswith(f"{g}/") for g in self.gitlinks)
 
 
 def scopes(rows: list[dict], where: Tracked) -> list[str]:
@@ -212,19 +212,24 @@ def judged(row: dict) -> bool:
     return all(e == "judgment" for e in row.get("enforcer") or ["judgment"])
 
 
-def history(before: tuple[list[dict], list[dict]], now: tuple[list[dict], list[dict]]) -> list[str]:
-    (old_rows, old_gone), (rows, gone) = before, now
+def history(was: tuple[list[dict], list[dict]], now: tuple[list[dict], list[dict]]) -> list[str]:
+    (old_rows, old_gone), (rows, gone) = was, now
     current = {r.get("id"): r for r in rows}
-    withdrawn = {w.get("id") for w in gone}
+    withdrawn = {w.get("id"): w for w in gone}
     out = []
     for old in old_rows:
         rid = old.get("id")
         row = current.get(rid)
         if row is None and rid not in withdrawn:
-            out.append(f"{rid}: removed; move it to [[withdrawn]] with the date")
+            out.append(f"{rid}: removed; move it to {ARCHIVE} with the date")
         elif row is not None and judged(row) and not judged(old):
-            out.append(f"{rid}: its enforcer became judgment; move it to [[withdrawn]] with the date")
-    out += [f"withdrawn {w.get('id')}: removed from [[withdrawn]]" for w in old_gone if w.get("id") not in withdrawn]
+            out.append(f"{rid}: its enforcer became judgment; move it to {ARCHIVE} with the date")
+    for old in old_gone:
+        rid = old.get("id")
+        if rid not in withdrawn:
+            out.append(f"withdrawn {rid}: removed from {ARCHIVE}")
+        elif withdrawn[rid] != old:
+            out.append(f"withdrawn {rid}: changed in {ARCHIVE}")
     return out
 
 
@@ -233,21 +238,16 @@ def problems(root: Path, base: str) -> list[str]:
 
 
 def report(root: Path, base: str) -> tuple[list[str], list[str]]:
-    text = _read(root, REGISTRY)
-    if text is None:
-        return [f"{REGISTRY} is missing"], []
-    now = parse(text, REGISTRY)
-    try:
-        old_text = texts(root, base, [REGISTRY])[REGISTRY]
-    except BaseError as err:
-        raise RulingsError(str(err)) from err
-    before = parse(old_text, f"{REGISTRY} at {base[:12]}") if old_text is not None else ([], [])
-    out = schema(*now) + enforcers(root, now[0]) + history(before, now)
-    out += [p for row in now[0] for p in scope_shape(row) + dormancy(root, row)]
+    data = current(root, REGISTRY)
+    rows, gone = parse(data, REGISTRY, "ruling")[0], parse(current(root, ARCHIVE), ARCHIVE, "withdrawn")[0]
+    old_data, old_rows, old_gone = before(root, base)
+    out = schema(rows, gone) + enforcers(root, rows) + history((old_rows, old_gone), (rows, gone))
+    out += [p for row in rows for p in scope_shape(row)]
     # why: a PR that deletes or moves files can empty a scope glob; only a PR that edits the registry must fix it
-    found = scopes(now[0], Tracked(root))
-    warned = [] if old_text != text else found
-    out += found if old_text != text else []
+    found = scopes(rows, Tracked(root))
+    edited = (old_data or b"").splitlines() != data.splitlines()
+    warned = [] if edited else found
+    out += found if edited else []
     return out, warned
 
 
@@ -267,7 +267,7 @@ def main() -> int:
     for line in found:
         print(f"FAIL {line}")
     if not found:
-        print(f"OK: {REGISTRY} rows are well formed and each enforcer names a real file or rule (base {base[:12]})")
+        print(f"OK: {REGISTRY} and {ARCHIVE} are well formed and each enforcer exists (base {base[:12]})")
     return 1 if found else 0
 
 
