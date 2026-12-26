@@ -8,7 +8,7 @@ Goal: Land the freeze patches in the plan's order, each as its own PR that appli
 - Step 1: #2716, the map-draw gate.
 - Step 2: #2717, safety (CS-105 light from a 20-minute cache, pinging only when the cache is over 10 minutes old; QA test writes a temp folder; broker alias check; forced drop clears the runner marker last).
 - Step 3: #2718, data (headquarters.json from the minute portal build).
-- Step 11: #2719, spend by department and by model for Headquarters (reader only; auto-merging).
+- Step 11: #2719, spend by model for Headquarters (the department split was dropped in rerail C1) (reader only; auto-merging).
 
 ## Open
 

@@ -265,7 +265,7 @@ def api_spend(path: Path, now: datetime) -> dict[str, Any] | None:
     summary = api_spend_rows.summarize(
         path, Path(os.environ.get("HART_API_JOBS_DIR") or Path.home() / ".cache/hart/api-jobs"), opened, local
     )
-    summary = summary or {"spent": 0.0, "by_department": [], "by_model": []}
+    summary = summary or {"spent": 0.0, "by_model": []}
     rec = session_spend.summarize(sessions, opened, local)
     if rec:
         summary = {**summary, "spent": round(float(summary["spent"]) + rec["api"], 2), "sessions": rec}
