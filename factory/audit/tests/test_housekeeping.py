@@ -253,61 +253,6 @@ class Locks(unittest.TestCase):
         self.assertIn("no stale claim line", lines)  # the drop-stale step ran from the copied orient.py
 
 
-class LandLogs(unittest.TestCase):
-    def setUp(self) -> None:
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.logs = Path(tmp.name) / "land"
-        self.logs.mkdir()
-
-    def put(self, name: str, days: float) -> None:
-        (self.logs / name).write_text("x", encoding="utf-8")
-        at = time.time() - days * 86400
-        os.utime(self.logs / name, (at, at))
-
-    def names(self) -> set[str]:
-        return {p.name for p in self.logs.iterdir()}
-
-    def test_only_per_pr_files_over_thirty_days_go_and_a_dry_run_deletes_none(self) -> None:
-        for name in ("5.log", "5.result", "5.merged", "5.pid", "5-t2.log", "fix_forward.json", "events.log"):
-            self.put(name, 31)
-        self.put("6.log", 29)
-        (self.logs / "7.log").mkdir()
-        self.assertEqual(["land logs: would delete 5 older than 30 days"], HK.prune_land_logs(self.logs, True))
-        self.assertIn("5.log", self.names())
-        self.assertEqual(["land logs: deleted 5 older than 30 days"], HK.prune_land_logs(self.logs, False))
-        self.assertEqual({"fix_forward.json", "events.log", "6.log", "7.log"}, self.names())
-        self.assertEqual([], HK.prune_land_logs(self.logs, False))
-
-    def test_no_folder_is_silent_and_a_failed_delete_is_one_line(self) -> None:
-        self.assertEqual([], HK.prune_land_logs(self.logs / "none", False))
-        self.put("5.log", 31)
-        with mock.patch.object(Path, "unlink", side_effect=PermissionError("no")):
-            self.assertIn("prune stopped after 0:", HK.prune_land_logs(self.logs, False)[0])
-
-    def test_a_run_prunes_the_folder_it_is_given(self) -> None:
-        def run(cmd: list[str], cwd: object, timeout: float) -> subprocess.CompletedProcess[str]:
-            return subprocess.CompletedProcess(cmd, 0, "", "")
-
-        self.put("5.log", 31)
-        base = shared(cloned_repo).fresh()
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out):
-            HK.run_all(
-                base / "repo", False, run, places=HK.Places(lock=base / "lock", log=base / "none.log", lands=self.logs)
-            )
-        self.assertEqual(set(), self.names())
-        self.assertIn("land logs: deleted 1 older than 30 days", out.getvalue().splitlines())
-
-    def test_make_housekeeping_prunes_the_land_folder(self) -> None:
-        with (
-            mock.patch.dict(os.environ, {"HART_LAND_LOGS": str(self.logs)}),
-            mock.patch.object(HK, "run_all", return_value=0) as run_all,
-        ):
-            HK.main(["run"])
-        self.assertEqual(self.logs, run_all.call_args.kwargs["lands"])
-
-
 class Tidy(unittest.TestCase):
     def setUp(self) -> None:
         self.base = shared(cloned_repo).fresh()
@@ -353,7 +298,7 @@ class Tidy(unittest.TestCase):
         lock, out = self.base / "lock", io.StringIO()
         with HK.held(lock) as got, contextlib.redirect_stdout(out):
             self.assertTrue(got)
-            self.assertEqual(HK.run_all(self.root, False, places=HK.Places(lock=lock, log=self.base / "none.log")), 0)
+            self.assertEqual(HK.run_all(self.root, False, lock=lock, log=self.base / "none.log"), 0)
         self.assertEqual(out.getvalue(), "housekeeping: another run holds the lock; nothing done\n")
         ok, lines = HK.tidy(self.base / "not-a-repo", False)
         self.assertFalse(ok)
@@ -468,9 +413,7 @@ class FastForward(unittest.TestCase):
 
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            code = HK.run_all(
-                self.tree, False, run, places=HK.Places(lock=self.base / "lock", log=self.base / "none.log")
-            )
+            code = HK.run_all(self.tree, False, run, lock=self.base / "lock", log=self.base / "none.log")
         self.assertEqual(code, 1)
         self.assertIn(
             "main checkout: not fast-forwarded (GitCommandError: git fetch failed: no network)",
@@ -489,7 +432,7 @@ class BranchFailures(unittest.TestCase):
         base = shared(cloned_repo).fresh()
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            code = HK.run_all(base / "repo", False, run, places=HK.Places(lock=base / "lock", log=base / "none.log"))
+            code = HK.run_all(base / "repo", False, run, lock=base / "lock", log=base / "none.log")
         lines = out.getvalue().splitlines()
         self.assertEqual(code, 1)
         self.assertIn("worktree sweep: 1 line(s)", lines)
@@ -513,7 +456,7 @@ class BranchFailures(unittest.TestCase):
             calls.clear()
             out = io.StringIO()
             with contextlib.redirect_stdout(out):
-                HK.run_all(repo, dry, run, places=HK.Places(lock=base / "lock", log=base / "none.log"))
+                HK.run_all(repo, dry, run, lock=base / "lock", log=base / "none.log")
             tail = ["--dry-run"] if dry else []
             self.assertEqual(calls[-1][1:], [str(repo / "factory/agent/owner_notify.py"), "check", *tail])
             self.assertFalse([c for c in calls if any("dependabot_batch" in part for part in c)])

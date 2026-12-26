@@ -21,7 +21,7 @@
    times out ends the step with one "branches: did not run" line.
 Only fast_forward_main changes a working tree (a dry run still fetches). A step that fails is one line and the next
 still runs; the exit is 1 when one failed, a failed fetch or fast-forward included. Runs that overlap take LOCK; the second one prints a line and exits 0.
-The log trim (below) and the prune of make land's old logs (prune_land_logs) run under that lock.
+The log trim (below) runs under that lock.
 
 The owner's cron runs `make -C <main checkout> housekeeping` hourly, logging to LOG_DIR/housekeeping.log, which a run
 trims to its last half once it passes LOG_MAX bytes (a new file put in place with os.replace; the run's own output
@@ -34,7 +34,6 @@ import argparse
 import fcntl
 import json
 import os
-import re
 import subprocess
 import sys
 import time
@@ -50,7 +49,6 @@ import hartlib.root  # noqa: E402
 from hartlib.core.paths import main_checkout  # noqa: E402
 
 hartlib.root.use("factory/agent")
-from pr_owner import land_dir  # noqa: E402
 from worktrees import GitCommandError, Worktree, lock_held, submodule_repos, worktrees  # noqa: E402
 from worktree_busy import is_agent_lock  # noqa: E402
 
@@ -72,8 +70,6 @@ FEED_TIMEOUT = 300  # why: a warm feed run asks GitHub for new runs only (about 
 BASE = "main"
 WARM = "factory/agent/golden_warm.py"  # why: started after each fast-forward (warm_golden)
 WARM_LOG = Path.home() / ".cache/hart/golden-warm.log"  # why: golden_warm.LOG, where a warm that did not start says why
-LAND_KEPT = 30 * 86400  # why: the build-times feed reads each log hourly and keeps its points; pr_owner reads 2 hours
-LAND_LOG = re.compile(r"\d[\w.-]*\.(log|result|merged|pid)")  # why: the per-PR files; fix_forward.json stays
 SWEEP_REPORT = "sweep.json"  # why: beside the log, where owner_notify.SWEEP_REPORT reads it
 
 Run = Callable[..., "subprocess.CompletedProcess[str]"]
@@ -461,29 +457,10 @@ def trim(log: Path, limit: int = LOG_MAX) -> None:
         return
 
 
-def prune_land_logs(folder: Path, dry_run: bool) -> list[str]:
-    gone, before = 0, time.time() - LAND_KEPT
-    try:
-        for path in folder.iterdir() if folder.is_dir() else []:
-            if LAND_LOG.fullmatch(path.name) and path.is_file() and path.lstat().st_mtime < before:
-                if not dry_run:
-                    path.unlink()
-                gone += 1
-    except OSError as err:
-        return [f"land logs: prune stopped after {gone}: {err}"]
-    return [f"land logs: {'would delete' if dry_run else 'deleted'} {gone} older than 30 days"] if gone else []
-
-
-@dataclass(frozen=True)
-class Places:
-    lock: Path = LOCK
-    log: Path = LOG_DIR / "housekeeping.log"
-    lands: Path | None = None  # why: None prunes nothing, so a test never reaches the real folder
-
-
-def run_all(root: Path, dry_run: bool, run: Run = run_cmd, places: Places = Places()) -> int:
-    log, lands = places.log, places.lands
-    with held(places.lock) as got:
+def run_all(
+    root: Path, dry_run: bool, run: Run = run_cmd, lock: Path = LOCK, log: Path = LOG_DIR / "housekeeping.log"
+) -> int:
+    with held(lock) as got:
         if not got:
             print("housekeeping: another run holds the lock; nothing done")
             return 0
@@ -493,7 +470,6 @@ def run_all(root: Path, dry_run: bool, run: Run = run_cmd, places: Places = Plac
         lines += [] if dry_run else save_report(entries, log.with_name(SWEEP_REPORT))
         ok_f, ff_lines = fast_forward_main(root, dry_run, run)
         ff_lines += [] if dry_run else refresh_feed(root, run) + warm_golden(root, run)
-        ff_lines += prune_land_logs(lands, dry_run) if lands else []  # why: after the feed has read them
         ok_b, branch_lines = prune_branches(main_checkout(root), dry_run, run)
         ok_n, notice_lines = step("owner notices", notify_command(root, dry_run), root, NOTIFY_TIMEOUT, run)
     for line in lines + ff_lines + branch_lines + notice_lines:
@@ -513,7 +489,7 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
     root = ROOT
     if a.cmd == "run":
-        return run_all(root, a.dry_run, places=Places(lands=land_dir()))
+        return run_all(root, a.dry_run)
     ok, lines = prune_branches(main_checkout(root), a.dry_run)  # why: "branches" is the one command left
     print("\n".join(lines))
     return 0 if ok else 1
