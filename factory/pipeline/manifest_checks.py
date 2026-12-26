@@ -51,7 +51,6 @@ FIELDS: dict[str, tuple[type, bool]] = {
     "quiet_inputs": (list, False),
     "reads_all": (str, False),
     "runs_in": (str, False),
-    "notice": (bool, False),
 }
 # The globs that name every file of the repo: a scan glob a step may hold only with reads_all (_scan_problems)
 WHOLE_REPO = ("**", "**/*")
@@ -72,7 +71,6 @@ class Step:
     quiet_inputs: tuple[str, ...] = ()  # read, not drawn on the map
     reads_all: str = ""  # why its script reads every tracked file (quiet_inputs **/*)
     runs_in: str = "ci"
-    notice: bool = False  # a ratchet (owner 12-20 Q5): its exit 1 is a notice, never a stop
 
 
 def load(path: Path = MANIFEST, where: Repo | None = None) -> tuple[Step, ...]:
@@ -122,8 +120,6 @@ def _step_problems(entry: dict, where: Repo) -> list[str]:
         out.append(f"group: {entry['group']!r} is not one of {', '.join(GROUPS)}")
     if "runs_in" in entry and entry["runs_in"] not in RUNS_IN:
         out.append(f"runs_in: {entry['runs_in']!r} is not one of {', '.join(RUNS_IN)}")
-    if entry.get("notice") is True and entry.get("runs_in", "ci") != "ci":
-        out.append("notice: only a step that runs in ci is a notice (make ready and the hooks print their own)")
     out += [f"cmd: {msg}" for msg in _cmd_problems(entry["cmd"], "group" in entry, where)]
     for key in EDGE_KEYS:
         out += [f"{key}: {msg}" for msg in _edge_problems(entry.get(key, []), EDGE_KEYS[key], where)]
@@ -326,7 +322,6 @@ def _step(entry: dict) -> Step:
         quiet_inputs=tuple(entry.get("quiet_inputs", ())),
         reads_all=entry.get("reads_all", ""),
         runs_in=entry.get("runs_in", "ci"),
-        notice=entry.get("notice", False),
     )
 
 

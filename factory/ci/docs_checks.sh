@@ -14,12 +14,6 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT" || exit 2
 HOPS_PY="${HOPS_PY:-python3}"
 source "$ROOT/tools/env/repo_python.sh"   # why: sets PY, the Python repo scripts run on (python3 on PATH can be another)
-# A notice step's exit 1 (a ratchet) is a NOTICE here as on the full path (owner 12-20 Q5)
-source "$ROOT/factory/ci/notices.sh" || { echo "STOP: factory/ci/notices.sh did not load; no docs check ran"; exit 2; }
-if ! NOTICES=" $("$PY" factory/pipeline/manifest.py notices | paste -sd' ' -) "; then
-  echo "STOP: factory/pipeline/manifest.py notices failed (its error is above); no docs check ran"
-  exit 2
-fi
 failed=()
 # Off CI each manifest check's run goes to the local timings log (factory/pipeline/step_timings.sh) under runner docs,
 # apart from check.sh's runs of the same steps; the unit tests are not steps and are not logged. Nothing here changes the run.
@@ -37,10 +31,7 @@ check() {   # check NAME WORD...: a line's python3 runs on PY, as check.sh's run
   log="$(mktemp)" || { failed+=("$name"); return; }
   "$@" >"$log" 2>&1 || rc=$?
   cat "$log"
-  if (( rc != 0 )) && is_notice "$NOTICES" "$name" "$rc" "$log"; then
-    echo "--- $name NOTICE (a ratchet; it does not fail the run)"
-    notice_warnings "$name" "$log" 1
-  elif (( rc != 0 )); then
+  if (( rc != 0 )); then
     res=failed; failed+=("$name")
   fi
   rm -f "$log"

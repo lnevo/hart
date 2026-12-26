@@ -89,9 +89,10 @@ class PreCommitHookTest(unittest.TestCase):
         done = self.run_hook(("factory/audit", "tools/audit"))
         self.assertEqual((done.returncode, done.stdout.strip()), (3, "factory/audit"))
 
-    def test_a_branch_from_before_the_move_runs_its_tools_audit_check(self) -> None:
+    def test_the_old_tools_audit_check_is_no_longer_run(self) -> None:
         done = self.run_hook(("tools/audit",))
-        self.assertEqual((done.returncode, done.stdout.strip()), (3, "tools/audit"))
+        self.assertEqual((done.returncode, done.stdout.strip()), (1, ""))
+        self.assertIn("the commit is refused", done.stderr)
 
     def test_with_no_check_the_commit_is_refused(self) -> None:
         done = self.run_hook(())
