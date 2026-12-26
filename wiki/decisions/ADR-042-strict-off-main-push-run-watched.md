@@ -38,11 +38,16 @@ The layout deploy gate (G0c in `tools/hosts/deploy/gate.sh`) and the website dep
 - **On the PR:** the `check` job runs on GitHub's merge of the PR head with main as it was when the run started. It catches what the PR breaks on its own and against that main. A docs-only or light PR runs the quick checks only, and a PR whose files are all edits of website or ops content files runs the jobs `factory/ci/select_checks.py` picks on one shard (`docs/pipeline-map/checks-and-remote.md`). A passing run records its tree (amendment of 2026-12-22).
 - **On main after the merge:** the push run looks its tree up. When a passing run recorded the same tree on the same parent tree, the push takes the `passed` path: plan, the `check` join, and each cache job only when its cache key is missing; no guards, no shard. Otherwise (main moved after the PR's run, a direct push, no trusted record) it takes the path `changed_kind.py` gives and runs every job. That run catches what two PRs break together when neither run saw the other's change.
 
-### The passed-tree record (amendment of 2026-12-22)
+### The passed-tree record (amendments of 2026-12-22 and 2026-12-26)
 
-- **Writer:** the `check` job, after its verdict step passed, on a same-repo PR run or a push run that did not take the `passed` path. It uploads `green-tree-v1-<tree>` (`factory/ci/green_tree.py record`): the tree, the tree of HEAD^1, the path kind (`full`, `gated`, `docs`, `light`) and the job kinds a run left out. A red, cancelled or fork run writes none, and neither does a narrowed run (D1222-f722).
+- **Writer:** the `check` job, after its verdict step passed, on a same-repo PR run or a push run that did not take the `passed` path. It uploads `green-tree-v1-<tree>` (`factory/ci/green_tree.py record`): the tree, the tree of HEAD^1, the path kind (`full`, `gated`, `docs`, `light`, and `narrowed` since 2026-12-26) and the job kinds a run left out. A red, cancelled or fork run writes none.
 - **Reader:** the push's plan job (`green_tree.py lookup`) finds the artifact by name and counts it only when its run is `check.yml` of this repository with a completed `success` conclusion and is either the merged pull request's last passing run (on that PR's head) or a push run on main; a pull request run runs its branch's own `check.yml`, so no other run's record is trusted. The record must also name the same tree and run, and its base tree must be the push's parent tree. The path choice, the selection and the ratchets all judge the diff from that base, so a record on another base does not count, whatever its kind.
-- **Gated records** (a narrowed run left jobs out; check.yml now records none) are not trusted: `green_tree.py lookup` refuses a `gated` record, so only `full`, `docs` and `light` records count. Main's push run is the net behind a narrowed pull request run (D1222-f722, ci-trim L20; there is no `TRUST_GATED` switch).
+- **Gated records** (they do not say which checks ran; check.yml now writes none) never count: `green_tree.py lookup` refuses them.
+- **Narrowed records** count since 2026-12-26 (rerail W2b-2, #3295 and #3300; it replaces D1222-f722). The record lists the checks that ran. It counts only when all of this holds, and otherwise main runs every job:
+  - it is from the merged pull request's own run;
+  - main's own selection for the push's diff asks for no check that is not on the list;
+  - the push changes none of the checks' own files (`CHECK_PATHS` in `green_tree.py`);
+  - main's runs before the push passed, back to one that ran every shard, at most 20 commits earlier.
 - **Failures:** an API error, no record, an expired artifact or a record that does not parse prints a warning and the push takes its normal path. No failure takes the `passed` path.
 - **Deploys:** a `passed` push run ends green, and the deploy gate reads it as any green push run (Decision 5 and "Deploys" stand). Its `check` log names the run that recorded the tree.
 
