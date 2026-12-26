@@ -7,8 +7,9 @@ Nothing here is typed by a coordinator. Sources:
   wiki/projects/*.md    on origin/main: each project's title, Status line and Lead line (or old Coordinator line)
   hook blocks           ~/.cache/hart/hooks/blocks*.jsonl
 
-A branch belongs to a project lane when a `worktree` or `lane` event named them (make wt PROJECT= LANE=); its PRs follow.
-A lane's state is its latest `lane` event, moved on by its PRs: an open PR is review, a merged one merged.
+  job records           factory/repo/job_record.py (~/.cache/hart/jobs/<id>.json): one per job
+
+A lane's state, ETA and PRs come from its job records and GitHub (job_lanes.py); a PR with no record shows from GitHub alone.
 
 Usage: python3 factory/status/work.py OUT.json [--no-sample]
 """
@@ -46,6 +47,7 @@ import eta_grace
 import events
 import gh_gate
 import github_prs
+import job_lanes
 import lane_waits
 import merge_flow
 import merge_local
@@ -198,6 +200,7 @@ class Logs:
     trees: list[unowned.Tree] | None = None  # why: live worktrees, for the Unowned project's worktree-only lanes
     files: Callable[[int], list[str]] | None = None  # why: a merged PR's files, for owners.by_files
     late_bodies: Callable[[date], list[dict[str, Any]]] | None = None  # why: bodies of merges the PR read missed
+    jobs: job_lanes.Jobs | None = None  # why: None builds the lanes from the event log, as before the job records
 
 
 def open_pr_rows(prs: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -271,7 +274,13 @@ def build(logs: Logs, now: datetime, name_check: decisions.NameCheck | None = No
     starts = {pid: lane_cells(t, STARTS_COLUMNS) for pid, t in {**(logs.archived or {}), **logs.pages}.items()}
     topics = proposed.topics(prs, logs.pages, now)  # why: D1214-d939: on the bodies as GitHub holds them
     prs = proposed.adopt(prs, logs.pages, pr_lane)
-    projects = build_projects(unsampled, prs, logs.pages, logs.archived, logs.coordinators, now, logs.trees, logs.files)
+    if logs.jobs is None:
+        projects = build_projects(
+            unsampled, prs, logs.pages, logs.archived, logs.coordinators, now, logs.trees, logs.files
+        )
+    else:
+        read = (logs.pages, logs.archived or {}, logs.coordinators or [])
+        projects = job_lanes.build_projects(unsampled, prs if prs_ok else None, *read, now, logs.jobs)
     unowned.label_proposed(projects, proposed.by_pr(topics))
     waves.split_dependabot(projects, prs, now, Project, Lane)
     for p in projects:
@@ -286,6 +295,10 @@ def build(logs: Logs, now: datetime, name_check: decisions.NameCheck | None = No
     resolver = owners.Resolver(logs.pages, pr_lane, logs.files, logs.archived)
     merged = with_projects(merged, prs, resolver, now, logs.late_bodies)
     projects_json = lane_waits.annotate([asdict(p) for p in projects], prs, starts, now)
+    merged_at = {m["number"]: m["at"] for m in merged}
+    for p in projects_json:
+        p["finished"], p["total"] = summary.lane_counts(p)
+        p["merged_today"] = summary.merged_today_lanes(p, merged_at, today)
     return {
         "schema": SCHEMA,
         "built": now.isoformat(timespec="seconds"),
@@ -298,6 +311,7 @@ def build(logs: Logs, now: datetime, name_check: decisions.NameCheck | None = No
         "proposed": [{**asdict(t), "state": t.state} for t in topics],
         "merged": sorted(merged, key=lambda m: m["at"], reverse=True),
         "merged_today": sum(1 for m in merged if m["at"][:10] == today),
+        "merged_today_lanes": sum(len(p["merged_today"]) for p in projects_json),
         "deploys": deploys[-30:][::-1],
         "last_deploy": {
             h: next((d for d in reversed(deploys) if h in str(d.get("host", "")).split("+")), None)
@@ -366,16 +380,16 @@ def main(argv: list[str] | None = None) -> int:
         f_prs = pool.submit(timed, "host.github.prs", pull_requests)
         f_ci = pool.submit(timed, "host.github.main_ci", lambda: main_ci(now=now))
         f_flow = pool.submit(timed, "host.github.merge_flow", lambda: read_flow(now))
-        f_trees = pool.submit(timed, "work.trees", lambda: unowned.live_trees(REPO))
+        f_jobs = pool.submit(timed, "work.jobs", lambda: job_lanes.read(REPO))
         evs, pages, archived, asked, coordinators = f_logs.result()
-        prs, main, flow, trees = f_prs.result(), f_ci.result(), f_flow.result(), f_trees.result()
+        prs, main, flow, jobs = f_prs.result(), f_ci.result(), f_flow.result(), f_jobs.result()
     if flow is not None:
         flow = replace(flow, merged=merge_local.adopt(flow.merged, prs))
     with steps.step("work.pr_pages"):
         pages.update(unowned.pr_pages(prs or [], {**archived, **pages}, pr_lane, github_prs.page_reader(str(REPO))))
     logs = Logs(
         evs, prs, pages, hook_blocks(since=now - timedelta(days=1)), main, archived,
-        asked=asked, coordinators=coordinators, flow=flow, trees=trees,
+        asked=asked, coordinators=coordinators, flow=flow, jobs=jobs,
         files=owners.merged_files(REPO), late_bodies=late_bodies,
     )  # fmt: skip
     with steps.step("work.build"):

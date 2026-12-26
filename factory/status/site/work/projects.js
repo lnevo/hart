@@ -160,9 +160,16 @@ function openTable(p, built){
 function runSummary(p, built){
   const a=p.timeline[0]?.at||p.started||built, z=p.status==='running'?built:(p.ended||p.timeline[p.timeline.length-1]?.at||a);
   const open=p.lanes.filter(l=>!DONE.includes(l.status)&&!['closed','paused'].includes(l.status)), etas=open.map(l=>l.eta_at).filter(Boolean).sort();
-  return {a, z, min:(ms(z)-ms(a))/60000, lanes:p.lanes.length, done:p.lanes.filter(l=>DONE.includes(l.status)).length,
+  // why: work.json's total and finished (summary.lane_counts) add the page's rows with no lane; older data has neither
+  return {a, z, min:(ms(z)-ms(a))/60000, lanes:p.total??p.lanes.length, done:p.finished??p.lanes.filter(l=>DONE.includes(l.status)).length,
     merges:p.timeline.filter(e=>e.kind==='merge').length, open:open.length,
     blocked:open.filter(l=>['blocked','failed'].includes(l.status)).map(l=>l.name||l.id), eta:p.eta_at&&ms(p.eta_at)>=ms(built)?p.eta_at:(etas[etas.length-1]||p.eta_at||'')};
+}
+
+/** Today's merges for a tile, as [value, unit] HTML: "32 lanes, 54 PRs"; the PRs alone for data with no lane count. */
+function mergedToday(W){
+  const n=Number(W.merged_today), l=W.merged_today_lanes, prs=n===1?'PR':'PRs';
+  return l==null?[`${n}`,prs]:[`${Number(l)}<small>${Number(l)===1?'lane':'lanes'},</small> ${n}`,prs];
 }
 
 /** Projects with no ETA by design: one-off work (factory/status/work_check.py NO_ETA_PROJECTS). */
@@ -234,5 +241,5 @@ function loadTip(S,r){
     return `<i class="sw" style="background:${c}"></i>${n} <b>${x?x[k]+'%':'—'}</b>${raw?` (load ${Portal.f1?Portal.f1(raw.load):raw.load} of ${raw.cpus})`:''}${x&&x[k]>LOAD_TOP?', off scale':''}`};
   return `${Portal.esc(Portal.when(r.t))}<br>${v('mac','Mac','var(--s1)')}<br>${v('win','Windows','var(--s2)')}`;
 }
-window.Work={listed,LOAD_TOP,loadRows,spanSamples,loadTip,axis,etaAt,prLink,STATUS,pill,dur,exitCls,projectLink,contextGauge,contextReading,chronology,chronologyBlock,runSummary,statusLine,lanesTable,laneWhat,openTable,OPEN,NO_ETA};
+window.Work={listed,LOAD_TOP,loadRows,spanSamples,loadTip,axis,etaAt,prLink,STATUS,pill,dur,exitCls,projectLink,contextGauge,contextReading,chronology,chronologyBlock,runSummary,mergedToday,statusLine,lanesTable,laneWhat,openTable,OPEN,NO_ETA};
 })();

@@ -1,0 +1,346 @@
+"""The portal's lanes from the job records and GitHub: factory/status/job_lanes.py (wiki/projects/rerail.md, W3b)."""
+
+from __future__ import annotations
+
+import contextlib
+import io
+import json
+import os
+import sys
+import tempfile
+import time
+import unittest
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Any
+from unittest import mock
+
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("factory/status", "factory/agent", "factory/repo")
+import github_prs  # noqa: E402
+import job_lanes  # noqa: E402
+import job_record  # noqa: E402
+import summary  # noqa: E402
+import work  # noqa: E402
+
+TZ = timezone(timedelta(hours=-5))
+NOW = datetime(2026, 12, 26, 12, 0, tzinfo=TZ)
+PAGE = """# Rerail
+
+Status: active (2026-12-25)
+Lead: Chief Engineer, since 2026-12-26 06:00
+
+## Lanes
+
+| Lane | What | State |
+|---|---|---|
+| W9 | Last by name, first by row. | Queued |
+| W3 | The job record. | Running |
+| W1 | Shipping. | Done, #1 |
+| W2 | Checks. | Queued |
+"""
+
+# why: the pages, the bell and Next up read these names from work.json, summary.json and up_next
+KEYS = [
+    set(names.split())
+    for names in (
+        "blocks built decisions deploys eta_grace events github lands_stopped last_deploy main merged merged_today"
+        " merged_today_lanes open_prs project_samples projects proposed samples schema sessions unowned up_next",
+        "claims coordinator day ended eta eta_at finished goal id lanes lead_context lead_context_at merged_span"
+        " merged_today page page_done"
+        " questions samples_span started status timeline title total unstarted waits wave",
+        "blocker branch carried eta eta_at eta_cleared id prio prs started status text updated waits what",
+        "eta eta_at lane pr prio project state title url",
+        "attention built cards decisions github handling main next_eta projects schema totals waiting",
+        "blocked finished goal id lanes merged_today page review running status_text title total",
+    )
+]
+
+
+def setUpModule() -> None:
+    # why: ETAs are the build machine's local time (the Mac), and the CI runner is on UTC
+    zone = mock.patch.dict(os.environ, {"TZ": "America/New_York"})
+    zone.start()
+    time.tzset()
+    unittest.addModuleCleanup(time.tzset)
+    unittest.addModuleCleanup(zone.stop)
+
+
+def at(hour: int, minute: int = 0) -> str:
+    return NOW.replace(hour=hour, minute=minute).isoformat()
+
+
+def job(ident: str, lane: str = "", **more: Any) -> dict[str, Any]:
+    facts = {
+        "id": ident,
+        "project": "rerail" if lane else "",
+        "lane": lane,
+        "title": f"title of {ident}",
+        "who": {"session": "s-1"},
+        "state": "running",
+        "started": at(9),
+        "due": at(12, 30),
+        "branch": ident,
+        "updated": at(9),
+    }
+    return job_record.BLANK | facts | more
+
+
+def pr(number: int, state: str = "OPEN", lane: str = "", **more: Any) -> dict[str, Any]:
+    facts = {
+        "number": number,
+        "title": f"PR {number}",
+        "state": state,
+        "headRefName": f"agent/claude/b{number}",
+        "body": f"Lane: {lane} of rerail" if lane else "",
+        "createdAt": at(10),
+        "updatedAt": at(11),
+        "mergedAt": at(11) if state == "MERGED" else None,
+        "closedAt": at(11) if state != "OPEN" else None,
+        "url": f"https://example.invalid/{number}",
+    }
+    return facts | more
+
+
+def built(
+    jobs: list[dict[str, Any]], prs: list[dict[str, Any]] | None = (), live: Any = ("s-1",), **more: Any
+) -> dict[str, Any]:
+    logs = work.Logs(
+        more.get("evs", []),
+        prs if prs is None else list(prs),
+        {"rerail": PAGE},
+        [],
+        jobs=job_lanes.Jobs(jobs, live, more.get("places", ())),
+    )
+    return json.loads(json.dumps(work.build(logs, NOW, name_check=lambda _t: None)))
+
+
+def lanes(data: dict[str, Any], project: str = "rerail") -> dict[str, dict[str, Any]]:
+    return {ln["id"]: ln for p in data["projects"] if p["id"] == project for ln in p["lanes"]}
+
+
+class FromRecords(unittest.TestCase):
+    def test_due_gives_both_etas_and_the_page_gives_the_words(self) -> None:
+        ln = lanes(built([job("a", "W3")]))["W3"]
+        self.assertEqual((ln["status"], ln["eta"], ln["eta_at"]), ("running", "12:30", at(12, 30)))
+        self.assertEqual((ln["what"], ln["blocker"]), ("The job record.", ""))
+
+    def test_a_second_open_pr_keeps_the_job_and_the_last_one_ends_it(self) -> None:
+        mine = [job("a", "W3", pr=5, state="review")]
+        for first, second, want in (
+            ("MERGED", "OPEN", "review"),
+            ("CLOSED", "OPEN", "review"),
+            ("MERGED", "CLOSED", "merged"),
+            ("CLOSED", "CLOSED", "done"),
+        ):
+            with self.subTest(first=first, second=second):
+                ln = lanes(built(mine, [pr(5, first, "W3"), pr(6, second, "W3")]))["W3"]
+                self.assertEqual((ln["status"], ln["prs"]), (want, [5, 6]))
+
+    def test_github_unread_or_cut_off_closes_nothing(self) -> None:
+        mine = [job("a", "W3", pr=5, state="review"), job("b", "W2")]
+        for prs in (None, [pr(99)]):
+            with self.subTest(prs=prs):
+                got = lanes(built(mine, prs))
+                self.assertEqual((got["W3"]["status"], got["W2"]["status"]), ("review", "running"))
+        self.assertEqual(set(lanes(built(mine, None))), {"W3", "W2"}, "no row reads as queued on a failed read")
+
+    def test_blocked_is_not_lost(self) -> None:
+        stuck = job("a", "W3", blocked_on={"why": "needs a pick", "kind": "owner"})
+        ln = lanes(built([stuck], live=()))["W3"]
+        self.assertEqual((ln["status"], ln["blocker"], ln["waits"]), ("blocked", "needs a pick", "needs a pick"))
+
+    def test_lost_and_no_lander(self) -> None:
+        self.assertEqual(lanes(built([job("a", "W3")], live=()))["W3"]["blocker"], "lost")
+        self.assertEqual(lanes(built([job("a", "W3")], live=(), places=("a",)))["W3"]["blocker"], "")
+        ln = lanes(built([job("a", "W3", pr=5, state="review")], [pr(5)], live=()))["W3"]
+        self.assertEqual((ln["status"], ln["blocker"]), ("review", "no lander"))
+
+    def test_a_name_with_and_without_a_capital_is_one_job(self) -> None:
+        old = job("a", "w3", pr=5, state="review", started=at(8))
+        got = lanes(built([old, job("b", "W3")], [pr(5, "MERGED", "w3")]))
+        self.assertEqual([i for i in got if i.lower() == "w3"], ["W3"])
+        self.assertEqual((got["W3"]["status"], got["W3"]["prs"]), ("running", [5]))
+        self.assertEqual(lanes(built([old], [pr(5, "MERGED", "W3")]))["W3"]["status"], "merged")
+
+    def test_a_bad_record_is_skipped_and_named(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"HART_JOBS_DIR": tmp}):
+            (Path(tmp) / "good.json").write_text(json.dumps(job("good", "W3")))
+            (Path(tmp) / "bad.json").write_text("{")
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err), mock.patch.object(job_record, "worktrees", return_value=set()):
+                got = job_lanes.read(Path(tmp))
+        self.assertEqual([j["id"] for j in got.rows], ["good"])
+        self.assertIn("bad.json", err.getvalue())
+
+    def test_a_lane_with_an_open_pr_and_no_session_has_no_lander(self) -> None:
+        mine = [job("a", "W3")]
+        for prs in ([pr(5, lane="W3")], [pr(5, lane="W3", createdAt=at(8))]):
+            ln = lanes(built(mine, prs, live=()))["W3"]
+            self.assertEqual((ln["status"], ln["blocker"]), ("review", "no lander"))
+
+    def test_a_lane_is_alive_when_any_of_its_open_jobs_is(self) -> None:
+        dead = {"who": {"session": "gone"}}
+        first, retry = job("a", "W3", pr=5, state="review"), job("b", "W3", started=at(10))
+        for jobs, want in (([first, retry | dead], ""), ([first | dead, retry], ""), ([first | dead, retry | dead], "no lander")):  # fmt: skip
+            with self.subTest(want=want):
+                self.assertEqual(lanes(built(jobs, [pr(5)]))["W3"]["blocker"], want)
+
+    def test_a_job_that_names_no_session_does_not_speak_for_the_lane(self) -> None:
+        unknown = job("a", "W3", pr=5, state="review", who={})
+        dead = job("b", "W3", pr=6, state="review", started=at(10))
+        for jobs, want in (([unknown, dead], "no lander"), ([unknown], "")):
+            with self.subTest(want=want):
+                self.assertEqual(lanes(built(jobs, [pr(5)], live=()))["W3"]["blocker"], want)
+
+    def test_a_cloud_or_windows_job_keeps_its_lane_alive_beside_a_dead_one(self) -> None:
+        dead = job("a", "W3", pr=5, state="review")
+        for agent in job_record.REMOTE:
+            with self.subTest(agent=agent):
+                away = job("b", "W3", started=at(10), who={"agent": agent})
+                self.assertEqual(lanes(built([dead, away], [pr(5)], live=()))["W3"]["blocker"], "")
+
+    def test_old_work_shows_only_when_it_ended_in_the_window(self) -> None:
+        old = (NOW - timedelta(days=work.DAYS + 1)).isoformat()
+        mine = job("a", "W3", pr=5, state="review", started=old, updated=old)
+        got = lanes(built([mine], [pr(5, "MERGED", createdAt=old)]))
+        self.assertEqual((got["W3"]["status"], got["W3"]["prs"]), ("merged", [5]))
+        self.assertEqual(lanes(built([mine | {"state": "merged", "ended": old}]))["W3"]["status"], "queued")
+
+
+class WhosePr(unittest.TestCase):
+    def test_a_job_keeps_its_own_pr_by_number(self) -> None:
+        got = lanes(built([job("a", "W3", pr=5, state="review")], [pr(5, createdAt=at(8))]))
+        self.assertEqual((got["W3"]["status"], got["W3"]["prs"]), ("review", [5]))
+        self.assertNotIn("unowned", {p["id"] for p in built([job("a", "W3", pr=5)], [pr(5)])["projects"]})
+
+    def test_a_pr_that_names_another_lane_is_not_the_branchs(self) -> None:
+        for lane in ("W2", "w2", "W2 of nowhere"):
+            with self.subTest(lane=lane):
+                body = f"Lane: {lane}" if " of " in lane else f"Lane: {lane} of rerail"
+                got = lanes(built([job("a", "W3")], [pr(5, "CLOSED", headRefName="a", body=body)]))
+                self.assertEqual((got["W3"]["status"], got["W3"]["prs"]), ("running", []))
+
+    def test_a_branch_gives_a_job_only_the_prs_of_its_time(self) -> None:
+        ended = {"state": "merged", "pr": 5, "started": at(6), "ended": at(7)}
+        for mine, made in ((job("a", "W3", **ended), at(10)), (job("a", "W3"), at(8))):
+            with self.subTest(made=made):
+                data = built([mine], [pr(6, headRefName="a", createdAt=made)])
+                self.assertNotIn(6, lanes(data)["W3"]["prs"])
+                self.assertEqual(lanes(data, "unowned")["U-6"]["prs"], [6])
+        both = [job("a", "W3", **ended), job("b", "W2", branch="a")]
+        self.assertEqual(lanes(built(both, [pr(4, headRefName="a", createdAt=at(6, 30))]))["W3"]["prs"], [4, 5])
+
+    def test_an_old_pr_and_a_new_job_on_its_branch_are_two_rows_in_other(self) -> None:
+        got = lanes(built([job("a")], [pr(6, headRefName="a", createdAt=at(7))]), "unowned")
+        self.assertEqual({k: (v["status"], v["eta"], v["prs"]) for k, v in got.items()}, {"U-a": ("running", "12:30", []), "U-6": ("review", "", [6])})  # fmt: skip
+
+    def test_every_form_of_the_lane_line_keeps_a_pr_off_another_lanes_branch(self) -> None:
+        mine = [job("a", "W3", pr=5, state="review")]
+        for line in ("Lane: rerail W2", "Lane: W2 of rerail, the checks", "Lane: W2 (part 1) of rerail"):
+            with self.subTest(line=line):
+                closed = pr(6, "CLOSED", headRefName="a", body=line)
+                self.assertEqual(lanes(built(mine, [pr(5), closed]))["W3"]["prs"], [5])
+                self.assertEqual(lanes(built([job("a", "W3")], [closed]))["W3"]["status"], "running")
+
+    def test_a_lane_line_finds_its_project_whatever_the_capitals(self) -> None:
+        got = lanes(built([job("a", "W3")], [pr(5, body="Lane: W3 of Rerail")]))
+        self.assertEqual((got["W3"]["status"], got["W3"]["prs"]), ("review", [5]))
+
+    def test_an_old_prs_row_is_no_branch_of_that_name(self) -> None:
+        jobs = [job("a", "W3"), job("x", branch="agent/claude/#6")]
+        got = lanes(built(jobs, [pr(6, headRefName="a", createdAt=at(7))]), "unowned")
+        self.assertEqual({k: (v["eta"], v["prs"]) for k, v in got.items()}, {"U-6": ("", [6]), "U-#6": ("12:30", [])})
+
+    def test_a_project_name_with_and_without_a_capital_is_one_project(self) -> None:
+        data = built([job("a", "W3", project="Rerail")], [pr(5, lane="W3")])
+        self.assertEqual([p["id"] for p in data["projects"]], ["rerail"])
+        self.assertEqual(lanes(data)["W3"]["prs"], [5])
+
+
+class FromGithub(unittest.TestCase):
+    def test_a_pr_with_no_record_shows_in_its_lane_or_in_other(self) -> None:
+        data = built([], [pr(5, lane="W3"), pr(6), pr(7, "MERGED"), pr(8, headRefName="dependabot/pip/x")])
+        self.assertEqual((lanes(data)["W3"]["status"], lanes(data)["W3"]["eta"]), ("review", ""))
+        loose = lanes(data, "unowned")
+        self.assertEqual({k: v["status"] for k, v in loose.items()}, {"U-6": "review", "U-7": "merged"})
+        self.assertEqual(data["unowned"], [])
+        self.assertEqual({p["title"] for p in data["projects"] if p["wave"] == "unowned"}, {"Other"})
+        self.assertIn("dependabot", {p["wave"] for p in data["projects"]})
+
+    def test_other_takes_no_eta_from_an_old_note(self) -> None:
+        note = {"kind": "note", "project": "unowned", "eta": "09:30", "at": at(9)}
+        by_id = {p["id"]: p for p in built([], [pr(6)], evs=[note, note | {"project": "rerail"}])["projects"]}
+        self.assertEqual((by_id["unowned"]["eta"], by_id["unowned"]["eta_at"]), ("", ""))
+        self.assertEqual(by_id["rerail"]["eta_at"], at(9, 30), "a lead's own project ETA stays")
+
+    def test_a_forks_pr_neither_shows_on_a_lane_nor_ends_one(self) -> None:
+        fork = pr(5, "CLOSED", "W3", headRefName="a", isCrossRepository=True)
+        data = built([job("a", "W3")], [fork])
+        self.assertEqual((lanes(data)["W3"]["status"], lanes(data)["W3"]["prs"]), ("running", []))
+        self.assertIn("U-5", lanes(data, "unowned"))
+
+    def test_a_list_cached_before_the_fork_flag_is_still_read(self) -> None:
+        self.assertIn("isCrossRepository", github_prs.FIELDS)
+        with tempfile.TemporaryDirectory() as tmp:
+            path, stamp = Path(tmp) / "prs.json", NOW.isoformat()
+            kept = {
+                "since": "2026-12-01T00:00:00Z",
+                "at": stamp,
+                "open_at": stamp,
+                "prs": [],
+                "open": [pr(5, lane="W3")],
+            }
+            path.write_text(json.dumps(kept))
+            with (
+                mock.patch.object(github_prs, "gh_list", return_value=[]),
+                mock.patch.object(github_prs, "view", return_value=None),
+            ):
+                prs = github_prs.read(mock.Mock(), NOW, 14, tmp, path)
+        self.assertEqual(lanes(built([], prs))["W3"]["prs"], [5])
+
+
+def line_today(data: dict[str, Any]) -> int:
+    return summary.build(data, None, NOW)["totals"]["merged_today"]
+
+
+class Shape(unittest.TestCase):
+    def test_queued_rows_come_from_the_page_in_its_order(self) -> None:
+        data = built([job("a", "W3")])
+        self.assertEqual(list(lanes(data)), ["W3", "W9", "W2"])
+        self.assertEqual(lanes(data)["W9"]["what"], "Last by name, first by row.")
+        line = summary.build(data, None, NOW)["projects"][0]
+        self.assertEqual((line["finished"], line["total"]), (1, 4))
+        project = data["projects"][0]  # the same two numbers for the pages that read work.json
+        self.assertEqual((project["finished"], project["total"]), (1, 4))
+        self.assertEqual(data["merged_today_lanes"], line_today(data))
+
+    def test_an_old_event_adds_no_lane(self) -> None:
+        note = {"kind": "lane", "project": "rerail", "lane": "W5", "branch": "x", "at": at(9), "status": "running"}
+        self.assertNotIn("W5", lanes(built([job("a", "W3")], evs=[note])))
+
+    def test_the_lead_line_and_a_takeover_are_as_before(self) -> None:
+        took = {"kind": "coordinator", "project": "rerail", "name": "hart-1", "at": at(11)}
+        for evs, lead in (([], "Chief Engineer, since 2026-12-26 06:00"), ([took], "hart-1, since ")):
+            self.assertIn(lead, built([], evs=evs)["projects"][0]["coordinator"])
+
+    def test_the_keys_are_those_of_the_event_log_build(self) -> None:
+        note = {"kind": "lane", "project": "rerail", "lane": "W3", "branch": "a", "at": at(9), "status": "running"}
+        old = json.loads(json.dumps(work.build(work.Logs([note], [], {"rerail": PAGE}, []), NOW)))
+        new = built([job("a", "W3")])
+
+        def keys(data: dict[str, Any]) -> list[set[str]]:
+            short = summary.build(data, None, NOW)
+            rows = (data, data["projects"][0], lanes(data)["W3"], data["up_next"][0], short, short["projects"][0])
+            return [set(r) for r in rows]
+
+        self.assertEqual(keys(new), keys(old))
+        self.assertEqual(keys(new), KEYS)
+
+
+if __name__ == "__main__":
+    unittest.main()

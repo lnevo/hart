@@ -1540,6 +1540,15 @@ function hartShownPercent(project, built) {
   return pct;
 }
 
+// Today's merges in words, lanes and PRs: "32 lanes, 54 PRs merged today"; an older work.json has no lane count.
+function hartMergedToday(work) {
+  const prs = hartNum(work, "merged_today");
+  if (prs == null) return "Missing merged_today";
+  const lanes = hartNum(work, "merged_today_lanes");
+  if (lanes == null) return hartNword(prs, "merge today", "merges today");
+  return hartNword(lanes, "lane", "lanes") + ", " + hartNword(prs, "PR", "PRs") + " merged today";
+}
+
 function hartRunning(work) {
   if (!work || typeof work !== "object" || !Array.isArray(work.projects)) return null;
   return work.projects.filter(p => p && p.status === "running");
@@ -1549,7 +1558,7 @@ function hartLaneTotal(projects) {
   let n = 0;
   for (const p of projects) {
     if (!Array.isArray(p.lanes)) return null;
-    n += p.lanes.length;
+    n += p.total ?? p.lanes.length;  // work.json's total, as the status page's rings count
   }
   return n;
 }
@@ -2210,8 +2219,7 @@ function hartPaintWork(got, now) {
     hartSet("lane-total", total == null ? "Superintendent · Missing lanes" : "Superintendent · " + hartNword(total, "lane", "lanes"));
     hartPaintRunning(work, now);
   }
-  const merges = hartNum(work, "merged_today");
-  hartSet("merges-today", merges == null ? "Missing merged_today" : hartNword(merges, "merge today", "merges today"));
+  hartSet("merges-today", hartMergedToday(work));
   const projects = running || [];
   const hands = running ? hartHandoffs(projects, typeof built === "string" ? built : "") : null;
   const handText = !running ? "Missing projects" : hands == null ? "Missing built" : hartNword(hands, "hand-off due", "hand-offs due");
@@ -2714,9 +2722,10 @@ function hartPaintGantt(got) {
   if (!box || !key || !hartLastWork || !hartWideMq.matches) return;
   if (!window.Gantt || !window.Portal) { box.replaceChildren(hartEl("p", "The lane chart did not load.")); return; }
   if (!hartLastWork.ok || !hartLastWork.data || !Array.isArray(hartLastWork.data.projects)) { box.replaceChildren(hartEl("p", "Could not read work.json")); return; }
-  hartGanttFilter.projects(hartLastWork.data.projects.filter(p => p.status === "running").map(p => ({ id: p.id, title: p.title })));
-  const keep = window.HartFilters.projects(hartLastWork.data, hartGanttFilter.choice());
-  hartGanttFilter.count(keep.length, hartLastWork.data.projects.filter(p => p.status === "running").length, "projects");
+  const running = hartLastWork.data.projects.filter(p => p.status === "running");  // the picker, the chart and the count share it
+  hartGanttFilter.projects(running.map(p => ({ id: p.id, title: p.title })));
+  const keep = window.HartFilters.projects({ projects: running }, hartGanttFilter.choice());
+  hartGanttFilter.count(keep.length, running.length, "projects");
   window.Gantt.draw(box, key, { ...hartLastWork.data, projects: keep }, { compact: true });
 }
 // The Project, State and Sort bar (admin/filters.js, shared with the Superintendent page); its choices are kept per page.

@@ -185,17 +185,28 @@ def status_text(finished: int, total: int, blocked: int) -> str:
     return f"{finished}/{total}" + (" \u00b7 waiting" if blocked else "")
 
 
-def project_line(p: dict[str, Any], merged_at: dict[int, str], today: str) -> dict[str, Any]:
-    by_state: dict[str, list[str]] = {}
-    for ln in p["lanes"]:
-        by_state.setdefault(ln["status"], []).append(ln["id"])
-    merged_today = [
+def lane_counts(p: dict[str, Any]) -> tuple[int, int]:
+    """A project's finished lanes and all it counts: work.py writes both, so every page shows these."""
+    states = [ln["status"] for ln in p["lanes"]]
+    finished, total = states.count("merged") + states.count("done"), len(states) - states.count("closed")
+    if p.get("status") == "done":  # why: the page rows a done project never started are not waited on
+        return finished, total
+    return finished + p.get("page_done", 0), total + p.get("unstarted", 0)
+
+
+def merged_today_lanes(p: dict[str, Any], merged_at: dict[int, str], today: str) -> list[str]:
+    return [
         ln["id"]
         for ln in p["lanes"]
         if ln["status"] in ("merged", "done") and any(merged_at.get(n, "")[:10] == today for n in ln["prs"])
     ]
-    finished = len(by_state.get("merged", [])) + len(by_state.get("done", [])) + p.get("page_done", 0)
-    total = sum(len(ids) for state, ids in by_state.items() if state != "closed") + p.get("unstarted", 0)
+
+
+def project_line(p: dict[str, Any], merged_at: dict[int, str], today: str) -> dict[str, Any]:
+    by_state: dict[str, list[str]] = {}
+    for ln in p["lanes"]:
+        by_state.setdefault(ln["status"], []).append(ln["id"])
+    finished, total = lane_counts(p)
     blocked = len(by_state.get("blocked", []))
     return {
         "id": p["id"],
@@ -209,7 +220,7 @@ def project_line(p: dict[str, Any], merged_at: dict[int, str], today: str) -> di
         "running": len(by_state.get("running", [])),
         "review": len(by_state.get("review", [])),
         "blocked": len(by_state.get("blocked", [])),
-        "merged_today": merged_today,
+        "merged_today": merged_today_lanes(p, merged_at, today),
     }
 
 
@@ -282,7 +293,8 @@ def build(work: dict[str, Any], scores: dict[str, Any] | None, now: datetime) ->
             "running": sum(ln["running"] for ln in lines),
             "review": sum(ln["review"] for ln in lines),
             "blocked": sum(ln["blocked"] for ln in lines),
-            "merged_today": sum(len(ln["merged_today"]) for ln in lines),
+            # why: work.py counts finished projects' lanes too; an older work.json has no such count
+            "merged_today": work.get("merged_today_lanes", sum(len(ln["merged_today"]) for ln in lines)),
         },
         "next_eta": next_eta([p for p in work.get("projects", []) if p["status"] == "running"]),
         "waiting": waiting_on_owner(work.get("projects", [])),

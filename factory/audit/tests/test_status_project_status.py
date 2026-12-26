@@ -42,6 +42,30 @@ class ProjectStatusTest(unittest.TestCase):
         self.assertEqual((got["finished"], got["total"], got["status_text"]), (1, 3, "1/3"))
 
 
+class LaneCountsTest(unittest.TestCase):
+    def counts(self, status):
+        lanes = [{"id": "A", "status": "merged"}, {"id": "B", "status": "done"}]
+        return summary.lane_counts({"status": status, "lanes": lanes, "unstarted": 5, "page_done": 1})
+
+    def test_a_done_project_counts_only_its_lanes(self):
+        self.assertEqual(self.counts("done"), (2, 2))
+
+    def test_any_other_project_keeps_counting_its_page_rows(self):
+        for status in ("running", "parked", "paused", "decided"):
+            self.assertEqual(self.counts(status), (3, 7), status)
+
+
+class MergedTodayTest(unittest.TestCase):
+    def test_lanes_are_counted_once_whatever_their_prs(self):
+        lanes = [
+            {"id": "A", "status": "merged", "prs": [1, 2]},
+            {"id": "B", "status": "review", "prs": [3]},
+            {"id": "C", "status": "done", "prs": [4]},
+        ]
+        at = {1: "2026-12-12T09:00", 2: "2026-12-12T10:00", 3: "2026-12-12T10:00", 4: "2026-12-11T10:00"}
+        self.assertEqual(summary.merged_today_lanes({"lanes": lanes}, at, "2026-12-12"), ["A"])
+
+
 class UnstartedRowsTest(unittest.TestCase):
     PAGE = (
         "# P\n\nStatus: running\n\n| Lane | What | Who |\n|---|---|---|\n"
