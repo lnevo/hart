@@ -110,9 +110,9 @@ class AssignTest(unittest.TestCase):
         self.assertEqual(["a\t20"], rows)
 
     def test_weights_drops_a_name_two_shards_ran_and_refuses_an_empty_list(self) -> None:
-        twice = [{"a": 10, "b": 9}, {"b": 9}]
+        runs = {"3": [{"a": 10, "b": 20}, {"b": 20}], "2": [{"a": 10, "b": 20}], "1": [{"a": 10}]}
         with mock.patch.object(shards, "gh", return_value="3 2 1"):
-            with mock.patch.object(shards, "shard_times", return_value=twice):
+            with mock.patch.object(shards, "shard_times", runs.get):
                 self.assertEqual(["a\t10"], shards.newest_weights().splitlines()[1:])
             with mock.patch.object(shards, "shard_times", return_value=[{"quick": 1}]):
                 with self.assertRaisesRegex(shards.ShardError, "no job"):

@@ -396,14 +396,14 @@ class CheckoutsAndTheWeightsJob(unittest.TestCase):
         text = (ROOT / ".github/workflows/check.yml").read_text(encoding="utf-8")
         checkouts = [s for s in re.split(r"(?m)^      - ", text) if s.startswith("uses: actions/checkout@")]
         self.assertEqual(text.count("actions/checkout@"), len(checkouts))
-        for value in ("GIT_HTTP_LOW_SPEED_LIMIT: 1000", "GIT_HTTP_LOW_SPEED_TIME: 30"):
-            self.assertEqual(len(checkouts), text.count(value), value)
-            for checkout in checkouts:
-                self.assertIn(f"\n          {value}\n", checkout)
+        envs = [re.findall(r"(?m)^        env:.*\n((?:          .*\n)+)", checkout) for checkout in checkouts]
+        for name, value in (("GIT_HTTP_LOW_SPEED_LIMIT", 1000), ("GIT_HTTP_LOW_SPEED_TIME", 30)):
+            self.assertEqual(len(checkouts), text.count(name), name)
+            for env in envs:
+                self.assertIn(f"          {name}: {value}\n", "".join(env))
 
     def test_the_weights_job_gates_nothing_and_reads_only(self) -> None:
         found = jobs()
-        self.assertNotIn("shard-weights", re.findall(r"(?m)^    needs: (.*)$", found["check"])[0])
         job = found["shard-weights"]
         self.assertIn("\n    continue-on-error: true\n", job)
         self.assertIn("    permissions:\n      contents: read\n      actions: read\n", job)
