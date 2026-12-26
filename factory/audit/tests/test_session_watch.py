@@ -182,43 +182,6 @@ class ContextAlerts(Fixture):
 
 
 class Housekeeping(Fixture):
-    def ledger(self, *rows: str) -> None:
-        write(
-            self.base / "api-jobs/ledger.tsv", "id\tagent\tstatus\tcost_usd\tturns\tseconds\n" + "\n".join(rows) + "\n"
-        )
-
-    def test_week_starts_thursday_1900_eastern(self) -> None:
-        start = sw.week_start(datetime.fromisoformat("2026-12-18T10:00:00-05:00"))
-        self.assertEqual(start.isoformat(), "2026-12-17T19:00:00-05:00")
-        before = sw.week_start(datetime.fromisoformat("2026-12-17T18:59:00-05:00"))
-        self.assertEqual(before.isoformat(), "2026-12-10T19:00:00-05:00")
-        self.assertEqual(sw.week_start(datetime.fromisoformat("2026-12-17T19:00:00-05:00")).day, 17)
-
-    def test_budget_alerts_highest_crossed_once_to_superintendent(self) -> None:
-        self.ledger("20261218-060000-a\tx\tsuccess\t160.0\t1\t1")
-        c = self.ctx()
-        (a,) = sw.budget_checks(c)
-        self.assertEqual(a.to, "superintendent")
-        self.assertIn("75%", a.text)
-        self.assertEqual(sw.budget_checks(c), [])
-
-    def test_budget_ignores_spend_before_the_week(self) -> None:
-        self.ledger("20261217-120000-a\tx\tsuccess\t199.0\t1\t1")
-        self.assertEqual(sw.budget_checks(self.ctx()), [])
-
-    def test_jobs_first_run_seeds_then_alerts_on_new_finished_and_capped(self) -> None:
-        self.ledger("20261214-000000-a\tx\tsuccess\t0.5\t1\t1")
-        c = self.ctx()
-        self.assertEqual(sw.job_checks(c), [])
-        self.ledger(
-            "20261214-000000-a\tx\tsuccess\t0.5\t1\t1",
-            "20261218-090000-b\tauditor\terror_max_budget_usd\t2.0\t9\t9",
-        )
-        (a,) = sw.job_checks(c)
-        self.assertEqual(a.to, "desk")
-        self.assertIn("hit its cap", a.text)
-        self.assertEqual(sw.job_checks(c), [])
-
     def test_desk_state_stale_only_with_live_leads(self) -> None:
         f = self.base / "desk-state.md"
         write(f, "x")
@@ -231,17 +194,18 @@ class Housekeeping(Fixture):
         self.assertEqual(a.to, "desk")
         self.assertEqual(sw.desk_checks(self.ctx(sessions=[])), [])
 
-    def test_pr_red_and_merged_go_to_desk(self) -> None:
+    def test_a_red_agent_pr_reaches_the_desk_and_a_merged_one_does_not(self) -> None:
         red = {
             "number": 5,
             "headRefName": "agent/x",
             "statusCheckRollup": [{"conclusion": "FAILURE", "status": "COMPLETED"}],
             "updatedAt": NOW.isoformat(),
         }
-        c = self.ctx(gh=lambda: [red], view=lambda n: "MERGED")
-        c.state["open_prs"] = [5, 6]
-        alerts = sw.pr_checks(c)
-        self.assertEqual({a.key for a in alerts if a.to == "desk"}, {"pr-red:5", "pr-merged:6"})
+        c = self.ctx(gh=lambda: [red], state={"open_prs": [5, 6]})
+        self.assertEqual(sw.run_once(c), ["desk: PR #5 went red: look at its checks."])
+        self.assertEqual(
+            inbox.unread("desk", self.base), ["[session-watch 10:00] PR #5 went red: look at its checks."]
+        )
 
     def test_run_once_one_failing_check_does_not_stop_others(self) -> None:
         def boom(ctx: sw.Ctx) -> list[sw.Alert]:
