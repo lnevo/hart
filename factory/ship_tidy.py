@@ -155,8 +155,8 @@ def entries(folder: Path) -> list[str]:
         return []
 
 
-def gitlinks(work: Path) -> dict[str, str]:
-    rows = ship_locks.read_git(work, "ls-files", "-s", "-z").split("\0")
+def gitlinks(work: Path, deadline: float = math.inf) -> dict[str, str]:
+    rows = ship_locks.read_git(work, "ls-files", "-s", "-z", deadline=deadline).split("\0")
     return {row.split("\t", 1)[1]: row.split()[1] for row in rows if row.startswith("160000 ")}
 
 
@@ -538,16 +538,20 @@ def take_down(main: Path, tree: Tree, lock: str | None, deadline: float) -> None
     submodule = (git_dir(tree) / "modules").is_dir() or any((tree.path / rel / ".git").exists() for rel in SUBMODULES)
     if why := late_why(tree, lock):
         raise ShipError(f"{tree.path.name} is kept: {why}")
+    try:
+        for place in (tree.path, *map(tree.path.joinpath, gitlinks(tree.path, deadline))) if submodule else ():
+            in_time = time.monotonic() <= deadline
+            if in_time and entries(place) and (why := changed(tree._replace(path=place), late=True)):
+                raise ShipError(why)
+    except (OSError, subprocess.SubprocessError, ShipError) as exc:
+        raise ShipError(f"{tree.path.name} is kept: {cause(exc)}") from exc
     if time.monotonic() > deadline:
         raise OutOfTime(f"{tree.path.name} is kept: out of time")
     if lock is not None:
         git(main, "worktree", "unlock", str(tree.path))
     try:
-        for place in (tree.path, *map(tree.path.joinpath, gitlinks(tree.path))) if submodule else ():
-            if why := changed(tree._replace(path=place), late=True):
-                raise ShipError(why)
         git(main, "worktree", "remove", *(["--force"] if submodule else []), str(tree.path))
-    except (OSError, subprocess.SubprocessError, ShipError) as exc:
+    except ShipError as exc:
         why = cause(exc)
         listed = git_in(main, "worktree", "list", "--porcelain")
         if listed != "?" and f"worktree {tree.path}" not in listed.splitlines():

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import shutil
 import subprocess
 import unittest
@@ -323,12 +324,76 @@ class LastLookCase(SubmoduleBase):
             (("ls-files", "-s"), lambda _: failed, "git ls-files: fatal: shut", 0),
         )
         for words, answer, said, doubts in cases:
-            begun: list[bool] = []
-            start = self.before_git("worktree", "unlock", act=lambda b=begun: b.append(True))
-            with self.subTest(said), start, self.cut(words, answer, begun):
+            with self.subTest(said), self.last_look() as begun, self.cut(words, answer, begun):
                 self.kept(said)
                 self.assertEqual(len(TIDY.DOUBTS), doubts)
                 self.assertEqual(self.lock_text(), self.LANE)
+        self.removed()
+
+    @contextlib.contextmanager
+    def last_look(self):
+        """A list that fills when the late checks end, with the lock never taken off inside the block."""
+        real, begun, unlocked = TIDY.late_why, [], []
+
+        def late_why(*args):
+            why = real(*args)
+            begun.append(True)
+            return why
+
+        with (
+            unittest.mock.patch.object(TIDY, "late_why", late_why),
+            self.before_git("worktree", "unlock", act=lambda: unlocked.append(True)),
+        ):
+            yield begun
+        self.assertEqual((begun, unlocked), ([True], []))
+
+    def test_a_sweep_stopped_in_the_last_look_leaves_the_lock(self) -> None:
+        self.module()
+        self.lock(self.LANE)
+
+        def stop(argv):
+            raise KeyboardInterrupt
+
+        for words in (("ls-files", "-s"), ("status", "--untracked-files=normal")):
+            with self.subTest(words), self.last_look() as begun, self.cut(words, stop, begun):
+                with self.assertRaises(KeyboardInterrupt):
+                    TIDY.sweep(self.main)
+                self.assertEqual(self.lock_text(), self.LANE)
+
+    def out_of_time_in(self, *words: str) -> None:
+        self.module()
+        self.lock(self.LANE)
+        clock, limits, real = [0.0], [], subprocess.run
+
+        def run(argv, *a, **kw):
+            if begun and set(words) <= set(argv):
+                clock[0] = TIDY.BUDGET + 1
+                limits.append(kw["timeout"])
+            return real(argv, *a, **kw)
+
+        with (
+            unittest.mock.patch.object(TIDY.time, "monotonic", lambda: clock[0]),
+            unittest.mock.patch.object(subprocess, "run", run),
+            self.last_look() as begun,
+        ):
+            self.assertEqual(TIDY.sweep(self.main), ["left 1: out of time, the next sweep goes on"])
+        self.assertEqual(self.lock_text(), self.LANE)
+        self.assertEqual(limits, [TIDY.BUDGET])
+
+    def test_time_that_runs_out_in_the_last_list_of_submodules_keeps_the_tree(self) -> None:
+        self.out_of_time_in("ls-files", "-s")
+
+    def test_time_that_runs_out_in_the_last_status_keeps_the_tree(self) -> None:
+        self.out_of_time_in("status", "--untracked-files=normal")
+
+    def test_a_submodule_folder_that_does_not_exist_is_passed_over(self) -> None:
+        self.module()
+        gone = self.module("external/gone")
+        home = self.repo(gone)
+        git(self.tree, "submodule", "deinit", "-q", "external/gone")
+        shutil.rmtree(home)
+        gone.rmdir()
+        git(self.tree, "config", "submodule.external/gone.ignore", "all")
         self.removed()
 
     def test_a_clone_probe_that_times_out_is_a_doubt_and_not_a_missing_pin(self) -> None:
