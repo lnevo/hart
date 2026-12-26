@@ -361,7 +361,8 @@ class SubagentGuard(unittest.TestCase):
                 "cwd": str(main),
                 "agent_transcript_path": str(transcript),
             }
-            for text in (json.dumps(payload), json.dumps({**payload, "cwd": 5})):
+            for changed in ({}, {"cwd": 5}, {"tool_input": None}):
+                text = json.dumps({**payload, **changed})
                 done = subprocess.run(
                     [sys.executable, str(SUBAGENT_GUARD)], input=text, capture_output=True, text=True, timeout=60
                 )

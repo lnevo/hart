@@ -24,7 +24,7 @@ SWEEP = [
     "kept /r/.claude/worktrees/e (agent/claude/e): merged, but has uncommitted or untracked changes",
     "kept /r/.claude/worktrees/f: git worktree remove refused",
     "kept /r/.claude/worktrees/g (worktree-g): no PR yet, and uncommitted or untracked changes",
-    "progress prune: 0 line(s)",
+    "owner notices: 0 line(s)",
 ]
 
 ORIENT = [

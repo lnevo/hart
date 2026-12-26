@@ -232,6 +232,8 @@ class Cards(unittest.TestCase):
     def test_the_project_card_has_a_new_label_and_the_four_areas(self) -> None:
         got = self.score("project", lambda t, r: (FULL, {}))
         self.assertEqual((got["value"], got["label"], len(got["breakdown"]["areas"])), (10.0, "v4", 4))
+        parts = {"worktree_leftovers", "stale_rows", "passed_etas", "questions_unprompted"}
+        self.assertEqual(set(RUBRIC["project"]["Housekeeping"]), parts)
 
     def test_without_a_login_the_alerts_have_no_value_and_the_others_stay(self) -> None:
         with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"HART_EVENTS_DIR": f"{tmp}/none"}):

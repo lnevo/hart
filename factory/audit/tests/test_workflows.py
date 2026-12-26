@@ -16,6 +16,15 @@ import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 FLOWS = ROOT / ".claude/workflows"
+READ_ONLY_AGENTS = (
+    "advisor",
+    "archive-researcher",
+    "finding-verifier",
+    "panel-tracer",
+    "repo-auditor",
+    "site-reviewer",
+    "voice-reviewer",
+)
 
 HARNESS = r"""
 const fs = require('fs')
@@ -466,6 +475,13 @@ class Lane(unittest.TestCase):
         self.assertEqual("", verify["model"])
         front = (ROOT / ".claude/agents/finding-verifier.md").read_text().split("---")[1]
         self.assertIn("\nmodel: sonnet\n", front)
+
+    def test_the_read_only_agents_have_no_edit_or_write_tool(self) -> None:
+        for name in READ_ONLY_AGENTS:
+            with self.subTest(agent=name):
+                front = (ROOT / f".claude/agents/{name}.md").read_text(encoding="utf-8").split("---")[1]
+                rows = dict(line.split(": ", 1) for line in front.splitlines() if ": " in line)
+                self.assertLessEqual({"Edit", "Write"}, set(rows.get("disallowedTools", "").split(", ")))
 
 
 if __name__ == "__main__":
