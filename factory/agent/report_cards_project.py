@@ -51,11 +51,12 @@ def when(raw: str) -> datetime:
 
 def check_run(raw: Mapping[str, Any]) -> CheckRun:
     ended = when(raw["updated_at"])
-    minutes = (ended - when(raw["run_started_at"])).total_seconds() / 60
+    done = raw["status"] == "completed"
+    minutes = (ended - when(raw["run_started_at"])).total_seconds() / 60 if done else 0.0
     return CheckRun(
         raw["event"] == "pull_request",
         raw["head_branch"] or "",
-        raw["conclusion"] or "",
+        (done and raw["conclusion"]) or "",
         raw["run_attempt"],
         when(raw["created_at"]),
         minutes,

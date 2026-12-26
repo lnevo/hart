@@ -39,6 +39,13 @@ def check(conclusion: str, start: int, minutes: float, branch: str = "a", **more
     )
 
 
+def raw(status: str, conclusion: str | None, minutes: float) -> dict:
+    start, end = NOW.isoformat(), (NOW + timedelta(minutes=minutes)).isoformat()
+    times = {"created_at": start, "run_started_at": start, "updated_at": end}
+    more = {"event": "pull_request", "head_branch": "a", "run_attempt": 1}
+    return {**times, **more, "status": status, "conclusion": conclusion}
+
+
 def git(repo: Path, *args: str) -> str:
     who = ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"]
     done = subprocess.run(["git", *who, *args], cwd=repo, capture_output=True, text=True, check=True)
@@ -79,6 +86,18 @@ class Ci(unittest.TestCase):
         with mock.patch.object(project, "check_runs", return_value=runs):
             got = project.ci_measures(ROOT, NOW)
         self.assertEqual((got["ci_median_green_minutes"], got["pr_only_median_green_minutes"]), (4, 6))
+
+    def test_a_queued_run_without_a_start_time_leaves_both_ci_figures(self) -> None:
+        rows = [raw("completed", "success", 6), raw("queued", None, 0) | {"run_started_at": None}]
+        runs = [project.check_run(r) for r in rows]
+        with mock.patch.object(project, "check_runs", return_value=runs):
+            self.assertEqual(project.ci_measures(ROOT, NOW)["ci_median_green_minutes"], 6)
+            self.assertEqual(project.ci_minutes(ROOT, NOW), {"ci_minutes_7_days": 6})
+
+    def test_a_run_in_progress_that_carries_a_conclusion_has_not_failed(self) -> None:
+        rows = [raw("completed", "success", 6), raw("in_progress", "failure", 9)]
+        got = project.fail_share([project.check_run(r) for r in rows])
+        self.assertEqual(got, {"ci_runs_decided": 1, "ci_fail_share": 0})
 
     def test_no_run_gives_no_figure(self) -> None:
         with mock.patch.object(project, "check_runs", return_value=[]):
