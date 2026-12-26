@@ -475,7 +475,7 @@ class NothingStops(JobCase):
             "open_or_update": mock.Mock(return_value=(9, "url")),
         }
         args = mock.Mock(body_file="")
-        with mock.patch.multiple(SHIP, **fakes), mock.patch.object(SHIP.ship_tests, "run_tests"):
+        with mock.patch.multiple(SHIP, **fakes):
             lines = self.warnings(lambda: SHIP.ship_steps(tree, args))
         self.assertEqual([ln.split(" (")[0] for ln in lines], ["warning: the job record was not written"])
 

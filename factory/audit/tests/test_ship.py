@@ -24,6 +24,35 @@ _spec.loader.exec_module(SHIP)
 
 NAME_STUB = "def contains_private_name(text):\n    return 'SECRETWORD' in text\n"
 GH_SHIM = '#!/bin/sh\nif [ "$1 $2" = "pr view" ] && [ -s "$GH_VIEW" ]; then cat "$GH_VIEW"; exit 0; fi\nexit 1\n'
+# why: every check make ready may start is this script in the scratch repo: it logs its name and fails when told to
+STEP = """import os, sys
+name = os.path.basename(sys.argv[0])
+with open(os.environ["STEPS"], "a") as log:
+    log.write(name + "\\n")
+print({"changed_kind.py": "remote: a.txt reads the plan"}.get(name, ""))
+sys.exit(name == os.environ.get("FAIL"))
+"""
+PLAN_TEST = """import unittest
+from pathlib import Path
+PLAN = Path(".")
+@unittest.skipUnless(PLAN.exists(), "the owner's plan")
+class A(unittest.TestCase):
+    def test_a(self): self.assertTrue("a.txt")
+"""
+SCRATCH = {
+    "factory/audit/check_public_text.py": STEP,
+    "factory/pipeline/snapshot_golden.py": STEP,
+    "factory/ci/changed_kind.py": STEP,
+    "plan.py": STEP,
+    "factory/check.sh": '#!/bin/sh\necho check.sh >> "$STEPS"\n',
+    "factory/agent/capacity.py": "import subprocess, sys\nargs = sys.argv\n"
+    "sys.exit(subprocess.run(args[args.index('--') + 1 :]).returncode)\n",
+    "factory/pipeline/manifest.py": "print('levels-page python3 plan.py\\npanels-plan-lengths python3 plan.py')\n",
+    "factory/ci/unit_folders.csv": "folder,job\npkg/tests,unit-pkg\n",
+    "pkg/tests/test_a.py": PLAN_TEST,
+    "Makefile": "pr-kind:\n\t@echo full: a.txt\n",
+    SHIP.HOPS_PY: f'#!/bin/sh\nexec "{sys.executable}" "$@"\n',
+}
 
 
 def git(cwd: Path, *args: str) -> str:
@@ -173,6 +202,46 @@ class ShipCase(unittest.TestCase):
             SHIP.main(["ready", "--title", "t", "--msg", "m", "--body-file", "b.md"])
         self.assertIn("ruff format rewrote c.py", out.getvalue())
         self.assertEqual(git(self.tree, "show", "HEAD:c.py"), 'x = {"a": 1}')
+
+    def shipped(self, fail: str = "") -> tuple[list[str], bool, str]:
+        # why: (the checks that ran, whether the branch was pushed, stderr); gh pr create fails in the shim, after the push
+        for name, text in SCRATCH.items():
+            (self.tree / name).parent.mkdir(parents=True, exist_ok=True)
+            self.edit(name, text)
+            (self.tree / name).chmod(0o755)
+        git(self.tree, "add", "-A")
+        git(self.tree, "commit", "-qm", "scratch checks")
+        git(self.tree, "push", "-q", "origin", "HEAD:main")
+        self.edit()
+        log = self.main.parent / "steps.txt"
+        env = {"STEPS": str(log), "FAIL": fail, "HART_STEP_TIMINGS_LOG": str(self.main.parent / "rows.tsv")}
+        with unittest.mock.patch.dict(os.environ, env), unittest.mock.patch.object(SHIP, "link_and_init"):
+            code, err = self.ready("--body-file", "b.md")
+        self.assertEqual(code, 1)
+        return (
+            log.read_text().split(),
+            bool(git(self.tree, "ls-remote", "--heads", "origin", "agent/claude/topic")),
+            err,
+        )
+
+    def test_ready_starts_neither_the_unit_tests_nor_the_portal_build(self) -> None:
+        ran, pushed, err = self.shipped()
+        self.assertTrue(pushed, err)
+        self.assertEqual(
+            ["check_public_text.py", "snapshot_golden.py", "changed_kind.py", "plan.py", "plan.py"], ran, err
+        )
+        rows = [r.split("\t")[1:3] for r in (self.main.parent / "rows.tsv").read_text().splitlines()]
+        self.assertEqual(
+            ["start", "commit", "merge", "checks", "tests", "push", "pr"], [n for r, n in rows if r == "ready"]
+        )
+
+    def test_a_failed_text_golden_or_plan_check_stops_the_push(self) -> None:
+        for name in ("check_public_text.py", "snapshot_golden.py", "plan.py"):
+            with self.subTest(name):
+                self.setUp()
+                ran, pushed, err = self.shipped(name)
+                self.assertIn(name, ran)
+                self.assertFalse(pushed, err)
 
     def test_conflict_with_main_names_the_files(self) -> None:
         (self.tree / "b.md").write_text("body\n")

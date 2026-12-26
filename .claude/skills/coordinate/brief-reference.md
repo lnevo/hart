@@ -14,7 +14,7 @@ Test the error paths. Check your whole diff against these five before reporting.
 
 ## Checks
 
-Single tests while iterating, and the pre-ready checks below before `make ready`; CI runs the static checks; `make static` (about 20 s) is an optional local run, and `make ready` runs the public-text check and the tests that name a changed file ([`merging.md`](merging.md), "No failed PRs"). Never a local full `./factory/check.sh`. Take timings from logs, not re-runs. The static checks enforce: no script outside hartlib reads a layout data file (data-readers); plain writing (public-text).
+Single tests while iterating, and the pre-ready checks below before `make ready`; CI runs the static checks; `make static` (about 20 s) is an optional local run, and `make ready` runs the public-text check and the golden compare, no unit tests ([`merging.md`](merging.md), "No failed PRs"). Never a local full `./factory/check.sh`. Take timings from logs, not re-runs. The static checks enforce: no script outside hartlib reads a layout data file (data-readers); plain writing (public-text).
 
 **Remote run budget.** One full `make remote CMD="./factory/check.sh"` per PR; a second only to confirm a fix or to prove a skip change (the same commit twice). No `FULL=1` unless no other run ran every job. Stop a superseded run instead of letting it finish. Put this budget in every brief that may run `make remote`.
 

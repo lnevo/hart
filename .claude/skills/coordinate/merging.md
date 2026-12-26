@@ -59,7 +59,7 @@ A lane ships with one `make ready TITLE=... BODY_FILE=...` (`FILES=` and `MSG=` 
 
 1. commits every changed file, new ones included;
 2. merges `origin/main` when the branch is behind it;
-3. runs the public-text check, the CI jobs of the test files that name a changed file, and the golden compare;
+3. runs the public-text check and the golden compare (no unit tests, no portal build);
 4. for a change that is not docs only: when a changed path feeds a check step that reads a private file (`factory/ci/changed_kind.py --private`; today the AnyRail plan), runs the plan checks on dev (`factory/ship_plan.py`, D1220-9fd5 A);
 5. pushes, and opens or updates the PR. A change that is not docs only opens as a draft until GitHub's `check` passes.
 

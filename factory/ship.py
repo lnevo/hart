@@ -29,7 +29,6 @@ import ship_merge  # noqa: E402
 import ship_names  # noqa: E402
 import ship_plan  # noqa: E402
 import ship_rows  # noqa: E402
-import ship_tests  # noqa: E402
 import ship_tidy  # noqa: E402
 from ship_base import PY, ShipError, gh, git, paths, run, say  # noqa: E402
 
@@ -71,7 +70,6 @@ GOLDEN_GATE = (
     "factory/pipeline/snapshot_golden.py",
     "--base",
 )
-PORTAL = ("env", "CHECK_GUARDS=elsewhere", "CHECK_ONLY=^portal( |$)", "./factory/check.sh")
 MARKERS = re.compile(r"^(<{7}|>{7})( |$)|^\|{7} \S", re.M)
 MIRRORS = ("media", "ops/car-cards", "ops/hart-ops/.venv")
 SUBMODULES = ("external/model-railroad-skills",)
@@ -353,8 +351,6 @@ def gate(repo: Path, base: str, touched: set[str]) -> tuple[str, bool]:
     if not verdict.startswith("github:"):
         say(f"this change feeds a check that reads private files ({verdict})")
         ship_plan.plan_checks(repo, lambda: link_and_init(repo, main_checkout()))
-    if kind.startswith("full"):
-        say(run(repo, *PORTAL, timeout=900)[-400:] or "portal build: passed")
     return kind, True
 
 
@@ -517,8 +513,6 @@ def ship_steps(repo: Path, args: argparse.Namespace) -> None:
             raise ShipError("the branch has no change against origin/main; nothing to ship")
     with step("checks"):
         checks(repo, touched)
-    with step("named-tests"):
-        ship_tests.run_tests(repo, base)
     with step("tests"):
         _, draft = gate(repo, base, touched)
     head = git(repo, "rev-parse", "HEAD")
