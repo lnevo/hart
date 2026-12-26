@@ -33,6 +33,15 @@ clear-ready:  ## The checks of make clear-self without the waiter, for the fallb
 clear-session:  ## Fallback for a stuck session, run from another session: make clear-session NAME=<tab title> [DRY=1] types /clear and Return into that idle, ready session's iTerm2 tab and waits for its cleared line and recap, then types /rename <tab title> and a one-line continue prompt; DRY=1 runs every check and types nothing
 	@$(PY) factory/agent/clear_session.py clear --name "$$NAME" --dry="$$DRY"
 
+decided:  ## Record a decision the owner made in chat, on this machine only, never published: make decided PROJECT=<slug> Q="..." D="..."
+	@$(PY) factory/agent/decisions_pick.py --project "$$PROJECT" --question "$$Q" --decision "$$D"
+
+decisions:  ## Search every recorded decision and the standing rulings, no date limit: make decisions FIND=<word>
+	@$(PY) factory/agent/decisions.py find --word "$$FIND"
+
+decisions-waiting:  ## The owner questions that still wait, with their options (the Superintendent brings them in batches)
+	@$(PY) factory/agent/decisions.py waiting
+
 ask:  ## Ask the owner a decision (the session the owner talks to asks it; the portal lists it and the GM tray at /admin/#decisions shows its card): make ask PROJECT=<slug or unowned> Q="..." OPTIONS="recommended|other" [LANE=<id> SESSION=<tab title> WHY="why A" CONTEXT="..." | CONTEXT_FILE=<file> (1500 characters) BLOCKS="what waits" LINKS="pr:N|project:slug|https://..." CONFIDENCE=high|medium|low|<percent> MOCKUP=<claude.ai artifact link>]; the card fields pass a filter for personal info, addresses, paths and keys; no context: a warning, and the owner may ask for more info
 	@$(PY) factory/agent/decisions_ask.py ask --project "$$PROJECT" --question "$$Q" --options "$$OPTIONS" --lane "$$LANE" --session "$$SESSION" --why "$$WHY" --context "$$CONTEXT" --context-file "$$CONTEXT_FILE" --blocks "$$BLOCKS" --links "$$LINKS" --confidence "$$CONFIDENCE" --mockup "$$MOCKUP"
 

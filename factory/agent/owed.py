@@ -19,7 +19,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 HEAD = "Owed after merge (owed.py done ID when finished):"
-INBOX_HEAD = "Waiting on the owner ({n}; recommended option first):"
+INBOX_HEAD = "Owner tickets waiting ({n}):"
 CAP = 12  # why: the start-up text is read in a ~2 KB preview
 TEXT_MAX = 110
 NO_STEP = re.compile(r"^(?:none|n/?a|nothing|no|-+)[.!]?$", re.IGNORECASE)
@@ -126,19 +126,8 @@ def owed_lines(now: datetime, path: Path | None = None) -> list[str]:
     return out
 
 
-def inbox_lines(items: list[dict[str, Any]], tickets: list[dict[str, Any]], now: datetime) -> list[str]:
+def inbox_lines(tickets: list[dict[str, Any]], now: datetime) -> list[str]:
     rows: list[tuple[str, str]] = []
-    for q in items:
-        opts = q.get("options") or []
-        rec = f" -> recommend: {clip(str(opts[0]))}" if opts else ""
-        where = " ".join(x for x in (q.get("project"), q.get("lane")) if x)
-        rows.append(
-            (
-                str(q.get("at", "")),
-                f"{q.get('id')} ({age(str(q.get('at')), now)}, {where or 'no project'}): "
-                f"{clip(str(q.get('text', '')))}{rec}",
-            )
-        )
     for t in tickets:
         at = str(t.get("sent") or t.get("at") or "")
         rows.append((at, f"ticket {t.get('id')} ({age(at, now)}): {clip(str(t.get('text', '')))}"))
@@ -158,17 +147,14 @@ def fresh_tickets(
     return [t for t in tickets if str(t.get("at") or t.get("sent") or "") >= since and str(t.get("id")) not in closed]
 
 
-def owner_items(now: datetime) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+def owner_items(now: datetime) -> list[dict[str, Any]]:
     try:
         hartlib.root.use("factory/agent")
         import decisions  # noqa: PLC0415
         import decisions_side  # noqa: PLC0415
 
-        return (
-            [dict(q) for q in decisions.recent_questions(now)],
-            fresh_tickets(
-                decisions.read_jsonl(decisions.side_file("tickets.jsonl")), now, decisions_side.closed_ticket_ids()
-            ),
+        return fresh_tickets(
+            decisions.read_jsonl(decisions.side_file("tickets.jsonl")), now, decisions_side.closed_ticket_ids()
         )
     except (
         ImportError,
@@ -178,14 +164,13 @@ def owner_items(now: datetime) -> tuple[list[dict[str, Any]], list[dict[str, Any
         ValueError,
         AttributeError,
     ):  # why: the bulletin must never break start-up
-        return [], []
+        return []
 
 
 def bulletin_lines(now: datetime | None = None) -> list[str]:
     when = now or datetime.now().astimezone()
     try:
-        questions, tickets = owner_items(when)
-        return owed_lines(when) + inbox_lines(questions, tickets, when)
+        return owed_lines(when) + inbox_lines(owner_items(when), when)
     except (OSError, KeyError, TypeError, ValueError, AttributeError):  # why: same
         return []
 
