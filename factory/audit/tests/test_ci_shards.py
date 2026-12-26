@@ -91,15 +91,19 @@ class AssignTest(unittest.TestCase):
 
     def test_weights_takes_the_middle_of_three_green_runs_and_names_them(self) -> None:
         runs = {"9": [{"a": 10, "b": 3}], "8": [], "7": [{"a": 30}], "6": [{"a": 20}]}
-        with mock.patch.object(shards, "gh", return_value="9 8 7 6"), mock.patch.object(shards, "shard_times", runs.get):
+        with (
+            mock.patch.object(shards, "gh", return_value="9 8 7 6"),
+            mock.patch.object(shards, "shard_times", runs.get),
+        ):
             head, *rows = shards.newest_weights().splitlines()
         self.assertIn("`factory/ci/shards.py weights` from runs 9, 7, 6:", head)
         self.assertEqual(["a\t20"], rows)
 
     def test_the_stale_line_warns_past_the_limit_and_never_fails(self) -> None:
         for times, said in (([{"new": 59, "a": 900, "quick": 3}], False), ([{"new": 30}, {"other": 30}], True)):
-            with mock.patch.object(shards, "shard_times", return_value=times), mock.patch.object(
-                shards, "read_weights", return_value={"a": 900}
+            with (
+                mock.patch.object(shards, "shard_times", return_value=times),
+                mock.patch.object(shards, "read_weights", return_value={"a": 900}),
             ):
                 self.assertEqual(said, shards.stale_line("1").startswith("::warning::"))
         out = io.StringIO()
