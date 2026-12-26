@@ -135,6 +135,7 @@ class Store(JobCase):
         good = json.loads((self.jobs / "good.json").read_text())
         cases = {"cut": "{", "list": "[]", "stranger": "{}", "bytes": "\udcff", "pr": json.dumps(good | {"id": "pr", "pr": "x"}),
                  "time": json.dumps(good | {"id": "time", "due": "soon"}), "deep": "[" * 100_000,
+                 "early": json.dumps(good | {"id": "early", "due": "0001-01-01T00:00:00+23:00"}),
                  "why": json.dumps(good | {"id": "why", "blocked_on": {"why": "x"}})}  # fmt: skip
         for name, text in cases.items():
             (self.jobs / f"{name}.json").write_text(text, errors="surrogateescape")
@@ -144,7 +145,8 @@ class Store(JobCase):
         self.assertEqual([b.split(":")[0] for b in bad], sorted(f"{n}.json" for n in cases))
         jr.start("cut")
         self.assertEqual((self.jobs / "cut.bad").read_text(), "{")
-        self.assertEqual(self.warnings(lambda: jr.start("deep")), [])
+        for name in ("deep", "early"):
+            self.assertEqual(self.warnings(lambda n=name: jr.start(n)), [])
         self.assertIn("cut", [j["id"] for j in jr.read_all()[0]])
 
     def test_a_lock_that_never_frees_is_one_warning(self) -> None:
@@ -254,6 +256,22 @@ class Life(JobCase):
         jr.start("agent/claude/other", LANE)
         self.ready(tree, 9, "Lane: W3a of rerail")
         self.assertEqual(self.states(), {"rerail--w3a.pr9": ("review", 9), "rerail--w3a": ("running", 0)})
+
+    def test_a_late_ready_of_a_merged_pr_leaves_the_lanes_next_job_alone(self) -> None:
+        tree = self.tree(self.repo(), "topic", "agent/claude/topic")
+        self.ready(tree, 9, "Lane: W3a of rerail")
+        self.merge("rerail--w3a")
+        jr.start("agent/claude/other", LANE)
+        before = jr.read_all()
+        self.ready(tree, 9, "Lane: W3a of rerail")
+        self.assertEqual(jr.read_all(), before)
+
+    def test_ready_deletes_no_record_of_another_lane(self) -> None:
+        tree = self.tree(self.repo(), "topic", "agent/claude/topic")
+        jr.start("topic", ("p", "x"))
+        jr.start("", ("p", "y"))
+        self.ready(tree, 9, "Lane: y of p")
+        self.assertEqual(self.states(), {"p--x": ("running", 0), "p--y": ("review", 9)})
 
     def test_a_removed_worktree_ends_no_job_that_has_a_pr_by_now(self) -> None:
         jr.start("agent/claude/topic", LANE)
