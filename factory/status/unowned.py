@@ -241,7 +241,8 @@ def pr_pages(
     # why: lane F13: an open PR's Lane line naming a page only that PR adds files its lanes there, not under Unowned
     out: dict[str, str] = {}
     for pr in prs:
-        named = lane_of(dict(pr)) if pr.get("state") == "OPEN" else None
+        ours = pr.get("state") == "OPEN" and not pr.get("isCrossRepository")  # why: a fork's PR puts no project here
+        named = lane_of(dict(pr)) if ours else None
         slug = named[0] if named else ""
         if not slug or slug == ID or slug in known or slug in out:
             continue

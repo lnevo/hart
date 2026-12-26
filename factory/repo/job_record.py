@@ -157,7 +157,9 @@ def read(path: Path) -> Job:
         raise ValueError(f"not a job record: bad {', '.join(wrong)}")
     if job.get("blocked_on") and job["blocked_on"].get("kind") not in BLOCKS:
         raise ValueError("not a job record: bad blocked_on")
-    for key in ("started", "due", "updated"):
+    if job.get("kind", "") not in PR_OPEN_TO_MERGE_MINUTES or type(job.get("who", {}).get("session", "")) is not str:
+        raise ValueError("not a job record: bad kind or session")
+    for key in ("started", "due", "updated", *(["ended"] if job.get("ended") else [])):
         local(job.get(key, ""))
     return BLANK | job
 
@@ -322,6 +324,12 @@ def finish(job: Job, state: str, when: datetime) -> Job:
     return job | {"state": state, "ended": when.isoformat(), "blocked_on": {}}
 
 
+def names_other(pr: Job, job: Job) -> bool:
+    """The PR's Lane line names another lane than the job's, so the branch does not make it the job's."""
+    lane = tuple(x.lower() for x in lane_of(pr.get("body") or ""))
+    return all(lane) and all(lane_key(job)) and lane != lane_key(job)
+
+
 def pr_of(job: Job, prs: list[Job], held: Collection[int]) -> Job | None:
     """The job's PR by its number. A job without one takes a PR opened after its start that no record holds: that of
     its branch, or of its lane while it has no branch."""
@@ -332,7 +340,7 @@ def pr_of(job: Job, prs: list[Job], held: Collection[int]) -> Job | None:
         if p["number"] in held or not p.get("createdAt") or local(p["createdAt"]) < local(job["started"]):
             return False
         if job["branch"]:
-            return link(p["headRefName"]) == link(job["branch"])
+            return link(p["headRefName"]) == link(job["branch"]) and not names_other(p, job)
         lane = tuple(x.lower() for x in lane_of(p.get("body") or ""))
         return all(lane) and lane == lane_key(job)
 

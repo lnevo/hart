@@ -64,17 +64,23 @@ def fork(pr: Pr) -> bool:
     return bool(pr.get("isCrossRepository"))
 
 
+def in_time(pr: Pr, job: Job) -> bool:
+    # why: a branch name is used again
+    made = local(pr["createdAt"])
+    return local(job["started"]) <= made and (not job["ended"] or made <= local(job["ended"]))
+
+
 def grouped(rows: list[Job], prs: list[Pr], known: Collection[str]) -> dict[Key, Group]:
     """The jobs and PRs of each lane, by project and lane whatever the capitals; one that names no lane, by its branch."""
     out: dict[Key, Group] = {}
     holder: dict[int, Key] = {}
-    on_branch: dict[str, tuple[Key, datetime]] = {}
+    on_branch: dict[str, list[tuple[Key, Job]]] = {}
     named = {p["number"]: None if fork(p) else lane_of({**p, "state": "OPEN"}) for p in prs}
-    known = {*known, *(j["project"] for j in rows if j["project"])}
+    spelled = {p.casefold(): p for p in [*(j["project"] for j in rows if j["project"]), *known]}
 
     def key_of(named_lane: Key, loose: str) -> tuple[Key, str]:
-        project, lane = named_lane
-        if project in known and lane and not close_rules.event_lane(lane):
+        project, lane = spelled.get(named_lane[0].casefold(), ""), named_lane[1]
+        if project and lane and not close_rules.event_lane(lane):
             return (project, lane.casefold()), lane
         return (unowned.ID, loose), ""
 
@@ -84,19 +90,19 @@ def grouped(rows: list[Job], prs: list[Pr], known: Collection[str]) -> dict[Key,
         out.setdefault(key, Group(name)).jobs.append(job)
         if job["pr"]:
             holder[job["pr"]] = key
-        on_branch[link(job["branch"])] = key, local(job["started"])
+        on_branch.setdefault(link(job["branch"]), []).insert(0, (key, job))
     for pr in sorted(prs, key=lambda p: (p["state"] == "CLOSED", int(p["number"]))):
         number, branch = pr["number"], str(pr.get("headRefName") or "")
         if branch.startswith(close_rules.DEPENDABOT_BRANCH):
             continue
         loose = f"#{number}" if fork(pr) or not branch else link(branch)
         key, name = key_of(named[number] or ("", ""), loose)
-        if key[0] == unowned.ID and not fork(pr) and loose in on_branch:
-            place, since = on_branch[loose]
-            key = place if local(pr["createdAt"]) >= since else key  # why: a branch name is used again
-        key = holder.get(number, key)
         if pr["state"] == "CLOSED" and key not in out:
             key, name = (unowned.ID, loose), ""  # why: a closed PR alone does not start a page row
+        if key[0] == unowned.ID and not fork(pr) and loose in on_branch:
+            its = (k for k, j in on_branch[loose] if in_time(pr, j) and not job_record.names_other(pr, j))
+            key = next(its, (unowned.ID, f"#{number}"))
+        key = holder.get(number, key)
         out.setdefault(key, Group(name)).prs.append(pr)
     return out
 
@@ -117,7 +123,9 @@ def fill(ln: Lane, group: Group, jobs: Jobs, now: datetime) -> bool:
         ln.status, ln.blocker = "blocked", job["blocked_on"].get("why") or job["blocked_on"]["kind"]
     elif in_review or job:
         ln.status = "review" if in_review else "running"
-        ln.blocker = condition(job, jobs.live, jobs.places, now) if job else ""
+        # why: the lane's open PR may be on another branch, and one live job of several keeps the lane alive
+        found = [condition(j | {"pr": j["pr"] or int(in_review)}, jobs.live, jobs.places, now) for j in still]
+        ln.blocker = "" if "" in found or not found else found[-1]
     else:
         ln.status = "merged" if "merged" in {str(x["state"]).lower() for x in group.jobs + group.prs} else "done"
     if job:
@@ -156,7 +164,11 @@ def build_projects(
 ) -> list[Project]:
     prs = read_prs or []
     since = now - timedelta(days=DAYS)
-    rows = [j for j in job_record.with_prs(jobs.rows, prs) if j["state"] in OPEN or local(j["updated"]) >= since]
+    rows = [
+        j
+        for j in job_record.with_prs(jobs.rows, prs)
+        if j["state"] in OPEN or any(local(t) >= since for t in (j["updated"], j["ended"]) if t)
+    ]
     builder = RecordBuilder(evs, [p for p in prs if not fork(p)], pages, archived, coordinators)
     groups = grouped(rows, prs, {*pages, *archived})
     for (pid, _), group in groups.items():

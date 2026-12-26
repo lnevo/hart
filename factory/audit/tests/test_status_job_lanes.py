@@ -44,6 +44,21 @@ Lead: Chief Engineer, since 2026-12-26 06:00
 | W2 | Checks. | Queued |
 """
 
+# why: the pages, the bell and Next up read these names from work.json, summary.json and up_next
+KEYS = [
+    set(names.split())
+    for names in (
+        "blocks built decisions deploys eta_grace events github lands_stopped last_deploy main merged merged_today"
+        " open_prs project_samples projects proposed samples schema sessions unowned up_next",
+        "claims coordinator day ended eta eta_at goal id lanes lead_context lead_context_at merged_span page page_done"
+        " questions samples_span started status timeline title unstarted waits wave",
+        "blocker branch carried eta eta_at eta_cleared id prio prs started status text updated waits what",
+        "eta eta_at lane pr prio project state title url",
+        "attention built cards decisions github handling main next_eta projects schema totals waiting",
+        "blocked finished goal id lanes merged_today page review running status_text title total",
+    )
+]
+
 
 def setUpModule() -> None:
     # why: ETAs are the build machine's local time (the Mac), and the CI runner is on UTC
@@ -161,6 +176,59 @@ class FromRecords(unittest.TestCase):
         self.assertEqual([j["id"] for j in got.rows], ["good"])
         self.assertIn("bad.json", err.getvalue())
 
+    def test_a_lane_with_an_open_pr_and_no_session_has_no_lander(self) -> None:
+        mine = [job("a", "W3")]
+        for prs in ([pr(5, lane="W3")], [pr(5, lane="W3", createdAt=at(8))]):
+            ln = lanes(built(mine, prs, live=()))["W3"]
+            self.assertEqual((ln["status"], ln["blocker"]), ("review", "no lander"))
+
+    def test_a_lane_is_alive_when_any_of_its_open_jobs_is(self) -> None:
+        dead = {"who": {"session": "gone"}}
+        first, retry = job("a", "W3", pr=5, state="review"), job("b", "W3", started=at(10))
+        for jobs, want in (([first, retry | dead], ""), ([first | dead, retry], ""), ([first | dead, retry | dead], "no lander")):  # fmt: skip
+            with self.subTest(want=want):
+                self.assertEqual(lanes(built(jobs, [pr(5)]))["W3"]["blocker"], want)
+
+    def test_old_work_shows_only_when_it_ended_in_the_window(self) -> None:
+        old = (NOW - timedelta(days=work.DAYS + 1)).isoformat()
+        mine = job("a", "W3", pr=5, state="review", started=old, updated=old)
+        got = lanes(built([mine], [pr(5, "MERGED", createdAt=old)]))
+        self.assertEqual((got["W3"]["status"], got["W3"]["prs"]), ("merged", [5]))
+        self.assertEqual(lanes(built([mine | {"state": "merged", "ended": old}]))["W3"]["status"], "queued")
+
+
+class WhosePr(unittest.TestCase):
+    def test_a_job_keeps_its_own_pr_by_number(self) -> None:
+        got = lanes(built([job("a", "W3", pr=5, state="review")], [pr(5, createdAt=at(8))]))
+        self.assertEqual((got["W3"]["status"], got["W3"]["prs"]), ("review", [5]))
+        self.assertNotIn("unowned", {p["id"] for p in built([job("a", "W3", pr=5)], [pr(5)])["projects"]})
+
+    def test_a_pr_that_names_another_lane_is_not_the_branchs(self) -> None:
+        for lane in ("W2", "w2", "W2 of nowhere"):
+            with self.subTest(lane=lane):
+                body = f"Lane: {lane}" if " of " in lane else f"Lane: {lane} of rerail"
+                got = lanes(built([job("a", "W3")], [pr(5, "CLOSED", headRefName="a", body=body)]))
+                self.assertEqual((got["W3"]["status"], got["W3"]["prs"]), ("running", []))
+
+    def test_a_branch_gives_a_job_only_the_prs_of_its_time(self) -> None:
+        ended = {"state": "merged", "pr": 5, "started": at(6), "ended": at(7)}
+        for mine, made in ((job("a", "W3", **ended), at(10)), (job("a", "W3"), at(8))):
+            with self.subTest(made=made):
+                data = built([mine], [pr(6, headRefName="a", createdAt=made)])
+                self.assertNotIn(6, lanes(data)["W3"]["prs"])
+                self.assertEqual(lanes(data, "unowned")["U-6"]["prs"], [6])
+        both = [job("a", "W3", **ended), job("b", "W2", branch="a")]
+        self.assertEqual(lanes(built(both, [pr(4, headRefName="a", createdAt=at(6, 30))]))["W3"]["prs"], [4, 5])
+
+    def test_an_old_pr_and_a_new_job_on_its_branch_are_two_rows_in_other(self) -> None:
+        got = lanes(built([job("a")], [pr(6, headRefName="a", createdAt=at(7))]), "unowned")
+        self.assertEqual({k: (v["status"], v["eta"], v["prs"]) for k, v in got.items()}, {"U-a": ("running", "12:30", []), "U-6": ("review", "", [6])})  # fmt: skip
+
+    def test_a_project_name_with_and_without_a_capital_is_one_project(self) -> None:
+        data = built([job("a", "W3", project="Rerail")], [pr(5, lane="W3")])
+        self.assertEqual([p["id"] for p in data["projects"]], ["rerail"])
+        self.assertEqual(lanes(data)["W3"]["prs"], [5])
+
 
 class FromGithub(unittest.TestCase):
     def test_a_pr_with_no_record_shows_in_its_lane_or_in_other(self) -> None:
@@ -212,6 +280,10 @@ class Shape(unittest.TestCase):
         line = summary.build(data, None, NOW)["projects"][0]
         self.assertEqual((line["finished"], line["total"]), (1, 4))
 
+    def test_an_old_event_adds_no_lane(self) -> None:
+        note = {"kind": "lane", "project": "rerail", "lane": "W5", "branch": "x", "at": at(9), "status": "running"}
+        self.assertNotIn("W5", lanes(built([job("a", "W3")], evs=[note])))
+
     def test_the_lead_line_and_a_takeover_are_as_before(self) -> None:
         took = {"kind": "coordinator", "project": "rerail", "name": "hart-1", "at": at(11)}
         for evs, lead in (([], "Chief Engineer, since 2026-12-26 06:00"), ([took], "hart-1, since ")):
@@ -228,6 +300,7 @@ class Shape(unittest.TestCase):
             return [set(r) for r in rows]
 
         self.assertEqual(keys(new), keys(old))
+        self.assertEqual(keys(new), KEYS)
 
 
 if __name__ == "__main__":

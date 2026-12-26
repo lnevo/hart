@@ -136,7 +136,10 @@ class Store(JobCase):
         cases = {"cut": "{", "list": "[]", "stranger": "{}", "bytes": "\udcff", "pr": json.dumps(good | {"id": "pr", "pr": "x"}),
                  "time": json.dumps(good | {"id": "time", "due": "soon"}), "deep": "[" * 100_000,
                  "early": json.dumps(good | {"id": "early", "due": "0001-01-01T00:00:00+23:00"}),
-                 "why": json.dumps(good | {"id": "why", "blocked_on": {"why": "x"}})}  # fmt: skip
+                 "why": json.dumps(good | {"id": "why", "blocked_on": {"why": "x"}}),
+                 "kind": json.dumps(good | {"id": "kind", "kind": "other"}),
+                 "who": json.dumps(good | {"id": "who", "who": {"session": ["s-1"]}}),
+                 "end": json.dumps(good | {"id": "end", "state": "ended", "ended": "soon"})}  # fmt: skip
         for name, text in cases.items():
             (self.jobs / f"{name}.json").write_text(text, errors="surrogateescape")
         os.mkfifo(self.jobs / "pipe.json")
@@ -148,6 +151,16 @@ class Store(JobCase):
         for name in ("deep", "early"):
             self.assertEqual(self.warnings(lambda n=name: jr.start(n)), [])
         self.assertIn("cut", [j["id"] for j in jr.read_all()[0]])
+
+    def test_a_bad_record_does_not_keep_github_from_ending_the_others(self) -> None:
+        jr.start("agent/claude/good")
+        late = (jr.now() + timedelta(hours=1)).isoformat()
+        bad = self.one() | {"id": "z", "branch": "agent/claude/z", "kind": "other"}
+        (self.jobs / "z.json").write_text(json.dumps(bad))
+        facts = {"state": "MERGED", "body": "", "createdAt": late, "mergedAt": late}
+        prs = [facts | {"number": n, "headRefName": f"agent/claude/{b}"} for n, b in ((5, "good"), (6, "z"))]
+        self.assertEqual(self.warnings(lambda: jr.from_github(prs)), [])
+        self.assertEqual(jr.read(self.jobs / "good.json")["state"], "merged")
 
     def test_a_lock_that_never_frees_is_one_warning(self) -> None:
         self.jobs.mkdir(parents=True)
@@ -234,6 +247,22 @@ class Life(JobCase):
         self.put("second", self.one() | {"id": "second", "lane": "W3a", "branch": "agent/claude/topic"})
         self.ready(tree, body="Lane: W3a of rerail")
         self.assertEqual(self.one()["pr"], 9)
+
+    def test_a_project_typed_with_and_without_a_capital_is_one_job_at_ready(self) -> None:
+        tree = self.tree(self.repo(), "topic", "agent/claude/topic")
+        jr.start("", ("Rerail", "W3a"))
+        self.put("second", self.one() | {"id": "second", "project": "rerail", "branch": "agent/claude/topic"})
+        self.ready(tree, body="Lane: W3a of rerail")
+        self.assertEqual(self.one()["pr"], 9)
+
+    def test_a_pr_that_names_another_lane_does_not_end_the_job_of_its_branch(self) -> None:
+        jr.start("agent/claude/topic", LANE)
+        late = (jr.now() + timedelta(hours=1)).isoformat()
+        facts = {"number": 5, "state": "CLOSED", "headRefName": "agent/claude/topic", "createdAt": late}
+        jr.from_github([facts | {"body": "Lane: W2 of rerail"}])
+        self.assertEqual((self.one()["state"], self.one()["pr"]), ("running", 0))
+        jr.from_github([facts | {"body": "Lane: w3A of Rerail"}])
+        self.assertEqual((self.one()["state"], self.one()["pr"]), ("closed", 5))
 
     def test_a_second_pr_of_a_lane_gets_its_own_record(self) -> None:
         tree = self.tree(self.repo(), "topic", "agent/claude/topic")
