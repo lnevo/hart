@@ -14,7 +14,7 @@ Test the error paths. Check your whole diff against these five before reporting.
 
 ## Checks
 
-Single tests while iterating, and the pre-ready checks below before `make ready`; CI runs the static checks; `make static` (about 20 s) is an optional local run, and `make ready` runs the public-text check and the tests that name a changed file ([`merging.md`](merging.md), "No failed PRs"). Never a local full `./factory/check.sh`. Take timings from logs, not re-runs. The static checks enforce: no script outside hartlib reads a layout data file (data-readers); plain writing (public-text).
+Single tests while iterating, and the pre-ready checks below before `make ready`; CI runs the static checks; `make static` (about 20 s) is an optional local run, and `make ready` runs the private host values test, the public-text check and the golden compare, no other unit tests unless the change feeds the plan checks ([`merging.md`](merging.md), "No failed PRs"). Never a local full `./factory/check.sh`. Take timings from logs, not re-runs. The static checks enforce: no script outside hartlib reads a layout data file (data-readers); plain writing (public-text).
 
 **Remote run budget.** One full `make remote CMD="./factory/check.sh"` per PR; a second only to confirm a fix or to prove a skip change (the same commit twice). No `FULL=1` unless no other run ran every job. Stop a superseded run instead of letting it finish. Put this budget in every brief that may run `make remote`.
 
@@ -62,7 +62,7 @@ After `make ready` opens the PR, run `/code-review medium` (high for the code `/
 - A `checks.toml` `quiet_inputs` list keeps the order `test_manifest_scans` expects.
 - The Windows box's venv does not follow `requirements.txt` by itself; a new package is installed there by hand.
 - A worktree-isolated subagent gets no submodules, so a change that needs `external/model-railroad-skills` is made in the lead's own `make wt` worktree (run `make wt-submodules` there first), or the brief must not need the plugin.
-- A cleanup or fix lane checks its changed files against the grade habits in `tools/AGENTS.md` before `make ready`. Report cards are not scored (D1224-86e7).
+- A cleanup or fix lane checks its changed files against the grade habits in `tools/AGENTS.md` before `make ready`. The nightly script scores the report cards (`factory/agent/report_cards_nightly.py`); nothing is gated on them.
 - Run a test that reads the private AnyRail plan once with `ANYRAIL_PLAN` set to a missing path before the push; it must skip, not fail.
 - Review agents report to the lead that launched them, not to `main`.
 - When a hook or harness check refuses a command, stop and report it; never wrap it in a script.

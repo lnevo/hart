@@ -453,6 +453,11 @@ class DocsUnitTests(unittest.TestCase):
         run = {stamp for stamp, *_ in docs_unit_tests.tests()}
         self.assertEqual(set(), readers - run - set(docs_unit_tests.LEFT_OUT))
 
+    def test_the_tests_that_read_a_subagent_file_run_on_the_docs_path(self) -> None:
+        run = {t.stamp.removeprefix("unit-guards "): t.k for t in docs_unit_tests.tests()}
+        want = {"test_workflows": "Lane.", "test_progress_stop": "Reason.", "test_guards_run_hook": "EveryHookUsesIt."}
+        self.assertEqual(want, {name: run.get(name) for name in want})
+
     def test_every_claude_file_is_code_or_an_agent_doc(self) -> None:
         # the unit suites declare .claude/ code whole (unit_decls.CLAUDE_CODE in CODE) and the agent docs only where
         # read: each tracked file under .claude/ is in exactly one, and the agent docs are what changed_kind calls docs
