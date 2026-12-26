@@ -46,51 +46,12 @@ class Scope(Repo):
         self.assertTrue(any("R1: scope glob www/** matches no tracked file" in p for p in found), found)
 
 
-class Dormant(Repo):
-    def found(self, *rows: str) -> list[str]:
-        self.write(CR.REGISTRY, "".join(rows))
-        return self.problems()
-
-    def judged(self, extra: str) -> str:
-        return ruling("R1", '"session"', enforcer='"judgment"', extra='why = "w"\n' + extra)
-
-    def setUp(self) -> None:
-        super().setUp()
-        self.write(CR.REGISTRY, self.judged(""))
-        git(self.root, "add", ".")
-        git(self.root, "commit", "-q", "-m", "judged")
-        self.base = git(self.root, "rev-parse", "HEAD")
-
-    def test_a_dormant_row_with_an_enforcer_passes(self) -> None:
-        self.assertEqual(self.found(ruling("R2", '"session"', extra='state = "dormant"\n'), self.judged("")), [])
-
-    def test_a_dormant_judgment_row_without_carried_by_is_refused(self) -> None:
-        found = self.found(self.judged('state = "dormant"\n'))
-        self.assertTrue(
-            any("R1: dormant needs an enforcer that stops the act or a carried_by file" in p for p in found)
-        )
-
-    def test_carried_by_a_file_that_names_the_id_passes(self) -> None:
-        self.write("docs/skill.md", "The steps carry R1.\n")
-        self.assertEqual(self.found(self.judged('state = "dormant"\ncarried_by = ["docs/skill.md"]\n')), [])
-
-    def test_carried_by_must_name_the_id_and_exist(self) -> None:
-        self.write("docs/skill.md", "The steps carry R12.\n")
-        found = self.found(self.judged('state = "dormant"\ncarried_by = ["docs/skill.md", "docs/gone.md"]\n'))
-        self.assertIn("R1: carried_by docs/skill.md does not name R1", found)
-        self.assertIn("R1: carried_by docs/gone.md is no file", found)
-        found = self.found(self.judged('state = "dormant"\ncarried_by = "docs/skill.md"\n'))
-        self.assertIn("R1: carried_by is a list of repo paths", found)
-
-    def test_a_dormant_row_that_loses_its_enforcer_fails(self) -> None:
-        found = self.found(
-            self.judged(""), ruling("R2", '"session"', enforcer='"check:gone"', extra='state = "dormant"\n')
-        )
-        self.assertTrue(any("R2: no step gone" in p for p in found), found)
-
-    def test_state_is_dormant_or_left_out(self) -> None:
-        found = self.found(self.judged('state = "asleep"\n'))
-        self.assertIn('R1: state is "dormant" or left out', found)
+class Keys(Repo):
+    def test_a_key_no_row_uses_is_refused(self) -> None:
+        for key, value in (("state", '"dormant"'), ("carried_by", '["docs/page.md"]'), ("superseded_by", '"R1"')):
+            with self.subTest(key=key):
+                self.write(CR.REGISTRY, ruling("R1", '"session"', extra=f"{key} = {value}\n"))
+                self.assertEqual(self.problems(), [f"R1: unknown key {key}"])
 
 
 class Submodules(Repo):
@@ -105,8 +66,6 @@ class Submodules(Repo):
             with self.subTest(glob=glob):
                 self.assertEqual(["external/sub"], where.hits(glob))
         self.assertEqual([], where.hits("external/other/**"))
-        self.assertTrue(where.known("external/sub/lcos/a.c"))
-        self.assertFalse(where.known("external/subway"))
 
 
 class ScopeDrift(Repo):

@@ -11,7 +11,7 @@
 # wiki/platform.md), enforcer (a list of
 # "hook:<file>:<rule>", "check:<checks.toml step>", "test:<path>::<class or test>[::<test>]", "tool:<path>", or
 # "judgment" with `why`; keep only what stops the act, at most two tests), motive (a PR, an incident or "owner"), and
-# optionally adr, gap, superseded_by, state = "dormant" and carried_by. Ids are never renumbered or reused.
+# optionally adr and gap. Ids are never renumbered or reused.
 # A row leaves only by moving to the end of archive/rulings-withdrawn.toml, as a [[withdrawn]] row with the date and where
 # it went; that file is also the list of used ids (check_rulings.py checks both files and that each enforcer names a real
 # file or rule).
