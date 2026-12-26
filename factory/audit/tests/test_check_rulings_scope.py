@@ -66,6 +66,7 @@ class Submodules(Repo):
             with self.subTest(glob=glob):
                 self.assertEqual(["external/sub"], where.hits(glob))
         self.assertEqual([], where.hits("external/other/**"))
+        self.assertEqual([], where.hits("external/su"))
 
 
 class ScopeDrift(Repo):

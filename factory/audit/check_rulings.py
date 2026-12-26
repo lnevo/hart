@@ -14,9 +14,10 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/audit", "factory/pipeline")
-from ratchet_base import BaseError, resolve, texts  # noqa: E402
+hartlib.root.use("factory/audit", "factory/pipeline", "factory/agent")
+from ratchet_base import BaseError, resolve  # noqa: E402
 from portal_inputs import ChangedFilesError, git_paths  # noqa: E402
+import git_cmd  # noqa: E402
 import manifest_base  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -39,34 +40,46 @@ class RulingsError(Exception):
     pass
 
 
-def parse(text: str, where: str, *tables: str) -> list[list[dict]]:
+def parse(data: bytes, where: str, *tables: str) -> list[list[dict]]:
     try:
-        data = tomllib.loads(text)
-    except tomllib.TOMLDecodeError as err:
-        raise RulingsError(f"{where}: {err}") from err
-    extra = set(data) - set(tables)
+        found = tomllib.loads(data.decode("utf-8"))
+    except (UnicodeDecodeError, tomllib.TOMLDecodeError) as err:
+        raise RulingsError(f"cannot read {where}: {err}") from err
+    extra = set(found) - set(tables)
     if extra:
         raise RulingsError(f"{where}: unknown tables {sorted(extra)}; it holds {', '.join(tables)}")
-    return [list(data.get(name, [])) for name in tables]
+    if not found.get(tables[0]):
+        raise RulingsError(f"{where}: no [[{tables[0]}]] row")
+    return [list(found.get(name, [])) for name in tables]
 
 
-def archived(root: Path) -> list[dict]:
+def current(root: Path, rel: str) -> bytes:
     try:
-        text = (root / ARCHIVE).read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError) as err:
-        raise RulingsError(f"cannot read {ARCHIVE}: {err}") from err
-    return parse(text, ARCHIVE, "withdrawn")[0]
+        return (root / rel).read_bytes()
+    except OSError as err:
+        raise RulingsError(f"cannot read {rel}: {err}") from err
 
 
-def committed(root: Path, base: str) -> tuple[str | None, list[dict], list[dict]]:
+def committed(root: Path, base: str, rel: str) -> bytes | None:
+    # why: only a path the base's tree does not list is absent; one that is listed and cannot be read stops the check
     try:
-        old = texts(root, base, [REGISTRY, ARCHIVE])
-    except BaseError as err:
-        raise RulingsError(str(err)) from err
-    at = base[:12]
+        listed = git_paths(root, "ls-tree", base, "--", rel)
+    except ChangedFilesError as err:
+        raise RulingsError(f"cannot list {rel} at {base[:12]}: {err}") from err
+    if not listed:
+        return None
+    data: bytes = git_cmd.git("cat-file", "blob", f"{base}:{rel}", cwd=root, error=RulingsError, binary=True)
+    return data
+
+
+def before(root: Path, base: str) -> tuple[bytes | None, list[dict], list[dict]]:
+    registry, archive = committed(root, base, REGISTRY), committed(root, base, ARCHIVE)
+    at = f"at {base[:12]}"
     # why: a base from before the move holds its withdrawn rows in the registry
-    rows, gone = parse(old[REGISTRY] or "", f"{REGISTRY} at {at}", "ruling", "withdrawn")
-    return old[REGISTRY], rows, gone + parse(old[ARCHIVE] or "", f"{ARCHIVE} at {at}", "withdrawn")[0]
+    rows, gone = parse(registry, f"{REGISTRY} {at}", "ruling", "withdrawn") if registry is not None else ([], [])
+    if archive is not None:
+        gone = gone + parse(archive, f"{ARCHIVE} {at}", "withdrawn")[0]
+    return registry, rows, gone
 
 
 def schema(rows: list[dict], withdrawn: list[dict]) -> list[str]:
@@ -199,8 +212,8 @@ def judged(row: dict) -> bool:
     return all(e == "judgment" for e in row.get("enforcer") or ["judgment"])
 
 
-def history(before: tuple[list[dict], list[dict]], now: tuple[list[dict], list[dict]]) -> list[str]:
-    (old_rows, old_gone), (rows, gone) = before, now
+def history(was: tuple[list[dict], list[dict]], now: tuple[list[dict], list[dict]]) -> list[str]:
+    (old_rows, old_gone), (rows, gone) = was, now
     current = {r.get("id"): r for r in rows}
     withdrawn = {w.get("id"): w for w in gone}
     out = []
@@ -225,17 +238,15 @@ def problems(root: Path, base: str) -> list[str]:
 
 
 def report(root: Path, base: str) -> tuple[list[str], list[str]]:
-    text = _read(root, REGISTRY)
-    if text is None:
-        return [f"{REGISTRY} is missing"], []
-    rows, gone = parse(text, REGISTRY, "ruling")[0], archived(root)
-    old_text, old_rows, old_gone = committed(root, base)
+    data = current(root, REGISTRY)
+    rows, gone = parse(data, REGISTRY, "ruling")[0], parse(current(root, ARCHIVE), ARCHIVE, "withdrawn")[0]
+    old_data, old_rows, old_gone = before(root, base)
     out = schema(rows, gone) + enforcers(root, rows) + history((old_rows, old_gone), (rows, gone))
     out += [p for row in rows for p in scope_shape(row)]
     # why: a PR that deletes or moves files can empty a scope glob; only a PR that edits the registry must fix it
     found = scopes(rows, Tracked(root))
-    warned = [] if old_text != text else found
-    out += found if old_text != text else []
+    warned = [] if old_data != data else found
+    out += found if old_data != data else []
     return out, warned
 
 
