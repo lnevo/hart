@@ -62,6 +62,11 @@ class Folders(unittest.TestCase):
         self.addCleanup(patch.stop)
 
 
+class Failing(unittest.TestCase):
+    def test_a_check_still_in_progress_does_not_count_as_failing(self) -> None:
+        self.assertFalse(P.failing([{"__typename": "CheckRun", "status": "IN_PROGRESS", "conclusion": ""}]))
+
+
 class LandLog(Folders):
     def test_a_land_log_without_a_result_is_landing(self) -> None:
         self.land.mkdir()
