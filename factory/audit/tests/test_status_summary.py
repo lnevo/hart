@@ -6,7 +6,7 @@ import sys
 import time
 import unittest
 import unittest.mock
-from datetime import datetime, timedelta, timezone, UTC
+from datetime import UTC, date, datetime, timedelta, timezone
 from pathlib import Path
 
 sys.path[:0] = [
@@ -15,6 +15,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/status", "factory/agent")
+import cards_read  # noqa: E402
 import summary  # noqa: E402
 import work  # noqa: E402
 
@@ -152,9 +153,13 @@ class ChecksStateTest(unittest.TestCase):
         )
 
 
+def grades(scores):
+    return summary.card_grades(cards_read.join(scores, [], date(2026, 12, 3)))
+
+
 class CardGradesTest(unittest.TestCase):
     def test_letters_and_trends_from_the_scores(self):
-        got = {c["id"]: (c["letter"], c["trend"], c["before"]) for c in summary.card_grades(SCORES)}
+        got = {c["id"]: (c["letter"], c["trend"], c["before"]) for c in grades(SCORES)}
         self.assertEqual(
             got,
             {
@@ -169,11 +174,11 @@ class CardGradesTest(unittest.TestCase):
         same_day = [{"date": "2026-12-07", "value": 9.0}, {"date": "2026-12-08", "value": 9.0},
                     {"date": "2026-12-08", "value": 9.0}]  # fmt: skip
         cats = {"categories": [{"id": "p", "title": "P", "scale": 10, "scores": same_day}]}
-        self.assertEqual(summary.card_grades(cats)[0]["trend"], "flat")
+        self.assertEqual(grades(cats)[0]["trend"], "flat")
         same_day[1]["value"] = 8.0
-        self.assertEqual(summary.card_grades(cats)[0]["trend"], "flat")
+        self.assertEqual(grades(cats)[0]["trend"], "flat")
         same_day[0]["value"] = 8.5
-        self.assertEqual(summary.card_grades(cats)[0]["trend"], "up")
+        self.assertEqual(grades(cats)[0]["trend"], "up")
 
     def test_no_scores_is_no_cards(self):
         self.assertEqual(summary.card_grades(None), [])
@@ -439,7 +444,7 @@ class SummaryTest(NewYorkClock):
         pages = {"process-reset": PAGE, "old": DONE_PAGE}
         main = {"status": "completed", "done_conclusion": "failure", "done_at": at("11:00"), "done_url": "run-url"}
         data = json.loads(json.dumps(work.build(work.Logs(evs, prs, pages, [], main=main), NOW)))
-        got = summary.build(data, SCORES, NOW)
+        got = summary.build(data, cards_read.join(SCORES, [], NOW.date()), NOW)
         (line,) = got["projects"]
         self.assertEqual(line["lanes"], {"running": ["P-L40"], "review": ["P-L4", "P-L2"], "merged": ["P-L1", "P-L3"]})
         self.assertEqual(got["totals"], {"running": 1, "review": 2, "blocked": 0, "merged_today": 1})

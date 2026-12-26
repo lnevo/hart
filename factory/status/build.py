@@ -3,7 +3,7 @@
 
   OUT/index.html, work/, net/, shared/   the pages, from origin/main's factory/status/site/ (--from-checkout: this checkout)
   OUT/data/work.json                     factory/status/work.py: projects, lanes, PRs, deploys, host load
-  OUT/data/cards.json                    docs/report-cards/scores.json on origin/main, with the letter-grade cutoffs; cards-detail.json: cards_frozen.py
+  OUT/data/cards.json                    scores.json on origin/main and the nightly results, with the cutoffs; cards-detail.json: cards_read.py
   OUT/data/netdata.json                  the network project's file, as it wrote it ($HART_NETDATA, default below)
   OUT/data/layout.json                   factory/status/layout.py: the panel lamps (LCOS link, track power), read from JMRI
 
@@ -28,6 +28,7 @@ import subprocess
 import sys
 import tarfile
 from concurrent.futures import ThreadPoolExecutor
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -40,7 +41,7 @@ import hartlib.root
 CODE = hartlib.root.find_root(__file__)  # why: a code copy's root; REPO_ROOT is HART_REPO's checkout there
 REPO = Path(os.environ.get("HART_REPO") or CODE)
 hartlib.root.use("factory/agent", "factory/status", root=CODE)
-import cards_frozen
+import cards_read
 import decisions
 import decisions_feed
 import gh_gate
@@ -115,17 +116,15 @@ def read(path: str, from_checkout: bool) -> str:
     return (REPO / path).read_text(encoding="utf-8") if from_checkout else git_batch.shared(REPO, REF).read(path)
 
 
-def cards(scores_text: str, built: str) -> dict[str, Any]:
-    """scores.json as is, with `grades` (cards_frozen.py's cutoffs) and the build time."""
-    data = json.loads(scores_text)
+def cards(scores_text: str, built: str, lines: cards_read.Lines = ()) -> dict[str, Any]:
+    # why: cards.json: cards_read.join with the grade cutoffs and the build time
+    data = cards_read.join(json.loads(scores_text), lines, date.fromisoformat(built[:10]))
     data["grades"] = {
-        "letters": list(cards_frozen.LETTERS),
-        "cutoffs": {str(k): v for k, v in cards_frozen.CUTOFFS.items()},
+        "letters": list(cards_read.LETTERS),
+        "cutoffs": {str(k): v for k, v in cards_read.CUTOFFS.items()},
     }
     data["built"] = built
     data["daily"] = None  # why: no daily run since D1224-86e7; the key stays for the pages
-    for cat in data.get("categories", []):
-        cat["current"] = summary.card_now(cat)
     return data
 
 
@@ -214,24 +213,23 @@ def headquarters_json(data: Path, from_checkout: bool) -> list[str]:
     return warnings
 
 
-def detail(scores: Any, from_checkout: bool) -> dict[str, Any]:
+def detail(scores: Any, lines: cards_read.Lines, from_checkout: bool) -> dict[str, Any]:
     ref = "checkout" if from_checkout else git("rev-parse", REF).strip()
-    return cards_frozen.detail(scores, ref, lambda p: read(p, from_checkout))
+    return cards_read.detail(scores, lines, ref, lambda p: read(p, from_checkout))
 
 
 def cards_and_history(data: Path, built: str, from_checkout: bool) -> tuple[Any, list[str]]:
-    scores = None
+    lines, warnings = cards_read.nightly_lines()
     try:
-        scores_text = read(SCORES, from_checkout)
-        write(data / "cards.json", cards(scores_text, built))
-        scores = json.loads(scores_text)
-    except (subprocess.SubprocessError, OSError, ValueError) as e:
-        return scores, [f"cards.json not built: {e}"]
-    try:
-        write(data / "cards-detail.json", detail(scores, from_checkout))
+        scores = cards(read(SCORES, from_checkout), built, lines)
+        write(data / "cards.json", scores)
     except (subprocess.SubprocessError, OSError, ValueError, KeyError) as e:
-        return scores, [f"cards-detail.json not built: {e}"]
-    return scores, []
+        return None, [*warnings, f"cards.json not built: {e}"]
+    try:
+        write(data / "cards-detail.json", detail(scores, lines, from_checkout))
+    except (subprocess.SubprocessError, OSError, ValueError, KeyError) as e:
+        return scores, [*warnings, f"cards-detail.json not built: {e}"]
+    return scores, warnings
 
 
 def summary_json(data: Path, scores: Any) -> list[str]:

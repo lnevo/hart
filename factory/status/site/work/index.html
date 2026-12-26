@@ -127,7 +127,7 @@ ul.decide pre.block{font-family:var(--f-mono);font-size:.8rem;white-space:pre-wr
     </div>
   </main>
 
-  <footer>Data from the HART event log (<span class="mono">factory/agent/events.py</span>), GitHub, <span class="mono">wiki/projects/</span> and <span class="mono">docs/report-cards/scores.json</span>; built every minute by <span class="mono">factory/status/</span> on the Mac. Read-only.</footer>
+  <footer>Data from the HART event log (<span class="mono">factory/agent/events.py</span>), GitHub, <span class="mono">wiki/projects/</span> and <span class="mono">docs/report-cards/scores.json</span> and the nightly report card results; built every minute by <span class="mono">factory/status/</span> on the Mac. Read-only.</footer>
 </div>
 
 <script src="../shared/portal.js"></script>
@@ -196,7 +196,7 @@ function execSummary(X){
   const mainTxt=m.state==='unknown'?'<span class="pill">unknown</span> <span class="note">GitHub was not read</span>'
     :`<span class="pill ${m.state==='green'?'good':'bad'}">${esc(m.state)}</span><span class="mono">last check run ${m.url?`<a href="${esc(m.url)}"${Portal.out(m.url)}>${esc(when(m.at.slice(0,16)))}</a>`:esc(when(m.at.slice(0,16)))}</span>${m.running?'<span class="note">a newer run is going</span>':''}`;
   rows.push(['Main',mainTxt]);
-  rows.push(['Report cards','<div class="spread cards">'+X.cards.map(c=>`<a class="grade" href="#card-${esc(c.id)}">${esc(c.title)}<b>${esc(c.letter)}</b><span class="trend ${esc(c.trend)}" title="${c.before?`was ${esc(c.before)}`:'first score'}">${ARROW[c.trend]??''}</span></a>`).join('')+'</div>'||'<span class="note">No scores.</span>']);
+  rows.push(['Report cards','<div class="spread cards">'+X.cards.map(c=>`<a class="grade" href="#card-${esc(c.id)}">${esc(c.title)}${c.date?` <small>${esc(short(c.date))}${c.mark?' '+esc(c.mark):''}</small>`:''}<b>${esc(c.letter)}</b><span class="trend ${esc(c.trend)}" title="${c.before?`was ${esc(c.before)}`:'first score'}">${ARROW[c.trend]??''}</span></a>`).join('')+'</div>'||'<span class="note">No scores.</span>']);
   const T=X.totals, parts=[`${X.projects.length} project${X.projects.length===1?'':'s'}`,`${T.running} lane${T.running===1?'':'s'} running`];
   if(T.review) parts.push(`${T.review} in review`);
   if(T.blocked) parts.push(`<span class="bad">${T.blocked} blocked</span>`);
@@ -282,13 +282,14 @@ function cards(C){
   const num=(c,v)=>c.scale==4?(+v).toFixed(2):`${v} / ${c.scale}`;
   const spark=(c,W,H,r)=>{const s=c.scores, vs=s.map(x=>x.value), lo=Math.min(...vs), hi=Math.max(...vs);
     const X=i=>s.length<2?W/2:r+2+i*(W-2*r-4)/(s.length-1), Y=v=>hi===lo?H/2:H-r-2-(v-lo)/(hi-lo)*(H-2*r-4);
-    return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(c.title)}: ${s.length} scores from ${esc(s[0].date)} to ${esc(s[s.length-1].date)}"><path class="spark" d="${s.map((x,i)=>`${i?'L':'M'}${X(i)},${Y(x.value)}`).join(' ')}"/>${s.map((x,i)=>`<circle class="dot${x.rebaseline?' rebased':''}" cx="${X(i)}" cy="${Y(x.value)}" r="${r}"><title>${esc(x.date)}: ${esc(letter(x.value,c.scale))} ${esc(num(c,x.value))} · ${esc(x.label||'')}${x.rebaseline?` · rebaselined from ${esc(x.rebaseline.from)}, not a change (${esc(x.rebaseline.method||'')})`:''}</title></circle>`).join('')}</svg>`};
+    // why: the path breaks where the label line changes, so no line joins two labels
+    return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(c.title)}: ${s.length} scores from ${esc(s[0].date)} to ${esc(s[s.length-1].date)}"><path class="spark" d="${s.map((x,i)=>`${i&&x.line===s[i-1].line?'L':'M'}${X(i)},${Y(x.value)}`).join(' ')}"/>${s.map((x,i)=>`<circle class="dot${x.rebaseline?' rebased':''}" cx="${X(i)}" cy="${Y(x.value)}" r="${r}"><title>${esc(x.date)}: ${esc(letter(x.value,c.scale))} ${esc(num(c,x.value))} · ${esc(x.label||'')}${x.rebaseline?` · rebaselined from ${esc(x.rebaseline.from)}, not a change (${esc(x.rebaseline.method||'')})`:''}</title></circle>`).join('')}</svg>`};
   // why: a rebaselined point was re-measured when a measure's method changed (repo-trim R1b); a hollow dot marks it
   // why: the owner, 2026-12-09: the day's v2 measure is the headline; a recorded score shows only when there is no complete measure
-  const cur=c=>c.current||{...c.scores[c.scores.length-1],measured:false};  // why: build.py picks the headline, summary.card_now
-  const delta=c=>{const l=cur(c),p=c.scores.filter(x=>x.date<l.date).pop();if(!p)return '<span class="d flat">first day</span>';const d=+(l.value-p.value).toFixed(3);
+  const cur=c=>c.current||{...c.scores[c.scores.length-1],measured:false};  // why: build.py picks the headline, cards_read.join
+  const delta=c=>{const l=cur(c),p=c.scores.filter(x=>x.date<l.date).pop();if(!p||p.line!==l.line)return '<span class="d flat">first</span>';const d=+(l.value-p.value).toFixed(3);
     return `<span class="d ${d>0?'up':d<0?'down':'flat'}">${d>0?'+':''}${d||'no change'}${letter(p.value,c.scale)!==letter(l.value,c.scale)?' from '+esc(letter(p.value,c.scale)):''}</span>`};
-  const stamp=l=>`${l.measured?'Measured':'Scored'} ${esc(short(l.date))}`;
+  const stamp=l=>`${l.measured?'Measured':'Scored'} ${esc(short(l.date))}${l.mark?' · '+esc(l.mark):''}${l.unscored?' · no score on '+esc(short(l.unscored)):''}`;
   const owed=c=>(c.notes||[]).filter(n=>/owed/i.test(n)).map(n=>`<span class="owed">${esc(n)}</span>`).join('');
   $('#cattiles').innerHTML=C.categories.map(c=>{const l=cur(c);return `<a class="cat" href="#card-${esc(c.id)}">
     <span class="eyebrow">${esc(c.title)}</span><span class="v">${esc(letter(l.value,c.scale)||num(c,l.value))}<small>${esc(num(c,l.value))}</small></span>
@@ -301,6 +302,8 @@ function cards(C){
       ${t?`<div class="tablewrap"><table><thead><tr>${t.columns.map((h,i)=>`<th${isNum(i)?' class="num"':''}>${esc(h)}</th>`).join('')}</tr></thead><tbody>${t.rows.map(r=>`<tr>${r.map((v,i)=>`<td${typeof v==='number'?' class="num"':''}>${i?esc(v):'<b>'+esc(v)+'</b>'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:''}
       ${(c.notes||[]).map(n=>`<p class="note">${esc(n)}</p>`).join('')}
       <p class="note"><a href="${REPO}/blob/main/${esc(c.wiki)}"${Portal.out(REPO)}>Wiki</a>${c.link?` · <a href="${esc(c.link)}"${Portal.out(c.link)}>Full card</a>`:''}</p></section>`}).join('');
+  $('#catpanels').insertAdjacentHTML('beforeend',(C.counts||[]).map(k=>`<section class="panel catpanel" id="card-${esc(k.id)}"><div class="cardhead"><div><div class="eyebrow">Counts, not scored · ${esc(short(k.date))}${k.late?' · late':''}</div><h2>${esc(k.title)}</h2></div></div>
+    <div class="tablewrap"><table><thead><tr><th>Count</th><th class="num">Value</th></tr></thead><tbody>${k.rows.map(r=>`<tr><td>${esc(r.name)}</td><td class="num">${esc(r.shown??'not measured')}</td></tr>`).join('')}</tbody></table></div></section>`).join(''));
   const un=(C.unscored||[]).filter(u=>u.link);
   $('#unscored').hidden=!un.length;
   $('#ucards').innerHTML=un.map(u=>`<a class="dcard" href="${esc(u.link)}"${Portal.out(u.link)}><span class="eyebrow">${esc(dayLabel(u.date))}</span><h3>${esc(u.title)}</h3><p>${esc(u.text||'')}</p></a>`).join('');
@@ -316,7 +319,7 @@ function milestones(){
     const per={}; r.timeline.filter(e=>e.kind==='merge').forEach(e=>{const d=e.at.slice(0,10);(per[d]??=[]).push(e)});
     Object.entries(per).forEach(([d,m])=>E.push({t:m[m.length-1].at,k:'merge',name:r.title,href:r.href,p:`${m.length} merge${m.length>1?'s':''}`,tip:m.map(e=>e.text||'').join('\n')}));
   });
-  (S.cards?.categories||[]).forEach(c=>c.scores.forEach((s,i)=>{const prev=c.scores[i-1];
+  (S.cards?.categories||[]).forEach(c=>c.scores.forEach((s,i)=>{const prev=c.scores[i-1]?.line===s.line?c.scores[i-1]:null;
     E.push({t:s.date,k:'card',name:`${c.title} card`,href:'#card-'+c.id,p:`${s.value}${prev?` (was ${prev.value})`:''}`,down:prev&&s.value<prev.value})}));
   const by={}; E.forEach(e=>(by[e.t.slice(0,10)]??=[]).push(e));
   const all=Object.keys(by).sort().reverse(), D=all.slice(0,days);
