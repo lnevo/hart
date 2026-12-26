@@ -35,12 +35,22 @@ def jobs(root: Path = ROOT) -> dict[str, list[str]]:
     return out
 
 
+def queued_pairs(check_sh: str) -> set[tuple[str, str]]:
+    """The (folder, job) pairs check.sh queues: a folder is one job, or its kind's files (unit_files), or a unit call."""
+    jmri = re.search(r"^JMRI_TESTS=(\S+)$", check_sh, re.M)
+    pairs = set()
+    for kind, folder in re.findall(r"^\s*unit_(?:folder|files) (unit-[\w-]+) (\S+)", check_sh, re.M):
+        pairs.add((jmri[1] if jmri and folder == '"$JMRI_TESTS"' else folder, kind))
+    for job, folder in re.findall(
+        r'^\s*unit "?(unit-[\w-]+(?: [a-z_]\w*)?)\b[^\n]*?discover -b -q -s (\S+)', check_sh, re.M
+    ):
+        pairs.add((folder, job))
+    return {(f, j) for f, j in pairs if "$" not in f}
+
+
 def unknown_jobs(folders: dict[str, str], check_sh: str) -> list[str]:
-    run = set(re.findall(r'^\s*unit "?(unit-[\w-]+(?: \w+)?)["\s]', check_sh, re.M))
-    run |= set(re.findall(r"^\s*unit_folder (unit-[\w-]+) ", check_sh, re.M))
-    run |= {m.split(" ", 1)[0] for m in run}
-    kinds = set(re.findall(r"^\s*unit_files (unit-[\w-]+) ", check_sh, re.M))
-    return [f"{folder}: {job}" for folder, job in folders.items() if job not in run and job not in kinds]
+    pairs = queued_pairs(check_sh)
+    return [f"{folder}: {job}" for folder, job in folders.items() if (folder, job) not in pairs]
 
 
 class UnitImportsTest(unittest.TestCase):
@@ -73,10 +83,31 @@ class UnitImportsTest(unittest.TestCase):
 
     def test_check_sh_runs_no_test_folder_this_does_not_know(self) -> None:
         text = (ROOT / "factory/check.sh").read_text(encoding="utf-8")
-        run = set(re.findall(r"discover -b -q -s (\S+)", text)) - {'"$d"', '"$JMRI_TESTS"', '"$dir"'}
-        run |= set(re.findall(r"^\s*unit_(?:folder|files) unit-[\w-]+ (\S+)", text, re.M)) - {'"$JMRI_TESTS"'}
-        run |= set(PER_FILE)
-        self.assertEqual(set(FOLDERS), run, "a test folder is a row of factory/ci/unit_folders.csv and run by check.sh")
+        self.assertEqual(set(FOLDERS.items()), queued_pairs(text), "a folder and its job are a row of unit_folders.csv")
+
+    def test_a_folder_given_another_folders_kind_is_found(self) -> None:
+        text = (ROOT / "factory/check.sh").read_text(encoding="utf-8")
+        swapped = {**FOLDERS, "tools/hosts/tests": "unit-guards", "factory/audit/tests": "unit-hosts"}
+        self.assertEqual(
+            ["tools/hosts/tests: unit-guards", "factory/audit/tests: unit-hosts"], unknown_jobs(swapped, text)
+        )
+
+    def test_every_line_of_the_solo_list_names_a_tracked_test_file_of_its_kind(self) -> None:
+        tracked = set(
+            subprocess.run(
+                ["git", "ls-files", "*/tests/test*.py"], cwd=ROOT, capture_output=True, text=True, check=True
+            ).stdout.split()
+        )
+        folder_of = {kind: folder for folder, kind in FOLDERS.items()}
+        lines = [
+            x for x in (ROOT / "factory/ci/unit_solo.txt").read_text(encoding="utf-8").splitlines() if x[:1] != "#"
+        ]
+        self.assertTrue(lines)
+        self.assertEqual(len(lines), len(set(lines)), "a line twice")
+        for line in lines:
+            with self.subTest(line=line):
+                kind, _, stem = line.partition(" ")
+                self.assertIn(f"{folder_of[kind]}/{stem}.py", tracked)
 
     def test_one_list_of_test_folders_feeds_the_runners_and_the_declarations(self) -> None:
         self.assertEqual(sorted(set(unit_decls.TEST_FOLDERS) - set(FOLDERS)), [])
