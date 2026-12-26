@@ -74,6 +74,7 @@ def fake_worktrees(
     with (
         mock.patch.object(orient, "load_worktrees_module", load),
         mock.patch.object(orient, "main_state", lambda root: main),
+        mock.patch.object(orient, "failed_steps", lambda last: []),
         no_host(),
     ):
         yield

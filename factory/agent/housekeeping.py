@@ -1,7 +1,7 @@
 #!/usr/bin/env hart-python
 """Housekeeping between session starts: worktree sweep, progress prune, age prune, branch prune, then owner_notify.py check.
 
-  housekeeping.py run [--dry-run]       the three below, then the notices (make housekeeping; the owner's cron runs it hourly)
+  housekeeping.py run [--dry-run] [--only STEP]  the steps in STEPS, then the notices (make housekeeping; the owner's cron runs it hourly)
   housekeeping.py branches [--dry-run]  delete local branches merged into origin/main that no worktree has checked out
 
 `run` works on the repository of the folder it runs from, judged from its main checkout:
@@ -19,7 +19,7 @@
    `git branch -d` refuses a branch not merged into its upstream (or the main checkout's HEAD when it has none), so a
    refusal is one line and the branch stays. Remote branches are never touched. A git call that fails to run or
    times out ends the step with one "branches: did not run" line.
-Only fast_forward_main changes a working tree (a dry run still fetches). A step that fails is one line and the next
+Only fast_forward_main changes a working tree. A dry run fetches, trims and records nothing. A step that fails is one line, a record in last.json and the next
 still runs; the exit is 1 when one failed, a failed fetch or fast-forward included. Runs that overlap take LOCK; the second one prints a line and exits 0.
 The log trim (below) and age_prune.py run under that lock.
 
@@ -40,6 +40,7 @@ import time
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
+from datetime import datetime, timedelta
 from pathlib import Path
 
 sys.path[:0] = [
@@ -72,6 +73,7 @@ BASE = "main"
 WARM = "factory/agent/golden_warm.py"  # why: started after each fast-forward (warm_golden)
 WARM_LOG = Path.home() / ".cache/hart/golden-warm.log"  # why: golden_warm.LOG, where a warm that did not start says why
 SWEEP_REPORT = "sweep.json"  # why: beside the log, where owner_notify.SWEEP_REPORT reads it
+LAST = "last.json"  # why: one record per step, beside the log; orient.py reads it through failed_steps
 
 Run = Callable[..., "subprocess.CompletedProcess[str]"]
 
@@ -142,7 +144,7 @@ def tidy(root: Path, dry_run: bool, run: Run = run_cmd, entries: list[dict] | No
         PRUNE_TIMEOUT,
         run,
     )
-    return ok1 and ok2, swept + pruned
+    return ok1 and ok2, pruned + swept if ok1 and not ok2 else swept + pruned
 
 
 def unpack_sweep(lines: list[str], entries: list[dict]) -> list[str]:
@@ -197,8 +199,8 @@ def prune_branches(repo: Path, dry_run: bool, run: Run = run_cmd) -> tuple[bool,
 
 
 def _prune_branches(repo: Path, dry_run: bool, run: Run, lines: list[str]) -> tuple[bool, list[str]]:
-    fetched = run(["git", "fetch", "-q", "origin", BASE], cwd=repo, timeout=GIT_TIMEOUT)
-    if fetched.returncode != 0:
+    fetched = None if dry_run else run(["git", "fetch", "-q", "origin", BASE], cwd=repo, timeout=GIT_TIMEOUT)
+    if fetched and fetched.returncode != 0:
         lines.append(f"branches: fetch failed, origin/{BASE} as last fetched: {fetched.stderr.strip()}")
     try:
         plan = plan_branches(repo, run)
@@ -291,7 +293,8 @@ def fast_forward_main(root: Path, dry_run: bool = False, run: Run = run_cmd) -> 
 def _fast_forward_main(main: MainCheckout, dry_run: bool) -> str:
     if why := main.blocker():
         return f"not fast-forwarded: {why}"
-    main.git("fetch", "-q", "--no-recurse-submodules", "origin", BASE)  # why: fetch_pin fetches a moved pin
+    if not dry_run:
+        main.git("fetch", "-q", "--no-recurse-submodules", "origin", BASE)  # why: fetch_pin fetches a moved pin
     ahead, behind = main.counts()
     if ahead:
         return f"not fast-forwarded: has {ahead} commit(s) not on origin/{BASE}"
@@ -370,29 +373,31 @@ def refresh_feed(root: Path, run: Run = run_cmd) -> list[str]:
         return [f"build-times feed: not refreshed ({type(err).__name__}: {err})"]
 
 
-def warm_golden(root: Path, run: Run = run_cmd, log: Path = WARM_LOG) -> list[str]:
+def warm_golden(root: Path, run: Run = run_cmd, log: Path = WARM_LOG) -> tuple[bool, list[str]]:
     # why: D1220-2b96 A item 4; main's golden snapshot is built in the background once the main checkout holds main's
     # why: tip, so a PR's make ready finds its base cached; one line, never raises, only from a clean main checkout
     try:
         main = MainCheckout.of(root, run)
     except GIT_FAILED:
-        return []  # why: no main checkout found; the fast-forward's line already says why
+        return True, []  # why: no main checkout found; the fast-forward's line already says why
     try:
         script = main.path / WARM
         if not script.is_file():
-            return []  # why: a checkout from before golden_warm.py (and a test repo) has nothing to start
+            return True, []  # why: a checkout from before golden_warm.py (and a test repo) has nothing to start
         if why := main.blocker():
-            return [f"golden warm: not started: {why}"]
+            return True, [f"golden warm: not started: {why}"]
         if pins := main.moved_pins():  # why: a build would clone the plugin at a pin this checkout cannot check out
             line = f"golden warm: not started: submodule(s) {', '.join(pins)} not at their pins (see the fast-forward)"
             log.parent.mkdir(parents=True, exist_ok=True)
             with log.open("a", encoding="utf-8") as out:
                 out.write(f"{time.strftime('%Y-%m-%dT%H:%M:%S%z')} {line}\n")
-            return [line]
+            return True, [line]
         done = run([sys.executable, str(script), "start"], cwd=main.path, timeout=GIT_TIMEOUT)
-        return [(done.stdout + done.stderr).strip() or f"golden warm: start exit {done.returncode}"]
+        return not done.returncode, [
+            (done.stdout + done.stderr).strip() or f"golden warm: start exit {done.returncode}"
+        ]
     except GIT_FAILED as err:  # why: the flow it rides on must not fail for a warm build
-        return [f"golden warm: not started ({type(err).__name__}: {err})"]
+        return False, [f"golden warm: not started ({type(err).__name__}: {err})"]
 
 
 def main_state(root: Path, run: Run = run_cmd) -> str:
@@ -454,26 +459,161 @@ def trim(log: Path, limit: int = LOG_MAX) -> None:
         return
 
 
+@dataclass(frozen=True)
+class Job:
+    root: Path
+    dry_run: bool
+    run: Run
+    log: Path
+
+
+def sweep_step(job: Job) -> tuple[bool, list[str]]:
+    entries: list[dict] = []
+    ok, lines = tidy(job.root, job.dry_run, job.run, entries=entries)
+    return ok, lines + ([] if job.dry_run else save_report(entries, job.log.with_name(SWEEP_REPORT)))
+
+
+def main_step(job: Job) -> tuple[bool, list[str]]:
+    return fast_forward_main(job.root, job.dry_run, job.run)
+
+
+def feed_step(job: Job) -> tuple[bool, list[str]]:
+    lines = [] if job.dry_run else refresh_feed(job.root, job.run)
+    return not any("not refreshed" in line for line in lines), lines
+
+
+def warm_step(job: Job) -> tuple[bool, list[str]]:
+    return (True, []) if job.dry_run else warm_golden(job.root, job.run)
+
+
+def age_step(job: Job) -> tuple[bool, list[str]]:
+    return age_prune.prune(main_checkout(job.root), job.log.parent.parent, time.time(), job.dry_run)
+
+
+def branch_step(job: Job) -> tuple[bool, list[str]]:
+    return prune_branches(main_checkout(job.root), job.dry_run, job.run)
+
+
+def notice_step(job: Job) -> tuple[bool, list[str]]:
+    return step("owner notices", notify_command(job.root, job.dry_run), job.root, NOTIFY_TIMEOUT, job.run)
+
+
+@dataclass(frozen=True)
+class Step:
+    name: str
+    do: Callable[[Job], tuple[bool, list[str]]]
+    exits: bool = True  # why: the feed and the warm build never changed the exit code
+    stops: bool = False  # why: main's run died on a sweep that raised, and no later step ran
+
+
+STEPS = (
+    Step("sweep", sweep_step, stops=True),
+    Step("main-checkout", main_step),
+    Step("feed", feed_step, exits=False),
+    Step("golden-warm", warm_step, exits=False),
+    Step("age-prune", age_step),  # why: after the feed, which reads the land logs it deletes
+    Step("branches", branch_step),
+    Step("owner-notices", notice_step),
+)
+
+
+def attempt(item: Step, job: Job) -> tuple[bool, list[str], bool]:
+    try:
+        return *item.do(job), False
+    except Exception as err:
+        return False, [f"{item.name}: stopped ({type(err).__name__}: {err})"], True
+
+
+def read_last(path: Path) -> dict[str, dict]:
+    try:
+        steps = json.loads(path.read_text(encoding="utf-8"))["steps"]
+        found = dict((s.name, steps[s.name]) for s in STEPS if s.name in steps)
+        for rec in found.values():
+            datetime.fromisoformat(rec["time"])
+            if not isinstance(rec["ok"], bool):
+                raise TypeError("ok is not true or false")
+    except (KeyError, TypeError, RecursionError) as err:
+        raise ValueError(f"wrong shape: {type(err).__name__}") from err
+    if not found:
+        raise ValueError("no step in it")
+    return found
+
+
+def save_last(path: Path, records: dict[str, dict], keep: bool) -> list[str]:
+    old: dict[str, dict] = {}
+    said: list[str] = []
+    if keep:
+        try:
+            old = read_last(path)
+        except FileNotFoundError:
+            pass
+        except (OSError, ValueError) as err:
+            said = [f"housekeeping: {path.name} cannot be read ({err}); starting a fresh one"]
+    merged = old | records
+    steps = dict((s.name, merged[s.name]) for s in STEPS if s.name in merged)
+    try:
+        part = path.with_name(path.name + ".part")
+        part.write_text(json.dumps({"steps": steps}, indent=1), encoding="utf-8")
+        os.replace(part, path)
+    except OSError as err:
+        said.append(f"housekeeping: {path.name} not saved: {err}")
+    return said
+
+
+def failed_steps(last: Path | None = None, now: datetime | None = None) -> list[str]:
+    """Orient's lines: the failed steps with their times, an unreadable file, a newest record over 24 hours old."""
+    path = last or LOG_DIR / LAST
+    try:
+        steps = read_last(path)
+    except FileNotFoundError:
+        return []
+    except (OSError, ValueError):
+        return [f"housekeeping: {path} cannot be read or has a wrong shape; the next hourly run writes it again"]
+    out = [f"{name} failed at {rec['time']}" for name, rec in steps.items() if not rec["ok"]]
+    out = [f"housekeeping: {', '.join(out)}; see ~/.cache/hart/housekeeping/housekeeping.log"] if out else []
+    newest = max(datetime.fromisoformat(rec["time"]).astimezone() for rec in steps.values())
+    if (now or datetime.now().astimezone()) - newest > timedelta(hours=24):
+        out.append(f"housekeeping: the newest record in {path} is from {newest:%Y-%m-%d %H:%M}, over 24 hours ago")
+    return out
+
+
 def run_all(
-    root: Path, dry_run: bool, run: Run = run_cmd, lock: Path = LOCK, log: Path = LOG_DIR / "housekeeping.log"
+    root: Path,
+    dry_run: bool,
+    run: Run = run_cmd,
+    lock: Path = LOCK,
+    log: Path = LOG_DIR / "housekeeping.log",
+    only: str | None = None,
 ) -> int:
+    job = Job(root, dry_run, run, log)
+    chosen = [s for s in STEPS if only in (None, s.name)]
+    printed: list[str] = []
+    records: dict[str, dict] = {}
+    ok_all = True
     with held(lock) as got:
         if not got:
             print("housekeeping: another run holds the lock; nothing done")
             return 0
-        trim(log)
-        entries: list[dict] = []
-        ok, lines = tidy(root, dry_run, run, entries=entries)
-        lines += [] if dry_run else save_report(entries, log.with_name(SWEEP_REPORT))
-        ok_f, ff_lines = fast_forward_main(root, dry_run, run)
-        ff_lines += [] if dry_run else refresh_feed(root, run) + warm_golden(root, run)
-        # why: after the feed, which reads the land logs it deletes
-        ok_a, age_lines = age_prune.prune(main_checkout(root), log.parent.parent, time.time(), dry_run)
-        ok_b, branch_lines = prune_branches(main_checkout(root), dry_run, run)
-        ok_n, notice_lines = step("owner notices", notify_command(root, dry_run), root, NOTIFY_TIMEOUT, run)
-    for line in lines + ff_lines + age_lines + branch_lines + notice_lines:
+        if not dry_run:
+            trim(log)
+        for item in chosen:
+            ok, lines, raised = attempt(item, job)
+            printed += lines
+            ok_all = ok_all and (ok or not item.exits)
+            first = "\n".join(lines).splitlines()[:1]
+            records[item.name] = {
+                "ok": ok,
+                "time": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+                "line": first[0] if first else "",
+            }
+            if raised and item.stops:
+                break
+        if not dry_run:
+            printed += save_last(log.with_name(LAST), records, keep=only is not None)
+        printed += [f"housekeeping: dry run; origin/{BASE} is as last fetched, nothing is fetched"] * dry_run
+    for line in printed:
         print(line)
-    return 0 if ok and ok_f and ok_a and ok_b and ok_n else 1
+    return 0 if ok_all else 1
 
 
 def notify_command(root: Path, dry_run: bool) -> list[str]:
@@ -485,10 +625,11 @@ def main(argv: list[str] | None = None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     for name in ("run", "branches"):
         sub.add_parser(name).add_argument("--dry-run", action="store_true", help="name what would go, change nothing")
+    sub.choices["run"].add_argument("--only", choices=[s.name for s in STEPS], help="run this one step")
     a = ap.parse_args(argv)
     root = ROOT
     if a.cmd == "run":
-        return run_all(root, a.dry_run)
+        return run_all(root, a.dry_run, only=a.only)
     ok, lines = prune_branches(main_checkout(root), a.dry_run)  # why: "branches" is the one command left
     print("\n".join(lines))
     return 0 if ok else 1
