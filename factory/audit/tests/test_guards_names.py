@@ -93,6 +93,9 @@ class PrivateNameAndTables(unittest.TestCase):
             good.write_text("body\n")
             self.assertEqual(self.code(f"gh pr create --title t --body-file {bad}"), 2)
             self.assertEqual(self.code(f"git commit -F {bad}"), 2)
+            self.assertEqual(self.code(f"git merge -F {bad} other"), 2)
+            self.assertEqual(self.code(f"gh gist create {good} {bad}"), 2)
+            self.assertEqual(self.code(f"gh gist create {good}"), 0)
             self.assertEqual(self.code(f"gh pr create --title t --body-file {good}"), 0)
 
     def test_more_publishing_text_checked(self) -> None:
@@ -104,8 +107,19 @@ class PrivateNameAndTables(unittest.TestCase):
             f'gh pr review 3 --comment --body "{m}"',
             f'gh release create v1 --notes "{m}"',
             f'git tag -a v1 -m "{m}"',
+            f'gh pr reopen 3 -c "{m}"',
+            f'gh issue reopen 3 -c "{m}"',
+            f'gh repo edit --description "{m}"',
+            f'gh repo create r --description "{m}"',
+            f'gh gist create a.md -d "{m}"',
+            f'gh label create x -d "{m}"',
+            f'git merge -m "{m}" other',
+            f"GIT_EDITOR='printf {m} >' git revert HEAD",
+            f"GIT_EDITOR='printf {m} >' git cherry-pick -e other",
         ):
-            self.assertEqual(self.code(cmd), 2, cmd)
+            with self.subTest(cmd=cmd):
+                self.assertEqual(self.code(cmd), 2)
+                self.assertEqual(self.code(cmd.replace(m, "clean")), 0)
 
     def test_attached_body_file_forms_read(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
