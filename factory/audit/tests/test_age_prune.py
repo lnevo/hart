@@ -31,7 +31,7 @@ COUNTS = [
     "old context readings",
     "old context trends",
 ]
-LATER = ["old loose notes: moved 0 over 30 days old"]
+LATER = ["old loose notes: moved 0 over 30 days old", "old codex jobs: deleted 0 over 30 days old"]
 SID = "aaaa1111-bbbb-2222-cccc-333333333333"
 
 
@@ -43,7 +43,7 @@ class AgePrune(unittest.TestCase):
         self.main, self.cache = self.base / "main", self.base / "cache"
         self.archive = self.main / age_prune.ARCHIVE
         self.archive.mkdir(parents=True)
-        for name in ("land", "housekeeping", "logs", "statusline", "context-monitor"):
+        for name in ("land", "housekeeping", "logs", "statusline", "context-monitor", "codex-jobs"):
             (self.cache / name).mkdir(parents=True)
         self.write(
             self.cache / age_prune.FEED, NOW, '{"series": [{"id": "land-total", "points": [["2026-12-01", 5]]}]}'
@@ -278,7 +278,7 @@ class AgePrune(unittest.TestCase):
     def test_a_missing_folder_is_no_failure(self) -> None:
         ok, lines = age_prune.prune(self.base / "none", self.base / "none", NOW, False)
         self.assertTrue(ok)
-        self.assertEqual(len(lines), len(COUNTS) + 1)
+        self.assertEqual(len(lines), len(COUNTS) + 2)
 
 
 if __name__ == "__main__":

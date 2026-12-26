@@ -93,6 +93,14 @@ class Edges(unittest.TestCase):
     def note(self, name: str, at: float = T.OLD, text: str = "x") -> Path:
         return self.write(self.main / ".claude/progress" / name, at, text)
 
+    def kept(self, name: str, at: float = T.OLD) -> Path:
+        job = self.cache / "codex-jobs" / name
+        self.write(job / "src/a.py", at)
+        self.write(job / "b.txt", at)
+        for part in (job, job / "src"):
+            os.utime(part, (at, at))
+        return job
+
     def test_a_note_goes_to_the_dated_archive_at_31_days_and_stays_at_29(self) -> None:
         old, edge = self.note("old.md", text="old"), self.note("edge.md", T.NOW - 29 * T.DAY)
         self.note("fresh.md", T.NOW)
@@ -134,14 +142,16 @@ class Edges(unittest.TestCase):
             self.assertTrue(self.prune()[0])
         self.assertEqual(sorted(p.read_text() for p in today.iterdir()), ["first", "second", "third"])
 
-    def test_a_dry_run_changes_no_note(self) -> None:
+    def test_a_dry_run_changes_neither_notes_nor_codex_jobs(self) -> None:
         self.note("old.md")
+        self.kept("job")
         before = self.left()
         ok, lines = self.prune(dry_run=True)
         self.assertTrue(ok, lines)
         self.assertEqual(self.left(), before)
         self.assertFalse((self.archive / time.strftime("%Y-%m-%d", time.localtime(T.NOW))).exists())
         self.assertIn("would move .claude/progress/old.md", lines)
+        self.assertIn("would delete codex-jobs/job", lines)
 
     def test_a_failure_in_the_notes_leaves_the_other_prunes(self) -> None:
         self.note("old.md")
@@ -152,6 +162,61 @@ class Edges(unittest.TestCase):
         self.assertIn("old loose notes: kept .claude/progress/old.md: no", lines)
         self.assertIn("old land logs: deleted 1 over 30 days old", lines)
         self.assertTrue((self.main / ".claude/progress/old.md").exists())
+
+    def test_a_codex_job_goes_whole_at_31_days_and_stays_at_29(self) -> None:
+        self.kept("old")
+        self.kept("edge", T.NOW - 29 * T.DAY)
+        self.write(self.cache / "codex-jobs/loose.txt", T.OLD)
+        ok, lines = self.prune()
+        self.assertTrue(ok, lines)
+        self.assertEqual(sorted(p.name for p in (self.cache / "codex-jobs").iterdir()), ["edge", "loose.txt"])
+        self.assertIn("old codex jobs: deleted 1 over 30 days old", lines)
+
+    def test_one_fresh_part_keeps_the_whole_codex_job(self) -> None:
+        job = self.kept("job")
+        self.write(job / "src/deep/new.txt", T.NOW)
+        os.utime(job / "src/deep", (T.OLD, T.OLD))
+        self.assertEqual(self.gone(), set())
+
+    def test_a_link_a_git_and_an_unreadable_part_keep_the_codex_job(self) -> None:
+        for name in ("file-link", "dir-link", "git-file", "git-dir", "unreadable", "top-link"):
+            self.kept(name)
+        jobs = self.cache / "codex-jobs"
+        for link, target in ((jobs / "file-link/l", jobs / "file-link/b.txt"), (jobs / "dir-link/d", self.base)):
+            link.symlink_to(target)
+        self.write(jobs / "git-file/.git", T.OLD)
+        self.write(jobs / "git-dir/.git/HEAD", T.OLD)
+        for job in jobs.iterdir():
+            for part in (*job.rglob("*"), job):
+                os.utime(part, (T.OLD, T.OLD), follow_symlinks=False)
+        (jobs / "top-link").rename(self.base / "away")
+        (jobs / "top-link").symlink_to(self.base / "away")
+        real = os.scandir
+
+        def refuse(path: str | Path = ".") -> object:
+            if "unreadable" in str(path):
+                raise PermissionError("no")
+            return real(path)
+
+        with mock.patch.object(age_prune.os, "scandir", refuse):
+            self.assertEqual(self.gone(), set())
+        self.assertTrue((self.base / "away/b.txt").exists())
+
+    def test_a_job_that_gets_a_fresh_file_after_the_look_is_kept(self) -> None:
+        job = self.kept("job")
+        _, delete = next(age_prune.codex_jobs(self.cache, T.EDGE))
+        self.write(job / "late.txt", T.NOW)
+        self.assertFalse(delete())
+        self.assertTrue(job.exists())
+
+    def test_a_failure_in_the_codex_jobs_leaves_the_notes(self) -> None:
+        self.note("old.md")
+        self.kept("job")
+        with mock.patch.object(age_prune.shutil, "rmtree", side_effect=PermissionError("no")):
+            ok, lines = self.prune()
+        self.assertFalse(ok)
+        self.assertIn("old loose notes: moved 1 over 30 days old", lines)
+        self.assertIn("old codex jobs: kept codex-jobs/job: no", lines)
 
 
 if __name__ == "__main__":

@@ -59,8 +59,24 @@ def newest(folder: Path) -> float:
     return max(found)
 
 
-def drop_folder(path: Path, cutoff: float) -> bool:
-    if path.is_symlink() or newest(path) >= cutoff:
+def job_newest(folder: Path) -> float:
+    def stop(err: OSError) -> None:
+        raise err
+
+    try:
+        found = []
+        for top, dirs, names in os.walk(folder, onerror=stop):
+            if any(name == ".git" for name in dirs + names):
+                return math.inf  # why: a repository holds work that may exist nowhere else
+            found += [os.lstat(os.path.join(top, name)) for name in dirs + names]
+        found.append(folder.lstat())
+    except OSError:
+        return math.inf  # why: a part that cannot be read keeps the folder
+    return math.inf if any(stat.S_ISLNK(each.st_mode) for each in found) else max(each.st_mtime for each in found)
+
+
+def drop_folder(path: Path, cutoff: float, age: Callable[[Path], float] = newest) -> bool:
+    if path.is_symlink() or age(path) >= cutoff:
         return False
     shutil.rmtree(path)
     return True
@@ -117,6 +133,12 @@ def loose_notes(main: Path, cutoff: float) -> Items:
     for note in sorted(folder.iterdir()):
         if note.is_file() and not note.is_symlink() and note.lstat().st_mtime < cutoff and not used(note):
             yield f"{PROGRESS}/{note.name}", functools.partial(move_note, note, day, cutoff)
+
+
+def codex_jobs(cache: Path, cutoff: float) -> Items:
+    for job in sorted(checked(cache, "codex-jobs").iterdir()):
+        if job.is_dir() and not job.is_symlink() and job_newest(job) < cutoff:
+            yield f"codex-jobs/{job.name}", functools.partial(drop_folder, job, cutoff, job_newest)
 
 
 def changed(name: str, folder: int) -> float:
@@ -209,6 +231,7 @@ def prune(main: Path, cache: Path, now: float, dry_run: bool) -> tuple[bool, lis
         ("old context readings", files(cache, "statusline", sessions, cutoff)),
         ("old context trends", files(cache, "context-monitor", sessions, cutoff)),
         ("old loose notes", loose_notes(main, cutoff), "move"),
+        ("old codex jobs", codex_jobs(cache, cutoff)),
     )
     results = [run_job(name, items, dry_run, *verb) for name, items, *verb in jobs]
     return all(ok for ok, _ in results), [line for _, lines in results for line in lines]
