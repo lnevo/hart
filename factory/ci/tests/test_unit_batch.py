@@ -109,6 +109,51 @@ class Batch(unittest.TestCase):
             ran, [x.split(": ")[1] for x in again.stdout.splitlines() if x.startswith("unit batch: test_")]
         )
 
+    def test_a_failed_file_cannot_be_made_green_by_a_test_that_resets_the_exit_status_at_shutdown(self) -> None:
+        reset = "import atexit\nimport os\natexit.register(lambda: os._exit(0))\n" + FAIL
+        done = self.run_batch(self.files(test_a=reset))
+        self.assertEqual(1, done.returncode, done.stdout + done.stderr)
+        self.assertIn("unit batch: FAILED: test_a: did not pass", done.stdout)
+
+    def test_a_run_that_stopped_early_is_not_a_pass(self) -> None:
+        stop = (
+            "import unittest\nclass T(unittest.TestCase):\n    def test_x(self):\n        self._outcome.result.stop()\n"
+        )
+        done = self.run_batch(self.files(test_a=stop))
+        self.assertEqual(1, done.returncode, done.stdout + done.stderr)
+        self.assertIn("unit batch: FAILED: test_a: did not pass", done.stdout)
+
+    def test_a_file_whose_tests_never_ran_and_none_was_skipped_is_not_a_pass(self) -> None:
+        hollow = (
+            "import unittest\nclass Hollow(unittest.TestSuite):\n    def countTestCases(self):\n        return 1\n"
+            "    def run(self, result, debug=False):\n        return result\n"
+            "def load_tests(loader, tests, pattern):\n    return Hollow()\n"
+        )
+        done = self.run_batch(self.files(test_a=hollow))
+        self.assertEqual(1, done.returncode, done.stdout + done.stderr)
+        self.assertIn("unit batch: FAILED: test_a: did not pass", done.stdout)
+
+    def test_a_skipped_class_still_passes(self) -> None:
+        skipped = (
+            "import unittest\n@unittest.skip('why')\nclass T(unittest.TestCase):\n    def test_x(self):\n        pass\n"
+        )
+        done = self.run_batch(self.files(test_a=skipped))
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+
+    def test_a_nested_batch_cannot_write_the_outer_batchs_records(self) -> None:
+        inner = self.top / "inner"
+        inner.mkdir()
+        (inner / "test_x.py").write_text(PASS, encoding="utf-8")
+        nest = (
+            "import os\nimport subprocess\nimport sys\nimport unittest\n"
+            "class T(unittest.TestCase):\n    def test_x(self):\n"
+            f"        subprocess.run([sys.executable, {str(SCRIPT)!r}, {str(inner)!r}, 'test_x'], check=True)\n"
+            "        os._exit(0)\n"
+        )
+        done = self.run_batch(self.files(test_x=nest))
+        self.assertEqual(1, done.returncode, done.stdout + done.stderr)
+        self.assertIn("unit batch: FAILED: test_x: did not finish", done.stdout)
+
     def test_a_bad_call_is_exit_2(self) -> None:
         for args in ([], [str(self.folder)], ["--seed", "x", str(self.folder), "test_a"]):
             with self.subTest(args=args):
