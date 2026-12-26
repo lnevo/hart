@@ -39,7 +39,7 @@ Each role starts with `make tab TITLE="<role>"`, ReadNotifications and `make ori
 
 - Only at three things: a safety matter, a preview of a portal change, and a deletion of something he uses.
 - A question goes to the decisions tray. The lane goes on with what does not depend on it, and the lead moves the next lane up.
-- When the owner is away nothing waits for him: the advisor is asked first, a confident answer is acted on and listed for his review. What is only his is held as a draft PR or a tray question.
+- When the owner is away nothing waits for him: a process question the plan does not settle goes to two advisers, the advisor agent (Fable) and Neon, with the strategy in it: keep it light, no new machinery unless it removes more than it adds, no guard lost, no chores. If they agree and are sure, it is done and listed for his review; if they differ, the lighter option that loses no guard is taken and both views are listed. What is only his is held as a draft PR or a tray question. A question to Neon holds no private name, host detail or way past a guard.
 - Overnight the order keeps running. What needs him waits as a draft PR or a tray question and is listed for the morning.
 - Talking to him: short plain sentences, no tables, no jargon, no unasked offers, never a choice between two internals. Bring him every cut on the portal with what the tile shows today. The report cards stay. Never call them frozen or dead. Say the plan and an ETA at the start, a line per milestone, and at the end what was skipped, failed or not checked.
 
@@ -62,7 +62,7 @@ Each role starts with `make tab TITLE="<role>"`, ReadNotifications and `make ori
 
 ### What runs beside what
 
-Waves 0, 1 and 2 go in order. After wave 2, waves 3, 4 and 5 can run side by side: 3 holds `factory/status` and the page scripts, 4 holds the worktree and housekeeping tools, 5 holds the session tools and hooks. Waves 6 to 9 follow as slots free up. Wave 10 starts when no lane of waves 1 to 9 still changes the section it reads.
+Waves 0, 1 and 2 go in order. After wave 2, waves 3, 4 and 5 can run side by side: 3 holds `factory/status` and the page scripts, 4 holds the worktree and housekeeping tools, 5 holds the session tools and hooks. Waves 6 to 9 follow as slots free up. Wave 10 starts when wave 9 is done.
 
 ## Lanes
 
@@ -467,7 +467,7 @@ The Transportation page becomes the front of the `/sessions` app and the VPN inv
 - The final numbers stand beside the expected ones, with a sentence on each difference.
 - What was decided while the owner was away is listed for his review.
 - The project pages rerail replaced are archived, and this page last.
-- Delete the rerail monitor page and its refresh. It is a private page the owner reads during rerail, and nothing of it may remain.
+- Once the owner says so, since he reads it: delete the rerail monitor page and its refresh. It is a private page the owner reads during rerail, and nothing of it may remain.
 
 ## Before and after
 
