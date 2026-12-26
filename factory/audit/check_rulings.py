@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+import json
+import os
 import re
 import sys
 import tomllib
@@ -17,6 +19,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("factory/audit", "factory/pipeline", "factory/agent")
 from ratchet_base import BaseError, resolve  # noqa: E402
 from portal_inputs import ChangedFilesError, git_paths  # noqa: E402
+import decisions_side  # noqa: E402
 import git_cmd  # noqa: E402
 import manifest_base  # noqa: E402
 
@@ -26,7 +29,7 @@ ARCHIVE = "archive/rulings-withdrawn.toml"
 CHECKS = "factory/pipeline/checks.toml"
 KINDS = ("safety", "owner")
 REQUIRED = ("id", "date", "kind", "text", "scope", "enforcer", "motive")
-OPTIONAL = ("why", "adr", "gap")
+OPTIONAL = ("why", "adr", "gap", "mark")
 WIDE = ("all", "session")
 # why: R21 binds every agent in every folder; other owner rows name the folders they rule
 ALL_OWNER = ("R21",)
@@ -34,6 +37,7 @@ WITHDRAWN_KEYS = ("id", "date", "withdrawn", "text", "why")
 ID = re.compile(r"R[1-9]\d*")
 DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 ADR = re.compile(r"ADR-\d{3}")
+MARK = re.compile(r"D[0-9]{4}-[0-9a-f]{4}")
 
 
 class RulingsError(Exception):
@@ -86,6 +90,8 @@ def schema(rows: list[dict], withdrawn: list[dict]) -> list[str]:
     out = []
     ids = [r.get("id") for r in rows] + [w.get("id") for w in withdrawn]
     out += [f"{i}: used more than once" for i, n in Counter(ids).items() if n > 1]
+    marked = [r for r in rows + withdrawn if "mark" in r]
+    out += [f"{r.get('id')}: mark is D0000-0000 in form" for r in marked if not MARK.fullmatch(str(r["mark"]))]
     for row in rows:
         rid = row.get("id", "?")
         out += [f"{rid}: no {k}" for k in REQUIRED if not row.get(k)]
@@ -233,6 +239,34 @@ def history(was: tuple[list[dict], list[dict]], now: tuple[list[dict], list[dict
     return out
 
 
+def decided() -> list[str] | None:
+    found: list[list[str]] = []
+    for path in (decisions_side.answers_file(), decisions_side.picks_file()):
+        try:
+            lines = path.read_text(encoding="utf-8").split("\n")
+            found.append([json.loads(line)["id"] for line in lines if line.strip()])
+        except FileNotFoundError:
+            continue
+        except (OSError, ValueError, KeyError, TypeError) as err:
+            raise RulingsError(f"cannot read the decision records in {path.name}: {err!r}") from err
+    return sum(found, []) if found else None
+
+
+def eased(row: dict, old: dict) -> bool:
+    fewer = len(row.get("enforcer") or []) < len(old.get("enforcer") or [])
+    return fewer or judged(row) and not judged(old) or any(row.get(k) != old.get(k) for k in ("kind", "text", "scope"))
+
+
+def marks(was: tuple[list[dict], list[dict]], now: tuple[list[dict], list[dict]]) -> list[str]:
+    old, old_gone = ({r.get("id"): r for r in part} for part in was)
+    changed = [r for r in now[0] if r.get("id") not in old or eased(r, old[r.get("id")])]
+    changed += [w for w in now[1] if w.get("id") not in old_gone]
+    pairs = [(r.get("id"), r.get("mark"), old.get(r.get("id"), {}).get("mark")) for r in changed]
+    out = [f"{i}: needs a new mark, the id of the owner's decision" for i, m, before in pairs if not m or m == before]
+    ids = decided() if pairs else None
+    return out + [f"{i}: no decision {m} in the records" for i, m, _ in pairs if m and ids is not None and m not in ids]
+
+
 def problems(root: Path, base: str) -> list[str]:
     return report(root, base)[0]
 
@@ -242,7 +276,7 @@ def report(root: Path, base: str) -> tuple[list[str], list[str]]:
     rows, gone = parse(data, REGISTRY, "ruling")[0], parse(current(root, ARCHIVE), ARCHIVE, "withdrawn")[0]
     old_data, old_rows, old_gone = before(root, base)
     out = schema(rows, gone) + enforcers(root, rows) + history((old_rows, old_gone), (rows, gone))
-    out += [p for row in rows for p in scope_shape(row)]
+    out += marks((old_rows, old_gone), (rows, gone)) + [p for row in rows for p in scope_shape(row)]
     # why: a PR that deletes or moves files can empty a scope glob; only a PR that edits the registry must fix it
     found = scopes(rows, Tracked(root))
     edited = (old_data or b"").splitlines() != data.splitlines()
@@ -267,7 +301,9 @@ def main() -> int:
     for line in found:
         print(f"FAIL {line}")
     if not found:
-        print(f"OK: {REGISTRY} and {ARCHIVE} are well formed and each enforcer exists (base {base[:12]})")
+        here = any(os.path.exists(p) for p in (decisions_side.answers_file(), decisions_side.picks_file()))
+        note = "" if here else "; no decision records here, so the mark was not looked up"
+        print(f"OK: {REGISTRY} and {ARCHIVE} are well formed and each enforcer exists (base {base[:12]}){note}")
     return 1 if found else 0
 
 
