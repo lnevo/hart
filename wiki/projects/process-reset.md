@@ -9,7 +9,7 @@ The owner, 2026-12-04: rules keep going unfollowed, there are too many of them, 
 ## Owner's choices (2026-12-04)
 
 - **The agent decides the process.** The owner judges results and is asked only about safety, live writes and new looks.
-- **Prune `tools/audit/` by evidence:** delete a check that caught nothing real in about 60 days and guards no safety rule. Every deletion is listed in its PR with its catch count. This reverses the 2026-11-29 "not chosen" in [slim-down](slim-down.md).
+- **Prune `tools/audit/` by evidence:** delete a check that caught nothing real in about 60 days and guards no safety rule. Every deletion is listed in its PR with its catch count. This reverses the 2026-11-29 "not chosen" in [slim-down](../../archive/history/wiki/projects/slim-down.md).
 - **GitHub enforces the merge order**, not our own queue. The repo is owned by a user, which GitHub's merge queue does not support, so the fallback is a branch rule that requires branches to be up to date, plus auto-merge.
 
 ## Principles

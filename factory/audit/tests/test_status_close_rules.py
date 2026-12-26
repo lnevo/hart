@@ -431,7 +431,7 @@ class UnownedProject(unittest.TestCase):
         self.assertEqual(work_check.gaps(data)["eta"], ["p/P-L1"])  # why: one-off work posts no ETA of its own
 
     def test_a_takeover_worktree_is_its_projects_work_not_an_unowned_lane(self) -> None:
-        # why: W5 of wiki/projects/platform-modularity.md; make takeover's job runs make wt with no PROJECT=
+        # why: W5 of archive/history/wiki/projects/platform-modularity.md; make takeover's job runs make wt with no PROJECT=
         branch = "agent/claude/takeover-p-20261207-093233"
         tree = unowned.Tree(branch.removeprefix("agent/claude/"), branch)
         made = {"at": at("09:32"), "kind": "worktree", "branch": branch, "topic": tree.folder, "text": "w"}

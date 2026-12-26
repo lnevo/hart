@@ -2,7 +2,7 @@
 
 Status: done (2026-12-11)
 
-Goal: give each of the seven domains of [ADR-044](../decisions/ADR-044-platform-domains.md) (Core, Layout, Control, Operations, Documents, Site, Factory) its own home, a published interface and a check on its boundaries, inside this repository. The layout hosts are unchanged, and each move shows byte-identical outputs.
+Goal: give each of the seven domains of [ADR-044](../../../../wiki/decisions/ADR-044-platform-domains.md) (Core, Layout, Control, Operations, Documents, Site, Factory) its own home, a published interface and a check on its boundaries, inside this repository. The layout hosts are unchanged, and each move shows byte-identical outputs.
 
 ## Why
 
@@ -90,7 +90,7 @@ Boundary check: Python imports and repo path strings against `domains.toml`; fai
 - A move changes no behaviour. Every Phase 2 and 3 PR shows W0's compare (no file differs) in its body.
 - Host paths stay: the package still carries `cats/scripts/pi` and `cats/scripts/windows`, and `tools/hosts/tests/test_host_copies.py` keeps passing.
 - A lane edits the files in its row. The coordinator edits this table.
-- Each PR body starts "Lane <id> of wiki/projects/platform-modularity.md", lists what needs the Mac under "Needs the Mac", and ends "Ready: <head sha>, review done" when it is ready.
+- Each PR body starts "Lane <id> of archive/history/wiki/projects/platform-modularity.md", lists what needs the Mac under "Needs the Mac", and ends "Ready: <head sha>, review done" when it is ready.
 
 ## Retro
 

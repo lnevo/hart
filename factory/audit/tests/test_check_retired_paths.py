@@ -1,4 +1,4 @@
-"""check_retired_paths.py: wiki/projects/platform-modularity.md W7."""
+"""check_retired_paths.py: archive/history/wiki/projects/platform-modularity.md W7."""
 
 from __future__ import annotations
 

@@ -48,7 +48,7 @@ export const meta = {
 // Every editing agent gets isolation: 'worktree' here: a workflow agent does not take it from its agent definition.
 // Landing stays with the lead (R81): the main guard refuses make land and gh pr merge to every subagent,
 // named or unnamed (rule subagent-land), and the subagent guard refuses make land to named agents (make-target).
-// Review-round limit (lane L8 of wiki/projects/factory-features.md): a review/fix loop on one PR ran 4+ rounds, each
+// Review-round limit (lane L8 of archive/history/wiki/projects/factory-features.md): a review/fix loop on one PR ran 4+ rounds, each
 // finding new issues. `rounds` on a lane is the review rounds the PR already had (the lead counts one per lane run
 // that fixed, as the lane's earlier results show). This run's review is round rounds+1 and its second review is
 // round rounds+2. A round 3 (ROUND_LIMIT) with findings to fix returns ready: false, stop 'round limit: owner

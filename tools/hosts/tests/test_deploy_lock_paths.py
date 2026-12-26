@@ -1,4 +1,4 @@
-"""The deploy lock and deploy row after their move out of factory/agent (wiki/projects/multi-lead.md ML-L2)."""
+"""The deploy lock and deploy row after their move out of factory/agent (archive/history/wiki/projects/multi-lead.md ML-L2)."""
 
 from __future__ import annotations
 

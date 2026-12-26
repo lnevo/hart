@@ -42,10 +42,10 @@
 | [038](../../archive/history/wiki/decisions/ADR-038-one-file-per-status-entry.md) | One file per STATUS entry | Superseded 2026-11-29: no status layer (amendment) |
 | [039](ADR-039-data-masters-in-git.md) | One master per kind of record, kept in git | Accepted |
 | [040](ADR-040-site-deploys-recorded-current-one-at-a-time.md) | Website deploys are recorded, current and one at a time | Accepted, amended 2026-11-30 (the status portal) |
-| [041](ADR-041-baselines-lowered-at-wave-end.md) | Baselines are lowered at the end of each wave | Accepted |
-| [042](ADR-042-strict-off-main-push-run-watched.md) | Main does not require up-to-date branches (strict off, R52; on 2026-12-05 to 2026-12-18); main's push run is watched | Accepted, amended 2026-12-18 (strict off; `make land` warns when it is on) |
-| [043](ADR-043-cursor-mirror.md) | Cursor's files are generated from the Claude Code files | Accepted |
-| [044](ADR-044-platform-domains.md) | The platform is seven domains, each with its own home | Accepted, amends 007 and 021, amended 2026-12-09 (Factory's free reads; the package's `hartlib` copy; packaging: no; four subpackages) |
+| [041](ADR-041-baselines-lowered-at-wave-end.md) | Baselines are lowered at the end of each wave | Superseded 2026-12-04: the ratchets measure against the base commit |
+| [042](ADR-042-strict-off-main-push-run-watched.md) | Main does not require up-to-date branches (strict off, R52; on 2026-12-05 to 2026-12-18); main's push run is watched | Accepted, amended 2026-12-18 (strict off) |
+| [043](ADR-043-cursor-mirror.md) | Cursor's files are generated from the Claude Code files | Retired 2026-12-22: the Cursor mirror is gone |
+| [044](ADR-044-platform-domains.md) | The platform is seven domains, each with its own home | Accepted, amends 007 and 021, amended 2026-12-09, 2026-12-12 and 2026-12-22 |
 | [045](ADR-045-passkey-login.md) | The site's admin pages use a self-hosted passkey login (Pocket ID, oauth2-proxy) | Accepted |
 
 Older consolidation decisions are in git history, and ADR-007 records what became of them.

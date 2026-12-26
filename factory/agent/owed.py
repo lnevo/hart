@@ -1,5 +1,5 @@
 #!/usr/bin/env hart-python
-"""Owed after-merge steps and the owner inbox for the SessionStart bulletin (wiki/projects/factory-features.md, L10, L3)."""
+"""Owed after-merge steps and the owner inbox for the SessionStart bulletin (archive/history/wiki/projects/factory-features.md, L10, L3)."""
 
 from __future__ import annotations
 

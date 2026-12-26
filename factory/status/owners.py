@@ -1,4 +1,4 @@
-"""Retroactive owners for one-off agent work (wiki/projects/factory-features.md), derived at build time."""
+"""Retroactive owners for one-off agent work (archive/history/wiki/projects/factory-features.md), derived at build time."""
 
 from __future__ import annotations
 

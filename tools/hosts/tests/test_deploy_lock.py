@@ -1,4 +1,4 @@
-"""The layout deploy's deploy lock in the preflight harness (wiki/projects/multi-lead.md, ML-L2)."""
+"""The layout deploy's deploy lock in the preflight harness (archive/history/wiki/projects/multi-lead.md, ML-L2)."""
 
 from __future__ import annotations
 
