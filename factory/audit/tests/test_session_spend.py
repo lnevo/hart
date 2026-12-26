@@ -110,6 +110,7 @@ class SessionSpend(unittest.TestCase):
                 "ANTHROPIC_API_KEY": "k",
             }
             with patch.dict(os.environ, env):
+                os.environ.pop("HART_API_JOB", None)
                 sl.main(io.StringIO(payload), io.StringIO())
             self.assertEqual(ss.load(path)[SID][1:3], ["api", "0.4200"])
 
