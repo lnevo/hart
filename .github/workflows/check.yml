@@ -58,6 +58,9 @@ jobs:
       test_seed: ${{ steps.seed.outputs.seed }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        env:                    # a fetch that stands still fails and is tried again
+          GIT_HTTP_LOW_SPEED_LIMIT: 1000
+          GIT_HTTP_LOW_SPEED_TIME: 30
         with:
           fetch-depth: 2        # a pull request's merge commit and its first parent (the base): the changed paths
       # the plugin before the verdict: changed_kind.py reads the unit-job declarations, which load it
@@ -200,6 +203,9 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        env:                    # a fetch that stands still fails and is tried again
+          GIT_HTTP_LOW_SPEED_LIMIT: 1000
+          GIT_HTTP_LOW_SPEED_TIME: 30
         with:
           fetch-depth: 2
       - run: 'git -c url.https://github.com/.insteadOf=git@github.com: submodule update --init external/model-railroad-skills'
@@ -302,6 +308,9 @@ jobs:
       CHECK_BASE: HEAD^1    # the ratchets' base, as the shards'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        env:                    # a fetch that stands still fails and is tried again
+          GIT_HTTP_LOW_SPEED_LIMIT: 1000
+          GIT_HTTP_LOW_SPEED_TIME: 30
         with:
           fetch-depth: 2
       - run: 'git -c url.https://github.com/.insteadOf=git@github.com: submodule update --init external/model-railroad-skills'
@@ -351,6 +360,9 @@ jobs:
     continue-on-error: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        env:                    # a fetch that stands still fails and is tried again
+          GIT_HTTP_LOW_SPEED_LIMIT: 1000
+          GIT_HTTP_LOW_SPEED_TIME: 30
       - id: python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -391,6 +403,9 @@ jobs:
         shard: ${{ fromJSON(needs.plan.outputs.matrix || '[1,2,3]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        env:                    # a fetch that stands still fails and is tried again
+          GIT_HTTP_LOW_SPEED_LIMIT: 1000
+          GIT_HTTP_LOW_SPEED_TIME: 30
         with:
           fetch-depth: 2
       - run: 'git -c url.https://github.com/.insteadOf=git@github.com: submodule update --init external/model-railroad-skills'
@@ -526,6 +541,9 @@ jobs:
       CHECK_BASE: HEAD^1
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        env:                    # a fetch that stands still fails and is tried again
+          GIT_HTTP_LOW_SPEED_LIMIT: 1000
+          GIT_HTTP_LOW_SPEED_TIME: 30
         with:
           fetch-depth: 2
       - run: 'git -c url.https://github.com/.insteadOf=git@github.com: submodule update --init external/model-railroad-skills'
@@ -561,6 +579,9 @@ jobs:
       actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        env:                    # a fetch that stands still fails and is tried again
+          GIT_HTTP_LOW_SPEED_LIMIT: 1000
+          GIT_HTTP_LOW_SPEED_TIME: 30
         with:
           sparse-checkout: factory/ci
       - run: python3 factory/ci/shards.py stale "$GITHUB_RUN_ID"
@@ -579,6 +600,9 @@ jobs:
       # python3, so it checks out that folder alone, with no file contents outside it (5-7 s for the whole checkout),
       # and sets up no Python; green_tree.py reads the trees of HEAD and HEAD^1, which the two commits hold
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        env:                    # a fetch that stands still fails and is tried again
+          GIT_HTTP_LOW_SPEED_LIMIT: 1000
+          GIT_HTTP_LOW_SPEED_TIME: 30
         with:
           fetch-depth: 2
           filter: blob:none
