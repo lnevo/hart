@@ -13,7 +13,6 @@ from pathlib import Path
 from git_cmd import GitCommandError, git, git_try
 
 STOPS = (signal.SIGTERM, signal.SIGHUP)
-PREFIXES = ("hart-triage-", "hart-status-preview-", "hart-stage-test-")  # why: held_prune.py knows a leftover by these
 
 
 def _stop(signum: int, _frame: object) -> None:
@@ -22,8 +21,6 @@ def _stop(signum: int, _frame: object) -> None:
 
 @contextmanager
 def scratch_tree(repo: Path, prefix: str, commit: str, error: type[Exception] = GitCommandError) -> Iterator[Path]:
-    if prefix not in PREFIXES:
-        raise ValueError(f"{prefix} is not in PREFIXES")
     old = {s: signal.signal(s, _stop) for s in STOPS if signal.getsignal(s) != signal.SIG_IGN}
     old[signal.SIGINT] = signal.getsignal(signal.SIGINT)
     parent = Path(tempfile.mkdtemp(prefix=prefix))
