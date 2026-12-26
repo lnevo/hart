@@ -46,16 +46,16 @@ class WarmGolden(unittest.TestCase):
 
     def test_after_the_fast_forward_it_starts_the_warm_build_in_the_main_checkout(self) -> None:
         script = self.script()
-        lines = HK.warm_golden(self.tree, self.run_fake(out="golden warm: started for origin/main\n"))
+        lines = HK.warm_golden(self.tree, self.run_fake(out="golden warm: started for origin/main\n"))[1]
         self.assertEqual(["golden warm: started for origin/main"], lines)
         self.assertEqual([[sys.executable, str(script), "start"]], self.calls)
 
     def test_a_checkout_without_the_script_starts_nothing_and_says_nothing(self) -> None:
-        self.assertEqual([], HK.warm_golden(self.tree, self.run_fake()))
+        self.assertEqual([], HK.warm_golden(self.tree, self.run_fake())[1])
         self.assertEqual([], self.calls)
 
     def test_no_main_checkout_adds_no_line_to_the_fast_forward_s(self) -> None:
-        self.assertEqual([], HK.warm_golden(self.base / "not-a-repo", self.run_fake()))
+        self.assertEqual([], HK.warm_golden(self.base / "not-a-repo", self.run_fake())[1])
 
     def test_a_main_checkout_off_main_starts_nothing_and_never_raises(self) -> None:
         self.script()
@@ -63,9 +63,9 @@ class WarmGolden(unittest.TestCase):
         def raises(args: list[str], cwd: object, timeout: float) -> subprocess.CompletedProcess[str]:
             raise subprocess.TimeoutExpired(args, timeout)
 
-        self.assertTrue(HK.warm_golden(self.tree, raises)[0].startswith("golden warm: not started (TimeoutExpired"))
+        self.assertTrue(HK.warm_golden(self.tree, raises)[1][0].startswith("golden warm: not started (TimeoutExpired"))
         git("checkout", "-q", "-b", "side", cwd=self.repo)
-        self.assertEqual(["golden warm: not started: on side, not main"], HK.warm_golden(self.tree, self.run_fake()))
+        self.assertEqual(["golden warm: not started: on side, not main"], HK.warm_golden(self.tree, self.run_fake())[1])
         self.assertEqual([], self.calls)
 
 
