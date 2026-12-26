@@ -9,7 +9,7 @@ import os
 import re
 import subprocess
 import sys
-from datetime import datetime, timedelta
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -23,7 +23,6 @@ INBOX_HEAD = "Owner tickets waiting ({n}):"
 CAP = 12  # why: the start-up text is read in a ~2 KB preview
 TEXT_MAX = 110
 NO_STEP = re.compile(r"^(?:none|n/?a|nothing|no|-+)[.!]?$", re.IGNORECASE)
-TICKET_DAYS = 3  # why: the same window decisions.py keeps for tickets (ANSWER_DAYS)
 AFTER_MERGE = re.compile(r"^\s*(?:[-*]\s*)?\**after[- ]merge\**\s*:\s*(.*)$", re.IGNORECASE)
 ITEM = re.compile(r"^\s*(?:[-*]|\d+\.)\s+(.+)$")
 
@@ -140,22 +139,12 @@ def inbox_lines(tickets: list[dict[str, Any]], now: datetime) -> list[str]:
     return out
 
 
-def fresh_tickets(
-    tickets: list[dict[str, Any]], now: datetime, closed: set[str] | frozenset[str] = frozenset()
-) -> list[dict[str, Any]]:
-    since = (now - timedelta(days=TICKET_DAYS)).isoformat()
-    return [t for t in tickets if str(t.get("at") or t.get("sent") or "") >= since and str(t.get("id")) not in closed]
-
-
 def owner_items(now: datetime) -> list[dict[str, Any]]:
     try:
         hartlib.root.use("factory/agent")
-        import decisions  # noqa: PLC0415
         import decisions_side  # noqa: PLC0415
 
-        return fresh_tickets(
-            decisions.read_jsonl(decisions.side_file("tickets.jsonl")), now, decisions_side.closed_ticket_ids()
-        )
+        return decisions_side.open_tickets(now)
     except (
         ImportError,
         OSError,
