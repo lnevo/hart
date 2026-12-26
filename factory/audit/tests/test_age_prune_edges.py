@@ -287,6 +287,67 @@ class Edges(unittest.TestCase):
         self.assertFalse(delete())
         self.assertTrue(job.exists())
 
+    def test_only_an_old_job_folder_is_listed(self) -> None:
+        self.kept("old")
+        self.kept("fresh", T.NOW)
+        self.write(self.cache / "codex-jobs/loose.txt", T.OLD)
+        self.assertEqual([label for label, _ in age_prune.codex_jobs(self.cache, T.EDGE)], ["codex-jobs/old"])
+
+    def test_a_job_is_kept_when_codex_jobs_becomes_a_link_after_the_look(self) -> None:
+        self.kept("job")
+        _, delete = next(age_prune.codex_jobs(self.cache, T.EDGE))
+        (self.cache / "codex-jobs").rename(self.base / "away")
+        (self.cache / "codex-jobs").symlink_to(self.base / "away")
+        with self.assertRaises(age_prune.LeftAlone):
+            delete()
+        self.assertTrue((self.base / "away/job/b.txt").exists())
+
+    def test_a_part_that_is_not_readable_keeps_the_codex_job(self) -> None:
+        self.kept("job")
+        for blocked in ("b.txt", "src"):
+
+            def access(path: str | Path, mode: int, blocked: str = blocked) -> bool:
+                return Path(path).name != blocked
+
+            with mock.patch.object(age_prune.os, "access", access):
+                self.assertEqual(self.gone(), set())
+
+    def test_a_git_in_any_case_keeps_the_job_and_a_folder_named_git_is_no_job(self) -> None:
+        self.kept("file-job")
+        self.write(self.cache / "codex-jobs/file-job/.GIT", T.OLD)
+        self.kept("dir-job")
+        self.write(self.cache / "codex-jobs/dir-job/.Git/HEAD", T.OLD)
+        self.write(self.cache / "codex-jobs/.GIT/x.txt", T.OLD)
+        for part in self.cache.rglob("*"):
+            os.utime(part, (T.OLD, T.OLD))
+        self.assertEqual(list(age_prune.codex_jobs(self.cache, T.EDGE)), [])
+        self.assertEqual(self.gone(), set())
+
+    def test_a_recursion_error_in_one_item_stops_neither_the_next_item_nor_the_next_kind(self) -> None:
+        self.note("a.md")
+        self.note("b.md")
+        self.kept("a-job")
+        self.kept("b-job")
+        real_link, real_rmtree = os.link, age_prune.shutil.rmtree
+
+        def link(src: Path, dst: Path, **kw: bool) -> None:
+            if Path(src).name == "a.md":
+                raise RecursionError("deep")
+            real_link(src, dst, **kw)
+
+        def rmtree(path: Path) -> None:
+            if Path(path).name == "a-job":
+                raise RecursionError("deep")
+            real_rmtree(path)
+
+        with mock.patch.object(age_prune.os, "link", link), mock.patch.object(age_prune.shutil, "rmtree", rmtree):
+            ok, lines = self.prune()
+        self.assertFalse(ok)
+        self.assertIn("old loose notes: kept .claude/progress/a.md: deep", lines)
+        self.assertIn("old loose notes: moved 1 over 30 days old", lines)
+        self.assertIn("old codex jobs: kept codex-jobs/a-job: deep", lines)
+        self.assertEqual([p.name for p in (self.cache / "codex-jobs").iterdir()], ["a-job"])
+
     def test_a_failure_in_the_codex_jobs_leaves_the_notes(self) -> None:
         self.note("old.md")
         self.kept("job")

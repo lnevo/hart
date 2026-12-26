@@ -25,7 +25,7 @@ ARCHIVE = f"{PROGRESS}/archive"
 FEED = "build-times/last-feed.json"  # why: build_times_last.LAST holds the lands of every pair older than it
 NOTES = (".md", ".log", ".txt", ".json")  # why: any other file in a dated folder may be saved work
 SESSION_FILE = re.compile(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\.json")
-BAD = (OSError, OverflowError, ValueError)  # why: one bad time or file must not stop the other prunes
+BAD = (OSError, OverflowError, ValueError, RecursionError)  # why: one bad time or file must not stop the other prunes
 Items = Iterator[tuple[str, Callable[[], bool]]]
 Groups = Callable[[list[str]], list[tuple[str, ...]]]
 
@@ -64,15 +64,20 @@ def job_newest(folder: Path) -> float:
         raise err
 
     try:
-        found = []
+        latest = part_time(str(folder), True)
         for top, dirs, names in os.walk(folder, onerror=stop):
-            if any(name == ".git" for name in dirs + names):
+            if any(name.lower() == ".git" for name in dirs + names):
                 return math.inf  # why: a repository holds work that may exist nowhere else
-            found += [os.lstat(os.path.join(top, name)) for name in dirs + names]
-        found.append(folder.lstat())
+            latest = max([latest, *(part_time(os.path.join(top, name), name in dirs) for name in dirs + names)])
     except OSError:
         return math.inf  # why: a part that cannot be read keeps the folder
-    return math.inf if any(stat.S_ISLNK(each.st_mode) for each in found) else max(each.st_mtime for each in found)
+    return latest
+
+
+def part_time(path: str, is_dir: bool) -> float:
+    found = os.lstat(path)
+    readable = os.access(path, os.R_OK | os.X_OK if is_dir else os.R_OK)
+    return found.st_mtime if readable and not stat.S_ISLNK(found.st_mode) else math.inf
 
 
 def drop_folder(path: Path, cutoff: float, age: Callable[[Path], float] = newest) -> bool:
@@ -148,8 +153,13 @@ def loose_notes(main: Path, cutoff: float) -> Items:
 
 def codex_jobs(cache: Path, cutoff: float) -> Items:
     for job in sorted(checked(cache, "codex-jobs").iterdir()):
-        if job.is_dir() and not job.is_symlink() and job_newest(job) < cutoff:
-            yield f"codex-jobs/{job.name}", functools.partial(drop_folder, job, cutoff, job_newest)
+        if job.is_dir() and not job.is_symlink() and job.name.lower() != ".git" and job_newest(job) < cutoff:
+            yield f"codex-jobs/{job.name}", functools.partial(drop_job, cache, job, cutoff)
+
+
+def drop_job(cache: Path, job: Path, cutoff: float) -> bool:
+    checked(cache, "codex-jobs")
+    return drop_folder(job, cutoff, job_newest)
 
 
 def changed(name: str, folder: int) -> float:
