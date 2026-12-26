@@ -114,6 +114,9 @@ CACHE_KEEP = 10  # why: snapshots kept in the cache; each holds a whole site bui
 ENGINE = (
     "factory/pipeline/snapshot_outputs.py",
     "factory/pipeline/snapshot_golden.py",
+    "factory/pipeline/manifest_base.py",
+    "factory/agent/git_cmd.py",
+    "tools/hartlib/src/hartlib/core/paths.py",
     GOLDEN_TOML,
 )
 FIXED_TIME = "946684800"  # why: 2000-01-01 UTC; a zip holds no time before 1980, so 0 breaks the Office builders
