@@ -1,4 +1,4 @@
-"""What housekeeping deletes once it is KEEP_DAYS old: lane W4d of wiki/projects/rerail.md."""
+"""What housekeeping moves to the archive and deletes once it is KEEP_DAYS old: lane W4d of wiki/projects/rerail.md."""
 
 from __future__ import annotations
 
@@ -23,7 +23,6 @@ KEEP_DAYS = 30
 PROGRESS = ".claude/progress"
 ARCHIVE = f"{PROGRESS}/archive"
 FEED = "build-times/last-feed.json"  # why: build_times_last.LAST holds the lands of every pair older than it
-NOTES = (".md", ".log", ".txt", ".json")  # why: any other file in a dated folder may be saved work
 SESSION_FILE = re.compile(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\.json")
 BAD = (OSError, OverflowError, ValueError, RecursionError)  # why: one bad time or file must not stop the other prunes
 Items = Iterator[tuple[str, Callable[[], bool]]]
@@ -41,22 +40,6 @@ def checked(base: Path, rel: str) -> Path:
     if folder.resolve() != base.resolve() / rel or not folder.is_dir():
         raise LeftAlone(f"{rel} is a link, lies elsewhere or is no folder")
     return folder
-
-
-def newest(folder: Path) -> float:
-    def stop(err: OSError) -> None:
-        raise err
-
-    try:
-        found = [folder.lstat().st_mtime]
-        for top, dirs, names in os.walk(folder, onerror=stop):
-            links = [name for name in dirs if os.path.islink(os.path.join(top, name))]
-            if any(not name.lower().endswith(NOTES) for name in names + links):
-                return math.inf
-            found += [os.lstat(os.path.join(top, name)).st_mtime for name in dirs + names]
-    except OSError:
-        return math.inf  # why: a part that cannot be read keeps the folder
-    return max(found)
 
 
 def job_newest(folder: Path) -> float:
@@ -79,21 +62,6 @@ def part_time(path: str, is_dir: bool) -> float:
     found = os.lstat(path)
     readable = os.access(path, os.R_OK | os.X_OK if is_dir else os.R_OK)
     return found.st_mtime if readable and not stat.S_ISLNK(found.st_mode) else math.inf
-
-
-def drop_folder(path: Path, cutoff: float) -> bool:
-    if path.is_symlink() or newest(path) >= cutoff:
-        return False
-    shutil.rmtree(path)
-    return True
-
-
-def day_folders(main: Path, cutoff: float) -> Items:
-    last = time.strftime("%Y-%m-%d", time.localtime(cutoff))
-    for path in sorted(checked(main, ARCHIVE).iterdir()):
-        dated = re.fullmatch(r"\d{4}-\d\d-\d\d", path.name) and path.name < last
-        if dated and path.is_dir() and not path.is_symlink() and newest(path) < cutoff:
-            yield f"{ARCHIVE}/{path.name}", functools.partial(drop_folder, path, cutoff)
 
 
 def in_use(main: Path) -> Callable[[Path], bool]:
@@ -250,7 +218,6 @@ def land_pairs(cache: Path, cutoff: float) -> Items:
 def prune(main: Path, cache: Path, now: float, dry_run: bool) -> tuple[bool, list[str]]:
     cutoff = now - KEEP_DAYS * 86400
     jobs = (
-        ("old progress notes", day_folders(main, cutoff)),
         ("old land logs", land_pairs(cache, cutoff)),
         ("old reconcile logs", files(cache, "housekeeping", functools.partial(named, "reconcile-land-*.log"), cutoff)),
         ("old orient logs", files(cache, "logs", functools.partial(named, "orient-agent-*.log"), cutoff)),
