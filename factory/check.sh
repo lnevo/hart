@@ -152,10 +152,8 @@ STATIC_LINES=("${MANIFEST_LINES[@]}")
 manifest_lines --ungrouped
 OWN_LINES=("${MANIFEST_LINES[@]}")
 for line in "${STATIC_LINES[@]}" "${OWN_LINES[@]}"; do MANIFEST_JOBS+="${line%% *} "; done
-# A notice step's exit 1 (a ratchet's findings) is a NOTICE, not a failure (owner 12-20 Q5; factory/ci/notices.sh)
+# A passing job's "NOTICE: " lines (check_mypy.py) are warnings in CI (factory/ci/notices.sh)
 source factory/ci/notices.sh || { echo "STOP: factory/ci/notices.sh did not load; no check ran" >&2; exit 2; }
-NOTICES=" $("$PY" factory/pipeline/manifest.py notices | paste -sd' ' -) " ||
-  { echo "STOP: factory/pipeline/manifest.py notices failed (its error is above); no check ran" >&2; exit 2; }
 has_step panels-tables "${STATIC_LINES[@]}" || { echo "STOP: no panels-tables job in factory/pipeline/manifest.py jobs check --group static: the panels step of factory/pipeline/checks.toml lists the steps of factory/pipeline/panels.toml, and the deploy gate reads panels-tables" >&2; exit 2; }
 has_step portal "${OWN_LINES[@]}" || { echo "STOP: no portal step in factory/pipeline/checks.toml; check.sh decides when it runs" >&2; exit 2; }
 # The guards (factory/ci/guards.sh) run first and stop the run; CHECK_GUARDS: docs/pipeline-map/checks-and-remote.md.
@@ -227,7 +225,7 @@ early_failures() {
   for j in "${!pids[@]}"; do
     rc=; (( j > COLLECTED )) && [[ -n "${pids[$j]}" && -z "${reported[$j]:-}" ]] && { read -r rc <"$JOBS/$j.rc"; } 2>/dev/null; [[ -n "$rc" ]] || continue
     reported[$j]=$rc
-    [[ "$rc" == 0 ]] || is_notice "$NOTICES" "${names[$j]}" "$rc" "$JOBS/$j.log" || { echo "EARLY FAILURE: ${names[$j]} FAILED ($(cat "$JOBS/$j.time" 2>/dev/null)s), more jobs still running"
+    [[ "$rc" == 0 ]] || { echo "EARLY FAILURE: ${names[$j]} FAILED ($(cat "$JOBS/$j.time" 2>/dev/null)s), more jobs still running"
       job_log "$j"; echo "EARLY FAILURE: end of ${names[$j]}; every job is reported in queue order once all have ended"; }
   done
 }
@@ -249,20 +247,15 @@ ci_group() {    # ci_group I STATUS: in CI, open job I's fold ("<name> (Ns, STAT
   echo "::group::${title//%/%25}"
 }
 collect() {
-  local i took whole results=()
+  local i took ok results=()
   for i in "${!names[@]}"; do
     COLLECTED=$i
     await_job "$i"
-    whole=
+    ok=
     if job_status "$i"; then
-      whole=0
+      ok=1
       ci_group "$i" passed
       echo "--- ${names[$i]} ($(cat "$JOBS/$i.time")s)"
-      results+=("${names[$i]}"$'\tpassed')
-    elif is_notice "$NOTICES" "${names[$i]}" "$(cat "$JOBS/$i.rc" 2>/dev/null)" "$JOBS/$i.log"; then
-      whole=1
-      ci_group "$i" notice
-      echo "--- ${names[$i]} NOTICE ($(cat "$JOBS/$i.time")s)"
       results+=("${names[$i]}"$'\tpassed')
     else
       fail=1
@@ -273,7 +266,7 @@ collect() {
     fi
     job_log "$i"
     if (( CI_REPORT )); then echo "::endgroup::"; fi
-    if (( CI_REPORT )) && [[ -n "$whole" ]]; then notice_warnings "${names[$i]}" "$JOBS/$i.log" "$whole"; fi
+    if (( CI_REPORT )) && [[ -n "$ok" ]]; then notice_warnings "${names[$i]}" "$JOBS/$i.log"; fi
   done
   # no job queued: the file stays empty (printf with no line would still write a newline), which the merge refuses
   if [[ -n "$RESULTS_TO" ]] && (( ${#results[@]} > 0 )) && ! printf '%s\n' "${results[@]}" >"$RESULTS_TO"; then

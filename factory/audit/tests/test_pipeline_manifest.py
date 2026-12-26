@@ -272,9 +272,6 @@ def scratch_check_sh(base: Path):
 STUB_MANIFEST = """import os, sys
 if os.environ.get("STUB_MANIFEST_FAIL"):
     sys.exit("manifest.py: stub manifest error")
-if sys.argv[1:] == ["notices"]:
-    print(os.environ.get("STUB_NOTICES", ""), end="")
-    sys.exit()
 var = {"--group": "STUB_STATIC", "--ungrouped": "STUB_OWN", "--docs-only": "STUB_DOCS"}[sys.argv[3]]
 print(os.environ.get(var, ""), end="")
 """
@@ -305,14 +302,12 @@ class DocsChecksShTest(unittest.TestCase):
             (repo / "factory/ci/docs_checks.sh").write_text((ROOT / "factory/ci/docs_checks.sh").read_text())
             (repo / "tools/env").mkdir(parents=True)
             (repo / "tools/env/repo_python.sh").write_text((ROOT / "tools/env/repo_python.sh").read_text())
-            (repo / "factory/ci/notices.sh").write_text((ROOT / "factory/ci/notices.sh").read_text())
             (repo / "factory/ci/unit_env.sh").write_text((ROOT / "factory/ci/unit_env.sh").read_text())
             bin_dir = repo / "bin"
             bin_dir.mkdir()
             (bin_dir / "python3").write_text(
                 "#!/usr/bin/env bash\n"
                 'if [[ "$1" == factory/pipeline/manifest.py ]]; then\n'
-                '  [[ "${2:-}" != notices ]] || { printf %s "${STUB_NOTICES:-}"; exit 0; }\n'
                 '  [[ -z "${STUB_MANIFEST_FAIL:-}" ]] || { echo "manifest.py: stub error" >&2; exit 1; }\n'
                 '  printf %s "$STUB_DOCS"; exit 0\n'
                 "fi\n"
@@ -376,16 +371,6 @@ class DocsChecksShTest(unittest.TestCase):
                 self.assertIn(said, done.stdout)
                 self.assertNotIn("ran ", done.stdout)
 
-    def test_a_notice_step_s_exit_1_is_a_notice_on_the_docs_path_too(self) -> None:
-        # why: owner 12-20 Q5; a notice step on the full path (a stub name here), so the docs-only path may not fail on it
-        lines = "agent-docs python3 tools/fail.py\n"
-        noticed = self.run_docs(STUB_DOCS=lines, STUB_NOTICES="agent-docs\n")
-        self.assertEqual(0, noticed.returncode, noticed.stdout + noticed.stderr)
-        self.assertIn("--- agent-docs NOTICE", noticed.stdout)
-        self.assertIn("FAIL a finding", noticed.stdout)
-        failed = self.run_docs(STUB_DOCS=lines, STUB_NOTICES="")
-        self.assertEqual(1, failed.returncode, failed.stdout + failed.stderr)
-
     def test_a_check_that_reads_stdin_does_not_eat_the_lines_after_it(self) -> None:
         done = self.run_docs(STUB_DOCS="eat python3 tools/eat.py\nnext python3 tools/next.py\n")
         self.assertEqual(0, done.returncode, done.stdout + done.stderr)
@@ -417,7 +402,7 @@ CHECK_SH_MACHINERY = {
     "factory/ci/guards.sh",
     "factory/ci/unit_env.py",
     "factory/ci/unit_env.sh",
-    "factory/ci/notices.sh",  # why: which failed jobs are notices (owner 12-20 Q5); it runs no check
+    "factory/ci/notices.sh",  # why: a passing job's NOTICE lines become CI warnings; it runs no check
     "factory/ci/unit_order.py",  # why: runs a unit job's own unittest arguments in a seeded order; it adds no check
 }
 SCRIPT_RE = re.compile(r"[\w$\"{}./*-]*/[\w*.-]*\.(?:py|sh)\b")

@@ -287,10 +287,16 @@ It replaces `factory/ci/path_gate.py`, the trace-based reads in `factory/ci/unit
 
 ### W2d
 
-- Lint ratchet: `factory/audit/check_ruff.py` returns 1 when a `lint_ratchet.py` count rose.
-- Notice machinery (no step uses it): `factory/pipeline/manifest_checks.py`, `manifest.py`, `factory/ci/notices.sh`, the notice calls in `check.sh` and `guards.sh`.
-- Merge the repeated checkout, submodule, Python and cache steps in `check.yml`. CodeQL runs once per change. `factory/ci/ci_wall.py` and its test go (`www/scripts/build_times_feed.py` computes the same).
-- Stale: the four risky rows (with W1c); `GENERATED` in `factory/ci/changed_kind.py` and the pipeline-map leftovers (`.gitignore`, `unit_decls.py`, its test; `docs/pipeline-map/checks-and-remote.md` is still the only guide to the checks); the R31 comments in `checks.toml` and `check_operations_settings.py`; the `check_hand_tables` mentions in `unit_decls.py` and [test-cleanup](test-cleanup.md); the cache key `pyenv-report-cards-mypy-` in `check.yml`; `changed_kind.py --compare` and the dead fallback path in `.githooks/pre-commit`.
+Part A (the lint and notice items; #3253 is its base):
+- Lint: a rise in a lint count prints nothing and fails nothing. `factory/audit/check_ruff.py` drops the rise gate (`risen`, `held_to_base`, `held_to_head`) and `lint_ratchet.py` drops `Rise`, `rises`, `held` and `check`. Plain ruff findings, unformatted files and setup errors keep failing. `lint_ratchet.RULES`, `counts()`, `tally()`, `graded`, `lintable` and `ratchet_base.py` stay for the nightly cards (W8a).
+- Notice machinery: the `notice` field of `checks.toml`, the `notices` subcommand of `manifest.py`, `is_notice` and the dead NOTICE headings go. `factory/ci/notices.sh` keeps `notice_warnings`: the mypy notice uses it. `tools/hosts/deploy/ci_pass.py` keeps accepting the `notice` word in old log folds.
+- Stale, done: the dead `tools/audit` fallback in `.githooks/pre-commit`, the two pipeline-map lines in `.gitignore`, `GENERATED` in `factory/ci/changed_kind.py`.
+
+Left for W2b: the build-times step in `check.yml`, `factory/ci/ci_wall.py` and its test (`www/scripts/build_times_feed.py` stays: it feeds the admin page and is not the same number).
+
+Decided not to build: the composite action for the repeated `check.yml` steps (1 to 3 seconds a run is not worth a new place to pin). CodeQL stays as it is: it runs on the pull request and again on the push when it merges, plus weekly.
+
+Not stale, kept: the four risky rows and `lane.js` (W1c); the cache key `pyenv-report-cards-mypy-` (kept so no cache goes cold); `changed_kind.py --compare` (`check.yml` uses it); the R31 comments (their page, repo-trim, exists); the `check_hand_tables` mentions; the `unit_decls.py` read of `docs/pipeline-map/`, since `checks-and-remote.md` is still the only guide to the checks.
 
 ### W3a to W3c: the job record and five views
 

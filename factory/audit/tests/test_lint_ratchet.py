@@ -1,4 +1,4 @@
-"""The code card's lint ratchet, lint_ratchet.py and check_ruff.py (wiki/report-cards.md)."""
+"""The code card's lint counts, lint_ratchet.py (wiki/report-cards.md): counted per file, and no rise fails check_ruff.py."""
 
 from __future__ import annotations
 
@@ -38,117 +38,30 @@ class Ruff(unittest.TestCase):
             self.skipTest(str(err))
 
 
-class RisesTests(Ruff):
-    def test_worse_fails_naming_the_file_the_counts_and_the_fix(self) -> None:
-        got = lr.rises(self.ruff, {"tools/a.py": SIMPLE + BLIND}, {"tools/a.py": SIMPLE})
-        self.assertEqual(got, [lr.Rise("tools/a.py", "BLE001", 0, 1)])
-        self.assertIn("tools/a.py: BLE001 findings rose from 0 at the base to 1", got[0].message())
-        self.assertIn("catch the exceptions the code raises", got[0].message())
+class CountsTests(Ruff):
+    def test_each_rule_is_counted_per_file(self) -> None:
+        got = lr.counts(self.ruff, {"a.py": SIMPLE, "b.py": BLIND, "c.py": branches(12) + BLIND})
+        self.assertEqual(got, {"a.py": {}, "b.py": {"BLE001": 1}, "c.py": {"C901": 1, "BLE001": 1}})
 
-    def test_same_and_better_pass(self) -> None:
-        self.assertEqual(lr.rises(self.ruff, {"a.py": BLIND}, {"a.py": BLIND}), [])
-        self.assertEqual(lr.rises(self.ruff, {"a.py": SIMPLE}, {"a.py": BLIND + branches(12)}), [])
+    def test_a_count_per_rule_adds_up_over_the_functions_of_a_file(self) -> None:
+        text = BLIND + BLIND.replace("def g", "def h")
+        self.assertEqual(lr.counts(self.ruff, {"a.py": text}), {"a.py": {"BLE001": 2}})
 
-    def test_a_new_file_starts_at_zero(self) -> None:
-        got = lr.rises(self.ruff, {"a.py": branches(12)}, {"a.py": None})
-        self.assertEqual([r.rule for r in got], ["C901"])
-        self.assertEqual(lr.rises(self.ruff, {"a.py": SIMPLE}, {}), [])
-
-    def test_a_count_moved_to_another_rule_still_fails_there(self) -> None:
-        got = lr.rises(self.ruff, {"a.py": "def f(a, b, c, d, e, f):\n    return a\n"}, {"a.py": BLIND})
-        self.assertEqual([(r.rule, r.before, r.after) for r in got], [("PLR0913", 0, 1)])
-
-    def test_jython_and_python_2_files_are_not_counted(self) -> None:
-        self.assertEqual(lr.rises(self.ruff, {"a.py": "print 'x'\n" + BLIND}, {"a.py": None}), [])
-        self.assertEqual(lr.rises(self.ruff, {"a.py": "import jmri\n" + BLIND}, {"a.py": None}), [])
+    def test_no_files_gives_no_counts(self) -> None:
+        self.assertEqual(lr.counts(self.ruff, {}), {})
 
 
-class HeldTests(Ruff):
-    def setUp(self) -> None:
-        super().setUp()
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.root = Path(os.path.realpath(tmp.name))
-        self.git("init", "-q")
-        self.write("tools/a.py", BLIND)
-        self.write("tools/tests/test_a.py", SIMPLE)
-        self.git("add", ".")
-        self.git("-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "base")
-        self.base = self.git("rev-parse", "HEAD").strip()
+class GradedTests(unittest.TestCase):
+    def test_only_the_code_card_files_are_graded(self) -> None:
+        self.assertTrue(lr.graded("tools/a.py"))
+        for path in ("tools/tests/test_a.py", "tools/test_a.py", "archive/old.py", "external/x/y.py", "tools/a.sh"):
+            with self.subTest(path=path):
+                self.assertFalse(lr.graded(path))
 
-    def git(self, *args: str) -> str:
-        return subprocess.run(["git", "-C", str(self.root), *args], capture_output=True, text=True, check=True).stdout
-
-    def write(self, rel: str, text: str) -> None:
-        (self.root / rel).parent.mkdir(parents=True, exist_ok=True)
-        (self.root / rel).write_text(text, encoding="utf-8")
-
-    def test_a_changed_file_is_held_to_its_base_count(self) -> None:
-        self.write("tools/a.py", BLIND + BLIND.replace("def g", "def h"))
-        with mock.patch.dict(os.environ, {"CHECK_BASE": self.base}):
-            got = lr.check(self.root, self.ruff)
-        self.assertEqual(got, [lr.Rise("tools/a.py", "BLE001", 1, 2)])
-
-    def test_a_renamed_file_is_held_to_its_source(self) -> None:
-        self.git("mv", "tools/a.py", "tools/b.py")
-        self.assertEqual(lr.held(self.root, self.ruff, self.base, ["tools/b.py"]), [])
-
-    def test_a_test_file_is_not_graded(self) -> None:
-        self.write("tools/tests/test_a.py", BLIND)
-        self.assertEqual(lr.held(self.root, self.ruff, self.base, ["tools/tests/test_a.py"]), [])
-
-    def test_the_hook_compares_the_edited_file_with_head(self) -> None:
-        self.write("tools/a.py", BLIND + branches(12))
-        (self.root / "requirements.txt").write_text(
-            (ROOT / "requirements.txt").read_text(encoding="utf-8"), encoding="utf-8"
-        )
-        with mock.patch.object(cr, "candidates", lambda root: [self.ruff]):
-            got = cr.held_to_head(self.root, str(self.root / "tools/a.py"))
-        self.assertEqual(len(got), 1)
-        self.assertIn("C901 findings rose from 0 at the base to 1", got[0])
-
-    def test_a_git_failure_in_the_hook_is_a_setup_error_so_the_edit_is_not_blocked(self) -> None:
-        (self.root / "requirements.txt").write_text(
-            (ROOT / "requirements.txt").read_text(encoding="utf-8"), encoding="utf-8"
-        )
-        failing = mock.patch.object(lr, "held", side_effect=lr.ratchet_base.BaseError("git timed out"))
-        with mock.patch.object(cr, "candidates", lambda root: [self.ruff]), failing:
-            with self.assertRaisesRegex(cr.RuffSetupError, "lint ratchet: git timed out"):
-                cr.held_to_head(self.root, str(self.root / "tools/a.py"))
-
-
-class MainTests(unittest.TestCase):
-    def test_a_rise_fails_the_whole_repo_run_and_a_base_error_cannot_run(self) -> None:
-        rise = lr.Rise("tools/a.py", "C901", 2, 3)
-        quiet = (
-            mock.patch.object(cr, "run", return_value=(0, "")),
-            mock.patch.object(cr, "format_check", return_value=(0, "")),
-        )
-        with quiet[0], quiet[1], mock.patch.object(cr, "held_to_base", return_value=[rise]):
-            out = io.StringIO()
-            with contextlib.redirect_stdout(out):
-                self.assertEqual(cr.main([]), 1)
-        self.assertIn("tools/a.py: C901 findings rose from 2 at the base to 3", out.getvalue())
-        with (
-            quiet[0],
-            quiet[1],
-            mock.patch.object(cr, "held_to_base", side_effect=cr.ratchet_base.BaseError("no base")),
-        ):
-            with contextlib.redirect_stderr(io.StringIO()):
-                self.assertEqual(cr.main([]), 2)
-        with quiet[0], quiet[1], mock.patch.object(cr, "held_to_base", return_value=[]):
-            with contextlib.redirect_stdout(io.StringIO()):
-                self.assertEqual(cr.main([]), 0)
-
-    def test_named_files_skip_the_ratchet(self) -> None:
-        quiet = (
-            mock.patch.object(cr, "run", return_value=(0, "")),
-            mock.patch.object(cr, "format_check", return_value=(0, "")),
-        )
-        with quiet[0], quiet[1], mock.patch.object(cr, "held_to_base") as held:
-            with contextlib.redirect_stdout(io.StringIO()):
-                self.assertEqual(cr.main(["x.py"]), 0)
-        held.assert_not_called()
+    def test_jython_and_python_2_files_are_not_lintable(self) -> None:
+        self.assertTrue(lr.lintable(SIMPLE))
+        self.assertFalse(lr.lintable("print 'x'\n"))
+        self.assertFalse(lr.lintable("import jmri\n" + BLIND))
 
 
 class UnreadableTests(unittest.TestCase):
@@ -162,10 +75,64 @@ class UnreadableTests(unittest.TestCase):
                     lr.counts(fake, {"a.py": SIMPLE})
 
 
-class UnreadableBaseTests(Ruff):
-    def test_a_base_that_did_not_parse_is_not_compared_as_zero(self) -> None:
-        self.assertEqual(lr.rises(self.ruff, {"a.py": BLIND}, {"a.py": "print 'x'\n"}), [])
-        self.assertEqual(lr.rises(self.ruff, {"a.py": BLIND}, {"a.py": "import jmri\n"}), [])
+class WholeRepoRunTests(Ruff):
+    """check_ruff.py on a scratch repo whose base commit holds a file and whose working tree makes its counts rise."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(os.path.realpath(tmp.name))
+        self.git("init", "-q")
+        self.write("requirements.txt", (ROOT / "requirements.txt").read_text(encoding="utf-8"))
+        self.write("ruff.toml", '[lint]\nselect = ["E", "F"]\n')
+        self.write("mypy.ini", (ROOT / "mypy.ini").read_text(encoding="utf-8"))
+        self.write("tools/a.py", SIMPLE)
+        self.git("add", ".")
+        self.git("-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "base")
+        self.patches = (
+            mock.patch.object(cr, "ROOT", self.root),
+            mock.patch.object(cr, "candidates", lambda root: [self.ruff]),
+            mock.patch.dict(os.environ, {"CHECK_BASE": self.git("rev-parse", "HEAD").strip()}),
+        )
+        for patch in self.patches:
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def git(self, *args: str) -> str:
+        return subprocess.run(["git", "-C", str(self.root), *args], capture_output=True, text=True, check=True).stdout
+
+    def write(self, rel: str, text: str) -> None:
+        (self.root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (self.root / rel).write_text(text, encoding="utf-8")
+
+    def run_main(self) -> tuple[int, str]:
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            return cr.main([]), out.getvalue()
+
+    def test_a_file_with_a_new_lint_rise_passes_and_prints_nothing_about_it(self) -> None:
+        self.write("tools/a.py", "\n\n".join((SIMPLE, BLIND, branches(12).replace("def f", "def h"))))
+        self.git("add", ".")
+        self.assertEqual(lr.counts(self.ruff, {"a.py": (self.root / "tools/a.py").read_text()})["a.py"].get("C901"), 1)
+        code, out = self.run_main()
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("rose", out)
+        self.assertIn("no findings, and every CPython file is formatted", out)
+
+    def test_a_plain_ruff_finding_still_fails(self) -> None:
+        self.write("tools/a.py", "import os\n" + SIMPLE)
+        self.git("add", ".")
+        code, out = self.run_main()
+        self.assertEqual(code, 1, out)
+        self.assertIn("F401", out)
+
+    def test_an_unformatted_file_still_fails(self) -> None:
+        self.write("tools/a.py", "def f(x):\n    return   x\n")
+        self.git("add", ".")
+        code, out = self.run_main()
+        self.assertEqual(code, 1, out)
+        self.assertIn("not as ruff format writes them", out)
 
 
 if __name__ == "__main__":

@@ -30,9 +30,7 @@ from hartlib.core import paths  # noqa: E402
 
 hartlib.root.use("factory/audit")
 import noqa_hold  # noqa: E402
-import lint_ratchet  # noqa: E402
 import python_scope  # noqa: E402
-import ratchet_base  # noqa: E402
 
 ROOT = paths.REPO_ROOT
 CONFIG = "ruff.toml"
@@ -322,31 +320,6 @@ def fix(
     return names
 
 
-def held_to_head(root: Path, path: str) -> list[str]:
-    root = Path(os.path.realpath(root))
-    rel = os.path.relpath(os.path.realpath(path), root)
-    if rel.startswith("..") or not (root / ".git").exists() or str(root / rel) in git_ignored(root, [str(root / rel)]):
-        return []
-    try:
-        risen = lint_ratchet.held(root, find_ruff(pinned_version(root), candidates(root)), "HEAD", [rel])
-    except (lint_ratchet.LintError, ratchet_base.BaseError) as err:
-        raise RuffSetupError(f"lint ratchet: {err}") from err
-    return [r.message() for r in risen]
-
-
-def held_to_base(root: Path) -> list[lint_ratchet.Rise]:
-    found: list[lint_ratchet.Rise] = lint_ratchet.check(root, find_ruff(pinned_version(root), candidates(root)))
-    return found
-
-
-def say_risen(risen: list[lint_ratchet.Rise]) -> None:
-    if risen:
-        print("\n".join(r.message() for r in risen))
-        print(
-            f"check_ruff: {len(risen)} lint count(s) rose against the base (the code card's complex, args, swallowed)"
-        )
-
-
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("files", nargs="*", help="files to check (default: the whole repo)")
@@ -374,11 +347,9 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         count, out = run(ROOT, args.files or None)
         unformatted, listed = format_check(ROOT, args.files or None)
-        risen = [] if args.files or not (ROOT / ".git").exists() else held_to_base(ROOT)
-    except (RuffSetupError, RuffError, lint_ratchet.LintError, ratchet_base.BaseError) as err:
+    except (RuffSetupError, RuffError) as err:
         print(f"check_ruff: {err}", file=sys.stderr)
         return 2
-    say_risen(risen)
     if count:
         print(out)
         print(f"check_ruff: {count} finding(s). Fix them; ruff.toml says what is ignored and why.")
@@ -388,7 +359,7 @@ def main(argv: list[str] | None = None) -> int:
             f"check_ruff: {unformatted} file(s) not as ruff format writes them. "
             "Run: python3 factory/audit/check_ruff.py --fix FILE..."
         )
-    if count or unformatted or risen:
+    if count or unformatted:
         return 1
     print("check_ruff: no findings, and every CPython file is formatted")
     return 0

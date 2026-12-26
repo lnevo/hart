@@ -33,10 +33,7 @@ tools/env/hart.env
 .pages-dist/
 .deploy-manifest.json
 
-# Views built where they are used, not committed (ADR-036); the two pipeline map pages are no longer built (D1224-4213)
-# and stay ignored for checkouts that still hold a copy
-/docs/pipeline-map/index.html
-/www/library/pipeline-map.html
+# Views built where they are used, not committed (ADR-036)
 /docs/INDEX.md
 # the site's generated JSON (ADR-036, 2026-11-25): www/scripts/site_views.py builds them; the site build writes its
 # own copies, the local preview (serve_portal.py, make site-data) writes these, check.sh builds them in memory

@@ -44,7 +44,7 @@ The mypy ratchet measures against the base commit (`factory/audit/ratchet_base.p
 A branch becomes a PR only after these pass on it, in order. A lane runs steps 1, 2 and 5 with one `make ready FILES=... MSG=... TITLE=... BODY_FILE=...` (`factory/ship.py`), which stops at the first failure and reports the PR, the head and the remote log.
 
 1. `git fetch`, merge `origin/main` when the rule above says so, then regenerate what the branch owns.
-2. The ratchets (`check_mypy.py`, `check_ruff.py`) and the static jobs run in CI's guards and `check.sh`, not in `make ready` (owner 12-20 Q4). `make ready` itself runs only the public-text check. The lane fixes any rise CI reports; `make static` (about 20 s) is an optional local run.
+2. Ruff and the mypy ratchet (`check_ruff.py`, `check_mypy.py`) and the static jobs run in CI's guards and `check.sh`, not in `make ready` (owner 12-20 Q4). `make ready` itself runs only the public-text check. The lane fixes any finding CI reports (a rise in a mypy count is a warning, a rise in a lint count prints nothing); `make static` (about 20 s) is an optional local run.
 3. `git add` new files.
 4. No local step: CI's `check` is the gate.
 5. Push without a PR, then the gate `make ready` prints in one line. When a changed path feeds a check step that reads a private file (`factory/ci/changed_kind.py --private`; today the AnyRail plan), the plan checks run on dev (`factory/ship_plan.py`, D1220-9fd5 A) and the PR opens only when they pass. To force the remote run (`REMOTE=1` on make ready is gone): run `make remote CMD="./factory/check.sh"` with the log saved, and open the PR only on ALL PASSED. Either way GitHub's check is the gate for a full change: the PR opens as a draft and leaves draft only once that check passes.
