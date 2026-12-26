@@ -121,7 +121,7 @@ class WholeRepoRunTests(Ruff):
         self.assertIn("no findings, and every CPython file is formatted", out)
 
     def test_a_plain_ruff_finding_still_fails(self) -> None:
-        self.write("tools/a.py", "import os\n" + SIMPLE)
+        self.write("tools/a.py", "import os\n\n\n" + SIMPLE)
         self.git("add", ".")
         code, out = self.run_main()
         self.assertEqual(code, 1, out)

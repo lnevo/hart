@@ -15,7 +15,7 @@
                                       ready then runs the plan checks on the Mac), else "github: <why>"
 
 "docs" only when every path is prose that the quick docs checks cover: Markdown outside the agent rules (CLAUDE.md
-and the folders' AGENTS.md; the root AGENTS.md is docs, ROOT_AGENTS) and the generated map folder, and under .claude/
+and the folders' AGENTS.md; the root AGENTS.md is docs, ROOT_AGENTS), and under .claude/
 only the skills' and subagents' (CLAUDE_DOCS). Anything else, and an empty list, is "full". The paths are
 repo-relative with "/" separators (git diff --name-only).
 
