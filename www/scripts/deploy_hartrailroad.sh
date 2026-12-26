@@ -16,7 +16,7 @@
 # and the site deploy never deletes status/.
 # Only top-level *.json files in data/ go up; any other file there needs the script changed.
 # --portal-pages copies only the pages (the build without data/) to status/ and leaves status/data/ alone. Nothing starts it:
-# run it by hand only when cron is stopped or the live pages are wrong. It takes the portal lock and checks the login first.
+# run it by hand only when cron is stopped or pages are wrong, never while the layout is held (R74: the build reads it). Locks, checks login.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 REPO="$(git -C "$ROOT" rev-parse --show-toplevel)"
