@@ -8,6 +8,7 @@ import json
 import os
 import sys
 import tempfile
+import time
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -42,6 +43,15 @@ Lead: Chief Engineer, since 2026-12-26 06:00
 | W1 | Shipping. | Done, #1 |
 | W2 | Checks. | Queued |
 """
+
+
+def setUpModule() -> None:
+    # why: ETAs are the build machine's local time (the Mac), and the CI runner is on UTC
+    zone = mock.patch.dict(os.environ, {"TZ": "America/New_York"})
+    zone.start()
+    time.tzset()
+    unittest.addModuleCleanup(time.tzset)
+    unittest.addModuleCleanup(zone.stop)
 
 
 def at(hour: int, minute: int = 0) -> str:
