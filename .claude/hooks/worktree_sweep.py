@@ -379,7 +379,7 @@ def lanes_lines(
 
 
 def start_unlanded(project: str) -> tuple[subprocess.Popen | str, float] | None:
-    # why: the backstop for a PR whose owner session went idle or exited without make highball (pr_unlanded.py sweep)
+    # why: the backstop for a PR nobody is landing (pr_unlanded.py sweep)
     return start_lanes(project, UNLANDED_SCRIPT, ("sweep", "--gh-timeout", str(UNLANDED_GH_TIMEOUT)), "Unlanded PRs")
 
 

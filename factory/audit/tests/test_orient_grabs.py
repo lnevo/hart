@@ -96,13 +96,12 @@ class GrabsTest(unittest.TestCase):
         self.assertTrue(g.fixing([{"body": "Lane x\nFixes main red: https://github.com/o/r/actions/runs/1\n"}]))
         self.assertFalse(g.fixing([{"body": "no such line"}, {}]))
 
-    def test_unlanded_lists_open_prs_with_an_alarm_and_no_live_owner(self) -> None:
+    def test_unlanded_lists_open_prs_with_an_alarm_and_no_land_job(self) -> None:
         evs = [ev("notice", 1, trigger="pr-unlanded", key=f"pr-unlanded:{n}") for n in (7, 8, 9, 7)]
         evs.append(ev("notice", 2, trigger="pr-unlanded", key="pr-unlanded:x"))
         prs = [{"number": 7, "headRefName": "agent/claude/a"}, {"number": 8, "headRefName": "agent/claude/b"}]
-        out = g.unlanded(evs, prs, NOW, gone=lambda o, at: "owner process 4 gone", is_landing=lambda n: n == 8)
-        self.assertEqual(["  PR #7 agent/claude/a: owner process 4 gone: make land PR=7, or hand it off"], out)
-        self.assertEqual([], g.unlanded(evs, prs, NOW, gone=lambda o, at: "", is_landing=lambda n: False))
+        out = g.unlanded(evs, prs, NOW, is_landing=lambda n: n == 8)
+        self.assertEqual(["  PR #7 agent/claude/a: no land job: make land PR=7, or hand it off"], out)
 
     def test_kept_worktrees_leave_out_live_work(self) -> None:
         entries = [
@@ -160,10 +159,9 @@ class GrabsTest(unittest.TestCase):
             with (
                 mock.patch.object(g.owner_notify, "read_report", return_value=[]),
                 mock.patch.object(g.pr_owner, "landing", return_value=False),
-                mock.patch.object(g.pr_owner, "read", return_value=None),
             ):
                 out = g.grab_lines([{"number": 7, "headRefName": "agent/claude/a"}], NOW, folder)
-        self.assertIn("  PR #7 agent/claude/a: no owner recorded: make land PR=7, or hand it off", out)
+        self.assertIn("  PR #7 agent/claude/a: no land job: make land PR=7, or hand it off", out)
 
     def test_grab_lines_stay_local_and_quick(self) -> None:
         start = time.monotonic()

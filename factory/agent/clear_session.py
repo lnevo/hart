@@ -182,33 +182,7 @@ def open_tasks(pid: int, session: str, w: World, skip: set[int] | None = None) -
             tasks.append(f"a shell (PID {child}) runs: a background shell, Monitor or command")
         elif not any(q in command for q in QUIET_CHILDREN) and not all(g in command for g in GIT_WATCHER):
             tasks.append(f"process {child} runs: {command[:100]}")
-    tasks += recorded_jobs(pid, session, w)
     return tasks
-
-
-def job_pid(name: str, log_dir: Path) -> int | None:
-    # why: the pid a make ready BG=1 job recorded, if that process still runs bgjob.py
-    try:
-        pid = int((log_dir / f"{name}.pid").read_text(encoding="utf-8"))
-        line = subprocess.run(["ps", "-o", "command=", "-p", str(pid)], capture_output=True, text=True, timeout=30)
-    except (OSError, ValueError, subprocess.SubprocessError):
-        return None
-    return pid if "bgjob.py" in line.stdout else None
-
-
-def recorded_jobs(pid: int, session: str, w: World) -> list[str]:
-    import pr_owner
-
-    out = []
-    jobs = Path(w.env.get("HART_JOB_LOGS") or Path.home() / ".cache" / "hart" / "jobs")
-    for owner in pr_owner.read_all():
-        if owner.pid != pid and (not session or owner.session != session):
-            continue
-        if pr_owner.landing(owner.pr):
-            out.append(f"make land runs for PR #{owner.pr}")
-        if owner.worktree and job_pid(f"ready-{Path(owner.worktree).name}", jobs):
-            out.append(f"make ready BG=1 runs in {owner.worktree}")
-    return out
 
 
 def registry_entry(pid: int) -> dict[str, Any]:

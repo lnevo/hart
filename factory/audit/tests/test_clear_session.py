@@ -19,7 +19,6 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent")
 import clear_session  # noqa: E402
-import pr_owner  # noqa: E402
 
 SWEEP = hartlib.root.REPO_ROOT / ".claude/hooks/worktree_sweep.py"
 PID = os.getpid()  # why: tab_title drops a record whose pid is not alive; this test process is
@@ -90,9 +89,7 @@ class Base(unittest.TestCase):
             "HART_CLEAR_DIR": "clear",
             "HART_TITLES_DIR": "titles",
             "HART_SESSIONS_DIR": "sessions",
-            "HART_PR_OWNERS_DIR": "owners",
             "HART_LAND_LOGS": "land",
-            "HART_JOB_LOGS": "jobs",
             "HART_CLAUDE_PROJECTS": "projects",
         }
         env = {k: str(self.base / v) for k, v in dirs.items()}
@@ -280,13 +277,6 @@ class Clear(Base):
         self.make_ready()
         self.fake.children.append((70004, "node server.js"))
         self.assertIn("process 70004", self.refused(clear_session.clear, "hart-7a", True, self.world))
-
-    def test_land_job_of_session_refused(self) -> None:
-        self.make_ready()
-        owner = {"pr": 2600, "branch": "b", "head": "h", "session": SESSION, "pid": PID, "at": "x"}
-        (self.base / "owners" / "2600.json").write_text(json.dumps(owner), encoding="utf-8")
-        with mock.patch.object(pr_owner, "landing", return_value=True):
-            self.assertIn("make land runs for PR #2600", self.refused(clear_session.clear, "hart-7a", True, self.world))
 
     def test_typed_input_refused(self) -> None:
         self.make_ready()
