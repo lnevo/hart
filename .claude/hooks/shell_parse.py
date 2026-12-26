@@ -278,7 +278,9 @@ def _wrapper(
     if head in RUNNERS and len(words) > 1:
         rest = _options(words[1:], RUNNERS[head])
         if rest[:1] == ["run"]:
-            return _unwrap(_options(rest[1:], RUNNERS[head]), assigned, from_input, stdin, reading.deeper())
+            rest = _options(rest[1:], RUNNERS[head])
+            rest = ["python", *rest] if head == "uv" and rest[:1] == ["-"] else rest
+            return _unwrap(rest, assigned, from_input, stdin, reading.deeper())
     return None
 
 
