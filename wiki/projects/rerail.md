@@ -1,7 +1,7 @@
 # Rerail: cut the factory down (2026-12-25)
 
 Status: active (2026-12-25)
-Lead: Chief Engineer (lees-mac-mini-4-local-gleaming-glacier), since 2026-12-25 23:01
+Lead: Chief Engineer, since 2026-12-25 23:01
 Goal: Cut the factory down to what earns its keep, in ten waves, without losing a safety guard. What stays must be reliable, so agents need no chores and the owner can trust the portal.
 
 The owner planned this section by section on 2026-12-25, approved the plan as final and gave the go for the whole order. This page is the project's state. A fresh session or a cloud agent works from this page alone. It replaces the old lanes R1 to R5 and C1; PR #3243 is now lane W0b.
