@@ -109,7 +109,10 @@ writes through a symlink and rewrites a hard-linked file in place, which is not 
 the path itself and leaves other links on the old file. `tracked_files(root, *pathspecs, submodules=True)` is
 `git ls-files` (with `submodules=False`, submodule entries left out; `manifest_base.py` keeps its own copy, as the
 manifest loads no module from outside its folder) and raises `GitError` when git cannot list them.
-It never walks the folder instead, which would find untracked and ignored files.
+It never walks the folder instead, which would find untracked and ignored files. It runs git
+through `git_stdout(root, *args, label="", codes=(0,), timeout=60)`, which gives the bytes a git command prints, or
+raises `GitError` when git cannot run, times out or exits with a code not in `codes`. `label` names the command in the
+message.
 
 ### `hartlib.film_pace`
 
