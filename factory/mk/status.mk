@@ -1,6 +1,6 @@
 # Who works on what and how the repo is doing: orient, inflight, capacity, housekeeping, measures.
 # The top-level Makefile includes this file and holds the shared variables (PY, sh_arg, ready_arg).
-.PHONY: job jobs status-preview capacity orient inflight launch-log api-pace
+.PHONY: jobs status-preview capacity orient inflight launch-log api-pace
 
 .PHONY: housekeeping session-watch inbox-wait handoff-send handoff-status
 housekeeping:  ## Worktree sweep, progress prune, notes and logs over 30 days old deleted (age_prune.py) and merged local branches deleted (git branch -d), then the lane-row reconcile (its failure does not change the exit code) and the owner alarms (main red twice, portal stale, a worktree kept over 24 h); DRY=1 names them only. Cron runs it hourly
@@ -23,11 +23,8 @@ handoff-status:  ## Whether the hand-off for session TO is waiting or read, and 
 ux-measure:  ## Website UX areas scored by fixed rules (rubric ux-5, factory/agent/ux_rubric_5.toml, written to ux5-*.json: the eight measured areas and Facts sourced and Value to readers from the facts register, factory/agent/ux_facts.py) on the slices' pages of the live site, headless Chrome; Chrome measurements cached by commit and the served pages in ~/.cache/hart/ux-measure, links checked each run (the last line names the file): make ux-measure [COMMIT=HEAD] [BASE=url] [PAGES="/a/ /b/"] [FRESH=1] [JSON=1] [RUBRIC=ux-1] (ux-6: factory/agent/ux_rubric_6.toml, Facts sourced weighted by source tier, written to ux6-*.json; ux-2: factory/agent/ux_rubric_2.toml, written to ux2-*.json; ux-1: the earlier rules of factory/agent/ux_rubric.toml, written to ux-*.json); [LOCAL=1]; without BASE, when the Mac is busy (its heavy slot is taken, or the load is over HART_BUSY_LOAD, default the core count) and a Windows slot is free, a checkout with no uncommitted or untracked files runs it on the Windows box, pushed or not, and the result JSON is written into the Mac's cache under the same name (factory/agent/ux_remote.py); LOCAL=1 or BASE keeps it on the Mac
 	@$(PY) factory/agent/ux_remote.py $(if $(filter 1 yes true,$(value LOCAL)),--local) -- --commit $(if $(value COMMIT),$(call sh_arg,COMMIT),HEAD) $(if $(value BASE),--base $(call sh_arg,BASE)) $(if $(value PAGES),--pages $(call sh_args,PAGES)) $(if $(filter 1 yes true,$(value FRESH)),--fresh) $(if $(filter 1 yes true,$(value JSON)),--json) $(if $(value RUBRIC),--rubric $(call sh_arg,RUBRIC))
 
-job:  ## The job list (~/.cache/hart/jobs.tsv, factory/jobs.py): add a row with make job TITLE="..." [DEPT=...] [OWNER=...] [ETA=...] (prints the id), change one with make job ID=J-12 [STATE=queued|building|review|owner|done|dropped] [ETA=...] [OWNER=...] [PR=...] [DEPT=...]
-	@$(PY) factory/jobs.py $(if $(value ID),set $(call sh_arg,ID) $(if $(value STATE),--state $(call sh_arg,STATE)) $(if $(value PR),--pr $(call sh_arg,PR)),add $(call sh_arg,TITLE)) $(if $(value DEPT),--dept $(call sh_arg,DEPT)) $(if $(value OWNER),--owner $(call sh_arg,OWNER)) $(if $(value ETA),--eta $(call sh_arg,ETA))
-
-jobs:  ## Jobs in progress by department, done and dropped as a count (the job list, factory/jobs.py)
-	@$(PY) factory/jobs.py list
+jobs:  ## Jobs in progress, one record each (factory/repo/job_record.py, ~/.cache/hart/jobs/<id>.json): state, lost or no lander, due, title and PR; a bad record is named and skipped
+	@$(PY) factory/repo/job_record.py show
 
 orient:  ## Who works on what: claims, worktrees in progress, the Leads line, operating flag, last deploys, open PRs, what waits to be pulled in, launches by pool from the launch log; refreshes the in-flight list the edit guard reads. The hosts' detail lines and overlap past 5 files go to the full report (~/.cache/hart/logs/orient-<folder>.log); VERBOSE=1 prints it all
 	@$(PY) factory/repo/orient.py $(verbose_flag)

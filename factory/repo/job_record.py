@@ -1,0 +1,464 @@
+#!/usr/bin/env hart-python
+"""One record per job: a JSON file in ~/.cache/hart/jobs/ (wiki/projects/rerail.md, "W3a to W3c")."""
+
+from __future__ import annotations
+
+import argparse
+import fcntl
+import functools
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+from collections import Counter
+from collections.abc import Callable, Collection, Iterable, Iterator
+from contextlib import contextmanager
+from datetime import datetime, timedelta
+from pathlib import Path
+from typing import Any, NamedTuple, ParamSpec
+
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1]
+import hartlib.root  # noqa: E402
+from hartlib.core.paths import main_checkout  # noqa: E402
+
+hartlib.root.use("factory/agent")
+import session_registry  # noqa: E402
+
+Job = dict[str, Any]
+P = ParamSpec("P")
+BLANK: Job = {
+    **dict.fromkeys(("id", "project", "lane", "title"), ""),
+    "who": {},
+    **dict.fromkeys(("state", "started", "ended", "due"), ""),
+    "blocked_on": {},
+    "pr": 0,
+    **dict.fromkeys(("branch", "kind"), ""),
+    "size": 0,
+    "updated": "",
+}
+OPEN, ENDED = ("running", "review"), ("merged", "closed", "ended")
+BLOCKS = ("owner", "ci", "review", "other")
+REMOTE = ("cloud", "windows")
+REMOTE_LOST = timedelta(hours=12)
+LOCK_WAIT, SYNC_EVERY, GH_TIMEOUT = 5.0, 300, 30
+# why: medians of the 200 PRs merged 12-22 to 12-26, from PR open to merge only; the build before the PR is not in them
+PR_OPEN_TO_MERGE_MINUTES = {
+    "": (10, 5, 12, 19),
+    "docs": (3, 3, 3, 3),
+    "site": (8, 8, 8, 8),
+    "railroad": (5, 5, 5, 5),
+    "process": (15, 6, 14, 19),
+}
+DOCS, SITE, RAILROAD = ("docs/", "wiki/", "archive/"), ("www/",), ("jmri/", "cats/", "ops/")
+NAME = r"([A-Za-z0-9][\w-]*(?:\.[\w-]+)*)"
+# why: the line holds nothing else, so prose such as "Lane: W2 of rerail landed" names no lane
+LANE_LINE = re.compile(
+    rf"(?:\A\s*Lane:?|^[ \t]*Lane:)[ \t]+{NAME}[ \t]+of[ \t]+(?:wiki/projects/)?([\w-]+)(?:\.md)?\.?[ \t\r]*$", re.M
+)
+# why: an old PR that ends today is among the last updated, not among the last opened
+GH_LIST = ("gh", "pr", "list", "--state", "all", "--search", "sort:updated-desc", "--limit", "100", "--json")
+GH_FIELDS = "number,state,headRefName,body,createdAt,mergedAt,closedAt,additions,deletions"
+
+
+class JobError(Exception):
+    pass
+
+
+class Shipped(NamedTuple):
+    number: int
+    branch: str
+    title: str
+    body: str
+    base: str
+    paths: Collection[str]
+
+
+def quiet(fn: Callable[P, None]) -> Callable[P, None]:
+    @functools.wraps(fn)
+    def safe(*args: P.args, **kwargs: P.kwargs) -> None:
+        try:
+            fn(*args, **kwargs)
+        except JobError:
+            raise
+        except Exception as exc:  # noqa: BLE001  # why: a record never stops the command that ships or tidies
+            text = " ".join(str(exc).split())[:200]
+            print(f"warning: the job record was not written ({type(exc).__name__}: {text})", file=sys.stderr)
+
+    return safe
+
+
+def folder() -> Path:
+    return Path(os.environ.get("HART_JOBS_DIR") or Path.home() / ".cache/hart/jobs")
+
+
+def now() -> datetime:
+    return datetime.now().astimezone().replace(microsecond=0)
+
+
+def local(text: str) -> datetime:
+    return datetime.fromisoformat(text.replace("Z", "+00:00")).astimezone()
+
+
+def link(branch: str) -> str:
+    # why: make ready renames worktree-agent-<id> to agent/claude/agent-<id>, and the folder is agent-<id>
+    return branch.removeprefix("worktree-").removeprefix("agent/claude/")
+
+
+def job_id(project: str, lane: str, branch: str) -> str:
+    parts = [project, lane] if project and lane else [link(branch)]
+    name = "--".join(parts).lower()
+    ident = re.sub(r"[^a-z0-9._-]+", "-", name).strip(".-")
+    if not ident:
+        raise ValueError("a job needs a project and lane, or a branch")
+    if ident != name or len(ident) > 120 or any("--" in part for part in parts):
+        # why: a/b and a-b, or a branch a--b and the lane b of a, are different jobs
+        ident = f"{ident[:100]}-{hashlib.sha256(chr(0).join(parts).lower().encode()).hexdigest()[:8]}"
+    return ident
+
+
+def lane_of(text: str) -> tuple[str, str]:
+    found = LANE_LINE.search(text or "")
+    return (found.group(2), found.group(1)) if found else ("", "")
+
+
+def plain_lane(project: str, lane: str) -> tuple[str, str]:
+    """The project and lane someone typed, as a Lane line gives them; both empty is fine for make wt."""
+    got = lane_of(f"Lane: {lane} of {project}")
+    if (project or lane) and got != (project.removeprefix("wiki/projects/").removesuffix(".md"), lane):
+        raise JobError(f"PROJECT and LANE are plain ids, not {project!r} and {lane!r}")
+    return got
+
+
+def usual(kind: str, size: int) -> timedelta:
+    step = 0 if not size else 1 if size <= 50 else 2 if size <= 300 else 3
+    return timedelta(minutes=PR_OPEN_TO_MERGE_MINUTES[kind][step])
+
+
+def kind_of(paths: Iterable[str]) -> str:
+    kinds = Counter(
+        "docs" if p.startswith(DOCS) or p.endswith((".md", ".txt"))
+        else "site" if p.startswith(SITE) else "railroad" if p.startswith(RAILROAD) else "process"
+        for p in paths
+    )  # fmt: skip
+    docs = kinds.pop("docs", 0)
+    return kinds.most_common(1)[0][0] if kinds else "docs" if docs else ""
+
+
+def read(path: Path) -> Job:
+    job = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(job, dict) or job.get("id") != path.stem or job.get("state") not in OPEN + ENDED:
+        raise ValueError("not a job record")
+    if wrong := [k for k, v in BLANK.items() if k in job and type(job[k]) is not type(v)]:
+        raise ValueError(f"not a job record: bad {', '.join(wrong)}")
+    if job.get("blocked_on") and job["blocked_on"].get("kind") not in BLOCKS:
+        raise ValueError("not a job record: bad blocked_on")
+    for key in ("started", "due", "updated"):
+        local(job.get(key, ""))
+    return BLANK | job
+
+
+def read_all() -> tuple[list[Job], list[str]]:
+    jobs, bad = [], []
+    for path in sorted(p for p in folder().glob("*.json") if p.is_file()):
+        try:
+            jobs.append(read(path))
+        except FileNotFoundError:
+            continue
+        except (OSError, ValueError, OverflowError, RecursionError) as exc:
+            bad.append(f"{path.name}: {exc}")
+    return jobs, bad
+
+
+def write(job: Job) -> None:
+    path = folder() / f"{job['id']}.json"
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    tmp.write_text(json.dumps(job, indent=1) + "\n", encoding="utf-8")
+    os.replace(tmp, path)
+
+
+@contextmanager
+def locked() -> Iterator[None]:
+    """The one lock of the folder: which record a job has is looked up and written inside it. Slow work stays outside."""
+    folder().mkdir(parents=True, exist_ok=True)
+    until = time.monotonic() + LOCK_WAIT
+    with open(folder() / ".lock", "w") as lock:
+        while True:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError as exc:
+                if time.monotonic() > until:
+                    raise TimeoutError(f"the job records stayed locked for {LOCK_WAIT:.0f} s") from exc
+                time.sleep(0.02)
+        yield
+
+
+def load(ident: str) -> Job | None:
+    path = folder() / f"{ident}.json"
+    if not path.is_file():
+        return None
+    try:
+        return read(path)
+    except (ValueError, OverflowError, RecursionError):
+        os.replace(path, path.with_suffix(".bad"))
+        return None
+
+
+def save(job: Job) -> None:
+    if job != load(job["id"]):
+        write(job | {"updated": now().isoformat()})
+
+
+def fresh(ident: str) -> Job:
+    """The open record `ident` to change, or a new one. An ended record, or one that holds a PR, is kept beside it."""
+    old = load(ident)
+    if old and old["state"] in OPEN and not old["pr"]:
+        return old
+    if old:
+        ended = re.sub(r"\D", "", old["ended"] or old["updated"])[:14]
+        name = f"{ident}.{ended}" if old["state"] in ENDED else f"{ident}.pr{old['pr']}"
+        kept, n = old | {"id": name}, 1
+        while load(kept["id"]) not in (None, kept):
+            n += 1
+            kept["id"] = f"{name}-{n}"
+        write(kept)
+    began = now()
+    due = (began + usual("", 0)).isoformat()
+    return BLANK | {"id": ident, "state": "running", "started": began.isoformat(), "due": due}
+
+
+def matching(
+    jobs: list[Job], *, pr: int = 0, branches: Iterable[str] = (), lane: tuple[str, str] = ("", "")
+) -> list[Job]:
+    """The open job of this PR, then those without a PR: of this project and lane, then of these branches or folders."""
+    links, key = {link(b) for b in branches if b}, tuple(x.lower() for x in lane)
+    tests: tuple[Callable[[Job], bool], ...] = (
+        lambda j: bool(pr) and j["pr"] == pr,
+        lambda j: not j["pr"] and all(key) and (j["project"].lower(), j["lane"].lower()) == key,
+        lambda j: not j["pr"] and bool(j["branch"]) and link(j["branch"]) in links,
+    )
+    found: list[Job] = []
+    for test in tests:
+        found += [j for j in jobs if j["state"] in OPEN and j not in found and test(j)]
+    return found
+
+
+def own_who() -> dict[str, str]:
+    try:
+        entry = session_registry.own_entry()
+    except session_registry.RegistryError:
+        return {}
+    return {"session": str(entry.get("sessionId") or ""), "name": str(entry.get("name") or "")}
+
+
+def filled(job: Job, **values: str) -> Job:
+    return job | {k: v for k, v in values.items() if v and not job[k]}
+
+
+@quiet
+def start(
+    branch: str,
+    lane: tuple[str, str] = ("", ""),
+    title: str = "",
+    who: dict[str, str] | None = None,
+    restart: bool = True,
+) -> None:
+    """A job is launched, or launched again. restart=False: the news is late, so an ended job stays ended."""
+    who_now = own_who() if who is None else who
+    with locked():
+        jobs = read_all()[0]
+        same = [j for j in jobs if branch and link(j["branch"]) == link(branch)]
+        if not restart and any(j["pr"] or j["state"] in ENDED for j in same):
+            return
+        hits = matching(jobs, branches=[branch], lane=lane)
+        job = hits[0] if hits else fresh(job_id(*lane, branch))
+        job = filled(job, project=lane[0], lane=lane[1], title=" ".join(title.split()))
+        new = {"who": job["who"] | who_now, "branch": branch or job["branch"], "state": "running", "blocked_on": {}}
+        save(job | new)
+
+
+@quiet
+def ready(repo: Path, pr: Shipped) -> None:
+    """make ready pushed: the job has a PR and is in review."""
+    number, branch, title, body, base, paths = pr
+    lane, links = lane_of(body), {link(branch), link(repo.name)}
+    rows = [r.split("\t") for r in git(repo, "diff", "--numstat", base, "HEAD").splitlines()]
+    size, kind, who = sum(int(n) for r in rows for n in r[:2] if n.isdigit()), kind_of(paths), own_who()
+    with locked():
+        jobs = read_all()[0]
+        if any(j["pr"] == number and j["state"] in ENDED for j in jobs):
+            return  # why: a late repeat must not hand a merged PR to the next job of its lane
+        hits = matching(jobs, pr=number, branches=links, lane=lane)
+        job = filled(hits[0] if hits else fresh(job_id(*lane, branch)), project=lane[0], lane=lane[1], title=title)
+        # why: a second record of this worktree is the same job, unless it names another lane
+        own = [("", ""), (job["project"], job["lane"])]
+        double = [j for j in hits[1:] if link(j["branch"]) in links and (j["project"], j["lane"]) in own]
+        due = job["due"] if job["pr"] else (now() + usual(kind, size)).isoformat()
+        began = min([job["started"], *(j["started"] for j in double)], key=local)
+        new = {"pr": number, "branch": branch, "state": "review", "kind": kind, "size": size, "due": due}
+        save(job | new | {"who": who | job["who"], "started": began, "blocked_on": {}})
+        for other in double:
+            (folder() / f"{other['id']}.json").unlink()
+
+
+@quiet
+def end(*branches: str) -> None:
+    """The worktree of this branch or folder is gone. A job with a PR goes on: GitHub says when that ends."""
+    with locked():
+        for job in matching(read_all()[0], branches=branches):
+            save(finish(job, "ended", now()))
+
+
+def finish(job: Job, state: str, when: datetime) -> Job:
+    return job | {"state": state, "ended": when.isoformat(), "blocked_on": {}}
+
+
+def pr_of(job: Job, prs: list[Job], held: Collection[int]) -> Job | None:
+    """The job's PR by its number. A job without one takes a PR opened after its start that no record holds: that of
+    its branch, or of its lane while it has no branch."""
+
+    def same(p: Job) -> bool:
+        if job["pr"]:
+            return bool(p["number"] == job["pr"])
+        if p["number"] in held or not p.get("createdAt") or local(p["createdAt"]) < local(job["started"]):
+            return False
+        if job["branch"]:
+            return link(p["headRefName"]) == link(job["branch"])
+        lane = tuple(x.lower() for x in lane_of(p.get("body") or ""))
+        return all(lane) and lane == (job["project"].lower(), job["lane"].lower())
+
+    return max((p for p in prs if same(p)), key=lambda p: p["number"], default=None)
+
+
+@quiet
+def from_github(prs: list[Job]) -> None:
+    """Fill each open job's PR, and its merged or closed end, from GitHub's facts."""
+    with locked():
+        jobs = read_all()[0]
+        held = {j["pr"] for j in jobs}
+        for job in jobs:
+            if job["state"] not in OPEN or not (pr := pr_of(job, prs, held)):
+                continue
+            held.add(pr["number"])
+            size = job["size"] or pr.get("additions", 0) + pr.get("deletions", 0)
+            new = job | {"pr": pr["number"], "branch": job["branch"] or pr["headRefName"], "size": size}
+            if not job["pr"]:
+                new |= {"state": "review", "due": (local(pr["createdAt"]) + usual(job["kind"], size)).isoformat()}
+            if pr["state"] in ("MERGED", "CLOSED"):
+                at = pr.get("mergedAt") or pr.get("closedAt")
+                new = finish(new, pr["state"].lower(), local(at) if at else now())
+            save(new)
+
+
+@quiet
+def sync() -> None:
+    stamp = folder() / ".sync"
+    recent = stamp.exists() and time.time() - stamp.stat().st_mtime < SYNC_EVERY
+    if recent or not any(j["state"] in OPEN for j in read_all()[0]):
+        return
+    stamp.touch()
+    root = hartlib.root.REPO_ROOT
+    listed = subprocess.run(
+        [*GH_LIST, GH_FIELDS], cwd=root, capture_output=True, text=True, timeout=GH_TIMEOUT, check=True
+    )
+    from_github(json.loads(listed.stdout))
+
+
+def condition(job: Job, live: Collection[str] | None, trees: Collection[str], at: datetime) -> str:
+    """ "lost", "no lander" or "", from the running sessions (None: not known) and the worktree folders and branches."""
+    if job["state"] in ENDED:
+        return ""
+    if job["who"].get("agent") in REMOTE:
+        return "lost" if not job["pr"] and at - local(job["updated"]) > REMOTE_LOST else ""
+    session = job["who"].get("session")
+    if live is None or session in live:
+        return ""
+    if job["pr"]:
+        return "no lander" if session else ""
+    return "" if link(job["branch"]) in {link(t) for t in trees} else "lost"
+
+
+def git(cwd: Path, *args: str) -> str:
+    done = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, timeout=30, check=True)
+    return done.stdout.strip()
+
+
+def worktrees(main: Path) -> set[str]:
+    rows = [line.partition(" ") for line in git(main, "worktree", "list", "--porcelain").splitlines()]
+    branches = {value.removeprefix("refs/heads/") for key, _, value in rows if key == "branch"}
+    return branches | {Path(value).name for key, _, value in rows if key == "worktree"}
+
+
+def here() -> tuple[str, str]:
+    """The branch and folder name of the worktree this runs in."""
+    try:
+        top = Path(git(Path.cwd(), "rev-parse", "--show-toplevel")).resolve()
+        branch = git(top, "branch", "--show-current")
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise JobError(f"this is not a git worktree ({exc})") from exc
+    if top == main_checkout(top).resolve():
+        raise JobError("this is the main checkout; run it in the job's worktree")
+    return branch or top.name, top.name
+
+
+@quiet
+def block(why: str, kind: str) -> None:
+    branch, name = here()
+    reason = {"why": " ".join(why.split()), "kind": kind} if why.strip() else {}
+    with locked():
+        links = {link(branch), link(name)}
+        hits = [j for j in read_all()[0] if j["state"] in OPEN and link(j["branch"]) in links]
+        # why: a job in review is the usual one to be blocked; beside a newer run of its lane, the newer run is meant
+        job = min(hits, key=lambda j: bool(j["pr"])) if hits else fresh(job_id("", "", branch))
+        save(filled(job, branch=branch) | {"blocked_on": reason})
+
+
+def show() -> None:
+    jobs, bad = read_all()
+    live, trees, at = session_registry.running_sessions(), worktrees(main_checkout()), now()
+    still = [j for j in jobs if j["state"] in OPEN]
+    for j in sorted(still, key=lambda j: j["due"]):
+        state = condition(j, live, trees, at) or (f"blocked: {j['blocked_on']['kind']}" if j["blocked_on"] else "")
+        pr = f" (PR {j['pr']})" if j["pr"] else ""
+        print(f"{j['id']:<28} {state or j['state']:<16} due {local(j['due']):%H:%M}  {j['title']}{pr}")
+    print(f"{len(still)} open, {len(jobs) - len(still)} ended")
+    for name in bad:
+        print(f"bad record skipped: {name}")
+
+
+def main(argv: list[str] | None = None) -> int:
+    top = argparse.ArgumentParser(description=__doc__)
+    sub = top.add_subparsers(dest="cmd", required=True)
+    begin = sub.add_parser("start", usage='make job-start PROJECT=<slug> LANE=<id> WHAT="..." [WHERE=cloud|windows]')
+    for name in ("project", "lane", "what"):
+        begin.add_argument(f"--{name}", required=True)
+    begin.add_argument("--where", choices=REMOTE)
+    stuck = sub.add_parser("blocked", usage='make blocked WHY="..." KIND=owner|ci|review|other (WHY="" clears it)')
+    stuck.add_argument("--why", required=True)
+    stuck.add_argument("--kind", choices=BLOCKS, default="other")
+    sub.add_parser("sync")
+    sub.add_parser("show")
+    args = top.parse_args(argv)
+    try:
+        if args.cmd == "start":
+            lane = plain_lane(args.project, args.lane)
+            branch = "" if args.where else here()[0]
+            who = {"agent": args.where} if args.where else None
+            start(branch, lane, args.what, who)
+        elif args.cmd == "blocked":
+            block(args.why, args.kind)
+        else:
+            {"sync": sync, "show": show}[args.cmd]()
+    except JobError as exc:
+        print(f"job record: {exc}", file=sys.stderr)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

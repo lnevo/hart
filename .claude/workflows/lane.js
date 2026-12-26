@@ -143,6 +143,10 @@ const LARGE = 'opus'
 const UNOWNED = 'unowned'
 const project = (args && args.project) || UNOWNED
 const slug = String(project).replace(/^.*\//, '').replace(/\.md$/, '')
+// The project and the lane ids go into shell commands, branch names and the PR's Lane line as they are.
+const names = [String(project).replace(/\//g, ''), ...((args && args.lanes) || []).map((l) => String(l.id))]
+const oddName = names.find((n) => !/^[\w.-]+$/.test(n))
+if (oddName !== undefined) throw new Error(`the project and every lane id may hold only letters, digits, _ . and -, not "${oddName}"`)
 const etaNote = (l, minutes, text, what = '') => `make note PROJECT=${slug} LANE=${l.id} ETA=+${minutes}m TEXT="${text}"${what ? ` WHAT="${what}"` : ''}`
 // A lane's one line on the status portal (lane U-L12): the build's first note logs it, ahead of the page's Lanes table
 // row. The title comes first because a brief's first sentence is often what to read ("Read wiki/projects/...").
@@ -301,7 +305,7 @@ const readPr = (prompt, label) => agent(prompt, { label, phase: 'Build', schema:
 // The launch note comes first, ahead of the brief (lane HK-L5): it records the project and lane with the harness
 // worktree's folder (make note logs worktree=), so the portal and the reconciler never take the worktree for an
 // unowned lane. A build agent once read the brief first and posted no note, and its worktree showed as U-wf_<run>-<n>.
-const launchNote = (l) => `Before anything else, in the folder you start in, run ${etaNote(l, REVIEW_ROUND_MIN + CHECK_MIN, 'build started', laneWhat(l))} (the lane's ETA and description on the status portal; it ties this worktree to project ${slug}, lane ${l.id}). When you start in the main checkout, run it in your new worktree once make wt made it.
+const launchNote = (l) => `Before anything else, in the folder you start in, run ${etaNote(l, REVIEW_ROUND_MIN + CHECK_MIN, 'build started', laneWhat(l))} (the lane's ETA and description on the status portal; it ties this worktree to project ${slug}, lane ${l.id}). Then run make job-start PROJECT=${slug} LANE=${l.id} WHAT="${laneWhat(l)}" (the job's record). When you start in the main checkout, run both in your new worktree once make wt made it.
 
 `
 const build = async (l) => {
