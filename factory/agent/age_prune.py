@@ -68,7 +68,8 @@ def job_newest(folder: Path) -> float:
         for top, dirs, names in os.walk(folder, onerror=stop):
             if any(name.lower() == ".git" for name in dirs + names):
                 return math.inf  # why: a repository holds work that may exist nowhere else
-            latest = max([latest, *(part_time(os.path.join(top, name), name in dirs) for name in dirs + names)])
+            parts = [(name, True) for name in dirs] + [(name, False) for name in names]
+            latest = max([latest, *(part_time(os.path.join(top, name), is_dir) for name, is_dir in parts)])
     except OSError:
         return math.inf  # why: a part that cannot be read keeps the folder
     return latest
@@ -80,8 +81,8 @@ def part_time(path: str, is_dir: bool) -> float:
     return found.st_mtime if readable and not stat.S_ISLNK(found.st_mode) else math.inf
 
 
-def drop_folder(path: Path, cutoff: float, age: Callable[[Path], float] = newest) -> bool:
-    if path.is_symlink() or age(path) >= cutoff:
+def drop_folder(path: Path, cutoff: float) -> bool:
+    if path.is_symlink() or newest(path) >= cutoff:
         return False
     shutil.rmtree(path)
     return True
@@ -152,8 +153,14 @@ def codex_jobs(cache: Path, cutoff: float) -> Items:
 
 
 def drop_job(cache: Path, job: Path, cutoff: float) -> bool:
-    checked(cache, "codex-jobs")
-    return drop_folder(job, cutoff, job_newest)
+    fd = os.open(checked(cache, "codex-jobs"), os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        if job.is_symlink() or job_newest(job) >= cutoff:
+            return False
+        shutil.rmtree(job.name, dir_fd=fd)
+        return True
+    finally:
+        os.close(fd)
 
 
 def changed(name: str, folder: int) -> float:

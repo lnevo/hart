@@ -248,11 +248,30 @@ class Edges(unittest.TestCase):
         self.assertEqual(sorted(p.name for p in (self.cache / "codex-jobs").iterdir()), ["edge", "loose.txt"])
         self.assertIn("old codex jobs: deleted 1 over 30 days old", lines)
 
-    def test_one_fresh_part_keeps_the_whole_codex_job(self) -> None:
-        job = self.kept("job")
-        self.write(job / "src/deep/new.txt", T.NOW)
-        os.utime(job / "src/deep", (T.OLD, T.OLD))
+    def test_a_fresh_job_folder_alone_or_one_fresh_file_alone_keeps_the_codex_job(self) -> None:
+        os.utime(self.kept("own"), (T.NOW, T.NOW))
+        deep = self.kept("deep")
+        self.write(deep / "src/deep/new.txt", T.NOW)
+        for part in (deep, deep / "src", deep / "src/deep"):
+            os.utime(part, (T.OLD, T.OLD))
+        self.assertEqual(list(age_prune.codex_jobs(self.cache, T.EDGE)), [])
         self.assertEqual(self.gone(), set())
+
+    def test_a_codex_jobs_folder_swapped_for_a_link_after_the_age_read_costs_no_other_job(self) -> None:
+        self.kept("job")
+        other = self.write(self.base / "other/job/b.txt", T.OLD)
+        _, delete = next(age_prune.codex_jobs(self.cache, T.EDGE))
+        real = age_prune.job_newest
+
+        def swap(job: Path) -> float:
+            age = real(job)
+            (self.cache / "codex-jobs").rename(self.base / "away")
+            (self.cache / "codex-jobs").symlink_to(self.base / "other")
+            return age
+
+        with mock.patch.object(age_prune, "job_newest", swap):
+            self.assertTrue(delete())
+        self.assertTrue(other.exists())
 
     def test_a_link_a_git_and_an_unreadable_part_keep_the_codex_job(self) -> None:
         for name in ("file-link", "dir-link", "git-file", "git-dir", "unreadable", "top-link"):
@@ -333,10 +352,10 @@ class Edges(unittest.TestCase):
                 raise RecursionError("deep")
             real_rename(src, dst)
 
-        def rmtree(path: Path) -> None:
+        def rmtree(path: Path, **kw: int) -> None:
             if Path(path).name == "a-job":
                 raise RecursionError("deep")
-            real_rmtree(path)
+            real_rmtree(path, **kw)
 
         with mock.patch.object(age_prune.os, "rename", rename), mock.patch.object(age_prune.shutil, "rmtree", rmtree):
             ok, lines = self.prune()
