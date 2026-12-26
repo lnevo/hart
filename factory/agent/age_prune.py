@@ -1,4 +1,4 @@
-"""What housekeeping deletes once it is KEEP_DAYS old: lane W4d of wiki/projects/rerail.md."""
+"""What housekeeping moves to the archive and deletes once it is KEEP_DAYS old: lane W4d of wiki/projects/rerail.md."""
 
 from __future__ import annotations
 
@@ -10,17 +10,21 @@ import os
 import re
 import shutil
 import stat
+import subprocess
 import time
 from collections.abc import Callable, Iterator
 from fnmatch import fnmatch
 from pathlib import Path
 
+from session_registry import running_sessions
+from worktree_list import GitCommandError, worktrees
+
 KEEP_DAYS = 30
-ARCHIVE = ".claude/progress/archive"
+PROGRESS = ".claude/progress"
+ARCHIVE = f"{PROGRESS}/archive"
 FEED = "build-times/last-feed.json"  # why: build_times_last.LAST holds the lands of every pair older than it
-NOTES = (".md", ".log", ".txt", ".json")  # why: any other file in a dated folder may be saved work
 SESSION_FILE = re.compile(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\.json")
-BAD = (OSError, OverflowError, ValueError)  # why: one bad time or file must not stop the other prunes
+BAD = (OSError, OverflowError, ValueError, RecursionError)  # why: one bad time or file must not stop the other prunes
 Items = Iterator[tuple[str, Callable[[], bool]]]
 Groups = Callable[[list[str]], list[tuple[str, ...]]]
 
@@ -38,35 +42,97 @@ def checked(base: Path, rel: str) -> Path:
     return folder
 
 
-def newest(folder: Path) -> float:
+def job_newest(folder: Path) -> float:
     def stop(err: OSError) -> None:
         raise err
 
     try:
-        found = [folder.lstat().st_mtime]
+        latest = part_time(str(folder), True)
         for top, dirs, names in os.walk(folder, onerror=stop):
-            links = [name for name in dirs if os.path.islink(os.path.join(top, name))]
-            if any(not name.lower().endswith(NOTES) for name in names + links):
-                return math.inf
-            found += [os.lstat(os.path.join(top, name)).st_mtime for name in dirs + names]
+            if any(name.lower() == ".git" for name in dirs + names):
+                return math.inf  # why: a repository holds work that may exist nowhere else
+            parts = [(name, True) for name in dirs] + [(name, False) for name in names]
+            latest = max([latest, *(part_time(os.path.join(top, name), is_dir) for name, is_dir in parts)])
     except OSError:
         return math.inf  # why: a part that cannot be read keeps the folder
-    return max(found)
+    return latest
 
 
-def drop_folder(path: Path, cutoff: float) -> bool:
-    if path.is_symlink() or newest(path) >= cutoff:
+def part_time(path: str, is_dir: bool) -> float:
+    found = os.lstat(path)
+    readable = os.access(path, os.R_OK | os.X_OK if is_dir else os.R_OK)
+    return found.st_mtime if readable and not stat.S_ISLNK(found.st_mode) else math.inf
+
+
+def in_use(main: Path) -> Callable[[Path], bool]:
+    # why: a live session or worktree name in the note's name, or its note of that name, is use; no listing: all stay
+    try:
+        others = worktrees(main)[1:]
+        running = running_sessions(strict=True)
+    except (GitCommandError, OSError, subprocess.SubprocessError, ValueError) as err:
+        raise LeftAlone(f"cannot list the worktrees: {err}") from err
+    if running is None:
+        raise LeftAlone("cannot tell which sessions run")
+    names = {
+        *running,
+        *(Path(tree.path).name for tree in others),
+        *(str(tree.branch).rsplit("/")[-1] for tree in others),
+    } - {""}
+    return lambda note: (
+        any(holds(note.name, name) for name in names)
+        or any((Path(tree.path) / PROGRESS / note.name).exists() for tree in others)
+    )
+
+
+def holds(text: str, name: str) -> bool:
+    text, name = text.casefold(), name.casefold()
+    if len(name) >= 4:
+        return name in text
+    return re.search(rf"(?<![A-Za-z0-9]){re.escape(name)}(?![A-Za-z0-9])", text) is not None
+
+
+def move_note(note: Path, day: Path, cutoff: float) -> bool:
+    if note.is_symlink() or not note.is_file() or note.lstat().st_mtime >= cutoff:
         return False
-    shutil.rmtree(path)
-    return True
+    day.mkdir(parents=True, exist_ok=True)
+    if day.is_symlink() or day.parent.is_symlink():
+        raise OSError(f"{day.name} is a link")
+    for tail in ("", *(f"-{n}" for n in range(1, 100))):
+        kept = day / f"{note.stem}{tail}{note.suffix}"
+        if not os.path.lexists(kept):
+            os.rename(note, kept)
+            return True
+    raise OSError(f"no free name for {note.name} in {day.name}")
 
 
-def day_folders(main: Path, cutoff: float) -> Items:
-    last = time.strftime("%Y-%m-%d", time.localtime(cutoff))
-    for path in sorted(checked(main, ARCHIVE).iterdir()):
-        dated = re.fullmatch(r"\d{4}-\d\d-\d\d", path.name) and path.name < last
-        if dated and path.is_dir() and not path.is_symlink() and newest(path) < cutoff:
-            yield f"{ARCHIVE}/{path.name}", functools.partial(drop_folder, path, cutoff)
+def move_unused(main: Path, note: Path, day: Path, cutoff: float) -> bool:
+    return not in_use(main)(note) and move_note(note, day, cutoff)
+
+
+def loose_notes(main: Path, cutoff: float) -> Items:
+    folder = checked(main, PROGRESS)
+    used = in_use(main)
+    day = folder / "archive" / time.strftime("%Y-%m-%d", time.localtime(cutoff + KEEP_DAYS * 86400))
+    for note in sorted(folder.iterdir()):
+        if note.is_file() and not note.is_symlink() and note.lstat().st_mtime < cutoff and not used(note):
+            yield f"{PROGRESS}/{note.name}", functools.partial(move_unused, main, note, day, cutoff)
+
+
+def codex_jobs(cache: Path, cutoff: float) -> Items:
+    for job in sorted(checked(cache, "codex-jobs").iterdir()):
+        if job.is_dir() and not job.is_symlink() and job.name.lower() != ".git" and job_newest(job) < cutoff:
+            yield f"codex-jobs/{job.name}", functools.partial(drop_job, cache, job, cutoff)
+
+
+def drop_job(cache: Path, job: Path, cutoff: float) -> bool:
+    fd = os.open(checked(cache, "codex-jobs"), os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        if job.is_symlink() or job_newest(job) >= cutoff:
+            return False
+        shutil.rmtree(job.name, dir_fd=fd)
+        return True
+    finally:
+        os.close(fd)
 
 
 def changed(name: str, folder: int) -> float:
@@ -152,30 +218,33 @@ def land_pairs(cache: Path, cutoff: float) -> Items:
 def prune(main: Path, cache: Path, now: float, dry_run: bool) -> tuple[bool, list[str]]:
     cutoff = now - KEEP_DAYS * 86400
     jobs = (
-        ("old progress notes", day_folders(main, cutoff)),
         ("old land logs", land_pairs(cache, cutoff)),
         ("old reconcile logs", files(cache, "housekeeping", functools.partial(named, "reconcile-land-*.log"), cutoff)),
         ("old orient logs", files(cache, "logs", functools.partial(named, "orient-agent-*.log"), cutoff)),
         ("old context readings", files(cache, "statusline", sessions, cutoff)),
         ("old context trends", files(cache, "context-monitor", sessions, cutoff)),
+        ("old loose notes", loose_notes(main, cutoff), "move"),
+        ("old codex jobs", codex_jobs(cache, cutoff)),
     )
-    results = [run_job(name, items, dry_run) for name, items in jobs]
+    results = [run_job(name, items, dry_run, *verb) for name, items, *verb in jobs]
     return all(ok for ok, _ in results), [line for _, lines in results for line in lines]
 
 
-def run_job(name: str, items: Items, dry_run: bool) -> tuple[bool, list[str]]:
+def run_job(name: str, items: Items, dry_run: bool, verb: str = "delete") -> tuple[bool, list[str]]:
     ok, count, lines = True, 0, list[str]()
     try:
         for label, delete in items:
             if dry_run:
-                lines.append(f"would delete {label}")
+                lines.append(f"would {verb} {label}")
             try:
                 count += dry_run or delete()
             except BAD as err:
                 ok = False
                 lines.append(f"{name}: kept {label}: {err}")
     except LeftAlone as why:
-        return ok, [f"{name}: left alone: {why}"]
+        after = f" after {count}" if count and not dry_run else ""
+        return ok, [*lines, f"{name}: left alone{after}: {why}"]
     except BAD as err:
         return False, [*lines, f"{name}: stopped: {err}"]
-    return ok, [*lines, f"{name}: {'would delete' if dry_run else 'deleted'} {count} over {KEEP_DAYS} days old"]
+    done = f"would {verb}" if dry_run else f"{verb}d"
+    return ok, [*lines, f"{name}: {done} {count} over {KEEP_DAYS} days old"]

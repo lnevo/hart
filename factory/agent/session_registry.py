@@ -50,7 +50,8 @@ def cleared_from(session: str, base: Path | None = None) -> str:
         for rec in head_records(path):
             if rec.get("type") != "derived-from" or rec.get("sessionId") != session:
                 continue
-            for src in rec.get("sessions") or ():
+            srcs = rec.get("sessions")
+            for src in srcs if isinstance(srcs, list) else ():
                 sid = src.get("id") if isinstance(src, dict) and src.get("via") == "clear" else None
                 if isinstance(sid, str) and SESSION_ID.match(sid):
                     return sid
@@ -81,17 +82,23 @@ def alive(pid: int) -> bool:
     return True
 
 
-def running_sessions(folder: Path | None = None) -> dict[str, int] | None:
+def running_sessions(folder: Path | None = None, strict: bool = False) -> dict[str, int] | None:
     # why: keyed by name and by session id, so a lead renamed after its takeover is found by its event's id
     folder = folder or sessions_dir()
     if not folder.is_dir():
         return None
+    try:
+        listing = [f for f in folder.iterdir() if f.name.endswith(".json")]
+    except OSError:
+        return None if strict else {}
     found = {}
-    for f in folder.glob("*.json"):
+    for f in listing:
         try:
             data = json.loads(f.read_text(encoding="utf-8"))
             pid, name, sid = int(data["pid"]), str(data.get("name") or ""), str(data.get("sessionId") or "")
         except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            if strict:
+                return None
             continue
         if alive(pid):
             # why: and by the ids it had before each /clear, so a takeover logged under one finds it (F40)
