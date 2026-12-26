@@ -341,7 +341,7 @@ def checks(repo: Path, touched: set[str]) -> None:
         say(
             (ux.stdout.strip() or "ux changed pages: done")
             if ux.returncode == 0
-            else f"warning: ux changed pages failed; GitHub's check will fail too:\n{(ux.stdout + ux.stderr).strip()[-2000:]}"
+            else f"warning: ux changed pages failed:\n{(ux.stdout + ux.stderr).strip()[-2000:]}"
         )
     if (repo / HOPS_PY).is_file():
         with ship_rows.sub("public-text"):

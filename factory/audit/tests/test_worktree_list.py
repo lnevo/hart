@@ -89,6 +89,23 @@ class Locks(unittest.TestCase):
             with mock.patch.object(WL, "idle_since", return_value=datetime.now(UTC) - timedelta(hours=2)):
                 self.assertFalse(WL.lock_held(dead))
 
+    def held_when_the_idle_time_reads(self, *reads: datetime | None) -> bool:
+        dead = WL.Worktree("/r/dead", "abc", "b", True, "claude agent agent-x (pid 111 start Sat Nov 21 14:25:32 2026)")
+        with (
+            mock.patch.object(ship_locks, "pid_alive", return_value=False),
+            mock.patch.object(WL, "idle_since", side_effect=reads) as idle,
+        ):
+            held = WL.lock_held(dead)
+        self.assertEqual(idle.call_count, 2)
+        return held
+
+    def test_a_dead_sessions_lock_is_held_when_the_second_idle_time_cannot_be_read(self):
+        self.assertTrue(self.held_when_the_idle_time_reads(datetime.now(UTC) - timedelta(hours=2), None))
+
+    def test_a_dead_sessions_lock_is_held_when_the_second_idle_time_is_the_earlier(self):
+        last = datetime.now(UTC) - timedelta(hours=2)
+        self.assertTrue(self.held_when_the_idle_time_reads(last, last - timedelta(hours=1)))
+
     def test_a_worktree_touched_while_ps_runs_is_held(self):
         reason = "claude agent agent-x (pid 333 start Sat Nov 21 14:25:32 2026)"
         for touch_at, held in ((0, False), (1, True), (2, True)):

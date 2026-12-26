@@ -198,6 +198,25 @@ class RealRun(Recipes):
         self.assertEqual(argv[0][:3], ["factory/agent/lanes.py", "note", self.evil])
         self.assertEqual(argv[0][argv[0].index("--lane") + 1], lane)
 
+    def test_land_checks_its_python_first_and_a_refusal_ends_it(self) -> None:
+        check = ["factory/repo/repo_python.py", "check"]
+        landing = ["-I", "factory/land/ship.py", "land", "--pr", "3"]
+        self.assertEqual(self.run_make("PR=3", target="land"), [check, landing])
+        refuse = "if 'check' in sys.argv:\n    sys.exit('repo python is old')\n"
+        self.stub.write_text(f"#!{sys.executable}\n{STUB}{refuse}", encoding="utf-8")
+        self.log.unlink()
+        done = subprocess.run(
+            ["make", "--no-print-directory", "land", f"PY={self.stub}", "PR=3"],
+            cwd=ROOT,
+            env=self.env,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        self.assertEqual((done.returncode, done.stdout), (2, ""))
+        self.assertTrue(done.stderr.startswith("repo python is old\n"), done.stderr)
+        self.assertEqual([json.loads(line) for line in self.log.read_text(encoding="utf-8").splitlines()], [check])
+
     def test_no_tests_says_how_to_call_it(self) -> None:
         done = subprocess.run(
             ["make", "--no-print-directory", "test", f"PY={self.stub}", "TESTS= "],

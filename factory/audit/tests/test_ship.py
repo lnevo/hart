@@ -228,6 +228,18 @@ class ShipCase(unittest.TestCase):
         self.assertTrue(pushed, err)
         self.assertIn("private host values: skipped, no tools/env/hart.env settings here\n", self.out.getvalue())
 
+    def test_a_failed_page_measure_is_a_warning_with_its_own_output_and_no_stop(self) -> None:
+        for code, line in ((1, "warning: ux changed pages failed:\nworse"), (0, "worse")):
+            ux = SHIP.subprocess.CompletedProcess([], code, stdout="worse\n", stderr="")
+            with (
+                self.subTest(code),
+                unittest.mock.patch.object(SHIP, "private_hosts"),
+                unittest.mock.patch.object(SHIP.subprocess, "run", return_value=ux),
+                unittest.mock.patch.object(SHIP, "say") as say,
+            ):
+                SHIP.checks(self.tree, {"www/a.html"})
+                self.assertEqual(say.call_args_list[0].args, (line,))
+
     def test_a_failed_host_text_golden_or_plan_check_stops_the_push(self) -> None:
         for name in ("host-values", "check_public_text.py", "snapshot_golden.py", "plan.py", "plan-test"):
             with self.subTest(name):
