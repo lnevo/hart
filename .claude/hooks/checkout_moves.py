@@ -14,6 +14,7 @@ from shell_parse import SimpleCommand
 UNSHOWN = re.compile(r"[$`{}*?\[]")
 CD_OPTION = re.compile(r"-[LPe@]+")
 Cd = tuple[tuple[str, ...], int, str | None]
+Call = tuple[str | None, str, list[str]] | None
 NEW_BRANCH = {"checkout": "bB", "switch": "cC"}
 MOVES = ("cd", "pushd", "popd")
 
@@ -79,6 +80,32 @@ def placed(command: str, cwd: str) -> list[tuple[list[str], set[str | None]]]:
     return out
 
 
+def left_branch(commands: Sequence[SimpleCommand], cwd: str, git_call: Callable[[Sequence[str]], Call]) -> list[bool]:
+    left: set[str] = set()
+    cds: list[tuple[tuple[str, ...], list[str]]] = []
+    out: list[bool] = []
+    for cmd in commands:
+        place, where, call = cwd, "", git_call(cmd.words)
+        for scope, cd in cds:
+            place = os.path.join(place, cd_dest(cd) or " ".join(cd)) if cmd.scope[: len(scope)] == scope else place
+        if cmd.words and shell_parse.base(cmd.words[0]) in MOVES:
+            cds.append((cmd.scope, shell_parse.operands(list(cmd.words))[0]))
+        if call and (call[1] == "push" or call[1] in NEW_BRANCH):
+            where = checkout_of(os.path.join(place, call[0] or "."), cmd, len(call[2]) + 1)
+            made = any(a[:1] == "-" and a[1:] in tuple(NEW_BRANCH.get(call[1], "")) for a in call[2])
+            if made and not cmd.elsewhere:
+                left.add(where)
+        out.append(where in left)
+    return out
+
+
+def checkout_of(place: str, cmd: SimpleCommand, after: int) -> str:
+    named = re.findall(r"(?<!\S)--git-dir[= ](\S+)", " ".join(cmd.words[1:-after]))
+    named = named[-1:] or [v for k, v in cmd.assigned.items() if k == "GIT_DIR"]
+    given = [f"--git-dir={v}" for v in named]
+    return git(place, *given, "rev-parse", "--absolute-git-dir") or os.path.normpath(place) + "".join(given)
+
+
 def new_head(sub: str, args: Sequence[str]) -> str:
     # why: git takes a value attached to its option too: -cnew, -bfix/x, --create=new
     clusters = "".join(m[1] for a in args if (m := re.match(r"-([A-Za-z]+)", a)))
@@ -135,7 +162,7 @@ def own_clone() -> bool:
 def problem(
     where: str | None,
     words: Sequence[str],
-    call: tuple[str | None, str, list[str]] | None,
+    call: Call,
     at: tuple[str, Callable[[str], str]],
 ) -> tuple[str, str]:
     # why: a folder the text does not show may be the main checkout

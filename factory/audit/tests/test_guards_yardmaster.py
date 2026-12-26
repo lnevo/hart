@@ -328,6 +328,7 @@ class SubagentGuard(unittest.TestCase):
         env = {"HART_OPERATING_FLAG": str(flag), "CLAUDE_PROJECT_DIR": str(own), "PATH": GIT_ONLY_PATH, **HOSTS}
         with (
             mock_env(**env),
+            unittest.mock.patch("main_guard.OPERATING_FLAG", str(flag)),
             unittest.mock.patch.object(sys, "stdin", io.StringIO(payload)),
             contextlib.redirect_stderr(io.StringIO()),
         ):

@@ -61,10 +61,11 @@ UNSHOWN = re.compile(r"[$`{}*?\[]")
 FIELD_TOPIC = "track/cmd"
 FIELD_PUBLISHERS = {"mosquitto_pub"}
 # Commands that publish text: commits, tags, notes, PRs, issues, comments, reviews and releases.
-GH_PUBLISHING = {("pr", v) for v in ("create", "edit", "comment", "review", "close", "merge")} | {
-    ("issue", v) for v in ("create", "edit", "comment", "close")
+GH_PUBLISHING = {("pr", v) for v in ("create", "edit", "comment", "review", "close", "merge", "reopen")} | {
+    ("issue", v) for v in ("create", "edit", "comment", "close", "reopen")
 }
-GH_PUBLISHING |= {("release", "create"), ("release", "edit")}
+GH_PUBLISHING |= {("release", "create"), ("release", "edit"), ("repo", "create"), ("repo", "edit")}
+GH_PUBLISHING |= {("gist", "create"), ("label", "create")}
 FILE_FLAGS = ("-F", "--file", "--body-file", "--notes-file")
 # The operating flag file (tools/hosts/operating.sh) and what it rules out (host_control).
 OPERATING_FLAG = os.environ.get("HART_OPERATING_FLAG") or os.path.expanduser("~/.hart_operating")
@@ -546,7 +547,7 @@ def file_values(words: Sequence[str]) -> Iterator[str]:
 def publishes(words: Sequence[str]) -> bool:
     call = git_call(words)
     if call:
-        return call[1] in ("commit", "tag", "notes")
+        return call[1] in ("commit", "tag", "notes", "merge", "revert", "cherry-pick")
     if not words or shell_parse.base(words[0]) != "gh":
         return False
     verbs = gh_words(list(words[1:]))
@@ -564,7 +565,7 @@ def private_name_problem(words: Sequence[str], text: str, cwd: str) -> str | Non
             return "the private name in a commit, tag, PR, issue or release text"
     except Exception as err:  # noqa: BLE001 - any failure to load the check blocks publishing
         return f"the private-name check could not load ({err})"
-    for value in file_values(words):
+    for value in words[1:] if not git_call(words) and gh_words(list(words[1:]), 1) == ["gist"] else file_values(words):
         if value == "-":
             continue
         try:
@@ -681,23 +682,20 @@ def git_problem(words: Sequence[str], cwd: str, project: str, branched: bool) ->
     return (found, "A push of every branch also pushes main and stale branches." if every else "") if found else None
 
 
-def branches(words: Sequence[str]) -> bool:
-    call = git_call(words)
-    flags = {"checkout": ("-b", "-B"), "switch": ("-c", "-C")}
-    return bool(call) and any(a in flags.get(call[1], ()) for a in call[2])
-
-
 def repo_problems(command: str, cwd: str, project: str) -> Iterator[Found]:
     # why: every finding, not the first: decide skips one whose id has no registry row and goes on
-    branched = False
     commands = acts.commands(command)
-    for cmd in commands:
+    left = [False] * len(commands)
+    if any(MOVE_WORDS & set(c.words) for c in commands):
+        import checkout_moves
+
+        left = checkout_moves.left_branch(commands, cwd, git_call)
+    for cmd, branched in zip(commands, left):
         words = list(cmd.words)
         # why: a cd target the text does not show ($(git rev-parse --show-toplevel)) keeps the cwd: it may be main
         if acts.program(cmd) == "cd" and len(words) == 2 and not cmd.scope and not re.search(r"[$`]", words[1]):
             cwd = os.path.join(cwd, os.path.expanduser(words[1]))
             continue
-        branched = branched or branches(words)
         if found := git_problem(words, cwd, project, branched):
             yield found
         if found_name := private_name_problem(words, acts.part_text(commands, cmd, command), cwd):

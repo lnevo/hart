@@ -34,14 +34,15 @@ new_enough() {
     "$1" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)' >/dev/null 2>&1
 }
 
+is_guard() {
+    case " $GUARDS " in *" $hook "*) ;; *) return 1 ;; esac
+}
+
 try() {   # try PYTHON ARG...: runs the hook with PYTHON and ARG... when PYTHON is there and 3.11 or newer
     py=$1
     shift
     if command -v "$py" >/dev/null 2>&1 && new_enough "$py"; then
-        case " $GUARDS " in
-        *" $hook "*) ;;
-        *) exec "$py" "$here/$hook" "$@" ;;
-        esac
+        is_guard || exec "$py" "$here/$hook" "$@"
         "$py" "$here/$hook" "$@"
         status=$?
         if [ "$status" -ne 0 ] && [ "$status" -ne 2 ]; then
@@ -71,12 +72,10 @@ for py in python3 "${HART_HOOK_BREW_PYTHON:-/opt/homebrew/bin/python3}" python3.
 done
 
 why="$hook needs Python 3.11 or newer: install it or put it first on PATH"
-for guard in $GUARDS; do
-    if [ "$hook" = "$guard" ]; then
-        echo "BLOCKED: $why. The guard does not run on an older Python, so every call it checks is blocked." >&2
-        exit 2
-    fi
-done
+if is_guard; then
+    echo "BLOCKED: $why. The guard does not run on an older Python, so every call it checks is blocked." >&2
+    exit 2
+fi
 echo "$why. The hook did not run." >&2
 printf '{"systemMessage": "%s. The hook did not run."}\n' "$why"
 exit 0
