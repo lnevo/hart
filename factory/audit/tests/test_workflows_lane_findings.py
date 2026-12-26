@@ -152,10 +152,26 @@ class LaneFindings(unittest.TestCase):
             "3 finding(s): 1 confirmed, 1 plausible, 1 wrong by finding-verifier, 1 fixed after finding-verifier",
             lane["reviewed"],
         )
+        self.assertIn(f"Reviewed: high review in the lane workflow at {'b' * 40}, 3 finding(s)", lane["reviewed"])
+
+    def test_a_last_review_that_names_no_full_commit_gives_no_line(self) -> None:
+        fix = {"pr": 5, "head": "b" * 40, "files": RISKY["files"], "summary": "s", "left": ""}
+        nit = {**FINDING, "severity": "nit"}
+        for named in ({}, {"head": ""}, {"head": "a" * 12}):
+            first = {"review": {"findings": [FINDING], **named}, "verify": verdict("WRONG")}
+            again = {"review": {"findings": [FINDING], "head": "a" * 40}, "verify": verdict("CONFIRMED"), "fix": fix,
+                     "re-review": {"findings": [nit], **named}}  # fmt: skip
+            for answers in (first, again):
+                with self.subTest(named=named, labels=list(answers)):
+                    lane = self.run_lane(answers, RISKY)["result"][0]
+                    self.assertFalse(lane["ready"], lane)
+                    self.assertNotIn("reviewed", lane)
+                    self.assertIn("no full commit SHA", lane["stop"])
 
     def test_a_review_with_no_findings_reads_as_zero_of_zero(self) -> None:
         out = self.run_lane({"review": {"findings": [], "head": "a" * 40}}, RISKY)
         line = out["result"][0]["reviewed"]
+        self.assertIn(f"at {'a' * 40}, 0 finding(s)", line)
         self.assertIn("0 finding(s): 0 confirmed, 0 plausible, 0 wrong by finding-verifier", line)
 
     # why: lane F43: on F1c, F3 and F1b the builder's own findings were never verified and the line said 0 findings
@@ -188,9 +204,9 @@ class LaneFindings(unittest.TestCase):
         self.assertEqual(["bad"], [f["summary"] for f in lane["open"]])
 
     def test_builder_findings_are_verified_in_the_lane_and_counted(self) -> None:
+        review = {"findings": [FINDING], "head": "a" * 40}
         out = self.run_lane(
-            {"build": self.built([FINDING]), "review": {"findings": [FINDING]}, "verify": verdict("WRONG")},
-            self.BUILD_LANE,
+            {"build": self.built([FINDING]), "review": review, "verify": verdict("WRONG")}, self.BUILD_LANE
         )
         lane = out["result"][0]
         self.assertTrue(lane["ready"], lane)
@@ -215,8 +231,8 @@ class LaneFindings(unittest.TestCase):
 
     def test_a_low_review_counts_the_nits_it_did_not_verify(self) -> None:
         nit = {**FINDING, "severity": "nit"}
-        low = {**LANE, "files": ["wiki/x.md"]}
-        lane = self.run_lane({"review": {"findings": [nit, nit]}}, low)["result"][0]
+        low = {**LANE, "files": ["wiki/x.md"], "risky": False}
+        lane = self.run_lane({"review": {"findings": [nit, nit], "head": "a" * 40}}, low)["result"][0]
         self.assertTrue(lane["ready"], lane)
         self.assertIn(
             "2 finding(s): 0 confirmed, 0 plausible, 0 wrong by finding-verifier, 2 nits not verified", lane["reviewed"]
@@ -253,9 +269,8 @@ class LaneFindings(unittest.TestCase):
 
     def test_a_review_with_findings_is_output_without_a_head(self) -> None:
         out = self.run_lane({"review": {"findings": [FINDING]}, "verify": verdict("WRONG")}, RISKY)
-        got = out["result"][0]
-        self.assertTrue(got["ready"], got)
-        self.assertIn("1 finding(s)", got["reviewed"])
+        self.assertEqual(1, sum(c["label"].startswith("verify") for c in out["calls"]))
+        self.assertNotIn("none returned", out["result"][0]["stop"])
 
     def test_an_empty_second_review_without_its_head_is_none_returned(self) -> None:
         fixed = {"pr": 5, "head": "b" * 40, "files": RISKY["files"], "summary": "s", "left": ""}

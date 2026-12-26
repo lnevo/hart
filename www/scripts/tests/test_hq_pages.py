@@ -52,7 +52,7 @@ class HeadquartersPages(unittest.TestCase):
         self.assertIn("card.context", index)
         self.assertIn("/admin/api/decisions.php", index)
 
-    def test_leak_check_allows_only_the_r26_phrase(self) -> None:
+    def test_leak_check_allows_only_the_withdrawn_rule_phrase(self) -> None:
         self.assertIsNone(LEAK_PATTERNS.search("it counts like localhost."))
         self.assertIsNotNone(LEAK_PATTERNS.search("open http://localhost:8080/"))
         self.assertIn("it counts like localhost.", (WWW / "admin/rules/index.html").read_text(encoding="utf-8"))

@@ -211,7 +211,7 @@ def main(stdin: TextIO = sys.stdin, stdout: TextIO = sys.stdout) -> int:
             pass
         with contextlib.suppress(
             Exception
-        ):  # why: make usage reads this file; the statusline never fails on writing it
+        ):  # why: make capacity reads this file; the statusline never fails on writing it
             plan_usage.save(plan_usage.usage_path(), data, data.get("session_id"), now)
         with contextlib.suppress(Exception):  # why: the spend record is a side effect; the statusline never fails on it
             session_spend.record(data, now)

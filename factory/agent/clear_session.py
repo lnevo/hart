@@ -32,6 +32,13 @@ STYLE_TIMEOUT = 5  # why: a blocked Python API prompt must not stall the recap w
 LOCK_EMPTY = 2.0  # why: a run killed between creating the lock and writing its pid leaves it empty
 SECTIONS = ("Goal", "Decisions", "Open PRs", "Next step")
 MAX_HANDOVER = 1400  # why: the session-start output is saved to a file past its limit; only ~2 KB show inline
+# why: the recap may name a file of any size, and the fresh session fills up reading it. 100,000 bytes is about the
+# why: 25,000 tokens one read returns, so a file under the cap comes in one read. A wiki page is read by section
+MAX_NAMED_FILE = 100_000
+# why: a path has a slash and a known text ending, so branch names, PR refs and words with a dot are not taken for files
+NAMED_FILE = re.compile(
+    r"(?<![\w.~/-])(?:~/|/|[\w.-]+/)[\w./-]*\.(?:md|txt|jsonl?|log|py|sh|toml|ya?ml|[ct]sv|xml|html|js|patch|diff)(?!\w)"
+)
 DECISION_ID = re.compile(r"\b(D\d{4}-[0-9a-f]{4}|R\d+|ADR-\d+)\b")
 PR_REF = re.compile(r"#\d+\b")
 TTY = re.compile(r"\A/dev/ttys\d+\Z")
@@ -192,6 +199,19 @@ def registry_entry(pid: int) -> dict[str, Any]:
     return entry
 
 
+def named_file_problems(text: str, roots: tuple[Path, ...]) -> list[str]:
+    bad = []
+    for name in dict.fromkeys(NAMED_FILE.findall(re.sub(r"\w+://\S+", " ", text))):
+        given = Path(name).expanduser()
+        paths = [given] if given.is_absolute() else [root / given for root in roots]
+        found = next((p for p in paths if p.is_file()), None)
+        if found is None:
+            bad.append(f"{name} is named and is not there")
+        elif "wiki" not in found.parts and (size := found.stat().st_size) > MAX_NAMED_FILE:
+            bad.append(f"{name} is {size:,} bytes, over {MAX_NAMED_FILE:,}; name a shorter note or a wiki page")
+    return bad
+
+
 def ready(handover: Path, tasks_closed: bool, w: World) -> str:
     pid_text, session = w.env.get("CLAUDE_PID", "").strip(), w.env.get("CLAUDE_CODE_SESSION_ID", "").strip()
     if not pid_text.isdigit() or not session:
@@ -207,6 +227,13 @@ def ready(handover: Path, tasks_closed: bool, w: World) -> str:
         raise Refused(f"handover {handover} is older than {READY_TTL}; write it again")
     if bad := handover_problems(text):
         raise Refused("handover not in the fixed form: " + "; ".join(bad))
+    try:
+        bad = named_file_problems(text, (Path.cwd(), Path(__file__).resolve().parents[2]))
+    except (OSError, RuntimeError) as err:  # why: a broken check never stops a clear; it says so and goes on
+        bad = []
+        w.out(f"clear-ready: the files the handover names were not checked ({err})")
+    if bad:
+        raise Refused("a file the handover names: " + "; ".join(bad))
     table = processes(w)
     if tasks := open_tasks(pid, session, w, skip=ancestors(os.getpid(), table)):
         raise Refused("still open: " + "; ".join(tasks))

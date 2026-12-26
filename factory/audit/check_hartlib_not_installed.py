@@ -43,7 +43,7 @@ REQ_LISTS = (
 REQ_TABLES = (("project", "optional-dependencies"), ("dependency-groups",), ("tool", "pdm", "dev-dependencies"))
 POETRY_TABLES = (("tool", "poetry", "dependencies"), ("tool", "poetry", "dev-dependencies"))
 FIX = (
-    "hartlib is never installed in a virtual environment (wiki/rulings.toml R60, ADR-044 amendment of 2026-12-09): "
+    "hartlib is never installed in a virtual environment (tools/AGENTS.md, ADR-044 amendment of 2026-12-09): "
     "remove it. Scripts load it with the bootstrap lines in tools/hartlib/README.md; a venv holds third-party "
     "packages only"
 )

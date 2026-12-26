@@ -10,14 +10,18 @@ from test_workflows import FLOWS, HARNESS
 LANE = {"id": "F-L1", "title": "t", "brief": "Build it.", "agentType": "process-engineer"}
 
 
-def built(files: list[str]) -> dict:
-    return {"pr": 9, "head": "b" * 40, "files": files, "summary": "s", "left": ""}
+def built(files: list[str], verdict: dict) -> dict:
+    return {"pr": 9, "head": "b" * 40, "files": files, "summary": "s", "left": "", **verdict}
+
+
+SAFE, RISKY, NONE = {"risky": False}, {"risky": True}, {}
 
 
 @unittest.skipUnless(shutil.which("node"), "node is not installed")
 class LaneDepth(unittest.TestCase):
-    def effort(self, files: list[str], **fields: object) -> str:
-        answers = {"build": built(files), "review": {"findings": [], "head": "b" * 40}}
+    def effort(self, paths: list[str], verdict: dict = SAFE, **fields: object) -> str:
+        read = built(paths, verdict)
+        answers = {"build": read, "head PR": read, "review": {"findings": [], "head": "b" * 40}}
         done = subprocess.run(
             [
                 "node",
@@ -25,7 +29,7 @@ class LaneDepth(unittest.TestCase):
                 HARNESS,
                 str(FLOWS / "lane.js"),
                 json.dumps(answers),
-                json.dumps({"lanes": [{**LANE, **fields}]}),
+                json.dumps({"lanes": [{**LANE, "files": paths, **fields}]}),
             ],
             capture_output=True,
             text=True,
@@ -34,7 +38,9 @@ class LaneDepth(unittest.TestCase):
         self.assertEqual(0, done.returncode, done.stderr)
         out = json.loads(done.stdout)
         review = next(c for c in out["calls"] if c["label"].startswith("review"))
-        self.assertEqual(review["effort"], out["result"][0]["review"])
+        if out["result"][0]["ready"]:
+            self.assertEqual(review["effort"], out["result"][0]["review"])
+        self.assertIn("python3 factory/ship.py risky --pr", out["calls"][0]["prompt"])
         return review["effort"]
 
     def test_review_high_on_a_low_risk_path_is_deep(self) -> None:
@@ -49,9 +55,7 @@ class LaneDepth(unittest.TestCase):
                 self.assertEqual("high", self.effort(["www/a.html"], review=value))
 
     def test_review_low_on_a_risky_path_is_still_deep(self) -> None:
-        for path in ("factory/agent/ready.py", "factory/pipeline/map/domains.toml"):
-            with self.subTest(path=path):
-                self.assertEqual("high", self.effort(["www/a.html", path], review="low"))
+        self.assertEqual("high", self.effort(["www/a.html", "tools/hosts/x.sh"], RISKY, review="low"))
 
     def test_review_low_on_low_risk_paths_is_low(self) -> None:
         self.assertEqual("low", self.effort(["www/a.html"], review="low"))
@@ -64,21 +68,22 @@ class LaneDepth(unittest.TestCase):
 
     def test_risky_works_as_before_off_the_guards(self) -> None:
         self.assertEqual("high", self.effort(["www/a.html"], risky=True))
-        self.assertEqual("low", self.effort(["factory/agent/ready.py"], risky=False))
+        self.assertEqual("low", self.effort(["tools/hosts/x.sh"], RISKY, risky=False))
 
-    def test_the_boundary_and_check_files_are_risky(self) -> None:
-        for path in (
-            "factory/pipeline/map/domains.toml",
-            "factory/pipeline/map/site.toml",
-            "factory/pipeline/domains.py",
-            "factory/audit/boundaries_baseline.csv",
-            "factory/audit/boundary_writes.py",
-            "factory/audit/check_boundaries.py",
-            "factory/pipeline/checks.toml",
-            "factory/check.sh",
-        ):
-            with self.subTest(path=path):
-                self.assertEqual("high", self.effort([path]))
+    def test_the_agents_verdict_decides_and_a_missing_one_is_deep(self) -> None:
+        for verdict, depth in ((SAFE, "low"), (RISKY, "high"), (NONE, "high"), ({"risky": "false"}, "high")):
+            with self.subTest(verdict=verdict):
+                self.assertEqual(depth, self.effort(["www/a.html"], verdict))
+        self.assertEqual("high", self.effort([], SAFE))
+
+    def test_an_apply_lane_takes_the_verdict_of_the_agent_that_reads_its_head(self) -> None:
+        for verdict, depth in ((SAFE, "low"), (NONE, "high")):
+            with self.subTest(verdict=verdict):
+                self.assertEqual(depth, self.effort(["www/a.html"], verdict, pr=9, apply=True))
+
+    def test_an_apply_lane_checks_the_guards_on_the_paths_read_now(self) -> None:
+        old = {"pr": 9, "apply": True, "risky": False, "files": ["www/a.html"]}
+        self.assertEqual("high", self.effort([".claude/hooks/subagent_guard.py"], **old))
 
 
 if __name__ == "__main__":
