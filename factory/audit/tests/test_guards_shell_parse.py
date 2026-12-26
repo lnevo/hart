@@ -86,7 +86,6 @@ class SimpleCommands(unittest.TestCase):
             "stdbuf -o L x 1",
             "caffeinate -t 5 x 1",
             "uv run --with a x 1",
-            "uv --cache-dir a run -q --color never --python-preference only-system x 1",
             "if x 1; then :; fi",
             "while x 1; do :; done",
             "until x 1; do :; done",

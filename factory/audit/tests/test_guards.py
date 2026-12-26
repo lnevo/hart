@@ -151,6 +151,8 @@ class MainGuard(unittest.TestCase):
             (2, f"env -C {y} sudo poetry run git {new} && {push}"),
             (2, f"bash -c 'v=$(uv --cache-dir c run git {new})' && {push}"),
             (2, f"pdm run bash -c 'git {new}' && {push}"),
+            (2, f"env -C {y} uv --cache-dir c run git {new} && {push}"),
+            (2, f"uv --cache-dir c run cd {y} && {push}"),
             (2, f"pushd {y} && git {new} && pushd {tree} && popd | cat && {push}"),
             (2, f"git {new} && pushd sub && popd && {push}"),
             (0, f"git -C {tree}/sub {new} && {push}"),
