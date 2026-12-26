@@ -591,6 +591,13 @@ jobs:
             results+=("$from/check-results.tsv") planned+=("$from/check-planned.txt")
           done
           python3 factory/ci/shards.py merge-results "$RUNNER_TEMP/check-results.tsv" "${selected[@]}" --planned "${planned[@]}" -- "${results[@]}"
+      - name: Whether the shard weights are stale     # informs only: never a red check
+        if: ${{ !cancelled() && env.KIND == 'full' && needs.shard.result == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 factory/ci/shards.py stale "$GITHUB_RUN_ID"
       - name: The guards and every shard passed
         if: always()
         env:

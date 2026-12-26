@@ -14,6 +14,7 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from typing import Any, ClassVar
+from unittest import mock
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -87,6 +88,22 @@ class AssignTest(unittest.TestCase):
             f.write_text("a job\n", encoding="utf-8")
             with self.assertRaises(shards.ShardError):
                 shards.read_weights(f)
+
+    def test_weights_takes_the_middle_of_three_green_runs_and_names_them(self) -> None:
+        runs = {"9": [{"a": 10, "b": 3}], "8": [], "7": [{"a": 30}], "6": [{"a": 20}]}
+        with mock.patch.object(shards, "gh", return_value="9 8 7 6"), mock.patch.object(shards, "shard_times", runs.get):
+            head, *rows = shards.newest_weights().splitlines()
+        self.assertIn("`factory/ci/shards.py weights` from runs 9, 7, 6:", head)
+        self.assertEqual(["a\t20"], rows)
+
+    def test_the_stale_line_warns_past_the_limit_and_never_fails(self) -> None:
+        for times, said in (([{"a": 200}, {"a": 100}, {"a": 100}], False), ([{"a": 300}, {"a": 100}], True)):
+            with mock.patch.object(shards, "shard_times", return_value=times):
+                self.assertEqual(said, shards.stale_line("1").startswith("::warning::"))
+        out = io.StringIO()
+        with mock.patch.object(shards, "gh", side_effect=OSError), redirect_stdout(out):
+            self.assertEqual(0, shards.main(["stale", "1"]))
+        self.assertIn("not looked at", out.getvalue())
 
     def test_names_that_would_shift_the_places_are_refused(self) -> None:
         """Line k of the names file is job k: a name with a line break makes more lines than jobs, a tab is the

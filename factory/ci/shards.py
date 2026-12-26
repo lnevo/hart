@@ -14,12 +14,20 @@ every job runs). Every shard gets the same queue, so each computes the same spli
 
 merge-results refuses a missing or empty shard file, a job named twice and, with P (a shard's CHECK_PLANNED_TO file), a
 planned job with no result or a result nobody planned, and with S (the names the selection wrote) a name no job ran.
+
+    shards.py weights                    rewrite shard_weights.tsv from the newest three green three-shard runs
+    shards.py stale RUN                  one line for the `check` job: whether run RUN's shards say the list is stale
+
+Both read each job's seconds from the shard jobs' logs (the result files hold none), with `gh api`. `stale` does not read
+the list, only how far apart the shards' work is, and always exits 0.
 """
 
 from __future__ import annotations
 
 import argparse
 import re
+import statistics
+import subprocess
 import sys
 from collections.abc import Mapping, Sequence
 from pathlib import Path
@@ -27,6 +35,8 @@ from pathlib import Path
 WEIGHTS = Path(__file__).resolve().with_name("shard_weights.tsv")
 MAX_SHARDS = 3  # each runner costs about a minute of setup
 PANELS_PREFIX = "panels-"
+WORKERS, STALE_SECONDS, LISTED_SECONDS = 4, 30, 4  # jobs at once on a runner; the stale line's limit; shortest listed
+GROUP = re.compile(r"(?m)^\S+ ##\[group\](.+) \(([0-9]+)s, passed\)\r?$")  # check.sh's fold title of a passed job
 SPEC = re.compile(r"(?P<i>[1-9][0-9]*)/(?P<n>[1-9][0-9]*)")
 
 
@@ -139,6 +149,55 @@ def merge_results(out: Path, files: Sequence[Path], planned: Sequence[Path] = ()
     return len(lines)
 
 
+def gh(*args: str) -> str:
+    return subprocess.run(["gh", "api", *args], capture_output=True, text=True, check=True, timeout=60).stdout
+
+
+def shard_times(run: str) -> list[dict[str, int]]:
+    """Each shard's passed jobs and their seconds in run `run`; empty unless all three shards passed."""
+    pick_ids = '.jobs[]|select((.name|test("^check shard ./3$")) and .conclusion=="success").id'
+    ids = gh(f"repos/{{owner}}/{{repo}}/actions/runs/{run}/jobs", "--jq", pick_ids).split()
+    if len(ids) != MAX_SHARDS:
+        return []
+    return [{m: int(s) for m, s in GROUP.findall(gh(f"repos/{{owner}}/{{repo}}/actions/jobs/{j}/logs"))} for j in ids]
+
+
+def newest_weights() -> str:
+    query = "repos/{owner}/{repo}/actions/workflows/check.yml/runs?status=success&per_page=60"
+    used: list[str] = []
+    seen: dict[str, list[int]] = {}
+    for run in gh(query, "--jq", ".workflow_runs[].id").split():
+        times = shard_times(run)
+        if times:
+            used.append(run)
+            for name, seconds in (kv for shard in times for kv in shard.items()):
+                seen.setdefault(name, []).append(seconds)
+        if len(used) == 3:
+            break
+    if len(used) < 3:
+        raise ShardError(f"only {len(used)} green three-shard runs among the newest: {WEIGHTS.name} is unchanged")
+    head = (
+        f"# Written by `factory/ci/shards.py weights` from runs {', '.join(used)}: each job's middle seconds, "
+        f"{LISTED_SECONDS} s or more (others count 1). <job name><TAB><seconds>\n"
+    )
+    rows = sorted((name, round(statistics.median(got))) for name, got in seen.items())
+    return head + "".join(f"{name}\t{s}\n" for name, s in rows if s >= LISTED_SECONDS)
+
+
+def stale_line(run: str) -> str:
+    try:
+        work = [sum(shard.values()) / WORKERS for shard in shard_times(run)]
+    except (OSError, ValueError, subprocess.SubprocessError) as e:
+        return f"shard weights: not looked at ({type(e).__name__})"
+    if not work:
+        return "shard weights: not looked at (not three passed shards)"
+    apart = max(work) - min(work)
+    said = f"shard weights: the shards' work per worker differs by {apart:.0f} s (limit {STALE_SECONDS})"
+    if apart <= STALE_SECONDS:
+        return said
+    return f"::warning::{said}: {WEIGHTS.name} is stale, rewrite it with factory/ci/shards.py weights"
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -151,16 +210,22 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--planned", type=Path, nargs="+", default=[], help="each shard's planned names, as many as FILE")
     r.add_argument("--selected", type=Path, help="the names the selection wrote, one per line: each must have a result")
     r.add_argument("files", type=Path, nargs="+")
+    sub.add_parser("weights")
+    sub.add_parser("stale").add_argument("run")
     a = ap.parse_args(argv)
     try:
-        if a.cmd == "pick":
+        if a.cmd == "weights":
+            WEIGHTS.write_text(newest_weights(), encoding="utf-8")
+        elif a.cmd == "stale":
+            print(stale_line(a.run))
+        elif a.cmd == "pick":
             names = a.names.read_text(encoding="utf-8").splitlines()  # line k is job k: none dropped
             for k in pick(a.spec, names, a.count):
                 print(k)
         else:
             done = merge_results(a.out, a.files, a.planned, a.selected)
             print(f"merged {done} job results from {len(a.files)} shards into {a.out}")
-    except (ShardError, OSError) as e:
+    except (ShardError, OSError, subprocess.SubprocessError) as e:
         print(f"shards.py {a.cmd}: {e}", file=sys.stderr)
         return 2
     return 0
