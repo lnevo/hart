@@ -84,13 +84,20 @@ class AssignTest(unittest.TestCase):
         self.assertLessEqual(set(a), {1, 2, 3})
         with tempfile.TemporaryDirectory() as d:
             f = Path(d) / "w.tsv"
-            self.assertEqual({}, shards.read_weights(f))
+            for text in (None, "# only a header\n"):
+                if text:
+                    f.write_text(text, encoding="utf-8")
+                with mock.patch.object(shards, "WEIGHTS", f), self.assertRaisesRegex(shards.ShardError, "no job"):
+                    shards.pick("1/3", ["a"])
+            f.write_text("a\t5\na\t6\n", encoding="utf-8")
+            with self.assertRaisesRegex(shards.ShardError, "twice"):
+                shards.read_weights(f)
             f.write_text("a job\n", encoding="utf-8")
             with self.assertRaises(shards.ShardError):
                 shards.read_weights(f)
 
     def test_weights_takes_the_middle_of_three_green_runs_and_names_them(self) -> None:
-        runs = {"9": [{"a": 10, "b": 3}], "8": [], "7": [{"a": 30}], "6": [{"a": 20}]}
+        runs = {"9": [{"a": 10, "b": 50}], "8": [], "7": [{"a": 30}], "6": [{"a": 20}]}
         with (
             mock.patch.object(shards, "gh", return_value="9 8 7 6"),
             mock.patch.object(shards, "shard_times", runs.get),
@@ -110,6 +117,16 @@ class AssignTest(unittest.TestCase):
         with mock.patch.object(shards, "gh", side_effect=OSError), redirect_stdout(out):
             self.assertEqual(0, shards.main(["stale", "1"]))
         self.assertIn("not looked at", out.getvalue())
+
+    def test_a_run_with_a_shard_that_names_no_job_is_not_looked_at(self) -> None:
+        log = "2026-12-26T00:00:00Z ##[group]a (5s, passed)\n"
+
+        def gh(*args: str) -> str:
+            return "1 2 3" if "--jq" in args else "" if "/2/" in args[0] else log
+
+        with mock.patch.object(shards, "gh", gh):
+            self.assertEqual([], shards.shard_times("9"))
+            self.assertIn("not looked at", shards.stale_line("9"))
 
     def test_a_gh_that_refuses_colour_codes_is_asked_again_with_the_flag(self) -> None:
         def run(cmd: list[str], **_: object) -> subprocess.CompletedProcess:
@@ -261,6 +278,7 @@ class CheckShShardTest(unittest.TestCase):
         cls.s = scratch_check_sh(Path(cls.tmp.name))
         for rel in (
             "factory/ci/shards.py",
+            "factory/ci/shard_weights.tsv",
             "factory/ci/unit_solo.txt",
             "factory/ci/unit_batch.py",
             "factory/ci/unit_order.py",

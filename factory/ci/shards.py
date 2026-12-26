@@ -17,9 +17,6 @@ planned job with no result or a result nobody planned, and with S (the names the
 
     shards.py weights                    rewrite shard_weights.tsv from the newest three green three-shard runs
     shards.py stale RUN                  one line: whether run RUN ran too many seconds of jobs the list does not name
-
-Both read each job's seconds from the shard jobs' logs (the result files hold none), with `gh api`. `stale` always exits 0;
-check.yml runs it in a job `check` does not need.
 """
 
 from __future__ import annotations
@@ -55,17 +52,18 @@ def parse_spec(spec: str) -> tuple[int, int]:
 
 
 def read_weights(path: Path) -> dict[str, float]:
-    """Each listed job's seconds; no file, no weights (every job counts 1)."""
     out: dict[str, float] = {}
-    if not path.is_file():
-        return out
-    for line in path.read_text(encoding="utf-8").splitlines():
+    for line in path.read_text(encoding="utf-8").splitlines() if path.is_file() else []:
         if not line or line.startswith("#"):
             continue
         name, sep, seconds = line.rpartition("\t")
         if not sep or not name or not re.fullmatch(r"[0-9]+(\.[0-9]+)?", seconds):
             raise ShardError(f"{path}: {line!r} is not '<job name>\\t<seconds>'")
+        if name in out:
+            raise ShardError(f"{path}: {name!r} is listed twice")
         out[name] = float(seconds)
+    if not out:  # why: a shard that fell back to counting would split unlike the others, and a job could run nowhere
+        raise ShardError(f"{path}: missing, or no job listed")
     return out
 
 
@@ -160,12 +158,12 @@ def gh(*args: str) -> str:
 
 
 def shard_times(run: str) -> list[dict[str, int]]:
-    """Each shard's passed jobs and their seconds in run `run`; empty unless all three shards passed."""
     pick_ids = '.jobs[]|select((.name|test("^check shard ./3$")) and .conclusion=="success").id'
     ids = gh(f"repos/{{owner}}/{{repo}}/actions/runs/{run}/jobs", "--jq", pick_ids).split()
     if len(ids) != MAX_SHARDS:
         return []
-    return [{m: int(s) for m, s in GROUP.findall(gh(f"repos/{{owner}}/{{repo}}/actions/jobs/{j}/logs"))} for j in ids]
+    got = [{m: int(s) for m, s in GROUP.findall(gh(f"repos/{{owner}}/{{repo}}/actions/jobs/{j}/logs"))} for j in ids]
+    return got if all(got) else []
 
 
 def newest_weights() -> str:
@@ -186,7 +184,7 @@ def newest_weights() -> str:
         f"# Written by `factory/ci/shards.py weights` from runs {', '.join(used)}: each job's middle seconds, "
         f"{LISTED_SECONDS} s or more (others count 1). <job name><TAB><seconds>\n"
     )
-    rows = sorted((name, round(statistics.median(got))) for name, got in seen.items())
+    rows = sorted((name, round(statistics.median(got))) for name, got in seen.items() if len(got) == 3)
     return head + "".join(f"{name}\t{s}\n" for name, s in rows if s >= LISTED_SECONDS)
 
 
@@ -198,7 +196,7 @@ def stale_line(run: str) -> str:
         why = str(getattr(e, "stderr", None) or e).strip().splitlines()[-1:]
         return f"shard weights: not looked at ({type(e).__name__}: {''.join(why)})"
     if not times:
-        return "shard weights: not looked at (not three passed shards)"
+        return "shard weights: not looked at (not three passed shards with job times)"
     unnamed = sum(s for shard in times for name, s in shard.items() if s >= LISTED_SECONDS and name not in listed)
     said = f"shard weights: {unnamed} s of jobs the list does not name (stale from {STALE_SECONDS} s)"
     if unnamed < STALE_SECONDS:
