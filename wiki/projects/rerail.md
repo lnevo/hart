@@ -123,20 +123,25 @@ Rows are in execution order.
 | W9a-fix | The portal and `make capacity` read the usage files from `~/.cache/hart/usage`, outside Documents, which macOS guards | Done | #3286 | Windows Engineer |
 | W9b | API hold from real spend; Grok meter fixed; Codex launch path | Running: the API hold and `make codex-review` done; the Grok meter is on trial as a login job (D1226-6bcb) | #3273, #3307 | Cloud Engineer 2, then tool-fixer |
 | W10a | Each section of the factory code read for what can be simpler or used twice (read-only); every section is read again after wave 9 | Running: first reads and second looks done for `factory/agent/`, the `ship` files, `factory/repo/` with `factory/mk/`, `factory/audit/`, `factory/ci/`, `factory/pipeline/` and the hooks; `factory/status/` waits for #3318; every section is read again after wave 9 | | crew, Cloud Engineers |
-| W10b | One check over all sections for code and methods they can share (read-only), including what both page sets can share | Running: both first reads are in (2026-12-26): `audit`, `ci`, `repo` and `pipeline` at 14:31, about 100 lines, mostly test helpers; `agent`, `ship` and the `.mk` files at 14:33, about 265 code and 60 test lines (estimates). Second looks next; no fix ordered yet. `factory/status/` and the hooks are out for now | | Cloud Engineers 3 and 1 |
-| W10c | Fix lanes from the checked findings of W10a and W10b, one PR per section | Running: W10c-2 to W10c-6, W10c-9 and W10c-10 done; W10c-7 in review, W10c-8 queued; W10c-1 dropped; the rest waits for W10a and W10b | #3313 | by section |
+| W10b | One check over all sections for code and methods they can share (read-only), including what both page sets can share | Running: first reads and both second looks are in; W10c-11, -12, -13 and -15 are built from them. Left: an Eastern-time test helper (`new_york` in `host_case.py`) after #3318; the reader, atomic text, "at" parsers and `owed.py` items after #3315 and #3318. The `.mk` flag macro and the other small items are dropped. `factory/status/` and the hooks are out for now | | Cloud Engineers 3 and 1 |
+| W10c | Fix lanes from the checked findings of W10a and W10b, one PR per section | Running: W10c-2 to W10c-7, W10c-9 to W10c-13 and W10c-15 done; W10c-14 being built, W10c-8 queued after it; W10c-1 dropped; the rest waits for W10a and W10b | #3313 | by section |
 | W10c-3 | The command guards read more ways of writing a git or Python command (high review; the owner's yes: D1226-58cc) | Done | #3337 | process-engineer |
 | W10c-4 | `factory/pipeline/` loses what nothing uses; no check changes what it does | Done | #3344 | Cloud Engineer 3 |
 | W10c-5 | Session and notice hooks lose what nothing uses; the bulletin board goes | Done | #3345 | Cloud Engineer 3 |
 | W10c-6 | Agent and ship code loses what nothing uses (high review) | Done | #3346 | Cloud Engineer 2 |
-| W10c-7 | The command guards read more command forms; some hook tidying (high review) | In review | #3348 | process-engineer |
-| W10c-8 | The landing checks stay true until the merge | Queued: after W10c-7 | | |
+| W10c-7 | The command guards read more command forms; some hook tidying (high review) | Done | #3348 | process-engineer |
+| W10c-14 | The command guards read more launcher options | Being built | | |
+| W10c-8 | The landing checks stay true until the merge | Queued: after W10c-14 | | |
 | W10c-9 | Repo tools lose what nothing uses | Done | #3347 | Cloud Engineer 3 |
 | W10c-10 | `factory/ci/` and `factory/audit/` lose what nothing uses | Done | #3349 | Cloud Engineer 3 |
-| W10d | What belongs in housekeeping moves into W4d's named jobs | Running: W10d-1, W10d-2 and W10d-4 done, W10d-3 in review | | tool-fixer |
+| W10c-11 | One lock rule for worktrees (high review) | Done | #3351 | |
+| W10c-12 | The ship tests share one setup | Done | #3353 | |
+| W10c-13 | Three repo checks run git through one shared helper | Done | #3352 | Cloud Engineer 3 |
+| W10c-15 | The tests share one module loader | Done | #3354 | |
+| W10d | What belongs in housekeeping moves into W4d's named jobs | Running: W10d-1 to W10d-4 done | | tool-fixer |
 | W10d-1 | Housekeeping deletes a held worktree 30 days after it was moved (high review) | Done | #3328 | process-engineer |
 | W10d-2 | `make codex-review` keeps a report given as Codex's last message; `make answer-status` shows a decision recorded in chat | Done | #3330 | Cloud Engineer 2 |
-| W10d-3 | Old notes go to the archive folder and are kept; Codex job folders over 30 days old are deleted (high review) | In review: the owner answered B (D1226-f870), so the step that deletes archived notes comes out | #3341 | Cloud Engineer 1 |
+| W10d-3 | Old notes go to the archive folder and are kept; Codex job folders over 30 days old are deleted (high review) | Done: the owner answered B (D1226-f870), so archived notes are kept | #3341 | Cloud Engineer 1 |
 | W10d-4 | Review worktrees no longer stay behind in the Mac's temporary folder | Done; the hourly cleaning was dropped, so no owner question is left | #3343 | tool-fixer |
 | W10f | Schematic tests that fail in some shuffled orders | Done | #3320 | schematic-builder |
 | W10e | Close-out: no loose ends, final numbers against the expected ones | Queued | | lead |
@@ -230,7 +235,7 @@ UX scoring is one of the report cards. All hand-kept timing data goes. The steps
 
 ### 11. Housekeeping (W4d)
 
-The unread docs index goes and the summary check stays. Old loose notes move to the archive after 30 days and are kept (D1226-f870; #3341, in review). Retired-path rows age out at 60 days. The hourly job is split into named jobs.
+The unread docs index goes and the summary check stays. Old loose notes move to the archive after 30 days and are kept (D1226-f870; #3341). Retired-path rows age out at 60 days. The hourly job is split into named jobs.
 
 MUST STAY:
 - The hourly job never touches a dirty or locked worktree and never deletes an unmerged branch; it keeps its dry run and lock file; rescue refs.
@@ -458,7 +463,7 @@ Added on 2026-12-26, a wish of the owner: the Windows Engineer's context is miss
 
 - Split `factory/agent/housekeeping.py` into named jobs with the same behaviour (sweep, main fast-forward, pin moves, feed refresh, golden warm).
 - Remove the index writer in `build_docs_index.py`; keep the `--check` step.
-- Keep the dated folders in `.claude/progress/archive`; they are no longer capped at 30 days (D1226-f870; #3341, in review). The `rescue-*.patch` files in it are saved work and are never pruned.
+- Keep the dated folders in `.claude/progress/archive`; they are no longer capped at 30 days (D1226-f870; #3341). The `rescue-*.patch` files in it are saved work and are never pruned.
 - Age out rows of `retired_paths.csv` at 60 days, after `check_retired_paths.py` accepts an empty list (today it fails on one).
 - Keep `fix_forward.json` when the land files are pruned; prune unread `reconcile-land-*.log` and `orient-agent-*.log` files.
 - Prune the per-PR files in `~/.cache/hart/land` after 30 days (4,627 files, none pruned). From the review of #3246: hold a lock with the writers in `factory/ship_merge.py` from the age check to the delete, so a retry's fresh file is never deleted; pin the folder so a swapped link cannot redirect the delete; skip a file that has already gone instead of stopping.
@@ -552,8 +557,8 @@ Ordered by the owner on 2026-12-26.
 - W10d: after W4d. Timed or repeated upkeep that still runs elsewhere (session start, `make` targets, the landing sweep) moves into the named jobs where that is safe. What must happen at its own moment stays, with the reason.
 - For W10c, found on 2026-12-26: `make land` runs the review gate of the checkout it is started in, so an old checkout can land a PR without it (#3270 did). Done in W10c-2 (#3313): the gate runs from one fetched commit of `origin/main`. A checkout from before that keeps its old gate, so land from the main checkout.
 - For W10c, found on 2026-12-26: nothing runs `tools/signal_twin/twin_warning.py` since the old `make ready` left on 2026-12-24. Call it again from `make ready` or remove it with its test.
-- For W10c, found on 2026-12-26: two small fixes, in `age_prune.py` and `progress_keep.py`. They were W10c-1, which is dropped: `progress_keep.py` went in W10c-6 (#3346), and `age_prune.py` is in W10d-3 (#3341, in review).
-- For W10d, found on 2026-12-26: old notes and drafts in `.claude/progress`, old folders in `~/.cache/hart/codex-jobs` and old review worktrees in the Mac's temporary folder had no cleaner. W10d-4 (#3343) covers the worktrees; W10d-3 (#3341, in review) the notes and job folders.
+- For W10c, found on 2026-12-26: two small fixes, in `age_prune.py` and `progress_keep.py`. They were W10c-1, which is dropped: `progress_keep.py` went in W10c-6 (#3346), and `age_prune.py` is in W10d-3 (#3341).
+- For W10d, found on 2026-12-26: old notes and drafts in `.claude/progress`, old folders in `~/.cache/hart/codex-jobs` and old review worktrees in the Mac's temporary folder had no cleaner. W10d-4 (#3343) covers the worktrees; W10d-3 (#3341) the notes and job folders.
 - For W10c, found on 2026-12-26: `make land` does not run `py_guard`, the check for the right Python, though the `Makefile` says it does.
 - For W10c, left by W10c-3 on 2026-12-26: points 6, 7 and 8 of its review and the known limits it lists. The detail is in the lead's private notes. Each fix takes a high review. The order (D1226-58cc):
   1. Point 8 and the known limits that touch the layout-command guard. If W10c is more than a day away, these become a small lane of their own.
@@ -571,6 +576,12 @@ Ordered by the owner on 2026-12-26.
   - The comment at `check.yml` line 66 is stale.
   - The give-up text of `triage.py` (in `triage_gate.py`) says "capacity ceiling" also when the process list could not be read.
   - The `ux_changed.py` warning in `factory/ship.py` says "GitHub's check will fail too", which is not so.
+  - #3341 dropped two test assertions: a bad time during an action, and the wrong checkout in `test_housekeeping`.
+  - `ARCHIVE` in `age_prune.py` has only the test as a user.
+  - From #3351: add a test where the second idle-time read gives None, so the lock stays held (the code is right). The second read is a plain "not equal", and no test covers a time that goes backwards.
+- For W10c, later, from #3348 (the Superintendent's conditions):
+  - The push stop's message names the way out of limit A: run the push as its own command.
+  - The private-name stop's message names limit B: an option's value that is also a local file name is read as a file. The way out is another description or file name.
 - W10e: the list under [Close-out](#close-out).
 - W10f (#3320, done): schematic tests that fail in some shuffled orders.
 
