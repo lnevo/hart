@@ -326,10 +326,24 @@ class NoHardCodedHosts(unittest.TestCase):
         literals = self.private_literals()
         if not literals:
             self.skipTest("no private host settings here (tools/env/hart.env)")
-        for path in self.MAC_SIDE:
-            text = path.read_text(encoding="utf-8")
-            for literal in literals:
-                self.assertNotIn(literal, text, path.name)
+        hits = [
+            f"{path.name}:{n}"
+            for path in self.MAC_SIDE
+            for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
+            if any(literal in line for literal in literals)
+        ]
+        self.assertFalse(hits, "a private host value (tools/env/hart.env) is in these lines")
+
+    def test_a_private_host_value_is_named_by_file_and_line_only(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            script = Path(tmp) / "x.sh"
+            script.write_text("#!/bin/sh\nssh made-up-box ls\n", encoding="utf-8")
+            case = NoHardCodedHosts("test_no_private_host_values")
+            case.MAC_SIDE, case.private_literals = [script], lambda: ["made-up-box"]
+            result = case.run()
+        [(_, said)] = result.failures
+        self.assertIn("x.sh:2", said)
+        self.assertNotIn("made-up-box", said)
 
     def test_pi_scripts_use_home(self) -> None:
         for path in sorted((ROOT / "tools/hosts/pi").glob("*.sh")) + [ROOT / "tools/hosts/pi/JMRI_CATS"]:

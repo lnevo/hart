@@ -318,7 +318,22 @@ def merge_up(repo: Path, branch: str) -> None:
             merge(repo, "origin/main")
 
 
+def private_hosts(repo: Path) -> None:
+    argv = [PY, "-m", "unittest", "discover", "-b", "-v", "-s", "tools/hosts/tests", "-p", "test_load_env.py"]
+    argv += ["-k", "test_no_private_host_values"]
+    try:
+        done = subprocess.run(argv, cwd=repo, capture_output=True, text=True, env=ship_plan.clean_env(), timeout=120)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise ShipError(f"private host values: the test did not finish: {exc}") from exc
+    if done.returncode != 0:
+        raise ShipError(f"private host values: failed, so nothing was pushed:\n{done.stderr.strip()[-2000:]}")
+    skipped = "... skipped " in done.stderr
+    say("private host values: " + ("skipped, no tools/env/hart.env settings here" if skipped else "passed"))
+
+
 def checks(repo: Path, touched: set[str]) -> None:
+    with ship_rows.sub("private-hosts"):
+        private_hosts(repo)
     if any(p.startswith("www/") for p in touched):
         with ship_rows.sub("ux-changed-pages"):
             ux = subprocess.run([PY, "factory/audit/ux_changed.py"], cwd=repo, capture_output=True, text=True)
