@@ -188,6 +188,45 @@ class Build(unittest.TestCase):
         self.assertEqual({s["id"]: s for s in again["series"]}["landing"], series["landing"])
 
 
+class ListCall(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.cache = Path(tmp.name)
+        self.now = datetime.now(UTC)
+        self.listed: list[dict] = []
+        self.calls = 0
+        self.down = False
+
+    def gh(self, _args: list[str]) -> list[dict]:
+        self.calls += 1
+        if self.down:
+            raise RuntimeError("HTTP 502")
+        return self.listed
+
+    def ask(self, *runs: dict) -> list[int]:
+        found = landing.closed_prs(self.gh, "o/r", True, {r["id"]: r for r in runs}, self.cache)
+        return [p["number"] for p in found]
+
+    def main_run(self, number: int, sha: str) -> dict:
+        return run(number, 0, sha, "push", created_at=self.now.strftime("%Y-%m-%dT%H:%M:%SZ"))
+
+    def test_nothing_new_reuses_the_list_without_a_call(self) -> None:
+        self.listed = [pull()]
+        seen = [self.main_run(1, "m1"), run(2, 0)]
+        self.assertEqual((self.ask(*seen), self.ask(*seen), self.ask(*seen, run(3, 5)), self.calls), ([7], [7], [7], 1))
+
+    def test_a_merge_that_appears_late_or_after_a_failed_call_is_asked_again(self) -> None:
+        self.listed = [pull()]
+        self.ask()
+        late = self.main_run(1, "m2")
+        self.assertEqual((self.ask(late), self.calls), ([7], 2))
+        self.down = True
+        self.assertEqual((self.ask(late), self.calls), ([7], 3))
+        self.down, self.listed = False, [pull(8, merge="m2"), pull()]
+        self.assertEqual((self.ask(late), self.ask(late), self.calls), ([8, 7], [8, 7], 4))
+
+
 class Ready(unittest.TestCase):
     def rows(self) -> list[list[str]]:
         def row(secs: int, step: str, took: int, runner: str = "ready") -> list[str]:

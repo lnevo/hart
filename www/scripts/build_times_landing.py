@@ -6,23 +6,66 @@ import json
 import subprocess
 import sys
 from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from build_times_util import SHARD, parse, seconds_between
+from build_times_util import SHARD, iso, parse, seconds_between
 
 LABELS = {"landing": "Landing, PR opened to merged"}
+LIST_CACHE = "pulls-closed.json"
+LIST_LAG = timedelta(hours=1)
 
 
-def closed_prs(gh: Callable[[list[str]], Any], repo: str, github: bool) -> list[dict]:
+def held_list(path: Path) -> tuple[datetime | None, list[dict]]:
+    try:
+        held = json.loads(path.read_text(encoding="utf-8"))
+        return parse(held["at"]), list(held["prs"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return None, []
+
+
+def unlisted_merge(runs: dict[int, dict], prs: list[dict], asked: datetime) -> bool:
+    listed = {p.get("merge_commit_sha") for p in prs}
+    return any(
+        r.get("event") == "push"
+        and r.get("head_branch") == "main"
+        and r.get("head_sha") not in listed
+        and parse(r["created_at"]) >= asked - LIST_LAG
+        for r in runs.values()
+    )
+
+
+def slim_pull(pr: dict) -> dict:
+    head, base = pr.get("head") or {}, pr.get("base") or {}
+    return {
+        **{k: pr.get(k) for k in ("number", "created_at", "merged_at", "merge_commit_sha")},
+        "head": {"ref": head.get("ref"), "sha": head.get("sha")},
+        "base": {"ref": base.get("ref")},
+    }
+
+
+def closed_prs(
+    gh: Callable[[list[str]], Any], repo: str, github: bool, runs: dict[int, dict], cache: Path
+) -> list[dict]:
     if not github:
         return []
+    path = cache / LIST_CACHE
+    asked, prs = held_list(path)
+    if asked and not unlisted_merge(runs, prs, asked):
+        return prs
+    now = iso(datetime.now(UTC))
     try:
         got = gh([f"repos/{repo}/pulls?state=closed&sort=updated&direction=desc&per_page=100"])
     except (RuntimeError, subprocess.TimeoutExpired) as err:
-        print(f"warning: GitHub not read, no landing points this build: {err}", file=sys.stderr)
-        return []
-    return got if isinstance(got, list) else []
+        print(f"warning: GitHub not read, the last PR list is used: {err}", file=sys.stderr)
+        return prs
+    if not isinstance(got, list):
+        return prs
+    prs = [slim_pull(p) for p in got]
+    cache.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"at": now, "prs": prs}), encoding="utf-8")
+    return prs
 
 
 def pr_heads(numbers: set[int], prs: list[dict], cache: Path) -> dict[int, tuple[str | None, str | None]]:

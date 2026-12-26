@@ -876,7 +876,7 @@ def build(out: Path, days: int, github: bool, log: Path | None, land: Path | Non
     rows = log_rows(log)
     ci = safe_ci_series(days, github)
     step_runs, read = ci.pop("_steps", []), ci.pop("_runs", [])
-    prs = landing.closed_prs(gh, REPO, github)
+    prs = landing.closed_prs(gh, REPO, github, load_runs(), CACHE)
     heads = landing.pr_heads(landed_prs(rows), prs, CACHE)
     fresh = {**ci, **local_series(rows), "ci-time": ci_time_series(rows, ci, heads)}
     fresh["waits"] = wait_points(rows, ci.get("ci-pr-queue-wait", []), land)
