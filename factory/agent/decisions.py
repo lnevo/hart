@@ -669,6 +669,11 @@ def run_status(args: argparse.Namespace) -> None:
         raise DecisionError(f"ID={args.id!r} is not a decision id (D<MMDD>-<4 hex>)")
     when = events.now()
     st = state_of(did, list(events.read((when - timedelta(days=LOOKBACK_DAYS)).date())))
+    # why: a decision made in chat (decisions_pick.decided) has no event, only its line in the picks file
+    chat = next((r for r in recorded(picks_file()) if r["id"] == did), None) if st.state == "none" else None
+    if chat:
+        print("recorded in chat: " + "; ".join(x for x in (chat["option"], chat["note"]) if x))
+        return
     print(" ".join(x for x in (st.state, st.pick) if x))
 
 
@@ -692,7 +697,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("answers", help="list the answers of the last days, as orient --short does")
     f = sub.add_parser("find", help="search every recorded decision and the standing rulings")
     f.add_argument("--word", default="")
-    s = sub.add_parser("status", help="one line for a decision: waiting, answered <pick> or none")
+    s = sub.add_parser("status", help="one line for a decision: waiting, answered <pick>, recorded in chat or none")
     s.add_argument("--id", default="")
     args = ap.parse_args(argv)
     try:
