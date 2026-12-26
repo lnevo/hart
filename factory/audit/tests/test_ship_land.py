@@ -12,10 +12,11 @@ import os
 import shutil
 import subprocess
 import sys
-import tempfile
 import unittest
 import unittest.mock
 from pathlib import Path
+
+from repo_template import git_in as git, ship_repo
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -50,10 +51,6 @@ GREEN = [{"name": "check", "status": "COMPLETED", "conclusion": "SUCCESS", "comp
 RED = [{"databaseId": 9, "status": "completed", "conclusion": "failure", "url": "u", "headSha": SHA}]
 
 
-def git(cwd: Path, *args: str) -> str:
-    return subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, check=True).stdout.strip()
-
-
 def raw(name: str, old: str = "") -> dict:
     record = {"sha": SHA, "filename": name, "status": "modified", "changes": 2, "patch": "@@ -1 +1 @@\n-a\n+b"}
     return {**record, "status": "renamed", "previous_filename": old} if old else record
@@ -61,35 +58,17 @@ def raw(name: str, old: str = "") -> dict:
 
 class LandCase(unittest.TestCase):
     def setUp(self) -> None:
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        root = Path(tmp.name).resolve()
-        self.main, bare = root / "main", root / "origin.git"
-        git(root, "init", "-q", "--bare", "-b", "main", str(bare))
-        git(root, "clone", "-q", str(bare), str(self.main))
-        for k, v in (("user.email", "t@example.com"), ("user.name", "t")):
-            git(self.main, "config", k, v)
-        (self.main / "factory/agent").mkdir(parents=True)
-        (self.main / "factory/ci").mkdir(parents=True)
-        (self.main / "factory/ci/risky_paths.csv").write_text("prefix,why\n.claude/hooks/,hooks\n")
-        (self.main / HOOK).parent.mkdir(parents=True)
-        (self.main / HOOK).write_text(HOOK_TEXT)
-        (self.main / "www/scripts").mkdir(parents=True)
-        (self.main / "www/scripts/deploy_hartrailroad.sh").write_text("exit ${DEPLOY_EXIT:-0}\n")
-        (self.main / "a.txt").write_text("one\n")
-        git(self.main, "add", "-A")
-        git(self.main, "commit", "-qm", "base")
-        git(self.main, "push", "-q", "origin", "HEAD:main")
-        self.tree = self.main / ".claude/worktrees/topic"
-        git(self.main, "worktree", "add", "-q", "-b", "agent/claude/topic", str(self.tree), "origin/main")
-        shim = root / "bin"
-        shim.mkdir()
-        (shim / "gh").write_text(GH_FAKE)
-        (shim / "gh").chmod(0o755)
+        files = {
+            "factory/ci/risky_paths.csv": "prefix,why\n.claude/hooks/,hooks\n",
+            HOOK: HOOK_TEXT,
+            "www/scripts/deploy_hartrailroad.sh": "exit ${DEPLOY_EXIT:-0}\n",
+        }
+        root, self.main, self.tree = ship_repo(self, GH_FAKE, files)
+        (self.main / "factory/agent").mkdir()
         self.fake, self.calls = root / "fake.json", root / "calls.txt"
         self.calls.write_text("")
         env = {
-            "PATH": f"{shim}:{os.environ['PATH']}", "GH_FAKE": str(self.fake), "GH_CALLS": str(self.calls),
+            "GH_FAKE": str(self.fake), "GH_CALLS": str(self.calls),
             "HART_LAND_LOGS": str(root / "land"), "HART_DEPLOY_STATE": str(root / "deploy"),
             "HART_EVENTS_DIR": "off", "HART_STEP_TIMINGS_LOG": "", "HART_JOBS_DIR": str(root / "jobs"),
         }  # fmt: skip
@@ -99,7 +78,6 @@ class LandCase(unittest.TestCase):
         poll = unittest.mock.patch.object(MERGE, "POLL", 0)
         poll.start()
         self.addCleanup(poll.stop)
-        self.addCleanup(os.chdir, os.getcwd())
         self.root = root
         self.set(pr=PR)
 

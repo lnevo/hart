@@ -1,11 +1,14 @@
 from __future__ import annotations
 
 import atexit
+import os
 import shutil
 import subprocess
 import tempfile
+import unittest
 from collections.abc import Callable
 from pathlib import Path
+from unittest import mock
 
 
 # why: git's background maintenance takes and drops .git/objects/maintenance.lock while a fresh test repo is copied; a vanished lock made copytree raise
@@ -65,3 +68,33 @@ def cloned_repo(base: Path) -> None:
     git("checkout", "-q", "-b", "main", cwd=repo)
     git("commit", "-q", "--allow-empty", "-m", "init", cwd=repo)
     git("push", "-q", "origin", "main", cwd=repo)
+
+
+def git_in(cwd: str | Path, *args: str) -> str:
+    return git(*args, cwd=cwd)
+
+
+def ship_repo(test: unittest.TestCase, gh: str, files: dict[str, str]) -> tuple[Path, Path, Path]:
+    tmp = tempfile.TemporaryDirectory()
+    test.addCleanup(tmp.cleanup)
+    root = Path(tmp.name).resolve()
+    for folder in ("user", "bin"):
+        (root / folder).mkdir()
+    (root / "bin/gh").write_text(gh, encoding="utf-8")
+    (root / "bin/gh").chmod(0o755)
+    env = {"HOME": str(root / "user"), "PATH": f"{root / 'bin'}:{os.environ['PATH']}"}
+    patch = mock.patch.dict(os.environ, env)
+    patch.start()
+    test.addCleanup(patch.stop)
+    test.addCleanup(os.chdir, os.getcwd())
+    cloned_repo(root)
+    main = root / "repo"
+    for name, text in {"a.txt": "one\n", **files}.items():
+        (main / name).parent.mkdir(parents=True, exist_ok=True)
+        (main / name).write_text(text, encoding="utf-8")
+    git("add", "-A", cwd=main)
+    git("commit", "-q", "-m", "base", cwd=main)
+    git("push", "-q", "origin", "HEAD:main", cwd=main)
+    tree = main / ".claude/worktrees/topic"
+    git("worktree", "add", "-q", "-b", "agent/claude/topic", str(tree), "origin/main", cwd=main)
+    return root, main, tree
