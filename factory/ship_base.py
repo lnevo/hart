@@ -6,7 +6,6 @@ import sys
 from pathlib import Path
 
 PY = sys.executable
-HERE = Path(__file__).resolve().parent
 GH_ALLOWED = {
     ("pr", "view"),
     ("pr", "create"),
@@ -19,7 +18,6 @@ GH_WRITE = ("-X", "--method", "-f", "-F", "--field", "--raw-field", "--input")
 MAKE_VARS = frozenset(
     "MAKEFLAGS MFLAGS MAKELEVEL MAKEOVERRIDES PR TITLE BODY_FILE FILES MSG MSG_FILE REPLACE_BODY TOPIC AGENT".split()
 )
-JOB_COLUMNS = ("id", "department", "owner", "state", "eta", "title", "pr", "updated")
 
 
 class ShipError(Exception):
@@ -81,22 +79,3 @@ def gh(repo: Path, *args: str, check: bool = True, timeout: float | None = None)
     if check and done.returncode != 0:
         raise ShipError(f"gh {' '.join(args[:2])} failed:\n{done.stdout}{done.stderr}")
     return done
-
-
-def job_line(number: int, state: str = "review", title: str = "") -> None:
-    jobs = Path(os.environ.get("HART_JOBS_FILE") or Path.home() / ".cache/hart/jobs.tsv")
-    ident = os.environ.get("HART_JOB_ID", "") if state == "review" else ""
-    try:
-        rows = [dict(zip(JOB_COLUMNS, ln.split("\t"))) for ln in jobs.read_text().splitlines() if ln]
-    except OSError:
-        rows = []
-    ident = ident or next((r["id"] for r in rows if r.get("pr") == str(number)), "")
-    if not ident and title and state == "review":
-        added = subprocess.run(
-            [PY, str(HERE / "jobs.py"), "add", title, "--owner", "agent", "--state", "review"],
-            capture_output=True,
-            text=True,
-        )
-        ident = added.stdout.strip() if added.returncode == 0 else ""
-    if ident:
-        subprocess.run([PY, str(HERE / "jobs.py"), "set", ident, "--state", state, "--pr", str(number)])

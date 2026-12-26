@@ -2,9 +2,16 @@
 # The top-level Makefile includes this file and holds the shared variables (PY, sh_arg, ready_arg).
 .PHONY: wt note tab takeover close-project home-projects ask ask-context answer answer-status wt-rm wt-submodules ready sync-main claim unclaim
 
-wt:  ## Start a task in its own worktree with factory/ship.py: make wt TOPIC=short-topic [AGENT=claude]; prints the path; refuses inside a subagent's own worktree; PROJECT, LANE, WHAT and PATHS are ignored (the Lane line goes in BODY_FILE)
-	@$(if $(or $(value PROJECT),$(value LANE),$(value WHAT),$(value PATHS)),echo 'make wt: PROJECT LANE WHAT and PATHS are ignored; write the Lane line in BODY_FILE' >&2;)
-	@$(PY) factory/ship.py wt $(call sh_arg,TOPIC) --agent $(if $(value AGENT),$(call sh_arg,AGENT),claude)
+wt:  ## Start a task in its own worktree with factory/ship.py: make wt TOPIC=short-topic [AGENT=claude] [PROJECT=<slug> LANE=<id> WHAT="<one line>"]; writes the job record (make jobs) and prints the path; refuses inside a subagent's own worktree; PATHS is ignored
+	@$(if $(value PATHS),echo 'make wt: PATHS is ignored' >&2;)
+	@$(PY) factory/ship.py wt $(call sh_arg,TOPIC) --agent $(if $(value AGENT),$(call sh_arg,AGENT),claude) --project=$(call sh_arg,PROJECT) --lane=$(call sh_arg,LANE) --what=$(call sh_arg,WHAT)
+
+.PHONY: job-start blocked
+job-start:  ## Write a job's record: make job-start PROJECT=<slug> LANE=<id> WHAT="<one line>" in the job's worktree, or with WHERE=cloud|windows by the lead at dispatch (GitHub then fills the PR and its end); make wt and an agent launch with a Lane line write it themselves
+	@$(PY) factory/repo/job_record.py start --project=$(call sh_arg,PROJECT) --lane=$(call sh_arg,LANE) --what=$(call sh_arg,WHAT) $(if $(value WHERE),--where=$(call sh_arg,WHERE))
+
+blocked:  ## Say what a stuck job waits on, in its worktree: make blocked WHY="..." KIND=owner|ci|review|other; WHY= (empty) clears it, and so does make ready
+	@$(PY) factory/repo/job_record.py blocked --why=$(call sh_arg,WHY) $(if $(value KIND),--kind=$(call sh_arg,KIND))
 
 note:  ## Put an ETA, blocker or ruling on the status portal: make note TEXT="..." [PROJECT=<page> LANE=<id, or "P-L1 P-L2" with ETA= only: one ETA for several lanes> ETA=HH:MM|+Nm BLOCKED="waits on ..." WHAT="<the lane's one line>" CONTEXT=<0-100, the lead's own context %> PRIO=<1 = first; the desk ranks a lane for the GM page's Up next, with PROJECT= and one LANE=>]
 	@$(PY) factory/agent/lanes.py note "$$TEXT" --project "$$PROJECT" --lane "$$LANE" --eta "$$ETA" --blocker "$$BLOCKED" --what="$$WHAT" --context "$$CONTEXT" --prio "$$PRIO"  # values reach the shell through the environment, never re-parsed

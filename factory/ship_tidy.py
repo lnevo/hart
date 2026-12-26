@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from hartlib.core.paths import main_checkout
+import job_record
 import ship_locks
 from ship_base import PY, ShipError, gh, git, run, say
 
@@ -371,6 +372,7 @@ def remove(main: Path, tree: Tree, rule: str = "", lock: str | None = None, dead
     except (OSError, subprocess.SubprocessError) as exc:
         raise ShipError(f"{tree.path.name} is kept: its notes or commits were not saved ({exc})") from exc
     take_down(main, tree, lock, deadline)
+    job_record.end(tree.branch, tree.path.name)
     git(main, "worktree", "prune")
     branch = drop_branch(main, tree)
     why = f" ({rule})" if rule else ""
