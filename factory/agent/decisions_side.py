@@ -70,8 +70,13 @@ def closed_ticket_ids() -> set[str]:
 
 
 def open_tickets(now: datetime | None = None) -> list[dict[str, Any]]:
+    since = ((now or events.now()) - timedelta(days=ANSWER_DAYS)).isoformat()
     closed = closed_ticket_ids()
-    return [t for t in recent("tickets.jsonl", now) if str(t.get("id")) not in closed]
+    return [
+        t
+        for t in read_jsonl(side_file("tickets.jsonl"))
+        if str(t.get("at") or t.get("sent") or "") >= since and str(t.get("id")) not in closed
+    ]
 
 
 def close_ticket(tid: str, note: str = "", now: datetime | None = None) -> bool:
