@@ -14,6 +14,7 @@
 # and it builds nothing while factory/agent/portal_skip.py finds its inputs unchanged within 3 minutes (D1220-2b96 A).
 # It copies nothing unless status/ asks for a login, nothing when the built data and pages are unchanged since the last upload (D1215-b904),
 # and the site deploy never deletes status/.
+# The site deploy copies nothing unless admin/ asks for a login too: both are checked.
 # Only top-level *.json files in data/ go up; any other file there needs the script changed.
 # --portal-pages copies only the pages (the build without data/) to status/ and leaves status/data/ alone. Nothing starts it:
 # for the owner only (the build reads the Pi). An agent finding cron stopped or pages wrong reads the log, tells the owner. Locks, checks login.
@@ -125,6 +126,25 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# The portal and /admin/ show LAN addresses and device names: copy nothing unless the server asks for the login there.
+# The passkey login (ADR-045) sends a visitor without its cookie to /oauth2/start, which must hand over to the
+# identity provider's /authorize.
+need_login() {  # need_login <address of status/ or admin/> <what is refused>
+  local site="${1%/status/}" answer code start
+  site="${site%/admin/}"
+  answer="$(curl -s -o /dev/null -m 15 -w '%{http_code} %{redirect_url}' "$1" || true)"
+  code="${answer%% *}"
+  if [[ "$code" == 302 && "$answer" == "302 $site/oauth2/start?"* ]]; then
+    start="$(curl -s -o /dev/null -m 15 -w '%{http_code} %{redirect_url}' "${answer#302 }" || true)"
+    # why: 401 stands for "a login is asked for", so the copy goes on only when the hand-over is real
+    if [[ "$start" == "302 https://auth.hartrailroad.com/authorize?"*"client_id="* ]]; then code=401; else code="${start%% *}"; fi
+  fi
+  if [[ "$code" != 401 ]]; then
+    echo "Refusing to $2: $1 answered $code, not 401 or a redirect to the passkey login (its login is missing)." >&2
+    exit 1
+  fi
+}
+
 if [[ -n "$PORTAL" ]]; then
   # Report cards are not scored (D1224-86e7): the daily run no longer starts, and the portal shows the last recorded scores.
   # why: the dispatch desk's optional snapshot (D1215-10cf) runs detached, so it never slows or fails this run; the helper exits quietly when the private tick.sh is absent
@@ -146,22 +166,7 @@ if [[ -n "$PORTAL" ]]; then
   python3 "$REPO/factory/status/build.py" "$WORK/status"
   chmod -R u+rwX,go+rX,go-w "$WORK/status"
   step_done build
-  # The portal shows LAN addresses and device names: copy nothing unless the server asks for the login there.
-  # The passkey login (ADR-045) sends a visitor without its cookie to /oauth2/start, which must hand over to the
-  # identity provider's /authorize.
-  portal="${HART_PORTAL_URL:-https://www.hartrailroad.com/status/}"
-  site="${portal%/status/}"
-  answer="$(curl -s -o /dev/null -m 15 -w '%{http_code} %{redirect_url}' "$portal" || true)"
-  code="${answer%% *}"
-  if [[ "$code" == 302 && "$answer" == "302 $site/oauth2/start?"* ]]; then
-    start="$(curl -s -o /dev/null -m 15 -w '%{http_code} %{redirect_url}' "${answer#302 }" || true)"
-    # why: 401 stands for "a login is asked for", so the copy below goes on only when the hand-over is real
-    if [[ "$start" == "302 https://auth.hartrailroad.com/authorize?"*"client_id="* ]]; then code=401; else code="${start%% *}"; fi
-  fi
-  if [[ "$code" != 401 ]]; then
-    echo "Refusing to copy the portal: ${HART_PORTAL_URL:-https://www.hartrailroad.com/status/} answered $code, not 401 or a redirect to the passkey login (its login is missing)." >&2
-    exit 1
-  fi
+  need_login "${HART_PORTAL_URL:-https://www.hartrailroad.com/status/}" "copy the portal"
   step_done login_check
   # why: the build stamps "built" into every data file, so each build differs; the hash blanks that one field, so only
   # a real change in the data goes up. Written after a successful upload, never before.
@@ -269,6 +274,7 @@ deploy_phase check
 python3 "$ROOT/scripts/check_portal_build.py" --dist "$DIST" \
   --manifest "$WORK/manifest.json" --previous "$MANIFEST" $FORCE
 chmod -R u+rwX,go+rX,go-w "$DIST"
+need_login "${HART_ADMIN_URL:-https://www.hartrailroad.com/admin/}" "deploy"
 SHIPPING=1
 deploy_phase rsync
 # status/ is the status portal (ADR-040 amendment of 2026-11-30), deployed by --portal from its own build: the site's --delete leaves it alone.
