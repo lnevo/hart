@@ -91,7 +91,7 @@ jobs:
       # run runs that branch's own check.yml); no record, an untrusted one or a failed lookup takes the push's path.
       # --needed is the selection for the push's own diff, by the same call as `Which checks` below: a narrowed record
       # must hold every name in it. A selection that fails leaves no file, and a narrowed record then never counts; nor
-      # does it on a push that changes factory/ci/, .github/ or factory/check.sh, whatever the selection says.
+      # does it on a push that changes a path in green_tree.py's CHECK_PATHS, whatever the selection says.
       - name: What changed
         id: kind
         env:
