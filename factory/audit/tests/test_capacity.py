@@ -486,12 +486,15 @@ class Cli(unittest.TestCase):
             mock.patch.object(capacity, "snapshot", return_value=snap(load1=2.0)),
             mock.patch.object(capacity, "remote_snapshot", return_value=box(busy=1)),
             mock.patch.object(capacity, "worktrees_live", return_value=4),
+            tempfile.TemporaryDirectory() as home,
+            mock.patch.dict(os.environ, {"HOME": home}),
         ):
             out = io.StringIO()
             self.assertEqual(capacity.main([], out), 0)
-            mac, windows, trees = out.getvalue().splitlines()
-            self.assertTrue(mac.startswith("mac: ") and "6 editing free" in mac, mac)
-            self.assertTrue(windows.startswith("windows: 1 of 2 remote slot(s) free"), windows)
+            mac, windows, *others, trees = out.getvalue().splitlines()
+            self.assertTrue(mac.startswith("mac: free: ") and "6 editing free" in mac, mac)
+            self.assertTrue(windows.startswith("windows: free: 1 of 2 remote slot(s) free"), windows)
+            self.assertEqual([o.split(":")[0] for o in others], ["claude plan", "api", "codex", "grok", "cloud"])
             self.assertEqual(trees, "worktrees: 4 live besides the main checkout (unscored)")
             out = io.StringIO()
             capacity.main(["--json"], out)
@@ -514,6 +517,20 @@ class Cli(unittest.TestCase):
             capacity.main(["--can", "heavy"], out)
             self.assertEqual(remote.call_count, 1)
             self.assertIn("windows: 2 of 2", out.getvalue())
+
+    def test_can_edit_prints_one_line_the_launchers_read(self) -> None:
+        for load, code, start in (
+            (2.0, capacity.EXIT_GO, "go: 6 edit slot(s) free; load 2.0/2.0"),
+            (8.0, capacity.EXIT_HOLD, "hold: load leaves 0.0 of 8 cores; load 8.0/8.0"),
+        ):
+            out = io.StringIO()
+            with mock.patch.object(capacity, "snapshot", return_value=snap(load1=load)):
+                self.assertEqual(capacity.main(["--can", "edit"], out), code)
+            self.assertEqual(
+                out.getvalue(),
+                f"{start} on 8 cores (overload over 8), 0 of 8 Claude busy (0 running), heavy 0/1 busy, "
+                "golden 0/2 busy (0 cores held)\n",
+            )
 
     def test_can_exits_one_on_hold(self) -> None:
         with mock.patch.object(capacity, "snapshot", return_value=snap(load1=8.0)):
