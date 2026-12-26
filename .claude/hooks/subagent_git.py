@@ -3,7 +3,7 @@ from __future__ import annotations
 import re
 from typing import Literal
 
-# why: owner Q1 (jobs/guard-cut/DESIGN.md): merges, approvals, repo and release changes publish; other gh writes pass
+# why: owner Q1, 2026-12-20: merges, approvals, repo and release changes publish; other gh writes pass
 GH_PUBLISH = {("pr", "merge")} | {("repo", v) for v in ("create", "edit", "delete", "archive", "rename", "transfer")}
 GH_PUBLISH |= {("release", v) for v in ("create", "edit", "delete", "delete-asset", "upload")}
 GH_PUBLISH |= {(kind, v) for kind in ("secret", "variable") for v in ("set", "delete", "remove")}

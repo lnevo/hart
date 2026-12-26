@@ -186,7 +186,10 @@ GUARD = Guard("subagent_guard", RULES)
 
 
 def blocked_name(word: str, args: list[str]) -> bool:
-    name, first = base(word), next((w for w in shell_parse.operands(args)[0] if not w.startswith("-")), "")
+    name, ops = base(word), shell_parse.operands(args)[0]
+    # why: a script's subcommand with --help prints its usage and lands nothing
+    helps = name.endswith(".py") and {"-h", "--help"} & set(ops[: ops.index("--")] if "--" in ops else ops)
+    first = "" if helps else next((w for w in ops if not w.startswith("-")), "")
     return name in BLOCKED_PROGRAMS or f"{name} {first}" in BLOCKED_PROGRAMS or name.startswith(BLOCKED_PREFIXES)
 
 

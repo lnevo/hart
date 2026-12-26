@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import itertools
 import re
+import shlex
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import NamedTuple
@@ -282,6 +283,24 @@ def _wrapper(
     return None
 
 
+PARAMETER = re.compile(r"\"\$(?:\{([@*0-9])\}|([@*0-9]))\"|\$(?:\{([@*0-9])\}|([@*0-9]))")
+
+
+def _positional(text: str, given: list[str]) -> str:
+    # why: bash -c 'exec "$@"' NAME ARG...: the words after the text are its $0, $1 and on; shift moves them, so then
+    # why: the text keeps its $@ and the guards read it as a word the line does not show
+    plain = text.translate(UNMARK)
+    if not given or re.search(r"\bshift\b|\bset\s", plain):
+        return text
+
+    def value(m: re.Match[str]) -> str:
+        name = next(g for g in m.groups() if g)
+        words = given[1:] if name in "@*" else given[int(name) : int(name) + 1]
+        return shlex.join(w.translate(UNMARK) for w in words) if name == "@" or m[0][0] == '"' else " ".join(words)
+
+    return PARAMETER.sub(value, plain)
+
+
 def _shell(
     words: list[str], assigned: dict[str, str], from_input: bool, stdin: str, reading: _Reading
 ) -> list[SimpleCommand]:
@@ -295,7 +314,7 @@ def _shell(
             inline = next((w for w in rest if not w.startswith("-")), "")
             if not inline:  # xargs bash -c: the text comes from its input
                 return [SimpleCommand((words[0],), assigned, "", from_input, input_unseen=True)]
-            return _again(inline, reading, from_input, assigned)
+            return _again(_positional(inline, rest[rest.index(inline) + 1 :]), reading, from_input, assigned)
         reads_stdin = reads_stdin or (opt.startswith("-") and not opt.startswith("--") and "s" in opt[1:])
         exits = exits or opt in ("--version", "--help")
     rest = rest[1:] if rest[:1] == ["--"] else rest
