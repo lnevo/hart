@@ -1,0 +1,80 @@
+# Rubric for factory/agent/report_cards_nightly.py. A change is a new rubric: its hash is kept with every score.
+# Code: per-file penalties and weights. Data and UX: [measure, score] points, an area the mean of its measures,
+# a card the mean of its areas.
+
+[code]
+# scripts that serve only the parked features (hartlib.layout.parked.PARKED), left out like jmri/layouts/hart/parked/
+parked_files = [
+  "jmri/layouts/hart/parked/ctc_logic_smoke.py",
+  "jmri/layouts/hart/scripts/nx_contract.py",
+  "jmri/layouts/hart/scripts/reconcile_dispatcher_stations.py",
+]
+
+[code.file.weights]
+habit = 0.5
+habit_cap = 1.0
+untested = 0.1
+untyped_share = 0.2
+complex = 0.15
+args = 0.45
+swallowed = 0.1
+lint_cap = 1.2
+
+[code.file.penalty_tables]
+# lines over the size limit of the kind (report_cards_checks.LIMITS)
+size_share = [[0.6, 0.0], [1.0, -0.15], [1.5, -0.5]]
+# the longest def in lines
+longest_def = [[40, 0.0], [100, -0.15], [250, -0.5]]
+
+[data_options]
+# write_inventory.py reads back the workbook it writes; the nightly script holds the search pattern itself
+spreadsheet_readers_left_out = [
+  "docs/wiring/scripts/write_inventory.py",
+  "tools/wiring/write_inventory.py",
+  "factory/agent/report_cards_nightly.py",
+]
+
+[data."1 Catalogue"]
+catalogue_master_exists_share = [[1, 10], [0.9, 8], [0.7, 5]]
+
+[data."2 Sidecars and schemas"]
+csv_masters_with_sidecar_share = [[1, 10], [0.9, 8], [0.7, 5]]
+json_masters_checked_share = [[1, 10], [0.9, 8], [0.7, 5]]
+sidecars_pass_share = [[1, 10], [0.95, 7], [0.8, 3]]
+
+[data."3 Stable keys"]
+kinds_with_key_share = [[1, 10], [0.9, 8], [0.7, 5]]
+retired_key_problems = [[0, 10], [1, 8], [5, 5]]
+
+[data."5 No spreadsheet as an input"]
+spreadsheet_readers = [[0, 10], [1, 9], [3, 7], [6, 5]]
+
+[ux."Navigation and wayfinding"]
+ux_navigation = [[0, 0], [10, 10]]
+
+[ux."Layout and readability"]
+ux_layout = [[0, 0], [10, 10]]
+
+[ux.Mobile]
+ux_mobile = [[0, 0], [10, 10]]
+
+[ux.Accessibility]
+ux_accessibility = [[0, 0], [10, 10]]
+
+[ux."Clarity for a first-time reader"]
+ux_clarity = [[0, 0], [10, 10]]
+
+[ux."Consistency across pages"]
+ux_consistency = [[0, 0], [10, 10]]
+
+[ux."Weight and speed"]
+ux_weight = [[0, 0], [10, 10]]
+
+[ux."Links and errors"]
+ux_links = [[0, 0], [10, 10]]
+
+[ux."Facts sourced"]
+content_answered_share = [[1, 10], [0.9, 9], [0.75, 8], [0.5, 6]]
+
+[ux."Value to readers"]
+audience_answered_share = [[1, 10], [0.9, 9], [0.75, 8], [0.5, 6]]

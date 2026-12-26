@@ -63,7 +63,7 @@ class MovePathTest(unittest.TestCase):
 
     def run_it(self, *args: str) -> subprocess.CompletedProcess:
         return subprocess.run(
-            [sys.executable, str(SCRIPT), *args, "--no-rebuild"],
+            [sys.executable, str(SCRIPT), *args],
             cwd=self.repo,
             capture_output=True,
             text=True,

@@ -452,6 +452,9 @@ class BranchFailures(unittest.TestCase):
 
         base = shared(cloned_repo).fresh()
         repo = base / "repo"
+        day = repo / ".claude/progress/archive/2020-01-01"
+        day.mkdir(parents=True)
+        os.utime(day, (0, 0))
         for dry in (True, False):
             calls.clear()
             out = io.StringIO()
@@ -463,6 +466,8 @@ class BranchFailures(unittest.TestCase):
             lines = out.getvalue().splitlines()
             self.assertEqual(lines[:3], ["worktree sweep: 2 line(s)", "kept /w/x (stray): look", lines[2]])
             self.assertEqual((base / "sweep.json").exists(), not dry, "a dry run saves no report")
+            self.assertEqual(day.exists(), dry, lines)
+            self.assertEqual(f"would delete {day.relative_to(repo)}" in lines, dry)
         self.assertEqual(json.loads((base / "sweep.json").read_text(encoding="utf-8")), [entry])
 
     def test_sweep_output_that_is_no_json_is_kept_as_lines(self) -> None:

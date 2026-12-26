@@ -8,6 +8,7 @@ import os
 import re
 import subprocess
 import sys
+from datetime import date, timedelta
 from pathlib import Path
 
 sys.path[:0] = [
@@ -20,10 +21,11 @@ ROOT = hartlib.root.REPO_ROOT
 LIST = "factory/audit/retired_paths.csv"
 HISTORY = ("wiki/decisions/", "wiki/projects/", "archive/", ".git-blame-ignore-revs")
 SCAN_GLOBS = ("**/*",)  # why: a retired path may sit in any file; factory/pipeline/checks.toml declares the same
+KEEP_DAYS = 60  # why: a row whose last word is an older date is no longer checked and may be deleted
 EDGE = r"[\w.-]"  # why: a character that would make the hit part of a longer name
 
 
-def load(root: Path) -> dict[str, str]:
+def load(root: Path, today: date | None = None) -> dict[str, str]:
     path = root / LIST
     try:
         with path.open(newline="", encoding="utf-8") as fh:
@@ -35,14 +37,17 @@ def load(root: Path) -> dict[str, str]:
     if header[:2] != ["old", "new"]:
         raise ValueError(f"{LIST}: the header must start old,new (got {header})")
     found: dict[str, str] = {}
+    aged: set[str] = set()
+    oldest = (today or date.today()) - timedelta(days=KEEP_DAYS)
     for n, row in enumerate(rows, start=2):
         old, new = (row.get("old") or "").strip(), (row.get("new") or "").strip()
         if not old or not new or old in found:
             raise ValueError(f"{LIST} line {n}: old and new must both be set and old given once ({old!r})")
         found[old] = new
-    if not found:
-        raise ValueError(f"{LIST} lists no path")
-    return found
+        dated = re.search(r"(?:^|\s)(\d{4}-\d\d-\d\d)$", (row.get("retired") or "").strip())
+        if dated and date.fromisoformat(dated[1]) < oldest:
+            aged.add(old)
+    return {old: new for old, new in found.items() if old not in aged}
 
 
 def pattern(olds: list[str]) -> re.Pattern[str]:
@@ -69,8 +74,10 @@ def _grep(root: Path, olds: list[str]) -> list[tuple[str, int, str]]:
     return hits
 
 
-def problems(root: Path) -> list[str]:
-    retired = load(root)
+def problems(root: Path, today: date | None = None) -> list[str]:
+    retired = load(root, today)
+    if not retired:
+        return []
     olds = list(retired)
     again = [p for p in tracked_files(root, *olds) if (root / p).exists()]  # why: a delete not yet committed
     found = [f"{p} is tracked again; it is on the retired list" for p in again]
