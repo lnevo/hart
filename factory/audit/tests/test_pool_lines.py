@@ -129,8 +129,15 @@ class Api(Home):
         self.starts("api", "no reading: no API balance set")
         self.balance(60, 3)
         self.assertTrue(self.starts("api", "free: $0.00 today of $25.00 · $60.00 left").endswith("read 3 h ago"))
-        self.balance(60, 25)
-        self.assertTrue(self.starts("api", "blocked: balance reading of").endswith("read 25 h ago"))
+        self.balance(60, 24 * 8)
+        self.assertIn("8 days old, set a new one: make api-pace BALANCE=<dollars>", self.starts("api", "free: "))
+        self.balance(60, -2)
+        self.starts("api", "blocked: balance reading of")
+
+    def test_a_launch_log_line_it_cannot_read_blocks(self) -> None:
+        self.balance(60, 3)
+        self.put(".cache/hart/launch-log.tsv", "damaged\n")
+        self.starts("api", "blocked: 1 line(s) of the launch log")
 
     def test_the_daily_budget_and_the_reserve_block_it(self) -> None:
         self.balance(15, 1)
