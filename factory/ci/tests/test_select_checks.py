@@ -136,7 +136,7 @@ class Names(unittest.TestCase):
         literal = set(re.findall(r'^\s*unit "?(unit-[\w-]+(?: [a-z_]\w*)?)\b[^\n]*?discover', CHECK_SH, re.M))
         literal |= set(re.findall(r"^\s*unit (unit-mimic) ", CHECK_SH, re.M)) | {"unit-hart-ops"}
         literal.discard(sc.JMRI)
-        kind_folder = {kind: folder for kind, folder in files}
+        kind_folder = dict(files)
         for ci in (False, True):
             names = {u.job for u in sc.units(ci)}
             self.assertLessEqual(literal | {k for k in folders if k != sc.JMRI or ci}, names, f"ci={ci}")
