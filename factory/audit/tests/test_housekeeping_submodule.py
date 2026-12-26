@@ -86,7 +86,7 @@ class SubmodulePin(unittest.TestCase):
 
         (self.repo / HK.WARM).parent.mkdir(parents=True)
         (self.repo / HK.WARM).write_text("", encoding="utf-8")
-        lines: list[str] = HK.fast_forward_main(self.tree, run=run)[1] + HK.warm_golden(self.tree, run)
+        lines: list[str] = HK.fast_forward_main(self.tree, run=run)[1] + HK.warm_golden(self.tree, run)[1]
         self.assertIn(f"main checkout: up to date with origin/main; submodule(s) {SUB} moved to their pins", lines)
         self.assertIn("golden warm: started", lines)
         self.assertEqual(self.new, self.sub_head())
@@ -163,7 +163,7 @@ class SubmodulePin(unittest.TestCase):
         (self.repo / HK.WARM).write_text("", encoding="utf-8")
         log = self.base / "warm.log"
         said = f"golden warm: not started: submodule(s) {SUB} not at their pins (see the fast-forward)"
-        self.assertEqual([said], HK.warm_golden(self.tree, HK.run_cmd, log))
+        self.assertEqual([said], HK.warm_golden(self.tree, HK.run_cmd, log)[1])
         self.assertTrue(log.read_text(encoding="utf-8").rstrip().endswith(said))
 
     def test_one_submodule_that_cannot_move_leaves_the_others_free_to(self) -> None:
