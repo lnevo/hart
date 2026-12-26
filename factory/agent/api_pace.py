@@ -25,12 +25,14 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("factory/agent")
 import budget_forecast  # noqa: E402
 import launch_log  # noqa: E402
+import owner_notify  # noqa: E402
 
-from budget_forecast import Reading  # noqa: E402
+from budget_forecast import UNKNOWN_CAP, Reading  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 HOLD, LAUNCH, IDLE, REFUSE = "hold", "launch", "idle", "refuse"
-STALE = timedelta(hours=24)  # why: a balance reading older than this no longer counts; hold until a new one
+OLD = timedelta(days=7)  # why: only spend outside the launcher drifts from the calculated balance; weekly is enough
+SET_BALANCE = "make api-pace BALANCE=<dollars>"
 LAUNCH_SLACK = 2.0  # why: seconds a result.json may be dated before the moment its queue file was moved
 STARTING = timedelta(minutes=15)  # why: a queue item moved to launched/ this recently may not have its result.json yet
 RUNNING_MAX = timedelta(hours=12)  # why: a result.json still "running" after this is a crashed job, not a live one
@@ -46,7 +48,6 @@ RUNNERS = (
     "api",
 )  # why: cloud > windows > mac > api, written on the job by whoever posts it; the queue takes only api
 MAX_RUNNING = 2  # why: replaces one at a time; the caps of the jobs running now count against the day (committed)
-UNKNOWN_CAP = 50.0  # why: a running job whose budget cannot be read counts at the most a job may be given
 LAUNCHER = "tools/api-jobs/claude-api-job"
 CAPACITY = ROOT / "factory/agent/capacity.py"
 SHOWN_SKIPS = 3  # why: a pace line's reason field is cut at launch_log.MAX_FIELD; more skips show as "+N more"
@@ -145,18 +146,31 @@ def _time(name: str, now: datetime) -> datetime:
     return budget_forecast._at(getattr(budget_forecast, name), now)
 
 
-def unusable(now: datetime, reading: Reading | str, launches: Rows) -> str | None:
-    # why: no reading, a stale one, or an ended job with no spend figure leaves the balance unknown; every caller holds
+def unusable(now: datetime, reading: Reading | str) -> str | None:
+    # why: no reading or one dated ahead leaves the balance unknown; every caller holds. An old one does not
     if isinstance(reading, str):
         return reading
-    if reading.at > now or now - reading.at > STALE:
-        return f"balance reading of {reading.at:%m-%d %H:%M} is stale or ahead; update it (make api-pace BALANCE=)"
-    unknown = sum(
-        isinstance(e, launch_log.End) and e.pool == "api" and e.cost is None and e.at >= reading.at for e in launches
-    )
-    if unknown:
-        return f"{unknown} ended api jobs have no spend figure; update the balance"
+    if reading.at > now:
+        return f"balance reading of {reading.at:%m-%d %H:%M} is dated ahead of now; set a new one: {SET_BALANCE}"
     return None
+
+
+def old_note(now: datetime, reading: Reading | str) -> str:
+    if isinstance(reading, str) or now - reading.at <= OLD:
+        return ""
+    return f"; the balance reading is {(now - reading.at).days} days old, set a new one: {SET_BALANCE}"
+
+
+def remind(now: datetime, reading: Reading | str) -> None:
+    if isinstance(reading, str) or not old_note(now, reading):
+        return
+    text = f"The API balance reading of {reading.at:%Y-%m-%d %H:%M} is over {OLD.days} days old; API jobs go on, "
+    text += f"counting the launcher's spend since. Set a new one: {SET_BALANCE}"
+    notice = owner_notify.Notice("api-balance-old", f"api-balance-old:{reading.at:%Y-%m-%dT%H:%M}", text)
+    try:
+        owner_notify.raise_new([notice], owner_notify.recent_events(reading.at), dry_run=False)
+    except (OSError, ValueError) as exc:
+        print(f"api-pace: owner reminder not raised: {exc}", file=sys.stderr)
 
 
 def default_total_cap() -> float:
@@ -175,6 +189,8 @@ def over_cap(now: datetime, d: budget_forecast.Daily, caps: Caps, committed: flo
     cap, total_cap = caps
     floor = budget_forecast.RESERVE if now < _time("RESERVE_UNTIL", now) else 0.0
     held = f" + ${committed:.2f} for the jobs running" if committed else ""
+    if d.left <= floor:
+        return f"the ${d.left:.2f} left is at or under the ${floor:.2f} reserve"
     if d.left - committed - cap < floor:
         return f"its ${cap:.2f} cap{held} would take the ${d.left:.2f} left under the ${floor:.2f} floor"
     if d.spent + committed + cap > total_cap:
@@ -185,7 +201,7 @@ def over_cap(now: datetime, d: budget_forecast.Daily, caps: Caps, committed: flo
 
 
 def decide(now: datetime, reading: Reading | str, launches: Rows, q: QueueState) -> Decision:
-    if why := unusable(now, reading, launches):
+    if why := unusable(now, reading):
         return Decision(HOLD, None, None, "-", f"fix this first, it holds every job: {why}")
     assert isinstance(reading, Reading)  # why: unusable() returned the text for a str reading
     # why: line is today's budget; over_cap() below holds a job that would pass it
@@ -218,7 +234,7 @@ def decide(now: datetime, reading: Reading | str, launches: Rows, q: QueueState)
 
 def admit(now: datetime, reading: Reading | str, launches: Rows, caps: Caps, committed: float = 0.0) -> Decision:
     # why: the launcher's own check for any launch, queued or by hand; balance is what is left, line is today's budget
-    if why := unusable(now, reading, launches):
+    if why := unusable(now, reading):
         return Decision(REFUSE, None, None, "-", why)
     assert isinstance(reading, Reading)  # why: unusable() returned the text for a str reading
     d = budget_forecast.daily(launches, now, reading)
@@ -229,11 +245,11 @@ def admit(now: datetime, reading: Reading | str, launches: Rows, caps: Caps, com
 
 
 def usage_line(now: datetime, reading: Reading | str, launches: Rows) -> str:
-    if why := unusable(now, reading, launches):
+    if why := unusable(now, reading):
         return f"API: unknown ({why})"
     assert isinstance(reading, Reading)  # why: unusable() returned the text for a str reading
     d = budget_forecast.daily(launches, now, reading)
-    return f"API: ${d.spent:.2f} today of ${d.budget:.2f} · ${d.left:.2f} left"
+    return f"API: ${d.spent:.2f} today of ${d.budget:.2f} · ${d.left:.2f} left{old_note(now, reading)}"
 
 
 def pace_line(now: datetime, d: Decision) -> str:
@@ -271,15 +287,48 @@ def reading_now(now: datetime) -> Reading | str:
         return str(exc)
 
 
+def unlogged(base: Path, rows: Rows, now: datetime) -> Rows:
+    logged = {e.name for e in rows if isinstance(e, launch_log.End)}
+    found: Rows = []
+    for result in sorted(base.glob("*/result.json")):
+        data, status = launch_log.read_result(result)
+        if result.parent.name in logged or status.startswith("refused"):
+            continue
+        try:
+            started = datetime.fromisoformat(str(data.get("started"))).astimezone(now.tzinfo)
+        except ValueError:
+            started = datetime.fromtimestamp(result.stat().st_mtime, now.tzinfo)
+        if status == "running" and now - started < RUNNING_MAX:
+            continue
+        seconds = launch_log._number(data.get("seconds"))
+        ended = started + (RUNNING_MAX if seconds is None else timedelta(seconds=seconds))
+        found.append(launch_log.end_from_result(result, launch_log.JobTags("api"), min(ended, now)))
+    return found
+
+
+def books(now: datetime, reading: Reading | str, log: Path, base: Path) -> tuple[Reading | str, Rows]:
+    if isinstance(reading, str):
+        return reading, []
+    try:
+        rows, bad = launch_log.read(log, reading.at)
+        if bad:
+            return f"{bad} line(s) of the launch log {log} cannot be read; fix or remove them", []
+        return reading, rows + unlogged(base, rows, now)
+    except (OSError, ValueError) as exc:
+        return f"the launch log cannot be read: {exc}", []
+
+
 def check_launch(cap: float, total_cap: float, name: str, now: datetime, record: bool) -> Decision:
     # why: called by tools/api-jobs/claude_api_job.py before any job folder; a refusal is a pace line in the launch log
     log = launch_log.log_path()
     running = _running(jobs_dir(), now, name)  # why: not the job asking, so a queued job does not count against itself
-    d = replace(
-        admit(now, reading_now(now), launch_log.read(log)[0], Caps(cap, total_cap), sum(running.values())), job=name
-    )
+    reading, rows = books(now, reading_now(now), log, jobs_dir())
+    d = replace(admit(now, reading, rows, Caps(cap, total_cap), sum(running.values())), job=name)
     if d.action == LAUNCH and len(running) >= MAX_RUNNING:
         d = replace(d, action=REFUSE, reason=f"at most {MAX_RUNNING} jobs at once; running: {', '.join(running)}")
+    d = replace(d, reason=d.reason + old_note(now, reading))
+    if record:
+        remind(now, reading)
     if record and d.action != LAUNCH:
         launch_log.append_text(log, pace_line(now, d))
     return d
@@ -461,7 +510,7 @@ def queue_state(base: Path, now: datetime, deps: Deps) -> QueueState:
 
 
 def tick(now: datetime, log: Path, base: Path, reading: Reading | str, deps: Deps) -> Decision:
-    launches, _ = launch_log.read(log)
+    reading, launches = books(now, reading, log, base)
     q = queue_state(base, now, deps)
     d = decide(now, reading, launches, q)
     launch_log.append_text(log, pace_line(now, d))
@@ -530,13 +579,14 @@ def main(argv: list[str] | None = None) -> int:
             budget_forecast.save_balance(budget_forecast.balance_path(), Reading(args.balance, at))
         reading, base = reading_now(now), jobs_dir()
         if args.tick:
+            remind(now, reading)
             d = tick(now, log, base, reading, deps)
         else:
-            d = decide(now, reading, launch_log.read(log)[0], queue_state(base, now, deps))
+            d = decide(now, *books(now, reading, log, base), queue_state(base, now, deps))
     except (OSError, ValueError, launch_log.LaunchError) as exc:
         print(f"api-pace: {exc}; holding", file=sys.stderr)
         return 2
-    print(render(d))
+    print(render(d) + old_note(now, reading))
     return 0
 
 

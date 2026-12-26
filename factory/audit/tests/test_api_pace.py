@@ -99,28 +99,11 @@ class Decide(unittest.TestCase):
         d = decide(NOON_THU + timedelta(hours=1), reading, [], job(8.0), [])
         self.assertEqual(d.action, api_pace.HOLD)
 
-    def test_a_stale_balance_reading_holds(self):
-        d = decide(START + timedelta(hours=25), READING, [], job(), [])
-        self.assertEqual((d.action, d.balance), (api_pace.HOLD, None))
-        self.assertIn("stale", d.reason)
-
-    def test_a_reading_in_the_future_holds(self):
-        self.assertEqual(decide(START - timedelta(hours=1), READING, [], job(), []).action, "hold")
-
-    def test_an_ended_job_with_no_spend_figure_holds(self):
-        d = decide(DAY1, READING, [end(START + timedelta(hours=1), None)], job(), [])
-        self.assertEqual(d.action, api_pace.HOLD)
-        self.assertIn("no spend figure", d.reason)
-
     def test_two_running_jobs_hold_the_next_and_one_does_not(self):
         d = decide(DAY1, READING, [], job(), ["audit1", "audit2"])
         self.assertEqual(d.action, api_pace.HOLD)
         self.assertIn("at most 2 jobs at once; running: audit1, audit2", d.reason)
         self.assertEqual(decide(DAY1, READING, [], job(), ["audit1"]).action, api_pace.LAUNCH)
-
-    def test_a_stale_reading_is_named_as_the_one_thing_to_fix(self):
-        d = decide(START + timedelta(hours=25), READING, [], job(), [])
-        self.assertIn("fix this first, it holds every job", d.reason)
 
     def test_past_the_deadline_holds(self):
         reading = api_pace.Reading(10.0, END_THU)
@@ -211,11 +194,9 @@ class DailyBudget(unittest.TestCase):
         self.assertEqual(late.action, api_pace.REFUSE)
         self.assertIn("$8.00 total cap", late.reason)
 
-    def test_the_reserve_and_a_stale_reading_refuse_a_launch(self):
+    def test_the_reserve_refuses_a_launch(self):
         low = api_pace.Reading(20.0, NOON_THU - timedelta(hours=2))
         self.assertIn("floor", api_pace.admit(NOON_THU - timedelta(hours=1), low, [], api_pace.Caps(8.0, 200.0)).reason)
-        stale = api_pace.admit(OWNER.at + timedelta(hours=25), OWNER, [], api_pace.Caps(1.0, 200.0))
-        self.assertEqual((stale.action, stale.balance), (api_pace.REFUSE, None))
 
     def test_the_desk_tick_holds_when_the_cap_passes_todays_budget(self):
         rows = [end(datetime(2026, 12, 19, 15, 0, tzinfo=TZ), 3.0)]
@@ -379,7 +360,7 @@ class Queue(unittest.TestCase):
             self.assertEqual(refused.action, api_pace.REFUSE)
             self.assertIn("at most 2 jobs at once; running: j1, j2, 01-x", refused.reason)
             (self.base / "j1" / "result.json").write_text(
-                json.dumps({"name": "j1", "status": "success", "started": now.isoformat()})
+                json.dumps({"name": "j1", "status": "success", "started": now.isoformat(), "cost_usd": 1.0})
             )
             self.assertEqual(api_pace.check_launch(1.0, 8.0, "mine", now, False).action, api_pace.LAUNCH)
             self.assertEqual(
@@ -522,7 +503,7 @@ class CapacityGate(unittest.TestCase):
                 "over today's budget",
                 (EVENING, OWNER, [end(datetime(2026, 12, 19, 15, 0, tzinfo=TZ), 3.0)], job(23.0), []),
             ),
-            ("stale", (START + timedelta(hours=25), READING, [], job(), [])),
+            ("ahead", (START - timedelta(hours=1), READING, [], job(), [])),
             ("running", (DAY1, READING, [], job(), ["audit1", "audit2"])),
             ("floor", (NOON_THU - timedelta(hours=1), reserve, [], job(8.0), [])),
             ("empty", (DAY1, READING, [], None, [])),
@@ -540,7 +521,7 @@ class CapacityGate(unittest.TestCase):
 
     def test_the_queue_and_gh_are_not_read_while_a_cheap_hold_applies(self):
         for name, now, reading, rows, running in (
-            ("stale", START + timedelta(hours=25), READING, [], []),
+            ("ahead", START - timedelta(hours=1), READING, [], []),
             ("running", DAY1, READING, [], ["audit1", "audit2"]),
             ("deadline", END_THU + timedelta(hours=1), api_pace.Reading(10.0, END_THU), [], []),
         ):
