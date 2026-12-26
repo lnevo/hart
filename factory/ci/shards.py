@@ -189,7 +189,8 @@ def stale_line(run: str) -> str:
         times = shard_times(run)
         listed = read_weights(WEIGHTS)
     except (ShardError, OSError, ValueError, subprocess.SubprocessError) as e:
-        return f"shard weights: not looked at ({type(e).__name__})"
+        why = str(getattr(e, "stderr", None) or e).strip().splitlines()[-1:]
+        return f"shard weights: not looked at ({type(e).__name__}: {''.join(why)})"
     if not times:
         return "shard weights: not looked at (not three passed shards)"
     unnamed = sum(s for shard in times for name, s in shard.items() if s >= LISTED_SECONDS and name not in listed)
