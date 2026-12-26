@@ -313,7 +313,8 @@ def main(argv: list[str] | None = None) -> int:
     print("\n".join(names))
     if a.github_output:
         matrix = json.dumps(list(range(1, chosen.shards + 1)))
-        chosen_names = "\t".join(names) if chosen.only else ""
+        # why: the guards job runs guards.sh's list and no shard queues it, so `check` waits for no result of those
+        chosen_names = "\t".join(n for n in names if n not in guards()) if chosen.only else ""
         lines = f"shards={chosen.shards}\nmatrix={matrix}\nonly={chosen.only}\nnames={chosen_names}\n"
         with a.github_output.open("a", encoding="utf-8") as f:
             f.write(lines)

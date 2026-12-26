@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import os
 import re
 import subprocess
 import sys
@@ -335,10 +336,57 @@ class CheckVerdict(unittest.TestCase):
             ):
                 self.assertEqual(0, sc.main(["-z", "--name-status", "--ci", "--github-output", str(out)]))
             lines = dict(line.split("=", 1) for line in out.read_text(encoding="utf-8").splitlines())
-            self.assertEqual(sc.queued_names(sc.select(["www/css/ai.css"], True), True), lines["names"].split("\t"))
+            selected = sc.queued_names(sc.select(["www/css/ai.css"], True), True)
+            self.assertEqual([n for n in selected if n not in sc.guards()], lines["names"].split("\t"))
         self.assertIn("names: ${{ steps.select.outputs.names }}", (ROOT / ".github/workflows/check.yml").read_text())
         self.assertIn("SELECTED: ${{ needs.plan.outputs.names }}", step(jobs()["check"], "results"))
         self.assertIn("--selected", merge_script())
+
+
+def checked_out_queue(only: str) -> list[str]:
+    """The jobs a narrowed shard keeps: factory/check.sh itself, run as check.yml runs it, stopped before its jobs."""
+    text = (ROOT / "factory/check.sh").read_text(encoding="utf-8")
+    assert text.count("\nstart_jobs\ncollect\n") == 1, "check.sh's last lines moved"
+    script = text.replace("\nstart_jobs\ncollect\n", "\nexit 0\n")
+    with tempfile.TemporaryDirectory() as tmp:
+        planned = Path(tmp, "planned")
+        env = {k: v for k, v in os.environ.items() if not k.startswith(("CHECK_", "GITHUB_", "HART_"))}
+        env |= {"CI": "1", "CHECK_SHARD": "1/1", "CHECK_GUARDS": "elsewhere", "CHECK_PLAN_ONLY": only}
+        env["CHECK_PLANNED_TO"] = str(planned)
+        done = subprocess.run(
+            ["bash", "-c", script, str(ROOT / "factory/check.sh")],
+            cwd=ROOT,
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=120,
+            check=False,
+        )
+        assert done.returncode == 0, done.stdout + done.stderr
+        return planned.read_text(encoding="utf-8").splitlines()
+
+
+class NarrowedMerge(unittest.TestCase):
+    """The plan's own outputs, check.sh's own queue and check.yml's own merge step, together."""
+
+    def outputs(self, path: str) -> tuple[list[str], list[str]]:
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp, "out")
+            with mock.patch("sys.stdin", io.StringIO(f"M\0{path}\0")), redirect_stdout(io.StringIO()):
+                self.assertEqual(0, sc.main(["-z", "--name-status", "--ci", "--github-output", str(out)]))
+            lines = dict(line.split("=", 1) for line in out.read_text(encoding="utf-8").splitlines())
+        return checked_out_queue(lines["only"]), lines["names"].split("\t")
+
+    def test_a_pass_of_every_queued_job_is_green_and_a_missing_result_is_not(self) -> None:
+        merge = CheckVerdict().merge
+        for path in ("www/css/ai.css", "ops/hart-ops/data/trains.csv"):
+            with self.subTest(path=path):
+                queued, selected = self.outputs(path)
+                self.assertGreater(len(queued), 3)
+                self.assertFalse(set(queued) & sc.guards(), "a shard queues a guard")
+                self.assertEqual(0, merge(1, {1: queued}, {1: queued}, selected))
+                self.assertNotEqual(0, merge(1, {1: queued}, {1: queued[1:]}, selected), "a result is missing")
+                self.assertNotEqual(0, merge(1, {1: queued[1:]}, {1: queued[1:]}, selected), "a job never queued")
 
 
 if __name__ == "__main__":
