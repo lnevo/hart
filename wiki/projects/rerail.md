@@ -73,39 +73,40 @@ Rows are in execution order.
 | W0b | Department budgets dropped | Done | #3243 | lead |
 | W1a | Back to `make land` and `land-wait`, no alias; retired stubs, old aliases and dead landing code go | Done | #3246 | process-engineer |
 | W4a-fix | `ship.py`'s sweep rechecks before it removes, keeps earlier rescue refs, deletes only an unmoved branch (high review) | Done | #3248 | process-engineer |
-| W1b | Landing guard narrowed to commands that land; main-checkout edit block back; block log trimmed to 30 days (high review) | Done | #3257 | process-engineer |
+| W1b | Landing guard narrowed to commands that land; main-checkout edit block back; block log trimmed to 30 days (high review) | Done | #3257, #3298 | process-engineer |
 | W1c | Risky paths become a real gate on one short list (high review) | Done | #3255 | process-engineer |
 | W1d | The PR-owner stop reminder goes; the session-start list of unlanded PRs stays | Done | #3251 | Cloud Engineer 2 |
 | W1e | Every `make highball` and stale `make land` line reworded; merging.md describes what exists | Done | #3250 | Cloud Engineer 3 |
 | W2a | Tiny test files batched by folder; shard weights go | Done | #3253, landed inside #3258 | Cloud Engineer 1 |
-| W2b | Checks chosen by kind of change: the folder sets the base list, the declared reads add to it (high review) | Running, in its fix round | #3280 | Cloud Engineer 1, then 3 |
-| W2b-2 | Main accepts the PR's run for the same tree, after W2b (high review) | Queued | | process-engineer |
-| W2c | Four test groups, after W2b; kept only if the run is about 30 s shorter | Queued | | process-engineer |
+| W2b | Checks chosen by kind of change: the folder sets the base list, the declared reads add to it (high review) | Done | #3280, #3291 | Cloud Engineer 1, then 3 |
+| W2b-2 | Main accepts the PR's run for the same tree, after W2b (high review) | Done | #3295 | process-engineer |
+| W2c | Four test groups, after W2b; kept only if the run is about 30 s shorter | Running | | process-engineer |
 | W2d | Lint ratchet stops failing PRs; notice machinery, repeated CI steps and stale rows go | Done | #3258 | Cloud Engineer 1 |
 | W2e | ai-speak leaves the general briefs; named only for a new website page | Done | #3245 | tool-fixer |
 | W1f | The golden gate no longer reads the live build-times feed | Done | #3247 | process-engineer |
-| W2f | `make ready` drops the named tests and the portal build; it keeps the quick text checks and what needs the private plan (high review) | Queued | | process-engineer |
+| W2f | `make ready` drops the named tests and the portal build; it keeps the quick text checks and what needs the private plan (high review) | Done | #3294 | process-engineer |
 | W3a | One record per job, written by the launch command | Done | #3274 | process-engineer |
 | W3b | The portal's lanes come from the record and GitHub; the old lane machinery goes, in four steps (the first after #3257, the rest once W3a has run a day) | Queued | | tool-fixer |
 | W3c | The five views show ETAs, states and who, and the portal gets a one-week count per guard rule (preview to the owner first) | Queued | | site-builder |
-| W3d | Dashboard and coordinate skills cut to what is true | Running | | Windows Engineer |
+| W3d | Dashboard and coordinate skills cut to what is true | Done | #3288 | Windows Engineer |
 | W3e | One set of portal pages, the set the owner reads; the second set goes (preview to the owner first) | Queued | | site-builder |
 | W4a | Parity check of the two worktree sweeps (read-only) | Done | | repo-auditor |
-| W4b-0 | `ship.py`'s sweep moves a dirty merged worktree aside whole after 24 hours, and works under cron (high review; after W4a-fix) | Running, in its fix round | #3285 (replaces #3282) | process-engineer |
+| W4b-0 | `ship.py`'s sweep moves a dirty merged worktree aside whole after 24 hours, and works under cron (high review; after W4a-fix) | Running, in its last check | #3297 (replaces #3282, #3285 and #3293) | process-engineer |
 | W4b | The hourly job uses `ship.py`'s sweep; `worktrees.py` goes (after W4b-0) | Queued | | tool-fixer |
 | W4c | Claims and "Up for grabs" go; the deploy lock stays | Done | #3283 | Cloud Engineer 2 |
-| W4d | Hourly job split into named jobs; docs index, old notes and old rows trimmed | Running, the trims done | #3275 | Windows Engineer, then tool-fixer |
+| W4d | Hourly job split into named jobs; docs index, old notes and old rows trimmed | Done; the switch to one sweep is W4b | #3275, #3292 | Windows Engineer, then Cloud Engineer 1 |
 | W5a | Hand-off start and unread session records go; start block shortened | Done | #3284 | process-engineer |
 | W5b | The clear command caps the file a recap names | Done | #3267 | Cloud Engineer 3 |
 | W5c | One command records a chat decision; one search; questions wait in the tray | Done | #3261 | Cloud Engineer 3 |
 | W5d | One short desk file, open orders only | Queued | | Dispatcher |
-| W6a | Withdrawn rulings to the archive; merge driver goes; rule page built from rulings.toml (high review) | Running, the archive part done | #3266, #3277 | Windows Engineer |
+| W6a | Withdrawn rulings to the archive; merge driver goes; rule page built from rulings.toml (high review) | Done but for the rule page, now W6c | #3266, #3277, #3290 | Windows Engineer, then Cloud Engineer 3 |
+| W6c | The rule page is built from `rulings.toml`, and the Agents page stops typing counts by hand (after W8b and #3268; preview to the owner first) | Queued | | site-builder |
 | W6b | Stale text fixed; idle features' text and done pages go | Running, three parts landed; ids in files that open PRs hold, and in two pages the owner reads, are left | #3256, #3260, #3270 | Cloud Engineers 2 and 3 |
-| W7a | Engineering page shows what is inside a landing, from GitHub's clock | Running, the feed is done, the page is a draft for the owner's preview | #3265, #3287 | Cloud Engineer 2, then site-builder |
+| W7a | Engineering page shows what is inside a landing, from GitHub's clock | Running, the page is a draft for the owner's yes | #3265, #3287 | Cloud Engineer 2, then site-builder |
 | W7b | Hand-kept timing files and the per-test log go | Running, the per-test log gone; three held files are left | #3276 | Cloud Engineer 2 |
 | W8a | Report cards scored nightly by one script | Running, four cards run nightly, the UX card is left | #3269, #3278 | Windows Engineer |
-| W8b | The portal's report card views read the nightly results | Queued | | site-builder |
-| W8c | Report card pages rewritten short and archived | Queued | | docs-keeper |
+| W8b | The portal's report card views read the nightly results | Running, a draft for the owner's yes | #3296 | Cloud Engineer 3 |
+| W8c | Report card pages rewritten short and archived | Running | | Cloud Engineer 3 |
 | W9a | `make capacity` prints one line per pool | Running, the command line is done, the portal is left | #3263 | Cloud Engineer 3 |
 | W9a-fix | The portal and `make capacity` read the usage files from `~/.cache/hart/usage`, outside Documents, which macOS guards | Done | #3286 | Windows Engineer |
 | W9b | API hold from real spend; Grok meter fixed; Codex launch path | Running, the API hold done | #3273 | Cloud Engineer 2, then tool-fixer |
@@ -304,6 +305,9 @@ It replaces `factory/ci/path_gate.py`. `unit_decls.py` with its three CSV files,
 
 - Change the matrix in `check.yml`, the "shard i/3" text and merge-results line there, and `MAX_SHARDS` in `factory/ci/shards.py`.
 - The audit expects about 24 s off a 3-minute run for under one more billed runner minute. Keep it only if the Engineering page shows about 30 s over a week.
+- Group 2 took 3:15 in a full run on 2026-12-26, the other two 1:49 and 1:59. The lane first sees why; if one long job holds that group up, a fourth group does not help and is not built.
+- With it, one test each: the selection's own sources (`factory/pipeline/manifest.py`, `factory/audit/test_classes.py`, `tools/hartlib/`) join `CHECK_PATHS` in `factory/ci/green_tree.py`; the private host values test leaves out 127.0.0.1 and localhost.
+- `docs/pipeline-map/checks-and-remote.md` and ADR-042 still say that a narrowed run records nothing and that a full run has three groups; correct them when W2c is in.
 
 ### W2d
 
@@ -350,6 +354,8 @@ Why: no ETA has been posted since 2026-12-23, an ETA is a guess typed once, a sw
 - `due` starts from the usual time by kind and size. Over the last 200 merges, PR open to merge took 10 minutes at the median and 31 at the 80th percentile: 5 and 13 for up to 50 lines, 19 and 53 for over 300. Build time before the PR is not recorded today, so `started` and `ended` are written from day one.
 
 **W3b** then removes `factory/agent/work_state.py`, `reconcile.py`, `factory/status/lane_truth.py`, most of `factory/agent/lanes.py`, `eta_grace.py`, `lane_end.py`, the progress-file demand (`.claude/hooks/progress_stop.py`) and `progress_prune.py`. `.claude/workflows/lane.js` keeps its review and fix job without the `make note` lines. Three regexes read the `Lane:` line today (`work_state.py`, `proposed.py`, `ship_rows.py`); `factory/ship.py` adds the unowned line. `www/admin/alert-bell.js` and `factory/status/work.py` read the grace.
+
+W3b step 1 (the progress-file demand) also takes what W4d left in `factory/agent/housekeeping.py`: `read_last` treats a time it cannot convert as a wrong shape, with a test; one more test for `age_prune.has_series`; the docstring no longer says that a dry run fetches.
 
 **W3c, what the owner sees** (preview first):
 - Active projects shows each project's ETA.
@@ -420,6 +426,7 @@ Why: no ETA has been posted since 2026-12-23, an ETA is a guess typed once, a sw
 - Remove the merge driver: `.gitattributes`, `factory/agent/toml_entry_merge.py` and its test, its setup in `worktree_sweep.py`.
 - `factory/audit/check_rulings.py` does two jobs: no rule changes or leaves without the owner's mark, and every rule names its enforcer.
 - The Rule Manager page is generated from `rulings.toml` at each build. `www/behind/agents.html` types its rule and skill counts by hand today and they are wrong (site-builder).
+- That last point is lane W6c. It also corrects the sentence on the affected tests in `agents.html`.
 
 ### W6b
 
@@ -451,6 +458,8 @@ Why: no ETA has been posted since 2026-12-23, an ETA is a guess typed once, a sw
   37 4 * * * cd /Users/lnevo/hart && export PATH=/Users/lnevo/.local/bin:/opt/homebrew/bin:/usr/bin:/bin && for c in project lean data code; do hart-python factory/agent/report_cards_nightly.py --only $c; done >> /Users/lnevo/.cache/hart/report-cards/cron.log 2>&1; cp /Users/lnevo/.cache/hart/report-cards/nightly.jsonl "/Users/lnevo/Documents/Railroad org/report-cards/nightly.jsonl"
   ```
 - W8b: the report card tile, strip and views read the nightly results; `factory/status/cards_frozen.py` is replaced by that reader (used by `factory/status/build.py` and `summary.py`).
+- When UX joins the nightly run it needs a label of its own, since its older points were scored with other rules.
+- For the next lane that changes `factory/status/cards_read.py`: `usable_card` refuses a line that has a score but no areas, with one test.
 - W8c: rewrite [report-cards](../report-cards.md) short. ax-card-rebuild is replaced by this; archive ax-friction, report-card-ratchet and kpi-v2 (all done).
 
 ### W9a and W9b
