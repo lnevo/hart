@@ -75,7 +75,7 @@ def open_numbers() -> tuple[datetime, frozenset[int]] | None:
 def landed(pr: int, since: datetime) -> bool:
     try:
         data = json.loads((land_dir() / f"{pr}.result").read_text(encoding="utf-8"))
-        return int(data["code"]) == 0 and float(data["at"]) >= since.timestamp()
+        return int(data["code"]) in (0, 6) and float(data["at"]) >= since.timestamp()
     except (OSError, ValueError, KeyError, TypeError):
         return False
 

@@ -181,8 +181,10 @@ class AlarmRecheck(Folders):
 
     def test_the_alarm_drops_once_a_land_job_merged_it(self) -> None:
         self.land.mkdir()
-        (self.land / "2025.result").write_text(json.dumps({"code": 0, "at": NOW.timestamp()}))
-        self.assertFalse(self.holds(NOW - timedelta(minutes=30)))
+        for code, holds in ((0, False), (6, False), (1, True)):
+            with self.subTest(code=code):
+                (self.land / "2025.result").write_text(json.dumps({"code": code, "at": NOW.timestamp()}))
+                self.assertEqual(holds, self.holds(NOW - timedelta(minutes=30)))
 
     def test_pr_unlanded_is_an_alarm_sessions_are_shown(self) -> None:
         self.assertIn("pr-unlanded", owner_notify.ALARMS)

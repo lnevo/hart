@@ -211,8 +211,12 @@ def pin_kept(ask: Callable[..., str], sub: str) -> str:
         return f"{sub} is on the branch {branch}"
     if ask("-C", sub, "status", "--porcelain", "--untracked-files=no"):
         return f"{sub} has edits"
-    held_by = ask("-C", sub, "for-each-ref", "--contains", "HEAD", "--count=1", "refs/remotes")
-    return "" if held_by else f"{sub} is at a commit no remote branch holds"
+    if ask("-C", sub, "for-each-ref", "--contains", "HEAD", "--count=1", "refs/remotes"):
+        return ""
+    # why: git fetches a pin by its id and leaves the submodule's remote refs behind; main's history knows the pin
+    pinned = f"--find-object={ask('-C', sub, 'rev-parse', 'HEAD')}"
+    was_pin = ask("log", "-1", "--format=%H", pinned, "refs/remotes/origin/main", "--", sub)
+    return "" if was_pin else f"{sub} is at a commit no remote branch holds"
 
 
 def linked(folder: Path) -> str:

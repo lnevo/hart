@@ -37,7 +37,7 @@ GH_FAKE = (
     "said = json.load(open(os.environ['GH_FAKE'])).get(key, '')\n"
     "if key not in ('api repos', 'api commits'):\n    sys.exit(print(said))\n"
     "sys.argv[-1] == '.[]' or sys.exit('this fake knows only the filter .[]')\n"
-    "for record in json.loads(said):\n    print(json.dumps(record))\n"
+    "for record in json.loads(said):\n    print(json.dumps(record, ensure_ascii=False))\n"
 )
 HOOK = ".claude/hooks/x_guard.py"
 HOOK_TEXT = "".join(f"line {n}\n" for n in range(20))
@@ -401,7 +401,7 @@ class LandCase(unittest.TestCase):
         git(self.main, "commit", "-qam", "list")
         git(self.main, "push", "-q", "origin", "HEAD:main")
         self.lands(".claude/hooks/a b.md")
-        bot, its = {"login": "app/dependabot"}, {"sha": SHA, "author": {"login": "dependabot[bot]"}}
+        bot, its = {"login": "app/dependabot"}, {"sha": SHA, "author": {"login": "dependabot[bot]"}, "m": "a\u2028b"}
         self.set(api_commits=[its])
         self.lands(".claude/hooks/x.py", author=bot)
         self.refused(".github/workflows/check.yml", author=bot, text="risky path(s) .github/workflows/check.yml")
@@ -565,16 +565,18 @@ class LandCase(unittest.TestCase):
 
     def test_a_new_make_land_during_the_wait_is_not_disarmed(self) -> None:
         pushed = PR | {"headRefOid": "b" * 40}
-        self.armed()
+        for name, second in (("the read shows the new head", pushed), ("the read still shows the old head", PR)):
+            self.armed()
+            reads = [pushed | {"state": "CLOSED"}, pushed, second, PR]
 
-        def read(*_: object) -> dict:
-            self.armed("b" * 40)
-            return dict(pushed) if reads.pop() else pushed | {"state": "CLOSED"}
+            def read(*_: object, reads: list[dict] = reads) -> dict:
+                if len(reads) == 3:
+                    self.armed("b" * 40)
+                return dict(reads.pop())
 
-        reads = [0, 1, 1]
-        with unittest.mock.patch.object(MERGE, "pr_data", side_effect=read):
-            self.assertIn("nothing merged: it is closed\n", self.wait(1))
-        self.assertEqual(self.merged(), [])
+            with self.subTest(name=name), unittest.mock.patch.object(MERGE, "pr_data", side_effect=read):
+                self.assertIn("nothing merged: it is closed\n", self.wait(1))
+                self.assertEqual((self.merged(), reads), ([], []))
 
     def test_a_merge_of_what_make_land_did_not_check_is_said_and_the_rest_still_runs(self) -> None:
         for field, green in (({"headRefOid": "b" * 40}, True), ({"labels": [{"name": "hold"}]}, True), ({"headRefOid": "b" * 40}, False)):  # fmt: skip
@@ -665,6 +667,35 @@ class LandCase(unittest.TestCase):
         self.set(run_list=[{**RED[0], "headSha": sha}], api_repos=[raw("www/x.html")])
         (self.root / "deploy").write_text("a file, no folder")
         self.assertIn("site deploy: not kept for the next merge", self.wait(4))
+
+    def test_a_file_list_that_hangs_or_is_odd_still_gives_the_result(self) -> None:
+        sha = self.land_a_change()
+        self.set(run_list=[{**RED[0], "headSha": sha}], api_repos=[raw("a.txt") | {"filename": None}])
+        self.assertIn("files could not be read", self.wait(4))
+        with unittest.mock.patch.object(MERGE, "gh", side_effect=SHIP.ShipError("slow")) as ran:
+            MERGE.leave_site(self.main, 5, sha)
+        self.assertEqual(ran.call_args.kwargs["timeout"], 120)
+        self.assertEqual(json.loads((self.root / "land/5.result").read_text())["code"], 4)
+
+    def test_the_first_look_for_a_missed_site_change_starts_before_this_merge(self) -> None:
+        first = self.land_a_change("www/x.html")
+        git(self.main, "merge", "-q", "--ff-only", "origin/main")
+        self.assertTrue(MERGE.site_behind(self.main, first))
+        self.assertTrue(MERGE.site_behind(self.main, self.land_a_change()))
+
+    def test_a_failed_deploy_is_told_when_its_marks_cannot_be_written(self) -> None:
+        sha = git(self.main, "rev-parse", "HEAD")
+        (self.root / "deploy").mkdir()
+        (self.root / "deploy/seen").write_text(sha + "\n")
+        with (
+            unittest.mock.patch.dict(os.environ, {"DEPLOY_EXIT": "1"}),
+            unittest.mock.patch.object(MERGE, "put", side_effect=OSError("full")),
+            unittest.mock.patch.object(MERGE, "event", return_value="told") as told,
+        ):
+            said = MERGE.deploy_site(self.main, 5, sha, ["www/x.html"])
+        self.assertEqual(said, "site deploy: FAILED; told; not all of it could be written down (full)")
+        told.assert_called_once()
+        self.assertEqual((self.root / "deploy/failed").read_text(), sha + "\n")
 
     def test_a_site_change_whose_merge_no_wait_saw_goes_out_with_the_next_green_merge(self) -> None:
         for name, unseen, deployed in (("a.txt", "a.txt", False), ("b.txt", "www/x.html", True), ("c.txt", "a.txt", False)):  # fmt: skip

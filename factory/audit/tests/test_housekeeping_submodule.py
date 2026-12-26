@@ -130,6 +130,16 @@ class SubmodulePin(unittest.TestCase):
         self.assert_blocked()
         self.assertEqual(self.old, self.sub_head())
 
+    def refs(self) -> list[str]:
+        listed = git("-C", SUB, "for-each-ref", "--format=%(refname:lstrip=2)", "refs/remotes", cwd=self.repo)
+        return listed.splitlines()
+
+    def test_housekeeping_moves_a_submodule_whose_remote_refs_do_not_hold_its_old_pin(self) -> None:
+        git("-C", SUB, "branch", "-q", "-r", "-d", *self.refs(), cwd=self.repo)
+        self.assertEqual([], self.refs())
+        self.assertIn("moved to their pins", HK.fast_forward_main(self.tree)[1][0])
+        self.assertEqual(self.new, self.sub_head())
+
     def test_a_landing_leaves_a_submodule_with_work_of_its_own_alone_and_names_why(self) -> None:
         def in_sub(*args: str) -> None:
             git("-C", SUB, *args, cwd=self.repo)
@@ -140,6 +150,8 @@ class SubmodulePin(unittest.TestCase):
             (lambda: (self.repo / SUB / "a").write_text("edited", encoding="utf-8"), f"{left}has edits"),
             (lambda: commit(self.repo / SUB, "local"), f"{left}is at a commit no remote branch holds"),
             (lambda: None, "submodule pins: updated"),
+            (lambda: in_sub("branch", "-q", "-r", "-d", *self.refs()), "submodule pins: updated"),
+            (lambda: commit(self.repo / SUB, "more"), f"{left}is at a commit no remote branch holds"),
             (lambda: git("submodule", "deinit", "-q", "-f", SUB, cwd=self.repo), "submodule pins: updated"),
         ):
             with self.subTest(said=said), mock.patch.object(MERGE.ship_tidy, "SUBMODULES", (SUB,)):

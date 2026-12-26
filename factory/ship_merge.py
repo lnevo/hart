@@ -90,7 +90,7 @@ def pr_data(repo: Path, number: int) -> dict:
 
 
 def pr_records(repo: Path, number: int) -> list[list[str]]:
-    done = gh(repo, "api", f"repos/{{owner}}/{{repo}}/pulls/{number}/files", "--paginate", "--jq", ".[]")
+    done = gh(repo, "api", f"repos/{{owner}}/{{repo}}/pulls/{number}/files", "--paginate", "--jq", ".[]", timeout=120)
     try:
         found = [json.loads(line) for line in done.stdout.split("\n") if line.strip()]
         return [[r["filename"], *filter(None, [r.get("previous_filename")])] for r in found]
@@ -207,7 +207,7 @@ def by_bot(repo: Path, pr: dict) -> bool:
     url = f"repos/{{owner}}/{{repo}}/pulls/{pr['number']}/commits"
     done = gh(repo, "api", url, "--paginate", "--jq", ".[]", check=False)
     try:
-        wrote = {c["sha"]: c["author"]["login"] for c in map(json.loads, done.stdout.splitlines())}
+        wrote = {c["sha"]: c["author"]["login"] for c in map(json.loads, filter(str.strip, done.stdout.split("\n")))}
     except (ValueError, KeyError, TypeError):
         return False
     return done.returncode == 0 and pr["headRefOid"] in wrote and set(wrote.values()) <= set(BOTS)
@@ -407,7 +407,7 @@ def hold_site(sha: str, why: str) -> str:
 def leave_site(repo: Path, number: int, sha: str) -> None:
     try:
         why = "main's run did not end green" if on_site(pr_files(repo, number)) else ""
-    except (ShipError, OSError):
+    except (ShipError, OSError, ValueError, AttributeError, TypeError):
         why = "the PR's changed files could not be read"
     try:
         if why:
@@ -419,9 +419,9 @@ def leave_site(repo: Path, number: int, sha: str) -> None:
 def site_behind(main: Path, sha: str) -> bool:
     """Whether www/ changed since the last commit a site deploy ran on: also by a merge that no land-wait saw."""
     seen = deploy_state("seen")
-    if not seen.exists():
-        put(seen, sha + "\n")
     try:
+        if not seen.exists():
+            put(seen, git(main, "rev-parse", f"{sha}^1") + "\n")
         return on_site(paths(main, "diff", "--name-only", "--no-renames", f"{seen.read_text().strip()}...{sha}"))
     except (ShipError, OSError, ValueError):
         return True
@@ -453,11 +453,15 @@ def deploy_site(main: Path, number: int, sha: str, files: list[str] | None) -> s
     subprocess.run(["git", "fetch", "-q", "origin", "main"], cwd=main, capture_output=True)
     if git(main, "rev-parse", "origin/main") != sha:
         return hold_site(sha, f"origin/main moved past {sha[:12]} during the deploy (exit {code}: {tail})")
-    put(deploy_state("seen"), sha + "\n")
-    pending.unlink(missing_ok=True)
-    failed.write_text(sha + "\n")
     text = f"The website deploy after PR #{number} failed on {sha[:12]} (exit {code}: {tail[-200:]}). It is not retried on that commit: run {SITE_SCRIPT} by hand once the cause is fixed."
-    return f"site deploy: FAILED; {event('notice', text, trigger='site-deploy-failed', key=f'site-deploy-failed:{sha}', pr=number)}"
+    said = f"site deploy: FAILED; {event('notice', text, trigger='site-deploy-failed', key=f'site-deploy-failed:{sha}', pr=number)}"
+    try:
+        failed.write_text(sha + "\n")
+        pending.unlink(missing_ok=True)
+        put(deploy_state("seen"), sha + "\n")
+    except OSError as exc:
+        said += f"; not all of it could be written down ({exc})"
+    return said
 
 
 def armed_head(number: int) -> str:
@@ -481,6 +485,7 @@ def await_merge(repo: Path, number: int) -> tuple[dict, int, str]:
     """(the PR, 0 merged or the exit code, why); a merge of something make land did not check is 0 with a why."""
     began, off, fails, tries, first = time.monotonic(), 0, 0, 0, ""
     while True:
+        armed = armed_head(number)
         try:
             pr, fails = pr_data(repo, number), 0
         except ShipError as exc:
@@ -493,10 +498,13 @@ def await_merge(repo: Path, number: int) -> tuple[dict, int, str]:
                 )
             time.sleep(POLL)
             continue
-        if not first and not armed_head(number):
+        if armed_head(number) != armed:  # why: make land armed anew during the read, which may show the old head
+            time.sleep(POLL)
+            continue
+        if not first and not armed:
             note(number, f"make land wrote down no head of #{number} here: a push from now on counts as a change")
         first = first or str(pr.get("headRefOid") or "")
-        stray = strayed(pr, armed_head(number) or first)  # why: read each time, make land may arm a new head meanwhile
+        stray = strayed(pr, armed or first)
         if pr["state"] == "MERGED":
             return pr, 0, stray
         if stray and pr["state"] == "OPEN" and pr.get("autoMergeRequest"):
