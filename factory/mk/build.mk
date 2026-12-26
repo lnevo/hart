@@ -34,8 +34,9 @@ sml-snapshot:  ## Store a twin run's resolved SML in jmri/layouts/hart/data/sche
 docs-index:  ## Rebuild docs/INDEX.md
 	$(PY) factory/repo/build_docs_index.py
 
-site-data:  ## Build every file the site build makes instead of committing (ADR-036) for the local preview: the generated JSON in www/ (serve_portal.py does it at start)
+site-data:  ## Build every file the site build makes instead of committing (ADR-036) for the local preview: the generated JSON and the build-times feed in www/ (serve_portal.py does it at start)
 	$(PY) www/scripts/site_views.py
+	$(PY) www/scripts/build_times_last.py
 
 publications:  ## Regenerate docs/ops from hart-ops
 	./ops/hart-ops/bin/rebuild_publications.sh

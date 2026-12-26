@@ -1,5 +1,7 @@
 """The build-times feed builder: wiki/projects/gm-pages.md, lane L5."""
 
+import contextlib
+import io
 import json
 import sys
 import tempfile
@@ -679,6 +681,56 @@ class IncrementalRuns(unittest.TestCase):
         self.assertEqual(feed.main_tag([["guards", None, None, "skipped"], shard("success")]), "ran")
         self.assertIsNone(feed.main_tag([["guards", None, None, "success"]]))
         self.assertIsNone(feed.main_tag([["plan", None, None, "success"]]))
+
+
+class EarlierFeed(unittest.TestCase):
+    """A feed file that is there but cannot be read stops the build instead of dropping its older points."""
+
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.out, self.copy = self.root / "www/build-times.json", self.root / "cache/last-feed.json"
+
+    def main(self, built: dict | None = None) -> tuple[int, str]:
+        err = io.StringIO()
+        argv = ["build_times_feed.py", "--out", str(self.out), "--tests-out", str(self.root / "t.json"), "--no-github"]
+        with (
+            mock.patch.object(sys, "argv", argv),
+            mock.patch.object(feed.build_times_last, "LAST", self.copy),
+            mock.patch.object(feed.build_times_last, "seed_from_git", return_value=False),
+            mock.patch.object(feed.paths, "timings_log", return_value=None),
+            mock.patch.object(feed, "land_dir", return_value=self.root / "runs"),
+            mock.patch.object(feed, "build", return_value=built or {"series": []}),
+            mock.patch.object(feed, "tests_summary", return_value={"tests": 0}),
+            contextlib.redirect_stderr(err),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            return feed.main(), err.getvalue()
+
+    def test_earlier_points_raise_on_a_feed_that_cannot_be_read(self) -> None:
+        self.out.parent.mkdir(parents=True)
+        for text in ("{trunc", "[]", "{}", '{"series": [{"points": []}]}'):
+            with self.subTest(text=text):
+                self.out.write_text(text, encoding="utf-8")
+                with self.assertRaises(feed.build_times_last.FeedError):
+                    feed.earlier_points(self.out)
+        self.assertEqual(feed.earlier_points(self.root / "absent.json"), ({}, {}))
+
+    def test_main_stops_when_no_feed_reads_and_git_has_none(self) -> None:
+        self.out.parent.mkdir(parents=True)
+        self.out.write_text("{trunc", encoding="utf-8")
+        code, err = self.main()
+        self.assertEqual(code, 1)
+        self.assertIn("build-times feed not built: no build-times feed could be read", err)
+        self.assertEqual(self.out.read_text(encoding="utf-8"), "{trunc")
+        self.assertFalse(self.copy.exists())
+
+    def test_main_writes_the_feed_and_the_copy_whole(self) -> None:
+        self.assertEqual(self.main({"series": []})[0], 0)
+        self.assertEqual(json.loads(self.out.read_text(encoding="utf-8")), {"series": []})
+        self.assertEqual(self.copy.read_text(encoding="utf-8"), self.out.read_text(encoding="utf-8"))
+        self.assertEqual([p.name for p in self.out.parent.iterdir()], ["build-times.json"])
 
 
 if __name__ == "__main__":

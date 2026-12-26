@@ -26,6 +26,7 @@ from build_times_waits import earlier, floor_day, land_dir, scrub, station_steps
 from build_times_phases import LABELS as PHASE_LABELS, land_total_series, phase_series  # noqa: E402
 import build_times_steps as steps_ci  # noqa: E402
 import build_times_golden as golden_steps  # noqa: E402
+import build_times_last  # noqa: E402
 
 
 REPO = "lnevo/hart"
@@ -849,13 +850,14 @@ SERIES_IDS = _series_table()
 
 def earlier_points(out: Path) -> tuple[dict[str, list], dict[str, list]]:
     # why: the points and the CPU points each series had in the last feed, kept when the local log is not here
-    if out.is_file():
-        try:
-            old = json.loads(out.read_text(encoding="utf-8")).get("series", [])
-            return {s["id"]: s["points"] for s in old}, {s["id"]: s.get("cpu", []) for s in old}
-        except (ValueError, KeyError):
-            pass
-    return {}, {}
+    if not out.is_file():
+        return {}, {}
+    # why: a feed that is there but cannot be read stops the build; read as "no history" it would drop every older point
+    try:
+        old = json.loads(out.read_text(encoding="utf-8"))["series"]
+        return {s["id"]: s["points"] for s in old}, {s["id"]: s.get("cpu", []) for s in old}
+    except (OSError, ValueError, KeyError, TypeError) as err:
+        raise build_times_last.FeedError(f"the earlier build-times feed {out} cannot be read ({err})") from err
 
 
 def series_entry(
@@ -883,6 +885,7 @@ def series_entry(
 
 
 def build(out: Path, days: int, github: bool, log: Path | None, land: Path | None = None) -> dict:
+    # why: out is the earlier feed, only read here (build_times_last.prior picks it); main() writes the new one
     previous, previous_cpu = earlier_points(out)
     rows = log_rows(log)
     ci = safe_ci_series(days, github)
@@ -931,9 +934,16 @@ def main() -> int:
     parser.add_argument("--no-github", action="store_true")
     args = parser.parse_args()
     log = paths.timings_log()
-    feed = build(args.out, args.days, not args.no_github, log, land_dir())
-    args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text(json.dumps(feed, separators=(",", ":")) + "\n", encoding="utf-8")
+    # why: the feed file is gitignored; where it is missing, the copy the last build kept carries the older points
+    try:
+        prior = build_times_last.prior(args.out, hartlib.root.REPO_ROOT)
+        feed = build(prior, args.days, not args.no_github, log, land_dir())
+    except build_times_last.FeedError as err:
+        print(f"build-times feed not built: {err}", file=sys.stderr)
+        return 1
+    text = json.dumps(feed, separators=(",", ":")) + "\n"
+    build_times_last.write_whole(args.out, text)
+    build_times_last.keep(text)
     summary = tests_summary(log_rows(paths.cache_dir("test-timings.tsv")), datetime.now(UTC))
     if summary["tests"]:
         args.tests_out.parent.mkdir(parents=True, exist_ok=True)

@@ -145,12 +145,15 @@ class ServePortalStart(unittest.TestCase):
         with (
             mock.patch.object(serve_portal.site_views, "refresh", return_value=failed) as refresh,
             mock.patch.object(serve_portal, "HTTPServer", return_value=server),
+            # why: the test never reads the real feed cache or writes into the real www/
+            mock.patch.object(serve_portal.build_times_last, "place", return_value="build-times feed: stub") as place,
             mock.patch.object(sys, "argv", ["serve_portal.py", "0"]),
             contextlib.redirect_stdout(out),
             contextlib.redirect_stderr(err),
         ):
             self.assertEqual(serve_portal.main(), 0)
         refresh.assert_called_once_with()
+        place.assert_called_once()
         return out.getvalue(), err.getvalue()
 
     def test_the_views_are_built_before_serving(self) -> None:

@@ -50,7 +50,7 @@ Host in the feed: a point carries `"mac"`, `"windows"` or `"cloud"` as a trailin
 | make static, cold | `static-cold` | 3 | the 3 lane T5 runs are cache off (`SCHEMATIC_CACHE=`), NOT a baseline; a real cold run is an empty `HART_CACHE_DIR` with the cache on |
 | make panels, warm | `panels-warm`, `panel_steps` table | 35 | yes |
 | make panels, cold | `panels-cold` | 4 | the 3 lane T5 runs are cache off (`SCHEMATIC_CACHE=`), NOT a baseline; a real cold run is an empty `HART_CACHE_DIR` with the cache on |
-| unit test suites and each test | `test-timings.json` (tests page) | 10,465 tests | yes |
+| unit test suites and each test | `test-timings.json` (local only: no page reads it, so it is not published) | 10,465 tests | yes |
 | GitHub PR checks | `ci-pr`, `ci-pr-runs`, `ci-pr-wall`, `ci-pr-slowest-shard`, `ci-pr-queue-wait` | 5039 to 5370, 2105, 1646 | yes |
 | GitHub main pushes | `ci-main` | 2319 | yes |
 | GitHub jobs | `ci-shard-1..3`, `ci-guards`, `ci-plan` (new), `ci-report-cards` (new), `ci-habits` (new), `ci-docs-light` (new), `ci-schematic-warm` (new), `ci-trim` (new) | 22 to 3259 (jobs are read for 14 days) | yes |
@@ -108,3 +108,7 @@ Windows against Mac is now about 2.0x cold and 1.7 to 1.9x warm (panels 107.1/54
 - The cache-off T5 points stay in history as "cold, cache off".
 - The timing window ran twice. The first pass lost its rows because `HART_CACHE_DIR` moved the timings log (fixed in #3057). Three Mac static warm rows were relabelled by hand (fixed in #3061).
 - `deploy-pi` and `deploy-windows` fill when a deploy runs.
+
+## Feed files out of git (2026-12-25)
+
+The owner asked that the main checkout stop showing the feed files as changed. `www/admin/data/build-times.json` and `test-timings.json` are gitignored (ADR-036, amendment of 2026-12-25). Each feed build keeps a copy in `~/.cache/hart/build-times/last-feed.json` and reads it when the feed file is missing (`www/scripts/build_times_last.py`). The site build, `serve_portal.py` and `make site-data` copy the newest feed in. Nothing under `www/` reads `test-timings.json`; the "tests page" this inventory named does not exist, so the file stays local.

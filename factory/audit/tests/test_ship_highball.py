@@ -228,19 +228,22 @@ class HighballCase(unittest.TestCase):
         self.assertIn("deployed", MERGE.deploy_site(self.main, 5, sha, []))
         self.assertFalse((self.root / "deploy/pending").exists())
 
-    def dirty_feed_behind_origin(self) -> None:
-        feed = self.main / MERGE.FEED
-        feed.parent.mkdir(parents=True)
-        feed.write_text("{}\n")
+    def dirty_feed_behind_origin(self) -> Path:
+        # why: the feed is gitignored, as in the repo's .gitignore; the last refresh left a copy in the checkout
+        (self.main / ".gitignore").write_text("/www/admin/data/build-times.json\n")
         git(self.main, "add", "-A")
-        git(self.main, "commit", "-qm", "feed")
+        git(self.main, "commit", "-qm", "ignore the feed")
         git(self.main, "push", "-q", "origin", "HEAD:main")
         self.land_a_change("b.txt")
+        feed = self.main / "www/admin/data/build-times.json"
+        feed.parent.mkdir(parents=True)
         feed.write_text('{"x": 1}\n')
+        return feed
 
-    def test_fast_forward_ignores_a_dirty_build_times_feed(self) -> None:
-        self.dirty_feed_behind_origin()
+    def test_fast_forward_passes_the_gitignored_build_times_feed_and_keeps_it(self) -> None:
+        feed = self.dirty_feed_behind_origin()
         self.assertIn("fast-forwarded 1", MERGE.fast_forward(self.main))
+        self.assertEqual(feed.read_text(), '{"x": 1}\n')
 
     def test_fast_forward_refuses_another_dirty_file_and_names_its_full_path(self) -> None:
         self.dirty_feed_behind_origin()
