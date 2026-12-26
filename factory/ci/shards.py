@@ -16,10 +16,10 @@ merge-results refuses a missing or empty shard file, a job named twice and, with
 planned job with no result or a result nobody planned, and with S (the names the selection wrote) a name no job ran.
 
     shards.py weights                    rewrite shard_weights.tsv from the newest three green three-shard runs
-    shards.py stale RUN                  one line for the `check` job: whether run RUN's shards say the list is stale
+    shards.py stale RUN                  one line: whether run RUN ran too many seconds of jobs the list does not name
 
-Both read each job's seconds from the shard jobs' logs (the result files hold none), with `gh api`. `stale` does not read
-the list, only how far apart the shards' work is, and always exits 0.
+Both read each job's seconds from the shard jobs' logs (the result files hold none), with `gh api`. `stale` always exits 0;
+check.yml runs it in a job `check` does not need.
 """
 
 from __future__ import annotations
@@ -35,7 +35,7 @@ from pathlib import Path
 WEIGHTS = Path(__file__).resolve().with_name("shard_weights.tsv")
 MAX_SHARDS = 3  # each runner costs about a minute of setup
 PANELS_PREFIX = "panels-"
-WORKERS, STALE_SECONDS, LISTED_SECONDS = 4, 30, 4  # jobs at once on a runner; the stale line's limit; shortest listed
+STALE_SECONDS, LISTED_SECONDS = 60, 4  # unnamed job seconds that make the list stale; the shortest job listed
 GROUP = re.compile(r"(?m)^\S+ ##\[group\](.+) \(([0-9]+)s, passed\)\r?$")  # check.sh's fold title of a passed job
 SPEC = re.compile(r"(?P<i>[1-9][0-9]*)/(?P<n>[1-9][0-9]*)")
 
@@ -186,14 +186,15 @@ def newest_weights() -> str:
 
 def stale_line(run: str) -> str:
     try:
-        work = [sum(shard.values()) / WORKERS for shard in shard_times(run)]
-    except (OSError, ValueError, subprocess.SubprocessError) as e:
+        times = shard_times(run)
+        listed = read_weights(WEIGHTS)
+    except (ShardError, OSError, ValueError, subprocess.SubprocessError) as e:
         return f"shard weights: not looked at ({type(e).__name__})"
-    if not work:
+    if not times:
         return "shard weights: not looked at (not three passed shards)"
-    apart = max(work) - min(work)
-    said = f"shard weights: the shards' work per worker differs by {apart:.0f} s (limit {STALE_SECONDS})"
-    if apart <= STALE_SECONDS:
+    unnamed = sum(s for shard in times for name, s in shard.items() if s >= LISTED_SECONDS and name not in listed)
+    said = f"shard weights: {unnamed} s of jobs the list does not name (stale from {STALE_SECONDS} s)"
+    if unnamed < STALE_SECONDS:
         return said
     return f"::warning::{said}: {WEIGHTS.name} is stale, rewrite it with factory/ci/shards.py weights"
 

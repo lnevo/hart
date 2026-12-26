@@ -549,6 +549,21 @@ jobs:
         # the guards job runs on this path too, so the guards in the docs list (rulings, retired-paths,
         # docs-index) run there only, once per tree (JOB 57 on #2780; lane L19 of ci-trim)
         run: DOCS_SKIP="$(bash factory/ci/guards.sh --names elsewhere | paste -sd' ' -)" bash factory/ci/docs_checks.sh
+  # Says whether the shard weights are stale. A job of its own, outside `check`'s needs: reading the shards' logs costs
+  # the required check no time and can never turn it red.
+  shard-weights:
+    needs: [plan, shard]
+    if: ${{ !cancelled() && needs.plan.outputs.kind == 'full' && needs.shard.result == 'success' }}
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: factory/ci
+      - run: python3 factory/ci/shards.py stale "$GITHUB_RUN_ID"
+        env:
+          GH_TOKEN: ${{ github.token }}
   # The required status check. It runs whatever happened before it (always()), so a cancelled, failed or wrongly
   # skipped shard, docs-light or plan is a failed `check`, never a skipped one (which a required check would let through).
   check:
@@ -591,13 +606,6 @@ jobs:
             results+=("$from/check-results.tsv") planned+=("$from/check-planned.txt")
           done
           python3 factory/ci/shards.py merge-results "$RUNNER_TEMP/check-results.tsv" "${selected[@]}" --planned "${planned[@]}" -- "${results[@]}"
-      - name: Whether the shard weights are stale     # informs only: never a red check
-        if: ${{ !cancelled() && env.KIND == 'full' && needs.shard.result == 'success' }}
-        continue-on-error: true
-        timeout-minutes: 2
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: python3 factory/ci/shards.py stale "$GITHUB_RUN_ID"
       - name: The guards and every shard passed
         if: always()
         env:

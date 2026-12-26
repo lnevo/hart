@@ -97,8 +97,10 @@ class AssignTest(unittest.TestCase):
         self.assertEqual(["a\t20"], rows)
 
     def test_the_stale_line_warns_past_the_limit_and_never_fails(self) -> None:
-        for times, said in (([{"a": 200}, {"a": 100}, {"a": 100}], False), ([{"a": 300}, {"a": 100}], True)):
-            with mock.patch.object(shards, "shard_times", return_value=times):
+        for times, said in (([{"new": 59, "a": 900, "quick": 3}], False), ([{"new": 30}, {"other": 30}], True)):
+            with mock.patch.object(shards, "shard_times", return_value=times), mock.patch.object(
+                shards, "read_weights", return_value={"a": 900}
+            ):
                 self.assertEqual(said, shards.stale_line("1").startswith("::warning::"))
         out = io.StringIO()
         with mock.patch.object(shards, "gh", side_effect=OSError), redirect_stdout(out):
