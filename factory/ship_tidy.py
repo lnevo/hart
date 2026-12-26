@@ -775,14 +775,6 @@ def sweep(
     return lines or ["worktree sweep: nothing merged to remove"]
 
 
-def update_pins(main: Path) -> str:
-    try:
-        run(main, "git", "submodule", "update", "--init", "-q", "--", *SUBMODULES, timeout=120)
-    except ShipError as exc:
-        return f"submodule pins: not updated ({str(exc).splitlines()[0]}); run make wt-submodules"
-    return "submodule pins: updated"
-
-
 def warm_golden(main: Path) -> str:
     # why: a cold golden snapshot costs the next make ready a full build; the start is a call by path (debt: factory/agent)
     script = main / "factory/agent/golden_warm.py"

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import csv
+import functools
 import json
 import os
 import re
@@ -15,6 +16,7 @@ sys.path[:0] = [str(HERE), str(HERE / "repo")]
 from hartlib.core.paths import main_checkout  # noqa: E402
 from ship_base import PY, ShipError, gh, git, paths, run, say  # noqa: E402
 import job_record  # noqa: E402
+import ship_locks  # noqa: E402
 import ship_rows  # noqa: E402
 import ship_tidy  # noqa: E402
 
@@ -490,11 +492,22 @@ def await_merge(repo: Path, number: int) -> tuple[dict, int, str]:
         time.sleep(POLL)
 
 
+def update_pins(main: Path) -> str:
+    try:
+        there = [name for name in ship_tidy.SUBMODULES if (main / name / ".git").exists()]
+        kept = {name: why for name in there if (why := ship_locks.pin_kept(functools.partial(git, main), name))}
+        if move := [name for name in ship_tidy.SUBMODULES if name not in kept]:
+            run(main, "git", "submodule", "update", "--init", "-q", "--", *move, timeout=120)
+    except ShipError as exc:
+        return f"submodule pins: not updated ({str(exc).splitlines()[0]}); run make wt-submodules"
+    return f"submodule pins: left alone, {'; '.join(kept.values())}" if kept else "submodule pins: updated"
+
+
 def after_green(repo: Path, number: int, sha: str, branch: str = "") -> None:
     main = main_checkout(repo)
     note(number, fast_forward(main))
     try:
-        note(number, ship_tidy.update_pins(main))
+        note(number, update_pins(main))
         note(
             number, "; ".join(ship_tidy.sweep(repo, branch)) if branch else "worktree: PR branch unknown, none removed"
         )

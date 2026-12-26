@@ -15,7 +15,7 @@ import shutil
 import stat
 import subprocess
 import time
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -203,6 +203,16 @@ def git_in(path: Path, *args: str) -> str:
     except (OSError, ValueError, subprocess.SubprocessError):
         return "?"
     return done.stdout.strip() if done.returncode == 0 else "?"
+
+
+def pin_kept(ask: Callable[..., str], sub: str) -> str:
+    """Why a checked-out submodule is not moved to its pin, or an empty string; `ask` runs git in the repository."""
+    if (branch := ask("-C", sub, "rev-parse", "--abbrev-ref", "HEAD")) != "HEAD":
+        return f"{sub} is on the branch {branch}"
+    if ask("-C", sub, "status", "--porcelain", "--untracked-files=no"):
+        return f"{sub} has edits"
+    held_by = ask("-C", sub, "for-each-ref", "--contains", "HEAD", "--count=1", "refs/remotes")
+    return "" if held_by else f"{sub} is at a commit no remote branch holds"
 
 
 def linked(folder: Path) -> str:

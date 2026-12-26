@@ -589,7 +589,7 @@ class LandCase(unittest.TestCase):
         calls = unittest.mock.Mock()
         calls.update_pins.return_value = calls.warm_golden.return_value = "done"
         with (
-            unittest.mock.patch.object(MERGE.ship_tidy, "update_pins", calls.update_pins),
+            unittest.mock.patch.object(MERGE, "update_pins", calls.update_pins),
             unittest.mock.patch.object(MERGE.ship_tidy, "warm_golden", calls.warm_golden),
             contextlib.redirect_stdout(io.StringIO()),
         ):

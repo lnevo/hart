@@ -44,9 +44,10 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 from hartlib.core.paths import main_checkout  # noqa: E402
 
-hartlib.root.use("factory/agent")
+hartlib.root.use("factory/agent", "factory")
 import age_prune  # noqa: E402
 import owner_notify  # noqa: E402
+import ship_locks  # noqa: E402
 from worktree_list import GitCommandError, worktrees  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
@@ -223,15 +224,8 @@ class MainCheckout:
 
     def moved_pins(self) -> list[str]:
         # why: a merge leaves a checked-out submodule at its old commit (#2977 moved the plugin pin and every land
-        # why: after it stopped here); one detached (a branch is checked out on purpose), with no edits, whose commit a
-        # why: remote branch holds, moves with nothing lost
-        return [
-            path
-            for path, kind in self.changes()
-            if kind == "pin"
-            and self.git("-C", path, "rev-parse", "--abbrev-ref", "HEAD") == "HEAD"
-            and self.git("-C", path, "for-each-ref", "--contains", "HEAD", "--count=1", "refs/remotes")
-        ]
+        # why: after it stopped here); one that pin_kept has nothing against moves with nothing lost
+        return [path for path, kind in self.changes() if kind == "pin" and not ship_locks.pin_kept(self.git, path)]
 
     def blocker(self) -> str:
         if self.branch != BASE:

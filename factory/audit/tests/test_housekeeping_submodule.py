@@ -15,7 +15,8 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/audit/tests")
+hartlib.root.use("factory/audit/tests", "factory")
+import ship_merge as MERGE  # noqa: E402
 import test_housekeeping as T  # noqa: E402
 from repo_template import cloned_repo, shared  # noqa: E402
 
@@ -128,6 +129,25 @@ class SubmodulePin(unittest.TestCase):
         git("-C", SUB, "checkout", "-q", "-b", "trial", cwd=self.repo)
         self.assert_blocked()
         self.assertEqual(self.old, self.sub_head())
+
+    def test_a_landing_leaves_a_submodule_with_work_of_its_own_alone_and_names_why(self) -> None:
+        def in_sub(*args: str) -> None:
+            git("-C", SUB, *args, cwd=self.repo)
+
+        left = f"submodule pins: left alone, {SUB} "
+        for work, said in (
+            (lambda: in_sub("checkout", "-q", "-b", "trial"), f"{left}is on the branch trial"),
+            (lambda: (self.repo / SUB / "a").write_text("edited", encoding="utf-8"), f"{left}has edits"),
+            (lambda: commit(self.repo / SUB, "local"), f"{left}is at a commit no remote branch holds"),
+            (lambda: None, "submodule pins: updated"),
+            (lambda: git("submodule", "deinit", "-q", "-f", SUB, cwd=self.repo), "submodule pins: updated"),
+        ):
+            with self.subTest(said=said), mock.patch.object(MERGE.ship_tidy, "SUBMODULES", (SUB,)):
+                in_sub("checkout", "-q", "-f", "--detach", self.old)
+                work()
+                before = self.sub_head() if (self.repo / SUB / ".git").exists() else ""
+                self.assertEqual(said, MERGE.update_pins(self.repo))
+                self.assertEqual(self.new if "updated" in said else before, self.sub_head())
 
     def bump(self, name: str) -> str:
         # why: a new submodule commit, pushed, and origin/main of the repo pinned to it
