@@ -17,7 +17,7 @@ SUBMODULE_MODE = "160000"
 
 
 class GitError(HartlibError, RuntimeError):
-    """git could not list the tracked files; the message says where and why."""
+    """git could not run or failed; the message says where and why."""
 
 
 def write_atomic(target: Path | str, data: bytes | str, encoding: str = "utf-8", follow_links: bool = True) -> None:
@@ -57,20 +57,28 @@ def write_atomic(target: Path | str, data: bytes | str, encoding: str = "utf-8",
         raise
 
 
+def git_stdout(
+    root: Path | str, *args: str, label: str = "", codes: tuple[int, ...] = (0,), timeout: float = 60
+) -> bytes:
+    label = label or f"git {args[0]}"
+    try:
+        done = subprocess.run(["git", "-C", str(root), *args], capture_output=True, timeout=timeout)
+    except (OSError, subprocess.SubprocessError) as err:
+        raise GitError(f"{label} could not run in {root}: {err}") from err
+    if done.returncode not in codes:
+        detail = done.stderr.decode("utf-8", "replace").strip() or f"exit {done.returncode}"
+        raise GitError(f"{label} failed in {root}: {detail}")
+    return done.stdout
+
+
 def tracked_files(root: Path | str, *pathspecs: str, submodules: bool = True, timeout: float = 60) -> list[str]:
     """The paths git tracks in the checkout at `root`, in git's order, relative to it (git ls-files -z, limited
     to `pathspecs` when given). submodules=False leaves out submodule entries (their contents are never listed).
     No fallback to walking the folder, which would also find untracked and ignored files: GitError when git cannot
     run, fails or times out."""
-    args = ["git", "-C", str(root), "ls-files", "-z"] + ([] if submodules else ["-s"]) + ["--", *pathspecs]
-    try:
-        done = subprocess.run(args, capture_output=True, timeout=timeout)
-    except (OSError, subprocess.SubprocessError) as err:
-        raise GitError(f"git ls-files could not run in {root}: {err}") from err
-    if done.returncode != 0:
-        detail = done.stderr.decode("utf-8", "replace").strip() or f"exit {done.returncode}"
-        raise GitError(f"git ls-files failed in {root}: {detail}")
-    entries = [e for e in os.fsdecode(done.stdout).split("\0") if e]  # any byte in a name survives
+    staged = () if submodules else ("-s",)
+    listed = git_stdout(root, "ls-files", "-z", *staged, "--", *pathspecs, timeout=timeout)
+    entries = [e for e in os.fsdecode(listed).split("\0") if e]  # any byte in a name survives
     if submodules:
         return entries
     out = []
