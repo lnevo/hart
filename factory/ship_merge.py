@@ -6,6 +6,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -20,6 +21,7 @@ import ship_tidy  # noqa: E402
 
 RISKY_CSV = "factory/ci/risky_paths.csv"
 MAIN_REF = "refs/remotes/origin/main"
+LANDING = re.compile(r"ship(_\w+)?\.py")
 FILE_CAP = 3000
 REVIEWED = re.compile(r" {0,3}Reviewed:[ \t]*high\b.*?\b\d+[ \t]+findings?\b", re.I)
 REVIEWED_EXAMPLE = "Reviewed: high (Codex, {}), 3 findings, all fixed"
@@ -38,7 +40,7 @@ MIX_QUERY = (
 FROM_MAIN = re.compile(r"^Merge (?:remote-tracking )?branch '(?:origin/)?main'|^Merge origin/main\b")
 PR_FIELDS = (
     "number,title,headRefName,state,baseRefName,headRefOid,isDraft,body,mergeable,mergeStateStatus,statusCheckRollup,labels,"
-    "author,mergeCommit,autoMergeRequest,changedFiles,createdAt,mergedAt,closedAt"
+    "author,mergeCommit,autoMergeRequest,changedFiles,createdAt,mergedAt,closedAt,isCrossRepository"
 )
 RUNS = ("run", "list", "--workflow", "check.yml", "--branch", "main", "--event", "push")
 RUN_FIELDS = "databaseId,status,conclusion,url,headSha"
@@ -256,7 +258,30 @@ def print_risky(repo: Path, number: int) -> int:
     return 0
 
 
+def runs_mains_code(repo: Path) -> bool:
+    rows = [r.partition("\t") for r in paths(repo, "ls-tree", "--full-tree", f"{MAIN_REF}:factory")]
+    mains = {name: meta.split()[2] for meta, _, name in rows if LANDING.fullmatch(name)}
+    if "ship.py" not in mains:
+        raise ShipError("origin/main has no factory/ship.py: no PR merges until it has")
+    here = [str(HERE / name) for name in mains if (HERE / name).is_file()]
+    return git(repo, "hash-object", "--no-filters", "--", *here).split() == list(mains.values())
+
+
+def land_from_main(repo: Path, number: int) -> int:
+    if (HERE.parent / "main.tar").exists():
+        raise ShipError("origin/main's landing files changed during the landing: run make land again")
+    say("this checkout's landing files are not origin/main's: origin/main's land the PR")
+    with tempfile.TemporaryDirectory(prefix="hart-land-") as tmp:
+        git(repo, "archive", "-o", f"{tmp}/main.tar", MAIN_REF, "factory", "tools/hartlib")
+        run(repo, "tar", "-xf", f"{tmp}/main.tar", "-C", tmp)
+        argv = [PY, f"{tmp}/factory/ship.py", "land", "--pr", str(number)]
+        return subprocess.run(argv, cwd=repo).returncode
+
+
 def land(repo: Path, number: int) -> int:
+    fetch_main(repo)
+    if not runs_mains_code(repo):
+        return land_from_main(repo, number)
     pr = pr_data(repo, number)
     sha = pr.get("headRefOid", "")
     if pr.get("state") != "OPEN" or pr.get("baseRefName") != "main" or not re.fullmatch(r"[0-9a-f]{40}", sha):
@@ -268,7 +293,6 @@ def land(repo: Path, number: int) -> int:
             f"PR #{number} conflicts with main; run make sync-main PR={number}, then make ready PR={number}"
         )
     fixes = check_main_red(repo, pr)
-    fetch_main(repo)
     if shared := mixed(repo, number):
         raise ShipError(f"PR #{number} carries commits of another open PR: {', '.join(o[:12] for o in shared)}")
     refuse_unreviewed(repo, pr)
@@ -436,7 +460,10 @@ def after_green(repo: Path, number: int, sha: str, branch: str = "") -> None:
 
 def land_wait(repo: Path, number: int) -> int:
     pr, code, why = await_merge(repo, number)
-    job_record.from_github([pr] if pr else [])
+    if pr.get("isCrossRepository"):  # why: a fork's branch name and Lane line name no lane here
+        pr |= {"headRefName": "", "body": ""}
+    else:
+        job_record.from_github([pr] if pr else [])
     if code:
         return finish(number, code, why)
     sha = (pr.get("mergeCommit") or {}).get("oid", "")

@@ -15,7 +15,7 @@ Each lead lands its own PRs; GitHub's auto-merge does the merges. There is no me
 
 Every open PR has one lander: the lead on its project page's `Lead:` line, or Relief for an unowned PR. It merges through `make land PR=N`, never with `--admin`. Subagents may not run it.
 
-`make land` (`factory/ship_merge.py`) arms GitHub's auto-merge (a merge commit) on the head it read, and returns. It refuses:
+`make land` (`factory/ship_merge.py`) arms GitHub's auto-merge (a merge commit) on the head it read, and returns. In a checkout whose landing files (`factory/ship*.py`) are not those of `origin/main`, it runs `origin/main`'s, so main's rules decide each landing. It refuses:
 
 - a PR that is not open into `main`, or that GitHub reports as conflicting (`make sync-main PR=N`, then `make ready PR=N`);
 - a PR labelled `hold`. Whoever records an owner hold adds the label and runs `gh pr merge N --disable-auto`; any lead removes it only citing the recorded decision id in the PR (D1214-05bf);
