@@ -16,6 +16,7 @@ from hartlib.core.paths import main_checkout
 import job_record
 import ship_locks
 from ship_base import PY, ShipError, gh, git, run, say
+from ship_locks import git_in, linked, stray
 from ship_report import HOLD_AFTER, NO_PR, PARTLY, QUIET, WAITING, doubt, DOUBTS, verdict
 
 RESCUE = "refs/rescue/"
@@ -145,14 +146,6 @@ def waiting(stamp: str) -> str:
     if (age := age_of(stamp)) is None:
         return ""
     return f"merged {int(age // 60)} minutes ago, the {GRACE // 60}-minute grace has not passed" if age < GRACE else ""
-
-
-def git_in(path: Path, *args: str) -> str:
-    try:
-        done = subprocess.run(["git", *args], cwd=path, capture_output=True, text=True, timeout=10)
-    except (OSError, ValueError, subprocess.SubprocessError):
-        return "?"
-    return done.stdout.strip() if done.returncode == 0 else "?"
 
 
 def entries(folder: Path) -> list[str]:
@@ -419,10 +412,6 @@ def unsettled(tree: Tree, gitdir: Path) -> str:
     return QUIET if time.time() - last < HOLD_AFTER else ""
 
 
-def linked(folder: Path) -> str:
-    return f"{folder} has a symbolic link in it" if folder.resolve() != folder else ""
-
-
 def bad_place(root: Path) -> str:
     outer = next((p for p in (root, *root.parents) if (p / ".git").exists()), None)
     return linked(root) or (f"the hold folder {root} is inside the checkout {outer}" if outer else "")
@@ -657,21 +646,6 @@ def entry(main: Path, tree: Tree, line: str, stamp: str, merged: bool = True) ->
     since = stamp.replace("Z", "+00:00") if age_of(stamp) is not None else None
     label = tree.branch or tree.head[:8]
     return {"action": action, "path": str(tree.path), "branch": label, "reason": code, "since": since}
-
-
-def stray(main: Path, path: Path) -> tuple[str, str]:
-    """(action, the sweep's words) for a thing in a worktrees folder that git does not list; no link is followed."""
-    if why := linked(path):
-        return "kept", f"{why}; look at it"
-    try:
-        names = os.listdir(path) if path.is_dir() else []
-    except OSError as exc:
-        return "kept", f"it cannot be read ({exc}); look at it"
-    if ".git" not in names:
-        return "kept", "not a worktree git knows; look at it, then delete it by hand"
-    if linked(path / ".git") or git_in(main, "-C", str(path), "rev-parse", "--git-dir") == "?":
-        return "kept", "git cannot read it; look at it"
-    return "waiting", "a checkout of another repository; this sweep leaves it alone"
 
 
 def strays(main: Path, listed: list[Tree], report: list[dict] | None) -> list[str]:

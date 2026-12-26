@@ -523,7 +523,7 @@ class ReportCase(HoldBase):
         self.old_link(self.main / TIDY.SUBMODULES[0] / ".claude/worktrees", other)
         self.old_link(trees / "half/.git", other / ".git")
         os.utime(trees / "half", (time.time() - 3600,) * 2)
-        with unittest.mock.patch.object(TIDY, "git_in", side_effect=AssertionError("git ran")):
+        with unittest.mock.patch.object(LOCKS, "git_in", side_effect=AssertionError("git ran")):
             found = self.looked()
         self.assertEqual(found.pop("half"), ("kept half: git cannot read it; look at it", "stray"))
         self.assertEqual(set(found), {"to-other", "to-topic", "worktrees"})

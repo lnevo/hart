@@ -197,6 +197,33 @@ def read_git(path: Path, *args: str, deadline: float = math.inf) -> str:
     return out
 
 
+def git_in(path: Path, *args: str) -> str:
+    try:
+        done = subprocess.run(["git", *args], cwd=path, capture_output=True, text=True, timeout=10)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return "?"
+    return done.stdout.strip() if done.returncode == 0 else "?"
+
+
+def linked(folder: Path) -> str:
+    return f"{folder} has a symbolic link in it" if folder.resolve() != folder else ""
+
+
+def stray(main: Path, path: Path) -> tuple[str, str]:
+    """(action, the sweep's words) for a thing in a worktrees folder that git does not list; no link is followed."""
+    if why := linked(path):
+        return "kept", f"{why}; look at it"
+    try:
+        names = os.listdir(path) if path.is_dir() else []
+    except OSError as exc:
+        return "kept", f"it cannot be read ({exc}); look at it"
+    if ".git" not in names:
+        return "kept", "not a worktree git knows; look at it, then delete it by hand"
+    if linked(path / ".git") or git_in(main, "-C", str(path), "rev-parse", "--git-dir") == "?":
+        return "kept", "git cannot read it; look at it"
+    return "waiting", "a checkout of another repository; this sweep leaves it alone"
+
+
 def hidden(path: Path, deadline: float = math.inf) -> list[str]:
     """What git status never shows: a file it was told not to look at."""
     rows = [r for r in read_git(path, "ls-files", "-v", "-z", deadline=deadline).split("\0") if r]
