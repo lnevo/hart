@@ -643,7 +643,7 @@ quiet_inputs = ["www/**", "docs/benchwork/helix/*.md", "docs/benchwork/helix/*.p
                 ".claude/skills/*/SKILL.md", ".claude/commands/done.md", ".claude/workflows/*.js",
                 ".claude/settings.json", "factory/pipeline/checks.toml", "factory/ci/guards.sh"]
 
-# R31's check (wiki/projects/repo-trim.md, lane R3): it lets its row of wiki/rulings.toml be dormant.
+# Operations Pro keeps mainMenu and closeOnSave true on every host (wiki/projects/repo-trim.md, lane R3).
 [[step]]
 name = "operations-settings"
 group = "static"
