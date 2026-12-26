@@ -18,7 +18,7 @@ KEPT = (
     "worktree_list",
     "reconcile",
     "progress_prune",
-    "orient_grabs",
+    "orient_desk",
 )
 LOAD = """
 import importlib, sys
