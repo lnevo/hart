@@ -145,7 +145,7 @@ def lands(program: Program, judge: Judge) -> bool | None:
         if STARTS.fullmatch(name) and (call is None or start_lands(call, judge, around)):
             return True
         # why: a whole module used as a value (getattr(os, x)) may run any of its names
-        if name in ("os", "subprocess", "builtins") and id(node) not in inside:
+        if name in ("os", "subprocess", "builtins", "importlib", "runpy") and id(node) not in inside:
             return True
     foreign = any(full.split(".")[0] not in STDLIB for full in names.values())
     texts = [*helper_texts(nodes), shlex.join(program.argv)] if foreign else []

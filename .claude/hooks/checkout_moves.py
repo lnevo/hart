@@ -5,7 +5,6 @@ from __future__ import annotations
 import os
 import re
 from collections.abc import Callable, Sequence
-from typing import NamedTuple
 
 import acts
 import shell_parse
@@ -14,6 +13,7 @@ from shell_parse import SimpleCommand
 
 UNSHOWN = re.compile(r"[$`{}*?\[]")
 CD_OPTION = re.compile(r"-[LPe@]+")
+Cd = tuple[tuple[str, ...], int, str | None]
 NEW_BRANCH = {"checkout": "bB", "switch": "cC"}
 MOVES = ("cd", "pushd", "popd")
 
@@ -35,12 +35,6 @@ def cd_dest(words: Sequence[str]) -> str | None:
     return None if dest.startswith(("-", "+")) or UNSHOWN.search(dest) else os.path.expanduser(dest)
 
 
-class Cd(NamedTuple):
-    scope: tuple[str, ...]
-    part: int
-    dest: str | None
-
-
 # why: a cd surely moves a later part when `&&` alone leads from it there, or when it is no part of a pipe, a chain or
 # why: an `if` and its folder is there; any other cd may fail or not run, so the shell may still be where it was
 def surely(parts: Sequence[tuple[str, str]], cd: int, at: int, there: bool) -> bool:
@@ -54,19 +48,16 @@ def surely(parts: Sequence[tuple[str, str]], cd: int, at: int, there: bool) -> b
 # why: a cd in a subshell or substitution that ended does not move later commands; one in text read again may (eval)
 def places(start: str, cds: Sequence[Cd], cmd: SimpleCommand, parts: Sequence[tuple[str, str]]) -> set[str | None]:
     found: set[str | None] = {start}
-    for cd in cds:
-        same = next(
-            (i for i, (a, b) in enumerate(zip(cd.scope, cmd.scope)) if a != b), min(len(cd.scope), len(cmd.scope))
-        )
-        if same < len(cd.scope) and not cd.scope[same].startswith("-"):
+    for at, part, dest in cds:
+        same = next((i for i, (a, b) in enumerate(zip(at, cmd.scope)) if a != b), min(len(at), len(cmd.scope)))
+        if same < len(at) and not at[same].startswith("-"):
             continue
-        dest = cd.dest
         moved = {
             None if dest is None or (p is None and not os.path.isabs(dest)) else os.path.join(p or "", dest)
             for p in found
         }
         there = all(p is None or os.path.isdir(p) for p in moved)
-        found = moved if surely(parts, cd.part, cmd.part, there) else found | moved
+        found = moved if surely(parts, part, cmd.part, there) else found | moved
     return found
 
 
@@ -82,7 +73,7 @@ def placed(command: str, cwd: str) -> list[tuple[list[str], set[str | None]]]:
             if not cds and not rough:
                 split = shell_parse._Scanner(command).scan()[0]
                 parts = [(re.sub(r"[()\s]", "", p.before), p.words[0] if p.words else "") for p in split]
-            cds.append(Cd(cmd.scope, cmd.part, cd_dest(words)))
+            cds.append((cmd.scope, cmd.part, cd_dest(words)))
         elif head in ("git", "gh"):
             out.append((words, places(cwd, cds, cmd, parts)))
     return out

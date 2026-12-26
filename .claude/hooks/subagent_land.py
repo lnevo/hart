@@ -36,7 +36,7 @@ STARTS = re.compile(
     r"|import|do|load|open|use|shell)\b|%x|\|\s*(?:getline|&|\"|')",
     re.I,
 )
-SAYS = ("echo", "printf", "grep", "rg", "#")
+SAYS = {"echo", "printf", "grep", "rg"}
 TEXT_PROGRAMS = {"awk", "gawk", "mawk", "nawk", "osascript"}
 ASSIGNMENT = re.compile(r"([A-Za-z_]\w*)\s*[:+?!]*=(.*)", re.S)
 GOAL_VAR = re.compile(r"\.[\w.]*\s*[:+?!]*=(.*)", re.S)
@@ -169,7 +169,7 @@ def only_says(text: str) -> bool:
     found, rough = acts.parse(text)
     loud = [c for c in found if named("\n".join([*c.words, " ".join(c.words), *c.assigned.values(), c.stdin]))]
     runs = any(c.from_input or (c.words and program(c) in shell_parse.SHELLS) for c in found)
-    return not (rough or runs) and all(c.words and program(c).startswith(SAYS) for c in loud)
+    return not (rough or runs) and all(c.words and (program(c) in SAYS or c.words[0].startswith("#")) for c in loud)
 
 
 def interpreter_lands(line: Line, cmd: SimpleCommand, head: str, ops: list[str]) -> bool:
