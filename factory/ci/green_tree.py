@@ -15,7 +15,7 @@ SCHEMA = 1
 PREFIX = f"green-tree-v{SCHEMA}-"
 FILE = "green-tree.json"
 WORKFLOW = ".github/workflows/check.yml"
-KINDS = ("full", "gated", "docs", "light")
+KINDS = ("full", "gated", "narrowed", "docs", "light")
 LOOKED_AT = 5
 
 
@@ -29,6 +29,7 @@ class Facts(NamedTuple):
     event: str
     run_attempt: str
     pr_number: str
+    ran: tuple[str, ...] = ()
 
 
 class Push(NamedTuple):
@@ -38,6 +39,8 @@ class Push(NamedTuple):
     pr_run: int | None = None
     pr_head: str = ""
     pr_number: int = 0
+    needed: frozenset[str] = frozenset()
+    parent_sha: str = ""
 
 
 def trusted_writer(run: dict, push: Push) -> str | None:
@@ -66,7 +69,7 @@ def is_tree(value: object) -> bool:
 def record_kind(path_kind: str, gate_skip: str) -> str:
     if path_kind == "full":
         return "gated" if gate_skip.split() else "full"
-    if path_kind in ("docs", "light"):
+    if path_kind in ("docs", "light", "narrowed"):
         return path_kind
     raise ValueError(f"no record for the {path_kind!r} path")
 
@@ -74,7 +77,9 @@ def record_kind(path_kind: str, gate_skip: str) -> str:
 def make_record(f: Facts) -> dict:
     if not (is_tree(f.tree) and is_tree(f.base_tree)):
         raise ValueError(f"not a tree hash: {f.tree!r} or {f.base_tree!r}")
-    return {
+    if (f.path_kind == "narrowed") != bool(f.ran):
+        raise ValueError(f"a {f.path_kind} record with {len(f.ran)} checks that ran: only a narrowed one lists them")
+    rec = {
         "schema": SCHEMA,
         "tree": f.tree,
         "base_tree": f.base_tree,
@@ -86,6 +91,26 @@ def make_record(f: Facts) -> dict:
         "run_attempt": int(f.run_attempt),
         "pr_number": int(f.pr_number),
     }
+    return {**rec, "ran": sorted(f.ran)} if f.ran else rec
+
+
+def passed_names(results: Path) -> tuple[str, ...]:
+    lines = [line.rpartition("\t") for line in results.read_text(encoding="utf-8").splitlines()]
+    if bad := [name for name, _, status in lines if not name or status != "passed"]:
+        raise ValueError(f"{results}: no pass for {bad}")
+    return tuple(name for name, _, _ in lines)
+
+
+def needed_names(selection: Path | None) -> frozenset[str]:
+    if selection is None:
+        return frozenset()
+    try:
+        lines = selection.read_text(encoding="utf-8").splitlines()
+    except (OSError, ValueError) as e:
+        print(f"no selection for this push: {e}", file=sys.stderr)
+        return frozenset()
+    names = [line.removeprefix("names=") for line in lines if line.startswith("names=")]
+    return frozenset(names[0].split("\t")) if len(names) == 1 and names[0] else frozenset()
 
 
 def judge_run(run: dict, artifact: dict, push: Push) -> str | None:
@@ -119,9 +144,22 @@ def judge(record: object, run: dict, artifact: dict, push: Push) -> str | None:
     # why: path choice, selection and ratchets all judge the diff from base_tree, so the push's parent must match
     if record.get("base_tree") != push.parent_tree:
         return f"the record's base {record.get('base_tree')} is not this push's parent tree {push.parent_tree}"
-    # why: a gated run left jobs out; main's push run is the net behind a narrowed pull request run (D1222-f722)
+    # why: a gated record does not say what ran; a narrowed one does, and main holds it to its own selection
     if kind == "gated":
         return f"a gated record (skipped {' '.join(record.get('skipped') or [])}); gated records never count"
+    return judge_narrowed(record, run, push) if kind == "narrowed" else None
+
+
+def judge_narrowed(record: dict, run: dict, push: Push) -> str | None:
+    if run.get("event") != "pull_request":
+        return f"a narrowed record from a {run.get('event')} run"
+    ran = record.get("ran")
+    if not isinstance(ran, list) or not ran or not all(isinstance(name, str) and name for name in ran):
+        return "a narrowed record with no list of the checks that ran"
+    if not push.needed:
+        return "a narrowed record, and this push's own selection failed or needs every check"
+    if missing := sorted(push.needed.difference(ran)):
+        return f"a narrowed record without {len(missing)} check(s) this push needs: {', '.join(missing)}"
     return None
 
 
@@ -150,6 +188,17 @@ def download(repo: str, run_id: int, name: str) -> object:
             raise LookupFailed(f"run {run_id}'s {name}: {e}") from e
 
 
+def judge_parent(push: Push) -> str | None:
+    # why: a narrowed run shows only what its diff can break; the rest rests on the parent's own pass on main
+    query = f"head_sha={push.parent_sha}&event=push&branch=main&per_page=100"
+    runs = gh_json(f"repos/{push.repo}/actions/workflows/check.yml/runs?{query}").get("workflow_runs") or []
+    newest = max((r for r in runs if r.get("head_sha") == push.parent_sha), key=lambda r: r["run_number"], default={})
+    if (newest.get("status"), newest.get("conclusion")) == ("completed", "success"):
+        return None
+    state = f"{newest.get('status')}/{newest.get('conclusion')}" if newest else "missing"
+    return f"a narrowed record, and main's own run for the parent {push.parent_sha} is {state}"
+
+
 def lookup(push: Push) -> tuple[dict | None, list[str]]:
     name = artifact_name(push.tree)
     found = gh_json(f"repos/{push.repo}/actions/artifacts?name={name}&per_page=100").get("artifacts") or []
@@ -161,10 +210,12 @@ def lookup(push: Push) -> tuple[dict | None, list[str]]:
             run = gh_json(f"repos/{push.repo}/actions/runs/{run_id}")
             reason = judge_run(run, artifact, push)
             record = download(push.repo, run_id, name) if reason is None else None
-        except (LookupFailed, TypeError, ValueError) as e:
+            reason = reason or judge(record, run, artifact, push)
+            if reason is None and isinstance(record, dict) and record["kind"] == "narrowed":
+                reason = judge_parent(push)
+        except (LookupFailed, AttributeError, KeyError, TypeError, ValueError) as e:
             why.append(f"artifact {artifact.get('id')}: {e}")
             continue
-        reason = reason or judge(record, run, artifact, push)
         if reason is None and isinstance(record, dict):
             return record, why
         why.append(f"artifact {artifact.get('id')}: {reason}")
@@ -185,6 +236,7 @@ def cmd_record(a: argparse.Namespace) -> int:
             event=a.event,
             run_attempt=a.run_attempt,
             pr_number=a.pr_number,
+            ran=passed_names(a.ran) if a.ran else (),
         )
     )
     a.out.write_text(json.dumps(rec, indent=1, sort_keys=True) + "\n", encoding="utf-8")
@@ -199,8 +251,10 @@ def cmd_lookup(a: argparse.Namespace) -> int:
     try:
         tree = a.tree or git("rev-parse", "HEAD^{tree}")
         parent = a.parent_tree or git("rev-parse", "HEAD^1^{tree}")
+        parent_sha = a.parent_sha or git("rev-parse", "HEAD^1")
         pr_run = int(a.pr_run) if a.pr_run else None
-        rec, why = lookup(Push(a.repo, tree, parent, pr_run, a.pr_head, int(a.pr_number or 0)))
+        merged = Push(a.repo, tree, parent, pr_run, a.pr_head, int(a.pr_number or 0))
+        rec, why = lookup(merged._replace(needed=needed_names(a.needed), parent_sha=parent_sha))
     except LookupFailed as e:
         print(f"::warning::the passed-tree lookup failed, the push takes its path: {e}", file=sys.stderr)
         return 0
@@ -219,8 +273,9 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="record a passing run's tree, or look a push's tree up")
     sub = ap.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("record", help="write this run's record")
-    r.add_argument("--kind", required=True, help="plan's path kind: full, docs or light")
-    r.add_argument("--skip", default="", help="the job kinds a run left out; a narrowed run records nothing")
+    r.add_argument("--kind", required=True, help="plan's path kind: full, docs or light, or narrowed")
+    r.add_argument("--skip", default="", help="the job kinds a run left out: a gated record, which never counts")
+    r.add_argument("--ran", type=Path, help="a narrowed run's merged results (shards.py): the checks that ran")
     r.add_argument("--run-id", required=True)
     r.add_argument("--event", required=True)
     r.add_argument("--run-attempt", required=True)
@@ -234,6 +289,8 @@ def main(argv: list[str] | None = None) -> int:
     k.add_argument("--repo", required=True)
     k.add_argument("--tree", default="")
     k.add_argument("--parent-tree", default="")
+    k.add_argument("--parent-sha", default="")
+    k.add_argument("--needed", type=Path, help="select_checks.py's --github-output file for this push's own diff")
     k.add_argument("--pr-run", default="", help="the merged pull request's passing run (plan's merged step)")
     k.add_argument("--pr-head", default="", help="the merged pull request's head SHA")
     k.add_argument("--pr-number", default="", help="the merged pull request's number")

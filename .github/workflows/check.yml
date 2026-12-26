@@ -33,9 +33,10 @@ concurrency:
 # saves the installed packages pull requests restore; it is outside `check`'s needs and gives no verdict.
 # A passing run records what it checked (`check` uploads green-tree-v1-<tree>, factory/ci/green_tree.py). A push to
 # main whose tree the merged pull request's run or a push run on main checked on the same base takes the `passed`
-# path: no guards, no shard, only the cache jobs whose keys are missing. A narrowed run records nothing: main's push
-# run is the net behind it (ADR-042, D1222-f722). A push whose tree no run checked (main moved after the pull
-# request's run, or a direct push) takes the path changed_kind.py gives and runs every job, on three shards.
+# path: no guards, no shard, only the cache jobs whose keys are missing. A narrowed run records the list of checks that
+# ran, and counts only when main's own selection for the push's diff is all on that list and the parent commit's own
+# push run passed. A push whose tree no run proved (main moved after the pull request's run, or a direct push) takes
+# the path changed_kind.py gives and runs every job, on three shards.
 jobs:
   # Docs-only changes (factory/ci/changed_kind.py) run the quick docs checks and skip the full check.sh, the
   # schematic cache and its hand-off. Every other change takes the full path: every check.sh job on three shards, or on
@@ -88,6 +89,8 @@ jobs:
       # A push looks its tree up (factory/ci/green_tree.py lookup): only a `passed:` line takes the passed path. It
       # trusts a record from the merged pull request's run above or from a push run on main, no other run (a branch's
       # run runs that branch's own check.yml); no record, an untrusted one or a failed lookup takes the push's path.
+      # --needed is the selection for the push's own diff, by the same call as `Which checks` below: a narrowed record
+      # must hold every name in it. A selection that fails leaves no file, and a narrowed record then never counts.
       - name: What changed
         id: kind
         env:
@@ -100,8 +103,13 @@ jobs:
           echo "tree=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
           hit=""
           if [ "$GITHUB_EVENT_NAME" = push ]; then
+            needed="$RUNNER_TEMP/needed.out"
+            { git diff -z --name-status HEAD^1 HEAD > "$RUNNER_TEMP/pushed-paths" &&
+              python3 factory/ci/select_checks.py -z --name-status --ci --github-output "$needed" \
+                < "$RUNNER_TEMP/pushed-paths" > /dev/null; } || rm -f "$needed"
             hit="$(python3 factory/ci/green_tree.py lookup --repo "$GITHUB_REPOSITORY" --pr-run "${PR_RUN:-}" \
-              --pr-head "${PR_HEAD:-}" --pr-number "${PR_NUMBER:-}" --github-output "$GITHUB_OUTPUT")" || hit=""
+              --pr-head "${PR_HEAD:-}" --pr-number "${PR_NUMBER:-}" --needed "$needed" \
+              --github-output "$GITHUB_OUTPUT")" || hit=""
           fi
           case "$hit" in
             passed:*) line="$hit" ;;
@@ -607,15 +615,18 @@ jobs:
           esac
       # The green record (factory/ci/green_tree.py record): this tree passed on this base, and on which path. A push of
       # the same tree on the same base reads it and runs no checks. After the verdict step, so a red or cancelled run
-      # never records; a run on the passed path, a fork's run and a narrowed run (one shard of selected jobs) record
-      # nothing: main's push run is the net behind a narrowed pull request run (D1222-f722).
+      # never records; a run on the passed path and a fork's run record nothing. A narrowed run (one shard of selected
+      # jobs) records the names in the shard's merged results, never the plan's.
       - name: Record this tree as passed
         id: green
-        if: success() && env.KIND != 'passed' && (env.KIND != 'full' || needs.plan.outputs.only == '') && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
+        if: success() && env.KIND != 'passed' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          NARROWED: ${{ env.KIND == 'full' && needs.plan.outputs.only != '' }}
         run: |
-          python3 factory/ci/green_tree.py record --kind "$KIND" --run-id "$GITHUB_RUN_ID" \
+          kind=(--kind "$KIND")
+          [ "$NARROWED" = false ] || kind=(--kind narrowed --ran "$RUNNER_TEMP/check-results.tsv")
+          python3 factory/ci/green_tree.py record "${kind[@]}" --run-id "$GITHUB_RUN_ID" \
             --event "$GITHUB_EVENT_NAME" --run-attempt "$GITHUB_RUN_ATTEMPT" --pr-number "${PR_NUMBER:-0}" \
             --out "$RUNNER_TEMP/green-tree.json" --github-output "$GITHUB_OUTPUT"
       - if: steps.green.outcome == 'success'
