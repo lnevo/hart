@@ -475,7 +475,7 @@ class DocsUnitTests(unittest.TestCase):
                 self.assertEqual([], [k for k, pats in units.items() if any(_glob(doc, p) for p in pats)])
         for code in (".claude/hooks/main_guard.py", ".claude/settings.json", "factory/agent/events.py"):
             with self.subTest(code):
-                # why: the path-gated kinds declare their traced reads only (ADR-037, amendment of 2026-12-15)
+                # why: the traced kinds declare their traced reads only (ADR-037, amendment of 2026-12-15)
                 missed = [k for k, pats in units.items() if not any(_glob(code, p) for p in pats)]
                 self.assertEqual([], [k for k in missed if k not in unit_decls.GATED])
 

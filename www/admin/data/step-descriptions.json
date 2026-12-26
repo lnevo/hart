@@ -120,7 +120,7 @@
   "actions/setup-python": "Installs the Python version named in .python-version.",
   "actions/cache/restore": "Restores a saved cache (packages or the schematic) when its key matches.",
   "actions/upload-artifact": "Saves files from the job as a workflow artifact.",
-  "Path gate": "Leaves out the deploy and layout unit jobs whose declared inputs the change did not touch (path_gate.py); the verdict goes to the job summary.",
+  "Which checks": "Picks the checks a pull request's changed paths can break (select_checks.py); a narrow change runs on one shard. The list goes to the job summary.",
   "set -euo pipefail": "A run step with no name, which the log shows by its first line. It is the opening of a shell block in the job.",
   "bash factory/ci/guards.sh": "Runs every guard side by side and prints each log; the exit is 1 when one failed.",
   "./factory/check.sh": "Runs this shard's check.sh jobs.",

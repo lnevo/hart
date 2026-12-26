@@ -85,20 +85,12 @@ fi
 export SCHEMATIC_REQUIRED="${SCHEMATIC_REQUIRED:-1}"
 fail=0
 # Every queued job runs each time, no state kept (ADR-037, amendments of 2026-12-04 and 2026-12-15). CHECK_ONLY=<regex>
-# runs the jobs whose name matches. CHECK_GATE_SKIP: unit kinds a pull request skips (factory/ci/path_gate.py);
-# CHECK_GATE_KEEP: their ruling-enforcer test files, queued anyway. unit_folder KIND DIR: one job, or the kept files.
-GATE_SKIP=" ${CHECK_GATE_SKIP:-} " GATE_KEEP=" ${CHECK_GATE_KEEP:-} " gate_skipped=()
-unset CHECK_GATE_SKIP CHECK_GATE_KEEP
-gated() { [[ "$GATE_SKIP" == *" $1 "* ]]; }
-gate_out() { gated "$1" && [[ "$GATE_KEEP" != *" $2 "* ]] && gate_skipped+=("$1 $(basename "${2%.py}")"); }
+# runs the jobs whose name matches. CHECK_PLAN_ONLY is CHECK_ONLY from check.yml's plan job (factory/ci/select_checks.py):
+# its own name keeps CHECK_ONLY out of a full shard's environment, which tools/hosts/deploy/ci_pass.py reads.
+[[ -n "${CHECK_ONLY:-}" ]] || CHECK_ONLY="${CHECK_PLAN_ONLY:-}"
+unset CHECK_PLAN_ONLY
 unit_folder() {
-  local kind=$1 dir=$2 t
-  if ! gated "$kind"; then
-    unit "$kind" "$PY" -m unittest discover -b -q -s "$dir"
-  else for t in "$dir"/test*.py; do
-    gate_out "$kind" "$t" && continue
-    unit "$kind $(basename "${t%.py}")" "$PY" -m unittest discover -b -q -s "$dir" -p "${t##*/}"
-  done; fi
+  unit "$1" "$PY" -m unittest discover -b -q -s "$2"
 }
 SHARD="${CHECK_SHARD:-}" GUARDS_HOW="${CHECK_GUARDS:-first}"   # both below; never in a job's environment (a job's test runs check.sh)
 unset CHECK_SHARD CHECK_GUARDS
@@ -382,7 +374,6 @@ unit_files() {   # unit_files KIND DIR FILE...
   for t in "$@"; do
     f="$(basename "$t")"
     [[ "$d" == factory/audit/tests && " $LE_TESTS " == *" ${f%.py} "* ]] && continue    # in the Layout Editor job above
-    gate_out "$kind" "$t" && continue   # why: each file takes the kind's path gate verdict, as unit_folder does
     if [[ "$BY_CLASS$SLOW" == *" $f "* || "$SOLO" == *$'\n'"$kind ${f%.py}"$'\n'* ]]; then own+=("$f"); else tiny+=("${f%.py}"); fi
   done
   if (( ${#tiny[@]} )); then
@@ -411,7 +402,6 @@ if [[ -n "${CI:-}" ]]; then
   unit_folder unit-jmri "$JMRI_TESTS"
 else
   for t in $(slow_first "$JMRI_TESTS"/test*.py); do
-    gate_out unit-jmri "$t" && continue
     f="$(basename "$t")"
     unit "unit-jmri ${f%.py}" "$PY" -m unittest discover -b -q -s "$JMRI_TESTS" -p "$f"
   done
@@ -463,7 +453,6 @@ done
 # CHECK_SHARD=I/N (.github/workflows/check.yml, one shard per runner): keep only shard I's share of the queued jobs,
 # in queue order (factory/ci/shards.py pick: the panels jobs together on shard 1, the rest balanced by job count; every
 # job on exactly one shard). Unset, every queued job runs, as on the Mac, make remote and win_run.sh.
-(( ${#gate_skipped[@]} == 0 )) || printf -- "--- path gate skipped (inputs unchanged; the plan job's summary says why): %s\n" "${gate_skipped[@]}"
 if [[ -n "$SHARD" ]] && (( ${#names[@]} > 0 )); then
   printf '%s\n' "${names[@]}" >"$JOBS/all-names"
   picked="$("$PY" factory/ci/shards.py pick "$SHARD" "$JOBS/all-names" --count "${#names[@]}")" ||

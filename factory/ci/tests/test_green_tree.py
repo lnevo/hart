@@ -70,7 +70,7 @@ def push(tree: str = TREE, parent: str = BASE, pr_run: int | None = RUN_ID) -> g
 
 
 class RecordKind(unittest.TestCase):
-    def test_a_full_run_the_path_gate_cut_is_gated(self) -> None:
+    def test_a_full_run_that_left_jobs_out_is_gated(self) -> None:
         self.assertEqual("full", green_tree.record_kind("full", ""))
         self.assertEqual("gated", green_tree.record_kind("full", "deploy layout"))
         self.assertEqual("docs", green_tree.record_kind("docs", ""))
@@ -318,8 +318,8 @@ class Workflow(unittest.TestCase):
         cond = re.search(r"Record this tree as passed\n.*?\n        if: (.*)\n", check).group(1)
         self.assertTrue(cond.startswith("success() && env.KIND != 'passed' && "), cond)
         self.assertIn("github.event.pull_request.head.repo.full_name == github.repository", cond)
-        # why: a gated run records nothing (D1222-f722); the upload step follows the record step's outcome
-        self.assertIn("(env.KIND != 'full' || needs.plan.outputs.gate_skip == '')", cond)
+        # why: a narrowed run records nothing (D1222-f722); the upload step follows the record step's outcome
+        self.assertIn("(env.KIND != 'full' || needs.plan.outputs.only == '')", cond)
         self.assertIn("name: ${{ steps.green.outputs.name }}", check)
 
     def test_the_record_and_the_lookup_get_the_attempt_and_the_pull_request_number(self) -> None:

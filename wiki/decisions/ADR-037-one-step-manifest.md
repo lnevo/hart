@@ -63,3 +63,7 @@ Amendment (2026-12-20, D1220-0621): unit-hosts no longer declares all of `factor
 ## Amendment (2026-12-21): CodeQL runs only when code changed
 
 D1221-90c4: CodeQL is an advanced workflow (`.github/workflows/codeql.yml`) that starts on a push to main or a pull request only when a changed path is code (and on its weekly schedule), so the 2026-12-15 amendment's "CodeQL always runs" no longer holds; the languages and query suite match the earlier default setup.
+
+## Amendment (2026-12-26, rerail W2b): the path gate gives way to a selection by kind
+
+`factory/ci/path_gate.py` is gone. A full-path pull request whose changed paths all classify as website, ops data or layout (`factory/ci/path_kinds.csv`; both sides of a rename count) runs the checks `factory/ci/select_checks.py` selects (the kind's base list, every step and unit job whose declared reads match a changed path, the guards, public-text and the ruling enforcers) as one shard of `check.sh` with `CHECK_ONLY` set to those names. A code path, an unmapped path, an empty list or any error runs every job on three shards, with no skip. `check` also compares the names each shard planned with the results it passed. Main's push run still runs every job and is the net.

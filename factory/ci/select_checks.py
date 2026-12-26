@@ -1,22 +1,27 @@
 #!/usr/bin/env hart-python
 """The checks a change can break (rerail W2b, step 2): the manifest steps and unit jobs to run for a list of paths.
 
-    select_checks.py [-z] [--ci] < paths     the selection, one job name per line, steps first
+    select_checks.py [-z] [--ci] [--github-output FILE] < paths     the selection, one job name per line, steps first
 
 select(paths) is the kind's base list (factory/ci/kind_base.csv, and for docs the docs-only steps and unit tests) plus
 every step and unit job whose declared reads match a changed path, plus what always runs: the guards, public-text, the
 ruling enforcers and test_private_hosts. A `full` path, an empty list and an unmapped path (factory/ci/path_kinds.py)
-select everything. Unit jobs are named as factory/check.sh queues them; `ci` names unit-jmri as CI's one job. Not yet
-wired into check.sh or check.yml. A manifest, check.sh or table that does not load raises: the caller runs everything.
+select everything. Unit jobs are named as factory/check.sh queues them; `ci` names unit-jmri as CI's one job.
+plan() turns it into check.yml's plan outputs, written to FILE only when it is whole: `shards` (1 for a narrow
+selection, 3 for everything), `matrix` and `only` (check.sh's CHECK_ONLY, the exact job names). A manifest,
+check.sh or table that does not load exits 2 and writes nothing: check.yml then runs everything on three shards.
 """
 
 from __future__ import annotations
 
+import argparse
 import csv
 import functools
+import json
 import re
 import subprocess
 import sys
+import tomllib
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
@@ -30,7 +35,6 @@ ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("factory/ci", "factory/pipeline")
 import docs_unit_tests
 import manifest
-import path_gate
 import path_kinds
 import unit_decls
 
@@ -41,6 +45,10 @@ SOLO_TXT = ROOT / "factory/ci/unit_solo.txt"
 ALWAYS_STEPS = ("public-text",)
 ALWAYS_TESTS = ("factory/audit/tests/test_private_hosts.py",)
 JMRI = "unit-jmri"
+RULINGS = "wiki/rulings.toml"
+TEST_PREFIX = "test:"
+FULL_SHARDS = 3
+PORTAL_IN_CI = "portal skipped in CI"
 
 
 class SelectError(Exception):
@@ -166,7 +174,7 @@ def jobs_of(tests: Iterable[str], ci: bool, keys: bool = False) -> set[str]:
 
 def always(ci: bool = False) -> tuple[frozenset[str], frozenset[str]]:
     """The steps and unit jobs that run for every kind of change."""
-    tests = (*path_gate.enforcer_tests(), *ALWAYS_TESTS)
+    tests = (*enforcer_tests(), *ALWAYS_TESTS)
     return guards() | frozenset(ALWAYS_STEPS), frozenset(jobs_of(tests, ci))
 
 
@@ -217,19 +225,64 @@ def select(paths: Iterable[str], ci: bool = False) -> Selection:
     )
 
 
+@dataclass(frozen=True)
+class Plan:
+    shards: int
+    only: str
+
+
+def enforcer_tests(root: Path = ROOT) -> list[str]:
+    data = tomllib.loads((root / RULINGS).read_text(encoding="utf-8"))
+    out: dict[str, None] = {}
+    for ruling in data.get("ruling", []):
+        for e in ruling.get("enforcer", []):
+            if isinstance(e, str) and e.startswith(TEST_PREFIX):
+                out[e.removeprefix(TEST_PREFIX).split("::", 1)[0]] = None
+    return list(out)
+
+
+def queued_names(got: Selection, ci: bool) -> list[str]:
+    """The names check.sh queues for a selection: a step's own, but the portal step is "portal skipped in CI" there."""
+    steps = [PORTAL_IN_CI if ci and s == "portal" else s for s in sorted(got.steps)]
+    return [*steps, *sorted(got.units)]
+
+
+def ere(name: str) -> str:
+    return re.sub(r"([\\.\[\](){}*+?^$|])", r"\\\1", name)
+
+
+def plan(paths: Iterable[str], ci: bool = True) -> Plan:
+    """Three shards and no CHECK_ONLY for everything, else one shard that runs exactly the selected names."""
+    got = select(paths, ci)
+    if got.everything:
+        return Plan(FULL_SHARDS, "")
+    names = queued_names(got, ci)
+    only = "^(" + "|".join(map(ere, names)) + ")$"
+    return Plan(1, only)
+
+
 def main(argv: list[str] | None = None) -> int:
-    args = list(sys.argv[1:] if argv is None else argv)
-    nul, ci = "-z" in args, "--ci" in args
-    if set(args) - {"-z", "--ci"}:
-        print("usage: select_checks.py [-z] [--ci] < paths", file=sys.stderr)
-        return 2
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("-z", dest="nul", action="store_true", help="the paths on stdin are NUL-separated")
+    ap.add_argument("--ci", action="store_true", help="name the jobs as CI's check.sh queues them")
+    ap.add_argument("--github-output", type=Path, help="append shards=, matrix= and only= lines here")
+    a = ap.parse_args(argv)
     text = sys.stdin.read()
+    paths = text.split("\0") if a.nul else text.splitlines()
     try:
-        got = select(text.split("\0") if nul else text.splitlines(), ci)
+        got = select(paths, a.ci)
+        chosen = plan(paths, a.ci)
+        if not (got.steps or got.units):
+            raise SelectError("the selection is empty")
     except (SelectError, path_kinds.KindError, manifest.ManifestError, OSError) as err:
         print(f"select_checks.py: {err}", file=sys.stderr)
         return 2
-    print("\n".join([*sorted(got.steps), *sorted(got.units)]))
+    print("\n".join(queued_names(got, a.ci)))
+    if a.github_output:
+        matrix = json.dumps(list(range(1, chosen.shards + 1)))
+        lines = f"shards={chosen.shards}\nmatrix={matrix}\nonly={chosen.only}\n"
+        with a.github_output.open("a", encoding="utf-8") as f:
+            f.write(lines)
     return 0
 
 

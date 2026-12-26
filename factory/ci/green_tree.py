@@ -116,10 +116,10 @@ def judge(record: object, run: dict, artifact: dict, push: Push) -> str | None:
     kind = record.get("kind")
     if kind not in KINDS:
         return f"the record's kind is {kind!r}"
-    # why: path choice, path gate and ratchets all judge the diff from base_tree, so the push's parent must match
+    # why: path choice, selection and ratchets all judge the diff from base_tree, so the push's parent must match
     if record.get("base_tree") != push.parent_tree:
         return f"the record's base {record.get('base_tree')} is not this push's parent tree {push.parent_tree}"
-    # why: the path gate skipped jobs; main's push run is the net behind a gated pull request run (D1222-f722)
+    # why: a gated run left jobs out; main's push run is the net behind a narrowed pull request run (D1222-f722)
     if kind == "gated":
         return f"a gated record (skipped {' '.join(record.get('skipped') or [])}); gated records never count"
     return None
@@ -220,7 +220,7 @@ def main(argv: list[str] | None = None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("record", help="write this run's record")
     r.add_argument("--kind", required=True, help="plan's path kind: full, docs or light")
-    r.add_argument("--skip", default="", help="the path gate's skipped job kinds (plan's gate_skip)")
+    r.add_argument("--skip", default="", help="the job kinds a run left out; a narrowed run records nothing")
     r.add_argument("--run-id", required=True)
     r.add_argument("--event", required=True)
     r.add_argument("--run-attempt", required=True)
