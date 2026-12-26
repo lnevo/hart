@@ -108,15 +108,11 @@ class PlanUsageTest(unittest.TestCase):
         self.assertIn("seen 24 h ago", line)
         self.assertIn("STALE (a window older", line)
 
-    def test_no_file_or_unreadable_file_says_stale(self) -> None:
-        with mock.patch.object(plan_usage, "usage_path", return_value=self.path), mock.patch("builtins.print") as out:
-            self.assertEqual(plan_usage.main(), 0)
-            self.path.write_text('{"five_hour": {"percent": "x"}}', encoding="utf-8")
-            self.assertEqual(plan_usage.main(), 0)
-            self.path.write_text("not json", encoding="utf-8")
-            self.assertEqual(plan_usage.main(), 0)
-        for call in out.call_args_list:
-            self.assertIn("stale", call.args[0])
+    def test_a_missing_or_damaged_file_loads_empty_and_a_bad_window_says_stale(self) -> None:
+        self.assertEqual(plan_usage.load(self.path), {})
+        self.path.write_text("not json", encoding="utf-8")
+        self.assertEqual(plan_usage.load(self.path), {})
+        self.assertIn("stale", plan_usage.usage_line({"five_hour": {"percent": "x"}}, NOW))
 
     def test_the_statusline_writes_it_and_survives_a_failed_write(self) -> None:
         raw = json.dumps(payload() | {"context_window": {"used_percentage": 5}})

@@ -1,11 +1,9 @@
-#!/usr/bin/env hart-python
 # why: lane L3 of archive/history/wiki/projects/budget-controls.md
 from __future__ import annotations
 
 import json
 import math
 import os
-import sys
 from datetime import datetime, timedelta
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -99,16 +97,3 @@ def usage_line(saved: dict[str, Any], now: datetime) -> str:
     except (KeyError, TypeError, ValueError, OverflowError, OSError):
         return "plan: stale, the usage file is unreadable; it is rewritten at the next statusline refresh"
     return "plan: " + " · ".join(parts)
-
-
-def main() -> int:
-    saved = load(usage_path())
-    if not saved:
-        print("plan: stale, no session has reported yet (the statusline writes it on each refresh)")
-        return 0
-    print(usage_line(saved, datetime.now().astimezone()))
-    return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())
