@@ -629,14 +629,16 @@ class WorkTest(unittest.TestCase):
 
     def test_hook_blocks_newest_first_since_a_time(self):
         with tempfile.TemporaryDirectory() as d:
-            f = Path(d) / "blocks.jsonl"
-            f.write_text(
+            Path(d, "blocks-2026-11-30.jsonl").write_text(
+                '{"at": "2026-11-30T12:00:00-05:00", "hook": "h", "rule": "c"}\n'
+            )
+            Path(d, "blocks.jsonl").write_text(
                 '{"at": "2026-11-29T10:00:00-05:00", "hook": "h", "rule": "old"}\nbad\n'
                 '{"at": "2026-11-30T10:00:00-05:00", "hook": "h", "rule": "a"}\n'
                 '{"at": "2026-11-30T11:00:00-05:00", "hook": "h", "rule": "b"}\n'
             )
-            got = work.hook_blocks(f, since=datetime(2026, 11, 30, tzinfo=TZ))
-        self.assertEqual([b["rule"] for b in got], ["b", "a"])
+            got = work.hook_blocks(Path(d), since=datetime(2026, 11, 30, tzinfo=TZ))
+        self.assertEqual([b["rule"] for b in got], ["c", "b", "a"])
 
 
 if __name__ == "__main__":
