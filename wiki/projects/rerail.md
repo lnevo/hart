@@ -27,7 +27,6 @@ Each role starts with `make tab TITLE="<role>"`, ReadNotifications and `make ori
 - A change to a guard, a hook that refuses, the landing code, `check.yml` or `wiki/rulings.toml` takes a test and a high review with a `Reviewed:` line.
 - Nothing here touches the layout, the Pi or the Windows box. Each section's MUST STAY list holds.
 - No test cut waves. A test leaves only with the code it tests.
-- A test file that leaves also loses its row in `factory/ci/shard_weights.tsv`, while that file exists.
 - Done means used: one real job went through it and it showed where the owner reads.
 - Every wave records before and after in [Before and after](#before-and-after).
 - A change the owner sees on the portal goes to him as a preview before it is live. No cut on the portal beyond what is decided.

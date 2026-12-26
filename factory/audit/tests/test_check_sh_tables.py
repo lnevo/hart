@@ -355,7 +355,7 @@ class ScratchCheckSh(unittest.TestCase):
                 [
                     "--- unit-guards ci",
                     "--- unit-guards layout-editor (test_build_layout_le test_le_cutover test_le_mast_parity)",
-                    "--- unit-guards test_other",
+                    "--- unit-guards tiny",
                 ],
                 jobs,
             )

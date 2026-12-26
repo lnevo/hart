@@ -49,20 +49,6 @@ class OneInstallCache(unittest.TestCase):
             self.assertEqual(saved, pyenv_key(found[name]), name)
 
 
-class ShardWeights(unittest.TestCase):
-    def test_a_push_warns_on_stale_weights_in_a_job_nothing_waits_for(self) -> None:
-        found = jobs()
-        job = found["shard-weights"]
-        self.assertIn("    if: github.event_name == 'push'\n", job)
-        self.assertIn("    continue-on-error: true\n", job)
-        self.assertNotIn("needs:", job)
-        self.assertNotIn("Shard weights current", found["plan"])
-        self.assertNotIn("shard-weights", found["check"])
-        stale = step(job, "Shard weights current")
-        self.assertIn('python3 factory/ci/shards.py stale "$logs"/*.log', stale)
-        self.assertIn("::warning title=shard weights stale::", stale)
-
-
 class ShuffledOrder(unittest.TestCase):
     def test_a_pull_request_gets_one_seed_the_shards_share(self) -> None:
         found = jobs()
