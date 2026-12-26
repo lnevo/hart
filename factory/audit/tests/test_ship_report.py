@@ -43,8 +43,9 @@ class ReflogCase(HoldBase):
         copy.parent.mkdir(parents=True)
         copy.write_bytes(text)
         backup = copy.parents[1]
-        parts = (backup / "HEAD").touch, (backup / "objects").mkdir
-        for part in (lambda: None, *parts):  # why: a git folder has HEAD, objects and refs; one or two make none
+        swap = lambda: (backup / "objects").rename(backup / "refs")  # noqa: E731
+        parts = (backup / "HEAD").touch, (backup / "objects").mkdir, swap
+        for part in (lambda: None, *parts):  # why: a git folder has HEAD, objects and refs; any two make none
             part()
             self.age()
             os.utime(copy)
@@ -153,6 +154,8 @@ class InnerRepositoryCase(HoldBase):
         (top / "x/objects").mkdir(parents=True)
         (top / "x/HEAD").touch()
         self.assertEqual(LOCKS.inner_repository(top, set(), time.monotonic() + 60), "")
+        (top / "x/objects").rename(top / "x/refs")
+        self.assertEqual(LOCKS.inner_repository(top, set(), time.monotonic() + 60), "")
         (top / "y/.GIT").mkdir(parents=True)
         self.assertEqual(LOCKS.inner_repository(top, set(), time.monotonic() + 60), "y")
 
@@ -248,6 +251,15 @@ class WatcherCase(HoldBase):
         self.assertRegex(self.sweep(), "^moved topic whole to ")
         self.ends_by_itself(watcher)
         self.assertEqual((self.held()[0] / "tree/work.txt").read_text(), "mine\n")
+
+    def test_a_shell_in_the_tree_keeps_it_whatever_its_command_ends_in(self) -> None:
+        argv = ["/bin/sh", "-c", "read answer; echo fsmonitor--daemon run"]
+        shell = subprocess.Popen(argv, cwd=self.tree, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL)
+        try:
+            self.kept(f"process {shell.pid} uses it")
+        finally:
+            shell.communicate(b"\n")
+        self.removed()
 
     def test_a_second_process_still_keeps_the_tree_and_the_watcher_is_never_stopped(self) -> None:
         watcher = self.watch()
@@ -423,6 +435,37 @@ class ReportCase(HoldBase):
 
             with self.subTest(str(answer)), unittest.mock.patch.object(TIDY, "run", run):
                 self.assertEqual(self.report(code=1), {"lines": [], "entries": [], "complete": False})
+
+    def test_a_later_worktree_list_that_fails_or_is_empty_keeps_the_tree_and_is_not_complete(self) -> None:
+        real = TIDY.run
+        for answer in (SHIP.ShipError("git worktree list failed (128):\nno"), ""):
+            lists: list[int] = []
+
+            def run(repo: Path, *argv: str, answer=answer, lists=lists, **kw) -> str:
+                lists += [1] if argv[:3] == ("git", "worktree", "list") else []
+                if argv[:3] != ("git", "worktree", "list") or len(lists) == 1:
+                    return real(repo, *argv, **kw)
+                if answer:
+                    raise answer
+                return ""
+
+            with self.subTest(str(answer)), unittest.mock.patch.object(TIDY, "run", run):
+                data = self.report()
+                self.assertRegex(data["lines"][0], "^kept topic: git worktree list ")
+                self.assertIs(data["complete"], False)
+
+    def test_a_last_head_check_that_runs_out_of_time_keeps_the_tree_and_is_not_complete(self) -> None:
+        real = subprocess.run
+
+        def run(argv, *a, **kw):
+            if "--symbolic-full-name" in argv:
+                raise subprocess.TimeoutExpired(argv, 10)
+            return real(argv, *a, **kw)
+
+        with unittest.mock.patch.object(subprocess, "run", run):
+            data = self.report()
+        self.assertRegex(data["lines"][0], "^kept topic: .*cannot tell if its HEAD moved")
+        self.assertIs(data["complete"], False)
 
     def test_a_check_that_runs_out_of_time_is_not_complete(self) -> None:
         with unittest.mock.patch.object(TIDY, "process_in", return_value="process 9 uses it"):

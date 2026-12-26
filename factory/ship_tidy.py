@@ -47,7 +47,8 @@ REASONS = (
     (r"it could not be moved", "rescue-failed"),
 )
 UNJUDGED = re.compile(
-    r"^left \d|^held worktrees: not looked at|another sweep runs|gate cannot be opened|cannot tell|TimeoutExpired|timed out"
+    r"^left \d|^held worktrees: not looked at|another sweep runs|gate cannot be opened|git worktree list "
+    r"|cannot tell|TimeoutExpired|timed out"
 )
 WAITING = frozenset({"in-use", "open-pr", "unknown", "locked", "busy", "idle", "fresh"})  # why: no owner alarm
 
@@ -289,13 +290,12 @@ def process_in(path: Path, most: float = 10) -> str:
 
 
 def file_watcher(pid: str) -> bool:
-    """Whether it is git's own file watcher, or the shell that wraps it: it ends by itself once its tree is gone."""
+    """Whether it is git's own file watcher, which ends by itself once its tree is gone."""
     try:
         done = subprocess.run(["ps", "-ww", "-o", "command=", "-p", pid], capture_output=True, text=True, timeout=10)
     except (OSError, ValueError, subprocess.SubprocessError):
         return False
-    program = done.stdout.partition(" ")[0]
-    ours = program == "/bin/sh" or os.path.basename(program) == "git"
+    ours = os.path.basename(done.stdout.partition(" ")[0]) == "git"
     return done.returncode == 0 and ours and done.stdout.rstrip("\n").endswith(" fsmonitor--daemon run")
 
 
@@ -408,6 +408,8 @@ def late_why(tree: Tree, lock: str | None) -> str:
     if why := content_why(tree, late=True) or stopped_in(tree):
         return why
     now = git_in(tree.path, "rev-parse", "HEAD", "--symbolic-full-name", "HEAD").split()
+    if now == ["?"]:
+        return "cannot tell if its HEAD moved after the check"
     if now != [tree.head, f"refs/heads/{tree.branch}"]:
         return "its HEAD moved after the check"
     return "" if lock_now(tree) == lock else "its lock changed after the check"

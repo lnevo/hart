@@ -638,7 +638,7 @@ class CronCase(HoldBase):
         ps, end = self.main.parent / "bin/ps", "fsmonitor--daemon run"
         for command, code, watcher in (
             (f"/usr/bin/git -C /x {end}", 0, True),
-            (f'/bin/sh -c "$@" & wait sh /usr/bin/git -c a=b {end}', 0, True),
+            (f'/bin/sh -c "$@" & wait sh /usr/bin/git -c a=b {end}', 0, False),
             (f"grep {end}", 0, False),
             ("grep fsmonitor--daemon", 0, False),
             (f"/usr/bin/git {end} --more", 0, False),
