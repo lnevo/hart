@@ -102,6 +102,10 @@ class CiPassTest(GhRepoCase):
                 "CHECK_ONLY: a partial run",
             ),
             (
+                edited("  CHECK_GUARDS: elsewhere\n", "  CHECK_GUARDS: elsewhere\n  CHECK_PLAN_ONLY: ^(a|b)$\n"),
+                "CHECK_ONLY: a partial run",
+            ),
+            (
                 edited("  SCHEMATIC_REQUIRED: 1\n", "  SCHEMATIC_REQUIRED: 0\n"),
                 "SCHEMATIC_REQUIRED '0', not 1 as G4 runs",
             ),

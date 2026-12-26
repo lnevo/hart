@@ -1,5 +1,5 @@
 """The unit jobs' declarations: the files each check.sh unit job may read. factory/ci/changed_kind.py (load_units)
-gathers them, factory/ci/path_gate.py uses them to pick the GATED unit jobs a pull request skips, and
+gathers them, factory/ci/select_checks.py uses them to pick the unit jobs a pull request runs, and
 factory/ci/docs_unit_tests.py to pick the unit tests the docs-only path runs. A job is named "<kind>" or
 "<kind> <test file>[.Class]", as factory/check.sh queues it."""
 
@@ -35,7 +35,7 @@ REPO_FILES = (
 )
 CODE = (*TOOLS, *LAYOUT, "ops/lib/**/*", *REPO_FILES)  # what a unit job reads unless it says more
 SITE = ("www/**/*", "ops/**/*", "docs/**/*", "wiki/**/*", "media/**/*", "archive/**/*", "external/**/*")
-# why: the path-gated kinds' traced reads and their groups, rows in unit_reads.csv (check_hand_tables): "@NAME" is a group
+# why: the unit kinds' traced reads and their groups, rows in unit_reads.csv (check_hand_tables): "@NAME" is a group
 READS: dict[str, tuple[str, ...]] = {"CODE": CODE, "LAYOUT": LAYOUT}
 for _row in csv.DictReader(Path(__file__).with_name("unit_reads.csv").read_text(encoding="utf-8").splitlines()):
     _p = _row["pattern"]
@@ -78,7 +78,6 @@ BY_KIND: dict[str, tuple[str, ...]] = {
         "package.json",
         "docs/ops/**/*",
         "docs/benchwork/**/*",
-        "docs/pipeline-map/**/*",
         "docs/wiring/*.xlsx",
         "ops/hart-ops/AGENTS.md",
         "ops/hart-ops/card_pipeline/**/*",

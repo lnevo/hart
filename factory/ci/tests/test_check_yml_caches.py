@@ -139,7 +139,7 @@ class SchematicWarmJob(unittest.TestCase):
         self.assertIn("continue-on-error: true", step)
         self.assertIn("schematic_hit: ${{ steps.schematic.outputs.cache-hit }}", plan)
         # why: the steps before it keep the runner's own Python
-        self.assertLess(plan.index("python3 factory/ci/path_gate.py"), plan.index("uses: actions/setup-python@"))
+        self.assertLess(plan.index("python3 factory/ci/select_checks.py"), plan.index("uses: actions/setup-python@"))
 
     def test_the_warm_job_runs_on_the_full_path_when_the_exact_key_missed(self) -> None:
         warm = self.jobs["schematic-warm"]

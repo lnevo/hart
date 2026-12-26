@@ -123,19 +123,21 @@ class Batch(unittest.TestCase):
         self.assertEqual(1, done.returncode, done.stdout + done.stderr)
         self.assertIn("unit batch: FAILED: test_a: did not pass", done.stdout)
 
-    def test_a_file_whose_tests_never_ran_and_none_was_skipped_is_not_a_pass(self) -> None:
+    def test_a_file_with_a_load_tests_hook_is_refused(self) -> None:
         hollow = (
             "import unittest\nclass Hollow(unittest.TestSuite):\n    def countTestCases(self):\n        return 1\n"
             "    def run(self, result, debug=False):\n        return result\n"
             "def load_tests(loader, tests, pattern):\n    return Hollow()\n"
         )
-        done = self.run_batch(self.files(test_a=hollow))
+        done = self.run_batch(self.files(test_a=hollow, test_b=PASS))
         self.assertEqual(1, done.returncode, done.stdout + done.stderr)
-        self.assertIn("unit batch: FAILED: test_a: did not pass", done.stdout)
+        self.assertIn("unit batch: test_a has a load_tests hook; list it in factory/ci/unit_solo.txt", done.stdout)
+        self.assertIn("unit batch: test_b", done.stdout)
 
     def test_a_skipped_class_still_passes(self) -> None:
         skipped = (
-            "import unittest\n@unittest.skip('why')\nclass T(unittest.TestCase):\n    def test_x(self):\n        pass\n"
+            "import unittest\nclass T(unittest.TestCase):\n    @classmethod\n    def setUpClass(cls):\n"
+            "        raise unittest.SkipTest('why')\n    def test_x(self):\n        pass\n"
         )
         done = self.run_batch(self.files(test_a=skipped))
         self.assertEqual(0, done.returncode, done.stdout + done.stderr)

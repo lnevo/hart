@@ -44,6 +44,10 @@ def run_file(name: str, folder: Path, seed: int | None, status: Path) -> bool:
         return False
     tests = suite.countTestCases()
     note(status, "tests", name, tests)
+    if hasattr(module, "load_tests"):
+        print(f"unit batch: {name} has a load_tests hook; list it in factory/ci/unit_solo.txt", flush=True)
+        note(status, "end", name, 0)
+        return False
     if seed is not None:
         suite = unit_order.shuffled(suite, seed)
     result = unittest.TextTestRunner(buffer=True, verbosity=0).run(suite)

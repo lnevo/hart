@@ -26,7 +26,7 @@ class SlimJoin(unittest.TestCase):
         self.assertNotIn("factory/bin", check)
         for line in check.splitlines():
             if "python3 " in line:
-                self.assertRegex(line, r"python3 factory/ci/(shards|green_tree|ci_wall)\.py")
+                self.assertRegex(line, r"python3 factory/ci/(shards|green_tree)\.py")
 
 
 class OneInstallCache(unittest.TestCase):

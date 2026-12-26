@@ -23,7 +23,7 @@ ci-pr-queue-wait,,
 ready-attempts,,
 ready-golden-build,,
 waits,,
-ci-plan,plan,CI plan job (path gate)
+ci-plan,plan,CI plan job (which checks)
 ci-report-cards,report-cards,CI report-cards job
 ci-habits,habits,CI habits job
 ci-docs-light,docs-light,CI docs-light job (docs and light PRs)

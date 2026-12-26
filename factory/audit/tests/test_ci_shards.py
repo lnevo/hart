@@ -11,7 +11,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from contextlib import redirect_stderr
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from typing import Any, ClassVar
 
@@ -128,6 +128,73 @@ class MergeTest(unittest.TestCase):
             with self.subTest(why=why), self.assertRaisesRegex(shards.ShardError, why):
                 shards.merge_results(self.tmp / "all.tsv", files)
 
+    def test_a_dropped_result_in_a_non_empty_shard_fails_and_a_whole_set_passes(self) -> None:
+        plan1 = self.write("p1.txt", "one\ntwo\nthree\n")
+        plan2 = self.write("p2.txt", "four\nfive\n")
+        res2 = self.write("r2.tsv", "four\tpassed\nfive\tfailed\n")
+        whole = self.write("r1.tsv", "one\tpassed\ntwo\tpassed\nthree\tpassed\n")
+        self.assertEqual(5, shards.merge_results(self.tmp / "all.tsv", [whole, res2], [plan1, plan2]))
+        for results, plans, why in (
+            ("one\tpassed\nthree\tpassed\n", [plan1, plan2], r"no result for \['two'\]"),
+            ("one\tpassed\ntwo\tpassed\nthree\tpassed\nsix\tpassed\n", [plan1, plan2], r"no plan for \['six'\]"),
+            ("one\tpassed\ntwo\tpassed\nfour\tpassed\n", [plan1, plan2], r"no result for \['three'\]"),
+            ("one\tpassed\ntwo\tpassed\nthree\tpassed\n", [plan2, plan1], "planned and passed differ"),
+        ):
+            with self.subTest(why=why):
+                f = self.write("drop.tsv", results)
+                with self.assertRaisesRegex(shards.ShardError, why):
+                    shards.merge_results(self.tmp / "all.tsv", [f, res2], plans)
+        for plans, why in (
+            ([plan1], "2 results files"),
+            ([self.write("e.txt", ""), plan2], "no job in the shard's planned"),
+        ):
+            with (
+                self.subTest(why=why),
+                self.assertRaisesRegex(shards.ShardError, why.replace("2 results", "for 2 results")),
+            ):
+                shards.merge_results(self.tmp / "all.tsv", [whole, res2], plans)
+        twice = self.write("t.txt", "one\none\ntwo\nthree\n")
+        with self.assertRaisesRegex(shards.ShardError, "planned twice"):
+            shards.merge_results(self.tmp / "all.tsv", [whole, res2], [twice, plan2])
+
+    def test_a_selected_name_that_no_queued_job_ran_fails_the_merge(self) -> None:
+        res = self.write("r.tsv", "one\tpassed\ntwo\tpassed\n")
+        out = self.tmp / "all.tsv"
+        self.assertEqual(2, shards.merge_results(out, [res], selected=self.write("s.txt", "one\ntwo\n")))
+        for chosen, why in (
+            ("one\ntwo\ntypo\n", r"no result for \['typo'\]"),
+            ("one\n", r"no plan for \['two'\]"),
+        ):
+            with self.subTest(chosen=chosen), self.assertRaisesRegex(shards.ShardError, why):
+                shards.merge_results(out, [res], selected=self.write("s.txt", chosen))
+
+    def test_the_command_line_takes_the_selection_file(self) -> None:
+        res = self.write("r.tsv", "one\tpassed\n")
+        args = ["merge-results", str(self.tmp / "o.tsv"), "--selected"]
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(0, shards.main([*args, str(self.write("s.txt", "one\n")), "--", str(res)]))
+        with redirect_stderr(io.StringIO()):
+            self.assertEqual(2, shards.main([*args, str(self.write("s.txt", "one\ngone\n")), "--", str(res)]))
+
+    def test_the_command_line_takes_the_planned_files_before_a_double_dash(self) -> None:
+        plan = self.write("p.txt", "one\n")
+        res = self.write("r.tsv", "one\tpassed\n")
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(
+                0, shards.main(["merge-results", str(self.tmp / "o.tsv"), "--planned", str(plan), "--", str(res)])
+            )
+        self.assertIn("merged 1 job results from 1 shards", out.getvalue())
+        err = io.StringIO()
+        with redirect_stderr(err):
+            self.assertEqual(
+                2,
+                shards.main(
+                    ["merge-results", str(self.tmp / "o.tsv"), "--planned", str(plan), str(plan), "--", str(res)]
+                ),
+            )
+        self.assertIn("2 planned files for 1 results files", err.getvalue())
+
     def test_the_command_line_says_why_and_exits_2(self) -> None:
         err = io.StringIO()
         with redirect_stderr(err):
@@ -232,21 +299,43 @@ class CheckShShardTest(unittest.TestCase):
         self.assertEqual(["unit-portal test_slow", "unit-portal tiny"], sorted(jobs))
         self.assertEqual(["test_a", "test_b", "test_slow"], sorted(ran.read_text(encoding="utf-8").split()))
 
-    def test_the_portal_jobs_take_the_kinds_path_gate_verdict(self) -> None:
+    def test_a_plan_runs_exactly_the_jobs_it_names_and_no_path_skips_a_kind(self) -> None:
         ran = self.portal_tests("test_a", "test_b", "test_slow")
-        skipped = self.run_check(CHECK_ONLY="^unit-portal ", CHECK_GATE_SKIP="unit-portal")
-        self.assertEqual([], self.portal_jobs(skipped))
-        self.assertEqual("", ran.read_text(encoding="utf-8"))
-        gone = skipped.stdout.split("path gate skipped", 1)[1]
-        for name in ("unit-portal test_a", "unit-portal test_b", "unit-portal test_slow"):
-            self.assertIn(name, gone)
-        self.run_check(
-            CHECK_ONLY="^unit-portal ", CHECK_GATE_SKIP="unit-portal", CHECK_GATE_KEEP="www/scripts/tests/test_b.py"
-        )
-        self.assertEqual(["test_b"], ran.read_text(encoding="utf-8").split())
-        ran.write_text("", encoding="utf-8")
-        self.run_check(CHECK_ONLY="^unit-portal ", CHECK_GATE_SKIP="unit-hosts")
+        only = "^(unit-portal test_slow|unit-portal tiny)$"
+        done = self.run_check(CHECK_ONLY="", CHECK_PLAN_ONLY=only, CHECK_SHARD="1/1")
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertEqual(["unit-portal test_slow", "unit-portal tiny"], self.portal_jobs(done))
         self.assertEqual(["test_a", "test_b", "test_slow"], sorted(ran.read_text(encoding="utf-8").split()))
+        ran.write_text("", encoding="utf-8")
+        only_slow = self.run_check(CHECK_ONLY="", CHECK_PLAN_ONLY="^unit-portal test_slow$", CHECK_SHARD="1/1")
+        self.assertEqual(["unit-portal test_slow"], self.portal_jobs(only_slow))
+        self.assertEqual(["test_slow"], ran.read_text(encoding="utf-8").split())
+        self.assertNotIn("path gate", only_slow.stdout)
+
+    def test_check_plan_only_is_check_only_and_check_only_wins(self) -> None:
+        self.portal_tests("test_a", "test_slow")
+        plan = self.run_check(CHECK_PLAN_ONLY="^unit-portal tiny$", CHECK_ONLY="^unit-portal test_slow$")
+        self.assertEqual(["unit-portal test_slow"], self.portal_jobs(plan))
+        none = self.run_check(CHECK_ONLY="", CHECK_PLAN_ONLY="^unit-portal tiny$")
+        self.assertEqual(["unit-portal tiny"], self.portal_jobs(none))
+
+    def test_a_shard_writes_the_names_it_kept_and_a_job_never_sees_the_plan_variables(self) -> None:
+        planned = self.s.repo / "planned.txt"
+        done = self.run_check(CHECK_SHARD="1/2", CHECK_PLANNED_TO=str(planned))
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertEqual(self.jobs(done), planned.read_text(encoding="utf-8").splitlines())
+        self.assertTrue(self.jobs(done))
+        self.s.write("tools/e.py", "import os\nprint('sees', [k for k in os.environ if k.startswith('CHECK_P')])\n")
+        envy = self.run_check(
+            CHECK_ONLY="",
+            CHECK_PLAN_ONLY="^envy$",
+            CHECK_PLANNED_TO=str(planned),
+            STUB_STATIC=STATIC + "envy python3 tools/e.py\n",
+        )
+        self.assertIn("sees []\n", envy.stdout)
+        self.assertEqual(["envy"], planned.read_text(encoding="utf-8").splitlines())
+        bad = self.run_check(CHECK_PLANNED_TO=str(self.s.repo / "no/such/dir/p.txt"))
+        self.assertEqual(2, bad.returncode)
 
     def test_a_seed_runs_each_unit_job_in_its_order_and_a_failure_names_the_replay(self) -> None:
         bad = "import unittest\nclass T(unittest.TestCase):\n    def test_x(self):\n        self.fail('order')\n"

@@ -277,7 +277,7 @@ def cached_jobs(run_id: int, attempt: int, fetch: bool) -> list[list] | None:
 
 
 def pr_measures(run: dict, jobs: list[list]) -> dict[str, list[list]]:
-    # why: PR checks from run created: the wall, the slowest shard and the queue wait (the same numbers factory/ci/ci_wall.py writes to the step summary)
+    # why: PR checks from run created: the wall, the slowest shard and the queue wait
     if run.get("event") != "pull_request" or not run.get("created_at"):
         return {}
     end = run["updated_at"]
