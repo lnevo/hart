@@ -1,4 +1,4 @@
-"""Hook for the context gauge, forecast push and recap draft: lane L1 of wiki/projects/factory-features.md."""
+"""Hook for the context gauge, forecast push and recap draft: lane L1 of archive/history/wiki/projects/factory-features.md."""
 
 from __future__ import annotations
 

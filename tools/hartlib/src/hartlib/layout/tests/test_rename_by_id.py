@@ -13,7 +13,7 @@ as they are while the merged preferences the plugin reads, the station's tracks 
 and the left end take the new names.
 A third (RenameCrossoverHalf) renames a staging crossover half, OS Switch 23a (os:23:A-1A), whose letter is its
 crossover_half row's, by its ID, and not its name's.
-The whole build on such a copy was run by hand for each step (wiki/projects/naming-layers-handoff.md, step 5 and 5b
+The whole build on such a copy was run by hand for each step (archive/history/wiki/projects/naming-layers-handoff.md, step 5 and 5b
 findings, and "Left after the plan"); this pins the readers without the schematic plugin.
 """
 
@@ -224,7 +224,7 @@ class RenameCrossoverHalf(unittest.TestCase):
     """A staging crossover half's OS block (OS Switch 23a, os:23:A-1A) is renamed by its field row alone: its letter
     is block_overrides.csv's crossover_half row's, by its ID, so the device master, the switch labels, the desk
     areas, the desk's half label and plate and the staging beans of tables.xml take the new name, and nothing reads
-    a letter off it. The whole build on such a copy was run by hand (wiki/projects/naming-layers-handoff.md)."""
+    a letter off it. The whole build on such a copy was run by hand (archive/history/wiki/projects/naming-layers-handoff.md)."""
 
     ID, NEW, OLD = "os:23:A-1A", "OS East West", "OS Switch 23a"
 

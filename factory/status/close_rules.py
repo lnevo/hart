@@ -25,7 +25,7 @@ DEPENDABOT_LANE = "weekly"
 DEPENDABOT_PAGE = ".github/dependabot.yml"
 DEPENDABOT_WHAT = (
     "Minor and patch updates merge on their own once the check passes (check.yml's dependabot-automerge job). "
-    "A major update, or one whose check failed, waits here for a lead's make highball PR=N."
+    "A major update, or one whose check failed, waits here for a lead's make land PR=N."
 )
 
 

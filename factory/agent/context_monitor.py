@@ -1,4 +1,4 @@
-"""Context gauge, forecast and recap draft: lane L1 of wiki/projects/factory-features.md."""
+"""Context gauge, forecast and recap draft: lane L1 of archive/history/wiki/projects/factory-features.md."""
 
 from __future__ import annotations
 

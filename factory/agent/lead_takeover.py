@@ -63,7 +63,7 @@ def is_main_checkout(top: Path) -> bool:
 
 MAIN_REFUSED = (
     "make takeover from the main checkout is retired: run `make wt TOPIC=<topic>` and run make takeover again from "
-    "that worktree (it writes the Lead line there; then make ready and make highball for the page's PR)"
+    "that worktree (it writes the Lead line there; then make ready and make land for the page's PR)"
 )
 
 

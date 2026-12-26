@@ -1,4 +1,4 @@
-"""Lead liveness by session id or name, and the session registry reads: wiki/projects/multi-lead.md, its retro."""
+"""Lead liveness by session id or name, and the session registry reads: archive/history/wiki/projects/multi-lead.md, its retro."""
 
 from __future__ import annotations
 

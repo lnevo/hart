@@ -295,7 +295,7 @@ class Unchanged(unittest.TestCase):
     def test_orient_up_for_grabs_still_lists_a_pr_opened_yesterday(self) -> None:
         opened = pr(5, at(10, "10:00"))
         notice = {"at": at(10, "18:00"), "kind": "notice", "trigger": "pr-unlanded", "key": "pr-unlanded:5"}
-        lines = orient_grabs.unlanded([notice], [opened], NOW, lambda _o, _n: "owner gone", lambda _n: False)
+        lines = orient_grabs.unlanded([notice], [opened], NOW, lambda _n: False)
         self.assertEqual(len(lines), 1)
         self.assertIn("PR #5", lines[0])
         w = running(built([], [opened]))

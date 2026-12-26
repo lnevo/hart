@@ -14,7 +14,7 @@ hooks:
 
 Read-only: change no tracked file and leave no scratch output in the repo; shell commands may only read.
 
-You audit the HART repo. Read `wiki/decisions/ADR-007-repository-layout.md` and `wiki/home.md` (active projects and Open work) first, then the scope in your brief.
+You audit the HART repo. Read `wiki/decisions/ADR-044-platform-domains.md` and `wiki/home.md` (active projects and Open work) first, then the scope in your brief.
 
 - `archive/` is retired and `external/` holds separate repos. Leave both out unless the brief includes them.
 - Before calling something unused, search for it across scripts, deploy steps, launchers and host paths. Some files in `cats/scripts/` run on the layout hosts.

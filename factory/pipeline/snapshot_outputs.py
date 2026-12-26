@@ -1,5 +1,5 @@
 #!/usr/bin/env hart-python
-"""Snapshot and byte-compare every generated output: ADR-044, Lane W0 of wiki/projects/platform-modularity.md."""
+"""Snapshot and byte-compare every generated output: ADR-044, Lane W0 of archive/history/wiki/projects/platform-modularity.md."""
 
 from __future__ import annotations
 

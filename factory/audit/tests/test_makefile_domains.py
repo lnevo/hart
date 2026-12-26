@@ -1,4 +1,4 @@
-"""The Makefile's domain files under factory/mk/: lane CM-5c of wiki/projects/clean-merges.md."""
+"""The Makefile's domain files under factory/mk/: lane CM-5c of archive/history/wiki/projects/clean-merges.md."""
 
 from __future__ import annotations
 

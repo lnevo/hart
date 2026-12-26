@@ -192,10 +192,10 @@ class ItemThreeEventLanes(unittest.TestCase):
 
 
 class ItemFourDependabotAndUnowned(unittest.TestCase):
-    def test_the_lane_text_names_the_automerge_and_a_leads_highball_and_no_monday_batch(self) -> None:
+    def test_the_lane_text_names_the_automerge_and_a_leads_land_and_no_monday_batch(self) -> None:
         what = close_rules.DEPENDABOT_WHAT
         self.assertIn("dependabot-automerge", what)
-        self.assertIn("make highball", what)
+        self.assertIn("make land", what)
         self.assertNotIn("Monday", what)
         self.assertNotIn("dependabot-batch", what)
 
@@ -431,7 +431,7 @@ class UnownedProject(unittest.TestCase):
         self.assertEqual(work_check.gaps(data)["eta"], ["p/P-L1"])  # why: one-off work posts no ETA of its own
 
     def test_a_takeover_worktree_is_its_projects_work_not_an_unowned_lane(self) -> None:
-        # why: W5 of wiki/projects/platform-modularity.md; make takeover's job runs make wt with no PROJECT=
+        # why: W5 of archive/history/wiki/projects/platform-modularity.md; make takeover's job runs make wt with no PROJECT=
         branch = "agent/claude/takeover-p-20261207-093233"
         tree = unowned.Tree(branch.removeprefix("agent/claude/"), branch)
         made = {"at": at("09:32"), "kind": "worktree", "branch": branch, "topic": tree.folder, "text": "w"}

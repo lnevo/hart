@@ -6,7 +6,7 @@ Goal: `ops/hart-ops/card_pipeline/` (about 10,900 lines, run by `bin/cars`) stay
 
 ## Owner decision (2026-12-11)
 
-HART doesn't switch `bin/cars` to the car-cards plugin (`external/model-railroad-skills/plugins/car-cards`). The plugin was made so other layouts can recreate HART's workflow; `card_pipeline/` stays HART's source of truth. Vendor code isn't edited here (R17): fixes for the plugin go upstream through its own repo and a submodule bump. This replaces lane P-13 of [pipeline-clarity](../../../../wiki/projects/pipeline-clarity.md) and the [ADR-018](../../../../wiki/decisions/ADR-018-staged-intake-workflow.md) amendment of 2026-11-12.
+HART doesn't switch `bin/cars` to the car-cards plugin (`external/model-railroad-skills/plugins/car-cards`). The plugin was made so other layouts can recreate HART's workflow; `card_pipeline/` stays HART's source of truth. Vendor code isn't edited here (R17): fixes for the plugin go upstream through its own repo and a submodule bump. This replaces lane P-13 of [pipeline-clarity](pipeline-clarity.md) and the [ADR-018](../../../../wiki/decisions/ADR-018-staged-intake-workflow.md) amendment of 2026-11-12.
 
 ## Advisor plan (Fable, 2026-12-12, read at origin/main `81adbabe1`)
 

@@ -19,7 +19,6 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent")
 import clear_session  # noqa: E402
-import pr_owner  # noqa: E402
 
 SWEEP = hartlib.root.REPO_ROOT / ".claude/hooks/worktree_sweep.py"
 PID = os.getpid()  # why: tab_title drops a record whose pid is not alive; this test process is
@@ -90,9 +89,7 @@ class Base(unittest.TestCase):
             "HART_CLEAR_DIR": "clear",
             "HART_TITLES_DIR": "titles",
             "HART_SESSIONS_DIR": "sessions",
-            "HART_PR_OWNERS_DIR": "owners",
             "HART_LAND_LOGS": "land",
-            "HART_JOB_LOGS": "jobs",
             "HART_CLAUDE_PROJECTS": "projects",
         }
         env = {k: str(self.base / v) for k, v in dirs.items()}
@@ -195,6 +192,44 @@ class Ready(Base):
             )
 
 
+class NamedFiles(Base):
+    def naming(self, path: object) -> Path:
+        return self.handover(HANDOVER + f"Read {path} first.\n")
+
+    def put(self, name: str, size: int) -> Path:
+        path = self.base / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("x" * size)
+        return path
+
+    def check(self, text: str) -> list[str]:
+        return clear_session.named_file_problems(text, (hartlib.root.REPO_ROOT,))
+
+    def test_a_small_file_a_long_wiki_page_and_no_file_pass(self) -> None:
+        small = self.put("note.md", 10)
+        page = self.put("wiki/projects/long.md", clear_session.MAX_NAMED_FILE + 1)
+        for text in (f"Read {small}.", f"Read {page}.", "Goal: land #2600 from agent/claude/x, see https://a.b/c/d.md"):
+            with self.subTest(text=text):
+                self.assertEqual(self.check(text), [])
+        self.assertEqual(self.check("Read AGENTS.md and factory/agent/clear_self.py."), [])
+
+    def test_a_file_over_the_cap_is_named_with_its_size_and_the_cap(self) -> None:
+        big = self.put("state.md", clear_session.MAX_NAMED_FILE + 1)
+        [bad] = self.check(f"Read `{big}`.")
+        self.assertIn(f"{big} is 100,001 bytes, over 100,000", bad)
+
+    def test_a_missing_file_is_refused(self) -> None:
+        name = "factory/agent/no-such-note.md"
+        self.assertEqual(self.check(f"Read {name}."), [f"{name} is named and is not there"])
+
+    def test_the_ready_check_refuses_and_a_check_that_breaks_goes_on(self) -> None:
+        with self.assertRaisesRegex(clear_session.Refused, "is not there"):
+            clear_session.ready(self.naming("/no/such/file.md"), True, self.world)
+        with mock.patch.object(clear_session, "named_file_problems", side_effect=OSError("stat failed")):
+            self.assertIn("ready to clear", clear_session.ready(self.naming("/no/such/file.md"), True, self.world))
+        self.assertTrue(any("were not checked (stat failed)" in line for line in self.out))
+
+
 class Clear(Base):
     def test_unknown_name_refused(self) -> None:
         self.make_ready()
@@ -280,13 +315,6 @@ class Clear(Base):
         self.make_ready()
         self.fake.children.append((70004, "node server.js"))
         self.assertIn("process 70004", self.refused(clear_session.clear, "hart-7a", True, self.world))
-
-    def test_land_job_of_session_refused(self) -> None:
-        self.make_ready()
-        owner = {"pr": 2600, "branch": "b", "head": "h", "session": SESSION, "pid": PID, "at": "x"}
-        (self.base / "owners" / "2600.json").write_text(json.dumps(owner), encoding="utf-8")
-        with mock.patch.object(pr_owner, "landing", return_value=True):
-            self.assertIn("make land runs for PR #2600", self.refused(clear_session.clear, "hart-7a", True, self.world))
 
     def test_typed_input_refused(self) -> None:
         self.make_ready()

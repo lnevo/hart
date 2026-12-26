@@ -1,5 +1,5 @@
 #!/usr/bin/env hart-python
-"""make wt, make ready, make sync-main and make highball: the small ship script."""
+"""make wt, make ready, make sync-main and make land: the small ship script."""
 
 from __future__ import annotations
 
@@ -50,7 +50,7 @@ BODY_SUFFIXES = (".md", ".txt")
 FOOTER_MARKER = "<!-- ready-footer -->"
 DRAFT_NOTE = (
     "GitHub's check is the gate: `make ready` ran no `make remote` (any check step that reads private files "
-    "ran on the Mac first) and opened this PR as a draft; `make highball` marks it ready once `check` "
+    "ran on the Mac first) and opened this PR as a draft; `make land` marks it ready once `check` "
     "passed."
 )
 PROCESS_DIRS = ("factory/repo/", "factory/agent/", "factory/audit/", ".claude/hooks/")
@@ -594,7 +594,7 @@ def unresolved(repo: Path, found: list[str], keep: tuple[str, ...], record: Path
     ]
 
 
-def sync_main2(repo: Path, pr: int, resume: bool, abort: bool, keep: tuple[str, ...] = ()) -> int:
+def sync_main(repo: Path, pr: int, resume: bool, abort: bool, keep: tuple[str, ...] = ()) -> int:
     branch = place(repo, 1)
     if not branch or branch == "main":
         raise ShipError("the branch is main or HEAD is detached; sync-main merges into a lane's branch only")
@@ -644,20 +644,23 @@ def start_merge(repo: Path, pr: int, branch: str, record: Path) -> int:
 
 
 def merge_parsers(sub) -> None:
-    sm = sub.add_parser("sync-main2", usage="make sync-main [PR=N] [CONTINUE=1|ABORT=1]")
+    sm = sub.add_parser("sync-main", usage="make sync-main [PR=N] [CONTINUE=1|ABORT=1]")
     sm.add_argument("--pr", type=int, default=0)
     sm.add_argument("--continue", dest="resume", action="store_true")
     sm.add_argument("--abort", action="store_true")
     sm.add_argument("--keep", action="append", default=[])
-    for name in (ship_merge.WORD, f"{ship_merge.WORD}-wait"):
+    for name in ("land", "land-wait"):
         sub.add_parser(name, usage=f"make {name} PR=N").add_argument("--pr", type=int, required=True)
+    sub.add_parser("risky", usage="factory/ship.py risky --pr N").add_argument("--pr", type=int, required=True)
 
 
 def merge_command(args: argparse.Namespace) -> int:
-    if args.cmd == "sync-main2":
-        return sync_main2(Path.cwd(), args.pr, args.resume, args.abort, tuple(args.keep))
+    if args.cmd == "sync-main":
+        return sync_main(Path.cwd(), args.pr, args.resume, args.abort, tuple(args.keep))
+    if args.cmd == "risky":
+        return ship_merge.print_risky(Path.cwd(), args.pr)
     wait = args.cmd.endswith("-wait")
-    return (ship_merge.highball_wait if wait else ship_merge.highball)(Path.cwd(), args.pr)
+    return (ship_merge.land_wait if wait else ship_merge.land)(Path.cwd(), args.pr)
 
 
 def tidy(args: argparse.Namespace) -> None:
@@ -673,7 +676,10 @@ def tidy(args: argparse.Namespace) -> None:
 def main(argv: list[str] | None = None) -> int:
     top = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     sub = top.add_subparsers(dest="cmd", required=True)
-    wt = sub.add_parser("wt2", usage="make wt TOPIC=<topic> [AGENT=claude]  (no PROJECT, LANE, WHAT or PATHS)")
+    wt = sub.add_parser(
+        "wt", aliases=["wt2"], usage="make wt TOPIC=<topic> [AGENT=claude]  (no PROJECT, LANE, WHAT or PATHS)"
+    )
+    wt.set_defaults(cmd="wt")  # why: tools/hosts/deploy/autopull.sh still calls wt2
     wt.add_argument("topic")
     wt.add_argument("--agent", default="claude")
     sub.add_parser("rm", usage="make wt-rm WT=<path or folder>").add_argument("target")
@@ -681,7 +687,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("submodules", usage="make wt-submodules")
     ship_names.parsers(sub)
     rd = sub.add_parser(
-        "ready2", usage="make ready TITLE=... BODY_FILE=... [FILES=] [MSG=|MSG_FILE=] [PR=N] [REPLACE_BODY=1]"
+        "ready", usage="make ready TITLE=... BODY_FILE=... [FILES=] [MSG=|MSG_FILE=] [PR=N] [REPLACE_BODY=1]"
     )
     for name in ("files", "msg", "msg-file", "title", "body-file"):
         rd.add_argument("--" + name, default="")
@@ -690,21 +696,21 @@ def main(argv: list[str] | None = None) -> int:
     rd.add_argument("--escaped", action="store_true")
     merge_parsers(sub)
     args = top.parse_args(argv)
-    if args.cmd == "ready2" and args.escaped:  # why: the Makefile writes each backslash twice and each newline as \\n
+    if args.cmd == "ready" and args.escaped:  # why: the Makefile writes each backslash twice and each newline as \\n
         for k, v in vars(args).items():
             if isinstance(v, str):
                 setattr(args, k, re.sub(r"\\([\\n])", lambda m: "\n" if m.group(1) == "n" else "\\", v))
     try:
-        if args.cmd == "wt2":
+        if args.cmd == "wt":
             with ship_rows.wt_row(args.topic):
                 path = make_worktree(args.topic, args.agent)
             say(str(path))
         elif args.cmd in ("rm", "sweep", "submodules"):
             tidy(args)
-        elif args.cmd == "ready2":
+        elif args.cmd == "ready":
             ready(Path.cwd(), args)
         else:
-            return ship_names.command(args) if args.cmd in ship_names.COMMANDS else merge_command(args)
+            return ship_names.command(args) if args.cmd == "refuse" else merge_command(args)
     except ShipError as exc:
         print(f"make {args.cmd}: {exc}", file=sys.stderr)
         return 1
