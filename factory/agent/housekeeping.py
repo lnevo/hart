@@ -87,8 +87,9 @@ def step(name: str, cmd: list[str], root: Path, timeout: float, run: Run) -> tup
     """Run one step; its output lines under a heading, and whether it ended 0."""
     try:
         done = run(cmd, cwd=root, timeout=timeout)
-    except subprocess.TimeoutExpired:
-        return False, [f"{name}: stopped after {timeout:g} s; the next run goes on"]
+    except subprocess.TimeoutExpired as err:
+        said = (err.stdout or b"").decode(errors="replace").splitlines()
+        return False, [f"{name}: stopped after {timeout:g} s; the next run goes on", *said]
     except OSError as err:
         return False, [f"{name}: did not run: {err}"]
     lines = [line for line in (done.stdout + done.stderr).splitlines() if line.strip()]
@@ -456,6 +457,12 @@ def age_step(job: Job) -> tuple[bool, list[str]]:
     return age_prune.prune(main_checkout(job.root), job.log.parent.parent, time.time(), job.dry_run)
 
 
+def held_step(job: Job) -> tuple[bool, list[str]]:
+    cmd = [sys.executable, str(job.root / "factory/agent/held_prune.py"), *(["--dry-run"] if job.dry_run else [])]
+    ok, lines = step("held worktrees", cmd, job.root, SWEEP_TIMEOUT, job.run)
+    return ok, lines[ok:]  # why: its heading is of use only with a failure
+
+
 def branch_step(job: Job) -> tuple[bool, list[str]]:
     return prune_branches(main_checkout(job.root), job.dry_run, job.run)
 
@@ -478,6 +485,7 @@ STEPS = (
     Step("feed", feed_step, exits=False),
     Step("golden-warm", warm_step, exits=False),
     Step("age-prune", age_step),  # why: after the feed, which reads the land logs it deletes
+    Step("held-worktrees", held_step),
     Step("branches", branch_step),
     Step("owner-notices", notice_step),
 )

@@ -24,7 +24,7 @@ import test_housekeeping as T  # noqa: E402
 from repo_template import cloned_repo, shared  # noqa: E402
 
 HK = T.HK
-NAMES = ["sweep", "main-checkout", "feed", "golden-warm", "age-prune", "branches", "owner-notices"]
+NAMES = ["sweep", "main-checkout", "feed", "golden-warm", "age-prune", "held-worktrees", "branches", "owner-notices"]
 
 
 class Steps(unittest.TestCase):
@@ -142,6 +142,21 @@ class Steps(unittest.TestCase):
         self.assertEqual([c for c in self.calls if "fetch" in c], [])
         self.assertFalse((self.base / "last.json").exists())
         self.assertFalse((self.base / "sweep.json").exists())
+
+    def test_held_worktrees_runs_its_script_and_passes_a_failure_and_the_output_before_a_timeout_on(self) -> None:
+        cmd = [sys.executable, str(self.root / "factory/agent/held_prune.py")]
+        for dry in (False, True):
+            code, lines = self.go(dry=dry, only="held-worktrees")
+            self.assertEqual((code, lines[0], self.calls), (0, "ok", [cmd + ["--dry-run"] * dry]))
+            self.calls.clear()
+        code, lines = self.go(bad="held_prune.py")
+        self.assertEqual((code, self.last()["steps"]["held-worktrees"]["ok"]), (1, False))
+        self.assertLessEqual({"held worktrees: exit 1", "held_prune.py first", "second"}, set(lines))
+        self.assertTrue(self.last()["steps"]["owner-notices"]["ok"])
+        late = mock.Mock(side_effect=subprocess.TimeoutExpired(cmd, 600, output=b"deleted a\n"))
+        ok, lines = HK.held_step(HK.Job(self.root, False, late, self.log))
+        self.assertEqual((ok, lines[1:]), (False, ["deleted a"]))
+        self.assertEqual(late.call_args.kwargs, {"cwd": self.root, "timeout": HK.SWEEP_TIMEOUT})
 
     def test_the_help_says_cron_runs_it_not_launchd(self) -> None:
         help_text = (HK.__doc__ or "") + T.recipe_of("housekeeping")
