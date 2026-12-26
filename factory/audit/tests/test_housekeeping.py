@@ -293,7 +293,9 @@ class LandLogs(unittest.TestCase):
         base = shared(cloned_repo).fresh()
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            HK.run_all(base / "repo", False, run, lock=base / "lock", log=base / "none.log", lands=self.logs)
+            HK.run_all(
+                base / "repo", False, run, places=HK.Places(lock=base / "lock", log=base / "none.log", lands=self.logs)
+            )
         self.assertEqual(set(), self.names())
         self.assertIn("land logs: deleted 1 older than 30 days", out.getvalue().splitlines())
 
@@ -351,7 +353,7 @@ class Tidy(unittest.TestCase):
         lock, out = self.base / "lock", io.StringIO()
         with HK.held(lock) as got, contextlib.redirect_stdout(out):
             self.assertTrue(got)
-            self.assertEqual(HK.run_all(self.root, False, lock=lock, log=self.base / "none.log"), 0)
+            self.assertEqual(HK.run_all(self.root, False, places=HK.Places(lock=lock, log=self.base / "none.log")), 0)
         self.assertEqual(out.getvalue(), "housekeeping: another run holds the lock; nothing done\n")
         ok, lines = HK.tidy(self.base / "not-a-repo", False)
         self.assertFalse(ok)
@@ -466,7 +468,9 @@ class FastForward(unittest.TestCase):
 
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            code = HK.run_all(self.tree, False, run, lock=self.base / "lock", log=self.base / "none.log")
+            code = HK.run_all(
+                self.tree, False, run, places=HK.Places(lock=self.base / "lock", log=self.base / "none.log")
+            )
         self.assertEqual(code, 1)
         self.assertIn(
             "main checkout: not fast-forwarded (GitCommandError: git fetch failed: no network)",
@@ -485,7 +489,7 @@ class BranchFailures(unittest.TestCase):
         base = shared(cloned_repo).fresh()
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            code = HK.run_all(base / "repo", False, run, lock=base / "lock", log=base / "none.log")
+            code = HK.run_all(base / "repo", False, run, places=HK.Places(lock=base / "lock", log=base / "none.log"))
         lines = out.getvalue().splitlines()
         self.assertEqual(code, 1)
         self.assertIn("worktree sweep: 1 line(s)", lines)
@@ -509,7 +513,7 @@ class BranchFailures(unittest.TestCase):
             calls.clear()
             out = io.StringIO()
             with contextlib.redirect_stdout(out):
-                HK.run_all(repo, dry, run, lock=base / "lock", log=base / "none.log")
+                HK.run_all(repo, dry, run, places=HK.Places(lock=base / "lock", log=base / "none.log"))
             tail = ["--dry-run"] if dry else []
             self.assertEqual(calls[-1][1:], [str(repo / "factory/agent/owner_notify.py"), "check", *tail])
             self.assertFalse([c for c in calls if any("dependabot_batch" in part for part in c)])

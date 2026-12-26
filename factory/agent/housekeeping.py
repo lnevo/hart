@@ -474,15 +474,16 @@ def prune_land_logs(folder: Path, dry_run: bool) -> list[str]:
     return [f"land logs: {'would delete' if dry_run else 'deleted'} {gone} older than 30 days"] if gone else []
 
 
-def run_all(
-    root: Path,
-    dry_run: bool,
-    run: Run = run_cmd,
-    lock: Path = LOCK,
-    log: Path = LOG_DIR / "housekeeping.log",
-    lands: Path | None = None,
-) -> int:
-    with held(lock) as got:
+@dataclass(frozen=True)
+class Places:
+    lock: Path = LOCK
+    log: Path = LOG_DIR / "housekeeping.log"
+    lands: Path | None = None  # why: None prunes nothing, so a test never reaches the real folder
+
+
+def run_all(root: Path, dry_run: bool, run: Run = run_cmd, places: Places = Places()) -> int:
+    log, lands = places.log, places.lands
+    with held(places.lock) as got:
         if not got:
             print("housekeeping: another run holds the lock; nothing done")
             return 0
@@ -512,7 +513,7 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
     root = ROOT
     if a.cmd == "run":
-        return run_all(root, a.dry_run, lands=land_dir())
+        return run_all(root, a.dry_run, places=Places(lands=land_dir()))
     ok, lines = prune_branches(main_checkout(root), a.dry_run)  # why: "branches" is the one command left
     print("\n".join(lines))
     return 0 if ok else 1
