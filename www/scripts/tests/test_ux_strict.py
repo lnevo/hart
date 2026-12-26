@@ -1,4 +1,4 @@
-"""Rubric ux-2's rules (factory/agent/ux_rubric_2.toml) on fixture data and fixture pages: wiki/projects/kpi-v2.md."""
+"""Rubric ux-2's rules (factory/agent/ux_rubric_2.toml) on fixture data and fixture pages: archive/history/wiki/projects/kpi-v2.md."""
 
 from __future__ import annotations
 

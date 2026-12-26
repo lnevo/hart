@@ -1,4 +1,4 @@
-# Rubric ux-2: the stricter rules of the UX rubric lane (wiki/projects/kpi-v2.md), chosen with
+# Rubric ux-2: the stricter rules of the UX rubric lane (archive/history/wiki/projects/kpi-v2.md), chosen with
 # `ux_measure.py --rubric ux-2`. The run settings, the pinned axe-core and the page aliases stay in ux_rubric.toml
 # ([run], [axe], [aliases]); this file holds the ladders and areas that replace that file's. A change here is a new
 # rubric and is named in the rescore that uses it. Each `why` is the reason for the number.
