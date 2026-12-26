@@ -356,7 +356,7 @@ def finds(command: str, cwd: str = "") -> Iterator[Found]:
         yield "host-program", "scp or rsync with operands from xargs' input, which may name a host."
     if any(REACH.search(acts.inline_code(cmd)) for cmd in parsed):
         yield "host-program", "Inline code that names a host or broker tool."
-    # why: R74/R78: a program word the text does not show may be ssh, scp or a host script
+    # why: R74: a program word the text does not show may be ssh, scp or a host script
     if any(c.words and not acts.program(c) for c in parsed) and REACH.search(command):
         yield "host-program", "An expanded program word in a line that names a host or broker tool."
 

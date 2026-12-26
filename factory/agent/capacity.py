@@ -28,7 +28,7 @@ WAIT_TIMEOUT = 1800.0
 WAIT_SAY = 300.0
 USAGE = (
     "Agent weights in cores: read-only agent 0.5, editing agent 1; agent headroom is cores minus the 1-minute load, "
-    "a guide that follows it, not a hard cap (R23). Heavy jobs are counted by their own slot locks, each weighted by "
+    "a guide that follows it, not a hard cap. Heavy jobs are counted by their own slot locks, each weighted by "
     "the cores it declares: the heavy pool (full check.sh, make panels, make test) 4 cores in HART_HEAVY_SLOTS locks "
     "(default 1), the golden pool (`--pool golden`, the golden contract build) 1 core in 2 locks. For `--can heavy` "
     "and the Windows choice a heavy job fits while the held weights plus its own stay within the cores; `heavy -- CMD` "
