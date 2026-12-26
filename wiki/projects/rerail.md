@@ -2,7 +2,7 @@
 
 Status: active (2026-12-25)
 Lead: Chief Engineer, since 2026-12-25 23:01
-Goal: Cut the factory down to what earns its keep, in ten waves, without losing a safety guard. What stays must be reliable, so agents need no chores and the owner can trust the portal.
+Goal: Cut the factory down to what earns its keep, in ten waves and a closing sweep, without losing a safety guard. What stays must be reliable, so agents need no chores and the owner can trust the portal.
 
 The owner planned this section by section on 2026-12-25, approved the plan as final and gave the go for the whole order. This page is the project's state. A fresh session or a cloud agent works from this page alone. It replaces the old lanes R1 to R5 and C1; PR #3243 is now lane W0b.
 
@@ -39,6 +39,7 @@ Each role starts with `make tab TITLE="<role>"`, ReadNotifications and `make ori
 
 - Only at three things: a safety matter, a preview of a portal change, and a deletion of something he uses.
 - A question goes to the decisions tray. The lane goes on with what does not depend on it, and the lead moves the next lane up.
+- When the owner is away nothing waits for him: a process question the plan does not settle goes to two advisers, the advisor agent (Fable) and Neon, with the strategy in it: keep it light, no new machinery unless it removes more than it adds, no guard lost, no chores. If they agree and are sure, it is done and listed for his review; if they differ, the lighter option that loses no guard is taken and both views are listed. What is only his is held as a draft PR or a tray question. A question to Neon holds no private name, host detail or way past a guard.
 - Overnight the order keeps running. What needs him waits as a draft PR or a tray question and is listed for the morning.
 - Talking to him: short plain sentences, no tables, no jargon, no unasked offers, never a choice between two internals. Bring him every cut on the portal with what the tile shows today. The report cards stay. Never call them frozen or dead. Say the plan and an ETA at the start, a line per milestone, and at the end what was skipped, failed or not checked.
 
@@ -61,7 +62,7 @@ Each role starts with `make tab TITLE="<role>"`, ReadNotifications and `make ori
 
 ### What runs beside what
 
-Waves 0, 1 and 2 go in order. After wave 2, waves 3, 4 and 5 can run side by side: 3 holds `factory/status` and the page scripts, 4 holds the worktree and housekeeping tools, 5 holds the session tools and hooks. Waves 6 to 9 follow as slots free up.
+Waves 0, 1 and 2 go in order. After wave 2, waves 3, 4 and 5 can run side by side: 3 holds `factory/status` and the page scripts, 4 holds the worktree and housekeeping tools, 5 holds the session tools and hooks. Waves 6 to 9 follow as slots free up. Wave 10 starts when wave 9 is done.
 
 ## Lanes
 
@@ -97,17 +98,22 @@ Rows are in execution order.
 | W4d | Hourly job split into named jobs; docs index, old notes and old rows trimmed | Queued | | tool-fixer |
 | W5a | Hand-off start and unread session records go; start block shortened | Queued | | tool-fixer |
 | W5b | The clear command caps the file a recap names | Queued | | process-engineer |
-| W5c | One command records a chat decision; one search; questions wait in the tray | Running | #3261 | Cloud Engineer 3 |
+| W5c | One command records a chat decision; one search; questions wait in the tray | Done | #3261 | Cloud Engineer 3 |
 | W5d | One short desk file, open orders only | Queued | | Dispatcher |
-| W6a | Withdrawn rulings to the archive; merge driver goes; rule page built from rulings.toml (high review) | Queued | | process-engineer |
+| W6a | Withdrawn rulings to the archive; merge driver goes; rule page built from rulings.toml (high review) | Running, the archive part first | | Windows Engineer |
 | W6b | Stale text fixed; idle features' text and done pages go | Running, two parts landed; the ids in code and `www/` are left | #3256, #3260 | Cloud Engineer 2 |
-| W7a | Engineering page shows what is inside a landing, from GitHub's clock | Queued | | site-builder, tool-fixer |
+| W7a | Engineering page shows what is inside a landing, from GitHub's clock | Running, the feed first | | Cloud Engineer 2, then site-builder |
 | W7b | Hand-kept timing files and the per-test log go | Queued | | tool-fixer |
-| W8a | Report cards scored nightly by one script | Queued | | tool-fixer |
+| W8a | Report cards scored nightly by one script | Running, in two parts | | Windows Engineer |
 | W8b | The portal's report card views read the nightly results | Queued | | site-builder |
 | W8c | Report card pages rewritten short and archived | Queued | | docs-keeper |
-| W9a | `make capacity` prints one line per pool | Running, command line first | | Cloud Engineer 3 |
+| W9a | `make capacity` prints one line per pool | Running, command line first | #3263 | Cloud Engineer 3 |
 | W9b | API hold from real spend; Grok meter fixed; Codex launch path | Queued | | tool-fixer |
+| W10a | Each section of the factory code read for what can be simpler or used twice (read-only) | Queued | | crew, Cloud Engineers |
+| W10b | One check over all sections for code and methods they can share (read-only) | Queued | | repo-auditor |
+| W10c | Fix lanes from the checked findings of W10a and W10b, one PR per section | Queued | | by section |
+| W10d | What belongs in housekeeping moves into W4d's named jobs | Queued | | tool-fixer |
+| W10e | Close-out: no loose ends, final numbers against the expected ones, the monitor page goes | Queued | | lead |
 
 ## What was decided
 
@@ -430,6 +436,7 @@ Why: no ETA has been posted since 2026-12-23, an ETA is a guess typed once, a sw
 - W8a measures, those with a source: Workflow (CI fail share, minutes to green, reverts), Privacy and security (GitHub alerts, unpinned actions, private text and hosts), Data (`check_data.py`; drift left out), UX on rubric ux-6 only, CI feedback, Housekeeping. Lean factory: factory lines against railroad lines, test lines against code lines, CI minutes, landing time.
 - Code grader: read `factory/agent/report_cards_code.py` and `report_cards_rubric.toml` back from `91d292562^`. Other old measure code: `report_cards_v2_measures.py` and `report_cards_v2.toml` at `933d2a565^`.
 - Results outside git (for example one JSON line a night under `~/.cache/hart`) with a second copy. No tracked file, no PR.
+- The owner decided on 2026-12-26 (D1226-bd60) that Shipping and merging, Subagents and Reusable seams do not come back; their source is gone.
 - W8b: the report card tile, strip and views read the nightly results; `factory/status/cards_frozen.py` is replaced by that reader (used by `factory/status/build.py` and `summary.py`).
 - W8c: rewrite [report-cards](../report-cards.md) short. ax-card-rebuild is replaced by this; archive ax-friction, report-card-ratchet and kpi-v2 (all done).
 
@@ -438,13 +445,29 @@ Why: no ETA has been posted since 2026-12-23, an ETA is a guess typed once, a sw
 - W9a: one line per pool (Mac, Windows, API, Codex, Grok, cloud): free, busy or blocked and why, and the age of the reading. It replaces `make usage`, `make budget-forecast` and the orient budget line; the portal's spend and pools reads the same.
 - W9b: the API 24-hour hold becomes last reading minus launcher spend, with a reminder to the owner when the reading is old. The daily budget and cap stay. Fix the Grok meter's cron. Add a Codex launch path. Cloud stays by hand.
 
+### W10a to W10e: the closing wave
+
+Ordered by the owner on 2026-12-26.
+
+- W10a, read-only, one report per section: `.claude/hooks/`; `factory/agent/` in three parts (sessions and decisions, jobs and projects, capacity and money); `factory/audit/`; `factory/ci/` with `check.sh`; `factory/pipeline/`; `factory/repo/`; `factory/status/`; the `ship` files with `factory/mk/`. It looks for code nothing runs, the same thing done twice, and a longer way where a short one exists. Each finding names the file, the line, what uses it, the lines it saves and what could break.
+- W10b, read-only, after W10a: which helpers and methods the sections can share, and where a shared one exists that a section does not use. A shared helper is proposed only when at least two callers get simpler by it.
+- W10c: each finding goes through `finding-verifier` first. One PR per section, no change of behavior, the MUST STAY lists hold, and a test leaves only with its code. A guard, hook or landing file takes a high review. The ids are W10c-1 and on, set when the findings are in.
+- W10d: after W4d. Timed or repeated upkeep that still runs elsewhere (session start, `make` targets, the landing sweep) moves into the named jobs where that is safe. What must happen at its own moment stays, with the reason.
+- W10e: the list under [Close-out](#close-out).
+
 ## After rerail
 
 The Transportation page becomes the front of the `/sessions` app and the VPN invite front end. It is a site job of its own, not factory work; the Dispatcher queues it. A new look goes to the owner first.
 
 ## Close-out
 
-- Delete the rerail monitor page and its refresh. It is a private page the owner reads during rerail, and nothing of it may remain.
+- Every lane row is Done or has a named new home, and every PR and branch of rerail is merged or closed.
+- Every known limit written in a rerail PR is listed once, as accepted or as work with an owner.
+- No worktree, bundle, scratch file or temporary job of rerail is left. A worktree that holds unsaved work is looked at first.
+- The final numbers stand beside the expected ones, with a sentence on each difference.
+- What was decided while the owner was away is listed for his review.
+- The project pages rerail replaced are archived, and this page last.
+- Once the owner says so, since he reads it: delete the rerail monitor page and its refresh. It is a private page the owner reads during rerail, and nothing of it may remain.
 
 ## Before and after
 
@@ -463,6 +486,7 @@ Code lines, test lines, PR check time and landing time, each as before and after
 | 7 Timing | not measured yet | not measured yet | not measured yet | not measured yet |
 | 8 Report cards | not measured yet | not measured yet | not measured yet | not measured yet |
 | 9 Capacity | not measured yet | not measured yet | not measured yet | not measured yet |
+| 10 Closing sweep | not measured yet | not measured yet | not measured yet | not measured yet |
 
 ### Expected at the end
 
@@ -477,10 +501,11 @@ Estimates of 2026-12-26 by the lead, by the same counting rule, from the checks 
 | 5 Sessions and decisions | 41,200 | 53,900 | W5a removes about 550 and 340 |
 | 6 Rules and text | 40,900 | 53,500 | The merge driver and a smaller rulings check |
 | 7 Timing | 40,700 | 53,300 | The per-test log and its reader |
-| 8 Report cards | 41,100 | 53,600 | The nightly scorer comes back small: a guess, nothing is designed yet |
-| 9 Capacity | 41,200 | 53,600 | W9a removes about 90; W9b adds a little: a guess |
+| 8 Report cards | 41,700 | 53,600 | The nightly scorer, about 1,000 to 1,400 code lines in two parts, less what the reader replaces |
+| 9 Capacity | 41,800 | 53,700 | Built: W9a, +10 and +82. W9b adds a little: a guess |
+| 10 Closing sweep | no figure yet | no figure yet | Set when W10a and W10b have reported |
 
-So rerail ends at about 41,000 code lines and 54,000 test lines, 11% and 10% under the start. A follow-up in `factory/status` after W3b could take another 1,000 code lines. Not counted: `www/`, workflows, skills and wiki text. The lanes were planned to make what stays reliable, not to reach a size.
+So rerail stands at about 42,000 code lines and 54,000 test lines after wave 9, 9% and 10% under the start, before the closing sweep. A follow-up in `factory/status` after W3b could take another 1,000 code lines; it belongs to W10c. Not counted: `www/`, workflows, skills and wiki text. The lanes were planned to make what stays reliable, not to reach a size.
 
 ## Not verified
 
