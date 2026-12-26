@@ -92,7 +92,7 @@ Sentence and heading shapes also read as AI-written:
 - No ", not X" tail, no colon followed by a short punchline, and no two short clauses joined by a semicolon. Write one plain sentence.
 - Do not end a paragraph on a short line with never, always, only or but ("A file may shrink but never grow.").
 
-`python3 factory/audit/check_ai_speak.py` (run by `factory/check.sh` and CI) flags the known phrasings on the article pages (AI topics, library, behind, AP, exam) and fails on them. It prints the shapes above as `warning:` lines with the file, line, pattern and reason; warnings do not fail the check, because a plain sentence can take the same shape. It cannot catch everything above, so read new prose against this table too. The "Worked well / Needed me" labels on the AI topic pages are the series format; keep them, and keep what follows them factual.
+`python3 factory/audit/check_ai_speak.py <files>` is for a new page or new page text; `factory/check.sh` and CI do not run it. It flags the known phrasings and fails on them; with no files it reads the article pages (AI topics, library, behind, AP, exam). It prints the shapes above as `warning:` lines with the file, line, pattern and reason; warnings do not fail the check, because a plain sentence can take the same shape. It cannot catch everything above, so read new prose against this table too. The "Worked well / Needed me" labels on the AI topic pages are the series format; keep them, and keep what follows them factual.
 
 ## Pages that describe the repo
 

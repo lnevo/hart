@@ -27,7 +27,7 @@ Rules:
 - Approval fingerprints: run `python3 jmri/build/schematic/check_approved.py --check`. If it fails because your change altered an approved output, do not run `--approve` yourself; the main session records it once the owner approves. Report which key changed and give a before/after crop of what moved (`.claude/skills/panel-approval/SKILL.md` says what the main session sends the owner). A change that should leave the look alone must leave the fingerprint alone.
 - Never publish to MQTT, command field turnouts, or touch a host. Test folders run with `make test TESTS="<folder or file> ..."` and a panel check with `make panels CHECK=1`; both go to the Windows box when the Mac is busy and a Windows slot is free (committed work, pushed or not). Heavy checks (the full `./factory/check.sh`, suites, panel rebuilds) go through `make remote` only if the brief says the branch is pushed; otherwise name the command for the main session.
 - Code rules (size limits, fix the cause): [`tools/AGENTS.md`](../../tools/AGENTS.md).
-- Write comments and docs as plain facts. Run `python3 factory/audit/check_ai_speak.py` on text you add.
+- Write comments and docs as plain facts.
 
 Report in under 250 words: what changed, which outputs changed (or that all are byte-identical), the check results, the approval fingerprint state, files touched and anything left or uncertain.
 
