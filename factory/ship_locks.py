@@ -34,7 +34,12 @@ TOOL_OUTPUT = frozenset({".cache", ".claude/logs"})
 REGENERABLE_CSV = Path(__file__).parent / "agent" / "regenerable_outputs.csv"
 # why: make ready's BODY_FILE, left untracked at the top of a lane's worktree; copied with the progress notes
 LEFTOVER = re.compile(r"\?\? (pr-body[^/\"]*\.md)")
-REFLOG = re.compile(rb"[0-9a-f]{40,64} [0-9a-f]{40,64} [^\n]*> (\d{1,12}) [+-]\d{4}(?:\t[^\n]*)?\n")
+# why: the date is the one behind the address, never one from the message
+REFLOG = re.compile(
+    rb"(?:[0-9a-f]{40} [0-9a-f]{40}|[0-9a-f]{64} [0-9a-f]{64}) [^<>\n]*<[^<>\n]*> (\d{1,12}) [+-]\d{4}(?:\t[^\n]*)?\n"
+)
+# why: git's own reflogs in a worktree's git folder, or in a submodule's inside it
+GIT_LOG = re.compile(r"(?:modules/.+/)?logs/(?:HEAD|refs/.+)")
 LOCK_PID = re.compile(r"\bpid (\d{1,9})\b")
 LOCK_START = re.compile(r"\bstart (\w{3} \w{3} +\d{1,2} \d{2}:\d{2}:\d{2} \d{4})\b")
 STAMP = "%a %b %d %H:%M:%S %Y"
@@ -187,7 +192,8 @@ def changes(path: Path, deadline: float = math.inf) -> list[str]:
 def changed_at(file: str, gitdir: Path) -> float:
     """A file's change time; git gc rewrites every reflog, so one counts by its lines, or when in doubt by its file."""
     info = os.lstat(file)
-    if stat.S_ISREG(info.st_mode) and gitdir in Path(file).parents and "logs" in Path(file).relative_to(gitdir).parts:
+    inside = Path(file).relative_to(gitdir).as_posix() if gitdir in Path(file).parents else ""
+    if stat.S_ISREG(info.st_mode) and GIT_LOG.fullmatch(inside):
         with contextlib.suppress(OSError):
             rows = [REFLOG.fullmatch(line) for line in Path(file).read_bytes().splitlines(keepends=True)]
             if rows and all(rows):

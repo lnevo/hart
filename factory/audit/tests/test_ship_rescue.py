@@ -315,6 +315,44 @@ class KeepCase(HoldBase):
                 self.age(25, self.gitdir)
                 self.assertLess(LOCKS.newest(self.tree, self.gitdir, time.monotonic() + 60), time.time() - 24 * 3600)
 
+    def test_the_date_of_a_reflog_line_is_its_own_and_only_gits_own_reflogs_are_read(self) -> None:
+        self.module()
+        self.merge(25)
+        self.dirty()
+        now, old, a, b = int(time.time()) - 60, int(time.time()) - 48 * 3600, "1" * 40, "2" * 40
+        said = f"{a} {b} t <t@example.com> {now} +0000\treset: > 1000000000 +0000\n"
+        for name, text in (
+            ("a date in the message", said),
+            ("a date in the name", f"{a} {b} t <t@example.com> {old} +0000 <u@example.com> {old} +0000\n"),
+            ("a name of 41 digits", f"{a}1 {b} t <t@example.com> {old} +0000\n"),
+        ):
+            log = self.gitdir / "logs/HEAD"
+            before = log.read_bytes()
+            log.write_bytes(before + text.encode())
+            with self.subTest(name):
+                self.kept("changes: .. work.txt; it changed in the last 24 hours")
+            log.write_bytes(before)
+            self.age()
+        (sub,) = {f.parents[1] for f in self.gitdir.glob("modules/**/logs/HEAD")}
+        for file in (self.gitdir / "logs/HEAD.bak", self.gitdir / "logs/more/HEAD", sub / "logs/HEAD.bak"):
+            file.parent.mkdir(exist_ok=True)
+            file.write_bytes((self.gitdir / "logs/HEAD").read_bytes())
+            with self.subTest(file):
+                self.kept("changes: .. work.txt; it changed in the last 24 hours")
+            file.unlink()
+        for index in (self.gitdir / "index", sub / "index"):
+            os.utime(index)
+            with self.subTest(index):
+                self.kept("changes: .. work.txt; it changed in the last 24 hours")
+            self.age()
+        self.assertRegex(self.sweep(), "^moved topic whole to ")
+
+    def test_a_file_deleted_in_the_tree_is_a_change(self) -> None:
+        self.put("notes/gone.txt", "mine\n")
+        self.dirty()
+        (self.tree / "notes/gone.txt").unlink()
+        self.kept("it changed in the last 24 hours")
+
     def refuse(self) -> bytes:
         raise PermissionError(errno.EACCES, "no")
 
