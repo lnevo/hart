@@ -6,7 +6,6 @@ import os
 import re
 import subprocess
 import sys
-import tempfile
 import time
 from pathlib import Path
 
@@ -21,7 +20,6 @@ import ship_tidy  # noqa: E402
 
 RISKY_CSV = "factory/ci/risky_paths.csv"
 MAIN_REF = "refs/remotes/origin/main"
-LANDING = re.compile(r"ship(_\w+)?\.py")
 FILE_CAP = 3000
 REVIEWED = re.compile(r" {0,3}Reviewed:[ \t]*high\b.*?\b\d+[ \t]+findings?\b", re.I)
 REVIEWED_EXAMPLE = "Reviewed: high (Codex, {}), 3 findings, all fixed"
@@ -159,7 +157,11 @@ def mixed(repo: Path, number: int) -> list[str]:
     others = [p for p in nodes if p is not own and (p.get("author") or {}).get("login") not in BOTS]
     shared = sorted({oid for p in others for oid in commits(p) & commits(own)})
     onto = ["git", "merge-base", "--is-ancestor"]
-    return [o for o in shared if subprocess.run([*onto, o, MAIN_REF], cwd=repo, capture_output=True).returncode]
+    return [o for o in shared if subprocess.run([*onto, o, main_commit()], cwd=repo, capture_output=True).returncode]
+
+
+def main_commit() -> str:
+    return os.environ.get("HART_LAND_COMMIT") or MAIN_REF
 
 
 def fetch_main(repo: Path) -> None:
@@ -168,7 +170,7 @@ def fetch_main(repo: Path) -> None:
 
 def risky_prefixes(repo: Path) -> tuple[str, ...]:
     try:
-        lines = git(repo, "show", f"{MAIN_REF}:{RISKY_CSV}").splitlines()
+        lines = git(repo, "show", f"{main_commit()}:{RISKY_CSV}").splitlines()
         head, *rows = [[f.strip() for f in next(csv.reader([line], strict=True))] for line in lines]
         if bad := [n for n, r in enumerate(rows, 2) if len(r) != 2 or not all(r) or set(r[0]) & set("\"'")]:
             raise ValueError(f"line {bad[0]} needs a path without a quote mark, and a reason")
@@ -223,7 +225,7 @@ def since_review(repo: Path, pr: dict, line: str) -> str:
     if done.returncode or not full.startswith(sha):
         return f"its review line names {sha}, which is not a commit of this PR"
     merge = ["git", "merge-tree", "--write-tree", "-z", "--name-only", "--no-messages"]
-    onto = git(repo, "merge-base", MAIN_REF, head)
+    onto = git(repo, "merge-base", main_commit(), head)
     done = subprocess.run([*merge, full, onto], cwd=repo, capture_output=True, text=True)
     if done.returncode not in (0, 1):
         raise ShipError(f"{sha} cannot be compared with the head of PR #{pr['number']}: {done.stderr.strip()[-200:]}")
@@ -258,30 +260,9 @@ def print_risky(repo: Path, number: int) -> int:
     return 0
 
 
-def runs_mains_code(repo: Path) -> bool:
-    rows = [r.partition("\t") for r in paths(repo, "ls-tree", "--full-tree", f"{MAIN_REF}:factory")]
-    mains = {name: meta.split()[2] for meta, _, name in rows if LANDING.fullmatch(name)}
-    if "ship.py" not in mains:
-        raise ShipError("origin/main has no factory/ship.py: no PR merges until it has")
-    here = [str(HERE / name) for name in mains if (HERE / name).is_file()]
-    return git(repo, "hash-object", "--no-filters", "--", *here).split() == list(mains.values())
-
-
-def land_from_main(repo: Path, number: int) -> int:
-    if (HERE.parent / "main.tar").exists():
-        raise ShipError("origin/main's landing files changed during the landing: run make land again")
-    say("this checkout's landing files are not origin/main's: origin/main's land the PR")
-    with tempfile.TemporaryDirectory(prefix="hart-land-") as tmp:
-        git(repo, "archive", "-o", f"{tmp}/main.tar", MAIN_REF, "factory", "tools/hartlib")
-        run(repo, "tar", "-xf", f"{tmp}/main.tar", "-C", tmp)
-        argv = [PY, f"{tmp}/factory/ship.py", "land", "--pr", str(number)]
-        return subprocess.run(argv, cwd=repo).returncode
-
-
 def land(repo: Path, number: int) -> int:
-    fetch_main(repo)
-    if not runs_mains_code(repo):
-        return land_from_main(repo, number)
+    if not re.fullmatch(r"[0-9a-f]{40}", os.environ.get("HART_LAND_COMMIT", "")):
+        raise ShipError("a landing runs origin/main's code: start it with make land PR=N")
     pr = pr_data(repo, number)
     sha = pr.get("headRefOid", "")
     if pr.get("state") != "OPEN" or pr.get("baseRefName") != "main" or not re.fullmatch(r"[0-9a-f]{40}", sha):
@@ -460,10 +441,10 @@ def after_green(repo: Path, number: int, sha: str, branch: str = "") -> None:
 
 def land_wait(repo: Path, number: int) -> int:
     pr, code, why = await_merge(repo, number)
-    if pr.get("isCrossRepository"):  # why: a fork's branch name and Lane line name no lane here
+    if pr.get("isCrossRepository") is False:
+        job_record.from_github([pr])
+    else:  # why: a fork's branch name and Lane line name no lane here
         pr |= {"headRefName": "", "body": ""}
-    else:
-        job_record.from_github([pr] if pr else [])
     if code:
         return finish(number, code, why)
     sha = (pr.get("mergeCommit") or {}).get("oid", "")
