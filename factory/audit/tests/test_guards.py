@@ -139,6 +139,29 @@ class MainGuard(unittest.TestCase):
             subprocess.run(["git", "init", "-q", "-b", "main", other], check=True)
             self.assertEqual(code(f"git -C {other} push origin main", tree), 0)
             self.assertEqual(code(f"cd {other} && git commit -m x", tree), 0)
+        new, push, y = "switch -c z", "git push origin HEAD", self.repo
+        for want, command in (
+            (2, f"git -C {y} {new} && {push}"),
+            (2, f"git -C {y} checkout -b z; {push}"),
+            (2, f"(cd {y} && git {new}) && {push}"),
+            (2, f"git --git-dir={y}/.git {new} && {push}"),
+            (2, f"GIT_DIR={y}/.git git {new} && {push}"),
+            (2, f'git -C "$OTHER" {new} && {push}'),
+            (2, f"uv run git {new} && {push}"),
+            (2, f"env -C {y} sudo poetry run git {new} && {push}"),
+            (2, f"bash -c 'v=$(uv --cache-dir c run git {new})' && {push}"),
+            (2, f"pdm run bash -c 'git {new}' && {push}"),
+            (2, f"env -C {y} uv --cache-dir c run git {new} && {push}"),
+            (2, f"uv --cache-dir c run cd {y} && {push}"),
+            (2, f"pushd {y} && git {new} && pushd {tree} && popd | cat && {push}"),
+            (2, f"git {new} && pushd sub && popd && {push}"),
+            (0, f"git -C {tree}/sub {new} && {push}"),
+            (0, f"cd sub && git {new} && cd .. && {push}"),
+            (0, f"(git {new}) && {push}"),
+            (0, f'cd "$(git rev-parse --show-toplevel)" && git {new} && {push}'),
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(code(command, tree), want)
 
     def test_a_field_command_publish_is_blocked(self) -> None:
         code, out = in_process(PUBLISH_CMD, self.repo)
