@@ -406,10 +406,14 @@ def hold_site(sha: str, why: str) -> str:
 
 def leave_site(repo: Path, number: int, sha: str) -> None:
     try:
-        if on_site(pr_files(repo, number)):
-            note(number, hold_site(sha, "main's run did not end green"))
+        why = "main's run did not end green" if on_site(pr_files(repo, number)) else ""
     except (ShipError, OSError):
-        note(number, hold_site(sha, "the PR's changed files could not be read"))
+        why = "the PR's changed files could not be read"
+    try:
+        if why:
+            note(number, hold_site(sha, why))
+    except OSError as exc:
+        note(number, f"site deploy: not kept for the next merge ({exc}); deploy www/ by hand if it changed")
 
 
 def site_behind(main: Path, sha: str) -> bool:
@@ -458,7 +462,7 @@ def deploy_site(main: Path, number: int, sha: str, files: list[str] | None) -> s
 
 def armed_head(number: int) -> str:
     try:
-        return (land_dir() / f"{number}.armed").read_text(encoding="utf-8").strip()
+        return (land_dir() / f"{number}.armed").read_text(encoding="utf-8").strip() or "unknown (empty)"
     except FileNotFoundError:
         return ""
     except (OSError, ValueError) as exc:

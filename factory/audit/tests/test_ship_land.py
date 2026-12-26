@@ -660,6 +660,12 @@ class LandCase(unittest.TestCase):
                 self.assertEqual(f"site deploy: deployed {sha[:12]}" in self.wait(0), held)
                 self.assertFalse(pending.exists())
 
+    def test_a_mark_that_cannot_be_written_does_not_stop_the_wait(self) -> None:
+        sha = self.land_a_change()
+        self.set(run_list=[{**RED[0], "headSha": sha}], api_repos=[raw("www/x.html")])
+        (self.root / "deploy").write_text("a file, no folder")
+        self.assertIn("site deploy: not kept for the next merge", self.wait(4))
+
     def test_a_site_change_whose_merge_no_wait_saw_goes_out_with_the_next_green_merge(self) -> None:
         for name, unseen, deployed in (("a.txt", "a.txt", False), ("b.txt", "www/x.html", True), ("c.txt", "a.txt", False)):  # fmt: skip
             with self.subTest(unseen=unseen):
