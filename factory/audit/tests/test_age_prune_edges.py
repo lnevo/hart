@@ -136,23 +136,16 @@ class Edges(unittest.TestCase):
             self.assertIn("lost.md", [p.name for p in (self.main / ".claude/progress").iterdir()])
             self.assertTrue(any(line.startswith("old loose notes: left alone: ") for line in lines), lines)
 
-    def test_a_note_changed_between_the_link_and_the_unlink_is_kept(self) -> None:
-        day, real = self.archive / "day", os.link
-        for how in ("replace", "edit"):
-            note = self.note(f"{how}.md", text="old")
+    def test_a_note_replaced_just_before_the_rename_has_its_text_in_the_archive(self) -> None:
+        note, day, real = self.note("n.md", text="old"), self.archive / "day", os.rename
 
-            def change(src: Path, dst: Path, how: str = how, note: Path = note, **kw: bool) -> None:
-                real(src, dst, **kw)
-                if how == "replace":
-                    self.write(note.with_name("new.tmp"), T.NOW, "new")
-                    os.replace(note.with_name("new.tmp"), note)
-                else:
-                    self.write(note, T.NOW, "new")
+        def replace(src: Path, dst: Path) -> None:
+            self.write(note, T.OLD, "new")
+            real(src, dst)
 
-            with mock.patch.object(age_prune.os, "link", change):
-                self.assertFalse(age_prune.move_note(note, day, T.EDGE))
-            self.assertEqual(note.read_text(), "new")
-        self.assertEqual(list(day.iterdir()), [])
+        with mock.patch.object(age_prune.os, "rename", replace):
+            self.assertTrue(age_prune.move_note(note, day, T.EDGE))
+        self.assertEqual(((day / "n.md").read_text(), note.exists()), ("new", False))
 
     def test_a_short_name_keeps_a_note_that_holds_it_as_a_whole_word_and_a_longer_name_anywhere(self) -> None:
         names = ("abc-1.md", "a-xy.md", "xy.md", "abcd.md", "xyz.md", "plain.md", "my-longname-x.md")
@@ -163,6 +156,11 @@ class Edges(unittest.TestCase):
         self.prune()
         left = sorted(p.name for p in (self.main / ".claude/progress").iterdir() if p.is_file())
         self.assertEqual(left, ["a-xy.md", "abc-1.md", "my-longname-x.md", "xy.md"])
+
+    def test_a_name_matches_a_note_in_any_letter_case(self) -> None:
+        self.assertTrue(age_prune.holds("Lane-WT-One.md", "wt-one"))
+        self.assertTrue(age_prune.holds("a-xy.md", "XY"))
+        self.assertFalse(age_prune.holds("a-xyz.md", "XY"))
 
     def test_a_branch_tail_alone_keeps_a_note(self) -> None:
         self.note("lane-wt-two.md")
@@ -234,7 +232,7 @@ class Edges(unittest.TestCase):
     def test_a_failure_in_the_notes_leaves_the_other_prunes(self) -> None:
         self.note("old.md")
         self.pair(1)
-        with mock.patch.object(age_prune.os, "link", side_effect=PermissionError("no")):
+        with mock.patch.object(age_prune.os, "rename", side_effect=PermissionError("no")):
             ok, lines = self.prune()
         self.assertFalse(ok)
         self.assertIn("old loose notes: kept .claude/progress/old.md: no", lines)
@@ -328,19 +326,19 @@ class Edges(unittest.TestCase):
         self.note("b.md")
         self.kept("a-job")
         self.kept("b-job")
-        real_link, real_rmtree = os.link, age_prune.shutil.rmtree
+        real_rename, real_rmtree = os.rename, age_prune.shutil.rmtree
 
-        def link(src: Path, dst: Path, **kw: bool) -> None:
+        def rename(src: Path, dst: Path) -> None:
             if Path(src).name == "a.md":
                 raise RecursionError("deep")
-            real_link(src, dst, **kw)
+            real_rename(src, dst)
 
         def rmtree(path: Path) -> None:
             if Path(path).name == "a-job":
                 raise RecursionError("deep")
             real_rmtree(path)
 
-        with mock.patch.object(age_prune.os, "link", link), mock.patch.object(age_prune.shutil, "rmtree", rmtree):
+        with mock.patch.object(age_prune.os, "rename", rename), mock.patch.object(age_prune.shutil, "rmtree", rmtree):
             ok, lines = self.prune()
         self.assertFalse(ok)
         self.assertIn("old loose notes: kept .claude/progress/a.md: deep", lines)

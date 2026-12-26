@@ -50,7 +50,8 @@ def cleared_from(session: str, base: Path | None = None) -> str:
         for rec in head_records(path):
             if rec.get("type") != "derived-from" or rec.get("sessionId") != session:
                 continue
-            for src in rec.get("sessions") or ():
+            srcs = rec.get("sessions")
+            for src in srcs if isinstance(srcs, list) else ():
                 sid = src.get("id") if isinstance(src, dict) and src.get("via") == "clear" else None
                 if isinstance(sid, str) and SESSION_ID.match(sid):
                     return sid
@@ -86,8 +87,12 @@ def running_sessions(folder: Path | None = None, strict: bool = False) -> dict[s
     folder = folder or sessions_dir()
     if not folder.is_dir():
         return None
+    try:
+        listing = [f for f in folder.iterdir() if f.name.endswith(".json")]
+    except OSError:
+        return None if strict else {}
     found = {}
-    for f in folder.glob("*.json"):
+    for f in listing:
         try:
             data = json.loads(f.read_text(encoding="utf-8"))
             pid, name, sid = int(data["pid"]), str(data.get("name") or ""), str(data.get("sessionId") or "")

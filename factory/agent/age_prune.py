@@ -116,6 +116,7 @@ def in_use(main: Path) -> Callable[[Path], bool]:
 
 
 def holds(text: str, name: str) -> bool:
+    text, name = text.casefold(), name.casefold()
     if len(name) >= 4:
         return name in text
     return re.search(rf"(?<![A-Za-z0-9]){re.escape(name)}(?![A-Za-z0-9])", text) is not None
@@ -127,18 +128,11 @@ def move_note(note: Path, day: Path, cutoff: float) -> bool:
     day.mkdir(parents=True, exist_ok=True)
     if day.is_symlink() or day.parent.is_symlink():
         raise OSError(f"{day.name} is a link")
-    seen = note.lstat()
     for tail in ("", *(f"-{n}" for n in range(1, 100))):
         kept = day / f"{note.stem}{tail}{note.suffix}"
-        try:
-            os.link(note, kept, follow_symlinks=False)
-        except FileExistsError:  # why: link never replaces a file: a name taken is skipped for the next free one
-            continue
-        if note.lstat().st_mtime_ns != seen.st_mtime_ns or not os.path.samestat(note.lstat(), kept.lstat()):
-            kept.unlink()
-            return False
-        note.unlink()
-        return True
+        if not os.path.lexists(kept):
+            os.rename(note, kept)
+            return True
     raise OSError(f"no free name for {note.name} in {day.name}")
 
 
