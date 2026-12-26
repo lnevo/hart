@@ -197,6 +197,7 @@ UNCLEAR_CALLS = (
 HIDDEN_FIRST_WORD = (
     'from factory.agent.pr_owner import run_cmd\nc = "make"\nrun_cmd([c, "land", "PR=5"])',
     'from ship_base import run\nc = "gh"\nrun(argv=(c, "pr", "merge", "5"))',
+    'from ship_base import run\nc = "make"\nrun([c, "la" + "nd", "PR=5"])',
 )
 PYTHON_LANDS = (
     python("from subprocess import run as r\nr(['gh', 'pr', 'merge', '5'])"),
@@ -286,6 +287,12 @@ class ReadsTheCommand(unittest.TestCase):
     def test_a_list_that_hides_its_first_word_and_shows_a_landing_is_refused(self) -> None:
         for code in HIDDEN_FIRST_WORD:
             self.assert_lands(python(code), f"python3 -c {subagent_land.shlex.quote(code)}")
+
+    def test_a_variable_that_is_only_called_land_passes_in_such_a_list(self) -> None:
+        code = "from factory.agent.pr_owner import land_dir\nland = land_dir()\nprint([land, land.exists()])"
+        for command in (python(code), f"python3 -c {subagent_land.shlex.quote(code)}"):
+            with self.subTest(command):
+                self.assertFalse(self.verdict(command))
 
     def test_a_subcommand_xargs_puts_in_a_placeholder_is_refused(self) -> None:
         self.assert_lands(*PLACEHOLDERS)
