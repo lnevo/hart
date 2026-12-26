@@ -66,7 +66,6 @@ class Selects(unittest.TestCase):
             ("www/library/repository-guide.html", f"{GUARDS}/test_golden_renames.py"),
             ("wiki/projects/remote-dispatch.md", f"{GUARDS}/test_status_close_rules.py"),
             ("docs/wiring/lcos/nodes/node-1.md", f"{GUARDS}/test_build_lcos_node_pages.py"),
-            ("wiki/projects/timings.md", f"{PORTAL}/test_timing_cuts.py"),
         ):
             with self.subTest(path=path):
                 self.assertRuns(path, (test,))
