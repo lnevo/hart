@@ -2,7 +2,7 @@
 """Stop the shell commands that act on the layout, its hosts, GitHub's main branch or private data, in every session.
 
 Blocks a push to main, any force-push from this repo, a push of every branch, an admin merge (RULES: an id and a Do
-instead line each), killall or `pkill -f` on a name shared with other worktrees (R14), `git add` of everything (R19),
+instead line each), killall or `pkill -f` on a name shared with other worktrees, `git add` of everything,
 a track/cmd publish, a JMRI JSON layout command outside the agent Yardmaster's session (R74) and a command that sends a secret file's name off the Mac (private_paths.py, R4). Submodules keep their own rules.
 It also blocks a commit, tag, PR, issue, comment, review or release whose text or body file holds the railroad's private
 name (checked by fingerprint, never spelled out); if that check cannot load, publishing is blocked. A running PanelPro
@@ -156,7 +156,7 @@ RULES = {
         "the same commands one level deep, one per line",
     ),
     "guard-error": Rule("The guard failed on this line.", "report the command and this message to the main session"),
-    # why: R14 keeps this hook as its enforcer; check_rulings refuses a move to judgment without a withdrawal
+    # why: the rule is written in wiki/AGENTS_GIT.md, and this guard holds it
     "kill-shared-name": Rule(
         "A name pattern also stops the same script run by other sessions and worktrees.",
         "kill <PID> (pgrep -fl <your worktree path> lists yours)",
@@ -166,7 +166,7 @@ RULES = {
         "ask the owner to run `! make mac-launch` (DRY=1 for the checks alone)",
     ),
     "stage-everything": Rule(
-        "Staging everything can take in another session's files, .env.local or credentials (R19).",
+        "Staging everything can take in another session's files, .env.local or credentials.",
         "stage files by name: git add <file> <file>, or make ready (it stages by name)",
     ),
     "main-checkout": Rule(

@@ -26,6 +26,7 @@ import re
 import statistics
 import subprocess
 import sys
+from collections import Counter
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
@@ -57,7 +58,7 @@ def read_weights(path: Path) -> dict[str, float]:
         if not line or line.startswith("#"):
             continue
         name, sep, seconds = line.rpartition("\t")
-        if not sep or not name or not re.fullmatch(r"[0-9]+(\.[0-9]+)?", seconds):
+        if not sep or not name or "\t" in name or not re.fullmatch(r"[0-9]+(\.[0-9]+)?", seconds):
             raise ShardError(f"{path}: {line!r} is not '<job name>\\t<seconds>'")
         if name in out:
             raise ShardError(f"{path}: {name!r} is listed twice")
@@ -174,7 +175,8 @@ def newest_weights() -> str:
         times = shard_times(run)
         if times:
             used.append(run)
-            for name, seconds in (kv for shard in times for kv in shard.items()):
+            ran = Counter(name for shard in times for name in shard)
+            for name, seconds in (kv for shard in times for kv in shard.items() if ran[kv[0]] == 1):
                 seen.setdefault(name, []).append(seconds)
         if len(used) == 3:
             break
@@ -185,7 +187,10 @@ def newest_weights() -> str:
         f"{LISTED_SECONDS} s or more (others count 1). <job name><TAB><seconds>\n"
     )
     rows = sorted((name, round(statistics.median(got))) for name, got in seen.items() if len(got) == 3)
-    return head + "".join(f"{name}\t{s}\n" for name, s in rows if s >= LISTED_SECONDS)
+    listed = "".join(f"{name}\t{s}\n" for name, s in rows if s >= LISTED_SECONDS)
+    if not listed:
+        raise ShardError(f"no job of {LISTED_SECONDS} s or more in the three runs: {WEIGHTS.name} is unchanged")
+    return head + listed
 
 
 def stale_line(run: str) -> str:
