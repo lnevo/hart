@@ -16,6 +16,7 @@ import sys
 import tempfile
 import unittest
 import unittest.mock
+from contextlib import nullcontext
 from pathlib import Path
 
 sys.path[:0] = [
@@ -24,7 +25,8 @@ sys.path[:0] = [
 from hartlib import root  # noqa: E402
 
 with unittest.mock.patch.object(sys, "path", list(sys.path)):
-    root.use("tools/hosts/tests")
+    root.use("tools/hosts/tests", "factory/agent")
+    from scratch_tree import scratch_tree
     from stage_harness import read_stamp, stage_env, tree
 
 ROOT = root.REPO_ROOT
@@ -83,6 +85,7 @@ class RedeployHead(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.tmp = Path(tempfile.mkdtemp())
+        cls.addClassCleanup(cls.clean)
         cls.head = git("rev-parse", "HEAD").stdout.strip()
         env = stage_env(cls.tmp)
         cls.network_log = cls.tmp / "network.log"
@@ -91,11 +94,8 @@ class RedeployHead(unittest.TestCase):
         cls.tmpdir = own_tmpdir(redeploy_env, cls.tmp)
         cls.done = run(redeploy_env, "HEAD", "--allow-unmerged", "--stage-only", str(cls.tmp / "redeploy"))
         # The normal stage of HEAD: this checkout if it is clean, else a clean copy of HEAD.
-        src = ROOT
-        normal_env = env
+        normal_env, copy = env, nullcontext(ROOT)
         if git("status", "--porcelain").stdout.strip():
-            src = cls.tmp / "head"
-            git("worktree", "add", "-q", "--detach", str(src), "HEAD")
             # The copy has no submodule checked out: hand it this checkout's plugin, as redeploy_commit.sh does.
             plugin = Path(env.get("SCHEMATIC_PLUGIN") or ROOT / "external/model-railroad-skills/plugins/schematic-maps")
             if not (plugin / "schematic" / "slots.py").is_file():
@@ -104,7 +104,8 @@ class RedeployHead(unittest.TestCase):
                     "git submodule update --init external/model-railroad-skills"
                 )
             normal_env = dict(env, SCHEMATIC_PLUGIN=str(plugin))
-        try:
+            copy = scratch_tree(ROOT, "hart-stage-test-", "HEAD")
+        with copy as src:
             cls.normal = subprocess.run(
                 ["bash", str(src / SYNC_REL), "--stage-only", str(cls.tmp / "normal")],
                 cwd=src,
@@ -113,13 +114,10 @@ class RedeployHead(unittest.TestCase):
                 text=True,
                 timeout=600,
             )
-        finally:
-            if src != ROOT:
-                git("worktree", "remove", "--force", str(src), check=False)
 
     @classmethod
-    def tearDownClass(cls) -> None:
-        for line in redeploy_trees(cls.tmpdir):  # a run killed before its trap: unregister what it left
+    def clean(cls) -> None:
+        for line in redeploy_trees(cls.tmp / "tmpdir"):  # a run killed before its trap: unregister what it left
             git("worktree", "remove", "--force", line[len("worktree ") :], check=False)
         shutil.rmtree(cls.tmp, ignore_errors=True)
         git("worktree", "prune", check=False)
