@@ -31,7 +31,7 @@ CLEARS = (
     "python3 factory/agent/clear_self.py start --handover h --tasks closed",
     "nohup hart-python factory/agent/clear_self.py wait --pid 1 --session s &",
     "python3 /Users/someone/hart/factory/agent/clear_session.py clear --name hart-1",
-    "hart-python factory/agent/land.py 2992",  # why: the repo's interpreter wrapper runs a blocked script too
+    "hart-python factory/ship.py land --pr 2992",  # why: the repo's interpreter wrapper runs a blocked script too
 )
 
 

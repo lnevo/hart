@@ -50,19 +50,6 @@ class WarmGolden(unittest.TestCase):
         self.assertEqual(["golden warm: started for origin/main"], lines)
         self.assertEqual([[sys.executable, str(script), "start"]], self.calls)
 
-    def test_the_land_job_starts_it_at_the_merge_after_the_fast_forward(self) -> None:
-        self.script()
-        lines = HK.at_merge(self.tree, self.run_fake(out="golden warm: started"))
-        self.assertIn("golden warm: started", lines)
-        self.assertLess(
-            lines.index("main checkout: fast-forwarded 2 commit(s) to origin/main"), lines.index("golden warm: started")
-        )
-
-    def test_after_main_s_run_the_land_job_does_not_warm_again(self) -> None:
-        script = self.script()
-        HK.after_land(self.tree, self.run_fake(), lock=self.base / "lock")
-        self.assertNotIn([sys.executable, str(script), "start"], self.calls)
-
     def test_a_checkout_without_the_script_starts_nothing_and_says_nothing(self) -> None:
         self.assertEqual([], HK.warm_golden(self.tree, self.run_fake()))
         self.assertEqual([], self.calls)

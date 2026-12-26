@@ -1,4 +1,4 @@
-# why: make ready2's plan checks on the Mac: the jobs that read the owner's plan file, which GitHub does not have
+# why: make ready's plan checks on the Mac: the jobs that read the owner's plan file, which GitHub does not have
 
 from __future__ import annotations
 

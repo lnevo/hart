@@ -1,7 +1,7 @@
 export const meta = {
   name: 'lane',
   description: 'Run lanes: build in a worktree, review by risk, verify each finding, fix on the same PR; returns the PRs to land. Also the way to review, verify and fix any open PR, project or not',
-  whenToUse: 'Lanes of a wiki/projects page, or any open PR to review, verify and fix (a one-off PR: no project, lanes [{id: U-<pr>, pr, head, files, brief, agentType}]). Each lane has a written brief; the lead runs make highball on each PR returned ready. A lane with pr is reviewed as it stands; with apply: true its brief is work to do on that PR, applied with any verified findings, and the lane is ready only if the head moved. With checkOnly: true the brief is a review or check: no apply round when no finding is verified, and the lane is ready as "reviewed, no change needed". A pr lane whose branch (headRefName, or the lane\'s branch field) is not agent/claude/* is review only: findings come back, nothing is applied',
+  whenToUse: 'Lanes of a wiki/projects page, or any open PR to review, verify and fix (a one-off PR: no project, lanes [{id: U-<pr>, pr, head, files, brief, agentType}]). Each lane has a written brief; the lead runs make land on each PR returned ready. A lane with pr is reviewed as it stands; with apply: true its brief is work to do on that PR, applied with any verified findings, and the lane is ready only if the head moved. With checkOnly: true the brief is a review or check: no apply round when no finding is verified, and the lane is ready as "reviewed, no change needed". A pr lane whose branch (headRefName, or the lane\'s branch field) is not agent/claude/* is review only: findings come back, nothing is applied',
   phases: [
     { title: 'Build', detail: 'the named agent ships a PR with make ready' },
     { title: 'Review', detail: 'correctness review; depth set by the paths the PR touches and the lane\'s review field' },
@@ -33,7 +33,7 @@ export const meta = {
 // stopped "head did not move". A checkOnly lane is a plain review whose fix round runs only on verified findings (and
 // must move the head, as any fix round); with none it is ready, unchanged, and says "Reviewed, no change needed".
 // checkOnly wins over apply: true. The field is explicit: a brief's prose never makes a lane checkOnly. Ready here is
-// the lane's verdict; GitHub's check on the head still gates make highball.
+// the lane's verdict; GitHub's check on the head still gates make land.
 // The fix route (lane X2): make sync-main PR=N and make ready PR=N work only on agent/claude/* branches. On #2948
 // (branch agent/cloud/*) the apply agent merged by hand, could not push, and the lane ended not ready. Before a fix or
 // apply round on a `pr` lane the workflow takes the PR's branch from the lane's `branch` field, the review's result or
@@ -46,8 +46,8 @@ export const meta = {
 // A lane given only `pr` has no title: prompts use laneTitle (title, what or the brief's first sentence), and the fix
 // round passes MSG= and no TITLE= (make ready PR=N keeps the PR's title; TITLE= there is only the commit message).
 // Every editing agent gets isolation: 'worktree' here: a workflow agent does not take it from its agent definition.
-// Landing stays with the lead (R81): the main guard refuses make highball, make land, land.py and gh pr merge to every subagent,
-// named or unnamed (rule subagent-land), and the subagent guard refuses make highball and make land to named agents (make-target).
+// Landing stays with the lead (R81): the main guard refuses make land and gh pr merge to every subagent,
+// named or unnamed (rule subagent-land), and the subagent guard refuses make land to named agents (make-target).
 // Review-round limit (lane L8 of wiki/projects/factory-features.md): a review/fix loop on one PR ran 4+ rounds, each
 // finding new issues. `rounds` on a lane is the review rounds the PR already had (the lead counts one per lane run
 // that fixed, as the lane's earlier results show). This run's review is round rounds+1 and its second review is
@@ -140,7 +140,7 @@ const VERDICT = {
 
 // Lane ETAs (lane P-L42): each agent posts its lane's ETA as minutes from now (make note ETA=+Nm resolves
 // them; a workflow script has no clock). Why these numbers: a build plus one review round took about 35 minutes in
-// the process-reset lanes, and GitHub's `check` about 15 more before make highball can merge.
+// the process-reset lanes, and GitHub's `check` about 15 more before make land can merge.
 const REVIEW_ROUND_MIN = 35
 const CHECK_MIN = 15
 
@@ -204,7 +204,7 @@ const RULES = (l) => {
 // whose isolation guard refuses commands in any other folder, and make wt there takes the agent/claude/<topic> branch
 // make ready renames to (lane P-L49). An agent can still start in the main checkout, so the prompt names both cases.
 // A fix agent ships with make ready PR=N, which keeps the branch and pushes to the PR's head (factory/ship.py
-// ready2), so its prompt passes the PR and says that instead of the rename.
+// ready), so its prompt passes the PR and says that instead of the rename.
 const SHIP_BRANCH = (topic, pr) => pr
   ? `make ready PR=${pr} keeps your branch as it is and pushes to PR #${pr}'s head branch; add no TOPIC=, BRANCH= or ETA=.`
   : `make ready renames the worktree-wf_ branch to agent/claude/<your worktree folder>.`
@@ -226,7 +226,7 @@ ${RULES(l)}
 - Return pr, head (the full 40-character headRefOid), every changed path (gh pr diff <pr> --name-only), a short summary, and what is left or not checked.`
 
 // Review and verify agents run without a worktree, in the main checkout, which stays on main (main_guard.py, rule
-// main-checkout): a checkout there once left it on a detached HEAD and stopped make highball and a deploy.
+// main-checkout): a checkout there once left it on a detached HEAD and stopped make land and a deploy.
 const READ_PR = (pr) => `Read the PR with gh pr diff ${pr} and gh pr view ${pr}; for a whole file at the PR's head, gh api "repos/{owner}/{repo}/contents/<path>?ref=<headRefOid>" -H "Accept: application/vnd.github.raw". Never check out or switch in the main checkout (git checkout <ref>, git switch, gh pr checkout): it stays on main. To run the PR's code, make wt TOPIC=review-${pr}, then gh pr checkout ${pr} in that worktree.`
 
 // What a finding must hold (lane AX-2). Of 103 findings finding-verifier called WRONG in make triage runs from
@@ -494,7 +494,7 @@ const results = await pipeline(
 )
 const ready = results.filter((x) => x && x.ready)
 const closeHint = slug === UNOWNED ? '' : `; once the project's last lane lands and its page lists nothing left: make close-project PROJECT=${slug} in a worktree, shipped with make ready`
-if (ready.length) log(`highball:${ready.map((x) => `make highball PR=${x.pr}`).join('; ')}${closeHint}`)
+if (ready.length) log(`land:${ready.map((x) => `make land PR=${x.pr}`).join('; ')}${closeHint}`)
 const same = ready.filter((x) => x.unchanged)
 if (same.length) log(`unchanged in this run (head as given, nothing pushed): ${same.map((x) => `${x.lane} PR #${x.pr}`).join('; ')}`)
 return results

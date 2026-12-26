@@ -1,4 +1,4 @@
-# why: the names switch (plan C): make ready, wt, sync-main, wt-rm and wt-submodules run factory/ship.py; make land is retired
+# why: the names switch (plan C): make ready, wt, sync-main, wt-rm, wt-submodules, land and land-wait run factory/ship.py
 
 from __future__ import annotations
 
@@ -29,21 +29,6 @@ def main(*argv: str) -> tuple[int, str]:
         return SHIP.main(list(argv)), err.getvalue()
 
 
-class Retired(unittest.TestCase):
-    def test_each_retired_target_names_what_to_use_and_exits_2(self) -> None:
-        for target, words in (
-            ("land", "make highball PR=N"),
-            ("land-wait", "make highball-wait PR=N"),
-            ("ready-wait", "BG=1 is gone"),
-            ("dependabot-batch", "auto-merge in check.yml"),
-        ):
-            with self.subTest(target=target):
-                code, err = main("retired", target)
-                self.assertEqual(code, 2)
-                self.assertIn(f"make {target}: ", err)
-                self.assertIn(words, err)
-
-
 class Refused(unittest.TestCase):
     def test_each_old_ready_variable_gets_one_line_and_exit_2(self) -> None:
         names = ["REMOTE", "BG", "NEW_PR", "ETA", "BRANCH", "TOPIC", "ONEOFF", "BODY"]
@@ -55,6 +40,15 @@ class Refused(unittest.TestCase):
         self.assertEqual(main("refuse", "wt-rm", "FORCE_LOCK", "SAVE_PATCH")[0], 2)
         self.assertEqual(main("refuse", "wt-rm"), (0, ""))
         self.assertEqual(main("refuse", "ready"), (0, ""))
+
+
+class Subcommands(unittest.TestCase):
+    def test_wt2_still_makes_a_worktree_for_the_deploy_script_that_calls_it(self) -> None:
+        for name in ("wt", "wt2"):
+            with self.subTest(name=name), mock.patch.object(SHIP, "make_worktree", return_value="/w") as made:
+                with contextlib.redirect_stdout(io.StringIO()), mock.patch.object(SHIP.ship_rows, "wt_row"):
+                    self.assertEqual(main(name, "topic"), (0, ""))
+                made.assert_called_once_with("topic", "claude")
 
 
 class Isolation(unittest.TestCase):
@@ -84,33 +78,16 @@ class Targets(unittest.TestCase):
 
     def test_the_names_run_ship_py(self) -> None:
         for args, want in (
-            (("wt", "TOPIC=x"), "factory/ship.py wt2 'x'"),
-            (("ready", "TITLE=t"), "factory/ship.py ready2 --escaped"),
-            (("sync-main", "PR=3"), "factory/ship.py sync-main2"),
+            (("wt", "TOPIC=x"), "factory/ship.py wt 'x'"),
+            (("ready", "TITLE=t"), "factory/ship.py ready --escaped"),
+            (("sync-main", "PR=3"), "factory/ship.py sync-main "),
             (("wt-rm", "WT=x"), "factory/ship.py rm 'x'"),
             (("wt-submodules",), "factory/ship.py submodules"),
+            (("land", "PR=3"), "factory/ship.py land --pr '3'"),
+            (("land-wait", "PR=3"), "factory/ship.py land-wait --pr '3'"),
         ):
             with self.subTest(args=args):
                 self.assertIn(want, self.dry(*args))
-
-    def test_the_two_suffixed_names_stay_as_aliases(self) -> None:
-        for alias, name, args in (
-            ("wt2", "wt", ("TOPIC=x",)),
-            ("ready2", "ready", ("TITLE=t",)),
-            ("sync-main2", "sync-main", ()),
-            ("wt-rm2", "wt-rm", ("WT=x",)),
-        ):
-            with self.subTest(alias=alias):
-                self.assertEqual(self.dry(alias, *args), self.dry(name, *args))
-
-    def test_the_retired_targets_run_the_pointer(self) -> None:
-        for target in ("land", "land-wait", "ready-wait", "dependabot-batch"):
-            with self.subTest(target=target):
-                done = subprocess.run(
-                    ["make", "-s", "-C", str(ROOT), target, "PR=1"], capture_output=True, text=True, timeout=60
-                )
-                self.assertEqual(done.returncode, 2)
-                self.assertIn(f"make {target}: ", done.stderr)
 
     def test_a_gone_ready_variable_is_named_to_the_refusal(self) -> None:
         out = self.dry("ready", "TITLE=t", "BG=1", "ETA=+5m")

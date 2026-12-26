@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 import os
 import subprocess
-import sys
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass, replace
@@ -13,23 +12,14 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-sys.path[:0] = [
-    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
-][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-import hartlib.root  # noqa: E402
-
-hartlib.root.use("factory/agent")
-import land_job  # noqa: E402
-
 OWNERS_ENV = "HART_PR_OWNERS_DIR"
-LAND_ENV = "HART_LAND_LOGS"  # why: ship_merge.land_dir(): <N>.log and <N>.result of make highball, <N>.pid of land.py
+LAND_ENV = "HART_LAND_LOGS"  # why: ship_merge.land_dir(): <N>.log and <N>.result of make land
 OPEN_FILE = "open.json"
 LOG_FRESH = (
-    7200  # why: make highball-wait gives up after 1 h on the checks and 1 h on the merge, and writes the log as it goes
+    7200  # why: make land-wait gives up after 1 h on the checks and 1 h on the merge, and writes the log as it goes
 )
 STOP_GH_TIMEOUT = 5  # why: the Stop hook stays quiet rather than hold a session's stop on a slow GitHub
 STOP_BUDGET = 12.0  # why: every gh call of one Stop hook run starts within this many seconds (hook timeout 30 s)
-PS_TIMEOUT = 3
 # why: CANCELLED and STALE never pass on their own, and land_wait.py would wait on them until it stalls
 FAILING = frozenset({"FAILURE", "TIMED_OUT", "STARTUP_FAILURE", "ACTION_REQUIRED", "ERROR", "CANCELLED", "STALE"})
 Run = Callable[..., "subprocess.CompletedProcess[str]"]
@@ -113,22 +103,17 @@ def record(pr: int, branch: str, head: str, worktree: Path, env: Mapping[str, st
     except OSError as err:
         return f"PR #{pr} owner not recorded ({err}); the session-start sweep lists it once it waits"
     who = f"session {session or '(none)'}, process {pid or '(none)'}"
-    return f"PR #{pr} owner: {who}; land it with make highball PR={pr} (then make highball-wait PR={pr}) or hand it off before you stop"
+    return f"PR #{pr} owner: {who}; land it with make land PR={pr} (then make land-wait PR={pr}) or hand it off before you stop"
 
 
-def land_running(pr: int, folder: Path) -> int | None:
-    return land_job.job_pid(pr, folder, PS_TIMEOUT)
-
-
-def landing(pr: int, job: Callable[[int, Path], int | None] = land_running) -> bool:
-    # why: make highball writes <N>.log at its start, <N>.result at its end and no pid file
-    # why: the old land.py pid file still counts; job_pid checks the process is land.py, so a reused pid does not
+def landing(pr: int) -> bool:
+    # why: make land writes <N>.log at its start and <N>.result at its end
     # why: a log nobody wrote to for LOG_FRESH seconds is a killed or abandoned job, not a landing PR
-    folder = land_dir()
-    log = folder / f"{pr}.log"
-    if log.exists() and not (folder / f"{pr}.result").exists() and time.time() - log.stat().st_mtime < LOG_FRESH:
-        return True
-    return job(pr, folder) is not None
+    log = land_dir() / f"{pr}.log"
+    try:
+        return not log.with_suffix(".result").exists() and time.time() - log.stat().st_mtime < LOG_FRESH
+    except FileNotFoundError:
+        return False
 
 
 def failing(rollup: Any) -> bool:
@@ -168,7 +153,7 @@ def stop_lines(session: str, pid: int, run: Run = run_cmd, is_landing: Callable[
             drop(owner.pr)
             continue
         if state.failing:
-            continue  # why: a failing check is the session's to fix; make highball would refuse it
+            continue  # why: a failing check is the session's to fix; make land would refuse it
         save(replace(owner, reminded=now().isoformat()))
         lines.append(f"PR #{owner.pr} ({owner.branch}) is open with its checks passed or running")
     return lines
@@ -186,7 +171,7 @@ def stop_reason(payload: Mapping[str, Any], env: Mapping[str, str] = os.environ,
         "This session owns PRs that nobody is landing: "
         + "; ".join(lines)
         + ". Next step for each: "
-        + ", ".join(f"make highball PR={n}" for n in numbers)
+        + ", ".join(f"make land PR={n}" for n in numbers)
         + " once its review is done (a lane run lands after review and verify), or hand it off (tell the owner or "
         "the coordinating session which PR to land, and why not now). "
         "This is said once per PR."

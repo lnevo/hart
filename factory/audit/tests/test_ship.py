@@ -1,4 +1,4 @@
-# why: the refusals of factory/ship.py (make wt2, make ready2): git in a temporary repo, gh faked
+# why: the refusals of factory/ship.py (make wt, make ready): git in a temporary repo, gh faked
 
 from __future__ import annotations
 
@@ -73,7 +73,7 @@ class ShipCase(unittest.TestCase):
         os.chdir(cwd or self.tree)
         err = io.StringIO()
         with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
-            code = SHIP.main(["ready2", "--title", "t", "--msg", "m", *args])
+            code = SHIP.main(["ready", "--title", "t", "--msg", "m", *args])
         return code, err.getvalue()
 
     def edit(self, name: str = "a.txt", text: str = "two\n") -> None:
@@ -170,7 +170,7 @@ class ShipCase(unittest.TestCase):
         os.chdir(self.tree)
         out = io.StringIO()
         with contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(out):
-            SHIP.main(["ready2", "--title", "t", "--msg", "m", "--body-file", "b.md"])
+            SHIP.main(["ready", "--title", "t", "--msg", "m", "--body-file", "b.md"])
         self.assertIn("ruff format rewrote c.py", out.getvalue())
         self.assertEqual(git(self.tree, "show", "HEAD:c.py"), 'x = {"a": 1}')
 
@@ -190,7 +190,7 @@ class ShipCase(unittest.TestCase):
         with self.assertRaises(SHIP.ShipError):
             SHIP.gh(self.tree, "pr", "edit", "5", "--title", "x")
 
-    def test_wt2_refuses_a_subagent_worktree_and_a_bad_topic(self) -> None:
+    def test_wt_refuses_a_subagent_worktree_and_a_bad_topic(self) -> None:
         agent = self.main / ".claude/worktrees/agent-a0123456789abcdef"
         git(self.main, "worktree", "add", "-q", "-b", "agent/claude/zz", str(agent), "origin/main")
         os.chdir(agent)

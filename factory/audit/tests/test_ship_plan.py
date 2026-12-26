@@ -1,4 +1,4 @@
-# why: the plan checks of factory/ship_plan.py (make ready2); commands are faked, no plan file is read
+# why: the plan checks of factory/ship_plan.py (make ready); commands are faked, no plan file is read
 
 from __future__ import annotations
 

@@ -1,10 +1,10 @@
 # Start, ship and land a lane: worktrees, notes, make ready, make land, triage and shared-file claims.
 # The top-level Makefile includes this file and holds the shared variables (PY, sh_arg, ready_arg).
-.PHONY: wt2 ready2 wt note tab takeover close-project home-projects ask ask-context answer answer-status wt-rm wt-submodules ready sync-main claim unclaim
+.PHONY: wt note tab takeover close-project home-projects ask ask-context answer answer-status wt-rm wt-submodules ready sync-main claim unclaim
 
 wt:  ## Start a task in its own worktree with factory/ship.py: make wt TOPIC=short-topic [AGENT=claude]; prints the path; refuses inside a subagent's own worktree; PROJECT, LANE, WHAT and PATHS are ignored (the Lane line goes in BODY_FILE)
 	@$(if $(or $(value PROJECT),$(value LANE),$(value WHAT),$(value PATHS)),echo 'make wt: PROJECT LANE WHAT and PATHS are ignored; write the Lane line in BODY_FILE' >&2;)
-	@$(PY) factory/ship.py wt2 $(call sh_arg,TOPIC) --agent $(if $(value AGENT),$(call sh_arg,AGENT),claude)
+	@$(PY) factory/ship.py wt $(call sh_arg,TOPIC) --agent $(if $(value AGENT),$(call sh_arg,AGENT),claude)
 
 note:  ## Put an ETA, blocker or ruling on the status portal: make note TEXT="..." [PROJECT=<page> LANE=<id, or "P-L1 P-L2" with ETA= only: one ETA for several lanes> ETA=HH:MM|+Nm BLOCKED="waits on ..." WHAT="<the lane's one line>" CONTEXT=<0-100, the lead's own context %> PRIO=<1 = first; the desk ranks a lane for the GM page's Up next, with PROJECT= and one LANE=>]
 	@$(PY) factory/agent/lanes.py note "$$TEXT" --project "$$PROJECT" --lane "$$LANE" --eta "$$ETA" --blocker "$$BLOCKED" --what="$$WHAT" --context "$$CONTEXT" --prio "$$PRIO"  # values reach the shell through the environment, never re-parsed
@@ -55,22 +55,10 @@ wt-rm:  ## Remove one worktree with factory/ship.py: make wt-rm WT=<path or fold
 	@$(PY) factory/ship.py refuse wt-rm $(foreach v,FORCE_LOCK SAVE_PATCH,$(if $(value $(v)),$(v)))
 	@$(PY) factory/ship.py rm $(call sh_arg,WT)
 
-.PHONY: dependabot-batch
-dependabot-batch:  ## Retired: GitHub's auto-merge in check.yml merges the green Dependabot PRs; prints that and exits 2
-	@$(PY) factory/ship.py retired dependabot-batch
-
-.PHONY: land
-land:  ## Retired: prints "use make highball PR=N" and exits 2
-	@$(PY) factory/ship.py retired land
-
 .PHONY: triage
 triage:  ## Verify /code-review findings (lane or lead): make triage PR=N FINDINGS=<json> [OUT=dir]; one headless finding-verifier each, fix-brief.md in ~/.cache/hart/triage/<N>/
 	@test -n $(call sh_arg,PR) -a -n $(call sh_arg,FINDINGS) || { echo 'make triage: set PR=N FINDINGS=<file>' >&2; exit 2; }
 	@$(PY) factory/agent/triage.py $(call sh_arg,PR) --findings $(call sh_arg,FINDINGS) $(if $(value OUT),--out $(call sh_arg,OUT))
-
-.PHONY: land-wait
-land-wait:  ## Retired: prints "use make highball-wait PR=N" and exits 2
-	@$(PY) factory/ship.py retired land-wait
 
 claim:  ## Claim a file every lane shares (factory/pipeline/checks.toml, factory/check.sh, factory/ci/unit_decls.py) for this session: make claim FILE=<path> [PID=<session pid>]; a live claim by another session stops it and names the holder
 	@$(PY) factory/agent/holds.py claim "$$FILE" $(if $(value PID),--pid $(call sh_arg,PID))
@@ -79,36 +67,24 @@ unclaim:  ## Give a shared-file claim back: make unclaim FILE=<path> [PID=<sessi
 	@$(PY) factory/agent/holds.py unclaim "$$FILE" $(if $(value PID),--pid $(call sh_arg,PID))
 
 # $(value V): make does not expand $(shell ...) or other references inside the values; the guard refuses them too.
-ready:  ## Ship a lane's work from its worktree with factory/ship.py: make ready TITLE="..." BODY_FILE=path [FILES="a b" (default: every changed file)] [MSG="..." | MSG_FILE=path (default: TITLE)] [PR=N (push to open PR N's branch, after make sync-main PR=N)] [REPLACE_BODY=1]; commit, public-text, golden and portal checks, push, PR (a full change opens a draft GitHub's check gates); stops for a change that feeds a private-reads check; REMOTE, BG, NEW_PR, ETA, BRANCH, TOPIC, ONEOFF and BODY are refused with a line each; never merges (make highball does)
+ready:  ## Ship a lane's work from its worktree with factory/ship.py: make ready TITLE="..." BODY_FILE=path [FILES="a b" (default: every changed file)] [MSG="..." | MSG_FILE=path (default: TITLE)] [PR=N (push to open PR N's branch, after make sync-main PR=N)] [REPLACE_BODY=1]; commit, public-text, golden and portal checks, push, PR (a full change opens a draft GitHub's check gates); stops for a change that feeds a private-reads check; REMOTE, BG, NEW_PR, ETA, BRANCH, TOPIC, ONEOFF and BODY are refused with a line each; never merges (make land does)
 	@$(py_guard)
 	@$(PY) factory/ship.py refuse ready $(foreach v,REMOTE BG NEW_PR ETA BRANCH TOPIC ONEOFF BODY,$(if $(value $(v)),$(v)))
-	@$(PY) factory/ship.py ready2 --escaped --files $(call ready_arg,FILES) --msg $(call ready_arg,MSG) --msg-file $(call ready_arg,MSG_FILE) \
+	@$(PY) factory/ship.py ready --escaped --files $(call ready_arg,FILES) --msg $(call ready_arg,MSG) --msg-file $(call ready_arg,MSG_FILE) \
 	  --title $(call ready_arg,TITLE) --body-file $(call ready_arg,BODY_FILE) $(if $(filter 1 yes true,$(value REPLACE_BODY)),--replace-body) \
 	  $(if $(value PR),--pr $(call ready_arg,PR))
 
-.PHONY: ready-wait
-ready-wait:  ## Retired: prints that BG=1 is gone and exits 2
-	@$(PY) factory/ship.py retired ready-wait
-
-.PHONY: sync-main highball highball-wait
+.PHONY: sync-main land land-wait
 sync-main:  ## Merge origin/main (or open PR N's branch) into this worktree with factory/ship.py: make sync-main [PR=N] [CONTINUE=1 [KEEP="path ..."] | ABORT=1]; refuses uncommitted changes; never pushes
-	@$(PY) factory/ship.py sync-main2 $(foreach k,$(value KEEP),--keep $(call sh_quote,$(k))) $(if $(filter 1 yes true,$(value CONTINUE)),--continue) $(if $(filter 1 yes true,$(value ABORT)),--abort) $(if $(value PR),--pr $(call ready_arg,PR))
-
-wt-rm2: wt-rm  ## Alias of make wt-rm, kept for a week
+	@$(PY) factory/ship.py sync-main $(foreach k,$(value KEEP),--keep $(call sh_quote,$(k))) $(if $(filter 1 yes true,$(value CONTINUE)),--continue) $(if $(filter 1 yes true,$(value ABORT)),--abort) $(if $(value PR),--pr $(call ready_arg,PR))
 
 wt-sweep2:  ## Remove every worktree that is merged, idle, clean and unlocked, with factory/ship.py; says why each other merged one is kept
 	@$(PY) factory/ship.py sweep
 
-wt2: wt  ## Alias of make wt, kept for a week
+land:  ## The lead arms GitHub's auto-merge on one PR and returns, with factory/ship.py: make land PR=N; refuses a red main (unless 'Fixes main red:'), a mixed PR, a draft whose check has not passed; never --admin or --squash; make land-wait waits for the merge
+	@test -n $(call sh_arg,PR) || { echo 'make land: set PR=N' >&2; exit 2; }
+	@$(PY) factory/ship.py land --pr $(call sh_arg,PR)
 
-ready2: ready  ## Alias of make ready, kept for a week
-
-sync-main2: sync-main  ## Alias of make sync-main, kept for a week
-
-highball:  ## The lead arms GitHub's auto-merge on one PR and returns, with factory/ship.py: make highball PR=N; refuses a red main (unless 'Fixes main red:'), a mixed PR, a draft whose check has not passed; never --admin or --squash; make highball-wait waits for the merge
-	@test -n $(call sh_arg,PR) || { echo 'make highball: set PR=N' >&2; exit 2; }
-	@$(PY) factory/ship.py highball --pr $(call sh_arg,PR)
-
-highball-wait:  ## Wait for make highball PR=N's merge and main's push run: 0 merged and main green (main checkout fast-forwarded, job done, website deployed), 1 nothing merged, 4 main red, 5 not watched to the end
-	@test -n $(call sh_arg,PR) || { echo 'make highball-wait: set PR=N' >&2; exit 2; }
-	@$(PY) factory/ship.py highball-wait --pr $(call sh_arg,PR)
+land-wait:  ## Wait for make land PR=N's merge and main's push run: 0 merged and main green (main checkout fast-forwarded, job done, website deployed), 1 nothing merged, 4 main red, 5 not watched to the end
+	@test -n $(call sh_arg,PR) || { echo 'make land-wait: set PR=N' >&2; exit 2; }
+	@$(PY) factory/ship.py land-wait --pr $(call sh_arg,PR)

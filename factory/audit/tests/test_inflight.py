@@ -201,7 +201,7 @@ class MakeTargets(unittest.TestCase):
     ) -> None:  # why: R6 names this test; PATHS= is ignored now
         out = self.dry("wt", "TOPIC=x", "PATHS=a b")
         self.assertIn("PROJECT LANE WHAT and PATHS are ignored", out)
-        self.assertIn("factory/ship.py wt2 'x'", out)
+        self.assertIn("factory/ship.py wt 'x'", out)
         self.assertNotIn("inflight", out)
         self.assertNotIn("ignored", self.dry("wt", "TOPIC=x"))
 
