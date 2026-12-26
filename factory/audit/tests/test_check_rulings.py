@@ -2,12 +2,13 @@ from __future__ import annotations
 
 import io
 import os
-import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
+
+from repo_template import git_in as git
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -42,10 +43,6 @@ def gone(rid: str = "R90", text: str = "An old rule.", why: str = "dropped") -> 
         f'[[withdrawn]]\nid = "{rid}"\ndate = "2026-12-01"\nwithdrawn = "2026-12-04"\n'
         f'text = "{text}"\nwhy = "{why}"\n{MARK}\n'
     )
-
-
-def git(root: Path, *args: str) -> str:
-    return subprocess.run(["git", "-C", str(root), *args], check=True, capture_output=True, text=True).stdout.strip()
 
 
 class Repo(unittest.TestCase):
