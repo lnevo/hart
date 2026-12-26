@@ -69,10 +69,10 @@ class OneShardWebsitePlan(unittest.TestCase):
 
 
 class EverythingPlan(unittest.TestCase):
-    def test_a_full_path_plans_three_shards_and_no_only(self) -> None:
+    def test_a_full_path_plans_four_shards_and_no_only(self) -> None:
         for paths in (["factory/check.sh"], ["www/index.html", "tools/a.py"], [], ["newfolder/x.dat"]):
             with self.subTest(paths=paths):
-                self.assertEqual(sc.Plan(3, ""), sc.plan(paths, True))
+                self.assertEqual(sc.Plan(4, ""), sc.plan(paths, True))
 
     def run_main(self, text: str, out: Path, *args: str) -> int:
         with (
@@ -93,7 +93,7 @@ class EverythingPlan(unittest.TestCase):
             self.assertTrue(lines["only"].startswith("^(") and lines["only"].endswith(")$"))
             full = Path(tmp, "full")
             self.assertEqual(0, self.run_main("factory/check.sh\0", full))
-            self.assertEqual("shards=3\nmatrix=[1, 2, 3]\nonly=\nnames=\n", full.read_text(encoding="utf-8"))
+            self.assertEqual("shards=4\nmatrix=[1, 2, 3, 4]\nonly=\nnames=\n", full.read_text(encoding="utf-8"))
 
     def test_a_selection_that_errors_writes_nothing_and_exits_2(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -103,7 +103,7 @@ class EverythingPlan(unittest.TestCase):
                     self.assertEqual(2, self.run_main("www/index.html\0", out))
                     self.assertFalse(out.exists())
 
-    def test_the_workflow_falls_back_to_everything_on_three_shards(self) -> None:
+    def test_the_workflow_falls_back_to_everything_on_four_shards(self) -> None:
         found = jobs()
         select = step(found["plan"], "select")
         self.assertIn("continue-on-error: true", select)
@@ -115,9 +115,9 @@ class EverythingPlan(unittest.TestCase):
         self.assertLess(select.index("[ -s "), select.index('>> "$GITHUB_OUTPUT"'), "empty output must write nothing")
         self.assertNotIn('--github-output "$GITHUB_OUTPUT"', select)
         shard = found["shard"]
-        self.assertIn("shard: ${{ fromJSON(needs.plan.outputs.matrix || '[1,2,3]') }}", shard)
-        self.assertIn('name: "check shard ${{ matrix.shard }}/${{ needs.plan.outputs.shards || 3 }}"', shard)
-        self.assertIn("CHECK_SHARD: ${{ matrix.shard }}/${{ needs.plan.outputs.shards || 3 }}", shard)
+        self.assertIn("shard: ${{ fromJSON(needs.plan.outputs.matrix || '[1,2,3,4]') }}", shard)
+        self.assertIn('name: "check shard ${{ matrix.shard }}/${{ needs.plan.outputs.shards || 4 }}"', shard)
+        self.assertIn("CHECK_SHARD: ${{ matrix.shard }}/${{ needs.plan.outputs.shards || 4 }}", shard)
         self.assertIn("CHECK_PLAN_ONLY: ${{ needs.plan.outputs.only }}", shard)
         self.assertNotRegex(shard, r"\n\s+CHECK_ONLY:")
         for old in ("gate_skip", "gate_keep", "CHECK_GATE", "path_gate"):
@@ -188,11 +188,11 @@ class MadeUpChangeSets(unittest.TestCase):
             },
         )
 
-    def test_layout_paths_run_everything_on_three_shards(self) -> None:
+    def test_layout_paths_run_everything_on_four_shards(self) -> None:
         for paths in (["jmri/layouts/hart/output/tables.xml"], ["cats/hart_trains.csv"], ["www/css/ai.css", "cats/a"]):
             with self.subTest(paths=paths):
                 self.assertTrue(sc.select(paths, True).everything)
-                self.assertEqual(sc.Plan(3, ""), sc.plan(paths, True))
+                self.assertEqual(sc.Plan(4, ""), sc.plan(paths, True))
 
     def test_the_ops_roads_list_runs_the_fleet_gallery_test(self) -> None:
         got = sc.select(["ops/hart-ops/data/roads.csv"], True)
@@ -207,7 +207,7 @@ class MadeUpChangeSets(unittest.TestCase):
 
     def test_one_code_path_makes_any_of_them_everything(self) -> None:
         for paths in (["www/css/ai.css", "www/scripts/x.py"], ["ops/hart-ops/data/trains.csv", "tools/a.sh"]):
-            self.assertEqual(3, sc.plan(paths, True).shards, paths)
+            self.assertEqual(4, sc.plan(paths, True).shards, paths)
 
 
 class RulingEnforcers(unittest.TestCase):

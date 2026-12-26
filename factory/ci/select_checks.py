@@ -12,7 +12,7 @@ do its paths narrow; an added, deleted, type-changed, renamed or copied path sel
 plan() turns it into check.yml's plan outputs, written to FILE only when it is whole: `shards` (1 for a narrow
 selection, 3 for everything), `matrix`, `only` (check.sh's CHECK_ONLY, the exact job names) and `names` (the same
 names, tab-joined, which `check` holds the results to). A manifest, check.sh or table that does not load exits 2 and
-writes nothing: check.yml then runs everything on three shards.
+writes nothing: check.yml then runs everything on four shards.
 """
 
 from __future__ import annotations
@@ -51,7 +51,7 @@ JMRI = "unit-jmri"
 RULINGS = "wiki/rulings.toml"
 TEST_PREFIX = "test:"
 STEP_PREFIX = "check:"
-FULL_SHARDS = 3
+FULL_SHARDS = 4
 PORTAL_IN_CI = "portal skipped in CI"
 
 
@@ -269,7 +269,7 @@ def ere(name: str) -> str:
 
 
 def plan(paths: Iterable[str], ci: bool = True) -> Plan:
-    """Three shards and no CHECK_ONLY for everything, else one shard that runs exactly the selected names."""
+    """Four shards and no CHECK_ONLY for everything, else one shard that runs exactly the selected names."""
     got = select(paths, ci)
     if got.everything:
         return Plan(FULL_SHARDS, "")
