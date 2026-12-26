@@ -29,7 +29,7 @@ FENCE = re.compile(r"\s*(?:(?:[-*+]|\d+[.)])\s+)*(`{3,}(?!.*`)|~{3,})")
 BOTS = ("app/dependabot", "dependabot[bot]")
 FIX_TITLE = "Fixes main red:"
 FIX_LINE = re.compile(r"^[ \t]*Fixes main red:[ \t]*(.*?)[ \t]*$", re.M)
-RED = ("failure", "cancelled", "timed_out")
+RED = ("failure", "cancelled", "timed_out", "startup_failure", "action_required")
 FAILED = ("failure", "timed_out", "startup_failure")
 MIX_QUERY = (
     "query($owner:String!,$name:String!){repository(owner:$owner,name:$name){pullRequests(states:OPEN,first:100)"

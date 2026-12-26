@@ -162,6 +162,15 @@ class LandCase(unittest.TestCase):
             self.land(self.main, 6)
         self.assertEqual(len(self.merged()), 1)
 
+    def test_only_a_run_of_main_that_ended_green_lets_a_pr_through(self) -> None:
+        waits, green = ({**RED[0], "status": s, "conclusion": c} for s, c in (("waiting", ""), ("completed", "success")))
+        for ended in ("failure", "cancelled", "timed_out", "startup_failure", "action_required"):
+            with self.subTest(ended=ended):
+                self.set(run_list=[waits, {**RED[0], "conclusion": ended}, green])
+                self.fails(self.land, 5, text="main is red (run 9")
+        self.set(run_list=[waits, green, *RED])
+        self.assertEqual(MERGE.check_main_red(self.main, PR), 0)
+
     def test_unreadable_or_in_progress_main_runs(self) -> None:
         self.set(run_list="not json")
         with self.assertRaises(SHIP.ShipError):
