@@ -86,11 +86,13 @@ class EverythingPlan(unittest.TestCase):
             out = Path(tmp, "out")
             self.assertEqual(0, self.run_main("www/css/ai.css\0www/index.html\0", out))
             lines = dict(line.split("=", 1) for line in out.read_text(encoding="utf-8").splitlines())
-            self.assertEqual({"shards": "1", "matrix": "[1]"}, {k: lines[k] for k in lines if k != "only"})
+            self.assertEqual(
+                {"shards": "1", "matrix": "[1]"}, {k: lines[k] for k in lines if k not in ("only", "names")}
+            )
             self.assertTrue(lines["only"].startswith("^(") and lines["only"].endswith(")$"))
             full = Path(tmp, "full")
             self.assertEqual(0, self.run_main("factory/check.sh\0", full))
-            self.assertEqual("shards=3\nmatrix=[1, 2, 3]\nonly=\n", full.read_text(encoding="utf-8"))
+            self.assertEqual("shards=3\nmatrix=[1, 2, 3]\nonly=\nnames=\n", full.read_text(encoding="utf-8"))
 
     def test_a_selection_that_errors_writes_nothing_and_exits_2(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -105,8 +107,10 @@ class EverythingPlan(unittest.TestCase):
         select = step(found["plan"], "select")
         self.assertIn("continue-on-error: true", select)
         self.assertIn("if: github.event_name == 'pull_request' && steps.kind.outputs.kind == 'full'", select)
-        self.assertIn("git diff -z --no-renames --name-only HEAD^1 HEAD", select)
-        self.assertIn("python3 factory/ci/select_checks.py -z --ci --github-output", select)
+        self.assertIn("git diff -z --name-status HEAD^1 HEAD", select)
+        self.assertNotIn("--name-only", select)
+        self.assertNotIn("--no-renames", select)
+        self.assertIn("python3 factory/ci/select_checks.py -z --name-status --ci --github-output", select)
         self.assertLess(select.index("[ -s "), select.index('>> "$GITHUB_OUTPUT"'), "empty output must write nothing")
         self.assertNotIn('--github-output "$GITHUB_OUTPUT"', select)
         shard = found["shard"]
@@ -161,7 +165,6 @@ class MadeUpChangeSets(unittest.TestCase):
             {"hart-trains", "train-symbols", "data-schemas", "unit-hart-ops", "unit-guards test_check_locos"},
             {
                 "unit-portal tiny",
-                "portal skipped in CI",
                 "unit-jmri-scripts",
                 "unit-cats",
                 "unit-wiring",
@@ -181,42 +184,19 @@ class MadeUpChangeSets(unittest.TestCase):
                 "unit-wiring",
                 "unit-anyrail",
                 "layout-runner",
-                "hart-trains",
             },
         )
 
-    def test_layout_the_tables_file(self) -> None:
-        self.assertPlan(
-            ["jmri/layouts/hart/output/tables.xml"],
-            {
-                "panels-tables",
-                "panels-cats",
-                "layout-runner",
-                "layout-index",
-                "tables-browser",
-                "track-lengths",
-                "unit-jmri",
-                "unit-schematic tiny",
-                "unit-cats",
-                "unit-wiring",
-                "unit-anyrail",
-            },
-            {"crew-json", "fleet-gallery", "roster-locos"},
-        )
+    def test_layout_paths_run_everything_on_three_shards(self) -> None:
+        for paths in (["jmri/layouts/hart/output/tables.xml"], ["cats/hart_trains.csv"], ["www/css/ai.css", "cats/a"]):
+            with self.subTest(paths=paths):
+                self.assertTrue(sc.select(paths, True).everything)
+                self.assertEqual(sc.Plan(3, ""), sc.plan(paths, True))
 
-    def test_layout_the_cats_train_list(self) -> None:
-        self.assertPlan(
-            ["cats/hart_trains.csv"],
-            {
-                "unit-schematic test_panel_steps",
-                "panels-tables",
-                "data-schemas",
-                "unit-cats",
-                "unit-jmri",
-                "unit-wiring",
-            },
-            {"crew-json", "fleet-gallery", "roster-locos", "layout-runner", "panels-schematic"},
-        )
+    def test_the_ops_roads_list_runs_the_fleet_gallery_test(self) -> None:
+        got = sc.select(["ops/hart-ops/data/roads.csv"], True)
+        self.assertFalse(got.everything)
+        self.assertLessEqual(sc.jobs_of(["factory/audit/tests/test_check_fleet_gallery.py"], True), got.units)
 
     def test_both_sides_of_a_rename_and_a_mix_with_docs_stay_narrow(self) -> None:
         self.assertPlan(["www/css/ai.css", "www/css/ai-old.css"], {"unit-portal tiny"}, {"unit-cats"})
@@ -248,10 +228,22 @@ class RulingEnforcers(unittest.TestCase):
         for kind in ("unit-jmri-scripts", "unit-cats", "unit-wiring", "unit-anyrail"):
             self.assertNotIn(kind, got.units)
 
-    def test_a_layout_change_selects_the_layout_jobs(self) -> None:
-        got = sc.select(["jmri/layouts/hart/output/tables.xml"], True)
-        for kind in ("unit-jmri", "unit-schematic", "unit-cats"):
-            self.assertIn(kind, {j.split(" ", 1)[0] for j in got.units})
+    def test_every_step_a_ruling_names_runs_with_every_kind(self) -> None:
+        steps = sc.enforcer_steps()
+        self.assertIn("wiring-json", steps)
+        for paths in (["www/css/ai.css"], ["ops/hart-ops/data/roads.csv"], ["wiki/projects/rerail.md"]):
+            with self.subTest(paths=paths):
+                got = sc.select(paths, True)
+                self.assertLessEqual(
+                    {"portal skipped in CI" if s == "portal" else s for s in steps}, set(sc.queued_names(got, True))
+                )
+
+    def test_a_ruling_step_that_is_no_step_is_refused(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, "wiki").mkdir()
+            Path(tmp, sc.RULINGS).write_text('[[ruling]]\nenforcer = ["check:no-such-step"]\n', encoding="utf-8")
+            with self.assertRaises(sc.SelectError):
+                sc.enforcer_steps(Path(tmp))
 
 
 def verdict_script() -> str:
@@ -296,7 +288,13 @@ class CheckVerdict(unittest.TestCase):
         self.assertEqual(0, self.verdict("passed", "success", "skipped", "skipped", 3, guards="skipped"))
         self.assertEqual(1, self.verdict("passed", "failure", "skipped", "skipped", 3, guards="skipped"))
 
-    def merge(self, count: int, planned: dict[int, list[str]], results: dict[int, list[str]]) -> int:
+    def merge(
+        self,
+        count: int,
+        planned: dict[int, list[str]],
+        results: dict[int, list[str]],
+        selected: list[str] | None = None,
+    ) -> int:
         with tempfile.TemporaryDirectory() as tmp:
             for i in range(1, count + 1):
                 d = Path(tmp, "shard-results", f"check-results-{i}")
@@ -304,6 +302,7 @@ class CheckVerdict(unittest.TestCase):
                 (d / "check-planned.txt").write_text("".join(f"{n}\n" for n in planned[i]), encoding="utf-8")
                 (d / "check-results.tsv").write_text("".join(f"{n}\tpassed\n" for n in results[i]), encoding="utf-8")
             env = {"PATH": "/usr/bin:/bin", "RUNNER_TEMP": tmp, "SHARD_COUNT": str(count)}
+            env["SELECTED"] = "\t".join(selected) if selected is not None else ""
             script = merge_script().replace("python3 factory/ci/shards.py", f"python3 {ROOT}/factory/ci/shards.py")
             done = subprocess.run(["bash", "-c", script], env=env, capture_output=True, text=True, check=False)
             if done.returncode == 0:
@@ -319,6 +318,27 @@ class CheckVerdict(unittest.TestCase):
         three = {1: ["a", "b"], 2: ["c"], 3: ["d", "e"]}
         self.assertEqual(0, self.merge(3, three, three))
         self.assertNotEqual(0, self.merge(3, three, {**three, 3: ["d"]}))
+
+    def test_the_join_holds_a_narrowed_run_to_the_names_the_selection_wrote(self) -> None:
+        one = {1: ["a", "b"]}
+        self.assertEqual(0, self.merge(1, one, one, ["a", "b"]))
+        self.assertNotEqual(0, self.merge(1, one, one, ["a", "b", "typo"]), "a selected name no queued job matched")
+        self.assertNotEqual(0, self.merge(1, one, one, ["a"]), "a result nobody selected")
+        self.assertEqual(0, self.merge(1, one, one), "the full path has no selection")
+
+    def test_the_plan_hands_the_selected_names_to_the_join(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp, "out")
+            with (
+                mock.patch("sys.stdin", io.StringIO("M\0www/css/ai.css\0")),
+                redirect_stdout(io.StringIO()),
+            ):
+                self.assertEqual(0, sc.main(["-z", "--name-status", "--ci", "--github-output", str(out)]))
+            lines = dict(line.split("=", 1) for line in out.read_text(encoding="utf-8").splitlines())
+            self.assertEqual(sc.queued_names(sc.select(["www/css/ai.css"], True), True), lines["names"].split("\t"))
+        self.assertIn("names: ${{ steps.select.outputs.names }}", (ROOT / ".github/workflows/check.yml").read_text())
+        self.assertIn("SELECTED: ${{ needs.plan.outputs.names }}", step(jobs()["check"], "results"))
+        self.assertIn("--selected", merge_script())
 
 
 if __name__ == "__main__":

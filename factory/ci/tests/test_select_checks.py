@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -96,6 +97,38 @@ class Everything(unittest.TestCase):
                 got = sc.select(paths)
                 self.assertTrue(got.everything)
                 self.assertEqual(everything(), (got.steps, got.units))
+
+    def test_the_website_and_ops_base_lists_are_what_the_plan_says(self) -> None:
+        site_steps, site_jobs = sc.kind_base("website")
+        self.assertEqual(
+            {"fleet-gallery", "archive-catalogue", "repo-guide", "layout-docs", "levels-page", "data-schemas"},
+            site_steps,
+        )
+        self.assertEqual({u.job for u in sc.units() if u.job.split(" ")[0] == "unit-portal"}, site_jobs)
+        self.assertGreater(len(site_jobs), 3)
+        steps, jobs = sc.kind_base("ops")
+        self.assertEqual(
+            {"roster-locos", "loco-refs", "train-symbols", "crew-json", "hart-trains", "fleet-gallery"}
+            | {"archive-catalogue", "card-plugin-sync", "data-schemas"},
+            steps,
+        )
+        self.assertEqual({"unit-hart-ops"}, jobs)
+
+    def test_a_kind_base_row_that_names_nothing_is_refused(self) -> None:
+        saved = sc.BASE_CSV
+        with tempfile.TemporaryDirectory() as tmp:
+            sc.BASE_CSV = Path(tmp, "base.csv")
+            sc.BASE_CSV.write_text("kind,job\nwebsite,no-such-step\n", encoding="utf-8")
+            try:
+                with self.assertRaises(sc.SelectError):
+                    sc.kind_base("website")
+            finally:
+                sc.BASE_CSV = saved
+
+    def test_a_path_is_never_trimmed(self) -> None:
+        self.assertTrue(sc.select(["www/css/ai.css", "   "]).everything)
+        self.assertTrue(sc.select(["www/css/ai.css", " www/css/ai.css"]).everything)
+        self.assertFalse(sc.select(["www/css/ai.css", ""]).everything)
 
 
 class Mixed(unittest.TestCase):
@@ -218,6 +251,32 @@ class Cli(unittest.TestCase):
         self.assertIn("crew-json", run.stdout.splitlines())
         self.assertIn("unit-hart-ops", run.stdout.splitlines())
         self.assertEqual(0, self.run_cli("www/data/crew.json\0", "-z", "--ci").returncode)
+
+    def names(self, text: str) -> list[str]:
+        run = self.run_cli(text, "-z", "--name-status", "--ci")
+        self.assertEqual(0, run.returncode, run.stderr)
+        return run.stdout.splitlines()
+
+    def test_only_edited_files_narrow_and_any_other_status_runs_everything(self) -> None:
+        narrow = self.names("M\0www/css/ai.css\0M\0www/index.html\0")
+        self.assertNotIn("unit-cats", narrow)
+        every = set(sc.queued_names(sc.everything(True, "all"), True))
+        for text in (
+            "A\0www/new.html\0",
+            "D\0www/old.html\0",
+            "T\0www/css/ai.css\0",
+            "R100\0www/css/old.css\0www/css/ai.css\0",
+            "C075\0www/css/old.css\0www/css/ai.css\0",
+            "M\0www/css/ai.css\0A\0www/new.html\0",
+            "",
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(every, set(self.names(text)))
+
+    def test_a_status_list_that_does_not_parse_is_exit_2(self) -> None:
+        for text in ("M\0", "M\0www/a.css\0A\0", "R100\0a.css\0", "X\0www/a.css\0"):
+            with self.subTest(text=text):
+                self.assertEqual(2, self.run_cli(text, "-z", "--name-status", "--ci").returncode)
 
     def test_a_bad_call_is_exit_2(self) -> None:
         self.assertEqual(2, self.run_cli("", "--bad").returncode)

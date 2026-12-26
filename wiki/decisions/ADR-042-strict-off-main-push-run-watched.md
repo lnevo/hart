@@ -35,7 +35,7 @@ The layout deploy gate (G0c in `tools/hosts/deploy/gate.sh`) and the website dep
 
 ## What is caught where
 
-- **On the PR:** the `check` job runs on GitHub's merge of the PR head with main as it was when the run started. It catches what the PR breaks on its own and against that main. A docs-only or light PR runs the quick checks only, and a PR whose paths a kind narrows (website, ops data, layout) runs the jobs `factory/ci/select_checks.py` picks on one shard (`docs/pipeline-map/checks-and-remote.md`). A passing run records its tree (amendment of 2026-12-22).
+- **On the PR:** the `check` job runs on GitHub's merge of the PR head with main as it was when the run started. It catches what the PR breaks on its own and against that main. A docs-only or light PR runs the quick checks only, and a PR whose files are all edits of website or ops content files runs the jobs `factory/ci/select_checks.py` picks on one shard (`docs/pipeline-map/checks-and-remote.md`). A passing run records its tree (amendment of 2026-12-22).
 - **On main after the merge:** the push run looks its tree up. When a passing run recorded the same tree on the same parent tree, the push takes the `passed` path: plan, the `check` join, and each cache job only when its cache key is missing; no guards, no shard. Otherwise (main moved after the PR's run, a direct push, no trusted record) it takes the path `changed_kind.py` gives and runs every job. That run catches what two PRs break together when neither run saw the other's change.
 
 ### The passed-tree record (amendment of 2026-12-22)

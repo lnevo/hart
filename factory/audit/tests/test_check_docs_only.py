@@ -348,6 +348,10 @@ class DocsUnitTests(unittest.TestCase):
     """The unit tests docs_checks.sh runs: factory/ci/docs_unit_tests.py makes them from the unit-job declarations of
     what reads docs (factory/ci/unit_decls.py), so every declaration on docs is run or left out with a reason."""
 
+    def test_the_private_hosts_scan_runs_on_the_docs_path(self) -> None:
+        stamps = {t.stamp for t in docs_unit_tests.tests()}
+        self.assertIn("unit-guards test_private_hosts", stamps)
+
     def test_the_real_list_runs_as_check_sh_names_its_tests(self) -> None:
         tests = docs_unit_tests.tests()
         self.assertIn(

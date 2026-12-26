@@ -1,4 +1,4 @@
-"""The kind of each changed path, from factory/ci/path_kinds.csv (rerail W2b): full, docs, website, ops or layout.
+"""The kind of each changed path, from factory/ci/path_kinds.csv (rerail W2b): full, docs, website or ops.
 
     path_kinds.py [-z] < paths     the kinds the paths fall in, one per line (NUL-separated paths with -z)
 
@@ -17,7 +17,7 @@ from collections.abc import Iterable
 from pathlib import Path
 
 CSV = Path(__file__).with_name("path_kinds.csv")
-KINDS = ("full", "docs", "website", "ops", "layout")
+KINDS = ("full", "docs", "website", "ops")
 
 
 class KindError(Exception):
@@ -33,7 +33,7 @@ def load(path: Path = CSV) -> list[tuple[str, str]]:
 
 
 def plain(path: str) -> str | None:
-    path = path.strip().removeprefix("./")
+    path = path.removeprefix("./")
     if not path or path.startswith('"') or any(part in ("", ".", "..") for part in path.split("/")):
         return None
     return path
@@ -55,7 +55,7 @@ def kind_of(path: str, rows: list[tuple[str, str]] | None = None) -> str:
 
 def classify(paths: Iterable[str], rows: list[tuple[str, str]] | None = None) -> frozenset[str]:
     rows = rows or load()
-    found = frozenset(kind_of(p, rows) for p in paths if p.strip())
+    found = frozenset(kind_of(p, rows) for p in paths if p)
     return found or frozenset({"full"})
 
 

@@ -157,6 +157,25 @@ class MergeTest(unittest.TestCase):
         with self.assertRaisesRegex(shards.ShardError, "planned twice"):
             shards.merge_results(self.tmp / "all.tsv", [whole, res2], [twice, plan2])
 
+    def test_a_selected_name_that_no_queued_job_ran_fails_the_merge(self) -> None:
+        res = self.write("r.tsv", "one\tpassed\ntwo\tpassed\n")
+        out = self.tmp / "all.tsv"
+        self.assertEqual(2, shards.merge_results(out, [res], selected=self.write("s.txt", "one\ntwo\n")))
+        for chosen, why in (
+            ("one\ntwo\ntypo\n", r"no result for \['typo'\]"),
+            ("one\n", r"no plan for \['two'\]"),
+        ):
+            with self.subTest(chosen=chosen), self.assertRaisesRegex(shards.ShardError, why):
+                shards.merge_results(out, [res], selected=self.write("s.txt", chosen))
+
+    def test_the_command_line_takes_the_selection_file(self) -> None:
+        res = self.write("r.tsv", "one\tpassed\n")
+        args = ["merge-results", str(self.tmp / "o.tsv"), "--selected"]
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(0, shards.main([*args, str(self.write("s.txt", "one\n")), "--", str(res)]))
+        with redirect_stderr(io.StringIO()):
+            self.assertEqual(2, shards.main([*args, str(self.write("s.txt", "one\ngone\n")), "--", str(res)]))
+
     def test_the_command_line_takes_the_planned_files_before_a_double_dash(self) -> None:
         plan = self.write("p.txt", "one\n")
         res = self.write("r.tsv", "one\tpassed\n")

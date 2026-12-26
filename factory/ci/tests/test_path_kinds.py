@@ -50,13 +50,34 @@ class Overrides(unittest.TestCase):
             ("www/css/ai.css", "website"),
             ("ops/hart-ops/data/trains.csv", "ops"),
             ("ops/hart-ops/docs/note.md", "ops"),
-            ("jmri/layouts/hart/output/tables.xml", "layout"),
-            ("cats/layouts/hart/desk.xml", "layout"),
             ("docs/jmri/TRACK_LENGTHS.md", "docs"),
             ("wiki/projects/rerail.md", "docs"),
         ):
             with self.subTest(path=path):
                 self.assertEqual(kind, pk.kind_of(path, ROWS))
+
+    def test_layout_paths_are_full(self) -> None:
+        self.assertEqual(("full", "docs", "website", "ops"), pk.KINDS)
+        for path in ("jmri/layouts/hart/output/tables.xml", "cats/layouts/hart/desk.xml", "cats/hart_trains.csv"):
+            with self.subTest(path=path):
+                self.assertEqual("full", pk.kind_of(path, ROWS))
+
+    def test_only_a_content_ending_narrows_the_website_and_ops(self) -> None:
+        for folder, kind in (("www/x", "website"), ("ops/hart-ops/x", "ops")):
+            for ending in ("html", "css", "json", "csv", "md", "svg", "png", "jpg", "jpeg", "webp", "pdf"):
+                with self.subTest(folder=folder, ending=ending):
+                    self.assertEqual(kind, pk.kind_of(f"{folder}/a.{ending}", ROWS))
+            for name in ("a", "a.PY", "a.HTML", "a.cfg", "a.lock", "a.pth", "a.xml", "a.docx", "a.mp4", "a.csv "):
+                with self.subTest(folder=folder, name=name):
+                    self.assertEqual("full", pk.kind_of(f"{folder}/{name}", ROWS))
+
+    def test_a_gitlink_is_full(self) -> None:
+        out = subprocess.run(["git", "ls-files", "-s"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+        links = [line.split("\t", 1)[1] for line in out.splitlines() if line.startswith("160000")]
+        self.assertTrue(links)
+        for link in links:
+            with self.subTest(link=link):
+                self.assertEqual("full", pk.kind_of(link, ROWS))
 
     def test_code_scripts_tests_and_rules_are_full_wherever_they_lie(self) -> None:
         for path in (
@@ -92,7 +113,7 @@ class Overrides(unittest.TestCase):
 
     def test_the_first_matching_row_wins(self) -> None:
         self.assertEqual(("www/scripts/*", "full"), pk.row_of("www/scripts/a.html", ROWS))
-        self.assertEqual(("www/*", "website"), pk.row_of("www/a.html", ROWS))
+        self.assertEqual(("www/*.html", "website"), pk.row_of("www/a.html", ROWS))
         self.assertEqual("full", pk.kind_of("docs/x.md", [("docs/*", "full"), ("docs/*.md", "docs")]))
 
 
@@ -109,6 +130,18 @@ class Classify(unittest.TestCase):
         for odd in ('"www/caf\\303\\251.html"', "www/../tools/a.py", "www//a.html", "/www/a.html", "."):
             with self.subTest(path=odd):
                 self.assertEqual("full", pk.kind_of(odd, ROWS))
+
+    def test_a_path_is_never_trimmed(self) -> None:
+        self.assertEqual(frozenset({"website", "full"}), pk.classify(["www/a.html", "   "], ROWS))
+        for padded in (" www/a.html", "www/a.html ", "www/a.html\t", "   "):
+            with self.subTest(path=padded):
+                self.assertEqual("full", pk.kind_of(padded, ROWS))
+        self.assertEqual(
+            frozenset({"website", "full"}),
+            pk.classify(["www/a.html", " www/a.html"], ROWS),
+            "not read as the same path",
+        )
+        self.assertEqual(frozenset({"website"}), pk.classify(["www/a.html", ""], ROWS))
 
     def test_a_dot_slash_prefix_is_the_same_path(self) -> None:
         self.assertEqual("website", pk.kind_of("./www/a.html", ROWS))

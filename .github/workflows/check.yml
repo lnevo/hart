@@ -20,8 +20,8 @@ concurrency:
 # The jobs: `guards` runs the cheap static checks (factory/ci/guards.sh) beside `plan` and cancels a pull request's run
 # when one fails; `plan` says which path the change takes; on the full path `shard` runs factory/check.sh on three runners,
 # each with CHECK_SHARD=<i>/3 (factory/ci/shards.py: every job on exactly one shard, the panels jobs on shard 1, the rest
-# balanced by job count), or, for a pull request whose changed paths factory/ci/select_checks.py can narrow (a website,
-# ops data or layout change), on one runner with CHECK_SHARD=1/1 and CHECK_ONLY the exact names it selected; `check`, the
+# balanced by job count), or, for a pull request whose changed paths factory/ci/select_checks.py can narrow (a website or
+# ops data content edit), on one runner with CHECK_SHARD=1/1 and CHECK_ONLY the exact names it selected; `check`, the
 # required status check, passes only when the guards and every planned shard passed, and every job the shards planned
 # has a result. A
 # docs-only change starts no shard: the `docs-light` job runs its quick checks beside guards,
@@ -48,6 +48,7 @@ jobs:
       shards: ${{ steps.select.outputs.shards }}
       matrix: ${{ steps.select.outputs.matrix }}
       only: ${{ steps.select.outputs.only }}
+      names: ${{ steps.select.outputs.names }}
       schematic_hit: ${{ steps.schematic.outputs.cache-hit }}
       pr_run: ${{ steps.merged.outputs.run }}
       green_run: ${{ steps.kind.outputs.green_run }}
@@ -109,8 +110,9 @@ jobs:
           kind="${line%%:*}"
           echo "kind=$kind" >> "$GITHUB_OUTPUT"
           echo "changed paths take the $kind path (${line#*: })"
-      # The narrow plan (factory/ci/select_checks.py, rerail W2b): on a full-path pull request, the checks its changed
-      # paths can break, both sides of a rename counted. The outputs are written only after the whole step passed: a
+      # The narrow plan (factory/ci/select_checks.py, rerail W2b): on a full-path pull request whose changed files are all
+      # edits (status M; an added, deleted, type-changed, renamed or copied path runs everything), the checks they can
+      # break. The outputs are written only after the whole step passed: a
       # failure, or a path no kind narrows, leaves them empty, and every job runs on three shards.
       - name: Which checks
         id: select
@@ -118,8 +120,8 @@ jobs:
         continue-on-error: true
         run: |
           set -euo pipefail
-          git diff -z --no-renames --name-only HEAD^1 HEAD > "$RUNNER_TEMP/changed-paths"
-          python3 factory/ci/select_checks.py -z --ci --github-output "$RUNNER_TEMP/select.out" \
+          git diff -z --name-status HEAD^1 HEAD > "$RUNNER_TEMP/changed-paths"
+          python3 factory/ci/select_checks.py -z --name-status --ci --github-output "$RUNNER_TEMP/select.out" \
             < "$RUNNER_TEMP/changed-paths" > "$RUNNER_TEMP/selected"
           [ -s "$RUNNER_TEMP/selected" ]
           cat "$RUNNER_TEMP/select.out" >> "$GITHUB_OUTPUT"
@@ -568,13 +570,15 @@ jobs:
         if: ${{ !cancelled() && env.KIND == 'full' && needs.shard.result != 'cancelled' }}
         env:
           SHARD_COUNT: ${{ needs.plan.outputs.shards || 3 }}
+          SELECTED: ${{ needs.plan.outputs.names }}
         run: |
           d="$RUNNER_TEMP/shard-results"
-          results=() planned=()
+          results=() planned=() selected=()
+          [ -z "$SELECTED" ] || { printf "%s" "$SELECTED" | tr "\t" "\n" > "$RUNNER_TEMP/selected.txt"; selected=(--selected "$RUNNER_TEMP/selected.txt"); }
           for i in $(seq 1 "$SHARD_COUNT"); do
             results+=("$d/check-results-$i/check-results.tsv") planned+=("$d/check-results-$i/check-planned.txt")
           done
-          python3 factory/ci/shards.py merge-results "$RUNNER_TEMP/check-results.tsv" --planned "${planned[@]}" -- "${results[@]}"
+          python3 factory/ci/shards.py merge-results "$RUNNER_TEMP/check-results.tsv" "${selected[@]}" --planned "${planned[@]}" -- "${results[@]}"
       - name: The guards and every shard passed
         if: always()
         env:
