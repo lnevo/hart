@@ -124,7 +124,8 @@ git = functools.partial(worktree_git.git, cwd=ROOT)
 
 
 def worktrees(cwd: str | Path | None = None) -> list[Worktree]:
-    return worktree_list.worktrees(cwd or ROOT)
+    held = os.path.expanduser("~/.cache/hart/held-worktrees")  # why: ship_tidy.HELD; no sweep may delete what is in it
+    return [t for t in worktree_list.worktrees(cwd or ROOT) if not under(t.path, held)]
 
 
 def last_touched(path: str) -> datetime:

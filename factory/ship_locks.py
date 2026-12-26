@@ -11,11 +11,10 @@ import os
 import re
 import shutil
 import subprocess
-import tempfile
 import time
 from collections.abc import Iterable
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
+from pathlib import Path, PurePath
 
 HART_LOCK, WAS = "hart:", "; was: "  # why: make ready's lane lock, whose "was" part is Claude Code's earlier lock
 LOCK_IDLE = timedelta(hours=1)  # why: a worktree of a dead session must also be untouched this long
@@ -137,12 +136,12 @@ def regenerable() -> frozenset[str]:
         raise OSError(f"{REGENERABLE_CSV.name} is malformed: {err}") from err
 
 
-def read_git(path: Path, *args: str, env: dict[str, str] | None = None, deadline: float = math.inf) -> str:
+def read_git(path: Path, *args: str, deadline: float = math.inf) -> str:
     """git's output; OSError when it fails or warns, since a warning means it could not read everything."""
     argv = ["git", "--no-optional-locks", *args]
-    limit = max(0.0, min(120.0, deadline - time.monotonic()))
+    limit = max(1.0, min(120.0, deadline - time.monotonic()))
     try:
-        done = subprocess.run(argv, cwd=path, capture_output=True, text=True, timeout=limit, env=env)
+        done = subprocess.run(argv, cwd=path, capture_output=True, text=True, timeout=limit)
     except ValueError as exc:
         raise OSError(f"git {args[0]}: {exc}") from exc
     if done.returncode or done.stderr.strip():
@@ -150,38 +149,30 @@ def read_git(path: Path, *args: str, env: dict[str, str] | None = None, deadline
     return done.stdout
 
 
-def changes(path: Path) -> list[str]:
-    """git status, and the files git was told not to look at: an edit of one never shows in git status."""
-    rows = read_git(path, "ls-files", "-v", "-z").split("\0")
-    marked = [f"{r[2:]} is marked assume-unchanged or skip-worktree" for r in rows if r[:1] == "S" or r[:1].islower()]
-    return read_git(path, "status", "--porcelain", "--untracked-files=normal").splitlines() + marked
+def changes(path: Path, deadline: float = math.inf) -> list[str]:
+    """git status, and what it never shows: a file it was told not to look at, a repository inside a tracked folder."""
+    rows = [r for r in read_git(path, "ls-files", "-v", "-z", deadline=deadline).split("\0") if r]
+    marked = [f"{r[2:]} is marked assume-unchanged or skip-worktree" for r in rows if r[0] == "S" or r[0].islower()]
+    folders = {folder for r in rows for folder in PurePath(r[2:]).parents if folder.name}
+    inner = [f"{f} holds a repository of its own" for f in sorted(folders) if os.path.lexists(path / f / ".git")]
+    status = read_git(path, "status", "--porcelain", "--untracked-files=normal", deadline=deadline)
+    return status.splitlines() + marked + inner
 
 
-def newest(folders: Iterable[Path], deadline: float) -> float:
-    """The latest change time of anything in the folders; OSError when a part cannot be read or the time runs out."""
-    last = 0.0
+def newest(path: Path, gitdir: Path, deadline: float) -> float:
+    """The latest change time of anything in a worktree and its git folder, whose lock is not counted; OSError when a
+    part cannot be read or the time runs out."""
+    last, skip = 0.0, {os.path.join(gitdir, "."), os.path.join(gitdir, "locked")}
 
     def fail(exc: OSError) -> None:
         raise exc
 
-    for top in folders:
-        for folder, _, files in os.walk(top, onerror=fail):
-            if time.monotonic() > deadline:
-                raise TimeoutError("out of time")
-            last = max(last, *(os.lstat(os.path.join(folder, name)).st_mtime for name in (".", *files)))
+    for folder, _, files in itertools.chain(os.walk(path, onerror=fail), os.walk(gitdir, onerror=fail)):
+        if time.monotonic() > deadline:
+            raise TimeoutError("out of time")
+        seen = {os.path.join(folder, name) for name in (".", *files)} - skip
+        last = max([last, *(os.lstat(file).st_mtime for file in seen)])
     return last
-
-
-def staged_commit(path: Path, index: Path, date: str, deadline: float) -> str:
-    """A commit on the worktree's HEAD that holds its staged files, the same one each time; its index is only read."""
-    who = {f"GIT_{role}_{key}": "worktree-sweep" for role in ("AUTHOR", "COMMITTER") for key in ("NAME", "EMAIL")}
-    with tempfile.TemporaryDirectory() as tmp:
-        shutil.copy2(index, f"{tmp}/index")
-        dates = {"GIT_AUTHOR_DATE": date, "GIT_COMMITTER_DATE": date}
-        env = {**os.environ, **who, **dates, "GIT_INDEX_FILE": f"{tmp}/index"}
-        tree = read_git(path, "write-tree", env=env, deadline=deadline).strip()
-        said = f"staged files of {path.name}"
-        return read_git(path, "commit-tree", tree, "-p", "HEAD", "-m", said, env=env, deadline=deadline).strip()
 
 
 def drafts(path: Path) -> dict[Path, bytes]:
