@@ -679,7 +679,10 @@ def tidy(args: argparse.Namespace) -> None:
     if args.cmd == "rm":
         say(ship_tidy.rm(here, args.target))
     elif args.cmd == "sweep":
-        ship_tidy.say_all(ship_tidy.sweep(here, budget=args.budget))
+        report: list[dict] | None = [] if args.json else None
+        lines = ship_tidy.sweep(here, budget=args.budget, report=report, dry=args.dry_run)
+        found = {"lines": lines, "entries": report, "complete": ship_tidy.complete(lines)}
+        ship_tidy.say_all([json.dumps(found)] if args.json else lines)
     else:
         link_and_init(Path(git(here, "rev-parse", "--show-toplevel")), main_checkout(here))
 
@@ -696,7 +699,10 @@ def main(argv: list[str] | None = None) -> int:
     for name in ("project", "lane", "what"):
         wt.add_argument(f"--{name}", default="")
     sub.add_parser("rm", usage="make wt-rm WT=<path or folder>").add_argument("target")
-    sub.add_parser("sweep", usage="make wt-sweep2").add_argument("--budget", type=float, default=ship_tidy.BUDGET)
+    sw = sub.add_parser("sweep", usage="make wt-sweep2")
+    sw.add_argument("--budget", type=float, default=ship_tidy.BUDGET)
+    sw.add_argument("--json", action="store_true", help="print the lines, the entries and complete as JSON")
+    sw.add_argument("--dry-run", action="store_true", help="say what it would do; change nothing")
     sub.add_parser("submodules", usage="make wt-submodules")
     ship_names.parsers(sub)
     rd = sub.add_parser(
