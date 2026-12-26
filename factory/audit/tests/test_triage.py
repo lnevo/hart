@@ -502,6 +502,22 @@ class Tree(unittest.TestCase):
         self.assertFalse(tree.parent.exists())
         self.assertEqual(len(self.worktrees().strip().splitlines()), 1)
 
+    def test_the_record_of_another_missing_worktree_stays(self) -> None:
+        other = Path(self.tmp.name, "offline")
+        subprocess.run(["git", "worktree", "add", "-q", "--detach", str(other)], cwd=self.repo, check=True)
+        other.rename(other.with_name("away"))
+        with self.assertRaises(triage.TriageError), self.tree("f" * 40):
+            pass
+        with self.tree(self.sha) as tree:
+            shutil.rmtree(tree)
+        self.assertIn("offline", self.worktrees())
+        self.assertEqual(len(self.worktrees().strip().splitlines()), 2)
+
+    def test_a_verifier_started_after_the_stop_is_killed(self) -> None:
+        self.addCleanup(triage.STOPPED.clear)
+        triage.kill_verifiers()
+        self.assertEqual(triage.run_process(["sleep", "30"], timeout=20).code, -signal.SIGKILL)
+
     def test_an_unknown_sha_is_a_triage_error(self) -> None:
         with self.assertRaises(triage.TriageError), self.tree("f" * 40):
             pass

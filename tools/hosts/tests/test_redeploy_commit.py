@@ -120,7 +120,6 @@ class RedeployHead(unittest.TestCase):
         for line in redeploy_trees(cls.tmp / "tmpdir"):  # a run killed before its trap: unregister what it left
             git("worktree", "remove", "--force", line[len("worktree ") :], check=False)
         shutil.rmtree(cls.tmp, ignore_errors=True)
-        git("worktree", "prune", check=False)
 
     def test_runs_without_the_network(self) -> None:
         self.assertEqual(self.done.returncode, 0, self.done.stderr[-3000:])

@@ -34,12 +34,15 @@ def scratch_tree(repo: Path, prefix: str, commit: str, error: type[Exception] = 
     finally:
         for s in old:
             signal.signal(s, signal.SIG_IGN)
-        if parent:
-            done = git_try("worktree", "remove", "--force", "--force", str(parent / "tree"), cwd=repo)
-            shutil.rmtree(parent, ignore_errors=True)
-            if done is None or done.returncode:
-                git_try("worktree", "prune", cwd=repo)  # why: git still lists a tree it could not remove
-            if parent.exists():
-                print(f"the temporary worktree {tree} could not be removed", file=sys.stderr)
-        for s, handler in old.items():
-            signal.signal(s, handler)
+        try:
+            if parent:
+                remove = ("worktree", "remove", "--force", "--force", str(parent / "tree"))
+                done = git_try(*remove, cwd=repo)
+                shutil.rmtree(parent, ignore_errors=True)
+                if done is None or done.returncode:
+                    git_try(*remove, cwd=repo)  # why: drops our record alone; prune drops every missing one
+                if parent.exists():
+                    print(f"the temporary folder {parent} could not be removed", file=sys.stderr)
+        finally:
+            for s, handler in old.items():
+                signal.signal(s, handler)

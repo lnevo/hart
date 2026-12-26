@@ -64,6 +64,7 @@ MAX_TURNS = 12
 MAX_BUDGET_USD = 0.75
 GH_TIMEOUT = 60
 KILL_GRACE = 10
+STOPPED = threading.Event()
 RUNNING: set[int] = set()  # why: the verifiers' process groups, which a terminal's Ctrl-C does not reach
 # No Bash: the prompt holds finding text from the PR, and `git show --output=` or `git grep -O` would write or run.
 VERIFIER_TOOLS = ["Read", "Grep", "Glob"]
@@ -157,6 +158,7 @@ def kill_group(pid: int) -> None:
 
 
 def kill_verifiers() -> None:
+    STOPPED.set()
     for pid in list(RUNNING):
         kill_group(pid)
 
@@ -177,6 +179,8 @@ def run_process(argv: list[str], timeout: float, cwd: Path = ROOT) -> Run:
     except OSError as exc:
         return Run(code=127, out="", err=f"could not start {argv[0]}: {exc}")
     RUNNING.add(proc.pid)
+    if STOPPED.is_set():
+        kill_group(proc.pid)  # why: started after kill_verifiers() read RUNNING
     try:
         out, err = proc.communicate(timeout=timeout)
     except subprocess.TimeoutExpired:
@@ -446,13 +450,13 @@ def main(argv: list[str] | None = None) -> int:
         with scratch_tree(ROOT, "hart-triage-", head.sha, TriageError) as tree:
             try:
                 results = run_all(findings, lambda f: verify(f, head, args.timeout, tree), args.jobs, cap)
-            finally:
+            except (KeyboardInterrupt, SystemExit):
                 kill_verifiers()  # why: before the worktree goes, which can take a while
+                raise
     except TriageError as exc:
         print(f"triage: {exc}", file=sys.stderr)
         return 2
     except (KeyboardInterrupt, SystemExit) as stop:
-        kill_verifiers()  # why: one may have started during the clean-up
         print("triage: stopped, no brief written", file=sys.stderr, flush=True)
         os._exit(stop.code if isinstance(stop, SystemExit) else 130)  # why: a thread may wait 30 minutes for a slot
     path = write_outputs(args.out or DEFAULT_OUT / str(args.pr), args.pr, head, results)
