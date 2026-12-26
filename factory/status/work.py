@@ -295,6 +295,10 @@ def build(logs: Logs, now: datetime, name_check: decisions.NameCheck | None = No
     resolver = owners.Resolver(logs.pages, pr_lane, logs.files, logs.archived)
     merged = with_projects(merged, prs, resolver, now, logs.late_bodies)
     projects_json = lane_waits.annotate([asdict(p) for p in projects], prs, starts, now)
+    merged_at = {m["number"]: m["at"] for m in merged}
+    for p in projects_json:
+        p["finished"], p["total"] = summary.lane_counts(p)
+        p["merged_today"] = summary.merged_today_lanes(p, merged_at, today)
     return {
         "schema": SCHEMA,
         "built": now.isoformat(timespec="seconds"),
@@ -307,6 +311,7 @@ def build(logs: Logs, now: datetime, name_check: decisions.NameCheck | None = No
         "proposed": [{**asdict(t), "state": t.state} for t in topics],
         "merged": sorted(merged, key=lambda m: m["at"], reverse=True),
         "merged_today": sum(1 for m in merged if m["at"][:10] == today),
+        "merged_today_lanes": sum(len(p["merged_today"]) for p in projects_json),
         "deploys": deploys[-30:][::-1],
         "last_deploy": {
             h: next((d for d in reversed(deploys) if h in str(d.get("host", "")).split("+")), None)

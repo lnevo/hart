@@ -824,6 +824,15 @@ function hartShownPercent(project, built) {
   return pct;
 }
 
+// Today's merges in words, lanes and PRs: "32 lanes, 54 PRs merged today"; an older work.json has no lane count.
+function hartMergedToday(work) {
+  const prs = hartNum(work, "merged_today");
+  if (prs == null) return "Missing merged_today";
+  const lanes = hartNum(work, "merged_today_lanes");
+  if (lanes == null) return hartNword(prs, "merge today", "merges today");
+  return hartNword(lanes, "lane", "lanes") + ", " + hartNword(prs, "PR", "PRs") + " merged today";
+}
+
 function hartRunning(work) {
   if (!work || typeof work !== "object" || !Array.isArray(work.projects)) return null;
   return work.projects.filter(p => p && p.status === "running");
@@ -1163,8 +1172,7 @@ function hartPaintSuperWork(got, summary, now) {
   const running = hartRunning(work);
   if (!("main" in work)) hartSet("ribbon-main", "Missing main");
   else hartSet("ribbon-main", hartMainText(work.main, "ribbon"));
-  const merges = hartNum(work, "merged_today");
-  hartSet("ribbon-merges", merges == null ? "Missing merged_today" : hartNword(merges, "merge today", "merges today"));
+  hartSet("ribbon-merges", hartMergedToday(work));
   if (work.github === false) hartSet("ribbon-prs", "Could not read open PRs");
   else if (!Array.isArray(work.open_prs)) hartSet("ribbon-prs", "Missing open_prs");
   else hartSet("ribbon-prs", hartNword(work.open_prs.length, "open PR", "open PRs"));

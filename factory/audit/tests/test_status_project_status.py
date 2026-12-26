@@ -42,6 +42,17 @@ class ProjectStatusTest(unittest.TestCase):
         self.assertEqual((got["finished"], got["total"], got["status_text"]), (1, 3, "1/3"))
 
 
+class MergedTodayTest(unittest.TestCase):
+    def test_lanes_are_counted_once_whatever_their_prs(self):
+        lanes = [
+            {"id": "A", "status": "merged", "prs": [1, 2]},
+            {"id": "B", "status": "review", "prs": [3]},
+            {"id": "C", "status": "done", "prs": [4]},
+        ]
+        at = {1: "2026-12-12T09:00", 2: "2026-12-12T10:00", 3: "2026-12-12T10:00", 4: "2026-12-11T10:00"}
+        self.assertEqual(summary.merged_today_lanes({"lanes": lanes}, at, "2026-12-12"), ["A"])
+
+
 class UnstartedRowsTest(unittest.TestCase):
     PAGE = (
         "# P\n\nStatus: running\n\n| Lane | What | Who |\n|---|---|---|\n"
