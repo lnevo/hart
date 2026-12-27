@@ -25,7 +25,7 @@ import subprocess
 import sys
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import asdict, dataclass, field, replace
+from dataclasses import asdict, dataclass, field
 from collections.abc import Callable
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -43,7 +43,7 @@ import work_model
 
 work_model.REPO = REPO
 ARCHIVED = work_model.ARCHIVED = "archive/history/wiki/projects/"
-from work_model import DAYS as DAYS, PROJECTS as PROJECTS, REF as REF, Lane as Lane, Project as Project, Run as Run
+from work_model import DAYS as DAYS, REF as REF, Lane as Lane, Project as Project
 import decisions
 import engineer
 import events
@@ -63,29 +63,9 @@ import unowned
 import up_next
 import waves
 import work_load
-from lane_table import (
-    STARTS_COLUMNS,
-    WHAT_CHARS as WHAT_CHARS,
-    first_sentence as first_sentence,
-    lane_cells,
-    lane_what as lane_what,
-    lane_whats as lane_whats,
-    plain as plain,
-)
-from work_github import (
-    NO_VERDICT as NO_VERDICT,
-    local,
-    main_ci,
-    portal_prs as pull_requests,
-    read_pages as read_pages,
-    wiki_pages,
-)
-from work_projects import (  # why: the old names other modules and tests import
-    ProjectBuilder as ProjectBuilder,
-    lands_stopped,
-    ms,
-    wiki_status as wiki_status,
-)
+from lane_table import STARTS_COLUMNS, lane_cells
+from work_github import local, main_ci, portal_prs as pull_requests, wiki_pages
+from work_projects import lands_stopped, ms, wiki_status as wiki_status
 
 SCHEMA = 1
 SAMPLE_HOURS = 24  # host load chart
@@ -106,9 +86,10 @@ def hook_blocks(folder: Path = HOOK_BLOCKS, since: datetime | None = None) -> li
         for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
             try:
                 b = json.loads(line)
-            except ValueError:
+                at = ms(b["at"])
+            except (ValueError, TypeError, KeyError):
                 continue
-            if isinstance(b, dict) and b.get("at") and (since is None or ms(b["at"]) >= since.timestamp()):
+            if since is None or at >= since.timestamp():
                 out.append({"at": b["at"], "hook": b.get("hook", ""), "rule": str(b.get("rule", ""))})
     return sorted(out, key=lambda b: ms(b["at"]), reverse=True)
 
@@ -143,25 +124,9 @@ def inside_spans(samples: list[dict[str, Any]], spans: list[list[int]]) -> list[
     return sorted(hit)
 
 
-def project_samples(p: Project, samples: list[dict[str, Any]], now: datetime) -> list[dict[str, Any]]:
-    """The samples inside the project's span, thinned to SAMPLES_SHOWN; work/projects.js spanSamples repeats this rule."""
-    span = samples_span(p, now)
-    if not span:
-        return []
-    inside = [samples[i] for i in inside_spans(samples, [span])]
-    step = -(-len(inside) // SAMPLES_SHOWN) or 1
-    # why: Windows is sampled about every fifth minute, so even thinning drops most of its points; they are all kept
-    return [s for i, s in enumerate(inside) if i % step == 0 or "win_load1" in s]
-
-
 def spanned(samples: list[dict[str, Any]], spans: list[list[int]]) -> list[dict[str, Any]]:
     # why: the samples inside at least one project's span, each once; sorted times and bisect, not samples x spans
     return [samples[i] for i in inside_spans(samples, spans)]
-
-
-@dataclass(frozen=True)
-class Flow:
-    merged: list[dict[str, Any]]
 
 
 @dataclass(frozen=True)
@@ -174,7 +139,7 @@ class Logs:
     archived: dict[str, str] | None = None
     asked: list[dict[str, Any]] | None = None
     coordinators: list[dict[str, Any]] | None = None
-    flow: Flow | None = None
+    flow: list[dict[str, Any]] | None = None
     files: Callable[[int], list[str]] | None = None  # why: a merged PR's files, for owners.by_files
     late_bodies: Callable[[date], list[dict[str, Any]]] | None = None  # why: bodies of merges the PR read missed
     jobs: job_lanes.Jobs = field(default_factory=lambda: job_lanes.Jobs([]))
@@ -263,7 +228,7 @@ def build(logs: Logs, now: datetime, name_check: decisions.NameCheck | None = No
     owned = {n for p in projects for ln in p.lanes for n in ln.prs}
     today = now.date().isoformat()
     if logs.flow is not None:
-        merged = merge_flow.build(logs.flow.merged)
+        merged = merge_flow.build(logs.flow)
     else:  # why: GitHub's merge search failed; the PRs read by date still give the window's merges
         merged = [merge_flow.merge_record(p) for p in prs if p["state"] == "MERGED"]
     merged = [m for m in merged if m["at"][:10] >= since.isoformat()]
@@ -283,7 +248,6 @@ def build(logs: Logs, now: datetime, name_check: decisions.NameCheck | None = No
         "up_next": up_next.build(projects_json, open_pr_rows(prs), logs.pages, now),
         "open_prs": open_pr_rows(prs),
         "unowned": [pr["number"] for pr in prs if pr["state"] == "OPEN" and pr["number"] not in owned],
-        "proposed": [{**asdict(t), "state": t.state} for t in topics],
         "merged": sorted(merged, key=lambda m: m["at"], reverse=True),
         "merged_today": sum(1 for m in merged if m["at"][:10] == today),
         "merged_today_lanes": sum(len(p["merged_today"]) for p in projects_json),
@@ -306,7 +270,7 @@ def build(logs: Logs, now: datetime, name_check: decisions.NameCheck | None = No
     }
 
 
-def read_flow(now: datetime) -> Flow | None:
+def read_flow(now: datetime) -> list[dict[str, Any]] | None:
     # why: the merges are in origin/main's first-parent merge commits; GitHub is asked, per day, only when git cannot answer
     local_merged = merge_local.merged(work_model.REPO, REF, now.date() - timedelta(days=DAYS))
     if local_merged is None:
@@ -315,7 +279,7 @@ def read_flow(now: datetime) -> Flow | None:
         merged, ok = merge_flow.github_with(gh_gate.run, (now.date(), DAYS), local_merged, merge_flow.CACHE, None)
     if not ok and not merged:
         return None
-    return Flow(merged)
+    return merged
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -361,7 +325,7 @@ def main(argv: list[str] | None = None) -> int:
         prs, main, flow, jobs = f_prs.result(), f_ci.result(), f_flow.result(), f_jobs.result()
         crew = f_crew.result()
     if flow is not None:
-        flow = replace(flow, merged=merge_local.adopt(flow.merged, prs))
+        flow = merge_local.adopt(flow, prs)
     with steps.step("work.pr_pages"):
         pages.update(unowned.pr_pages(prs or [], {**archived, **pages}, pr_lane, github_prs.page_reader(str(REPO))))
     logs = Logs(

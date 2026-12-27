@@ -166,7 +166,6 @@ class WorkTest(unittest.TestCase):
             (p.title, p.status, p.coordinator),
             ("Status portal (2026-11-30)", "running", "hart-ed, since 2026-11-30 12:00"),
         )
-        self.assertEqual(p.claims, ["agent/claude/sp-4, .claude/worktrees/sp-4, since 2026-11-30 12:00"])
         (lane,) = p.lanes
         self.assertEqual((lane.id, lane.status, lane.prs, lane.branch), ("SP-4", "merged", [41], "agent/claude/sp-4"))
         self.assertEqual(
@@ -237,28 +236,6 @@ class WorkTest(unittest.TestCase):
         self.assertEqual(lane_eta.eta_at("Mon 10:30", at("12:00")), at("10:30", "2026-12-07"))
 
     @unittest.skipUnless(shutil.which("node"), "node not installed")
-    def test_the_page_reads_etas_both_ways_as_work_py_does(self):
-        new_york(self)
-        js = (ROOT / "factory/status/site/work/projects.js").read_text()
-        cases = [
-            ("23:50", at("00:05", "2026-12-01")),
-            ("23:00", at("00:05", "2026-12-01")),
-            ("00:15", at("22:44")),
-            ("Tue 23:50", at("00:05", "2026-12-02")),
-            ("Tue 22:00", at("00:05", "2026-12-02")),
-            ("Mon 10:30", at("12:00")),
-            ("thursday 14:00", at("12:00")),
-        ]
-        script = (
-            "global.window={};global.Portal={esc:String,short:String,hm:String,ms:Date.parse,when:String,REPO:'',out:()=>''};"
-            + js
-            + f";console.log(JSON.stringify({json.dumps(cases)}.map(([e,f])=>window.Work.etaAt(e,Date.parse(f)))))"
-        )
-        got = json.loads(subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True).stdout)
-        want = [datetime.fromisoformat(lane_eta.eta_at(e, f)).timestamp() * 1000 for e, f in cases]
-        self.assertEqual(got, want)
-
-    @unittest.skipUnless(shutil.which("node"), "node not installed")
     def test_the_portal_bar_links_the_current_section_to_its_page(self):
         js = (ROOT / "factory/status/site/shared/portal.js").read_text()
         script = (
@@ -293,38 +270,21 @@ class WorkTest(unittest.TestCase):
         self.assertEqual(got[2:], ["", "", "", "", ""])
 
     @unittest.skipUnless(shutil.which("node"), "node not installed")
-    def test_the_page_places_an_eta_from_the_note_that_gave_it_when_the_data_has_no_eta_at(self):
+    def test_the_page_places_a_lane_at_its_eta_and_one_with_none_at_its_last_change(self):
+        new_york(self)
         js = (ROOT / "factory/status/site/work/projects.js").read_text()
-        p = {
-            "status": "running",
-            "timeline": [
-                {"at": at("00:31"), "kind": "worktree"},
-                {"at": at("22:44"), "kind": "note", "lane": "L", "eta": "00:15"},
-            ],
-            "lanes": [{"id": "L", "status": "running", "eta": "00:15", "updated": at("22:50"), "prs": []}],
-        }
+        lane = {"status": "running", "updated": at("22:50"), "prs": []}
+        eta = {"eta": "00:15", "eta_at": at("00:15", "2026-12-01")}
+        p = {"status": "running", "timeline": [], "lanes": [lane | eta | {"id": "L"}, lane | {"id": "N"}]}
         script = (
             "global.window={};global.Portal={esc:String,short:String,hm:String,ms:Date.parse,when:String,REPO:'',out:()=>''};"
             + js
-            + f";const p={json.dumps(p)},svg=window.Work.chronology(p,Date.parse('{at('23:55')}'));"
-            "console.log(JSON.stringify({svg,thu:new Date(window.Work.etaAt('thursday 14:00',Date.parse('2026-11-30T12:00:00-05:00'))).toISOString(),"
-            "bad:window.Work.etaAt('Satellite 10:00',0)}))"
+            + f";console.log(window.Work.chronology({json.dumps(p)},Date.parse('{at('23:55')}')))"
         )
-        got = json.loads(
-            subprocess.run(
-                ["node", "-e", script],
-                capture_output=True,
-                text=True,
-                check=True,
-                env={**os.environ, "TZ": "America/New_York"},
-            ).stdout
-        )
-        self.assertIn("ETA 00:15", got["svg"])
-        self.assertIn(">2026-12-01<", got["svg"])  # the axis runs past midnight to the ETA
-        self.assertNotIn("Chronology from 00:", got["svg"])  # not back at the run's first morning
-        self.assertEqual(
-            (got["thu"], got["bad"]), ("2026-12-03T19:00:00.000Z", None)
-        )  # the page reads weekdays as work.py does
+        svg = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True).stdout
+        self.assertIn("ETA 00:15", svg)
+        self.assertIn("changed 22:50", svg)
+        self.assertIn(">2026-12-01<", svg)  # the axis runs past midnight to the ETA
 
     @unittest.skipUnless(shutil.which("node"), "node not installed")
     def test_home_shows_a_running_project_whose_lane_has_no_timeline_yet(self):
@@ -623,6 +583,21 @@ class WorkTest(unittest.TestCase):
             Path(d, "blocks.jsonl").write_bytes(good % b"a" + b"\xff\xfe damaged\n" + good % b"b")
             got = work.hook_blocks(Path(d))
         self.assertEqual(sorted(b["rule"] for b in got), ["a", "b"])
+
+    def test_a_hook_block_whose_time_does_not_parse_is_left_out(self):
+        good = {"at": "2026-11-30T12:00:00-05:00", "rule": "good"}
+        rows = [
+            good,
+            *({"at": bad, "rule": "bad"} for bad in ("noon", "", 5, None, ["x"])),
+            {"rule": "none"},
+            [],
+            "at",
+            7,
+        ]
+        with tempfile.TemporaryDirectory() as d:
+            Path(d, "blocks.jsonl").write_text("\n".join(json.dumps(r) for r in rows))
+            for since in (None, datetime(2026, 11, 30, tzinfo=TZ)):
+                self.assertEqual([b["rule"] for b in work.hook_blocks(Path(d), since)], ["good"])
 
 
 if __name__ == "__main__":

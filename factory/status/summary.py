@@ -14,7 +14,6 @@ SCHEMA = 1
 GOAL_CHARS = 220
 GOAL_ENOUGH = 60
 UNFINISHED = ("running", "blocked", "review", "queued")
-LANE_STATES = ("running", "blocked", "review", "queued", "failed", "merged", "done", "closed", "paused")
 QUESTION_HEADINGS = re.compile(r"^##+\s+(?:waiting on the owner|questions for the owner|open for the owner)\s*$", re.I)
 NOT_PROSE = re.compile(r"(#|-|\||\*|>|Status:|Lead:|Claimed:|ETA:|Goal:)")
 BULLET = re.compile(r"^(?:-|\d+\.)\s+")
@@ -45,12 +44,6 @@ class Question(TypedDict):
     project: str
     title: str
     text: str
-
-
-class Attention(TypedDict):
-    kind: Literal["decision", "notice"]
-    text: str
-    url: str
 
 
 class Handling(TypedDict):
@@ -172,10 +165,6 @@ def card_grades(scores: dict[str, Any] | None) -> list[Card]:
     return out
 
 
-def state_order(state: str) -> tuple[int, str]:
-    return (LANE_STATES.index(state) if state in LANE_STATES else len(LANE_STATES), state)
-
-
 def status_text(finished: int, total: int, blocked: int) -> str:
     # why: total is the started lanes that are not closed plus the page rows nobody started
     if not total:
@@ -211,12 +200,9 @@ def project_line(p: dict[str, Any], merged_at: dict[int, str], today: str) -> di
     return {
         "id": p["id"],
         "title": p["title"],
-        "page": p["page"],
         "finished": finished,
         "total": total,
         "status_text": status_text(finished, total, blocked),
-        "goal": p.get("goal", ""),
-        "lanes": {k: by_state[k] for k in sorted(by_state, key=state_order)},
         "running": len(by_state.get("running", [])),
         "review": len(by_state.get("review", [])),
         "blocked": len(by_state.get("blocked", [])),
@@ -237,21 +223,6 @@ def waiting_on_owner(projects: list[dict[str, Any]]) -> list[Question]:
         for p in projects
         if p["status"] == "running"
         for q in p.get("questions", [])
-    ]
-
-
-def decision_url(did: str) -> str:
-    return f"#decision-{did}"
-
-
-def attention(decisions: list[dict[str, Any]]) -> list[Attention]:
-    return [
-        Attention(
-            kind="decision",
-            text=f"{' '.join(filter(None, (d['title'], d.get('lane', ''))))}: {d['text']}",
-            url=decision_url(d["id"]),
-        )
-        for d in decisions
     ]
 
 
@@ -281,7 +252,6 @@ def build(work: dict[str, Any], scores: dict[str, Any] | None, now: datetime) ->
     merged_at = {m["number"]: m["at"] for m in work.get("merged", [])}
     lines = [project_line(p, merged_at, today) for p in work.get("projects", []) if p["status"] == "running"]
     main = main_state(work.get("main"))
-    decisions = decisions_waiting(work)
     return {
         "schema": SCHEMA,
         "built": now.isoformat(timespec="seconds"),
@@ -298,8 +268,7 @@ def build(work: dict[str, Any], scores: dict[str, Any] | None, now: datetime) ->
         },
         "next_eta": next_eta([p for p in work.get("projects", []) if p["status"] == "running"]),
         "waiting": waiting_on_owner(work.get("projects", [])),
-        "decisions": decisions,
-        "attention": attention(decisions),
+        "decisions": decisions_waiting(work),
         "handling": handling(work, main),
     }
 

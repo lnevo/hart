@@ -31,7 +31,6 @@ class Lane:
     prio: int | None = None  # why: the GM page's Up next sorts by it; nothing sets it since the job records
     started: str = ""
     updated: str = ""
-    carried: bool = False  # why: projects.js reads it; no lane sets it since the job records
     state: str = ""  # why: one word for the page (lane_waits.state_of); fill() sets it when a job waits on the owner
     who: str = ""  # why: an agent type or a sessions.names() name; the page is public
 
@@ -43,7 +42,6 @@ class Project:
     status: str  # why: running | done | proposed, from the wiki Status line, else from project events
     page: str  # why: the wiki page's path in the repo
     coordinator: str = ""
-    claims: list[str] = field(default_factory=list)  # why: the page's Claimed: lines, as written
     goal: str = ""
     questions: list[str] = field(default_factory=list)
     started: str = ""
@@ -57,7 +55,6 @@ class Project:
     lead_context: int | None = None
     lead_context_at: str = ""
     timeline: list[dict[str, Any]] = field(default_factory=list)
-    day: str = ""  # why: a wave's local date (waves.py); "" for every other project
     wave: str = ""  # why: unowned or dependabot for a wave (waves.py); the Projects list and Gantt skip a closed one
     # why: [from, to] in epoch ms; the project page takes its host-load samples from data/samples.json inside it
     samples_span: list[int] = field(default_factory=list)

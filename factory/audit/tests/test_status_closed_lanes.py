@@ -17,7 +17,6 @@ import hartlib.root  # noqa: E402
 ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("factory/status", "factory/agent", "factory/audit/tests")
 import close_rules  # noqa: E402
-import summary  # noqa: E402
 import work  # noqa: E402
 from test_status_job_lanes import job, pr, projects  # noqa: E402
 
@@ -59,10 +58,6 @@ class ClosedLanes(unittest.TestCase):
         closed = [(ln.eta, ln.eta_at, ln.blocker) for ln in p.lanes if ln.status == "closed"]
         self.assertEqual(closed, [("", "", "")] * 2)
         self.assertEqual(p.timeline, EVS, "the timeline keeps every event")
-
-    def test_the_summary_orders_closed_after_done(self) -> None:
-        self.assertGreater(summary.state_order("closed"), summary.state_order("done"))
-        self.assertLess(summary.state_order("closed"), summary.state_order("unknown-state"))
 
 
 @unittest.skipUnless(shutil.which("node"), "node not installed")
