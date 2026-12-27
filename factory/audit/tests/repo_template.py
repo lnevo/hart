@@ -32,6 +32,7 @@ class RepoTemplate:
         self.base = Path(tempfile.mkdtemp()).resolve()
         self.work = self.base / "work"
         self.work.mkdir()
+        self.stages: dict[str, dict[str, bytes]] = {}
         build(self.work)
         shutil.copytree(self.work, self.base / "template", symlinks=True, ignore=SKIP)
 
@@ -39,6 +40,19 @@ class RepoTemplate:
         wipe(self.work)
         shutil.copytree(self.base / "template", self.work, symlinks=True, ignore=SKIP)
         return self.work
+
+    def stage(self, name: str, build: Callable[[], None]) -> None:
+        kept = self.base / name
+        before = {str(p.relative_to(self.work)): p.read_bytes() for p in self.work.rglob("*") if p.is_file()}
+        if name not in self.stages:
+            build()
+            shutil.copytree(self.work, kept, symlinks=True, ignore=SKIP)
+            self.stages[name] = before
+            return
+        if self.stages[name] != before:  # why: the copy would drop what the test did first
+            raise ValueError(f"{name} is copied only onto the files it was built from")
+        wipe(self.work)
+        shutil.copytree(kept, self.work, symlinks=True, ignore=SKIP)
 
     def close(self) -> None:
         wipe(self.base)
@@ -115,6 +129,10 @@ def ship_repo(test: unittest.TestCase, gh: str, files: dict[str, str]) -> tuple[
     test.addCleanup(patch.stop)
     main = root / "repo"
     return root, main, main / ".claude/worktrees/topic"
+
+
+def ship_stage(root: Path, name: str, build: Callable[[], None]) -> None:
+    next(t for t in _SHIP.values() if t.work == root).stage(name, build)
 
 
 @mock.patch.dict(os.environ)
