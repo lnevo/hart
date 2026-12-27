@@ -69,7 +69,6 @@ class Portal(unittest.TestCase):
         data = self.build([{**pr(4), "title": "Tab reset", "url": "u", "closedAt": None}], {})
         lanes = [ln for p in data["projects"] if p.get("wave") == unowned.ID for ln in p["lanes"]]
         self.assertEqual([ln["what"] for ln in lanes], ["proposed: tab-reset · Tab reset"])
-        self.assertEqual([(t["topic"], t["state"]) for t in data["proposed"]], [("tab-reset", "proposed")])
 
     def test_an_adopted_pr_is_a_lane_of_the_page(self) -> None:
         pages = {"tab-reset": "# Tab reset\n\nStatus: active\n"}

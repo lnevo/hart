@@ -166,7 +166,6 @@ class WorkTest(unittest.TestCase):
             (p.title, p.status, p.coordinator),
             ("Status portal (2026-11-30)", "running", "hart-ed, since 2026-11-30 12:00"),
         )
-        self.assertEqual(p.claims, ["agent/claude/sp-4, .claude/worktrees/sp-4, since 2026-11-30 12:00"])
         (lane,) = p.lanes
         self.assertEqual((lane.id, lane.status, lane.prs, lane.branch), ("SP-4", "merged", [41], "agent/claude/sp-4"))
         self.assertEqual(

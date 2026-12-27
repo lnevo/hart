@@ -252,7 +252,6 @@ def build(logs: Logs, now: datetime, name_check: decisions.NameCheck | None = No
         "up_next": up_next.build(projects_json, open_pr_rows(prs), logs.pages, now),
         "open_prs": open_pr_rows(prs),
         "unowned": [pr["number"] for pr in prs if pr["state"] == "OPEN" and pr["number"] not in owned],
-        "proposed": [{**asdict(t), "state": t.state} for t in topics],
         "merged": sorted(merged, key=lambda m: m["at"], reverse=True),
         "merged_today": sum(1 for m in merged if m["at"][:10] == today),
         "merged_today_lanes": sum(len(p["merged_today"]) for p in projects_json),
