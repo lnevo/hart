@@ -57,8 +57,8 @@ class Selects(unittest.TestCase):
 
     def test_every_unit_extra_job_is_a_kind_and_a_test_file(self) -> None:
         sc.unit_decls.check_tables()
-        files = {Path(f).stem for f in tracked()}
-        self.assertEqual([], [k for k in (*sc.unit_decls.EXTRA, *sc.unit_decls.DOCS_K) if k.split()[1] not in files])
+        keys = {u.key for u in sc.units(False)}
+        self.assertEqual([], [k for k in (*sc.unit_decls.EXTRA, *sc.unit_decls.DOCS_K) if k not in keys])
 
     def test_each_reader_added_to_unit_extra_selects_its_test(self) -> None:
         for path, test in (
