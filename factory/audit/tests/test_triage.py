@@ -211,13 +211,16 @@ class Concurrency(unittest.TestCase):
                 ran.append("b")
                 return triage.Result(f, "WRONG")
 
-            with gate.held(lock):
-                other = threading.Thread(target=lambda: triage.run_all([finding("b")], work, jobs=1, cap=cap))
-                with contextlib.redirect_stdout(io.StringIO()):
+            other = threading.Thread(target=lambda: triage.run_all([finding("b")], work, jobs=1, cap=cap))
+            try:
+                with gate.held(lock), contextlib.redirect_stdout(io.StringIO()):
                     other.start()
                     time.sleep(0.3)
                     self.assertEqual(ran, [])
-            other.join(5)
+            finally:
+                if other.ident:
+                    other.join(5)
+            self.assertFalse(other.is_alive())
             self.assertEqual(ran, ["b"])
         with gate.held(None):
             pass
