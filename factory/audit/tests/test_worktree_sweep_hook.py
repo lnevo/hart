@@ -319,6 +319,14 @@ class LanesAtSessionStart(unittest.TestCase):
 
 
 class SessionLineAtStart(unittest.TestCase):
+    def test_the_owner_inbox_is_first_and_a_broken_one_never_stops_the_start(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            script = Path(tmp) / HOOK.OWED_SCRIPT
+            script.parent.mkdir(parents=True)
+            for body, want in (('return ["Owner tickets"]', ["Owner tickets"]), ("raise ValueError", [])):
+                script.write_text(f"def bulletin_lines():\n    {body}\n")
+                self.assertEqual(run_start(self, tmp, "startup", clock_line=["Now"]), [*want, "Now"])
+
     def test_the_line_comes_from_the_projects_script_with_the_hooks_session_id(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             script = Path(tmp) / HOOK.SESSION_SCRIPT
