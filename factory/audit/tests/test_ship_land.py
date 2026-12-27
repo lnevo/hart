@@ -157,11 +157,15 @@ class LandCase(unittest.TestCase):
         with unittest.mock.patch.dict(os.environ, HART_LAND_COMMIT=git(repo, "rev-parse", MERGE.MAIN_REF)):
             return MERGE.land(repo, number)
 
-    def test_closed_pr_and_other_base_refused(self) -> None:
-        self.pr(state="CLOSED")
-        self.fails(self.land, 5, text="only an open PR into main")
-        self.pr(baseRefName="other")
-        self.fails(self.land, 5, text="only an open PR into main")
+    def test_a_closed_held_or_conflicting_pr_or_another_base_is_refused(self) -> None:
+        base, conflict = "only an open PR into main", "conflicts with main"
+        for field, value, text in (
+            ("state", "CLOSED", base), ("baseRefName", "other", base), ("labels", [{"name": "hold"}], "is held"),
+            ("mergeable", "CONFLICTING", conflict), ("mergeStateStatus", "DIRTY", conflict),
+        ):  # fmt: skip
+            with self.subTest(field=field):
+                self.pr(**{field: value})
+                self.fails(self.land, 5, text=text)
 
     def test_red_main_refused_unless_the_title_fixes_it(self) -> None:
         self.set(run_list=RED)
