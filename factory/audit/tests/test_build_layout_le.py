@@ -324,6 +324,7 @@ class Built(unittest.TestCase):
             if ET.fromstring(m["xml"]).tag == "sensoricon"
         }
         self.assertTrue(status)
+        self.assertFalse([s for s in status if (s or "").startswith("NX ")])  # nor in the list itself
         self.assertEqual({el.get("sensor") for el in self.le.iter("sensoricon")}, status)
         self.assertEqual(B.base_band(self.bands), 0)  # staging, found by its level, is drawn first
         self.assertTrue(self.P.masts)
