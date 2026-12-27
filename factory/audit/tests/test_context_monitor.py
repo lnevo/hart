@@ -38,6 +38,27 @@ class Fixture(unittest.TestCase):
         path.write_text(json.dumps({"*": {"pct": pct, "at": at.isoformat()}}), encoding="utf-8")
 
 
+class Files(Fixture):
+    def test_read_dict_is_empty_for_anything_but_an_object(self) -> None:
+        path = self.base / "x.json"
+        self.assertEqual(cm.read_dict(path), {})
+        for text, want in (("{x", {}), ("[1]", {}), ('{"a": 1}', {"a": 1})):
+            path.write_text(text, encoding="utf-8")
+            self.assertEqual(cm.read_dict(path), want, text)
+
+    def test_write_text_atomic_replaces_a_link_and_leaves_no_temp_file(self) -> None:
+        other, path = self.base / "other", self.base / "new" / "x.json"
+        other.write_text("other", encoding="utf-8")
+        cm.write_text_atomic(path, "first")
+        path.unlink()
+        path.symlink_to(other)
+        cm.write_text_atomic(path, "second")
+        self.assertEqual((path.is_symlink(), path.read_text(), other.read_text()), (False, "second", "other"))
+        with mock.patch.object(cm.os, "replace", side_effect=OSError), self.assertRaises(OSError):
+            cm.write_text_atomic(path, "third")
+        self.assertEqual([p.name for p in path.parent.iterdir()], ["x.json"])
+
+
 class Gauge(Fixture):
     def test_reading_fresh_stale_and_bad(self) -> None:
         self.statusline(42)

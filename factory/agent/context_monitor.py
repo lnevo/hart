@@ -35,19 +35,38 @@ def read_json(path: Path) -> Any:
         return None
 
 
+def read_dict(path: Path) -> dict[str, Any]:
+    data = read_json(path)
+    return data if isinstance(data, dict) else {}
+
+
+def write_text_atomic(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.part")
+    try:
+        tmp.write_text(text, encoding="utf-8")
+        os.replace(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def parse_at(text: Any) -> datetime | None:
+    try:
+        at = datetime.fromisoformat(str(text))
+    except ValueError:
+        return None
+    return at if at.tzinfo else None
+
+
 def reading(session: str, now: datetime, base: Path | None = None) -> int | None:
     # why: a reading nobody rewrote for FRESH belongs to a session that stopped, so no gauge
     if not SESSION.match(session):
         return None
-    data = read_json((base or base_dir()) / "statusline" / f"{session}.json")
-    entry = data.get("*") if isinstance(data, dict) else None
+    entry = read_dict((base or base_dir()) / "statusline" / f"{session}.json").get("*")
     if not isinstance(entry, dict) or not isinstance(entry.get("pct"), int):
         return None
-    try:
-        at = datetime.fromisoformat(str(entry.get("at")))
-    except ValueError:
-        return None
-    return entry["pct"] if at.tzinfo and now - at <= FRESH else None
+    at = parse_at(entry.get("at"))
+    return entry["pct"] if at and now - at <= FRESH else None
 
 
 def step(pct: int) -> str:
@@ -80,8 +99,7 @@ def trend_path(session: str, base: Path) -> Path:
 
 
 def load_trend(path: Path) -> tuple[list[tuple[datetime, int]], bool, set[int]]:
-    data = read_json(path)
-    data = data if isinstance(data, dict) else {}
+    data = read_dict(path)
     points: list[tuple[datetime, int]] = []
     for row in data.get("points", []) if isinstance(data.get("points"), list) else []:
         try:
@@ -94,12 +112,9 @@ def load_trend(path: Path) -> tuple[list[tuple[datetime, int]], bool, set[int]]:
 
 
 def save_trend(path: Path, points: list[tuple[datetime, int]], notified: bool, told: set[int] | None = None) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(f".{os.getpid()}.tmp")
     rows = [[at.isoformat(), p] for at, p in points[-KEEP:]]
     body = {"points": rows, "notified": notified, "told": sorted(told or ())}
-    tmp.write_text(json.dumps(body), encoding="utf-8")
-    os.replace(tmp, path)
+    write_text_atomic(path, json.dumps(body))
 
 
 def clear_order(pct: int, told: set[int]) -> str:

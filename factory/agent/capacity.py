@@ -71,6 +71,7 @@ hartlib.root.use("factory/agent", "factory/pipeline", "factory", root=hartlib.ro
 import claude_busy  # noqa: E402
 import ship_locks  # noqa: E402
 import timing_rows  # noqa: E402
+from session_registry import alive as pid_alive  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 
@@ -298,18 +299,6 @@ def reachable(host: str, port: int, timeout: float = REMOTE_PROBE) -> bool:
     probe.start()
     probe.join(timeout)
     return bool(answered)
-
-
-def pid_alive(pid: int) -> bool:
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True
-    except (OSError, OverflowError):
-        return False
-    return True
 
 
 def remote_busy(base: str, slots: int, now: float | None = None, alive: Callable[[int], bool] = pid_alive) -> int:

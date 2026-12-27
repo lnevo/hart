@@ -9,6 +9,8 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 from typing import Any
 
+from context_monitor import read_dict as load
+
 PER_DAY = 12.0
 KEEP = 20.0
 WINDOWS = {"five_hour": "5h", "seven_day": "week"}
@@ -33,14 +35,6 @@ def window(data: Any, key: str, now: datetime) -> dict[str, Any] | None:
     if isinstance(reset, bool) or not isinstance(reset, (int, float)) or not math.isfinite(reset) or reset <= 0:
         return None
     return {"percent": pct, "resets_at": int(reset), "observed_at": int(now.timestamp())}
-
-
-def load(path: Path) -> dict[str, Any]:
-    try:
-        saved = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-    return saved if isinstance(saved, dict) else {}
 
 
 def save(path: Path, data: Any, session: Any, now: datetime) -> None:
