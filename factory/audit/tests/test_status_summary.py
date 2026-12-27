@@ -1,9 +1,7 @@
 import json
-import os
 import shutil
 import subprocess
 import sys
-import time
 import unittest
 import unittest.mock
 from datetime import UTC, date, datetime, timedelta, timezone
@@ -19,6 +17,7 @@ import cards_read  # noqa: E402
 import job_lanes  # noqa: E402
 import summary  # noqa: E402
 import work  # noqa: E402
+from host_case import new_york  # noqa: E402
 from test_status_job_lanes import job, projects  # noqa: E402
 
 TZ = timezone(timedelta(hours=-5))
@@ -92,18 +91,7 @@ def lane_body(lane: str, page: str = "process-reset") -> str:
 
 class NewYorkClock(unittest.TestCase):
     def setUp(self):
-        old = os.environ.get("TZ")
-        os.environ["TZ"] = "America/New_York"
-        time.tzset()
-
-        def back():
-            if old is None:
-                os.environ.pop("TZ", None)
-            else:
-                os.environ["TZ"] = old
-            time.tzset()
-
-        self.addCleanup(back)
+        new_york(self)
 
 
 class PageFieldsTest(unittest.TestCase):

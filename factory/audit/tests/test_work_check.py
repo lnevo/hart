@@ -2,10 +2,8 @@
 
 import io
 import json
-import os
 import sys
 import tempfile
-import time
 import unittest
 import unittest.mock
 from contextlib import redirect_stderr, redirect_stdout
@@ -22,6 +20,7 @@ import job_lanes  # noqa: E402
 import summary  # noqa: E402
 import work  # noqa: E402
 import work_check  # noqa: E402
+from host_case import new_york  # noqa: E402
 from test_status_job_lanes import job  # noqa: E402
 
 TZ = timezone(timedelta(hours=-5))
@@ -68,18 +67,7 @@ def fixture(*prs: dict) -> dict:
 
 class NewYorkClock(unittest.TestCase):
     def setUp(self) -> None:
-        old = os.environ.get("TZ")
-        os.environ["TZ"] = "America/New_York"
-        time.tzset()
-
-        def back() -> None:
-            if old is None:
-                os.environ.pop("TZ", None)
-            else:
-                os.environ["TZ"] = old
-            time.tzset()
-
-        self.addCleanup(back)
+        new_york(self)
 
 
 class FixtureTest(NewYorkClock):

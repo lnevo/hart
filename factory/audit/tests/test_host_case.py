@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import os
 import socket
 import subprocess
 import sys
+import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -14,7 +17,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/audit/tests")
-from host_case import HostTouched, host_call, no_host  # noqa: E402
+from host_case import HostTouched, host_call, new_york, no_host  # noqa: E402
 
 
 class NoHost(unittest.TestCase):
@@ -39,6 +42,21 @@ class NoHost(unittest.TestCase):
         with no_host() as touched:
             done = subprocess.run([sys.executable, "-c", "print(1)"], capture_output=True, text=True, check=True)
         self.assertEqual((done.stdout, touched), ("1\n", []))
+
+
+class NewYork(unittest.TestCase):
+    def test_the_clock_is_new_york_s_in_the_test_and_the_host_s_after_it(self) -> None:
+        self.addCleanup(time.tzset)
+        for zone in ({"TZ": "Asia/Tokyo"}, {}):
+            with self.subTest(zone=zone), mock.patch.dict(os.environ, zone):
+                if not zone:
+                    os.environ.pop("TZ", None)
+                time.tzset()
+                before, inner = (os.environ.get("TZ"), time.tzname), unittest.TestCase()
+                new_york(inner)
+                self.assertEqual(time.tzname, ("EST", "EDT"))
+                inner.doCleanups()
+                self.assertEqual((os.environ.get("TZ"), time.tzname), before)
 
 
 if __name__ == "__main__":

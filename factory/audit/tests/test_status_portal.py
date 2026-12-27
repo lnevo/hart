@@ -9,7 +9,6 @@ import subprocess
 import sys
 import tarfile
 import tempfile
-import time
 import unittest
 import unittest.mock
 from datetime import date, datetime, timedelta, timezone
@@ -26,6 +25,7 @@ import build  # noqa: E402
 import events  # noqa: E402
 import lane_eta  # noqa: E402
 import work  # noqa: E402
+from host_case import new_york  # noqa: E402
 from test_status_job_lanes import job, projects  # noqa: E402
 
 TZ = timezone(timedelta(hours=-5))
@@ -33,22 +33,6 @@ TZ = timezone(timedelta(hours=-5))
 
 def at(hhmm: str, day: str = "2026-11-30") -> str:
     return datetime.fromisoformat(f"{day}T{hhmm}:00").replace(tzinfo=TZ).isoformat()
-
-
-def new_york(test: unittest.TestCase) -> None:
-    """Run `test` on New York's clock: ETAs are read on the host's local clock, and CI runs in UTC."""
-    old = os.environ.get("TZ")
-    os.environ["TZ"] = "America/New_York"
-    time.tzset()
-
-    def back() -> None:
-        if old is None:
-            os.environ.pop("TZ", None)
-        else:
-            os.environ["TZ"] = old
-        time.tzset()
-
-    test.addCleanup(back)
 
 
 class EventsTest(unittest.TestCase):

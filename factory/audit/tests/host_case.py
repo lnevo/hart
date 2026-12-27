@@ -5,6 +5,8 @@ from __future__ import annotations
 import os
 import socket
 import subprocess
+import time
+import unittest
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from types import ModuleType
@@ -15,6 +17,15 @@ HOST_PROGRAMS = frozenset({"ps", "lsof"})
 
 class HostTouched(AssertionError):
     pass
+
+
+def new_york(test: unittest.TestCase) -> None:
+    # why: ETAs are read on the host's local clock, and CI runs in UTC
+    zone = mock.patch.dict(os.environ, {"TZ": "America/New_York"})
+    zone.start()
+    time.tzset()
+    test.addCleanup(time.tzset)  # why: cleanups run last first, so TZ is back before this reads it
+    test.addCleanup(zone.stop)
 
 
 def _argv(args: object) -> list[str]:

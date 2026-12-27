@@ -180,6 +180,23 @@ class Sweep(Folders):
         self.assertEqual([7], self.alarms(self.lane_pr("soonish")))
         self.assertEqual([7], self.alarms(self.lane_pr(None, body="")))
 
+    def test_a_pr_with_the_hold_label_is_not_listed_and_raises_no_alarm(self) -> None:
+        gh = mock.Mock(return_value=done([listed(7, 6, PASSED) | {"labels": [{"name": "rerail"}, {"name": "hold"}]}]))
+        self.assertEqual([], U.sweep(NOW, 8, gh))
+        self.assertIn("labels", gh.call_args.args[0][-1].split(","), "gh is asked for the labels")
+        self.assertEqual([], list(events.read(NOW.date(), kinds=("notice",))))
+
+    def test_a_draft_without_the_hold_label_still_alarms(self) -> None:
+        draft = listed(7, 6, PASSED) | {"isDraft": True}
+        self.assertEqual([7], self.alarms(draft | {"labels": []}))
+        self.assertEqual([7], self.alarms(draft | {"labels": [{"name": "on hold"}]}))
+
+    def test_missing_or_odd_labels_keep_the_alarm(self) -> None:
+        self.assertEqual([7], self.alarms(listed(7, 6, PASSED)))
+        for odd in (None, "hold", 5, {"name": "hold"}, ["hold"], [None], [{}], [{"name": ["hold"]}]):
+            with self.subTest(labels=odd):
+                self.assertEqual([7], self.alarms(listed(7, 6, PASSED) | {"labels": odd}))
+
     def test_an_error_while_reading_the_records_keeps_the_alarm(self) -> None:
         pr = self.lane_pr((NOW + timedelta(hours=1)).isoformat())
         with mock.patch.object(job_record, "read_all", side_effect=OSError("gone")):

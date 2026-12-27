@@ -238,6 +238,20 @@ class CrewInTheBuild(unittest.TestCase):
             )
         self.assertEqual((len(rows), ok), (1, True))
 
+    def test_a_late_ps_loses_only_the_minute_s_load_sample(self) -> None:
+        def late(cmd: list[str], **_: Any) -> Any:
+            raise subprocess.TimeoutExpired(cmd, 10)
+
+        real = work_load.sample
+        with (
+            mock.patch.object(work_load, "sample", side_effect=lambda repo: real(repo, late)),
+            mock.patch.object(work.events, "append") as append,
+        ):
+            answer = subprocess.CompletedProcess([], 0, json.dumps([comment(GOOD)]), "")
+            rows, ok = self.sessions(sample=True, return_value=answer)
+        self.assertEqual((len(rows), ok), (1, True))
+        append.assert_not_called()
+
     def test_a_late_answer_leaves_the_rest_of_the_build(self) -> None:
         self.assertEqual(self.sessions(side_effect=subprocess.TimeoutExpired(["gh"], 20, SECRET)), ([], True))
 
