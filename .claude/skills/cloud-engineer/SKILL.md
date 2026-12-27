@@ -26,6 +26,7 @@ The Engineer is a cloud Claude Code session (no Mac) that does read-only work fo
 ## Where results go
 
 - One self-contained `JOB n RESULT` (or `JOB n QUESTION`) comment on #2780 only.
-- At the end of every job, rewrite `## Engineer state` in #2780's body (at most 1,400 characters: Goal, Decisions, Done, Open jobs, Next step) and put this as its first line, refreshed at least every 2 hours:
-  `Context: 64% at 2026-12-19 13:46 EST` (the real percentage and time; zone UTC, EST, EDT or +HH:MM; optional `, model <name>` after the time; the last such line wins). The figure is `context_usage.used_tokens / max_tokens` from `get_session`.
+- At the end of every job, rewrite `## Engineer state` in #2780's body (at most 1,400 characters: Goal, Decisions, Done, Open jobs, Next step).
+- Keep one comment of your own on #2780 for your context. Edit it at each ACK and result, and at least every 2 hours (`gh api -X PATCH repos/lnevo/hart/issues/comments/<id> -F body=@file`); post no new one for it. Its first line is exactly:
+  `Context: 64% at 2026-12-19 13:46 EST, Cloud Engineer 2` (the real percentage and time; zone EST, EDT in summer, or UTC). The name is Cloud Engineer 1, Cloud Engineer 2, Cloud Engineer 3 or Windows Engineer. `, model <id>` may follow it (letters, digits, dots and hyphens). A line in any other form gives no row on the status page. The figure is `context_usage.used_tokens / max_tokens` from `get_session`.
 - A session that has compacted reads this skill again before its next job.

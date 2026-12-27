@@ -1,73 +1,92 @@
 from __future__ import annotations
 
+import json
 import re
-from datetime import UTC, datetime, timedelta, timezone, tzinfo
-from zoneinfo import ZoneInfo
+import subprocess
+import sys
+from datetime import UTC, datetime, timedelta, timezone
 from typing import Any
+from zoneinfo import ZoneInfo
 
-PR = 2780  # why: the Engineer's only state home; its body has a "## Engineer state" section
-NAME = "Engineer"
+import gh_gate
+import github_prs
+from work_model import Run
+
+PR = 2780  # why: each crew session keeps one comment of its own on this PR and edits it
+OWNER = github_prs.REPO_SLUG.split("/")[0]  # why: the PR is public; a comment from any other login is not read
+NAMES = ("Cloud Engineer 1", "Cloud Engineer 2", "Cloud Engineer 3", "Windows Engineer")
 STALE = timedelta(hours=2)  # why: same age as sessions.STALE; an older reading is a dead or idle session
+WINDOW = timedelta(hours=2)  # why: only comments changed this recently are asked for
+PAGE = 100  # why: the most GitHub gives in one call; the oldest come first, so the long-lived crew comments lead
+TIMEOUT = 20
 NEW_YORK = ZoneInfo("America/New_York")
-# why: the line is "Context: 52% at 2026-12-19 12:40 EST", then optionally ", model opus 4.7"
+ZONES = {"UTC": UTC, "EST": timezone(timedelta(hours=-5)), "EDT": timezone(timedelta(hours=-4))}
+# why: "Context: 52% at 2026-12-19 12:40 EST, Cloud Engineer 2", then optionally ", model claude-opus-5"
 LINE = re.compile(
-    r"^\s*(?:[-*]\s*)?Context:\s*(\d{1,3})%\s+at\s+(\d{4}-\d\d-\d\d)[ T](\d\d:\d\d)\s*([A-Za-z]{1,3}|[+-]\d\d:?\d\d)"
-    r"(?:\s*[,;]?\s*model\s+(.+?))?\s*$",
-    re.M,
+    r"Context: (100|[1-9]?[0-9])% at (20[0-9]{2}-[0-9]{2}-[0-9]{2}) ([0-9]{2}:[0-9]{2}) (UTC|EST|EDT), "
+    rf"({'|'.join(map(re.escape, NAMES))})(?:, model ([A-Za-z0-9][A-Za-z0-9.-]{{0,39}}))?"
 )
 
 
-def zone(text: str, local: datetime) -> tzinfo | None:
-    # why: only UTC, New York time (EST or EDT, which must match the date) and a numeric offset are read; other names are refused
-    if text.upper() in ("UTC", "Z"):
-        return UTC
-    if text.upper() in ("EST", "EDT"):
-        east = local.replace(tzinfo=NEW_YORK)
-        return NEW_YORK if east.tzname() == text.upper() else None
-    m = re.fullmatch(r"([+-])(\d\d):?(\d\d)", text)
+def reading(comment: Any, now: datetime) -> tuple[datetime, dict[str, Any]] | None:
+    if not isinstance(comment, dict) or not isinstance(user := comment.get("user"), dict):
+        return None
+    body = comment.get("body")
+    if user.get("login") != OWNER or not isinstance(body, str):
+        return None
+    m = LINE.fullmatch(body.split("\n", 1)[0].removesuffix("\r"))
     if not m:
         return None
-    if int(m[2]) >= 24 or int(m[3]) >= 60:
-        return None  # why: timezone() raises past 24 hours; an impossible offset is refused like an unknown name
-    delta = timedelta(hours=int(m[2]), minutes=int(m[3]))
-    return timezone(-delta if m[1] == "-" else delta)
-
-
-def section(body: str) -> str:
-    m = re.search(r"^##\s+Engineer state\s*$(.*?)(?=^##\s|\Z)", body, re.M | re.S)
-    return m[1] if m else ""
-
-
-def rows(body: str | None, now: datetime) -> list[dict[str, Any]]:
-    # why: a missing body, section or line is no row and no error; the last line in the section is the newest
-    found = list(LINE.finditer(section(body or "")))
-    if not found:
-        return []
-    m = found[-1]
-    pct = int(m[1])
     try:
-        local = datetime.fromisoformat(f"{m[2]}T{m[3]}")
+        when = datetime.fromisoformat(f"{m[2]}T{m[3]}").replace(tzinfo=ZONES[m[4]])
     except ValueError:
-        return []
-    tz = zone(m[4], local)
-    if tz is None or pct > 100:
-        return []
-    when = local.replace(tzinfo=tz)
-    fresh = now - when <= STALE  # why: a stale reading keeps the row with no number, as sessions.build does
-    return [
-        {
-            "session": "engineer",
-            "name": NAME,
-            "model": (m[5] or "").strip(),
-            "projects": [],
-            "context": pct if fresh else None,
-            "at": when.isoformat(),
-        }
-    ]
+        return None
+    # why: EST in summer or EDT in winter is a wrong time, not a reading
+    if when > now or (m[4] != "UTC" and when.astimezone(NEW_YORK).tzname() != m[4]):
+        return None
+    return when, {
+        "session": m[5].lower().replace(" ", "-"),
+        "name": m[5],
+        "model": m[6] or "",
+        "projects": [],
+        "context": int(m[1]) if now - when <= STALE else None,  # why: a stale reading keeps the row with no number
+        "at": when.isoformat(),
+    }
 
 
-def from_prs(prs: list[dict[str, Any]], now: datetime) -> list[dict[str, Any]]:
-    for pr in prs:
-        if pr.get("number") == PR:
-            return rows(pr.get("body") if isinstance(pr.get("body"), str) else None, now)
-    return []
+def rows(comments: Any, now: datetime) -> list[dict[str, Any]]:
+    newest: dict[str, tuple[datetime, dict[str, Any]]] = {}
+    for comment in comments if isinstance(comments, list) else ():
+        got = reading(comment, now)
+        if got and (got[1]["name"] not in newest or got[0] >= newest[got[1]["name"]][0]):
+            newest[got[1]["name"]] = got
+    return [newest[name][1] for name in NAMES if name in newest]
+
+
+def read(now: datetime, real: Run | None = None) -> list[dict[str, Any]]:
+    def alone(cmd: list[str], **kw: Any) -> subprocess.CompletedProcess[str]:
+        # why: these rows are extra; their late or offline answer must not mark GitHub down for the build's other reads
+        try:
+            done = (real or subprocess.run)(cmd, **kw)
+        except subprocess.TimeoutExpired:
+            return subprocess.CompletedProcess(cmd, 1, "", "")
+        return subprocess.CompletedProcess(cmd, done.returncode, done.stdout, "")
+
+    query = f"since={github_prs.stamp(now - WINDOW)}&per_page={PAGE}"
+    try:
+        done = gh_gate.run(
+            ["gh", "api", f"repos/{github_prs.REPO_SLUG}/issues/{PR}/comments?{query}"],
+            real=alone,
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=TIMEOUT,
+        )
+        comments = json.loads(done.stdout) if done.returncode == 0 else None
+    except (OSError, subprocess.SubprocessError, ValueError):
+        comments = None
+    if not isinstance(comments, list):
+        # why: fixed words only; the answer and gh's error may hold text from a public PR
+        print("work: crew comments not read", file=sys.stderr)
+        return []
+    return rows(comments, now)
