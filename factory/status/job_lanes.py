@@ -22,6 +22,7 @@ from job_record import ENDED, OPEN, Job, condition, link, local
 from lane_table import lane_states, lane_whats, multi_id, state_kind
 import proposed
 import session_registry
+import sessions
 import unowned
 from work_model import DAYS, Lane, Project
 from work_projects import ProjectBuilder
@@ -37,6 +38,7 @@ class Jobs:
     rows: list[Job]
     live: Collection[str] | None = None
     places: Collection[str] = ()
+    names: Mapping[str, str] = field(default_factory=dict)
 
 
 def read(repo: Path) -> Jobs:
@@ -44,7 +46,8 @@ def read(repo: Path) -> Jobs:
     for name in bad:
         print(f"work: bad job record skipped: {name}", file=sys.stderr)
     try:
-        return Jobs(rows, session_registry.running_sessions(), job_record.worktrees(repo))
+        live, places = session_registry.running_sessions(), job_record.worktrees(repo)
+        return Jobs(rows, live, places, sessions.names())
     except (OSError, subprocess.SubprocessError) as err:
         print(f"work: lost jobs not looked for: {err}", file=sys.stderr)
         return Jobs(rows)
@@ -119,10 +122,13 @@ def fill(ln: Lane, group: Group, jobs: Jobs, now: datetime) -> bool:
     last = (job or group.jobs[-1]) if group.jobs else None
     ln.text = str(group.prs[-1].get("title") or "") if group.prs else last["title"] if last else ""
     ln.branch = (last["branch"] if last else "") or str(group.prs[-1].get("headRefName") or "" if group.prs else "")
+    who = last["who"] if last else {}
+    ln.who = str(who.get("agent") or jobs.names.get(who.get("session", ""), ""))
     begun = [local(t) for t in [*(j["started"] for j in group.jobs), *(p.get("createdAt") for p in group.prs)] if t]
     ln.started = min(begun).isoformat(timespec="seconds") if begun else ""
     if job and job["blocked_on"]:
         ln.status, ln.blocker = "blocked", job["blocked_on"].get("why") or job["blocked_on"]["kind"]
+        ln.state = "waiting on you" if job["blocked_on"]["kind"] == "owner" else ""
     elif in_review or job:
         ln.status = "review" if in_review else "running"
         # why: a job of this Mac that names no session does not know whether the lane is alive, when another job does
