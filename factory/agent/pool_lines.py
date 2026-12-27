@@ -171,7 +171,7 @@ def pools(
         "grok": lambda: grok(at),
         "cloud": cloud,
     }
-    return dict((name, _read(read, at)) for name, read in readers.items() if only in ("", name))
+    return {name: _read(read, at) for name, read in readers.items() if only in ("", name)}
 
 
 def lines(snapshot: Callable[[], Snapshot], remote: Callable[[], Remote], now: datetime | None = None) -> list[str]:

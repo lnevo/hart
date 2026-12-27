@@ -169,7 +169,7 @@ let cells=[];const hqTable=(h,r)=>{cells=r;return el('table')},hqLanesTable=el('
                 for n in ("hartProjectDue", "hartPaintUpNext", "hartNextRow", "hartActiveRow", "hqPaintLanes")
             )
             + "hartPaintUpNext();hqPaintLanes();"
-            + "console.log(JSON.stringify({up:all(boxes['upnext-rows']),next:all(hartNextRow(hartNextState.running[0],now,'')),"
+            + "console.log(JSON.stringify({up:all(boxes['upnext-rows']),next:all(hartNextRow(hartNextState.running[0],now,'')),merged:all(hartNextRow(hartNextState.running[0],now,'','merged')),"
             + "active:all(hartActiveRow(hartNextState.running[0],now,'')),"
             + "odd:all(hartNextRow({id:'q',lanes:[null]},now,'')),none:all(hartNextRow({id:'r'},now,'')),lanes:cells.map(c=>c[7])}))"
         )
@@ -181,6 +181,7 @@ let cells=[];const hqTable=(h,r)=>{cells=r;return el('table')},hqLanesTable=el('
         self.assertIn("Missing lane", got["odd"])
         self.assertIn("Missing lanes", got["none"])
         self.assertNotIn("gone", got["next"])
+        self.assertIn("gone", got["merged"])
         self.assertIn("28 Dec 09:00", got["active"])
         self.assertEqual(got["lanes"], ["28 Dec 09:00", "—"])
 

@@ -243,6 +243,12 @@ class Public(Home):
         for secret in ("box.example", str(self.home), "make ", "HART_"):
             self.assertNotIn(secret, text)
 
+    def test_one_pool_can_be_read_alone(self) -> None:
+        def unread() -> capacity.Snapshot:
+            self.fail("the Mac was read for another pool")
+
+        self.assertEqual([r["name"] for r in pool_lines.rows(unread, box, NOW, "windows")], ["windows"])
+
     def test_a_pool_that_cannot_be_read_says_so_and_the_others_go_on(self) -> None:
         def broken() -> capacity.Remote:
             raise ImportError("box.example at 192.0.2.7, /Users/someone")

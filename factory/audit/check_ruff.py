@@ -284,7 +284,8 @@ def main(argv: list[str] | None = None) -> int:
         print(listed)
         print(
             f"check_ruff: {unformatted} file(s) not as ruff format writes them. "
-            "Run: ruff format FILE... (the version python3 factory/audit/check_ruff.py --pin prints)"
+            "Run: ruff format FILE... (the version python3 factory/audit/check_ruff.py --pin prints), then this check again: "
+            "a `# noqa` that ruff moved goes back on the first line of its statement"
         )
     if count or unformatted:
         return 1

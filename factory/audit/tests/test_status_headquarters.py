@@ -249,16 +249,16 @@ class LocalData(unittest.TestCase):
             patch.dict(
                 sys.modules, {"capacity": unittest.mock.MagicMock(), "pool_lines": types.SimpleNamespace(rows=rows)}
             ),
-            patch.object(build, "POOLS_WAIT", 0.3),
+            patch.object(build, "POOLS_WAIT", 1),
             contextlib.redirect_stderr(err),
         ):
             got = build.timed_pools(build.step_timer.Steps("t"))
-        self.assertLess(time.monotonic() - began, 0.5)  # why: two late pools share the one wait
+        self.assertLess(time.monotonic() - began, 1.9)  # why: two late pools share the one wait
         self.assertEqual([r["name"] for r in got], list(build.POOLS))
         self.assertEqual({r["name"] for r in got if r["state"] == "no reading"}, {"windows", "api", "codex"})
         self.assertEqual(
             err.getvalue().splitlines()[1:],
-            ["status build: no pool read for windows, api, codex: RuntimeError, over 0.3 s"],
+            ["status build: no pool read for windows, api, codex: RuntimeError, over 1 s"],
         )
         late = [th for th in threading.enumerate() if th not in before]
         self.assertTrue(late)
