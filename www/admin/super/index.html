@@ -523,7 +523,9 @@ function hartProjectDue(project, nowMs, over) {
     const soon = hartSoonest(project, nowMs);
     return soon.overdue ? (soon.eta ? soon.eta + " · " + over : over) : soon.eta;
   }
-  const late = hartLateText(t, nowMs), none = project.unscheduled;
+  // why: due_at is the latest of the lanes, so a lane already late must win the line over one due later
+  const late = hartLateText(t, nowMs), none = project.unscheduled, soon = late ? null : hartSoonest(project, nowMs);
+  if (soon && soon.overdue) return soon.eta + " · " + over;
   return hartEtaLabel(t, nowMs) + (late ? " · " + late : "") + (none > 0 ? " · " + none + " with no ETA" : "");
 }
 
