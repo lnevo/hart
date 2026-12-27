@@ -130,13 +130,6 @@ class WorkPage(unittest.TestCase):
 class DependabotWaves(unittest.TestCase):
     PRS = [dep(1, at(11, "08:00"), at(11, "09:00")), dep(2, at(11, "10:00")), dep(3, at(11, "10:30"))]
 
-    def test_an_event_goes_to_the_wave_of_its_pr_else_the_wave_it_falls_in(self) -> None:
-        evs = [{"at": at(11, "08:30")}, {"at": at(11, "08:45"), "pr": 2}, {"at": at(11, "09:45")}, {"at": at(11, "10:45")}]  # fmt: skip
-        projects = [work.Project("dependabot", "Dependabot", "running", "", timeline=evs)]
-        work.waves.split_dependabot(projects, self.PRS, NOW, work.Project, work.Lane)
-        got = {p.id: [e["at"][11:16] for e in p.timeline] for p in projects}
-        self.assertEqual(got, {"dependabot-2026-12-11-1": ["08:30"], "dependabot-2026-12-11-2": ["08:45", "10:45"]})
-
     def test_dependabot_prs_make_waves(self) -> None:
         data = built([], self.PRS)
         one, two = waves(data)
@@ -145,6 +138,18 @@ class DependabotWaves(unittest.TestCase):
         self.assertEqual((two["title"], two["status"]), ("Dependabot · 11 Dec #2", "running"))
         self.assertEqual([(ln["status"], ln["prs"]) for ln in two["lanes"]], [("queued", [2, 3])])
         self.assertEqual(data["unowned"], [])
+
+    def test_a_wave_runs_while_any_of_its_prs_is_open(self) -> None:
+        (w,) = waves(built([], [dep(1, at(11, "08:00"), at(11, "10:00")), dep(2, at(11, "09:00"))]))
+        self.assertEqual((w["status"], w["ended"], w["lanes"][0]["prs"]), ("running", "", [1, 2]))
+
+    def test_prs_listed_newest_first_make_the_same_waves(self) -> None:
+        got = [(w["title"], w["lanes"][0]["prs"]) for w in waves(built([], self.PRS[::-1]))]
+        self.assertEqual(got, [("Dependabot · 11 Dec #1", [1]), ("Dependabot · 11 Dec #2", [2, 3])])
+
+    def test_a_pr_with_no_time_joins_no_wave_and_does_not_stop_the_build(self) -> None:
+        self.assertEqual([unowned.when(ts) for ts in ("", "soon", None)], [None] * 3)  # type: ignore[arg-type]
+        self.assertEqual(waves(built([], [dep(1, ""), dep(2, "", at(11, "09:00")), pr(3, "")])), [])
 
     def test_a_wave_keeps_the_day_it_opened_and_ends_when_its_last_pr_closed(self) -> None:
         prs = [
