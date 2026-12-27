@@ -52,7 +52,7 @@ def reading(comment: Any, now: datetime) -> tuple[datetime, dict[str, Any]] | No
         "model": m[6] or "",
         "projects": [],
         "context": int(m[1]) if now - when <= STALE else None,  # why: a stale reading keeps the row with no number
-        "at": when.isoformat(),
+        "at": when.astimezone(NEW_YORK).isoformat(),
     }
 
 
@@ -85,7 +85,7 @@ def read(now: datetime, real: Run | None = None) -> list[dict[str, Any]]:
             timeout=TIMEOUT,
         )
         comments = json.loads(done.stdout) if done.returncode == 0 else None
-    except (OSError, subprocess.SubprocessError, ValueError):
+    except (OSError, subprocess.SubprocessError, ValueError, RecursionError):
         comments = None
     if not isinstance(comments, list):
         # why: fixed words only; the answer and gh's error may hold text from a public PR

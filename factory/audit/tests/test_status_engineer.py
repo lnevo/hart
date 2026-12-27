@@ -66,7 +66,7 @@ class CrewRows(unittest.TestCase):
 
     def test_utc_and_summer_time_are_read(self) -> None:
         (r,) = engineer.rows([comment(line(at="2026-12-19 17:45 UTC"))], NOW)
-        self.assertEqual((r["context"], r["at"]), (52, "2026-12-19T17:45:00+00:00"))
+        self.assertEqual((r["context"], r["at"]), (52, "2026-12-19T12:45:00-05:00"))
         (r,) = engineer.rows([comment(line(at="2026-07-01 12:00 EDT"))], datetime(2026, 7, 1, 16, 30, tzinfo=UTC))
         self.assertEqual((r["context"], r["at"]), (52, "2026-07-01T12:00:00-04:00"))
 
@@ -143,7 +143,7 @@ class CrewCall(unittest.TestCase):
         ((cmd, kw),) = self.calls
         url = "repos/lnevo/hart/issues/2780/comments?since=2026-12-19T11:50:00Z&per_page=100"
         self.assertEqual(cmd, ["gh", "api", url])
-        self.assertEqual(kw["timeout"], engineer.TIMEOUT)
+        self.assertEqual(kw["timeout"], 20)
 
     def test_a_reading_three_hours_old_is_still_asked_for_and_shows_without_a_number(self) -> None:
         edited = datetime(2026, 12, 19, 14, 50, tzinfo=UTC)  # why: the line's own time; not edited since
@@ -171,6 +171,12 @@ class CrewCall(unittest.TestCase):
                 self.assertEqual(self.read(**case), ([], "work: crew comments not read\n"))
                 # why: the build's other GitHub reads still run after this one fails
                 self.assertEqual(gh_gate.down(), "")
+
+    def test_an_answer_nested_too_deep_gives_no_rows(self) -> None:
+        deep = "[" * 100_000 + "]" * 100_000
+        with self.assertRaises(RecursionError):
+            json.loads(deep)
+        self.assertEqual(self.read(deep), ([], "work: crew comments not read\n"))
 
     def test_no_call_is_made_when_github_is_already_down(self) -> None:
         gh_gate.mark_down("test")

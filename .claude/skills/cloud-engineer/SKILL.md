@@ -18,7 +18,7 @@ The Engineer is a cloud Claude Code session (no Mac) that does read-only work fo
 ## Restart (after a /clear, a compaction or a new session)
 
 1. Attach the repository: `add_repo` for `lnevo/hart`, clone it, `register_repo_root`. For the schematic tests, clone `lnevo/model-railroad-skills` at the commit `external/model-railroad-skills` pins and point `SCHEMATIC_PLUGIN` at its `plugins/schematic-maps`.
-2. Set the session title to "Engineer" (`set_session_title`).
+2. Set the session title to the name the session was started with, such as "Cloud Engineer 2" (`set_session_title`).
 3. `subscribe_pr_activity` on `lnevo/hart` pull 2780 (a re-subscribe is harmless).
 4. Read the `## Engineer state` section of #2780's body, then the newest `JOB n BRIEF` comment, and carry on from "Next step". If a brief says "as before", ask.
 5. Unread peer messages and notifications: `ReadNotifications`, then act on a brief only through #2780.
@@ -27,6 +27,11 @@ The Engineer is a cloud Claude Code session (no Mac) that does read-only work fo
 
 - One self-contained `JOB n RESULT` (or `JOB n QUESTION`) comment on #2780 only.
 - At the end of every job, rewrite `## Engineer state` in #2780's body (at most 1,400 characters: Goal, Decisions, Done, Open jobs, Next step).
-- Keep one comment of your own on #2780 for your context. Edit it at each ACK and result, and at least every 2 hours (`gh api -X PATCH repos/lnevo/hart/issues/comments/<id> -F body=@file`); post no new one for it. Its first line is exactly:
-  `Context: 64% at 2026-12-19 13:46 EST, Cloud Engineer 2` (the real percentage and time; zone EST, EDT in summer, or UTC). The name is Cloud Engineer 1, Cloud Engineer 2, Cloud Engineer 3 or Windows Engineer. `, model <id>` may follow it (letters, digits, dots and hyphens). A line in any other form gives no row on the status page. The figure is `context_usage.used_tokens / max_tokens` from `get_session`.
+- Keep one comment of your own on #2780 for your context. The first time, post it and keep its id. Edit it at each ACK and result, and at least every 2 hours (`gh api -X PATCH repos/lnevo/hart/issues/comments/<id> -F body=@file`); post no new one for it. A restarted or cleared session first looks for the comment that starts with `Context:` and holds its own name, and edits that one. Its first line is exactly:
+  `Context: 64% at 2026-12-19 13:46 EST, Cloud Engineer 2`
+  - The percentage is a whole number: `context_usage.used_tokens / max_tokens` from `get_session`.
+  - The time comes from `TZ=America/New_York date '+%Y-%m-%d %H:%M %Z'`, never typed: a time even a few minutes ahead gives no row.
+  - The name is the one the session was started with: Cloud Engineer 1, Cloud Engineer 2, Cloud Engineer 3 or Windows Engineer. Two sessions never use one name. A session that does not know its name asks the Chief Engineer.
+  - `, model <id>` may follow the name, without brackets, e.g. `claude-opus-5-6`; leave out `[1m]`.
+  - A line in any other form gives no row on the status page.
 - A session that has compacted reads this skill again before its next job.
