@@ -551,7 +551,8 @@ def orient_lines(
     elif items:
         try:
             record_printed([q["id"] for q in items])
-        except OSError:  # why: the lines still print; an unwritten record only means they are listed again
+        except (OSError, UnicodeDecodeError):
+            # why: the lines still print; an unwritten record only means they are listed again
             pass
     return waiting + decisions_ask.info_lines(items) + owner + (tail if short else answer_lines(path, when, branch))
 

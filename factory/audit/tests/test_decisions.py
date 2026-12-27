@@ -421,6 +421,13 @@ class Nudge(Pages):
         lines = decisions.orient_lines(now=AT + timedelta(minutes=1))
         self.assertTrue(any(did in line for line in lines))
 
+    def test_a_printed_file_with_invalid_utf8_does_not_stop_the_long_orient(self) -> None:
+        did = self.ask("Keep one answers file?")["id"]
+        self.answers.parent.mkdir(parents=True, exist_ok=True)
+        (self.answers.parent / "printed.txt").write_bytes(b"\xff\xfe damaged\n")
+        lines = decisions.orient_lines(now=AT + timedelta(minutes=1))
+        self.assertTrue(any(did in line for line in lines))
+
     def test_a_shown_file_another_session_removes_mid_cleanup_does_not_stop_the_hook(self) -> None:
         self.ask("Keep one answers file?")
         shown = self.answers.parent / "shown"
