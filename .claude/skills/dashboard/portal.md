@@ -52,5 +52,5 @@ When a part is missing it changes nothing and prints a template to paste at the 
 ## When the page is wrong or stale
 
 - "Old data" on a page: the Mac is asleep, or a cron line stopped. Check `crontab -l` for the `--portal` line and the network project's netmon line, and the cron log.
-- A lane missing: no note or lane event named it. Add one, naming its branch: `python3 factory/agent/events.py lane "..." project=<page> lane=<id> branch=<branch> status=running`.
+- A lane missing: it has no job record. In its worktree run `make job-start PROJECT=<page> LANE=<id> WHAT="<one line>"`; a lane event changes no lane.
 - A wrong state: find the event in the day's file, then fix the tool that wrote it. Never edit or delete lines in the log by hand, except lines a test wrote by mistake.
