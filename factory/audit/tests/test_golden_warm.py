@@ -23,7 +23,7 @@ import golden_warm as W  # noqa: E402
 import run_progress  # noqa: E402
 import snapshot_golden as G  # noqa: E402
 import snapshot_outputs as S  # noqa: E402
-from test_snapshot_golden import git, write  # noqa: E402
+from test_snapshot_golden import git, new_repo, write  # noqa: E402
 
 
 class Warm(unittest.TestCase):
@@ -31,11 +31,7 @@ class Warm(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.tmp = Path(os.path.realpath(tmp.name))
-        self.repo = self.tmp / "repo"
-        self.repo.mkdir()
-        git(self.repo, "init", "-q", "-b", "main")
-        git(self.repo, "config", "user.email", "t@example.invalid")
-        git(self.repo, "config", "user.name", "t")
+        self.repo = new_repo(self.tmp)
         self.engine = self.repo / "engine.py"
         self.commit({S.GOLDEN_TOML: b"# contract\n", "engine.py": b"v1\n", "www/p.html": b"<p>\n"})
         steps = (

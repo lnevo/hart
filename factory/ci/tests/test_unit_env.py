@@ -69,6 +69,17 @@ def check_sh_unit(test: unittest.TestCase, root: Path, pattern: str, env: dict[s
     test.assertEqual(done.returncode, 0, done.stdout + done.stderr)
 
 
+def docs_checks_unit(test: unittest.TestCase, root: Path, pattern: str, forced: str) -> None:
+    """The unit test line of factory/ci/docs_checks.sh, run from `root` with the NAME=value lines `forced`."""
+    text = (ROOT / "factory/ci/docs_checks.sh").read_text()
+    start = text.index("# and with the NAME=value lines")
+    block = text[start : text.index('run_lines "$units"', start)]
+    test.assertLess(text.index('unit_env_load "docs check"'), start)
+    script = f'unit_defaults=HART_EVENTS_DIR=off\nunit_forced="{forced}"\n{block}"{sys.executable}" -m unittest discover -s tests -p {pattern}\n'
+    done = subprocess.run(["bash", "-c", script], cwd=root, capture_output=True, text=True, check=False)
+    test.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+
+
 class UnitEnv(unittest.TestCase):
     def test_github_event_variables_are_cleared(self) -> None:
         for name in (
@@ -236,19 +247,10 @@ class EventLogOff(unittest.TestCase):
                 self.assertNotIn("reached", done.stdout)
 
     def test_docs_checks_unit_tests(self) -> None:
-        text = (ROOT / "factory/ci/docs_checks.sh").read_text()
-        start = text.index("# and with the NAME=value lines")
-        block = text[start : text.index('run_lines "$units"', start)]
-        self.assertLess(text.index('unit_env_load "docs check"'), start)
-        script = f'unit_defaults=HART_EVENTS_DIR=off\nunit_forced=HART_WIN_SSH=unit@x.invalid\n{block}"{sys.executable}" -m unittest discover -s tests -p test_logger.py\n'
-
-        def run() -> None:
-            done = subprocess.run(["bash", "-c", script], cwd=self.root, capture_output=True, text=True, check=False)
-            self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
-
+        forced = "HART_WIN_SSH=unit@x.invalid"
         for given in (None, "", str(self.mine)):
             with self.subTest(given=given):
-                self.check(given, run)
+                self.check(given, lambda: docs_checks_unit(self, self.root, "test_logger.py", forced))
 
 
 # why: check.sh's unit tests wrote fake ready and review rows into the real step-timings log (2026-12-22, timings T1)
@@ -303,22 +305,13 @@ class StepTimingsOff(unittest.TestCase):
         self.check(lambda: check_sh_unit(self, self.root, "test_step_logger.py"))
 
     def test_docs_checks_unit_tests(self) -> None:
-        text = (ROOT / "factory/ci/docs_checks.sh").read_text()
-        start = text.index("# and with the NAME=value lines")
-        block = text[start : text.index('run_lines "$units"', start)]
         forced = subprocess.run(
             [sys.executable, str(ROOT / "factory/ci/unit_env.py"), "--forced"],
             capture_output=True,
             text=True,
             check=True,
         ).stdout
-        script = f'unit_defaults=HART_EVENTS_DIR=off\nunit_forced="{forced.strip()}"\n{block}"{sys.executable}" -m unittest discover -s tests -p test_step_logger.py\n'
-
-        def run() -> None:
-            done = subprocess.run(["bash", "-c", script], cwd=self.root, capture_output=True, text=True, check=False)
-            self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
-
-        self.check(run)
+        self.check(lambda: docs_checks_unit(self, self.root, "test_step_logger.py", forced.strip()))
 
 
 if __name__ == "__main__":

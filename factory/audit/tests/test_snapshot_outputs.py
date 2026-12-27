@@ -12,34 +12,17 @@ from collections.abc import Iterable
 from pathlib import Path
 from unittest import mock
 
-from repo_template import load_module
-
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.core.paths  # noqa: E402
 import hartlib.root  # noqa: E402
 
+hartlib.root.use("factory/pipeline", "factory/audit/tests")
+import snapshot_outputs as S  # noqa: E402
+from test_snapshot_golden import git, new_repo, write  # noqa: E402
+
 ROOT = hartlib.root.REPO_ROOT
-S = load_module("snapshot_outputs", ROOT / "factory/pipeline/snapshot_outputs.py")
-
-
-def write(root: Path, files: dict[str, bytes]) -> None:
-    for rel, data in files.items():
-        (root / rel).parent.mkdir(parents=True, exist_ok=True)
-        (root / rel).write_bytes(data)
-
-
-def git(cwd: Path, *args: str) -> str:
-    done = subprocess.run(
-        ["git", "-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false", *args],
-        cwd=cwd,
-        env=S.clean_env(),
-        capture_output=True,
-        text=True,
-        check=True,
-    )
-    return done.stdout
 
 
 class CompareTest(unittest.TestCase):
@@ -258,11 +241,7 @@ class SnapshotTest(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.tmp = Path(tmp.name)
-        self.repo = self.tmp / "repo"
-        self.repo.mkdir()
-        git(self.repo, "init", "-q", "-b", "main")
-        git(self.repo, "config", "user.email", "t@example.invalid")
-        git(self.repo, "config", "user.name", "t")
+        self.repo = new_repo(self.tmp)
         write(self.repo, {"out/a.txt": b"old\n", "src/in.txt": b"in\n", "gone.txt": b"g\n"})
         git(self.repo, "add", "-A")
         git(self.repo, "commit", "-q", "-m", "c")
