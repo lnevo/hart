@@ -82,10 +82,10 @@ def page_lane_ids(text: str) -> set[str]:
     return out
 
 
-def require_project(name: str, root: Path = ROOT, unowned: bool = False) -> str:
+def require_project(name: str, root: Path = ROOT) -> str:
     slug = events.project_slug(name.strip()) if name.strip() else ""
     known = slugs(root)
-    if slug in known or (unowned and slug == events.UNOWNED):  # why: a note or ETA on one-off work, which has no page
+    if slug in known:
         return str(slug)
     raise LaneError(f"no project page {PROJECTS}/{slug or '<empty>'}.md; the projects are: {', '.join(known)}")
 

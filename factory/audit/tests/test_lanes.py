@@ -95,11 +95,9 @@ class KnownProject(Repo):
                 lanes.require_project(name, self.root)
             self.assertIn("the projects are: process-reset, slim-down", str(caught.exception))
 
-    def test_only_a_caller_that_says_so_may_name_unowned(self) -> None:
+    def test_unowned_has_no_page(self) -> None:
         with self.assertRaises(lanes.LaneError):
-            lanes.require_project("unowned", self.root)  # why: make wt, takeover and close-project need a page
-        self.assertEqual(lanes.require_project("unowned", self.root, unowned=True), "unowned")
-        self.assertEqual(lanes.main(["known", "unowned"]), 0)
+            lanes.require_project("unowned", self.root)  # why: takeover and close-project need a page
 
 
 class LaneLine(unittest.TestCase):

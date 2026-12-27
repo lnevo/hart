@@ -45,9 +45,9 @@ class ClearedEtaNoGap(unittest.TestCase):
 
 
 class Known(unittest.TestCase):
-    def test_make_wt_still_refuses_a_project_with_no_page(self) -> None:
+    def test_a_project_with_no_page_is_refused(self) -> None:
         with self.assertRaises(lanes.LaneError):
-            lanes.require_project("no-such-page-here", unowned=True)
+            lanes.require_project("no-such-page-here")
 
 
 def t(hhmm: str, day: int = 9) -> datetime:
