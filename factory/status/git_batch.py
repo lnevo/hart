@@ -116,7 +116,10 @@ class Reader:
         with self.lock:
             if self.proc is not None:
                 if self.proc.stdin:
-                    self.proc.stdin.close()
+                    try:
+                        self.proc.stdin.close()
+                    except BrokenPipeError:  # why: git died with a request unflushed; the wait below reaps it
+                        pass
                 self.proc.wait(timeout=TIMEOUT)
                 if self.proc.stdout:
                     self.proc.stdout.close()

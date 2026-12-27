@@ -97,6 +97,22 @@ class Batch(unittest.TestCase):
             r.close()
         self.assertEqual(len(list(self.cache.glob("*.json"))), git_batch.KEPT)
 
+    def test_close_after_git_died_does_not_raise_and_still_saves_the_cache(self) -> None:
+        r = self.reader()
+        git_batch._shared[(str(self.repo), "main")] = r
+        self.addCleanup(git_batch._shared.clear)
+        r.read("wiki/projects/b.md")
+        assert r.proc is not None
+        proc = r.proc
+        proc.kill()
+        proc.wait()
+        with self.assertRaises(OSError):
+            r.read("wiki/projects/a.md")
+        git_batch.close_all()
+        self.assertIsNone(r.proc)
+        self.assertTrue(proc.stdout is not None and proc.stdout.closed)
+        self.assertTrue(r.file.is_file())
+
     def test_memo_runs_once_per_sha(self) -> None:
         r = self.reader()
         calls: list[int] = []
