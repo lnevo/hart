@@ -453,12 +453,7 @@ def answer(
     # why: the line goes in before the event, so a retry after a failed event write finds it and adds no second line
     prior = next((r for r in recorded(path) if r["id"] == did), None)
     if prior is None or (prior["pick"], prior["note"]) != (record["pick"], record["note"]):
-        path.parent.mkdir(parents=True, exist_ok=True)
-        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
-        try:
-            os.write(fd, (json.dumps(record, ensure_ascii=False) + "\n").encode())
-        finally:
-            os.close(fd)
+        append_once(path, dict(record), lambda old: False)
     # why: the event log feeds the public portal, so the answer event names the decision only, never the pick or note
     events.append(
         "answer", f"{did} answered", at=when, folder=folder, id=did, project=record["project"], lane=record["lane"],
