@@ -163,11 +163,12 @@ class Housekeeping(unittest.TestCase):
         ]
         held = str(Path.home() / ".cache/hart/held-worktrees/x-1/tree")
         listed = "".join(
-            f"worktree {p}\n" for p in ("/main", "/w/a", "/w/b", "/w/c", "/w/d", "/w/e", "/w/missed", held)
+            f"worktree {p}\n\n" for p in ("/main", "/w/a", "/w/b", "/w/c", "/w/d", "/w/e", "/w/missed", held)
         )
         for whole in (True, False):
             report = json.dumps({"complete": whole, "entries": entries})
-            with mock.patch.object(project, "run", side_effect=[listed, report]) as run:
+            trees = mock.patch.object(project.worktree_list, "git", return_value=listed)
+            with trees, mock.patch.object(project, "run", return_value=report) as run:
                 if whole:
                     self.assertEqual(project.worktree_leftovers(ROOT, NOW), {"worktree_leftovers": 3})
                     command = [sys.executable, "factory/ship.py", "sweep", "--dry-run", "--json", "--budget", "480"]
@@ -186,6 +187,8 @@ class Housekeeping(unittest.TestCase):
                 self.assertRaisesRegex(MeasureError, "no job records", project.job_counts, ROOT, NOW)
                 Path(tmp, "events").mkdir()
                 Path(tmp, "events/2026-01-08.jsonl").write_text("")
+                self.assertRaises(MeasureError, project.questions_unprompted, NOW)
+                Path(tmp, "decisions/shown").mkdir(parents=True)
                 self.assertRaises(MeasureError, project.questions_unprompted, NOW)
 
     def job(self, folder: Path, name: str, due: int = 60, **more: object) -> None:
@@ -242,11 +245,12 @@ class Housekeeping(unittest.TestCase):
                 file.write_text("{")
                 self.assertRaises(MeasureError, project.job_counts, ROOT, NOW)
 
-    def test_a_question_no_session_was_shown_counts_after_an_hour(self) -> None:
+    def test_a_question_never_printed_counts_after_an_hour_also_when_a_prompt_marked_it(self) -> None:
         asked = [{"id": n, "at": (NOW - timedelta(hours=h)).isoformat()} for n, h in (("a", 2), ("b", 2), ("c", 0))]
         with tempfile.TemporaryDirectory() as tmp:
             Path(tmp, "shown").mkdir()
-            Path(tmp, "shown/session").write_text("a\n")
+            Path(tmp, "shown/session").write_text("a\nb\n")
+            Path(tmp, "printed.txt").write_text("a\n")
             Path(tmp, "2026-01-08.jsonl").write_text("")
             env = {"HART_EVENTS_DIR": tmp, "HART_DECISIONS_FILE": f"{tmp}/answers.jsonl"}
             asks = mock.patch.object(project.decisions, "recent_questions", return_value=asked)

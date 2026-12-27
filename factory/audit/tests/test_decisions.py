@@ -392,6 +392,19 @@ class Nudge(Pages):
                 self.assertEqual(decisions.main(["waiting"]), 0)
         self.assertIn(f"  {did} (process-reset P-L27): Keep one answers file?\n    A. ", out.getvalue())
 
+    def test_only_the_waiting_list_records_a_question_as_printed(self) -> None:
+        did = self.ask("Keep one answers file?")["id"]
+        decisions.nudge("session-1", now=AT, repo=self.repo)
+        printed = self.answers.parent / "printed.txt"
+        self.assertFalse(printed.exists())
+        want = {q["id"] for q in decisions.recent_questions(AT)}
+        with mock.patch.object(decisions.events, "now", return_value=AT), mock.patch.object(decisions, "sync_pages"):
+            for _ in range(2):
+                with contextlib.redirect_stdout(io.StringIO()):
+                    self.assertEqual(decisions.main(["waiting"]), 0)
+        self.assertIn(did, want)
+        self.assertEqual(sorted(printed.read_text().split()), sorted(want))
+
     def test_a_shown_file_another_session_removes_mid_cleanup_does_not_stop_the_hook(self) -> None:
         self.ask("Keep one answers file?")
         shown = self.answers.parent / "shown"

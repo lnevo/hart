@@ -21,7 +21,6 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("factory/agent", "factory/repo", "factory/status")
 import events  # noqa: E402
 import lanes  # noqa: E402
-import project_pages  # noqa: E402
 import session_registry as sr  # noqa: E402
 import statusline_context as sl  # noqa: E402
 
@@ -140,7 +139,7 @@ class Orient(Case):
         self.assertEqual(self.warnings([took("process-followups", OLD, 30)], running), [])
         coord = lanes.coordinator("process-followups", PAGE, [took("process-followups", OLD, 30)])
         assert coord is not None
-        self.assertTrue(project_pages.is_lead(coord, "renamed", NEW), "the ETA nudge matches the cleared lead too")
+        self.assertIn(coord.session, sr.lineage(NEW))
 
     def test_a_later_takeover_by_another_session_wins(self) -> None:
         transcript(self.projects, NEW, [(OLD, "clear")])
@@ -149,7 +148,7 @@ class Orient(Case):
         self.assertEqual(len(self.warnings(evs, running)), 1)
         coord = lanes.coordinator("process-followups", PAGE, evs)
         assert coord is not None
-        self.assertFalse(project_pages.is_lead(coord, "hart-7", NEW))
+        self.assertNotIn(coord.session, sr.lineage(NEW))
 
     def test_a_chain_broken_by_a_missing_file_loses_the_match(self) -> None:
         transcript(self.projects, NEW, [(MID, "clear")])

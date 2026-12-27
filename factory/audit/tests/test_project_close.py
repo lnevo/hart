@@ -219,14 +219,14 @@ class RetroRequired(unittest.TestCase):
         self.assertEqual(page, (self.root / lanes.PROJECTS / "process-reset.md").read_text(encoding="utf-8"))
 
 
-class DoneProjectEtas(unittest.TestCase):
-    def test_done_slugs_reads_each_pages_status(self) -> None:
+class ActivePages(unittest.TestCase):
+    def test_active_reads_each_pages_status(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / lanes.PROJECTS).mkdir(parents=True)
             (root / lanes.PROJECTS / "a.md").write_text("# A\n\nStatus: done (2026-12-07)\n", encoding="utf-8")
             (root / lanes.PROJECTS / "b.md").write_text("# B\n\nStatus: active\n", encoding="utf-8")
-            self.assertEqual({"a"}, project_pages.done_slugs(root))
+            self.assertEqual({"b"}, set(project_pages.active(root)))
 
 
 if __name__ == "__main__":

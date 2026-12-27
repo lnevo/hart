@@ -251,14 +251,18 @@ def deliver(alerts: list[Alert], ctx: Ctx, type_into_tabs: bool, w: clear_sessio
     return log
 
 
-def run_once(ctx: Ctx, type_into_tabs: bool = False, w: clear_session.World | None = None) -> list[str]:
+def collect(ctx: Ctx) -> list[Alert]:
     alerts: list[Alert] = []
     for check in CHECKS:
         try:
             alerts += check(ctx)
         except Exception as err:  # noqa: BLE001  # why: one failing check never stops the others
             print(f"session-watch: {check.__name__} failed: {err}", file=sys.stderr)
-    return deliver(alerts, ctx, type_into_tabs, w)
+    return alerts
+
+
+def run_once(ctx: Ctx, type_into_tabs: bool = False, w: clear_session.World | None = None) -> list[str]:
+    return deliver(collect(ctx), ctx, type_into_tabs, w)
 
 
 def state_path(base: Path) -> Path:
@@ -303,20 +307,12 @@ def main(argv: list[str] | None = None) -> int:
     ctx = Ctx(base, now, state=state if isinstance(state, dict) else {})
     ctx.sessions = live_sessions(base, now, ctx.root)
     if a.dry_run:
-        print("\n".join(dry(ctx)))
+        print("\n".join(f"{a.to}: {a.text}" for a in collect(ctx)))
         return 0
     print("\n".join(run_once(ctx, a.type_into_tabs)))
     state_path(base).parent.mkdir(parents=True, exist_ok=True)
     state_path(base).write_text(json.dumps(ctx.state), encoding="utf-8")
     return 0
-
-
-def dry(ctx: Ctx) -> list[str]:
-    ctx.state = json.loads(json.dumps(ctx.state))
-    alerts: list[Alert] = []
-    for check in CHECKS:
-        alerts += check(ctx)
-    return [f"{a.to}: {a.text}" for a in alerts]
 
 
 if __name__ == "__main__":

@@ -13,7 +13,7 @@ import sys
 from collections.abc import Callable, Iterable
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Any, NamedTuple, TypedDict
+from typing import Any, NamedTuple, TypedDict, cast
 
 import events
 import git_cmd
@@ -453,12 +453,7 @@ def answer(
     # why: the line goes in before the event, so a retry after a failed event write finds it and adds no second line
     prior = next((r for r in recorded(path) if r["id"] == did), None)
     if prior is None or (prior["pick"], prior["note"]) != (record["pick"], record["note"]):
-        path.parent.mkdir(parents=True, exist_ok=True)
-        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
-        try:
-            os.write(fd, (json.dumps(record, ensure_ascii=False) + "\n").encode())
-        finally:
-            os.close(fd)
+        append_once(path, dict(record), lambda old: False)
     # why: the event log feeds the public portal, so the answer event names the decision only, never the pick or note
     events.append(
         "answer", f"{did} answered", at=when, folder=folder, id=did, project=record["project"], lane=record["lane"],
@@ -468,21 +463,7 @@ def answer(
 
 
 def as_answer(rec: dict[str, Any]) -> Answer:
-    def text(key: str) -> str:
-        return str(rec.get(key) or "")
-
-    return Answer(
-        at=text("at"),
-        id=text("id"),
-        project=text("project"),
-        lane=text("lane"),
-        session=text("session"),
-        branch=text("branch"),
-        question=text("question"),
-        pick=text("pick"),
-        option=text("option"),
-        note=text("note"),
-    )
+    return cast(Answer, {k: str(rec.get(k) or "") for k in Answer.__annotations__})
 
 
 def recorded(path: Path | None = None, since: datetime | None = None) -> list[Answer]:
@@ -509,8 +490,11 @@ def all_recorded(path: Path | None = None, since: datetime | None = None) -> lis
 def tell_line(rec: Answer) -> str:
     who = rec["session"]
     if who:
-        return f"Tell {who}: SendMessage to {who} with the block above; its next orient --short also lists the answer."
-    return "No session was named when it was asked; the asking session's next orient --short lists the answer."
+        return (
+            f"Tell {who}: SendMessage to {who} with the block above; its next prompt shows `closed elsewhere` "
+            "if the question already waited at an earlier prompt there."
+        )
+    return "No session was named when it was asked; `make answer` lists it."
 
 
 def answer_lines(path: Path | None = None, now: datetime | None = None, branch: str = "") -> list[str]:
@@ -588,6 +572,19 @@ def run_find(args: argparse.Namespace) -> None:
     if not word:
         raise DecisionError("FIND= is missing")
     print("\n".join(find_lines(word)) or f"no decision names {word!r}")
+
+
+def printed_file() -> Path:
+    return side_file("printed.txt")
+
+
+def record_printed(ids: list[str]) -> None:
+    place = printed_file()
+    place.parent.mkdir(parents=True, exist_ok=True)
+    with place.open("a+", encoding="utf-8") as fh:
+        fh.seek(0)
+        old = set(fh.read().split())
+        fh.write("".join(f"{d}\n" for d in ids if d not in old))
 
 
 def shown_file(session: str) -> Path:
@@ -693,7 +690,9 @@ def main(argv: list[str] | None = None) -> int:
         else:
             when = events.now()
             sync_pages(now=when)
-            print("\n".join(question_lines(recent_questions(when), ORIENT_HEAD)) or "no questions waiting")
+            items = recent_questions(when)
+            print("\n".join(question_lines(items, ORIENT_HEAD)) or "no questions waiting")
+            record_printed([q["id"] for q in items])
     except DecisionError as err:
         print(f"decisions: {err}", file=sys.stderr)
         return 2

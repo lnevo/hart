@@ -67,29 +67,27 @@ class MainRedTest(unittest.TestCase):
     def ev(self, kind: str, minute: int, **fields: object) -> dict:
         return {"kind": kind, "at": (self.NOW - timedelta(minutes=60 - minute)).isoformat(), **fields}
 
-    def test_main_red_follows_the_latest_land_or_notice(self) -> None:
-        red = self.ev("land", 10, pr=5, exit=OR.MAIN_RED_EXIT)
-        self.assertIn("land of #5", OR.main_red([red]))
-        self.assertEqual("", OR.main_red([red, self.ev("land", 20, pr=6, exit=0)]))
+    def test_main_red_follows_the_latest_notice(self) -> None:
+        red = self.ev("notice", 10, trigger="main-red", text="run 5")
         failed = self.ev("notice", 30, trigger="main-red", text="failed")
-        self.assertIn("failed", OR.main_red([self.ev("land", 5, exit=0), failed]))
-        self.assertEqual("", OR.main_red([self.ev("land", 40, exit=1)]))
+        self.assertEqual("failed", OR.main_red([failed, red]))
+        self.assertEqual("", OR.main_red([self.ev("notice", 40, trigger="disk", text="x")]))
 
     def test_a_red_main_is_one_line_until_a_pr_says_it_fixes_it_or_main_is_green(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
-            red = json.dumps(self.ev("land", 60, pr=3, exit=OR.MAIN_RED_EXIT))
+            red = json.dumps(self.ev("notice", 60, trigger="main-red", text="run 3 failed"))
             (folder / f"{self.NOW.date().isoformat()}.jsonl").write_text(red + "\n")
 
             def lines(prs: list[dict] | str, green: bool = False) -> list[str]:
                 return OR.main_red_lines(prs, self.NOW, folder, green=lambda: green)
 
             (line,) = lines([{"body": "no such line"}, {}])
-            self.assertTrue(line.startswith("Main is red (land of #3 at "), line)
+            self.assertTrue(line.startswith("Main is red (run 3 failed) "), line)
             self.assertIn("and no open PR says so", line)
             self.assertEqual([], lines([{"body": "x\nFixes main red: https://github.com/o/r/actions/runs/1\n"}]))
             self.assertEqual([], lines("not read"))
-            # why: a re-run or a merge outside make land turns main green with no land event
+            # why: a re-run or a later merge turns main green with no event
             self.assertEqual([], lines([], green=True))
             self.assertEqual([], OR.main_red_lines([], self.NOW, folder / "none", green=lambda: False))
 

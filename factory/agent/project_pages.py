@@ -21,7 +21,6 @@ hartlib.root.use(
 from decisions import PROJECT_FOLDERS  # noqa: E402
 import events  # noqa: E402
 import orient_pages  # noqa: E402
-import session_registry  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 PROJECTS = Path("wiki/projects")
@@ -53,24 +52,12 @@ def page_text(slug: str, root: Path = ROOT) -> str:
     return (root / PROJECTS / f"{slug}.md").read_text(encoding="utf-8")
 
 
-def pages_with_status(status: str, root: Path = ROOT) -> dict[str, str]:
-    out = {}
-    for slug in slugs(root):
-        try:
-            text = page_text(slug, root)
-        except (OSError, UnicodeDecodeError):
-            continue
-        if orient_pages.parse_page(f"{slug}.md", text).status == status:
-            out[slug] = text
-    return out
-
-
 def active(root: Path = ROOT) -> dict[str, str]:
-    return pages_with_status("active", root)
-
-
-def done_slugs(root: Path = ROOT) -> set[str]:
-    return set(pages_with_status("done", root))
+    return {
+        slug: text
+        for slug, text in all_pages(root).items()
+        if orient_pages.parse_page(f"{slug}.md", text).status == "active"
+    }
 
 
 def all_pages(root: Path = ROOT) -> dict[str, str]:
@@ -94,10 +81,10 @@ def page_lane_ids(text: str) -> set[str]:
     return out
 
 
-def require_project(name: str, root: Path = ROOT, unowned: bool = False) -> str:
+def require_project(name: str, root: Path = ROOT) -> str:
     slug = events.project_slug(name.strip()) if name.strip() else ""
     known = slugs(root)
-    if slug in known or (unowned and slug == events.UNOWNED):  # why: a note or ETA on one-off work, which has no page
+    if slug in known:
         return str(slug)
     raise LaneError(f"no project page {PROJECTS}/{slug or '<empty>'}.md; the projects are: {', '.join(known)}")
 
@@ -112,10 +99,6 @@ def project_page(name: str, root: Path = ROOT) -> bool:
 def lead_running(coord: Coordinator, running: Mapping[str, int]) -> bool:
     # why: by the event's session id alone, since /rename changes a name and a later session may reuse it
     return coord.session in running if coord.session else coord.name in running
-
-
-def is_lead(coord: Coordinator, name: str, session: str) -> bool:
-    return coord.session in session_registry.lineage(session) if coord.session else coord.name == name
 
 
 def page_coordinator(text: str, slug: str) -> Coordinator | None:

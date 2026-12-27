@@ -448,16 +448,13 @@ def open_pr_lines(prs: list[dict] | str) -> list[str]:
 
 
 FIX_LINE = re.compile(r"^[ \t]*Fixes main red:[ \t]*(.*?)[ \t]*$", re.M)
-MAIN_RED_EXIT = 4  # why: the exit a land job logged when main stayed red after its merge
 EVENTS_BACK = timedelta(days=2)
 
 
 def main_red(evs: Iterable[Mapping[str, Any]]) -> str:
     state = ""
     for ev in sorted(evs, key=lambda e: str(e.get("at"))):
-        if ev.get("kind") == "land" and ev.get("exit") in (0, MAIN_RED_EXIT):
-            state = "" if ev.get("exit") == 0 else f"land of #{ev.get('pr')} at {str(ev.get('at'))[11:16]}"
-        elif ev.get("kind") == "notice" and ev.get("trigger") == "main-red":
+        if ev.get("kind") == "notice" and ev.get("trigger") == "main-red":
             state = f"{ev.get('text') or 'main-red notice'}"
     return state
 
@@ -479,13 +476,11 @@ def main_red_lines(
     if isinstance(prs, str) or any(FIX_LINE.search(str(p.get("body") or "")) for p in prs):
         return []
     try:
-        evs = list(
-            events.read(((now or datetime.now().astimezone()) - EVENTS_BACK).date(), folder, kinds=("land", "notice"))
-        )
+        evs = list(events.read(((now or datetime.now().astimezone()) - EVENTS_BACK).date(), folder, kinds=("notice",)))
     except (OSError, ValueError):
         return []
     red = main_red(evs)
-    # why: main can turn green with no land event (a re-run, a merge outside make land); gh is asked only then
+    # why: no event says that main turned green again; gh is asked only after a main-red notice
     if not red or green():
         return []
     return [

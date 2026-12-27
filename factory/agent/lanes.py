@@ -137,7 +137,7 @@ def last_activity(slug: str, lanes: list[Lane], evs: list[dict[str, Any]]) -> da
         and ev.get("source") not in READING_SOURCES
         and (at := event_at(ev))
     ]
-    times += [at for ln in lanes if (at := gh_time(ln.updated)) is not None]
+    times += [at for ln in lanes if (at := proposed.gh_time(ln.updated)) is not None]
     return max(times, default=datetime.min.replace(tzinfo=timezone.utc))
 
 
@@ -148,15 +148,8 @@ def event_at(ev: dict[str, Any]) -> datetime | None:
         return None
 
 
-def gh_time(iso: str) -> datetime | None:
-    try:
-        return datetime.fromisoformat(iso.replace("Z", "+00:00"))
-    except ValueError:
-        return None
-
-
 def _recent(iso: str, now: datetime) -> bool:
-    return (at := gh_time(iso)) is not None and now - at <= RECENT
+    return (at := proposed.gh_time(iso)) is not None and now - at <= RECENT
 
 
 def report(short: bool = False) -> list[str]:
@@ -176,7 +169,6 @@ def report(short: bool = False) -> list[str]:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("known", help="exit 0 when NAME is a project page or unowned").add_argument("name")
     t = sub.add_parser("takeover", help="become the project's lead")
     t.add_argument("project")
     t.add_argument("--name", default="", help="the session name; must be this session's when the registry knows it")
@@ -184,9 +176,6 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--short", action="store_true", help="at most 10 lines (the session-start hook)")
     args = ap.parse_args(argv)
     try:
-        if args.cmd == "known":
-            require_project(args.name, unowned=True)  # why: make wt PROJECT=unowned starts a one-off lane
-            return 0
         if args.cmd == "takeover":
             slug = require_project(args.project)
             name = lead_name(args.name, slug)

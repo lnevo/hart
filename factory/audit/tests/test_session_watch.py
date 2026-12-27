@@ -207,6 +207,15 @@ class Housekeeping(Fixture):
         self.assertEqual(out, ["desk: hello"])
         self.assertEqual(inbox.unread("desk", self.base), ["[session-watch 10:00] hello"])
 
+    def test_a_dry_run_prints_the_alerts_and_writes_no_inbox_line_or_state(self) -> None:
+        ok = lambda ctx: [sw.Alert("k", "desk", "hello")]  # noqa: E731  # why: one-line stub
+        here = mock.patch.object(sw, "base_dir", return_value=self.base)
+        with here, mock.patch.object(sw, "live_sessions", return_value=[]), mock.patch.object(sw, "CHECKS", [ok]):
+            with mock.patch("builtins.print") as said:
+                self.assertEqual(sw.main(["run", "--dry-run"]), 0)
+        said.assert_called_once_with("desk: hello")
+        self.assertEqual(list(self.base.iterdir()), [])
+
 
 class Delivery(Fixture):
     def test_same_alert_key_is_sent_once(self) -> None:
