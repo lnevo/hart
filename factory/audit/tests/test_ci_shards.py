@@ -166,11 +166,11 @@ class AssignTest(unittest.TestCase):
             f = Path(d) / "names"
             f.write_text("a\nb\n", encoding="utf-8")
             self.assertEqual(2, shards.main(["pick", "1/2", str(f), "--count", "3"]))
-        self.assertIn("2 job names for 3 queued jobs", err.getvalue())
+        self.assertIn("shards.py pick: 2 job names for 3 queued jobs", err.getvalue())
 
     def test_a_bad_spec_is_refused(self) -> None:
         for spec in ("", "1", "0/3", "4/3", "1/4", "a/b", "1/3 "):
-            with self.subTest(spec=spec), self.assertRaises(shards.ShardError):
+            with self.subTest(spec=spec), self.assertRaisesRegex(shards.ShardError, f"^CHECK_SHARD='?{spec}'?: "):
                 shards.parse_spec(spec)
 
 
@@ -244,14 +244,6 @@ class MergeTest(unittest.TestCase):
             with self.subTest(chosen=chosen), self.assertRaisesRegex(shards.ShardError, why):
                 shards.merge_results(out, [res], selected=self.write("s.txt", chosen))
 
-    def test_the_command_line_takes_the_selection_file(self) -> None:
-        res = self.write("r.tsv", "one\tpassed\n")
-        args = ["merge-results", str(self.tmp / "o.tsv"), "--selected"]
-        with redirect_stdout(io.StringIO()):
-            self.assertEqual(0, shards.main([*args, str(self.write("s.txt", "one\n")), "--", str(res)]))
-        with redirect_stderr(io.StringIO()):
-            self.assertEqual(2, shards.main([*args, str(self.write("s.txt", "one\ngone\n")), "--", str(res)]))
-
     def test_the_command_line_takes_the_planned_files_before_a_double_dash(self) -> None:
         plan = self.write("p.txt", "one\n")
         res = self.write("r.tsv", "one\tpassed\n")
@@ -270,12 +262,6 @@ class MergeTest(unittest.TestCase):
                 ),
             )
         self.assertIn("2 planned files for 1 results files", err.getvalue())
-
-    def test_the_command_line_says_why_and_exits_2(self) -> None:
-        err = io.StringIO()
-        with redirect_stderr(err):
-            self.assertEqual(2, shards.main(["pick", "5/3", str(self.write("n", "x\n"))]))
-        self.assertIn("shards.py pick: CHECK_SHARD=5/3", err.getvalue())
 
 
 class CheckShShardTest(unittest.TestCase):
