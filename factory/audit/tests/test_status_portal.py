@@ -414,7 +414,7 @@ class WorkTest(unittest.TestCase):
             self.assertEqual(done.returncode, 0, done.stderr)
             probe = (
                 f"import sys; sys.path.insert(0, {str(copy / 'factory/status')!r}); import layout, work, lanes; "
-                "print(lanes.__file__); print(lanes.orient_pages.__file__); print(lanes.events.__file__)"
+                "print(lanes.__file__); print(lanes.project_pages.orient_pages.__file__); print(lanes.events.__file__)"
             )
             done = subprocess.run([sys.executable, "-c", probe], capture_output=True, text=True, timeout=60, env=env)
             want = ("factory/agent/lanes.py", "factory/repo/orient_pages.py", "factory/agent/events.py")
