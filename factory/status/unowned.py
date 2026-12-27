@@ -7,13 +7,7 @@ from typing import Any
 import events
 
 ID = events.UNOWNED
-# why: only agent/* is agent work; harness worktrees add their own two
-AGENT_BRANCHES = ("agent/", "worktree-agent-", "worktree-wf_")
 OPEN = ("queued", "running", "remote", "review", "ci", "blocked")
-
-
-def agent_branch(branch: str) -> bool:
-    return branch.startswith(AGENT_BRANCHES)
 
 
 def name_lane(
