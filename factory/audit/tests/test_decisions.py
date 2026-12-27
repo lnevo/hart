@@ -421,12 +421,36 @@ class Nudge(Pages):
         lines = decisions.orient_lines(now=AT + timedelta(minutes=1))
         self.assertTrue(any(did in line for line in lines))
 
+    def damaged_printed(self, old: str = "D0000-0000") -> Path:
+        self.answers.parent.mkdir(parents=True, exist_ok=True)
+        printed = self.answers.parent / "printed.txt"
+        printed.write_bytes(f"{old}\n".encode() + b"\xff\xfe damaged\n")
+        return printed
+
     def test_a_printed_file_with_invalid_utf8_does_not_stop_the_long_orient(self) -> None:
         did = self.ask("Keep one answers file?")["id"]
-        self.answers.parent.mkdir(parents=True, exist_ok=True)
-        (self.answers.parent / "printed.txt").write_bytes(b"\xff\xfe damaged\n")
+        printed = self.damaged_printed()
         lines = decisions.orient_lines(now=AT + timedelta(minutes=1))
         self.assertTrue(any(did in line for line in lines))
+        self.assertIn(did, printed.read_bytes().decode("utf-8", "replace").split())
+
+    def test_a_printed_file_with_invalid_utf8_does_not_stop_the_waiting_list(self) -> None:
+        did = self.ask("Keep one answers file?")["id"]
+        printed = self.damaged_printed()
+        with mock.patch.object(decisions.events, "now", return_value=AT), mock.patch.object(decisions, "sync_pages"):
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(decisions.main(["waiting"]), 0)
+        self.assertIn(did, out.getvalue())
+        self.assertIn(did, printed.read_bytes().decode("utf-8", "replace").split())
+
+    def test_an_id_recorded_after_a_damaged_printed_file_is_read_back_as_recorded(self) -> None:
+        printed = self.damaged_printed()
+        decisions.record_printed(["D0000-0000", "D1111-1111"])
+        decisions.record_printed(["D1111-1111", "D2222-2222"])
+        ids = printed.read_bytes().decode("utf-8", "replace").split()
+        self.assertEqual(ids.count("D0000-0000"), 1)
+        self.assertEqual(ids.count("D1111-1111"), 1)
+        self.assertEqual(ids.count("D2222-2222"), 1)
 
     def test_a_shown_file_another_session_removes_mid_cleanup_does_not_stop_the_hook(self) -> None:
         self.ask("Keep one answers file?")
