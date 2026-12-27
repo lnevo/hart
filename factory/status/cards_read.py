@@ -18,7 +18,6 @@ SANE = 1e12  # why: far above any count of lines, minutes or files
 KEPT = "docs/report-cards"
 NIGHTLY = "nightly.jsonl"  # why: factory/agent/report_cards_nightly.py writes it, outside git
 LATE_DAYS = 2
-FORMAT = 1
 LETTERS = ("A+", "A", "A-", "B+", "B", "B-", "C+", "C", "C-", "D+", "D", "D-")
 CUTOFFS: dict[int, tuple[float, ...]] = {10: (9.6, 9.3, 9.0, 8.7, 8.3, 8.0, 7.7, 7.3, 7.0, 6.7, 6.3, 6.0)}
 CUTOFFS[4] = tuple(round(cut * 0.4, 2) for cut in CUTOFFS[10])
@@ -248,7 +247,7 @@ def join(scores: Mapping[str, Any], lines: Lines, today: date) -> dict[str, Any]
     return data
 
 
-def detail(scores: Mapping[str, Any], lines: Lines, ref: str, read: Reader) -> dict[str, Any]:
+def detail(scores: Mapping[str, Any], lines: Lines, read: Reader) -> dict[str, Any]:
     # why: the portal's cards-detail.json: each card's newest nightly breakdown, or the one kept in git
     try:
         kept = json.loads(read(f"{KEPT}/breakdowns.json"))
@@ -266,14 +265,5 @@ def detail(scores: Mapping[str, Any], lines: Lines, ref: str, read: Reader) -> d
             why = "no score yet" if not latest else "scored by hand, with no kept measures"
             if nights:
                 why = f"the nightly run of {nights[-1][0]} kept no areas"
-        cards[cat["id"]] = {
-            "latest": {
-                **{k: latest.get(k) for k in ("date", "value", "label", "provenance")},
-                "wiki": cat.get("wiki"),
-                "link": cat.get("link"),
-            },
-            "breakdown": got,
-            "why": why,
-            "history": [{"date": s["date"], "value": s["value"], "label": s.get("label", "")} for s in points],
-        }
-    return {"format": FORMAT, "ref": ref, "cards": cards}
+        cards[cat["id"]] = {"breakdown": got, "why": why}
+    return {"cards": cards}

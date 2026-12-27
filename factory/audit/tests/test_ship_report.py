@@ -187,20 +187,22 @@ class InUseCase(HoldBase):
         self.each("locked .hart: lane branch")
 
     @unittest.skipUnless(LSOF, "this host has no lsof")
-    def test_a_process_with_its_folder_open(self) -> None:
+    def test_with_crons_path_a_process_in_the_tree_or_a_folder_of_it_keeps_it_until_it_ends(self) -> None:
         if subprocess.run([LSOF, "-t", str(self.out)], capture_output=True).stderr:
             self.skipTest("lsof warns about a file system of this host, which keeps every tree")
         folder = self.put("a/b/x.txt", "x\n").parent
         git(self.tree, "add", "a/b/x.txt")
         self.publish("a folder")
         self.merge(25)
-        with unittest.mock.patch.dict(os.environ, {"PATH": f"{self.main.parent / 'bin'}:{CRON}"}):
-            busy = subprocess.Popen([sys.executable, "-c", "input()"], cwd=folder, stdin=subprocess.PIPE)
-            try:
-                with unittest.mock.patch.object(TIDY, "process_in", PROCESS_IN):
-                    self.each(f"process {busy.pid} uses it")
-            finally:
-                busy.communicate(b"\n")
+        cron = unittest.mock.patch.dict(os.environ, {"PATH": f"{self.main.parent / 'bin'}:{CRON}"})
+        with cron, unittest.mock.patch.object(TIDY, "process_in", PROCESS_IN):
+            for place, stays in ((folder, self.each), (self.tree, self.kept)):
+                busy = subprocess.Popen([sys.executable, "-c", "input()"], cwd=place, stdin=subprocess.PIPE)
+                try:
+                    stays(f"process {busy.pid} uses it")
+                finally:
+                    busy.communicate(b"\n")
+            self.assertRegex(self.sweep(), "^moved topic whole to ")
 
     def test_the_caller_stands_in_it(self) -> None:
         (self.tree / "inner").mkdir()

@@ -26,7 +26,7 @@ from pr_owner import Run, failing, landing, run_cmd  # noqa: E402
 UNLANDED_AFTER = timedelta(hours=2)
 SWEEP_GH_TIMEOUT = 8
 BRANCH_PREFIX = "agent/"  # why: only agent branches are shipped by make ready and landed by a session
-LIST_FIELDS = "number,headRefName,statusCheckRollup,updatedAt,body"
+LIST_FIELDS = "number,headRefName,statusCheckRollup,updatedAt,body,labels"
 LIST_LIMIT = 100
 
 
@@ -36,6 +36,12 @@ def last_push(pr: Mapping[str, Any]) -> datetime | None:
         return datetime.fromisoformat(str(pr.get("updatedAt")).replace("Z", "+00:00"))
     except ValueError:
         return None
+
+
+def on_hold(pr: Mapping[str, Any]) -> bool:
+    # why: make land refuses a PR with this label; missing or odd labels keep the alarm
+    labels = pr.get("labels")
+    return isinstance(labels, list) and any(isinstance(x, dict) and x.get("name") == "hold" for x in labels)
 
 
 def blocked_or_ahead(pr: Mapping[str, Any], at: datetime) -> bool:
@@ -61,6 +67,7 @@ def unlanded(
             continue
         if (
             at - pushed < UNLANDED_AFTER
+            or on_hold(pr)
             or failing(pr.get("statusCheckRollup"))
             or is_landing(number)
             or blocked_or_ahead(pr, at)

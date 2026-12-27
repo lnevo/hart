@@ -236,6 +236,29 @@ class Ledger(unittest.TestCase):
             any("hart function crop_runs.trim reads module constants that changed" in f for f in found), found
         )
 
+    def test_a_changed_field_of_a_nested_settings_object_fails_when_the_outer_one_is_used_whole(self):
+        rows = self._alias_rows("    return helper(rows, CROP)\n")
+        sync.problems(rows, self.sides, write=True)
+        settings = self.hart / "crop_settings.py"
+        settings.write_text(settings.read_text().replace("unread: float = 1.0", "unread: float = 2.0"))
+        found = sync.problems(rows, self.sides)
+        self.assertEqual(len(found), 1, found)
+        self.assertIn("hart function crop_runs.trim reads module constants that changed", found[0])
+
+    def test_a_constant_read_through_a_local_alias_of_a_module_is_fingerprinted(self):
+        rows = self._constant_rows()
+        (self.plugin / "loco.py").write_text("REF_WIDTH = 1400\n")
+        (self.plugin / "sizes.py").write_text("import loco\n")
+        (self.plugin / "picker.py").write_text(
+            "import sizes\n\ndef view(rows):\n    ref = sizes.loco\n    return [r for r in rows if r < ref.REF_WIDTH]\n"
+        )
+        rows[0]["plugin_function"] = "picker.view"
+        sync.problems(rows, self.sides, write=True)
+        (self.plugin / "loco.py").write_text("REF_WIDTH = 1500\n")
+        found = sync.problems(rows, self.sides)
+        self.assertEqual(len(found), 1, found)
+        self.assertIn("plugin function picker.view reads module constants that changed", found[0])
+
     def test_a_constant_imported_with_a_relative_import_is_followed(self):
         rows = self._constant_rows()
         (self.plugin / "image.py").write_text(

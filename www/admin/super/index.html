@@ -1201,9 +1201,8 @@ function hqCardDir(c, now) {
   const prev = hqCardPrev(c, now);
   return !prev ? "" : now.value > prev.value ? " ↑" : now.value < prev.value ? " ↓" : " →";
 }
-function hqCardLinks(c, d) {
-  const l = d && d.latest ? d.latest : {};
-  const wiki = l.wiki || c.wiki, claude = l.link || c.link;
+function hqCardLinks(c) {
+  const wiki = c.wiki, claude = c.link;
   const bits = [];
   if (wiki) bits.push(hqH("a", { href: HQ_WIKI + wiki, rel: "noopener" }, "Wiki page"));
   if (claude) bits.push(hqH("a", { href: claude, rel: "noopener" }, "Scorecard on claude.ai"));
@@ -1276,7 +1275,7 @@ function hqPaintCards(got, detail) {
     const dir = hqCardDir(c, now);
     const hist = hqTable(["Date", "Score", "Grade", "Note"], c.scores.slice().reverse().map(q => [hqDay(q.date + "T12:00:00-05:00"), String(q.value), hqCardLetter(G, q.value, c.scale), (q.label || "") + (q.rebaseline ? " · rebaselined from " + q.rebaseline.from : "")]));
     const notes = (c.notes || []).map(n => hqH("p", { class: "sub" }, n));
-    const links = hqCardLinks(c, D[c.id]);
+    const links = hqCardLinks(c);
     view.replaceChildren(tiles(c.id),
       hqH("section", { class: "box" }, hqH("h2", null, c.title + " · " + (hqCardLetter(G, now.value, c.scale) || hqCardNum(c, now.value)) + dir),
         hqH("p", { class: "sub" }, c.what || ""), hqCardHistory(G, c), hist,

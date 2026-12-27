@@ -51,9 +51,8 @@ def took(project: str, session: str, minutes_ago: int, name: str = "hart-7") -> 
 
 class Case(unittest.TestCase):
     def setUp(self) -> None:
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.tmp = Path(tmp.name)
+        tmp = self.enterContext(tempfile.TemporaryDirectory())
+        self.tmp = Path(tmp)
         self.projects = self.tmp / "projects"
         self.projects.mkdir()
         env = {
@@ -61,9 +60,7 @@ class Case(unittest.TestCase):
             "HART_EVENTS_DIR": str(self.tmp / "events"),
             "HART_STATUSLINE_DIR": str(self.tmp / "state"),
         }
-        patcher = mock.patch.dict(os.environ, env)
-        patcher.start()
-        self.addCleanup(patcher.stop)
+        self.enterContext(mock.patch.dict(os.environ, env))
 
 
 class Lineage(Case):

@@ -238,6 +238,17 @@ class Queue(unittest.TestCase):
         path.write_text(json.dumps(data))
         return path
 
+    def result(self, jid: str, started: datetime, status: str = "running", **fields: object) -> None:
+        (self.base / jid).mkdir(exist_ok=True)
+        record = {"name": jid, "status": status, "started": started.isoformat(), **fields}
+        (self.base / jid / "result.json").write_text(json.dumps(record))
+
+    def launched(self, stem: str, **fields: object) -> Path:
+        (self.base / "queue" / "launched").mkdir(parents=True, exist_ok=True)
+        item = self.base / "queue" / "launched" / f"{stem}.json"
+        item.write_text(json.dumps(fields))
+        return item
+
     def test_the_first_file_by_name_is_the_head_with_launcher_options(self):
         self.put("02-b.json", {"name": "b", "budget": 3, "prompt_file": str(self.prompt), "runner": "api"})
         self.put(
@@ -274,16 +285,10 @@ class Queue(unittest.TestCase):
             ("j2", "success", now),
             ("j3", "running", now - timedelta(days=1)),
         ):
-            (self.base / jid).mkdir()
-            (self.base / jid / "result.json").write_text(
-                json.dumps({"name": jid, "status": status, "started": started.isoformat()})
-            )
-        launched = self.base / "queue" / "launched"
-        launched.mkdir()
-        (launched / "01-new.json").write_text("{}")
-        (launched / "00-old.json").write_text("{}")
+            self.result(jid, started, status)
+        self.launched("01-new")
         old = now.timestamp() - 3600
-        os.utime(launched / "00-old.json", (old, old))
+        os.utime(self.launched("00-old"), (old, old))
         self.assertEqual(api_pace.running_jobs(self.base, now), ["j1", "01-new"])
 
     def test_a_tick_moves_the_head_starts_it_and_logs_both_lines(self):
@@ -345,13 +350,8 @@ class Queue(unittest.TestCase):
     def test_a_hand_launch_is_refused_while_another_job_runs_but_not_for_its_own_queue_file(self):
         now = datetime.now().astimezone()
         for running in ("j1", "j2"):
-            (self.base / running).mkdir()
-            (self.base / running / "result.json").write_text(
-                json.dumps({"name": running, "status": "running", "started": now.isoformat(), "budget": 1.0})
-            )
-        launched = self.base / "queue" / "launched"
-        launched.mkdir(parents=True)
-        (launched / "01-x.json").write_text(json.dumps({"name": "mine", "budget": 1.0}))
+            self.result(running, now, budget=1.0)
+        self.launched("01-x", name="mine", budget=1.0)
         env = {"HART_API_BALANCE": str(self.base / "bal.toml"), "HART_LAUNCH_LOG": str(self.base / "log.tsv"),
                "HART_API_JOBS_DIR": str(self.base)}  # fmt: skip
         with patch.dict(os.environ, env), around(now):
@@ -359,9 +359,7 @@ class Queue(unittest.TestCase):
             refused = api_pace.check_launch(1.0, 8.0, "hand", now, False)
             self.assertEqual(refused.action, api_pace.REFUSE)
             self.assertIn("at most 2 jobs at once; running: j1, j2, 01-x", refused.reason)
-            (self.base / "j1" / "result.json").write_text(
-                json.dumps({"name": "j1", "status": "success", "started": now.isoformat(), "cost_usd": 1.0})
-            )
+            self.result("j1", now, "success", cost_usd=1.0)
             self.assertEqual(api_pace.check_launch(1.0, 8.0, "mine", now, False).action, api_pace.LAUNCH)
             self.assertEqual(
                 api_pace.check_launch(1.0, 8.0, "hand", now, False).action, api_pace.REFUSE
@@ -378,10 +376,7 @@ class Queue(unittest.TestCase):
         self.assertIn("$20.00 for the jobs running", d.reason)
         self.assertIn("budget", d.reason)
         now = datetime.now().astimezone()
-        (self.base / "a").mkdir()
-        (self.base / "a" / "result.json").write_text(
-            json.dumps({"name": "a", "status": "running", "started": now.isoformat(), "budget": 20.0})
-        )
+        self.result("a", now, budget=20.0)
         env = {"HART_API_BALANCE": str(self.base / "bal.toml"), "HART_LAUNCH_LOG": str(self.base / "log.tsv"),
                "HART_API_JOBS_DIR": str(self.base)}  # fmt: skip
         with patch.dict(os.environ, env), around(now):
@@ -393,30 +388,20 @@ class Queue(unittest.TestCase):
 
     def test_a_just_launched_queue_job_counts_once_not_twice(self) -> None:
         now = datetime.now().astimezone()
-        (self.base / "a").mkdir()
-        (self.base / "a" / "result.json").write_text(
-            json.dumps({"name": "a", "status": "running", "started": now.isoformat(), "budget": 3.0})
-        )
-        launched = self.base / "queue" / "launched"
-        launched.mkdir(parents=True)
-        (launched / "01-a.json").write_text(json.dumps({"name": "a", "budget": 3.0}))
+        self.result("a", now, budget=3.0)
+        self.launched("01-a", name="a", budget=3.0)
         self.assertEqual(["a"], api_pace.running_jobs(self.base, now))
         self.assertEqual({"a": 3.0}, api_pace._running(self.base, now))
-        (launched / "02-b.json").write_text(json.dumps({"name": "b", "budget": 4.0}))
+        self.launched("02-b", name="b", budget=4.0)
         self.assertEqual({"a": 3.0, "02-b": 4.0}, api_pace._running(self.base, now))
 
     def test_two_running_jobs_of_one_name_count_twice(self) -> None:
         # why: Relief review: running jobs were keyed by name, so a second job with the same name hid behind the first
         now = datetime.now().astimezone()
         for jid in ("20261221-a", "20261221-b"):
-            (self.base / jid).mkdir()
-            (self.base / jid / "result.json").write_text(
-                json.dumps({"name": "dup", "status": "running", "started": now.isoformat(), "budget": 3.0})
-            )
+            self.result(jid, now, name="dup", budget=3.0)
         self.assertEqual({"20261221-a": 3.0, "20261221-b": 3.0}, api_pace._running(self.base, now))
-        launched = self.base / "queue" / "launched"
-        launched.mkdir(parents=True)
-        (launched / "01-dup.json").write_text(json.dumps({"name": "dup", "budget": 3.0}))
+        self.launched("01-dup", name="dup", budget=3.0)
         self.assertEqual(
             2, len(api_pace._running(self.base, now))
         )  # why: the launched file is the same job, not a third
@@ -424,62 +409,28 @@ class Queue(unittest.TestCase):
     def test_a_just_launched_job_of_a_running_jobs_name_counts_as_a_second_job(self) -> None:
         # why: Relief round 2: the launched file has no result.json yet, and the older job of its name must not stand in
         now = datetime.now().astimezone()
-        (self.base / "old-dup").mkdir()
-        (self.base / "old-dup" / "result.json").write_text(
-            json.dumps(
-                {
-                    "name": "dup",
-                    "status": "running",
-                    "started": (now - timedelta(minutes=5)).isoformat(),
-                    "budget": 20.0,
-                }
-            )
-        )
-        launched = self.base / "queue" / "launched"
-        launched.mkdir(parents=True)
-        (launched / "01-dup.json").write_text(json.dumps({"name": "dup", "budget": 20.0}))
+        self.result("old-dup", now - timedelta(minutes=5), name="dup", budget=20.0)
+        self.launched("01-dup", name="dup", budget=20.0)
         self.assertEqual({"old-dup": 20.0, "01-dup": 20.0}, api_pace._running(self.base, now))
-        (self.base / "new-dup").mkdir()
-        (self.base / "new-dup" / "result.json").write_text(
-            json.dumps(
-                {
-                    "name": "dup",
-                    "status": "running",
-                    "started": (now + timedelta(seconds=3)).isoformat(),
-                    "budget": 20.0,
-                }
-            )
-        )
+        self.result("new-dup", now + timedelta(seconds=3), name="dup", budget=20.0)
         self.assertEqual({"old-dup": 20.0, "new-dup": 20.0}, api_pace._running(self.base, now))  # why: now paired
 
     def test_a_job_that_ended_inside_the_starting_window_is_not_counted_again_from_its_launched_file(self) -> None:
         # why: Relief follow-up: its $3 is an End row; the launched/ file must not add its $20 cap or hold a slot
         now = datetime.now().astimezone()
-        (self.base / "done").mkdir()
-        (self.base / "done" / "result.json").write_text(
-            json.dumps({"name": "big", "status": "success", "started": now.isoformat(), "budget": 20.0})
-        )
-        launched = self.base / "queue" / "launched"
-        launched.mkdir(parents=True)
-        (launched / "01-big.json").write_text(json.dumps({"name": "big", "budget": 20.0}))
+        self.result("done", now, "success", name="big", budget=20.0)
+        self.launched("01-big", name="big", budget=20.0)
         self.assertEqual({}, api_pace._running(self.base, now))
-        (launched / "02-big.json").write_text(json.dumps({"name": "big", "budget": 20.0}))
+        self.launched("02-big", name="big", budget=20.0)
         self.assertEqual(["02-big"], list(api_pace._running(self.base, now)))  # why: one result pairs with one file
 
     def test_an_older_launched_file_whose_job_ended_does_not_take_a_later_jobs_running_result(self) -> None:
         # why: Relief follow-up on #3000: 01-big (moved 10 min ago, ended) and 02-big (moved 5 min ago, running)
         now = datetime.now().astimezone()
         for name, status, ago in (("a", "success", 9), ("b", "running", 4)):
-            (self.base / name).mkdir()
-            started = (now - timedelta(minutes=ago)).isoformat()
-            (self.base / name / "result.json").write_text(
-                json.dumps({"name": "big", "status": status, "started": started, "budget": 20.0})
-            )
-        launched = self.base / "queue" / "launched"
-        launched.mkdir(parents=True)
+            self.result(name, now - timedelta(minutes=ago), status, name="big", budget=20.0)
         for stem, ago in (("01-big", 10), ("02-big", 5)):
-            item = launched / f"{stem}.json"
-            item.write_text(json.dumps({"name": "big", "budget": 20.0}))
+            item = self.launched(stem, name="big", budget=20.0)
             os.utime(item, ((now - timedelta(minutes=ago)).timestamp(),) * 2)
         self.assertEqual({"b": 20.0}, api_pace._running(self.base, now))
 

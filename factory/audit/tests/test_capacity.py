@@ -20,6 +20,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent")
 import capacity  # noqa: E402
+from fake_clock import FakeClock  # noqa: E402
 
 SCRIPT = Path(capacity.__file__)
 
@@ -85,18 +86,14 @@ class Slots(unittest.TestCase):
 
 class HeavyLocks(unittest.TestCase):
     def setUp(self) -> None:
-        self.dir = Path(tempfile.mkdtemp())
-        self.env = mock.patch.dict(
-            os.environ,
-            {
-                "HART_HEAVY_DIR": str(self.dir),
-                "HART_HEAVY_SLOTS": "1",
-                "HART_STEP_TIMINGS_LOG": "",
-                "HART_HEAVY_MAX_LOAD_WAIT": "600",
-            },
-        )
-        self.env.start()
-        self.addCleanup(self.env.stop)
+        self.dir = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        env = {
+            "HART_HEAVY_DIR": str(self.dir),
+            "HART_HEAVY_SLOTS": "1",
+            "HART_STEP_TIMINGS_LOG": "",
+            "HART_HEAVY_MAX_LOAD_WAIT": "600",
+        }
+        self.enterContext(mock.patch.dict(os.environ, env))
 
     def test_a_held_slot_shows_busy_to_another_process(self) -> None:
         with capacity.heavy_slot(self.dir, 1, say=lambda _: None):
@@ -198,21 +195,17 @@ def box(state: str = "up", slots: int = 2, busy: int = 0, cores: int = 8) -> cap
 
 class RemoteBox(unittest.TestCase):
     def setUp(self) -> None:
-        self.dir = Path(tempfile.mkdtemp())
+        self.dir = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.flag = self.dir / "operating"
-        self.env = mock.patch.dict(
-            os.environ,
-            {
-                "WIN_RUN_LOCK": str(self.dir / "lock"),
-                "WIN_RUN_SLOTS": "2",
-                "HART_OPERATING_FLAG": str(self.flag),
-                "HART_WIN_SSH": "u@box.example",
-                "HART_WIN_SSH_PORT": "1234",
-                "HART_WIN_CORES": "8",
-            },
-        )
-        self.env.start()
-        self.addCleanup(self.env.stop)
+        env = {
+            "WIN_RUN_LOCK": str(self.dir / "lock"),
+            "WIN_RUN_SLOTS": "2",
+            "HART_OPERATING_FLAG": str(self.flag),
+            "HART_WIN_SSH": "u@box.example",
+            "HART_WIN_SSH_PORT": "1234",
+            "HART_WIN_CORES": "8",
+        }
+        self.enterContext(mock.patch.dict(os.environ, env))
 
     def hold(self, i: int, pid: int, since: float) -> None:
         folder = self.dir / f"lock.{i}"
@@ -525,22 +518,9 @@ class Cli(unittest.TestCase):
         self.assertEqual(capacity.main(["heavy", "--"]), capacity.EXIT_USAGE)
 
 
-class Clock:
-    def __init__(self) -> None:
-        self.t = 1000.0
-        self.slept: list[float] = []
-
-    def now(self) -> float:
-        return self.t
-
-    def sleep(self, seconds: float) -> None:
-        self.slept.append(seconds)
-        self.t += seconds
-
-
 class Wait(unittest.TestCase):
     def test_it_checks_every_30_s_until_the_class_fits(self) -> None:
-        clock, lines = Clock(), list[str]()
+        clock, lines = FakeClock(1000.0), list[str]()
         loads = iter([8.0, 8.0, 8.0, 2.0])
         go, line = capacity.wait_for(
             "edit",
@@ -555,7 +535,7 @@ class Wait(unittest.TestCase):
         self.assertEqual(len(lines), 1, lines)
 
     def test_a_timeout_returns_the_last_hold_line(self) -> None:
-        clock, seen = Clock(), list[float]()
+        clock, seen = FakeClock(1000.0), list[float]()
 
         def busy() -> capacity.Snapshot:
             seen.append(clock.t)
@@ -610,7 +590,7 @@ class Wait(unittest.TestCase):
             self.assertEqual(raised.exception.code, capacity.EXIT_USAGE, text)
 
     def test_the_progress_line_comes_every_5_minutes_when_sleeps_overshoot(self) -> None:
-        clock, said = Clock(), list[float]()
+        clock, said = FakeClock(1000.0), list[float]()
 
         def late(seconds: float) -> None:
             clock.sleep(seconds + 0.5)

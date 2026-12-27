@@ -5,16 +5,8 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from pathlib import Path
 
-sys.path[:0] = [
-    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
-][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-import hartlib.root  # noqa: E402
-
-hartlib.root.use("factory/audit/tests")
-
-from guards_case import ROOT, mock_env, run  # noqa: E402
+from guards_case import ROOT, mock_env, run
 
 MAIN_GUARD = ROOT / ".claude/hooks/main_guard.py"
 sys.path.insert(0, str(ROOT / ".claude/hooks"))
@@ -229,25 +221,14 @@ class ParsedCheck(unittest.TestCase):
         command = "make $(echo PR=5 land)"
         self.assertTrue(LAND.text_lands(command))
 
-    def test_a_land_word_in_a_readable_command_that_does_not_land_is_not_read(self) -> None:
-        for command in NOT_LANDS + NAMES_LAND + HARMLESS_STDIN:
+    def test_a_command_that_lands_is_refused_once_and_one_that_only_names_land_is_not(self) -> None:
+        for command in NOT_LANDS + NAMES_LAND + HARMLESS_STDIN + HARMLESS_INLINE:
             with self.subTest(command=command):
                 self.assertEqual(list(LAND.land_problems(command, AGENT)), [])
-
-    def test_gh_merge_and_a_land_module_are_refused(self) -> None:
-        for command in GH_AND_MODULE_LANDS + LANDS + STDIN_LANDS + HIDDEN_TARGET_LANDS:
+        refused = GH_AND_MODULE_LANDS + LANDS + STDIN_LANDS + HIDDEN_TARGET_LANDS
+        for command in refused + INLINE_INPUT_LANDS + QUOTED_OPERATOR_LANDS:
             with self.subTest(command=command):
                 self.assertEqual(list(LAND.land_problems(command, AGENT)), [("subagent-land", "")])
-
-    def test_inline_input_a_shell_interpreter_or_make_reads_is_checked_for_land(self) -> None:
-        for command in INLINE_INPUT_LANDS + QUOTED_OPERATOR_LANDS:
-            with self.subTest(command=command):
-                self.assertEqual(list(LAND.land_problems(command, AGENT)), [("subagent-land", "")])
-
-    def test_inline_input_and_quoted_operators_without_land_pass(self) -> None:
-        for command in HARMLESS_INLINE:
-            with self.subTest(command=command):
-                self.assertEqual(list(LAND.land_problems(command, AGENT)), [])
 
     def test_a_line_the_guard_cannot_split_is_refused_on_a_land_word(self) -> None:
         self.assertTrue(LAND.acts.parse("make 'land")[1])
