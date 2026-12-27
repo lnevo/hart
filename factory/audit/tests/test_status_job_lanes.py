@@ -51,14 +51,14 @@ KEYS = [
     set(names.split())
     for names in (
         "block_counts block_days blocks built decisions deploys events github lands_stopped last_deploy main merged merged_today"
-        " merged_today_lanes open_prs project_samples projects proposed samples schema sessions unowned up_next",
-        "claims coordinator day due_at ended eta eta_at finished goal id lanes lead_context lead_context_at merged_span"
+        " merged_today_lanes open_prs project_samples projects samples schema sessions unowned up_next",
+        "coordinator due_at ended eta eta_at finished goal id lanes lead_context lead_context_at merged_span"
         " merged_today page page_done"
         " questions samples_span started status timeline title total unscheduled unstarted waits wave",
-        "blocker branch carried eta eta_at eta_cleared id prio prs started state status text updated waits what who",
+        "blocker branch eta eta_at eta_cleared id prio prs started state status text updated waits what who",
         "eta eta_at lane order pr prio project start_at start_text state title url",
-        "attention built cards decisions github handling main next_eta projects schema totals waiting",
-        "blocked finished goal id lanes merged_today page review running status_text title total",
+        "built cards decisions github handling main next_eta projects schema totals waiting",
+        "blocked finished id merged_today review running status_text title total",
     )
 ]
 

@@ -1,8 +1,10 @@
 #!/usr/bin/env hart-python
 
+import json
+import shutil
+import subprocess
 import sys
 import unittest
-import unittest.mock
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -22,22 +24,20 @@ def at(hhmm: str) -> str:
 
 
 class ProjectSamplesTest(unittest.TestCase):
-    def test_thinning_keeps_every_windows_sample(self):
+    @unittest.skipUnless(shutil.which("node"), "node not installed")
+    def test_the_page_thins_the_samples_of_the_span_and_keeps_every_windows_one(self):
         # why: 2026-12-09: a project page showed only Mac load; Windows comes every fifth minute and thinning dropped it
-        p = work.Project(
-            "p",
-            "P",
-            "done",
-            "wiki/projects/p.md",
-            timeline=[{"at": at("12:00"), "kind": "note"}, {"at": at("13:00"), "kind": "note"}],
-            ended=at("13:00"),
-        )
-        samples = [
-            {"at": at(f"12:{i:02d}"), "kind": "sample", **({"win_load1": 1.0} if i % 5 == 1 else {})} for i in range(60)
-        ]
-        with unittest.mock.patch.object(work, "SAMPLES_SHOWN", 10):
-            got = work.project_samples(p, samples, datetime(2026, 11, 30, 14, 0, tzinfo=TZ))
-        self.assertEqual(sum("win_load1" in s for s in got), 12)
+        minutes = [at(f"{11 + i // 60}:{i % 60:02d}") for i in range(180)]
+        samples = [{"at": t, **({"win_load1": 1.0} if i % 5 == 1 else {})} for i, t in enumerate(minutes)]
+        span = [round(work.ms(at(t)) * 1000) for t in ("12:00", "13:00")]
+        js = (hartlib.root.REPO_ROOT / "factory/status/site/work/projects.js").read_text()
+        calls = f"[{json.dumps(span)},[]].map(s=>window.Work.spanSamples({json.dumps(samples)},10,s))"
+        script = f"global.window={{}};global.Portal={{ms:Date.parse}};{js};console.log(JSON.stringify({calls}))"
+        out = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True).stdout
+        got, none = json.loads(out)
+        inside = [s for s in samples if at("12:00") <= s["at"] <= at("13:00")]
+        self.assertEqual(got, [s for i, s in enumerate(inside) if i % 7 == 0 or "win_load1" in s])
+        self.assertEqual((sum("win_load1" in s for s in got), len(got), none), (12, 19, []))
 
     def test_the_span_is_in_epoch_ms_and_the_shared_list_holds_each_sample_once(self):
         p = work.Project(
@@ -64,9 +64,6 @@ class ProjectSamplesTest(unittest.TestCase):
         samples = [{"at": at(f"{h:02d}:00"), "kind": "sample"} for h in range(10, 16)]
         got = work.spanned(samples, [span_p, span_q])
         self.assertEqual([s["at"] for s in got], [at(f"{h}:00") for h in (12, 13, 14)])
-        self.assertEqual(
-            work.project_samples(p, samples, now), [s for s in samples if at("12:00") <= s["at"] <= at("13:00")]
-        )
 
     def test_spanned_matches_the_scan_it_replaced_for_unordered_samples_and_overlapping_spans(self):
         samples = [{"at": at(f"{(i * 7) % 24:02d}:{(i * 13) % 60:02d}"), "kind": "sample"} for i in range(200)]

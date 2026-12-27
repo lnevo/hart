@@ -87,14 +87,12 @@ class ProjectBuilder:
         taken = project_pages.coordinator(pid, text, [*self.evs, *self.coordinators])
         if taken is not None and taken.source == "event":
             coord = f"{taken.name}, since {taken.since:%Y-%m-%d %H:%M}"
-        claims = [m.strip() for m in re.findall(r"^Claimed:\s*(.+)$", text, re.M)]
         return Project(
             pid,
             title or pid,
             status or "running",
             f"{PROJECTS}{pid}.md",
             coord,
-            claims,
             summary.page_goal(text),
             summary.owner_questions(text),
         )

@@ -20,26 +20,6 @@ const exitCls=e=>e==null?'':(+e===0?'good':'bad');
 // spanning now) is cut out of the axis and drawn as a break that names its length, so a long run never squeezes
 // its lanes into a few pixels (2026-12-01).
 const DONE=['done','merged'], GAP=90*60e3, BREAK=34;
-/** An ETA as a time, for data without `eta_at` (the earlier dashboards, or a work.json older than the page), by
-    work.py's eta_at rule: "HH:MM" is its first time no earlier than an hour before `from`, when the ETA was given
-    (23:50 given at 00:05 is the day before, 15 minutes late); "Thu 14:00" the first such weekday and time by the same
-    rule; "YYYY-MM-DD HH:MM" that time. This keeps the page right when the data lags. */
-const DAYS=['sunday','monday','tuesday','wednesday','thursday','friday','saturday'];
-function etaAt(eta, from){
-  const s=String(eta||'').trim(), d=/^(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2}):?(\d{2})$/.exec(s);
-  if(d) return new Date(+d[1],+d[2]-1,+d[3],+d[4],+d[5]).getTime();
-  const m=/^(?:([A-Za-z]+)\s+)?(\d{1,2}):?(\d{2})$/.exec(s); if(!m||+m[2]>23||+m[3]>59||from==null||isNaN(from)) return null;
-  const start=from-3600e3, t=new Date(start); t.setHours(+m[2],+m[3],0,0);
-  if(m[1]){const w=m[1].toLowerCase(), day=DAYS.findIndex(n=>w===n||w===n.slice(0,3)); if(day<0) return null;
-    t.setDate(t.getDate()+(day-t.getDay()+7)%7); if(t.getTime()<start) t.setDate(t.getDate()+7);}
-  else if(t.getTime()<start) t.setDate(t.getDate()+1);
-  return t.getTime();
-}
-/** When lane `l`'s ETA was given: its last note with an ETA, else its last change, else the run's start. */
-function etaGiven(p, l, start){
-  const n=p.timeline.filter(e=>e.kind==='note'&&e.lane===l.id&&e.eta).pop();
-  return n?ms(n.at):(l.updated?ms(l.updated):start);
-}
 /** A dot's label: the lane's short name, else its id, at most 14 characters. */
 const label=l=>{const s=String(l.short||l.id||l.name||'');return s.length>14?s.slice(0,13)+'…':s};
 /** The axis for times `ts` (sorted) from x0 to x1 px: runs of time joined where no gap exceeds GAP, the rest cut out.
@@ -59,10 +39,10 @@ function axis(ts, x0, x1){
   return {X,segs,breaks,k,brk};
 }
 function chronology(p, nowMs, want='all'){
-  const live=p.status==='running', start=ms(p.timeline[0]?.at||p.started||new Date(nowMs).toISOString());
+  const live=p.status==='running';
   const pts=p.lanes.map(l=>{
     const done=DONE.includes(l.status);
-    const t=done?(l.updated?ms(l.updated):null):((l.eta_at?ms(l.eta_at):etaAt(l.eta, etaGiven(p,l,start)))??(l.updated?ms(l.updated):null));
+    const t=!done&&l.eta_at?ms(l.eta_at):(l.updated?ms(l.updated):null);
     return t==null?null:{l,t,done,eta:!done&&!!l.eta};
   }).filter(Boolean).filter(q=>want==='all'||(want==='done'?q.done:!q.done)).sort((a,b)=>a.t-b.t);
   if(!pts.length) return `<p class="note">${p.lanes.length?'Nothing to show for this filter.':'No lanes yet.'}</p>`;
@@ -129,9 +109,6 @@ function laneWhat(l){
   return `${esc(l.what)}${extra?`<br><span class="mute">${esc(note)}</span>`:''}`;
 }
 
-/** The start date of a lane the Unowned day view carries from an earlier day (work.json `carried`, factory/status/unowned.py). */
-const fromDay=l=>l.carried&&l.started?`<br><span class="mute">from ${esc(l.started.slice(0,10))}</span>`:'';
-
 /** A lane's state word: work.json's `state`, else its `status`; a value that is not text shows nothing. */
 const laneState=l=>(typeof l.state==='string'&&l.state)||(typeof l.status==='string'?l.status:'');
 /** An open lane's ETA as written, with its day when `eta_at` is not on the day of `built`;
@@ -144,7 +121,7 @@ const etaText=(l,built)=>{if(l.eta_at!=null&&typeof l.eta_at!=='string') return 
 function lanesTable(p, built){
   if(!p.lanes.length) return '';
   return `<div class="tablewrap"><table><thead><tr><th>Lane</th><th>State</th><th>What</th><th>PRs</th><th>ETA</th><th>Updated</th></tr></thead><tbody>${
-    p.lanes.map(l=>`<tr><td class="mono">${esc(l.id)}${l.name?`<br><span class="mute">${esc(l.name)}</span>`:''}${fromDay(l)}</td><td>${pill(laneState(l))}</td><td>${laneWhat(l)}${l.blocker?`<br><span class="mute">${esc(l.blocker)}</span>`:''}</td><td class="mono">${l.prs.map(prLink).join(' ')}</td><td class="mono">${OPEN.includes(l.status)?esc(etaText(l,built)):''}</td><td class="mono">${esc(hm(l.updated))}</td></tr>`).join('')}</tbody></table></div>`;
+    p.lanes.map(l=>`<tr><td class="mono">${esc(l.id)}${l.name?`<br><span class="mute">${esc(l.name)}</span>`:''}</td><td>${pill(laneState(l))}</td><td>${laneWhat(l)}${l.blocker?`<br><span class="mute">${esc(l.blocker)}</span>`:''}</td><td class="mono">${l.prs.map(prLink).join(' ')}</td><td class="mono">${OPEN.includes(l.status)?esc(etaText(l,built)):''}</td><td class="mono">${esc(hm(l.updated))}</td></tr>`).join('')}</tbody></table></div>`;
 }
 
 /** The lane states that are still open: factory/status/unowned.py OPEN, the set lane_waits.py writes `waits` for. */
@@ -158,7 +135,7 @@ function openTable(p, built){
   if(!L.length) return '<p class="note">Nothing open.</p>';
   const ago=l=>l.updated&&built?`${dur(Math.max(0,ms(built)-ms(l.updated))/60000)} ago`:'—';
   return `<div class="tablewrap"><table><thead><tr><th>Lane</th><th>What</th><th>State</th><th>PRs</th><th>Waits on</th><th>ETA</th><th>Updated</th></tr></thead><tbody>${
-    L.map(l=>`<tr><td class="mono">${esc(l.id)}${l.name?`<br><span class="mute">${esc(l.name)}</span>`:''}${fromDay(l)}</td><td>${esc(l.what||l.text||'')}</td><td>${pill(laneState(l))}</td><td class="mono">${l.prs.map(prLink).join(' ')}</td><td${waitsCls(l)}>${esc(l.waits||'')}</td><td class="mono">${esc(etaText(l,built))}</td><td class="mono">${esc(ago(l))}</td></tr>`).join('')}</tbody></table></div>`;
+    L.map(l=>`<tr><td class="mono">${esc(l.id)}${l.name?`<br><span class="mute">${esc(l.name)}</span>`:''}</td><td>${esc(l.what||l.text||'')}</td><td>${pill(laneState(l))}</td><td class="mono">${l.prs.map(prLink).join(' ')}</td><td${waitsCls(l)}>${esc(l.waits||'')}</td><td class="mono">${esc(etaText(l,built))}</td><td class="mono">${esc(ago(l))}</td></tr>`).join('')}</tbody></table></div>`;
 }
 
 /** One project's numbers, built once for every place that shows them: start and end times, duration (min),
@@ -237,7 +214,8 @@ function loadRows(samples){
     macRaw:s.mac_cpus?{load:s.mac_load1,cpus:s.mac_cpus}:null,winRaw:s.win_cpus?{load:s.win_load1,cpus:s.win_cpus}:null,
     sessions:s.sessions??null,subagents:s.subagents??null}));  // raw, for the Claude chart; a missing field is no point
 }
-/** A project's host-load samples from data/samples.json: those inside its [from,to] span, thinned to `shown` (work.py project_samples does the same). */
+/** A project's host-load samples from data/samples.json: those inside its [from,to] span, thinned to `shown`;
+    every Windows sample stays, as Windows is sampled only about every fifth minute. */
 function spanSamples(all,shown,span){
   if(!span||!span.length) return [];
   const inside=all.filter(s=>{const t=Portal.ms(s.at);return t>=span[0]-1&&t<=span[1]+1}), step=Math.ceil(inside.length/shown)||1;
@@ -249,5 +227,5 @@ function loadTip(S,r){
     return `<i class="sw" style="background:${c}"></i>${n} <b>${x?x[k]+'%':'—'}</b>${raw?` (load ${Portal.f1?Portal.f1(raw.load):raw.load} of ${raw.cpus})`:''}${x&&x[k]>LOAD_TOP?', off scale':''}`};
   return `${Portal.esc(Portal.when(r.t))}<br>${v('mac','Mac','var(--s1)')}<br>${v('win','Windows','var(--s2)')}`;
 }
-window.Work={listed,LOAD_TOP,loadRows,spanSamples,loadTip,axis,etaAt,prLink,STATUS,pill,dur,exitCls,projectLink,contextGauge,contextReading,chronology,chronologyBlock,runSummary,mergedToday,statusLine,lanesTable,laneWhat,openTable,OPEN,NO_ETA};
+window.Work={listed,LOAD_TOP,loadRows,spanSamples,loadTip,axis,prLink,STATUS,pill,dur,exitCls,projectLink,contextGauge,contextReading,chronology,chronologyBlock,runSummary,mergedToday,statusLine,lanesTable,laneWhat,openTable,OPEN,NO_ETA};
 })();
