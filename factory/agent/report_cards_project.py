@@ -15,11 +15,14 @@ from typing import Any, NamedTuple
 
 import hartlib.root
 
-hartlib.root.use("factory/agent", "factory/audit", "factory/status", "factory")
+hartlib.root.use("factory/agent", "factory/audit", "factory/status", "factory/repo", "factory")
 
 import check_action_pins  # noqa: E402
 import decisions  # noqa: E402
 import events  # noqa: E402
+import github_prs  # noqa: E402
+import job_record  # noqa: E402
+import session_registry  # noqa: E402
 import ship_locks  # noqa: E402
 from owner_notify import LIVE_WORK  # noqa: E402
 from report_cards_code import MeasureError, Measures, Tree, gather, run  # noqa: E402
@@ -182,12 +185,30 @@ def need_events() -> None:
         raise MeasureError("no event log on this computer")
 
 
-def stale_rows(repo: Path) -> Measures:
-    need_events()
-    counts = json.loads(run([sys.executable, "factory/agent/reconcile.py", "--dry-run", "--json"], repo))
-    if counts["github"] is not True:
-        raise MeasureError("the reconciler could not read GitHub")
-    return {"stale_rows": counts["stale_rows"], "passed_etas": counts["passed_etas"]}
+def prs_since(repo: Path, start: datetime, now: datetime) -> list[dict[str, Any]]:
+    found = {}
+    for term in github_prs.searches(start, now):
+        cmd = ["gh", "pr", "list", "--state", "all", "--search", term, "--limit", str(PAGE_CAP)]
+        rows = json.loads(run([*cmd, "--json", job_record.GH_FIELDS], repo))
+        if len(rows) >= PAGE_CAP:
+            raise MeasureError(f"{len(rows)} pull requests listed for {term}")
+        found.update({r["number"]: r for r in rows})
+    return list(found.values())
+
+
+def job_counts(repo: Path, now: datetime) -> Measures:
+    if not job_record.folder().is_dir():
+        raise MeasureError("no job records on this computer")
+    rows, bad = job_record.read_all()
+    live = session_registry.running_sessions(strict=True)
+    if bad or live is None:
+        raise MeasureError(f"{len(bad)} job records not read" if bad else "the running sessions were not read")
+    begun = [when(j["started"]) for j in rows if j["state"] in job_record.OPEN]
+    jobs = job_record.with_prs(rows, prs_since(repo, min(begun, default=now), now))
+    trees = job_record.worktrees(repo)
+    late = [j for j in jobs if j["state"] == "running" and not j["blocked_on"] and when(j["due"]) < now]
+    lost = [j for j in jobs if job_record.condition(j, live, trees, now) == "lost"]
+    return {"lost_jobs": len(lost), "late_jobs": len(late)}
 
 
 def questions_unprompted(now: datetime) -> Measures:
@@ -223,7 +244,7 @@ def project_measures(tree: Tree, _rubric: Mapping[str, Any]) -> tuple[Measures, 
                 root, "private_hosts_fails", host_check, r"^FAILED \(failures=\d+\)"
             ),
             "worktree_leftovers": lambda: worktree_leftovers(repo, now),
-            "stale_rows": lambda: stale_rows(repo),
+            "job_counts": lambda: job_counts(repo, now),
             "questions_unprompted": lambda: questions_unprompted(now),
         }
     )

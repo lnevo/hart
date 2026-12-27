@@ -20,9 +20,10 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/agent")
+hartlib.root.use("factory/agent", "factory/repo")
 hartlib.root.use("factory/audit/tests")
 import events  # noqa: E402
+import job_record  # noqa: E402
 import owner_notify  # noqa: E402
 import pr_owner as P  # noqa: E402
 import pr_unlanded as U  # noqa: E402
@@ -56,6 +57,7 @@ class Folders(unittest.TestCase):
             P.OWNERS_ENV: str(self.owners),
             "HART_LAND_LOGS": str(self.land),
             "HART_EVENTS_DIR": str(self.tmp / "events"),
+            "HART_JOBS_DIR": str(self.tmp / "jobs"),
         }
         patch = mock.patch.dict(os.environ, env)
         patch.start()
@@ -130,32 +132,33 @@ class Sweep(Folders):
         for end in ({"conclusion": "CANCELLED"}, {"conclusion": "STALE"}, {"state": "ERROR"}):
             self.assertEqual([], U.unlanded([listed(5, 6, [end])], NOW, is_landing=lambda _n: False), end)
 
-    def lane_pr(self, eta: str | None, body: str = "Lane: rerail W10c-16\nBrief: x") -> dict[str, Any]:
-        if eta is not None:
-            note = {"kind": "note", "project": "rerail", "lane": "W10c-16", "eta": eta, "at": NOW.isoformat()}
-            (self.tmp / "events").mkdir(exist_ok=True)
-            (self.tmp / "events" / f"{NOW.date().isoformat()}.jsonl").write_text(json.dumps(note) + "\n")
+    def lane_pr(self, due: str | None, body: str = "Lane: rerail W10c-16\nBrief: x", **more: Any) -> dict[str, Any]:
+        if due is not None:
+            begun = {"started": NOW.isoformat(), "updated": NOW.isoformat(), "due": due, "state": "review", "pr": 7}
+            (self.tmp / "jobs").mkdir(exist_ok=True)
+            (self.tmp / "jobs/a.json").write_text(json.dumps(job_record.BLANK | begun | {"id": "a"} | more))
         return {**listed(7, 6, PASSED), "body": body, "isDraft": True}
 
     def alarms(self, pr: dict[str, Any]) -> list[int]:
         return [n for n, _ in U.unlanded([pr], NOW, is_landing=lambda _n: False)]
 
-    def test_a_lane_with_an_eta_still_ahead_raises_no_alarm_and_a_passed_eta_does(self) -> None:
-        local = NOW.astimezone()
-        ahead = (local + timedelta(hours=1)).strftime("%Y-%m-%d %H:%M")
+    def test_a_job_still_ahead_of_its_due_time_raises_no_alarm_and_a_late_one_does(self) -> None:
+        ahead = (NOW + timedelta(hours=1)).isoformat()
         self.assertEqual([], self.alarms(self.lane_pr(ahead)))
-        past = (local - timedelta(minutes=30)).strftime("%Y-%m-%d %H:%M")
-        self.assertEqual([7], self.alarms(self.lane_pr(past)))
+        named = {"pr": 0, "state": "running", "project": "rerail", "lane": "w10c-16"}
+        self.assertEqual([], self.alarms(self.lane_pr(ahead, **named)), "a job with no PR yet, by its lane")
+        self.assertEqual([7], self.alarms(self.lane_pr(ahead, pr=8)), "another PR's job")
+        self.assertEqual([7], self.alarms(self.lane_pr(ahead, state="ended", ended=NOW.isoformat())))
+        self.assertEqual([7], self.alarms(self.lane_pr((NOW - timedelta(minutes=30)).isoformat())))
 
-    def test_a_draft_with_no_eta_or_an_eta_nobody_can_read_still_alarms(self) -> None:
+    def test_a_draft_with_no_record_or_a_due_time_nobody_can_read_still_alarms(self) -> None:
         self.assertEqual([7], self.alarms(self.lane_pr(None)))
         self.assertEqual([7], self.alarms(self.lane_pr("soonish")))
         self.assertEqual([7], self.alarms(self.lane_pr(None, body="")))
 
-    def test_an_error_while_reading_the_eta_keeps_the_alarm(self) -> None:
-        ahead = (NOW.astimezone() + timedelta(hours=1)).strftime("%Y-%m-%d %H:%M")
-        pr = self.lane_pr(ahead)
-        with mock.patch.object(events, "read", side_effect=OSError("gone")):
+    def test_an_error_while_reading_the_records_keeps_the_alarm(self) -> None:
+        pr = self.lane_pr((NOW + timedelta(hours=1)).isoformat())
+        with mock.patch.object(job_record, "read_all", side_effect=OSError("gone")):
             self.assertEqual([7], self.alarms(pr))
 
     def test_a_full_page_writes_no_open_list(self) -> None:
