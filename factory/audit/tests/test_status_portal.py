@@ -464,7 +464,7 @@ class WorkTest(unittest.TestCase):
             )
             done = subprocess.run([sys.executable, "-c", probe], capture_output=True, text=True, timeout=60, env=env)
             self.assertEqual(done.stdout.strip(), "{'no reading'}", done.stderr)
-            self.assertIn("no pool read: ModuleNotFoundError", done.stderr)
+            self.assertIn("cloud: ModuleNotFoundError", done.stderr)
 
     def test_a_cached_tree_missing_a_code_path_is_extracted_again(self):
         tar = io.BytesIO()
