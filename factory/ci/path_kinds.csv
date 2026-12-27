@@ -10,7 +10,6 @@ archive/*,full
 external/*,full
 docs/pipeline-map/*,full
 docs/wiring/scripts/*,full
-wiki/rulings.toml,full
 www/scripts/*,full
 ops/lib/*,full
 ops/hart-ops/bin/*,full
@@ -20,10 +19,6 @@ ops/hart-ops/sts/*,full
 ops/hart-ops/tests/*,full
 ops/station_maps/*,full
 ops/hart-ops/requirements*,full
-jmri/build/*,full
-jmri/scripts/*,full
-jmri/layouts/hart/scripts/*,full
-cats/scripts/*,full
 tests/*,full
 */tests/*,full
 AGENTS.md,full

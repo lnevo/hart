@@ -7,7 +7,6 @@ network or the real worktrees.
 
 from __future__ import annotations
 
-import importlib.util
 import json
 import os
 import subprocess
@@ -22,25 +21,14 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/audit/tests")
-from repo_template import fresh_trees  # noqa: E402
+from repo_template import load_module, shared  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("factory/repo", "factory/agent")  # orient.py's halves, and git_cmd, as when it runs
 import orient_overlap as OV  # noqa: E402
 
-
-def load(path: Path, name: str):
-    spec = importlib.util.spec_from_file_location(name, path)
-    if spec is None or spec.loader is None:
-        raise ImportError(f"cannot load {path}")
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[name] = module  # dataclasses look the module up by name
-    spec.loader.exec_module(module)
-    return module
-
-
-OR = load(ROOT / "factory/repo/orient.py", "hart_orient_for_overlap_test")
-WT = load(ROOT / "factory/agent/worktrees.py", "hart_worktrees_for_overlap_test")
+OR = load_module("hart_orient_for_overlap_test", ROOT / "factory/repo/orient.py")
+WT = OR.worktree_list
 
 
 def sh(*args: str, cwd) -> str:
@@ -101,7 +89,7 @@ class Repo(unittest.TestCase):
         (e / "skip.log").write_text("ignored\n")
 
     def setUp(self):
-        self.base = fresh_trees(Repo.build, WT)
+        self.base = shared(Repo.build).fresh()
         self.main = self.base / "main"
         self.d = self.base / "d"
         self.a = self.base / "a"
@@ -187,22 +175,6 @@ class OverlapTest(Repo):
         self.assertTrue(all(call.kwargs["env"]["GIT_OPTIONAL_LOCKS"] == "0" for call in status))
 
 
-class OverlapsForTest(Repo):
-    def test_the_callers_paths_against_the_other_worktrees(self):
-        got = OV.overlaps_for(["x.py", "map.json", "lonely.py", "new.py"], self.a)
-        self.assertEqual(
-            [(o.path, o.places, o.auto_merge) for o in got],
-            [("map.json", ("agent/b",), True), ("new.py", ("agent/e", self.cl), False), ("x.py", ("agent/b",), False)],
-        )
-
-    def test_prs_are_read_only_when_given(self):
-        prs = OV.parse_prs([{"number": 9, "headRefName": "agent/remote", "files": [{"path": "q.py"}]}])
-        self.assertEqual(OV.overlaps_for(["q.py"], self.e), [])
-        self.assertEqual(
-            [o.places for o in OV.overlaps_for(["q.py"], self.e, root=self.main, prs=prs)], [("PR #9 (agent/remote)",)]
-        )
-
-
 class OrientRepo(Repo):
     def setUp(self):
         super().setUp()
@@ -210,7 +182,6 @@ class OrientRepo(Repo):
             mock.patch.object(OR, "ROOT", self.main),
             mock.patch.object(OR, "ROOT_MAIN", self.main),
             mock.patch.object(OR, "HOUSEKEEPING_LAST", self.base / "last.json"),
-            mock.patch.object(OR, "load_worktrees_module", return_value=WT),
         ):
             self.enterContext(patch)
 

@@ -20,6 +20,7 @@ import hartlib.root
 
 hartlib.root.use("factory/agent")
 import git_cmd
+from scratch_tree import scratch_tree
 
 CODE = hartlib.root.REPO_ROOT
 REPO = Path(os.environ.get("HART_REPO") or CODE)
@@ -61,42 +62,26 @@ def branch_name(item: str) -> str:
 def merged_ref(items: list[str]) -> tuple[str, list[str]]:
     names = [branch_name(i) for i in items]
     git("fetch", "-q", "origin", "main", *(f"+refs/heads/{n}:refs/remotes/origin/{n}" for n in names), cwd=REPO)
-    with tempfile.TemporaryDirectory(prefix="hart-status-preview-") as scratch:
-        return merge_in(Path(scratch) / "tree", names), names
+    with scratch_tree(REPO, "hart-status-preview-", "origin/main", PreviewError) as tree:
+        sha = merge_in(tree, names)
+    git("update-ref", PREVIEW_REF, sha, cwd=REPO)
+    return sha, names
 
 
 def merge_in(tree: Path, names: list[str]) -> str:
-    git("worktree", "add", "-q", "--detach", str(tree), "origin/main", cwd=REPO)
-    try:
-        for name in names:
-            done = subprocess.run(
-                [
-                    "git",
-                    "-c",
-                    "user.name=status-preview",
-                    "-c",
-                    "user.email=preview@localhost",
-                    "merge",
-                    "-q",
-                    "--no-edit",
-                    f"origin/{name}",
-                ],
-                cwd=tree,
-                check=False,
-                capture_output=True,
-                text=True,
-                timeout=120,
-            )
-            if done.returncode != 0:
-                raise PreviewError(f"{name} does not merge cleanly onto origin/main and the branches before it")
-        sha = git("rev-parse", "HEAD", cwd=tree)
-    finally:
-        subprocess.run(
-            ["git", "-C", str(REPO), "worktree", "remove", "--force", str(tree)], check=False, capture_output=True
+    who = ("-c", "user.name=status-preview", "-c", "user.email=preview@localhost")
+    for name in names:
+        done = subprocess.run(
+            ["git", *who, "merge", "-q", "--no-edit", f"origin/{name}"],
+            cwd=tree,
+            check=False,
+            capture_output=True,
+            text=True,
+            timeout=120,
         )
-        subprocess.run(["git", "-C", str(REPO), "worktree", "prune"], check=False, capture_output=True)
-    git("update-ref", PREVIEW_REF, sha, cwd=REPO)
-    return sha
+        if done.returncode != 0:
+            raise PreviewError(f"{name} does not merge cleanly onto origin/main and the branches before it")
+    return str(git("rev-parse", "HEAD", cwd=tree))
 
 
 def main(argv: list[str] | None = None) -> int:

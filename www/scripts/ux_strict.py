@@ -1,4 +1,4 @@
-"""Rules UX rubrics ux-2 to ux-4 add to ux_measure.py (ux_rubric_2.toml to ux_rubric_4.toml): wiki/projects/kpi-v2.md."""
+"""Rules UX rubrics ux-2 to ux-4 add to ux_measure.py (ux_rubric_2.toml to ux_rubric_4.toml): archive/history/wiki/projects/kpi-v2.md."""
 
 from __future__ import annotations
 

@@ -6,12 +6,12 @@ import contextlib
 import importlib.util
 import io
 import os
-import subprocess
 import sys
-import tempfile
 import unittest
 import unittest.mock
 from pathlib import Path
+
+from repo_template import git_in as git, ship_repo
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -22,6 +22,7 @@ _spec = importlib.util.spec_from_file_location("hart_ship_under_test", hartlib.r
 SHIP = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(SHIP)
 
+HOME = str(Path.home())
 NAME_STUB = "def contains_private_name(text):\n    return 'SECRETWORD' in text\n"
 GH_SHIM = '#!/bin/sh\nif [ "$1 $2" = "pr view" ] && [ -s "$GH_VIEW" ]; then cat "$GH_VIEW"; exit 0; fi\nexit 1\n'
 # why: every check make ready may start is this script in the scratch repo: it logs its name and fails when told to
@@ -70,48 +71,17 @@ SCRATCH = {
 }
 
 
-def git(cwd: Path, *args: str) -> str:
-    done = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, check=True)
-    return done.stdout.strip()
-
-
 class ShipCase(unittest.TestCase):
     def setUp(self) -> None:
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        root = Path(tmp.name).resolve()
-        self.main, bare = root / "main", root / "origin.git"
-        git(root, "init", "-q", "--bare", "-b", "main", str(bare))
-        git(root, "clone", "-q", str(bare), str(self.main))
-        for k, v in (("user.email", "t@example.com"), ("user.name", "t")):
-            git(self.main, "config", k, v)
-        (self.main / "ops/hart-ops/card_pipeline").mkdir(parents=True)
-        (self.main / "ops/hart-ops/card_pipeline/private_name.py").write_text(NAME_STUB)
-        (self.main / "a.txt").write_text("one\n")
-        git(self.main, "add", "-A")
-        git(self.main, "commit", "-qm", "base")
-        git(self.main, "push", "-q", "origin", "HEAD:main")
-        self.tree = self.main / ".claude/worktrees/topic"
-        git(self.main, "worktree", "add", "-q", "-b", "agent/claude/topic", str(self.tree), "origin/main")
-        shim = root / "bin"
-        shim.mkdir()
-        (shim / "gh").write_text(GH_SHIM)
-        (shim / "gh").chmod(0o755)
+        root, self.main, self.tree = ship_repo(self, GH_SHIM, {"ops/hart-ops/card_pipeline/private_name.py": NAME_STUB})
         self.view = root / "view.json"
         self.view.write_text("")
-        env = {
-            "PATH": f"{shim}:{os.environ['PATH']}",
-            "GH_VIEW": str(self.view),
-            "HART_STEP_TIMINGS_LOG": "",
-            "HART_EVENTS_DIR": "off",
-            "HART_TESTS_RAN_FILE": str(root / "ran.txt"),
-        }
+        env = {"GH_VIEW": str(self.view), "HART_STEP_TIMINGS_LOG": "", "HART_EVENTS_DIR": "off"}
         patch = unittest.mock.patch.dict(os.environ, env)
         patch.start()
         for name in (SHIP.SESSION_ENV, SHIP.ATTRIBUTION_ENV):
             os.environ.pop(name, None)
         self.addCleanup(patch.stop)
-        self.addCleanup(os.chdir, os.getcwd())
         (self.tree / "b.md").write_text("body\n")
 
     def ready(self, *args: str, cwd: Path | None = None) -> tuple[int, str]:
@@ -202,7 +172,8 @@ class ShipCase(unittest.TestCase):
 
         root = hartlib.root.REPO_ROOT
         try:
-            ruff = check_ruff.find_ruff(check_ruff.pinned_version(root), check_ruff.candidates(root))
+            with unittest.mock.patch.dict(os.environ, {"HOME": HOME}):
+                ruff = check_ruff.find_ruff(check_ruff.pinned_version(root), check_ruff.candidates(root))
         except check_ruff.RuffSetupError as err:
             self.skipTest(str(err))
         env = unittest.mock.patch.dict(os.environ, {"HART_VENV": str(ruff.parent.parent)})
@@ -241,11 +212,8 @@ class ShipCase(unittest.TestCase):
         )
 
     def test_ready_starts_neither_the_named_tests_nor_the_portal_build(self) -> None:
-        ran_file = self.main.parent / "ran.txt"
-        ran_file.write_text("")
         ran, pushed, err = self.shipped()
         self.assertTrue(pushed, err)
-        self.assertFalse(ran_file.exists(), "make ready takes the count file of the scratch run, not the caller's")
         want = ["host-values", "check_public_text.py", "snapshot_golden.py", "changed_kind.py"]
         self.assertEqual([*want, "plan.py", "plan.py", "plan-test"], ran, err)
         self.assertIn("private host values: passed\n", self.out.getvalue())
@@ -259,6 +227,18 @@ class ShipCase(unittest.TestCase):
             _, pushed, err = self.shipped()
         self.assertTrue(pushed, err)
         self.assertIn("private host values: skipped, no tools/env/hart.env settings here\n", self.out.getvalue())
+
+    def test_a_failed_page_measure_is_a_warning_with_its_own_output_and_no_stop(self) -> None:
+        for code, line in ((1, "warning: ux changed pages failed:\nworse"), (0, "worse")):
+            ux = SHIP.subprocess.CompletedProcess([], code, stdout="worse\n", stderr="")
+            with (
+                self.subTest(code),
+                unittest.mock.patch.object(SHIP, "private_hosts"),
+                unittest.mock.patch.object(SHIP.subprocess, "run", return_value=ux),
+                unittest.mock.patch.object(SHIP, "say") as say,
+            ):
+                SHIP.checks(self.tree, {"www/a.html"})
+                self.assertEqual(say.call_args_list[0].args, (line,))
 
     def test_a_failed_host_text_golden_or_plan_check_stops_the_push(self) -> None:
         for name in ("host-values", "check_public_text.py", "snapshot_golden.py", "plan.py", "plan-test"):

@@ -25,17 +25,19 @@ class Admission(NamedTuple):
     free: bool
     queued: float = 0.0
     waited: float = 0.0
+    unread: bool = False
 
 
 @dataclass
 class SessionCap:
     cap: int
-    count: Callable[[], int]
+    count: Callable[[], int | None]  # why: None is an unreadable process list; it counts as at the cap
     clock: capacity.Clock = capacity.Clock()
     waits: CapWaits = CapWaits()
     room: Callable[[], bool] = lambda: True
     shared: Path | None = None
     spent: float = 0.0
+    unread: bool = False
     lock: threading.Lock = field(default_factory=threading.Lock)
 
     def exhausted(self) -> bool:
@@ -45,10 +47,12 @@ class SessionCap:
         began = self.clock.now()
         while True:
             now = self.count()
+            self.unread = now is None
             waited = self.clock.now() - began
-            if (free := now < self.cap and self.room()) or waited >= allowance:
+            if (free := now is not None and now < self.cap and self.room()) or waited >= allowance:
                 return free, waited
-            print(f"triage: {now} Claude processes running, cap {self.cap}; {label} waits", flush=True)
+            seen = "the process list cannot be read" if now is None else f"{now} Claude processes running"
+            print(f"triage: {seen}, cap {self.cap}; {label} waits", flush=True)
             # why: a full poll past the allowance overran the budget and held start.lock that long
             self.clock.sleep(min(self.waits.poll, allowance - waited))
 
@@ -77,12 +81,17 @@ class SessionCap:
                 if free:
                     launch()
                     time.sleep(self.waits.settle)  # why: the next count must see this start in ps
-                return Admission(free, queued, waited)
+                return Admission(free, queued, waited, self.unread)
 
     def gave_up(self, admission: Admission) -> str:
         queue = f"queued {admission.queued:.0f} s behind another triage run's start, " if admission.queued >= 1 else ""
         total = f"the run's starts waited {self.spent:.0f} s of the {self.waits.max_wait:.0f} s allowed"
-        return f"{queue}waited {admission.waited:.0f} s at the capacity ceiling of {self.cap} Claude processes; {total}"
+        at = (
+            f"with the process list unreadable, cap {self.cap}"
+            if admission.unread
+            else f"at the capacity ceiling of {self.cap} Claude processes"
+        )
+        return f"{queue}waited {admission.waited:.0f} s {at}; {total}"
 
 
 @contextmanager

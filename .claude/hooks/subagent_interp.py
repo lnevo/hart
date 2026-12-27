@@ -47,7 +47,7 @@ def cluster(word: str, name: str) -> tuple[str, int]:
 
 
 def script_index(program: str, args: list[str]) -> int | None:
-    name = program.rstrip("0123456789.")
+    name = program.removeprefix("hart-").rstrip("0123456789.")
     values = INTERPRETER_VALUES.get(name, frozenset())
     i = 0
     while i < len(args):

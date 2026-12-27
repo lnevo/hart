@@ -13,8 +13,9 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/audit")
+hartlib.root.use("factory/audit", "factory/audit/tests")
 import ratchet_base as RB  # noqa: E402
+import repo_template  # noqa: E402
 
 
 class Rises(unittest.TestCase):
@@ -44,13 +45,7 @@ class Scratch(unittest.TestCase):
         self.addCleanup(patch.stop)
 
     def git(self, *args: str) -> str:
-        return subprocess.run(
-            ["git", "-c", "user.name=t", "-c", "user.email=t@t", *args],
-            cwd=self.root,
-            check=True,
-            capture_output=True,
-            text=True,
-        ).stdout.strip()
+        return repo_template.git("-c", "user.name=t", "-c", "user.email=t@t", *args, cwd=self.root)
 
     def commit(self) -> str:
         self.git("add", "-A")

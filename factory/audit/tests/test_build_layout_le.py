@@ -35,9 +35,9 @@ from le_build_fixtures import (  # noqa: E402
     LEVEL_SENSORS,
     RENDER,
     ROOT,
-    _load,
     anchor_panel,
 )
+from repo_template import load_module  # noqa: E402
 
 
 def staging_key(bands) -> str:
@@ -517,7 +517,7 @@ class Built(unittest.TestCase):
 class ReviewFixes(unittest.TestCase):
     def test_a_split_row_on_a_moved_edge_stops_the_loop_halves(self) -> None:
         bands = built()[3]
-        bdm = sys.modules.get("build_device_map") or _load(
+        bdm = sys.modules.get("build_device_map") or load_module(
             "build_device_map", ROOT / "jmri/build/schematic/build_device_map.py"
         )
         upper = next(b for t, b, _ in bands if t.startswith("Upper"))

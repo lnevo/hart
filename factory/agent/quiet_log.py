@@ -8,22 +8,11 @@ from collections.abc import Sequence
 from pathlib import Path
 
 LOG_ENV = "HART_QUIET_LOGS"  # why: read at each call, so a test points it at a temporary folder
-SWEEP_NOISE = "waiting "
 
 
 def log_path(command: str, key: str, log_dir: Path | None = None) -> Path:
     log_dir = log_dir or Path(os.environ.get(LOG_ENV) or Path.home() / ".cache/hart/logs")
     return log_dir / f"{command}-{re.sub(r'[^A-Za-z0-9._-]+', '-', key).strip('-') or 'main'}.log"
-
-
-def sweep_reason(line: str) -> str:
-    return line.split("): ", 1)[1] if "): " in line else line.split(": ", 1)[-1]
-
-
-def brief_sweep(lines: Sequence[str]) -> tuple[list[str], int]:
-    # why: a kept line names a worktree the sweep could not remove (the landed one among them); only waiting lines hide
-    keep = [line for line in lines if not line.startswith(SWEEP_NOISE) or sweep_reason(line).startswith("merged")]
-    return keep, len(lines) - len(keep)
 
 
 def save_lines(lines: Sequence[str], path: Path) -> str:
@@ -33,15 +22,6 @@ def save_lines(lines: Sequence[str], path: Path) -> str:
     except OSError as err:
         return str(err)
     return ""
-
-
-def quiet_sweep(lines: Sequence[str], path: Path) -> list[str]:
-    keep, left = brief_sweep(lines)
-    if not left:
-        return list(lines)
-    if err := save_lines(lines, path):
-        return [*lines, f"(the whole sweep not saved to {path}: {err})"]
-    return [*keep, f"{left} waiting worktree line(s) not shown; the whole sweep: {path}"]
 
 
 def quiet_report(lines: Sequence[str], path: Path) -> list[str]:
