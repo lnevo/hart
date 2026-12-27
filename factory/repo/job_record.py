@@ -26,7 +26,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 from hartlib.core.paths import main_checkout  # noqa: E402
 
-hartlib.root.use("factory/agent")
+hartlib.root.use("factory/agent", root=hartlib.root.find_root(__file__))  # why: build copy
 import session_registry  # noqa: E402
 
 Job = dict[str, Any]
@@ -62,7 +62,7 @@ LANE_LINE = re.compile(
 )
 # why: an old PR that ends today is among the last updated, not among the last opened
 GH_LIST = ("gh", "pr", "list", "--state", "all", "--search", "sort:updated-desc", "--limit", "100", "--json")
-GH_FIELDS = "number,state,headRefName,body,createdAt,mergedAt,closedAt,additions,deletions"
+GH_FIELDS = "number,state,headRefName,body,createdAt,mergedAt,closedAt,additions,deletions,isCrossRepository"
 
 
 class JobError(Exception):
@@ -157,7 +157,9 @@ def read(path: Path) -> Job:
         raise ValueError(f"not a job record: bad {', '.join(wrong)}")
     if job.get("blocked_on") and job["blocked_on"].get("kind") not in BLOCKS:
         raise ValueError("not a job record: bad blocked_on")
-    for key in ("started", "due", "updated"):
+    if job.get("kind", "") not in PR_OPEN_TO_MERGE_MINUTES or type(job.get("who", {}).get("session", "")) is not str:
+        raise ValueError("not a job record: bad kind or session")
+    for key in ("started", "due", "updated", *(["ended"] if job.get("ended") else [])):
         local(job.get(key, ""))
     return BLANK | job
 
@@ -232,6 +234,10 @@ def fresh(ident: str) -> Job:
     return BLANK | {"id": ident, "state": "running", "started": began.isoformat(), "due": due}
 
 
+def lane_key(job: Job) -> tuple[str, str]:
+    return job["project"].lower(), job["lane"].lower()
+
+
 def matching(
     jobs: list[Job], *, pr: int = 0, branches: Iterable[str] = (), lane: tuple[str, str] = ("", "")
 ) -> list[Job]:
@@ -239,7 +245,7 @@ def matching(
     links, key = {link(b) for b in branches if b}, tuple(x.lower() for x in lane)
     tests: tuple[Callable[[Job], bool], ...] = (
         lambda j: bool(pr) and j["pr"] == pr,
-        lambda j: not j["pr"] and all(key) and (j["project"].lower(), j["lane"].lower()) == key,
+        lambda j: not j["pr"] and all(key) and lane_key(j) == key,
         lambda j: not j["pr"] and bool(j["branch"]) and link(j["branch"]) in links,
     )
     found: list[Job] = []
@@ -296,8 +302,8 @@ def ready(repo: Path, pr: Shipped) -> None:
         hits = matching(jobs, pr=number, branches=links, lane=lane)
         job = filled(hits[0] if hits else fresh(job_id(*lane, branch)), project=lane[0], lane=lane[1], title=title)
         # why: a second record of this worktree is the same job, unless it names another lane
-        own = [("", ""), (job["project"], job["lane"])]
-        double = [j for j in hits[1:] if link(j["branch"]) in links and (j["project"], j["lane"]) in own]
+        own = [("", ""), lane_key(job)]
+        double = [j for j in hits[1:] if link(j["branch"]) in links and lane_key(j) in own]
         due = job["due"] if job["pr"] else (now() + usual(kind, size)).isoformat()
         began = min([job["started"], *(j["started"] for j in double)], key=local)
         new = {"pr": number, "branch": branch, "state": "review", "kind": kind, "size": size, "due": due}
@@ -318,6 +324,22 @@ def finish(job: Job, state: str, when: datetime) -> Job:
     return job | {"state": state, "ended": when.isoformat(), "blocked_on": {}}
 
 
+def pr_lane(pr: Job) -> tuple[str, str]:
+    """The project and lane a PR's body names, for the records and the portal: its first line in either form, then any
+    line of its own."""
+    import work_state  # noqa: PLC0415  # why: the Agent hook starts a job and does not need it
+
+    body = str(pr.get("body") or "").strip()
+    first = lane_of(body.partition("\n")[0])
+    return first if all(first) else work_state.pr_lane({"body": body}) or lane_of(body)
+
+
+def names_other(pr: Job, job: Job) -> bool:
+    """The PR's Lane line names another lane than the job's, so the branch does not make it the job's."""
+    lane = tuple(x.lower() for x in pr_lane(pr))
+    return all(lane) and all(lane_key(job)) and lane != lane_key(job)
+
+
 def pr_of(job: Job, prs: list[Job], held: Collection[int]) -> Job | None:
     """The job's PR by its number. A job without one takes a PR opened after its start that no record holds: that of
     its branch, or of its lane while it has no branch."""
@@ -328,31 +350,41 @@ def pr_of(job: Job, prs: list[Job], held: Collection[int]) -> Job | None:
         if p["number"] in held or not p.get("createdAt") or local(p["createdAt"]) < local(job["started"]):
             return False
         if job["branch"]:
-            return link(p["headRefName"]) == link(job["branch"])
-        lane = tuple(x.lower() for x in lane_of(p.get("body") or ""))
-        return all(lane) and lane == (job["project"].lower(), job["lane"].lower())
+            return link(p["headRefName"]) == link(job["branch"]) and not names_other(p, job)
+        lane = tuple(x.lower() for x in pr_lane(p))
+        return all(lane) and lane == lane_key(job)
 
     return max((p for p in prs if same(p)), key=lambda p: p["number"], default=None)
 
 
+def with_prs(jobs: list[Job], prs: list[Job]) -> list[Job]:
+    """The jobs with each open one's PR, and its merged or closed end, from GitHub's facts. A fork's PR is no job's."""
+    held, out = {j["pr"] for j in jobs}, []
+    ours = [p for p in prs if not p.get("isCrossRepository")]
+    for job in jobs:
+        if job["state"] not in OPEN or not (pr := pr_of(job, ours, held)):
+            out.append(job)
+            continue
+        held.add(pr["number"])
+        size = job["size"] or pr.get("additions", 0) + pr.get("deletions", 0)
+        new = job | {"pr": pr["number"], "branch": job["branch"] or pr["headRefName"], "size": size}
+        if not job["pr"]:
+            new |= {"state": "review", "due": (local(pr["createdAt"]) + usual(job["kind"], size)).isoformat()}
+        if pr["state"] in ("MERGED", "CLOSED"):
+            at = pr.get("mergedAt") or pr.get("closedAt")
+            new = finish(new, pr["state"].lower(), local(at) if at else now())
+        out.append(new)
+    return out
+
+
 @quiet
 def from_github(prs: list[Job]) -> None:
-    """Fill each open job's PR, and its merged or closed end, from GitHub's facts."""
+    """Write what GitHub's facts change in the open jobs."""
     with locked():
         jobs = read_all()[0]
-        held = {j["pr"] for j in jobs}
-        for job in jobs:
-            if job["state"] not in OPEN or not (pr := pr_of(job, prs, held)):
-                continue
-            held.add(pr["number"])
-            size = job["size"] or pr.get("additions", 0) + pr.get("deletions", 0)
-            new = job | {"pr": pr["number"], "branch": job["branch"] or pr["headRefName"], "size": size}
-            if not job["pr"]:
-                new |= {"state": "review", "due": (local(pr["createdAt"]) + usual(job["kind"], size)).isoformat()}
-            if pr["state"] in ("MERGED", "CLOSED"):
-                at = pr.get("mergedAt") or pr.get("closedAt")
-                new = finish(new, pr["state"].lower(), local(at) if at else now())
-            save(new)
+        for job, new in zip(jobs, with_prs(jobs, prs), strict=True):
+            if new != job:
+                save(new)
 
 
 @quiet

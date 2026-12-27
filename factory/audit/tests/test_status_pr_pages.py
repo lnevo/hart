@@ -68,6 +68,7 @@ class PrPages(unittest.TestCase):
             pr(2, "Lane: U-2 of unowned"),
             pr(3, state="MERGED"),
             pr(4, "No lane line"),
+            pr(8) | {"isCrossRepository": True},
         ]
         self.assertEqual(unowned.pr_pages(prs, {"process-followups": "x"}, work.pr_lane, read), {})
         self.assertEqual(read.calls, [])
