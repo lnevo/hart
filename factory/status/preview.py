@@ -72,7 +72,8 @@ def merge_in(tree: Path, names: list[str]) -> str:
     who = ("-c", "user.name=status-preview", "-c", "user.email=preview@localhost")
     for name in names:
         done = subprocess.run(
-            ["git", *who, "merge", "-q", "--no-edit", f"origin/{name}"],
+            # why: --no-ff, a branch that holds main would take main's merges off the first-parent line
+            ["git", *who, "merge", "-q", "--no-edit", "--no-ff", f"origin/{name}"],
             cwd=tree,
             check=False,
             capture_output=True,

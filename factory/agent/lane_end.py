@@ -17,14 +17,17 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/agent", "factory/status", root=hartlib.root.find_root(__file__))
+hartlib.root.use("factory/agent", "factory/repo", "factory/status", root=hartlib.root.find_root(__file__))
 import events  # noqa: E402
 from hartlib.core.paths import main_checkout  # noqa: E402
 import lane_truth  # noqa: E402
 import lanes  # noqa: E402
+import orient  # noqa: E402
 
 LOOKBACK = timedelta(days=14)  # why: the span lanes.report reads
 UNOWNED_PREFIX = "U-"
+PR_FIELDS = "number,title,state,isDraft,body,mergedAt,headRefName,createdAt,updatedAt"
+NOT_CHECKED = "the lane's open PRs were not checked, nothing written"
 
 
 class LaneEndError(Exception):
@@ -87,15 +90,14 @@ def already_ended(slug: str, lane: str, evs: Iterable[dict[str, Any]]) -> bool:
 
 def open_prs() -> list[dict[str, Any]]:
     done = subprocess.run(
-        lanes.gh_list("open", lanes.OPEN_LIMIT),
-        cwd=lanes.ROOT,
-        capture_output=True,
-        text=True,
-        timeout=lanes.GH_TIMEOUT,
+        orient.gh_list("open", 1000, PR_FIELDS), cwd=lanes.ROOT, capture_output=True, text=True, timeout=30
     )
-    prs = lanes.read_prs(done.returncode, done.stdout, done.stderr)
+    if done.returncode != 0:
+        said = (done.stderr or "").strip().splitlines()
+        raise LaneEndError(f"gh pr list failed: {said[-1] if said else f'exit {done.returncode}'}; {NOT_CHECKED}")
+    prs = orient.pr_json(done.stdout)
     if isinstance(prs, str):
-        raise LaneEndError(f"{prs}; the lane's open PRs were not checked, nothing written")
+        raise LaneEndError(f"{prs}; {NOT_CHECKED}")
     return prs
 
 

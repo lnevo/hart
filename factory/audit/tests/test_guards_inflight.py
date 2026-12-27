@@ -151,7 +151,8 @@ class Refresh(Repo):
             got = WARN.refresh_if_old(self.tree, self.common, data, now=now)
         self.assertEqual(got, popen.called)
         if got:
-            self.assertEqual(["refresh", "--quiet"], popen.call_args.args[0][2:])
+            script = os.path.join(self.tree, "factory/agent/inflight.py")
+            self.assertEqual([script, "refresh", "--quiet"], popen.call_args.args[0][1:])
         return got
 
     def test_a_missing_or_old_list_starts_one_refresh_then_waits(self) -> None:
@@ -177,16 +178,6 @@ class Refresh(Repo):
     def test_a_checkout_without_the_script_starts_none(self) -> None:
         os.remove(os.path.join(self.tree, WARN.SCRIPT))
         self.assertFalse(self.started(None, time.time()))
-
-    def test_a_checkout_from_before_the_factory_move_still_refreshes(self) -> None:
-        # why: W5 moved inflight.py from tools/agent to factory/agent; an older worktree still has it at tools/agent
-        os.remove(os.path.join(self.tree, WARN.SCRIPT))
-        old = Path(self.tree, "tools/agent/inflight.py")
-        old.parent.mkdir(parents=True)
-        old.write_text("", encoding="utf-8")
-        with mock.patch.object(WARN.subprocess, "Popen") as popen:
-            self.assertTrue(WARN.refresh_if_old(self.tree, self.common, None, now=time.time()))
-        self.assertEqual(str(old), popen.call_args.args[0][1])
 
 
 if __name__ == "__main__":

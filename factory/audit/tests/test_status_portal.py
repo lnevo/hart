@@ -21,10 +21,11 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
-hartlib.root.use("factory/status", "factory/agent")
+hartlib.root.use("factory/status", "factory/agent", "factory/audit/tests")
 import build  # noqa: E402
 import events  # noqa: E402
 import work  # noqa: E402
+from test_status_job_lanes import job, projects  # noqa: E402
 
 TZ = timezone(timedelta(hours=-5))
 
@@ -171,7 +172,7 @@ class WorkTest(unittest.TestCase):
 
     def test_a_coordinator_event_older_than_the_window_still_names_the_coordinator(self):
         old = {"at": "2026-12-01T09:00:00+00:00", "kind": "coordinator", "project": "status-portal", "name": "hart-a7"}
-        (p,) = work.build_projects([], [], {"status-portal": PAGE}, coordinators=[old])
+        (p,) = projects([], {"status-portal": PAGE}, coordinators=[old]).values()
         self.assertTrue(p.coordinator.startswith("hart-a7, since "), p.coordinator)
 
     def test_a_branch_named_by_make_wt_carries_its_prs_into_the_lane(self):
@@ -187,7 +188,8 @@ class WorkTest(unittest.TestCase):
             {"at": at("12:30"), "kind": "merge", "text": "merged abc", "pr": 41, "commit": "abc"},
         ]
         prs = [pr(41, "agent/claude/sp-4", "MERGED", "2026-11-30T17:30:00Z"), pr(42, "agent/claude/other", "OPEN")]
-        p, loose = work.build_projects(evs, prs, {"status-portal": PAGE})
+        jobs = [job("a", "SP-4", project="status-portal", branch="agent/claude/sp-4", started=at("12:00"))]
+        p, loose = projects(prs, {"status-portal": PAGE}, jobs, evs).values()
         self.assertEqual((loose.wave, [ln.prs for ln in loose.lanes]), ("unowned", [[42]]))  # why: no Lane line
         self.assertEqual(
             (p.title, p.status, p.coordinator),
@@ -199,29 +201,6 @@ class WorkTest(unittest.TestCase):
         self.assertEqual(
             [e["kind"] for e in p.timeline], ["worktree", "merge"]
         )  # the merge found its project through its PR
-
-    def test_an_open_pr_is_review_and_a_blocker_note_wins(self):
-        evs = [
-            {"at": at("12:00"), "kind": "worktree", "branch": "b1", "topic": "t", "project": "p", "lane": "L1"},
-            {"at": at("12:00"), "kind": "worktree", "branch": "b2", "topic": "u", "project": "p", "lane": "L2"},
-            {
-                "at": at("12:10"),
-                "kind": "note",
-                "text": "waits",
-                "project": "p",
-                "lane": "L2",
-                "blocker": "waits on owner",
-            },
-        ]
-        (p,) = work.build_projects(evs, [pr(1, "b1", "OPEN"), pr(2, "b2", "OPEN")], {})
-        self.assertEqual({ln.id: ln.status for ln in p.lanes}, {"L1": "review", "L2": "blocked"})
-        self.assertEqual(p.lanes[1].blocker, "waits on owner")
-
-    def test_any_open_pr_keeps_the_lane_in_review(self):
-        evs = [{"at": at("12:00"), "kind": "worktree", "branch": "b", "topic": "t", "project": "p", "lane": "L"}]
-        prs = [pr(38, "b", "OPEN"), pr(40, "b", "MERGED", "2026-11-30T17:30:00Z")]
-        (p,) = work.build_projects(evs, prs, {})
-        self.assertEqual((p.lanes[0].status, p.lanes[0].prs), ("review", [38, 40]))
 
     def test_samples_are_kept_by_time_across_offsets(self):
         now = datetime(2026, 11, 30, 13, 0, tzinfo=TZ)
@@ -237,25 +216,16 @@ class WorkTest(unittest.TestCase):
             {"at": at("12:10"), "kind": "note", "project": "p", "text": "Owner: ruling"},
             {"at": at("12:30"), "kind": "merge", "text": "merged abc", "pr": 9, "commit": "abc"},
         ]
-        (p,) = work.build_projects(evs, [pr(9, "agent/claude/fix", "MERGED", "2026-11-30T17:30:00Z")], {})
+        p = projects([pr(9, "agent/claude/fix", "MERGED", "2026-11-30T17:30:00Z")], {"p": PAGE}, evs=evs)["p"]
         self.assertEqual(p.lanes, [])  # why: U-L13 item 3, a project event is never a lane row
         self.assertEqual([e["kind"] for e in p.timeline], ["worktree", "note", "merge"])
 
     def test_a_lane_that_moves_on_drops_its_blocker(self):
-        evs = [
-            {"at": at("12:00"), "kind": "lane", "project": "p", "lane": "L", "status": "running", "text": "go"},
-            {
-                "at": at("12:10"),
-                "kind": "note",
-                "project": "p",
-                "lane": "L",
-                "blocker": "waits on owner",
-                "text": "wait",
-            },
-            {"at": at("12:20"), "kind": "lane", "project": "p", "lane": "L", "status": "done", "text": "done"},
-        ]
-        (p,) = work.build_projects(evs, [], {})
-        self.assertEqual((p.lanes[0].status, p.lanes[0].blocker), ("done", ""))
+        stuck = job("a", "L", project="p", blocked_on={"kind": "owner", "why": "waits on owner"})
+        for more, want in (({"blocked_on": None}, "running"), ({"state": "ended"}, "done"), ({"state": "merged"}, "merged")):  # fmt: skip
+            with self.subTest(want=want):
+                (ln,) = projects([], {"p": PAGE}, [stuck | more])["p"].lanes
+                self.assertEqual((ln.status, ln.blocker), (want, ""))
 
     def test_an_eta_past_midnight_is_the_next_day_and_bad_etas_are_no_time(self):
         new_york(self)
@@ -263,9 +233,9 @@ class WorkTest(unittest.TestCase):
         self.assertEqual(work.eta_at("1430", at("12:00")), at("14:30"))
         self.assertEqual(work.eta_at("11:30", at("12:00")), at("11:30"))  # a little late is still today
         self.assertEqual((work.eta_at("soon", at("12:00")), work.eta_at("25:00", at("12:00"))), ("", ""))
-        evs = [{"at": at("22:44"), "kind": "note", "project": "p", "lane": "L", "eta": "00:15", "text": "eta"}]
-        (p,) = work.build_projects(evs, [], {})
-        self.assertEqual((p.lanes[0].eta, p.lanes[0].eta_at), ("00:15", at("00:15", "2026-12-01")))
+        evs = [{"at": at("22:44"), "kind": "note", "project": "p", "eta": "00:15", "text": "eta"}]
+        p = projects([], {"p": PAGE}, evs=evs)["p"]
+        self.assertEqual((p.eta, p.eta_at), ("00:15", at("00:15", "2026-12-01")))
 
     def test_an_eta_can_name_a_weekday_or_a_date_for_runs_past_a_day(self):
         new_york(self)
@@ -415,6 +385,19 @@ class WorkTest(unittest.TestCase):
         self.assertNotIn("could not be shown", got["projs"])
         self.assertEqual([e for e in got["errs"] if e.startswith("The work data")], [])
 
+    @unittest.skipUnless(shutil.which("node"), "node not installed")
+    def test_every_page_counts_from_work_json(self):
+        js = (ROOT / "factory/status/site/work/projects.js").read_text()
+        p = {"status": "running", "lanes": [{"status": "merged"}], "timeline": [], "finished": 4, "total": 7}
+        got = subprocess.run(
+            ["node", "-e", "global.window={};global.Portal={ms:Date.parse};" + js
+             + f";const s=window.Work.runSummary({json.dumps(p)},'{at('10:41')}');"
+             "console.log(JSON.stringify([s.done,s.lanes,window.Work.mergedToday({merged_today:54,merged_today_lanes:32}),"
+             "window.Work.mergedToday({merged_today:1})]))"],
+            capture_output=True, text=True, check=True,
+        ).stdout  # fmt: skip
+        self.assertEqual(json.loads(got), [4, 7, ["32<small>lanes,</small> 54", "PRs"], ["1", "PR"]])
+
     def test_the_extracted_code_paths_hold_everything_the_build_imports(self):
         with tempfile.TemporaryDirectory() as d:
             copy = Path(d).resolve()
@@ -431,7 +414,7 @@ class WorkTest(unittest.TestCase):
             self.assertEqual(done.returncode, 0, done.stderr)
             probe = (
                 f"import sys; sys.path.insert(0, {str(copy / 'factory/status')!r}); import layout, work, lanes; "
-                "print(lanes.__file__); print(lanes.orient_pages.__file__); print(lanes.events.__file__)"
+                "print(lanes.__file__); print(lanes.project_pages.orient_pages.__file__); print(lanes.events.__file__)"
             )
             done = subprocess.run([sys.executable, "-c", probe], capture_output=True, text=True, timeout=60, env=env)
             want = ("factory/agent/lanes.py", "factory/repo/orient_pages.py", "factory/agent/events.py")
@@ -461,12 +444,34 @@ class WorkTest(unittest.TestCase):
             self.assertEqual(done.returncode, 0, done.stderr)
             want = [str(copy), str(copy), str(ROOT), str(ROOT), str(copy / "factory/agent/git_cmd.py")]
             self.assertEqual(done.stdout.split(), want)
+            probe = (
+                f"import sys; sys.path.insert(0, {str(copy / 'factory/status')!r}); import layout; "
+                f"sys.path.insert(0, {str(copy / 'factory/agent')!r}); import api_pace; "
+                "print(api_pace.budget_forecast.__file__, api_pace.owner_notify.ship_locks.__file__)"
+            )
+            done = subprocess.run([sys.executable, "-c", probe], capture_output=True, text=True, timeout=60, env=env)
+            want = [str(copy / "factory/agent/budget_forecast.py"), str(copy / "factory/ship_locks.py")]
+            self.assertEqual(done.stdout.split(), want, done.stderr)
+
+    def test_a_copy_an_older_build_made_builds_without_the_pools(self):
+        with tempfile.TemporaryDirectory() as d:
+            copy = Path(d).resolve()
+            copy_tracked(build.CODE_PATHS, copy)
+            env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"} | {"HART_REPO": str(ROOT)}
+            probe = (
+                f"import sys; sys.path.insert(0, {str(copy / 'factory/status')!r}); import build; "
+                "print({r['state'] for r in build.timed_pools(build.step_timer.Steps('t'))})"
+            )
+            done = subprocess.run([sys.executable, "-c", probe], capture_output=True, text=True, timeout=60, env=env)
+            self.assertEqual(done.stdout.strip(), "{'no reading'}", done.stderr)
+            self.assertIn("no pool read: ModuleNotFoundError", done.stderr)
 
     def test_a_cached_tree_missing_a_code_path_is_extracted_again(self):
         tar = io.BytesIO()
         with tarfile.open(fileobj=tar, mode="w") as tf:
-            for rel in build.CODE_PATHS:
-                tf.addfile(tarfile.TarInfo(f"{rel}/marker"), io.BytesIO(b""))
+            for rel in build.EXTRACTED:
+                name = rel if rel.endswith(".py") else f"{rel}/marker"
+                tf.addfile(tarfile.TarInfo(name), io.BytesIO(b""))
         fake_git = lambda *args, binary=False: {"rev-parse": "abc123\n", "archive": tar.getvalue()}[args[0]]
         with (
             tempfile.TemporaryDirectory() as d,
@@ -474,7 +479,7 @@ class WorkTest(unittest.TestCase):
             unittest.mock.patch.object(build, "git", side_effect=fake_git) as git,
         ):
             stale = Path(d) / "abc123"
-            for rel in OLD_CODE_PATHS:
+            for rel in build.CODE_PATHS:
                 (stale / rel).mkdir(parents=True)
             self.assertEqual(build.main_code(), stale / "factory" / "status" / "build.py")
             self.assertTrue(build.complete(stale))
@@ -550,21 +555,20 @@ class WorkTest(unittest.TestCase):
             {"at": at("11:59"), "kind": "project", "project": "p", "status": "running", "text": "start"},
             {"at": at("13:00"), "kind": "project", "project": "p", "status": "done", "text": "end"},
         ]
-        (p,) = work.build_projects(evs, [], {})
+        p = projects([], {}, [job("a", "L", project="p")], evs)["p"]
         self.assertEqual((p.status, p.ended), ("done", at("13:00")))
-        (q,) = work.build_projects(evs, [], {"p": PAGE})
-        self.assertEqual(q.status, "running")  # the page says active; the page wins
+        self.assertEqual(projects([], {"p": PAGE}, evs=evs)["p"].status, "running", "the page says active; it wins")
 
     def test_a_project_whose_page_moved_to_the_archive_is_done(self):
         evs = [{"at": at("11:59"), "kind": "project", "project": "p", "status": "running", "text": "start"}]
         archived = {"p": "# Mast sheets\n\nStatus: active\n"}
-        (p,) = work.build_projects(evs, [], {}, archived)
+        p = projects([], {}, evs=evs, archived=archived)["p"]
         self.assertEqual(
             (p.title, p.status, p.page, p.ended), ("Mast sheets", "done", "archive/history/wiki/projects/p.md", "")
         )
-        (q,) = work.build_projects(evs, [], {"p": PAGE}, archived)
+        q = projects([], {"p": PAGE}, evs=evs, archived=archived)["p"]
         self.assertEqual((q.status, q.page), ("running", "wiki/projects/p.md"), "a page in wiki/projects/ wins")
-        (r,) = work.build_projects(evs, [], {}, {"other": "# Other\n"})
+        r = projects([], {}, [job("a", "L", project="p")], evs, {"other": "# Other\n"})["p"]
         self.assertEqual((r.title, r.status), ("p", "running"), "with neither page the events decide")
 
     def test_wiki_pages_reads_the_named_folder_and_is_empty_when_git_fails(self):
@@ -594,8 +598,8 @@ class WorkTest(unittest.TestCase):
 
     def test_active_pages_show_without_events_and_unowned_events_stay_global(self):
         evs = [{"at": at("12:00"), "kind": "deploy", "host": "pi", "exit": 0, "text": "layout deploy"}]
-        projects = work.build_projects(evs, [], {"a": PAGE, "b": "# B\n\nStatus: done\n"})
-        self.assertEqual([(p.id, p.timeline) for p in projects], [("a", [])])
+        found = projects([], {"a": PAGE, "b": "# B\n\nStatus: done\n"}, evs=evs)
+        self.assertEqual({pid: p.timeline for pid, p in found.items()}, {"a": []})
 
     def test_build_summarises_prs_deploys_and_samples(self):
         now = datetime(2026, 11, 30, 13, 0, tzinfo=TZ)

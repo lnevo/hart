@@ -17,10 +17,12 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/status", "factory/agent")
+hartlib.root.use("factory/status", "factory/agent", "factory/audit/tests")
+import job_lanes  # noqa: E402
 import summary  # noqa: E402
 import work  # noqa: E402
 import work_check  # noqa: E402
+from test_status_job_lanes import job  # noqa: E402
 
 TZ = timezone(timedelta(hours=-5))
 NOW = datetime(2026, 12, 7, 12, 0, tzinfo=TZ)
@@ -33,18 +35,6 @@ PAGE = (
 
 def at(hhmm: str) -> str:
     return datetime.fromisoformat(f"2026-12-07T{hhmm}:00").replace(tzinfo=TZ).isoformat()
-
-
-def worktree(hhmm: str, lane: str, **more: str) -> dict[str, str]:
-    branch = f"agent/claude/{lane.lower()}"
-    return {
-        "at": at(hhmm),
-        "kind": "worktree",
-        "branch": branch,
-        "topic": lane.lower(),
-        "project": "fix",
-        "lane": lane,
-    } | more
 
 
 def pr(number: int, lane: str, state: str) -> dict:
@@ -63,20 +53,17 @@ def pr(number: int, lane: str, state: str) -> dict:
     }
 
 
-EVENTS = [
-    worktree("08:00", "F-L1"),
-    worktree("08:10", "F-L2"),
-    {"at": at("08:11"), "kind": "note", "text": "review started", "project": "fix", "lane": "F-L2", "eta": "13:15"},
-    worktree("08:20", "F-L3"),
-    {"at": at("08:21"), "kind": "note", "text": "build started", "project": "fix", "lane": "F-L3", "eta": "13:00"},
-    worktree("08:30", "F-L4", what="Lane with no row, described when it started."),
-    {"at": at("08:31"), "kind": "note", "text": "build started", "project": "fix", "lane": "F-L4", "eta": "13:30"},
+JOBS = [
+    job("f-l2", "F-L2", project="fix", pr=2, state="review", due=at("13:15")),
+    job("f-l3", "F-L3", project="fix", due=at("13:00")),
+    job("f-l4", "F-L4", project="fix", due=at("13:30"), title="Lane with no row, described when it started."),
 ]
 PRS = [pr(1, "F-L1", "MERGED"), pr(2, "F-L2", "OPEN")]
 
 
-def fixture() -> dict:
-    return json.loads(json.dumps(work.build(work.Logs(EVENTS, PRS, {"fix": PAGE}, []), NOW)))
+def fixture(*prs: dict) -> dict:
+    logs = work.Logs([], [*PRS, *prs], {"fix": PAGE}, [], jobs=job_lanes.Jobs(JOBS))
+    return json.loads(json.dumps(work.build(logs, NOW)))
 
 
 class NewYorkClock(unittest.TestCase):
@@ -112,11 +99,7 @@ class FixtureTest(NewYorkClock):
         self.assertEqual(work_check.line(work_check.gaps(data)), "")
 
     def test_a_lane_with_a_pr_and_no_page_row_reads_as_the_pr_title(self) -> None:
-        evs = [*EVENTS, worktree("08:40", "F-L5")]
-        data = json.loads(
-            json.dumps(work.build(work.Logs(evs, [*PRS, pr(5, "F-L5", "MERGED")], {"fix": PAGE}, []), NOW))
-        )
-        p = next(x for x in data["projects"] if x["id"] == "fix")
+        p = next(x for x in fixture(pr(5, "F-L5", "MERGED"))["projects"] if x["id"] == "fix")
         self.assertEqual(next(ln["what"] for ln in p["lanes"] if ln["id"] == "F-L5"), "PR 5")
 
     def test_work_py_dropping_a_field_fails_the_check(self) -> None:

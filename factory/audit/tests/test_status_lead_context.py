@@ -14,11 +14,12 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/status", "factory/agent")
+hartlib.root.use("factory/status", "factory/agent", "factory/audit/tests")
 import lane_eta  # noqa: E402
 import lanes  # noqa: E402
 import lead_context  # noqa: E402
 import work  # noqa: E402
+from test_status_job_lanes import projects  # noqa: E402
 
 
 def note(minute: int, **fields: Any) -> dict[str, Any]:
@@ -75,7 +76,7 @@ class NewestPerProject(unittest.TestCase):
     PAGE = {"p": "# P\n\nStatus: active\n", "q": "# Q\n\nStatus: active\n"}
 
     def projects(self, evs: list[dict[str, Any]]) -> dict[str, work.Project]:
-        return {p.id: p for p in work.build_projects(evs, [], self.PAGE)}
+        return projects([], self.PAGE, evs=evs)
 
     def test_the_newest_value_and_its_time_are_kept(self) -> None:
         got = self.projects([note(10, context=30), note(40, context=55), note(20, context=99), note(50, text="x")])["p"]

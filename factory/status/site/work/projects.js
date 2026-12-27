@@ -7,7 +7,7 @@ const REPO=Portal.REPO;
 /** A PR link; only a positive integer renders (event fields are data from anywhere), and it is escaped anyway. */
 const prLink=n=>{const k=Number(n); if(!Number.isInteger(k)||k<=0) return '';
   return REPO?`<a href="${esc(REPO)}/pull/${esc(k)}"${Portal.out(REPO)}>#${esc(k)}</a>`:`#${esc(k)}`;};
-const STATUS={running:'run',review:'run',ci:'run',remote:'run',merged:'good',done:'good',blocked:'warn',failed:'bad',queued:'',closed:'closed',paused:'closed'};
+const STATUS={running:'run',review:'run',ci:'run',remote:'run','in review':'run','in checks':'run','waiting on you':'warn',merged:'good',done:'good',blocked:'warn',failed:'bad',queued:'',closed:'closed',paused:'closed'};
 const pill=s=>`<span class="pill ${STATUS[s]??''}">${esc(s)}</span>`;
 const dur=m=>m<60?`${Math.round(m)} min`:m<48*60?`${(m/60).toFixed(1)} h`:`${Math.round(m/1440)} days`;
 const exitCls=e=>e==null?'':(+e===0?'good':'bad');
@@ -132,17 +132,25 @@ function laneWhat(l){
 /** The start date of a lane the Unowned day view carries from an earlier day (work.json `carried`, factory/status/unowned.py). */
 const fromDay=l=>l.carried&&l.started?`<br><span class="mute">from ${esc(l.started.slice(0,10))}</span>`:'';
 
+/** A lane's state word: work.json's `state`, else its `status`; a value that is not text shows nothing. */
+const laneState=l=>(typeof l.state==='string'&&l.state)||(typeof l.status==='string'?l.status:'');
+/** An open lane's ETA as written, with its day when `eta_at` is not on the day of `built`;
+    none when `eta_at` is not text. */
+const etaText=(l,built)=>{if(l.eta_at!=null&&typeof l.eta_at!=='string') return '';
+  const d=(l.eta_at||'').slice(0,10);
+  return l.eta&&d&&built&&d!==built.slice(0,10)&&!String(l.eta).includes(d)?`${short(d)} ${hm(l.eta_at)}`:l.eta;};
+
 /** A project's lanes as a table: lane (with its name), state, what it is doing (with any blocker), PRs, ETA (an OPEN lane's only), last change. */
-function lanesTable(p){
+function lanesTable(p, built){
   if(!p.lanes.length) return '';
   return `<div class="tablewrap"><table><thead><tr><th>Lane</th><th>State</th><th>What</th><th>PRs</th><th>ETA</th><th>Updated</th></tr></thead><tbody>${
-    p.lanes.map(l=>`<tr><td class="mono">${esc(l.id)}${l.name?`<br><span class="mute">${esc(l.name)}</span>`:''}${fromDay(l)}</td><td>${pill(l.status)}</td><td>${laneWhat(l)}${l.blocker?`<br><span class="mute">${esc(l.blocker)}</span>`:''}</td><td class="mono">${l.prs.map(prLink).join(' ')}</td><td class="mono">${OPEN.includes(l.status)?esc(l.eta):''}</td><td class="mono">${esc(hm(l.updated))}</td></tr>`).join('')}</tbody></table></div>`;
+    p.lanes.map(l=>`<tr><td class="mono">${esc(l.id)}${l.name?`<br><span class="mute">${esc(l.name)}</span>`:''}${fromDay(l)}</td><td>${pill(laneState(l))}</td><td>${laneWhat(l)}${l.blocker?`<br><span class="mute">${esc(l.blocker)}</span>`:''}</td><td class="mono">${l.prs.map(prLink).join(' ')}</td><td class="mono">${OPEN.includes(l.status)?esc(etaText(l,built)):''}</td><td class="mono">${esc(hm(l.updated))}</td></tr>`).join('')}</tbody></table></div>`;
 }
 
 /** The lane states that are still open: factory/status/unowned.py OPEN, the set lane_waits.py writes `waits` for. */
 const OPEN=['queued','running','remote','review','ci','blocked'];
 /** Waits-on text shown in the warning colour: a blocker, or a failed check (lane_waits.CI_FAILED). */
-const waitsCls=l=>l.status==='blocked'||l.waits==='CI check failed'?' class="warn-t"':'';
+const waitsCls=l=>l.status==='blocked'||l.state==='blocked'||(l.status==='running'&&l.blocker)||l.waits==='CI check failed'?' class="warn-t"':'';
 /** The project's open lanes as a table (the Open now panel): lane, what it is, state, PRs, what it waits on (work.json's
     `waits`, from factory/status/lane_waits.py), ETA and the time since its last update; "Nothing open." when none is. */
 function openTable(p, built){
@@ -150,7 +158,7 @@ function openTable(p, built){
   if(!L.length) return '<p class="note">Nothing open.</p>';
   const ago=l=>l.updated&&built?`${dur(Math.max(0,ms(built)-ms(l.updated))/60000)} ago`:'—';
   return `<div class="tablewrap"><table><thead><tr><th>Lane</th><th>What</th><th>State</th><th>PRs</th><th>Waits on</th><th>ETA</th><th>Updated</th></tr></thead><tbody>${
-    L.map(l=>`<tr><td class="mono">${esc(l.id)}${l.name?`<br><span class="mute">${esc(l.name)}</span>`:''}${fromDay(l)}</td><td>${esc(l.what||l.text||'')}</td><td>${pill(l.status)}</td><td class="mono">${l.prs.map(prLink).join(' ')}</td><td${waitsCls(l)}>${esc(l.waits||'')}</td><td class="mono">${esc(l.eta)}</td><td class="mono">${esc(ago(l))}</td></tr>`).join('')}</tbody></table></div>`;
+    L.map(l=>`<tr><td class="mono">${esc(l.id)}${l.name?`<br><span class="mute">${esc(l.name)}</span>`:''}${fromDay(l)}</td><td>${esc(l.what||l.text||'')}</td><td>${pill(laneState(l))}</td><td class="mono">${l.prs.map(prLink).join(' ')}</td><td${waitsCls(l)}>${esc(l.waits||'')}</td><td class="mono">${esc(etaText(l,built))}</td><td class="mono">${esc(ago(l))}</td></tr>`).join('')}</tbody></table></div>`;
 }
 
 /** One project's numbers, built once for every place that shows them: start and end times, duration (min),
@@ -160,9 +168,16 @@ function openTable(p, built){
 function runSummary(p, built){
   const a=p.timeline[0]?.at||p.started||built, z=p.status==='running'?built:(p.ended||p.timeline[p.timeline.length-1]?.at||a);
   const open=p.lanes.filter(l=>!DONE.includes(l.status)&&!['closed','paused'].includes(l.status)), etas=open.map(l=>l.eta_at).filter(Boolean).sort();
-  return {a, z, min:(ms(z)-ms(a))/60000, lanes:p.lanes.length, done:p.lanes.filter(l=>DONE.includes(l.status)).length,
+  // why: work.json's total and finished (summary.lane_counts) add the page's rows with no lane; older data has neither
+  return {a, z, min:(ms(z)-ms(a))/60000, lanes:p.total??p.lanes.length, done:p.finished??p.lanes.filter(l=>DONE.includes(l.status)).length,
     merges:p.timeline.filter(e=>e.kind==='merge').length, open:open.length,
-    blocked:open.filter(l=>['blocked','failed'].includes(l.status)).map(l=>l.name||l.id), eta:p.eta_at&&ms(p.eta_at)>=ms(built)?p.eta_at:(etas[etas.length-1]||p.eta_at||'')};
+    blocked:open.filter(l=>['blocked','failed'].includes(l.status)||l.state==='blocked').map(l=>l.name||l.id), eta:p.eta_at&&ms(p.eta_at)>=ms(built)?p.eta_at:(etas[etas.length-1]||p.eta_at||'')};
+}
+
+/** Today's merges for a tile, as [value, unit] HTML: "32 lanes, 54 PRs"; the PRs alone for data with no lane count. */
+function mergedToday(W){
+  const n=Number(W.merged_today), l=W.merged_today_lanes, prs=n===1?'PR':'PRs';
+  return l==null?[`${n}`,prs]:[`${Number(l)}<small>${Number(l)===1?'lane':'lanes'},</small> ${n}`,prs];
 }
 
 /** Projects with no ETA by design: one-off work (factory/status/work_check.py NO_ETA_PROJECTS). */
@@ -220,7 +235,7 @@ function loadRows(samples){
   const pct=(l,c)=>c?Math.round(100*l/c):null;
   return samples.map(s=>({t:s.at.slice(0,19),mac:pct(s.mac_load1,s.mac_cpus),win:pct(s.win_load1,s.win_cpus),
     macRaw:s.mac_cpus?{load:s.mac_load1,cpus:s.mac_cpus}:null,winRaw:s.win_cpus?{load:s.win_load1,cpus:s.win_cpus}:null,
-    sessions:s.sessions??null,subagents:s.subagents??null}));  // raw, as the Claude now tile reads them; a missing field is no point
+    sessions:s.sessions??null,subagents:s.subagents??null}));  // raw, for the Claude chart; a missing field is no point
 }
 /** A project's host-load samples from data/samples.json: those inside its [from,to] span, thinned to `shown` (work.py project_samples does the same). */
 function spanSamples(all,shown,span){
@@ -234,5 +249,5 @@ function loadTip(S,r){
     return `<i class="sw" style="background:${c}"></i>${n} <b>${x?x[k]+'%':'—'}</b>${raw?` (load ${Portal.f1?Portal.f1(raw.load):raw.load} of ${raw.cpus})`:''}${x&&x[k]>LOAD_TOP?', off scale':''}`};
   return `${Portal.esc(Portal.when(r.t))}<br>${v('mac','Mac','var(--s1)')}<br>${v('win','Windows','var(--s2)')}`;
 }
-window.Work={listed,LOAD_TOP,loadRows,spanSamples,loadTip,axis,etaAt,prLink,STATUS,pill,dur,exitCls,projectLink,contextGauge,contextReading,chronology,chronologyBlock,runSummary,statusLine,lanesTable,laneWhat,openTable,OPEN,NO_ETA};
+window.Work={listed,LOAD_TOP,loadRows,spanSamples,loadTip,axis,etaAt,prLink,STATUS,pill,dur,exitCls,projectLink,contextGauge,contextReading,chronology,chronologyBlock,runSummary,mergedToday,statusLine,lanesTable,laneWhat,openTable,OPEN,NO_ETA};
 })();

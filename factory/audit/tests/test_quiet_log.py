@@ -19,8 +19,7 @@ ORIENT = [
     "Orient 2026-12-11 01:03 (origin/main fetched)",
     "Open PRs (1):",
     "  #1 agent/claude/a: A",
-    "Lanes (from the PRs' Lane lines):",
-    "Lanes: only the newest 200 merged PRs were read; older merged lanes are not shown",
+    "Lanes (from the job records):",
     "  proj: L1 open #1",
     "Overlap (files changed in two or more places; local worktrees, 1 open PRs):",
     *[f"  f{i}.py: agent/claude/a (PR #1), agent/claude/b" for i in range(7)],
@@ -45,7 +44,6 @@ class Report(unittest.TestCase):
 
     def test_orient_keeps_its_sections_and_drops_the_tail_detail(self) -> None:
         out = Q.brief_report(ORIENT)
-        self.assertNotIn(ORIENT[4], out)
         self.assertIn("  proj: L1 open #1", out)
         self.assertNotIn(ORIENT[-6], out)
         self.assertIn("  website: 2ea6f49c at 2026-12-11", out)
