@@ -262,7 +262,8 @@ figcaption{display:flex;justify-content:space-between;font-size:.86em;color:var(
 li{margin-bottom:.55em}code{overflow-wrap:anywhere}
 @media(max-width:920px){.spread{grid-template-columns:minmax(0,1fr)}.tiles{grid-template-columns:repeat(2,1fr)}.switch{gap:0 1em;font-size:.88rem}.switch a{padding:.55em 0}.tree a{font-size:.87rem}.box{overflow-wrap:anywhere}.spread>.box{min-width:0}}
 /* Lanes by project on a narrow screen: words stay whole, Project and Lane keep a width, the table scrolls in its own box. */
-@media(max-width:920px){#lanes .scroll :is(th,td){overflow-wrap:normal}#lanes .scroll td:nth-child(-n+2){min-width:8.5em}}
+@media(max-width:920px){#lanes .scroll :is(th,td){overflow-wrap:normal}#lanes .scroll td:nth-child(-n+2){min-width:8.5em}#next-rows .row>b{overflow-wrap:normal}}
+#block-rows h3{margin-top:1em}
 @media(max-width:760px){
  #projects .scroll table,#projects .scroll tbody,#projects .scroll tr{display:block;width:100%;min-width:0;max-width:100%}
  #projects .scroll thead{display:none}

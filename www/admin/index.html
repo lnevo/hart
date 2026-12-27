@@ -403,6 +403,7 @@ html.board-pop #duty-board .led-title{font-size:1.2em}
   #duty-board .led-cols{display:none}
   #duty-board .led-layer{grid-template-columns:minmax(0,1fr) auto;gap:.45rem;padding:.34rem .5rem .34rem calc(.5rem + 4px);font-size:.73rem;letter-spacing:.025em}
   #duty-board .led-c-go{display:none}
+  #duty-board .led-c-item{white-space:normal} /* a long project title wraps, so who is on the lane stays readable */
 }
 @media(prefers-reduced-motion:reduce){
   #duty-board.is-alert .led-beacon{animation:none!important}
