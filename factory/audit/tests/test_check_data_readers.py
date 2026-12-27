@@ -7,7 +7,9 @@ from __future__ import annotations
 import contextlib
 import importlib.util
 import io
+import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -111,6 +113,16 @@ class Scan(unittest.TestCase):
             <= names
         )
         self.assertFalse({"trains.columns.csv", "locos.columns.csv", "archive_catalogue.columns.csv"} & names)
+
+    def test_a_name_with_other_than_plain_letters_is_read(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(CDR, "REPO", Path(tmp)):
+            for path in ("tools/naïve.py", f"{CDR.DATA}gleisplän.csv"):
+                (Path(tmp) / path).parent.mkdir(parents=True)
+                (Path(tmp) / path).write_text('X = "gleisplän.csv"\n', encoding="utf-8")
+            for args in (["init", "-q"], ["add", "."]):
+                subprocess.run(["git", *args], cwd=tmp, check=True)
+            (bad,) = CDR.problems({}, {})
+        self.assertTrue(bad.startswith("tools/naïve.py:1: names gleisplän.csv, "), bad)
 
 
 class Problems(unittest.TestCase):

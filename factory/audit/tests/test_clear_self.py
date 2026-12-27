@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import errno
 import subprocess
 import sys
 from datetime import datetime, timedelta
@@ -292,13 +293,25 @@ class Wait(SelfBase):
 
     def test_a_peer_clear_running_types_nothing(self) -> None:
         self.make_ready()
-        (self.base / "clear" / f"{PID}.lock").write_text(str(PID), encoding="utf-8")
+        self.hold_lock()
         self.assertEqual(self.run_wait(), 1)
         self.assertEqual(self.fake.typed, [])
         self.assertIn("another clear-session runs", self.out[-1])
         self.assertNotIn(
             "why", self.marker()
         )  # why: the peer may be mid-clear; a why would make the hook refuse its recap
+
+    def test_a_lock_that_fails_without_a_peer_spends_the_marker(self) -> None:
+        for call, err in (("fcntl.flock", OSError(errno.ENOLCK, "no locks")), ("os.open", PermissionError("mode"))):
+            with self.subTest(call=call):
+                self.make_ready()
+                path = self.dead_lock()
+                with mock.patch(f"clear_session.{call}", side_effect=err):
+                    self.assertEqual(self.run_wait(), 1)
+                self.assertIn("could not be taken", self.marker()["why"])
+                self.assertIn("is spent", self.refused(clear_session.clear, "hart-7a", False, self.world))
+                self.assertTrue(path.exists())
+        self.assertEqual(self.fake.typed, [])
 
 
 if __name__ == "__main__":

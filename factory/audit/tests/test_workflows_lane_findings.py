@@ -4,10 +4,9 @@ from __future__ import annotations
 
 import json
 import shutil
-import subprocess
 import unittest
 
-from test_workflows import FLOWS, HARNESS
+from test_workflows import LaneCase
 
 LANE = {
     "id": "P-L98",
@@ -37,18 +36,7 @@ def verdict(v: str) -> dict:
 
 
 @unittest.skipUnless(shutil.which("node"), "node is not installed")
-class LaneFindings(unittest.TestCase):
-    def run_lane(self, answers: dict, lane: dict, project: str | None = None) -> dict:
-        args = {"lanes": [lane], **({"project": project} if project else {})}
-        done = subprocess.run(
-            ["node", "-e", HARNESS, str(FLOWS / "lane.js"), json.dumps(answers), json.dumps(args)],
-            capture_output=True,
-            text=True,
-            timeout=60,
-        )
-        self.assertEqual(0, done.returncode, done.stderr)
-        return json.loads(done.stdout)
-
+class LaneFindings(LaneCase):
     def test_every_review_asks_for_the_input_and_what_was_checked(self) -> None:
         out = self.run_lane(
             {"review": {"findings": [FINDING]}, "verify": verdict("CONFIRMED"), "fix": None, "read": None}, RISKY

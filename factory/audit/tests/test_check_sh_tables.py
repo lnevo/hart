@@ -199,7 +199,7 @@ class StaticPanelChecks(unittest.TestCase):
         manifest = importlib.util.module_from_spec(spec)
         with mock.patch.dict(sys.modules, {spec.name: manifest}):  # its dataclasses look their module up there
             spec.loader.exec_module(manifest)
-            return list(manifest.select(manifest.load(), "check", group="static"))
+            return list(manifest.select(manifest.load(), group="static"))
 
     @staticmethod
     def panel_scripts() -> list[str]:

@@ -157,13 +157,19 @@ class Housekeeping(unittest.TestCase):
             {"action": "kept", "reason": "busy", "since": None, "path": "/w/b"},
             {"action": "waiting", "reason": "grace", "since": old, "path": "/w/c"},
             {"action": "waiting", "reason": "grace", "since": NOW.isoformat(), "path": "/w/d"},
+            {"action": "kept", "reason": "reused", "since": old, "path": "/w/e"},
         ]
-        listed = "".join(f"worktree {p}\n" for p in ("/main", "/w/a", "/w/b", "/w/c", "/w/d", "/w/missed"))
+        held = str(Path.home() / ".cache/hart/held-worktrees/x-1/tree")
+        listed = "".join(
+            f"worktree {p}\n" for p in ("/main", "/w/a", "/w/b", "/w/c", "/w/d", "/w/e", "/w/missed", held)
+        )
         for whole in (True, False):
             report = json.dumps({"complete": whole, "entries": entries})
-            with mock.patch.object(project, "run", side_effect=[listed, report]):
+            with mock.patch.object(project, "run", side_effect=[listed, report]) as run:
                 if whole:
                     self.assertEqual(project.worktree_leftovers(ROOT, NOW), {"worktree_leftovers": 3})
+                    command = [sys.executable, "factory/ship.py", "sweep", "--dry-run", "--json", "--budget", "480"]
+                    self.assertEqual(run.call_args.args[0], command)
                 else:
                     self.assertRaises(MeasureError, project.worktree_leftovers, ROOT, NOW)
 

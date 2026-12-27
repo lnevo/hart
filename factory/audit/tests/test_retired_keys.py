@@ -5,7 +5,6 @@ from __future__ import annotations
 import contextlib
 import io
 import os
-import subprocess
 import sys
 import tempfile
 import unittest
@@ -17,8 +16,9 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/repo", "factory/audit")
+hartlib.root.use("factory/repo", "factory/audit", "factory/audit/tests")
 import ratchet_base  # noqa: E402
+import repo_template  # noqa: E402
 import retired_keys as R  # noqa: E402
 
 ENTITIES = (
@@ -61,13 +61,7 @@ class Scratch(unittest.TestCase):
         self.write(R.RETIRED, RETIRED_HEAD + rows)
 
     def git(self, *args: str) -> str:
-        return subprocess.run(
-            ["git", "-c", "user.name=t", "-c", "user.email=t@t", *args],
-            cwd=self.root,
-            check=True,
-            capture_output=True,
-            text=True,
-        ).stdout.strip()
+        return repo_template.git("-c", "user.name=t", "-c", "user.email=t@t", *args, cwd=self.root)
 
     def commit_base(self) -> None:
         self.git("init", "-q")

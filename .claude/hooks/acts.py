@@ -8,7 +8,7 @@ from shell_parse import SimpleCommand, base
 from subagent_interp import script_index
 
 HTTP_CLIENTS = {"curl", "wget", "http", "https", "xh"}
-INTERPRETER = re.compile(r"python[\d.]*|node|perl|ruby")
+INTERPRETER = re.compile(r"(hart-)?python[\d.]*|node|perl|ruby")
 REDIRECT_OUT = re.compile(r"(?:\d*|&)>>?\|?")
 QUIET_TARGETS = {"/dev/null", "/dev/stdout", "/dev/stderr"}
 

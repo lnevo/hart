@@ -39,18 +39,45 @@ def ids(projects: list[dict], prs: list[dict] | None = None) -> list[str]:
     return [r["lane"] for r in up_next.build(projects, prs or [])]
 
 
+PAGE_TEXT = """## Lanes
+
+| Lane | What | Starts after | State |
+|---|---|---|---|
+| Z1 | one | | Running |
+| B2 | two | Z1 | Queued |
+| B3 | three | | Queued, after B9; split from Z1 |
+| B4 | four | Z1, B3 | Queued |
+| B5 | five | the owner's go | Queued |
+| B9 | nine | | Queued |
+"""
+
+
 class UpNext(unittest.TestCase):
-    def test_prio_then_eta_then_unranked_last(self) -> None:
-        lanes = [
-            lane("none-early", "2026-12-19 09:00"),
-            lane("p2-late", "2026-12-19 15:00", 2),
-            lane("p2-early", "2026-12-19 10:00", 2),
-            lane("p1-late", "2026-12-19 18:00", 1),
-            lane("none-noeta"),
-            lane("p3-noeta", prio=3),
-        ]
-        got = ids([{"id": "x", "status": "running", "lanes": lanes}])
-        self.assertEqual(got, ["p1-late", "p2-early", "p2-late", "p3-noeta", "none-early", "none-noeta"])
+    def rows(self, first: dict) -> list[dict]:
+        begun = lane("Z1-2") | {"started": "2026-12-19T09:00:00+00:00"} | first
+        lanes = [begun, *(lane(i, status="queued") for i in ("X9", "B5", "B4", "B3", "B2"))]
+        projects = [{"id": i, "status": "running", "lanes": lanes} for i in ("b", "a")]
+        return up_next.build(projects, [], dict.fromkeys("ab", PAGE_TEXT), NOW)
+
+    def test_rows_go_by_project_then_the_pages_order_with_a_part_at_its_row(self) -> None:
+        want = list(enumerate(["Z1-2", "B2", "B3", "B4", "B5", "X9"]))
+        got = [(r["project"], r["order"], r["lane"]) for r in self.rows({})]
+        self.assertEqual(got, [(p, n, lid) for p in "ab" for n, lid in want])
+
+    def test_a_start_is_a_time_or_what_the_lane_waits_for_and_never_now(self) -> None:
+        soon, past = "2026-12-19T15:00:00+00:00", "2026-12-19T11:00:00+00:00"
+        for first, b2 in (
+            ({}, ("", "after Z1")),
+            ({"id": "Z1", "eta_at": soon}, (soon, "")),
+            ({"id": "Z1", "eta_at": past}, ("", "after Z1")),
+            ({"id": "Z1", "status": "merged"}, ("", "start not known")),
+        ):
+            with self.subTest(first=first):
+                got = {r["lane"]: (r["start_at"], r["start_text"]) for r in self.rows(first) if r["project"] == "a"}
+                self.assertEqual(got["B2"], b2)
+                self.assertEqual((got["B3"], got["B5"]), (("", "after B9"), ("", "start not known")))
+                self.assertEqual(got["B4"], ("", "after B3" if first.get("status") else "after Z1, B3"))
+                self.assertEqual(got.get("Z1-2", ("2026-12-19T09:00:00+00:00", "")), ("2026-12-19T09:00:00+00:00", ""))
 
     def test_finished_lanes_and_idle_projects_are_left_out(self) -> None:
         projects = [

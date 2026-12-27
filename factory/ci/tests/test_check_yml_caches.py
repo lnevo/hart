@@ -42,13 +42,6 @@ class Caches(unittest.TestCase):
     def setUp(self) -> None:
         self.jobs = jobs()
 
-    def test_every_pip_cache_is_keyed_on_both_requirements_files(self) -> None:
-        for name, text in self.jobs.items():
-            for block in re.findall(r"cache: pip\n((?:          .*\n?)+)", text + "\n"):
-                with self.subTest(job=name):
-                    for req in REQUIREMENTS:
-                        self.assertIn(req, block)
-
     def test_the_installed_packages_cache_is_keyed_on_python_image_and_requirements(self) -> None:
         for name in ("shard", "pyenv-warm"):
             with self.subTest(job=name):

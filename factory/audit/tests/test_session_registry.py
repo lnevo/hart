@@ -306,6 +306,11 @@ class Registry(unittest.TestCase):
             self.assertIsNone(session_registry.running_sessions(Path(tmp) / "missing"))
             self.assertEqual(session_registry.running_sessions(Path(tmp)), {})
 
+    def test_a_folder_that_cannot_be_listed_is_none_when_strict_and_empty_otherwise(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(Path, "iterdir", side_effect=PermissionError):
+            self.assertIsNone(session_registry.running_sessions(Path(tmp), strict=True))
+            self.assertEqual(session_registry.running_sessions(Path(tmp)), {})
+
 
 if __name__ == "__main__":
     unittest.main()

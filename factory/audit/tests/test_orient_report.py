@@ -19,7 +19,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/audit/tests")
 from orient_case import OR, WT, sh  # noqa: E402
-from repo_template import fresh_trees  # noqa: E402
+from repo_template import shared  # noqa: E402
 
 
 class Repo(unittest.TestCase):
@@ -39,13 +39,12 @@ class Repo(unittest.TestCase):
         sh("git", "update-ref", "refs/remotes/origin/main", "HEAD", cwd=main)
 
     def setUp(self):
-        self.base = fresh_trees(self.build, WT)
+        self.base = shared(self.build).fresh()
         self.main = self.base / "main"
         for patch in (
             mock.patch.object(OR, "ROOT", self.main),
             mock.patch.object(OR, "ROOT_MAIN", self.main),
             mock.patch.object(OR, "HOUSEKEEPING_LAST", self.base / "last.json"),
-            mock.patch.object(OR, "load_worktrees_module", return_value=WT),
             mock.patch.dict(os.environ, {"HART_TITLES_DIR": str(self.base / "titles")}),  # why: no real tab titles
             mock.patch.dict(os.environ, {"HART_DESK_QUEUE": str(self.base / "desk.md")}),  # why: no real desk queue
         ):
@@ -101,7 +100,7 @@ class MainRedTest(unittest.TestCase):
         pr_run = {"status": "completed", "event": "pull_request", "conclusion": "success"}
         self.assertTrue(OR.main_green(lambda: [going, pr_run, ok, bad]))
         self.assertFalse(OR.main_green(lambda: [bad, ok]))
-        self.assertFalse(OR.main_green(lambda: []))
+        self.assertFalse(OR.main_green(list))
         self.assertFalse(OR.main_green(mock.Mock(side_effect=RuntimeError("gh run list: 1"))))
 
 
@@ -125,6 +124,34 @@ class ReportTest(Repo):
             red.assert_not_called()
             self.assertIn("Main is red (x)", OR.report(short=False, here="/"))
         red.assert_called_once_with([])
+
+    def test_the_full_report_has_every_deploy_and_ingest_line(self):
+        (self.base / "db").mkdir()
+        (self.base / "db/sts_db3_20261201-093000.sql.gz").write_text("")
+        answers = {
+            "deploy_status.sh": (0, "== pi\n  commit=0123456789\n  date=today\n  source=main\n", ""),
+            "pi_unpulled.sh": (0, "ops\n", ""),
+            "pull_tables.sh": (0, "nothing\n", ""),
+            "gh": (0, "[]", ""),
+        }
+
+        def fake(cmd, timeout):
+            return (1, "", "") if cmd[:2] == ["git", "diff"] else answers.get(Path(cmd[0]).name, (0, "", ""))
+
+        with (
+            mock.patch.object(OR, "run", side_effect=fake),
+            mock.patch.object(OR, "main_red_lines", return_value=[]),
+            mock.patch.dict(os.environ, {"STS_PI_COPY": str(self.base)}),
+        ):
+            out = OR.report(short=False, here="/")
+        tail = out[out.index("Last deploys (compared with this checkout):") + 1 :]
+        self.assertEqual(
+            [line.strip().split(": ")[0] for line in tail],
+            ["pi", "website", "Waiting to ingest (what a host holds that the repo lacks):"]
+            + ["JMRI tables, Pi", "JMRI tables, Mac", "Operations Pro, Pi", "STS, Pi", "DecoderPro roster, Pi", "NOTE"],
+        )
+        self.assertEqual(tail[:2], ["  pi: 01234567 at today (main)", "  website: no deploy record"])
+        self.assertIn("last dump 2026-12-01 09:30", tail[6])
 
     def test_a_failed_housekeeping_step_is_one_line_and_all_well_is_none(self):
         last = self.base / "last.json"
@@ -359,6 +386,16 @@ class ReportTest(Repo):
         ):
             OR.report(short=False, here="/")
         self.assertEqual(calls, ["git"])  # the fetch only; gh, the hosts and the flag were never asked
+
+    def test_the_open_prs_are_one_gh_list_or_why_it_is_none(self):
+        self.assertEqual(
+            OR.gh_list("open", 200, "number,files"),
+            ["gh", "pr", "list", "--state", "open", "--limit", "200", "--json", "number,files"],
+        )
+        self.assertEqual(OR.pr_json(""), [])
+        self.assertEqual(OR.pr_json('[{"number": 1}]'), [{"number": 1}])
+        self.assertEqual(OR.pr_json("{"), "gh pr list printed something that is not JSON")
+        self.assertEqual(OR.pr_json('[{"title": "x"}]'), "gh pr list printed an unexpected shape")
 
     def test_full_report_says_when_the_network_parts_fail(self):
         self.worktree("w", commits=1)

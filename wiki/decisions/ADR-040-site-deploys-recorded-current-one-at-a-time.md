@@ -66,3 +66,12 @@ Wave dashboards, the report-card master page and the network pages were claude.a
 - When the Mac is asleep the portal goes stale and says so.
 - `dash_rows.py`, the dashboard steward and the claude.ai master-page refresh are removed once `/status/work/` is live.
 - Portal cron = data only, pages with deploys (2026-12-18): the minute run copies `status/data/*.json` and nothing else; the pages from `factory/status/site/` go up only with `deploy_hartrailroad.sh --portal-pages`, run by hand after they change on `origin/main`. The host-load samples have their own `data/samples.json`, written once; a project page picks its span from it. The site deploy still never deletes `status/`.
+
+## Amendment 2026-12-26: the status pages go live by themselves
+
+This replaces "Portal cron = data only, pages with deploys (2026-12-18)" above. Commit 2f3948b36 of 2026-12-18 changed the code.
+
+- **Who and when:** the minute cron run of `deploy_hartrailroad.sh --portal` on the Mac sends the pages too, when they differ from its last upload. It builds them from `origin/main`, so a page change normally goes live within about 3 minutes of the merge while the Mac is awake. The landing itself starts no portal upload.
+- **Order:** the pages go up before the data, so a page that reads a new data field is live before the data that has it. The login check comes before both.
+- **When it fails:** it is tried again at the next eligible run if the page is still changed. If the page stays old, read the cron log and fix the cause it names (the login check, the host key file or the copy).
+- **By hand:** `--portal-pages` sends the pages alone, with the same checks. Nothing starts it. It is for when cron is stopped, or the live pages are wrong though the log shows no error. Agents leave it to the owner, at all times, because its build reads the Pi over ssh (and sometimes the Windows box); an agent that finds either case reads the cron log and tells the owner.

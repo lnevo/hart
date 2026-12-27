@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import csv
+import fcntl
+import functools
 import json
 import os
 import re
@@ -8,6 +10,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from typing import TextIO
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(p / "tools/hartlib/src") for p in HERE.parents if (p / "tools/hartlib/src").is_dir()][:1]
@@ -15,6 +18,7 @@ sys.path[:0] = [str(HERE), str(HERE / "repo")]
 from hartlib.core.paths import main_checkout  # noqa: E402
 from ship_base import PY, ShipError, gh, git, paths, run, say  # noqa: E402
 import job_record  # noqa: E402
+import ship_locks  # noqa: E402
 import ship_rows  # noqa: E402
 import ship_tidy  # noqa: E402
 
@@ -29,11 +33,11 @@ FENCE = re.compile(r"\s*(?:(?:[-*+]|\d+[.)])\s+)*(`{3,}(?!.*`)|~{3,})")
 BOTS = ("app/dependabot", "dependabot[bot]")
 FIX_TITLE = "Fixes main red:"
 FIX_LINE = re.compile(r"^[ \t]*Fixes main red:[ \t]*(.*?)[ \t]*$", re.M)
-RED = ("failure", "cancelled", "timed_out")
+RED = ("failure", "cancelled", "timed_out", "startup_failure", "action_required")
 FAILED = ("failure", "timed_out", "startup_failure")
 MIX_QUERY = (
     "query($owner:String!,$name:String!){repository(owner:$owner,name:$name){pullRequests(states:OPEN,first:100)"
-    "{nodes{number author{login} commits(first:250){nodes{commit{oid messageHeadline}}}}}}}"
+    "{nodes{number author{login} commits(first:250){nodes{commit{oid messageHeadline parents{totalCount}}}}}}}}"
 )
 FROM_MAIN = re.compile(r"^Merge (?:remote-tracking )?branch '(?:origin/)?main'|^Merge origin/main\b")
 PR_FIELDS = (
@@ -46,10 +50,17 @@ FEED_SCRIPT = "www/scripts/build_times_feed.py"
 SITE_SCRIPT = "www/scripts/deploy_hartrailroad.sh"
 LOCK_HELD = 3
 POLL, MERGE_WAIT, REGISTER_WAIT, RUN_WAIT = 15, 3600, 600, 3600
+GH_TIMED_OUT, FIX_WAIT = 124, 120
 
 
 def land_dir() -> Path:
     return Path(os.environ.get("HART_LAND_LOGS") or Path.home() / ".cache/hart/land")
+
+
+def put(path: Path, text: str) -> None:
+    part = path.with_name(f"{path.name}.{os.getpid()}.part")
+    part.write_text(text, encoding="utf-8")
+    os.replace(part, path)
 
 
 def note(number: int, text: str, stamp: bool = False) -> None:
@@ -71,8 +82,8 @@ def finish(number: int, code: int, text: str) -> int:
     return code
 
 
-def pr_data(repo: Path, number: int) -> dict:
-    done = gh(repo, "pr", "view", str(number), "--json", PR_FIELDS, check=False)
+def pr_data(repo: Path, number: int, timeout: float | None = None) -> dict:
+    done = gh(repo, "pr", "view", str(number), "--json", PR_FIELDS, check=False, timeout=timeout)
     if done.returncode:
         raise ShipError(f"PR #{number} cannot be read: {done.stderr.strip()[-200:]}")
     try:
@@ -82,7 +93,7 @@ def pr_data(repo: Path, number: int) -> dict:
 
 
 def pr_records(repo: Path, number: int) -> list[list[str]]:
-    done = gh(repo, "api", f"repos/{{owner}}/{{repo}}/pulls/{number}/files", "--paginate", "--jq", ".[]")
+    done = gh(repo, "api", f"repos/{{owner}}/{{repo}}/pulls/{number}/files", "--paginate", "--jq", ".[]", timeout=120)
     try:
         found = [json.loads(line) for line in done.stdout.split("\n") if line.strip()]
         return [[r["filename"], *filter(None, [r.get("previous_filename")])] for r in found]
@@ -92,6 +103,10 @@ def pr_records(repo: Path, number: int) -> list[list[str]]:
 
 def pr_files(repo: Path, number: int) -> list[str]:
     return [name for record in pr_records(repo, number) for name in record]
+
+
+def held(pr: dict) -> bool:
+    return "hold" in {label.get("name") for label in pr.get("labels") or []}
 
 
 def check_state(pr: dict) -> tuple[str, str]:
@@ -112,14 +127,81 @@ def main_runs(repo: Path, *extra: str, strict: bool = False) -> list[dict]:
         return []
 
 
-def record_fix(run_id: int, number: int) -> None:
+def fix_uses() -> dict:
     path = land_dir() / "fix_forward.json"
     try:
-        data = json.loads(path.read_text()) if path.exists() else {}
-        data[str(run_id)] = number
-        path.write_text(json.dumps(data, indent=1, sort_keys=True) + "\n")
+        return dict(json.loads(path.read_text(encoding="utf-8")).items())
+    except FileNotFoundError:
+        return {}
     except (OSError, ValueError, AttributeError) as exc:
-        say(f"fix-forward use of run {run_id} not recorded: {exc}")
+        raise ShipError(f"{path} cannot be read ({exc}), so a red run counts as used: mend that file first") from exc
+
+
+def refuse_used(run_id: int, number: int) -> dict:
+    uses = fix_uses()
+    if (taken := uses.get(str(run_id), number)) != number:
+        raise ShipError(
+            f"run {run_id} was already used by #{taken}; wait for main's next push run, or run make land PR={taken} again "
+            "(reopen that PR if it is closed), or rerun main's check until it is green"
+        )
+    return uses
+
+
+def write_uses(uses: dict) -> None:
+    path = land_dir() / "fix_forward.json"
+    try:
+        put(path, json.dumps(uses, indent=1, sort_keys=True) + "\n")
+    except OSError as exc:
+        raise ShipError(f"{path} cannot be written ({exc})") from exc
+
+
+def fix_lock() -> TextIO:
+    path = land_dir() / "fix_forward.lock"
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        lock = path.open("a")
+        fcntl.flock(lock, fcntl.LOCK_EX)
+    except OSError as exc:
+        raise ShipError(f"{path} cannot be locked ({exc}), so no PR that fixes a red main is armed") from exc
+    return lock
+
+
+def free_fix(repo: Path, run_id: int, number: int) -> None:
+    try:
+        pr = pr_data(repo, number, timeout=FIX_WAIT)
+        if pr["state"] != "OPEN" or pr["autoMergeRequest"] is not None:
+            raise ShipError(f"PR #{number} is merged, closed or armed")
+        # why: read again, since a make land from before the lock may have written its own use in between
+        if (uses := fix_uses()).get(str(run_id)) == number:
+            write_uses({run: pr for run, pr in uses.items() if run != str(run_id)})
+    except (ShipError, KeyError, TypeError) as exc:
+        say(f"run {run_id} stays used by #{number}: {exc}")
+
+
+def arm(repo: Path, number: int, sha: str, timeout: float | None = None) -> subprocess.CompletedProcess[str]:
+    try:
+        put(land_dir() / f"{number}.armed", sha + "\n")
+    except OSError as exc:
+        raise ShipError(f"PR #{number} is not armed: its head could not be written down ({exc})") from exc
+    how = ("--auto", "--merge", "--match-head-commit", sha)
+    return gh(repo, "pr", "merge", str(number), *how, check=timeout is None, timeout=timeout)
+
+
+def arm_fix(repo: Path, number: int, sha: str, run_id: int) -> None:
+    with fix_lock():
+        before = refuse_used(run_id, number)
+        write_uses(before | {str(run_id): number})
+        code = 1
+        try:
+            done = arm(repo, number, sha, timeout=FIX_WAIT)
+            if code := done.returncode:
+                raise ShipError(f"gh pr merge failed:\n{done.stdout}{done.stderr}")
+        except ShipError:
+            if code == GH_TIMED_OUT:
+                say(f"run {run_id} stays used by #{number}: GitHub may have armed it")
+            elif str(run_id) not in before:
+                free_fix(repo, run_id, number)
+            raise
 
 
 def check_main_red(repo: Path, pr: dict) -> int:
@@ -128,18 +210,12 @@ def check_main_red(repo: Path, pr: dict) -> int:
     if last.get("conclusion") not in RED:
         return 0
     named = [m.group(0) for ref in FIX_LINE.findall(pr.get("body") or "") for m in re.finditer(r"\d+$", ref)]
-    used = land_dir() / "fix_forward.json"
-    try:
-        taken = json.loads(used.read_text()).get(str(last.get("databaseId")))
-    except (OSError, ValueError, AttributeError):
-        taken = None
     if not pr["title"].startswith(FIX_TITLE) or str(last.get("databaseId")) not in named:
         raise ShipError(
             f"main is red (run {last.get('databaseId')}, {last.get('url')}): only a PR titled '{FIX_TITLE} ...' whose "
             f"description has the line '{FIX_TITLE} {last.get('databaseId')}' merges"
         )
-    if taken not in (None, pr["number"]):
-        raise ShipError(f"run {last.get('databaseId')} was already used by #{taken}; wait for main's next push run")
+    refuse_used(last["databaseId"], pr["number"])
     return int(last["databaseId"])
 
 
@@ -149,7 +225,8 @@ def mixed(repo: Path, number: int) -> list[str]:
 
     def commits(pr: dict) -> set[str]:
         found = (c["commit"] for c in pr["commits"]["nodes"])
-        return {c["oid"] for c in found if not FROM_MAIN.search(c["messageHeadline"])}
+        own = (c for c in found if not (FROM_MAIN.search(c["messageHeadline"]) and c["parents"]["totalCount"] > 1))
+        return {c["oid"] for c in own}
 
     own = next((p for p in nodes if p["number"] == number), None)
     if own is None:
@@ -181,11 +258,23 @@ def risky_prefixes(repo: Path) -> tuple[str, ...]:
     return tuple(prefix for prefix, _ in rows)
 
 
+def by_bot(repo: Path, pr: dict) -> bool:
+    """Whether Dependabot opened the PR and wrote every commit up to its head; no when GitHub does not say so."""
+    if (pr.get("author") or {}).get("login") not in BOTS:
+        return False
+    url = f"repos/{{owner}}/{{repo}}/pulls/{pr['number']}/commits"
+    done = gh(repo, "api", url, "--paginate", "--jq", ".[]", check=False)
+    try:
+        wrote = {c["sha"]: c["author"]["login"] for c in map(json.loads, filter(str.strip, done.stdout.split("\n")))}
+    except (ValueError, KeyError, TypeError):
+        return False
+    return done.returncode == 0 and pr["headRefOid"] in wrote and set(wrote.values()) <= set(BOTS)
+
+
 def risky_among(repo: Path, pr: dict, files: list[str]) -> list[str]:
     prefixes = risky_prefixes(repo)
-    bot = (pr.get("author") or {}).get("login") in BOTS
-    return [f for f in files if f.startswith(prefixes) and not f.endswith(".md")
-            and (not bot or f.startswith(".github/"))]  # fmt: skip
+    risky = [f for f in files if f.startswith(prefixes) and not f.endswith(".md")]
+    return [f for f in risky if f.startswith(".github/")] if risky and by_bot(repo, pr) else risky
 
 
 def risky_files(repo: Path, pr: dict) -> list[str]:
@@ -267,7 +356,7 @@ def land(repo: Path, number: int) -> int:
     sha = pr.get("headRefOid", "")
     if pr.get("state") != "OPEN" or pr.get("baseRefName") != "main" or not re.fullmatch(r"[0-9a-f]{40}", sha):
         raise ShipError(f"PR #{number} is {pr.get('state')} into {pr.get('baseRefName')}: only an open PR into main")
-    if "hold" in {label.get("name") for label in pr.get("labels") or []}:
+    if held(pr):
         raise ShipError(f"PR #{number} is held: remove the label only on a recorded owner decision")
     if pr.get("mergeable") == "CONFLICTING" or pr.get("mergeStateStatus") == "DIRTY":
         raise ShipError(
@@ -287,9 +376,10 @@ def land(repo: Path, number: int) -> int:
     if pr.get("isDraft"):
         gh(repo, "pr", "ready", str(number))
         note(number, f"PR #{number} marked ready")
-    gh(repo, "pr", "merge", str(number), "--auto", "--merge", "--match-head-commit", sha)
     if fixes:
-        record_fix(fixes, number)
+        arm_fix(repo, number, sha, fixes)
+    else:
+        arm(repo, number, sha)
     note(
         number,
         f"auto-merge armed on #{number} at {sha[:12]}; GitHub merges once `check` passes: make land-wait PR={number}",
@@ -299,7 +389,10 @@ def land(repo: Path, number: int) -> int:
 
 def event(kind: str, text: str, **fields: object) -> str:
     argv = [PY, str(HERE / "agent/events.py"), kind, text, *(f"{k}={v}" for k, v in fields.items())]
-    done = subprocess.run(argv, capture_output=True, text=True)
+    try:
+        done = subprocess.run(argv, capture_output=True, text=True, timeout=60)
+    except subprocess.TimeoutExpired as exc:  # why: a hung events.py must not hold a landing
+        done = subprocess.CompletedProcess(argv, 1, "", f"no answer in {exc.timeout:.0f} s")
     return text if done.returncode == 0 else f"{text} (event not written: {done.stderr.strip()[-120:]})"
 
 
@@ -349,18 +442,37 @@ def fast_forward(main: Path) -> str:
         return f"main checkout: not fast-forwarded ({str(exc).splitlines()[0]})"
 
 
+def on_site(files: list[str]) -> bool:
+    return any(f.startswith("www/") and "/tests/" not in f for f in files)
+
+
+def hold_site(sha: str, why: str) -> str:
+    state = Path(os.environ.get("HART_DEPLOY_STATE") or Path.home() / ".cache/hart/auto-deploy")
+    state.mkdir(parents=True, exist_ok=True)
+    (state / "pending").write_text(sha + "\n")
+    return f"site deploy: skipped, {why}; the next green merge deploys it, or run make deploy-site"
+
+
+def leave_site(repo: Path, number: int, sha: str) -> None:
+    try:
+        why = "main's run did not end green" if on_site(pr_files(repo, number)) else ""
+    except (ShipError, OSError, ValueError, AttributeError, TypeError):
+        why = "the PR's changed files could not be read"
+    try:
+        if why:
+            note(number, hold_site(sha, why))
+    except OSError as exc:
+        note(number, f"site deploy: not kept for the next merge ({exc}); deploy www/ by hand if it changed")
+
+
 def deploy_site(main: Path, number: int, sha: str, files: list[str] | None) -> str:
     state = Path(os.environ.get("HART_DEPLOY_STATE") or Path.home() / ".cache/hart/auto-deploy")
     pending, failed = state / "pending", state / "failed"
-
-    def hold(why: str) -> str:
-        state.mkdir(parents=True, exist_ok=True)
-        pending.write_text(sha + "\n")
-        return f"site deploy: skipped, {why}; the next green merge deploys it, or run make deploy-site"
+    hold = functools.partial(hold_site, sha)
 
     if files is None:
         return hold("the PR's changed files could not be read")
-    if not [f for f in files if f.startswith("www/") and "/tests/" not in f] and not pending.exists():
+    if not on_site(files) and not pending.exists():
         return "site deploy: nothing under www/ changed"
 
     head = git(main, "rev-parse", "HEAD")
@@ -388,9 +500,28 @@ def deploy_site(main: Path, number: int, sha: str, files: list[str] | None) -> s
     return f"site deploy: FAILED; {event('notice', text, trigger='site-deploy-failed', key=f'site-deploy-failed:{sha}', pr=number)}"
 
 
+def armed_head(number: int) -> str:
+    try:
+        return (land_dir() / f"{number}.armed").read_text(encoding="utf-8").strip() or "unknown (empty)"
+    except FileNotFoundError:
+        return ""
+    except (OSError, ValueError) as exc:
+        return f"unknown ({exc})"
+
+
+def strayed(pr: dict, armed: str) -> str:
+    """How an armed PR differs from the one make land checked, or an empty string."""
+    head = str(pr.get("headRefOid") or "")
+    if held(pr):
+        return "it has the hold label"
+    return f"its head is {head[:12]}, and make land checked {armed[:12]}" if head != armed else ""
+
+
 def await_merge(repo: Path, number: int) -> tuple[dict, int, str]:
-    began, off, fails = time.monotonic(), 0, 0
+    """(the PR, 0 merged or the exit code, why); a merge of something make land did not check is 0 with a why."""
+    began, off, fails, tries, first = time.monotonic(), 0, 0, 0, ""
     while True:
+        armed = armed_head(number)
         try:
             pr, fails = pr_data(repo, number), 0
         except ShipError as exc:
@@ -403,8 +534,23 @@ def await_merge(repo: Path, number: int) -> tuple[dict, int, str]:
                 )
             time.sleep(POLL)
             continue
+        if armed_head(number) != armed:  # why: make land armed anew during the read, which may show the old head
+            time.sleep(POLL)
+            continue
+        if not first and not armed:
+            note(number, f"make land wrote down no head of #{number} here: a push from now on counts as a change")
+        first = first or str(pr.get("headRefOid") or "")
+        stray = strayed(pr, armed or first)
         if pr["state"] == "MERGED":
-            return pr, 0, ""
+            return pr, 0, stray
+        if stray and pr["state"] == "OPEN" and pr.get("autoMergeRequest"):
+            done = gh(repo, "pr", "merge", str(number), "--disable-auto", check=False)
+            tries += 1
+            if tries >= 5:
+                said = f"auto-merge is still on ({done.stderr.strip()[-120:]}): run gh pr merge {number} --disable-auto"
+                return pr, 5, f"{stray}; {said}"
+            time.sleep(POLL)
+            continue
         conclusion = check_state(pr)[1]
         off = off + 1 if pr["state"] == "OPEN" and not pr.get("autoMergeRequest") else 0
         why = (
@@ -412,17 +558,28 @@ def await_merge(repo: Path, number: int) -> tuple[dict, int, str]:
             else f"its check ended {conclusion}" if conclusion in ("FAILURE", "TIMED_OUT") else ""
         )  # fmt: skip
         if why:
-            return pr, 1, f"nothing merged: {why}"
+            return pr, 1, f"nothing merged: {why}" + (f"; {stray}: run make land again" if stray else "")
         if time.monotonic() - began > MERGE_WAIT:
             return pr, 5, "not merged within the hour; auto-merge may still be armed"
         time.sleep(POLL)
+
+
+def update_pins(main: Path) -> str:
+    try:
+        there = [name for name in ship_tidy.SUBMODULES if (main / name / ".git").exists()]
+        kept = {name: why for name in there if (why := ship_locks.pin_kept(functools.partial(git, main), name))}
+        if move := [name for name in ship_tidy.SUBMODULES if name not in kept]:
+            run(main, "git", "submodule", "update", "--init", "-q", "--", *move, timeout=120)
+    except ShipError as exc:
+        return f"submodule pins: not updated ({str(exc).splitlines()[0]}); run make wt-submodules"
+    return f"submodule pins: left alone, {'; '.join(kept.values())}" if kept else "submodule pins: updated"
 
 
 def after_green(repo: Path, number: int, sha: str, branch: str = "") -> None:
     main = main_checkout(repo)
     note(number, fast_forward(main))
     try:
-        note(number, ship_tidy.update_pins(main))
+        note(number, update_pins(main))
         note(
             number, "; ".join(ship_tidy.sweep(repo, branch)) if branch else "worktree: PR branch unknown, none removed"
         )
@@ -449,9 +606,13 @@ def land_wait(repo: Path, number: int) -> int:
         return finish(number, code, why)
     sha = (pr.get("mergeCommit") or {}).get("oid", "")
     note(number, f"Merged #{number}: {sha}")
+    if why:
+        note(number, f"PR #{number} merged, but {why}: look at what make land did not check")
     ship_rows.landed(number)
     ship_rows.merge_event(number, sha, pr.get("body", ""))
     code, red = watch_main(repo, sha)
+    if code:
+        leave_site(repo, number, sha)
     if code == 5:
         return finish(number, 5, f"merged {sha}, main's push run not watched to the end")
     if code == 4:
@@ -465,4 +626,4 @@ def land_wait(repo: Path, number: int) -> int:
             )
         return finish(number, 4, f"merged {sha}, main red")
     after_green(repo, number, sha, pr.get("headRefName", ""))
-    return finish(number, 0, f"merged {sha}, main green")
+    return finish(number, 6 if why else 0, f"merged {sha}, main green" + (f", but {why}" if why else ""))

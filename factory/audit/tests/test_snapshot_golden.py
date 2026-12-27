@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import dataclasses
 import io
+import json
 import os
 import shutil
 import subprocess
@@ -126,7 +127,7 @@ class GoldenCase(unittest.TestCase):
         git(self.repo, "commit", "-q", "-m", "head")
 
 
-class KindsTest(unittest.TestCase):
+class ContractCase(unittest.TestCase):
     def setUp(self) -> None:
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -147,6 +148,18 @@ class KindsTest(unittest.TestCase):
         notes: list[str] = []
         return S.compare(self.a, self.b, notes, self.contract), notes
 
+    def diffed(self, a: dict[str, bytes], b: dict[str, bytes], changed: tuple[str, ...]) -> tuple[list[str], list[str]]:
+        # why: compares with self.contract and the PR's diff, as snapshot_golden.golden does
+        for side in (self.a, self.b):
+            shutil.rmtree(side, ignore_errors=True)
+            side.mkdir()
+        write(self.a, a)
+        write(self.b, b)
+        notes: list[str] = []
+        return S.compare(self.a, self.b, notes, self.contract, GC.Explain(None, GC.Counts(()), changed)), notes
+
+
+class KindsTest(ContractCase):
     def test_bytes_is_the_default_and_names_the_kind(self) -> None:
         lines, _ = self.compare({"site/x.html": b"a"}, {"site/x.html": b"b"})
         self.assertEqual(["changed site/x.html (bytes)"], lines)
@@ -245,15 +258,15 @@ class KindsTest(unittest.TestCase):
         self.assertEqual("names", self.contract.kind_of("site/crew/maps/barn/photo.png").name)
         self.assertIn(tables, self.contract.kind_of("site/search-index.json").source)
 
-    def diffed(self, a: dict[str, bytes], b: dict[str, bytes], changed: tuple[str, ...]) -> tuple[list[str], list[str]]:
-        # why: compares with self.contract and the PR's diff, as snapshot_golden.golden does
-        for side in (self.a, self.b):
-            shutil.rmtree(side, ignore_errors=True)
-            side.mkdir()
-        write(self.a, a)
-        write(self.b, b)
-        notes: list[str] = []
-        return S.compare(self.a, self.b, notes, self.contract, GC.Explain(None, GC.Counts(()), changed)), notes
+    def test_the_hart_contract_lets_the_rule_data_differ_only_with_the_rulings_files(self) -> None:
+        self.contract = S.read_contract(ROOT / S.GOLDEN_TOML)
+        data = ("outputs/www/admin/data/rulings.json", "site/admin/data/rulings.json")
+        old, new = ({p: text for p in data} for text in (b"1", b"2"))
+        for source in ("wiki/rulings.toml", "archive/rulings-withdrawn.toml"):
+            lines, notes = self.diffed(old, new, (source,))
+            self.assertEqual(([], [f"the PR changes {source}: {p} (source)" for p in data]), (lines, notes))
+        for source in ("factory/audit/check_rulings.py", "www/admin/site.css", ".claude/settings.json"):
+            self.assertEqual([f"changed {p} (source)" for p in data], self.diffed(old, new, (source,))[0], source)
 
     def test_source_fails_an_admin_change_from_a_file_outside_www_admin(self) -> None:
         old, new = {"site/admin/a.html": b"<head>1"}, {"site/admin/a.html": b"<head>2"}
@@ -295,6 +308,104 @@ class KindsTest(unittest.TestCase):
         bad.write_text('[[kind]]\nname = "fuzzy"\npaths = ["*"]\n', encoding="utf-8")
         with self.assertRaisesRegex(S.SnapshotError, "name must be one of"):
             S.read_contract(bad)
+
+
+PAGE, INDEX = "site/behind/agents.html", "site/search-index.json"
+COUNTED = (
+    "wiki/rulings.toml",
+    ".claude/agents/new.md",
+    ".claude/skills/new/SKILL.md",
+    ".claude/commands/done.md",
+    ".claude/workflows/new.js",
+    ".claude/settings.json",
+    "factory/pipeline/checks.toml",
+    "factory/ci/guards.sh",
+)
+OTHERS = [{"title": "A", "url": "a.html", "text": "one"}, {"title": "B", "url": "b.html", "text": "two"}]
+
+
+class CountsKindTest(ContractCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.contract = S.read_contract(ROOT / S.GOLDEN_TOML)
+        self.found = dict.fromkeys(GC.ap.counts(), 7) | {"workflows": 1}
+
+    def site(self, page: str, records: list[dict[str, str]] | None = None, **found: int) -> dict[str, bytes]:
+        # why: the committed page filled as the site build fills it, with a line the head stage adds, and its record
+        page = GC.ap.fill(page, self.found | found).replace("<head>", "<head>\n<meta name=stage>")
+        record = GC.si._index_record(GC.ap.PAGE_REL, page)
+        rows = [OTHERS[0], record, OTHERS[1]] if records is None else [*records, record]
+        index = json.dumps({"version": 1, "records": rows}, ensure_ascii=False, separators=(",", ":")) + "\n"
+        return {PAGE: page.encode(), INDEX: index.encode()}
+
+    def committed(self) -> str:
+        return (ROOT / "www/behind/agents.html").read_text(encoding="utf-8")
+
+    def check(self, new: dict[str, bytes], source: str = COUNTED[1]) -> tuple[list[str], list[str]]:
+        return self.diffed(self.site(self.committed()), new, (source,))
+
+    def test_a_changed_count_passes_with_each_counted_file_and_is_named(self) -> None:
+        new = self.site(self.committed(), checks=8, workflows=2)
+        for source in COUNTED:
+            with self.subTest(source=source):
+                note = f"the PR changes {source}: workflows 1 to 2, checks 7 to 8 in"
+                self.assertEqual(([], [f"{note} {p} (counts)" for p in (PAGE, INDEX)]), self.check(new, source))
+
+    def test_a_changed_count_without_a_counted_file_fails(self) -> None:
+        new = self.site(self.committed(), checks=8)
+        for source in ("factory/audit/check_rulings.py", "archive/rulings-withdrawn.toml", "www/admin/site.css"):
+            self.assertEqual([f"changed {p} (counts)" for p in (PAGE, INDEX)], self.check(new, source)[0], source)
+
+    def test_another_word_of_the_page_fails(self) -> None:
+        for old, word in (("<meta name=stage>", "<meta name=other>"), ("named agents</span>", "named helpers</span>")):
+            new = {p: b.replace(old.encode(), word.encode()) for p, b in self.site(self.committed(), checks=8).items()}
+            lines, _ = self.check(new)
+            self.assertEqual([PAGE, INDEX], [line.split()[1] for line in lines], word)
+            self.assertTrue(all("behind/agents.html d" in line for line in lines), lines)
+
+    def test_a_count_that_does_not_agree_with_itself_fails(self) -> None:
+        for old, wrong in ((b"saved workflows<", b"saved workflow<"), (b"<h2>Checks (7)", b"<h2>Checks (9)")):
+            new = self.site(self.committed(), workflows=2)
+            self.assertIn(old, new[PAGE])
+            lines, _ = self.check(new | {PAGE: new[PAGE].replace(old, wrong)})
+            self.assertIn("does not give one count of each name", lines[0])
+
+    def test_another_record_added_removed_or_reordered_fails(self) -> None:
+        a, b = OTHERS
+        old = self.site(self.committed(), [a, b])
+        cases = {"changed": [a, b | {"text": "2"}], "added": [a, b, b], "removed": [a], "reordered": [b, a]}
+        for how, records in cases.items():
+            for checks in (7, 8):
+                with self.subTest(how=how, checks=checks):
+                    lines, _ = self.diffed(old, self.site(self.committed(), records, checks=checks), (COUNTED[2],))
+                    said = "it differs outside the counts in the record of behind/agents.html"
+                    self.assertEqual([f"changed {INDEX} (counts): {said}"], lines)
+
+    def test_the_pages_own_record_must_be_the_one_the_page_gives(self) -> None:
+        old, new = self.site(self.committed()), self.site(self.committed(), checks=8)
+        for side in (old, new):
+            side[INDEX] = side[INDEX].replace(b'"kind":"page"', b'"kind":"other"')
+        lines, _ = self.diffed(old, new, (COUNTED[1],))
+        self.assertEqual(1, len(lines))
+        self.assertIn("it differs outside the counts in the record of behind/agents.html", lines[0])
+
+    def test_a_page_that_cannot_be_read_fails(self) -> None:
+        for data, said in ((b"\xff", "'utf-8' codec"), (b"", "behind/agents.html does not hold the committed line")):
+            lines, _ = self.check(self.site(self.committed()) | {PAGE: data})
+            self.assertEqual(1, len(lines))
+            self.assertTrue(lines[0].startswith(f"changed {PAGE} (counts): {said}"), lines)
+
+    def test_a_www_page_edit_still_lets_them_differ(self) -> None:
+        new = {p: b + b" " for p, b in self.site(self.committed()).items()}
+        self.assertEqual([], self.check(new, "www/behind/agents.html")[0])
+        self.assertEqual([f"changed {PAGE} (counts)"], self.check(new, "www/index.html")[0])
+
+    def test_only_a_counts_kind_names_counted_globs(self) -> None:
+        bad = self.tmp / "golden.toml"
+        for name, extra in (("counts", ""), ("source", 'counted = ["b"]\n')):
+            bad.write_text(f'[[kind]]\nname = "{name}"\npaths = ["a"]\nsource = ["a"]\n{extra}', encoding="utf-8")
+            with self.assertRaisesRegex(S.SnapshotError, "a counts kind, and only it, names its counted globs"):
+                S.read_contract(bad)
 
 
 class CacheTest(GoldenCase):

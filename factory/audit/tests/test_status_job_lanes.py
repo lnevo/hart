@@ -11,6 +11,7 @@ import tempfile
 import time
 import unittest
 from collections.abc import Iterable
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -49,13 +50,13 @@ Lead: Chief Engineer, since 2026-12-26 06:00
 KEYS = [
     set(names.split())
     for names in (
-        "blocks built decisions deploys eta_grace events github lands_stopped last_deploy main merged merged_today"
+        "block_counts block_days blocks built decisions deploys eta_grace events github lands_stopped last_deploy main merged merged_today"
         " merged_today_lanes open_prs project_samples projects proposed samples schema sessions unowned up_next",
-        "claims coordinator day ended eta eta_at finished goal id lanes lead_context lead_context_at merged_span"
+        "claims coordinator day due_at ended eta eta_at finished goal id lanes lead_context lead_context_at merged_span"
         " merged_today page page_done"
-        " questions samples_span started status timeline title total unstarted waits wave",
-        "blocker branch carried eta eta_at eta_cleared id prio prs started status text updated waits what",
-        "eta eta_at lane pr prio project state title url",
+        " questions samples_span started status timeline title total unscheduled unstarted waits wave",
+        "blocker branch carried eta eta_at eta_cleared id prio prs started state status text updated waits what who",
+        "eta eta_at lane order pr prio project start_at start_text state title url",
         "attention built cards decisions github handling main next_eta projects schema totals waiting",
         "blocked finished goal id lanes merged_today page review running status_text title total",
     )
@@ -153,6 +154,10 @@ class FromRecords(unittest.TestCase):
             with self.subTest(first=first, second=second):
                 ln = lanes(built(mine, [pr(5, first, "W3"), pr(6, second, "W3")]))["W3"]
                 self.assertEqual((ln["status"], ln["prs"]), (want, [5, 6]))
+        ln = lanes(built([], [pr(5, lane="W3"), pr(6, "MERGED", "W3")]))["W3"]
+        self.assertEqual(ln["status"], "review", "an older open PR beside a newer merged one")
+        ln = lanes(built(mine, [pr(5, "CLOSED", "W3", closedAt=at(10, 30))]))["W3"]
+        self.assertEqual((ln["status"], ln["updated"]), ("done", at(10, 30)), "it ends when its only PR closed")
 
     def test_github_unread_or_cut_off_closes_nothing(self) -> None:
         mine = [job("a", "W3", pr=5, state="review"), job("b", "W2")]
@@ -186,9 +191,13 @@ class FromRecords(unittest.TestCase):
             (Path(tmp) / "good.json").write_text(json.dumps(job("good", "W3")))
             (Path(tmp) / "bad.json").write_text("{")
             err = io.StringIO()
-            with contextlib.redirect_stderr(err), mock.patch.object(job_record, "worktrees", return_value=set()):
+            with (
+                contextlib.redirect_stderr(err),
+                mock.patch.object(job_record, "worktrees", return_value=set()),
+                mock.patch.object(job_lanes.sessions, "names", return_value={"s-1": "hart-1"}),
+            ):
                 got = job_lanes.read(Path(tmp))
-        self.assertEqual([j["id"] for j in got.rows], ["good"])
+        self.assertEqual(([j["id"] for j in got.rows], got.names), (["good"], {"s-1": "hart-1"}))
         self.assertIn("bad.json", err.getvalue())
 
     def test_a_lane_with_an_open_pr_and_no_session_has_no_lander(self) -> None:
@@ -286,6 +295,13 @@ class FromGithub(unittest.TestCase):
         self.assertEqual({p["title"] for p in data["projects"] if p["wave"] == "unowned"}, {"Other"})
         self.assertIn("dependabot", {p["wave"] for p in data["projects"]})
 
+    def test_other_runs_from_its_first_start_until_its_last_lane_ends(self) -> None:
+        merged = pr(7, "MERGED", createdAt=at(8), mergedAt=at(11, 30))
+        for first, want in ((pr(6), ("running", at(8), "")), (pr(6, "CLOSED"), ("done", at(8), at(11, 30)))):
+            with self.subTest(first=first["state"]):
+                (p,) = (p for p in built([], [first, merged])["projects"] if p["id"] == "unowned")
+                self.assertEqual((p["status"], p["started"], p["ended"]), want)
+
     def test_other_takes_no_eta_from_an_old_note(self) -> None:
         note = {"kind": "note", "project": "unowned", "eta": "09:30", "at": at(9)}
         by_id = {p["id"]: p for p in built([], [pr(6)], evs=[note, note | {"project": "rerail"}])["projects"]}
@@ -353,6 +369,60 @@ class EventsToProjects(unittest.TestCase):
             with self.subTest(name):
                 got = projects([pr(5, headRefName="b", body=body)], self.PAGES, evs=[*before, merge])
                 self.assertEqual([pid for pid, p in got.items() if merge in p.timeline], [want])
+
+
+class PageWords(unittest.TestCase):
+    def test_each_lane_has_one_state_word(self) -> None:
+        checks = {"IN_PROGRESS": "in checks", "FAILURE": "in checks", "SUCCESS": "in review"}
+        for check, want in checks.items():
+            with self.subTest(check=check):
+                done = "IN_PROGRESS" if check == "IN_PROGRESS" else "COMPLETED"
+                roll = [{"__typename": "CheckRun", "name": "check", "status": done, "conclusion": check}]
+                self.assertEqual(lanes(built([], [pr(5, lane="W3", statusCheckRollup=roll)]))["W3"]["state"], want)
+        for kind, want in (("owner", "waiting on you"), ("ci", "blocked"), ("other", "blocked")):
+            with self.subTest(kind=kind):
+                self.assertEqual(lanes(built([job("a", "W3", blocked_on={"kind": kind})]))["W3"]["state"], want)
+        got = lanes(built([job("a", "W3")], [pr(5, "MERGED", "W1"), pr(6, lane="W2")]))
+        self.assertEqual({k: v["state"] for k, v in got.items()}, {"W3": "running", "W2": "in checks", "W1": "merged", "W9": "queued"})  # fmt: skip
+
+    def test_who_is_the_agent_type_or_the_sessions_public_name(self) -> None:
+        for who, want in (({"agent": "tool-fixer"}, "tool-fixer"), ({}, "hart-1"), ({"session": "s-2"}, "")):
+            with self.subTest(who=who):
+                mine = job("a", "W3", who={"session": "s-1", "name": "a private summary"} | who)
+                ln = job_lanes.Lane("W3")
+                group = job_lanes.Group("W3", [mine])
+                job_lanes.fill(ln, group, job_lanes.Jobs([mine], names={"s-1": "hart-1"}), NOW)
+                self.assertEqual(ln.who, want)
+
+    def test_a_project_is_due_with_its_last_started_lane(self) -> None:
+        old = job("c", "W1", state="merged", ended=at(11), due=at(23))
+        p = built([job("a", "W3"), job("b", "W2", due=at(14)), old])["projects"][0]
+        self.assertEqual((p["due_at"], p["unscheduled"]), (at(14), 1))
+        self.assertEqual([p["due_at"] for p in built([], [pr(5, lane="W3")])["projects"]], [""])
+
+
+class Public(unittest.TestCase):
+    def test_a_block_gives_its_rule_id_and_count_and_no_words(self) -> None:
+        words = "push from box.example at /Users/someone"
+        rows = [
+            {"at": NOW - timedelta(days=days), "hook": "main_guard", "rule": rule, "why": words, "command": words, "session": words}
+            for days, rule in ((0, "force-push"), (0, words), (2, "force-push"), (2, "gh-write"), (8, "gh-write"))
+        ]  # fmt: skip
+        stuck = job("a", "W3", who={"session": words, "name": words})
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, "blocks.jsonl").write_text("\n".join(json.dumps(r, default=datetime.isoformat) for r in rows))
+            found = work.hook_blocks(Path(tmp), NOW - timedelta(days=work.BLOCK_DAYS))
+        logs = work.Logs([], [], {"rerail": PAGE}, found, jobs=job_lanes.Jobs([stuck]))
+        data = work.build(logs, NOW, name_check=lambda _t: None)
+        self.assertEqual([b["rule"] for b in data["blocks"]], ["force-push"])
+        self.assertEqual(data["block_counts"], [{"rule": "force-push", "count": 2}, {"rule": "gh-write", "count": 1}])
+        self.assertNotIn(words, json.dumps(data))
+        many = work.build(replace(logs, blocks=found[:1] * 31), NOW, name_check=lambda _t: None)
+        self.assertEqual((len(many["blocks"]), many["block_counts"][0]["count"]), (30, 31))
+
+    def test_an_unread_guards_file_shows_no_block_and_the_build_goes_on(self) -> None:
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(work.guard_ids(Path("/nonexistent/guards.json")), set())
 
 
 class Shape(unittest.TestCase):

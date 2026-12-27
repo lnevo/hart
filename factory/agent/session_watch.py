@@ -28,6 +28,7 @@ import pr_unlanded  # noqa: E402
 import session_inbox  # noqa: E402
 import session_line  # noqa: E402
 import session_registry  # noqa: E402
+from context_monitor import base_dir, read_json  # noqa: E402
 
 LABEL = "com.hartrailroad.sessionwatch"
 INTERVAL = 180
@@ -70,13 +71,6 @@ class Ctx:
     sessions: list[Session] = field(default_factory=list)
     state: dict[str, Any] = field(default_factory=dict)
     gh: Callable[[], list[dict[str, Any]]] = lambda: pr_unlanded.list_open(GH_TIMEOUT)
-
-
-def read_json(path: Path) -> Any:
-    try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return None
 
 
 def parse_at(text: Any) -> datetime | None:
@@ -295,10 +289,6 @@ def plist(main: Path, path_env: str, base: Path) -> bytes:
             "StandardErrorPath": log,
         }
     )
-
-
-def base_dir() -> Path:
-    return Path(os.environ.get("HART_CACHE") or Path.home() / ".cache" / "hart")
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -215,7 +215,7 @@ class Life(JobCase):
         self.assertEqual(tuple(job), tuple(jr.BLANK))
         self.assertEqual((job["id"], job["title"], job["state"]), ("rerail--w3a", "one record", "running"))
         self.assertEqual(job["who"], {"session": "s-1", "name": "lead"})
-        self.assertEqual(jr.local(job["due"]) - jr.local(job["started"]), timedelta(minutes=10))
+        self.assertEqual(jr.local(job["due"]) - jr.local(job["started"]), timedelta(minutes=60))
         self.put(job["id"], {"started": "2026-12-01T00:00:00-05:00"})
         jr.start("worktree-agent-x", LANE, "other", {"agent": "fixer"})
         again = self.one()
@@ -247,6 +247,11 @@ class Life(JobCase):
         self.put("second", self.one() | {"id": "second", "lane": "W3a", "branch": "agent/claude/topic"})
         self.ready(tree, body="Lane: W3a of rerail")
         self.assertEqual(self.one()["pr"], 9)
+
+    def test_a_lane_launched_with_and_without_a_capital_is_one_job(self) -> None:
+        jr.start("agent/claude/first", ("rerail", "W3a"))
+        jr.start("agent/claude/second", ("Rerail", "w3a"))
+        self.assertEqual(self.one()["branch"], "agent/claude/second")
 
     def test_a_project_typed_with_and_without_a_capital_is_one_job_at_ready(self) -> None:
         tree = self.tree(self.repo(), "topic", "agent/claude/topic")

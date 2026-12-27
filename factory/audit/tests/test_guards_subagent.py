@@ -322,6 +322,8 @@ class SubagentGuard(unittest.TestCase):
             "gh pr comment 5 --body x",
             "python3 - <<'X'\nprint('git push is only text here')\nX",
             "python3 -c 'import json; print(1)'",
+            "hart-python -c 'print(1)'",
+            "hart-python factory/x.py",
         ):
             with self.subTest(command=command):
                 self.assertEqual(problem(command), "")
@@ -330,12 +332,32 @@ class SubagentGuard(unittest.TestCase):
         for command in (
             "python3 -c \"import subprocess; subprocess.run(['ssh', 'pi', 'reboot'])\"",
             "python3 - <<'X'\nimport paho.mqtt.client\nX",
+            "hart-python -c 'import paho.mqtt.client'",
+            "hart-python - <<'X'\nimport paho.mqtt.client\nX",
+            "uv run - <<'X'\nimport paho.mqtt.client\nX",
+            "uv run --cache-dir .cache - <<'X'\nimport paho.mqtt.client\nX",
+            "uv run --cache-dir .cache hart-python -c 'import paho.mqtt.client'",
             "node -e \"require('child_process').exec('scp a pi:b')\"",
             "perl -e 'system(\"tools/hosts/pi_quit_panelpro.sh\")'",
         ):
             with self.subTest(command=command):
                 self.assertTrue(problem(command).startswith("[host-program]"), command)
         self.assertTrue(problem("P=ssh; $P pi 'rm x'").startswith("[ssh-not-read-only]"))
+
+    def test_a_launcher_option_with_a_value_does_not_hide_the_launcher_line(self) -> None:
+        line = "uv --color never run coverage run mimic_bus.py"
+        self.assertTrue(problem(line).startswith("[layout-command]"))
+        self.assertTrue(problem(f"uv --color never run gh pr merge 5; {line}").startswith("[layout-command]"))
+
+    def test_a_value_set_after_a_leading_cd_is_read_in_later_commands(self) -> None:
+        for command, rule in (
+            ("cd /d && M=make && true; $M land PR=1", "[host-program]"),
+            ("cd /d && S=land && true; make $S PR=1", "[host-program]"),
+            ("cd /d && V=merge && true; gh pr $V 1", "[gh-write]"),
+        ):
+            with self.subTest(command=command):
+                self.assertTrue(problem(command).startswith(rule))
+        self.assertEqual(problem("cd /d && V=view && true; gh pr $V 1"), "")
 
     def test_repo_and_release_changes_block_and_other_gh_edits_pass(self) -> None:
         for command in ("gh repo edit --visibility private", "gh release edit v1"):

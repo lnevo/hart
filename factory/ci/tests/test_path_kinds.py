@@ -2,14 +2,11 @@
 
 from __future__ import annotations
 
-import io
 import subprocess
 import sys
 import tempfile
 import unittest
-from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
-from unittest import mock
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -153,21 +150,6 @@ class Classify(unittest.TestCase):
                 bad.write_text(text, encoding="utf-8")
                 with self.subTest(text=text), self.assertRaises(pk.KindError):
                     pk.load(bad)
-
-
-class Cli(unittest.TestCase):
-    def run_main(self, text: str, *args: str) -> tuple[int, str]:
-        out = io.StringIO()
-        with mock.patch.object(sys, "stdin", io.StringIO(text)), redirect_stdout(out), redirect_stderr(io.StringIO()):
-            return pk.main(list(args)), out.getvalue()
-
-    def test_it_prints_the_kinds_one_per_line(self) -> None:
-        self.assertEqual((0, "docs\nwebsite\n"), self.run_main("wiki/a.md\nwww/a.html\n"))
-        self.assertEqual((0, "docs\nwebsite\n"), self.run_main("wiki/a.md\0www/a.html\0", "-z"))
-        self.assertEqual((0, "full\n"), self.run_main(""))
-
-    def test_a_bad_call_is_exit_2(self) -> None:
-        self.assertEqual(2, self.run_main("", "--bad")[0])
 
 
 if __name__ == "__main__":

@@ -7,6 +7,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
+from typing import Optional
 
 BASE = "origin/main"
 GIT_TIMEOUT = 20
@@ -19,7 +20,7 @@ INGEST_REFS = (
     "jmri/layouts/hart/roster",
 )
 STS_DUMP = re.compile(r"^sts_db3_(\d{8}-\d{6})\.sql\.gz$")
-Result = tuple[int | None, str, str]
+Result = tuple[Optional[int], str, str]
 Run = Callable[[list[str], int], Result]
 
 

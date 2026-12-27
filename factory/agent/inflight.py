@@ -26,6 +26,7 @@ ROOT = hartlib.root.find_root(__file__)
 hartlib.root.use("factory/repo", root=ROOT)
 import orient  # noqa: E402
 import orient_overlap  # noqa: E402
+import worktree_list  # noqa: E402
 
 SEEN_KEEP = 2 * 24 * 3600  # why: a session's once-per-file record outlives no session by more than two days
 FILES_SHOWN = 8
@@ -126,10 +127,9 @@ def prune_seen(common: str, now: float) -> None:
 def refresh(
     root: Path = ROOT, get_prs: Callable[[], list[dict] | str] = orient.open_prs, now: datetime | None = None
 ) -> tuple[str, int, list[str]]:
-    wt = orient.load_worktrees_module()
     try:
-        trees = wt.worktrees(root)
-    except wt.GitCommandError as err:
+        trees = worktree_list.worktrees(root)
+    except worktree_list.GitCommandError as err:
         raise orient.OrientError(str(err)) from err
     main = trees[0].path
     notes = []

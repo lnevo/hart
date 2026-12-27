@@ -45,7 +45,6 @@ REPO = M.repo_from(TRACKED, local=("media",))
 GOOD = """
 [[step]]
 name = "one"
-runner = "check"
 group = "static"
 cmd = ["python3", "tools/a.py", "--check"]
 docs_only = true
@@ -62,7 +61,6 @@ def step(**fields) -> str:
     """GOOD's step with fields replaced (a value of None drops the field), as TOML."""
     base = {
         "name": '"one"',
-        "runner": '"check"',
         "cmd": '["python3", "tools/a.py"]',
     }
     base.update(fields)
@@ -207,15 +205,13 @@ class OutputTest(unittest.TestCase):
         self.assertEqual(c, "c \"$HOPS_PY\" tools/a.py 'it'\"'\"'s $HOME'")
 
     def test_select(self) -> None:
-        names = lambda **kw: [s.name for s in M.select(self.STEPS, "check", **kw)]  # noqa: E731
+        names = lambda **kw: [s.name for s in M.select(self.STEPS, **kw)]  # noqa: E731
         self.assertEqual(names(), ["a", "b", "c"])
         self.assertEqual(names(group="static"), ["a", "b"])
         self.assertEqual(names(ungrouped=True), ["c"])
         self.assertEqual(names(docs_only=True), ["a"])
         with self.assertRaisesRegex(M.ManifestError, "no check step matches"):
-            M.select(self.STEPS[2:], "check", group="static")
-        with self.assertRaisesRegex(M.ManifestError, "runner 'panels'"):
-            M.select(self.STEPS, "panels")
+            M.select(self.STEPS[2:], group="static")
 
     def run_main(self, *argv: str) -> tuple[int, str, str]:
         out, err = io.StringIO(), io.StringIO()
@@ -226,28 +222,25 @@ class OutputTest(unittest.TestCase):
     def test_the_command_line_reports_a_bad_manifest_without_a_traceback(self) -> None:
         with tempfile.TemporaryDirectory() as d:
             p = Path(d) / "bad.toml"
-            p.write_text(step(runner='"nowhere"'))
-            for argv in (("check",), ("list",), ("jobs", "check")):
+            p.write_text(step(group='"nowhere"'))
+            for argv in (("check",), ("jobs", "check")):
                 with self.subTest(argv=argv):
                     rc, out, err = self.run_main("--manifest", str(p), *argv)
                     self.assertEqual((rc, out), (1, ""))
-                    self.assertIn("bad.toml: step 'one': runner: 'nowhere' is not one of check", err)
+                    self.assertIn("bad.toml: step 'one': group: 'nowhere' is not one of static", err)
                     self.assertNotIn("Traceback", err)
 
     def test_the_command_line_on_this_repo(self) -> None:
         rc, out, err = self.run_main("jobs", "check", "--ungrouped")
         self.assertEqual((rc, err), (0, ""))
         self.assertEqual([line.split()[0] for line in out.splitlines()], ["public-text", "ruff", "mypy", "portal"])
-        rc, out, _ = self.run_main("list")
-        self.assertEqual(rc, 0)
-        self.assertEqual(len(out.splitlines()), len(M.load()))
 
 
 class ThisRepoTest(unittest.TestCase):
     def test_the_manifest_loads(self) -> None:
         steps = M.load()
         self.assertTrue(steps)
-        self.assertTrue(M.select(steps, "check", group="static"))
+        self.assertTrue(M.select(steps, group="static"))
 
 
 def scratch_check_sh(base: Path):
@@ -338,11 +331,11 @@ class DocsChecksShTest(unittest.TestCase):
             )
 
     def test_the_docs_only_lines_run_then_the_unit_tests(self) -> None:
-        lines = "".join(M.shell_line(s) + "\n" for s in M.select(M.load(), "check", docs_only=True))
+        lines = "".join(M.shell_line(s) + "\n" for s in M.select(M.load(), docs_only=True))
         done = self.run_docs(STUB_DOCS=lines)
         self.assertEqual(0, done.returncode, done.stdout + done.stderr)
         ran = re.findall(r"^ran (\S+ ?\S*)", done.stdout, re.M)
-        scripts = [s.cmd[1] if s.cmd[1] != "-m" else s.cmd[2] for s in M.select(M.load(), "check", docs_only=True)]
+        scripts = [s.cmd[1] if s.cmd[1] != "-m" else s.cmd[2] for s in M.select(M.load(), docs_only=True)]
         self.assertEqual([r.split()[0] for r in ran[: len(scripts)]], scripts)
         self.assertTrue(all(r.startswith("-m unittest") for r in ran[len(scripts) :]), ran)
         self.assertGreater(len(ran), len(scripts))

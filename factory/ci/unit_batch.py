@@ -7,8 +7,9 @@ check.sh runs a folder's tiny test files through this. It prints `unit batch: <f
 name printed is the file that hung or was killed. The tests run in a child process; this process fails the job unless
 the child ended well and every listed file was loaded from FOLDER, had a test and finished, so a test that exits early
 with 0 cannot hide the files after it, and a same-named file elsewhere on the import path cannot run in its place. With
---seed the files and the tests inside each file run in the order of factory/ci/unit_order.py's shuffle. Exit 0 done, 1 a
-file not run whole or a test failed, 2 a bad call.
+--seed the files and the tests inside each file run in the order of factory/ci/unit_order.py's shuffle. A file that took over 5 s is named in one
+line at the end, to be listed in factory/ci/unit_solo.txt; it does not fail the job. Exit 0 done, 1 a file not run whole or a
+test failed, 2 a bad call.
 """
 
 from __future__ import annotations
@@ -19,12 +20,14 @@ import shlex
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
 import unit_order
 
 STATUS_ENV = "HART_UNIT_BATCH_STATUS"
+SLOW_S = 5
 USAGE = "usage: unit_batch.py [--seed N] FOLDER FILE..."
 
 
@@ -63,12 +66,19 @@ def child(seed: int | None, folder: Path, names: list[str], status: Path) -> int
     if seed is not None:
         random.Random(seed).shuffle(order)
     failed = False
+    slow = []
     for name in order:
+        began = time.monotonic()
         try:
             failed |= not run_file(name, folder, seed, status)
         except SystemExit as err:
             print(f"unit batch: {name} ended with SystemExit: {err}", flush=True)
             failed = True
+        took = time.monotonic() - began
+        if took > SLOW_S:
+            slow.append(f"{name} ({took:.0f} s)")
+    if slow:
+        print(f"unit batch: over {SLOW_S} s, list in factory/ci/unit_solo.txt: {', '.join(slow)}", flush=True)
     return 1 if failed else 0
 
 

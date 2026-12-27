@@ -35,8 +35,6 @@ def problems(name: str, text: str) -> list[str]:
     found = []
     lines = text.splitlines()
     for n, line in enumerate(lines, 1):
-        if "RAW_DATA" in line:
-            continue  # why: the rules page's ruling texts are data, not page timings
         near = " ".join(lines[max(0, n - 3) : n + 2])  # why: a label and its figure often sit on adjacent lines (dt/dd)
         if BUILD_ROW.search(line) or (LITERAL.search(line) and TOPIC.search(near)):
             found.append(f"{name}:{n}: hard-coded build time: {line.strip()[:100]}")

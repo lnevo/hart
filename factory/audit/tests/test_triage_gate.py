@@ -82,6 +82,17 @@ class Gate(unittest.TestCase):
             "waited 45 s at the capacity ceiling of 10 Claude processes; the run's starts waited 45 s of the 45 s allowed",
         )
 
+    def test_an_unreadable_process_list_is_not_called_a_ceiling(self) -> None:
+        cap = make_cap(self.fake, lambda: None, budget=30)
+        given = cap.admit("a", self.fail)
+        self.assertEqual(given, gate.Admission(False, 0, 30, True))
+        self.assertEqual(
+            cap.gave_up(given),
+            "waited 30 s with the process list unreadable, cap 10; the run's starts waited 30 s of the 30 s allowed",
+        )
+        busy = make_cap(self.fake, lambda: 10, budget=30)
+        self.assertIn("at the capacity ceiling of 10 Claude processes", busy.gave_up(busy.admit("b", self.fail)))
+
     def test_a_queue_that_outlasts_the_budget_gives_up_at_the_budget(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             lock = Path(tmp) / "start.lock"
