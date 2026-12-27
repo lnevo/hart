@@ -49,9 +49,10 @@ KEYS = [
     set(names.split())
     for names in (
         "blocks built decisions deploys eta_grace events github lands_stopped last_deploy main merged merged_today"
-        " open_prs project_samples projects proposed samples schema sessions unowned up_next",
-        "claims coordinator day ended eta eta_at goal id lanes lead_context lead_context_at merged_span page page_done"
-        " questions samples_span started status timeline title unstarted waits wave",
+        " merged_today_lanes open_prs project_samples projects proposed samples schema sessions unowned up_next",
+        "claims coordinator day ended eta eta_at finished goal id lanes lead_context lead_context_at merged_span"
+        " merged_today page page_done"
+        " questions samples_span started status timeline title total unstarted waits wave",
         "blocker branch carried eta eta_at eta_cleared id prio prs started status text updated waits what",
         "eta eta_at lane pr prio project state title url",
         "attention built cards decisions github handling main next_eta projects schema totals waiting",
@@ -303,6 +304,10 @@ class FromGithub(unittest.TestCase):
         self.assertEqual(lanes(built([], prs))["W3"]["prs"], [5])
 
 
+def line_today(data: dict[str, Any]) -> int:
+    return summary.build(data, None, NOW)["totals"]["merged_today"]
+
+
 class Shape(unittest.TestCase):
     def test_queued_rows_come_from_the_page_in_its_order(self) -> None:
         data = built([job("a", "W3")])
@@ -310,6 +315,9 @@ class Shape(unittest.TestCase):
         self.assertEqual(lanes(data)["W9"]["what"], "Last by name, first by row.")
         line = summary.build(data, None, NOW)["projects"][0]
         self.assertEqual((line["finished"], line["total"]), (1, 4))
+        project = data["projects"][0]  # the same two numbers for the pages that read work.json
+        self.assertEqual((project["finished"], project["total"]), (1, 4))
+        self.assertEqual(data["merged_today_lanes"], line_today(data))
 
     def test_an_old_event_adds_no_lane(self) -> None:
         note = {"kind": "lane", "project": "rerail", "lane": "W5", "branch": "x", "at": at(9), "status": "running"}

@@ -134,7 +134,8 @@ function bars(vals, cls, lastCls){ const W=200,H=34, max=Math.max(1,...vals), bw
   return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${vals.map((x,i)=>`<rect class="${i===vals.length-1&&lastCls?lastCls:cls}" x="${i*bw+1}" y="${H-(x/max)*(H-2)}" width="${bw-2}" height="${(x/max)*(H-2)}"/>`).join('')}</svg>`;}
 const g=(cls,k,v,u,s,chart,href)=>`<a class="g ${cls}" href="${href}"><span class="k">${k}</span><span class="v">${v}<small>${u}</small></span>${chart||''}<span class="s">${s}</span></a>`;
 function ring(done,total){const r=21,c=2*Math.PI*r,f=total?done/total:0;
-  return `<svg class="ring" viewBox="0 0 54 54" width="54" height="54"><circle class="bg" cx="27" cy="27" r="${r}"/><circle class="fg" cx="27" cy="27" r="${r}" stroke-dasharray="${c*f} ${c}" transform="rotate(-90 27 27)"/><text x="27" y="32" text-anchor="middle">${done}/${total}</text></svg>`;}
+  const label=`${done}/${total}`, size=Math.min(15,70/label.length);  // a long count is set smaller, to stay inside
+  return `<svg class="ring" viewBox="0 0 54 54" width="54" height="54"><circle class="bg" cx="27" cy="27" r="${r}"/><circle class="fg" cx="27" cy="27" r="${r}" stroke-dasharray="${c*f} ${c}" transform="rotate(-90 27 27)"/><text x="27" y="32" text-anchor="middle" style="font-size:${size}px">${label}</text></svg>`;}
 function strip(p,nowMs){ const pts=p.lanes.map(l=>({done:['done','merged'].includes(l.status),t:l.updated?ms(l.updated):null})).filter(q=>q.t);
   const t0=p.timeline[0]?.at||p.started; if(!pts.length||!t0) return ''; const a=ms(t0), z=Math.max(nowMs,...pts.map(q=>q.t)), X=t=>4+(t-a)/(z-a||1)*192;
   return `<div class="strip"><svg viewBox="0 0 200 16" preserveAspectRatio="none" aria-hidden="true"><line x1="4" x2="196" y1="8" y2="8" stroke="var(--line)"/><line x1="${X(nowMs)}" x2="${X(nowMs)}" y1="1" y2="15" stroke="var(--fg)" stroke-dasharray="2 2" opacity=".6"/>${pts.map(q=>`<circle cx="${X(q.t)}" cy="8" r="3.2" fill="${q.done?'var(--blue)':'var(--panel)'}" stroke="var(--blue)" stroke-width="1.5"/>`).join('')}</svg></div>`;}
@@ -145,7 +146,7 @@ function rail(){ if(!W) return; Portal.freshness($('#fw'),W.built,'Work');
   const days=[...Array(14)].map((_,i)=>{const d=new Date(nowMs-(13-i)*864e5);return d.toISOString().slice(0,10)});
   const per=days.map(d=>W.merged.filter(m=>m.at.slice(0,10)===d).length);
   const S=W.samples, LR=carry(Work.loadRows(S).filter(r=>ms(r.t)>=nowMs-3600e3)), lastOf=k=>{for(let i=LR.length-1;i>=0;i--) if(LR[i][k]!=null) return LR[i][k]; return null}, lr={mac:lastOf('mac'),win:lastOf('win')}, la=avg2(lr);
-  $('#railg').innerHTML=g('good','Merged today',W.merged_today,'PRs',`${W.merged.length} in 14 days`,bars(per,'bar','bar today'),'work/#activity')
+  $('#railg').innerHTML=g('good','Merged today',...Work.mergedToday(W),`${W.merged.length} in 14 days`,bars(per,'bar','bar today'),'work/#activity')
     // owner, 2026-12-11: the host load chart replaces the Claude sessions tile (the full chart is on the Projects page)
     +g(la>100?'warn':'run','Host load',la??'—','% avg',`<span style="color:var(--s1)">Mac ${lr.mac??'—'}%</span> · <span style="color:var(--s2)">Windows ${lr.win??'—'}%</span> · last hour`,loadSpark(LR),'work/#runs');
   const dep=h=>{const d=W.last_deploy[h];return `<span class="light ${d?(+d.exit===0?'good':'bad'):''}" title="${d?esc(d.text):'no deploy recorded yet'}"><i></i><b>${h==='website'?'site':h}</b> ${d?Portal.ageText((nowMs-ms(d.at))/60000):'—'}</span>`};
@@ -163,12 +164,14 @@ function nextUp(W,nowMs){
   P.sort((a,b)=>a.t-b.t);
   const el=$('#nextup');
   if(!P.length){el.innerHTML='<span class="k">Next up</span><span class="s">No ETAs logged. A lane gets one with make note ETA=HH:MM.</span>';return}
-  const W2=440,H2=64, lo=Math.min(nowMs-30*60e3,P[0].t-15*60e3), hi=Math.max(nowMs+3*3600e3,P[P.length-1].t+30*60e3), X=t=>14+(t-lo)/(hi-lo)*(W2-28), ay=H2-18;
+  const W2=440, lo=Math.min(nowMs-30*60e3,P[0].t-15*60e3), hi=Math.max(nowMs+3*3600e3,P[P.length-1].t+30*60e3), X=t=>14+(t-lo)/(hi-lo)*(W2-28);
+  // each label takes the first level, 13 px apart, where it lies on no other; the chart grows with the levels
+  const used=[], L=P.map(q=>{const hm2=new Date(q.t).toTimeString().slice(0,5), lab=`${q.l.short||q.l.id} ${hm2}`, x=X(q.t), w=lab.length*6.4;
+    let lv=0; while(used.some(([a,b,l])=>l===lv&&!(x+w<a||x>b))) lv++; used.push([x,x+w,lv]); return {...q,x,lab,lv}});
+  const ay=Math.max(46,20+13*Math.max(...L.map(q=>q.lv+1))), H2=ay+18;
   let g=`<line x1="14" x2="${W2-14}" y1="${ay}" y2="${ay}" stroke="var(--mute)"/><line x1="${X(nowMs)}" x2="${X(nowMs)}" y1="6" y2="${ay+4}" stroke="var(--fg)" stroke-dasharray="3 3" opacity=".7"/><text x="${X(nowMs)+4}" y="${ay+13}" class="ax">now</text>`;
-  const used=[];
-  P.forEach(q=>{const x=X(q.t), late=q.t<nowMs, lab=`${q.l.short||q.l.id} ${String(new Date(q.t).getHours()).padStart(2,'0')}:${String(new Date(q.t).getMinutes()).padStart(2,'0')}`, w=lab.length*6.4;
-    let lv=0; while(used.some(([a,b,l])=>l===lv&&!(x+w<a||x>b))&&lv<2) lv++; used.push([x,x+w,lv]);
-    g+=`<g><title>${esc(q.p.title)} · ${esc(q.l.id)} · ${late?'overdue, ETA':'ETA'} ${esc(q.l.eta)} · ${esc(q.l.what||q.l.text||'')}</title><line x1="${x}" x2="${x}" y1="${ay-24+lv*10}" y2="${ay}" stroke="var(--line)"/><circle cx="${x}" cy="${ay}" r="5" fill="var(--panel2)" stroke="${late?'var(--warn)':'var(--blue)'}" stroke-width="2"/><text x="${x+3}" y="${ay-26+lv*10}" class="ax" style="fill:${late?'var(--warn)':'var(--fg)'}">${esc(lab)}</text></g>`});
+  L.forEach(({x,lab,lv,...q})=>{const late=q.t<nowMs, y=20+lv*13;
+    g+=`<g><title>${esc(q.p.title)} · ${esc(q.l.id)} · ${late?'overdue, ETA':'ETA'} ${esc(q.l.eta)} · ${esc(q.l.what||q.l.text||'')}</title><line x1="${x}" x2="${x}" y1="${y+2}" y2="${ay}" stroke="var(--line)"/><circle cx="${x}" cy="${ay}" r="5" fill="var(--panel2)" stroke="${late?'var(--warn)':'var(--blue)'}" stroke-width="2"/><text x="${x+3}" y="${y}" class="ax" style="fill:${late?'var(--warn)':'var(--fg)'}">${esc(lab)}</text></g>`});
   el.innerHTML=`<span class="k">Next up · ${P.length} planned${P.some(q=>q.t<nowMs)?` · ${P.filter(q=>q.t<nowMs).length} overdue`:''}</span><svg viewBox="0 0 ${W2} ${H2}" style="height:auto" role="img" aria-label="${P.length} planned lanes by ETA">${g}</svg>`;
   el.className='g wide '+(P.some(q=>q.t<nowMs)?'warn':'run');
 }

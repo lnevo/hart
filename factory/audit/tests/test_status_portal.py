@@ -415,6 +415,19 @@ class WorkTest(unittest.TestCase):
         self.assertNotIn("could not be shown", got["projs"])
         self.assertEqual([e for e in got["errs"] if e.startswith("The work data")], [])
 
+    @unittest.skipUnless(shutil.which("node"), "node not installed")
+    def test_every_page_counts_from_work_json(self):
+        js = (ROOT / "factory/status/site/work/projects.js").read_text()
+        p = {"status": "running", "lanes": [{"status": "merged"}], "timeline": [], "finished": 4, "total": 7}
+        got = subprocess.run(
+            ["node", "-e", "global.window={};global.Portal={ms:Date.parse};" + js
+             + f";const s=window.Work.runSummary({json.dumps(p)},'{at('10:41')}');"
+             "console.log(JSON.stringify([s.done,s.lanes,window.Work.mergedToday({merged_today:54,merged_today_lanes:32}),"
+             "window.Work.mergedToday({merged_today:1})]))"],
+            capture_output=True, text=True, check=True,
+        ).stdout  # fmt: skip
+        self.assertEqual(json.loads(got), [4, 7, ["32<small>lanes,</small> 54", "PRs"], ["1", "PR"]])
+
     def test_the_extracted_code_paths_hold_everything_the_build_imports(self):
         with tempfile.TemporaryDirectory() as d:
             copy = Path(d).resolve()

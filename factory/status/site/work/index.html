@@ -139,7 +139,7 @@ ul.decide pre.block{font-family:var(--f-mono);font-size:.8rem;white-space:pre-wr
 <script src="gantt.js"></script>
 <script>
 const {$,esc,short,hm,ms,when,dayLabel}=Portal;
-const {prLink,pill,dur,exitCls,runSummary,projectLink,contextGauge}=Work;
+const {prLink,pill,dur,exitCls,runSummary,mergedToday,projectLink,contextGauge}=Work;
 const SCHEMA=1;  // the work.json schema this page reads (factory/status/work.py)
 const REPO=Portal.REPO;
 const PROJECTS_SHOWN=5, RECENT_DAYS=3, FEED_SHOWN=10, MERGED_SHOWN=5, UPDATES_SHOWN=40;  // owner and site-reviewer, 2026-11-30
@@ -253,13 +253,13 @@ function tiles(D){
   const run=D.projects.filter(p=>p.status==='running'), lanes=run.flatMap(p=>p.lanes), blocked=lanes.filter(l=>l.status==='blocked');
   const s=D.samples[D.samples.length-1]||{}, deps=D.deploys, last=deps[0];
   const T=[
-    {k:'Running',v:run.length,u:'projects',sub:`${lanes.length} lanes${blocked.length?` · ${blocked.length} blocked: ${blocked.map(l=>esc(l.id)).join(', ')}`:''}`,cls:blocked.length?'warn':'',href:'#runs-lanes',to:'the lanes'},
+    {k:'Running',v:run.length,u:'projects',sub:`${run.reduce((n,p)=>n+(p.total??p.lanes.length),0)} lanes${blocked.length?` · ${blocked.length} blocked: ${blocked.map(l=>esc(l.id)).join(', ')}`:''}`,cls:blocked.length?'warn':'',href:'#runs-lanes',to:'the lanes'},
     {k:'Open PRs',v:D.open_prs.length,u:'',sub:D.open_prs.slice(0,3).map(p=>'#'+p.number).join(' · ')||'none',cls:'',href:'#activity-prs',to:'the pull requests'},
-    {k:'Merged today',v:D.merged_today,u:'PRs',sub:`${D.merged.length} in 14 days`,cls:''},
+    {k:'Merged today',vh:mergedToday(D)[0],u:mergedToday(D)[1],sub:`${D.merged.length} in 14 days`,cls:''},
     {k:'Last deploy',v:last?ago((ms(D.built)-ms(last.at))/60000):'—',u:last?'ago':'',sub:last?`${esc(last.host)} · ${+last.exit===0?'ok':'exit '+esc(last.exit)}`:'No deploys logged yet',cls:last?(+last.exit===0?'good':'bad'):'',href:'#activity-deploys',to:'the deploys'},
     {k:'Claude now',v:s.sessions??'—',u:'sessions',sub:`${s.subagents??'—'} subagents · Mac load ${s.mac_load1!=null?Math.round(100*s.mac_load1/s.mac_cpus)+'%':'—'}${ctxAvg(D)}`,cls:'',href:'#runs-hostload',to:'the host load'},
   ];
-  $('#tiles').innerHTML=T.map(t=>`<${t.href?`a href="${t.href}" title="Open ${t.to}"`:'div'} class="tile ${t.cls}${t.href?' link':''}"><span class="eyebrow">${t.k}</span><div class="v mono">${esc(t.v)}<small>${esc(t.u)}</small></div><span class="sub">${t.sub}</span></${t.href?'a':'div'}>`).join('');
+  $('#tiles').innerHTML=T.map(t=>`<${t.href?`a href="${t.href}" title="Open ${t.to}"`:'div'} class="tile ${t.cls}${t.href?' link':''}"><span class="eyebrow">${t.k}</span><div class="v mono">${t.vh??esc(t.v)}<small>${esc(t.u)}</small></div><span class="sub">${t.sub}</span></${t.href?'a':'div'}>`).join('');
 }
 function allRuns(){
   const built=S.work?.built||new Date().toISOString();
