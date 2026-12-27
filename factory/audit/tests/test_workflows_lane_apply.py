@@ -39,9 +39,6 @@ class ApplyLane(LaneCase):
         self.assertIn("make ready PR=7", apply["prompt"])
         self.assertIn("Apply the owner's decisions to data/x.csv.", apply["prompt"])
         self.assertIn("No verified finding remains: the brief is the whole job.", apply["prompt"])
-        self.assertIn("apply round: the brief and 0 finding(s)", apply["prompt"])
-        self.assertIn("review done, apply round next", out["calls"][0]["prompt"])
-        self.assertNotIn("apply round next", out["calls"][2]["prompt"])
         self.assertIn("applied the lane's brief", out["calls"][2]["prompt"])
         lane = out["result"][0]
         self.assertEqual((True, NEW, False), (lane["ready"], lane["head"], lane["unchanged"]))

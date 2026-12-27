@@ -145,7 +145,7 @@ class Sweep(Folders):
     def test_a_job_still_ahead_of_its_due_time_raises_no_alarm_and_a_late_one_does(self) -> None:
         ahead = (NOW + timedelta(hours=1)).isoformat()
         self.assertEqual([], self.alarms(self.lane_pr(ahead)))
-        named = {"pr": 0, "state": "running", "project": "rerail", "lane": "w10c-16"}
+        named: dict[str, Any] = {"pr": 0, "state": "running", "project": "rerail", "lane": "w10c-16"}
         self.assertEqual([], self.alarms(self.lane_pr(ahead, **named)), "a job with no PR yet, by its lane")
         self.assertEqual([7], self.alarms(self.lane_pr(ahead, pr=8)), "another PR's job")
         self.assertEqual([7], self.alarms(self.lane_pr(ahead, state="ended", ended=NOW.isoformat())))

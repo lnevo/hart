@@ -211,7 +211,8 @@ class Housekeeping(unittest.TestCase):
             for gone in ({"side_effect": MeasureError("HTTP 502")}, {"return_value": json.dumps([ended] * 1000)}):
                 with here, live, mock.patch.object(project, "run", **gone):
                     self.assertRaises(MeasureError, project.job_counts, ROOT, NOW)
-            with here, mock.patch.object(project.session_registry, "running_sessions", return_value=None):
+            unknown = mock.patch.object(project.session_registry, "running_sessions", return_value=None)
+            with here, unknown, mock.patch.object(project, "run", return_value="[]"):
                 self.assertRaises(MeasureError, project.job_counts, ROOT, NOW)
             (at / "ahead.json").write_text("{")
             with here, live, mock.patch.object(project, "run", return_value="[]"):

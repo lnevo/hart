@@ -39,8 +39,6 @@ class CheckOnly(LaneRun):
             with self.subTest(lane=lane):
                 out = self.run_lane({"review": EMPTY, "apply": pr(NEW), "fix": pr(NEW)}, lane)
                 self.assertEqual(["review"], self.labels(out))
-                self.assertIn("waits on check", out["calls"][0]["prompt"])
-                self.assertNotIn("apply round next", out["calls"][0]["prompt"])
                 got = out["result"][0]
                 self.assertEqual((True, True, True), (got["ready"], got["unchanged"], got["noChange"]))
                 self.assertTrue(got["left"].startswith("Reviewed, no change needed."))
@@ -59,7 +57,7 @@ class CheckOnly(LaneRun):
         out = self.run_lane({**found(), "fix": pr(NEW), "re-review": {"findings": [], "head": NEW}}, CHECK)
         self.assertEqual(["review", "verify", "fix"], self.labels(out))
         fix = out["calls"][2]["prompt"]
-        self.assertIn("fix round: 1 finding(s)", fix)
+        self.assertIn("then fix these verified findings, each with a test", fix)
         self.assertIn("given for context (it adds no work beyond these findings):\nReview the PR and fix", fix)
         self.assertNotIn("No verified finding remains", fix)
         got = out["result"][0]

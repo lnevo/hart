@@ -184,19 +184,19 @@ class RealRun(Recipes):
 
     def test_a_value_handed_over_in_the_environment_is_not_expanded_on_the_way(self) -> None:
         lane = f"$(shell touch {self.tmp}/m7)"
-        argv = self.run_make(f"TEXT={self.evil}", f"LANE={lane}", target="note")
+        argv = self.run_make(f"Q={self.evil}", f"PROJECT={lane}", target="decided")
         self.assert_nothing_ran()
-        self.assertEqual(argv[0][:3], ["factory/agent/lanes.py", "note", self.evil])
-        self.assertEqual(argv[0][argv[0].index("--lane") + 1], lane)
+        self.assertEqual(argv[0][:3], ["factory/agent/decisions_pick.py", "--project", lane])
+        self.assertEqual(argv[0][argv[0].index("--question") + 1], self.evil)
 
     def test_a_value_set_in_the_callers_environment_is_not_expanded_either(self) -> None:
         lane = f"$(shell touch {self.tmp}/m8)"
-        self.env = {**self.env, "TEXT": self.evil, "LANE": lane}
-        argv = self.run_make(target="note")
+        self.env = {**self.env, "Q": self.evil, "PROJECT": lane}
+        argv = self.run_make(target="decided")
         self.assert_nothing_ran()
         self.assertFalse((self.tmp / "m8").exists())
-        self.assertEqual(argv[0][:3], ["factory/agent/lanes.py", "note", self.evil])
-        self.assertEqual(argv[0][argv[0].index("--lane") + 1], lane)
+        self.assertEqual(argv[0][:3], ["factory/agent/decisions_pick.py", "--project", lane])
+        self.assertEqual(argv[0][argv[0].index("--question") + 1], self.evil)
 
     def test_land_checks_its_python_first_and_a_refusal_ends_it(self) -> None:
         check = ["factory/repo/repo_python.py", "check"]

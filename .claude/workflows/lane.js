@@ -445,7 +445,7 @@ const results = await pipeline(
       const where = known.length ? `branch ${[...new Set(known)].join(' / ')} is` : 'branch could not be read, so it is taken as'
       return { ...s, stop: `review only: PR #${s.r.pr}'s ${where} outside the Mac's fix route (make sync-main and make ready PR= take only ${FIX_ROUTE}* branches); ${s.real.length} verified finding(s) in open for the PR's own author`, open: s.real }
     }
-    const out = await fixed(s, await agent(fixPrompt(s.l, s.r, s.real, s.deep || apply, apply), {
+    const out = await fixed(s, await agent(fixPrompt(s.l, s.r, s.real, apply), {
       label: `${apply ? 'apply' : 'fix'} ${s.l.id}`, phase: 'Fix', agentType: s.l.agentType, isolation: 'worktree', schema: BUILD_SCHEMA,
     }))
     if (out.stop) return { ...s, stop: out.stop }
@@ -458,7 +458,7 @@ const results = await pipeline(
     if (!s.deep && !out.fromGithub && !apply) return { ...s, r: r2 }
     // The brief's work is unreviewed, so an apply round's second review is the high one, on any paths.
     const deep = s.deep || apply
-    const again = await agent(reviewPrompt(s.l, r2, deep, true) + ' This is a second review after fixes; report only important findings.' +
+    const again = await agent(reviewPrompt(s.l, r2, deep) + ' This is a second review after fixes; report only important findings.' +
       (apply ? checkApplied : '') + (out.fromGithub && s.real.length ? checkFixed(s.real) : ''), {
       label: `re-review ${s.l.id}`, phase: 'Review', schema: FINDINGS, effort: 'high',
     })
