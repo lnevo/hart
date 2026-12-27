@@ -84,7 +84,7 @@ def main() -> int:
     if orient is not None:
         context = orient_lines(*orient) + context
     context += report(swept, Path(project) / LOG)
-    context = owed_lines(project) + named + clock_line() + main_checkout_line(cwd) + context
+    context = inbox_lines(project) + named + clock_line() + main_checkout_line(cwd) + context
     context += memory_line(memory_folder(project))
     if context:
         print(
@@ -119,8 +119,8 @@ def load(name: str, path: Path) -> ModuleType:
     return mod
 
 
-def owed_lines(project: str) -> list[str]:
-    # why: factory-features L10 and L3: steps owed after a merge, and what waits on the owner
+def inbox_lines(project: str) -> list[str]:
+    # why: factory-features L3: what waits on the owner
     try:
         return load("hart_owed", agent_script(project, OWED_SCRIPT)).bulletin_lines()
     except (

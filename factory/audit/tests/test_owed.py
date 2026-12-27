@@ -1,4 +1,4 @@
-# why: factory-features L10 and L3, owed.py
+# why: factory-features L3, owed.py
 
 from __future__ import annotations
 
@@ -26,53 +26,11 @@ spec.loader.exec_module(owed)
 NOW = datetime(2026, 12, 19, 12, 0, tzinfo=UTC)
 
 
-class AfterMerge(unittest.TestCase):
-    def setUp(self):
-        self.dir = tempfile.TemporaryDirectory()
-        self.path = Path(self.dir.name) / "after-merge.jsonl"
-
-    def tearDown(self):
-        self.dir.cleanup()
-
-    def test_steps_from_body_inline_and_list(self):
-        body = "Brief: x\n\nAfter merge: deploy the site\n\nAfter merge:\n- re-upload the sheet\n- desk-state line\n\nOther"
-        self.assertEqual(owed.steps_from_body(body), ["deploy the site", "re-upload the sheet", "desk-state line"])
-        self.assertEqual(owed.steps_from_body("no steps here"), [])
-
-    def test_add_once_then_done(self):
-        self.assertEqual(owed.add(7, "deploy", NOW, self.path), "7-1")
-        self.assertIsNone(owed.add(7, "deploy", NOW, self.path))
-        self.assertEqual(owed.add(7, "re-upload", NOW, self.path), "7-2")
-        self.assertTrue(owed.done("7-1", NOW, self.path))
-        self.assertFalse(owed.done("9-9", NOW, self.path))
-        self.assertEqual([s["id"] for s in owed.open_steps(self.path)], ["7-2"])
-
-    def test_owed_lines_show_age_and_vanish_when_done(self):
-        owed.add(7, "deploy the site", NOW - timedelta(hours=3), self.path)
-        lines = owed.owed_lines(NOW, self.path)
-        self.assertEqual(lines[0], owed.HEAD)
-        self.assertEqual(lines[1], "  7-1 (PR #7, 3h): deploy the site")
-        owed.done("7-1", NOW, self.path)
-        self.assertEqual(owed.owed_lines(NOW, self.path), [])
-
-    def test_missing_or_bad_file_is_empty(self):
-        self.assertEqual(owed.owed_lines(NOW, self.path), [])
-        self.path.write_text("not json\n[1]\n")
-        self.assertEqual(owed.owed_lines(NOW, self.path), [])
-
-    def test_cap(self):
-        for n in range(owed.CAP + 3):
-            owed.add(1, f"step {n}", NOW, self.path)
-        lines = owed.owed_lines(NOW, self.path)
-        self.assertEqual(len(lines), owed.CAP + 2)
-        self.assertIn("3 more", lines[-1])
-
-
 class Inbox(unittest.TestCase):
     def test_a_waiting_question_prints_nothing_in_the_block_and_a_ticket_still_does(self):
         with tempfile.TemporaryDirectory() as tmp:
             env = {"HART_EVENTS_DIR": f"{tmp}/events", "HART_DECISIONS_FILE": f"{tmp}/decisions/answers.jsonl"}
-            with mock.patch.dict(os.environ, env), mock.patch.object(owed, "owed_lines", return_value=[]):
+            with mock.patch.dict(os.environ, env):
                 hartlib.root.use("factory/agent")
                 import decisions
                 import events
@@ -86,6 +44,14 @@ class Inbox(unittest.TestCase):
                 self.assertEqual(
                     owed.bulletin_lines(NOW), ["Owner tickets waiting (1):", "  ticket T9 (0m): Check the page"]
                 )
+
+    def test_a_ticket_list_that_cannot_be_read_never_breaks_the_start(self):
+        hartlib.root.use("factory/agent")
+        import decisions_side
+
+        for err in (OSError("gone"), ValueError("bad"), KeyError("id")):
+            with mock.patch.object(decisions_side, "open_tickets", side_effect=err):
+                self.assertEqual(owed.bulletin_lines(NOW), [])
 
     def test_empty(self):
         self.assertEqual(owed.inbox_lines([], NOW), [])
@@ -124,15 +90,6 @@ class Inbox(unittest.TestCase):
 
                 self.assertEqual(decisions_side.open_tickets(NOW), [rows[1]])
                 self.assertEqual(owed.inbox_lines(owed.owner_items(NOW), NOW)[1:], ["  ticket New (1h): New"])
-
-
-class NegativeSteps(unittest.TestCase):
-    def test_none_is_not_a_step(self):
-        for word in ("none.", "None", "n/a", "N/A.", "nothing", "-"):
-            self.assertEqual(owed.steps_from_body(f"After merge: {word}"), [], word)
-
-    def test_real_step_kept(self):
-        self.assertEqual(owed.steps_from_body("After merge: run deploy"), ["run deploy"])
 
 
 if __name__ == "__main__":
