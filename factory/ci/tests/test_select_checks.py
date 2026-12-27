@@ -55,6 +55,9 @@ class Selects(unittest.TestCase):
     def test_the_ops_trains_master_selects_test_check_locos(self) -> None:
         self.assertRuns("ops/hart-ops/data/trains.csv", (f"{GUARDS}/test_check_locos.py",))
 
+    def test_every_unit_extra_job_is_a_kind_and_a_test_file(self) -> None:
+        sc.unit_decls.check_tables()
+
     def test_each_reader_added_to_unit_extra_selects_its_test(self) -> None:
         for path, test in (
             ("www/css/ai.css", f"{GUARDS}/test_ai_css_print.py"),

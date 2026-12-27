@@ -228,8 +228,8 @@ node, twelve)}`, the node `build_device_map.py` places each main and upper mast 
 
 ### `hartlib.hand_tables`
 
-The input of `factory/audit/check_hand_tables.py` (owner, 2026-11-26: anything kept by hand goes in a CSV read
-through hartlib). `railroad_names(entities, root)`: `{name or id: "kind (master)"}`, every value of the key column and
+The railroad's names (owner, 2026-11-26: anything kept by hand goes in a CSV read through hartlib; no check holds
+this now). `railroad_names(entities, root)`: `{name or id: "kind (master)"}`, every value of the key column and
 the `NAME_COLUMNS` of each CSV master `factory/data/entities.csv` names (a cell's `;` items split, one- and two-character
 values and numbers under 100 left out), so a new master adds its names with no change here; `masters()` and
 `master_files()` say which files that reads. A master that cannot be read stops with `HandTablesError` (a
