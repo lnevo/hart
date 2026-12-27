@@ -1937,7 +1937,7 @@ function hartBoardRows(work, summary, net, now) {
             item: item + (who || (lane.id != null && String(lane.id) !== "" && project.lanes.length > 1 ? " · " + hartBoardItem(lane.id) : "")),
             dept: "SUPERINTEND",
             project: String(project.id || ""),
-            value: "STARTED " + hartClock(lane.started),
+            value: "STARTED " + hartEtaLabel(began, now).toUpperCase(),
             href: "/admin/super/#projects"
           });
           return;
