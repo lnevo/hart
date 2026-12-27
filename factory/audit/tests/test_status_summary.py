@@ -15,6 +15,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("factory/status", "factory/agent", "factory/audit/tests")
 import cards_read  # noqa: E402
 import job_lanes  # noqa: E402
+import lane_table  # noqa: E402
 import summary  # noqa: E402
 import work  # noqa: E402
 from host_case import new_york  # noqa: E402
@@ -439,14 +440,14 @@ LANES_PAGE = (
 
 class LaneWhatTest(NewYorkClock):
     def test_the_lanes_table_gives_each_lane_its_first_sentence_plain_and_cut_at_a_word(self):
-        got = work.lane_whats(LANES_PAGE)
+        got = lane_table.lane_whats(LANES_PAGE)
         self.assertEqual(set(got), {"P-L5", "P-L5b", "P-L16", "P-L23"})
         self.assertEqual(got["P-L5"], "One quality bar in CI.")
         self.assertEqual(got["P-L5b"], "Bug-candidate rules (ruff) on tools/")
         self.assertEqual(got["P-L23"], "Pipes | kept")
         self.assertTrue(got["P-L16"].startswith("Review where risk is: word") and got["P-L16"].endswith("word…"))
-        self.assertLessEqual(len(got["P-L16"]), work.WHAT_CHARS + 1)
-        self.assertEqual(work.lane_whats("# No table\n\n| Lane | Who |\n|--|--|\n| P-L1 | x |\n"), {})
+        self.assertLessEqual(len(got["P-L16"]), lane_table.WHAT_CHARS + 1)
+        self.assertEqual(lane_table.lane_whats("# No table\n\n| Lane | Who |\n|--|--|\n| P-L1 | x |\n"), {})
 
     def test_a_work_column_is_read_and_a_later_table_without_one_adds_nothing(self):
         page = (
@@ -454,13 +455,13 @@ class LaneWhatTest(NewYorkClock):
             "| Lane | PR | Change |\n|---|---|---|\n| S-L1 | #5 | not it |\n| S-L2 | #6 | not it either |\n\n"
             "| Lane | Agent | What |\n|---|---|---|\n| S-L3 | x | Third column. |\n| S-L1 | x | Second row. |\n"
         )
-        self.assertEqual(work.lane_whats(page), {"S-L1": "Scripted scoring.", "S-L3": "Third column."})
+        self.assertEqual(lane_table.lane_whats(page), {"S-L1": "Scripted scoring.", "S-L3": "Third column."})
 
     def test_a_column_named_work_and_files_is_read_but_not_other_work_columns(self):
         page = "| Lane | Work and files | Agent |\n|---|---|---|\n| W3 | Move the modules. Files: x. | y |\n"
-        self.assertEqual(work.lane_whats(page), {"W3": "Move the modules."})
-        self.assertEqual(work.lane_whats("| Lane | Workflow |\n|---|---|\n| W3 | lane.js |\n"), {})
-        self.assertEqual(work.lane_whats("| Lane | Work remaining |\n|---|---|\n| W3 | two PRs |\n"), {})
+        self.assertEqual(lane_table.lane_whats(page), {"W3": "Move the modules."})
+        self.assertEqual(lane_table.lane_whats("| Lane | Workflow |\n|---|---|\n| W3 | lane.js |\n"), {})
+        self.assertEqual(lane_table.lane_whats("| Lane | Work remaining |\n|---|---|\n| W3 | two PRs |\n"), {})
 
     def test_the_page_row_comes_before_the_title_of_the_job_and_a_lane_with_no_row_takes_the_title(self):
         jobs = [job(f"b{n}", lane, project="process-reset") for n, lane in enumerate(("P-L5", "P-L23b", "P-L99"))]
@@ -475,19 +476,19 @@ class LaneWhatTest(NewYorkClock):
         )
 
     def test_a_lane_part_takes_its_parents_row_unless_it_has_its_own(self):
-        whats = work.lane_whats(LANES_PAGE)
-        self.assertEqual(work.lane_what(whats, "P-L23b"), "Pipes | kept")
-        self.assertEqual(work.lane_what(whats, "P-L23b-docs"), "Pipes | kept")
-        self.assertEqual(work.lane_what(whats, "P-L5b"), "Bug-candidate rules (ruff) on tools/")
-        self.assertEqual((work.lane_what(whats, "P-L99"), work.lane_what(whats, "P-L99b")), ("", ""))
+        whats = lane_table.lane_whats(LANES_PAGE)
+        self.assertEqual(lane_table.lane_what(whats, "P-L23b"), "Pipes | kept")
+        self.assertEqual(lane_table.lane_what(whats, "P-L23b-docs"), "Pipes | kept")
+        self.assertEqual(lane_table.lane_what(whats, "P-L5b"), "Bug-candidate rules (ruff) on tools/")
+        self.assertEqual((lane_table.lane_what(whats, "P-L99"), lane_table.lane_what(whats, "P-L99b")), ("", ""))
 
     def test_the_first_sentence_keeps_a_whole_last_word_and_runs_past_e_g_and_i_e(self):
         self.assertEqual(
-            work.first_sentence("Use e.g. the foo, i.e. a bar. Then more."), "Use e.g. the foo, i.e. a bar."
+            lane_table.first_sentence("Use e.g. the foo, i.e. a bar. Then more."), "Use e.g. the foo, i.e. a bar."
         )
-        self.assertEqual(work.first_sentence("aaaa bbbb cccc", limit=9), "aaaa bbbb…")
-        self.assertEqual(work.first_sentence("aaaa bbbb cccc", limit=8), "aaaa…")
-        self.assertEqual(work.first_sentence("aaaa bbbb", limit=9), "aaaa bbbb")
+        self.assertEqual(lane_table.first_sentence("aaaa bbbb cccc", limit=9), "aaaa bbbb…")
+        self.assertEqual(lane_table.first_sentence("aaaa bbbb cccc", limit=8), "aaaa…")
+        self.assertEqual(lane_table.first_sentence("aaaa bbbb", limit=9), "aaaa bbbb")
 
     @unittest.skipUnless(shutil.which("node"), "node not installed")
     def test_the_page_shows_what_then_a_different_note_muted(self):

@@ -43,7 +43,7 @@ import work_model
 
 work_model.REPO = REPO
 ARCHIVED = work_model.ARCHIVED = "archive/history/wiki/projects/"
-from work_model import DAYS as DAYS, PROJECTS as PROJECTS, REF as REF, Lane as Lane, Project as Project, Run as Run
+from work_model import DAYS as DAYS, REF as REF, Lane as Lane, Project as Project
 import decisions
 import engineer
 import events
@@ -63,29 +63,9 @@ import unowned
 import up_next
 import waves
 import work_load
-from lane_table import (
-    STARTS_COLUMNS,
-    WHAT_CHARS as WHAT_CHARS,
-    first_sentence as first_sentence,
-    lane_cells,
-    lane_what as lane_what,
-    lane_whats as lane_whats,
-    plain as plain,
-)
-from work_github import (
-    NO_VERDICT as NO_VERDICT,
-    local,
-    main_ci,
-    portal_prs as pull_requests,
-    read_pages as read_pages,
-    wiki_pages,
-)
-from work_projects import (  # why: the old names other modules and tests import
-    ProjectBuilder as ProjectBuilder,
-    lands_stopped,
-    ms,
-    wiki_status as wiki_status,
-)
+from lane_table import STARTS_COLUMNS, lane_cells
+from work_github import local, main_ci, portal_prs as pull_requests, wiki_pages
+from work_projects import lands_stopped, ms, wiki_status as wiki_status
 
 SCHEMA = 1
 SAMPLE_HOURS = 24  # host load chart
