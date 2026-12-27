@@ -13,15 +13,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-sys.path[:0] = [
-    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
-][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-import hartlib.root  # noqa: E402
-
-hartlib.root.use("factory/audit/tests")
-
-from guards_case import GIT_ONLY_PATH, ROOT, git_repo, load, mock_env, run  # noqa: E402
-from test_guards_yardmaster import FIELD_PUBLISH  # noqa: E402
+from guards_case import GIT_ONLY_PATH, ROOT, git_repo, load, mock_env, run
+from test_guards_yardmaster import FIELD_PUBLISH
 
 MAIN_GUARD = ROOT / ".claude/hooks/main_guard.py"
 SUBAGENT_GUARD = ROOT / ".claude/hooks/subagent_guard.py"
