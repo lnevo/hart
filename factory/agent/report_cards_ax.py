@@ -6,8 +6,8 @@ import json
 import re
 import statistics
 from collections import Counter
-from collections.abc import Iterable, Mapping
-from contextlib import suppress
+from collections.abc import Iterable, Iterator, Mapping
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -28,6 +28,8 @@ STILL_RUNNING = timedelta(minutes=30)
 CONTEXT_FULL = 85
 OWN_STEPS = ("start", "commit", "merge", "push")  # why: a red check or test is the change's fault, not the tool's
 ODD = (ValueError, KeyError, TypeError, AttributeError)  # why: a record of another shape costs itself, not its source
+DROPPED_AT_MOST = 0.01
+STARTS = {"SessionStart:startup": "context_tokens_fresh_start", "SessionStart:clear": "context_tokens_after_clear"}
 MODEL = re.compile(r"claude-[a-z0-9.-]+")
 NEEDED = re.compile(rb'"type":"assistant"|"is_error":true|"hookEvent":"SessionStart"')
 SKILL = re.compile(
@@ -58,6 +60,25 @@ class Transcript:
     done: bool = False
     model: str = ""
     hook_ms: float = 0.0
+    source: str = ""
+
+
+@dataclass
+class Rows:
+    read: int = 0
+    dropped: int = 0
+
+    @contextmanager
+    def one(self) -> Iterator[None]:
+        self.read += 1
+        try:
+            yield
+        except ODD:
+            self.dropped += 1
+
+    def check(self) -> None:
+        if self.dropped > DROPPED_AT_MOST * self.read:
+            raise MeasureError(f"{self.dropped} of {self.read} rows have another shape")
 
 
 def error_text(block: Mapping[str, Any]) -> str:
@@ -97,24 +118,30 @@ def add_record(got: Transcript, rec: Mapping[str, Any], named: set[str], since: 
         return
     if rec.get("type") == "user" and isinstance(content, str):
         got.skills.update({f"{rec.get('uuid')} {name}": name for name in named})
+    result = rec.get("toolUseResult")
+    # why: output can quote the timeout line; a record of several results has no such field, so there the line decides
+    timed = not isinstance(result, dict) or bool(result.get("timedOutAfterMs"))
     for block in blocks:
         if block.get("type") == "tool_result":
             text = error_text(block)
-            if FIXABLE.match(text) if block.get("is_error") else TIMED_OUT.search(text):
+            if FIXABLE.match(text) if block.get("is_error") else timed and TIMED_OUT.search(text):
                 got.failed.add(block["tool_use_id"])
     hook = rec.get("attachment") or {}
     if hook.get("hookEvent") == "SessionStart":
         got.hook_ms += hook.get("durationMs") or 0
+        name = str(hook.get("hookName"))
+        if ":" in name:  # why: the added-context record of the same start names no source
+            got.source = got.source or name
 
 
-def read_transcript(path: Path, since: str) -> tuple[Transcript, set[str]]:
+def read_transcript(path: Path, since: str, rows: Rows) -> tuple[Transcript, set[str]]:
     got, skills = Transcript(), set()
     with path.open("rb") as lines:
         for line in lines:
             named = skills_in(line)
             skills |= named
             if named or NEEDED.search(line) or b"did not complete within its" in line:
-                with suppress(*ODD):
+                with rows.one():
                     add_record(got, json.loads(line), named, since)
     return got, skills
 
@@ -158,14 +185,13 @@ def helper_measures(
     return out
 
 
-def session_measures(sessions: Mapping[Path, Transcript], since: str, base: Path) -> Measures:
-    starts: dict[str, list[int]] = {"context_tokens_fresh_start": [], "context_tokens_after_clear": []}
-    for path, got in sessions.items():
-        if got.first_context and got.began >= since:
-            cleared = session_registry.cleared_from(path.stem, base)
-            starts["context_tokens_after_clear" if cleared else "context_tokens_fresh_start"].append(got.first_context)
-    out: Measures = {name: statistics.median(sizes) for name, sizes in starts.items() if sizes}
-    if hooks := [got.hook_ms / 1000 for got in sessions.values() if got.hook_ms and got.replies]:
+def session_measures(sessions: list[Transcript], since: str) -> Measures:
+    out: Measures = {}
+    for source, name in STARTS.items():
+        sizes = [t.first_context for t in sessions if t.source == source and t.first_context and t.began >= since]
+        if sizes:
+            out[name] = statistics.median(sizes)
+    if hooks := [t.hook_ms / 1000 for t in sessions if t.hook_ms and t.replies]:
         out["session_start_hook_seconds"] = statistics.median(hooks)
     return out
 
@@ -177,11 +203,12 @@ def transcript_measures(root: Path, now: datetime) -> Measures:
     for path in base.glob("*hart*/**/*.jsonl"):
         with suppress(OSError):  # why: Claude Code deletes old transcripts on its own
             ages[path] = now.timestamp() - path.stat().st_mtime
-    read, used = {}, set()
+    read, used, rows = {}, set(), Rows()
     for path in (p for p, age in ages.items() if age < WINDOW.total_seconds()):
         with suppress(OSError):
-            read[path], skills = read_transcript(path, since)
+            read[path], skills = read_transcript(path, since, rows)
             used |= skills
+    rows.check()
     calls = set().union(*(t.calls for t in read.values()))
     if not calls:
         raise MeasureError("no tool call in this computer's transcripts")
@@ -197,7 +224,7 @@ def transcript_measures(root: Path, now: datetime) -> Measures:
     own = {p.stem for p in root.glob(".claude/agents/*.md")}
     return {
         **helper_measures([p for p in read if p.parent.name == "subagents"], read, own, ages),
-        **session_measures({p: t for p, t in read.items() if p.parent.parent == base}, since, base),
+        **session_measures([t for p, t in read.items() if p.parent.parent == base], since),
         "fixable_failed_call_share": len(failed & calls) / len(calls),
         "skills_used_7_days": len(this_week),
         "skills_unused_30_days": len(unused),
@@ -211,16 +238,18 @@ def event_measures(now: datetime) -> Measures:
     start = now.astimezone() - WINDOW
     ready, agents = [], []
     peaks: dict[str, float] = {}
+    rows = Rows()
     for ev in events.read(start.date(), kinds=("ready", "context", "sample")):
-        with suppress(*ODD):
+        with rows.one():
             if when(ev["at"]) < start:
                 continue
             if ev["kind"] == "ready":
-                ready.append((ev.get("exit") == 0, ev.get("step")))
-            elif ev["kind"] == "context" and isinstance(ev.get("context"), int | float):
+                ready.append((ev["exit"] == 0, ev.get("step")))
+            elif ev["kind"] == "context":
                 peaks[ev["session"]] = max(peaks.get(ev["session"], 0), ev["context"])
-            elif isinstance(ev.get("subagents"), int):
-                agents.append(ev["subagents"])
+            else:
+                agents.append(int(ev["subagents"]))
+    rows.check()
     out: Measures = {}
     if ready:
         out["ready_own_steps_pass_share"] = sum(ok or step not in OWN_STEPS for ok, step in ready) / len(ready)
@@ -247,12 +276,14 @@ def guard_measures(root: Path, now: datetime) -> Measures:
     if not files:
         raise MeasureError("no guard log on this computer")
     rules: Counter[str] = Counter()
+    rows = Rows()
     for path in files:
         for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
-            with suppress(*ODD):
+            with rows.one():
                 row = json.loads(line)
                 if row["rule"] in ids and when(row["at"]) >= now - WINDOW:
                     rules[row["rule"]] += 1
+    rows.check()
     return {f"guard_rule_{rule}": n for rule, n in rules.most_common(3)}
 
 
