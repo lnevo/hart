@@ -574,6 +574,19 @@ def run_find(args: argparse.Namespace) -> None:
     print("\n".join(find_lines(word)) or f"no decision names {word!r}")
 
 
+def printed_file() -> Path:
+    return side_file("printed.txt")
+
+
+def record_printed(ids: list[str]) -> None:
+    place = printed_file()
+    place.parent.mkdir(parents=True, exist_ok=True)
+    with place.open("a+", encoding="utf-8") as fh:
+        fh.seek(0)
+        old = set(fh.read().split())
+        fh.write("".join(f"{d}\n" for d in ids if d not in old))
+
+
 def shown_file(session: str) -> Path:
     name = re.sub(r"[^\w.-]", "_", session)[:120].lstrip(".") or "unknown"
     return answers_file().parent / "shown" / name
@@ -677,7 +690,9 @@ def main(argv: list[str] | None = None) -> int:
         else:
             when = events.now()
             sync_pages(now=when)
-            print("\n".join(question_lines(recent_questions(when), ORIENT_HEAD)) or "no questions waiting")
+            items = recent_questions(when)
+            print("\n".join(question_lines(items, ORIENT_HEAD)) or "no questions waiting")
+            record_printed([q["id"] for q in items])
     except DecisionError as err:
         print(f"decisions: {err}", file=sys.stderr)
         return 2

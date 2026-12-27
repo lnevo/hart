@@ -207,10 +207,10 @@ def job_counts(repo: Path, now: datetime) -> Measures:
 
 def questions_unprompted(now: datetime) -> Measures:
     need_events()
-    place = decisions.shown_file("any").parent
-    if not place.is_dir():
-        raise MeasureError("no record of shown questions on this computer")
-    seen = {word for file in place.iterdir() for word in file.read_text(encoding="utf-8").split()}
+    place = decisions.printed_file()
+    if not place.is_file():
+        raise MeasureError("no record of printed questions on this computer")
+    seen = set(place.read_text(encoding="utf-8").split())
     # why: the event files are named by local date
     late = [q for q in decisions.recent_questions(now.astimezone()) if now - when(q["at"]) > UNPROMPTED_AFTER]
     return {"questions_unprompted": sum(q["id"] not in seen for q in late)}
