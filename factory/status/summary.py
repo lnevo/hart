@@ -145,7 +145,7 @@ def card_grades(scores: dict[str, Any] | None) -> list[Card]:
         now = head["value"]
         if now is None:
             mark = "no score yet" + (f", {head['mark']}" if head["mark"] else "")
-            blank = Card(id=cat["id"], title=cat["title"], letter="–", value=None, scale=scale, trend="first", before="",
+            blank = Card(id=cat["id"], title=cat["title"], letter="\u2013", value=None, scale=scale, trend="first", before="",
                          date=head["date"], mark=mark)  # fmt: skip
             out.append(blank)
             continue
