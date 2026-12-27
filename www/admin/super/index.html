@@ -706,7 +706,7 @@ function hartPaintUpNext() {
     const bits = [r.project, r.prio == null ? "no PRIO" : "PRIO " + r.prio, hartWho(laneOf(r)), hartStartText(r, st.now)].filter(Boolean);
     const span = document.createElement("span");
     span.append(link, hartEl("small", bits.join(" · ")));
-    row.append(span, hartEl("b", (t == null ? "no ETA" : hartEtaLabel(t, st.now)) + " · " + stateOf(r) + (late ? " · " + late : "")));
+    row.append(span, hartEl("b", [t == null ? "no ETA" : hartEtaLabel(t, st.now), stateOf(r), late].filter(Boolean).join(" · ")));
     rows.append(row);
   });
 }
