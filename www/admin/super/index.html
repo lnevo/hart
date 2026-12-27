@@ -420,7 +420,7 @@ window.HARTHqFrame.clock();
 <tr><td>11:51</td><td>Signal mast audit</td><td>Route replay paused for panel review</td></tr>
 <tr><td>08:30</td><td>Site index</td><td>Station index published</td></tr></tbody></table></div></section></div>
 <div hidden data-view data-parent="" id="sessions" class=spread>
-<section class="box full"><h2>Sample · Sessions · lead context</h2><p>Read within two hours. Hand off at 70%.</p><div class="scroll">
+<section class="box full"><h2>Sample · Sessions · lead context</h2><p>Read within two hours, cloud and Windows sessions within a day. Hand off at 70%.</p><div class="scroll">
 <table><thead>
 <tr><th>Session</th><th>Project</th><th>Context</th><th>Read ET</th></tr></thead><tbody>
 <tr><td>Conductor</td><td>Signal mast audit</td><td><div class=meter><i style="background:var(--ok);width:76%"></i></div>76% · Hand off</td><td>11:59</td></tr>
@@ -1359,7 +1359,7 @@ function hqPaintOffice(work, news) {
     typeof s.context === "number" ? s.context + "%" + (s.context > 70 ? " · Hand off" : "") : HQ_NR,
     hqWhen(s.at, now)
   ]);
-  hqFill("ss", "Sample · Sessions", "Sessions · lead context", [hqH("p", null, "Read within two hours. Hand off at 70%."), hqTable(["Session", "Project", "Context", "Read ET"], sessionRows)]);
+  hqFill("ss", "Sample · Sessions", "Sessions · lead context", [hqH("p", null, "Read within two hours, cloud and Windows sessions within a day. Hand off at 70%."), hqTable(["Session", "Project", "Context", "Read ET"], sessionRows)]);
   hqLanes = { projects: projects.filter(p => p.status === "running"), now };
   hqFill("lanes", "Sample · Lanes", "Lanes by project", [hqH("p", null, "Running projects · start to ETA or merge · dashed line is now · amber indicates a block."), hqLanesHost]);
   hqPaintLanes();
