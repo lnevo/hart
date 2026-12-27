@@ -10,6 +10,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from repo_template import load_module
+
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
@@ -19,7 +21,7 @@ hartlib.root.use("factory/ci")
 
 import changed_kind  # noqa: E402
 
-M = changed_kind._by_path("pipeline_manifest", "factory/pipeline/manifest.py")
+M = load_module("pipeline_manifest", changed_kind.ROOT / "factory/pipeline/manifest.py")
 REAL_PANELS = M.PANELS.read_text(encoding="utf-8")
 ANCHOR = (
     '[[step]]\nname = "panels"\ngroup = "static"\ncmd = ["bash", "jmri/build/schematic/build_panels.sh", "--check"]\n'

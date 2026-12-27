@@ -16,8 +16,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/audit/tests")
 
-from guards_case import ROOT, run  # noqa: E402
-from test_guards_rules import git_repo  # noqa: E402
+from guards_case import ROOT, git_repo, run  # noqa: E402
 
 SUBAGENT_GUARD = ROOT / ".claude/hooks/subagent_guard.py"
 MAIN_GUARD = ROOT / ".claude/hooks/main_guard.py"
@@ -37,8 +36,7 @@ CLEARS = (
 
 class SubagentsCannotClearTheirParent(unittest.TestCase):
     def setUp(self) -> None:
-        self.repo = git_repo(self)
-        subprocess.run(["git", "-C", self.repo, "checkout", "-q", "-b", "agent/claude/x"], check=True)
+        self.repo = git_repo(self, "agent/claude/x")
 
     def test_a_subagent_cannot_clear_the_session_whose_pid_it_carries(self) -> None:
         for command in CLEARS:

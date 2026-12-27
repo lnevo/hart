@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import contextlib
-import importlib.util
 import io
 import os
 import sys
@@ -11,16 +10,14 @@ import unittest
 import unittest.mock
 from pathlib import Path
 
-from repo_template import git_in as git, ship_repo
+from repo_template import git_in as git, load_module, ship_repo
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-_spec = importlib.util.spec_from_file_location("hart_ship_under_test", hartlib.root.REPO_ROOT / "factory/ship.py")
-SHIP = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(SHIP)
+SHIP = load_module("hart_ship_under_test", hartlib.root.REPO_ROOT / "factory/ship.py")
 
 HOME = str(Path.home())
 NAME_STUB = "def contains_private_name(text):\n    return 'SECRETWORD' in text\n"

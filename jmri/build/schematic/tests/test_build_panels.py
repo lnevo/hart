@@ -31,7 +31,7 @@ HERE = REPO / "jmri/build/schematic"
 SCRIPT = HERE / "build_panels.sh"
 WIKI = REPO / "wiki/pipelines/schematic-panels.md"
 hartlib.root.use("jmri/build/schematic")
-if "pipeline_manifest" not in sys.modules:  # the name changed_kind.py loads it by
+if "pipeline_manifest" not in sys.modules:  # one copy, however many test files load it
     _spec = importlib.util.spec_from_file_location("pipeline_manifest", REPO / "factory/pipeline/manifest.py")
     sys.modules["pipeline_manifest"] = importlib.util.module_from_spec(_spec)  # its dataclasses look it up there
     _spec.loader.exec_module(sys.modules["pipeline_manifest"])

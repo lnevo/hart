@@ -5,12 +5,13 @@ per-node remote slots (ruling 16): the reviewed staging heads' fill, numbering a
 from __future__ import annotations
 
 import contextlib
-import importlib.util
 import io
 import json
 import sys
 import unittest
 from pathlib import Path
+
+from repo_template import load_module
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -19,20 +20,10 @@ import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 PLAN = ROOT / "docs/wiring/lcos-staging-plan.json"
-
-
-def _load(name: str):
-    spec = importlib.util.spec_from_file_location(name, ROOT / f"docs/wiring/scripts/{name}.py")
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[name] = module  # its dataclasses look their module up while the module loads
-    spec.loader.exec_module(module)
-    return module
-
-
-STD = _load("lcos_standard")
-SLOTS = _load("lcos_remote_slots")
-SHEETS = _load("lcos_sheets_data")
+WIRING = ROOT / "docs/wiring/scripts"
+STD = load_module("lcos_standard", WIRING / "lcos_standard.py")
+SLOTS = load_module("lcos_remote_slots", WIRING / "lcos_remote_slots.py")
+SHEETS = load_module("lcos_sheets_data", WIRING / "lcos_sheets_data.py")
 SNAP = sys.modules["sml_snapshot"]
 SETUP = sys.modules["lcos_setup"]
 

@@ -1,11 +1,11 @@
-"""The railroad's names, as the data masters hold them: the input of factory/audit/check_hand_tables.py.
+"""The railroad's names, as the data masters hold them.
 
     from hartlib import hand_tables
     hand_tables.railroad_names()        # {name or id: "kind (master file)"} from every CSV master in entities.csv
 
 The owner's rule: anything kept by hand goes in a CSV read through hartlib. A table in code whose
 entries are the railroad's own names (blocks, switches, stations, industries, trains, locos, roads) is a copy of a
-master or a fact with no master.
+master or a fact with no master. No check holds this rule now.
 
 railroad_names reads factory/data/entities.csv and, for every kind whose master is a CSV, the master's key column and
 its NAME_COLUMNS. A new master in entities.csv adds its names with no change here.

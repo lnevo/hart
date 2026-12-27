@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import contextlib
-import importlib.util
 import io
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+
+from repo_template import load_module
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -16,10 +17,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
-spec = importlib.util.spec_from_file_location("check_ai_speak", ROOT / "factory/audit/check_ai_speak.py")
-cas = importlib.util.module_from_spec(spec)
-sys.modules["check_ai_speak"] = cas
-spec.loader.exec_module(cas)
+cas = load_module("check_ai_speak", ROOT / "factory/audit/check_ai_speak.py")
 
 
 class AiSpeakTest(unittest.TestCase):

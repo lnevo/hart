@@ -4,12 +4,13 @@ and that a rebuild gives the committed pages."""
 
 from __future__ import annotations
 
-import importlib.util
 import io
 import sys
 import unittest
 from unittest import mock
 from pathlib import Path
+
+from repo_template import load_module
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -18,13 +19,7 @@ import hartlib.root  # noqa: E402
 from hartlib.core.errors import FactsError  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
-SPEC = importlib.util.spec_from_file_location(
-    "build_lcos_node_pages", ROOT / "docs/wiring/scripts/build_lcos_node_pages.py"
-)
-assert SPEC is not None and SPEC.loader is not None
-NS = importlib.util.module_from_spec(SPEC)
-sys.modules[SPEC.name] = NS  # its dataclasses look their module up while the module loads
-SPEC.loader.exec_module(NS)
+NS = load_module("build_lcos_node_pages", ROOT / "docs/wiring/scripts/build_lcos_node_pages.py")
 
 LEGS = ("Track East Ext", "Track Scale")
 PLAN = """### C4 — Brick + Plane (radio 4, packed `4xx`)

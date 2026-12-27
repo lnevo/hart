@@ -63,7 +63,7 @@ jobs:
           GIT_HTTP_LOW_SPEED_TIME: 30
         with:
           fetch-depth: 2        # a pull request's merge commit and its first parent (the base): the changed paths
-      # the plugin before the verdict: changed_kind.py reads the unit-job declarations, which load it
+      # the plugin's files: the schematic cache key this job looks up hashes them (hashFiles, below)
       - run: 'git -c url.https://github.com/.insteadOf=git@github.com: submodule update --init external/model-railroad-skills'
       # A push of a merge: the passing pull_request run for the merged pull request's last commit, whose cache
       # artifacts the push run reads (schematic-warm). Only a pull request from this repository counts, never a fork's (the schematic entries are
