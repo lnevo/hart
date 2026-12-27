@@ -159,9 +159,7 @@ class SessionLine(unittest.TestCase):
         self.assertTrue(got.startswith("This session: fresh, no project ("), got)
 
     def setUp(self) -> None:
-        patch = mock.patch.dict(os.environ, {"HART_EVENTS_DIR": "off"})  # why: no test reads the real event log
-        patch.start()
-        self.addCleanup(patch.stop)
+        self.enterContext(mock.patch.dict(os.environ, {"HART_EVENTS_DIR": "off"}))  # why: no test reads the real log
 
     def takeovers(self, tmp: str, *evs: dict[str, Any]) -> Path:
         folder = Path(tmp) / "events"

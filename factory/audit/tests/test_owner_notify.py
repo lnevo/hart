@@ -146,17 +146,14 @@ class WorktreesKept(unittest.TestCase):
 
 class Check(unittest.TestCase):
     def setUp(self) -> None:
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.folder = Path(tmp.name)
+        self.folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
         for patch in (
             mock.patch.dict(os.environ, {"HART_EVENTS_DIR": str(self.folder)}),
             mock.patch.object(N, "SWEEP_REPORT", self.folder / "sweep.json"),
             mock.patch.object(N, "PORTAL_STAMP", self.folder / "last-build.json"),
             mock.patch.object(N, "PORTAL_SEEN", self.folder / "stale-seen.json"),
         ):
-            patch.start()
-            self.addCleanup(patch.stop)
+            self.enterContext(patch)
         kept = {
             "action": "kept",
             "path": "/r/.claude/worktrees/hk-x",
@@ -206,15 +203,14 @@ class Check(unittest.TestCase):
 
 class SessionLines(unittest.TestCase):
     def setUp(self) -> None:
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.folder = Path(tmp.name) / "events"
-        self.shown = Path(tmp.name) / "shown"
-        self.trees = Path(tmp.name) / "repo" / ".claude" / "worktrees"
+        tmp = self.enterContext(tempfile.TemporaryDirectory())
+        self.folder = Path(tmp) / "events"
+        self.shown = Path(tmp) / "shown"
+        self.trees = Path(tmp) / "repo" / ".claude" / "worktrees"
         self.trees.mkdir(parents=True)
         (self.trees / "x").mkdir()
         self.git = Recorder({"worktree list": done(self.porcelain(self.trees.parents[1]))})
-        self.where = N.Recheck(self.trees.parents[1], Path(tmp.name) / "last-build.json", self.git)
+        self.where = N.Recheck(self.trees.parents[1], Path(tmp) / "last-build.json", self.git)
 
     @staticmethod
     def porcelain(*paths: Path, branch: str = "") -> str:
@@ -422,9 +418,7 @@ class SessionLines(unittest.TestCase):
 
 class Edges(unittest.TestCase):
     def setUp(self) -> None:
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.dir = Path(tmp.name)
+        self.dir = Path(self.enterContext(tempfile.TemporaryDirectory()))
 
     def test_a_session_id_becomes_one_safe_file_name(self) -> None:
         self.assertEqual(N.shown_file("../a b/c", self.dir).parent, self.dir)
@@ -466,8 +460,7 @@ class Edges(unittest.TestCase):
             mock.patch.object(N, "SWEEP_REPORT", self.dir / "none.json"),
         )
         for p in patches:
-            p.start()
-            self.addCleanup(p.stop)
+            self.enterContext(p)
         self.assertEqual(N.check(False, NOW, Recorder({"run list": done("[]")})), ["owner alarms: none new"])
         lines = N.check(False, NOW + timedelta(minutes=30), Recorder({"run list": done("[]")}))
         self.assertTrue(any(ln.startswith("raised: portal-stale") for ln in lines), lines)

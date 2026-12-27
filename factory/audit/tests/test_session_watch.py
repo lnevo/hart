@@ -33,11 +33,10 @@ def write(path: Path, text: str) -> None:
 
 class Fixture(unittest.TestCase):
     def setUp(self) -> None:
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.base = Path(tmp.name) / "hart"
-        self.reg = Path(tmp.name) / "sessions"
-        self.pages = Path(tmp.name) / "repo"
+        tmp = self.enterContext(tempfile.TemporaryDirectory())
+        self.base = Path(tmp) / "hart"
+        self.reg = Path(tmp) / "sessions"
+        self.pages = Path(tmp) / "repo"
         self.base.mkdir()
 
     def statusline(self, sid: str, pct: int, at: datetime = NOW) -> None:
@@ -45,6 +44,10 @@ class Fixture(unittest.TestCase):
 
     def register(self, sid: str, name: str, pid: int = PID) -> None:
         write(self.reg / f"{pid}.json", json.dumps({"pid": pid, "sessionId": sid, "name": name}))
+
+    def live(self, name: str, pct: int, sid: str = SID) -> None:
+        self.statusline(sid, pct)
+        self.register(sid, name)
 
     def events(self, *rows: str) -> None:
         write(self.base / "session-events.log", "\n".join(rows) + "\n")
@@ -62,8 +65,7 @@ class Fixture(unittest.TestCase):
 
 class Sessions(Fixture):
     def test_name_and_desk_role_come_from_registry_and_desk_state(self) -> None:
-        self.statusline(SID, 55)
-        self.register(SID, "hart-3e")
+        self.live("hart-3e", 55)
         write(
             self.base / "desk-state.md",
             "# Desk state. Holder: Dispatcher (hart-3e, Sonnet). Superintendent: hart-93 (Opus).",
@@ -84,8 +86,7 @@ class Sessions(Fixture):
             ("lees-mac-mini-4", "other", "lees-mac-mini-4"),
         ):
             with self.subTest(name=name):
-                self.statusline(SID, 55)
-                self.register(SID, name)
+                self.live(name, 55)
                 (s,) = self.sessions()
                 self.assertEqual((s.role, s.key), (role, key))
 
@@ -94,8 +95,7 @@ class Sessions(Fixture):
         self.assertEqual(sw.desk_holders(self.base), {"front-desk": "desk", "boss": "superintendent"})
 
     def test_session_named_hq_lead_at_55_delivers(self) -> None:
-        self.statusline(SID, 55)
-        self.register(SID, "HQ lead")
+        self.live("HQ lead", 55)
         c = self.ctx()
         log = sw.deliver(sw.context_checks(c), c, False)
         self.assertTrue(log)
@@ -103,15 +103,13 @@ class Sessions(Fixture):
         self.assertTrue(inbox.unread("desk", self.base))
 
     def test_lead_role_from_project_page(self) -> None:
-        self.statusline(SID, 10)
-        self.register(SID, "hart-5e")
+        self.live("hart-5e", 10)
         write(self.pages / "wiki/projects/x.md", "Status: active\nLead: hart-5e, since 12-17\n")
         (s,) = self.sessions()
         self.assertEqual((s.role, s.key), ("lead", "hart-5e"))
 
     def test_ended_session_is_skipped(self) -> None:
-        self.statusline(SID, 70)
-        self.register(SID, "hart-5e")
+        self.live("hart-5e", 70)
         self.events(f"{NOW.isoformat()}\taaaaaaaa\thart-5e\tnew", f"{NOW.isoformat()}\taaaaaaaa\t-\tended\tother\t-")
         self.assertEqual(self.sessions(), [])
 
@@ -133,13 +131,11 @@ class Sessions(Fixture):
 
 class ContextAlerts(Fixture):
     def test_below_fifty_nothing(self) -> None:
-        self.statusline(SID, 49)
-        self.register(SID, "hart-5e")
+        self.live("hart-5e", 49)
         self.assertEqual(sw.context_checks(self.ctx()), [])
 
     def test_fifty_alerts_session_and_cover_then_throttles_in_band(self) -> None:
-        self.statusline(SID, 52)
-        self.register(SID, "hart-5e")
+        self.live("hart-5e", 52)
         write(self.pages / "wiki/projects/x.md", "Status: active\nLead: hart-5e, since 12-17\n")
         c = self.ctx()
         first = sw.context_checks(c)
@@ -150,8 +146,7 @@ class ContextAlerts(Fixture):
         self.assertEqual(sw.context_checks(c), [])
 
     def test_seventy_is_firmer_and_new_band_alerts_again(self) -> None:
-        self.statusline(SID, 62)
-        self.register(SID, "hart-5e")
+        self.live("hart-5e", 62)
         c = self.ctx()
         (a, *_) = sw.context_checks(c)
         self.assertIn("Name your hand-off point", a.text)
@@ -163,8 +158,7 @@ class ContextAlerts(Fixture):
         self.assertNotIn("clear-ready", a.text)
 
     def test_drop_below_band_resets_throttle(self) -> None:
-        self.statusline(SID, 52)
-        self.register(SID, "hart-5e")
+        self.live("hart-5e", 52)
         c = self.ctx()
         sw.context_checks(c)
         self.statusline(SID, 5)
@@ -175,8 +169,7 @@ class ContextAlerts(Fixture):
         self.assertTrue(sw.context_checks(c))
 
     def test_desk_session_is_covered_by_superintendent(self) -> None:
-        self.statusline(SID, 55)
-        self.register(SID, "hart-3e")
+        self.live("hart-3e", 55)
         write(self.base / "desk-state.md", "Holder: Dispatcher (hart-3e, Sonnet).")
         self.assertEqual([a.to for a in sw.context_checks(self.ctx())], ["desk", "superintendent"])
 
@@ -187,8 +180,7 @@ class Housekeeping(Fixture):
         write(f, "x")
         old = (NOW - timedelta(minutes=90)).timestamp()
         os.utime(f, (old, old))
-        self.statusline(SID, 10)
-        self.register(SID, "hart-5e")
+        self.live("hart-5e", 10)
         write(self.pages / "wiki/projects/x.md", "Status: active\nLead: hart-5e, since 12-17\n")
         (a,) = sw.desk_checks(self.ctx())
         self.assertEqual(a.to, "desk")
@@ -225,8 +217,7 @@ class Delivery(Fixture):
         self.assertEqual(len(inbox.lines_of("desk", self.base)), 1)
 
     def test_type_fallback_skips_a_role_with_a_waiter_and_types_otherwise(self) -> None:
-        self.statusline(SID, 10)
-        self.register(SID, "hart-3e")
+        self.live("hart-3e", 10)
         write(self.base / "desk-state.md", "Holder: Dispatcher (hart-3e, x).")
         c = self.ctx()
         w = clear_session.World()
@@ -250,8 +241,7 @@ class Delivery(Fixture):
         self.assertEqual(len(log), 1)
 
     def test_type_fallback_respects_nonempty_input(self) -> None:
-        self.statusline(SID, 10)
-        self.register(SID, "hart-3e")
+        self.live("hart-3e", 10)
         write(self.base / "desk-state.md", "Holder: Dispatcher (hart-3e, x).")
         c = self.ctx()
         with (

@@ -33,6 +33,7 @@ import claude_busy  # noqa: E402
 import triage  # noqa: E402
 import triage_gate as gate  # noqa: E402
 from capacity import Clock  # noqa: E402
+from fake_clock import FakeClock  # noqa: E402
 
 SHA = "0123456789abcdef0123456789abcdef01234567"
 HEAD = triage.Head(branch="agent/claude/topic", sha=SHA)
@@ -81,9 +82,8 @@ def finding(summary: str, file: str = "tools/x.py", line: int = 3) -> triage.Fin
 
 class StubPath(unittest.TestCase):
     def setUp(self) -> None:
-        self.tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.tmp.cleanup)
-        bin_dir = Path(self.tmp.name, "bin")
+        self.tmp = self.enterContext(tempfile.TemporaryDirectory())
+        bin_dir = Path(self.tmp, "bin")
         bin_dir.mkdir()
         for name, body in (("claude", STUB_CLAUDE), ("gh", STUB_GH), ("git", STUB_GIT)):
             path = bin_dir / name
@@ -129,7 +129,7 @@ class Verdicts(StubPath):
         self.assertIn("timed out after 1 s", result.reason)
 
     def test_the_verifier_runs_in_the_tree(self) -> None:
-        tree = Path(self.tmp.name, "tree")
+        tree = Path(self.tmp, "tree")
         tree.mkdir()
         result = triage.verify(finding("STUB-CWD"), HEAD, timeout=20, tree=tree)
         self.assertEqual(Path(result.text.split("cwd ", 1)[1]).resolve(), tree.resolve())
@@ -225,15 +225,8 @@ class Concurrency(unittest.TestCase):
         self.assertIn("10 Claude processes running, cap 10; finding 1 (tools/x.py:3) waits", out.getvalue())
 
     def test_a_wait_past_the_deadline_is_not_verified(self) -> None:
-        clock, slept = [0.0], list[float]()
-
-        def sleep(s: float) -> None:
-            slept.append(s)
-            clock[0] += s
-
-        cap = gate.SessionCap(
-            10, count=lambda: 12, clock=Clock(sleep, lambda: clock[0]), waits=gate.CapWaits(15, 0, 60)
-        )
+        fake = FakeClock()
+        cap = gate.SessionCap(10, count=lambda: 12, clock=Clock(fake.sleep, fake.now), waits=gate.CapWaits(15, 0, 60))
         ran: list[triage.Finding] = []
 
         def verify(f: triage.Finding) -> triage.Result:
@@ -252,7 +245,7 @@ class Concurrency(unittest.TestCase):
             ],
         )
         # why: one deadline for the run; the second finding no longer waits its own 60 s (Q8: 40 min, nothing verified)
-        self.assertEqual(slept, [15] * 4)
+        self.assertEqual(fake.slept, [15] * 4)
 
     def queued_run(
         self,
@@ -262,7 +255,7 @@ class Concurrency(unittest.TestCase):
         poll: float = 15,
         budget: float = 60,
     ) -> tuple[list[triage.Result], list[float], list[str], int]:
-        clock, slept, ran = [0.0], list[float](), list[str]()
+        fake, ran = FakeClock(), list[str]()
         busy = iter(counts)
         with tempfile.TemporaryDirectory() as tmp:
             lock = Path(tmp) / "start.lock"
@@ -271,9 +264,8 @@ class Concurrency(unittest.TestCase):
                 fcntl.flock(other, fcntl.LOCK_EX)
 
             def sleep(s: float) -> None:
-                slept.append(s)
-                clock[0] += s
-                if queue is not None and clock[0] >= queue:
+                fake.sleep(s)
+                if queue is not None and fake.t >= queue:
                     fcntl.flock(other, fcntl.LOCK_UN)
 
             def verify(f: triage.Finding) -> triage.Result:
@@ -283,7 +275,7 @@ class Concurrency(unittest.TestCase):
             cap = gate.SessionCap(
                 10,
                 count=lambda: next(busy),
-                clock=Clock(sleep, lambda: clock[0]),
+                clock=Clock(sleep, fake.now),
                 waits=gate.CapWaits(poll, 0, budget),
                 shared=lock,
             )
@@ -292,7 +284,7 @@ class Concurrency(unittest.TestCase):
                     results = triage.run_all([finding(n) for n in names], verify, 1, cap)
             other.close()
         shared = sum(1 for c in spy.call_args_list if c.args[0] is not None)
-        return results, slept, ran, shared
+        return results, fake.slept, ran, shared
 
     def test_time_queued_behind_another_run_counts_against_the_wait(self) -> None:
         results, slept, ran, _ = self.queued_run(40, [12, 12])
@@ -335,25 +327,20 @@ class Concurrency(unittest.TestCase):
         self.assertTrue(results[2].reason.startswith("waited 0 s"), results[2].reason)
 
     def test_time_spent_verifying_does_not_count_against_the_wait(self) -> None:
-        clock, slept = [0.0], list[float]()
+        fake = FakeClock()
         busy = iter([0, 12, 12, 0])
-
-        def sleep(s: float) -> None:
-            slept.append(s)
-            clock[0] += s
-
         cap = gate.SessionCap(
-            10, count=lambda: next(busy), clock=Clock(sleep, lambda: clock[0]), waits=gate.CapWaits(15, 0, 60)
+            10, count=lambda: next(busy), clock=Clock(fake.sleep, fake.now), waits=gate.CapWaits(15, 0, 60)
         )
 
         def verify(f: triage.Finding) -> triage.Result:
-            clock[0] += 1800
+            fake.t += 1800
             return triage.Result(f, "WRONG")
 
         with contextlib.redirect_stdout(io.StringIO()):
             results = triage.run_all([finding("a"), finding("b")], verify, jobs=1, cap=cap)
         self.assertEqual([r.verdict for r in results], ["WRONG", "WRONG"])
-        self.assertEqual(slept, [15, 15])
+        self.assertEqual(fake.slept, [15, 15])
 
     def test_a_start_waits_while_capacity_has_no_room(self) -> None:
         rooms = iter([False, False, True])
@@ -385,12 +372,7 @@ class Concurrency(unittest.TestCase):
                 self.assertEqual(triage.running_claude(), 3)  # an unknown pid leaves all three in
 
     def test_an_unreadable_process_list_counts_as_at_the_cap(self) -> None:
-        slept, ran, out = list[float](), list[str](), io.StringIO()
-        clock = [0.0]
-
-        def sleep(s: float) -> None:
-            slept.append(s)
-            clock[0] += s
+        fake, ran, out = FakeClock(), list[str](), io.StringIO()
 
         def verify(f: triage.Finding) -> triage.Result:
             ran.append(f.summary)
@@ -399,11 +381,11 @@ class Concurrency(unittest.TestCase):
         for got in (None, "", "junk line"):
             self.assertIsNone(self.count_of(got), got)
         cap = gate.SessionCap(
-            10, count=lambda: self.count_of(None), clock=Clock(sleep, lambda: clock[0]), waits=gate.CapWaits(15, 0, 30)
+            10, count=lambda: self.count_of(None), clock=Clock(fake.sleep, fake.now), waits=gate.CapWaits(15, 0, 30)
         )
         with contextlib.redirect_stdout(out):
             results = triage.run_all([finding("a")], verify, jobs=1, cap=cap)
-        self.assertEqual((ran, slept, results[0].verdict), ([], [15, 15], triage.NOT_VERIFIED))
+        self.assertEqual((ran, fake.slept, results[0].verdict), ([], [15, 15], triage.NOT_VERIFIED))
         self.assertIn("the process list cannot be read, cap 10; finding 1 (tools/x.py:3) waits", out.getvalue())
 
     def count_of(self, ps: str | None) -> int | None:
@@ -453,9 +435,8 @@ class Tree(unittest.TestCase):
     def setUp(self) -> None:
         if not shutil.which("git"):
             self.skipTest("no git")
-        self.tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.tmp.cleanup)
-        self.repo = Path(self.tmp.name, "repo")
+        self.tmp = self.enterContext(tempfile.TemporaryDirectory())
+        self.repo = Path(self.tmp, "repo")
         self.repo.mkdir()
         env = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
         for argv in (
@@ -526,7 +507,7 @@ class Tree(unittest.TestCase):
         self.assertEqual(len(self.worktrees().strip().splitlines()), 1)
 
     def test_the_record_of_another_missing_worktree_stays(self) -> None:
-        other = Path(self.tmp.name, "offline")
+        other = Path(self.tmp, "offline")
         subprocess.run(["git", "worktree", "add", "-q", "--detach", str(other)], cwd=self.repo, check=True)
         other.rename(other.with_name("away"))
         with self.assertRaises(triage.TriageError), self.tree("f" * 40):
@@ -542,7 +523,7 @@ class Tree(unittest.TestCase):
         self.assertEqual(triage.run_process(["sleep", "30"], timeout=20).code, -signal.SIGKILL)
 
     def test_fetch_refuses_a_sha_that_is_not_here(self) -> None:
-        bare = Path(self.tmp.name, "origin.git")
+        bare = Path(self.tmp, "origin.git")
         subprocess.run(["git", "clone", "-q", "--bare", str(self.repo), str(bare)], check=True, capture_output=True)
         subprocess.run(["git", "remote", "add", "origin", str(bare)], cwd=self.repo, check=True)
         branch = subprocess.run(
@@ -580,9 +561,9 @@ class Makefile(unittest.TestCase):
 class WholeRun(StubPath):
     def test_main_writes_one_json_per_finding_the_summary_and_the_brief(self) -> None:
         os.environ["HART_SESSION_CAP"] = "100000"
-        log = Path(self.tmp.name, "git.log")
+        log = Path(self.tmp, "git.log")
         os.environ["STUB_GIT_LOG"] = str(log)
-        findings = Path(self.tmp.name, "findings.json")
+        findings = Path(self.tmp, "findings.json")
         findings.write_text(
             json.dumps(
                 [
@@ -598,7 +579,7 @@ class WholeRun(StubPath):
                 ]
             )
         )
-        out_dir = Path(self.tmp.name, "out")
+        out_dir = Path(self.tmp, "out")
         printed = io.StringIO()
         with contextlib.redirect_stdout(printed):
             code = triage.main(["12", "--findings", str(findings), "--out", str(out_dir), "--timeout", "20"])
@@ -618,7 +599,7 @@ class WholeRun(StubPath):
         self.assertTrue(tree.name == "tree" and not tree.parent.exists())  # made, then removed
 
     def test_a_stopped_run_ends_at_once_with_no_worktree_and_no_verifier(self) -> None:
-        log, pid, findings = (Path(self.tmp.name, name) for name in ("git.log", "pid", "findings.json"))
+        log, pid, findings = (Path(self.tmp, name) for name in ("git.log", "pid", "findings.json"))
         findings.write_text(json.dumps([{"file": "a.py", "summary": f"STUB-SLEEP {n}"} for n in range(3)]))
         env = {**os.environ, "HART_SESSION_CAP": "100000", "STUB_GIT_LOG": str(log), "STUB_PID": str(pid)}
         argv = [sys.executable, triage.__file__, "12", "--findings", str(findings), "--jobs", "1"]
@@ -638,14 +619,14 @@ class WholeRun(StubPath):
 
     def test_a_head_that_is_not_here_is_a_bad_call(self) -> None:
         os.environ["STUB_GIT_NO_SHA"] = "1"
-        findings = Path(self.tmp.name, "findings.json")
+        findings = Path(self.tmp, "findings.json")
         findings.write_text(json.dumps([{"file": "a.py", "summary": "STUB-CONFIRM"}]))
         with contextlib.redirect_stderr(io.StringIO()) as err:
             self.assertEqual(triage.main(["12", "--findings", str(findings)]), 2)
         self.assertIn(f"the PR's head {SHA} is not a commit here", err.getvalue())
 
     def test_bad_findings_file_is_a_bad_call(self) -> None:
-        findings = Path(self.tmp.name, "findings.json")
+        findings = Path(self.tmp, "findings.json")
         findings.write_text(json.dumps({"file": "a.py"}))
         with contextlib.redirect_stderr(io.StringIO()) as err:
             self.assertEqual(triage.main(["12", "--findings", str(findings)]), 2)
