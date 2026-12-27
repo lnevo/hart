@@ -69,6 +69,7 @@
         if (instant == null || now - instant <= grace) return;
         var laneKey = lane.id != null && String(lane.id) !== "" ? String(lane.id) : "lane" + index;
         var many = project.lanes.length > 1 && lane.id != null && String(lane.id) !== "";
+        var who = typeof lane.who === "string" && lane.who ? upper(lane.who) : "";
         rows.push({
           id: "late-" + String(project.id || item) + "-" + laneKey,
           type: "late",
@@ -77,10 +78,10 @@
           priority: 1,
           severity: "alert",
           overdue: true,
-          item: item + (many ? " · " + upper(lane.id) : ""),
+          item: item + ((many || who) && lane.id != null && String(lane.id) !== "" ? " · " + upper(lane.id) : "") + (who ? " · " + who : ""),
           dept: "SUPERINTEND",
           project: String(project.id || ""),
-          value: span("LATE", now - instant),
+          value: "LATE BY " + Math.max(1, Math.round((now - instant) / MIN)) + " MIN",
           href: base + "/admin/super/#projects"
         });
       });

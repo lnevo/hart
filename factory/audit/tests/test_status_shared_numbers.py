@@ -19,6 +19,7 @@ ROOT = hartlib.root.REPO_ROOT
 HOME = ROOT / "factory/status/site/index.html"
 WORK = ROOT / "factory/status/site/work/index.html"
 SUPER = ROOT / "www/admin/super/index.html"
+WIRE = ROOT / "www/admin/admin-wire.js"
 
 
 def fn(page: Path, name: str) -> str:
@@ -104,7 +105,8 @@ class NextUp(unittest.TestCase):
 class SuperEtas(unittest.TestCase):
     def run_js(self, body: str) -> Any:
         names = ("hartLaneInstant", "hartEtaLabel", "hartOverdue", "hartOverdueCount", "hartSoonest")
-        return node("".join(fn(SUPER, n) + "\n" for n in names) + f"const now=Date.parse('{NOW}');" + body)
+        code = "".join(fn(SUPER if n.startswith(("hartOverdue", "hartSoonest")) else WIRE, n) + "\n" for n in names)
+        return node(code + f"const now=Date.parse('{NOW}');" + body)
 
     def soonest(self, *lanes: dict[str, Any]) -> Any:
         return self.run_js(f"console.log(JSON.stringify(hartSoonest({json.dumps({'lanes': list(lanes)})},now)))")
@@ -149,10 +151,25 @@ let cells=[];const hqTable=(h,r)=>{cells=r;return el('table')},hqLanesTable=el('
             stubs
             + f"const hartNextState={{running:[{json.dumps(project)}],now,built:'',work:{{up_next:{json.dumps(rows)}}}}};"
             + "const hqLanes={projects:hartNextState.running,now};"
-            + "".join(fn(SUPER, n) + "\n" for n in ("hartPaintUpNext", "hartNextRow", "hartActiveRow", "hqPaintLanes"))
+            + "".join(
+                fn(WIRE, n) + "\n"
+                for n in (
+                    "hartLateText",
+                    "hartStartText",
+                    "hartRowLane",
+                    "hartText",
+                    "hartState",
+                    "hartWho",
+                    "hartRowState",
+                )
+            )
+            + "".join(
+                fn(SUPER, n) + "\n"
+                for n in ("hartProjectDue", "hartPaintUpNext", "hartNextRow", "hartActiveRow", "hqPaintLanes")
+            )
             + "hartPaintUpNext();hqPaintLanes();"
             + "console.log(JSON.stringify({up:all(boxes['upnext-rows']),next:all(hartNextRow(hartNextState.running[0],now,'')),"
-            + "active:all(hartActiveRow(hartNextState.running[0],now,'')),lanes:cells.map(c=>c[6])}))"
+            + "active:all(hartActiveRow(hartNextState.running[0],now,'')),lanes:cells.map(c=>c[7])}))"
         )
         self.assertIn("28 Dec 09:00 · running", got["up"])
         self.assertIn("no ETA · running", got["up"])
@@ -190,13 +207,14 @@ class SuperNumbers(unittest.TestCase):
         self.assertEqual(self.office(open_prs=[])["prs"], "0 open PRs")
 
     def test_the_next_up_heading_names_next_eta(self) -> None:
-        names = ("hartLaneInstant", "hartEtaLabel", "hartPaintSuperWork")
+        names = ("hartPaintSuperWork",)
         got = node(
             "const boxes={},el={append(){},replaceChildren(){},firstChild:{append(){}}},"
             "document={getElementById:i=>boxes[i]=boxes[i]||{...el},createElement:()=>el};"
             "let hartNextState;const hartEl=()=>el,hartSet=()=>{},hartRunning=()=>[],hartEmpty=()=>el,"
             "hartMergedToday=String,hartNword=(n,a)=>n+' '+a,hartLaneTotal=()=>0,hartHandoffs=()=>0,"
             "hartPaintNext=()=>{},hartPaintUpNext=()=>{},hartOverdueCount=()=>0;"
+            + "".join(fn(WIRE, n) + "\n" for n in ("hartLaneInstant", "hartEtaLabel"))
             + "".join(fn(SUPER, n) + "\n" for n in names)
             + f"hartPaintSuperWork({{ok:true,data:{{}}}},{{ok:true,data:{{next_eta:'{TOMORROW}'}}}},Date.parse('{NOW}'));"
             + "console.log(JSON.stringify(boxes['next-heading'].textContent))"

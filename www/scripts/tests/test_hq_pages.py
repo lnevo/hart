@@ -106,7 +106,7 @@ class HeadquartersPages(unittest.TestCase):
         )
         self.assertIn('mount(hqLanesHost, "super-lanes"', text, "the lanes bar has its own saved choice")
         filters = (WWW / "admin/filters.js").read_text(encoding="utf-8")
-        self.assertIn('key === "super-lanes" ? "project"', filters, "lanes default to grouped by project")
+        self.assertIn('key === "gm" ? "eta" : "project"', filters, "lanes default to grouped by project")
         self.assertIn("hqLaneBar(l, now)", text, "each live lane row gets a bar")
         self.assertIn('class: "trackway"', text)
 
