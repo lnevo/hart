@@ -308,7 +308,8 @@ def private_clone(tmp: Path) -> tuple[Path, dict[str, str]]:
     has no submodule checkout). A test that writes into the tree it stages from uses one, never the live checkout."""
     repo = tmp / "repo"
     subprocess.run(["git", "clone", "-q", "--shared", str(ROOT), str(repo)], check=True, capture_output=True)
-    shutil.copytree(ROOT / "tools/hosts", repo / "tools/hosts", dirs_exist_ok=True)
+    skip = shutil.ignore_patterns("__pycache__")
+    shutil.copytree(ROOT / "tools/hosts", repo / "tools/hosts", ignore=skip, dirs_exist_ok=True)
     for name in ("load_env.sh", "defaults.env", "repo_python.sh"):
         shutil.copy2(ROOT / "tools/env" / name, repo / "tools/env" / name)
     # the DecoderPro roster master the stage packs (stage.sh), as this checkout has it
