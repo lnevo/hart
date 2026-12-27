@@ -3,7 +3,7 @@
 What both step manifests (factory/pipeline/checks.toml and panels.toml) are read and checked with: ManifestError, the
 Edge every input and output becomes, the Repo of tracked files the paths are checked against, the glob and path
 rules, and reading a manifest file's [[step]] tables. factory/pipeline/manifest.py is the entry point and
-re-exports every name here; load it, not this module (its docstring says what the loader checks).
+re-exports the names its callers read; load it, not this module (its docstring says what the loader checks).
 """
 
 from __future__ import annotations

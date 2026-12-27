@@ -2,7 +2,7 @@
 
 The check runner's manifest, factory/pipeline/checks.toml (ADR-037): its fields, Step, the loader that checks every
 entry against git, and what check.sh's `jobs` lines are made from (shell_line, select).
-factory/pipeline/manifest.py is the entry point and re-exports every name here (its docstring says what is checked).
+factory/pipeline/manifest.py is the entry point and re-exports the names its callers read (its docstring has the checks).
 """
 
 from __future__ import annotations

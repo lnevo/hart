@@ -2,7 +2,7 @@
 
 make panels' manifest, factory/pipeline/panels.toml (ADR-037 stage 5): its fields, PanelStep, the loaders with and
 without the checks against git, the order rule (writers before readers) and build_panels.sh's lines.
-factory/pipeline/manifest.py is the entry point and re-exports every name here.
+factory/pipeline/manifest.py is the entry point and re-exports the names its callers read.
 """
 
 from __future__ import annotations
