@@ -403,12 +403,12 @@ class PageWords(unittest.TestCase):
 
 class Public(unittest.TestCase):
     def test_a_block_gives_its_rule_id_and_count_and_no_words(self) -> None:
-        secret = "push from box.example at /Users/someone"
+        words = "push from box.example at /Users/someone"
         rows = [
-            {"at": NOW - timedelta(days=days), "hook": "main_guard", "rule": rule, "why": secret, "command": secret, "session": secret}
-            for days, rule in ((0, "force-push"), (0, secret), (2, "force-push"), (2, "gh-write"), (8, "gh-write"))
+            {"at": NOW - timedelta(days=days), "hook": "main_guard", "rule": rule, "why": words, "command": words, "session": words}
+            for days, rule in ((0, "force-push"), (0, words), (2, "force-push"), (2, "gh-write"), (8, "gh-write"))
         ]  # fmt: skip
-        stuck = job("a", "W3", who={"session": secret, "name": secret})
+        stuck = job("a", "W3", who={"session": words, "name": words})
         with tempfile.TemporaryDirectory() as tmp:
             Path(tmp, "blocks.jsonl").write_text("\n".join(json.dumps(r, default=datetime.isoformat) for r in rows))
             found = work.hook_blocks(Path(tmp), NOW - timedelta(days=work.BLOCK_DAYS))
@@ -416,7 +416,7 @@ class Public(unittest.TestCase):
         data = work.build(logs, NOW, name_check=lambda _t: None)
         self.assertEqual([b["rule"] for b in data["blocks"]], ["force-push"])
         self.assertEqual(data["block_counts"], [{"rule": "force-push", "count": 2}, {"rule": "gh-write", "count": 1}])
-        self.assertNotIn(secret, json.dumps(data))
+        self.assertNotIn(words, json.dumps(data))
         many = work.build(replace(logs, blocks=found[:1] * 31), NOW, name_check=lambda _t: None)
         self.assertEqual((len(many["blocks"]), many["block_counts"][0]["count"]), (30, 31))
 
