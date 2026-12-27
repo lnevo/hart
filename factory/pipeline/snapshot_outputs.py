@@ -91,6 +91,7 @@ class Kind:
     paths: tuple[str, ...] = ()
     module: str = ""  # why: structure: the module whose main([old, new]) exits 0 when the structure is the same
     source: tuple[str, ...] = ()  # why: source kinds: the globs it is built from; it differs only when the diff has one
+    counted: tuple[str, ...] = ()  # why: counts: the globs it only counts from; only a count differs with them
     follow: gf.Rules = ()  # why: fingerprint: each entry name's globs (golden_fingerprint.py)
 
 
@@ -159,7 +160,11 @@ def read_contract(path: Path) -> Contract:
         source = _strings(k, "source", where)
         if k["name"] in SOURCE_KINDS and not source:
             raise SnapshotError(f"{where}: a source kind names its source globs")
-        kinds.append(Kind(k["name"], _strings(k, "paths", where), module, source, gf.rules(k, where, SnapshotError)))
+        counted = _strings(k, "counted", where)
+        if (k["name"] == "counts") != bool(counted):
+            raise SnapshotError(f"{where}: a counts kind, and only it, names its counted globs")
+        follow = gf.rules(k, where, SnapshotError)
+        kinds.append(Kind(k["name"], _strings(k, "paths", where), module, source, counted, follow))
     links = _strings(data.get("links", {}), "paths", f"{shown} links")
     submodules = _strings(data.get("submodules", {}), "paths", f"{shown} submodules")
     table = data.get("inputs", {})
@@ -644,9 +649,11 @@ COMPARATORS: dict[str, Comparator] = {
     "structure": by_structure,
     "source": lambda p, k: (by_zip if p.path.endswith(OFFICE) else by_bytes)(p, k),  # why: differs only with its source
     "fingerprint": gf.by_fingerprint,  # why: D1222-9106; follows its inputs, not its bytes
+    # why: the source rule, and the counts it holds may differ with a counted file (golden_counts.Explain.counted)
+    "counts": lambda p, k: getattr(p.explain, "counted", lambda *_: by_bytes(p, k))(p, k.counted),
     "source-names": by_names,  # why: the same source rule for added and removed files, but the bytes are not compared
 }
-SOURCE_KINDS = ("source", "source-names")
+SOURCE_KINDS = ("source", "source-names", "counts")
 
 
 @functools.cache

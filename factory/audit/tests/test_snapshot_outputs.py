@@ -476,7 +476,8 @@ class PublicPageSources(unittest.TestCase):
             "factory/pipeline/checks.toml",
             "factory/ci/guards.sh",
         }
-        self.assertEqual((agents.name, set(agents.source)), ("source", {"www/behind/agents.html"} | counted))
+        self.assertEqual((agents.name, agents.source), ("counts", ("www/behind/agents.html",)))
+        self.assertEqual(set(agents.counted), counted)
         self.assertEqual(contract.kind_of("site/behind/jmri-additions.html").name, "bytes")
         index = contract.kind_of("site/search-index.json")
         index_source = {
@@ -485,8 +486,8 @@ class PublicPageSources(unittest.TestCase):
             "www/data/chartiers-lineage.json",
             "www/data/plants-lineage.json",
             "jmri/layouts/hart/output/tables.xml",
-        } | counted
-        self.assertEqual(set(index.source), index_source)
+        }
+        self.assertEqual((index.name, set(index.source), set(index.counted)), ("counts", index_source, counted))
         self.assertEqual(contract.kind_of("site/behind/other.html").name, "bytes")
 
     def test_the_gallery_outputs_may_differ_only_with_gallery_json(self) -> None:

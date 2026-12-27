@@ -117,26 +117,33 @@ name = "source"
 paths = ["site/agents/**", "site/option/**"]
 source = ["www/agents/**", "www/option/**"]
 
-# source: the agents page counts the rulings, agent files, skills, workflows, hooks, checks and guards (agents_page.py),
-# so it may differ only when the PR's diff touches the page or a file it counts from.
+# counts: a source kind that also names the files the output only counts from (counted). When the PR's diff touches a
+# counted file and no source file, only the counts agents_page.py fills into behind/agents.html may differ
+# (golden_counts.py): the committed page says where they are, and the note names each count that changed.
+# The agents page counts the rulings, agent files, skills, workflows, hooks, checks and guards.
 [[kind]]
-name = "source"
+name = "counts"
 paths = ["site/behind/agents.html"]
-source = [
-  "www/behind/agents.html", "wiki/rulings.toml",
+source = ["www/behind/agents.html"]
+counted = [
+  "wiki/rulings.toml",
   ".claude/agents/*.md", ".claude/skills/*/SKILL.md", ".claude/commands/done.md",
   ".claude/workflows/*.js", ".claude/settings.json", "factory/pipeline/checks.toml", "factory/ci/guards.sh",
 ]
 
-# source: the search index holds the text of every built page, so it may differ when the diff touches any www page
-# (site/X follows www/X), a file the agents page counts from (its kind above) or the tables file. One kind, since the
-# first kind whose glob matches a path wins. data/gallery.json is listed too: its titles and captions are in the index.
+# counts: the search index holds the text of every built page, so it may differ when the diff touches any www page
+# (site/X follows www/X) or the tables file. With a file the agents page counts from (its kind above), only the counts in
+# that page's record may differ. One kind, since the first kind whose glob matches a path wins. data/gallery.json is
+# listed too: its titles and captions are in the index.
 [[kind]]
-name = "source"
+name = "counts"
 paths = ["site/search-index.json"]
 source = [
   "www/**/*.html", "www/data/gallery.json", "www/data/chartiers-lineage.json", "www/data/plants-lineage.json",
-  "wiki/rulings.toml", "jmri/layouts/hart/output/tables.xml",
+  "jmri/layouts/hart/output/tables.xml",
+]
+counted = [
+  "wiki/rulings.toml",
   ".claude/agents/*.md", ".claude/skills/*/SKILL.md", ".claude/commands/done.md",
   ".claude/workflows/*.js", ".claude/settings.json", "factory/pipeline/checks.toml", "factory/ci/guards.sh",
 ]
@@ -230,9 +237,26 @@ paths = [
   "outputs/docs/ops/schematic-system-draft.*", "outputs/docs/ops/stations/*.svg", "outputs/www/data/layout-index*.json",
   "outputs/www/data/wiring-inventory.json", "site/crew/maps/**", "site/behind/tables-file.html", "site/docs/index.html",
   "site/layout/index.html", "site/data/crew.json", "site/data/layout-index*.json", "site/data/publications.json",
-  "site/data/wiring-inventory.json", "site/remote/HART_Remote_JMRI.zip",
+  "site/data/wiring-inventory.json",
 ]
 source = ["jmri/layouts/hart/output/tables.xml"]
+
+# source: the remote dispatcher's profile zip may differ when the PR's diff touches a file build_remote_profile.py packs
+# or reads, or the builder.
+[[kind]]
+name = "source"
+paths = ["site/remote/HART_Remote_JMRI.zip"]
+source = [
+  "jmri/layouts/hart/output/tables.xml", "tools/hosts/remote/build_remote_profile.py",
+  "tools/hosts/remote/mqtt-fix-README.txt", "tools/hosts/remote/profile/profile.properties",
+  "tools/hosts/remote/profile/profile.xml", "tools/hosts/pi/jython_scripts.txt",
+  "jmri/layouts/hart/scripts/panel_status.py", "jmri/layouts/hart/scripts/panel_status_clicks.py",
+  "jmri/layouts/hart/scripts/panel_status_turnouts.py", "jmri/layouts/hart/scripts/hide_band_panels.py",
+  "jmri/layouts/hart/scripts/hide_cats_desk_windows.py", "jmri/scripts/signal_coordinator.py",
+  "jmri/scripts/jython_siblings.py", "jmri/scripts/sml_*.py", "jmri/scripts/mqtt_overlay/hart-mqtt-race-fix.jar",
+  "jmri/scripts/mqtt_overlay/MqttAdapter.java", "jmri/resources/icons/USS/sensor/yellow-on.gif",
+  "jmri/resources/misc/hart_panel_bg_plain.jpg", "jmri/resources/misc/hart_panel_compass.png",
+]
 
 # zip: Office files by their members, since python-docx and python-pptx stamp each member with the build time.
 [[kind]]
