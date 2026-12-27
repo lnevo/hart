@@ -310,7 +310,7 @@ class LanesAtSessionStart(unittest.TestCase):
                 )
 
     def test_a_start_after_a_compaction_shows_the_lanes(self) -> None:
-        project = self.project('print("Lanes (from the PRs\' Lane lines):"); print("  p: P-L1 open #5")')
+        project = self.project('print("Lanes (from the job records):"); print("  p: P-L1 open #5")')
         event = {"hook_event_name": "SessionStart", "source": "compact", "cwd": project}
         out = io.StringIO()
         with (
@@ -326,7 +326,7 @@ class LanesAtSessionStart(unittest.TestCase):
         ):
             self.assertEqual(HOOK.main(), 0)
         context = json.loads(out.getvalue())["hookSpecificOutput"]["additionalContext"]
-        self.assertEqual(context.splitlines(), ["Lanes (from the PRs' Lane lines):", "  p: P-L1 open #5"])
+        self.assertEqual(context.splitlines(), ["Lanes (from the job records):", "  p: P-L1 open #5"])
 
 
 class SessionLineAtStart(unittest.TestCase):

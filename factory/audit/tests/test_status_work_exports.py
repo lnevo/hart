@@ -15,7 +15,7 @@ import work_model  # noqa: E402
 import work_projects  # noqa: E402
 
 NAMES = """ARCHIVED DAYS Flow Lane Logs Project ProjectBuilder REF REPO SCHEMA STARTS_COLUMNS WHAT_CHARS
-build eta_at first_sentence hook_blocks lane_cells lane_what lane_whats lanes_module lands_stopped
+build eta_at first_sentence hook_blocks lane_cells lane_what lane_whats  lands_stopped
 local main main_ci pr_lane project_samples pull_requests read_pages wiki_pages wiki_status""".split()
 
 

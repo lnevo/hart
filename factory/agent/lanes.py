@@ -1,5 +1,5 @@
 #!/usr/bin/env hart-python
-"""Lane status from PR Lane lines, lead hand-off and lane ETAs (wiki/projects/process-reset.md, P-L28, P-L42)."""
+"""Lane status from the job records, lead hand-off and lane ETAs (wiki/projects/process-reset.md, P-L28, P-L42)."""
 
 from __future__ import annotations
 
@@ -13,24 +13,23 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, NamedTuple
 
-import work_state  # why: first, since it puts hartlib, factory/repo and factory/status on sys.path (a build copy too)
+import project_pages  # why: first, since it puts hartlib, factory/repo and factory/status on sys.path (a build copy too)
 import events
 import flow_rows
-from lane_eta import ETA, WEEKDAYS, eta_at, eta_ok  # noqa: F401
+import github_prs
+import job_lanes
+from lane_eta import eta_at, eta_ok
 import lane_truth
-from lead_takeover import Takeover, is_main_checkout, set_coordinator_line, takeover  # noqa: F401
-import orient_pages  # noqa: F401
+from lead_takeover import Takeover, set_coordinator_line, takeover  # noqa: F401
 import project_idle
+from project_pages import LANE_ROW, LANES_HEADING, PROJECTS, ROOT, Coordinator, LaneError, coordinator  # noqa: F401
+from project_pages import coordinator_events, lead_running, page_lane_ids, page_text, require_project  # noqa: F401
 import proposed
 import session_registry
 import tab_title
 from session_registry import alive, running_sessions, session_of, sessions_dir  # noqa: F401
-from work_state import ARCHIVED, ENDED, GH_TIMEOUT, ID, LANE_ROW, LANES_HEADING, MERGED_LIMIT, OPEN_LIMIT  # noqa: F401
-from work_state import PROJECTS, RECENT, ROOT, Coordinator, Lane, LaneError, active, apply_lane_event  # noqa: F401
-from work_state import cached_prs, coordinator, coordinator_events, done_slugs, gh_list, is_lead  # noqa: F401
-from work_state import lane_key, lane_prs, lane_states, lead_running, limit_notes, merged_lanes  # noqa: F401
-from work_state import page_coordinator, page_lane_ids, page_text, pr_lane, pr_lanes, project_page  # noqa: F401
-from work_state import pull_requests, read_prs, save_prs, slugs  # noqa: F401
+from work_model import DAYS, Lane
+from work_state import ENDED, RECENT, event_at, gh_time, lane_key, lane_states, pr_lanes  # noqa: F401
 
 LANE_ID = events.LANE_ID
 RELATIVE = re.compile(r"^\+(\d{1,4})m$")
@@ -39,10 +38,11 @@ NO_ETA = ("open", "running")
 
 class Snapshot(NamedTuple):
     pages: dict[str, str]
-    prs: list[dict[str, Any]] | str
+    prs: list[dict[str, Any]] | None
     evs: list[dict[str, Any]]
     running: dict[str, int] | None
     now: datetime | None = None
+    jobs: job_lanes.Jobs = job_lanes.Jobs([])
 
 
 class Note(NamedTuple):
@@ -72,14 +72,6 @@ def parse_prio(raw: str) -> int | None:
     if not text.isdigit() or int(text) < 1:
         raise LaneError(f"PRIO={raw!r} is not a rank: a whole number from 1 (first)")
     return int(text)
-
-
-def require_project(name: str, root: Path = ROOT, unowned: bool = False) -> str:
-    slug = events.project_slug(name.strip()) if name.strip() else ""
-    known = slugs(root)
-    if slug in known or (unowned and slug == events.UNOWNED):  # why: a note or ETA on one-off work, which has no page
-        return str(slug)
-    raise LaneError(f"no project page {PROJECTS}/{slug or '<empty>'}.md; the projects are: {', '.join(known)}")
 
 
 def own_name(folder: Path | None = None) -> str:
@@ -124,24 +116,25 @@ def retitle(title: str) -> list[str]:
 
 def lane_word(ln: Lane) -> str:
     # why: an ended lane's last ETA reads as a stuck lane (D1214-a67b); only a lane still open shows one
-    eta = f" (ETA {ln.eta})" if ln.eta and ln.state not in ENDED else ""
-    return f"{ln.id} {ln.state}" + (f" #{ln.prs[-1]}" if ln.prs else "") + eta
+    told = [f"ETA {ln.eta}" if ln.eta else "", ln.blocker] if ln.status not in ENDED else []
+    more = "; ".join(t for t in told if t)
+    return f"{ln.id} {ln.status}" + (f" #{ln.prs[-1]}" if ln.prs else "") + (f" ({more})" if more else "")
 
 
 def status_lines(snap: Snapshot, limit: int | None = None) -> list[str]:
-    pages, prs, evs, running, now = snap
+    pages, prs, evs, running, now, jobs = snap
     now = now or events.now()
-    states = lane_states(prs if isinstance(prs, list) else [], evs, now)
-    out = [f"Lanes: PRs not read ({prs}); lanes from events only"] if isinstance(prs, str) else limit_notes(prs)
+    states = job_lanes.by_page(jobs, prs or [], pages, now)
+    out = ["Lanes: GitHub not read; the job records as last written"] if prs is None else []
     warnings: list[str] = []
     for slug, text in sorted(pages.items()):
         lanes = states.get(slug, [])
-        today = [ln for ln in lanes if ln.state == "merged" and _recent(ln.merged_at, now)]
-        shown = [ln for ln in lanes if ln.state != "merged"] + ([] if limit is not None else today)
+        today = [ln for ln in lanes if ln.status == "merged" and _recent(ln.updated, now)]
+        shown = [ln for ln in lanes if ln.status != "merged"] + ([] if limit is not None else today)
         words = [lane_word(ln) for ln in shown] + ([f"{len(today)} merged in the last day"] if limit and today else [])
         if words:
             out.append(f"  {slug}: " + "; ".join(words))
-        live = [ln for ln in lanes if ln.state != "merged"]
+        live = [ln for ln in lanes if ln.status != "merged"]
         coord = coordinator(slug, text, evs)
         fix = f"make takeover PROJECT={slug}"
         held = project_idle.kind(text) != "active"  # why: takeover and make note take active pages only
@@ -153,10 +146,10 @@ def status_lines(snap: Snapshot, limit: int | None = None) -> list[str]:
         merged = len(lanes) if lanes and not live and not unstarted else 0
         warnings += project_idle.close_lines(slug, text, merged, last_activity(slug, lanes, evs), now)
         for ln in lanes:
-            if ln.state in NO_ETA and not held and not ln.eta:
+            if ln.status in NO_ETA and not held and not ln.eta:
                 warnings.append(
-                    f'  warning: {slug} {ln.id} is {ln.state} with no ETA; make note PROJECT={slug} LANE="{ln.id}" '
-                    "ETA=HH:MM"
+                    f"  warning: {slug} {ln.id} is {ln.status} with no ETA; in its worktree, "
+                    f'make job-start PROJECT={slug} LANE={ln.id} WHAT="..."'
                 )
     if limit is not None and 1 + len(out) + len(warnings) > limit:
         room, total = max(0, limit - 2), len(out) + len(warnings)  # why: the heading and the "and N more" line count
@@ -164,7 +157,7 @@ def status_lines(snap: Snapshot, limit: int | None = None) -> list[str]:
         kept = out[: room - len(warnings)]
         out = [*kept, f"  and {total - len(kept) - len(warnings)} more: python3 factory/agent/lanes.py status"]
     body = out + warnings
-    return ["Lanes (from the PRs' Lane lines):", *body] if body else []
+    return ["Lanes (from the job records):", *body] if body else []
 
 
 # why: statusline_context.py posts the lead's context % as a project note while the session is in use; not a lane event
@@ -178,27 +171,28 @@ def last_activity(slug: str, lanes: list[Lane], evs: list[dict[str, Any]]) -> da
         if ev.get("project") == slug
         and ev.get("kind") in events.LANE_KINDS
         and ev.get("source") not in READING_SOURCES
-        and (at := work_state.event_at(ev))
+        and (at := event_at(ev))
     ]
-    times += [at for ln in lanes if (at := work_state.gh_time(ln.merged_at)) is not None]
+    times += [at for ln in lanes if (at := gh_time(ln.updated)) is not None]
     return max(times, default=datetime.min.replace(tzinfo=timezone.utc))
 
 
 def _recent(iso: str, now: datetime) -> bool:
-    return (at := work_state.gh_time(iso)) is not None and now - at <= RECENT
+    return (at := gh_time(iso)) is not None and now - at <= RECENT
 
 
-def report(short: bool = False, prs: list[dict[str, Any]] | str | None = None) -> list[str]:
-    recent = events.read(date.today() - timedelta(days=14))
-    evs = [ev for ev in recent if ev.get("kind") != "coordinator"] + coordinator_events()
-    found = pull_requests() if prs is None else prs
-    if prs is None:
-        save_prs(found)
-    pages = project_idle.open_pages(slugs(), page_text)  # why: in progress and watching pages are open too
-    out = status_lines(Snapshot(pages, found, evs, running_sessions()), limit=10 if short else None)
-    if short or isinstance(found, str):
-        return out
-    return out + proposed.orient_lines(proposed.topics(found, work_state.all_pages(), events.now()))
+def report(short: bool = False) -> list[str]:
+    evs = [
+        ev for ev in events.read(date.today() - timedelta(days=14)) if ev.get("kind") != "coordinator"
+    ] + coordinator_events()
+    now, pages = events.now(), project_pages.all_pages()
+    # why: the session start (--short) waits for no network: the records, and the PRs the portal saved if they are new
+    found = (github_prs.cached(now) or []) if short else github_prs.latest(now, DAYS, str(ROOT))
+    shown = project_idle.open_pages(pages, pages.__getitem__)  # why: in progress and watching pages are open too
+    out = status_lines(
+        Snapshot(shown, found, evs, running_sessions(), now, job_lanes.read(ROOT)), 10 if short else None
+    )
+    return out if short else out + proposed.orient_lines(proposed.topics(found or [], pages, now))
 
 
 def resolve_eta(eta: str, now: datetime | None = None) -> str:
@@ -241,7 +235,7 @@ def open_etas(
     now = now or events.now()
     out: dict[str, ProjectEtas] = {}
     gone = merged or {}
-    timed = [(at, ev) for ev in evs if (at := work_state.event_at(ev)) is not None and now - at <= RECENT]
+    timed = [(at, ev) for ev in evs if (at := event_at(ev)) is not None and now - at <= RECENT]
     for at, ev in sorted(timed, key=lambda t: t[0]):
         slug, lane = events.eta_lane(ev)
         if not slug:

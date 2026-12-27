@@ -360,6 +360,16 @@ class ReportTest(Repo):
             OR.report(short=False, here="/")
         self.assertEqual(calls, ["git"])  # the fetch only; gh, the hosts and the flag were never asked
 
+    def test_the_open_prs_are_one_gh_list_or_why_it_is_none(self):
+        self.assertEqual(
+            OR.gh_list("open", 200, "number,files"),
+            ["gh", "pr", "list", "--state", "open", "--limit", "200", "--json", "number,files"],
+        )
+        self.assertEqual(OR.pr_json(""), [])
+        self.assertEqual(OR.pr_json('[{"number": 1}]'), [{"number": 1}])
+        self.assertEqual(OR.pr_json("{"), "gh pr list printed something that is not JSON")
+        self.assertEqual(OR.pr_json('[{"title": "x"}]'), "gh pr list printed an unexpected shape")
+
     def test_full_report_says_when_the_network_parts_fail(self):
         self.worktree("w", commits=1)
 

@@ -383,7 +383,7 @@ def page_item(slug: str, bullet: str) -> PageItem | None:
 
 def page_items(repo: Path) -> list[PageItem]:
     # why: imported here, so the portal build's older code trees, which lack tools/hartlib, still import this file
-    import lanes  # why: importing lanes puts tools/hartlib/src on the path
+    import project_pages  # why: importing it puts tools/hartlib/src on the path
 
     import hartlib.root
 
@@ -391,7 +391,7 @@ def page_items(repo: Path) -> list[PageItem]:
     import summary  # why: summary.owner_questions reads the section the portal shows
 
     out = []
-    for slug, text in lanes.active(repo).items():
+    for slug, text in project_pages.active(repo).items():
         out += [item for q in summary.owner_questions(text) if (item := page_item(slug, q))]
     return out
 

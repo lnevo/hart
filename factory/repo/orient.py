@@ -30,6 +30,7 @@ from __future__ import annotations
 import argparse
 import functools
 import importlib.util
+import json
 import os
 import re
 import subprocess
@@ -57,7 +58,6 @@ import events  # noqa: E402
 import git_cmd  # noqa: E402
 import owner_notify  # noqa: E402
 import tab_title  # noqa: E402
-import work_state  # noqa: E402
 import orient_desk  # noqa: E402
 from decisions import orient_lines as answer_lines  # noqa: E402
 import housekeeping  # noqa: E402
@@ -323,9 +323,24 @@ PR_LIMIT = 200
 PR_FIELDS = "number,title,headRefName,isDraft,updatedAt,files,body"
 
 
+def gh_list(state: str, limit: int, fields: str) -> list[str]:
+    return ["gh", "pr", "list", "--state", state, "--limit", str(limit), "--json", fields]
+
+
+def pr_json(stdout: str) -> list[dict[str, Any]] | str:
+    # why: gh pr list's JSON, or why it is not a PR list
+    try:
+        prs = json.loads(stdout or "[]")
+    except ValueError:
+        return "gh pr list printed something that is not JSON"
+    if not isinstance(prs, list) or any(not isinstance(p, dict) or "number" not in p for p in prs):
+        return "gh pr list printed an unexpected shape"
+    return prs
+
+
 def open_prs() -> list[dict] | str:
-    code, out, err = run(work_state.gh_list("open", PR_LIMIT, PR_FIELDS), NET_TIMEOUT)
-    return f"gh pr list failed ({first_line(err or out)})" if code != 0 else work_state.pr_json(out)
+    code, out, err = run(gh_list("open", PR_LIMIT, PR_FIELDS), NET_TIMEOUT)
+    return f"gh pr list failed ({first_line(err or out)})" if code != 0 else pr_json(out)
 
 
 def deploy_summary() -> list[str]:

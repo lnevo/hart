@@ -68,8 +68,6 @@ def brief_report(lines: Sequence[str]) -> list[str]:
     out: list[str] = []
     section, overlap, idle, idle_at, more_at = "", 0, list[str](), -1, -1
     for line in lines:
-        if line.startswith("Lanes: only the newest"):
-            continue
         if not line.startswith(" "):
             section = line
         if section.startswith("Last deploys") and routine_deploy_line(line):

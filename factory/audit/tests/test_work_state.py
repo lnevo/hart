@@ -23,53 +23,6 @@ def at(minutes: int) -> str:
     return (NOW - timedelta(minutes=minutes)).isoformat(timespec="seconds")
 
 
-class PrLists(unittest.TestCase):
-    def test_gh_list_is_one_argv_for_orient_and_lanes(self) -> None:
-        self.assertEqual(
-            WS.gh_list("open", 200, "number,files"),
-            ["gh", "pr", "list", "--state", "open", "--limit", "200", "--json", "number,files"],
-        )
-        self.assertEqual(WS.gh_list("merged", 5)[-1], WS.PR_FIELDS)
-
-    def test_pr_json_says_why_a_list_is_not_prs(self) -> None:
-        self.assertEqual(WS.pr_json(""), [])
-        self.assertEqual(WS.pr_json('[{"number": 1}]'), [{"number": 1}])
-        self.assertEqual(WS.pr_json("{"), "gh pr list printed something that is not JSON")
-        self.assertEqual(WS.pr_json('[{"title": "x"}]'), "gh pr list printed an unexpected shape")
-        self.assertEqual(WS.read_prs(1, "", "a\nauth needed\n"), "gh pr list failed: auth needed")
-
-    def test_a_closed_pr_names_no_lane(self) -> None:
-        self.assertEqual(WS.listed_lane({"state": "OPEN", "body": BODY}), ("repo-trim", "F1b"))
-        self.assertEqual(WS.listed_lane({"state": "MERGED", "body": BODY}), ("repo-trim", "F1b"))
-        self.assertIsNone(WS.listed_lane({"state": "CLOSED", "body": BODY}))
-        self.assertEqual(WS.pr_lane({"body": BODY}), ("repo-trim", "F1b"))
-
-
-class LaneIds(unittest.TestCase):
-    def test_an_id_of_capitals_only_is_a_lane(self) -> None:
-        # why: ci-repeat-work's lanes E, SW and D were filed as "U-<pr> of unowned" (#2625)
-        for body, want in (
-            ("Lane E of wiki/projects/ci-repeat-work.md\n\nBrief: x", ("ci-repeat-work", "E")),
-            ("Lane SW of wiki/projects/ci-repeat-work.md", ("ci-repeat-work", "SW")),
-            ("Lane D of ci-repeat-work.", ("ci-repeat-work", "D")),
-            ("Lane G3 of wiki/projects/ci-repeat-work.md", ("ci-repeat-work", "G3")),
-            ("Lane: ci-repeat-work SW\n", ("ci-repeat-work", "SW")),
-        ):
-            self.assertEqual(WS.pr_lane({"body": body}), want, body)
-        for body in (
-            "Lane The of wiki/projects/ci-repeat-work.md",
-            "Lane Done of wiki/projects/ci-repeat-work.md",
-            "Lane ABCDE of wiki/projects/ci-repeat-work.md",
-            "Lane e of wiki/projects/ci-repeat-work.md",
-            "Lane changes of the plan",
-        ):
-            self.assertIsNone(WS.pr_lane({"body": body}), body)
-
-    def test_a_page_row_of_capitals_only_is_a_lane_and_a_word_is_not(self) -> None:
-        table = "## Lanes\n\n| Lane | What |\n|---|---|\n| E | a |\n| SW | b |\n| D | c |\n| Done | d |\n| x | f |\n"
-        self.assertEqual(WS.page_lane_ids(table), {"e", "sw", "d"})
-
-
 class Times(unittest.TestCase):
     def test_github_and_event_times(self) -> None:
         self.assertEqual(WS.gh_time("2026-12-12T13:00:00Z"), datetime.fromisoformat("2026-12-12T13:00:00+00:00"))
