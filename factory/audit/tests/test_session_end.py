@@ -22,9 +22,8 @@ SID = "11111111-2222-3333-4444-555555555555"
 
 class Ended(unittest.TestCase):
     def setUp(self) -> None:
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        base = Path(tmp.name)
+        tmp = self.enterContext(tempfile.TemporaryDirectory())
+        base = Path(tmp)
         self.env = {
             "HART_SESSION_EVENTS": str(base / "session-events.log"),
             "HART_STATUSLINE_DIR": str(base / "statusline"),

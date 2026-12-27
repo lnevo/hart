@@ -25,7 +25,7 @@ The launcher reads the key from `~/.config/hart/anthropic-api-key` when that fil
 |------|------|
 | `~/.cache/hart/api-jobs/<id>/log.jsonl` | the stream-json events |
 | `~/.cache/hart/api-jobs/<id>/result.json` | status, cost, turns, final text |
-| `~/.cache/hart/api-jobs/ledger.tsv` | one line per job, for the total cap |
+| `~/.cache/hart/api-jobs/ledger.tsv` | one line per job, read only by the portal's api_spend (the total cap reads the launch log) |
 
 When a job ends the launcher runs `factory/agent/launch_log.py end --result <id>/result.json --pool api --cap <budget> [--brief <id>]`, so the real spend lands in the launch log. A failure there is printed and does not change the job's exit status.
 

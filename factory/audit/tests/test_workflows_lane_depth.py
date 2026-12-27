@@ -1,11 +1,9 @@
 from __future__ import annotations
 
-import json
 import shutil
-import subprocess
 import unittest
 
-from test_workflows import FLOWS, HARNESS
+from test_workflows import LaneCase
 
 LANE = {"id": "F-L1", "title": "t", "brief": "Build it.", "agentType": "process-engineer"}
 
@@ -18,25 +16,11 @@ SAFE, RISKY, NONE = {"risky": False}, {"risky": True}, {}
 
 
 @unittest.skipUnless(shutil.which("node"), "node is not installed")
-class LaneDepth(unittest.TestCase):
+class LaneDepth(LaneCase):
     def effort(self, paths: list[str], verdict: dict = SAFE, **fields: object) -> str:
         read = built(paths, verdict)
         answers = {"build": read, "head PR": read, "review": {"findings": [], "head": "b" * 40}}
-        done = subprocess.run(
-            [
-                "node",
-                "-e",
-                HARNESS,
-                str(FLOWS / "lane.js"),
-                json.dumps(answers),
-                json.dumps({"lanes": [{**LANE, "files": paths, **fields}]}),
-            ],
-            capture_output=True,
-            text=True,
-            timeout=60,
-        )
-        self.assertEqual(0, done.returncode, done.stderr)
-        out = json.loads(done.stdout)
+        out = self.run_lane(answers, {**LANE, "files": paths, **fields})
         review = next(c for c in out["calls"] if c["label"].startswith("review"))
         if out["result"][0]["ready"]:
             self.assertEqual(review["effort"], out["result"][0]["review"])

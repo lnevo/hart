@@ -1,11 +1,9 @@
 from __future__ import annotations
 
-import json
 import shutil
-import subprocess
 import unittest
 
-from test_workflows import FLOWS, HARNESS
+from test_workflows import LaneCase
 
 HEAD = "b" * 40
 LANE = {"id": "R-L1", "title": "t", "brief": "Build it.", "agentType": "process-engineer"}
@@ -14,17 +12,10 @@ FINDING = {"file": "www/a.html", "line": 2, "severity": "important", "summary": 
 
 
 @unittest.skipUnless(shutil.which("node"), "node is not installed")
-class LaneRules(unittest.TestCase):
+class LaneRules(LaneCase):
     def prompts(self, lane: dict, answers: dict | None = None) -> list[str]:
         answers = answers or {"build": BUILT, "review": {"findings": [], "head": "a" * 40}}
-        done = subprocess.run(
-            ["node", "-e", HARNESS, str(FLOWS / "lane.js"), json.dumps(answers), json.dumps({"lanes": [lane]})],
-            capture_output=True,
-            text=True,
-            timeout=60,
-        )
-        self.assertEqual(0, done.returncode, done.stderr)
-        return [c["prompt"] for c in json.loads(done.stdout)["calls"]]
+        return [c["prompt"] for c in self.run_lane(answers, lane)["calls"]]
 
     def test_the_lead_pasted_rules_go_into_the_build_brief(self) -> None:
         text = "Rulings for DOMAIN=website: 2 active\n- R2 (safety): No MQTT.\n- R25 (owner): The premise."

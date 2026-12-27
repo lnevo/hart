@@ -12,19 +12,13 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 from hartlib import root
+from test_check_yml_caches import jobs
 
 ROOT = root.REPO_ROOT
-WORKFLOW = ROOT / ".github/workflows/check.yml"
-
-
-def job(name: str) -> str:
-    found = re.search(rf"\n  {re.escape(name)}:\n(.*?)\n  [\w-]+:\n", WORKFLOW.read_text(encoding="utf-8"), re.S)
-    assert found is not None, f"check.yml has no {name} job"
-    return found.group(1)
 
 
 def docs_step() -> str:
-    (step,) = re.findall(r"      - name: Quick docs checks\n(?:(?!\n      - ).)*", job("docs-light"), re.S)
+    (step,) = re.findall(r"      - name: Quick docs checks\n(?:(?!\n      - ).)*", jobs()["docs-light"], re.S)
     return step
 
 
@@ -35,7 +29,7 @@ def lines(*args: str, env: dict[str, str] | None = None) -> list[str]:
 
 class DocsGuardsOnce(unittest.TestCase):
     def test_the_guards_job_runs_on_the_docs_path(self) -> None:
-        self.assertIn("    if: needs.plan.outputs.kind != 'passed'\n", job("guards"))
+        self.assertIn("    if: needs.plan.outputs.kind != 'passed'\n", jobs()["guards"])
         self.assertIn("    if: env.KIND == 'docs'\n".replace("    ", "        ", 1), docs_step())
 
     def test_the_docs_step_skips_exactly_the_guards(self) -> None:

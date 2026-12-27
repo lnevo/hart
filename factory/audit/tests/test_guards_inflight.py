@@ -14,14 +14,7 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
 
-sys.path[:0] = [
-    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
-][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-import hartlib.root  # noqa: E402
-
-hartlib.root.use("factory/audit/tests")
-
-from guards_case import GIT_ONLY_PATH, ROOT, load  # noqa: E402
+from guards_case import GIT_ONLY_PATH, ROOT, load
 
 EDIT_GUARD = ROOT / ".claude/hooks/edit_guard.py"
 WARN = load(ROOT / ".claude/hooks/inflight_warn.py", "inflight_warn_test")

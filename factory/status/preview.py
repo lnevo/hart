@@ -71,16 +71,8 @@ def merged_ref(items: list[str]) -> tuple[str, list[str]]:
 def merge_in(tree: Path, names: list[str]) -> str:
     who = ("-c", "user.name=status-preview", "-c", "user.email=preview@localhost")
     for name in names:
-        done = subprocess.run(
-            # why: --no-ff, a branch that holds main would take main's merges off the first-parent line
-            ["git", *who, "merge", "-q", "--no-edit", "--no-ff", f"origin/{name}"],
-            cwd=tree,
-            check=False,
-            capture_output=True,
-            text=True,
-            timeout=120,
-        )
-        if done.returncode != 0:
+        # why: --no-ff, a branch that holds main would take main's merges off the first-parent line
+        if git(*who, "merge", "-q", "--no-edit", "--no-ff", f"origin/{name}", cwd=tree, check=False) is None:
             raise PreviewError(f"{name} does not merge cleanly onto origin/main and the branches before it")
     return str(git("rev-parse", "HEAD", cwd=tree))
 
