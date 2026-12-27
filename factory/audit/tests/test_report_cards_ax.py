@@ -79,12 +79,36 @@ class AxTest(unittest.TestCase):
         self.assertEqual((got["helper_launches"], got["review_fork_launches"]), (3, 1))
 
     def test_only_a_failure_we_could_fix_counts_and_each_call_once(self):
-        texts = ["Permission to use Bash with x", "Exit code 1 permission denied", "PreToolUse:Bash hook error: x"]
+        texts = ["Permission to use Bash with x", "Exit code 1 Permission to use x", "PreToolUse:Bash hook error: x"]
         texts.append("<tool_use_error>This call has not run")
         calls = [reply("m", (f"c{i}", "Bash", {})) for i in range(4)]
         old = reply("m0", ("c9", "Bash", {}), at=OLD)
         write(self.main / "s1.jsonl", old, *calls, calls[0], *[error(f"c{i}", t) for i, t in enumerate(texts)])
         self.assertEqual(self.transcripts()["fixable_failed_call_share"], 1 / 4)
+
+    def test_a_timeout_counts_though_it_is_no_error(self):
+        out = error("c1", "3 lines\nCommand did not complete within its 120s timeout and was moved to the background")
+        del out["message"]["content"][0]["is_error"]
+        write(self.main / "s1.jsonl", reply("m", ("c1", "Bash", {}), ("c2", "Bash", {})), out)
+        self.assertEqual(self.transcripts()["fixable_failed_call_share"], 1 / 2)
+
+    def test_an_odd_helper_or_record_costs_only_itself(self):
+        write(self.main / "s1/subagents/a.jsonl", reply("m", ("c1", "Bash", {}), stop="end_turn"))
+        self.helper(
+            "b", {"agentType": "fixer", "toolUseId": "t"}, {"type": "assistant", "message": ["odd"]}, reply("m")
+        )
+        got = self.transcripts()
+        self.assertEqual((got["named_agent_launch_share"], got["helper_launches_of_unknown_kind"]), (1, 1))
+        self.assertEqual(got["fixable_failed_call_share"], 0)
+
+    def test_only_listed_guards_of_this_week_count(self):
+        write(self.repo / ".claude/hooks/guards.json", {"guard": [{"id": "push"}]})
+        rows = [{"at": AT, "rule": "push"}, {"at": AT, "rule": "free text"}, {"at": OLD, "rule": "push"}]
+        write(ax.HOOKS_LOG / "blocks.jsonl", *rows)
+        write(ax.HOOKS_LOG / "blocks-2026-01-01.jsonl", rows[0])
+        with (ax.HOOKS_LOG / "blocks.jsonl").open("a") as log:
+            log.write('{"at": "2026')
+        self.assertEqual(ax.guard_measures(self.repo, NOW), {"guard_rule_push": 2})
 
     def test_a_session_start_is_fresh_or_after_a_clear(self):
         hook = {"type": "attachment", "timestamp": AT, "attachment": {"hookEvent": "SessionStart", "durationMs": 1500}}
@@ -99,8 +123,10 @@ class AxTest(unittest.TestCase):
             "timestamp": AT,
             "uuid": "u",
         }
-        write(self.main / "s2.jsonl", source, big, reply("m3"), reply("m", skill), typed)
+        other = reply("m4", ("c3", "Skill", {"skill": "private-name"}))
+        write(self.main / "s2.jsonl", source, big, reply("m3"), reply("m", skill), typed, other)
         got = self.transcripts()
+        self.assertFalse([key for key in got if "private-name" in key])
         self.assertEqual((got["context_tokens_fresh_start"], got["context_tokens_after_clear"]), (1000, 2000))
         self.assertEqual(got["session_start_hook_seconds"], 3.0)
         self.assertEqual((got["skills_used_7_days"], got["skill_idle_uses_30_days"]), (1, 0))

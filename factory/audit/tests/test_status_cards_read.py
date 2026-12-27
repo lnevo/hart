@@ -149,6 +149,20 @@ class NightlyTest(unittest.TestCase):
         rows = {r["name"]: r["shown"] for r in area["measures"]}
         self.assertEqual((rows["Helpers that finish"], rows["Guard rule push"]), ("98.0%", "3"))
         self.assertIsNone(rows["Failed calls we could fix"])
+        self.assertNotIn("Guard rules", rows)
+
+    def test_a_scored_ax_night_keeps_the_counts_and_drops_the_old_notes(self):
+        lines = [line("2026-12-27", ax=(9.0, "v3"))]
+        lines[0]["cards"]["ax"] |= {
+            "measures": {"jobs_merged": 4},
+            "breakdown": {"areas": [area("A", 9.0)], "errors": {"guards": "OSError"}},
+        }
+        old = scores("ax")
+        old["categories"][0]["notes"] = ["of the old scoring"]
+        joined = cards_read.join(old, lines, TODAY)
+        self.assertNotIn("notes", joined["categories"][0])
+        rows = {r["name"]: r["shown"] for r in joined["counts"][0]["rows"]}
+        self.assertEqual((rows["Jobs merged"], rows["Guard rules"]), ("4", None))
 
     def test_a_measure_without_a_value_is_not_measured_never_zero(self):
         one = json.loads(REAL)

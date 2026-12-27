@@ -236,11 +236,17 @@ def ax_unscored(lines: Lines) -> tuple[str, Mapping[str, Any]] | None:
     return got[-1] if got and not scored(lines, "ax") else None
 
 
+def ax_names(card: Mapping[str, Any]) -> dict[str, str]:
+    # why: a guard's row is named by its rule, so a log that was not read leaves no row of its own
+    failed = {"ax", "guards"} & set(card["breakdown"].get("errors") or ())
+    return AX | ({"guard_rules": "Guard rules"} if failed else {})
+
+
 def counts(lines: Lines, today: date) -> list[dict[str, Any]]:
-    lean, ax = results(lines, "lean"), ax_unscored(lines)
+    lean, ax = results(lines, "lean"), results(lines, "ax")
     # why: the ax card's own panel has the id card-ax
     found = [("lean", "Lean factory", LEAN, lean[-1])] if lean else []
-    found += [("ax-counts", AX_TITLE, AX, ax)] if ax else []
+    found += [("ax-counts", AX_TITLE, ax_names(ax[-1][1]), ax[-1])] if ax else []
     return [
         {"id": i, "title": title, "date": d, "late": late(d, today), "rows": count_rows(names, card["measures"])}
         for i, title, names, (d, card) in found
@@ -260,14 +266,15 @@ def join(scores: Mapping[str, Any], lines: Lines, today: date) -> dict[str, Any]
         cat["scores"] = sorted(points, key=lambda p: p.get("date", ""))
         if not cat["scores"]:
             continue
+        if cat["id"] == "ax":
+            cat.pop("notes", None)  # why: they are about the old scoring
         if cat["id"] == "ax" and not nights:
-            # why: the old score, text, table and notes are of another scoring; only the history keeps the old points
+            # why: the old score, text and table are of another scoring; only the history keeps the old points
             night, card = got[-1] if got else ("", {"label": ""})
             mark = "late" if night and late(night, today) else ""
             cat["current"] = {"value": None, "date": night, "measured": True, "line": card["label"], "mark": mark}
             cat["what"] = AX_WHAT
             cat.pop("table", None)
-            cat.pop("notes", None)
             continue
         last = cat["scores"][-1]
         nightly = bool(last.get("nightly"))
@@ -309,7 +316,7 @@ def detail(scores: Mapping[str, Any], lines: Lines, read: Reader) -> dict[str, A
         if no_score:
             got = None
         if no_score and (ax := ax_unscored(lines)):
-            rows = [{**row, "points": None} for row in count_rows(AX, ax[1]["measures"])]
+            rows = [{**row, "points": None} for row in count_rows(ax_names(ax[1]), ax[1]["measures"])]
             one = {"area": AX_TITLE, "score": None, "grade": None, "measures": rows}
             got = {"date": ax[0], "areas": [one], "incomplete": []}
         why = None

@@ -1187,7 +1187,7 @@ function hqCardHistory(G, c) {
     svg.append(r);
   });
   const fig = hqH("figure", null,
-    hqH("figcaption", null, hqH("b", null, "Score history · 0–" + c.scale), hqH("span", null, "Peak " + hi + " · Latest " + vs[vs.length - 1])),
+    hqH("figcaption", null, hqH("b", null, "Score history · 0–" + c.scale), hqH("span", null, "Peak " + hi + (hqCardNow(c).value === null ? " · Old scoring, last " : " · Latest ") + vs[vs.length - 1])),
     svg,
     hqH("div", { class: "scale" }, hqH("span", null, readings[0].split(" · ")[0]), hqH("output", null, readings[readings.length - 1]), hqH("span", null, readings[readings.length - 1].split(" · ")[0])));
   if (window.hartBindReader) window.hartBindReader(svg);
