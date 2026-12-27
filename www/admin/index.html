@@ -1905,6 +1905,11 @@ function hartBoardItem(text) {
   return String(text || "").replace(/\s+/g, " ").trim().toUpperCase();
 }
 
+// A lane id does not break at its hyphen on a narrow board.
+function hartBoardId(id) {
+  return hartBoardItem(id).replace(/-/g, "\u2011");
+}
+
 function hartBoardRows(work, summary, net, now) {
   const rows = [];
   const data = work && work.ok ? work.data : null;
@@ -1922,7 +1927,7 @@ function hartBoardRows(work, summary, net, now) {
         const laneKey = lane.id != null && String(lane.id) !== "" ? String(lane.id) : "lane" + index;
         const key = String(project.id || item) + "-" + laneKey;
         // who is on what, when the data says: "PROJECT · LANE · WHO"
-        const who = typeof lane.who === "string" && lane.who ? " · " + hartBoardItem(lane.id) + " · " + hartBoardItem(lane.who) : "";
+        const who = hartWho(lane) ? " · " + hartBoardId(lane.id) + " · " + hartBoardItem(hartWho(lane)) : "";
         if (instant == null) {
           // no ETA: a lane that is under way still shows, with the time it started
           const began = typeof lane.started === "string" ? Date.parse(lane.started) : NaN;
@@ -1934,7 +1939,7 @@ function hartBoardRows(work, summary, net, now) {
             pastAt: began,
             priority: 5,
             severity: "info",
-            item: item + (who || (lane.id != null && String(lane.id) !== "" && project.lanes.length > 1 ? " · " + hartBoardItem(lane.id) : "")),
+            item: item + (who || (lane.id != null && String(lane.id) !== "" && project.lanes.length > 1 ? " · " + hartBoardId(lane.id) : "")),
             dept: "SUPERINTEND",
             project: String(project.id || ""),
             value: "STARTED " + hartEtaLabel(began, now).toUpperCase(),
@@ -2099,7 +2104,8 @@ function hqAge(seconds) {
   if (d >= 2) return d + " days";
   const h = Math.floor(seconds / 3600);
   if (h >= 2) return h + " hours";
-  return Math.max(1, Math.round(seconds / 60)) + " minutes";
+  const m = Math.max(1, Math.round(seconds / 60));
+  return m + (m === 1 ? " minute" : " minutes");
 }
 async function hqLoad(file) {
   try {

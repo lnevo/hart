@@ -19,7 +19,7 @@ const ctx = {
 };
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "..", "admin", "admin-wire.js"), "utf8"), ctx);
-vm.runInContext(["hartClock", "hartSameDay", "hartBoardItem", "hartSpanLabel", "hartDueLabel", "hartBoardRows"].map(grab).join("\n"), ctx);
+vm.runInContext(["hartClock", "hartSameDay", "hartBoardItem", "hartBoardId", "hartSpanLabel", "hartDueLabel", "hartBoardRows"].map(grab).join("\n"), ctx);
 
 const built = "2026-12-19T19:00:00";
 const work = {
