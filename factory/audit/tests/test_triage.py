@@ -20,6 +20,7 @@ import threading
 import time
 import unittest
 from pathlib import Path
+from typing import Any
 from unittest import mock
 
 sys.path[:0] = [
@@ -30,6 +31,7 @@ import hartlib.root  # noqa: E402
 ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("factory/agent")
 import claude_busy  # noqa: E402
+import git_cmd  # noqa: E402
 import triage  # noqa: E402
 import triage_gate as gate  # noqa: E402
 from capacity import Clock  # noqa: E402
@@ -531,6 +533,30 @@ class Tree(unittest.TestCase):
             raise RuntimeError("verifier crash")
         self.assertFalse(tree.parent.exists())
         self.assertEqual(len(self.worktrees().strip().splitlines()), 1)
+
+    def test_a_failed_removal_is_tried_again_once_the_folder_is_gone_by_the_path_git_recorded(self) -> None:
+        link = Path(self.tmp.name, "link")  # why: as /var is a link to /private/var on the Mac
+        link.with_name("real").mkdir()
+        link.symlink_to(link.with_name("real"))
+        real = git_cmd.git_try
+        for first in (None, subprocess.CompletedProcess([], 128)):
+            calls: list[tuple[tuple[str, ...], bool]] = []
+
+            def once_failing(*args: str, first=first, calls=calls, **run: Any) -> Any:
+                calls.append((args, tree.exists()))
+                return first if len(calls) == 1 else real(*args, **run)
+
+            with (
+                self.subTest(first=first),
+                mock.patch("scratch_tree.git_try", once_failing),
+                mock.patch.object(tempfile, "tempdir", str(link)),
+            ):
+                with self.tree(self.sha) as tree:
+                    self.assertEqual(len(self.worktrees().strip().splitlines()), 2)
+                remove = ("worktree", "remove", "--force", "--force", str(tree))
+                self.assertEqual(calls, [(remove, True), (remove, False)])
+                self.assertFalse(tree.parent.exists())
+                self.assertEqual(len(self.worktrees().strip().splitlines()), 1)
 
     def test_the_record_of_another_missing_worktree_stays(self) -> None:
         other = Path(self.tmp.name, "offline")

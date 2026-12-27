@@ -27,7 +27,7 @@ def scratch_tree(repo: Path, prefix: str, commit: str, error: type[Exception] = 
         for s in STOPS:
             if old[s] != signal.SIG_IGN:
                 signal.signal(s, _stop)
-        parent = Path(tempfile.mkdtemp(prefix=prefix))
+        parent = Path(tempfile.mkdtemp(prefix=prefix)).resolve()
         tree = parent / "tree"
         git("worktree", "add", "--detach", str(tree), commit, cwd=repo, error=error, timeout=120)
         yield tree
