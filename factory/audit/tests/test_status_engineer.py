@@ -173,10 +173,9 @@ class CrewCall(unittest.TestCase):
                 self.assertEqual(gh_gate.down(), "")
 
     def test_an_answer_nested_too_deep_gives_no_rows(self) -> None:
-        deep = "[" * 100_000 + "]" * 100_000
-        with self.assertRaises(RecursionError):
-            json.loads(deep)
-        self.assertEqual(self.read(deep), ([], "work: crew comments not read\n"))
+        # why: the depth that makes the parser raise differs by python version, so the parser is stood in for
+        with mock.patch.object(engineer.json, "loads", side_effect=RecursionError):
+            self.assertEqual(self.read(), ([], "work: crew comments not read\n"))
 
     def test_no_call_is_made_when_github_is_already_down(self) -> None:
         gh_gate.mark_down("test")
