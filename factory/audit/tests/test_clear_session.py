@@ -1,8 +1,13 @@
 from __future__ import annotations
 
+import contextlib
+import errno
+import fcntl
 import importlib.util
 import json
 import os
+import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -19,6 +24,8 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent")
 import clear_session  # noqa: E402
+import session_registry  # noqa: E402
+import tab_title  # noqa: E402
 
 SWEEP = hartlib.root.REPO_ROOT / ".claude/hooks/worktree_sweep.py"
 PID = os.getpid()  # why: tab_title drops a record whose pid is not alive; this test process is
@@ -145,6 +152,23 @@ class Base(unittest.TestCase):
 
     def set_marker(self, **changes: Any) -> None:
         (self.base / "clear" / f"{PID}.json").write_text(json.dumps({**self.marker(), **changes}), encoding="utf-8")
+
+    def dead_lock(self, text: str = "999999") -> Path:
+        path = self.base / "clear" / f"{PID}.lock"
+        path.write_text(text, encoding="utf-8")
+        return path
+
+    def hold_lock(self) -> None:
+        held = self.dead_lock().open("a", encoding="utf-8")
+        self.addCleanup(held.close)
+        fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+    def try_lock(self, pid: int = PID) -> bool:
+        try:
+            with clear_session.lock(pid, os.environ):
+                return True
+        except clear_session.Refused:
+            return False
 
 
 class Ready(Base):
@@ -426,25 +450,104 @@ class Clear(Base):
 
     def test_lock_of_a_dead_run_is_taken(self) -> None:
         self.make_ready()
-        (self.base / "clear" / f"{PID}.lock").write_text("999999", encoding="utf-8")
-        self.assertEqual(clear_session.clear("hart-7a", True, self.world), 0)
-        self.assertFalse((self.base / "clear" / f"{PID}.lock").exists())
+        for text in ("999999", str(PID), ""):  # why: only a kernel lock counts, never what the file says
+            with self.subTest(text=text):
+                path = self.dead_lock(text)
+                self.assertEqual(clear_session.clear("hart-7a", True, self.world), 0)
+                self.assertTrue(path.exists())
+
+    def test_two_waiters_on_the_lock_of_a_dead_run_one_gets_it(self) -> None:
+        self.dead_lock()
+        second = clear_session.lock(PID, os.environ)
+        got: list[str] = []
+        judged: list[int] = []
+
+        def enter_second() -> None:
+            try:
+                second.__enter__()
+            except clear_session.Refused as err:
+                got.append(str(err))
+            else:
+                self.addCleanup(second.__exit__, None, None, None)
+                got.append("second")
+
+        def dead(pid: int) -> bool:
+            judged.append(pid)
+            if len(judged) == 1:  # why: the second waiter comes in while the first still judges the old holder
+                enter_second()
+            return False
+
+        with mock.patch.object(session_registry, "alive", side_effect=dead):
+            with clear_session.lock(PID, os.environ):
+                if not got:
+                    enter_second()
+                self.assertIn("another clear-session runs", "".join(got))
+                self.assertFalse(self.try_lock())
+            self.assertTrue(self.try_lock())
+
+    def test_a_killed_run_frees_the_lock_and_its_child_does_not_hold_it(self) -> None:
+        code = (
+            "import os, subprocess, sys, time; sys.path[:0] = sys.argv[1:]; import clear_session\n"
+            f"with clear_session.lock({PID}, os.environ):\n"
+            "    child = subprocess.Popen(['sleep', '60'], close_fds=False, stdout=subprocess.DEVNULL)\n"
+            "    print(child.pid, flush=True)\n"
+            "    time.sleep(60)\n"
+        )
+        with subprocess.Popen([sys.executable, "-c", code, *sys.path], stdout=subprocess.PIPE, text=True) as run:
+            try:
+                assert run.stdout is not None
+                child = int(run.stdout.readline())
+                self.addCleanup(self.end, child)
+                self.assertFalse(self.try_lock())
+            finally:
+                run.kill()
+        self.assertTrue(self.try_lock())
+
+    def end(self, pid: int) -> None:
+        with contextlib.suppress(ProcessLookupError):
+            os.kill(pid, signal.SIGKILL)
+
+    def test_a_lock_the_system_cannot_give_refused(self) -> None:
+        self.make_ready()
+        with mock.patch.object(fcntl, "flock", side_effect=OSError(errno.ENOLCK, "no locks")):
+            self.assertIn("could not be taken", self.refused(clear_session.clear, "hart-7a", False, self.world))
+        self.assertEqual(self.fake.typed, [])
+
+    def lookups(self, *hits: list[tab_title.Record]) -> Any:
+        return mock.patch.object(tab_title, "live_records", side_effect=hits)
+
+    def two_ready(self) -> tuple[tab_title.Record, tab_title.Record]:
+        self.make_ready()
+        other, folder = 70099, self.base / "clear"
+        (folder / f"{other}.json").write_text(json.dumps({**self.marker(), "pid": other}), encoding="utf-8")
+        shutil.copy(folder / f"{PID}-handover.md", folder / f"{other}-handover.md")
+        shutil.copy(self.base / "sessions" / f"{PID}.json", self.base / "sessions" / f"{other}.json")
+        return tab_title.Record("moved", SESSION, PID, "one", ""), tab_title.Record("moved", SESSION, other, "two", "")
+
+    def test_a_name_that_moves_between_the_lookups_refused(self) -> None:
+        a, b = self.two_ready()
+        for dry in (False, True):
+            with self.subTest(dry=dry), self.lookups([a], [b]):
+                why = self.refused(clear_session.clear, "moved", dry, self.world, 2)
+                self.assertIn("'moved' moved to another session while the checks ran; run it again", why)
+        self.assertEqual(self.fake.typed, [])
+        self.assertTrue(self.try_lock() and self.try_lock(b.pid))
+
+    def test_a_name_that_doubles_or_goes_between_the_lookups_refused(self) -> None:
+        a, b = self.two_ready()
+        for second, words in (([a, b], "names 2 sessions"), ([], "no running session")):
+            with self.subTest(words=words), self.lookups([a], second):
+                self.assertIn(words, self.refused(clear_session.clear, "moved", False, self.world, 2))
+        self.assertEqual(self.fake.typed, [])
 
     def test_git_watcher_is_not_an_open_task(self) -> None:
         self.fake.children.append((70002, '/bin/sh -c exec 3<&0; "$@" & watcher=$!; wait sh /usr/bin/git -c x log'))
         self.make_ready()
         self.assertEqual(clear_session.clear("hart-7a", True, self.world), 0)
 
-    def test_empty_lock_of_a_killed_run_is_taken(self) -> None:
-        self.make_ready()
-        lock = self.base / "clear" / f"{PID}.lock"
-        lock.write_text("", encoding="utf-8")
-        os.utime(lock, (0, 0))
-        self.assertEqual(clear_session.clear("hart-7a", True, self.world), 0)
-
     def test_held_lock_refused(self) -> None:
         self.make_ready()
-        (self.base / "clear" / f"{PID}.lock").write_text(str(os.getpid()), encoding="utf-8")
+        self.hold_lock()
         self.assertIn("another clear-session", self.refused(clear_session.clear, "hart-7a", False, self.world))
         self.assertEqual(self.fake.typed, [])
 

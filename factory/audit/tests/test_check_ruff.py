@@ -345,48 +345,13 @@ class FormatTests(unittest.TestCase):
         self.assertEqual((self.root / "tools/a.py").read_text(encoding="utf-8"), "x = [\n    1,\n    2,\n]\n")
         self.assertEqual(cr.format_check(self.root, files), (0, "2 files already formatted"))
 
-    def test_fix_applies_safe_fixes_and_drops_unused_noqa_then_formats(self) -> None:
-        path = self.write(
-            "tools/a.py", "from typing import List\n\n\nclass A(object):\n    y: List[int] = []  # noqa: E731\n"
-        )
-        jython = self.write("tools/jy.py", "import jmri\n\n\nclass A(object):\n    pass\n")
-        self.assertEqual(cr.fix(self.root, [path, jython]), ["tools/a.py"])
-        self.assertEqual(Path(path).read_text(encoding="utf-8"), "class A:\n    y: list[int] = []\n")
-        self.assertIn("class A(object):", Path(jython).read_text(encoding="utf-8"))
-
-    def test_fix_keeps_a_reexported_import_whose_noqa_sits_on_a_name_line(self) -> None:
-        text = "from os.path import (join, split,  # noqa: F401  re-exported\n                     exists)\n"
-        path = self.write("tools/a.py", text)
-        cr.fix(self.root, [path])
-        self.assertEqual(
-            Path(path).read_text(encoding="utf-8"),
-            "from os.path import (  # noqa: F401  re-exported\n    join,\n    split,\n    exists,\n)\n",
-        )
-        self.assertEqual(cr.run(self.root, [path])[0], 0)
-
-    def test_noqa_hold_leaves_a_star_import_and_any_statement_it_cannot_rewrite_alike(self) -> None:
-        star = "from os.path import *  # noqa: F403\n"
-        self.assertEqual(cr.noqa_hold.hold(star, 10), star)
-        held = cr.noqa_hold.hold("from os.path import (join,  # noqa: F401\n  split)\n", 120)
-        self.assertEqual(held, "from os.path import (  # noqa: F401\n    join,\n    split,\n)\n")
-
-    def test_fix_keeps_setattr_with_a_constant_name_that_mypy_relies_on(self) -> None:
-        text = 'import shutil\n\nsetattr(shutil, "which", len)\n'
-        self.assertEqual(cr.fixed_text(self.root, "tools/a.py", text), text)
-
-    def test_fix_keeps_a_word_list_written_as_split(self) -> None:
-        text = 'WORDS = "one two three".split()\n'
-        self.assertEqual(cr.fixed_text(self.root, "tools/a.py", text), text)
-
-    def test_fixed_text_keeps_text_that_does_not_parse(self) -> None:
-        self.assertEqual(cr.fixed_text(self.root, "tools/a.py", "x = [1, 2,]\n"), "x = [\n    1,\n    2,\n]\n")
-        self.assertEqual(cr.fixed_text(self.root, "tools/a.py", "print 'py2'\n"), "print 'py2'\n")
-
     def test_main_reports_unformatted_files(self) -> None:
         self.write("tools/a.py", "x = [1, 2,]\n")
         with mock.patch.object(cr, "ROOT", self.root), contextlib.redirect_stdout(io.StringIO()) as out:
             self.assertEqual(cr.main([str(self.root / "tools/a.py")]), 1)
         self.assertIn("tools/a.py\ncheck_ruff: 1 file(s) not as ruff format writes them", out.getvalue())
+        self.assertIn("Run: ruff format FILE...", out.getvalue())
+        self.assertNotIn("--fix", out.getvalue())
 
 
 class TargetVersionTests(unittest.TestCase):

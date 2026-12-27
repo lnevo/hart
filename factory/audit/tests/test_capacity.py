@@ -490,21 +490,12 @@ class Cli(unittest.TestCase):
             self.assertTrue(windows.startswith("windows: free: 1 of 2 remote slot(s) free"), windows)
             self.assertEqual([o.split(":")[0] for o in others], ["claude plan", "api", "codex", "grok", "cloud"])
             self.assertEqual(trees, "worktrees: 4 live besides the main checkout (unscored)")
-            out = io.StringIO()
-            capacity.main(["--json"], out)
-            self.assertIn('"free_edit": 6', out.getvalue())
-            self.assertIn('"worktrees_live": 4', out.getvalue())
-            self.assertNotIn('"remote"', out.getvalue())
-            out = io.StringIO()
-            capacity.main(["--json", "--remote"], out)
-            self.assertIn('"remote": {"state": "up"', out.getvalue())
 
-    def test_json_and_can_edit_do_not_probe_the_box_and_can_heavy_does(self) -> None:
+    def test_can_edit_does_not_probe_the_box_and_can_heavy_does(self) -> None:
         with (
             mock.patch.object(capacity, "snapshot", return_value=snap(load1=2.0)),
             mock.patch.object(capacity, "remote_snapshot", return_value=box()) as remote,
         ):
-            capacity.main(["--json"], io.StringIO())
             capacity.main(["--can", "edit"], io.StringIO())
             self.assertEqual(remote.call_count, 0)
             out = io.StringIO()

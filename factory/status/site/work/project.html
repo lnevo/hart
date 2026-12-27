@@ -141,6 +141,6 @@ Portal.every(async()=>{
   const SM=await Portal.data('samples'); p.samples=Work.spanSamples(SM.samples,SM.shown,p.samples_span);
   header(p,D);
   Portal.sections([{id:'about',render:x=>about(x,D)},{id:'open',render:x=>openNow(x,D)},{id:'now',render:tiles},{id:'chronology',render:x=>chronologyBlock($('#chron'),x,ms(D.built||x.ended||x.started))},
-    {id:'load',render:x=>charts(x,D)},{id:'updates',render:feed},{id:'lanes',render:x=>{$('#lanenote').textContent=`${x.lanes.length} lanes`;$('#lanetable').innerHTML=lanesTable(x)||'<p class="note">No lanes logged.</p>'}}],p,null);
+    {id:'load',render:x=>charts(x,D)},{id:'updates',render:feed},{id:'lanes',render:x=>{$('#lanenote').textContent=`${x.lanes.length} lanes`;$('#lanetable').innerHTML=lanesTable(x,D.built)||'<p class="note">No lanes logged.</p>'}}],p,null);
 },e=>Portal.fail($('#tiles'),'This project',e),1);
 </script>

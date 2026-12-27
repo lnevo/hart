@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import contextlib
-import importlib.util
 import io
 import os
 import subprocess
@@ -13,6 +12,8 @@ from collections.abc import Iterable
 from pathlib import Path
 from unittest import mock
 
+from repo_template import load_module
+
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
@@ -20,11 +21,7 @@ import hartlib.core.paths  # noqa: E402
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
-_spec = importlib.util.spec_from_file_location("snapshot_outputs", ROOT / "factory/pipeline/snapshot_outputs.py")
-assert _spec is not None and _spec.loader is not None
-S = importlib.util.module_from_spec(_spec)
-sys.modules["snapshot_outputs"] = S  # why: its dataclasses look their module up while the class is made
-_spec.loader.exec_module(S)
+S = load_module("snapshot_outputs", ROOT / "factory/pipeline/snapshot_outputs.py")
 
 
 def write(root: Path, files: dict[str, bytes]) -> None:

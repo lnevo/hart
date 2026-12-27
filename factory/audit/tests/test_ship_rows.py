@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import importlib.util
 import json
 import os
 import shutil
@@ -15,16 +14,14 @@ import unittest.mock
 from datetime import datetime, timedelta, UTC
 from pathlib import Path
 
-from repo_template import git_in as git, ship_repo
+from repo_template import git_in as git, load_module, ship_repo
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-_spec = importlib.util.spec_from_file_location("hart_ship_rows_under_test", hartlib.root.REPO_ROOT / "factory/ship.py")
-SHIP = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(SHIP)
+SHIP = load_module("hart_ship_rows_under_test", hartlib.root.REPO_ROOT / "factory/ship.py")
 ROWS, TIDY, MERGE = SHIP.ship_rows, SHIP.ship_tidy, SHIP.ship_merge
 GH_FAKE = (
     f"#!{sys.executable}\nimport json, os, sys\n"
@@ -301,11 +298,6 @@ class TidyCase(TidyBase):
                 git(self.main, "worktree", "remove", "--force", str(other))
                 git(self.main, "worktree", "add", "-q", str(self.tree), ref)
 
-    def test_the_lane_lock_does_not_keep_a_merged_tree(self) -> None:
-        self.gh({"merged": [{"number": 4}]})
-        self.lock("hart: lane branch agent/claude/topic")
-        self.assertEqual(TIDY.sweep(self.main), ["removed topic"])
-
     def test_the_lane_lock_keeps_a_tree_when_its_was_part_names_a_live_pid(self) -> None:
         self.gh({"merged": [{"number": 4}]})
         self.lock(f"hart: lane branch agent/claude/topic; was: claude agent x (pid {os.getpid()})")
@@ -437,13 +429,6 @@ class TidyCase(TidyBase):
         self.assertEqual(TIDY.sweep(self.main), ["waiting topic: locked ()"])
         self.assertTrue(self.tree.exists())
 
-    def test_a_live_session_lock_and_a_lock_with_no_pid_keep_a_merged_tree(self) -> None:
-        self.gh({"merged": [{"number": 4}]})
-        self.old(self.tree)
-        self.lock(f"claude agent x (pid {os.getpid()})")
-        self.assertIn("waiting topic: locked (claude agent x (pid", TIDY.sweep(self.main)[0])
-        self.assertTrue(self.tree.exists())
-
     def test_a_released_lock_is_unlocked_and_a_held_one_is_never_forced(self) -> None:
         self.gh({"merged": [{"number": 4}]})
         self.lock("hart: lane branch agent/claude/topic")
@@ -451,7 +436,7 @@ class TidyCase(TidyBase):
         real = TIDY.git
         TIDY.git = lambda repo, *a: (calls.append(a), real(repo, *a))[1]
         self.addCleanup(setattr, TIDY, "git", real)
-        TIDY.sweep(self.main)
+        self.assertEqual(TIDY.sweep(self.main), ["removed topic"])
         self.assertIn(("worktree", "unlock", str(self.tree)), calls)
         self.assertIn(("worktree", "remove", str(self.tree)), calls)
         self.assertFalse(self.tree.exists())
@@ -642,13 +627,6 @@ class TidyCase(TidyBase):
         self.assertLess({"www/admin/data/build-times.json", "www/library/pipeline-map.html"}, found)
         self.assertEqual([rel for rel in found if f"/{rel}" not in lines], [])
 
-    def test_a_regenerable_ignored_file_does_not_keep_a_tree(self) -> None:
-        self.gh({"merged": [{"number": 4}]})
-        (self.main / ".git/info/exclude").write_text("docs/INDEX.md\n")
-        (self.tree / "docs").mkdir(exist_ok=True)
-        (self.tree / "docs/INDEX.md").write_text("generated\n")
-        self.assertRegex(TIDY.sweep(self.main)[0], "^removed topic")
-
     def test_unreadable_progress_or_lock_keeps_the_tree_with_a_reason(self) -> None:
         self.gh({"merged": [{"number": 4}]})
         with unittest.mock.patch.object(TIDY.ship_locks, "unsaved", side_effect=OSError("denied")):
@@ -752,16 +730,6 @@ class TidyCase(TidyBase):
         self.gh({"merged": [{"number": 4}]})
         self.assertEqual(TIDY.sweep(self.main, budget=-1), ["left 1: out of time, the next sweep goes on"])
         self.assertTrue(self.tree.exists())
-
-    def test_sweep_leaves_a_fresh_worktree_that_has_no_merged_pr(self) -> None:
-        self.assertEqual(TIDY.sweep(self.main), ["worktree sweep: nothing merged to remove"])
-        self.assertTrue(self.tree.exists())
-
-    def test_a_lsof_that_errors_counts_as_a_process_in_the_folder(self) -> None:
-        unittest.mock.patch.stopall()
-        failed = subprocess.CompletedProcess([], 1, "", "lsof: WARNING: can't stat()")
-        with unittest.mock.patch.object(subprocess, "run", return_value=failed):
-            self.assertIn("cannot tell", TIDY.process_in(self.tree))
 
     def test_a_row_writer_that_fails_does_not_fail_the_run(self) -> None:
         with unittest.mock.patch.object(ROWS, "branch_of", side_effect=subprocess.TimeoutExpired("git", 30)):

@@ -30,11 +30,9 @@ import argparse
 import ast
 import csv
 import functools
-import importlib.util
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from types import ModuleType
 from typing import Literal, NamedTuple
 
 sys.path[:0] = [
@@ -118,24 +116,6 @@ def is_docs(path: str) -> bool:
     if p.startswith(".claude/") and not p.startswith(CLAUDE_DOCS):
         return False
     return p.endswith(".md")
-
-
-def _by_path(name: str, rel: str) -> ModuleType:
-    """The module in the file `rel`, loaded once under `name` in sys.modules (the manifest's dataclasses look their
-    module up there)."""
-    if name in sys.modules:
-        return sys.modules[name]
-    spec = importlib.util.spec_from_file_location(name, ROOT / rel)
-    if spec is None or spec.loader is None:
-        raise ImportError(f"cannot load {rel}")
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[name] = module
-    try:
-        spec.loader.exec_module(module)
-    except BaseException:
-        del sys.modules[name]
-        raise
-    return module
 
 
 def verdict(paths: list[str], compare: str | None = None) -> Verdict:

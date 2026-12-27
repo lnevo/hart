@@ -175,7 +175,7 @@ class WorkTest(unittest.TestCase):
             {"at": at("12:30"), "kind": "merge", "text": "merged abc", "pr": 41, "commit": "abc"},
         ]
         prs = [pr(41, "agent/claude/sp-4", "MERGED", "2026-11-30T17:30:00Z"), pr(42, "agent/claude/other", "OPEN")]
-        jobs = [job("a", "SP-4", project="status-portal", branch="agent/claude/sp-4", pr=41, state="review")]
+        jobs = [job("a", "SP-4", project="status-portal", branch="agent/claude/sp-4", started=at("12:00"))]
         p, loose = projects(prs, {"status-portal": PAGE}, jobs, evs).values()
         self.assertEqual((loose.wave, [ln.prs for ln in loose.lanes]), ("unowned", [[42]]))  # why: no Lane line
         self.assertEqual(
@@ -433,12 +433,34 @@ class WorkTest(unittest.TestCase):
             self.assertEqual(done.returncode, 0, done.stderr)
             want = [str(copy), str(copy), str(ROOT), str(ROOT), str(copy / "factory/agent/git_cmd.py")]
             self.assertEqual(done.stdout.split(), want)
+            probe = (
+                f"import sys; sys.path.insert(0, {str(copy / 'factory/status')!r}); import layout; "
+                f"sys.path.insert(0, {str(copy / 'factory/agent')!r}); import api_pace; "
+                "print(api_pace.budget_forecast.__file__, api_pace.owner_notify.ship_locks.__file__)"
+            )
+            done = subprocess.run([sys.executable, "-c", probe], capture_output=True, text=True, timeout=60, env=env)
+            want = [str(copy / "factory/agent/budget_forecast.py"), str(copy / "factory/ship_locks.py")]
+            self.assertEqual(done.stdout.split(), want, done.stderr)
+
+    def test_a_copy_an_older_build_made_builds_without_the_pools(self):
+        with tempfile.TemporaryDirectory() as d:
+            copy = Path(d).resolve()
+            copy_tracked(build.CODE_PATHS, copy)
+            env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"} | {"HART_REPO": str(ROOT)}
+            probe = (
+                f"import sys; sys.path.insert(0, {str(copy / 'factory/status')!r}); import build; "
+                "print({r['state'] for r in build.timed_pools(build.step_timer.Steps('t'))})"
+            )
+            done = subprocess.run([sys.executable, "-c", probe], capture_output=True, text=True, timeout=60, env=env)
+            self.assertEqual(done.stdout.strip(), "{'no reading'}", done.stderr)
+            self.assertIn("cloud: ModuleNotFoundError", done.stderr)
 
     def test_a_cached_tree_missing_a_code_path_is_extracted_again(self):
         tar = io.BytesIO()
         with tarfile.open(fileobj=tar, mode="w") as tf:
-            for rel in build.CODE_PATHS:
-                tf.addfile(tarfile.TarInfo(f"{rel}/marker"), io.BytesIO(b""))
+            for rel in build.EXTRACTED:
+                name = rel if rel.endswith(".py") else f"{rel}/marker"
+                tf.addfile(tarfile.TarInfo(name), io.BytesIO(b""))
         fake_git = lambda *args, binary=False: {"rev-parse": "abc123\n", "archive": tar.getvalue()}[args[0]]
         with (
             tempfile.TemporaryDirectory() as d,
@@ -446,7 +468,7 @@ class WorkTest(unittest.TestCase):
             unittest.mock.patch.object(build, "git", side_effect=fake_git) as git,
         ):
             stale = Path(d) / "abc123"
-            for rel in OLD_CODE_PATHS:
+            for rel in build.CODE_PATHS:
                 (stale / rel).mkdir(parents=True)
             self.assertEqual(build.main_code(), stale / "factory" / "status" / "build.py")
             self.assertTrue(build.complete(stale))

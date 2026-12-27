@@ -400,19 +400,12 @@ def fetch(head: Head, repo: Path = ROOT) -> None:
         )
 
 
-def env_int(name: str, default: int) -> int:
-    try:
-        return int(os.environ.get(name, "") or default)
-    except ValueError:
-        return default
-
-
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("pr", type=int)
     ap.add_argument("--findings", type=Path, required=True, help="the /code-review findings JSON")
     ap.add_argument("--out", type=Path, help="output folder (default ~/.cache/hart/triage/<PR>)")
-    ap.add_argument("--jobs", type=int, default=env_int("TRIAGE_JOBS", DEFAULT_JOBS))
+    ap.add_argument("--jobs", type=int, default=capacity.env_int("TRIAGE_JOBS", DEFAULT_JOBS))
     ap.add_argument("--timeout", type=float, default=DEFAULT_TIMEOUT, help="seconds per verifier")
     args = ap.parse_args(argv)
     try:
@@ -422,11 +415,11 @@ def main(argv: list[str] | None = None) -> int:
     except (OSError, ValueError, TriageError) as exc:
         print(f"triage: {exc}", file=sys.stderr)
         return 2
-    fixed = env_int("HART_SESSION_CAP", 0)
+    fixed = capacity.env_int("HART_SESSION_CAP", 0)
     cap = SessionCap(
         fixed or capacity.snapshot().max_agents,
         running_claude,
-        waits=CapWaits(max_wait=env_int("HART_TRIAGE_MAX_WAIT", DEFAULT_MAX_WAIT)),
+        waits=CapWaits(max_wait=capacity.env_int("HART_TRIAGE_MAX_WAIT", DEFAULT_MAX_WAIT)),
         room=(lambda: True) if fixed else (lambda: capacity.snapshot().can("light")[0]),
         shared=DEFAULT_OUT / "start.lock",
     )

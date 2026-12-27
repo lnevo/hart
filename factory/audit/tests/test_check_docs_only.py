@@ -15,6 +15,8 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
+from repo_template import load_module
+
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
@@ -31,7 +33,7 @@ from hartlib.layout import devices  # noqa: E402
 
 FIELD_MASTER = devices.field_path().relative_to(ROOT).as_posix()  # a CSV master, by the one path
 
-manifest = changed_kind._by_path("pipeline_manifest", "factory/pipeline/manifest.py")
+manifest = load_module("pipeline_manifest", ROOT / "factory/pipeline/manifest.py")
 
 
 def kind_of(paths: list[str]) -> str:

@@ -31,6 +31,9 @@ class OwnerAskLanes(unittest.TestCase):
         evs = [ev("ask", "X-free", 1, project="p"), ev("answer", "X-free", 2, project="p")]
         p = projects([], {"p": "# P\n\nStatus: active\n"}, evs=evs)["p"]
         self.assertEqual(([e["kind"] for e in p.timeline], p.lanes), (["ask", "answer"], []))
+        no_page = [ev("ask", "X-free", 1), ev("answer", "X-free", 2)]
+        other = projects([], {}, [job("7")], no_page)["unowned"]
+        self.assertEqual((other.title, other.timeline, [ln.id for ln in other.lanes]), ("Other", no_page, ["U-7"]))
 
     def test_ask_leaves_an_existing_lane_status(self) -> None:
         found = projects([], {}, [job("7")], [ev("ask", "U-7", 5, text="q")])

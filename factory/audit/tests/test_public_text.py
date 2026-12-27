@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-import importlib.util
 import sys
 import tempfile
 import unittest
 from unittest import mock
 from pathlib import Path
+
+from repo_template import load_module
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -15,10 +16,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
-spec = importlib.util.spec_from_file_location("check_public_text", ROOT / "factory/audit/check_public_text.py")
-cpt = importlib.util.module_from_spec(spec)
-sys.modules["check_public_text"] = cpt
-spec.loader.exec_module(cpt)
+cpt = load_module("check_public_text", ROOT / "factory/audit/check_public_text.py")
 
 try:
     import pypdf  # noqa: F401

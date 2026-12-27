@@ -33,7 +33,7 @@ panels.toml and then checks them against each other: no file is an output of a s
 declarations() gives each job's step with every path it declares (inputs, quiet_inputs, outputs, programs).
 
 The code is in four modules beside this one, which this file imports and re-exports, so a caller loads this file by
-path (under any name; put the module in sys.modules before it runs) and finds every name here: manifest_base.py (the
+path (under any name; put the module in sys.modules before it runs) and finds the names it reads: manifest_base.py (the
 error, Edge, Repo, the path and glob rules, reading a manifest), manifest_checks.py (checks.toml: Step, load, the
 `jobs` lines), manifest_jobs.py (each job's declarations) and manifest_panels.py (panels.toml).
 """
@@ -62,29 +62,17 @@ finally:
 from manifest_base import (  # noqa: F401
     LOCAL,
     MANIFEST,
-    NAME_RE,
-    PROGRAM_RE,
-    ROOT,
     Edge,
     ManifestError,
     Repo,
     _shown,
     glob_regex,
-    is_glob,
-    path_problem,
-    read,
     repo,
     repo_from,
     tracked_files,
 )
 from manifest_checks import (  # noqa: F401
-    EDGE_KEYS,
-    FIELDS,
     GROUPS,
-    MODULE_RE,
-    PLAIN_DIR_RE,
-    PYTHON,
-    SHELL_PYTHON,
     WHOLE_REPO,
     Step,
     load,
@@ -92,20 +80,15 @@ from manifest_checks import (  # noqa: F401
     select,
     shell_line,
 )
-from manifest_jobs import Declared, covers, declarations, panel_jobs  # noqa: F401
+from manifest_jobs import covers, declarations, panel_jobs  # noqa: F401
 from manifest_panels import (  # noqa: F401
-    PANEL_EDGE_KEYS,
     PANEL_FIELDS,
     PANEL_JOB_PREFIX,
-    PANEL_MODES,
-    PANEL_WORD_RE,
     PANELS,
-    PANELS_RUNNER,
     PanelStep,
     load_panels,
     panel_check_lines,
     panel_lines,
-    panel_order_problems,
     panel_steps,
     parse_panels,
     runs_panels,

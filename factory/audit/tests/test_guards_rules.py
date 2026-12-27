@@ -20,7 +20,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/audit/tests")
 
-from guards_case import GIT_ONLY_PATH, ROOT, load, mock_env, run  # noqa: E402
+from guards_case import GIT_ONLY_PATH, ROOT, git_repo, load, mock_env, run  # noqa: E402
 from test_guards_yardmaster import FIELD_PUBLISH  # noqa: E402
 
 MAIN_GUARD = ROOT / ".claude/hooks/main_guard.py"
@@ -76,18 +76,9 @@ SUBAGENT_FALSE_BLOCKS = (
 )
 
 
-def git_repo(test: unittest.TestCase) -> str:
-    tmp = tempfile.TemporaryDirectory()
-    test.addCleanup(tmp.cleanup)
-    repo = os.path.realpath(tmp.name)
-    subprocess.run(["git", "init", "-q", "-b", "main", repo], check=True)
-    return repo
-
-
 class StagingKillingAndVendorEdits(unittest.TestCase):
     def setUp(self) -> None:
-        self.repo = git_repo(self)
-        subprocess.run(["git", "-C", self.repo, "checkout", "-q", "-b", "agent/claude/x"], check=True)
+        self.repo = git_repo(self, "agent/claude/x")
 
     def test_killing_by_a_shared_name_is_blocked(self) -> None:
         for command in (
@@ -213,8 +204,7 @@ class StagingKillingAndVendorEdits(unittest.TestCase):
 
 class GuardsFailClosed(unittest.TestCase):
     def setUp(self) -> None:
-        self.repo = git_repo(self)
-        subprocess.run(["git", "-C", self.repo, "checkout", "-q", "-b", "agent/claude/x"], check=True)
+        self.repo = git_repo(self, "agent/claude/x")
 
     def test_a_line_nested_too_deep_is_blocked_by_main_guard(self) -> None:
         line = "git add -A"
@@ -288,8 +278,7 @@ class SubagentReviewForms(unittest.TestCase):
 
 class KillCommitAndVendorForms(unittest.TestCase):
     def setUp(self) -> None:
-        self.repo = git_repo(self)
-        subprocess.run(["git", "-C", self.repo, "checkout", "-q", "-b", "agent/claude/x"], check=True)
+        self.repo = git_repo(self, "agent/claude/x")
 
     def code(self, command: str) -> int:
         return run(MAIN_GUARD, command, self.repo).returncode
@@ -376,8 +365,7 @@ class Registry(unittest.TestCase):
 
 class EachRowBlocksItsAct(unittest.TestCase):
     def setUp(self) -> None:
-        self.repo = git_repo(self)
-        subprocess.run(["git", "-C", self.repo, "checkout", "-q", "-b", "agent/claude/x"], check=True)
+        self.repo = git_repo(self, "agent/claude/x")
         # why: the two main-checkout rules know this repo by its marker files
         os.makedirs(os.path.join(self.repo, "factory", "agent"), exist_ok=True)
         Path(self.repo, "factory/ship.py").write_text("# marker\n", encoding="utf-8")
@@ -610,8 +598,7 @@ class AfterABlock(unittest.TestCase):
         row = {"at": at, "hook": "main_guard", "rule": "force-push", "session": "s1", "command": "git push -f origin x"}
         log.write_text(json.dumps(row) + "\n", encoding="utf-8")
         guard = load(MAIN_GUARD, "hart_main_guard_after_block")
-        repo = git_repo(self)
-        subprocess.run(["git", "-C", repo, "checkout", "-q", "-b", "agent/claude/x"], check=True)
+        repo = git_repo(self, "agent/claude/x")
         payload = json.dumps({"tool_input": {"command": "git push origin x"}, "cwd": repo, "session_id": "s1"})
         with (
             mock.patch.object(sys, "stdin", io.StringIO(payload)),

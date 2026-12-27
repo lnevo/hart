@@ -16,10 +16,10 @@ PR = 2780  # why: each crew session keeps one comment of its own on this PR and 
 OWNER = github_prs.REPO_SLUG.split("/")[0]  # why: the PR is public; a comment from any other login is not read
 NAMES = ("Cloud Engineer 1", "Cloud Engineer 2", "Cloud Engineer 3", "Windows Engineer")
 # why: a number shows for 2 h (as sessions.STALE); comments are asked for over 6 h, so a quiet session keeps its row
-# without a number until then. 6, not more: #2780 had 66 changed comments in 6 h and 106 in 8, and one call takes 100
+# without a number until then
 STALE = timedelta(hours=2)
 WINDOW = timedelta(hours=6)
-PAGE = 100  # why: the most GitHub gives in one call; the oldest come first, so the long-lived crew comments lead
+PAGE = 100  # why: the most GitHub gives at once; oldest first, and a busy 6 h had 201, so every page is read
 TIMEOUT = 20
 NEW_YORK = ZoneInfo("America/New_York")
 ZONES = {"UTC": UTC, "EST": timezone(timedelta(hours=-5)), "EDT": timezone(timedelta(hours=-4))}
@@ -28,6 +28,7 @@ LINE = re.compile(
     r"Context: (100|[1-9]?[0-9])% at (20[0-9]{2}-[0-9]{2}-[0-9]{2}) ([0-9]{2}:[0-9]{2}) (UTC|EST|EDT), "
     rf"({'|'.join(map(re.escape, NAMES))})(?:, model ([A-Za-z0-9][A-Za-z0-9.-]{{0,39}}))?"
 )
+MODEL_ID = re.compile(r"claude-([a-z]+)-(\d+)[-.](\d{1,2})(?!\d)")
 
 
 def reading(comment: Any, now: datetime) -> tuple[datetime, dict[str, Any]] | None:
@@ -49,7 +50,7 @@ def reading(comment: Any, now: datetime) -> tuple[datetime, dict[str, Any]] | No
     return when, {
         "session": m[5].lower().replace(" ", "-"),
         "name": m[5],
-        "model": m[6] or "",
+        "model": f"{got[1].title()} {got[2]}.{got[3]}" if (got := MODEL_ID.match(m[6] or "")) else m[6] or "",
         "projects": [],
         "context": int(m[1]) if now - when <= STALE else None,  # why: a stale reading keeps the row with no number
         "at": when.astimezone(NEW_YORK).isoformat(),
@@ -77,7 +78,7 @@ def read(now: datetime, real: Run | None = None) -> list[dict[str, Any]]:
     query = f"since={github_prs.stamp(now - WINDOW)}&per_page={PAGE}"
     try:
         done = gh_gate.run(
-            ["gh", "api", f"repos/{github_prs.REPO_SLUG}/issues/{PR}/comments?{query}"],
+            ["gh", "api", "--paginate", f"repos/{github_prs.REPO_SLUG}/issues/{PR}/comments?{query}"],
             real=alone,
             capture_output=True,
             text=True,

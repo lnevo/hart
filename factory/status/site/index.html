@@ -44,6 +44,7 @@ main{display:grid;gap:18px;margin-top:18px}
 .g .v{font-family:var(--f-head);font-size:2.1rem;font-weight:700;line-height:1}
 .g .v small{font-size:.9rem;color:var(--mute);font-weight:500;margin-left:3px}
 .g .s{font-size:.74rem;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:620px){.g .s{white-space:normal}}  /* a phone wraps the host load and usage lines, not clips them */
 .g svg{width:100%;height:34px;display:block}
 .g .ax{font-family:var(--f-mono);font-size:10.5px;fill:var(--mute)}
 .sp{fill:none;stroke:var(--blue);stroke-width:1.8} .spa{fill:var(--blue);opacity:.15}
@@ -156,24 +157,28 @@ function rail(){ if(!W) return; Portal.freshness($('#fw'),W.built,'Work');
   $('#deploys').innerHTML='<span class="lbl">Deploys</span>'+['pi','win','website'].map(dep).join('')+'<span class="lbl" style="margin-left:8px">CI</span>'+main;
   nextUp(W,nowMs);
 }
-// Next up: every planned lane (not done, with an ETA) across running projects, on a short now-to-later axis; overdue left of now.
+// Next up: work.up_next (as /admin/) on a short now-to-later axis; overdue left of now, rows with no eta_at counted only.
+// The axis reaches at most 12 h back and 24 h ahead; an ETA beyond that sits at the edge.
+function etaLabel(t,nowMs){const d=new Date(t), hm2=d.toTimeString().slice(0,5);
+  return d.toDateString()===new Date(nowMs).toDateString()?hm2:`${d.toLocaleDateString('en-GB',{day:'numeric',month:'short'})} ${hm2}`;}
 function nextUp(W,nowMs){
-  const P=[]; W.projects.filter(p=>p.status==='running').forEach(p=>p.lanes.filter(l=>!['done','merged'].includes(l.status)&&l.eta).forEach(l=>{
-    const m=/^(\d{1,2}):(\d{2})$/.exec(l.eta); if(!m) return; const d=new Date(nowMs); d.setHours(+m[1],+m[2],0,0); let t=d.getTime(); if(t<nowMs-12*3600e3) t+=864e5;
-    P.push({t,p,l})}));
-  P.sort((a,b)=>a.t-b.t);
-  const el=$('#nextup');
-  if(!P.length){el.innerHTML='<span class="k">Next up</span><span class="s">No ETAs logged. A lane gets one from its job record.</span>';return}
-  const W2=440, lo=Math.min(nowMs-30*60e3,P[0].t-15*60e3), hi=Math.max(nowMs+3*3600e3,P[P.length-1].t+30*60e3), X=t=>14+(t-lo)/(hi-lo)*(W2-28);
+  const rows=W.up_next||[], byId=Object.fromEntries(W.projects.map(p=>[p.id,p]));
+  const P=rows.map(r=>({r,t:r.eta_at?ms(r.eta_at):NaN})).filter(q=>!isNaN(q.t)).sort((a,b)=>a.t-b.t);
+  const el=$('#nextup'), none=rows.length-P.length, late=P.filter(q=>q.t<nowMs).length;
+  const head=['Next up',P.length?`${P.length} planned`:'',late?`${late} overdue`:'',none?`${none} with no ETA`:''].filter(Boolean).join(' · ');
+  if(!P.length){el.className='g wide';el.innerHTML=`<span class="k">${head}</span>`+(rows.length?'':'<span class="s">No open lanes.</span>');return}
+  const W2=440, lo=Math.max(nowMs-12*3600e3,Math.min(nowMs-30*60e3,P[0].t-15*60e3)), hi=Math.min(nowMs+24*3600e3,Math.max(nowMs+3*3600e3,P[P.length-1].t+30*60e3));
+  const X=t=>14+(Math.min(hi,Math.max(lo,t))-lo)/(hi-lo)*(W2-28);
   // each label takes the first level, 13 px apart, where it lies on no other; the chart grows with the levels
-  const used=[], L=P.map(q=>{const hm2=new Date(q.t).toTimeString().slice(0,5), lab=`${q.l.short||q.l.id} ${hm2}`, x=X(q.t), w=lab.length*6.4;
-    let lv=0; while(used.some(([a,b,l])=>l===lv&&!(x+w<a||x>b))) lv++; used.push([x,x+w,lv]); return {...q,x,lab,lv}});
+  const used=[], L=P.map(q=>{const p=byId[q.r.project], l=p?.lanes.find(l=>l.id===q.r.lane), eta=etaLabel(q.t,nowMs), lab=`${l?.short||q.r.lane} ${eta}`, x=X(q.t), w=lab.length*6.4;
+    const tx=Math.max(2,Math.min(x+3,W2-w-2));  // a label near the right edge moves left to stay inside
+    let lv=0; while(used.some(([a,b,l])=>l===lv&&!(tx-3+w<a||tx-3>b))) lv++; used.push([tx-3,tx-3+w,lv]); return {...q,p,l,eta,x,tx,lab,lv}});
   const ay=Math.max(46,20+13*Math.max(...L.map(q=>q.lv+1))), H2=ay+18;
   let g=`<line x1="14" x2="${W2-14}" y1="${ay}" y2="${ay}" stroke="var(--mute)"/><line x1="${X(nowMs)}" x2="${X(nowMs)}" y1="6" y2="${ay+4}" stroke="var(--fg)" stroke-dasharray="3 3" opacity=".7"/><text x="${X(nowMs)+4}" y="${ay+13}" class="ax">now</text>`;
-  L.forEach(({x,lab,lv,...q})=>{const late=q.t<nowMs, y=20+lv*13;
-    g+=`<g><title>${esc(q.p.title)} · ${esc(q.l.id)} · ${late?'overdue, ETA':'ETA'} ${esc(q.l.eta)} · ${esc(q.l.what||q.l.text||'')}</title><line x1="${x}" x2="${x}" y1="${y+2}" y2="${ay}" stroke="var(--line)"/><circle cx="${x}" cy="${ay}" r="5" fill="var(--panel2)" stroke="${late?'var(--warn)':'var(--blue)'}" stroke-width="2"/><text x="${x+3}" y="${y}" class="ax" style="fill:${late?'var(--warn)':'var(--fg)'}">${esc(lab)}</text></g>`});
-  el.innerHTML=`<span class="k">Next up · ${P.length} planned${P.some(q=>q.t<nowMs)?` · ${P.filter(q=>q.t<nowMs).length} overdue`:''}</span><svg viewBox="0 0 ${W2} ${H2}" style="height:auto" role="img" aria-label="${P.length} planned lanes by ETA">${g}</svg>`;
-  el.className='g wide '+(P.some(q=>q.t<nowMs)?'warn':'run');
+  L.forEach(({r,t,p,l,eta,x,tx,lab,lv})=>{const over=t<nowMs, y=20+lv*13;
+    g+=`<g><title>${esc(p?.title||r.project)} · ${esc(r.lane)} · ${over?'overdue, ETA':'ETA'} ${esc(eta)} · ${esc(l?.what||r.title||'')}</title><line x1="${x}" x2="${x}" y1="${y+2}" y2="${ay}" stroke="var(--line)"/><circle cx="${x}" cy="${ay}" r="5" fill="var(--panel2)" stroke="${over?'var(--warn)':'var(--blue)'}" stroke-width="2"/><text x="${tx}" y="${y}" class="ax" style="fill:${over?'var(--warn)':'var(--fg)'}">${esc(lab)}</text></g>`});
+  el.innerHTML=`<span class="k">${head}</span><svg viewBox="0 0 ${W2} ${H2}" style="height:auto" role="img" aria-label="${P.length} planned lanes by ETA">${g}</svg>`;
+  el.className='g wide '+(late?'warn':'run');
 }
 function grades(){ if(!C) return; const G=C.grades, letter=(v,sc)=>{const c=G.cutoffs[sc];if(!c)return '';const i=c.findIndex(x=>v>=x-1e-9);return i<0?'F':G.letters[i]};
   const cats=C.categories.map(c=>{const s=c.scores,l=c.current||s[s.length-1],p=s.filter(x=>x.date<l.date).pop();return {c,l,d:p?l.value-p.value:0}}).sort((a,b)=>Math.abs(b.d)-Math.abs(a.d));

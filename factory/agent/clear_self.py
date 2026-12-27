@@ -134,14 +134,12 @@ def checked(pid: int, label: str, w: World) -> tuple[str, dict[str, Any], str]:
 
 def wait_and_clear(pid: int, session: str, w: World, mine: Mine, timeout: float = WAIT.total_seconds()) -> int:
     w.out(f"{w.now():%H:%M:%S} waiting for process {pid} (session {session[:8]}) to go idle")
-    locked = False
     try:
         if why := wait_idle(pid, session, w, timeout):
             return give_up(pid, why, w, mine)
         title = title_of(pid)
         label = title or f"process {pid}"
         with clear_session.lock(pid, w.env):
-            locked = True
             if new := clear_session.recap_cleared(pid, w):
                 w.out(f"{w.now():%H:%M:%S} already cleared with the recap (new session {new[:8]})")
                 return 0
@@ -149,11 +147,11 @@ def wait_and_clear(pid: int, session: str, w: World, mine: Mine, timeout: float 
             what = f"{label!r} (process {pid}, {tty}, ready since {marker['at']})"
             typing = clear_session.Typing(pid, tty, reg_name, title, what)
             code = clear_session.type_clear(typing, w, clear_session.SIGNAL_TIMEOUT)
+    except clear_session.PeerClears as err:
+        # why: a peer clear holds the lock, maybe mid-clear; a why on the marker would refuse its recap
+        w.out(f"{w.now():%H:%M:%S} gave up, nothing typed, marker left to the peer clear: {err}")
+        return 1
     except Refused as err:
-        if not locked:
-            # why: a peer clear holds the lock, maybe mid-clear; a why on the marker would refuse its recap
-            w.out(f"{w.now():%H:%M:%S} gave up, nothing typed, marker left to the peer clear: {err}")
-            return 1
         return give_up(pid, str(err), w, mine)
     except Exception as err:  # noqa: BLE001 - a waiter that dies must still spend the marker
         return give_up(pid, f"the waiter failed ({err!r})", w, mine)

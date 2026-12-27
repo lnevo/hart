@@ -45,6 +45,7 @@ OPEN, ENDED = ("running", "review"), ("merged", "closed", "ended")
 BLOCKS = ("owner", "ci", "review", "other")
 REMOTE = ("cloud", "windows")
 REMOTE_LOST = timedelta(hours=12)
+BEFORE_PR = timedelta(minutes=60)  # why: a guess for the build before the PR; set it from a week of records
 LOCK_WAIT, SYNC_EVERY, GH_TIMEOUT = 5.0, 300, 30
 # why: medians of the 200 PRs merged 12-22 to 12-26, from PR open to merge only; the build before the PR is not in them
 PR_OPEN_TO_MERGE_MINUTES = {
@@ -230,7 +231,7 @@ def fresh(ident: str) -> Job:
             kept["id"] = f"{name}-{n}"
         write(kept)
     began = now()
-    due = (began + usual("", 0)).isoformat()
+    due = (began + BEFORE_PR).isoformat()
     return BLANK | {"id": ident, "state": "running", "started": began.isoformat(), "due": due}
 
 

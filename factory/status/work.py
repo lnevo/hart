@@ -22,6 +22,7 @@ import bisect
 import json
 import os
 import sys
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field, replace
 from collections.abc import Callable
@@ -88,9 +89,11 @@ from work_projects import (  # why: the old names other modules and tests import
 SCHEMA = 1
 SAMPLE_HOURS = 24  # host load chart
 BLOCKS_SHOWN = 30
+BLOCK_DAYS = 7
 EVENTS_SHOWN = 200
 SAMPLES_SHOWN = 720  # per project page: thinned evenly when the project ran longer than 12 hours
 HOOK_BLOCKS = Path.home() / ".cache" / "hart" / "hooks"
+GUARDS = CODE / ".claude/hooks/guards.json"
 
 
 # ---- hook blocks ----
@@ -105,8 +108,16 @@ def hook_blocks(folder: Path = HOOK_BLOCKS, since: datetime | None = None) -> li
             except ValueError:
                 continue
             if isinstance(b, dict) and b.get("at") and (since is None or ms(b["at"]) >= since.timestamp()):
-                out.append({"at": b["at"], "hook": b.get("hook", ""), "rule": b.get("rule", "")})
-    return sorted(out, key=lambda b: ms(b["at"]), reverse=True)[:BLOCKS_SHOWN]
+                out.append({"at": b["at"], "hook": b.get("hook", ""), "rule": str(b.get("rule", ""))})
+    return sorted(out, key=lambda b: ms(b["at"]), reverse=True)
+
+
+def guard_ids(path: Path = GUARDS) -> set[str]:
+    try:
+        return {g["id"] for g in json.loads(path.read_text(encoding="utf-8"))["guard"]}
+    except (OSError, ValueError, LookupError, TypeError) as err:
+        print(f"work: guards.json not read, no hook block shown: {type(err).__name__}", file=sys.stderr)
+        return set()
 
 
 # ---- the whole file ----
@@ -233,6 +244,8 @@ def build(logs: Logs, now: datetime, name_check: decisions.NameCheck | None = No
     ).timestamp()  # compared as times: offsets differ across a DST change
     prs_ok = prs is not None
     prs = prs or []
+    ids = guard_ids()
+    blocks = [b for b in logs.blocks if b["rule"] in ids]  # why: an old row can hold free text, and the page is public
     deploys = [e for e in evs if e["kind"] == "deploy"]
     samples = [e for e in evs if e["kind"] == "sample"]
     unsampled = [e for e in evs if e["kind"] != "sample"]
@@ -266,7 +279,7 @@ def build(logs: Logs, now: datetime, name_check: decisions.NameCheck | None = No
         "github": prs_ok,
         "projects": projects_json,
         "sessions": sessions.build(logs.evs, now) + logs.crew,
-        "up_next": up_next.build(projects_json, open_pr_rows(prs)),
+        "up_next": up_next.build(projects_json, open_pr_rows(prs), logs.pages, now),
         "open_prs": open_pr_rows(prs),
         "unowned": [pr["number"] for pr in prs if pr["state"] == "OPEN" and pr["number"] not in owned],
         "proposed": [{**asdict(t), "state": t.state} for t in topics],
@@ -281,7 +294,9 @@ def build(logs: Logs, now: datetime, name_check: decisions.NameCheck | None = No
         "samples": [e for e in samples if ms(e["at"]) >= sample_from],
         # why: main() moves this out to data/samples.json, so the projects' spans share one copy of the samples
         "project_samples": spanned(samples, [p.samples_span for p in projects if p.samples_span]),
-        "blocks": logs.blocks,
+        "blocks": [b for b in blocks if ms(b["at"]) >= (now - timedelta(days=1)).timestamp()][:BLOCKS_SHOWN],
+        "block_counts": [{"rule": r, "count": n} for r, n in Counter(b["rule"] for b in blocks).most_common()],
+        "block_days": BLOCK_DAYS,
         "main": logs.main,
         "lands_stopped": lands_stopped(evs, prs),
         "decisions": waiting,
@@ -349,7 +364,7 @@ def main(argv: list[str] | None = None) -> int:
     with steps.step("work.pr_pages"):
         pages.update(unowned.pr_pages(prs or [], {**archived, **pages}, pr_lane, github_prs.page_reader(str(REPO))))
     logs = Logs(
-        evs, prs, pages, hook_blocks(since=now - timedelta(days=1)), main, archived,
+        evs, prs, pages, hook_blocks(since=now - timedelta(days=BLOCK_DAYS)), main, archived,
         asked=asked, coordinators=coordinators, flow=flow, jobs=jobs, crew=crew,
         files=owners.merged_files(REPO), late_bodies=late_bodies,
     )  # fmt: skip

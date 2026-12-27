@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import subprocess
 import sys
@@ -15,7 +16,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/status", "factory/agent")
+hartlib.root.use("factory/status", "factory/agent", root=hartlib.root.find_root(__file__))  # why: build copy
 import api_pace  # noqa: E402
 import budget_forecast  # noqa: E402
 import headquarters  # noqa: E402
@@ -27,14 +28,16 @@ if TYPE_CHECKING:
 
 FRESH = headquarters.CURSOR_FRESH
 # why: what a missing, damaged or locked source raises; that pool then says so and the others still print
-UNREADABLE = (OSError, ValueError, LookupError, TypeError, AttributeError, ArithmeticError, RuntimeError)
-UNREADABLE += (subprocess.SubprocessError,)
+UNREADABLE: tuple[type[Exception], ...] = (OSError, ValueError, LookupError, TypeError, AttributeError)
+UNREADABLE += (ArithmeticError, RuntimeError, ImportError, subprocess.SubprocessError)
 
 
 class Pool(NamedTuple):
     state: Literal["free", "busy", "blocked", "no reading"]
     why: str
     read: str = ""
+    page: str = ""  # why: the words for the public page; `why` can name a host, a path or a command
+    at: float | None = None
 
 
 def _env_path(name: str, default: str) -> Path:
@@ -45,18 +48,24 @@ def _ago(at: float | None, now: datetime) -> str:
     return "read at an unknown time" if at is None else f"read {plan_usage.ago(now.timestamp() - at)} ago"
 
 
-def mac(snap: Snapshot) -> Pool:
-    return Pool("free" if snap.free_light or snap.free_heavy else "busy", snap.line(), "read now")
+def mac(snap: Snapshot, now: datetime) -> Pool:
+    page = f"{snap.free_light} light or {snap.free_edit} editing agents free, {snap.free_heavy} heavy jobs free"
+    free = snap.free_light or snap.free_heavy
+    return Pool("free" if free else "busy", snap.line(), "read now", page, now.timestamp())
 
 
-def windows(box: Remote) -> Pool:
+def windows(box: Remote, now: datetime) -> Pool:
     why = box.line().removeprefix("windows: ").removeprefix("unusable: ")
     why += f"; {box.edit_places} editing places, use not known"
+    ts = now.timestamp()
     if box.state == "up":
-        return Pool("free" if box.free else "busy", why, "read under 30 s ago")
+        page = f"{box.free} of {box.slots} job slots free"
+        return Pool("free" if box.free else "busy", why, "read under 30 s ago", page, ts)
     if box.state == "unset":
-        return Pool("no reading", why)
-    return Pool("blocked", why, "read now, not probed" if box.state == "operating" else "read under 30 s ago")
+        return Pool("no reading", why, page="not set up")
+    if box.state == "operating":
+        return Pool("blocked", why, "read now, not probed", "the operating flag is set", ts)
+    return Pool("blocked", why, "read under 30 s ago", "it did not answer", ts)
 
 
 def plan(now: datetime) -> Pool:
@@ -64,31 +73,37 @@ def plan(now: datetime) -> Pool:
     shown = [w for k in plan_usage.WINDOWS if isinstance(w := saved.get(k), dict)]
     if not shown:
         return Pool("no reading", "no session has reported yet (the statusline writes it on each refresh)")
+    if not all(math.isfinite(w["percent"]) for w in shown):
+        raise ValueError("a percent that is no number")
     ts = now.timestamp()
     live = [w for w in shown if w["resets_at"] > ts]
     why = plan_usage.usage_line(saved, now).removeprefix("plan: ")
+    page = ", ".join(f"{'week' if w is saved.get('seven_day') else '5 hours'} {w['percent']:g}% used" for w in live)
+    at = max(w["observed_at"] for w in shown)
     # why: use only grows until the reset, so a full window blocks at any age; a low one counts only while fresh
     if any(w["percent"] >= 100 for w in live):
-        return Pool("blocked", why)
+        return Pool("blocked", why, page=page, at=at)
     fresh = any(ts - w["observed_at"] <= plan_usage.STALE.total_seconds() for w in live)
-    return Pool("free" if fresh else "no reading", why)
+    return Pool("free" if fresh else "no reading", why, page=page, at=at)
 
 
 def api(now: datetime) -> Pool:
     reading = api_pace.reading_now(now)
     if isinstance(reading, str):
         return Pool("no reading", reading)
-    read = _ago(reading.at.timestamp(), now)
+    at = reading.at.timestamp()
+    read = _ago(at, now)
     checked, launches = api_pace.books(now, reading, launch_log.log_path(), api_pace.jobs_dir())
     if why := api_pace.unusable(now, checked):
-        return Pool("blocked", why, read)
+        return Pool("blocked", why, read, "the balance or the launch log cannot be used", at)
     day = budget_forecast.daily(launches, now, reading)
     running = api_pace._running(api_pace.jobs_dir(), now)
     room = min(day.budget, api_pace.default_total_cap()) - day.spent - sum(running.values())
     why = f"{api_pace.usage_line(now, reading, launches).removeprefix('API: ')}; {len(running)} job(s) running"
     if room <= 0:
-        return Pool("blocked", f"no room in today's budget; {why}", read)
-    return Pool("busy" if len(running) >= api_pace.MAX_RUNNING else "free", why, read)
+        return Pool("blocked", f"no room in today's budget; {why}", read, "no room in today's budget", at)
+    page = f"${day.spent:.2f} of ${day.budget:.2f} spent today, {len(running)} jobs running"
+    return Pool("busy" if len(running) >= api_pace.MAX_RUNNING else "free", why, read, page, at)
 
 
 def _metered(pool: dict[str, int | float], at: float | None, now: datetime) -> Pool:
@@ -96,10 +111,10 @@ def _metered(pool: dict[str, int | float], at: float | None, now: datetime) -> P
     reset = datetime.fromtimestamp(pool["resets_at"], now.tzinfo)
     why = f"{used:g}% used, resets {reset:%a %m-%d %H:%M}"
     if used >= 100:
-        return Pool("blocked", why, read)
+        return Pool("blocked", why, read, why, at)
     if at is None or now.timestamp() - at > FRESH.total_seconds():
-        return Pool("no reading", f"the last one is over 48 h old ({why})", read)
-    return Pool("free", why, read)
+        return Pool("no reading", f"the last one is over 48 h old ({why})", read, why, at)
+    return Pool("free", why, read, why, at)
 
 
 def codex(now: datetime) -> Pool:
@@ -130,23 +145,50 @@ def cloud() -> Pool:
     return Pool("no reading", "no source a script can read; check the cloud sessions by hand")
 
 
-def _line(name: str, read: Callable[[], Pool]) -> str:
+def _age_min(at: float | None, now: datetime) -> int | None:
+    return None if at is None else max(0, int(now.timestamp() - at) // 60)
+
+
+def _read(read: Callable[[], Pool], now: datetime) -> Pool:
     try:
         pool = read()
+        _age_min(pool.at, now)  # why: a damaged time raises here, where it costs this pool only
+        return pool
     except UNREADABLE as err:
-        pool = Pool("no reading", f"its source could not be read ({type(err).__name__})")
-    return f"{name}: {pool.state}: {pool.why}" + (f"; {pool.read}" if pool.read else "")
+        why = f"its source could not be read ({type(err).__name__})"
+        return Pool("no reading", why, page="its source could not be read")
 
 
-def lines(snapshot: Callable[[], Snapshot], remote: Callable[[], Remote], now: datetime | None = None) -> list[str]:
-    at = now or datetime.now().astimezone()
-    pools: dict[str, Callable[[], Pool]] = {
-        "mac": lambda: mac(snapshot()),
-        "windows": lambda: windows(remote()),
+def pools(
+    snapshot: Callable[[], Snapshot], remote: Callable[[], Remote], at: datetime, only: str = ""
+) -> dict[str, Pool]:
+    readers: dict[str, Callable[[], Pool]] = {
+        "mac": lambda: mac(snapshot(), at),
+        "windows": lambda: windows(remote(), at),
         "claude plan": lambda: plan(at),
         "api": lambda: api(at),
         "codex": lambda: codex(at),
         "grok": lambda: grok(at),
         "cloud": cloud,
     }
-    return [_line(name, read) for name, read in pools.items()]
+    return {name: _read(read, at) for name, read in readers.items() if only in ("", name)}
+
+
+def lines(snapshot: Callable[[], Snapshot], remote: Callable[[], Remote], now: datetime | None = None) -> list[str]:
+    found = pools(snapshot, remote, now or datetime.now().astimezone())
+    return [f"{n}: {p.state}: {p.why}" + (f"; {p.read}" if p.read else "") for n, p in found.items()]
+
+
+def rows(
+    snapshot: Callable[[], Snapshot], remote: Callable[[], Remote], now: datetime, only: str = ""
+) -> list[dict[str, object]]:
+    """The same pools for the public page (headquarters.json)."""
+    return [
+        {
+            "name": name,
+            "state": p.state,
+            "why": p.page,
+            "age_min": _age_min(p.at, now),
+        }
+        for name, p in pools(snapshot, remote, now, only).items()
+    ]

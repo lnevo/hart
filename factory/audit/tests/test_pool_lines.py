@@ -14,8 +14,9 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/agent")
+hartlib.root.use("factory/agent", "factory/status")
 import budget_forecast  # noqa: E402
+import build  # noqa: E402
 import capacity  # noqa: E402
 import launch_log  # noqa: E402
 import pool_lines  # noqa: E402
@@ -218,6 +219,64 @@ class Meters(Home):
         self.starts("cloud", "no reading: no source a script can read")
 
 
+class Public(Home):
+    def rows(self, snapshot=mac, remote=box) -> dict[str, tuple]:
+        found = pool_lines.rows(snapshot, remote, NOW)
+        return {r["name"]: (r["state"], r["why"], r["age_min"]) for r in found}
+
+    def test_the_rows_name_no_host_path_or_command(self) -> None:
+        for state, want in (
+            ("up", ("free", "2 of 2 job slots free", 0)),
+            ("operating", ("blocked", "the operating flag is set", 0)),
+            ("unreachable", ("blocked", "it did not answer", 0)),
+            ("unset", ("no reading", "not set up", None)),
+        ):
+            with self.subTest(state=state):
+                self.assertEqual(self.rows(remote=lambda state=state: box(state))["windows"], want)
+        self.assertEqual(self.rows()["api"], ("no reading", "", None))
+        budget_forecast.save_balance(
+            budget_forecast.balance_path(), budget_forecast.Reading(60, NOW - timedelta(days=8))
+        )
+        self.assertEqual(self.rows()["api"], ("free", "$0.00 of $25.00 spent today, 0 jobs running", 8 * 24 * 60))
+        self.put(".cache/hart/launch-log.tsv", "damaged\n")
+        text = json.dumps(self.rows(remote=lambda: box("unreachable")))
+        for secret in ("box.example", str(self.home), "make ", "HART_"):
+            self.assertNotIn(secret, text)
+
+    def test_one_pool_can_be_read_alone(self) -> None:
+        def unread() -> capacity.Snapshot:
+            self.fail("the Mac was read for another pool")
+
+        self.assertEqual([r["name"] for r in pool_lines.rows(unread, box, NOW, "windows")], ["windows"])
+
+    def test_a_pool_that_cannot_be_read_says_so_and_the_others_go_on(self) -> None:
+        def broken() -> capacity.Remote:
+            raise ImportError("box.example at 192.0.2.7, /Users/someone")
+
+        got = self.rows(remote=broken)
+        for secret in ("box.example", "192.0.2.7", "/Users/"):
+            self.assertNotIn(secret, json.dumps(got))
+        self.assertEqual(got["windows"], ("no reading", "its source could not be read", None))
+        self.assertEqual(got["mac"], ("free", "8 light or 7 editing agents free, 1 heavy jobs free", 0))
+
+    def test_a_plan_file_with_a_damaged_number_is_no_reading(self) -> None:
+        good = {"percent": "1", "resets_at": str(RESET), "observed_at": str(PAST)}
+        for key, value in (
+            ("observed_at", '"x"'),
+            ("observed_at", "1e999"),
+            ("observed_at", "NaN"),
+            ("percent", "NaN"),
+        ):
+            for reset in (RESET, 1):
+                with self.subTest(key=key, value=value, reset=reset):
+                    window = good | {"resets_at": str(reset), key: value}
+                    body = ", ".join(f'"{k}": {v}' for k, v in window.items())
+                    self.put(".cache/hart/statusline/plan-usage.json", f'{{"five_hour": {{{body}}}}}')
+                    got = self.rows()
+                    self.assertEqual(got["claude plan"], ("no reading", "its source could not be read", None))
+                    self.assertEqual(got["mac"][0], "free")
+
+
 class Failures(Home):
     def test_one_failing_pool_does_not_stop_the_others(self) -> None:
         self.put(f"{USAGE}/cursor.json", "not json")
@@ -227,7 +286,7 @@ class Failures(Home):
             raise OSError("no load average")
 
         got = self.lines(broken)
-        self.assertEqual(list(got), ["mac", "windows", "claude plan", "api", "codex", "grok", "cloud"])
+        self.assertEqual(tuple(got), build.POOLS)
         self.assertEqual(got["mac"], "no reading: its source could not be read (OSError)")
         for pool in ("claude plan", "grok"):
             self.assertTrue(got[pool].startswith("no reading: its source could not be read"), got[pool])

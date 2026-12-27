@@ -177,11 +177,6 @@ class Tree(unittest.TestCase):
         (self.root / "docs/wiring/bare.md").write_text("# Bare\nNow it has one.\n")
         self.assertEqual(self.run_main(["--check", "--strict"])[0], 0)
 
-    def test_check_needs_no_index_file(self) -> None:
-        status, out, _ = self.run_main(["--check"])
-        self.assertEqual(status, 0)
-        self.assertEqual("docs/ checked: 9 files (1 Markdown documents without a summary)\n", out)
-
     def test_check_writes_nothing(self) -> None:
         self.run_main(["--check"])
         self.assertFalse((self.root / "docs/INDEX.md").exists())

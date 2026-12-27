@@ -3,7 +3,7 @@
 What both step manifests (factory/pipeline/checks.toml and panels.toml) are read and checked with: ManifestError, the
 Edge every input and output becomes, the Repo of tracked files the paths are checked against, the glob and path
 rules, and reading a manifest file's [[step]] tables. factory/pipeline/manifest.py is the entry point and
-re-exports every name here; load it, not this module (its docstring says what the loader checks).
+re-exports the names its callers read; load it, not this module (its docstring says what the loader checks).
 """
 
 from __future__ import annotations
@@ -175,13 +175,13 @@ def is_glob(pattern: str) -> bool:
     return any(c in pattern for c in "*?")
 
 
-def _path_list_problems(paths: list, where: Repo) -> list[str]:
+def _path_list_problems(paths: list, where: Repo | None) -> list[str]:
     out = []
     for p in paths:
         why = path_problem(p)
         if why:
             out.append(why)
-        elif not where.matches(p):
+        elif where is not None and not where.matches(p):
             out.append(f"{p} names no tracked file or folder and is not in LOCAL (factory/pipeline/manifest_base.py)")
     dup = sorted({p for p in paths if isinstance(p, str) and paths.count(p) > 1})
     if dup:
