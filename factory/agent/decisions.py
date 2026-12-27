@@ -13,7 +13,7 @@ import sys
 from collections.abc import Callable, Iterable
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Any, NamedTuple, TypedDict
+from typing import Any, NamedTuple, TypedDict, cast
 
 import events
 import git_cmd
@@ -468,21 +468,7 @@ def answer(
 
 
 def as_answer(rec: dict[str, Any]) -> Answer:
-    def text(key: str) -> str:
-        return str(rec.get(key) or "")
-
-    return Answer(
-        at=text("at"),
-        id=text("id"),
-        project=text("project"),
-        lane=text("lane"),
-        session=text("session"),
-        branch=text("branch"),
-        question=text("question"),
-        pick=text("pick"),
-        option=text("option"),
-        note=text("note"),
-    )
+    return cast(Answer, {k: str(rec.get(k) or "") for k in Answer.__annotations__})
 
 
 def recorded(path: Path | None = None, since: datetime | None = None) -> list[Answer]:
