@@ -53,24 +53,12 @@ def page_text(slug: str, root: Path = ROOT) -> str:
     return (root / PROJECTS / f"{slug}.md").read_text(encoding="utf-8")
 
 
-def pages_with_status(status: str, root: Path = ROOT) -> dict[str, str]:
-    out = {}
-    for slug in slugs(root):
-        try:
-            text = page_text(slug, root)
-        except (OSError, UnicodeDecodeError):
-            continue
-        if orient_pages.parse_page(f"{slug}.md", text).status == status:
-            out[slug] = text
-    return out
-
-
 def active(root: Path = ROOT) -> dict[str, str]:
-    return pages_with_status("active", root)
-
-
-def done_slugs(root: Path = ROOT) -> set[str]:
-    return set(pages_with_status("done", root))
+    return {
+        slug: text
+        for slug, text in all_pages(root).items()
+        if orient_pages.parse_page(f"{slug}.md", text).status == "active"
+    }
 
 
 def all_pages(root: Path = ROOT) -> dict[str, str]:
