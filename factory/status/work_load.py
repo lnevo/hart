@@ -52,16 +52,16 @@ def fresh(f: Path, cutoff: float) -> bool:
 
 
 def win_load(run: Run, repo: Path) -> dict[str, Any]:
-    env = run(
-        ["bash", "-c", 'source tools/env/load_env.sh && echo "$HART_WIN_SSH ${HART_WIN_SSH_PORT:-2222}"'],
-        capture_output=True,
-        text=True,
-        cwd=str(repo),
-        timeout=10,
-    ).stdout.split()
-    if len(env) != 2:
-        return {}
     try:
+        env = run(
+            ["bash", "-c", 'source tools/env/load_env.sh && echo "$HART_WIN_SSH ${HART_WIN_SSH_PORT:-2222}"'],
+            capture_output=True,
+            text=True,
+            cwd=str(repo),
+            timeout=10,
+        ).stdout.split()
+        if len(env) != 2:
+            return {}
         got = (
             run(
                 [

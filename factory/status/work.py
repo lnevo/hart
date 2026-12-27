@@ -21,6 +21,7 @@ import argparse
 import bisect
 import json
 import os
+import subprocess
 import sys
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
@@ -332,7 +333,7 @@ def main(argv: list[str] | None = None) -> int:
             try:
                 with steps.step("host.windows+mac"):
                     events.append("sample", **work_load.sample(REPO))
-            except OSError as e:
+            except (OSError, subprocess.SubprocessError) as e:
                 print(f"work: sample not written: {e}", file=sys.stderr)
         with steps.step("work.events"):
             evs, pages = list(events.read(since)), wiki_pages()

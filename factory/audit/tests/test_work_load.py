@@ -66,6 +66,16 @@ class Sample(unittest.TestCase):
         self.assertEqual(work_load.win_load(Runner(ssh_out=None), Path("/repo")), {})
         self.assertEqual(work_load.win_load(Runner(ssh_out="x"), Path("/repo")), {})
 
+    def test_a_late_load_env_loses_only_the_windows_figures(self) -> None:
+        def run(cmd: list[str], **kw: Any) -> SimpleNamespace:
+            if cmd[0] == "bash":
+                raise subprocess.TimeoutExpired(cmd, 10)
+            return Runner()(cmd, **kw)
+
+        got = work_load.sample(Path("/repo"), run, minute=10)
+        self.assertEqual(got["sessions"], 2)
+        self.assertNotIn("win_load1", got)
+
 
 class Subagents(unittest.TestCase):
     def test_plain_and_workflow_subagents_count_and_a_dangling_task_link_does_not_blank_it(self) -> None:
