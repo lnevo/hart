@@ -80,7 +80,7 @@ from work_github import (
     read_pages as read_pages,
     wiki_pages,
 )
-from work_projects import (  # noqa: F401  # why: the old names other modules and tests import
+from work_projects import (  # why: the old names other modules and tests import
     ProjectBuilder as ProjectBuilder,
     lands_stopped,
     ms,
