@@ -292,7 +292,7 @@ class Wait(SelfBase):
 
     def test_a_peer_clear_running_types_nothing(self) -> None:
         self.make_ready()
-        (self.base / "clear" / f"{PID}.lock").write_text(str(PID), encoding="utf-8")
+        self.hold_lock()
         self.assertEqual(self.run_wait(), 1)
         self.assertEqual(self.fake.typed, [])
         self.assertIn("another clear-session runs", self.out[-1])

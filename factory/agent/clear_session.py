@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import fcntl
 import hashlib
 import json
 import os
@@ -29,7 +30,6 @@ POLL = 0.25
 CONTINUE = "Continue from your recap before /clear."  # why: /clear alone leaves the session idle until a prompt comes
 PS_TIMEOUT = 5
 STYLE_TIMEOUT = 5  # why: a blocked Python API prompt must not stall the recap wait
-LOCK_EMPTY = 2.0  # why: a run killed between creating the lock and writing its pid leaves it empty
 SECTIONS = ("Goal", "Decisions", "Open PRs", "Next step")
 MAX_HANDOVER = 1400  # why: the session-start output is saved to a file past its limit; only ~2 KB show inline
 # why: the recap may name a file of any size, and the fresh session fills up reading it. 100,000 bytes is about the
@@ -412,27 +412,17 @@ def check_target(name: str, w: World) -> tuple[tab_title.Record, str, dict[str, 
 def lock(pid: int, env: Mapping[str, str]):  # type: ignore[no-untyped-def]
     path = clear_dir(env) / f"{pid}.lock"
     path.parent.mkdir(parents=True, exist_ok=True)
-    for _ in range(2):
-        try:
-            fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-            break
-        except FileExistsError as err:
-            try:
-                holder, age = path.read_text(encoding="utf-8").strip(), time.time() - path.stat().st_mtime
-            except FileNotFoundError:
-                continue  # why: the holder let go between the open and the read
-            if (holder.isdigit() and not session_registry.alive(int(holder))) or (not holder and age > LOCK_EMPTY):
-                path.unlink(missing_ok=True)  # why: a killed run (closed tab, SIGKILL) never reached its finally
-                continue
-            raise Refused(f"another clear-session runs for process {pid} ({path})") from err
-    else:
-        raise Refused(f"the lock {path} could not be taken")
-    os.write(fd, str(os.getpid()).encode())
-    os.close(fd)
+    fd = os.open(path, os.O_CREAT | os.O_RDWR, 0o600)
     try:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as err:
+            raise Refused(f"another clear-session runs for process {pid} ({path})") from err
+        except OSError as err:
+            raise Refused(f"the lock {path} could not be taken") from err
         yield
     finally:
-        path.unlink(missing_ok=True)
+        os.close(fd)
 
 
 def cleared_line(name: str, since: datetime, w: World) -> bool:
@@ -467,6 +457,8 @@ def clear(name: str, dry: bool, w: World, timeout: float = SIGNAL_TIMEOUT) -> in
             w.out(f"{(target.title or target.name)!r} already cleared with the recap (new session {new[:8]})")
             return 0
         rec, tty, marker, reg_name = check_target(name, w)
+        if rec.pid != target.pid:
+            raise Refused(f"{name!r} moved to another session while the checks ran; run it again")
         what = f"{(rec.title or rec.name)!r} (process {rec.pid}, {tty}, ready since {marker['at']})"
         if dry:
             w.out(f"DRY: every check passed; would type '/clear' + Return into the iTerm2 session on {tty}: {what}")
