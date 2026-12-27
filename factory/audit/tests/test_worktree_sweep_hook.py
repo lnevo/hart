@@ -314,9 +314,9 @@ class LanesAtSessionStart(unittest.TestCase):
                 )
 
     def test_a_start_after_a_compaction_shows_the_lanes(self) -> None:
-        project = self.project('print("Lanes (from the PRs\' Lane lines):"); print("  p: P-L1 open #5")')
+        project = self.project('print("Lanes (from the job records):"); print("  p: P-L1 open #5")')
         context = run_start(self, project, "compact")
-        self.assertEqual(context, ["Lanes (from the PRs' Lane lines):", "  p: P-L1 open #5"])
+        self.assertEqual(context, ["Lanes (from the job records):", "  p: P-L1 open #5"])
 
 
 class SessionLineAtStart(unittest.TestCase):

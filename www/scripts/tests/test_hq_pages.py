@@ -84,6 +84,9 @@ class HeadquartersPages(unittest.TestCase):
             if rel == "admin/eng/index.html":
                 continue
             text = (WWW / rel).read_text(encoding="utf-8")
+            # a page may fetch through a script of its own folder
+            for src in re.findall(r'<script src="/(admin/[\w-]+\.js)"', text):
+                text += (WWW / src).read_text(encoding="utf-8")
             self.assertIn("/status/data/", text, rel)
 
     def test_sign_out_sessions_and_pocket_id_stay(self) -> None:
@@ -103,7 +106,7 @@ class HeadquartersPages(unittest.TestCase):
         )
         self.assertIn('mount(hqLanesHost, "super-lanes"', text, "the lanes bar has its own saved choice")
         filters = (WWW / "admin/filters.js").read_text(encoding="utf-8")
-        self.assertIn('key === "super-lanes" ? "project"', filters, "lanes default to grouped by project")
+        self.assertIn('key === "gm" ? "eta" : "project"', filters, "lanes default to grouped by project")
         self.assertIn("hqLaneBar(l, now)", text, "each live lane row gets a bar")
         self.assertIn('class: "trackway"', text)
 

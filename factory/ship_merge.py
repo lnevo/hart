@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import csv
+import fcntl
 import functools
 import json
 import os
@@ -9,6 +10,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from typing import TextIO
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(p / "tools/hartlib/src") for p in HERE.parents if (p / "tools/hartlib/src").is_dir()][:1]
@@ -35,7 +37,7 @@ RED = ("failure", "cancelled", "timed_out", "startup_failure", "action_required"
 FAILED = ("failure", "timed_out", "startup_failure")
 MIX_QUERY = (
     "query($owner:String!,$name:String!){repository(owner:$owner,name:$name){pullRequests(states:OPEN,first:100)"
-    "{nodes{number author{login} commits(first:250){nodes{commit{oid messageHeadline}}}}}}}"
+    "{nodes{number author{login} commits(first:250){nodes{commit{oid messageHeadline parents{totalCount}}}}}}}}"
 )
 FROM_MAIN = re.compile(r"^Merge (?:remote-tracking )?branch '(?:origin/)?main'|^Merge origin/main\b")
 PR_FIELDS = (
@@ -48,6 +50,7 @@ FEED_SCRIPT = "www/scripts/build_times_feed.py"
 SITE_SCRIPT = "www/scripts/deploy_hartrailroad.sh"
 LOCK_HELD = 3
 POLL, MERGE_WAIT, REGISTER_WAIT, RUN_WAIT = 15, 3600, 600, 3600
+GH_TIMED_OUT, FIX_WAIT = 124, 120
 
 
 def land_dir() -> Path:
@@ -79,8 +82,8 @@ def finish(number: int, code: int, text: str) -> int:
     return code
 
 
-def pr_data(repo: Path, number: int) -> dict:
-    done = gh(repo, "pr", "view", str(number), "--json", PR_FIELDS, check=False)
+def pr_data(repo: Path, number: int, timeout: float | None = None) -> dict:
+    done = gh(repo, "pr", "view", str(number), "--json", PR_FIELDS, check=False, timeout=timeout)
     if done.returncode:
         raise ShipError(f"PR #{number} cannot be read: {done.stderr.strip()[-200:]}")
     try:
@@ -134,17 +137,71 @@ def fix_uses() -> dict:
         raise ShipError(f"{path} cannot be read ({exc}), so a red run counts as used: mend that file first") from exc
 
 
-def refuse_used(run_id: int, number: int) -> None:
-    if (taken := fix_uses().get(str(run_id), number)) != number:
-        raise ShipError(f"run {run_id} was already used by #{taken}; wait for main's next push run")
+def refuse_used(run_id: int, number: int) -> dict:
+    uses = fix_uses()
+    if (taken := uses.get(str(run_id), number)) != number:
+        raise ShipError(
+            f"run {run_id} was already used by #{taken}; wait for main's next push run, or run make land PR={taken} again "
+            "(reopen that PR if it is closed), or rerun main's check until it is green"
+        )
+    return uses
 
 
-def record_fix(run_id: int, number: int) -> None:
+def write_uses(uses: dict) -> None:
+    path = land_dir() / "fix_forward.json"
     try:
-        uses = fix_uses() | {str(run_id): number}
-        put(land_dir() / "fix_forward.json", json.dumps(uses, indent=1, sort_keys=True) + "\n")
-    except (OSError, ShipError) as exc:
-        say(f"fix-forward use of run {run_id} not recorded: {exc}")
+        put(path, json.dumps(uses, indent=1, sort_keys=True) + "\n")
+    except OSError as exc:
+        raise ShipError(f"{path} cannot be written ({exc})") from exc
+
+
+def fix_lock() -> TextIO:
+    path = land_dir() / "fix_forward.lock"
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        lock = path.open("a")
+        fcntl.flock(lock, fcntl.LOCK_EX)
+    except OSError as exc:
+        raise ShipError(f"{path} cannot be locked ({exc}), so no PR that fixes a red main is armed") from exc
+    return lock
+
+
+def free_fix(repo: Path, run_id: int, number: int) -> None:
+    try:
+        pr = pr_data(repo, number, timeout=FIX_WAIT)
+        if pr["state"] != "OPEN" or pr["autoMergeRequest"] is not None:
+            raise ShipError(f"PR #{number} is merged, closed or armed")
+        # why: read again, since a make land from before the lock may have written its own use in between
+        if (uses := fix_uses()).get(str(run_id)) == number:
+            write_uses({run: pr for run, pr in uses.items() if run != str(run_id)})
+    except (ShipError, KeyError, TypeError) as exc:
+        say(f"run {run_id} stays used by #{number}: {exc}")
+
+
+def arm(repo: Path, number: int, sha: str, timeout: float | None = None) -> subprocess.CompletedProcess[str]:
+    try:
+        put(land_dir() / f"{number}.armed", sha + "\n")
+    except OSError as exc:
+        raise ShipError(f"PR #{number} is not armed: its head could not be written down ({exc})") from exc
+    how = ("--auto", "--merge", "--match-head-commit", sha)
+    return gh(repo, "pr", "merge", str(number), *how, check=timeout is None, timeout=timeout)
+
+
+def arm_fix(repo: Path, number: int, sha: str, run_id: int) -> None:
+    with fix_lock():
+        before = refuse_used(run_id, number)
+        write_uses(before | {str(run_id): number})
+        code = 1
+        try:
+            done = arm(repo, number, sha, timeout=FIX_WAIT)
+            if code := done.returncode:
+                raise ShipError(f"gh pr merge failed:\n{done.stdout}{done.stderr}")
+        except ShipError:
+            if code == GH_TIMED_OUT:
+                say(f"run {run_id} stays used by #{number}: GitHub may have armed it")
+            elif str(run_id) not in before:
+                free_fix(repo, run_id, number)
+            raise
 
 
 def check_main_red(repo: Path, pr: dict) -> int:
@@ -168,7 +225,8 @@ def mixed(repo: Path, number: int) -> list[str]:
 
     def commits(pr: dict) -> set[str]:
         found = (c["commit"] for c in pr["commits"]["nodes"])
-        return {c["oid"] for c in found if not FROM_MAIN.search(c["messageHeadline"])}
+        own = (c for c in found if not (FROM_MAIN.search(c["messageHeadline"]) and c["parents"]["totalCount"] > 1))
+        return {c["oid"] for c in own}
 
     own = next((p for p in nodes if p["number"] == number), None)
     if own is None:
@@ -319,14 +377,9 @@ def land(repo: Path, number: int) -> int:
         gh(repo, "pr", "ready", str(number))
         note(number, f"PR #{number} marked ready")
     if fixes:
-        refuse_used(fixes, number)  # why: another landing may have used the run since check_main_red
-    try:
-        put(land_dir() / f"{number}.armed", sha + "\n")
-    except OSError as exc:
-        raise ShipError(f"PR #{number} is not armed: its head could not be written down ({exc})") from exc
-    gh(repo, "pr", "merge", str(number), "--auto", "--merge", "--match-head-commit", sha)
-    if fixes:
-        record_fix(fixes, number)
+        arm_fix(repo, number, sha, fixes)
+    else:
+        arm(repo, number, sha)
     note(
         number,
         f"auto-merge armed on #{number} at {sha[:12]}; GitHub merges once `check` passes: make land-wait PR={number}",
@@ -415,15 +468,11 @@ def leave_site(repo: Path, number: int, sha: str) -> None:
 def deploy_site(main: Path, number: int, sha: str, files: list[str] | None) -> str:
     state = Path(os.environ.get("HART_DEPLOY_STATE") or Path.home() / ".cache/hart/auto-deploy")
     pending, failed = state / "pending", state / "failed"
-
-    def hold(why: str) -> str:
-        state.mkdir(parents=True, exist_ok=True)
-        pending.write_text(sha + "\n")
-        return f"site deploy: skipped, {why}; the next green merge deploys it, or run make deploy-site"
+    hold = functools.partial(hold_site, sha)
 
     if files is None:
         return hold("the PR's changed files could not be read")
-    if not [f for f in files if f.startswith("www/") and "/tests/" not in f] and not pending.exists():
+    if not on_site(files) and not pending.exists():
         return "site deploy: nothing under www/ changed"
 
     head = git(main, "rev-parse", "HEAD")
