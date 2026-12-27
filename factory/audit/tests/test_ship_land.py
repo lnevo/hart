@@ -5,7 +5,6 @@ from __future__ import annotations
 import argparse
 import contextlib
 import csv
-import importlib.util
 import io
 import json
 import os
@@ -16,16 +15,14 @@ import unittest
 import unittest.mock
 from pathlib import Path
 
-from repo_template import git_in as git, ship_repo
+from repo_template import git_in as git, load_module, ship_repo
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-_spec = importlib.util.spec_from_file_location("hart_ship_land_under_test", hartlib.root.REPO_ROOT / "factory/ship.py")
-SHIP = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(SHIP)
+SHIP = load_module("hart_ship_land_under_test", hartlib.root.REPO_ROOT / "factory/ship.py")
 MERGE = SHIP.ship_merge
 
 GH_FAKE = (
@@ -212,6 +209,17 @@ class LandCase(unittest.TestCase):
         own = {"number": 5, "author": {"login": "me"}, "commits": {"nodes": [{"commit": commit}]}}
         self.set(api_graphql=[own, {**own, "number": 6}])
         self.fails(self.land, 5, text="another open PR")
+
+    def test_only_a_real_merge_of_main_is_left_out_of_the_comparison(self) -> None:
+        for headline in ("Merge branch 'main' into x", "Merge remote-tracking branch 'origin/main'"):
+            for parents, shared in ((1, ["b" * 40]), (2, [])):
+                with self.subTest(headline=headline, parents=parents):
+                    commit = {"oid": "b" * 40, "messageHeadline": headline, "parents": {"totalCount": parents}}
+                    own = {"number": 5, "author": {"login": "me"}, "commits": {"nodes": [{"commit": commit}]}}
+                    self.set(api_graphql=[own, {**own, "number": 6}])
+                    self.assertEqual(MERGE.mixed(self.main, 5), shared)
+        asked = [c for c in map(json.loads, self.calls.read_text().splitlines()) if c[1] == "graphql"]
+        self.assertIn("messageHeadline parents{totalCount}", " ".join(asked[0]))
 
     def test_behind_branch_is_updated_and_stops(self) -> None:
         self.pr(mergeStateStatus="BEHIND")
