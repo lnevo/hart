@@ -625,9 +625,13 @@ def rm(repo: Path, target: str) -> str:
     tree = next((t for t in registered(main) if in_place(main, t) and t.path.resolve() == path), None)
     if tree is None:
         raise ShipError(f"{target} is not a worktree under .claude/worktrees (the main checkout is never removed)")
-    if why := why_kept(main, tree, Path.cwd().resolve(), any_lock=True):  # why: make wt-rm refuses any lock
-        raise ShipError(f"{tree.path.name} is kept: {why}")
-    return remove(main, tree)
+    try:
+        with ship_locks.gate(main):
+            if why := why_kept(main, tree, Path.cwd().resolve(), any_lock=True):  # why: make wt-rm refuses any lock
+                raise ShipError(f"{tree.path.name} is kept: {why}")
+            return remove(main, tree)
+    except ship_locks.GateShut as exc:
+        raise ShipError(f"{tree.path.name} is kept: {exc}") from exc
 
 
 def standing(main: Path, tree: Tree) -> str:

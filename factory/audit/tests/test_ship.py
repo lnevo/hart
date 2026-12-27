@@ -18,6 +18,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 SHIP = load_module("hart_ship_under_test", hartlib.root.REPO_ROOT / "factory/ship.py")
+import ship_base  # noqa: E402
 
 HOME = str(Path.home())
 NAME_STUB = "def contains_private_name(text):\n    return 'SECRETWORD' in text\n"
@@ -261,6 +262,45 @@ class ShipCase(unittest.TestCase):
         with self.assertRaises(SHIP.ShipError):
             SHIP.gh(self.tree, "pr", "edit", "5", "--title", "x")
 
+    def test_gh_pr_merge_allows_only_the_shapes_the_callers_build(self) -> None:
+        sha = "a" * 40
+        seen = []
+        (self.tree / "land").mkdir()
+        recorder = unittest.mock.Mock(side_effect=lambda _repo, *args, **_: seen.append(args))
+        with unittest.mock.patch.dict(os.environ, {"HART_LAND_LOGS": str(self.tree / "land")}):
+            with unittest.mock.patch.object(SHIP.ship_merge, "gh", recorder):
+                SHIP.ship_merge.arm(self.tree, 5, sha)
+        (built,) = seen
+        self.assertEqual(built, ("pr", "merge", "5", "--auto", "--merge", "--match-head-commit", sha))
+        for allowed in (built, ("pr", "merge", "5", "--disable-auto")):
+            self.assertTrue(ship_base.gh_allowed(allowed), allowed)
+        refused = (
+            (*built, "--admin"),
+            (*built, "--admin=true"),
+            (*built, "--squash"),
+            (*built, "--squash=true"),
+            (*built, "-s"),
+            (*built, "--rebase"),
+            (*built, "--delete-branch"),
+            (*built[:3], "--squash", *built[4:]),
+            (*built[:3], "--admin", "--merge", "--match-head-commit", sha),
+            (*built[:3], "--auto", "--merge", "--match-head-commit"),
+            (*built[:3], "--merge", "--auto", "--match-head-commit", sha),
+            (*built[:3], "--auto", "--merge", "--match-head-commit", "main"),
+            (*built[:3], "--auto", "--merge", "--match-head-commit", f"{sha} --admin"),
+            ("pr", "merge", "five", *built[3:]),
+            ("pr", "merge", *built[3:]),
+            ("pr", "merge", "5"),
+            ("pr", "merge", "5", "--disable-auto", "--admin"),
+            ("pr", "merge", "5", "--disable-auto=true"),
+            ("pr", "merge", "5", "--admin"),
+            ("pr", "merge", "5", "--auto", "--merge"),
+            ("pr", "merge"),
+        )
+        for args in refused:
+            with self.subTest(args=args):
+                self.assertFalse(ship_base.gh_allowed(args))
+
     def test_wt_refuses_a_subagent_worktree_and_a_bad_topic(self) -> None:
         agent = self.main / ".claude/worktrees/agent-a0123456789abcdef"
         git(self.main, "worktree", "add", "-q", "-b", "agent/claude/zz", str(agent), "origin/main")
@@ -272,6 +312,18 @@ class ShipCase(unittest.TestCase):
             SHIP.make_worktree("Bad Topic", "claude")
         with self.assertRaisesRegex(SHIP.ShipError, "already exists"):
             SHIP.make_worktree("topic", "claude")
+
+
+class TempTextCase(unittest.TestCase):
+    def test_the_text_is_in_a_file_with_the_suffix_until_the_block_ends_even_on_an_error(self) -> None:
+        for suffix in (".txt", ".md"):
+            with SHIP.temp_text("héllo\n", suffix) as name:
+                self.assertTrue(name.endswith(suffix))
+                self.assertEqual(Path(name).read_text(encoding="utf-8"), "héllo\n")
+            self.assertFalse(Path(name).exists())
+        with self.assertRaises(SHIP.ShipError), SHIP.temp_text("x", ".md") as name:
+            raise SHIP.ShipError("stop")
+        self.assertFalse(Path(name).exists())
 
 
 if __name__ == "__main__":

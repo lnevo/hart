@@ -14,7 +14,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE / "pipeline"))
 sys.path.insert(0, str(HERE))
 import timing_rows  # noqa: E402
-from ship_base import PY  # noqa: E402
+from ship_base import events_run  # noqa: E402
 
 STAMP = "%Y-%m-%dT%H:%M:%SZ"
 
@@ -80,8 +80,7 @@ def ready_event(repo: Path, error: Exception | None) -> None:
         reason = str(error).splitlines()[0] if str(error) else type(error).__name__
         seconds = f"{time.monotonic() - CURRENT['began']:.0f}"
         fields |= {"step": CURRENT["step"] or "start", "reason": reason[:300], "seconds": seconds}
-    argv = [PY, str(HERE / "agent/events.py"), "ready", text, *(f"{k}={v}" for k, v in fields.items())]
-    done = subprocess.run(argv, capture_output=True, text=True, timeout=60)
+    done = events_run("ready", text, fields)
     if done.returncode:
         print(f"make ready: run not logged in the event log: {done.stderr.strip()[-120:]}", file=sys.stderr)
 
@@ -156,7 +155,6 @@ def noticed(key: str) -> bool:
 def merge_event(number: int, sha: str, body: str) -> None:
     lane = re.match(r"\s*Lane:\s*(\S+)\s+of\s+(\S+)", body or "")
     fields = {"pr": number, "commit": sha} | ({"project": lane.group(2), "lane": lane.group(1)} if lane else {})
-    argv = [PY, str(HERE / "agent/events.py"), "merge", f"merged {sha}", *(f"{k}={v}" for k, v in fields.items())]
-    done = subprocess.run(argv, capture_output=True, text=True, timeout=60)
+    done = events_run("merge", f"merged {sha}", fields)
     if done.returncode:
         print(f"merge event not written: {done.stderr.strip()[-120:]}", file=sys.stderr)

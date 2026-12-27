@@ -290,6 +290,34 @@ class GateCase(HoldBase):
                 self.removed()
         self.assertEqual(len(shut), 2)
 
+    def test_wt_rm_checks_and_removes_inside_the_gate_and_takes_it_once(self) -> None:
+        shut = []
+
+        def look() -> None:
+            with self.assertRaises(LOCKS.GateShut), LOCKS.gate(self.main):
+                pass
+            shut.append(1)
+
+        real = TIDY.why_kept
+        check = lambda *a, **kw: (look(), real(*a, **kw))[1]  # noqa: E731
+        with unittest.mock.patch.object(TIDY, "why_kept", check):
+            with self.before_git("worktree", "remove", act=look):
+                self.assertRegex(self.rm(), "^removed topic")
+        self.assertEqual(len(shut), 2)
+        self.assertFalse(self.tree.exists())
+
+    def test_wt_rm_stops_with_one_line_while_a_sweep_holds_the_gate_and_removes_nothing(self) -> None:
+        with LOCKS.gate(self.main):
+            with self.assertRaisesRegex(SHIP.ShipError, "^topic is kept: .*another sweep runs"):
+                self.rm()
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err):
+                self.assertEqual(SHIP.main(["rm", "topic"]), 1)
+        self.assertRegex(err.getvalue(), r"\Amake rm: topic is kept: [^\n]*another sweep runs[^\n]*\n\Z")
+        self.assertTrue(self.tree.exists())
+        self.assertRegex(self.rm(), "^removed topic")
+        self.assertFalse(self.tree.exists())
+
     def test_a_shut_gate_keeps_every_tree_and_the_dry_run_says_the_same(self) -> None:
         for dirty in (False, True):
             self.dirty() if dirty else None
