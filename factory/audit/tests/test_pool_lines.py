@@ -25,7 +25,7 @@ NOW = datetime(2026, 12, 26, 12, 0, tzinfo=timezone(timedelta(hours=-5)))
 RESET = int((NOW + timedelta(days=3)).timestamp())
 PAST = int((NOW - timedelta(hours=1)).timestamp())
 USAGE = ".cache/hart/usage"
-OLD = "Documents/Railroad org/jobs"
+OLD = "Documents/old-usage"
 
 
 def stamp(hours: float) -> str:

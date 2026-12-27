@@ -547,11 +547,7 @@ Added on 2026-12-26, a wish of the owner: the Windows Engineer's context is miss
 - Code grader: read `factory/agent/report_cards_code.py` and `report_cards_rubric.toml` back from `91d292562^`. Other old measure code: `report_cards_v2_measures.py` and `report_cards_v2.toml` at `933d2a565^`.
 - Results outside git (for example one JSON line a night under `~/.cache/hart`) with a second copy. No tracked file, no PR.
 - The owner decided on 2026-12-26 (D1226-bd60) that Shipping and merging, Subagents and Reusable seams do not come back; their source is gone.
-- On the Mac since 2026-12-26, a crontab line at 04:37 runs the five cards:
-
-  ```
-  37 4 * * * cd /Users/lnevo/hart && export PATH=/Users/lnevo/.local/bin:/opt/homebrew/bin:/usr/bin:/bin && for c in project lean data code ux; do hart-python factory/agent/report_cards_nightly.py --only $c; done >> /Users/lnevo/.cache/hart/report-cards/cron.log 2>&1; cp /Users/lnevo/.cache/hart/report-cards/nightly.jsonl "/Users/lnevo/Documents/Railroad org/report-cards/nightly.jsonl"
-  ```
+- The nightly run on the Mac is described in [report-cards](../report-cards.md).
 - W8b: the report card tile, strip and views read the nightly results; `factory/status/cards_frozen.py` is replaced by that reader (used by `factory/status/build.py` and `summary.py`).
 - UX has a label of its own in the nightly run (`v2-nightly`), since its older points were scored with other rules.
 - `usable_card` in `factory/status/cards_read.py` refuses a line that has a score but no areas, with a test (#3395).
