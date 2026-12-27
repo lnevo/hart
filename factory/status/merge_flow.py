@@ -12,9 +12,10 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from github_prs import REPO_SLUG, load_cache
+
 Run = Callable[..., Any]
 CACHE = Path.home() / ".cache" / "hart" / "status" / "github-cache.json"
-REPO_SLUG = "lnevo/hart"
 REFRESH_DAYS = 1  # why: a PR merged just before midnight is read again the next day
 # why: the cron builds every minute; the merged list counts per day, so reading GitHub at most every 5 minutes is enough
 TTL = 5 * 60
@@ -38,14 +39,6 @@ def fetch_merged(run: Run, day: date) -> list[dict[str, Any]] | None:
             *("--limit", "1000", "--json", "number,title,headRefName,mergedAt,url,mergeCommit"),
         ],
     )
-
-
-def load_cache(path: Path) -> dict[str, Any]:
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-    return data if isinstance(data, dict) else {}
 
 
 def kept(merged: list[dict[str, Any]], since: date) -> tuple[list[dict[str, Any]], bool]:

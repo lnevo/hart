@@ -310,7 +310,7 @@ def summary(path: Path, now: datetime, days: int = 7) -> Totals | None:
 def _pool_json(pool: str, t: PoolTotal, overruns: list[End]) -> dict[str, object]:
     entry: dict[str, object] = {"launches": t.launches, "cap": round(t.cap, 2)}
     if t.ended:
-        # why: counts, cap sums and spent dollars only; job names and brief ids stay out of the public portal (headquarters.launch_pools)
+        # why: counts, cap sums and spent dollars only; job names and brief ids stay in the log
         entry |= {
             "ended": t.ended,
             "spent": round(t.spent, 2),
