@@ -215,7 +215,7 @@ class Life(JobCase):
         self.assertEqual(tuple(job), tuple(jr.BLANK))
         self.assertEqual((job["id"], job["title"], job["state"]), ("rerail--w3a", "one record", "running"))
         self.assertEqual(job["who"], {"session": "s-1", "name": "lead"})
-        self.assertEqual(jr.local(job["due"]) - jr.local(job["started"]), timedelta(minutes=10))
+        self.assertEqual(jr.local(job["due"]) - jr.local(job["started"]), timedelta(minutes=60))
         self.put(job["id"], {"started": "2026-12-01T00:00:00-05:00"})
         jr.start("worktree-agent-x", LANE, "other", {"agent": "fixer"})
         again = self.one()
