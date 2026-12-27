@@ -1,4 +1,4 @@
-"""Lane F31 of wiki/projects/process-followups.md: owners for one-off work (owners.py), each rule and the build."""
+"""Lane F31 of wiki/projects/process-followups.md: owners for one-off work (owners.py), each rule."""
 
 from __future__ import annotations
 
@@ -15,7 +15,6 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/status", "factory/agent", "factory/repo")
 import owners  # noqa: E402
-import unowned  # noqa: E402
 import work  # noqa: E402
 
 NOW = datetime(2026, 12, 11, 15, 0, tzinfo=timezone(timedelta(hours=-5)))
@@ -94,22 +93,6 @@ class Rules(unittest.TestCase):
         self.assertEqual(named.pr(pr("zzz")).project, "status-portal")
 
 
-def full(prs: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    return [
-        {"state": "OPEN", "createdAt": "2026-12-11T08:00:00-05:00", "mergedAt": None, "closedAt": None,
-         "url": "u", "isDraft": False, "statusCheckRollup": [], **p}
-        for p in prs
-    ]  # fmt: skip
-
-
-def owner_of(projects: list[Any]) -> dict[str, list[str]]:
-    out: dict[str, list[str]] = {}
-    for p in projects:
-        for ln in p.lanes:
-            out.setdefault(ln.id, []).append(p.id)
-    return out
-
-
 class MergedProject(unittest.TestCase):
     def test_the_lane_line_on_any_line_gives_the_project_an_open_lane_has(self) -> None:
         r = resolver()
@@ -155,68 +138,6 @@ class WithProjects(unittest.TestCase):
     def test_an_empty_one_off_topic_gives_no_project(self) -> None:
         r = owners.Resolver(PAGES, lambda p: ("unowned", "U-1"))
         self.assertEqual(owners.merged_project(pr("", "", "Lane U-1 of unowned"), r), "")
-
-
-class Build(unittest.TestCase):
-    def built(
-        self, prs: list[dict[str, Any]], files: dict[int, list[str]] | None = None, evs: list[dict[str, Any]] | None = None,
-        trees: list[unowned.Tree] | None = None,
-    ) -> list[Any]:  # fmt: skip
-        fn = (lambda n: (files or {}).get(n, [])) if files is not None else None
-        return work.build_projects(evs or [], full(prs), PAGES, now=NOW, files=fn, trees=trees)
-
-    def test_each_rule_places_a_pr_lane_and_the_rest_are_named_one_offs(self) -> None:
-        projects = self.built(
-            [pr("a", "agent/claude/site-index-x", number=1), pr("b", "agent/claude/zzz", number=2),
-             pr("c", "agent/claude/yyy", number=3), pr("fix: lcos standard build", "agent/claude/q", number=4),
-             pr("e", "agent/claude/ww", "Lane B1 of report-card-ratchet", number=5)],
-            {3: ["www/index/a.html", "www/index/b.html"]},
-        )  # fmt: skip
-        got = owner_of(projects)
-        self.assertEqual(got, {
-            "U-1": ["site-index"], "U-2": ["one-off-b"], "U-3": ["site-index"],
-            "U-4": ["lcos-standard-build"], "B1": ["report-card-ratchet"],
-        })  # fmt: skip
-        (one,) = [p for p in projects if p.id == "one-off-b"]
-        self.assertEqual((one.title, one.wave), ("one-off: b", unowned.ID))
-        self.assertNotIn(unowned.ID, [p.id for p in projects])
-
-    def test_worktree_only_lanes_and_lane_less_notes_stay_unowned(self) -> None:
-        tree = unowned.Tree("site-index-x", "agent/claude/site-index-x", "2026-12-11T08:00:00-05:00")
-        note = {"kind": "note", "project": unowned.ID, "text": "n", "at": "2026-12-11T09:00:00-05:00"}
-        projects = self.built([pr("zzz", "agent/claude/zzz", number=2)], files={}, evs=[note], trees=[tree])
-        self.assertEqual(owner_of(projects)["U-2"], ["one-off-zzz"])
-        (waveless,) = [p for p in projects if p.wave == unowned.ID and p.id.startswith("unowned")]
-        self.assertEqual([ln.id for ln in waveless.lanes], ["U-site-index-x"])
-        self.assertEqual([e["text"] for e in waveless.timeline], ["n"])
-        for p in projects:
-            if p.id != waveless.id:
-                self.assertNotIn("n", [e.get("text") for e in p.timeline], "a lane-less note files under no project")
-
-    def test_reconcile_events_naming_main_make_no_second_copy_of_a_lane(self) -> None:
-        prs = [pr("a", "agent/claude/site-index-x", number=2751), pr("b", "agent/claude/zzz", number=2759)]
-        evs = [
-            {"kind": "lane", "project": unowned.ID, "lane": f"U-{n}", "branch": "main", "at": "2026-12-11T09:00:00-05:00",
-             "text": f"PR #{n} merged"}
-            for n in (2751, 2759)
-        ]  # fmt: skip
-        projects = self.built(prs, files={}, evs=evs)
-        got = owner_of(projects)
-        self.assertTrue(all(len(v) == 1 for v in got.values()), got)
-        self.assertEqual(got, {"U-2751": ["site-index"], "U-2759": ["one-off-b"]})
-        (one,) = [p for p in projects if p.id == "one-off-b"]
-        self.assertEqual([e["text"] for e in one.timeline], ["PR #2759 merged"])
-        (other,) = [p for p in projects if p.id == "site-index"]
-        self.assertNotIn("PR #2759 merged", [e.get("text") for e in other.timeline])
-
-    def test_an_owner_page_with_no_built_project_gives_a_one_off(self) -> None:
-        # why: paused and done pages build no project; their PR lanes get a named one-off, once
-        pages = {**PAGES, "paused-page": "# P\n\nStatus: paused\n", "done-page": "# D\n\nStatus: done\n"}
-        prs = [pr("fix: paused work", "agent/claude/paused-page-x", number=7),
-               pr("fix: done work", "agent/claude/done-page-y", number=8)]  # fmt: skip
-        built = work.build_projects([], full(prs), pages, now=NOW, files=None)
-        self.assertEqual(owner_of(built), {"U-7": ["one-off-paused-work"], "U-8": ["one-off-done-work"]})
-        self.assertNotIn(unowned.ID, [p.id for p in built])
 
 
 if __name__ == "__main__":

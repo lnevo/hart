@@ -67,7 +67,7 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/agent", "factory/pipeline", "factory")
+hartlib.root.use("factory/agent", "factory/pipeline", "factory", root=hartlib.root.find_root(__file__))
 import claude_busy  # noqa: E402
 import ship_locks  # noqa: E402
 import timing_rows  # noqa: E402

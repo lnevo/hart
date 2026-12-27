@@ -108,6 +108,16 @@ class MergedSpan(unittest.TestCase):
     def test_no_merged_lanes(self) -> None:
         self.assertEqual(run([lane("H1", "running")])["merged_span"], {"n": 0, "start": "", "end": ""})
 
+    def test_compact_merged_today_is_the_lanes_work_json_names(self) -> None:
+        lanes = [lane(i, "merged", updated="2026-12-11T12:00:00-05:00") for i in ("H0", "H1")]
+        data = {"projects": [{"id": "p", "status": "running", "lanes": lanes, "merged_today": ["H1"]}]}
+        got = run_node(
+            "global.window=global;global.Portal={ms:Date.parse,esc:String};"
+            f"require({json.dumps(GANTT)});"
+            f"console.log(Gantt.rows({json.dumps(data)},Date.parse('{NOW.isoformat()}'),true).find(r=>r.t==='sum').m.n)"
+        )
+        self.assertEqual(got.strip(), "1")
+
     def test_planned_lane_without_eta_is_drawn_at_its_planned_start(self) -> None:
         probe = (
             "global.window={};global.Portal={esc:s=>s,ms:s=>Date.parse(s)};"
@@ -210,6 +220,25 @@ class Window(unittest.TestCase):
     def test_range_and_later_are_live_when_a_bar_ends_after_the_window(self) -> None:
         got = self.draw_disabled("2026-12-11T14:30:00-05:00", "2026-12-11T22:30:00-05:00")
         self.assertEqual((got["rng"], got["older"], got["newer"]), (False, True, False))
+
+
+class Words(unittest.TestCase):
+    def svg(self, **kw: Any) -> str:
+        lanes = json.dumps([lane("A", "blocked", **kw)])
+        return run_node(
+            "global.window={};global.Portal={esc:s=>s,ms:s=>Date.parse(s)};"
+            f"require({GANTT!r});"
+            "const n={},el={innerHTML:'',querySelector(){return n},querySelectorAll(){return []}};"
+            f"const D={{built:'2026-12-11T15:00-05:00',projects:[{{id:'p',title:'p',status:'running',lanes:{lanes}}}]}};"
+            "window.Gantt.draw(el,{},D);console.log(n.innerHTML)"
+        )
+
+    def test_the_status_column_takes_the_data_state(self) -> None:
+        self.assertIn(">blocked</text>", self.svg(state="blocked"))
+        self.assertIn(">waiting</text>", self.svg())  # data without `state`
+
+    def test_an_eta_on_another_day_names_it(self) -> None:
+        self.assertIn(">12 Dec ", self.svg(eta_at="2026-12-12T12:00:00-05:00"))
 
 
 if __name__ == "__main__":

@@ -17,8 +17,9 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("factory/agent", "factory/repo", root=hartlib.root.find_root(__file__))
 import events  # noqa: E402
 import home_projects  # noqa: E402
-import lanes  # noqa: E402
+from lead_takeover import is_main_checkout  # noqa: E402
 import orient_pages  # noqa: E402
+from project_pages import PROJECTS, ROOT, LaneError, page_text, require_project  # noqa: E402
 
 # why: a lesson becomes a lane or a PR, not a new prose rule (wiki/projects/process-reset.md, "each fix a lane")
 # why: owner D1213-8412: a retro only on a missed definition of done, an incident or an owner ask; at most 3 fixes
@@ -95,7 +96,7 @@ def retro_problems(text: str) -> list[str]:
 def closed_text(text: str, day: date) -> str:
     page = orient_pages.parse_page("page.md", text)
     if page.status_line is None:
-        raise lanes.LaneError("the page has no Status line to mark done")
+        raise LaneError("the page has no Status line to mark done")
     lines = text.splitlines(keepends=True)
     if page.status != "done":
         end = "\n" if lines[page.status_line - 1].endswith("\n") else ""
@@ -112,23 +113,21 @@ HOME = home_projects.HOME
 
 def close(
     slug: str,
-    root: Path = lanes.ROOT,
+    root: Path = ROOT,
     now: datetime | None = None,
     retro: str = "",
 ) -> list[str]:
-    if lanes.is_main_checkout(root):
-        raise lanes.LaneError(
-            "the main checkout is read-only: run make close-project in a worktree (make wt TOPIC=...)"
-        )
+    if is_main_checkout(root):
+        raise LaneError("the main checkout is read-only: run make close-project in a worktree (make wt TOPIC=...)")
     now = now or events.now()
-    path = root / lanes.PROJECTS / f"{slug}.md"
-    text = lanes.page_text(slug, root)
+    path = root / PROJECTS / f"{slug}.md"
+    text = page_text(slug, root)
     # why: a page already done was closed before the retro rule; it is left as it is
     # why: with no RETRO= reason, a retro the page holds anyway is still checked; a page without one closes
     asked = bool(retro) or retro_parts(text) is not None
     if orient_pages.parse_page("page.md", text).status != "done" and asked and (problems := retro_problems(text)):
-        raise lanes.LaneError(
-            f"{lanes.PROJECTS}/{slug}.md needs a retro before it closes: "
+        raise LaneError(
+            f"{PROJECTS}/{slug}.md needs a retro before it closes: "
             + "; ".join(problems)
             + ".\nEach fix names a lane id, a PR (#N) or none, so a lesson becomes work rather than a rule. "
             + "Paste this at the end of the page, fill it in, and run make close-project again:\n\n"
@@ -138,13 +137,13 @@ def close(
     try:  # why: the event first, so the page never says done while the portal still shows the project's ETAs
         events.append("project", f"{slug} done", at=now, project=slug, status="done")
     except OSError as err:
-        raise lanes.LaneError(f"the project event was not logged, so nothing changed: {err}") from err
+        raise LaneError(f"the project event was not logged, so nothing changed: {err}") from err
     if new != text:
         path.write_text(new, encoding="utf-8")
     try:  # why: clean-merges CM-5b; the Active projects line is generated from the pages' Status lines
         home_changed = home_projects.write(root)
     except home_projects.HomeError as err:
-        raise lanes.LaneError(f"the page is closed but {HOME} was not rewritten: {err}") from err
+        raise LaneError(f"the page is closed but {HOME} was not rewritten: {err}") from err
     return [
         f"{slug}: done; its ETAs ended",
         *(
@@ -152,7 +151,7 @@ def close(
             if asked
             else [f"  no retro asked (RETRO= miss, incident or owner asks for one): lessons go in {LESSONS}"]
         ),
-        f"  {lanes.PROJECTS}/{slug}.md: "
+        f"  {PROJECTS}/{slug}.md: "
         + (
             "Status done, no Lead line; it ships with this worktree's PR"
             if new != text
@@ -174,8 +173,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = ap.parse_args(argv)
     try:
-        lines = close(lanes.require_project(args.project), retro=args.retro)
-    except lanes.LaneError as err:
+        lines = close(require_project(args.project), retro=args.retro)
+    except LaneError as err:
         print(f"close-project: {err}", file=sys.stderr)
         return 2
     print("\n".join(lines))

@@ -17,7 +17,7 @@ import eta_grace  # noqa: E402
 
 
 def eta_time(eta: str, given: str) -> str:
-    # why: the real reader is work_state.eta_at; here an ETA is the same day as the note
+    # why: the real reader is lane_eta.eta_at; here an ETA is the same day as the note
     return given[:11] + eta + ":00"
 
 
