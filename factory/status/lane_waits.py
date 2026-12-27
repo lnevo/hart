@@ -36,6 +36,13 @@ def waits_on(ln: Mapping[str, Any], checks: Mapping[int, str]) -> str:
     return LANDING if all(s == "pass" for s in states) else CI
 
 
+def state_of(ln: Mapping[str, Any], waits: str) -> str:
+    status = str(ln.get("status", ""))
+    if status == "review":
+        return "in checks" if waits in (CI, CI_FAILED) else "in review"
+    return str(ln.get("state") or {"remote": "running", "ci": "in checks"}.get(status, status))
+
+
 def updated_at(ln: Mapping[str, Any]) -> float:
     ts = ln.get("updated") or ln.get("started") or ""
     return datetime.fromisoformat(ts).timestamp() if ts else float("-inf")
@@ -100,8 +107,11 @@ def annotate(
         cells = (starts_after or {}).get(p["id"], {})
         for ln in p["lanes"]:
             ln["waits"] = waits_on(ln, checks)
+            ln["state"] = state_of(ln, ln["waits"])
             if now is not None and is_planned(ln):
                 ln["planned_start"] = planned_start(ln, p["lanes"], cell_of(cells, ln["id"]), now)
         p["merged_span"] = merged_span(p["lanes"])
+        etas = [str(ln.get("eta_at") or "") for ln in p["lanes"] if ln.get("status") in OPEN]
+        p["due_at"], p["unscheduled"] = unowned.latest(etas), etas.count("")
         p["lanes"] = lane_order(p["lanes"])
     return projects
