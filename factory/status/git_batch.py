@@ -73,6 +73,8 @@ class Reader:
         stdin.write(f"{self.sha}:{path.rstrip('/')}\n".encode())
         stdin.flush()
         head = stdout.readline().split()
+        if len(head) < 2:
+            raise OSError("git cat-file ended early")
         if len(head) == 2 and head[1] == b"missing":
             return None
         kind, size = head[1].decode(), int(head[2])

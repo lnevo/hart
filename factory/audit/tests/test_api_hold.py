@@ -32,9 +32,7 @@ def ago(**time: float) -> datetime:
 
 class Hold(unittest.TestCase):
     def setUp(self) -> None:
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.dir = Path(tmp.name)
+        self.dir = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.log, self.jobs, self.balance = (self.dir / n for n in ("log.tsv", "jobs", "balance.toml"))
         named = {"HART_LAUNCH_LOG": self.log, "HART_API_JOBS_DIR": self.jobs, "HART_API_BALANCE": self.balance}
         named["HART_EVENTS_DIR"] = self.dir / "events"
