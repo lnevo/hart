@@ -115,7 +115,7 @@ ul.decide pre.block{font-family:var(--f-mono);font-size:.8rem;white-space:pre-wr
         <section class="panel" id="deploys">
           <div class="head"><h2>Deploys</h2><span class="note">Newest first.</span></div>
           <div class="tablewrap"><table id="deptable"></table></div>
-          <div id="blockwrap" hidden><h3 style="margin-top:14px">Hook blocks, last 24 hours</h3><ul class="feed" id="blocklist"></ul></div>
+          <div id="blockwrap" hidden><h3 style="margin-top:14px">Hook blocks, last 24 hours</h3><ul class="feed" id="blocklist"></ul><ul class="feed" id="blockcounts"></ul></div>
         </section>
       </div>
       <section class="panel">
@@ -372,8 +372,10 @@ function deploys(D){
   $('#deptable').innerHTML=D.deploys.length?'<tbody>'+D.deploys.slice(0,FEED_SHOWN).map(d=>
     `<tr><td class="mono">${esc(short(d.at.slice(0,10)))} ${esc(hm(d.at))}</td><td>${esc(d.host)}</td><td><span class="pill ${exitCls(d.exit)}">${esc(d.exit)}</span></td><td class="mono">${d.commit?`<a href="${REPO}/commit/${esc(d.commit)}"${Portal.out(REPO)}>${esc(String(d.commit).slice(0,9))}</a>`:''}</td></tr>`).join('')+'</tbody>'
     :'<tbody><tr><td class="note">No deploys logged yet.</td></tr></tbody>';
-  $('#blockwrap').hidden=!D.blocks.length;
+  const counts=D.block_counts||[];  // by rule id, over block_days; older data has none
+  $('#blockwrap').hidden=!D.blocks.length&&!counts.length;
   $('#blocklist').innerHTML=D.blocks.slice(0,FEED_SHOWN).map(b=>`<li><span class="t">${esc(hm(b.at))}</span><span class="k">${esc(b.hook)}</span><span>${esc(b.rule)}</span></li>`).join('');
+  $('#blockcounts').innerHTML=counts.map(c=>`<li><span class="t">${esc(D.block_days||7)} days</span><span class="k">${esc(c.count)}</span><span>${esc(c.rule)}</span></li>`).join('');
 }
 let feedAll=false;
 function feed(D){

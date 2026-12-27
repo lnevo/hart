@@ -20,6 +20,12 @@ let back=0, lastMax=0;  // how far the window is moved back from the default, in
 /** The status column's words for a bar class (owner, F19a preview: statuses in their own column). */
 const STATE={merged:'merged',running:'running',landing:'in review',waiting:'waiting',planned:'planned'};
 const hm=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+/** `hm`, with the day when `t` is not on `now`'s day. */
+const dayHm=(t,now)=>now==null||new Date(t).toDateString()===new Date(now).toDateString()?hm(t)
+  :`${new Date(t).toLocaleDateString('en-GB',{day:'numeric',month:'short'})} ${hm(t)}`;
+/** The status column's words: the data's `state` where it says more than the bar's class does. */
+const word=(k,l,compact)=>k!=='merged'&&['blocked','waiting on you','in checks'].includes(l.state)
+  ?(compact&&l.state==='waiting on you'?'on you':l.state):STATE[k];
 /** The ETA column: the merge time, the ETA, 'passed' or a dash. */
 /** Where a lane row goes on click (owner, 2026-12-11): its newest PR, else its section of the project's wiki page
     (a lane's detail heading, e.g. '### F16', has the anchor #f16 on GitHub; a lane with none opens the page). */
@@ -28,7 +34,7 @@ function laneHref(p,l){
   if(prs.length) return `${Portal.REPO}/pull/${Math.max(...prs)}`;
   return p.page?`${Portal.REPO}/blob/main/${p.page}#${String(l.id).toLowerCase().replace(/[^a-z0-9-]/g,'')}`:'';
 }
-const etaCell=(k,s)=>k==='merged'?hm(s.b):s.late?(s.eta?'passed':'—'):s.noEta?'—':hm(s.b);
+const etaCell=(k,s,now)=>k==='merged'?dayHm(s.b,now):s.late?(s.eta?'passed':'—'):s.noEta?'—':dayHm(s.b,now);
 
 /** The bar class of a lane: merged, running, landing (a PR in review or the merge queue), waiting or planned. */
 function kind(l){
@@ -48,11 +54,11 @@ function span(l,now){
   if(k==='planned'&&!eta&&a>now) return {a,b:a,late:false,noEta:true};
   return {a:Math.min(a,now),b:now,late:true,eta:eta||NaN};
 }
-const tip=(l,k,s,now)=>[`${l.id} · ${k}`,l.what,
+const tip=(l,k,s,now)=>[`${l.id} · ${l.state||k}`,l.what,l.who?'who: '+l.who:'',
   (l.prs||[]).length?'PRs '+l.prs.map(n=>'#'+n).join(', '):'',
   l.waits?'waits on: '+l.waits:'',
   k==='planned'?`planned start ${at(s.a)}`:l.started?`started ${at(ms(l.started))}`:'',
-  k==='merged'?`merged ${at(s.b)}`:s.late?(s.eta?'ETA passed':'no ETA'):s.noEta?'no ETA':`ETA ${at(s.b)}`].filter(Boolean).join('\n');
+  k==='merged'?`merged ${at(s.b)}`:s.late?(s.eta?`ETA passed, late by ${Math.max(1,Math.round((now-s.eta)/60000))} min`:'no ETA'):s.noEta?'no ETA':`ETA ${at(s.b)}`].filter(Boolean).join('\n');
 
 /** The rows to draw: per running project a header, its merged summary (or its merged lanes when opened), its open lanes. */
 function rows(D,now,compact){
@@ -98,8 +104,11 @@ const CTL='<div class="gctl"><button type="button" data-g="older" title="Move th
   '<button type="button" data-g="newer" title="Move the window 3 hours later">later ▸</button>'+
   '<button type="button" data-g="now" title="Back to the window around now">now</button><span class="gwin"></span></div><div class="gsvg"></div>';
 function draw(el,keyEl,D,opt){
-  const C=!!(opt&&opt.compact), {ROW,HEAD,PAD,COL,W,TITLE,ID}=C?SMALL:FULL;
+  const C=!!(opt&&opt.compact), {ROW,HEAD,COL,W,TITLE,ID}=C?SMALL:FULL;
   const now=ms(D.built), {R,x0,x1,max,fwd,off}=scale(D,now,C?0:back,C); if(!C){back=off; lastMax=max}
+  // the compact chart's ETA column is narrow: it moves the bars over when an ETA names its day
+  const wide=C&&R.some(r=>r.t==='lane'&&etaCell(kind(r.l),r.s,now).includes(' '));
+  const PAD=wide?{...SMALL.PAD,l:SMALL.PAD.l+20}:(C?SMALL:FULL).PAD;
   if(!R.length){el.innerHTML='<p class="note">No running project has lanes.</p>';keyEl.innerHTML='';return}
   if(C){if(!el.querySelector('.gsvg')) el.innerHTML='<div class="gsvg"></div>'}
   else{
@@ -137,8 +146,8 @@ function draw(el,keyEl,D,opt){
       const href=laneHref(r.p,r.l), out=edge(s.a,s.b);
       g+=`${href?`<a href="${esc(href)}" target="_blank" rel="noopener">`:''}<g class="hit${href?' link':''}"><title>${esc(tip(r.l,k,s,now))}${href?'\nClick: '+((r.l.prs||[]).length?'open the PR':'open its section of the project page'):''}</title>
         <text class="lbl${k==='merged'?' dim':''}" x="${COL.lane}" y="${cy+3.5}">${esc(r.l.id.length>ID?r.l.id.slice(0,ID-1)+'…':r.l.id)}</text>
-        <text class="lbl st ${k}${k==='merged'?' dim':''}" x="${COL.state}" y="${cy+3.5}">${STATE[k]}</text>
-        <text class="lbl${k==='merged'?' dim':''}" x="${COL.eta}" y="${cy+3.5}">${etaCell(k,s)}</text>
+        <text class="lbl st ${k}${k==='merged'?' dim':''}" x="${COL.state}" y="${cy+3.5}">${word(k,r.l,C)}</text>
+        <text class="lbl${k==='merged'?' dim':''}" x="${COL.eta}" y="${cy+3.5}">${etaCell(k,s,now)}</text>
         ${out?mark(out,cy,k):`<rect class="gbar ${k}" x="${a}" y="${y+2}" width="${b-a}" height="${ROW-4}" rx="2"/>`}${!out&&s.late&&b>hx?`<rect class="gbar late" x="${hx}" y="${y+2}" width="${b-hx}" height="${ROW-4}" rx="2"/>`:''}
         <rect x="0" y="${y}" width="${W}" height="${ROW}" fill="transparent"/></g>${href?'</a>':''}`;
     }

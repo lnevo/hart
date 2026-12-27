@@ -1689,7 +1689,7 @@ function hartUpNextRows(list, now) {
     const at = r.eta && t != null ? hartEtaLabel(t, now) : r.eta ? String(r.eta) : start || "no ETA";
     return {
       title: (r.lane ? r.lane + " · " : "") + String(r.title || r.lane || ""),
-      mark: at + " · " + (late ? hartLateText(t, now) : String(r.state || "")),
+      mark: at + " · " + String(r.state || ""),
       late,
       href: typeof r.url === "string" && r.url ? r.url : "/admin/super/#projects",
     };

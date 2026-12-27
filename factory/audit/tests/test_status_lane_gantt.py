@@ -221,6 +221,24 @@ class Window(unittest.TestCase):
         got = self.draw_disabled("2026-12-11T14:30:00-05:00", "2026-12-11T22:30:00-05:00")
         self.assertEqual((got["rng"], got["older"], got["newer"]), (False, True, False))
 
+class Words(unittest.TestCase):
+    def svg(self, **kw: Any) -> str:
+        lanes = json.dumps([lane("A", "blocked", **kw)])
+        return run_node(
+            "global.window={};global.Portal={esc:s=>s,ms:s=>Date.parse(s)};"
+            f"require({GANTT!r});"
+            "const n={},el={innerHTML:'',querySelector(){return n},querySelectorAll(){return []}};"
+            f"const D={{built:'2026-12-11T15:00-05:00',projects:[{{id:'p',title:'p',status:'running',lanes:{lanes}}}]}};"
+            "window.Gantt.draw(el,{},D);console.log(n.innerHTML)"
+        )
+
+    def test_the_status_column_takes_the_data_state(self) -> None:
+        self.assertIn(">blocked</text>", self.svg(state="blocked"))
+        self.assertIn(">waiting</text>", self.svg())  # data without `state`
+
+    def test_an_eta_on_another_day_names_it(self) -> None:
+        self.assertIn(">12 Dec ", self.svg(eta_at="2026-12-12T12:00:00-05:00"))
+
 
 if __name__ == "__main__":
     unittest.main()
