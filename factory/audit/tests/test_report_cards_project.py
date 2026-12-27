@@ -7,6 +7,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -210,10 +211,14 @@ class Housekeeping(unittest.TestCase):
             live = mock.patch.object(project.session_registry, "running_sessions", return_value={"s": 1})
             with here, live, mock.patch.object(project, "run", return_value=json.dumps([ended])):
                 self.assertEqual(project.job_counts(ROOT, NOW), {"lost_jobs": 1, "late_jobs": 1})
-                naive = (NOW - timedelta(minutes=1)).astimezone().replace(tzinfo=None).isoformat()
                 late = json.loads((at / "late.json").read_text())
-                (at / "late.json").write_text(json.dumps(late | {"due": naive}))
-                self.assertEqual(project.job_counts(ROOT, NOW)["late_jobs"], 1, "a time with no zone is the host's")
+                self.addCleanup(time.tzset)
+                with mock.patch.dict(os.environ, {"TZ": "Asia/Tokyo"}):  # why: east of UTC, so a wrong zone shows
+                    time.tzset()
+                    naive = (NOW - timedelta(minutes=1)).astimezone().replace(tzinfo=None).isoformat()
+                    (at / "late.json").write_text(json.dumps(late | {"due": naive}))
+                    self.assertEqual(project.job_counts(ROOT, NOW)["late_jobs"], 1, "a time with no zone is the host's")
+                time.tzset()
             many = json.dumps([ended] * 1000)
             for gone in ({"side_effect": MeasureError("502")}, *({"return_value": x} for x in (many, "{}", '""'))):
                 with here, live, mock.patch.object(project, "run", **gone):
