@@ -158,6 +158,7 @@ function rail(){ if(!W) return; Portal.freshness($('#fw'),W.built,'Work');
   nextUp(W,nowMs);
 }
 // Next up: work.up_next (as /admin/) on a short now-to-later axis; overdue left of now, rows with no eta_at counted only.
+// The axis reaches at most 12 h back and 24 h ahead; an ETA beyond that sits at the edge.
 function etaLabel(t,nowMs){const d=new Date(t), hm2=d.toTimeString().slice(0,5);
   return d.toDateString()===new Date(nowMs).toDateString()?hm2:`${d.toLocaleDateString('en-GB',{day:'numeric',month:'short'})} ${hm2}`;}
 function nextUp(W,nowMs){
@@ -165,8 +166,9 @@ function nextUp(W,nowMs){
   const P=rows.map(r=>({r,t:r.eta_at?ms(r.eta_at):NaN})).filter(q=>!isNaN(q.t)).sort((a,b)=>a.t-b.t);
   const el=$('#nextup'), none=rows.length-P.length, late=P.filter(q=>q.t<nowMs).length;
   const head=['Next up',P.length?`${P.length} planned`:'',late?`${late} overdue`:'',none?`${none} with no ETA`:''].filter(Boolean).join(' · ');
-  if(!P.length){el.className='g wide';el.innerHTML=`<span class="k">${head}</span>`+(rows.length?'':'<span class="s">No ETAs logged. A lane gets one with make note ETA=HH:MM.</span>');return}
-  const W2=440, lo=Math.min(nowMs-30*60e3,P[0].t-15*60e3), hi=Math.max(nowMs+3*3600e3,P[P.length-1].t+30*60e3), X=t=>14+(t-lo)/(hi-lo)*(W2-28);
+  if(!P.length){el.className='g wide';el.innerHTML=`<span class="k">${head}</span>`+(rows.length?'':'<span class="s">No open lanes.</span>');return}
+  const W2=440, lo=Math.max(nowMs-12*3600e3,Math.min(nowMs-30*60e3,P[0].t-15*60e3)), hi=Math.min(nowMs+24*3600e3,Math.max(nowMs+3*3600e3,P[P.length-1].t+30*60e3));
+  const X=t=>14+(Math.min(hi,Math.max(lo,t))-lo)/(hi-lo)*(W2-28);
   // each label takes the first level, 13 px apart, where it lies on no other; the chart grows with the levels
   const used=[], L=P.map(q=>{const p=byId[q.r.project], l=p?.lanes.find(l=>l.id===q.r.lane), eta=etaLabel(q.t,nowMs), lab=`${l?.short||q.r.lane} ${eta}`, x=X(q.t), w=lab.length*6.4;
     const tx=Math.max(2,Math.min(x+3,W2-w-2));  // a label near the right edge moves left to stay inside

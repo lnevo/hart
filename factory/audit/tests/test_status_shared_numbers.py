@@ -77,15 +77,26 @@ class NextUp(unittest.TestCase):
         x = float(got.split('class="ax" style=')[0].rsplit('<text x="', 1)[1].split('"')[0])
         self.assertLessEqual(x + len("a-long-lane-name 28 Dec 09:00") * 6.4, 440)
 
+    def test_the_axis_stops_12_hours_back_and_24_ahead(self) -> None:
+        overdue = "2026-12-22T12:00:00-05:00"  # 5 days before NOW
+        far = "2027-01-01T12:00:00-05:00"  # 5 days after NOW
+        got = self.draw([row("old", overdue), row("far", far)])["innerHTML"]
+        self.assertIn("Next up · 2 planned · 1 overdue", got)
+        self.assertEqual([p.split('"')[0] for p in got.split('<circle cx="')[1:]], ["14", "426"])
+        now_x = float(got.split('stroke-dasharray="3 3"')[0].rsplit('x1="', 1)[1].split('"')[0])
+        self.assertAlmostEqual(now_x, 14 + 12 / 36 * 412)
+        self.assertIn(">old 22 Dec 12:00</text>", got)
+        self.assertIn(">far 1 Jan 12:00</text>", got)
+
     def test_rows_with_no_eta_show_the_heading_alone(self) -> None:
         got = self.draw([row("a"), row("b")])
         self.assertEqual(got["innerHTML"], '<span class="k">Next up · 2 with no ETA</span>')
 
-    def test_no_rows_keep_the_empty_text(self) -> None:
+    def test_no_rows_say_no_open_lanes(self) -> None:
         empties: tuple[list[dict[str, Any]] | None, ...] = ([], None)
         for up_next in empties:
             got = self.draw(up_next)
-            self.assertIn("No ETAs logged.", got["innerHTML"])
+            self.assertIn(">No open lanes.</span>", got["innerHTML"])
             self.assertEqual(got["className"], "g wide")
 
 
