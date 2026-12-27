@@ -1589,6 +1589,11 @@ function coldGap(to) {
 /* "warm 13 s · n 9": the median and its n; "few runs" under BT.MIN_N. */
 const timed = (name, x) => x ? [name, `${secs(x.median)} · n ${x.n}${x.n < BT.MIN_N ? ` (${x.n} ${x.n === 1 ? "run" : "runs"}, too few for the step chart)` : ""}`].filter(Boolean).join(" ") : `${name} no runs yet`;
 const SINCE_ROWS = "since " + BT.CLEAN_LABEL;
+/* No new review times are recorded (rerail W3b), so the name of the stop says up to which day its figure counts. */
+const reviewName = () => {
+  const s = BT.series(STATION_SERIES.review), last = s ? Math.max(...s.points.map(p => Date.parse(p[0]))) : -Infinity;
+  return "Waiting for review" + (last > 0 ? " (to " + dayLabel(last) + ")" : "");
+};
 /* [name, description, x (a span or null), basis note] rows for a station's table; null x is "not timed". */
 const srow = (name, desc, x) => [name, desc, x ? x.median : null, x && x.n > 1 ? x.low : null, x && x.n > 1 ? x.high : null, x ? x.n : null, "m", "one run", !x];
 function stationDefs() {
@@ -1611,7 +1616,7 @@ function stationDefs() {
       srow("PR checks, full path", "Whole run, start to finish.", prFull), srow("guards job", "The guards job of the run.", guards),
       srow("slowest shard", "The slowest of the three test shards in each run.", shard),
       srow("CodeQL", "The CodeQL scan, which runs beside the other jobs.", codeql), srow("queue wait", "Time before the first job starts, all paths.", queue)] },
-    { id: "review", mp: "Stop 6", name: "Waiting for review", lines: [timed("review", review)], title: "MP 6 · Review or lane", what: "From the PR opened to the order to land · since " + BT.CLEAN_LABEL, rows: [srow("review or lane", "Time between the last make ready and make land.", review)] },
+    { id: "review", mp: "Stop 6", name: reviewName(), lines: [timed("review", review)], title: "MP 6 · Review or lane", what: "From the PR opened to the order to land · since " + BT.CLEAN_LABEL, rows: [srow("review or lane", "Time between the last make ready and make land.", review)] },
     { id: "land", mp: "Stop 7", name: "Merge", lines: [land ? `${mss(land.median)} · ${landingRuns(land.n)}` : "no landings yet"], title: "MP 7 · Merge", what: "GitHub · pull request opened to merged · last 7 days", note: LANDING_IS, rows: land ? [
       ["Landing, opened to merged", "The middle one of the last 7 days' landings, the lower of two.", land.median, land.n > 1 ? land.low : null, land.n > 1 ? land.high : null, land.n, "m", "one landing"],
       ["Main's run, not counted", "Main's checks after each of those merges. They start at the merge and are not in the landing.", land.mains && land.mains.median, land.mains && land.mains.n > 1 ? land.mains.low : null, land.mains && land.mains.n > 1 ? land.mains.high : null, land.mains && land.mains.n, "m", land.mains ? "one run" : "missing"]] : [] },
@@ -1689,7 +1694,7 @@ function periodRows(per) {
   let t = 0, opened = null, merged = null;
   JOURNEY.forEach(s => {
     if (s.id === "github") opened = t;
-    const x = got[s.id], row = { kind: x ? "" : "none", mp: s.mp, name: s.name, step: s.id, cmp: s.series, x, side: !!s.side, out: !!s.out, par: !!s.side, first: s.id === "main", few: nOf[s.id] > 0 };
+    const x = got[s.id], row = { kind: x ? "" : "none", mp: s.mp, name: s.id === "review" ? reviewName() : s.name, step: s.id, cmp: s.series, x, side: !!s.side, out: !!s.out, par: !!s.side, first: s.id === "main", few: nOf[s.id] > 0 };
     if (x) {
       row.l = Math.round(x.median);
       row.note = x.worked ? "worked out" : x.whole ? "PR opened to merged" : s.out ? "not counted: run by hand" : s.side || "";
