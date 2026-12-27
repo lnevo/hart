@@ -175,13 +175,13 @@ def is_glob(pattern: str) -> bool:
     return any(c in pattern for c in "*?")
 
 
-def _path_list_problems(paths: list, where: Repo) -> list[str]:
+def _path_list_problems(paths: list, where: Repo | None) -> list[str]:
     out = []
     for p in paths:
         why = path_problem(p)
         if why:
             out.append(why)
-        elif not where.matches(p):
+        elif where is not None and not where.matches(p):
             out.append(f"{p} names no tracked file or folder and is not in LOCAL (factory/pipeline/manifest_base.py)")
     dup = sorted({p for p in paths if isinstance(p, str) and paths.count(p) > 1})
     if dup:

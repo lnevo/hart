@@ -149,7 +149,7 @@ def _panel_list_problems(entry: dict, where: Repo | None) -> list[str]:
         i if isinstance(i, str) else i.get("path") for i in entry.get("outputs", []) if isinstance(i, (str, dict))
     }  # any other item is named by _panel_edge_problems above
     updates = entry.get("updates", [])
-    out += [f"updates: {msg}" for msg in _panel_paths_problems(updates, where)]
+    out += [f"updates: {msg}" for msg in _path_list_problems(updates, where)]
     out += [
         f"updates: {p} is not one of the step's outputs" for p in updates if isinstance(p, str) and p not in outputs
     ]
@@ -159,17 +159,8 @@ def _panel_list_problems(entry: dict, where: Repo | None) -> list[str]:
         if not isinstance(globs, list):
             out.append(f"programs: {prog}: must be a list of the paths it reads ([] for none)")
             continue
-        out += [f"programs: {prog}: {msg}" for msg in _panel_paths_problems(globs, where)]
+        out += [f"programs: {prog}: {msg}" for msg in _path_list_problems(globs, where)]
     return out
-
-
-def _panel_paths_problems(paths: list, where: Repo | None) -> list[str]:
-    """Why a list of paths or globs is not plain repo paths (and, with `where`, tracked or local ones)."""
-    if where is not None:
-        return _path_list_problems(paths, where)
-    out = [why for why in map(path_problem, paths) if why]
-    dup = sorted({p for p in paths if isinstance(p, str) and paths.count(p) > 1})
-    return out + ([f"{', '.join(dup)} listed twice"] if dup else [])
 
 
 def _panel_edge_problems(items: list, field: str, where: Repo | None) -> list[str]:
@@ -191,7 +182,7 @@ def _panel_edge_problems(items: list, field: str, where: Repo | None) -> list[st
             out.append(f"{item!r}: no path")
             continue
         paths.append(item["path"])
-    return out + _panel_paths_problems(paths, where)
+    return out + _path_list_problems(paths, where)
 
 
 def _panel_step(entry: dict) -> PanelStep:
