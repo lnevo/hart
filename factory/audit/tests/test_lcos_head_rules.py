@@ -56,23 +56,15 @@ class Extract(unittest.TestCase):
     def test_text_is_the_same_bytes_twice(self):
         self.assertEqual(SNAP.text(self.snap), SNAP.text(snapshot()))
 
-    def test_bad_turnout_state_stops(self):
-        bad = [pair("Mast 2L", "Bumper W-1", [OS1], [turnout("Switch 1", 8)])]
-        with self.assertRaises(SNAP.SnapshotError):
-            SNAP.pairs_of(bad, {}, NAMES, {"Mast 2L", "Bumper W-1"})
-
-    def test_block_without_a_sensor_stops(self):
-        bad = [pair("Mast 2L", "Bumper W-1", [dict(OS1, sensor=None)], [])]
-        with self.assertRaises(SNAP.SnapshotError):
-            SNAP.pairs_of(bad, {}, NAMES, {"Mast 2L", "Bumper W-1"})
-
-    def test_a_dump_error_item_stops(self):
-        for bad in (
-            [pair("Mast 2L", "Bumper W-1", [OS1], [{"error": "getTurnouts: boom"}])],
-            [pair("Mast 2L", "Bumper W-1", [{"error": "getBlocks: boom"}], [])],
+    def test_a_bad_pair_stops(self):
+        for name, blocks, turnouts, words in (
+            ("bad turnout state", [OS1], [turnout("Switch 1", 8)], ""),
+            ("block without a sensor", [dict(OS1, sensor=None)], [], ""),
+            ("dump error in the turnouts", [OS1], [{"error": "getTurnouts: boom"}], "boom"),
+            ("dump error in the blocks", [{"error": "getBlocks: boom"}], [], "boom"),
         ):
-            with self.assertRaisesRegex(SNAP.SnapshotError, "boom"):
-                SNAP.pairs_of(bad, {}, NAMES, {"Mast 2L", "Bumper W-1"})
+            with self.subTest(name), self.assertRaisesRegex(SNAP.SnapshotError, words):
+                SNAP.pairs_of([pair("Mast 2L", "Bumper W-1", blocks, turnouts)], {}, NAMES, {"Mast 2L", "Bumper W-1"})
 
     def test_masts_are_the_runs_not_masts_csvs(self):
         with tempfile.TemporaryDirectory() as tmp:

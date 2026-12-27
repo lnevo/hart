@@ -130,7 +130,7 @@ def idle_on_main(main: Path, tree: Tree) -> str:
     try:
         if gitdir.is_file():
             gitdir = Path(gitdir.read_text().split("gitdir:", 1)[1].strip())
-    except (OSError, IndexError):
+    except (OSError, ValueError, IndexError):
         return ""
     return ship_locks.idle_stamp(tree.path, gitdir)
 

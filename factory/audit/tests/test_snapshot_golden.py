@@ -66,6 +66,15 @@ def git(cwd: Path, *args: str) -> str:
     return done.stdout.strip()
 
 
+def new_repo(folder: Path) -> Path:
+    repo = folder / "repo"
+    repo.mkdir()
+    git(repo, "init", "-q", "-b", "main")
+    git(repo, "config", "user.email", "t@example.invalid")
+    git(repo, "config", "user.name", "t")
+    return repo
+
+
 # why: the site stand-in copies www/ as is, writes site/gen.txt from www/data.txt, and fails on a LEAK line, as the
 # why: real site build does on a leak; the check (isolated_argv) fails on the same word, for the files it is given
 SITE_BUILD = (
@@ -95,11 +104,7 @@ STEPS = (
 
 def golden_repo(folder: Path) -> None:
     # why: one repo per run, with its base commit already built for both step lists, so a test builds only its head
-    repo = folder / "repo"
-    repo.mkdir()
-    git(repo, "init", "-q", "-b", "main")
-    git(repo, "config", "user.email", "t@example.invalid")
-    git(repo, "config", "user.name", "t")
+    repo = new_repo(folder)
     www = {"www/p.html": b"<p>\n", "www/admin/a.html": b"<a>\n", "www/admin/b.js": b"b\n", "www/data.txt": b"12\n"}
     write(repo, {"src.txt": b"one\n", "a/src.txt": b"one\n", "lib/x.py": b"x\n", "wiki/w.md": b"w\n", **www})
     git(repo, "add", ".")
