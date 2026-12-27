@@ -617,6 +617,13 @@ class WorkTest(unittest.TestCase):
             got = work.hook_blocks(Path(d), since=datetime(2026, 11, 30, tzinfo=TZ))
         self.assertEqual([b["rule"] for b in got], ["c", "b", "a"])
 
+    def test_hook_blocks_skips_bytes_that_are_not_utf8_and_keeps_the_valid_lines(self):
+        good = b'{"at": "2026-11-30T10:00:00-05:00", "hook": "h", "rule": "%s"}\n'
+        with tempfile.TemporaryDirectory() as d:
+            Path(d, "blocks.jsonl").write_bytes(good % b"a" + b"\xff\xfe damaged\n" + good % b"b")
+            got = work.hook_blocks(Path(d))
+        self.assertEqual(sorted(b["rule"] for b in got), ["a", "b"])
+
 
 if __name__ == "__main__":
     unittest.main()

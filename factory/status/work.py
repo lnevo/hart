@@ -103,7 +103,7 @@ GUARDS = CODE / ".claude/hooks/guards.json"
 def hook_blocks(folder: Path = HOOK_BLOCKS, since: datetime | None = None) -> list[dict[str, Any]]:
     out = []
     for path in folder.glob("blocks*.jsonl"):
-        for line in path.read_text(encoding="utf-8").splitlines():
+        for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
             try:
                 b = json.loads(line)
             except ValueError:
