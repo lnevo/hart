@@ -1,4 +1,4 @@
-// The /admin/ pages with work.json and headquarters.json from before the W3c keys (run: node admin_missing_keys_test.js).
+// The /admin/ pages with work.json and headquarters.json from before the W3c keys, with them, and with wrong types (run: node admin_missing_keys_test.js).
 "use strict";
 const assert = require("assert");
 const fs = require("fs");
@@ -46,4 +46,68 @@ assert.strictEqual(boxes["pl-state"].kids.length, 0);
 ctx.hqPaintPools({ ok: true, data: { pools: [{ name: "Mac", state: "blocked", why: "a heavy job", age_min: 3 }] } });
 assert.ok(all(boxes["pl-state"]).includes("Mac · a heavy job · read 3 minutes ago"));
 assert.ok(!all(boxes["pl-state"]).includes("undefined"));
+
+// Lane state and who: the state word wins over the status; a value that is not text shows nothing.
+assert.strictEqual(ctx.hartState({ state: "waiting on you", status: "queued" }), "waiting on you");
+assert.strictEqual(ctx.hartState({ state: { a: 1 }, status: 5 }), "");
+assert.deepStrictEqual([{ who: "Codex" }, { who: { a: 1 } }, { who: 5 }].map(ctx.hartWho), ["Codex", "", ""]);
+assert.deepStrictEqual([ctx.hartBlockDays({ block_days: 14 }), ctx.hartBlockDays({ block_days: {} })], [14, 7]);
+const tomorrow = "2026-12-28T09:00:00";
+assert.strictEqual(ctx.hartStartText({ start_at: tomorrow }, now), "starts 28 Dec 09:00");
+assert.strictEqual(ctx.hartStartText({ start_at: "2026-12-27T10:00:00" }, now), "started 10:00");
+assert.strictEqual(ctx.hartStartText({ start_text: "start not known" }, now), "start not known");
+assert.strictEqual(ctx.hartStartText({ start_text: { a: 1 } }, now), "");
+const rowsNow = ctx.hartUpNextRows([{ project: "p", lane: "a", state: { a: 1 }, start_at: tomorrow }, { project: "p", lane: "b", state: "queued" }], now,
+  [{ id: "p", lanes: [{ id: "b", state: "waiting on you" }] }]);
+assert.deepStrictEqual(rowsNow.map(r => r.mark), ["starts 28 Dec 09:00", "no ETA · waiting on you"]);
+vm.runInContext(grab(home, "hartDueLabel"), ctx);
+assert.strictEqual(ctx.hartDueLabel("09:00", Date.parse(tomorrow), now), "DUE 28 DEC 09:00");
+
+// A lane already late keeps the project's late mark although due_at, the latest lane, is tomorrow.
+const late = { due_at: tomorrow, lanes: [{ status: "running", eta_at: "2026-12-27T11:15:00" }, { status: "running", eta_at: tomorrow }] };
+assert.strictEqual(ctx.hartProjectDue(late, now, "Overdue"), "11:15 · Overdue");
+
+// The pools: the home painter calls them, and a state or name that is not text adds no row and throws nothing.
+ctx.hqPaintPools({ ok: true, data: { pools: [{ name: "Mac", state: 5 }, { name: {}, state: "ok" }, { name: "Win", state: "ok", why: {}, age_min: 1 }] } });
+assert.strictEqual(boxes["pl-state"].kids.length, 1);
+assert.ok(all(boxes["pl-state"]).includes("Win · read 1 minute ago"));
+Object.assign(ctx, { hqPoolRow() {}, hqApiInfo: () => null, hqSet() {}, hqFlag() {}, hqBackupAge: () => null });
+vm.runInContext(grab(home, "hqPaintHome"), ctx);
+boxes["pl-state"].kids = [];
+ctx.hqPaintHome({ ok: true, data: { pools: [{ name: "Mac", state: "ok" }] } });
+assert.strictEqual(boxes["pl-state"].kids.length, 1);
+
+// Hook counts: the heading and each rule's count.
+ctx.hartPaintBlocks({ blocks: [], block_days: 14, block_counts: [{ rule: "made-up rule", count: 3 }] }, slot);
+assert.ok(/By rule, last 14 days.*made-up rule.*3/.test(all(slot)));
+ctx.hartPaintBlocks({ blocks: [], block_days: {}, block_counts: [{ rule: "r", count: 1 }] }, slot);
+assert.ok(all(slot).includes("By rule, last 7 days"));
+
+// Lanes by project: merged lanes show only when the "Done and merged" box is checked; a late lane's row says so.
+const made = [];
+const node = tag => ({ tag, attrs: {}, on: {}, dataset: {}, kids: [], setAttribute(k, v) { this.attrs[k] = v; },
+  addEventListener(k, f) { this.on[k] = f; }, append(...k) { this.kids.push(...k); }, prepend() {}, insertBefore() {}, replaceChildren() {} });
+const win = {};
+vm.runInNewContext(admin("filters.js"), { window: win, localStorage: { getItem: () => null, setItem() {} },
+  document: { getElementById: () => null, head: node("head"), createElement: t => { const n = node(t); made.push(n); return n; } } });
+let cells = [];
+const bar = win.HartFilters.mount(node("div"), "super-lanes", () => ctx.hqPaintLanes());
+Object.assign(ctx, { window: win, hqLanesFilter: bar, hqLaneBar: () => "", hqLaneScale: () => "", hqNote: t => t,
+  hqTable: (heads, rows) => { cells = rows; return el("table"); }, hqLanesTable: el("div"),
+  hqLanes: { now, projects: [{ id: "p", title: "P", lanes: [{ id: "m", status: "merged" }, { id: "l", state: "running", who: { a: 1 }, eta_at: "2026-12-27T11:15:00" }] }] } });
+vm.runInContext(sup.slice(sup.indexOf("function hqCap(")).split("\n")[0] + "\n" + grab(sup, "hqLaneWords") + grab(sup, "hqPaintLanes"), ctx);
+ctx.hqPaintLanes();
+assert.strictEqual(JSON.stringify(cells.map(c => [c[1], c[3], c[7]])), JSON.stringify([["l", "Running", "11:15 · late by 45 min"]]));
+const box = made.find(n => n.attrs.type === "checkbox");
+box.checked = true;
+box.on.change();
+assert.strictEqual(cells.map(c => c[1]).sort().join(), "l,m");
+
+// The status project pages: a state that is not text shows nothing, and an ETA on another day names it.
+const status = path.join(__dirname, "..", "..", "..", "factory", "status", "site", "work", "projects.js");
+const site = { window: null, Portal: { esc: v => String(v == null ? "" : v), short: d => "day " + d.slice(8, 10), hm: t => String(t || "").slice(11, 16), ms: Date.parse, when: String, out: () => "" } };
+site.window = site;
+vm.runInNewContext(fs.readFileSync(status, "utf8"), site);
+const drawn = [site.Work.lanesTable, site.Work.openTable].map(f => f({ lanes: [{ id: "A", status: "running", state: { a: 1 }, eta: "09:00", eta_at: tomorrow, prs: [] }] }, "2026-12-27T12:00:00"));
+drawn.forEach(html => assert.ok(html.includes(">day 28 09:00<") && !html.includes("[object"), html));
 console.log("admin_missing_keys_test: ok");

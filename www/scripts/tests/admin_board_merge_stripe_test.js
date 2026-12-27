@@ -47,4 +47,8 @@ const lateWork = who => ({ ok: true, data: { built, projects: [{ id: "p", title:
 const lateRow = who => ctx.hartBoardRows(lateWork(who), null, null, Date.parse(built)).find(r => r.type === "late");
 assert.deepStrictEqual([lateRow("Codex").item, lateRow("Codex").value], ["PROJ · T1 · CODEX", "LATE BY 12 MIN"]);
 assert.deepStrictEqual([lateRow(undefined).item, lateRow(undefined).value], ["PROJ", "LATE BY 12 MIN"]);
+// A lane with no ETA that started on another day names the day, and a hyphen in its id does not break.
+const early = { ok: true, data: { built, projects: [{ id: "p", title: "Proj", status: "running", lanes: [{ id: "A-2", status: "running", started: "2026-12-18T14:00:00", who: "Codex" }] }] } };
+const startedRow = ctx.hartBoardRows(early, null, null, Date.parse(built)).find(r => r.type === "started");
+assert.deepStrictEqual([startedRow.item, startedRow.value], ["PROJ · A\u20112 · CODEX", "STARTED 18 DEC 14:00"]);
 console.log("ok");
