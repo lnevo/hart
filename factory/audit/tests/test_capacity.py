@@ -494,10 +494,6 @@ class Cli(unittest.TestCase):
             capacity.main(["--json"], out)
             self.assertIn('"free_edit": 6', out.getvalue())
             self.assertIn('"worktrees_live": 4', out.getvalue())
-            self.assertNotIn('"remote"', out.getvalue())
-            out = io.StringIO()
-            capacity.main(["--json", "--remote"], out)
-            self.assertIn('"remote": {"state": "up"', out.getvalue())
 
     def test_json_and_can_edit_do_not_probe_the_box_and_can_heavy_does(self) -> None:
         with (

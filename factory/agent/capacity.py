@@ -611,9 +611,6 @@ def print_slots(opts: argparse.Namespace, out: TextIO) -> int:
             "free_heavy": snap.free_heavy,
             "worktrees_live": live,
         }
-        if opts.remote:
-            box = remote_snapshot()
-            data["remote"] = asdict(box) | {"free": box.free, "jobs": box.jobs}
         print(json.dumps(data), file=out)
     else:
         import pool_lines
@@ -628,7 +625,6 @@ def main(argv: list[str] | None = None, out: TextIO = sys.stdout) -> int:
         return main_heavy(args[1:])
     parser = argparse.ArgumentParser(description="Free agent and heavy-job slots now.", epilog=USAGE)
     parser.add_argument("--json", action="store_true")
-    parser.add_argument("--remote", action="store_true", help="with --json: probe the Windows box too")
     parser.add_argument("--can", choices=("light", "edit", "heavy"))
     parser.add_argument("--wait", action="store_true", help="with --can: check every 30 s until it fits")
     parser.add_argument("--timeout", type=duration, help="with --wait: give up after this long (default 30m)")
