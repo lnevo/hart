@@ -233,7 +233,7 @@ class RealList(unittest.TestCase):
         hosts.mkdir()
         for f in ("sync_hart_package.sh", "live_paths.py", "profile_tables_guard.sh"):
             shutil.copy(ROOT / "tools/hosts" / f, hosts / f)
-        shutil.copytree(STEPS, hosts / "deploy")
+        shutil.copytree(STEPS, hosts / "deploy", ignore=shutil.ignore_patterns("__pycache__"))
         (hosts / "pi").mkdir()
         for f in ("jython_list.sh", "jython_scripts.txt"):  # the jython list the steps' shared file reads
             shutil.copy(ROOT / "tools/hosts/pi" / f, hosts / "pi" / f)
