@@ -301,7 +301,7 @@ class ReadsTheCommand(unittest.TestCase):
     def test_another_language_or_a_script_written_and_run_is_refused(self) -> None:
         self.assert_lands(*OTHER_LANDS)
 
-    def test_a_landing_nested_past_the_depth_limit_is_refused(self) -> None:
+    def test_a_landing_nested_in_several_programs_is_refused(self) -> None:
         text = "make land PR=5"
         for _ in range(9):
             text = f"import os; os.system({text!r})"
