@@ -14,6 +14,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/status", "factory/agent")
+import lane_table  # noqa: E402
 import lane_waits  # noqa: E402
 import work  # noqa: E402
 
@@ -55,7 +56,7 @@ class StartsAfterColumn(unittest.TestCase):
     def test_reads_the_column(self) -> None:
         cells = work.lane_cells(PAGE, work.STARTS_COLUMNS)
         self.assertEqual(cells["H2"], "H1, H9")
-        self.assertEqual(work.lane_whats(PAGE)["H1"], "second")
+        self.assertEqual(lane_table.lane_whats(PAGE)["H1"], "second")
 
     def test_page_without_the_column(self) -> None:
         self.assertEqual(work.lane_cells("| Lane | Work |\n|---|---|\n| A | x |\n", work.STARTS_COLUMNS), {})

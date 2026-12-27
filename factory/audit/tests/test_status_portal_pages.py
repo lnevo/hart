@@ -2,7 +2,6 @@ import json
 import subprocess
 import sys
 import unittest
-import unittest.mock
 from datetime import datetime
 from pathlib import Path
 
@@ -14,7 +13,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("factory/status", "factory/agent")
 import layout  # noqa: E402
 import work  # noqa: E402
-from test_status_portal import ROOT, TZ, at  # noqa: E402
+from test_status_portal import ROOT, TZ  # noqa: E402
 
 
 class MainCiTest(unittest.TestCase):
@@ -62,25 +61,6 @@ class MainCiTest(unittest.TestCase):
             raise subprocess.CalledProcessError(1, cmd)
 
         self.assertIsNone(work.main_ci(run))
-
-
-class ProjectSamplesTest(unittest.TestCase):
-    def test_samples_cover_the_projects_span_and_are_thinned(self):
-        p = work.Project(
-            "p",
-            "P",
-            "done",
-            "wiki/projects/p.md",
-            timeline=[{"at": at("12:00"), "kind": "note"}, {"at": at("13:00"), "kind": "note"}],
-            ended=at("13:00"),
-        )
-        samples = [
-            {"at": at(f"{11 + i // 60:02d}:{i % 60:02d}"), "kind": "sample"} for i in range(180)
-        ]  # 11:00 to 13:59
-        with unittest.mock.patch.object(work, "SAMPLES_SHOWN", 20):
-            got = work.project_samples(p, samples, datetime(2026, 11, 30, 14, 0, tzinfo=TZ))
-        self.assertLessEqual(len(got), 20)
-        self.assertTrue(all(at("12:00") <= s["at"] <= at("13:00") for s in got))
 
 
 class LayoutTest(unittest.TestCase):

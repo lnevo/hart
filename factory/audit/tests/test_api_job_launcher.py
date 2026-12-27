@@ -37,9 +37,8 @@ echo '{"type":"result","subtype":"success","is_error":false,"total_cost_usd":1.2
 
 class Base(unittest.TestCase):
     def setUp(self) -> None:
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.tmp = Path(tmp.name)
+        tmp = self.enterContext(tempfile.TemporaryDirectory())
+        self.tmp = Path(tmp)
         self.log = self.tmp / "launch-log.tsv"
         self.enterContext(mock.patch.dict(os.environ, {"HART_LAUNCH_LOG": str(self.log)}))
 

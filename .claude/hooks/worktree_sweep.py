@@ -48,13 +48,6 @@ LOG = ".claude/logs/worktree-sweep.log"  # the last sweep's full lines (gitignor
 MAIN_CHECKOUT = "The main checkout is read-only: start work with make wt TOPIC=<topic>"
 
 
-def agent_script(project: str, rel: str) -> Path:
-    # why: W5 of ADR-044 moved tools/agent to factory/agent; a checkout from before the move holds the old place
-    new = Path(project) / rel
-    old = Path(project) / rel.replace("factory/agent/", "tools/agent/", 1)
-    return old if not new.exists() and old.exists() else new
-
-
 def main() -> int:
     try:
         data = json.load(sys.stdin)
@@ -84,7 +77,7 @@ def main() -> int:
     if orient is not None:
         context = orient_lines(*orient) + context
     context += report(swept, Path(project) / LOG)
-    context = owed_lines(project) + named + clock_line() + main_checkout_line(cwd) + context
+    context = inbox_lines(project) + named + clock_line() + main_checkout_line(cwd) + context
     context += memory_line(memory_folder(project))
     if context:
         print(
@@ -119,10 +112,10 @@ def load(name: str, path: Path) -> ModuleType:
     return mod
 
 
-def owed_lines(project: str) -> list[str]:
-    # why: factory-features L10 and L3: steps owed after a merge, and what waits on the owner
+def inbox_lines(project: str) -> list[str]:
+    # why: factory-features L3: what waits on the owner
     try:
-        return load("hart_owed", agent_script(project, OWED_SCRIPT)).bulletin_lines()
+        return load("hart_owed", Path(project, OWED_SCRIPT)).bulletin_lines()
     except (
         ImportError,
         OSError,
@@ -137,7 +130,7 @@ def owed_lines(project: str) -> list[str]:
 
 def mirror_lines(project: str, cwd: str) -> list[str]:
     # why: harness worktrees (isolation: "worktree") are made without make wt, so the first Bash call links media/
-    script = agent_script(project, MIRROR_SCRIPT)
+    script = Path(project, MIRROR_SCRIPT)
     try:
         if not script.is_file():
             return []
@@ -148,7 +141,7 @@ def mirror_lines(project: str, cwd: str) -> list[str]:
 
 def session_line(project: str, data: dict) -> list[str]:
     # why: after a /clear the model knows its name only from this line (factory/agent/session_line.py)
-    script = agent_script(project, SESSION_SCRIPT)
+    script = Path(project, SESSION_SCRIPT)
     if not script.exists():
         return []
     try:
@@ -229,7 +222,7 @@ def orient_lines(proc: subprocess.Popen | str, started: float) -> list[str]:
 
 
 def start_inflight(project: str) -> list[str]:
-    script = agent_script(project, INFLIGHT_SCRIPT)
+    script = Path(project, INFLIGHT_SCRIPT)
     if not script.exists():
         return []
     try:
@@ -249,7 +242,7 @@ def start_inflight(project: str) -> list[str]:
 def start_lanes(
     project: str, script_path: str = LANES_SCRIPT, args: tuple[str, ...] = ("status", "--short"), name: str = "Lanes"
 ) -> tuple[subprocess.Popen | str, float] | None:
-    script = agent_script(project, script_path)
+    script = Path(project, script_path)
     if not script.exists():
         return None
     try:
@@ -309,7 +302,7 @@ class Lines(NamedTuple):
 def sweep_lines(project: str, cwd: str) -> Lines:
     """Run the sweep, keeping `cwd` and `project`: its SWEEP_WORDS lines, and one problem line when it
     failed or ran past TIMEOUT; nothing when the checkout predates it."""
-    script = agent_script(project, WORKTREES_SCRIPT)
+    script = Path(project, WORKTREES_SCRIPT)
     if not script.exists():
         return Lines([], [])
     try:

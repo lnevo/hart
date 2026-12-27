@@ -362,6 +362,15 @@ class TidyCase(TidyBase):
         self.assertEqual([name for name, path in paths.items() if path.exists()], ["agent-new", "other"])
         self.assertTrue(self.tree.exists())
 
+    def test_a_git_file_that_is_not_utf8_keeps_its_tree_and_the_sweep_goes_on(self) -> None:
+        self.old(self.tree)
+        (self.tree / ".git").write_bytes(b"gitdir: /\xff\n")
+        other = self.tree.with_name("zz-after-topic")
+        git(self.main, "worktree", "add", "-q", "-b", "agent/claude/zz", str(other), "origin/main")
+        self.old(other)
+        TIDY.sweep(self.main)
+        self.assertEqual((self.tree.exists(), other.exists()), (True, False))
+
     def test_real_mirror_folders_and_progress_files_that_are_no_notes_keep_a_tree(self) -> None:
         self.gh({"merged": [{"number": 4}]})
         (self.main / ".git/info/exclude").write_text("/media\n/.claude/progress/\n")

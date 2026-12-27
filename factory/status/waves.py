@@ -82,7 +82,7 @@ def split_dependabot(
         p = new_project(wave_id(close_rules.DEPENDABOT_ID, w), title("Dependabot", w), "running" if running else "done",
                         close_rules.DEPENDABOT_PAGE)  # fmt: skip
         p.goal, p.started, p.ended = close_rules.DEPENDABOT_WHAT, stamp(w.start), stamp(w.end)
-        p.day, p.wave = w.day.isoformat(), close_rules.DEPENDABOT_ID
+        p.wave = close_rules.DEPENDABOT_ID
         ln = new_lane(close_rules.DEPENDABOT_LANE, what=close_rules.DEPENDABOT_WHAT, started=stamp(w.start))
         ln.prs = sorted(int(pr["number"]) for pr in w.items)
         if running:

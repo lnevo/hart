@@ -311,23 +311,17 @@ class Php(unittest.TestCase):
 
 class Pull(unittest.TestCase):
     def setUp(self) -> None:
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.dir = Path(tmp.name)
+        self.dir = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.seedfile = self.dir / "secret"
         self.seedfile.write_text(FEED_SEED + "\n")
         self.seedfile.chmod(0o600)
-        env = mock.patch.dict(
-            os.environ,
-            {
-                "HART_EVENTS_DIR": str(self.dir / "events"),
-                "HART_DECISIONS_FILE": str(self.dir / "answers.jsonl"),
-                "HART_DECISIONS_FEED_SECRET_FILE": str(self.seedfile),
-                "HART_DECISIONS_FEED_SEQ_FILE": str(self.dir / "seq"),
-            },
-        )
-        env.start()
-        self.addCleanup(env.stop)
+        env = {
+            "HART_EVENTS_DIR": str(self.dir / "events"),
+            "HART_DECISIONS_FILE": str(self.dir / "answers.jsonl"),
+            "HART_DECISIONS_FEED_SECRET_FILE": str(self.seedfile),
+            "HART_DECISIONS_FEED_SEQ_FILE": str(self.dir / "seq"),
+        }
+        self.enterContext(mock.patch.dict(os.environ, env))
         self.when = datetime(2026, 12, 18, 9, 0, tzinfo=TZ)
 
     def ask(self) -> str:

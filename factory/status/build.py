@@ -251,8 +251,7 @@ def headquarters_json(data: Path, from_checkout: bool, pools: Sequence[dict[str,
 
 
 def detail(scores: Any, lines: cards_read.Lines, from_checkout: bool) -> dict[str, Any]:
-    ref = "checkout" if from_checkout else git("rev-parse", REF).strip()
-    return cards_read.detail(scores, lines, ref, lambda p: read(p, from_checkout))
+    return cards_read.detail(scores, lines, lambda p: read(p, from_checkout))
 
 
 def cards_and_history(data: Path, built: str, from_checkout: bool) -> tuple[Any, list[str]]:

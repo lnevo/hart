@@ -300,7 +300,7 @@ class ItemSixPortalNotice(unittest.TestCase):
     def test_needs_attention_holds_only_waiting_questions(self) -> None:
         down = {"github": False, "projects": []}
         data = summary.build(down, None, NOW)
-        self.assertEqual(data["attention"], [], "GitHub unread is not a question for the owner")
+        self.assertEqual(data["decisions"], [], "GitHub unread is not a question for the owner")
         self.assertIn(summary.GITHUB_NOTICE_TEXT, [h["text"] for h in data["handling"]])
         self.assertNotIn("github_notice", work_check.gaps(down))
         self.assertNotIn("github_notice", work.build(work.Logs([], None, {}, []), NOW, name_check=lambda _t: None))

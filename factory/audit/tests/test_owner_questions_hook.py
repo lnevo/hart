@@ -25,9 +25,7 @@ HOOK = ROOT / ".claude/hooks/owner_questions.py"
 
 class Hook(unittest.TestCase):
     def setUp(self) -> None:
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.folder = Path(tmp.name)
+        self.folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
         (self.folder / "repo/wiki/projects").mkdir(parents=True)
         self.env = {
             **os.environ,

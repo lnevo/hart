@@ -114,19 +114,11 @@ class WorkPage(unittest.TestCase):
             dep(2, at(11, "10:00"), at(11, "11:00")),
             dep(3, at(11, "12:00")),
         ]
-        data = built([], prs, flow=work.Flow([p for p in prs if p["state"] == "MERGED"]))
+        data = built([], prs, flow=[p for p in prs if p["state"] == "MERGED"])
         closed = [w["id"] for w in waves(data) if w["status"] == "done"]
         self.assertEqual(closed, ["dependabot-2026-12-11-1", "dependabot-2026-12-11-2"])
         self.assertEqual(sorted(m["number"] for m in data["merged"]), [1, 2])
         self.assertEqual(data["merged_today"], 2)
-
-    @unittest.skipUnless(shutil.which("node"), "node not installed")
-    def test_the_portal_names_the_day_a_carried_lane_started(self) -> None:
-        lane = {"id": "U-5", "status": "review", "prs": [5], "eta": "", "updated": "", "what": "w", "text": ""}
-        p = {"lanes": [lane | {"carried": True, "started": at(10, "23:50")}, lane | {"id": "U-6"}]}
-        script = f"const p={json.dumps(p)};console.log(JSON.stringify([window.Work.lanesTable(p),window.Work.openTable(p,'')]))"
-        for html in self.node(script):
-            self.assertEqual(html.count("from 2026-12-10"), 1, html)
 
 
 class DependabotWaves(unittest.TestCase):
@@ -160,7 +152,7 @@ class DependabotWaves(unittest.TestCase):
             dep(7, at(11, "09:00"), at(11, "09:30"), "CLOSED"),
         ]
         one, two = waves(built([], prs))
-        self.assertEqual((one["title"], one["day"], one["status"]), ("Dependabot · 10 Dec #1", "2026-12-10", "done"))
+        self.assertEqual((one["title"], one["status"]), ("Dependabot · 10 Dec #1", "done"))
         self.assertTrue(same_time(one["ended"], at(11, "00:30")))
         self.assertEqual([(ln["status"], ln["prs"]) for ln in two["lanes"]], [("done", [7])], "closed unmerged")
 

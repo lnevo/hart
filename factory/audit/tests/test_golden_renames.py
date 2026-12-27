@@ -19,7 +19,7 @@ import golden_renames as GR  # noqa: E402
 import repo_guide_page as RG  # noqa: E402
 import snapshot_golden as G  # noqa: E402
 import snapshot_outputs as S  # noqa: E402
-from test_snapshot_golden import git, write  # noqa: E402
+from test_snapshot_golden import git, new_repo, write  # noqa: E402
 
 # why: a build that writes the src/ and lib/ file list (by file name) plain, JSON with escaped slashes, as URLs, and a copy of each file
 BUILD = b"""import json, pathlib, urllib.parse
@@ -160,11 +160,7 @@ class GoldenTest(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.tmp = Path(tmp.name)
-        self.repo = self.tmp / "repo"
-        self.repo.mkdir()
-        git(self.repo, "init", "-q", "-b", "main")
-        git(self.repo, "config", "user.email", "t@example.invalid")
-        git(self.repo, "config", "user.name", "t")
+        self.repo = new_repo(self.tmp)
         write(
             self.repo,
             {
@@ -331,11 +327,7 @@ class GoldenCountsTest(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.tmp = Path(tmp.name)
-        self.repo = self.tmp / "repo"
-        self.repo.mkdir()
-        git(self.repo, "init", "-q", "-b", "main")
-        git(self.repo, "config", "user.email", "t@example.invalid")
-        git(self.repo, "config", "user.name", "t")
+        self.repo = new_repo(self.tmp)
         write(self.repo, {"build.py": COUNT_BUILD, "src/a.py": b"a\n", "src/b.py": b"b\n", "doc.txt": b"d\n"})
         git(self.repo, "add", ".")
         git(self.repo, "commit", "-q", "-m", "base")
