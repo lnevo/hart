@@ -490,8 +490,11 @@ def all_recorded(path: Path | None = None, since: datetime | None = None) -> lis
 def tell_line(rec: Answer) -> str:
     who = rec["session"]
     if who:
-        return f"Tell {who}: SendMessage to {who} with the block above; its next orient --short also lists the answer."
-    return "No session was named when it was asked; the asking session's next orient --short lists the answer."
+        return (
+            f"Tell {who}: SendMessage to {who} with the block above; its next prompt shows `closed elsewhere` "
+            "if the question already waited at an earlier prompt there."
+        )
+    return "No session was named when it was asked; `make answer` lists it."
 
 
 def answer_lines(path: Path | None = None, now: datetime | None = None, branch: str = "") -> list[str]:
