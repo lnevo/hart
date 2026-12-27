@@ -76,12 +76,12 @@ class Unit:
 
 
 @functools.cache
-def _words(var: str) -> tuple[str, ...]:
+def _words(var: str) -> frozenset[str]:
     text = CHECK_SH.read_text(encoding="utf-8")
     found = re.findall(rf'^\s*(?:.*\|\| )?{var}\+?="([^"]*)"', text, re.M)
     if not found:
         raise SelectError(f"factory/check.sh: no {var}")
-    return tuple(dict.fromkeys(w for chunk in found for w in chunk.split()))
+    return frozenset(w for chunk in found for w in chunk.split())
 
 
 @functools.cache
@@ -103,11 +103,18 @@ def _file_units(kind: str, folder: str, f: str) -> list[Unit]:
     key = f"{kind} {stem}"
     reads = unit_decls.declared(key) or ()
     if folder == "factory/audit/tests" and stem in _words("LE_TESTS"):
-        return [Unit(f"unit-guards layout-editor ({' '.join(_words('LE_TESTS'))})", key, (test,), reads)]
+        return [Unit(f"unit-guards layout-editor ({LE_TESTS()})", key, (test,), reads)]
     if f in _words("BY_CLASS"):
         return [Unit(f"{kind} {c}", key, (test,), reads) for c in _classes(test)]
     own = kind == JMRI or f in _words("SLOW") or key in _solo()
     return [Unit(key if own else f"{kind} tiny", key, (test,), reads)]
+
+
+def LE_TESTS() -> str:
+    found = re.search(r'^LE_TESTS="([^"]*)"', CHECK_SH.read_text(encoding="utf-8"), re.M)
+    if not found:
+        raise SelectError("factory/check.sh: no LE_TESTS")
+    return found[1]
 
 
 def _folder_units(folder: str, job: str, per_file: bool, ci: bool) -> list[Unit]:
