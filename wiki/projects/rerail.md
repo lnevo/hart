@@ -124,7 +124,7 @@ Rows are in execution order.
 | W9b | API hold from real spend; Grok meter fixed; Codex launch path | Running: the API hold and `make codex-review` done; the Grok meter is on trial as a login job (D1226-6bcb) | #3273, #3307 | Cloud Engineer 2, then tool-fixer |
 | W10a | Each section of the factory code read for what can be simpler or used twice (read-only); every section is read again after wave 9 | Running: first reads and second looks done for `factory/agent/`, the `ship` files, `factory/repo/` with `factory/mk/`, `factory/audit/`, `factory/ci/`, `factory/pipeline/` and the hooks; `factory/status/` waits for #3318; every section is read again after wave 9 | | crew, Cloud Engineers |
 | W10b | One check over all sections for code and methods they can share (read-only), including what both page sets can share | Running: first reads and both second looks are in; W10c-11, -12, -13 and -15 are built from them. Left: an Eastern-time test helper (`new_york` in `host_case.py`) after #3318; the reader, atomic text, "at" parsers and `owed.py` items after #3315 and #3318. The `.mk` flag macro and the other small items are dropped. `factory/status/` and the hooks are out for now | | Cloud Engineers 3 and 1 |
-| W10c | Fix lanes from the checked findings of W10a and W10b, one PR per section | Running: W10c-2 to W10c-19 done, W10c-20 running; W10c-1 dropped; the rest waits for W10a and W10b | #3313 | by section |
+| W10c | Fix lanes from the checked findings of W10a and W10b, one PR per section | Running: W10c-2 to W10c-20 done; W10c-1 dropped; the rest waits for W10a and W10b | #3313 | by section |
 | W10c-3 | The command guards read more ways of writing a git or Python command (high review; the owner's yes: D1226-58cc) | Done | #3337 | process-engineer |
 | W10c-4 | `factory/pipeline/` loses what nothing uses; no check changes what it does | Done | #3344 | Cloud Engineer 3 |
 | W10c-5 | Session and notice hooks lose what nothing uses; the bulletin board goes | Done | #3345 | Cloud Engineer 3 |
@@ -142,7 +142,7 @@ Rows are in execution order.
 | W10c-17 | `make land` checks its Python first; a warning's words and two lock tests (high review) | Done | #3362 | Cloud Engineer 2 |
 | W10c-18 | Small fixes in the repo tools | Done | #3363 | Cloud Engineer 3 |
 | W10c-19 | The golden engine list names every file it uses (high review) | Done | #3364 | Cloud Engineer 1 |
-| W10c-20 | The golden contract names the rulings files (high review) | Running | | Cloud Engineer 2 |
+| W10c-20 | The golden contract names the rulings files (high review) | Done | #3366 | Cloud Engineer 2, then tool-fixer |
 | W10d | What belongs in housekeeping moves into W4d's named jobs | Running: W10d-1 to W10d-4 done | | tool-fixer |
 | W10d-1 | Housekeeping deletes a held worktree 30 days after it was moved (high review) | Done | #3328 | process-engineer |
 | W10d-2 | `make codex-review` keeps a report given as Codex's last message; `make answer-status` shows a decision recorded in chat | Done | #3330 | Cloud Engineer 2 |
@@ -606,7 +606,7 @@ Ordered by the owner on 2026-12-26.
 **One list for the owner at the close-out:**
 
 - `ux_changed.py`, the early website warning in `make ready` (about 400 code lines and 240 test lines): keep or drop?
-- `tools/signal_twin/twin_warning.py`, which `make ready` has not run since 2026-12-24: remove it with its test (the lead's pick) or call it again from `make ready`?
+- `tools/signal_twin/twin_warning.py`, which `make ready` has not run since 2026-12-24: remove it with its test (the lead's pick) or call it again from `make ready`? `docs/pipeline-map/checks-and-remote.md` and `wiki/pipelines/signal-twin.md` both say to run it by hand, so a removal changes those two pages too.
 - `make cost` and `make snapshot`: no user but a hand. Keep or drop?
 - Agent list part 1: item 1 (stored after-merge steps; the file does not exist on the Mac) and item 3 (`decisions.py` pull, answers, `--block`).
 - `www/admin/orgchart.html` still gives the General Manager and Chief Dispatcher "Bulletins".
