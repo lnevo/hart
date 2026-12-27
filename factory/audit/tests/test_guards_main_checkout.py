@@ -8,14 +8,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path[:0] = [
-    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
-][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-import hartlib.root  # noqa: E402
-
-hartlib.root.use("factory/audit/tests")
-
-from guards_case import GIT_ONLY_PATH, ROOT, mock_env, run  # noqa: E402
+from guards_case import GIT_ONLY_PATH, ROOT, mock_env, run
 
 MAIN_GUARD = ROOT / ".claude/hooks/main_guard.py"
 EDIT_GUARD = ROOT / ".claude/hooks/edit_guard.py"

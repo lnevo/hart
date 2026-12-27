@@ -6,12 +6,12 @@ A fake broker stands in for mosquitto_sub and mosquitto_pub; nothing connects to
 from __future__ import annotations
 
 import contextlib
-import importlib.util
 import io
 import sys
 import unittest
 from pathlib import Path
-from types import ModuleType
+
+from repo_template import load_module
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -21,14 +21,6 @@ import hartlib.root  # noqa: E402
 ROOT = hartlib.root.REPO_ROOT
 SCRIPT = ROOT / "tools/mqtt/clear_mqtt_cmd_sensor_retain.py"
 hartlib.root.use("tools/mqtt")  # its sibling mosquitto_cli, as when the script runs
-
-
-def _load() -> ModuleType:
-    spec = importlib.util.spec_from_file_location("clear_mqtt_cmd_sensor_retain", SCRIPT)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 def _matches(sub: str, topic: str) -> bool:
@@ -59,7 +51,7 @@ class ClearRetain(unittest.TestCase):
         self, broker: FakeBroker, err: io.StringIO | None = None, args: list[str] | None = None
     ) -> tuple[int, str]:
         args = ["--clear"] if args is None else args
-        mod = _load()
+        mod = load_module("clear_mqtt_cmd_sensor_retain", SCRIPT)
         setattr(mod, "_sub", broker.sub)  # the broker calls, replaced by the fake
         setattr(mod, "_clear", broker.clear)
         out = io.StringIO()

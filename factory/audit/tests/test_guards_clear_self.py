@@ -9,14 +9,7 @@ import unittest
 from datetime import datetime, timedelta
 from pathlib import Path
 
-sys.path[:0] = [
-    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
-][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-import hartlib.root  # noqa: E402
-
-hartlib.root.use("factory/audit/tests")
-
-from guards_case import ROOT, git_repo, run  # noqa: E402
+from guards_case import ROOT, git_repo, run
 
 SUBAGENT_GUARD = ROOT / ".claude/hooks/subagent_guard.py"
 MAIN_GUARD = ROOT / ".claude/hooks/main_guard.py"
