@@ -26,7 +26,7 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 from hartlib.core.paths import main_checkout  # noqa: E402
 
-hartlib.root.use("factory/agent", root=hartlib.root.find_root(__file__))  # why: build copy
+hartlib.root.use("factory/agent", "factory", root=hartlib.root.find_root(__file__))  # why: build copy
 import session_registry  # noqa: E402
 
 Job = dict[str, Any]
@@ -422,9 +422,13 @@ def git(cwd: Path, *args: str) -> str:
 
 
 def worktrees(main: Path) -> set[str]:
-    rows = [line.partition(" ") for line in git(main, "worktree", "list", "--porcelain").splitlines()]
-    branches = {value.removeprefix("refs/heads/") for key, _, value in rows if key == "branch"}
-    return branches | {Path(value).name for key, _, value in rows if key == "worktree"}
+    import ship_locks  # noqa: PLC0415  # why: a code copy that an older portal build made does not hold it
+
+    listed = git(main, "worktree", "list", "--porcelain").split("\n\n")
+    trees = [dict(line.partition(" ")[::2] for line in tree.splitlines()) for tree in listed]
+    trees = [t for t in trees if "worktree" in t and "prunable" not in t and not ship_locks.held(t["worktree"])]
+    branches = {t["branch"].removeprefix("refs/heads/") for t in trees if "branch" in t}
+    return branches | {Path(t["worktree"]).name for t in trees}
 
 
 def here() -> tuple[str, str]:

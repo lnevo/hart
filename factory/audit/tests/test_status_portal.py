@@ -397,7 +397,8 @@ class WorkTest(unittest.TestCase):
             )
             done = subprocess.run([sys.executable, "-c", probe], capture_output=True, text=True, timeout=60, env=env)
             self.assertEqual(done.stdout.strip(), "{'no reading'}", done.stderr)
-            self.assertIn("cloud: ModuleNotFoundError", done.stderr)
+            # why: on Python 3.13 the threads' shared import can add an AttributeError to the list
+            self.assertRegex(done.stderr, r"cloud: .*\bModuleNotFoundError\b")
 
     def test_a_cached_tree_missing_a_code_path_is_extracted_again(self):
         tar = io.BytesIO()
