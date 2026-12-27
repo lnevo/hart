@@ -11,6 +11,8 @@ WINDOW = 2.0
 # why: share of one core. Idle sessions read 0.0 to 1.7 percent over 3 s, a tool or test run 50 to 200 percent
 BUSY_CPU = 0.05
 PS_ARGV = ["ps", "-axo", "pid=,ppid=,time=,comm="]
+# why: two reads and the window must end inside the portal build's 15 s wait for the pools, so no ps outlives it
+PS_TIMEOUT = 5
 
 
 class Proc(NamedTuple):
@@ -90,7 +92,7 @@ def count(before: str, after: str, window: float, me: int, share: float = BUSY_C
 
 def read_ps() -> str | None:
     try:
-        done = subprocess.run(PS_ARGV, capture_output=True, text=True, timeout=30)
+        done = subprocess.run(PS_ARGV, capture_output=True, text=True, timeout=PS_TIMEOUT)
     except (OSError, subprocess.SubprocessError):
         return None
     return done.stdout if done.returncode == 0 and done.stdout.strip() else None

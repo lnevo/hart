@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import types
 import unittest
 import unittest.mock
@@ -228,8 +229,49 @@ class LocalData(unittest.TestCase):
                 rows = build.timed_pools(build.step_timer.Steps("t"))
                 self.assertEqual([r["name"] for r in rows], list(build.POOLS))
                 self.assertEqual({(r["state"], r["age_min"]) for r in rows}, {("no reading", None)})
-                self.assertEqual(err.getvalue().splitlines()[1:], [f"status build: no pool read: {why}"])
+                missing = ", ".join(build.POOLS)
+                self.assertEqual(err.getvalue().splitlines()[1:], [f"status build: no pool read for {missing}: {why}"])
                 self.assertNotIn(secret, json.dumps(rows))
+
+    def test_one_pool_that_hangs_or_fails_leaves_the_others_read(self):
+        held = threading.Event()
+        self.addCleanup(held.set)
+
+        def rows(_snapshot, _remote, _now, only):
+            if only in ("windows", "codex"):
+                held.wait(20)
+            if only == "api":
+                raise RuntimeError("box.example")
+            return [{"name": only, "state": "free", "why": "", "age_min": 1}]
+
+        before = set(threading.enumerate())
+        began = time.monotonic()
+        err = io.StringIO()
+        with (
+            patch.dict(
+                sys.modules, {"capacity": unittest.mock.MagicMock(), "pool_lines": types.SimpleNamespace(rows=rows)}
+            ),
+            patch.object(build, "POOLS_WAIT", 0.3),
+            contextlib.redirect_stderr(err),
+        ):
+            got = build.timed_pools(build.step_timer.Steps("t"))
+        self.assertLess(time.monotonic() - began, 0.5)  # why: two late pools share the one wait
+        self.assertEqual([r["name"] for r in got], list(build.POOLS))
+        self.assertEqual({r["name"] for r in got if r["state"] == "no reading"}, {"windows", "api", "codex"})
+        self.assertEqual(
+            err.getvalue().splitlines()[1:],
+            ["status build: no pool read for windows, api, codex: RuntimeError, over 0.3 s"],
+        )
+        late = [th for th in threading.enumerate() if th not in before]
+        self.assertTrue(late)
+        self.assertTrue(all(th.daemon for th in late))
+
+    def test_a_ps_read_ends_inside_the_pool_wait_so_no_child_outlives_the_build(self):
+        import claude_busy
+
+        with patch.object(claude_busy.subprocess, "run") as run:
+            claude_busy.read_ps()
+        self.assertLess(2 * run.call_args.kwargs["timeout"] + claude_busy.WINDOW, build.POOLS_WAIT)
 
     def test_portal_uses_the_selected_ref_and_publishes_the_weekly_stamp(self):
         ref = "refs/test/portal"
