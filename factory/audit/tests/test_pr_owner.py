@@ -146,10 +146,19 @@ class Sweep(Folders):
         ahead = (NOW + timedelta(hours=1)).isoformat()
         self.assertEqual([], self.alarms(self.lane_pr(ahead)))
         named: dict[str, Any] = {"pr": 0, "state": "running", "project": "rerail", "lane": "w10c-16"}
-        self.assertEqual([], self.alarms(self.lane_pr(ahead, **named)), "a job with no PR yet, by its lane")
+        self.assertEqual([7], self.alarms(self.lane_pr(ahead, **named)), "another job of the lane, not this PR's")
         self.assertEqual([7], self.alarms(self.lane_pr(ahead, pr=8)), "another PR's job")
         self.assertEqual([7], self.alarms(self.lane_pr(ahead, state="ended", ended=NOW.isoformat())))
         self.assertEqual([7], self.alarms(self.lane_pr((NOW - timedelta(minutes=30)).isoformat())))
+
+    def test_two_records_of_one_pr_that_disagree_keep_the_alarm(self) -> None:
+        late = (NOW - timedelta(hours=3)).isoformat()
+        pr = self.lane_pr(late, blocked_on={"kind": "owner", "why": "his look first"})
+        first = json.loads((self.tmp / "jobs/a.json").read_text())
+        (self.tmp / "jobs/b.json").write_text(json.dumps(first | {"id": "b"}))
+        self.assertEqual([], self.alarms(pr))
+        (self.tmp / "jobs/b.json").write_text(json.dumps(first | {"id": "b", "blocked_on": {}}))
+        self.assertEqual([7], self.alarms(pr))
 
     def test_a_late_job_with_a_blocked_reason_raises_no_alarm_and_adds_no_line(self) -> None:
         pr = self.lane_pr((NOW - timedelta(hours=3)).isoformat(), blocked_on={"kind": "owner", "why": "his look first"})
