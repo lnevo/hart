@@ -142,7 +142,7 @@ function lanesTable(p){
 /** The lane states that are still open: factory/status/unowned.py OPEN, the set lane_waits.py writes `waits` for. */
 const OPEN=['queued','running','remote','review','ci','blocked'];
 /** Waits-on text shown in the warning colour: a blocker, or a failed check (lane_waits.CI_FAILED). */
-const waitsCls=l=>l.status==='blocked'||l.waits==='CI check failed'?' class="warn-t"':'';
+const waitsCls=l=>l.status==='blocked'||(l.status==='running'&&l.blocker)||l.waits==='CI check failed'?' class="warn-t"':'';
 /** The project's open lanes as a table (the Open now panel): lane, what it is, state, PRs, what it waits on (work.json's
     `waits`, from factory/status/lane_waits.py), ETA and the time since its last update; "Nothing open." when none is. */
 function openTable(p, built){
@@ -227,7 +227,7 @@ function loadRows(samples){
   const pct=(l,c)=>c?Math.round(100*l/c):null;
   return samples.map(s=>({t:s.at.slice(0,19),mac:pct(s.mac_load1,s.mac_cpus),win:pct(s.win_load1,s.win_cpus),
     macRaw:s.mac_cpus?{load:s.mac_load1,cpus:s.mac_cpus}:null,winRaw:s.win_cpus?{load:s.win_load1,cpus:s.win_cpus}:null,
-    sessions:s.sessions??null,subagents:s.subagents??null}));  // raw, as the Claude now tile reads them; a missing field is no point
+    sessions:s.sessions??null,subagents:s.subagents??null}));  // raw, for the Claude chart; a missing field is no point
 }
 /** A project's host-load samples from data/samples.json: those inside its [from,to] span, thinned to `shown` (work.py project_samples does the same). */
 function spanSamples(all,shown,span){

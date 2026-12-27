@@ -84,6 +84,9 @@ class HeadquartersPages(unittest.TestCase):
             if rel == "admin/eng/index.html":
                 continue
             text = (WWW / rel).read_text(encoding="utf-8")
+            # a page may fetch through a script of its own folder
+            for src in re.findall(r'<script src="/(admin/[\w-]+\.js)"', text):
+                text += (WWW / src).read_text(encoding="utf-8")
             self.assertIn("/status/data/", text, rel)
 
     def test_sign_out_sessions_and_pocket_id_stay(self) -> None:

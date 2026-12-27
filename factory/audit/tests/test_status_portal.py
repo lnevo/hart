@@ -188,7 +188,7 @@ class WorkTest(unittest.TestCase):
             {"at": at("12:30"), "kind": "merge", "text": "merged abc", "pr": 41, "commit": "abc"},
         ]
         prs = [pr(41, "agent/claude/sp-4", "MERGED", "2026-11-30T17:30:00Z"), pr(42, "agent/claude/other", "OPEN")]
-        jobs = [job("a", "SP-4", project="status-portal", branch="agent/claude/sp-4", pr=41, state="review")]
+        jobs = [job("a", "SP-4", project="status-portal", branch="agent/claude/sp-4", started=at("12:00"))]
         p, loose = projects(prs, {"status-portal": PAGE}, jobs, evs).values()
         self.assertEqual((loose.wave, [ln.prs for ln in loose.lanes]), ("unowned", [[42]]))  # why: no Lane line
         self.assertEqual(

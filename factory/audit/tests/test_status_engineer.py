@@ -61,7 +61,12 @@ class CrewRows(unittest.TestCase):
 
     def test_a_model_may_follow_the_name(self) -> None:
         (r,) = engineer.rows([comment(line(tail=", model claude-opus-5.6"))], NOW)
-        self.assertEqual(r["model"], "claude-opus-5.6")
+        self.assertEqual(
+            r["model"], "Opus 5.6"
+        )  # why: the words of the other sessions' rows; an id runs under the bars
+        ids = ("claude-sonnet-5-6", "claude-haiku-4-5-20251001", "claude-opus-5-20260101", "gpt-6")
+        got = [engineer.rows([comment(line(tail=f", model {i}"))], NOW)[0]["model"] for i in ids]
+        self.assertEqual(got, ["Sonnet 5.6", "Haiku 4.5", "claude-opus-5-20260101", "gpt-6"])
         self.none(line(tail=", model <b>x</b>"), line(tail=", model a b"), line(tail=", model " + "a" * 41))
 
     def test_utc_and_summer_time_are_read(self) -> None:
@@ -137,19 +142,19 @@ class CrewCall(unittest.TestCase):
             got = engineer.read(NOW, real)
         return got, said.getvalue()
 
-    def test_one_call_asks_for_the_comments_changed_in_the_last_six_hours(self) -> None:
-        got, said = self.read(json.dumps([comment(GOOD)] * engineer.PAGE))
+    def test_every_page_of_the_comments_changed_in_the_last_six_hours_is_asked_for(self) -> None:
+        got, said = self.read(json.dumps([comment("a report")] * engineer.PAGE + [comment(GOOD)]))
         self.assertEqual(([r["context"] for r in got], said), ([52], ""))
         ((cmd, kw),) = self.calls
         url = "repos/lnevo/hart/issues/2780/comments?since=2026-12-19T11:50:00Z&per_page=100"
-        self.assertEqual(cmd, ["gh", "api", url])
+        self.assertEqual(cmd, ["gh", "api", "--paginate", url])
         self.assertEqual(kw["timeout"], 20)
 
     def test_a_reading_three_hours_old_is_still_asked_for_and_shows_without_a_number(self) -> None:
         edited = datetime(2026, 12, 19, 14, 50, tzinfo=UTC)  # why: the line's own time; not edited since
 
         def real(cmd: list[str], **_kw: Any) -> subprocess.CompletedProcess[str]:
-            since = datetime.fromisoformat(cmd[2].split("since=")[1].split("&")[0])
+            since = datetime.fromisoformat(cmd[-1].split("since=")[1].split("&")[0])
             found = [comment(line(at="2026-12-19 14:50 UTC"))] if edited >= since else []
             return subprocess.CompletedProcess(cmd, 0, json.dumps(found), "")
 

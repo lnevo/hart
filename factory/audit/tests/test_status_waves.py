@@ -17,9 +17,10 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
-hartlib.root.use("factory/status", "factory/agent", "factory/repo")
+hartlib.root.use("factory/status", "factory/agent", "factory/repo", "factory/audit/tests")
 import unowned  # noqa: E402
 import work  # noqa: E402
+from test_status_job_lanes import setUpModule  # noqa: E402, F401  # why: fixes the time zone
 
 TZ = timezone(timedelta(hours=-5))
 NOW = datetime(2026, 12, 11, 15, 0, tzinfo=TZ)
@@ -114,7 +115,8 @@ class WorkPage(unittest.TestCase):
             dep(3, at(11, "12:00")),
         ]
         data = built([], prs, flow=work.Flow([p for p in prs if p["state"] == "MERGED"]))
-        self.assertTrue(all(w["status"] == "done" for w in waves(data)[:2]))
+        closed = [w["id"] for w in waves(data) if w["status"] == "done"]
+        self.assertEqual(closed, ["dependabot-2026-12-11-1", "dependabot-2026-12-11-2"])
         self.assertEqual(sorted(m["number"] for m in data["merged"]), [1, 2])
         self.assertEqual(data["merged_today"], 2)
 

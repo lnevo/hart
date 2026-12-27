@@ -252,12 +252,13 @@ function ctxAvg(D){
 function tiles(D){
   const run=D.projects.filter(p=>p.status==='running'), lanes=run.flatMap(p=>p.lanes), blocked=lanes.filter(l=>l.status==='blocked');
   const s=D.samples[D.samples.length-1]||{}, deps=D.deploys, last=deps[0];
+  const unread=D.github===false;  // the PR list is then old or empty: no count, the words of /admin/super/
   const T=[
     {k:'Running',v:run.length,u:'projects',sub:`${run.reduce((n,p)=>n+(p.total??p.lanes.length),0)} lanes${blocked.length?` · ${blocked.length} blocked: ${blocked.map(l=>esc(l.id)).join(', ')}`:''}`,cls:blocked.length?'warn':'',href:'#runs-lanes',to:'the lanes'},
-    {k:'Open PRs',v:D.open_prs.length,u:'',sub:D.open_prs.slice(0,3).map(p=>'#'+p.number).join(' · ')||'none',cls:'',href:'#activity-prs',to:'the pull requests'},
+    {k:'Open PRs',v:unread?'—':D.open_prs.length,u:'',sub:unread?'Could not read open PRs':D.open_prs.slice(0,3).map(p=>'#'+p.number).join(' · ')||'none',cls:'',href:'#activity-prs',to:'the pull requests'},
     {k:'Merged today',vh:mergedToday(D)[0],u:mergedToday(D)[1],sub:`${D.merged.length} in 14 days`,cls:''},
     {k:'Last deploy',v:last?ago((ms(D.built)-ms(last.at))/60000):'—',u:last?'ago':'',sub:last?`${esc(last.host)} · ${+last.exit===0?'ok':'exit '+esc(last.exit)}`:'No deploys logged yet',cls:last?(+last.exit===0?'good':'bad'):'',href:'#activity-deploys',to:'the deploys'},
-    {k:'Claude now',v:s.sessions??'—',u:'sessions',sub:`${s.subagents??'—'} subagents · Mac load ${s.mac_load1!=null?Math.round(100*s.mac_load1/s.mac_cpus)+'%':'—'}${ctxAvg(D)}`,cls:'',href:'#runs-hostload',to:'the host load'},
+    {k:'Claude now',v:D.sessions?.length??'—',u:'sessions',sub:`${s.subagents??'—'} subagents · Mac load ${s.mac_load1!=null?Math.round(100*s.mac_load1/s.mac_cpus)+'%':'—'}${ctxAvg(D)}`,cls:'',href:'#runs-hostload',to:'the host load'},
   ];
   $('#tiles').innerHTML=T.map(t=>`<${t.href?`a href="${t.href}" title="Open ${t.to}"`:'div'} class="tile ${t.cls}${t.href?' link':''}"><span class="eyebrow">${t.k}</span><div class="v mono">${t.vh??esc(t.v)}<small>${esc(t.u)}</small></div><span class="sub">${t.sub}</span></${t.href?'a':'div'}>`).join('');
 }
@@ -352,8 +353,9 @@ function updates(D,x0){
 }
 function prs(D){
   // Open PRs no lane lists (work.json unowned, lane U-L13) are a group of their own, after the others.
-  const U=new Set(D.unowned||[]), mine=D.open_prs.filter(p=>!U.has(p.number)), loose=D.open_prs.filter(p=>U.has(p.number));
-  $('#prnote').innerHTML=`${D.open_prs.length} open${loose.length?` · ${loose.length} other`:''} · <a href="${REPO}/pulls?q=is%3Apr"${Portal.out(REPO)}>all on GitHub</a>`;
+  const unread=D.github===false, open=unread?[]:D.open_prs;
+  const U=new Set(D.unowned||[]), mine=open.filter(p=>!U.has(p.number)), loose=open.filter(p=>U.has(p.number));
+  $('#prnote').innerHTML=`${unread?'Could not read open PRs':`${open.length} open${loose.length?` · ${loose.length} other`:''}`} · <a href="${REPO}/pulls?q=is%3Apr"${Portal.out(REPO)}>all on GitHub</a>`;
   const rows=[...mine.map(p=>({...p,state:'open'})),...loose.map(p=>({...p,state:'open',unowned:true})),...D.merged.slice(0,MERGED_SHOWN).map(p=>({...p,state:'merged'}))];
   const head=p=>p.unowned&&p===rows.find(r=>r.unowned)?'<tr><th colspan="4">Other open PRs: no lane takes these</th></tr>':'';
   $('#prtable').innerHTML='<tbody>'+rows.map(p=>`${head(p)}<tr><td class="mono">${prLink(p.number)}</td><td>${pill(p.state==='open'?(p.draft?'draft':'review'):'merged')}</td><td>${esc(p.title)}${p.checks==='fail'?' <span class="mute" title="an agent is on it; not a decision for the owner">(check failed)</span>':''}${p.warned&&p.warned.length?` <span class="mute" title="warn-only; the required check is not affected">(${esc(p.warned.join(', '))} failed)</span>`:''}</td><td class="mono">${esc(short(p.at.slice(0,10)))} ${esc(hm(p.at))}</td></tr>`).join('')+'</tbody>';

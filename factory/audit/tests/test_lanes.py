@@ -562,7 +562,8 @@ class Warnings(unittest.TestCase):
     def test_a_page_is_not_told_to_close_while_github_is_not_read(self) -> None:
         old = (NOW - timedelta(hours=7)).isoformat()
         merged = job("P-L1", pr=1, state="merged", updated=old, ended=old)
-        told = [[l for l in self.lines(PAGE, prs, [], {"hart-43": 1}, merged) if "close" in l] for prs in ([], None)]
+        reads: tuple[list[dict[str, Any]] | None, ...] = ([], None)
+        told = [[l for l in self.lines(PAGE, prs, [], {"hart-43": 1}, merged) if "close" in l] for prs in reads]
         self.assertEqual([len(lines) for lines in told], [1, 0], "a PR with no record may still be open")
         self.assertIn("no PR open", told[0][0])
 
