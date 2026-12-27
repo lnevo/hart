@@ -16,7 +16,7 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(p / "tools/hartlib/src") for p in HERE.parents if (p / "tools/hartlib/src").is_dir()][:1]
 sys.path[:0] = [str(HERE), str(HERE / "repo")]
 from hartlib.core.paths import main_checkout  # noqa: E402
-from ship_base import PY, ShipError, gh, git, paths, run, say  # noqa: E402
+from ship_base import PY, ShipError, events_run, gh, git, paths, run, say  # noqa: E402
 import job_record  # noqa: E402
 import ship_locks  # noqa: E402
 import ship_rows  # noqa: E402
@@ -388,11 +388,10 @@ def land(repo: Path, number: int) -> int:
 
 
 def event(kind: str, text: str, **fields: object) -> str:
-    argv = [PY, str(HERE / "agent/events.py"), kind, text, *(f"{k}={v}" for k, v in fields.items())]
     try:
-        done = subprocess.run(argv, capture_output=True, text=True, timeout=60)
+        done = events_run(kind, text, fields)
     except subprocess.TimeoutExpired as exc:  # why: a hung events.py must not hold a landing
-        done = subprocess.CompletedProcess(argv, 1, "", f"no answer in {exc.timeout:.0f} s")
+        done = subprocess.CompletedProcess(exc.cmd, 1, "", f"no answer in {exc.timeout:.0f} s")
     return text if done.returncode == 0 else f"{text} (event not written: {done.stderr.strip()[-120:]})"
 
 

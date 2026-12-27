@@ -48,6 +48,11 @@ def run_raw(repo: Path, *argv: str, env: dict[str, str] | None = None, timeout: 
     return done.stdout
 
 
+def events_run(kind: str, text: str, fields: dict[str, object]) -> subprocess.CompletedProcess[str]:
+    argv = [PY, str(Path(__file__).resolve().parent / "agent/events.py"), kind, text]
+    return subprocess.run([*argv, *(f"{k}={v}" for k, v in fields.items())], capture_output=True, text=True, timeout=60)
+
+
 def git(repo: Path, *args: str) -> str:
     return run(repo, "git", *args, timeout=120)
 
