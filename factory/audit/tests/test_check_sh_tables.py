@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import ast
-import importlib.util
 import os
 import re
 import subprocess
@@ -17,6 +16,7 @@ sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
+from repo_template import load_module  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 CHECK = ROOT / "factory/check.sh"
@@ -128,15 +128,11 @@ class CheckShTables(unittest.TestCase):
         self.assertIn("path: .cache/hart/schematic", (ROOT / ".github/workflows/check.yml").read_text(encoding="utf-8"))
         with tempfile.TemporaryDirectory() as d:
             home = Path(d)
-            spec = importlib.util.spec_from_file_location(
-                "check_sh_tables_publish_draft", ROOT / "jmri/build/schematic/publish_draft.py"
-            )
-            draft = importlib.util.module_from_spec(spec)
             with (
                 mock.patch.dict(os.environ, {"HART_CACHE_DIR": str(home / ".cache/hart")}),
-                mock.patch.dict(sys.modules, {spec.name: draft}),
+                mock.patch.dict(sys.modules),  # why: what it imports under this cache folder goes again
             ):
-                spec.loader.exec_module(draft)
+                draft = load_module("check_sh_tables_publish_draft", ROOT / "jmri/build/schematic/publish_draft.py")
             done = self.cache_block(home)
             self.assertEqual(home / ".cache/hart/schematic", draft.CACHE)
             self.assertIn(f"CACHE={draft.CACHE}\n", done.stdout)
@@ -195,19 +191,15 @@ class StaticPanelChecks(unittest.TestCase):
     def static_steps() -> list:
         """The read-only checks: the steps of the static group in factory/pipeline/checks.toml (check.sh runs each as a
         job of its own)."""
-        spec = importlib.util.spec_from_file_location("check_sh_tables_manifest", ROOT / "factory/pipeline/manifest.py")
-        manifest = importlib.util.module_from_spec(spec)
-        with mock.patch.dict(sys.modules, {spec.name: manifest}):  # its dataclasses look their module up there
-            spec.loader.exec_module(manifest)
+        with mock.patch.dict(sys.modules):
+            manifest = load_module("check_sh_tables_manifest", ROOT / "factory/pipeline/manifest.py")
             return list(manifest.select(manifest.load(), group="static"))
 
     @staticmethod
     def panel_scripts() -> list[str]:
         """The scripts make panels runs: the steps of factory/pipeline/panels.toml (build_panels.sh runs them)."""
-        spec = importlib.util.spec_from_file_location("check_sh_tables_manifest", ROOT / "factory/pipeline/manifest.py")
-        manifest = importlib.util.module_from_spec(spec)
-        with mock.patch.dict(sys.modules, {spec.name: manifest}):
-            spec.loader.exec_module(manifest)
+        with mock.patch.dict(sys.modules):
+            manifest = load_module("check_sh_tables_manifest", ROOT / "factory/pipeline/manifest.py")
             return [s.script for s in manifest.panel_steps()]
 
     @staticmethod

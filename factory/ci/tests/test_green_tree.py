@@ -18,6 +18,7 @@ from hartlib import root
 
 root.use("factory/ci")
 import green_tree
+from test_check_yml_caches import jobs
 
 WORKFLOW = root.REPO_ROOT / ".github/workflows/check.yml"
 REPO = "o/r"
@@ -299,19 +300,12 @@ class Record(unittest.TestCase):
             self.assertEqual(trees, [rec["tree"], rec["base_tree"]])
 
 
-def job(name: str) -> str:
-    text = WORKFLOW.read_text(encoding="utf-8")
-    m = re.search(rf"^  {re.escape(name)}:\n(.*?)(?=^  [\w-]+:\n|\Z)", text, re.M | re.S)
-    assert m is not None, name
-    return m.group(1)
-
-
 class Workflow(unittest.TestCase):
     def test_only_the_check_job_records_and_only_after_its_verdict(self) -> None:
         text = WORKFLOW.read_text(encoding="utf-8")
         self.assertEqual(1, text.count("python3 factory/ci/green_tree.py record"))
         self.assertEqual(1, text.count("path: ${{ runner.temp }}/green-tree.json"))
-        check = job("check")
+        check = jobs()["check"]
         verdict = check.index("- name: The guards and every shard passed")
         step = check.index("- name: Record this tree as passed")
         self.assertLess(verdict, step)
@@ -322,26 +316,26 @@ class Workflow(unittest.TestCase):
         self.assertIn("name: ${{ steps.green.outputs.name }}", check)
 
     def test_the_record_and_the_lookup_get_the_attempt_and_the_pull_request_number(self) -> None:
-        self.assertIn('--run-attempt "$GITHUB_RUN_ATTEMPT" --pr-number "${PR_NUMBER:-0}"', job("check"))
-        self.assertIn("PR_NUMBER: ${{ github.event.pull_request.number }}", job("check"))
-        self.assertIn('echo "number=$number" >> "$GITHUB_OUTPUT"', job("plan"))
-        self.assertIn('--pr-number "${PR_NUMBER:-}"', job("plan"))
+        self.assertIn('--run-attempt "$GITHUB_RUN_ATTEMPT" --pr-number "${PR_NUMBER:-0}"', jobs()["check"])
+        self.assertIn("PR_NUMBER: ${{ github.event.pull_request.number }}", jobs()["check"])
+        self.assertIn('echo "number=$number" >> "$GITHUB_OUTPUT"', jobs()["plan"])
+        self.assertIn('--pr-number "${PR_NUMBER:-}"', jobs()["plan"])
 
     def test_only_a_passed_line_takes_the_passed_path_and_only_on_a_push(self) -> None:
-        plan = job("plan")
+        plan = jobs()["plan"]
         self.assertIn('if [ "$GITHUB_EVENT_NAME" = push ]; then', plan)
         self.assertIn("green_tree.py lookup", plan)
         self.assertIn('passed:*) line="$hit" ;;', plan)
 
     def test_the_passed_path_runs_no_check_job(self) -> None:
-        self.assertIn("if: needs.plan.outputs.kind != 'passed'", job("guards"))
-        self.assertIn("needs.plan.outputs.kind == 'full' }}", job("shard"))
-        self.assertIn("if: needs.plan.outputs.kind == 'docs'\n", job("docs-light"))
+        self.assertIn("if: needs.plan.outputs.kind != 'passed'", jobs()["guards"])
+        self.assertIn("needs.plan.outputs.kind == 'full' }}", jobs()["shard"])
+        self.assertIn("if: needs.plan.outputs.kind == 'docs'\n", jobs()["docs-light"])
 
     def test_the_cache_jobs_skip_when_their_keys_exist(self) -> None:
-        self.assertIn("needs.plan.outputs.schematic_hit != 'true'", job("schematic-warm"))
-        self.assertIn("needs.plan.outputs.pyenv_hit != 'true'", job("pyenv-warm"))
-        self.assertIn("lookup-only: true", job("plan"))
+        self.assertIn("needs.plan.outputs.schematic_hit != 'true'", jobs()["schematic-warm"])
+        self.assertIn("needs.plan.outputs.pyenv_hit != 'true'", jobs()["pyenv-warm"])
+        self.assertIn("lookup-only: true", jobs()["plan"])
 
 
 if __name__ == "__main__":
