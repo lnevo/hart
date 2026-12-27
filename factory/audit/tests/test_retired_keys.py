@@ -130,10 +130,13 @@ class History(Scratch):
         import check_data
 
         with (
+            mock.patch.object(check_data, "find_sidecars", return_value=[self.root / "data/things.columns.csv"]),
             mock.patch.object(R, "live_problems", return_value=[]),
             mock.patch.object(R, "history_problems", side_effect=ratchet_base.BaseError("no merge base")),
         ):
-            self.assertEqual(check_data.check_retired_keys(), 2)
+            self.assertEqual(check_data.main([]), 2)
+            self.write("data/things.csv", "thing_id,name\nt:a,A\nt:a,B\n")
+            self.assertEqual(check_data.main([]), 2)
 
     def test_check_data_prints_each_problem_and_fails(self) -> None:
         import check_data

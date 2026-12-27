@@ -21,7 +21,7 @@ A refs path names a master the same way, so `devices.csv:user_name` reads the me
 Sidecars are the files git lists for SCAN_GLOBS, tracked or untracked but not ignored, leaving out SKIP and folders
 whose names start with a dot, so a new sidecar is checked with no list to edit.
 
-    python3 factory/repo/check_data.py              check every sidecar (exit 1 on a problem)
+    python3 factory/repo/check_data.py              check every sidecar (exit 1 on a problem, 2 on an unreadable base)
     python3 factory/repo/check_data.py PATH ...     check only these sidecars
 """
 
@@ -340,9 +340,7 @@ def main(argv: list[str] | None = None) -> int:
         for p in problems:
             print(f"check_data: {_rel(side)}: {p}", file=sys.stderr)
     print(f"check_data: {len(sidecars) - failed} of {len(sidecars)} sidecars pass")
-    if not args.sidecars:
-        failed += check_retired_keys()
-    return 1 if failed else 0
+    return int(max(failed > 0, 0 if args.sidecars else check_retired_keys()))
 
 
 def check_retired_keys() -> int:
