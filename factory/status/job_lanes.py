@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import subprocess
 import sys
-from collections.abc import Collection
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -20,6 +20,7 @@ import close_rules
 import job_record
 from job_record import ENDED, OPEN, Job, condition, link, local
 from lane_table import lane_states, lane_whats, multi_id, state_kind
+import proposed
 import session_registry
 import unowned
 from work_model import DAYS, Lane, Project
@@ -151,6 +152,31 @@ def queued(p: Project, text: str) -> None:
             p.unstarted -= 1
 
 
+def recent(jobs: Jobs, prs: list[Pr], now: datetime) -> list[Job]:
+    since = now - timedelta(days=DAYS)
+    return [
+        j
+        for j in job_record.with_prs(jobs.rows, prs)
+        if j["state"] in OPEN or any(local(t) >= since for t in (j["updated"], j["ended"]) if t)
+    ]
+
+
+def by_page(jobs: Jobs, prs: list[Pr], pages: Mapping[str, str], now: datetime) -> dict[str, list[Lane]]:
+    """The lanes of each page for make takeover and lanes.py status; a lane that only closed is not one of them."""
+    rows = recent(jobs, prs, now)
+    named = proposed.adopt([p for p in prs if p["state"] != "CLOSED"], pages)  # why: a closed PR is no lane's last PR
+    out: dict[str, list[Lane]] = {}
+    for (pid, loose), group in grouped(rows, named, pages).items():
+        ln = Lane(group.name or loose)
+        fill(ln, group, jobs, now)
+        if ln.status == "review":
+            opened = [p for p in group.prs if p["state"] == "OPEN"]
+            ln.status = "open" if opened and opened[-1].get("isDraft") else "in review"
+        if ln.status != "done":
+            out.setdefault(pid, []).append(ln)
+    return out
+
+
 def build_projects(
     evs: list[dict[str, Any]],
     read_prs: list[Pr] | None,
@@ -161,12 +187,7 @@ def build_projects(
     jobs: Jobs,
 ) -> list[Project]:
     prs = read_prs or []
-    since = now - timedelta(days=DAYS)
-    rows = [
-        j
-        for j in job_record.with_prs(jobs.rows, prs)
-        if j["state"] in OPEN or any(local(t) >= since for t in (j["updated"], j["ended"]) if t)
-    ]
+    rows = recent(jobs, prs, now)
     builder = ProjectBuilder(evs, [p for p in prs if not fork(p)], pages, archived, coordinators)
     groups = grouped(rows, prs, {*pages, *archived})
     for (pid, _), group in groups.items():

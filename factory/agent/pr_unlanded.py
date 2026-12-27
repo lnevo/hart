@@ -22,6 +22,7 @@ import events  # noqa: E402
 import lanes  # noqa: E402
 import owner_notify  # noqa: E402
 import pr_owner  # noqa: E402
+import proposed  # noqa: E402
 from pr_owner import Run, failing, landing, run_cmd  # noqa: E402
 
 UNLANDED_AFTER = timedelta(hours=2)
@@ -42,7 +43,7 @@ def last_push(pr: Mapping[str, Any]) -> datetime | None:
 def eta_ahead(pr: Mapping[str, Any], at: datetime) -> bool:
     # why: a lane with an ETA still ahead is held on purpose; no ETA, an unreadable one or any error keeps the alarm
     try:
-        project, lane = lanes.pr_lane(dict(pr)) or ("", "")
+        project, lane = proposed.pr_lane(dict(pr)) or ("", "")
         shown = lanes.open_etas(events.read(at.date() - timedelta(days=1)), at).get(project)
         eta = shown.lanes.get(lane.casefold()) if shown else None
         return eta is not None and eta.at >= at
