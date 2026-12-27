@@ -445,8 +445,12 @@ def on_site(files: list[str]) -> bool:
     return any(f.startswith("www/") and "/tests/" not in f for f in files)
 
 
+def deploy_state() -> Path:
+    return Path(os.environ.get("HART_DEPLOY_STATE") or Path.home() / ".cache/hart/auto-deploy")
+
+
 def hold_site(sha: str, why: str) -> str:
-    state = Path(os.environ.get("HART_DEPLOY_STATE") or Path.home() / ".cache/hart/auto-deploy")
+    state = deploy_state()
     state.mkdir(parents=True, exist_ok=True)
     (state / "pending").write_text(sha + "\n")
     return f"site deploy: skipped, {why}; the next green merge deploys it, or run make deploy-site"
@@ -465,7 +469,7 @@ def leave_site(repo: Path, number: int, sha: str) -> None:
 
 
 def deploy_site(main: Path, number: int, sha: str, files: list[str] | None) -> str:
-    state = Path(os.environ.get("HART_DEPLOY_STATE") or Path.home() / ".cache/hart/auto-deploy")
+    state = deploy_state()
     pending, failed = state / "pending", state / "failed"
     hold = functools.partial(hold_site, sha)
 
