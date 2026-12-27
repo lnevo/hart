@@ -274,5 +274,17 @@ class ShipCase(unittest.TestCase):
             SHIP.make_worktree("topic", "claude")
 
 
+class TempTextCase(unittest.TestCase):
+    def test_the_text_is_in_a_file_with_the_suffix_until_the_block_ends_even_on_an_error(self) -> None:
+        for suffix in (".txt", ".md"):
+            with SHIP.temp_text("héllo\n", suffix) as name:
+                self.assertTrue(name.endswith(suffix))
+                self.assertEqual(Path(name).read_text(encoding="utf-8"), "héllo\n")
+            self.assertFalse(Path(name).exists())
+        with self.assertRaises(SHIP.ShipError), SHIP.temp_text("x", ".md") as name:
+            raise SHIP.ShipError("stop")
+        self.assertFalse(Path(name).exists())
+
+
 if __name__ == "__main__":
     unittest.main()
