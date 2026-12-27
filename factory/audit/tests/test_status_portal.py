@@ -577,6 +577,21 @@ class WorkTest(unittest.TestCase):
             got = work.hook_blocks(Path(d), since=datetime(2026, 11, 30, tzinfo=TZ))
         self.assertEqual([b["rule"] for b in got], ["c", "b", "a"])
 
+    def test_a_hook_block_whose_time_does_not_parse_is_left_out(self):
+        good = {"at": "2026-11-30T12:00:00-05:00", "rule": "good"}
+        rows = [
+            good,
+            *({"at": bad, "rule": "bad"} for bad in ("noon", "", 5, None, ["x"])),
+            {"rule": "none"},
+            [],
+            "at",
+            7,
+        ]
+        with tempfile.TemporaryDirectory() as d:
+            Path(d, "blocks.jsonl").write_text("\n".join(json.dumps(r) for r in rows))
+            for since in (None, datetime(2026, 11, 30, tzinfo=TZ)):
+                self.assertEqual([b["rule"] for b in work.hook_blocks(Path(d), since)], ["good"])
+
 
 if __name__ == "__main__":
     unittest.main()

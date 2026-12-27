@@ -86,9 +86,10 @@ def hook_blocks(folder: Path = HOOK_BLOCKS, since: datetime | None = None) -> li
         for line in path.read_text(encoding="utf-8").splitlines():
             try:
                 b = json.loads(line)
-            except ValueError:
+                at = ms(b["at"])
+            except (ValueError, TypeError, KeyError):
                 continue
-            if isinstance(b, dict) and b.get("at") and (since is None or ms(b["at"]) >= since.timestamp()):
+            if since is None or at >= since.timestamp():
                 out.append({"at": b["at"], "hook": b.get("hook", ""), "rule": str(b.get("rule", ""))})
     return sorted(out, key=lambda b: ms(b["at"]), reverse=True)
 
