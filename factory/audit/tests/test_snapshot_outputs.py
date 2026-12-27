@@ -12,17 +12,17 @@ from collections.abc import Iterable
 from pathlib import Path
 from unittest import mock
 
-from repo_template import load_module
-
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.core.paths  # noqa: E402
 import hartlib.root  # noqa: E402
+
+hartlib.root.use("factory/pipeline", "factory/audit/tests")
+import snapshot_outputs as S  # noqa: E402
 from test_snapshot_golden import git, new_repo, write  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
-S = load_module("snapshot_outputs", ROOT / "factory/pipeline/snapshot_outputs.py")
 
 
 class CompareTest(unittest.TestCase):
