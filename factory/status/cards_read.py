@@ -32,6 +32,30 @@ LEAN = {
     "median_hours_to_merge": "Median hours to merge",
     "factory_only_merge_share": "Factory-only merge share",
 }
+# why: Agent experience has no score yet; these rows show its nightly numbers, a missing one as not measured
+AX = {
+    "helpers_finished_share": "Helpers that finish",
+    "named_agent_launch_share": "Launches with a named agent, review forks left out",
+    "helper_launches": "Helper launches, review forks left out",
+    "review_fork_launches": "Code review forks",
+    "sessions_context_full_share": "Sessions whose context reached 85%",
+    "ready_own_steps_pass_share": "make ready runs not stopped by the tool itself",
+    "ready_pass_share": "make ready runs that pass",
+    "session_start_hook_seconds": "Session start hooks, median seconds",
+    "fixable_failed_call_share": "Failed calls we could fix",
+    "context_tokens_fresh_start": "Context at a fresh start, median tokens",
+    "context_tokens_after_clear": "Context after a clear, median tokens",
+    "skills_used_7_days": "Our skills used in 7 days",
+    "skills_unused_30_days": "Our skills unused in 30 days",
+    "jobs_merged": "Jobs merged",
+    "jobs_closed_or_ended": "Jobs closed or ended without a merge",
+    "agents_at_once_peak": "Most agents at once",
+}
+AX_TITLE = "Agent experience, last 7 days, Mac sessions only"
+AX_WHAT = (
+    "Nightly numbers from the Mac's own agent sessions, last 7 days: how well agents are managed and how easy their "
+    "work is. Scoring starts after the first week."
+)
 Reader = Callable[[str], str]
 Lines = Sequence[Mapping[str, Any]]
 
@@ -202,14 +226,31 @@ def area_table(got: Mapping[str, Any]) -> dict[str, Any]:
     return {"columns": ["Area", "Score", "Grade"], "rows": rows}
 
 
+def count_rows(names: Mapping[str, str], measures: Mapping[str, Any]) -> list[dict[str, Any]]:
+    keys = [*names, *(k for k in measures if k not in names)]
+    return [{"name": names.get(k, words(k)), "shown": shown(k, measures.get(k))} for k in keys]
+
+
+def ax_unscored(lines: Lines) -> tuple[str, Mapping[str, Any]] | None:
+    got = results(lines, "ax")
+    return got[-1] if got and not scored(lines, "ax") else None
+
+
+def ax_names(card: Mapping[str, Any]) -> dict[str, str]:
+    # why: a guard's row is named by its rule, so a log that was not read leaves no row of its own
+    failed = {"ax", "guards"} & set(card["breakdown"].get("errors") or ())
+    return AX | ({"guard_rules": "Guard rules"} if failed else {})
+
+
 def counts(lines: Lines, today: date) -> list[dict[str, Any]]:
-    got = results(lines, "lean")
-    if not got:
-        return []
-    day, card = got[-1]
-    keys = [*LEAN, *(k for k in card["measures"] if k not in LEAN)]
-    rows = [{"name": LEAN.get(k, words(k)), "shown": shown(k, card["measures"].get(k))} for k in keys]
-    return [{"id": "lean", "title": "Lean factory", "date": day, "late": late(day, today), "rows": rows}]
+    lean, ax = results(lines, "lean"), results(lines, "ax")
+    # why: the ax card's own panel has the id card-ax
+    found = [("lean", "Lean factory", LEAN, lean[-1])] if lean else []
+    found += [("ax-counts", AX_TITLE, ax_names(ax[-1][1]), ax[-1])] if ax else []
+    return [
+        {"id": i, "title": title, "date": d, "late": late(d, today), "rows": count_rows(names, card["measures"])}
+        for i, title, names, (d, card) in found
+    ]
 
 
 def join(scores: Mapping[str, Any], lines: Lines, today: date) -> dict[str, Any]:
@@ -224,6 +265,16 @@ def join(scores: Mapping[str, Any], lines: Lines, today: date) -> dict[str, Any]
         ]
         cat["scores"] = sorted(points, key=lambda p: p.get("date", ""))
         if not cat["scores"]:
+            continue
+        if cat["id"] == "ax":
+            cat.pop("notes", None)  # why: they are about the old scoring
+        if cat["id"] == "ax" and not nights:
+            # why: the old score, text and table are of another scoring; only the history keeps the old points
+            night, card = got[-1] if got else ("", {"label": ""})
+            mark = "late" if night and late(night, today) else ""
+            cat["current"] = {"value": None, "date": night, "measured": True, "line": card["label"], "mark": mark}
+            cat["what"] = AX_WHAT
+            cat.pop("table", None)
             continue
         last = cat["scores"][-1]
         nightly = bool(last.get("nightly"))
@@ -261,9 +312,16 @@ def detail(scores: Mapping[str, Any], lines: Lines, read: Reader) -> dict[str, A
         # why: the kept breakdown is of the last old point, so it wins when that point is the newest
         nights = scored(lines, cat["id"]) if latest.get("nightly") else []
         got = breakdown(*nights[-1]) if nights else kept.get(cat["id"])
+        no_score = cat["id"] == "ax" and not nights
+        if no_score:
+            got = None
+        if no_score and (ax := ax_unscored(lines)):
+            rows = [{**row, "points": None} for row in count_rows(ax_names(ax[1]), ax[1]["measures"])]
+            one = {"area": AX_TITLE, "score": None, "grade": None, "measures": rows}
+            got = {"date": ax[0], "areas": [one], "incomplete": []}
         why = None
         if not got:
-            why = "no score yet" if not latest else "scored by hand, with no kept measures"
+            why = "no score yet" if no_score or not latest else "scored by hand, with no kept measures"
             if nights:
                 why = f"the nightly run of {nights[-1][0]} kept no areas"
         cards[cat["id"]] = {"breakdown": got, "why": why}

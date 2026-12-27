@@ -27,6 +27,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent")
 
+import report_cards_ax as ax  # noqa: E402
 import report_cards_code as cc  # noqa: E402
 import report_cards_project as project  # noqa: E402
 from report_cards_code import Measures, Tree, gather, run  # noqa: E402
@@ -39,8 +40,8 @@ UX_LIMIT_S = 90 * 60
 # why: a label names one comparable line of points; data lost drift and reads the repo only, so it starts a new one
 # why: the project card holds other areas than before; lean is shown and gets no score
 # why: the ux points scored by hand are v2
-LABELS = {"code": "v2", "data": "v2-repo", "project": "v5", "lean": "counts", "ux": "v2-nightly"}
-UNSCORED = ("lean",)
+LABELS = {"code": "v2", "data": "v2-repo", "project": "v5", "lean": "counts", "ux": "v2-nightly", "ax": "v3"}
+UNSCORED = ("lean", "ax")
 READERS = re.compile(r"load_workbook|read_excel")
 
 
@@ -169,6 +170,7 @@ COLLECT = {
     "project": project.project_measures,
     "lean": project.lean_counts,
     "ux": ux_measures,
+    "ax": ax.ax_measures,
 }
 
 

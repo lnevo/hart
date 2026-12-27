@@ -1,6 +1,6 @@
 # Report cards
 
-Four cards have a score: the project as a whole, the code, the data and the website's UX. The Lean factory counts have no score. Scripts do all the scoring, and no pull request is gated on a card.
+Five cards: the project as a whole, the code, the data, the website's UX and Agent experience. Four have a score; Agent experience shows its numbers with no score in its first week. The Lean factory counts have no score. Scripts do all the scoring, and no pull request is gated on a card.
 
 The status portal (www.hartrailroad.com/status/work/) and the admin pages show the old points, then the nightly results ([`dashboard`](../.claude/skills/dashboard/SKILL.md) skill).
 
@@ -10,6 +10,7 @@ The status portal (www.hartrailroad.com/status/work/) and the admin pages show t
 | Code quality | `v2` | yes |
 | Data | `v2-repo` | yes |
 | Website UX | `v2-nightly` | yes, from 2026-12-27 |
+| Agent experience | `v3` | yes, no score yet |
 | Lean factory (counts) | `counts` | yes |
 
 ## The nightly run
@@ -18,7 +19,7 @@ The status portal (www.hartrailroad.com/status/work/) and the admin pages show t
 - It scores `origin/main` in a temporary clone. The GitHub counts and the housekeeping state are read live.
 - One line per date goes to `~/.cache/hart/report-cards/nightly.jsonl`, outside git. The same crontab line then copies the file to a folder in the Mac's Documents, as a second copy.
 - A second run on one date replaces the cards it ran and keeps the others.
-- One card by hand: `hart-python factory/agent/report_cards_nightly.py --only <card>`, with `project`, `lean`, `data`, `code` or `ux`.
+- One card by hand: `hart-python factory/agent/report_cards_nightly.py --only <card>`, with `project`, `lean`, `data`, `code`, `ux` or `ax`.
 - The tables and weights are in `factory/agent/report_cards_rubric.toml`. Each score keeps the commit and the rubric's hash.
 
 ## Scores and letters
@@ -81,10 +82,25 @@ Plain counts with no score and no letter:
 
 ## Agent experience
 
-Retired: it keeps its last score, A 9.556 of 2026-12-24, marked old. Its Housekeeping and CI feedback areas are now on the project card.
+Back from 2026-12-27 (owner, D1227-26c0) to show how well agents are managed and how easy their work is. For this card only the owner allowed again the Subagents and Shipping and merging areas (D1226-bd60) and Session start (D1213-2469). Housekeeping and CI feedback stay on the project card.
+
+- `factory/agent/report_cards_ax.py` reads this Mac's own logs of the last 7 days, so it covers Mac sessions only. Only numbers, model names, skill names and guard rule ids leave the Mac.
+- No score in the first week: the pages say "no score yet". The last score, A 9.556 of 2026-12-24, stays only as an old point in the history; label `v3` starts a new line.
+- A source that cannot be read shows as not measured.
+
+| To be scored after the first week | How it is counted |
+|---|---|
+| Helpers that finish | The last reply is a hand-back or an end of turn; workflow helpers and running ones are left out |
+| Launches with a named agent | Agents of `.claude/agents/`; the code-review skill's own helpers are left out and counted apart |
+| Sessions whose context reached 85% | Each session's highest context reading |
+| `make ready` runs not stopped by the tool itself | A run that fails at start, commit, merge or push counts against it; a red check or test does not |
+| Session start hooks | Median seconds per session, all hooks added up |
+| Failed calls we could fix | Permission, bad arguments and timeouts, as a share of calls; not exit codes, guard refusals or cancels |
+
+Shown and never scored: context at a fresh start and after a clear, how often each of our skills was used in 7 days and which were not used in 30 (the Skill tool or a typed command), the three guard rules that refuse most, jobs that ended, helper models, and the most agents at once.
 
 ## Taken out, and history
 
-- On 2026-12-26 the owner took out Shipping and merging, Subagents and Reusable seams (D1226-bd60). They do not come back.
+- On 2026-12-26 the owner took out Shipping and merging, Subagents and Reusable seams (D1226-bd60). They do not come back to the project card.
 - The old points stay in [`docs/report-cards/`](../docs/report-cards/scores.json). Never edit a value there by hand.
 - This page as it was until 2026-12-26, with the measurements behind the old points: [archive](../archive/history/wiki/report-cards.md).

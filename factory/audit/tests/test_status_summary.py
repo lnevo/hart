@@ -155,7 +155,7 @@ class CardGradesTest(unittest.TestCase):
             {
                 "code": ("B-", "up", "C"),
                 "ux": ("C-", "down", "B-"),
-                "ax": ("B+", "flat", "B+"),
+                "ax": ("–", "first", ""),
                 "data": ("A", "first", ""),
             },
         )

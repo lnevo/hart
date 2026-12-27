@@ -116,14 +116,53 @@ class NightlyTest(unittest.TestCase):
 
     def test_a_card_with_no_nightly_result_keeps_its_old_score_marked(self):
         lines, _ = load(REAL)
-        got = cards(lines, "ax")["ax"]
+        got = cards(lines, "ux")["ux"]
         self.assertEqual(
             (got["current"]["value"], got["current"]["date"], got["current"]["mark"]), (8.0, "2026-12-24", "old")
         )
         self.assertFalse(got["current"]["measured"])
-        kept = {"ax": {"areas": [], "value": 8.0}}
-        detail = cards_read.detail(cards_read.join(scores("ax"), lines, TODAY), lines, reader(kept))
-        self.assertEqual(detail["cards"]["ax"]["breakdown"], kept["ax"])
+        kept = {"ux": {"areas": [], "value": 8.0}}
+        detail = cards_read.detail(cards_read.join(scores("ux"), lines, TODAY), lines, reader(kept))
+        self.assertEqual(detail["cards"]["ux"]["breakdown"], kept["ux"])
+
+    def test_the_ax_headline_has_no_score_until_a_night_has_one(self):
+        nights = [line("2026-12-26", ax=(None, "v3")), line("2026-12-27", ax=(9.0, "v3"))]
+        for lines, want in (
+            ([], ("–", "", "no score yet")),
+            (nights[:1], ("–", "2026-12-26", "no score yet")),
+            (nights, ("A-", "2026-12-27", "")),
+        ):
+            joined = cards_read.join(scores("ax"), lines, TODAY)
+            (got,) = summary.card_grades(joined)
+            self.assertEqual((got["letter"], got["date"], got["mark"]), want)
+            self.assertEqual(joined["categories"][0]["scores"][0]["value"], 8.0)
+
+    def test_an_unscored_ax_night_shows_its_numbers_and_keeps_the_old_point(self):
+        lines = [line("2026-12-26", ax=(None, "v3"))]
+        lines[0]["cards"]["ax"]["measures"] = {"helpers_finished_share": 0.98, "guard_rule_push": 3}
+        joined = cards_read.join(scores("ax"), lines, TODAY)
+        self.assertEqual([p["value"] for p in joined["categories"][0]["scores"]], [8.0])
+        self.assertEqual((joined["counts"][0]["id"], joined["counts"][0]["date"]), ("ax-counts", "2026-12-26"))
+        got = cards_read.detail(joined, lines, reader({"ax": {"areas": [], "value": 8.0}}))["cards"]["ax"]["breakdown"]
+        area = got["areas"][0]
+        self.assertEqual((got["date"], area["score"], area["grade"]), ("2026-12-26", None, None))
+        rows = {r["name"]: r["shown"] for r in area["measures"]}
+        self.assertEqual((rows["Helpers that finish"], rows["Guard rule push"]), ("98.0%", "3"))
+        self.assertIsNone(rows["Failed calls we could fix"])
+        self.assertNotIn("Guard rules", rows)
+
+    def test_a_scored_ax_night_keeps_the_counts_and_drops_the_old_notes(self):
+        lines = [line("2026-12-27", ax=(9.0, "v3"))]
+        lines[0]["cards"]["ax"] |= {
+            "measures": {"jobs_merged": 4},
+            "breakdown": {"areas": [area("A", 9.0)], "errors": {"guards": "OSError"}},
+        }
+        old = scores("ax")
+        old["categories"][0]["notes"] = ["of the old scoring"]
+        joined = cards_read.join(old, lines, TODAY)
+        self.assertNotIn("notes", joined["categories"][0])
+        rows = {r["name"]: r["shown"] for r in joined["counts"][0]["rows"]}
+        self.assertEqual((rows["Jobs merged"], rows["Guard rules"]), ("4", None))
 
     def test_a_measure_without_a_value_is_not_measured_never_zero(self):
         one = json.loads(REAL)
@@ -253,7 +292,7 @@ class NightlyTest(unittest.TestCase):
             got, warnings, _ = built_with(tmp, "2026-12-27T08:00:00-05:00", **env)
         self.assertEqual(len(warnings), 1)
         self.assertIn("no nightly results", warnings[0])
-        self.assertEqual({c["current"]["mark"] for c in got["categories"]}, {"old"})
+        self.assertEqual({c["current"]["mark"] for c in got["categories"] if c["id"] != "ax"}, {"old"})
 
     def test_a_line_older_than_two_days_is_late(self):
         lines, _ = load(REAL)

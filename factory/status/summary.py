@@ -32,7 +32,7 @@ class Card(TypedDict):
     id: str
     title: str
     letter: str
-    value: float
+    value: float | None
     scale: int
     trend: Trend
     before: str
@@ -143,6 +143,12 @@ def card_grades(scores: dict[str, Any] | None) -> list[Card]:
             continue
         head = cat["current"]
         now = head["value"]
+        if now is None:
+            mark = "no score yet" + (f", {head['mark']}" if head["mark"] else "")
+            blank = Card(id=cat["id"], title=cat["title"], letter="\u2013", value=None, scale=scale, trend="first", before="",
+                         date=head["date"], mark=mark)  # fmt: skip
+            out.append(blank)
+            continue
         # why: a change is counted over at least a day, so a second score the same day is not a trend of its own
         earlier = [x for x in s if x.get("date", "") < head["date"]]
         # why: a change is never worked out between two lines; the first point of a new one is "first"
