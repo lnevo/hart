@@ -125,6 +125,19 @@ class NightlyTest(unittest.TestCase):
         detail = cards_read.detail(cards_read.join(scores("ax"), lines, TODAY), lines, reader(kept))
         self.assertEqual(detail["cards"]["ax"]["breakdown"], kept["ax"])
 
+    def test_an_unscored_ax_night_shows_its_numbers_and_keeps_the_old_point(self):
+        lines = [line("2026-12-26", ax=(None, "v3"))]
+        lines[0]["cards"]["ax"]["measures"] = {"helpers_finished_share": 0.98, "guard_rule_push": 3}
+        joined = cards_read.join(scores("ax"), lines, TODAY)
+        self.assertEqual([p["value"] for p in joined["categories"][0]["scores"]], [8.0])
+        self.assertEqual((joined["counts"][0]["id"], joined["counts"][0]["date"]), ("ax-counts", "2026-12-26"))
+        got = cards_read.detail(joined, lines, reader({"ax": {"areas": [], "value": 8.0}}))["cards"]["ax"]["breakdown"]
+        area = got["areas"][0]
+        self.assertEqual((got["date"], area["score"], area["grade"]), ("2026-12-26", None, None))
+        rows = {r["name"]: r["shown"] for r in area["measures"]}
+        self.assertEqual((rows["Helpers that finish"], rows["Guard rule push"]), ("98.0%", "3"))
+        self.assertIsNone(rows["Failed calls we could fix"])
+
     def test_a_measure_without_a_value_is_not_measured_never_zero(self):
         one = json.loads(REAL)
         data = one["cards"]["data"]

@@ -1,0 +1,118 @@
+#!/usr/bin/env hart-python
+"""The Agent experience card, over made-up transcripts and events."""
+
+import json
+import os
+import sys
+import tempfile
+import unittest
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from unittest import mock
+
+sys.path[:0] = [
+    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
+][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
+import hartlib.root  # noqa: E402
+
+hartlib.root.use("factory/agent")
+
+import report_cards_ax as ax  # noqa: E402
+from report_cards_code import Tree  # noqa: E402
+
+NOW = datetime.now(UTC)
+AT = (NOW - timedelta(hours=3)).isoformat().replace("+00:00", "Z")
+OLD = (NOW - timedelta(days=9)).isoformat().replace("+00:00", "Z")
+
+
+def reply(mid: str, *tools: tuple, stop: str = "tool_use", at: str = AT) -> dict:
+    uses = [{"type": "tool_use", "id": i, "name": n, "input": given} for i, n, given in tools]
+    usage = {"input_tokens": 10, "cache_read_input_tokens": 990}
+    message = {"id": mid, "model": "claude-x", "stop_reason": stop, "usage": usage, "content": uses}
+    return {"type": "assistant", "timestamp": at, "message": message}
+
+
+def error(call: str, text: str) -> dict:
+    block = {"type": "tool_result", "tool_use_id": call, "is_error": True, "content": text}
+    return {"type": "user", "timestamp": AT, "message": {"content": [block]}}
+
+
+def write(path: Path, *rows: dict, age: float = 3) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("".join(json.dumps(r, separators=(",", ":")) + "\n" for r in rows), encoding="utf-8")
+    then = (NOW - timedelta(hours=age)).timestamp()
+    os.utime(path, (then, then))
+
+
+class AxTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        top = Path(folder.name)
+        self.repo, self.main = top / "repo", top / "projects/-hart"
+        self.events = top / "events"
+        env = {"HART_CLAUDE_PROJECTS": str(top / "projects"), "HART_EVENTS_DIR": str(self.events)}
+        for patch in (mock.patch.dict(os.environ, env), mock.patch.object(ax, "HOOKS_LOG", top / "hooks")):
+            patch.start()
+            self.addCleanup(patch.stop)
+        for rel in (".claude/agents/fixer.md", ".claude/skills/used/SKILL.md", ".claude/skills/idle/SKILL.md"):
+            write(self.repo / rel)
+
+    def helper(self, name: str, side: dict, *rows: dict, age: float = 3) -> None:
+        path = self.main / "s1/subagents" / f"{name}.jsonl"
+        write(path, *rows, age=age)
+        write(path.with_suffix(".meta.json"), side)
+
+    def transcripts(self) -> dict:
+        return ax.transcript_measures(self.repo, NOW)
+
+    def test_helpers_count_by_their_end_and_forks_stand_apart(self):
+        call = ("c1", "Bash", {})
+        self.helper("a", {"agentType": "fixer", "toolUseId": "t"}, reply("m", ("h", "SubagentHandback", {})))
+        self.helper("b", {"agentType": "general-purpose", "toolUseId": "t"}, reply("m", call))
+        self.helper("c", {"agentType": "general-purpose", "name": "code-review"}, reply("m", stop="end_turn"))
+        self.helper("running", {"agentType": "fixer", "toolUseId": "t"}, reply("m", call), age=0.1)
+        write(self.main / "s1/subagents/workflows/w/d.jsonl", reply("m", call))
+        got = self.transcripts()
+        self.assertAlmostEqual(got["helpers_finished_share"], 2 / 3)
+        self.assertAlmostEqual(got["named_agent_launch_share"], 2 / 3)
+        self.assertEqual((got["helper_launches"], got["review_fork_launches"]), (3, 1))
+
+    def test_only_a_failure_we_could_fix_counts_and_each_call_once(self):
+        texts = ["Permission to use Bash with x", "Exit code 1 permission denied", "PreToolUse:Bash hook error: x"]
+        texts.append("<tool_use_error>This call has not run")
+        calls = [reply("m", (f"c{i}", "Bash", {})) for i in range(4)]
+        old = reply("m0", ("c9", "Bash", {}), at=OLD)
+        write(self.main / "s1.jsonl", old, *calls, calls[0], *[error(f"c{i}", t) for i, t in enumerate(texts)])
+        self.assertEqual(self.transcripts()["fixable_failed_call_share"], 1 / 4)
+
+    def test_a_session_start_is_fresh_or_after_a_clear(self):
+        hook = {"type": "attachment", "timestamp": AT, "attachment": {"hookEvent": "SessionStart", "durationMs": 1500}}
+        skill = ("c1", "Skill", {"skill": "used"})
+        write(self.main / "s1.jsonl", hook, hook, reply("m", skill))
+        source = {"type": "derived-from", "sessionId": "s2", "sessions": [{"id": "s1", "via": "clear"}]}
+        big = reply("m2", ("c2", "Bash", {}))
+        big["message"]["usage"]["input_tokens"] = 1010
+        write(self.main / "s2.jsonl", source, big, reply("m3"))
+        got = self.transcripts()
+        self.assertEqual((got["context_tokens_fresh_start"], got["context_tokens_after_clear"]), (1000, 2000))
+        self.assertEqual(got["session_start_hook_seconds"], 3.0)
+        self.assertEqual((got["skills_used_7_days"], got["skill_idle_uses_30_days"]), (1, 0))
+
+    def test_a_red_test_is_not_a_fault_of_make_ready(self):
+        ready = [{"exit": 0}, {"exit": 0}, {"exit": 1, "step": "tests"}, {"exit": 1, "step": "push"}]
+        rows = [{"kind": "ready", **r} for r in ready]
+        rows += [{"kind": "context", "session": s, "context": n} for s, n in (("a", 90), ("a", 20), ("b", 84))]
+        write(self.events / f"{NOW.astimezone().date()}.jsonl", *[{"at": AT, **r} for r in rows])
+        got = ax.event_measures(NOW)
+        self.assertEqual((got["ready_own_steps_pass_share"], got["ready_pass_share"]), (0.75, 0.5))
+        self.assertEqual(got["sessions_context_full_share"], 0.5)
+
+    def test_a_source_that_cannot_be_read_is_missing_never_zero(self):
+        with mock.patch.dict(os.environ, {"HART_JOBS_DIR": str(self.events / "none")}):
+            got, extra = ax.ax_measures(Tree(self.repo, self.repo, "x"), {})
+        self.assertEqual((got, set(extra["errors"])), ({}, {"transcripts", "events", "jobs", "guards"}))
+
+
+if __name__ == "__main__":
+    unittest.main()
