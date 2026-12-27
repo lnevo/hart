@@ -548,6 +548,11 @@ def orient_lines(
     waiting = question_lines(items, ORIENT_HEAD)
     if short and items:
         waiting = [f"Owner questions waiting: {len(items)}; make decisions-waiting lists them"]
+    elif items:
+        try:
+            record_printed([q["id"] for q in items])
+        except OSError:  # why: the lines still print; an unwritten record only means they are listed again
+            pass
     return waiting + decisions_ask.info_lines(items) + owner + (tail if short else answer_lines(path, when, branch))
 
 

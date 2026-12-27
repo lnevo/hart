@@ -405,6 +405,22 @@ class Nudge(Pages):
         self.assertIn(did, want)
         self.assertEqual(sorted(printed.read_text().split()), sorted(want))
 
+    def test_the_long_orient_records_the_questions_it_prints_and_the_short_one_none(self) -> None:
+        ids = [self.ask(f"Question {i}?")["id"] for i in range(2)]
+        printed = self.answers.parent / "printed.txt"
+        when = AT + timedelta(minutes=1)
+        decisions.orient_lines(now=when, short=True)
+        self.assertFalse(printed.exists())
+        lines = decisions.orient_lines(now=when)
+        self.assertTrue(all(any(did in line for line in lines) for did in ids))
+        self.assertEqual(sorted(printed.read_text().split()), sorted(ids))
+
+    def test_a_failed_write_of_the_printed_ids_does_not_stop_the_long_orient(self) -> None:
+        did = self.ask("Keep one answers file?")["id"]
+        (self.answers.parent / "printed.txt").mkdir(parents=True)
+        lines = decisions.orient_lines(now=AT + timedelta(minutes=1))
+        self.assertTrue(any(did in line for line in lines))
+
     def test_a_shown_file_another_session_removes_mid_cleanup_does_not_stop_the_hook(self) -> None:
         self.ask("Keep one answers file?")
         shown = self.answers.parent / "shown"
