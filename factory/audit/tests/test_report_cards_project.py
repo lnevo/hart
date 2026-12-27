@@ -218,6 +218,18 @@ class Housekeeping(unittest.TestCase):
             with here, live, mock.patch.object(project, "run", return_value="[]"):
                 self.assertRaises(MeasureError, project.job_counts, ROOT, NOW)
 
+    def test_a_session_file_that_cannot_be_read_gives_no_figure(self) -> None:
+        with tempfile.TemporaryDirectory() as jobs, tempfile.TemporaryDirectory() as tmp:
+            self.job(Path(jobs), "a", who={"session": "s"})
+            file = Path(tmp, "1.json")
+            file.write_text(json.dumps({"pid": os.getpid(), "sessionId": "s"}))
+            here = mock.patch.object(project.job_record, "worktrees", return_value=set())
+            env = mock.patch.dict(os.environ, {"HART_JOBS_DIR": jobs, "HART_SESSIONS_DIR": tmp})
+            with env, here, mock.patch.object(project, "run", return_value="[]"):
+                self.assertEqual(project.job_counts(ROOT, NOW), {"lost_jobs": 0, "late_jobs": 0})
+                file.write_text("{")
+                self.assertRaises(MeasureError, project.job_counts, ROOT, NOW)
+
     def test_a_question_no_session_was_shown_counts_after_an_hour(self) -> None:
         asked = [{"id": n, "at": (NOW - timedelta(hours=h)).isoformat()} for n, h in (("a", 2), ("b", 2), ("c", 0))]
         with tempfile.TemporaryDirectory() as tmp:
