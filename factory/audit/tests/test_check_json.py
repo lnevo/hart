@@ -34,11 +34,6 @@ def load(rel: str):
 
 
 class RepoFiles(unittest.TestCase):
-    def test_every_file_passes(self):
-        for rel in J.SCHEMAS:
-            with self.subTest(rel):
-                self.assertEqual(J.check_file(rel), [])
-
     def test_main_checks_them_all(self):
         self.assertEqual(J.main([]), 0)
 
