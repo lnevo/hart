@@ -162,11 +162,12 @@ class Housekeeping(unittest.TestCase):
         ]
         held = str(Path.home() / ".cache/hart/held-worktrees/x-1/tree")
         listed = "".join(
-            f"worktree {p}\n" for p in ("/main", "/w/a", "/w/b", "/w/c", "/w/d", "/w/e", "/w/missed", held)
+            f"worktree {p}\n\n" for p in ("/main", "/w/a", "/w/b", "/w/c", "/w/d", "/w/e", "/w/missed", held)
         )
         for whole in (True, False):
             report = json.dumps({"complete": whole, "entries": entries})
-            with mock.patch.object(project, "run", side_effect=[listed, report]) as run:
+            trees = mock.patch.object(project.worktree_list, "git", return_value=listed)
+            with trees, mock.patch.object(project, "run", return_value=report) as run:
                 if whole:
                     self.assertEqual(project.worktree_leftovers(ROOT, NOW), {"worktree_leftovers": 3})
                     command = [sys.executable, "factory/ship.py", "sweep", "--dry-run", "--json", "--budget", "480"]

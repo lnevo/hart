@@ -23,7 +23,7 @@ import events  # noqa: E402
 import github_prs  # noqa: E402
 import job_record  # noqa: E402
 import session_registry  # noqa: E402
-import ship_locks  # noqa: E402
+import worktree_list  # noqa: E402
 from owner_notify import LIVE_WORK  # noqa: E402
 from report_cards_code import MeasureError, Measures, Tree, gather, run  # noqa: E402
 
@@ -155,12 +155,6 @@ def check_verdict(root: Path, name: str, cmd: list[str], finding: str) -> Measur
     return {name: 0}
 
 
-def main_checkout(repo: Path) -> tuple[Path, set[str]]:
-    listed = run(["git", "worktree", "list", "--porcelain"], repo).splitlines()
-    paths = [os.path.realpath(line.removeprefix("worktree ")) for line in listed if line.startswith("worktree ")]
-    return Path(paths[0]), set(paths[1:])
-
-
 def is_leftover(entry: Mapping[str, Any], now: datetime) -> bool:
     if entry["reason"] in LIVE_WORK:
         return False
@@ -170,12 +164,12 @@ def is_leftover(entry: Mapping[str, Any], now: datetime) -> bool:
 
 
 def worktree_leftovers(repo: Path, now: datetime) -> Measures:
-    _, trees = main_checkout(repo)
+    trees = {os.path.realpath(t.path) for t in worktree_list.worktrees(repo)[1:]}
     sweep = [sys.executable, "factory/ship.py", "sweep", "--dry-run", "--json", "--budget", SWEEP_BUDGET]
     report = json.loads(run(sweep, repo))
     if report["complete"] is not True:
         raise MeasureError("the sweep did not read every worktree")
-    named = {os.path.realpath(e["path"]) for e in report["entries"]} | {t for t in trees if ship_locks.held(t)}
+    named = {os.path.realpath(e["path"]) for e in report["entries"]}
     return {"worktree_leftovers": sum(is_leftover(e, now) for e in report["entries"]) + len(trees - named)}
 
 
