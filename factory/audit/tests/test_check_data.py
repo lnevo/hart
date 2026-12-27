@@ -349,8 +349,7 @@ class TheRepo(unittest.TestCase):
                     path,
                     inputs,
                     f"{sidecar.relative_to(ROOT).as_posix()}: add "
-                    f'{{ path = "{path}", label = "rules", side = "check" }} to data-schemas\' inputs '
-                    "in factory/pipeline/checks.toml",
+                    f'"{path}" to data-schemas\' inputs in factory/pipeline/checks.toml',
                 )
 
     def test_hartlib_reads_the_device_dictionary(self) -> None:
