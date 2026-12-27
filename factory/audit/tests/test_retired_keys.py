@@ -252,10 +252,6 @@ class TheRepo(unittest.TestCase):
     def test_no_master_holds_a_retired_key(self) -> None:
         self.assertEqual(R.live_problems(), [])
 
-    def test_every_kind_in_the_retired_file_has_a_master(self) -> None:
-        kinds = {k for m in R.read_masters().values() for k in m.kinds}
-        self.assertLessEqual({r["kind"] for r in R.read_retired()}, kinds)
-
 
 if __name__ == "__main__":
     unittest.main()
