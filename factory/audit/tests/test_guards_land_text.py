@@ -303,9 +303,15 @@ class ReadsTheCommand(unittest.TestCase):
 
     def test_a_landing_nested_in_several_programs_is_refused(self) -> None:
         text = "make land PR=5"
+        for _ in range(4):
+            code = f"import os; os.system({text!r})"
+            text = f"python3 -c {subagent_land.shlex.quote(code)}"
+        self.assert_lands(text)
+
+    def test_a_long_text_the_guard_cannot_split_is_refused_when_it_names_a_landing(self) -> None:
+        text = "make land PR=5"
         for _ in range(9):
             text = f"import os; os.system({text!r})"
-            text = f"python3 -c {subagent_land.shlex.quote(text)}" if len(text) < 2000 else text
         self.assert_lands(text)
 
     def test_past_the_depth_limit_a_landing_that_is_only_named_is_refused_too(self) -> None:
