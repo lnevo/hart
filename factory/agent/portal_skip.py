@@ -21,6 +21,7 @@ from hartlib.core import paths  # noqa: E402
 
 hartlib.root.use("factory/agent")
 import events  # noqa: E402
+from context_monitor import read_dict  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 STATE = "portal-inputs.json"  # why: triage of #2928 finding 8; in the shared cache of --repo, as step timings
@@ -122,11 +123,8 @@ def log_sample(repo: Path) -> None:
 
 
 def read_state(path: Path) -> dict | None:
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return None
-    ok = isinstance(data, dict) and isinstance(data.get("at"), (int, float)) and isinstance(data.get("inputs"), dict)
+    data = read_dict(path)
+    ok = isinstance(data.get("at"), (int, float)) and isinstance(data.get("inputs"), dict)
     return data if ok else None
 
 

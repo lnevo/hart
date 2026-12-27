@@ -21,6 +21,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent", "factory", root=hartlib.root.find_root(__file__))
 import events  # noqa: E402
+from context_monitor import write_text_atomic  # noqa: E402
 from hartlib.core.paths import main_checkout  # noqa: E402
 import pr_owner  # noqa: E402
 import ship_locks  # noqa: E402
@@ -132,18 +133,13 @@ def stale_reading(
         and stale(stamp, now)
         and (seen is None or seen.get("built") != stamp["built"])
     ):
-        tmp = seen_path.with_suffix(".tmp")
-        tmp.write_text(json.dumps({"built": stamp["built"], "at": now.isoformat(timespec="seconds")}), encoding="utf-8")
-        os.replace(tmp, seen_path)
+        write_text_atomic(seen_path, json.dumps({"built": stamp["built"], "at": now.isoformat(timespec="seconds")}))
     return found
 
 
 def after_build(github: bool, now: datetime, path: Path = PORTAL_STAMP) -> list[str]:
     # why: the minute build's stamp, which check reads twice an hour apart to raise portal-stale
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps({"built": now.isoformat(timespec="seconds"), "github": github}), encoding="utf-8")
-    os.replace(tmp, path)
+    write_text_atomic(path, json.dumps({"built": now.isoformat(timespec="seconds"), "github": github}))
     return []
 
 
@@ -353,11 +349,7 @@ def read_keys(path: Path) -> set[str]:
 
 
 def write_keys(path: Path, keys: set[str]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    # why: the resolved file is shared by every session; a temp name per process keeps two writers apart
-    tmp = path.with_name(f"{path.name}.{os.getpid()}.part")
-    tmp.write_text("".join(f"{k}\n" for k in sorted(keys)), encoding="utf-8")
-    os.replace(tmp, path)
+    write_text_atomic(path, "".join(f"{k}\n" for k in sorted(keys)))
 
 
 def session_lines(

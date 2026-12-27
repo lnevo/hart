@@ -9,6 +9,7 @@ from datetime import datetime
 from pathlib import Path
 
 import launch_log
+from context_monitor import write_text_atomic
 
 # why: the $200 grant renews on the 21st with no rollover; $15 reserve until noon on the 20th, empty by 19:00 that day; fixed dates, moved by hand at each renewal; the balance reading is in the config file, not here
 DAILY_CEILING = 25.0  # why: unused credit is lost at renewal, so the spend may come early; at most this much a day
@@ -57,11 +58,8 @@ def load_balance(path: Path, now: datetime) -> Reading:
 
 
 def save_balance(path: Path, reading: Reading) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
     text = f'balance = {reading.balance:.2f}\nat = "{reading.at.replace(tzinfo=None).isoformat(timespec="minutes")}"\n'
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(text, encoding="utf-8")
-    tmp.replace(path)
+    write_text_atomic(path, text)
 
 
 def cost(end: launch_log.End) -> float:
