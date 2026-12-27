@@ -52,7 +52,6 @@ FIELDS: dict[str, tuple[type, bool]] = {
 }
 # The globs that name every file of the repo: a scan glob a step may hold only with reads_all (_scan_problems)
 WHOLE_REPO = ("**", "**/*")
-EDGE_KEYS = {"inputs": ("path",), "outputs": ("path",)}
 
 
 @dataclass(frozen=True)
@@ -116,8 +115,8 @@ def _step_problems(entry: dict, where: Repo) -> list[str]:
     if "runs_in" in entry and entry["runs_in"] not in RUNS_IN:
         out.append(f"runs_in: {entry['runs_in']!r} is not one of {', '.join(RUNS_IN)}")
     out += [f"cmd: {msg}" for msg in _cmd_problems(entry["cmd"], "group" in entry, where)]
-    for key in EDGE_KEYS:
-        out += [f"{key}: {msg}" for msg in _edge_problems(entry.get(key, []), EDGE_KEYS[key], where)]
+    for key in ("inputs", "outputs"):
+        out += [f"{key}: {msg}" for msg in _path_list_problems(entry.get(key, []), where)]
     return out + _quiet_problems(entry, where) + _programs_problems(entry, where)
 
 
@@ -129,12 +128,7 @@ def _quiet_problems(entry: dict, where: Repo) -> list[str]:
     else:
         out += [f"quiet_inputs: {msg}" for msg in _path_list_problems(quiet, where)]
         out += [f"quiet_inputs: {msg}" for msg in _scan_problems(quiet, entry.get("reads_all"), where)]
-        drawn = {
-            p
-            for i in entry.get("inputs", [])
-            for p in [i.get("path") if isinstance(i, dict) else i]
-            if isinstance(p, str)
-        }  # a path that is no text is _edge_problems' to name
+        drawn = {p for p in entry.get("inputs", []) if isinstance(p, str)}  # _path_list_problems names any other
         both = sorted(set(quiet) & drawn)
         if both:
             out.append(f"quiet_inputs: {', '.join(both)} also in inputs; a read is drawn or quiet, not both")
@@ -176,22 +170,6 @@ def _scan_problems(quiet: list[str], reads_all: str | None, where: Repo) -> list
     if reads_all is not None and not whole:
         out.append(f"reads_all is set, so quiet_inputs must hold {WHOLE_REPO[-1]} (the script reads every file)")
     return out
-
-
-def _edge_problems(items: list, keys: tuple[str, ...], where: Repo) -> list[str]:
-    out, paths = [], []
-    for item in items:
-        if isinstance(item, dict):
-            extra = sorted(set(item) - set(keys))
-            if extra:
-                out.append(f"{item!r}: {', '.join(extra)} not allowed here (keys: {', '.join(keys)})")
-            if "path" not in item:
-                out.append(f"{item!r}: no path")
-                continue
-            paths.append(item["path"])
-        else:
-            paths.append(item)
-    return out + _path_list_problems(paths, where)
 
 
 def _split_env(cmd: tuple[str, ...] | list[str]) -> tuple[list[tuple[str, str]], list[str]]:
