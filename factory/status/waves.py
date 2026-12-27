@@ -49,26 +49,6 @@ def stamp(at: datetime | None) -> str:
     return at.astimezone().isoformat(timespec="seconds") if at is not None else ""
 
 
-def inside(ev: Mapping[str, Any], w: Wave, now: datetime) -> bool:
-    at = unowned.when(str(ev.get("at", "")))
-    return at is not None and w.start <= at <= (w.end or now)
-
-
-def timelines(
-    evs: list[dict[str, Any]], waves: list[Wave], names: Callable[[Wave], set[str]], now: datetime
-) -> list[list[dict[str, Any]]]:
-    # why: an event naming a lane goes with that lane's wave; one naming no lane of any wave goes by its time
-    keys = [names(w) for w in waves]
-    every = set().union(*keys) if keys else set()
-    out: list[list[dict[str, Any]]] = [[] for _ in waves]
-    for ev in evs:
-        named = {str(ev.get("lane", "")).casefold(), str(ev.get("branch", "")), f"#{ev.get('pr', '')}"} & every
-        for i, w in enumerate(waves):
-            if (keys[i] & named) if named else inside(ev, w, now):
-                out[i].append(ev)
-    return out
-
-
 def place(projects: list[Any], kind: str, made: list[Any]) -> None:
     # why: the open wave takes the old project's place in the list; closed waves follow at the end, newest first
     at = next((i for i, p in enumerate(projects) if p.id == kind), len(projects))
@@ -87,10 +67,6 @@ def pr_span(pr: Mapping[str, Any]) -> tuple[datetime, datetime | None] | None:
     return start, max(start, end or start)
 
 
-def pr_names(w: Wave) -> set[str]:
-    return {f"#{pr['number']}" for pr in w.items}
-
-
 def split_dependabot(
     projects: list[Any],
     prs: list[dict[str, Any]],
@@ -98,17 +74,14 @@ def split_dependabot(
     new_project: Callable[..., Any],
     new_lane: Callable[..., Any],
 ) -> None:
-    # why: the lane's events go to the wave they fall in
-    old = next((x for x in projects if x.id == close_rules.DEPENDABOT_ID), None)
     spans = [(*s, pr) for pr in prs if str(pr.get("headRefName", "")).startswith(close_rules.DEPENDABOT_BRANCH)
              if (s := pr_span(pr))]  # fmt: skip
-    waves = group(spans, now)
     made = []
-    for w, evs in zip(waves, timelines(old.timeline if old else [], waves, pr_names, now), strict=True):
+    for w in group(spans, now):
         running = w.end is None
         p = new_project(wave_id(close_rules.DEPENDABOT_ID, w), title("Dependabot", w), "running" if running else "done",
                         close_rules.DEPENDABOT_PAGE)  # fmt: skip
-        p.goal, p.started, p.ended, p.timeline = close_rules.DEPENDABOT_WHAT, stamp(w.start), stamp(w.end), evs
+        p.goal, p.started, p.ended = close_rules.DEPENDABOT_WHAT, stamp(w.start), stamp(w.end)
         p.day, p.wave = w.day.isoformat(), close_rules.DEPENDABOT_ID
         ln = new_lane(close_rules.DEPENDABOT_LANE, what=close_rules.DEPENDABOT_WHAT, started=stamp(w.start))
         ln.prs = sorted(int(pr["number"]) for pr in w.items)

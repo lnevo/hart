@@ -321,7 +321,45 @@ def line_today(data: dict[str, Any]) -> int:
     return summary.build(data, None, NOW)["totals"]["merged_today"]
 
 
+class EventsToProjects(unittest.TestCase):
+    PAGES = {pid: f"# {pid}\n\nStatus: active\n" for pid in ("rerail", "other-page")}
+    TAKEOVER = "Takeover-20261226093000"
+
+    def eta(self, *evs: dict[str, Any]) -> str:
+        return projects([], self.PAGES, evs=[{"at": at(9)} | ev for ev in evs])["rerail"].eta
+
+    def test_only_a_note_with_no_lane_sets_the_projects_eta(self) -> None:
+        note = {"kind": "note", "project": "rerail", "eta": "13:00"}
+        self.assertEqual(self.eta(note, note | {"lane": "W3", "eta": "14:00"}), "13:00")
+
+    def test_a_note_with_an_old_lane_name_is_project_work(self) -> None:
+        for lane in ("S1b 2", self.TAKEOVER):
+            made = {"kind": "worktree", "project": "rerail", "lane": lane, "branch": "b"}
+            with self.subTest("the note names the lane", lane=lane):
+                self.assertEqual(self.eta({"kind": "note", "project": "rerail", "lane": lane, "eta": "13:00"}), "13:00")
+            with self.subTest("the worktree of its branch names the lane", lane=lane):
+                self.assertEqual(self.eta(made, {"kind": "note", "branch": "b", "eta": "13:00"}), "13:00")
+
+    def test_an_event_with_no_project_goes_by_its_branch(self) -> None:
+        made = {"at": at(9), "kind": "worktree", "project": "rerail", "lane": "W3", "branch": "b"}
+        merge = {"at": at(11), "kind": "merge", "pr": 5}
+        cases = {
+            "a stored lane beats the Lane line": ([made], "Lane: W2 of other-page", "rerail"),
+            "a Lane line of an unknown page counts for nothing": ([], "Lane: W2 of nowhere", "unowned"),
+            "a Takeover line is its project's work": ([], f"Lane: {self.TAKEOVER} of rerail", "rerail"),
+        }
+        for name, (before, body, want) in cases.items():
+            with self.subTest(name):
+                got = projects([pr(5, headRefName="b", body=body)], self.PAGES, evs=[*before, merge])
+                self.assertEqual([pid for pid, p in got.items() if merge in p.timeline], [want])
+
+
 class Shape(unittest.TestCase):
+    def test_lanes_go_by_start_and_those_with_none_come_last(self) -> None:
+        prs = [pr(5, lane="W1", createdAt=None), pr(6, lane="W2", createdAt=at(8))]
+        got = projects(prs, {"rerail": "# R\n\nStatus: active\n"}, [job("a", "W3")])
+        self.assertEqual([ln.id for ln in got["rerail"].lanes], ["W2", "W3", "W1"])
+
     def test_queued_rows_come_from_the_page_in_its_order(self) -> None:
         data = built([job("a", "W3")])
         self.assertEqual(list(lanes(data)), ["W3", "W9", "W2"])
