@@ -143,7 +143,7 @@ def status_lines(snap: Snapshot, limit: int | None = None) -> list[str]:
         elif live and coord is not None and not held and running is not None and not lead_running(coord, running):
             warnings.append(f"  warning: {slug}'s lead {coord.name} is no longer running; {fix}")
         unstarted = page_lane_ids(text) - {lane_key(slug, ln.id)[1] for ln in lanes}
-        merged = len(lanes) if lanes and not live and not unstarted else 0
+        merged = len(lanes) if prs is not None and lanes and not live and not unstarted else 0
         warnings += project_idle.close_lines(slug, text, merged, last_activity(slug, lanes, evs), now)
         for ln in lanes:
             if ln.status in NO_ETA and not held and not ln.eta:
@@ -187,7 +187,7 @@ def report(short: bool = False) -> list[str]:
     ] + coordinator_events()
     now, pages = events.now(), project_pages.all_pages()
     # why: the session start (--short) waits for no network: the records, and the PRs the portal saved if they are new
-    found = (github_prs.cached(now) or []) if short else github_prs.latest(now, DAYS, str(ROOT))
+    found = github_prs.cached(now) if short else github_prs.latest(now, DAYS, str(ROOT))
     shown = project_idle.open_pages(pages, pages.__getitem__)  # why: in progress and watching pages are open too
     out = status_lines(
         Snapshot(shown, found, evs, running_sessions(), now, job_lanes.read(ROOT)), 10 if short else None

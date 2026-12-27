@@ -559,6 +559,13 @@ class Warnings(unittest.TestCase):
             ["Lanes: GitHub not read; the job records as last written", "  process-reset: P-L1 running (ETA 21:00)"],
         )
 
+    def test_a_page_is_not_told_to_close_while_github_is_not_read(self) -> None:
+        old = (NOW - timedelta(hours=7)).isoformat()
+        merged = job("P-L1", pr=1, state="merged", updated=old, ended=old)
+        told = [[l for l in self.lines(PAGE, prs, [], {"hart-43": 1}, merged) if "close" in l] for prs in ([], None)]
+        self.assertEqual([len(lines) for lines in told], [1, 0], "a PR with no record may still be open")
+        self.assertIn("no PR open", told[0][0])
+
     def test_short_counts_the_merged_lanes(self) -> None:
         prs = [pr(1, "Lane P-L1 of process-reset", "MERGED", merged=NOW.isoformat())]
         self.assertEqual(self.lines(PAGE, prs, [], {})[1], "  process-reset: P-L1 merged #1")
@@ -612,7 +619,8 @@ class Report(Repo):
 
     def test_the_session_start_calls_no_github(self) -> None:
         read = mock.Mock(side_effect=AssertionError("the session start waits for no network"))
-        want = ["Lanes (from the job records):", "  p: X-1 running (ETA 21:00)"]
+        want = ["Lanes (from the job records):", "Lanes: GitHub not read; the job records as last written"]
+        want += ["  p: X-1 running (ETA 21:00)"]
         want += ["  warning: p has 1 open lane(s) and no Lead line; make takeover PROJECT=p"]
         self.assertEqual(self.report(True, cached=mock.Mock(return_value=None), read=read), want)
         self.assertIn("X-9 in review #9", self.report(True, cached=lambda _: [pr(9, "Lane X-9 of p")], read=read)[1])

@@ -61,6 +61,27 @@ class Takeover(Repo):
             out[-2:], ["Open lane PRs (1) (GitHub not read; from the job records):", "  P-L1 in review #7"]
         )
 
+    def test_a_blocked_lane_is_listed_only_for_the_prs_still_open(self) -> None:
+        self.git_worktree()
+        self.jobs.mkdir()
+        stuck = {"blocked_on": {"kind": "ci", "why": "red"}}
+        for row in (
+            job("P-L1", id="a", pr=5, state="merged", ended=NOW.isoformat()),
+            job("P-L1", id="b", **stuck),
+            job("P-L2", id="c", pr=6, state="merged", ended=NOW.isoformat()),
+            job("P-L2", id="d", pr=7, state="review", **stuck),
+        ):
+            (self.jobs / f"{row['id']}.json").write_text(json.dumps(row))
+        prs = [
+            pr(5, "Lane P-L1 of process-reset", "MERGED", merged=NOW.isoformat()),
+            pr(6, "Lane P-L2 of process-reset", "MERGED", merged=NOW.isoformat()),
+            pr(7, "Lane P-L2 of process-reset"),
+        ]
+        for found in (prs, None):
+            with mock.patch.object(lead_takeover.github_prs, "latest", return_value=found):
+                out = lanes.takeover(lanes.Takeover("process-reset", "hart-a7", NOW), self.tree)
+            self.assertEqual(out[-1], "  P-L2 blocked #7", out)
+
     def test_a_takeover_logs_the_session_id_and_the_lead_line_stays_plain(self) -> None:
         self.git_worktree()
         out = lanes.takeover(lanes.Takeover("process-reset", "hart-a7", NOW, "sid-a7"), self.tree, [])

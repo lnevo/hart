@@ -120,8 +120,13 @@ def takeover(
         out.append(f"  no session id logged: orient finds the lead by the name {name} only, so a /rename reads as gone")
     out += ["", *(next_items(text) or ["(no Next section on the page)"]), ""]
     found = github_prs.latest(now, DAYS, str(ROOT)) if prs is None else prs
-    lanes = job_lanes.by_page(job_lanes.read(ROOT), found or [], {slug: text}, now).get(slug, [])
-    mine = [ln for ln in lanes if ln.prs and ln.status in ("open", "in review", "blocked")]
+    jobs = job_lanes.read(ROOT)
+    lanes = job_lanes.by_page(jobs, found or [], {slug: text}, now).get(slug, [])
+    seen = {p["number"]: p["state"] == "OPEN" for p in found or []}
+    shut = {j["pr"] for j in jobs.rows if j["state"] in job_lanes.ENDED and not seen.get(j["pr"])}
+    shut |= {n for n, still_open in seen.items() if not still_open}
+    still = [(ln, [n for n in ln.prs if n not in shut]) for ln in lanes]
+    mine = [(ln, prs) for ln, prs in still if prs and ln.status in ("open", "in review", "blocked")]
     unread = " (GitHub not read; from the job records)" if found is None else ""
     out.append(f"Open lane PRs ({len(mine)}){unread}" + (":" if mine else ": none"))
-    return out + [f"  {ln.id} {ln.status} " + ", ".join(f"#{n}" for n in ln.prs) for ln in mine]
+    return out + [f"  {ln.id} {ln.status} " + ", ".join(f"#{n}" for n in prs) for ln, prs in mine]

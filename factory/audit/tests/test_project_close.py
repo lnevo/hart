@@ -31,15 +31,6 @@ RETRO = (
     "\n## Retro\n\nWhat worked:\n\n- Lanes through the workflow.\n\n"
     "What to fix, each a lane:\n\n- Stale ETAs: P-L45.\n- Dependabot stalls: #1900.\n- Nothing else: none.\n"
 )
-NO_CACHE = mock.patch.dict(os.environ, {"HART_LANE_PRS": str(Path(tempfile.gettempdir()) / "hart-no-lane-prs.json")})
-
-
-def setUpModule() -> None:
-    NO_CACHE.start()
-
-
-def tearDownModule() -> None:
-    NO_CACHE.stop()
 
 
 def ev(kind: str, minutes_ago: int, **fields: Any) -> dict[str, Any]:
