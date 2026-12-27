@@ -107,6 +107,10 @@ class Command(unittest.TestCase):
         done = self.check(HERE)
         self.assertEqual((done.returncode, done.stdout, done.stderr), (0, "", ""))
 
+    def test_the_check_passes_with_the_note_when_hart_python_is_not_on_path(self) -> None:
+        done = self.check(HERE, "/usr/bin:/bin")
+        self.assertEqual((done.returncode, done.stderr), (0, repo_python.LAUNCHER_NOTE + "\n"))
+
     def test_wrong_version_prints_one_line_and_exits_1(self) -> None:
         done = self.check("3.99")
         self.assertEqual(done.returncode, 1)
@@ -377,21 +381,6 @@ class LauncherNote(unittest.TestCase):
     def test_a_missing_launcher_is_a_note(self) -> None:
         self.assertEqual(repo_python.launcher_note(lambda _: None), repo_python.LAUNCHER_NOTE)
         self.assertEqual(repo_python.launcher_note(lambda _: "/bin/hart-python"), "")
-
-    def test_the_check_passes_with_the_note_when_hart_python_is_not_on_path(self) -> None:
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        root = Path(tmp.name)
-        (root / "requirements.txt").write_text("", encoding="utf-8")
-        (root / ".python-version").write_text(HERE, encoding="utf-8")
-        done = subprocess.run(
-            [sys.executable, str(SCRIPT), "check", "--root", str(root)],
-            capture_output=True,
-            text=True,
-            timeout=30,
-            env={**os.environ, "PATH": "/usr/bin:/bin"},
-        )
-        self.assertEqual((done.returncode, done.stderr), (0, repo_python.LAUNCHER_NOTE + "\n"))
 
 
 class Workflows(unittest.TestCase):

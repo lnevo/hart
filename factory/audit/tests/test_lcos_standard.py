@@ -149,7 +149,7 @@ class SyntheticTest(unittest.TestCase):
     def test_status_staging_ruled_main_proposed_past_the_pick(self):
         for h in self.heads(1).values():
             self.assertEqual({c.status for c in (*h.checked, *h.unchecked)}, {"ruled"})
-        for h in self.heads(2).values():
+        for h in (*self.heads(2).values(), *self.heads(3).values()):
             for c in (*h.checked, *h.unchecked):
                 self.assertEqual(c.status, "ruled" if c.kind == "pick" else "proposed", (h.id, c.name))
             self.assertEqual(h.status, "proposed")
@@ -219,15 +219,6 @@ class StagingPlanTest(unittest.TestCase):
                 keys = [s.want.key() for s in f.slots]
                 self.assertEqual(keys, sorted(keys))
                 self.assertTrue(all(s.want.home != ns.node for s in f.slots))
-
-
-class MainUpperStatusTest(unittest.TestCase):
-    def test_calls_past_the_pick_are_proposed(self):
-        std = STD.build(levels=[2, 3])
-        self.assertTrue(std.heads)
-        for h in std.heads:
-            for c in (*h.checked, *h.unchecked):
-                self.assertEqual(c.status, "ruled" if c.kind == "pick" else "proposed", (h.id, c.name))
 
 
 class FillTest(unittest.TestCase):

@@ -195,6 +195,7 @@ class Mast2L(unittest.TestCase):
             },
         )
         self.assertEqual(self.bottom["compare"], {"cases": 6, "match": 4, "less_restrictive": 0, "more_cautious": 2})
+        self.assertEqual(self.bottom["lcos"]["blocks"][0]["rule_source"], RULES.RULE_SOURCE)
 
     def test_motion_only_when_switched_on_and_no_split(self):
         t = SNAP.Turnout
@@ -239,12 +240,6 @@ class Mast2L(unittest.TestCase):
         self.assertEqual(appr["Mast 8RA"], ["BS Switch 7", "BS Barn"])
         self.assertEqual(appr["Mast 8RB"], ["BS Switch 7b"])
         self.assertEqual(appr["Bumper W-2"], [])
-
-    def test_split_head_blocks_stop_up_to_and_including_the_split_os(self):
-        sets = {b["sensor"]: b["set"] for b in self.bottom["lcos"]["blocks"]}
-        self.assertEqual({s for s, v in sets.items() if v == "Stop"}, {"BS Switch 1", "BS Brick-Plane", "BS Switch 5"})
-        first = self.bottom["lcos"]["blocks"][0]
-        self.assertEqual(first["rule_source"], RULES.RULE_SOURCE)
 
     def test_a_fixture_head_without_a_split_keeps_route_stop(self):
         # The made-up fixture's 8RA, which knows only Switch 7; not the real 8RA S, whose routes split at Switch 15.

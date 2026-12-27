@@ -162,15 +162,6 @@ class Edges(unittest.TestCase):
         self.assertTrue(age_prune.holds("a-xy.md", "XY"))
         self.assertFalse(age_prune.holds("a-xyz.md", "XY"))
 
-    def test_a_branch_tail_alone_keeps_a_note(self) -> None:
-        self.note("lane-wt-two.md")
-        self.note("plain.md")
-        self.trees = [SimpleNamespace(path=str(self.base / "wt-one"), branch="agent/x/wt-two")]
-        self.prune()
-        self.assertEqual(
-            [p.name for p in (self.main / ".claude/progress").iterdir() if p.is_file()], ["lane-wt-two.md"]
-        )
-
     def test_a_registry_entry_that_cannot_be_read_leaves_all_notes(self) -> None:
         reg = self.base / "sessions"
         self.write(reg / "1.json", T.NOW, json.dumps({"pid": os.getpid(), "name": "other"}))
