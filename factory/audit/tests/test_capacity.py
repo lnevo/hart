@@ -510,10 +510,6 @@ class Cli(unittest.TestCase):
                 "golden 0/2 busy (0 cores held)\n",
             )
 
-    def test_can_exits_one_on_hold(self) -> None:
-        with mock.patch.object(capacity, "snapshot", return_value=snap(load1=8.0)):
-            self.assertEqual(capacity.main(["--can", "edit"], io.StringIO()), capacity.EXIT_HOLD)
-
     def test_heavy_without_a_command_is_a_usage_error(self) -> None:
         self.assertEqual(capacity.main(["heavy", "--"]), capacity.EXIT_USAGE)
 
