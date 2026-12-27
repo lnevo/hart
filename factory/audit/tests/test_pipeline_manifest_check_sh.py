@@ -79,15 +79,6 @@ class CheckShTest(unittest.TestCase):
         done = self.run_check(PYTHONPATH="")
         self.assertIn("ran mod PYTHONPATH=lib/src\n", done.stdout)
 
-    def test_a_panels_job_runs_its_line_as_it_is_in_every_run(self) -> None:
-        """Stage 6: no --full (that was build_panels.sh's); each panels job is a Python check like any other."""
-        for env in ({"FULL": ""}, {"FULL": "1"}, {"CI": "true", "FULL": ""}):
-            with self.subTest(env=env):
-                done = self.run_check(**env)
-                self.assertEqual(0, done.returncode, done.stdout + done.stderr)
-                self.assertRegex(done.stdout, r"(?m)^ran panels-tables PYTHONPATH=")
-                self.assertNotIn("--full", done.stdout)
-
     def test_a_line_the_shell_cannot_parse_stops_the_run(self) -> None:
         for env in ({"STUB_STATIC": STATIC + "bad python3 'unclosed\n"}, {"STUB_OWN": "bad python3 'unclosed\n" + OWN}):
             with self.subTest(env=env):

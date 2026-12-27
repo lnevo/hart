@@ -12,7 +12,6 @@ import json
 import os
 import subprocess
 import sys
-import tomllib
 import unittest
 from pathlib import Path
 from typing import Any
@@ -30,6 +29,7 @@ import snapshot_golden as G  # noqa: E402
 import snapshot_outputs as S  # noqa: E402
 from hartlib.layout import level_masts  # noqa: E402
 from hartlib.core import paths  # noqa: E402
+import test_pipeline_manifest as PM  # noqa: E402
 
 
 def load(name: str, rel: str):
@@ -41,7 +41,7 @@ def load(name: str, rel: str):
     return sys.modules[name]
 
 
-M = load("pipeline_manifest", "factory/pipeline/manifest.py")
+M = PM.M
 REPO = M.repo()
 STEPS = {s.name: s for s in M.load(where=REPO)}
 
@@ -230,18 +230,9 @@ class GoldenInputsTest(unittest.TestCase):
         self.assertEqual([], [g for g in source if not any(G.covers((g,), p) for p in files)])
 
 
-TRACKED = {"tools/a.py", "data/x.csv", "data/sub/y.csv", "www/index.html"}
-
-
 def refused(**fields) -> str:
-    base = {
-        "name": '"one"',
-        "cmd": '["python3", "tools/a.py"]',
-        **fields,
-    }
-    text = "[[step]]\n" + "".join(f"{k} = {v}\n" for k, v in base.items())
     try:
-        M.parse(tomllib.loads(text), "t.toml", M.repo_from(TRACKED))
+        PM.parse(PM.step(**fields))
     except M.ManifestError as err:
         return str(err)
     return ""

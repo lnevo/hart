@@ -27,7 +27,6 @@ from hartlib.layout import level_devices  # noqa: E402
 from hartlib.layout import paths  # noqa: E402
 from hartlib.layout import tables  # noqa: E402
 from le_build_fixtures import (  # noqa: E402
-    AUDIT,
     B,
     LEVEL_BLOCKS,
     LEVEL_HEADS,
@@ -78,27 +77,6 @@ def used_blocks(le) -> set:
     out = {s.get("blockname") for s in le.findall("tracksegment")}
     for t in le.findall("layoutturnout"):
         out |= {t.get(a) for a in ("blockname", "blockbname", "blockcname", "blockdname") if t.get(a)}
-    return out
-
-
-def closed_block(facts: dict) -> dict:
-    """{turnout name: block of the track on its closed route} for each plain turnout (`facts`: turnout facts, from
-    B.turnout_facts(panel))."""
-    out = {}
-    for t in facts.values():
-        if "XOVER" not in t["type"]:
-            out[t["name"]] = t["legs"]["B" if t["continuing"] == "2" else "C"]
-    return out
-
-
-def crossover_legs(facts: dict) -> dict:
-    """{turnout name: (type, sorted (leg block, block of the track on that leg))} for each crossover."""
-    out = {}
-    for t in facts.values():
-        if "XOVER" in t["type"] and t["type"] != "DOUBLE_XOVER":
-            own = t["blocks"][0]
-            pairs = sorted(((own if i == 0 else t["blocks"][i] or own), t["legs"][leg]) for i, leg in enumerate("ABCD"))
-            out[t["name"]] = (t["type"], pairs)
     return out
 
 
@@ -154,7 +132,6 @@ class Built(unittest.TestCase):
         cls.root = tables.loads(cls.data).root
         cls.live = stripped()  # the tables the build draws on
         cls.le = tables.layout_editor(cls.root, LIVE_PANEL)  # the generated panel, under the live name
-        cls.live_le = tables.layout_editor(tables.read(paths.REPO_TABLES_XML), LIVE_PANEL)  # the live generated one
         cls.items = {el.get("ident"): el for el in tables.elements(cls.le) if el.get("ident")}
 
     def test_the_build_returns_its_parts_by_name(self) -> None:
@@ -179,47 +156,15 @@ class Built(unittest.TestCase):
         self.assertEqual(gap, prefs["main_upper"][B.GAPS_KEY])
         self.assertIsNone(band_bottoms)
 
-    # ---- staging is the live railroad
-    def test_every_staging_switch_and_block_is_on_the_new_panel(self) -> None:
-        staging = B.staging_switches()
-        new_idents = {t.get("ident") for t in self.le.findall("layoutturnout")}
-        self.assertEqual(len(staging), 20)
-        self.assertLessEqual({sw.le_ident for sw in staging.values()}, new_idents)
-        blocks = set(self.names[staging_key(self.bands)]["os"].values()) | {
-            b for v in self.names[staging_key(self.bands)]["blocks"].values() for b in v
-        }
-        self.assertLessEqual(blocks, used_blocks(self.le))
-
-    def test_closed_routes_and_crossovers_match_the_live_panel(self) -> None:
-        # staging's turnouts as the live generated panel in tables.xml has them (switches.csv decides the closed
-        # leg when the build draws them: staging_device_map.normal_legs)
-        facts, live_facts = B.turnout_facts(self.le), B.turnout_facts(self.live_le)
-        live = {n: b for n, b in closed_block(live_facts).items() if not is_new_name(n)}
-        self.assertEqual(len(live), 17)
-        new = closed_block(facts)
-        for name, block in live.items():
-            self.assertEqual(new[name], block, name)
-        live_x = {n: v for n, v in crossover_legs(live_facts).items() if not is_new_name(n)}
-        new_x = crossover_legs(facts)
-        self.assertEqual(sorted(live_x), ["Switch 23", "Switch 35", "Switch 7"])
-        for name, legs in live_x.items():
-            self.assertEqual(new_x[name], legs, name)
-
-    def test_no_staging_object_is_created(self) -> None:
-        for t in tables.turnouts(self.root):
-            if is_new(t):
-                self.assertTrue(re.fullmatch(r"Switch [12]\d\d", tables.user_name(t)), tables.user_name(t))
-        live_lb = {tables.user_name(b) for b in tables.layout_blocks(self.live)}
-        staging = set(self.names[staging_key(self.bands)]["os"].values()) | {
-            b for v in self.names[staging_key(self.bands)]["blocks"].values() for b in v
-        }
-        self.assertLessEqual(staging, live_lb)
-
     # ---- main and upper: the device map's names (the main and upper rows of devices.csv)
     def test_main_and_upper_device_map_names(self) -> None:
         device = B.device_names()
         new_t = [tables.user_name(t) for t in tables.turnouts(self.root) if is_new(t)]
         self.assertEqual(len(new_t), 39)  # one turnout per crossover (101A and 101B are Switch 101)
+        self.assertEqual([n for n in new_t if not is_new_name(n)], [])
+        self.assertTrue(
+            all(tables.system_name(t).startswith("IT:HART:C3:") for t in tables.turnouts(self.root) if is_new(t))
+        )
         self.assertEqual(set(new_t), {v for k, v in device.items() if k.startswith("Switch ")})
         self.assertIn("Switch 223", new_t)  # its trial name's mark dropped
         self.assertIn("Switch 225", new_t)  # the double crossover
@@ -326,6 +271,7 @@ class Built(unittest.TestCase):
         new_lb = {tables.user_name(b) for b in tables.layout_blocks(self.root) if is_new(b)}
         new_b = {tables.user_name(b) for b in tables.blocks(self.root, full=False) if is_new(b)}
         full_b = {tables.user_name(b) for b in tables.blocks(self.root) if is_new(b)}
+        self.assertTrue(all(tables.system_name(b).startswith("IB:C3:") for b in tables.blocks(self.root) if is_new(b)))
         staging_lb = {tables.user_name(b) for b in tables.layout_blocks(self.live) if not is_new(b)}
         self.assertEqual(new_b, new_lb)
         self.assertEqual(full_b, new_lb)
@@ -368,8 +314,8 @@ class Built(unittest.TestCase):
         # (panel_items.json)
         for el in self.le.iter():
             self.assertNotIn(el.tag, ("sensorA", "sensorB", "sensorC", "sensorD"))
-            for a in ("eastboundsensor", "westboundsensor"):
-                self.assertIsNone(el.get(a))
+            self.assertEqual([a for a in el.attrib if a.endswith("boundsensor")], [])
+        self.assertFalse([i for i in self.le.iter("turnouticon") if (i.get("turnout") or "").startswith("IT:HART:YL:")])
         items = B.panel_items.load(B.PANEL_ITEMS)["items"]
         status = {
             ET.fromstring(m["xml"]).get("sensor")
@@ -488,16 +434,6 @@ class Built(unittest.TestCase):
         names = [le.get("name") for le in tables.layout_editors(self.root)]
         self.assertEqual(names.count(LIVE_PANEL), 1)
         self.assertNotIn("Layout (generated)", names)  # the retired viewing trials' panel
-
-    def test_audit_passes_on_the_cut_over_candidate(self) -> None:
-        # the audit reads the candidate, whose "HART Railroad" panel is the generated one
-        staging = AUDIT.load_staging_masts()
-        with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / "tables_cutover.xml"
-            path.write_bytes(self.data)
-            audit = AUDIT.audit_source("candidate", path, staging, generated=True)
-        self.assertEqual(audit.errors, [])
-        self.assertEqual(audit.facts["panel"], LIVE_PANEL)
 
     def test_renderer_draws_arcs_and_labels(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

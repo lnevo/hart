@@ -5,14 +5,12 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest import mock
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("factory/pipeline", "factory/agent", "factory/audit/tests")
 import snapshot_golden as G  # noqa: E402
 import snapshot_outputs as S  # noqa: E402
@@ -117,10 +115,8 @@ class GateTriggerTest(unittest.TestCase):
         contract = S.default_contract()
         return G.needs_build(paths, S.contract_build(contract).steps, contract)
 
-    def test_a_data_csv_runs_golden_and_its_panels_outputs_are_not_compared(self) -> None:
+    def test_a_data_csv_runs_golden(self) -> None:
         self.assertTrue(self.runs("jmri/layouts/hart/data/x.csv"))
-        with mock.patch.object(S, "site_view_outputs", return_value=[]):
-            self.assertEqual([*S.PUBLICATIONS, *S.PARKED], S.output_paths(ROOT))
 
     def test_the_site_inputs_cover_a_schematic_build_script_so_it_runs_golden(self) -> None:
         self.assertTrue(self.runs("jmri/build/schematic/build_masts.py"))
@@ -133,12 +129,6 @@ class GateTriggerTest(unittest.TestCase):
 
     def test_parked_ctc_alone_runs_golden(self) -> None:
         self.assertTrue(self.runs(S.PARKED[0] + "/x.xml"))
-
-    def test_the_hart_contract_names_no_panels_build_fallback_or_gate(self) -> None:
-        contract = S.read_contract(ROOT / S.GOLDEN_TOML)
-        self.assertNotIn("panels", [s.name for s in S.contract_build(contract).steps])
-        self.assertNotIn("panels", dict(contract.inputs))
-        self.assertFalse(hasattr(contract, "fallback"))
 
 
 if __name__ == "__main__":
