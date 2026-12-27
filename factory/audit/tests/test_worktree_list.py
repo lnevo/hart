@@ -28,7 +28,6 @@ from host_case import no_host  # noqa: E402
 GONE = ("worktree_mirrors", "land_main_red", "land_wait", "ready", "land")
 KEPT = (
     "worktree_list",
-    "reconcile",
     "orient_desk",
 )
 LOAD = """

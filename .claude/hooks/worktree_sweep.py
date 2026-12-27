@@ -7,7 +7,7 @@ on GitHub is caught at the next session start. The sweep runs under TIMEOUT (kee
 .claude/settings.json); no removal starts after BUDGET, which leaves each removal TIMEOUT - BUDGET seconds, so a long
 backlog waits for the next sweep, or `make housekeeping`, instead of being cut off mid-delete. At session start it
 starts factory/repo/orient.py --short (claims and worktrees in progress, no network) and factory/agent/lanes.py status
---short (lanes from PR bodies, coordinator and ETA warnings) beside the sweep. Their lines come first in the
+--short (lanes from the job records, lead and ETA warnings) beside the sweep. Their lines come first in the
 session context; it reads the worktrees while the sweep runs, so it may list one the sweep then removes. The sweep
 reaches the session context as one summary line (what was removed and kept, naming only the worktrees that need a
 look); its full lines go to LOG in the project, which the summary names. At session start it also checks the
@@ -36,10 +36,6 @@ BUDGET = TIMEOUT - 25  # no removal starts after this many seconds of removing
 ORIENT_TIMEOUT = 10  # seconds orient may take; it runs beside the sweep, so the hook's total stays under 60 s
 LANES_TIMEOUT = 25
 LANES_SCRIPT = "factory/agent/lanes.py"
-RECONCILE_SCRIPT = "factory/agent/reconcile.py"
-RECONCILE_TIMEOUT = 25  # why: it runs beside the sweep, so the hook's total stays under 60 s
-RECONCILE_GH_TIMEOUT = 8  # why: a slow GitHub means no PR list, and the reconcile then closes nothing
-RECONCILE_WORDS = ("closed ", "cleared ", "unowned project ")
 INFLIGHT_SCRIPT = "factory/agent/inflight.py"
 UNLANDED_SCRIPT = "factory/agent/pr_unlanded.py"
 UNLANDED_TIMEOUT = 20  # why: it runs beside the sweep, so the hook's total stays under 60 s
@@ -78,12 +74,9 @@ def main() -> int:
     context = linked
     orient = start_orient(project, cwd)
     lanes = start_lanes(project)
-    reconciled = start_reconcile(project)
     unlanded = start_unlanded(project)
     context += start_inflight(project)
     swept = sweep_lines(project, cwd)
-    if reconciled is not None:
-        context += reconcile_lines(*reconciled)
     if unlanded is not None:
         context = unlanded_lines(*unlanded) + context
     if lanes is not None:
@@ -302,52 +295,6 @@ def start_unlanded(project: str) -> tuple[subprocess.Popen | str, float] | None:
 
 def unlanded_lines(proc: subprocess.Popen | str, started: float) -> list[str]:
     return lanes_lines(proc, started, UNLANDED_TIMEOUT, "Unlanded PRs")
-
-
-def start_reconcile(project: str) -> tuple[subprocess.Popen | str, float] | None:
-    script = agent_script(project, RECONCILE_SCRIPT)
-    if not script.exists():
-        return None
-    try:
-        proc = subprocess.Popen(
-            [sys.executable, str(script), "--gh-timeout", str(RECONCILE_GH_TIMEOUT)],
-            cwd=project,
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=True,
-            start_new_session=True,  # why: a timeout kills the group, so the gh and lsof it started go too
-        )
-    except OSError as err:
-        return f"Lane rows not reconciled ({err}); run make housekeeping", time.monotonic()
-    return proc, time.monotonic()
-
-
-def reconcile_lines(proc: subprocess.Popen | str, started: float) -> list[str]:
-    if isinstance(proc, str):
-        return [proc]
-    try:
-        out, err = proc.communicate(timeout=max(0.1, RECONCILE_TIMEOUT - (time.monotonic() - started)))
-    except subprocess.TimeoutExpired:
-        try:
-            os.killpg(proc.pid, signal.SIGKILL)
-        except OSError:
-            proc.kill()
-        proc.communicate()
-        return [f"Reconcile took over {RECONCILE_TIMEOUT} s and was stopped; run make housekeeping"]
-    if proc.returncode != 0:
-        errors = [l.strip() for l in err.splitlines() if l.strip()]
-        return [
-            f"Lane rows not reconciled: {errors[-1] if errors else f'exit {proc.returncode}'}; run make housekeeping"
-        ]
-    lines = [l for l in out.splitlines() if l.startswith(RECONCILE_WORDS)]
-    if not lines:
-        return []
-    closed = sum(l.startswith("closed ") for l in lines)
-    cleared = sum(l.startswith("cleared ") for l in lines)
-    project = [l for l in lines if l.startswith("unowned project ")]
-    text = f"Reconcile: closed {closed} lane row(s) with no carrier, cleared {cleared} passed ETA(s)"
-    return [text + (f"; {project[-1].split(':', 1)[0]}" if project else "")]
 
 
 ASIDE = ("moved", "partly removed")

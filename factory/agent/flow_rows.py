@@ -19,11 +19,10 @@ import timing_rows  # noqa: E402
 
 REVIEW = "review"
 DEPLOY = "deploy"
-# why: the lane workflow's reviewer runs make note TEXT="review started" first and TEXT="review done, ..." last
-# why: (.claude/workflows/lane.js, reviewPrompt); lanes.py note passes every note here
+# why: nothing calls review_mark since make note went (rerail W3b); the old rows still feed the review series
 REVIEW_STARTED = "review started"
 REVIEW_DONE = "review done"
-# why: the words after "review done, " in lane.js's three end notes, kept as the end row's next= word
+# why: the words after "review done, ", kept as the end row's next= word
 REVIEW_NEXT = (("fix round", "fix"), ("apply round", "apply"), ("waits on check", "check"))
 HOST_STEP = {"website": "site", "pi": "pi", "win": "win", "pi+win": "pi-win"}
 

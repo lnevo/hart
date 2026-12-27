@@ -1,4 +1,4 @@
-"""The worktree listing, lock, dirty and busy checks that status, orient, reconcile and housekeeping read."""
+"""The worktree listing, lock, dirty and busy checks that orient, inflight and housekeeping read."""
 
 from __future__ import annotations
 

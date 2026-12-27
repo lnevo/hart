@@ -1,6 +1,6 @@
-# Start, ship and land a lane: worktrees, notes, make ready, make land and triage.
+# Start, ship and land a lane: worktrees, make ready, make land and triage.
 # The top-level Makefile includes this file and holds the shared variables (PY, sh_arg, ready_arg).
-.PHONY: wt note tab takeover close-project home-projects ask ask-context answer answer-status wt-rm wt-submodules ready sync-main
+.PHONY: wt tab takeover close-project home-projects ask ask-context answer answer-status wt-rm wt-submodules ready sync-main
 
 wt:  ## Start a task in its own worktree with factory/ship.py: make wt TOPIC=short-topic [AGENT=claude] [PROJECT=<slug> LANE=<id> WHAT="<one line>"]; writes the job record (make jobs) and prints the path; refuses inside a subagent's own worktree; PATHS is ignored
 	@$(if $(value PATHS),echo 'make wt: PATHS is ignored' >&2;)
@@ -13,9 +13,6 @@ job-start:  ## Write a job's record: make job-start PROJECT=<slug> LANE=<id> WHA
 blocked:  ## Say what a stuck job waits on, in its worktree: make blocked WHY="..." KIND=owner|ci|review|other; WHY= (empty) clears it, and so does make ready
 	@$(PY) factory/repo/job_record.py blocked --why=$(call sh_arg,WHY) $(if $(value KIND),--kind=$(call sh_arg,KIND))
 
-note:  ## Put an ETA, blocker or ruling on the status portal: make note TEXT="..." [PROJECT=<page> LANE=<id, or "P-L1 P-L2" with ETA= only: one ETA for several lanes> ETA=HH:MM|+Nm BLOCKED="waits on ..." WHAT="<the lane's one line>" CONTEXT=<0-100, the lead's own context %> PRIO=<1 = first; the desk ranks a lane for the GM page's Up next, with PROJECT= and one LANE=>]
-	@$(PY) factory/agent/lanes.py note "$$TEXT" --project "$$PROJECT" --lane "$$LANE" --eta "$$ETA" --blocker "$$BLOCKED" --what="$$WHAT" --context "$$CONTEXT" --prio "$$PRIO"  # values reach the shell through the environment, never re-parsed
-
 tab:  ## Name this session: make tab TITLE="..." sets the iTerm tab title (OSC 1 to the session's tty; a tab the owner renamed by hand keeps its name) and records it in ~/.cache/hart/titles; refuses a title another running session holds. A session started before CLAUDE_CODE_DISABLE_TERMINAL_TITLE was set needs /exit and a restart (/clear is not enough)
 	@$(PY) factory/agent/tab_title.py "$$TITLE"
 
@@ -27,9 +24,6 @@ close-project:  ## Close a finished project, in a worktree: make close-project P
 
 home-projects:  ## Write wiki/home.md's Active projects line from the wiki/projects pages whose Status is active (oldest title date first); make static fails when it is out of date; make takeover and make close-project run it
 	@$(PY) factory/agent/home_projects.py
-
-lane-end:  ## End a lane that has no PR (a measure, a decision, a host job), so its ETA leaves the portal: make lane-end PROJECT=<slug> LANE=<id> [NOTE="..."]; PROJECT=unowned takes LANE=U-<worktree folder> or a logged lane's id
-	@$(PY) factory/agent/lane_end.py "$$PROJECT" "$$LANE" --note="$$NOTE"
 
 clear-self:  ## A session clears itself, as the last action of a turn at a milestone: make clear-self HANDOVER=<file> TASKS=closed [DRY=1] runs the clear-ready checks, then a detached waiter types /clear into this session's own iTerm2 tab once it is idle with an empty input line, waits for the recap and types the continue prompt; it gives up and types nothing if the session is not idle within 2 minutes or takes new work (log in ~/.cache/hart/clear/<pid>-self.log); DRY=1 starts no waiter
 	@$(PY) factory/agent/clear_self.py start --handover "$$HANDOVER" --tasks "$$TASKS" --dry="$$DRY"

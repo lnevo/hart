@@ -26,9 +26,9 @@ class Lane:
     prs: list[int] = field(default_factory=list)
     eta: str = ""
     eta_at: str = ""  # why: the ETA as a full time: its next HH:MM after the note that gave it
-    eta_cleared: bool = False  # why: reconcile.py cleared a passed ETA; work_check does not count the blank as a gap
+    eta_cleared: bool = False  # why: work_check does not count a cleared ETA as a gap
     blocker: str = ""
-    prio: int | None = None  # why: the desk's rank from make note PRIO=; the GM page's Up next sorts by it
+    prio: int | None = None  # why: the GM page's Up next sorts by it; nothing sets it since the job records
     started: str = ""
     updated: str = ""
     carried: bool = False  # why: projects.js reads it; no lane sets it since the job records

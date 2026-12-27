@@ -12,21 +12,17 @@ const none = { ok: true, data: { decisions: [] } };
 const calm = { ok: true, data: { now: { ts: iso(now), wan_ok: true, jmri_up: true, status: { inet: "good", pi: "good" } }, alerts: [] } };
 const ids = rows => rows.map(r => r.id).sort();
 
-// Grace: the feed's minutes kept between 10 and 60; none in the feed is the 10 minute floor.
-assert.strictEqual(A.graceMinutes(work(25, [])), 25);
-assert.strictEqual(A.graceMinutes(work(3, [])), 10);
-assert.strictEqual(A.graceMinutes(work(500, [])), 60);
-assert.strictEqual(A.graceMinutes(work(null, [])), 10);
-assert.strictEqual(A.graceMinutes({ ok: false, data: null }), 10);
-assert.strictEqual(A.graceNote(25), "Overdue = more than 25 min past ETA");
+// Grace: 10 minutes, whatever an older feed holds.
+assert.strictEqual(A.graceMinutes(work(25, [])), 10);
+assert.strictEqual(A.graceNote(10), "Overdue = more than 10 min past ETA");
 
 // Overdue: a lane 1 minute late raises nothing; past the grace it does.
-assert.deepStrictEqual(ids(A.alertRows(work(25, [lane("a", 1), lane("b", 25), lane("c", 26)]), none, calm, now)), ["late-p-c"]);
-const late = A.alertRows(work(25, [lane("c", 26)]), none, calm, now);
+assert.deepStrictEqual(ids(A.alertRows(work(25, [lane("a", 1), lane("b", 10), lane("c", 11)]), none, calm, now)), ["late-p-c"]);
+const late = A.alertRows(work(null, [lane("c", 11)]), none, calm, now);
 assert.strictEqual(late.length, 1);
 assert.strictEqual(late[0].type, "late");
 assert.strictEqual(late[0].severity, "alert");
-assert.strictEqual(late[0].raised, now - 26 * MIN + 25 * MIN);
+assert.strictEqual(late[0].raised, now - 11 * MIN + 10 * MIN);
 // A done lane, or a project that is not running, is never overdue.
 assert.deepStrictEqual(A.alertRows(work(10, [{ id: "d", status: "merged", eta_at: iso(now - 90 * MIN) }]), none, calm, now), []);
 

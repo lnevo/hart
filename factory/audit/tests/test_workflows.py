@@ -126,7 +126,7 @@ class Lane(unittest.TestCase):
             {"lanes": [{**one_off, "pr": 7, "head": "a" * 40, "files": ["x"]}]},
         )
         prompts = build + "".join(c["prompt"] for c in reviewed["calls"])
-        self.assertIn("make note PROJECT=unowned LANE=U-7 ETA=+", prompts)
+        self.assertIn("make job-start PROJECT=unowned LANE=U-7 WHAT=", prompts)
         self.assertNotIn("the project page", prompts)
         self.assertNotRegex(prompts, r"PROJECT=(?!unowned\b)")
         self.assertTrue(reviewed["result"][0]["ready"])
@@ -182,7 +182,7 @@ class Lane(unittest.TestCase):
         self.assertIn("Put nothing in front of make ready", build)
         self.assertIn("make ready takes the session from your environment", build)
 
-    def test_the_first_note_logs_the_lane_description_safe_in_double_quotes(self) -> None:
+    def test_the_job_record_gets_the_lane_description_safe_in_double_quotes(self) -> None:
         cases = (
             ({**self.LANE, "title": 'Portal "lane" `data` $HOME \\ check'}, 'WHAT="Portal lane data HOME check"'),
             ({**self.LANE, "title": "", "brief": "Fix the  thing.\nThen more."}, 'WHAT="Fix the thing."'),
@@ -191,16 +191,15 @@ class Lane(unittest.TestCase):
         for lane, what in cases:
             with self.subTest(what=what):
                 build = self.run_flow("lane", {}, {"project": "wiki/projects/x.md", "lanes": [lane]})["calls"][0]
-                self.assertIn(f'TEXT="build started" {what} (the lane', build["prompt"])
+                self.assertIn(f"LANE=P-L99 {what} (the job's record", build["prompt"])
 
-    def test_the_launch_note_comes_first_so_the_worktree_is_never_an_unowned_lane(self) -> None:
-        # why: lane HK-L5: U-wf_82e26a54-a79-1 was HK-L1's worktree; its build agent read the brief and posted no note
+    def test_the_job_record_comes_first_so_the_worktree_is_never_an_unowned_lane(self) -> None:
+        # why: lane HK-L5: U-wf_82e26a54-a79-1 was HK-L1's worktree; its build agent read the brief and recorded nothing
         build = self.run_flow("lane", {}, {"project": "wiki/projects/x.md", "lanes": [self.LANE]})["calls"][0]
         first = build["prompt"].splitlines()[0]
-        self.assertTrue(first.startswith("Before anything else, in the folder you start in, run make note PROJECT=x"))
-        self.assertIn(f"LANE={self.LANE['id']} ETA=+50m", first)
-        self.assertIn(f"Then run make job-start PROJECT=x LANE={self.LANE['id']} WHAT=", first)
-        self.assertEqual(build["prompt"].count('TEXT="build started"'), 1, "one note, not a second in the standing")
+        start = f"in the folder you start in, run make job-start PROJECT=x LANE={self.LANE['id']} WHAT="
+        self.assertTrue(first.startswith("Before anything else, " + start))
+        self.assertEqual(build["prompt"].count("make job-start"), 1)
 
     def test_an_odd_project_or_lane_name_stops_the_workflow_before_any_agent(self) -> None:
         for project, lane in (("x$(id)&y", "P-L99"), ("wiki/projects/x.md", "P-L99;id"), ("x", "")):
@@ -222,7 +221,7 @@ class Lane(unittest.TestCase):
         build = self.run_flow("lane", {}, {"lanes": [self.LANE]})["calls"][0]["prompt"]
         self.assertNotIn(".claude/progress", build)
 
-    def test_each_round_posts_the_lane_eta_as_minutes_from_now(self) -> None:
+    def test_no_round_is_asked_for_a_note(self) -> None:
         finding = {"file": "factory/agent/x.py", "line": 3, "severity": "important", "summary": "bad", "scenario": "s"}
         out = self.run_flow(
             "lane",
@@ -236,25 +235,10 @@ class Lane(unittest.TestCase):
             {"project": "wiki/projects/process-reset.md", "lanes": [self.LANE]},
         )
         prompts = {c["label"]: c["prompt"] for c in out["calls"]}
-        note = 'make note PROJECT=process-reset LANE=P-L99 ETA=+{}m TEXT="{}"'
-        self.assertIn(note.format(50, "build started"), prompts["build P-L99"])
-        self.assertNotIn("Do not run make note", prompts["build P-L99"])
-        self.assertIn(note.format(50, "review done, fix round next"), prompts["review P-L99"])
-        self.assertIn(note.format(15, "review done, waits on check"), prompts["review P-L99"])
-        self.assertNotIn("BODY_FILE=<file> ETA=", prompts["fix P-L99"])  # why: make ready refuses ETA=
-        self.assertIn("the first note above already set the lane's ETA", prompts["fix P-L99"])
-        low = self.run_flow(
-            "lane",
-            {
-                "build": self.built(["wiki/x.md"]),
-                "review": {"findings": [{**finding, "file": "wiki/x.md"}]},
-                "verify": {"verdict": "CONFIRMED", "evidence": "x.md:3"},
-                "fix": {**self.built(["wiki/x.md"]), "head": "b" * 40},
-            },
-            {"project": "wiki/projects/process-reset.md", "lanes": [self.LANE]},
-        )
-        fix = next(c["prompt"] for c in low["calls"] if c["label"].startswith("fix"))
-        self.assertNotIn("ETA=+15m", fix.split("BODY_FILE=<file>")[1].split("Never merge")[0])
+        self.assertEqual(len(prompts), 5)
+        for label, prompt in prompts.items():
+            self.assertNotRegex(prompt, r"make note|ETA=\+|undefined", label)
+        self.assertTrue(prompts["review P-L99"].startswith("Review PR #5 for correctness bugs"))
 
     def test_a_fix_on_another_pr_or_a_build_without_one_stops_the_lane(self) -> None:
         finding = {"file": "Makefile", "severity": "important", "summary": "bad", "scenario": "s"}

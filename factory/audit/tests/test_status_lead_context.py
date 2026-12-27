@@ -7,7 +7,6 @@ import sys
 import unittest
 from pathlib import Path
 from typing import Any
-from unittest import mock
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -16,7 +15,6 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/status", "factory/agent", "factory/audit/tests")
 import lane_eta  # noqa: E402
-import lanes  # noqa: E402
 import lead_context  # noqa: E402
 import work  # noqa: E402
 from test_status_job_lanes import projects  # noqa: E402
@@ -26,47 +24,8 @@ def note(minute: int, **fields: Any) -> dict[str, Any]:
     return {"at": f"2026-12-11T12:{minute:02}:00-05:00", "kind": "note", "project": "p", **fields}
 
 
-class ContextArgument(unittest.TestCase):
-    def test_a_percent_from_0_to_100_is_an_integer(self) -> None:
-        self.assertEqual([lanes.parse_context(x) for x in ("0", "42", " 100 ")], [0, 42, 100])
-        self.assertIsNone(lanes.parse_context(""))
-
-    def test_anything_else_is_refused(self) -> None:
-        for bad in ("101", "-1", "abc", "4.5", "50%"):
-            with self.subTest(bad), self.assertRaises(lanes.LaneError):
-                lanes.parse_context(bad)
-
-    def test_a_note_stores_the_percent_and_may_have_no_text(self) -> None:
-        with (
-            mock.patch.object(lanes.events, "append") as app,
-            mock.patch.object(lanes, "require_project", return_value="p"),
-        ):
-            out = lanes.post_note(lanes.Note("", "p", "", "", "", "", "42"))
-        self.assertEqual(app.call_args.kwargs["context"], 42)
-        self.assertIn("context 42%", out[0])
-
-    def test_a_context_note_with_no_project_is_refused(self) -> None:
-        with self.assertRaises(lanes.LaneError):
-            lanes.post_note(lanes.Note("", "", "", "", "", "", "42"))
-
-    def test_a_note_with_no_text_and_no_context_is_refused(self) -> None:
-        with self.assertRaises(lanes.LaneError):
-            lanes.post_note(lanes.Note(""))
-
-    def test_an_eta_only_or_blocked_only_note_is_accepted(self) -> None:
-        for fields in (("", "p", "", "14:00", "", "", ""), ("", "p", "", "", "waits on owner", "", "")):
-            with (
-                self.subTest(fields),
-                mock.patch.object(lanes.events, "append") as app,
-                mock.patch.object(lanes, "require_project", return_value="p"),
-            ):
-                lanes.post_note(lanes.Note(*fields))
-            app.assert_called_once()
-
-
 class EtaText(unittest.TestCase):
-    def test_lanes_reads_eta_text_through_lane_eta(self) -> None:
-        self.assertIs(lanes.eta_ok, lane_eta.eta_ok)
+    def test_an_eta_that_does_not_parse_names_no_time(self) -> None:
         self.assertTrue(lane_eta.eta_ok("Thu 14:00"))
         self.assertFalse(lane_eta.eta_ok("25:00"))
         self.assertEqual(lane_eta.eta_at("bad", "2026-12-11T12:00:00-05:00"), "")

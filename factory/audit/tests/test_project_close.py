@@ -220,10 +220,6 @@ class RetroRequired(unittest.TestCase):
 
 
 class DoneProjectEtas(unittest.TestCase):
-    def test_a_done_event_ends_the_project_and_lane_etas(self) -> None:
-        evs = [note("09:19"), note("10:00", "P-L1"), ev("project", 100, project="process-reset", status="done")]
-        self.assertEqual({}, lanes.open_etas(evs, NOW, {}))
-
     def test_done_slugs_reads_each_pages_status(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

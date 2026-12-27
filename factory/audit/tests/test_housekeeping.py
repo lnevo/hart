@@ -33,7 +33,6 @@ PYTHON3_SHIM = """#!/bin/sh
 echo "$*" >> "$SHIM_LOG"
 case "$1" in
   factory/agent/housekeeping.py) exit "${RC_housekeeping:-0}" ;;
-  factory/agent/reconcile.py) exit "${RC_reconcile:-0}" ;;
 esac
 exit 99
 """
@@ -400,17 +399,11 @@ class Trim(unittest.TestCase):
 
 
 class MakeTargets(unittest.TestCase):
-    def test_housekeeping_runs_the_sweep_then_reconcile(self) -> None:
-        rc, calls = run_recipe(self, ["housekeeping", "DRY=1"], {})
-        self.assertEqual(rc, 0)
-        self.assertEqual(calls, ["factory/agent/housekeeping.py run --dry-run", "factory/agent/reconcile.py --dry-run"])
-
-    def test_housekeeping_keeps_its_own_exit_code(self) -> None:
-        for codes, want in (({"reconcile.py": 3}, 0), ({"housekeeping.py": 2, "reconcile.py": 3}, 2)):
+    def test_housekeeping_runs_the_one_script_and_keeps_its_exit_code(self) -> None:
+        for args, codes, flag in ((["DRY=1"], {}, " --dry-run"), ([], {"housekeeping.py": 2}, "")):
             with self.subTest(codes=codes):
-                rc, calls = run_recipe(self, ["housekeeping"], codes)
-                self.assertEqual(rc, want)
-                self.assertEqual(calls, ["factory/agent/housekeeping.py run", "factory/agent/reconcile.py"])
+                rc, calls = run_recipe(self, ["housekeeping", *args], codes)
+                self.assertEqual((rc, calls), (sum(codes.values()), [f"factory/agent/housekeeping.py run{flag}"]))
 
 
 if __name__ == "__main__":

@@ -5,16 +5,15 @@ from __future__ import annotations
 import json
 import os
 import re
-import shlex
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
 import unittest.mock
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
-from typing import Any, NamedTuple
+from typing import Any
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -23,16 +22,14 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/status", "factory/agent", "factory/audit/tests")
 import events  # noqa: E402
-import lanes  # noqa: E402
-import work  # noqa: E402
-import worktree_events  # noqa: E402
+import job_lanes  # noqa: E402
 from test_status_job_lanes import job, projects  # noqa: E402
 from test_workflows import FLOWS, HARNESS  # noqa: E402
 
 PROJECT = "flow-test"
 LANE = {"id": "S9", "title": "Flow test", "brief": "Change factory/agent/x.py.", "agentType": "process-engineer"}
 PAGE = "# Flow test\n\nStatus: active (2026-12-08)\n\n## Lanes\n\n| Lane | What |\n|---|---|\n| S9 | Change x. |\n"
-NOTE = re.compile(r'make note (PROJECT=\S+ LANE=\S+ ETA=\S+ TEXT="[^"]*"(?: WHAT="[^"]*")?)')
+START = re.compile(r'make job-start PROJECT=(\S+) LANE=(\S+) WHAT="([^"]*)"')
 BODY = re.compile(r'The PR body starts "([^"]+)"')
 FIX_SHIP = re.compile(r'make ready PR=\d+ MSG="[^"]*" BODY_FILE=<file>')
 FINDING = {"file": "factory/agent/x.py", "line": 3, "severity": "important", "summary": "bad", "scenario": "s"}
@@ -40,25 +37,8 @@ HEAD = "a" * 40
 FIXED = "b" * 40
 
 
-class Removed(NamedTuple):
-    path: str
-    branch: str | None
-
-
 def gh_time(when: datetime) -> str:
     return when.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-
-
-def note_argv(prompt: str) -> list[str]:
-    m = NOTE.search(prompt)
-    if m is None:
-        raise AssertionError(f"no make note in the prompt: {prompt[:200]}")
-    given = dict(word.split("=", 1) for word in shlex.split(m.group(1)))
-    # why: the same argv as the Makefile's note recipe
-    return [
-        *("note", given["TEXT"], "--project", given["PROJECT"], "--lane", given["LANE"]),
-        *("--eta", given["ETA"], "--blocker", "", f"--what={given.get('WHAT', '')}"),
-    ]
 
 
 @unittest.skipUnless(shutil.which("node"), "node is not installed")
@@ -70,9 +50,6 @@ class LaneRun(unittest.TestCase):
         for patch in (
             # why: its review events write review rows (flow_rows.py); a bare run wrote them into the real step-timings log
             unittest.mock.patch.dict(os.environ, {"HART_EVENTS_DIR": str(self.dir), "HART_STEP_TIMINGS_LOG": ""}),
-            unittest.mock.patch.object(lanes.project_pages, "slugs", return_value=[PROJECT]),
-            # why: make note runs in the lane agent's harness worktree; the test may run from the main checkout or CI
-            unittest.mock.patch.object(events, "lane_worktree", return_value="wf_1-1"),
         ):
             patch.start()
             self.addCleanup(patch.stop)
@@ -97,16 +74,20 @@ class LaneRun(unittest.TestCase):
         self.assertEqual(0, done.returncode, done.stderr)
         return json.loads(done.stdout)
 
-    def note(self, prompt: str) -> None:
-        self.assertEqual(0, lanes.main(note_argv(prompt)))
+    def start(self, prompt: str) -> None:
+        found = START.search(prompt)
+        if found is None:
+            raise AssertionError(f"no make job-start in the prompt: {prompt[:200]}")
+        project, lane, what = found.groups()
+        self.jobs = [job(lane.lower(), lane, project=project, title=what)]
 
-    def states(self, now: datetime | None = None) -> tuple[str, str]:
+    def states(self) -> tuple[str, str]:
         evs = list(events.read(date.min, self.dir))
         found = projects(self.prs, {PROJECT: PAGE}, self.jobs, evs)
-        portal = {ln.id: ln.status for ln in found[PROJECT].lanes}
-        orient = {ln.id: ln.state for ln in lanes.lane_states(self.prs, evs, now).get(PROJECT, [])}
-        self.assertLessEqual(set(portal), {"S8", "S9"}, "the portal shows a lane the run never named")
-        return portal.get("S9", "none"), orient.get("S9", "none")
+        (portal,) = found[PROJECT].lanes
+        self.assertEqual(portal.id, "S9", "the portal shows a lane the run never named")
+        rows = job_lanes.by_page(job_lanes.Jobs(self.jobs, {"s"}), self.prs, {PROJECT: PAGE}, events.now())
+        return portal.status, next((ln.status for ln in rows.get(PROJECT, [])), "none")
 
     def open_pr(self, prompt: str) -> None:
         body = BODY.search(prompt)
@@ -132,63 +113,23 @@ class LaneRun(unittest.TestCase):
         self.assertEqual(["build S9", "review S9", "verify S9", "fix S9", "re-review S9"], [*calls])
         self.assertEqual(("queued", "none"), self.states())
 
-        self.note(calls["build S9"])
-        self.assertEqual(("queued", "running"), self.states(), "a note alone is no job on the portal")
-        self.jobs = [job("s9", "S9", project=PROJECT)]
+        self.start(calls["build S9"])
         self.assertEqual(("running", "running"), self.states())
 
         self.open_pr(calls["build S9"])
         self.assertEqual(("review", "open"), self.states(), "make ready opened a draft PR")
 
-        self.note(calls["review S9"])
-        self.assertEqual(("review", "open"), self.states(), "review started")
-
-        self.note(calls["fix S9"])
         ship = FIX_SHIP.search(calls["fix S9"])
         if ship is None:
             raise AssertionError("the fix prompt ships with no make ready PR=N")
         self.prs[0]["isDraft"] = False
         self.assertEqual(("review", "in review"), self.states(), "fix round shipped with make ready PR=41")
 
-        self.note(calls["re-review S9"])
-        self.assertEqual(("review", "in review"), self.states(), "second review")
-
         self.prs[0].update(state="MERGED", mergedAt=gh_time(events.now()))
         events.append("merge", "merged #41", pr=41, commit=FIXED, project=PROJECT, lane="S9", lane_open="")
         self.assertEqual(("merged", "merged"), self.states(), "make land merged it")
 
-        worktree_events.record_removed(Removed("/x/.claude/worktrees/wf_1-1", "worktree-wf_1-1"))
-        self.assertEqual(("merged", "merged"), self.states(), "the sweep removed the harness worktree")
         self.assertTrue(out["result"][0]["ready"])
-
-    def test_a_build_note_with_no_pr_stops_running_when_the_reconciler_ends_it(self) -> None:
-        # why: lane HK-L5: orient reads lane_truth's rule through reconcile.py's events, not the ETA alone
-        calls = {c["label"]: c["prompt"] for c in self.run_lane()["calls"]}
-        self.note(calls["build S9"])
-        self.jobs = [job("s9", "S9", project=PROJECT)]
-        self.assertEqual(("running", "running"), self.states())
-        (build,) = self.read()
-        due = datetime.fromisoformat(work.eta_at(build["eta"], build["at"]))
-        self.assertEqual(("running", "running"), self.states(due + timedelta(minutes=1)), "ETA passed, no end event")
-        events.append(
-            "lane", "no PR, the worktree is gone", project=PROJECT, lane="S9", status="done", source="reconcile"
-        )
-        self.jobs[0].update(state="ended")
-        self.assertEqual(("done", "none"), self.states())
-
-    def test_a_merge_event_ends_a_lane_only_a_build_note_started_in_make_orient(self) -> None:
-        calls = {c["label"]: c["prompt"] for c in self.run_lane()["calls"]}
-        self.note(calls["build S9"])
-        self.assertEqual("running", self.states()[1])
-        events.append("merge", "merged #41", pr=41, commit=FIXED, project=PROJECT, lane="S9", lane_open="")
-        self.assertEqual("none", self.states()[1], "make orient lists lanes still open; a merged one leaves the list")
-
-    def test_the_coordinators_planning_eta_starts_no_lane(self) -> None:
-        with unittest.mock.patch.object(events, "lane_worktree", return_value=""):
-            self.assertEqual(0, lanes.main(note_argv('make note PROJECT=flow-test LANE=S9 ETA=+30m TEXT="starts"')))
-        self.assertEqual(("queued", "none"), self.states())
-        self.assertEqual(0, lanes.main(["note", "", "--project", PROJECT, "--lane", "S9 S8", "--eta", "+30m"]))
-        self.assertEqual(("queued", "none"), self.states(), "make note")
 
     def test_old_events_with_a_lane_id_with_a_space_draw_no_lane(self) -> None:
         # why: the real 2026-12-08 log: make wt split LANE= at a space, so the branch was cut short too
@@ -220,12 +161,6 @@ class LaneRun(unittest.TestCase):
                 "createdAt": gh_time(events.now()),
             }
         ]
-
-    def test_a_note_for_a_lane_id_with_a_space_is_refused(self) -> None:
-        argv = note_argv('make note PROJECT=flow-test LANE=S9 ETA=+5m TEXT="build started"')
-        argv[argv.index("--lane") + 1] = "S1b 2"
-        self.assertEqual(2, lanes.main(argv))
-        self.assertEqual([], list(events.read(date.min, self.dir)))
 
     def test_an_old_event_with_a_lane_id_with_a_space_is_no_lane(self) -> None:
         old = {"at": events.now().isoformat(), "kind": "note", "project": PROJECT, "lane": "S1b 2", "eta": "23:00"}

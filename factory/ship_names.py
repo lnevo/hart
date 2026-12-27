@@ -9,7 +9,7 @@ GONE = {
         "REMOTE": "run make remote on its own before make ready",
         "BG": "make ready runs in the foreground",
         "NEW_PR": "make wt TOPIC=<topic> for the next change, one PR per worktree",
-        "ETA": "post it with make note ETA=",
+        "ETA": "the job record holds the due time (make jobs)",
         "BRANCH": "the branch is agent/claude/<worktree folder>",
         "TOPIC": "the topic is the worktree folder",
         "ONEOFF": "write the Lane line in BODY_FILE",

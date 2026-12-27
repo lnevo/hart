@@ -2,7 +2,7 @@
    Three kinds raise an alert and no other:
      network  netdata.json: the internet or JMRI reported down, a link status marked bad, or a CRIT or ERROR line (or a
               WARN line that says unreachable, down or failed) in the newest alert batch
-     late     a running lane more than the grace past its ETA; the grace is work.json eta_grace.minutes (factory/status/eta_grace.py)
+     late     a running lane more than FLOOR minutes past its ETA
      decision a decision still waiting in summary.json
    alertRows(work, summary, net, now) gives them as board rows; order(alerts) puts unacknowledged above acknowledged,
    newest first inside each group (raised, epoch ms: when the fault began, not the newest sample). mount(opts) wires a page with no board of its own: it reads the
@@ -12,7 +12,6 @@
   "use strict";
   var MIN = 60000;
   var FLOOR = 10;
-  var CEIL = 60;
   var STALE_MS = 15 * MIN;
   var ACK_COOKIE = "hart_alert_acks";
   var ACK_FALLBACK_KEY = "hart-alert-acks-fallback";
@@ -20,10 +19,8 @@
   var BAD_STATUS = /^(bad|down|crit|critical|error|fail|failed)$/i;
   var BAD_LINE = /unreachable|\bdown\b|fail/i;
 
-  function graceMinutes(work) {
-    var g = work && work.ok && work.data && work.data.eta_grace;
-    var m = g && typeof g.minutes === "number" && isFinite(g.minutes) ? g.minutes : FLOOR;
-    return Math.min(CEIL, Math.max(FLOOR, Math.round(m)));
+  function graceMinutes() {
+    return FLOOR;
   }
 
   function graceNote(minutes) {

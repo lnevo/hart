@@ -163,7 +163,7 @@ function nextUp(W,nowMs){
     P.push({t,p,l})}));
   P.sort((a,b)=>a.t-b.t);
   const el=$('#nextup');
-  if(!P.length){el.innerHTML='<span class="k">Next up</span><span class="s">No ETAs logged. A lane gets one with make note ETA=HH:MM.</span>';return}
+  if(!P.length){el.innerHTML='<span class="k">Next up</span><span class="s">No ETAs logged. A lane gets one from its job record.</span>';return}
   const W2=440, lo=Math.min(nowMs-30*60e3,P[0].t-15*60e3), hi=Math.max(nowMs+3*3600e3,P[P.length-1].t+30*60e3), X=t=>14+(t-lo)/(hi-lo)*(W2-28);
   // each label takes the first level, 13 px apart, where it lies on no other; the chart grows with the levels
   const used=[], L=P.map(q=>{const hm2=new Date(q.t).toTimeString().slice(0,5), lab=`${q.l.short||q.l.id} ${hm2}`, x=X(q.t), w=lab.length*6.4;
