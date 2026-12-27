@@ -48,7 +48,7 @@ name = "one"
 group = "static"
 cmd = ["python3", "tools/a.py", "--check"]
 docs_only = true
-inputs = ["data/x.csv", { path = "data/sub" }]
+inputs = ["data/x.csv", "data/sub"]
 outputs = ["www/index.html"]
 """
 

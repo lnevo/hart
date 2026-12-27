@@ -143,12 +143,10 @@ class EdgesTest(Refusing):
         self.assertFalse(M.glob_regex("x/a?py").fullmatch("x/a/py"))
         self.assertFalse(M.glob_regex("x.py").fullmatch("xxpy"))
 
-    def test_edge_tables(self) -> None:
-        self.assertRefused(step(inputs='[{ label = "x" }]'), "no path")
-        self.assertRefused(step(inputs='[{ path = "data/x.csv", label = "x" }]'), "label not allowed")
-        self.assertRefused(step(inputs='[{ path = "data/x.csv", why = "x" }]'), "why not allowed")
-        self.assertRefused(step(outputs='[{ path = "data/x.csv", side = "check" }]'), "outputs:", "side not allowed")
-        self.assertRefused(step(inputs='["data/x.csv", { path = "data/x.csv" }]'), "listed twice")
+    def test_edges_are_plain_paths(self) -> None:
+        self.assertRefused(step(inputs='[{ path = "data/x.csv" }]'), "inputs: {'path': 'data/x.csv'} is not a path")
+        self.assertRefused(step(outputs='[{ path = "data/x.csv" }]'), "outputs: {'path': 'data/x.csv'} is not a path")
+        self.assertRefused(step(inputs='["data/x.csv", "data/x.csv"]'), "listed twice")
         self.assertRefused(step(inputs="[1]"), "1 is not a path")
 
     def test_programs(self) -> None:
@@ -167,11 +165,11 @@ class EdgesTest(Refusing):
         self.assertRefused(step(quiet_inputs='["./data/x.csv"]'), "quiet_inputs: ./data/x.csv has an empty")
         self.assertRefused(step(quiet_inputs='"data/x.csv"'), "quiet_inputs: must be a list")
         self.assertRefused(
-            step(inputs='[{ path = "data/x.csv" }]', quiet_inputs='["data/x.csv"]'),
+            step(inputs='["data/x.csv"]', quiet_inputs='["data/x.csv"]'),
             "quiet_inputs: data/x.csv also in inputs",
         )
         # an input whose path is no text is named as such, beside quiet_inputs, not a TypeError
-        self.assertRefused(step(inputs='[{ path = ["data/x.csv"] }]', quiet_inputs='["data/x.csv"]'), "is not a path")
+        self.assertRefused(step(inputs='[["data/x.csv"]]', quiet_inputs='["data/x.csv"]'), "is not a path")
 
 
 if __name__ == "__main__":
