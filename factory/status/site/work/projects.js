@@ -237,7 +237,8 @@ function loadRows(samples){
     macRaw:s.mac_cpus?{load:s.mac_load1,cpus:s.mac_cpus}:null,winRaw:s.win_cpus?{load:s.win_load1,cpus:s.win_cpus}:null,
     sessions:s.sessions??null,subagents:s.subagents??null}));  // raw, for the Claude chart; a missing field is no point
 }
-/** A project's host-load samples from data/samples.json: those inside its [from,to] span, thinned to `shown` (work.py project_samples does the same). */
+/** A project's host-load samples from data/samples.json: those inside its [from,to] span, thinned to `shown`;
+    every Windows sample stays, as Windows is sampled only about every fifth minute. */
 function spanSamples(all,shown,span){
   if(!span||!span.length) return [];
   const inside=all.filter(s=>{const t=Portal.ms(s.at);return t>=span[0]-1&&t<=span[1]+1}), step=Math.ceil(inside.length/shown)||1;

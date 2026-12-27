@@ -123,17 +123,6 @@ def inside_spans(samples: list[dict[str, Any]], spans: list[list[int]]) -> list[
     return sorted(hit)
 
 
-def project_samples(p: Project, samples: list[dict[str, Any]], now: datetime) -> list[dict[str, Any]]:
-    """The samples inside the project's span, thinned to SAMPLES_SHOWN; work/projects.js spanSamples repeats this rule."""
-    span = samples_span(p, now)
-    if not span:
-        return []
-    inside = [samples[i] for i in inside_spans(samples, [span])]
-    step = -(-len(inside) // SAMPLES_SHOWN) or 1
-    # why: Windows is sampled about every fifth minute, so even thinning drops most of its points; they are all kept
-    return [s for i, s in enumerate(inside) if i % step == 0 or "win_load1" in s]
-
-
 def spanned(samples: list[dict[str, Any]], spans: list[list[int]]) -> list[dict[str, Any]]:
     # why: the samples inside at least one project's span, each once; sorted times and bisect, not samples x spans
     return [samples[i] for i in inside_spans(samples, spans)]
