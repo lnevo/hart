@@ -204,8 +204,8 @@ class LaneLine(unittest.TestCase):
         self.assertIsNone(proposed.pr_lane(pr(1, "")))
 
     def test_github_and_event_times(self) -> None:
-        self.assertEqual(lanes.gh_time("2026-12-12T13:00:00Z"), datetime.fromisoformat("2026-12-12T13:00:00+00:00"))
-        self.assertIsNone(lanes.gh_time("None"))
+        self.assertEqual(proposed.gh_time("2026-12-12T13:00:00Z"), datetime.fromisoformat("2026-12-12T13:00:00+00:00"))
+        self.assertIsNone(proposed.gh_time("None"))
         self.assertEqual(lanes.event_at({"at": NOW.isoformat()}), NOW)
         self.assertIsNone(lanes.event_at({}))
 

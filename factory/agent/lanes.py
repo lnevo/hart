@@ -137,7 +137,7 @@ def last_activity(slug: str, lanes: list[Lane], evs: list[dict[str, Any]]) -> da
         and ev.get("source") not in READING_SOURCES
         and (at := event_at(ev))
     ]
-    times += [at for ln in lanes if (at := gh_time(ln.updated)) is not None]
+    times += [at for ln in lanes if (at := proposed.gh_time(ln.updated)) is not None]
     return max(times, default=datetime.min.replace(tzinfo=timezone.utc))
 
 
@@ -148,15 +148,8 @@ def event_at(ev: dict[str, Any]) -> datetime | None:
         return None
 
 
-def gh_time(iso: str) -> datetime | None:
-    try:
-        return datetime.fromisoformat(iso.replace("Z", "+00:00"))
-    except ValueError:
-        return None
-
-
 def _recent(iso: str, now: datetime) -> bool:
-    return (at := gh_time(iso)) is not None and now - at <= RECENT
+    return (at := proposed.gh_time(iso)) is not None and now - at <= RECENT
 
 
 def report(short: bool = False) -> list[str]:
