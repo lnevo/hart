@@ -137,13 +137,23 @@ class CrewCall(unittest.TestCase):
             got = engineer.read(NOW, real)
         return got, said.getvalue()
 
-    def test_one_call_asks_for_the_comments_changed_in_the_last_two_hours(self) -> None:
+    def test_one_call_asks_for_the_comments_changed_in_the_last_six_hours(self) -> None:
         got, said = self.read(json.dumps([comment(GOOD)] * engineer.PAGE))
         self.assertEqual(([r["context"] for r in got], said), ([52], ""))
         ((cmd, kw),) = self.calls
-        url = "repos/lnevo/hart/issues/2780/comments?since=2026-12-19T15:50:00Z&per_page=100"
+        url = "repos/lnevo/hart/issues/2780/comments?since=2026-12-19T11:50:00Z&per_page=100"
         self.assertEqual(cmd, ["gh", "api", url])
         self.assertEqual(kw["timeout"], engineer.TIMEOUT)
+
+    def test_a_reading_three_hours_old_is_still_asked_for_and_shows_without_a_number(self) -> None:
+        edited = datetime(2026, 12, 19, 14, 50, tzinfo=UTC)  # why: the line's own time; not edited since
+
+        def real(cmd: list[str], **_kw: Any) -> subprocess.CompletedProcess[str]:
+            since = datetime.fromisoformat(cmd[2].split("since=")[1].split("&")[0])
+            found = [comment(line(at="2026-12-19 14:50 UTC"))] if edited >= since else []
+            return subprocess.CompletedProcess(cmd, 0, json.dumps(found), "")
+
+        self.assertEqual([r["context"] for r in engineer.read(NOW, real)], [None])
 
     def test_a_failed_late_or_odd_answer_gives_no_rows_and_repeats_none_of_it(self) -> None:
         offline = f"error connecting to api.github.com {SECRET}"

@@ -15,8 +15,10 @@ from work_model import Run
 PR = 2780  # why: each crew session keeps one comment of its own on this PR and edits it
 OWNER = github_prs.REPO_SLUG.split("/")[0]  # why: the PR is public; a comment from any other login is not read
 NAMES = ("Cloud Engineer 1", "Cloud Engineer 2", "Cloud Engineer 3", "Windows Engineer")
-STALE = timedelta(hours=2)  # why: same age as sessions.STALE; an older reading is a dead or idle session
-WINDOW = timedelta(hours=2)  # why: only comments changed this recently are asked for
+# why: a number shows for 2 h (as sessions.STALE); comments are asked for over 6 h, so a quiet session keeps its row
+# without a number until then. 6, not more: #2780 had 66 changed comments in 6 h and 106 in 8, and one call takes 100
+STALE = timedelta(hours=2)
+WINDOW = timedelta(hours=6)
 PAGE = 100  # why: the most GitHub gives in one call; the oldest come first, so the long-lived crew comments lead
 TIMEOUT = 20
 NEW_YORK = ZoneInfo("America/New_York")
