@@ -3,7 +3,6 @@ from __future__ import annotations
 import contextlib
 import errno
 import fcntl
-import importlib.util
 import json
 import os
 import shutil
@@ -16,6 +15,8 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 from unittest import mock
+
+from repo_template import load_module
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -573,11 +574,7 @@ class Recap(Base):
         self.assertEqual(list((self.base / "clear").iterdir()), [])
 
     def sweep(self) -> Any:
-        spec = importlib.util.spec_from_file_location("sweep_for_clear_test", SWEEP)
-        assert spec is not None and spec.loader is not None
-        mod = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(mod)
-        return mod
+        return load_module("sweep_for_clear_test", SWEEP)
 
     def test_session_start_hook_gives_the_recap_on_clear_only(self) -> None:
         self.make_ready()
@@ -680,12 +677,7 @@ class ItermCells(unittest.TestCase):
             return mock.Mock(faint=x >= self.faint_from)
 
     def test_cells_past_the_written_text_are_blank(self) -> None:
-        spec = importlib.util.spec_from_file_location(
-            "iterm_cells", Path(clear_session.__file__).with_name("iterm_cells.py")
-        )
-        assert spec is not None and spec.loader is not None
-        mod = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(mod)
+        mod = load_module("iterm_cells", Path(clear_session.__file__).with_name("iterm_cells.py"))
         got = mod.cells(self.Line("❯ ask me", 2), 12)
         self.assertEqual(len(got), 12)
         self.assertEqual(got[0], ["❯", False])
