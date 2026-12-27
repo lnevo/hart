@@ -74,6 +74,10 @@ class WaitsOn(unittest.TestCase):
         self.assertEqual(self.waits(ln, {6: ""}), "CI check")
         self.assertEqual(self.waits(ln, {5: "pass", 6: "fail"}), "CI check failed")
 
+    def test_a_running_lane_with_a_blocker_says_it(self) -> None:
+        self.assertEqual(self.waits(lane("a", "running", text="tests pass", blocker="lost")), "lost")
+        self.assertEqual(self.waits(lane("a", "running", blocker="")), "agent working")
+
     def test_a_lane_that_is_not_open_waits_on_nothing(self) -> None:
         for status in ("merged", "done", "failed", "closed", "paused"):
             self.assertEqual(self.waits(lane("a", status, blocker="x")), "", status)

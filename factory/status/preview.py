@@ -79,6 +79,7 @@ def merge_in(tree: Path, names: list[str]) -> str:
                     "merge",
                     "-q",
                     "--no-edit",
+                    "--no-ff",  # why: a branch that holds main would take main's merges off the first-parent line
                     f"origin/{name}",
                 ],
                 cwd=tree,

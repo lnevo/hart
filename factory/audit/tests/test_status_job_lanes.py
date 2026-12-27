@@ -168,7 +168,8 @@ class FromRecords(unittest.TestCase):
         self.assertEqual((ln["status"], ln["blocker"], ln["waits"]), ("blocked", "needs a pick", "needs a pick"))
 
     def test_lost_and_no_lander(self) -> None:
-        self.assertEqual(lanes(built([job("a", "W3")], live=()))["W3"]["blocker"], "lost")
+        lost = lanes(built([job("a", "W3")], live=()))["W3"]
+        self.assertEqual((lost["status"], lost["blocker"], lost["waits"]), ("running", "lost", "lost"))
         self.assertEqual(lanes(built([job("a", "W3")], live=(), places=("a",)))["W3"]["blocker"], "")
         ln = lanes(built([job("a", "W3", pr=5, state="review")], [pr(5)], live=()))["W3"]
         self.assertEqual((ln["status"], ln["blocker"]), ("review", "no lander"))

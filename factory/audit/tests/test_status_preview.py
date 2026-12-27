@@ -73,6 +73,19 @@ class Preview(unittest.TestCase):
         self.assertEqual(1, len(sh("git", "worktree", "list", cwd=self.repo).splitlines()))
         self.assertEqual(self.scratch_dirs, sorted(Path(tempfile.gettempdir()).glob("hart-status-preview-*")))
 
+    def test_a_branch_that_holds_main_keeps_mains_merges_on_the_first_parent_line(self) -> None:
+        sh("git", "checkout", "-q", "-b", "side", cwd=self.repo)
+        self.commit("side.txt", "side\n", "side")
+        sh("git", "checkout", "-q", "main", cwd=self.repo)
+        sh("git", "merge", "-q", "--no-ff", "--no-edit", "side", cwd=self.repo)
+        sh("git", "push", "-q", "origin", "main", cwd=self.repo)
+        sh("git", "checkout", "-q", "agent/claude/one", cwd=self.repo)
+        sh("git", "merge", "-q", "--no-ff", "--no-edit", "main", cwd=self.repo)
+        sh("git", "push", "-q", "origin", "agent/claude/one", cwd=self.repo)
+        sha, _ = P.merged_ref(["one"])
+        line = sh("git", "rev-list", "--first-parent", sha, cwd=self.repo).split()
+        self.assertIn(sh("git", "rev-parse", "origin/main", cwd=self.repo), line)
+
     def test_an_unknown_branch_or_a_conflict_stops(self) -> None:
         with self.assertRaisesRegex(P.PreviewError, "no branch nope"):
             P.merged_ref(["nope"])
