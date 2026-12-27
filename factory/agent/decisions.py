@@ -9,7 +9,6 @@ import importlib.util
 import json
 import os
 import re
-import subprocess
 import sys
 from collections.abc import Callable, Iterable
 from datetime import datetime, timedelta
@@ -496,22 +495,15 @@ def as_answer(rec: dict[str, Any]) -> Answer:
 
 def recorded(path: Path | None = None, since: datetime | None = None) -> list[Answer]:
     latest: dict[str, tuple[datetime, Answer]] = {}
-    try:
-        with (path or answers_file()).open(encoding="utf-8") as fh:
-            for line in fh:
-                try:
-                    rec = json.loads(line)
-                    if not isinstance(rec, dict) or not all(
-                        isinstance(rec.get(k), str) for k in ("id", "at", "pick", "option")
-                    ):
-                        continue
-                    at = datetime.fromisoformat(rec["at"])
-                except ValueError:
-                    continue
-                if at.tzinfo is not None:
-                    latest[rec["id"]] = (at, as_answer(rec))
-    except OSError:
-        return []
+    for rec in read_jsonl(path or answers_file()):
+        if not all(isinstance(rec.get(k), str) for k in ("id", "at", "pick", "option")):
+            continue
+        try:
+            at = datetime.fromisoformat(rec["at"])
+        except ValueError:
+            continue
+        if at.tzinfo is not None:
+            latest[rec["id"]] = (at, as_answer(rec))
     out = [r for at, r in latest.values() if since is None or at >= since]
     return sorted(out, key=lambda r: r["at"])
 
@@ -655,12 +647,8 @@ def hook(raw: str) -> int:
 
 
 def current_branch() -> str:
-    try:
-        return subprocess.run(
-            ["git", "branch", "--show-current"], capture_output=True, text=True, timeout=10, check=False
-        ).stdout.strip()
-    except (OSError, subprocess.SubprocessError):
-        return ""
+    done = git_cmd.git_try("branch", "--show-current", cwd=".", timeout=10)
+    return done.stdout.strip() if done else ""
 
 
 def run_status(args: argparse.Namespace) -> None:
@@ -669,6 +657,11 @@ def run_status(args: argparse.Namespace) -> None:
         raise DecisionError(f"ID={args.id!r} is not a decision id (D<MMDD>-<4 hex>)")
     when = events.now()
     st = state_of(did, list(events.read((when - timedelta(days=LOOKBACK_DAYS)).date())))
+    # why: a decision made in chat (decisions_pick.decided) has no event, only its line in the picks file
+    chat = next((r for r in recorded(picks_file()) if r["id"] == did), None) if st.state == "none" else None
+    if chat:
+        print("recorded in chat: " + "; ".join(x for x in (chat["option"], chat["note"]) if x))
+        return
     print(" ".join(x for x in (st.state, st.pick) if x))
 
 
@@ -692,7 +685,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("answers", help="list the answers of the last days, as orient --short does")
     f = sub.add_parser("find", help="search every recorded decision and the standing rulings")
     f.add_argument("--word", default="")
-    s = sub.add_parser("status", help="one line for a decision: waiting, answered <pick> or none")
+    s = sub.add_parser("status", help="one line for a decision: waiting, answered <pick>, recorded in chat or none")
     s.add_argument("--id", default="")
     args = ap.parse_args(argv)
     try:

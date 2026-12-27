@@ -97,6 +97,13 @@ class Lineage(Case):
         self.assertEqual(sr.lineage(MID), [MID])
         self.assertEqual(sr.lineage("../*"), ["../*"], "an id that is no file name reads nothing")
 
+    def test_a_record_whose_sessions_is_no_list_is_skipped(self) -> None:
+        (self.projects / "-repo").mkdir()
+        for sessions in (5, "x", {"id": OLD, "via": "clear"}, None):
+            rec = {"type": "derived-from", "sessionId": NEW, "sessions": sessions}
+            (self.projects / "-repo" / f"{NEW}.jsonl").write_text(json.dumps(rec) + "\n")
+            self.assertEqual(sr.lineage(NEW), [NEW])
+
     def test_a_record_past_the_first_lines_is_not_read(self) -> None:
         (self.projects / "-repo").mkdir()
         rec = {"type": "derived-from", "sessionId": NEW, "sessions": [{"id": OLD, "via": "clear"}]}

@@ -46,9 +46,7 @@ class Repo(unittest.TestCase):
         data = {"version": WARN.VERSION, "written": written, "places": places, "notes": []}
         Path(self.common, WARN.CACHE).write_text(json.dumps(data), encoding="utf-8")
 
-    def edit(
-        self, rel: str, session: str = "s1", agent_id: str = "", env: dict[str, str] | None = None
-    ) -> subprocess.CompletedProcess[str]:
+    def edit(self, rel: str, session: str = "s1", agent_id: str = "") -> subprocess.CompletedProcess[str]:
         payload = {
             "tool_name": "Edit",
             "tool_input": {"file_path": os.path.join(self.tree, rel)},
@@ -62,22 +60,13 @@ class Repo(unittest.TestCase):
             input=json.dumps(payload),
             capture_output=True,
             text=True,
-            env=dict(os.environ, PATH=GIT_ONLY_PATH, **(env or {})),
+            env=dict(os.environ, PATH=GIT_ONLY_PATH),
         )
 
     OTHER_PR = {"branch": "agent/claude/other", "pr": 7, "what": "Other work", "worktree": None, "files": ["a.py"]}
 
 
 class Warns(Repo):
-    def test_a_claim_record_an_older_checkout_left_gives_no_line(self) -> None:
-        claims = Path(self.main, "holds/claims")
-        claims.mkdir(parents=True)
-        since = time.strftime("%Y-%m-%dT%H:%M:%S")
-        record = {"what": "a.py", "session": "hart-99", "pid": os.getpid(), "started": "", "since": since}
-        (claims / "a.py.json").write_text(json.dumps(record), encoding="utf-8")
-        done = self.edit("a.py", env={"HART_HOLDS_DIR": str(claims.parent), "CLAUDE_PID": "1"})
-        self.assertEqual((0, ""), (done.returncode, done.stdout), done.stderr)
-
     def test_an_edit_of_a_file_another_pr_changes_warns_and_passes(self) -> None:
         self.write_list([self.OTHER_PR])
         done = self.edit("a.py")

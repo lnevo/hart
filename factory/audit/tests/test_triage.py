@@ -11,6 +11,7 @@ import json
 import os
 import shlex
 import shutil
+import signal
 import stat
 import subprocess
 import sys
@@ -28,6 +29,7 @@ import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("factory/agent")
+import claude_busy  # noqa: E402
 import triage  # noqa: E402
 import triage_gate as gate  # noqa: E402
 from capacity import Clock  # noqa: E402
@@ -41,6 +43,7 @@ import json, sys, time
 import os, subprocess
 prompt = sys.argv[sys.argv.index("-p") + 1]
 if "STUB-SLEEP" in prompt:
+    print(os.getpid(), file=open(os.environ.get("STUB_PID", os.devnull), "w"), flush=True)
     time.sleep(30)
 if "STUB-ORPHAN" in prompt:  # a child that keeps the pipes open after the parent is killed
     subprocess.Popen(["sleep", "30"])
@@ -62,6 +65,7 @@ STUB_GH = f'''#!/bin/sh
 echo '{{"headRefName": "agent/claude/topic", "headRefOid": "{SHA}"}}'
 '''
 STUB_GIT = f"""#!/bin/sh
+[ "$1" = -C ] && shift 2
 case "$1" in
   rev-parse) echo {SHA} ;;
   cat-file) [ -n "$STUB_GIT_NO_SHA" ] && exit 1 ;;
@@ -370,19 +374,48 @@ class Concurrency(unittest.TestCase):
     def test_the_count_leaves_out_this_run_and_its_ancestors(self) -> None:
         ps = "\n".join(
             (
-                "    1     0 /sbin/launchd",
-                "  100     1 /usr/local/bin/claude",
-                "  200   100 /bin/zsh",
-                "  300   200 make",
-                "  400   300 python3",
-                "  500   400 claude",
-                "  600     1 claude",
-                "  700   600 node",
+                "    1     0 0:09.00 /sbin/launchd",
+                "  100     1 0:01.00 /usr/local/bin/claude",
+                "  200   100 0:00.01 /bin/zsh",
+                "  300   200 0:00.01 make",
+                "  400   300 0:00.01 python3",
+                "  500   400 0:01.00 claude",
+                "  600     1 1-02:03:04.50 claude",
+                "  700   600 0:00.01 node",
                 "junk line",
             )
         )
-        self.assertEqual(triage.count_claude(ps, 400), 2)  # 500 (a verifier) and 600; 100 started this run
-        self.assertEqual(triage.count_claude(ps, 999), 3)  # an unknown pid leaves all three in
+        with mock.patch.object(claude_busy, "read_ps", return_value=ps):
+            with mock.patch.object(os, "getpid", return_value=400):
+                self.assertEqual(triage.running_claude(), 2)  # 500 (a verifier) and 600; 100 started this run
+            with mock.patch.object(os, "getpid", return_value=999):
+                self.assertEqual(triage.running_claude(), 3)  # an unknown pid leaves all three in
+
+    def test_an_unreadable_process_list_counts_as_at_the_cap(self) -> None:
+        slept, ran, out = list[float](), list[str](), io.StringIO()
+        clock = [0.0]
+
+        def sleep(s: float) -> None:
+            slept.append(s)
+            clock[0] += s
+
+        def verify(f: triage.Finding) -> triage.Result:
+            ran.append(f.summary)
+            return triage.Result(f, "WRONG")
+
+        for got in (None, "", "junk line"):
+            self.assertIsNone(self.count_of(got), got)
+        cap = gate.SessionCap(
+            10, count=lambda: self.count_of(None), clock=Clock(sleep, lambda: clock[0]), waits=gate.CapWaits(15, 0, 30)
+        )
+        with contextlib.redirect_stdout(out):
+            results = triage.run_all([finding("a")], verify, jobs=1, cap=cap)
+        self.assertEqual((ran, slept, results[0].verdict), ([], [15, 15], triage.NOT_VERIFIED))
+        self.assertIn("the process list cannot be read, cap 10; finding 1 (tools/x.py:3) waits", out.getvalue())
+
+    def count_of(self, ps: str | None) -> int | None:
+        with mock.patch.object(claude_busy, "read_ps", return_value=ps):
+            return triage.running_claude()
 
     def test_a_worker_that_raises_is_not_verified(self) -> None:
         def work(f: triage.Finding) -> triage.Result:
@@ -453,8 +486,40 @@ class Tree(unittest.TestCase):
     def worktrees(self) -> str:
         return subprocess.run(["git", "worktree", "list"], cwd=self.repo, capture_output=True, text=True).stdout
 
+    def tree(self, sha: str) -> contextlib.AbstractContextManager[Path]:
+        return triage.scratch_tree(self.repo, "hart-triage-", sha, triage.TriageError)
+
+    def test_a_stop_signal_removes_the_tree_and_its_record(self) -> None:
+        code = (
+            "import sys, time; from pathlib import Path; from scratch_tree import scratch_tree\n"
+            "with scratch_tree(Path(sys.argv[1]), 'hart-triage-', 'HEAD') as tree:\n"
+            "    print(tree, flush=True); time.sleep(30)\n"
+        )
+        env = {**os.environ, "PYTHONPATH": str(ROOT / "factory/agent")}
+        for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+            with self.subTest(sig.name):
+                argv, pipe = [sys.executable, "-c", code, str(self.repo)], subprocess.PIPE
+                with subprocess.Popen(argv, env=env, stdout=pipe, stderr=subprocess.DEVNULL, text=True) as run:
+                    tree = Path(run.stdout.readline().strip())
+                    self.assertTrue((tree / "a.txt").exists())
+                    run.send_signal(sig)
+                    self.assertNotEqual(run.wait(timeout=20), 0)
+                self.assertFalse(tree.parent.exists())
+                self.assertEqual(len(self.worktrees().strip().splitlines()), 1)
+
+    def test_the_handlers_are_put_back_and_an_ignored_signal_stays_ignored(self) -> None:
+        self.addCleanup(signal.signal, signal.SIGHUP, signal.signal(signal.SIGHUP, signal.SIG_IGN))
+        before = [signal.getsignal(s) for s in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)]
+        with self.tree(self.sha):
+            self.assertEqual(signal.getsignal(signal.SIGHUP), signal.SIG_IGN)
+            self.assertNotEqual(signal.getsignal(signal.SIGTERM), before[1])
+        with mock.patch("scratch_tree.tempfile.mkdtemp", side_effect=SystemExit), self.assertRaises(SystemExit):
+            with self.tree(self.sha):
+                self.fail("no tree was made")
+        self.assertEqual([signal.getsignal(s) for s in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)], before)
+
     def test_the_tree_is_the_sha_and_is_removed_after(self) -> None:
-        with triage.verifier_tree(self.sha, self.repo) as tree:
+        with self.tree(self.sha) as tree:
             self.assertEqual((tree / "a.txt").read_text(), "head\n")
             self.assertEqual(len(self.worktrees().strip().splitlines()), 2)
             self.assertIn("(detached HEAD)", self.worktrees())
@@ -462,13 +527,29 @@ class Tree(unittest.TestCase):
         self.assertEqual(len(self.worktrees().strip().splitlines()), 1)
 
     def test_the_tree_is_removed_when_the_run_raises(self) -> None:
-        with self.assertRaises(RuntimeError), triage.verifier_tree(self.sha, self.repo) as tree:
+        with self.assertRaises(RuntimeError), self.tree(self.sha) as tree:
             raise RuntimeError("verifier crash")
         self.assertFalse(tree.parent.exists())
         self.assertEqual(len(self.worktrees().strip().splitlines()), 1)
 
+    def test_the_record_of_another_missing_worktree_stays(self) -> None:
+        other = Path(self.tmp.name, "offline")
+        subprocess.run(["git", "worktree", "add", "-q", "--detach", str(other)], cwd=self.repo, check=True)
+        other.rename(other.with_name("away"))
+        with self.assertRaises(triage.TriageError), self.tree("f" * 40):
+            pass
+        with self.tree(self.sha) as tree:
+            shutil.rmtree(tree)
+        self.assertIn("offline", self.worktrees())
+        self.assertEqual(len(self.worktrees().strip().splitlines()), 2)
+
+    def test_a_verifier_started_after_the_stop_is_killed(self) -> None:
+        self.addCleanup(triage.STOPPED.clear)
+        triage.kill_verifiers()
+        self.assertEqual(triage.run_process(["sleep", "30"], timeout=20).code, -signal.SIGKILL)
+
     def test_an_unknown_sha_is_a_triage_error(self) -> None:
-        with self.assertRaises(triage.TriageError), triage.verifier_tree("f" * 40, self.repo):
+        with self.assertRaises(triage.TriageError), self.tree("f" * 40):
             pass
 
     def test_fetch_refuses_a_sha_that_is_not_here(self) -> None:
@@ -546,6 +627,25 @@ class WholeRun(StubPath):
         self.assertIn("1 confirmed, 0 plausible, 1 wrong, 1 not verified", printed.getvalue())
         tree = Path(log.read_text().strip())
         self.assertTrue(tree.name == "tree" and not tree.parent.exists())  # made, then removed
+
+    def test_a_stopped_run_ends_at_once_with_no_worktree_and_no_verifier(self) -> None:
+        log, pid, findings = (Path(self.tmp.name, name) for name in ("git.log", "pid", "findings.json"))
+        findings.write_text(json.dumps([{"file": "a.py", "summary": f"STUB-SLEEP {n}"} for n in range(3)]))
+        env = {**os.environ, "HART_SESSION_CAP": "100000", "STUB_GIT_LOG": str(log), "STUB_PID": str(pid)}
+        argv = [sys.executable, triage.__file__, "12", "--findings", str(findings), "--jobs", "1"]
+        for sig in (signal.SIGINT, signal.SIGTERM):
+            with self.subTest(sig.name), subprocess.Popen(argv, env=env, stderr=subprocess.DEVNULL) as run:
+                deadline = time.monotonic() + 20
+                while not (pid.exists() and pid.read_text().strip()) and time.monotonic() < deadline:
+                    time.sleep(0.05)
+                run.send_signal(sig)
+                self.assertEqual(run.wait(timeout=10), 128 + sig)
+                self.assertFalse(Path(log.read_text().split()[-1]).parent.exists())
+                with self.assertRaises(ProcessLookupError):
+                    for _ in range(100):
+                        os.kill(int(pid.read_text()), 0)
+                        time.sleep(0.05)
+                pid.unlink()
 
     def test_a_head_that_is_not_here_is_a_bad_call(self) -> None:
         os.environ["STUB_GIT_NO_SHA"] = "1"

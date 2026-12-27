@@ -85,7 +85,7 @@ class DeployScriptTest(unittest.TestCase):
         self.lock = self.repo / ".git" / "hart-site-deploy.lock"
         self.bin = self.tmp / "bin"
         self.bin.mkdir()
-        for name in ("ssh", "rsync"):
+        for name in ("ssh", "rsync", "curl"):  # why: no test reaches a real host
             tool = self.bin / name
             tool.write_text(f'#!/bin/sh\necho "{name} $*" >>"{self.tmp}/network.log"\nexit 99\n')
             tool.chmod(0o755)
@@ -264,6 +264,9 @@ exit 1
         rsync = self.bin / "rsync"
         rsync.write_text(f'#!/bin/sh\necho "rsync $*" >>"{self.tmp}/network.log"\nexit 0\n')
         rsync.chmod(0o755)
+        self.curl_answers(status, start)
+
+    def curl_answers(self, status: str, start: str = "401") -> None:
         curl = self.bin / "curl"
         curl.write_text(
             f'#!/bin/sh\necho "curl $*" >>"{self.tmp}/network.log"\n'
@@ -612,13 +615,8 @@ exit 1
 
     def test_a_finished_deploy_writes_each_phase_ok_and_the_whole_deploy(self):
         log = self.timed()
-        scripts = self.repo / "www" / "scripts"
-        (scripts / "prepare_site.py").write_text("import pathlib, sys\npathlib.Path(sys.argv[1]).mkdir()\n")
-        (scripts / "check_portal_build.py").write_text(
-            "import sys\nopen(sys.argv[sys.argv.index('--manifest') + 1], 'w').write('{}')\n"
-        )
-        rsync = self.bin / "rsync"
-        rsync.write_text(f'#!/bin/sh\necho "rsync $*" >>"{self.tmp}/network.log"\nexit 0\n')
+        self.build_passes()
+        self.curl_answers("401")
         done = self.deploy()
         self.assertEqual(done.returncode, 0, done.stderr)
         (sent,) = self.rsyncs()
@@ -629,6 +627,62 @@ exit 1
             [("deploy", "start", "ok"), *[("deploy-site", p, "ok") for p in phases], ("deploy", "site", "ok")],
             self.rows(log),
         )
+
+    # ---- the site deploy asks /admin/ for a login before it copies ----
+
+    ADMIN = "https://www.hartrailroad.com/admin/"
+
+    def build_passes(self) -> None:
+        """A build and check that pass, and an rsync that logs, so a site deploy reaches the copy."""
+        scripts = self.repo / "www" / "scripts"
+        (scripts / "prepare_site.py").write_text("import pathlib, sys\npathlib.Path(sys.argv[1]).mkdir()\n")
+        (scripts / "check_portal_build.py").write_text(
+            "import sys\nopen(sys.argv[sys.argv.index('--manifest') + 1], 'w').write('{}')\n"
+        )
+        rsync = self.bin / "rsync"
+        rsync.write_text(f'#!/bin/sh\necho "rsync $*" >>"{self.tmp}/network.log"\nexit 0\n')
+        os.environ["HART_RSYNC"] = str(rsync)
+        self.addCleanup(os.environ.pop, "HART_RSYNC", None)
+
+    def test_the_site_deploy_copies_nothing_without_the_admin_login(self):
+        self.build_passes()
+        passkey = self.PASSKEY.replace("/status/", "/admin/")
+        cases = {
+            "open": ("200", "401"),
+            "no answer": ("''", "401"),
+            "curl failed": ("'000 '; exit 7", "401"),
+            "a start that does not hand over": (passkey, "200"),
+            "another provider": (passkey, "'302 https://evil.test/authorize?client_id=a'"),
+        }
+        before = self.manifest.read_text()
+        for name, (status, start) in cases.items():
+            with self.subTest(name):
+                self.curl_answers(status, start)
+                done = self.deploy()
+                self.assertEqual(done.returncode, 1, done.stderr)
+                self.assertIn(f"Refusing to deploy: {self.ADMIN} answered ", done.stderr)
+                self.assertEqual([], self.rsyncs())
+                self.assertEqual(before, self.manifest.read_text())
+                self.assertFalse(self.lock.exists())
+
+    def test_the_site_deploy_copies_behind_the_admin_login(self):
+        self.build_passes()
+        start = "'302 https://auth.hartrailroad.com/authorize?client_id=abc&redirect_uri=x'"
+        self.curl_answers(self.PASSKEY.replace("/status/", "/admin/"), start)
+        done = self.deploy()
+        self.assertEqual(done.returncode, 0, done.stderr)
+        first, second, sent = self.network()
+        self.assertTrue(first.endswith(f" {self.ADMIN}"), first)
+        self.assertIn("/oauth2/start?rd=", second)
+        self.assertTrue(sent.startswith("rsync "), sent)
+
+    def test_the_admin_address_can_be_set_for_the_tests(self):
+        self.build_passes()
+        self.curl_answers("200")
+        with unittest.mock.patch.dict(os.environ, {"HART_ADMIN_URL": "https://site.invalid/admin/"}):
+            done = self.deploy()
+        self.assertEqual(done.returncode, 1, done.stderr)
+        self.assertIn("Refusing to deploy: https://site.invalid/admin/ answered 200", done.stderr)
 
 
 if __name__ == "__main__":

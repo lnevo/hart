@@ -20,9 +20,10 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/agent")
+hartlib.root.use("factory/agent", "factory")
 import events  # noqa: E402
 import owner_notify as N  # noqa: E402
+import ship_report  # noqa: E402
 
 NOW = datetime.fromisoformat("2026-12-05T22:00:00-05:00")
 MAIN_ENTRY = "worktree /hart\nHEAD 0000\nbranch refs/heads/main\n"
@@ -100,10 +101,33 @@ class WorktreesKept(unittest.TestCase):
         ]
         self.assertEqual(N.worktrees_kept(entries, NOW), [])
 
-    def test_an_open_pr_or_a_no_pr_branch_with_work_raises_no_notice(self) -> None:
-        # why: HK-L9 review: live work is no leftover, however long the PR waits for review
-        live = [dict(self.kept(timedelta(days=2)), reason=code) for code in ("open-pr", "no-pr-ahead", "no-pr-dirty")]
-        self.assertEqual(N.worktrees_kept(live, NOW), [])
+    def test_who_hears_of_each_reason_and_when(self) -> None:
+        # why: the owner's order of 2026-12-25 23:56: no alarm to him for what the sweep takes care of by itself
+        minute, day = timedelta(minutes=1), timedelta(days=1)
+        table = {
+            "nobody": "open-pr",
+            "owner": "rescue-failed refused ignored stopped dirty unpushed stray",
+            "lead": "in-use busy locked unknown not-fetched idle fresh no-pr-ahead no-pr-dirty reused",
+        }
+        # why: the action is the one the sweep gives the code; two codes have both
+        rows = [
+            (who, "waiting" if c in ship_report.WAITING else "kept", c) for who in table for c in table[who].split()
+        ]
+        rows += [("nobody", "removed", "merged"), ("nobody", "removed", "rescue"), ("nobody", "removed", "no-pr")]
+        for who, action, code in [*rows, ("lead", "waiting", "dirty"), ("lead", "waiting", "submodule")]:
+            # why: a merged tree with changes is moved by the first hourly sweep after a day
+            first = {"owner": 26 * 60 * minute if code == "dirty" else day, "lead": 7 * day}.get(who, 99 * day)
+            for ago in (first - minute, first + minute, None):
+                entries = [dict(self.kept(ago or day, action), reason=code)]
+                if ago is None:
+                    entries[0]["since"] = None
+                late = ago is None or ago > first
+                with self.subTest(code, action=action, ago=ago):
+                    self.assertEqual(
+                        len(N.worktrees_kept(entries, NOW)), int(who == "owner" and late and ago is not None)
+                    )
+                    lead = who == "lead" or (who == "owner" and ago is None)
+                    self.assertEqual(len(N.lead_lines(entries, NOW)), int(lead and late))
 
     def test_a_report_older_than_a_few_hours_or_unreadable_is_empty(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -308,6 +332,7 @@ class SessionLines(unittest.TestCase):
         text = (
             "worktree /r\nHEAD 1\nbranch refs/heads/main\n\nworktree /r/w/x/\nHEAD 2\ndetached\n\n"
             "worktree /r/w/gone\nHEAD 3\nbranch refs/heads/agent/claude/gone-b\nprunable gitdir file points to non-existent location\n"
+            f"\nworktree {Path.home()}/.cache/hart/held-worktrees/h-1/tree\nHEAD 4\nbranch refs/heads/agent/claude/h\n"
         )
         self.assertEqual(N.tree_names(text), {"x"}, "the main checkout's folder and branch are left out")
 

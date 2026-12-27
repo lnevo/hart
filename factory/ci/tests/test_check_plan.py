@@ -391,5 +391,24 @@ class NarrowedMerge(unittest.TestCase):
                 self.assertNotEqual(0, merge(1, {1: queued[1:]}, {1: queued[1:]}, selected), "a job never queued")
 
 
+class CheckoutsAndTheWeightsJob(unittest.TestCase):
+    def test_every_checkout_gives_up_a_stalled_fetch_and_nothing_else_does(self) -> None:
+        text = (ROOT / ".github/workflows/check.yml").read_text(encoding="utf-8")
+        checkouts = [s for s in re.split(r"(?m)^      - ", text) if s.startswith("uses: actions/checkout@")]
+        self.assertEqual(text.count("actions/checkout@"), len(checkouts))
+        envs = [re.findall(r"(?m)^        env:.*\n((?:          .*\n)+)", checkout) for checkout in checkouts]
+        for name, value in (("GIT_HTTP_LOW_SPEED_LIMIT", 1000), ("GIT_HTTP_LOW_SPEED_TIME", 30)):
+            self.assertEqual(len(checkouts), text.count(name), name)
+            for env in envs:
+                self.assertIn(f"          {name}: {value}\n", "".join(env))
+
+    def test_the_weights_job_gates_nothing_and_reads_only(self) -> None:
+        found = jobs()
+        job = found["shard-weights"]
+        self.assertIn("\n    continue-on-error: true\n", job)
+        self.assertIn("    permissions:\n      contents: read\n      actions: read\n", job)
+        self.assertNotIn(": write", job)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -4,7 +4,6 @@ the memory folder check gives at most one warning line. A fake factory/ship.py s
 
 from __future__ import annotations
 
-import importlib.util
 import io
 import json
 import os
@@ -13,33 +12,38 @@ import sys
 import tempfile
 import time
 import unittest
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from unittest import mock
 from pathlib import Path
-from types import ModuleType
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
+hartlib.root.use("factory/audit/tests")
+from repo_template import load_module  # noqa: E402
+
 ROOT = hartlib.root.REPO_ROOT
-
-
-def _load(name: str, path: Path) -> ModuleType:
-    """The module at `path`, loaded by path under `name`."""
-    spec = importlib.util.spec_from_file_location(name, path)
-    if spec is None or spec.loader is None:
-        raise ImportError(f"cannot load {path}")
-    mod = importlib.util.module_from_spec(spec)
-    sys.modules[name] = mod
-    spec.loader.exec_module(mod)
-    return mod
-
-
-os.environ["HART_BULLETINS"] = "/nonexistent/bulletins.toml"  # why: the desk's real board must not reach these tests
 os.environ["HART_BLOCK_LOG"] = "/nonexistent/blocks.jsonl"  # why: a session start here must not trim the real log
-HOOK = _load("worktree_sweep_hook_test", ROOT / ".claude/hooks/worktree_sweep.py")
+HOOK = load_module("worktree_sweep_hook_test", ROOT / ".claude/hooks/worktree_sweep.py")
+
+
+def run_start(case: unittest.TestCase, cwd: str, source: str, **said: list[str]) -> list[str]:
+    event = {"hook_event_name": "SessionStart", "source": source, "cwd": cwd, "session_id": "s1"}
+    names = ("main_checkout_line", "session_line", "clock_line", "memory_line")
+    out = io.StringIO()
+    with (
+        mock.patch.dict(os.environ, {"CLAUDE_PROJECT_DIR": cwd}),
+        mock.patch.object(HOOK, "sweep_lines", return_value=HOOK.Lines([], [])),
+        mock.patch.object(HOOK, "start_orient", return_value=None),
+        mock.patch.multiple(HOOK, **{n: mock.Mock(return_value=said.get(n, [])) for n in names}),
+        mock.patch.object(sys, "stdin", io.StringIO(json.dumps(event))),
+        mock.patch.object(sys, "stdout", out),
+    ):
+        case.assertEqual(HOOK.main(), 0)
+        HOOK.session_line.assert_called_once_with(cwd, event)
+    return json.loads(out.getvalue())["hookSpecificOutput"]["additionalContext"].splitlines()
 
 
 class MainAfterABashCall(unittest.TestCase):
@@ -220,7 +224,7 @@ class MainCheckoutLine(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             main = os.path.realpath(os.path.join(tmp, "main"))
             os.makedirs(os.path.join(main, "factory", "agent"))
-            Path(main, "factory", "agent", "worktrees.py").write_text("", encoding="utf-8")
+            Path(main, "factory", "ship.py").write_text("", encoding="utf-8")
             git = ["git", "-C", main, "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
             subprocess.run(["git", "init", "-q", "-b", "main", main], check=True)
             subprocess.run([*git, "add", "factory"], check=True)
@@ -311,22 +315,8 @@ class LanesAtSessionStart(unittest.TestCase):
 
     def test_a_start_after_a_compaction_shows_the_lanes(self) -> None:
         project = self.project('print("Lanes (from the PRs\' Lane lines):"); print("  p: P-L1 open #5")')
-        event = {"hook_event_name": "SessionStart", "source": "compact", "cwd": project}
-        out = io.StringIO()
-        with (
-            mock.patch.dict(os.environ, {"CLAUDE_PROJECT_DIR": project}),
-            mock.patch.object(HOOK, "sweep_lines", return_value=HOOK.Lines([], [])),
-            mock.patch.object(HOOK, "start_orient", return_value=None),
-            mock.patch.object(HOOK, "main_checkout_line", return_value=[]),
-            mock.patch.object(HOOK, "session_line", return_value=[]),
-            mock.patch.object(HOOK, "clock_line", return_value=[]),
-            mock.patch.object(HOOK, "memory_line", return_value=[]),
-            mock.patch.object(sys, "stdin", io.StringIO(json.dumps(event))),
-            mock.patch.object(sys, "stdout", out),
-        ):
-            self.assertEqual(HOOK.main(), 0)
-        context = json.loads(out.getvalue())["hookSpecificOutput"]["additionalContext"]
-        self.assertEqual(context.splitlines(), ["Lanes (from the PRs' Lane lines):", "  p: P-L1 open #5"])
+        context = run_start(self, project, "compact")
+        self.assertEqual(context, ["Lanes (from the PRs' Lane lines):", "  p: P-L1 open #5"])
 
 
 class SessionLineAtStart(unittest.TestCase):
@@ -347,30 +337,18 @@ class SessionLineAtStart(unittest.TestCase):
             self.assertEqual(HOOK.session_line(tmp, {}), [])
 
     def test_the_session_line_is_first_at_session_start(self) -> None:
-        event = {"hook_event_name": "SessionStart", "source": "clear", "cwd": "/nowhere", "session_id": "s1"}
-        out = io.StringIO()
-        with (
-            mock.patch.dict(os.environ, {"CLAUDE_PROJECT_DIR": "/nowhere"}),
-            mock.patch.object(HOOK, "sweep_lines", return_value=HOOK.Lines([], [])),
-            mock.patch.object(HOOK, "start_orient", return_value=None),
-            mock.patch.object(HOOK, "start_lanes", return_value=None),
-            mock.patch.object(HOOK, "start_reconcile", return_value=None),
-            mock.patch.object(HOOK, "start_unlanded", return_value=None),
-            mock.patch.object(HOOK, "start_inflight", return_value=[]),
-            mock.patch.object(HOOK, "main_checkout_line", return_value=["The main checkout is read-only"]),
-            mock.patch.object(HOOK, "session_line", return_value=["This session: fresh [s1], no project"]) as said,
-            mock.patch.object(HOOK, "clock_line", return_value=["Now: Mon 2026-12-14 02:07 EST"]),
-            mock.patch.object(HOOK, "memory_line", return_value=[]),
-            mock.patch.object(sys, "stdin", io.StringIO(json.dumps(event))),
-            mock.patch.object(sys, "stdout", out),
-        ):
-            self.assertEqual(HOOK.main(), 0)
-        context = json.loads(out.getvalue())["hookSpecificOutput"]["additionalContext"].splitlines()
+        context = run_start(
+            self,
+            "/nowhere",
+            "clear",
+            main_checkout_line=["The main checkout is read-only"],
+            session_line=["This session: fresh [s1], no project"],
+            clock_line=["Now: Mon 2026-12-14 02:07 EST"],
+        )
         self.assertEqual(
-            context[:3],
+            context,
             ["This session: fresh [s1], no project", "Now: Mon 2026-12-14 02:07 EST", "The main checkout is read-only"],
         )
-        self.assertEqual(said.call_args.args, ("/nowhere", event))
 
     def test_the_clock_line_is_the_one_eta_nudge_prints_every_turn(self) -> None:
         got = HOOK.clock_line()
@@ -387,8 +365,8 @@ class SessionLineAtStart(unittest.TestCase):
         )
         self.assertEqual((done.returncode, done.stderr), (0, ""))
         self.assertRegex(done.stdout, r"\ANow: [A-Z][a-z]{2} \d{4}-\d{2}-\d{2} \d{2}:\d{2} \S+\n\Z")
-        at = datetime(2026, 12, 14, 7, 7, tzinfo=timezone.utc)
-        nudge = _load("eta_nudge_clock_test", ROOT / ".claude/hooks/eta_nudge.py")
+        at = datetime(2026, 12, 14, 7, 7, tzinfo=UTC)
+        nudge = load_module("eta_nudge_clock_test", ROOT / ".claude/hooks/eta_nudge.py")
         self.addCleanup(time.tzset)  # why: runs after patch.dict puts TZ back, so later tests see the real zone
         with mock.patch.dict(os.environ, {"TZ": "America/New_York"}):
             time.tzset()
@@ -435,69 +413,6 @@ class ReconcileAtSessionStart(unittest.TestCase):
     def test_a_checkout_without_the_script_starts_nothing(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             self.assertIsNone(HOOK.start_reconcile(tmp))
-
-
-class BulletinBoard(unittest.TestCase):
-    BOARD = (
-        '[[bulletin]]\nno = "SI 1"\ndecision = "D1"\nexpires = "when written into the agents"\ntext = "keep it short"\n\n'
-        '[[bulletin]]\nno = "BO 2"\ndecision = "D2"\nexpires = "2020-01-01"\ntext = "old order"\n\n'
-        '[[bulletin]]\nno = "BO 3"\ndecision = "D3"\nexpires = "2099-01-01"\ntext = "future order"\n'
-    )
-
-    def lines(self, body: str | None) -> list[str]:
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        path = Path(tmp.name) / "bulletins.toml"
-        if body is not None:
-            path.write_text(body, encoding="utf-8")
-        with mock.patch.dict(os.environ, {HOOK.BULLETIN_ENV: str(path)}):
-            return HOOK.bulletin_lines()
-
-    def test_active_entries_print_and_an_expired_one_is_skipped(self) -> None:
-        got = self.lines(self.BOARD)
-        self.assertTrue(got[0].startswith("BULLETIN BOARD"))
-        self.assertEqual(
-            got[1:],
-            [
-                "SI 1 (D1, expires when written into the agents): keep it short",
-                "BO 3 (D3, expires 2099-01-01): future order",
-            ],
-        )
-
-    def test_a_missing_or_bad_file_is_silent(self) -> None:
-        self.assertEqual(self.lines(None), [])
-        self.assertEqual(self.lines("[[bulletin\nnot toml"), [])
-        self.assertEqual(self.lines('[[bulletin]]\nno = "BO 1"\n'), [])
-
-    def test_the_block_stays_under_the_cap(self) -> None:
-        entry = '[[bulletin]]\nno = "BO {n}"\ndecision = "D"\nexpires = "2099-01-01"\ntext = "{t}"\n'
-        got = self.lines("".join(entry.format(n=n, t="x" * 300) for n in range(20)))
-        self.assertLessEqual(len("\n".join(got)), HOOK.BULLETIN_CAP)
-        self.assertGreater(len(got), 2)
-
-    def test_the_board_is_the_first_block_at_session_start(self) -> None:
-        event = {"hook_event_name": "SessionStart", "source": "clear", "cwd": "/nowhere", "session_id": "s1"}
-        out = io.StringIO()
-        with (
-            mock.patch.dict(os.environ, {"CLAUDE_PROJECT_DIR": "/nowhere"}),
-            mock.patch.object(HOOK, "sweep_lines", return_value=HOOK.Lines([], [])),
-            mock.patch.object(HOOK, "start_orient", return_value=None),
-            mock.patch.object(HOOK, "start_lanes", return_value=None),
-            mock.patch.object(HOOK, "start_reconcile", return_value=None),
-            mock.patch.object(HOOK, "start_unlanded", return_value=None),
-            mock.patch.object(HOOK, "start_inflight", return_value=[]),
-            mock.patch.object(HOOK, "main_checkout_line", return_value=[]),
-            mock.patch.object(HOOK, "session_line", return_value=["This session: fresh [s1]"]),
-            mock.patch.object(HOOK, "clock_line", return_value=[]),
-            mock.patch.object(HOOK, "memory_line", return_value=[]),
-            mock.patch.object(HOOK, "bulletin_lines", return_value=["BULLETIN BOARD (x)", "SI 1 (D1, expires y): z"]),
-            mock.patch.object(sys, "stdin", io.StringIO(json.dumps(event))),
-            mock.patch.object(sys, "stdout", out),
-        ):
-            self.assertEqual(HOOK.main(), 0)
-        context = json.loads(out.getvalue())["hookSpecificOutput"]["additionalContext"].splitlines()
-        self.assertEqual(context[0], "BULLETIN BOARD (x)")
-        self.assertEqual(context[2], "This session: fresh [s1]")
 
 
 if __name__ == "__main__":

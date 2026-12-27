@@ -28,9 +28,12 @@ import job_record  # noqa: E402
 import ship_merge  # noqa: E402
 import ship_names  # noqa: E402
 import ship_plan  # noqa: E402
+import ship_report  # noqa: E402
 import ship_rows  # noqa: E402
 import ship_tidy  # noqa: E402
 from ship_base import PY, ShipError, gh, git, paths, run, say  # noqa: E402
+from ship_locks import HART_LOCK, MIRRORS, WAS  # noqa: E402
+from ship_tidy import SUBMODULES  # noqa: E402
 
 HOPS_PY = "ops/hart-ops/.venv/bin/python"  # check.sh's {python}: pypdf for the PDFs is in this venv only
 BRANCH = re.compile(r"agent/claude/[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*")
@@ -58,7 +61,7 @@ LANE_FIRST = re.compile(r"\s*Lane(?::|[ \t]+\S+\b)")
 SESSION_ENV, ATTRIBUTION_ENV = "CLAUDE_CODE_BRIDGE_SESSION_ID", "HART_READY_ATTRIBUTION"
 SESSION_ID = re.compile(r"session_[A-Za-z0-9]+")
 TRAILER = re.compile(r"([A-Za-z][A-Za-z-]*):\s")
-HART_LOCK, AGENT_LOCK, WAS = "hart:", "claude agent", "; was: "  # worktree_busy.py's texts
+AGENT_LOCK = "claude agent"
 GOLDEN_GATE = (
     PY,
     "factory/agent/capacity.py",
@@ -71,8 +74,6 @@ GOLDEN_GATE = (
     "--base",
 )
 MARKERS = re.compile(r"^(<{7}|>{7})( |$)|^\|{7} \S", re.M)
-MIRRORS = ("media", "ops/car-cards", "ops/hart-ops/.venv")
-SUBMODULES = ("external/model-railroad-skills",)
 
 
 step = ship_rows.step
@@ -340,7 +341,7 @@ def checks(repo: Path, touched: set[str]) -> None:
         say(
             (ux.stdout.strip() or "ux changed pages: done")
             if ux.returncode == 0
-            else f"warning: ux changed pages failed; GitHub's check will fail too:\n{(ux.stdout + ux.stderr).strip()[-2000:]}"
+            else f"warning: ux changed pages failed:\n{(ux.stdout + ux.stderr).strip()[-2000:]}"
         )
     if (repo / HOPS_PY).is_file():
         with ship_rows.sub("public-text"):
@@ -358,7 +359,6 @@ def gate(repo: Path, base: str, touched: set[str]) -> tuple[str, bool]:
     process = [p for p in touched if p.startswith(PROCESS_DIRS) and not p.endswith((".md", ".txt"))]
     if kind.startswith("docs") and not process:
         return kind, False
-    verdict = ""
     try:
         verdict = run(repo, PY, "factory/ci/changed_kind.py", "--git", "--private")
     except ShipError as exc:
@@ -393,8 +393,7 @@ def lock(repo: Path, branch: str) -> None:
 
 
 def pr_body(body: str, draft: bool, pr_lines: list[str], before: str = "") -> str:
-    text = body.rstrip() if before else body.rstrip()
-    out = before + text + "\n\n" + FOOTER_MARKER + "\n"
+    out = before + body.rstrip() + "\n\n" + FOOTER_MARKER + "\n"
     out += f"\n{DRAFT_NOTE}\n" if draft else ""
     return out + "\n" + "\n".join(pr_lines) + "\n"
 
@@ -683,7 +682,7 @@ def tidy(args: argparse.Namespace) -> None:
         found, end = {"lines": [], "entries": report, "complete": False}, time.monotonic() + args.budget
         try:
             lines = ship_tidy.sweep(here, budget=args.budget, report=report if args.json else None, dry=args.dry_run)
-            found |= {"lines": lines, "complete": time.monotonic() <= end and ship_tidy.complete(lines, report)}
+            found |= {"lines": lines, "complete": time.monotonic() <= end and ship_report.complete(report)}
         finally:  # why: the caller gets valid JSON from a sweep that fails too
             ship_tidy.say_all([json.dumps(found)] if args.json else found["lines"])
     else:
@@ -702,7 +701,7 @@ def main(argv: list[str] | None = None) -> int:
     for name in ("project", "lane", "what"):
         wt.add_argument(f"--{name}", default="")
     sub.add_parser("rm", usage="make wt-rm WT=<path or folder>").add_argument("target")
-    sw = sub.add_parser("sweep", usage="make wt-sweep2")
+    sw = sub.add_parser("sweep", usage="make wt-sweep")
     sw.add_argument("--budget", type=float, default=ship_tidy.BUDGET)
     sw.add_argument("--json", action="store_true", help="print the lines, the entries and complete as JSON")
     sw.add_argument("--dry-run", action="store_true", help="say what it would do; change nothing")

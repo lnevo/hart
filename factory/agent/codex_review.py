@@ -29,7 +29,9 @@ STOP_PERCENT, CREW_PERCENT = 70, 25
 LIMIT_S = 30 * 60
 PROMPT = "Read brief.txt in this directory and carry it out."
 CODEX = ["nice", "-n", "10", "codex", "exec", "--skip-git-repo-check", "-m", "gpt-6.3-astra"]
-CODEX += ["-c", 'model_reasoning_effort="high"', "-s", "workspace-write", PROMPT]
+CODEX += ["-c", 'model_reasoning_effort="high"', "-s", "workspace-write"]
+LAST = "last-message.md"
+CODEX += ["--output-last-message", LAST, PROMPT]
 # why: the code folders only; the whole repo is over 200 MB
 CODE = [".claude", ".github", ".githooks", ".gitmodules", "AGENTS.md", "Makefile", "ruff.toml", "factory", "tools"]
 CODE += ["wiki", "jmri/scripts", "ops/hart-ops/bin", "www/behind/agents.html"]
@@ -139,10 +141,18 @@ def run(folder: Path) -> str:
             if isinstance(err, subprocess.TimeoutExpired):
                 return f"stopped at the {LIMIT_S / 60:g} minute limit"
             raise
+    return f"codex exit {code}" if code else ""
+
+
+def report(folder: Path) -> str:
+    # why: Codex sometimes gives its report as its last message and writes no file
     findings = folder / "findings.md"
-    if code:
-        return f"codex exit {code}"
-    return "" if findings.is_file() and findings.read_bytes().strip() else "no findings.md, or an empty one"
+    for path, source in ((findings, "findings.md"), (folder / LAST, "from Codex's last message")):
+        if path.is_file() and (text := path.read_bytes()).strip():
+            if path != findings:
+                findings.write_bytes(text)
+            return source
+    return ""
 
 
 def on_signal(signum: int, _frame: object) -> NoReturn:
@@ -167,12 +177,15 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     print(f"codex-review: Codex runs in {folder}", flush=True)
     began = time.monotonic()
-    if why := run(folder):
+    source = "" if (why := run(folder)) else report(folder)
+    if not source:
+        why = why or "no findings.md, or an empty one, and no last message"
         print(f"failed {args.name}: {why}, see {folder / 'run.log'}")
         return 1
     minutes = round((time.monotonic() - began) / 60)
     print("The findings are unverified: check each one, and keep them off GitHub (the repo is public).")
-    print(f"done {args.name}: {folder / 'findings.md'}, {minutes} minutes, {week()[1]}")
+    said = "" if source == "findings.md" else f" ({source})"
+    print(f"done {args.name}: {folder / 'findings.md'}{said}, {minutes} minutes, {week()[1]}")
     return 0
 
 

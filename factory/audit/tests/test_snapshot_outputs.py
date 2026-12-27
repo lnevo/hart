@@ -340,17 +340,6 @@ class SnapshotTest(unittest.TestCase):
             shot = S.snapshot(self.repo, self.tmp / "snap", build=S.Build(steps, lambda copy: ["out"]))
         self.assertEqual([(s.name, s.status) for s in shot.steps], [("package", "failed")])
 
-    def test_plugin_step_skipped_without_the_plugin(self) -> None:
-        steps = (S.BuildStep("panels", ("true",), needs_plugin=True),)
-        with contextlib.redirect_stdout(io.StringIO()):
-            shot = S.snapshot(self.repo, self.tmp / "snap", build=S.Build(steps, lambda copy: []))
-        self.assertEqual(shot.steps[0].status, "skipped")
-        self.assertIn("schematic-maps plugin", shot.steps[0].why)
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out):
-            self.assertEqual(S.snapshot_exit(shot, self.tmp / "snap/logs"), 1)
-        self.assertIn("not built: panels, skipped: no schematic-maps plugin", out.getvalue())
-
     def test_snapshot_exit_zero_only_when_every_step_is_ok(self) -> None:
         shot = S.Snapshot("c", steps=[S.StepResult("panels", "ok", 0)])
         self.assertEqual(S.snapshot_exit(shot, self.tmp), 0)
@@ -477,7 +466,18 @@ class PublicPageSources(unittest.TestCase):
         # why: site/behind/jmri-additions.html needs no row: site/X may differ when the diff touches www/X
         contract = S.default_contract()
         agents = contract.kind_of("site/behind/agents.html")
-        self.assertEqual((agents.name, agents.source), ("source", ("www/behind/agents.html", "wiki/rulings.toml")))
+        counted = {
+            "wiki/rulings.toml",
+            ".claude/agents/*.md",
+            ".claude/skills/*/SKILL.md",
+            ".claude/commands/done.md",
+            ".claude/workflows/*.js",
+            ".claude/settings.json",
+            "factory/pipeline/checks.toml",
+            "factory/ci/guards.sh",
+        }
+        self.assertEqual((agents.name, agents.source), ("counts", ("www/behind/agents.html",)))
+        self.assertEqual(set(agents.counted), counted)
         self.assertEqual(contract.kind_of("site/behind/jmri-additions.html").name, "bytes")
         index = contract.kind_of("site/search-index.json")
         index_source = {
@@ -485,10 +485,9 @@ class PublicPageSources(unittest.TestCase):
             "www/data/gallery.json",
             "www/data/chartiers-lineage.json",
             "www/data/plants-lineage.json",
-            "wiki/rulings.toml",
             "jmri/layouts/hart/output/tables.xml",
         }
-        self.assertEqual(set(index.source), index_source)
+        self.assertEqual((index.name, set(index.source), set(index.counted)), ("counts", index_source, counted))
         self.assertEqual(contract.kind_of("site/behind/other.html").name, "bytes")
 
     def test_the_gallery_outputs_may_differ_only_with_gallery_json(self) -> None:

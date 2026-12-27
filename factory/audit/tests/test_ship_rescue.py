@@ -12,16 +12,19 @@ import sys
 import time
 import unittest
 import unittest.mock
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, UTC
 from pathlib import Path
+from typing import NoReturn
 
 from test_ship_rows import SHIP, TIDY, git
 from test_ship_tidy import SubmoduleBase
 from test_worktree_sweep_hook import HOOK
-from worktrees_case import WT  # why: it puts factory/agent on the path
+import hartlib.root
 
+hartlib.root.use("factory/agent")
 import age_prune
 import housekeeping
+import worktree_list
 
 LOCKS = TIDY.ship_locks
 PROCESS_IN = TIDY.process_in  # why: TidyBase replaces it
@@ -32,7 +35,7 @@ LOOK = ("git", "--no-optional-locks", "status", "--porcelain", "--ignored")
 
 
 def ago(hours: float) -> str:
-    return (datetime.now(timezone.utc) - timedelta(hours=hours)).isoformat()
+    return (datetime.now(UTC) - timedelta(hours=hours)).isoformat()
 
 
 def snapshot(*tops: Path) -> dict[tuple[int, str], tuple[int, bytes]]:
@@ -86,21 +89,15 @@ class HoldBase(SubmoduleBase):
         self.put("work.txt", "mine\n")
         self.age()
 
+    def refuse(self) -> NoReturn:
+        raise PermissionError(errno.EACCES, "no")
+
     def held(self) -> list[Path]:
         return sorted(self.hold.glob("*-*"))
 
     def sweep(self) -> str:
         (line,) = TIDY.sweep(self.main)
         return line
-
-    def hourly(self, report: list[dict]) -> list[str]:
-        head = git(self.main, "rev-parse", "agent/claude/topic")
-        prs = {"agent/claude/topic": [{"number": 4, "headRefOid": head, "mergedAt": ago(24 * 90)}]}
-        with (
-            unittest.mock.patch.object(WT, "ROOT", self.main),
-            unittest.mock.patch.object(WT, "merged_by_branch", lambda *a, **kw: prs),
-        ):
-            return WT.sweep(report=report)
 
     def kept(self, words: str) -> None:
         super().kept(words)
@@ -160,7 +157,7 @@ class MoveCase(HoldBase):
         self.prune_and_gc()
         self.put_back(spot, self.tree)
         self.intact(self.tree, lost)
-        self.assertRegex(self.sweep(), "^kept topic: changes: .*it changed in the last 24 hours")
+        self.assertRegex(self.sweep(), "^waiting topic: changes: .*it changed in the last 24 hours")
 
     def test_a_sweep_that_stops_before_git_has_the_new_place_loses_nothing(self) -> None:
         lost = self.loose_work()
@@ -199,19 +196,23 @@ class MoveCase(HoldBase):
             self.assertEqual(self.sweep(), f"held worktree {self.tree}: git knows its new place again")
         self.assertEqual(told, [(self.gitdir, self.held()[0] / "tree")] * 2)
 
-    def test_a_sweep_that_ends_just_before_the_hourly_one_starts_loses_nothing_to_it(self) -> None:
+    def test_a_sweep_that_ends_just_before_another_gets_the_gate_loses_nothing_to_it(self) -> None:
         lost, real = self.loose_work(), LOCKS.gate
         self.lock("claude agent x (pid 999999)")
+        self.age()
 
         @contextlib.contextmanager
-        def late(main: Path):
+        def late(main: Path, dry: bool = False):
             with unittest.mock.patch.object(LOCKS, "gate", real):
+                time.sleep(1.1)  # why: the hold folder has the second in its name, and both sweeps would take one
                 self.moved()
                 with real(main):
                     yield
 
         with unittest.mock.patch.object(LOCKS, "gate", late):
-            self.assertEqual(self.hourly([]), [])
+            self.assertRegex(
+                self.sweep(), "^kept topic: git rev-parse --absolute-git-dir did not finish: .Errno 2. No such file"
+            )
         self.prune_and_gc()
         self.intact(self.held()[0] / "tree", lost)
         self.assertIn("agent/claude/topic", git(self.main, "branch", "--list", "agent/claude/topic"))
@@ -260,14 +261,16 @@ class MoveCase(HoldBase):
         git(self.main, "worktree", "unlock", str(tree))
         git(self.main, "worktree", "lock", "--reason", "claude agent x (pid 999999)", str(tree))
         self.age(24 * 90, self.hold, self.gitdir)
-        before, later = snapshot(self.hold, self.gitdir), datetime.now(timezone.utc) + timedelta(days=90)
+        before, later = snapshot(self.hold, self.gitdir), datetime.now(UTC) + timedelta(days=90)
         report: list[dict] = []
-        self.assertEqual(self.hourly(report), [])
-        listed = [t.path for t in WT.worktrees(self.main)]  # why: orient and make inflight read this list
+        self.assertEqual(TIDY.sweep(self.main, report=report), ["worktree sweep: nothing merged to remove"])
+        listed = [t.path for t in worktree_list.worktrees(self.main)]  # why: orient and make inflight read this list
         self.assertEqual(listed, [str(self.main)])
         self.assertEqual(report, [])  # why: owner_notify raises an alarm for a kept tree that is in it
         age_prune.prune(self.main, self.hold.parent, later.timestamp(), False)
-        self.assertTrue(housekeeping.prune_branches(self.main, False)[0])
+        ok, said = housekeeping.prune_branches(self.main, False)
+        self.assertTrue(ok)
+        self.assertRegex(said[-1], "deleted 0, refused 0")  # why: the held tree has its branch checked out
         self.assertEqual(self.sweep(), "worktree sweep: nothing merged to remove")
         self.assertEqual(snapshot(self.hold, self.gitdir), before)
         self.assertIn("agent/claude/topic", git(self.main, "branch", "--list", "agent/claude/topic"))
@@ -354,9 +357,6 @@ class KeepCase(HoldBase):
         self.dirty()
         (self.tree / "notes/gone.txt").unlink()
         self.kept("it changed in the last 24 hours")
-
-    def refuse(self) -> bytes:
-        raise PermissionError(errno.EACCES, "no")
 
     def test_only_a_merged_pr_starts_a_move_and_wt_rm_never_does(self) -> None:
         self.dirty()
@@ -470,7 +470,7 @@ class FailedMoveCase(HoldBase):
         self.assertRegex(self.sweep(), "^moved topic whole to ")
 
     def test_a_hold_folder_of_that_name_keeps_the_tree(self) -> None:
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         spots = [self.hold / f"topic-{now + timedelta(seconds=n):%Y%m%d-%H%M%S}" for n in range(300)]
         for spot in spots:
             spot.mkdir(parents=True)
@@ -514,8 +514,6 @@ class FailedMoveCase(HoldBase):
         self.lock(f"held by the sweep: was {self.tree}")
         with LOCKS.gate(self.main):
             self.kept("could not be moved .*another sweep runs")
-            (line,) = self.hourly([])
-        self.assertRegex(line, "^worktree sweep skipped: another sweep runs")
         self.assertRegex(self.sweep(), "^moved topic whole to ")
 
     def test_the_session_start_hook_shows_a_moved_and_a_partly_removed_tree(self) -> None:
@@ -657,7 +655,7 @@ class CronCase(HoldBase):
         (self.main.parent / "bin/gh").unlink()
         if shutil.which("gh"):
             self.skipTest("gh is on cron's PATH here")
-        self.assertTrue(re.match("kept topic: gh ", self.sweep()))
+        self.assertTrue(re.match("waiting topic: gh ", self.sweep()))
 
 
 if __name__ == "__main__":

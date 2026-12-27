@@ -1,11 +1,9 @@
 from __future__ import annotations
 
-import json
 import shutil
-import subprocess
 import unittest
 
-from test_workflows import FLOWS, HARNESS
+from test_workflows import LaneCase
 
 OLD = "a" * 40
 NEW = "b" * 40
@@ -21,17 +19,7 @@ def pr(head: str, number: int = 7) -> dict:
 
 
 @unittest.skipUnless(shutil.which("node"), "node is not installed")
-class ApplyLane(unittest.TestCase):
-    def run_lane(self, answers: dict, lane: dict) -> dict:
-        done = subprocess.run(
-            ["node", "-e", HARNESS, str(FLOWS / "lane.js"), json.dumps(answers), json.dumps({"lanes": [lane]})],
-            capture_output=True,
-            text=True,
-            timeout=60,
-        )
-        self.assertEqual(0, done.returncode, done.stderr)
-        return json.loads(done.stdout)
-
+class ApplyLane(LaneCase):
     def labels(self, out: dict) -> list[str]:
         return [c["label"].split(" ")[0] for c in out["calls"]]
 

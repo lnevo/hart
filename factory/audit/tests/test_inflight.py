@@ -1,4 +1,4 @@
-"""factory/agent/inflight.py and what carries its list, rule R54 (wiki/projects/process-reset.md, lane P-L41)."""
+"""factory/agent/inflight.py and what carries its list, rule R6 (wiki/projects/process-reset.md, lane P-L41)."""
 
 from __future__ import annotations
 
