@@ -7,28 +7,28 @@ const MIN = 60000;
 const now = new Date(2026, 11, 19, 13, 0, 0).getTime();
 const iso = ms => new Date(ms).toISOString();
 const lane = (id, minsPast) => ({ id, status: "running", eta_at: iso(now - minsPast * MIN) });
-const work = (grace, lanes) => ({ ok: true, data: { eta_grace: grace == null ? undefined : { minutes: grace }, projects: [{ id: "p", title: "Proj", status: "running", lanes }] } });
+const work = lanes => ({ ok: true, data: { projects: [{ id: "p", title: "Proj", status: "running", lanes }] } });
 const none = { ok: true, data: { decisions: [] } };
 const calm = { ok: true, data: { now: { ts: iso(now), wan_ok: true, jmri_up: true, status: { inet: "good", pi: "good" } }, alerts: [] } };
 const ids = rows => rows.map(r => r.id).sort();
 
-// Grace: 10 minutes, whatever an older feed holds.
-assert.strictEqual(A.graceMinutes(work(25, [])), 10);
+// Grace: 10 minutes.
+assert.strictEqual(A.graceMinutes(work([])), 10);
 assert.strictEqual(A.graceNote(10), "Overdue = more than 10 min past ETA");
 
 // Overdue: a lane 1 minute late raises nothing; past the grace it does.
-assert.deepStrictEqual(ids(A.alertRows(work(25, [lane("a", 1), lane("b", 10), lane("c", 11)]), none, calm, now)), ["late-p-c"]);
-const late = A.alertRows(work(null, [lane("c", 11)]), none, calm, now);
+assert.deepStrictEqual(ids(A.alertRows(work([lane("a", 1), lane("b", 10), lane("c", 11)]), none, calm, now)), ["late-p-c"]);
+const late = A.alertRows(work([lane("c", 11)]), none, calm, now);
 assert.strictEqual(late.length, 1);
 assert.strictEqual(late[0].type, "late");
 assert.strictEqual(late[0].severity, "alert");
 assert.strictEqual(late[0].raised, now - 11 * MIN + 10 * MIN);
 // A done lane, or a project that is not running, is never overdue.
-assert.deepStrictEqual(A.alertRows(work(10, [{ id: "d", status: "merged", eta_at: iso(now - 90 * MIN) }]), none, calm, now), []);
+assert.deepStrictEqual(A.alertRows(work([{ id: "d", status: "merged", eta_at: iso(now - 90 * MIN) }]), none, calm, now), []);
 
 // Decisions: every waiting one is an alert, linked to the Headquarters list.
 const sum = { ok: true, data: { decisions: [{ id: "D1", title: "Pick a color", at: iso(now - 30 * MIN) }, { title: "No id", at: iso(now - 5 * MIN) }, { id: "bad", title: "x", at: "nope" }] } };
-const dec = A.alertRows(work(10, []), sum, calm, now);
+const dec = A.alertRows(work([]), sum, calm, now);
 assert.deepStrictEqual(dec.map(r => r.type), ["decision", "decision"]);
 assert.ok(dec.every(r => r.href.indexOf("/admin/#decisions") === 0 && r.severity === "alert"));
 assert.strictEqual(dec[0].href, "/admin/#decisions");
@@ -40,11 +40,11 @@ const bad = { ok: true, data: { now: { ts: iso(now), wan_ok: false, jmri_up: fal
   { t: t0, level: "WARN", text: "1 Orbi satellite backhaul(s) degraded" },
   { t: t0, level: "CRIT", text: "Router reboot" },
   { t: "2026-12-19T12:40", level: "ERROR", text: "An older batch" }] } };
-const net = A.alertRows(work(10, []), none, bad, now);
+const net = A.alertRows(work([]), none, bad, now);
 assert.ok(net.every(r => r.type === "network" && r.severity === "alert"));
 assert.deepStrictEqual(ids(net), ["net-jmri", "net-line-orbi-sat3-unreachable-100-ping-loss", "net-line-router-reboot", "net-link-pi", "net-wan"]);
 // Healthy network and a WARN that is not a fault: nothing. A batch over 30 minutes old: nothing.
-assert.deepStrictEqual(A.alertRows(work(10, []), none, calm, now), []);
+assert.deepStrictEqual(A.alertRows(work([]), none, calm, now), []);
 const warn = { ok: true, data: { now: calm.data.now, alerts: [{ t: t0, level: "WARN", text: "satellite backhaul degraded" }] } };
 assert.deepStrictEqual(A.networkRows(warn, now, ""), []);
 const old = { ok: true, data: { now: calm.data.now, alerts: [{ t: "2026-12-19T11:00", level: "CRIT", text: "Old" }] } };
@@ -64,7 +64,7 @@ A.networkRows(calm, now, "");
 assert.strictEqual(A.networkRows(stDown(now), now, "")[0].raised, now);
 // A standing outage sits below a newer decision.
 const dnew = { ok: true, data: { decisions: [{ id: "d", at: iso(now - 10 * MIN), title: "Pick" }] } };
-const mix = A.order(A.alertRows(work(10, []), dnew, stDown(now - 120 * MIN), now));
+const mix = A.order(A.alertRows(work([]), dnew, stDown(now - 120 * MIN), now));
 assert.deepStrictEqual(mix.map(r => r.type), ["decision", "network"]);
 
 // A feed that failed to read raises nothing; the page shows it stale.
