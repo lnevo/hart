@@ -5,7 +5,6 @@ step 6)."""
 from __future__ import annotations
 
 import contextlib
-import importlib.util
 import io
 import subprocess
 import sys
@@ -14,16 +13,15 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from repo_template import load_module
+
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
-spec = importlib.util.spec_from_file_location("check_data_readers", ROOT / "factory/audit/check_data_readers.py")
-CDR = importlib.util.module_from_spec(spec)
-sys.modules["check_data_readers"] = CDR
-spec.loader.exec_module(CDR)
+CDR = load_module("check_data_readers", ROOT / "factory/audit/check_data_readers.py")
 
 NAMES = {"switches.csv", "masts.csv", "wiring.csv", "block_lengths.csv"}
 

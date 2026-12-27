@@ -45,7 +45,6 @@ LAN_ADDRESS = re.compile(
     r"|169\.254(?:\.\d{1,3}){2}|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])(?:\.\d{1,3}){2})(?![\d.]*\d)"
 )
 EMAIL = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
-BLOCK_LINE = re.compile(r"make answer ID=(D\d{4}-[0-9a-f]{4}) PICK=([A-Fa-f])\b")
 # why: a page bullet may end "Options: recommended | other"; without that the owner answers in words (NOTE)
 PAGE_OPTIONS = re.compile(r"\s*\bOptions?:\s*(?P<options>[^|]+(?:\|[^|]+)+)$", re.I)
 PAGE_DEFAULT = ["Answer it now (the owner's words go in NOTE)", "Not now: leave it on the page"]
@@ -285,13 +284,6 @@ def block(did: str, project: str, lane: str, letter: str, option: str) -> str:
     # why: work/index.html builds the same two lines in answerBlock; test_decisions holds the format
     where = " ".join(x for x in (project, lane) if x)
     return f"Owner decision {did} ({where}): {letter}. {option}\nmake answer ID={did} PICK={letter}"
-
-
-def parse_block(text: str) -> tuple[str, str]:
-    m = BLOCK_LINE.search(text)
-    if not m:
-        raise DecisionError("no `make answer ID=D....-.... PICK=<letter>` line in the block")
-    return m.group(1), m.group(2).upper()
 
 
 def asks(evs: Iterable[dict[str, Any]]) -> tuple[dict[str, dict[str, Any]], set[str]]:
@@ -675,14 +667,11 @@ def main(argv: list[str] | None = None) -> int:
     # why: make ask runs decisions_ask.py, which holds the card fields (WHY, CONTEXT, LINKS, MOCKUP ...)
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
-    r = sub.add_parser("answer", help="record the owner's pick from an answer block; no ID or block: list the answers")
+    r = sub.add_parser("answer", help="record the owner's pick; no ID: list the answers")
     r.add_argument("--id", default="")
     r.add_argument("--pick", default="")
     r.add_argument("--note", default="", help="the owner's own words, if any; kept in the local file only")
-    r.add_argument("--block", default="", help="the pasted answer block, instead of --id and --pick")
-    sub.add_parser("pull", help="fetch the GM page answers from the signed feed and record each, as answer does")
     sub.add_parser("waiting", help="turn the pages' waiting items into asks, then list the decisions with no answer")
-    sub.add_parser("answers", help="list the answers of the last days, as orient --short does")
     f = sub.add_parser("find", help="search every recorded decision and the standing rulings")
     f.add_argument("--word", default="")
     s = sub.add_parser("status", help="one line for a decision: waiting, answered <pick>, recorded in chat or none")
@@ -691,31 +680,20 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.cmd in RUNNERS:
             RUNNERS[args.cmd](args)
-        elif args.cmd == "answer" and not (args.block or args.id.strip()):
+        elif args.cmd == "answer" and not args.id.strip():
             # why: make answer passes ID, PICK and NOTE as given; with no ID a pick or note would otherwise be lost
             if args.pick.strip() or args.note.strip():
                 raise DecisionError("ID= is missing; nothing recorded")
             print("\n".join(answer_lines(branch=current_branch())) or f"no answers in the last {ANSWER_DAYS} days")
         elif args.cmd == "answer":
-            did, pick = parse_block(args.block) if args.block else (args.id.strip(), args.pick)
-            rec = answer(Pick(did, pick, args.note))
+            rec = answer(Pick(args.id.strip(), args.pick, args.note))
             print(f"Recorded in {answers_file()}:")
             print(block(rec["id"], rec["project"], rec["lane"], rec["pick"], rec["option"]))
             print(tell_line(rec))
-        elif args.cmd == "pull":
-            import decisions_feed  # why: the feed module imports this one, so it loads here, when the command runs
-
-            done = decisions_feed.pull()
-            print(
-                "\n".join(block(r["id"], r["project"], r["lane"], r["pick"], r["option"]) for r in done)
-                or "nothing new"
-            )
-        elif args.cmd == "waiting":
+        else:
             when = events.now()
             sync_pages(now=when)
             print("\n".join(question_lines(recent_questions(when), ORIENT_HEAD)) or "no questions waiting")
-        else:
-            print("\n".join(answer_lines(branch=current_branch())) or f"no answers in the last {ANSWER_DAYS} days")
     except DecisionError as err:
         print(f"decisions: {err}", file=sys.stderr)
         return 2

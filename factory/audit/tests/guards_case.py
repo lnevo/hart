@@ -5,14 +5,16 @@ Each test file names the hooks it tests itself. Not a test file: it holds no tes
 from __future__ import annotations
 
 import contextlib
-import importlib.util
 import json
 import os
 import shutil
 import subprocess
 import sys
 import tempfile
+import unittest
 from pathlib import Path
+
+from repo_template import load_module
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -44,12 +46,15 @@ os.environ["HART_BLOCK_LOG"] = BLOCK_LOG
 
 
 def load(path: Path, name: str):
-    spec = importlib.util.spec_from_file_location(name, path)
-    module = importlib.util.module_from_spec(spec)
-    # why: @dataclass looks the module up in sys.modules when annotations are strings (from __future__ import annotations)
-    sys.modules[name] = module
-    spec.loader.exec_module(module)
-    return module
+    return load_module(name, path)
+
+
+def git_repo(test: unittest.TestCase, branch: str = "main") -> str:
+    tmp = tempfile.TemporaryDirectory()
+    test.addCleanup(tmp.cleanup)
+    repo = os.path.realpath(tmp.name)
+    subprocess.run(["git", "init", "-q", "-b", branch, repo], check=True)
+    return repo
 
 
 def run(hook: Path, command: str, cwd: str, agent: str = "", agent_id: str = ""):

@@ -205,11 +205,6 @@ def imported_roots(tree: ast.AST) -> set[str]:
     return out
 
 
-def is_jython(src: str, tree: ast.AST | None) -> bool:
-    """A Python 2 script (`tree` None) is Jython; a Python 3 one is when it imports a JYTHON_ROOTS package."""
-    return tree is None or bool(imported_roots(tree) & JYTHON_ROOTS)
-
-
 def named(path: str, names: set[str]) -> tuple[dict[str, int], bool]:
     """named_in of the script at `path` (from the repo root)."""
     return named_in((REPO / path).read_text(encoding="utf-8", errors="replace"), names)
@@ -235,7 +230,7 @@ def named_in(src: str, names: set[str]) -> tuple[dict[str, int], bool]:
 
 
 def tree_names(tree: ast.AST, names: set[str]) -> tuple[dict[str, int], bool]:
-    # why: one walk collects the names and the imports; is_jython's own walk took a third of the guard's time
+    # why: one walk collects the names and the imports; a second walk took a third of the guard's time
     found: dict[str, int] = {}
     jython = False
     for node in ast.walk(tree):

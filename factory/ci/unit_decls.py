@@ -33,8 +33,7 @@ REPO_FILES = (
     ".vscode/**/*",
 )
 CODE = (*TOOLS, *LAYOUT, "ops/lib/**/*", *REPO_FILES)  # what a unit job reads unless it says more
-SITE = ("www/**/*", "ops/**/*", "docs/**/*", "wiki/**/*", "media/**/*", "archive/**/*", "external/**/*")
-# why: the unit kinds' traced reads and their groups, rows in unit_reads.csv (check_hand_tables): "@NAME" is a group
+# why: the unit kinds' traced reads and their groups, rows in unit_reads.csv (no check holds a table to a CSV): "@NAME" is a group
 READS: dict[str, tuple[str, ...]] = {"CODE": CODE, "LAYOUT": LAYOUT, "REPO_FILES": REPO_FILES}
 for _row in csv.DictReader(Path(__file__).with_name("unit_reads.csv").read_text(encoding="utf-8").splitlines()):
     _p = _row["pattern"]
@@ -263,7 +262,7 @@ EXTRA: dict[str, tuple[str, ...]] = {
     # the committed track-length page it compares
     "unit-jmri test_export_track_lengths": ("docs/jmri/TRACK_LENGTHS.md",),
 }
-# why: rows of EXTRA kept in a CSV, a table in code may not grow (check_hand_tables): job, pattern
+# why: rows of EXTRA kept in a CSV, as the owner asks of a table kept by hand (no check holds it): job, pattern
 for _row in csv.DictReader((Path(__file__).with_name("unit_extra.csv")).read_text(encoding="utf-8").splitlines()):
     EXTRA[_row["job"]] = (*EXTRA.get(_row["job"], ()), _row["pattern"])
 # "kind test" of EXTRA -> the -k filter factory/ci/docs_unit_tests.py runs it with: the one class that reads docs

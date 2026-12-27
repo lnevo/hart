@@ -25,7 +25,7 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/audit/tests")
 
-from guards_case import GIT_ONLY_PATH, ROOT, load, mock_env, run  # noqa: E402
+from guards_case import GIT_ONLY_PATH, ROOT, git_repo, load, mock_env, run  # noqa: E402
 
 MAIN_GUARD = ROOT / ".claude/hooks/main_guard.py"
 
@@ -51,14 +51,6 @@ def in_process(command: str, cwd: str) -> tuple[int, str]:
     finally:
         sys.stdin = saved
     return code, out.getvalue()
-
-
-def git_repo(test: unittest.TestCase) -> str:
-    tmp = tempfile.TemporaryDirectory()
-    test.addCleanup(tmp.cleanup)
-    repo = os.path.realpath(tmp.name)
-    subprocess.run(["git", "init", "-q", "-b", "main", repo], check=True)
-    return repo
 
 
 class MainGuard(unittest.TestCase):

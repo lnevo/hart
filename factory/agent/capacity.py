@@ -14,7 +14,7 @@ import sys
 import threading
 import time
 from contextlib import contextmanager
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from pathlib import Path
 from typing import ClassVar, Literal, NamedTuple, TextIO
 from collections.abc import Callable, Iterator
@@ -600,22 +600,10 @@ def worktrees_line(live: int | None) -> str:
     return "worktrees: not read" if live is None else f"worktrees: {live} live besides the main checkout (unscored)"
 
 
-def print_slots(opts: argparse.Namespace, out: TextIO) -> int:
-    live = worktrees_live()
-    if opts.json:
-        snap = snapshot()
-        data = asdict(snap) | {
-            "headroom": round(snap.headroom, 2),
-            "free_light": snap.free_light,
-            "free_edit": snap.free_edit,
-            "free_heavy": snap.free_heavy,
-            "worktrees_live": live,
-        }
-        print(json.dumps(data), file=out)
-    else:
-        import pool_lines
+def print_slots(out: TextIO) -> int:
+    import pool_lines
 
-        print(*pool_lines.lines(snapshot, remote_snapshot), worktrees_line(live), sep="\n", file=out)
+    print(*pool_lines.lines(snapshot, remote_snapshot), worktrees_line(worktrees_live()), sep="\n", file=out)
     return EXIT_GO
 
 
@@ -624,7 +612,6 @@ def main(argv: list[str] | None = None, out: TextIO = sys.stdout) -> int:
     if args[:1] == ["heavy"]:
         return main_heavy(args[1:])
     parser = argparse.ArgumentParser(description="Free agent and heavy-job slots now.", epilog=USAGE)
-    parser.add_argument("--json", action="store_true")
     parser.add_argument("--can", choices=("light", "edit", "heavy"))
     parser.add_argument("--wait", action="store_true", help="with --can: check every 30 s until it fits")
     parser.add_argument("--timeout", type=duration, help="with --wait: give up after this long (default 30m)")
@@ -638,7 +625,7 @@ def main(argv: list[str] | None = None, out: TextIO = sys.stdout) -> int:
         parser.error("--wait and --timeout need --can")
     if opts.timeout is not None and not opts.wait:
         parser.error("--timeout needs --wait")
-    return main_can(opts, out) if opts.can else print_slots(opts, out)
+    return main_can(opts, out) if opts.can else print_slots(out)
 
 
 if __name__ == "__main__":

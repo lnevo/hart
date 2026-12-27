@@ -47,6 +47,28 @@ def probe_root(tmp: str) -> Path:
     return Path(tmp)
 
 
+def check_sh_unit(test: unittest.TestCase, root: Path, pattern: str, env: dict[str, str] | None = None) -> None:
+    text = (ROOT / "factory/check.sh").read_text()
+    start = text.index("UNIT_UNSET=()")
+    block = text[start : text.index("\n}\n", text.index("\nunit() {", start)) + 3]
+    script = (
+        f'later() {{ shift; "$@"; }}\n{block}unit probe "{sys.executable}" -m unittest discover -s tests -p {pattern}\n'
+    )
+    (root / "factory/ci").mkdir(parents=True, exist_ok=True)
+    for name in ("unit_env.py", "unit_env.sh"):
+        (root / "factory/ci" / name).write_text((ROOT / "factory/ci" / name).read_text())
+    done = subprocess.run(
+        ["bash", "-c", script],
+        cwd=root,
+        # why: the block reads check.sh's PY, set above it; make exports one, a bare run (make remote) does not
+        env={**os.environ, **(env or {}), "PY": sys.executable},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    test.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+
+
 class UnitEnv(unittest.TestCase):
     def test_github_event_variables_are_cleared(self) -> None:
         for name in (
@@ -93,25 +115,8 @@ class Launchers(unittest.TestCase):
             self.assertNotEqual(done.returncode, 0)
 
     def test_check_sh_unit_jobs_run_without_them(self) -> None:
-        text = (ROOT / "factory/check.sh").read_text()
-        start = text.index("UNIT_UNSET=()")
-        block = text[start : text.index("\n}\n", text.index("\nunit() {", start)) + 3]
-        script = f'later() {{ shift; "$@"; }}\n{block}unit probe "{sys.executable}" -m unittest discover -s tests -p test_probe.py\n'
         with tempfile.TemporaryDirectory() as tmp:
-            here = probe_root(tmp)
-            (here / "factory/ci").mkdir(parents=True)
-            (here / "factory/ci/unit_env.py").write_text((ROOT / "factory/ci/unit_env.py").read_text())
-            (here / "factory/ci/unit_env.sh").write_text((ROOT / "factory/ci/unit_env.sh").read_text())
-            done = subprocess.run(
-                ["bash", "-c", script],
-                cwd=here,
-                # why: the block reads check.sh's PY, set above it; make exports one, a bare run (make remote) does not
-                env={**os.environ, **CI_VALUES, "HART_KEPT": "kept", "PY": sys.executable},
-                capture_output=True,
-                text=True,
-                check=False,
-            )
-        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+            check_sh_unit(self, probe_root(tmp), "test_probe.py", {**CI_VALUES, "HART_KEPT": "kept"})
 
     def test_every_check_sh_unittest_goes_through_unit(self) -> None:
         lines = [ln.strip() for ln in (ROOT / "factory/check.sh").read_text().splitlines() if "-m unittest" in ln]
@@ -200,24 +205,9 @@ class EventLogOff(unittest.TestCase):
                 self.check(given, lambda: self.assertEqual(RT.run_here(["tests"], root=self.root), 0))
 
     def test_check_sh_unit_jobs(self) -> None:
-        text = (ROOT / "factory/check.sh").read_text()
-        start = text.index("UNIT_UNSET=()")
-        block = text[start : text.index("\n}\n", text.index("\nunit() {", start)) + 3]
-        script = f'later() {{ shift; "$@"; }}\n{block}unit probe "{sys.executable}" -m unittest discover -s tests -p test_logger.py\n'
-        (self.root / "factory/ci").mkdir(parents=True)
-        (self.root / "factory/ci/unit_env.py").write_text((ROOT / "factory/ci/unit_env.py").read_text())
-        (self.root / "factory/ci/unit_env.sh").write_text((ROOT / "factory/ci/unit_env.sh").read_text())
-
-        def run() -> None:
-            env = {**os.environ, "PY": sys.executable}
-            done = subprocess.run(
-                ["bash", "-c", script], cwd=self.root, env=env, capture_output=True, text=True, check=False
-            )
-            self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
-
         for given in (None, "", str(self.mine)):
             with self.subTest(given=given):
-                self.check(given, run)
+                self.check(given, lambda: check_sh_unit(self, self.root, "test_logger.py"))
 
     def test_check_sh_stops_when_defaults_fail(self) -> None:
         text = (ROOT / "factory/check.sh").read_text()
@@ -310,22 +300,7 @@ class StepTimingsOff(unittest.TestCase):
         self.check(lambda: self.assertEqual(RT.run_here(["tests"], root=self.root), 0))
 
     def test_check_sh_unit_jobs(self) -> None:
-        text = (ROOT / "factory/check.sh").read_text()
-        start = text.index("UNIT_UNSET=()")
-        block = text[start : text.index("\n}\n", text.index("\nunit() {", start)) + 3]
-        script = f'later() {{ shift; "$@"; }}\n{block}unit probe "{sys.executable}" -m unittest discover -s tests -p test_step_logger.py\n'
-        (self.root / "factory/ci").mkdir(parents=True)
-        for name in ("unit_env.py", "unit_env.sh"):
-            (self.root / "factory/ci" / name).write_text((ROOT / "factory/ci" / name).read_text())
-
-        def run() -> None:
-            env = {**os.environ, "PY": sys.executable}
-            done = subprocess.run(
-                ["bash", "-c", script], cwd=self.root, env=env, capture_output=True, text=True, check=False
-            )
-            self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
-
-        self.check(run)
+        self.check(lambda: check_sh_unit(self, self.root, "test_step_logger.py"))
 
     def test_docs_checks_unit_tests(self) -> None:
         text = (ROOT / "factory/ci/docs_checks.sh").read_text()

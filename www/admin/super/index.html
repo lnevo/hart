@@ -624,7 +624,8 @@ function hartActiveRow(project, now, built) {
   return row;
 }
 
-function hartNextRow(project, now, built) {
+// Open lanes only, unless the State picker asks for the merged ones.
+function hartNextRow(project, now, built, state) {
   const row = hartEl("div", null, { class: "row" });
   const span = document.createElement("span");
   span.append(hartEl("a", hartField(project, "title"), { href: "#projects" }));
@@ -641,6 +642,7 @@ function hartNextRow(project, now, built) {
       bits.push("Missing lane");
       return;
     }
+    if (state !== "merged" && window.HartFilters.stateOf(hartState(lane)) === "merged") return;
     const piece = [hartField(lane, "id"), hartState(lane) || (lane.status == null ? "Missing status" : ""), hartWho(lane), hartLaneWords(lane)];
     const t = hartLaneInstant(lane.eta_at, now);
     if (t != null) piece.push(hartEtaLabel(t, now));
@@ -677,7 +679,7 @@ function hartPaintNext() {
   hartNextFilter.count(keep.length, st.running.length, "projects");
   next.replaceChildren();
   if (!keep.length) next.append(hartEl("p", "No project matches these filters."));
-  keep.forEach(project => next.append(hartNextRow(project, st.now, st.built)));
+  keep.forEach(project => next.append(hartNextRow(project, st.now, st.built, hartNextFilter.choice().state)));
 }
 
 function hartPaintUpNext() {

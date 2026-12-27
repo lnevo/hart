@@ -176,7 +176,7 @@ class InUseCase(HoldBase):
 
     def test_a_live_sessions_lock(self) -> None:
         self.lock(f"claude agent x (pid {os.getpid()})")
-        self.each("locked .claude agent x")
+        self.each("locked .claude agent x .pid ")
 
     def test_a_live_session_behind_the_lane_lock(self) -> None:
         self.lock(f"hart: lane branch agent/claude/topic; was: claude agent x (pid {os.getpid()})")
