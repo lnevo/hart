@@ -84,11 +84,20 @@ class AgentsPageCounts(unittest.TestCase):
         self.assertNotIn("{{", page)
         agents = len(list((ROOT / ".claude/agents").glob("*.md")))
         skills = len(list((ROOT / ".claude/skills").glob("*/SKILL.md"))) + 1
+        workflows = len(list((ROOT / ".claude/workflows").glob("*.js")))
+        settings = (ROOT / ".claude/settings.json").read_text(encoding="utf-8")
+        hooks = set(re.findall(r"run_hook\.sh\\\" (\w+)\.py", settings))
+        (guards,) = re.findall(r"^GUARDS=\((.*)\)$", (ROOT / "factory/ci/guards.sh").read_text(encoding="utf-8"), re.M)
+        owner, safety = (sum(r["kind"] == kind for r in rows) for kind in ("owner", "safety"))
         for text in (
             f"<b>{agents}</b><span>named agents</span>",
             f"<b>{skills}</b><span>skills, with /done</span>",
+            f"<b>{workflows}</b><span>saved workflow{'s' * (workflows != 1)}</span>",
+            f"<b>{len(hooks)}</b><span>hooks</span>",
             f"<b>{len(steps)}</b><span>checks</span>",
+            f"The {len(guards.split())} fast ones, called guards",
             f"<b>{len(rows)}</b><span>rulings</span>",
+            f"{owner} are the owner's rulings and {safety} are safety rules",
             f"Code enforces {len(rows) - judged} of them",
             f"Agents keep the other {judged} by",
         ):

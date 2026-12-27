@@ -466,7 +466,18 @@ class PublicPageSources(unittest.TestCase):
         # why: site/behind/jmri-additions.html needs no row: site/X may differ when the diff touches www/X
         contract = S.default_contract()
         agents = contract.kind_of("site/behind/agents.html")
-        self.assertEqual((agents.name, agents.source), ("source", ("www/behind/agents.html", "wiki/rulings.toml")))
+        counted = {
+            "wiki/rulings.toml",
+            ".claude/agents/*.md",
+            ".claude/skills/*/SKILL.md",
+            ".claude/commands/done.md",
+            ".claude/workflows/*.js",
+            ".claude/settings.json",
+            "factory/pipeline/checks.toml",
+            "factory/ci/guards.sh",
+        }
+        self.assertEqual((agents.name, agents.source), ("counts", ("www/behind/agents.html",)))
+        self.assertEqual(set(agents.counted), counted)
         self.assertEqual(contract.kind_of("site/behind/jmri-additions.html").name, "bytes")
         index = contract.kind_of("site/search-index.json")
         index_source = {
@@ -474,10 +485,9 @@ class PublicPageSources(unittest.TestCase):
             "www/data/gallery.json",
             "www/data/chartiers-lineage.json",
             "www/data/plants-lineage.json",
-            "wiki/rulings.toml",
             "jmri/layouts/hart/output/tables.xml",
         }
-        self.assertEqual(set(index.source), index_source)
+        self.assertEqual((index.name, set(index.source), set(index.counted)), ("counts", index_source, counted))
         self.assertEqual(contract.kind_of("site/behind/other.html").name, "bytes")
 
     def test_the_gallery_outputs_may_differ_only_with_gallery_json(self) -> None:
