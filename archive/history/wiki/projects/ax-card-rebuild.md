@@ -1,6 +1,6 @@
 # AX card rebuild (2026-12-21)
 
-Status: replaced by rerail W8 (2026-12-26): the AX card is retired and this build does not start ([rerail](rerail.md)).
+Status: replaced by rerail W8 (2026-12-26): the AX card is retired and this build does not start ([rerail](../../../../wiki/projects/rerail.md)).
 
 Goal: The Agent experience (AX) card measures what a session lives through: context, waits, blocks, hand-offs and tool choice. Overall holds no agent measure; it is the other cards plus the factory areas no card covers.
 
@@ -36,7 +36,7 @@ All in `factory/agent/report_cards_v2.toml`.
 
 "Exists" means logged today but without a reader or a table. "Missing" means nothing logs it yet.
 
-Lane W5a of [`rerail.md`](rerail.md) removed `ctx_measure.py`, and the usage record and week spend of `session_watch.py`. The rows below that name them have no reader now; the transcripts still hold the data.
+Lane W5a of [`rerail.md`](../../../../wiki/projects/rerail.md) removed `ctx_measure.py`, and the usage record and week spend of `session_watch.py`. The rows below that name them have no reader now; the transcripts still hold the data.
 
 | Area | Measure | Data source | Status |
 |---|---|---|---|
@@ -61,7 +61,7 @@ Lane W5a of [`rerail.md`](rerail.md) removed `ctx_measure.py`, and the usage rec
 | Claude features | Clears done by the session itself | `~/.cache/hart/clear/<pid>.json` | Data exists; no self-clear tool yet (decision 3) |
 | Claude features | Heavy jobs off the Mac, API job success | `launch-log.tsv`, `api-jobs/` | Exists, unscored. Cloud sessions have no local log |
 | Work done once | CI runs per PR branch | `gh run list` | Data exists; no script (1.97 at baseline, by hand) |
-| Work done once | Minutes from `make ready` start to merge, per lane | ready, land, merge events | Exists, no reader. Replaces the duplicate CI median |
+| Work done once | Minutes from `make ready` start to merge, per lane | ready and merge events, GitHub | Exists, no reader. Replaces the duplicate CI median |
 | Guards and rules | Guard blocks per 100 launches, by rule | `friction.py` | Exists, unscored |
 | Guards and rules | Rule sentences ("never", "always", "must") with no R or D id | skills and `AGENTS.md` | Missing: new check, unscored while noisy |
 | Guards and rules | `rulings_judgment_share` | `measures.py` | Exists, unscored. 0.27 to 0.34 |
