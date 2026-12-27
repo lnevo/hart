@@ -50,12 +50,11 @@ function hartMergedToday(work) {
 }
 
 // The /admin/ pages' one reader of a lane's state: work.json's `state`, else the `status` older data has.
-const HART_STATE_WORDS = { remote: "running", review: "in review", ci: "in checks" };
 function hartState(lane) {
   if (!lane || typeof lane !== "object") return "";
   if (typeof lane.state === "string" && lane.state) return lane.state;
   const status = typeof lane.status === "string" ? lane.status : "";
-  return HART_STATE_WORDS[status] || status;
+  return { remote: "running", review: "in review", ci: "in checks" }[status] || status;
 }
 
 // And the one reader of an ETA. work.json writes a full time; a bare "HH:MM" is that time today, or the next day when it is long past.
