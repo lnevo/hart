@@ -132,6 +132,7 @@ class SuperEtas(unittest.TestCase):
         lanes = [
             {"id": "a", "status": "running", "eta": "09:00", "eta_at": TOMORROW},
             {"id": "b", "status": "running", "eta": "08:00", "eta_at": ""},
+            {"id": "gone", "status": "merged", "eta": "", "eta_at": ""},
         ]
         rows = [row("a", TOMORROW), {**row("b"), "eta": "08:00"}]
         stubs = """
@@ -169,13 +170,17 @@ let cells=[];const hqTable=(h,r)=>{cells=r;return el('table')},hqLanesTable=el('
             )
             + "hartPaintUpNext();hqPaintLanes();"
             + "console.log(JSON.stringify({up:all(boxes['upnext-rows']),next:all(hartNextRow(hartNextState.running[0],now,'')),"
-            + "active:all(hartActiveRow(hartNextState.running[0],now,'')),lanes:cells.map(c=>c[7])}))"
+            + "active:all(hartActiveRow(hartNextState.running[0],now,'')),"
+            + "odd:all(hartNextRow({id:'q',lanes:[null]},now,'')),none:all(hartNextRow({id:'r'},now,'')),lanes:cells.map(c=>c[7])}))"
         )
         self.assertIn("28 Dec 09:00 · running", got["up"])
         self.assertIn("no ETA · running", got["up"])
         self.assertNotIn("08:00", got["up"])
         self.assertIn("a · running · 28 Dec 09:00", got["next"])
         self.assertIn("Missing eta", got["next"])
+        self.assertIn("Missing lane", got["odd"])
+        self.assertIn("Missing lanes", got["none"])
+        self.assertNotIn("gone", got["next"])
         self.assertIn("28 Dec 09:00", got["active"])
         self.assertEqual(got["lanes"], ["28 Dec 09:00", "—"])
 

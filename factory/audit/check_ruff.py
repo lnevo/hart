@@ -3,9 +3,8 @@
 
     python3 factory/audit/check_ruff.py               every .py file ruff.toml does not exclude
     python3 factory/audit/check_ruff.py FILE...       those files
-    python3 factory/audit/check_ruff.py --fix FILE... ruff format, the safe fixes of FIX_RULES, ruff format, on them
 
-ruff.toml holds the rules, excludes and Jython ignores; the format check and --fix cover python_scope.cpython_files.
+ruff.toml holds the rules, excludes and Jython ignores; the format check covers python_scope.cpython_files.
 Ruff is pinned in requirements.txt: the check runs that version from the main checkout's .venv, else from PATH (CI
 installs the pin there), and fails when neither holds it, since another version may report other findings.
 
@@ -29,7 +28,6 @@ import hartlib.root  # noqa: E402
 from hartlib.core import paths  # noqa: E402
 
 hartlib.root.use("factory/audit")
-import noqa_hold  # noqa: E402
 import python_scope  # noqa: E402
 
 ROOT = paths.REPO_ROOT
@@ -38,9 +36,6 @@ REQUIREMENTS = "requirements.txt"
 PIN = re.compile(r"ruff==(\S+)")
 VERSION = re.compile(r"ruff (\S+)")
 TIMEOUT = 120  # a whole-repo run takes about a second
-FIX_RULES = ("B", "SIM", "UP", "PERF", "RUF", "PLW", "C4", "RET", "PIE", "F401")
-KEPT = ("B010", "SIM905")
-# why: run() adds these families for these folders only; a per-file ignore in ruff.toml would turn them off for --fix
 CLEARED = ("factory/ci", "factory/pipeline", "factory/status")
 CLEARED_RULES = ("B", "SIM", "UP", "PERF", "RUF", "PLW", "C4")
 UNFORMATTED = ": unformatted: File would be reformatted"
@@ -202,9 +197,9 @@ def check_once(ruff: Path, root: Path, argv: list[str]) -> tuple[int, str, list[
     return len(found), out, found
 
 
-def ruff_argv(root: Path, *args: str, config: Path | None = None) -> tuple[Path, list[str]]:
+def ruff_argv(root: Path, *args: str) -> tuple[Path, list[str]]:
     root = Path(os.path.realpath(root))
-    config = config or root / CONFIG
+    config = root / CONFIG
     if not config.is_file():
         raise RuffSetupError(f"no {config.name} in {config.parent}")
     ruff = find_ruff(pinned_version(root), candidates(root))
@@ -258,68 +253,9 @@ def format_files(root: Path, files: list[str]) -> list[str]:
     return listed.splitlines() if count else []
 
 
-def line_length(config: Path) -> int:
-    try:
-        return int(python_scope.load_toml(config).get("line-length", 88))
-    except (python_scope.ScopeError, ValueError) as err:
-        raise RuffSetupError(f"cannot read the line-length of {config}: {err}") from err
-
-
-def hold_noqa(root: Path, names: list[str], config: Path | None = None) -> None:
-    width = line_length(config or Path(os.path.realpath(root)) / CONFIG)
-    for name in names:
-        path = Path(os.path.realpath(root)) / name
-        text = path.read_text(encoding="utf-8")
-        held = noqa_hold.hold(text, width)
-        if held != text:
-            path.write_text(held, encoding="utf-8")
-
-
-def fix_passes() -> tuple[tuple[str, ...], ...]:
-    rules = ",".join(FIX_RULES)
-    fixes = ("--extend-select", rules, "--ignore", "RUF100", "--fixable", rules, "--unfixable", ",".join(KEPT))
-    return (
-        ("format", "-q"),
-        ("check", "--select", "ALL", "--fixable", "RUF100", "--fix", "--exit-zero", "-q"),
-        ("check", *fixes, "--fix", "--exit-zero", "-q"),
-        ("format", "-q"),
-    )
-
-
-def fixed_text(
-    root: Path, rel: str, text: str, config: Path | None = None, passes: tuple[tuple[str, ...], ...] | None = None
-) -> str:
-    out: str = noqa_hold.hold(text, line_length(config or Path(os.path.realpath(root)) / CONFIG))
-    for args in passes or fix_passes():
-        root, argv = ruff_argv(root, *args, "--stdin-filename", rel, "-", config=config)
-        done = call(root, argv, out)
-        if done.returncode != 0:
-            return text
-        out = done.stdout
-    return out
-
-
-def fix(
-    root: Path, files: list[str], config: Path | None = None, passes: tuple[tuple[str, ...], ...] | None = None
-) -> list[str]:
-    names = format_scope(root, files)
-    if not names:
-        return []
-    hold_noqa(root, names, config)
-    for args in passes or fix_passes():
-        root, argv = ruff_argv(root, *args, config=config)
-        done = call(root, [*argv, *names])
-        if done.returncode != 0:
-            raise RuffError(
-                f"ruff {args[0]} stopped with exit {done.returncode}:\n{(done.stdout + done.stderr).strip()}"
-            )
-    return names
-
-
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("files", nargs="*", help="files to check (default: the whole repo)")
-    ap.add_argument("--fix", action="store_true", help="apply the safe fixes and ruff format to FILE... and stop")
     ap.add_argument(
         "--pin",
         action="store_true",
@@ -335,12 +271,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"check_ruff: {err}", file=sys.stderr)
             return 2
         return 0
-    if args.fix and not args.files:
-        ap.error("--fix needs the files to fix")
     try:
-        if args.fix:
-            print(f"check_ruff: fixed and formatted {len(fix(ROOT, args.files))} CPython file(s)")
-            return 0
         count, out = run(ROOT, args.files or None)
         unformatted, listed = format_check(ROOT, args.files or None)
     except (RuffSetupError, RuffError) as err:
@@ -353,7 +284,7 @@ def main(argv: list[str] | None = None) -> int:
         print(listed)
         print(
             f"check_ruff: {unformatted} file(s) not as ruff format writes them. "
-            "Run: python3 factory/audit/check_ruff.py --fix FILE..."
+            "Run: ruff format FILE... (the version python3 factory/audit/check_ruff.py --pin prints)"
         )
     if count or unformatted:
         return 1

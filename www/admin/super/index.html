@@ -641,6 +641,7 @@ function hartNextRow(project, now, built) {
       bits.push("Missing lane");
       return;
     }
+    if (window.HartFilters.stateOf(hartState(lane)) === "merged") return;
     const piece = [hartField(lane, "id"), hartState(lane) || (lane.status == null ? "Missing status" : ""), hartWho(lane), hartLaneWords(lane)];
     const t = hartLaneInstant(lane.eta_at, now);
     if (t != null) piece.push(hartEtaLabel(t, now));

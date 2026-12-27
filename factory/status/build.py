@@ -28,6 +28,7 @@ import subprocess
 import sys
 import tarfile
 import threading
+import time
 from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -193,28 +194,34 @@ def build(out: Path, from_checkout: bool = False, sample: bool = True, netdata: 
 
 
 def timed_pools(steps: step_timer.Steps) -> list[dict[str, object]]:
-    found: list[dict[str, object]] = []
+    found: dict[str, dict[str, object]] = {}
     failed: list[str] = []
+    now = work.events.now()
 
-    def read_pools() -> None:
+    def read_pool(name: str) -> None:
         try:
             # why: a code copy made by an older build.py lacks the EXTRACTED files these two import
             import capacity
             import pool_lines
 
-            found.extend(pool_lines.rows(capacity.snapshot, capacity.remote_snapshot, work.events.now()))
+            found[name] = pool_lines.rows(capacity.snapshot, capacity.remote_snapshot, now, name)[0]
         except (Exception, SystemExit) as e:
             failed.append(type(e).__name__)
 
     with steps.step("pools"):
-        reader = threading.Thread(target=read_pools, daemon=True)
-        reader.start()
-        reader.join(POOLS_WAIT)
-    if found:
-        return found
-    print(f"status build: no pool read: {failed[0] if failed else f'over {POOLS_WAIT} s'}", file=sys.stderr)
+        readers = [threading.Thread(target=read_pool, args=(n,), daemon=True) for n in POOLS]
+        for reader in readers:
+            reader.start()
+        deadline = time.monotonic() + POOLS_WAIT
+        for reader in readers:
+            reader.join(max(0.0, deadline - time.monotonic()))
+    got = dict(found)
+    reasons = sorted(set(failed)) + ([f"over {POOLS_WAIT} s"] if any(r.is_alive() for r in readers) else [])
+    if len(got) < len(POOLS):
+        missing = ", ".join(n for n in POOLS if n not in got)
+        print(f"status build: no pool read for {missing}: {', '.join(reasons)}", file=sys.stderr)
     why = "its source could not be read"
-    return [{"name": n, "state": "no reading", "why": why, "age_min": None} for n in POOLS]
+    return [got.get(n) or {"name": n, "state": "no reading", "why": why, "age_min": None} for n in POOLS]
 
 
 def headquarters_json(data: Path, from_checkout: bool, pools: Sequence[dict[str, object]] = ()) -> list[str]:

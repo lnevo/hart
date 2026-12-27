@@ -159,7 +159,9 @@ def _read(read: Callable[[], Pool], now: datetime) -> Pool:
         return Pool("no reading", why, page="its source could not be read")
 
 
-def pools(snapshot: Callable[[], Snapshot], remote: Callable[[], Remote], at: datetime) -> dict[str, Pool]:
+def pools(
+    snapshot: Callable[[], Snapshot], remote: Callable[[], Remote], at: datetime, only: str = ""
+) -> dict[str, Pool]:
     readers: dict[str, Callable[[], Pool]] = {
         "mac": lambda: mac(snapshot(), at),
         "windows": lambda: windows(remote(), at),
@@ -169,7 +171,7 @@ def pools(snapshot: Callable[[], Snapshot], remote: Callable[[], Remote], at: da
         "grok": lambda: grok(at),
         "cloud": cloud,
     }
-    return {name: _read(read, at) for name, read in readers.items()}
+    return dict((name, _read(read, at)) for name, read in readers.items() if only in ("", name))
 
 
 def lines(snapshot: Callable[[], Snapshot], remote: Callable[[], Remote], now: datetime | None = None) -> list[str]:
@@ -177,7 +179,9 @@ def lines(snapshot: Callable[[], Snapshot], remote: Callable[[], Remote], now: d
     return [f"{n}: {p.state}: {p.why}" + (f"; {p.read}" if p.read else "") for n, p in found.items()]
 
 
-def rows(snapshot: Callable[[], Snapshot], remote: Callable[[], Remote], now: datetime) -> list[dict[str, object]]:
+def rows(
+    snapshot: Callable[[], Snapshot], remote: Callable[[], Remote], now: datetime, only: str = ""
+) -> list[dict[str, object]]:
     """The same pools for the public page (headquarters.json)."""
     return [
         {
@@ -186,5 +190,5 @@ def rows(snapshot: Callable[[], Snapshot], remote: Callable[[], Remote], now: da
             "why": p.page,
             "age_min": _age_min(p.at, now),
         }
-        for name, p in pools(snapshot, remote, now).items()
+        for name, p in pools(snapshot, remote, now, only).items()
     ]

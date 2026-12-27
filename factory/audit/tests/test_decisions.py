@@ -202,23 +202,19 @@ class Answer(Folders):
             recipe.strip(), '@$(PY) factory/agent/decisions.py answer --id "$$ID" --pick "$$PICK" --note "$$NOTE"'
         )
 
-    def test_the_block_names_the_decision_and_the_pick_and_parses_back(self) -> None:
+    def test_the_block_names_the_decision_and_the_pick(self) -> None:
         ev = self.ask()
         text = decisions.block(ev["id"], "process-reset", "P-L27", "A", "Yes, one file")
         self.assertEqual(
             text,
             f"Owner decision {ev['id']} (process-reset P-L27): A. Yes, one file\nmake answer ID={ev['id']} PICK=A",
         )
-        self.assertEqual(decisions.parse_block("pasted:\n" + text + "\n"), (ev["id"], "A"))
-        with self.assertRaises(decisions.DecisionError):
-            decisions.parse_block("Owner decision, no command line")
 
-    def test_the_cli_records_a_pasted_block_and_says_whom_to_tell(self) -> None:
+    def test_the_cli_records_a_pick_and_says_whom_to_tell(self) -> None:
         ev = self.ask()
         out = io.StringIO()
-        block = decisions.block(ev["id"], "process-reset", "P-L27", "B", "One per project")
         with contextlib.redirect_stdout(out):
-            self.assertEqual(decisions.main(["answer", "--block", block]), 0)
+            self.assertEqual(decisions.main(["answer", "--id", ev["id"], "--pick", "B"]), 0)
         self.assertIn("Tell hart-43: SendMessage to hart-43", out.getvalue())
         self.assertEqual(decisions.recorded()[0]["pick"], "B")
         with contextlib.redirect_stderr(io.StringIO()):
