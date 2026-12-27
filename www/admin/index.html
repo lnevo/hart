@@ -1651,11 +1651,11 @@ function hartPaintLetters(got) {
     put(letter || "Missing letter", !letter);
     // The date of the score goes under the name: the letter sits in a round stamp with no room for it.
     const name = node.previousElementSibling;
-    if (!name || !card.date) return;
+    if (!name || !(card.date || card.mark)) return;
     let note = name.querySelector("small");
     if (!note) { note = document.createElement("small"); name.append(" ", note); }
     const day = new Date(card.date + "T12:00:00-05:00").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/New_York" });
-    note.textContent = card.mark ? day + " · " + card.mark : day;
+    note.textContent = [card.date ? day : "", card.mark].filter(Boolean).join(" · ");
   });
 }
 

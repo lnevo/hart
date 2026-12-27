@@ -6,7 +6,7 @@ Detail for the `dashboard` skill's "Report cards" section; not a skill. Scores: 
 
 Four cards are scored nightly on the Mac from 2026-12-26 by `factory/agent/report_cards_nightly.py`, kept outside git in `~/.cache/hart/report-cards/nightly.jsonl` (`HART_REPORT_CARDS_CACHE` names another folder). The portal build (`factory/status/cards_read.py`) puts those lines after the old points of `scores.json` and `breakdowns.json`:
 
-- A card with no nightly result shows its old score and date, marked "old". A nightly score more than two days old is marked "late". Lean factory shows counts with no letter, and Agent experience shows its numbers with no score yet beside its old one.
+- A card with no nightly result shows its old score and date, marked "old". A nightly score more than two days old is marked "late". Lean factory shows counts with no letter, and Agent experience says "no score yet" and shows its numbers until its first nightly score.
 - A change is worked out only between points of one line: a nightly point's `label`, an old point's `method`.
 - A missing file or a line that cannot be read is a build warning; the portal still builds.
 

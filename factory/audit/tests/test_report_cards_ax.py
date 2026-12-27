@@ -93,11 +93,18 @@ class AxTest(unittest.TestCase):
         source = {"type": "derived-from", "sessionId": "s2", "sessions": [{"id": "s1", "via": "clear"}]}
         big = reply("m2", ("c2", "Bash", {}))
         big["message"]["usage"]["input_tokens"] = 1010
-        write(self.main / "s2.jsonl", source, big, reply("m3"))
+        typed = {
+            "message": {"content": "<command-name>/used</command-name>"},
+            "type": "user",
+            "timestamp": AT,
+            "uuid": "u",
+        }
+        write(self.main / "s2.jsonl", source, big, reply("m3"), reply("m", skill), typed)
         got = self.transcripts()
         self.assertEqual((got["context_tokens_fresh_start"], got["context_tokens_after_clear"]), (1000, 2000))
         self.assertEqual(got["session_start_hook_seconds"], 3.0)
         self.assertEqual((got["skills_used_7_days"], got["skill_idle_uses_30_days"]), (1, 0))
+        self.assertEqual(got["skill_used_uses_7_days"], 2)
 
     def test_a_red_test_is_not_a_fault_of_make_ready(self):
         ready = [{"exit": 0}, {"exit": 0}, {"exit": 1, "step": "tests"}, {"exit": 1, "step": "push"}]

@@ -556,7 +556,8 @@ function hartPaintLetterNode(node, got, id) {
 
 // The date beside a letter in the strip, from summary.json: "Dec 26", with "old" or "late" when so.
 function hartCardDay(card) {
-  if (!card || typeof card.date !== "string" || !card.date) return "";
+  if (!card || typeof card.date !== "string") return "";
+  if (!card.date) return card.mark || "";
   const day = new Date(card.date + "T12:00:00-05:00").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/New_York" });
   return card.mark ? day + " " + card.mark : day;
 }
@@ -1132,21 +1133,22 @@ const HQ_CARD_ORDER = ["project", "ax", "code", "data", "ux"];
 const HQ_CARD_VIEW = { project: "card-overall", ax: "card-agent", code: "card-code", data: "card-data", ux: "card-ux" };
 function hqCardNow(c) {
   const last = c.scores[c.scores.length - 1];
-  return c.current && typeof c.current.value === "number" ? c.current : { value: last.value, date: last.date, measured: false };
+  return c.current && (typeof c.current.value === "number" || c.current.value === null) ? c.current : { value: last.value, date: last.date, measured: false };
 }
 function hqCardLetter(G, v, scale) {
   const cut = G.cutoffs[String(scale)];
-  if (!cut) return "";
+  if (!cut || v === null) return "";
   const i = cut.findIndex(x => v >= x - 1e-9);
   return i < 0 ? "F" : G.letters[i];
 }
-function hqCardNum(c, v) { return c.scale === 4 ? Number(v).toFixed(2) : v + " / " + c.scale; }
+function hqCardNum(c, v) { return v === null ? "no score yet" : c.scale === 4 ? Number(v).toFixed(2) : v + " / " + c.scale; }
 function hqCardPrev(c, now) {
   const prev = c.scores.filter(s => s.date < now.date).pop();
   return prev && prev.line === now.line ? prev : undefined;
 }
 // The date of a card's score, with "old" (no nightly result) or "late" (the newest is over two days old).
 function hqCardWhen(now) {
+  if (!now.date) return "no nightly run yet";
   return hqDay(now.date + "T12:00:00-05:00") + (now.mark ? " · " + now.mark : "");
 }
 // One line for each comparable run of points, so no line joins two labels.
@@ -1164,7 +1166,7 @@ function hqCardTile(G, c, active) {
   hqCardRuns(s).forEach(run => svg.append(hqSvg("polyline", { points: run.map(i => x(i) + "," + y(s[i].value)).join(" "), stroke: "currentColor", "stroke-width": "2", "stroke-linecap": "round", fill: "none" })));
   const a = hqH("a", { href: "#card-" + HQ_CARD_VIEW[c.id].slice(5) }, hqH("span", null, c.title),
     hqH("strong", null, hqCardLetter(G, now.value, c.scale) || hqCardNum(c, now.value)), svg,
-    hqH("small", null, hqCardNum(c, now.value) + (prev ? " · was " + prev.value : "") + " · " + hqCardWhen(now)));
+    hqH("small", null, (now.value === null ? "" : hqCardNum(c, now.value) + (prev ? " · was " + prev.value : "") + " · ") + hqCardWhen(now)));
   if (active) a.setAttribute("aria-current", "page");
   return a;
 }
@@ -1216,7 +1218,7 @@ function hqCardOverview(G, cats) {
     const now = hqCardNow(c), prev = hqCardPrev(c, now);
     const link = hqH("a", { href: "#" + HQ_CARD_VIEW[c.id] }, c.title);
     return [link, hqCardLetter(G, now.value, c.scale) || "—", hqCardNum(c, now.value), hqCardWhen(now),
-      (prev ? "was " + prev.value : "first score") + hqCardDir(c, now)];
+      now.value === null ? "—" : (prev ? "was " + prev.value : "first score") + hqCardDir(c, now)];
   });
   const box = hqH("section", { class: "box full" }, hqH("h2", null, "Report cards"), hqTable(["Card", "Grade", "Score", "Date", "Trend"], rows));
   return box;
@@ -1279,7 +1281,7 @@ function hqPaintCards(got, detail) {
     view.replaceChildren(tiles(c.id),
       hqH("section", { class: "box" }, hqH("h2", null, c.title + " · " + (hqCardLetter(G, now.value, c.scale) || hqCardNum(c, now.value)) + dir),
         hqH("p", { class: "sub" }, c.what || ""), hqCardHistory(G, c), hist,
-        hqH("p", { class: "sub" }, hqCardNum(c, now.value) + " · " + (now.measured ? "measured " : "scored ") + hqCardWhen(now) + (now.unscored ? " · no score on " + hqDay(now.unscored + "T12:00:00-05:00") : ""))),
+        hqH("p", { class: "sub" }, hqCardNum(c, now.value) + " · " + (now.value === null ? "" : now.measured ? "measured " : "scored ") + hqCardWhen(now) + (now.unscored ? " · no score on " + hqDay(now.unscored + "T12:00:00-05:00") : ""))),
       ...hqCardAreas(c, D[c.id], G), hqH("section", { class: "box" }, ...notes, links));
   });
 }

@@ -26,7 +26,7 @@ class CardsTest(unittest.TestCase):
 
     def test_the_headline_is_the_recorded_score(self):
         scores = json.dumps(
-            {"categories": [{"id": "ax", "scale": 10, "scores": [{"date": "2026-12-11", "value": 9.645}]}]}
+            {"categories": [{"id": "ux", "scale": 10, "scores": [{"date": "2026-12-11", "value": 9.645}]}]}
         )
         got = build.cards(scores, "2026-12-12T08:00:00-05:00")
         self.assertEqual(

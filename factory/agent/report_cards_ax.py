@@ -45,6 +45,9 @@ HOOKS_LOG = Path.home() / ".cache/hart/hooks"
 class Transcript:
     calls: set[str] = field(default_factory=set)
     failed: set[str] = field(default_factory=set)
+    skills: dict[str, str] = field(
+        default_factory=dict
+    )  # why: by the id of the call or typed line, so each counts once
     replies: int = 0
     began: str = ""
     first_context: int = 0
@@ -69,6 +72,7 @@ def add_reply(got: Transcript, message: Mapping[str, Any], blocks: list[dict[str
         got.model = message["model"]
     uses = [b for b in blocks if b.get("type") == "tool_use"]
     got.calls.update(b["id"] for b in uses)
+    got.skills.update({b["id"]: b["input"].get("skill", "") for b in uses if b["name"] == "Skill"})
     if any(b["name"] == "SubagentHandback" for b in uses):
         got.done = True
     elif message.get("stop_reason"):
@@ -79,8 +83,9 @@ def read_transcript(path: Path, since: str) -> tuple[Transcript, set[str]]:
     got, skills = Transcript(), set()
     with path.open("rb") as lines:
         for line in lines:
-            skills |= skills_in(line)
-            if not NEEDED.search(line):
+            named = skills_in(line)
+            skills |= named
+            if not named and not NEEDED.search(line):
                 continue
             try:
                 rec = json.loads(line)
@@ -94,7 +99,10 @@ def read_transcript(path: Path, since: str) -> tuple[Transcript, set[str]]:
                 add_reply(got, message, blocks, at)
             if "" < at < since:
                 got.calls.clear()  # why: a call before the window is not one of this week's
+                got.skills.clear()
                 continue
+            if rec.get("type") == "user" and isinstance(content, str):
+                got.skills.update({f"{rec.get('uuid')} {name}": name for name in named})
             for block in blocks:
                 text = error_text(block) if block.get("is_error") else ""
                 if FIXABLE.match(text) or TIMED_OUT.match(text):
@@ -157,7 +165,8 @@ def transcript_measures(root: Path, now: datetime) -> Measures:
         raise MeasureError("no tool call in this computer's transcripts")
     failed = set().union(*(t.failed for t in read.values()))
     skills_here = {p.parent.name for p in root.glob(".claude/skills/*/SKILL.md")}
-    this_week = len(skills_here & used)
+    by_id = {i: name for t in read.values() for i, name in t.skills.items() if name in skills_here}
+    this_week = Counter(by_id.values())
     for path, age in ages.items():
         if path not in read and age < SKILL_WINDOW.total_seconds():
             used |= skills_in(path.read_bytes())
@@ -167,8 +176,9 @@ def transcript_measures(root: Path, now: datetime) -> Measures:
         **helper_measures([p for p in read if p.parent.name == "subagents"], read, own, now),
         **session_measures({p: t for p, t in read.items() if p.parent.parent == base}, since, base),
         "fixable_failed_call_share": len(failed & calls) / len(calls),
-        "skills_used_7_days": this_week,
+        "skills_used_7_days": len(this_week),
         "skills_unused_30_days": len(unused),
+        **{f"skill_{name}_uses_7_days": n for name, n in this_week.most_common()},
         **{f"skill_{name}_uses_30_days": 0 for name in unused},
     }
 
@@ -176,7 +186,8 @@ def transcript_measures(root: Path, now: datetime) -> Measures:
 def event_measures(now: datetime) -> Measures:
     need_events()
     start = now.astimezone() - WINDOW
-    ready, peaks, agents = [], {}, []
+    ready, agents = [], []
+    peaks: dict[str, float] = {}
     for ev in events.read(start.date(), kinds=("ready", "context", "sample")):
         if when(ev["at"]) < start:
             continue

@@ -200,7 +200,7 @@ function execSummary(X){
   const mainTxt=m.state==='unknown'?'<span class="pill">unknown</span> <span class="note">GitHub was not read</span>'
     :`<span class="pill ${m.state==='green'?'good':'bad'}">${esc(m.state)}</span><span class="mono">last check run ${m.url?`<a href="${esc(m.url)}"${Portal.out(m.url)}>${esc(when(m.at.slice(0,16)))}</a>`:esc(when(m.at.slice(0,16)))}</span>${m.running?'<span class="note">a newer run is going</span>':''}`;
   rows.push(['Main',mainTxt]);
-  rows.push(['Report cards','<div class="spread cards">'+X.cards.map(c=>`<a class="grade" href="#card-${esc(c.id)}"><span class="nm">${esc(c.title)}${c.date?` <small>${esc(short(c.date))}${c.mark?' '+esc(c.mark):''}</small>`:''}</span><span class="gr"><b>${esc(c.letter)}</b><span class="trend ${esc(c.trend)}" title="${c.before?`was ${esc(c.before)}`:'first score'}">${ARROW[c.trend]??''}</span></span></a>`).join('')+'</div>'||'<span class="note">No scores.</span>']);
+  rows.push(['Report cards','<div class="spread cards">'+X.cards.map(c=>`<a class="grade" href="#card-${esc(c.id)}"><span class="nm">${esc(c.title)} <small>${c.date?esc(short(c.date)):''}${c.mark?' '+esc(c.mark):''}</small></span><span class="gr"><b>${esc(c.letter)}</b><span class="trend ${esc(c.trend)}" title="${c.before?`was ${esc(c.before)}`:'first score'}">${ARROW[c.trend]??''}</span></span></a>`).join('')+'</div>'||'<span class="note">No scores.</span>']);
   const T=X.totals, parts=[`${X.projects.length} project${X.projects.length===1?'':'s'}`,`${T.running} lane${T.running===1?'':'s'} running`];
   if(T.review) parts.push(`${T.review} in review`);
   if(T.blocked) parts.push(`<span class="bad">${T.blocked} blocked</span>`);
@@ -283,8 +283,8 @@ $('#pmore').onclick=()=>{allProjects=true;S.work&&projects(S.work)};
 
 // ---- Report cards tab ----
 function cards(C){
-  const G=C.grades, letter=(v,sc)=>{const c=G.cutoffs[sc];if(!c)return '';const i=c.findIndex(x=>v>=x-1e-9);return i<0?'F':G.letters[i]};
-  const num=(c,v)=>c.scale==4?(+v).toFixed(2):`${v} / ${c.scale}`;
+  const G=C.grades, letter=(v,sc)=>{const c=G.cutoffs[sc];if(!c||v===null)return '';const i=c.findIndex(x=>v>=x-1e-9);return i<0?'F':G.letters[i]};
+  const num=(c,v)=>v===null?'no score yet':c.scale==4?(+v).toFixed(2):`${v} / ${c.scale}`;
   const spark=(c,W,H,r)=>{const s=c.scores, vs=s.map(x=>x.value), lo=Math.min(...vs), hi=Math.max(...vs);
     const X=i=>s.length<2?W/2:r+2+i*(W-2*r-4)/(s.length-1), Y=v=>hi===lo?H/2:H-r-2-(v-lo)/(hi-lo)*(H-2*r-4);
     // why: the path breaks where the label line changes, so no line joins two labels
@@ -292,17 +292,17 @@ function cards(C){
   // why: a rebaselined point was re-measured when a measure's method changed (repo-trim R1b); a hollow dot marks it
   // why: the owner, 2026-12-09: the day's v2 measure is the headline; a recorded score shows only when there is no complete measure
   const cur=c=>c.current||{...c.scores[c.scores.length-1],measured:false};  // why: build.py picks the headline, cards_read.join
-  const delta=c=>{const l=cur(c),p=c.scores.filter(x=>x.date<l.date).pop();if(!p||p.line!==l.line)return '<span class="d flat">first</span>';const d=+(l.value-p.value).toFixed(3);
+  const delta=c=>{const l=cur(c),p=c.scores.filter(x=>x.date<l.date).pop();if(l.value===null)return '';if(!p||p.line!==l.line)return '<span class="d flat">first</span>';const d=+(l.value-p.value).toFixed(3);
     return `<span class="d ${d>0?'up':d<0?'down':'flat'}">${d>0?'+':''}${d||'no change'}${letter(p.value,c.scale)!==letter(l.value,c.scale)?' from '+esc(letter(p.value,c.scale)):''}</span>`};
-  const stamp=l=>`${l.measured?'Measured':'Scored'} ${esc(short(l.date))}${l.mark?' · '+esc(l.mark):''}${l.unscored?' · no score on '+esc(short(l.unscored)):''}`;
+  const stamp=l=>!l.date?'No nightly run yet':`${l.measured?'Measured':'Scored'} ${esc(short(l.date))}${l.mark?' · '+esc(l.mark):''}${l.unscored?' · no score on '+esc(short(l.unscored)):''}`;
   const owed=c=>(c.notes||[]).filter(n=>/owed/i.test(n)).map(n=>`<span class="owed">${esc(n)}</span>`).join('');
   $('#cattiles').innerHTML=C.categories.map(c=>{const l=cur(c);return `<a class="cat" href="#card-${esc(c.id)}">
-    <span class="eyebrow">${esc(c.title)}</span><span class="v">${esc(letter(l.value,c.scale)||num(c,l.value))}<small>${esc(num(c,l.value))}</small></span>
+    <span class="eyebrow">${esc(c.title)}</span><span class="v">${esc(letter(l.value,c.scale)||num(c,l.value))}<small>${l.value===null?'':esc(num(c,l.value))}</small></span>
     ${delta(c)}${spark(c,200,34,3)}<span class="note">${stamp(l)}</span>${owed(c)}</a>`}).join('');
   $('#catpanels').innerHTML=C.categories.map(c=>{const l=cur(c), t=c.table;
     const isNum=i=>i&&t.rows.every(r=>typeof r[i]==='number'||r[i]==='');
     return `<section class="panel catpanel" id="card-${esc(c.id)}"><div class="cardhead"><div><div class="eyebrow">${esc(c.what||'')}</div><h2>${esc(c.title)}</h2></div>
-      <div class="big">${esc(letter(l.value,c.scale)||num(c,l.value))}<small>${esc(num(c,l.value))} · ${stamp(l)}</small></div></div>
+      <div class="big">${esc(letter(l.value,c.scale)||num(c,l.value))}<small>${l.value===null?'':esc(num(c,l.value))+' · '}${stamp(l)}</small></div></div>
       <div class="hist">${spark(c,600,70,4)}</div>
       ${t?`<div class="tablewrap"><table><thead><tr>${t.columns.map((h,i)=>`<th${isNum(i)?' class="num"':''}>${esc(h)}</th>`).join('')}</tr></thead><tbody>${t.rows.map(r=>`<tr>${r.map((v,i)=>`<td${typeof v==='number'?' class="num"':''}>${i?esc(v):'<b>'+esc(v)+'</b>'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:''}
       ${(c.notes||[]).map(n=>`<p class="note">${esc(n)}</p>`).join('')}

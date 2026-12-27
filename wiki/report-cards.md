@@ -85,7 +85,7 @@ Plain counts with no score and no letter:
 Back from 2026-12-27 (owner, D1227-26c0) to show how well agents are managed and how easy their work is. For this card only the owner allowed again the Subagents and Shipping and merging areas (D1226-bd60) and Session start (D1213-2469). Housekeeping and CI feedback stay on the project card.
 
 - `factory/agent/report_cards_ax.py` reads this Mac's own logs of the last 7 days, so it covers Mac sessions only. Only numbers, model names, skill names and guard rule ids leave the Mac.
-- No score in the first week. The last score, A 9.556 of 2026-12-24, stays as an old point; label `v3` starts a new line.
+- No score in the first week: the pages say "no score yet". The last score, A 9.556 of 2026-12-24, stays only as an old point in the history; label `v3` starts a new line.
 - A source that cannot be read shows as not measured.
 
 | To be scored after the first week | How it is counted |
@@ -93,11 +93,11 @@ Back from 2026-12-27 (owner, D1227-26c0) to show how well agents are managed and
 | Helpers that finish | The last reply is a hand-back or an end of turn; workflow helpers and running ones are left out |
 | Launches with a named agent | Agents of `.claude/agents/`; the code-review skill's own helpers are left out and counted apart |
 | Sessions whose context reached 85% | Each session's highest context reading |
-| `make ready` runs with no fault of its own | A run that fails at start, commit, merge or push counts against it; a red check or test does not |
+| `make ready` runs not stopped by the tool itself | A run that fails at start, commit, merge or push counts against it; a red check or test does not |
 | Session start hooks | Median seconds per session, all hooks added up |
 | Failed calls we could fix | Permission, bad arguments and timeouts, as a share of calls; not exit codes, guard refusals or cancels |
 
-Shown and never scored: context at a fresh start and after a clear, our skills used in 7 days and unused in 30, the three guard rules that refuse most, jobs that ended, helper models, and the most agents at once.
+Shown and never scored: context at a fresh start and after a clear, how often each of our skills was used in 7 days and which were not used in 30 (the Skill tool or a typed command), the three guard rules that refuse most, jobs that ended, helper models, and the most agents at once.
 
 ## Taken out, and history
 

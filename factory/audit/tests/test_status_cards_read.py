@@ -116,14 +116,26 @@ class NightlyTest(unittest.TestCase):
 
     def test_a_card_with_no_nightly_result_keeps_its_old_score_marked(self):
         lines, _ = load(REAL)
-        got = cards(lines, "ax")["ax"]
+        got = cards(lines, "ux")["ux"]
         self.assertEqual(
             (got["current"]["value"], got["current"]["date"], got["current"]["mark"]), (8.0, "2026-12-24", "old")
         )
         self.assertFalse(got["current"]["measured"])
-        kept = {"ax": {"areas": [], "value": 8.0}}
-        detail = cards_read.detail(cards_read.join(scores("ax"), lines, TODAY), lines, reader(kept))
-        self.assertEqual(detail["cards"]["ax"]["breakdown"], kept["ax"])
+        kept = {"ux": {"areas": [], "value": 8.0}}
+        detail = cards_read.detail(cards_read.join(scores("ux"), lines, TODAY), lines, reader(kept))
+        self.assertEqual(detail["cards"]["ux"]["breakdown"], kept["ux"])
+
+    def test_the_ax_headline_has_no_score_until_a_night_has_one(self):
+        nights = [line("2026-12-26", ax=(None, "v3")), line("2026-12-27", ax=(9.0, "v3"))]
+        for lines, want in (
+            ([], ("–", "", "no score yet")),
+            (nights[:1], ("–", "2026-12-26", "no score yet")),
+            (nights, ("A-", "2026-12-27", "")),
+        ):
+            joined = cards_read.join(scores("ax"), lines, TODAY)
+            (got,) = summary.card_grades(joined)
+            self.assertEqual((got["letter"], got["date"], got["mark"]), want)
+            self.assertEqual(joined["categories"][0]["scores"][0]["value"], 8.0)
 
     def test_an_unscored_ax_night_shows_its_numbers_and_keeps_the_old_point(self):
         lines = [line("2026-12-26", ax=(None, "v3"))]
@@ -266,7 +278,7 @@ class NightlyTest(unittest.TestCase):
             got, warnings, _ = built_with(tmp, "2026-12-27T08:00:00-05:00", **env)
         self.assertEqual(len(warnings), 1)
         self.assertIn("no nightly results", warnings[0])
-        self.assertEqual({c["current"]["mark"] for c in got["categories"]}, {"old"})
+        self.assertEqual({c["current"]["mark"] for c in got["categories"] if c["id"] != "ax"}, {"old"})
 
     def test_a_line_older_than_two_days_is_late(self):
         lines, _ = load(REAL)

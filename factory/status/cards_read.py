@@ -39,7 +39,7 @@ AX = {
     "helper_launches": "Helper launches, review forks left out",
     "review_fork_launches": "Code review forks",
     "sessions_context_full_share": "Sessions whose context reached 85%",
-    "ready_own_steps_pass_share": "make ready runs with no fault of its own",
+    "ready_own_steps_pass_share": "make ready runs not stopped by the tool itself",
     "ready_pass_share": "make ready runs that pass",
     "session_start_hook_seconds": "Session start hooks, median seconds",
     "fixable_failed_call_share": "Failed calls we could fix",
@@ -52,6 +52,10 @@ AX = {
     "agents_at_once_peak": "Most agents at once",
 }
 AX_TITLE = "Agent experience, last 7 days, Mac sessions only"
+AX_WHAT = (
+    "Nightly numbers from the Mac's own agent sessions, last 7 days: how well agents are managed and how easy their "
+    "work is. Scoring starts after the first week."
+)
 Reader = Callable[[str], str]
 Lines = Sequence[Mapping[str, Any]]
 
@@ -229,7 +233,7 @@ def count_rows(names: Mapping[str, str], measures: Mapping[str, Any]) -> list[di
 
 def ax_unscored(lines: Lines) -> tuple[str, Mapping[str, Any]] | None:
     got = results(lines, "ax")
-    return got[-1] if got and got[-1][1]["value"] is None else None
+    return got[-1] if got and not scored(lines, "ax") else None
 
 
 def counts(lines: Lines, today: date) -> list[dict[str, Any]]:
@@ -255,6 +259,15 @@ def join(scores: Mapping[str, Any], lines: Lines, today: date) -> dict[str, Any]
         ]
         cat["scores"] = sorted(points, key=lambda p: p.get("date", ""))
         if not cat["scores"]:
+            continue
+        if cat["id"] == "ax" and not nights:
+            # why: the old score, text, table and notes are of another scoring; only the history keeps the old points
+            night, card = got[-1] if got else ("", {"label": ""})
+            mark = "late" if night and late(night, today) else ""
+            cat["current"] = {"value": None, "date": night, "measured": True, "line": card["label"], "mark": mark}
+            cat["what"] = AX_WHAT
+            cat.pop("table", None)
+            cat.pop("notes", None)
             continue
         last = cat["scores"][-1]
         nightly = bool(last.get("nightly"))
@@ -292,13 +305,16 @@ def detail(scores: Mapping[str, Any], lines: Lines, read: Reader) -> dict[str, A
         # why: the kept breakdown is of the last old point, so it wins when that point is the newest
         nights = scored(lines, cat["id"]) if latest.get("nightly") else []
         got = breakdown(*nights[-1]) if nights else kept.get(cat["id"])
-        if cat["id"] == "ax" and (ax := ax_unscored(lines)):
+        no_score = cat["id"] == "ax" and not nights
+        if no_score:
+            got = None
+        if no_score and (ax := ax_unscored(lines)):
             rows = [{**row, "points": None} for row in count_rows(AX, ax[1]["measures"])]
             one = {"area": AX_TITLE, "score": None, "grade": None, "measures": rows}
             got = {"date": ax[0], "areas": [one], "incomplete": []}
         why = None
         if not got:
-            why = "no score yet" if not latest else "scored by hand, with no kept measures"
+            why = "no score yet" if no_score or not latest else "scored by hand, with no kept measures"
             if nights:
                 why = f"the nightly run of {nights[-1][0]} kept no areas"
         cards[cat["id"]] = {"breakdown": got, "why": why}
