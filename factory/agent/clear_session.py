@@ -423,8 +423,6 @@ def lock(pid: int, env: Mapping[str, str]):  # type: ignore[no-untyped-def]
     try:
         try:
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            os.ftruncate(fd, 0)
-            os.write(fd, str(os.getpid()).encode())
         except BlockingIOError as err:
             raise PeerClears(f"another clear-session runs for process {pid} ({path})") from err
         except OSError as err:

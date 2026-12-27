@@ -513,11 +513,6 @@ class Clear(Base):
             self.assertIn("could not be taken", self.refused(clear_session.clear, "hart-7a", False, self.world))
         self.assertEqual(self.fake.typed, [])
 
-    def test_the_lock_file_names_its_holder(self) -> None:
-        path = self.dead_lock("99999999999")
-        with clear_session.lock(PID, os.environ):
-            self.assertEqual(path.read_text(encoding="utf-8"), str(os.getpid()))
-
     def lookups(self, *hits: list[tab_title.Record]) -> Any:
         return mock.patch.object(tab_title, "live_records", side_effect=hits)
 
