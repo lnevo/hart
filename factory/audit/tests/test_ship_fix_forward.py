@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import concurrent.futures
 import contextlib
+import fcntl
 import io
 import json
 import os
@@ -36,18 +37,26 @@ class FixForwardCase(unittest.TestCase):
         self.dir = Path(temp.name) / "land"
         self.uses, self.lock = self.dir / "fix_forward.json", self.dir / "fix_forward.lock"
         self.merges: list[tuple[str, float | None]] = []
+        self.held: list[tuple[str, bool]] = []
         self.arming, self.after, self.main = (0, ""), json.dumps(UNARMED), RED
         env = {"HART_LAND_LOGS": str(self.dir), "HART_LAND_COMMIT": SHA}
-        for patch in (
-            unittest.mock.patch.dict(os.environ, env),
-            unittest.mock.patch.multiple(MERGE, gh=self.gh, mixed=lambda *_: [], refuse_unreviewed=lambda *_: None),
-            contextlib.redirect_stdout(io.StringIO()),
-        ):
-            patch.__enter__()
-            self.addCleanup(patch.__exit__, None, None, None)
+        fakes = {"gh": self.gh, "mixed": lambda *_: [], "refuse_unreviewed": lambda *_: None}
+        self.enterContext(unittest.mock.patch.dict(os.environ, env))
+        self.enterContext(unittest.mock.patch.multiple(MERGE, **fakes))
+        self.out = self.enterContext(contextlib.redirect_stdout(io.StringIO()))
+
+    def locked(self) -> bool:
+        with self.lock.open("a") as lock:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                return True
+        return False
 
     def gh(self, _: Path, *args: str, check: bool = True, timeout: float | None = None) -> subprocess.CompletedProcess:
         code, said = 0, json.dumps(self.main)
+        if timeout:
+            self.held.append((args[1], self.locked()))
         if args[:2] == ("pr", "merge"):
             self.merges.append((args[2], timeout))
             code, said = self.arming
@@ -56,7 +65,7 @@ class FixForwardCase(unittest.TestCase):
             pr = {"number": int(args[2]), "baseRefName": "main", "headRefOid": SHA, **UNARMED, **fix}
             said = self.after if self.merges and timeout else json.dumps(pr)
         if check and code:
-            raise SHIP.ShipError(said)
+            raise SHIP.ShipError(f"gh {' '.join(args[:2])} failed:\n{said}")
         return subprocess.CompletedProcess(args, code, said, said)
 
     def land(self, number: int) -> str:
@@ -66,7 +75,7 @@ class FixForwardCase(unittest.TestCase):
             return str(exc)
 
     def used(self) -> dict:
-        return json.loads(self.uses.read_text())
+        return MERGE.fix_uses()
 
     def test_of_two_landings_at_once_one_arms_and_the_other_is_refused(self) -> None:
         both, slow, put = threading.Barrier(2), threading.Barrier(2), MERGE.put
@@ -88,17 +97,41 @@ class FixForwardCase(unittest.TestCase):
         self.assertIn(f"already used by #{won}", said[11 - won])
         self.assertEqual((self.used(), self.merges), ({"9": won}, [(str(won), MERGE.FIX_WAIT)]))
 
-    def test_a_pr_left_open_and_unarmed_frees_the_run(self) -> None:
+    def test_a_pr_left_open_and_unarmed_frees_its_run_alone_and_under_the_lock(self) -> None:
+        self.dir.mkdir()
+        self.uses.write_text('{"8": 4}')
         self.arming = (1, "no")
-        self.assertIn("gh pr merge failed:\nno", self.land(5))
-        self.assertEqual(self.used(), {})
+        said = self.land(5)
+        self.assertEqual(self.used(), {"8": 4})
+        self.assertIn("gh pr merge failed:\nno", said)
+        self.assertEqual(self.held, [("merge", True), ("view", True)])
         self.arming = (0, "")
-        self.assertEqual((self.land(6), self.used()), ("armed", {"9": 6}))
+        self.assertEqual((self.land(6), self.used()), ("armed", {"8": 4, "9": 6}))
 
     def test_a_head_that_cannot_be_written_down_frees_the_run(self) -> None:
         (self.dir / "5.armed").mkdir(parents=True)
         self.assertIn("its head could not be written down", self.land(5))
-        self.assertEqual((self.used(), self.merges), ({}, []))
+        self.assertEqual((self.used(), self.merges, self.held), ({}, [], [("view", True)]))
+
+    def test_a_failed_retry_keeps_the_use_of_an_earlier_attempt(self) -> None:
+        head = self.dir / "5.armed"
+        for first in (0, 124):
+            for text in ("gh pr merge failed", "its head could not be written down"):
+                with self.subTest(first=first, text=text):
+                    self.uses.unlink(missing_ok=True)
+                    self.arming = (first, "")
+                    self.land(5)
+                    self.arming = (1, "no")
+                    if blocked := text.startswith("its head"):
+                        head.unlink()
+                        head.mkdir()
+                    said = self.land(5)
+                    if blocked:
+                        head.rmdir()
+                    self.arming = (0, "")
+                    self.assertIn("used by #5; wait for main's next push run, or run make land PR=5", self.land(6))
+                    self.assertEqual(self.used(), {"9": 5})
+                    self.assertIn(text, said)
 
     def test_an_arming_that_may_have_worked_keeps_the_run_for_that_pr(self) -> None:
         armed, merged = {**UNARMED, "autoMergeRequest": {}}, {**UNARMED, "state": "MERGED"}
@@ -110,8 +143,11 @@ class FixForwardCase(unittest.TestCase):
             with self.subTest(name=name):
                 self.uses.unlink(missing_ok=True)
                 self.arming, self.after = (code, "no"), after
-                self.assertIn("gh pr merge failed", self.land(5))
+                self.out.truncate(0)
+                said = self.land(5)
                 self.assertEqual(self.used(), {"9": 5})
+                self.assertIn("gh pr merge failed", said)
+                self.assertEqual(self.out.getvalue().count("run 9 stays used by #5: "), 1)
                 self.arming = (0, "")
                 self.assertIn("already used by #5", self.land(6))
                 self.assertEqual(self.land(5), "armed")

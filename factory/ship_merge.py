@@ -137,9 +137,14 @@ def fix_uses() -> dict:
         raise ShipError(f"{path} cannot be read ({exc}), so a red run counts as used: mend that file first") from exc
 
 
-def refuse_used(run_id: int, number: int) -> None:
-    if (taken := fix_uses().get(str(run_id), number)) != number:
-        raise ShipError(f"run {run_id} was already used by #{taken}; wait for main's next push run")
+def refuse_used(run_id: int, number: int) -> dict:
+    uses = fix_uses()
+    if (taken := uses.get(str(run_id), number)) != number:
+        raise ShipError(
+            f"run {run_id} was already used by #{taken}; wait for main's next push run, or run make land PR={taken} again "
+            "(reopen that PR if it is closed), or rerun main's check until it is green"
+        )
+    return uses
 
 
 def write_uses(uses: dict) -> None:
@@ -161,12 +166,12 @@ def fix_lock() -> TextIO:
     return lock
 
 
-def free_fix(repo: Path, run_id: int, number: int) -> None:
+def free_fix(repo: Path, run_id: int, number: int, before: dict) -> None:
     try:
         pr = pr_data(repo, number, timeout=FIX_WAIT)
         if pr["state"] != "OPEN" or pr["autoMergeRequest"] is not None:
             raise ShipError(f"PR #{number} is merged, closed or armed")
-        write_uses({k: v for k, v in fix_uses().items() if (k, v) != (str(run_id), number)})
+        write_uses(before)
     except (ShipError, KeyError, TypeError) as exc:
         say(f"run {run_id} stays used by #{number}: {exc}")
 
@@ -182,16 +187,18 @@ def arm(repo: Path, number: int, sha: str, timeout: float | None = None) -> subp
 
 def arm_fix(repo: Path, number: int, sha: str, run_id: int) -> None:
     with fix_lock():
-        refuse_used(run_id, number)
-        write_uses(fix_uses() | {str(run_id): number})
+        before = refuse_used(run_id, number)
+        write_uses(before | {str(run_id): number})
         code = 1
         try:
             done = arm(repo, number, sha, timeout=FIX_WAIT)
             if code := done.returncode:
                 raise ShipError(f"gh pr merge failed:\n{done.stdout}{done.stderr}")
         except ShipError:
-            if code != GH_TIMED_OUT:
-                free_fix(repo, run_id, number)
+            if code == GH_TIMED_OUT:
+                say(f"run {run_id} stays used by #{number}: GitHub may have armed it")
+            elif str(run_id) not in before:
+                free_fix(repo, run_id, number, before)
             raise
 
 
