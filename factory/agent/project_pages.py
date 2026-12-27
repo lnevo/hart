@@ -21,7 +21,6 @@ hartlib.root.use(
 from decisions import PROJECT_FOLDERS  # noqa: E402
 import events  # noqa: E402
 import orient_pages  # noqa: E402
-import session_registry  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 PROJECTS = Path("wiki/projects")
@@ -100,10 +99,6 @@ def project_page(name: str, root: Path = ROOT) -> bool:
 def lead_running(coord: Coordinator, running: Mapping[str, int]) -> bool:
     # why: by the event's session id alone, since /rename changes a name and a later session may reuse it
     return coord.session in running if coord.session else coord.name in running
-
-
-def is_lead(coord: Coordinator, name: str, session: str) -> bool:
-    return coord.session in session_registry.lineage(session) if coord.session else coord.name == name
 
 
 def page_coordinator(text: str, slug: str) -> Coordinator | None:
