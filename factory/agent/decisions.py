@@ -200,7 +200,7 @@ def ask(
         )
     # why: one-off work has no page and still asks; events.UNOWNED is the project the portal shows it under
     if project != events.UNOWNED and project_page(project, repo) is None:
-        # why: work.build_projects makes a project of any slug an event names, so a typo would show a phantom project
+        # why: job_lanes.build_projects shows a project with a page, so a typo's decision would show under none
         raise DecisionError(f"PROJECT={project!r} has no page in {' or '.join(PROJECT_FOLDERS)}")
     if not question:
         raise DecisionError('Q="..." is needed: the question, in one line')

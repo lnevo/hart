@@ -57,7 +57,7 @@ class Draft:
     ended: bool = False
 
     def pr_named(self) -> int | None:
-        # why: a one-off lane is named U-<pr> after its PR (unowned.claim)
+        # why: a one-off lane is named U-<pr> after its PR (job_lanes.build_projects)
         named = PR_LANE.match(self.lane) if self.project == unowned.ID else None
         return int(named.group(1)) if named else None
 

@@ -7,7 +7,6 @@ import subprocess
 import sys
 import unittest
 import unittest.mock
-from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -16,12 +15,12 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/status", "factory/agent")
+hartlib.root.use("factory/status", "factory/agent", "factory/audit/tests")
 import github_prs  # noqa: E402
 import unowned  # noqa: E402
 import work  # noqa: E402
+from test_status_job_lanes import projects  # noqa: E402
 
-NOW = datetime(2026, 12, 11, 12, 0, tzinfo=timezone(timedelta(hours=-5)))
 OID = "a" * 40
 PAGE = "# Passkey login\n\nStatus: active\nLead: hart-pk\n"
 LINE = "Lane P0 of wiki/projects/passkey-login.md"
@@ -84,13 +83,11 @@ class Filed(unittest.TestCase):
     def test_the_pr_lane_shows_under_the_new_project_not_unowned(self) -> None:
         prs = [pr(2234)]
         pages = {**unowned.pr_pages(prs, {}, work.pr_lane, Reader())}
-        ids = {p.id: [ln.id for ln in p.lanes] for p in work.build_projects([], prs, pages, now=NOW)}
-        self.assertIn("P0", ids.get("passkey-login", []), ids)
-        self.assertNotIn(unowned.ID, ids)
+        ids = {pid: [ln.id for ln in p.lanes] for pid, p in projects(prs, pages).items()}
+        self.assertEqual(ids, {"passkey-login": ["P0"]})
 
     def test_without_the_page_the_pr_stays_out_of_any_project(self) -> None:
-        ids = {p.id for p in work.build_projects([], [pr(2234)], {}, now=NOW)}
-        self.assertNotIn("passkey-login", ids)
+        self.assertEqual(set(projects([pr(2234)], {})), {unowned.ID})
 
 
 class PageReader(unittest.TestCase):

@@ -8,14 +8,12 @@ from typing import Any
 
 import close_rules
 import events
-import lane_truth
-from lane_table import LANE_SUFFIX, first_sentence, lane_states, lane_what, lane_whats, multi_id, plain, state_kind
+from lane_table import LANE_SUFFIX, lane_states, lane_what, lane_whats, multi_id, state_kind
 import lead_context
 import summary
 import unowned
-from work_github import local
 import work_model
-from work_model import PROJECTS, Lane, Project
+from work_model import PROJECTS, Project
 
 _LANES: list[ModuleType | None] = []
 
@@ -74,63 +72,6 @@ def lane_branches(
     return branch_lane
 
 
-def lane_in(p: Project, lid: str) -> Lane:
-    for ln in p.lanes:
-        if ln.id == lid:
-            return ln
-    ln = Lane(lid)
-    p.lanes.append(ln)
-    return ln
-
-
-def portal_lane_event(ln: Lane, ev: dict[str, Any]) -> None:
-    ln.status = ev.get("status") or ("running" if ev["kind"] == "worktree" else ln.status)
-    if ln.status != "blocked":
-        ln.blocker = ""  # why: a lane that moves on is no longer waiting
-    if ev["kind"] == "lane" or not ln.text:  # why: a worktree event's text is only a fallback
-        ln.text = ev.get("text", ln.text)
-    ln.branch = ev.get("branch", ln.branch)
-
-
-def apply_lane_note(ln: Lane, ev: dict[str, Any], own: list[lane_truth.Pr] | None = None) -> None:
-    if "eta" in ev or lane_truth.clears_eta(ev):  # why: reconcile.py clears a passed ETA whose session is gone
-        ln.eta, ln.eta_at = ev.get("eta", ""), eta_time(ev["eta"], ev["at"]) if ev.get("eta") else ""
-        ln.eta_cleared = lane_truth.clears_eta(ev)
-    ln.blocker = ev.get("blocker", "") if "blocker" in ev else ln.blocker
-    if type(ev.get("prio")) is int:
-        ln.prio = ev["prio"]
-    if ev.get("blocker"):
-        ln.status = "blocked"
-    elif ln.status == "queued" and events.note_starts_lane(ev):
-        ln.status = "running"  # why: as work_state.lane_states; a workflow agent's worktree logs no make wt event
-    if lane_truth.ends(ev, own):
-        ln.status, ln.blocker = "merged", ""
-    elif "blocker" not in ev and "source" not in ev and "prio" not in ev and ln.status == "blocked":  # why: ETA note
-        ln.status, ln.blocker = "running", ""
-
-
-def apply_lane_prs(ln: Lane, found: list[dict[str, Any]]) -> bool:
-    branch_prs = sorted(found, key=lambda x: x["number"])
-    if branch_prs and not ln.started:
-        ln.started = min(local(pr.get("createdAt")) for pr in branch_prs)
-        ln.text = ln.text or branch_prs[-1].get("title", "")
-    for pr in branch_prs:
-        if pr["number"] not in ln.prs:
-            ln.prs.append(pr["number"])
-        if pr["state"] == "MERGED":
-            ln.updated = max(ln.updated, local(pr.get("mergedAt")))
-    is_open = any(pr["state"] == "OPEN" for pr in branch_prs)
-    if ln.status in ("blocked", "failed") or (ln.status == "done" and not is_open):
-        return is_open  # why: a sweep logs "removed <worktree>" as done while the lane's PR still waits for review
-    if is_open:
-        ln.status = "review"  # why: one PR still waits, whatever the others did
-    elif any(pr["state"] == "MERGED" for pr in branch_prs):
-        if ln.status == "running" and ln.branch and all(pr.get("headRefName") != ln.branch for pr in branch_prs):
-            return is_open  # why: a worktree started after the lane's last merge; its branch has no PR yet
-        ln.status = "merged"
-    return is_open
-
-
 class ProjectBuilder:
     def __init__(
         self,
@@ -145,33 +86,6 @@ class ProjectBuilder:
         self.pr_branch = {pr["number"]: pr.get("headRefName", "") for pr in prs}
         self.projects: dict[str, Project] = {}
         self.logged: dict[tuple[str, str], str] = {}
-        self.event_prs: dict[tuple[str, str], set[int]] = {}  # why: as work_state.lane_states; ln.prs fills later
-        self._named: dict[int, tuple[str, str] | None] = {}
-        self._index: tuple[dict[tuple[str, str], set[int]], dict[int, set[int]]] | None = None
-
-    def named(self, pr: dict[str, Any]) -> tuple[str, str] | None:
-        # why: lane_of reads the PR body with regexes; gh_own asked it again for every PR on every lane note
-        if id(pr) not in self._named:
-            self._named[id(pr)] = lane_of(pr)
-        return self._named[id(pr)]
-
-    def near(self, key: tuple[str, str], numbers: set[int]) -> list[dict[str, Any]]:
-        # why: only the PRs gh_own can keep (its lane by name or branch, or a logged number), in self.prs order
-        if self._index is None:
-            by_lane: dict[tuple[str, str], set[int]] = {}
-            by_number: dict[int, set[int]] = {}
-            for i, pr in enumerate(self.prs):
-                by_number.setdefault(pr["number"], set()).add(i)
-                named = self.named(pr) if pr.get("state") in ("OPEN", "MERGED") else None
-                for k in (named, self.branch_lane.get(str(pr.get("headRefName") or ""))):
-                    if k is not None:
-                        by_lane.setdefault((k[0], k[1].casefold()), set()).add(i)
-            self._index = by_lane, by_number
-        by_lane, by_number = self._index
-        hits = set(by_lane.get((key[0], key[1].casefold()), ()))
-        for n in numbers:
-            hits |= by_number.get(n, set())
-        return [self.prs[i] for i in sorted(hits)]
 
     def project(self, pid: str) -> Project:
         if pid not in self.projects:
@@ -222,13 +136,9 @@ class ProjectBuilder:
         lead_context.note_context(p, ev)
         if ev["kind"] == "project":
             self.project_event(p, ev, own[0])
-        if ev["kind"] in ("ask", "answer") and own[1] and all(ln.id != own[1] for ln in p.lanes):
-            return  # why: an owner-decision ask or answer names a free-text lane; it opens none
-        if not own[1]:
-            if ev["kind"] == "note" and "eta" in ev:
-                p.eta, p.eta_at = ev["eta"], eta_time(ev["eta"], ev["at"])
-            return
-        self.lane_event(p, ev, own)
+        # why: an event opens and changes no lane (an ask names a free-text one); lanes come from the records and GitHub
+        if not own[1] and ev["kind"] == "note" and "eta" in ev:
+            p.eta, p.eta_at = ev["eta"], eta_time(ev["eta"], ev["at"])
 
     def project_event(self, p: Project, ev: dict[str, Any], pid: str) -> None:
         if ev.get("status") == "done":
@@ -236,39 +146,7 @@ class ProjectBuilder:
         if ev.get("status") and pid_status_from_events(self.pages, self.archived, pid):
             p.status = "done" if ev["status"] == "done" else "running"
 
-    def lane_event(self, p: Project, ev: dict[str, Any], own: tuple[str, str]) -> None:
-        ln = lane_in(p, own[1])
-        ln.started = ln.started or ev["at"]
-        ln.updated = ev["at"]
-        # why: the first description logged is kept for a lane the page has no row for
-        if ev.get("what") and (p.id, ln.id) not in self.logged:
-            self.logged[(p.id, ln.id)] = first_sentence(plain(str(ev["what"])))
-        if ev["kind"] in ("lane", "worktree"):
-            portal_lane_event(ln, ev)
-        logged = self.event_prs.setdefault((p.id, ln.id), set())
-        logged.update([ev["pr"]] if isinstance(ev.get("pr"), int) else [])
-        if ev["kind"] == "note":
-            apply_lane_note(
-                ln, ev, lane_truth.gh_own(self.near(own, logged), own, self.branch_lane, logged, self.named)
-            )
-        if ev["kind"] == "merge" and not ev.get("lane_open"):  # why: as work_state.lane_states; land.py's merge ends it
-            ln.status, ln.blocker = "merged", ""
-
-    def add_prs(self) -> dict[str, set[str]]:
-        by_branch: dict[str, list[dict[str, Any]]] = {}
-        for pr in self.prs:
-            by_branch.setdefault(pr.get("headRefName", ""), []).append(pr)
-        open_pr: dict[str, set[str]] = {}  # why: close_rules.close keeps a lane whose PR is still open
-        lane_prs: dict[tuple[str, str], list[dict[str, Any]]] = {}
-        for branch, key in self.branch_lane.items():
-            lane_prs.setdefault(key, []).extend(by_branch.get(branch, []))
-        for (pid, lid), found in lane_prs.items():
-            if lid and apply_lane_prs(lane_in(self.project(pid), lid), found):
-                open_pr.setdefault(pid, set()).add(lid)
-        return open_pr
-
     def finish(self, open_pr: dict[str, set[str]], now: datetime) -> list[Project]:
-        # why: a lane only a build note started ends by reconcile.py's lane event (lane_truth.judge), not at its ETA
         for pid, text in self.pages.items():
             if wiki_status(text)[1] == "running":
                 self.project(pid)

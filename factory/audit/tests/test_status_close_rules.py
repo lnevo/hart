@@ -22,11 +22,13 @@ ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("factory/status", "factory/agent", "factory/audit/tests")
 import build  # noqa: E402
 import close_rules  # noqa: E402
+import job_lanes  # noqa: E402
 import owner_notify  # noqa: E402
 import summary  # noqa: E402
 import unowned  # noqa: E402
 import work  # noqa: E402
 import work_check  # noqa: E402
+from test_status_job_lanes import job, projects  # noqa: E402
 from test_workflows import HARNESS  # noqa: E402
 
 TZ = timezone(timedelta(hours=-5))
@@ -41,8 +43,8 @@ def waves(data: dict[str, Any], kind: str = unowned.ID) -> list[dict[str, Any]]:
     return sorted((p for p in data["projects"] if p.get("wave") == kind), key=lambda p: p["started"])
 
 
-def lane_ev(hhmm: str, lane: str, status: str, **more: Any) -> dict[str, Any]:
-    return {"at": at(hhmm), "kind": "lane", "project": "p", "lane": lane, "status": status, "what": "x"} | more
+def record(lane: str, **more: Any) -> dict[str, Any]:
+    return job(lane.lower(), lane, project="p", **more)
 
 
 def pr(number: int, branch: str, state: str = "OPEN", body: str = "", checks: str = "SUCCESS") -> dict[str, Any]:
@@ -67,38 +69,28 @@ def page(status: str, coordinator: str = "", rest: str = "") -> str:
 
 class ItemOneDone(unittest.TestCase):
     def test_a_done_page_drops_coordinator_and_eta_and_keeps_a_lane_with_an_open_pr(self) -> None:
-        evs = [
-            lane_ev("08:00", "L1", "running"),
-            lane_ev("08:01", "L2", "running", branch="b2"),
-            {"at": at("08:02"), "kind": "note", "project": "p", "text": "eta", "eta": "13:00"},
-        ]
-        (p,) = work.build_projects(evs, [pr(2, "b2")], {"p": page("done (2026-12-07)", "hart-1")})
+        eta = {"at": at("08:02"), "kind": "note", "project": "p", "text": "eta", "eta": "13:00"}
+        jobs = [record("L1"), record("L2", pr=2, state="review")]
+        p = projects([pr(2, "b2")], {"p": page("done (2026-12-07)", "hart-1")}, jobs, [eta])["p"]
         self.assertEqual((p.coordinator, p.eta, p.eta_at), ("", "", ""))
         self.assertEqual({ln.id: ln.status for ln in p.lanes}, {"L1": "closed", "L2": "review"})
 
+    BLOCKED = [
+        record("L1", pr=1, state="review", blocked_on={"kind": "ci", "why": "waits on CI"}),
+        record("L2", blocked_on={"kind": "owner", "why": "waits on owner"}),
+    ]
+
     def test_a_blocked_lane_with_an_open_pr_keeps_its_state_on_a_done_or_paused_page(self) -> None:
-        evs = [
-            lane_ev("08:00", "L1", "running", branch="b1"),
-            {"at": at("08:01"), "kind": "note", "project": "p", "lane": "L1", "text": "x", "blocker": "waits on CI"},
-            lane_ev("08:02", "L2", "running"),
-            {"at": at("08:03"), "kind": "note", "project": "p", "lane": "L2", "text": "x", "blocker": "waits on owner"},
-        ]
         for status, to in (("done (2026-12-07)", "closed"), ("paused (2026-12-07)", "paused")):
-            (p,) = work.build_projects(evs, [pr(1, "b1")], {"p": page(status)})
+            p = projects([pr(1, "b1")], {"p": page(status)}, self.BLOCKED)["p"]
             got = {ln.id: (ln.status, ln.blocker) for ln in p.lanes}
             self.assertEqual(got["L1"], ("blocked", "waits on CI"), status)
             self.assertEqual(got["L2"][0], to, "a blocked lane with no open PR closes by the page")
 
     def test_work_check_skips_a_lane_its_open_pr_keeps_as_close_does(self) -> None:
-        evs = [
-            lane_ev("08:00", "L1", "running", branch="b1"),
-            {"at": at("08:01"), "kind": "note", "project": "p", "lane": "L1", "text": "x", "blocker": "waits on CI"},
-            lane_ev("08:02", "L2", "running"),
-            {"at": at("08:03"), "kind": "note", "project": "p", "lane": "L2", "text": "x", "blocker": "waits on owner"},
-        ]
         for status in ("done (2026-12-07)", "paused (2026-12-07)"):
-            data = work.build(work.Logs(evs, [pr(1, "b1")], {"p": page(status)}, []), NOW, name_check=lambda _t: None)
-            data = json.loads(json.dumps(data))
+            logs = work.Logs([], [pr(1, "b1")], {"p": page(status)}, [], jobs=job_lanes.Jobs(self.BLOCKED))
+            data = json.loads(json.dumps(work.build(logs, NOW, name_check=lambda _t: None)))
             found = work_check.gaps(data)
             self.assertEqual((found["done_shows"], found["paused_runs"]), ([], []), status)
             gone = work_check.gaps(data | {"open_prs": []})  # why: with no open PR the kept lane is a gap again
@@ -142,13 +134,13 @@ class ItemTwoWaitsAndPaused(unittest.TestCase):
 
     def test_a_waiting_on_the_owner_list_is_what_a_project_waits_on(self) -> None:
         text = page("active", rest="\nThe owner asked for it.\n\n## Waiting on the owner\n\n- Pick A or B\n")
-        (p,) = work.build_projects([], [], {"p": text})
+        p = projects([], {"p": text})["p"]
         self.assertEqual(p.waits, "Waits on the owner: Pick A or B")
         self.assertEqual(close_rules.waits_on("x waits on y.\n", ["Pick"]), "x waits on y.", "a sentence comes first")
 
     def test_a_project_with_no_lanes_carries_what_it_waits_on(self) -> None:
         text = page("active", rest="\nStage 1 waits on the radio hardware.\n")
-        (p,) = work.build_projects([], [], {"p": text})
+        p = projects([], {"p": text})["p"]
         self.assertEqual(p.waits, "Stage 1 waits on the radio hardware.")
         self.assertEqual(work_check.gaps({"projects": [json.loads(json.dumps(work.asdict(p)))]})["no_waits"], [])
         self.assertEqual(
@@ -156,9 +148,7 @@ class ItemTwoWaitsAndPaused(unittest.TestCase):
         )
 
     def test_a_paused_project_pauses_its_lanes_and_their_etas(self) -> None:
-        evs = [lane_ev("08:00", "S-L0", "running"), lane_ev("08:01", "S-L1", "done")]
-        evs.append({"at": at("08:02"), "kind": "note", "project": "p", "lane": "S-L0", "text": "e", "eta": "13:00"})
-        (p,) = work.build_projects(evs, [], {"p": page("paused (2026-12-05)")})
+        p = projects([], {"p": page("paused (2026-12-05)")}, [record("S-L0"), record("S-L1", state="ended")])["p"]
         self.assertEqual({ln.id: (ln.status, ln.eta) for ln in p.lanes}, {"S-L0": ("paused", ""), "S-L1": ("done", "")})
         running = {"id": "p", "status": "paused", "lanes": [{"id": "S-L0", "status": "running"}]}
         self.assertEqual(work_check.gaps({"projects": [running]})["paused_runs"], ["p/S-L0"])
@@ -176,7 +166,7 @@ class ItemThreeEventLanes(unittest.TestCase):
             pr(6, "b-38", "MERGED", body="Lane P-L38a of wiki/projects/p.md"),
             pr(7, "b-take", "MERGED", body="Lane Takeover-20261207093233 of wiki/projects/p.md"),
         ]
-        (p,) = work.build_projects(evs, prs, {"p": page("active")})
+        p = projects(prs, {"p": page("active")}, evs=evs)["p"]
         self.assertEqual([ln.id for ln in p.lanes], ["P-L38a"])
         self.assertEqual(len(p.timeline), 3, "the events stay on the timeline")
 
@@ -208,14 +198,13 @@ class ItemFourDependabotAndUnowned(unittest.TestCase):
             (lane["id"], lane["status"], lane["prs"]), ("weekly", "queued", [1, 3]), "one wave: they overlap"
         )
         self.assertEqual((lane["eta"], lane["eta_at"]), ("", ""), "no batch runs, so no ETA")
-        self.assertEqual(data["unowned"], [2])
+        self.assertEqual([ln["prs"] for p in waves(data) for ln in p["lanes"]], [[2]])
         self.assertEqual(work_check.gaps(data)["unowned"], [])
-        self.assertEqual(work_check.gaps(data | {"unowned": []})["unowned"], ["#2"])
+        self.assertEqual(work_check.gaps(data | {"projects": [dep]})["unowned"], ["#2"])
 
     def test_no_dependabot_pr_and_no_batch_run_shows_no_batch_project(self) -> None:
         data = work.build(work.Logs([], [pr(2, "someone/else")], {}, []), NOW, name_check=lambda _t: None)
-        self.assertEqual([p["id"] for p in data["projects"]], [])
-        self.assertEqual(data["unowned"], [2])
+        self.assertEqual([p["id"] for p in data["projects"]], [unowned.ID])
 
     def test_an_old_batch_event_does_not_set_the_open_wave_lane_or_an_eta(self) -> None:
         evs = [{"at": at("10:30"), "kind": "lane", "project": "dependabot", "lane": "weekly", "status": "running"}]
@@ -368,73 +357,22 @@ class OnThePage(unittest.TestCase):
         self.assertEqual(got, [0, "Running · waits: Stage 1 waits on the radio."])
 
 
-PORCELAIN = """worktree /repo
-HEAD 1111
-branch refs/heads/main
-
-worktree /repo/.claude/worktrees/agent-a1
-HEAD 2222
-branch refs/heads/worktree-agent-a1
-locked
-
-worktree /repo/.claude/worktrees/odd
-HEAD 3333
-detached
-"""
-
-
-class UnownedProject(unittest.TestCase):
-    def setUp(self) -> None:
-        # why: these tests cover the time waves of Unowned; PR-based owners are tested in test_status_owners.py
-        patch = unittest.mock.patch.object(work.owners, "apply", return_value={})
-        patch.start()
-        self.addCleanup(patch.stop)
-
-    def built(self, logs: work.Logs) -> dict[str, Any]:
-        return work.build(logs, NOW, name_check=lambda _t: None)
-
-    def unowned(self, data: dict[str, Any]) -> dict[str, Any]:
-        (p,) = [p for p in waves(data) if p["status"] == "running"]
-        return p
-
-    def test_an_open_agent_pr_with_no_lane_line_is_an_unowned_lane_and_others_stay_out(self) -> None:
+class OtherProject(unittest.TestCase):
+    def test_a_pr_that_names_no_lane_shows_in_other_which_is_done_once_none_is_open(self) -> None:
         prs = [pr(5, "agent/claude/audit"), pr(6, "lnevo/mine"), pr(7, "dependabot/pip/x")]
-        data = self.built(work.Logs([], prs, {}, []))
-        p = self.unowned(data)
-        self.assertEqual((p["title"], p["status"], p["page"]), ("Unowned · 7 Dec #1", "running", ""))
-        self.assertEqual([(ln["id"], ln["status"], ln["prs"], ln["what"]) for ln in p["lanes"]],
-                         [("U-5", "review", [5], "PR 5")])  # fmt: skip
-        self.assertEqual(data["unowned"], [6])  # why: the owner's own branch is not agent work
+        data = work.build(work.Logs([], prs, {}, []), NOW, name_check=lambda _t: None)
+        (p,) = waves(data)
+        self.assertEqual((p["status"], p["page"], p["ended"]), ("running", "", ""))
+        got = [(ln["id"], ln["status"], ln["prs"], ln["what"]) for ln in p["lanes"]]
+        self.assertEqual(got, [("U-5", "review", [5], "PR 5"), ("U-6", "review", [6], "PR 6")])
         self.assertFalse(any(work_check.gaps(data).values()), work_check.gaps(data))
+        p = projects([pr(5, "agent/claude/old", "MERGED"), pr(8, "agent/claude/gone", "MERGED")], {})[unowned.ID]
+        self.assertEqual((p.status, bool(p.ended), len(p.lanes)), ("done", True, 2))
 
-    def test_with_no_open_unowned_work_no_wave_runs(self) -> None:
-        evs = [{"at": at("08:00"), "kind": "worktree", "branch": "agent/claude/gone", "topic": "gone", "text": "w"}]
-        prs = [pr(5, "agent/claude/old", "MERGED"), pr(8, "agent/claude/gone", "MERGED")]
-        data = self.built(work.Logs(evs, prs, {}, [], trees=[]))
-        self.assertEqual([p["status"] for p in waves(data)], ["done"], "F31: the closed wave keeps both merges")
-
-    def test_a_live_agent_worktree_no_project_names_is_a_running_lane(self) -> None:
-        trees = [
-            unowned.Tree("agent-a1", "worktree-agent-a1"),
-            unowned.Tree("wf_r-1", "worktree-wf_r-1"),  # why: its build note names a project, so it is that lane's
-            unowned.Tree("p-l1", "agent/claude/p-l1"),  # why: make wt PROJECT= LANE= named it
-            unowned.Tree("owner", "lnevo/sts-line"),
-        ]
-        evs = [
-            {"at": at("08:00"), "kind": "worktree", "branch": "agent/claude/p-l1", "project": "p", "lane": "P-L1"},
-            {"at": at("08:01"), "kind": "note", "project": "p", "lane": "P-L2", "eta": "13:00", "worktree": "wf_r-1"},
-        ]
-        data = self.built(work.Logs(evs, [], {"p": page("active")}, [], trees=trees))
-        (ln,) = self.unowned(data)["lanes"]
-        self.assertEqual((ln["id"], ln["status"], ln["branch"]), ("U-agent-a1", "running", "worktree-agent-a1"))
-        self.assertEqual(ln["what"], "worktree agent-a1, no PR yet")
-        self.assertEqual(work_check.gaps(data)["eta"], ["p/P-L1"])  # why: one-off work posts no ETA of its own
-
-    def test_a_takeover_worktree_is_its_projects_work_not_an_unowned_lane(self) -> None:
+    def test_a_takeover_worktree_is_its_projects_work_and_no_lane_of_it(self) -> None:
         # why: W5 of archive/history/wiki/projects/platform-modularity.md; make takeover's job runs make wt with no PROJECT=
         branch = "agent/claude/takeover-p-20261207-093233"
-        tree = unowned.Tree(branch.removeprefix("agent/claude/"), branch)
-        made = {"at": at("09:32"), "kind": "worktree", "branch": branch, "topic": tree.folder, "text": "w"}
+        made = {"at": at("09:32"), "kind": "worktree", "branch": branch, "text": "w"}
         body = "Lane Takeover-20261207093233 of wiki/projects/p.md: hart-b1 takes over as coordinator."
         cases = {
             "worktree, no PR yet": ([made], []),
@@ -443,120 +381,15 @@ class UnownedProject(unittest.TestCase):
         }
         for name, (evs, prs) in cases.items():
             with self.subTest(name):
-                data = self.built(work.Logs(evs, prs, {"p": page("active")}, [], trees=[tree]))
-                self.assertEqual(waves(data), [])
-                (p,) = [p for p in data["projects"] if p["id"] == "p"]
-                self.assertEqual(p["lanes"], [], "a takeover is no lane row")
-
-    def test_a_takeover_branch_of_a_project_with_no_page_stays_unowned(self) -> None:
-        branch = "agent/claude/takeover-gone-20261207-093233"
-        tree = unowned.Tree(branch.removeprefix("agent/claude/"), branch)
-        data = self.built(work.Logs([], [], {}, [], trees=[tree]))
-        self.assertEqual([ln["id"] for ln in self.unowned(data)["lanes"]], [f"U-{tree.folder}"])
+                p = projects(prs, {"p": page("active")}, evs=evs)["p"]
+                self.assertEqual((p.lanes, p.timeline), ([], evs), "a takeover is no lane row")
 
     def test_the_takeover_branch_rule_reads_the_slug_of_a_takeover_branch(self) -> None:
         for slug in ("p", "platform-modularity"):
             branch = f"agent/claude/takeover-{slug}-20261207-093233"
             self.assertEqual(close_rules.takeover_project(branch, {slug}), slug)
+            self.assertEqual(close_rules.takeover_project(branch, {"other"}), "", "a project with no page")
         self.assertEqual(close_rules.takeover_project("agent/claude/takeover-p", {"p"}), "")
-
-    def test_a_lane_run_of_unowned_takes_its_notes_and_keeps_merged_lanes_in_history(self) -> None:
-        evs = [{"at": at("08:00"), "kind": "note", "project": "unowned", "lane": "U-9", "eta": "13:00", "text": "r"}]
-        prs = [
-            pr(9, "agent/claude/x", body="Lane U-9 of unowned\n\nx"),
-            pr(4, "agent/claude/y", "MERGED", "Lane U-4 of unowned"),
-        ]
-        p = self.unowned(self.built(work.Logs(evs, prs, {}, [])))
-        got = {ln["id"]: (ln["status"], ln["eta"]) for ln in p["lanes"]}
-        self.assertEqual(got, {"U-9": ("review", "13:00"), "U-4": ("merged", "")})
-
-    def test_a_reviewed_one_off_pr_that_merged_ends_its_lane_and_the_project(self) -> None:
-        # why: review agents note from the main checkout, so no worktree ties U-<pr> to the PR's branch
-        evs = [{"at": at("08:00"), "kind": "note", "project": "unowned", "lane": "U-9", "eta": "13:00", "text": "r"}]
-        prs = [pr(9, "agent/claude/x"), pr(5, "agent/claude/old", "MERGED")]
-        lanes = [
-            (ln["id"], ln["status"], ln["prs"]) for ln in self.unowned(self.built(work.Logs(evs, prs, {}, [])))["lanes"]
-        ]
-        self.assertEqual(sorted(lanes), [("U-5", "merged", [5]), ("U-9", "review", [9])])  # why: F31: same wave
-        for state in ("MERGED", "CLOSED"):
-            with self.subTest(state=state):
-                data = self.built(work.Logs(evs, [pr(9, "agent/claude/x", state)], {}, []))
-                self.assertEqual([p["status"] for p in waves(data)], ["done"])
-
-    def test_a_note_only_lane_whose_eta_was_cleared_ends_and_closes_the_project(self) -> None:
-        # why: a lane id cut short before #2018 ("U-growth" for #2009) had only an ETA note, later cleared by hand
-        evs = [
-            {"at": at("08:00"), "kind": "note", "project": "unowned", "lane": "U-g", "eta": "09:00", "text": "ETA"},
-            {"at": at("10:00"), "kind": "note", "project": "unowned", "lane": "U-g", "eta_cleared": "09:00",
-             "text": "ETA 09:00 cleared", "source": "hand-clear"},
-        ]  # fmt: skip
-        data = self.built(work.Logs(evs, [], {}, [], trees=[]))
-        self.assertEqual([p["status"] for p in waves(data)], ["done"], "no open lane keeps it running")
-        kept = self.built(work.Logs(evs[:1], [], {}, [], trees=[]))
-        self.assertEqual([ln["status"] for ln in self.unowned(kept)["lanes"]], ["queued"], "an ETA still set stays")
-
-    def closed_episode(self) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-        evs = [
-            {"at": at("07:00"), "kind": "note", "project": "unowned", "lane": "U-3", "eta": "07:30", "text": "old"},
-            {"at": at("07:40"), "kind": "lane", "project": "unowned", "lane": "U-3", "status": "done"},
-            {"at": at("08:00"), "kind": "project", "project": "unowned", "status": "running", "source": "reconcile"},
-            {"at": at("08:01"), "kind": "note", "project": "unowned", "lane": "U-9", "eta": "13:00", "text": "r"},
-            {"at": at("11:30"), "kind": "project", "project": "unowned", "status": "done", "source": "reconcile"},
-        ]
-        return evs, [pr(9, "agent/claude/x", "MERGED", "Lane U-9 of unowned")]
-
-    def test_each_closed_episode_is_a_closed_wave_kept_after_the_day_ends(self) -> None:
-        # why: F31 replaces decision 3 of wiki/projects/housekeeping-rest.md: a closed wave stays in work.json
-        evs, prs = self.closed_episode()
-        for now in (NOW, NOW + timedelta(hours=13)):
-            data = work.build(work.Logs(evs, prs, {}, [], trees=[]), now, name_check=lambda _: None)
-            got = [(p["title"], p["status"], [ln["id"] for ln in p["lanes"]]) for p in waves(data)]
-            self.assertEqual(got, [("Unowned · 7 Dec #1", "done", ["U-3"]), ("Unowned · 7 Dec #2", "done", ["U-9"])])
-
-    def test_an_eta_the_reconciler_cleared_leaves_the_portal(self) -> None:
-        evs = [
-            lane_ev("08:00", "P-L1", "running"),
-            {"at": at("08:01"), "kind": "note", "project": "p", "lane": "P-L1", "eta": "09:00", "text": "go"},
-            {
-                "at": at("10:00"),
-                "kind": "note",
-                "project": "p",
-                "lane": "P-L1",
-                "eta_cleared": "09:00",
-                "source": "reconcile",
-            },
-        ]
-        (p,) = self.built(work.Logs(evs, [], {"p": page("active")}, [], trees=[]))["projects"]
-        self.assertEqual([(ln["id"], ln["status"], ln["eta"]) for ln in p["lanes"]], [("P-L1", "running", "")])
-
-    def test_the_next_carrier_reopens_a_closed_unowned_project_as_running(self) -> None:
-        evs, prs = self.closed_episode()
-        p = self.unowned(self.built(work.Logs(evs, [*prs, pr(12, "agent/claude/new")], {}, [], trees=[])))
-        self.assertEqual(p["status"], "running")
-        self.assertIn(("U-12", "review"), [(ln["id"], ln["status"]) for ln in p["lanes"]])
-
-    def test_a_project_lane_pr_stays_in_its_project(self) -> None:
-        prs = [pr(3, "agent/claude/p-l1", body="Lane P-L1 of p\n\nx")]
-        data = self.built(
-            work.Logs([], prs, {"p": page("active")}, [], trees=[unowned.Tree("p-l1", "agent/claude/p-l1")])
-        )
-        self.assertEqual(waves(data), [])
-        (p,) = data["projects"]
-        self.assertEqual([(ln.get("id"), ln.get("prs")) for ln in p["lanes"]], [("P-L1", [3])])
-
-    def test_the_worktree_list_skips_the_main_checkout_detached_and_prunable_trees(self) -> None:
-        self.assertEqual(unowned.parse_trees(PORCELAIN), [unowned.Tree("agent-a1", "worktree-agent-a1")])
-        gone = "\nworktree /repo/.claude/worktrees/gone\nHEAD 4444\nbranch refs/heads/agent/claude/gone\n"
-        gone += "prunable gitdir file points to non-existent location\n"
-        self.assertEqual(unowned.parse_trees(PORCELAIN + gone), [unowned.Tree("agent-a1", "worktree-agent-a1")])
-        held = (
-            f"\nworktree {Path.home()}/.cache/hart/held-worktrees/h-1/tree\nHEAD 5\nbranch refs/heads/agent/claude/h\n"
-        )
-        self.assertEqual(unowned.parse_trees(PORCELAIN + held), [unowned.Tree("agent-a1", "worktree-agent-a1")])
-        ok = unittest.mock.Mock(return_value=subprocess.CompletedProcess([], 0, PORCELAIN, ""))
-        self.assertEqual(len(unowned.live_trees(Path("/repo"), ok) or []), 1)
-        failed = unittest.mock.Mock(side_effect=subprocess.CalledProcessError(128, ["git"]))
-        self.assertIsNone(unowned.live_trees(Path("/repo"), failed))
 
 
 if __name__ == "__main__":

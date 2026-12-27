@@ -151,11 +151,6 @@ def queued(p: Project, text: str) -> None:
             p.unstarted -= 1
 
 
-class RecordBuilder(ProjectBuilder):
-    def lane_event(self, p: Project, ev: dict[str, Any], own: tuple[str, str]) -> None:
-        """An event stays in the project's timeline and says nothing about a lane."""
-
-
 def build_projects(
     evs: list[dict[str, Any]],
     read_prs: list[Pr] | None,
@@ -172,7 +167,7 @@ def build_projects(
         for j in job_record.with_prs(jobs.rows, prs)
         if j["state"] in OPEN or any(local(t) >= since for t in (j["updated"], j["ended"]) if t)
     ]
-    builder = RecordBuilder(evs, [p for p in prs if not fork(p)], pages, archived, coordinators)
+    builder = ProjectBuilder(evs, [p for p in prs if not fork(p)], pages, archived, coordinators)
     groups = grouped(rows, prs, {*pages, *archived})
     for (pid, _), group in groups.items():
         for branch in group.branches if pid == unowned.ID else ():

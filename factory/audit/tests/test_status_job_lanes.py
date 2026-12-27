@@ -10,6 +10,7 @@ import sys
 import tempfile
 import time
 import unittest
+from collections.abc import Iterable
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -119,6 +120,18 @@ def built(
     return json.loads(json.dumps(work.build(logs, NOW, name_check=lambda _t: None)))
 
 
+def projects(
+    prs: Iterable[dict[str, Any]],
+    pages: dict[str, str],
+    jobs: Iterable[dict[str, Any]] = (),
+    evs: Iterable[dict[str, Any]] = (),
+    archived: dict[str, str] | None = None,
+    coordinators: Iterable[dict[str, Any]] = (),
+) -> dict[str, work.Project]:
+    read = (list(evs), list(prs), pages, archived or {}, list(coordinators), NOW)
+    return {p.id: p for p in job_lanes.build_projects(*read, job_lanes.Jobs(list(jobs), ("s-1",)))}
+
+
 def lanes(data: dict[str, Any], project: str = "rerail") -> dict[str, dict[str, Any]]:
     return {ln["id"]: ln for p in data["projects"] if p["id"] == project for ln in p["lanes"]}
 
@@ -140,6 +153,10 @@ class FromRecords(unittest.TestCase):
             with self.subTest(first=first, second=second):
                 ln = lanes(built(mine, [pr(5, first, "W3"), pr(6, second, "W3")]))["W3"]
                 self.assertEqual((ln["status"], ln["prs"]), (want, [5, 6]))
+        ln = lanes(built([], [pr(5, lane="W3"), pr(6, "MERGED", "W3")]))["W3"]
+        self.assertEqual(ln["status"], "review", "an older open PR beside a newer merged one")
+        ln = lanes(built(mine, [pr(5, "CLOSED", "W3", closedAt=at(10, 30))]))["W3"]
+        self.assertEqual((ln["status"], ln["updated"]), ("done", at(10, 30)), "it ends when its only PR closed")
 
     def test_github_unread_or_cut_off_closes_nothing(self) -> None:
         mine = [job("a", "W3", pr=5, state="review"), job("b", "W2")]
@@ -272,6 +289,13 @@ class FromGithub(unittest.TestCase):
         self.assertEqual({p["title"] for p in data["projects"] if p["wave"] == "unowned"}, {"Other"})
         self.assertIn("dependabot", {p["wave"] for p in data["projects"]})
 
+    def test_other_runs_from_its_first_start_until_its_last_lane_ends(self) -> None:
+        merged = pr(7, "MERGED", createdAt=at(8), mergedAt=at(11, 30))
+        for first, want in ((pr(6), ("running", at(8), "")), (pr(6, "CLOSED"), ("done", at(8), at(11, 30)))):
+            with self.subTest(first=first["state"]):
+                (p,) = (p for p in built([], [first, merged])["projects"] if p["id"] == "unowned")
+                self.assertEqual((p["status"], p["started"], p["ended"]), want)
+
     def test_other_takes_no_eta_from_an_old_note(self) -> None:
         note = {"kind": "note", "project": "unowned", "eta": "09:30", "at": at(9)}
         by_id = {p["id"]: p for p in built([], [pr(6)], evs=[note, note | {"project": "rerail"}])["projects"]}
@@ -308,7 +332,45 @@ def line_today(data: dict[str, Any]) -> int:
     return summary.build(data, None, NOW)["totals"]["merged_today"]
 
 
+class EventsToProjects(unittest.TestCase):
+    PAGES = {pid: f"# {pid}\n\nStatus: active\n" for pid in ("rerail", "other-page")}
+    TAKEOVER = "Takeover-20261226093000"
+
+    def eta(self, *evs: dict[str, Any]) -> str:
+        return projects([], self.PAGES, evs=[{"at": at(9)} | ev for ev in evs])["rerail"].eta
+
+    def test_only_a_note_with_no_lane_sets_the_projects_eta(self) -> None:
+        note = {"kind": "note", "project": "rerail", "eta": "13:00"}
+        self.assertEqual(self.eta(note, note | {"lane": "W3", "eta": "14:00"}), "13:00")
+
+    def test_a_note_with_an_old_lane_name_is_project_work(self) -> None:
+        for lane in ("S1b 2", self.TAKEOVER):
+            made = {"kind": "worktree", "project": "rerail", "lane": lane, "branch": "b"}
+            with self.subTest("the note names the lane", lane=lane):
+                self.assertEqual(self.eta({"kind": "note", "project": "rerail", "lane": lane, "eta": "13:00"}), "13:00")
+            with self.subTest("the worktree of its branch names the lane", lane=lane):
+                self.assertEqual(self.eta(made, {"kind": "note", "branch": "b", "eta": "13:00"}), "13:00")
+
+    def test_an_event_with_no_project_goes_by_its_branch(self) -> None:
+        made = {"at": at(9), "kind": "worktree", "project": "rerail", "lane": "W3", "branch": "b"}
+        merge = {"at": at(11), "kind": "merge", "pr": 5}
+        cases = {
+            "a stored lane beats the Lane line": ([made], "Lane: W2 of other-page", "rerail"),
+            "a Lane line of an unknown page counts for nothing": ([], "Lane: W2 of nowhere", "unowned"),
+            "a Takeover line is its project's work": ([], f"Lane: {self.TAKEOVER} of rerail", "rerail"),
+        }
+        for name, (before, body, want) in cases.items():
+            with self.subTest(name):
+                got = projects([pr(5, headRefName="b", body=body)], self.PAGES, evs=[*before, merge])
+                self.assertEqual([pid for pid, p in got.items() if merge in p.timeline], [want])
+
+
 class Shape(unittest.TestCase):
+    def test_lanes_go_by_start_and_those_with_none_come_last(self) -> None:
+        prs = [pr(5, lane="W1", createdAt=None), pr(6, lane="W2", createdAt=at(8))]
+        got = projects(prs, {"rerail": "# R\n\nStatus: active\n"}, [job("a", "W3")])
+        self.assertEqual([ln.id for ln in got["rerail"].lanes], ["W2", "W3", "W1"])
+
     def test_queued_rows_come_from_the_page_in_its_order(self) -> None:
         data = built([job("a", "W3")])
         self.assertEqual(list(lanes(data)), ["W3", "W9", "W2"])
@@ -328,18 +390,11 @@ class Shape(unittest.TestCase):
         for evs, lead in (([], "Chief Engineer, since 2026-12-26 06:00"), ([took], "hart-1, since ")):
             self.assertIn(lead, built([], evs=evs)["projects"][0]["coordinator"])
 
-    def test_the_keys_are_those_of_the_event_log_build(self) -> None:
-        note = {"kind": "lane", "project": "rerail", "lane": "W3", "branch": "a", "at": at(9), "status": "running"}
-        old = json.loads(json.dumps(work.build(work.Logs([note], [], {"rerail": PAGE}, []), NOW)))
-        new = built([job("a", "W3")])
-
-        def keys(data: dict[str, Any]) -> list[set[str]]:
-            short = summary.build(data, None, NOW)
-            rows = (data, data["projects"][0], lanes(data)["W3"], data["up_next"][0], short, short["projects"][0])
-            return [set(r) for r in rows]
-
-        self.assertEqual(keys(new), keys(old))
-        self.assertEqual(keys(new), KEYS)
+    def test_the_keys_are_those_the_pages_read(self) -> None:
+        data = built([job("a", "W3")])
+        short = summary.build(data, None, NOW)
+        rows = (data, data["projects"][0], lanes(data)["W3"], data["up_next"][0], short, short["projects"][0])
+        self.assertEqual([set(r) for r in rows], KEYS)
 
 
 if __name__ == "__main__":
