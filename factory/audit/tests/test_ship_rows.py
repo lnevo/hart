@@ -24,8 +24,9 @@ import hartlib.root  # noqa: E402
 SHIP = load_module("hart_ship_rows_under_test", hartlib.root.REPO_ROOT / "factory/ship.py")
 ROWS, TIDY, MERGE = SHIP.ship_rows, SHIP.ship_tidy, SHIP.ship_merge
 GH_FAKE = (
-    f"#!{sys.executable}\nimport json, os, sys\n"
-    "print(json.dumps(json.load(open(os.environ['GH_OUT'])).get(sys.argv[sys.argv.index('--state') + 1], [])))\n"
+    '#!/bin/sh\nwhile [ "$1" != --state ]; do [ $# -gt 0 ] || exit 1; shift; done\n'
+    '[ $# -gt 1 ] && [ -d "$GH_OUT" ] || exit 1\n'
+    'if [ -f "$GH_OUT/$2" ]; then exec cat "$GH_OUT/$2"; fi\necho "[]"\n'
 )
 
 
@@ -155,7 +156,10 @@ class TidyBase(unittest.TestCase):
     def gh(self, states: dict) -> None:
         head = git(self.tree, "rev-parse", "HEAD") if self.tree.exists() else ""
         merged = [{"headRefOid": head, **pr} for pr in states.get("merged", [])]
-        self.out.write_text(json.dumps({**states, "merged": merged} if merged else states))
+        shutil.rmtree(self.out, ignore_errors=True)
+        self.out.mkdir()
+        for state, listed in ({**states, "merged": merged} if merged else states).items():
+            (self.out / state).write_text(json.dumps(listed) + "\n")
 
     def rm(self) -> str:
         return TIDY.rm(self.main, "topic")
