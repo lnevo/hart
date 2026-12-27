@@ -28,6 +28,7 @@ LINE = re.compile(
     r"Context: (100|[1-9]?[0-9])% at (20[0-9]{2}-[0-9]{2}-[0-9]{2}) ([0-9]{2}:[0-9]{2}) (UTC|EST|EDT), "
     rf"({'|'.join(map(re.escape, NAMES))})(?:, model ([A-Za-z0-9][A-Za-z0-9.-]{{0,39}}))?"
 )
+MODEL_ID = re.compile(r"claude-([a-z]+)-(\d+)[-.](\d{1,2})(?!\d)")
 
 
 def reading(comment: Any, now: datetime) -> tuple[datetime, dict[str, Any]] | None:
@@ -49,7 +50,7 @@ def reading(comment: Any, now: datetime) -> tuple[datetime, dict[str, Any]] | No
     return when, {
         "session": m[5].lower().replace(" ", "-"),
         "name": m[5],
-        "model": m[6] or "",
+        "model": f"{got[1].title()} {got[2]}.{got[3]}" if (got := MODEL_ID.match(m[6] or "")) else m[6] or "",
         "projects": [],
         "context": int(m[1]) if now - when <= STALE else None,  # why: a stale reading keeps the row with no number
         "at": when.astimezone(NEW_YORK).isoformat(),
@@ -91,4 +92,6 @@ def read(now: datetime, real: Run | None = None) -> list[dict[str, Any]]:
         # why: fixed words only; the answer and gh's error may hold text from a public PR
         print("work: crew comments not read", file=sys.stderr)
         return []
+    if len(comments) >= PAGE:
+        print(f"work: {PAGE} crew comments read, newer ones may be missing", file=sys.stderr)
     return rows(comments, now)
