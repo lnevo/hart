@@ -18,7 +18,8 @@ const ctx = {
   hartBuildTime: x => String(x)
 };
 vm.createContext(ctx);
-vm.runInContext(["hartClock", "hartSameDay", "hartBoardItem", "hartSpanLabel", "hartDueLabel", "hartLaneInstant", "hartBoardRows"].map(grab).join("\n"), ctx);
+vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "..", "admin", "admin-wire.js"), "utf8"), ctx);
+vm.runInContext(["hartClock", "hartSameDay", "hartBoardItem", "hartSpanLabel", "hartDueLabel", "hartBoardRows"].map(grab).join("\n"), ctx);
 
 const built = "2026-12-19T19:00:00";
 const work = {
@@ -41,4 +42,9 @@ assert.strictEqual(merge(2822).project, "", "no Lane line, no stripe");
 const lane = rows.find(r => r.project === "headquarters" && r.type !== "merge");
 assert.ok(lane, "the open lane is on the board");
 assert.strictEqual(W.projectSlot(merge(2820).project), W.projectSlot(lane.project), "same project, same stripe slot");
+// A late lane stays on the board with who is on it; data without `who` shows the project alone, as before.
+const lateWork = who => ({ ok: true, data: { built, projects: [{ id: "p", title: "Proj", status: "running", lanes: [{ id: "T1", status: "running", eta_at: "2026-12-19T18:48:00", who }] }] } });
+const lateRow = who => ctx.hartBoardRows(lateWork(who), null, null, Date.parse(built)).find(r => r.type === "late");
+assert.deepStrictEqual([lateRow("Codex").item, lateRow("Codex").value], ["PROJ · T1 · CODEX", "LATE BY 12 MIN"]);
+assert.deepStrictEqual([lateRow(undefined).item, lateRow(undefined).value], ["PROJ", "LATE BY 12 MIN"]);
 console.log("ok");

@@ -11,7 +11,8 @@ vm.runInNewContext(fs.readFileSync(path.join(__dirname, "..", "..", "admin", "fi
 const F = window.HartFilters;
 
 assert.deepStrictEqual(["running", "remote", "review", "ci", "merged", "done", "blocked", "queued", undefined].map(F.stateOf),
-  ["running", "running", "review", "landing", "merged", "merged", "queued", "queued", "queued"]);
+  ["running", "running", "review", "landing", "merged", "merged", "blocked", "queued", "queued"]);
+assert.deepStrictEqual(["in review", "in checks", "waiting on you"].map(F.stateOf), ["review", "landing", "waiting"]);
 
 const lanes = [
   { project: "Roster log", lane: "Join", prio: 2, eta_at: "2026-12-19T16:00:00-05:00", status: "queued" },
@@ -20,8 +21,11 @@ const lanes = [
   { project: "Roster log", lane: "Writer", eta_at: "2026-12-19T13:00:00-05:00", status: "running" },
 ];
 const order = sort => lanes.slice().sort(F.compare(sort)).map(l => l.lane);
-assert.deepStrictEqual(order("priority"), ["Cache", "Gate", "Join", "Writer"]);  // no PRIO comes last
 assert.deepStrictEqual(order("eta"), ["Writer", "Cache", "Gate", "Join"]);
-assert.deepStrictEqual(order("project"), ["Cache", "Gate", "Join", "Writer"]);
+assert.deepStrictEqual(order("project"), ["Cache", "Gate", "Join", "Writer"]);  // older data: PRIO, no PRIO last
+const paged = [{ lane: "b", project: "P", order: 1, who: "Ann", start: "2026-12-19T12:00:00Z", state: "queued" },
+  { lane: "a", project: "P", order: 0, state: "blocked" }, { lane: "c", project: "P", order: 2, who: "Bo", start: "2026-12-19T11:00:00Z", state: "running" }];
+const by = sort => paged.slice().sort(F.compare(sort)).map(l => l.lane);
+assert.deepStrictEqual([by("project"), by("state"), by("start"), by("who")], [["a", "b", "c"], ["c", "a", "b"], ["c", "b", "a"], ["b", "c", "a"]]);
 assert.deepStrictEqual(lanes.filter(l => F.stateOf(l.status) === "queued").map(l => l.lane), ["Join", "Gate"]);
 console.log("filters_test: ok");

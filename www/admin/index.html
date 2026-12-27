@@ -1207,22 +1207,6 @@ function hartAges(at, now) {
   return { short: d + "d", long: d === 1 ? "1 day ago" : d + " days ago" };
 }
 
-function hartLaneInstant(eta, nowMs) {
-  if (typeof eta !== "string") return null;
-  // work.json writes "YYYY-MM-DD HH:MM"; a bare "HH:MM" is that time today, or the next day when it is long past
-  if (/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/.test(eta)) {
-    const full = Date.parse(eta.replace(" ", "T"));
-    return Number.isNaN(full) ? null : full;
-  }
-  const m = /^(\d{1,2}):(\d{2})$/.exec(eta);
-  if (!m) return null;
-  const d = new Date(nowMs);
-  d.setHours(+m[1], +m[2], 0, 0);
-  let t = d.getTime();
-  if (t < nowMs - 12 * 3600 * 1000) t += 864e5;
-  return t;
-}
-
 function hartUpDown(value) {
   if (value === true) return "Up";
   if (value === false) return "Down";
@@ -1701,10 +1685,11 @@ function hartUpNextRows(list, now) {
   return (Array.isArray(list) ? list : []).filter(r => r && typeof r === "object").map(r => {
     const t = hartLaneInstant(r.eta_at || r.eta, now);
     const late = t != null && t < now;
-    const eta = r.eta ? String(r.eta) : "no ETA";
+    const start = hartStartText(r, now);
+    const at = r.eta && t != null ? hartEtaLabel(t, now) : r.eta ? String(r.eta) : start || "no ETA";
     return {
       title: (r.lane ? r.lane + " · " : "") + String(r.title || r.lane || ""),
-      mark: eta + " · " + String(r.state || ""),
+      mark: at + " · " + (late ? hartLateText(t, now) : String(r.state || "")),
       late,
       href: typeof r.url === "string" && r.url ? r.url : "/admin/super/#projects",
     };
@@ -1910,8 +1895,7 @@ function hartSpanLabel(prefix, ms) {
 function hartDueLabel(eta, instant, now) {
   const mins = Math.round((instant - now) / 60000);
   if (mins <= 60) return "IN " + Math.max(1, mins) + " MIN";
-  const when = new Date(instant);
-  return "DUE " + String(when.getHours()).padStart(2, "0") + ":" + String(when.getMinutes()).padStart(2, "0");
+  return "DUE " + hartEtaLabel(instant, now).toUpperCase();
 }
 
 function hartBoardItem(text) {
@@ -1934,6 +1918,8 @@ function hartBoardRows(work, summary, net, now) {
         const instant = Number.isNaN(etaAt) ? hartLaneInstant(lane.eta, now) : etaAt;
         const laneKey = lane.id != null && String(lane.id) !== "" ? String(lane.id) : "lane" + index;
         const key = String(project.id || item) + "-" + laneKey;
+        // who is on what, when the data says: "PROJECT · LANE · WHO"
+        const who = typeof lane.who === "string" && lane.who ? " · " + hartBoardItem(lane.id) + " · " + hartBoardItem(lane.who) : "";
         if (instant == null) {
           // no ETA: a lane that is under way still shows, with the time it started
           const began = typeof lane.started === "string" ? Date.parse(lane.started) : NaN;
@@ -1945,7 +1931,7 @@ function hartBoardRows(work, summary, net, now) {
             pastAt: began,
             priority: 5,
             severity: "info",
-            item: item + (lane.id != null && String(lane.id) !== "" && project.lanes.length > 1 ? " · " + hartBoardItem(lane.id) : ""),
+            item: item + (who || (lane.id != null && String(lane.id) !== "" && project.lanes.length > 1 ? " · " + hartBoardItem(lane.id) : "")),
             dept: "SUPERINTEND",
             project: String(project.id || ""),
             value: "STARTED " + hartClock(lane.started),
@@ -1962,10 +1948,10 @@ function hartBoardRows(work, summary, net, now) {
             at: instant,
             priority: 2,
             severity: "warn",
-            item: item,
+            item: item + who,
             dept: "SUPERINTEND",
             project: String(project.id || ""),
-            value: hartSpanLabel("LATE", now - instant),
+            value: hartLateText(instant, now).toUpperCase(),
             href: "/admin/super/#projects"
           });
           return;
@@ -1978,7 +1964,7 @@ function hartBoardRows(work, summary, net, now) {
           at: instant,
           priority: 3,
           severity: "active",
-          item: item,
+          item: item + who,
           dept: "SUPERINTEND",
           project: String(project.id || ""),
           value: value,
