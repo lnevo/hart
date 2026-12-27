@@ -446,6 +446,8 @@ def block(why: str, kind: str) -> None:
     with locked():
         links = {link(branch), link(name)}
         hits = [j for j in read_all()[0] if j["state"] in OPEN and link(j["branch"]) in links]
+        if not hits and not reason:  # why: nothing to clear; a new record would show as a running job
+            return
         # why: a job in review is the usual one to be blocked; beside a newer run of its lane, the newer run is meant
         job = min(hits, key=lambda j: bool(j["pr"])) if hits else fresh(job_id("", "", branch))
         save(filled(job, branch=branch) | {"blocked_on": reason})

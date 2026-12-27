@@ -359,6 +359,11 @@ class Life(JobCase):
             {j["id"]: bool(j["blocked_on"]) for j in jr.read_all()[0]}, {"rerail--w3a": True, "rerail--w3a.pr9": False}
         )
 
+    def test_clearing_a_block_with_no_record_writes_none(self) -> None:
+        os.chdir(self.tree(self.repo(), "topic", "agent/claude/topic"))
+        self.assertEqual(self.command("blocked", "--why="), 0)
+        self.assertEqual(jr.read_all(), ([], []))
+
     def test_the_sync_asks_for_the_prs_updated_last(self) -> None:
         jr.start("b")
         with mock.patch.object(jr.subprocess, "run", return_value=mock.Mock(stdout="[]")) as run:
