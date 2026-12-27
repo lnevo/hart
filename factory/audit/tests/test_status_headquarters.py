@@ -128,13 +128,14 @@ class LocalData(unittest.TestCase):
                 patch.object(build, "REPO", root),
                 patch.object(build.work.events, "now", return_value=NOW),
             ):
-                warnings = build.headquarters_json(root, True)
+                warnings = build.headquarters_json(root, True, [{"name": "mac"}])
             data = json.loads((root / "headquarters.json").read_text())
         self.assertEqual(warnings, ["headquarters.json: sts backup history unavailable"])
         self.assertEqual(data["backup_ages"]["roster"]["age_seconds"], 1)
         self.assertIsNone(data["backup_ages"]["operations"])
         self.assertIsNone(data["backup_ages"]["sts"])
         self.assertEqual(data["backup_ages"]["pi_tables"], {"none": True})
+        self.assertEqual(data["pools"], [{"name": "mac"}])
         self.assertEqual(data["operating_flag"], "set")
         self.assertEqual(data["model_pools"], {"claude": None, "grok": None, "codex": None})
         self.assertIsNone(data["api_spend"])
@@ -191,6 +192,7 @@ class LocalData(unittest.TestCase):
                 "summary_json": [],
                 "news_json": [],
                 "network_and_layout": [],
+                "timed_pools": [],
                 "headquarters_json": ["from headquarters"],
             }
             with (

@@ -218,6 +218,39 @@ class Meters(Home):
         self.starts("cloud", "no reading: no source a script can read")
 
 
+class Public(Home):
+    def rows(self, snapshot=mac, remote=box) -> dict[str, tuple]:
+        found = pool_lines.rows(snapshot, remote, NOW)
+        return {r["name"]: (r["state"], r["why"], r["age_min"]) for r in found}
+
+    def test_the_rows_name_no_host_path_or_command(self) -> None:
+        for state, want in (
+            ("up", ("free", "2 of 2 job slots free", 0)),
+            ("operating", ("blocked", "the operating flag is set", 0)),
+            ("unreachable", ("blocked", "it did not answer", 0)),
+            ("unset", ("no reading", "not set up", None)),
+        ):
+            with self.subTest(state=state):
+                self.assertEqual(self.rows(remote=lambda state=state: box(state))["windows"], want)
+        self.assertEqual(self.rows()["api"], ("no reading", "", None))
+        budget_forecast.save_balance(
+            budget_forecast.balance_path(), budget_forecast.Reading(60, NOW - timedelta(days=8))
+        )
+        self.assertEqual(self.rows()["api"], ("free", "$0.00 of $25.00 spent today, 0 jobs running", 8 * 24 * 60))
+        self.put(".cache/hart/launch-log.tsv", "damaged\n")
+        text = json.dumps(self.rows(remote=lambda: box("unreachable")))
+        for secret in ("box.example", str(self.home), "make ", "HART_"):
+            self.assertNotIn(secret, text)
+
+    def test_a_pool_that_cannot_be_read_says_so_and_the_others_go_on(self) -> None:
+        def broken() -> capacity.Remote:
+            raise ImportError("box.example at /Users/someone")
+
+        got = self.rows(remote=broken)
+        self.assertEqual(got["windows"], ("no reading", "its source could not be read", None))
+        self.assertEqual(got["mac"], ("free", "8 light or 7 editing agents free, 1 heavy jobs free", 0))
+
+
 class Failures(Home):
     def test_one_failing_pool_does_not_stop_the_others(self) -> None:
         self.put(f"{USAGE}/cursor.json", "not json")
