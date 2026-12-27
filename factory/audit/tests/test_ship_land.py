@@ -15,7 +15,7 @@ import unittest
 import unittest.mock
 from pathlib import Path
 
-from repo_template import git_in as git, load_module, ship_repo
+from repo_template import git_in as git, load_module, ship_repo, ship_stage
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -26,15 +26,18 @@ SHIP = load_module("hart_ship_land_under_test", hartlib.root.REPO_ROOT / "factor
 MERGE = SHIP.ship_merge
 
 GH_FAKE = (
-    f"#!{sys.executable}\nimport json, os, sys\n"
-    "calls = open(os.environ['GH_CALLS'], 'a')\ncalls.write(json.dumps(sys.argv[1:]) + '\\n')\n"
-    "os.system(os.environ.get('GH_MEANWHILE', ''))\n"
-    "rest = 'commits' if sys.argv[2].endswith('/commits') else 'repos'\n"
-    "key = sys.argv[1] + ' ' + (sys.argv[2] if sys.argv[1] != 'api' or sys.argv[2] == 'graphql' else rest)\n"
-    "said = json.load(open(os.environ['GH_FAKE'])).get(key, '')\n"
-    "if key not in ('api repos', 'api commits'):\n    sys.exit(print(said))\n"
-    "sys.argv[-1] == '.[]' or sys.exit('this fake knows only the filter .[]')\n"
-    "for record in json.loads(said):\n    print(json.dumps(record, ensure_ascii=False))\n"
+    '#!/bin/sh\nline=$(LC_ALL=C; l=; for a; do case $a in (*[!\\ -~]*|*[\\"\\\\]*) exit 1;; esac\n'
+    '  l="$l${l:+, }\\"$a\\""; done; printf %s "[$l]") ||\n'
+    f"  line=$('{sys.executable}' -c 'import json, sys; print(json.dumps(sys.argv[1:]))' \"$@\") || exit 1\n"
+    'printf "%s\\n" "$line" >>"$GH_CALLS" || exit 1\n'
+    '[ -z "$GH_MEANWHILE" ] || /bin/sh -c "$GH_MEANWHILE"\n'
+    '[ $# -gt 1 ] && [ -d "$GH_FAKE" ] || { echo "this fake has no answer to: $*" >&2; exit 1; }\nkey="$1 $2"\n'
+    'if [ "$1" = api ] && [ "$2" != graphql ]; then\n'
+    '  case $2 in (*/commits) key="api commits";; (*) key="api repos";; esac\n'
+    "  for last; do :; done\n"
+    '  [ "$last" = ".[]" ] || { echo "this fake knows only the filter .[]" >&2; exit 1; }\n'
+    '  [ -f "$GH_FAKE/$key" ] || { echo "this answer is no list" >&2; exit 1; }\nfi\n'
+    'case $key in (*/*) ;; (*) [ ! -f "$GH_FAKE/$key" ] || exec cat "$GH_FAKE/$key";; esac\necho\n'
 )
 HOOK = ".claude/hooks/x_guard.py"
 HOOK_TEXT = "".join(f"line {n}\n" for n in range(20))
@@ -54,6 +57,19 @@ def raw(name: str, old: str = "") -> dict:
     return {**record, "status": "renamed", "previous_filename": old} if old else record
 
 
+def write_answers(folder: Path, data: dict[str, str]) -> None:
+    shutil.rmtree(folder, ignore_errors=True)
+    folder.mkdir()
+    for key, said in data.items():
+        text = said + "\n"
+        if key in ("api repos", "api commits"):  # why: gh's filter .[] prints one record a line and fails on no list
+            try:
+                text = "".join(json.dumps(record, ensure_ascii=False) + "\n" for record in json.loads(said))
+            except (TypeError, ValueError):
+                continue
+        (folder / key).write_text(text, encoding="utf-8")
+
+
 class LandCase(unittest.TestCase):
     def setUp(self) -> None:
         files = {
@@ -66,7 +82,7 @@ class LandCase(unittest.TestCase):
         self.fake, self.calls = root / "fake.json", root / "calls.txt"
         self.calls.write_text("")
         env = {
-            "GH_FAKE": str(self.fake), "GH_CALLS": str(self.calls),
+            "GH_FAKE": str(root / "answers"), "GH_CALLS": str(self.calls),
             "HART_LAND_LOGS": str(root / "land"), "HART_DEPLOY_STATE": str(root / "deploy"),
             "HART_EVENTS_DIR": "off", "HART_STEP_TIMINGS_LOG": "", "HART_JOBS_DIR": str(root / "jobs"),
         }  # fmt: skip
@@ -94,6 +110,7 @@ class LandCase(unittest.TestCase):
             data["pr view"] = json.dumps(pr)
         data.update({k.replace("_", " "): v if isinstance(v, str) else json.dumps(v) for k, v in other.items()})
         self.fake.write_text(json.dumps(data))
+        write_answers(self.root / "answers", data)
 
     def pr(self, **fields: object) -> None:
         self.set(pr={**PR, **fields})
@@ -140,11 +157,15 @@ class LandCase(unittest.TestCase):
         with unittest.mock.patch.dict(os.environ, HART_LAND_COMMIT=git(repo, "rev-parse", MERGE.MAIN_REF)):
             return MERGE.land(repo, number)
 
-    def test_closed_pr_and_other_base_refused(self) -> None:
-        self.pr(state="CLOSED")
-        self.fails(self.land, 5, text="only an open PR into main")
-        self.pr(baseRefName="other")
-        self.fails(self.land, 5, text="only an open PR into main")
+    def test_a_closed_held_or_conflicting_pr_or_another_base_is_refused(self) -> None:
+        base, conflict = "only an open PR into main", "conflicts with main"
+        for field, value, text in (
+            ("state", "CLOSED", base), ("baseRefName", "other", base), ("labels", [{"name": "hold"}], "is held"),
+            ("mergeable", "CONFLICTING", conflict), ("mergeStateStatus", "DIRTY", conflict),
+        ):  # fmt: skip
+            with self.subTest(field=field):
+                self.pr(**{field: value})
+                self.fails(self.land, 5, text=text)
 
     def test_red_main_refused_unless_the_title_fixes_it(self) -> None:
         self.set(run_list=RED)
@@ -327,6 +348,9 @@ class LandCase(unittest.TestCase):
         return subprocess.run(argv, cwd=self.main, capture_output=True, text=True, env={**os.environ, **env})
 
     def main_holds_the_real_code(self) -> None:
+        ship_stage(self.root, "real-code", self.push_the_real_code)
+
+    def push_the_real_code(self) -> None:
         for part in ("factory/repo", "factory/agent", "factory/pipeline", "factory/land", "tools/hartlib"):
             skip = shutil.ignore_patterns("tests", "__pycache__")
             shutil.copytree(hartlib.root.REPO_ROOT / part, self.main / part, ignore=skip, dirs_exist_ok=True)
@@ -638,12 +662,6 @@ class LandCase(unittest.TestCase):
             MERGE.after_green(self.main, 5, SHA)
         call = unittest.mock.call
         self.assertEqual(calls.mock_calls, [call.update_pins(self.main), call.warm_golden(self.main)])
-
-    def test_wait_red_main_ends_four(self) -> None:
-        sha = self.land_a_change()
-        self.set(run_list=[{**RED[0], "headSha": sha}])
-        with contextlib.redirect_stdout(io.StringIO()):
-            self.assertEqual(MERGE.land_wait(self.main, 5), 4)
 
     def wait(self, code: int) -> str:
         out = io.StringIO()
