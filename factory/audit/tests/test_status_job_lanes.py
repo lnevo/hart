@@ -57,8 +57,8 @@ KEYS = [
         " questions samples_span started status timeline title total unscheduled unstarted waits wave",
         "blocker branch carried eta eta_at eta_cleared id prio prs started state status text updated waits what who",
         "eta eta_at lane order pr prio project start_at start_text state title url",
-        "attention built cards decisions github handling main next_eta projects schema totals waiting",
-        "blocked finished goal id lanes merged_today page review running status_text title total",
+        "built cards decisions github handling main next_eta projects schema totals waiting",
+        "blocked finished id merged_today review running status_text title total",
     )
 ]
 

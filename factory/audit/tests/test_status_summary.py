@@ -324,7 +324,6 @@ class AttentionChecksTest(NewYorkClock):
         w = work.build(work.Logs([], prs, {}, [], main=None, archived={}), NOW)
         got = summary.build(w, None, NOW)
         self.assertEqual([a["text"][:2] for a in got["handling"]], ["#1"])
-        self.assertEqual(got["attention"], [])
 
     def test_a_failed_warn_only_job_is_a_row_note_not_a_handling_item(self):
         prs = [
@@ -359,7 +358,6 @@ class SummaryTest(NewYorkClock):
         data = json.loads(json.dumps(work.build(work.Logs(evs, prs, pages, [], main=main, jobs=jobs), NOW)))
         got = summary.build(data, cards_read.join(SCORES, [], NOW.date()), NOW)
         (line,) = got["projects"]
-        self.assertEqual(line["lanes"], {"running": ["P-L40"], "review": ["P-L2", "P-L4"], "merged": ["P-L1", "P-L3"]})
         self.assertEqual(got["totals"], {"running": 1, "review": 2, "blocked": 0, "merged_today": 1})
         self.assertEqual(line["merged_today"], ["P-L1"])
         self.assertEqual(got["main"]["state"], "red")
@@ -372,7 +370,6 @@ class SummaryTest(NewYorkClock):
                 ("data", ""),  # why: PAGE has no Lanes table, so no lane has a description
             ],
         )
-        self.assertEqual(got["attention"], [])
         self.assertEqual([q["text"] for q in got["waiting"]], summary.owner_questions(PAGE))
         self.assertEqual([c["id"] for c in got["cards"]], ["code", "ux", "ax", "data"])
 
@@ -380,7 +377,7 @@ class SummaryTest(NewYorkClock):
         main = {"status": "completed", "done_conclusion": "success", "done_at": at("11:00"), "done_url": "u"}
         data = json.loads(json.dumps(work.build(work.Logs([], [], {"process-reset": PAGE}, [], main=main), NOW)))
         got = summary.build(data, None, NOW)
-        self.assertEqual((got["attention"], got["handling"], got["main"]["state"], got["cards"]), ([], [], "green", []))
+        self.assertEqual((got["decisions"], got["handling"], got["main"]["state"], got["cards"]), ([], [], "green", []))
         self.assertEqual(got["totals"], {"running": 0, "review": 0, "blocked": 0, "merged_today": 0})
 
     def test_needs_attention_lists_only_decisions_waiting_for_the_owner(self):
@@ -411,14 +408,8 @@ class SummaryTest(NewYorkClock):
             "decisions": [waiting, waiting | {"id": "D1206-cd34", "project": "gone", "lane": ""}],
         }
         got = summary.build(data, None, NOW)
-        self.assertEqual(
-            got["attention"],
-            [
-                {"kind": "decision", "text": "Process reset P-L27: Keep the old desk?", "url": "#decision-D1206-ab12"},
-                {"kind": "decision", "text": "gone: Keep the old desk?", "url": "#decision-D1206-cd34"},
-            ],
-        )
-        self.assertEqual([d["id"] for d in got["decisions"]], ["D1206-ab12", "D1206-cd34"])
+        titled = [(d["id"], d["title"]) for d in got["decisions"]]
+        self.assertEqual(titled, [("D1206-ab12", "Process reset"), ("D1206-cd34", "gone")])
         self.assertEqual(
             got["handling"],
             [
