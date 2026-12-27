@@ -129,4 +129,19 @@ drawn.forEach(html => assert.ok(html.includes(">day 28 09:00<") && !html.include
   const html = f({ lanes: [{ id: "A", status: "running", eta: "09:23", eta_at: 5, prs: [] }] }, "2026-12-27T12:00:00");
   assert.ok(!html.includes("09:23") && !html.includes("day "), html);
 });
+// The wire's "Over 70% context" line counts the sessions over 70, with no running project; 70 does not count, 71 does, no reading does not.
+Object.assign(ctx, { hartPaintRunning() {}, hartPaintDeploys() {} });
+vm.runInContext(grab(home, "hartPaintWork"), ctx);
+const wire = sessions => {
+  ctx.hartPaintWork({ ok: true, data: { built: "2026-12-27T12:00:00Z", projects: [], ...(sessions === undefined ? {} : { sessions }) } }, now);
+  return boxes["wire-handoff"].textContent;
+};
+assert.strictEqual(wire([{ name: "Cloud Engineer 3", context: 81, at: "2026-12-27T04:57:00Z" }]), "1 session ↗");
+assert.strictEqual(wire([{ context: 70 }]), "0 sessions ↗");
+assert.strictEqual(wire([{ context: 71 }, { context: 94 }, { context: 70 }]), "2 sessions ↗");
+assert.strictEqual(wire([{ context: null }, {}, { context: "95" }, null, { context: NaN }]), "0 sessions ↗");
+assert.strictEqual(wire(undefined), "Missing sessions");
+assert.strictEqual(wire({ context: 90 }), "Missing sessions");
+assert.strictEqual(boxes["handoff-running"].textContent, "0 hand-offs due");
+
 console.log("admin_missing_keys_test: ok");
