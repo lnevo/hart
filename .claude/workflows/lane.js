@@ -18,8 +18,8 @@ export const meta = {
 // A PR that touches a GUARDS path always gets the high review, whatever review or risky says. With neither field the
 // verdict of the agent that read the PR decides (RISKY_VERDICT); a PR with no verdict or no known paths gets the high
 // review. A `pr` lane given its head has no such agent: run the command yourself and pass `risky`.
-// With no project the lanes are one-off work: the project is unowned (the status page's Unowned group, make note
-// PROJECT=unowned), each PR body starts "Lane <id> of unowned" and a lane's id is U-<pr number>.
+// With no project the lanes are one-off work: the project is unowned (the status page's Other group),
+// each PR body starts "Lane <id> of unowned" and a lane's id is U-<pr number>.
 // A lane with `pr` skips Build and is reviewed as it stands (a PR built by hand or by an earlier run).
 // A lane with `pr` and `apply: true` is a fix round whose brief is work to do (lane data-phase3, PRs #1930-#1932: the
 // brief's owner decisions were never applied when every finding was dropped). After review and verify, the Fix phase
@@ -127,12 +127,6 @@ const VERDICT = {
   required: ['verdict', 'evidence'],
 }
 
-// Lane ETAs (lane P-L42): each agent posts its lane's ETA as minutes from now (make note ETA=+Nm resolves
-// them; a workflow script has no clock). Why these numbers: a build plus one review round took about 35 minutes in
-// the process-reset lanes, and GitHub's `check` about 15 more before make land can merge.
-const REVIEW_ROUND_MIN = 35
-const CHECK_MIN = 15
-
 // Model per task (lane P-L19): the low review of a low-risk PR runs on sonnet, because the explicit SMALL model wins
 // over the Opus default (CLAUDE_CODE_SUBAGENT_MODEL); the high review, the second review and every build and fix take
 // their agent file's model or that Opus default. finding-verifier is sonnet in its agent file; on a risky PR its
@@ -147,9 +141,8 @@ const slug = String(project).replace(/^.*\//, '').replace(/\.md$/, '')
 const names = [String(project).replace(/\//g, ''), ...((args && args.lanes) || []).map((l) => String(l.id))]
 const oddName = names.find((n) => !/^[\w.-]+$/.test(n))
 if (oddName !== undefined) throw new Error(`the project and every lane id may hold only letters, digits, _ . and -, not "${oddName}"`)
-const etaNote = (l, minutes, text, what = '') => `make note PROJECT=${slug} LANE=${l.id} ETA=+${minutes}m TEXT="${text}"${what ? ` WHAT="${what}"` : ''}`
-// A lane's one line on the status portal (lane U-L12): the build's first note logs it, ahead of the page's Lanes table
-// row. The title comes first because a brief's first sentence is often what to read ("Read wiki/projects/...").
+// A lane's one line on the status portal (lane U-L12): make job-start records it, for a lane the page's Lanes table has
+// no row for. The title comes first because a brief's first sentence is often what to read ("Read wiki/projects/...").
 // Quotes, backticks, $ and backslashes are dropped: the line goes into a shell command in double quotes.
 const WHAT_CHARS = 140
 const firstSentence = (t) => { const m = String(t || '').match(/^\s*(.+?[.!?])(?=\s|$)/s); return m ? m[1] : String(t || '') }
@@ -213,7 +206,6 @@ Standing for this lane:
 - The PR body starts "Lane ${l.id} of ${project}". Ship with make ready TITLE="${laneTitle(l)}" BODY_FILE=<file>. Never merge.
 ${WORKTREE(l.id.toLowerCase())}
 ${RULES(l)}
-- The note in this prompt's first line is your first command. Post no other note: the PR body's Lane line ties the PR to its lane. If the lane's ETA passed, run make note again with a new ETA=+Nm; make ready takes no ETA=.
 - A guard that blocks legitimate work: name it in "left" and stop that step; never rebuild a command around a guard.
 - ${RISKY_VERDICT('<pr>')}
 - Return pr, head (the full 40-character headRefOid), every changed path (gh pr diff <pr> --name-only), risky, a short summary, and what is left or not checked.`
@@ -252,18 +244,12 @@ Return each finding with file, line (a line that exists in the file at the PR's 
 // The head a review read is its proof that it ran (lane LE-10): an empty findings list with no head is "none returned".
 const REVIEW_HEAD = 'Return head: the full 40-character headRefOid of the PR you read. With no finding, findings is an empty list and head is still required; when you could not read the PR, return head "" so the lane stops instead of reading 0 findings. Return branch: the PR\'s headRefName (gh pr view N --json headRefName), "" when you could not read it.'
 
-// Each step moves the lane's ETA itself (lane U-L13): review start, each fix round, the CI wait and the land, so a
-// hand note is left for a real blocker.
-const reviewPrompt = (l, r, deep, again = false) => `First run ${etaNote(l, REVIEW_ROUND_MIN + CHECK_MIN, 'review started')}.
-Review PR #${r.pr} for correctness bugs only: wrong, unsafe or unbounded behaviour, a guard that fails open, data loss, wrong exit codes. Not style. Lane: ${laneTitle(l)}. ${deep
+const reviewPrompt = (l, r, deep) => `Review PR #${r.pr} for correctness bugs only: wrong, unsafe or unbounded behaviour, a guard that fails open, data loss, wrong exit codes. Not style. Lane: ${laneTitle(l)}. ${deep
   ? 'It touches process or layout code: read the changed functions whole and their callers.'
   : 'Low-risk paths: report only findings you would bet on; an empty list is the usual answer.'}
 ${FINDING_RULE}
 ${READ_PR(r.pr)}
-${REVIEW_HEAD}
-${applies(l) && !again
-  ? `Last, move the lane's ETA on: run ${etaNote(l, REVIEW_ROUND_MIN + CHECK_MIN, 'review done, apply round next')} (the lane's brief is applied next, with or without findings).`
-  : `Last, move the lane's ETA on: with a finding to fix, run ${etaNote(l, REVIEW_ROUND_MIN + CHECK_MIN, 'review done, fix round next')}; with none, run ${etaNote(l, CHECK_MIN, 'review done, waits on check')}.`}`
+${REVIEW_HEAD}`
 
 // A reviewer's text that ends in a full stop would read ".." with the one the prompt adds.
 const bare = (s) => String(s || 'not given').replace(/[.\s]+$/, '') || 'not given'
@@ -276,11 +262,10 @@ ${l.brief}
 
 ${real.length ? `Verified findings to fix as well, each with a test:\n${findingList(real)}` : 'No verified finding remains: the brief is the whole job.'}
 The PR's head must move: when nothing is pushed, the lane stops with the brief's work not applied. Say in "left" any part of the brief you did not do.`
-const fixPrompt = (l, r, real, deep, apply, fixEta = (deep ? REVIEW_ROUND_MIN : 0) + CHECK_MIN) => `You continue lane ${l.id} on PR #${r.pr}.
-First run ${etaNote(l, REVIEW_ROUND_MIN + fixEta, apply ? `apply round: the brief and ${real.length} finding(s)` : `fix round: ${real.length} finding(s)`)}.
+const fixPrompt = (l, r, real, apply) => `You continue lane ${l.id} on PR #${r.pr}.
 ${WORKTREE(`${l.id.toLowerCase()}-fix`, r.pr)}
 ${RULES({ ...l, files: l.files || r.files })}
-In your worktree run make sync-main PR=${r.pr} first (it merges the PR's branch), then ${apply ? 'apply the brief below and fix the verified findings listed with it' : 'fix these verified findings, each with a test'}, and ship with make ready PR=${r.pr} MSG="${l.id} fix: <one line on what this round changed>" BODY_FILE=<file> (the PR keeps its title, so add no TITLE=; MSG= is the commit message, with no double quote, backtick, $ or backslash; the body goes under an Update heading; the first note above already set the lane's ETA to the end of ${deep ? 'the second review and ' : ''}GitHub's check). Never merge.
+In your worktree run make sync-main PR=${r.pr} first (it merges the PR's branch), then ${apply ? 'apply the brief below and fix the verified findings listed with it' : 'fix these verified findings, each with a test'}, and ship with make ready PR=${r.pr} MSG="${l.id} fix: <one line on what this round changed>" BODY_FILE=<file> (the PR keeps its title, so add no TITLE=; MSG= is the commit message, with no double quote, backtick, $ or backslash; the body goes under an Update heading). Never merge.
 The round is done only when make ready PR=${r.pr} has pushed: gh pr view ${r.pr} --json headRefOid shows a head other than ${r.head || 'the one you started from'}. A commit left in your worktree is not a fix, and a head that did not move stops the lane. When make ready stops, fix what it names and run it again; when you cannot, say what stopped it in "left".
 ${apply ? applyBody(l, real) : findingList(real)}${checkOnly(l) ? `
 The lane's brief, a review or check given for context (it adds no work beyond these findings):
@@ -301,10 +286,9 @@ const startHeadPrompt = (l, pr = l.pr) => `Lane ${l.id} ${applies(l) ? 'applies 
 Run gh pr view ${pr} --json number,headRefOid,headRefName,state and gh pr diff ${pr} --name-only. Return pr ${pr}, head (the full headRefOid), branch (the headRefName), every changed path, a one-line summary and left. ${RISKY_VERDICT(pr)}`
 const readPr = (prompt, label) => agent(prompt, { label, phase: 'Build', schema: PR_SCHEMA })
 
-// The launch note comes first, ahead of the brief (lane HK-L5): it records the project and lane with the harness
-// worktree's folder (make note logs worktree=), so the portal and the reconciler never take the worktree for an
-// unowned lane. A build agent once read the brief first and posted no note, and its worktree showed as U-wf_<run>-<n>.
-const launchNote = (l) => `Before anything else, in the folder you start in, run ${etaNote(l, REVIEW_ROUND_MIN + CHECK_MIN, 'build started', laneWhat(l))} (the lane's ETA and description on the status portal; it ties this worktree to project ${slug}, lane ${l.id}). Then run make job-start PROJECT=${slug} LANE=${l.id} WHAT="${laneWhat(l)}" (the job's record). When you start in the main checkout, run both in your new worktree once make wt made it.
+// The job's record comes first, ahead of the brief (lane HK-L5): it ties the harness worktree to the project and lane.
+// A build agent once read the brief first and recorded nothing, and its worktree showed as U-wf_<run>-<n>.
+const launchNote = (l) => `Before anything else, in the folder you start in, run make job-start PROJECT=${slug} LANE=${l.id} WHAT="${laneWhat(l)}" (the job's record: the lane's description and due time on the status portal). When you start in the main checkout, run it in your new worktree once make wt made it.
 
 `
 const build = async (l) => {
@@ -461,7 +445,7 @@ const results = await pipeline(
       const where = known.length ? `branch ${[...new Set(known)].join(' / ')} is` : 'branch could not be read, so it is taken as'
       return { ...s, stop: `review only: PR #${s.r.pr}'s ${where} outside the Mac's fix route (make sync-main and make ready PR= take only ${FIX_ROUTE}* branches); ${s.real.length} verified finding(s) in open for the PR's own author`, open: s.real }
     }
-    const out = await fixed(s, await agent(fixPrompt(s.l, s.r, s.real, s.deep || apply, apply), {
+    const out = await fixed(s, await agent(fixPrompt(s.l, s.r, s.real, apply), {
       label: `${apply ? 'apply' : 'fix'} ${s.l.id}`, phase: 'Fix', agentType: s.l.agentType, isolation: 'worktree', schema: BUILD_SCHEMA,
     }))
     if (out.stop) return { ...s, stop: out.stop }
@@ -474,7 +458,7 @@ const results = await pipeline(
     if (!s.deep && !out.fromGithub && !apply) return { ...s, r: r2 }
     // The brief's work is unreviewed, so an apply round's second review is the high one, on any paths.
     const deep = s.deep || apply
-    const again = await agent(reviewPrompt(s.l, r2, deep, true) + ' This is a second review after fixes; report only important findings.' +
+    const again = await agent(reviewPrompt(s.l, r2, deep) + ' This is a second review after fixes; report only important findings.' +
       (apply ? checkApplied : '') + (out.fromGithub && s.real.length ? checkFixed(s.real) : ''), {
       label: `re-review ${s.l.id}`, phase: 'Review', schema: FINDINGS, effort: 'high',
     })

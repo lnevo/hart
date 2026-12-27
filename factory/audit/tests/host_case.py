@@ -5,8 +5,6 @@ from __future__ import annotations
 import os
 import socket
 import subprocess
-import sys
-import unittest
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from types import ModuleType
@@ -72,21 +70,3 @@ def fake_worktrees(
         no_host(),
     ):
         yield
-
-
-def fake_scan(test: unittest.TestCase, cwds: Sequence[tuple[int, str]] = ()) -> None:
-    busy = sys.modules["worktree_list"]  # why: Busy.scan() calls this module's process_cwds
-    patcher = mock.patch.object(busy, "process_cwds", return_value=list(cwds))
-    patcher.start()
-    test.addCleanup(patcher.stop)
-    listing = mock.patch.object(busy, "list_processes", return_value={})  # why: the own-shell check lists processes too
-    listing.start()
-    test.addCleanup(listing.stop)
-
-
-def hermetic(test: unittest.TestCase, cwds: Sequence[tuple[int, str]] = (), worktree_list: bool = True) -> None:
-    fake_scan(test, cwds)
-    # why: a sweep test lists the worktrees of its own temporary repo
-    guard = no_host(worktree_list=worktree_list)
-    guard.__enter__()
-    test.addCleanup(guard.__exit__, None, None, None)

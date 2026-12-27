@@ -7,12 +7,12 @@ nobody types a time. One file per local day: ~/.cache/hart/events/YYYY-MM-DD.jso
 A line is {"at": ISO time with offset, "kind": KIND, "text": one line, ...fields}. Kinds and their usual fields:
   project   project, status (running | done), text          a project starts or ends
   lane      project, lane, status, text [pr, branch, what]  a lane starts, changes state or ends
-  worktree  branch, topic [project, lane, what] | branch, status  make wt made a worktree (maps the branch to its lane); the sweep removed it (status done)
+  worktree  branch, topic [project, lane, what] | branch, status  a worktree was made or removed; nothing writes new ones
   merge     pr, commit, text                                a PR merged through make land
   land      pr, exit, text                                  a land job ended without a merge
   deploy    host, exit, text [commit, counts]               a deploy to the Pi, Windows or the website ended
   remote    branch, exit, text                              a make remote run ended; kind ready: a make ready run, + step, check
-  note      text [project, lane, eta, blocker, what, prio]        make note: an ETA, a blocker, an owner ruling
+  note      project, context, text                          a lead's context %, posted by its statusline; older ones hold an eta or a blocker
   sample    mac_load1, mac_cpus, win_load1, ...             host load, written by the status build
 
 Shell: python3 factory/agent/events.py KIND "TEXT" [key=value ...]   (pr and exit must be integers; the rest stays text)"""
@@ -67,31 +67,12 @@ def project_slug(value: Any) -> Any:
 # why: lane S6 of code-sweep: a shell word-split gave lane="S1b 2" and the portal drew it as a lane
 LANE_ID = re.compile(r"\A[A-Za-z0-9][\w.-]*\Z", re.ASCII)
 LANE_KINDS = ("lane", "worktree", "note")  # why: the kinds that make a lane row on the portal
-# why: one-off agent work has no wiki/projects page; make note and "Lane U-<pr> of unowned" name this project
+# why: one-off agent work has no wiki/projects page; "Lane U-<pr> of unowned" names this project
 UNOWNED = "unowned"
-
-
-def eta_lane(ev: dict[str, Any]) -> tuple[str, str]:
-    slug, lane = str(ev.get("project") or ""), str(ev.get("lane") or "")
-    if not slug and ev.get("kind") == "merge" and isinstance(ev.get("pr"), int):
-        # why: make land logs a PR with no Lane line with no lane; its review notes call it U-<pr> of unowned
-        return UNOWNED, f"U-{ev['pr']}"
-    return slug, lane
 
 
 def plain_lane(value: Any) -> bool:
     return isinstance(value, str) and bool(LANE_ID.match(value))
-
-
-def lane_worktree(cwd: Path | None = None) -> str:
-    # why: the coordinator works in the main checkout ('' here); a lane agent in .claude/worktrees/<folder>
-    parts = (cwd or Path.cwd()).parts
-    return next((parts[i + 2] for i in range(len(parts) - 2) if parts[i : i + 2] == (".claude", "worktrees")), "")
-
-
-def note_starts_lane(ev: dict[str, Any]) -> bool:
-    # why: a lane agent's note from its worktree starts a lane; a planning ETA (make note) names no worktree
-    return bool(ev.get("eta") and ev.get("worktree")) and not ev.get("blocker") and not ev.get("source")
 
 
 def append(

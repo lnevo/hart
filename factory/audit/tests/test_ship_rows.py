@@ -404,6 +404,31 @@ class TidyCase(TidyBase):
         self.old(self.tree)
         self.assertEqual(TIDY.sweep(self.main), ["removed topic (its session pid 999999 is gone)"])
 
+    def test_a_dead_session_lock_keeps_a_tree_whose_git_files_give_no_time(self) -> None:
+        self.gh({"merged": [{"number": 4}]})
+        self.old(self.tree)
+        self.lock("claude agent x (pid 999999)")
+        with unittest.mock.patch.object(TIDY.ship_locks, "touched", return_value=None):
+            self.assertRegex(TIDY.sweep(self.main)[0], "^waiting topic: locked .*its session is gone but")
+        self.assertTrue(self.tree.exists())
+
+    def test_the_later_of_head_and_index_says_when_a_tree_was_touched(self) -> None:
+        self.gh({"merged": [{"number": 4}]})
+        self.lock("claude agent x (pid 999999)")
+        gitdir = Path(git(self.tree, "rev-parse", "--absolute-git-dir"))
+        for fresh in ("HEAD", "index"):
+            self.old(self.tree)
+            os.utime(gitdir / fresh)
+            with self.subTest(fresh):
+                self.assertRegex(TIDY.sweep(self.main)[0], "^waiting topic: locked .*its session is gone but")
+
+    def test_a_lock_with_no_text_keeps_a_merged_tree(self) -> None:
+        self.gh({"merged": [{"number": 4}]})
+        self.old(self.tree)
+        git(self.main, "worktree", "lock", str(self.tree))
+        self.assertEqual(TIDY.sweep(self.main), ["waiting topic: locked ()"])
+        self.assertTrue(self.tree.exists())
+
     def test_a_released_lock_is_unlocked_and_a_held_one_is_never_forced(self) -> None:
         self.gh({"merged": [{"number": 4}]})
         self.lock("hart: lane branch agent/claude/topic")
@@ -668,6 +693,14 @@ class TidyCase(TidyBase):
         (line,) = TIDY.sweep(self.main)
         self.assertEqual(line, "removed topic (idle on origin/main with no PR for 6:00:00)")
         self.assertFalse(self.tree.exists())
+
+    def test_a_tree_with_no_pr_is_not_idle_when_its_git_files_give_no_time(self) -> None:
+        self.old(self.tree)
+        with unittest.mock.patch.object(TIDY.ship_locks, "touched", return_value=None):
+            self.assertEqual(TIDY.sweep(self.main), ["worktree sweep: nothing merged to remove"])
+        (self.tree / ".git").write_text("no folder named")
+        self.assertEqual(TIDY.sweep(self.main), ["worktree sweep: nothing merged to remove"])
+        self.assertTrue(self.tree.exists())
 
     def test_an_idle_tree_with_an_open_pr_or_off_main_is_kept(self) -> None:
         self.old(self.tree)

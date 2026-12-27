@@ -23,7 +23,6 @@ import deploy_lock  # noqa: E402
 import events  # noqa: E402
 import flow_rows as F  # noqa: E402
 import golden_warm as W  # noqa: E402
-import lanes  # noqa: E402
 import run_progress as P  # noqa: E402
 
 
@@ -72,7 +71,7 @@ class Review(Case):
             f"{stamp(300)}\treview\tstart\t0\tok\t\thart\t\t\t\tproject=unowned lane=U-9",
             f"{stamp(120)}\treview\tstart\t0\tok\t\thart\t\t\t\tproject=unowned lane=U-7",
         )
-        lanes.post_note(lanes.Note("review done, fix round next", "unowned", "U-9", "", "", "", "", ""))
+        F.review_mark("review done, fix round next", "unowned", "U-9")
         end = self.rows("review")[-1]
         self.assertEqual((end[2], end[4]), ("end", "ok"))
         self.assertAlmostEqual(int(end[3]), 300, delta=5)
@@ -80,7 +79,7 @@ class Review(Case):
         self.assertEqual(self.words(end)["lane"], "U-9")
 
     def test_review_started_writes_a_start_row(self) -> None:
-        lanes.post_note(lanes.Note("review started", "unowned", "U-5", "+20m", "", "", "", ""))
+        F.review_mark("review started", "unowned", "U-5")
         row = self.rows("review")[-1]
         self.assertEqual((row[2], row[3], row[4]), ("start", "0", "ok"))
         self.assertEqual(self.words(row), {"project": "unowned", "lane": "U-5"})

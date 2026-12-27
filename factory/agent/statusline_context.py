@@ -30,7 +30,7 @@ UNREADABLE = "statusline: no data"
 STEP = 5  # why: the owner's throttle: a new reading only when it moved this many points
 EVERY = timedelta(minutes=10)  # why: or when this long passed since the last one
 SOURCE = "statusline"  # why: factory/status/work.py keeps a lane's blocker through a note a tool posted
-TEXT = "lead context"  # why: the text the leads' own make note CONTEXT= readings carry
+TEXT = "lead context"  # why: the text of a lead's context reading
 MARK = b'"coordinator"'
 ANY = "*"  # why: the state key of the session's own reading, beside one key per led project
 SESSION = re.compile(r"\A[A-Za-z0-9_-]{1,128}\Z")

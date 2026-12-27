@@ -3,9 +3,8 @@
 .PHONY: jobs status-preview capacity orient inflight launch-log codex-review api-pace
 
 .PHONY: housekeeping session-watch inbox-wait
-housekeeping:  ## Worktree sweep, notes over 30 days old moved to .claude/progress/archive and kept for good, logs, per-session context files and Codex job folders over 30 days old deleted (age_prune.py), worktrees held for 30 days deleted (held_prune.py) and merged local branches deleted (git branch -d), then the lane-row reconcile (its failure does not change the exit code) and the owner alarms (main red twice, portal stale, a worktree kept over 24 h); DRY=1 names them only. Cron runs it hourly
-	@rc=0; $(PY) factory/agent/housekeeping.py run $(if $(filter 1 yes true,$(value DRY)),--dry-run) || rc=$$?; \
-	$(PY) factory/agent/reconcile.py $(if $(filter 1 yes true,$(value DRY)),--dry-run) || echo 'make housekeeping: reconcile failed; run make housekeeping again' >&2; exit $$rc
+housekeeping:  ## Worktree sweep, notes over 30 days old moved to .claude/progress/archive and kept for good, logs, per-session context files and Codex job folders over 30 days old deleted (age_prune.py), worktrees held for 30 days deleted (held_prune.py) and merged local branches deleted (git branch -d) and the owner alarms (main red twice, portal stale, a worktree kept over 24 h); DRY=1 names them only. Cron runs it hourly
+	@$(PY) factory/agent/housekeeping.py run $(if $(filter 1 yes true,$(value DRY)),--dry-run)
 
 session-watch:  ## One pass of the session watch (launchd runs it every few minutes; plist: session_watch.py plist; not installed by a target): context alerts at 50% and at each 10 points more (firmer from 70%), a red or unlanded agent PR and a stale desk-state.md into ~/.cache/hart/inbox; DRY=1 prints the alerts and writes nothing; TYPE=1 types a pointer into the tab of a role with no inbox-wait
 	@$(PY) factory/agent/session_watch.py run $(if $(filter 1 yes true,$(value DRY)),--dry-run) $(if $(filter 1 yes true,$(value TYPE)),--type-into-tabs)

@@ -7,6 +7,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -17,8 +18,9 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/agent")
+hartlib.root.use("factory/agent", "factory/repo")
 
+import job_record  # noqa: E402
 import report_cards_nightly as nightly  # noqa: E402
 import report_cards_project as project  # noqa: E402
 from report_cards_code import MeasureError, Tree, load_rubric  # noqa: E402
@@ -176,12 +178,69 @@ class Housekeeping(unittest.TestCase):
     def test_an_absent_source_is_no_figure(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             env = {"HART_EVENTS_DIR": f"{tmp}/events", "HART_DECISIONS_FILE": f"{tmp}/decisions/answers.jsonl"}
+            env["HART_JOBS_DIR"] = f"{tmp}/jobs"
             listed = mock.patch.object(project, "run", return_value=f"worktree {tmp}\n")
             with mock.patch.dict(os.environ, env), listed:
-                self.assertRaises(MeasureError, project.stale_rows, ROOT)
+                self.assertRaises(MeasureError, project.job_counts, ROOT, NOW)
+                Path(tmp, "jobs").mkdir()
+                self.assertRaisesRegex(MeasureError, "no job records", project.job_counts, ROOT, NOW)
                 Path(tmp, "events").mkdir()
                 Path(tmp, "events/2026-01-08.jsonl").write_text("")
                 self.assertRaises(MeasureError, project.questions_unprompted, NOW)
+
+    def job(self, folder: Path, name: str, due: int = 60, **more: object) -> None:
+        at = {
+            k: (NOW + timedelta(minutes=m)).isoformat() for k, m in (("started", -300), ("updated", -5), ("due", due))
+        }
+        row = job_record.BLANK | at | {"id": name, "state": "running", "branch": f"agent/claude/{name}"} | more
+        (folder / f"{name}.json").write_text(json.dumps(row))
+
+    def test_the_job_records_give_the_lost_and_the_late_jobs(self) -> None:
+        ended = {"number": 5, "state": "MERGED", "headRefName": "agent/claude/landed", "body": "", "mergedAt": None}
+        ended |= {"createdAt": (NOW - timedelta(hours=1)).isoformat(), "closedAt": NOW.isoformat()}
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"HART_JOBS_DIR": tmp}):
+            at = Path(tmp)
+            self.job(at, "ahead", who={"session": "s"})
+            self.job(at, "late", -1, who={"session": "s"})
+            self.job(at, "lost", who={"session": "gone"})
+            self.job(at, "landed", -90, who={"session": "gone"})
+            self.job(at, "stuck", -90, who={"session": "s"}, blocked_on={"kind": "owner", "why": "x"})
+            self.job(at, "waits", -90, who={"session": "gone"}, state="review", pr=9)
+            self.job(at, "old", -90, state="ended", ended=NOW.isoformat())
+            here = mock.patch.object(project.job_record, "worktrees", return_value={"agent/claude/late"})
+            live = mock.patch.object(project.session_registry, "running_sessions", return_value={"s": 1})
+            with here, live, mock.patch.object(project, "run", return_value=json.dumps([ended])):
+                self.assertEqual(project.job_counts(ROOT, NOW), {"lost_jobs": 1, "late_jobs": 1})
+                late = json.loads((at / "late.json").read_text())
+                self.addCleanup(time.tzset)
+                with mock.patch.dict(os.environ, {"TZ": "Asia/Tokyo"}):  # why: east of UTC, so a wrong zone shows
+                    time.tzset()
+                    naive = (NOW - timedelta(minutes=1)).astimezone().replace(tzinfo=None).isoformat()
+                    (at / "late.json").write_text(json.dumps(late | {"due": naive}))
+                    self.assertEqual(project.job_counts(ROOT, NOW)["late_jobs"], 1, "a time with no zone is the host's")
+                time.tzset()
+            many = json.dumps([ended] * 1000)
+            for gone in ({"side_effect": MeasureError("502")}, *({"return_value": x} for x in (many, "{}", '""'))):
+                with here, live, mock.patch.object(project, "run", **gone):
+                    self.assertRaises(MeasureError, project.job_counts, ROOT, NOW)
+            unknown = mock.patch.object(project.session_registry, "running_sessions", return_value=None)
+            with here, unknown, mock.patch.object(project, "run", return_value="[]"):
+                self.assertRaises(MeasureError, project.job_counts, ROOT, NOW)
+            (at / "ahead.json").write_text("{")
+            with here, live, mock.patch.object(project, "run", return_value="[]"):
+                self.assertRaises(MeasureError, project.job_counts, ROOT, NOW)
+
+    def test_a_session_file_that_cannot_be_read_gives_no_figure(self) -> None:
+        with tempfile.TemporaryDirectory() as jobs, tempfile.TemporaryDirectory() as tmp:
+            self.job(Path(jobs), "a", who={"session": "s"})
+            file = Path(tmp, "1.json")
+            file.write_text(json.dumps({"pid": os.getpid(), "sessionId": "s"}))
+            here = mock.patch.object(project.job_record, "worktrees", return_value=set())
+            env = mock.patch.dict(os.environ, {"HART_JOBS_DIR": jobs, "HART_SESSIONS_DIR": tmp})
+            with env, here, mock.patch.object(project, "run", return_value="[]"):
+                self.assertEqual(project.job_counts(ROOT, NOW), {"lost_jobs": 0, "late_jobs": 0})
+                file.write_text("{")
+                self.assertRaises(MeasureError, project.job_counts, ROOT, NOW)
 
     def test_a_question_no_session_was_shown_counts_after_an_hour(self) -> None:
         asked = [{"id": n, "at": (NOW - timedelta(hours=h)).isoformat()} for n, h in (("a", 2), ("b", 2), ("c", 0))]
@@ -237,8 +296,8 @@ class Cards(unittest.TestCase):
 
     def test_the_project_card_has_a_new_label_and_the_four_areas(self) -> None:
         got = self.score("project", lambda t, r: (FULL, {}))
-        self.assertEqual((got["value"], got["label"], len(got["breakdown"]["areas"])), (10.0, "v4", 4))
-        parts = {"worktree_leftovers", "stale_rows", "passed_etas", "questions_unprompted"}
+        self.assertEqual((got["value"], got["label"], len(got["breakdown"]["areas"])), (10.0, "v5", 4))
+        parts = {"worktree_leftovers", "lost_jobs", "late_jobs", "questions_unprompted"}
         self.assertEqual(set(RUBRIC["project"]["Housekeeping"]), parts)
 
     def test_without_a_login_the_alerts_have_no_value_and_the_others_stay(self) -> None:

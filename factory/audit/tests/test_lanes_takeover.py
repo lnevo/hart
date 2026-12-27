@@ -153,31 +153,3 @@ class Takeover(Repo):
             )
         with self.assertRaises(lanes.LaneError):
             lanes.set_coordinator_line("# P\n", "hart-1", when)
-
-
-class Etas(Repo):
-    def test_one_note_per_lane(self) -> None:
-        self.assertEqual(
-            lanes.post_etas("process-reset", ["P-L1", "P-L2"], "23:30"),
-            ["process-reset P-L1: ETA 23:30", "process-reset P-L2: ETA 23:30"],
-        )
-        self.assertEqual(
-            [(e["kind"], e["lane"], e["eta"]) for e in self.logged()],
-            [("note", "P-L1", "23:30"), ("note", "P-L2", "23:30")],
-        )
-
-    def test_a_note_with_several_lanes_posts_one_eta_each(self) -> None:
-        got = lanes.post_note(lanes.Note("", "process-reset", "P-L1 P-L2", "23:30"))
-        self.assertEqual(got, ["process-reset P-L1: ETA 23:30", "process-reset P-L2: ETA 23:30"])
-        for note in (("", "process-reset", "P-L1 P-L2"), ("words", "process-reset", "P-L1 P-L2", "23:30")):
-            self.assertRaises(lanes.LaneError, lanes.post_note, lanes.Note(*note))
-        self.assertEqual(len(self.logged()), 2)
-
-    def test_a_bad_eta_or_lane_writes_nothing(self) -> None:
-        bad = ("soon", "25:99", "2360", "Foo 14:00", "2026-02-30 08:00", "2026-12-06 24:00")
-        for lanes_given, eta in [([], "23:30"), (["P L1;x"], "23:30"), *((["P-L1"], b) for b in bad)]:
-            with self.assertRaises(lanes.LaneError):
-                lanes.post_etas("process-reset", lanes_given, eta)
-        self.assertFalse(self.events.exists())
-        for eta in ("2330", "Thu 14:00", "thursday 9:05", "2026-12-06 08:15"):
-            lanes.post_etas("process-reset", ["P-L1"], eta)

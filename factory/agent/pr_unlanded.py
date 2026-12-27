@@ -17,12 +17,10 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/agent")
-import events  # noqa: E402
-import lanes  # noqa: E402
+hartlib.root.use("factory/agent", "factory/repo")
+import job_record  # noqa: E402
 import owner_notify  # noqa: E402
 import pr_owner  # noqa: E402
-import proposed  # noqa: E402
 from pr_owner import Run, failing, landing, run_cmd  # noqa: E402
 
 UNLANDED_AFTER = timedelta(hours=2)
@@ -40,13 +38,12 @@ def last_push(pr: Mapping[str, Any]) -> datetime | None:
         return None
 
 
-def eta_ahead(pr: Mapping[str, Any], at: datetime) -> bool:
-    # why: a lane with an ETA still ahead is held on purpose; no ETA, an unreadable one or any error keeps the alarm
+def blocked_or_ahead(pr: Mapping[str, Any], at: datetime) -> bool:
+    # why: a job that waits on purpose or is not due yet is no alarm; no record of this very PR (another job of its lane
+    # why: says nothing about it), a bad one, two that disagree or any error keeps the alarm
     try:
-        project, lane = proposed.pr_lane(dict(pr)) or ("", "")
-        shown = lanes.open_etas(events.read(at.date() - timedelta(days=1)), at).get(project)
-        eta = shown.lanes.get(lane.casefold()) if shown else None
-        return eta is not None and eta.at >= at
+        jobs = [j for j in job_record.read_all()[0] if j["pr"] == pr["number"] and j["state"] in job_record.OPEN]
+        return bool(jobs) and all(j["blocked_on"].get("why") or job_record.local(j["due"]) >= at for j in jobs)
     except (OSError, ValueError, TypeError, KeyError, AttributeError, RuntimeError):
         return False
 
@@ -66,7 +63,7 @@ def unlanded(
             at - pushed < UNLANDED_AFTER
             or failing(pr.get("statusCheckRollup"))
             or is_landing(number)
-            or eta_ahead(pr, at)
+            or blocked_or_ahead(pr, at)
         ):
             continue
         hours = (at - pushed).total_seconds() / 3600

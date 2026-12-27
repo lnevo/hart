@@ -6,7 +6,7 @@ The status portal (www.hartrailroad.com/status/work/) and the admin pages show t
 
 | Card | Label now | In the nightly run |
 |---|---|---|
-| Project overall | `v4` | yes |
+| Project overall | `v5` | yes |
 | Code quality | `v2` | yes |
 | Data | `v2-repo` | yes |
 | Website UX | `v2-nightly` | yes, from 2026-12-27 |
@@ -37,7 +37,7 @@ The status portal (www.hartrailroad.com/status/work/) and the admin pages show t
 | Workflow | CI fail share of pull request runs, median minutes of a green run, reverts per 100 merges (last 7 days) |
 | CI feedback, pull request runs only | Median minutes of a green pull request run |
 | Privacy and security | Open Dependabot, secret scanning and CodeQL alerts; unpinned actions; the public text and private host checks |
-| Housekeeping | Worktree leftovers, stale rows, passed ETAs, owner questions over an hour old and never shown |
+| Housekeeping | Worktree leftovers, lost jobs, running jobs past their due time, owner questions over an hour old and never shown |
 
 ## Code quality
 

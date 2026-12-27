@@ -95,30 +95,17 @@ class KnownProject(Repo):
                 lanes.require_project(name, self.root)
             self.assertIn("the projects are: process-reset, slim-down", str(caught.exception))
 
-    def test_make_note_refuses_an_unknown_project_and_writes_nothing(self) -> None:
-        env = {**os.environ, "HART_EVENTS_DIR": str(self.events), "PROJECT": "nope", "TEXT": "x"}
-        done = subprocess.run(["make", "-s", "note"], cwd=ROOT, env=env, capture_output=True, text=True, timeout=60)
-        self.assertEqual(done.returncode, 2, done.stderr)
-        self.assertIn("no project page wiki/projects/nope.md", done.stderr)
-        self.assertFalse(self.events.exists())
-        env["PROJECT"] = "process-reset"
-        done = subprocess.run(["make", "-s", "note"], cwd=ROOT, env=env, capture_output=True, text=True, timeout=60)
-        self.assertEqual(done.returncode, 0, done.stderr)
-
-    def test_a_note_or_eta_may_name_unowned_but_no_other_command_may(self) -> None:
+    def test_only_a_caller_that_says_so_may_name_unowned(self) -> None:
         with self.assertRaises(lanes.LaneError):
             lanes.require_project("unowned", self.root)  # why: make wt, takeover and close-project need a page
         self.assertEqual(lanes.require_project("unowned", self.root, unowned=True), "unowned")
-        lanes.post_note(lanes.Note("review started", "unowned", "U-1987", "+30m", "", "audit"))
-        lanes.post_etas(lanes.require_project("unowned", self.root, unowned=True), ["U-1988"], "+20m")
-        got = [(e["project"], e["lane"], bool(e["eta"])) for e in self.logged()]
-        self.assertEqual(got, [("unowned", "U-1987", True), ("unowned", "U-1988", True)])
+        self.assertEqual(lanes.main(["known", "unowned"]), 0)
 
 
 class LaneLine(unittest.TestCase):
     def test_a_one_off_lane_line_names_unowned_and_a_u_pr_id(self) -> None:
         self.assertEqual(proposed.pr_lane(pr(1, "Lane U-1987 of unowned\n\nBody")), ("unowned", "U-1987"))
-        self.assertTrue(lanes.LANE_ID.match("U-1987"))
+        self.assertTrue(events.LANE_ID.match("U-1987"))
 
     def test_a_lane_id_with_several_hyphens_is_read_whole(self) -> None:
         for body, want in (
@@ -135,10 +122,10 @@ class LaneLine(unittest.TestCase):
         self.assertIsNone(proposed.pr_lane(pr(1, "Lane-based routing of unowned")))
 
     def test_every_lane_id_is_a_plain_lane_for_the_event_log(self) -> None:
-        # why: events.LANE_ID checks a stored lane name and also takes names make note logs (1-L4, guard-fp)
+        # why: events.LANE_ID checks a stored lane name and also takes names such as 1-L4 and guard-fp
         for lid in ("U-fix-forward", "U-growth-test-push", "P-L2b", "U-2004", "G6b"):
             self.assertTrue(re.fullmatch(project_pages.ID, lid), lid)
-            self.assertTrue(lanes.LANE_ID.match(lid), lid)
+            self.assertTrue(events.LANE_ID.match(lid), lid)
 
     def test_the_slug_and_the_page_path_forms(self) -> None:
         self.assertEqual(proposed.pr_lane(pr(1, "Lane P-L28 of process-reset\n\nBody")), ("process-reset", "P-L28"))
@@ -216,167 +203,11 @@ class LaneLine(unittest.TestCase):
         self.assertIsNone(proposed.pr_lane(pr(1, "Fixes a bug.\n\nLane P-L1 of process-reset")))
         self.assertIsNone(proposed.pr_lane(pr(1, "")))
 
-
-class States(unittest.TestCase):
-    def test_draft_open_review_and_merged(self) -> None:
-        prs = [
-            pr(1, "Lane P-L1 of process-reset", "MERGED", merged="2026-12-05T20:00:00Z"),
-            pr(2, "Lane P-L2 of process-reset", draft=True),
-            pr(3, "Lane P-L3 of process-reset"),
-            pr(4, "Lane P-L4 of process-reset", "CLOSED"),
-            pr(5, "Lane P-L1 of process-reset", draft=True),
-        ]
-        found = {ln.id: ln for ln in lanes.lane_states(prs, [], NOW)["process-reset"]}
-        self.assertEqual(sorted(found), ["P-L1", "P-L2", "P-L3"])
-        self.assertEqual((found["P-L1"].state, found["P-L1"].prs), ("open", [1, 5]))
-        self.assertEqual(found["P-L2"].state, "open")
-        self.assertEqual(found["P-L3"].state, "in review")
-
-    def test_events_start_a_lane_and_give_its_eta(self) -> None:
-        evs = [
-            ev("worktree", project="process-reset", lane="P-L9", branch="agent/claude/p-l9"),
-            ev("worktree", 60 * 30, project="process-reset", lane="P-L8"),
-            ev("note", 5, project="process-reset", lane="P-L9", eta="21:00"),
-        ]
-        found = {ln.id: ln for ln in lanes.lane_states([], evs, NOW)["process-reset"]}
-        self.assertEqual(list(found), ["P-L9"])
-        self.assertEqual((found["P-L9"].state, found["P-L9"].eta), ("running", "21:00"))
-
-    def test_an_eta_noted_before_the_lanes_first_event_holds(self) -> None:
-        evs = [
-            ev("worktree", 5, project="process-reset", lane="P-L9"),
-            ev("note", 20, project="process-reset", lane="P-L9", eta="21:00"),
-            ev("note", 30, project="process-reset", lane="P-L5", eta="22:00", worktree="wf_1-5"),
-            ev("note", 30, project="process-reset", lane="P-L4", eta="22:00"),
-        ]
-        found = {ln.id: ln for ln in lanes.lane_states([], evs, NOW)["process-reset"]}
-        # why: P-L5's note came from a lane agent's worktree (its build note); P-L4's is the coordinator's plan
-        self.assertEqual(
-            [(k, v.state, v.eta) for k, v in found.items()],
-            [("P-L5", "running", "22:00"), ("P-L9", "running", "21:00")],
-        )
-
-    def test_a_coordinators_planning_eta_starts_no_lane(self) -> None:
-        evs = [
-            # why: the real 2026-12-08 notes: make note from the main checkout before H4 began
-            ev("note", 60, project="data-phase3", lane="H4", eta="21:00", text="starts when H1-H3 land"),
-            ev("note", 60, project="data-phase3", lane="H5", eta="21:30", text="docs and rescore after H4"),
-        ]
-        self.assertEqual({}, lanes.lane_states([], evs, NOW))
-        evs.append(ev("note", 5, project="data-phase3", lane="H4", eta="21:00", text="build", worktree="wf_2-4"))
-        found = {ln.id: ln.state for ln in lanes.lane_states([], evs, NOW)["data-phase3"]}
-        self.assertEqual(found, {"H4": "running"})
-
-    def test_a_build_note_starts_a_lane_but_not_after_it_ended_or_as_a_blocker(self) -> None:
-        evs = [
-            ev("worktree", 50, project="process-reset", lane="P-L1", branch="b1"),
-            ev("worktree", 40, branch="b1", status="done"),
-            ev("note", 30, project="process-reset", lane="P-L1", eta="21:00", worktree="wf_1-1"),
-            ev("note", 20, project="process-reset", lane="P-L2", eta="21:00", blocker="waits on #1", worktree="wf_1-1"),
-            ev("note", 10, project="process-reset", lane="P-L3", eta="21:00", source="eta", worktree="wf_1-1"),
-        ]
-        self.assertEqual({}, lanes.lane_states([], evs, NOW))
-
-    def test_a_build_notes_lane_ends_by_the_reconcilers_event_or_its_merge_not_at_its_eta(self) -> None:
-        # why: lane HK-L5: lane_truth.judge keeps a lane whose worktree is live past its ETA; reconcile.py ends it
-        evs = [
-            ev("note", 120, project="code-sweep", lane="S9", eta="19:30", worktree="wf_1-1"),
-            ev("worktree", 100, branch="worktree-wf_1-1", status="done"),  # why: the sweep, unmapped
-            ev("lane", 20, project="code-sweep", lane="S9", status="done", source="reconcile"),
-            ev("note", 110, project="code-sweep", lane="S4", eta="19:40", worktree="wf_1-2"),
-            ev("note", 90, project="code-sweep", lane="S8", eta="21:00", worktree="wf_1-1"),
-            ev("merge", 60, project="code-sweep", lane="S8", pr=41),
-            ev("note", 30, project="code-sweep", lane="S8", eta="21:30", text="review done", worktree="wf_1-1"),
-            ev("note", 90, project="code-sweep", lane="S7", eta="21:00", worktree="wf_1-1"),
-            ev("merge", 60, project="code-sweep", lane="S7", pr=42, lane_open="#43"),
-            ev("note", 90, project="code-sweep", lane="S6", eta="21:00", worktree="wf_1-1"),
-            ev("worktree", 120, project="code-sweep", lane="S5"),
-            ev("note", 110, project="code-sweep", lane="S5", eta="19:30", worktree="wf_1-1"),
-        ]
-        found = {ln.id: (ln.state, ln.eta) for ln in lanes.lane_states([], evs, NOW)["code-sweep"]}
-        # why: S5 has a make wt event, so its passed ETA shows it late; S7's merge names another open PR
-        want = {"S5": ("running", "19:30"), "S6": ("running", "21:00"), "S7": ("running", "21:00")}
-        self.assertEqual(found, want | {"S4": ("running", "19:40")}, "S4: past its ETA, no end event yet")
-
-    def test_an_eta_the_reconciler_cleared_is_gone_from_the_lane_and_the_late_list(self) -> None:
-        evs = [
-            ev("worktree", 120, project="code-sweep", lane="S5"),
-            ev("note", 110, project="code-sweep", lane="S5", eta="19:00", worktree="wf_1-1"),
-            ev("note", 5, project="code-sweep", lane="S5", eta_cleared="19:00", source="reconcile"),
-        ]
-        found = {ln.id: (ln.state, ln.eta) for ln in lanes.lane_states([], evs, NOW)["code-sweep"]}
-        self.assertEqual(found, {"S5": ("running", "")})
-        self.assertEqual(lanes.open_etas(evs, NOW), {})
-
-    def test_the_late_line_for_unowned_names_no_project_page(self) -> None:
-        p = lanes.ProjectEtas(
-            "unowned",
-            lanes=lanes.open_etas([ev("note", 90, project="unowned", lane="U-7", eta="19:00")], NOW)["unowned"].lanes,
-        )
-        line = lanes.late_line(p, NOW)
-        self.assertIn('"Lane <id> of unowned"', line)
-        self.assertNotIn("wiki/projects/unowned.md", line)
-
-    def test_make_wt_takes_project_unowned(self) -> None:
-        self.assertEqual(lanes.main(["known", "unowned"]), 0)
-
-    def test_a_merge_event_leaves_a_lane_the_pr_list_shows(self) -> None:
-        prs = [pr(41, "Lane S8 of code-sweep")]
-        evs = [ev("merge", 5, project="code-sweep", lane="S8", pr=41)]
-        found = {ln.id: ln.state for ln in lanes.lane_states(prs, evs, NOW)["code-sweep"]}
-        self.assertEqual(found, {"S8": "in review"})
-
-    def test_a_lane_id_with_a_space_is_no_lane(self) -> None:
-        evs = [ev("note", 5, project="process-reset", lane="S1b 2", eta="21:00")]
-        self.assertEqual({}, lanes.lane_states([], evs, NOW))
-        with self.assertRaises(lanes.LaneError):
-            lanes.post_note(lanes.Note("build started", "process-reset", "S1b 2", "+5m"))
-
-    def test_a_note_names_the_worktree_it_came_from(self) -> None:
-        self.assertEqual("wf_1-1", events.lane_worktree(Path("/r/.claude/worktrees/wf_1-1/tools")))
-        self.assertEqual("", events.lane_worktree(Path("/r/hart")))
-        self.assertEqual("", events.lane_worktree(Path("/r/.claude/worktrees")))
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"HART_EVENTS_DIR": tmp}):
-            for cwd, lane in (("/r/.claude/worktrees/wf_1-1", "S9"), ("/r/hart", "S8"), ("/r/.claude/worktrees/x", "")):
-                with mock.patch.object(events, "lane_worktree", return_value=events.lane_worktree(Path(cwd))):
-                    lanes.post_note(lanes.Note("build started", "", lane, ""))
-            got = [json.loads(line) for line in next(Path(tmp).glob("*.jsonl")).read_text().splitlines()]
-        self.assertEqual([e.get("worktree") for e in got], ["wf_1-1", None, None])
-
-    def test_a_lane_event_ends_or_blocks_a_lane_with_no_pr(self) -> None:
-        evs = [
-            ev("worktree", 40, project="process-reset", lane="P-L1"),
-            ev("lane", 5, project="process-reset", lane="P-L1", status="done"),
-            ev("worktree", 40, project="process-reset", lane="P-L2"),
-            ev("lane", 5, project="process-reset", lane="P-L2", status="failed"),
-            ev("worktree", 40, project="process-reset", lane="P-L3"),
-            ev("lane", 5, project="process-reset", lane="P-L3", status="blocked"),
-            ev("lane", 50, project="process-reset", lane="P-L4", status="done"),
-            ev("lane", 30, project="process-reset", lane="P-L4", status="running"),
-            ev("lane", 5, project="process-reset", lane="P-L7", status="done"),
-        ]
-        prs = [pr(7, "Lane P-L7 of process-reset", draft=True)]
-        found = {ln.id: ln.state for ln in lanes.lane_states(prs, evs, NOW)["process-reset"]}
-        self.assertEqual(found, {"P-L7": "open", "P-L3": "blocked", "P-L4": "running"})
-
-    def test_a_removed_worktree_ends_its_lane_with_no_pr(self) -> None:
-        evs = [
-            ev("worktree", 40, project="process-reset", lane="P-L1", branch="agent/claude/p-l1"),
-            ev("worktree", 5, branch="agent/claude/p-l1", status="done"),
-            ev("worktree", 40, project="process-reset", lane="P-L2", branch="agent/claude/p-l2"),
-            ev("worktree", 5, branch="agent/claude/other", status="done"),
-        ]
-        found = {ln.id: ln.state for ln in lanes.lane_states([], evs, NOW)["process-reset"]}
-        self.assertEqual(found, {"P-L2": "running"})
-
-    def test_a_lane_id_in_another_case_is_the_same_lane(self) -> None:
-        evs = [
-            ev("worktree", 40, project="process-reset", lane="p-l28"),
-            ev("note", 5, project="process-reset", lane="p-l28", eta="21:00"),
-        ]
-        prs = [pr(9, "Lane P-L28 of process-reset", draft=True)]
-        found = [(ln.id, ln.state, ln.eta) for ln in lanes.lane_states(prs, evs, NOW)["process-reset"]]
-        self.assertEqual(found, [("P-L28", "open", "21:00")])
+    def test_github_and_event_times(self) -> None:
+        self.assertEqual(lanes.gh_time("2026-12-12T13:00:00Z"), datetime.fromisoformat("2026-12-12T13:00:00+00:00"))
+        self.assertIsNone(lanes.gh_time("None"))
+        self.assertEqual(lanes.event_at({"at": NOW.isoformat()}), NOW)
+        self.assertIsNone(lanes.event_at({}))
 
 
 class Warnings(unittest.TestCase):

@@ -10,7 +10,6 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/status", "factory/agent", "factory/audit/tests")
-import reconcile  # noqa: E402
 from test_status_job_lanes import job, projects  # noqa: E402
 
 NOW = datetime(2026, 12, 14, 12, 0, tzinfo=timezone.utc)
@@ -39,10 +38,6 @@ class OwnerAskLanes(unittest.TestCase):
     def test_ask_leaves_an_existing_lane_status(self) -> None:
         found = projects([], {}, [job("7")], [ev("ask", "U-7", 5, text="q")])
         self.assertEqual({ln.id: ln.status for ln in found["unowned"].lanes}, {"U-7": "running"})
-
-    def test_reconcile_opens_no_draft_for_an_ask(self) -> None:
-        rp = reconcile.replay([ev("ask", "X-free", 1)], NOW)
-        self.assertEqual(rp.drafts, {})
 
 
 if __name__ == "__main__":

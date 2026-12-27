@@ -24,6 +24,7 @@ ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("factory/status", "factory/agent", "factory/audit/tests")
 import build  # noqa: E402
 import events  # noqa: E402
+import lane_eta  # noqa: E402
 import work  # noqa: E402
 from test_status_job_lanes import job, projects  # noqa: E402
 
@@ -117,20 +118,6 @@ class EventsTest(unittest.TestCase):
                 self.assertEqual(cli.returncode, 2)
                 self.assertIn("must be an integer", cli.stderr)
         self.assertEqual(list(self.dir.iterdir()), [])
-
-
-class WorktreeEventTest(unittest.TestCase):
-    def test_make_wt_names_the_branch_project_and_lane(self):
-        import worktree_events
-
-        with tempfile.TemporaryDirectory() as d, unittest.mock.patch.dict(os.environ, {"HART_EVENTS_DIR": d}):
-            worktree_events.record_new("sp-4", "agent/claude/sp-4", "status-portal", "SP-4")
-            worktree_events.record_new("misc", "agent/claude/misc", "", "")
-            got = [json.loads(line) for f in Path(d).glob("*.jsonl") for line in f.read_text().splitlines()]
-        self.assertEqual(
-            [(e["kind"], e["branch"], e.get("project"), e.get("lane")) for e in got],
-            [("worktree", "agent/claude/sp-4", "status-portal", "SP-4"), ("worktree", "agent/claude/misc", None, None)],
-        )
 
 
 PAGE = "# Status portal (2026-11-30)\n\nStatus: active\nClaimed: agent/claude/sp-4, .claude/worktrees/sp-4, since 2026-11-30 12:00\nLead: hart-ed, since 2026-11-30 12:00\n"
@@ -229,10 +216,10 @@ class WorkTest(unittest.TestCase):
 
     def test_an_eta_past_midnight_is_the_next_day_and_bad_etas_are_no_time(self):
         new_york(self)
-        self.assertEqual(work.eta_at("00:15", at("22:44")), at("00:15", "2026-12-01"))
-        self.assertEqual(work.eta_at("1430", at("12:00")), at("14:30"))
-        self.assertEqual(work.eta_at("11:30", at("12:00")), at("11:30"))  # a little late is still today
-        self.assertEqual((work.eta_at("soon", at("12:00")), work.eta_at("25:00", at("12:00"))), ("", ""))
+        self.assertEqual(lane_eta.eta_at("00:15", at("22:44")), at("00:15", "2026-12-01"))
+        self.assertEqual(lane_eta.eta_at("1430", at("12:00")), at("14:30"))
+        self.assertEqual(lane_eta.eta_at("11:30", at("12:00")), at("11:30"))  # a little late is still today
+        self.assertEqual((lane_eta.eta_at("soon", at("12:00")), lane_eta.eta_at("25:00", at("12:00"))), ("", ""))
         evs = [{"at": at("22:44"), "kind": "note", "project": "p", "eta": "00:15", "text": "eta"}]
         p = projects([], {"p": PAGE}, evs=evs)["p"]
         self.assertEqual((p.eta, p.eta_at), ("00:15", at("00:15", "2026-12-01")))
@@ -240,28 +227,30 @@ class WorkTest(unittest.TestCase):
     def test_an_eta_can_name_a_weekday_or_a_date_for_runs_past_a_day(self):
         new_york(self)
         # 2026-11-30 is a Monday
-        self.assertEqual(work.eta_at("Thu 14:00", at("12:00")), at("14:00", "2026-12-03"))
-        self.assertEqual(work.eta_at("mon 09:00", at("12:00")), at("09:00", "2026-12-07"))  # this Monday's has passed
-        self.assertEqual(work.eta_at("MONDAY 11:30", at("12:00")), at("11:30"))
-        self.assertEqual(work.eta_at("2026-12-05 08:15", at("12:00")), at("08:15", "2026-12-05"))
-        self.assertEqual(work.eta_at("2026-12-05T0815", at("12:00")), at("08:15", "2026-12-05"))
+        self.assertEqual(lane_eta.eta_at("Thu 14:00", at("12:00")), at("14:00", "2026-12-03"))
+        self.assertEqual(
+            lane_eta.eta_at("mon 09:00", at("12:00")), at("09:00", "2026-12-07")
+        )  # this Monday's has passed
+        self.assertEqual(lane_eta.eta_at("MONDAY 11:30", at("12:00")), at("11:30"))
+        self.assertEqual(lane_eta.eta_at("2026-12-05 08:15", at("12:00")), at("08:15", "2026-12-05"))
+        self.assertEqual(lane_eta.eta_at("2026-12-05T0815", at("12:00")), at("08:15", "2026-12-05"))
         for bad in ("Xyz 14:00", "Satellite 10:00", "Thursdayish 14:00", "2026-13-05 08:15"):
-            self.assertEqual(work.eta_at(bad, at("12:00")), "", bad)
+            self.assertEqual(lane_eta.eta_at(bad, at("12:00")), "", bad)
         # across the spring change (2027-03-14): the ETA keeps its wall-clock time, in the new offset
-        self.assertEqual(work.eta_at("2027-03-16 14:00", "2027-03-11T12:00:00-05:00"), "2027-03-16T14:00:00-04:00")
-        self.assertEqual(work.eta_at("Tue 14:00", "2027-03-11T12:00:00-05:00"), "2027-03-16T14:00:00-04:00")
+        self.assertEqual(lane_eta.eta_at("2027-03-16 14:00", "2027-03-11T12:00:00-05:00"), "2027-03-16T14:00:00-04:00")
+        self.assertEqual(lane_eta.eta_at("Tue 14:00", "2027-03-11T12:00:00-05:00"), "2027-03-16T14:00:00-04:00")
 
     def test_an_eta_up_to_an_hour_before_the_note_stays_on_its_day_across_midnight_and_a_week(self):
         new_york(self)
-        self.assertEqual(work.eta_at("23:50", at("00:05", "2026-12-01")), at("23:50"))  # 15 min late
+        self.assertEqual(lane_eta.eta_at("23:50", at("00:05", "2026-12-01")), at("23:50"))  # 15 min late
         self.assertEqual(
-            work.eta_at("23:00", at("00:05", "2026-12-01")), at("23:00", "2026-12-01")
+            lane_eta.eta_at("23:00", at("00:05", "2026-12-01")), at("23:00", "2026-12-01")
         )  # over an hour: tonight
         # 2026-11-30 is a Monday, 2026-12-02 a Wednesday
-        self.assertEqual(work.eta_at("Tue 23:50", at("00:05", "2026-12-02")), at("23:50", "2026-12-01"))
-        self.assertEqual(work.eta_at("Tue 22:00", at("00:05", "2026-12-02")), at("22:00", "2026-12-08"))
-        self.assertEqual(work.eta_at("Mon 11:30", at("12:00")), at("11:30"))
-        self.assertEqual(work.eta_at("Mon 10:30", at("12:00")), at("10:30", "2026-12-07"))
+        self.assertEqual(lane_eta.eta_at("Tue 23:50", at("00:05", "2026-12-02")), at("23:50", "2026-12-01"))
+        self.assertEqual(lane_eta.eta_at("Tue 22:00", at("00:05", "2026-12-02")), at("22:00", "2026-12-08"))
+        self.assertEqual(lane_eta.eta_at("Mon 11:30", at("12:00")), at("11:30"))
+        self.assertEqual(lane_eta.eta_at("Mon 10:30", at("12:00")), at("10:30", "2026-12-07"))
 
     @unittest.skipUnless(shutil.which("node"), "node not installed")
     def test_the_page_reads_etas_both_ways_as_work_py_does(self):
@@ -282,7 +271,7 @@ class WorkTest(unittest.TestCase):
             + f";console.log(JSON.stringify({json.dumps(cases)}.map(([e,f])=>window.Work.etaAt(e,Date.parse(f)))))"
         )
         got = json.loads(subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True).stdout)
-        want = [datetime.fromisoformat(work.eta_at(e, f)).timestamp() * 1000 for e, f in cases]
+        want = [datetime.fromisoformat(lane_eta.eta_at(e, f)).timestamp() * 1000 for e, f in cases]
         self.assertEqual(got, want)
 
     @unittest.skipUnless(shutil.which("node"), "node not installed")

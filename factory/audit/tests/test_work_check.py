@@ -201,16 +201,5 @@ class CheckTest(unittest.TestCase):
                 self.assertEqual(work_check.main([str(path)]), 2)
 
 
-class WorktreeWhatTest(unittest.TestCase):
-    def test_make_wt_what_is_logged_on_the_worktree_event_and_left_out_when_empty(self) -> None:
-        import worktree_events
-
-        with tempfile.TemporaryDirectory() as d, unittest.mock.patch.dict(os.environ, {"HART_EVENTS_DIR": d}):
-            worktree_events.record_new("a", "agent/claude/a", "fix", "F-L5", " One line. ")
-            worktree_events.record_new("b", "agent/claude/b", "fix", "F-L6")
-            got = [json.loads(x) for f in Path(d).glob("*.jsonl") for x in f.read_text().splitlines()]
-        self.assertEqual([(e["lane"], e.get("what")) for e in got], [("F-L5", "One line."), ("F-L6", None)])
-
-
 if __name__ == "__main__":
     unittest.main()

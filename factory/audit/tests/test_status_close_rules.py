@@ -29,7 +29,6 @@ import unowned  # noqa: E402
 import work  # noqa: E402
 import work_check  # noqa: E402
 from test_status_job_lanes import job, projects  # noqa: E402
-from test_workflows import HARNESS  # noqa: E402
 
 TZ = timezone(timedelta(hours=-5))
 NOW = datetime(2026, 12, 7, 12, 0, tzinfo=TZ)  # why: 2026-12-07 is a Monday, the batch day
@@ -233,29 +232,6 @@ class ItemFourDependabotAndUnowned(unittest.TestCase):
         self.assertEqual(
             (dep["status"], dep["lanes"][0]["status"]), ("running", "queued"), "a new PR opens the next wave"
         )
-
-
-@unittest.skipUnless(shutil.which("node"), "node is not installed")
-class ItemFiveLaneEtaSteps(unittest.TestCase):
-    def test_review_start_and_each_fix_round_post_the_lane_eta(self) -> None:
-        finding = {"file": "factory/agent/x.py", "line": 3, "severity": "important", "summary": "bad", "scenario": "s"}
-        built = {"pr": 5, "head": "a" * 40, "files": ["factory/agent/x.py"], "summary": "s", "left": ""}
-        answers = {"build": built, "review": {"findings": [finding]}, "verify": {"verdict": "CONFIRMED", "evidence": "e"},
-                   "fix": {**built, "head": "b" * 40}, "re-review": {"findings": [], "head": "b" * 40}}  # fmt: skip
-        lane = {"id": "P-L99", "title": "t", "brief": "Do it.", "agentType": "tool-fixer"}
-        args = {"project": "wiki/projects/process-reset.md", "lanes": [lane]}
-        done = subprocess.run(
-            ["node", "-e", HARNESS, str(ROOT / ".claude/workflows/lane.js"), json.dumps(answers), json.dumps(args)],
-            capture_output=True,
-            text=True,
-            timeout=60,
-        )
-        self.assertEqual(done.returncode, 0, done.stderr)
-        prompts = {c["label"]: c["prompt"] for c in json.loads(done.stdout)["calls"]}
-        note = 'make note PROJECT=process-reset LANE=P-L99 ETA=+{}m TEXT="{}"'
-        self.assertTrue(prompts["review P-L99"].startswith("First run " + note.format(50, "review started")))
-        self.assertTrue(prompts["re-review P-L99"].startswith("First run " + note.format(50, "review started")))
-        self.assertIn(note.format(85, "fix round: 1 finding(s)"), prompts["fix P-L99"].splitlines()[1])
 
 
 class ItemSixPortalNotice(unittest.TestCase):
