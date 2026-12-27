@@ -19,9 +19,6 @@ LANE_LINE = re.compile(
 LANE_SLUG_FIRST = re.compile(r"\ALane:[ \t]+([a-z0-9][\w-]*)[ \t]+(" + ID + r")\b(?!-)")
 LINE = re.compile(r"^Proposed:[ \t]+([\w.-]+)[ \t]*$", re.M)
 CLAIM = re.compile(r"^Proposed as:[ \t]+([\w.-]+)[ \t]*$", re.M)
-AGENT_BRANCH = re.compile(r"agent/[^/]+/(?P<topic>[\w.-]+)")
-# why: harness folder names (wf_<run>-<n>, agent-<hex>) name no work, so they propose nothing
-HARNESS_TOPIC = re.compile(r"wf_.*|agent-[0-9a-f]{6,}|worktree-.*")
 OPENING_LANE = re.compile(r"\ALane:?[ \t]+(\S+)[^\n]*\n*")
 SESSION = re.compile(r"session_[A-Za-z0-9]+")
 STALE_HOURS = 48
@@ -39,23 +36,6 @@ def pr_lane(pr: dict[str, Any]) -> tuple[str, str] | None:
 def listed_lane(pr: dict[str, Any]) -> tuple[str, str] | None:
     # why: a closed PR names no lane
     return pr_lane(pr) if pr.get("state") in ("OPEN", "MERGED") else None
-
-
-def topic_of(branch: str) -> str:
-    found = AGENT_BRANCH.fullmatch(branch)
-    topic = found.group("topic") if found else ""
-    return "" if HARNESS_TOPIC.fullmatch(topic) else topic
-
-
-def line_for(branch: str) -> str:
-    return f"Proposed: {topic}" if (topic := topic_of(branch)) else ""
-
-
-def with_line(body: str, branch: str) -> str:
-    line = line_for(branch)
-    if not line or not body.strip() or LINE.search(body):
-        return body
-    return f"{body.rstrip()}\n\n{line}"
 
 
 def topic_in(body: str) -> str:

@@ -111,12 +111,6 @@ class Closing(unittest.TestCase):
         self.assertEqual(found[0].label(), "proposed: tab-reset")
 
 
-class ProposedLine(unittest.TestCase):
-    def test_a_harness_branch_proposes_nothing(self) -> None:
-        for branch in ("agent/claude/wf_5d0fe4d8-7a1-1", "agent/claude/agent-a25e17dde9722835a", "main"):
-            self.assertEqual(proposed.line_for(branch), "", branch)
-
-
 class Stale(unittest.TestCase):
     def test_48_hours_idle_is_stale(self) -> None:
         found = proposed.topics([pr(1, idle=49, opened=50)], {}, NOW, never)
