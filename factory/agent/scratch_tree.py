@@ -27,7 +27,9 @@ def scratch_tree(repo: Path, prefix: str, commit: str, error: type[Exception] = 
         for s in STOPS:
             if old[s] != signal.SIG_IGN:
                 signal.signal(s, _stop)
-        parent = Path(tempfile.mkdtemp(prefix=prefix)).resolve()
+        # why: git records the real path (/var is a link on the Mac); the root is resolved, never the new folder, so a
+        # why: link put in its place is not followed by the clean-up
+        parent = Path(tempfile.mkdtemp(prefix=prefix, dir=Path(tempfile.gettempdir()).resolve()))
         tree = parent / "tree"
         git("worktree", "add", "--detach", str(tree), commit, cwd=repo, error=error, timeout=120)
         yield tree
