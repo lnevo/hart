@@ -27,8 +27,6 @@ Leave the twin's PanelPro window open while it runs: closing it ends the run. `s
 
 ## When to run it
 
-Never in CI or `make ready`: it needs a PanelPro window on the Mac. Run `make twin` by hand before relying on the signals after a change to what it validates. An agent whose PR touches what the twin validates runs `make twin SMOKE=1` by hand before handing the PR over and gives its result in the PR body. `tools/signal_twin/twin_warning.py`, run by hand on the branch, names those changes and prints one line, never a failure:
+Never in CI or `make ready`: it needs a PanelPro window on the Mac. Run `make twin` by hand before relying on the signals after a change to what it validates. An agent whose PR touches what the twin validates runs `make twin SMOKE=1` by hand before handing the PR over and gives its result in the PR body.
 
-> signal twin: this change touches the block layer data; run `make twin` (about 10 minutes, on the Mac) before relying on the signals
-
-Nothing prints the line by itself: neither `make ready` nor GitHub Actions runs the script. The triggers (`TRIGGERS` in the script) are signalling data only: `tables.xml` (tables, Layout Editor panel and SML), `discovered_sml.xml`, `block_overrides.csv`, `block_numbering.csv`, `signals.json`, `masts.csv` and the `plan_*.json` files. A change to the twin's own code is covered by its unit tests.
+Nothing gives a reminder. What the twin validates is signalling data only: `tables.xml` (tables, Layout Editor panel and SML), `discovered_sml.xml`, `block_overrides.csv`, `block_numbering.csv`, `signals.json`, `masts.csv` and the `plan_*.json` files. A change to the twin's own code is covered by its unit tests.

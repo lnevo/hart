@@ -623,11 +623,11 @@ Ordered by the owner on 2026-12-26.
 **One list for the owner at the close-out:**
 
 - `ux_changed.py`, the early website warning in `make ready`: decided, it stays (D1227-9bdb).
-- `tools/signal_twin/twin_warning.py`, which `make ready` has not run since 2026-12-24: remove it with its test (the lead's pick) or call it again from `make ready`? `docs/pipeline-map/checks-and-remote.md` and `wiki/pipelines/signal-twin.md` both say to run it by hand, so a removal changes those two pages too.
-- `make cost` and `make snapshot`: no user but a hand. Keep or drop?
+- `tools/signal_twin/twin_warning.py`, which `make ready` had not run since 2026-12-24: decided, it went with its test (owner, 2026-12-27).
+- `make cost` and `make snapshot`: decided, both stay (owner, 2026-12-27).
 - Agent list part 1, items 1 and 3, and `check_ruff.py --fix` with `noqa_hold.py`: decided, they went (D1227-9bdb). The owner inbox in `owed.py` stays.
-- `www/admin/orgchart.html` still gives the General Manager and Chief Dispatcher "Bulletins".
-- `www/library/repository-guide.html` line 258 says GitHub runs `check.sh` on a PR; a narrow change now runs a selection. Correct the sentence?
+- "Bulletins" on `www/admin/orgchart.html`: decided, it is off the General Manager and the Chief Dispatcher (owner, 2026-12-27).
+- The sentence in `www/library/repository-guide.html` that said GitHub runs `check.sh` on every PR: decided, corrected (owner, 2026-12-27).
 
 ### Known limits that stay
 
