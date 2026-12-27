@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import subprocess
 import sys
@@ -72,6 +73,8 @@ def plan(now: datetime) -> Pool:
     shown = [w for k in plan_usage.WINDOWS if isinstance(w := saved.get(k), dict)]
     if not shown:
         return Pool("no reading", "no session has reported yet (the statusline writes it on each refresh)")
+    if not all(math.isfinite(w["percent"]) for w in shown):
+        raise ValueError("a percent that is no number")
     ts = now.timestamp()
     live = [w for w in shown if w["resets_at"] > ts]
     why = plan_usage.usage_line(saved, now).removeprefix("plan: ")
@@ -142,9 +145,15 @@ def cloud() -> Pool:
     return Pool("no reading", "no source a script can read; check the cloud sessions by hand")
 
 
-def _read(read: Callable[[], Pool]) -> Pool:
+def _age_min(at: float | None, now: datetime) -> int | None:
+    return None if at is None else max(0, int(now.timestamp() - at) // 60)
+
+
+def _read(read: Callable[[], Pool], now: datetime) -> Pool:
     try:
-        return read()
+        pool = read()
+        _age_min(pool.at, now)  # why: a damaged time raises here, where it costs this pool only
+        return pool
     except UNREADABLE as err:
         why = f"its source could not be read ({type(err).__name__})"
         return Pool("no reading", why, page="its source could not be read")
@@ -160,7 +169,7 @@ def pools(snapshot: Callable[[], Snapshot], remote: Callable[[], Remote], at: da
         "grok": lambda: grok(at),
         "cloud": cloud,
     }
-    return {name: _read(read) for name, read in readers.items()}
+    return {name: _read(read, at) for name, read in readers.items()}
 
 
 def lines(snapshot: Callable[[], Snapshot], remote: Callable[[], Remote], now: datetime | None = None) -> list[str]:
@@ -175,7 +184,7 @@ def rows(snapshot: Callable[[], Snapshot], remote: Callable[[], Remote], now: da
             "name": name,
             "state": p.state,
             "why": p.page,
-            "age_min": None if p.at is None else max(0, int(now.timestamp() - p.at) // 60),
+            "age_min": _age_min(p.at, now),
         }
         for name, p in pools(snapshot, remote, now).items()
     ]

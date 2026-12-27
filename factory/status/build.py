@@ -27,6 +27,7 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import threading
 from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -41,7 +42,6 @@ import hartlib.root
 CODE = hartlib.root.find_root(__file__)  # why: a code copy's root; REPO_ROOT is HART_REPO's checkout there
 REPO = Path(os.environ.get("HART_REPO") or CODE)
 hartlib.root.use("factory/agent", "factory/status", root=CODE)
-import capacity
 import cards_read
 import decisions
 import decisions_feed
@@ -51,7 +51,6 @@ import git_cmd
 import headquarters
 import merge_local
 import news
-import pool_lines
 import step_timer
 import summary
 import work
@@ -76,6 +75,8 @@ CODE_PATHS = (
 EXTRACTED = (*CODE_PATHS, "factory/ship_locks.py", "factory/ship_report.py")
 CODE_CACHE = Path.home() / ".cache" / "hart" / "status-code"
 CODE_KEPT = 3
+POOLS = ("mac", "windows", "claude plan", "api", "codex", "grok", "cloud")
+POOLS_WAIT = 15  # why: three times the 5 s measured with a silent Windows box, and a quarter of cron's minute
 # why: make status-preview builds from main with branches merged
 REF = os.environ.get("HART_STATUS_REF") or "origin/main"
 
@@ -192,8 +193,28 @@ def build(out: Path, from_checkout: bool = False, sample: bool = True, netdata: 
 
 
 def timed_pools(steps: step_timer.Steps) -> list[dict[str, object]]:
+    found: list[dict[str, object]] = []
+    failed: list[str] = []
+
+    def read_pools() -> None:
+        try:
+            # why: a code copy made by an older build.py lacks the EXTRACTED files these two import
+            import capacity
+            import pool_lines
+
+            found.extend(pool_lines.rows(capacity.snapshot, capacity.remote_snapshot, work.events.now()))
+        except (Exception, SystemExit) as e:
+            failed.append(type(e).__name__)
+
     with steps.step("pools"):
-        return pool_lines.rows(capacity.snapshot, capacity.remote_snapshot, work.events.now())
+        reader = threading.Thread(target=read_pools, daemon=True)
+        reader.start()
+        reader.join(POOLS_WAIT)
+    if found:
+        return found
+    print(f"status build: no pool read: {failed[0] if failed else f'over {POOLS_WAIT} s'}", file=sys.stderr)
+    why = "its source could not be read"
+    return [{"name": n, "state": "no reading", "why": why, "age_min": None} for n in POOLS]
 
 
 def headquarters_json(data: Path, from_checkout: bool, pools: Sequence[dict[str, object]] = ()) -> list[str]:
@@ -291,7 +312,7 @@ def network_and_layout(data: Path, built: str, src: Path) -> list[str]:
 
 
 def complete(tree: Path) -> bool:
-    return all((tree / p).is_dir() for p in CODE_PATHS)
+    return all((tree / p).exists() for p in EXTRACTED)
 
 
 def main_code() -> Path | None:

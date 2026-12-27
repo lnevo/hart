@@ -14,8 +14,9 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/agent")
+hartlib.root.use("factory/agent", "factory/status")
 import budget_forecast  # noqa: E402
+import build  # noqa: E402
 import capacity  # noqa: E402
 import launch_log  # noqa: E402
 import pool_lines  # noqa: E402
@@ -244,11 +245,30 @@ class Public(Home):
 
     def test_a_pool_that_cannot_be_read_says_so_and_the_others_go_on(self) -> None:
         def broken() -> capacity.Remote:
-            raise ImportError("box.example at /Users/someone")
+            raise ImportError("box.example at 192.0.2.7, /Users/someone")
 
         got = self.rows(remote=broken)
+        for secret in ("box.example", "192.0.2.7", "/Users/"):
+            self.assertNotIn(secret, json.dumps(got))
         self.assertEqual(got["windows"], ("no reading", "its source could not be read", None))
         self.assertEqual(got["mac"], ("free", "8 light or 7 editing agents free, 1 heavy jobs free", 0))
+
+    def test_a_plan_file_with_a_damaged_number_is_no_reading(self) -> None:
+        good = {"percent": "1", "resets_at": str(RESET), "observed_at": str(PAST)}
+        for key, value in (
+            ("observed_at", '"x"'),
+            ("observed_at", "1e999"),
+            ("observed_at", "NaN"),
+            ("percent", "NaN"),
+        ):
+            for reset in (RESET, 1):
+                with self.subTest(key=key, value=value, reset=reset):
+                    window = good | {"resets_at": str(reset), key: value}
+                    body = ", ".join(f'"{k}": {v}' for k, v in window.items())
+                    self.put(".cache/hart/statusline/plan-usage.json", f'{{"five_hour": {{{body}}}}}')
+                    got = self.rows()
+                    self.assertEqual(got["claude plan"], ("no reading", "its source could not be read", None))
+                    self.assertEqual(got["mac"][0], "free")
 
 
 class Failures(Home):
@@ -260,7 +280,7 @@ class Failures(Home):
             raise OSError("no load average")
 
         got = self.lines(broken)
-        self.assertEqual(list(got), ["mac", "windows", "claude plan", "api", "codex", "grok", "cloud"])
+        self.assertEqual(tuple(got), build.POOLS)
         self.assertEqual(got["mac"], "no reading: its source could not be read (OSError)")
         for pool in ("claude plan", "grok"):
             self.assertTrue(got[pool].startswith("no reading: its source could not be read"), got[pool])

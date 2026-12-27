@@ -7,7 +7,7 @@ import sys
 import tempfile
 import threading
 import unittest
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 from unittest import mock
@@ -197,7 +197,7 @@ class CrewInTheBuild(unittest.TestCase):
             mock.patch.object(work, "pull_requests", side_effect=answer([])),
             mock.patch.object(work, "main_ci", side_effect=answer(None)),
             mock.patch.object(work, "read_flow", side_effect=answer(None)),
-            mock.patch.object(work, "hook_blocks", return_value=[]),
+            mock.patch.object(work, "hook_blocks", return_value=[]) as blocks,
             mock.patch.object(work.job_lanes, "read", side_effect=answer(job_lanes.Jobs([]))),
             mock.patch.object(work.sessions, "build", return_value=[]),
             mock.patch.object(work.decisions, "name_check", return_value=lambda _t: None),
@@ -206,6 +206,7 @@ class CrewInTheBuild(unittest.TestCase):
             out = Path(tmp) / "work.json"
             self.assertEqual(work.main([str(out), *([] if sample else ["--no-sample"])]), 0)
             text = out.read_text(encoding="utf-8")
+        blocks.assert_called_once_with(since=NOW - timedelta(days=7))
         self.assertNotIn(SECRET, text)
         data = json.loads(text)
         return data["sessions"], data["github"]

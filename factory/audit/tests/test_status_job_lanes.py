@@ -11,6 +11,7 @@ import tempfile
 import time
 import unittest
 from collections.abc import Iterable
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -185,9 +186,13 @@ class FromRecords(unittest.TestCase):
             (Path(tmp) / "good.json").write_text(json.dumps(job("good", "W3")))
             (Path(tmp) / "bad.json").write_text("{")
             err = io.StringIO()
-            with contextlib.redirect_stderr(err), mock.patch.object(job_record, "worktrees", return_value=set()):
+            with (
+                contextlib.redirect_stderr(err),
+                mock.patch.object(job_record, "worktrees", return_value=set()),
+                mock.patch.object(job_lanes.sessions, "names", return_value={"s-1": "hart-1"}),
+            ):
                 got = job_lanes.read(Path(tmp))
-        self.assertEqual([j["id"] for j in got.rows], ["good"])
+        self.assertEqual(([j["id"] for j in got.rows], got.names), (["good"], {"s-1": "hart-1"}))
         self.assertIn("bad.json", err.getvalue())
 
     def test_a_lane_with_an_open_pr_and_no_session_has_no_lander(self) -> None:
@@ -400,6 +405,8 @@ class Public(unittest.TestCase):
         self.assertEqual([b["rule"] for b in data["blocks"]], ["force-push"])
         self.assertEqual(data["block_counts"], [{"rule": "force-push", "count": 2}, {"rule": "gh-write", "count": 1}])
         self.assertNotIn(secret, json.dumps(data))
+        many = work.build(replace(logs, blocks=found[:1] * 31), NOW, name_check=lambda _t: None)
+        self.assertEqual((len(many["blocks"]), many["block_counts"][0]["count"]), (30, 31))
 
     def test_an_unread_guards_file_shows_no_block_and_the_build_goes_on(self) -> None:
         with contextlib.redirect_stderr(io.StringIO()):
