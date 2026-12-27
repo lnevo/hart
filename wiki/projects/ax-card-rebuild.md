@@ -1,6 +1,6 @@
 # AX card rebuild (2026-12-21)
 
-Status: decided (2026-12-21); floor and lift for the new series open. No lane started. The build waits until after the audit fixes (owner code freeze) unless the owner says otherwise.
+Status: replaced by rerail W8 (2026-12-26): the AX card is retired and this build does not start ([rerail](rerail.md)).
 
 Goal: The Agent experience (AX) card measures what a session lives through: context, waits, blocks, hand-offs and tool choice. Overall holds no agent measure; it is the other cards plus the factory areas no card covers.
 

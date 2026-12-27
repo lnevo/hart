@@ -25,25 +25,26 @@ function element() {
   return own;
 }
 
-/* late: the feed arrives this many ms after change-trace.json. */
-async function page(series, late) {
+/* late: the feed arrives this many ms after the page's script has run; early: code run before it arrives. */
+async function page(series, late, early) {
   const els = new Map();
   const byId = id => els.get(id) || els.set(id, element()).get(id);
   const feed = { built: at(0), events: [], series };
-  const trace = { changes: [{}] };
   const ctx = {
     console, ResizeObserver: class { observe() {} }, window: { addEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {} }) },
     document: { getElementById: byId, querySelectorAll: () => [], querySelector: () => null, createElement: element, addEventListener() {} },
-    fetch: url => new Promise(r => setTimeout(r, late && url.includes("build-times") ? late : 0)).then(() => ({ ok: true, json: () => Promise.resolve(url.includes("build-times") ? feed : url.includes("change-trace") ? trace : {}) }))
+    fetch: url => new Promise(r => setTimeout(r, late && url.includes("build-times") ? late : 0)).then(() => ({ ok: true, json: () => Promise.resolve(url.includes("build-times") ? feed : {}) }))
   };
   ctx.window.window = ctx.window;
   vm.createContext(ctx);
   vm.runInContext(fs.readFileSync(path.join(ADMIN, "build-times.js"), "utf8"), ctx);
   vm.runInContext(SCRIPT, ctx);
+  const run = code => vm.runInContext(code, ctx);
+  if (early) run(early);
+  const before = byId("station-strip").innerHTML + byId("trace-chart").innerHTML;
   await ctx.window.HartBuildTimes.ready;
   await new Promise(r => setTimeout(r, 20));
-  const run = code => vm.runInContext(code, ctx);
-  return { BT: ctx.window.HartBuildTimes, run, el: byId, html: id => byId(id).innerHTML };
+  return { BT: ctx.window.HartBuildTimes, run, before, el: byId, html: id => byId(id).innerHTML };
 }
 
 (async () => {
@@ -78,9 +79,10 @@ async function page(series, late) {
   old.run('selectStage("land")');
   assert.ok(old.html("trace-chart").includes("no landings"));
 
-  /* A feed that arrives after change-trace.json: the chart is drawn again with its figures. */
-  const slow = await page([{ id: "landing", source: "CI", points: LANDINGS }], 5);
-  assert.ok(slow.html("station-strip").includes("15:00") && slow.html("trace-chart").includes("15:00"), "chart drawn before the feed");
+  /* A feed that arrives after the chart was drawn: the chart is drawn again with its figures. */
+  const slow = await page([{ id: "landing", source: "CI", points: LANDINGS }], 5, "renderTrace()");
+  assert.ok(slow.before.includes("Merge") && !slow.before.includes("15:00"), "no early draw to redraw");
+  assert.ok(slow.html("station-strip").includes("15:00") && slow.html("trace-chart").includes("15:00"), "chart not drawn again");
 
   /* A platform change with a close-up open draws the close-up again. */
   slow.run('selectStage("land")');

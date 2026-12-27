@@ -28,7 +28,7 @@ export const meta = {
 // the lane returns ready: false with a `left` that says the brief's work was not applied; a moved head gets the
 // second review. Without `apply` a `pr` lane's brief is not work: the lane is a plain review, as before.
 // A `pr` lane that returns ready with the head it started from carries unchanged: true and says so in `left`.
-// `checkOnly: true` on a `pr` lane (lane X2 of wiki/projects/ax-friction.md): the brief asks for a review or a check,
+// `checkOnly: true` on a `pr` lane (lane X2 of archive/history/wiki/projects/ax-friction.md): the brief asks for a review or a check,
 // not for something to build. U-2948 (#2948, 2026-12-20) ran with apply: true and a review-and-fix brief; the review
 // verified no finding, and an apply agent plus a read agent (about 160k tokens) still ran, pushed nothing, and the lane
 // stopped "head did not move". A checkOnly lane is a plain review whose fix round runs only on verified findings (and
@@ -47,7 +47,7 @@ export const meta = {
 // A lane given only `pr` has no title: prompts use laneTitle (title, what or the brief's first sentence), and the fix
 // round passes MSG= and no TITLE= (make ready PR=N keeps the PR's title; TITLE= there is only the commit message).
 // Every editing agent gets isolation: 'worktree' here: a workflow agent does not take it from its agent definition.
-// Landing stays with the lead (R81): the main guard refuses make land and gh pr merge to every subagent,
+// Landing stays with the lead: the main guard refuses make land and gh pr merge to every subagent,
 // named or unnamed (rule subagent-land), and the subagent guard refuses make land to named agents (make-target).
 // Review-round limit (lane L8 of archive/history/wiki/projects/factory-features.md): a review/fix loop on one PR ran 4+ rounds, each
 // finding new issues. `rounds` on a lane is the review rounds the PR already had (the lead counts one per lane run

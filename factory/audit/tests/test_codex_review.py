@@ -184,6 +184,22 @@ class CodexReview(unittest.TestCase):
             self.assertIn(f"failed {name}: {why}", lines[-1])
             self.assertIn(str(self.jobs / name / "run.log"), lines[-1])
 
+    def test_the_last_message_is_the_findings_when_codex_wrote_none(self) -> None:
+        said = "echo 'the report' > \"$(grep -x -A1 -e --output-last-message args.txt | tail -1)\""
+        for name, does, code, text, end in (
+            ("a", said, 0, "the report\n", "findings.md (from Codex's last message), 0 minutes"),
+            ("b", f"echo > findings.md; {said}", 0, "the report\n", "(from Codex's last message)"),
+            ("c", f"{GOOD}; {said}", 0, "one finding\n", "findings.md, 0 minutes"),
+            ("d", said.replace("the report", ""), 1, None, "failed d: no findings.md"),
+            ("e", f"{said}; exit 3", 1, None, "failed e: codex exit 3"),
+        ):
+            with self.subTest(name), mock.patch.dict(os.environ, {"FAKE_CODEX": does}):
+                got, lines = self.review(name=name)
+                self.assertEqual(got, code, lines)
+                self.assertIn(end, lines[-1])
+                findings = self.jobs / name / "findings.md"
+                self.assertEqual(findings.read_text() if findings.exists() else None, text)
+
     def test_the_time_limit_stops_codex_and_its_children(self) -> None:
         does = f"{GOOD}; sleep 60 & echo $! > child.txt; wait"
         with mock.patch.dict(os.environ, {"FAKE_CODEX": does}), mock.patch.object(codex_review, "LIMIT_S", 0.5):

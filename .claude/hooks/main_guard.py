@@ -2,7 +2,7 @@
 """Stop the shell commands that act on the layout, its hosts, GitHub's main branch or private data, in every session.
 
 Blocks a push to main, any force-push from this repo, a push of every branch, an admin merge (RULES: an id and a Do
-instead line each), killall or `pkill -f` on a name shared with other worktrees (R14), `git add` of everything (R19),
+instead line each), killall or `pkill -f` on a name shared with other worktrees, `git add` of everything,
 a track/cmd publish, a JMRI JSON layout command outside the agent Yardmaster's session (R74) and a command that sends a secret file's name off the Mac (private_paths.py, R4). Submodules keep their own rules.
 It also blocks a commit, tag, PR, issue, comment, review or release whose text or body file holds the railroad's private
 name (checked by fingerprint, never spelled out); if that check cannot load, publishing is blocked. A running PanelPro
@@ -61,10 +61,11 @@ UNSHOWN = re.compile(r"[$`{}*?\[]")
 FIELD_TOPIC = "track/cmd"
 FIELD_PUBLISHERS = {"mosquitto_pub"}
 # Commands that publish text: commits, tags, notes, PRs, issues, comments, reviews and releases.
-GH_PUBLISHING = {("pr", v) for v in ("create", "edit", "comment", "review", "close", "merge")} | {
-    ("issue", v) for v in ("create", "edit", "comment", "close")
+GH_PUBLISHING = {("pr", v) for v in ("create", "edit", "comment", "review", "close", "merge", "reopen")} | {
+    ("issue", v) for v in ("create", "edit", "comment", "close", "reopen")
 }
-GH_PUBLISHING |= {("release", "create"), ("release", "edit")}
+GH_PUBLISHING |= {("release", "create"), ("release", "edit"), ("repo", "create"), ("repo", "edit")}
+GH_PUBLISHING |= {("gist", "create"), ("label", "create")}
 FILE_FLAGS = ("-F", "--file", "--body-file", "--notes-file")
 # The operating flag file (tools/hosts/operating.sh) and what it rules out (host_control).
 OPERATING_FLAG = os.environ.get("HART_OPERATING_FLAG") or os.path.expanduser("~/.hart_operating")
@@ -127,14 +128,17 @@ RULES = {
         "A force-push rewrites history others may have fetched.",
         "git push -u origin HEAD (add a new commit instead of replacing one)",
     ),
-    "push-to-main": Rule("A push to main skips the PR and its required check.", AGENT_PUSH),
+    "push-to-main": Rule(
+        "A push to main skips the PR and its required check.", f"{AGENT_PUSH} (run the push as its own command)"
+    ),
     "admin-merge": Rule(
         "An admin merge skips the required check; that override is the owner's.",
         "gh pr checks N --watch, then gh pr merge N --merge",
     ),
     "private-name": Rule(
         "The repo is public and the text holds the railroad's private name.",
-        "the same command with the private name taken out of its text and body file",
+        "the same command with the private name taken out of its text and body file "
+        "(an option's value that is also a local file name is read as a file)",
     ),
     "operating-flag": Rule(
         "The Yardmaster flag is set: the layout has a holder, and this session is not its task.",
@@ -156,7 +160,7 @@ RULES = {
         "the same commands one level deep, one per line",
     ),
     "guard-error": Rule("The guard failed on this line.", "report the command and this message to the main session"),
-    # why: R14 keeps this hook as its enforcer; check_rulings refuses a move to judgment without a withdrawal
+    # why: the rule is written in wiki/AGENTS_GIT.md, and this guard holds it
     "kill-shared-name": Rule(
         "A name pattern also stops the same script run by other sessions and worktrees.",
         "kill <PID> (pgrep -fl <your worktree path> lists yours)",
@@ -166,7 +170,7 @@ RULES = {
         "ask the owner to run `! make mac-launch` (DRY=1 for the checks alone)",
     ),
     "stage-everything": Rule(
-        "Staging everything can take in another session's files, .env.local or credentials (R19).",
+        "Staging everything can take in another session's files, .env.local or credentials.",
         "stage files by name: git add <file> <file>, or make ready (it stages by name)",
     ),
     "main-checkout": Rule(
@@ -395,7 +399,7 @@ def deploy_problem(head: str, args: list[str], assigned: Mapping[str, str]) -> s
 def speedmatch_call(head: str, args: list[str], assigned: Mapping[str, str]) -> tuple[str, list[str]]:
     """(program, its words) with `python3 [opts] [-m] speedmatch...` and `make speedmatch ARGS=...` read as
     speedmatch.py, which runs drop_job.sh itself; any other command comes back as it is."""
-    if re.fullmatch(r"python[\d.]*", head):
+    if re.fullmatch(r"(hart-)?python[\d.]*", head):
         while args and args[0].startswith("-") and args[0] not in ("-c", "-m", "-"):
             # -W and -X take the next word as their value unless it is joined (-Wignore)
             args = args[2:] if args[0] in ("-W", "-X") else args[1:]
@@ -511,10 +515,8 @@ def host_problem(command: str, flag: OperatingFlag, env: LayoutEnv) -> str | Non
         commands = shell_parse.rough_commands(command)
     exported: dict[str, str] = {}  # VAR=value and export VAR=value commands seen so far (make redeploy's HOSTS)
     for cmd in commands:
-        if not cmd.words:
-            exported.update(cmd.assigned)
-        elif cmd.words[0] == "export":
-            exported.update(assignments(cmd.words[1:]))
+        if cmd.words[:1] in ((), ("export",)) and not shell_parse.apart(cmd):
+            exported.update(assignments(cmd.words[1:]) if cmd.words else cmd.assigned)
         found = host_control(cmd, flag, exported, env, command)
         if found:
             return found
@@ -546,7 +548,7 @@ def file_values(words: Sequence[str]) -> Iterator[str]:
 def publishes(words: Sequence[str]) -> bool:
     call = git_call(words)
     if call:
-        return call[1] in ("commit", "tag", "notes")
+        return call[1] in ("commit", "tag", "notes", "merge", "revert", "cherry-pick")
     if not words or shell_parse.base(words[0]) != "gh":
         return False
     verbs = gh_words(list(words[1:]))
@@ -564,7 +566,7 @@ def private_name_problem(words: Sequence[str], text: str, cwd: str) -> str | Non
             return "the private name in a commit, tag, PR, issue or release text"
     except Exception as err:  # noqa: BLE001 - any failure to load the check blocks publishing
         return f"the private-name check could not load ({err})"
-    for value in file_values(words):
+    for value in words[1:] if not git_call(words) and gh_words(list(words[1:]), 1) == ["gist"] else file_values(words):
         if value == "-":
             continue
         try:
@@ -578,6 +580,9 @@ def private_name_problem(words: Sequence[str], text: str, cwd: str) -> str | Non
     return None
 
 
+GIT_VALUES = set("-c --git-dir --work-tree --namespace --config-env --attr-source --shallow-file".split())
+
+
 def git_call(words: Sequence[str]) -> tuple[str | None, str, list[str]] | None:
     """Return (extra -C dir, subcommand, args after it), or None for anything but git."""
     if not words or shell_parse.base(words[0]) != "git":
@@ -587,7 +592,7 @@ def git_call(words: Sequence[str]) -> tuple[str | None, str, list[str]] | None:
         if words[i] == "-C" and i + 1 < len(words):
             where = os.path.join(where or "", os.path.expanduser(words[i + 1]))
             i += 2
-        elif words[i] == "-c":
+        elif words[i] in GIT_VALUES:
             i += 2
         else:
             i += 1
@@ -678,23 +683,21 @@ def git_problem(words: Sequence[str], cwd: str, project: str, branched: bool) ->
     return (found, "A push of every branch also pushes main and stale branches." if every else "") if found else None
 
 
-def branches(words: Sequence[str]) -> bool:
-    call = git_call(words)
-    flags = {"checkout": ("-b", "-B"), "switch": ("-c", "-C")}
-    return bool(call) and any(a in flags.get(call[1], ()) for a in call[2])
-
-
 def repo_problems(command: str, cwd: str, project: str) -> Iterator[Found]:
     # why: every finding, not the first: decide skips one whose id has no registry row and goes on
-    branched = False
     commands = acts.commands(command)
-    for cmd in commands:
+    left = [False] * len(commands)
+    if any(MOVE_WORDS & set(c.words) for c in commands):
+        import checkout_moves
+
+        left = checkout_moves.left_branch(commands, cwd, git_call)
+    for cmd, branched in zip(commands, left):
         words = list(cmd.words)
         # why: a cd target the text does not show ($(git rev-parse --show-toplevel)) keeps the cwd: it may be main
-        if acts.program(cmd) == "cd" and len(words) == 2 and not cmd.scope and not re.search(r"[$`]", words[1]):
+        moves = acts.program(cmd) == "cd" and len(words) == 2 and not cmd.scope and not shell_parse.apart(cmd)
+        if moves and not re.search(r"[$`]", words[1]):
             cwd = os.path.join(cwd, os.path.expanduser(words[1]))
             continue
-        branched = branched or branches(words)
         if found := git_problem(words, cwd, project, branched):
             yield found
         if found_name := private_name_problem(words, acts.part_text(commands, cmd, command), cwd):
@@ -765,7 +768,7 @@ def decide(data: dict) -> int:
     cwd = data.get("cwd") or os.getcwd()
     project = os.environ.get("CLAUDE_PROJECT_DIR", cwd)
     session, agent = str(data.get("session_id") or ""), str(data.get("agent_id") or "")
-    for rule, why in findings(command, cwd, project, session, agent):
+    for rule, why in shell_parse.readings(lambda: findings(command, cwd, project, session, agent)):
         # why: an id with no registry row is noted and skipped, so the checks after it still run
         if block_log.listed(rule, GUARD.hook):
             return refuse(data, GUARD, rule, "" if rule == "private-name" else command, why)

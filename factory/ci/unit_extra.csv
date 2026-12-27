@@ -16,7 +16,6 @@ unit-guards test_golden_renames,www/library/repository-guide.html
 unit-guards test_status_close_rules,wiki/projects/remote-dispatch.md
 unit-guards test_build_lcos_node_pages,docs/wiring/lcos/nodes/*.md
 unit-guards test_build_lcos_node_pages,docs/wiring/README.md
-unit-portal test_timing_cuts,wiki/projects/timings.md
 unit-guards test_check_fleet_gallery,ops/hart-ops/data/roads.csv
 unit-guards test_private_hosts,docs/**/*.md
 unit-guards test_workflows,.claude/agents/*.md

@@ -15,18 +15,6 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("factory/agent", "factory/audit/tests")
 import quiet_log as Q  # noqa: E402
 
-SWEEP = [
-    "worktree sweep: 6 line(s)",
-    "removed /r/.claude/worktrees/a (agent/claude/a, PR merged)",
-    "waiting /r/.claude/worktrees/b (agent/claude/b): locked",
-    "waiting /r/.claude/worktrees/c (agent/claude/c): its PR is open; it goes once the PR is merged",
-    "waiting /r/.claude/worktrees/d (agent/claude/d): merged under 30 minutes ago; a later sweep removes it",
-    "kept /r/.claude/worktrees/e (agent/claude/e): merged, but has uncommitted or untracked changes",
-    "kept /r/.claude/worktrees/f: git worktree remove refused",
-    "kept /r/.claude/worktrees/g (worktree-g): no PR yet, and uncommitted or untracked changes",
-    "owner notices: 0 line(s)",
-]
-
 ORIENT = [
     "Orient 2026-12-11 01:03 (origin/main fetched)",
     "Open PRs (1):",
@@ -47,52 +35,14 @@ ORIENT = [
 ]
 
 
-class Sweep(unittest.TestCase):
-    def test_waiting_and_kept_lines_go_to_the_log_but_merged_and_refused_stay(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            log = Path(tmp) / "sweep.log"
-            out = Q.quiet_sweep(SWEEP, log)
-            self.assertEqual(log.read_text(encoding="utf-8").splitlines(), SWEEP)
-        self.assertEqual(
-            out,
-            [
-                SWEEP[0],
-                SWEEP[1],
-                SWEEP[4],
-                SWEEP[5],
-                SWEEP[6],
-                SWEEP[7],
-                SWEEP[8],
-                f"2 waiting worktree line(s) not shown; the whole sweep: {log}",
-            ],
-        )
-
-    def test_every_kept_line_stays_in_view_whatever_its_reason(self) -> None:
-        kept = [
-            "kept /r/.claude/worktrees/h (agent/claude/h): copying its progress files failed: disk full",
-            "kept /r/.claude/worktrees/i (agent/claude/i): forced remove failed",
-            "kept /r/.claude/worktrees/j (agent/claude/j): its PR is merged, but 2 commit(s) are not on origin/main",
-            "kept /r/.claude/worktrees/k (agent/claude/k): process 42 (python3) did not exit",
-            "kept /r/.claude/worktrees/l (agent/claude/l): it has gitignored files that are not saved",
-        ]
-        keep, left = Q.brief_sweep([*kept, SWEEP[2]])
-        self.assertEqual((keep, left), (kept, 1))
-
-    def test_a_sweep_with_nothing_to_hide_prints_as_it_is_and_writes_no_log(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            log = Path(tmp) / "sweep.log"
-            self.assertEqual(Q.quiet_sweep(SWEEP[:2], log), SWEEP[:2])
-            self.assertFalse(log.exists())
-
+class Report(unittest.TestCase):
     def test_a_log_that_cannot_be_written_prints_every_line(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             (Path(tmp) / "file").write_text("x")
-            out = Q.quiet_sweep(SWEEP, Path(tmp) / "file/sweep.log")
-        self.assertEqual(out[:-1], SWEEP)
+            out = Q.quiet_report(ORIENT, Path(tmp) / "file/orient.log")
+        self.assertEqual(out[:-1], ORIENT)
         self.assertIn("not saved", out[-1])
 
-
-class Report(unittest.TestCase):
     def test_orient_keeps_its_sections_and_drops_the_tail_detail(self) -> None:
         out = Q.brief_report(ORIENT)
         self.assertNotIn(ORIENT[4], out)

@@ -152,7 +152,7 @@ def step_reads() -> dict[str, tuple[str, ...]]:
 @functools.cache
 def docs_steps() -> frozenset[str]:
     steps = manifest.load()
-    return frozenset(s.name for s in manifest.select(steps, "check", docs_only=True))
+    return frozenset(s.name for s in manifest.select(steps, docs_only=True))
 
 
 def guards() -> frozenset[str]:

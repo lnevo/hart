@@ -67,7 +67,7 @@ Five read-only audits; full notes in `.claude/progress/repo-auditor-*.md` (local
 | P-L10 | Keep the main checkout current. Hooks run from it, and nothing fast-forwarded it after a merge: on 2026-12-04 it fell 17 commits behind, so agents ran the old guard after #1634 merged. `make land` fast-forwards a clean main checkout after each merge, and `make orient` warns when it is behind | tool-fixer (opus) |
 | P-L5 | One quality bar enforced in CI on changed code (lint, types, tests) | tool-fixer (opus) |
 | P-L11 | Progress files: worktree isolation, not the edit guard, refused writes to the main checkout | tool-fixer (opus) |
-| P-L12 | `progress_keep.py`: progress files are copied out before the sweep removes a worktree | tool-fixer (opus) |
+| P-L12 | `progress_keep.py`: progress files are copied out before the sweep removes a worktree. The file is gone: rerail W10c-6 (#3346) folded it into `orient.py` | tool-fixer (opus) |
 | P-L13 | `make ready NEW_PR=1 TOPIC=` opens a stacked PR | tool-fixer (opus) |
 | P-L5a | `ruff format` and the safe autofixes repo-wide; Jython excluded by its imports; size limits measured against the formatted base; `.git-blame-ignore-revs`; `make ready` merges older branches across the format commit | tool-fixer (opus) |
 | P-L5b | Bug-candidate rules (B, SIM, PLW, RUF, PERF, C4, UP): each hit fixed or marked deliberate, one folder per PR; a family is turned on once the repo is clean | tool-fixer (opus) |

@@ -276,6 +276,10 @@ class SubagentLand(unittest.TestCase):
                     self.assertIn("BLOCKED [subagent-land]", done.stderr)
                     self.assertIn("ready #N <head>", done.stderr)
 
+    def test_a_variable_a_launched_command_sets_does_not_replace_the_lines_own(self) -> None:
+        done = self.guard("V=merge; uv run V=x true; gh pr $V 1", AGENT)
+        self.assertIn("BLOCKED [subagent-land]", done.stderr)
+
     def test_make_land_without_an_agent_id_passes(self) -> None:
         for command in LANDS:
             with self.subTest(command=command):

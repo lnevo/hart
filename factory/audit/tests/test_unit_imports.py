@@ -13,9 +13,10 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
-hartlib.root.use("factory/ci")
+hartlib.root.use("factory/ci", "factory/pipeline")
 import changed_kind  # noqa: E402
 import unit_decls  # noqa: E402
+from manifest import covers  # noqa: E402
 
 FOLDERS = {folder: job for folder, job in unit_decls.TEST_FOLDERS.items() if job}
 # why: archived code; check.sh does not run it
@@ -54,21 +55,16 @@ def unknown_jobs(folders: dict[str, str], check_sh: str) -> list[str]:
 
 
 class UnitImportsTest(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls) -> None:
-        cls.d = changed_kind.load_units()
-        cls.unit_decls = sys.modules["unit_decls"]
-
     def undeclared(self, root: Path) -> list[str]:
         missing = []
         for name, files in jobs(root).items():
-            pats = self.unit_decls.declared(name)
+            pats = unit_decls.declared(name)
             assert pats is not None, f"{name}: unit_decls gives every unit_folders.csv kind CODE"
             for f in files:
                 missing += [
                     f"{name}: {f} imports {mod}"
                     for mod in sorted(changed_kind.import_closure(f, root))
-                    if not any(self.d.covers(p, mod) for p in pats)
+                    if not any(covers(p, mod) for p in pats)
                 ]
         return missing
 

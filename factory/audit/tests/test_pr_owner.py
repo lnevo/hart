@@ -130,6 +130,34 @@ class Sweep(Folders):
         for end in ({"conclusion": "CANCELLED"}, {"conclusion": "STALE"}, {"state": "ERROR"}):
             self.assertEqual([], U.unlanded([listed(5, 6, [end])], NOW, is_landing=lambda _n: False), end)
 
+    def lane_pr(self, eta: str | None, body: str = "Lane: rerail W10c-16\nBrief: x") -> dict[str, Any]:
+        if eta is not None:
+            note = {"kind": "note", "project": "rerail", "lane": "W10c-16", "eta": eta, "at": NOW.isoformat()}
+            (self.tmp / "events").mkdir(exist_ok=True)
+            (self.tmp / "events" / f"{NOW.date().isoformat()}.jsonl").write_text(json.dumps(note) + "\n")
+        return {**listed(7, 6, PASSED), "body": body, "isDraft": True}
+
+    def alarms(self, pr: dict[str, Any]) -> list[int]:
+        return [n for n, _ in U.unlanded([pr], NOW, is_landing=lambda _n: False)]
+
+    def test_a_lane_with_an_eta_still_ahead_raises_no_alarm_and_a_passed_eta_does(self) -> None:
+        local = NOW.astimezone()
+        ahead = (local + timedelta(hours=1)).strftime("%Y-%m-%d %H:%M")
+        self.assertEqual([], self.alarms(self.lane_pr(ahead)))
+        past = (local - timedelta(minutes=30)).strftime("%Y-%m-%d %H:%M")
+        self.assertEqual([7], self.alarms(self.lane_pr(past)))
+
+    def test_a_draft_with_no_eta_or_an_eta_nobody_can_read_still_alarms(self) -> None:
+        self.assertEqual([7], self.alarms(self.lane_pr(None)))
+        self.assertEqual([7], self.alarms(self.lane_pr("soonish")))
+        self.assertEqual([7], self.alarms(self.lane_pr(None, body="")))
+
+    def test_an_error_while_reading_the_eta_keeps_the_alarm(self) -> None:
+        ahead = (NOW.astimezone() + timedelta(hours=1)).strftime("%Y-%m-%d %H:%M")
+        pr = self.lane_pr(ahead)
+        with mock.patch.object(events, "read", side_effect=OSError("gone")):
+            self.assertEqual([7], self.alarms(pr))
+
     def test_a_full_page_writes_no_open_list(self) -> None:
         full = [listed(n, 0.5, PASSED) for n in range(1, U.LIST_LIMIT + 1)]
         U.sweep(NOW, 8, Gh(done(full)))
@@ -181,8 +209,10 @@ class AlarmRecheck(Folders):
 
     def test_the_alarm_drops_once_a_land_job_merged_it(self) -> None:
         self.land.mkdir()
-        (self.land / "2025.result").write_text(json.dumps({"code": 0, "at": NOW.timestamp()}))
-        self.assertFalse(self.holds(NOW - timedelta(minutes=30)))
+        for code, holds in ((0, False), (6, False), (1, True)):
+            with self.subTest(code=code):
+                (self.land / "2025.result").write_text(json.dumps({"code": code, "at": NOW.timestamp()}))
+                self.assertEqual(holds, self.holds(NOW - timedelta(minutes=30)))
 
     def test_pr_unlanded_is_an_alarm_sessions_are_shown(self) -> None:
         self.assertIn("pr-unlanded", owner_notify.ALARMS)

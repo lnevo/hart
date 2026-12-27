@@ -1,15 +1,20 @@
 from __future__ import annotations
 
 import atexit
+import importlib.util
+import os
 import shutil
 import subprocess
+import sys
 import tempfile
+import unittest
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
+from unittest import mock
 
 
-# why: git's background maintenance takes and drops .git/objects/maintenance.lock while a fresh test repo is copied; a vanished lock made copytree raise (CI 2026-12-21, test_worktrees.Plan)
+# why: git's background maintenance takes and drops .git/objects/maintenance.lock while a fresh test repo is copied; a vanished lock made copytree raise
 SKIP = shutil.ignore_patterns("maintenance.lock")
 
 
@@ -42,6 +47,16 @@ def shared(build: Callable[[Path], None]) -> RepoTemplate:
     return _SHARED[build]
 
 
+def load_module(name: str, path: Path) -> Any:
+    spec = importlib.util.spec_from_file_location(name, path)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"cannot load {path}")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module  # why: dataclasses look the module up by name while it loads
+    spec.loader.exec_module(module)
+    return module
+
+
 def git(*args: str, cwd: str | Path) -> str:
     return subprocess.run(["git", "-C", str(cwd), *args], check=True, capture_output=True, text=True).stdout.strip()
 
@@ -68,19 +83,31 @@ def cloned_repo(base: Path) -> None:
     git("push", "-q", "origin", "main", cwd=repo)
 
 
-def fresh_trees(build: Callable[[Path], None], worktrees: Any) -> Path:
-    worktrees._ON_BASE.clear()
-    worktrees._ON_REMOTE.clear()
-    forget_cached_git(worktrees.worktree_git)
-    return shared(build).fresh()
+def git_in(cwd: str | Path, *args: str) -> str:
+    return git(*args, cwd=cwd)
 
 
-def forget_cached_git(module: object) -> None:
-    # why: a copied repo has the same path and commit ids in every test, so a cached answer would carry over
-    for value in vars(module).values():
-        clear = getattr(value, "cache_clear", None)
-        if callable(clear):
-            clear()
-    absorbed = getattr(module, "ABSORBED", None)
-    if isinstance(absorbed, set):
-        absorbed.clear()
+def ship_repo(test: unittest.TestCase, gh: str, files: dict[str, str]) -> tuple[Path, Path, Path]:
+    tmp = tempfile.TemporaryDirectory()
+    test.addCleanup(tmp.cleanup)
+    root = Path(tmp.name).resolve()
+    for folder in ("user", "bin"):
+        (root / folder).mkdir()
+    (root / "bin/gh").write_text(gh, encoding="utf-8")
+    (root / "bin/gh").chmod(0o755)
+    env = {"HOME": str(root / "user"), "PATH": f"{root / 'bin'}:{os.environ['PATH']}"}
+    patch = mock.patch.dict(os.environ, env)
+    patch.start()
+    test.addCleanup(patch.stop)
+    test.addCleanup(os.chdir, os.getcwd())
+    cloned_repo(root)
+    main = root / "repo"
+    for name, text in {"a.txt": "one\n", **files}.items():
+        (main / name).parent.mkdir(parents=True, exist_ok=True)
+        (main / name).write_text(text, encoding="utf-8")
+    git("add", "-A", cwd=main)
+    git("commit", "-q", "-m", "base", cwd=main)
+    git("push", "-q", "origin", "HEAD:main", cwd=main)
+    tree = main / ".claude/worktrees/topic"
+    git("worktree", "add", "-q", "-b", "agent/claude/topic", str(tree), "origin/main", cwd=main)
+    return root, main, tree
