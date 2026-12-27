@@ -193,7 +193,7 @@ class Lookup(unittest.TestCase):
 
         out, err = io.StringIO(), io.StringIO()
         argv = ["lookup", "--repo", REPO, "--tree", TREE, "--parent-tree", BASE, "--pr-run", str(RUN_ID)]
-        argv += ["--pr-head", PR_HEAD, "--pr-number", str(PR_NUMBER), *extra]
+        argv += ["--pr-head", PR_HEAD, "--pr-number", str(PR_NUMBER), "--parent-sha", "9" * 40, *extra]
         with (
             mock.patch.object(green_tree, "gh_json", gh_json),
             mock.patch.object(green_tree, "download", download),
