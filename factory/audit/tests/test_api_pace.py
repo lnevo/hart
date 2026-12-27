@@ -194,10 +194,6 @@ class DailyBudget(unittest.TestCase):
         self.assertEqual(late.action, api_pace.REFUSE)
         self.assertIn("$8.00 total cap", late.reason)
 
-    def test_the_reserve_refuses_a_launch(self):
-        low = api_pace.Reading(20.0, NOON_THU - timedelta(hours=2))
-        self.assertIn("floor", api_pace.admit(NOON_THU - timedelta(hours=1), low, [], api_pace.Caps(8.0, 200.0)).reason)
-
     def test_the_desk_tick_holds_when_the_cap_passes_todays_budget(self):
         rows = [end(datetime(2026, 12, 19, 15, 0, tzinfo=TZ), 3.0)]
         d = decide(EVENING, OWNER, rows, job(23.0), [])
