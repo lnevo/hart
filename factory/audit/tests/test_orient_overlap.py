@@ -1,5 +1,5 @@
-"""factory/repo/orient_overlap.py: files changed in two or more worktrees or open PRs, merge-driver paths apart, merged
-branches skipped, and the lines orient prints.
+"""factory/repo/orient_overlap.py: files changed in two or more worktrees or open PRs, merged branches skipped, and the
+lines orient prints.
 
 Temporary repos with several worktrees stand in for hart; PR data is given as gh's JSON, so nothing here touches the
 network or the real worktrees.
@@ -44,8 +44,8 @@ def commit(path: Path, files: dict[str, str], message: str = "c") -> None:
 
 
 class Repo(unittest.TestCase):
-    """main with origin/main and a merge driver on map.json, and these worktrees:
-    a: commits x.py and map.json;  b: stages x.py, edits map.json unstaged;  c: untracked new.py, on a detached HEAD
+    """main with origin/main, and these worktrees:
+    a: commits x.py and plain.txt;  b: stages x.py, edits plain.txt unstaged;  c: untracked new.py, on a detached HEAD
     e: cut from origin/main with no commit, untracked new.py;  d: commits x.py, merged into main with --no-ff."""
 
     base: Path
@@ -61,9 +61,7 @@ class Repo(unittest.TestCase):
         commit(
             main,
             {
-                ".gitattributes": "map.json merge=union\nplain.txt merge\n",
                 "x.py": "0\n",
-                "map.json": "{}\n",
                 "plain.txt": "p\n",
                 ".gitignore": "*.log\n",
             },
@@ -74,11 +72,10 @@ class Repo(unittest.TestCase):
         sh("git", "merge", "-q", "--no-ff", "-m", "merge d", "agent/d", cwd=main)
         sh("git", "update-ref", "refs/remotes/origin/main", "HEAD", cwd=main)
         a = Repo.add_to(base, "a")
-        commit(a, {"x.py": "a\n", "map.json": '{"a": 1}\n', "plain.txt": "a\n"})
+        commit(a, {"x.py": "a\n", "plain.txt": "a\n"})
         b = Repo.add_to(base, "b")
         (b / "x.py").write_text("b\n")
         sh("git", "add", "x.py", cwd=b)
-        (b / "map.json").write_text('{"b": 1}\n')
         (b / "plain.txt").write_text("b\n")
         (b / "skip.log").write_text("ignored\n")
         c = base / "c"
@@ -119,13 +116,6 @@ class OverlapTest(Repo):
             got, {"x.py": ("agent/a", "agent/b"), "new.py": ("agent/e", self.cl), "plain.txt": ("agent/a", "agent/b")}
         )
         self.assertEqual(rep.notes, [])
-
-    def test_a_merge_driver_path_auto_merges_and_plain_merge_does_not(self):
-        rep = self.report()
-        self.assertEqual(
-            [(o.path, o.places, o.auto_merge) for o in rep.auto], [("map.json", ("agent/a", "agent/b"), True)]
-        )
-        self.assertNotIn("map.json", {o.path for o in rep.clashes})
 
     def test_a_merged_branch_is_skipped(self):
         (self.d / "new.py").write_text("left over\n")
@@ -197,7 +187,7 @@ class OrientWiringTest(OrientRepo):
 
     def test_a_part_not_checked_is_never_a_bare_all_clear(self):
         self.assertEqual(OV.short_line(OV.OverlapReport()), [])
-        self.assertTrue(OV.short_line(OV.OverlapReport([], [], ["x"])))
+        self.assertTrue(OV.short_line(OV.OverlapReport([], ["x"])))
 
     def test_short_report_ends_with_the_overlap_line_and_runs_no_network(self):
         with mock.patch.object(OR, "run", side_effect=AssertionError("network part called")):
@@ -225,7 +215,7 @@ class OrientWiringTest(OrientRepo):
         self.assertEqual(sum(c[0] == "gh" for c in calls), 1)
         self.assertIn("Overlap (files changed in two or more places; local worktrees, 1 open PRs):", text)
         self.assertIn(f"  new.py: PR #9 (agent/remote), agent/e, {self.cl}", text)
-        self.assertIn("  map.json: agent/a, agent/b", text)
+        self.assertIn("  plain.txt: agent/a, agent/b", text)
 
 
 class HomeAndLanesTest(OrientRepo):
@@ -261,7 +251,7 @@ class HomeAndLanesTest(OrientRepo):
             ),
             line,
         )
-        rep = OV.classify(self.main, {"q.py": ["agent/claude/ux-a (PR #3)", "PR #4 (agent/claude/ux-b)"]}, [])
+        rep = OV.classify({"q.py": ["agent/claude/ux-a (PR #3)", "PR #4 (agent/claude/ux-b)"]}, [])
         self.assertEqual((rep.clashes, list(rep.lanes)), ([], ["agent/claude/ux-"]))
         self.assertEqual(
             OV.short_line(rep),

@@ -8,10 +8,8 @@ that worktree, whose copy is the newer one. A worktree whose branch is merged is
 but not on origin/main's first-parent line, so a merge commit brought it in (a branch just cut from origin/main
 sits on that line and is read). With no origin/main the commits are not compared and one note says so.
 
-A path changed in two or more places is a clash, unless git gives it a merge driver of the repo's own through
-.gitattributes (`git check-attr merge`, read in the main checkout: union): those merge by themselves
-and are listed apart as auto-merges. A clash whose places are all branches of one session's lanes (one lane prefix,
-see lane) is listed apart too, one line per prefix: a session's own lanes merge in its own order.
+A path changed in two or more places is a clash. A clash whose places are all branches of one session's lanes (one
+lane prefix, see lane) is listed apart, one line per prefix: a session's own lanes merge in its own order.
 
 git runs with GIT_OPTIONAL_LOCKS=0, so `git status` in another session's worktree never rewrites its index. A
 worktree that cannot be read is a note, never a stop. It imports only git_cmd (factory/agent, which must be on the
@@ -23,7 +21,7 @@ from __future__ import annotations
 import functools
 import os
 import subprocess
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -36,8 +34,6 @@ T = TypeVar("T")
 GIT_TIMEOUT = 20
 WORKERS = 8  # worktrees read side by side
 SHORT_PATHS = 3  # paths named on the --short line, then "and N more"
-# check-attr values that are git's own text merge, not a driver
-NO_DRIVER = {"unspecified", "unset", "set"}
 
 
 class OverlapError(Exception):
@@ -63,13 +59,11 @@ class PullRequest:
 class Overlap:
     path: str
     places: tuple[str, ...]  # labels: a branch (with its PR), "detached <worktree path>", or "PR #n (branch)"
-    auto_merge: bool
 
 
 @dataclass
 class OverlapReport:
     clashes: list[Overlap] = field(default_factory=list)
-    auto: list[Overlap] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
     lanes: dict[str, list[Overlap]] = field(default_factory=dict)  # lane prefix -> clashes only its branches share
 
@@ -175,15 +169,6 @@ def tree_changes(tree: TreeLike, line: set[str] | None) -> set[str] | None:
     return paths
 
 
-def drivers(root: str | Path, paths: Iterable[str]) -> set[str]:
-    """The paths that .gitattributes gives a merge driver of the repo's own (union)."""
-    wanted = sorted(set(paths))
-    if not wanted:
-        return set()
-    out = git("check-attr", "-z", "--stdin", "merge", cwd=root, data="\0".join(wanted) + "\0").split("\0")
-    return {out[i] for i in range(0, len(out) - 2, 3) if out[i + 2] not in NO_DRIVER}
-
-
 # ---------------------------------------------------------------- places
 
 
@@ -258,21 +243,15 @@ def _add_pr_places(places: dict[str, list[str]], prs: Sequence[PullRequest], loc
             places.setdefault(path, []).append(f"PR #{pr.number} ({pr.branch})")
 
 
-def classify(root: str | Path, places: dict[str, list[str]], notes: list[str]) -> OverlapReport:
-    """Paths in two or more places, split into clashes and auto-merges."""
-    shared = {p: tuple(sorted(labels)) for p, labels in places.items() if len(labels) > 1}
+def classify(places: dict[str, list[str]], notes: list[str]) -> OverlapReport:
+    """Paths in two or more places, split into clashes and overlaps within one lane prefix."""
     rep = OverlapReport(notes=list(notes))
-    try:
-        auto = drivers(root, shared)
-    except OverlapError as err:
-        auto = set()
-        rep.notes.append(f"merge drivers not read ({err}); every shared path is listed as a clash")
-    for path in sorted(shared):
-        item = Overlap(path, shared[path], path in auto)
+    for path, labels in sorted(places.items()):
+        if len(labels) < 2:
+            continue
+        item = Overlap(path, tuple(sorted(labels)))
         prefixes = {lane(label) for label in item.places}
-        if item.auto_merge:
-            rep.auto.append(item)
-        elif len(prefixes) == 1 and None not in prefixes:
+        if len(prefixes) == 1 and None not in prefixes:
             rep.lanes.setdefault(str(next(iter(prefixes))), []).append(item)
         else:
             rep.clashes.append(item)
@@ -292,7 +271,7 @@ def lane(label: str) -> str | None:
 
 
 def overlap_report(root: str | Path, trees: Sequence[TreeLike], prs: Sequence[PullRequest] = ()) -> OverlapReport:
-    return classify(root, *collect(root, trees, prs))
+    return classify(*collect(root, trees, prs))
 
 
 # ---------------------------------------------------------------- output
@@ -308,9 +287,6 @@ def full_lines(rep: OverlapReport, with_prs: str) -> list[str]:
     if rep.lanes:
         out.append(f"Lane overlaps ({sum(map(len, rep.lanes.values()))}; only branches of one lane prefix share them):")
         out += [f"  {lane_text(prefix, items)}" for prefix, items in sorted(rep.lanes.items())]
-    if rep.auto:
-        out.append(f"Auto-merges ({len(rep.auto)}; a merge driver in .gitattributes joins both sides):")
-        out += [f"  {o.path}: {', '.join(o.places)}" for o in rep.auto]
     out += [f"  NOTE: {n}" for n in rep.notes]
     return out
 
