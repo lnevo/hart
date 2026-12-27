@@ -16,7 +16,7 @@ ROOT = hartlib.root.REPO_ROOT
 hartlib.root.use("factory/pipeline", "factory/agent", "factory/audit/tests")
 import snapshot_golden as G  # noqa: E402
 import snapshot_outputs as S  # noqa: E402
-from test_snapshot_golden import git, write  # noqa: E402
+from test_snapshot_golden import git, new_repo, write  # noqa: E402
 
 
 class AncestorReuseTest(unittest.TestCase):
@@ -24,11 +24,7 @@ class AncestorReuseTest(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.tmp = Path(tmp.name)
-        self.repo = self.tmp / "repo"
-        self.repo.mkdir()
-        git(self.repo, "init", "-q", "-b", "main")
-        git(self.repo, "config", "user.email", "t@example.invalid")
-        git(self.repo, "config", "user.name", "t")
+        self.repo = new_repo(self.tmp)
         self.commit({"a/src.txt": b"one\n", "www/p.html": b"<p>\n"})
         self.ancestor = git(self.repo, "rev-parse", "HEAD")
         self.engine = self.tmp / "engine.py"

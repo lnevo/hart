@@ -211,19 +211,6 @@ class Verdict(unittest.TestCase):
         self.assertEqual("full: external/plugin is not Markdown docs", self.s.verdict())
 
 
-class Paths(unittest.TestCase):
-    def test_dot_segments_are_not_docs(self) -> None:
-        for p in ("wiki/../tools/x.md", "docs/./a.md", "../a.md", "wiki//a.md", "docs/pipeline-map/../a.md"):
-            self.assertEqual("full", kind_of([p]), p)
-        self.assertEqual("docs", kind_of(["./wiki/a.md"]))
-
-    def test_describe_names_the_first_path_that_is_not_docs(self) -> None:
-        self.assertEqual(
-            "full: tools/x.py is not Markdown docs",
-            changed_kind.verdict(["wiki/a.md", "tools/x.py", "AGENTS.md"]).line,
-        )
-
-
 class Cli(unittest.TestCase):
     SCRIPT = ROOT / "factory/ci/changed_kind.py"
 
@@ -501,73 +488,44 @@ class DocsUnitTests(unittest.TestCase):
 
 
 class Kinds(unittest.TestCase):
-    def test_docs_only(self):
-        self.assertEqual(kind_of(["wiki/STATUS.md", "docs/INDEX.md", "tools/README.md", "www/notes.md"]), "docs")
+    def test_each_path_alone(self) -> None:
+        docs = """AGENTS.md .claude/skills/x/SKILL.md .claude/skills/x/notes/a.md .claude/agents/a.md
+            docs/pipeline-map/x.md ./wiki/a.md"""
+        # other file types under wiki/ or docs/; the checks' data (W5 moved it from tools/ to factory/, and the unit
+        # jobs that read it still run); the agent rules; the rest of .claude/; prefix tricks; dot segments
+        full = """wiki/img/a.png docs/wiring/bench/x.csv factory/ci/changed_kind.py
+            factory/audit/retired_paths.csv factory/ci/unit_folders.csv factory/ci/unit_solo.txt
+            CLAUDE.md cats/AGENTS.md ops/hart-ops/AGENTS.md .claude/skills/AGENTS.md
+            .claude/commands/done.md .claude/hooks/a.md .claude/hooks/main_guard.py .claude/a.md
+            .claude/skills/x/run.sh .claude/skills/x/page.html .claude/agents/a.json .claude/settings.json
+            .claude/skillsx/a.md .claude/skills/../hooks/a.md wikipedia/x.py docsx/a.py
+            wiki/../tools/x.md docs/./a.md ../a.md wiki//a.md docs/pipeline-map/../a.md"""
+        for want, paths in (("docs", docs), ("full", full)):
+            for path in paths.split():
+                with self.subTest(path):
+                    self.assertEqual(want, kind_of([path]))
 
-    def test_only_markdown_counts(self):
-        # other file types under wiki/ or docs/ are not docs: an image and a data file are full
-        self.assertEqual(kind_of(["wiki/img/a.png"]), "full")
-        self.assertEqual(kind_of(["docs/wiring/bench/x.csv"]), "full")
-        self.assertEqual(kind_of(["docs/x.json", "wiki/a.md"]), "full")
-
-    def test_mixed_is_full(self):
-        self.assertEqual(kind_of(["wiki/STATUS.md", "factory/check.sh"]), "full")
-
-    def test_a_data_file_of_the_factory_is_full_as_under_tools(self):
-        # why: W5 moved the checks' data from tools/ to factory/; the unit jobs that read it still run
-        for p in (
-            "factory/audit/retired_paths.csv",
-            "factory/ci/unit_folders.csv",
-            "factory/ci/unit_solo.txt",
+    def test_path_lists(self) -> None:
+        for want, paths in (
+            ("docs", ["wiki/STATUS.md", "docs/INDEX.md", "tools/README.md", "www/notes.md"]),
+            ("docs", ["AGENTS.md", "wiki/a.md", ".claude/skills/x/SKILL.md"]),
+            ("docs", ["wiki/a.md", ".claude/skills/x/SKILL.md", ".claude/agents/a.md"]),
+            ("full", ["docs/x.json", "wiki/a.md"]),
+            ("full", ["wiki/STATUS.md", "factory/check.sh"]),
+            ("full", []),
+            ("full", ["", "\n"]),
+            ("full", ['"wiki/caf\\303\\251.md"']),  # quoted by git
         ):
-            self.assertEqual(kind_of([p]), "full", p)
+            with self.subTest(paths):
+                self.assertEqual(want, kind_of(paths))
 
-    def test_agent_rules_are_full(self):
-        for p in ("CLAUDE.md", "cats/AGENTS.md", "ops/hart-ops/AGENTS.md", ".claude/skills/AGENTS.md"):
-            self.assertEqual(kind_of([p]), "full", p)
-
-    def test_the_root_agents_md_is_docs(self):
-        self.assertEqual(kind_of(["AGENTS.md"]), "docs")
-        self.assertEqual(kind_of(["AGENTS.md", "wiki/a.md", ".claude/skills/x/SKILL.md"]), "docs")
-
-    def test_skill_and_subagent_markdown_is_docs(self):
-        for p in (".claude/skills/x/SKILL.md", ".claude/skills/x/notes/a.md", ".claude/agents/a.md"):
-            self.assertEqual(kind_of([p]), "docs", p)
-        self.assertEqual(kind_of(["wiki/a.md", ".claude/skills/x/SKILL.md", ".claude/agents/a.md"]), "docs")
-
-    def test_the_rest_of_claude_is_full(self):
-        for p in (
-            ".claude/commands/done.md",
-            ".claude/hooks/a.md",
-            ".claude/hooks/main_guard.py",
-            ".claude/a.md",
-            ".claude/skills/x/run.sh",
-            ".claude/skills/x/page.html",
-            ".claude/agents/a.json",
-            ".claude/settings.json",
-            ".claude/skillsx/a.md",
-            ".claude/skills/../hooks/a.md",
+    def test_the_line_names_the_first_path_that_is_not_docs(self) -> None:
+        for path, paths in (
+            ("tools/x.py", ["wiki/a.md", "tools/x.py", "AGENTS.md"]),
+            (".claude/commands/done.md", [".claude/commands/done.md"]),
         ):
-            self.assertEqual(kind_of([p]), "full", p)
-        v = changed_kind.verdict([".claude/commands/done.md"])
-        self.assertEqual("full: .claude/commands/done.md is not Markdown docs", v.line)
-
-    def test_the_pipeline_map_docs_folder_is_docs(self):
-        self.assertEqual(kind_of(["docs/pipeline-map/x.md"]), "docs")
-
-    def test_python_is_full(self):
-        self.assertEqual(kind_of(["factory/ci/changed_kind.py"]), "full")
-
-    def test_empty_is_full(self):
-        self.assertEqual(kind_of([]), "full")
-        self.assertEqual(kind_of(["", "\n"]), "full")
-
-    def test_not_a_prefix_trick(self):
-        self.assertEqual(kind_of(["wikipedia/x.py"]), "full")
-        self.assertEqual(kind_of(["docsx/a.py"]), "full")
-
-    def test_git_quoted_path_is_full(self):
-        self.assertEqual(kind_of(['"wiki/caf\\303\\251.md"']), "full")
+            with self.subTest(paths):
+                self.assertEqual(f"full: {path} is not Markdown docs", changed_kind.verdict(paths).line)
 
     def test_cli(self):
         script = ROOT / "factory" / "ci" / "changed_kind.py"

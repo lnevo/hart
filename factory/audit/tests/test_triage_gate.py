@@ -17,24 +17,15 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("factory/agent")
 import triage_gate as gate  # noqa: E402
 from capacity import Clock  # noqa: E402
-
-
-class FakeClock:
-    def __init__(self) -> None:
-        self.now, self.slept = 0.0, list[float]()
-
-    def sleep(self, s: float) -> None:
-        self.slept.append(s)
-        self.now += s
-
-    def clock(self) -> Clock:
-        return Clock(self.sleep, lambda: self.now)
+from fake_clock import FakeClock  # noqa: E402
 
 
 def make_cap(
     fake: FakeClock, counts: Callable[[], int], budget: float = 60, shared: Path | None = None
 ) -> gate.SessionCap:
-    return gate.SessionCap(10, counts, clock=fake.clock(), waits=gate.CapWaits(15, 0, budget), shared=shared)
+    return gate.SessionCap(
+        10, counts, clock=Clock(fake.sleep, fake.now), waits=gate.CapWaits(15, 0, budget), shared=shared
+    )
 
 
 class Gate(unittest.TestCase):
@@ -73,7 +64,7 @@ class Gate(unittest.TestCase):
         cap = make_cap(self.fake, lambda: next(busy), budget=45)
         launched: list[str] = []
         self.assertTrue(cap.admit("a", lambda: launched.append("a")).free)
-        self.fake.now += 1800
+        self.fake.t += 1800
         self.assertEqual(cap.admit("b", lambda: launched.append("b")), gate.Admission(False, 0, 45))
         self.assertEqual(cap.admit("c", lambda: launched.append("c")), gate.Admission(False))
         self.assertEqual((launched, cap.spent, self.fake.slept), (["a"], 45, [15, 15, 15]))

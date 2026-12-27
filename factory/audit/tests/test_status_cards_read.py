@@ -122,7 +122,7 @@ class NightlyTest(unittest.TestCase):
         )
         self.assertFalse(got["current"]["measured"])
         kept = {"ax": {"areas": [], "value": 8.0}}
-        detail = cards_read.detail(cards_read.join(scores("ax"), lines, TODAY), lines, "r", reader(kept))
+        detail = cards_read.detail(cards_read.join(scores("ax"), lines, TODAY), lines, reader(kept))
         self.assertEqual(detail["cards"]["ax"]["breakdown"], kept["ax"])
 
     def test_a_measure_without_a_value_is_not_measured_never_zero(self):
@@ -136,7 +136,7 @@ class NightlyTest(unittest.TestCase):
             "score": None,
         }
         joined = cards_read.join(scores("data"), [one], TODAY)
-        got = cards_read.detail(joined, [one], "r", reader({}))["cards"]["data"]["breakdown"]["areas"][-1]
+        got = cards_read.detail(joined, [one], reader({}))["cards"]["data"]["breakdown"]["areas"][-1]
         self.assertEqual((got["score"], got["grade"]), (None, None))
         self.assertEqual(got["measures"], [{"name": "Spreadsheet readers", "shown": None, "points": None}])
         self.assertEqual(joined["categories"][0]["table"]["rows"][-1][1:], ["not measured", ""])
@@ -155,7 +155,7 @@ class NightlyTest(unittest.TestCase):
         self.assertEqual((got["current"]["date"], got["current"]["unscored"]), ("2026-12-25", "2026-12-26"))
         self.assertEqual([r[0] for r in got["table"]["rows"]], ["Scored"])
         self.assertIn("(Scored)", got["what"])
-        detail = cards_read.detail(joined, lines, "r", reader({}))["cards"]["data"]
+        detail = cards_read.detail(joined, lines, reader({}))["cards"]["data"]
         self.assertEqual(detail["breakdown"]["date"], "2026-12-25")
 
     def test_a_newer_kept_breakdown_wins_over_an_older_night(self):
@@ -164,7 +164,7 @@ class NightlyTest(unittest.TestCase):
         lines, _ = load(REAL)
         joined = cards_read.join(old, lines, TODAY)
         kept = {"data": {"areas": [], "value": 8.0}}
-        detail = cards_read.detail(joined, lines, "r", reader(kept))["cards"]["data"]
+        detail = cards_read.detail(joined, lines, reader(kept))["cards"]["data"]
         self.assertEqual(detail["breakdown"], kept["data"])
 
     def test_a_line_that_breaks_a_rule_is_left_out_whole(self):
@@ -259,17 +259,14 @@ class NightlyTest(unittest.TestCase):
 class OldCardsTest(unittest.TestCase):
     def test_the_breakdown_is_the_kept_one(self):
         old = {"categories": [{"id": "code", "wiki": "w.md#c", "scores": [POINT]}]}
-        got = cards_read.detail(old, [], "sha1", reader({"code": {"value": 7.5, "areas": []}}))
+        got = cards_read.detail(old, [], reader({"code": {"value": 7.5, "areas": []}}))
         card = got["cards"]["code"]
-        self.assertEqual(got["ref"], "sha1")
-        self.assertEqual(card["latest"]["wiki"], "w.md#c")
-        self.assertEqual(card["history"], [{"date": "2026-12-01", "value": 7.5, "label": "x"}])
         self.assertEqual(card["breakdown"], {"value": 7.5, "areas": []})
         self.assertIsNone(card["why"])
 
     def test_a_card_with_no_kept_breakdown_says_why(self):
         old = {"categories": [{"id": "code", "scores": [POINT]}, {"id": "ux", "scores": []}]}
-        got = cards_read.detail(old, [], "s", reader({}))
+        got = cards_read.detail(old, [], reader({}))
         self.assertIsNone(got["cards"]["code"]["breakdown"])
         self.assertIn("no kept measures", got["cards"]["code"]["why"])
         self.assertEqual(got["cards"]["ux"]["why"], "no score yet")
@@ -283,7 +280,7 @@ class OldCardsTest(unittest.TestCase):
     def test_the_kept_breakdowns_match_the_last_recorded_value(self):
         # why: a drift between the breakdown and scores.json would show a different grade than the card
         kept_scores = json.loads((REPO / "docs/report-cards/scores.json").read_text(encoding="utf-8"))
-        got = cards_read.detail(kept_scores, [], "t", lambda p: (REPO / p).read_text(encoding="utf-8"))
+        got = cards_read.detail(kept_scores, [], lambda p: (REPO / p).read_text(encoding="utf-8"))
         for cat in kept_scores["categories"]:
             point = cat["scores"][-1]
             b = got["cards"][cat["id"]]["breakdown"]

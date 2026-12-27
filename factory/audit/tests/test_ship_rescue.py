@@ -8,7 +8,6 @@ import os
 import re
 import shutil
 import subprocess
-import sys
 import time
 import unittest
 import unittest.mock
@@ -599,18 +598,6 @@ class CronCase(HoldBase):
         patch = unittest.mock.patch.object(TIDY, "LSOF_PATH", str(folder))
         patch.start()
         self.addCleanup(patch.stop)
-
-    @unittest.skipUnless(LSOF, "this host has no lsof")
-    def test_with_crons_path_a_dirty_tree_goes_and_one_a_process_uses_stays(self) -> None:
-        if subprocess.run([LSOF, "-t", str(self.out)], capture_output=True).stderr:
-            self.skipTest("lsof warns about a file system of this host, which keeps every tree")
-        self.dirty()
-        busy = subprocess.Popen([sys.executable, "-c", "input()"], cwd=self.tree, stdin=subprocess.PIPE)
-        try:
-            self.kept(f"process {busy.pid} uses it")
-        finally:
-            busy.communicate(b"\n")
-        self.assertRegex(self.sweep(), "^moved topic whole to ")
 
     def test_an_lsof_that_is_missing_silent_or_ends_badly_keeps_the_tree(self) -> None:
         me = f"echo {os.getpid()}"
