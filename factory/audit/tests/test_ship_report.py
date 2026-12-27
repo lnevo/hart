@@ -662,8 +662,12 @@ class ReportCase(HoldBase):
                 self.assertIs(self.report()["complete"], False)
 
     def test_a_sweep_that_ends_past_its_budget_is_not_complete(self) -> None:
-        slow = lambda *a: time.sleep(4) or "process 9 uses it"  # noqa: E731
-        with unittest.mock.patch.object(TIDY, "process_in", slow):
+        clock = [0.0]
+        slow = lambda *a: clock.__setitem__(0, 5.0) or "process 9 uses it"  # noqa: E731
+        with (
+            unittest.mock.patch.object(TIDY.time, "monotonic", lambda: clock[0]),
+            unittest.mock.patch.object(TIDY, "process_in", slow),
+        ):
             data = self.report("--budget", "4")
         self.assertEqual((len(data["entries"]), data["complete"]), (1, False))
 

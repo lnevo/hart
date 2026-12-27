@@ -16,6 +16,14 @@ from unittest import mock
 
 # why: git's background maintenance takes and drops .git/objects/maintenance.lock while a fresh test repo is copied; a vanished lock made copytree raise
 SKIP = shutil.ignore_patterns("maintenance.lock")
+QUIET_GIT = "[maintenance]\n\tauto = false\n[gc]\n\tauto = 0\n[receive]\n\tautogc = false\n"
+
+
+def wipe(path: Path) -> None:
+    shutil.rmtree(path, ignore_errors=True)
+    if path.exists():  # why: a test may leave a folder its owner may not write in
+        subprocess.run(["chmod", "-R", "u+rwX", str(path)], check=True, capture_output=True)
+        shutil.rmtree(path)
 
 
 class RepoTemplate:
@@ -28,15 +36,16 @@ class RepoTemplate:
         shutil.copytree(self.work, self.base / "template", symlinks=True, ignore=SKIP)
 
     def fresh(self) -> Path:
-        shutil.rmtree(self.work, ignore_errors=True)
+        wipe(self.work)
         shutil.copytree(self.base / "template", self.work, symlinks=True, ignore=SKIP)
         return self.work
 
     def close(self) -> None:
-        shutil.rmtree(self.base, ignore_errors=True)
+        wipe(self.base)
 
 
 _SHARED: dict[Callable[[Path], None], RepoTemplate] = {}
+_SHIP: dict[tuple[bool, tuple[tuple[str, str], ...]], RepoTemplate] = {}
 
 
 def shared(build: Callable[[Path], None]) -> RepoTemplate:
@@ -87,19 +96,33 @@ def git_in(cwd: str | Path, *args: str) -> str:
     return git(*args, cwd=cwd)
 
 
+def ship_env(root: Path) -> dict[str, str]:
+    path = f"{root / 'bin'}:{os.environ['PATH']}"
+    return {"HOME": str(root / "user"), "PATH": path, "GIT_CONFIG_GLOBAL": str(root / "gitconfig")}
+
+
 def ship_repo(test: unittest.TestCase, gh: str, files: dict[str, str]) -> tuple[Path, Path, Path]:
-    tmp = tempfile.TemporaryDirectory()
-    test.addCleanup(tmp.cleanup)
-    root = Path(tmp.name).resolve()
-    for folder in ("user", "bin"):
-        (root / folder).mkdir()
+    key = ("GIT_COMMITTER_DATE" in os.environ, tuple(sorted(files.items())))  # why: a class may date its commits back
+    if key not in _SHIP:
+        _SHIP[key] = RepoTemplate(lambda root: ship_tree(root, files))
+        atexit.register(_SHIP[key].close)
+    test.addCleanup(os.chdir, os.getcwd())
+    root = _SHIP[key].fresh()
     (root / "bin/gh").write_text(gh, encoding="utf-8")
     (root / "bin/gh").chmod(0o755)
-    env = {"HOME": str(root / "user"), "PATH": f"{root / 'bin'}:{os.environ['PATH']}"}
-    patch = mock.patch.dict(os.environ, env)
+    patch = mock.patch.dict(os.environ, ship_env(root))
     patch.start()
     test.addCleanup(patch.stop)
-    test.addCleanup(os.chdir, os.getcwd())
+    main = root / "repo"
+    return root, main, main / ".claude/worktrees/topic"
+
+
+@mock.patch.dict(os.environ)
+def ship_tree(root: Path, files: dict[str, str]) -> None:
+    os.environ.update(ship_env(root))
+    for folder in ("user", "bin"):
+        (root / folder).mkdir()
+    (root / "gitconfig").write_text(QUIET_GIT, encoding="utf-8")
     cloned_repo(root)
     main = root / "repo"
     for name, text in {"a.txt": "one\n", **files}.items():
@@ -110,4 +133,6 @@ def ship_repo(test: unittest.TestCase, gh: str, files: dict[str, str]) -> tuple[
     git("push", "-q", "origin", "HEAD:main", cwd=main)
     tree = main / ".claude/worktrees/topic"
     git("worktree", "add", "-q", "-b", "agent/claude/topic", str(tree), "origin/main", cwd=main)
-    return root, main, tree
+    for repo in (root / "origin.git", main / ".git"):  # why: one pack and no sample hook make the copy small
+        git("repack", "-adq", cwd=repo)
+        shutil.rmtree(repo / "hooks", ignore_errors=True)
