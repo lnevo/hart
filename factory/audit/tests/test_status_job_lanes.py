@@ -153,6 +153,10 @@ class FromRecords(unittest.TestCase):
             with self.subTest(first=first, second=second):
                 ln = lanes(built(mine, [pr(5, first, "W3"), pr(6, second, "W3")]))["W3"]
                 self.assertEqual((ln["status"], ln["prs"]), (want, [5, 6]))
+        ln = lanes(built([], [pr(5, lane="W3"), pr(6, "MERGED", "W3")]))["W3"]
+        self.assertEqual(ln["status"], "review", "an older open PR beside a newer merged one")
+        ln = lanes(built(mine, [pr(5, "CLOSED", "W3", closedAt=at(10, 30))]))["W3"]
+        self.assertEqual((ln["status"], ln["updated"]), ("done", at(10, 30)), "it ends when its only PR closed")
 
     def test_github_unread_or_cut_off_closes_nothing(self) -> None:
         mine = [job("a", "W3", pr=5, state="review"), job("b", "W2")]
@@ -284,6 +288,13 @@ class FromGithub(unittest.TestCase):
         self.assertEqual(data["unowned"], [])
         self.assertEqual({p["title"] for p in data["projects"] if p["wave"] == "unowned"}, {"Other"})
         self.assertIn("dependabot", {p["wave"] for p in data["projects"]})
+
+    def test_other_runs_from_its_first_start_until_its_last_lane_ends(self) -> None:
+        merged = pr(7, "MERGED", createdAt=at(8), mergedAt=at(11, 30))
+        for first, want in ((pr(6), ("running", at(8), "")), (pr(6, "CLOSED"), ("done", at(8), at(11, 30)))):
+            with self.subTest(first=first["state"]):
+                (p,) = (p for p in built([], [first, merged])["projects"] if p["id"] == "unowned")
+                self.assertEqual((p["status"], p["started"], p["ended"]), want)
 
     def test_other_takes_no_eta_from_an_old_note(self) -> None:
         note = {"kind": "note", "project": "unowned", "eta": "09:30", "at": at(9)}
