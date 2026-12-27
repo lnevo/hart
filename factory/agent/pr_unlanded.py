@@ -39,15 +39,11 @@ def last_push(pr: Mapping[str, Any]) -> datetime | None:
 
 
 def blocked_or_ahead(pr: Mapping[str, Any], at: datetime) -> bool:
-    # why: a job that waits on purpose or is not due yet is no alarm; no record, a bad one or any error keeps the alarm
+    # why: a job that waits on purpose or is not due yet is no alarm; no record of this very PR (another job of its lane
+    # why: says nothing about it), a bad one, two that disagree or any error keeps the alarm
     try:
-        jobs = job_record.matching(
-            job_record.read_all()[0],
-            pr=int(pr["number"]),
-            branches=[str(pr["headRefName"])],
-            lane=job_record.pr_lane(dict(pr)),
-        )
-        return bool(jobs) and (bool(jobs[0]["blocked_on"].get("why")) or job_record.local(jobs[0]["due"]) >= at)
+        jobs = [j for j in job_record.read_all()[0] if j["pr"] == pr["number"] and j["state"] in job_record.OPEN]
+        return bool(jobs) and all(j["blocked_on"].get("why") or job_record.local(j["due"]) >= at for j in jobs)
     except (OSError, ValueError, TypeError, KeyError, AttributeError, RuntimeError):
         return False
 
