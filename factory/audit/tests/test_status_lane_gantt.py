@@ -221,6 +221,7 @@ class Window(unittest.TestCase):
         got = self.draw_disabled("2026-12-11T14:30:00-05:00", "2026-12-11T22:30:00-05:00")
         self.assertEqual((got["rng"], got["older"], got["newer"]), (False, True, False))
 
+
 class Words(unittest.TestCase):
     def svg(self, **kw: Any) -> str:
         lanes = json.dumps([lane("A", "blocked", **kw)])
