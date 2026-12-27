@@ -61,11 +61,14 @@ class LaneFindings(LaneCase):
         self.assertIn("Input: make ready FILES=a, from Makefile:12.", verify["prompt"])
         self.assertIn("The reviewer checked: ready.py:40 catches only OSError.", verify["prompt"])
 
-    def test_a_finding_without_an_input_still_reaches_the_verifier(self) -> None:
-        bare = {k: v for k, v in FINDING.items() if k not in ("input", "checked")}
-        out = self.run_lane({"review": {"findings": [bare]}, "verify": verdict("WRONG")}, RISKY)
-        verify = next(c for c in out["calls"] if c["label"].startswith("verify"))
-        self.assertIn("Input: not given.", verify["prompt"])
+    def test_a_finding_with_fields_left_out_still_reaches_the_verifier(self) -> None:
+        none = "Quoted at the head: not given. Stated intent the reviewer looked for: not given."
+        for left_out, words in ((("input", "checked"), "Input: not given."), (("quote", "intent"), none)):
+            with self.subTest(left_out=left_out):
+                bare = {k: v for k, v in FINDING.items() if k not in left_out}
+                out = self.run_lane({"review": {"findings": [bare]}, "verify": verdict("WRONG")}, RISKY)
+                verify = next(c for c in out["calls"] if c["label"].startswith("verify"))
+                self.assertIn(words, verify["prompt"])
 
     def test_a_finding_quotes_its_head_line_and_says_where_it_looked_for_intent(self) -> None:
         # why: AX-4: most WRONG verdicts were stated intent, an earlier commit's text or a later lane's work
@@ -108,12 +111,6 @@ class LaneFindings(LaneCase):
         for prompt in (review, verify):
             self.assertNotIn("project page", prompt)
         self.assertIn("a later lane named only in the PR body goes in intent; the finding stays.", review)
-
-    def test_a_finding_without_a_quote_still_reaches_the_verifier(self) -> None:
-        bare = {k: v for k, v in FINDING.items() if k not in ("quote", "intent")}
-        out = self.run_lane({"review": {"findings": [bare]}, "verify": verdict("WRONG")}, RISKY)
-        verify = next(c for c in out["calls"] if c["label"].startswith("verify"))["prompt"]
-        self.assertIn("Quoted at the head: not given. Stated intent the reviewer looked for: not given.", verify)
 
     def test_a_reviewer_full_stop_is_not_doubled_in_the_verify_prompt(self) -> None:
         dotted = {**FINDING, "scenario": "exits 0. ", "input": "make ready FILES=a (Makefile:12).", "checked": "."}

@@ -707,10 +707,6 @@ def repo_problems(command: str, cwd: str, project: str) -> Iterator[Found]:
             yield "admin-merge", ""
 
 
-def repo_problem(command: str, cwd: str, project: str) -> Found | None:
-    return next(repo_problems(command, cwd, project), None)
-
-
 def line_problems(command: str, cwd: str = "") -> Iterator[Found]:
     try:
         commands = acts.commands(command)
@@ -725,10 +721,6 @@ def line_problems(command: str, cwd: str = "") -> Iterator[Found]:
         yield "owner-only", ""
     if found := private_paths.problem(command, commands):
         yield found
-
-
-def line_problem(command: str, cwd: str = "") -> Found | None:
-    return next(line_problems(command, cwd), None)
 
 
 def field_publish(command: str) -> bool:

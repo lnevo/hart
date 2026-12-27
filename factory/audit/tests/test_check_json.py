@@ -137,124 +137,109 @@ class Broken(unittest.TestCase):
         hits = [p for p in found if p.startswith(f"{rel}: {path}: ") and words in p]
         self.assertTrue(hits, f"no problem '{rel}: {path}: ...{words}...' in {found}")
 
-    # plan_overrides.json
-    def test_plan_missing_required_key(self):
-        found = self.broken(PLAN, lambda d: d["staging"].pop("scale_ratio"))
-        self.assertNamed(found, PLAN, "staging.scale_ratio", "is required")
-
-    def test_plan_wrong_type(self):
-        found = self.broken(PLAN, lambda d: d["main_upper"]["levels"]["bands"][0].update(level="2"))
-        self.assertNamed(found, PLAN, "main_upper.levels.bands[0].level", "must be a whole number, not text")
-
-    def test_plan_sections_flag(self):
-        found = self.broken(PLAN, lambda d: d.pop("_sections"))
-        self.assertNamed(found, PLAN, "_sections", "is required")
-
-    def test_plan_relabel_needs_a_map(self):
-        def edit(d):
-            next(e for e in d["staging"]["edits"] if e["op"] == "relabel").pop("map")
-
-        self.assertNamed(self.broken(PLAN, edit), PLAN, "staging.edits[0]", "needs a map")
-
-    # preferences.json
-    def test_prefs_missing_required_key(self):
-        found = self.broken(PREFS, lambda d: d["main_upper"].pop("revision"))
-        self.assertNamed(found, PREFS, "main_upper.revision", "is required")
-
-    def test_prefs_wrong_type(self):
-        found = self.broken(PREFS, lambda d: d["main_upper"]["host_screen"].update(size=[1920, "1080"]))
-        self.assertNamed(found, PREFS, "main_upper.host_screen.size[1]", "must be a whole number, not text")
-
-    def test_prefs_revision_is_not_a_bool(self):
-        found = self.broken(PREFS, lambda d: d["main_upper"].update(revision=True))
-        self.assertNamed(found, PREFS, "main_upper.revision", "not true or false")
-
-    def test_prefs_staging_detail_sheets_are_generated(self):
-        found = self.broken(PREFS, lambda d: d["staging"].update(detail_sheets={}))
-        self.assertNamed(found, PREFS, "staging.detail_sheets", "is generated")
-
-    def test_prefs_window_keys_are_host_screens(self):
-        found = self.broken(PREFS, lambda d: d["staging"].update(le_window=[1, 1]))
-        self.assertNamed(found, PREFS, "staging", "le_window is set from host_screen")
-
-    # panel_items.json
-    def test_items_missing_required_key(self):
-        found = self.broken(ITEMS, lambda d: d["items"][0].pop("anchor"))
-        self.assertNamed(found, ITEMS, "items[0].anchor", "is required")
-
-    def test_items_wrong_type(self):
-        found = self.broken(ITEMS, lambda d: d["items"][0]["anchor"].update(dx="9"))
-        self.assertNamed(found, ITEMS, "items[0].anchor.dx", "must be a number, not text")
-
-    def test_items_unknown_field_and_duplicate_id(self):
-        def edit(d):
+    def test_each_edit_is_a_named_problem(self) -> None:
+        def unknown_and_twice(d):
             d["items"][0]["colour"] = "red"
             d["items"].append(copy.deepcopy(d["items"][1]))
 
-        found = self.broken(ITEMS, edit)
-        self.assertNamed(found, ITEMS, "items[0].colour", "is not a key here")
-        self.assertNamed(found, ITEMS, f"items[{len(load(ITEMS)['items'])}].id", "is given twice")
+        def no_map(d):
+            next(e for e in d["staging"]["edits"] if e["op"] == "relabel").pop("map")
 
-    def test_items_build_attributes(self):
-        found = self.broken(ITEMS, lambda d: d["attributes"].update(panelwidth="9"))
-        self.assertNamed(found, ITEMS, "attributes", "panelwidth are the build's to set")
-
-    # published-files.json
-    def test_published_missing_source(self):
-        found = self.broken(PUBLISHED, lambda d: d.update({"assets/x.png": "docs/no/such/file.png"}))
-        self.assertNamed(found, PUBLISHED, '"assets/x.png"', "is not a file in the repo")
-
-    def test_published_wrong_type(self):
-        found = self.broken(PUBLISHED, lambda d: d.update({"assets/x.png": ["docs/ops"]}))
-        self.assertNamed(found, PUBLISHED, '"assets/x.png"', "must be text, not an array")
-
-    def test_published_site_path_outside_the_site(self):
-        found = self.broken(PUBLISHED, lambda d: d.update({"../x.png": next(iter(d.values()))}))
-        self.assertNamed(found, PUBLISHED, '"../x.png" (the key)', "not a path inside the site")
-
-    def test_gallery_album_counts_and_unknown_album(self):
-        found = self.broken(GALLERY, lambda d: d["albums"][0].update(count=d["albums"][0]["count"] + 1))
-        self.assertNamed(found, GALLERY, "top level", "album count is not its items")
-        found = self.broken(GALLERY, lambda d: d["items"][0].update(album="nowhere"))
-        self.assertNamed(found, GALLERY, "top level", "which albums does not list")
-
-    def test_gallery_item_id_src_and_keys(self):
-        found = self.broken(GALLERY, lambda d: d["items"][0].update(colour="red"))
-        self.assertNamed(found, GALLERY, "items[0].colour", "is not a key here")
-        found = self.broken(GALLERY, lambda d: d["items"].append(dict(d["items"][1], id="new-one")))
-        self.assertNamed(found, GALLERY, "items", "src given twice")
-        found = self.broken(GALLERY, lambda d: d["items"][0].update(id="Has Space"))
-        self.assertNamed(found, GALLERY, "items[0].id", "does not match")
-
-    def test_invites_session_needs_its_fields(self):
-        found = self.broken(INVITES, lambda d: d["sessions"][0].pop("when"))
-        self.assertNamed(found, INVITES, "sessions[0].when", "is required")
-        found = self.broken(INVITES, lambda d: d["sessions"][1].update(id=d["sessions"][0]["id"]))
-        self.assertNamed(found, INVITES, "sessions[1].id", "is given twice")
-
-    def test_share_card_image_is_a_file_and_rows_are_kind_and_name(self):
-        page = "roster/index.html"
-        found = self.broken(SHARE, lambda d: d["cards"][page].update(image="assets/share/none.jpg"))
-        self.assertNamed(found, SHARE, f"cards[{json.dumps(page)}].image", "is not a file under www/")
-        found = self.broken(SHARE, lambda d: d["cards"][page]["rows"].append({"kind": "block"}))
-        self.assertNamed(
-            found,
-            SHARE,
-            f"cards[{json.dumps(page)}].rows[{len(load(SHARE)['cards'][page]['rows'])}].name",
-            "is required",
+        whole, index = "must be a whole number, not text", 'rules["index.html"]'
+        last, page = len(load(ITEMS)["items"]), "roster/index.html"
+        card, row = f"cards[{json.dumps(page)}]", len(load(SHARE)["cards"][page]["rows"])
+        size, bands = [1920, "1080"], "main_upper.levels.bands[0].level"
+        logo = {"Nobody Co": "operator_logos/parties/no.png"}
+        cases = (
+            (PLAN, lambda d: d["staging"].pop("scale_ratio"), "staging.scale_ratio", "is required"),
+            (PLAN, lambda d: d["main_upper"]["levels"]["bands"][0].update(level="2"), bands, whole),
+            (PLAN, lambda d: d.pop("_sections"), "_sections", "is required"),
+            (PLAN, no_map, "staging.edits[0]", "needs a map"),
+            (PREFS, lambda d: d["main_upper"].pop("revision"), "main_upper.revision", "is required"),
+            (
+                PREFS,
+                lambda d: d["main_upper"]["host_screen"].update(size=size),
+                "main_upper.host_screen.size[1]",
+                whole,
+            ),
+            (PREFS, lambda d: d["main_upper"].update(revision=True), "main_upper.revision", "not true or false"),
+            (PREFS, lambda d: d["staging"].update(detail_sheets={}), "staging.detail_sheets", "is generated"),
+            (PREFS, lambda d: d["staging"].update(le_window=[1, 1]), "staging", "le_window is set from host_screen"),
+            (ITEMS, lambda d: d["items"][0].pop("anchor"), "items[0].anchor", "is required"),
+            (
+                ITEMS,
+                lambda d: d["items"][0]["anchor"].update(dx="9"),
+                "items[0].anchor.dx",
+                "must be a number, not text",
+            ),
+            (ITEMS, unknown_and_twice, "items[0].colour", "is not a key here"),
+            (ITEMS, unknown_and_twice, f"items[{last}].id", "is given twice"),
+            (
+                ITEMS,
+                lambda d: d["attributes"].update(panelwidth="9"),
+                "attributes",
+                "panelwidth are the build's to set",
+            ),
+            (
+                PUBLISHED,
+                lambda d: d.update({"assets/x.png": "docs/no/such/file.png"}),
+                '"assets/x.png"',
+                "is not a file in the repo",
+            ),
+            (
+                PUBLISHED,
+                lambda d: d.update({"assets/x.png": ["docs/ops"]}),
+                '"assets/x.png"',
+                "must be text, not an array",
+            ),
+            (
+                PUBLISHED,
+                lambda d: d.update({"../x.png": next(iter(d.values()))}),
+                '"../x.png" (the key)',
+                "not a path inside the site",
+            ),
+            (
+                GALLERY,
+                lambda d: d["albums"][0].update(count=d["albums"][0]["count"] + 1),
+                "top level",
+                "album count is not its items",
+            ),
+            (GALLERY, lambda d: d["items"][0].update(album="nowhere"), "top level", "which albums does not list"),
+            (GALLERY, lambda d: d["items"][0].update(colour="red"), "items[0].colour", "is not a key here"),
+            (GALLERY, lambda d: d["items"].append(dict(d["items"][1], id="new-one")), "items", "src given twice"),
+            (GALLERY, lambda d: d["items"][0].update(id="Has Space"), "items[0].id", "does not match"),
+            (INVITES, lambda d: d["sessions"][0].pop("when"), "sessions[0].when", "is required"),
+            (INVITES, lambda d: d["sessions"][1].update(id=d["sessions"][0]["id"]), "sessions[1].id", "is given twice"),
+            (
+                SHARE,
+                lambda d: d["cards"][page].update(image="assets/share/none.jpg"),
+                f"{card}.image",
+                "is not a file under www/",
+            ),
+            (
+                SHARE,
+                lambda d: d["cards"][page]["rows"].append({"kind": "block"}),
+                f"{card}.rows[{row}].name",
+                "is required",
+            ),
+            (PROVENANCE, lambda d: d["rules"]["index.html"].pop("parts"), index, "a mixed rule names its parts"),
+            (
+                PROVENANCE,
+                lambda d: d["rules"]["index.html"].update({"class": "myth"}),
+                f"{index}.class",
+                "is not one of",
+            ),
+            (PROVENANCE, lambda d: d["classes"].pop("hobby"), "classes.hobby", "is required"),
+            (
+                PARTIES,
+                lambda d: d["by_party"].update(logo),
+                'by_party["Nobody Co"]',
+                "is not a file under ops/hart-ops/",
+            ),
         )
-
-    def test_provenance_classes_and_mixed_parts(self):
-        found = self.broken(PROVENANCE, lambda d: d["rules"]["index.html"].pop("parts"))
-        self.assertNamed(found, PROVENANCE, 'rules["index.html"]', "a mixed rule names its parts")
-        found = self.broken(PROVENANCE, lambda d: d["rules"]["index.html"].update({"class": "myth"}))
-        self.assertNamed(found, PROVENANCE, 'rules["index.html"].class', "is not one of")
-        found = self.broken(PROVENANCE, lambda d: d["classes"].pop("hobby"))
-        self.assertNamed(found, PROVENANCE, "classes.hobby", "is required")
-
-    def test_party_logo_is_a_file_under_ops(self):
-        found = self.broken(PARTIES, lambda d: d["by_party"].update({"Nobody Co": "operator_logos/parties/no.png"}))
-        self.assertNamed(found, PARTIES, 'by_party["Nobody Co"]', "is not a file under ops/hart-ops/")
+        for rel, edit, path, words in cases:
+            with self.subTest(rel=rel, path=path, words=words):
+                self.assertNamed(self.broken(rel, edit), rel, path, words)
 
 
 class Checker(unittest.TestCase):

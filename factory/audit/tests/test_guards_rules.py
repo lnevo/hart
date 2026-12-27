@@ -13,15 +13,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-sys.path[:0] = [
-    str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
-][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
-import hartlib.root  # noqa: E402
-
-hartlib.root.use("factory/audit/tests")
-
-from guards_case import GIT_ONLY_PATH, ROOT, git_repo, load, mock_env, run  # noqa: E402
-from test_guards_yardmaster import FIELD_PUBLISH  # noqa: E402
+from guards_case import GIT_ONLY_PATH, ROOT, git_repo, load, mock_env, run
+from test_guards_yardmaster import FIELD_PUBLISH
 
 MAIN_GUARD = ROOT / ".claude/hooks/main_guard.py"
 SUBAGENT_GUARD = ROOT / ".claude/hooks/subagent_guard.py"
@@ -471,7 +464,8 @@ class ReviewRoundOne(unittest.TestCase):
             "gh pr close 5 -c 'zz-private-marker superseded'",
         ):
             with self.subTest(command=command):
-                self.assertEqual((guard.repo_problem(command, self.repo, self.repo) or ("",))[0], "private-name")
+                found = next(guard.repo_problems(command, self.repo, self.repo), ("",))
+                self.assertEqual(found[0], "private-name")
 
     def test_a_host_operand_the_text_does_not_show_and_more_gh_publishes_block(self) -> None:
         for command in (
@@ -566,7 +560,8 @@ class ReviewRoundTwo(unittest.TestCase):
             "gh api repos/o/r/issues/5/comments -f body='zz-private-marker'",
         ):
             with self.subTest(command=command):
-                self.assertEqual((guard.repo_problem(command, self.repo, self.repo) or ("",))[0], "private-name")
+                found = next(guard.repo_problems(command, self.repo, self.repo), ("",))
+                self.assertEqual(found[0], "private-name")
 
 
 class ReviewRoundThree(unittest.TestCase):

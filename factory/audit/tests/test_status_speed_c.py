@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import json
 import subprocess
 import sys
@@ -10,6 +11,7 @@ import unittest
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
+from unittest import mock
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -112,6 +114,13 @@ class Batch(unittest.TestCase):
         self.assertIsNone(r.proc)
         self.assertTrue(proc.stdout is not None and proc.stdout.closed)
         self.assertTrue(r.file.is_file())
+
+    def test_a_cat_file_that_has_died_is_an_oserror_the_callers_catch(self) -> None:
+        r = self.reader()
+        r.proc = mock.Mock(stdin=io.BytesIO(), stdout=io.BytesIO())
+        with self.assertRaises(OSError):
+            r.read("wiki/projects/a.md")
+        r.proc = None
 
     def test_memo_runs_once_per_sha(self) -> None:
         r = self.reader()
