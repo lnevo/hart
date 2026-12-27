@@ -49,6 +49,17 @@ class ProjectSlug(unittest.TestCase):
             self.assertNotIn("x/y.md", got)
 
 
+class RetiredKind(unittest.TestCase):
+    def test_an_old_land_row_is_read_and_a_new_one_is_refused(self) -> None:
+        row = {"at": "2026-12-05T09:00:00-05:00", "kind": "land", "text": "STOP: check failed", "pr": 1, "exit": 1}
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            (folder / "2026-12-05.jsonl").write_text(json.dumps(row) + "\n", encoding="utf-8")
+            self.assertEqual([row], list(events.read(date(2026, 12, 5), folder)))
+            with self.assertRaises(ValueError):
+                events.append("land", "STOP", folder=folder, pr=1)
+
+
 class LaneId(unittest.TestCase):
     def test_a_lane_note_or_worktree_event_refuses_a_lane_that_is_not_one_word(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

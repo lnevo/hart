@@ -161,24 +161,6 @@ class ProjectBuilder:
         )
 
 
-def old_head(text: str, head: str) -> bool:
-    m = re.search(r"\b([0-9a-f]{12})\b", text)
-    return bool(m and head and not head.startswith(m.group(1)))
-
-
-def lands_stopped(evs: list[dict[str, Any]], prs: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    still_open = {pr["number"]: pr for pr in prs if pr["state"] == "OPEN"}
-    last: dict[int, dict[str, Any]] = {}
-    for ev in evs:
-        if ev["kind"] in ("land", "merge") and ev.get("pr") in still_open:
-            last[ev["pr"]] = ev
-    return [
-        {"pr": n, "at": ev["at"], "text": ev.get("text", ""), "url": still_open[n]["url"]}
-        for n, ev in sorted(last.items())
-        if ev["kind"] == "land" and not old_head(ev.get("text", ""), still_open[n].get("headRefOid", ""))
-    ]
-
-
 def pid_status_from_events(pages: dict[str, str], archived: dict[str, str], pid: str) -> bool:
     # why: Project events set the status only for a project with no wiki Status line of its own and no archived page.
     return not wiki_status(pages.get(pid, ""))[1] and (pid in pages or pid not in archived)

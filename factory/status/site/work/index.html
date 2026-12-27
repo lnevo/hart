@@ -208,7 +208,7 @@ function execSummary(X){
   rows.push(['In progress',`<div class="spread mono">${parts.map(x=>`<span>${x}</span>`).join('')}</div>`]);
   rows.push(['Active projects',X.projects.length?'<ul class="cols"><li class="h"><span>Project</span><span>Status</span><span>Running</span><span>Review</span><span class="x">Blocked</span><span class="x" title="Merged today">Merged</span></li>'+X.projects.map(p=>`<li><a href="${esc(projectLink(p))}">${esc(p.title)}</a>${stat(p)}${num(p.running,'run')}${num(p.review,'rev')}${num(p.blocked,'blk x')}${num(p.merged_today.length,'mrg x')}</li>`).join('')+'</ul>':'<span class="note">None active.</span>']);
   // Needs attention lists only the decisions waiting for the owner's answer (owner, 2026-12-06; decision 4 of
-  // housekeeping-rest); problems agents work on (red main, failed checks, stopped lands, GitHub not read) are the
+  // housekeeping-rest); problems agents work on (red main, failed checks, GitHub not read) are the
   // muted "Agents are handling" row.
   if(S.work){const c=ctxRow(S.work); if(c) rows.push(['Lead context',c]);}
   rows.push(['Needs attention',X.decisions?.length?decisionsList(X.decisions):'<span class="ok">Nothing waits for you.</span>']);
