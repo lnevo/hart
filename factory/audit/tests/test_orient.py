@@ -168,6 +168,9 @@ class IngestTest(unittest.TestCase):
 
     def test_nothing_waiting(self):
         got = self.lines()
+        self.assertEqual(
+            list(got), ["JMRI tables, Pi", "JMRI tables, Mac", "Operations Pro, Pi", "STS, Pi", "DecoderPro roster, Pi"]
+        )
         self.assertEqual(got["JMRI tables, Pi"], "nothing waiting (make tables-pull-pi)")
         self.assertEqual(got["JMRI tables, Mac"], "nothing waiting (make tables-pull)")
         self.assertEqual(got["Operations Pro, Pi"], "nothing waiting (make ops-pull)")

@@ -152,15 +152,9 @@ def map_path(target: str, old: str, moves: dict[str, str], new: str) -> str | No
     return None
 
 
-@dataclass(frozen=True)
-class Here:
-    old: str
-    new: str
-
-
-def rewrite_links(text: str, here: Here, plan: Plan, known: set[str], root: Path) -> str:
-    """Relative links in a Markdown or HTML file now at `here.old`, to be at `here.new`."""
-    dir_old, dir_new = posixpath.dirname(here.old), posixpath.dirname(here.new)
+def rewrite_links(text: str, here: str, plan: Plan, known: set[str], root: Path) -> str:
+    """Relative links in a Markdown or HTML file now at `here`, which `plan` may move."""
+    dir_old, dir_new = posixpath.dirname(here), posixpath.dirname(plan.moves.get(here, here))
 
     def fix(m: re.Match[str]) -> str:
         pre, target, post = (m.group(1), m.group(2), m.group(3)) if m.group(1) else (m.group(4), m.group(5), m.group(6))
@@ -210,7 +204,7 @@ def build_plan(root: Path, old: str, new: str, include_history: bool = False) ->
         here_new = plan.moves.get(f, f)
         out = text
         if f.endswith(LINK_SUFFIXES):
-            out = rewrite_links(out, Here(f, here_new), plan, known, root)
+            out = rewrite_links(out, f, plan, known, root)
         out = path_re.sub(lambda m: new, out)
         out = var_re.sub(lambda m: m.group(1) + new if REPO_VARS.match(m.group(2)) else m.group(0), out)
         for n, line in enumerate(out.splitlines(), 1):
