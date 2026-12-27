@@ -115,6 +115,8 @@ class WorkJson(unittest.TestCase):
     def test_a_github_answer_gives_the_merges_git_found_their_own_titles(self) -> None:
         answer = pr(1, "b", "10:00", "GitHub's title") | {"state": "MERGED", "createdAt": utc("09:00")}
         from_git = [pr(1, "b", "10:00", "git's title"), pr(2, "b2", "09:30", "only in git")]
+        late = pr(2, "b2", "09:30", "late answer") | {"body": "Lane: A1 of wiki/projects/demo.md"}
+        gh = mock.Mock(return_value=subprocess.CompletedProcess([], 0, json.dumps([late]), ""))
         with (
             tempfile.TemporaryDirectory() as d,
             contextlib.redirect_stderr(io.StringIO()),
@@ -131,11 +133,14 @@ class WorkJson(unittest.TestCase):
             mock.patch.object(work.decisions, "name_check", return_value=lambda _t: None),
             mock.patch.object(work.merge_flow, "CACHE", Path(d, "cache.json")),
             mock.patch.object(work.merge_local, "merged", return_value=from_git),
+            mock.patch.object(work.gh_gate, "run", gh),  # why: no test may reach GitHub
         ):
             self.assertEqual(work.main([str(Path(d, "work.json")), "--no-sample"]), 0)
             data = json.loads(Path(d, "work.json").read_text(encoding="utf-8"))
         got = [(m["number"], m["title"]) for m in data["merged"]]
         self.assertEqual(got, [(1, "GitHub's title"), (2, "only in git")])
+        # why: merge 2 is only in git, so its project comes from the search for late bodies
+        self.assertEqual([m.get("project") for m in data["merged"]][1], "one-off-late-answer")
 
 
 if __name__ == "__main__":
