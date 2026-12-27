@@ -1,4 +1,4 @@
-"""Step-timings rows for a change's deploy stretch:wiki/pipelines/factory-status.md."""
+"""Step-timings rows for a change's deploy stretch: wiki/pipelines/factory-status.md."""
 
 from __future__ import annotations
 
