@@ -65,41 +65,6 @@ class Case(unittest.TestCase):
         return P.detail_words(row)
 
 
-class Review(Case):
-    def test_a_review_start_and_end_note_write_rows_paired_by_project_and_lane(self) -> None:
-        self.seed(
-            f"{stamp(300)}\treview\tstart\t0\tok\t\thart\t\t\t\tproject=unowned lane=U-9",
-            f"{stamp(120)}\treview\tstart\t0\tok\t\thart\t\t\t\tproject=unowned lane=U-7",
-        )
-        F.review_mark("review done, fix round next", "unowned", "U-9")
-        end = self.rows("review")[-1]
-        self.assertEqual((end[2], end[4]), ("end", "ok"))
-        self.assertAlmostEqual(int(end[3]), 300, delta=5)
-        self.assertEqual(self.words(end)["next"], "fix")
-        self.assertEqual(self.words(end)["lane"], "U-9")
-
-    def test_review_started_writes_a_start_row(self) -> None:
-        F.review_mark("review started", "unowned", "U-5")
-        row = self.rows("review")[-1]
-        self.assertEqual((row[2], row[3], row[4]), ("start", "0", "ok"))
-        self.assertEqual(self.words(row), {"project": "unowned", "lane": "U-5"})
-
-    def test_each_end_word_and_a_missing_start(self) -> None:
-        for text, word in (
-            ("review done, apply round next", "apply"),
-            ("review done, waits on check", "check"),
-            ("review done", "other"),
-        ):
-            F.review_mark(text, "p", "L1")
-            row = self.rows("review")[-1]
-            self.assertEqual((self.words(row)["next"], self.words(row)["start"], row[3]), (word, "none", "0"))
-
-    def test_other_notes_and_notes_with_no_lane_write_nothing(self) -> None:
-        F.review_mark("build started", "p", "L1")
-        F.review_mark("review started", "p", "")
-        self.assertEqual(self.rows("review"), [])
-
-
 class Deploy(Case):
     def live_pid(self) -> int:
         proc = subprocess.Popen(["sleep", "60"])
@@ -144,9 +109,6 @@ class Deploy(Case):
         with mock.patch.dict(os.environ, {"HART_EVENTS_DIR": "off"}):
             F.deploy_start("site deploy", 1)
             F.deploy_end({"host": "website", "exit": 0})
-            F.review_mark("review started", "p", "L1")
-            with F.timed("wt", "created", "topic=t"):
-                pass
         self.assertFalse(self.log.exists())
 
 

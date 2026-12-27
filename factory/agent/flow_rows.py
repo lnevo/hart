@@ -1,11 +1,10 @@
-"""Step-timings rows for a change's review and deploy stretches: wiki/pipelines/factory-status.md."""
+"""Step-timings rows for a change's deploy stretch:wiki/pipelines/factory-status.md."""
 
 from __future__ import annotations
 
 import os
 import sys
-from collections.abc import Iterator, Mapping
-from contextlib import contextmanager
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -17,13 +16,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("factory/pipeline", root=hartlib.root.find_root(__file__))
 import timing_rows  # noqa: E402
 
-REVIEW = "review"
 DEPLOY = "deploy"
-# why: nothing calls review_mark since make note went (rerail W3b); the old rows still feed the review series
-REVIEW_STARTED = "review started"
-REVIEW_DONE = "review done"
-# why: the words after "review done, ", kept as the end row's next= word
-REVIEW_NEXT = (("fix round", "fix"), ("apply round", "apply"), ("waits on check", "check"))
 HOST_STEP = {"website": "site", "pi": "pi", "win": "win", "pi+win": "pi-win"}
 
 
@@ -32,37 +25,10 @@ def off() -> bool:
     return os.environ.get("HART_EVENTS_DIR") == "off"
 
 
-@contextmanager
-def timed(runner: str, step: str, detail: str) -> Iterator[None]:
-    if off():
-        yield
-        return
-    timing_rows.note(step, detail=detail, runner=runner)
-    with timing_rows.timed(runner, step):
-        yield
-
-
 def took_since(start: list[str]) -> tuple[float, str]:
     # why: (seconds from the start row, its time); (0, "none") when there is no start row, so the end row says so
     secs = timing_rows.seconds_since(start[0]) if start else None
     return (secs, start[0]) if secs is not None else (0.0, "none")
-
-
-def review_mark(text: str, project: str, lane: str, log: Path | None = None) -> None:
-    # why: no row for a note that is not a review mark, or one with no lane to pair its start and end by
-    said = text.strip().lower()
-    if off() or not lane or not said.startswith((REVIEW_STARTED, REVIEW_DONE)):
-        return
-    who = {"project": project or "none", "lane": lane}
-    words = " ".join(f"{k}={v}" for k, v in who.items())
-    if said.startswith(REVIEW_STARTED):
-        timing_rows.note("start", detail=words, runner=REVIEW)
-        timing_rows.record(REVIEW, "start", 0, "ok", log)
-        return
-    secs, began = took_since(timing_rows.last_row(REVIEW, "start", log, **who))
-    nxt = next((word for phrase, word in REVIEW_NEXT if phrase in said), "other")
-    timing_rows.note("end", detail=f"{words} next={nxt} start={began}", runner=REVIEW)
-    timing_rows.record(REVIEW, "end", secs, "ok", log)
 
 
 def deploy_start(what: str, pid: int, log: Path | None = None) -> None:
