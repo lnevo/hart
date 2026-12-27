@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hashlib
 import importlib.util
 import json
@@ -13,7 +14,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from typing import NamedTuple
 from pathlib import Path
 
@@ -31,7 +32,7 @@ import ship_plan  # noqa: E402
 import ship_report  # noqa: E402
 import ship_rows  # noqa: E402
 import ship_tidy  # noqa: E402
-from ship_base import PY, ShipError, gh, git, paths, run, say  # noqa: E402
+from ship_base import PY, ShipError, clean_env, gh, git, paths, run, say  # noqa: E402
 from ship_locks import HART_LOCK, MIRRORS, WAS  # noqa: E402
 from ship_tidy import SUBMODULES  # noqa: E402
 
@@ -250,6 +251,16 @@ def credential_like(repo: Path, name: str) -> bool:
     return bool(CREDENTIAL_LIKE.search(name)) and not paths(repo, "ls-files", "--", name)
 
 
+@contextlib.contextmanager
+def temp_text(text: str, suffix: str) -> Iterator[str]:
+    with tempfile.NamedTemporaryFile("w", suffix=suffix, delete=False, encoding="utf-8") as f:
+        f.write(text)
+    try:
+        yield f.name
+    finally:
+        os.unlink(f.name)
+
+
 def stage(repo: Path, files: list[str], msg: str, trailers: list[str]) -> None:
     pre = set(paths(repo, "diff", "--cached", "--name-only")) - {os.path.normpath(f) for f in files}
     if pre:
@@ -282,12 +293,8 @@ def stage(repo: Path, files: list[str], msg: str, trailers: list[str]) -> None:
     keys = {m.group(1).lower() for t in trailers if (m := TRAILER.match(t))}
     kept = [x for x in msg.splitlines() if not ((m := TRAILER.match(x)) and m.group(1).lower() in keys)]
     text = "\n".join(kept).rstrip() + ("\n\n" + "\n".join(trailers) if trailers else "") + "\n"
-    with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False, encoding="utf-8") as f:
-        f.write(text)
-    try:
-        git(repo, "commit", "-q", "-F", f.name)
-    finally:
-        os.unlink(f.name)
+    with temp_text(text, ".txt") as name:
+        git(repo, "commit", "-q", "-F", name)
 
 
 def merge(repo: Path, ref: str) -> None:
@@ -323,7 +330,7 @@ def private_hosts(repo: Path) -> None:
     argv = [PY, "-m", "unittest", "discover", "-b", "-v", "-s", "tools/hosts/tests", "-p", "test_load_env.py"]
     argv += ["-k", "test_no_private_host_values"]
     try:
-        done = subprocess.run(argv, cwd=repo, capture_output=True, text=True, env=ship_plan.clean_env(), timeout=120)
+        done = subprocess.run(argv, cwd=repo, capture_output=True, text=True, env=clean_env(), timeout=120)
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise ShipError(f"private host values: the test did not finish: {exc}") from exc
     if done.returncode != 0:
@@ -404,12 +411,8 @@ def kept_description(old: str) -> str:
 
 
 def body_edit(repo: Path, number: int, body: str) -> None:
-    with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False, encoding="utf-8") as f:
-        f.write(body)
-    try:
-        gh(repo, "pr", "edit", str(number), "--body-file", f.name)
-    finally:
-        os.unlink(f.name)
+    with temp_text(body, ".md") as name:
+        gh(repo, "pr", "edit", str(number), "--body-file", name)
 
 
 class Text(NamedTuple):
@@ -559,9 +562,7 @@ def open_or_update(repo: Path, view: dict, branch: str, head: str, t: Text) -> t
     text = pr_body(body, draft, pr_lines)
     if check(text):
         raise ShipError("the PR body holds the private name")
-    with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False, encoding="utf-8") as f:
-        f.write(text)
-    try:
+    with temp_text(text, ".md") as name:
         gh(
             repo,
             "pr",
@@ -573,11 +574,9 @@ def open_or_update(repo: Path, view: dict, branch: str, head: str, t: Text) -> t
             "--title",
             title,
             "--body-file",
-            f.name,
+            name,
             *(["--draft"] if draft else []),
         )
-    finally:
-        os.unlink(f.name)
     made = pr_of(repo, branch)
     if not made:
         raise ShipError("the PR was created but gh pr view cannot find it")
