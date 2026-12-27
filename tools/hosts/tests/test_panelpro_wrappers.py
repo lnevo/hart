@@ -457,7 +457,8 @@ class Deploy(WrapperCase):
             dest = self.box.root / rel
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(ROOT / rel, dest)
-        shutil.copytree(ROOT / "tools/hosts/deploy", self.box.root / "tools/hosts/deploy")  # the entry point's steps
+        steps = "tools/hosts/deploy"  # the entry point's steps
+        shutil.copytree(ROOT / steps, self.box.root / steps, ignore=shutil.ignore_patterns("__pycache__"))
         (self.box.root / "tools/env").mkdir(parents=True, exist_ok=True)
         for name in (
             "load_env.sh",

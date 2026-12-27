@@ -30,8 +30,9 @@ class JmriAdditions(unittest.TestCase):
     def test_a_tables_file_that_does_not_parse_is_a_page_error(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            shutil.copytree(ja.ROOT / "jmri", root / "jmri", symlinks=True)
-            shutil.copytree(ja.ROOT / "tools", root / "tools", symlinks=True)
+            skip = shutil.ignore_patterns("__pycache__")  # why: other test jobs write there during the copy
+            for part in ("jmri", "tools"):
+                shutil.copytree(ja.ROOT / part, root / part, symlinks=True, ignore=skip)
             (root / ja.TABLES).write_text("<layout-config>", encoding="utf-8")
             with self.assertRaisesRegex(ja.PageError, "does not parse"):
                 ja.facts(root)
