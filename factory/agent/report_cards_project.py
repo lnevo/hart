@@ -184,23 +184,23 @@ def prs_since(repo: Path, start: datetime, now: datetime) -> list[dict[str, Any]
     for term in github_prs.searches(start, now):
         cmd = ["gh", "pr", "list", "--state", "all", "--search", term, "--limit", str(PAGE_CAP)]
         rows = json.loads(run([*cmd, "--json", job_record.GH_FIELDS], repo))
-        if len(rows) >= PAGE_CAP:
-            raise MeasureError(f"{len(rows)} pull requests listed for {term}")
+        if not isinstance(rows, list) or len(rows) >= PAGE_CAP:
+            raise MeasureError(f"no list, or a full one, of the pull requests for {term}")
         found.update({r["number"]: r for r in rows})
     return list(found.values())
 
 
 def job_counts(repo: Path, now: datetime) -> Measures:
-    if not job_record.folder().is_dir():
-        raise MeasureError("no job records on this computer")
     rows, bad = job_record.read_all()
+    if not rows and not bad:
+        raise MeasureError("no job records on this computer")
     live = session_registry.running_sessions(strict=True)
     if bad or live is None:
         raise MeasureError(f"{len(bad)} job records not read" if bad else "the running sessions were not read")
-    begun = [when(j["started"]) for j in rows if j["state"] in job_record.OPEN]
+    begun = [job_record.local(j["started"]) for j in rows if j["state"] in job_record.OPEN]
     jobs = job_record.with_prs(rows, prs_since(repo, min(begun, default=now), now))
     trees = job_record.worktrees(repo)
-    late = [j for j in jobs if j["state"] == "running" and not j["blocked_on"] and when(j["due"]) < now]
+    late = [j for j in jobs if j["state"] == "running" and not j["blocked_on"] and job_record.local(j["due"]) < now]
     lost = [j for j in jobs if job_record.condition(j, live, trees, now) == "lost"]
     return {"lost_jobs": len(lost), "late_jobs": len(late)}
 

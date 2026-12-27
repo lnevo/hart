@@ -7,6 +7,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -182,6 +183,8 @@ class Housekeeping(unittest.TestCase):
             listed = mock.patch.object(project, "run", return_value=f"worktree {tmp}\n")
             with mock.patch.dict(os.environ, env), listed:
                 self.assertRaises(MeasureError, project.job_counts, ROOT, NOW)
+                Path(tmp, "jobs").mkdir()
+                self.assertRaisesRegex(MeasureError, "no job records", project.job_counts, ROOT, NOW)
                 Path(tmp, "events").mkdir()
                 Path(tmp, "events/2026-01-08.jsonl").write_text("")
                 self.assertRaises(MeasureError, project.questions_unprompted, NOW)
@@ -211,7 +214,16 @@ class Housekeeping(unittest.TestCase):
             live = mock.patch.object(project.session_registry, "running_sessions", return_value={"s": 1})
             with here, live, mock.patch.object(project, "run", return_value=json.dumps([ended])):
                 self.assertEqual(project.job_counts(ROOT, NOW), {"lost_jobs": 1, "late_jobs": 1})
-            for gone in ({"side_effect": MeasureError("HTTP 502")}, {"return_value": json.dumps([ended] * 1000)}):
+                late = json.loads((at / "late.json").read_text())
+                self.addCleanup(time.tzset)
+                with mock.patch.dict(os.environ, {"TZ": "Asia/Tokyo"}):  # why: east of UTC, so a wrong zone shows
+                    time.tzset()
+                    naive = (NOW - timedelta(minutes=1)).astimezone().replace(tzinfo=None).isoformat()
+                    (at / "late.json").write_text(json.dumps(late | {"due": naive}))
+                    self.assertEqual(project.job_counts(ROOT, NOW)["late_jobs"], 1, "a time with no zone is the host's")
+                time.tzset()
+            many = json.dumps([ended] * 1000)
+            for gone in ({"side_effect": MeasureError("502")}, *({"return_value": x} for x in (many, "{}", '""'))):
                 with here, live, mock.patch.object(project, "run", **gone):
                     self.assertRaises(MeasureError, project.job_counts, ROOT, NOW)
             unknown = mock.patch.object(project.session_registry, "running_sessions", return_value=None)
