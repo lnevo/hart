@@ -4,6 +4,7 @@ import contextlib
 import io
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import time
@@ -300,6 +301,21 @@ class YardmasterModule(unittest.TestCase):
         self.assertTrue(root and Path(root, ".git").is_dir(), root)
         self.assertEqual(self.ym.session_task("/tmp"), "")
         self.assertEqual(self.ym.session_task(""), "")
+        with tempfile.TemporaryDirectory() as tmp:
+            main, tree = os.path.realpath(tmp) + "/main", os.path.realpath(tmp) + "/tree"
+            who = ("-c", "user.email=t@t", "-c", "user.name=t")
+            for args in (
+                ("init", "-q", main),
+                ("-C", main, *who, "commit", "-q", "--allow-empty", "-m", "base"),
+                ("-C", main, "worktree", "add", "-q", tree),
+            ):
+                subprocess.run(["git", *args], check=True, capture_output=True)
+            self.assertEqual(self.ym._git_common(tree), main + "/.git")
+            self.assertEqual(self.ym._git_common(tmp), "")
+            for err in (subprocess.TimeoutExpired("git", 5), FileNotFoundError("git")):
+                with unittest.mock.patch.object(subprocess, "run", side_effect=err) as ran:
+                    self.assertEqual(self.ym._git_common(tree), "")
+                    self.assertEqual(ran.call_args.kwargs["timeout"], 5)
 
     def test_a_grant_message_names_the_owner_command(self) -> None:
         found = self.ym.grant_problem("tools/hosts/operating.sh off --owner", "")

@@ -2,9 +2,9 @@ from __future__ import annotations
 
 import os
 import re
-import subprocess
 
 import acts
+import hook_git
 import shell_parse
 from shell_parse import base
 
@@ -42,17 +42,8 @@ def layout_write(command: str) -> bool:
 
 
 def _git_common(path: str) -> str:
-    try:
-        out = subprocess.run(
-            ["git", "-C", path, "rev-parse", "--path-format=absolute", "--git-common-dir"],
-            capture_output=True,
-            text=True,
-            timeout=5,
-            check=False,
-        )
-    except (OSError, subprocess.SubprocessError):
-        return ""
-    return os.path.realpath(out.stdout.strip()) if out.returncode == 0 and out.stdout.strip() else ""
+    out = hook_git.git(path, "rev-parse", "--path-format=absolute", "--git-common-dir", timeout=5)
+    return os.path.realpath(out) if out else ""
 
 
 def repo_root() -> str:
