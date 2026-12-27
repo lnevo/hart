@@ -24,6 +24,8 @@ def waits_on(ln: Mapping[str, Any], checks: Mapping[int, str]) -> str:
     if status == "blocked":
         return str(ln.get("blocker") or "blocked")
     if status == "running":
+        if ln.get("blocker"):  # why: job_lanes.fill sets it for a job that is lost or past its time
+            return str(ln["blocker"])
         note = str(ln.get("text") or "")
         return f"agent working: {note}" if note and note != ln.get("what") else "agent working"
     if status != "review":

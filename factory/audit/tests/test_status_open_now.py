@@ -74,6 +74,10 @@ class WaitsOn(unittest.TestCase):
         self.assertEqual(self.waits(ln, {6: ""}), "CI check")
         self.assertEqual(self.waits(ln, {5: "pass", 6: "fail"}), "CI check failed")
 
+    def test_a_running_lane_with_a_blocker_says_it(self) -> None:
+        self.assertEqual(self.waits(lane("a", "running", text="tests pass", blocker="lost")), "lost")
+        self.assertEqual(self.waits(lane("a", "running", blocker="")), "agent working")
+
     def test_a_lane_that_is_not_open_waits_on_nothing(self) -> None:
         for status in ("merged", "done", "failed", "closed", "paused"):
             self.assertEqual(self.waits(lane("a", status, blocker="x")), "", status)
@@ -143,6 +147,15 @@ class Page(unittest.TestCase):
         p = {"id": "p", "lanes": [lane("L1", "review", prs=[7], waits=lane_waits.CI_FAILED)]}
         html = self.run_js(f"window.Work.openTable({json.dumps(p)},'')")
         self.assertIn(f'<td class="warn-t">{lane_waits.CI_FAILED}</td>', html)
+
+    def test_a_running_lane_with_a_blocker_shows_in_the_warning_colour(self) -> None:
+        lanes = [
+            lane("a", "running", blocker="job lost", waits="job lost"),
+            lane("b", "running", waits="agent working"),
+        ]
+        html = self.run_js(f"window.Work.openTable({json.dumps({'id': 'p', 'lanes': lanes})},'')")
+        self.assertIn('<td class="warn-t">job lost</td>', html)
+        self.assertIn("<td>agent working</td>", html)
 
     def test_the_panel_lists_open_lanes_with_what_they_wait_on(self) -> None:
         p = {

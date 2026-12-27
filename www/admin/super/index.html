@@ -794,21 +794,23 @@ function hartAges(at, now) {
   return { short: d + "d", long: d === 1 ? "1 day ago" : d + " days ago" };
 }
 
-function hartLaneInstant(eta, nowMs) {
-  if (typeof eta !== "string") return null;
-  const m = /^(\d{1,2}):(\d{2})$/.exec(eta);
-  if (!m) return null;
-  const d = new Date(nowMs);
-  d.setHours(+m[1], +m[2], 0, 0);
-  let t = d.getTime();
-  if (t < nowMs - 12 * 3600 * 1000) t += 864e5;
-  return t;
+function hartLaneInstant(etaAt) {
+  if (typeof etaAt !== "string") return null;
+  const t = Date.parse(etaAt.replace(" ", "T"));
+  return Number.isNaN(t) ? null : t;
+}
+
+function hartEtaLabel(t, nowMs) {
+  const d = new Date(t);
+  const clock = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+  if (d.toDateString() === new Date(nowMs).toDateString()) return clock;
+  return d.toLocaleDateString("en-GB", { day: "numeric", month: "short" }) + " " + clock;
 }
 
 function hartOverdue(lane, nowMs) {
   if (!lane || typeof lane !== "object") return false;
   if (lane.status === "done" || lane.status === "merged") return false;
-  const t = hartLaneInstant(lane.eta, nowMs);
+  const t = hartLaneInstant(lane.eta_at);
   if (t == null) return false;
   return t < nowMs;
 }
@@ -873,11 +875,11 @@ function hartSoonest(project, nowMs) {
   for (const lane of project.lanes) {
     if (!lane || lane.status === "done" || lane.status === "merged") continue;
     if (hartOverdue(lane, nowMs)) overdue = true;
-    const t = hartLaneInstant(lane.eta, nowMs);
+    const t = hartLaneInstant(lane.eta_at);
     if (t == null) continue;
-    if (!soon || t < soon.t) soon = { t, eta: String(lane.eta) };
+    if (soon == null || t < soon) soon = t;
   }
-  return { overdue, eta: soon ? soon.eta : "" };
+  return { overdue, eta: soon == null ? "" : hartEtaLabel(soon, nowMs) };
 }
 
 function hartLaneWords(lane) {
@@ -944,13 +946,6 @@ function hartUpDown(value) {
 function hartLamp(value) {
   if (value === "on" || value === "off" || value === "unknown") return value;
   return null;
-}
-
-function hartClock(iso) {
-  const t = typeof iso === "string" ? Date.parse(iso) : NaN;
-  if (Number.isNaN(t)) return String(iso);
-  const d = new Date(t);
-  return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
 }
 
 async function hartLoad(file) {
@@ -1098,7 +1093,8 @@ function hartNextRow(project, now, built) {
       return;
     }
     const piece = [hartField(lane, "id"), hartField(lane, "status"), hartLaneWords(lane)];
-    if ("eta" in lane && lane.eta != null && lane.eta !== "") piece.push(String(lane.eta));
+    const t = hartLaneInstant(lane.eta_at);
+    if (t != null) piece.push(hartEtaLabel(t, now));
     else if ("eta" in lane) piece.push("Missing eta");
     if (hartOverdue(lane, now)) piece.push("overdue");
     bits.push(piece.filter(Boolean).join(" · "));
@@ -1150,7 +1146,7 @@ function hartPaintUpNext() {
   rows.replaceChildren();
   if (!keep.length) rows.append(hartEl("p", all.length ? "No lane matches these filters." : "nothing queued"));
   keep.forEach(r => {
-    const t = hartLaneInstant(r.eta_at || r.eta, st.now);
+    const t = hartLaneInstant(r.eta_at);
     const late = t != null && t < st.now;
     const row = hartEl("div", null, { class: "row" });
     const href = typeof r.url === "string" && r.url ? r.url : "#projects";
@@ -1159,7 +1155,7 @@ function hartPaintUpNext() {
     const bits = [r.project, r.prio == null ? "no PRIO" : "PRIO " + r.prio];
     const span = document.createElement("span");
     span.append(link, hartEl("small", bits.join(" · ")));
-    row.append(span, hartEl("b", (r.eta ? String(r.eta) : "no ETA") + " · " + String(r.state || "") + (late ? " · overdue" : "")));
+    row.append(span, hartEl("b", (t == null ? "no ETA" : hartEtaLabel(t, st.now)) + " · " + String(r.state || "") + (late ? " · overdue" : "")));
     rows.append(row);
   });
 }
@@ -1223,7 +1219,10 @@ function hartPaintSuperWork(got, summary, now) {
     let head = late == null ? "Missing lanes" : "Next up · " + hartNword(late, "overdue", "overdue");
     if (!summary.ok) head += " · " + summary.error;
     else if (!summary.data || !("next_eta" in summary.data) || summary.data.next_eta == null) head += " · Missing next_eta";
-    else if (summary.data.next_eta) head += " · " + hartClock(summary.data.next_eta);
+    else if (summary.data.next_eta) {
+      const t = hartLaneInstant(summary.data.next_eta);
+      head += " · " + (t == null ? summary.data.next_eta : hartEtaLabel(t, now));
+    }
     heading.textContent = head;
   }
 }
@@ -1796,7 +1795,7 @@ function hqPaintLanes() {
       hqCap(l.status),
       (l.prs || []).length ? (l.prs || []).map(n => "#" + n).join(" ") : "—",
       l.blocker || l.waits || "—",
-      l.eta || "—"
+      hartLaneInstant(l.eta_at) == null ? "—" : hartEtaLabel(hartLaneInstant(l.eta_at), now)
     ];
   });
   hqLanesTable.replaceChildren(rows.length || !all.length ? hqTable(["Project", "Lane", hqLaneScale(now), "State", "PR", "Waits on", "ETA / end"], rows) : hqNote("No lane matches these filters."));
@@ -1824,12 +1823,10 @@ function hqPaintOffice(work, news) {
   const samples = Array.isArray(w.samples) ? w.samples : [];
   const sessions = Array.isArray(w.sessions) ? w.sessions : [];
   const prLink = document.getElementById("ribbon-prs");
-  if (prLink) prLink.textContent = prs.length + (prs.length === 1 ? " open PR" : " open PRs");
+  if (prLink && w.github !== false) prLink.textContent = prs.length + (prs.length === 1 ? " open PR" : " open PRs");
   const last = samples.length ? samples[samples.length - 1] : null;
   const winLast = samples.filter(s => typeof s.win_load1 === "number" && s.win_cpus > 0).pop();
-  if (claude) claude.textContent = last
-    ? (typeof last.sessions === "number" ? last.sessions : HQ_NR) + " sessions · " + (typeof last.subagents === "number" ? last.subagents : HQ_NR) + " subagents"
-    : HQ_NR;
+  if (claude) claude.textContent = (Array.isArray(w.sessions) ? w.sessions.length : HQ_NR) + " sessions · " + (last && typeof last.subagents === "number" ? last.subagents : HQ_NR) + " subagents";
   if (hosts) hosts.textContent = (last && last.mac_cpus > 0 ? "Mac " + Math.round(last.mac_load1 / last.mac_cpus * 100) + "%" : "Mac " + HQ_NR) + " · " + (winLast ? "Windows " + Math.round(winLast.win_load1 / winLast.win_cpus * 100) + "%" : "Windows " + HQ_NR);
   const ctx = sessions.filter(s => typeof s.context === "number");
   if (ctxLink) ctxLink.textContent = ctx.length ? "Average context " + Math.round(ctx.reduce((a, s) => a + s.context, 0) / ctx.length) + "% →" : "Average context " + HQ_NR + " →";
