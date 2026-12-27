@@ -107,6 +107,7 @@ def usable_card(c: Any) -> bool:
         and isinstance(c.get("breakdown"), dict)
         and isinstance(c["breakdown"].get("areas"), list)
         and all(usable_area(a) for a in c["breakdown"]["areas"])
+        and (c["value"] is None or c["breakdown"]["areas"] != [])
     )
 
 
