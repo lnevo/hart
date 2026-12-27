@@ -32,7 +32,7 @@ import ship_plan  # noqa: E402
 import ship_report  # noqa: E402
 import ship_rows  # noqa: E402
 import ship_tidy  # noqa: E402
-from ship_base import PY, ShipError, gh, git, paths, run, say  # noqa: E402
+from ship_base import PY, ShipError, clean_env, gh, git, paths, run, say  # noqa: E402
 from ship_locks import HART_LOCK, MIRRORS, WAS  # noqa: E402
 from ship_tidy import SUBMODULES  # noqa: E402
 
@@ -330,7 +330,7 @@ def private_hosts(repo: Path) -> None:
     argv = [PY, "-m", "unittest", "discover", "-b", "-v", "-s", "tools/hosts/tests", "-p", "test_load_env.py"]
     argv += ["-k", "test_no_private_host_values"]
     try:
-        done = subprocess.run(argv, cwd=repo, capture_output=True, text=True, env=ship_plan.clean_env(), timeout=120)
+        done = subprocess.run(argv, cwd=repo, capture_output=True, text=True, env=clean_env(), timeout=120)
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise ShipError(f"private host values: the test did not finish: {exc}") from exc
     if done.returncode != 0:

@@ -34,9 +34,13 @@ def run(repo: Path, *argv: str, env: dict[str, str] | None = None, timeout: floa
     return run_raw(repo, *argv, env=env, timeout=timeout).strip()
 
 
+def clean_env(**extra: str) -> dict[str, str]:
+    # why: make puts its command-line values in the environment; check.sh and CI do not have them
+    return {**{k: v for k, v in os.environ.items() if k not in MAKE_VARS}, **extra}
+
+
 def run_raw(repo: Path, *argv: str, env: dict[str, str] | None = None, timeout: float | None = 900) -> str:
-    # why: make puts its command-line values in the recipe's environment; the checks a step runs must not read them
-    env = env or {k: v for k, v in os.environ.items() if k not in MAKE_VARS}
+    env = env or clean_env()
     try:
         done = subprocess.run(argv, cwd=repo, capture_output=True, text=True, env=env, timeout=timeout)
     except (OSError, subprocess.TimeoutExpired) as exc:

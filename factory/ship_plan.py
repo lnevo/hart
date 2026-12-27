@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 import re
 import shlex
 import subprocess
@@ -10,7 +9,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import timing_rows
-from ship_base import MAKE_VARS, PY, ShipError, run, say
+from ship_base import PY, ShipError, clean_env, run, say
 
 JOBS = ("levels-page", "panels-plan-lengths")
 JOB_LINES = (PY, "factory/pipeline/manifest.py", "jobs", "check")  # why: check.sh's own "<job> <command>" lines
@@ -19,11 +18,6 @@ PLAN_SKIP = re.compile(r"""@unittest\.skipUnless\(\s*[\w.]+\.exists\(\),\s*"the 
 # why: two jobs exit 0 without the plan file and only say so; a skip is a failure here (no silent pass)
 SKIPPED_JOB = re.compile(r"\bSKIPPED\b|no plan file")
 SKIPPED_TEST = re.compile(r"\.\.\. skipped ['\"].*\bplan\b")  # why: unittest -v prints the reason's repr
-
-
-def clean_env(**extra: str) -> dict[str, str]:
-    # why: make puts its command-line values in the environment; check.sh and CI do not have them
-    return {**{k: v for k, v in os.environ.items() if k not in MAKE_VARS}, **extra}
 
 
 def lines(text: str) -> list[str]:
