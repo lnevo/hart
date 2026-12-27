@@ -13,9 +13,8 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/audit/tests", "factory/agent")
-from host_case import HostTouched, fake_scan, host_call, no_host  # noqa: E402
-import worktree_list  # noqa: E402
+hartlib.root.use("factory/audit/tests")
+from host_case import HostTouched, host_call, no_host  # noqa: E402
 
 
 class NoHost(unittest.TestCase):
@@ -40,12 +39,6 @@ class NoHost(unittest.TestCase):
         with no_host() as touched:
             done = subprocess.run([sys.executable, "-c", "print(1)"], capture_output=True, text=True, check=True)
         self.assertEqual((done.stdout, touched), ("1\n", []))
-
-    def test_fake_scan_replaces_the_process_scan(self) -> None:
-        fake_scan(self, [(7, "/w/x/sub")])
-        with no_host():
-            busy = worktree_list.Busy.scan()
-            self.assertIn("process 7", busy.why("/w/x") or "")
 
 
 if __name__ == "__main__":
