@@ -193,7 +193,8 @@ class Sweep(Folders):
 
     def test_missing_or_odd_labels_keep_the_alarm(self) -> None:
         self.assertEqual([7], self.alarms(listed(7, 6, PASSED)))
-        for odd in (None, "hold", 5, {"name": "hold"}, ["hold"], [None], [{}], [{"name": ["hold"]}]):
+        odd_labels: list[Any] = [None, "hold", 5, {"name": "hold"}, ["hold"], [None], [{}], [{"name": ["hold"]}]]
+        for odd in odd_labels:
             with self.subTest(labels=odd):
                 self.assertEqual([7], self.alarms(listed(7, 6, PASSED) | {"labels": odd}))
 

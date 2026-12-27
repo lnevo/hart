@@ -215,6 +215,18 @@ class NightlyTest(unittest.TestCase):
         lines, warnings = load(*map(json.dumps, edges))
         self.assertEqual((len(lines), warnings), (4, []))
 
+    def test_a_score_with_no_areas_is_not_usable(self):
+        one = json.loads(REAL)
+        one["cards"]["data"]["breakdown"]["areas"] = []
+        lines, warnings = load(json.dumps(one))
+        self.assertEqual((lines, len(warnings)), ([], 1))
+
+    def test_no_score_and_no_areas_is_usable(self):
+        one = json.loads(REAL)
+        one["cards"]["data"].update(value=None, breakdown={"areas": []})
+        lines, warnings = load(json.dumps(one))
+        self.assertEqual((len(lines), warnings), (1, []))
+
     def test_late_and_the_future_go_by_the_new_york_day(self):
         # why: from 20:00 to midnight in New York the UTC date is already the next day
         with tempfile.TemporaryDirectory() as tmp:

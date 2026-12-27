@@ -397,7 +397,8 @@ class WorkTest(unittest.TestCase):
             )
             done = subprocess.run([sys.executable, "-c", probe], capture_output=True, text=True, timeout=60, env=env)
             self.assertEqual(done.stdout.strip(), "{'no reading'}", done.stderr)
-            self.assertIn("cloud: ModuleNotFoundError", done.stderr)
+            # why: on Python 3.13 the threads' shared import can add an AttributeError to the list
+            self.assertRegex(done.stderr, r"cloud: .*\bModuleNotFoundError\b")
 
     def test_a_cached_tree_missing_a_code_path_is_extracted_again(self):
         tar = io.BytesIO()
@@ -576,6 +577,13 @@ class WorkTest(unittest.TestCase):
             )
             got = work.hook_blocks(Path(d), since=datetime(2026, 11, 30, tzinfo=TZ))
         self.assertEqual([b["rule"] for b in got], ["c", "b", "a"])
+
+    def test_hook_blocks_skips_bytes_that_are_not_utf8_and_keeps_the_valid_lines(self):
+        good = b'{"at": "2026-11-30T10:00:00-05:00", "hook": "h", "rule": "%s"}\n'
+        with tempfile.TemporaryDirectory() as d:
+            Path(d, "blocks.jsonl").write_bytes(good % b"a" + b"\xff\xfe damaged\n" + good % b"b")
+            got = work.hook_blocks(Path(d))
+        self.assertEqual(sorted(b["rule"] for b in got), ["a", "b"])
 
     def test_a_hook_block_whose_time_does_not_parse_is_left_out(self):
         good = {"at": "2026-11-30T12:00:00-05:00", "rule": "good"}

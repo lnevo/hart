@@ -62,7 +62,7 @@ def at(hhmm: str, day: str = "2026-12-05") -> str:
     return datetime.fromisoformat(f"{day}T{hhmm}:00").replace(tzinfo=TZ).isoformat()
 
 
-def pr(number, branch, state, body="", merged=None, checks=None, created="2026-12-05T14:00:00Z", head=""):
+def pr(number, branch, state, body="", merged=None, checks=None, created="2026-12-05T14:00:00Z"):
     return {
         "number": number,
         "title": f"PR {number}",
@@ -75,7 +75,6 @@ def pr(number, branch, state, body="", merged=None, checks=None, created="2026-1
         "isDraft": False,
         "body": body,
         "statusCheckRollup": checks or [],
-        "headRefOid": head,
     }
 
 
@@ -281,38 +280,6 @@ class PrLanesInProjectsTest(NewYorkClock):
         self.assertEqual([(ln.id, ln.prs) for ln in p.lanes], [("P-L3", [1])])
 
 
-class LandsStoppedTest(unittest.TestCase):
-    def test_a_stopped_land_counts_while_its_pr_is_open_and_not_landed_since(self):
-        evs = [
-            {"at": at("09:00"), "kind": "land", "text": "STOP: check failed", "pr": 1, "exit": 1},
-            {"at": at("09:00"), "kind": "land", "text": "STOP: conflicts", "pr": 2, "exit": 1},
-            {"at": at("09:30"), "kind": "merge", "text": "merged", "pr": 2},
-            {"at": at("09:00"), "kind": "land", "text": "STOP: x", "pr": 3, "exit": 1},
-        ]
-        prs = [pr(1, "b1", "OPEN"), pr(2, "b2", "OPEN"), pr(3, "b3", "MERGED", merged=utc("15:00"))]
-        self.assertEqual(
-            work.lands_stopped(evs, prs),
-            [{"pr": 1, "at": at("09:00"), "text": "STOP: check failed", "url": "https://example.invalid/1"}],
-        )
-
-    def test_a_stop_on_an_old_head_is_dropped(self):
-        evs = [
-            {"at": at("09:00"), "kind": "land", "text": "STOP: `check` on 0d37da4dd38c ended failure", "pr": 1},
-            {"at": at("09:00"), "kind": "land", "text": "STOP: `check` on aaaaaaaaaaaa ended failure", "pr": 2},
-        ]
-        prs = [pr(1, "b1", "OPEN", head="ffff" + "0" * 36), pr(2, "b2", "OPEN", head="aaaaaaaaaaaa" + "0" * 28)]
-        self.assertEqual([s["pr"] for s in work.lands_stopped(evs, prs)], [2])
-
-    def test_only_the_latest_land_event_counts_and_a_closed_pr_drops(self):
-        evs = [
-            {"at": at("09:00"), "kind": "land", "text": "STOP: a", "pr": 1},
-            {"at": at("09:10"), "kind": "land", "text": "STOP: b", "pr": 1},
-            {"at": at("09:00"), "kind": "land", "text": "STOP: c", "pr": 2},
-        ]
-        got = work.lands_stopped(evs, [pr(1, "b1", "OPEN"), pr(2, "b2", "CLOSED")])
-        self.assertEqual([(s["pr"], s["text"]) for s in got], [(1, "STOP: b")])
-
-
 class AttentionChecksTest(NewYorkClock):
     def test_failed_checks_list_only_open_prs_with_a_failing_current_head(self):
         prs = [
@@ -344,7 +311,7 @@ class AttentionChecksTest(NewYorkClock):
 
 class SummaryTest(NewYorkClock):
     def test_counts_handling_and_waiting_from_prs_scores_and_events(self):
-        evs = [{"at": at("10:00"), "kind": "land", "text": "STOP: check failed", "pr": 21, "exit": 1}]
+        evs = []
         jobs = job_lanes.Jobs([job("w1", "P-L40", project="process-reset")])
         fail = [run_check("FAILURE")]
         prs = [
@@ -366,7 +333,6 @@ class SummaryTest(NewYorkClock):
             [
                 ("main", "run-url"),
                 ("checks", "https://example.invalid/21"),
-                ("land", "https://example.invalid/21"),
                 ("data", ""),  # why: PAGE has no Lanes table, so no lane has a description
             ],
         )
@@ -404,19 +370,12 @@ class SummaryTest(NewYorkClock):
             ],
             "open_prs": [{"number": 7, "title": "t", "url": "u7", "checks": "fail"}],
             "unowned": [7],
-            "lands_stopped": [{"pr": 8, "text": "no review line", "url": "u8"}],
             "decisions": [waiting, waiting | {"id": "D1206-cd34", "project": "gone", "lane": ""}],
         }
         got = summary.build(data, None, NOW)
         titled = [(d["id"], d["title"], d.get("lane")) for d in got["decisions"]]
         self.assertEqual(titled, [("D1206-ab12", "Process reset", "P-L27"), ("D1206-cd34", "gone", "")])
-        self.assertEqual(
-            got["handling"],
-            [
-                {"kind": "checks", "text": "#7 check failed: t", "url": "u7"},
-                {"kind": "land", "text": "land of #8 stopped: no review line", "url": "u8"},
-            ],
-        )
+        self.assertEqual(got["handling"], [{"kind": "checks", "text": "#7 check failed: t", "url": "u7"}])
 
 
 LANES_PAGE = (

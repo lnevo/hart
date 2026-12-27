@@ -623,7 +623,7 @@ def static_series(rows: list[list[str]]) -> dict[str, list[list]]:
     return found
 
 
-# why: U-build-logging rows (factory/agent/flow_rows.py): (series id, group, step, status the row must have, the extra value)
+# why: flow_rows.py writes the deploy rows now and make wt still writes wt created rows (ship_rows.py); review and land rows are older log lines only: (series id, group, step, status the row must have, the extra value)
 FLOW_ROWS = (
     ("review-time", "review", "end", "next"),
     ("deploy-site", "deploy", "site", "what"),

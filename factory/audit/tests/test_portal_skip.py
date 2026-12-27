@@ -78,7 +78,7 @@ class Skip(unittest.TestCase):
             out.write('{"at": "x", "kind": "sample", "mac_load1": 2.0}\n')
         self.assertEqual(P.SKIP, P.check(self.repo, self.state, NOW + 60)[0])
         with day.open("a", encoding="utf-8") as out:
-            out.write('{"kind": "land"}\n')
+            out.write('{"kind": "merge"}\n')
         self.assertEqual((0, ""), P.check(self.repo, self.state, NOW + 60))
 
     def test_a_log_file_does_not_count_and_a_file_in_a_nested_folder_does(self) -> None:

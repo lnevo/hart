@@ -48,7 +48,7 @@ class LaneRun(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.dir = Path(tmp.name)
         for patch in (
-            # why: its review events write review rows (flow_rows.py); a bare run wrote them into the real step-timings log
+            # why: a bare run must write to neither the real event log nor the real step-timings log
             unittest.mock.patch.dict(os.environ, {"HART_EVENTS_DIR": str(self.dir), "HART_STEP_TIMINGS_LOG": ""}),
         ):
             patch.start()

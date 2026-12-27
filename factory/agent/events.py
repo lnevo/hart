@@ -9,7 +9,6 @@ A line is {"at": ISO time with offset, "kind": KIND, "text": one line, ...fields
   lane      project, lane, status, text [pr, branch, what]  a lane starts, changes state or ends
   worktree  branch, topic [project, lane, what] | branch, status  a worktree was made or removed; nothing writes new ones
   merge     pr, commit, text                                a PR merged through make land
-  land      pr, exit, text                                  a land job ended without a merge
   deploy    host, exit, text [commit, counts]               a deploy to the Pi, Windows or the website ended
   remote    branch, exit, text                              a make remote run ended; kind ready: a make ready run, + step, check
   note      project, context, text                          a lead's context %, posted by its statusline; older ones hold an eta or a blocker
@@ -35,7 +34,6 @@ KINDS = (
     "lane",
     "worktree",
     "merge",
-    "land",
     "deploy",
     "remote",
     "ready",

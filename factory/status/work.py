@@ -65,7 +65,7 @@ import waves
 import work_load
 from lane_table import STARTS_COLUMNS, lane_cells
 from work_github import local, main_ci, portal_prs as pull_requests, wiki_pages
-from work_projects import lands_stopped, ms, wiki_status as wiki_status
+from work_projects import ms, wiki_status as wiki_status
 
 SCHEMA = 1
 SAMPLE_HOURS = 24  # host load chart
@@ -83,7 +83,7 @@ GUARDS = CODE / ".claude/hooks/guards.json"
 def hook_blocks(folder: Path = HOOK_BLOCKS, since: datetime | None = None) -> list[dict[str, Any]]:
     out = []
     for path in folder.glob("blocks*.jsonl"):
-        for line in path.read_text(encoding="utf-8").splitlines():
+        for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
             try:
                 b = json.loads(line)
                 at = ms(b["at"])
@@ -263,7 +263,6 @@ def build(logs: Logs, now: datetime, name_check: decisions.NameCheck | None = No
         "block_counts": [{"rule": r, "count": n} for r, n in Counter(b["rule"] for b in blocks).most_common()],
         "block_days": BLOCK_DAYS,
         "main": logs.main,
-        "lands_stopped": lands_stopped(evs, prs),
         "decisions": waiting,
         # why: make ready logs every run; dozens a day would push the rest out
         "events": [e for e in evs if e["kind"] not in ("sample", "ready")][-EVENTS_SHOWN:][::-1],

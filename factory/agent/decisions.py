@@ -548,6 +548,12 @@ def orient_lines(
     waiting = question_lines(items, ORIENT_HEAD)
     if short and items:
         waiting = [f"Owner questions waiting: {len(items)}; make decisions-waiting lists them"]
+    elif items:
+        try:
+            record_printed([q["id"] for q in items])
+        except OSError:
+            # why: the lines still print; a lost write can make the report card count the question as unprompted
+            pass
     return waiting + decisions_ask.info_lines(items) + owner + (tail if short else answer_lines(path, when, branch))
 
 
@@ -581,7 +587,8 @@ def printed_file() -> Path:
 def record_printed(ids: list[str]) -> None:
     place = printed_file()
     place.parent.mkdir(parents=True, exist_ok=True)
-    with place.open("a+", encoding="utf-8") as fh:
+    # why: damaged bytes read as U+FFFD, readable ids count as recorded; new ids are appended after them, the file is not rewritten
+    with place.open("a+", encoding="utf-8", errors="replace") as fh:
         fh.seek(0)
         old = set(fh.read().split())
         fh.write("".join(f"{d}\n" for d in ids if d not in old))

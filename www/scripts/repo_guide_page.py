@@ -66,7 +66,7 @@ FOLDERS = {
     "docs": (
         True,
         "Every document written for the railroad: wiring, CTC, benchwork, JMRI notes and the crew "
-        "publications. <code>make docs-index</code> writes an index of them.",
+        "publications. A check makes sure each one opens with a one-line summary.",
     ),
     "www": (True, "The source of this website and the scripts that build and publish it."),
     "tools": (

@@ -16,11 +16,12 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/audit/tests")
+hartlib.root.use("factory/audit/tests", "factory")
 from repo_template import load_module, plain_repo, shared  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 MIR = load_module("hart_worktree_mirrors_test", ROOT / "factory/agent/worktree_mirrors.py")
+LOCKS = load_module("hart_ship_locks_mirrors_test", ROOT / "factory/ship_locks.py")
 HOOK = load_module("worktree_sweep_hook_mirrors_test", ROOT / ".claude/hooks/worktree_sweep.py")
 
 
@@ -96,6 +97,11 @@ class LinkMirrors(Checkout):
         MIR.link_mirrors(other, self.main)
         lines = (self.main / ".git/info/exclude").read_text().splitlines()
         self.assertEqual([lines.count(f"/{rel}") for rel in MIR.MIRRORS], [1, 1, 1])
+
+
+class Lists(unittest.TestCase):
+    def test_make_ready_and_the_worktree_hook_link_the_same_mirrors(self) -> None:
+        self.assertEqual(set(LOCKS.MIRRORS), set(MIR.MIRRORS))
 
 
 class Removal(Checkout):

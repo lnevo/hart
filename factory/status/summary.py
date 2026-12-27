@@ -47,7 +47,7 @@ class Question(TypedDict):
 
 
 class Handling(TypedDict):
-    kind: Literal["main", "checks", "land", "data"]
+    kind: Literal["main", "checks", "data"]
     text: str
     url: str
 
@@ -236,10 +236,6 @@ def handling(work: dict[str, Any], main: dict[str, Any]) -> list[Handling]:
         Handling(kind="checks", text=f"#{pr['number']} check failed: {pr['title']}", url=pr["url"])
         for pr in work.get("open_prs", [])
         if pr.get("checks") == "fail"
-    )
-    out.extend(
-        Handling(kind="land", text=f"land of #{stop['pr']} stopped: {stop['text']}", url=stop["url"])
-        for stop in work.get("lands_stopped", [])
     )
     gaps = work_check.line(work_check.gaps(work))
     if gaps:

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import subprocess
@@ -118,7 +119,9 @@ class Reader:
         with self.lock:
             if self.proc is not None:
                 if self.proc.stdin:
-                    self.proc.stdin.close()
+                    # why: git died with a request unflushed; the wait below reaps it
+                    with contextlib.suppress(BrokenPipeError):
+                        self.proc.stdin.close()
                 self.proc.wait(timeout=TIMEOUT)
                 if self.proc.stdout:
                     self.proc.stdout.close()
