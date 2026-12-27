@@ -18,7 +18,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("factory/agent")
 
 import report_cards_ax as ax  # noqa: E402
-from report_cards_code import Tree  # noqa: E402
+from report_cards_code import MeasureError, Tree  # noqa: E402
 
 NOW = datetime.now(UTC)
 AT = (NOW - timedelta(hours=3)).isoformat().replace("+00:00", "Z")
@@ -95,26 +95,40 @@ class AxTest(unittest.TestCase):
     def test_an_odd_helper_or_record_costs_only_itself(self):
         write(self.main / "s1/subagents/a.jsonl", reply("m", ("c1", "Bash", {}), stop="end_turn"))
         self.helper(
-            "b", {"agentType": "fixer", "toolUseId": "t"}, {"type": "assistant", "message": ["odd"]}, reply("m")
+            "b", {"agentType": "fixer", "toolUseId": "t"}, {"type": "assistant", "message": ["odd"]}, *[reply("m")] * 99
         )
         got = self.transcripts()
         self.assertEqual((got["named_agent_launch_share"], got["helper_launches_of_unknown_kind"]), (1, 1))
         self.assertEqual(got["fixable_failed_call_share"], 0)
 
+    def test_a_source_whose_rows_changed_shape_is_an_error(self):
+        odd = {"type": "assistant", "message": ["odd"]}
+        write(self.main / "s1.jsonl", reply("m", ("c1", "Bash", {})), odd)
+        write(self.events / f"{NOW.astimezone().date()}.jsonl", {"at": AT, "kind": "context", "session": "a"})
+        write(self.repo / ".claude/hooks/guards.json", {"guard": [{"id": "push"}]})
+        write(ax.HOOKS_LOG / "blocks.jsonl", {"at": AT, "id": "push"})
+        sources = (self.transcripts, lambda: ax.event_measures(NOW), lambda: ax.guard_measures(self.repo, NOW))
+        for source in sources:
+            with self.assertRaisesRegex(MeasureError, "another shape"):
+                source()
+
     def test_only_listed_guards_of_this_week_count(self):
         write(self.repo / ".claude/hooks/guards.json", {"guard": [{"id": "push"}]})
         rows = [{"at": AT, "rule": "push"}, {"at": AT, "rule": "free text"}, {"at": OLD, "rule": "push"}]
         write(ax.HOOKS_LOG / "blocks.jsonl", *rows)
-        write(ax.HOOKS_LOG / "blocks-2026-01-01.jsonl", rows[0])
+        write(ax.HOOKS_LOG / "blocks-2026-01-01.jsonl", *rows[:1] * 99)
         with (ax.HOOKS_LOG / "blocks.jsonl").open("a") as log:
             log.write('{"at": "2026')
-        self.assertEqual(ax.guard_measures(self.repo, NOW), {"guard_rule_push": 2})
+        self.assertEqual(ax.guard_measures(self.repo, NOW), {"guard_rule_push": 100})
 
     def test_a_session_start_is_fresh_or_after_a_clear(self):
-        hook = {"type": "attachment", "timestamp": AT, "attachment": {"hookEvent": "SessionStart", "durationMs": 1500}}
+        def hook(name: str) -> dict:
+            fact = {"hookEvent": "SessionStart", "hookName": name, "durationMs": 1500}
+            return {"type": "attachment", "timestamp": AT, "attachment": fact}
+
         skill = ("c1", "Skill", {"skill": "used"})
-        write(self.main / "s1.jsonl", hook, hook, reply("m", skill))
-        source = {"type": "derived-from", "sessionId": "s2", "sessions": [{"id": "s1", "via": "clear"}]}
+        started, cleared = hook("SessionStart:startup"), hook("SessionStart:clear")
+        write(self.main / "s1.jsonl", hook("SessionStart"), started, hook("SessionStart:compact"), reply("m", skill))
         big = reply("m2", ("c2", "Bash", {}))
         big["message"]["usage"]["input_tokens"] = 1010
         typed = {
@@ -124,11 +138,14 @@ class AxTest(unittest.TestCase):
             "uuid": "u",
         }
         other = reply("m4", ("c3", "Skill", {"skill": "private-name"}))
-        write(self.main / "s2.jsonl", source, big, reply("m3"), reply("m", skill), typed, other)
+        write(self.main / "s2.jsonl", cleared, big, reply("m3"), reply("m", skill), typed, other)
+        huge = reply("m5")
+        huge["message"]["usage"]["input_tokens"] = 9010
+        write(self.main / "s3.jsonl", huge)
         got = self.transcripts()
         self.assertFalse([key for key in got if "private-name" in key])
         self.assertEqual((got["context_tokens_fresh_start"], got["context_tokens_after_clear"]), (1000, 2000))
-        self.assertEqual(got["session_start_hook_seconds"], 3.0)
+        self.assertEqual(got["session_start_hook_seconds"], 3.0)  # why: the median of 4.5 and 1.5
         self.assertEqual((got["skills_used_7_days"], got["skill_idle_uses_30_days"]), (1, 0))
         self.assertEqual(got["skill_used_uses_7_days"], 2)
 

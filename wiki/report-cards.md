@@ -86,7 +86,7 @@ Back from 2026-12-27 (owner, D1227-26c0) to show how well agents are managed and
 
 - `factory/agent/report_cards_ax.py` reads this Mac's own logs of the last 7 days, so it covers Mac sessions only. Only numbers, model names, skill names and guard rule ids leave the Mac.
 - No score in the first week: the pages say "no score yet". The last score, A 9.556 of 2026-12-24, stays only as an old point in the history; label `v3` starts a new line.
-- A source that cannot be read shows as not measured.
+- A source that cannot be read, or with over 1% of its rows in an unknown shape, shows as not measured.
 
 | To be scored after the first week | How it is counted |
 |---|---|
