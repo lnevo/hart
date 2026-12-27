@@ -111,46 +111,22 @@
    *  - top: a fixed top for the y scale (100 for a percentage). It replaces the 98th-percentile cap for every series;
    *    a point above it is drawn at the top with a ▲ above it, so pass the cap in the tip text too.
    *  - mark: {at, label}: a dashed horizontal line at that value, labelled at the right (e.g. 100 'full').
-   *  - refs: [{at, color, label, right}]: a dashed horizontal line per entry in its colour, labelled at its left end;
-   *    right: true reads `at` against the line option's right axis (bars only). Left-axis ones count toward the y scale.
-   *  - vmark: {t, label}: a dashed vertical line at time t (a date or ISO time), labelled at the top, left of the line.
    *  - loss: row key whose value > 0 marks the hour with a red tick on the axis (100 % = solid).
-   *  - line: {key, color, label, top (100), unit ('%')}, bars only: that row key drawn as a line over the bars against a
-   *    right axis from 0 to top, its tick labels in the line's colour; a null value leaves a gap.
-   *    line.labels: print each point's value (with line.unit) over it, thinned from the latest day back; line.fade: bar fill-opacity;
-   *    line.label titles the right axis; line.text is the colour of the axis, its title and the % labels (default line.color).
-   *    line.lift: the tallest bar reaches about 60% of the plot and the line's 0–top range sits in the band above it,
-   *    clear of the bars and their labels.
-   *  - barLabel(row): bars only: text printed over each bar's top, centred (e.g. '12/3'); on a phone it is turned to read upward.
    *  - tip(row): HTML for the hover box.
-   *  - values(v): one series only; the text drawn over each point (say v + '%').
    */
   function chart(el, opts) {
     const draw = () => {
       const W = Math.max(280, el.clientWidth || 600), H = opts.height || 150, narrow = W < 560;
-      const pad = { l: narrow ? 34 : 44, r: opts.line ? (narrow ? 32 : 38) : 8, t: opts.values ? 30 : opts.barLabel ? (narrow ? 44 : 28) : opts.line ? 26 : 14, b: 22 };  // why: values need room above a 100 % point
+      const pad = { l: narrow ? 34 : 44, r: 8, t: 14, b: 22 };
       const rows = opts.rows.filter(r => ms(r.t) >= opts.x0 && ms(r.t) <= opts.x1);
       const span = Math.max(3600e3, opts.x1 - opts.x0), X = t => pad.l + (ms(t) - opts.x0) / span * (W - pad.l - pad.r);
       const keys = opts.series.map(s => s.key);
       const tot = r => keys.reduce((a, k) => a + (r[k] || 0), 0);
-      const refs = opts.refs || [];
-      const vals = rows.flatMap(r => (opts.kind === 'bars' ? [tot(r)] : keys.map(k => r[k]))).concat(refs.filter(f => !f.right).map(f => f.at)).filter(v => v != null);
+      const vals = rows.flatMap(r => (opts.kind === 'bars' ? [tot(r)] : keys.map(k => r[k]))).filter(v => v != null);
       if (!vals.length) { el.innerHTML = `<p class="note">${esc(opts.empty || 'No data yet.')}</p>`; return; }
       const max = Math.max(...vals), p98 = pct(vals, 0.98);
       const top = opts.top || niceTop(opts.kind === 'line' && max > 1.6 * p98 ? p98 * 1.15 : max);
-      // why: a lifted line stays above the tallest bar and the label on it; both used to share the full plot height
-      const lift = opts.kind === 'bars' && opts.line && opts.line.lift, plotH = H - pad.t - pad.b;
-      const labelRise = narrow ? 34 : 16, pointDrop = 8, bandGap = 6, overhead = labelRise + pointDrop + bandGap;
-      let barSpan = plotH, lineSpan = plotH;
-      if (lift) {
-        barSpan = Math.round(plotH * 0.6);
-        lineSpan = plotH - barSpan - overhead;
-        if (lineSpan < 44) { lineSpan = 44; barSpan = Math.max(1, plotH - lineSpan - overhead); }
-      }
-      const yBarTop = lift ? H - pad.b - barSpan : pad.t, yLineZero = lift ? pad.t + lineSpan : H - pad.b;
-      const Y = v => yBarTop + (1 - Math.min(v, top) / top) * (H - pad.b - yBarTop);
-      const ltop = (opts.line && opts.line.top) || 100;
-      const Y2 = v => yLineZero + (pad.t - yLineZero) * (Math.min(v, ltop) / ltop);
+      const Y = v => pad.t + (1 - Math.min(v, top) / top) * (H - pad.b - pad.t);
       let g = '';
       [0, top / 2, top].forEach(v => {
         g += `<line class="grid" x1="${pad.l}" x2="${W - pad.r}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${pad.l - 5}" y="${Y(v) + 4}" text-anchor="end">${v}</text>`;
@@ -158,15 +134,6 @@
       if (opts.mark && opts.mark.at <= top) {
         const my = Y(opts.mark.at);
         g += `<line class="mark" x1="${pad.l}" x2="${W - pad.r}" y1="${my}" y2="${my}"/><text x="${W - pad.r - 2}" y="${my - 3}" text-anchor="end" class="marklabel">${esc(opts.mark.label || opts.mark.at)}</text>`;
-      }
-      refs.filter(f => f.at != null).forEach(f => {  // baselines (none when its window had no data): dashed, in the series' colour; a right-axis one is placed by the line option's scale
-        const fy = f.right && opts.line ? Y2(f.at) : Y(f.at);
-        g += `<line x1="${pad.l}" x2="${W - pad.r}" y1="${fy}" y2="${fy}" stroke="${f.color}" stroke-width="1.5" stroke-dasharray="5 4" opacity=".8"/>`;
-        if (f.label) g += `<text x="${pad.l + 3}" y="${fy - 3}" class="marklabel" style="fill:${f.color}">${esc(f.label)}</text>`;
-      });
-      if (opts.vmark && ms(opts.vmark.t) >= opts.x0 && ms(opts.vmark.t) <= opts.x1) {
-        const vx = pad.l + (ms(opts.vmark.t) - opts.x0) / span * (W - pad.l - pad.r);
-        g += `<line class="mark" x1="${vx}" x2="${vx}" y1="${pad.t}" y2="${H - pad.b}"/><text x="${vx - 3}" y="${pad.t + 10}" text-anchor="end" class="marklabel">${esc(opts.vmark.label || '')}</text>`;
       }
       g += opts.axis  // a longer axis title starts at the axis and runs right, where there is room
         ? `<text x="${pad.l}" y="${pad.t - 4}" text-anchor="start" class="unit">${esc(opts.axis)}</text>`
@@ -195,33 +162,10 @@
           opts.series.forEach((s, i) => {
             const v = r[s.key] || 0; if (v <= 0) return;
             const y = Y(base + v), h = Y(base) - y;
-            g += `<rect x="${X(r.t)}" y="${y + (i && h > 3 ? 1 : 0)}" width="${bw}" height="${Math.max(1, h - (i && h > 3 ? 1 : 0))}" rx="1" fill="${s.color}"${opts.line && opts.line.fade ? ` fill-opacity="${opts.line.fade}"` : ''}/>`;
+            g += `<rect x="${X(r.t)}" y="${y + (i && h > 3 ? 1 : 0)}" width="${bw}" height="${Math.max(1, h - (i && h > 3 ? 1 : 0))}" rx="1" fill="${s.color}"/>`;
             base += v;
           });
-          if (opts.barLabel && base > 0) {  // a phone's bars are too narrow for the text side by side: it reads upward from the bar instead
-            const bx = (X(r.t) + bw / 2).toFixed(1), by = Y(base) - 4;
-            g += narrow ? `<text transform="translate(${(+bx + 3).toFixed(1)},${by}) rotate(-90)" class="barlab sm">${esc(opts.barLabel(r))}</text>`
-              : `<text x="${bx}" y="${by}" text-anchor="middle" class="barlab">${esc(opts.barLabel(r))}</text>`;
-          }
         });
-        if (opts.line) {  // a second series on its own right axis, drawn over the bars at each bar's centre; a null value is a gap
-          const L = opts.line, col = L.color, tc = L.text || col;
-          [0, ltop / 2, ltop].forEach(v => { g += `<text x="${W - pad.r + 5}" y="${Y2(v) + 4}" text-anchor="start" style="fill:${tc}">${v}</text>`; });
-          g += `<text x="${W - 2}" y="${pad.t - 9}" text-anchor="end" class="linetitle" style="fill:${tc}">${esc(L.label || L.unit || '')}</text>`;
-          let path = '', up = false; const pts = rows.filter(r => r[L.key] != null);
-          rows.forEach(r => { if (r[L.key] == null) { up = false; return; } path += (up ? 'L' : 'M') + (X(r.t) + bw / 2).toFixed(1) + ',' + Y2(r[L.key]).toFixed(1); up = true; });
-          g += `<path d="${path}" fill="none" stroke="${col}" stroke-width="2.5" stroke-linejoin="round"/>`;
-          pts.forEach(r => { g += `<circle cx="${(X(r.t) + bw / 2).toFixed(1)}" cy="${Y2(r[L.key]).toFixed(1)}" r="4" fill="${col}" stroke="var(--panel)" stroke-width="1.5"/>`; });
-          if (L.labels) {  // each point's value in the line's colour with a halo; walk back from the latest day and skip labels closer than 40 px to the last one kept
-            let keepX = 1e9;
-            pts.slice().reverse().forEach(r => {
-              const x = X(r.t) + bw / 2, y = Y2(r[L.key]);
-              if (keepX - x < 40 && keepX !== 1e9) return;
-              keepX = x;
-              g += `<text x="${x.toFixed(1)}" y="${(y < pad.t + 16 ? y + 19 : y - 8).toFixed(1)}" text-anchor="middle" class="linelab" style="fill:${tc}">${esc(r[L.key] + (L.unit || ''))}</text>`;
-            });
-          }
-        }
       } else {
         const multi = opts.series.length > 1;
         opts.series.forEach(s => {
@@ -238,15 +182,6 @@
           }
           g += `<path d="${path}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round"/>`;
           pts.filter(r => r[k] > top).forEach(r => { g += `<text x="${X(r.t)}" y="${pad.t + 2}" text-anchor="middle" class="clip">▲</text>`; });
-          if (opts.values && !multi) {  // the value over each point, e.g. a day's clean-merge %; thinned when points crowd (a phone)
-            let lastX = -1e9;
-            pts.forEach((r, i) => {
-              const x = X(r.t), y = Y(Math.min(r[k], top));
-              g += `<circle cx="${x}" cy="${y}" r="2.5" fill="${col}"/>`;
-              if (x - lastX < 34 && i < pts.length - 1) return;
-              g += `<text x="${x}" y="${y - 9}" text-anchor="middle" class="val">${esc(opts.values(r[k]))}</text>`; lastX = x;
-            });
-          }
           const last = pts[pts.length - 1];
           g += `<circle cx="${X(last.t)}" cy="${Y(last[k])}" r="4" fill="${col}" stroke="var(--panel)" stroke-width="2"/>`;
         });

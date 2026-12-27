@@ -13,6 +13,7 @@ from typing import Any
 
 import decisions
 import gh_gate
+from github_prs import REPO_SLUG, load_cache
 
 LESSON = re.compile(r"^- (\d{4}-\d{2}-\d{2}), ([^:]+): (.+)$")
 _SESSION = r"\bsessions?\b"
@@ -31,7 +32,6 @@ TAG_LIMIT = 20
 FETCH_EVERY = 10 * 60
 FULL_EVERY = timedelta(hours=6)
 OVERLAP = timedelta(minutes=10)  # why: GitHub's index can trail a comment by some minutes
-REPO_SLUG = "lnevo/hart"
 TAG_CACHE = Path.home() / ".cache" / "hart" / "status" / "news-tags.json"
 JQ = ".[] | {body, html_url, created_at, user: .user.login, pr: (.pull_request != null)}"
 Run = Callable[[list[str]], str]
@@ -147,14 +147,6 @@ def fetch(now: datetime, run: Run = gh, after: datetime | None = None) -> dict[s
     return {"fetched": now.isoformat(timespec="seconds"), "lines": lines, "opened": opened}
 
 
-def load(cache: Path) -> dict[str, Any]:
-    try:
-        data = json.loads(cache.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-    return data if isinstance(data, dict) else {}
-
-
 def merged_tags(old: dict[str, Any], new: dict[str, Any], now: datetime) -> dict[str, Any]:
     cut = now - timedelta(days=TAG_DAYS)
     seen, lines = set(), []
@@ -173,7 +165,7 @@ def merged_tags(old: dict[str, Any], new: dict[str, Any], now: datetime) -> dict
 def fetch_tags(
     now: datetime, cache: Path = TAG_CACHE, run: Run = gh, every: int = FETCH_EVERY
 ) -> tuple[dict[str, Any], list[str]]:
-    old = load(cache)
+    old = load_cache(cache)
     last = when(str(old.get("fetched") or ""))
     if last is not None and (now - last).total_seconds() < every:
         return old, []

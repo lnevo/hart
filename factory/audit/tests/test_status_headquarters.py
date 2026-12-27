@@ -114,7 +114,6 @@ class LocalData(unittest.TestCase):
                 "HART_OPERATING_FLAG": str(flag),
                 "HART_STATUSLINE_DIR": tmp,
                 "HART_API_LEDGER": str(root / "missing-ledger.tsv"),
-                "HART_LAUNCH_LOG": str(root / "missing-launch-log.tsv"),
                 "HART_CURSOR_USAGE": str(root / "missing-usage.json"),
                 "HART_CODEX_DIR": str(root / "missing-codex"),
                 "HART_CODEX_USAGE": str(root / "missing-codex-usage.json"),
@@ -141,7 +140,6 @@ class LocalData(unittest.TestCase):
         self.assertEqual(data["operating_flag"], "set")
         self.assertEqual(data["model_pools"], {"claude": None, "grok": None, "codex": None})
         self.assertIsNone(data["api_spend"])
-        self.assertIsNone(data["launch_pools"])
         self.assertIn("R3", data["rules_without_enforcer"]["ids"])
 
     def test_a_deleted_backup_shows_no_save_time(self):
@@ -248,7 +246,6 @@ class LocalData(unittest.TestCase):
                 "HART_OPERATING_FLAG": str(root / "flag"),
                 "HART_STATUSLINE_DIR": tmp,
                 "HART_API_LEDGER": str(root / "missing-ledger.tsv"),
-                "HART_LAUNCH_LOG": str(root / "missing-launch-log.tsv"),
                 "HART_CURSOR_USAGE": str(root / "missing-usage.json"),
                 "HART_CODEX_DIR": str(root / "missing-codex"),
                 "HART_CODEX_USAGE": str(root / "missing-codex-usage.json"),
@@ -403,21 +400,6 @@ class LocalData(unittest.TestCase):
                 headquarters.codex_pool(sessions, now, root / "missing.json"),
                 {"used_percentage": 20, "resets_at": reset},
             )
-
-    def test_launch_pools_publish_counts_and_caps_but_no_names_or_brief_ids(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            log = Path(tmp) / "launch-log.tsv"
-            self.assertIsNone(headquarters.launch_pools(log, NOW))
-            log.write_text(
-                f"{(NOW - timedelta(days=1)).isoformat()}\tapi\t4\tL2\tsecret-job\n"
-                f"{(NOW - timedelta(days=9)).isoformat()}\tapi\t9\tL0\told-job\n"
-                f"{NOW.isoformat()}\tplan\t-\tL1\tprocess-engineer\n",
-                encoding="utf-8",
-            )
-            pools = headquarters.launch_pools(log, NOW)
-        self.assertEqual(pools["pools"], {"plan": {"launches": 1, "cap": 0.0}, "api": {"launches": 1, "cap": 4.0}})
-        self.assertNotIn("secret-job", json.dumps(pools))
-        self.assertNotIn("L2", json.dumps(pools))
 
 
 class WeeklyPool(unittest.TestCase):

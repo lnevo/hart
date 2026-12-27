@@ -65,17 +65,8 @@ def win_load(run: Run, repo: Path) -> dict[str, Any]:
         got = (
             run(
                 [
-                    "ssh",
-                    "-o",
-                    "BatchMode=yes",
-                    "-o",
-                    "ConnectTimeout=8",
-                    "-o",
-                    "LogLevel=ERROR",
-                    "-p",
-                    env[1],
-                    env[0],
-                    "wsl.exe -d Ubuntu-24.04 -- bash -s",
+                    *("ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", "-o", "LogLevel=ERROR"),
+                    *("-p", env[1], env[0], "wsl.exe -d Ubuntu-24.04 -- bash -s"),
                 ],
                 input='cut -d" " -f1 /proc/loadavg; nproc; ls -d ~/wt/*/ 2>/dev/null | wc -l\n',
                 capture_output=True,

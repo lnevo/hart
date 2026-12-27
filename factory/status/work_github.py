@@ -108,21 +108,8 @@ def main_ci_with(run: Run, now: datetime | None) -> dict[str, Any] | None:
     try:
         out = run(
             [
-                "gh",
-                "run",
-                "list",
-                "--repo",
-                "lnevo/hart",
-                "--workflow",
-                "check.yml",
-                "--branch",
-                "main",
-                "--event",
-                "push",
-                "--limit",
-                "10",
-                "--json",
-                "conclusion,status,createdAt,updatedAt,headSha,url",
+                *("gh", "run", "list", "--repo", "lnevo/hart", "--workflow", "check.yml", "--branch", "main"),
+                *("--event", "push", "--limit", "10", "--json", "conclusion,status,createdAt,updatedAt,headSha,url"),
             ],
             capture_output=True,
             text=True,

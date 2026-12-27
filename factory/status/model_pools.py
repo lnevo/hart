@@ -6,8 +6,9 @@ import json
 import os
 from datetime import datetime, timedelta
 from pathlib import Path
-from tempfile import NamedTemporaryFile
 from typing import NamedTuple
+
+from hartlib.core.files import write_atomic
 
 
 class Weekly(NamedTuple):
@@ -53,11 +54,4 @@ def capture(path: Path, percent: object, reset: object, now: datetime) -> None:
     if last and last.resets_at == current.resets_at and current.observed_at - last.observed_at < 3600:
         return
     path.parent.mkdir(parents=True, exist_ok=True)
-    with NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as tmp:
-        temporary = Path(tmp.name)
-        try:
-            json.dump(current, tmp)
-            tmp.close()
-            os.replace(temporary, path)
-        finally:
-            temporary.unlink(missing_ok=True)
+    write_atomic(path, json.dumps(current))

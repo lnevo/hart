@@ -14,7 +14,6 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 import api_spend as api_spend_rows
-import launch_log
 import model_pools
 import session_spend
 
@@ -272,10 +271,7 @@ def api_spend(path: Path, now: datetime) -> dict[str, Any] | None:
         return None
     opened = week_open(now)
     local = as_ny(now)
-    summary = api_spend_rows.summarize(
-        path, Path(os.environ.get("HART_API_JOBS_DIR") or Path.home() / ".cache/hart/api-jobs"), opened, local
-    )
-    summary = summary or {"spent": 0.0, "by_model": []}
+    summary = api_spend_rows.summarize(path, opened, local) or {"spent": 0.0}
     rec = session_spend.summarize(sessions, opened, local)
     if rec:
         summary = {**summary, "spent": round(float(summary["spent"]) + rec["api"], 2), "sessions": rec}
@@ -301,8 +297,7 @@ def api_left(ledger: Path, now: datetime) -> dict[str, Any] | None:
     at = as_ny(at)
     if at > local or at < week_open(now):
         return None
-    jobs = Path(os.environ.get("HART_API_JOBS_DIR") or Path.home() / ".cache/hart/api-jobs")
-    since = api_spend_rows.summarize(ledger, jobs, at, local)
+    since = api_spend_rows.summarize(ledger, at, local)
     rec = session_spend.summarize(session_spend.sessions_path(ledger), at, local)
     if since is None and rec is None:
         return None
@@ -314,12 +309,6 @@ def api_left(ledger: Path, now: datetime) -> dict[str, Any] | None:
         "reading": round(float(balance), 2),
         "estimate": True,
     }
-
-
-# why: the portal is public, so only counts, cap sums and spent dollars by pool go out; names and brief ids stay in the log
-def launch_pools(path: Path, now: datetime) -> dict[str, Any] | None:
-    result = launch_log.summary(path, now)
-    return launch_log.as_json(result) if result else None
 
 
 def usage_file(env: str, name: str) -> Path:
@@ -354,7 +343,6 @@ def build(
         "api_spend": api_spend(
             Path(os.environ.get("HART_API_LEDGER") or Path.home() / ".cache/hart/api-jobs/ledger.tsv"), now
         ),
-        "launch_pools": launch_pools(launch_log.log_path(), now),
         "rules_without_enforcer": None,
     }
     warnings = []
