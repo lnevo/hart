@@ -114,7 +114,7 @@ class WorkPage(unittest.TestCase):
             dep(2, at(11, "10:00"), at(11, "11:00")),
             dep(3, at(11, "12:00")),
         ]
-        data = built([], prs, flow=work.Flow([p for p in prs if p["state"] == "MERGED"]))
+        data = built([], prs, flow=[p for p in prs if p["state"] == "MERGED"])
         closed = [w["id"] for w in waves(data) if w["status"] == "done"]
         self.assertEqual(closed, ["dependabot-2026-12-11-1", "dependabot-2026-12-11-2"])
         self.assertEqual(sorted(m["number"] for m in data["merged"]), [1, 2])

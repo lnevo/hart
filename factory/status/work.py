@@ -25,7 +25,7 @@ import subprocess
 import sys
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import asdict, dataclass, field, replace
+from dataclasses import asdict, dataclass, field
 from collections.abc import Callable
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -129,11 +129,6 @@ def spanned(samples: list[dict[str, Any]], spans: list[list[int]]) -> list[dict[
 
 
 @dataclass(frozen=True)
-class Flow:
-    merged: list[dict[str, Any]]
-
-
-@dataclass(frozen=True)
 class Logs:
     evs: list[dict[str, Any]]
     prs: list[dict[str, Any]] | None
@@ -143,7 +138,7 @@ class Logs:
     archived: dict[str, str] | None = None
     asked: list[dict[str, Any]] | None = None
     coordinators: list[dict[str, Any]] | None = None
-    flow: Flow | None = None
+    flow: list[dict[str, Any]] | None = None
     files: Callable[[int], list[str]] | None = None  # why: a merged PR's files, for owners.by_files
     late_bodies: Callable[[date], list[dict[str, Any]]] | None = None  # why: bodies of merges the PR read missed
     jobs: job_lanes.Jobs = field(default_factory=lambda: job_lanes.Jobs([]))
@@ -232,7 +227,7 @@ def build(logs: Logs, now: datetime, name_check: decisions.NameCheck | None = No
     owned = {n for p in projects for ln in p.lanes for n in ln.prs}
     today = now.date().isoformat()
     if logs.flow is not None:
-        merged = merge_flow.build(logs.flow.merged)
+        merged = merge_flow.build(logs.flow)
     else:  # why: GitHub's merge search failed; the PRs read by date still give the window's merges
         merged = [merge_flow.merge_record(p) for p in prs if p["state"] == "MERGED"]
     merged = [m for m in merged if m["at"][:10] >= since.isoformat()]
@@ -274,7 +269,7 @@ def build(logs: Logs, now: datetime, name_check: decisions.NameCheck | None = No
     }
 
 
-def read_flow(now: datetime) -> Flow | None:
+def read_flow(now: datetime) -> list[dict[str, Any]] | None:
     # why: the merges are in origin/main's first-parent merge commits; GitHub is asked, per day, only when git cannot answer
     local_merged = merge_local.merged(work_model.REPO, REF, now.date() - timedelta(days=DAYS))
     if local_merged is None:
@@ -283,7 +278,7 @@ def read_flow(now: datetime) -> Flow | None:
         merged, ok = merge_flow.github_with(gh_gate.run, (now.date(), DAYS), local_merged, merge_flow.CACHE, None)
     if not ok and not merged:
         return None
-    return Flow(merged)
+    return merged
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -329,7 +324,7 @@ def main(argv: list[str] | None = None) -> int:
         prs, main, flow, jobs = f_prs.result(), f_ci.result(), f_flow.result(), f_jobs.result()
         crew = f_crew.result()
     if flow is not None:
-        flow = replace(flow, merged=merge_local.adopt(flow.merged, prs))
+        flow = merge_local.adopt(flow, prs)
     with steps.step("work.pr_pages"):
         pages.update(unowned.pr_pages(prs or [], {**archived, **pages}, pr_lane, github_prs.page_reader(str(REPO))))
     logs = Logs(

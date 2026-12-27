@@ -1,5 +1,7 @@
 """Merged PRs on the portal: wiki/decisions/ADR-040-site-deploys-recorded-current-one-at-a-time.md"""
 
+import contextlib
+import io
 import json
 import subprocess
 import sys
@@ -8,6 +10,7 @@ import time
 import unittest
 from datetime import date, datetime, timedelta, timezone, UTC
 from pathlib import Path
+from unittest import mock
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -99,7 +102,7 @@ class WorkJson(unittest.TestCase):
     def test_merged_comes_from_the_flow_not_the_newest_prs(self) -> None:
         now = datetime.fromisoformat(at("15:00"))
         merged = [pr(n, f"b{n}", "10:00") for n in range(1, 151)]
-        logs = work.Logs([], [], {}, [], flow=work.Flow(merged))
+        logs = work.Logs([], [], {}, [], flow=merged)
         data = work.build(logs, now, name_check=lambda _t: None)
         self.assertEqual((data["merged_today"], len(data["merged"])), (150, 150))
 
@@ -108,6 +111,29 @@ class WorkJson(unittest.TestCase):
         prs = [{**pr(1, "b", "10:00"), "state": "MERGED", "createdAt": utc("09:00"), "closedAt": utc("10:00")}]
         data = work.build(work.Logs([], prs, {}, []), now, name_check=lambda _t: None)
         self.assertEqual(data["merged_today"], 1)
+
+    def test_a_github_answer_gives_the_merges_git_found_their_own_titles(self) -> None:
+        answer = pr(1, "b", "10:00", "GitHub's title") | {"state": "MERGED", "createdAt": utc("09:00")}
+        with (
+            tempfile.TemporaryDirectory() as d,
+            contextlib.redirect_stderr(io.StringIO()),
+            mock.patch.object(work.events, "now", return_value=datetime.fromisoformat(at("15:00"))),
+            mock.patch.object(work.events, "read", return_value=[]),
+            mock.patch.object(work, "wiki_pages", return_value={}),
+            mock.patch.object(work, "pull_requests", return_value=[answer]),
+            mock.patch.object(work, "main_ci", return_value=None),
+            mock.patch.object(work, "hook_blocks", return_value=[]),
+            mock.patch.object(work.engineer, "read", return_value=[]),
+            mock.patch.object(work.job_lanes, "read", return_value=work.job_lanes.Jobs([])),
+            mock.patch.object(work.owners, "merged_files", return_value=lambda _n: []),
+            mock.patch.object(work.sessions, "build", return_value=[]),
+            mock.patch.object(work.decisions, "name_check", return_value=lambda _t: None),
+            mock.patch.object(work.merge_flow, "CACHE", Path(d, "cache.json")),
+            mock.patch.object(work.merge_local, "merged", return_value=[pr(1, "b", "10:00", "git's title")]),
+        ):
+            self.assertEqual(work.main([str(Path(d, "work.json")), "--no-sample"]), 0)
+            data = json.loads(Path(d, "work.json").read_text(encoding="utf-8"))
+        self.assertEqual([(m["number"], m["title"]) for m in data["merged"]], [(1, "GitHub's title")])
 
 
 if __name__ == "__main__":
