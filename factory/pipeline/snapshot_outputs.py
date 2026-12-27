@@ -78,7 +78,6 @@ class SnapshotError(Exception):
 class BuildStep:
     name: str
     argv: tuple[str, ...]
-    needs_plugin: bool = False
     keep: str = ""  # why: a folder under the snapshot the step writes into ({snapshot}/<keep>), kept file by file
     outputs: tuple[str, ...] = ()  # why: kept even when the build leaves them unchanged against the commit
     inputs: tuple[str, ...] = ()  # why: globs of the files it reads; none means it is never reused from a base
@@ -92,6 +91,7 @@ class Kind:
     paths: tuple[str, ...] = ()
     module: str = ""  # why: structure: the module whose main([old, new]) exits 0 when the structure is the same
     source: tuple[str, ...] = ()  # why: source kinds: the globs it is built from; it differs only when the diff has one
+    counted: tuple[str, ...] = ()  # why: counts: the globs it only counts from; only a count differs with them
     follow: gf.Rules = ()  # why: fingerprint: each entry name's globs (golden_fingerprint.py)
 
 
@@ -115,6 +115,10 @@ CACHE_KEEP = 10  # why: snapshots kept in the cache; each holds a whole site bui
 ENGINE = (
     "factory/pipeline/snapshot_outputs.py",
     "factory/pipeline/snapshot_golden.py",
+    "factory/pipeline/manifest_base.py",
+    "factory/agent/git_cmd.py",
+    "tools/hartlib/src/hartlib/core/files.py",
+    "tools/hartlib/src/hartlib/core/paths.py",
     GOLDEN_TOML,
 )
 FIXED_TIME = "946684800"  # why: 2000-01-01 UTC; a zip holds no time before 1980, so 0 breaks the Office builders
@@ -156,7 +160,11 @@ def read_contract(path: Path) -> Contract:
         source = _strings(k, "source", where)
         if k["name"] in SOURCE_KINDS and not source:
             raise SnapshotError(f"{where}: a source kind names its source globs")
-        kinds.append(Kind(k["name"], _strings(k, "paths", where), module, source, gf.rules(k, where, SnapshotError)))
+        counted = _strings(k, "counted", where)
+        if (k["name"] == "counts") != bool(counted):
+            raise SnapshotError(f"{where}: a counts kind, and only it, names its counted globs")
+        follow = gf.rules(k, where, SnapshotError)
+        kinds.append(Kind(k["name"], _strings(k, "paths", where), module, source, counted, follow))
     links = _strings(data.get("links", {}), "paths", f"{shown} links")
     submodules = _strings(data.get("submodules", {}), "paths", f"{shown} submodules")
     table = data.get("inputs", {})
@@ -375,10 +383,6 @@ def clone_submodule(source: Path, commit: str, copy: Path, rel: str) -> None:
         target.mkdir()
 
 
-def has_plugin(copy: Path) -> bool:
-    return (copy / PLUGIN / "plugins/schematic-maps/bin/schematic").exists()
-
-
 def step_env() -> dict[str, str]:
     env = {k: v for k, v in clean_env().items() if k not in ("HART_TABLES", "SCHEMATIC_PLUGIN")}
     env.update(DEPLOY_FACTS, HART_SML_AUTO_DISCOVER="0", SCHEMATIC_REQUIRED="1")
@@ -390,10 +394,6 @@ def step_env() -> dict[str, str]:
 
 
 def run_step(step: BuildStep, copy: Path, dest: Path) -> StepResult:
-    if step.needs_plugin and not has_plugin(copy):
-        why = f"no schematic-maps plugin: {PLUGIN} is not checked out at the commit's pin in the checkout"
-        print(f"== {step.name}: skipped ({why})", flush=True)
-        return StepResult(step.name, "skipped", why=why)
     fill = {"{package}": str(dest / PACKAGE), "{snapshot}": str(dest), "{python}": sys.executable}
     argv = [functools.reduce(lambda a, kv: a.replace(*kv), fill.items(), arg) for arg in step.argv]
     (dest / LOGS).mkdir(parents=True, exist_ok=True)
@@ -649,9 +649,11 @@ COMPARATORS: dict[str, Comparator] = {
     "structure": by_structure,
     "source": lambda p, k: (by_zip if p.path.endswith(OFFICE) else by_bytes)(p, k),  # why: differs only with its source
     "fingerprint": gf.by_fingerprint,  # why: D1222-9106; follows its inputs, not its bytes
+    # why: the source rule, and the counts it holds may differ with a counted file (golden_counts.Explain.counted)
+    "counts": lambda p, k: getattr(p.explain, "counted", lambda *_: by_bytes(p, k))(p, k.counted),
     "source-names": by_names,  # why: the same source rule for added and removed files, but the bytes are not compared
 }
-SOURCE_KINDS = ("source", "source-names")
+SOURCE_KINDS = ("source", "source-names", "counts")
 
 
 @functools.cache

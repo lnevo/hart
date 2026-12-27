@@ -121,5 +121,37 @@ class TrackedFilesTest(unittest.TestCase):
                 files.tracked_files(self.repo)
 
 
+class GitStdoutTest(unittest.TestCase):
+    def run_git(self, script, **kwargs):
+        with tempfile.TemporaryDirectory() as folder:
+            fake = Path(folder) / "git"
+            fake.write_text(f"#!/bin/sh\n{script}\n")
+            fake.chmod(0o755)
+            with mock.patch.dict(os.environ, {"PATH": f"{folder}:/usr/bin:/bin"}):
+                return files.git_stdout("/top", "grep", "x", **kwargs)
+
+    def test_each_error_of_git_is_a_git_error(self):
+        for script, why in (
+            ("exit 1", "git grep failed in /top: exit 1"),
+            ("printf out; exit 1", "git grep failed in /top: exit 1"),
+            ("echo fatal: broken >&2; exit 128", "git grep failed in /top: fatal: broken"),
+            ("printf '\\377' >&2; exit 128", "git grep failed in /top: \ufffd"),
+            ("kill -9 $$", "git grep failed in /top: exit -9"),
+        ):
+            with self.subTest(script), self.assertRaises(files.GitError) as caught:
+                self.run_git(script)
+            self.assertEqual(str(caught.exception), why)
+
+    def test_a_timeout_is_a_git_error(self):
+        with self.assertRaisesRegex(files.GitError, "^git grep could not run in /top: .*timed out"):
+            self.run_git("exec sleep 5", timeout=0.2)
+
+    def test_a_code_the_caller_names_is_no_error_and_no_other(self):
+        self.assertEqual(self.run_git("printf '\\377'; exit 1", codes=(0, 1)), b"\xff")
+        for script in ("exit 2", "exit 128", "kill -9 $$"):
+            with self.subTest(script), self.assertRaisesRegex(files.GitError, "^search failed in /top"):
+                self.run_git(script, label="search", codes=(0, 1))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import importlib.util
 import io
 import json
 import os
@@ -10,7 +9,6 @@ import sys
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
-from types import ModuleType
 from unittest import mock
 
 sys.path[:0] = [
@@ -19,24 +17,11 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/audit/tests")
-from repo_template import plain_repo, shared  # noqa: E402
+from repo_template import load_module, plain_repo, shared  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
-
-
-def _load(name: str, path: Path) -> ModuleType:
-    spec = importlib.util.spec_from_file_location(name, path)
-    if spec is None or spec.loader is None:
-        raise ImportError(f"cannot load {path}")
-    mod = importlib.util.module_from_spec(spec)
-    sys.modules[name] = mod
-    spec.loader.exec_module(mod)
-    return mod
-
-
-MIR = _load("hart_worktree_mirrors_test", ROOT / "factory/agent/worktree_mirrors.py")
-WT = _load("hart_worktrees_mirrors_test", ROOT / "factory/agent/worktrees.py")
-HOOK = _load("worktree_sweep_hook_mirrors_test", ROOT / ".claude/hooks/worktree_sweep.py")
+MIR = load_module("hart_worktree_mirrors_test", ROOT / "factory/agent/worktree_mirrors.py")
+HOOK = load_module("worktree_sweep_hook_mirrors_test", ROOT / ".claude/hooks/worktree_sweep.py")
 
 
 def sh(*args: str, cwd: str | Path) -> str:
@@ -114,13 +99,6 @@ class LinkMirrors(Checkout):
 
 
 class Removal(Checkout):
-    def test_remove_deletes_the_links_not_the_originals(self) -> None:
-        MIR.link_mirrors(self.tree, self.main)
-        self.assertIsNone(WT.remove_worktree(str(self.tree), str(self.main)))
-        self.assertFalse(self.tree.exists())
-        self.assertEqual(self.photo.read_bytes(), b"jpeg")
-        self.assertEqual(self.card.read_bytes(), b"jpeg")
-
     def test_a_forced_remove_deletes_the_links_not_the_originals(self) -> None:
         MIR.link_mirrors(self.tree, self.main)
         (self.tree / "untracked.txt").write_text("x\n")
@@ -128,14 +106,6 @@ class Removal(Checkout):
         self.assertFalse(self.tree.exists())
         self.assertEqual(self.photo.read_bytes(), b"jpeg")
         self.assertEqual(sorted(p.name for p in (self.main / "media").rglob("*")), ["a.jpg", "photos-layout"])
-
-
-class Submodules(Checkout):
-    def test_the_submodules_command_links_the_mirrors(self) -> None:
-        with mock.patch.object(WT, "init_check_submodules", return_value=True):
-            self.assertEqual(WT.main(["submodules", str(self.tree)]), 0)
-        self.assertTrue((self.tree / "media").is_symlink())
-        self.assertEqual(self.status(), "")
 
 
 class Hook(Checkout):

@@ -1,7 +1,7 @@
 #!/usr/bin/env hart-python
 """Print the test classes of one unittest file that hold tests, as module.Class, one per line, as discover finds them.
 
-    python3 factory/audit/test_classes.py factory/audit/tests/test_worktrees.py
+    python3 factory/audit/test_classes.py factory/audit/tests/test_ship_rows.py
 
 factory/check.sh runs a file it names in BY_CLASS as one job per class this prints, selecting it with
 unittest -k "module.Class." (the test ids' own prefix, so a class imported from another module is still

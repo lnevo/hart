@@ -14,10 +14,10 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent", "factory/status")
+import project_pages  # noqa: E402
 import proposed  # noqa: E402
 import unowned  # noqa: E402
 import work  # noqa: E402
-import work_state  # noqa: E402
 
 NOW = datetime(2026, 12, 14, 12, 0, tzinfo=timezone.utc)
 SESSION = "session_0162gHsPvsx8RN8ajyczyWgM"
@@ -81,22 +81,22 @@ class Portal(unittest.TestCase):
 
 class Adoption(unittest.TestCase):
     def test_a_page_with_the_topic_name_adopts_its_prs(self) -> None:
-        got = proposed.adopt([pr(5)], {"tab-reset": "# Tab reset"}, work_state.pr_lane)
-        self.assertEqual(work_state.pr_lane(got[0]), ("tab-reset", "U-5"))
+        got = proposed.adopt([pr(5)], {"tab-reset": "# Tab reset"})
+        self.assertEqual(proposed.pr_lane(got[0]), ("tab-reset", "U-5"))
         self.assertEqual(proposed.topics([pr(5)], {"tab-reset": ""}, NOW, never)[0].state, "project")
 
     def test_a_page_claiming_the_topic_adopts_its_prs(self) -> None:
         pages = {"session-tabs": "# Session tabs\n\nProposed as: tab-reset\n"}
-        got = proposed.adopt([pr(6)], pages, work_state.pr_lane)
-        self.assertEqual(work_state.pr_lane(got[0]), ("session-tabs", "U-6"))
+        got = proposed.adopt([pr(6)], pages)
+        self.assertEqual(proposed.pr_lane(got[0]), ("session-tabs", "U-6"))
 
     def test_no_page_leaves_the_pr_unowned(self) -> None:
-        got = proposed.adopt([pr(7)], {"other": ""}, work_state.pr_lane)
-        self.assertEqual(work_state.pr_lane(got[0]), ("unowned", "U-7"))
+        got = proposed.adopt([pr(7)], {"other": ""})
+        self.assertEqual(proposed.pr_lane(got[0]), ("unowned", "U-7"))
 
     def test_a_pr_of_another_project_is_not_moved(self) -> None:
         moved = {**pr(8), "body": "Lane F1 of wiki/projects/x.md\n\nProposed: tab-reset"}
-        self.assertEqual(proposed.adopt([moved], {"tab-reset": ""}, work_state.pr_lane), [moved])
+        self.assertEqual(proposed.adopt([moved], {"tab-reset": ""}), [moved])
 
 
 class Closing(unittest.TestCase):
@@ -148,6 +148,40 @@ class Stale(unittest.TestCase):
             self.assertFalse(proposed.cleared_since("session_other", before, sessions, base))
             (transcripts / "new-id.jsonl").write_text("{}\n", encoding="utf-8")  # why: never cleared
             self.assertFalse(proposed.cleared_since(SESSION, before, sessions, base))
+
+
+BODY = "Lane F1b of wiki/projects/repo-trim.md\n\nText."
+
+
+class LaneLine(unittest.TestCase):
+    def test_a_closed_pr_names_no_lane(self) -> None:
+        self.assertEqual(proposed.listed_lane({"state": "OPEN", "body": BODY}), ("repo-trim", "F1b"))
+        self.assertEqual(proposed.listed_lane({"state": "MERGED", "body": BODY}), ("repo-trim", "F1b"))
+        self.assertIsNone(proposed.listed_lane({"state": "CLOSED", "body": BODY}))
+        self.assertEqual(proposed.pr_lane({"body": BODY}), ("repo-trim", "F1b"))
+
+    def test_an_id_of_capitals_only_is_a_lane(self) -> None:
+        # why: ci-repeat-work's lanes E, SW and D were filed as "U-<pr> of unowned" (#2625)
+        for body, want in (
+            ("Lane E of wiki/projects/ci-repeat-work.md\n\nBrief: x", ("ci-repeat-work", "E")),
+            ("Lane SW of wiki/projects/ci-repeat-work.md", ("ci-repeat-work", "SW")),
+            ("Lane D of ci-repeat-work.", ("ci-repeat-work", "D")),
+            ("Lane G3 of wiki/projects/ci-repeat-work.md", ("ci-repeat-work", "G3")),
+            ("Lane: ci-repeat-work SW\n", ("ci-repeat-work", "SW")),
+        ):
+            self.assertEqual(proposed.pr_lane({"body": body}), want, body)
+        for body in (
+            "Lane The of wiki/projects/ci-repeat-work.md",
+            "Lane Done of wiki/projects/ci-repeat-work.md",
+            "Lane ABCDE of wiki/projects/ci-repeat-work.md",
+            "Lane e of wiki/projects/ci-repeat-work.md",
+            "Lane changes of the plan",
+        ):
+            self.assertIsNone(proposed.pr_lane({"body": body}), body)
+
+    def test_a_page_row_of_capitals_only_is_a_lane_and_a_word_is_not(self) -> None:
+        table = "## Lanes\n\n| Lane | What |\n|---|---|\n| E | a |\n| SW | b |\n| D | c |\n| Done | d |\n| x | f |\n"
+        self.assertEqual(project_pages.page_lane_ids(table), {"e", "sw", "d"})
 
 
 if __name__ == "__main__":

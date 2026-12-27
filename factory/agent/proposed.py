@@ -8,9 +8,15 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
+from project_pages import ID, project_page
 import session_registry
 
 UNOWNED = "unowned"
+LANE_LINE = re.compile(
+    r"\ALane:?[ \t]+(" + ID + r")\b(?:(?!\bof\b)[^\n])*\bof "
+    r"(?:wiki/projects/([a-z0-9][\w-]*)\.md\b|([a-z0-9][\w-]*?)(?:\.md)?(?=[:;,)]|\.(?:\s|$)|[ \t]+\(|[ \t]*(?:\n|$)))"
+)
+LANE_SLUG_FIRST = re.compile(r"\ALane:[ \t]+([a-z0-9][\w-]*)[ \t]+(" + ID + r")\b(?!-)")
 LINE = re.compile(r"^Proposed:[ \t]+([\w.-]+)[ \t]*$", re.M)
 CLAIM = re.compile(r"^Proposed as:[ \t]+([\w.-]+)[ \t]*$", re.M)
 AGENT_BRANCH = re.compile(r"agent/[^/]+/(?P<topic>[\w.-]+)")
@@ -20,6 +26,19 @@ OPENING_LANE = re.compile(r"\ALane:?[ \t]+(\S+)[^\n]*\n*")
 SESSION = re.compile(r"session_[A-Za-z0-9]+")
 STALE_HOURS = 48
 ENDED = ("MERGED", "CLOSED")
+
+
+def pr_lane(pr: dict[str, Any]) -> tuple[str, str] | None:
+    body = str(pr.get("body") or "").lstrip()
+    if m := LANE_LINE.match(body):
+        return m.group(2) or m.group(3), m.group(1)
+    m = LANE_SLUG_FIRST.match(body)  # why: lane briefs give "Lane: <slug> <id>" as the Lane line
+    return (m.group(1), m.group(2)) if m and project_page(m.group(1)) else None
+
+
+def listed_lane(pr: dict[str, Any]) -> tuple[str, str] | None:
+    # why: a closed PR names no lane
+    return pr_lane(pr) if pr.get("state") in ("OPEN", "MERGED") else None
 
 
 def topic_of(branch: str) -> str:
@@ -52,17 +71,13 @@ def adopters(pages: Mapping[str, str]) -> dict[str, str]:
     return out
 
 
-def adopt(
-    prs: Iterable[dict[str, Any]],
-    pages: Mapping[str, str],
-    pr_lane: Callable[[dict[str, Any]], tuple[str, str] | None],
-) -> list[dict[str, Any]]:
+def adopt(prs: Iterable[dict[str, Any]], pages: Mapping[str, str]) -> list[dict[str, Any]]:
     owners = adopters(pages)
     out = []
     for pr in prs:
         body = str(pr.get("body") or "")
         slug = owners.get(topic_in(body), "")
-        named = pr_lane({**pr, "state": "OPEN"}) if slug else None
+        named = pr_lane(pr) if slug else None
         if not slug or (named is not None and named[0] != UNOWNED):
             out.append(pr)
             continue

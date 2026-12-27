@@ -16,24 +16,24 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent", "factory/repo")
 import lanes  # noqa: E402
-from work_state import Lane  # noqa: E402
+from work_model import Lane  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
 
 
 class LaneWord(unittest.TestCase):
     def test_a_merged_lane_with_an_eta_prints_none(self) -> None:
-        ln = Lane("p", "E", "merged", [2625], "2026-12-14T14:50:00Z", "14:46")
+        ln = Lane("E", "merged", prs=[2625], eta="14:46", blocker="lost")
         self.assertEqual(lanes.lane_word(ln), "E merged #2625")
 
     def test_an_open_lane_still_prints_its_eta(self) -> None:
         for state in ("running", "blocked", "open", "in review"):
             with self.subTest(state=state):
-                ln = Lane("p", "F", state, [2630], "", "15:10")
+                ln = Lane("F", state, prs=[2630], eta="15:10")
                 self.assertEqual(lanes.lane_word(ln), f"F {state} #2630 (ETA 15:10)")
 
     def test_an_open_lane_with_no_eta_prints_none(self) -> None:
-        self.assertEqual(lanes.lane_word(Lane("p", "G", "running")), "G running")
+        self.assertEqual(lanes.lane_word(Lane("G", "running")), "G running")
 
 
 @unittest.skipUnless(shutil.which("node"), "node not installed")

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -13,7 +14,8 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/agent", "factory/repo")
 import lanes  # noqa: E402
-from test_lanes import NOW, PAGE, Repo, pr  # noqa: E402
+import lead_takeover  # noqa: E402
+from test_lanes import NOW, PAGE, Repo, job, pr  # noqa: E402
 
 
 class Takeover(Repo):
@@ -47,6 +49,38 @@ class Takeover(Repo):
             [("coordinator", "process-reset", "hart-a7", "hart-43")],
         )
         self.assertNotIn("session", logged[0])
+
+    def test_the_open_prs_come_from_the_records_when_github_is_not_read(self) -> None:
+        self.git_worktree()
+        self.jobs.mkdir()
+        for row in (job("P-L1", pr=7, state="review"), job("p-l2"), job("P-L3", pr=8, state="review", project="x")):
+            (self.jobs / f"{row['id']}.json").write_text(json.dumps(row))
+        with mock.patch.object(lead_takeover.github_prs, "latest", return_value=None):
+            out = lanes.takeover(lanes.Takeover("process-reset", "hart-a7", NOW), self.tree)
+        self.assertEqual(
+            out[-2:], ["Open lane PRs (1) (GitHub not read; from the job records):", "  P-L1 in review #7"]
+        )
+
+    def test_a_blocked_lane_is_listed_only_for_the_prs_still_open(self) -> None:
+        self.git_worktree()
+        self.jobs.mkdir()
+        stuck = {"blocked_on": {"kind": "ci", "why": "red"}}
+        for row in (
+            job("P-L1", id="a", pr=5, state="merged", ended=NOW.isoformat()),
+            job("P-L1", id="b", **stuck),
+            job("P-L2", id="c", pr=6, state="merged", ended=NOW.isoformat()),
+            job("P-L2", id="d", pr=7, state="review", **stuck),
+        ):
+            (self.jobs / f"{row['id']}.json").write_text(json.dumps(row))
+        prs = [
+            pr(5, "Lane P-L1 of process-reset", "MERGED", merged=NOW.isoformat()),
+            pr(6, "Lane P-L2 of process-reset", "MERGED", merged=NOW.isoformat()),
+            pr(7, "Lane P-L2 of process-reset"),
+        ]
+        for found in (prs, None):
+            with mock.patch.object(lead_takeover.github_prs, "latest", return_value=found):
+                out = lanes.takeover(lanes.Takeover("process-reset", "hart-a7", NOW), self.tree)
+            self.assertEqual(out[-1], "  P-L2 blocked #7", out)
 
     def test_a_takeover_logs_the_session_id_and_the_lead_line_stays_plain(self) -> None:
         self.git_worktree()

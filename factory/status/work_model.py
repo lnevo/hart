@@ -32,6 +32,8 @@ class Lane:
     started: str = ""
     updated: str = ""
     carried: bool = False  # why: projects.js reads it; no lane sets it since the job records
+    state: str = ""  # why: one word for the page (lane_waits.state_of); fill() sets it when a job waits on the owner
+    who: str = ""  # why: an agent type or a sessions.names() name; the page is public
 
 
 @dataclass

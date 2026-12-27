@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+import contextlib
 import io
 import json
 import os
 import subprocess
 import sys
 import tempfile
+import threading
 import types
 import unittest
 import unittest.mock
@@ -128,13 +130,14 @@ class LocalData(unittest.TestCase):
                 patch.object(build, "REPO", root),
                 patch.object(build.work.events, "now", return_value=NOW),
             ):
-                warnings = build.headquarters_json(root, True)
+                warnings = build.headquarters_json(root, True, [{"name": "mac"}])
             data = json.loads((root / "headquarters.json").read_text())
         self.assertEqual(warnings, ["headquarters.json: sts backup history unavailable"])
         self.assertEqual(data["backup_ages"]["roster"]["age_seconds"], 1)
         self.assertIsNone(data["backup_ages"]["operations"])
         self.assertIsNone(data["backup_ages"]["sts"])
         self.assertEqual(data["backup_ages"]["pi_tables"], {"none": True})
+        self.assertEqual(data["pools"], [{"name": "mac"}])
         self.assertEqual(data["operating_flag"], "set")
         self.assertEqual(data["model_pools"], {"claude": None, "grok": None, "codex": None})
         self.assertIsNone(data["api_spend"])
@@ -191,6 +194,7 @@ class LocalData(unittest.TestCase):
                 "summary_json": [],
                 "news_json": [],
                 "network_and_layout": [],
+                "timed_pools": [{"name": "mac"}],
                 "headquarters_json": ["from headquarters"],
             }
             with (
@@ -201,8 +205,31 @@ class LocalData(unittest.TestCase):
                 patch.object(build.work.events, "now", return_value=NOW),
             ):
                 warnings = build.build(Path(tmp), from_checkout=True, sample=False)
-                build.headquarters_json.assert_called_once()
+                build.headquarters_json.assert_called_once_with(Path(tmp) / "data", True, [{"name": "mac"}])
         self.assertEqual(warnings, ["from headquarters"])
+
+    def test_a_late_or_broken_pool_step_gives_no_reading_and_one_warning(self):
+        held = threading.Event()
+        self.addCleanup(held.set)
+        secret = "box.example at 192.0.2.7 in /Users/someone"
+        cases = (
+            ("over 0.05 s", types.SimpleNamespace(rows=lambda *_a: held.wait(20) and [])),
+            ("ModuleNotFoundError", None),
+            ("RuntimeError", types.SimpleNamespace(rows=unittest.mock.Mock(side_effect=RuntimeError(secret)))),
+        )
+        for why, module in cases:
+            err = io.StringIO()
+            with (
+                self.subTest(why=why),
+                patch.dict(sys.modules, {"capacity": unittest.mock.MagicMock(), "pool_lines": module}),
+                patch.object(build, "POOLS_WAIT", 0.05 if why.startswith("over") else 10),
+                contextlib.redirect_stderr(err),
+            ):
+                rows = build.timed_pools(build.step_timer.Steps("t"))
+                self.assertEqual([r["name"] for r in rows], list(build.POOLS))
+                self.assertEqual({(r["state"], r["age_min"]) for r in rows}, {("no reading", None)})
+                self.assertEqual(err.getvalue().splitlines()[1:], [f"status build: no pool read: {why}"])
+                self.assertNotIn(secret, json.dumps(rows))
 
     def test_portal_uses_the_selected_ref_and_publishes_the_weekly_stamp(self):
         ref = "refs/test/portal"

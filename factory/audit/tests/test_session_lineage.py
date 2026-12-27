@@ -21,6 +21,7 @@ import hartlib.root  # noqa: E402
 hartlib.root.use("factory/agent", "factory/repo", "factory/status")
 import events  # noqa: E402
 import lanes  # noqa: E402
+import project_pages  # noqa: E402
 import session_registry as sr  # noqa: E402
 import statusline_context as sl  # noqa: E402
 
@@ -97,6 +98,13 @@ class Lineage(Case):
         self.assertEqual(sr.lineage(MID), [MID])
         self.assertEqual(sr.lineage("../*"), ["../*"], "an id that is no file name reads nothing")
 
+    def test_a_record_whose_sessions_is_no_list_is_skipped(self) -> None:
+        (self.projects / "-repo").mkdir()
+        for sessions in (5, "x", {"id": OLD, "via": "clear"}, None):
+            rec = {"type": "derived-from", "sessionId": NEW, "sessions": sessions}
+            (self.projects / "-repo" / f"{NEW}.jsonl").write_text(json.dumps(rec) + "\n")
+            self.assertEqual(sr.lineage(NEW), [NEW])
+
     def test_a_record_past_the_first_lines_is_not_read(self) -> None:
         (self.projects / "-repo").mkdir()
         rec = {"type": "derived-from", "sessionId": NEW, "sessions": [{"id": OLD, "via": "clear"}]}
@@ -135,7 +143,7 @@ class Orient(Case):
         self.assertEqual(self.warnings([took("process-followups", OLD, 30)], running), [])
         coord = lanes.coordinator("process-followups", PAGE, [took("process-followups", OLD, 30)])
         assert coord is not None
-        self.assertTrue(lanes.is_lead(coord, "renamed", NEW), "the ETA nudge matches the cleared lead too")
+        self.assertTrue(project_pages.is_lead(coord, "renamed", NEW), "the ETA nudge matches the cleared lead too")
 
     def test_a_later_takeover_by_another_session_wins(self) -> None:
         transcript(self.projects, NEW, [(OLD, "clear")])
@@ -144,7 +152,7 @@ class Orient(Case):
         self.assertEqual(len(self.warnings(evs, running)), 1)
         coord = lanes.coordinator("process-followups", PAGE, evs)
         assert coord is not None
-        self.assertFalse(lanes.is_lead(coord, "hart-7", NEW))
+        self.assertFalse(project_pages.is_lead(coord, "hart-7", NEW))
 
     def test_a_chain_broken_by_a_missing_file_loses_the_match(self) -> None:
         transcript(self.projects, NEW, [(MID, "clear")])

@@ -45,9 +45,8 @@ PANEL_FIELDS: dict[str, tuple[type, bool]] = {
     "outputs": (list, False),
     "updates": (list, False),
     "programs": (dict, False),
-    "publishes": (bool, False),
 }
-PANEL_EDGE_KEYS = {"inputs": ("path", "written_later"), "outputs": ("path", "drawn")}
+PANEL_EDGE_KEYS = {"inputs": ("path", "written_later"), "outputs": ("path",)}
 
 
 @dataclass(frozen=True)
@@ -61,9 +60,7 @@ class PanelStep:
     outputs: tuple[Edge, ...] = ()
     updates: tuple[str, ...] = ()
     programs: tuple[tuple[str, tuple[str, ...]], ...] = ()
-    publishes: bool = False
     written_later: tuple[tuple[str, tuple[str, ...]], ...] = ()  # input path -> steps that write it later
-    undrawn: tuple[str, ...] = ()  # outputs the map leaves out (drawn = false): declared, not drawn
 
 
 def load_panels(path: Path = PANELS, where: Repo | None = None) -> tuple[PanelStep, ...]:
@@ -190,8 +187,6 @@ def _panel_edge_problems(items: list, field: str, where: Repo | None) -> list[st
             not isinstance(later, list) or not later or not all(isinstance(n, str) and n for n in later)
         ):
             out.append(f"{item!r}: written_later must be a list of step names")
-        if "drawn" in item and item["drawn"] is not False:
-            out.append(f"{item!r}: drawn is only ever false (an output the map leaves out)")
         if "path" not in item:
             out.append(f"{item!r}: no path")
             continue
@@ -212,11 +207,9 @@ def _panel_step(entry: dict) -> PanelStep:
         outputs=_edges(entry.get("outputs", [])),
         updates=tuple(entry.get("updates", [])),
         programs=tuple((p, tuple(g)) for p, g in entry.get("programs", {}).items()),
-        publishes=entry.get("publishes", False),
         written_later=tuple(
             (i["path"], tuple(i["written_later"])) for i in inputs if isinstance(i, dict) and "written_later" in i
         ),
-        undrawn=tuple(o["path"] for o in entry.get("outputs", []) if isinstance(o, dict) and "drawn" in o),
     )
 
 
@@ -225,47 +218,21 @@ def _overlap(a: str, b: str) -> bool:
     return a == b or bool(glob_regex(a).fullmatch(b)) or bool(glob_regex(b).fullmatch(a))
 
 
-# A file a step of each manifest declares as an output, on purpose: path -> (its checks.toml step, its panels.toml
-# step, why). Any other file declared in both fails writer_problems: one file, one writer (#1187 found crew.json
-# written by two code paths).
-SHARED_OUTPUTS: dict[str, tuple[str, str, str]] = {}
-
-
-def writer_problems(
-    checks, panels, checks_shown: str, panels_shown: str, shared: dict[str, tuple[str, str, str]] = SHARED_OUTPUTS
-) -> list[str]:
+def writer_problems(checks, panels, checks_shown: str, panels_shown: str) -> list[str]:
     """Why a file is declared as an output of a step of checks.toml and of a step of panels.toml, or []. Two outputs
-    that can name one file (a glob included) are a problem unless they are one path that `shared` lists with those
-    two steps. A `shared` entry without a reason, or one the manifests no longer declare that way, is a problem too,
-    so the list cannot go stale."""
-    out = [
-        f"SHARED_OUTPUTS in factory/pipeline/manifest_panels.py: {path}: give the reason both manifests write it"
-        for path, (_c, _p, why) in shared.items()
-        if not why.strip()
-    ]
-    used: set[str] = set()
+    that can name one file (a glob included) are a problem: one file, one writer (#1187 found crew.json with two)."""
+    out: list[str] = []
     for c in checks:
         for oc in c.outputs:
             for p in panels:
                 for op in p.outputs:
                     if not _overlap(oc.path, op.path):
                         continue
-                    if oc.path == op.path and shared.get(oc.path, ())[:2] == (c.name, p.name):
-                        used.add(oc.path)
-                        continue
                     same = oc.path if oc.path == op.path else f"{oc.path} and {op.path}"
                     out.append(
                         f"{same}: an output of step {c.name!r} in {checks_shown} and of step {p.name!r} in "
-                        f"{panels_shown}; a file has one writer: drop it from one step, or, when both must "
-                        f"write it whole the same way, list it in SHARED_OUTPUTS in "
-                        f"factory/pipeline/manifest_panels.py with the two steps and why"
+                        f"{panels_shown}; a file has one writer: drop it from one step"
                     )
-    out += [
-        f"SHARED_OUTPUTS in factory/pipeline/manifest_panels.py: {path}: step {c!r} in {checks_shown} and step "
-        f"{p!r} in {panels_shown} no longer both declare it; remove the entry"
-        for path, (c, p, _why) in sorted(shared.items())
-        if path not in used
-    ]
     return out
 
 

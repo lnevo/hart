@@ -14,8 +14,8 @@ and are listed apart as auto-merges. A clash whose places are all branches of on
 see lane) is listed apart too, one line per prefix: a session's own lanes merge in its own order.
 
 git runs with GIT_OPTIONAL_LOCKS=0, so `git status` in another session's worktree never rewrites its index. A
-worktree that cannot be read is a note, never a stop. At load time it imports only git_cmd (factory/agent, which
-must be on the path); overlaps_for loads factory/agent/worktree_list.py through orient.py to list the worktrees.
+worktree that cannot be read is a note, never a stop. It imports only git_cmd (factory/agent, which must be on the
+path).
 """
 
 from __future__ import annotations
@@ -209,18 +209,14 @@ def tree_label(tree: TreeLike, root: str | Path, pr: int | None) -> str:
     return name + (f" (PR #{pr})" if pr is not None else "")
 
 
-def same_path(a: str | Path, b: str | Path) -> bool:
-    return os.path.realpath(a) == os.path.realpath(b)
-
-
 def collect(
-    root: str | Path, trees: Sequence[TreeLike], prs: Sequence[PullRequest] = (), exclude: str | Path | None = None
+    root: str | Path, trees: Sequence[TreeLike], prs: Sequence[PullRequest] = ()
 ) -> tuple[dict[str, list[str]], list[str]]:
     """Every changed path with the labels of the places that change it, and the notes. trees[0] is the main
-    checkout (git lists it first) and is skipped, as is the worktree at `exclude`."""
+    checkout (git lists it first) and is skipped."""
     line, notes = _base_and_notes(root)
     pr_of = {p.branch: p.number for p in prs}
-    work = [t for t in trees[1:] if os.path.isdir(t.path) and not (exclude and same_path(t.path, exclude))]
+    work = [t for t in trees[1:] if os.path.isdir(t.path)]
 
     def read(tree: TreeLike) -> set[str] | str | None:
         try:
@@ -297,29 +293,6 @@ def lane(label: str) -> str | None:
 
 def overlap_report(root: str | Path, trees: Sequence[TreeLike], prs: Sequence[PullRequest] = ()) -> OverlapReport:
     return classify(root, *collect(root, trees, prs))
-
-
-def overlaps_for(
-    paths: Iterable[str],
-    exclude_worktree: str | Path,
-    *,
-    root: str | Path | None = None,
-    prs: Sequence[PullRequest] = (),
-) -> list[Overlap]:
-    """The given paths that another live worktree (or one of `prs`) also changes, each with the places that do; the
-    worktree at exclude_worktree (the caller's own) is not counted. `root` is any checkout of the repo (default
-    exclude_worktree). For a check before a push: no network unless the caller passes PRs."""
-    import orient  # orient.py imports this module; loaded here, when its worktree reader is needed
-
-    root = root or exclude_worktree
-    trees = orient.load_worktrees_module().worktrees(root)
-    places, _ = collect(trees[0].path, trees, prs, exclude=exclude_worktree)
-    wanted = {p: tuple(sorted(places[p])) for p in set(paths) if p in places}
-    try:
-        auto = drivers(trees[0].path, wanted)
-    except OverlapError:
-        auto = set()  # the warning still names the path, as a clash
-    return [Overlap(p, wanted[p], p in auto) for p in sorted(wanted)]
 
 
 # ---------------------------------------------------------------- output

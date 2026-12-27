@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import importlib
-import importlib.util
 import sys
 from pathlib import Path
 
@@ -13,21 +11,14 @@ sys.path[:0] = [
 from hartlib import root as hl_root  # noqa: E402
 from hartlib.layout import paths  # noqa: E402
 
+hl_root.use("factory/audit/tests")
+from repo_template import load_module  # noqa: E402
+
 ROOT, TABLES = hl_root.REPO_ROOT, paths.TABLES_XML  # TABLES: the generated tables.xml, which the build no longer reads
-
-
-def _load(name: str, path: Path):
-    spec = importlib.util.spec_from_file_location(name, path)
-    mod = importlib.util.module_from_spec(spec)
-    sys.modules[name] = mod
-    spec.loader.exec_module(mod)
-    return mod
-
-
-B = _load("build_layout_le", ROOT / "jmri/build/schematic/build_layout_le.py")
+B = load_module("build_layout_le", ROOT / "jmri/build/schematic/build_layout_le.py")
 hl_root.use(paths.LAYOUT_SCRIPTS.name, root=paths.LAYOUT_SCRIPTS.parent)
-AUDIT = _load("audit_panel_contracts", paths.LAYOUT_SCRIPTS / "audit_panel_contracts.py")
-RENDER = _load("render_le_layout", paths.LAYOUT_SCRIPTS / "render_le_layout.py")
+AUDIT = load_module("audit_panel_contracts", paths.LAYOUT_SCRIPTS / "audit_panel_contracts.py")
+RENDER = load_module("render_le_layout", paths.LAYOUT_SCRIPTS / "render_le_layout.py")
 
 
 def _level_counts() -> tuple[int, int, int, int]:

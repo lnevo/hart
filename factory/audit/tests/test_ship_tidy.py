@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import shutil
 import subprocess
 import unittest
@@ -46,7 +47,7 @@ class SubmoduleBase(TidyBase):
 
     def kept(self, words: str) -> None:
         (line,) = TIDY.sweep(self.main)
-        self.assertRegex(line, f"^kept topic: .*{words}")
+        self.assertRegex(line, f"^(kept|waiting) topic: .*{words}")
         self.assertTrue(self.tree.exists())
 
     def removed(self) -> None:
@@ -176,6 +177,26 @@ class SubmoduleCase(SubmoduleBase):
         self.assertEqual(git(sub, "rev-parse", "HEAD"), pin)
         self.kept(f"external/other has commit {new[:12]}")
 
+    def test_a_pin_that_only_the_tree_holds_keeps_it_until_a_remote_branch_or_the_main_checkouts_clone_has_it(
+        self,
+    ) -> None:
+        for where in ("remote", "clone"):
+            rel = f"external/{where}"
+            sub, twin = self.module(rel), self.main / rel
+            git(sub, "commit", "-q", "--allow-empty", "-m", "only here")
+            pin = git(sub, "rev-parse", "HEAD")
+            self.publish("bump")
+            with self.subTest(where):
+                self.kept(f"{rel} is at its pin {pin[:12]}, which no remote branch of it holds and the main checkout")
+                git(self.main, "clone", "-q", str(self.main.parent / f"{where}.git"), str(twin))
+                self.kept(f"{rel} is at its pin {pin[:12]}")
+                if where == "remote":
+                    self.send(sub, "HEAD", "side")
+                else:
+                    git(twin, "fetch", "-q", str(sub), "HEAD")
+                self.assertEqual(TIDY.submodule_risk(TIDY.Tree(self.tree, "agent/claude/topic", "")), "")
+        self.removed()
+
     def test_an_annotated_tag_keeps_the_tree_and_a_plain_one_does_not(self) -> None:
         sub = self.module()
         git(sub, "tag", "plain")
@@ -241,6 +262,184 @@ class SubmoduleCase(SubmoduleBase):
                 folder.chmod(0o755)
                 self.assertEqual((folder / "x.txt").read_text(), "mine\n")
                 shutil.rmtree(folder)
+
+
+class LastLookCase(SubmoduleBase):
+    LANE = "hart: lane branch agent/claude/topic"
+
+    def in_the_second_backup_check(self, act):
+        real, calls = TIDY.backed_up, []
+
+        def fake(*args):
+            calls.append(args)
+            if len(calls) == 2:
+                act()
+            return real(*args)
+
+        return unittest.mock.patch.object(TIDY, "backed_up", fake)
+
+    def cut(self, words: tuple[str, ...], answer, begun=(True,)):
+        real = subprocess.run
+
+        def run(argv, *a, **kw):
+            if begun and set(words) <= set(argv):
+                return answer(argv)
+            return real(argv, *a, **kw)
+
+        return unittest.mock.patch.object(subprocess, "run", run)
+
+    def hang(self, argv):
+        raise subprocess.TimeoutExpired(argv, 10)
+
+    def edit_after_the_last_status(self, name: str, words: str) -> None:
+        sub, file = self.module(), self.tree / name
+        git(self.tree, "config", f"submodule.{REL}.ignore", "dirty")
+        git(sub, "config", "status.showUntrackedFiles", "no")
+        self.lock(self.LANE)
+        with self.in_the_second_backup_check(lambda: file.write_text("mine\n")):
+            self.kept(f"changes: {words}$")
+        self.assertEqual(file.read_text(), "mine\n")
+        self.assertEqual(self.lock_text(), self.LANE)
+
+    def test_a_late_edit_of_a_tracked_file_keeps_the_tree_and_its_lock(self) -> None:
+        self.edit_after_the_last_status("a.txt", " M a.txt")
+
+    def test_a_late_untracked_file_keeps_the_tree_and_its_lock(self) -> None:
+        self.edit_after_the_last_status("new.txt", r"\?\? new.txt")
+
+    def test_a_late_edit_in_a_submodule_keeps_the_tree_and_its_lock(self) -> None:
+        self.edit_after_the_last_status(f"{REL}/a.txt", " M a.txt")
+
+    def test_a_late_untracked_file_in_a_submodule_keeps_the_tree_and_its_lock(self) -> None:
+        self.edit_after_the_last_status(f"{REL}/new.txt", r"\?\? new.txt")
+
+    def test_a_last_look_that_fails_or_times_out_keeps_the_tree_and_its_lock(self) -> None:
+        self.module()
+        self.lock(self.LANE)
+        failed = subprocess.CompletedProcess([], 128, b"", b"fatal: shut")
+        cases = (
+            (("status", "--untracked-files=normal"), self.hang, "git status did not finish", 1),
+            (("status", "--untracked-files=normal"), lambda _: failed, "git status failed .*fatal: shut", 0),
+            (("ls-files", "-s"), self.hang, "ls-files.* timed out", 1),
+            (("ls-files", "-s"), lambda _: failed, "git ls-files: fatal: shut", 0),
+        )
+        for words, answer, said, doubts in cases:
+            with self.subTest(said), self.last_look() as begun, self.cut(words, answer, begun):
+                self.kept(said)
+                self.assertEqual(len(TIDY.DOUBTS), doubts)
+                self.assertEqual(self.lock_text(), self.LANE)
+        self.removed()
+
+    @contextlib.contextmanager
+    def last_look(self):
+        """A list that fills when the late checks end, with the lock never taken off inside the block."""
+        real, begun, unlocked = TIDY.late_why, [], []
+
+        def late_why(*args):
+            why = real(*args)
+            begun.append(True)
+            return why
+
+        with (
+            unittest.mock.patch.object(TIDY, "late_why", late_why),
+            self.before_git("worktree", "unlock", act=lambda: unlocked.append(True)),
+        ):
+            yield begun
+        self.assertEqual((begun, unlocked), ([True], []))
+
+    def test_a_sweep_stopped_in_the_last_look_leaves_the_lock(self) -> None:
+        self.module()
+        self.lock(self.LANE)
+
+        def stop(argv):
+            raise KeyboardInterrupt
+
+        for words in (("ls-files", "-s"), ("status", "--untracked-files=normal")):
+            with self.subTest(words), self.last_look() as begun, self.cut(words, stop, begun):
+                with self.assertRaises(KeyboardInterrupt):
+                    TIDY.sweep(self.main)
+                self.assertEqual(self.lock_text(), self.LANE)
+
+    def lock_in_the_last_look(self, before: str | None, after: bytes, words: str) -> None:
+        file = self.module() / "a.txt"
+        if before is not None:
+            self.lock(before)
+        lock, real = Path(git(self.tree, "rev-parse", "--absolute-git-dir")) / "locked", subprocess.run
+
+        def run(argv, *a, **kw):
+            if begun and {"ls-files", "-s"} <= set(argv):
+                lock.write_bytes(after)
+            return real(argv, *a, **kw)
+
+        with self.last_look() as begun, unittest.mock.patch.object(subprocess, "run", run):
+            self.kept(words)
+        self.assertEqual(lock.read_bytes(), after)
+        self.assertEqual(file.read_text(), "one\n")
+
+    def test_a_lock_taken_in_the_last_look_keeps_the_tree_that_had_none(self) -> None:
+        self.lock_in_the_last_look(None, b"another session\n", "its lock changed after the check$")
+
+    def test_a_lock_changed_in_the_last_look_keeps_the_tree_and_the_new_lock(self) -> None:
+        self.lock_in_the_last_look(self.LANE, b"another session\n", "its lock changed after the check$")
+
+    def test_a_lock_that_cannot_be_read_after_the_last_look_keeps_the_tree(self) -> None:
+        self.lock_in_the_last_look(self.LANE, b"\xff\n", "lock unreadable")
+
+    def out_of_time_in(self, *words: str) -> None:
+        self.module()
+        self.lock(self.LANE)
+        clock, limits, real = [0.0], [], subprocess.run
+
+        def run(argv, *a, **kw):
+            if begun and set(words) <= set(argv):
+                clock[0] = TIDY.BUDGET + 1
+                limits.append(kw["timeout"])
+            return real(argv, *a, **kw)
+
+        with (
+            unittest.mock.patch.object(TIDY.time, "monotonic", lambda: clock[0]),
+            unittest.mock.patch.object(subprocess, "run", run),
+            self.last_look() as begun,
+        ):
+            self.assertEqual(TIDY.sweep(self.main), ["left 1: out of time, the next sweep goes on"])
+        self.assertEqual(self.lock_text(), self.LANE)
+        self.assertEqual(limits, [TIDY.BUDGET])
+
+    def test_time_that_runs_out_in_the_last_list_of_submodules_keeps_the_tree(self) -> None:
+        self.out_of_time_in("ls-files", "-s")
+
+    def test_time_that_runs_out_in_the_last_status_keeps_the_tree(self) -> None:
+        self.out_of_time_in("status", "--untracked-files=normal")
+
+    def test_a_submodule_folder_that_does_not_exist_is_passed_over(self) -> None:
+        self.module()
+        gone = self.module("external/gone")
+        home = self.repo(gone)
+        git(self.tree, "submodule", "deinit", "-q", "external/gone")
+        shutil.rmtree(home)
+        gone.rmdir()
+        git(self.tree, "config", "submodule.external/gone.ignore", "all")
+        self.removed()
+
+    def test_a_clone_probe_that_times_out_is_a_doubt_and_not_a_missing_pin(self) -> None:
+        sub, twin = self.module(), self.main / REL
+        git(sub, "commit", "-q", "--allow-empty", "-m", "only here")
+        self.publish("bump")
+        git(self.main, "clone", "-q", str(self.main.parent / "other.git"), str(twin))
+        self.kept("and the main checkout's clone lacks")
+        self.assertEqual(TIDY.DOUBTS, [])
+        git(twin, "fetch", "-q", str(sub), "HEAD")
+        with self.cut(("cat-file",), self.hang):
+            self.kept("cannot tell if the main checkout's clone holds")
+        self.assertEqual(len(TIDY.DOUBTS), 1)
+        self.removed()
+
+    def test_a_first_fetch_that_times_out_leaves_the_sweep_incomplete(self) -> None:
+        with self.cut(("fetch", "main"), self.hang):
+            self.assertEqual(TIDY.sweep(self.main)[0], "fetch failed, using last-fetched refs")
+        self.assertIs(SHIP.ship_report.complete([]), False)
+        TIDY.sweep(self.main)
+        self.assertIs(SHIP.ship_report.complete([]), True)
 
 
 class DraftLockAndDeadlineCase(TidyBase):

@@ -5,6 +5,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from ship_report import doubt
+
 PY = sys.executable
 GH_ALLOWED = {
     ("pr", "view"),
@@ -38,7 +40,7 @@ def run_raw(repo: Path, *argv: str, env: dict[str, str] | None = None, timeout: 
     try:
         done = subprocess.run(argv, cwd=repo, capture_output=True, text=True, env=env, timeout=timeout)
     except (OSError, subprocess.TimeoutExpired) as exc:
-        raise ShipError(f"{' '.join(argv[:3])} did not finish: {exc}") from exc
+        raise ShipError(doubt(f"{' '.join(argv[:3])} did not finish: {exc}")) from exc
     if done.returncode != 0:
         raise ShipError(
             f"{' '.join(argv[:3])} failed ({done.returncode}):\n{(done.stdout + done.stderr).strip()[-4000:]}"
@@ -65,6 +67,8 @@ def gh_allowed(args: tuple[str, ...]) -> bool:
     if (kind, sub) == ("pr", "edit"):
         return args[2].isdigit() and "--body-file" in args
     if (kind, sub) == ("pr", "merge"):
+        if args[2].isdigit() and args[3:] == ("--disable-auto",):
+            return True
         return {"--auto", "--merge", "--match-head-commit"} <= given and not {"--admin", "--squash"} & given
     return (kind, sub) in GH_ALLOWED | {("run", "list")}
 

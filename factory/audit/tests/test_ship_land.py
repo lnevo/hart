@@ -12,10 +12,11 @@ import os
 import shutil
 import subprocess
 import sys
-import tempfile
 import unittest
 import unittest.mock
 from pathlib import Path
+
+from repo_template import git_in as git, ship_repo
 
 sys.path[:0] = [
     str(p / "tools/hartlib/src") for p in Path(__file__).resolve().parents if (p / "tools/hartlib/src").is_dir()
@@ -31,11 +32,12 @@ GH_FAKE = (
     f"#!{sys.executable}\nimport json, os, sys\n"
     "calls = open(os.environ['GH_CALLS'], 'a')\ncalls.write(json.dumps(sys.argv[1:]) + '\\n')\n"
     "os.system(os.environ.get('GH_MEANWHILE', ''))\n"
-    "key = sys.argv[1] + ' ' + (sys.argv[2] if sys.argv[1] != 'api' or sys.argv[2] == 'graphql' else 'repos')\n"
+    "rest = 'commits' if sys.argv[2].endswith('/commits') else 'repos'\n"
+    "key = sys.argv[1] + ' ' + (sys.argv[2] if sys.argv[1] != 'api' or sys.argv[2] == 'graphql' else rest)\n"
     "said = json.load(open(os.environ['GH_FAKE'])).get(key, '')\n"
-    "if key != 'api repos':\n    sys.exit(print(said))\n"
+    "if key not in ('api repos', 'api commits'):\n    sys.exit(print(said))\n"
     "sys.argv[-1] == '.[]' or sys.exit('this fake knows only the filter .[]')\n"
-    "for record in json.loads(said):\n    print(json.dumps(record))\n"
+    "for record in json.loads(said):\n    print(json.dumps(record, ensure_ascii=False))\n"
 )
 HOOK = ".claude/hooks/x_guard.py"
 HOOK_TEXT = "".join(f"line {n}\n" for n in range(20))
@@ -50,10 +52,6 @@ GREEN = [{"name": "check", "status": "COMPLETED", "conclusion": "SUCCESS", "comp
 RED = [{"databaseId": 9, "status": "completed", "conclusion": "failure", "url": "u", "headSha": SHA}]
 
 
-def git(cwd: Path, *args: str) -> str:
-    return subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, check=True).stdout.strip()
-
-
 def raw(name: str, old: str = "") -> dict:
     record = {"sha": SHA, "filename": name, "status": "modified", "changes": 2, "patch": "@@ -1 +1 @@\n-a\n+b"}
     return {**record, "status": "renamed", "previous_filename": old} if old else record
@@ -61,35 +59,17 @@ def raw(name: str, old: str = "") -> dict:
 
 class LandCase(unittest.TestCase):
     def setUp(self) -> None:
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        root = Path(tmp.name).resolve()
-        self.main, bare = root / "main", root / "origin.git"
-        git(root, "init", "-q", "--bare", "-b", "main", str(bare))
-        git(root, "clone", "-q", str(bare), str(self.main))
-        for k, v in (("user.email", "t@example.com"), ("user.name", "t")):
-            git(self.main, "config", k, v)
-        (self.main / "factory/agent").mkdir(parents=True)
-        (self.main / "factory/ci").mkdir(parents=True)
-        (self.main / "factory/ci/risky_paths.csv").write_text("prefix,why\n.claude/hooks/,hooks\n")
-        (self.main / HOOK).parent.mkdir(parents=True)
-        (self.main / HOOK).write_text(HOOK_TEXT)
-        (self.main / "www/scripts").mkdir(parents=True)
-        (self.main / "www/scripts/deploy_hartrailroad.sh").write_text("exit ${DEPLOY_EXIT:-0}\n")
-        (self.main / "a.txt").write_text("one\n")
-        git(self.main, "add", "-A")
-        git(self.main, "commit", "-qm", "base")
-        git(self.main, "push", "-q", "origin", "HEAD:main")
-        self.tree = self.main / ".claude/worktrees/topic"
-        git(self.main, "worktree", "add", "-q", "-b", "agent/claude/topic", str(self.tree), "origin/main")
-        shim = root / "bin"
-        shim.mkdir()
-        (shim / "gh").write_text(GH_FAKE)
-        (shim / "gh").chmod(0o755)
+        files = {
+            "factory/ci/risky_paths.csv": "prefix,why\n.claude/hooks/,hooks\n",
+            HOOK: HOOK_TEXT,
+            "www/scripts/deploy_hartrailroad.sh": "exit ${DEPLOY_EXIT:-0}\n",
+        }
+        root, self.main, self.tree = ship_repo(self, GH_FAKE, files)
+        (self.main / "factory/agent").mkdir()
         self.fake, self.calls = root / "fake.json", root / "calls.txt"
         self.calls.write_text("")
         env = {
-            "PATH": f"{shim}:{os.environ['PATH']}", "GH_FAKE": str(self.fake), "GH_CALLS": str(self.calls),
+            "GH_FAKE": str(self.fake), "GH_CALLS": str(self.calls),
             "HART_LAND_LOGS": str(root / "land"), "HART_DEPLOY_STATE": str(root / "deploy"),
             "HART_EVENTS_DIR": "off", "HART_STEP_TIMINGS_LOG": "", "HART_JOBS_DIR": str(root / "jobs"),
         }  # fmt: skip
@@ -99,7 +79,6 @@ class LandCase(unittest.TestCase):
         poll = unittest.mock.patch.object(MERGE, "POLL", 0)
         poll.start()
         self.addCleanup(poll.stop)
-        self.addCleanup(os.chdir, os.getcwd())
         self.root = root
         self.set(pr=PR)
 
@@ -183,6 +162,37 @@ class LandCase(unittest.TestCase):
         with self.assertRaisesRegex(SHIP.ShipError, "already used by #5"):
             self.land(self.main, 6)
         self.assertEqual(len(self.merged()), 1)
+
+    def test_a_use_of_a_red_run_that_cannot_be_read_counts_and_is_looked_up_again_before_arming(self) -> None:
+        self.set(run_list=RED)
+        self.pr(title="Fixes main red: tweak", body="Fixes main red: 9")
+        uses = self.root / "land/fix_forward.json"
+        uses.parent.mkdir()
+        for text in ("", "[]", '{"9": 4', "\udcff"):
+            with self.subTest(text=text):
+                uses.write_bytes(text.encode(errors="surrogateescape"))
+                self.fails(self.land, 5, text=f"{uses} cannot be read")
+        uses.write_text("{}")
+        late = unittest.mock.patch.object(MERGE, "mixed", side_effect=lambda *_: uses.write_text('{"9": 6}') and [])
+        with late, contextlib.redirect_stdout(io.StringIO()):
+            self.fails(self.land, 5, text="already used by #6")
+
+    def test_an_event_that_does_not_end_is_reported_and_holds_nothing(self) -> None:
+        hung = subprocess.TimeoutExpired("events.py", 60)
+        with unittest.mock.patch.object(MERGE.subprocess, "run", side_effect=hung) as ran:
+            self.assertEqual(MERGE.event("notice", "x"), "x (event not written: no answer in 60 s)")
+        self.assertEqual(ran.call_args.kwargs["timeout"], 60)
+
+    def test_only_a_run_of_main_that_ended_green_lets_a_pr_through(self) -> None:
+        waits, green = (
+            {**RED[0], "status": s, "conclusion": c} for s, c in (("waiting", ""), ("completed", "success"))
+        )
+        for ended in ("failure", "cancelled", "timed_out", "startup_failure", "action_required"):
+            with self.subTest(ended=ended):
+                self.set(run_list=[waits, {**RED[0], "conclusion": ended}, green])
+                self.fails(self.land, 5, text="main is red (run 9")
+        self.set(run_list=[waits, green, *RED])
+        self.assertEqual(MERGE.check_main_red(self.main, PR), 0)
 
     def test_unreadable_or_in_progress_main_runs(self) -> None:
         self.set(run_list="not json")
@@ -391,9 +401,18 @@ class LandCase(unittest.TestCase):
         git(self.main, "commit", "-qam", "list")
         git(self.main, "push", "-q", "origin", "HEAD:main")
         self.lands(".claude/hooks/a b.md")
-        self.lands(".claude/hooks/x.py", author={"login": "app/dependabot"})
-        bot = {"login": "app/dependabot"}
+        bot, its = {"login": "app/dependabot"}, {"sha": SHA, "author": {"login": "dependabot[bot]"}, "m": "a\u2028b"}
+        self.set(api_commits=[its])
+        self.lands(".claude/hooks/x.py", author=bot)
         self.refused(".github/workflows/check.yml", author=bot, text="risky path(s) .github/workflows/check.yml")
+        mine = {"sha": "b" * 40, "author": {"login": "me"}}
+        for name, commits in (
+            ("a person's commit", [mine, its]), ("no login", [{**mine, "author": None}, its]), ("no commit", []),
+            ("not the head", [{**its, "sha": "b" * 40}]), ("no list", "not json"),
+        ):  # fmt: skip
+            with self.subTest(name=name):
+                self.set(api_commits=commits)
+                self.refused(".claude/hooks/x.py", author=bot, text="risky path(s) .claude/hooks/x.py")
 
     def test_an_incomplete_file_list_from_github_is_refused(self) -> None:
         moved = raw("www/b.html", old="www/a.html")
@@ -479,7 +498,8 @@ class LandCase(unittest.TestCase):
         self.assertEqual(json.loads((self.root / "land/5.result").read_text())["code"], 1)
 
     def land_a_change(self, name: str = "a.txt") -> str:
-        (self.main / name).write_text("two\n")
+        with (self.main / name).open("a") as file:
+            file.write("two\n")
         git(self.main, "add", "-A")
         git(self.main, "commit", "-qm", "merged work")
         git(self.main, "push", "-q", "origin", "HEAD:main")
@@ -497,6 +517,83 @@ class LandCase(unittest.TestCase):
             self.assertEqual(MERGE.land_wait(self.main, 5), 0)
         self.assertEqual(git(self.main, "rev-parse", "HEAD"), sha)
         self.assertIn("main green", (self.root / "land/5.log").read_text())
+
+    def test_an_ordinary_landing_of_a_site_change_keeps_its_lines_and_exit_codes(self) -> None:
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(self.land(self.main, 5), 0)
+            sha = self.land_a_change("www/x.html")
+            self.set(api_repos=[raw("www/x.html")])
+            self.assertEqual(MERGE.land_wait(self.main, 5), 0)
+        lines = [
+            "make land PR=5",
+            f"auto-merge armed on #5 at {SHA[:12]}; GitHub merges once `check` passes: make land-wait PR=5",
+            f"Merged #5: {sha}",
+            "main checkout: fast-forwarded 1 commit(s) to origin/main; build-times feed refreshed",
+            "worktree: PR branch unknown, none removed",
+            "golden warm: skipped, golden_warm.py is missing",
+            f"site deploy: deployed {sha[:12]} (owner decision D1222-2def)",
+            f"land of #5 ended with exit 0: merged {sha}, main green",
+        ]
+        said = [ln for ln in out.getvalue().splitlines() if not ln.startswith("submodule pins: ")]  # why: none here
+        self.assertEqual(said, lines)
+
+    def armed(self, text: str = SHA) -> None:
+        (self.root / "land").mkdir(exist_ok=True)
+        (self.root / "land/5.armed").write_text(text + "\n")
+
+    def test_an_armed_pr_that_changed_is_disarmed_and_does_not_merge(self) -> None:
+        pushed, off = PR | {"headRefOid": "b" * 40}, {"autoMergeRequest": None}
+        held = PR | {"labels": [{"name": "hold"}]}
+        cases = (
+            ("a push", SHA, [PR, pushed, pushed | off, pushed | off], 1, 1, "its head is bbbbbbbbbbbb"),
+            ("a hold label", SHA, [PR, held, held | off, held | off], 1, 1, "it has the hold label"),
+            ("a push, no record", "", [PR, pushed, pushed | off, pushed | off], 1, 1, "its head is bbbbbbbbbbbb"),
+            ("a record that cannot be read", "\udcff", [PR, PR | off, PR | off], 1, 1, "unknown"),
+            ("gh does not turn it off", SHA, [pushed] * 5, 5, 5, "gh pr merge 5 --disable-auto"),
+            ("no change", SHA, [PR, PR | off, PR | off], 1, 0, "nothing merged: auto-merge is off\n"),
+        )
+        for name, record, reads, code, disarmed, text in cases:
+            with self.subTest(name=name):
+                self.calls.write_text("")
+                self.armed(record) if record.isascii() else (self.root / "land/5.armed").write_bytes(b"\xff")
+                if not record:
+                    (self.root / "land/5.armed").unlink()
+                with unittest.mock.patch.object(MERGE, "pr_data", side_effect=[dict(r) for r in reads]):
+                    self.assertIn(text, self.wait(code))
+                self.assertEqual(self.merged(), [["pr", "merge", "5", "--disable-auto"]] * disarmed)
+
+    def test_a_new_make_land_during_the_wait_is_not_disarmed(self) -> None:
+        pushed = PR | {"headRefOid": "b" * 40}
+        for name, second in (("the read shows the new head", pushed), ("the read still shows the old head", PR)):
+            self.armed()
+            reads = [pushed | {"state": "CLOSED"}, pushed, second, PR]
+
+            def read(*_: object, reads: list[dict] = reads) -> dict:
+                if len(reads) == 3:
+                    self.armed("b" * 40)
+                return dict(reads.pop())
+
+            with self.subTest(name=name), unittest.mock.patch.object(MERGE, "pr_data", side_effect=read):
+                self.assertIn("nothing merged: it is closed\n", self.wait(1))
+                self.assertEqual((self.merged(), reads), ([], []))
+
+    def test_a_merge_of_what_make_land_did_not_check_is_said_and_the_rest_still_runs(self) -> None:
+        for field, green in (({"headRefOid": "b" * 40}, True), ({"labels": [{"name": "hold"}]}, True), ({"headRefOid": "b" * 40}, False)):  # fmt: skip
+            with self.subTest(field=field, green=green):
+                self.armed()
+                sha = self.land_a_change()
+                self.set(pr=json.loads(json.loads(self.fake.read_text())["pr view"]) | field)
+                if not green:
+                    self.set(run_list=[{**RED[0], "headSha": sha}])
+                said = self.wait(6 if green else 4)
+                self.assertIn("PR #5 merged, but it", said)
+                self.assertEqual("site deploy:" in said, green)
+                git(self.main, "merge", "-q", "--ff-only", "origin/main")
+
+    def test_a_head_that_cannot_be_written_down_is_not_armed(self) -> None:
+        with unittest.mock.patch.object(MERGE, "put", side_effect=OSError("full")):
+            self.fails(self.land, 5, text="its head could not be written down (full)")
 
     def test_the_merge_of_a_forks_pr_ends_no_lane_and_removes_no_worktree(self) -> None:
         jobs = MERGE.job_record
@@ -526,7 +623,7 @@ class LandCase(unittest.TestCase):
         calls = unittest.mock.Mock()
         calls.update_pins.return_value = calls.warm_golden.return_value = "done"
         with (
-            unittest.mock.patch.object(MERGE.ship_tidy, "update_pins", calls.update_pins),
+            unittest.mock.patch.object(MERGE, "update_pins", calls.update_pins),
             unittest.mock.patch.object(MERGE.ship_tidy, "warm_golden", calls.warm_golden),
             contextlib.redirect_stdout(io.StringIO()),
         ):
@@ -539,6 +636,48 @@ class LandCase(unittest.TestCase):
         self.set(run_list=[{**RED[0], "headSha": sha}])
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(MERGE.land_wait(self.main, 5), 4)
+
+    def wait(self, code: int) -> str:
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(MERGE.land_wait(self.main, 5), code)
+        return out.getvalue()
+
+    def test_a_site_change_whose_merge_did_not_end_green_goes_out_with_the_next_green_merge(self) -> None:
+        pending = self.root / "deploy/pending"
+        for code, files, held in (
+            (4, ["www/x.html"], True), (5, ["www/x.html"], True), (4, [{"message": "Not Found"}], True),
+            (4, ["a.txt", "www/tests/x.py"], False), (5, ["a.txt"], False),
+        ):  # fmt: skip
+            with self.subTest(code=code, files=files):
+                sha = self.land_a_change()
+                self.set(api_repos=[raw(f) if isinstance(f, str) else f for f in files])
+                self.set(run_list=[{**RED[0], "headSha": sha}] if code == 4 else [])
+                with unittest.mock.patch.object(MERGE, "REGISTER_WAIT", 0):
+                    said = self.wait(code)
+                self.assertEqual("site deploy: skipped" in said, held)
+                self.assertNotIn("site deploy: deployed", said)
+                self.assertEqual(pending.exists() and pending.read_text(), held and sha + "\n")
+                git(self.main, "merge", "-q", "--ff-only", "origin/main")
+                sha = self.land_a_change()
+                self.set(api_repos=[raw("a.txt")])
+                self.assertEqual(f"site deploy: deployed {sha[:12]}" in self.wait(0), held)
+                self.assertFalse(pending.exists())
+
+    def test_a_mark_that_cannot_be_written_does_not_stop_the_wait(self) -> None:
+        sha = self.land_a_change()
+        self.set(run_list=[{**RED[0], "headSha": sha}], api_repos=[raw("www/x.html")])
+        (self.root / "deploy").write_text("a file, no folder")
+        self.assertIn("site deploy: not kept for the next merge", self.wait(4))
+
+    def test_a_file_list_that_hangs_or_is_odd_still_gives_the_result(self) -> None:
+        sha = self.land_a_change()
+        self.set(run_list=[{**RED[0], "headSha": sha}], api_repos=[raw("a.txt") | {"filename": None}])
+        self.assertIn("files could not be read", self.wait(4))
+        with unittest.mock.patch.object(MERGE, "gh", side_effect=SHIP.ShipError("slow")) as ran:
+            MERGE.leave_site(self.main, 5, sha)
+        self.assertEqual(ran.call_args.kwargs["timeout"], 120)
+        self.assertEqual(json.loads((self.root / "land/5.result").read_text())["code"], 4)
 
     def test_site_deploy_failure_or_held_lock_keeps_the_change_pending(self) -> None:
         sha = self.land_a_change("www/x.html")

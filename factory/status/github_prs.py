@@ -105,6 +105,7 @@ def save_cache(path: Path, data: dict[str, Any]) -> None:
         print(f"work: PR cache not written: {e}", file=sys.stderr)
 
 
+FRESH = timedelta(minutes=5)  # why: the portal's cron refreshes the cache every minute
 FULL_OPEN_EVERY = timedelta(minutes=30)  # why: a PR deleted or moved changes no search result; a full list drops it
 VIEW_FIELDS = FIELDS
 
@@ -194,6 +195,21 @@ def read(run: Run, now: datetime, days: int, cwd: str, path: Path = CACHE) -> li
         {"since": cut, "at": now.isoformat(timespec="seconds"), "prs": done, "open": open_prs, "open_at": full_at},
     )
     return sorted(kept, key=lambda p: int(p["number"]), reverse=True)
+
+
+def cached(now: datetime, path: Path = CACHE) -> list[dict[str, Any]] | None:
+    """The PRs the portal's cron saved in the last FRESH, with no network call; None when there are none."""
+    cache = load_cache(path)
+    try:
+        fresh = timedelta(0) <= now - datetime.fromisoformat(str(cache.get("at"))) <= FRESH
+        return [p for p in [*cache["open"], *cache["prs"]] if isinstance(p, dict) and "number" in p] if fresh else None
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def latest(now: datetime, days: int, cwd: str, run: Run = gh_gate.run, path: Path = CACHE) -> list[Any] | None:
+    found = cached(now, path)
+    return read(run, now, days, cwd, path) if found is None else found
 
 
 def page_reader(cwd: str, run: Run = gh_gate.run) -> Callable[[str, str], str]:

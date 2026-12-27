@@ -315,6 +315,19 @@ class ReadsTheCommand(unittest.TestCase):
             text = f"python3 -c {subagent_land.shlex.quote(text)}" if len(text) < 2000 else text
         self.assert_lands(text)
 
+    def test_past_the_depth_limit_a_landing_that_is_only_named_is_refused_too(self) -> None:
+        def nested(text: str, times: int) -> str:
+            return nested(f"make x={subagent_land.shlex.quote(text)}", times - 1) if times else text
+
+        limit = subagent_land.MAX_DEPTH
+        for text, times, want in (
+            ("echo make land PR=5", limit, False),
+            ("echo make land PR=5", limit + 1, True),
+            ("echo hello", limit + 1, False),
+        ):
+            with self.subTest(text=text, times=times):
+                self.assertEqual(subagent_land.text_lands(nested(text, times)), want)
+
 
 class TheHooks(unittest.TestCase):
     def guard(self, command: str, hook: Path = MAIN_GUARD) -> tuple[int, str]:
