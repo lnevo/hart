@@ -219,7 +219,7 @@ class WorkTest(unittest.TestCase):
         self.assertEqual(lane_eta.eta_at("00:15", at("22:44")), at("00:15", "2026-12-01"))
         self.assertEqual(lane_eta.eta_at("1430", at("12:00")), at("14:30"))
         self.assertEqual(lane_eta.eta_at("11:30", at("12:00")), at("11:30"))  # a little late is still today
-        self.assertEqual((lane_eta.eta_at("soon", at("12:00")), work.eta_at("25:00", at("12:00"))), ("", ""))
+        self.assertEqual((lane_eta.eta_at("soon", at("12:00")), lane_eta.eta_at("25:00", at("12:00"))), ("", ""))
         evs = [{"at": at("22:44"), "kind": "note", "project": "p", "eta": "00:15", "text": "eta"}]
         p = projects([], {"p": PAGE}, evs=evs)["p"]
         self.assertEqual((p.eta, p.eta_at), ("00:15", at("00:15", "2026-12-01")))

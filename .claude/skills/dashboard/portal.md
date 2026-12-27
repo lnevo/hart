@@ -4,15 +4,15 @@ Detail for the `dashboard` skill. Not a skill: it loads when the skill links her
 
 ## Lane descriptions
 
-A lane's description on the portal is the first sentence of its What or Work cell in the project page's Lanes table (any table whose first column is Lane; a column named "Work and files" counts as Work); a part such as `P-L23b` uses `P-L23`'s row when it has none. The first `what` logged for a lane is used only when the page has no row for it (an Unowned lane, a page with no Lanes table), so a side branch's `WHAT=` does not replace a lane's row. The lane workflow logs each lane's title (else its `what`, else its brief's first sentence) with the build's first `make note ... WHAT="..."`, and does not build a lane that has none of them.
+A lane's description on the portal is the first sentence of its What or Work cell in the project page's Lanes table (any table whose first column is Lane; a column named "Work and files" counts as Work); a part such as `P-L23b` uses `P-L23`'s row when it has none. The first `what` logged for a lane is used only when the page has no row for it (an Unowned lane, a page with no Lanes table), so a side branch's `WHAT=` does not replace a lane's row. The lane workflow logs each lane's title (else its `what`, else its brief's first sentence) with the build's `make job-start ... WHAT="..."`, and does not build a lane that has none of them.
 
 The minute portal build counts the lanes missing data (`factory/status/work_check.py`: no description, running with no ETA, an unknown status; projects running with every lane merged) and shows "lanes missing data: N" under "Agents are handling". `python3 factory/status/work_check.py <scratchpad>/st/data/work.json --list` names them.
 
 ## ETAs
 
-An `ETA` is placed from the note that gives it: `HH:MM` is the first such time from an hour before the note on, so `ETA=00:15` noted at 22:44 is tonight and `ETA=23:50` noted at 00:05 is 15 minutes late, not tomorrow; `ETA="Thu 14:00"` is the first such Thursday by the same rule; `ETA="2026-12-05 08:15"` is that day, for anything further off; `ETA=+35m` is 35 minutes from the note.
+A lane's ETA is the due time of its job's record (`make jobs`), worked out from the usual times when the job starts and again when its PR opens.
 
-A merge ends the lane's ETA when the lane has no other open PR, even an ETA noted after the merge; a lane with another open PR keeps it. A lane merged outside `make land`, or a review lane whose id differs from its PR's Lane line, takes `make note PROJECT=<page> LANE=<id> TEXT="merged #N"`; it ends the ETA once #N shows merged.
+A merge or a close on GitHub ends the lane when it has no other open PR; a lane with another open PR keeps its ETA. A job with no PR ends when its worktree is removed (`make wt-rm`, or the sweep).
 
 ## Merges
 
@@ -32,7 +32,7 @@ Home's first Railroad gauge and a Work tile show the merged PRs of today. The li
 
 ## Unowned
 
-Agent work no project takes (an open `agent/*` PR with no Lane line, a live agent worktree no project event names, a `lane` run with no project) shows as the Unowned project while any of it is open; its notes use `make note PROJECT=unowned LANE=U-<pr>`.
+Agent work no project takes (an open `agent/*` PR with no Lane line, a live agent worktree no project event names, a `lane` run with no project) shows as the Unowned project while any of it is open.
 
 ## Timeline gaps
 

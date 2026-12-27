@@ -10,7 +10,7 @@ The number is the status line's TOTAL, which `session_line.py` and the session w
 
 A clear needs nothing of the session running, so from 50% a session starts no background shell, Monitor or subagent that would outlast its hand-off point.
 
-Every brief carries the sender's context percent. A lead adds `CONTEXT=NN` to its milestone `make note` lines; the Work page draws it as a gauge. `/compact` counts as a missed clear: hand off instead.
+Every brief carries the sender's context percent. A lead's status line posts its reading; the Work page draws it as a gauge. `/compact` counts as a missed clear: hand off instead.
 
 ## One state home per role
 
