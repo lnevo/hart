@@ -202,9 +202,10 @@ class MoveCase(HoldBase):
 
         @contextlib.contextmanager
         def late(main: Path, dry: bool = False):
-            with unittest.mock.patch.object(LOCKS, "gate", real):
-                time.sleep(1.1)  # why: the hold folder has the second in its name, and both sweeps would take one
-                self.moved()
+            later = unittest.mock.Mock(wraps=datetime)
+            later.now = lambda tz: datetime.now(tz) + timedelta(seconds=2)
+            with unittest.mock.patch.object(LOCKS, "gate", real), unittest.mock.patch.object(TIDY, "datetime", later):
+                self.moved()  # why: the hold folder has the second in its name, and both sweeps would take one
                 with real(main):
                     yield
 
