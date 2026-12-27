@@ -10,6 +10,7 @@ import sys
 import tempfile
 import time
 import unittest
+from collections.abc import Iterable
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -120,19 +121,19 @@ def built(
 
 
 def projects(
-    prs: list[dict[str, Any]],
+    prs: Iterable[dict[str, Any]],
     pages: dict[str, str],
-    jobs: list[dict[str, Any]] = (),
-    evs: list[dict[str, Any]] = (),
+    jobs: Iterable[dict[str, Any]] = (),
+    evs: Iterable[dict[str, Any]] = (),
     archived: dict[str, str] | None = None,
-    coordinators: list[dict[str, Any]] = (),
+    coordinators: Iterable[dict[str, Any]] = (),
 ) -> dict[str, work.Project]:
     read = (list(evs), list(prs), pages, archived or {}, list(coordinators), NOW)
     return {p.id: p for p in job_lanes.build_projects(*read, job_lanes.Jobs(list(jobs), ("s-1",)))}
 
 
 def from_events(
-    evs: list[dict[str, Any]], pages: dict[str, str], prs: list[dict[str, Any]] = ()
+    evs: list[dict[str, Any]], pages: dict[str, str], prs: Iterable[dict[str, Any]] = ()
 ) -> dict[str, work.Project]:
     # why: ProjectBuilder still reads an event that names a lane; RecordBuilder leaves such an event out
     builder = work.ProjectBuilder(evs, list(prs), pages, {}, [])
