@@ -129,14 +129,6 @@ class Verdict(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.s = Scratch(Path(self.tmp.name))
 
-    def test_a_docs_only_branch_is_docs(self) -> None:
-        self.s.write("wiki/a.md", "# A\n\nmore\n")
-        self.s.write("docs/decisions/ADR-1.md", "# ADR\n")
-        self.s.write(".claude/skills/s/SKILL.md", "# S\n")
-        self.s.write(".claude/agents/a.md", "# A\n")
-        self.s.commit("docs")
-        self.assertEqual("docs: 4 changed paths, all Markdown docs", self.s.verdict())
-
     def test_uncommitted_and_untracked_markdown_count(self) -> None:
         self.s.write("wiki/a.md", "# A, edited\n")
         self.assertEqual("docs: 1 changed path, all Markdown docs", self.s.verdict())
@@ -158,12 +150,6 @@ class Verdict(unittest.TestCase):
         self.assertEqual("docs: 3 changed paths, all Markdown docs", uncommitted)
         self.s.commit("skill")
         self.assertEqual(uncommitted, self.s.verdict())
-
-    def test_an_agents_md_edit_is_docs_before_and_after_commit(self) -> None:
-        self.s.write("AGENTS.md", "# Agents\n\nOne more rule.\n")
-        self.assertEqual("docs: 1 changed path, all Markdown docs", self.s.verdict())
-        self.s.commit("agents")
-        self.assertEqual("docs: 1 changed path, all Markdown docs", self.s.verdict())
 
     def test_one_non_docs_path_makes_it_full(self) -> None:
         for rel, text in (

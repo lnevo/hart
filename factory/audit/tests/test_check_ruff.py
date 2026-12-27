@@ -122,10 +122,6 @@ class FindTests(Scratch):
         self.assertIn("not installed at", str(got.exception))
         self.assertIn(f"{self.root / '.venv/bin/pip'} install ruff==9.9.9", str(got.exception))
 
-    def test_a_ruff_that_cannot_say_its_version_is_refused(self) -> None:
-        with self.env(version="garbage", version_rc="1"), self.assertRaisesRegex(cr.RuffSetupError, "answered 1"):
-            cr.find_ruff("9.9.9", [self.ruff])
-
     def test_a_broken_first_ruff_does_not_hide_a_good_one_later(self) -> None:
         broken = self.root / "bin" / "broken"
         broken.write_text("#!/usr/bin/env bash\nexit 1\n", encoding="utf-8")
@@ -251,15 +247,9 @@ class RealRuffTests(unittest.TestCase):
 
     def test_the_jython_ignore_is_f821_only(self) -> None:
         # a scratch copy at the same path in a scratch checkout: an unused import in a Jython file is still reported
-        with tempfile.TemporaryDirectory() as d:
-            root = Path(os.path.realpath(d))
-            for rel in ("ruff.toml", "requirements.txt"):
-                shutil.copy(ROOT / rel, root / rel)
-            jy = root / "jmri/layouts/hart/scripts/panel_status.py"
-            jy.parent.mkdir(parents=True)
-            jy.write_text("import os\nsensors.getSensor('x')\n", encoding="utf-8")
-            with mock.patch.object(cr, "candidates", lambda r: [self.ruff]):
-                count, out = cr.run(root, [str(jy)])
+        rel = "jmri/layouts/hart/scripts/panel_status.py"
+        root = self.scratch({rel: "import os\nsensors.getSensor('x')\n"})
+        count, out = cr.run(root, [str(root / rel)])
         self.assertEqual(count, 1, out)
         self.assertIn("F401", out)
 

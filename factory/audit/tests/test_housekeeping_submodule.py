@@ -93,17 +93,6 @@ class SubmodulePin(unittest.TestCase):
         self.assertEqual(self.new, self.sub_head())
         self.assertEqual("", git("status", "--porcelain", "--untracked-files=no", cwd=self.repo))
 
-    def test_the_pin_moves_with_a_fast_forward_too(self) -> None:
-        git("reset", "-q", "--hard", "HEAD~1", cwd=self.repo)  # why: HEAD~1 pins the commit the submodule holds
-        self.assertEqual("", git("status", "--porcelain", "--untracked-files=no", cwd=self.repo))
-        self.assertEqual(
-            [f"main checkout: fast-forwarded 1 commit(s) to origin/main; submodule(s) {SUB} moved to their pins"],
-            HK.fast_forward_main(self.tree)[1],
-        )
-        self.assertEqual(self.tip, git("rev-parse", "HEAD", cwd=self.repo))
-        self.assertEqual(self.new, self.sub_head())
-        self.assertEqual(["main checkout: up to date with origin/main"], HK.fast_forward_main(self.tree)[1])
-
     def assert_blocked(self) -> None:
         main: Any = HK.MainCheckout.of(self.tree, HK.run_cmd)
         self.assertEqual("has changes to tracked files", main.blocker())
@@ -203,6 +192,7 @@ class SubmodulePin(unittest.TestCase):
             HK.fast_forward_main(self.tree)[1],
         )
         self.assertEqual(fourth, self.sub_head())
+        self.assertEqual(["main checkout: up to date with origin/main"], HK.fast_forward_main(self.tree)[1])
 
     def test_a_pin_no_remote_serves_is_one_line_and_the_warm_build_says_why_in_its_log(self) -> None:
         self.bump("c")

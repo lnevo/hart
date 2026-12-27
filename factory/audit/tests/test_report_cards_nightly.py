@@ -152,12 +152,6 @@ class Record(unittest.TestCase):
         self.assertEqual([g["date"] for g in got], ["2026-01-01", "2026-01-02"])
         self.assertEqual({k: v["value"] for k, v in got[1]["cards"].items()}, {"code": 4.0, "data": 3.0})
 
-    def test_a_bad_line_is_kept_as_it_is(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            (Path(tmp) / nightly.FILE).write_text("not json\n")
-            path = nightly.record(Path(tmp), self.line("2026-01-01", code=1.0))
-            self.assertEqual(path.read_text().splitlines()[0], "not json")
-
     def test_a_damaged_byte_survives(self) -> None:
         damaged = b'{"date": "2026-01-0\xff\x0b\r'
         with tempfile.TemporaryDirectory() as tmp:

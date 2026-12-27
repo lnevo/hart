@@ -111,19 +111,9 @@ class Ledger(unittest.TestCase):
         ):
             self.assertEqual(sync.main(["--plugin", str(self.root / "absent")]), 0)
             self.assertEqual(sync.main(["--plugin", str(self.plugin)]), 1)
-        self.assertIn("is not checked out; the plugin side is skipped", out.getvalue())
-
-    def test_a_ledger_with_no_rows_fails(self):
-        ledger = self.root / "card_plugin_sync.csv"
-        sync.write_ledger(ledger, [])
-        out = io.StringIO()
-        with (
-            mock.patch.object(sync, "ROOT", self.root),
-            mock.patch.object(sync, "LEDGER", ledger.name),
-            mock.patch.object(sync, "HART_DIR", self.hart.name),
-            contextlib.redirect_stdout(out),
-        ):
+            sync.write_ledger(ledger, [])
             self.assertEqual(sync.main(["--plugin", str(self.plugin)]), 1)
+        self.assertIn("is not checked out; the plugin side is skipped", out.getvalue())
         self.assertIn("card plugin sync: card_plugin_sync.csv has no rows", out.getvalue())
 
     def test_a_function_reading_no_constants_has_an_empty_fingerprint(self):
@@ -207,34 +197,20 @@ class Ledger(unittest.TestCase):
         self.assertIn("hart function crop_runs.trim reads module constants that changed", found[0])
         self.assertNotIn("function crop_runs.trim changed", found[0])
 
-    def _alias_rows(self, body):
-        rows = self._constant_rows()
+    def _alias_rows(self, body, **limits):
+        rows = self._constant_rows(**limits)
         (self.hart / "crop_runs.py").write_text("from crop_settings import CROP\n\ndef trim(rows):\n" + body)
         return rows
 
-    def test_a_setting_read_through_a_local_alias_is_fingerprinted(self):
-        rows = self._alias_rows("    tone = CROP.tone\n    return [r for r in rows if r > tone.limit]\n")
-        sync.problems(rows, self.sides, write=True)
-        self._constant_rows(hart_limit="0.5")
-        (self.hart / "crop_runs.py").write_text(
-            "from crop_settings import CROP\n\ndef trim(rows):\n"
-            "    tone = CROP.tone\n    return [r for r in rows if r > tone.limit]\n"
-        )
-        found = sync.problems(rows, self.sides)
-        self.assertTrue(
-            any("hart function crop_runs.trim reads module constants that changed" in f for f in found), found
-        )
-
-    def test_a_whole_settings_object_use_is_fingerprinted_by_value(self):
-        body = "    tone = CROP.tone\n    return helper(rows, tone)\n"
-        rows = self._alias_rows(body)
-        sync.problems(rows, self.sides, write=True)
-        self._constant_rows(hart_limit="0.5")
-        (self.hart / "crop_runs.py").write_text("from crop_settings import CROP\n\ndef trim(rows):\n" + body)
-        found = sync.problems(rows, self.sides)
-        self.assertTrue(
-            any("hart function crop_runs.trim reads module constants that changed" in f for f in found), found
-        )
+    def test_a_setting_read_through_an_alias_and_a_whole_settings_object_are_fingerprinted_by_value(self):
+        for use in ("[r for r in rows if r > tone.limit]", "helper(rows, tone)"):
+            body = f"    tone = CROP.tone\n    return {use}\n"
+            with self.subTest(use=use):
+                rows = self._alias_rows(body)
+                sync.problems(rows, self.sides, write=True)
+                self._alias_rows(body, hart_limit="0.5")
+                found = " | ".join(sync.problems(rows, self.sides))
+                self.assertIn("hart function crop_runs.trim reads module constants that changed", found)
 
     def test_a_changed_field_of_a_nested_settings_object_fails_when_the_outer_one_is_used_whole(self):
         rows = self._alias_rows("    return helper(rows, CROP)\n")

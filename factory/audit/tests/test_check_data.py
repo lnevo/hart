@@ -367,43 +367,27 @@ class TheRepo(unittest.TestCase):
         with (ROOT / "jmri/layouts/hart/data/switches.csv").open(newline="", encoding="utf-8") as fh:
             self.assertEqual(names, next(csv.reader(fh)))
 
-    def test_a_switch_area_is_an_lcos_node_area(self) -> None:
-        """switches.csv's area refers to lcos_nodes.csv's: every area used is there, and one that is not fails."""
-        data = ROOT / "jmri/layouts/hart/data"
-        nodes = data / "schematic/lcos_nodes.csv"
-        with nodes.open(newline="", encoding="utf-8") as fh:
-            areas = {r["area"] for r in csv.DictReader(fh)}
-        with (data / "switches.csv").open(newline="", encoding="utf-8") as fh:
-            used = {r["area"] for r in csv.DictReader(fh) if r["area"]}
-        self.assertLessEqual(used, areas)
-        with tempfile.TemporaryDirectory() as d:
-            side = Path(d) / "switches.columns.csv"
-            side.write_bytes((data / "switches.columns.csv").read_bytes())
-            text = (data / "switches.csv").read_text(encoding="utf-8")
-            self.assertIn(",plan,West,", text)
-            (Path(d) / "switches.csv").write_text(text.replace(",plan,West,", ",plan,Attic,", 1), encoding="utf-8")
-            found = " | ".join(C.Checker().check(side))
-        self.assertRegex(found, r"area names what is not in jmri/layouts/hart/data/schematic/lcos_nodes.csv:area")
-        self.assertIn("Attic", found)
-
-    def test_a_train_road_is_a_road_of_roads_csv(self) -> None:
-        """trains.csv's road_name refers to roads.csv's road: every road used is there, and one that is not fails."""
-        data = ROOT / "ops/hart-ops/data"
-        with (data / "roads.csv").open(newline="", encoding="utf-8") as fh:
-            roads = {r["road"] for r in csv.DictReader(fh)}
-        with (data / "trains.csv").open(newline="", encoding="utf-8") as fh:
-            used = {r["road_name"] for r in csv.DictReader(fh) if r["road_name"]}
-        self.assertIn("HART", used)
-        self.assertLessEqual(used, roads)
-        with tempfile.TemporaryDirectory() as d:
-            side = Path(d) / "trains.columns.csv"
-            side.write_bytes((data / "trains.columns.csv").read_bytes())
-            text = (data / "trains.csv").read_text(encoding="utf-8")
-            self.assertIn(",HART,", text)
-            (Path(d) / "trains.csv").write_text(text.replace(",HART,", ",NOSUCHROAD,", 1), encoding="utf-8")
-            found = " | ".join(C.Checker().check(side))
-        self.assertRegex(found, r"road_name names what is not in ops/hart-ops/data/roads.csv:road")
-        self.assertIn("NOSUCHROAD", found)
+    def test_a_switch_area_is_an_lcos_node_area_and_a_train_road_a_road_of_roads_csv(self) -> None:
+        """Every value used is in the master its sidecar names, and one that is not fails."""
+        lcos, ops = "jmri/layouts/hart/data", "ops/hart-ops/data"
+        for folder, table, column, master, key, known, old, bad in (
+            (lcos, "switches", "area", f"{lcos}/schematic/lcos_nodes.csv", "area", "West", ",plan,West,", "Attic"),
+            (ops, "trains", "road_name", f"{ops}/roads.csv", "road", "HART", ",HART,", "NOSUCHROAD"),
+        ):
+            with self.subTest(table=table), tempfile.TemporaryDirectory() as d:
+                with (ROOT / master).open(newline="", encoding="utf-8") as fh:
+                    there = {r[key] for r in csv.DictReader(fh)}
+                text = (ROOT / folder / f"{table}.csv").read_text(encoding="utf-8")
+                used = {r[column] for r in csv.DictReader(text.splitlines()) if r[column]}
+                self.assertIn(known, used)
+                self.assertLessEqual(used, there)
+                side = Path(d) / f"{table}.columns.csv"
+                side.write_bytes((ROOT / folder / side.name).read_bytes())
+                self.assertIn(old, text)
+                (Path(d) / f"{table}.csv").write_text(text.replace(old, old.replace(known, bad), 1), encoding="utf-8")
+                found = " | ".join(C.Checker().check(side))
+                self.assertIn(f"{column} names what is not in {master}:{key}", found)
+                self.assertIn(bad, found)
 
 
 if __name__ == "__main__":

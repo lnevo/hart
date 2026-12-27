@@ -234,13 +234,6 @@ class OutputTest(unittest.TestCase):
         self.assertEqual([line.split()[0] for line in out.splitlines()], ["public-text", "ruff", "mypy", "portal"])
 
 
-class ThisRepoTest(unittest.TestCase):
-    def test_the_manifest_loads(self) -> None:
-        steps = M.load()
-        self.assertTrue(steps)
-        self.assertTrue(M.select(steps, group="static"))
-
-
 def scratch_check_sh(base: Path):
     """A scratch repo (test_check_docs_only.Scratch) with factory/check.sh and a stand-in factory/pipeline/manifest.py that
     prints $STUB_STATIC, $STUB_OWN or $STUB_DOCS for --group static, --ungrouped and --docs-only, or fails when

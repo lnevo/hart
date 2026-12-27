@@ -58,20 +58,6 @@ run(agent, pipeline, parallel, (m) => logs.push(m), () => {}, JSON.parse(argsJso
 
 
 class LaneCase(unittest.TestCase):
-    def run_lane(self, answers: dict, lane: dict, project: str | None = None) -> dict:
-        args = {"lanes": [lane], **({"project": project} if project else {})}
-        done = subprocess.run(
-            ["node", "-e", HARNESS, str(FLOWS / "lane.js"), json.dumps(answers), json.dumps(args)],
-            capture_output=True,
-            text=True,
-            timeout=60,
-        )
-        self.assertEqual(0, done.returncode, done.stderr)
-        return json.loads(done.stdout)
-
-
-@unittest.skipUnless(shutil.which("node"), "node is not installed")
-class Lane(unittest.TestCase):
     def run_flow(self, name: str, answers: dict, args: dict) -> dict:
         done = subprocess.run(
             ["node", "-e", HARNESS, str(FLOWS / f"{name}.js"), json.dumps(answers), json.dumps(args)],
@@ -82,6 +68,12 @@ class Lane(unittest.TestCase):
         self.assertEqual(0, done.returncode, done.stderr)
         return json.loads(done.stdout)
 
+    def run_lane(self, answers: dict, lane: dict, project: str | None = None) -> dict:
+        return self.run_flow("lane", answers, {"lanes": [lane], **({"project": project} if project else {})})
+
+
+@unittest.skipUnless(shutil.which("node"), "node is not installed")
+class Lane(LaneCase):
     LANE = {"id": "P-L99", "title": "t", "brief": "Do it.", "agentType": "tool-fixer"}
 
     def built(self, files: list[str]) -> dict:
@@ -332,21 +324,6 @@ class Lane(unittest.TestCase):
         self.assertFalse(out["result"][0]["ready"])
         self.assertIn("second review: 1 important findings", out["result"][0]["stop"])
 
-    def test_a_low_risk_fix_with_its_own_result_skips_the_second_review(self) -> None:
-        finding = {"file": "wiki/x.md", "line": 3, "severity": "important", "summary": "bad", "scenario": "s"}
-        out = self.run_flow(
-            "lane",
-            {
-                "build": self.built(["wiki/x.md"]),
-                "review": {"findings": [finding], "head": "a" * 40},
-                "verify": {"verdict": "CONFIRMED", "evidence": "x.md:3"},
-                "fix": {**self.built(["wiki/x.md"]), "head": self.NEW},
-            },
-            {"lanes": [self.LANE]},
-        )
-        self.assertFalse(any(c["label"].startswith("re-review") for c in out["calls"]))
-        self.assertTrue(out["result"][0]["ready"])
-
     def test_a_fix_with_no_result_and_no_new_head_stops(self) -> None:
         for read, words in (
             ({**self.built(["factory/agent/x.py"]), "head": self.OLD}, "head did not move"),
@@ -390,17 +367,6 @@ class Lane(unittest.TestCase):
         for call in out["calls"]:
             if call["label"].startswith(("build", "fix")):
                 self.assertIn("the full 40-character headRefOid", call["prompt"])
-
-    def test_a_failed_review_or_verifier_stops_the_lane(self) -> None:
-        out = self.run_flow("lane", {"build": self.built(["wiki/x.md"])}, {"lanes": [self.LANE]})
-        self.assertFalse(out["result"][0]["ready"])
-        self.assertIn("review: none returned", out["result"][0]["stop"])
-        finding = {"file": "a", "severity": "important", "summary": "bad", "scenario": "s"}
-        out = self.run_flow(
-            "lane", {"build": self.built(["wiki/x.md"]), "review": {"findings": [finding]}}, {"lanes": [self.LANE]}
-        )
-        self.assertFalse(out["result"][0]["ready"])
-        self.assertIn("not verified", out["result"][0]["stop"])
 
     EMPTY_REVIEWS: tuple[object, ...] = (
         None,

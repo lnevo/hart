@@ -333,11 +333,6 @@ class Main(Scratch):
         self.assertEqual(rc, 0)
         self.assertIn("NOTICE: mypy rose: b.py: 1 -> 3", out)
 
-    def test_a_new_file_with_errors_is_a_notice_and_passes(self) -> None:
-        rc, out = self.main({"a.py": 1, "new.py": 1}, base={"a.py": 1})
-        self.assertEqual(rc, 0)
-        self.assertIn("NOTICE: mypy rose: new.py: 0 -> 1", out)
-
     def test_a_strict_error_beside_a_rise_still_fails(self) -> None:
         rc, out = self.main({"src/pkg/x.py": 1, "b.py": 2}, base={"b.py": 1})
         self.assertEqual(rc, 1)

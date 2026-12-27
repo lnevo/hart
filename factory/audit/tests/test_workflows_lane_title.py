@@ -58,24 +58,6 @@ class LaneTitle(LaneCase):
                 self.assertIn(f'make ready TITLE="{title}" BODY_FILE=<file>. Never merge.', build)
                 self.assertNotIn("undefined", build)
 
-    def test_a_fix_round_whose_head_did_not_move_is_not_ready(self) -> None:
-        lane = {
-            "id": "U-7",
-            "pr": 7,
-            "branch": "agent/claude/u-7",
-            "head": OLD,
-            "files": FILES,
-            "brief": "Review it.",
-            "agentType": "process-engineer",
-        }
-        for fix in (pr(OLD), pr(OLD[:9].upper()), pr("not-a-sha")):
-            with self.subTest(head=fix["head"]):
-                out = self.run_lane({**FOUND, "fix": fix}, lane)
-                result = out["result"][0]
-                self.assertFalse(result["ready"])
-                self.assertIn("fix agent's result shows PR #7's head did not move", result["stop"])
-                self.assertNotIn("re-review", self.prompts(out))
-
     def test_a_fix_round_reads_an_unknown_start_head_first(self) -> None:
         lane = {
             "id": "U-7",

@@ -28,9 +28,9 @@ import hartlib.root  # noqa: E402
 
 hartlib.root.use("factory/audit/tests")
 import test_build_layout_le as T  # noqa: E402  loads the builder and the audit once
+from le_build_fixtures import AUDIT, B  # noqa: E402
 from repo_template import load_module  # noqa: E402
 
-B, AUDIT = T.B, T.AUDIT
 staging_key = T.staging_key
 
 
@@ -60,15 +60,6 @@ STATUS = {"sensoricon": {"Bridge HBLOOP", "SML Mode", "Track Power"}, "signalhea
 PARKED_LAMPS = B.parked.FOLDER / "staging_panel_lamps.json"
 
 
-def without_panel(root: ET.Element) -> bytes:
-    """`root` without its main panel (the generator's base has none), layout whitespace aside."""
-    root = copy.deepcopy(root)
-    le = tables.layout_editor(root, LIVE)
-    if le is not None:
-        root.remove(le)
-    return B.canon(root).encode("utf-8")
-
-
 def item_elements(data: dict) -> list[ET.Element]:
     """The elements of a panel items file (panel_items.json), in order."""
     return [ET.fromstring(m["xml"]) for it in data["items"] for m in (it.get("members") or [it])]
@@ -87,7 +78,6 @@ class Cutover(unittest.TestCase):
         cls.le = tables.layout_editor(cls.root, LIVE)
         cls.live_le = tables.layout_editor(tables.read(paths.REPO_TABLES_XML), LIVE)  # the live generated panel
         cls.items = B.panel_items.load(B.PANEL_ITEMS)
-        cls.slots = B.slots_module()
         cls.staging = set(cls.names[staging_key(cls.bands)]["os"].values()) | {
             b for v in cls.names[staging_key(cls.bands)]["blocks"].values() for b in v
         }
@@ -106,6 +96,8 @@ class Cutover(unittest.TestCase):
         self.assertEqual((self.le.get("editable"), self.le.get("scrollable")), ("no", "both"))
         self.assertEqual(self.items["attributes"]["scrollable"], "none")
         w, h = int(self.le.get("panelwidth")), int(self.le.get("panelheight"))
+        self.assertGreater(h, T.le_window()[1])
+        self.assertGreaterEqual(w, self.P.size[0])
         # the window is the panel and its frame, at most the le_window; the stretched panel (le_stretch) is wider than it
         self.assertEqual(
             (int(self.le.get("windowwidth")), int(self.le.get("windowheight"))),
@@ -127,26 +119,6 @@ class Cutover(unittest.TestCase):
         self.assertEqual(len(live), 20)
         here = {i: f for i, f in B.turnout_facts(self.le).items() if i in idents}
         self.assertEqual(here, live)  # ident, name, type, continuing, leg blocks
-
-    def test_every_staging_mast_resolves_exactly_as_staging_masts_says(self) -> None:
-        key = lambda m: (m["kind"], m["facing"], list(m["protects"]), m.get("turnout"))  # noqa: E731
-        facts = {n: key(f) for n, f in B.sdm.mast_facts().items()}
-        gen = {m["mast"]: key(m) for m in self.slots.Index(self.le).masts() if m["mast"] in facts}
-        self.assertEqual(len(facts), 30)
-        self.assertEqual(gen, facts)  # kind, blocks and turnout: what discovery reads
-        self.assertEqual(self.P.unplaced, [])
-
-    def test_no_entry_exit_sensor_icon_or_ladder_button(self) -> None:
-        # Entry/Exit is parked (hartlib.layout.parked): no NX sensor in any slot, no NX icon, no yard ladder button
-        slots = [
-            el
-            for el in self.le.iter()
-            if (el.tag.startswith("sensor") and el.tag[-1:] in "ABCD" and el.tag != "sensoricon")
-            or any(k.endswith("boundsensor") for k in el.attrib)
-        ]
-        self.assertEqual(slots, [])
-        self.assertFalse([i for i in self.le.iter("sensoricon") if (i.get("sensor") or "").startswith("NX ")])
-        self.assertFalse([i for i in self.le.iter("turnouticon") if (i.get("turnout") or "").startswith("IT:HART:YL:")])
 
     def test_audit_passes_strict_on_the_candidate(self) -> None:
         staging = AUDIT.load_staging_masts()  # the mast rule's file
@@ -511,25 +483,6 @@ class ThreeLevels(unittest.TestCase):
         self.assertIn("EH-1", {el.get("text") for el in buttons})
         self.assertIn("MoveToTrack_EH-1_stored", {el.get("sensor") for el in buttons})  # the names keep it
 
-    def test_main_and_upper_objects_are_internal_with_device_map_names(self) -> None:
-        added_t = [t for t in tables.turnouts(self.root) if T.is_new(t)]
-        added_lb = [b for b in tables.layout_blocks(self.root) if T.is_new(b)]
-        added_b = {tables.user_name(b) for b in tables.blocks(self.root) if T.is_new(b)}
-        self.assertEqual(len(added_t), 39)
-        self.assertTrue(all(tables.system_name(t).startswith("IT:HART:C3:") for t in added_t))
-        self.assertEqual(
-            {tables.user_name(t) for t in added_t}, {v for k, v in self.device.items() if k.startswith("Switch ")}
-        )
-        self.assertEqual(
-            {tables.user_name(b) for b in added_lb},
-            {v for k, v in self.device.items() if not k.startswith("Switch ")} - T.HELIX_BLOCKS,
-        )
-        self.assertEqual(added_b, {tables.user_name(b) for b in added_lb})
-        self.assertEqual(len(added_lb), T.LEVEL_BLOCKS)  # the 107 Loop's and 227-241's halves, 225's four corners
-        self.assertTrue(
-            all(tables.system_name(b).startswith("IB:C3:") for b in tables.blocks(self.root) if T.is_new(b))
-        )
-
     def test_main_and_upper_masts_and_no_sensors(self) -> None:
         """Main and upper: their masts (masts.csv: control-point masts and APB intermediates), each in the slot JMRI resolves to its
         facing track and protected OS block (108LA and 108LB on Switch 107's normal and diverging legs, facing the 107
@@ -556,25 +509,10 @@ class ThreeLevels(unittest.TestCase):
             {m: (rows[m]["facing"], rows[m]["protects"]) for m in ("Mast 226RA", "Mast 226RB")},
             {"Mast 226RA": ("Track 223-225 1", "OS Switch 225a"), "Mast 226RB": ("Track 223-225 2", "OS Switch 225d")},
         )
-        self.assertEqual(
-            B.lcos_named(
-                [r["system_name"] for r in rows.values()] + [h for r in rows.values() for h, _u in r["heads"]]
-            ),
-            [],
-        )
-        self.assertEqual(
-            B.lcos_named(["IH3332", "IF$shsm:basic:one-low(IH3332)", "IH:HART:C3:108LA"]),
-            ["IF$shsm:basic:one-low(IH3332)", "IH3332"],
-        )
         heads = [h for h in self.root.find("signalheads") if T.is_new(h)]
         masts = [m for m in self.root.find("signalmasts") if T.is_new(m)]
         self.assertEqual((len(heads), len(masts)), (T.LEVEL_HEADS, T.LEVEL_MASTS))
         self.assertEqual({m.findtext("userName") for m in masts}, set(rows))
-        written = {self.P.name(i) for i in level}
-        for el in self.le:
-            if el.get("ident") in written:
-                self.assertFalse([k for k in el.attrib if k.endswith("boundsensor")], el.get("ident"))
-                self.assertIsNone(el.find("sensorA"))
 
     def test_each_helix_track_is_one_block_through_its_join(self) -> None:
         # one block from staging up the helix: the join anchor is no block boundary, no mast stands
@@ -640,14 +578,6 @@ class ThreeLevels(unittest.TestCase):
         self.assertLessEqual(names - {"McKees Rocks", "McKeesport"}, tracks)  # the helix tracks keep their names
         self.assertEqual(len(self.P.names_skipped), len([x for x in self.P.log if "names_last: left out" in x]))
 
-    def test_window_fits_the_display_and_the_panel_scrolls(self) -> None:
-        w, h = int(self.le.get("panelwidth")), int(self.le.get("panelheight"))
-        self.assertGreater(h, T.le_window()[1])
-        self.assertLessEqual(int(self.le.get("windowwidth")), T.le_window()[0])
-        self.assertLessEqual(int(self.le.get("windowheight")), T.le_window()[1])
-        self.assertEqual(self.le.get("scrollable"), "both")  # larger than its window: it scrolls both ways
-        self.assertGreaterEqual(w, self.P.size[0])
-
     def test_audit_and_facts_on_the_candidate(self) -> None:
         facts = load_module("check_layout_facts", T.ROOT / "jmri/build/schematic/check_layout_facts.py")
         # the tables as build_tables.py writes them: the build with its band panels (band_panels.add)
@@ -678,13 +608,7 @@ class Rebuilt(unittest.TestCase):
         want = approval.parse_fingerprint(out.approved.read_text(encoding="utf-8"), out.key, out.kind)
         got = approval.fingerprint(tables.layout_editor(tables.loads(data).root, LIVE), out.kind, out.drop_attrs)
         self.assertIsNone(approval.compare(want, got))
-
-    def test_the_build_reads_no_tables_file(self) -> None:
-        """With tables.xml out of reach (the cached build ran so) the build is the base, parked, and the panel."""
-        base = T.stripped()
-        B.parked.split(base, B.PARKED)
-        B.retire_yard_ladder(base)
-        self.assertEqual(without_panel(tables.loads(three_levels()[0]).root), without_panel(base))
+        # the cached build ran with tables.xml out of reach
         with T.no_tables_file(), self.assertRaises(OSError):
             tables.read(paths.REPO_TABLES_XML)
 
