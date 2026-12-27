@@ -8,6 +8,7 @@ import importlib.util
 import io
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -22,8 +23,9 @@ sys.path[:0] = [
 import hartlib.root  # noqa: E402
 
 ROOT = hartlib.root.REPO_ROOT
-hartlib.root.use("factory/repo")
+hartlib.root.use("factory/repo", "factory")
 import job_record as jr  # noqa: E402
+import ship_locks  # noqa: E402
 
 _spec = importlib.util.spec_from_file_location("hart_ship_for_jobs", ROOT / "factory/ship.py")
 assert _spec and _spec.loader
@@ -506,10 +508,13 @@ class Condition(JobCase):
     def test_a_tree_the_sweep_moved_aside_is_no_live_worktree(self) -> None:
         main = self.repo()
         self.tree(main, "live", "agent/claude/topic")
-        gone, spot = self.tree(main, "gone", "agent/claude/held"), Path.home() / jr.ship_locks.HELD / "gone-1"
+        gone, spot = self.tree(main, "gone", "agent/claude/held"), Path.home() / ship_locks.HELD / "gone-1"
         spot.mkdir(parents=True)
         git(main, "worktree", "move", str(gone), str(spot / "tree"))
+        shutil.rmtree(self.tree(main, "deleted", "agent/claude/deleted"))
         self.assertEqual(jr.worktrees(main), {"main", "live", "agent/claude/topic"})
+        with mock.patch.object(jr, "git", return_value=""):
+            self.assertEqual(jr.worktrees(main), set())
 
     def test_a_cloud_job_is_lost_by_age_and_never_once_it_has_a_pr(self) -> None:
         jr.start("", LANE, who={"agent": "cloud"})

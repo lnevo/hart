@@ -377,9 +377,18 @@ def memory_folder(project: str) -> Path:
     -Users-x-hart). MEMORY_ENV, when set, names the folder instead."""
     if os.environ.get(MEMORY_ENV):
         return Path(os.environ[MEMORY_ENV])
-    git = load("hart_hook_git_for_sweep", Path(__file__).with_name("hook_git.py")).git
-    common = git(project, "rev-parse", "--path-format=absolute", "--git-common-dir", timeout=5)
-    main = Path(common).parent if common else Path(project).resolve()  # the main checkout, also from inside a worktree
+    main = Path(project).resolve()
+    try:
+        common = subprocess.run(
+            ["git", "-C", project, "rev-parse", "--path-format=absolute", "--git-common-dir"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+        if common.returncode == 0 and common.stdout.strip():
+            main = Path(common.stdout.strip()).parent  # the main checkout, also from inside a worktree
+    except (OSError, subprocess.SubprocessError):
+        pass
     return Path.home() / ".claude" / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(main)) / "memory"
 
 

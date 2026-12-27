@@ -365,8 +365,8 @@ class TidyCase(TidyBase):
     def test_a_git_file_that_is_not_utf8_keeps_its_tree_and_the_sweep_goes_on(self) -> None:
         self.old(self.tree)
         (self.tree / ".git").write_bytes(b"gitdir: /\xff\n")
-        other = self.tree.with_name("other")
-        git(self.main, "worktree", "add", "-q", "-b", "agent/claude/other", str(other), "origin/main")
+        other = self.tree.with_name("zz-after-topic")
+        git(self.main, "worktree", "add", "-q", "-b", "agent/claude/zz", str(other), "origin/main")
         self.old(other)
         TIDY.sweep(self.main)
         self.assertEqual((self.tree.exists(), other.exists()), (True, False))
