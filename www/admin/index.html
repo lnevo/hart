@@ -123,7 +123,9 @@ header>div:last-child .cap{color:var(--rust)}
 /* a gap and a rule set Up next apart from Sessions */
 .running .rblk{margin-bottom:.4em}.running .rblk+.rblk{margin-top:.9em;padding-top:.5em;border-top:2px solid var(--line)}.running h3.blk{font:700 .72rem system-ui;letter-spacing:.06em;text-transform:uppercase;opacity:.7;margin:.3em 0 .1em}
 .running .row>.ttl{min-width:0;flex:1 1 auto;overflow:hidden;text-overflow:ellipsis}.running .row>.mark{flex:none;max-width:60%;overflow:hidden;text-overflow:ellipsis;font-weight:600;font-size:.9em}
-.running .more{display:block;font-size:.8rem;text-align:right}.running #running-rows{height:21rem;overflow:hidden}
+/* Up next's mark is read whole: when it and the title do not fit on one line, the mark wraps under the title */
+.running .rblk+.rblk .row{flex-wrap:wrap}.running .rblk+.rblk .row>.mark{max-width:100%;margin-left:auto;white-space:normal}
+.running .more{display:block;font-size:.8rem;text-align:right}.running #running-rows{min-height:21rem}
 .desk .grade .row{padding:.34rem 0}
 .grade .row b{border:3px double var(--ok);border-radius:50%;width:54px;min-width:54px;max-width:54px;aspect-ratio:1;box-sizing:border-box;display:grid;place-items:center;flex:none;overflow:hidden;text-align:center;line-height:1;font-family:Georgia}
 /* a fallback message in the badge is small text, so the oval keeps its shape */
@@ -403,6 +405,7 @@ html.board-pop #duty-board .led-title{font-size:1.2em}
   #duty-board .led-cols{display:none}
   #duty-board .led-layer{grid-template-columns:minmax(0,1fr) auto;gap:.45rem;padding:.34rem .5rem .34rem calc(.5rem + 4px);font-size:.73rem;letter-spacing:.025em}
   #duty-board .led-c-go{display:none}
+  #duty-board .led-c-item{white-space:normal} /* a long project title wraps, so who is on the lane stays readable */
 }
 @media(prefers-reduced-motion:reduce){
   #duty-board.is-alert .led-beacon{animation:none!important}
@@ -1185,7 +1188,7 @@ window.HARTHqFrame.clock();
 <script src="/status/work/gantt.js"></script>
 <div class="flex tools"><h2>Department directory</h2></div>
 <div class="grid wings"><details class=wing open><summary><svg width=55 height=50 viewBox="0 0 60 50" fill=none stroke="#efc577" stroke-width="1.6"><path d="M5 45V5H55V45ZM12 45V12H48V45M30 12V45M16 16H26V31H16ZM34 16H44V31H34ZM22 36H26M34 36H38M1 48H59"/></svg><span>General Office<small>Superintendent · Comptroller · Transportation</small></span></summary><div class="grid pair"><section class=box><div class=cap><a href="/admin/super/#projects">Superintendent</a></div><h2><a href="/admin/super/#projects">Work &amp; operations</a></h2><a class=row href="/admin/super/#projects">Dashboard <span>↗</span></a><a class=row href="/admin/super/#projects">Projects <span>↗</span></a><p class=cap><a href="/admin/ops/#remote">Transportation →</a></p><a class=row href="https://www.hartrailroad.com/sessions/admin/">Sessions <span>↗</span></a><a class=row href="/admin/ops/#remote">VPN invites <span>↗</span></a></section>
-<section class=box><div class=cap id="pools">Comptroller</div><h2><a href="/admin/orgchart.html#finance">Spend &amp; pools</a></h2><div class=row><span id="pl-claude-l">Claude · weekly pool</span><b id="pl-claude">not recorded</b></div><div class=meter><i id="pl-claude-m" style="width:0"></i></div><div class=row><span id="pl-grok-l">Grok · Jan 15</span><b id="pl-grok">not recorded</b></div><div class=meter><i id="pl-grok-m" style="width:0"></i></div><div class=row><span id="pl-codex-l">Codex · Dec 22</span><b id="pl-codex">not recorded</b></div><div class=meter><i id="pl-codex-m" style="width:0"></i></div><div class=row><span id="pl-api-l">API spend</span><b id="pl-api">not recorded</b></div></section><section class=box><div class=cap>Trainmaster</div><h2><a href="/admin/ops/#remote">Ready to run?</a></h2><div class=row><span>Next session</span><b>Seed · Dec 19</b></div><div class=row><span>Crew replies</span><b>Seed · 4 of 6</b></div><div class=row><span>Operating flag</span><b id="tm-flag">not recorded</b></div><div class=row><span>Unsaved on Pi</span><b>not recorded</b></div></section><section class=box><div class=cap>Dispatcher</div><h2><a href="/admin/signals/#alerts">Backup ages</a></h2><div class=row><span>Pi tables, last changed Store</span><b id="ba-pi">not recorded</b></div><div class=row><span>Roster</span><b id="ba-roster">not recorded</b></div><div class=row><span>Operations</span><b id="ba-ops">not recorded</b></div><div class=row><span>STS</span><b><a id="ba-sts" href="/admin/signals/#alerts">not recorded</a></b></div></section></div></details><details class=wing open><summary><svg width=55 height=50 viewBox="0 0 60 50" fill=none stroke="#efc577" stroke-width="1.6"><path d="M4 40V14Q30 -5 56 14V40ZM12 40V18Q30 4 48 18V40M16 48L26 27H34L44 48M23 34H37M13 44H47M19 39H41M12 22H48M30 11V22"/></svg><span>Roundhouse<small>Mechanical · Signals · Rules & operating practices</small></span></summary><div class="grid pair"><section class=box><div class=cap id="locos">Mechanical</div><h2><a href="/admin/orgchart.html#me">Locomotive health</a></h2><div class=row><span>Speed matched</span><b>not recorded</b></div><div class=row><span>Not matched</span><b>not recorded</b></div><div class=row><span>Latest run</span><b>not recorded</b></div></section><section class=box><div class=cap><a href="/admin/signals/">Signals &amp; communications</a></div><h2><a href="/admin/signals/">Network &amp; access</a></h2><a class=row href="/admin/signals/">Signals · Network <span>→</span></a><a class=row href="https://auth.hartrailroad.com/">Pocket ID <span>↗</span></a><p class=cap><a href="/admin/rules/#enforcement">Rules examiner</a></p><a href="/admin/rules/">Browse the rule book →</a><div><small id="idx-rules">Rules without an enforcer · not recorded</small><a href="/admin/rules/#enforcement">Check enforcement coverage →</a></div></section>
+<section class=box><div class=cap id="pools">Comptroller</div><h2><a href="/admin/orgchart.html#finance">Spend &amp; pools</a></h2><div class=row><span id="pl-claude-l">Claude · weekly pool</span><b id="pl-claude">not recorded</b></div><div class=meter><i id="pl-claude-m" style="width:0"></i></div><div class=row><span id="pl-grok-l">Grok · Jan 15</span><b id="pl-grok">not recorded</b></div><div class=meter><i id="pl-grok-m" style="width:0"></i></div><div class=row><span id="pl-codex-l">Codex · Dec 22</span><b id="pl-codex">not recorded</b></div><div class=meter><i id="pl-codex-m" style="width:0"></i></div><div class=row><span id="pl-api-l">API spend</span><b id="pl-api">not recorded</b></div><div id="pl-state"></div></section><section class=box><div class=cap>Trainmaster</div><h2><a href="/admin/ops/#remote">Ready to run?</a></h2><div class=row><span>Next session</span><b>Seed · Dec 19</b></div><div class=row><span>Crew replies</span><b>Seed · 4 of 6</b></div><div class=row><span>Operating flag</span><b id="tm-flag">not recorded</b></div><div class=row><span>Unsaved on Pi</span><b>not recorded</b></div></section><section class=box><div class=cap>Dispatcher</div><h2><a href="/admin/signals/#alerts">Backup ages</a></h2><div class=row><span>Pi tables, last changed Store</span><b id="ba-pi">not recorded</b></div><div class=row><span>Roster</span><b id="ba-roster">not recorded</b></div><div class=row><span>Operations</span><b id="ba-ops">not recorded</b></div><div class=row><span>STS</span><b><a id="ba-sts" href="/admin/signals/#alerts">not recorded</a></b></div></section></div></details><details class=wing open><summary><svg width=55 height=50 viewBox="0 0 60 50" fill=none stroke="#efc577" stroke-width="1.6"><path d="M4 40V14Q30 -5 56 14V40ZM12 40V18Q30 4 48 18V40M16 48L26 27H34L44 48M23 34H37M13 44H47M19 39H41M12 22H48M30 11V22"/></svg><span>Roundhouse<small>Mechanical · Signals · Rules & operating practices</small></span></summary><div class="grid pair"><section class=box><div class=cap id="locos">Mechanical</div><h2><a href="/admin/orgchart.html#me">Locomotive health</a></h2><div class=row><span>Speed matched</span><b>not recorded</b></div><div class=row><span>Not matched</span><b>not recorded</b></div><div class=row><span>Latest run</span><b>not recorded</b></div></section><section class=box><div class=cap><a href="/admin/signals/">Signals &amp; communications</a></div><h2><a href="/admin/signals/">Network &amp; access</a></h2><a class=row href="/admin/signals/">Signals · Network <span>→</span></a><a class=row href="https://auth.hartrailroad.com/">Pocket ID <span>↗</span></a><p class=cap><a href="/admin/rules/#enforcement">Rules examiner</a></p><a href="/admin/rules/">Browse the rule book →</a><div><small id="idx-rules">Rules without an enforcer · not recorded</small><a href="/admin/rules/#enforcement">Check enforcement coverage →</a></div></section>
 <section class=box><div class=cap>Engineering</div><h2><a href="/admin/eng/#builds">Build times</a></h2><div id="wall-rows"><p class=sub>not recorded</p></div><p class=sub id="wall-note"></p><a href="/admin/eng/#builds">Step timings ↗</a></section><section class=box><div class=cap>Department notes</div><p><a href="/admin/orgchart.html#dr">Drafting</a> and <a href="/admin/orgchart.html#pr">Public Relations</a> reviews go to the signature tray. Traffic reports through <a href="/admin/super/#card-data">Data</a>, and Corporate History through <a href="/admin/super/#card-ux">Website UX</a>.</p><small><a href="/admin/orgchart.html#so">Secretary’s office · Headquarters &amp; grades</a></small></section></div></details></div>
 <script src="/admin/admin-wire.js"></script>
 <script>
@@ -1205,22 +1208,6 @@ function hartAges(at, now) {
   }
   const d = Math.floor(mins / (60 * 24));
   return { short: d + "d", long: d === 1 ? "1 day ago" : d + " days ago" };
-}
-
-function hartLaneInstant(eta, nowMs) {
-  if (typeof eta !== "string") return null;
-  // work.json writes "YYYY-MM-DD HH:MM"; a bare "HH:MM" is that time today, or the next day when it is long past
-  if (/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/.test(eta)) {
-    const full = Date.parse(eta.replace(" ", "T"));
-    return Number.isNaN(full) ? null : full;
-  }
-  const m = /^(\d{1,2}):(\d{2})$/.exec(eta);
-  if (!m) return null;
-  const d = new Date(nowMs);
-  d.setHours(+m[1], +m[2], 0, 0);
-  let t = d.getTime();
-  if (t < nowMs - 12 * 3600 * 1000) t += 864e5;
-  return t;
 }
 
 function hartUpDown(value) {
@@ -1672,7 +1659,7 @@ function hartPaintLetters(got) {
   });
 }
 
-// Running today: two blocks of fixed row counts, so the box never grows. Sessions: the readings in work.sessions; Up next: work.up_next, ordered by the build.
+// Running today: two blocks of fixed row counts. Sessions: the readings in work.sessions; Up next: work.up_next, ordered by the build.
 const HART_SESSION_ROWS = 4, HART_NEXT_ROWS = 5, HART_WARN_PCT = 70;
 
 function hartShortModel(name) {
@@ -1697,14 +1684,15 @@ function hartLine(parts, href, late) {
   return row;
 }
 
-function hartUpNextRows(list, now) {
+function hartUpNextRows(list, now, projects) {
   return (Array.isArray(list) ? list : []).filter(r => r && typeof r === "object").map(r => {
     const t = hartLaneInstant(r.eta_at || r.eta, now);
     const late = t != null && t < now;
-    const eta = r.eta ? String(r.eta) : "no ETA";
+    const start = hartStartText(r, now);
+    const at = r.eta && t != null ? hartEtaLabel(t, now) : r.eta ? String(r.eta) : start || "no ETA";
     return {
       title: (r.lane ? r.lane + " · " : "") + String(r.title || r.lane || ""),
-      mark: eta + " · " + String(r.state || ""),
+      mark: [at, hartRowState(projects, r)].filter(Boolean).join(" · "),
       late,
       href: typeof r.url === "string" && r.url ? r.url : "/admin/super/#projects",
     };
@@ -1714,7 +1702,7 @@ function hartUpNextRows(list, now) {
 function hartPaintRunning(work, now) {
   const rows = document.getElementById("running-rows");
   const sess = hartSessionRows(work.sessions, now);
-  const next = hartUpNextRows(work.up_next, now);
+  const next = hartUpNextRows(work.up_next, now, work.projects);
   const head = text => hartEl("h3", text, { class: "blk" });
   const more = (n, href) => (n > 0 ? [hartEl("a", "+" + n + " more", { class: "more", href })] : []);
   const sBox = hartEl("div", null, { class: "rblk" });
@@ -1910,12 +1898,16 @@ function hartSpanLabel(prefix, ms) {
 function hartDueLabel(eta, instant, now) {
   const mins = Math.round((instant - now) / 60000);
   if (mins <= 60) return "IN " + Math.max(1, mins) + " MIN";
-  const when = new Date(instant);
-  return "DUE " + String(when.getHours()).padStart(2, "0") + ":" + String(when.getMinutes()).padStart(2, "0");
+  return "DUE " + hartEtaLabel(instant, now).toUpperCase();
 }
 
 function hartBoardItem(text) {
   return String(text || "").replace(/\s+/g, " ").trim().toUpperCase();
+}
+
+// A lane id does not break at its hyphen on a narrow board.
+function hartBoardId(id) {
+  return hartBoardItem(id).replace(/-/g, "\u2011");
 }
 
 function hartBoardRows(work, summary, net, now) {
@@ -1934,6 +1926,8 @@ function hartBoardRows(work, summary, net, now) {
         const instant = Number.isNaN(etaAt) ? hartLaneInstant(lane.eta, now) : etaAt;
         const laneKey = lane.id != null && String(lane.id) !== "" ? String(lane.id) : "lane" + index;
         const key = String(project.id || item) + "-" + laneKey;
+        // who is on what, when the data says: "PROJECT · LANE · WHO"
+        const who = hartWho(lane) ? " · " + hartBoardId(lane.id) + " · " + hartBoardItem(hartWho(lane)) : "";
         if (instant == null) {
           // no ETA: a lane that is under way still shows, with the time it started
           const began = typeof lane.started === "string" ? Date.parse(lane.started) : NaN;
@@ -1945,10 +1939,10 @@ function hartBoardRows(work, summary, net, now) {
             pastAt: began,
             priority: 5,
             severity: "info",
-            item: item + (lane.id != null && String(lane.id) !== "" && project.lanes.length > 1 ? " · " + hartBoardItem(lane.id) : ""),
+            item: item + (who || (lane.id != null && String(lane.id) !== "" && project.lanes.length > 1 ? " · " + hartBoardId(lane.id) : "")),
             dept: "SUPERINTEND",
             project: String(project.id || ""),
-            value: "STARTED " + hartClock(lane.started),
+            value: "STARTED " + hartEtaLabel(began, now).toUpperCase(),
             href: "/admin/super/#projects"
           });
           return;
@@ -1962,10 +1956,10 @@ function hartBoardRows(work, summary, net, now) {
             at: instant,
             priority: 2,
             severity: "warn",
-            item: item,
+            item: item + who,
             dept: "SUPERINTEND",
             project: String(project.id || ""),
-            value: hartSpanLabel("LATE", now - instant),
+            value: hartLateText(instant, now).toUpperCase(),
             href: "/admin/super/#projects"
           });
           return;
@@ -1978,7 +1972,7 @@ function hartBoardRows(work, summary, net, now) {
           at: instant,
           priority: 3,
           severity: "active",
-          item: item,
+          item: item + who,
           dept: "SUPERINTEND",
           project: String(project.id || ""),
           value: value,
@@ -2110,7 +2104,8 @@ function hqAge(seconds) {
   if (d >= 2) return d + " days";
   const h = Math.floor(seconds / 3600);
   if (h >= 2) return h + " hours";
-  return Math.max(1, Math.round(seconds / 60)) + " minutes";
+  const m = Math.max(1, Math.round(seconds / 60));
+  return m + (m === 1 ? " minute" : " minutes");
 }
 async function hqLoad(file) {
   try {
@@ -2131,6 +2126,17 @@ function hqPoolRow(hq, key, id) {
   const bar = document.getElementById(id + "-m");
   if (bar) bar.style.width = p ? Math.max(0, Math.min(100, p.pct)) + "%" : "0";
 }
+// Each pool's state and why, from headquarters.json `pools`; data without them adds no row.
+function hqPaintPools(hq) {
+  const box = document.getElementById("pl-state"), d = hqHeadquarters(hq);
+  if (!box) return;
+  box.replaceChildren(...(d && Array.isArray(d.pools) ? d.pools : []).filter(p => p && hartText(p.name) && hartText(p.state)).map(p => {
+    const row = hartEl("div", null, { class: "row" });
+    const age = typeof p.age_min === "number" ? "read " + hqAge(p.age_min * 60) + " ago" : "";
+    row.append(hartEl("span", [p.name, hartText(p.why), age].filter(Boolean).join(" · ")), hartEl("b", p.state.replace(/ /g, "\u00a0"), { style: "flex:none" }));
+    return row;
+  }));
+}
 function hqPaintHome(hq) {
   hqPoolRow(hq, "claude", "pl-claude");
   hqPoolRow(hq, "grok", "pl-grok");
@@ -2141,6 +2147,7 @@ function hqPaintHome(hq) {
   hqSet("pl-api", !api ? HQ_NR : api.left !== null ? "$" + api.left.toFixed(2) + " left of $" + api.cap : "$" + Math.round(api.spent * 100) / 100 + " of $" + api.cap);
   const apiVal = document.getElementById("pl-api");
   if (apiVal) apiVal.title = api && api.left !== null ? "Read " + api.read + ". Sessions open at the reading are not counted." : "";
+  hqPaintPools(hq);
   hqSet("tm-flag", hqFlag(hq));
   const d = hqHeadquarters(hq), piNone = d && d.backup_ages && d.backup_ages.pi_tables && d.backup_ages.pi_tables.none === true;
   [["pi_tables", "ba-pi"], ["roster", "ba-roster"], ["operations", "ba-ops"], ["sts", "ba-sts"]].forEach(([key, id]) => {

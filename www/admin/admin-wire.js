@@ -49,6 +49,73 @@ function hartMergedToday(work) {
   return hartNword(lanes, "lane", "lanes") + ", " + hartNword(prs, "PR", "PRs") + " merged today";
 }
 
+// A JSON value shown as text is shown only when it is text.
+function hartText(value) {
+  return typeof value === "string" ? value : "";
+}
+
+// The /admin/ pages' one reader of a lane's state: work.json's `state`, else the `status` older data has.
+function hartState(lane) {
+  if (!lane || typeof lane !== "object") return "";
+  if (hartText(lane.state)) return lane.state;
+  const status = hartText(lane.status);
+  return { remote: "running", review: "in review", ci: "in checks" }[status] || status;
+}
+
+function hartWho(lane) {
+  return hartText(lane && lane.who);
+}
+
+// work.json's block_days, 7 when it has none.
+function hartBlockDays(work) {
+  return hartNum(work, "block_days") || 7;
+}
+
+// An up_next row's state is its lane's, which says more than the row's own status word.
+function hartRowLane(projects, row) {
+  const project = (Array.isArray(projects) ? projects : []).find(p => p && p.id === row.project);
+  return ((project && project.lanes) || []).find(l => l && l.id === row.lane) || {};
+}
+
+function hartRowState(projects, row) {
+  return hartText(hartRowLane(projects, row).state) || hartText(row.state);
+}
+
+// And the one reader of an ETA. work.json writes a full time; a bare "HH:MM" is that time today, or the next day when it is long past.
+function hartLaneInstant(eta, nowMs) {
+  if (typeof eta !== "string") return null;
+  if (/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/.test(eta)) {
+    const full = Date.parse(eta.replace(" ", "T"));
+    return Number.isNaN(full) ? null : full;
+  }
+  const m = /^(\d{1,2}):(\d{2})$/.exec(eta);
+  if (!m) return null;
+  const d = new Date(nowMs);
+  d.setHours(+m[1], +m[2], 0, 0);
+  let t = d.getTime();
+  if (t < nowMs - 12 * 3600 * 1000) t += 864e5;
+  return t;
+}
+
+// "14:05", with the day when it is not today.
+function hartEtaLabel(t, nowMs) {
+  const d = new Date(t);
+  const clock = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+  if (d.toDateString() === new Date(nowMs).toDateString()) return clock;
+  return d.toLocaleDateString("en-GB", { day: "numeric", month: "short" }) + " " + clock;
+}
+
+function hartLateText(t, nowMs) {
+  return t == null || t >= nowMs ? "" : "late by " + Math.max(1, Math.round((nowMs - t) / 60000)) + " min";
+}
+
+// Up next: the expected start of a row, "" for data without one.
+function hartStartText(row, nowMs) {
+  const t = row && typeof row.start_at === "string" && row.start_at ? Date.parse(row.start_at) : NaN;
+  if (!Number.isNaN(t)) return (t > nowMs ? "starts " : "started ") + hartEtaLabel(t, nowMs);
+  return row && typeof row.start_text === "string" ? row.start_text : "";
+}
+
 function hartRunning(work) {
   if (!work || typeof work !== "object" || !Array.isArray(work.projects)) return null;
   return work.projects.filter(p => p && p.status === "running");
