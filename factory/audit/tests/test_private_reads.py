@@ -91,6 +91,24 @@ def jobs(path: str) -> set[str]:
 
 
 class PrivateReads(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        # why: private_reads parses the import tree of all five plan readers for every path asked; the repo files do not change during a run
+        real = changed_kind.import_closure
+        answers: dict[tuple[str, Path, tuple[str, ...]], set[str]] = {}
+
+        def import_closure(
+            script: str, root: Path = changed_kind.ROOT, roots: tuple[str, ...] = changed_kind.IMPORT_ROOTS
+        ) -> set[str]:
+            key = (script, root, roots)
+            if key not in answers:
+                answers[key] = real(script, root, roots)
+            return set(answers[key])
+
+        patch = unittest.mock.patch.object(changed_kind, "import_closure", import_closure)
+        patch.start()
+        cls.addClassCleanup(patch.stop)
+
     def test_each_path_group_feeds_its_plan_reading_jobs(self) -> None:
         for path, want in GROUPS.items():
             with self.subTest(path):
