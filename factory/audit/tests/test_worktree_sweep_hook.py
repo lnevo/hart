@@ -109,14 +109,6 @@ class SweepLines(unittest.TestCase):
             (lines,) = HOOK.sweep_lines(project, gone).details
             self.assertTrue(lines.endswith(f" in {os.path.realpath(project)}"))
 
-    def test_a_checkout_from_before_the_factory_move_still_finds_its_scripts(self) -> None:
-        # why: W5 moved the agent scripts from tools/agent to factory/agent; an older checkout still has them there
-        project = self.project('print("removed a")')
-        Path(project, "factory").rename(Path(project, "tools"))
-        Path(project, "tools/agent").mkdir()
-        Path(project, "tools/agent/lanes.py").write_text("", encoding="utf-8")
-        self.assertEqual(HOOK.agent_script(project, HOOK.LANES_SCRIPT), Path(project, "tools/agent/lanes.py"))
-
 
 class Report(unittest.TestCase):
     """The sweep lines become one summary line that names only the worktrees needing a look."""
@@ -216,7 +208,14 @@ class Memory(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {HOOK.MEMORY_ENV: ""}):
             real = Path(tmp).resolve()
             slug = str(real).replace("/", "-").replace(".", "-").replace("_", "-")
-            self.assertEqual(HOOK.memory_folder(tmp), Path.home() / ".claude" / "projects" / slug / "memory")
+            want = Path.home() / ".claude" / "projects" / slug / "memory"
+            self.assertEqual(HOOK.memory_folder(tmp), want)
+            for err in (subprocess.TimeoutExpired("git", 5), FileNotFoundError("git")):
+                with mock.patch.object(subprocess, "run", side_effect=err):
+                    self.assertEqual(HOOK.memory_folder(tmp), want)
+            subprocess.run(["git", "init", "-q", tmp], check=True)
+            Path(tmp, "inside").mkdir()
+            self.assertEqual(HOOK.memory_folder(f"{tmp}/inside"), want)
 
 
 class MainCheckoutLine(unittest.TestCase):

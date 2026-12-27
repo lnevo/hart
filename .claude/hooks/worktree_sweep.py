@@ -48,13 +48,6 @@ LOG = ".claude/logs/worktree-sweep.log"  # the last sweep's full lines (gitignor
 MAIN_CHECKOUT = "The main checkout is read-only: start work with make wt TOPIC=<topic>"
 
 
-def agent_script(project: str, rel: str) -> Path:
-    # why: W5 of ADR-044 moved tools/agent to factory/agent; a checkout from before the move holds the old place
-    new = Path(project) / rel
-    old = Path(project) / rel.replace("factory/agent/", "tools/agent/", 1)
-    return old if not new.exists() and old.exists() else new
-
-
 def main() -> int:
     try:
         data = json.load(sys.stdin)
@@ -122,7 +115,7 @@ def load(name: str, path: Path) -> ModuleType:
 def inbox_lines(project: str) -> list[str]:
     # why: factory-features L3: what waits on the owner
     try:
-        return load("hart_owed", agent_script(project, OWED_SCRIPT)).bulletin_lines()
+        return load("hart_owed", Path(project, OWED_SCRIPT)).bulletin_lines()
     except (
         ImportError,
         OSError,
@@ -137,7 +130,7 @@ def inbox_lines(project: str) -> list[str]:
 
 def mirror_lines(project: str, cwd: str) -> list[str]:
     # why: harness worktrees (isolation: "worktree") are made without make wt, so the first Bash call links media/
-    script = agent_script(project, MIRROR_SCRIPT)
+    script = Path(project, MIRROR_SCRIPT)
     try:
         if not script.is_file():
             return []
@@ -148,7 +141,7 @@ def mirror_lines(project: str, cwd: str) -> list[str]:
 
 def session_line(project: str, data: dict) -> list[str]:
     # why: after a /clear the model knows its name only from this line (factory/agent/session_line.py)
-    script = agent_script(project, SESSION_SCRIPT)
+    script = Path(project, SESSION_SCRIPT)
     if not script.exists():
         return []
     try:
@@ -229,7 +222,7 @@ def orient_lines(proc: subprocess.Popen | str, started: float) -> list[str]:
 
 
 def start_inflight(project: str) -> list[str]:
-    script = agent_script(project, INFLIGHT_SCRIPT)
+    script = Path(project, INFLIGHT_SCRIPT)
     if not script.exists():
         return []
     try:
@@ -249,7 +242,7 @@ def start_inflight(project: str) -> list[str]:
 def start_lanes(
     project: str, script_path: str = LANES_SCRIPT, args: tuple[str, ...] = ("status", "--short"), name: str = "Lanes"
 ) -> tuple[subprocess.Popen | str, float] | None:
-    script = agent_script(project, script_path)
+    script = Path(project, script_path)
     if not script.exists():
         return None
     try:
@@ -309,7 +302,7 @@ class Lines(NamedTuple):
 def sweep_lines(project: str, cwd: str) -> Lines:
     """Run the sweep, keeping `cwd` and `project`: its SWEEP_WORDS lines, and one problem line when it
     failed or ran past TIMEOUT; nothing when the checkout predates it."""
-    script = agent_script(project, WORKTREES_SCRIPT)
+    script = Path(project, WORKTREES_SCRIPT)
     if not script.exists():
         return Lines([], [])
     try:
@@ -384,18 +377,9 @@ def memory_folder(project: str) -> Path:
     -Users-x-hart). MEMORY_ENV, when set, names the folder instead."""
     if os.environ.get(MEMORY_ENV):
         return Path(os.environ[MEMORY_ENV])
-    main = Path(project).resolve()
-    try:
-        common = subprocess.run(
-            ["git", "-C", project, "rev-parse", "--path-format=absolute", "--git-common-dir"],
-            capture_output=True,
-            text=True,
-            timeout=5,
-        )
-        if common.returncode == 0 and common.stdout.strip():
-            main = Path(common.stdout.strip()).parent  # the main checkout, also from inside a worktree
-    except (OSError, subprocess.SubprocessError):
-        pass
+    git = load("hart_hook_git_for_sweep", Path(__file__).with_name("hook_git.py")).git
+    common = git(project, "rev-parse", "--path-format=absolute", "--git-common-dir", timeout=5)
+    main = Path(common).parent if common else Path(project).resolve()  # the main checkout, also from inside a worktree
     return Path.home() / ".claude" / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(main)) / "memory"
 
 
