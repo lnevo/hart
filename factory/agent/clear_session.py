@@ -85,6 +85,10 @@ class Refused(Exception):
     pass
 
 
+class PeerClears(Refused):
+    pass
+
+
 Run = Callable[..., "subprocess.CompletedProcess[str]"]
 
 
@@ -411,15 +415,20 @@ def check_target(name: str, w: World) -> tuple[tab_title.Record, str, dict[str, 
 @contextlib.contextmanager
 def lock(pid: int, env: Mapping[str, str]):  # type: ignore[no-untyped-def]
     path = clear_dir(env) / f"{pid}.lock"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd = os.open(path, os.O_CREAT | os.O_RDWR, 0o600)
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        fd = os.open(path, os.O_CREAT | os.O_RDWR, 0o600)
+    except OSError as err:
+        raise Refused(f"the lock {path} could not be taken ({err})") from err
     try:
         try:
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            os.ftruncate(fd, 0)
+            os.write(fd, str(os.getpid()).encode())
         except BlockingIOError as err:
-            raise Refused(f"another clear-session runs for process {pid} ({path})") from err
+            raise PeerClears(f"another clear-session runs for process {pid} ({path})") from err
         except OSError as err:
-            raise Refused(f"the lock {path} could not be taken") from err
+            raise Refused(f"the lock {path} could not be taken ({err})") from err
         yield
     finally:
         os.close(fd)

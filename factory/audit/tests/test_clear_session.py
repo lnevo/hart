@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import contextlib
 import errno
 import fcntl
 import importlib.util
@@ -493,21 +494,29 @@ class Clear(Base):
             "    time.sleep(60)\n"
         )
         with subprocess.Popen([sys.executable, "-c", code, *sys.path], stdout=subprocess.PIPE, text=True) as run:
-            self.addCleanup(run.kill)
-            assert run.stdout is not None
-            child = int(run.stdout.readline())
-            self.addCleanup(os.kill, child, signal.SIGKILL)
-            self.assertFalse(self.try_lock())
-            run.kill()
-            run.wait()
-        os.kill(child, 0)
+            try:
+                assert run.stdout is not None
+                child = int(run.stdout.readline())
+                self.addCleanup(self.end, child)
+                self.assertFalse(self.try_lock())
+            finally:
+                run.kill()
         self.assertTrue(self.try_lock())
+
+    def end(self, pid: int) -> None:
+        with contextlib.suppress(ProcessLookupError):
+            os.kill(pid, signal.SIGKILL)
 
     def test_a_lock_the_system_cannot_give_refused(self) -> None:
         self.make_ready()
         with mock.patch.object(fcntl, "flock", side_effect=OSError(errno.ENOLCK, "no locks")):
             self.assertIn("could not be taken", self.refused(clear_session.clear, "hart-7a", False, self.world))
         self.assertEqual(self.fake.typed, [])
+
+    def test_the_lock_file_names_its_holder(self) -> None:
+        path = self.dead_lock("99999999999")
+        with clear_session.lock(PID, os.environ):
+            self.assertEqual(path.read_text(encoding="utf-8"), str(os.getpid()))
 
     def lookups(self, *hits: list[tab_title.Record]) -> Any:
         return mock.patch.object(tab_title, "live_records", side_effect=hits)
