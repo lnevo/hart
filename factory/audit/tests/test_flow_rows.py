@@ -18,11 +18,11 @@ sys.path[:0] = [
 ][:1] or sys.exit(f"no tools/hartlib/src above {__file__}")
 import hartlib.root  # noqa: E402
 
-hartlib.root.use("factory/agent", "factory/pipeline")
+hartlib.root.use("factory/agent", "factory/pipeline", "tools/hosts/deploy")
+import deploy_lock  # noqa: E402
 import events  # noqa: E402
 import flow_rows as F  # noqa: E402
 import golden_warm as W  # noqa: E402
-import holds  # noqa: E402
 import lanes  # noqa: E402
 import run_progress as P  # noqa: E402
 
@@ -47,8 +47,8 @@ class Case(unittest.TestCase):
         env = {
             P.LOG_ENV: str(self.log),
             "HART_EVENTS_DIR": str(self.tmp / "events"),
-            holds.HOLDS_ENV: str(self.tmp / "holds"),
-            holds.SESSIONS_ENV: str(self.tmp / "sessions"),
+            deploy_lock.HOLDS_ENV: str(self.tmp / "holds"),
+            deploy_lock.SESSIONS_ENV: str(self.tmp / "sessions"),
         }
         patch = mock.patch.dict(os.environ, env)
         patch.start()
@@ -110,7 +110,7 @@ class Deploy(Case):
 
     def test_taking_the_lock_writes_a_start_row_and_the_deploy_event_the_end_row(self) -> None:
         pid = self.live_pid()
-        self.assertEqual(holds.deploy_take(pid, "site deploy", "/x", 0), 0)
+        self.assertEqual(deploy_lock.deploy_take(pid, "site deploy", "/x", 0), 0)
         start = self.rows("deploy")[-1]
         self.assertEqual((start[2], self.words(start)["what"]), ("start", "site"))
         events.main(["deploy", "website deploy exit 0", "host=website", "exit=0", "commit=abcdef1234567890"])
@@ -136,9 +136,9 @@ class Deploy(Case):
         self.assertEqual((end[3], self.words(end)["start"], self.words(end)["what"]), ("0", "none", "none"))
 
     def test_a_refused_lock_writes_no_row(self) -> None:
-        self.assertEqual(holds.deploy_take(self.live_pid(), "site deploy", "/x", 0), 0)
+        self.assertEqual(deploy_lock.deploy_take(self.live_pid(), "site deploy", "/x", 0), 0)
         with mock.patch("sys.stderr", io.StringIO()):
-            self.assertEqual(holds.deploy_take(self.live_pid(), "layout deploy", "/y", 0), holds.HELD)
+            self.assertEqual(deploy_lock.deploy_take(self.live_pid(), "layout deploy", "/y", 0), deploy_lock.HELD)
         self.assertEqual([self.words(r)["what"] for r in self.rows("deploy")], ["site"])
 
     def test_a_unit_run_with_events_off_writes_none(self) -> None:
