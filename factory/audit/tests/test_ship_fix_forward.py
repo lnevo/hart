@@ -108,6 +108,19 @@ class FixForwardCase(unittest.TestCase):
         self.arming = (0, "")
         self.assertEqual((self.land(6), self.used()), ("armed", {"8": 4, "9": 6}))
 
+    def test_freeing_a_run_keeps_a_use_written_in_between(self) -> None:
+        # why: a make land from before the lock writes without it
+        for between, left in (({"8": 4, "9": 5}, {"8": 4}), ({"9": 4}, {"9": 4})):
+
+            def arm(*_: object, uses: dict = between, **__: object) -> None:
+                MERGE.write_uses(uses)
+                raise SHIP.ShipError("gh pr merge failed")
+
+            with self.subTest(between=between), unittest.mock.patch.object(MERGE, "arm", arm):
+                self.uses.unlink(missing_ok=True)
+                self.assertIn("gh pr merge failed", self.land(5))
+                self.assertEqual(self.used(), left)
+
     def test_a_head_that_cannot_be_written_down_frees_the_run(self) -> None:
         (self.dir / "5.armed").mkdir(parents=True)
         self.assertIn("its head could not be written down", self.land(5))

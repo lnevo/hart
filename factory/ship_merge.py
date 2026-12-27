@@ -166,12 +166,14 @@ def fix_lock() -> TextIO:
     return lock
 
 
-def free_fix(repo: Path, run_id: int, number: int, before: dict) -> None:
+def free_fix(repo: Path, run_id: int, number: int) -> None:
     try:
         pr = pr_data(repo, number, timeout=FIX_WAIT)
         if pr["state"] != "OPEN" or pr["autoMergeRequest"] is not None:
             raise ShipError(f"PR #{number} is merged, closed or armed")
-        write_uses(before)
+        # why: read again, since a make land from before the lock may have written its own use in between
+        if (uses := fix_uses()).get(str(run_id)) == number:
+            write_uses({run: pr for run, pr in uses.items() if run != str(run_id)})
     except (ShipError, KeyError, TypeError) as exc:
         say(f"run {run_id} stays used by #{number}: {exc}")
 
@@ -198,7 +200,7 @@ def arm_fix(repo: Path, number: int, sha: str, run_id: int) -> None:
             if code == GH_TIMED_OUT:
                 say(f"run {run_id} stays used by #{number}: GitHub may have armed it")
             elif str(run_id) not in before:
-                free_fix(repo, run_id, number, before)
+                free_fix(repo, run_id, number)
             raise
 
 
