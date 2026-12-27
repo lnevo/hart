@@ -1,16 +1,22 @@
 from __future__ import annotations
 
+import contextlib
+import io
+import json
 import os
 import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 
-from guards_case import ROOT, mock_env, run
+from guards_case import GIT_ONLY_PATH, ROOT, load, mock_env, run
 
 MAIN_GUARD = ROOT / ".claude/hooks/main_guard.py"
 sys.path.insert(0, str(ROOT / ".claude/hooks"))
 import subagent_land as LAND  # noqa: E402
+
+GUARD = load(MAIN_GUARD, "hart_main_guard_land_test")
 
 AGENT = "a3bfea03e62f4267f"
 LANDS = (
@@ -245,8 +251,25 @@ class SubagentLand(unittest.TestCase):
         subprocess.run(["git", "-C", self.repo, "checkout", "-q", "-b", "agent/claude/x"], check=True)
 
     def guard(self, command: str, agent_id: str, agent: str = "") -> subprocess.CompletedProcess[str]:
-        with mock_env(HART_GUARD_OPERATING="0"):
-            return run(MAIN_GUARD, command, self.repo, agent=agent, agent_id=agent_id)
+        given = {"tool_input": {"command": command}, "cwd": self.repo, "agent_type": agent, "agent_id": agent_id}
+        err = io.StringIO()
+        with (
+            mock_env(HART_GUARD_OPERATING="0", CLAUDE_PROJECT_DIR=self.repo, PATH=GIT_ONLY_PATH),
+            contextlib.redirect_stderr(err),
+            unittest.mock.patch.object(sys, "stdin", io.StringIO(json.dumps(given))),
+        ):
+            return subprocess.CompletedProcess(command, GUARD.main(), "", err.getvalue())
+
+    def test_the_hook_started_as_claude_code_does_answers_as_its_main_does(self) -> None:
+        for want, command, agent_id, agent in (
+            (2, LANDS[0], AGENT, ""), (2, LANDS[0], AGENT, "process-engineer"), (0, LANDS[0], "", ""),
+            (0, NOT_LANDS[0], AGENT, ""), (2, STDIN_LANDS[0], AGENT, ""), (2, GH_AND_MODULE_LANDS[0], AGENT, ""),
+            (0, HARMLESS_STDIN[0], AGENT, ""),
+        ):  # fmt: skip
+            with self.subTest(command=command, agent_id=agent_id), mock_env(HART_GUARD_OPERATING="0"):
+                done, here = run(MAIN_GUARD, command, self.repo, agent, agent_id), self.guard(command, agent_id, agent)
+                self.assertEqual((done.returncode, done.stderr), (here.returncode, here.stderr))
+                self.assertEqual(done.returncode, want)
 
     def test_make_land_with_an_agent_id_is_refused_named_or_unnamed(self) -> None:
         for command in LANDS:
