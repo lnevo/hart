@@ -148,6 +148,15 @@ class Page(unittest.TestCase):
         html = self.run_js(f"window.Work.openTable({json.dumps(p)},'')")
         self.assertIn(f'<td class="warn-t">{lane_waits.CI_FAILED}</td>', html)
 
+    def test_a_running_lane_with_a_blocker_shows_in_the_warning_colour(self) -> None:
+        lanes = [
+            lane("a", "running", blocker="job lost", waits="job lost"),
+            lane("b", "running", waits="agent working"),
+        ]
+        html = self.run_js(f"window.Work.openTable({json.dumps({'id': 'p', 'lanes': lanes})},'')")
+        self.assertIn('<td class="warn-t">job lost</td>', html)
+        self.assertIn("<td>agent working</td>", html)
+
     def test_the_panel_lists_open_lanes_with_what_they_wait_on(self) -> None:
         p = {
             "id": "p",

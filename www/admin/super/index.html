@@ -948,13 +948,6 @@ function hartLamp(value) {
   return null;
 }
 
-function hartClock(iso) {
-  const t = typeof iso === "string" ? Date.parse(iso) : NaN;
-  if (Number.isNaN(t)) return String(iso);
-  const d = new Date(t);
-  return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
-}
-
 async function hartLoad(file) {
   try {
     const response = await fetch("/status/data/" + file, { cache: "no-store", credentials: "same-origin" });
@@ -1830,12 +1823,10 @@ function hqPaintOffice(work, news) {
   const samples = Array.isArray(w.samples) ? w.samples : [];
   const sessions = Array.isArray(w.sessions) ? w.sessions : [];
   const prLink = document.getElementById("ribbon-prs");
-  if (prLink) prLink.textContent = prs.length + (prs.length === 1 ? " open PR" : " open PRs");
+  if (prLink && w.github !== false) prLink.textContent = prs.length + (prs.length === 1 ? " open PR" : " open PRs");
   const last = samples.length ? samples[samples.length - 1] : null;
   const winLast = samples.filter(s => typeof s.win_load1 === "number" && s.win_cpus > 0).pop();
-  if (claude) claude.textContent = last
-    ? (typeof last.sessions === "number" ? last.sessions : HQ_NR) + " sessions · " + (typeof last.subagents === "number" ? last.subagents : HQ_NR) + " subagents"
-    : HQ_NR;
+  if (claude) claude.textContent = (Array.isArray(w.sessions) ? w.sessions.length : HQ_NR) + " sessions · " + (last && typeof last.subagents === "number" ? last.subagents : HQ_NR) + " subagents";
   if (hosts) hosts.textContent = (last && last.mac_cpus > 0 ? "Mac " + Math.round(last.mac_load1 / last.mac_cpus * 100) + "%" : "Mac " + HQ_NR) + " · " + (winLast ? "Windows " + Math.round(winLast.win_load1 / winLast.win_cpus * 100) + "%" : "Windows " + HQ_NR);
   const ctx = sessions.filter(s => typeof s.context === "number");
   if (ctxLink) ctxLink.textContent = ctx.length ? "Average context " + Math.round(ctx.reduce((a, s) => a + s.context, 0) / ctx.length) + "% →" : "Average context " + HQ_NR + " →";

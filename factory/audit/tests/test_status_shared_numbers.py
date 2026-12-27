@@ -164,6 +164,47 @@ let cells=[];const hqTable=(h,r)=>{cells=r;return el('table')},hqLanesTable=el('
 
 
 @unittest.skipUnless(shutil.which("node"), "node not installed")
+class SuperNumbers(unittest.TestCase):
+    def office(self, **more: Any) -> dict[str, str]:
+        work = {"built": NOW, "samples": [{"sessions": 9, "subagents": 2}], "sessions": [{}, {}, {}]} | more
+        work = {k: v for k, v in work.items() if v is not None}
+        return node(
+            "const boxes={'ribbon-prs':{textContent:'as painted'}},"
+            "el={querySelector:()=>null,replaceChildren(){},append(){}},"
+            "document={getElementById:i=>boxes[i]=boxes[i]||{...el}},HQ_NR='not recorded',hqLanesHost=el;let hqLanes;"
+            "const hqClearSampleHeadings=()=>{},hqFill=()=>{},hqH=()=>el,hqNote=hqH,hqTable=hqH,hqChart=hqH,"
+            "hqEventRows=hqH,hqMacPts=hqH,hqWinPts=hqH,hqCountPts=hqH,hqWhen=String,hqPaintLanes=()=>{};"
+            + fn(SUPER, "hqPaintOffice")
+            + f"hqPaintOffice({{ok:true,data:{json.dumps(work)}}},null);"
+            + "console.log(JSON.stringify({claude:boxes['hl-claude'].textContent,prs:boxes['ribbon-prs'].textContent}))"
+        )
+
+    def test_the_sessions_number_is_work_sessions(self) -> None:
+        self.assertEqual(self.office()["claude"], "3 sessions · 2 subagents")
+
+    def test_missing_sessions_are_not_recorded(self) -> None:
+        self.assertEqual(self.office(sessions=None)["claude"], "not recorded sessions · 2 subagents")
+
+    def test_an_unread_github_keeps_the_ribbons_words(self) -> None:
+        self.assertEqual(self.office(github=False, open_prs=[])["prs"], "as painted")
+        self.assertEqual(self.office(open_prs=[])["prs"], "0 open PRs")
+
+    def test_the_next_up_heading_names_next_eta(self) -> None:
+        names = ("hartLaneInstant", "hartEtaLabel", "hartPaintSuperWork")
+        got = node(
+            "const boxes={},el={append(){},replaceChildren(){},firstChild:{append(){}}},"
+            "document={getElementById:i=>boxes[i]=boxes[i]||{...el},createElement:()=>el};"
+            "let hartNextState;const hartEl=()=>el,hartSet=()=>{},hartRunning=()=>[],hartEmpty=()=>el,"
+            "hartMergedToday=String,hartNword=(n,a)=>n+' '+a,hartLaneTotal=()=>0,hartHandoffs=()=>0,"
+            "hartPaintNext=()=>{},hartPaintUpNext=()=>{},hartOverdueCount=()=>0;"
+            + "".join(fn(SUPER, n) + "\n" for n in names)
+            + f"hartPaintSuperWork({{ok:true,data:{{}}}},{{ok:true,data:{{next_eta:'{TOMORROW}'}}}},Date.parse('{NOW}'));"
+            + "console.log(JSON.stringify(boxes['next-heading'].textContent))"
+        )
+        self.assertEqual(got, "Next up · 0 overdue · 28 Dec 09:00")
+
+
+@unittest.skipUnless(shutil.which("node"), "node not installed")
 class WorkNumbers(unittest.TestCase):
     def draw(self, **more: Any) -> dict[str, str]:
         data = {
@@ -200,7 +241,9 @@ class WorkNumbers(unittest.TestCase):
 
     def test_an_unread_github_shows_no_old_count_or_open_row(self) -> None:
         got = self.draw(github=False)
-        self.assertIn("Could not read open PRs", got["tiles"])
+        self.assertIn(
+            '<div class="v mono">—<small></small></div><span class="sub">Could not read open PRs', got["tiles"]
+        )
         self.assertNotIn("#7", got["tiles"])
         self.assertIn("Could not read open PRs", got["note"])
         self.assertNotIn("1 open", got["note"])
