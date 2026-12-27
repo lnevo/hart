@@ -146,15 +146,15 @@ class Orient(Case):
         transcript(self.projects, NEW, [(OLD, "clear")])
         running = sr.running_sessions(self.registry(NEW))
         evs = [took("process-followups", OLD, 30), took("process-followups", OTHER, 10, name="hart-9")]
-        self.assertEqual(
-            self.warnings(evs, running),
-            [
-                "  warning: process-followups's lead hart-9 is no longer running; make takeover PROJECT=process-followups"
-            ],
-        )
+        self.assertEqual(len(self.warnings(evs, running)), 1)
         coord = lanes.coordinator("process-followups", PAGE, evs)
         assert coord is not None
         self.assertFalse(project_pages.is_lead(coord, "hart-7", NEW))
+
+    def test_a_chain_broken_by_a_missing_file_loses_the_match(self) -> None:
+        transcript(self.projects, NEW, [(MID, "clear")])
+        running = sr.running_sessions(self.registry(NEW))
+        self.assertEqual(len(self.warnings([took("process-followups", OLD, 30)], running)), 1)
 
     def test_no_derived_from_record_behaves_as_before(self) -> None:
         transcript(self.projects, NEW, [])

@@ -8,7 +8,7 @@ import os
 import sys
 import tempfile
 import unittest
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 from unittest import mock
@@ -24,6 +24,31 @@ import session_line  # noqa: E402
 import session_registry  # noqa: E402
 
 NOW = datetime(2026, 12, 5, 20, 0).astimezone()
+PAGE = "# Process reset\n\nStatus: active\nLead: hart-43, since 2026-12-05 19:20\n\nGoal: x.\n"
+
+
+def pr(number: int, body: str) -> dict[str, Any]:
+    return {"number": number, "body": body, "state": "OPEN", "isDraft": False, "mergedAt": "", "headRefName": "b"}
+
+
+def ev(kind: str, minutes_ago: int = 10, **fields: Any) -> dict[str, Any]:
+    return {"at": (NOW - timedelta(minutes=minutes_ago)).isoformat(), "kind": kind, **fields}
+
+
+class Warnings(unittest.TestCase):
+    def lines(self, page: str, prs: Any, evs: list[dict[str, Any]], running: Any) -> list[str]:
+        return lanes.status_lines(lanes.Snapshot({"process-reset": page}, prs, evs, running, NOW))
+
+    def test_a_renamed_lead_is_running_by_its_session_id(self) -> None:
+        evs = [ev("coordinator", project="process-reset", name="hart-a7", session="sid-a7")]
+        prs = [pr(3, "Lane P-L3 of process-reset")]
+        renamed = {"passkey lead": 1, "sid-a7": 1}
+        self.assertFalse([l for l in self.lines(PAGE, prs, evs, renamed) if "no longer running" in l])
+        gone = [l for l in self.lines(PAGE, prs, evs, {"hart-b2": 2, "sid-b2": 2}) if "no longer running" in l]
+        self.assertEqual(
+            gone, ["  warning: process-reset's lead hart-a7 is no longer running; make takeover PROJECT=process-reset"]
+        )
+        self.assertEqual(lanes.coordinator("process-reset", PAGE, evs).session, "sid-a7")
 
 
 class Sessions(unittest.TestCase):
